@@ -1,0 +1,7 @@
+node_modules/
+.svelte-kit/
+.env
+build-pages/
+apps-script/.clasp.json
+test-results/
+playwright-report/

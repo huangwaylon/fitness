@@ -1,0 +1,65 @@
+// Cached snapshot + still-queued events → the reduced state (optimistic: a tap shows at once, before the server acks it).
+import type { EventRow } from '#lib/contract/api.ts';
+import type { PersonId } from '#lib/types.ts';
+import { lastLockAt, reduce, type State } from '#lib/model/state.ts';
+import type { QueuedEvent } from '#lib/sync/queue.ts';
+import type { SnapshotCache } from '#lib/sync/cache.ts';
+
+/** The reduced state (cache + queue) and the server-clock "now": what the island and きろく (model/history.ts) read. */
+export interface ComposedModel {
+  state: State;
+  me: PersonId;
+  now: number;
+  /** What `state` was reduced from: an unchanged input reuses it (the minute tick only moves `now`). */
+  readonly from?: { rows: SnapshotCache['rows']; demo: SnapshotCache['demo']; extra: string; rev: string | null };
+}
+
+/**
+ * Queued events become rows stamped just after the newest server row (in queue order) on the server's clock, so
+ * read-time rules (the wallet balance, the harvest week) judge them as the server will.
+ * `prev`: the last result; its state is reused when the rows and the queued rows are the same (reduce is the
+ * expensive part). Live rows pass their `rev` so locked weeks' earnings are reused across
+ * States, unless a queued row is stamped before the latest lock (an old offline tap): the server will stamp it
+ * later, so it must not pin a locked week.
+ */
+export function composeModel(cache: SnapshotCache, queue: QueuedEvent[], clientNow: number, prev?: ComposedModel | null): ComposedModel {
+  const known = new Set(cache.rows.events.map((r) => String(r[2])));
+  const lastAt = cache.since ? Date.parse(cache.since) : 0;
+  let floor = Number.isNaN(lastAt) ? 0 : lastAt;
+  const extra: EventRow[] = [];
+  for (const ev of queue) {
+    if (known.has(ev.id)) continue; // acked but the ack was lost: the server row wins
+    known.add(ev.id); // the same event twice (sent + still queued, overlapping flushes) is one row
+    const at = Math.max(ev.queuedAt + cache.skewMs, floor + 1);
+    floor = at;
+    // Only the demo's shared event list names another sender; live events are always mine.
+    extra.push([new Date(at).toISOString(), (cache.demo && ev.person) || cache.me, ev.id, ev.type, JSON.stringify(ev.data)]);
+  }
+  const now = Math.max(clientNow + cache.skewMs, floor);
+  const rev = cache.demo || !cache.rev || (extra.length && Date.parse(extra[0][0]) <= lastLockAt(now)) ? null : `${cache.rev}@${cache.rowsAt ?? 0}`;
+  const from = { rows: cache.rows, demo: cache.demo, extra: JSON.stringify(extra), rev };
+  const p = prev?.from;
+  if (prev && p && p.rows === from.rows && p.demo === from.demo && p.extra === from.extra && p.rev === from.rev && prev.me === cache.me) {
+    return { state: prev.state, me: cache.me, now, from };
+  }
+  const rows = extra.length ? { ...cache.rows, events: [...cache.rows.events, ...extra] } : cache.rows;
+  return { state: reduce(rows, rev), me: cache.me, now, from };
+}
+
+/**
+ * A fetch that completed this long after an ack would have brought the event's row back (a request times out after
+ * 20 s, twice for a resync): an acked event still missing then was removed from the sheet by hand, so stop showing it.
+ */
+export const ACKED_MAX_UNSEEN_MS = 5 * 60_000;
+
+/** The acked events still to show: not in the cache yet, and not given up on (see ACKED_MAX_UNSEEN_MS). */
+export function pendingAcked<E extends { id: string; ackedAt?: number }>(cache: SnapshotCache, list: E[]): E[] {
+  return notInCache(cache, list).filter((e) => e.ackedAt === undefined || cache.fetchedAt < e.ackedAt + ACKED_MAX_UNSEEN_MS);
+}
+
+/** The events from `list` whose rows the cache doesn't have yet (acked events drop out once fetched back). */
+export function notInCache<E extends { id: string }>(cache: SnapshotCache, list: E[]): E[] {
+  if (!list.length) return list;
+  const known = new Set(cache.rows.events.map((r) => String(r[2])));
+  return list.filter((e) => !known.has(e.id));
+}

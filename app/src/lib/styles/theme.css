@@ -1,0 +1,147 @@
+/* Island Fund base styles: element defaults + the few shared building blocks.
+   All custom properties (tokens) live in lib/styles/tokens.css, which is imported first.
+   Depth is the 4px lip (--sh-lip) and --sh-float on floating layers only. Tappable things add an edge
+   (a 2px outline + the lip in one >= 3:1 colour: --sh-ctl / --sh-obj, tokens.css "button tiers"). */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    animation-delay: 0s !important; transition-duration: 120ms !important;
+  }
+}
+
+* { box-sizing: border-box; }
+/* The document is the scroller of the
+   scrolling pages (/jar, /pair, error), so the root has a stable svh min-height, no overscroll-behavior (iOS
+   keeps its rubber band; only the island, which never scrolls, opts out) and overflow-x: clip on html
+   (clip makes no scroll container and does not break sticky). */
+html, body { margin: 0; min-height: var(--vh-page); }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); overflow-x: clip; }
+html:has(.island) { overscroll-behavior: none; }
+/* Any open sheet / overlay locks the page behind it (Sheet and HarvestOverlay ref-count the class via
+   ui/scrollLock.ts; iOS 16+ honours overflow: hidden on the root for touch scrolling). */
+:root.sheet-open { overflow: hidden; }
+dialog { overscroll-behavior: contain; }
+body {
+  font-family: var(--font-ui); font-weight: 500; color: var(--text); background: var(--bg);
+  font-size: var(--fs-body); line-height: var(--lh); font-feature-settings: "palt";
+  -webkit-font-smoothing: antialiased;
+  /* WebKit has no word-break: auto-phrase; a word too long for its line still breaks instead of overflowing */
+  overflow-wrap: break-word; line-break: strict;
+  transition: background-color var(--dur-base) var(--ease-soft), color var(--dur-base);
+}
+html[lang="ja"] * { letter-spacing: 0 !important; }
+/* Japanese lines break only where the copy has a space (the kids-style 分かち書き) or after 、。！, never inside
+   a word (ごほう / び, がんばろ / う), the same on iPhone Safari and in Chrome (keep-all is WebKit-safe; auto-phrase is not) */
+html[lang="ja"] body { word-break: keep-all; }
+h1, h2, h3 { font-family: var(--font-ui); font-weight: 700; margin: 0; line-height: 1.2; font-size: var(--fs-title); }
+button { font: inherit; color: inherit; }
+button, [role="button"], [role="switch"], a {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: var(--r-chip); }
+/* after a touch, a programmatic focus (‹ back, an edit saved, a sheet opened) shows no ring (ui/modality.ts) */
+html[data-input='pointer'] :focus-visible:not(input, textarea, select),
+html[data-input='pointer'] :focus-visible .screen { outline: none !important; }
+/* iOS zooms on focus below 16px. A scoped `font:` shorthand beats this, so components use --fs-input
+   (lib/inputs.test.ts fails on any input / textarea / select rule below 16px). */
+input, textarea, select { font-size: var(--fs-input); font-family: var(--font-ui); }
+/* keyboardInset scrolls a focused field into the part of the screen above the keyboard (--kb) */
+input, textarea, select, [data-kb-scroll] { scroll-margin-bottom: calc(var(--kb, 0px) + 12px); }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- numbers (Fredoka) ---------- */
+.money { font-family: var(--font-num); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.hero-num { font: 700 var(--fs-hero)/1.05 var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* ---------- the one card skin: a white-cream Nook Miles+ card with a soft lip, on the tan panel ---------- */
+.card {
+  position: relative; background: var(--card); color: var(--text); border-radius: var(--r-card);
+  box-shadow: var(--sh-lip); padding: 16px;
+}
+
+/* ---------- nameplate: the tilted yuzu tag (dialogue box, sheet titles) ---------- */
+.plate {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: var(--r-pill);
+  font: 700 var(--fs-body)/1 var(--font-ui); color: var(--c-ink); background: var(--c-yuzu);
+  box-shadow: 0 var(--lip-h) 0 var(--c-yuzu-lip); transform: rotate(-3deg);
+}
+
+/* ---------- chunky button: radius 16, an edge (2px outline + lip, >= 3:1), squash on press ----------
+   Primary = leaf (the default), .paper = secondary cream. */
+.btn {
+  --fill: var(--c-leaf); --lip-c: var(--c-leaf-edge);
+  appearance: none; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: var(--cta-h); border-radius: var(--r-btn); padding: 0 24px; margin-bottom: 4px;
+  font: 700 var(--fs-talk) var(--font-ui); color: var(--c-ink); text-decoration: none;
+  background: var(--fill); box-shadow: inset 0 0 0 2px var(--lip-c), 0 var(--lip-h) 0 var(--lip-c);
+  transform-origin: 50% 100%;
+  transition: transform var(--dur-base) var(--ease-bounce), box-shadow var(--dur-base) var(--ease-bounce), background-color var(--dur-quick);
+  user-select: none; -webkit-user-select: none;
+}
+.btn:active:not(:disabled, [aria-disabled='true']) {
+  transform: translateY(3px) scale(1.03, .95); box-shadow: inset 0 0 0 2px var(--lip-c), 0 1px 0 var(--lip-c);
+  transition-duration: var(--dur-tap); transition-timing-function: var(--ease-squash);
+}
+/* disabled: sunk into the panel (no edge, no lip), soft text: clearly not the action. aria-disabled is the same look: a
+   control that still takes the tap, to answer it with the "can't" boop (sound/taps.ts) */
+.btn:is(:disabled, [aria-disabled='true']) { --fill: var(--ctl-off); color: var(--text-soft); cursor: default; box-shadow: none; transform: translateY(4px); }
+.btn svg, .btn .ic { width: 24px; height: 24px; flex: none; }
+.btn.small { min-height: 44px; width: auto; font-size: var(--fs-body); padding: 0 18px; }
+.btn.small svg { width: 20px; height: 20px; }
+.btn.paper { --fill: var(--c-card); --lip-c: var(--c-edge); }
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled, [aria-disabled='true']) { transform: none; filter: brightness(.95); }
+}
+
+/* ---------- ✎ (きろく): a 44px cream object with the brown edge, the pencil in ink ---------- */
+.pen-btn {
+  appearance: none; border: 0; cursor: pointer; width: var(--hit); height: var(--hit); border-radius: var(--r-btn); flex: none;
+  display: grid; place-items: center; background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-obj);
+  /* the lip hangs 4px under the box: lift it by half, so the button and its lip sit centred in the row */
+  margin-bottom: var(--lip-h);
+}
+.pen-btn:active { transform: translateY(2px); box-shadow: var(--sh-obj-press); }
+
+/* ---------- ＋ add a row (a workout, a treat): a leaf-tinted secondary with the leaf edge ---------- */
+.add-btn {
+  appearance: none; border: 0; cursor: pointer; width: 100%; min-height: var(--hit); border-radius: var(--r-btn);
+  font: 700 var(--fs-body)/1 var(--font-ui); color: var(--c-ink); background: color-mix(in srgb, var(--c-leaf) 35%, var(--c-card));
+  box-shadow: inset 0 0 0 2px var(--c-leaf-edge), 0 var(--lip-h) 0 var(--c-leaf-edge);
+}
+.add-btn:active:not([aria-disabled='true']) { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--c-leaf-edge), 0 1px 0 var(--c-leaf-edge); }
+.add-btn[aria-disabled='true'] { background: var(--ctl-off); color: var(--text-soft); box-shadow: none; transform: translateY(4px); cursor: default; }
+
+/* ---------- 島 ⇄ ごほうび (ui-state/jarTransition.ts) ----------
+   The jar itself morphs island → hero (view-transition-name: jar; timings in the scene block of tokens.css).
+   Around it the pages crossfade with a slight push about the jar (--vt-x / --vt-y): in 320ms, back 280ms,
+   cubic-bezier(.4,0,.2,1); the Jar page's blocks rise 16px with a 40ms stagger. Reduced motion: 150ms fade. */
+:root[data-vt="in"]::view-transition-old(root), :root[data-vt="in"]::view-transition-new(root),
+:root[data-vt="out"]::view-transition-old(root), :root[data-vt="out"]::view-transition-new(root) {
+  transform-origin: var(--vt-x, 50%) var(--vt-y, 70%); mix-blend-mode: normal;
+  animation-duration: 320ms; animation-timing-function: cubic-bezier(.4, 0, .2, 1); animation-fill-mode: both;
+}
+:root[data-vt="out"]::view-transition-old(root), :root[data-vt="out"]::view-transition-new(root) { animation-duration: 280ms; }
+:root[data-vt="in"]::view-transition-old(root) { animation-name: vt-push-out; }
+:root[data-vt="in"]::view-transition-new(root) { animation-name: vt-fade-in; }
+:root[data-vt="out"]::view-transition-old(root) { animation-name: vt-fade-out; z-index: 1; }
+:root[data-vt="out"]::view-transition-new(root) { animation-name: vt-pull-in; }
+:root[data-vt="fade"]::view-transition-group(root) { animation-duration: 150ms; }
+@keyframes vt-push-out { to { transform: scale(1.12); opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-pull-in { from { transform: scale(1.12); opacity: 0; } }
+@keyframes vt-rise { from { transform: translateY(16px); opacity: 0; } }
+/* The Jar page's blocks rise in after the jar (live inside the new snapshot, or as the fallback entrance). */
+:root:is([data-vt="in"], [data-enter="in"]) .jar-screen > :not(.top, .hero) { animation: vt-rise 320ms cubic-bezier(.4, 0, .2, 1) both; }
+:root:is([data-vt="in"], [data-enter="in"]) .jar-screen > :nth-child(n + 4) { animation-delay: 40ms; }
+/* No View Transitions (older iOS): the arriving page zooms out of / back into the jar as a plain entrance. */
+:root[data-enter="in"] .page > main { transform-origin: var(--vt-x, 50%) var(--vt-y, 70%); animation: vt-grow 320ms cubic-bezier(.4, 0, .2, 1) both; }
+:root[data-enter="out"] .page > main { animation: vt-fade-in 280ms cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes vt-grow { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-enter] .page > main, :root[data-vt] .jar-screen * { animation: none !important; }
+}
