@@ -1,0 +1,167 @@
+<script module lang="ts">
+  let seq = 0;
+</script>
+
+<script lang="ts">
+  // Bottom sheet on a native <dialog> (focus trap + Esc for free), opening from the thumb. One skin:
+  // the chrome surface (cream; navy at night), radius 32, a lip, the one title bar (NavBar: the title centred, ✕
+  // top-right; nothing advertises swipe-down), one CTA in `footer`. Backdrop tap and Esc also close.
+  // `footer`: a sticky action row at the bottom, lifted above the on-screen keyboard (--kb from visualViewport).
+  // Focused inputs scroll to the centre. While open, the page behind is locked (scrollLock).
+  // variant="top": the island panel, sliding down from the top (the leaf menu's ベル row opens it) (rounded at the bottom, the safe area on top).
+  // It does not scroll itself: it is a flex column, and the panel puts its own title bar (with ‹) and its one
+  // scrolling body (`.panel-body`) inside. variant="pop": the same full-height column (the health popup), grown out of
+  // the HUD's dumbbell (--pop-x / --pop-y on the root, set by the button) instead of sliding down.
+  import { untrack, type Snippet } from 'svelte';
+  import { ui } from '#lib/ui-state/ui.svelte.ts';
+  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import ToastHost from './ToastHost.svelte';
+  import NavBar from './NavBar.svelte';
+  import { withKeyboardInset } from './keyboardInset.svelte.ts';
+  import { lockScroll } from './scrollLock.ts';
+  import { cue } from '#lib/sound/cues.ts';
+  import { count, logOn } from '#lib/sync/log.ts';
+  import { keyOfText } from '#lib/i18n/index.ts';
+
+  interface Props {
+    open: boolean;
+    label: string;
+    /** The title bar's title (centred). */
+    title?: string;
+    variant?: 'paper' | 'top' | 'pop';
+    onclose?: () => void;
+    /** A backdrop tap or Esc: false keeps the sheet open (a game going asks first: ききみみ's 「やめる？」). */
+    ondismiss?: () => boolean;
+    children: Snippet;
+    footer?: Snippet;
+  }
+  let { open = $bindable(), label, title, variant = 'paper', onclose, ondismiss, children, footer }: Props = $props();
+  let dlg: HTMLDialogElement | undefined = $state();
+  const id = ++seq;
+  /** The topmost open sheet hosts the banner. */
+  const hosts = $derived(open && ui.sheets.at(-1) === id);
+
+  $effect(() => {
+    if (!open) return;
+    untrack(() => {
+      ui.sheets = [...ui.sheets.filter((x) => x !== id), id];
+      // the log's usage counter: the sheet by its title's i18n key (never its text: sync/log.ts)
+      if (logOn()) count(`sheet:${keyOfText(label) ?? 'other'}`);
+    });
+    return () =>
+      untrack(() => {
+        ui.sheets = ui.sheets.filter((x) => x !== id);
+      });
+  });
+
+  $effect(() => {
+    if (open) return lockScroll();
+  });
+
+  $effect(() => {
+    if (!dlg) return;
+    if (open && !dlg.open) {
+      dlg.showModal();
+      // the sheet itself, not the first control (no stray focus ring); showModal's own focus on that control may have
+      // scrolled it (the undo banner's とりけす comes first), so start at the top
+      dlg.focus({ preventScroll: true });
+      dlg.scrollTop = 0;
+    } else if (!open && dlg.open) dlg.close();
+  });
+
+  /** The native close event (Esc, backdrop, ✕, or `open = false`). */
+  function closed() {
+    open = false;
+    onclose?.();
+  }
+
+  /** Dismissed by hand (the backdrop, Esc): Ⓑ (✕ sounds it through its data-sfx); a sheet closed by its own button
+   *  (保存, 買う！) sounds that button instead. */
+  function dismissed(e?: Event): boolean {
+    if (ondismiss && !ondismiss()) {
+      e?.preventDefault();
+      return false;
+    }
+    cue('back');
+    return true;
+  }
+
+  function backdrop(e: MouseEvent) {
+    if (e.target !== dlg) return;
+    if (dismissed()) dlg?.close();
+  }
+</script>
+
+<dialog bind:this={dlg} class={variant} class:toasting={hosts && !!toasts.current?.action} tabindex="-1" aria-label={label}
+  onclose={closed} oncancel={dismissed} onclick={backdrop} data-sfx="self" {@attach open && withKeyboardInset}>
+  {#if open}
+    {#if hosts}<ToastHost />{/if}
+    <div class="inner">
+      {#if variant === 'paper'}<div class="bar"><NavBar {title} onclose={() => dlg?.close()} /></div>{/if}
+      {@render children()}
+    </div>
+    {#if footer}<div class="foot">{@render footer()}</div>{/if}
+  {/if}
+</dialog>
+
+<style>
+  dialog {
+    margin: auto auto 0; padding: 0; border: 0; width: 100%; max-width: var(--col);
+    max-height: calc(var(--vh-fill) - var(--ui-top) - 24px);
+    background: var(--surface); color: var(--text);
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--sh-float);
+    /* vertical only: a stray wide child can never turn a sheet into a 2-D pan */
+    overflow: hidden auto; overscroll-behavior: contain;
+  }
+  dialog:focus { outline: none; }
+  /* the one sheet motion (design.md "Navigation"): up in 240ms, ease-out, no overshoot */
+  dialog[open] { animation: up 240ms cubic-bezier(.2, .8, .2, 1); }
+  dialog::backdrop { background: var(--scrim); }
+  /* The content can scroll above the keyboard too (the footer is lifted by --kb). */
+  .inner { padding: 0 calc(var(--side) + var(--safe-right)) calc(var(--safe-bottom) + 18px + var(--kb, 0px)) calc(var(--side) + var(--safe-left)); }
+  dialog:has(> .foot) > .inner { padding-bottom: calc(8px + var(--kb, 0px)); }
+  /* the title bar: 14px from the sheet's top edge, the content 10px under it; it stays put while a long sheet scrolls,
+     so ✕ is always in reach (a long sheet like the menu editor would scroll it away) */
+  .bar {
+    position: sticky; top: 0; z-index: 3; padding: 14px 0 8px; margin-bottom: 2px;
+    background: linear-gradient(var(--surface) 85%, transparent);
+  }
+  .foot {
+    /* `bottom`, not a transform: it can never lift the row above a short sheet's top */
+    position: sticky; bottom: var(--kb, 0px); z-index: 2;
+    padding: 10px calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left));
+    background: linear-gradient(transparent, var(--surface) 30%);
+  }
+  /* The top panel: paper (--surface) so its cream cards have a body; a non-scrolling flex column whose `.panel-body`
+     is the one scroller. It fills the screen from the top edge (the safe area over its title bar) to the bottom edge
+     (the home indicator's safe area inside its scroller's padding), so switching tabs never changes its height and no
+     sliver of island shows under it; rounded at the bottom like the screen's corners. --body-pad is the scroller's
+     bottom padding. */
+  dialog.top, dialog.pop {
+    --body-pad: calc(var(--safe-bottom) + 18px + var(--kb, 0px));
+    margin: 0 auto; height: var(--vh-fill); max-height: none;
+    border-radius: 0 0 var(--r-sheet) var(--r-sheet); box-shadow: var(--sh-float);
+    overflow: hidden; display: none; flex-direction: column;
+  }
+  dialog.top[open] { display: flex; animation-name: down; }
+  /* the health popup grows out of the dumbbell (an eased zoom, no overshoot) */
+  dialog.pop[open] {
+    display: flex; transform-origin: var(--pop-x, 85%) var(--pop-y, 6%);
+    animation: pop 280ms cubic-bezier(.2, .8, .2, 1);
+  }
+  /* (child combinators throughout: a sheet opened from inside the panel, BuyConfirm say, is a dialog nested in this one's
+     .inner, and must not take the panel's rules) */
+  dialog.top > .inner, dialog.pop > .inner {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    padding: calc(var(--ui-top) + 8px) calc(var(--side) + var(--safe-right)) 0 calc(var(--side) + var(--safe-left));
+  }
+  /* An undo banner is up: the last row can scroll clear of it… */
+  dialog.toasting > .inner { padding-bottom: calc(var(--safe-bottom) + 96px + var(--kb, 0px)); }
+  /* …and a footer's buttons (買う！, 保存) rise above it instead of sitting under it (the banner: 56px, 16px over the bottom) */
+  dialog.toasting > .foot { padding-bottom: calc(var(--pad-bottom) + 16px + 56px + var(--lip-h) + 10px); }
+  dialog.top.toasting > .inner, dialog.pop.toasting > .inner { padding-bottom: 0; }
+  dialog.top.toasting, dialog.pop.toasting { --body-pad: calc(var(--safe-bottom) + 96px + var(--kb, 0px)); }
+  @keyframes down { from { transform: translateY(-100%); } to { transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.08); } 40% { opacity: 1; } to { transform: none; } }
+  @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+</style>

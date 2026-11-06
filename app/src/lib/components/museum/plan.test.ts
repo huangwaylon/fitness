@@ -1,0 +1,87 @@
+// The museum's plan (museum/plan.ts): its rooms, its walls and its walk.
+import { describe, expect, test } from 'vitest';
+import { BUG_WING, ENTRANCE, FISH_WING, HALL, OPENING, WALLS, nearestOpen, navOf, roomAt, walkPath, walkable, wallEnds, wingAt, wingHeld, type Pt } from './plan.ts';
+
+const g = navOf();
+const len = (from: Pt, pts: Pt[]) => pts.reduce((a, p, i) => a + Math.hypot(p[0] - (i ? pts[i - 1][0] : from[0]), p[1] - (i ? pts[i - 1][1] : from[1])), 0);
+
+describe('the museum’s rooms', () => {
+  test('the hall in the middle, the bug wing to its left, the aquarium to its right; the openings between', () => {
+    expect(roomAt(0, 0)).toBe('hall');
+    expect(roomAt(-150, 0)).toBe('bug');
+    expect(roomAt(150, 0)).toBe('fish');
+    expect(roomAt(0, 90)).toBeNull();
+    expect(wingAt(HALL.x0)).toBe('hall');
+    expect(BUG_WING.x1).toBe(HALL.x0);
+    expect(FISH_WING.x0).toBe(HALL.x1);
+  });
+  test('the wing held at a doorway (its music): the room one came from until well through the opening', () => {
+    expect(wingHeld('hall', HALL.x0 - 5)).toBe('hall'); // in the doorway: still the hall
+    expect(wingHeld('bug', HALL.x0 - 5)).toBe('bug'); // the same spot coming back: still the wing
+    expect(wingHeld('hall', HALL.x0 - 12)).toBe('bug');
+    expect(wingHeld('bug', HALL.x0 - 1)).toBe('bug');
+    expect(wingHeld('bug', 0)).toBe('hall');
+    expect(wingHeld('hall', HALL.x1 + 12)).toBe('fish');
+    expect(wingHeld('fish', HALL.x1 + 5)).toBe('fish');
+  });
+  test('every wall stands on a room’s edge, and the hall’s side walls leave the openings', () => {
+    for (const w of WALLS) expect(w.h).toBeGreaterThan(40);
+    const side = WALLS.filter((w) => w.a[0] === HALL.x1 && w.b[0] === HALL.x1);
+    const covered = (z: number) => side.some((w) => z > Math.min(w.a[1], w.b[1]) && z < Math.max(w.a[1], w.b[1]));
+    expect(covered((OPENING.z0 + OPENING.z1) / 2)).toBe(false);
+    expect(covered(-30)).toBe(true);
+  });
+  test('no two wall slabs overlap (their faces would share a plane and fight): each joint’s square is one slab’s', () => {
+    const T = 3;
+    const slab = (i: number) => {
+      const w = WALLS[i], [e0, e1] = wallEnds(WALLS, i), ux = Math.sign(w.b[0] - w.a[0]), uz = Math.sign(w.b[1] - w.a[1]);
+      const a = [w.a[0] - ux * e0 * (T / 2), w.a[1] - uz * e0 * (T / 2)], b = [w.b[0] + ux * e1 * (T / 2), w.b[1] + uz * e1 * (T / 2)];
+      return { x0: Math.min(a[0], b[0]) - (uz ? T / 2 : 0), x1: Math.max(a[0], b[0]) + (uz ? T / 2 : 0), z0: Math.min(a[1], b[1]) - (ux ? T / 2 : 0), z1: Math.max(a[1], b[1]) + (ux ? T / 2 : 0) };
+    };
+    const slabs = WALLS.map((_, i) => slab(i));
+    for (let i = 0; i < slabs.length; i++)
+      for (let k = i + 1; k < slabs.length; k++) {
+        const p = slabs[i], q = slabs[k];
+        expect(Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) <= 0 || Math.min(p.z1, q.z1) - Math.max(p.z0, q.z0) <= 0, `walls ${i} and ${k}`).toBe(true);
+      }
+    // the joints closed: the hall's back corner is the hall's side wall's (the taller, running on), the door's ends free
+    expect(wallEnds(WALLS, 3)[0]).toBe(1);
+    expect(wallEnds(WALLS, 0)[1]).toBe(-1);
+    expect(wallEnds(WALLS, 10)[0]).toBe(-1);
+    expect(wallEnds(WALLS, 1)[1]).toBe(0);
+  });
+});
+
+describe('the walk', () => {
+  test('in at the door, through the openings into either wing', () => {
+    expect(walkable(g, ...ENTRANCE)).toBe(true);
+    for (const to of [[-200, 40], [200, -40]] as Pt[]) {
+      const p = walkPath(g, ENTRANCE, to);
+      expect(p.length).toBeGreaterThan(0);
+      const end = p[p.length - 1];
+      expect(Math.hypot(end[0] - to[0], end[1] - to[1])).toBeLessThan(1);
+      // through the opening, never through a wall: every leg on open floor
+      for (let i = 0; i < p.length; i++) {
+        const a = i ? p[i - 1] : ENTRANCE, b = p[i];
+        for (let t = 0; t <= 1; t += 0.05) expect(walkable(g, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)).toBe(true);
+      }
+      // (round the hall's side wall, not much longer than straight)
+      expect(len(ENTRANCE, p)).toBeLessThan(Math.hypot(to[0] - ENTRANCE[0], to[1] - ENTRANCE[1]) * 1.6);
+    }
+  });
+  test('walls and what stands on the floor keep a walker off; a tap there goes to the nearest open point', () => {
+    expect(walkable(g, HALL.x1, -30)).toBe(false);
+    expect(walkable(g, 0, 69)).toBe(false);
+    const blocked = navOf([{ x0: 100, x1: 200, z0: -20, z1: 20 }]);
+    expect(walkable(blocked, 150, 0)).toBe(false);
+    const near = nearestOpen(blocked, 150, 0)!;
+    expect(walkable(blocked, ...near)).toBe(true);
+    expect(Math.abs(near[1])).toBeGreaterThan(20);
+    // a walk across goes round it
+    const p = walkPath(blocked, [80, 0], [220, 0]);
+    expect(p.length).toBeGreaterThan(1);
+  });
+  test('nowhere to go: no walk', () => {
+    expect(walkPath(g, ENTRANCE, ENTRANCE)).toEqual([]);
+  });
+});

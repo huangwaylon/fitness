@@ -1,0 +1,185 @@
+// Folder boundaries: each top-level folder of src/lib may import only the folders on its allow-list,
+// so the direction contract/time → config/scoring/model → sync → store → ui-state → components holds, and nothing
+// under lib imports a route. A new edge has to be added here on purpose. The relay (relay/) imports only contract/.
+import { describe, expect, it } from 'vitest';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+
+const LIB = import.meta.dirname;
+const DOMAIN = ['types', 'contract', 'time', 'config', 'scoring', 'model'];
+
+const ALLOW: Record<string, string[]> = {
+  types: [],
+  random: [],
+  // (random.ts imports nothing: the shop's stock is seeded by it, the relay bundling it along)
+  contract: ['types', 'random'],
+  time: ['types', 'contract'],
+  config: ['types'],
+  scoring: ['types', 'contract', 'time', 'config'],
+  model: DOMAIN,
+  // the island's layout (docs/island-layout.md): pure, over the contract's ops
+  layout: ['types', 'contract', 'random'],
+  // the meal log's food catalog (lib/food/index.ts): pure but for its loader, over the contract's snapshot
+  food: ['contract'],
+  // けっこんしき (docs/wedding.md): the board's pure rules (lib/wedding: progress and days in the board's zone, its
+  // settings' defaults, the note's markdown and its links)
+  wedding: ['types', 'contract'],
+  i18n: ['types', 'time', 'config'],
+  sync: [...DOMAIN, 'random'],
+  store: [...DOMAIN, 'layout', 'sync', 'i18n', 'ui-state', 'random'],
+  // store → ui-state (toasts), never back: ui-state importing store would close a cycle; sync's storage keeps the
+  // seasonal preview's device key (ui-state/preview.svelte.ts)
+  'ui-state': [...DOMAIN, 'i18n', 'sync'],
+  art: ['types', 'ui-state'],
+  villagers: ['types', 'art', 'i18n'],
+  // (contract: the music stages' records and their rule, sound/stage.svelte.ts)
+  sound: ['types', 'contract', 'time', 'sync', 'i18n', 'random'],
+  // ききみみ クイズ (docs/kikimimi.md): the session's pure state machine over the quiz intent (sync: the Live's type), the
+  // bank naming roster ids (a type), the deck seeded by random
+  kikimimi: ['types', 'contract', 'sync', 'random', 'villagers'],
+  components: [...DOMAIN, 'layout', 'food', 'wedding', 'sync', 'store', 'ui-state', 'i18n', 'art', 'villagers', 'sound', 'kikimimi', 'random']
+};
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    if (statSync(p).isDirectory()) return files(p);
+    return /\.(ts|svelte)$/.test(f) && !/\.test\.ts$/.test(f) ? [p] : [];
+  });
+}
+
+/** `components/ui/Sheet.svelte` → `components`; `art.ts` → `art`; outside lib → `../<path>`. */
+function folderOf(path: string): string {
+  const r = relative(LIB, path);
+  if (r.startsWith('..')) return r;
+  return r.includes('/') ? r.split('/')[0] : r.replace(/\.(ts|svelte)$/, '');
+}
+
+/** A specifier's file: as written, or with `.ts` / `/index.ts` added. */
+const fileOf = (p: string): string => [p, `${p}.ts`, join(p, 'index.ts')].find((c) => existsSync(c) && statSync(c).isFile()) ?? p;
+
+const edges: { from: string; to: string; file: string }[] = [];
+/** File → the files it imports (within the repo), for the transitive checks. */
+const graph = new Map<string, string[]>();
+/** Aliased specifiers this scan doesn't understand: each must be added here on purpose. */
+const unknown: string[] = [];
+for (const f of files(LIB)) {
+  const out: string[] = [];
+  for (const [, spec] of readFileSync(f, 'utf8').matchAll(/(?<![\w-])(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+    let target: string;
+    if (spec.startsWith('#lib/')) target = join(LIB, spec.slice(5));
+    else if (spec.startsWith('$lib/')) target = join(LIB, spec.slice(5));
+    else if (spec.startsWith('.')) target = resolve(dirname(f), spec);
+    else if (/^\$app\/|^\$service-worker$/.test(spec) || /^(@[\w.-]+\/)?[\w.-]+(\/[\w./-]+)?$|^node:/.test(spec)) continue; // packages, Kit's modules
+    else { unknown.push(`${relative(LIB, f)}: ${spec}`); continue; }
+    out.push(fileOf(target));
+    const from = folderOf(f);
+    const to = folderOf(target);
+    if (from !== to) edges.push({ from, to, file: relative(LIB, f) });
+  }
+  graph.set(f, out);
+}
+
+/** Every file reachable from `start` through imports. */
+function reachable(start: string): Set<string> {
+  const seen = new Set<string>();
+  const todo = [start];
+  while (todo.length) {
+    const f = todo.pop()!;
+    for (const g of graph.get(f) ?? []) if (!seen.has(g)) (seen.add(g), todo.push(g));
+  }
+  return seen;
+}
+
+describe('src/lib folder boundaries', () => {
+  it('every folder is on the allow-list', () => {
+    expect(edges.length).toBeGreaterThan(100); // the scan found the imports
+    expect(new Set(edges.map((e) => e.from)).difference(new Set(Object.keys(ALLOW)))).toEqual(new Set());
+  });
+
+  it('imports only what its folder allows', () => {
+    // art.ts and sound/manifest.ts bundle static/art/manifest.json and static/audio/manifest.json (outside src/lib),
+    // sound/kk.ts imports static/audio/kk.json (its own chunk): the only allowed reaches outside.
+    const outside = (e: { from: string; to: string }) =>
+      (e.from === 'art' && e.to.endsWith('static/art/manifest.json')) || (e.from === 'sound' && /static\/audio\/(manifest|kk)\.json$/.test(e.to));
+    const bad = edges
+      .filter((e) => !(ALLOW[e.from] ?? []).includes(e.to) && !outside(e))
+      .map((e) => `${e.file} → ${e.to}`);
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('the relay boundary', () => {
+  it('relay/ (its code, tests and scripts) imports from the app only contract/, and contract/ reaches only itself, types.ts and random.ts', () => {
+    const RELAY = resolve(LIB, '../../../relay');
+    const APP = resolve(LIB, '../..');
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => {
+      const p = join(d, f);
+      return statSync(p).isDirectory() ? (f === 'node_modules' ? [] : walk(p)) : /\.ts$/.test(f) ? [p] : [];
+    });
+    const seen: string[] = [];
+    const bad: string[] = [];
+    for (const f of ['src', 'test', 'scripts'].flatMap((d) => walk(join(RELAY, d))))
+      for (const [, spec] of readFileSync(f, 'utf8').matchAll(/(?<![\w-])(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+        if (!spec.startsWith('.')) continue;
+        const target = fileOf(resolve(dirname(f), spec));
+        if (!target.startsWith(`${APP}/`)) continue;
+        seen.push(target);
+        if (!target.startsWith(join(LIB, 'contract/'))) bad.push(`${relative(RELAY, f)} → ${relative(APP, target)}`);
+      }
+    expect(seen.length).toBeGreaterThan(10); // the scan found the relay's imports
+    expect(bad).toEqual([]);
+    // what the relay bundles through the contract
+    const ok = (f: string) => f.startsWith(join(LIB, 'contract/')) || f === join(LIB, 'types.ts') || f === join(LIB, 'random.ts');
+    const reached = new Set(seen.flatMap((f) => [f, ...reachable(f)]));
+    expect([...reached].filter((f) => !ok(f)).map((f) => relative(APP, f))).toEqual([]);
+  });
+});
+
+describe('import specifiers', () => {
+  it('are all understood by this scan (relative, #lib/, $lib/, a package or Kit)', () => {
+    expect(unknown).toEqual([]);
+  });
+});
+
+describe('weight is never rewarded', () => {
+  it('model/bells.ts and scoring/* never import model/weight.ts, even indirectly', () => {
+    const weight = join(LIB, 'model/weight.ts');
+    expect(existsSync(weight)).toBe(true);
+    const roots = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];
+    expect(roots.length).toBeGreaterThanOrEqual(2); // model/bells.ts + scoring/bells.ts
+    expect(roots.filter((r) => reachable(r).has(weight)).map((r) => relative(LIB, r))).toEqual([]);
+    // the check can see an import of weight.ts (けんこう reaches it)
+    expect(reachable(join(LIB, 'components/health/Health.svelte')).has(weight)).toBe(true);
+  });
+});
+
+describe('scenery is never rewarded', () => {
+  it('model/bells.ts and scoring/* never import model/finds.ts (the ずかん) or the island scenery, even indirectly', () => {
+    const finds = join(LIB, 'model/finds.ts');
+    expect(existsSync(finds)).toBe(true);
+    const roots = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];
+    const bad = (r: string) => [...reachable(r)].some((f) => f === finds || f.includes('/components/island/'));
+    expect(roots.filter(bad).map((r) => relative(LIB, r))).toEqual([]);
+  });
+});
+
+describe('かいがら never mix with ベル', () => {
+  it('the economy (model/bells.ts, scoring/*) never imports the shop’s fold, and the shop never the economy or its prices', () => {
+    const shop = [join(LIB, 'model/shop.ts'), join(LIB, 'contract/shop.ts')];
+    for (const f of shop) expect(existsSync(f)).toBe(true);
+    const economy = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];
+    // (the model's State reads the shop's rows as it reads a tally's: model/state.ts → contract/shop.ts, its shapes only)
+    expect(economy.filter((r) => reachable(r).has(shop[0])).map((r) => relative(LIB, r))).toEqual([]);
+    const bells = [...economy, join(LIB, 'config/rules.ts'), join(LIB, 'contract/rules.ts')];
+    expect(shop.filter((r) => bells.some((f) => reachable(r).has(f))).map((r) => relative(LIB, r))).toEqual([]);
+  });
+});
+
+describe('meals are never rewarded', () => {
+  it('model/bells.ts and scoring/* never import the food catalog (lib/food/) or the model’s meal log, even indirectly', () => {
+    const roots = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];
+    const food = (f: string) => relative(LIB, f).startsWith('food/') || f === join(LIB, 'model/food.ts');
+    expect(roots.filter((r) => [...reachable(r)].some(food)).map((r) => relative(LIB, r))).toEqual([]);
+  });
+});

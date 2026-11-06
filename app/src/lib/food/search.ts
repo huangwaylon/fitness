@@ -1,0 +1,105 @@
+// The food search's index and ranking (ported from the calorie PoC's core/search.js). Pure: the caller owns the lists.
+import { searchKey } from './text.ts';
+import type { Item } from './types.ts';
+
+/** An item as the search sees it: its name's and aliases' keys, every searchable field joined (`h`), its curated boost
+ *  and its rank penalty. */
+export interface Entry {
+  it: Item;
+  n: string;
+  al: string[];
+  h: string;
+  pop: number;
+  pen: number;
+  /** The name's head as a key (headOf), built on its first prefix hit. */
+  hd?: string;
+}
+
+/** Each curated pop level (1–3) outweighs a little over half a match tier, so 食パン (substring, pop 3) beats パン粉
+ *  (prefix, pop 1). */
+const POP_WEIGHT = 0.6;
+/** A `secondary` dataset's items (regional, school lunch, products) rank below a core item a curated alias matches. */
+export const SECONDARY_PENALTY = 1.5;
+/** A packaged product (db.ts PRODUCT_SOURCES) ranks a little below the other secondary items too: たまご finds 卵, not
+ *  a brand called たまご. */
+export const PRODUCT_PENALTY = 0.5;
+
+/** An item's searchable fields as keys, in this order: its name, `full`, each alias, `en`, `brand`, the barcode
+ *  (`jan`), `cat`. scripts/food-data.ts ships them joined by a space (`keys`: no key holds one, nor a query token),
+ *  so loading the catalog builds none. */
+export function keysOf(it: Item): string[] {
+  return [searchKey(it.name), searchKey(it.full), ...(it.aliases ?? []).map(searchKey), searchKey(it.en), searchKey(it.brand), it.jan ?? '', searchKey(it.cat)];
+}
+
+export function entryOf(it: Item, pen = 0): Entry {
+  const na = it.aliases?.length ?? 0;
+  const shipped = typeof it.keys === 'string' ? it.keys.split(' ') : null;
+  // the shipped keys, unless missing or not this item's (data cached before they were): built here then
+  const keys = shipped?.length === na + 6 ? shipped : keysOf(it);
+  return { it, n: keys[0], al: na ? keys.slice(2, 2 + na) : [], h: keys === shipped ? it.keys! : keys.join(' '), pop: it.pop ?? 0, pen };
+}
+
+/** A name up to its first bracket or space, as a key (「水（ミネラルウォーター）」 → 水, 「鮭（しろさけ） 生」 → 鮭). */
+export const headOf = (name: string): string => searchKey(name.split(/[（(［[【\s　]/)[0]);
+/** An alias exact: level with a name's prefix, a hair under it (鶏むね: 鶏むね肉 before サラダチキン, whose alias it is). */
+const ALIAS_EXACT = 1.05;
+
+/** Lower is better: the name exact (or its head: 水 finds 水（ミネラルウォーター）), then its prefix or an alias exact
+ *  (level: たまご finds 卵 as ごはん finds ごはん（精白米）), a substring of the name, then an alias's prefix, a substring
+ *  of one, then any other field. */
+export function tierOf(e: Entry, q: string): number {
+  if (e.n === q) return 0;
+  if (e.n.startsWith(q)) return (e.hd ??= headOf(e.it.name)) === q ? 0 : 1;
+  if (e.al.includes(q)) return ALIAS_EXACT;
+  if (e.n.includes(q)) return 2;
+  if (e.al.some((a) => a.startsWith(q))) return 4;
+  if (e.al.some((a) => a.includes(q))) return 5;
+  return 6;
+}
+
+/** Every query token (split on spaces) in an item's text, best first. One row per normalized name + kcal, and one
+ *  per cross-source verify group (`groupOf`): a group shows its best non-secondary hit (else its best) at the place of
+ *  its best hit, so a school lunch's closer name never hides the core item. */
+export function search(entries: readonly Entry[], query: string, limit = 60, groupOf: (id: string) => number | undefined = () => undefined): Item[] {
+  const tokens = query.trim().split(/[\s　]+/).map(searchKey).filter(Boolean);
+  if (!tokens.length) return [];
+  const q = tokens.join('');
+  type Hit = { e: Entry; s: number; i: number };
+  const hits: Hit[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (tokens.every((t) => e.h.includes(t))) hits.push({ e, s: tierOf(e, q) + e.pen - e.pop * POP_WEIGHT, i });
+  }
+  /** The ranking: score, then curated pop, then the shorter name, then the list's order. */
+  const before = (a: Hit, b: Hit): number => a.s - b.s || b.e.pop - a.e.pop || a.e.n.length - b.e.n.length || a.i - b.i;
+  // Each group's representative: its best non-secondary hit, else its best.
+  const best = new Map<number, { any: Hit; core?: Hit }>();
+  for (const h of hits) {
+    const g = groupOf(h.e.it.id);
+    if (g === undefined) continue;
+    const r = best.get(g);
+    if (!r) best.set(g, { any: h, core: h.e.pen <= 0 ? h : undefined });
+    else {
+      if (before(h, r.any) < 0) r.any = h;
+      if (h.e.pen <= 0 && (!r.core || before(h, r.core) < 0)) r.core = h;
+    }
+  }
+  // Ranked a score at a time (scores are a few discrete values): only as many hits sorted as the top `limit` need.
+  const byScore = new Map<number, Hit[]>();
+  for (const h of hits) (byScore.get(h.s) ?? byScore.set(h.s, []).get(h.s)!).push(h);
+  const seen = new Set<string | number>();
+  const out: Item[] = [];
+  for (const score of [...byScore.keys()].sort((x, y) => x - y)) {
+    for (const h of byScore.get(score)!.sort(before)) {
+      const g = groupOf(h.e.it.id);
+      const r = g === undefined ? undefined : best.get(g)!;
+      const e = r ? (r.core ?? r.any).e : h.e;
+      const k = `${e.n}|${e.it.kcal}`;
+      if (seen.has(k) || (g !== undefined && seen.has(g))) continue;
+      seen.add(k);
+      if (g !== undefined) seen.add(g);
+      if (out.push(e.it) >= limit) return out;
+    }
+  }
+  return out;
+}
