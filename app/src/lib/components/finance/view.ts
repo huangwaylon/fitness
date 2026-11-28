@@ -162,3 +162,14 @@ export function templateProblem(d: Pick<TplDraft, 'desc' | 'amt' | 'day'>): 'des
 /** The template a checked draft saves (the scheduling fields ride along untouched). */
 export const templateOf = (t: FinTemplate, d: TplDraft): FinTemplate =>
   ({ ...t, desc: d.desc.trim(), amt: d.amt.trim() ? draftYen(d.amt) : null, cat: d.cat, payer: d.payer, day: Number(d.day), ps: savedShare(d.held) });
+
+/** The donut's slices (SummaryCard, DonutChart.jsx): the month's categories with a spend, biggest first as given, at
+ *  most `max`; past it, the tail folded into one 「その他」 (`other`). A category itself named so joins the fold, so
+ *  the legend never lists that name twice. `uncategorized` names the blank category. */
+export function donutSlices(byCat: readonly { cat: string; amt: number }[], other: string, uncategorized: string, max = 6): { key: string; label: string; amt: number }[] {
+  const list = byCat.filter((c) => c.amt > 0).map((c) => ({ key: c.cat, label: c.cat || uncategorized, amt: c.amt }));
+  if (list.length <= max) return list;
+  const own = list.filter((s) => s.label !== other);
+  const tail = [...own.slice(max - 1), ...list.filter((s) => s.label === other)];
+  return [...own.slice(0, max - 1), { key: '\u0000other', label: other, amt: tail.reduce((n, c) => n + c.amt, 0) }];
+}

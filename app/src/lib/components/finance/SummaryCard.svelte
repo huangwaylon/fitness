@@ -2,12 +2,13 @@
   // The month's spending (SummaryCard.jsx + DonutChart.jsx): 支出 and its total, ひとりあたり as a meter (two values:
   // the number is the chart) with each person's line (負担 by default, 支払い toggled: a per-device preference), and
   // カテゴリー別 as a donut (hand-rolled SVG, a circumference of exactly 100, at most six slices, the tail folded into
-  // その他) with its legend (name, value, share). Nothing when the month spent nothing.
+  // その他, a category of that name in it too: view.ts donutSlices) with its legend (name, value, share). Nothing when
+  // the month spent nothing.
   import Phrases from '../ui/Phrases.svelte';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
-  import { PEOPLE_AB, type People } from './view.ts';
+  import { donutSlices, PEOPLE_AB, type People } from './view.ts';
 
   interface Props {
     total: number;
@@ -32,8 +33,7 @@
 
   const RADIUS = 15.91549431, C = 21, MAX = 6;
   const slices = $derived.by(() => {
-    const list = byCat.filter((c) => c.amt > 0).map((c) => ({ key: c.cat, label: c.cat || t('fin.sum.uncategorized'), amt: c.amt }));
-    const folded = list.length <= MAX ? list : [...list.slice(0, MAX - 1), { key: '\u0000other', label: t('fin.sum.other'), amt: list.slice(MAX - 1).reduce((n, c) => n + c.amt, 0) }];
+    const folded = donutSlices(byCat, t('fin.sum.other'), t('fin.sum.uncategorized'), MAX);
     const sum = folded.reduce((n, c) => n + c.amt, 0);
     const gap = folded.length > 1 ? 0.6 : 0;
     let offset = 0;

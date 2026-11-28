@@ -1,9 +1,10 @@
 // お金's screens' pure logic (components/finance/view.ts): the people as the old app named them, a row's title and
-// meta, the labels, the split control's transitions and what it saves, the entry and template drafts in and out.
+// meta, the labels, the split control's transitions and what it saves, the entry and template drafts in and out, the
+// donut's slices.
 import { describe, expect, it } from 'vitest';
 import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import {
-  dayLabel, draftOf, draftOfRecurring, entryOf, metaOf, monthLabel, newDraft, newTemplate, nextSplit, peopleOf, savedShare, shownSplit, splitAtPercent,
+  dayLabel, donutSlices, draftOf, draftOfRecurring, draftYen, entryOf, metaOf, monthLabel, newDraft, newTemplate, nextSplit, peopleOf, savedShare, shownSplit, splitAtPercent,
   templateOf, templateProblem, titleOf, toSplit, tplDraftOf
 } from './view.ts';
 
@@ -69,9 +70,14 @@ describe('the entry form', () => {
     expect(entryOf({ ...d, amt: '1,200' }, 'x1', cfg)).toEqual({ id: 'x1', k: 'x', d: '2026-11-20', amt: 1200, payer: 'B', ps: 5000, desc: '', cat: '食費' });
     expect(entryOf({ ...d, payer: 'A', amt: '1000' }, 'x1', cfg)?.ps).toBe(8000);
   });
-  it('refuses a missing, zero or junk amount', () => {
+  it('refuses a missing, zero, junk or over-1億 amount; takes the bounds and a typed comma', () => {
     const d = newDraft('A', '2026-11-20', cfg);
-    for (const amt of ['', '0', 'abc', '-5']) expect(entryOf({ ...d, amt }, 'x', cfg)).toBeNull();
+    for (const amt of ['', '0', 'abc', '-5', '100,000,001']) expect(entryOf({ ...d, amt }, 'x', cfg)).toBeNull();
+    expect(['1', '100,000,000', ' 1,250 '].map(draftYen)).toEqual([1, 100_000_000, 1250]);
+  });
+  it('a note saved trimmed; no category configured: blank', () => {
+    expect(entryOf({ ...newDraft('A', '2026-11-20', cfg), amt: '5', desc: '  ランチ ' }, 'x', cfg)?.desc).toBe('ランチ');
+    expect(newDraft('A', '2026-11-20', { cats: [] }).cat).toBe('');
   });
   it('an edit keeps its share pinned (a payer switch keeps it) and drops the import mark and a delete', () => {
     const d = draftOf(e({ ps: 7000, imp: 1, del: 5 }), cfg);
@@ -85,6 +91,10 @@ describe('the entry form', () => {
   it('a recurring month opens empty when variable, following the default when blank', () => {
     const d = draftOfRecurring({ id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '光熱費' }, cfg);
     expect(d).toMatchObject({ amt: '', desc: '電気代', cat: '光熱費', held: null });
+    // a fixed one with a pinned share: both shown, saved under the month's instance id
+    const f = draftOfRecurring({ id: 't#2026-11', k: 'x', d: '2026-11-05', amt: 1490, payer: 'B', ps: 7000, desc: '動画', cat: '' }, cfg);
+    expect(f).toMatchObject({ amt: '1490', cat: '食費', held: { mode: 'custom', ps: 7000 } });
+    expect(entryOf(f, 't#2026-11', cfg)).toMatchObject({ id: 't#2026-11', amt: 1490, ps: 7000, d: '2026-11-05' });
   });
 });
 
@@ -104,5 +114,25 @@ describe('the template form', () => {
   });
   it('a new cost: mine, from this month, every month, on the 1st', () => {
     expect(newTemplate('t2', 'B', '2026-11', cfg)).toEqual({ id: 't2', desc: '', cat: '食費', payer: 'B', amt: null, ps: null, months: [], day: 1, from: '2026-11', to: null });
+  });
+});
+
+describe('the donut', () => {
+  const c = (cat: string, amt: number) => ({ cat, amt });
+  it('every category with a spend, the blank one named; none at 0', () => {
+    expect(donutSlices([c('食費', 300), c('', 200), c('外食', 0)], 'その他', '未分類')).toEqual([{ key: '食費', label: '食費', amt: 300 }, { key: '', label: '未分類', amt: 200 }]);
+  });
+  it('past six, the tail folded into その他 (its sum kept)', () => {
+    const cats = [c('a', 70), c('b', 60), c('c', 50), c('d', 40), c('e', 30), c('f', 20), c('g', 10)];
+    const s = donutSlices(cats, 'その他', '未分類');
+    expect(s.map((x) => [x.label, x.amt])).toEqual([['a', 70], ['b', 60], ['c', 50], ['d', 40], ['e', 30], ['その他', 30]]);
+  });
+  it('a category itself named その他 joins the fold: never two slices of that name (the demo’s October listed both)', () => {
+    const cats = [c('家賃', 98000), c('食費', 16330), c('旅行', 15800), c('その他', 13490), c('外食', 7550), c('光熱費', 6120), c('交通', 2400), c('日用品', 2090)];
+    const s = donutSlices(cats, 'その他', '未分類');
+    expect(s.map((x) => [x.label, x.amt])).toEqual([['家賃', 98000], ['食費', 16330], ['旅行', 15800], ['外食', 7550], ['光熱費', 6120], ['その他', 13490 + 2400 + 2090]]);
+    expect(s.reduce((n, x) => n + x.amt, 0)).toBe(cats.reduce((n, x) => n + x.amt, 0));
+    // six or fewer: その他 is a category like any
+    expect(donutSlices(cats.slice(0, 6), 'その他', '未分類').map((x) => x.key)).toContain('その他');
   });
 });
