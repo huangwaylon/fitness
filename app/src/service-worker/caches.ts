@@ -453,12 +453,12 @@ const isMapLibre = (path: string): boolean => /\/_app\/immutable\/(chunks\/mapli
  *  on the wire), 英語すごろく's word lists (`sg`, ~150 KB: a game first opened offline has no words) and 保存した場所's
  *  search data (`places-kinds`, `places-gazetteer`: lib/places/facets.ts, ~13 and ~17 KB). Not precached (the English ones change with every string): kept once used, and carried by each install after that. */
 const isFeatureChunk = (path: string): boolean => /\/_app\/immutable\/(chunks\/(en(-[\w-]+)?|wedding|scan|sg|fin)\.[\w-]+\.js|assets\/zxing_reader\.[\w-]+\.wasm|assets\/places-(kinds|gazetteer)\.[\w-]+\.json)$/.test(path);
-/** A carried chunk's name (`en-<part>`; `wedding`, `sg`: one name for all the feature's chunks; `scan`, its
+/** A carried chunk's name (`en-<part>`; `wedding`, `sg`, `fin`: one name for all the feature's chunks; `scan`, its
  *  wasm's too) in its path or URL, else null. */
 export const carriedNameOf = (path: string): string | null =>
   /(?:^|\/)_app\/immutable\/assets\/zxing_reader\.[\w-]+\.wasm$/.test(path) ? 'scan'
   : (/(?:^|\/)_app\/immutable\/assets\/(places-(?:kinds|gazetteer))\.[\w-]+\.json$/.exec(path)?.[1] ??
-    /(?:^|\/)_app\/immutable\/chunks\/(en(?:-[\w-]+)?|wedding|scan|sg)\.[\w-]+\.js$/.exec(path)?.[1] ?? null);
+    /(?:^|\/)_app\/immutable\/chunks\/(en(?:-[\w-]+)?|wedding|scan|sg|fin)\.[\w-]+\.js$/.exec(path)?.[1] ?? null);
 /** The build files kept in the shell on first use and carried by each install (MapLibre and the features above): listed in the worker's manifest though not precached (vite.config.ts swPrecacheOnly). */
 export const carried = (path: string): boolean => {
   const p = path.startsWith('/') ? path : `/${path}`;

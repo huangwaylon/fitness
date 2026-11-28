@@ -3,7 +3,7 @@
 // caches only); the island's worker never deletes its cache (caches.ts staleCaches).
 import { describe, expect, it } from 'vitest';
 import { MONEY_PREFIX, SHELL, staleCaches } from './caches.ts';
-import { isMoneyWorker, moneyCacheName, moneyFiles, moneyRoute, staleMoneyCaches } from './money.ts';
+import { heldDone, installMoney, isMoneyWorker, moneyCacheName, moneyFiles, moneyRoute, moneyShell, staleMoneyCaches } from './money.ts';
 
 const ROOT = 'https://island.example/';
 const SCOPE = `${ROOT}money/`;
@@ -45,5 +45,54 @@ describe('money worker', () => {
   it("the island's worker never deletes お金's caches (one Safari origin holds both)", () => {
     const keys = [`${MONEY_PREFIX}2026-11-27.aaa`, `${SHELL}old`, `${SHELL}cur`, 'retired-v1'];
     expect(staleCaches(keys, `${SHELL}cur`, [])).toEqual(['retired-v1']);
+  });
+});
+
+/** An in-memory Cache: the calls an install and a navigation make (`addAll` "fetches" `net:<url>`). */
+function memCache(files: Record<string, string> = {}) {
+  const m = new Map<string, Response>(Object.entries(files).map(([k, v]) => [k, new Response(v)]));
+  const key = (r: RequestInfo | URL) => (typeof r === 'string' ? r : r instanceof URL ? r.href : r.url);
+  const cache = {
+    match: async (r: RequestInfo | URL) => m.get(key(r))?.clone(),
+    keys: async () => [...m.keys()].map((u) => new Request(u)),
+    put: async (r: RequestInfo | URL, res: Response) => void m.set(key(r), res),
+    addAll: async (rs: Request[]) => {
+      for (const r of rs) m.set(r.url, new Response(`net:${r.url}`));
+    }
+  };
+  return { m, cache };
+}
+const text = async (m: Map<string, Response>, u: string) => m.get(u)?.clone().text();
+
+describe('money worker: a deploy', () => {
+  const list = [`${ROOT}money/`, `${ROOT}_app/immutable/entry/start.SAME.js`, `${ROOT}_app/immutable/chunks/fin.NEW.js`, `${ROOT}_app/immutable/assets/fredoka.SAME.woff2`, `${ROOT}money/manifest.webmanifest`];
+  it('copies the unchanged hashed files from the older cache; fetches the shell, the manifest and what changed', async () => {
+    const old = memCache({ [`${ROOT}money/`]: 'old shell', [`${ROOT}_app/immutable/entry/start.SAME.js`]: 'start', [`${ROOT}_app/immutable/chunks/fin.OLD.js`]: 'fin old', [`${ROOT}_app/immutable/assets/fredoka.SAME.woff2`]: 'font' });
+    const cur = memCache();
+    const fetched = await installMoney(list, cur.cache, [old.cache], ROOT);
+    expect(fetched).toEqual([`${ROOT}money/`, `${ROOT}_app/immutable/chunks/fin.NEW.js`, `${ROOT}money/manifest.webmanifest`]);
+    expect(await text(cur.m, `${ROOT}_app/immutable/entry/start.SAME.js`)).toBe('start');
+    expect(await text(cur.m, `${ROOT}money/`)).toBe(`net:${ROOT}money/`);
+    // a first install (no older cache) fetches all of them
+    expect(await installMoney(list, memCache().cache, [], ROOT)).toEqual(list);
+  });
+
+  it('keeps the newest older cache while a page open at activate is; the older ones go', () => {
+    const keys = [`${MONEY_PREFIX}v1`, `${MONEY_PREFIX}v2`, `${MONEY_PREFIX}v3`];
+    expect(staleMoneyCaches(keys, `${MONEY_PREFIX}v3`)).toEqual([`${MONEY_PREFIX}v2`, `${MONEY_PREFIX}v1`]);
+    const held = { cache: `${MONEY_PREFIX}v2`, clients: ['page-1'] };
+    expect(heldDone(held, ['page-1', 'page-2'])).toBe(false);
+    expect(heldDone(held, ['page-2'])).toBe(true);
+    expect(heldDone(held, [])).toBe(true);
+  });
+});
+
+describe('money worker: a launch', () => {
+  const html = (v: string) => `<html><script>__sveltekit_x = {\n base: "",\n version: "${v}"\n };</script></html>`;
+  it("answers with this version's cached shell at once, never another build's", async () => {
+    const c = memCache({ [`${ROOT}money/`]: html('2026-11-29.aaa') });
+    expect(await (await moneyShell(c.cache, `${ROOT}money/`, '2026-11-29.aaa'))?.text()).toBe(html('2026-11-29.aaa'));
+    expect(await moneyShell(c.cache, `${ROOT}money/`, '2026-11-29.bbb')).toBeUndefined();
+    expect(await moneyShell(memCache().cache, `${ROOT}money/`, '2026-11-29.aaa')).toBeUndefined();
   });
 });

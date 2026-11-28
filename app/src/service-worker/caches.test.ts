@@ -131,6 +131,14 @@ describe('precache', () => {
     expect(carryPlan(['_app/immutable/chunks/sg.N1.js', '_app/immutable/chunks/sg.N2.js'], ['https://x.test/_app/immutable/chunks/sg.O1.js']).fetch).toEqual(['_app/immutable/chunks/sg.N1.js', '_app/immutable/chunks/sg.N2.js']);
     for (const p of ['_app/immutable/chunks/sgx.Ab1.js', '_app/immutable/chunks/sugoroku.Ab1.js']) expect(carried(p)).toBe(false);
   });
+  it("お金's chunks left out, kept once used, carried by the name fin: a deploy that changes one fetches it (the sheet opens offline)", () => {
+    const fin = ['_app/immutable/chunks/fin.A1.js', '/fitness/_app/immutable/chunks/fin.B2.js'];
+    for (const p of fin) expect([precachable(p), carried(p)]).toEqual([false, true]);
+    expect(fin.map(carriedNameOf)).toEqual(['fin', 'fin']);
+    expect(carryPlan(['_app/immutable/chunks/fin.N1.js', '_app/immutable/chunks/fin.B2.js'], ['https://x.test/_app/immutable/chunks/fin.O1.js', 'https://x.test/_app/immutable/chunks/fin.B2.js']))
+      .toEqual({ copy: ['_app/immutable/chunks/fin.B2.js'], fetch: ['_app/immutable/chunks/fin.N1.js'] });
+    for (const p of ['_app/immutable/chunks/finance.Ab1.js', '_app/immutable/chunks/finx.Ab1.js']) expect(carried(p)).toBe(false);
+  });
   it('an install fetches a changed feature chunk by its name (the board: all of its chunks), the rest at first use', () => {
     const files = ['_app/immutable/chunks/en.N1.js', '_app/immutable/chunks/en-food.N2.js', '_app/immutable/chunks/en-tent.N5.js', '_app/immutable/chunks/wedding.N3.js', '_app/immutable/chunks/wedding.N4.js'];
     const old = (p: string) => `https://x.test/_app/immutable/chunks/${p}`;
