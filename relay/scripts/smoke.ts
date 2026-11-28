@@ -330,9 +330,15 @@ if (KEY_C) {
   const since = new Date(Date.now() - 120_000).toISOString(), fin = await api(KEY_B, 'snapshot', { kinds: 'fin', since });
   check(fin.ok === true && fin.rows.metrics.length === 0 && fin.rows.events.every((r: unknown[]) => String(r[3]).startsWith('fin_')) && fin.rows.events.some((r: unknown[]) => r[3] === 'fin_e'), "the money's snapshot holds its rows alone");
   const pc = await api(KEY_A, 'paircode');
-  check(pc.ok === true && (await api(null, 'pairredeem', { code: pc.code })).key === KEY_A, "a pairing code redeems for its member's key, once");
+  // (a device token, never the key: docs/finance.md "Paired devices"; revoked at once, so runs never pile devices up)
+  const dev = await api(null, 'pairredeem', { code: pc.code, label: 'smoke' });
+  check(pc.ok === true && dev.ok === true && dev.me === 'A' && typeof dev.key === 'string' && dev.key !== KEY_A && /^d1a[0-9a-f]{88}$/.test(dev.key), "a pairing code redeems for a device token of its member's, never the key");
+  if (dev.ok) {
+    check((await api(dev.key, 'whoami')).me === 'A' && (await api(KEY_B, 'devices')).devices?.some((d: { id: string }) => d.id === dev.dev) === true, "the device token is its member's, and listed");
+    check((await api(KEY_A, 'devrevoke', { id: dev.dev })).ok === true && (await api(dev.key, 'whoami')).error === 'unauthorized', 'a revoked device token is refused at once');
+  }
   if (KEY_C) {
-    for (const [action, extra] of [['event', { id: 'smoke-gfin', type: 'fin_e', data: e }], ['snapshot', { kinds: 'fin' }], ['paircode', {}], ['finlog', {}]] as const) {
+    for (const [action, extra] of [['event', { id: 'smoke-gfin', type: 'fin_e', data: e }], ['snapshot', { kinds: 'fin' }], ['paircode', {}], ['finlog', {}], ['devices', {}], ['devrevoke', {}]] as const) {
       check((await api(KEY_C, action, extra)).error === 'forbidden', `the guest's ${action === 'snapshot' ? 'money snapshot' : action} is forbidden`);
     }
     check(!/"fin_/.test(JSON.stringify(await api(KEY_C, 'snapshot', { since }))), "the guest's snapshot has no money row");
