@@ -36,6 +36,8 @@ async function open(page: Page, context: BrowserContext, who: Who = 'A') {
   seed(rec);
   await rec.pair(context, who);
   await page.goto(PAGE);
+  // (the record's rows in: 37 shown, the deleted one hidden)
+  if (who !== 'G') await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '37');
   return rec;
 }
 const row = (page: Page, id: string) => page.locator(`[data-desk-table] [data-id="${id}"]`);
@@ -173,6 +175,7 @@ test('定期: the month grid shows what is recorded, a click records a due month
 
 test('精算: prefilled with who owes whom and how much, one save brings the balance to 0', async ({ page, context }) => {
   const rec = await open(page, context);
+  await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '37');
   const net = Number(await page.locator('[data-desk-balance]').getAttribute('data-desk-balance'));
   expect(net).toBeGreaterThan(0); // うめ owes ウェイ
   await page.locator('[data-desk-settle]').click();
