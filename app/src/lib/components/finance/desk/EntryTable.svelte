@@ -4,14 +4,16 @@
   /** A column of the table: its key, its title, its width (a grid track) and how a cell edits (none: read only). */
   export type Col = CellCol;
   export const EDITABLE: readonly Col[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k'];
-  export type CellEdit = (e: FinEntry, col: Col, value: string) => void;
+  /** Saves a cell's edit; a refused value returns its reason (the editor stays open with it). */
+  export type CellEdit = (e: FinEntry, col: Col, value: string) => string | null;
 </script>
 
 <script lang="ts">
   // The desk's table (DeskApp.svelte): every row in view, drawn a window at a time (rows of ROW_H; a year's money is ~2k
   // rows, a few dozen drawn), its header sticky, a click on a title sorting by it, a checkbox a row (shift: a range),
   // the totals row at the foot. A cell is a grid cell the arrows move between; Enter, F2 or a double click edits it in
-  // place, Enter saving, Esc dropping, Tab saving and going on to the next.
+  // place, Enter saving, Esc dropping, Tab saving and going on to the next. A refused value keeps the editor open with
+  // what was typed (aria-invalid), the reason under the cell.
   import { FIN_BP } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import { percentOf } from '#lib/finance/split.ts';
@@ -40,7 +42,7 @@
   const HEADS: { key: SortKey | null; label: string; num?: boolean }[] = [
     { key: null, label: '' },
     { key: 'd', label: '日付' },
-    { key: 'desc', label: '内容' },
+    { key: 'desc', label: 'メモ' },
     { key: 'cat', label: 'カテゴリー' },
     { key: 'payer', label: '支払った人' },
     { key: 'ps', label: '分担', num: true },
@@ -63,6 +65,9 @@
   let cursor = $state<{ r: number; c: number }>({ r: 0, c: 0 });
   let editing = $state<{ id: string; col: Col } | null>(null);
   let draft = $state('');
+  /** The open editor's refusal (the value refused: it clears as the text changes). */
+  let refused = $state<{ value: string; error: string } | null>(null);
+  const cellError = $derived(refused && refused.value === draft ? refused.error : null);
   /** The last row checked (shift-click ranges from it). */
   let anchor = -1;
 
@@ -79,7 +84,7 @@
 
   const aShare = (e: FinEntry): number => (e.payer === 'A' ? e.ps : FIN_BP - e.ps);
   const yen = (n: number): string => formatYen(n);
-  const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '') + formatYen(Math.abs(n)).replace('￥', '¥');
+  const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '') + formatYen(Math.abs(n));
   const editable = (e: FinEntry, col: Col): boolean => !(col === 'ps' && e.k === 's');
 
   function valueOf(e: FinEntry, col: Col): string {
@@ -110,15 +115,23 @@
     cursor = { r, c };
     editing = { id: e.id, col: COLS[c] };
     draft = valueOf(e, COLS[c]);
+    refused = null;
   }
 
-  /** The edit saved (when changed); `move` then goes to the next (+1) or previous (−1) editable cell of the row. */
-  function commit(move = 0): void {
+  /** The edit saved (when changed); `move` then goes to the next (+1) or previous (−1) editable cell of the row. A
+   *  refused value keeps the editor (focused again unless the focus left it: `blur`). */
+  function commit(move = 0, blur = false): void {
     if (!editing) return;
     const { id, col } = editing;
     const e = rows.find((x) => x.id === id);
+    const error = e && draft !== valueOf(e, col) ? onedit(e, col, draft) : null;
+    if (error) {
+      refused = { value: draft, error };
+      if (!blur) queueMicrotask(() => scroller?.querySelector<HTMLElement>('[data-desk-edit]')?.focus());
+      return;
+    }
     editing = null;
-    if (e && draft !== valueOf(e, col)) onedit(e, col, draft);
+    refused = null;
     const r = cursor.r;
     if (move) {
       let c = cursor.c + move;
@@ -133,6 +146,7 @@
   }
   function cancel(): void {
     editing = null;
+    refused = null;
     focusCell(cursor.r, cursor.c);
   }
 
@@ -203,34 +217,36 @@
         {@const r = first + i}
         {@const b = bal.get(e.id)}
         <div class="row" role="row" aria-rowindex={r + 2} aria-selected={selected.has(e.id)} style:top="{r * ROW_H}px"
-          class:sel={selected.has(e.id)} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
+          class:sel={selected.has(e.id)} class:editing={editing?.id === e.id} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
           <div class="td" role="gridcell">
-            <input type="checkbox" aria-label="{e.d} {e.desc || '（内容なし）'}を選択" checked={selected.has(e.id)}
+            <input type="checkbox" aria-label="{e.d} {e.desc || '（メモなし）'}を選択" checked={selected.has(e.id)}
               onclick={(ev) => (ev.preventDefault(), toggle(r, ev.shiftKey))} data-desk-check />
           </div>
           {#each COLS as col, c (col)}
             {@const on = editing?.id === e.id && editing.col === col}
             <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the grid's keys: gridKeys) -->
-            <div class="td c-{col}" class:num={col === 'ps' || col === 'amt'} class:ro={!editable(e, col)} role="gridcell" tabindex={cursor.r === r && cursor.c === c ? 0 : -1}
+            <div class="td c-{col}" class:num={col === 'ps' || col === 'amt'} class:ro={!editable(e, col)} class:bad={on && !!cellError} role="gridcell" tabindex={cursor.r === r && cursor.c === c ? 0 : -1}
               data-c={c} data-col={col} onclick={() => (cursor = { r, c })} ondblclick={() => startEdit(r, c)} aria-readonly={!editable(e, col)}>
               {#if on}
                 {#if col === 'cat'}
-                  <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit()} data-desk-edit>
-                    <option value="">（なし）</option>
+                  <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(0, true)} data-desk-edit>
+                    <option value="">未分類</option>
                     {#each [...new Set([...cats, e.cat].filter(Boolean))] as x (x)}<option value={x}>{x}</option>{/each}
                   </select>
                 {:else if col === 'payer'}
-                  <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit()} data-desk-edit>
+                  <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(0, true)} data-desk-edit>
                     <option value="A">{names.A}</option><option value="B">{names.B}</option>
                   </select>
                 {:else if col === 'k'}
-                  <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit()} data-desk-edit>
+                  <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(0, true)} data-desk-edit>
                     <option value="x">支出</option><option value="s">精算</option>
                   </select>
                 {:else}
                   <input type={col === 'd' ? 'date' : 'text'} inputmode={col === 'amt' || col === 'ps' ? 'numeric' : undefined} bind:value={draft} use:grab
-                    onkeydown={editKeys} onblur={() => commit()} aria-label={HEADS[c + 1].label} data-desk-edit />
+                    onkeydown={editKeys} onblur={() => commit(0, true)} aria-label={HEADS[c + 1].label} aria-invalid={cellError ? 'true' : undefined}
+                    aria-describedby={cellError ? 'desk-cell-error' : undefined} data-desk-edit />
                 {/if}
+                {#if cellError}<span class="cellerr" id="desk-cell-error" role="alert" data-desk-cell-error>{cellError}</span>{/if}
               {:else if col === 'd'}{e.d}
               {:else if col === 'desc'}<span class="txt">{e.desc}</span>{#if pending.has(e.id)}<span class="saving">保存中…</span>{/if}
               {:else if col === 'cat'}<span class="txt">{e.cat}</span>
@@ -296,6 +312,13 @@
     background: #fff; color: var(--c-ink);
   }
   .td.num input { text-align: right; }
+  .row.editing { z-index: 2; }
+  .td.bad { overflow: visible; position: relative; }
+  .td.bad :is(input, select) { border-color: var(--coral-text); }
+  .cellerr {
+    position: absolute; top: calc(100% - 2px); left: 4px; z-index: 3; padding: 3px 8px; border-radius: 6px; white-space: nowrap;
+    font-size: 13px; font-weight: 700; background: var(--c-cream); color: var(--coral-text); border: 2px solid var(--coral-text);
+  }
   input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--c-leaf-edge); cursor: pointer; }
   .who { font-weight: 700; }
   .who-A { color: var(--person-a); }

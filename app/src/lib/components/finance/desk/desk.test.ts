@@ -38,7 +38,7 @@ describe('CSV', () => {
       { id: 'e2', k: 's', d: '2026-11-02', amt: 300, payer: 'A', ps: 0, desc: '', cat: '', del: 5 }
     ];
     const t = exportTable(rows, names, new Map([['e1', -300]]));
-    expect(t[0]).toEqual(['日付', '内容', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID']);
+    expect(t[0]).toEqual(['日付', 'メモ', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID']);
     expect(t[1]).toEqual(['2026-11-01', 'カフェ, 2人', 'Dining', 'うめ', 30, 70, 1000, '支出', '', -300, 'e1']);
     expect(t[2]).toEqual(['2026-11-02', '', '', 'ウェイ', 0, 100, 300, '精算', '削除', '', 'e2']);
     expect(toCsv(t).split('\r\n')[1]).toBe('2026-11-01,"カフェ, 2人",Dining,うめ,30,70,1000,支出,,-300,e1');
@@ -110,9 +110,9 @@ describe('履歴 and words', () => {
     expect(diffFields(null, { id: 'a', amt: 2 })).toEqual([['amt', null, 2]]);
   });
   it('the balance as a sentence; a field’s value', () => {
-    expect(balanceLine(1200, names)).toBe('うめがウェイに ￥1,200');
-    expect(balanceLine(-5, names)).toBe('ウェイがうめに ￥5');
-    expect(balanceLine(0, names)).toBe('精算済み');
+    expect(balanceLine(1200, names)).toBe('うめがウェイに ¥1,200');
+    expect(balanceLine(-5, names)).toBe('ウェイがうめに ¥5');
+    expect(balanceLine(0, names)).toBe('精算ずみ');
     expect(fieldValue('payer', 'B', names)).toBe('うめ');
     expect(fieldValue('del', null, names)).toBe('有効');
     expect(fieldValue('months', [], names)).toBe('毎月');

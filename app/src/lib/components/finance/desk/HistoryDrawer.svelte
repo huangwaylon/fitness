@@ -49,7 +49,7 @@
 
 <aside class="drawer" aria-label="履歴" data-desk-drawer={entry.id}>
   <header>
-    <h2>履歴 <small>{entry.d} {entry.desc || '（内容なし）'}</small></h2>
+    <h2>履歴 <small>{entry.d} {entry.desc || '（メモなし）'}</small></h2>
     <NavButton kind="close" onclick={onclose} data-desk-drawer-close />
   </header>
   {#if failed}

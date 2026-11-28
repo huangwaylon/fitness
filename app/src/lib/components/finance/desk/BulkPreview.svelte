@@ -54,7 +54,7 @@
         <ul class="sample">
           {#each sample as op (op.after.id)}
             <li>
-              <span class="what">{op.before?.d} {op.before?.desc || '（内容なし）'}</span>
+              <span class="what">{op.before?.d} {op.before?.desc || '（メモなし）'}</span>
               {#each diffFields(op.before, op.after) as [k, a, b] (k)}
                 <span class="chg">{fieldLabel(k)}: {fieldValue(k, a, names)} → {fieldValue(k, b, names)}</span>
               {/each}

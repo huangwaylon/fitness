@@ -7,7 +7,7 @@ import type { PersonId } from '#lib/types.ts';
 export type Cell = string | number;
 
 /** The export's columns, the table's order. */
-const HEAD = ['日付', '内容', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID'];
+const HEAD = ['日付', 'メモ', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID'];
 
 /** A text a spreadsheet would read as a formula, kept as text (the full-width ＝＋－＠ too: a Japanese
  *  IME types them, and a spreadsheet may convert them to the ASCII ones). */

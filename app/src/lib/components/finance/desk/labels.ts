@@ -5,19 +5,19 @@ import { formatYen } from '#lib/finance/money.ts';
 import { percentOf } from '#lib/finance/split.ts';
 import type { PersonId } from '#lib/types.ts';
 
-/** The balance (A's side) as a sentence: 「うめがウェイに ¥1,200」 (who owes whom), or 精算済み. */
+/** The balance (A's side) as a sentence: 「うめがウェイに ¥1,200」 (who owes whom), or 精算ずみ. */
 export function balanceLine(net: number, names: Record<PersonId, string>): string {
-  if (net === 0) return '精算済み';
+  if (net === 0) return '精算ずみ';
   return net > 0 ? `${names.B}が${names.A}に ${formatYen(net)}` : `${names.A}が${names.B}に ${formatYen(-net)}`;
 }
 
-const LABEL: Record<string, string> = { d: '日付', desc: '内容', cat: 'カテゴリー', payer: '支払った人', ps: '分担', amt: '金額', k: '種別', del: '状態', imp: '取り込み',
-  months: '月', day: '日', from: '開始', to: '終了', cats: 'カテゴリー', split: '標準の分担', notes: 'メモ' };
+const LABEL: Record<string, string> = { d: '日付', desc: 'メモ', cat: 'カテゴリー', payer: '支払った人', ps: '分担', amt: '金額', k: '種別', del: '状態', imp: '取り込み',
+  months: '月', day: '日', from: '開始', to: '終了', cats: 'カテゴリー', split: '既定の分担', notes: 'よく使うメモ' };
 export const fieldLabel = (k: string): string => LABEL[k] ?? k;
 
 /** A field's value for a person to read ('—' for none). `ps` the payer's share. */
 export function fieldValue(k: string, v: unknown, names: Record<PersonId, string>): string {
-  if (v === null || v === undefined || v === '') return k === 'del' ? '有効' : k === 'to' ? 'なし' : k === 'amt' ? '毎回入力' : '—';
+  if (v === null || v === undefined || v === '') return k === 'del' ? '有効' : k === 'to' ? 'なし' : k === 'amt' ? '金額は変動' : '—';
   switch (k) {
     case 'payer': return names[v as PersonId] ?? String(v);
     case 'amt': return typeof v === 'number' ? formatYen(v) : String(v);

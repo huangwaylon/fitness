@@ -67,13 +67,13 @@
   </section>
 
   <section>
-    <h2>標準の分担 <small>払った人が持つ分</small></h2>
+    <h2>既定の分担 <small>払った人が持つ分</small></h2>
     <label><span>{names.A}が払ったとき、{names.A}の分</span><span class="pct"><input class="input" inputmode="numeric" bind:value={split.A} data-cfg-a />%</span></label>
     <label><span>{names.B}が払ったとき、{names.B}の分</span><span class="pct"><input class="input" inputmode="numeric" bind:value={split.B} data-cfg-b />%</span></label>
   </section>
 
   <section>
-    <h2>メモの候補</h2>
+    <h2>よく使うメモ</h2>
     <ul class="notes">
       {#each notes as n (n)}<li><span>{n}</span><button type="button" aria-label="{n}を削除" onclick={() => (notes = notes.filter((x) => x !== n))}>✕</button></li>{/each}
     </ul>

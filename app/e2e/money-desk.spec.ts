@@ -72,6 +72,80 @@ test('a cell edited in place: Enter saves it to the record, Esc drops an edit, t
   expect(rec.sent.filter((s) => s.data.id === 'e2e-35')).toHaveLength(1);
 });
 
+test('a refused cell value keeps its editor: the text as typed, aria-invalid, the reason at the cell; Esc reverts', async ({ page, context }) => {
+  const rec = await open(page, context);
+  const amt = cell(page, 'e2e-35', 'amt');
+  const was = await amt.textContent();
+  await amt.dblclick();
+  const input = page.locator('[data-desk-edit]');
+  await input.fill('abc');
+  await input.press('Enter');
+  await expect(input).toHaveValue('abc');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('金額は1円〜1億円で');
+  await expect(page.locator('[data-desk-toast]')).toHaveCount(0);
+  await shot(page, 'desk-bad-edit');
+  // edited, the reason goes; a bad date the same
+  await input.fill('12');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveCount(0);
+  await input.press('Escape');
+  await expect(amt).toHaveText(was!);
+  await cell(page, 'e2e-35', 'd').dblclick();
+  await page.locator('[data-desk-edit]').fill('');
+  await page.locator('[data-desk-edit]').press('Enter');
+  await expect(page.locator('[data-desk-edit]')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('[data-desk-cell-error]')).toBeVisible();
+  await page.locator('[data-desk-edit]').press('Escape');
+  await expect(page.locator('[data-desk-edit]')).toHaveCount(0);
+  expect(rec.sent.filter((s) => s.data.id === 'e2e-35')).toHaveLength(0);
+});
+
+test('書き出す’s menu closes on Esc, a click outside and when a dialog opens; 支出を追加 says why it can’t save, centred', async ({ page, context }) => {
+  await open(page, context);
+  const menu = page.locator('details.menu:has([data-desk-export])');
+  await page.locator('[data-desk-export]').click();
+  await expect(menu).toHaveAttribute('open', '');
+  await page.keyboard.press('Escape');
+  await expect(menu).not.toHaveAttribute('open', '');
+  await expect(page.locator('[data-desk-export]')).toBeFocused();
+  await page.locator('[data-desk-export]').click();
+  await page.locator('[data-desk-filters]').click({ position: { x: 600, y: 4 } });
+  await expect(menu).not.toHaveAttribute('open', '');
+  await page.locator('[data-desk-export]').click();
+  await page.locator('[data-desk-add]').click();
+  await expect(menu).not.toHaveAttribute('open', '');
+  // 保存 with nothing typed: the amount's reason at its field, focused; a date emptied: its own
+  const form = page.locator('[data-desk-form="x"]');
+  await expect(form).toBeVisible();
+  await page.locator('[data-f-save]').click();
+  await expect(page.locator('[data-f-error="amt"]')).toHaveText('1250のように金額を入力してください。');
+  await expect(page.locator('[data-f-amt]')).toBeFocused();
+  await page.locator('[data-f-amt]').fill('1200');
+  await expect(page.locator('[data-f-error="amt"]')).toHaveCount(0);
+  await page.locator('[data-f-date]').fill('');
+  await page.locator('[data-f-save]').click();
+  await expect(page.locator('[data-f-error="date"]')).toBeVisible();
+  // centred with a margin, not a bottom sheet
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const box = (await page.locator('dialog[open]').boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(32);
+  expect(900 - (box.y + box.height)).toBeGreaterThanOrEqual(32);
+  expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(2);
+  await shot(page, 'desk-add-bad');
+});
+
+test('the desk’s words are the phone’s, and one yen sign throughout', async ({ page, context }) => {
+  await open(page, context);
+  await expect(page.locator('[data-sort="desc"]')).toHaveText('メモ');
+  await expect(cell(page, 'e2e-35', 'amt')).toHaveText(/^¥[\d,]+$/);
+  await expect(page.locator('[data-desk-totals] .bal')).toHaveText(/^[+−]?¥[\d,]+$/);
+  await page.locator('[data-tab="recur"]').click();
+  await expect(page.locator('[data-recur-new]')).toHaveText('＋ 定期の支出を追加');
+  await expect(page.locator('[data-desk-recur]')).toContainText('✓ 記録ずみ');
+  await page.locator('[data-tab="cfg"]').click();
+  await expect(page.locator('[data-desk-config] h2')).toHaveText(['カテゴリー', /^既定の分担/, 'よく使うメモ']);
+});
+
 test('a bulk change: previewed with its count and balance change, sent as one batch, undone with ⌘Z', async ({ page, context }) => {
   const rec = await open(page, context);
   await page.locator('[data-f="q"]').fill('カフェ'); // e2e-01, -09, -17, -25, -33
@@ -132,7 +206,7 @@ test('export: the CSV holds the rows in view, the XLSX is a workbook', async ({ 
   const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('[data-export="csv"]').click()]);
   expect(csv.suggestedFilename()).toBe('okane-2026-11-04.csv');
   const text = readFileSync((await csv.path())!, 'utf8');
-  expect(text.split('\r\n')).toEqual(['\ufeff日付,内容,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID', expect.stringMatching(/^2026-10-31,精算,,うめ,100,0,5000,精算,,-?\d+,e2e-settle$/), '']);
+  expect(text.split('\r\n')).toEqual(['\ufeff日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID', expect.stringMatching(/^2026-10-31,精算,,うめ,100,0,5000,精算,,-?\d+,e2e-settle$/), '']);
 
   await page.locator('[data-desk-export]').click();
   const [xlsx] = await Promise.all([page.waitForEvent('download'), page.locator('[data-export="xlsx"]').click()]);

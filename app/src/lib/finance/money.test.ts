@@ -127,6 +127,7 @@ describe('formatYen', () => {
     expect(formatYen(1250, 'en')).toContain('1,250');
     expect(formatYen(1250, 'en')).not.toMatch(/[.,]\d{2}$/);
     expect(formatYen(1250)).toContain('1,250');
+    expect(formatYen(1250)).toBe('¥1,250'); // (one sign: never ICU's full-width ￥)
     expect(formatYen(1234567, 'de-DE')).toContain('1.234.567');
     expect(formatYen(-1250, 'en')).toMatch(/-|\(/);
   });

@@ -85,14 +85,15 @@
   async function undo(): Promise<void> {
     const r = await store.undo();
     if (!r) return say('取り消せる変更はありません');
-    say(`取り消した: ${r.label}${r.skipped ? `（${r.skipped}件は他で変更済みのためそのまま）` : ''}`);
+    say(`取り消した: ${r.label}${r.skipped ? `（${r.skipped}件は他で変更ずみのためそのまま）` : ''}`);
   }
 
-  // ---- a cell's edit ----
-  function onedit(e: FinEntry, col: Col, value: string): void {
+  // ---- a cell's edit (a refused value: said at the cell, its editor kept) ----
+  function onedit(e: FinEntry, col: Col, value: string): string | null {
     const next = cellEdit(e, col, value, ledger.config);
-    if ('error' in next) return say(next.error);
-    void send(editBatch(e, next, newId('dke'), `編集: ${e.d} ${e.desc || '（内容なし）'}`));
+    if ('error' in next) return next.error;
+    void send(editBatch(e, next, newId('dke'), `編集: ${e.d} ${e.desc || '（メモなし）'}`));
+    return null;
   }
 
   // ---- bulk ----
@@ -121,13 +122,13 @@
   const settle = $derived(balance.debtor ? { payer: balance.debtor, amt: balance.amt } : null);
   function saveNew(e: Omit<FinEntry, 'id'>): void {
     const full = { ...e, id: newId('') } as FinEntry;
-    void send({ id: newId('dkn'), label: e.k === 's' ? '精算' : `追加: ${e.desc || '（内容なし）'}`, ops: [{ type: 'fin_e', before: null, after: full as unknown as Record<string, unknown> }] });
+    void send({ id: newId('dkn'), label: e.k === 's' ? '精算' : `追加: ${e.desc || '（メモなし）'}`, ops: [{ type: 'fin_e', before: null, after: full as unknown as Record<string, unknown> }] });
   }
   function saveTemplate(t: FinTemplate, before: FinTemplate | null): void {
-    void send({ id: newId('dkt'), label: `定期: ${t.desc}`, ops: [{ type: 'fin_t', before: (before as unknown as Record<string, unknown>) ?? null, after: t as unknown as Record<string, unknown> }] });
+    void send({ id: newId('dkt'), label: `定期の支出: ${t.desc}`, ops: [{ type: 'fin_t', before: (before as unknown as Record<string, unknown>) ?? null, after: t as unknown as Record<string, unknown> }] });
   }
   function recordInstance(e: FinEntry): void {
-    void send({ id: newId('dkr'), label: `定期を記録: ${e.desc} ${e.d.slice(0, 7)}`, ops: [{ type: 'fin_e', before: null, after: e as unknown as Record<string, unknown> }] });
+    void send({ id: newId('dkr'), label: `定期の支出を記録: ${e.desc} ${e.d.slice(0, 7)}`, ops: [{ type: 'fin_e', before: null, after: e as unknown as Record<string, unknown> }] });
   }
   function saveConfig(c: FinConfig): void {
     void send({ id: newId('dkc'), label: '設定', ops: [{ type: 'fin_c', before: { id: 'cfg', ...ledger.config }, after: { id: 'cfg', ...c } }] });
@@ -159,11 +160,28 @@
   }
   let exportMenu = $state<HTMLDetailsElement>();
   let keyMenu = $state<HTMLDetailsElement>();
+  /** The open menu (書き出す, このパソコン) closed; `focus`: its button focused (Esc). */
+  function closeMenus(focus = false): boolean {
+    const open = [exportMenu, keyMenu].find((m) => m?.open);
+    if (!open) return false;
+    open.removeAttribute('open');
+    if (focus) open.querySelector('summary')?.focus();
+    return true;
+  }
+  // a dialog opening closes them (never a menu left open under it)
+  $effect(() => {
+    if (adding || plan || drawer) untrack(() => closeMenus());
+  });
+  /** A press outside the open menu closes it. */
+  function outside(ev: PointerEvent): void {
+    if (!(ev.target instanceof Node) || ![exportMenu, keyMenu].some((m) => m?.open && m.contains(ev.target as Node))) closeMenus();
+  }
 
   // ---- keys ----
   let search = $state<HTMLInputElement>();
   function keys(ev: KeyboardEvent): void {
     const typing = ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLSelectElement;
+    if (ev.key === 'Escape' && closeMenus(true)) return ev.preventDefault();
     if (document.querySelector('dialog[open]')) return;
     if (ev.key === '/' && !typing && tab === 'rec') {
       ev.preventDefault();
@@ -215,7 +233,7 @@
   const filtered = $derived(JSON.stringify(filter) !== JSON.stringify({ ...NO_FILTER }));
 </script>
 
-<svelte:window onkeydown={keys} />
+<svelte:window onkeydown={keys} onpointerdown={outside} />
 <svelte:head>
   <meta name="robots" content="noindex,nofollow" />
   <title>お金の管理</title>
@@ -243,7 +261,7 @@
       <h1>お金の管理</h1>
       <nav class="tabs" aria-label="表示">
         <button type="button" aria-pressed={tab === 'rec'} onclick={() => (tab = 'rec')} data-tab="rec">記録</button>
-        <button type="button" aria-pressed={tab === 'recur'} onclick={() => (tab = 'recur')} data-tab="recur">定期</button>
+        <button type="button" aria-pressed={tab === 'recur'} onclick={() => (tab = 'recur')} data-tab="recur">定期の支出</button>
         <button type="button" aria-pressed={tab === 'cfg'} onclick={() => (tab = 'cfg')} data-tab="cfg">設定</button>
       </nav>
       <p class="balance" aria-live="polite" data-desk-balance={balance.net}><span class="soft">残高</span> <strong>{balanceLine(balance.net, names)}</strong></p>
@@ -281,7 +299,7 @@
           <select bind:value={filter.payer} data-f="payer"><option value={null}>全員</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
         </label>
         <label>カテゴリー
-          <select bind:value={filter.cat} data-f="cat"><option value={null}>すべて</option><option value="">（なし）</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
+          <select bind:value={filter.cat} data-f="cat"><option value={null}>すべて</option><option value="">未分類</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
         </label>
         <label>種別
           <select bind:value={filter.kind} data-f="kind"><option value={null}>すべて</option><option value="x">支出</option><option value="s">精算</option></select>

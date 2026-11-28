@@ -225,7 +225,8 @@ says 未送信 with 再送, the same event ids).
   preview plans it again and shows it again (`stalePlan`), never writing the old values back. ⌘Z sends the inverse as
   another batch, leaving any slot someone changed since alone; a new entry undone is deleted (`del`), never removed.
   Texts go cleaned as the record keeps them (`cleanBatch`), so ⌘Z finds its own row; a cell the record would refuse
-  (a date off the calendar, an amount outside 1…1億, a share outside 0–100) is said and not sent (`cellEdit`).
+  (a date off the calendar, an amount outside 1…1億, a share outside 0–100) is not sent: its editor stays open with
+  the text as typed (aria-invalid), the reason under the cell (`cellEdit`).
 - **履歴:** a row's `finlog` (who, when in Tokyo, each field before → after) in a drawer.
 - **精算** prefilled with who owes whom and how much; **定期**: every template field and a 12-month grid (recorded, due,
   not scheduled; a due fixed-amount month records with a click, its instance id); **設定**: categories, each person's
@@ -240,6 +241,10 @@ says 未送信 with 再送, the same event ids).
 - **Reads:** on the window's return (focus and visibilitychange) one read, none while one runs or within 30 s
   (`refreshBack`); the search is folded once a keystroke and each entry once (`filters.ts`), the URL written once the
   typing pauses (`deskParts.ts debounced`).
+- **Words:** the phone's (the old app's), one spelling a term: メモ, 既定の分担, よく使うメモ, 記録ずみ, 定期の支出,
+  未分類, 金額は変動; one yen sign, `formatYen`'s half-width ¥ in every engine. 支出を追加 / 精算 is a dialog centred in
+  the window; 保存 says a refused field at the field. The menus (書き出す, このパソコン) close on Esc, a press outside
+  and a dialog opening.
 - Tests: `desk/*.test.ts` (filters, inverse ops, CSV/XLSX), `e2e/money-desk.spec.ts` (1440×900, Chromium and WebKit, a
   record of its own seeded with made-up money).
 - Follow-up: `desk/EntryDialog.svelte` and `labels.ts balanceLine` fold into the shared finance components.

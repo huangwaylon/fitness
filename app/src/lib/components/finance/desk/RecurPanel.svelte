@@ -67,32 +67,32 @@
 
 <div class="recur" data-desk-recur>
   <section class="list">
-    <header><h2>定期</h2><button type="button" onclick={() => edit(null)} data-recur-new>＋ 新しい定期</button></header>
+    <header><h2>定期の支出</h2><button type="button" onclick={() => edit(null)} data-recur-new>＋ 定期の支出を追加</button></header>
     <ul>
       {#each templates as t (t.id)}
         <li>
           <button type="button" class="item" aria-pressed={editing?.id === t.id} onclick={() => edit(t)} data-recur-item={t.id}>
             <strong>{t.desc}</strong>
-            <span class="soft">{t.amt === null ? '毎回入力' : formatYen(t.amt)} · {names[t.payer]} · {fieldValue('months', t.months, names)} {t.day}日{#if t.to} · {t.to}まで{/if}</span>
+            <span class="soft">{t.amt === null ? '金額は変動' : formatYen(t.amt)} · {names[t.payer]} · {fieldValue('months', t.months, names)} {t.day}日{#if t.to} · {t.to}まで{/if}</span>
           </button>
         </li>
       {:else}
-        <li class="soft">まだ定期はありません</li>
+        <li class="soft">まだありません</li>
       {/each}
     </ul>
   </section>
 
   <form class="form" onsubmit={(e) => (e.preventDefault(), save())} data-recur-form={editing?.id ?? 'new'}>
-    <h2>{editing ? '定期を編集' : '新しい定期'}</h2>
-    <label class="wide"><span>内容</span><input class="input" bind:value={f.desc} maxlength={FIN_DESC} data-r-desc /></label>
+    <h2>{editing ? '定期の支出を編集' : '定期の支出を追加'}</h2>
+    <label class="wide"><span>名前</span><input class="input" bind:value={f.desc} maxlength={FIN_DESC} data-r-desc /></label>
     <label><span>カテゴリー</span>
-      <select class="input" bind:value={f.cat}><option value="">（なし）</option>{#each [...new Set([...config.cats, f.cat].filter(Boolean))] as c (c)}<option value={c}>{c}</option>{/each}</select>
+      <select class="input" bind:value={f.cat}><option value="">未分類</option>{#each [...new Set([...config.cats, f.cat].filter(Boolean))] as c (c)}<option value={c}>{c}</option>{/each}</select>
     </label>
     <label><span>支払った人</span>
       <select class="input" bind:value={f.payer}><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
     </label>
-    <label><span>金額（空欄で毎回入力）</span><input class="input" inputmode="numeric" bind:value={f.amt} data-r-amt /></label>
-    <label><span>分担（{names.A}の分 %、空欄で標準）</span><input class="input" inputmode="numeric" bind:value={f.share} data-r-share /></label>
+    <label><span>金額（変動する場合は空欄）</span><input class="input" inputmode="numeric" bind:value={f.amt} data-r-amt /></label>
+    <label><span>分担（{names.A}の分 %、空欄で既定）</span><input class="input" inputmode="numeric" bind:value={f.share} data-r-share /></label>
     <fieldset class="wide months">
       <legend>月（選ばなければ毎月）</legend>
       {#each Array.from({ length: 12 }, (_, i) => i + 1) as m (m)}
@@ -103,13 +103,13 @@
     <label><span>開始</span><input class="input" bind:value={f.from} placeholder="2026-01" data-r-from /></label>
     <label><span>終了（空欄で続く）</span><input class="input" bind:value={f.to} placeholder="YYYY-MM" data-r-to /></label>
     <div class="acts wide">
-      {#if editing && !editing.to}<button type="button" onclick={() => (f.to = month)}>今月で終了</button>{/if}
+      {#if editing && !editing.to}<button type="button" onclick={() => (f.to = month)}>この支出を停止</button>{/if}
       <button type="submit" class="primary" disabled={!ok} data-r-save>保存</button>
     </div>
   </form>
 
   <section class="grid wide" aria-label="月ごとの記録">
-    <h2>月ごとの記録 <small>✓ 記録済み · ・ 未記録（クリックで記録）</small></h2>
+    <h2>月ごとの記録 <small>✓ 記録ずみ · ・ 未記録（クリックで記録）</small></h2>
     <div class="gt" style:--n={months.length} role="table">
       <div class="gr gh" role="row"><span role="columnheader"></span>{#each months as m (m)}<span role="columnheader" class:now={m === month}>{short(m)}</span>{/each}</div>
       {#each grid as row (row.t.id)}
@@ -117,11 +117,11 @@
           <span class="name" role="rowheader">{row.t.desc}</span>
           {#each row.cells as c (c.month)}
             <span role="cell" class="cell {c.state}" data-cell={c.month} data-state={c.state}>
-              {#if c.state === 'rec'}<span class:gone={c.del} title={c.del ? '削除済み（記録済みとして数える）' : undefined}>✓ {formatYen(c.amt)}</span>
+              {#if c.state === 'rec'}<span class:gone={c.del} title={c.del ? '削除ずみ（記録ずみとして数える）' : undefined}>✓ {formatYen(c.amt)}</span>
               {:else if c.state === 'due'}
                 {#if row.t.amt !== null && !all.has(finInstanceId(row.t.id, c.month))}
                   <button type="button" class="due" onclick={() => record(row.t, c.month)} aria-label="{row.t.desc} {c.month}を記録">・ 記録</button>
-                {:else}<span class="soft" title="金額は毎回入力">・ 未</span>{/if}
+                {:else}<span class="soft" title="金額は変動">・ 未</span>{/if}
               {/if}
             </span>
           {/each}

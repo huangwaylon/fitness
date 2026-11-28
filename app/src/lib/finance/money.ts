@@ -74,12 +74,13 @@ export function parseYen(input: unknown): number | null {
 /** Formatters by locale (the currency and its zero fraction digits fixed): one per amount on screen is costly. */
 const FORMATTERS = new Map<string, Intl.NumberFormat>();
 
-/** Whole yen as "¥1,250" in `locale` (never the device's: an en-NZ phone would show "JP¥"). For people, never stored. */
+/** Whole yen as "¥1,250" in `locale` (never the device's: an en-NZ phone would show "JP¥"). For people, never stored.
+ *  The sign always the half-width ¥ (Chromium's ICU writes ja's full-width ￥, WebKit's ¥): one sign on every screen. */
 export function formatYen(yen: number, locale = 'ja'): string {
   let f = FORMATTERS.get(locale);
   // the fraction digits stated, not left to ICU: what a person reads mustn't vary with its version
   if (!f) FORMATTERS.set(locale, (f = new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY', minimumFractionDigits: 0, maximumFractionDigits: 0 })));
-  return f.format(assertYen(yen));
+  return f.format(assertYen(yen)).replace('￥', '¥');
 }
 
 /**
