@@ -24,6 +24,9 @@ One page: the parts, how data moves, where the code is, what limits it; detail i
   auth by per-person key, shape checks, `at` stamps, push to open phones, the shop's stored ledger. `IslandRoom`
   relays live intents (walks, catches, presence) and keeps the Tokyo weather. `IslandLog` is the capped, allow-listed
   log and counts the day's rows read and written. [backend.md](backend.md); operating it: [ops/runbook.md](ops/runbook.md).
+- **お金** (the couple's shared expenses, members only) rides the same record as `fin_*` events; besides its island
+  sheet it is its own home-screen app at `/money/` (own manifest, worker and cache; a desk view when wide), and the old
+  app's Google Sheet is synced in by hand ([finance.md](finance.md)).
 - **Health data** arrives from each iPhone's Shortcut ([ops/shortcut-health-sync.md](ops/shortcut-health-sync.md)).
 - **The bots** are separate Workers on the same account: `gym-bot` ([gym/README.md](../gym/README.md)) and the ITS
   booker ([its/README.md](../its/README.md)); the app's ボット sheet reads them and the relay's `/jobs` ([bots.md](bots.md)).
@@ -62,6 +65,7 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | GitHub (App token) | Backups, dispatches, releases | the relay, its-bot, workflows |
 | Google Maps list | 保存した場所 and their photo links | `places-pull.yml`, `places-details.yml` |
 | OpenFreeMap, GSI | Map tiles | the phone |
+| Google Sheets (the old money app's Apps Script) | お金's one-way sync, read only | `relay/scripts/fin-sync.ts`, by hand |
 | YAMAP | Reading a hike link | the relay (`/hiking`) |
 | kalori.jp, Open Food Facts | Chain menus (weekly scrape), products | food-data, workflows; Kalori pictures hotlinked |
 | YouTube | English clips, embedded | the phone |
@@ -86,11 +90,11 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `app/src/lib/config/`, `scoring/` | The rules as data, versioned by week; ベル and badges |
 | `app/src/lib/sync/`, `store/`, `offline/` | The relay client (record, live socket), write queue, cache, pairing; Svelte stores; offline packs |
 | `app/src/lib/world/`, `layout/`, `villagers/` | The island's pure game model (walks, critters, weather, seeds); the editable layout; villagers |
-| `app/src/lib/components/` | The UI: `world3d/` and `island/` (3D island), `tent/` and `rooms/`, `museum/`, `shop/`, `health/`, `food/`, `look/`, `bots/`, `travel/`, `map/`, `hiking/`, `places/`, `todo/`, `wedding/`, `board/`, `editor/`, `panel/` (設定), `ui/` (kit) |
-| `app/src/lib/food/`, `kalori/`, `english/`, `sugoroku/`, `speech/`, `travel/`, `hiking/`, `places/`, `wedding/`, `gym/`, `its/`, `jobs/`, `push/` | Feature logic and data loading |
+| `app/src/lib/components/` | The UI: `world3d/` and `island/` (3D island), `tent/` and `rooms/`, `museum/`, `shop/`, `health/`, `food/`, `look/`, `bots/`, `travel/`, `map/`, `hiking/`, `places/`, `todo/`, `wedding/`, `board/`, `editor/`, `finance/` (お金), `panel/` (設定), `ui/` (kit) |
+| `app/src/lib/food/`, `kalori/`, `english/`, `sugoroku/`, `speech/`, `travel/`, `hiking/`, `places/`, `wedding/`, `finance/`, `gym/`, `its/`, `jobs/`, `push/` | Feature logic and data loading |
 | `app/src/lib/sound/`, `time/`, `i18n/`, `styles/`, `ui-state/` | Music and cues; clocks and holidays; ja/en strings; CSS tokens; UI state and test switches |
 | `app/src/service-worker/` | Precache, offline shell, update at a safe moment |
-| `app/src/routes/` | Pages: the island, `/tent`, `/museum`, `/shop`, `/editor`, `/pair`, `/s` (share), `/sugoroku`, `/speech`, `/gym` (LINE's link), `/dev` (dev only) |
+| `app/src/routes/` | Pages: the island, `/tent`, `/museum`, `/shop`, `/editor`, `/pair`, `/s` (share), `/sugoroku`, `/speech`, `/gym` (LINE's link), `/money` (お金's own app), `/dev` (dev only) |
 | `app/scripts/` | Asset pipelines, CI helpers, docs-check, benchmarks |
 | `app/e2e/` | Playwright specs ([testing](ops/testing.md)) |
 | `app/static/` | Art, models, audio, food data (`npm run unused` lists what nothing uses) |

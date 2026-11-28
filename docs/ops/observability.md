@@ -43,6 +43,8 @@ agents, the record's `detail` / `warnings`. `js.error` messages scrubbed (120 ch
 - Recovered failures: warn `do.error`; a cron's or job's: error (a job's once a day), scrubbed `msg`; a lost alarm
   `do.alarm`. `cron.backup` carries the App's mint failure and the bots' counts. `dv` joins `ws.hello`, `room.*`,
   `ws.close`. `cron.places`: a pull's change or refusal. `cf.usage`: Jobs' usage read failing or well again.
+- **The money** (counts only): `fin.import` (a run's added / changed / stale / dup / bad), `fin.pair` (a code minted
+  or redeemed; the minute's first `busy`), `req` `forbidden` `why: 'fin'` (a guest at the gate).
 - **Nightly jobs** (`nightly.ts`): ledger check, the money check (`fin.check`, an error on a drift; `finDrift`), link
   sweep, prunes; one `cron.nightly`; `/health/log` `nightlyH`.
 - **Caps** (UTC day, `LOG_CAPS`, 8,000 total): over one, dropped, `log.cap` once. Retention: `relay/src/log.ts` header.

@@ -113,8 +113,10 @@ listener, timer or editor buffer remains (`e2e/memory.ts`; wait out the warm-up,
 components/map/gl.ts `removeMap`.
 
 ## Load budget
-`npm run build` ends with `scripts/load-budget.ts`: first load ≤ 375 KB JS and 70 KB CSS gzipped, with no three.js,
-MapLibre or feature sheet; precache ≤ 3.6 MB; plus share page, `/gym` and English caps. Timing: [perf.md](perf.md#measuring).
+`npm run build` ends with `scripts/load-budget.ts`: first load ≤ 374 KB JS and 70 KB CSS gzipped, with no three.js,
+MapLibre or feature sheet; precache ≤ 3.6 MB; plus share page, `/gym`, `/money` ([finance](../finance.md#budgets)) and
+English caps. CI's Node 24 gzips ~0.4 % larger than a Mac's Homebrew Node: check a cap with `npx node@24
+scripts/load-budget.ts`. Timing: [perf.md](perf.md#measuring).
 
 ## Unused assets
 `npm run unused` (read-only: safe/used/unsure); confirm with `npm run unused:probe -- <port> /tmp/seen.txt` against

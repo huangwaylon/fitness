@@ -2,7 +2,8 @@
 
 A cozy Animal Crossing–style fitness game for a couple in Tokyo (plus a guest). Each iPhone's steps, exercise, Move
 and stand minutes grow fruit on a shared 3D island and earn ベル, spent on treats the couple prices themselves. Around
-it: a meal log, health trends, trips, trails, places, to-dos, English study and two booking bots. A Japanese-first PWA
+it: a meal log, health trends, trips, trails, places, to-dos, English study, the couple's shared expenses (お金, also
+its own home-screen app at /money/) and two booking bots. A Japanese-first PWA
 on Cloudflare Pages with a Cloudflare relay for the record and the live room.
 
 **App:** https://island-fund.pages.dev/ · **How it fits together:** [docs/architecture.md](docs/architecture.md)

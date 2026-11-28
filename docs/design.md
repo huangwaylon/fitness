@@ -124,7 +124,8 @@ One rule app-wide (`ui/nav.test.ts`).
   Esc close. One button, `ui/NavButton` (`.disc`, 32 in 44; `.pill` over a photo or map); no words but the title.
 - **A half-filled form asks first** (`ui/discard.svelte.ts`).
 - **Forms and confirms:** a form is ✕ + one footer action; an inline edit キャンセル + its action. A confirm answers
-  with the verb, never はい / いいえ (`ActionSheet` or `Sheet confirm`); an undoable delete acts at once with 取り消す.
+  with the verb, never はい / いいえ (`ActionSheet` or `Sheet confirm`); an undoable delete acts at once with 取り消す
+  (お金 excepted: the old app's confirm, [finance](finance.md#the-phone)).
 - Full-height sheets open at once; a form sheet or level slides 240 ms.
 
 ### Unified kit

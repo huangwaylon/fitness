@@ -52,11 +52,17 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **The shared money on the record:** `fin_*` events, members only at two layers (the Worker's gate, the record's
   rule), soft delete by `del` kept for good, an append-only `fin_log`, a nightly `fincheck`
   ([finance](finance.md)). Why: one store, backed up nightly; the guest never sees it even via the cache.
+- **The old app's Sheet stays the money's system of record** during the proof of concept: a one-way Sheet → record
+  sync run by hand, never a cron, with a parity report to the yen ([finance](finance.md#sync-from-the-sheet)). Why:
+  the couple keep using what they trust until the record has matched it long enough to cut over.
+- **Per-person keys for お金 too:** a pairing code returns the member's own key, not a per-device token; a lost device
+  is a rotation of that member's key ([runbook §3](ops/runbook.md#3-rotate-a-key)). Why: one key model, the owner's
+  choice; the rare loss costs a re-pair.
 - **お金's phone page is the old shared-expense app's design** ([finance](finance.md#the-phone)): its layout, copy,
   system fonts, glyphs and its 🐼 / 🐻 person marks (an exception to no emoji in chrome, this page only), in the
   app's colours and sheet chrome (the island's ✕); no settle button on the phone (the old app had none: settlements
-  come from the bank import, the sync or the desk's 精算); its icon on /money. Why: the two already know that app; only
-  the theme joins the island's, minimal UI and UX change.
+  come from the sync, the desk's 精算 or a later bank import); deletes confirm first and come back from 削除ずみ, no
+  取り消す; its ¥ icon on /money. Why: the two already know that app; only the theme joins the island's.
 - <a id="the-guest"></a>**The guest:** the same app as a member, its villager and own wallet too, but never the
   members' からだ figures, enforced by the record (`contract/guest.ts`, [backend](backend.md#the-guest)); its wallet
   earns nothing without Health data. Why: a UI-only rule would leak via the cache.
@@ -69,8 +75,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **The menu: one fixed grid for everyone** ([design](design.md#island)); old `menuOrder` / `menuHidden` prefs taken,
   never read. Why: a fixed place is learned once.
 - **ほか: 結婚式 · ボット · お金; 設定 a regular tile on a row of its own** ([design](design.md#island)): お金 a member's
-  tile only; the guest has the same 設定 tile. Why: ボット is used often enough for the menu (the user, 2026-11-28), and
-  設定 reads best as a tile like the rest (2026-11-29, not a header gear).
+  tile only; the guest has the same 設定 tile. Why: ボット is used often enough for the menu, and 設定 reads best as a
+  tile like the rest (not a header gear).
 - **No text selection** except fields and `.selectable`. Why: a long press is a game gesture.
 
 ## Health and meals

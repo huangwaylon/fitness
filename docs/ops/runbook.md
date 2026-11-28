@@ -49,6 +49,9 @@ and `its/worker/` (the old key fails at once); the person pastes it on the pairi
 **Key**; update the keys file (`~/.config/island-fund/keys`; `/admin` signs with `KEY_A:KEY_B`), `relay/.smoke-keys`
 (`npx wrangler secret bulk .smoke-keys --env test`) and the secrets bundle (§6).
 
+**A lost or given-away device:** rotate that member's key as above; it also ends any お金 app or desk paired with a
+code (a code redeems for the member's own key, [finance](../finance.md#members-only)). Their other phones re-pair.
+
 **`KEY_C`** (guest, relay only): `secret put` / `secret delete KEY_C` ends guest access. **`PLACES_KEY`** (§9): `npx
 wrangler secret put PLACES_KEY` (and `--env test`), `gh secret set RELAY_PLACES_KEY`, a `PLACES_KEY=` line in the keys
 file; delete it to turn the places path off.
@@ -84,7 +87,7 @@ its README's "Operations".
 from `relay/` run `npx wrangler dev --local --persist-to /tmp/restore-drill/state --port 8790 --ip 127.0.0.1
 --env-file /tmp/restore-drill/keys`; with `env -u KEY_A -u KEY_B -u KEY_C RELAY_ORIGIN=http://127.0.0.1:8790
 KEYS_FILE=/tmp/restore-drill/keys` `load` it, then compare `counts` (`events` ~1 % fewer), `wallet`, `shopcheck`,
-`decorcheck` with live. Bots: `wrangler dev --local --var MODE:off` in `its/worker/` (8799) and `gym/` (8798) with
+`decorcheck` and `fincheck` (count and balance) with live. Bots: `wrangler dev --local --var MODE:off` in `its/worker/` (8799) and `gym/` (8798) with
 `KEY_A`, `ITS_RUNNER_TOKEN`, `GYM_TOKEN`; restore, read back equal. Then stop all, `rm -rf /tmp/restore-drill`.
 
 **The secrets bundle:** `~/.config/island-fund/secrets-bundle.age` (600) holds every Worker and Actions secret this Mac
@@ -149,6 +152,8 @@ good list serves; fix `itemOf`/`parseList`. Healthy: `/places/status` `syncedAt`
 ## 10. Pair a phone
 Safari → https://island-fund.pages.dev/ → Share → **Add to Home Screen** *first*, then paste the key in the installed
 app (it has its own storage). Then the Shortcut: [shortcut-health-sync.md](shortcut-health-sync.md) §2–4.
+**お金's app** (a member's): 設定 → ホームに追加 in the island's お金 shows the steps and a code (5 minutes, once); open
+https://island-fund.pages.dev/money/, Add to Home Screen, type the code ([finance](../finance.md#the-money-app)).
 
 ### The guest
 The same with `KEY_C` (§3), no Shortcut. Send them:
