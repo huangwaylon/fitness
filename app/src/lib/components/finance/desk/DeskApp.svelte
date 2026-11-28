@@ -1,0 +1,421 @@
+<script lang="ts">
+  // お金の管理: the desk view of /money/ on a wide screen (docs/finance.md "The desktop"), members only, mouse and keyboard.
+  // 記録: every entry in one table (EntryTable.svelte) with its filters in the URL, bulk changes previewed and sent as one
+  // group (batches.ts), ⌘Z, a row's 履歴, 精算, export; 定期 (RecurPanel.svelte); 設定 (ConfigPanel.svelte). The data:
+  // deskStore.svelte.ts (the record's money rows, online). Keys: "/" the search, ⌘Z undo, Esc the selection, ⌘A all.
+  // The key on a shared computer: このセッションだけ, or 忘れる. The guest is told 「メンバー専用」 (the relay refuses it too).
+  import { onMount, untrack } from 'svelte';
+  import { FIN_BP, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+  import { localDateAt } from '#lib/contract/tokyo.ts';
+  import { balanceOf } from '#lib/finance/balance.ts';
+  import { parseYen } from '#lib/finance/money.ts';
+  import { monthAt } from '#lib/finance/dates.ts';
+  import { PEOPLE } from '#lib/config/rules.ts';
+  import { liveBadge } from '../../editor/liveBadge.ts';
+  import { DeskStore, newId } from './deskStore.svelte.ts';
+  import { NO_FILTER, runningBalances, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
+  import { editBatch, planBulk, withKind, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
+  import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
+  import { balanceLine } from './labels.ts';
+  import EntryTable, { type Col } from './EntryTable.svelte';
+  import BulkPreview from './BulkPreview.svelte';
+  import HistoryDrawer from './HistoryDrawer.svelte';
+  import EntryDialog from './EntryDialog.svelte';
+  import RecurPanel from './RecurPanel.svelte';
+  import ConfigPanel from './ConfigPanel.svelte';
+  import Icon from '../../ui/Icon.svelte';
+
+  const store = new DeskStore();
+  const names = { A: PEOPLE.A.villager, B: PEOPLE.B.villager };
+  const today = localDateAt(Date.now());
+  const month = monthAt(Date.now());
+
+  // ---- the view, as the URL keeps it ----
+  const first = viewFromParams(new URLSearchParams(location.search));
+  let filter = $state<DeskFilter>(first.filter);
+  let sort = $state<DeskSort>(first.sort);
+  let tab = $state<'rec' | 'recur' | 'cfg'>(((t) => (t === 'recur' || t === 'cfg' ? t : 'rec'))(new URLSearchParams(location.search).get('tab')));
+  $effect(() => {
+    const p = viewToParams(filter, sort, new URLSearchParams(location.search));
+    if (tab === 'rec') p.delete('tab');
+    else p.set('tab', tab);
+    const q = p.toString();
+    if (q !== location.search.slice(1)) history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash}`);
+  });
+
+  const ledger = $derived(store.ledger);
+  const entries = $derived(ledger.entries);
+  const bal = $derived(runningBalances(entries));
+  const rows = $derived(viewRows(entries, filter, sort, bal));
+  const totals = $derived(totalsOf(rows));
+  const balance = $derived(balanceOf(entries));
+  const months = $derived([...new Set(entries.map((e) => e.d.slice(0, 7)))].sort().reverse());
+  const cats = $derived([...new Set([...ledger.config.cats, ...entries.map((e) => e.cat).filter(Boolean)])]);
+  const pending = $derived(new Set(store.unsent.flatMap((b) => b.ops.map((o) => String(o.after.id)))));
+  const me = $derived(store.me === 'B' ? 'B' : 'A');
+
+  let selected = $state.raw(new Set<string>());
+  // the selection keeps only rows still in view
+  $effect(() => {
+    const ids = new Set(rows.map((e) => e.id));
+    const s = untrack(() => selected);
+    if ([...s].some((id) => !ids.has(id))) selected = new Set([...s].filter((id) => ids.has(id)));
+  });
+  const chosen = $derived(rows.filter((e) => selected.has(e.id)));
+
+  // ---- the status line ----
+  let toast = $state<string | null>(null);
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  function say(t: string): void {
+    toast = t;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toast = null), 3200);
+  }
+  let online = $state(navigator.onLine);
+  const badge = $derived(liveBadge(online && store.status === 'ready' && !store.error, online, store.unsent.reduce((n, b) => n + b.ops.length, 0)));
+
+  async function send(b: Batch | null): Promise<void> {
+    if (!b) return;
+    const r = await store.send(b);
+    if (r.ok) say(`${b.label}`);
+    else say(r.error === 'offline' ? `未送信: ${b.label}（再送できます）` : `送れませんでした: ${b.label}（${r.error ?? ''}）`);
+  }
+  async function undo(): Promise<void> {
+    const r = await store.undo();
+    if (!r) return say('取り消せる変更はありません');
+    say(`取り消した: ${r.label}${r.skipped ? `（${r.skipped}件は他で変更済みのためそのまま）` : ''}`);
+  }
+
+  // ---- a cell's edit ----
+  function onedit(e: FinEntry, col: Col, value: string): void {
+    let next: FinEntry = { ...e };
+    const v = value.trim();
+    switch (col) {
+      case 'd':
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return say('日付は YYYY-MM-DD で');
+        next.d = v;
+        break;
+      case 'desc': next.desc = v; break;
+      case 'cat': next.cat = v; break;
+      case 'payer': next.payer = v === 'B' ? 'B' : 'A'; break;
+      case 'amt': {
+        const y = parseYen(v);
+        if (!y || y < 1) return say('金額は1円以上で');
+        next.amt = y;
+        break;
+      }
+      case 'ps': {
+        if (!/^\d{1,3}$/.test(v) || Number(v) > 100) return say('分担は0〜100で');
+        const a = Number(v) * 100;
+        next.ps = e.payer === 'A' ? a : FIN_BP - a;
+        break;
+      }
+      case 'k': next = withKind(e, v === 's' ? 's' : 'x', ledger.config); break;
+    }
+    void send(editBatch(e, next, newId('dke'), `編集: ${e.d} ${e.desc || '（内容なし）'}`));
+  }
+
+  // ---- bulk ----
+  let plan = $state<BulkPlan | null>(null);
+  let bulkCat = $state('');
+  let bulkPayer = $state<'' | 'A' | 'B'>('');
+  let bulkShare = $state('');
+  function preview(c: BulkChange): void {
+    plan = planBulk(chosen, entries, c, Date.now(), newId('dkb'));
+  }
+  async function sendPlan(p: BulkPlan): Promise<void> {
+    plan = null;
+    await send(p.batch);
+    selected = new Set();
+  }
+
+  // ---- 履歴, the dialogs ----
+  let drawer = $state<FinEntry | null>(null);
+  let adding = $state<'x' | 's' | null>(null);
+  const settle = $derived(balance.debtor ? { payer: balance.debtor, amt: balance.amt } : null);
+  function saveNew(e: Omit<FinEntry, 'id'>): void {
+    const full = { ...e, id: newId('') } as FinEntry;
+    void send({ id: newId('dkn'), label: e.k === 's' ? '精算' : `追加: ${e.desc || '（内容なし）'}`, ops: [{ type: 'fin_e', before: null, after: full as unknown as Record<string, unknown> }] });
+  }
+  function saveTemplate(t: FinTemplate, before: FinTemplate | null): void {
+    void send({ id: newId('dkt'), label: `定期: ${t.desc}`, ops: [{ type: 'fin_t', before: (before as unknown as Record<string, unknown>) ?? null, after: t as unknown as Record<string, unknown> }] });
+  }
+  function recordInstance(e: FinEntry): void {
+    void send({ id: newId('dkr'), label: `定期を記録: ${e.desc} ${e.d.slice(0, 7)}`, ops: [{ type: 'fin_e', before: null, after: e as unknown as Record<string, unknown> }] });
+  }
+  function saveConfig(c: FinConfig): void {
+    void send({ id: newId('dkc'), label: '設定', ops: [{ type: 'fin_c', before: { id: 'cfg', ...ledger.config }, after: { id: 'cfg', ...c } }] });
+  }
+
+  // ---- export ----
+  function download(name: string, blob: Blob): void {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const table = () => exportTable(rows, names, bal);
+  function exportCsv(): void {
+    download(exportName(filter.from, filter.to, today, 'csv'), new Blob([toCsv(table())], { type: 'text/csv;charset=utf-8' }));
+  }
+  async function exportXlsx(): Promise<void> {
+    const { toXlsx } = await import('./xlsx.ts');
+    download(exportName(filter.from, filter.to, today, 'xlsx'), new Blob([toXlsx(table()) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  }
+  async function copyTsv(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(toTsv(table()));
+      say(`${rows.length}件をコピーしました（Googleスプレッドシートに貼り付けできます）`);
+    } catch {
+      say('コピーできませんでした');
+    }
+  }
+  let exportMenu = $state<HTMLDetailsElement>();
+  let keyMenu = $state<HTMLDetailsElement>();
+
+  // ---- keys ----
+  let search = $state<HTMLInputElement>();
+  function keys(ev: KeyboardEvent): void {
+    const typing = ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLSelectElement;
+    if (document.querySelector('dialog[open]')) return;
+    if (ev.key === '/' && !typing && tab === 'rec') {
+      ev.preventDefault();
+      search?.focus();
+      search?.select();
+    } else if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) {
+      ev.preventDefault();
+      void undo();
+    } else if (ev.key === 'Escape' && !typing) {
+      if (drawer) drawer = null;
+      else if (selected.size) selected = new Set();
+    }
+  }
+
+  onMount(() => {
+    void store.load();
+    const on = () => (online = navigator.onLine);
+    const back = () => document.visibilityState === 'visible' && store.status === 'ready' && void store.refresh();
+    addEventListener('online', on);
+    addEventListener('offline', on);
+    document.addEventListener('visibilitychange', back);
+    addEventListener('focus', back);
+    return () => {
+      removeEventListener('online', on);
+      removeEventListener('offline', on);
+      document.removeEventListener('visibilitychange', back);
+      removeEventListener('focus', back);
+    };
+  });
+
+  // ---- pairing (no key on this computer) ----
+  let code = $state('');
+  let pairSession = $state(true);
+  let pairError = $state<string | null>(null);
+  async function pair(): Promise<void> {
+    pairError = null;
+    const e = await store.pair(code, pairSession);
+    if (e) pairError = e === 'offline' ? 'オフラインです' : 'コードが違うか、期限切れです';
+  }
+  function forget(): void {
+    if (!confirm('このパソコンからお金の鍵を消します。もう一度使うにはペアリングが必要です。')) return;
+    keyMenu?.removeAttribute('open');
+    store.forget();
+  }
+  const filtered = $derived(JSON.stringify(filter) !== JSON.stringify({ ...NO_FILTER }));
+</script>
+
+<svelte:window onkeydown={keys} />
+<svelte:head>
+  <meta name="robots" content="noindex,nofollow" />
+  <title>お金の管理</title>
+</svelte:head>
+
+<div class="desk" data-desk={store.status} data-me={store.me ?? ''}>
+  {#if store.status === 'guest'}
+    <div class="msg" data-desk-guest>
+      <h1>メンバー専用</h1>
+      <p>お金のページは{names.A}と{names.B}だけが見られます。</p>
+    </div>
+  {:else if store.status === 'nokey'}
+    <form class="msg pair" onsubmit={(e) => (e.preventDefault(), void pair())} data-desk-pair>
+      <h1>このパソコンをつなぐ</h1>
+      <p>スマホのお金 → 設定 で出るペアリングコードを入力してください（5分有効）。</p>
+      <input class="input" bind:value={code} placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" data-pair-code />
+      <label class="row"><input type="checkbox" bind:checked={pairSession} /> このセッションだけ（タブを閉じたら鍵を忘れる）</label>
+      {#if pairError}<p class="err">{pairError}</p>{/if}
+      <button type="submit" class="primary" disabled={code.trim().length < 8}>つなぐ</button>
+    </form>
+  {:else if store.status === 'error'}
+    <div class="msg"><h1>読み込めませんでした</h1><p>{store.error === 'offline' ? 'オフラインです。' : '時間をおいてもう一度。'}</p><button type="button" onclick={() => void store.load()}>もう一度</button></div>
+  {:else}
+    <header class="top">
+      <h1>お金の管理</h1>
+      <nav class="tabs" aria-label="表示">
+        <button type="button" aria-pressed={tab === 'rec'} onclick={() => (tab = 'rec')} data-tab="rec">記録</button>
+        <button type="button" aria-pressed={tab === 'recur'} onclick={() => (tab = 'recur')} data-tab="recur">定期</button>
+        <button type="button" aria-pressed={tab === 'cfg'} onclick={() => (tab = 'cfg')} data-tab="cfg">設定</button>
+      </nav>
+      <p class="balance" aria-live="polite" data-desk-balance={balance.net}><span class="soft">残高</span> <strong>{balanceLine(balance.net, names)}</strong></p>
+      <div class="acts">
+        <button type="button" onclick={() => (adding = 'x')} data-desk-add><Icon name="plus" size={16} stroke={2.6} />追加</button>
+        <button type="button" onclick={() => (adding = 's')} disabled={!settle} data-desk-settle>精算</button>
+        <button type="button" onclick={() => void undo()} disabled={!store.undoStack.length} title="⌘Z" data-desk-undo><Icon name="undo" size={16} stroke={2.6} />取り消す</button>
+        <details class="menu" bind:this={exportMenu}>
+          <summary data-desk-export><Icon name="download" size={16} stroke={2.6} />書き出す</summary>
+          <div class="pop" role="menu">
+            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), exportCsv())} data-export="csv">CSV（{rows.length}件）</button>
+            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void exportXlsx())} data-export="xlsx">Excel（.xlsx）</button>
+            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void copyTsv())} data-export="tsv">スプレッドシート用にコピー</button>
+          </div>
+        </details>
+        <details class="menu" bind:this={keyMenu}>
+          <summary data-desk-key>このパソコン</summary>
+          <div class="pop right">
+            <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={(e) => store.setSessionOnly(e.currentTarget.checked)} data-desk-session />
+              このセッションだけ<small>タブを閉じたら鍵を忘れる</small></label>
+            <button type="button" class="danger" onclick={forget} data-desk-forget>忘れる</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    {#if tab === 'rec'}
+      <div class="filters" role="search" data-desk-filters>
+        <label>期間
+          <select bind:value={filter.from} data-f="from"><option value={null}>はじめから</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+          〜
+          <select bind:value={filter.to} data-f="to"><option value={null}>今まで</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+        </label>
+        <label>支払った人
+          <select bind:value={filter.payer} data-f="payer"><option value={null}>全員</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
+        </label>
+        <label>カテゴリー
+          <select bind:value={filter.cat} data-f="cat"><option value={null}>すべて</option><option value="">（なし）</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
+        </label>
+        <label>種別
+          <select bind:value={filter.kind} data-f="kind"><option value={null}>すべて</option><option value="x">支出</option><option value="s">精算</option></select>
+        </label>
+        <label class="q"><span class="vh">検索</span>
+          <input type="search" bind:this={search} bind:value={filter.q} placeholder="検索（/）" data-f="q"
+            onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
+        </label>
+        <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> 削除も表示</label>
+        {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>条件をクリア</button>{/if}
+      </div>
+
+      {#if selected.size}
+        <div class="bulk" data-desk-bulk={selected.size}>
+          <strong>{selected.size}件を選択</strong>
+          <span class="grp">
+            <select bind:value={bulkCat} aria-label="カテゴリーを変更" data-bulk-cat>
+              <option value="">カテゴリー…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
+            </select>
+            <button type="button" disabled={!bulkCat} onclick={() => preview({ kind: 'cat', cat: bulkCat })} data-bulk-cat-go>変更</button>
+          </span>
+          <span class="grp">
+            <select bind:value={bulkPayer} aria-label="支払った人を変更" data-bulk-payer>
+              <option value="">支払った人…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
+            </select>
+            <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && preview({ kind: 'payer', payer: bulkPayer })} data-bulk-payer-go>変更</button>
+          </span>
+          <span class="grp">
+            <input class="pct" inputmode="numeric" bind:value={bulkShare} placeholder="{names.A}の分 %" aria-label="分担（{names.A}の分 %）" data-bulk-share />
+            <button type="button" disabled={!/^\d{1,3}$/.test(bulkShare.trim()) || Number(bulkShare) > 100} onclick={() => preview({ kind: 'share', aBp: Number(bulkShare) * 100 })} data-bulk-share-go>分担を変更</button>
+          </span>
+          <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>削除</button>
+          {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>復元</button>{/if}
+          <button type="button" class="link" onclick={() => (selected = new Set())}>選択解除</button>
+        </div>
+      {/if}
+
+      <main class="main">
+        {#if store.status === 'loading'}
+          <p class="soft loading">…</p>
+        {:else}
+          <EntryTable {rows} {bal} {totals} {names} {cats} {sort} {selected} {pending}
+            onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
+            onselect={(s) => (selected = s)} {onedit} onhistory={(e) => (drawer = e)} />
+        {/if}
+        {#if drawer}<HistoryDrawer entry={drawer} {names} load={(id) => store.history('fin_e', id)} onclose={() => (drawer = null)} />{/if}
+      </main>
+    {:else if tab === 'recur'}
+      <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} onsave={saveTemplate} onrecord={recordInstance} />
+    {:else}
+      <ConfigPanel config={ledger.config} {names} onsave={saveConfig} />
+    {/if}
+
+    <footer class="status">
+      <span class="live {badge.state}" data-desk-badge={badge.state}>{badge.text}</span>
+      {#if store.unsent.length}<button type="button" class="link" onclick={() => void store.resend()} data-desk-resend>再送</button>{/if}
+      <span class="soft">{entries.length}件{#if ledger.bad} · 読めない行 {ledger.bad}{/if}</span>
+      {#if toast}<span class="toast" role="status" data-desk-toast>{toast}</span>{/if}
+      <span class="keys soft">/ 検索 · ⌘Z 取り消す · Enter 編集 · Esc 選択解除</span>
+    </footer>
+
+    <BulkPreview {plan} {names} onsend={(p) => void sendPlan(p)} onclose={() => (plan = null)} />
+    <EntryDialog kind={adding} {settle} config={ledger.config} {names} {me} {today} onsave={saveNew} onclose={() => (adding = null)} />
+  {/if}
+</div>
+
+<style>
+  .desk {
+    position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 0; box-sizing: border-box; background: var(--c-paper);
+    color: var(--c-ink); font-family: var(--font-ui); font-size: 14px;
+  }
+  .soft { color: var(--c-ink-soft); }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .row { display: inline-flex; align-items: center; gap: 6px; }
+  /* (the desk's controls, its parts' too; never the kit's NavButton) */
+  :global(:where(.desk button:not(.disc, .sort, .due, .btn))), :global(:where(.desk summary)) {
+    font: inherit; font-weight: 700; font-size: 13px; color: var(--c-ink); background: var(--c-card); border: 2px solid var(--c-edge);
+    border-radius: 10px; padding: 5px 10px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+  }
+  :global(:where(.desk button:not(.disc, .btn)[aria-pressed='true'])) { background: var(--c-yuzu); border-color: var(--c-yuzu-lip); }
+  :global(:where(.desk button:not(.disc, .btn):disabled)) { opacity: 0.45; cursor: default; }
+  :global(:where(.desk select:not(.input), .desk input.pct, .desk input[type='search'])) {
+    font: inherit; font-size: 13px; color: var(--c-ink); background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 8px; padding: 4px 6px; min-height: 30px;
+  }
+  .desk .danger { border-color: var(--c-coral-text); color: var(--c-coral-text); }
+  .desk .primary { background: var(--c-leaf); border-color: var(--c-leaf-edge); }
+  .desk .link { border: 0; background: none; text-decoration: underline; color: var(--c-ink-soft); padding: 4px; }
+  .top { display: flex; align-items: center; gap: 16px; flex: none; }
+  h1 { font-size: 18px; margin: 0; white-space: nowrap; }
+  .tabs { display: flex; gap: 4px; }
+  .balance { margin: 0 auto 0 8px; font-size: 15px; white-space: nowrap; }
+  .balance strong { font-family: var(--font-num), var(--font-ui); }
+  .acts { display: flex; gap: 6px; align-items: center; }
+  .menu { position: relative; }
+  .menu summary { list-style: none; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .pop {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 8; display: grid; gap: 6px; padding: 10px; min-width: 220px; background: var(--c-cream);
+    border: 2px solid var(--c-edge); border-radius: 12px; box-shadow: var(--sh-float);
+  }
+  .pop.right { left: auto; right: 0; }
+  .pop button { text-align: left; }
+  .pop label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-weight: 700; font-size: 13px; }
+  .pop small { grid-column: 2; color: var(--c-ink-soft); font-weight: 500; }
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex: none; font-size: 13px; font-weight: 700; }
+  .filters label { display: inline-flex; align-items: center; gap: 6px; }
+  .filters .q input { width: 220px; }
+  .bulk {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: none; padding: 8px 12px; border-radius: 12px; background: var(--hl);
+    border: 2px solid var(--c-yuzu-lip);
+  }
+  .grp { display: inline-flex; gap: 4px; }
+  .pct { width: 110px; }
+  .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .loading { margin: 40px auto; }
+  .status { display: flex; align-items: center; gap: 12px; flex: none; min-height: 34px; font-size: 12px; font-weight: 700; padding-bottom: 4px; }
+  .live { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-coral); flex: none; }
+  .live.on::before { background: var(--c-leaf-edge); }
+  .live.wait::before { background: var(--c-yuzu-lip); }
+  .toast { background: var(--c-cream); border: 2px solid var(--c-edge); border-radius: 999px; padding: 3px 12px; }
+  .keys { margin-left: auto; font-weight: 500; }
+  .msg { margin: auto; display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 420px; }
+  .msg p { margin: 0; }
+  .pair .input { font-size: 18px; text-align: center; letter-spacing: 0.1em; width: 220px; }
+  .err { color: var(--coral-text); font-weight: 700; }
+</style>

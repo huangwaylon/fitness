@@ -1,0 +1,44 @@
+// The desk's export of the rows in view (DeskApp.svelte 書き出す), made in the browser: CSV (UTF-8 with a BOM, CRLF:
+// Excel and Numbers open it as Japanese), a TSV for pasting into Google Sheets, and XLSX (xlsx.ts). A cell a
+// spreadsheet would run as a formula (`=`, `+`, `-`, `@` first) is kept as text with a leading `'`. Pure.
+import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
+import type { PersonId } from '#lib/types.ts';
+
+export type Cell = string | number;
+
+/** The export's columns, the table's order. */
+const HEAD = ['日付', '内容', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID'];
+
+/** A text a spreadsheet would read as a formula, kept as text. */
+const defuse = (s: string): string => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
+
+/** The rows in view as a table: the header, then one row an entry (numbers as numbers). */
+export function exportTable(rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>): Cell[][] {
+  return [
+    HEAD,
+    ...rows.map((e) => {
+      const a = e.payer === 'A' ? e.ps : FIN_BP - e.ps;
+      return [e.d, e.desc, e.cat, names[e.payer], a / 100, (FIN_BP - a) / 100, e.amt, e.k === 's' ? '精算' : '支出', e.del !== undefined ? '削除' : '', bal.get(e.id) ?? '', e.id];
+    })
+  ];
+}
+
+/** One CSV cell: quoted when it holds a comma, a quote, a line break or edge spaces (quotes doubled). */
+export function csvCell(v: Cell): string {
+  if (typeof v === 'number') return String(v);
+  const s = defuse(v);
+  return /[",\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** A table as CSV: a BOM, CRLF line ends. */
+export const toCsv = (t: readonly Cell[][]): string => '\ufeff' + t.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+
+/** A table as TSV for a paste (Google Sheets): tabs and line breaks in a cell become spaces. */
+export const toTsv = (t: readonly Cell[][]): string =>
+  t.map((r) => r.map((v) => (typeof v === 'number' ? String(v) : defuse(v).replace(/[\t\r\n]+/g, ' '))).join('\t')).join('\n');
+
+/** The file's name: the view's months, else the day it was made. */
+export function exportName(from: string | null, to: string | null, today: string, ext: string): string {
+  const span = from || to ? `${from ?? '始め'}_${to ?? today.slice(0, 7)}` : today;
+  return `okane-${span}.${ext}`;
+}

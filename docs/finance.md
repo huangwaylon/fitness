@@ -118,3 +118,26 @@ stores `/api`). Its own Zen Maru Gothic subset, bold only (`npm run fonts:subset
   container ≤ 300 KB.
 - `?demo` (test mode only): the made-up ledger (`store/demo/fin.ts`), `&as=G` the refusal.
 - Needs the real iPhone: Add to Home Screen picking up お金's manifest and icon, and the app staying in its scope.
+
+## The desktop
+`/money/` on a window ≥ 900 px wide is お金の管理 (`app/src/lib/components/finance/desk/`, its own lazy chunk): members
+only, mouse and keyboard, online (no queue: a change is previewed, and either the record took it or the status line
+says 未送信 with 再送, the same event ids).
+- **記録:** one virtualised table of every entry (`EntryTable.svelte`, rows drawn a window at a time), sortable by any
+  column, with each row's running all-time balance (A's side) and a totals row for the filtered set. Filters live in
+  the URL (`from`, `to`, `payer`, `cat`, `kind`, `q`, `del`, `sort`, `tab`: `filters.ts`). A cell edits in place: Enter
+  or a double click opens it, Enter saves, Esc drops, Tab saves and moves on. "/" searches.
+- **Batches** (`batches.ts`): every change is a list of slot ops (before, after) sent as ONE `events` group under a
+  batch id, all or none (≤ `GROUP_MAX` rows). A bulk change (category, payer, share, delete, restore) is previewed
+  first: the row count and the balance before → after; a delete needs 「削除」 typed. ⌘Z sends the inverse as another
+  batch, leaving any slot someone changed since alone; a new entry undone is deleted (`del`), never removed.
+- **履歴:** a row's `finlog` (who, when in Tokyo, each field before → after) in a drawer.
+- **精算** prefilled with who owes whom and how much; **定期**: every template field and a 12-month grid (recorded, due,
+  not scheduled; a due fixed-amount month records with a click, its instance id); **設定**: categories, each person's
+  default share, note presets; forward only (no past entry is rewritten).
+- **Export** of the rows in view, made in the browser: CSV (BOM, CRLF, formula-like cells kept as text), a TSV copy for
+  Google Sheets, and XLSX from `xlsx.ts` (no dependency: five parts zipped stored, ~2 KB gzipped, loaded on use).
+- **The key:** このパソコン → このセッションだけ moves the key to the tab's sessionStorage; 忘れる removes it. No key:
+  a pairing code (`pairredeem`). The guest sees 「メンバー専用」 and nothing is asked of the relay.
+- Tests: `desk/*.test.ts` (filters, inverse ops, CSV/XLSX), `e2e/money-desk.spec.ts` (1440×900, Chromium and WebKit, a
+  record of its own seeded with made-up money).

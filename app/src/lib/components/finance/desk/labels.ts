@@ -1,0 +1,40 @@
+// The desk's words for the money (kanji chrome): the balance as a sentence, a field's name and value as the 履歴 and
+// the bulk preview show them. Pure.
+import { FIN_BP } from '#lib/contract/finance.ts';
+import { formatYen } from '#lib/finance/money.ts';
+import { percentOf } from '#lib/finance/split.ts';
+import type { PersonId } from '#lib/types.ts';
+
+/** The balance (A's side) as a sentence: 「うめがウェイに ¥1,200」 (who owes whom), or 精算済み. */
+export function balanceLine(net: number, names: Record<PersonId, string>): string {
+  if (net === 0) return '精算済み';
+  return net > 0 ? `${names.B}が${names.A}に ${formatYen(net)}` : `${names.A}が${names.B}に ${formatYen(-net)}`;
+}
+
+const LABEL: Record<string, string> = { d: '日付', desc: '内容', cat: 'カテゴリー', payer: '支払った人', ps: '分担', amt: '金額', k: '種別', del: '状態', imp: '取り込み',
+  months: '月', day: '日', from: '開始', to: '終了', cats: 'カテゴリー', split: '標準の分担', notes: 'メモ' };
+export const fieldLabel = (k: string): string => LABEL[k] ?? k;
+
+/** A field's value for a person to read ('—' for none). `ps` the payer's share. */
+export function fieldValue(k: string, v: unknown, names: Record<PersonId, string>): string {
+  if (v === null || v === undefined || v === '') return k === 'del' ? '有効' : k === 'to' ? 'なし' : k === 'amt' ? '毎回入力' : '—';
+  switch (k) {
+    case 'payer': return names[v as PersonId] ?? String(v);
+    case 'amt': return typeof v === 'number' ? formatYen(v) : String(v);
+    case 'ps': return typeof v === 'number' ? `払った人 ${percentOf(v)}%` : String(v);
+    case 'k': return v === 's' ? '精算' : '支出';
+    case 'del': return '削除';
+    case 'months': return Array.isArray(v) && v.length ? v.map((m) => `${m}月`).join('・') : '毎月';
+    case 'split': {
+      const s = v as Record<PersonId, number>;
+      return `${names.A} ${percentOf(s.A)}% · ${names.B} ${percentOf(s.B)}%`;
+    }
+    default: return Array.isArray(v) ? v.join('・') : String(v);
+  }
+}
+
+/** A's share of an entry as the table shows it, `60 : 40` (A : B). */
+export const shareText = (payer: PersonId, ps: number): string => {
+  const a = percentOf(payer === 'A' ? ps : FIN_BP - ps);
+  return `${a} : ${100 - a}`;
+};

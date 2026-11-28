@@ -1,0 +1,111 @@
+<script lang="ts">
+  // 設定 on the desk (DeskApp.svelte): the categories (add, remove, reorder), each person's default share as the payer,
+  // the メモ presets. Forward only: a change is what new entries default to; no past entry is rewritten (its own
+  // category and share stay as recorded). Saved as the config's one op (⌘Z undoes it).
+  import { FIN_BP, FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
+  import { percentOf } from '#lib/finance/split.ts';
+  import type { PersonId } from '#lib/types.ts';
+
+  interface Props {
+    config: FinConfig;
+    names: Record<PersonId, string>;
+    onsave: (c: FinConfig) => void;
+  }
+  let { config, names, onsave }: Props = $props();
+
+  let cats = $state<string[]>([]);
+  let notes = $state<string[]>([]);
+  let split = $state({ A: '50', B: '50' });
+  let newCat = $state('');
+  let newNote = $state('');
+  // the form from the config whenever the config changes (another device's save too)
+  function reset(): void {
+    cats = [...config.cats];
+    notes = [...config.notes];
+    split = { A: String(percentOf(config.split.A)), B: String(percentOf(config.split.B)) };
+  }
+  $effect(reset);
+  const pct = (s: string): number | null => (/^\d{1,3}$/.test(s.trim()) && Number(s) <= 100 ? Number(s) : null);
+  const ok = $derived(cats.length > 0 && pct(split.A) !== null && pct(split.B) !== null);
+  const dirty = $derived(JSON.stringify(cats) !== JSON.stringify(config.cats) || JSON.stringify(notes) !== JSON.stringify(config.notes)
+    || pct(split.A) !== percentOf(config.split.A) || pct(split.B) !== percentOf(config.split.B));
+
+  function add(list: string[], v: string, max: number): string[] {
+    const s = v.trim().slice(0, max);
+    return s && !list.includes(s) ? [...list, s] : list;
+  }
+  function move(i: number, by: number): void {
+    const j = i + by;
+    if (j < 0 || j >= cats.length) return;
+    const next = [...cats];
+    [next[i], next[j]] = [next[j], next[i]];
+    cats = next;
+  }
+  function save(): void {
+    if (!ok) return;
+    onsave({ cats, notes, split: { A: Math.min(FIN_BP, pct(split.A)! * 100), B: Math.min(FIN_BP, pct(split.B)! * 100) } });
+  }
+</script>
+
+<div class="cfg" data-desk-config>
+  <section>
+    <h2>カテゴリー</h2>
+    <ol class="cats">
+      {#each cats as c, i (c)}
+        <li>
+          <span>{c}</span>
+          <button type="button" aria-label="{c}を上へ" disabled={i === 0} onclick={() => move(i, -1)}>↑</button>
+          <button type="button" aria-label="{c}を下へ" disabled={i === cats.length - 1} onclick={() => move(i, 1)}>↓</button>
+          <button type="button" aria-label="{c}を削除" onclick={() => (cats = cats.filter((x) => x !== c))}>✕</button>
+        </li>
+      {/each}
+    </ol>
+    <form class="add" onsubmit={(e) => (e.preventDefault(), (cats = add(cats, newCat, FIN_CAT)), (newCat = ''))}>
+      <input class="input" bind:value={newCat} maxlength={FIN_CAT} placeholder="新しいカテゴリー" data-cfg-cat />
+      <button type="submit">追加</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>標準の分担 <small>払った人が持つ分</small></h2>
+    <label><span>{names.A}が払ったとき、{names.A}の分</span><span class="pct"><input class="input" inputmode="numeric" bind:value={split.A} data-cfg-a />%</span></label>
+    <label><span>{names.B}が払ったとき、{names.B}の分</span><span class="pct"><input class="input" inputmode="numeric" bind:value={split.B} data-cfg-b />%</span></label>
+  </section>
+
+  <section>
+    <h2>メモの候補</h2>
+    <ul class="notes">
+      {#each notes as n (n)}<li><span>{n}</span><button type="button" aria-label="{n}を削除" onclick={() => (notes = notes.filter((x) => x !== n))}>✕</button></li>{/each}
+    </ul>
+    <form class="add" onsubmit={(e) => (e.preventDefault(), (notes = add(notes, newNote, FIN_DESC)), (newNote = ''))}>
+      <input class="input" bind:value={newNote} maxlength={FIN_DESC} placeholder="新しいメモ" />
+      <button type="submit">追加</button>
+    </form>
+  </section>
+
+  <footer>
+    <p class="soft">変更はこれからの記録だけに使われます。過去の記録のカテゴリーや分担は変わりません。</p>
+    <button type="button" disabled={!dirty} onclick={reset}>元に戻す</button>
+    <button type="button" class="primary" disabled={!ok || !dirty} onclick={save} data-cfg-save>保存</button>
+  </footer>
+</div>
+
+<style>
+  .cfg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-content: start; overflow-y: auto; flex: 1; min-height: 0; padding: 4px 2px 24px; }
+  section { background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 14px; padding: 12px; display: grid; gap: 10px; align-content: start; }
+  h2 { font-size: 15px; margin: 0; }
+  h2 small { font-size: 12px; color: var(--c-ink-soft); font-weight: 500; margin-left: 6px; }
+  ol, ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  li { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+  li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cfg li button { padding: 2px 8px; }
+  .add { display: flex; gap: 6px; }
+  .add input { flex: 1; min-width: 0; font-size: 14px; min-height: 34px; padding: 4px 8px; }
+  label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+  .pct { display: flex; align-items: center; gap: 4px; }
+  .pct input { width: 80px; font-size: 14px; min-height: 34px; padding: 4px 8px; }
+  footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+  footer p { flex: 1; margin: 0; font-size: 13px; }
+  .soft { color: var(--c-ink-soft); }
+  .cfg .primary { background: var(--c-leaf); border-color: var(--c-leaf-edge); }
+</style>
