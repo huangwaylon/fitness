@@ -2,11 +2,12 @@
   // The HUD menu, the cluster's right end (docs/design.md "Island" Menu): a 44px cream disc with NH's leaf (the toggle;
   // aria-expanded) that drops a cream card under it: a fixed grid of coloured tiles (ui-state/menuGrid.ts, the user's
   // B1 of 2026-11-25), three rows under small labels: 毎日 (やること, 英語, ベル), お出かけ (旅行, 地図, 登山), ほか (結婚式,
-  // a member's お金 or the guest's ボット, 設定: a member's ボット is in 設定). Each tile its own hue (tokens.css --tile-*), a white line icon, its name
-  // under it in kanji. ベル (my wallet; the guest's 0) shows its number under its name and opens the panel
-  // (ごほうび); ボット (a phone with a bot; on a member's, 設定 in its place) carries the worst bot's 「!」 while one needs a person (every bot
-  // read as the menu unfolds: bots/summary.svelte.ts); 英語 a calm dot while today's study isn't done. No todo count:
-  // the HUD's own todo disc has it.
+  // ボット, a member's お金). 設定 is the card's header: the kit's ⚙ (NavButton) at the end of 毎日's label line (the user,
+  // 2026-11-28: ボット back on the menu, out of 設定). Each tile its own hue (tokens.css --tile-*), a white line icon,
+  // its name under it in kanji. ベル (my wallet; the guest's 0) shows its number under its name and opens the panel
+  // (ごほうび); ボット (a phone with a bot) carries the worst bot's 「!」 while one needs a person (every bot read as the
+  // menu unfolds: bots/summary.svelte.ts); 英語 a calm dot while today's study isn't done. No todo count: the HUD's own
+  // todo disc has it; no dot on ⚙ (nothing in 設定 waits on a person).
   // Folded by default; it folds again on a second tap of the leaf, a tap anywhere else (that tap still goes where it
   // was aimed), Esc, a sheet opening, or a pick (a press squash, the villagers glance up at it (R18), its sheet opens at
   // once, its chunk fetched from the touch-down). Folded, the card is hidden and inert. Shown at once, folded in a
@@ -38,6 +39,7 @@
   import { formatBells, formatNum, t } from '#lib/i18n/index.ts';
   import { GROUP_LABEL, MENU_LABEL, menuGrid, type MenuItem } from '#lib/ui-state/menuGrid.ts';
   import { dismiss } from '../ui/dismiss.ts';
+  import NavButton from '../ui/NavButton.svelte';
 
   interface Props {
     /** My wallet's balance (ベル's number; the guest's 0). */
@@ -61,7 +63,7 @@
 
   /** The bots this phone has (none: demo mode, no ボット tile). */
   const bots = $derived(botTabs());
-  /** A member's phone: お金 in ボット's slot (the guest never sees the money). */
+  /** お金 only on a member's phone (the guest never sees the money). */
   const grid = $derived(menuGrid(bots.length > 0, !week.guest));
   // unfolded: every bot's dot read (each at most once a minute)
   $effect(() => {
@@ -70,8 +72,6 @@
   /** ボット's 「!」: the worst bot's, only while one needs a person (coral if any is failing, else yuzu). */
   const botsLook = $derived(worstOf(bots));
   const botsDot = $derived(botsLook ? (botsLook.tone === 'bad' ? 'bad' : 'warn') : null);
-  /** The tile that carries it: ボット's, or on a member's phone (ボット in 設定) 設定's. */
-  const dotOn = $derived<MenuItem>(grid.some((g) => g.items.includes('bots')) ? 'bots' : 'settings');
   /** 英語's dot (lib/english/due.ts): a calm leaf one while today's study isn't done and the week isn't at 3 days. */
   const englishDot = $derived.by(() => {
     const m = week.model;
@@ -118,22 +118,23 @@
     });
   });
 
-  /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's). */
+  /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's). The ⚙'s, 設定, is its own. */
   const OPEN: Record<MenuItem, () => void> = {
     todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => trips.show(), places: () => placesSheet.show(),
-    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), settings: () => onsettings?.()
+    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show()
   };
-  const CHUNK: Record<MenuItem, SheetChunk> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money', settings: 'settings' };
+  const CHUNK: Record<MenuItem, SheetChunk> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money' };
 
   /** A tile touched down: its sheet's chunk on its way before the tap lands. */
   const ahead = (k: SheetChunk) => void prefetchSheet(k);
 
-  function pick(id: MenuItem) {
+  /** A tile (or the ⚙) picked: folded, its sheet opened. */
+  function pick(go: () => void) {
     react('R18');
     open = false;
     refocus = true;
     sheetTap();
-    OPEN[id]();
+    go();
   }
 
   /** The ベル the tile shows: the wallet less what is still flying in (never down while coins fly; a spend at once). */
@@ -190,10 +191,8 @@
     {:else if id === 'money'}
       <!-- a がま口 purse: the frame's two clasps, the bag -->
       <path d="M5 10.5h14l-1 8.2A2.5 2.5 0 0 1 15.5 21h-7A2.5 2.5 0 0 1 6 18.7Z" /><path d="M7.5 10.5a4.5 4.5 0 0 1 9 0" /><circle cx="10.6" cy="5.2" r="1.3" /><circle cx="13.4" cy="5.2" r="1.3" /><path d="M10 15.5h4" />
-    {:else if id === 'bots'}
-      <rect x="5" y="8" width="14" height="11" rx="3.2" /><path d="M12 8V5.4M3 12.2v3.6M21 12.2v3.6M10 16h4" /><circle cx="12" cy="4.2" r="1.2" /><circle class="eye" cx="9.4" cy="12.6" r="1.1" /><circle class="eye" cx="14.6" cy="12.6" r="1.1" />
     {:else}
-      <path d="M10.3 2.6h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.3 0 1.9l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7c-.1-.6-.1-1.3 0-1.9l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9Z" transform="translate(0 -1)" /><circle cx="12" cy="12" r="3" />
+      <rect x="5" y="8" width="14" height="11" rx="3.2" /><path d="M12 8V5.4M3 12.2v3.6M21 12.2v3.6M10 16h4" /><circle cx="12" cy="4.2" r="1.2" /><circle class="eye" cx="9.4" cy="12.6" r="1.1" /><circle class="eye" cx="14.6" cy="12.6" r="1.1" />
     {/if}
   </svg>
 {/snippet}
@@ -222,15 +221,23 @@
   </button>
   {#if !open}{@render plus()}{/if}
   <div class="items" id="hud-menu-items" role="group" aria-label={t('island.menu')} inert={!open}>
-    {#each grid as g (g.id)}
-      <p class="grp" id="hud-menu-{g.id}" aria-hidden="true">{t(GROUP_LABEL[g.id])}</p>
+    {#each grid as g, i (g.id)}
+      {#if i === 0}
+        <!-- the card's header: the first row's label, ⚙ 設定 at its end (inert with the card while folded) -->
+        <div class="head">
+          <p class="grp" id="hud-menu-{g.id}" aria-hidden="true">{t(GROUP_LABEL[g.id])}</p>
+          <NavButton kind="tool" icon="gear" label={t('island.settings')} popup sfx="self" data-hud-settings onclick={() => pick(() => onsettings?.())} />
+        </div>
+      {:else}
+        <p class="grp" id="hud-menu-{g.id}" aria-hidden="true">{t(GROUP_LABEL[g.id])}</p>
+      {/if}
       <div class="row" role="group" aria-labelledby="hud-menu-{g.id}" data-menu-group={g.id}>
         {#each g.items as id (id)}
           {#if id === 'bells'}
             <button type="button" class="tile" style:--hue="var(--tile-bells)" data-hud-bells data-menu-tile="bells" data-bells={bells} data-today={today}
               aria-haspopup="dialog" aria-expanded={expanded}
               aria-label={t('island.bells', { bells: formatBells(bells), today: formatBells(today) })}
-              data-sfx="self" onpointerdown={() => ahead('panel')} onclick={() => pick(id)}>
+              data-sfx="self" onpointerdown={() => ahead('panel')} onclick={() => pick(OPEN[id])}>
               <span class="ic ink">{@render icon(id)}</span>
               <span class="lbl" aria-hidden="true">{t(MENU_LABEL.bells)}</span>
               <b class="sub num money" aria-hidden="true" onanimationend={(e) => e.currentTarget.classList.remove('catch')}>{formatNum(Math.round(shown.current))}</b>
@@ -238,13 +245,13 @@
             </button>
           {:else}
             <button type="button" class="tile" style:--hue="var(--tile-{id})" {...{ [`data-hud-${id}`]: '' }} data-menu-tile={id} aria-haspopup="dialog"
-              data-sfx="self" onpointerdown={() => ahead(CHUNK[id])} onclick={() => pick(id)}>
+              data-sfx="self" onpointerdown={() => ahead(CHUNK[id])} onclick={() => pick(OPEN[id])}>
               <span class="ic">
                 {@render icon(id)}
-                {#if id === dotOn && botsDot}<span class="badge" data-hud-bots-dot data-tone={botsDot}><StatusDot tone={botsDot} look size={22} /></span>{/if}
+                {#if id === 'bots' && botsDot}<span class="badge" data-hud-bots-dot data-tone={botsDot}><StatusDot tone={botsDot} look size={22} /></span>{/if}
                 {#if id === 'english' && englishDot}<span class="badge dot" data-hud-english-dot><StatusDot tone="good" size={14} /></span>{/if}
               </span>
-              <span class="lbl">{#if id === dotOn && botsDot}<span aria-hidden="true">{t(MENU_LABEL[id])}</span><span class="sr-only">{t('bots.say', { bot: t(MENU_LABEL[id]), word: t('bots.attention') })}</span>{:else}{t(MENU_LABEL[id])}{/if}</span>
+              <span class="lbl">{#if id === 'bots' && botsDot}<span aria-hidden="true">{t(MENU_LABEL[id])}</span><span class="sr-only">{t('bots.say', { bot: t(MENU_LABEL[id]), word: t('bots.attention') })}</span>{:else}{t(MENU_LABEL[id])}{/if}</span>
             </button>
           {/if}
         {/each}
@@ -300,6 +307,9 @@
     display: flex; align-items: center; gap: 8px; margin: 10px 8px 0;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--c-ink-soft); letter-spacing: .08em;
   }
+  /* the header: 毎日's label and its rule, the ⚙'s 44px hit at the end (in the card's top padding and the label's line) */
+  .head { display: flex; align-items: center; gap: 2px; height: var(--hit); margin-right: -6px; }
+  .head .grp { flex: 1; margin-top: 0; }
   .grp::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--c-lip) 45%, transparent); }
   .row { display: grid; grid-template-columns: repeat(3, 1fr); }
   /* a tile: the whole cell is the target (≥ 44px each way), its icon a 56px squircle in its hue with a soft lip, the

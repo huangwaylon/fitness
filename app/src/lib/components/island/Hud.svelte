@@ -4,8 +4,8 @@
   // what's due today or before and peeks at them. The health button (NH's dumbbell) → けんこう and ごはん's sheet (HealthSheet: two
   // tabs); the menu (NH's leaf, at the screen's side) drops its fixed grid of tiles under it (HudMenu): ベル (my wallet's
   // balance, the guest's 0; today's +N flashing by the leaf as coins land) → the island panel (ごほうび), the
-  // others (やること, 英語, 旅行, 地図, 登山, 結婚式, ボット, 設定) each open their own sheet, at once (each sheet's chunk
-  // fetched ahead: sheetChunks.ts).
+  // others (やること, 英語, 旅行, 地図, 登山, 結婚式, ボット, お金, and the card's ⚙ 設定) each open their own sheet, at once
+  // (each sheet's chunk fetched ahead: sheetChunks.ts).
   // Only when sync is not ok, the sync chip centred under the row; under it, while 設定's 季節 is on, its chip. The
   // panel, the popups and every sheet are their own chunks, loaded on first open.
   import { onMount } from 'svelte';
@@ -25,9 +25,7 @@
   import { placesSheet } from '../places/open.svelte.ts';
   import { english } from '#lib/english/open.svelte.ts';
   import { kenkou } from '../health/open.svelte.ts';
-  import { botTabs, botsSheet, listenOpen, openIts, openTodo } from '../bots/open.svelte.ts';
-  import { botsInSettings } from '#lib/ui-state/menuGrid.ts';
-  import { week } from '#lib/store/week.svelte.ts';
+  import { botsSheet, listenOpen, openIts, openTodo } from '../bots/open.svelte.ts';
   import { loadPanel, loadSettings, loadZukan, prefetchSheets } from './sheetChunks.ts';
 
   interface Props {
@@ -108,8 +106,7 @@
   <Lazy floating load={() => loadZukan(true)}>{#snippet children(ZukanSheet)}<ZukanSheet bind:open={zukanOpen} onback={() => (settingsResume = settingsOpen = true)} />{/snippet}</Lazy>
 {/if}
 {#if settingsMounted}
-  <Lazy floating load={() => loadSettings(true)}>{#snippet children(SettingsSheet)}<SettingsSheet bind:open={settingsOpen} bind:resume={settingsResume} onzukan={() => { zukanMounted = true; zukanOpen = true; }}
-    onbots={botsInSettings(botTabs().length > 0, !week.guest) ? () => botsSheet.show() : null} />{/snippet}</Lazy>
+  <Lazy floating load={() => loadSettings(true)}>{#snippet children(SettingsSheet)}<SettingsSheet bind:open={settingsOpen} bind:resume={settingsResume} onzukan={() => { zukanMounted = true; zukanOpen = true; }} />{/snippet}</Lazy>
 {/if}
 <!-- 旅行's and 結婚式's sheets, lazySheets from their first opening (the menu's pills) -->
 {#if trips.Sheet}<trips.Sheet bind:open={trips.open} />{/if}
@@ -123,7 +120,7 @@
 {#if placesSheet.Sheet}<placesSheet.Sheet bind:open={placesSheet.open} />{/if}
 <!-- English Study's (lib/english) -->
 {#if english.Sheet}<english.Sheet bind:open={english.open} />{/if}
-<!-- ボット's, opened by the menu's pill (members only) -->
+<!-- ボット's, opened by the menu's tile (a phone with a bot) -->
 {#if botsSheet.Sheet}<botsSheet.Sheet bind:open={botsSheet.open} />{/if}
 <!-- けんこう and ごはん's, opened by the dumbbell or a tree's ごはん -->
 {#if kenkou.Sheet}<kenkou.Sheet bind:open={kenkou.open} />{/if}

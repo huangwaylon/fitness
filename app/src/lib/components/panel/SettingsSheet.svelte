@@ -1,12 +1,10 @@
 <script lang="ts">
-  // 設定 (docs/design.md "Settings"): the HUD's menu's せってい button opens it, full height like the island panel,
+  // 設定 (docs/design.md "Settings"): the HUD's menu's ⚙ (the card's header) opens it, full height like the island panel,
   // at once (Sheet's `pop`). One scroller: プロフィール (read-only, a row a person: ProfileSection), 姿 (the look's
   // portrait, the よびな; 変更 → the 姿 level: the closet and the villagers, one dresser), サウンド, 言語 (one dropdown), 季節 (the whole island's look: SeasonSection),
-  // and 図鑑 (one row: this closes, the ずかん's sheet in its place; its ‹ reopens this where it was); a member's phone
-  // with a bot has ボット too (one row: this closes, ボット's sheet opens; its menu tile is お金's), the guest's is the
-  // menu's (components/bots). The island is
-  // arranged in /editor, not here. 姿 pushes a level with ‹ (its edits are sent as it's left, with a 取り消す banner
-  // here); ✕, the backdrop and Esc close it, and the next opening starts at its top.
+  // and 図鑑 (one row: this closes, the ずかん's sheet in its place; its ‹ reopens this where it was). ボット is the menu's
+  // own tile (components/bots). The island is arranged in /editor, not here. 姿 pushes a level with ‹ (its edits are
+  // sent as it's left, with a 取り消す banner here); ✕, the backdrop and Esc close it, and the next opening starts at its top.
   import Icon from '../ui/Icon.svelte';
   import { tick, untrack } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
@@ -33,8 +31,7 @@
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
 
   /** `resume`: this opening is ずかん's ‹ back (Hud): at 図鑑's row again, where the list was scrolled to. */
-  /** `onbots`: ボット's row (a member's phone with a bot: ui-state/menuGrid.ts botsInSettings), its sheet opened by the HUD. */
-  let { open = $bindable(), onzukan, onbots = null, resume = $bindable(false) }: { open: boolean; onzukan: () => void; onbots?: (() => void) | null; resume?: boolean } = $props();
+  let { open = $bindable(), onzukan, resume = $bindable(false) }: { open: boolean; onzukan: () => void; resume?: boolean } = $props();
 
   /** The levels pushed: すがた. */
   let stack = $state<'look'[]>([]);
@@ -97,11 +94,6 @@
     }
   });
 
-  function toBots() {
-    open = false;
-    onbots?.();
-  }
-
   function toZukan() {
     zukanTop = body?.scrollTop ?? 0;
     open = false;
@@ -142,16 +134,6 @@
           <span class="chev"><Icon name="chevron-right" size={22} stroke={2.6} /></span>
         </button>
       </section>
-      {#if onbots}
-        <section class="sec" aria-labelledby="sec-bots">
-          <h3 id="sec-bots" class="sec-label">{t('panel.bots')}</h3>
-          <button type="button" class="prow go" data-settings-bots aria-haspopup="dialog" data-sfx="tick" onpointerdown={() => void prefetchSheet('bots')} onclick={toBots}>
-            <span class="ic bot" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3.2" /><path d="M12 8V5.4M3 12.2v3.6M21 12.2v3.6M10 16h4" /><circle cx="12" cy="4.2" r="1.2" /></svg></span>
-            <span class="prl">{t('panel.bots')}</span>
-            <span class="chev"><Icon name="chevron-right" size={22} stroke={2.6} /></span>
-          </button>
-        </section>
-      {/if}
     {/if}
   </div>
 </Sheet>
@@ -177,5 +159,4 @@
   /* a row that goes somewhere (図鑑): an icon, the label, a chevron */
   .go .ic { flex: none; display: flex; width: 40px; justify-content: center; }
   .go .chev { flex: none; display: flex; color: var(--text-soft); }
-  .bot svg { width: 30px; height: 30px; fill: none; stroke: var(--c-slate); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 </style>

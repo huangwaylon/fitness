@@ -1,8 +1,7 @@
 // The HUD's top-right cluster (docs/design.md "Island"): [the health button] [the menu]. The health button opens
 // けんこう and ごはん's sheet (two tabs: openKenkou). The menu (NH's leaf, at the screen's side) drops its fixed grid:
-// やること, 英語, ベル (→ the panel, ごほうび), 旅行, 地図, 登山, 結婚式, a member's お金 (the guest's ボット, a phone with a
-// bot) and 設定; each tile
-// opens its own sheet.
+// やること, 英語, ベル (→ the panel, ごほうび), 旅行, 地図, 登山, 結婚式, ボット (a phone with a bot), a member's お金, and
+// 設定 (the card's header ⚙, data-hud-settings); each opens its own sheet.
 // Shared by the specs that reach any of them.
 import { expect, type Page } from './fixtures.ts';
 
@@ -28,7 +27,7 @@ export async function unfoldMenu(page: Page, how: 'click' | 'tap' = 'click') {
   await expect.poll(inPlace).toBe(true);
 }
 
-/** Unfold the menu (if folded) and tap one of its tiles; its sheet (the panel, for ベル) is open when this returns.
+/** Unfold the menu (if folded) and tap one of its tiles (設定: the header's ⚙); its sheet (the panel, for ベル) is open when this returns.
  *  ずかん: 設定's last row (設定 closes, the ずかん's sheet in its place). */
 export async function fromMenu(page: Page, which: keyof typeof SHEET, how: 'click' | 'tap' = 'click') {
   if (which === 'zukan') {
@@ -39,18 +38,6 @@ export async function fromMenu(page: Page, which: keyof typeof SHEET, how: 'clic
     await expect(page.locator(SHEET.zukan)).toBeVisible();
     await expect(page.locator('dialog[open]')).toHaveCount(1);
     return;
-  }
-  // ボット: a member's is a row in 設定 (its tile お金's), the guest's a tile
-  if (which === 'bots') {
-    await unfoldMenu(page, how);
-    if (!(await page.locator(PILL.bots).count())) {
-      await fromMenu(page, 'settings', how);
-      const row = page.locator('dialog[open] [data-settings-bots]');
-      await row.scrollIntoViewIfNeeded();
-      await row[how]();
-      await expect(page.locator(SHEET.bots)).toBeVisible();
-      return;
-    }
   }
   await unfoldMenu(page, how);
   const pill = page.locator(PILL[which]);

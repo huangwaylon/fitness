@@ -120,7 +120,7 @@ test('the guest sees a member’s HUD and menus, but for からだ', async ({ br
     return { pills, hud, sections, tabs, body };
   };
   const a = await seen('A'), g = await seen('G');
-  // (but お金: a member's tile, the guest's ボット slot, none in the demo)
+  // (but お金: a member's tile only; both have 設定's ⚙ in the card's header)
   expect(g.pills).toEqual(a.pills.filter((p) => p !== 'money'));
   expect(g.hud.filter((x) => x !== 'tile')).toEqual(a.hud.filter((x) => x !== 'tile'));
   expect(g.sections).toEqual(a.sections);

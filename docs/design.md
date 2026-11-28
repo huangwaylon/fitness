@@ -37,9 +37,9 @@ scrolls まえ → おく, two pinch-zoom, a tap on empty ground walks my villag
 - **HUD row** (top-right, `--hud-top`): [やること's disc](todo.md#the-disc-and-the-peek) (only when due), health, menu.
 - **Menu** (`island/HudMenu.svelte`, `ui-state/menuGrid.ts`): the leaf drops one fixed 3×3 grid for everyone: 毎日
   (やること [todo.md](todo.md), 英語 [english.md](english.md), ベル [the panel](#panel)), お出かけ (旅行 [Trips](#trips),
-  地図 [places.md](places.md), 登山 [hiking.md](hiking.md)), ほか (結婚式 [wedding.md](wedding.md), a member's お金
-  [finance.md](finance.md#the-phone) or the guest's ボット [bots.md](bots.md), 設定 [Settings](#settings): a member's
-  ボット is a row there). 56px squircles in their hue (`--tile-*`), a white line icon, the
+  地図 [places.md](places.md), 登山 [hiking.md](hiking.md)), ほか (結婚式 [wedding.md](wedding.md), ボット [bots.md](bots.md), a
+  member's お金 [finance.md](finance.md#the-phone)); [設定](#settings) is the card's header ⚙ (`NavButton`, at the end
+  of 毎日's line), for everyone. 56px squircles in their hue (`--tile-*`), a white line icon, the
   name under; badges: ボット's 「!」, 英語's dot.
 - **Health button** (`island/HudHealth.svelte`): the popup on its last tab, [健康](#kenkou) or [ごはん](#gohan).
 - **Coins** (`island/HudCoins.svelte`): a newly met goal flies +1 (+2 with がんばり) into the leaf.
@@ -56,7 +56,7 @@ bought from my wallet after a confirm, sent after its 取り消す; 貯めたベ
 ### Settings
 
 **設定** (`panel/SettingsSheet.svelte`): プロフィール, 姿, サウンド ([Sound settings](#sound-settings)), 言語, 季節
-([Seasonal look](#seasonal-look), [Weather](#weather)'s switch), 図鑑 ([Zukan](#zukan)), a member's ボット.
+([Seasonal look](#seasonal-look), [Weather](#weather)'s switch), 図鑑 ([Zukan](#zukan)); opened by the menu card's ⚙.
 
 <a id="sugata"></a>**すがた** (`look/LookPage.svelte`): [players.md "The dresser"](players.md#the-dresser).
 
