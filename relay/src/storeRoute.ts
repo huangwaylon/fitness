@@ -19,6 +19,7 @@ import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { isLogId, LOG_ACTIONS } from '../../app/src/lib/contract/log.ts';
 import { errName } from './log.ts';
 import type { ReqMeta } from './reqMeta.ts';
+import { PAIR_BODY_MAX } from './finance.ts';
 
 /** What the routes need from the store (the Durable Object's RPC methods). */
 export interface StoreRoom {
@@ -129,7 +130,7 @@ export function pairLimiter(now: () => number = Date.now): PairIp {
   };
 }
 
-/** Whether a keyless body is a `pairredeem` (parsed: it is at most KEYLESS_MAX, so any spelling of the action counts). */
+/** Whether a small body is a `pairredeem` (parsed: it is at most PAIR_BODY_MAX, so any spelling of the action counts). */
 function isRedeem(text: string): boolean {
   try {
     const b: unknown = JSON.parse(text);
@@ -168,9 +169,10 @@ export async function apiRoute(req: Request, allowed: string, store: () => Store
     onReq?.({ ...bare('unauthorized', text.length), ...callerOf(text), ...(gate.seen ? { kh: await keyHash(gate.seen) } : {}) }, Date.now() - t0);
     return json('{"ok":false,"error":"unauthorized"}');
   }
-  // a keyless pairing redeem: counted by its address here, before the record (pairLimiter); the header is missing only
+  // a pairing redeem: counted by its address here, before the record (pairLimiter), whatever key it carries (the
+  // record refuses a key-bearing or larger one before its shared count: finance.ts redeem); the header is missing only
   // off Cloudflare (tests, a local run), whose requests share one count
-  if (pairIp && !gate.who && text.length <= KEYLESS_MAX && isRedeem(text)) {
+  if (pairIp && text.length <= PAIR_BODY_MAX && isRedeem(text)) {
     const r = pairIp(req.headers.get('CF-Connecting-IP') ?? 'local');
     if (!r.ok) {
       if (r.log) onReq?.({ ...bare('busy', text.length), action: 'pairredeem' }, Date.now() - t0);

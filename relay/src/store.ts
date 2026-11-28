@@ -257,7 +257,7 @@ export class StoreCore {
     if (!isRec(body)) return fail('bad_request');
     if (body.action === 'health' && body.key === undefined) return { ok: true, build: this.io.build ?? 'dev' };
     // a pairing code redeemed by a device that has no key yet (finance.ts redeem: its own rate, its own refusals)
-    if (body.action === 'pairredeem') return this.fin.redeem(body);
+    if (body.action === 'pairredeem') return this.fin.redeem(body, bytes);
     const me = roleOfKey(body.key, this.io.keys);
     if (!me) return fail('unauthorized');
     if (!this.underRateLimit(me, body.action === 'snapshot' && body.page !== undefined && body.after !== undefined)) return fail('busy');
@@ -335,8 +335,9 @@ export class StoreCore {
       return { ...head(), rows: { metrics: [], events: f.events }, ...(f.next ? { next: f.next } : {}) };
     }
     if (!page) {
-      const rows = rowsSince(this.io.sql, since), w = wallets(rows);
-      return { ...head(), rows: rowsFor(me, rows), ...w, ...ledgers() };
+      // (its wallets by the rows it is sent: the guest's poll never learns when a member wrote a row it doesn't get)
+      const rows = rowsFor(me, rowsSince(this.io.sql, since)), w = wallets(rows);
+      return { ...head(), rows, ...w, ...ledgers() };
     }
     // (the guest's page skips the rows it never gets in the read, so its `next` is the last row it was sent: never a
     // hidden row's place, storeRows.ts rowsPage `hide`; and its wallets go only with rows it sees)

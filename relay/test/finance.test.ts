@@ -407,6 +407,37 @@ describe('the security review’s findings (2026-11-28)', () => {
     expect(await send({ action: 'pairredeem', code: 'ZZZZ-ZZZZ' }, '198.51.100.1')).toMatchObject({ error: 'forbidden' });
   });
 
+  it('pairredeem: a body bearing a key is counted by its address too, and the record refuses it uncounted', async () => {
+    const pairIp = pairLimiter(() => T0);
+    const send = async (body: object, ip: string) => (await apiRoute(req(JSON.stringify(body), ip), '', () => room, (m) => metas.push(m), KEYS, pairIp)).json() as Promise<Record<string, any>>;
+    // the guest's key (top level or nested) from one address: the address's count, then busy, never the record's ceiling
+    for (let i = 0; i < PAIR_TRIES_PER_MINUTE + 5; i++) {
+      const r = await send(i % 2 ? { key: KEY_C, action: 'pairredeem', code: 'ZZZZ-ZZZZ' } : { action: 'pairredeem', code: 'ZZZZ-ZZZZ', x: { key: KEY_C } }, '198.51.100.7');
+      expect(r.error).toBe(i < PAIR_IP_PER_MINUTE ? (i % 2 ? 'bad_request' : 'forbidden') : 'busy');
+    }
+    expect(reached).toHaveLength(PAIR_IP_PER_MINUTE);
+    // the record: a key-bearing redeem or an outsized one is refused before the ceiling counts it
+    for (let i = 0; i < 50; i++) expect(call(KEY_C, 'pairredeem', { code: 'ZZZZ-ZZZZ' })).toEqual({ ok: false, error: 'bad_request' });
+    for (let i = 0; i < 50; i++) expect(store.handle({ action: 'pairredeem', code: 'ZZZZ-ZZZZ', pad: 'x'.repeat(600) }, 700)).toEqual({ ok: false, error: 'bad_request' });
+    expect(logged.filter(([e, d]) => e === 'fin.pair' && d.why === 'busy')).toHaveLength(0);
+    // a member pairs as ever
+    expect(await send({ action: 'pairredeem', code: a('paircode').code }, '203.0.113.9')).toEqual({ ok: true, me: 'A', key: KEY_A });
+  });
+
+  it('the guest’s unpaged poll: wallets only with rows it is sent, so a member’s money or body row never shows in its timing', () => {
+    const since = new Date(T0).toISOString();
+    now += 1000;
+    a('event', ev('m1', 'fin_e', entry('m1')));
+    a('ingest', { dates: 'Nov 28, 2026', weight: '68.4' });
+    const gs = g('snapshot', { since });
+    expect(gs.rows).toEqual({ metrics: [], events: [] });
+    expect(gs.wallets).toBeUndefined();
+    // a member's poll as before; and the guest's, once a row it sees arrives
+    expect(a('snapshot', { since }).wallets).toBeDefined();
+    a('event', ev('f1', 'find', { kind: 'fish', id: 'fish-1' }));
+    expect(g('snapshot', { since }).wallets).toBeDefined();
+  });
+
   it('pairredeem: the record’s global ceiling counts only code-shaped tries and logs its refusal once a minute', () => {
     for (let i = 0; i < 50; i++) expect(call(undefined, 'pairredeem', { code: 'x' })).toEqual({ ok: false, error: 'bad_request' });
     for (let i = 0; i < PAIR_TRIES_PER_MINUTE; i++) expect(call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' })).toMatchObject({ error: 'forbidden' });

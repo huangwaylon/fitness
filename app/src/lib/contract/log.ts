@@ -326,10 +326,10 @@ export const LOG_EVENTS = {
   "todo.migrate": { src: 'r', f: { dry: 'b', lists: 'n', items: 'n', done: 'n', orphans: 'n', cut: 'n', due: 'n', rem: 'n' } },
   // the shared money (relay/src/finance.ts; docs/finance.md), counts only, never an amount, a description or a
   // category: the nightly check (n live entries, drift: the slots' balance or live count not the log's replay; error
-  // when it drifts), the admin's import (rows added, duplicates, refused; dry: counted only), a pairing code minted or
-  // redeemed (why: the refusal's)
+  // when it drifts), the admin's import (rows added, duplicates, refused; dry: counted only; sync: the Sheet's, with rows
+  // changed and stale), a pairing code minted or redeemed (why: the refusal's)
   "fin.check": { src: 'r', f: { n: 'n', drift: 'b', logN: 'n', ms: 'n' } },
-  "fin.import": { src: 'r', f: { dry: 'b', added: 'n', dup: 'n', bad: 'n', ms: 'n' } },
+  "fin.import": { src: 'r', f: { dry: 'b', sync: 'b', added: 'n', changed: 'n', stale: 'n', dup: 'n', bad: 'n', ms: 'n' } },
   "fin.pair": { src: 'r', f: { op: ['mint', 'redeem'], ok: 'b', why: ['code', 'busy', 'many'] } },
   // やること's reminders and the phones' subscriptions (relay/src/pusher.ts): a push's outcome, a subscription kept,
   // forgotten or dropped (its push service's 404/410), a reminder missed by more than 10 min; `ep` 6 hex of the

@@ -34,6 +34,9 @@ const PAIR_LIVE_MAX = 3;
  *  in the Worker, storeRoute.ts PAIR_IP_PER_MINUTE): 40 bits of code past this rate is never guessed (≤ 150 tries in a
  *  code's 5 minutes). */
 export const PAIR_TRIES_PER_MINUTE = 30;
+/** A redeem's body at most (bytes; `{action, code}` is ~45): every one this small is counted by its address in the
+ *  Worker, key or none (storeRoute.ts), so a larger one is refused here before the shared count above. */
+export const PAIR_BODY_MAX = 512;
 /** The code's letters (no 0 O 1 I: read aloud or typed from another screen), 32 so a byte's low five bits pick one evenly. */
 const PAIR_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const PAIR_LEN = 8;
@@ -158,8 +161,10 @@ export class FinCore {
 
   /** `pairredeem {code}` (no key: a new device's): the code's member and key, the code gone. A code-shaped try counts
    *  towards PAIR_TRIES_PER_MINUTE in all (each address's few are shed before, in the Worker: storeRoute.ts
-   *  pairLimiter); the minute's first refusal past it is logged, the rest not. */
-  redeem(body: Rec): Reply {
+   *  pairLimiter); the minute's first refusal past it is logged, the rest not. A body with a key (redeeming needs none)
+   *  or past PAIR_BODY_MAX `bytes` is refused uncounted: no key-holder spends the members' shared count. */
+  redeem(body: Rec, bytes: number): Reply {
+    if (body.key !== undefined || bytes > PAIR_BODY_MAX) return fail('bad_request');
     if (typeof body.code !== 'string' || body.code.length > 32 || codeNorm(body.code).length !== PAIR_LEN) return fail('bad_request');
     const minute = Math.floor(this.b.io.now() / 60_000);
     if (this.tries.minute !== minute) this.tries = { minute, n: 0 };

@@ -56,7 +56,9 @@ A full money snapshot reads by `events_type_person`, a poll since a time by `eve
 A member mints a code (8 letters of 32: no 0 O 1 I), valid 5 minutes, once, bound to them; at most 3 live a member.
 Stored only as a SHA-256 keyed with the members' keys (`fin_pair`, never dumped). A new device redeems it without a key
 for that member's key. Redeems: 5 a minute per address (`CF-Connecting-IP`), shed in the Worker before the record
-(`storeRoute.ts pairLimiter`, per isolate), then 30 code-shaped tries a minute in all in the record (in memory); each
+(`storeRoute.ts pairLimiter`, per isolate; every redeem of ≤ 512 bytes, key or none), then 30 code-shaped tries a minute
+in all in the record (in memory; a redeem with a key or over 512 bytes is `bad_request` before this count, so no
+key-holder can spend it and make pairing `busy` for the members); each
 layer logs only its minute's first refusal (`req` `busy`, `fin.pair` `busy`). Other refusals log `fin.pair`.
 
 ## The nightly check

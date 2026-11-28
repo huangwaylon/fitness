@@ -103,6 +103,11 @@ describe('cleanData', () => {
       .toEqual(['places', 'places', 'gym', 'todo', 'hike', 'img', 'stt', 'grade', 'other', 'other']);
   });
 
+  it('fin.import keeps a Sheet sync\'s own counts (relay/src/finance.ts sync), so it never logs as a plain import', () => {
+    const d = { dry: false, sync: true, added: 1, changed: 2, stale: 3, dup: 4, bad: 0, ms: 12 };
+    expect(cleanData('fin.import', d)).toEqual(d);
+  });
+
   it('perf.boot leaves a field out at its usual value; a reader takes BOOT_DEFAULTS for it', () => {
     const r = { shown: 900, sw: 'ctl', net: 0, garden: 'first', farm: 'late', fields: 'cache', tx: 3, txFail: 0, txWebp: 0, txOff: false, swRoom: 0, swCold: false, warm: true };
     const sent = bootFields(r);
