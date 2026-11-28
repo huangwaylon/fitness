@@ -99,7 +99,7 @@ test('an op the record refuses is said (保存できませんでした), not lef
   const page = await ctx.newPage();
   await page.goto('money/');
   await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
-  await expect(page.getByText('保存できませんでした。')).toBeVisible();
+  await expect(page.locator('.banner[role="status"]')).toContainText('保存できませんでした。');
   expect(record.sent.filter((s) => s.type === 'fin_e' && !s.ok)).toHaveLength(1);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').length)).toBe(0);
   await ctx.close();
