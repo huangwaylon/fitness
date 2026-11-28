@@ -24,6 +24,7 @@
   import RecurPanel from './RecurPanel.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import Phrases from '../../ui/Phrases.svelte';
 
   const store = new DeskStore();
   const names = { A: PEOPLE.A.villager, B: PEOPLE.B.villager };
@@ -243,11 +244,11 @@
       <p>スマホのお金 → 設定 で出るペアリングコードを入力してください（5分有効）。</p>
       <input class="input" bind:value={code} placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" data-pair-code />
       <label class="row"><input type="checkbox" bind:checked={pairSession} /> このセッションだけ（タブを閉じたら鍵を忘れる）</label>
-      {#if pairError}<p class="err">{pairError}</p>{/if}
+      {#if pairError}<p class="err"><Phrases text={pairError} /></p>{/if}
       <button type="submit" class="primary" disabled={code.trim().length < 8}>つなぐ</button>
     </form>
   {:else if store.status === 'error'}
-    <div class="msg"><h1>読み込めませんでした</h1><p>{store.error === 'offline' ? 'オフラインです。' : '時間をおいてもう一度。'}</p><button type="button" onclick={() => void store.load()}>もう一度</button></div>
+    <div class="msg"><h1>読み込めませんでした</h1><p><Phrases text={store.error === 'offline' ? 'オフラインです。' : '時間をおいてもう一度。'} /></p><button type="button" onclick={() => void store.load()}>もう一度</button></div>
   {:else}
     <header class="top">
       <h1>お金の管理</h1>
@@ -374,7 +375,7 @@
   :global(:where(.desk button:not(.disc, .btn)[aria-pressed='true'])) { background: var(--c-yuzu); border-color: var(--c-yuzu-lip); }
   :global(:where(.desk button:not(.disc, .btn):disabled)) { opacity: 0.45; cursor: default; }
   :global(:where(.desk select:not(.input), .desk input.pct, .desk input[type='search'])) {
-    font: inherit; font-size: 13px; color: var(--c-ink); background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 8px; padding: 4px 6px; min-height: 30px;
+    font-family: inherit; font-size: var(--fs-input); color: var(--c-ink); background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 8px; padding: 4px 6px; min-height: 30px;
   }
   .desk .danger { border-color: var(--c-coral-text); color: var(--c-coral-text); }
   .desk .primary { background: var(--c-leaf); border-color: var(--c-leaf-edge); }
@@ -407,7 +408,7 @@
   .pct { width: 110px; }
   .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .loading { margin: 40px auto; }
-  .status { display: flex; align-items: center; gap: 12px; flex: none; min-height: 34px; font-size: 12px; font-weight: 700; padding-bottom: 4px; }
+  .status { display: flex; align-items: center; gap: 12px; flex: none; min-height: 34px; font-size: 13px; font-weight: 700; padding-bottom: 4px; }
   .live { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-coral); flex: none; }
   .live.on::before { background: var(--c-leaf-edge); }

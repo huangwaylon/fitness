@@ -276,7 +276,7 @@
   .th.num { text-align: right; }
   .sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
   .sort:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
-  .arrow { font-size: 9px; }
+  .arrow { font-size: 13px; }
   .body { position: relative; overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
   .space { position: relative; }
   .body .row { position: absolute; left: 0; right: 0; border-bottom: 1px solid color-mix(in srgb, var(--c-lip) 55%, transparent); }
@@ -291,7 +291,7 @@
   .td.ro { color: var(--c-ink-soft); }
   .txt { overflow: hidden; text-overflow: ellipsis; }
   .td input:not([type='checkbox']), .td select {
-    width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; height: 30px; padding: 2px 6px; border: 2px solid var(--c-edge); border-radius: 6px;
+    width: 100%; box-sizing: border-box; font-family: inherit; font-size: var(--fs-input); height: 30px; padding: 2px 6px; border: 2px solid var(--c-edge); border-radius: 6px;
     background: #fff; color: var(--c-ink);
   }
   .td.num input { text-align: right; }
@@ -299,15 +299,15 @@
   .who { font-weight: 700; }
   .who-A { color: var(--person-a); }
   .who-B { color: var(--person-b); }
-  .kind { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--c-paper); }
+  .kind { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--c-paper); }
   .kind-s { background: color-mix(in srgb, var(--c-sky) 22%, var(--c-card)); color: var(--sky-text); }
-  .tag { font-size: 12px; font-weight: 700; color: var(--coral-text); }
+  .tag { font-size: 13px; font-weight: 700; color: var(--coral-text); }
   .bal { font-size: 13px; }
   .bal.pos { color: var(--person-a); }
   .bal.neg { color: var(--person-b); }
-  .saving { font-size: 11px; color: var(--c-ink-soft); flex: none; }
+  .saving { font-size: 13px; color: var(--c-ink-soft); flex: none; }
   .row.wait { background: color-mix(in srgb, var(--c-yuzu) 18%, transparent); }
-  .hist { font: inherit; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; border: 2px solid var(--c-lip); background: var(--c-card); color: var(--c-ink); cursor: pointer; }
+  .hist { font: inherit; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 8px; border: 2px solid var(--c-lip); background: var(--c-card); color: var(--c-ink); cursor: pointer; }
   .hist:hover { border-color: var(--c-edge); }
   .empty { position: absolute; inset: 40px 0 auto; text-align: center; color: var(--c-ink-soft); margin: 0; }
   .foot { flex: none; height: 40px; background: var(--c-paper); border-top: 2px solid var(--c-lip); }

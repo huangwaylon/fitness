@@ -9,8 +9,8 @@ import { CUES } from './cues.ts';
 
 const SRC = join(import.meta.dirname, '../..');
 /** dev/: the reaction gallery, a tool page (its chips fire reactions, which carry their own cues); editor/: the layout
- *  editor, a desktop tool page for the members (a mouse and a keyboard; no game sounds, its disabled buttons plain). */
-const SKIP = [/\/dev\//, /\/editor\//];
+ *  editor, a desktop tool page for the members (a mouse and a keyboard; no game sounds, its disabled buttons plain); finance/desk/: お金の管理, /money/ on a desktop, the same kind of tool page. */
+const SKIP = [/\/dev\//, /\/editor\//, /\/finance\/desk\//];
 
 /** `self`: the handler (or what it sets off) plays the outcome's own cue. Where that sound comes from. */
 const SELF: Record<string, string> = {

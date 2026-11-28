@@ -135,17 +135,17 @@
   .recur { display: grid; grid-template-columns: 320px 1fr; gap: 16px; overflow-y: auto; padding: 4px 2px 24px; align-content: start; flex: 1; min-height: 0; }
   .wide { grid-column: 1 / -1; }
   h2 { font-size: 15px; margin: 0; }
-  h2 small { font-size: 12px; color: var(--c-ink-soft); font-weight: 500; margin-left: 8px; }
+  h2 small { font-size: 13px; color: var(--c-ink-soft); font-weight: 500; margin-left: 8px; }
   .soft { color: var(--c-ink-soft); }
   .list, .form, .grid { background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 14px; padding: 12px; }
   .list header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
   .recur .item { width: 100%; text-align: left; display: grid; gap: 2px; border-color: var(--c-lip); }
-  .item span { font-size: 12px; font-weight: 500; }
+  .item span { font-size: 13px; font-weight: 500; }
   .form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; align-content: start; }
   .form h2 { grid-column: 1 / -1; }
   .form label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
-  .form .input { font-size: 14px; min-height: 34px; padding: 4px 8px; }
+  .form .input { font-size: var(--fs-input); min-height: 34px; padding: 4px 8px; }
   .months { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0; }
   .months legend { font-size: 13px; font-weight: 700; margin-bottom: 4px; padding: 0; }
   .recur .m { padding: 4px 10px; }
@@ -153,10 +153,10 @@
   .recur .primary { background: var(--c-leaf); border-color: var(--c-leaf-edge); }
   .gt { display: grid; gap: 2px; margin-top: 10px; overflow-x: auto; }
   .gr { display: grid; grid-template-columns: 180px repeat(var(--n), minmax(76px, 1fr)); gap: 2px; align-items: center; }
-  .gh span { font-size: 12px; font-weight: 700; color: var(--c-ink-soft); text-align: center; }
+  .gh span { font-size: 13px; font-weight: 700; color: var(--c-ink-soft); text-align: center; }
   .gh .now { color: var(--c-ink); background: var(--hl); border-radius: 6px; }
   .name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cell { font-size: 12px; text-align: center; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-family: var(--font-num); }
+  .cell { font-size: 13px; text-align: center; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-family: var(--font-num); }
   .cell.rec { background: var(--ok-bg); color: var(--leaf-text); font-weight: 600; }
   .cell.due { background: var(--warn-soft); }
   .cell.off { background: color-mix(in srgb, var(--c-paper) 60%, transparent); }

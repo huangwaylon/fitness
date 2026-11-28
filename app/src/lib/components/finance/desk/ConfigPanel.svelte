@@ -94,16 +94,16 @@
   .cfg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-content: start; overflow-y: auto; flex: 1; min-height: 0; padding: 4px 2px 24px; }
   section { background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 14px; padding: 12px; display: grid; gap: 10px; align-content: start; }
   h2 { font-size: 15px; margin: 0; }
-  h2 small { font-size: 12px; color: var(--c-ink-soft); font-weight: 500; margin-left: 6px; }
+  h2 small { font-size: 13px; color: var(--c-ink-soft); font-weight: 500; margin-left: 6px; }
   ol, ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   li { display: flex; align-items: center; gap: 4px; font-size: 14px; }
   li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .cfg li button { padding: 2px 8px; }
   .add { display: flex; gap: 6px; }
-  .add input { flex: 1; min-width: 0; font-size: 14px; min-height: 34px; padding: 4px 8px; }
+  .add input { flex: 1; min-width: 0; font-size: var(--fs-input); min-height: 34px; padding: 4px 8px; }
   label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
   .pct { display: flex; align-items: center; gap: 4px; }
-  .pct input { width: 80px; font-size: 14px; min-height: 34px; padding: 4px 8px; }
+  .pct input { width: 80px; font-size: var(--fs-input); min-height: 34px; padding: 4px 8px; }
   footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
   footer p { flex: 1; margin: 0; font-size: 13px; }
   .soft { color: var(--c-ink-soft); }

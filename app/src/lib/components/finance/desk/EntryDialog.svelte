@@ -3,6 +3,7 @@
   // and how much, so one click brings the balance to 0). The form's order is the phone's (金額 → 内容 → カテゴリー →
   // 支払った人 → 日付 → 分担); メモ presets as chips. Saved as one batch (⌘Z undoes it).
   import Sheet from '../../ui/Sheet.svelte';
+  import Phrases from '../../ui/Phrases.svelte';
   import { FIN_BP, FIN_DESC, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import { isLocalDate } from '#lib/contract/api.ts';
   import { parseYen, formatYen } from '#lib/finance/money.ts';
@@ -61,7 +62,7 @@
   <form class="f" onsubmit={(e) => (e.preventDefault(), save())} data-desk-form={kind}>
     <label><span>金額</span><input class="input" inputmode="numeric" bind:value={amt} placeholder="0" data-f-amt /></label>
     {#if kind === 's'}
-      <p class="soft">{names[payer]}が{names[payer === 'A' ? 'B' : 'A']}に{yen ? formatYen(yen) : '…'}を渡した記録です。</p>
+      <p class="soft"><Phrases text={`${names[payer]}が${names[payer === 'A' ? 'B' : 'A']}に${yen ? formatYen(yen) : '…'}を渡した記録です。`} /></p>
     {/if}
     <label><span>内容</span><input class="input" bind:value={desc} maxlength={FIN_DESC} data-f-desc /></label>
     {#if kind === 'x' && config.notes.length}

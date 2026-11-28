@@ -2,6 +2,7 @@
   // A bulk change asked first (DeskApp.svelte): how many rows, the balance before → after, the first few rows' change;
   // a delete only once 「削除」 is typed. The verb sends the batch as one group (all or none).
   import Sheet from '../../ui/Sheet.svelte';
+  import Phrases from '../../ui/Phrases.svelte';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX, type BulkPlan } from './batches.ts';
@@ -40,7 +41,7 @@
   {#if plan}
     <div class="pv" data-desk-preview data-count={plan.batch.ops.length} data-delta={delta}>
       <p class="big"><strong>{plan.batch.ops.length}件</strong> · {plan.batch.label.replace(/（.*$/, '')}</p>
-      {#if plan.unchanged}<p class="soft">{plan.unchanged}件はそのまま（もう同じか、精算の分担）</p>{/if}
+      {#if plan.unchanged}<p class="soft"><Phrases text={`${plan.unchanged}件はそのまま（もう同じか、精算の分担）`} /></p>{/if}
       {#if plan.tooMany}<p class="err">一度に変えられるのは{BATCH_MAX}件までです。絞り込んでください。</p>{/if}
       <div class="bal">
         <span class="soft">残高</span>

@@ -100,6 +100,7 @@
     ["src/lib/components/wallet/**", ["shop", "purchases"]],
     ["src/routes/shop/**", ["shop", "purchases"]],
     ["src/lib/*/shop*", ["shop", "purchases"]],
+    ["src/lib/components/finance/desk/**", ["money-desk"]],
     ["src/lib/components/editor/**", ["editor*", "island-edit", "decor", "gym", "camp", "island3d-layout", "visitor-spot"]],
     ["src/routes/editor/**", ["editor*", "island-edit", "decor", "gym", "camp", "island3d-layout", "visitor-spot"]],
     ["src/lib/components/layoutEdit/**", ["editor*", "island-edit", "layout-island", "decor", "gym", "camp", "island3d-layout", "visitor-spot"]],
