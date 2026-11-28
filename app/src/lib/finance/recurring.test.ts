@@ -2,7 +2,7 @@
 // draft, what a month says about each template (scheduled, recorded deleted or not, the draft), the one-tap record
 // with the payer's default, retiring through `to`.
 import { describe, expect, it } from 'vitest';
-import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
+import { finTemplateOf, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
 import { draftOf, isRecurringInstance, isRetired, recordableEntry, recurringRows, restoredTemplate, retiredTemplate, unpaidRecurring } from './recurring.ts';
 
 const tpl = (extra: Partial<FinTemplate> = {}): FinTemplate => ({ id: 'rent', desc: 'Rent', cat: 'Home', payer: 'A', amt: 90000, ps: null, months: [], day: 27, from: '2026-01', to: null, ...extra });
@@ -88,6 +88,26 @@ describe('recordableEntry', () => {
 });
 
 describe('retiring and restoring', () => {
+  it('a window over the new year, a months list across it, a cost retired in its first month (never ran)', () => {
+    const at = (t: FinTemplate, m: string) => recurringRows([t], new Set(), m)[0].scheduled;
+    const winter = tpl({ from: '2025-11', to: '2026-02', months: [1, 12] });
+    expect(['2025-11', '2025-12', '2026-01', '2026-02', '2026-12', '2027-01'].map((m) => at(winter, m))).toEqual([false, true, true, false, false, false]);
+    const born = tpl({ from: '2026-09' });
+    const gone = retiredTemplate(born, '2026-09');
+    expect(gone.to).toBe('2026-08');
+    expect(finTemplateOf(gone as unknown as Record<string, unknown>)).toEqual(gone);
+    expect(['2026-08', '2026-09', '2026-10'].map((m) => at(gone, m))).toEqual([false, false, false]);
+    expect(['2026-09', '2026-10'].map((m) => at(restoredTemplate(gone), m))).toEqual([true, true]);
+  });
+
+  it('a retired cost keeps every month it posted recorded, and the month before still offers its draft until recorded', () => {
+    const t = retiredTemplate(tpl({ day: 31 }), '2026-03');
+    const ids = new Set(['rent#2026-01']);
+    expect(recurringRows([t], ids, '2026-01')[0]).toMatchObject({ scheduled: true, recorded: true, draft: null });
+    expect(recurringRows([t], ids, '2026-02')[0].draft).toMatchObject({ id: 'rent#2026-02', d: '2026-02-28' });
+    expect(recurringRows([t], ids, '2026-03')[0]).toMatchObject({ scheduled: false, draft: null });
+  });
+
   it('ends the template as of last month, keeping its id; restores by clearing `to`; never mutates', () => {
     const t = tpl();
     const r = retiredTemplate(t, '2026-09');

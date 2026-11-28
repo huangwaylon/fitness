@@ -1,9 +1,8 @@
 // The money readers (finance/money.ts, ported from the shared-expense app's money tests): what a person types read as
-// whole yen, a share as a fraction and as basis points (exact or reported), yen shown and summed, and the contract's
-// split (finSplit) over many random amounts and shares: never a yen lost or invented.
+// whole yen, a share as a fraction and as basis points (exact or reported), yen shown and summed (the split itself:
+// contract/finance.test.ts).
 import { describe, expect, it } from 'vitest';
-import { FIN_AMT_MAX, FIN_BP, finSplit } from '#lib/contract/finance.ts';
-import { mulberry32 } from '#lib/random.ts';
+import { FIN_BP } from '#lib/contract/finance.ts';
 import { formatYen, parseShare, parseShareBp, parseYen, shareToBp, sumYen } from './money.ts';
 
 describe('parseYen: what a person actually types', () => {
@@ -91,34 +90,6 @@ describe('basis points', () => {
 
   it('reads a typed share as basis points', () => {
     expect([parseShareBp('80'), parseShareBp('0.8'), parseShareBp('100%'), parseShareBp('33.33%'), parseShareBp('x')]).toEqual([8000, 8000, FIN_BP, 3333, null]);
-  });
-});
-
-describe('the split never loses or invents a yen', () => {
-  it('adds back to the amount and lands within half a yen of the exact share, over many random amounts and shares', () => {
-    const r = mulberry32(20261128);
-    for (let i = 0; i < 20000; i++) {
-      const amt = i % 4 === 0 ? 1 + Math.floor(r() * 1000) : 1 + Math.floor(r() * FIN_AMT_MAX);
-      const ps = i % 5 === 0 ? [0, 2500, 3333, 5000, 6667, 7500, 8000, FIN_BP][i % 8] : Math.floor(r() * (FIN_BP + 1));
-      const { payerYen, otherYen } = finSplit(amt, ps);
-      expect(Number.isInteger(payerYen) && Number.isInteger(otherYen)).toBe(true);
-      expect(payerYen + otherYen).toBe(amt);
-      expect(payerYen >= 0 && otherYen >= 0).toBe(true);
-      // exactly: |payerYen·FIN_BP − amt·ps| ≤ FIN_BP / 2, a half up on the tie
-      const diff = payerYen * FIN_BP - amt * ps;
-      expect(diff > -FIN_BP / 2 && diff <= FIN_BP / 2, `${amt} ${ps}`).toBe(true);
-    }
-  });
-
-  it('is the old app’s arithmetic exactly (Math.round(amt × fraction)), so a row moved over keeps its yen', () => {
-    // 45 × 0.7 is 31.499… in floats: the old app gave the payer 31, and so does finSplit (exact half-up would give 32
-    // and move the balance by a yen on import)
-    expect(finSplit(45, 7000).payerYen).toBe(31);
-    // every whole-percent share and every amount the old app's rows reach agree with Math.round(amt × fraction)
-    for (let pct = 0; pct <= 100; pct++) {
-      const fraction = pct === 100 ? 1 : Number(`0.${String(pct).padStart(2, '0')}`);
-      for (let amt = 1; amt <= 20000; amt++) if (finSplit(amt, pct * 100).payerYen !== Math.round(amt * fraction)) throw new Error(`${amt} ${pct}%`);
-    }
   });
 });
 

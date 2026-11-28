@@ -26,7 +26,10 @@ export function cleanLine(raw: unknown, max: number): string {
   if (!seen) lines.set(max, (seen = new Map()));
   let out = seen.get(raw);
   if (out === undefined) {
-    const s = raw.normalize('NFC').replace(BREAKS, ' ').replace(STRIP, '').replace(/\s+/gu, ' ').trim();
+    // (NFC after STRIP: a stripped character between a letter and its combining mark, `e` ZWSP U+0301, leaves the two
+    // side by side, so normalising first answered `e`+U+0301, which a second clean composes to `é`: not idempotent,
+    // and the money's record refused the op it had cleaned itself, contract/finance.ts isClean)
+    const s = raw.replace(BREAKS, ' ').replace(STRIP, '').normalize('NFC').replace(/\s+/gu, ' ').trim();
     out = s.length <= max ? s : Array.from(s).slice(0, max).join('').trimEnd(); // never more characters than code units
     if (seen.size >= 4096) seen.clear();
     seen.set(raw, out);

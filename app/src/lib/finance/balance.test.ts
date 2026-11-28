@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
 import { balanceOf, deletedIn, groupByDate, initialMonth, inMonth, monthFigures, monthSections, monthsPresent, shareByPerson, spendByCategory, spendByPerson, totalSpend } from './balance.ts';
 import { draftOf } from './recurring.ts';
+import { mulberry32 } from '#lib/random.ts';
 
 const T = Date.parse('2026-03-20T00:00:00Z');
 const expense = (id: string, amt: number, extra: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-03-10', amt, payer: 'A', ps: 5000, desc: '', cat: 'Food', ...extra });
@@ -173,5 +174,48 @@ describe('end to end: a month of shared life', () => {
     const payoff = settlement('payoff', b.amt, { payer: b.debtor! });
     expect(balanceOf([...march, payoff]).net).toBe(0);
     expect(balanceOf([...xs, payoff]).net).toBe(finSplit(1000, 5000).otherYen);
+  });
+});
+
+describe('the figures agree with each other, over random ledgers (seeded)', () => {
+  // a ledger of up to 60 rows over 14 months either side of a new year (a leap February in it): expenses and
+  // settlements, either payer, any share, deleted now and then, recurring instances among them
+  const ledger = (r: () => number): FinEntry[] => Array.from({ length: Math.floor(r() * 60) }, (_, i) => {
+    const month = ['2027-11', '2027-12', '2028-01', '2028-02', '2028-03'][Math.floor(r() * 5)];
+    const day = 1 + Math.floor(r() * (month === '2028-02' ? 29 : 28));
+    const s = r() < 0.15;
+    const amt = r() < 0.3 ? 1 + Math.floor(r() * 9) : 1 + Math.floor(r() * 300_000);
+    return {
+      id: r() < 0.2 ? `tpl${i % 3}#${month}` : `e${i}`, k: s ? 's' : 'x', d: `${month}-${String(day).padStart(2, '0')}`, amt,
+      payer: r() < 0.5 ? 'A' : 'B', ps: s ? 0 : r() < 0.5 ? [0, 5000, 3333, 6667, 10000][i % 5] : Math.floor(r() * 10001), desc: '', cat: ['', 'Food', 'Home'][i % 3],
+      ...(r() < 0.1 ? { del: T + i } : {})
+    };
+  });
+  const flip = (e: FinEntry): FinEntry => ({ ...e, payer: e.payer === 'A' ? 'B' : 'A' });
+
+  it('yen are conserved, the balance is what each paid less their share, symmetric, order-free, and settles to 0', () => {
+    const r = mulberry32(20261129);
+    for (let n = 0; n < 400; n++) {
+      const xs = ledger(r);
+      const exp = xs.filter((e) => e.k === 'x' && e.del === undefined);
+      const paid = spendByPerson(xs), share = shareByPerson(xs), total = totalSpend(xs);
+      expect(paid.A + paid.B).toBe(total);
+      expect(share.A + share.B).toBe(total);
+      expect(spendByCategory(xs).reduce((s, c) => s + c.amt, 0)).toBe(total);
+      expect(balanceOf(exp).net).toBe(paid.A - share.A);
+      expect(balanceOf(xs.map(flip)).net).toBe(-balanceOf(xs).net || 0);
+      expect(balanceOf([...xs].reverse()).net).toBe(balanceOf(xs).net);
+      const b = balanceOf(xs);
+      if (b.debtor) expect(balanceOf([...xs, settlement('pay', b.amt, { payer: b.debtor })]).net).toBe(0);
+      // the months partition the spend; each month's sections partition its live entries
+      const months = monthsPresent(xs);
+      expect(months.reduce((s, m) => s + monthFigures(xs, m).total, 0)).toBe(total);
+      for (const m of months) {
+        const sec = monthSections(inMonth(xs, m));
+        const ids = [...(sec.recurring?.entries ?? []), ...sec.groups.flatMap((g) => g.entries)].map((e) => e.id).sort();
+        expect(ids).toEqual(inMonth(xs, m).map((e) => e.id).sort());
+        expect((sec.recurring?.total ?? 0) + sec.groups.reduce((s, g) => s + g.total, 0)).toBe(monthFigures(xs, m).total);
+      }
+    }
   });
 });

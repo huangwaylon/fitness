@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRow } from '#lib/contract/api.ts';
 import { finFold, finRowsOf, mergeFinRows } from './fold.ts';
+import { balanceOf } from './balance.ts';
 
 const ent = (id: string, o: Record<string, unknown> = {}) => ({ id, k: 'x', d: '2026-11-03', amt: 1000, payer: 'A', ps: 5000, desc: '', cat: '食費', ...o });
 const row = (at: string, type: string, data: unknown): EventRow => [at, 'A', `ev-${at}`, type as EventRow[3], typeof data === 'string' ? data : JSON.stringify(data)];
@@ -41,6 +42,36 @@ describe('finFold', () => {
     // the record's own ledger isn't changed by the ops laid over it
     expect([...finFold(rows, []).ledger.all.keys()]).toEqual(['a']);
     expect(finFold(rows, []).ledger.all.get('a')?.amt).toBe(1000);
+  });
+  it('the queue over the record: a delete, a template and the config laid on; a bad op counted; the record’s ledger untouched', () => {
+    const rows = [row('2026-11-02T00:00:00.000Z', 'fin_e', ent('a')), row('2026-11-02T00:00:01.000Z', 'fin_e', ent('b', { payer: 'B' }))];
+    const tpl = { id: 'gas', desc: 'Gas', cat: '', payer: 'B', amt: null, ps: null, months: [], day: 10, from: '2026-01', to: null };
+    const { ledger, pending } = finFold(rows, [
+      { id: 'q1', type: 'fin_e', data: ent('a', { del: 1_800_000_000_000 }) },
+      { id: 'q2', type: 'fin_t', data: tpl },
+      { id: 'q3', type: 'fin_c', data: { id: 'cfg', cats: ['食費'], split: { A: 7000, B: 3000 }, notes: [] } },
+      { id: 'q4', type: 'fin_e', data: ent('c', { amt: 0 }) }
+    ]);
+    expect(ledger.all.get('a')?.del).toBe(1_800_000_000_000);
+    expect(balanceOf(ledger.entries).net).toBe(-500);
+    expect(ledger.templates.map((t) => t.id)).toEqual(['gas']);
+    expect(ledger.config.split).toEqual({ A: 7000, B: 3000 });
+    expect(ledger.bad).toBe(1);
+    // (only an entry is "saving": the template, the config and the refused op's id are not entries on screen)
+    expect([...pending].sort()).toEqual(['a', 'c']);
+    const plain = finFold(rows, []).ledger;
+    expect([plain.all.get('a')?.del, plain.templates.length, plain.bad]).toEqual([undefined, 0, 0]);
+  });
+
+  it('a new row for a slot (an edit arrived), or `settled` changed: a new answer, never the remembered one', () => {
+    const r1 = [row('2026-11-02T00:00:00.000Z', 'fin_e', ent('a'))];
+    const q = [{ id: 'q1', type: 'fin_e', data: ent('b') }];
+    const a = finFold(r1, q);
+    const edited = finFold([row('2026-11-02T00:00:00.000Z', 'fin_e', ent('a', { amt: 4000 }))], q);
+    expect(edited).not.toBe(a);
+    expect(edited.ledger.all.get('a')?.amt).toBe(4000);
+    expect(finFold(r1, q, true)).not.toBe(finFold(r1, q));
+    expect(finFold(r1, q).ledger.all.get('a')?.amt).toBe(1000);
   });
 });
 

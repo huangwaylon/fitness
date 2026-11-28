@@ -6,6 +6,7 @@ import {
   FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finClean, finConfigOf, finEntryOf, finInstanceId, finNet, finSplit, finTemplateOf, type FinEntry
 } from './finance.ts';
 import { finSlot, isFinType } from './finSlot.ts';
+import { mulberry32 } from '../random.ts';
 
 const T = Date.parse('2026-11-20T03:00:00.000Z');
 const UUID = '0b9f7a52-3c1e-4d8a-9f00-1a2b3c4d5e6f';
@@ -102,6 +103,79 @@ describe('cleaning', () => {
   });
 });
 
+describe('the bounds, each edge on both sides', () => {
+  const ok = (v: unknown) => v !== null;
+  it('an entry: amounts 1…1億, shares 0…100 %, real calendar days, ids, texts counted in characters (code points)', () => {
+    const cases: [Record<string, unknown>, boolean][] = [
+      [{ amt: 1 }, true], [{ amt: FIN_AMT_MAX }, true], [{ amt: FIN_AMT_MAX + 1 }, false], [{ amt: 0 }, false],
+      [{ ps: 0 }, true], [{ ps: FIN_BP }, true], [{ ps: FIN_BP + 1 }, false], [{ k: 's', ps: 0 }, true], [{ k: 's', ps: 1 }, false],
+      [{ d: '2028-02-29' }, true], [{ d: '2000-02-29' }, true], [{ d: '2026-02-29' }, false], [{ d: '2100-02-29' }, false],
+      [{ d: '2026-04-31' }, false], [{ d: '2026-12-31' }, true], [{ d: '2026-00-10' }, false], [{ d: '2026-11-03T00:00' }, false],
+      [{ id: 'a#b#2026-01' }, true], [{ id: 'A:b_c-9' }, true], [{ id: 'x'.repeat(64) }, true], [{ id: 'x'.repeat(65) }, false], [{ id: 'é' }, false],
+      // 200 characters, whatever their UTF-16 length: an emoji is one (two code units)
+      [{ desc: 'x'.repeat(200) }, true], [{ desc: 'x'.repeat(201) }, false], [{ desc: '😀'.repeat(200) }, true], [{ desc: '😀'.repeat(201) }, false],
+      [{ desc: 'お'.repeat(200) }, true], [{ cat: 'カ'.repeat(40) }, true], [{ cat: 'カ'.repeat(41) }, false], [{ cat: '' }, true],
+      [{ desc: 'a\u200bb' }, false], [{ desc: 'e\u0301' }, false], [{ desc: 'é' }, true],
+      [{ del: 1e12 }, true], [{ del: 1e12 - 1 }, false], [{ del: 1e14 }, true], [{ del: 1e14 + 1 }, false], [{ del: T + 0.5 }, false]
+    ];
+    for (const [extra, want] of cases) expect(ok(finEntryOf(entry(extra))), JSON.stringify(extra)).toBe(want);
+  });
+
+  it('a template: its id leaves room for `#YYYY-MM`, the day 1…31, every month at most once, any year', () => {
+    const cases: [Record<string, unknown>, boolean][] = [
+      [{ id: 'A:b_c-'.padEnd(56, 'x') }, true], [{ id: 'x'.repeat(57) }, false], [{ id: 'a#1' }, false],
+      [{ day: 1 }, true], [{ day: 31 }, true], [{ amt: 1, ps: 0 }, true], [{ amt: FIN_AMT_MAX, ps: FIN_BP }, true], [{ amt: FIN_AMT_MAX + 1 }, false],
+      [{ months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, true], [{ months: [12] }, true], [{ months: [1.5] }, false],
+      [{ from: '1999-12', to: '2000-01' }, true], [{ to: '2026-01' }, true], [{ desc: '😀'.repeat(200) }, true], [{ desc: ' ' }, false]
+    ];
+    for (const [extra, want] of cases) expect(ok(finTemplateOf(tpl(extra))), JSON.stringify(extra)).toBe(want);
+    // the longest template id's instance is an entry id
+    expect(finEntryOf(entry({ id: finInstanceId('x'.repeat(56), '9999-12') }))).not.toBeNull();
+  });
+
+  it('the config: 50 categories and presets at most, each share 0…100 %', () => {
+    const n = (k: number, p: string) => Array.from({ length: k }, (_, i) => `${p}${i}`);
+    const cases: [Record<string, unknown>, boolean][] = [
+      [{ cats: n(50, 'c') }, true], [{ cats: n(51, 'c') }, false], [{ notes: n(50, 'n') }, true], [{ notes: n(51, 'n') }, false],
+      [{ notes: ['😀'.repeat(200)] }, true], [{ notes: ['x'.repeat(201)] }, false], [{ cats: ['カ'.repeat(40)] }, true],
+      [{ split: { A: 0, B: FIN_BP } }, true], [{ split: { A: FIN_BP + 1, B: 0 } }, false], [{ split: null }, false], [{ notes: [''] }, false]
+    ];
+    for (const [extra, want] of cases) expect(ok(finConfigOf(cfg(extra))), JSON.stringify(extra).slice(0, 80)).toBe(want);
+  });
+});
+
+describe('cleaning: whatever is typed, the record keeps what it cleaned (a property over random text)', () => {
+  // the awkward characters: controls, breaks of every kind, zero-width and bidi marks, combining marks that compose
+  // only once a stripped character between them goes (e ZWSP U+0301, ka ZWJ U+3099, the conjoining jamo), lone
+  // surrogates, emoji, blank space of other widths
+  const POOL = ['a', 'Z', 'e', 'か', '한', '\u1100', '\u1161', '\u0301', '\u3099', '😀', '\ud83d', '\udc00', ' ', '  ', '\t', '\n', '\r\n', '\u0085',
+    '\u2028', '\u00a0', '\u3000', '\u0007', '\u007f', '\u200b', '\u200d', '\u202e', '\u2066', '\ufeff', ',', '#'];
+  const text = (r: () => number, max: number) => Array.from({ length: Math.floor(r() * max) }, () => POOL[Math.floor(r() * POOL.length)]).join('');
+
+  it('the cleaned op always reads (entry, template, config), and cleaning it again changes nothing', () => {
+    const r = mulberry32(20261129);
+    for (let i = 0; i < 3000; i++) {
+      const long = i % 10 === 0 ? 260 : 24;
+      const e = finClean('fin_e', entry({ desc: text(r, long), cat: text(r, long) }));
+      expect(finEntryOf(e), JSON.stringify(e.desc)).not.toBeNull();
+      expect(finClean('fin_e', e)).toEqual(e);
+      const desc = `x${text(r, long)}`;
+      const t = finClean('fin_t', tpl({ desc, cat: text(r, 12) }));
+      expect(finTemplateOf(t), JSON.stringify(desc)).not.toBeNull();
+      const c = finClean('fin_c', cfg({ cats: ['Food', ...Array.from({ length: 3 }, () => text(r, long))], notes: Array.from({ length: 3 }, () => text(r, long)) }));
+      expect(finConfigOf(c), JSON.stringify(c)).not.toBeNull();
+      expect(finClean('fin_c', c)).toEqual(c);
+    }
+  });
+
+  it('composes what a stripped character kept apart, and drops a list’s items that clean to nothing or to a repeat', () => {
+    expect(finClean('fin_e', entry({ desc: 'cafe\u200b\u0301' })).desc).toBe('café');
+    expect(finClean('fin_c', cfg({ cats: ['Food', 'Fo\u200bod', '\u200b', 7, ' Home '] })).cats).toEqual(['Food', 'Home']);
+    // (numbers and the rest untouched: the contract refuses a wrong type, cleaning never coerces one)
+    expect(finClean('fin_e', entry({ amt: '1200', desc: 5 }))).toMatchObject({ amt: '1200', desc: 5 });
+  });
+});
+
 describe('the slots', () => {
   it('one per type and id; the config one', () => {
     expect(finSlot('fin_e', entry())).toBe(`fin_e|${UUID}`);
@@ -128,6 +202,34 @@ describe('the split', () => {
   it('throws on anything but integer yen and basis points', () => {
     for (const [a, p] of [[1.5, 5000], [-1, 5000], [NaN, 5000], [FIN_AMT_MAX + 1, 5000], [100, 0.5], [100, -1], [100, 10001], [100, NaN]] as const) {
       expect(() => finSplit(a, p), `${a} ${p}`).toThrow(TypeError);
+    }
+  });
+});
+
+describe('the split never loses or invents a yen', () => {
+  it('adds back to the amount and lands within half a yen of the exact share, over many random amounts and shares', () => {
+    const r = mulberry32(20261128);
+    for (let i = 0; i < 20000; i++) {
+      const amt = i % 4 === 0 ? 1 + Math.floor(r() * 1000) : 1 + Math.floor(r() * FIN_AMT_MAX);
+      const ps = i % 5 === 0 ? [0, 2500, 3333, 5000, 6667, 7500, 8000, FIN_BP][i % 8] : Math.floor(r() * (FIN_BP + 1));
+      const { payerYen, otherYen } = finSplit(amt, ps);
+      expect(Number.isInteger(payerYen) && Number.isInteger(otherYen)).toBe(true);
+      expect(payerYen + otherYen).toBe(amt);
+      expect(payerYen >= 0 && otherYen >= 0).toBe(true);
+      // exactly: |payerYen·FIN_BP − amt·ps| ≤ FIN_BP / 2, a half up on the tie
+      const diff = payerYen * FIN_BP - amt * ps;
+      expect(diff > -FIN_BP / 2 && diff <= FIN_BP / 2, `${amt} ${ps}`).toBe(true);
+    }
+  });
+
+  it('is the old app’s arithmetic exactly (Math.round(amt × fraction)), so a row moved over keeps its yen', () => {
+    // 45 × 0.7 is 31.499… in floats: the old app gave the payer 31, and so does finSplit (exact half-up would give 32
+    // and move the balance by a yen on import)
+    expect(finSplit(45, 7000).payerYen).toBe(31);
+    // every whole-percent share and every amount the old app's rows reach agree with Math.round(amt × fraction)
+    for (let pct = 0; pct <= 100; pct++) {
+      const fraction = pct === 100 ? 1 : Number(`0.${String(pct).padStart(2, '0')}`);
+      for (let amt = 1; amt <= 20000; amt++) if (finSplit(amt, pct * 100).payerYen !== Math.round(amt * fraction)) throw new Error(`${amt} ${pct}%`);
     }
   });
 });

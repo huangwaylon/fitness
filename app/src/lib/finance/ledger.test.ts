@@ -46,4 +46,14 @@ describe('ledgerOf', () => {
     expect(l.entries.map((x) => [x.id, x.amt])).toEqual([['a', 1000]]);
     expect(l.config).toEqual(FIN_CFG_DEFAULT);
   });
+
+  it('a payer moved moves the balance both ways; a template brought back is listed again; an entry and a template may share an id', () => {
+    const l = ledgerOf([e('a', { amt: 1001 }), e('a', { amt: 1001, payer: 'B' }), t('rent', { del: T }), t('rent'), e('rent', { amt: 5, ps: 10000 })]);
+    expect(balanceOf(l.entries).net).toBe(-500);
+    expect(balanceOf(ledgerOf([e('a', { amt: 1001 })]).entries).net).toBe(500);
+    expect(l.templates.map((x) => x.id)).toEqual(['rent']);
+    expect(l.all.get('rent')?.amt).toBe(5);
+    // (templates of one day and name: by id, whatever order they came in)
+    expect(ledgerOf([t('b2', { desc: 'Gym' }), t('b1', { desc: 'Gym' })]).templates.map((x) => x.id)).toEqual(['b1', 'b2']);
+  });
 });
