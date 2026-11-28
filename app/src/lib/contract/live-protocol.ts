@@ -12,7 +12,7 @@ export const LIVE_V = 3;
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 1;
+export const LIVE_REV = 2;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -461,7 +461,7 @@ const SAY_STRIP = /[\p{Cc}\p{Cs}\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202
  *  space), trimmed, at most SAY_MAX code points; null when nothing is left (or it isn't text). */
 export function cleanSay(s: unknown): string | null {
   if (typeof s !== 'string' || s.length > 4 * MAX_BYTES) return null;
-  const t = s.normalize('NFC').replace(SAY_BREAK, ' ').replace(SAY_STRIP, '').replace(/\s{2,}/gu, ' ').trim();
+  const t = s.replace(SAY_BREAK, ' ').replace(SAY_STRIP, '').normalize('NFC').replace(/\s{2,}/gu, ' ').trim();
   return Array.from(t).slice(0, SAY_MAX).join('').trim() || null;
 }
 
@@ -469,7 +469,7 @@ export function cleanSay(s: unknown): string | null {
  *  SGV_TEXT_MAX code points; '' kept (an empty place). Null when it isn't text. */
 function cleanViewText(s: unknown): string | null {
   if (typeof s !== 'string' || s.length > 4 * MAX_BYTES) return null;
-  const t = s.normalize('NFC').replace(SAY_BREAK, ' ').replace(SAY_STRIP, '').replace(/\s{2,}/gu, ' ').trim();
+  const t = s.replace(SAY_BREAK, ' ').replace(SAY_STRIP, '').normalize('NFC').replace(/\s{2,}/gu, ' ').trim();
   return Array.from(t).slice(0, SGV_TEXT_MAX).join('').trim();
 }
 

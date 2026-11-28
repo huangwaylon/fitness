@@ -59,7 +59,7 @@ export type HikeRow = { type: 'hike'; who: Who; op: HikeOp };
 /** Notes as the record keeps them: STRIP stripped, line breaks one kind, each line's end trimmed, no runs of blank
  *  lines, trimmed, at most HIKE_NOTES characters. Idempotent. */
 function cleanNotes(raw: string): string {
-  const lines = raw.normalize('NFC').replace(BREAKS, '\n').replace(STRIP, '').replace(/\t/g, ' ').split('\n').map((l) => l.replace(/\s+$/u, ''));
+  const lines = raw.replace(BREAKS, '\n').replace(STRIP, '').normalize('NFC').replace(/\t/g, ' ').split('\n').map((l) => l.replace(/\s+$/u, ''));
   const s = lines.filter((l, i) => l !== '' || (i > 0 && lines[i - 1] !== '')).join('\n').replace(/^\s+|\s+$/gu, '');
   const cps = Array.from(s);
   return cps.length > HIKE_NOTES ? cps.slice(0, HIKE_NOTES).join('').replace(/\s+$/u, '') : s;

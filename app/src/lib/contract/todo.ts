@@ -42,7 +42,7 @@ export type TodoRow = { type: 'todo'; who: Who; op: TodoOp };
  *  blank lines, the whole trimmed, at most `max` characters. '' when nothing is left. Idempotent. */
 export function cleanNote(raw: unknown, max = TODO_NOTE): string {
   if (typeof raw !== 'string') return '';
-  const lines = raw.normalize('NFC').replace(BREAKS, '\n').replace(STRIP, '').replace(/\t/g, ' ').split('\n').map((l) => l.replace(/\s+$/u, ''));
+  const lines = raw.replace(BREAKS, '\n').replace(STRIP, '').normalize('NFC').replace(/\t/g, ' ').split('\n').map((l) => l.replace(/\s+$/u, ''));
   const s = lines.filter((l, i) => l !== '' || (i > 0 && lines[i - 1] !== '')).join('\n').replace(/^\s+|\s+$/gu, '');
   const cps = Array.from(s);
   return cps.length > max ? cps.slice(0, max).join('').replace(/\s+$/u, '') : s;

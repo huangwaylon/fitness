@@ -44,7 +44,7 @@ const ID = /^b[0-9a-z]{6,24}$/;
  */
 export function cleanText(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  let s = raw.normalize('NFC').replace(BREAKS, '\n').replace(STRIP, '').replace(/\t/g, ' ');
+  let s = raw.replace(BREAKS, '\n').replace(STRIP, '').normalize('NFC').replace(/\t/g, ' ');
   let lines = s.split('\n').map((l) => l.replace(/\s+$/u, ''));
   // no runs of blank lines (they'd only push the note's text off its paper)
   lines = lines.filter((l, i) => l !== '' || (i > 0 && lines[i - 1] !== ''));

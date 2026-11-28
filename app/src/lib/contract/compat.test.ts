@@ -27,6 +27,10 @@ const REVS: Record<number, { fp: string; note: string }> = {
   1: {
     fp: 'e82c333fb51f',
     note: 'the first counted (2026-11-22): presence `re`, `ver`, the hello\'s b/pr/sv, tent `sc` x and lax reading. An older page drops `ver` and a `re` (its presence on changes nothing) and reads the rest; no COMPAT'
+  },
+  2: {
+    fp: '8d1d96c21f63',
+    note: 'cleanSay / cleanViewText strip invisible characters before NFC (2026-11-29: cleaning twice could change a phrase with a zero-width character inside a combining sequence). An older page cleans such a phrase once more and may show it composed; every ordinary phrase reads the same; no COMPAT'
   }
 };
 
