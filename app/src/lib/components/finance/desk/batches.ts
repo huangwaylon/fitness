@@ -134,7 +134,8 @@ export type CellCol = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k';
 /** A cell typed into: the entry after it, or what's wrong (said in the status line) for a value the record would refuse
  *  (a date not on the calendar, an amount outside 1…FIN_AMT_MAX yen, a share outside 0–100). `ps` is A's share. */
 export function cellEdit(e: FinEntry, col: CellCol, value: string, config: Pick<FinConfig, 'split'>): FinEntry | { error: string } {
-  const v = value.trim();
+  // (a number as a Japanese keyboard types it, full-width digits, ￥ and ，, read as its ASCII: NFKC; texts kept as typed)
+  const v = (col === 'amt' || col === 'ps' ? value.normalize('NFKC') : value).trim();
   switch (col) {
     case 'd': return isLocalDate(v) ? { ...e, d: v } : { error: '日付は YYYY-MM-DD で' };
     case 'desc': return { ...e, desc: v };

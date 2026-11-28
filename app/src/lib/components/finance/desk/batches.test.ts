@@ -114,6 +114,72 @@ describe('a cell typed into', () => {
       expect(finEntryOf(out as unknown as Data), `${col} ${v}`).not.toBeNull();
     }
   });
+  it('what a Japanese keyboard types: full-width digits, a full-width yen sign and comma', () => {
+    expect(cellEdit(e('a'), 'amt', '１２００', cfg)).toMatchObject({ amt: 1200 });
+    expect(cellEdit(e('a'), 'amt', '￥１，２００', cfg)).toMatchObject({ amt: 1200 });
+    expect(cellEdit(e('a'), 'ps', '３０', cfg)).toMatchObject({ ps: 3000 });
+  });
+  it('refuses the rest: a short or impossible date, a sign or a fraction in a share, nothing at all', () => {
+    for (const [col, v] of [['d', '2026-1-05'], ['d', '2026-13-01'], ['d', ''], ['amt', ''], ['amt', '-500'], ['amt', '1e3'], ['ps', '-1'], ['ps', '50.5'], ['ps', '']] as const)
+      expect(cellEdit(e('a'), col, v, cfg), `${col} ${v}`).toHaveProperty('error');
+  });
+  it('a share typed into a settlement changes nothing; a payer switched keeps the payer’s share; a kind switched back takes the payer’s default', () => {
+    const s = e('s', { k: 's', ps: 0 });
+    expect(cellEdit(s, 'ps', '40', cfg)).toBe(s);
+    expect(editBatch(s, cellEdit(s, 'ps', '40', cfg) as FinEntry, 'E', 'x')).toBeNull();
+    expect(cellEdit(e('a', { ps: 7000 }), 'payer', 'B', cfg)).toMatchObject({ payer: 'B', ps: 7000 });
+    expect(cellEdit(e('a', { payer: 'B', k: 's', ps: 0 }), 'k', 'x', cfg)).toMatchObject({ k: 'x', ps: 5000 });
+    expect(cellEdit(e('a'), 'desc', '  夕飯  ', cfg)).toMatchObject({ desc: '夕飯' });
+    expect(cellEdit(e('a'), 'cat', '', cfg)).toMatchObject({ cat: '' });
+  });
+});
+
+describe('bulk changes, more', () => {
+  const all = [e('a'), e('b', { payer: 'B' }), e('s', { k: 's', ps: 0, amt: 700 }), e('d', { del: 4, amt: 2000 })];
+  it('a share: A’s part whoever paid, settlements left as they are and counted', () => {
+    const p = planBulk(all.slice(0, 3), all, { kind: 'share', aBp: 10_000 }, 9, 'S');
+    expect(p.batch.ops.map((o) => [o.after.id, o.after.ps])).toEqual([['a', 10_000], ['b', 0]]);
+    expect(p.unchanged).toBe(1);
+    // A takes the whole of both: B owed 500 and was owed 500, now owes nothing and is owed 1000
+    expect(p.netAfter - p.netBefore).toBe(-500 - 500);
+    expect(p.batch.label).toBe('分担の変更（2件）');
+  });
+  it('a category to 未分類 moves no balance; a restore brings the row back into it', () => {
+    const c = planBulk(all, all, { kind: 'cat', cat: '' }, 9, 'C');
+    expect([c.batch.ops.length, c.netAfter - c.netBefore]).toEqual([4, 0]); // (the deleted row selected too)
+    const r = planBulk(all, all, { kind: 'restore' }, 9, 'R');
+    expect(r.batch.ops.map((o) => o.after)).toEqual([e('d', { amt: 2000 })]);
+    expect(r.unchanged).toBe(3);
+    expect(r.netAfter - r.netBefore).toBe(1000);
+    expect(r.destructive).toBe(false);
+  });
+  it('the cap counts the rows changed, not the rows selected: 257 selected with one already so is 256, one group', () => {
+    const many = Array.from({ length: BATCH_MAX + 1 }, (_, i) => e(`m${i}`, i ? {} : { cat: 'Rent' }));
+    const p = planBulk(many, many, { kind: 'cat', cat: 'Rent' }, 9, 'G');
+    expect([p.batch.ops.length, p.tooMany]).toEqual([BATCH_MAX, false]);
+    const ev = eventsOf(p.batch);
+    expect(new Set(ev.map((x) => x.id)).size).toBe(BATCH_MAX);
+    expect(new Set(ev.map((x) => x.group))).toEqual(new Set(['G']));
+  });
+  it('stale when a row was deleted or emptied since; planned again over the record, the other device’s edit kept', () => {
+    const p = planBulk([e('a'), e('b')], [e('a'), e('b')], { kind: 'cat', cat: 'Rent' }, 9, 'P');
+    expect(stalePlan(p, (_t, id) => (id === 'a' ? null : (e(id) as unknown as Data)))).toBe(true);
+    expect(stalePlan(p, (_t, id) => (id === 'a' ? (e('a', { del: 3 }) as unknown as Data) : (e(id) as unknown as Data)))).toBe(true);
+    const now = [e('a', { amt: 4321 }), e('b')];
+    const again = planBulk(now, now, p.change, 10, 'P2');
+    expect(again.batch.ops.map((o) => [o.after.cat, o.after.amt])).toEqual([['Rent', 4321], ['Rent', 1000]]);
+    expect(stalePlan(again, (_t, id) => (now.find((x) => x.id === id) ?? null) as unknown as Data)).toBe(false);
+  });
+  it('⌘Z of a delete restores; of a row since removed or emptied, nothing; of a new template or the config, its own inverse', () => {
+    const d = planBulk([e('a')], [e('a')], { kind: 'del' }, 9, 'D');
+    expect(inverseOf(d.batch, () => d.batch.ops[0].after, 10, 'U').batch.ops[0].after).toEqual(e('a'));
+    expect(inverseOf(d.batch, () => null, 10, 'U')).toMatchObject({ skipped: 1, batch: { ops: [] } });
+    const t = { id: 't1', desc: '家賃', cat: 'Rent', payer: 'A', amt: 9, ps: null, months: [], day: 1, from: '2026-01', to: null };
+    const add: Batch = { id: 'T', label: '定期', ops: [{ type: 'fin_t', before: null, after: t }] };
+    expect(inverseOf(add, () => t, 77, 'U').batch.ops[0]).toEqual({ type: 'fin_t', before: t, after: { ...t, del: 77 } });
+    const cfgOp: Batch = { id: 'C', label: '設定', ops: [{ type: 'fin_c', before: { id: 'cfg', cats: ['A'] }, after: { id: 'cfg', cats: ['A', 'B'] } }] };
+    expect(inverseOf(cfgOp, () => ({ id: 'cfg', cats: ['A', 'B'] }), 1, 'U').batch.ops[0].after).toEqual({ id: 'cfg', cats: ['A'] });
+  });
 });
 
 describe('what the desk sends', () => {

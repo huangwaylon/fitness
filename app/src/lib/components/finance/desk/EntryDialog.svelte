@@ -49,8 +49,10 @@
     return percentOf(p === 'A' ? ps : FIN_BP - ps);
   };
 
-  const yen = $derived(parseYen(amt));
-  const pct = $derived(/^\d{1,3}$/.test(aPct.trim()) && Number(aPct) <= 100 ? Number(aPct) : null);
+  // (full-width digits, ￥ and ，as a Japanese keyboard types them read as ASCII: NFKC)
+  const yen = $derived(parseYen(amt.normalize('NFKC')));
+  const pctText = $derived(aPct.normalize('NFKC').trim());
+  const pct = $derived(/^\d{1,3}$/.test(pctText) && Number(pctText) <= 100 ? Number(pctText) : null);
   const ok = $derived(isFinYen(yen) && isLocalDate(d) && (kind === 's' || pct !== null));
   /** The values 保存 refused (each field's error shows while it still holds that value). */
   let refused = $state<{ amt: string; d: string; aPct: string } | null>(null);
