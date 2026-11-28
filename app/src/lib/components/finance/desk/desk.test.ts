@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import { LIVE, type KV } from '#lib/sync/storage.ts';
 import { csvCell, exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
 import { colName, crc32, toXlsx } from './xlsx.ts';
-import { deskKey, diffFields, forgetDevice, keepForSession, monthsEnding, recurGrid, sessionOnly } from './deskParts.ts';
+import { debounced, deskKey, diffFields, forgetDevice, keepForSession, monthsEnding, recurGrid, sessionOnly } from './deskParts.ts';
 import { balanceLine, fieldValue } from './labels.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
@@ -142,5 +142,25 @@ describe('the key on a shared computer', () => {
     forgetDevice(local, session);
     expect(deskKey(local, session)).toBeNull();
     expect(local.getItem(LIVE.me)).toBeNull();
+  });
+});
+
+describe('the URL as the view changes', () => {
+  it('written once the typing pauses (Safari throttles replaceState), the last view only; flushed at once on hide', () => {
+    vi.useFakeTimers();
+    try {
+      const writes: string[] = [];
+      const url = debounced((q) => void writes.push(q), 400);
+      for (const q of ['q=か', 'q=かふ', 'q=かふぇ']) (url.set(q), vi.advanceTimersByTime(100));
+      expect(writes).toEqual([]);
+      vi.advanceTimersByTime(400);
+      expect(writes).toEqual(['q=かふぇ']);
+      url.set('q=x');
+      url.flush();
+      url.flush();
+      expect(writes).toEqual(['q=かふぇ', 'q=x']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

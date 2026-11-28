@@ -12,6 +12,7 @@
   import { PEOPLE } from '#lib/config/rules.ts';
   import { liveBadge } from '../../editor/liveBadge.ts';
   import { DeskStore, newId } from './deskStore.svelte.ts';
+  import { debounced } from './deskParts.ts';
   import { NO_FILTER, runningBalances, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
   import { cellEdit, editBatch, planBulk, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
   import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
@@ -35,12 +36,13 @@
   let filter = $state<DeskFilter>(first.filter);
   let sort = $state<DeskSort>(first.sort);
   let tab = $state<'rec' | 'recur' | 'cfg'>(((t) => (t === 'recur' || t === 'cfg' ? t : 'rec'))(new URLSearchParams(location.search).get('tab')));
+  // (written once the typing pauses: deskParts debounced)
+  const url = debounced((q) => q !== location.search.slice(1) && history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash}`));
   $effect(() => {
     const p = viewToParams(filter, sort, new URLSearchParams(location.search));
     if (tab === 'rec') p.delete('tab');
     else p.set('tab', tab);
-    const q = p.toString();
-    if (q !== location.search.slice(1)) history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash}`);
+    url.set(p.toString());
   });
 
   const ledger = $derived(store.ledger);
@@ -179,16 +181,20 @@
   onMount(() => {
     void store.load();
     const on = () => (online = navigator.onLine);
-    const back = () => document.visibilityState === 'visible' && store.status === 'ready' && void store.refresh();
+    const back = () => document.visibilityState === 'visible' && store.status === 'ready' && void store.refreshBack();
+    const hide = () => document.visibilityState === 'hidden' && url.flush();
     addEventListener('online', on);
     addEventListener('offline', on);
     document.addEventListener('visibilitychange', back);
+    document.addEventListener('visibilitychange', hide);
     addEventListener('focus', back);
     return () => {
       removeEventListener('online', on);
       removeEventListener('offline', on);
       document.removeEventListener('visibilitychange', back);
+      document.removeEventListener('visibilitychange', hide);
       removeEventListener('focus', back);
+      url.flush();
     };
   });
 

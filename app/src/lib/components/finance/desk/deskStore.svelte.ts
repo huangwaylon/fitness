@@ -6,10 +6,10 @@
 import type { FinType } from '#lib/contract/finance.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, relayUrl, type ApiError } from '#lib/sync/transport.ts';
-import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
+import { localKV, sessionKV } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
-import { deskKey, forgetDevice, keepForSession, sessionOnly } from './deskParts.ts';
+import { deskKey, forgetDevice, keepForSession, keepPaired, pairPlace, replaceAsk, sessionOnly } from './deskParts.ts';
 
 type Data = Record<string, unknown>;
 /** A `finlog` row: [seq, at, who, type, id, before, after] (before/after JSON). */
@@ -19,6 +19,9 @@ export type LogRow = [number, string, string, string, string, string | null, str
 const PAGE = 2000;
 /** The undo stack's depth. */
 const UNDO_MAX = 50;
+/** A read on the window's return at most this often (ms): focus and visibilitychange both fire, and a desk
+ *  switched to and from often read everything since each time. */
+const BACK_GAP_MS = 30_000;
 
 export const newId = (prefix: string): string =>
   `${prefix}${globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 20) ?? Date.now().toString(36) + String(performance.now()).replace('.', '')}`;
@@ -35,6 +38,9 @@ export class DeskStore {
   undoStack = $state.raw<Batch[]>([]);
   sessionOnly = $state(sessionOnly(localKV(), sessionKV()));
   #since = '';
+  #reading: Promise<void> | null = null;
+  /** When the last read ended well (ms). */
+  #readAt = 0;
 
   key(): string | null {
     return deskKey(localKV(), sessionKV());
@@ -51,8 +57,23 @@ export class DeskStore {
     await this.refresh(true);
   }
 
-  /** The rows since the last read (`full`: all of them again). */
-  async refresh(full = false): Promise<void> {
+  /** The rows since the last read (`full`: all of them again). One read at a time: a second ask while one runs
+   *  waits for it (a full one after it). */
+  refresh(full = false): Promise<void> {
+    const run = (): Promise<void> => (this.#reading = this.#read(full).finally(() => (this.#reading = null)));
+    if (!this.#reading) return run();
+    return full ? this.#reading.then(run) : this.#reading;
+  }
+
+  /** The window shown or focused again (both fire for one return): a read unless one runs or ended within
+   *  BACK_GAP_MS. */
+  refreshBack(now = Date.now()): Promise<void> {
+    if (this.#reading) return this.#reading;
+    if (now - this.#readAt < BACK_GAP_MS) return Promise.resolve();
+    return this.refresh();
+  }
+
+  async #read(full: boolean): Promise<void> {
     const key = this.key();
     if (!key || this.me === 'G' || !this.me) return;
     const since = full ? '' : this.#since;
@@ -75,6 +96,7 @@ export class DeskStore {
       after = r.next;
     }
     this.#since = now;
+    this.#readAt = Date.now();
     // what this desk sent and the record hasn't taken stays over the record's
     for (const b of this.unsent) for (const op of b.ops) slots.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after });
     this.#slots = slots;
@@ -160,8 +182,10 @@ export class DeskStore {
     return r.ok ? r.rows : null;
   }
 
-  /** A pairing code (from a member's phone) redeemed for this device; `session`: kept for this tab only. */
-  async pair(code: string, session: boolean): Promise<string | null> {
+  /** A pairing code (from a member's phone) redeemed for this device; `session`: kept for this tab only (nothing in
+   *  localStorage). This browser's island key of another person (the guest's, the other member's) is replaced only
+   *  when `confirmReplace` says so; else this key is kept for this tab alone, theirs left as it was. */
+  async pair(code: string, session: boolean, confirmReplace: (message: string) => boolean = (m) => globalThis.confirm?.(m) ?? false): Promise<string | null> {
     let r: { ok?: boolean; me?: Who; key?: string; error?: string };
     try {
       const res = await fetch(relayUrl('/api'), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code: code.trim().toUpperCase() }) });
@@ -170,10 +194,10 @@ export class DeskStore {
       return 'offline';
     }
     if (!r.ok || !r.key || !r.me) return r.error ?? 'forbidden';
-    localKV()?.setItem(LIVE.key, r.key);
-    localKV()?.setItem(LIVE.me, JSON.stringify(r.me));
-    if (session) keepForSession(localKV(), sessionKV(), true);
-    this.sessionOnly = session;
+    const where = pairPlace(localKV(), r.key, r.me, session);
+    const keep = where === 'ask' ? (confirmReplace(replaceAsk(localKV())) ? 'device' : 'session') : where;
+    keepPaired(localKV(), sessionKV(), r.key, r.me, keep);
+    this.sessionOnly = keep === 'session';
     this.status = 'loading';
     await this.load();
     return null;

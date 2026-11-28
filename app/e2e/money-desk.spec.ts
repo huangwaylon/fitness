@@ -76,7 +76,8 @@ test('a bulk change: previewed with its count and balance change, sent as one ba
   const rec = await open(page, context);
   await page.locator('[data-f="q"]').fill('カフェ'); // e2e-01, -09, -17, -25, -33
   await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '5');
-  expect(new URL(page.url()).searchParams.get('q')).toBe('カフェ');
+  // (the URL written once the typing pauses: deskParts debounced)
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('カフェ');
   await page.locator('[data-desk-all]').check();
   await expect(page.locator('[data-desk-bulk]')).toHaveAttribute('data-desk-bulk', '5');
   await page.locator('[data-bulk-payer]').selectOption('B');

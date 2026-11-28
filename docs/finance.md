@@ -190,12 +190,22 @@ its own shell (build-pages/money/index.html, scripts/headers.ts), manifest (`sta
 manifest listed them) and service worker (`service-worker.js?entry=money`, scope `/money/`: precaches the list
 headers.ts writes beside its shell alone, its sheets' chunks included, never stores `/api`). No font of its own: the
 page is the system fonts (the chrome falls back to iOS's rounded gothic).
+- **Worker** (`service-worker/money.ts`): a launch is this version's cached shell at once (version-checked as the
+  island's), the browser's update check on the navigation installing a deploy in the background; a deploy's install
+  copies the unchanged hashed files from the older cache (only the shell, the manifest and the changed chunks
+  fetched), and activate keeps that older cache while a page open at the time is (`HELD_KEY`), so it still opens its
+  lazy views offline. The island's worker carries the お金 sheet's `fin` chunks by name (`caches.ts carriedNameOf`).
 - **Pairing:** the 8-letter code (`pairredeem`), or the key pasted (`whoami`); the guest's: メンバー専用. A paired
   app can mint a code for another phone too (設定 → ホームに追加).
 - **Data:** `snapshot {kinds: 'fin'}` paged, then polled `since`, kept in IndexedDB `island-money`; writes go through
-  `sync/queue.ts` (an offline add waits, 保存中…; one the record refuses is said: 保存できませんでした). 設定 →
-  この端末を外す clears the key, the queue and the copy (the worker's cache stays: public files only, and an offline
-  launch after pairing again needs it).
+  `sync/queue.ts` (an offline add waits, 保存中…; one the record refuses is said: 保存できませんでした). A poll that
+  brings nothing new stores only its cursor (`moneyCache.ts writeCursor`): the rows, the ledger (`finFold` memoised on
+  the money rows themselves) and the copy left alone.
+- **この端末を外す** drops the queued and acked `fin_*` ops and the copy. In the home-screen app (its own storage,
+  `navigator.standalone`) the key, who it is, the live outbox and any island snapshot go too. In a browser tab (the
+  island's storage) the island's key, queue, outbox and snapshot stay: clearing them signed the island out and lost its
+  unsent events; only the page lets go (`island.moneyOff`: it asks for a code again). The worker's cache stays (public
+  files only, and an offline launch after pairing again needs it).
 - **Budget** (`scripts/load-budget.ts`): first-load JS ≤ 147 KB gz (the bare root layout alone is 116.5; the old
   app's screen came to 144.6 with every sheet a chunk), a fresh container ≤ 300 KB.
 - `?demo` (test mode only): the made-up ledger (`store/demo/fin.ts`), `&as=G` the refusal.
@@ -223,7 +233,13 @@ says 未送信 with 再送, the same event ids).
 - **Export** of the rows in view, made in the browser: CSV (BOM, CRLF, formula-like cells kept as text), a TSV copy for
   Google Sheets, and XLSX from `xlsx.ts` (no dependency: five parts zipped stored, ~2 KB gzipped, loaded on use).
 - **The key:** このパソコン → このセッションだけ moves the key to the tab's sessionStorage; 忘れる removes it. No key:
-  a pairing code (`pairredeem`). The guest sees 「メンバー専用」 and nothing is asked of the relay.
+  a pairing code (`pairredeem`); with このセッションだけ nothing goes into localStorage (not `island.me` either). A
+  browser holding another person's island key (the guest's, the other member's) has it replaced only on a confirm
+  (their unsent island events dropped, as the island's own pairing does); refused, the new key is the tab's alone.
+  The guest sees 「メンバー専用」 and nothing is asked of the relay.
+- **Reads:** on the window's return (focus and visibilitychange) one read, none while one runs or within 30 s
+  (`refreshBack`); the search is folded once a keystroke and each entry once (`filters.ts`), the URL written once the
+  typing pauses (`deskParts.ts debounced`).
 - Tests: `desk/*.test.ts` (filters, inverse ops, CSV/XLSX), `e2e/money-desk.spec.ts` (1440×900, Chromium and WebKit, a
   record of its own seeded with made-up money).
 - Follow-up: `desk/EntryDialog.svelte` and `labels.ts balanceLine` fold into the shared finance components.

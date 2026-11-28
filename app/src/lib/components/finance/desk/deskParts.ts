@@ -5,6 +5,8 @@ import { finInstanceId, type FinEntry, type FinTemplate } from '#lib/contract/fi
 import { recurringRows } from '#lib/finance/recurring.ts';
 import { shiftMonth } from '#lib/finance/dates.ts';
 import { LIVE, type KV } from '#lib/sync/storage.ts';
+import { PEOPLE } from '#lib/config/people.ts';
+import type { Who } from '#lib/types.ts';
 
 /** A grid's cell: `rec` an instance exists (its amount; `del` deleted, still recorded), `due` scheduled and not yet,
  *  `off` not scheduled that month. */
@@ -61,3 +63,62 @@ export function forgetDevice(local: KV | null, session: KV | null): void {
   local?.removeItem(LIVE.key);
   local?.removeItem(LIVE.me);
 }
+
+/** Who a stored `island.me` says, or null. */
+const storedWho = (local: KV | null): Who | null => {
+  try {
+    const v = JSON.parse(local?.getItem(LIVE.me) ?? 'null') as unknown;
+    return v === 'A' || v === 'B' || v === 'G' ? v : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Where a redeemed key goes: `session` this tab only (asked for, or the replace refused); `device` this browser
+ *  (none kept yet, the same key, or the same person's); `ask` this browser holds another person's key (the island
+ *  signed in as the guest or the other member, or whose isn't known): replaced only when they say so. */
+export function pairPlace(local: KV | null, key: string, me: Who, session: boolean): 'device' | 'session' | 'ask' {
+  if (session) return 'session';
+  const had = local?.getItem(LIVE.key);
+  return !had || had === key || storedWho(local) === me ? 'device' : 'ask';
+}
+
+/** The question before another person's key is replaced (pairPlace `ask`). */
+export function replaceAsk(local: KV | null): string {
+  const who = storedWho(local);
+  const name = who === 'A' || who === 'B' ? PEOPLE[who].villager : who === 'G' ? 'ゲスト' : 'ほかの人';
+  return `このブラウザには${name}の鍵（島アプリ）が保存されています。置き換えると、このブラウザの島は${name}のものではなくなります。\n\nOK: 置き換える\nキャンセル: このタブだけで使う（${name}の鍵はそのまま）`;
+}
+
+/** A redeemed key kept where pairPlace (and the question) said: this tab's alone (localStorage untouched: neither the
+ *  key nor who it is), or the browser's (another person's unsent island events and live outbox dropped, as the
+ *  island's own pairing does: sync/pairing.ts setKey). */
+export function keepPaired(local: KV | null, session: KV | null, key: string, me: Who, where: 'device' | 'session'): void {
+  if (where === 'session') return void session?.setItem(SESSION_KEY, key);
+  if (storedWho(local) !== me) for (const k of [LIVE.queue, LIVE.acked, LIVE.outbox]) local?.removeItem(k);
+  local?.setItem(LIVE.key, key);
+  local?.setItem(LIVE.me, JSON.stringify(me));
+  session?.removeItem(SESSION_KEY);
+}
+
+/** `write` (the URL's replaceState) once `ms` have passed without another (a search typed: Safari throttles
+ *  replaceState, ~100 calls in 30 s, and throws past it); `flush` writes a waiting one now (the page hidden). */
+export function debounced(write: (v: string) => void, ms = URL_WAIT_MS): { set(v: string): void; flush(): void } {
+  let timer: ReturnType<typeof setTimeout> | null = null, next: string | null = null;
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (next !== null) write(next);
+    next = null;
+  };
+  return {
+    set(v) {
+      next = v;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(flush, ms);
+    },
+    flush
+  };
+}
+/** The URL's wait after the view's last change (ms). */
+const URL_WAIT_MS = 400;

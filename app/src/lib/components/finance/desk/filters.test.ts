@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FinEntry } from '#lib/contract/finance.ts';
 import { finNet } from '#lib/contract/finance.ts';
 import { NO_FILTER, matches, runningBalances, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter } from './filters.ts';
@@ -44,6 +44,20 @@ describe('matches', () => {
     expect(list.filter((x) => matches(x, F({ q: 'ＲＥＮＴ' }))).map((x) => x.id)).toEqual(['e']);
     expect(list.filter((x) => matches(x, F({ q: '1,234' }))).map((x) => x.id)).toEqual(['e']);
     expect(list.filter((x) => matches(x, F({ q: '2026-10 dining' }))).map((x) => x.id)).toEqual(['b']);
+  });
+  it('folds the query once a view and each entry once (a keystroke at 5k entries folded 10k strings)', () => {
+    const many = Array.from({ length: 200 }, (_, i) => e(`m${i}`, '2026-10-01', 100 + i, { desc: `カフェ${i}` }));
+    const bal = runningBalances(many);
+    const spy = vi.spyOn(String.prototype, 'normalize');
+    try {
+      expect(viewRows(many, F({ q: 'かふぇ1' }), { key: 'd', dir: -1 }, bal).length).toBe(111);
+      spy.mockClear();
+      // the next keystroke: the query folded, no entry again
+      expect(viewRows(many, F({ q: 'かふぇ19' }), { key: 'd', dir: -1 }, bal).length).toBe(11);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

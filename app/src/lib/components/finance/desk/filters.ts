@@ -72,17 +72,30 @@ function fold(s: string): string {
     .replace(/[,¥￥]/g, '');
 }
 
-/** Whether an entry is in the view. */
-export function matches(e: FinEntry, f: DeskFilter): boolean {
+/** A query's words, folded (once a view, not once an entry: 4.4 ms a keystroke at 5k entries). */
+const wordsOf = (q: string): string[] => fold(q).split(/[\s　]+/).filter(Boolean);
+/** Each entry's folded text (an entry object is never changed: a ledger's new data is a new object), made at the first
+ *  search that needs it. */
+const hays = new WeakMap<FinEntry, string>();
+function hayOf(e: FinEntry): string {
+  let h = hays.get(e);
+  if (h === undefined) hays.set(e, (h = fold(`${e.desc} ${e.cat} ${e.d} ${e.amt}`)));
+  return h;
+}
+
+/** Whether an entry is in the view (`words`: the query's, wordsOf). */
+function inView(e: FinEntry, f: DeskFilter, words: readonly string[]): boolean {
   if (!f.del && e.del !== undefined) return false;
   const m = e.d.slice(0, 7);
   if ((f.from && m < f.from) || (f.to && m > f.to)) return false;
   if ((f.payer && e.payer !== f.payer) || (f.kind && e.k !== f.kind) || (f.cat !== null && e.cat !== f.cat)) return false;
-  const words = fold(f.q).split(/[\s　]+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = fold(`${e.desc} ${e.cat} ${e.d} ${e.amt}`);
+  const hay = hayOf(e);
   return words.every((w) => hay.includes(w));
 }
+
+/** Whether an entry is in the view. */
+export const matches = (e: FinEntry, f: DeskFilter): boolean => inView(e, f, wordsOf(f.q));
 
 /** What an entry moves the balance by, from A's side (positive: B owes A more); 0 when deleted. */
 const netOf = (e: Pick<FinEntry, 'amt' | 'ps' | 'payer' | 'del'>): number => (e.del !== undefined ? 0 : e.payer === 'A' ? finOwed(e) : -finOwed(e));
@@ -119,8 +132,9 @@ export function viewRows(entries: readonly FinEntry[], f: DeskFilter, s: DeskSor
       case 'bal': return bal.get(e.id) ?? Number.NEGATIVE_INFINITY;
     }
   };
+  const words = wordsOf(f.q);
   return entries
-    .filter((e) => matches(e, f))
+    .filter((e) => inView(e, f, words))
     .map((e) => ({ e, k: key(e) }))
     .sort((a, b) => {
       const c = typeof a.k === 'number' && typeof b.k === 'number' ? a.k - b.k : cmp(String(a.k), String(b.k));
