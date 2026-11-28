@@ -1,15 +1,27 @@
 // お金's own app (/money/, docs/finance.md "The /money app"): bare (no island chunk, no three.js), its own manifest; the
-// demo's ledger at the pinned day; the guest refused (メンバー専用); on a record of its own (e2e/record.ts, the relay's
-// real code): a one-time code from the island pairs it, and an add made with the relay out of reach waits in the queue
-// (保存中…) and goes once it's back. WebKit taps, Chromium clicks.
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+// demo's ledger at the pinned day; the guest refused (メンバー専用); long text and the largest amounts at 320 and 393
+// px; on a record of its own (e2e/record.ts, the relay's real code): a one-time code from the island pairs it, and an
+// add made with the relay out of reach waits in the queue (保存中…) and goes once it's back; the pairing's refusals
+// (busy, a wrong key, the guest's); a paired launch opens on its copy, offline too; two phones recording one month's
+// cost are one entry; a refused op is said; 設定's code and its 5 minutes. The store's rules behind these (the
+// pairing's replies, paging, epochs, この端末を外す in the home-screen app): components/finance/standalone.svelte.test.ts.
+// WebKit taps, Chromium clicks.
+import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
 import { newRecord } from './record.ts';
+import { KEY_OF } from './relay.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
 let how: 'tap' | 'click' = 'click';
 const press = (l: Locator) => l[how]();
 test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
+/** A phone on `record` as `who` (key: false: not paired yet), its page. */
+async function phone(browser: Browser, record: ReturnType<typeof newRecord>, who: 'A' | 'B' | 'G', opts: { key?: boolean; width?: number } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: opts.width ?? 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  await record.pair(ctx, who, { key: opts.key ?? true });
+  return { ctx, page: await ctx.newPage() };
+}
+const ready = (page: Page) => expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
 
 /** Every script the page asked for. */
 function scripts(page: Page): string[] {
@@ -69,6 +81,8 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   const row = page.locator(`[data-fin-entry="${await saving.getAttribute('data-fin-entry')}"]`);
   await expect(row).toContainText(/[¥￥]777/);
   await expect(row).toContainText('保存中…');
+  await expect(row.locator('[data-fin-edit]')).toHaveCount(0);
+  await expect(row.locator('[data-fin-delete]')).toBeDisabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').filter((e: { type: string }) => e.type === 'fin_e').length)).toBe(1);
   // back: it goes (the phone's online event sends the queue), the record keeps it, the row settles
   record.offline(false);
@@ -86,22 +100,6 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   expect(await kept()).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/), 0, '1']);
   await page.reload();
   await expect(page.locator('[data-fin-pair]')).toBeVisible();
-  await ctx.close();
-});
-
-test('この端末を外す in the home-screen app (its own storage): the key goes too', async ({ browser }) => {
-  const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
-  await record.pair(ctx, 'A');
-  await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
-  const page = await ctx.newPage();
-  await page.goto('money/');
-  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
-  await press(page.locator('[data-fin-settings]'));
-  await press(page.locator('[data-fin-unpair]'));
-  await press(page.locator('[data-confirm-yes]'));
-  await expect(page.locator('[data-fin-pair]')).toBeVisible();
-  expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.moneyOff')])).toEqual([null, null, null]);
   await ctx.close();
 });
 
@@ -125,7 +123,7 @@ test('an op the record refuses is said (保存できませんでした), not lef
   await ctx.close();
 });
 
-test("設定's pairing code goes after its 5 minutes: 期限切れ, and another can be made", async ({ browser }) => {
+test("設定's pairing code: none while the relay is out of reach; after its 5 minutes 期限切れ, and another can be made", async ({ browser }) => {
   const record = newRecord();
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
   await record.pair(ctx, 'A');
@@ -134,6 +132,11 @@ test("設定's pairing code goes after its 5 minutes: 期限切れ, and another 
   await page.goto('money/');
   await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
   await press(page.locator('[data-fin-settings]'));
+  // the relay out of reach: no code, said; back, one is made
+  record.offline(true);
+  await press(page.locator('[data-fin-mint]'));
+  await expect(page.locator('[data-fin-mint-fail]')).toHaveText('今は発行できません。少し待ってからもう一度お試しください。');
+  record.offline(false);
   await press(page.locator('[data-fin-mint]'));
   const code = page.locator('[data-fin-code]');
   await expect(code).toHaveAttribute('data-fin-code', /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
@@ -164,4 +167,109 @@ test('the pairing at 320px: each quoted name on one line, in the page’s own ty
   expect(await lead.evaluate((el) => getComputedStyle(el).fontFamily)).not.toMatch(/Zen Maru|Fredoka/);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pair-320-${test.info().project.name}.png` });
   await ctx.close();
+});
+
+test('the pairing’s refusals: busy says wait; a key the record doesn’t know is wrong; the guest’s key is メンバー専用', async ({ browser }) => {
+  const record = newRecord();
+  const { ctx, page } = await phone(browser, record, 'A', { key: false });
+  await page.goto('money/');
+  const field = page.locator('[data-fin-pair-field]'), go = page.locator('[data-fin-pair-go]'), msg = page.locator('[data-fin-pair-msg]');
+  // the code typed loosely (lower case, no dash): shown ABCD-EFGH; the record busy (its tries a minute spent)
+  record.tamper((body, reply) => (body.action === 'pairredeem' ? { ok: false, error: 'busy' } : reply));
+  await field.fill(record.paircode('A').toLowerCase().replace('-', ''));
+  await expect(field).toHaveValue(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  await press(go);
+  await expect(msg).toHaveText('今はつなげません。少し待ってからもう一度お試しください');
+  await expect(field).not.toHaveValue(''); // (kept to try again)
+  record.tamper(null);
+  // the key instead
+  await press(page.locator('[data-fin-pair-swap]'));
+  await expect(page.locator('[data-fin-pair="key"]')).toBeVisible();
+  await field.fill('ab'.repeat(32));
+  await press(go);
+  await expect(msg).toHaveText('コードが違うか、期限切れです');
+  await field.fill(KEY_OF.G);
+  await press(go);
+  await expect(page.locator('[data-fin-members]')).toContainText('メンバー専用');
+  expect(await page.evaluate(() => localStorage.getItem('island.key'))).toBeNull();
+  await ctx.close();
+});
+
+test('a paired launch: nothing yet is 精算ずみ and the empty card; ↻ brings うめ’s entry (its month opened); offline, it opens on its copy', async ({ browser }) => {
+  const record = newRecord();
+  const { ctx, page } = await phone(browser, record, 'A');
+  await page.goto('money/');
+  await ready(page);
+  await expect(page.locator('[data-fin-say]')).toHaveText('精算ずみ');
+  await expect(page.locator('[data-fin-empty]')).toBeVisible();
+  // うめ's phone logs an October expense; ↻ reads it, and the ledger opens on the newest month that has any
+  expect(record.event('B', 'fin_e', { id: 'e-oct', k: 'x', d: '2026-10-12', amt: 4_000, payer: 'B', ps: 5000, desc: 'スーパー', cat: '' })).toMatchObject({ ok: true });
+  await press(page.locator('[data-fin-refresh]'));
+  await expect(page.locator('[data-fin-month]')).toHaveAttribute('data-fin-month', '2026-10');
+  await expect(page.locator('[data-fin-entry="e-oct"]')).toContainText('スーパー');
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめに払う分は[¥￥]2,000$/);
+  // the relay gone: a launch is the copy (IndexedDB), said offline
+  record.offline(true);
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-fin-entry="e-oct"]')).toBeVisible();
+  await expect(page.locator('[data-fin-offline]')).toBeVisible();
+  await ctx.close();
+});
+
+test('two phones recording one month’s cost are one entry (its instance id): the record keeps one, the balance moves once', async ({ browser }) => {
+  const record = newRecord();
+  const tpl = { id: 'tvideo', desc: '動画', cat: '食費', payer: 'B', amt: 1_490, ps: null, months: [], day: 5, from: '2026-01', to: null };
+  expect(record.event('B', 'fin_t', tpl)).toMatchObject({ ok: true });
+  const { ctx, page } = await phone(browser, record, 'A');
+  await page.goto('money/');
+  await ready(page);
+  const tick = page.locator('[data-fin-record="tvideo#2026-11"]');
+  await expect(tick).toBeVisible();
+  // うめ's phone records it first; this one, not yet read again, taps it too
+  expect(record.event('B', 'fin_e', { id: 'tvideo#2026-11', k: 'x', d: '2026-11-05', amt: 1_490, payer: 'B', ps: 5000, desc: '動画', cat: '食費' })).toMatchObject({ ok: true });
+  await press(tick);
+  await expect(page.locator('[data-fin-recurring] [data-fin-entry="tvideo#2026-11"]')).not.toHaveAttribute('data-fin-pending', 'true');
+  expect(record.sent.filter((s) => s.data.id === 'tvideo#2026-11').map((s) => s.ok)).toEqual([true]);
+  await press(page.locator('[data-fin-refresh]'));
+  await expect(page.locator('[data-fin-entry="tvideo#2026-11"]')).toHaveCount(1);
+  expect(record.rowsOf('fin_e').filter(([, d]) => d.id === 'tvideo#2026-11')).toHaveLength(1);
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめに払う分は[¥￥]745$/);
+  await ctx.close();
+});
+
+test('long text and the largest amounts fit at 320 and 393 px: nothing runs off the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`money/?demo&date=${DATE}`);
+  await ready(page);
+  await press(page.locator('[data-fin-add]'));
+  await page.locator('[data-fin-field="amt"]').fill('100,000,000');
+  await page.locator('[data-fin-field="desc"]').fill('とても長いメモ：'.repeat(25));
+  await press(page.locator('[data-fin-save]'));
+  await expect(page.locator('[data-fin-form]')).toHaveCount(0);
+  const row = page.locator('[data-fin-day="2026-11-20"] [data-fin-entry]:not([data-fin-entry^="edemo"])');
+  await expect(row).toContainText('100,000,000');
+  for (const width of [320, 393]) {
+    await page.setViewportSize({ width, height: 640 });
+    const off = await page.evaluate(() => {
+      const w = document.documentElement.clientWidth, out: string[] = [];
+      if (document.documentElement.scrollWidth > w) out.push(`page ${document.documentElement.scrollWidth} > ${w}`);
+      for (const sel of ['[data-fin-say]', '[data-fin-spend]', '[data-fin-entry] .entry__amount', '[data-fin-entry] .entry__delete', '[data-fin-person] .summary__person-amount'])
+        for (const el of document.querySelectorAll(sel)) {
+          const r = el.getBoundingClientRect();
+          if (r.right > w + 0.5 || r.left < -0.5) out.push(`${sel} ${Math.round(r.left)}…${Math.round(r.right)}`);
+        }
+      // the note: clamped at two lines (the rest cut), inside its row
+      const desc = document.querySelector('[data-fin-day="2026-11-20"] [data-fin-entry]:not([data-fin-entry^="edemo"]) .entry__desc')!;
+      const h = desc.getBoundingClientRect().height, line = parseFloat(getComputedStyle(desc).lineHeight);
+      if (h > 2 * line + 1 || desc.scrollHeight <= desc.clientHeight) out.push(`note ${Math.round(h)}px of ${line}px lines, ${desc.scrollHeight} scroll`);
+      return out;
+    });
+    expect(off, `at ${width}px`).toEqual([]);
+  }
+  // the form at 320 too, opened on that entry
+  await page.setViewportSize({ width: 320, height: 640 });
+  await press(row.locator('[data-fin-edit]'));
+  const form = page.locator('[data-fin-form]');
+  expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

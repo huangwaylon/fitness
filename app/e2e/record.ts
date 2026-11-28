@@ -115,6 +115,11 @@ export function newRecord() {
       const snap = store.handle({ key: KEY_OF[who], action: 'snapshot' }, 100) as unknown as { rows: { events: [string, Who, string, string, string][] } };
       return snap.rows.events.filter((r) => r[3] === 'pref').map((r) => [r[1], JSON.parse(r[4])]);
     },
+    /** The rows of `type` a member's snapshot holds (a slot each): [sender, data]. */
+    rowsOf(type: string): [Who, Record<string, unknown>][] {
+      const snap = store.handle({ key: KEYS.KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: [string, Who, string, string, string][] } };
+      return snap.rows.events.filter((r) => r[3] === type).map((r) => [r[1], JSON.parse(r[4])]);
+    },
     /** The record's kept decor rows: [who, data]. */
     decor(): [Who, Record<string, unknown>][] {
       const snap = store.handle({ key: KEYS.KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: [string, Who, string, string, string][] } };
