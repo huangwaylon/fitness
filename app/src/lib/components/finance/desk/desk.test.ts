@@ -24,6 +24,9 @@ describe('CSV', () => {
     expect(csvCell('@x')).toBe("'@x");
     expect(csvCell('-1,0')).toBe(`"'-1,0"`);
     expect(csvCell(-5)).toBe('-5');
+    expect(csvCell('＝HYPERLINK("http://x")')).toBe(`"'＝HYPERLINK(""http://x"")"`);
+    expect(csvCell('＠SUM(A1)')).toBe("'＠SUM(A1)");
+    expect(csvCell('=cmd|\' /C calc\'!A0')).toBe("'=cmd|' /C calc'!A0");
   });
   it('a BOM, CRLF; a TSV without tabs or breaks in a cell', () => {
     expect(toCsv([['a', 1], ['b,c', 2]])).toBe('\ufeffa,1\r\n"b,c",2\r\n');

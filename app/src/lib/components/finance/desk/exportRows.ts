@@ -1,6 +1,6 @@
 // The desk's export of the rows in view (DeskApp.svelte 書き出す), made in the browser: CSV (UTF-8 with a BOM, CRLF:
 // Excel and Numbers open it as Japanese), a TSV for pasting into Google Sheets, and XLSX (xlsx.ts). A cell a
-// spreadsheet would run as a formula (`=`, `+`, `-`, `@` first) is kept as text with a leading `'`. Pure.
+// spreadsheet would run as a formula (`=`, `+`, `-`, `@` first, or their full-width forms) is kept as text with a leading `'`. Pure.
 import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
 
@@ -9,8 +9,9 @@ export type Cell = string | number;
 /** The export's columns, the table's order. */
 const HEAD = ['日付', '内容', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID'];
 
-/** A text a spreadsheet would read as a formula, kept as text. */
-const defuse = (s: string): string => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
+/** A text a spreadsheet would read as a formula, kept as text (the full-width ＝＋－＠ too: a Japanese
+ *  IME types them, and a spreadsheet may convert them to the ASCII ones). */
+const defuse = (s: string): string => (/^[=+\-@\t\r\n＝＋－＠]/.test(s) ? `'${s}` : s);
 
 /** The rows in view as a table: the header, then one row an entry (numbers as numbers). */
 export function exportTable(rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>): Cell[][] {
