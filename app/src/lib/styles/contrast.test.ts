@@ -3,20 +3,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { contrast, hex, over } from './wcag.ts';
 
 const tokens = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
 
-/** sRGB hex → relative luminance. */
-function lum(hex: string): number {
-  const c = hex.replace('#', '').match(/../g)!.map((x) => parseInt(x, 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-}
-const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 /** A primitive's hex in tokens.css. */
 const tok = (name: string): string => tokens.match(new RegExp(`${name}\\s*:\\s*(#[0-9A-Fa-f]{6})`))![1];
-const hex = (h: string) => h.slice(1).match(/../g)!.map((x) => parseInt(x, 16));
-/** `c` at `pct` over `card`. */
-const over = (c: string, card: string, pct: number) => '#' + hex(c).map((v, i) => Math.round(v * pct + hex(card)[i] * (1 - pct)).toString(16).padStart(2, '0')).join('');
 
 describe('the theme’s readability', () => {
   it('an ok card (--ok-bg: the leaf at 22% over the card) keeps the text 4.5:1', () => {

@@ -1,10 +1,10 @@
 <script lang="ts">
-  // 設定 (SettingsSheet.jsx): 定期の支出 (its count: the recurring page), the config read-only (categories, each
-  // person's default split, the note presets: edited on the desk's 設定), ホームに追加 (お金 as its own home-screen app:
-  // the three Safari steps, the link, a one-time code: the relay's `paircode`, 8 letters, 5 minutes, once, this
-  // member's), and in the /money app この端末を外す last. Its footer: 閉じる. The old app's identity, language,
-  // accent, Sheet link and compaction have no place here (the key says who, the app's locale and colours are the
-  // island's, the record keeps every row).
+  // 設定 (SettingsSheet.jsx): アクセントカラー (its five swatches, this phone's only: accent.svelte.ts), 定期の支出 (its
+  // count: the recurring page), the config read-only (categories, each person's default split, the note presets: edited
+  // on the desk's 設定), ホームに追加 (お金 as its own home-screen app: the three Safari steps, the link, a one-time code:
+  // the relay's `paircode`, 8 letters, 5 minutes, once, this member's), and in the /money app この端末を外す last. Its
+  // footer: 閉じる. The old app's identity, language, Sheet link and compaction have no place here (the key says who, the
+  // app's locale is the island's, the record keeps every row); so its hint drops 「言語と同じく、」.
   import Phrases from '../ui/Phrases.svelte';
   import { resolve } from '$app/paths';
   import type { FinConfig } from '#lib/contract/finance.ts';
@@ -13,6 +13,7 @@
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import FinSheet from './FinSheet.svelte';
+  import { ACCENTS, finAccent, setAccent } from './accent.svelte.ts';
   import { PEOPLE_AB, type People } from './view.ts';
 
   interface Props {
@@ -66,6 +67,22 @@
 
 <FinSheet title={t('fin.set.title')} name="money.settings" {onclose} {footer}>
   <div class="stack" data-fin-settings-sheet>
+    <div class="field">
+      <span class="field__label" id="fin-accent-label">{t('fin.set.accent')}</span>
+      <div class="swatches" role="radiogroup" aria-labelledby="fin-accent-label" data-fin-accents>
+        {#each ACCENTS as preset (preset)}
+          <label class="swatch">
+            <input type="radio" name="fin-accent" value={preset} checked={finAccent.current === preset} data-fin-accent-option={preset} data-sfx="tick"
+              onchange={() => setAccent(preset)} />
+            <!-- (the preset's own accent scoped on the disc it paints) -->
+            <span class="swatch__disc" data-fin-swatch={preset} aria-hidden="true"></span>
+            <span class="sr-only">{t(`fin.accent.${preset}`)}</span>
+          </label>
+        {/each}
+      </div>
+      <p class="field__hint"><Phrases text={t('fin.set.accentHint')} /></p>
+    </div>
+
     <div class="field">
       <span class="field__label">{t('fin.rec.title')}</span>
       <p class="field__hint"><Phrases text={t('fin.set.recurringHint')} /></p>

@@ -1,6 +1,6 @@
 <script lang="ts">
   // お金's one screen, the island's sheet's and the /money app's alike (docs/finance.md "The phone"): the old shared-expense
-  // app's LedgerScreen and App, screen for screen (sharedfinances src/App.jsx and its components), in the app's colours. The
+  // app's LedgerScreen and App, screen for screen (sharedfinances src/App.jsx and its components), in its colours too. The
   // balance band (sticky: the all-time balance, ↻, ⚙, the island's ✕), 支出を追加, the offline notice, ‹ the month ›,
   // the month's summary, its entries (定期の支出 first, then by day) and its deleted ones. Every sheet is one value
   // (`overlay`), so exactly one is up: the entry form, a delete's confirmation (handing back what a form had typed on
@@ -21,6 +21,7 @@
   import EntryList from './EntryList.svelte';
   import DeletedList from './DeletedList.svelte';
   import FinIcon from './FinIcon.svelte';
+  import { finAccent } from './accent.svelte.ts';
   import { deleteTemplate, newEntryId, newTemplateId, removeEntry, restoreEntry, saveEntry, saveTemplate, type MoneySource } from './source.ts';
   import { draftOf, draftOfRecurring, newDraft, newTemplate, peopleOf, titleOf, tplDraftOf, type Draft, type TplDraft } from './view.ts';
 
@@ -117,7 +118,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (watches which control opened a sheet) -->
-<div class="fin mv" data-money bind:this={root} onclickcapture={(e) => (pressed = e.target instanceof Element ? e.target.closest<HTMLElement>('button, summary, [tabindex]') : null)}>
+<div class="fin mv" data-money data-fin-accent={finAccent.current} bind:this={root} onclickcapture={(e) => (pressed = e.target instanceof Element ? e.target.closest<HTMLElement>('button, summary, [tabindex]') : null)}>
   <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onsettings={() => (overlay = { kind: 'settings' })} {onclose} covered={overlay !== null} />
 
   <main class="layout">

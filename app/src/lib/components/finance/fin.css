@@ -1,39 +1,42 @@
 /* お金's page (components/finance: MoneyView and its sheets), the old shared-expense app's stylesheets (sharedfinances
    src/styles: tokens.css, base.css, primitives.css, app.css) ported as they were, its typography included (the owner,
-   2026-11-28: "basically identical … only the theme should be unified"; "even fonts should stay the same"). Only the
-   colours are fitness's: each of the old app's colour tokens maps to one of the app's (docs/finance.md "The phone"
-   table). The sheets keep the old app's frame (FinSheet: the title on the left, a plain ✕, a footer over a hairline).
+   2026-11-28: "basically identical … only the theme should be unified"; "even fonts should stay the same"), and its
+   colours too (the owner, 2026-11-29: "the original coloring scheme … plus the option to change color themes"): its
+   tokens.css values and its five accent presets (docs/finance.md "The phone" table). The sheets keep the old app's frame (FinSheet: the title on the left, a plain ✕, a footer over a hairline).
    The spacing is fitness's (the owner, 2026-11-29: "margins, row style, padding to match that of the fitness app"):
    the page's and sheet's sides (--side), the 48px title bar, cards at the dense radius (--r-row) and 12 / 14 padding,
    rows 44–52px with the dashed stitch 12px in, section labels 4px in, 14px between blocks and fields. Every rule sits under
    `.fin`, and the four class names the app's theme.css already uses (btn, card, row, input/select) carry an `f`. */
 
 .fin {
-  /* colours: the old app's names, fitness's values */
-  --bg: var(--surface);
-  --f-surface: var(--card);
-  --sunken: var(--c-sunk);
-  --line: color-mix(in srgb, var(--c-edge) 28%, var(--c-card));
-  --line-input: var(--c-edge);
-  --ink: var(--c-ink);
-  --ink-2: var(--c-ink-soft);
-  --ink-3: var(--c-ink-soft);
-  --ink-4: color-mix(in srgb, var(--c-ink-soft) 70%, var(--c-card));
-  --accent: var(--c-leaf-edge);
-  --accent-fill: var(--c-leaf);
-  --accent-text: var(--c-ink);
-  --accent-wash: color-mix(in srgb, var(--c-leaf) 16%, var(--c-card));
-  --accent-ring: color-mix(in srgb, var(--c-leaf-edge) 30%, transparent);
-  --danger: var(--c-coral-text);
-  --danger-fill: var(--c-coral);
-  --danger-ring: color-mix(in srgb, var(--c-coral-text) 22%, transparent);
-  /* the chart's six, in their order (the CVD-safe set the app's charts use, never ベル's gold) */
-  --series-1: var(--person-a);
-  --series-2: var(--person-b);
-  --series-3: var(--c-leaf-edge);
-  --series-4: var(--c-grape);
-  --series-5: var(--c-coral-text);
-  --series-6: var(--c-slate);
+  /* colours: the old app's (tokens.css), as they were: warm neutrals, one accent, one danger, the chart's six */
+  --bg: #f7f5f2;
+  --f-surface: #ffffff;
+  --sunken: #efeae3;
+  --line: #e4ded6;
+  --line-input: #9a9186;
+  --ink: #1c1a17;
+  --ink-2: #57514a;
+  --ink-3: #756c62;
+  --ink-4: #8e8478;
+  --stitch: var(--line);
+  /* the accent: indigo (藍) unless a preset below (アクセントカラー: accent.svelte.ts) says otherwise */
+  --accent: #3d4e8b;
+  --accent-hover: #313f73;
+  --accent-text: #ffffff;
+  --accent-wash: #edeef7;
+  --accent-ring: color-mix(in srgb, var(--accent) 22%, transparent);
+  --danger: #a33a2e;
+  --danger-hover: #8d3025;
+  --danger-text: #ffffff;
+  --danger-ring: color-mix(in srgb, var(--danger) 22%, transparent);
+  /* the chart's six in their order (the order is the colour-blind safety: never reordered, a 7th folds into その他) */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
 
   /* the old app's own scale, type and radii */
   --radius-xs: 0.25rem;
@@ -62,7 +65,7 @@
   --lh-tight: 1.5;
   --lh-body: 1.65;
   --lh-prose: 1.8;
-  --shadow-raised: 0 1px 2px rgba(74, 58, 44, 0.08);
+  --shadow-raised: 0 1px 2px rgba(28, 26, 23, 0.05);
   --tap-target: 44px;
   --tap-target-sm: 36px;
   --header-height: 4.625rem;
@@ -83,6 +86,13 @@
 @media (prefers-reduced-motion: reduce) {
   .fin { --transition-fast: 0.01ms linear; }
 }
+/* アクセントカラー's presets (the old app's [data-accent]): three values each, on a `.fin` root (data-fin-accent) or a
+   swatch's disc (data-fin-swatch). White text on each 7.5:1 or better, each on --bg 6.8:1 or better (fin.test.ts). */
+.fin[data-fin-accent='indigo'], .fin [data-fin-swatch='indigo'] { --accent: #3d4e8b; --accent-hover: #313f73; --accent-wash: #edeef7; }
+.fin[data-fin-accent='pine'], .fin [data-fin-swatch='pine'] { --accent: #2c5c46; --accent-hover: #224a37; --accent-wash: #e7f0ea; }
+.fin[data-fin-accent='teal'], .fin [data-fin-swatch='teal'] { --accent: #1f5c6b; --accent-hover: #174a57; --accent-wash: #e4eff2; }
+.fin[data-fin-accent='plum'], .fin [data-fin-swatch='plum'] { --accent: #6b3a6e; --accent-hover: #572e5a; --accent-wash: #f2e9f3; }
+.fin[data-fin-accent='sepia'], .fin [data-fin-swatch='sepia'] { --accent: #6a4a2c; --accent-hover: #553a22; --accent-wash: #f1ebe2; }
 .fin :where(h1, h2, h3, h4, p, ul, ol, li, figure) { margin: 0; padding: 0; }
 /* (over theme.css's h1–h3: the app's rounded title face) */
 .fin h1, .fin h2, .fin h3, .fin h4 { font-family: inherit; font-size: inherit; font-weight: 600; line-height: var(--lh-tight); text-wrap: balance; }
@@ -115,16 +125,18 @@
   transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 }
 .fin .fbtn[disabled] { opacity: 0.45; }
-.fin .fbtn--primary { background-color: var(--accent-fill); border-color: var(--accent); color: var(--accent-text); }
-.fin .fbtn--primary:active:not([disabled]) { background-color: color-mix(in srgb, var(--accent-fill) 82%, var(--accent)); transform: scale(0.98); }
+.fin .fbtn--primary { background-color: var(--accent); color: var(--accent-text); }
+.fin .fbtn--primary:active:not([disabled]) { background-color: var(--accent-hover); transform: scale(0.98); }
 .fin .fbtn--ghost { border-color: var(--line-input); color: var(--ink-2); }
-.fin .fbtn--danger { background-color: var(--danger-fill); border-color: var(--danger); color: var(--ink); }
-.fin .fbtn--danger:active:not([disabled]) { transform: scale(0.98); }
+.fin .fbtn--danger { background-color: var(--danger); color: var(--danger-text); }
+.fin .fbtn--danger:active:not([disabled]) { background-color: var(--danger-hover); transform: scale(0.98); }
 .fin .fbtn--icon { width: var(--tap-target); min-width: var(--tap-target); padding: 0; color: var(--ink-2); }
 .fin .fbtn--ghost:active:not([disabled]),
 .fin .fbtn--icon:active:not([disabled]) { background-color: var(--sunken); color: var(--ink); }
-.fin .fbtn--ghost[aria-pressed='true'] { background-color: var(--accent-fill); border-color: var(--accent); color: var(--accent-text); }
+.fin .fbtn--ghost[aria-pressed='true'] { background-color: var(--accent); border-color: transparent; color: var(--accent-text); }
 @media (hover: hover) {
+  .fin .fbtn--primary:hover:not([disabled]) { background-color: var(--accent-hover); }
+  .fin .fbtn--danger:hover:not([disabled]) { background-color: var(--danger-hover); }
   .fin .fbtn--ghost:hover:not([disabled], [aria-pressed='true']),
   .fin .fbtn--icon:hover:not([disabled]) { background-color: var(--sunken); color: var(--ink); }
 }
@@ -177,6 +189,18 @@
 .fin .segmented__option:has(input:checked) { background-color: var(--f-surface); color: var(--ink); box-shadow: var(--shadow-raised); }
 .fin .segmented__option:active:not(:has(input:checked)) { background-color: var(--line); }
 .fin .segmented__option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- swatches: アクセントカラー (a 44px target round a 28px disc; the chosen one ringed in the ground, then ink) ---- */
+.fin .swatches { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-inline-start: calc((1.75rem - var(--tap-target)) / 2); }
+.fin .swatch {
+  position: relative; display: flex; align-items: center; justify-content: center; width: var(--tap-target); height: var(--tap-target);
+  border-radius: var(--radius-full); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.fin .swatch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.fin .swatch__disc { width: 1.75rem; height: 1.75rem; border-radius: var(--radius-full); background-color: var(--accent); transition: transform var(--transition-fast); }
+.fin .swatch:has(input:checked) .swatch__disc { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+.fin .swatch:active .swatch__disc { transform: scale(0.92); }
+.fin .swatch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0; }
 
 /* ---- pills ---- */
 .fin .fpill { display: inline-flex; align-items: center; max-width: 100%; min-height: 32px; padding: 0 12px; border-radius: var(--radius-full); font-size: var(--fs-caption); font-weight: 500; line-height: var(--lh-tight); overflow-wrap: anywhere; background-color: var(--sunken); color: var(--ink-2); }

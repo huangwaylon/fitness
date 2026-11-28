@@ -49,7 +49,7 @@
 <svelte:head>
   <!-- (a bare page names itself: ジム, 共有リンク, お金) -->
   {#if !onShare}<title>{t('app.name')}</title>{/if}
-  <meta name="theme-color" content="#FFF9E3" />
+  <meta name="theme-color" content={money ? '#f7f5f2' : '#FFF9E3'} />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content={money ? 'お金' : 'しまの貯金箱'} />

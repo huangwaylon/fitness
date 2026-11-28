@@ -35,7 +35,7 @@
 <style>
   .money-app {
     --fin-top: var(--safe-top);
-    min-height: var(--vh-page); height: var(--vh-page); display: flex; flex-direction: column; background: var(--surface);
+    min-height: var(--vh-page); height: var(--vh-page); display: flex; flex-direction: column; background: #f7f5f2; /* the old app's ground (fin.css --bg; the manifest's) */
     font: 400 var(--fs-body)/1.45 var(--font-body);
   }
   .money-app > :global(.mv) { padding: 0 var(--safe-right) 0 var(--safe-left); }

@@ -55,11 +55,16 @@ per-device tokens; a lost device means rotating that member's key ([runbook §3]
 ## The phone
 One screen in two places (`components/finance/MoneyView.svelte`): the old app's (`LedgerScreen` and its sheets),
 screen for screen: its layout, wording (`i18n/money.ja.json`), system font stack, sizes and glyphs (`FinIcon.svelte`)
-and its 🐼 / 🐻 marks for A / B, in fitness's colours, spacing and chrome. Stylesheet `components/finance/fin.css`.
+and its 🐼 / 🐻 marks for A / B, in its own colours (the owner's call), with fitness's spacing and chrome (the
+island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **The band** (sticky, `Header.svelte`): the balance from the viewer's side (「うめに払う分」 / 「うめからもらう分」,
   or 精算ずみ; the heading's `aria-label` the sentence), ↻, ⚙ (お金's 設定), in the island its ✕ (hidden while a
   sheet is up: one ✕ on screen). No settle button, as in the old app: a settlement comes back as an entry (the sync,
   later the bank import, or the desk's 精算); a recorded one opens as 精算を編集.
+- **アクセントカラー** (設定's first field, the old app's swatches, order and names: 藍 (default) · 松葉 · 青緑 · 紫根 ·
+  焦茶; hint 「この端末だけの設定です。」, its 「言語と同じく、」 dropped with the language): applied at once, kept per device
+  in localStorage `island.money.accent` (`accent.svelte.ts`; the island's sheet and a /money tab share it, the home-screen
+  app has its own), set as `data-fin-accent` on each `.fin` root. It restyles お金 only; the desk keeps fitness's look.
 - **The page:** 支出を追加, the offline notice, ‹ month › (› stops at this month), the summary (支出; ひとりあたり as a
   meter, 支払い toggled per device; カテゴリー別, a donut of ≤ 6 slices), 定期の支出 (the month's unrecorded costs, 未記録
   with a tick: one tap, or the form when the amount varies; then the recorded), then a section a day (今日, 昨日,
@@ -73,20 +78,23 @@ and its 🐼 / 🐻 marks for A / B, in fitness's colours, spacing and chrome. S
   input asks 「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
 - **Deletes** ask first (the old app's confirmation) and are restored from 削除ずみ, never a 取り消す snackbar. Each
   write is a toast (追加しました, 保存しました, 削除しました, 元に戻しました, 停止しました; a refusal 保存できませんでした).
-- Left out of the old app's 設定: あなたは (the key says who), 言語, アクセントカラー, the Sheet link, compaction.
+- Left out of the old app's 設定: あなたは (the key says who), 言語, the Sheet link, compaction.
 - Logic: `components/finance/view.ts`, `source.ts` (the one way the money is written); state `lib/finance/fold.ts`
   (rows, then this phone's queue, folded by `ledger.ts`).
 
-| The old app's token | fitness |
+| The old app's token | お金 (`.fin`, fin.css) |
 |---|---|
-| `--bg` (page, band) / `--surface` (cards, rows) / `--sunken` | `--surface` / `--card` / `--c-sunk` |
-| `--line` / `--line-input` | `--c-edge` 28 % on `--c-card` / `--c-edge` |
-| `--ink` / `--ink-2` / `--ink-3` | `--c-ink` / `--c-ink-soft` / `--c-ink-soft` |
-| `--accent` / `--accent-wash` | `--c-leaf` fill, `--c-leaf-edge` line, `--c-ink` text / `--c-leaf` 16 % on `--c-card` |
-| `--danger` | `--c-coral` fill, `--c-coral-text` line and text |
-| `--series-1…6` | `--person-a`, `--person-b`, `--c-leaf-edge`, `--c-grape`, `--c-coral-text`, `--c-slate` |
+| `--bg` (page, band) / `--surface` (cards, rows, sheets) / `--sunken` | the old app's: `#f7f5f2` / `#ffffff` (`--f-surface`) / `#efeae3` |
+| `--line` / `--line-input` | `#e4ded6` (also the row stitch's colour) / `#9a9186` |
+| `--ink` / `--ink-2` / `--ink-3` / `--ink-4` | `#1c1a17` / `#57514a` / `#756c62` / `#8e8478` |
+| `--accent` / `-hover` / `-wash`, `--accent-text` | the preset's (indigo `#3d4e8b` / `#313f73` / `#edeef7`), white text |
+| `--danger` / `-hover`, `--danger-text` | `#a33a2e` / `#8d3025`, white text |
+| `--series-1…6` | the old app's six, in its order: `#2a78d6` `#eb6834` `#1baf7a` `#eda100` `#e87ba4` `#008300` |
 | spacing | fitness's: `--side`, 48px title bar, `--r-row` cards padded 12 / 14, rows 44–52 with the dashed stitch, 14px between blocks, 32px pills, small buttons with a 44px hit |
 | fonts, sizes, weights, controls | the old app's |
+
+Every text on its ground holds 4.5:1 and every control edge or accent glyph 3:1, for each preset
+(`components/finance/fin.test.ts`, reading fin.css).
 
 ### In the island
 A member's menu tile お金 (ほか: 結婚式 · ボット · お金, a がま口 line icon; `ui-state/menuGrid.ts`) opens
@@ -98,7 +106,8 @@ island's queue (`island.svelte.ts`). ホームに追加 explains the three Safar
 `/money/` (`routes/money`, `components/finance/MoneyApp.svelte`): bare like /gym (no app shell, island or three.js),
 its own shell (build-pages/money/index.html, `scripts/headers.ts`), manifest (`static/money/manifest.webmanifest`:
 scope and start_url `/money/`, name お金; the old app's white ¥ on blue, 180 as apple-touch-icon, 192 · 512 any and
-maskable) and service worker. System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
+maskable; theme and background `#f7f5f2`, the old app's ground, as is the page's theme-color) and service worker.
+System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
 - **Worker** (`service-worker/money.ts`, `service-worker.js?entry=money`, scope `/money/`, cache `island-money-<version>`):
   precaches the build's money/precache.json alone (never the island's ~3.6 MB), never stores `/api`. A launch is this version's
   cached shell at once; the navigation's update check installs a deploy in the background, copying unchanged hashed
