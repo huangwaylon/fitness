@@ -137,6 +137,72 @@ test('設定: ホームに追加 is there, 定期の支出 lists each cost’s m
   await expect(page.locator('[data-fin-recurring]')).toContainText('ジム');
 });
 
+test('a typed form asks before ✕ throws it away (破棄する / 編集を続ける); an untouched one closes at once', async ({ page }) => {
+  await openMoney(page);
+  await press(page.locator('[data-fin-add]'));
+  await press(page.locator('[data-fin-sheet-close]'));
+  await expect(page.locator('[data-fin-form]')).toHaveCount(0);
+  await press(page.locator('[data-fin-add]'));
+  await page.locator('[data-fin-field="amt"]').fill('1200');
+  await press(page.locator('[data-fin-sheet-close]'));
+  await expect(page.locator('[data-discard-ask]')).toHaveText('入力した内容を破棄しますか？');
+  await press(page.locator('[data-discard-keep]'));
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('1200');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-discard-ask]')).toBeVisible();
+  await press(page.locator('[data-discard-yes]'));
+  await expect(page.locator('[data-fin-form]')).toHaveCount(0);
+  // a cost's form too
+  await press(page.locator('[data-fin-settings]'));
+  await press(page.locator('[data-fin-open-recurring]'));
+  await press(page.locator('[data-fin-tpl-add]'));
+  await page.locator('[data-fin-field="tpl-name"]').fill('ジム');
+  await press(page.locator('[data-fin-sheet="money.template"] [data-fin-sheet-close]'));
+  await expect(page.locator('[data-discard-ask]')).toBeVisible();
+  await press(page.locator('[data-discard-yes]'));
+  await expect(page.locator('[data-fin-tpl-form]')).toHaveCount(0);
+});
+
+test('one ✕ on screen: the page’s is hidden while its sheet is up; closing 設定 gives ⚙ the focus back', async ({ page }) => {
+  await openMoney(page);
+  const close = page.locator('[data-fin-close]');
+  await expect(close).toBeVisible();
+  const gear = page.locator('[data-fin-settings]');
+  await gear.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-fin-settings-sheet]')).toBeVisible();
+  await expect(close).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-fin-settings-sheet]')).toHaveCount(0);
+  await expect(close).toBeVisible();
+  await expect(gear).toBeFocused();
+  // ✕ by tap / click: the same
+  await press(gear);
+  await press(page.locator('[data-fin-sheet="money.settings"] [data-fin-sheet-close]'));
+  await expect(page.locator('[data-fin-settings-sheet]')).toHaveCount(0);
+  await expect(gear).toBeFocused();
+});
+
+test('every small control has a full tap target (44px) under its look', async ({ page }) => {
+  await openMoney(page);
+  const hit = (l: Locator) => l.evaluate((el) => {
+    const r = el.getBoundingClientRect(), b = getComputedStyle(el, '::before');
+    return Math.min(Math.max(r.width, parseFloat(b.width) || 0), Math.max(r.height, parseFloat(b.height) || 0));
+  });
+  for (const l of [page.locator('[data-fin-delete]').first(), page.locator('[data-fin-record]').first(), page.locator('[data-fin-paid-toggle]')])
+    expect(await hit(l)).toBeGreaterThanOrEqual(44);
+  await press(page.locator('[data-fin-add]'));
+  expect(await hit(page.locator('[data-fin-note]').first())).toBeGreaterThanOrEqual(44);
+  expect((await page.locator('[data-fin-field="cat"]').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await press(page.locator('[data-fin-split="custom"]'));
+  expect(await hit(page.locator('[data-fin-preset]').first())).toBeGreaterThanOrEqual(44);
+  // (a tap at the hit's edge, past the look, lands)
+  const note = page.locator('[data-fin-note]').first();
+  const box = (await note.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y - 3);
+  await expect(note).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('✕ closes お金 back to the island', async ({ page }) => {
   await openMoney(page);
   await press(page.locator('[data-fin-close]'));

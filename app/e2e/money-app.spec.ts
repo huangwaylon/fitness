@@ -148,3 +148,20 @@ test("設定's pairing code goes after its 5 minutes: 期限切れ, and another 
   await expect(page.locator('[data-fin-code-expired]')).toHaveCount(0);
   await ctx.close();
 });
+
+test('the pairing at 320px: each quoted name on one line, in the page’s own type (not the island’s display face)', async ({ browser }) => {
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, serviceWorkers: 'block' });
+  await record.pair(ctx, 'A', { key: false });
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  const lead = page.locator('[data-fin-pair-lead]');
+  await expect(lead).toBeVisible();
+  const okane = lead.locator('.nb').first(); // 「お金」, the lead's first quoted name
+  expect(await okane.evaluate((el) => el.textContent)).toBe('「お金」');
+  // one line box: a span broken over two lines has two client rects
+  expect(await okane.evaluate((el) => el.getClientRects().length)).toBe(1);
+  expect(await lead.evaluate((el) => getComputedStyle(el).fontFamily)).not.toMatch(/Zen Maru|Fredoka/);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pair-320-${test.info().project.name}.png` });
+  await ctx.close();
+});

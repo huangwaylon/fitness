@@ -18,6 +18,8 @@
 
   interface Props {
     draft: Draft;
+    /** What the form first showed (`draft` after a delete's キャンセル is what was typed): the discard question's measure. */
+    base?: Draft;
     /** The entry's id (a new UUID, a recurring month's instance, or the edited entry's). */
     id: string;
     /** The stored entry (an edit: its delete), else null. */
@@ -28,11 +30,13 @@
     ondelete: (e: FinEntry, typed: Draft) => void;
     onclose: () => void;
   }
-  let { draft, id, editing, config, people, onsave, ondelete, onclose }: Props = $props();
+  let { draft, base, id, editing, config, people, onsave, ondelete, onclose }: Props = $props();
 
   // (the form's own copy: what's typed; `draft` is only where it starts)
   let d = $state<Draft>(untrack(() => ({ ...draft })));
   let rejected = $state<string | null>(null);
+  /** Typed and not saved: every close but キャンセル asks first (ui/discard.svelte.ts's question). */
+  const dirty = () => JSON.stringify($state.snapshot(d)) !== JSON.stringify(base ?? draft);
   const uid = $props.id();
   const settlement = $derived(d.k === 's');
   const configured = $derived(defaultSplitFor(config, d.payer));
@@ -66,7 +70,7 @@
   <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
 {/snippet}
 
-<FinSheet {title} name="money.form" {onclose} {footer} focusField={!editing} full={!settlement}>
+<FinSheet {title} name="money.form" {onclose} {footer} {dirty} focusField={!editing} full={!settlement}>
   <form id="{uid}-f" class="stack" data-fin-form={settlement ? 'settle' : 'expense'} onsubmit={submit} novalidate>
     <div class="field">
       <label class="field__label" for="{uid}-amt">{t('fin.form.amount')}</label>

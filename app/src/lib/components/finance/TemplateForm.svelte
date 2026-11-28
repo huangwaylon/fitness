@@ -19,6 +19,8 @@
   interface Props {
     template: FinTemplate;
     draft: TplDraft;
+    /** What the form first showed (`draft` after a delete's キャンセル is what was typed): the discard question's measure. */
+    base?: TplDraft;
     editing: boolean;
     config: FinConfig;
     people: People;
@@ -28,10 +30,12 @@
     ondelete: (t: FinTemplate, typed: TplDraft) => void;
     onclose: () => void;
   }
-  let { template, draft, editing, config, people, onsave, onretire, onrestart, ondelete, onclose }: Props = $props();
+  let { template, draft, base, editing, config, people, onsave, onretire, onrestart, ondelete, onclose }: Props = $props();
 
   let d = $state<TplDraft>(untrack(() => ({ ...draft })));
   let rejected = $state<Pick<TplDraft, 'desc' | 'amt' | 'day'> | null>(null);
+  /** Typed and not saved: every close but キャンセル asks first (ui/discard.svelte.ts's question). */
+  const dirty = () => JSON.stringify($state.snapshot(d)) !== JSON.stringify(base ?? draft);
   const uid = $props.id();
   const refused = $derived(rejected && templateProblem(rejected));
   const nameError = $derived(refused === 'desc' && rejected?.desc === d.desc);
@@ -65,7 +69,7 @@
   <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-tpl-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
 {/snippet}
 
-<FinSheet title={editing ? t('fin.rec.editTitle') : t('fin.rec.addTitle')} name="money.template" {onclose} {footer} focusField={!editing} full>
+<FinSheet title={editing ? t('fin.rec.editTitle') : t('fin.rec.addTitle')} name="money.template" {onclose} {footer} {dirty} focusField={!editing} full>
   <form id="{uid}-f" class="stack" data-fin-tpl-form onsubmit={(e) => (e.preventDefault(), run(onsave))} novalidate>
     <div class="field">
       <label class="field__label" for="{uid}-n">{t('fin.rec.name')}</label>

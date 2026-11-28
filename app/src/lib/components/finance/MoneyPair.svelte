@@ -1,7 +1,8 @@
 <script lang="ts">
   // お金's own app's pairing (docs/finance.md "The /money app"): the one-time code the island's ホームに追加 shows (8
   // letters, `ABCD-EFGH`, 5 minutes, once), redeemed for this member's key; or, its fallback, the key pasted as on /pair.
-  // The guest's key never pairs (メンバー専用).
+  // The guest's key never pairs (メンバー専用). In the page's own type (the old app's system font, never the island's
+  // display face); the lead's quoted names (「お金」, 「ホームに追加」) each kept on one line.
   import Phrases from '../ui/Phrases.svelte';
   import { standaloneMoney as money } from './standalone.svelte.ts';
   import { withKeyboardInset } from '../ui/keyboardInset.svelte.ts';
@@ -33,6 +34,8 @@
     if (r === 'wrong') ((msg = t('fin.pair.wrong')), (value = ''));
     else if (r === 'wait') msg = t('fin.pair.wait');
   }
+  /** The lead in runs: a quoted name (「…」) whole, the prose between by phrase. */
+  const leadRuns = $derived(t('fin.pair.lead').split(/(「[^」]*」)/).filter(Boolean));
   function swap() {
     mode = mode === 'code' ? 'key' : 'code';
     value = '';
@@ -42,7 +45,7 @@
 
 <div class="pair" {@attach withKeyboardInset}>
   <form class="card form" onsubmit={submit} data-fin-pair={mode} data-kb-scroll>
-    <p class="lead"><Phrases text={t('fin.pair.lead')} /></p>
+    <p class="lead" data-fin-pair-lead>{#each leadRuns as r, i (i)}{#if r.startsWith('「')}<span class="nb">{r}</span>{:else}<Phrases text={r} />{/if}{/each}</p>
     <label class="lbl" for="fin-pair">{t(mode === 'code' ? 'fin.pair.code' : 'fin.pair.key')}</label>
     <input id="fin-pair" class="input code" autocomplete="one-time-code" autocapitalize={mode === 'code' ? 'characters' : 'off'} spellcheck="false" enterkeyhint="go"
       placeholder={mode === 'code' ? 'ABCD-EFGH' : ''} {value} oninput={onInput} aria-describedby="fin-pair-msg" data-fin-pair-field data-sfx="none" />
@@ -57,13 +60,14 @@
     flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; width: 100%; max-width: 420px; margin: 0 auto; box-sizing: border-box;
     padding: 0 calc(var(--side) + var(--safe-right)) calc(var(--safe-bottom) + 40px + var(--kb, 0px)) calc(var(--side) + var(--safe-left));
   }
-  .lead { margin: 0; text-align: center; font: 700 var(--fs-body)/1.4 var(--font-ui); }
-  .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); padding-left: 4px; }
+  .lead { margin: 0; text-align: center; font: 600 var(--fs-body)/1.5 var(--font-body); }
+  .nb { white-space: nowrap; }
+  .lbl { font: 600 var(--fs-s)/1.2 var(--font-body); color: var(--text-soft); padding-left: 4px; }
   .code { min-height: 56px; text-align: center; font: 600 max(var(--fs-input), 1.4rem)/1 var(--font-num) !important; letter-spacing: .08em !important; }
-  .msg { min-height: 1.3em; margin: 0; text-align: center; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--coral-text); }
+  .msg { min-height: 1.3em; margin: 0; text-align: center; font: 600 var(--fs-s)/1.3 var(--font-body); color: var(--coral-text); }
   .btn { margin: 0; }
   .swap {
     align-self: center; appearance: none; border: 0; background: none; cursor: pointer; min-height: var(--hit); padding: 0 12px;
-    font: 700 var(--fs-s)/1 var(--font-ui); color: var(--leaf-text);
+    font: 600 var(--fs-s)/1 var(--font-body); color: var(--leaf-text);
   }
 </style>

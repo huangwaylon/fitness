@@ -26,8 +26,8 @@
 
   let { src, onclose = null, onunpair = null }: { src: MoneySource; onclose?: (() => void) | null; onunpair?: (() => void) | null } = $props();
 
-  type EntryOverlay = { kind: 'entry'; draft: Draft; id: string; editing: FinEntry | null };
-  type TplOverlay = { kind: 'template'; template: FinTemplate; draft: TplDraft; editing: boolean };
+  type EntryOverlay = { kind: 'entry'; draft: Draft; base?: Draft; id: string; editing: FinEntry | null };
+  type TplOverlay = { kind: 'template'; template: FinTemplate; draft: TplDraft; base?: TplDraft; editing: boolean };
   type Overlay =
     | EntryOverlay
     | { kind: 'settings' }
@@ -36,6 +36,25 @@
     | { kind: 'confirm'; title: string; body: string; verb: string; onyes: () => void; onno: () => void };
   let overlay = $state<Overlay | null>(null);
   const close = () => (overlay = null);
+  // The control that opened the first sheet gets the focus back when the last one closes (its dialog is unmounted, so
+  // the browser's own return doesn't happen): the focused one, else the one last pressed (Safari never focuses a tapped
+  // button).
+  let pressed: HTMLElement | null = null;
+  let opener: HTMLElement | null = null;
+  let root: HTMLElement | undefined = $state();
+  $effect.pre(() => {
+    const up = overlay !== null;
+    untrack(() => {
+      if (up && !opener) {
+        const a = document.activeElement;
+        opener = a instanceof HTMLElement && root?.contains(a) ? a : pressed;
+      } else if (!up && opener) {
+        const el = opener;
+        opener = null;
+        requestAnimationFrame(() => el.isConnected && el.focus({ preventScroll: true }));
+      }
+    });
+  });
 
   const thisMonth = $derived(src.today.slice(0, 7));
   let month = $state(untrack(() => src.today.slice(0, 7)));
@@ -97,8 +116,9 @@
   }
 </script>
 
-<div class="fin mv" data-money>
-  <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onsettings={() => (overlay = { kind: 'settings' })} {onclose} />
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (watches which control opened a sheet) -->
+<div class="fin mv" data-money bind:this={root} onclickcapture={(e) => (pressed = e.target instanceof Element ? e.target.closest<HTMLElement>('button, summary, [tabindex]') : null)}>
+  <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onsettings={() => (overlay = { kind: 'settings' })} {onclose} covered={overlay !== null} />
 
   <main class="layout">
     <div class="layout__aside">
@@ -117,9 +137,9 @@
   {#if overlay?.kind === 'entry'}
     {@const o = overlay}
     <Lazy load={loadForm}>{#snippet children(EntryForm)}
-      <EntryForm draft={o.draft} id={o.id} editing={o.editing} config={ledger.config} {people} onclose={close}
+      <EntryForm draft={o.draft} base={o.base} id={o.id} editing={o.editing} config={ledger.config} {people} onclose={close}
         onsave={(e) => (saveEntry(src, e, !!o.editing), close())}
-        ondelete={(e, typed) => confirmEntry(e, { ...o, draft: typed })} />
+        ondelete={(e, typed) => confirmEntry(e, { ...o, draft: typed, base: o.base ?? o.draft })} />
     {/snippet}</Lazy>
   {:else if overlay?.kind === 'settings'}
     <Lazy load={() => import('./SettingsSheet.svelte')}>{#snippet children(SettingsSheet)}
@@ -134,11 +154,11 @@
   {:else if overlay?.kind === 'template'}
     {@const o = overlay}
     <Lazy load={() => import('./TemplateForm.svelte')}>{#snippet children(TemplateForm)}
-      <TemplateForm template={o.template} draft={o.draft} editing={o.editing} config={ledger.config} {people} onclose={toRecurring}
+      <TemplateForm template={o.template} draft={o.draft} base={o.base} editing={o.editing} config={ledger.config} {people} onclose={toRecurring}
         onsave={(tpl) => (saveTemplate(src, tpl, o.editing ? 'fin.toast.saved' : 'fin.toast.added'), toRecurring())}
         onretire={(tpl) => (saveTemplate(src, retiredTemplate(tpl, thisMonth), 'fin.toast.retired'), toRecurring())}
         onrestart={(tpl) => (saveTemplate(src, restoredTemplate(tpl), 'fin.toast.restored'), toRecurring())}
-        ondelete={(tpl, typed) => confirmTemplate(tpl, { ...o, draft: typed })} />
+        ondelete={(tpl, typed) => confirmTemplate(tpl, { ...o, draft: typed, base: o.base ?? o.draft })} />
     {/snippet}</Lazy>
   {:else if overlay?.kind === 'confirm'}
     {@const o = overlay}
