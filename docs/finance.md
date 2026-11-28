@@ -141,3 +141,4 @@ says 未送信 with 再送, the same event ids).
   a pairing code (`pairredeem`). The guest sees 「メンバー専用」 and nothing is asked of the relay.
 - Tests: `desk/*.test.ts` (filters, inverse ops, CSV/XLSX), `e2e/money-desk.spec.ts` (1440×900, Chromium and WebKit, a
   record of its own seeded with made-up money).
+- Follow-up: `desk/EntryDialog.svelte` and `labels.ts balanceLine` fold into the shared finance components.
