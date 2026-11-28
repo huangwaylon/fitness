@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { jaStrings } from '#lib/english/i18n.ts';
-import { FONT_DIR, GYM_FAMILY, PARTS, WEIGHTS, cmapOf, fontFile, fullCover, gymFile, gymWanted, joyo, shippedCover, toRanges, wanted } from '../../../scripts/font-subsets.ts';
+import { FONT_DIR, GYM_FAMILY, MONEY_FAMILY, MONEY_WEIGHTS, PARTS, WEIGHTS, cmapOf, fontFile, fullCover, gymFile, gymWanted, joyo, moneyFile, moneyWanted, shippedCover, toRanges, wanted } from '../../../scripts/font-subsets.ts';
 
 const css = readFileSync(join(import.meta.dirname, 'fonts.css'), 'utf8');
 const I18N = join(import.meta.dirname, '..', 'i18n');
@@ -87,5 +87,27 @@ describe("Zen Maru Gothic, ジム's page's own", () => {
     const tokens = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
     expect(tokens).toMatch(/--font-ui: var\(--font-zmg, "Zen Maru Gothic"\),/);
     expect(tokens).toMatch(/--font-num: "Fredoka", var\(--font-zmg, "Zen Maru Gothic"\),/);
+  });
+});
+
+// お金's own app's subset (fonts-money.css, routes/money only): what its text can hold, then iOS's rounded gothic, the
+// six last (a memo's kanji never fetches 常用's ~440 KB on a fresh /money install)
+describe("Zen Maru Gothic, お金's own", () => {
+  const moneyCss = readFileSync(join(import.meta.dirname, 'fonts-money.css'), 'utf8');
+  it.each(MONEY_WEIGHTS)('weight %i holds every character the app can show that the font has (else npm run fonts:subset -- money)', (w) => {
+    const has = cmapOf(join(FONT_DIR, moneyFile(w))), all = full(w);
+    const missing = [...moneyWanted()].filter((cp) => all.has(cp) && !has.has(cp));
+    expect(String.fromCodePoint(...missing)).toBe('');
+  });
+  it('fonts-money.css names its file (the bold alone), with its exact characters, its family first in --font-zmg, the six last', () => {
+    const faces = [...moneyCss.matchAll(/@font-face\s*{[^}]*}/g)].map((m) => m[0]);
+    expect(faces).toHaveLength(MONEY_WEIGHTS.length);
+    for (const w of MONEY_WEIGHTS) {
+      const face = faces.find((f) => f.includes(`font-weight: ${w};`) && f.includes(`/${moneyFile(w)})`));
+      expect(face, moneyFile(w)).toContain(`font-family: '${MONEY_FAMILY}';`);
+      expect(/unicode-range:\s*([^;]+);/.exec(face!)?.[1], moneyFile(w)).toBe(toRanges(cmapOf(join(FONT_DIR, moneyFile(w)))));
+    }
+    expect(moneyCss).toContain(`--font-zmg: '${MONEY_FAMILY}', 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic';`);
+    expect(readFileSync(join(import.meta.dirname, '..', '..', 'routes', 'money', '+page.svelte'), 'utf8')).toContain("import '#lib/styles/fonts-money.css';");
   });
 });

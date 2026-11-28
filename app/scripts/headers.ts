@@ -22,6 +22,8 @@
 //   (Before 404.html is copied from it: `npm run build`.)
 // - gym.html runs ジム's two reads inline, before any module (lib/gym/early.ts), its hash in the CSP (every page's: one
 //   _headers policy for all).
+// - money/index.html is お金's own app's shell (routes/money, docs/finance.md): bare as gym.html, its own manifest, name
+//   and icon, and money/precache.json the list its own worker precaches (service-worker/money.ts).
 // - index.html carries the chunks' import map (vite.config.ts chunkImportMap: a chunk imports another by a stable key),
 //   inline before any module, its hash added to the CSP's script-src.
 // - The models (`*.glb`, ~1,800 files, 51 MB) and the room and player packs go as application/x-protobuf: Cloudflare
@@ -29,7 +31,7 @@
 //   models, ~16 % off the packs); the loaders read the bytes whatever the type, and none trusts content-length (a
 //   compressed answer has none).
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BOOT_WATCH_JS } from '../src/lib/ui-state/bootWatch.ts';
 import { GYM_ORIGIN, gymEarlyJs } from '../src/lib/gym/early.ts';
@@ -44,6 +46,9 @@ let html = readFileSync(join(root, 'index.html'), 'utf8');
 const ISLAND_SCENE = 'src/lib/components/island/IslandScene.svelte';
 /** The app's shell around every route but the bare pages (routes/+layout.svelte imports it lazily). */
 const APP_SHELL = 'src/routes/AppShell.svelte';
+/** お金's app's chunks it imports later (offline too: its worker precaches them with its first load): the entry form,
+ *  the pairing. */
+const MONEY_LAZY = ['src/lib/components/finance/EntryForm.svelte', 'src/lib/components/finance/MoneyPair.svelte'];
 type Chunk = { file: string; imports?: string[]; dynamicImports?: string[]; css?: string[] };
 const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'), 'utf8')) as Record<string, Chunk>;
 /** The client manifest's key of Kit's node for `page` (a path under src/routes). */
@@ -153,6 +158,51 @@ if (GYM_EARLY) {
     writeFileSync(join(root, `${page}.html`), shell);
     console.log(`build-pages/${page}.html: ${links.length} preloads`);
   }
+  // お金's own app (routes/money, docs/finance.md): its shell at money/index.html (its manifest's scope and start_url
+  // /money/), bare as ジム's, its own manifest, name and icon (what Add to Home Screen reads), and the list its own
+  // worker precaches (service-worker/money.ts: money/precache.json)
+  const links = preloadsOf('money/+page.svelte', noMap);
+  const shell = withPreloads(bare, "data-money-preload: お金's own app's chunks", links)
+    .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, `<link rel="manifest" href="${base}/money/manifest.webmanifest" />`)
+    .replace('</head>', `\t<title>お金</title>\n\t\t<meta name="apple-mobile-web-app-title" content="お金" />\n\t\t<link rel="apple-touch-icon" href="${base}/money/icon-180.png" />\n\t</head>`);
+  if (!shell.includes('/money/manifest.webmanifest')) throw new Error("headers: no <link rel=\"manifest\"> in build-pages/index.html to point at お金's");
+  mkdirSync(join(root, 'money'), { recursive: true });
+  writeFileSync(join(root, 'money', 'index.html'), shell);
+  const list = moneyPrecache(shell, MONEY_LAZY.map((src) => manifest[src]?.file).filter((f): f is string => !!f));
+  writeFileSync(join(root, 'money', 'precache.json'), JSON.stringify(list));
+  console.log(`build-pages/money/index.html: ${links.length} preloads; money/precache.json: ${list.length} files`);
+}
+
+/** お金's worker's list (service-worker/money.ts moneyFiles: paths from the site's root): its shell, the shell's scripts
+ *  and stylesheets and their static imports (through the chunks' import map), the font files its stylesheets draw it
+ *  with (its own Zen Maru Gothic, styles/fonts-money.css, and Fredoka's: never the app's six) and its manifest (not its
+ *  icons: the OS fetches those as the app is added, never the page offline, as caches.ts isAppIcon). */
+function moneyPrecache(shell: string, lazy: string[]): string[] {
+  if (lazy.length !== MONEY_LAZY.length) throw new Error(`headers: お金's lazy chunks (${MONEY_LAZY.join(', ')}) not all in the client manifest`);
+  const rel = (u: string) => u.slice(base.length + 1);
+  const imports = (JSON.parse(/<script type="importmap">([^<]*)<\/script>/.exec(shell)?.[1] ?? '{"imports":{}}') as { imports: Record<string, string> }).imports;
+  const seen = new Set<string>(), queue = [...shell.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)].map((m) => rel(m[1])).concat(lazy);
+  while (queue.length) {
+    const f = queue.shift()!;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    if (!f.endsWith('.js')) continue;
+    const dir = f.slice(0, f.lastIndexOf('/') + 1);
+    for (const m of readFileSync(join(root, f), 'utf8').matchAll(/(?:import|from)\s*["'](\.{1,2}\/[^"']+\.js)["']/g)) {
+      const at = new URL(m[1], `http://x${base}/${dir}`).pathname;
+      queue.push(rel(imports[at] ?? at));
+    }
+  }
+  const fonts = new Set<string>();
+  for (const f of seen) {
+    if (!f.endsWith('.css')) continue;
+    const dir = f.slice(0, f.lastIndexOf('/') + 1);
+    for (const face of readFileSync(join(root, f), 'utf8').matchAll(/@font-face\s*\{([^}]*)\}/g)) {
+      if (!/font-family:\s*["']?(Zen Maru Gothic Money|Fredoka)["']?;/.test(face[1])) continue;
+      for (const u of face[1].matchAll(/url\(([^)]+\.woff2)\)/g)) fonts.add(new URL(u[1], `http://x/${dir}`).pathname.slice(1));
+    }
+  }
+  return ['money/', ...seen, ...fonts, 'money/manifest.webmanifest'];
 }
 const csp = /<meta http-equiv="content-security-policy" content="([^"]+)"/.exec(html)?.[1];
 if (!csp) throw new Error('headers: no content-security-policy <meta> in build-pages/index.html');

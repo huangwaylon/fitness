@@ -15,7 +15,7 @@
 // fonts.css lists joyo by its blocks and kana and extra by their code points; extra is declared last, so it's the face
 // tried first for its own (CSS Fonts: the last rule of overlapping ranges first). ranges.json: each subset's exact
 // ranges (the maps' font faces, components/map/fonts.ts).
-// Usage (from app/): npm run fonts:subset → src/lib/styles/fonts/ and fonts.css (commit them). Needs Python's fonttools
+// Usage (from app/): npm run fonts:subset → src/lib/styles/fonts/ and fonts.css (commit them); `npm run fonts:subset -- money`: お金's subset alone (after its copy changed). Needs Python's fonttools
 // with brotli (`pip install fonttools brotli`; PYTHON=<interpreter> to pick one). The source fonts (Google Fonts' TTFs,
 // SHA-256 checked) are downloaded once into .cache/zen-maru-gothic/. src/lib/styles/fonts.test.ts checks that every
 // character in src/ the font has is in a subset, so re-run this after adding copy with a new kanji outside 常用 (or a
@@ -33,9 +33,17 @@ const STYLES = join(APP, 'src', 'lib', 'styles');
 export const FONT_DIR = join(STYLES, 'fonts');
 const CSS = join(STYLES, 'fonts.css');
 const GYM_CSS = join(STYLES, 'fonts-gym.css');
+const MONEY_CSS = join(STYLES, 'fonts-money.css');
 /** ジム's page's own family (fonts-gym.css), tried before the six (tokens.css --font-zmg). */
 export const GYM_FAMILY = 'Zen Maru Gothic Gym';
 export const gymFile = (w: number) => `zen-maru-gothic-${w}-gym.woff2`;
+/** お金's own app's family (fonts-money.css: routes/money), tried before iOS's own rounded gothic (never the six: a
+ *  memo's kanji outside it is Hiragino Maru Gothic's, not a 440 KB 常用 file on a fresh /money install). */
+export const MONEY_FAMILY = 'Zen Maru Gothic Money';
+export const moneyFile = (w: number) => `zen-maru-gothic-${w}-money.woff2`;
+/** お金's weights: the bold alone (its labels, titles and buttons are 700, its body text and fields the system font; a
+ *  500 there takes the bold face, the nearest): a fresh container's ~47 KB less. */
+export const MONEY_WEIGHTS = [700] as const;
 export const WEIGHTS = [500, 700] as const;
 export const PARTS = ['kana', 'joyo', 'extra'] as const;
 export type Part = (typeof PARTS)[number];
@@ -163,8 +171,8 @@ const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*
 
 /** ジム's page's modules: the static imports from its route and the root layout, transitively, in src/ (not a type-only
  *  import: its module is no code of the page's). */
-function gymModules(): string[] {
-  const seen = new Set<string>(), queue = ['src/routes/gym/+page.svelte', 'src/routes/+layout.svelte'].map((f) => join(APP, f));
+function pageModules(entries: string[]): string[] {
+  const seen = new Set<string>(), queue = entries.map((f) => join(APP, f));
   const resolve = (from: string, spec: string): string | null => {
     const p = spec.startsWith('#lib/') ? join(APP, 'src', 'lib', spec.slice(5)) : spec.startsWith('.') ? join(dirname(from), spec) : null;
     return (p && [p, `${p}.ts`].find((c) => existsSync(c) && statSync(c).isFile())) || null;
@@ -185,9 +193,29 @@ function gymModules(): string[] {
 }
 
 /** The characters ジム's page can show: ASCII and the kana whole (names, the bot's words), and every character of its
- *  modules (gymModules: code and copy, the gym and bots catalogs), of the app catalog's (i18n/ja.json) strings they
+ *  modules (pageModules: code and copy, the gym and bots catalogs), of the app catalog's (i18n/ja.json) strings they
  *  name (a key, or a `prefix.${…}` one), and of the bot's own words (gym/src/messages.ts: its replies and hints). */
 export function gymWanted(): Set<number> {
+  const { cps, add } = pageChars(pageModules(['src/routes/gym/+page.svelte', 'src/routes/+layout.svelte']));
+  add(uncommented(readFileSync(join(APP, '..', 'gym', 'src', 'messages.ts'), 'utf8')));
+  return cps;
+}
+
+/** The characters お金's own app can show: as ジム's (ASCII, the kana, its modules and the app catalog's strings they
+ *  name), its modules from the route and the root layout and every file of the finance code and copy whether imported
+ *  yet or not (components/finance, lib/finance, i18n/money.*.json), and the yen signs. */
+export function moneyWanted(): Set<number> {
+  const lib = join(APP, 'src', 'lib');
+  const own = [join(lib, 'components', 'finance'), join(lib, 'finance'), join(APP, 'src', 'routes', 'money')].filter(existsSync).flatMap((d) => walk(d));
+  const copy = readdirSync(join(lib, 'i18n')).filter((f) => /^money\.(ja|en)\.json$/.test(f)).map((f) => join(lib, 'i18n', f));
+  const mods = pageModules(['src/routes/money/+page.svelte', 'src/routes/+layout.svelte']);
+  const { cps } = pageChars([...new Set([...mods, ...own.map((f) => f), ...copy])]);
+  for (const cp of [0xa5, 0xffe5]) cps.add(cp);
+  return cps;
+}
+
+/** ASCII and the kana whole, and every character of `files` (code and copy) and of the app catalog's strings they name. */
+function pageChars(files: string[]): { cps: Set<number>; add: (text: string) => void } {
   const cps = new Set<number>();
   const add = (text: string) => {
     for (const ch of text) cps.add(ch.codePointAt(0)!);
@@ -195,15 +223,14 @@ export function gymWanted(): Set<number> {
   for (const [a, b] of [[0x20, 0x7e], [0x3041, 0x3096], [0x309b, 0x309e], [0x30a1, 0x30fa], [0x30fc, 0x30fe]]) for (let cp = a; cp <= b; cp++) cps.add(cp);
   const ja = JSON.parse(readFileSync(join(APP, 'src', 'lib', 'i18n', 'ja.json'), 'utf8')) as Record<string, string>;
   const keys = Object.keys(ja);
-  for (const f of gymModules()) {
+  for (const f of files) {
     if (f.endsWith('/i18n/ja.json')) continue;
     const text = f.endsWith('.json') ? Object.values(JSON.parse(readFileSync(f, 'utf8')) as Record<string, string>).join('\n') : uncommented(readFileSync(f, 'utf8'));
     add(text);
     const prefixes = [...text.matchAll(/`([\w.]+)\.\$\{/g)].map((m) => `${m[1]}.`);
     for (const k of keys) if (text.includes(`'${k}'`) || text.includes(`"${k}"`) || prefixes.some((p) => k.startsWith(p))) add(ja[k]);
   }
-  add(uncommented(readFileSync(join(APP, '..', 'gym', 'src', 'messages.ts'), 'utf8')));
-  return cps;
+  return { cps, add };
 }
 
 /** The 常用漢字 (the 2010 list) and the other form of its four with two (叱 𠮟, 填 塡, 剥 剝, 頬 頰: the font has one
@@ -245,9 +272,28 @@ async function source(w: (typeof WEIGHTS)[number]): Promise<string> {
 const sourceCmap = (file: string): Set<number> =>
   new Set(JSON.parse(execFileSync(PY, ['-c', 'import json,sys\nfrom fontTools.ttLib import TTFont\nprint(json.dumps(sorted(TTFont(sys.argv[1]).getBestCmap())))', file], { encoding: 'utf8' })) as number[]);
 
+/** A page's own family (fonts-gym.css, fonts-money.css): what the font has of `want`, both weights, each declared by
+ *  its file's own characters (the subsetter keeps a few more: ‹ with ›). */
+function pageSubset(files: string[], has: Set<number>, want: Set<number>, family: string, file: (w: number) => string, weights: readonly number[] = WEIGHTS): string[] {
+  const cps = [...want].filter((cp) => has.has(cp));
+  return [...WEIGHTS.entries()].filter(([, w]) => weights.includes(w)).map(([i, w]) => {
+    const out = join(FONT_DIR, file(w));
+    execFileSync(PY, ['-m', 'fontTools.subset', files[i], `--unicodes=${cps.map(hex).join(',')}`, '--flavor=woff2', '--no-hinting', '--drop-tables+=vhea,vmtx,DSIG', `--output-file=${out}`]);
+    console.log(`${file(w)}: ${cps.length} characters, ${(statSync(out).size / 1024).toFixed(1)} KB`);
+    return `@font-face {\n  font-family: '${family}';\n  font-style: normal;\n  font-display: swap;\n  font-weight: ${w};\n  src: url(./fonts/${file(w)}) format('woff2');\n  unicode-range: ${toRanges(cmapOf(out))};\n}`;
+  });
+}
+/** お金's (fonts-money.css): its family first, then iOS's rounded gothic, the six last (a desktop's). */
+function moneySubset(files: string[], has: Set<number>): void {
+  const blocks = pageSubset(files, has, moneyWanted(), MONEY_FAMILY, moneyFile, MONEY_WEIGHTS);
+  writeFileSync(MONEY_CSS, `/* Generated by scripts/font-subsets.ts: お金's own app's Zen Maru Gothic (routes/money/+page.svelte imports it), ${MONEY_WEIGHTS.join(' + ')}, the characters its text can hold; tried first (tokens.css --font-zmg), then iOS's rounded gothic (a memo's other kanji), the six last. */\n${blocks.join('\n')}\n:root { --font-zmg: '${MONEY_FAMILY}', 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic'; }\n`);
+}
+
 async function main() {
   const files = await Promise.all(WEIGHTS.map(source));
   const has = sourceCmap(files[0]);
+  // `money`: お金's subset alone (its copy changed), the six and ジム's files untouched
+  if (process.argv.includes('money')) return moneySubset(files, has);
   const j = joyo(), use = wanted();
   const parts: Record<Part, number[]> = {
     kana: [...has].filter((cp) => !isKanji(cp)),
@@ -266,16 +312,9 @@ async function main() {
       console.log(`${fontFile(w, part)}: ${parts[part].length} characters, ${(statSync(out).size / 1024).toFixed(1)} KB`);
     }
   }
-  // ジム's page's own (fonts-gym.css): what the font has of gymWanted, both weights, each declared by its file's own
-  // characters (the subsetter keeps a few more: ‹ with ›)
-  const gymCps = [...gymWanted()].filter((cp) => has.has(cp));
-  const gymBlocks: string[] = [];
-  for (const [i, w] of WEIGHTS.entries()) {
-    const out = join(FONT_DIR, gymFile(w));
-    execFileSync(PY, ['-m', 'fontTools.subset', files[i], `--unicodes=${gymCps.map(hex).join(',')}`, '--flavor=woff2', '--no-hinting', '--drop-tables+=vhea,vmtx,DSIG', `--output-file=${out}`]);
-    gymBlocks.push(`@font-face {\n  font-family: '${GYM_FAMILY}';\n  font-style: normal;\n  font-display: swap;\n  font-weight: ${w};\n  src: url(./fonts/${gymFile(w)}) format('woff2');\n  unicode-range: ${toRanges(cmapOf(out))};\n}`);
-    console.log(`${gymFile(w)}: ${gymCps.length} characters, ${(statSync(out).size / 1024).toFixed(1)} KB`);
-  }
+  // ジム's page's own (fonts-gym.css) and お金's (fonts-money.css)
+  const gymBlocks = pageSubset(files, has, gymWanted(), GYM_FAMILY, gymFile);
+  moneySubset(files, has);
   writeFileSync(GYM_CSS, `/* Generated by scripts/font-subsets.ts: ジム's page's own Zen Maru Gothic (routes/gym/+page.svelte imports it), ${WEIGHTS.join(' + ')}, the characters its text can hold; tried first (tokens.css --font-zmg), any other falls back to fonts.css's. */\n${gymBlocks.join('\n')}\n:root { --font-zmg: '${GYM_FAMILY}', 'Zen Maru Gothic'; }\n`);
   writeFileSync(join(FONT_DIR, 'ranges.json'), `${JSON.stringify(Object.fromEntries(PARTS.map((p) => [p, toRanges(parts[p])])), null, 1)}\n`);
   writeFileSync(CSS, `/* Generated by scripts/font-subsets.ts: Zen Maru Gothic ${WEIGHTS.join(' + ')}, kana · 常用 · the app's other kanji (extra: last, tried first for its own). */\n${blocks.join('\n')}\n`);

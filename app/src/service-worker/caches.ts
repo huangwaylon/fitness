@@ -7,6 +7,10 @@ export const SHELL = 'island-shell-';
  *  cleanup nor the seen tiles' bound. */
 export const SAVED_PREFIX = 'island-offline-';
 export const isSavedArea = (name: string): boolean => name.startsWith(SAVED_PREFIX);
+/** お金's own app's worker (service-worker/money.ts, its own registration under /money/): its shell's cache,
+ *  `island-money-<version>`. Never the island worker's to delete (one Safari origin holds both). */
+export const MONEY_PREFIX = 'island-money-';
+export const isMoneyCache = (name: string): boolean => name.startsWith(MONEY_PREFIX);
 /** An area's manifest's key in its cache (no tile's URL). */
 export const SAVED_MANIFEST = 'https://island-fund.invalid/__manifest';
 /** The page's own fetch of a tile to save (lib/offline/save.ts): the worker answers it from the network (USGS's and
@@ -27,10 +31,10 @@ export const SHELLS_UNSURE = 1;
 
 /** What `activate` deletes: every cache but the current shell, the newest older one and the open pages' (`live`: their
  *  shells, null when one's build isn't known: the SHELLS_UNSURE newest older ones), the long-lived runtime caches and
- *  the saved areas. `keys` is in creation order (CacheStorage.keys()). */
+ *  the saved areas (and お金's own worker's: isMoneyCache). `keys` is in creation order (CacheStorage.keys()). */
 export function staleCaches(keys: readonly string[], current: string, keep: readonly string[], live: readonly string[] | null = null): string[] {
   const previous = new Set([...keys.filter((k) => k.startsWith(SHELL) && k !== current).slice(-(live ? SHELLS_KEPT : SHELLS_UNSURE)), ...(live ?? [])]);
-  return keys.filter((k) => k !== current && !previous.has(k) && !keep.includes(k) && !isSavedArea(k));
+  return keys.filter((k) => k !== current && !previous.has(k) && !keep.includes(k) && !isSavedArea(k) && !isMoneyCache(k));
 }
 
 /** The key, in a shell, of the open pages' builds as each said them to its worker (the app's `live` message:
@@ -424,6 +428,9 @@ export const placePicEvict = (index: RoomIndex, now: number, cap = PLACE_PIC_CAP
 /** The home-screen and install icons: the OS fetches them when the app is added, never the page offline (the favicon
  *  only needs the network). */
 const isAppIcon = (path: string): boolean => path.includes('/icons/');
+/** お金's own app's static files (static/money/: its manifest and icons): its own worker's (service-worker/money.ts),
+ *  never the island's precache. */
+const isMoneyStatic = (path: string): boolean => /(^|\/)money\//.test(path);
 /** The trips' photos (static/travel/; docs/travel.md "Offline"): each trip's cover precached, the rest (its hero too) in
  *  PHOTO_CACHE on first view. */
 const isTravel = (path: string): boolean => path.includes('/travel/');
@@ -445,7 +452,7 @@ const isMapLibre = (path: string): boolean => /\/_app\/immutable\/(chunks\/mapli
  *  with English on), the wedding board's (`wedding`), ごはん's barcode decoder (`scan`, its wasm beside it, ~400 KB
  *  on the wire), 英語すごろく's word lists (`sg`, ~150 KB: a game first opened offline has no words) and 保存した場所's
  *  search data (`places-kinds`, `places-gazetteer`: lib/places/facets.ts, ~13 and ~17 KB). Not precached (the English ones change with every string): kept once used, and carried by each install after that. */
-const isFeatureChunk = (path: string): boolean => /\/_app\/immutable\/(chunks\/(en(-[\w-]+)?|wedding|scan|sg)\.[\w-]+\.js|assets\/zxing_reader\.[\w-]+\.wasm|assets\/places-(kinds|gazetteer)\.[\w-]+\.json)$/.test(path);
+const isFeatureChunk = (path: string): boolean => /\/_app\/immutable\/(chunks\/(en(-[\w-]+)?|wedding|scan|sg|fin)\.[\w-]+\.js|assets\/zxing_reader\.[\w-]+\.wasm|assets\/places-(kinds|gazetteer)\.[\w-]+\.json)$/.test(path);
 /** A carried chunk's name (`en-<part>`; `wedding`, `sg`: one name for all the feature's chunks; `scan`, its
  *  wasm's too) in its path or URL, else null. */
 export const carriedNameOf = (path: string): string | null =>
@@ -567,7 +574,7 @@ const PRECACHED_VILLAGERS = /\/art\/villagers\/(goldie|anchovy)(-icon)?\.webp$/;
  *  litter. */
 export function precachable(path: string): boolean {
   const p = path.startsWith('/') ? path : `/${path}`;
-  if ((isFont(p) && !PRECACHED_FONTS.test(p)) || isAudio(p) || isCritterArt(p) || isDecorArt(p) || isRoomAsset(p) || isFoodData(p) || isEnglishData(p) || isFoodImg(p) || isGuidePhoto(p) || isMapLibre(p) || isFeatureChunk(p) || isAppIcon(p) || p.endsWith('/art/manifest.json') || p.endsWith('.DS_Store')) return false;
+  if ((isFont(p) && !PRECACHED_FONTS.test(p)) || isAudio(p) || isCritterArt(p) || isDecorArt(p) || isRoomAsset(p) || isFoodData(p) || isEnglishData(p) || isFoodImg(p) || isGuidePhoto(p) || isMapLibre(p) || isFeatureChunk(p) || isAppIcon(p) || isMoneyStatic(p) || p.endsWith('/art/manifest.json') || p.endsWith('.DS_Store')) return false;
   return !isVillagerArt(p) || PRECACHED_VILLAGERS.test(p);
 }
 

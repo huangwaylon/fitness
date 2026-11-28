@@ -28,6 +28,15 @@ const SHARE_FIRST = 250 * 1024;
 const GYM_FIRST_JS = 154 * 1024;
 const GYM_FIRST_CSS = 21 * 1024;
 const GYM_FONTS = 170 * 1024;
+/** お金's own app (/money/, build-pages/money/index.html: its own home-screen app, docs/finance.md): its first load's
+ *  JS and CSS, and what a fresh container fetches whole (its shell, that first load, the fonts it draws with, its
+ *  manifest: service-worker/money.ts's list, money/precache.json, and the worker's script, on the wire), never
+ *  the island's precache. The JS: the bare root layout alone (Kit, Svelte, the app's i18n and toasts) was 116.5 KB of
+ *  it on 2026-11-28 with a placeholder page (/gym's is ~153); お金's whole UI with its queue and copy came to 145.3 (the
+ *  kit's Sheet, Lazy and bars ~8, its own ~21: the form and the pairing are chunks of their own, precached), so 147. */
+const MONEY_FIRST_JS = 147 * 1024;
+const MONEY_FIRST_CSS = 21 * 1024;
+const MONEY_FRESH = 300 * 1024;
 /** フレーズ's deck files (lib/english/catalog.ts SHARDS), each gzipped at most. */
 const ENGLISH_SHARD = 32 * 1024;
 /** Chunks the first load never holds (vite's manifest: a chunk's `name`, or its source). A module the lazy features import
@@ -43,7 +52,9 @@ const LAZY_SOURCES = [
   // the look's part table (store/partTable.svelte.ts: asked for at launch, off the first load)
   'src/lib/contract/partIds.json',
   // the editor's 川の道 (and layout/riverPath.ts with it), imported as the tool opens
-  'src/lib/components/editor/RiverTool.svelte'
+  'src/lib/components/editor/RiverTool.svelte',
+  // お金's sheet (a member's tile; the /money app has its own entry)
+  'src/lib/components/finance/MoneySheet.svelte'
 ];
 
 const base = (process.env.BASE_PATH ?? '').replace(/\/$/, '');
@@ -107,6 +118,27 @@ if (gymFonts.size !== 4) fail.push(`/gym draws with ${gymFonts.size} font files,
 const gymFontBytes = [...gymFonts].reduce((n, f) => n + statSync(join(BUILD, '_app/immutable/assets', f)).size, 0);
 if (gymFontBytes > GYM_FONTS) fail.push(`/gym's fonts are ${kb(gymFontBytes)} (≤ ${kb(GYM_FONTS)})`);
 
+// お金's own app (build-pages/money/index.html): the root layout bare and its page, no app shell, no island, no map
+const moneyHtml = readFileSync(join(BUILD, 'money', 'index.html'), 'utf8');
+const moneyFirst = firstOf(moneyHtml);
+const money = sizes(moneyFirst);
+if (money.js > MONEY_FIRST_JS) fail.push(`/money's first load's JS is ${kb(money.js)} gzipped (≤ ${kb(MONEY_FIRST_JS)})`);
+if (money.css > MONEY_FIRST_CSS) fail.push(`/money's first load's CSS is ${kb(money.css)} gzipped (≤ ${kb(MONEY_FIRST_CSS)})`);
+// (by its JS: Kit's root stylesheet is a shared CSS chunk Vite names Island3D.*.css, in every page's first load, /gym's too)
+for (const f of moneyFirst) if (/\/(maplibre|three\.module|AppShell|Island3D)\.[\w-]+\.js$/.test(f)) fail.push(`${f} is in /money's first load`);
+if (!moneyHtml.includes('/money/manifest.webmanifest') || moneyHtml.includes('href="/manifest.webmanifest"')) fail.push("money/index.html doesn't link お金's own manifest alone");
+// a fresh container: everything its worker's list names (its first load must be in it), on the wire
+const moneyList = JSON.parse(readFileSync(join(BUILD, 'money', 'precache.json'), 'utf8')) as string[];
+for (const f of moneyFirst) if (!moneyList.includes(f)) fail.push(`${f} (/money's first load) isn't in money/precache.json`);
+if (moneyList.some((f) => /zen-maru-gothic-[57]00-(kana|joyo|extra)\./.test(f))) fail.push("money/precache.json holds the app's six Zen Maru Gothic files");
+const wire = (f: string) => {
+  const b = readFileSync(join(BUILD, f.endsWith('/') ? `${f}index.html` : f));
+  return /\.(js|css|json|html|svg|webmanifest)$|\/$/.test(f) ? gzipSync(b).length : b.length;
+};
+// (and the list itself, and the worker's script: the one service-worker.js, the island's code in it too)
+const moneyFresh = moneyList.reduce((n, f) => n + wire(f), 0) + wire('money/precache.json') + wire('service-worker.js');
+if (moneyFresh > MONEY_FRESH) fail.push(`a fresh /money container fetches ${kb(moneyFresh)} (≤ ${kb(MONEY_FRESH)})`);
+
 const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as Record<string, { file: string; name?: string; imports?: string[]; assets?: string[] }>;
 for (const name of LAZY_NAMES) {
   const c = Object.values(manifest).find((x) => x.name === name);
@@ -133,7 +165,7 @@ else for (const f of closure([...shareFirst, pane.file])) if (f.endsWith('.js') 
 
 // what a phone may never open (the English catalogs, the wedding board, ごはん's scanner, すごろく's word lists:
 // vite.config.ts feature-names): carried
-const feats = readdirSync(join(BUILD, '_app/immutable/chunks')).filter((f) => /^(en|en-[\w-]+|wedding|scan|sg)\./.test(f)).map((f) => `_app/immutable/chunks/${f}`);
+const feats = readdirSync(join(BUILD, '_app/immutable/chunks')).filter((f) => /^(en|en-[\w-]+|wedding|scan|sg|fin)\./.test(f)).map((f) => `_app/immutable/chunks/${f}`);
 for (const f of feats) if (first.has(f) || precachable(f)) fail.push(`${f} (a feature carried once used) is in the first load or the precache`);
 
 // English Study: its banks are files fetched on use (caches.ts isEnglishData), never precached; its sheet's chunk holds
@@ -180,7 +212,7 @@ const walk = (d: string) => {
     if (statSync(p).isDirectory()) walk(p);
     else {
       const r = relative(BUILD, p);
-      if (/^(index|404|s|gym)\.html$|^_headers$|^service-worker\.js$/.test(r) || !precachable(r)) continue;
+      if (/^(index|404|s|gym)\.html$|^money\/(index\.html|precache\.json)$|^_headers$|^service-worker\.js$/.test(r) || !precachable(r)) continue;
       const b = readFileSync(p);
       pre += /\.(js|css|json|html|svg|webmanifest)$/.test(r) ? gzipSync(b).length : b.length;
       preFiles++;
@@ -190,7 +222,7 @@ const walk = (d: string) => {
 walk(BUILD);
 if (pre > PRECACHE) fail.push(`the precache is ${kb(pre)} on the wire (≤ ${kb(PRECACHE)})`);
 
-console.log(`first load (gzipped): JS ${kb(js)}, CSS ${kb(css)}, ${first.size} files, index.html ${kb(gzipSync(html).length)} (its import map); /s JS ${kb(share.js)}, CSS ${kb(share.css)}; /gym JS ${kb(gym.js)}, CSS ${kb(gym.css)}, fonts ${kb(gymFontBytes)}; precache ${preFiles} files, ${(pre / 1048576).toFixed(2)} MB on the wire; English Study's sheet ${kb(englishGz)}, ${banks.length} banks, ${deck.length} deck files ≤ ${kb(deckGz)}`);
+console.log(`first load (gzipped): JS ${kb(js)}, CSS ${kb(css)}, ${first.size} files, index.html ${kb(gzipSync(html).length)} (its import map); /s JS ${kb(share.js)}, CSS ${kb(share.css)}; /gym JS ${kb(gym.js)}, CSS ${kb(gym.css)}, fonts ${kb(gymFontBytes)}; /money JS ${kb(money.js)}, CSS ${kb(money.css)}, a fresh container ${kb(moneyFresh)} (${moneyList.length} files); precache ${preFiles} files, ${(pre / 1048576).toFixed(2)} MB on the wire; English Study's sheet ${kb(englishGz)}, ${banks.length} banks, ${deck.length} deck files ≤ ${kb(deckGz)}`);
 if (fail.length) {
   console.error(`load-budget: ${fail.join('; ')}`);
   process.exit(1);
