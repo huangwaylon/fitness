@@ -135,7 +135,7 @@
   "fin.members": "Members only",
   "fin.membersSub": "Not for guests",
   "fin.unpairTitle": "This device",
-  "fin.unpairHint": "Removes the key and the saved data from this device. Using it again needs a new code.",
+  "fin.unpairHint": "Removes the key and the saved data from this device. Using it again needs a new code. In a browser tab, the island stays signed in.",
   "fin.unpair": "Remove this device",
   "fin.unpairAsk": "This device's money data will be erased",
   "fin.unpairVerb": "Remove",

@@ -14,6 +14,14 @@ export interface MoneyCache {
 }
 
 const DB = 'island-money', STORE = 'kv', KEY = 'fin';
+/** The cursor alone (`{rev, since}`: writeCursor), stored after a read that brought nothing new: the rows left as written. */
+const CURSOR = 'fin.cursor';
+
+/** The copy with its cursor as last stored (a later `since` under the same epoch: an empty read's since). */
+function withCursor(c: MoneyCache, cur: unknown): MoneyCache {
+  const k = cur as { rev?: unknown; since?: unknown } | null | undefined;
+  return k && k.rev === c.rev && typeof k.since === 'string' && k.since > c.since ? { ...c, since: k.since } : c;
+}
 
 function open(): Promise<IDBDatabase | null> {
   return new Promise((ok) => {
@@ -35,12 +43,13 @@ export async function readMoney(): Promise<MoneyCache | null> {
   if (!db) return null;
   return new Promise((ok) => {
     try {
-      const req = db.transaction(STORE).objectStore(STORE).get(KEY);
-      req.onsuccess = () => {
+      const store = db.transaction(STORE).objectStore(STORE);
+      const req = store.get(KEY), cur = store.get(CURSOR);
+      cur.onsuccess = () => {
         const c = req.result as MoneyCache | undefined;
-        ok(c && c.v === 1 && Array.isArray(c.rows) ? c : null);
+        ok(c && c.v === 1 && Array.isArray(c.rows) ? withCursor(c, cur.result) : null);
       };
-      req.onerror = () => ok(null);
+      req.onerror = cur.onerror = () => ok(null);
     } catch {
       ok(null);
     } finally {
@@ -50,13 +59,18 @@ export async function readMoney(): Promise<MoneyCache | null> {
 }
 
 /** Keeps `c` (a failed write: the next read starts over). */
-export async function writeMoney(c: MoneyCache): Promise<void> {
+export const writeMoney = (c: MoneyCache): Promise<void> => put([[KEY, c], [CURSOR, { rev: c.rev, since: c.since }]]);
+
+/** Keeps a read's cursor alone (it brought no rows: the copy's rows stand, not written again). */
+export const writeCursor = (rev: string, since: string): Promise<void> => put([[CURSOR, { rev, since }]]);
+
+async function put(kvs: [string, unknown][]): Promise<void> {
   const db = await open();
   if (!db) return;
   await new Promise<void>((ok) => {
     try {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(c, KEY);
+      for (const [k, v] of kvs) tx.objectStore(STORE).put(v, k);
       tx.oncomplete = tx.onerror = tx.onabort = () => ok();
     } catch {
       ok();

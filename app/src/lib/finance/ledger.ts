@@ -23,30 +23,45 @@ export interface Ledger {
 
 const copyConfig = (c: Readonly<FinConfig>): FinConfig => ({ cats: [...c.cats], split: { ...c.split }, notes: [...c.notes] });
 
-/** The state of `rows` in the record's order (a slot's later row replaces its earlier: the record keeps one each). */
-export function ledgerOf(rows: Iterable<FinRow>): Ledger {
-  const all = new Map<string, FinEntry>();
-  const tpls = new Map<string, FinTemplate>();
-  let config: FinConfig | null = null;
-  let bad = 0;
+/** The slots read so far (ledgerFold): what more rows fold into, then ledgerFrom reads out. */
+export interface LedgerFold {
+  all: Map<string, FinEntry>;
+  tpls: Map<string, FinTemplate>;
+  config: FinConfig | null;
+  bad: number;
+}
+
+/** `rows` read (each checked by the contract) into `into` (changed), or into a new fold; a copy of one (`copyFold`)
+ *  takes more rows over a fold kept (lib/finance/fold.ts: the phone's ops over the record's, never checked again). */
+export function ledgerFold(rows: Iterable<FinRow>, into: LedgerFold = { all: new Map(), tpls: new Map(), config: null, bad: 0 }): LedgerFold {
   for (const { type, d } of rows) {
     if (type === 'fin_e') {
       // the import's mark is the record's to set, so a row from the record may carry it
       const e = finEntryOf(d, { imp: true });
-      if (e) all.set(e.id, e);
-      else bad++;
+      if (e) into.all.set(e.id, e);
+      else into.bad++;
     } else if (type === 'fin_t') {
       const t = finTemplateOf(d);
-      if (t) tpls.set(t.id, t);
-      else bad++;
+      if (t) into.tpls.set(t.id, t);
+      else into.bad++;
     } else if (type === 'fin_c') {
       const c = finConfigOf(d);
-      if (c) config = c;
-      else bad++;
-    } else bad++;
+      if (c) into.config = c;
+      else into.bad++;
+    } else into.bad++;
   }
+  return into;
+}
+
+export const copyFold = (f: LedgerFold): LedgerFold => ({ all: new Map(f.all), tpls: new Map(f.tpls), config: f.config, bad: f.bad });
+
+/** A fold's ledger (its `all` the fold's own: a fold read out is never folded into again, only a copyFold of it). */
+export function ledgerFrom({ all, tpls, config, bad }: LedgerFold): Ledger {
   const templates = [...tpls.values()]
     .filter((t) => t.del === undefined)
     .sort((a, b) => a.day - b.day || (a.desc < b.desc ? -1 : a.desc > b.desc ? 1 : 0) || (a.id < b.id ? -1 : 1));
   return { all, entries: [...all.values()], templates, config: config ?? copyConfig(FIN_CFG_DEFAULT), bad };
 }
+
+/** The state of `rows` in the record's order (a slot's later row replaces its earlier: the record keeps one each). */
+export const ledgerOf = (rows: Iterable<FinRow>): Ledger => ledgerFrom(ledgerFold(rows));

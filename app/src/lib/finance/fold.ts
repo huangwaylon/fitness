@@ -3,7 +3,7 @@
 // queue order, folded by ledgerOf (each slot's latest), and the entries still on their way (保存中…). Pure.
 import type { EventRow } from '#lib/contract/api.ts';
 import { isFinType } from '#lib/contract/finance.ts';
-import { ledgerOf, type FinRow, type Ledger } from './ledger.ts';
+import { copyFold, ledgerFold, ledgerFrom, type FinRow, type Ledger, type LedgerFold } from './ledger.ts';
 
 /** An event of this phone's (sync/queue.ts QueuedEvent's fields read here). */
 export interface FinQueued {
@@ -55,19 +55,38 @@ export function mergeFinRows(prev: readonly EventRow[], add: readonly EventRow[]
   return [...by.values()];
 }
 
-/** The last rows read and their money rows (a tap's recompute reads the record's ~50k rows once, not each time). */
-let last: { rows: readonly EventRow[]; fin: FinRow[] } | null = null;
-const finRowsCached = (rows: readonly EventRow[]): FinRow[] => (last?.rows === rows ? last.fin : (last = { rows, fin: finRowsOf(rows) }).fin);
+/** The record's money rows last folded (the very rows: `fin`, in order), their fold and ledger: a recompute whose money
+ *  rows are those (an island change elsewhere, an empty poll) never reads or checks them again (the island's sheet
+ *  re-checked the whole ledger at every island change while open: 4 ms at 5k entries, 13.5 at 20k on a Mac). */
+type Base = { fin: readonly EventRow[]; fold: LedgerFold; ledger: Ledger };
+type Folded = { ledger: Ledger; pending: Set<string> };
+let base: Base | null = null;
+/** The last answer and what it was of (the base, this phone's money events and their acks, `settled`). */
+let last: { base: Base; events: readonly FinQueued[]; acks: (number | undefined)[]; settled: boolean; out: Folded } | null = null;
+
+const same = <T>(a: readonly T[], b: readonly T[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+
+function baseOf(rows: readonly EventRow[]): Base {
+  const fin = rows.filter((r) => isFinType(r[3]));
+  if (base && same(base.fin, fin)) return base;
+  const fold = ledgerFold(finRowsOf(fin));
+  const b: Base = { fin, fold, ledger: ledgerFrom(fold) };
+  base = b;
+  return b;
+}
 
 /** The money now: the rows, then the events (oldest first) over them; `pending`, the entries an unacked event writes
- *  (none in the demo, `settled`: its events are never sent, so never "saving"). */
-export function finFold(rows: readonly EventRow[], events: readonly FinQueued[], settled = false): { ledger: Ledger; pending: Set<string> } {
+ *  (none in the demo, `settled`: its events are never sent, so never "saving"). The same answer (the very objects) for
+ *  the same money rows and money events: the sheet's views derived from it don't run again. */
+export function finFold(rows: readonly EventRow[], events: readonly FinQueued[], settled = false): Folded {
+  const b = baseOf(rows);
+  const mine = events.filter((ev) => isFinType(ev.type));
+  const acks = mine.map((ev) => ev.ackedAt);
+  if (last && last.base === b && last.settled === settled && same(last.events, mine) && same(last.acks, acks)) return last.out;
   const pending = new Set<string>();
-  const mine: FinRow[] = [];
-  for (const ev of events) {
-    if (!isFinType(ev.type)) continue;
-    mine.push({ type: ev.type, d: ev.data });
-    if (!settled && ev.ackedAt === undefined && ev.type === 'fin_e' && typeof ev.data.id === 'string') pending.add(ev.data.id);
-  }
-  return { ledger: ledgerOf([...finRowsCached(rows), ...mine]), pending };
+  for (const ev of mine) if (!settled && ev.ackedAt === undefined && ev.type === 'fin_e' && typeof ev.data.id === 'string') pending.add(ev.data.id);
+  const ledger = mine.length ? ledgerFrom(ledgerFold(mine.map((ev) => ({ type: ev.type, d: ev.data })), copyFold(b.fold))) : b.ledger;
+  const out: Folded = { ledger, pending };
+  last = { base: b, events: mine, acks, settled, out };
+  return out;
 }

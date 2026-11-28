@@ -76,12 +76,32 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   await expect(row).not.toHaveAttribute('data-fin-pending', 'true', { timeout: 15_000 });
   expect(record.sent.filter((s) => s.type === 'fin_e' && s.ok && s.data.amt === 777)).toHaveLength(1);
   await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥]388$/);
-  // 設定 → この端末を外す: back to the pairing, nothing kept
+  // 設定 → この端末を外す: back to the pairing, the money gone. A browser tab shares the island's storage: its key stays
+  // (the island signed in as it was), the page asks for a code again, a reload too (standalone.svelte.ts unpair)
   await press(page.locator('[data-fin-settings]'));
   await press(page.locator('[data-fin-unpair]'));
   await press(page.locator('[data-confirm-yes]'));
   await expect(page.locator('[data-fin-pair]')).toBeVisible();
-  expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.queue')])).toEqual([null, null]);
+  const kept = () => page.evaluate(() => [localStorage.getItem('island.key'), JSON.parse(localStorage.getItem('island.queue') ?? '[]').length, localStorage.getItem('island.moneyOff')]);
+  expect(await kept()).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/), 0, '1']);
+  await page.reload();
+  await expect(page.locator('[data-fin-pair]')).toBeVisible();
+  await ctx.close();
+});
+
+test('この端末を外す in the home-screen app (its own storage): the key goes too', async ({ browser }) => {
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  await record.pair(ctx, 'A');
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  await press(page.locator('[data-fin-settings]'));
+  await press(page.locator('[data-fin-unpair]'));
+  await press(page.locator('[data-confirm-yes]'));
+  await expect(page.locator('[data-fin-pair]')).toBeVisible();
+  expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.moneyOff')])).toEqual([null, null, null]);
   await ctx.close();
 });
 
@@ -126,5 +146,28 @@ test("設定's pairing code goes after its 5 minutes: 期限切れ, and another 
   await press(page.locator('[data-fin-mint]'));
   await expect(page.locator('[data-fin-code]')).toBeVisible();
   await expect(page.locator('[data-fin-code-expired]')).toHaveCount(0);
+  await ctx.close();
+});
+
+test("a launch on lie-fi is お金's cached shell at once, with its copy (never the network's 3 s first)", { tag: '@chromium' }, async ({ browser }) => {
+  // (Chromium only: WebKit's Playwright build neither routes a worker's fetches nor takes it offline, as sw-liefi.spec)
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, serviceWorkers: 'allow' });
+  await record.pair(ctx, 'A');
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20_000 });
+  // lie-fi: the page the worker asks for answered 5 s late (serve-build `?e2eSlow=`), the relay hung
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route(/relay|\/api/, async (route) => (await gate, await route.abort('timedout').catch(() => {})));
+  const t0 = Date.now();
+  const again = await page.goto('money/?e2eSlow=5000', { waitUntil: 'commit' });
+  expect(again?.fromServiceWorker()).toBe(true);
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  // well under the 3 s the network-first navigation waited (NET_FALLBACK_MS) before the cached shell
+  expect(Date.now() - t0).toBeLessThan(2_500);
+  release();
   await ctx.close();
 });

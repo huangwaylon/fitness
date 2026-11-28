@@ -34,10 +34,10 @@ describe('a phone’s money writes', () => {
   });
   it('a recurring cost’s name likewise', () => {
     const src = fakeSource();
-    const tpl: FinTemplate = { id: 't1', desc: '家賃  （本町）', cat: '住居', payer: 'B', amt: 120000, ps: null, months: [], day: 31, from: '2026-01', to: null };
+    const tpl: FinTemplate = { id: 't1', desc: '家賃  （サンプル）', cat: '住居', payer: 'B', amt: 120000, ps: null, months: [], day: 31, from: '2026-01', to: null };
     saveTemplate(src, tpl, 'fin.toast.added');
     const { ledger } = finFold([], src.sent.map((s, i) => ({ id: `q${i}`, ...s })));
     expect(ledger.bad).toBe(0);
-    expect(ledger.templates.map((x) => x.desc)).toEqual(['家賃 （本町）']);
+    expect(ledger.templates.map((x) => x.desc)).toEqual(['家賃 （サンプル）']);
   });
 });

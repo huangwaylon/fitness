@@ -101,6 +101,13 @@ export function clearQueue(): void {
   remove(localKV(), LIVE.acked);
 }
 
+/** The queued and acked events `drop` says, gone (お金's この端末を外す: its own ops only, the island's other events kept
+ *  where the two share storage). */
+export function dropEvents(drop: (ev: QueuedEvent) => boolean): void {
+  if (queued().some(drop)) saveQueue(queued().filter((x) => !drop(x)));
+  if (ackedEvents().some(drop)) keepAcked(ackedEvents().filter((x) => !drop(x)));
+}
+
 /**
  * Events the server acked whose rows the snapshot cache doesn't have yet. Persisted next to the queue, so a cold
  * open paints everything the user did before any fetch: without it, a tap acked just before the app was closed

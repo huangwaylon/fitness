@@ -62,7 +62,10 @@ export const LIVE = {
   botsJobs: 'island.botsLast.jobs',
   /** `{ v, s, build, os, ring, pending, day }`: the phone's log (sync/log.ts): its events not yet sent, the batches the
    *  relay hasn't acked, today's count. Dropped first when storage is full. */
-  log: 'island.log'
+  log: 'island.log',
+  /** `1`: お金's /money page was let go here (この端末を外す in a browser tab, which shares this storage with the island:
+   *  components/finance/standalone.svelte.ts) — it asks for a code again, the island's key left as it was. */
+  moneyOff: 'island.moneyOff'
 } as const;
 
 export const DEMO = {

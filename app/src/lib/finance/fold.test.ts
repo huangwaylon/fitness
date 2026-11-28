@@ -25,6 +25,23 @@ describe('finFold', () => {
   it('the demo’s events are never "saving" (never sent)', () => {
     expect(finFold(rows, [{ id: 'q2', type: 'fin_e', data: ent('b') }], true).pending.size).toBe(0);
   });
+  it('the same money rows and money events: the very same answer (an island change elsewhere checks nothing again)', () => {
+    const q = { id: 'q2', type: 'fin_e', data: ent('b') };
+    const a = finFold(rows, [q]);
+    // another row elsewhere (a new array), another non-money event: the same objects back
+    const b = finFold([...rows, row('2026-11-03T00:00:00.000Z', 'tally', { date: '2026-11-03' })], [q, { id: 'q9', type: 'tally', data: {} }]);
+    expect(b).toBe(a);
+    expect(b.ledger).toBe(a.ledger);
+    // its ack, a new money row or op: a new answer, the queued op still over the record's
+    const acked = finFold(rows, [{ ...q, ackedAt: 1 }]);
+    expect(acked).not.toBe(a);
+    expect(acked.pending.size).toBe(0);
+    const more = finFold([...rows, row('2026-11-03T00:00:00.000Z', 'fin_e', ent('c'))], [q]);
+    expect([...more.ledger.all.keys()].sort()).toEqual(['a', 'b', 'c']);
+    // the record's own ledger isn't changed by the ops laid over it
+    expect([...finFold(rows, []).ledger.all.keys()]).toEqual(['a']);
+    expect(finFold(rows, []).ledger.all.get('a')?.amt).toBe(1000);
+  });
 });
 
 describe('mergeFinRows', () => {
