@@ -65,7 +65,7 @@
   <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-tpl-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
 {/snippet}
 
-<FinSheet title={editing ? t('fin.rec.editTitle') : t('fin.rec.addTitle')} name="money.template" {onclose} {footer} focusField={!editing}>
+<FinSheet title={editing ? t('fin.rec.editTitle') : t('fin.rec.addTitle')} name="money.template" {onclose} {footer} focusField={!editing} full>
   <form id="{uid}-f" class="stack" data-fin-tpl-form onsubmit={(e) => (e.preventDefault(), run(onsave))} novalidate>
     <div class="field">
       <label class="field__label" for="{uid}-n">{t('fin.rec.name')}</label>

@@ -27,6 +27,9 @@
   // opening shows it at once instead of building it again; a few at most (ui-state/keptSheets.ts: the least recently
   // opened let go, all of them when the page is hidden or on a lost WebGL context; `keep` false while closed lets it go
   // too). The sheet resets what each opening resets itself.
+  // `bare`: a paper sheet whose content draws its own frame (お金's sheets, the old shared-expense app's: its title bar,
+  // one scroller, its footer): no title bar or padding of the sheet's, the dialog a column its content fills; 'full':
+  // the whole screen, square corners (お金's forms and 定期の支出, as the old app's full panels).
   // `tunes`: its open and close tunes (panel-open / panel-close; mounted already open, on the first tap: that is an open too).
   // `timed`: its openings timed for the log (`perf.sheet`, ui-state/sheetTiming.ts), and the `sheet` of an error while
   // it's the topmost (a sheet of tabs: the shown one's, 健康 | ごはん; untimed, its name's first word when that's a log
@@ -88,12 +91,14 @@
     tunes?: boolean;
     /** A cream surface, as the cream room it opens from (the shop counter's confirm). */
     cream?: boolean;
+    /** The content draws its own frame (title bar, scroller, footer); 'full': the screen's height. */
+    bare?: boolean | 'full';
     /** A form with input not saved (a form that is the sheet itself; forms inside it register: guardForm). */
     dirty?: () => boolean;
   }
   /** `timed`: its openings timed for the log, by this name; `name`: its usage counter's id (default: `timed`): one at least. */
   type Props = Base & ({ name: string; timed?: LogSheet } | { name?: string; timed: LogSheet });
-  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, ondismiss, children, footer, confirm = false, focusField = false, keep = false, tunes = false, cream = false, timed, name, dirty }: Props = $props();
+  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, ondismiss, children, footer, confirm = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty }: Props = $props();
 
   /** The forms inside it (guardForm), and the close waiting on 破棄する while the question is up. */
   const forms = new Set<() => boolean>();
@@ -235,12 +240,12 @@
   }
 </script>
 
-<dialog bind:this={dlg} class={cls} class:cream class:toasting={hosts && !!toasts.current?.action} tabindex="-1" aria-label={label}
+<dialog bind:this={dlg} class={cls} class:cream class:bare={!!bare} class:whole={bare === 'full'} class:toasting={hosts && !!toasts.current?.action} tabindex="-1" aria-label={label}
   onclose={closed} oncancel={dismissed} onclick={backdrop} data-sfx="self" {@attach open && withKeyboardInset}>
   {#if open || kept}
     {#if hosts}<ToastHost />{/if}
     <div class="inner">
-      {#if variant === 'paper'}<div class="bar"><NavBar {title} onback={onback ? backUp : null} onclose={confirm ? null : () => guard(() => (open = false))} /></div>{/if}
+      {#if variant === 'paper' && !bare}<div class="bar"><NavBar {title} onback={onback ? backUp : null} onclose={confirm ? null : () => guard(() => (open = false))} /></div>{/if}
       {@render children()}
     </div>
     {#if ask}
@@ -309,6 +314,11 @@
     flex: 1; min-height: 0; display: flex; flex-direction: column;
     padding: var(--ui-top) calc(var(--side) + var(--safe-right)) 0 calc(var(--side) + var(--safe-left));
   }
+  /* bare: the content's own frame fills a column (its scroller inside); whole: the screen's height, square */
+  dialog.bare { overflow: hidden; }
+  dialog.bare[open] { display: flex; flex-direction: column; }
+  dialog.bare > .inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; }
+  dialog.bare.whole { height: var(--vh-fill); max-height: none; border-radius: 0; }
   /* A snackbar is up (Toast.svelte): the last row can scroll clear of it… */
   dialog.toasting > .inner { padding-bottom: calc(var(--safe-bottom) + 72px + var(--kb, 0px)); }
   /* …and a footer's buttons (買う！, 保存) rise above it instead of sitting under it (the bar: 44px, 12px over the bottom) */

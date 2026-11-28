@@ -30,7 +30,7 @@
   <button type="button" class="fbtn fbtn--primary fbtn--block" data-fin-tpl-add data-sfx="open" onclick={onadd}><FinIcon name="plus" />{t('fin.rec.add')}</button>
 {/snippet}
 
-<FinSheet title={t('fin.rec.title')} name="money.recurring" {onclose} {footer}>
+<FinSheet title={t('fin.rec.title')} name="money.recurring" {onclose} {footer} full>
   <div class="stack" data-fin-recur>
     <p class="field__hint"><Phrases text={t('fin.rec.hint', { month: monthLabel(month, thisMonth, i18n.locale) })} /></p>
     {#if rows.length}

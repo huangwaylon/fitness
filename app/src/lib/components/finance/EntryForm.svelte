@@ -66,7 +66,7 @@
   <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
 {/snippet}
 
-<FinSheet {title} name="money.form" {onclose} {footer} focusField={!editing}>
+<FinSheet {title} name="money.form" {onclose} {footer} focusField={!editing} full={!settlement}>
   <form id="{uid}-f" class="stack" data-fin-form={settlement ? 'settle' : 'expense'} onsubmit={submit} novalidate>
     <div class="field">
       <label class="field__label" for="{uid}-amt">{t('fin.form.amount')}</label>

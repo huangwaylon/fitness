@@ -2,7 +2,10 @@
    src/styles: tokens.css, base.css, primitives.css, app.css) ported as they were, its typography included (the owner,
    2026-11-28: "basically identical … only the theme should be unified"; "even fonts should stay the same"). Only the
    colours are fitness's: each of the old app's colour tokens maps to one of the app's (docs/finance.md "The phone"
-   table). The chrome stays the app's: the sheets' frame and title bar (ui/Sheet, NavBar's ✕). Every rule sits under
+   table). The sheets keep the old app's frame (FinSheet: the title on the left, a plain ✕, a footer over a hairline).
+   The spacing is fitness's (the owner, 2026-11-29: "margins, row style, padding to match that of the fitness app"):
+   the page's and sheet's sides (--side), the 48px title bar, cards at the dense radius (--r-row) and 12 / 14 padding,
+   rows 44–52px with the dashed stitch 12px in, section labels 4px in, 14px between blocks and fields. Every rule sits under
    `.fin`, and the four class names the app's theme.css already uses (btn, card, row, input/select) carry an `f`. */
 
 .fin {
@@ -96,11 +99,11 @@
 
 /* ---- surfaces ---- */
 .fin .fsurface,
-.fin .fcard { background-color: var(--f-surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-.fin .fcard { padding: var(--space-5); }
+.fin .fcard { background-color: var(--f-surface); border: 1px solid var(--line); border-radius: var(--r-row); }
+.fin .fcard { padding: 12px 14px; }
 .fin .eyebrow { margin: 0; color: var(--ink-3); font-size: var(--fs-label); font-weight: 500; line-height: var(--lh-tight); }
-.fin .stack { display: flex; flex-direction: column; gap: var(--space-4); }
-.fin .frow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fin .stack { display: flex; flex-direction: column; gap: 14px; }
+.fin .frow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; }
 .fin .push-end { margin-right: auto; }
 
 /* ---- buttons ---- */
@@ -129,7 +132,9 @@
 .fin .fbtn--sm { min-height: var(--tap-target-sm); padding: 0 var(--space-3); border-radius: var(--radius-sm); font-size: var(--fs-caption); }
 
 /* ---- form controls ---- */
-.fin .field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.fin .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* a field's words 4px in from its control's edge (the app's form labels) */
+.fin .field > :is(.field__label, .field__hint, .field__error, .settings__value) { padding-inline: 4px; }
 .fin .field__label { display: flex; align-items: baseline; gap: var(--space-2); color: var(--ink-2); font-size: var(--fs-label); font-weight: 500; line-height: var(--lh-tight); touch-action: manipulation; }
 .fin .field__hint { margin: 0; color: var(--ink-3); font-size: var(--fs-caption); font-weight: 400; line-height: var(--lh-prose); }
 .fin .field__label .field__hint { line-height: var(--lh-tight); }
@@ -162,10 +167,10 @@
 .fin .segmented__option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- pills ---- */
-.fin .fpill { display: inline-flex; align-items: center; max-width: 100%; padding: var(--space-1) var(--space-2); border-radius: var(--radius-full); font-size: var(--fs-caption); font-weight: 500; line-height: var(--lh-tight); overflow-wrap: anywhere; background-color: var(--sunken); color: var(--ink-2); }
+.fin .fpill { display: inline-flex; align-items: center; max-width: 100%; min-height: 32px; padding: 0 12px; border-radius: var(--radius-full); font-size: var(--fs-caption); font-weight: 500; line-height: var(--lh-tight); overflow-wrap: anywhere; background-color: var(--sunken); color: var(--ink-2); }
 
 /* ---- empty state ---- */
-.fin .empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-5); text-align: center; }
+.fin .empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: 32px 12px; text-align: center; }
 .fin .empty__icon { display: flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; padding: var(--space-3); background-color: var(--sunken); border-radius: var(--radius-full); color: var(--ink-3); }
 .fin .empty__title { font-size: var(--fs-lg); font-weight: 600; line-height: var(--lh-tight); }
 .fin .empty__text { margin: 0; max-width: min(34ch, 22em); color: var(--ink-3); font-size: var(--fs-label); line-height: var(--lh-prose); }
@@ -173,7 +178,7 @@
 /* ---- the balance band ---- */
 .fin .app__header {
   position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  min-height: var(--header-height); padding: calc(var(--space-2) + var(--fin-top, 0px)) var(--space-4) var(--space-2);
+  min-height: var(--header-height); padding: calc(var(--space-2) + var(--fin-top, 0px)) calc(var(--side) - 6px) var(--space-2) var(--side);
   background-color: var(--bg); border-bottom: 1px solid var(--line);
 }
 .fin .header-actions { display: flex; align-items: center; gap: var(--space-1); }
@@ -188,25 +193,26 @@
 .fin .balance__dot { flex: none; width: 0.375rem; height: 0.375rem; background-color: var(--accent); border-radius: var(--radius-full); }
 
 /* ---- layout (one column: the phone's) ---- */
-.fin .layout { display: grid; gap: var(--space-6); width: 100%; box-sizing: border-box; padding: var(--space-5) var(--space-4) calc(var(--space-7) + var(--safe-bottom)); }
+.fin .layout { display: grid; gap: 14px; width: 100%; box-sizing: border-box; padding: 14px var(--side) calc(24px + var(--safe-bottom)); }
 .fin .layout__aside,
-.fin .layout__main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.fin .layout__main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .fin .add-action { min-height: 3.5rem; border-radius: var(--radius-lg); font-size: var(--f-fs-body); }
-.fin .notice { margin: 0; padding: var(--space-3) var(--space-4); background-color: var(--sunken); border-left: 3px solid var(--danger); border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-caption); line-height: var(--lh-prose); }
+.fin .notice { margin: 0; padding: 10px 12px; background-color: var(--sunken); border-left: 3px solid var(--danger); border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-caption); line-height: var(--lh-prose); }
 
 /* ---- recurring costs (the sheet) ---- */
-.fin .recurring__row + .recurring__row { border-top: 1px solid var(--line); }
+.fin .recurring__row { position: relative; }
+.fin .recurring__row + .recurring__row::before { content: ''; position: absolute; top: 0; left: 4px; right: 4px; border-top: 1.5px dashed var(--stitch); pointer-events: none; }
 .fin .recurring__main {
-  display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); width: calc(100% + 2 * var(--space-2));
-  min-height: var(--tap-target); margin-inline-start: calc(var(--space-2) * -1); padding: var(--space-2); border-radius: var(--radius-sm); text-align: left;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%;
+  min-height: 52px; padding: 6px 4px; border-radius: var(--radius-sm); text-align: left;
 }
 .fin .recurring__name { color: var(--ink); font-size: var(--fs-label); font-weight: 500; line-height: var(--lh-tight); overflow-wrap: anywhere; }
 .fin .recurring__meta { color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-tight); overflow-wrap: anywhere; }
 
 /* ---- summary ---- */
-.fin .summary { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-5); }
+.fin .summary { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; }
 .fin .summary__total { margin: var(--space-1) 0 0; color: var(--ink); font-size: var(--fs-xl); font-weight: 600; line-height: var(--lh-tight); }
-.fin .summary__section { display: flex; flex-direction: column; gap: var(--space-3); }
+.fin .summary__section { display: flex; flex-direction: column; gap: 10px; }
 .fin .summary__heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .fin .summary__heading .fbtn { margin-block: calc((var(--fs-label) * var(--lh-tight) - var(--tap-target-sm)) / 2); }
 .fin .summary__meter { display: flex; gap: 2px; height: 0.5rem; background-color: var(--sunken); border-radius: var(--radius-full); overflow: hidden; }
@@ -240,10 +246,10 @@
 .fin .month-nav__label { font-size: var(--fs-lg); font-weight: 600; line-height: var(--lh-tight); }
 
 /* ---- entry list ---- */
-.fin .entry-section { display: flex; flex-direction: column; gap: var(--space-2); }
-.fin .entry-section + .entry-section { margin-top: var(--space-5); }
+.fin .entry-section { display: flex; flex-direction: column; gap: 6px; }
+.fin .entry-section + .entry-section { margin-top: 14px; }
 .fin .entry-section__label {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-inline: calc(var(--space-5) + 1px);
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-inline: 4px;
   color: var(--ink-2); font-size: var(--fs-label); font-weight: 500; line-height: var(--lh-tight);
 }
 .fin .entry-section__total { color: var(--ink-3); font-size: var(--fs-caption); font-weight: 400; }
@@ -251,19 +257,19 @@
 .fin .entry-section__title svg { align-self: center; }
 .fin .entry {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  min-height: 52px; padding: 4px 4px 4px 12px;
   transition: background-color var(--transition-fast), opacity var(--transition-fast);
 }
-.fin .entry:not(:first-child)::before { content: ''; position: absolute; top: 0; left: var(--space-5); right: 0; height: 1px; background-color: var(--line); }
+.fin .entry:not(:first-child)::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1.5px dashed var(--stitch); pointer-events: none; }
 .fin .entry--settlement { background-color: var(--accent-wash); }
-.fin .entry:first-child { border-start-start-radius: var(--radius-lg); border-start-end-radius: var(--radius-lg); }
-.fin .entry:last-child { border-end-start-radius: var(--radius-lg); border-end-end-radius: var(--radius-lg); }
+.fin .entry:first-child { border-start-start-radius: var(--r-row); border-start-end-radius: var(--r-row); }
+.fin .entry:last-child { border-end-start-radius: var(--r-row); border-end-end-radius: var(--r-row); }
 .fin .entry--pending .entry__amount { color: var(--ink-3); }
 .fin .entry--unpaid::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; border-inline-start: 2px dashed var(--line-input); }
-.fin .entry--unpaid:first-child::after { inset-block-start: var(--radius-lg); }
-.fin .entry--unpaid:last-child::after { inset-block-end: var(--radius-lg); }
+.fin .entry--unpaid:first-child::after { inset-block-start: var(--r-row); }
+.fin .entry--unpaid:last-child::after { inset-block-end: var(--r-row); }
 .fin .entry--unpaid .entry__amount { color: var(--ink-3); font-weight: 500; }
-.fin .entry__main { display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); min-width: 0; min-height: var(--tap-target); padding: var(--space-1) 0; text-align: left; }
+.fin .entry__main { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: var(--tap-target); padding: 2px 0; text-align: left; }
 .fin button.entry__main,
 .fin .recurring__main { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 @media (hover: hover) {
@@ -292,15 +298,15 @@
 .fin .entry__record { color: var(--accent); }
 
 /* ---- deleted entries ---- */
-.fin .deleted { margin-top: var(--space-6); }
+.fin .deleted { margin-top: 14px; }
 .fin .deleted__summary {
-  display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-target); color: var(--ink-2); font-size: var(--fs-label);
+  display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-target); padding-inline: 4px; color: var(--ink-2); font-size: var(--fs-label);
   font-weight: 500; line-height: var(--lh-tight); cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; list-style: none;
 }
 .fin .deleted__summary::-webkit-details-marker { display: none; }
 .fin .deleted__chevron { display: inline-flex; color: var(--ink-3); transition: transform var(--transition-fast); }
 .fin .deleted[open] .deleted__chevron { transform: rotate(90deg); }
-.fin .deleted .field__hint { margin-bottom: var(--space-3); }
+.fin .deleted .field__hint { margin-bottom: var(--space-3); padding-inline: 4px; }
 
 /* ---- amount field ---- */
 .fin .amount-input { position: relative; min-width: 0; }
@@ -312,7 +318,7 @@
 .fin .input--amount::placeholder { font-weight: 400; }
 
 /* ---- split control ---- */
-.fin .split-control { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); background-color: var(--sunken); border-radius: var(--radius-md); }
+.fin .split-control { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; background-color: var(--sunken); border-radius: var(--r-row); }
 .fin .split-control .field__hint { color: var(--ink-2); }
 .fin .split-control__presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .fin .split-control__presets .fbtn { min-width: 0; padding: var(--space-1); overflow-wrap: anywhere; }
@@ -327,7 +333,4 @@
 .fin .home-steps { margin: 0; padding-left: 1.4em; list-style: decimal; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-prose); }
 .fin .home-link { overflow-wrap: anywhere; color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-tight); -webkit-user-select: text; user-select: text; }
 .fin .home-code { color: var(--ink); font-size: var(--fs-xl); font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
-
-/* ---- a sheet's body and footer inside the app's frame (ui/Sheet: its paper, its title bar and ✕) ---- */
-.fin .sheet-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); width: 100%; }
-.fin .sheet-foot > .fbtn--icon:first-child { margin-inline-start: calc(-1 * var(--space-3)); }
+.fin :is(.stack, .fsheet__body) > :is(.field__hint, .confirm__text) { padding-inline: 4px; }

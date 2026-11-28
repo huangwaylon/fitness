@@ -135,7 +135,7 @@ page; the nightly check reads the money's rows twice.
 Two ways in, one screen (`components/finance/MoneyView.svelte`): the old shared-expense app's (sharedfinances
 `LedgerScreen` and its sheets) screen for screen, its layout, wording (`i18n/money.ja.json`, from its `ja.js`),
 typography (its system font stack, sizes, weights and line heights) and glyphs (`FinIcon.svelte`, its `icons.jsx`),
-in fitness's colours and chrome (the sheets' frame, the island's ✕), fonts included. Its stylesheet is `components/finance/fin.css`, the old
+in fitness's colours, spacing and chrome (the island's ✕), fonts included. Its stylesheet is `components/finance/fin.css`, the old
 app's four ported under `.fin`.
 - **The band** (sticky): the all-time balance from the viewer's side (「うめに払う分」 / 「うめからもらう分」, or
   精算ずみ; the heading's `aria-label` the whole sentence), ↻ (`MoneySource.refresh`), ⚙, and in the island the
@@ -171,8 +171,9 @@ app's four ported under `.fin`.
 | `--accent-wash` (settlement row, the meter's other) | `--c-leaf` 16 % on `--c-card` |
 | `--danger` | `--c-coral` fill, `--c-coral-text` line and text |
 | `--series-1…6` | `--person-a`, `--person-b`, `--c-leaf-edge`, `--c-grape`, `--c-coral-text`, `--c-slate` |
-| the sheet's panel, title and ✕ | ui/Sheet (paper), NavBar, NavButton |
-| fonts, sizes, weights, radii, spacing | the old app's own (unchanged) |
+| the sheet's frame | the old app's (`FinSheet`: the title left, a plain ✕, the footer over a hairline; the forms and 定期の支出 full screen) on ui/Sheet's paper (`bare`) |
+| spacing: sides, title bar, cards, rows, gaps | fitness's (the owner, 2026-11-29): `--side`, the 48px title bar, `--r-row` cards padded 12 / 14, rows 44–52 with the dashed stitch 12px in, labels 4px in, 14px between blocks and fields, pills 32px |
+| fonts, sizes, weights, controls | the old app's own (unchanged) |
 
 ### In the island
 A member's menu tile お金 (ほか: 結婚式 · ボット · お金; the guest never sees お金: `ui-state/menuGrid.ts`). The sheet
