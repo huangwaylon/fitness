@@ -252,18 +252,24 @@ export class StoreCore {
     return { ok: true, ...r, counts: this.dumper.counts() };
   }
 
+  /** Whose a body's `key` is: a person's key (auth.ts roleOfKey), or a paired device's token while it is paired
+   *  (device.ts: the members' only), else null. */
+  whoOf(key: unknown): Who | null {
+    return roleOfKey(key, this.io.keys) ?? this.fin.dev.owner(key);
+  }
+
   private route(body: unknown, bytes: number): Reply {
     if (!isRec(body)) return fail('bad_request');
     if (body.action === 'health' && body.key === undefined) return { ok: true, build: this.io.build ?? 'dev' };
     // a pairing code redeemed by a device that has no key yet (finance.ts redeem: its own rate, its own refusals)
     if (body.action === 'pairredeem') return this.fin.redeem(body);
-    const me = roleOfKey(body.key, this.io.keys);
+    const me = this.whoOf(body.key);
     if (!me) return fail('unauthorized');
     if (!this.underRateLimit(me, body.action === 'snapshot' && body.page !== undefined && body.after !== undefined)) return fail('busy');
     // the guest (docs/backend.md#the-guest): no Health data in, no audit to read (the uploads hold the members' bodies)
     if (me === 'G' && (body.action === 'ingest' || body.action === 'uploads')) return fail('forbidden');
     // the shared money is the members' (contract/guest.ts membersOnly): no pairing code for the guest, no money's snapshot
-    if (me === 'G' && (body.action === 'paircode' || body.action === 'finlog' || (body.action === 'snapshot' && body.kinds !== undefined))) return fail('forbidden');
+    if (me === 'G' && (body.action === 'paircode' || body.action === 'finlog' || body.action === 'devices' || body.action === 'devrevoke' || (body.action === 'snapshot' && body.kinds !== undefined))) return fail('forbidden');
     if (isShareAction(body.action)) return this.shareAct(me, body.action, body);
     switch (body.action) {
       case 'ingest': return this.ingest(me as PersonId, body, bytes);
@@ -274,6 +280,8 @@ export class StoreCore {
       case 'whoami': return { ok: true, me, build: this.io.build ?? 'dev' };
       case 'paircode': return this.fin.mint(me as PersonId);
       case 'finlog': return this.fin.history(body);
+      case 'devices': return this.fin.dev.list(body.key);
+      case 'devrevoke': return this.fin.dev.revoke(body.key, body);
       default: return fail('bad_request');
     }
   }

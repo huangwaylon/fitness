@@ -9,6 +9,7 @@ import { post, relayUrl, type ApiError } from '#lib/sync/transport.ts';
 import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
 import { eventsOf, inverseOf, type Batch } from './batches.ts';
+import { deviceLabel, isDeviceToken, revokeDevice } from '../devices.ts';
 import { deskKey, forgetDevice, keepForSession, sessionOnly } from './deskParts.ts';
 
 type Data = Record<string, unknown>;
@@ -163,7 +164,7 @@ export class DeskStore {
   async pair(code: string, session: boolean): Promise<string | null> {
     let r: { ok?: boolean; me?: Who; key?: string; error?: string };
     try {
-      const res = await fetch(relayUrl('/api'), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code: code.trim().toUpperCase() }) });
+      const res = await fetch(relayUrl('/api'), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code: code.trim().toUpperCase(), label: deviceLabel(navigator.userAgent, 'お金の管理') }) });
       r = await res.json();
     } catch {
       return 'offline';
@@ -184,8 +185,10 @@ export class DeskStore {
     this.sessionOnly = sessionOnly(localKV(), sessionKV());
   }
 
-  /** 忘れる: the key off this device, the money off the page. */
+  /** 忘れる: a device token removed on the relay (not waited for), the key off this device, the money off the page. */
   forget(): void {
+    const key = this.key();
+    if (isDeviceToken(key)) void revokeDevice(undefined, key as string);
     forgetDevice(localKV(), sessionKV());
     this.#slots = new Map();
     this.undoStack = [];

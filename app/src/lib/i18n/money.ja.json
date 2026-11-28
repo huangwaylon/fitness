@@ -69,6 +69,14 @@
   "fin.unpair": "この端末を外す",
   "fin.unpairAsk": "この端末のお金のデータを消すよ",
   "fin.unpairVerb": "外す",
+  "fin.dev.title": "つないだ端末",
+  "fin.dev.none": "コードでつないだ端末はまだないよ",
+  "fin.dev.meta": "{who} · {made}に登録 · {seen}に使った",
+  "fin.dev.self": "この端末",
+  "fin.dev.revoke": "外す",
+  "fin.dev.yes": "外す",
+  "fin.dev.no": "やめる",
+  "fin.dev.fail": "今は読めないよ",
   "fin.offline": "オフライン：あとで送るよ",
   "fin.chart.rest": "その他"
 }

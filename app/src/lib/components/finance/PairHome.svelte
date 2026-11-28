@@ -1,10 +1,12 @@
 <script lang="ts">
   // ホームに追加 (お金's sheet, docs/finance.md "The /money app"): how お金 becomes an app of its own on the home screen —
   // three Safari steps, its link (to copy), and a one-time code (the relay's `paircode`: 8 letters, 5 minutes, once,
-  // this member's) to type into the new app, which redeems it for this member's key (the old paste of the key stays
-  // its fallback). A paper sheet over the money's.
+  // this member's) to type into the new app, which redeems it for a device token of this member's (the key's paste stays
+  // its fallback), then つないだ端末 (DeviceList: each code-paired device, 外す to remove one). A paper sheet over the
+  // money's.
   import Phrases from '../ui/Phrases.svelte';
   import Sheet from '../ui/Sheet.svelte';
+  import DeviceList from './DeviceList.svelte';
   import { resolve } from '$app/paths';
   import { post } from '#lib/sync/transport.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
@@ -52,6 +54,7 @@
       <button type="button" class="btn" data-fin-mint disabled={busy} data-sfx="confirm" onclick={mint}>{t('fin.home.mint')}</button>
       {#if failed}<p class="err" role="alert" data-fin-mint-fail><Phrases text={t('fin.home.fail')} /></p>{/if}
     {/if}
+    <DeviceList />
   </div>
 </Sheet>
 

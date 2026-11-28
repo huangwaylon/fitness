@@ -68,10 +68,11 @@ relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look`
 | `events` | `events: [{id, type, data, group?}]` (≤ `EVENTS_MAX`, group ≤ `GROUP_MAX`) | `{ok, results, wallets?, ledgers?, field?}` |
 | `snapshot` | `since?`, `fseq?`, `page?` (≤ `SNAPSHOT_PAGE_MAX`), `after?` | `{ok, me, now, rev, rows, next?, wallets?, ledgers?, field?}` |
 | `uploads` / `whoami` / `health` | (`health`: no key) | last 20 audit rows / `{me, build}` / `{build}` |
-| `paircode` / `pairredeem` / `finlog` | the money's ([finance](finance.md#api)); `snapshot` `kinds: 'fin'` its rows alone | |
+| `paircode` / `pairredeem` / `finlog` / `devices` / `devrevoke` | the money's ([finance](finance.md#api)); `snapshot` `kinds: 'fin'` its rows alone | |
 
 <a id="groups"></a>A **group** (the shop's 全部, a room's change) commits all or none (`detail: 'group'`). **Keys:**
-`KEY_A`, `KEY_B`, `KEY_C` (guest `G`), constant-time; `storeRoute.ts keyGate` refuses keyless calls before the object.
+`KEY_A`, `KEY_B`, `KEY_C` (guest `G`), constant-time, or a members' paired-device token on `/api` only
+([finance](finance.md#paired-devices)); `storeRoute.ts keyGate` refuses keyless calls before the object.
 **Rate:** `RATE_PER_MINUTE` (120) a key, then `busy`; snapshot pages `PAGES_PER_MINUTE`. <a id="revision"></a>
 **Revision:** `rev`, the epoch (`e1`, …), changes on a restore or `record.ts rev`; a new `rev` or `me` drops the
 client's cache (never the queue).

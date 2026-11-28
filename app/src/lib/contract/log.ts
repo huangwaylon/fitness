@@ -14,7 +14,7 @@ export const LOG_V = 1;
 export type LogLevel = 0 | 1 | 2 | 3;
 
 /** The record's API actions (relay/src/store.ts route), and `other`. @public (relay/src/reqMeta.ts) */
-export const LOG_ACTIONS = ['health', 'ingest', 'event', 'events', 'snapshot', 'uploads', 'whoami', 'share_list', 'share_make', 'share_set', 'share_visits', 'paircode', 'pairredeem', 'finlog', 'other'] as const;
+export const LOG_ACTIONS = ['health', 'ingest', 'event', 'events', 'snapshot', 'uploads', 'whoami', 'share_list', 'share_make', 'share_set', 'share_visits', 'paircode', 'pairredeem', 'finlog', 'devices', 'devrevoke', 'other'] as const;
 /** A request's outcome: `ok`, the record's error codes, the phone's own (`offline`, `http`, `json`), `none` (no answer). @public (relay/src/reqMeta.ts) */
 export const LOG_STATUS = ['ok', 'unauthorized', 'forbidden', 'bad_request', 'too_large', 'busy', 'unavailable', 'offline', 'http', 'json', 'none'] as const;
 /** The app's routes (their first segment). */
@@ -327,10 +327,11 @@ export const LOG_EVENTS = {
   // the shared money (relay/src/finance.ts; docs/finance.md), counts only, never an amount, a description or a
   // category: the nightly check (n live entries, drift: the slots' balance or live count not the log's replay; error
   // when it drifts), the admin's import (rows added, duplicates, refused; dry: counted only), a pairing code minted or
-  // redeemed (why: the refusal's)
+  // redeemed (why: the refusal's; devices: the member has the most paired), a paired device revoked (self: by itself)
   "fin.check": { src: 'r', f: { n: 'n', drift: 'b', logN: 'n', ms: 'n' } },
   "fin.import": { src: 'r', f: { dry: 'b', added: 'n', dup: 'n', bad: 'n', ms: 'n' } },
-  "fin.pair": { src: 'r', f: { op: ['mint', 'redeem'], ok: 'b', why: ['code', 'busy', 'many'] } },
+  "fin.pair": { src: 'r', f: { op: ['mint', 'redeem'], ok: 'b', why: ['code', 'busy', 'many', 'devices'] } },
+  "fin.dev": { src: 'r', f: { op: ['revoke'], ok: 'b', self: 'b' } },
   // やること's reminders and the phones' subscriptions (relay/src/pusher.ts): a push's outcome, a subscription kept,
   // forgotten or dropped (its push service's 404/410), a reminder missed by more than 10 min; `ep` 6 hex of the
   // endpoint's SHA-256, never the endpoint or the item's text
