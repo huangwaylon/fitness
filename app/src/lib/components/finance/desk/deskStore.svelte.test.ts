@@ -165,7 +165,7 @@ describe('お金の管理 (desk): a batch sent', () => {
     relay(() => [row(e('a'))], () => ({ ok: true, results: [{ ok: false, error: 'unavailable' }] }));
     const s = await signedIn();
     await s.load();
-    expect((await s.send(edit(e('a'), e('a', { amt: 2 })))).refused).toBe(false);
+    expect(await s.send(edit(e('a'), e('a', { amt: 2 })))).toMatchObject({ ok: false, refused: false });
     expect(s.unsent).toHaveLength(1);
     expect(s.current('fin_e', 'a')?.amt).toBe(2);
   });

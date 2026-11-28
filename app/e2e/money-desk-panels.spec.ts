@@ -1,0 +1,190 @@
+// お金の管理's other tabs and the key (docs/finance.md "The desktop"): 定期 (every template field, the 12-month grid,
+// a due month recorded with a click, 停止), 設定 (categories, each person's default share, note presets; forward only:
+// no past row rewritten, a new entry takes the new default), and the key on a shared computer (このセッションだけ,
+// 忘れる, a pairing code, a browser holding another person's key replaced only on a confirm). On a record of its own
+// (e2e/record.ts).
+import { expect, test } from './fixtures.ts';
+import { newRecord } from './record.ts';
+import { KEY_OF } from './relay.ts';
+import { cell, DESK, openDesk, SEEDED, seeded, shot, table } from './moneyDesk.ts';
+
+test.use(DESK);
+
+test('定期: the month grid shows what is recorded, a click records a due month; the editor: every field, then 停止', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  await page.locator('[data-tab="recur"]').click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('recur');
+  const rent = page.locator('[data-grid-row="rent"]');
+  await expect(rent.locator('[data-cell="2026-08"]')).toHaveAttribute('data-state', 'off');
+  await expect(rent.locator('[data-cell="2026-11"]')).toHaveAttribute('data-state', 'due');
+  await rent.locator('[data-cell="2026-11"] button').click();
+  await expect(rent.locator('[data-cell="2026-11"]')).toHaveAttribute('data-state', 'rec');
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'rent#2026-11').map((s) => [s.data.amt, s.data.ps, s.ok])).toEqual([[90000, 5000, true]]);
+  await expect(rent.locator('[data-cell="2026-11"] button')).toHaveCount(0);
+  await shot(page, 'desk-recur');
+
+  // a new one: うめ pays, the amount varies, ウェイ's part 30 %, April and October, the 31st, from April
+  await page.locator('[data-recur-new]').click();
+  await expect(page.locator('[data-recur-form="new"]')).toBeVisible();
+  const save = page.locator('[data-r-save]');
+  await expect(save).toBeDisabled(); // (no name)
+  await page.locator('[data-r-desc]').fill('保険');
+  await page.getByRole('combobox', { name: 'カテゴリー' }).selectOption('Other');
+  await page.getByRole('combobox', { name: '支払った人' }).selectOption('B');
+  await page.locator('[data-r-share]').fill('30');
+  for (const m of ['4月', '10月']) await page.getByRole('button', { name: m, exact: true }).click();
+  await page.locator('[data-r-day]').fill('32');
+  await expect(save).toBeDisabled();
+  await page.locator('[data-r-day]').fill('31');
+  await page.locator('[data-r-from]').fill('2026-4');
+  await expect(save).toBeDisabled();
+  await page.locator('[data-r-from]').fill('2026-04');
+  await save.click();
+  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t').map((s) => [s.data.desc, s.ok])).toEqual([['保険', true]]);
+  const made = rec.sent.find((s) => s.type === 'fin_t')!.data;
+  expect(made).toMatchObject({ desc: '保険', cat: 'Other', payer: 'B', amt: null, ps: 7000, months: [4, 10], day: 31, from: '2026-04', to: null });
+  // its grid: April and October due (no click to record: the amount varies), the rest not scheduled
+  const ins = page.locator(`[data-grid-row="${made.id}"]`);
+  await expect(ins.locator('[data-cell="2026-10"]')).toHaveAttribute('data-state', 'due');
+  await expect(ins.locator('[data-cell="2026-10"] button')).toHaveCount(0);
+  await expect(ins.locator('[data-cell="2026-04"]')).toHaveAttribute('data-state', 'due');
+  await expect(ins.locator('[data-cell="2026-05"]')).toHaveAttribute('data-state', 'off');
+  await expect(page.locator(`[data-recur-item="${made.id}"]`)).toContainText('金額は変動');
+
+  // 家賃 opened: its fields; 停止 ends it this month
+  await page.locator('[data-recur-item="rent"]').click();
+  await expect(page.locator('[data-recur-form="rent"]')).toBeVisible();
+  await expect(page.locator('[data-r-amt]')).toHaveValue('90000');
+  await expect(page.locator('[data-r-day]')).toHaveValue('27');
+  await expect(page.locator('[data-r-share]')).toHaveValue('');
+  await page.getByRole('button', { name: 'この支出を停止' }).click();
+  await expect(page.locator('[data-r-to]')).toHaveValue('2026-11');
+  await save.click();
+  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t' && s.data.id === 'rent').map((s) => [s.data.to, s.data.amt, s.ok])).toEqual([['2026-11', 90000, true]]);
+  await expect(page.locator('[data-recur-item="rent"]')).toContainText('2026-11まで');
+});
+
+test('設定: categories, default shares and note presets saved as one; forward only: past rows kept, a new entry takes the new default', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  await page.locator('[data-tab="cfg"]').click();
+  const cfg = page.locator('[data-desk-config]');
+  await expect(cfg.locator('.cats li')).toHaveCount(6);
+  const save = page.locator('[data-cfg-save]');
+  await expect(save).toBeDisabled(); // (nothing changed)
+  // a new category; a duplicate and a blank add nothing; one removed, one moved up
+  for (const c of ['ペット', 'Rent', '   ']) {
+    await page.locator('[data-cfg-cat]').fill(c);
+    await page.locator('[data-cfg-cat]').press('Enter');
+  }
+  await page.getByRole('button', { name: 'Travelを削除' }).click();
+  await page.getByRole('button', { name: 'Otherを上へ' }).click();
+  await expect(cfg.locator('.cats li > span')).toHaveText(['Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット']);
+  // ウェイ keeps 60 % of what ウェイ pays; a share over 100 can't be saved
+  await page.locator('[data-cfg-a]').fill('101');
+  await expect(save).toBeDisabled();
+  await page.locator('[data-cfg-a]').fill('60');
+  // a preset added (its duplicate not), one removed
+  const note = page.getByPlaceholder('新しいメモ');
+  for (const n of ['カフェ', 'ランチ']) {
+    await note.fill(n);
+    await note.press('Enter');
+  }
+  await page.getByRole('button', { name: 'コンビニを削除' }).click();
+  await save.click();
+  await expect.poll(() => rec.sent.map((s) => [s.type, s.ok])).toEqual([['fin_c', true]]);
+  expect(rec.sent[0].data).toEqual({ id: 'cfg', cats: ['Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット'], split: { A: 6000, B: 5000 }, notes: ['ランチ', 'カフェ'] });
+  await expect(save).toBeDisabled();
+
+  // no past row rewritten: a Travel entry keeps its category; Travel still a filter (an entry has it)
+  await page.locator('[data-tab="rec"]').click();
+  await expect(cell(page, 'e2e-33', 'cat')).toHaveText(seeded(33).cat);
+  await expect(page.locator('[data-f="cat"] option[value="Travel"]')).toHaveCount(1);
+  // a new expense: ウェイ's new default share; a full-width amount (a Japanese keyboard's) read as its digits
+  await page.locator('[data-desk-add]').click();
+  await expect(page.locator('[data-f-share]')).toHaveValue('60');
+  await expect(page.locator('[data-f-cat] option')).toHaveText(['未分類', 'Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット']);
+  await page.locator('[data-f-amt]').fill('￥１，２００');
+  await page.locator('[data-f-desc]').fill('ランチ');
+  await page.locator('[data-f-save]').click();
+  await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 1));
+  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e').map((s) => [s.data.amt, s.data.ps, s.data.payer, s.data.d, s.ok])).toEqual([[1200, 6000, 'A', '2026-11-04', true]]);
+  expect(rec.sent.filter((s) => s.type === 'fin_e')).toHaveLength(1);
+});
+
+test('このパソコン: このセッションだけ moves the key to the tab, back again; 忘れる asks, then leaves no key and the pairing', async ({ page, context }) => {
+  await openDesk(page, context);
+  const storage = () => page.evaluate(() => ({ key: localStorage.getItem('island.key'), me: localStorage.getItem('island.me'), tab: sessionStorage.getItem('island.money.sessionKey') }));
+  await page.locator('[data-desk-key]').click();
+  await page.locator('[data-desk-session]').check();
+  expect(await storage()).toMatchObject({ key: null, tab: KEY_OF.A });
+  await page.locator('[data-desk-session]').uncheck();
+  expect(await storage()).toMatchObject({ key: KEY_OF.A, tab: null });
+
+  // 忘れる: refused at the question, nothing goes; confirmed, all of it
+  page.once('dialog', (d) => void d.dismiss());
+  await page.locator('[data-desk-forget]').click();
+  await expect(table(page)).toBeVisible();
+  expect((await storage()).key).toBe(KEY_OF.A);
+  await expect(page.locator('[data-desk-forget]')).toBeVisible(); // (the menu still open)
+  page.once('dialog', (d) => void d.accept());
+  await page.locator('[data-desk-forget]').click();
+  await expect(page.locator('[data-desk-pair]')).toBeVisible();
+  await expect(table(page)).toHaveCount(0);
+  expect(await storage()).toEqual({ key: null, me: null, tab: null });
+});
+
+test('pairing with a code: このセッションだけ (the default) writes nothing to localStorage; a wrong code says so', async ({ page, context }) => {
+  const rec = newRecord();
+  rec.event('A', 'fin_e', { id: 'p1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'パン', cat: '' });
+  await rec.pair(context, 'A', { key: false });
+  await page.goto('money/');
+  const form = page.locator('[data-desk-pair]');
+  await expect(form).toBeVisible();
+  const go = form.getByRole('button', { name: 'つなぐ' });
+  await page.locator('[data-pair-code]').fill('ABCD-EF');
+  await expect(go).toBeDisabled();
+  await page.locator('[data-pair-code]').fill('ABCD-EFGH');
+  await go.click();
+  await expect(form.locator('.err')).toHaveText('コードが違うか、期限切れです');
+  await page.locator('[data-pair-code]').fill(rec.paircode('A').toLowerCase());
+  await go.click();
+  await expect(table(page)).toHaveAttribute('data-rows', '1');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('island.') && k !== 'island.log'))).toEqual([]);
+  expect(await page.evaluate(() => sessionStorage.getItem('island.money.sessionKey'))).toBe(KEY_OF.A);
+  await expect(page.locator('[data-desk]')).toHaveAttribute('data-me', 'A');
+});
+
+test('pairing on a browser holding another person’s island key: replaced only on a confirm; refused, the key is the tab’s alone', async ({ page, context }) => {
+  const rec = newRecord();
+  await rec.pair(context, 'A', { key: false });
+  // うめ's island signed in here once, with a key the record no longer takes
+  await context.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('island.key', 'stale-key');
+    localStorage.setItem('island.me', '"B"');
+    localStorage.setItem('island.queue', '[{"id":"unsent"}]');
+  });
+  await page.goto('money/');
+  await expect(page.locator('[data-desk-pair]')).toBeVisible();
+  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
+  const asked: string[] = [];
+  page.once('dialog', (d) => (asked.push(d.message()), void d.dismiss()));
+  await page.locator('[data-pair-code]').fill(rec.paircode('A'));
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  expect(asked).toEqual([expect.stringContaining('うめの鍵')]);
+  const kept = await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.queue'), sessionStorage.getItem('island.money.sessionKey')]);
+  expect(kept).toEqual(['stale-key', '"B"', '[{"id":"unsent"}]', KEY_OF.A]);
+
+  // confirmed (a fresh pairing): replaced, うめ's unsent island events dropped
+  await page.evaluate(() => sessionStorage.removeItem('island.money.sessionKey'));
+  await page.reload();
+  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
+  page.once('dialog', (d) => void d.accept());
+  await page.locator('[data-pair-code]').fill(rec.paircode('A'));
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  const replaced = await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.queue')]);
+  expect(replaced).toEqual([KEY_OF.A, '"A"', null]);
+});

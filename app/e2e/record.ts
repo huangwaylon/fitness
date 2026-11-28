@@ -100,6 +100,12 @@ export function newRecord() {
     event(who: Who, type: string, data: Record<string, unknown>) {
       return store.handle({ key: KEY_OF[who], action: 'event', id: `e2e${sent.length}-${++events}`, type, data }, 100);
     },
+    /** Many events straight to the record as ONE `events` group of `who`'s (≤ GROUP_MAX; one request against the
+     *  record's rate limit, where `event` a row is one each): the record's reply. */
+    events(who: Who, list: { type: string; data: Record<string, unknown> }[]) {
+      const group = `e2eg${++events}`;
+      return store.handle({ key: KEY_OF[who], action: 'events', events: list.map((e, i) => ({ id: `${group}-${i}`, group, ...e })) }, 100);
+    },
     /** A Shortcut's health body to the record as `who`'s (relay/src/parse.ts): the record's reply. */
     ingest(who: 'A' | 'B', body: Record<string, unknown>) {
       return store.handle({ key: KEY_OF[who], action: 'ingest', ...body }, 100);

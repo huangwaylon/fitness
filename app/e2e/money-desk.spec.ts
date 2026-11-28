@@ -1,107 +1,173 @@
-// お金の管理, the desk view of /money/ on a wide screen (components/finance/desk/, docs/finance.md "The desktop"), at
-// 1440×900 with a mouse, on a record of its own (e2e/record.ts: the relay's real code) seeded with made-up money: a cell
-// edited in place (Enter saves), a bulk change previewed (its count and balance change) then sent as one group and
-// undone with ⌘Z, a row's 履歴 from fin_log, the export's file contents, and the guest told 「メンバー専用」 with nothing
-// of the money asked for. Shots under SHOTS=<dir>.
+// お金の管理, the desk view of /money/ on a wide screen (docs/finance.md "The desktop"): the table. A cell edited in place
+// (Enter saves, Tab saves and moves on, Esc drops, a refused value keeps its editor), the filters and the sort in the
+// URL (a reload opens the same view), the keys ("/", Esc, the arrows, ⌘A), the words and the one yen sign, the
+// export's menu and its files (the rows in view; quotes, commas and would-be formulas kept as text), 精算's prefill,
+// and the guest told 「メンバー専用」 with nothing of the money asked for. The rules themselves: desk/*.test.ts.
+// Shots under SHOTS=<dir>.
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
-import { newRecord } from './record.ts';
-import type { Who } from './relay.ts';
+import { expect, test } from './fixtures.ts';
+import { balance, cell, DESK, editor, openDesk, row, SEEDED, seeded, shot, table, toast } from './moneyDesk.ts';
 
-const PAGE = 'money/';
-test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+test.use(DESK);
 
-const CATS = ['Groceries', 'Dining', 'Household', 'Travel', 'Rent', 'Other'];
-const DESCS = ['スーパー', 'カフェ', 'ドラッグストア', '電車', '家賃', '日用品', 'パン屋', '映画'];
-
-/** Made-up money: 36 entries over Sep–Nov 2026 (amounts and splits from the index, no randomness), a settlement and
- *  one deleted row, a template and the config. */
-function seed(rec: ReturnType<typeof newRecord>): void {
-  rec.event('A', 'fin_c', { id: 'cfg', cats: CATS, split: { A: 5000, B: 5000 }, notes: ['ランチ', 'コンビニ'] });
-  for (let i = 0; i < 36; i++) {
-    const m = 9 + Math.floor(i / 12), day = 1 + ((i * 7) % 28);
-    const r = rec.event(i % 3 ? 'A' : 'B', 'fin_e', {
-      id: `e2e-${String(i).padStart(2, '0')}`, k: 'x', d: `2026-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-      amt: 300 + ((i * 1370) % 9000), payer: i % 3 ? 'A' : 'B', ps: [5000, 6000, 7000][i % 3], desc: DESCS[i % DESCS.length], cat: CATS[i % CATS.length]
-    });
-    expect(r.ok).toBe(true);
-  }
-  rec.event('B', 'fin_e', { id: 'e2e-settle', k: 's', d: '2026-10-31', amt: 5000, payer: 'B', ps: 0, desc: '精算', cat: '' });
-  rec.event('A', 'fin_e', { id: 'e2e-gone', k: 'x', d: '2026-10-05', amt: 999, payer: 'A', ps: 5000, desc: '二重', cat: 'Other', del: Date.parse('2026-10-06T00:00:00Z') });
-  rec.event('A', 'fin_t', { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 90000, ps: null, months: [], day: 27, from: '2026-09', to: null });
-}
-
-async function open(page: Page, context: BrowserContext, who: Who = 'A') {
-  const rec = newRecord();
-  seed(rec);
-  await rec.pair(context, who);
-  await page.goto(PAGE);
-  // (the record's rows in: 37 shown, the deleted one hidden)
-  if (who !== 'G') await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '37');
-  return rec;
-}
-const row = (page: Page, id: string) => page.locator(`[data-desk-table] [data-id="${id}"]`);
-const cell = (page: Page, id: string, col: string) => row(page, id).locator(`[data-col="${col}"]`);
-async function shot(page: Page, name: string) {
-  if (!process.env.SHOTS) return;
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
-  await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png` });
-}
-
-test('a cell edited in place: Enter saves it to the record, Esc drops an edit, the totals follow', async ({ page, context }) => {
-  const rec = await open(page, context);
+test('a cell edited in place: Enter saves it to the record, Tab saves and opens the next, Esc drops an edit, the totals follow', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
-  await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '37'); // the deleted one hidden
   await shot(page, 'desk-table');
   const before = Number(await page.locator('[data-total-spend]').getAttribute('data-total-spend'));
 
   await cell(page, 'e2e-35', 'amt').dblclick();
-  const input = page.locator('[data-desk-edit]');
-  await input.fill('4500');
-  await input.press('Enter');
-  await expect(cell(page, 'e2e-35', 'amt')).toHaveText(/^[¥￥]4,500$/); // (the ICU's yen sign: WebKit's half-width)
+  await editor(page).fill('4500');
+  await editor(page).press('Enter');
+  await expect(cell(page, 'e2e-35', 'amt')).toHaveText('¥4,500');
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.data.id === 'e2e-35').map((s) => [s.data.amt, s.ok])).toEqual([[4500, true]]);
-  const was = 300 + ((35 * 1370) % 9000);
-  await expect(page.locator('[data-total-spend]')).toHaveAttribute('data-total-spend', String(before - was + 4500));
+  await expect(page.locator('[data-total-spend]')).toHaveAttribute('data-total-spend', String(before - seeded(35).amt + 4500));
+
+  // Tab: the memo saved, the category's select opened next; Enter saves it (a select, 未分類 among its options)
+  await cell(page, 'e2e-35', 'desc').dblclick();
+  await editor(page).fill('  夕飯  ');
+  await editor(page).press('Tab');
+  await expect(cell(page, 'e2e-35', 'cat').locator('select[data-desk-edit]')).toBeFocused();
+  await editor(page).selectOption({ label: '未分類' });
+  await editor(page).press('Enter');
+  await expect(editor(page)).toHaveCount(0);
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.desc, s.data.cat, s.ok]).slice(1)).toEqual([['夕飯', 'Other', true], ['夕飯', '', true]]);
+
+  // the payer's select; a full-width share (a Japanese keyboard's) read as its digits
+  await cell(page, 'e2e-35', 'payer').dblclick();
+  await editor(page).selectOption('B');
+  await editor(page).press('Enter');
+  await expect(cell(page, 'e2e-35', 'payer')).toHaveText('うめ');
+  await cell(page, 'e2e-35', 'ps').dblclick();
+  await editor(page).fill('２５');
+  await editor(page).press('Enter');
+  await expect(cell(page, 'e2e-35', 'ps')).toHaveText('25 : 75');
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.payer, s.data.ps, s.ok]).slice(3)).toEqual([['B', 7000, true], ['B', 7500, true]]);
 
   // Esc: nothing sent
+  const n = rec.sent.length;
   await cell(page, 'e2e-35', 'desc').dblclick();
-  await page.locator('[data-desk-edit]').fill('なし');
-  await page.locator('[data-desk-edit]').press('Escape');
-  await expect(cell(page, 'e2e-35', 'desc')).not.toContainText('なし');
-  expect(rec.sent.filter((s) => s.data.id === 'e2e-35')).toHaveLength(1);
+  await editor(page).fill('なし');
+  await editor(page).press('Escape');
+  await expect(cell(page, 'e2e-35', 'desc')).toHaveText('夕飯');
+  await expect(cell(page, 'e2e-35', 'desc')).toBeFocused();
+  expect(rec.sent.length).toBe(n);
 });
 
 test('a refused cell value keeps its editor: the text as typed, aria-invalid, the reason at the cell; Esc reverts', async ({ page, context }) => {
-  const rec = await open(page, context);
+  const rec = await openDesk(page, context);
   const amt = cell(page, 'e2e-35', 'amt');
   const was = await amt.textContent();
   await amt.dblclick();
-  const input = page.locator('[data-desk-edit]');
-  await input.fill('abc');
-  await input.press('Enter');
-  await expect(input).toHaveValue('abc');
-  await expect(input).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator('[data-desk-cell-error]')).toHaveText('金額は1円〜1億円で');
-  await expect(page.locator('[data-desk-toast]')).toHaveCount(0);
+  const input = editor(page);
+  for (const bad of ['abc', '0', '100000001']) {
+    await input.fill(bad);
+    await input.press('Enter');
+    await expect(input).toHaveValue(bad);
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('[data-desk-cell-error]')).toHaveText('金額は1円〜1億円で');
+  }
+  await expect(toast(page)).toHaveCount(0);
   await shot(page, 'desk-bad-edit');
-  // edited, the reason goes; a bad date the same
+  // edited, the reason goes; Esc puts the cell back
   await input.fill('12');
   await expect(page.locator('[data-desk-cell-error]')).toHaveCount(0);
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
   await input.press('Escape');
   await expect(amt).toHaveText(was!);
+  // a share over 100, a date emptied: their own reasons
+  await cell(page, 'e2e-35', 'ps').dblclick();
+  await editor(page).fill('101');
+  await editor(page).press('Enter');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('分担は0〜100で');
+  await editor(page).press('Escape');
   await cell(page, 'e2e-35', 'd').dblclick();
-  await page.locator('[data-desk-edit]').fill('');
-  await page.locator('[data-desk-edit]').press('Enter');
-  await expect(page.locator('[data-desk-edit]')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator('[data-desk-cell-error]')).toBeVisible();
-  await page.locator('[data-desk-edit]').press('Escape');
-  await expect(page.locator('[data-desk-edit]')).toHaveCount(0);
-  expect(rec.sent.filter((s) => s.data.id === 'e2e-35')).toHaveLength(0);
+  await editor(page).fill('');
+  await editor(page).press('Enter');
+  await expect(editor(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('日付は YYYY-MM-DD で');
+  await editor(page).press('Escape');
+  await expect(editor(page)).toHaveCount(0);
+  // a settlement's share isn't a cell to edit
+  await cell(page, 'e2e-settle', 'ps').dblclick();
+  await expect(editor(page)).toHaveCount(0);
+  expect(rec.sent).toEqual([]);
+});
+
+test('the filters and the sort: each narrows the table, all kept in the URL; a reload opens the same view', async ({ page, context }) => {
+  await openDesk(page, context, { query: '?payer=B&kind=x&from=2026-10&sort=amt.asc', rows: 8 });
+  // B's expenses from October: entries 12…35, every third; cheapest first
+  const want = [12, 15, 18, 21, 24, 27, 30, 33].map(seeded).sort((a, b) => a.amt - b.amt);
+  await expect.poll(() => table(page).locator('[data-id]').evaluateAll((els) => els.map((el) => el.getAttribute('data-id')))).toEqual(want.map((x) => x.id));
+  await expect(page.locator('[data-f="payer"]')).toHaveValue('B');
+  await expect(page.locator('[data-sort="amt"]').locator('..')).toHaveAttribute('aria-sort', 'ascending');
+  // the totals row: the view's spend
+  await expect(page.locator('[data-total-spend]')).toHaveAttribute('data-total-spend', String(want.reduce((s, x) => s + x.amt, 0)));
+
+  await page.locator('[data-f-clear]').click();
+  await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
+  await expect.poll(() => new URL(page.url()).search).toBe('?sort=amt.asc');
+  // 未分類: the settlement alone; a month range; the deleted shown too
+  await page.locator('[data-f="cat"]').selectOption({ label: '未分類' });
+  await expect(table(page)).toHaveAttribute('data-rows', '1');
+  await expect(row(page, 'e2e-settle')).toBeVisible();
+  await page.locator('[data-f="cat"]').selectOption({ label: 'すべて' });
+  await page.locator('[data-f="from"]').selectOption('2026-10');
+  await page.locator('[data-f="to"]').selectOption('2026-10');
+  await expect(table(page)).toHaveAttribute('data-rows', '13'); // 12 entries and the settlement
+  await page.locator('[data-f="del"]').check();
+  await expect(table(page)).toHaveAttribute('data-rows', '14');
+  await expect(row(page, 'e2e-gone')).toHaveClass(/gone/);
+  // the search: half-width katakana finds カフェ (Oct: entries 17 and the hidden none)
+  await page.locator('[data-f="q"]').fill('ｶﾌｪ');
+  await expect(table(page)).toHaveAttribute('data-rows', '1');
+  await expect(row(page, 'e2e-17')).toBeVisible();
+  // a column's title sorts by it, again the other way
+  await page.locator('[data-sort="desc"]').click();
+  await expect(page.locator('[data-sort="desc"]').locator('..')).toHaveAttribute('aria-sort', 'ascending');
+  await page.locator('[data-sort="desc"]').click();
+  await expect(page.locator('[data-sort="desc"]').locator('..')).toHaveAttribute('aria-sort', 'descending');
+  await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ from: '2026-10', to: '2026-10', q: 'ｶﾌｪ', del: '1', sort: 'desc.desc' });
+
+  await page.reload();
+  await expect(table(page)).toHaveAttribute('data-rows', '1');
+  await expect(page.locator('[data-f="q"]')).toHaveValue('ｶﾌｪ');
+  await expect(page.locator('[data-f="del"]')).toBeChecked();
+  await expect(page.locator('[data-f="to"]')).toHaveValue('2026-10');
+});
+
+test('the keys: "/" searches, Esc clears then leaves it; the arrows and Enter edit; ⌘A selects the view, Esc lets go', async ({ page, context }) => {
+  await openDesk(page, context);
+  await page.locator('body').press('/');
+  await expect(page.locator('[data-f="q"]')).toBeFocused();
+  await page.keyboard.type('映画');
+  await expect(table(page)).toHaveAttribute('data-rows', String([7, 15, 23, 31].length));
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-f="q"]')).toHaveValue('');
+  await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-f="q"]')).not.toBeFocused();
+
+  // a cell clicked, ↓ and → move the cursor, Enter edits there
+  const top = table(page).locator('[data-r="0"]'), next = table(page).locator('[data-r="1"]');
+  await top.locator('[data-col="d"]').click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await expect(next.locator('[data-col="desc"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(next.locator('[data-col="desc"] [data-desk-edit]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(next.locator('[data-col="desc"]')).toBeFocused();
+
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+  await expect(page.locator('[data-desk-bulk]')).toHaveAttribute('data-desk-bulk', String(SEEDED));
+  await expect(page.locator('[data-desk-all]')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-desk-bulk]')).toHaveCount(0);
 });
 
 test('書き出す’s menu closes on Esc, a click outside and when a dialog opens; 支出を追加 says why it can’t save, centred', async ({ page, context }) => {
-  await open(page, context);
+  await openDesk(page, context);
   const menu = page.locator('details.menu:has([data-desk-export])');
   await page.locator('[data-desk-export]').click();
   await expect(menu).toHaveAttribute('open', '');
@@ -111,6 +177,12 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   await page.locator('[data-desk-export]').click();
   await page.locator('[data-desk-filters]').click({ position: { x: 600, y: 4 } });
   await expect(menu).not.toHaveAttribute('open', '');
+  // このパソコン's the same
+  const key = page.locator('details.menu:has([data-desk-key])');
+  await page.locator('[data-desk-key]').click();
+  await expect(key).toHaveAttribute('open', '');
+  await page.keyboard.press('Escape');
+  await expect(key).not.toHaveAttribute('open', '');
   await page.locator('[data-desk-export]').click();
   await page.locator('[data-desk-add]').click();
   await expect(menu).not.toHaveAttribute('open', '');
@@ -135,7 +207,7 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
 });
 
 test('the desk’s words are the phone’s, and one yen sign throughout', async ({ page, context }) => {
-  await open(page, context);
+  await openDesk(page, context);
   await expect(page.locator('[data-sort="desc"]')).toHaveText('メモ');
   await expect(cell(page, 'e2e-35', 'amt')).toHaveText(/^¥[\d,]+$/);
   await expect(page.locator('[data-desk-totals] .bal')).toHaveText(/^[+−]?¥[\d,]+$/);
@@ -146,73 +218,43 @@ test('the desk’s words are the phone’s, and one yen sign throughout', async 
   await expect(page.locator('[data-desk-config] h2')).toHaveText(['カテゴリー', /^既定の分担/, 'よく使うメモ']);
 });
 
-test('a bulk change: previewed with its count and balance change, sent as one batch, undone with ⌘Z', async ({ page, context }) => {
-  const rec = await open(page, context);
-  await page.locator('[data-f="q"]').fill('カフェ'); // e2e-01, -09, -17, -25, -33
-  await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '5');
-  // (the URL written once the typing pauses: deskParts debounced)
-  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('カフェ');
-  await page.locator('[data-desk-all]').check();
-  await expect(page.locator('[data-desk-bulk]')).toHaveAttribute('data-desk-bulk', '5');
-  await page.locator('[data-bulk-payer]').selectOption('B');
-  await page.locator('[data-bulk-payer-go]').click();
-  const pv = page.locator('[data-desk-preview]');
-  await expect(pv).toHaveAttribute('data-count', '3'); // e2e-09 and -33 were B's already (i % 3 = 0)
-  expect(Number(await pv.getAttribute('data-delta'))).toBeLessThan(0);
-  await shot(page, 'desk-preview');
-  const balance = await page.locator('[data-desk-balance]').getAttribute('data-desk-balance');
-  await page.locator('[data-desk-bulk-yes]').click();
-  for (const id of ['e2e-01', 'e2e-09', 'e2e-17', 'e2e-25', 'e2e-33']) await expect(cell(page, id, 'payer')).toHaveText('うめ');
-  await expect.poll(() => rec.sent.filter((s) => s.data.payer === 'B' && s.ok).length).toBe(3);
-  await expect(page.locator('[data-desk-balance]')).not.toHaveAttribute('data-desk-balance', balance!);
-
-  await expect(page.locator('[data-desk-undo]')).toBeEnabled(); // (the record took it)
-  await expect(page.locator('dialog[open]')).toHaveCount(0);
-  await page.locator('body').press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
-  for (const id of ['e2e-01', 'e2e-17', 'e2e-25']) await expect(cell(page, id, 'payer')).toHaveText('ウェイ');
-  for (const id of ['e2e-09', 'e2e-33']) await expect(cell(page, id, 'payer')).toHaveText('うめ');
-  await expect(page.locator('[data-desk-balance]')).toHaveAttribute('data-desk-balance', balance!);
-  await expect.poll(() => rec.sent.filter((s) => s.ok).length).toBe(6);
-  await expect(page.locator('[data-desk-toast]')).toContainText('取り消した');
-});
-
-test('a delete asks for 「削除」 typed first; a row’s 履歴 lists who changed what', async ({ page, context }) => {
-  const rec = await open(page, context);
-  await row(page, 'e2e-30').locator('[data-desk-check]').click();
-  await page.locator('[data-bulk-del]').click();
-  const yes = page.locator('[data-desk-bulk-yes]');
-  await expect(yes).toBeDisabled();
-  await page.locator('[data-desk-word]').fill('削除');
-  await yes.click();
-  await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '36');
-  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-30' && typeof s.data.del === 'number').length).toBe(1);
-
-  await page.locator('[data-f="del"]').check();
-  await row(page, 'e2e-30').locator('[data-desk-history]').click();
-  const drawer = page.locator('[data-desk-drawer="e2e-30"]');
-  await expect(drawer.locator('[data-log-seq]')).toHaveCount(2);
-  await expect(drawer.locator('[data-log-seq]').first().locator('[data-log-field="del"]')).toContainText('有効');
-  await expect(drawer.locator('[data-log-seq]').first().locator('[data-log-field="del"]')).toContainText('削除');
-  await shot(page, 'desk-history');
-  await page.keyboard.press('Escape');
-  await expect(drawer).toHaveCount(0);
-});
-
-test('export: the CSV holds the rows in view, the XLSX is a workbook', async ({ page, context }) => {
-  await open(page, context);
-  await page.locator('[data-f="kind"]').selectOption('s');
-  await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '1');
+test('export: the CSV, the copy for Sheets and the XLSX hold the rows in view, quotes, commas and formulas kept as text', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void ((window as unknown as { tsv: string }).tsv = t) } });
+  });
+  await openDesk(page, context, { rows: SEEDED + 1, more: (rec) => void rec.event('A', 'fin_e', { id: 'e2e-odd', k: 'x', d: '2026-11-03', amt: 1200, payer: 'A', ps: 5000, desc: '＝1+1, "ok"', cat: 'Other' }) });
+  await page.locator('[data-f="q"]').fill('"ok"');
+  await expect(table(page)).toHaveAttribute('data-rows', '1');
+  const head = '日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID';
   await page.locator('[data-desk-export]').click();
+  await expect(page.locator('[data-export="csv"]')).toHaveText('CSV（1件）');
   const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('[data-export="csv"]').click()]);
   expect(csv.suggestedFilename()).toBe('okane-2026-11-04.csv');
-  const text = readFileSync((await csv.path())!, 'utf8');
-  expect(text.split('\r\n')).toEqual(['\ufeff日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID', expect.stringMatching(/^2026-10-31,精算,,うめ,100,0,5000,精算,,-?\d+,e2e-settle$/), '']);
+  const lines = readFileSync((await csv.path())!, 'utf8').split('\r\n');
+  expect(lines).toEqual([`﻿${head}`, expect.stringMatching(/^2026-11-03,"'＝1\+1, ""ok""",Other,ウェイ,50,50,1200,支出,,-?\d+,e2e-odd$/), '']);
 
   await page.locator('[data-desk-export]').click();
+  await page.locator('[data-export="tsv"]').click();
+  await expect(toast(page)).toContainText('1件をコピーしました');
+  const tsv = await page.evaluate(() => (window as unknown as { tsv: string }).tsv);
+  expect(tsv.split('\n')).toEqual([head.replaceAll(',', '\t'), expect.stringMatching(/^2026-11-03\t'＝1\+1, "ok"\tOther\tウェイ\t50\t50\t1200\t支出\t\t-?\d+\te2e-odd$/)]);
+
+  // a month range names the file; the settlements only
+  await page.locator('[data-f="q"]').fill('');
+  await page.locator('[data-f="kind"]').selectOption('s');
+  await page.locator('[data-f="from"]').selectOption('2026-10');
+  await expect(table(page)).toHaveAttribute('data-rows', '1');
+  await page.locator('[data-desk-export]').click();
   const [xlsx] = await Promise.all([page.waitForEvent('download'), page.locator('[data-export="xlsx"]').click()]);
+  expect(xlsx.suggestedFilename()).toBe('okane-2026-10_2026-11.xlsx');
   const bytes = readFileSync((await xlsx.path())!);
-  expect(bytes.subarray(0, 2).toString()).toBe('PK');
-  expect(bytes.toString('utf8')).toContain('e2e-settle');
+  expect(bytes.subarray(0, 4).toString('hex')).toBe('504b0304');
+  expect(bytes.readUInt32LE(bytes.length - 22)).toBe(0x06054b50);
+  expect(bytes.readUInt16LE(bytes.length - 12)).toBe(6); // the five parts and the sheet
+  const sheet = bytes.toString('utf8');
+  expect(sheet).toContain('<t xml:space="preserve">e2e-settle</t>');
+  expect(sheet).toContain('<row r="2">');
+  expect(sheet).not.toContain('<row r="3">');
 });
 
 test('the guest: 「メンバー専用」, the money never asked for', async ({ page, context }) => {
@@ -221,43 +263,27 @@ test('the guest: 「メンバー専用」, the money never asked for', async ({ 
     const body = r.postData() ?? '';
     if (/"kinds"\s*:\s*"fin"|"finlog"|"fin_/.test(body)) asked.push(body);
   });
-  const rec = await open(page, context, 'G');
+  const rec = await openDesk(page, context, { who: 'G' });
   await expect(page.locator('[data-desk-guest]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'メンバー専用' })).toBeVisible();
-  await expect(page.locator('[data-desk-table]')).toHaveCount(0);
+  await expect(table(page)).toHaveCount(0);
   expect(asked).toEqual([]);
   expect(rec.sent).toEqual([]);
   await shot(page, 'desk-guest');
 });
 
-test('定期: the month grid shows what is recorded, a click records a due month; 設定 opens on the config', async ({ page, context }) => {
-  const rec = await open(page, context);
-  await page.locator('[data-tab="recur"]').click();
-  await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('recur');
-  const rent = page.locator('[data-grid-row="rent"]');
-  await expect(rent.locator('[data-cell="2026-08"]')).toHaveAttribute('data-state', 'off');
-  await expect(rent.locator('[data-cell="2026-11"]')).toHaveAttribute('data-state', 'due');
-  await rent.locator('[data-cell="2026-11"] button').click();
-  await expect(rent.locator('[data-cell="2026-11"]')).toHaveAttribute('data-state', 'rec');
-  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'rent#2026-11').map((s) => [s.data.amt, s.data.ps, s.ok])).toEqual([[90000, 5000, true]]);
-  await page.locator('[data-recur-item="rent"]').click();
-  await expect(page.locator('[data-r-amt]')).toHaveValue('90000');
-  await shot(page, 'desk-recur');
-  await page.locator('[data-tab="cfg"]').click();
-  await expect(page.locator('[data-desk-config] li')).toHaveCount(CATS.length + 2);
-  await shot(page, 'desk-config');
-});
-
 test('精算: prefilled with who owes whom and how much, one save brings the balance to 0', async ({ page, context }) => {
-  const rec = await open(page, context);
-  await expect(page.locator('[data-desk-table]')).toHaveAttribute('data-rows', '37');
-  const net = Number(await page.locator('[data-desk-balance]').getAttribute('data-desk-balance'));
+  const rec = await openDesk(page, context);
+  const net = await balance(page);
   expect(net).toBeGreaterThan(0); // うめ owes ウェイ
+  await expect(page.locator('[data-desk-balance] strong')).toHaveText(`うめがウェイに ¥${net.toLocaleString('en-US')}`);
   await page.locator('[data-desk-settle]').click();
   await expect(page.locator('[data-f-amt]')).toHaveValue(String(net));
   await expect(page.locator('[data-f-payer]')).toHaveValue('B');
   await shot(page, 'desk-settle');
   await page.locator('[data-f-save]').click();
   await expect(page.locator('[data-desk-balance]')).toHaveAttribute('data-desk-balance', '0');
+  await expect(page.locator('[data-desk-balance] strong')).toHaveText('精算ずみ');
+  await expect(page.locator('[data-desk-settle]')).toBeDisabled();
   await expect.poll(() => rec.sent.filter((s) => s.data.k === 's').map((s) => [s.data.amt, s.data.payer, s.data.ps, s.ok])).toEqual([[net, 'B', 0, true]]);
 });
