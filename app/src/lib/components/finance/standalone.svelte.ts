@@ -113,6 +113,11 @@ class StandaloneMoney implements MoneySource {
     return true;
   }
 
+  /** The header's ↻: the queue sent, then the rows read on. */
+  refresh(): Promise<void> {
+    return this.sync();
+  }
+
   /** The queue sent (what can go), then the rows read on (`background`: not within READ_FLOOR_MS of the last). */
   async sync(background = false): Promise<void> {
     if (this.#demo || this.state !== 'ready') return;

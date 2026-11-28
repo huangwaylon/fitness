@@ -132,36 +132,68 @@ Steady use is ~30 rows written a day. An import of 3,000 rows writes ~30k of the
 page; the nightly check reads the money's rows twice.
 
 ## The phone
-Two ways in, one screen (`components/finance/MoneyView.svelte`): the all-time balance as a sentence (its figure in
-the debtor's colour, the sentence its `aria-label`; 精算 opens a settlement squaring it: `k 's'`, share 0), the month
-switcher, then 記録 · 定期 · グラフ. Yen is the number font in ink, never ベル's gold or glyph.
-- **記録:** the month's entries by day (44–52 px rows: what, who paid · category · my share, the amount); a row still
-  in the queue says 保存中…. ＋ or a row opens the form (`EntryForm`): 金額 → メモ (the config's presets) → カテゴリー
-  → 支払った人 → 日付 → 分担 (いつもの · 半分 · 全部 either; a live breakdown by `finSplit`). いつもの saves the
-  payer's default as the entry's share, so a config edit changes no past entry. 削除 sets `del` at once with
-  取り消す (`UNDO_MS`); the month's deleted entries are listed under it with 戻す.
-- **定期:** each template's state this month; 記録 writes its instance (`finInstanceId`: two phones' taps are one
-  entry); a variable amount opens the form.
-- **グラフ:** the month's spend by category (expenses only).
+Two ways in, one screen (`components/finance/MoneyView.svelte`): the old shared-expense app's (sharedfinances
+`LedgerScreen` and its sheets) screen for screen, its layout, wording (`i18n/money.ja.json`, from its `ja.js`),
+typography (its system font stack, sizes, weights and line heights) and glyphs (`FinIcon.svelte`, its `icons.jsx`),
+in fitness's colours and chrome (the sheets' frame, the island's ✕), fonts included. Its stylesheet is `components/finance/fin.css`, the old
+app's four ported under `.fin`.
+- **The band** (sticky): the all-time balance from the viewer's side (「うめに払う分」 / 「うめからもらう分」, or
+  精算ずみ; the heading's `aria-label` the whole sentence), ↻ (`MoneySource.refresh`), ⚙, and in the island the
+  app's ✕ (back to the island). No settle action: as in the old app, a settlement comes back as an entry (the bank
+  import, the sync, or the desk's 精算); one already recorded opens as 精算を編集.
+- **支出を追加**, the offline notice (adds wait in the queue), ‹ the month › (› stops at this month), the summary card
+  (支出; ひとりあたり as a meter with each person's 負担, 支払い toggled per device; カテゴリー別 as a donut, six
+  slices at most), then the entries: 定期の支出 first (the month's unrecorded costs, 未記録 with a tick: one tap, or
+  the form when an amount must be typed; then the recorded ones), then a section a day (今日, 昨日, 8月5日(水)). A row:
+  its title, then 🐼 / 🐻 (A / B: the old app's marks, the Sheet's p1 / p2) · the category · the viewer's share when
+  not even; its trash. A row still in the queue says 保存中… and offers neither. Then 削除ずみ・N件 (closed; 元に戻す).
+- **Sheets** (one at a time: `overlay`; each its own chunk): the entry form (金額 → メモ → カテゴリー → 支払った人 →
+  日付 → 分担: 半分ずつ · カスタム, カスタム with 「あなたが全額 · 半分 · うめが全額」 over a 5 % slider and the
+  breakdown in yen; only a refused amount is said); a delete's confirmation (a row's trash or the form's, whose
+  キャンセル hands back what was typed); 設定 (定期の支出 N件を管理, the categories, default splits and note presets
+  read-only: edited on the desk, ホームに追加, and in the /money app この端末を外す); 定期の支出 (every cost and what
+  the month on screen says of it); a cost's form (名前, 金額 任意, カテゴリー, 支払った人, 毎月の日付, 分担 with 既定;
+  its months and from / to ride along untouched; the clock stops or restarts it; 完全に削除 sets the template's `del`).
+- Writes are said by a toast (追加しました, 保存しました, 削除しました, 元に戻しました, 停止しました).
+- Left out of the old app's 設定: あなたは (the key says who), 言語 and アクセントカラー (the island's), the Sheet link,
+  and 削除ずみの行を完全に削除 (the record keeps every row).
 - Pure logic: `components/finance/view.ts`; the state: `lib/finance/fold.ts` (rows, then this phone's queue).
 
+| The old app's token | fitness |
+|---|---|
+| `--bg` (the page, the band) | `--surface` (paper) |
+| `--surface` (cards, rows) | `--card` |
+| `--sunken` (tracks, pills, presses) | `--c-sunk` |
+| `--line` (hairlines) | `--c-edge` 28 % on `--c-card` |
+| `--line-input` (field edges, ghost buttons) | `--c-edge` |
+| `--ink` / `--ink-2` / `--ink-3` | `--c-ink` / `--c-ink-soft` / `--c-ink-soft` |
+| `--accent` (primary fill, meter, tick, focus) | `--c-leaf` fill, `--c-leaf-edge` line, `--c-ink` text |
+| `--accent-wash` (settlement row, the meter's other) | `--c-leaf` 16 % on `--c-card` |
+| `--danger` | `--c-coral` fill, `--c-coral-text` line and text |
+| `--series-1…6` | `--person-a`, `--person-b`, `--c-leaf-edge`, `--c-grape`, `--c-coral-text`, `--c-slate` |
+| the sheet's panel, title and ✕ | ui/Sheet (paper), NavBar, NavButton |
+| fonts, sizes, weights, radii, spacing | the old app's own (unchanged) |
+
 ### In the island
-A member's menu tile お金 (in ボット's slot of ほか; their ボット is a row in 設定, its 「!」 on 設定's tile; the
-guest keeps ボット and never sees お金: `ui-state/menuGrid.ts`). The sheet is a lazy feature chunk (`fin.*`: kept
-once used, never precached). It reads the money from the week store's snapshot (a member's carries the `fin_*`
-rows) and writes through the same queue. ホームに追加 (under 記録) explains the three Safari steps and mints a
-`paircode` for the new app.
+A member's menu tile お金 (ほか: 結婚式 · ボット · お金; the guest never sees お金: `ui-state/menuGrid.ts`). The sheet
+is a lazy feature chunk (`fin.*`: kept once used, never precached). It reads the money from the week store's snapshot
+(a member's carries the `fin_*` rows) and writes through the same queue. ホームに追加 (in 設定) explains the three
+Safari steps and mints a `paircode` for the new app.
 
 ## The /money app
 `/money/` (`routes/money`, `components/finance/MoneyApp.svelte`): bare like /gym (no app shell, island or three.js),
-its own shell (build-pages/money/index.html, scripts/headers.ts), manifest (`static/money/`: id, scope, start_url `/money/`, name お金, a purse icon)
-and service worker (`service-worker.js?entry=money`, scope `/money/`: precaches the list headers.ts writes beside its shell alone, never
-stores `/api`). Its own Zen Maru Gothic subset, bold only (`npm run fonts:subset -- money` after new copy).
-- **Pairing:** the 8-letter code (`pairredeem`), or the key pasted (`whoami`); the guest's: メンバー専用.
+its own shell (build-pages/money/index.html, scripts/headers.ts), manifest (`static/money/`: id, scope, start_url
+`/money/`, name お金, the old app's icons, 180 · 192 · 512, the latter two maskable too as its
+manifest listed them) and service worker (`service-worker.js?entry=money`, scope `/money/`: precaches the list
+headers.ts writes beside its shell alone, its sheets' chunks included, never stores `/api`). No font of its own: the
+page is the system fonts (the chrome falls back to iOS's rounded gothic).
+- **Pairing:** the 8-letter code (`pairredeem`), or the key pasted (`whoami`); the guest's: メンバー専用. A paired
+  app can mint a code for another phone too (設定 → ホームに追加).
 - **Data:** `snapshot {kinds: 'fin'}` paged, then polled `since`, kept in IndexedDB `island-money`; writes go through
-  `sync/queue.ts` (an offline add waits, 保存中…). 「この端末を外す」 clears the key, the queue, the copy and its caches.
-- **Budget** (`scripts/load-budget.ts`): first-load JS ≤ 147 KB gz (the bare root layout alone is 116.5), a fresh
-  container ≤ 300 KB.
+  `sync/queue.ts` (an offline add waits, 保存中…). 設定 → この端末を外す clears the key, the queue, the copy and its
+  caches.
+- **Budget** (`scripts/load-budget.ts`): first-load JS ≤ 147 KB gz (the bare root layout alone is 116.5; the old
+  app's screen came to 144.6 with every sheet a chunk), a fresh container ≤ 300 KB.
 - `?demo` (test mode only): the made-up ledger (`store/demo/fin.ts`), `&as=G` the refusal.
 - Needs the real iPhone: Add to Home Screen picking up お金's manifest and icon, and the app staying in its scope.
 

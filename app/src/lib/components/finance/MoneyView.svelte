@@ -1,97 +1,153 @@
 <script lang="ts">
-  // お金's one screen, the island's sheet's and the /money app's alike (docs/finance.md): the balance (all time, 精算),
-  // the month switcher, and the month's 記録 · 定期 · グラフ (the bottom tab bar); ＋ (the caller's title bar: add()) and
-  // a row open the entry form. `extra`: the caller's rows under 記録 (ホームに追加, この端末を外す).
+  // お金's one screen, the island's sheet's and the /money app's alike (docs/finance.md "The phone"): the old shared-expense
+  // app's LedgerScreen and App, screen for screen (sharedfinances src/App.jsx and its components), in the app's colours. The
+  // balance band (sticky: the all-time balance, ↻, ⚙, the island's ✕), 支出を追加, the offline notice, ‹ the month ›,
+  // the month's summary, its entries (定期の支出 first, then by day) and its deleted ones. Every sheet is one value
+  // (`overlay`), so exactly one is up: the entry form, a delete's confirmation (handing back what a form had typed on
+  // キャンセル), 設定 (ホームに追加 in it), 定期の支出 and a cost's form. Each sheet is a chunk of its own (the form's
+  // fetched a moment after the mount; the /money app's worker precaches them, scripts/headers.ts).
   import Phrases from '../ui/Phrases.svelte';
-  // (the entry form: its own chunk, fetched a moment after the mount, the first paint without it; the /money app's
-  // worker precaches it, scripts/headers.ts)
-  import { onMount, untrack, type Snippet } from 'svelte';
-  import TabBar from '../ui/TabBar.svelte';
-  import type { IconName } from '../ui/Icon.svelte';
-  import BalanceCard from './BalanceCard.svelte';
-  import MonthStrip from './MonthStrip.svelte';
-  import EntryList from './EntryList.svelte';
-  import RecurList from './RecurList.svelte';
-  import CategoryChart from './CategoryChart.svelte';
-  import type { FinEntry } from '#lib/contract/finance.ts';
-  import { balanceOf, monthFigures, monthsPresent } from '#lib/finance/balance.ts';
+  import './fin.css';
+  import { onMount, untrack } from 'svelte';
+  import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
+  import { balanceOf, deletedIn, initialMonth, inMonth, monthFigures, monthSections } from '#lib/finance/balance.ts';
+  import { recordableEntry, restoredTemplate, retiredTemplate, unpaidRecurring, type FinDraft } from '#lib/finance/recurring.ts';
+  import { formatYen } from '#lib/finance/money.ts';
   import { t } from '#lib/i18n/index.ts';
-  import { newEntryId, removeEntry, restoreEntry, saveEntry, type MoneySource } from './source.ts';
-  import { draftOf, draftOfRecurring, monthRange, newDraft, recurRows, settleDraft, type Draft, type RecurRow } from './view.ts';
+  import Lazy from '../ui/Lazy.svelte';
+  import Header from './Header.svelte';
+  import MonthNav from './MonthNav.svelte';
+  import SummaryCard from './SummaryCard.svelte';
+  import EntryList from './EntryList.svelte';
+  import DeletedList from './DeletedList.svelte';
+  import FinIcon from './FinIcon.svelte';
+  import { deleteTemplate, newEntryId, newTemplateId, removeEntry, restoreEntry, saveEntry, saveTemplate, type MoneySource } from './source.ts';
+  import { draftOf, draftOfRecurring, newDraft, newTemplate, peopleOf, titleOf, tplDraftOf, type Draft, type TplDraft } from './view.ts';
 
-  let { src, extra }: { src: MoneySource; extra?: Snippet } = $props();
+  let { src, onclose = null, onunpair = null }: { src: MoneySource; onclose?: (() => void) | null; onunpair?: (() => void) | null } = $props();
 
-  type Tab = 'log' | 'recur' | 'chart';
-  let tab = $state<Tab>('log');
+  type EntryOverlay = { kind: 'entry'; draft: Draft; id: string; editing: FinEntry | null };
+  type TplOverlay = { kind: 'template'; template: FinTemplate; draft: TplDraft; editing: boolean };
+  type Overlay =
+    | EntryOverlay
+    | { kind: 'settings' }
+    | { kind: 'recurring' }
+    | TplOverlay
+    | { kind: 'confirm'; title: string; body: string; verb: string; onyes: () => void; onno: () => void };
+  let overlay = $state<Overlay | null>(null);
+  const close = () => (overlay = null);
+
   const thisMonth = $derived(src.today.slice(0, 7));
   let month = $state(untrack(() => src.today.slice(0, 7)));
-  let body: HTMLElement | undefined = $state();
-  let form = $state<{ open: boolean; n: number; draft: Draft; id: string; editing: FinEntry | null }>({ open: false, n: 0, draft: untrack(() => newDraft(src.me, src.today)), id: '', editing: null });
-
+  let refreshing = $state(false);
   const ledger = $derived(src.ledger);
+  const people = $derived(peopleOf(src.names, src.me, t));
   const balance = $derived(balanceOf(ledger.entries));
-  const range = $derived(monthRange(monthsPresent(ledger.entries), thisMonth));
   const figures = $derived(monthFigures(ledger.entries, month));
-  const recur = $derived(recurRows(ledger.templates, ledger.all, month, ledger.config));
-  const TABS = $derived<{ id: Tab; label: string; icon: IconName }[]>([
-    { id: 'log', label: t('fin.tab.log'), icon: 'list' },
-    { id: 'recur', label: t('fin.tab.recur'), icon: 'rotate' },
-    { id: 'chart', label: t('fin.tab.chart'), icon: 'activity' }
-  ]);
+  const sections = $derived(monthSections(inMonth(ledger.entries, month), unpaidRecurring(ledger.templates, ledger.all, month)));
+  const gone = $derived(deletedIn(ledger.entries, month));
 
-  /** The form's component, once its chunk is in. */
-  let Form = $state<typeof import('./EntryForm.svelte').default | null>(null);
-  const loadForm = () => import('./EntryForm.svelte').then((m) => (Form = m.default));
-  onMount(() => {
-    const t = setTimeout(() => void loadForm().catch(() => {}), 1200);
-    return () => clearTimeout(t);
+  // (useInitialMonth: the first ledger with entries opens on the newest month that has any, when this one has none)
+  let placed = false;
+  $effect(() => {
+    if (placed || !ledger.entries.length) return;
+    placed = true;
+    const m = initialMonth(ledger.entries, untrack(() => thisMonth));
+    if (m) month = m;
   });
 
-  function edit(draft: Draft, id: string, editing: FinEntry | null) {
-    void loadForm().then(() => (form = { open: true, n: form.n + 1, draft, id, editing }), () => {});
-  }
-  /** ＋: a new expense, dated today (or the month on screen's last day, a past month's). */
-  export function add() {
+  const loadForm = () => import('./EntryForm.svelte');
+  onMount(() => {
+    const timer = setTimeout(() => void loadForm().catch(() => {}), 1200);
+    return () => clearTimeout(timer);
+  });
+
+  function openAdd() {
     const day = month === thisMonth ? src.today : `${month}-01`;
-    edit(newDraft(src.me, day), newEntryId(), null);
+    overlay = { kind: 'entry', draft: newDraft(src.me, day, ledger.config), id: newEntryId(), editing: null };
   }
-  function pickTab(id: Tab) {
-    tab = id;
-    body?.scrollTo({ top: 0 });
+  const openEdit = (e: FinEntry) => (overlay = { kind: 'entry', draft: draftOf(e, ledger.config), id: e.id, editing: e });
+  /** A cost the month is missing: one tap when nothing needs typing, else the form as an ADD (recordableEntry). */
+  function record(d: FinDraft) {
+    const e = recordableEntry(d, ledger.config);
+    if (e) saveEntry(src, e, false);
+    else overlay = { kind: 'entry', draft: draftOfRecurring(d, ledger.config), id: d.id, editing: null };
   }
-  const onrecord = (e: FinEntry) => void saveEntry(src, e);
-  const onopen = (r: RecurRow) => r.draft && edit(draftOfRecurring(r.draft), r.draft.id, null);
+  async function refresh() {
+    refreshing = true;
+    try {
+      await src.refresh();
+    } finally {
+      refreshing = false;
+    }
+  }
+  const openTemplate = (template: FinTemplate, editing: boolean) => (overlay = { kind: 'template', template, draft: tplDraftOf(template, ledger.config), editing });
+  const toRecurring = () => (overlay = { kind: 'recurring' });
+  /** The only way to an entry's delete (a row's trash, or the form's: キャンセル goes back to the form as typed). */
+  function confirmEntry(entry: FinEntry, returnTo: EntryOverlay | null) {
+    overlay = { kind: 'confirm', title: t('fin.confirm.deleteTitle'), body: t('fin.confirm.deleteBody', { description: titleOf(entry, t), amount: formatYen(entry.amt) }),
+      verb: t('fin.delete'), onyes: () => (removeEntry(src, entry), close()), onno: () => (overlay = returnTo) };
+  }
+  function confirmTemplate(tpl: FinTemplate, returnTo: TplOverlay) {
+    overlay = { kind: 'confirm', title: t('fin.confirm.deleteTemplateTitle'), body: t('fin.confirm.deleteTemplateBody', { name: tpl.desc || t('fin.entry.expense') }),
+      verb: t('fin.rec.delete'), onyes: () => (deleteTemplate(src, tpl), toRecurring()), onno: () => (overlay = returnTo) };
+  }
+  function confirmUnpair() {
+    overlay = { kind: 'confirm', title: t('fin.unpair'), body: t('fin.unpairAsk'), verb: t('fin.unpairVerb'), onyes: () => (close(), onunpair?.()), onno: () => (overlay = { kind: 'settings' }) };
+  }
 </script>
 
-<div class="mv">
-  <div class="mv-body sheet-scroll" bind:this={body} data-money data-tab={tab}>
-    <BalanceCard {balance} names={src.names} onsettle={() => edit(settleDraft(balance, src.me, src.today), newEntryId(), null)} />
-    <MonthStrip {month} first={range.first} last={range.last} spend={figures.total} onpick={(m) => (month = m)} />
-    {#if src.offline}<p class="off" role="status" data-fin-offline><Phrases text={t('fin.offline')} /></p>{/if}
-    {#if tab === 'log'}
-      <EntryList entries={ledger.entries} {month} me={src.me} names={src.names} pending={src.pending}
-        onedit={(e) => edit(draftOf(e), e.id, e)} onrestore={(e) => void restoreEntry(src, e)} />
-      {#if extra}<div class="extra">{@render extra()}</div>{/if}
-    {:else if tab === 'recur'}
-      <RecurList rows={recur} names={src.names} {onrecord} {onopen} />
-    {:else}
-      <CategoryChart byCat={figures.byCat} />
-    {/if}
-  </div>
-  <TabBar items={TABS} value={tab} label={t('fin.tabs')} attr="fin-tab" onpick={pickTab} />
+<div class="fin mv" data-money>
+  <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onsettings={() => (overlay = { kind: 'settings' })} {onclose} />
+
+  <main class="layout">
+    <div class="layout__aside">
+      <button type="button" class="fbtn fbtn--primary fbtn--block add-action" aria-haspopup="dialog" data-fin-add data-sfx="open" onclick={openAdd}><FinIcon name="plus" />{t('fin.addExpense')}</button>
+      {#if src.offline}<p class="notice" role="status" data-fin-offline><Phrases text={t('fin.offline')} /></p>{/if}
+      <MonthNav {month} {thisMonth} onpick={(m) => (month = m)} />
+      <SummaryCard total={figures.total} byCat={figures.byCat} paid={figures.paid} share={figures.share} {people} />
+    </div>
+    <section class="layout__main">
+      <EntryList groups={sections.groups} recurring={sections.recurring} today={src.today} me={src.me} {people} pending={src.pending}
+        onedit={openEdit} ondelete={(e) => confirmEntry(e, null)} onrecord={record} />
+      <DeletedList entries={gone} today={src.today} me={src.me} {people} onrestore={(e) => restoreEntry(src, e)} />
+    </section>
+  </main>
+
+  {#if overlay?.kind === 'entry'}
+    {@const o = overlay}
+    <Lazy load={loadForm}>{#snippet children(EntryForm)}
+      <EntryForm draft={o.draft} id={o.id} editing={o.editing} config={ledger.config} {people} onclose={close}
+        onsave={(e) => (saveEntry(src, e, !!o.editing), close())}
+        ondelete={(e, typed) => confirmEntry(e, { ...o, draft: typed })} />
+    {/snippet}</Lazy>
+  {:else if overlay?.kind === 'settings'}
+    <Lazy load={() => import('./SettingsSheet.svelte')}>{#snippet children(SettingsSheet)}
+      <SettingsSheet config={ledger.config} {people} templateCount={ledger.templates.length} onrecurring={toRecurring}
+        onunpair={onunpair ? confirmUnpair : null} onclose={close} />
+    {/snippet}</Lazy>
+  {:else if overlay?.kind === 'recurring'}
+    <Lazy load={() => import('./RecurringSheet.svelte')}>{#snippet children(RecurringSheet)}
+      <RecurringSheet templates={ledger.templates} ids={ledger.all} {month} {thisMonth} {people} onclose={close}
+        onadd={() => openTemplate(newTemplate(newTemplateId(), src.me, thisMonth, ledger.config), false)} onedit={(tpl) => openTemplate(tpl, true)} />
+    {/snippet}</Lazy>
+  {:else if overlay?.kind === 'template'}
+    {@const o = overlay}
+    <Lazy load={() => import('./TemplateForm.svelte')}>{#snippet children(TemplateForm)}
+      <TemplateForm template={o.template} draft={o.draft} editing={o.editing} config={ledger.config} {people} onclose={toRecurring}
+        onsave={(tpl) => (saveTemplate(src, tpl, o.editing ? 'fin.toast.saved' : 'fin.toast.added'), toRecurring())}
+        onretire={(tpl) => (saveTemplate(src, retiredTemplate(tpl, thisMonth), 'fin.toast.retired'), toRecurring())}
+        onrestart={(tpl) => (saveTemplate(src, restoredTemplate(tpl), 'fin.toast.restored'), toRecurring())}
+        ondelete={(tpl, typed) => confirmTemplate(tpl, { ...o, draft: typed })} />
+    {/snippet}</Lazy>
+  {:else if overlay?.kind === 'confirm'}
+    {@const o = overlay}
+    <Lazy load={() => import('./ConfirmSheet.svelte')}>{#snippet children(ConfirmSheet)}
+      <ConfirmSheet title={o.title} body={o.body} verb={o.verb} onyes={o.onyes} onno={o.onno} />
+    {/snippet}</Lazy>
+  {/if}
 </div>
 
-{#key form.n}
-  {#if form.n && Form}
-    <Form bind:open={form.open} draft={form.draft} id={form.id} editing={form.editing} config={ledger.config} names={src.names}
-      onsave={(e) => void saveEntry(src, e)} onremove={(e) => removeEntry(src, e)} />
-  {/if}
-{/key}
-
 <style>
-  .mv { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .mv-body { display: flex; flex-direction: column; gap: 10px; padding: 0 var(--side) 24px; }
-  .mv-body > :global(*) { flex: none; }
-  .off { margin: 0; padding: 6px 12px; border-radius: var(--r-pill); background: var(--c-sunk); font: 700 var(--fs-s)/1.3 var(--font-ui); text-align: center; }
-  .extra { display: grid; gap: 10px; margin-top: 14px; }
+  .mv { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; background: var(--bg); }
 </style>

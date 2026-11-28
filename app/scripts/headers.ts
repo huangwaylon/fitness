@@ -46,9 +46,9 @@ let html = readFileSync(join(root, 'index.html'), 'utf8');
 const ISLAND_SCENE = 'src/lib/components/island/IslandScene.svelte';
 /** The app's shell around every route but the bare pages (routes/+layout.svelte imports it lazily). */
 const APP_SHELL = 'src/routes/AppShell.svelte';
-/** お金's app's chunks it imports later (offline too: its worker precaches them with its first load): the entry form,
- *  the pairing. */
-const MONEY_LAZY = ['src/lib/components/finance/EntryForm.svelte', 'src/lib/components/finance/MoneyPair.svelte'];
+/** お金's app's chunks it imports later (offline too: its worker precaches them with its first load): its sheets (a
+ *  delete's confirmation, the entry form, 設定, 定期の支出, a cost's form) and the pairing. */
+const MONEY_LAZY = ['EntryForm', 'ConfirmSheet', 'SettingsSheet', 'RecurringSheet', 'TemplateForm', 'MoneyPair'].map((c) => `src/lib/components/finance/${c}.svelte`);
 type Chunk = { file: string; imports?: string[]; dynamicImports?: string[]; css?: string[] };
 const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'), 'utf8')) as Record<string, Chunk>;
 /** The client manifest's key of Kit's node for `page` (a path under src/routes). */
@@ -175,7 +175,7 @@ if (GYM_EARLY) {
 
 /** お金's worker's list (service-worker/money.ts moneyFiles: paths from the site's root): its shell, the shell's scripts
  *  and stylesheets and their static imports (through the chunks' import map), the font files its stylesheets draw it
- *  with (its own Zen Maru Gothic, styles/fonts-money.css, and Fredoka's: never the app's six) and its manifest (not its
+ *  with (Fredoka's: never the app's six; the page itself is the system fonts) and its manifest (not its
  *  icons: the OS fetches those as the app is added, never the page offline, as caches.ts isAppIcon). */
 function moneyPrecache(shell: string, lazy: string[]): string[] {
   if (lazy.length !== MONEY_LAZY.length) throw new Error(`headers: お金's lazy chunks (${MONEY_LAZY.join(', ')}) not all in the client manifest`);
@@ -198,7 +198,7 @@ function moneyPrecache(shell: string, lazy: string[]): string[] {
     if (!f.endsWith('.css')) continue;
     const dir = f.slice(0, f.lastIndexOf('/') + 1);
     for (const face of readFileSync(join(root, f), 'utf8').matchAll(/@font-face\s*\{([^}]*)\}/g)) {
-      if (!/font-family:\s*["']?(Zen Maru Gothic Money|Fredoka)["']?;/.test(face[1])) continue;
+      if (!/font-family:\s*["']?(Fredoka)["']?;/.test(face[1])) continue;
       for (const u of face[1].matchAll(/url\(([^)]+\.woff2)\)/g)) fonts.add(new URL(u[1], `http://x/${dir}`).pathname.slice(1));
     }
   }

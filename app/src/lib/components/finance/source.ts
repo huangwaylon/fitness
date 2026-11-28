@@ -1,11 +1,13 @@
-// What お金's screens read and do (components/finance/*), whichever app they're in: the island's sheet over the week
-// store (island.svelte.ts) or the /money app over its own slice and queue (lib/finance/standalone.svelte.ts). The
-// actions here are the one way an entry is written: an add, an edit, a delete (`del` set, acting at once, 取り消す
-// clearing it), a restore, a recurring month recorded (its instance id: two phones' taps are one entry).
-import type { FinEntry, FinType } from '#lib/contract/finance.ts';
+// What お金's screens read and do (components/finance), whichever app they're in: the island's sheet over the week
+// store (island.svelte.ts) or the /money app over its own slice and queue (standalone.svelte.ts). The actions here are
+// the one way the money is written, each said by a toast as the old app's were (App.jsx report): an add or an edit
+// (a recurring month's too: its instance id, so two phones' taps are one entry), a delete (`del` set, after the
+// confirmation; recovered from the deleted list, never a toast's action), a restore, a recurring cost saved, stopped,
+// started again or deleted (its `del`: the record keeps every row).
+import type { FinEntry, FinTemplate, FinType } from '#lib/contract/finance.ts';
 import type { Ledger } from '#lib/finance/ledger.ts';
 import type { PersonId } from '#lib/types.ts';
-import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
+import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
 import type { Names } from './view.ts';
 
@@ -22,30 +24,44 @@ export interface MoneySource {
   readonly offline: boolean;
   /** Write one op (queued, retried until acked); false when it can't be (no key, the guest). */
   send(type: FinType, data: Record<string, unknown>): boolean;
+  /** Read the record again (the header's ↻). */
+  refresh(): Promise<void>;
 }
 
 /** A new entry's id (a UUID: ≤ 64 of the contract's characters). */
 export const newEntryId = (): string => globalThis.crypto?.randomUUID?.() ?? `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+/** A new recurring cost's id (as the desk mints them). */
+export const newTemplateId = (): string => `t${(globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)).replace(/-/g, '').slice(0, 16)}`;
 
 /** An entry as a phone sends it: never the import's mark (the record's alone; it carries it over on an edit). */
 function wire(e: FinEntry): Record<string, unknown> {
   const { imp: _imp, ...rest } = e;
   return rest;
 }
+const say = (ok: boolean, key: string) => toasts.show(t(ok ? key : 'fin.toast.failed'), 2600, { low: ok });
+const live = (e: FinEntry): FinEntry => {
+  const { del: _d, ...rest } = e;
+  return rest;
+};
 
-/** An add or an edit (a recurring month's too): the entry live. */
-export const saveEntry = (src: MoneySource, e: FinEntry): boolean => restoreEntry(src, e);
-
-/** Deleted at once (`del`), 取り消す for UNDO_MS bringing it back. */
-export function removeEntry(src: MoneySource, e: FinEntry): void {
-  const { del: _d, ...live } = e;
-  if (!src.send('fin_e', { ...wire(live), del: Date.now() })) return;
-  const name = e.desc || t(e.k === 's' ? 'fin.settle' : 'fin.noCat');
-  toasts.show(t('fin.removed', { desc: name }), UNDO_MS, { action: { label: t('common.undo'), run: () => void restoreEntry(src, live) } });
+/** An add or an edit: the entry live. */
+export function saveEntry(src: MoneySource, e: FinEntry, edit: boolean): void {
+  say(src.send('fin_e', wire(live(e))), edit ? 'fin.toast.saved' : 'fin.toast.added');
 }
-
-/** Back from the deleted list or by 取り消す: the entry as it was, `del` cleared. */
-export function restoreEntry(src: MoneySource, e: FinEntry): boolean {
-  const { del: _d, ...live } = e;
-  return src.send('fin_e', wire(live));
+/** Deleted (`del`): it moves to the month's deleted list. */
+export function removeEntry(src: MoneySource, e: FinEntry): void {
+  say(src.send('fin_e', { ...wire(live(e)), del: Date.now() }), 'fin.toast.deleted');
+}
+/** Back from the deleted list: the entry as it was, `del` cleared. */
+export function restoreEntry(src: MoneySource, e: FinEntry): void {
+  say(src.send('fin_e', wire(live(e))), 'fin.toast.restored');
+}
+/** A recurring cost written whole (an add, an edit, a stop, a restart), said by `key`. */
+export function saveTemplate(src: MoneySource, tpl: FinTemplate, key: string): void {
+  const { del: _d, ...rest } = tpl;
+  say(src.send('fin_t', { ...rest }), key);
+}
+/** A recurring cost deleted (`del`: gone from the list; its recorded months stay entries). */
+export function deleteTemplate(src: MoneySource, tpl: FinTemplate): void {
+  say(src.send('fin_t', { ...tpl, del: Date.now() }), 'fin.toast.deleted');
 }

@@ -3,8 +3,7 @@
   // only. Served bare (ui-state/paths.ts isMoney): no app shell, no island, no three.js.
   // A window ≥ 900 px wide is the desk view instead (お金の管理: components/finance/desk/, its own lazy chunk;
   // docs/finance.md "The desktop"); narrower, the phone's.
-  // its own Zen Maru Gothic, the characters its text can hold (scripts/font-subsets.ts `money`): never the app's six
-  import '#lib/styles/fonts-money.css';
+  // (no font of its own: the page is the old app's system fonts, components/finance/fin.css)
   import { onMount } from 'svelte';
   import MoneyApp from '#lib/components/finance/MoneyApp.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';

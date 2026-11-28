@@ -42,6 +42,9 @@ class IslandMoney implements MoneySource {
   send(type: FinType, data: Record<string, unknown>): boolean {
     return week.send(type, data).ok;
   }
+  refresh(): Promise<void> {
+    return week.refresh();
+  }
 }
 
 export const islandMoney = new IslandMoney();

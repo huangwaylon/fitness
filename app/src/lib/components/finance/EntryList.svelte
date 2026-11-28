@@ -1,85 +1,82 @@
 <script lang="ts">
-  // お金's 記録: the month's entries by day, newest first (a day's spend at its head: settlements listed, not counted),
-  // each row the edit's button (44–52 px: what, then who paid, the category and my share; the amount at the end). A row
-  // still on its way says 保存中… and waits. Under them, the month's deleted entries, each with 戻す.
+  // The month's entries (EntryList.jsx), in sections: 定期の支出 first (the costs still to record, then the recorded
+  // ones: monthSections), then a section a day, newest first, each with its spend (none at 0). A row is its edit's
+  // button and a trash (the confirmation); a row still in the queue says 保存中… and offers neither. An unrecorded
+  // cost says 未記録 with its tick (one tap, or the form when something must be typed). Nothing logged: the empty card.
   import Phrases from '../ui/Phrases.svelte';
   import type { FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { deletedIn, groupByDate } from '#lib/finance/balance.ts';
+  import type { DayGroup } from '#lib/finance/balance.ts';
+  import type { FinDraft } from '#lib/finance/recurring.ts';
   import type { PersonId } from '#lib/types.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import { dayLabel, myPercent, otherOf, type Names } from './view.ts';
+  import FinIcon from './FinIcon.svelte';
+  import EntryMeta from './EntryMeta.svelte';
+  import { dayLabel, titleOf, type People } from './view.ts';
 
   interface Props {
-    entries: readonly FinEntry[];
-    month: string;
+    groups: readonly DayGroup[];
+    recurring: { entries: FinEntry[]; unpaid: FinDraft[]; total: number } | null;
+    today: string;
     me: PersonId;
-    names: Names;
+    people: People;
     pending: ReadonlySet<string>;
     onedit: (e: FinEntry) => void;
-    onrestore: (e: FinEntry) => void;
+    ondelete: (e: FinEntry) => void;
+    onrecord: (d: FinDraft) => void;
   }
-  let { entries, month, me, names, pending, onedit, onrestore }: Props = $props();
-
-  const groups = $derived(groupByDate(entries.filter((e) => e.d.slice(0, 7) === month)));
-  const gone = $derived(deletedIn(entries, month));
-  const what = (e: FinEntry) => e.desc || (e.k === 's' ? t('fin.settle') : e.cat || t('fin.noCat'));
+  let { groups, recurring, today, me, people, pending, onedit, ondelete, onrecord }: Props = $props();
+  const labels = $derived({ today: t('fin.date.today'), yesterday: t('fin.date.yesterday') });
 </script>
 
-{#if !groups.length}
-  <p class="card pad none" data-fin-empty><Phrases text={t('fin.empty')} /></p>
-{/if}
-{#each groups as g (g.d)}
-  <section class="day" data-fin-day={g.d}>
-    <h4 class="sec-label head">{dayLabel(g.d, i18n.locale)}{#if g.total}<span class="n yen">{formatYen(g.total)}</span>{/if}</h4>
-    <div class="card dense">
-      {#each g.entries as e (e.id)}
-        {@const wait = pending.has(e.id)}
-        <button type="button" class="row ent" data-fin-entry={e.id} data-fin-pending={wait || undefined} aria-haspopup="dialog" aria-disabled={wait || undefined}
-          data-sfx={wait ? 'none' : 'tick'} onclick={() => !wait && onedit(e)}>
-          <span class="tx">
-            <b class="w">{what(e)}</b>
-            <small class="meta">
-              {#if wait}{t('fin.pending')}
-              {:else if e.k === 's'}<span class="tag">{t('fin.settle')}</span> {names[e.payer]} → {names[otherOf(e.payer)]}
-              {:else}{names[e.payer]} · {e.cat || t('fin.noCat')} · {t('fin.share', { pct: myPercent(e, me) })}{/if}
-            </small>
-          </span>
-          <span class="amt yen" class:s={e.k === 's'}>{formatYen(e.amt)}</span>
-        </button>
+{#snippet row(e: FinEntry)}
+  {@const wait = pending.has(e.id)}
+  {@const title = titleOf(e, t)}
+  <li class="entry" class:entry--settlement={e.k === 's'} class:entry--pending={wait} data-fin-entry={e.id} data-fin-pending={wait || undefined}>
+    {#if wait}
+      <span class="entry__main"><span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span><span class="entry__meta">{t('fin.entry.saving')}</span></span>
+    {:else}
+      <button type="button" class="entry__main" aria-haspopup="dialog" data-fin-edit data-sfx="tick" onclick={() => onedit(e)}>
+        <span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span>
+        <span class="entry__meta"><EntryMeta entry={e} {me} {people} /></span>
+      </button>
+    {/if}
+    <span class="entry__amount tnum">{formatYen(e.amt)}</span>
+    <button type="button" class="fbtn fbtn--icon entry__delete" disabled={wait} aria-haspopup="dialog" data-fin-delete={e.id} data-sfx="tick"
+      aria-label={e.k === 's' ? t('fin.entry.deleteSettlement', { amount: formatYen(e.amt) }) : t('fin.entry.delete', { description: title })}
+      onclick={() => ondelete(e)}><FinIcon name="trash" size={18} /></button>
+  </li>
+{/snippet}
+
+{#snippet section(title: string, total: number, entries: readonly FinEntry[], attr: Record<string, string>, repeat: boolean, unpaid: readonly FinDraft[])}
+  <section class="entry-section" {...attr}>
+    <header class="entry-section__label">
+      <h3 class="entry-section__title">{#if repeat}<FinIcon name="repeat" size={15} />{/if}{title}</h3>
+      {#if total > 0}<span class="entry-section__total tnum">{formatYen(total)}</span>{/if}
+    </header>
+    <ul class="fsurface">
+      {#each unpaid as d (d.id)}
+        {@const name = titleOf(d, t)}
+        <li class="entry entry--unpaid" data-fin-unpaid={d.id}>
+          <span class="entry__main"><span class="entry__desc">{name}</span><span class="entry__meta">{t('fin.rec.unpaid')}</span></span>
+          <span class="entry__amount tnum">{d.amt ? formatYen(d.amt) : t('fin.rec.amountVaries')}</span>
+          <button type="button" class="fbtn fbtn--icon entry__record" aria-label={t('fin.rec.recordName', { name })} data-fin-record={d.id} data-sfx="confirm" onclick={() => onrecord(d)}><FinIcon name="check" /></button>
+        </li>
       {/each}
-    </div>
+      {#each entries as e (e.id)}{@render row(e)}{/each}
+    </ul>
   </section>
-{/each}
+{/snippet}
 
-{#if gone.length}
-  <details class="gone" data-fin-deleted>
-    <summary class="sec-label">{t('fin.deleted')} <span class="yen">{gone.length}</span></summary>
-    <div class="card dense">
-      {#each gone as e (e.id)}
-        <div class="row">
-          <span class="tx"><b class="w">{what(e)}</b><small class="meta">{dayLabel(e.d, i18n.locale)} · {names[e.payer]}</small></span>
-          <span class="amt yen">{formatYen(e.amt)}</span>
-          <button type="button" class="chip s" data-fin-restore={e.id} aria-label={t('fin.restoreOne', { desc: what(e) })} data-sfx="undo" onclick={() => onrestore(e)}>{t('fin.restore')}</button>
-        </div>
-      {/each}
-    </div>
-  </details>
+{#if !groups.length && !recurring}
+  <div class="fcard empty" data-fin-empty>
+    <span class="empty__icon"><FinIcon name="wallet" size={28} /></span>
+    <p class="empty__title"><Phrases text={t('fin.list.emptyTitle')} /></p>
+    <p class="empty__text"><Phrases text={t('fin.list.emptyText')} /></p>
+  </div>
+{:else}
+  <div data-fin-list>
+    {#if recurring}{@render section(t('fin.list.recurring'), recurring.total, recurring.entries, { 'data-fin-recurring': '' }, true, recurring.unpaid)}{/if}
+    {#each groups as g (g.d)}{@render section(dayLabel(g.d, today, labels, i18n.locale), g.total, g.entries, { 'data-fin-day': g.d }, false, [])}{/each}
+  </div>
 {/if}
-
-<style>
-  .none { margin: 0; text-align: center; font-weight: 700; color: var(--text-soft); }
-  .day .sec-label.head { margin: 12px 4px 6px; }
-  .ent { min-height: 52px; }
-  .ent[aria-disabled='true'] { cursor: default; }
-  .ent[aria-disabled='true'] .w, .ent[aria-disabled='true'] .amt { opacity: .6; }
-  .tx { flex: 1; min-width: 0; display: grid; gap: 2px; }
-  .w { font: 700 var(--fs-body)/1.25 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meta { font: 700 var(--fs-s)/1.25 var(--font-ui); color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .amt { flex: none; font: 600 var(--fs-talk)/1 var(--font-num); font-variant-numeric: tabular-nums; }
-  .amt.s { color: var(--text-soft); }
-  .tag { display: inline-block; padding: 1px 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--c-lip) 40%, transparent); color: var(--text); }
-  .gone { margin-top: 14px; }
-  .gone summary { cursor: pointer; min-height: var(--hit); display: flex; align-items: center; gap: 6px; }
-  .gone .card { margin-top: 6px; }
-</style>

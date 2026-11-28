@@ -1,7 +1,9 @@
 // お金 in the island app (docs/finance.md): a member's menu tile opens the sheet (the demo's made-up ledger, the pinned
-// day); an expense added moves the balance by the other's share, the balance is said as a sentence, a recurring month
-// is one tap (its instance id), 精算 squares it, a delete acts at once and 取り消す brings it back; the guest has no
-// tile and its snapshot no money. WebKit taps, Chromium clicks.
+// day), the old shared-expense app's screen: the balance said from the viewer's side, an expense added moves it by the
+// other's share and lists under its day, a refused amount is said at its field, an unrecorded recurring month is one
+// tick (its instance id) or the form, a delete goes through its confirmation to the deleted list and back, the form's
+// trash hands back what was typed on キャンセル, the split's presets, 設定 (ホームに追加, 定期の支出 and a cost's form),
+// and ✕ back to the island; the guest has no tile. WebKit taps, Chromium clicks.
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, unfoldMenu } from './hud.ts';
@@ -11,6 +13,7 @@ const DATE = '2026-11-20T12:00';
 let how: 'tap' | 'click' = 'click';
 const press = (l: Locator) => l[how]();
 const net = async (page: Page) => Number(await page.locator('[data-fin-balance]').getAttribute('data-fin-balance'));
+const Y = '[¥￥]'; // (the yen sign as the engine's ICU writes it: WebKit ¥, Chromium ￥)
 
 async function open(page: Page, q = '') {
   await page.goto(`?demo&date=${DATE}${q}`);
@@ -21,7 +24,7 @@ async function openMoney(page: Page) {
   await fromMenu(page, 'money', how);
   await expect(page.locator('dialog[open] [data-money]')).toBeVisible();
 }
-/** The form's 保存, the form gone. */
+/** The form's 追加 / 保存, the form gone. */
 async function save(page: Page) {
   await press(page.locator('[data-fin-save]'));
   await expect(page.locator('[data-fin-form]')).toHaveCount(0);
@@ -29,80 +32,120 @@ async function save(page: Page) {
 
 test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
 
-test('the balance as a sentence; an expense added moves it by the other’s share and lists under its day', async ({ page }) => {
+test('the balance from the viewer’s side; an expense added moves it by the other’s share and lists under 今日', async ({ page }) => {
   await openMoney(page);
-  const fig = page.locator('[data-fin-say]');
   const before = await net(page);
   expect(before).toBeGreaterThan(0);
-  // (the yen sign as the engine's ICU writes it: WebKit ¥, Chromium ￥)
-  await expect(fig).toHaveAttribute('aria-label', new RegExp(`^うめがウェイに[¥￥]${before.toLocaleString('en-US')}払う分だよ$`));
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', new RegExp(`^うめからもらう分は${Y}${before.toLocaleString('en-US')}$`));
   await press(page.locator('[data-fin-add]'));
   await page.locator('[data-fin-field="amt"]').fill('1,000');
   await press(page.locator('[data-fin-note="コンビニ"]'));
-  await press(page.locator('[data-fin-cat="食費"]'));
-  // the split's live breakdown: half each (the demo's default), in yen
-  await expect(page.locator('[data-fin-parts]')).toHaveText(/ウェイ [¥￥]500.*うめ [¥￥]500/);
+  await page.locator('[data-fin-field="cat"]').selectOption('食費');
+  // the payer's default (the demo's even split), its breakdown in yen
+  await expect(page.locator('[data-fin-split="even"]')).toHaveAttribute('data-checked', 'true');
+  await expect(page.locator('[data-fin-parts]')).toHaveText(new RegExp(`あなた：${Y}500・うめ：${Y}500`));
   await save(page);
   await expect.poll(() => net(page)).toBe(before + 500);
-  const day = page.locator('[data-fin-day="2026-11-20"] [data-fin-entry]');
-  await expect(day).toHaveCount(2);
-  await expect(page.locator('[data-fin-day="2026-11-20"]')).toContainText('コンビニ');
-  await expect(page.locator('[data-fin-day="2026-11-20"]')).toContainText(/[¥￥]1,000/);
+  const day = page.locator('[data-fin-day="2026-11-20"]');
+  await expect(day.locator('.entry-section__title')).toHaveText('今日');
+  await expect(day.locator('[data-fin-entry]')).toHaveCount(2);
+  await expect(day).toContainText('コンビニ');
+  await expect(day).toContainText(new RegExp(`${Y}1,000`));
 });
 
-test('a missing amount and category are said at their fields; nothing saved', async ({ page }) => {
+test('a refused amount is said at its field, from the value refused; nothing saved', async ({ page }) => {
   await openMoney(page);
   await press(page.locator('[data-fin-add]'));
   await press(page.locator('[data-fin-save]'));
-  await expect(page.locator('[data-fin-error="amt"]')).toHaveText('金額を入れてね');
-  await expect(page.locator('[data-fin-error="cat"]')).toHaveText('カテゴリーを選んでね');
+  await expect(page.locator('[data-fin-error="amt"]')).toHaveText('1250のように金額を入力してください。');
   await expect(page.locator('[data-fin-form]')).toBeVisible();
+  await page.locator('[data-fin-field="amt"]').fill('1');
+  await expect(page.locator('[data-fin-error="amt"]')).toHaveCount(0);
 });
 
-test('定期: a fixed cost recorded in one tap (its month’s instance), then 記録ずみ; a variable one opens the form', async ({ page }) => {
+test('カスタム’s presets: うめが全額 puts the whole of it on her', async ({ page }) => {
   await openMoney(page);
   const before = await net(page);
-  await press(page.locator('[data-fin-tab="recur"]'));
-  const video = page.locator('[data-fin-tpl="tdemo-video"]');
-  await expect(video).toHaveAttribute('data-state', 'due');
-  await press(page.locator('[data-fin-record="tdemo-video"]'));
-  await expect(video).toHaveAttribute('data-state', 'recorded');
+  await press(page.locator('[data-fin-add]'));
+  await page.locator('[data-fin-field="amt"]').fill('800');
+  await press(page.locator('[data-fin-split="custom"]'));
+  await press(page.locator('[data-fin-preset="0"]'));
+  await expect(page.locator('[data-fin-parts]')).toHaveText(new RegExp(`あなた：${Y}0・うめ：${Y}800`));
+  await save(page);
+  await expect.poll(() => net(page)).toBe(before + 800);
+});
+
+test('定期の支出: an unrecorded fixed cost is one tick (its month’s instance); a variable one opens the form', async ({ page }) => {
+  await openMoney(page);
+  const before = await net(page);
+  const video = page.locator('[data-fin-unpaid="tdemo-video#2026-11"]');
+  await expect(video).toContainText('未記録');
+  await press(page.locator('[data-fin-record="tdemo-video#2026-11"]'));
+  await expect(video).toHaveCount(0);
+  await expect(page.locator('[data-fin-recurring] [data-fin-entry="tdemo-video#2026-11"]')).toBeVisible();
   // うめ paid ¥1,490 at half: ウェイ owes her ¥745 of it
   await expect.poll(() => net(page)).toBe(before - 745);
-  await press(page.locator('[data-fin-record="tdemo-power"]'));
+  await press(page.locator('[data-fin-record="tdemo-power#2026-11"]'));
   await expect(page.locator('[data-fin-form="expense"] [data-fin-field="amt"]')).toHaveValue('');
 });
 
-test('精算 squares the balance: the debtor pays what’s owed, then 精算ずみ', async ({ page }) => {
-  await openMoney(page);
-  const before = await net(page);
-  await press(page.locator('[data-fin-settle]'));
-  await expect(page.locator('[data-fin-form="settle"] [data-fin-field="amt"]')).toHaveValue(String(before));
-  await expect(page.locator('[data-fin-payer="B"]')).toHaveAttribute('aria-pressed', 'true');
-  await save(page);
-  await expect.poll(() => net(page)).toBe(0);
-  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', '精算ずみだよ');
-  await expect(page.locator('[data-fin-settle]')).toHaveCount(0);
-});
-
-test('a delete acts at once and 取り消す brings the entry back', async ({ page }) => {
+test('a delete asks first, goes to 削除ずみ and comes back with 元に戻す', async ({ page }) => {
   await openMoney(page);
   const row = page.locator('[data-fin-entry="edemo-2026-11-18"]');
   await expect(row).toContainText('電車');
   const before = await net(page);
-  await press(row);
-  await press(page.locator('[data-fin-remove]'));
+  await press(page.locator('[data-fin-delete="edemo-2026-11-18"]'));
+  await expect(page.locator('[data-fin-confirm]')).toHaveText(new RegExp(`^電車・${Y}2,400は下の「削除ずみ」に移ります。`));
+  await press(page.locator('[data-confirm-yes]'));
   await expect(row).toHaveCount(0);
-  expect(await net(page)).toBe(before - 1200);
-  await expect(page.locator('[data-toast-act]')).toHaveText('取り消す');
-  await press(page.locator('[data-toast-act]'));
+  await expect.poll(() => net(page)).toBe(before - 1200);
+  const gone = page.locator('[data-fin-deleted]');
+  await expect(gone.locator('summary')).toHaveText('削除ずみ・1件');
+  await press(gone.locator('summary'));
+  await press(page.locator('[data-fin-restore="edemo-2026-11-18"]'));
   await expect(row).toBeVisible();
   await expect.poll(() => net(page)).toBe(before);
+  await expect(gone).toHaveCount(0);
 });
 
-test('the guest has no お金 tile: ほか is 結婚式 and 設定 (its ボット slot, none in the demo)', async ({ page }) => {
+test('the form’s trash asks, and キャンセル goes back to the form as it was typed', async ({ page }) => {
+  await openMoney(page);
+  await press(page.locator('[data-fin-entry="edemo-2026-11-18"] [data-fin-edit]'));
+  await page.locator('[data-fin-field="amt"]').fill('2,5');
+  await press(page.locator('[data-fin-remove]'));
+  await press(page.locator('[data-confirm-no]'));
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('2,5');
+  await expect(page.locator('[data-fin-entry="edemo-2026-11-18"]')).toBeVisible();
+});
+
+test('設定: ホームに追加 is there, 定期の支出 lists each cost’s month, and a new cost shows as 未記録 on the ledger', async ({ page }) => {
+  await openMoney(page);
+  await press(page.locator('[data-fin-settings]'));
+  await expect(page.locator('[data-fin-pairhome]')).toContainText('Safariでこのリンクを開く');
+  await press(page.locator('[data-fin-open-recurring]'));
+  await expect(page.locator('[data-fin-tpl="tdemo-rent"]')).toContainText(`毎月27日・あなたの支払い・未記録`);
+  await press(page.locator('[data-fin-tpl-add]'));
+  await page.locator('[data-fin-field="tpl-name"]').fill('ジム');
+  await page.locator('[data-fin-field="tpl-amt"]').fill('8000');
+  await page.locator('[data-fin-field="tpl-day"]').fill('40');
+  await press(page.locator('[data-fin-tpl-save]'));
+  await expect(page.locator('[data-fin-error="tpl-day"]')).toHaveText('毎月の日付は 1〜31で指定してください。');
+  await page.locator('[data-fin-field="tpl-day"]').fill('10');
+  await press(page.locator('[data-fin-tpl-save]'));
+  await expect(page.locator('[data-fin-recur]')).toContainText('ジム');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-fin-recurring]')).toContainText('ジム');
+});
+
+test('✕ closes お金 back to the island', async ({ page }) => {
+  await openMoney(page);
+  await press(page.locator('[data-fin-close]'));
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
+test('the guest has no お金 tile: ほか is 結婚式 (its ボット, none in the demo; 設定 is the menu’s gear)', async ({ page }) => {
   await open(page, '&as=G');
   await unfoldMenu(page, how);
   await expect(page.locator('[data-menu-tile="money"]')).toHaveCount(0);
-  await expect(page.locator('[data-menu-group="other"] [data-menu-tile]')).toHaveCount(2);
+  await expect(page.locator('[data-menu-group="other"] [data-menu-tile]')).toHaveCount(1);
 });

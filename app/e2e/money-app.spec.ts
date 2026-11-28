@@ -22,7 +22,7 @@ test("/money/ loads bare: お金's manifest, its ledger, never an island chunk n
   const js = scripts(page);
   await page.goto(`money/?demo&date=${DATE}`);
   await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
-  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめがウェイに[¥￥][\d,]+払う分だよ$/);
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥][\d,]+$/);
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', /\/money\/manifest\.webmanifest$/);
   await expect(page).toHaveTitle('お金');
   await page.waitForLoadState('networkidle');
@@ -53,7 +53,7 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   // a wrong code first, then the member's own
   await page.locator('[data-fin-pair-field]').fill('ABCD-EFGH');
   await press(page.locator('[data-fin-pair-go]'));
-  await expect(page.locator('[data-fin-pair-msg]')).toHaveText('コードが違うか、期限切れだよ');
+  await expect(page.locator('[data-fin-pair-msg]')).toHaveText('コードが違うか、期限切れです');
   await page.locator('[data-fin-pair-field]').fill(record.paircode('A').toLowerCase());
   await press(page.locator('[data-fin-pair-go]'));
   await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
@@ -62,7 +62,7 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   record.offline(true);
   await press(page.locator('[data-fin-add]'));
   await page.locator('[data-fin-field="amt"]').fill('777');
-  await press(page.locator('[data-fin-cat="Groceries"]'));
+  await page.locator('[data-fin-field="cat"]').selectOption('Groceries');
   await press(page.locator('[data-fin-save]'));
   const saving = page.locator('[data-fin-entry][data-fin-pending]');
   await expect(saving).toHaveCount(1);
@@ -75,8 +75,9 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await expect(row).not.toHaveAttribute('data-fin-pending', 'true', { timeout: 15_000 });
   expect(record.sent.filter((s) => s.type === 'fin_e' && s.ok && s.data.amt === 777)).toHaveLength(1);
-  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめがウェイに[¥￥]388払う分だよ$/);
-  // この端末を外す: back to the pairing, nothing kept
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥]388$/);
+  // 設定 → この端末を外す: back to the pairing, nothing kept
+  await press(page.locator('[data-fin-settings]'));
   await press(page.locator('[data-fin-unpair]'));
   await press(page.locator('[data-confirm-yes]'));
   await expect(page.locator('[data-fin-pair]')).toBeVisible();

@@ -52,6 +52,11 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **The shared money on the record:** `fin_*` events, members only at two layers (the Worker's gate, the record's
   rule), soft delete by `del` kept for good, an append-only `fin_log`, a nightly `fincheck`
   ([finance](finance.md)). Why: one store, backed up nightly; the guest never sees it even via the cache.
+- **お金's phone page is the old shared-expense app's design** ([finance](finance.md#the-phone)): its layout, copy,
+  system fonts, glyphs and its 🐼 / 🐻 person marks (an exception to no emoji in chrome, this page only), in the
+  app's colours and sheet chrome (the island's ✕); no settle button on the phone (the old app had none: settlements
+  come from the bank import, the sync or the desk's 精算); its icon on /money. Why: the two already know that app; only
+  the theme joins the island's, minimal UI and UX change.
 - <a id="the-guest"></a>**The guest:** the same app as a member, its villager and own wallet too, but never the
   members' からだ figures, enforced by the record (`contract/guest.ts`, [backend](backend.md#the-guest)); its wallet
   earns nothing without Health data. Why: a UI-only rule would leak via the cache.
@@ -63,8 +68,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **すがた: one dresser, saved on leaving,** with 元に戻す and a 4 s 取り消す. Why: one commit model.
 - **The menu: one fixed grid for everyone** ([design](design.md#island)); old `menuOrder` / `menuHidden` prefs taken,
   never read. Why: a fixed place is learned once.
-- **お金 in ボット's tile for members** ([finance](finance.md#in-the-island)): ボット moves into 設定 (its 「!」 on 設定's
-  tile); the guest keeps ボット and never sees お金. Why: the panel's vote; money is opened weekly, the bots rarely.
+- **ほか: 結婚式 · ボット · お金; 設定 is the menu card's ⚙** ([design](design.md#island)): お金 a member's tile only;
+  the guest has the same ⚙. Why: ボット is a page used often enough for the menu; 設定 rarely.
 - **No text selection** except fields and `.selectable`. Why: a long press is a game gesture.
 
 ## Health and meals

@@ -80,7 +80,8 @@ const NONE: Record<string, string> = {
   'lib/components/wedding/Settings.svelte': 'the names, day, venue, time zone and category fields: the system keyboard clicks (the zone a native dropdown)',
   'lib/components/wedding/TaskForm.svelte': 'a task\'s fields (its title, dates, checklist items): the system keyboard and pickers',
   'lib/components/finance/EntryForm.svelte': 'an entry\'s fields (its amount, note, date): the system keyboard and pickers',
-  'lib/components/finance/EntryList.svelte': 'a row still saving (保存中…): it takes the tap and does nothing, as it waits',
+  'lib/components/finance/SplitField.svelte': 'the split\'s slider (a drag, no tap)',
+  'lib/components/finance/TemplateForm.svelte': 'a recurring cost\'s fields (its name, amount, category, day): the system keyboard and pickers',
   'lib/components/finance/MoneyPair.svelte': 'the code field: the system keyboard clicks',
   'lib/components/hiking/HikeForm.svelte': 'a hike\'s fields (the link, the file, the name, dates, figures, notes): the system keyboard, pickers and file sheet'
 };
@@ -90,7 +91,10 @@ const DISABLED: Record<string, string> = {
   'lib/components/panel/SoundSection.svelte': 'the volume slider while all sound is off (nothing could sound anyway)',
   'routes/pair/+page.svelte': 'つなぐ while the key is being checked (busy, not refused)',
   'lib/components/finance/MoneyPair.svelte': 'つなぐ while the code is being redeemed (busy, not refused)',
-  'lib/components/finance/PairHome.svelte': 'コードを発行 while one is being minted (busy, not refused)',
+  'lib/components/finance/SettingsSheet.svelte': 'コードを発行 while one is being minted (busy, not refused)',
+  'lib/components/finance/Header.svelte': '↻ while the record is being read (busy, not refused)',
+  'lib/components/finance/MonthNav.svelte': '› on this month (the old app\'s disabled arrow: there is no month after it to go to)',
+  'lib/components/finance/EntryList.svelte': 'a saving row\'s trash (保存中…: the old app offers no delete on it until it lands)',
 };
 
 function svelteFiles(dir: string): string[] {

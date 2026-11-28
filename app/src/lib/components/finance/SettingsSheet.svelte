@@ -1,0 +1,118 @@
+<script lang="ts">
+  // 設定 (SettingsSheet.jsx): 定期の支出 (its count: the recurring page), the config read-only (categories, each
+  // person's default split, the note presets: edited on the desk's 設定), ホームに追加 (お金 as its own home-screen app:
+  // the three Safari steps, the link, a one-time code: the relay's `paircode`, 8 letters, 5 minutes, once, this
+  // member's), and in the /money app この端末を外す last. Its footer: 閉じる. The old app's identity, language,
+  // accent, Sheet link and compaction have no place here (the key says who, the app's locale and colours are the
+  // island's, the record keeps every row).
+  import Phrases from '../ui/Phrases.svelte';
+  import { resolve } from '$app/paths';
+  import type { FinConfig } from '#lib/contract/finance.ts';
+  import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
+  import { post } from '#lib/sync/transport.ts';
+  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import FinSheet from './FinSheet.svelte';
+  import { PEOPLE_AB, type People } from './view.ts';
+
+  interface Props {
+    config: FinConfig;
+    people: People;
+    templateCount: number;
+    onrecurring: () => void;
+    /** The /money app's この端末を外す. */
+    onunpair?: (() => void) | null;
+    onclose: () => void;
+  }
+  let { config, people, templateCount, onrecurring, onunpair = null, onclose }: Props = $props();
+
+  let code = $state<{ code: string; exp: number } | null>(null);
+  let busy = $state(false);
+  let failed = $state(false);
+  const link = `${location.origin}${resolve('/')}money/`;
+
+  async function mint() {
+    if (busy) return;
+    busy = true;
+    failed = false;
+    const r = await post<{ code: string; exp: number }>('paircode');
+    busy = false;
+    if (r.ok && typeof r.code === 'string') code = { code: r.code, exp: r.exp };
+    else failed = true;
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      toasts.show(t('fin.home.copied'), 1800, { low: true });
+    } catch {
+      /* no clipboard: the link is on screen to select */
+    }
+  }
+</script>
+
+{#snippet footer()}
+  <button type="button" class="fbtn fbtn--primary fbtn--block" data-fin-settings-close data-sfx="back" onclick={onclose}>{t('fin.close')}</button>
+{/snippet}
+
+<FinSheet title={t('fin.set.title')} name="money.settings" {onclose} {footer}>
+  <div class="stack" data-fin-settings-sheet>
+    <div class="field">
+      <span class="field__label">{t('fin.rec.title')}</span>
+      <p class="field__hint"><Phrases text={t('fin.set.recurringHint')} /></p>
+      <div class="frow">
+        <button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-haspopup="dialog" data-fin-open-recurring data-sfx="open" onclick={onrecurring}>
+          {templateCount ? t('fin.set.recurringCount', { count: templateCount }) : t('fin.set.recurringEmpty')}
+        </button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">{t('fin.set.configTitle')}</span>
+      <p class="field__hint"><Phrases text={t('fin.set.configHint')} /></p>
+      <div class="frow">{#each config.cats as c (c)}<span class="fpill">{c}</span>{/each}</div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">{t('fin.set.defaultSplit')}</span>
+      {#each PEOPLE_AB as p (p)}
+        <p class="settings__value"><Phrases text={t('fin.set.defaultSplitValue', { name: people.name(p), percent: percentOf(defaultSplitFor(config, p)) })} /></p>
+      {/each}
+      <p class="field__hint"><Phrases text={t('fin.set.defaultSplitHint')} /></p>
+    </div>
+
+    <div class="field">
+      <span class="field__label">{t('fin.notePresets')}</span>
+      {#if config.notes.length}
+        <div class="frow">{#each config.notes as n (n)}<span class="fpill">{n}</span>{/each}</div>
+      {:else}
+        <p class="field__hint"><Phrases text={t('fin.set.notePresetsEmpty')} /></p>
+      {/if}
+    </div>
+
+    <div class="field" data-fin-pairhome>
+      <span class="field__label">{t('fin.home')}</span>
+      <p class="field__hint"><Phrases text={t('fin.home.hint')} /></p>
+      <ol class="home-steps">
+        <li>{t('fin.home.s1')}</li>
+        <li>{t('fin.home.s2')}</li>
+        <li>{t('fin.home.s3')}</li>
+      </ol>
+      <div class="frow"><span class="home-link">{link}</span><button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-copy data-sfx="tick" onclick={copy}>{t('fin.home.copy')}</button></div>
+      {#if code}
+        <p class="field__hint"><Phrases text={t('fin.home.code')} /></p>
+        <p class="home-code" data-fin-code={code.code}><Phrases text={code.code} /></p>
+      {:else}
+        <div class="frow"><button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-mint disabled={busy} data-sfx="confirm" onclick={mint}>{t('fin.home.mint')}</button></div>
+        {#if failed}<p class="field__error" role="alert" data-fin-mint-fail><Phrases text={t('fin.home.fail')} /></p>{/if}
+      {/if}
+    </div>
+
+    {#if onunpair}
+      <div class="field">
+        <span class="field__label">{t('fin.unpairTitle')}</span>
+        <p class="field__hint"><Phrases text={t('fin.unpairHint')} /></p>
+        <div class="frow"><button type="button" class="fbtn fbtn--danger fbtn--sm" aria-haspopup="dialog" data-fin-unpair data-sfx="tick" onclick={onunpair}>{t('fin.unpair')}</button></div>
+      </div>
+    {/if}
+  </div>
+</FinSheet>
