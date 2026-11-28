@@ -347,6 +347,18 @@ describe('the buy prices stay off the first load', () => {
   });
 });
 
+describe('the money’s rules and the relay’s log events stay off the first load', () => {
+  it('the record’s rules and the phones’ log never reach contract/finance.ts nor contract/logRelay.ts', () => {
+    const fin = join(LIB, 'contract/finance.ts'), relayLog = join(LIB, 'contract/logRelay.ts');
+    for (const f of [fin, relayLog]) expect(existsSync(f)).toBe(true);
+    // (the model's State and compaction take contract/record.ts; sync/log.ts the phones' registry, contract/log.ts)
+    for (const r of ['model/state.ts', 'model/compact.ts', 'sync/log.ts']) expect([fin, relayLog].filter((f) => reachable(join(LIB, r)).has(f)).map((f) => relative(LIB, f)), r).toEqual([]);
+    // the check can see them: お金's source reaches the money's rules, the record's whole check both
+    expect(reachable(join(LIB, 'components/finance/source.ts')).has(fin)).toBe(true);
+    expect(reachable(join(LIB, 'contract/shopCheck.ts')).has(fin)).toBe(true);
+  });
+});
+
 describe('meals are never rewarded', () => {
   it('model/bells.ts and scoring/* never import the food catalog (lib/food/) or the model’s meal log, even indirectly', () => {
     const roots = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];

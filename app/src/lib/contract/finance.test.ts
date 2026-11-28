@@ -3,8 +3,9 @@
 // the all-time balance.
 import { describe, expect, it } from 'vitest';
 import {
-  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finClean, finConfigOf, finEntryOf, finInstanceId, finNet, finSlot, finSplit, finTemplateOf, isFinType, type FinEntry
+  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finClean, finConfigOf, finEntryOf, finInstanceId, finNet, finSplit, finTemplateOf, type FinEntry
 } from './finance.ts';
+import { finSlot, isFinType } from './finSlot.ts';
 
 const T = Date.parse('2026-11-20T03:00:00.000Z');
 const UUID = '0b9f7a52-3c1e-4d8a-9f00-1a2b3c4d5e6f';

@@ -64,7 +64,8 @@ import { signed, TEST } from './admin.ts';
 import { openDump } from '../src/archive.ts';
 import { DET_BATCH, getList, PLACES_ALL, PLACES_POLL } from '../src/places.ts';
 import { FIN_IMPORT_MAX } from '../src/finImport.ts';
-import { finClean, finConfigOf, finEntryOf, finNet, finTemplateOf, isFinType, type FinEntry } from '../../app/src/lib/contract/finance.ts';
+import { finClean, finConfigOf, finEntryOf, finNet, finTemplateOf, type FinEntry } from '../../app/src/lib/contract/finance.ts';
+import { isFinType } from '../../app/src/lib/contract/finSlot.ts';
 
 const args = process.argv.slice(2).filter((a: string) => a !== '--test' && a !== '--dry-run');
 

@@ -1,7 +1,8 @@
 // The log's schema (contract/log.ts): the registry keeps only known fields of their kinds, and the scrubbers leave
 // nothing that could be a key, a health value, a name or a URL in a message or a stack.
 import { describe, expect, it } from 'vitest';
-import { BOOT_DEFAULTS, bootFields, cleanData, isLogId, isToken, keyedEp, logRoute, logSheetOf, scrubMsg, scrubStack, LOG_EVENTS, type LogEventName } from './log.ts';
+import { BOOT_DEFAULTS, bootFields, cleanData as cleanPhone, isLogId, isToken, keyedEp, logRoute, logSheetOf, scrubMsg, scrubStack, LOG_EVENTS as PHONE_EVENTS } from './log.ts';
+import { cleanData, LOG_EVENTS, type LogEventName } from './logRelay.ts';
 
 const KEY = '3f9a'.repeat(16);
 /** What must never come out: a key (whole or a piece), health values, Japanese text, names, a URL's fragment. */
@@ -44,6 +45,16 @@ describe('scrubStack', () => {
     const chrome = `TypeError: Chicken salad 68.4\n    at Object.fps (https://h/_app/immutable/chunks/w.js:7:89)\n    at https://h/b.js:1:2`;
     expect(scrubStack(chrome)).toBe('Object.fps@w.js:7:89\n?@b.js:1:2');
     expect(leaks(scrubStack(safari) + scrubStack(chrome))).toEqual([]);
+  });
+});
+
+describe('the registry', () => {
+  it("is the phones' events (log.ts) and the relay's (logRelay.ts), each name once, a phone's cleaned alike", () => {
+    expect(Object.values(PHONE_EVENTS).every((x) => x.src === 'c')).toBe(true);
+    expect(Object.keys(LOG_EVENTS).length).toBeGreaterThan(Object.keys(PHONE_EVENTS).length);
+    for (const e of Object.keys(PHONE_EVENTS) as (keyof typeof PHONE_EVENTS)[]) expect(LOG_EVENTS[e]).toBe(PHONE_EVENTS[e]);
+    const d = { action: 'events', err: 'busy', ms: 123.456, sheet: 'food', x: 1 };
+    expect(cleanPhone('api.fail', d)).toEqual(cleanData('api.fail', d));
   });
 });
 

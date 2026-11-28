@@ -2,7 +2,7 @@
 // island's snapshot carries them for a member; the /money app fetches them alone) with this phone's events on top, in
 // queue order, folded by ledgerOf (each slot's latest), and the entries still on their way (保存中…). Pure.
 import type { EventRow } from '#lib/contract/api.ts';
-import { isFinType } from '#lib/contract/finance.ts';
+import { isFinType } from '#lib/contract/finSlot.ts';
 import { copyFold, ledgerFold, ledgerFrom, type FinRow, type Ledger, type LedgerFold } from './ledger.ts';
 
 /** An event of this phone's (sync/queue.ts QueuedEvent's fields read here). */

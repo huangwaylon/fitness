@@ -1,10 +1,13 @@
 // The record's price check of the shop's events (docs/backend.md#events `sell` / `buy` / `buy_starts`): the relay's
 // only (relay/src/store.ts), never the phones', so the buy price list (buyPrices.ts, via stock.ts) loads with the shop
-// and never with the first load (deps.test.ts pins it). The rows' shapes and the ledger are contract/shop.ts's. Pure.
+// and never with the first load (deps.test.ts pins it); the shared money's check with it (contract/finance.ts finValid).
+// The rows' shapes and the ledger are contract/shop.ts's. Pure.
 import { isShopEvent, sellPrice, shopRowOf } from './shop.ts';
 import { buyPrice } from './stock.ts';
 import { FARM } from './farm.ts';
 import { TALLY_PAST_DAYS, validEventData } from './record.ts';
+import { finValid } from './finance.ts';
+import { isFinType } from './finSlot.ts';
 import { addDays, localDateAt, nextDay } from './tokyo.ts';
 import type { LocalDate } from '../types.ts';
 
@@ -30,7 +33,8 @@ export function shopPriced(type: 'sell' | 'buy' | 'buy_starts', d: Record<string
   return row.data.price === buyPrice(row.data.item) && row.data.d >= addDays(today, -TALLY_PAST_DAYS) && row.data.d <= nextDay(today);
 }
 
-/** The record's whole check of an event's data (`now`: the server's clock): contract/record.ts validEventData's, and a
- *  shop event's prices. @public (relay/src/store.ts) */
+/** The record's whole check of an event's data (`now`: the server's clock): contract/record.ts validEventData's, a
+ *  shop event's prices, and the shared money's ops (contract/finance.ts finValid: here, not in record.ts, which the
+ *  phones' first load holds). @public (relay/src/store.ts) */
 export const validEvent = (type: string, d: Record<string, unknown>, now: number): boolean =>
-  validEventData(type, d, now) && (!isShopEvent(type) || shopPriced(type, d, localDateAt(now)));
+  isFinType(type) ? finValid(type, d) : validEventData(type, d, now) && (!isShopEvent(type) || shopPriced(type, d, localDateAt(now)));

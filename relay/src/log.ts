@@ -3,7 +3,7 @@
 // record never rolls the log back; the dump never carries it). Free of the Workers runtime, so it is unit-testable
 // (test/log.test.ts on node:sqlite).
 //
-// - Only what contract/log.ts's registry names is kept, each field of its kind (cleanData): whatever a phone sends.
+// - Only what contract/log.ts's registry names (its relay events: contract/logRelay.ts) is kept, each field of its kind (cleanData): whatever a phone sends.
 // - The key gives the role (A, B, G) and is never kept. No IP, no user agent (a phone sends `os`, a word).
 // - One table, `log`, keyed by its receipt time (`id` = ms × 1000 + a counter, strictly increasing): a time range is a
 //   range of the primary key, so there is no index to write (each index row counts as a row written on the Free plan).
@@ -24,10 +24,8 @@
 import { roleOfKey, type Keys } from './auth.ts';
 import type { Sql } from './store.ts';
 import { countingSql } from './reqMeta.ts';
-import {
-  cleanData, errName, isLogEvent, isLogId, levelOf, LOG_BATCH_MAX, LOG_EVENTS, LOG_V,
-  type LogData, type LogEventName, type LogLevel
-} from '../../app/src/lib/contract/log.ts';
+import { errName, isLogId, levelOf, LOG_BATCH_MAX, LOG_V, type LogData, type LogLevel } from '../../app/src/lib/contract/log.ts';
+import { cleanData, isLogEvent, LOG_EVENTS, type LogEventName } from '../../app/src/lib/contract/logRelay.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 
 export interface LogIO {

@@ -1,7 +1,7 @@
 # Observability: the log, its reader, the alert
 
 What the phones and the relay log, how to read it, and what the relay costs against the Free plan. Code:
-`app/src/lib/contract/log.ts` (schema, registry), `app/src/lib/sync/log.ts` (phone), `relay/src/log.ts` · `logRoute.ts`
+`app/src/lib/contract/log.ts` (schema, the phones' registry), `logRelay.ts` (the relay's events), `app/src/lib/sync/log.ts` (phone), `relay/src/log.ts` · `logRoute.ts`
 · `reqMeta.ts` · `logObject.ts` (relay), `relay/scripts/logs.ts` (reader).
 
 ## Pieces
@@ -19,7 +19,8 @@ Stored: `id`, `ct` (phone clock), `lvl` (0 debug · 1 info · 2 warn · 3 error)
 `src`, `role` (from the key; the key is never kept), `sid` (session), `rid` (request, joins `api.*` to the relay's
 `req`), `q`, `build`, `os`, `d` (only the registry's fields, enforced by the relay).
 
-**What we log:** every event, level and field is in `LOG_EVENTS` (`contract/log.ts`). Names `area.verb` /
+**What we log:** every event, level and field is in `LOG_EVENTS` (`contract/log.ts` the phones', `contract/logRelay.ts` the relay's own:
+apart, off the phones' first load). Names `area.verb` /
 `area.noun`, never renamed. Error = lost data or a bug; warn = degraded or refused; info = lifecycle and samples; debug
 = polls. An ok path is sampled (`api.ok`) or a daily summary; routine failures `swallow:<name>`, user actions
 `act:<name>` counters.

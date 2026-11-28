@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { EVENT_TYPES, type EventRow, type MetricRow, type SnapshotRows } from './api.ts';
 import { guestMayWrite, membersOnly, rowsFor } from './guest.ts';
-import { FIN_TYPES } from './finance.ts';
+import { FIN_TYPES } from './finSlot.ts';
 import { isShareKind, SHARE_KINDS } from './share.ts';
 
 /** Every finance type the record accepts, read off EVENT_TYPES itself (not FIN_TYPES): a type added later is checked

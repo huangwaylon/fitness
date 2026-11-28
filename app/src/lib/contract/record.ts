@@ -29,7 +29,7 @@ import { menuHiddenOk, menuIdsOk, menuIdsRead } from './menu.ts';
 import { localDateAt, nextDay } from './tokyo.ts';
 import { farmOf } from './farm.ts';
 import { CHECK_PAST_DAYS, checkOf, checkSlot } from './checks.ts';
-import { finConfigOf, finEntryOf, finSlot, finTemplateOf, isFinType } from './finance.ts';
+import { finSlot, isFinType } from './finSlot.ts';
 import type { LocalDate, ShopItemId, Who } from '../types.ts';
 
 type Rec = Record<string, unknown>;
@@ -38,7 +38,7 @@ type Rec = Record<string, unknown>;
  * Shape checks per event type: a spend as spendOf takes it (its price and `day` judged by the record's clock). Whether the wallet
  * covers it and the pref values stay read-time rules in the model (`model/state.ts`), so the record stays a dumb log.
  * `now`: the server's clock (a tally's or island day's date may not be after tomorrow). The record's whole check adds the
- * shop's prices: contract/shopCheck.ts validEvent.
+ * shop's prices and the shared money's ops: contract/shopCheck.ts validEvent.
  */
 export function validEventData(type: string, d: Rec, now: number): boolean {
   // a trip's packing list, a person's tick or reset, a trip's private note (contract/pack.ts: its texts already clean,
@@ -56,9 +56,9 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
   if (type === 'hike_trk') return hikeTrkOf(d) !== null;
   // a trail's start time moved, or back to its plan's (contract/hikeStart.ts)
   if (type === 'hike_start') return hikeStartOf(d) !== null;
-  // the shared money (contract/finance.ts: its texts already clean, finClean): an entry (never `imp`, the import's
-  // mark: the admin's alone, relay/src/finance.ts), a recurring template, the config; members only (contract/guest.ts)
-  if (isFinType(type)) return type === 'fin_e' ? finEntryOf(d) !== null : type === 'fin_t' ? finTemplateOf(d) !== null : finConfigOf(d) !== null;
+  // the shared money: the record's whole check's (contract/shopCheck.ts validEvent, finValid), so the money's rules
+  // stay out of the phones' first load (this module is in it: eventSlot)
+  if (isFinType(type)) return false;
   switch (type) {
     case 'spend':
       return spendOf(d, now) !== null;

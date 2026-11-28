@@ -11,7 +11,8 @@
 // - the history (`finlog`, a member's read of fin_log: the desktop page), paged by seq;
 // - the admin's import (`fin_import`, record.ts fin-import): rows marked `imp: 1`, idempotent by id.
 // Counts only in the log (never an amount, a description or a category). Free of the Workers runtime (test/finance.test.ts).
-import { FIN_TYPES, finClean, finConfigOf, finEntryOf, finNet, finSlot, finTemplateOf, isFinType, type FinEntry, type FinType } from '../../app/src/lib/contract/finance.ts';
+import { finClean, finConfigOf, finEntryOf, finNet, finTemplateOf, type FinEntry } from '../../app/src/lib/contract/finance.ts';
+import { FIN_TYPES, finSlot, isFinType, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import type { EventRow, PersonId, Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { eventRow, LATE_MARGIN_MS, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';

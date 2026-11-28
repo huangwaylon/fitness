@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tokyoDayNum, wxOf, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
-import { cleanData } from '../../app/src/lib/contract/log.ts';
+import { cleanData } from '../../app/src/lib/contract/logRelay.ts';
 import { BACKOFF_MS, WX_EMPTY, changed, due, fetchTick, fixture, fold, highOf, mapHour, mapHours, omUrl, parseOpenMeteo, served, timeline, wxHealth, type FetchLike, type Hour, type WxState } from '../src/weather.ts';
 
 const DIR = `${import.meta.dirname}/fixtures/open-meteo`;

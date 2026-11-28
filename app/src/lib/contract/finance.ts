@@ -18,21 +18,15 @@ import type { PersonId } from '../types.ts';
 import { isLocalDate } from './api.ts';
 import { cleanLine } from './text.ts';
 import { isInt, isMs, only } from './ops.ts';
+import { FIN_CFG_ID, isFinId, isTplId, type FinType } from './finSlot.ts';
+export type { FinType };
 
 type Rec = Record<string, unknown>;
-
-/** The three event types. @public (relay/src/store.ts) */
-export const FIN_TYPES = ['fin_e', 'fin_t', 'fin_c'] as const;
-export type FinType = (typeof FIN_TYPES)[number];
-/** @public (relay/src/store.ts) */
-export const isFinType = (t: unknown): t is FinType => (FIN_TYPES as readonly unknown[]).includes(t);
 
 /** 100 % in basis points: a share is an integer 0…FIN_BP. */
 export const FIN_BP = 10_000;
 /** An amount at most (yen; at least 1). */
 export const FIN_AMT_MAX = 100_000_000;
-/** An id's characters at most. */
-const FIN_ID = 64;
 /** A description's characters at most, a note preset's (code points: one clean line). @public (the /money forms) */
 export const FIN_DESC = 200;
 /** A category's characters at most. @public (the /money forms) */
@@ -40,13 +34,6 @@ export const FIN_CAT = 40;
 /** The config's categories at most, its note presets'. */
 const FIN_CATS_MAX = 50;
 const FIN_NOTES_MAX = 50;
-/** The config's one slot id. */
-const FIN_CFG_ID = 'cfg';
-
-const ID = /^[A-Za-z0-9#:_-]+$/;
-/** A template's id: no `#` (it joins the month in an instance id), short enough that `<id>#YYYY-MM` is an id. */
-const TPL_ID = /^[A-Za-z0-9:_-]+$/;
-const TPL_ID_MAX = FIN_ID - 8;
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 /** An entry: an expense or a settlement. */
@@ -93,10 +80,6 @@ export const FIN_CFG_DEFAULT: Readonly<FinConfig> = Object.freeze({
   notes: []
 });
 
-/** An entry's id. */
-const isFinId = (v: unknown): v is string => typeof v === 'string' && v.length <= FIN_ID && ID.test(v);
-/** A template's id. */
-const isTplId = (v: unknown): v is string => typeof v === 'string' && v.length <= TPL_ID_MAX && TPL_ID.test(v);
 /** An amount: integer yen, 1…FIN_AMT_MAX. @public (lib/finance/, the /money forms) */
 export const isFinYen = (v: unknown): v is number => isInt(v, 1, FIN_AMT_MAX);
 /** A share: integer basis points, 0…FIN_BP. @public (lib/finance/) */
@@ -172,11 +155,11 @@ export function finConfigOf(d: Rec): FinConfig | null {
   return { cats: [...d.cats], split: { A, B }, notes: [...d.notes] };
 }
 
-/** The slot a `fin_*` op fills (its type's and id's), or null for a malformed id. @public (relay/src/store.ts) */
-export function finSlot(type: FinType, d: Rec): string | null {
-  if (type === 'fin_c') return d.id === FIN_CFG_ID ? `fin_c|${FIN_CFG_ID}` : null;
-  return (type === 'fin_e' ? isFinId(d.id) : isTplId(d.id)) ? `${type}|${d.id}` : null;
-}
+/** Whether the record keeps a `fin_*` op (its texts already clean, finClean): an entry (never `imp`, the import's mark:
+ *  the admin's alone, relay/src/finance.ts), a recurring template, the config; members only (contract/guest.ts). The
+ *  record's whole check's (contract/shopCheck.ts validEvent). */
+export const finValid = (type: FinType, d: Rec): boolean =>
+  type === 'fin_e' ? finEntryOf(d) !== null : type === 'fin_t' ? finTemplateOf(d) !== null : finConfigOf(d) !== null;
 
 /** A template's entry id for a month: `<template id>#YYYY-MM`. */
 export const finInstanceId = (templateId: string, month: string): string => `${templateId}#${month}`;

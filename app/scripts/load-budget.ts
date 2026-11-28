@@ -14,8 +14,11 @@ import { SHARDS } from '../src/lib/english/catalog.ts';
 const APP = join(import.meta.dirname, '..');
 const BUILD = join(APP, 'build-pages');
 const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
-/** The first load's caps (gzipped) and the install-time precache's. Why each is what it is: `git log -p` on this file. */
-const FIRST_JS = 377 * 1024;
+/** The first load's caps (gzipped) and the install-time precache's. Why each is what it is: `git log -p` on this file.
+ *  (Gzipped by the Node that runs it: CI's (its bundled zlib, 1.3) comes out ~0.4 % larger than a Mac's Homebrew
+ *  Node on the system's zlib 1.2.12, ~1.5 KB of the first load: check a cap against CI's number, or
+ *  `npx node@24 scripts/load-budget.ts` after a build.) */
+const FIRST_JS = 374 * 1024;
 const FIRST_CSS = 70 * 1024;
 const PRECACHE = 3.6 * 1024 * 1024;
 /** English Study's sheet chunk with the library's index. */
@@ -25,7 +28,7 @@ const SHARE_FIRST = 250 * 1024;
 /** ジム's page (/gym, build-pages/gym.html: the LINE menu's link, LINE's browser, cold, no service worker, often on
  *  mobile data): its JS and CSS, and the fonts it draws with (its own Zen Maru Gothic, styles/fonts-gym.css, and
  *  Fredoka's two), on the wire. */
-const GYM_FIRST_JS = 155 * 1024;
+const GYM_FIRST_JS = 153 * 1024;
 const GYM_FIRST_CSS = 21 * 1024;
 const GYM_FONTS = 170 * 1024;
 /** お金's own app (/money/, build-pages/money/index.html: its own home-screen app, docs/finance.md): its first load's
