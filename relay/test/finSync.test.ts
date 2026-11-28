@@ -48,6 +48,13 @@ describe('the old app’s money (money.js)', () => {
     ]);
     // the contract's finSplit agrees on every whole-bp share (the ¥45 × 0.7 case that exact maths got wrong)
     for (const amt of [1, 3, 45, 99, 101, 4210, 99999999]) for (const bp of [0, 3333, 5000, 7000, 8000, 10000]) expect(finSplit(amt, bp)).toEqual(splitYen(amt, bp / 10000));
+    // and on random ones: an imported row keeps its yen to the one
+    let x = 4210;
+    const r = () => (x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 2 ** 32; // (seeded: relay/ imports nothing of the app but contract/)
+    for (let i = 0; i < 50000; i++) {
+      const amt = 1 + Math.floor(r() * (i % 2 ? 100_000_000 : 50_000)), bp = Math.floor(r() * 10_001);
+      if (finSplit(amt, bp).payerYen !== splitYen(amt, bp / 10000).payerYen) throw new Error(`${amt} ${bp}`);
+    }
   });
 });
 
@@ -263,6 +270,45 @@ describe('the parity (finPlan.ts parity)', () => {
     const e2 = off.get('fin_e|e2')!;
     off.set('fin_e|e2', { ...e2, data: { ...e2.data, amt: 46 } });
     expect(parity(r, off, 'A')).toMatchObject({ ok: false, rows: ['e2'] });
+  });
+});
+
+describe('the parity and the plan: the edges', () => {
+  it('a row moved between tabs counts once; deleted on both sides, or on one and absent from the other, is no difference', () => {
+    const r = read({
+      p1: [row({ id: 'mv', date: '2026-08-05', amount: '1000', deleted_at: DELETED_AT }), row({ id: 'dd', date: '2026-08-06', amount: '10', deleted_at: DELETED_AT }), row({ id: 'sd', date: '2026-08-07', amount: '20', deleted_at: DELETED_AT })],
+      p2: [row({ id: 'mv', date: '2026-08-05', amount: '1000' })]
+    }, true);
+    expect(r.counts.supersededRows).toBe(1);
+    const p = plan(mapSheet(r, 'A'), held([
+      ['fin-imp-fin_e|dd', 'fin_e', { id: 'dd', k: 'x', d: '2026-08-06', amt: 99, payer: 'A', ps: 5000, desc: '', cat: '', del: NOW, imp: 1 }],
+      ['phone-1', 'fin_e', { id: 'rd', k: 'x', d: '2026-08-08', amt: 30, payer: 'B', ps: 5000, desc: '', cat: '', del: NOW }]
+    ]), r, { now: NOW });
+    // (dd: deleted both sides, its amount the Sheet's again (the import wrote it last); sd: deleted, not in the record yet:
+    // added deleted; rd: the record's alone and deleted already: left be)
+    expect(p.actions.map((x) => [x.slot, x.kind])).toEqual([['fin_e|mv', 'add'], ['fin_e|dd', 'change'], ['fin_e|sd', 'add']]);
+    const par = parity(r, p.after, 'A');
+    expect(par).toMatchObject({ ok: true, rows: [], net: { sheet: -500, record: -500 } });
+    expect(par.tabs.find((t) => t.tab === 'expenses_p2')).toMatchObject({ sheet: { live: 1, all: 1 }, record: { live: 1, all: 2 } });
+    // a missing config tab never fails the parity; the record's money read without the Sheet: every row named
+    expect(par.tabs.find((t) => t.tab === 'config')).toMatchObject({ sheet: { all: 0 }, record: { all: 0 } });
+    expect(parity(read({}, true), p.after, 'A')).toMatchObject({ ok: false, rows: ['mv'] });
+  });
+
+  it('the config: lists past 50 cut and said; one the contract can’t take, not synced; the record’s config never deleted', () => {
+    const many = Array.from({ length: 60 }, (_, i) => `c${i}`).join(', ');
+    const m = mapSheet(read({ config: [['categories', many], ['note_presets', many]] }), 'A');
+    expect(m.config).toEqual(['cats cut to 50 of 60', 'notes cut to 50 of 60']);
+    expect((m.rows.find((x) => x.type === 'fin_c')!.data.cats as string[]).length).toBe(50);
+    const blank = mapSheet(read({ config: [['categories', '\u200b']] }), 'A');
+    expect([blank.rows.some((x) => x.type === 'fin_c'), blank.config]).toEqual([false, ['the config is not one the contract takes: not synced']]);
+    const r = read({}, true);
+    expect(plan(mapSheet(r, 'A'), held([['phone-c', 'fin_c', { id: 'cfg', cats: ['x'], split: { A: 5000, B: 5000 }, notes: [] }]]), r, { now: NOW }).actions).toEqual([]);
+  });
+
+  it('a snapshot row it can’t read, or not the money’s, is no slot', () => {
+    const rows = [['t', 'A', 'e1', 'fin_e', '{oops'], ['t', 'A', 'e2', 'find', '{"id":"x"}'], ['t', 'A', 'e3', 'fin_e', '[1]'], ['t', 'A', 'e4', 'fin_t', '{"id":"rent"}']];
+    expect([...heldOf(rows).keys()]).toEqual(['fin_t|rent']);
   });
 });
 

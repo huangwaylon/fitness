@@ -2,7 +2,7 @@
 // the record parses a byte, the record's own rule), soft delete by `del` (never pruned), the append-only fin_log in the
 // op's transaction, the money's own snapshot, pairing codes, the nightly check, the admin's import, the history read.
 import { createHash } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
@@ -91,20 +91,39 @@ describe('the gate (the Worker, before the record parses a byte)', () => {
 });
 
 describe('the record: members only (the second layer, behind the gate)', () => {
-  it('takes a member’s entry, template and config; refuses the guest each (forbidden) and never serves it them', () => {
-    expect(a('event', ev('a1', 'fin_e', entry('e1')))).toMatchObject({ ok: true });
-    expect(b('event', ev('b1', 'fin_t', tpl))).toMatchObject({ ok: true });
-    expect(a('events', { events: [ev('a2', 'fin_c', cfg), ev('a3', 'find', { kind: 'fish', id: 'koi' })] }).results).toMatchObject([{ ok: true }, { ok: true }]);
-    for (const t of FIN) expect(g('event', ev(`g-${t}`, t, sample[t] ?? {})), t).toEqual({ ok: false, error: 'forbidden' });
-    expect(g('events', { events: [ev('g1', 'fin_e', entry('e9'))] }).results).toEqual([{ id: 'g1', ok: false, error: 'forbidden' }]);
-    const types = (r: Record<string, any>) => r.rows.events.map((x: unknown[]) => x[3]);
-    expect(types(a('snapshot'))).toEqual(['fin_e', 'fin_t', 'fin_c', 'find']);
-    expect(types(g('snapshot'))).toEqual(['find']);
-    expect(types(g('snapshot', { page: 10 }))).toEqual(['find']);
-    expect(types(g('snapshot', { since: new Date(T0 - 1000).toISOString() }))).toEqual(['find']);
-    expect(g('snapshot', { kinds: 'fin' })).toEqual({ ok: false, error: 'forbidden' });
-    expect(g('finlog')).toEqual({ ok: false, error: 'forbidden' });
-    expect(g('paircode')).toEqual({ ok: false, error: 'forbidden' });
+  it('every fin_* type × every path (enumerated from EVENT_TYPES): the guest refused or shown nothing, a member served', () => {
+    const forbidden = { ok: false, error: 'forbidden' };
+    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] } };
+    a('event', ev('f0', 'find', { kind: 'fish', id: 'koi' }));
+    now += 1000;
+    const since = new Date(now - 1).toISOString();
+    for (const t of FIN) {
+      // a member's write of each, and its edit: kept, logged, the room told `guest: false`
+      expect(a('event', ev(`m-${t}`, t, sample[t])), t).toEqual({ ok: true });
+      expect(b('events', { events: [ev(`m2-${t}`, t, edit[t])] }).results, t).toMatchObject([{ ok: true }]);
+      expect(notices.slice(-2).map(([, guest]) => guest), t).toEqual([false, false]);
+      // the guest: a write alone, in a batch, in a group beside its own find (all or none), refused before the id is read
+      expect(g('event', ev(`g-${t}`, t, sample[t])), t).toEqual(forbidden);
+      expect(g('event', ev(`m-${t}`, t, sample[t])), t).toEqual(forbidden);
+      expect(g('events', { events: [ev(`g2-${t}`, t, sample[t])] }).results, t).toEqual([{ id: `g2-${t}`, ...forbidden }]);
+      const grp = g('events', { events: [{ ...ev(`g3-${t}`, 'find', { kind: 'fish', id: 'dab' }), group: `grp-${t}` }, { ...ev(`g4-${t}`, t, sample[t]), group: `grp-${t}` }] });
+      expect(grp.results.map((r: Record<string, unknown>) => r.error), t).toEqual(['bad_request', 'forbidden']);
+      expect(g('finlog', { type: t }), t).toEqual(forbidden);
+      expect(g('finlog', { id: String((sample[t] as { id: string }).id) }), t).toEqual(forbidden);
+    }
+    for (const extra of [{}, { page: 2 }, { since }, { since, page: 1 }]) expect(g('snapshot', { kinds: 'fin', ...extra }), JSON.stringify(extra)).toEqual(forbidden);
+    expect(g('paircode')).toEqual(forbidden);
+    expect(call(KEY_C, 'pairredeem', { code: 'ZZZZ-ZZZZ' })).toEqual({ ok: false, error: 'bad_request' });
+    // its snapshots, whole, paged at every size, a poll since a time, paged too: its own rows only
+    const ids = (r: Record<string, any>) => r.rows.events.map((x: unknown[]) => x[2]);
+    expect(ids(g('snapshot'))).toEqual(['f0']);
+    for (const page of [1, 2, 7]) expect(ids(g('snapshot', { page })), String(page)).toEqual(['f0']);
+    expect(ids(g('snapshot', { since }))).toEqual([]);
+    expect(ids(g('snapshot', { since, page: 1 }))).toEqual([]);
+    // a member's: every money row; nothing of the guest's in the record or its log
+    expect(a('snapshot', { kinds: 'fin' }).rows.events.map((x: unknown[]) => x[3]).sort()).toEqual([...FIN].sort());
+    expect(finLog().map((r) => r.who).sort()).toEqual([...FIN.map(() => 'A'), ...FIN.map(() => 'B')].sort());
+    expect(JSON.stringify(a('snapshot').rows.events)).not.toMatch(/"G"/);
   });
 
   it('the guest never hears of a write of the money alone; a batch with anything else, as before', () => {
@@ -505,5 +524,158 @@ describe('the security review’s findings (2026-11-28)', () => {
     // a stranger's escaped key is refused as a plain one is; a member's goes on
     expect(await send(`{"k\\u0065y":"${'d'.repeat(64)}","action":"whoami"}`)).toEqual({ ok: false, error: 'unauthorized' });
     expect(await send(`{"k\\u0065y":"${KEY_A}","action":"whoami"}`)).toMatchObject({ ok: true, me: 'A' });
+  });
+});
+
+describe('pairing: the edges', () => {
+  const redeem = (code: string) => call(undefined, 'pairredeem', { code });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('the code: 8 of 32 letters (no 0 O 1 I), each byte’s low five bits, so every letter is as likely', () => {
+    const seen = new Map<string, number>();
+    for (let base = 0; base < 256; base += 8) {
+      vi.spyOn(crypto, 'getRandomValues').mockImplementationOnce(<T extends ArrayBufferView | null>(arr: T): T => ((arr as unknown as Uint8Array).set([0, 1, 2, 3, 4, 5, 6, 7].map((i) => base + i)), arr));
+      const m = a('paircode');
+      expect(m.ok, String(base)).toBe(true);
+      for (const ch of m.code.replace('-', '')) seen.set(ch, (seen.get(ch) ?? 0) + 1);
+      expect(redeem(m.code)).toMatchObject({ ok: true }); // (frees the member's slot)
+      now += 60_000; // (a minute's tries each)
+    }
+    expect([...seen.keys()].sort().join('')).toBe('23456789ABCDEFGHJKLMNPQRSTUVWXYZ');
+    expect(new Set(seen.values())).toEqual(new Set([8]));
+  });
+
+  it('expires at exactly its 5 minutes; a slot freed by a redeem or an expiry; another member’s code their own key', () => {
+    const m1 = a('paircode');
+    now += PAIR_TTL_MS - 1;
+    expect(redeem(m1.code)).toMatchObject({ ok: true, me: 'A' });
+    const codes = [a('paircode'), a('paircode'), a('paircode')];
+    expect(a('paircode')).toMatchObject({ ok: false, error: 'busy', detail: 'too many codes' });
+    // a member's cap is theirs alone
+    const mb = b('paircode');
+    expect(redeem(mb.code.replace('-', '').toLowerCase())).toEqual({ ok: true, me: 'B', key: KEY_B });
+    expect(redeem(codes[0].code)).toMatchObject({ ok: true, me: 'A' });
+    expect(a('paircode')).toMatchObject({ ok: true });
+    now += PAIR_TTL_MS;
+    expect(redeem(codes[1].code)).toEqual({ ok: false, error: 'forbidden', detail: 'code' });
+    for (let i = 0; i < 3; i++) expect(a('paircode')).toMatchObject({ ok: true });
+  });
+
+  it('kept only as SHA-256 keyed with both members’ keys: new keys void every code; a wrong code leaves the others', () => {
+    const m = a('paircode');
+    const raw = m.code.replace('-', '');
+    const h = db.sql.exec<{ h: string }>('SELECT h FROM fin_pair').toArray()[0].h;
+    expect(h).toBe(sha256Hex(`pair|${KEY_A}|${KEY_B}|${raw}`));
+    expect(h).not.toBe(sha256Hex(raw));
+    expect(redeem('2345-6789')).toEqual({ ok: false, error: 'forbidden', detail: 'code' });
+    const rotated = new StoreCore({ sql: db.sql, tx: db.tx, keys: { ...KEYS, KEY_B: 'e'.repeat(64) }, now: () => now, notify: () => {} });
+    expect(rotated.handle({ action: 'pairredeem', code: m.code }, 100)).toEqual({ ok: false, error: 'forbidden', detail: 'code' });
+    // (a redeem deletes by the hash: the rotated record's miss took nothing; the code still pairs here)
+    expect(redeem(m.code)).toEqual({ ok: true, me: 'A', key: KEY_A });
+  });
+
+  it('refuses before counting: no code, a non-string, past 32 characters, not 8 letters once separators go', () => {
+    for (const code of [undefined, 12345678, '', 'ABCD-EFG', 'ABCD-EFGHJ', 'ABCD-EFGH'.padEnd(33, ' '), '????????']) expect(call(undefined, 'pairredeem', { code }), String(code)).toEqual({ ok: false, error: 'bad_request' });
+    for (let i = 0; i < PAIR_TRIES_PER_MINUTE; i++) expect(redeem(`ZZZZ ZZZ${i % 2 ? 'Y' : 'X'}`)).toMatchObject({ error: 'forbidden' });
+  });
+});
+
+describe('the history (finlog): what it refuses, its default page', () => {
+  it('a page of 100 by default with `next`; nothing past the last; each malformed field refused', () => {
+    for (let i = 0; i < 101; i++) a('event', ev(`a${i}`, 'fin_e', entry('e1', { amt: 1000 + i })));
+    const p = a('finlog');
+    expect([p.rows.length, p.next]).toEqual([100, 100]);
+    expect(a('finlog', { after: 100 }).rows.map((r: unknown[]) => r[0])).toEqual([101]);
+    expect(a('finlog', { after: 101 })).toEqual({ ok: true, rows: [] });
+    expect(a('finlog', { id: 'none' })).toEqual({ ok: true, rows: [] });
+    expect(a('finlog', { type: 'fin_t' })).toEqual({ ok: true, rows: [] });
+    for (const body of [{ id: '' }, { id: 'x'.repeat(65) }, { id: 7 }, { type: 'fin_x' }, { after: -1 }, { after: 1.5 }, { after: '3' }, { desc: 1 }, { limit: 0 }, { limit: 1.5 }, { limit: '10' }])
+      expect(a('finlog', body), JSON.stringify(body)).toEqual({ ok: false, error: 'bad_request' });
+  });
+});
+
+describe('fin_log: what each op leaves', () => {
+  it('a delete and a restore, a template’s and the config’s edits: the slot’s data before and after, the sender', () => {
+    a('event', ev('a1', 'fin_e', entry('e1')));
+    b('event', ev('b1', 'fin_e', entry('e1', { del: T0 })));
+    a('event', ev('a2', 'fin_e', entry('e1')));
+    b('event', ev('b2', 'fin_t', tpl));
+    a('event', ev('a3', 'fin_t', { ...tpl, to: '2026-10' }));
+    a('event', ev('a4', 'fin_c', cfg));
+    b('event', ev('b3', 'fin_c', { ...cfg, split: { A: 5000, B: 5000 } }));
+    expect(finLog().map((r) => [r.who, r.type, r.before && JSON.parse(r.before), JSON.parse(r.after)])).toEqual([
+      ['A', 'fin_e', null, entry('e1')], ['B', 'fin_e', entry('e1'), entry('e1', { del: T0 })], ['A', 'fin_e', entry('e1', { del: T0 }), entry('e1')],
+      ['B', 'fin_t', null, tpl], ['A', 'fin_t', tpl, { ...tpl, to: '2026-10' }],
+      ['A', 'fin_c', null, cfg], ['B', 'fin_c', cfg, { ...cfg, split: { A: 5000, B: 5000 } }]
+    ]);
+  });
+
+  it('a group (the desk’s batch) is all or none: one bad op, no row kept or logged; a good one, each op logged', () => {
+    a('event', ev('a0', 'fin_e', entry('e1')));
+    const bad = a('events', { events: [{ ...ev('k1', 'fin_e', entry('e1', { amt: 2000 })), group: 'dkb1' }, { ...ev('k2', 'fin_e', entry('e2', { amt: 0 })), group: 'dkb1' }] });
+    expect(bad.results.map((r: Record<string, unknown>) => r.error)).toEqual(['bad_request', 'bad_request']);
+    expect(finLog()).toHaveLength(1);
+    const ok = a('events', { events: [{ ...ev('k3', 'fin_e', entry('e1', { amt: 2000 })), group: 'dkb2' }, { ...ev('k4', 'fin_e', entry('e2')), group: 'dkb2' }] });
+    expect(ok.results.every((r: Record<string, unknown>) => r.ok)).toBe(true);
+    expect(finLog().map((r) => [r.id, r.before && JSON.parse(r.before).amt])).toEqual([['e1', null], ['e1', 1000], ['e2', null]]);
+    expect(store.fin.check()).toMatchObject({ drift: false, n: 2 });
+  });
+
+  it('a dump’s malformed log rows are skipped and counted on load', () => {
+    const good = [1, '2026-11-28T03:00:00.000Z', 'A', 'fin_e', 'e1', null, JSON.stringify(entry('e1'))];
+    const bad = [[1.5, ...good.slice(1)], [2, 5, ...good.slice(2)], [3, good[1], 'A', 'food', 'e1', null, '{}'], [4, good[1], 'A', 'fin_e', 'e1', 7, '{}'], [5, good[1], 'A', 'fin_e', 'e1', null, null], 'row', null];
+    expect(store.fin.load([good, ...bad])).toEqual({ fin_log: 1, skipped: bad.length });
+  });
+});
+
+describe('the nightly check: each kind of drift', () => {
+  it('a slot with no log row, a log row with no slot, a deletion behind the log’s back; unreadable rows counted', () => {
+    a('event', ev('a1', 'fin_e', entry('e1')));
+    a('event', ev('a2', 'fin_t', tpl));
+    expect(store.fin.check()).toEqual({ n: 1, logN: 1, net: 500, logNet: 500, drift: false, bad: 0 });
+    // a deleted entry put in behind the log: the count and the balance agree, the slots don't
+    db.sql.exec("INSERT INTO events (id, at, person, type, data, slot, late) VALUES ('x1', '2026-11-28T03:00:01.000Z', 'A', 'fin_e', ?, 'fin_e|x1', NULL)", JSON.stringify(entry('x1', { del: T0 })));
+    expect(store.fin.check()).toMatchObject({ n: 1, logN: 1, net: 500, logNet: 500, drift: true });
+    db.sql.exec("DELETE FROM events WHERE id = 'x1'");
+    expect(store.fin.check().drift).toBe(false);
+    // a log row for an entry the slots never had
+    store.fin.note('2026-11-28T03:00:02.000Z', 'A', 'fin_e', 'ghost', null, JSON.stringify(entry('ghost', { amt: 2 })));
+    expect(store.fin.check()).toMatchObject({ logN: 2, logNet: 501, drift: true });
+    db.sql.exec("DELETE FROM fin_log WHERE id = 'ghost'");
+    // deleted behind the log's back: the count and the balance
+    db.sql.exec("UPDATE events SET data = ? WHERE id = 'a1'", JSON.stringify(entry('e1', { del: T0 })));
+    expect(store.fin.check()).toMatchObject({ n: 0, logN: 1, net: 0, logNet: 500, drift: true });
+    db.sql.exec("UPDATE events SET data = '{not json' WHERE id = 'a1'");
+    expect(store.fin.check()).toMatchObject({ bad: 1, drift: true });
+  });
+});
+
+describe('the import and the sync: the edges', () => {
+  const sync = (rows: object[], dry = false) => store.fin.importRows({ sync: true, rows, ...(dry ? { dry: true } : {}) });
+  const slotData = (slot: string) => JSON.parse(db.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', slot).toArray()[0].data);
+
+  it('a chunk of exactly FIN_IMPORT_MAX rows; a slot twice in one chunk a duplicate; junk rows bad; one notice, none for nothing new', () => {
+    const rows = Array.from({ length: FIN_IMPORT_MAX }, (_, i) => ({ type: 'fin_e', data: entry(`x${i % 499}`, i === 1 ? { del: T0 } : {}) }));
+    expect(store.fin.importRows({ rows })).toEqual({ ok: true, dry: false, added: 499, dup: 1, bad: 0 });
+    expect(notices).toHaveLength(1);
+    expect(store.fin.importRows({ rows: [null, 'x', { type: 'fin_e' }, { type: 'fin_e', data: [] }, { type: 'fin_e', data: { ...entry('y'), extra: 1 } }, { type: 'fin_e', data: entry('x1') }] }))
+      .toEqual({ ok: true, dry: false, added: 0, dup: 1, bad: 5 });
+    expect(notices).toHaveLength(1);
+    expect(store.fin.check()).toMatchObject({ drift: false, n: 498 });
+    expect(store.fin.importRows({ rows: 'x' })).toEqual({ ok: false, error: 'bad_request' });
+  });
+
+  it('a template’s and the config’s change by their base; an empty base refused; a dry run counts stale and changed alike, writing nothing', () => {
+    sync([{ type: 'fin_t', data: tpl, base: null }, { type: 'fin_c', data: cfg, base: null }]);
+    const id = (slot: string) => db.sql.exec<{ id: string }>('SELECT id FROM events WHERE slot = ?', slot).toArray()[0].id;
+    const tBase = id('fin_t|rent'), cBase = id('fin_c|cfg');
+    a('event', ev('a1', 'fin_c', { ...cfg, notes: ['phone'] }));
+    const rows = [{ type: 'fin_t', data: { ...tpl, to: '2026-12' }, base: tBase }, { type: 'fin_c', data: { ...cfg, cats: ['Rent'] }, base: cBase }, { type: 'fin_e', data: entry('n1'), base: '' }];
+    const n = finLog().length;
+    expect(sync(rows, true)).toEqual({ ok: true, dry: true, sync: true, added: 0, changed: 1, dup: 0, stale: 1, bad: 1 });
+    expect(finLog()).toHaveLength(n);
+    expect(sync(rows)).toMatchObject({ changed: 1, stale: 1, bad: 1 });
+    expect(slotData('fin_t|rent').to).toBe('2026-12');
+    expect(slotData('fin_c|cfg').notes).toEqual(['phone']);
   });
 });
