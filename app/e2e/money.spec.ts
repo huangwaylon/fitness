@@ -322,17 +322,19 @@ test('one ✕ on screen: the page’s hidden while its sheet is up; closing 設�
 
 test('every small control has a full tap target (44px) under its look', async ({ page }) => {
   await openMoney(page);
+  // (44 px, less a sub-pixel: Linux Chromium measured min-height 44px as 43.99997)
+  const TAP = 43.9;
   const hit = (l: Locator) => l.evaluate((el) => {
     const r = el.getBoundingClientRect(), b = getComputedStyle(el, '::before');
     return Math.min(Math.max(r.width, parseFloat(b.width) || 0), Math.max(r.height, parseFloat(b.height) || 0));
   });
   for (const l of [page.locator('[data-fin-delete]').first(), page.locator('[data-fin-record]').first(), page.locator('[data-fin-paid-toggle]')])
-    expect(await hit(l)).toBeGreaterThanOrEqual(44);
+    expect(await hit(l)).toBeGreaterThanOrEqual(TAP);
   await press(page.locator('[data-fin-add]'));
-  expect(await hit(page.locator('[data-fin-note]').first())).toBeGreaterThanOrEqual(44);
-  expect((await page.locator('[data-fin-field="cat"]').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await hit(page.locator('[data-fin-note]').first())).toBeGreaterThanOrEqual(TAP);
+  expect((await page.locator('[data-fin-field="cat"]').boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
   await press(page.locator('[data-fin-split="custom"]'));
-  expect(await hit(page.locator('[data-fin-preset]').first())).toBeGreaterThanOrEqual(44);
+  expect(await hit(page.locator('[data-fin-preset]').first())).toBeGreaterThanOrEqual(TAP);
   // (a tap at the hit's edge, past the look, lands)
   const note = page.locator('[data-fin-note]').first();
   const box = (await note.boundingBox())!;
