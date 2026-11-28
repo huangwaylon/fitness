@@ -16,6 +16,7 @@ import type { EventRow, PersonId, Who } from '../../app/src/lib/contract/api.ts'
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { eventRow, LATE_MARGIN_MS, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
 import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
+import { canon, FIN_IMPORT_ID, FIN_IMPORT_MAX } from './finImport.ts';
 
 export const FIN_TABLES = [
   // (`who`: the sender, or `imp` for the admin's import; `before` null for a slot's first op)
@@ -36,10 +37,6 @@ export const PAIR_TRIES_PER_MINUTE = 30;
 /** The code's letters (no 0 O 1 I: read aloud or typed from another screen), 32 so a byte's low five bits pick one evenly. */
 const PAIR_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const PAIR_LEN = 8;
-/** An import request's rows at most (record.ts sends FIN_IMPORT_CHUNK). */
-export const FIN_IMPORT_MAX = 500;
-/** The import's event ids' prefix (`fin-imp-<slot>`): no phone may send one (store.ts keep). */
-export const FIN_IMPORT_ID = 'fin-imp-';
 /** A `finlog` page's rows by default, at most. */
 const FINLOG_PAGE = 100;
 const FINLOG_PAGE_MAX = 500;
@@ -234,6 +231,7 @@ export class FinCore {
   importRows(o: Rec): Reply {
     const rows = o.rows, dry = o.dry === true;
     if (!Array.isArray(rows) || rows.length > FIN_IMPORT_MAX) return fail('bad_request');
+    if (o.sync !== undefined) return o.sync === true ? this.syncRows(rows, dry) : fail('bad_request');
     const t0 = this.b.io.now();
     let last = '';
     const out = this.b.io.tx(() => {
@@ -277,6 +275,59 @@ export class FinCore {
     // (the members' phones fetch them; never the guest, who sees none: room.ts guestNotice)
     if (last) this.b.io.notify({ what: 'event', who: 'A', at: last, rev: this.b.rev() }, false);
     return { ok: true, dry, ...out };
+  }
+
+  /**
+   * The Sheet's sync (`fin_import {sync: true, rows: [{type, data, base}], dry?}`, scripts/fin-sync.ts; docs/finance.md
+   * "Sync from the Sheet"): each row the slot's new data, written over what the slot holds (the Sheet wins while it's
+   * the system of record) only when the slot still holds what the tool planned from: `base` the event id it saw there
+   * (null: the slot empty), else `stale` (someone wrote since: the tool's next run sees it). A row the slot already
+   * holds is a duplicate (a re-run writes nothing). Kept under `fin-imp-<slot>` (or `…|<at>` when the import's id is
+   * taken), so the slot's last writer reads as the import; its fin_log row `who` imp, `before` the slot's data. Entries
+   * marked `imp: 1`; a soft delete is a `del` in the data, never a removal. One transaction; `dry`: counted only.
+   */
+  private syncRows(rows: unknown[], dry: boolean): Reply {
+    const t0 = this.b.io.now();
+    let last = '';
+    const out = this.b.io.tx(() => {
+      const c = { added: 0, changed: 0, dup: 0, stale: 0, bad: 0 };
+      const seen = new Set<string>();
+      for (const r of rows) {
+        const type = isRec(r) ? r.type : undefined;
+        const base = isRec(r) ? r.base : undefined;
+        if (!isRec(r) || !isFinType(type) || !isRec(r.data) || !(base === null || (typeof base === 'string' && base.length > 0))) {
+          c.bad++;
+          continue;
+        }
+        const d: Rec = { ...finClean(type, r.data), ...(type === 'fin_e' ? { imp: 1 } : {}) };
+        const ok = type === 'fin_e' ? finEntryOf(d, { imp: true }) : type === 'fin_t' ? finTemplateOf(d) : finConfigOf(d);
+        const slot = ok ? finSlot(type, d) : null;
+        if (!ok || !slot || seen.has(slot)) {
+          c.bad++;
+          continue;
+        }
+        seen.add(slot);
+        const cur = this.b.io.sql.exec<{ id: string; data: string }>('SELECT id, data FROM events WHERE slot = ?', slot).toArray()[0] ?? null;
+        const json = JSON.stringify(d);
+        if (cur && canon(this.b.rowRec(cur.data, 'fin')) === canon(d)) {
+          c.dup++;
+          continue;
+        }
+        if ((cur?.id ?? null) !== base) {
+          c.stale++;
+          continue;
+        }
+        c[cur ? 'changed' : 'added']++;
+        if (dry) continue;
+        const at = (last = this.b.nextAt()), id = `${FIN_IMPORT_ID}${slot}`;
+        this.b.put(this.b.known(id) ? `${id}|${at}` : id, at, type === 'fin_c' ? 'A' : (d.payer as PersonId), type, json, slot, null);
+        this.note(at, 'imp', type, String(d.id), cur?.data ?? null, json);
+      }
+      return c;
+    });
+    this.b.io.log?.('fin.import', { dry, sync: true, ...out, ms: this.b.io.now() - t0 });
+    if (last) this.b.io.notify({ what: 'event', who: 'A', at: last, rev: this.b.rev() }, false);
+    return { ok: true, dry, sync: true, ...out };
   }
 }
 

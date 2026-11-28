@@ -135,6 +135,12 @@ every command.
 | `held [A\|B]`, `promote <person> <date> <metric> [value]` | held-back zeros; promote one |
 | `fin-import [dry] <file.json>`, `fincheck` | the shared money's one-off import (early in the UTC day, `dry` first; the file never in the repo) and its nightly check now ([finance](../finance.md#import)) |
 
+<a id="fin-sync"></a>**The Sheet's sync** (by hand only, this Mac; never a cron): from `relay/`,
+`set -a; . ~/.config/island-fund/keys; set +a; node scripts/fin-sync.ts` (a dry run: the plan and the parity), then
+`--apply` early in the UTC day once the parity reads as expected; conflicts are left alone unless `--force`
+([finance](../finance.md#sync-from-the-sheet)). Needs `~/.config/island-fund/sf-app-key` (mode 600) and the old app's
+`.env`; prints to this terminal only.
+
 <a id="saved-places"></a>**Saved places** ([backend](../backend.md#saved-places)): `places-pull.yml` runs
 `places-pull [--recent] [--force]` (signed with `RELAY_PLACES_KEY`); `places-ids` / `places-details <file>` feed
 `places-details.yml` (docs/places.md "Details"); `places` runs a tick. Parsing broke (`cron.places` error): the last

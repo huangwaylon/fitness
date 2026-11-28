@@ -458,7 +458,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    * - `backup`: the daily backup now (archive.ts), whether or not today's is up (it replaces it); its outcome;
    * - `wx {refresh?, s?, fx?}`: the room's real weather (index.ts wxAdmin): fetch it now, put a fixture timeline in, or
    *   say how it is;
-   * - `fin_import {rows, dry?}`: the shared money's rows (finance.ts importRows: `imp: 1`, idempotent by id), refused
+   * - `fin_import {rows, dry?, sync?}`: the shared money's rows (finance.ts importRows: `imp: 1`, idempotent by id; `sync`:
+   *   the Sheet's sync, each row written over its slot when the slot still holds its `base`: syncRows), refused
    *   past FIN_IMPORT_WRITES_PCT of the day's rows written; `fincheck`: the nightly check now (its balance the
    *   operator's alone: never logged).
    */

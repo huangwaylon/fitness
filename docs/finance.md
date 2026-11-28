@@ -81,6 +81,52 @@ error and sets `/health/log`'s `finDrift`, which opens the `alert` issue (health
 - Prints counts and the file's balance per person on the terminal; the log keeps counts only (`fin.import`).
 - The data file is never committed (the repo is public), nor its figures in a commit message.
 
+## Sync from the Sheet
+While the old app's Google Sheet is still the couple's system of record (the proof of concept), a one-way sync copies
+it into the record on demand: `relay/scripts/fin-sync.ts`, run by hand from the owner's Mac (never a cron or launchd:
+no recurring jobs on a Mac), output on that terminal only.
+```sh
+cd relay; set -a; . ~/.config/island-fund/keys; set +a
+node scripts/fin-sync.ts            # --dry (the default): the plan and the parity, nothing written
+node scripts/fin-sync.ts --apply    # write the plan, then the parity again on the record re-read
+```
+Flags: `--force` (conflicts written over too), `--p1 A|B` (whose the Sheet's p1 is; A by default, p2 the other),
+`--months` (every month's spend, not only those that differ), `--test` (the test relay).
+- **Reading, as the old app does** (`scripts/finSheet.ts`, ported from sharedfinances `schema.js`, `sheets.js`
+  `loadAll`, `ledgerState.js` `reconcileById`, `sheetConfig.js`, `money.js`, `balance.js`): the app key
+  (`~/.config/island-fund/sf-app-key`, mode 600) POSTed as text/plain to the Apps Script URL (`VITE_SCRIPT_URL` in the
+  old app's `.env`) mints a token, then ONE `values:batchGet` of the five tabs (a GET: no write is ever sent to
+  Google). The tab is the payer; a blank share is even; an id repeated across tabs is reconciled (live over dead, the
+  first live, then the latest `deleted_at`); every row the old app counts (undecoded, undated, unattributed, hidden
+  duplicates, refused templates) is listed by tab and row number only. The URL, key, token and spreadsheet id are read
+  at run time and never printed, logged or written; nothing is cached on disk.
+- **Mapping** (`scripts/finPlan.ts mapSheet`): an expense `k` 'x', a settlement `k` 's' (share 0, no category), a
+  recurring instance keeps `<tpl>#YYYY-MM`; `payer_share` → basis points (one not exact is listed and rounded; the
+  parity checks each row's yen); `deleted_at` → `del` (ms; an unreadable stamp: the entry's day, listed); a template's
+  blank months → `[]`, blank `active_from` → `2000-01`, blank share → null; the config's categories, both default
+  shares and the note presets (a missing config tab: not synced). A row the contract can't take (an undated or zero
+  amount entry, a bad id, a template with no description) is refused by place, never sent.
+- **The plan** (`plan`), against the members' fin-only snapshot (its rows only, by `events_type_person`): each Sheet
+  row is **added** (empty slot), **changed** (the slot's last writer was the import: its event id `fin-imp-…`, the same
+  op as its fin_log row `who` imp) or unchanged (equal but for `imp`); a live record row whose id the Sheet holds
+  nowhere is **deleted** (`del` = now, never removed). A slot a phone wrote last that the Sheet disagrees with, or a
+  phone's own row missing from the Sheet, is a **conflict**: listed by slot, written over only with `--force`. A row
+  whose id is on a Sheet row the sync refused is left alone.
+- **Parity** (`parity`), on the planned state for a dry run and on the record re-read after `--apply`: live rows per
+  tab (expenses_p1/p2 by payer, settlements, recurring, config), each person's all-time balance computed the old app's
+  way (computeBalance on the Sheet's rows) against `finNet`, to the yen; each month's spend (expenses, live, by
+  `d.slice(0, 7)`); the ids of any entry that differs (live, payer, kind, amount, month or the payer's yen) or is on
+  one side only. `--apply` exits non-zero unless the parity holds afterwards.
+- **Writing:** `fin_import {sync: true, rows: [{type, data, base}]}` (`src/finance.ts syncRows`), 200 rows a request,
+  the import's budget rule (refused past 50 % of the day's rows written: run it early in the UTC day). Each row is
+  written over its slot only while the slot still holds the event id the plan saw (`base`; null: empty), else counted
+  `stale` (someone wrote since: run again); a row already so is a duplicate, so a re-run writes nothing. Entries keep
+  `imp: 1`; each write is a fin_log row (`who` imp, `before` the slot's data). The tool first asks the relay a dry,
+  empty sync and stops if the relay doesn't know it yet (CI deploys the relay first).
+- Tests: `relay/test/finSync.test.ts` (synthetic rows only: the old app's schema, sheets, money and recurring test
+  cases, the mapping, the plan, the parity, the mint and the batchGet against mocks, a sync end to end through the
+  record), `relay/test/finance.test.ts` (the sync's upsert, `del`, `stale`).
+
 ## Budget
 Steady use is ~30 rows written a day. An import of 3,000 rows writes ~30k of the account's 100k. `finlog` reads a
 page; the nightly check reads the money's rows twice.

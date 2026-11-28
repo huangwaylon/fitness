@@ -7,7 +7,8 @@ import { StoreCore } from '../src/store.ts';
 import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
-import { FIN_IMPORT_MAX, PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS, sha256Hex } from '../src/finance.ts';
+import { PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS, sha256Hex } from '../src/finance.ts';
+import { FIN_IMPORT_MAX } from '../src/finImport.ts';
 import { EVENT_TYPES } from '../../app/src/lib/contract/api.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
@@ -305,6 +306,52 @@ describe('the admin’s import (fin_import)', () => {
 
   it('refuses a chunk past FIN_IMPORT_MAX rows', () => {
     expect(store.fin.importRows({ rows: Array.from({ length: FIN_IMPORT_MAX + 1 }, (_, i) => ({ type: 'fin_e', data: entry(`x${i}`) })) })).toEqual({ ok: false, error: 'bad_request' });
+  });
+});
+
+describe('the Sheet’s sync (fin_import sync: upsert and del, by base)', () => {
+  const sync = (rows: object[], dry = false) => store.fin.importRows({ sync: true, rows, ...(dry ? { dry: true } : {}) });
+  const slotId = (slot: string) => db.sql.exec<{ id: string }>('SELECT id FROM events WHERE slot = ?', slot).toArray()[0]?.id ?? null;
+  const data = (slot: string) => JSON.parse(db.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', slot).toArray()[0].data);
+
+  it('adds to an empty slot (base null), writes over its own row (base its id), a re-run is all duplicates; dry writes nothing', () => {
+    expect(sync([{ type: 'fin_e', data: entry('s1'), base: null }, { type: 'fin_c', data: cfg, base: null }], true)).toEqual({ ok: true, dry: true, sync: true, added: 2, changed: 0, dup: 0, stale: 0, bad: 0 });
+    expect(a('snapshot').rows.events).toEqual([]);
+    expect(sync([{ type: 'fin_e', data: entry('s1'), base: null }, { type: 'fin_c', data: cfg, base: null }])).toMatchObject({ added: 2, changed: 0 });
+    expect(slotId('fin_e|s1')).toBe('fin-imp-fin_e|s1');
+    // the Sheet changed the amount, then deleted the row: each written over the import's own row, `before` logged
+    expect(sync([{ type: 'fin_e', data: entry('s1', { amt: 2500 }), base: 'fin-imp-fin_e|s1' }])).toMatchObject({ changed: 1, stale: 0 });
+    const id2 = slotId('fin_e|s1')!;
+    expect(id2).toMatch(/^fin-imp-fin_e\|s1\|2026-/);
+    expect(sync([{ type: 'fin_e', data: entry('s1', { amt: 2500, del: T0 }), base: id2 }])).toMatchObject({ changed: 1 });
+    expect(data('fin_e|s1')).toEqual({ ...entry('s1', { amt: 2500, del: T0 }), imp: 1 });
+    expect(sync([{ type: 'fin_e', data: entry('s1', { amt: 2500, del: T0 }), base: slotId('fin_e|s1') }])).toMatchObject({ changed: 0, dup: 1 });
+    const log = finLog().filter((r) => r.id === 's1');
+    expect(log.map((r) => [r.who, r.before && JSON.parse(r.before).amt, JSON.parse(r.after).amt])).toEqual([['imp', null, 1000], ['imp', 1000, 2500], ['imp', 2500, 2500]]);
+    expect(JSON.parse(log[2].after).del).toBe(T0);
+    expect(store.fin.check()).toMatchObject({ drift: false, n: 0, net: 0 });
+  });
+
+  it('never writes over a slot someone wrote since the plan (stale), unless the base names that write (--force)', () => {
+    sync([{ type: 'fin_e', data: entry('s2'), base: null }]);
+    a('event', ev('a9', 'fin_e', { ...entry('s2', { amt: 777 }), imp: undefined }));
+    expect(slotId('fin_e|s2')).toBe('a9');
+    expect(sync([{ type: 'fin_e', data: entry('s2', { amt: 3000 }), base: 'fin-imp-fin_e|s2' }])).toMatchObject({ changed: 0, stale: 1 });
+    expect(data('fin_e|s2').amt).toBe(777);
+    // a slot filled since a plan that saw it empty: stale too
+    a('event', ev('a10', 'fin_e', entry('s3')));
+    expect(sync([{ type: 'fin_e', data: entry('s3', { amt: 9 }), base: null }])).toMatchObject({ stale: 1 });
+    expect(sync([{ type: 'fin_e', data: entry('s2', { amt: 3000 }), base: 'a9' }])).toMatchObject({ changed: 1, stale: 0 });
+    expect(data('fin_e|s2')).toEqual({ ...entry('s2', { amt: 3000 }), imp: 1 });
+    expect(finLog().at(-1)).toMatchObject({ who: 'imp', id: 's2' });
+  });
+
+  it('refuses a row without a base, a repeated slot, a bad payload; a phone may not send the import’s ids', () => {
+    expect(sync([{ type: 'fin_e', data: entry('s4') }, { type: 'fin_e', data: entry('s5'), base: null }, { type: 'fin_e', data: entry('s5'), base: null }, { type: 'fin_e', data: entry('s6', { amt: 0 }), base: null }]))
+      .toMatchObject({ added: 1, bad: 3 });
+    expect(store.fin.importRows({ sync: 'yes', rows: [] })).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('event', ev('fin-imp-fin_e|s9|x', 'fin_e', entry('s9')))).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(JSON.stringify(logged.filter(([e]) => e === 'fin.import'))).not.toMatch(/lunch|Dining|1000/);
   });
 });
 
