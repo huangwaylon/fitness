@@ -1,7 +1,8 @@
 <script lang="ts" module>
   import type { FinEntry } from '#lib/contract/finance.ts';
+  import type { CellCol } from './batches.ts';
   /** A column of the table: its key, its title, its width (a grid track) and how a cell edits (none: read only). */
-  export type Col = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k';
+  export type Col = CellCol;
   export const EDITABLE: readonly Col[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k'];
   export type CellEdit = (e: FinEntry, col: Col, value: string) => void;
 </script>

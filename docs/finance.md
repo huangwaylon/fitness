@@ -190,8 +190,9 @@ page is the system fonts (the chrome falls back to iOS's rounded gothic).
 - **Pairing:** the 8-letter code (`pairredeem`), or the key pasted (`whoami`); the guest's: メンバー専用. A paired
   app can mint a code for another phone too (設定 → ホームに追加).
 - **Data:** `snapshot {kinds: 'fin'}` paged, then polled `since`, kept in IndexedDB `island-money`; writes go through
-  `sync/queue.ts` (an offline add waits, 保存中…). 設定 → この端末を外す clears the key, the queue, the copy and its
-  caches.
+  `sync/queue.ts` (an offline add waits, 保存中…; one the record refuses is said: 保存できませんでした). 設定 →
+  この端末を外す clears the key, the queue and the copy (the worker's cache stays: public files only, and an offline
+  launch after pairing again needs it).
 - **Budget** (`scripts/load-budget.ts`): first-load JS ≤ 147 KB gz (the bare root layout alone is 116.5; the old
   app's screen came to 144.6 with every sheet a chunk), a fresh container ≤ 300 KB.
 - `?demo` (test mode only): the made-up ledger (`store/demo/fin.ts`), `&as=G` the refusal.
@@ -207,8 +208,11 @@ says 未送信 with 再送, the same event ids).
   or a double click opens it, Enter saves, Esc drops, Tab saves and moves on. "/" searches.
 - **Batches** (`batches.ts`): every change is a list of slot ops (before, after) sent as ONE `events` group under a
   batch id, all or none (≤ `GROUP_MAX` rows). A bulk change (category, payer, share, delete, restore) is previewed
-  first: the row count and the balance before → after; a delete needs 「削除」 typed. ⌘Z sends the inverse as another
-  batch, leaving any slot someone changed since alone; a new entry undone is deleted (`del`), never removed.
+  first: the row count and the balance before → after; a delete needs 「削除」 typed; a row changed elsewhere since the
+  preview plans it again and shows it again (`stalePlan`), never writing the old values back. ⌘Z sends the inverse as
+  another batch, leaving any slot someone changed since alone; a new entry undone is deleted (`del`), never removed.
+  Texts go cleaned as the record keeps them (`cleanBatch`), so ⌘Z finds its own row; a cell the record would refuse
+  (a date off the calendar, an amount outside 1…1億, a share outside 0–100) is said and not sent (`cellEdit`).
 - **履歴:** a row's `finlog` (who, when in Tokyo, each field before → after) in a drawer.
 - **精算** prefilled with who owes whom and how much; **定期**: every template field and a 12-month grid (recorded, due,
   not scheduled; a due fixed-amount month records with a click, its instance id); **設定**: categories, each person's

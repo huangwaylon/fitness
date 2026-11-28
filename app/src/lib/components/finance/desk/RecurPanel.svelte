@@ -8,6 +8,7 @@
   import { parseYen, formatYen } from '#lib/finance/money.ts';
   import { percentOf } from '#lib/finance/split.ts';
   import { draftOf, recordableEntry } from '#lib/finance/recurring.ts';
+  import { newTemplateId } from '../source.ts';
   import type { PersonId } from '#lib/types.ts';
   import { monthsEnding, recurGrid } from './deskParts.ts';
   import { fieldValue } from './labels.ts';
@@ -44,12 +45,11 @@
   const dayV = $derived(/^\d{1,2}$/.test(f.day.trim()) && Number(f.day) >= 1 && Number(f.day) <= 31 ? Number(f.day) : null);
   const ok = $derived(!!f.desc.trim() && (amtV === null || isFinYen(amtV)) && !Number.isNaN(shareV) && dayV !== null && isMonthKey(f.from) && (f.to === '' || isMonthKey(f.to)));
 
-  const newTplId = (): string => `t${(globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)).replace(/-/g, '').slice(0, 16)}`;
   function save(): void {
     if (!ok) return;
     const a = shareV === null ? null : (shareV as number) * 100;
     const t: FinTemplate = {
-      id: editing?.id ?? newTplId(), desc: f.desc.trim().slice(0, FIN_DESC), cat: f.cat, payer: f.payer, amt: amtV, ps: a === null ? null : f.payer === 'A' ? a : FIN_BP - a,
+      id: editing?.id ?? newTemplateId(), desc: f.desc.trim().slice(0, FIN_DESC), cat: f.cat, payer: f.payer, amt: amtV, ps: a === null ? null : f.payer === 'A' ? a : FIN_BP - a,
       months: [...f.months].sort((x, y) => x - y), day: dayV!, from: f.from, to: f.to || null
     };
     onsave(t, editing);

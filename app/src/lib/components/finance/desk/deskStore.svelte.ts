@@ -8,7 +8,7 @@ import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, relayUrl, type ApiError } from '#lib/sync/transport.ts';
 import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
-import { eventsOf, inverseOf, type Batch } from './batches.ts';
+import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
 import { deskKey, forgetDevice, keepForSession, sessionOnly } from './deskParts.ts';
 
 type Data = Record<string, unknown>;
@@ -104,8 +104,9 @@ export class DeskStore {
   }
 
   /** A batch sent (shown at once); true once the record took all of it. `undoable`: on the ⌘Z stack. */
-  async send(b: Batch, undoable = true): Promise<{ ok: boolean; error?: string }> {
-    if (!b.ops.length) return { ok: true };
+  async send(sent: Batch, undoable = true): Promise<{ ok: boolean; error?: string }> {
+    if (!sent.ops.length) return { ok: true };
+    const b = cleanBatch(sent);
     this.#apply(b);
     this.unsent = [...this.unsent, b];
     const r = await this.#post(b);

@@ -5,16 +5,15 @@
   // deskStore.svelte.ts (the record's money rows, online). Keys: "/" the search, ⌘Z undo, Esc the selection, ⌘A all.
   // The key on a shared computer: このセッションだけ, or 忘れる. The guest is told 「メンバー専用」 (the relay refuses it too).
   import { onMount, untrack } from 'svelte';
-  import { FIN_BP, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+  import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import { localDateAt } from '#lib/contract/tokyo.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
-  import { parseYen } from '#lib/finance/money.ts';
   import { monthAt } from '#lib/finance/dates.ts';
   import { PEOPLE } from '#lib/config/rules.ts';
   import { liveBadge } from '../../editor/liveBadge.ts';
   import { DeskStore, newId } from './deskStore.svelte.ts';
   import { NO_FILTER, runningBalances, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
-  import { editBatch, planBulk, withKind, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
+  import { cellEdit, editBatch, planBulk, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
   import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
   import { balanceLine } from './labels.ts';
   import EntryTable, { type Col } from './EntryTable.svelte';
@@ -89,30 +88,8 @@
 
   // ---- a cell's edit ----
   function onedit(e: FinEntry, col: Col, value: string): void {
-    let next: FinEntry = { ...e };
-    const v = value.trim();
-    switch (col) {
-      case 'd':
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return say('日付は YYYY-MM-DD で');
-        next.d = v;
-        break;
-      case 'desc': next.desc = v; break;
-      case 'cat': next.cat = v; break;
-      case 'payer': next.payer = v === 'B' ? 'B' : 'A'; break;
-      case 'amt': {
-        const y = parseYen(v);
-        if (!y || y < 1) return say('金額は1円以上で');
-        next.amt = y;
-        break;
-      }
-      case 'ps': {
-        if (!/^\d{1,3}$/.test(v) || Number(v) > 100) return say('分担は0〜100で');
-        const a = Number(v) * 100;
-        next.ps = e.payer === 'A' ? a : FIN_BP - a;
-        break;
-      }
-      case 'k': next = withKind(e, v === 's' ? 's' : 'x', ledger.config); break;
-    }
+    const next = cellEdit(e, col, value, ledger.config);
+    if ('error' in next) return say(next.error);
     void send(editBatch(e, next, newId('dke'), `編集: ${e.d} ${e.desc || '（内容なし）'}`));
   }
 
@@ -125,6 +102,12 @@
     plan = planBulk(chosen, entries, c, Date.now(), newId('dkb'));
   }
   async function sendPlan(p: BulkPlan): Promise<void> {
+    // (a row changed since the preview, by another device: planned again over it and shown again, never written over it)
+    if (stalePlan(p, store.current)) {
+      const ids = new Set(p.batch.ops.map((op) => String(op.after.id)));
+      plan = planBulk(entries.filter((e) => ids.has(e.id)), entries, p.change, Date.now(), newId('dkb'));
+      return say('他で変更があったため、プレビューを更新しました');
+    }
     plan = null;
     await send(p.batch);
     selected = new Set();
