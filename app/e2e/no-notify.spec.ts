@@ -64,7 +64,7 @@ test('nothing asks, subscribes or calls /push/ but 保養所’s 通知 switch, 
   await page.reload();
   await islandUp(page);
   await unfoldMenu(page);
-  await page.locator('[data-hud-bots]').click();
+  await fromMenu(page, 'bots');
   const notify = page.locator('dialog[open] [data-its-notify]');
   await expect(notify.locator('[role="switch"]')).toHaveAttribute('aria-checked', 'false');
   // the Worker's key read and the switch usable: the opening's refresh (refreshPush) has run, and did nothing

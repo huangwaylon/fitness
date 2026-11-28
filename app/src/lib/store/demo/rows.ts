@@ -15,6 +15,7 @@ import { maxAt } from '#lib/model/snapshot.ts';
 import { mulberry32 } from '#lib/random.ts';
 import { shopPrice } from '#lib/contract/rules.ts';
 import { recipePortion, recipeSnap, WEEKDAYS, type FoodSnap, type Meal } from '#lib/contract/food.ts';
+import { demoFinRows } from './fin.ts';
 
 const DEMO_WEEKS_BACK = 8;
 /** About one day in 25 only steps reach the sheet (no Move, Exercise or Stand row: 記録なし in けんこう, no fruit). */
@@ -294,7 +295,9 @@ type DemoHealth = 'some' | 'none';
 /** A snapshot cache for the demo store (me = A, or B with `?demo&as=B`; no Health rows with `?demo&health=none`). */
 export function demoCache(now: number, me: Who = 'A', weeks = DEMO_WEEKS_BACK, health: DemoHealth = 'some'): SnapshotCache {
   const made = demoRows(now, Math.max(1, Math.min(260, Math.round(weeks))));
-  const all = health !== 'none' ? made : { metrics: [], events: made.events.filter((e) => e[3] !== 'inbody') };
+  const kept = health !== 'none' ? made : { metrics: [], events: made.events.filter((e) => e[3] !== 'inbody') };
+  // (and お金's, the members': fin.ts)
+  const all = { metrics: kept.metrics, events: [...kept.events, ...demoFinRows(now)].sort((x, y) => x[0].localeCompare(y[0])) };
   // what the record would send this key (contract/guest.ts rowsFor): the guest's (`?demo&as=G`) without the からだ rows
   const rows = rowsFor(me, all);
   return { v: 1, me, rows, since: maxAt(rows), skewMs: 0, fetchedAt: now, demo: true };

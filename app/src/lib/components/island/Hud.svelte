@@ -19,12 +19,15 @@
   import TodoDisc from '../todo/TodoDisc.svelte';
   import { trips } from '../travel/open.svelte.ts';
   import { weddingSheet } from '../wedding/open.svelte.ts';
+  import { moneySheet } from '../finance/open.svelte.ts';
   import { todoSheet } from '../todo/open.svelte.ts';
   import { hiking, listenHike, openHike } from '../hiking/open.svelte.ts';
   import { placesSheet } from '../places/open.svelte.ts';
   import { english } from '#lib/english/open.svelte.ts';
   import { kenkou } from '../health/open.svelte.ts';
-  import { botsSheet, listenOpen, openIts, openTodo } from '../bots/open.svelte.ts';
+  import { botTabs, botsSheet, listenOpen, openIts, openTodo } from '../bots/open.svelte.ts';
+  import { botsInSettings } from '#lib/ui-state/menuGrid.ts';
+  import { week } from '#lib/store/week.svelte.ts';
   import { loadPanel, loadSettings, loadZukan, prefetchSheets } from './sheetChunks.ts';
 
   interface Props {
@@ -105,11 +108,13 @@
   <Lazy floating load={() => loadZukan(true)}>{#snippet children(ZukanSheet)}<ZukanSheet bind:open={zukanOpen} onback={() => (settingsResume = settingsOpen = true)} />{/snippet}</Lazy>
 {/if}
 {#if settingsMounted}
-  <Lazy floating load={() => loadSettings(true)}>{#snippet children(SettingsSheet)}<SettingsSheet bind:open={settingsOpen} bind:resume={settingsResume} onzukan={() => { zukanMounted = true; zukanOpen = true; }} />{/snippet}</Lazy>
+  <Lazy floating load={() => loadSettings(true)}>{#snippet children(SettingsSheet)}<SettingsSheet bind:open={settingsOpen} bind:resume={settingsResume} onzukan={() => { zukanMounted = true; zukanOpen = true; }}
+    onbots={botsInSettings(botTabs().length > 0, !week.guest) ? () => botsSheet.show() : null} />{/snippet}</Lazy>
 {/if}
 <!-- 旅行's and 結婚式's sheets, lazySheets from their first opening (the menu's pills) -->
 {#if trips.Sheet}<trips.Sheet bind:open={trips.open} />{/if}
 {#if weddingSheet.Sheet}<weddingSheet.Sheet bind:open={weddingSheet.open} />{/if}
+{#if moneySheet.Sheet}<moneySheet.Sheet bind:open={moneySheet.open} />{/if}
 <!-- やること's (the menu's pill) -->
 {#if todoSheet.Sheet}<todoSheet.Sheet bind:open={todoSheet.open} />{/if}
 <!-- トレイル's, opened by the menu's pill or a hike card (over りょこう's) -->

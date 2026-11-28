@@ -1,10 +1,10 @@
 <script lang="ts">
   // The HUD menu, the cluster's right end (docs/design.md "Island" Menu): a 44px cream disc with NH's leaf (the toggle;
   // aria-expanded) that drops a cream card under it: a fixed grid of coloured tiles (ui-state/menuGrid.ts, the user's
-  // B1 of 2026-11-25), the same for everyone, three rows under small labels: 毎日 (やること, 英語, ベル), お出かけ (旅行,
-  // 地図, 登山), ほか (結婚式, ボット, 設定). Each tile its own hue (tokens.css --tile-*), a white line icon, its name
+  // B1 of 2026-11-25), three rows under small labels: 毎日 (やること, 英語, ベル), お出かけ (旅行, 地図, 登山), ほか (結婚式,
+  // a member's お金 or the guest's ボット, 設定: a member's ボット is in 設定). Each tile its own hue (tokens.css --tile-*), a white line icon, its name
   // under it in kanji. ベル (my wallet; the guest's 0) shows its number under its name and opens the panel
-  // (ごほうび); ボット (a phone with a bot, the guest's too) carries the worst bot's 「!」 while one needs a person (every bot
+  // (ごほうび); ボット (a phone with a bot; on a member's, 設定 in its place) carries the worst bot's 「!」 while one needs a person (every bot
   // read as the menu unfolds: bots/summary.svelte.ts); 英語 a calm dot while today's study isn't done. No todo count:
   // the HUD's own todo disc has it.
   // Folded by default; it folds again on a second tap of the leaf, a tap anywhere else (that tap still goes where it
@@ -24,6 +24,7 @@
   import { openTrails } from '../hiking/open.svelte.ts';
   import { placesSheet } from '../places/open.svelte.ts';
   import { botTabs, botsSheet } from '../bots/open.svelte.ts';
+  import { moneySheet } from '../finance/open.svelte.ts';
   import { refresh, worstOf } from '../bots/summary.svelte.ts';
   import StatusDot from '../bots/StatusDot.svelte';
   import { week } from '#lib/store/week.svelte.ts';
@@ -60,7 +61,8 @@
 
   /** The bots this phone has (none: demo mode, no ボット tile). */
   const bots = $derived(botTabs());
-  const grid = $derived(menuGrid(bots.length > 0));
+  /** A member's phone: お金 in ボット's slot (the guest never sees the money). */
+  const grid = $derived(menuGrid(bots.length > 0, !week.guest));
   // unfolded: every bot's dot read (each at most once a minute)
   $effect(() => {
     if (open) for (const k of bots) untrack(() => void refresh(k, 'bg'));
@@ -68,6 +70,8 @@
   /** ボット's 「!」: the worst bot's, only while one needs a person (coral if any is failing, else yuzu). */
   const botsLook = $derived(worstOf(bots));
   const botsDot = $derived(botsLook ? (botsLook.tone === 'bad' ? 'bad' : 'warn') : null);
+  /** The tile that carries it: ボット's, or on a member's phone (ボット in 設定) 設定's. */
+  const dotOn = $derived<MenuItem>(grid.some((g) => g.items.includes('bots')) ? 'bots' : 'settings');
   /** 英語's dot (lib/english/due.ts): a calm leaf one while today's study isn't done and the week isn't at 3 days. */
   const englishDot = $derived.by(() => {
     const m = week.model;
@@ -117,9 +121,9 @@
   /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's). */
   const OPEN: Record<MenuItem, () => void> = {
     todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => trips.show(), places: () => placesSheet.show(),
-    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), settings: () => onsettings?.()
+    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), settings: () => onsettings?.()
   };
-  const CHUNK: Record<MenuItem, SheetChunk> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', settings: 'settings' };
+  const CHUNK: Record<MenuItem, SheetChunk> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money', settings: 'settings' };
 
   /** A tile touched down: its sheet's chunk on its way before the tap lands. */
   const ahead = (k: SheetChunk) => void prefetchSheet(k);
@@ -183,6 +187,9 @@
       <path d="M2.5 19.5 9 8.5l3.6 6.1 2.6-3.6 6.3 8.5Z" /><path d="m6.6 12.6 1.5 1 1.1-1 1.2 1" />
     {:else if id === 'wedding'}
       <path d="M12 20s-8-4.8-8-10.6A4.4 4.4 0 0 1 8.4 5 4.6 4.6 0 0 1 12 6.9 4.6 4.6 0 0 1 15.6 5 4.4 4.4 0 0 1 20 9.4C20 15.2 12 20 12 20Z" />
+    {:else if id === 'money'}
+      <!-- a がま口 purse: the frame's two clasps, the bag -->
+      <path d="M5 10.5h14l-1 8.2A2.5 2.5 0 0 1 15.5 21h-7A2.5 2.5 0 0 1 6 18.7Z" /><path d="M7.5 10.5a4.5 4.5 0 0 1 9 0" /><circle cx="10.6" cy="5.2" r="1.3" /><circle cx="13.4" cy="5.2" r="1.3" /><path d="M10 15.5h4" />
     {:else if id === 'bots'}
       <rect x="5" y="8" width="14" height="11" rx="3.2" /><path d="M12 8V5.4M3 12.2v3.6M21 12.2v3.6M10 16h4" /><circle cx="12" cy="4.2" r="1.2" /><circle class="eye" cx="9.4" cy="12.6" r="1.1" /><circle class="eye" cx="14.6" cy="12.6" r="1.1" />
     {:else}
@@ -234,10 +241,10 @@
               data-sfx="self" onpointerdown={() => ahead(CHUNK[id])} onclick={() => pick(id)}>
               <span class="ic">
                 {@render icon(id)}
-                {#if id === 'bots' && botsDot}<span class="badge" data-hud-bots-dot data-tone={botsDot}><StatusDot tone={botsDot} look size={22} /></span>{/if}
+                {#if id === dotOn && botsDot}<span class="badge" data-hud-bots-dot data-tone={botsDot}><StatusDot tone={botsDot} look size={22} /></span>{/if}
                 {#if id === 'english' && englishDot}<span class="badge dot" data-hud-english-dot><StatusDot tone="good" size={14} /></span>{/if}
               </span>
-              <span class="lbl">{#if id === 'bots' && botsDot}<span aria-hidden="true">{t(MENU_LABEL.bots)}</span><span class="sr-only">{t('bots.say', { bot: t(MENU_LABEL.bots), word: t('bots.attention') })}</span>{:else}{t(MENU_LABEL[id])}{/if}</span>
+              <span class="lbl">{#if id === dotOn && botsDot}<span aria-hidden="true">{t(MENU_LABEL[id])}</span><span class="sr-only">{t('bots.say', { bot: t(MENU_LABEL[id]), word: t('bots.attention') })}</span>{:else}{t(MENU_LABEL[id])}{/if}</span>
             </button>
           {/if}
         {/each}

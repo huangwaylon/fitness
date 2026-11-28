@@ -1,7 +1,7 @@
 // The write queue (docs/backend.md#write-queue): events persisted in localStorage and replayed in order, with backoff,
 // until the server acks them. Undo windows (`holdMs`) are decided here.
 import { EVENTS_MAX, GROUP_MAX, MAX_BODY_CHARS, type EventType, type Wallets } from '#lib/contract/api.ts';
-import { isLedgerEvent } from '#lib/contract/shop.ts';
+import { isLedgerEvent } from '#lib/contract/shopEvents.ts';
 import type { Who } from '#lib/types.ts';
 import { LIVE, getKey, localKV, readJson, remove, writeJson, writeRaw, type KV } from './storage.ts';
 import { lastOkAt, post, type ApiError } from './transport.ts';

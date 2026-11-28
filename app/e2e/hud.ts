@@ -1,6 +1,7 @@
 // The HUD's top-right cluster (docs/design.md "Island"): [the health button] [the menu]. The health button opens
 // けんこう and ごはん's sheet (two tabs: openKenkou). The menu (NH's leaf, at the screen's side) drops its fixed grid:
-// やること, 英語, ベル (→ the panel, ごほうび), 旅行, 地図, 登山, 結婚式, ボット (a phone with a bot) and 設定; each tile
+// やること, 英語, ベル (→ the panel, ごほうび), 旅行, 地図, 登山, 結婚式, a member's お金 (the guest's ボット, a phone with a
+// bot) and 設定; each tile
 // opens its own sheet.
 // Shared by the specs that reach any of them.
 import { expect, type Page } from './fixtures.ts';
@@ -11,9 +12,9 @@ export const hudMenu = (page: Page) => page.locator('[data-hud-menu]');
 /** The menu's ベル tile (the wallet's balance in data-bells, today's in data-today; hidden while folded). */
 export const hudBells = (page: Page) => page.locator('[data-hud-bells]');
 
-const PILL = { bells: '[data-hud-bells]', english: '[data-hud-english]', travel: '[data-hud-travel]', wedding: '[data-hud-wedding]', hiking: '[data-hud-hiking]', places: '[data-hud-places]', bots: '[data-hud-bots]', todo: '[data-hud-todo]', settings: '[data-hud-settings]' };
+const PILL = { bells: '[data-hud-bells]', english: '[data-hud-english]', travel: '[data-hud-travel]', wedding: '[data-hud-wedding]', hiking: '[data-hud-hiking]', places: '[data-hud-places]', bots: '[data-hud-bots]', todo: '[data-hud-todo]', money: '[data-hud-money]', settings: '[data-hud-settings]' };
 const SHEET = {
-  bells: 'dialog[open] [data-wallet]', zukan: 'dialog[open] [data-zukan-sheet]', english: 'dialog[open] [data-english]', travel: 'dialog[open] [data-travel]', wedding: 'dialog[open] [data-wedding]', hiking: 'dialog[open] [data-hiking]', places: 'dialog[open] [data-places]', bots: 'dialog[open] [data-bots]', todo: 'dialog[open] [data-todo]', settings: 'dialog[open] [data-settings]'
+  bells: 'dialog[open] [data-wallet]', zukan: 'dialog[open] [data-zukan-sheet]', english: 'dialog[open] [data-english]', travel: 'dialog[open] [data-travel]', wedding: 'dialog[open] [data-wedding]', hiking: 'dialog[open] [data-hiking]', places: 'dialog[open] [data-places]', bots: 'dialog[open] [data-bots]', todo: 'dialog[open] [data-todo]', money: 'dialog[open] [data-money]', settings: 'dialog[open] [data-settings]'
 };
 
 /** Unfold the menu (if folded) and wait for its card to be shown (HudMenu shows it at once; the poll guards a fold
@@ -38,6 +39,18 @@ export async function fromMenu(page: Page, which: keyof typeof SHEET, how: 'clic
     await expect(page.locator(SHEET.zukan)).toBeVisible();
     await expect(page.locator('dialog[open]')).toHaveCount(1);
     return;
+  }
+  // ボット: a member's is a row in 設定 (its tile お金's), the guest's a tile
+  if (which === 'bots') {
+    await unfoldMenu(page, how);
+    if (!(await page.locator(PILL.bots).count())) {
+      await fromMenu(page, 'settings', how);
+      const row = page.locator('dialog[open] [data-settings-bots]');
+      await row.scrollIntoViewIfNeeded();
+      await row[how]();
+      await expect(page.locator(SHEET.bots)).toBeVisible();
+      return;
+    }
   }
   await unfoldMenu(page, how);
   const pill = page.locator(PILL[which]);

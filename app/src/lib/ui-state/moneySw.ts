@@ -7,8 +7,8 @@ import { resolve } from '$app/paths';
 const IDLE_MS = 2000;
 
 /** The worker's script URL and scope (the site's root may be a base path). */
-export const moneySwUrl = (): string => `${resolve('/')}service-worker.js?entry=money`;
-export const moneySwScope = (): string => `${resolve('/')}money/`;
+const moneySwUrl = (): string => `${resolve('/')}service-worker.js?entry=money`;
+const moneySwScope = (): string => `${resolve('/')}money/`;
 
 /** Registers it once the page has loaded (no worker API: nothing). The registration's promise (null: none). */
 export function registerMoneySw(sw: ServiceWorkerContainer | undefined = globalThis.navigator?.serviceWorker): Promise<ServiceWorkerRegistration | null> {

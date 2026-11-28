@@ -1,6 +1,6 @@
 // The rules as data: what earns, the two rewards, the cutoffs and the read-time limits. Everything is computed on read
 // from the raw rows, so a value here applies to every week (docs/design.md#economy).
-import type { PersonId, RingFruit } from '#lib/types.ts';
+import type { RingFruit } from '#lib/types.ts';
 
 /** The four ring fruits in display order, Apple's rings first: 🍐 Move, 🍑 Exercise, 🍒 Stand, then 🍎 steps. Every
  *  list of fruits (the tree, きろく) follows this, except けんこう and the tree's popup (steps first). */
@@ -35,17 +35,8 @@ export const STRETCH = { multiplier: 1.5, perGoal: 1, cap: 2 } as const;
 /** A goal's stretch target: 1.5 × the goal (60 → 90 min, 8,000 → 12,000 steps, 600 → 900 kcal). */
 export const stretchOf = (goal: number): number => goal * STRETCH.multiplier;
 
-/**
- * The default villager names (until changed in むらびと) and birthdays ('MM-DD', Tokyo; null turns the island's birthday off for that person: docs/design.md "Birthdays").
- */
-export const PEOPLE: Record<PersonId, { villager: string; birthday: string | null }> = {
-  A: { villager: 'ウェイ', birthday: '10-06' },
-  B: { villager: 'うめ', birthday: '03-04' }
-};
-
-/** The guest (docs/design.md "The guest"): the name its villager has until it picks one (its look: villagers/look.ts).
- *  `was`: the old default, stored by a guest who saved it unchanged: read as the default. */
-export const GUEST = { villager: 'ゲスト', was: 'おきゃくさん' } as const;
+// the people's default names and birthdays, a module of their own (the /money app names them without the rules)
+export { GUEST, PEOPLE } from './people.ts';
 
 /**
  * A week's two times (JST): Sunday 19:30 (the harvest recap opens) and the Wednesday 04:00 after (the week locks: rows

@@ -14,11 +14,11 @@ import { MONEY_PREFIX, isMoneyCache } from './caches.ts';
 import { netOrSaved } from './netFallback.ts';
 
 /** The registration's query naming this worker (`?entry=money`). */
-export const MONEY_ENTRY = 'money';
+const MONEY_ENTRY = 'money';
 /** The build's list of the money app's files (scripts/headers.ts), beside its shell. */
-export const MONEY_LIST = 'money/precache.json';
+const MONEY_LIST = 'money/precache.json';
 /** The money app's shell, its scope's own page (scripts/headers.ts writes build-pages/money/index.html). */
-export const MONEY_SHELL = 'money/';
+const MONEY_SHELL = 'money/';
 
 /** Whether the worker at `href` is お金's (its registration's `?entry=money`). */
 export const isMoneyWorker = (href: string): boolean => new URL(href).searchParams.get('entry') === MONEY_ENTRY;

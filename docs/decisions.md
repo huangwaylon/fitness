@@ -63,6 +63,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **すがた: one dresser, saved on leaving,** with 元に戻す and a 4 s 取り消す. Why: one commit model.
 - **The menu: one fixed grid for everyone** ([design](design.md#island)); old `menuOrder` / `menuHidden` prefs taken,
   never read. Why: a fixed place is learned once.
+- **お金 in ボット's tile for members** ([finance](finance.md#in-the-island)): ボット moves into 設定 (its 「!」 on 設定's
+  tile); the guest keeps ボット and never sees お金. Why: the panel's vote; money is opened weekly, the bots rarely.
 - **No text selection** except fields and `.selectable`. Why: a long press is a game gesture.
 
 ## Health and meals

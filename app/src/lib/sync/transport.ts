@@ -4,7 +4,7 @@
 import type { Who } from '#lib/types.ts';
 import type { WhoamiReply } from '#lib/contract/api.ts';
 import { getKey } from './storage.ts';
-import { LIVE_URL } from './live.ts';
+import { LIVE_URL } from './liveUrl.ts';
 import { API_OK_SAMPLE, log, logId, sessionId } from './log.ts';
 
 export type ApiError = 'offline' | 'unauthorized' | 'forbidden' | 'busy' | 'unavailable' | 'bad_request' | 'too_large';

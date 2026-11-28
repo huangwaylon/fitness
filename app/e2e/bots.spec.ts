@@ -1,5 +1,5 @@
-// ボット (docs/bots.md): the menu's ボット (the grid's last row, between 結婚式 and 設定), with the worst bot's 「!」 while
-// one needs a person; its sheet: the bottom tabs (a tablist: ジム left, 保養所, 定期処理 right), each tab's status dot
+// ボット (docs/bots.md): a member's ボット is a row in 設定 (its tile in the grid's last row is お金's: docs/finance.md), the
+// worst bot's 「!」 on 設定's tile while one needs a person; its sheet: the bottom tabs (a tablist: ジム left, 保養所, 定期処理 right), each tab's status dot
 // (data-tab-status, data-look; 「ジム、順調」), the dots kept across a reload, ← → to move between them,
 // the tab remembered for the app's session (ジム, the leftmost, the first time and after the app was closed), only the shown page mounted (it reads while shown, nothing
 // reads once its tab is left or the sheet is closed), and 保養所's sticky 保存 bar over the tabs. Both Workers mocked (its.ts, a gym
@@ -67,24 +67,23 @@ async function phone(page: Page, context: BrowserContext, gymVerdict: 'broken' |
   };
 }
 
-test('the menu’s ボット, between 結婚式 and 設定 in the grid’s last row, 「!」 while a bot needs a person; the sheet’s tabs: a tablist, status dots, 44px, ← →', async ({ page, context }, info) => {
+test('a member’s ボット: a row in 設定 (お金 in its tile’s place), 「!」 on 設定’s tile while a bot needs a person; the sheet’s tabs: a tablist, status dots, 44px, ← →', async ({ page, context }, info) => {
   const { calls, sheet, tab } = await phone(page, context);
   await unfoldMenu(page);
-  const pill = page.locator('[data-hud-bots]');
-  await expect(pill.locator('.lbl')).toHaveText(/^ボット/);
+  const pill = page.locator('[data-hud-settings]');
+  await expect(page.locator('[data-hud-bots]')).toHaveCount(0);
   await expect(pill.locator('[data-hud-bots-dot]')).toBeVisible();
   await expect(pill.locator('[data-hud-bots-dot]')).toHaveAttribute('data-tone', 'bad'); // ジム broken: coral
-  await expect(pill).toHaveAccessibleName('ボット、要対応');
-  await expect(pill.locator('img')).toHaveCount(0); // a drawn icon, no game sprite
-  // (the fixed grid: ほか = 結婚式, ボット, 設定; the 「!」 on the icon's corner, inside the card)
-  await expect(page.locator('[data-menu-group="other"] [data-menu-tile]')).toHaveText([/結婚式/, /ボット/, /設定/]);
+  await expect(pill).toHaveAccessibleName('設定、要対応');
+  // (the fixed grid: ほか = 結婚式, お金, 設定; the 「!」 on the icon's corner, inside the card)
+  await expect(page.locator('[data-menu-group="other"] [data-menu-tile]')).toHaveText([/結婚式/, /お金/, /設定/]);
   const [b, d, c] = [(await pill.boundingBox())!, (await pill.locator('[data-hud-bots-dot]').boundingBox())!, (await page.locator('#hud-menu-items').boundingBox())!];
   expect(d.x + d.width).toBeLessThanOrEqual(b.x + b.width);
   expect(d.y).toBeGreaterThanOrEqual(c.y);
   await shot(page, `menu-bots-${info.project.name}`);
   expect(calls.its).toBe(1);
 
-  await pill.click();
+  await fromMenu(page, 'bots');
   await expect(sheet).toHaveAttribute('data-tab', 'gym');
   await expect(sheet.locator('[data-gym-verdict="broken"]')).toBeVisible();
   const list = page.locator('dialog[open] [role="tablist"]');
@@ -257,7 +256,7 @@ test('定期処理 reads while shown only: the tab left, or the sheet closed, it
 test('the menu’s 「!」 from ジム alone (保養所 unanswered, 定期処理 healthy); none, and no green one, while every bot is fine', async ({ page, context }) => {
   await phone(page, context, 'broken', { its: false });
   await unfoldMenu(page);
-  const dot = page.locator('[data-hud-bots] [data-hud-bots-dot]');
+  const dot = page.locator('[data-hud-settings] [data-hud-bots-dot]');
   await expect(dot).toHaveAttribute('data-tone', 'bad');
   await expect(dot.locator('[data-look]')).toHaveCount(1);
 });
@@ -266,9 +265,9 @@ test('ジム 不調 from the site failing: no 「!」 while the bot retries on i
   const { calls, sheet, tab } = await phone(page, context, 'failing', { its: false });
   await unfoldMenu(page);
   await expect.poll(() => calls.gym + calls.jobs).toBe(2);
-  await expect(page.locator('[data-hud-bots]')).toHaveAccessibleName('ボット');
+  await expect(page.locator('[data-hud-settings]')).toHaveAccessibleName('設定');
   await expect(page.locator('[data-hud-bots-dot]')).toHaveCount(0);
-  await page.locator('[data-hud-bots]').click();
+  await fromMenu(page, 'bots');
   const dot = sheet.locator('[data-gym-page] [data-bots-dot]');
   await expect(dot).toHaveAttribute('data-gym-verdict', 'failing');
   await expect(dot.locator('[data-dot]')).toHaveAttribute('data-dot', 'bad');
@@ -291,7 +290,7 @@ test('no 「!」 on the menu while every bot is fine', async ({ page, context })
   const { calls } = await phone(page, context, 'healthy', { its: false });
   await unfoldMenu(page);
   await expect.poll(() => calls.gym + calls.jobs).toBe(2);
-  await expect(page.locator('[data-hud-bots]')).toHaveAccessibleName('ボット');
+  await expect(page.locator('[data-hud-settings]')).toHaveAccessibleName('設定');
   await expect(page.locator('[data-hud-bots-dot]')).toHaveCount(0);
 });
 
@@ -308,7 +307,7 @@ test('the dots survive a reload: kept with the status, shown before any read, ke
   await islandUp(page);
   await unfoldMenu(page);
   await expect(page.locator('[data-hud-bots-dot]')).toHaveAttribute('data-tone', 'bad');
-  await page.locator('[data-hud-bots]').click();
+  await fromMenu(page, 'bots');
   await expect(sheet.locator('[data-gym-error][data-offline]')).toContainText('オフラインのため、前回の内容を表示しています');
   await expect(sheet.locator('[data-gym-verdict="broken"]')).toBeVisible();
   // (the read ended: the kept one, its dot dimmed)

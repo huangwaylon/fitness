@@ -5,7 +5,8 @@
 import { untrack } from 'svelte';
 import { dev } from '$app/env';
 import type { WeekView, Who } from '#lib/types.ts';
-import type { EventType } from '#lib/contract/api.ts';
+import type { EventRow, EventType } from '#lib/contract/api.ts';
+import type { QueuedEvent } from '#lib/sync/queue.ts';
 import { guestMayWrite } from '#lib/contract/guest.ts';
 import { buildWeekView } from '#lib/model/week.ts';
 import { setLocale } from '#lib/i18n/index.ts';
@@ -120,6 +121,14 @@ class WeekStore implements Host {
     const b = await this.#getBackend();
     this.#start();
     await b.refresh(opts);
+  }
+
+  /** The record's rows and this phone's events as they stand (read with `view`, which is replaced as they change): お金's
+   *  sheet folds its own state from them (lib/finance/fold.ts; the island's model reads none of the money). */
+  rowsAndEvents(): { rows: readonly EventRow[]; events: readonly QueuedEvent[] } | null {
+    void this.view;
+    const b = this.#backend, c = b?.cache();
+    return b && c ? { rows: c.rows.events, events: b.events() } : null;
   }
 
   /** Forget the cached state (after pairing as someone else). */

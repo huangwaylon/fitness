@@ -84,3 +84,37 @@ error and sets `/health/log`'s `finDrift`, which opens the `alert` issue (health
 ## Budget
 Steady use is ~30 rows written a day. An import of 3,000 rows writes ~30k of the account's 100k. `finlog` reads a
 page; the nightly check reads the money's rows twice.
+
+## The phone
+Two ways in, one screen (`components/finance/MoneyView.svelte`): the all-time balance as a sentence (its figure in
+the debtor's colour, the sentence its `aria-label`; 精算 opens a settlement squaring it: `k 's'`, share 0), the month
+switcher, then 記録 · 定期 · グラフ. Yen is the number font in ink, never ベル's gold or glyph.
+- **記録:** the month's entries by day (44–52 px rows: what, who paid · category · my share, the amount); a row still
+  in the queue says 保存中…. ＋ or a row opens the form (`EntryForm`): 金額 → メモ (the config's presets) → カテゴリー
+  → 支払った人 → 日付 → 分担 (いつもの · 半分 · 全部 either; a live breakdown by `finSplit`). いつもの saves the
+  payer's default as the entry's share, so a config edit changes no past entry. 削除 sets `del` at once with
+  取り消す (`UNDO_MS`); the month's deleted entries are listed under it with 戻す.
+- **定期:** each template's state this month; 記録 writes its instance (`finInstanceId`: two phones' taps are one
+  entry); a variable amount opens the form.
+- **グラフ:** the month's spend by category (expenses only).
+- Pure logic: `components/finance/view.ts`; the state: `lib/finance/fold.ts` (rows, then this phone's queue).
+
+### In the island
+A member's menu tile お金 (in ボット's slot of ほか; their ボット is a row in 設定, its 「!」 on 設定's tile; the
+guest keeps ボット and never sees お金: `ui-state/menuGrid.ts`). The sheet is a lazy feature chunk (`fin.*`: kept
+once used, never precached). It reads the money from the week store's snapshot (a member's carries the `fin_*`
+rows) and writes through the same queue. ホームに追加 (under 記録) explains the three Safari steps and mints a
+`paircode` for the new app.
+
+## The /money app
+`/money/` (`routes/money`, `components/finance/MoneyApp.svelte`): bare like /gym (no app shell, island or three.js),
+its own shell (build-pages/money/index.html, scripts/headers.ts), manifest (`static/money/`: id, scope, start_url `/money/`, name お金, a purse icon)
+and service worker (`service-worker.js?entry=money`, scope `/money/`: precaches the list headers.ts writes beside its shell alone, never
+stores `/api`). Its own Zen Maru Gothic subset, bold only (`npm run fonts:subset -- money` after new copy).
+- **Pairing:** the 8-letter code (`pairredeem`), or the key pasted (`whoami`); the guest's: メンバー専用.
+- **Data:** `snapshot {kinds: 'fin'}` paged, then polled `since`, kept in IndexedDB `island-money`; writes go through
+  `sync/queue.ts` (an offline add waits, 保存中…). 「この端末を外す」 clears the key, the queue, the copy and its caches.
+- **Budget** (`scripts/load-budget.ts`): first-load JS ≤ 147 KB gz (the bare root layout alone is 116.5), a fresh
+  container ≤ 300 KB.
+- `?demo` (test mode only): the made-up ledger (`store/demo/fin.ts`), `&as=G` the refusal.
+- Needs the real iPhone: Add to Home Screen picking up お金's manifest and icon, and the app staying in its scope.

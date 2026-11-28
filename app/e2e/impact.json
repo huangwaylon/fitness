@@ -57,6 +57,10 @@
     ["src/lib/hiking/**", ["hiking*"]],
     ["src/lib/components/places/**", ["places*", "hiking-places"]],
     ["src/lib/places/**", ["places*", "hiking-places"]],
+    ["src/lib/components/finance/**", ["money*"]],
+    ["src/lib/finance/**", ["money*"]],
+    ["src/routes/money/**", ["money*"]],
+    ["src/lib/store/demo/fin*", ["money*"]],
     ["src/lib/components/wedding/**", ["wedding*"]],
     ["src/lib/wedding/**", ["wedding*"]],
     ["src/lib/*/wedding*", ["wedding*"]],
@@ -240,7 +244,6 @@
     "src/lib/model/fixtures": "the model's unit-test fixtures",
     "src/routes/dev/characters": "a dev page: not in the app",
     "src/routes/dev/kit": "a dev page: not in the app",
-    "src/lib/finance": "the /money app's pure money figures (unit-tested): no page reads them yet",
     "src/routes/world3d": "the 3D island POC's old address: the island itself (boot, the gate set)"
   }
 }

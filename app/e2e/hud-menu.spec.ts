@@ -24,9 +24,9 @@ const folded = async (page: Page) => {
   await expect(card(page)).toBeHidden();
   for (const p of await tiles(page).all()) await expect(p).toBeHidden();
 };
-/** The demo's grid (no ボット: demo mode has none), row by row. */
-const NAMES = ['やること', '英語', 'ベル', '旅行', '地図', '登山', '結婚式', '設定'];
-const IDS = ['todo', 'english', 'bells', 'travel', 'places', 'hiking', 'wedding', 'settings'];
+/** The demo member's grid (お金 in ボット's slot; demo mode has no bot), row by row. */
+const NAMES = ['やること', '英語', 'ベル', '旅行', '地図', '登山', '結婚式', 'お金', '設定'];
+const IDS = ['todo', 'english', 'bells', 'travel', 'places', 'hiking', 'wedding', 'money', 'settings'];
 /** The sea in front of the beach on this screen (client px), read from the page's island (world z < 0 is the sea),
  *  with nothing one taps over it: not a fixed screen point, which the layout's beach or a find may come to cover. */
 const sea = (page: Page) =>
@@ -64,7 +64,7 @@ test('folded by default; the leaf drops the grid (3 rows, labelled, 44px+ tiles 
   // ベル: its number under its name (the label says the balance); every tile a drawn icon, no sprite
   const bells = Number(await hudBells(page).getAttribute('data-bells'));
   await expect(hudBells(page).locator('.num')).toHaveText(bells.toLocaleString('en-US'));
-  await expect(tiles(page).locator('.ic svg')).toHaveCount(8);
+  await expect(tiles(page).locator('.ic svg')).toHaveCount(9);
   await expect(tiles(page).locator('img')).toHaveCount(0);
   // the card: under the leaf, 12px in from both sides; the tiles 3 a row, each ≥ 44px, inside it
   const c = (await card(page).boundingBox())!;
@@ -117,7 +117,7 @@ test('one tap on each tile opens its sheet and folds the menu', async ({ page },
   await open(page);
   await unfoldMenu(page, how);
   await shot(page, `menu-open-${info.project.name}`);
-  for (const id of IDS as ('todo' | 'english' | 'bells' | 'travel' | 'places' | 'hiking' | 'wedding' | 'settings')[]) {
+  for (const id of IDS as ('todo' | 'english' | 'bells' | 'travel' | 'places' | 'hiking' | 'wedding' | 'money' | 'settings')[]) {
     await fromMenu(page, id, how);
     await folded(page);
     await page.keyboard.press('Escape');
@@ -144,12 +144,12 @@ test('by keyboard: the leaf, a pill, Enter opens its sheet, Esc closes it and th
   }
 });
 
-test('the guest sees the same grid: ベル shows its own wallet, 0, and opens ごほうび as a member’s, every reward out of reach', async ({ page }, info) => {
+test('the guest sees the same grid but お金 (its ボット slot: none in the demo): ベル shows its own wallet, 0, and opens ごほうび as a member’s, every reward out of reach', async ({ page }, info) => {
   const how = howOf(info.project.name);
   await open(page, '&as=G');
   await unfoldMenu(page, how);
   await expect(card(page).locator('.grp')).toHaveText(['毎日', 'お出かけ', 'ほか']);
-  await expect(tiles(page).locator('.lbl')).toHaveText(NAMES);
+  await expect(tiles(page).locator('.lbl')).toHaveText(NAMES.filter((n) => n !== 'お金'));
   await expect(hudBells(page).locator('.num')).toHaveText('0');
   await shot(page, `menu-guest-${info.project.name}`);
   await fromMenu(page, 'bells', how);

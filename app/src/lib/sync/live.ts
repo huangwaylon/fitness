@@ -7,6 +7,7 @@ import { fnv1a } from '../random.ts';
 import { beforeLeaving, count, log, logError, logId } from './log.ts';
 import { isLogId } from '../contract/log.ts';
 import { takeWx } from './wx.ts';
+import { LIVE_URL } from './liveUrl.ts';
 import { ROOM_PROTOCOL, TICKET_TTL_MS, makeTicket } from '../contract/ticket.ts';
 import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt, type Who } from '../contract/live-protocol.ts';
 
@@ -18,8 +19,8 @@ const SEATS_V: string = typeof __SEATS_V__ === 'string' ? __SEATS_V__ : '';
 /** This page as its hello says it (the build, LIVE_REV, the seat tables). */
 export const pageVer = (): PageVer => ({ b: APP_BUILD, pr: LIVE_REV, ...(SEATS_V ? { sv: SEATS_V } : {}) });
 
-/** The relay's socket URL; VITE_LIVE_URL overrides it (empty = live off). */
-export const LIVE_URL: string = (import.meta.env?.VITE_LIVE_URL as string | undefined) ?? 'wss://island-fund-relay.island-fund-relay.workers.dev/room';
+/** The relay's socket URL (liveUrl.ts: transport.ts reads it without this module). */
+export { LIVE_URL };
 
 /**
  * The record changed: its push (`changed`, with the new rows' `at` and `rev`; anyone's write, mine too) or the

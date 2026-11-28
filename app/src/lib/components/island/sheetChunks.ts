@@ -9,12 +9,14 @@ import { chunkSheet } from '#lib/sync/log.ts';
 import { chunksServed } from '#lib/ui-state/swLate.ts';
 import { trips } from '../travel/open.svelte.ts';
 import { weddingSheet } from '../wedding/open.svelte.ts';
+import { moneySheet } from '../finance/open.svelte.ts';
 import { todoSheet } from '../todo/open.svelte.ts';
 import { hiking } from '../hiking/open.svelte.ts';
 import { placesSheet } from '../places/open.svelte.ts';
 import { kenkou } from '../health/open.svelte.ts';
 import { prefetchBots } from '../bots/open.svelte.ts';
 import { english } from '#lib/english/open.svelte.ts';
+import { week } from '#lib/store/week.svelte.ts';
 
 export const loadPanel = lazy(() => import('../panel/IslandPanel.svelte'));
 export const loadZukan = lazy(() => import('../kiroku/ZukanSheet.svelte'));
@@ -33,6 +35,8 @@ const CHUNKS = {
   travel: () => trips.prefetch(),
   todo: () => todoSheet.prefetch(),
   wedding: () => weddingSheet.prefetch(),
+  // (a member's: the guest has no tile)
+  money: () => (week.guest ? Promise.resolve() : moneySheet.prefetch()),
   // (and the list's copy read in: the first open's rows at once, no fetch till then)
   places: () => Promise.all([placesSheet.prefetch(), import('#lib/places/store.svelte.ts').then((m) => m.places.prime())]),
   zukan: () => loadZukan(true)
@@ -44,7 +48,8 @@ export type SheetChunk = keyof typeof CHUNKS;
  *  kept on first use (service-worker/caches.ts carried), maybe not yet here, and a failed one Safari keeps. */
 export function prefetchSheet(k: SheetChunk): Promise<unknown> {
   if (typeof navigator !== 'undefined' && !navigator.onLine && (chunkUnreachable() || k === 'wedding')) return Promise.resolve();
-  return CHUNKS[k]().catch((e: unknown) => void (isChunkError(e) && chunkSheet(k)));
+  // (お金's under 'other': a log sheet's name is the relay's list, contract/log.ts)
+  return CHUNKS[k]().catch((e: unknown) => void (isChunkError(e) && chunkSheet(k === 'money' ? 'other' : k)));
 }
 
 /** A quiet moment: an idle callback, or (Safari has none) just after a frame. */

@@ -53,10 +53,10 @@ export function newRecord() {
     },
     /** The record's clock (ms): the phones' devices' too. */
     now: clock.now,
-    /** A context's phones paired as `who` on this record. */
-    async pair(context: BrowserContext, who: Who) {
+    /** A context's phones paired as `who` on this record (`key: false`: on it, not paired yet: /money's pairing). */
+    async pair(context: BrowserContext, who: Who, { key = true }: { key?: boolean } = {}) {
       await clock.device(context);
-      await context.addInitScript((key) => localStorage.setItem('island.key', key), KEY_OF[who]);
+      if (key) await context.addInitScript((key) => localStorage.setItem('island.key', key), KEY_OF[who]);
       await context.routeWebSocket(/\/room/, () => {});
       await context.route(`${RELAY}/**`, (route) => {
         if (down) return route.abort('internetdisconnected');
@@ -87,6 +87,10 @@ export function newRecord() {
     /** The admin's correction of `who`'s かいがら (record.ts adjust): the record's reply. */
     adjust(who: Who, v: number) {
       return store.adjust({ id: `adj-${++events}`, who, v, note: 'e2e' });
+    },
+    /** A one-time pairing code `who` mints (お金's ホームに追加: relay/src/finance.ts mint). */
+    paircode(who: Who): string {
+      return (store.handle({ key: KEY_OF[who], action: 'paircode' }, 100) as unknown as { code: string }).code;
     },
     /** `who`'s wallet as the record keeps it (record.ts wallet). */
     wallet(who: Who): number {

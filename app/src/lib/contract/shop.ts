@@ -106,15 +106,10 @@ export function adjustOf(d: Record<string, unknown>): AdjustData | null {
 
 // ---- the ledger
 
-/** The shop's event types: a sale, a piece bought, a crop's starts bought. @public (relay/src/store.ts) */
-export const SHOP_EVENTS = ['sell', 'buy', 'buy_starts'] as const;
-export type ShopEvent = (typeof SHOP_EVENTS)[number];
-export const isShopEvent = (type: string): type is ShopEvent => (SHOP_EVENTS as readonly string[]).includes(type);
-/** The ledger's event types: the shop's (the sender's own), 英語すごろく's reward (its recipients') and the admin's
- *  correction (its person's). */
-export type LedgerEvent = ShopEvent | 'sg_reward' | 'shop_adjust';
-/** Whether a phone's event is of the ledger (a `shop_adjust` never is a phone's). */
-export const isLedgerEvent = (type: string): boolean => type === 'sg_reward' || isShopEvent(type);
+// (the event types: shopEvents.ts, a module of its own: the write queue reads them without the shop's tables)
+/** @public (relay/src/storeShop.ts: SHOP_EVENTS) */
+export { SHOP_EVENTS, isShopEvent, isLedgerEvent, type LedgerEvent } from './shopEvents.ts';
+import type { LedgerEvent } from './shopEvents.ts';
 
 /** A ledger event's row for the fold (its data as `sellOf`, `buyOf`, `startsOf`, `rewardOf` read it), or null when malformed. */
 export function shopRowOf(type: LedgerEvent, d: Record<string, unknown>): ShopRow | null {

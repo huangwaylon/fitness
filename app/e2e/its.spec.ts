@@ -12,7 +12,7 @@
 // refusal is worded, a failed read shows its code and もう一度. Each call carries an X-Request-Id. The guest's phone reads it with its key and changes nothing (no draft, ⋯ off, the settings aria-disabled); demo mode has no ボット. The rules
 // are view.test.ts's.
 import { expect, test, type BrowserContext, type Page, type Route } from './fixtures.ts';
-import { unfoldMenu } from './hud.ts';
+import { fromMenu, unfoldMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
 import { KEY_OF } from './relay.ts';
@@ -69,7 +69,7 @@ async function phone(page: Page, context: BrowserContext, who: 'A' | 'G', answer
   await islandUp(page);
   await unfoldMenu(page);
   await expect.poll(() => calls.length).toBe(1);
-  await page.locator('[data-hud-bots]').click();
+  await fromMenu(page, 'bots');
   const sheet = page.locator('dialog[open] [data-bots]');
   const set = (f: (s: Status) => Status) => void (state = f(state));
   return { calls, sheet, first, set, state: () => state, its: sheet.locator('[data-its-page]') };

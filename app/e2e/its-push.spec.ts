@@ -6,7 +6,7 @@
 // worker's message open ボット on 保養所. The browser's Notification, PushManager and service worker are stubbed
 // (Playwright has no push service), the Worker mocked (its.ts).
 import { expect, test, type BrowserContext, type Page, type Route } from './fixtures.ts';
-import { unfoldMenu } from './hud.ts';
+import { fromMenu, unfoldMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
 import { ORIGIN, cors, payload, type Status } from './its.ts';
@@ -89,7 +89,7 @@ async function phone(page: Page, context: BrowserContext, o: Opts = {}) {
   await islandUp(page);
   const open = async () => {
     await unfoldMenu(page);
-    await page.locator('[data-hud-bots]').click();
+    await fromMenu(page, 'bots');
     await expect(page.locator('dialog[open] [data-its-verdict]')).toBeVisible();
     await page.locator('dialog[open] [data-its-fold="notify"] > summary').click(); // (設定's 通知, folded)
   };

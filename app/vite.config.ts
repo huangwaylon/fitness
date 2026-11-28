@@ -361,7 +361,10 @@ const FEATURE_CHUNK: [RegExp, (m: RegExpExecArray) => string][] = [
   [/\/src\/lib\/scan\/|\/src\/lib\/components\/food\/(?:FoodScan\.svelte|scan\.ts)$/, () => 'scan'],
   // 英語すごろく's word lists and mini-games' content (lib/sugoroku/words.ts, sentences.ts, mini/data.ts: imported when a
   // game opens)
-  [/\/src\/lib\/sugoroku\/(?:words\.txt|accept\.txt|everyday\.json|sentences\.json|mini\/data\/[\w-]+\.json)$/, () => 'sg']
+  [/\/src\/lib\/sugoroku\/(?:words\.txt|accept\.txt|everyday\.json|sentences\.json|mini\/data\/[\w-]+\.json)$/, () => 'sg'],
+  // お金 (docs/finance.md): the sheet's and the /money app's own code and strings, kept in the island's shell once used,
+  // never its precache (the /money app's own worker precaches its own: service-worker/money.ts)
+  [/\/src\/lib\/(?:components\/finance|finance)\/|\/src\/lib\/i18n\/money\.(?:ts|ja\.json)$|\/src\/routes\/money\//, () => 'fin']
 ];
 /** A chunk's feature: all its modules one feature's (or a package's only it uses: svelte/transition with the board). */
 const featureOf = (ids: readonly string[]): string | null => {
@@ -390,11 +393,13 @@ const featureNames: Plugin = {
   },
   generateBundle(_, bundle) {
     // (a feature's own: its chunks, the English ones each other's)
-    const groupOf = (f: string) => /(?:^|\/)(en|wedding|scan|sg)(?:-[\w-]+)?\.[\w-]+\.js$/.exec(f)?.[1] ?? null;
+    const groupOf = (f: string) => /(?:^|\/)(en|wedding|scan|sg|fin)(?:-[\w-]+)?\.[\w-]+\.js$/.exec(f)?.[1] ?? null;
     const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
-    for (const want of ['en', 'wedding', 'scan', 'sg']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
+    for (const want of ['en', 'wedding', 'scan', 'sg', 'fin']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
+    // (the /money app's own route: its entry's first load is お金's, precached by its own worker)
+    const moneyRoute = (c: { moduleIds: readonly string[] }) => c.moduleIds.some((id) => id.includes('/src/routes/money/'));
     for (const c of chunks) {
-      const bad = c.imports.find((f) => groupOf(f) && groupOf(f) !== groupOf(c.fileName));
+      const bad = c.imports.find((f) => groupOf(f) && groupOf(f) !== groupOf(c.fileName) && !(groupOf(f) === 'fin' && moneyRoute(c)));
       if (bad) throw new Error(`vite.config.ts feature-names: ${c.fileName} imports ${bad} statically (offline before it's used, it wouldn't load); load the feature lazily`);
     }
   }

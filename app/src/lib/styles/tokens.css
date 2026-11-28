@@ -57,6 +57,7 @@
   --tile-hiking: var(--c-moss);
   --tile-wedding: color-mix(in srgb, var(--c-rose) 60%, color-mix(in srgb, var(--c-grape), var(--c-coral-text)));
   --tile-bots: var(--c-slate); --tile-settings: var(--c-edge);
+  --tile-money: #2E8484; /* お金 (a member's ほか): a deep teal under the white purse, never ベル's gold (4.4:1 to white) */
   --pfc-tint-1: 18%; --pfc-tint-2: 40%; /* きろく's P · F · C tints: their colour's share over the card */
   --stitch: color-mix(in srgb, var(--edge) 35%, transparent);     /* the 1.5px dashed stitch between dense rows, a ticket's perforation */
   /* --sea-flat (the NH-blue sea under 島's chrome = the scene's open sea through its tint) lives in the
