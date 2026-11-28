@@ -262,8 +262,9 @@ test('設定: 定期の支出 N件, the categories, default splits and note pres
   await press(page.locator('[data-fin-settings]'));
   const sheet = page.locator('[data-fin-settings-sheet]');
   await expect(page.locator('[data-fin-open-recurring]')).toHaveText('3件を管理');
-  await expect(sheet.locator('.fpill')).toHaveText(['食費', '外食', '日用品', '家賃', '光熱費', '交通', '旅行', 'その他', 'スーパー', 'コンビニ', 'ランチ', 'ドラッグストア']);
-  await expect(sheet.locator('.settings__value')).toHaveText(['ウェイが支払ったとき、ウェイの負担は50%', 'うめが支払ったとき、うめの負担は50%']);
+  // (in order, other sections free to sit among them: アクセントカラー's, say)
+  await expect(sheet.locator('.fpill')).toContainText(['食費', '外食', '日用品', '家賃', '光熱費', '交通', '旅行', 'その他', 'スーパー', 'コンビニ', 'ランチ', 'ドラッグストア']);
+  await expect(sheet.locator('.settings__value')).toContainText(['ウェイが支払ったとき、ウェイの負担は50%', 'うめが支払ったとき、うめの負担は50%']);
   await expect(page.locator('[data-fin-pairhome]')).toContainText('Safariでこのリンクを開く');
   await expect(page.locator('[data-fin-pairhome] .home-link')).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/money\/$/);
   await expect(page.locator('[data-fin-unpair]')).toHaveCount(0);
