@@ -18,7 +18,6 @@ import { post, relayUrl, whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
-import { deviceLabel, isDeviceToken, revokeDevice } from './devices.ts';
 import { dropMoney, readMoney, writeMoney, type MoneyCache } from './moneyCache.ts';
 import type { MoneySource } from './source.ts';
 
@@ -184,13 +183,14 @@ class StandaloneMoney implements MoneySource {
     }
   }
 
-  /** A one-time code from the island app (`ABCD-EFGH`): this member's key. */
-  async redeem(code: string): Promise<'ok' | 'wrong' | 'wait' | 'guest'> {
+  /** A one-time code from the island app (`ABCD-EFGH`): a device token of this member's; `label` its name in the
+   *  members' list (MoneyPair: devices.ts deviceLabel). */
+  async redeem(code: string, label = ''): Promise<'ok' | 'wrong' | 'wait' | 'guest'> {
     const url = relayUrl('/api');
     if (!url) return 'wait';
     let r: { ok?: boolean; me?: unknown; key?: unknown; error?: unknown };
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code, label: deviceLabel(navigator.userAgent, 'お金') }) });
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code, label }) });
       r = (await res.json()) as typeof r;
     } catch {
       return 'wait';
@@ -225,7 +225,8 @@ class StandaloneMoney implements MoneySource {
   /** この端末を外す: a device token removed on the relay (not waited for), then #wipe. */
   async unpair(): Promise<void> {
     const key = getKey();
-    if (isDeviceToken(key)) void revokeDevice(undefined, key as string);
+    // (devices.ts loaded on use: /money's first load stays in its budget; offline, the wipe goes on regardless)
+    if (key) void import('./devices.ts').then((d) => d.isDeviceToken(key) && d.revokeDevice(undefined, key)).catch(() => {});
     await this.#wipe();
   }
 
