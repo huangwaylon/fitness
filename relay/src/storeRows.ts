@@ -42,34 +42,59 @@ function lateRows<T extends Record<string, Bind>>(sql: Sql, tab: 'metrics' | 'ev
   return sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE late > ? AND at <= ?`, Date.parse(since) - LATE_MARGIN_MS, since).toArray();
 }
 
+/** The rows a caller never gets (the guest's: store.ts), skipped by rowsPage as it reads. */
+export interface Hide { m: (r: MetricRow) => boolean; e: (r: EventRow) => boolean }
+
 /**
  * A page of the rows after `since`: the next `limit` in (at, table, seq) order after `after` (null: the first page,
  * which also brings the late rows), with the cursor of its last row when there are more (`next`). The pages together
  * are rowsSince(since); a row written between two pages comes in a later one (its `at` is after every row handed
  * out before), so a phone that applies the pages together has the record as of the last one. Reads ≤ 2 (limit + 1)
  * rows from the `at` indexes.
+ * `hide`: rows left out and not counted; the read goes on past them (another 2 (limit + 1) at a time) until the page
+ * has `limit` rows or the rows end, so `next` is always the last row the page holds (never a hidden row's place) and a
+ * run of hidden rows never stalls the paging.
  */
-export function rowsPage(sql: Sql, since: string, after: Cursor | null, limit: number): { rows: SnapshotRows; next: string | null } {
-  const c: Cursor = after ?? { at: since, t: 'e', seq: SEQ_MAX };
-  // the rows of one `at` go metrics first, then events: past an event's row none of that `at`'s metrics are left
-  const floor = (t: 'm' | 'e') => (c.t === t ? c.seq : t === 'm' ? SEQ_MAX : -1);
-  const take = <T extends Record<string, Bind>>(tab: 'metrics' | 'events', t: 'm' | 'e', cols: string) =>
-    sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE at >= ? AND (at > ? OR seq > ?) ORDER BY at, seq LIMIT ?`, c.at, c.at, floor(t), limit + 1)
+export function rowsPage(sql: Sql, since: string, after: Cursor | null, limit: number, hide?: Hide): { rows: SnapshotRows; next: string | null } {
+  let c: Cursor = after ?? { at: since, t: 'e', seq: SEQ_MAX };
+  const take = <T extends Record<string, Bind>>(tab: 'metrics' | 'events', t: 'm' | 'e', cols: string) => {
+    // the rows of one `at` go metrics first, then events: past an event's row none of that `at`'s metrics are left
+    const floor = c.t === t ? c.seq : t === 'm' ? SEQ_MAX : -1;
+    return sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE at >= ? AND (at > ? OR seq > ?) ORDER BY at, seq LIMIT ?`, c.at, c.at, floor, limit + 1)
       .toArray();
-  const ms = take<MetricCols>('metrics', 'm', METRIC_COLS), es = take<EventCols>('events', 'e', EVENT_COLS);
-  // merged in (at, table, seq) order: the first `limit`
-  let i = 0, j = 0, n = 0;
-  let last: string | null = null;
-  while (n < limit && (i < ms.length || j < es.length)) {
-    const m = ms[i], e = es[j];
-    const r = m && (!e || m.at <= e.at) ? { x: ms[i++], t: 'm' } : { x: es[j++], t: 'e' };
-    last = `${r.x.at}|${r.t}|${r.x.seq}`;
-    n++;
+  };
+  const metrics: (MetricCols & { seq: number })[] = [], events: (EventCols & { seq: number })[] = [];
+  let n = 0, last: string | null = null, more: boolean;
+  for (;;) {
+    const ms = take<MetricCols>('metrics', 'm', METRIC_COLS), es = take<EventCols>('events', 'e', EVENT_COLS);
+    // a table read in full (limit + 1 rows) may have more past its last: the merge stops at its end, the next read
+    // starts there
+    const mFull = ms.length > limit, eFull = es.length > limit;
+    // merged in (at, table, seq) order: the first `limit` shown
+    let i = 0, j = 0;
+    while (n < limit && (i < ms.length || j < es.length) && !(mFull && i === ms.length) && !(eFull && j === es.length)) {
+      const m = ms[i], e = es[j];
+      if (m && (!e || m.at <= e.at)) {
+        i++;
+        c = { at: m.at, t: 'm', seq: m.seq };
+        if (hide?.m(metricRow(m))) continue;
+        metrics.push(m);
+      } else {
+        j++;
+        c = { at: e.at, t: 'e', seq: e.seq };
+        if (hide?.e(eventRow(e))) continue;
+        events.push(e);
+      }
+      last = `${c.at}|${c.t}|${c.seq}`;
+      n++;
+    }
+    more = i < ms.length || j < es.length || (mFull && i === ms.length) || (eFull && j === es.length);
+    // (without `hide` one read always fills the page: limit + 1 rows a table)
+    if (n >= limit || !more) break;
   }
-  const metrics = ms.slice(0, i), events = es.slice(0, j);
-  const more = i < ms.length || j < es.length;
   if (!after && since) {
-    const lm = lateRows<MetricCols>(sql, 'metrics', METRIC_COLS, since), le = lateRows<EventCols>(sql, 'events', EVENT_COLS, since);
+    const lm = lateRows<MetricCols>(sql, 'metrics', METRIC_COLS, since).filter((r) => !hide?.m(metricRow(r)));
+    const le = lateRows<EventCols>(sql, 'events', EVENT_COLS, since).filter((r) => !hide?.e(eventRow(r)));
     if (lm.length) metrics.push(...lm), metrics.sort(byAt);
     if (le.length) events.push(...le), events.sort(byAt);
   }

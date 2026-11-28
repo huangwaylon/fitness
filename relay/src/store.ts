@@ -43,7 +43,7 @@ import { isLogId, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { roleOfKey } from './auth.ts';
 import { guestMayWrite, membersOnly, rowsFor } from '../../app/src/lib/contract/guest.ts';
 import { finClean, isFinType } from '../../app/src/lib/contract/finance.ts';
-import { FinCore } from './finance.ts';
+import { FIN_IMPORT_ID, FinCore } from './finance.ts';
 import { saveName } from '../../app/src/lib/contract/roomSave.ts';
 import { isExpiringRemoval, lateOp, tombCut } from '../../app/src/lib/contract/tomb.ts';
 import { isShopEvent, rewardOf } from '../../app/src/lib/contract/shop.ts';
@@ -57,7 +57,7 @@ import { nightlyAges, PRUNE_BATCH, runNightly, type NightlyDeps } from './nightl
 import { imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRows, unb64, type ImgErr } from './img.ts';
 import type { Bind } from './storeSchema.ts';
 import { StoreBase, fail, type HeldRow, type Rec, type Reply, type StoreIO } from './storeBase.ts';
-import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor } from './storeRows.ts';
+import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
 import { StoreDump, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
@@ -86,6 +86,11 @@ const utf8 = new TextEncoder();
 
 /** An event's `group` in an `events` batch (store.ts group), or null. */
 const groupOf = (e: unknown): string | null => (isRec(e) && isId(e.group) ? e.group : null);
+/** The rows `me` never gets (contract/guest.ts rowsFor leaves them out), for rowsPage to skip as it reads. */
+const hiddenFrom = (me: Who): Hide => ({
+  m: (r) => rowsFor(me, { metrics: [r], events: [] }).metrics.length === 0,
+  e: (r) => rowsFor(me, { metrics: [], events: [r] }).events.length === 0
+});
 /** Thrown to roll a group's transaction back (store.ts group). */
 class GroupRefused extends Error {}
 
@@ -332,7 +337,10 @@ export class StoreCore {
       const rows = rowsSince(this.io.sql, since), w = wallets(rows);
       return { ...head(), rows: rowsFor(me, rows), ...w, ...ledgers() };
     }
-    const p = rowsPage(this.io.sql, since, page.after, page.limit), w = wallets(p.rows);
+    // (the guest's page skips the rows it never gets in the read, so its `next` is the last row it was sent: never a
+    // hidden row's place, storeRows.ts rowsPage `hide`; and its wallets go only with rows it sees)
+    const hide = me === 'G' ? hiddenFrom(me) : undefined;
+    const p = rowsPage(this.io.sql, since, page.after, page.limit, hide), w = wallets(p.rows);
     return { ...head(), rows: rowsFor(me, p.rows), ...(p.next ? { next: p.next } : {}), ...w, ...(p.next ? {} : ledgers()) };
   }
 
@@ -535,6 +543,11 @@ export class StoreCore {
   private keep(me: Who, body: Rec, tx: <R>(fn: () => R) => R = (fn) => this.io.tx(fn)): Reply & { at?: string } {
     const id = body.id;
     if (!isId(id)) return fail('bad_request');
+    // the import's ids are its own (finance.ts importRows: `fin-imp-<slot>`, idempotent by them): a phone's never squats one
+    if (id.startsWith(FIN_IMPORT_ID)) return fail('bad_request');
+    // the guest's money op refused before the id is looked up, so its answer never says a members' id is kept
+    // (contract/guest.ts; the data checked as sent: only a pref's `key` decides, which no cleaning changes)
+    if (me === 'G' && !guestMayWrite(String(body.type), isRec(body.data) ? body.data : {})) return fail('forbidden');
     // a retry of an event already kept is acknowledged before any check: its time rules may have lapsed since (a buy
     // retried two days on), and a refusal would drop it on the phone with an error while the record holds it
     if (this.base.known(id)) return { ok: true, duplicate: true };

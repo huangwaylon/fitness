@@ -29,13 +29,17 @@ export const FIN_TABLES = [
 /** A pairing code lives this long (ms), and a member holds this many live at most. */
 export const PAIR_TTL_MS = 5 * 60_000;
 const PAIR_LIVE_MAX = 3;
-/** Redeems a minute, everyone's together (a redeem has no key to count by): 40 bits of code past this rate is never guessed. */
-export const PAIR_TRIES_PER_MINUTE = 10;
+/** Code-shaped redeems a minute, everyone's together (a redeem has no key to count by; each address's are capped first
+ *  in the Worker, storeRoute.ts PAIR_IP_PER_MINUTE): 40 bits of code past this rate is never guessed (≤ 150 tries in a
+ *  code's 5 minutes). */
+export const PAIR_TRIES_PER_MINUTE = 30;
 /** The code's letters (no 0 O 1 I: read aloud or typed from another screen), 32 so a byte's low five bits pick one evenly. */
 const PAIR_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const PAIR_LEN = 8;
 /** An import request's rows at most (record.ts sends FIN_IMPORT_CHUNK). */
 export const FIN_IMPORT_MAX = 500;
+/** The import's event ids' prefix (`fin-imp-<slot>`): no phone may send one (store.ts keep). */
+export const FIN_IMPORT_ID = 'fin-imp-';
 /** A `finlog` page's rows by default, at most. */
 const FINLOG_PAGE = 100;
 const FINLOG_PAGE_MAX = 500;
@@ -155,15 +159,17 @@ export class FinCore {
     return r;
   }
 
-  /** `pairredeem {code}` (no key: a new device's): the code's member and key, the code gone; PAIR_TRIES_PER_MINUTE in all. */
+  /** `pairredeem {code}` (no key: a new device's): the code's member and key, the code gone. A code-shaped try counts
+   *  towards PAIR_TRIES_PER_MINUTE in all (each address's few are shed before, in the Worker: storeRoute.ts
+   *  pairLimiter); the minute's first refusal past it is logged, the rest not. */
   redeem(body: Rec): Reply {
+    if (typeof body.code !== 'string' || body.code.length > 32 || codeNorm(body.code).length !== PAIR_LEN) return fail('bad_request');
     const minute = Math.floor(this.b.io.now() / 60_000);
     if (this.tries.minute !== minute) this.tries = { minute, n: 0 };
     if (++this.tries.n > PAIR_TRIES_PER_MINUTE) {
-      this.b.io.log?.('fin.pair', { op: 'redeem', ok: false, why: 'busy' });
+      if (this.tries.n === PAIR_TRIES_PER_MINUTE + 1) this.b.io.log?.('fin.pair', { op: 'redeem', ok: false, why: 'busy' });
       return fail('busy');
     }
-    if (typeof body.code !== 'string' || body.code.length > 32 || codeNorm(body.code).length !== PAIR_LEN) return fail('bad_request');
     const h = this.pairHash(body.code), now = this.b.io.now();
     const who = this.b.io.tx(() => this.b.io.sql.exec<{ who: string; exp: number }>('DELETE FROM fin_pair WHERE h = ? RETURNING who, exp', h).toArray()
       .find((r) => Number(r.exp) > now)?.who);
@@ -220,8 +226,9 @@ export class FinCore {
   /**
    * The admin's `fin_import {rows: [{type, data}], dry?}` (record.ts fin-import; docs/finance.md "Import"): each row a
    * contract payload of a `fin_*` type, cleaned and checked as a phone's op is (an entry marked `imp: 1`, which no phone
-   * may send), kept under event id `fin-imp-<type>-<id>` with its fin_log row (`who` imp). Idempotent: a row whose id
-   * the record has, or whose slot holds a row already (a phone's since), is a duplicate, never written over. One
+   * may send), kept under event id `fin-imp-<type>-<id>` with its fin_log row (`who` imp). Idempotent: a row whose slot
+   * holds a row already (the import's, or a phone's since), or whose id holds a row of its type, is a duplicate, never
+   * written over (no phone may send a `fin-imp-` id: store.ts keep). One
    * transaction; `dry`: counted, nothing written. Counts only (the per-person balance is the tool's, from the file).
    */
   importRows(o: Rec): Reply {
@@ -245,8 +252,15 @@ export class FinCore {
           c.bad++;
           continue;
         }
-        const id = `fin-imp-${slot}`;
-        if (seen.has(slot) || this.b.known(id) || this.b.slotRow(slot)) {
+        const id = `${FIN_IMPORT_ID}${slot}`;
+        if (seen.has(slot) || this.b.slotRow(slot)) {
+          c.dup++;
+          continue;
+        }
+        // the import's id kept already: a duplicate only when it holds this type's money row; else another row took it
+        // (an id from before phones were refused `fin-imp-` ids, store.ts keep), so this row is kept under an id of its own
+        const held = this.b.known(id) ? this.b.io.sql.exec<{ type: string }>('SELECT type FROM events WHERE id = ?', id).toArray()[0]?.type ?? null : undefined;
+        if (held === type) {
           c.dup++;
           continue;
         }
@@ -254,7 +268,7 @@ export class FinCore {
         c.added++;
         if (dry) continue;
         const json = JSON.stringify(d), at = (last = this.b.nextAt());
-        this.b.put(id, at, type === 'fin_c' ? 'A' : (d.payer as PersonId), type, json, slot, null);
+        this.b.put(held === undefined ? id : `${id}|${at}`, at, type === 'fin_c' ? 'A' : (d.payer as PersonId), type, json, slot, null);
         this.note(at, 'imp', type, String(d.id), null, json);
       }
       return c;

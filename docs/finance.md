@@ -24,10 +24,12 @@ Three event types, each a slot per id (the latest op to arrive kept, as any slot
 The guest (`KEY_C`) never reads, writes or hears of the money, at two layers:
 1. **The gate** (`relay/src/storeRoute.ts finGate`): a body with the guest's key that names a `fin_*` type, the
    money's snapshot, `finlog` or `paircode` is refused `forbidden` (`detail: 'members only'`) in the Worker, before the
-   record parses it. JSON escapes are matched too.
+   record parses it. JSON escapes are matched too, in the `key` member's name and value as in the rest (`keyGate`).
 2. **The record** (`contract/guest.ts`): `membersOnly` (every type named `fin_*`) makes `guestMayWrite` false and
    `rowsFor` drop the rows from the guest's snapshots and deltas; a write of the money alone tells the room
-   `guest: false`, so the guest's socket gets no `changed`; no share kind reads them.
+   `guest: false`, so the guest's socket gets no `changed`; no share kind reads them. The guest's money op is refused
+   before its id is looked up (no `duplicate` says a members' id exists), and its snapshot pages skip the money's rows
+   in the read, so `next` is the last row it was sent (`storeRows.ts rowsPage` `hide`).
 
 `contract/guest.test.ts` enumerates every `fin_*` type of `EVENT_TYPES`, so a type added later is covered.
 
@@ -53,7 +55,9 @@ A full money snapshot reads by `events_type_person`, a poll since a time by `eve
 ## Pairing
 A member mints a code (8 letters of 32: no 0 O 1 I), valid 5 minutes, once, bound to them; at most 3 live a member.
 Stored only as a SHA-256 keyed with the members' keys (`fin_pair`, never dumped). A new device redeems it without a key
-for that member's key; redeems are 10 a minute in all (in memory). Refusals log `fin.pair`.
+for that member's key. Redeems: 5 a minute per address (`CF-Connecting-IP`), shed in the Worker before the record
+(`storeRoute.ts pairLimiter`, per isolate), then 30 code-shaped tries a minute in all in the record (in memory); each
+layer logs only its minute's first refusal (`req` `busy`, `fin.pair` `busy`). Other refusals log `fin.pair`.
 
 ## The nightly check
 `fincheck`, a job of the 03:00 run (`relay/src/nightly.ts`): the live entries' count and the all-time balance
@@ -71,8 +75,9 @@ error and sets `/health/log`'s `finDrift`, which opens the `alert` issue (health
 - Checked locally first: one row the contract refuses and nothing is sent.
 - Sent 200 rows a signed `fin_import` (an optional op: shed by the budget guards, never in `ESSENTIAL_OPS`), each
   chunk refused `budget` past 50 % of the day's rows written: run it early in the UTC day (~10 rows written a row).
-- Idempotent by id (event id `fin-imp-<slot>`): a re-run is all duplicates, and a slot a phone has written is never
-  written over.
+- Idempotent by id (event id `fin-imp-<slot>`, which no phone may send: `bad_request`): a re-run is all duplicates,
+  and a slot a phone has written is never written over. An id held by another type's row (a squat from before that
+  rule) isn't a duplicate: the row is kept under `fin-imp-<slot>|<at>`.
 - Prints counts and the file's balance per person on the terminal; the log keeps counts only (`fin.import`).
 - The data file is never committed (the repo is public), nor its figures in a commit message.
 

@@ -9,7 +9,7 @@ import { IslandStore } from './storeObject.ts';
 import { ARCHIVE_CRON } from './archive.ts';
 import { isCatchup } from './nightly.ts';
 import { IslandLog } from './logObject.ts';
-import { adminRoute, apiRoute } from './storeRoute.ts';
+import { adminRoute, apiRoute, pairLimiter } from './storeRoute.ts';
 import { logHealthRoute, logRoute } from './logRoute.ts';
 import { logDo, record, room, sinkOf } from './objects.ts';
 import { sttRoute, type SttAi } from './sttRoute.ts';
@@ -435,7 +435,7 @@ export default {
       return Response.json({ ok: true, v: LIVE_V, versions: LIVE_VS, sha: env.COMMIT ?? null, t: Date.now(), wx, cronAt }, { headers: { 'Cache-Control': 'no-store' } });
     }
     // (a keyless `health` that answered ok, the health workflow's every 30 min: no row, ~60 a day that said nothing)
-    if (url.pathname === '/api') return apiRoute(req, env.ALLOWED_ORIGINS ?? '', () => record(env), (m, ms) => (m.action === 'health' && m.st === 'ok') || log([reqEvent(m, ms)]), { KEY_A: env.KEY_A, KEY_B: env.KEY_B, KEY_C: env.KEY_C });
+    if (url.pathname === '/api') return apiRoute(req, env.ALLOWED_ORIGINS ?? '', () => record(env), (m, ms) => (m.action === 'health' && m.st === 'ok') || log([reqEvent(m, ms)]), { KEY_A: env.KEY_A, KEY_B: env.KEY_B, KEY_C: env.KEY_C }, pairIp);
     if (url.pathname === '/log') {
       return logRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', off: env.LOG_OFF === '1', roleOf: (k) => roleOfKey(k, env), now: Date.now }, logObj);
     }
@@ -485,6 +485,8 @@ const isWxDaily = (t: number): boolean => Math.floor((t % 86_400_000) / 60_000) 
 /** `/health`'s weather as the room last said it (per isolate), and how long that holds. */
 let wxSeen: { at: number; wx: WxHealth | null; cronAt: number | null } | null = null;
 const WX_HEALTH_MS = 60_000;
+/** Pairing redeems a minute per address, counted in the isolate (storeRoute.ts pairLimiter). */
+const pairIp = pairLimiter();
 /** The cron's heartbeat (`cronAt`) put this often at most when its tick fetched nothing. */
 const CRON_BEAT_MS = 3_600_000;
 

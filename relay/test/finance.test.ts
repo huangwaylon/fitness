@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
-import { apiRoute, finGate, type StoreRoom } from '../src/storeRoute.ts';
+import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
 import { FIN_IMPORT_MAX, PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS, sha256Hex } from '../src/finance.ts';
@@ -247,7 +247,7 @@ describe('pairing codes', () => {
     for (let i = 0; i < 3; i++) expect(a('paircode')).toMatchObject({ ok: true });
     expect(a('paircode')).toMatchObject({ ok: false, error: 'busy' });
     expect(call(undefined, 'pairredeem', { code: 'x' })).toEqual({ ok: false, error: 'bad_request' });
-    for (let i = 1; i < PAIR_TRIES_PER_MINUTE; i++) call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' });
+    for (let i = 0; i < PAIR_TRIES_PER_MINUTE; i++) call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' });
     expect(call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' })).toEqual({ ok: false, error: 'busy' });
     now += 60_000;
     expect(call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' })).toMatchObject({ error: 'forbidden' });
@@ -320,5 +320,112 @@ describe('the history (finlog: the desktop’s)', () => {
     expect(a('finlog', { id: 'e1', desc: true, limit: 1, after: 3 }).rows.map((r: unknown[]) => r[0])).toEqual([2]);
     expect(a('finlog', { limit: 501 })).toEqual({ ok: false, error: 'bad_request' });
     expect(a('finlog', { type: 'food' })).toEqual({ ok: false, error: 'bad_request' });
+  });
+});
+
+describe('the security review’s findings (2026-11-28)', () => {
+  const req = (body: string, ip?: string) => new Request('https://relay.example/api', { method: 'POST', body, headers: { 'Content-Type': 'text/plain', ...(ip ? { 'CF-Connecting-IP': ip } : {}) } });
+  let reached: string[];
+  let metas: ReqMeta[];
+  const room: StoreRoom = {
+    apiMeta: (text) => (reached.push(text), apiWithMeta(store, text, (k) => roleOfKey(k, KEYS))),
+    adminSigned: () => ({ status: 404, body: '' })
+  };
+  beforeEach(() => {
+    reached = [];
+    metas = [];
+  });
+
+  it('pairredeem: a per-IP limit in the Worker before the record, its refusal logged once a minute', async () => {
+    let t = T0;
+    const pairIp = pairLimiter(() => t);
+    const post = async (body: string, ip?: string) => (await apiRoute(req(body, ip), '', () => room, (m) => metas.push(m), KEYS, pairIp)).json() as Promise<Record<string, any>>;
+    const send = (body: object, ip?: string) => post(JSON.stringify(body), ip);
+    for (let i = 0; i < PAIR_IP_PER_MINUTE; i++) expect(await send({ action: 'pairredeem', code: 'ZZZZ-ZZZZ' }, '198.51.100.1')).toMatchObject({ error: 'forbidden' });
+    expect(reached).toHaveLength(PAIR_IP_PER_MINUTE);
+    for (let i = 0; i < 20; i++) expect(await send({ action: 'pairredeem', code: 'ZZZZ-ZZZZ' }, '198.51.100.1')).toEqual({ ok: false, error: 'busy' });
+    expect(reached).toHaveLength(PAIR_IP_PER_MINUTE);
+    expect(metas.filter((m) => m.st === 'busy')).toEqual([expect.objectContaining({ action: 'pairredeem', st: 'busy' })]);
+    // another device pairs as ever
+    const m = a('paircode');
+    expect(await send({ action: 'pairredeem', code: m.code }, '203.0.113.9')).toEqual({ ok: true, me: 'A', key: KEY_A });
+    // no header (tests, wrangler dev): one bucket; an escaped action counts too
+    for (let i = 0; i < PAIR_IP_PER_MINUTE; i++) await send({ action: 'pairredeem', code: 'ZZZZ-ZZZZ' });
+    const n = reached.length;
+    expect(await post('{"action":"pair\\u0072edeem","code":"ZZZZ-ZZZZ"}')).toEqual({ ok: false, error: 'busy' });
+    expect(reached).toHaveLength(n);
+    // a member's calls are never counted; the next minute is forgiven
+    expect(await send({ key: KEY_A, action: 'whoami' }, '198.51.100.1')).toMatchObject({ ok: true });
+    t += 60_000;
+    expect(await send({ action: 'pairredeem', code: 'ZZZZ-ZZZZ' }, '198.51.100.1')).toMatchObject({ error: 'forbidden' });
+  });
+
+  it('pairredeem: the record’s global ceiling counts only code-shaped tries and logs its refusal once a minute', () => {
+    for (let i = 0; i < 50; i++) expect(call(undefined, 'pairredeem', { code: 'x' })).toEqual({ ok: false, error: 'bad_request' });
+    for (let i = 0; i < PAIR_TRIES_PER_MINUTE; i++) expect(call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' })).toMatchObject({ error: 'forbidden' });
+    for (let i = 0; i < 20; i++) expect(call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' })).toEqual({ ok: false, error: 'busy' });
+    expect(logged.filter(([e, d]) => e === 'fin.pair' && d.why === 'busy')).toHaveLength(1);
+    now += 60_000;
+    for (let i = 0; i <= PAIR_TRIES_PER_MINUTE; i++) call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' });
+    expect(logged.filter(([e, d]) => e === 'fin.pair' && d.why === 'busy')).toHaveLength(2);
+  });
+
+  it('no phone squats an import id; the import writes its row past an id squatted before this rule', () => {
+    for (const k of [g, a]) expect(k('event', ev('fin-imp-fin_c|cfg', 'find', { kind: 'fish', id: 'koi' }))).toEqual({ ok: false, error: 'bad_request' });
+    // (a squat from before: a guest's row under the config's import id)
+    db.sql.exec("INSERT INTO ids (id) VALUES ('fin-imp-fin_c|cfg')");
+    db.sql.exec("INSERT INTO events (id, at, person, type, data, slot, late) VALUES ('fin-imp-fin_c|cfg', '2026-11-27T00:00:00.000Z', 'G', 'find', '{}', NULL, NULL)");
+    expect(store.fin.importRows({ rows: [{ type: 'fin_c', data: cfg }] })).toMatchObject({ added: 1, dup: 0 });
+    expect(a('snapshot', { kinds: 'fin' }).rows.events.map((r: unknown[]) => r[3])).toEqual(['fin_c']);
+    expect(store.fin.check()).toMatchObject({ drift: false });
+    expect(store.fin.importRows({ rows: [{ type: 'fin_c', data: cfg }] })).toMatchObject({ added: 0, dup: 1 });
+  });
+
+  it('the guest learns nothing of a money id: forbidden before the duplicate check', () => {
+    a('event', ev('a1', 'fin_e', entry('e1')));
+    expect(g('event', ev('a1', 'fin_e', entry('e1')))).toEqual({ ok: false, error: 'forbidden' });
+    expect(g('events', { events: [ev('a1', 'fin_e', entry('e1'))] }).results).toEqual([{ id: 'a1', ok: false, error: 'forbidden' }]);
+  });
+
+  it('guest paging: `next` is the last row sent, never a hidden row’s; a page of hidden rows neither stalls nor skips', () => {
+    const find = (id: string) => (a('event', ev(id, 'find', { kind: 'fish', id: `fish-${id}` })), (now += 1000));
+    const fin = (id: string) => (a('event', ev(id, 'fin_e', entry(id))), (now += 1000));
+    find('f1');
+    for (let i = 0; i < 5; i++) fin(`e${i}`);
+    find('f2');
+    find('f3');
+    for (let i = 5; i < 9; i++) fin(`e${i}`);
+    const finAts = new Set(a('snapshot', { kinds: 'fin' }).rows.events.map((r: unknown[]) => r[0]));
+    for (const size of [1, 2, 3, 5, 20]) {
+      const got: string[] = [];
+      let after: string | undefined, pages = 0;
+      do {
+        const r = g('snapshot', { page: size, ...(after ? { after } : {}) });
+        const evs = r.rows.events as unknown[][];
+        got.push(...evs.map((x) => x[2] as string));
+        after = r.next;
+        if (after) {
+          expect(finAts.has(after.split('|')[0])).toBe(false);
+          expect(after.split('|')[0]).toBe(evs.at(-1)?.[0]);
+        }
+        expect(++pages).toBeLessThan(10);
+      } while (after);
+      expect(got, `page ${size}`).toEqual(['f1', 'f2', 'f3']);
+    }
+    // (a member's pages as before)
+    expect(a('snapshot', { page: 2 }).rows.events.map((r: unknown[]) => r[2])).toEqual(['f1', 'e0']);
+  });
+
+  it('the gate: an escaped `key` member (its name or its value) is a key, so the guest’s money is refused in the Worker', async () => {
+    const send = async (body: string) => (await apiRoute(req(body), '', () => room, (m) => metas.push(m), KEYS)).json() as Promise<Record<string, any>>;
+    for (const body of [
+      `{"k\\u0065y":"${KEY_C}","action":"snapshot","kinds":"fin"}`,
+      `{"\\u006B\\u0065\\u0079":"${KEY_C}","action":"finlog"}`,
+      `{"key":"\\u0063${KEY_C.slice(1)}","action":"paircode"}`
+    ]) expect(await send(body), body).toEqual({ ok: false, error: 'forbidden', detail: 'members only' });
+    expect(reached).toEqual([]);
+    // a stranger's escaped key is refused as a plain one is; a member's goes on
+    expect(await send(`{"k\\u0065y":"${'d'.repeat(64)}","action":"whoami"}`)).toEqual({ ok: false, error: 'unauthorized' });
+    expect(await send(`{"k\\u0065y":"${KEY_A}","action":"whoami"}`)).toMatchObject({ ok: true, me: 'A' });
   });
 });

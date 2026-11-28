@@ -30,10 +30,24 @@ export interface StoreRoom {
 
 const ADMIN_MAX_CHARS = 4_000_000;
 
-/** A `"key": "<hex>"` member of a body (a key is 32–128 hex characters: auth.ts). Inside a JSON string a quote is
- *  escaped, so this never matches text in a value; a nested object's `key` (a pref's: a name, never hex) doesn't
- *  either. */
-const KEY_FIELD = /"key"\s*:\s*"([0-9a-fA-F]{32,128})"/g;
+/** A `"key"` member of a body and its string value, the name in any JSON spelling (each letter itself or its `\u00XX`
+ *  escape: `"k\u0065y"` is the key to JSON.parse, so it is to the gate too) and the value as written (escapes decoded by
+ *  keyValue; a key is 32–128 hex characters, ≤ 768 escaped). Inside a JSON string a quote is escaped, so this never
+ *  matches text in a value; a nested object's `key` (a pref's: a name, never hex) is matched but isn't a key's shape. */
+const KEY_FIELD = /"(?:k|\\u006[bB])(?:e|\\u0065)(?:y|\\u0079)"\s*:\s*"((?:[^"\\]|\\.){1,800})"/g;
+const KEY_SHAPE = /^[0-9a-fA-F]{32,128}$/;
+/** A `"key"` member's value as JSON.parse reads it, when it has a key's shape; else null. */
+function keyValue(raw: string): string | null {
+  let v: unknown = raw;
+  if (raw.includes('\\')) {
+    try {
+      v = JSON.parse(`"${raw}"`);
+    } catch {
+      return null;
+    }
+  }
+  return typeof v === 'string' && KEY_SHAPE.test(v) ? v : null;
+}
 /** A body without a key at all that still goes on to the record: keyless `health`, or small junk it refuses. */
 const KEYLESS_MAX = 512;
 
@@ -46,9 +60,11 @@ const KEYLESS_MAX = 512;
 function keyGate(text: string, keys: Keys): { ok: boolean; seen?: string; who?: Who } {
   let n = 0, seen: string | undefined;
   for (const m of text.matchAll(KEY_FIELD)) {
-    const who = keyOwner(m[1], keys);
+    const key = keyValue(m[1]);
+    if (key === null) continue;
+    const who = keyOwner(key, keys);
     if (who) return { ok: true, who };
-    seen ??= m[1];
+    seen ??= key;
     if (++n >= 8) return { ok: false, seen };
   }
   return { ok: n === 0 && text.length <= KEYLESS_MAX, seen };
@@ -87,10 +103,47 @@ function callerOf(text: string): { action: string; rid: string | null; sid: stri
   return { action: (LOG_ACTIONS as readonly unknown[]).includes(o.action) ? String(o.action) : 'other', rid: isLogId(o.rid) ? o.rid : null, sid: isLogId(o.sid) ? o.sid : null };
 }
 
+/** Pairing redeems a minute from one address (CF-Connecting-IP), shed in the Worker before the record's own ceiling
+ *  (finance.ts PAIR_TRIES_PER_MINUTE, everyone's together): one sender's junk never uses up everyone's minute. */
+export const PAIR_IP_PER_MINUTE = 5;
+/** The addresses one isolate counts in a minute at most (past it the count starts over: the record's ceiling holds). */
+const PAIR_IPS_MAX = 10_000;
+/** A redeem's place in its address's minute: `ok` on to the record, else refused `busy` (`log`: the minute's first
+ *  refusal, the only one logged). */
+export type PairIp = (ip: string) => { ok: boolean; log: boolean };
+
+/** The Worker's per-address count of `pairredeem` (in the isolate's memory: an eviction or another isolate only forgives
+ *  a minute; the record's global ceiling is the bound). @public (index.ts, test/finance.test.ts) */
+export function pairLimiter(now: () => number = Date.now): PairIp {
+  let minute = -1, told = false;
+  const n = new Map<string, number>();
+  return (ip) => {
+    const m = Math.floor(now() / 60_000);
+    if (m !== minute || n.size >= PAIR_IPS_MAX) (minute = m), (told = false), n.clear();
+    const c = (n.get(ip) ?? 0) + 1;
+    n.set(ip, c);
+    if (c <= PAIR_IP_PER_MINUTE) return { ok: true, log: false };
+    const log = !told;
+    told = true;
+    return { ok: false, log };
+  };
+}
+
+/** Whether a keyless body is a `pairredeem` (parsed: it is at most KEYLESS_MAX, so any spelling of the action counts). */
+function isRedeem(text: string): boolean {
+  try {
+    const b: unknown = JSON.parse(text);
+    return isRec(b) && b.action === 'pairredeem';
+  } catch {
+    return false;
+  }
+}
+
 /** A request's `req` event, with its wall time (ms). */
 export type OnReq = (meta: ReqMeta, ms: number) => void;
 
-export async function apiRoute(req: Request, allowed: string, store: () => StoreRoom, onReq?: OnReq, keys?: Keys): Promise<Response> {
+/** `pairIp`: the per-address count of pairing redeems (pairLimiter; none: not counted here). */
+export async function apiRoute(req: Request, allowed: string, store: () => StoreRoom, onReq?: OnReq, keys?: Keys, pairIp?: PairIp): Promise<Response> {
   const headers = corsRoute(req, allowed, 'Content-Type');
   if (headers instanceof Response) return headers;
   // the request id echoed (the phone sent it in the body: its failure joins the relay's `req` row)
@@ -110,10 +163,19 @@ export async function apiRoute(req: Request, allowed: string, store: () => Store
     return json('{"ok":false,"error":"too_large"}');
   }
   // no person's key: refused here (a stranger's body never reaches the record), its key's hash in the log
-  const gate = keys ? keyGate(text, keys) : { ok: true };
+  const gate: ReturnType<typeof keyGate> = keys ? keyGate(text, keys) : { ok: true };
   if (!gate.ok) {
     onReq?.({ ...bare('unauthorized', text.length), ...callerOf(text), ...(gate.seen ? { kh: await keyHash(gate.seen) } : {}) }, Date.now() - t0);
     return json('{"ok":false,"error":"unauthorized"}');
+  }
+  // a keyless pairing redeem: counted by its address here, before the record (pairLimiter); the header is missing only
+  // off Cloudflare (tests, a local run), whose requests share one count
+  if (pairIp && !gate.who && text.length <= KEYLESS_MAX && isRedeem(text)) {
+    const r = pairIp(req.headers.get('CF-Connecting-IP') ?? 'local');
+    if (!r.ok) {
+      if (r.log) onReq?.({ ...bare('busy', text.length), action: 'pairredeem' }, Date.now() - t0);
+      return json('{"ok":false,"error":"busy"}');
+    }
   }
   // the guest's key and the shared money: refused here, before the record parses a byte (finGate)
   if (gate.who === 'G' && finGate(text)) {
