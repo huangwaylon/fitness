@@ -168,20 +168,31 @@ if (GYM_EARLY) {
   if (!shell.includes('/money/manifest.webmanifest')) throw new Error("headers: no <link rel=\"manifest\"> in build-pages/index.html to point at お金's");
   mkdirSync(join(root, 'money'), { recursive: true });
   writeFileSync(join(root, 'money', 'index.html'), shell);
-  const list = moneyPrecache(shell, MONEY_LAZY.map((src) => manifest[src]?.file).filter((f): f is string => !!f));
+  const list = moneyPrecache(shell, MONEY_LAZY.map((src) => manifest[src]?.file).filter((f): f is string => !!f), MONEY_LAZY.flatMap((src) => stylesOf(src)));
   writeFileSync(join(root, 'money', 'precache.json'), JSON.stringify(list));
   console.log(`build-pages/money/index.html: ${links.length} preloads; money/precache.json: ${list.length} files`);
 }
 
+/** The stylesheets a lazy chunk's import loads with it (its own and its static imports', from the client manifest):
+ *  Vite's preload fetches them before the chunk runs, and one that fails fails the import (offline, お金's sheets said
+ *  読み込めませんでした: NavBar's, Sheet's and FinSheet's CSS were in no list). */
+function stylesOf(key: string, seen = new Set<string>()): string[] {
+  const c = manifest[key];
+  if (!c || seen.has(key)) return [];
+  seen.add(key);
+  return [...(c.css ?? []), ...(c.imports ?? []).flatMap((i) => stylesOf(i, seen))];
+}
+
 /** お金's worker's list (service-worker/money.ts moneyFiles: paths from the site's root): its shell, the shell's scripts
- *  and stylesheets and their static imports (through the chunks' import map), the font files its stylesheets draw it
- *  with (Fredoka's: never the app's six; the page itself is the system fonts) and its manifest (not its
- *  icons: the OS fetches those as the app is added, never the page offline, as caches.ts isAppIcon). */
-function moneyPrecache(shell: string, lazy: string[]): string[] {
+ *  and stylesheets and their static imports (through the chunks' import map), its lazy sheets' with their stylesheets
+ *  (`lazyCss`: stylesOf), the font files its stylesheets draw it with (Fredoka's: never the app's six; the page itself
+ *  is the system fonts) and its manifest (not its icons: the OS fetches those as the app is added, never the page
+ *  offline, as caches.ts isAppIcon). */
+function moneyPrecache(shell: string, lazy: string[], lazyCss: string[]): string[] {
   if (lazy.length !== MONEY_LAZY.length) throw new Error(`headers: お金's lazy chunks (${MONEY_LAZY.join(', ')}) not all in the client manifest`);
   const rel = (u: string) => u.slice(base.length + 1);
   const imports = (JSON.parse(/<script type="importmap">([^<]*)<\/script>/.exec(shell)?.[1] ?? '{"imports":{}}') as { imports: Record<string, string> }).imports;
-  const seen = new Set<string>(), queue = [...shell.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)].map((m) => rel(m[1])).concat(lazy);
+  const seen = new Set<string>(), queue = [...shell.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)].map((m) => rel(m[1])).concat(lazy, lazyCss);
   while (queue.length) {
     const f = queue.shift()!;
     if (seen.has(f)) continue;

@@ -1,7 +1,10 @@
 // お金's own app's worker (service-worker/money.ts, docs/finance.md "The /money app" › Worker): once opened online, a
 // launch is this version's cached shell at once with the app's copy, never the network's page first (it waited
 // NET_FALLBACK_MS, 3 s, on a weak network before the cached shell). The page asked of the server answered late
-// (serve-build `?e2eSlow=`), the relay hung. Chromium only: the worker runs (e2e-hermetic), as sw-liefi.spec.
+// (serve-build `?e2eSlow=`), the relay hung; offline, a launch is the shell and the copy, and every sheet's chunk
+// comes from its precache. A deploy's install and the older cache it keeps are service-worker/money.test.ts's (a
+// deploy here changes the server's worker for every spec at once: sw-update.spec's, run alone). Chromium only: the
+// worker runs (e2e-hermetic), as sw-liefi.spec.
 import { expect, test } from './fixtures.ts';
 import { newRecord } from './record.ts';
 
@@ -23,5 +26,35 @@ test("a launch on lie-fi is お金's cached shell at once, with its copy (never 
   // well under the 3 s the network-first navigation waited (NET_FALLBACK_MS) before the cached shell (3,078 ms then)
   expect(Date.now() - t0).toBeLessThan(2_500);
   release();
+  await ctx.close();
+});
+
+test('offline, a launch is the cached shell with its copy, and every sheet opens (their chunks precached)', { tag: '@chromium' }, async ({ browser }) => {
+  const record = newRecord();
+  expect(record.event('B', 'fin_e', { id: 'e-b', k: 'x', d: '2026-11-18', amt: 2_000, payer: 'B', ps: 5000, desc: 'スーパー', cat: '' })).toMatchObject({ ok: true });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, serviceWorkers: 'allow' });
+  await record.pair(ctx, 'A');
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  await expect(page.locator('[data-fin-entry="e-b"]')).toBeVisible();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20_000 });
+  // the phone offline (the site and the relay): a fresh launch
+  record.offline(true);
+  await ctx.setOffline(true);
+  await page.reload();
+  await expect(page.locator('[data-money-app="ready"] [data-fin-entry="e-b"]')).toBeVisible();
+  await expect(page.locator('[data-fin-offline]')).toBeVisible();
+  // the form, 設定, 定期の支出, a cost's form, a delete's confirmation: each its own chunk, from the worker's cache
+  await page.locator('[data-fin-add]').click();
+  await expect(page.locator('[data-fin-form="expense"]')).toBeVisible();
+  await page.locator('[data-fin-cancel]').click();
+  await page.locator('[data-fin-settings]').click();
+  await page.locator('[data-fin-open-recurring]').click();
+  await page.locator('[data-fin-tpl-add]').click();
+  await expect(page.locator('[data-fin-tpl-form]')).toBeVisible();
+  await page.locator('[data-fin-cancel]').click();
+  await page.locator('[data-fin-sheet="money.recurring"] [data-fin-sheet-close]').click();
+  await page.locator('[data-fin-delete="e-b"]').click();
+  await expect(page.locator('[data-fin-confirm]')).toBeVisible();
   await ctx.close();
 });
