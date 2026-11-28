@@ -84,3 +84,23 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.queue')])).toEqual([null, null]);
   await ctx.close();
 });
+
+test('an op the record refuses is said (保存できませんでした), not left looking saved', async ({ browser }) => {
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  await record.pair(ctx, 'A');
+  // (an op the record can't take, waiting in this phone's queue as the page opens: an amount of 0)
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    const data = { id: 'e-refused', k: 'x', d: '2026-11-20', amt: 0, payer: 'A', ps: 5000, desc: '', cat: 'Groceries' };
+    localStorage.setItem('island.queue', JSON.stringify([{ id: 'q-refused', type: 'fin_e', data, queuedAt: 1, tries: 0, nextAt: 0 }]));
+  });
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  await expect(page.getByText('保存できませんでした。')).toBeVisible();
+  expect(record.sent.filter((s) => s.type === 'fin_e' && !s.ok)).toHaveLength(1);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').length)).toBe(0);
+  await ctx.close();
+});

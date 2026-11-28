@@ -16,6 +16,8 @@ import { post, relayUrl, whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
+import { toasts } from '#lib/ui-state/toast.svelte.ts';
+import { t } from '#lib/i18n/index.ts';
 import { dropMoney, readMoney, writeMoney, type MoneyCache } from './moneyCache.ts';
 import type { MoneySource } from './source.ts';
 
@@ -132,6 +134,9 @@ class StandaloneMoney implements MoneySource {
     this.#tick++;
     if (r.error === 'offline') this.offline = true;
     else if (r.sent) this.offline = false;
+    // an op the record refused (left the queue: it would be refused every time) is said, as the island's are
+    // (store/live.ts state.saveFailed): its 追加しました was only the queue's
+    if (r.dropped.some((e) => e.type.startsWith('fin_'))) toasts.show(t('fin.toast.failed'), 4000);
     if (r.sent) void this.#read();
     // the next try when the queue says (a backoff), never a loop of our own
     if (this.#retry) clearTimeout(this.#retry);
@@ -222,7 +227,7 @@ class StandaloneMoney implements MoneySource {
     return 'ok';
   }
 
-  /** この端末を外す: the key, the queue, the copy and the app's caches gone; back to pairing. */
+  /** この端末を外す: the key, the queue and the copy gone; back to pairing. */
   async unpair(): Promise<void> {
     clearQueue();
     remove(localKV(), LIVE.key);
@@ -230,11 +235,8 @@ class StandaloneMoney implements MoneySource {
     this.#cache = null;
     this.#rows = [];
     await dropMoney();
-    try {
-      for (const k of await caches.keys()) if (k.startsWith('island-money-')) await caches.delete(k);
-    } catch {
-      /* no Cache API */
-    }
+    // (the worker's cache stays: the app's own public files only, no money in it, and it fills only as a new version
+    // installs, so a phone paired again would launch offline to nothing until the next deploy)
     this.#tick++;
     this.state = 'pair';
   }

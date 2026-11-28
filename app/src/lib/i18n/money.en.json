@@ -123,7 +123,7 @@
   "fin.home.fail": "Can't make one right now. Try again in a moment.",
   "fin.home.copy": "Copy link",
   "fin.home.copied": "Copied",
-  "fin.pair.lead": "Enter the code from the island app's Settings → Add to Home Screen",
+  "fin.pair.lead": "Enter the code from the island app's Money → Settings → Add to Home Screen",
   "fin.pair.code": "Code",
   "fin.pair.go": "Connect",
   "fin.pair.wrong": "That code is wrong or expired",
