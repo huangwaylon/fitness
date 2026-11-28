@@ -45,7 +45,8 @@ The guest (`KEY_C`) never reads, writes or hears of the money, at two layers:
    no share kind reads them; the guest's op is refused before its id is looked up, and its snapshot pages skip the
    rows in the read (`storeRows.ts rowsPage` `hide`). `contract/guest.test.ts` enumerates every `fin_*` type.
 
-The UI follows: no お金 tile for the guest; /money and the desk say 「メンバー専用」 and ask nothing of the relay.
+The UI follows: no お金 tile for the guest; /money and the desk say 「メンバー専用」 and ask nothing of the money (the
+desk offers a member's pairing code).
 **Logs** are counts only, never an amount, description or category (`fin.check`, `fin.import`, `fin.pair` in
 `contract/logRelay.ts`; `req` `why: 'fin'` for a gated guest). **Nothing real in the repo** (it's public): demo rows
 are made up (`store/demo/fin.ts`), import files and Sheet secrets stay on the owner's Mac, figures never in a commit.
@@ -70,6 +71,8 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   with a tick: one tap, or the form when the amount varies; then the recorded), then a section a day (今日, 昨日,
   8月5日(水)). A row: title, 🐼 / 🐻 · category · the viewer's share when uneven, its 🗑; a queued row says 保存中… and offers
   neither. Then 削除ずみ・N件 (closed; 元に戻す).
+- **The donut** (`view.ts donutSlices`): past 6 categories the smallest fold into one その他; a category itself named
+  その他 joins that fold, so the legend never lists the name twice.
 - **Sheets** (one at a time, each its own chunk, the old app's frame `FinSheet` on ui/Sheet's paper): the entry form
   (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担: 半分ずつ · カスタム, a 5 % slider with 「あなたが全額 · 半分 ·
   うめが全額」 and the yen breakdown); a delete's confirmation; 設定 (定期の支出 N件を管理, the categories, default
@@ -135,14 +138,20 @@ the same event ids).
   (≤ `GROUP_MAX`). A bulk change (category, payer, share, delete, restore) previews the count and the balance
   before → after; a delete needs 「削除」 typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
   the inverse as another batch, skipping slots changed since; an added entry undone is deleted (`del`).
-- **履歴:** a row's `finlog` in a drawer (who, Tokyo time, each field before → after).
+- **履歴:** a row's `finlog` in a drawer (who, Tokyo time, each field before → after), 30 a page (もっと見る reads the
+  next by `after`).
 - **精算** prefilled with who owes whom; **定期:** every template field and a 12-month grid (recorded, due, not
   scheduled; a due fixed amount records with a click); **設定:** categories, default shares, presets (forward only).
 - **Export** of the rows in view, in the browser: CSV (BOM, CRLF, formula-like cells as text, full-width ＝＋－＠
   too), a TSV copy for Google Sheets, XLSX (`xlsx.ts`, no dependency, loaded on use).
 - **The key** (`deskParts.ts`): このパソコン → このセッションだけ keeps it in sessionStorage (nothing in localStorage);
-  忘れる removes it. No key: a pairing code. Another person's island key in the browser is replaced only on a confirm
-  (their unsent island events dropped); refused, the new key is the tab's alone.
+  忘れる removes it. No key, or the guest's (メンバー専用): a member's pairing code. Another person's island key in the
+  browser (the guest's too) is replaced only on a confirm (their unsent island events dropped); refused, the new key is
+  the tab's alone.
+- **The badge:** ライブ only while the record is reached; a send that couldn't reach it (offline, unavailable) says
+  オフライン（未送信 n件） until a send or a read gets through.
+- **Typed numbers** (every amount, share and day, desk and phone): read by `lib/finance/money.ts` (`parseYen`,
+  `parseShare`, `parsePercent`, `parseDay`), NFKC first, so a Japanese keyboard's １２００, ￥１，２００, ３０％ are taken.
 - **Words:** the phone's, one spelling a term (メモ, 既定の分担, よく使うメモ, 記録ずみ, 未分類, 金額は変動); `formatYen`'s
   half-width ¥ in every engine. 支出を追加 / 精算 are a centred dialog; menus close on Esc, a press outside, a dialog.
 
@@ -221,15 +230,18 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
   Node: check a cap with `npx node@24 scripts/load-budget.ts`.
 
 ## Tests
-- Contract and logic: `contract/finance.test.ts`, `contract/guest.test.ts`, `lib/finance/*.test.ts` (split, balance,
-  recurring, ledger, fold, money).
+- Contract and logic: `contract/finance.test.ts`, `contract/guest.test.ts`, `contract/cleanOrder.test.ts` (a text
+  cleaned twice is unchanged), `lib/finance/*.test.ts` (split, balance, recurring, ledger, fold, money: incl. what a
+  Japanese keyboard types), `store/demo/fin.test.ts` (the made-up ledger never after `now`).
 - UI logic: `components/finance/view.test.ts`, `source.test.ts`, `standalone.svelte.test.ts`; `desk/*.test.ts`
   (filters, batches and inverses, CSV / XLSX, the store); `service-worker/money.test.ts`.
 - Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, sync upsert),
   `relay/test/finSync.test.ts` (synthetic rows only: the old app's cases, mapping, plan, parity, mocked Google),
   `relay/scripts/smoke.ts` (a member's entry and snapshot on the test relay).
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts` (/money, pairing), `money-sw.spec.ts` (its worker
-  offline), `money-desk.spec.ts` (1440×900, a seeded record of made-up money); WebKit for the sheets.
+  offline); the desk at 1440×900 on a seeded record of made-up money (`e2e/moneyDesk.ts`: the seed, the locators,
+  `backLater`): `money-desk.spec.ts` (the table, filters, keys, export, the guest), `money-desk-bulk.spec.ts` (bulk
+  changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期, 設定, the key, pairing); WebKit for the sheets.
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
 
 ## Limits and follow-ups

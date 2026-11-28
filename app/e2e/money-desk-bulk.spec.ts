@@ -71,7 +71,7 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   const share = page.locator('[data-bulk-share-go]');
   await page.locator('[data-bulk-share]').fill('101');
   await expect(share).toBeDisabled();
-  await page.locator('[data-bulk-share]').fill('100');
+  await page.locator('[data-bulk-share]').fill('１００'); // (full-width, a Japanese keyboard's)
   await share.click();
   await expect(preview(page)).toHaveAttribute('data-count', '12');
   await expect(preview(page)).toContainText('1件はそのまま');
@@ -193,6 +193,25 @@ test('⌘Z after another device changed one of the rows: the rest put back, that
   expect(rec.sent.filter((s) => s.data.id === 'e2e-25' && s.who === 'A')).toHaveLength(1);
 });
 
+test('履歴 a page at a time: もっと見る reads the older changes, then is gone', async ({ page, context }) => {
+  // e2e-35 (on screen: the newest) changed 40 times since its making: 41 rows of fin_log, a page of 30 then the 11 older
+  await openDesk(page, context, { more: (rec) => { for (let n = 1; n <= 40; n++) rec.event('A', 'fin_e', { ...seeded(35), amt: 1000 + n }); } });
+  const finlogs: unknown[] = [];
+  page.on('request', (r) => {
+    const body = r.postDataJSON?.() as { action?: string } | null;
+    if (body?.action === 'finlog') finlogs.push(body);
+  });
+  await row(page, 'e2e-35').locator('[data-desk-history]').click();
+  const drawer = page.locator('[data-desk-drawer="e2e-35"]');
+  await expect(drawer.locator('[data-log-seq]')).toHaveCount(30);
+  await expect(drawer.locator('[data-log-seq]').first().locator('[data-log-field="amt"] .now')).toHaveText('¥1,040');
+  await drawer.locator('[data-log-more]').click();
+  await expect(drawer.locator('[data-log-seq]')).toHaveCount(41);
+  await expect(drawer.locator('[data-log-seq]').last().locator('.tag')).toHaveText('作成');
+  await expect(drawer.locator('[data-log-more]')).toHaveCount(0);
+  expect(finlogs).toEqual([expect.objectContaining({ limit: 30 }), expect.objectContaining({ limit: 30, after: expect.any(Number) })]);
+});
+
 test('the record out of reach: 未送信 with 再送 (the same change, taken once); the record refusing: the row put back', async ({ page, context }) => {
   const rec = await openDesk(page, context);
   rec.offline(true);
@@ -201,7 +220,8 @@ test('the record out of reach: 未送信 with 再送 (the same change, taken onc
   await editor(page).press('Enter');
   await expect(cell(page, 'e2e-35', 'amt')).toHaveText('¥4,500');
   await expect(toast(page)).toContainText('未送信');
-  await expect(page.locator('[data-desk-badge]')).toContainText('未送信 1件');
+  await expect(page.locator('[data-desk-badge]')).toHaveText('オフライン（未送信 1件）'); // (the network up, the record not: never ライブ)
+  await expect(page.locator('[data-desk-badge]')).toHaveAttribute('data-desk-badge', 'off');
   await expect(cell(page, 'e2e-35', 'desc')).toContainText('保存中…');
   expect(rec.sent).toEqual([]);
   // still away: 再送 keeps it
@@ -209,7 +229,7 @@ test('the record out of reach: 未送信 with 再送 (the same change, taken onc
   await expect(page.locator('[data-desk-badge]')).toContainText('未送信 1件');
   rec.offline(false);
   await page.locator('[data-desk-resend]').click();
-  await expect(page.locator('[data-desk-badge]')).not.toContainText('未送信');
+  await expect(page.locator('[data-desk-badge]')).toHaveText('ライブ');
   await expect(page.locator('[data-desk-resend]')).toHaveCount(0);
   await expect(cell(page, 'e2e-35', 'desc')).not.toContainText('保存中…');
   expect(rec.sent.map((s) => [s.data.id, s.data.amt, s.ok])).toEqual([['e2e-35', 4500, true]]);

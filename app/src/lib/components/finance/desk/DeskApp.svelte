@@ -3,12 +3,14 @@
   // 記録: every entry in one table (EntryTable.svelte) with its filters in the URL, bulk changes previewed and sent as one
   // group (batches.ts), ⌘Z, a row's 履歴, 精算, export; 定期 (RecurPanel.svelte); 設定 (ConfigPanel.svelte). The data:
   // deskStore.svelte.ts (the record's money rows, online). Keys: "/" the search, ⌘Z undo, Esc the selection, ⌘A all.
-  // The key on a shared computer: このセッションだけ, or 忘れる. The guest is told 「メンバー専用」 (the relay refuses it too).
+  // The key on a shared computer: このセッションだけ, or 忘れる. The guest is told 「メンバー専用」 (the relay refuses it too),
+  // with a member's pairing code to sign this browser in as them.
   import { onMount, untrack } from 'svelte';
   import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import { localDateAt } from '#lib/contract/tokyo.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
   import { monthAt } from '#lib/finance/dates.ts';
+  import { parsePercent } from '#lib/finance/money.ts';
   import { PEOPLE } from '#lib/config/rules.ts';
   import { liveBadge } from '../../editor/liveBadge.ts';
   import { DeskStore, newId } from './deskStore.svelte.ts';
@@ -74,7 +76,9 @@
     toastTimer = setTimeout(() => (toast = null), 3200);
   }
   let online = $state(navigator.onLine);
-  const badge = $derived(liveBadge(online && store.status === 'ready' && !store.error, online, store.unsent.reduce((n, b) => n + b.ops.length, 0)));
+  // (the network up but the last send never reached the record is オフライン too, never ライブ beside 未送信)
+  const reach = $derived(online && !store.away);
+  const badge = $derived(liveBadge(reach && store.status === 'ready' && !store.error, reach, store.unsent.reduce((n, b) => n + b.ops.length, 0)));
 
   async function send(b: Batch | null): Promise<void> {
     if (!b) return;
@@ -216,7 +220,7 @@
     };
   });
 
-  // ---- pairing (no key on this computer) ----
+  // ---- pairing (no key on this computer, or the guest's) ----
   let code = $state('');
   let pairSession = $state(true);
   let pairError = $state<string | null>(null);
@@ -240,15 +244,18 @@
 </svelte:head>
 
 <div class="desk" data-desk={store.status} data-me={store.me ?? ''}>
-  {#if store.status === 'guest'}
-    <div class="msg" data-desk-guest>
-      <h1>メンバー専用</h1>
-      <p>お金のページは{names.A}と{names.B}だけが見られます。</p>
-    </div>
-  {:else if store.status === 'nokey'}
-    <form class="msg pair" onsubmit={(e) => (e.preventDefault(), void pair())} data-desk-pair>
-      <h1>このパソコンをつなぐ</h1>
-      <p>スマホのお金 → 設定 で出るペアリングコードを入力してください（5分有効）。</p>
+  {#if store.status === 'guest' || store.status === 'nokey'}
+    <!-- the guest's key here (the island signed in as ゲスト) or none: a member's pairing code (the guest's key replaced
+         only on a confirm, else this tab's alone: deskStore pair) -->
+    <form class="msg pair" onsubmit={(e) => (e.preventDefault(), void pair())} data-desk-pair data-desk-guest={store.status === 'guest' || undefined}>
+      {#if store.status === 'guest'}
+        <h1>メンバー専用</h1>
+        <p>お金のページは{names.A}と{names.B}だけが見られます。このブラウザの鍵はゲストのものです。</p>
+        <p><Phrases text={`${names.A}か${names.B}のスマホのお金 → 設定 で出るペアリングコードでつなげます（5分有効）。`} /></p>
+      {:else}
+        <h1>このパソコンをつなぐ</h1>
+        <p>スマホのお金 → 設定 で出るペアリングコードを入力してください（5分有効）。</p>
+      {/if}
       <input class="input" bind:value={code} placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" data-pair-code />
       <label class="row"><input type="checkbox" bind:checked={pairSession} /> このセッションだけ（タブを閉じたら鍵を忘れる）</label>
       {#if pairError}<p class="err"><Phrases text={pairError} /></p>{/if}
@@ -329,7 +336,7 @@
           </span>
           <span class="grp">
             <input class="pct" inputmode="numeric" bind:value={bulkShare} placeholder="{names.A}の分 %" aria-label="分担（{names.A}の分 %）" data-bulk-share />
-            <button type="button" disabled={!/^\d{1,3}$/.test(bulkShare.trim()) || Number(bulkShare) > 100} onclick={() => preview({ kind: 'share', aBp: Number(bulkShare) * 100 })} data-bulk-share-go>分担を変更</button>
+            <button type="button" disabled={parsePercent(bulkShare) === null} onclick={() => preview({ kind: 'share', aBp: parsePercent(bulkShare)! * 100 })} data-bulk-share-go>分担を変更</button>
           </span>
           <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>削除</button>
           {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>復元</button>{/if}
@@ -345,7 +352,7 @@
             onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
             onselect={(s) => (selected = s)} {onedit} onhistory={(e) => (drawer = e)} />
         {/if}
-        {#if drawer}<HistoryDrawer entry={drawer} {names} load={(id) => store.history('fin_e', id)} onclose={() => (drawer = null)} />{/if}
+        {#if drawer}<HistoryDrawer entry={drawer} {names} load={(id, after) => store.history('fin_e', id, after)} onclose={() => (drawer = null)} />{/if}
       </main>
     {:else if tab === 'recur'}
       <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} onsave={saveTemplate} onrecord={recordInstance} />

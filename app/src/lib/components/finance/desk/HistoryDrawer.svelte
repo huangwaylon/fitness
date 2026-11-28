@@ -1,6 +1,6 @@
 <script lang="ts">
   // A row's 履歴 (DeskApp.svelte): the record's fin_log for the entry, newest first: who, when (Tokyo), and each field
-  // before → after. A drawer at the right; Esc or ✕ closes it.
+  // before → after, a page at a time (もっと見る for older). A drawer at the right; Esc or ✕ closes it.
   import type { FinEntry } from '#lib/contract/finance.ts';
   import { localDateAt, clockAt } from '#lib/contract/tokyo.ts';
   import type { PersonId } from '#lib/types.ts';
@@ -12,23 +12,41 @@
   interface Props {
     entry: FinEntry;
     names: Record<PersonId, string>;
-    load: (id: string) => Promise<LogRow[] | null>;
+    /** A page of the row's history (`after`: past a reply's `next`); null when the read failed. */
+    load: (id: string, after?: number) => Promise<{ rows: LogRow[]; next?: number } | null>;
     onclose: () => void;
   }
   let { entry, names, load, onclose }: Props = $props();
 
-  let rows = $state<LogRow[] | null>(null);
+  let rows = $state.raw<LogRow[] | null>(null);
   let failed = $state(false);
+  /** The cursor past the rows shown (none: all shown). */
+  let next = $state<number | undefined>(undefined);
+  let more = $state<'idle' | 'busy' | 'failed'>('idle');
   $effect(() => {
     const id = entry.id;
     rows = null;
     failed = false;
+    next = undefined;
+    more = 'idle';
     void load(id).then((r) => {
       if (id !== entry.id) return;
-      if (r) rows = r;
+      if (r) ((rows = r.rows), (next = r.next));
       else failed = true;
     });
   });
+  /** もっと見る: the next page appended. */
+  async function loadMore(): Promise<void> {
+    const id = entry.id, after = next;
+    if (after === undefined || more === 'busy') return;
+    more = 'busy';
+    const r = await load(id, after);
+    if (id !== entry.id) return;
+    if (!r) return void (more = 'failed');
+    rows = [...(rows ?? []), ...r.rows];
+    next = r.next;
+    more = 'idle';
+  }
 
   const parse = (s: string | null): Record<string, unknown> | null => {
     if (s === null) return null;
@@ -77,6 +95,12 @@
         </li>
       {/each}
     </ol>
+    {#if next !== undefined}
+      <p>
+        <button type="button" disabled={more === 'busy'} onclick={() => void loadMore()} data-log-more>もっと見る</button>
+        {#if more === 'failed'}<span class="soft">読み込めませんでした</span>{/if}
+      </p>
+    {/if}
   {/if}
 </aside>
 

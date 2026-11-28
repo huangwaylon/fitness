@@ -135,6 +135,7 @@ describe('お金の管理 (desk): a batch sent', () => {
     await s.load();
     const r = await s.send(edit(e('a'), e('a', { amt: 4321 })));
     expect(r).toEqual({ ok: false, refused: false, error: 'offline' });
+    expect(s.away).toBe(true); // (the badge: オフライン, never ライブ beside 未送信)
     expect(s.unsent.map((b) => b.id)).toEqual(['dke1']);
     expect(s.undoStack.map((b) => b.id)).toEqual(['dke1']); // (undoable: what the desk shows)
     await s.refresh(true);
@@ -142,9 +143,11 @@ describe('お金の管理 (desk): a batch sent', () => {
     // still down: 再送 says so, keeps it
     expect(await s.resend()).toBe(false);
     expect(s.unsent).toHaveLength(1);
+    expect(s.away).toBe(true);
     down = false;
     expect(await s.resend()).toBe(true);
     expect(s.unsent).toEqual([]);
+    expect(s.away).toBe(false);
     const posts = h.calls.filter((c) => c.action === 'events').map((c) => (c.body.events as { id: string }[]).map((x) => x.id));
     expect(posts).toEqual([['dke1-0'], ['dke1-0'], ['dke1-0']]);
   });
@@ -222,13 +225,17 @@ describe('お金の管理 (desk): ⌘Z', () => {
 describe('お金の管理 (desk): 履歴 and 忘れる', () => {
   beforeEach(reset);
 
-  it('a row’s finlog: newest first, up to 100; a failed read is null (the drawer says so)', async () => {
+  it('a row’s finlog: newest first, a small page, もっと見る past the reply’s next; a failed read is null (the drawer says so)', async () => {
     const rows = [[2, '2026-11-02T00:00:00Z', 'B', 'fin_e', 'a', '{"id":"a","amt":1}', '{"id":"a","amt":2}']];
-    h.relay = (c) => (c.action === 'finlog' ? { ok: true, rows } : c.action === 'snapshot' ? snap([]) : undefined);
+    const older = [[1, '2026-11-01T00:00:00Z', 'A', 'fin_e', 'a', null, '{"id":"a","amt":1}']];
+    h.relay = (c) => (c.action === 'finlog' ? (c.body.after === 2 ? { ok: true, rows: older } : { ok: true, rows, next: 2 }) : c.action === 'snapshot' ? snap([]) : undefined);
     const s = await signedIn();
     await s.load();
-    expect(await s.history('fin_e', 'a')).toEqual(rows);
-    expect(h.calls.at(-1)).toMatchObject({ action: 'finlog', body: { id: 'a', type: 'fin_e', desc: true, limit: 100 }, key: 'KA' });
+    expect(await s.history('fin_e', 'a')).toEqual({ rows, next: 2 });
+    expect(h.calls.at(-1)).toMatchObject({ action: 'finlog', body: { id: 'a', type: 'fin_e', desc: true, limit: 30 }, key: 'KA' });
+    expect(h.calls.at(-1)!.body).not.toHaveProperty('after');
+    expect(await s.history('fin_e', 'a', 2)).toEqual({ rows: older });
+    expect(h.calls.at(-1)!.body).toMatchObject({ after: 2, desc: true });
     h.relay = () => ({ ok: false, error: 'offline' });
     expect(await s.history('fin_e', 'a')).toBeNull();
   });
@@ -320,6 +327,19 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
     expect(s.key()).toBe('KB');
     expect(s.me).toBe('B');
     expect(s.status).toBe('ready');
+  });
+
+  it('over a working guest key (メンバー専用): a member’s code asks before replacing it, named ゲスト though the island never stored who', async () => {
+    redeem();
+    const local = kv({ [LIVE.key]: 'KG', [LIVE.queue]: '[{"id":"g"}]' }), session = kv();
+    const s = await store(local, session);
+    await s.load();
+    expect([s.status, s.me]).toEqual(['guest', 'G']);
+    const ask = vi.fn(() => true);
+    expect(await s.pair('abcd-efgh', false, ask)).toBeNull();
+    expect(ask.mock.calls[0]).toEqual([expect.stringContaining('ゲストの鍵')]);
+    expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue)]).toEqual(['KB', '"B"', undefined]);
+    expect([s.status, s.me, s.key()]).toEqual(['ready', 'B', 'KB']);
   });
 
   it('the code sent trimmed and upper-cased; a wrong code says the record’s reason, the network down says offline; nothing kept', async () => {

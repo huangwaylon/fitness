@@ -6,7 +6,7 @@
 import type { FinType } from '#lib/contract/finance.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, relayUrl, type ApiError } from '#lib/sync/transport.ts';
-import { localKV, sessionKV } from '#lib/sync/storage.ts';
+import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
 import { deskKey, forgetDevice, keepForSession, keepPaired, pairPlace, replaceAsk, sessionOnly } from './deskParts.ts';
@@ -19,6 +19,8 @@ export type LogRow = [number, string, string, string, string, string | null, str
 const PAGE = 2000;
 /** The undo stack's depth. */
 const UNDO_MAX = 50;
+/** A 履歴 page's rows (the record reads one more): a row's history is mostly a few changes; もっと見る pages on. */
+const LOG_PAGE = 30;
 /** A read on the window's return at most this often (ms): focus and visibilitychange both fire, and a desk
  *  switched to and from often read everything since each time. */
 const BACK_GAP_MS = 30_000;
@@ -35,6 +37,9 @@ export class DeskStore {
   ledger: Ledger = $derived(ledgerOf(this.#slots.values()));
   /** Batches sent and not yet taken (offline, the record away). */
   unsent = $state.raw<Batch[]>([]);
+  /** The last send found the record out of reach (offline, unavailable): the badge says オフライン, never ライブ, till a
+   *  send or a read gets through. */
+  away = $state(false);
   undoStack = $state.raw<Batch[]>([]);
   sessionOnly = $state(sessionOnly(localKV(), sessionKV()));
   #since = '';
@@ -102,6 +107,7 @@ export class DeskStore {
     this.#slots = slots;
     this.status = 'ready';
     this.error = null;
+    this.away = false;
   }
 
   #fail(e: ApiError): void {
@@ -147,10 +153,15 @@ export class DeskStore {
     const key = this.key();
     if (!key) return { ok: false, error: 'unauthorized' };
     const r = await post<{ results: { ok: boolean; error?: string; detail?: string }[] }>('events', { events: eventsOf(b) }, { key });
-    if (!r.ok) return { ok: false, refused: r.error === 'bad_request' || r.error === 'forbidden', error: r.error };
-    const bad = r.results.find((x) => !x.ok && x.detail !== 'group');
-    if (!bad) return { ok: true };
-    return { ok: false, refused: bad.error !== 'unavailable', error: bad.detail ?? bad.error };
+    const out = ((): { ok: boolean; refused?: boolean; error?: string } => {
+      if (!r.ok) return { ok: false, refused: r.error === 'bad_request' || r.error === 'forbidden', error: r.error };
+      const bad = r.results.find((x) => !x.ok && x.detail !== 'group');
+      if (!bad) return { ok: true };
+      return { ok: false, refused: bad.error !== 'unavailable', error: bad.detail ?? bad.error };
+    })();
+    // the record answered (took it or said no) or was out of reach: the badge says which
+    this.away = !out.ok && !out.refused;
+    return out;
   }
 
   /** 再送: every unsent batch again, in order (the same ids). */
@@ -174,12 +185,13 @@ export class DeskStore {
     return { label: last.label, skipped, ok: r.ok };
   }
 
-  /** A row's history, newest first. */
-  async history(type: FinType, id: string): Promise<LogRow[] | null> {
+  /** A page of a row's history, newest first: the first (no `after`), or the one past a reply's `next` (もっと見る).
+   *  Null: the read failed. */
+  async history(type: FinType, id: string, after?: number): Promise<{ rows: LogRow[]; next?: number } | null> {
     const key = this.key();
     if (!key) return null;
-    const r = await post<{ rows: LogRow[] }>('finlog', { id, type, desc: true, limit: 100 }, { key });
-    return r.ok ? r.rows : null;
+    const r = await post<{ rows: LogRow[]; next?: number }>('finlog', { id, type, desc: true, limit: LOG_PAGE, ...(after !== undefined ? { after } : {}) }, { key });
+    return r.ok ? { rows: r.rows, ...(r.next !== undefined ? { next: r.next } : {}) } : null;
   }
 
   /** A pairing code (from a member's phone) redeemed for this device; `session`: kept for this tab only (nothing in
@@ -195,7 +207,9 @@ export class DeskStore {
     }
     if (!r.ok || !r.key || !r.me) return r.error ?? 'forbidden';
     const where = pairPlace(localKV(), r.key, r.me, session);
-    const keep = where === 'ask' ? (confirmReplace(replaceAsk(localKV())) ? 'device' : 'session') : where;
+    // (the browser's key as whoami found it: the guest's, say, which the island may never have stored as `me`)
+    const held = this.me && this.key() === localKV()?.getItem(LIVE.key) ? this.me : null;
+    const keep = where === 'ask' ? (confirmReplace(replaceAsk(localKV(), held)) ? 'device' : 'session') : where;
     keepPaired(localKV(), sessionKV(), r.key, r.me, keep);
     this.sessionOnly = keep === 'session';
     this.status = 'loading';
@@ -215,6 +229,7 @@ export class DeskStore {
     this.#slots = new Map();
     this.undoStack = [];
     this.unsent = [];
+    this.away = false;
     this.me = null;
     this.status = 'nokey';
   }

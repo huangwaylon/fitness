@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures.ts';
 import { balance, cell, DESK, editor, openDesk, row, SEEDED, seeded, shot, table, toast } from './moneyDesk.ts';
+import { KEY_OF } from './relay.ts';
 
 test.use(DESK);
 
@@ -270,6 +271,16 @@ test('the guest: 「メンバー専用」, the money never asked for', async ({ 
   expect(asked).toEqual([]);
   expect(rec.sent).toEqual([]);
   await shot(page, 'desk-guest');
+  // a member's code pairs this browser: the guest's key replaced only on a confirm
+  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
+  const said: string[] = [];
+  page.once('dialog', (d) => (said.push(d.message()), void d.accept()));
+  await page.locator('[data-pair-code]').fill(rec.paircode('B'));
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
+  await expect(page.locator('[data-desk]')).toHaveAttribute('data-me', 'B');
+  expect(said).toEqual([expect.stringContaining('ゲストの鍵')]);
+  expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me')])).toEqual([KEY_OF.B, '"B"']);
 });
 
 test('精算: prefilled with who owes whom and how much, one save brings the balance to 0', async ({ page, context }) => {

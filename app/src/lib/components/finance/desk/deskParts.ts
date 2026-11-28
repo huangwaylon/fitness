@@ -83,9 +83,10 @@ export function pairPlace(local: KV | null, key: string, me: Who, session: boole
   return !had || had === key || storedWho(local) === me ? 'device' : 'ask';
 }
 
-/** The question before another person's key is replaced (pairPlace `ask`). */
-export function replaceAsk(local: KV | null): string {
-  const who = storedWho(local);
+/** The question before another person's key is replaced (pairPlace `ask`); `held`: who the desk found that key to
+ *  be (whoami), when the island never stored it. */
+export function replaceAsk(local: KV | null, held: Who | null = null): string {
+  const who = storedWho(local) ?? held;
   const name = who === 'A' || who === 'B' ? PEOPLE[who].villager : who === 'G' ? 'ゲスト' : 'ほかの人';
   return `このブラウザには${name}の鍵（島アプリ）が保存されています。置き換えると、このブラウザの島は${name}のものではなくなります。\n\nOK: 置き換える\nキャンセル: このタブだけで使う（${name}の鍵はそのまま）`;
 }
