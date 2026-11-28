@@ -143,6 +143,7 @@
     ["src/lib/sync/**", ["live-sync", "shared-world", "fish-sync", "season-shared", "log"]],
     ["src/routes/pair/**", ["boot", "live-sync"]],
     ["src/service-worker/notify*", ["its-push", "no-notify"]],
+    ["src/service-worker/money*", ["money-sw", "sw-update"]],
     ["src/service-worker/**", ["sw-update", "offline"]],
     ["src/lib/ui-state/swLate*", ["sw-update"]],
     ["src/lib/ui-state/reload*", ["stale", "sw-update"]],
