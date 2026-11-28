@@ -29,6 +29,12 @@
   let code = $state<{ code: string; exp: number } | null>(null);
   let busy = $state(false);
   let failed = $state(false);
+  /** The code shown has run out (its 5 minutes on this phone's clock: the relay's PAIR_TTL; a skew between the two
+   *  clocks never hides it early): the code goes, 「期限切れ」 and the button for another. */
+  let expired = $state(false);
+  const CODE_MS = 5 * 60_000;
+  let codeTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(codeTimer));
   const link = `${location.origin}${resolve('/')}money/`;
 
   async function mint() {
@@ -37,8 +43,12 @@
     failed = false;
     const r = await post<{ code: string; exp: number }>('paircode');
     busy = false;
-    if (r.ok && typeof r.code === 'string') code = { code: r.code, exp: r.exp };
-    else failed = true;
+    if (r.ok && typeof r.code === 'string') {
+      code = { code: r.code, exp: r.exp };
+      expired = false;
+      clearTimeout(codeTimer);
+      codeTimer = setTimeout(() => ((code = null), (expired = true)), CODE_MS);
+    } else failed = true;
   }
   async function copy() {
     try {
@@ -102,6 +112,7 @@
         <p class="field__hint"><Phrases text={t('fin.home.code')} /></p>
         <p class="home-code" data-fin-code={code.code}><Phrases text={code.code} /></p>
       {:else}
+        {#if expired}<p class="field__hint" data-fin-code-expired><Phrases text={t('fin.home.expired')} /></p>{/if}
         <div class="frow"><button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-mint disabled={busy} data-sfx="confirm" onclick={mint}>{t('fin.home.mint')}</button></div>
         {#if failed}<p class="field__error" role="alert" data-fin-mint-fail><Phrases text={t('fin.home.fail')} /></p>{/if}
       {/if}

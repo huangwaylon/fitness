@@ -120,6 +120,7 @@
   "fin.home.s3": "Open it and enter the code",
   "fin.home.mint": "Get a code",
   "fin.home.code": "Code (5 minutes)",
+  "fin.home.expired": "That code has expired. You can make another.",
   "fin.home.fail": "Can't make one right now. Try again in a moment.",
   "fin.home.copy": "Copy link",
   "fin.home.copied": "Copied",

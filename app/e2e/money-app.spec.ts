@@ -104,3 +104,27 @@ test('an op the record refuses is said (保存できませんでした), not lef
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').length)).toBe(0);
   await ctx.close();
 });
+
+test("設定's pairing code goes after its 5 minutes: 期限切れ, and another can be made", async ({ browser }) => {
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  await record.pair(ctx, 'A');
+  const page = await ctx.newPage();
+  await page.clock.install();
+  await page.goto('money/');
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  await press(page.locator('[data-fin-settings]'));
+  await press(page.locator('[data-fin-mint]'));
+  const code = page.locator('[data-fin-code]');
+  await expect(code).toHaveAttribute('data-fin-code', /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  // still there just short of 5 minutes, gone at them
+  await page.clock.runFor(5 * 60_000 - 5_000);
+  await expect(code).toBeVisible();
+  await page.clock.runFor(6_000);
+  await expect(code).toHaveCount(0);
+  await expect(page.locator('[data-fin-code-expired]')).toContainText('期限が切れました');
+  await press(page.locator('[data-fin-mint]'));
+  await expect(page.locator('[data-fin-code]')).toBeVisible();
+  await expect(page.locator('[data-fin-code-expired]')).toHaveCount(0);
+  await ctx.close();
+});

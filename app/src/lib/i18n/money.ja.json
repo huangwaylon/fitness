@@ -120,6 +120,7 @@
   "fin.home.s3": "開いたらコードを入力",
   "fin.home.mint": "コードを発行",
   "fin.home.code": "コード（5分だけ）",
+  "fin.home.expired": "コードの期限が切れました。もう一度発行できます。",
   "fin.home.fail": "今は発行できません。少し待ってからもう一度お試しください。",
   "fin.home.copy": "リンクをコピー",
   "fin.home.copied": "コピーしました",
