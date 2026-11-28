@@ -106,6 +106,11 @@ describe('the template form', () => {
     expect(templateProblem({ desc: '家賃', amt: '', day: '32' })).toBe('day');
     expect(templateProblem({ desc: '家賃', amt: '', day: '31' })).toBeNull();
   });
+  it('takes what a Japanese keyboard types: full-width digits in the amount and the day', () => {
+    expect(templateProblem({ desc: '家賃', amt: '￥９８，０００', day: '２７' })).toBeNull();
+    expect(templateOf(tpl, { ...tplDraftOf(tpl, cfg), amt: '９８０００', day: '５' })).toMatchObject({ amt: 98000, day: 5 });
+    expect(draftYen('１２００')).toBe(1200);
+  });
   it('writes six fields back, the schedule untouched; default stays blank, a blank amount is variable', () => {
     const d = tplDraftOf(tpl, cfg);
     expect(d.held.mode).toBe('default');

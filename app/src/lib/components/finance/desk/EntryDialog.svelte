@@ -8,7 +8,7 @@
   import Phrases from '../../ui/Phrases.svelte';
   import { FIN_BP, FIN_DESC, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import { isLocalDate } from '#lib/contract/api.ts';
-  import { parseYen, formatYen } from '#lib/finance/money.ts';
+  import { parsePercent, parseYen, formatYen } from '#lib/finance/money.ts';
   import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
 
@@ -49,10 +49,9 @@
     return percentOf(p === 'A' ? ps : FIN_BP - ps);
   };
 
-  // (full-width digits, ￥ and ，as a Japanese keyboard types them read as ASCII: NFKC)
-  const yen = $derived(parseYen(amt.normalize('NFKC')));
-  const pctText = $derived(aPct.normalize('NFKC').trim());
-  const pct = $derived(/^\d{1,3}$/.test(pctText) && Number(pctText) <= 100 ? Number(pctText) : null);
+  // (full-width digits, ￥ and ，as a Japanese keyboard types them: the shared readers take them)
+  const yen = $derived(parseYen(amt));
+  const pct = $derived(parsePercent(aPct));
   const ok = $derived(isFinYen(yen) && isLocalDate(d) && (kind === 's' || pct !== null));
   /** The values 保存 refused (each field's error shows while it still holds that value). */
   let refused = $state<{ amt: string; d: string; aPct: string } | null>(null);

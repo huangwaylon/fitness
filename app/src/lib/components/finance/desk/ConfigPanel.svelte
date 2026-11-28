@@ -4,6 +4,7 @@
   // category and share stay as recorded). Saved as the config's one op (⌘Z undoes it).
   import { FIN_BP, FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
   import { percentOf } from '#lib/finance/split.ts';
+  import { parsePercent } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
 
   interface Props {
@@ -25,7 +26,7 @@
     split = { A: String(percentOf(config.split.A)), B: String(percentOf(config.split.B)) };
   }
   $effect(reset);
-  const pct = (s: string): number | null => (/^\d{1,3}$/.test(s.trim()) && Number(s) <= 100 ? Number(s) : null);
+  const pct = parsePercent;
   const ok = $derived(cats.length > 0 && pct(split.A) !== null && pct(split.B) !== null);
   const dirty = $derived(JSON.stringify(cats) !== JSON.stringify(config.cats) || JSON.stringify(notes) !== JSON.stringify(config.notes)
     || pct(split.A) !== percentOf(config.split.A) || pct(split.B) !== percentOf(config.split.B));

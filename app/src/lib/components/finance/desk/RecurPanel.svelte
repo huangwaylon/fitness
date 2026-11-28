@@ -5,7 +5,7 @@
   // records it with a click (its instance id: a second click, or a phone's tap, is the same entry). Retiring is 終了,
   // never a delete (the instance ids are the only link to the months it posted).
   import { FIN_BP, FIN_DESC, finInstanceId, isFinYen, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
-  import { parseYen, formatYen } from '#lib/finance/money.ts';
+  import { parseDay, parsePercent, parseYen, formatYen } from '#lib/finance/money.ts';
   import { percentOf } from '#lib/finance/split.ts';
   import { draftOf, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
@@ -41,8 +41,8 @@
       : blank();
   }
   const amtV = $derived(f.amt.trim() === '' ? null : parseYen(f.amt));
-  const shareV = $derived(f.share.trim() === '' ? null : /^\d{1,3}$/.test(f.share.trim()) && Number(f.share) <= 100 ? Number(f.share) : NaN);
-  const dayV = $derived(/^\d{1,2}$/.test(f.day.trim()) && Number(f.day) >= 1 && Number(f.day) <= 31 ? Number(f.day) : null);
+  const shareV = $derived(f.share.trim() === '' ? null : (parsePercent(f.share) ?? NaN));
+  const dayV = $derived(parseDay(f.day));
   const ok = $derived(!!f.desc.trim() && (amtV === null || isFinYen(amtV)) && !Number.isNaN(shareV) && dayV !== null && isMonthKey(f.from) && (f.to === '' || isMonthKey(f.to)));
 
   function save(): void {

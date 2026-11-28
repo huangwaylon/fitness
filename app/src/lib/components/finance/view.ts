@@ -3,7 +3,7 @@
 // monthLabel, recurring.js templateFormProblem, i18n usePeopleLabels / useEntryTitle) on fitness's data model (basis
 // points, A / B, contract/finance.ts). The money itself is lib/finance/'s. i18n keys come back with their params. Pure.
 import { FIN_BP, isFinYen, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
-import { parseYen } from '#lib/finance/money.ts';
+import { parseDay, parseYen } from '#lib/finance/money.ts';
 import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
 import type { FinDraft } from '#lib/finance/recurring.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -155,13 +155,12 @@ export const newTemplate = (id: string, me: PersonId, month: string, config: Pic
 export function templateProblem(d: Pick<TplDraft, 'desc' | 'amt' | 'day'>): 'desc' | 'amt' | 'day' | null {
   if (!d.desc.trim()) return 'desc';
   if (d.amt.trim() && draftYen(d.amt) === null) return 'amt';
-  const n = Number(d.day);
-  if (!/^\d{1,2}$/.test(d.day.trim()) || n < 1 || n > 31) return 'day';
+  if (parseDay(d.day) === null) return 'day';
   return null;
 }
 /** The template a checked draft saves (the scheduling fields ride along untouched). */
 export const templateOf = (t: FinTemplate, d: TplDraft): FinTemplate =>
-  ({ ...t, desc: d.desc.trim(), amt: d.amt.trim() ? draftYen(d.amt) : null, cat: d.cat, payer: d.payer, day: Number(d.day), ps: savedShare(d.held) });
+  ({ ...t, desc: d.desc.trim(), amt: d.amt.trim() ? draftYen(d.amt) : null, cat: d.cat, payer: d.payer, day: parseDay(d.day) ?? t.day, ps: savedShare(d.held) });
 
 /** The donut's slices (SummaryCard, DonutChart.jsx): the month's categories with a spend, biggest first as given, at
  *  most `max`; past it, the tail folded into one 「その他」 (`other`). A category itself named so joins the fold, so

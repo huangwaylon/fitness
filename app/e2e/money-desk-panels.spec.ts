@@ -31,11 +31,11 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await page.locator('[data-r-desc]').fill('保険');
   await page.getByRole('combobox', { name: 'カテゴリー' }).selectOption('Other');
   await page.getByRole('combobox', { name: '支払った人' }).selectOption('B');
-  await page.locator('[data-r-share]').fill('30');
+  await page.locator('[data-r-share]').fill('３０'); // (a Japanese keyboard's full-width digits, here and below)
   for (const m of ['4月', '10月']) await page.getByRole('button', { name: m, exact: true }).click();
   await page.locator('[data-r-day]').fill('32');
   await expect(save).toBeDisabled();
-  await page.locator('[data-r-day]').fill('31');
+  await page.locator('[data-r-day]').fill('３１');
   await page.locator('[data-r-from]').fill('2026-4');
   await expect(save).toBeDisabled();
   await page.locator('[data-r-from]').fill('2026-04');
@@ -82,7 +82,7 @@ test('設定: categories, default shares and note presets saved as one; forward 
   // ウェイ keeps 60 % of what ウェイ pays; a share over 100 can't be saved
   await page.locator('[data-cfg-a]').fill('101');
   await expect(save).toBeDisabled();
-  await page.locator('[data-cfg-a]').fill('60');
+  await page.locator('[data-cfg-a]').fill('６０％'); // (full-width, a Japanese keyboard's)
   // a preset added (its duplicate not), one removed
   const note = page.getByPlaceholder('新しいメモ');
   for (const n of ['カフェ', 'ランチ']) {

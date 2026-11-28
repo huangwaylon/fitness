@@ -3,7 +3,7 @@
 // contract/finance.test.ts).
 import { describe, expect, it } from 'vitest';
 import { FIN_BP } from '#lib/contract/finance.ts';
-import { formatYen, parseShare, parseShareBp, parseYen, shareToBp, sumYen } from './money.ts';
+import { formatYen, parseDay, parsePercent, parseShare, parseShareBp, parseYen, shareToBp, sumYen } from './money.ts';
 
 describe('parseYen: what a person actually types', () => {
   it('reads plain integers', () => {
@@ -50,6 +50,23 @@ describe('parseYen: what a person actually types', () => {
     expect(parseYen(1250.5)).toBe(1251);
     expect(parseYen('9999999999999')).toBe(9999999999999);
     expect(parseYen('0000000000000001')).toBe(1);
+  });
+});
+
+describe('what a Japanese keyboard types (its default: full-width digits, ￥, ，, ．, ％)', () => {
+  it('reads an amount as its ASCII would read', () => {
+    for (const [typed, yen] of [['１２００', 1200], ['￥１，２００', 1200], ['１２００．５', 1201], ['　１２００　', 1200], ['１,２００', 1200]] as const) expect(parseYen(typed), typed).toBe(yen);
+    for (const bad of ['－１２００', '１２ｏ００', '１ｅ３']) expect(parseYen(bad), bad).toBeNull();
+  });
+  it('reads a share as its ASCII would read', () => {
+    expect([parseShare('８０'), parseShare('８０％'), parseShare('０．５'), parseShareBp('３０％')]).toEqual([0.8, 0.8, 0.5, 3000]);
+    expect(parseShare('０，５')).toBeNull();
+  });
+  it('a whole percent 0–100 (the desk’s boxes) and a day of the month 1–31', () => {
+    expect([parsePercent('３０'), parsePercent(' 30 '), parsePercent('30%'), parsePercent('３０％'), parsePercent('0'), parsePercent('100')]).toEqual([30, 30, 30, 30, 0, 100]);
+    for (const bad of ['', '101', '-1', '50.5', '1e2', 'x', '0x10', '1000', '%']) expect(parsePercent(bad), bad).toBeNull();
+    expect([parseDay('１'), parseDay('31'), parseDay(' ２７ ')]).toEqual([1, 31, 27]);
+    for (const bad of ['', '0', '32', '1.5', '１日', '-1', '001']) expect(parseDay(bad), bad).toBeNull();
   });
 });
 

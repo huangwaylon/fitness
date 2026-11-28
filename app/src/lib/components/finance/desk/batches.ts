@@ -4,7 +4,7 @@
 // first: its row count and what it moves the balance by. Pure.
 import { FIN_BP, finClean, finNet, isFinYen, type FinEntry, type FinType } from '#lib/contract/finance.ts';
 import { GROUP_MAX, isLocalDate } from '#lib/contract/api.ts';
-import { parseYen } from '#lib/finance/money.ts';
+import { parsePercent, parseYen } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
 import { defaultSplitFor } from '#lib/finance/split.ts';
 import type { FinConfig } from '#lib/contract/finance.ts';
@@ -134,8 +134,8 @@ export type CellCol = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k';
 /** A cell typed into: the entry after it, or what's wrong (said in the status line) for a value the record would refuse
  *  (a date not on the calendar, an amount outside 1…FIN_AMT_MAX yen, a share outside 0–100). `ps` is A's share. */
 export function cellEdit(e: FinEntry, col: CellCol, value: string, config: Pick<FinConfig, 'split'>): FinEntry | { error: string } {
-  // (a number as a Japanese keyboard types it, full-width digits, ￥ and ，, read as its ASCII: NFKC; texts kept as typed)
-  const v = (col === 'amt' || col === 'ps' ? value.normalize('NFKC') : value).trim();
+  // (a number as a Japanese keyboard types it, full-width digits, ￥ and ，, is the shared readers' to read; texts kept as typed)
+  const v = value.trim();
   switch (col) {
     case 'd': return isLocalDate(v) ? { ...e, d: v } : { error: '日付は YYYY-MM-DD で' };
     case 'desc': return { ...e, desc: v };
@@ -146,9 +146,10 @@ export function cellEdit(e: FinEntry, col: CellCol, value: string, config: Pick<
       return isFinYen(y) ? { ...e, amt: y } : { error: '金額は1円〜1億円で' };
     }
     case 'ps': {
-      if (!/^\d{1,3}$/.test(v) || Number(v) > 100) return { error: '分担は0〜100で' };
+      const p = parsePercent(v);
+      if (p === null) return { error: '分担は0〜100で' };
       if (e.k === 's') return e;
-      const a = Number(v) * 100;
+      const a = p * 100;
       return { ...e, ps: e.payer === 'A' ? a : FIN_BP - a };
     }
     case 'k': return withKind(e, v === 's' ? 's' : 'x', config);

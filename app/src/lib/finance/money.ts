@@ -13,6 +13,10 @@ const MAX_INT_DIGITS = 13;
 /** A share, its trailing `%` off: digits with at most one dot, nothing else. */
 const SHARE_TEXT = /^\d*\.?\d+$/;
 
+/** What a Japanese keyboard types by default (full-width digits, ￥, ，, ．, ％, the ideographic space) as the ASCII
+ *  it means: NFKC, before any reading. */
+const typed = (s: string): string => s.normalize('NFKC');
+
 function assertYen(yen: number, name = 'yen'): number {
   if (!Number.isInteger(yen)) throw new TypeError(`${name} must be an integer number of yen, got ${String(yen)}`);
   return yen;
@@ -42,7 +46,7 @@ function decimalSeparatorIndex(s: string): number {
  */
 export function parseYen(input: unknown): number | null {
   let raw: string;
-  if (typeof input === 'string') raw = input;
+  if (typeof input === 'string') raw = typed(input);
   else if (typeof input === 'number') {
     if (!Number.isFinite(input)) return null;
     raw = String(input);
@@ -93,7 +97,7 @@ export function parseShare(value: unknown): number | null {
   let percent = false;
   if (typeof value === 'number') raw = value;
   else if (typeof value === 'string') {
-    const t = value.trim();
+    const t = typed(value).trim();
     percent = t.endsWith('%');
     const text = percent ? t.slice(0, -1) : t;
     if (!SHARE_TEXT.test(text)) return null;
@@ -115,6 +119,18 @@ export function shareToBp(fraction: number): { bp: number; exact: boolean } {
 export function parseShareBp(value: unknown): number | null {
   const f = parseShare(value);
   return f === null ? null : shareToBp(f).bp;
+}
+
+/** A whole percent typed (the desk's share boxes: A's part, `30` or `30%`), 0…100, or null. */
+export function parsePercent(text: string): number | null {
+  const m = /^(\d{1,3})%?$/.exec(typed(text).trim());
+  return m && Number(m[1]) <= 100 ? Number(m[1]) : null;
+}
+
+/** A day of the month typed (a recurring cost's), 1…31, or null. */
+export function parseDay(text: string): number | null {
+  const t = typed(text).trim();
+  return /^\d{1,2}$/.test(t) && Number(t) >= 1 && Number(t) <= 31 ? Number(t) : null;
 }
 
 /** Whole yen summed (0 for none); throws on a non-integer or past the safe range rather than answer NaN. */
