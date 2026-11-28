@@ -2,12 +2,12 @@
   // The HUD menu, the cluster's right end (docs/design.md "Island" Menu): a 44px cream disc with NH's leaf (the toggle;
   // aria-expanded) that drops a cream card under it: a fixed grid of coloured tiles (ui-state/menuGrid.ts, the user's
   // B1 of 2026-11-25), three rows under small labels: 毎日 (やること, 英語, ベル), お出かけ (旅行, 地図, 登山), ほか (結婚式,
-  // ボット, a member's お金). 設定 is the card's header: the kit's ⚙ (NavButton) at the end of 毎日's label line (the user,
-  // 2026-11-28: ボット back on the menu, out of 設定). Each tile its own hue (tokens.css --tile-*), a white line icon,
+  // ボット, a member's お金), then 設定 as a regular tile on a row of its own with no label (the user, 2026-11-28: ボット
+  // back on the menu, out of 設定; 2026-11-29: 設定 a tile, not a header gear). Each tile its own hue (tokens.css --tile-*), a white line icon,
   // its name under it in kanji. ベル (my wallet; the guest's 0) shows its number under its name and opens the panel
   // (ごほうび); ボット (a phone with a bot) carries the worst bot's 「!」 while one needs a person (every bot read as the
   // menu unfolds: bots/summary.svelte.ts); 英語 a calm dot while today's study isn't done. No todo count: the HUD's own
-  // todo disc has it; no dot on ⚙ (nothing in 設定 waits on a person).
+  // todo disc has it; no dot on 設定 (nothing in it waits on a person).
   // Folded by default; it folds again on a second tap of the leaf, a tap anywhere else (that tap still goes where it
   // was aimed), Esc, a sheet opening, or a pick (a press squash, the villagers glance up at it (R18), its sheet opens at
   // once, its chunk fetched from the touch-down). Folded, the card is hidden and inert. Shown at once, folded in a
@@ -39,7 +39,6 @@
   import { formatBells, formatNum, t } from '#lib/i18n/index.ts';
   import { GROUP_LABEL, MENU_LABEL, menuGrid, type MenuItem } from '#lib/ui-state/menuGrid.ts';
   import { dismiss } from '../ui/dismiss.ts';
-  import NavButton from '../ui/NavButton.svelte';
 
   interface Props {
     /** My wallet's balance (ベル's number; the guest's 0). */
@@ -118,17 +117,17 @@
     });
   });
 
-  /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's). The ⚙'s, 設定, is its own. */
+  /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's; 設定's is the page's own, no chunk). */
   const OPEN: Record<MenuItem, () => void> = {
     todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => trips.show(), places: () => placesSheet.show(),
-    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show()
+    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), settings: () => onsettings?.()
   };
-  const CHUNK: Record<MenuItem, SheetChunk> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money' };
+  const CHUNK: Partial<Record<MenuItem, SheetChunk>> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money' };
 
   /** A tile touched down: its sheet's chunk on its way before the tap lands. */
   const ahead = (k: SheetChunk) => void prefetchSheet(k);
 
-  /** A tile (or the ⚙) picked: folded, its sheet opened. */
+  /** A tile picked: folded, its sheet opened. */
   function pick(go: () => void) {
     react('R18');
     open = false;
@@ -191,6 +190,9 @@
     {:else if id === 'money'}
       <!-- a がま口 purse: the frame's two clasps, the bag -->
       <path d="M5 10.5h14l-1 8.2A2.5 2.5 0 0 1 15.5 21h-7A2.5 2.5 0 0 1 6 18.7Z" /><path d="M7.5 10.5a4.5 4.5 0 0 1 9 0" /><circle cx="10.6" cy="5.2" r="1.3" /><circle cx="13.4" cy="5.2" r="1.3" /><path d="M10 15.5h4" />
+    {:else if id === 'settings'}
+      <!-- a gear: eight teeth round a ring -->
+      <path d="M10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9L6 13.9V12l-1.8-1.6 1.7-2.9 2.3.8 1.6-.9Z" /><circle cx="12" cy="12" r="2.8" />
     {:else}
       <rect x="5" y="8" width="14" height="11" rx="3.2" /><path d="M12 8V5.4M3 12.2v3.6M21 12.2v3.6M10 16h4" /><circle cx="12" cy="4.2" r="1.2" /><circle class="eye" cx="9.4" cy="12.6" r="1.1" /><circle class="eye" cx="14.6" cy="12.6" r="1.1" />
     {/if}
@@ -221,17 +223,11 @@
   </button>
   {#if !open}{@render plus()}{/if}
   <div class="items" id="hud-menu-items" role="group" aria-label={t('island.menu')} inert={!open}>
-    {#each grid as g, i (g.id)}
-      {#if i === 0}
-        <!-- the card's header: the first row's label, ⚙ 設定 at its end (inert with the card while folded) -->
-        <div class="head">
-          <p class="grp" id="hud-menu-{g.id}" aria-hidden="true">{t(GROUP_LABEL[g.id])}</p>
-          <NavButton kind="tool" icon="gear" label={t('island.settings')} popup sfx="self" data-hud-settings onclick={() => pick(() => onsettings?.())} />
-        </div>
-      {:else}
-        <p class="grp" id="hud-menu-{g.id}" aria-hidden="true">{t(GROUP_LABEL[g.id])}</p>
-      {/if}
-      <div class="row" role="group" aria-labelledby="hud-menu-{g.id}" data-menu-group={g.id}>
+    {#each grid as g (g.id)}
+      {@const label = GROUP_LABEL[g.id]}
+      <!-- (設定's row, the last, has no label: the user, 2026-11-29) -->
+      {#if label}<p class="grp" id="hud-menu-{g.id}" aria-hidden="true">{t(label)}</p>{/if}
+      <div class="row" class:lone={!label} role="group" aria-labelledby={label ? `hud-menu-${g.id}` : undefined} aria-label={label ? undefined : t('island.settings')} data-menu-group={g.id}>
         {#each g.items as id (id)}
           {#if id === 'bells'}
             <button type="button" class="tile" style:--hue="var(--tile-bells)" data-hud-bells data-menu-tile="bells" data-bells={bells} data-today={today}
@@ -245,7 +241,7 @@
             </button>
           {:else}
             <button type="button" class="tile" style:--hue="var(--tile-{id})" {...{ [`data-hud-${id}`]: '' }} data-menu-tile={id} aria-haspopup="dialog"
-              data-sfx="self" onpointerdown={() => ahead(CHUNK[id])} onclick={() => pick(OPEN[id])}>
+              data-sfx="self" onpointerdown={() => { const c = CHUNK[id]; if (c) ahead(c); }} onclick={() => pick(OPEN[id])}>
               <span class="ic">
                 {@render icon(id)}
                 {#if id === 'bots' && botsDot}<span class="badge" data-hud-bots-dot data-tone={botsDot}><StatusDot tone={botsDot} look size={22} /></span>{/if}
@@ -307,11 +303,10 @@
     display: flex; align-items: center; gap: 8px; margin: 10px 8px 0;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--c-ink-soft); letter-spacing: .08em;
   }
-  /* the header: 毎日's label and its rule, the ⚙'s 44px hit at the end (in the card's top padding and the label's line) */
-  .head { display: flex; align-items: center; gap: 2px; height: var(--hit); margin-right: -6px; }
-  .head .grp { flex: 1; margin-top: 0; }
   .grp::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--c-lip) 45%, transparent); }
   .row { display: grid; grid-template-columns: repeat(3, 1fr); }
+  /* 設定's row: no label, a thin rule above it as the labels have */
+  .row.lone { margin-top: 8px; padding-top: 6px; border-top: 2px solid color-mix(in srgb, var(--c-lip) 45%, transparent); }
   /* a tile: the whole cell is the target (≥ 44px each way), its icon a 56px squircle in its hue with a soft lip, the
      name under it */
   .tile {
@@ -319,6 +314,8 @@
     appearance: none; border: 0; border-radius: 20px; background: none; color: var(--c-ink); cursor: pointer;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-touch-callout: none;
   }
+  /* a short screen (an iPhone SE's 568): the four rows' tiles a little lower, so the card stays on screen */
+  @media (max-height: 700px) { .tile { min-height: 80px; padding-top: 4px; gap: 4px; } .row.lone { margin-top: 4px; padding-top: 2px; } }
   .tile:active { background: color-mix(in srgb, var(--c-lip) 25%, transparent); }
   .tile:active .ic { transform: translateY(2px) scale(.95); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .14); transition: transform 80ms var(--ease-squash), box-shadow 80ms; }
   .tile:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }

@@ -68,8 +68,9 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **すがた: one dresser, saved on leaving,** with 元に戻す and a 4 s 取り消す. Why: one commit model.
 - **The menu: one fixed grid for everyone** ([design](design.md#island)); old `menuOrder` / `menuHidden` prefs taken,
   never read. Why: a fixed place is learned once.
-- **ほか: 結婚式 · ボット · お金; 設定 is the menu card's ⚙** ([design](design.md#island)): お金 a member's tile only;
-  the guest has the same ⚙. Why: ボット is a page used often enough for the menu; 設定 rarely.
+- **ほか: 結婚式 · ボット · お金; 設定 a regular tile on a row of its own** ([design](design.md#island)): お金 a member's
+  tile only; the guest has the same 設定 tile. Why: ボット is used often enough for the menu (the user, 2026-11-28), and
+  設定 reads best as a tile like the rest (2026-11-29, not a header gear).
 - **No text selection** except fields and `.selectable`. Why: a long press is a game gesture.
 
 ## Health and meals

@@ -1,17 +1,20 @@
 // The leaf menu's fixed grid (ui-state/menuGrid.ts): the rows and their order, every tile named, ボット only with a bot,
-// お金 only a member's, 設定 never a tile (the card's header gear).
+// お金 only a member's, 設定 a tile on a row of its own (no label).
 import { describe, expect, it } from 'vitest';
 import { GROUP_LABEL, MENU_LABEL, menuGrid } from './menuGrid.ts';
 import ja from '#lib/i18n/ja.json';
 import en from '#lib/i18n/en.json';
 
 describe('menuGrid', () => {
-  it("three rows of three on a member's phone with a bot, 設定 not among them", () => {
+  it("three rows of three on a member's phone with a bot, then 設定 alone on a row with no label", () => {
     expect(menuGrid(true, true).map((g) => [g.id, g.items])).toEqual([
       ['daily', ['todo', 'english', 'bells']],
       ['out', ['travel', 'places', 'hiking']],
-      ['other', ['wedding', 'bots', 'money']]
+      ['other', ['wedding', 'bots', 'money']],
+      ['app', ['settings']]
     ]);
+    expect(GROUP_LABEL.app).toBeUndefined();
+    for (const bots of [true, false]) for (const money of [true, false]) expect(menuGrid(bots, money).at(-1)).toEqual({ id: 'app', items: ['settings'] });
   });
 
   it('a phone with no bot (demo mode) has no ボット; the rest stays where it is', () => {
@@ -28,7 +31,7 @@ describe('menuGrid', () => {
     expect(menuGrid(true).slice(0, 2)).toEqual(menuGrid(true, true).slice(0, 2));
   });
 
-  it('every row and tile has its name in both languages, each tile once (and the gear its 設定)', () => {
+  it('every row and tile has its name in both languages, each tile once', () => {
     const ids = menuGrid(true, true).flatMap((g) => g.items);
     expect(new Set(ids).size).toBe(ids.length);
     expect(Object.keys(MENU_LABEL).sort()).toEqual([...ids].sort());

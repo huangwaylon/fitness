@@ -1,24 +1,25 @@
 // The leaf menu's grid (docs/design.md "Island" Menu, the user's B1 of 2026-11-25): one fixed layout, three rows of three
 // under a small label each. No per-person order or hiding (the retired prefs: contract/menu.ts). ほか is 結婚式 · ボット ·
-// お金 (the user, 2026-11-28: ボット stays a tile, not a row in 設定); 設定 is the card's header gear (HudMenu), not a
-// tile. Two slots differ by phone: ボット only with a bot (demo mode has none), お金 only a member's (docs/finance.md:
+// お金 (the user, 2026-11-28: ボット stays a tile, not a row in 設定); 設定 a regular tile on a row of its own under them,
+// with no label (the user, 2026-11-29: not the header gear). Two slots differ by phone: ボット only with a bot (demo mode has none), お金 only a member's (docs/finance.md:
 // the guest never sees the money). Pure.
 
-export type MenuItem = 'todo' | 'english' | 'bells' | 'travel' | 'places' | 'hiking' | 'wedding' | 'bots' | 'money';
-export interface MenuGroup { id: 'daily' | 'out' | 'other'; items: MenuItem[] }
+export type MenuItem = 'todo' | 'english' | 'bells' | 'travel' | 'places' | 'hiking' | 'wedding' | 'bots' | 'money' | 'settings';
+export interface MenuGroup { id: 'daily' | 'out' | 'other' | 'app'; items: MenuItem[] }
 
-/** The rows, in order: 毎日 (the day's own), お出かけ (going out), ほか. */
+/** The rows, in order: 毎日 (the day's own), お出かけ (going out), ほか, then 設定 alone. */
 const GRID: readonly MenuGroup[] = [
   { id: 'daily', items: ['todo', 'english', 'bells'] },
   { id: 'out', items: ['travel', 'places', 'hiking'] },
-  { id: 'other', items: ['wedding', 'bots', 'money'] }
+  { id: 'other', items: ['wedding', 'bots', 'money'] },
+  { id: 'app', items: ['settings'] }
 ];
 
-/** Each row's label and each tile's name (i18n keys; kanji, as the menu's names have been). */
-export const GROUP_LABEL: Record<MenuGroup['id'], string> = { daily: 'island.menuDaily', out: 'island.menuOut', other: 'island.menuOther' };
+/** Each row's label (設定's row has none) and each tile's name (i18n keys; kanji, as the menu's names have been). */
+export const GROUP_LABEL: Partial<Record<MenuGroup['id'], string>> = { daily: 'island.menuDaily', out: 'island.menuOut', other: 'island.menuOther' };
 export const MENU_LABEL: Record<MenuItem, string> = {
   todo: 'panel.todo', english: 'panel.english', bells: 'island.bellsRow', travel: 'panel.travel', places: 'panel.places', hiking: 'panel.hiking',
-  wedding: 'panel.wedding', bots: 'panel.bots', money: 'panel.money'
+  wedding: 'panel.wedding', bots: 'panel.bots', money: 'panel.money', settings: 'island.settings'
 };
 
 /** The grid this phone draws: ボット only on a phone with a bot, お金 only on a member's (`money`); everything else

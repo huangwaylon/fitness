@@ -1,6 +1,6 @@
 // The HUD menu (docs/design.md "Island" Menu): NH's leaf at the cluster's right end ([the dumbbell] [the menu], top
 // right) drops a cream card with a fixed grid, the same for everyone: 毎日 (やること, 英語, ベル), お出かけ (旅行, 地図,
-// 登山), ほか (結婚式, ボット, a member's お金), 設定 the card's header ⚙; folded by default (the card hidden, inert), it
+// 登山), ほか (結婚式, ボット, a member's お金), then 設定 a tile alone on a row with no label; folded by default (the card hidden, inert), it
 // folds again on a second tap, a tap elsewhere, Esc, or a pick; ベル opens the panel (ごほうび), each other tile (and ⚙)
 // its own sheet. ボット's 「!」 is bots.spec's
 // (a member's phone with its Workers mocked; demo mode has no ボット); WebKit taps, Chromium clicks.
@@ -25,9 +25,9 @@ const folded = async (page: Page) => {
   await expect(card(page)).toBeHidden();
   for (const p of await tiles(page).all()) await expect(p).toBeHidden();
 };
-/** The demo member's grid (demo mode has no bot: no ボット), row by row; 設定 is the header's ⚙, not a tile. */
-const NAMES = ['やること', '英語', 'ベル', '旅行', '地図', '登山', '結婚式', 'お金'];
-const IDS = ['todo', 'english', 'bells', 'travel', 'places', 'hiking', 'wedding', 'money'];
+/** The demo member's grid (demo mode has no bot: no ボット), row by row; 設定 the last row's one tile. */
+const NAMES = ['やること', '英語', 'ベル', '旅行', '地図', '登山', '結婚式', 'お金', '設定'];
+const IDS = ['todo', 'english', 'bells', 'travel', 'places', 'hiking', 'wedding', 'money', 'settings'];
 /** The sea in front of the beach on this screen (client px), read from the page's island (world z < 0 is the sea),
  *  with nothing one taps over it: not a fixed screen point, which the layout's beach or a find may come to cover. */
 const sea = (page: Page) =>
@@ -42,7 +42,7 @@ const sea = (page: Page) =>
     throw new Error('no sea on screen');
   });
 
-test('folded by default; the leaf drops the grid (3 rows, labelled, 44px+ tiles on screen) and folds it again; a tap elsewhere and Esc fold it too', async ({ page }) => {
+test('folded by default; the leaf drops the grid (3 labelled rows and 設定’s, 44px+ tiles on screen) and folds it again; a tap elsewhere and Esc fold it too', async ({ page }) => {
   await open(page);
   await folded(page);
   // the HUD's order: the dumbbell, the leaf (a 44px target, at the screen's side, in their row)
@@ -57,7 +57,8 @@ test('folded by default; the leaf drops the grid (3 rows, labelled, 44px+ tiles 
   await unfoldMenu(page);
   // the rows' labels, then the tiles in one fixed order, each named in kanji (no ずかん: 設定's; no かいがら: the shop)
   await expect(card(page).locator('.grp')).toHaveText(['毎日', 'お出かけ', 'ほか']);
-  await expect(card(page).getByRole('group')).toHaveCount(3);
+  // (the three labelled rows and 設定's own)
+  await expect(card(page).getByRole('group')).toHaveCount(4);
   await expect(card(page).getByRole('group', { name: 'お出かけ' }).getByRole('button')).toHaveCount(3);
   expect(await tiles(page).evaluateAll((ts) => ts.map((t) => t.getAttribute('data-menu-tile')))).toEqual(IDS);
   await expect(tiles(page).locator('.lbl')).toHaveText(NAMES);
@@ -65,8 +66,8 @@ test('folded by default; the leaf drops the grid (3 rows, labelled, 44px+ tiles 
   // ベル: its number under its name (the label says the balance); every tile a drawn icon, no sprite
   const bells = Number(await hudBells(page).getAttribute('data-bells'));
   await expect(hudBells(page).locator('.num')).toHaveText(bells.toLocaleString('en-US'));
-  await expect(tiles(page).locator('.ic svg')).toHaveCount(8);
-  // 設定: the header's ⚙, at the end of 毎日's line, over the first row; a 44px target named 設定, no dot
+  await expect(tiles(page).locator('.ic svg')).toHaveCount(IDS.length);
+  // 設定: a tile of its own row, the last, under ほか; a 44px target named 設定, no dot
   const g = (await settings(page).boundingBox())!;
   await expect(settings(page)).toHaveAccessibleName('設定');
   expect(g.width).toBeGreaterThanOrEqual(44);
@@ -85,9 +86,8 @@ test('folded by default; the leaf drops the grid (3 rows, labelled, 44px+ tiles 
     expect(b.x + b.width).toBeLessThanOrEqual(c.x + c.width + 0.5);
     expect(b.y + b.height).toBeLessThanOrEqual(c.y + c.height + 0.5);
   }
-  expect(g.y + g.height).toBeLessThanOrEqual(boxes[0].y + 0.5);
-  expect(g.x + g.width).toBeLessThanOrEqual(c.x + c.width + 0.5);
-  expect(g.x + g.width).toBeGreaterThan(boxes[2].x + boxes[2].width - 12);
+  expect(g.y).toBeGreaterThanOrEqual(boxes[IDS.indexOf('money')].y + boxes[IDS.indexOf('money')].height - 0.5);
+  expect(Math.abs(g.x - boxes[0].x)).toBeLessThan(1.5);
   for (const r of [[0, 1, 2], [3, 4, 5]]) {
     expect(Math.abs(boxes[r[0]].y - boxes[r[2]].y)).toBeLessThan(1);
     expect(boxes[r[1]].x).toBeGreaterThan(boxes[r[0]].x + boxes[r[0]].width - 1);
@@ -153,7 +153,7 @@ test('by keyboard: the leaf, a pill, Enter opens its sheet, Esc closes it and th
   }
 });
 
-test('the guest sees the same grid but お金 (and ボット: none in the demo), the same ⚙: ベル shows its own wallet, 0, and opens ごほうび as a member’s, every reward out of reach', async ({ page }, info) => {
+test('the guest sees the same grid but お金 (and ボット: none in the demo), the same 設定 tile: ベル shows its own wallet, 0, and opens ごほうび as a member’s, every reward out of reach', async ({ page }, info) => {
   const how = howOf(info.project.name);
   await open(page, '&as=G');
   await unfoldMenu(page, how);
