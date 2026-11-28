@@ -11,7 +11,6 @@
 // I/O, so this is the round trip to the object, its queue and its work) and handed to `onReq` with the record's meta
 // (reqMeta.ts): the relay's `req` event in the log (docs/ops/observability.md).
 import { corsRoute, keyOwner, type Keys } from './auth.ts';
-import { deviceOf } from './device.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { SIG_HEADER, TIME_HEADER, VIA_HEADER, sigShaped, verifyAdmin } from './sign.ts';
 import { textCapped } from './body.ts';
@@ -54,16 +53,16 @@ const KEYLESS_MAX = 512;
 
 /**
  * Whether a body may go on to the record (the Worker's check, before it spends a Durable Object request): one of its
- * first 8 `"key"` members is a person's key or a member's device token (`who`; its signature here, whether it was
- * revoked the record's: device.ts), or it has none and is small (keyless `health`, `pairredeem`). A bounded scan, not
- * a parse: the record parses and checks the key again. Refused: `ok` false and the first key it presented, if any.
+ * first 8 `"key"` members is a person's key (`who`), or it has none and is small (keyless `health`, `pairredeem`). A
+ * bounded scan, not a parse: the record parses and checks the key again. Refused: `ok` false and the first key it
+ * presented, if any.
  */
 function keyGate(text: string, keys: Keys): { ok: boolean; seen?: string; who?: Who } {
   let n = 0, seen: string | undefined;
   for (const m of text.matchAll(KEY_FIELD)) {
     const key = keyValue(m[1]);
     if (key === null) continue;
-    const who = keyOwner(key, keys) ?? deviceOf(key, keys)?.who;
+    const who = keyOwner(key, keys);
     if (who) return { ok: true, who };
     seen ??= key;
     if (++n >= 8) return { ok: false, seen };
@@ -74,8 +73,8 @@ function keyGate(text: string, keys: Keys): { ok: boolean; seen?: string; who?: 
 /** A literal as JSON may spell it: each letter or `_` itself or its `\u00XX` escape (any case), for finGate. */
 const jsonLit = (s: string): string => [...s].map((c) => `(?:${c}|\\\\u00${c.charCodeAt(0).toString(16)})`).join('');
 /** The shared money in a body (contract/guest.ts membersOnly): an op of a `fin_*` type, the money's snapshot (`kinds`
- *  fin), its history (`finlog`), a pairing code asked for, the paired devices' list or a revoke. */
-const FIN_GATE = new RegExp(`"${jsonLit('type')}"\\s*:\\s*"${jsonLit('fin_')}|"${jsonLit('kinds')}"\\s*:\\s*"${jsonLit('fin')}|"${jsonLit('action')}"\\s*:\\s*"(?:${jsonLit('paircode')}|${jsonLit('finlog')}|${jsonLit('devices')}|${jsonLit('devrevoke')})"`, 'i');
+ *  fin), its history (`finlog`), a pairing code asked for. */
+const FIN_GATE = new RegExp(`"${jsonLit('type')}"\\s*:\\s*"${jsonLit('fin_')}|"${jsonLit('kinds')}"\\s*:\\s*"${jsonLit('fin')}|"${jsonLit('action')}"\\s*:\\s*"(?:${jsonLit('paircode')}|${jsonLit('finlog')})"`, 'i');
 
 /**
  * Whether a body asks for the shared money (finGate's first layer: the guest's key is refused it here, before the

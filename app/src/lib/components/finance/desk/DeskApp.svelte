@@ -22,7 +22,6 @@
   import HistoryDrawer from './HistoryDrawer.svelte';
   import EntryDialog from './EntryDialog.svelte';
   import RecurPanel from './RecurPanel.svelte';
-  import DeviceList from '../DeviceList.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Phrases from '../../ui/Phrases.svelte';
@@ -345,7 +344,6 @@
       <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} onsave={saveTemplate} onrecord={recordInstance} />
     {:else}
       <ConfigPanel config={ledger.config} {names} onsave={saveConfig} />
-      <div class="devwrap"><DeviceList key={store.key() ?? undefined} /></div>
     {/if}
 
     <footer class="status">
@@ -389,7 +387,6 @@
   .balance strong { font-family: var(--font-num), var(--font-ui); }
   .acts { display: flex; gap: 6px; align-items: center; }
   .menu { position: relative; }
-  .devwrap { flex: none; max-width: 560px; padding: 12px 2px 16px; border-top: 2px solid var(--c-edge); }
   .menu summary { list-style: none; }
   .menu summary::-webkit-details-marker { display: none; }
   .pop {

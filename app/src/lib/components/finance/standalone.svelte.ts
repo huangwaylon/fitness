@@ -2,9 +2,7 @@
 // (`snapshot {kinds: 'fin'}`, paged, then polled `since`), kept in its own IndexedDB copy (moneyCache.ts: it opens on
 // it, offline too), with this phone's queue over it (sync/queue.ts: an add made offline waits there, 保存中…, and goes
 // when the phone is back). Its key: redeemed from a one-time code (pairredeem) or pasted (whoami); the guest's refused
-// (メンバー専用). A redeemed code gives a device token (devices.ts), removable from the members' lists: refused
-// (`unauthorized`), this app wipes itself back to pairing. 「この端末を外す」 removes its token on the relay (a device
-// token's) and wipes the key, the queue and the copy. `?demo` (test mode only): the made-up ledger
+// (メンバー専用). 「この端末を外す」 wipes the key, the queue and the copy. `?demo` (test mode only): the made-up ledger
 // (store/demo/fin.ts), nothing sent.
 import type { EventRow, Who } from '#lib/contract/api.ts';
 import { SNAPSHOT_PAGE } from '#lib/contract/api.ts';
@@ -153,8 +151,6 @@ class StandaloneMoney implements MoneySource {
           if (r.error === 'offline') this.offline = true;
           // the guest's key (pasted before this app refused it, or rotated): never the money
           if (r.error === 'forbidden') this.state = 'guest';
-          // this device removed (a member's list) or its key rotated: back to pairing, nothing kept
-          if (r.error === 'unauthorized') await this.#wipe();
           return;
         }
         head ??= r as Reply;
@@ -183,14 +179,13 @@ class StandaloneMoney implements MoneySource {
     }
   }
 
-  /** A one-time code from the island app (`ABCD-EFGH`): a device token of this member's; `label` its name in the
-   *  members' list (MoneyPair: devices.ts deviceLabel). */
-  async redeem(code: string, label = ''): Promise<'ok' | 'wrong' | 'wait' | 'guest'> {
+  /** A one-time code from the island app (`ABCD-EFGH`): this member's key. */
+  async redeem(code: string): Promise<'ok' | 'wrong' | 'wait' | 'guest'> {
     const url = relayUrl('/api');
     if (!url) return 'wait';
     let r: { ok?: boolean; me?: unknown; key?: unknown; error?: unknown };
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code, label }) });
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code }) });
       r = (await res.json()) as typeof r;
     } catch {
       return 'wait';
@@ -222,16 +217,8 @@ class StandaloneMoney implements MoneySource {
     return 'ok';
   }
 
-  /** この端末を外す: a device token removed on the relay (not waited for), then #wipe. */
+  /** この端末を外す: the key, the queue, the copy and the app's caches gone; back to pairing. */
   async unpair(): Promise<void> {
-    const key = getKey();
-    // (devices.ts loaded on use: /money's first load stays in its budget; offline, the wipe goes on regardless)
-    if (key) void import('./devices.ts').then((d) => d.isDeviceToken(key) && d.revokeDevice(undefined, key)).catch(() => {});
-    await this.#wipe();
-  }
-
-  /** The key, the queue, the copy and the app's caches gone; back to pairing. */
-  async #wipe(): Promise<void> {
     clearQueue();
     remove(localKV(), LIVE.key);
     remove(localKV(), LIVE.me);

@@ -48,9 +48,7 @@ On `/api` (members; the guest `forbidden`):
 | `snapshot` | `kinds: 'fin'`, with `since?`, `page?`, `after?` as the whole one | `{ok, me, now, rev, rows: {metrics: [], events}, next?}`: the money's rows only, no wallets or ledgers |
 | `finlog` | `id?`, `type?`, `after?` (a `seq`), `desc?`, `limit?` (≤ 500, 100) | `{ok, rows: [[seq, at, who, type, id, before, after]], next?}` |
 | `paircode` | | `{ok, code: 'ABCD-EFGH', exp}` |
-| `pairredeem` | `code`, `label?` (no key) | `{ok, me, key, dev}` (`key`: a device token, never the member's key), or `forbidden` `code` (wrong, used or expired), `busy` (`devices`: 10 paired) |
-| `devices` | | `{ok, devices: [{id, who, label, made, seen}], self?}` (`self`: the asking device's id) |
-| `devrevoke` | `id?` (none: the asking device itself) | `{ok}`, or `forbidden` `unknown` |
+| `pairredeem` | `code` (no key) | `{ok, me, key}`, or `forbidden` `code` (wrong, used or expired), `busy` |
 
 A full money snapshot reads by `events_type_person`, a poll since a time by `events_at`.
 
@@ -60,24 +58,6 @@ Stored only as a SHA-256 keyed with the members' keys (`fin_pair`, never dumped)
 for that member's key. Redeems: 5 a minute per address (`CF-Connecting-IP`), shed in the Worker before the record
 (`storeRoute.ts pairLimiter`, per isolate), then 30 code-shaped tries a minute in all in the record (in memory); each
 layer logs only its minute's first refusal (`req` `busy`, `fin.pair` `busy`). Other refusals log `fin.pair`.
-
-## Paired devices
-A redeem hands out a **device token** (`relay/src/device.ts`), never the member's key: `d1` · `a`|`b` · a random
-24-hex id · HMAC-SHA256 under that member's key of `island-device.<A|B>.<id>`, 91 lower-case hex, so it passes every
-key-shape check and an older /money build stores it as it stored the key. Only `KEY_A`/`KEY_B` sign one: the guest
-can't make one, and `paircode` stays members only. The token is its member's rights on `/api` (finance rules as for
-the key); the room, `/log`, `/stt` and the other routes take the keys only (the /money app needs none of them).
-- **Check:** the Worker's `keyGate` verifies the MAC (synchronous, constant-time, no read), so a forged token never
-  reaches the record. The record answers a token only while its `fin_dev` row exists (read once per device per
-  object life, then in memory).
-- **Revoke:** 外す in つないだ端末 (`components/finance/DeviceList.svelte`: お金 → ホームに追加 in the island, 設定 on
-  the desk) or 「この端末を外す」/忘れる on the device itself (`devrevoke`) deletes the row. Every `/api` request reaches
-  the one record, so the token is refused from **its next request** (latency 0; no Worker cache to expire). Refused
-  (`unauthorized`), the /money app wipes itself back to pairing; the desk asks for a code.
-- **Budget:** a redeem writes 1 row; `seen` (a Tokyo date) is written at most once a day per device; a device's row
-  is read once per object wake; a list reads ≤ 20 rows. A few rows a day against 5M read / 100k written. Revoked
-  tokens still pass the Worker (a valid MAC) and spend a request each, refused from memory.
-- Rotating a member's key (runbook §3) ends all of their device tokens (their rows stay listed until removed).
 
 ## The nightly check
 `fincheck`, a job of the 03:00 run (`relay/src/nightly.ts`): the live entries' count and the all-time balance
@@ -131,10 +111,9 @@ rows) and writes through the same queue. ホームに追加 (under 記録) expla
 its own shell (build-pages/money/index.html, scripts/headers.ts), manifest (`static/money/`: id, scope, start_url `/money/`, name お金, a purse icon)
 and service worker (`service-worker.js?entry=money`, scope `/money/`: precaches the list headers.ts writes beside its shell alone, never
 stores `/api`). Its own Zen Maru Gothic subset, bold only (`npm run fonts:subset -- money` after new copy).
-- **Pairing:** the 8-letter code (`pairredeem`: a device token), or the key pasted (`whoami`); the guest's: メンバー専用.
+- **Pairing:** the 8-letter code (`pairredeem`), or the key pasted (`whoami`); the guest's: メンバー専用.
 - **Data:** `snapshot {kinds: 'fin'}` paged, then polled `since`, kept in IndexedDB `island-money`; writes go through
-  `sync/queue.ts` (an offline add waits, 保存中…). 「この端末を外す」 revokes its token (`devrevoke`) and clears the key,
-  the queue, the copy and its caches; a token revoked elsewhere does the same on its next read.
+  `sync/queue.ts` (an offline add waits, 保存中…). 「この端末を外す」 clears the key, the queue, the copy and its caches.
 - **Budget** (`scripts/load-budget.ts`): first-load JS ≤ 147 KB gz (the bare root layout alone is 116.5), a fresh
   container ≤ 300 KB.
 - `?demo` (test mode only): the made-up ledger (`store/demo/fin.ts`), `&as=G` the refusal.

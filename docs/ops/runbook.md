@@ -49,11 +49,6 @@ and `its/worker/` (the old key fails at once); the person pastes it on the pairi
 **Key**; update the keys file (`~/.config/island-fund/keys`; `/admin` signs with `KEY_A:KEY_B`), `relay/.smoke-keys`
 (`npx wrangler secret bulk .smoke-keys --env test`) and the secrets bundle (§6).
 
-**A lost phone or computer** paired by a code (the /money app, the desk): お金 → ホームに追加 → つないだ端末 (or
-the desk's 設定) → 外す on that device; its token is refused from its next request. Rotate the member's key (above)
-only if the key itself leaked (a device paired by pasting the key, the Shortcut, the island app); that also ends
-their code-paired devices, which pair again with a new code.
-
 **`KEY_C`** (guest, relay only): `secret put` / `secret delete KEY_C` ends guest access. **`PLACES_KEY`** (§9): `npx
 wrangler secret put PLACES_KEY` (and `--env test`), `gh secret set RELAY_PLACES_KEY`, a `PLACES_KEY=` line in the keys
 file; delete it to turn the places path off.

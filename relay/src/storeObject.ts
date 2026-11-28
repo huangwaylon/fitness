@@ -10,6 +10,7 @@ import type { Who } from '../../app/src/lib/contract/api.ts';
 import type { StoreRoom } from './storeRoute.ts';
 import type { Env } from './index.ts';
 import { apiWithMeta, countingSql, type ReqMeta } from './reqMeta.ts';
+import { roleOfKey } from './auth.ts';
 import { logDo, room, sinkOf } from './objects.ts';
 import { isToken } from '../../app/src/lib/contract/log.ts';
 import { errData, errName } from './log.ts';
@@ -393,8 +394,9 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
 
   /** The same, with the request's meta for the log's `req` (reqMeta.ts; the Worker times it and sends it). */
   apiMeta(text: string): { body: string; meta: ReqMeta } {
+    const keys = { KEY_A: this.env.KEY_A, KEY_B: this.env.KEY_B, KEY_C: this.env.KEY_C };
     this.meter(null);
-    return apiWithMeta(this.core, text, (k) => this.core.whoOf(k), this.rows);
+    return apiWithMeta(this.core, text, (k) => roleOfKey(k, keys), this.rows);
   }
 
   /** A signed `/admin` body (storeRoute.ts): `{op, ...}` → its status and JSON reply; `via` the tool's label. */

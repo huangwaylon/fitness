@@ -233,8 +233,7 @@ describe('pairing codes', () => {
     const rows = db.sql.exec<{ h: string; who: string }>('SELECT h, who FROM fin_pair').toArray();
     expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toContain(m.code.replace('-', ''));
-    // (a device token of A's, never A's key: test/device.test.ts)
-    expect(call(undefined, 'pairredeem', { code: m.code.toLowerCase().replace('-', ' ') })).toMatchObject({ ok: true, me: 'A', key: expect.stringMatching(/^d1a[0-9a-f]{88}$/) });
+    expect(call(undefined, 'pairredeem', { code: m.code.toLowerCase().replace('-', ' ') })).toEqual({ ok: true, me: 'A', key: KEY_A });
     expect(call(undefined, 'pairredeem', { code: m.code })).toEqual({ ok: false, error: 'forbidden', detail: 'code' });
     const mb = b('paircode');
     now += PAIR_TTL_MS;
@@ -349,7 +348,7 @@ describe('the security review’s findings (2026-11-28)', () => {
     expect(metas.filter((m) => m.st === 'busy')).toEqual([expect.objectContaining({ action: 'pairredeem', st: 'busy' })]);
     // another device pairs as ever
     const m = a('paircode');
-    expect(await send({ action: 'pairredeem', code: m.code }, '203.0.113.9')).toMatchObject({ ok: true, me: 'A' });
+    expect(await send({ action: 'pairredeem', code: m.code }, '203.0.113.9')).toEqual({ ok: true, me: 'A', key: KEY_A });
     // no header (tests, wrangler dev): one bucket; an escaped action counts too
     for (let i = 0; i < PAIR_IP_PER_MINUTE; i++) await send({ action: 'pairredeem', code: 'ZZZZ-ZZZZ' });
     const n = reached.length;

@@ -6,7 +6,6 @@ import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { IMG_TABLE } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
 import { FIN_TABLES } from './finance.ts';
-import { DEV_TABLES } from './device.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
 import { SHARE_TABLES } from './share.ts';
 
@@ -130,10 +129,6 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   // and no index on `events` (its rows read by events_type_person and events_at)
   (sql) => {
     for (const q of FIN_TABLES) sql.exec(q);
-  },
-  // 15 (2026-11-28): the paired devices (device.ts fin_dev): a row a code-paired device, empty
-  (sql) => {
-    for (const q of DEV_TABLES) sql.exec(q);
   }
 ];
 export const SCHEMA_V = MIGRATIONS.length;

@@ -69,14 +69,6 @@
   "fin.unpair": "Remove this device",
   "fin.unpairAsk": "This clears the money data on this device",
   "fin.unpairVerb": "Remove",
-  "fin.dev.title": "Paired devices",
-  "fin.dev.none": "No devices paired by code yet",
-  "fin.dev.meta": "{who} · paired {made} · last used {seen}",
-  "fin.dev.self": "This device",
-  "fin.dev.revoke": "Remove",
-  "fin.dev.yes": "Remove",
-  "fin.dev.no": "Cancel",
-  "fin.dev.fail": "Can't load right now",
   "fin.offline": "Offline: sends later",
   "fin.chart.rest": "Other"
 }

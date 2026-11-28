@@ -83,34 +83,3 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.queue')])).toEqual([null, null]);
   await ctx.close();
 });
-
-test('a paired device removed from the desk’s list (外す): its token refused, the app back to pairing', async ({ browser }) => {
-  const record = newRecord();
-  const phone = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
-  await record.pair(phone, 'B', { key: false });
-  const page = await phone.newPage();
-  await page.goto('money/');
-  await page.locator('[data-fin-pair-field]').fill(record.paircode('B'));
-  await press(page.locator('[data-fin-pair-go]'));
-  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
-  // a device token, never B's key
-  expect(await page.evaluate(() => localStorage.getItem('island.key'))).toMatch(/^d1b[0-9a-f]{88}$/);
-  // A's desk (the member's own key) lists it under 設定 and removes it, asked once more
-  const desk = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
-  await record.pair(desk, 'A');
-  const d = await desk.newPage();
-  await d.goto('money/');
-  await d.locator('[data-tab="cfg"]').click();
-  await expect(d.locator('[data-fin-devices="1"] [data-fin-device]')).toContainText('お金');
-  await d.locator('[data-fin-device-revoke]').click();
-  await d.locator('[data-fin-device-yes]').click();
-  await expect(d.locator('[data-fin-devices="0"]')).toBeVisible();
-  await d.reload();
-  await d.locator('[data-tab="cfg"]').click();
-  await expect(d.locator('[data-fin-devices="0"]')).toBeVisible();
-  // the phone's next read is refused: pairing again, nothing kept
-  await page.evaluate(() => dispatchEvent(new Event('online')));
-  await expect(page.locator('[data-fin-pair]')).toBeVisible();
-  expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me')])).toEqual([null, null]);
-  await Promise.all([phone.close(), desk.close()]);
-});

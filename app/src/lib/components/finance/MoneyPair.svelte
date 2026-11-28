@@ -1,10 +1,9 @@
 <script lang="ts">
   // お金's own app's pairing (docs/finance.md "The /money app"): the one-time code the island's ホームに追加 shows (8
-  // letters, `ABCD-EFGH`, 5 minutes, once), redeemed for a device token of this member's; or, its fallback, the key pasted as on /pair.
+  // letters, `ABCD-EFGH`, 5 minutes, once), redeemed for this member's key; or, its fallback, the key pasted as on /pair.
   // The guest's key never pairs (メンバー専用).
   import Phrases from '../ui/Phrases.svelte';
   import { standaloneMoney as money } from './standalone.svelte.ts';
-  import { deviceLabel } from './devices.ts';
   import { withKeyboardInset } from '../ui/keyboardInset.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
 
@@ -29,7 +28,7 @@
     e.preventDefault();
     if (!ready || busy) return;
     busy = true;
-    const r = mode === 'code' ? await money.redeem(`${letters.slice(0, 4)}-${letters.slice(4)}`, deviceLabel(navigator.userAgent, 'お金')) : await money.pairKey(value.trim().toLowerCase());
+    const r = mode === 'code' ? await money.redeem(`${letters.slice(0, 4)}-${letters.slice(4)}`) : await money.pairKey(value.trim().toLowerCase());
     busy = false;
     if (r === 'wrong') ((msg = t('fin.pair.wrong')), (value = ''));
     else if (r === 'wait') msg = t('fin.pair.wait');
