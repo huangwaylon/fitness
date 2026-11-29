@@ -37,6 +37,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       SHA: ${{ github.event.workflow_run.head_sha }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
       - name: All green, then merge and dispatch the deploys
         run: |
@@ -65,6 +66,8 @@ jobs:
             echo "::error::#$pr: green but not merged"; exit 1
           fi
           echo "merged #$pr at $SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          # its branch deleted (the repo keeps merged heads: 9 left on origin by 11-29); a failure only warns
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" > /dev/null 2>&1 || echo "::warning::$BRANCH not deleted"
           # the deploys whose checks ran on the PR (a GITHUB_TOKEN merge pushes without starting them)
           for wf in relay.yml pages.yml; do
             if jq -e --arg p ".github/workflows/$wf" 'any(.[]; .path == $p)' runs.json > /dev/null; then
