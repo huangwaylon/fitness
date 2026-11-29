@@ -283,7 +283,7 @@ describe('the nightly check (fincheck)', () => {
     a('event', ev('a1', 'fin_e', entry('e1', { amt: 1000, ps: 5000 })));           // B owes A 500
     b('event', ev('b1', 'fin_e', entry('e2', { payer: 'B', amt: 300, ps: 0, k: 's' })));  // A owes B 300
     a('event', ev('a2', 'fin_e', entry('e3', { del: T0 })));
-    expect(store.fin.check()).toEqual({ n: 2, logN: 2, net: 200, logNet: 200, drift: false, bad: 0 });
+    expect(store.fin.check()).toMatchObject({ n: 2, logN: 2, net: 200, logNet: 200, drift: false, bad: 0 });
     expect(store.nightlyStatus().finDrift).toBe(0);
     // a slot changed behind the log's back
     db.sql.exec("UPDATE events SET data = ? WHERE id = 'a1'", JSON.stringify(entry('e1', { amt: 3000, ps: 5000 })));
@@ -624,7 +624,7 @@ describe('fin_log: what each op leaves', () => {
   it('a dump’s malformed log rows are skipped and counted on load', () => {
     const good = [1, '2026-11-28T03:00:00.000Z', 'A', 'fin_e', 'e1', null, JSON.stringify(entry('e1'))];
     const bad = [[1.5, ...good.slice(1)], [2, 5, ...good.slice(2)], [3, good[1], 'A', 'food', 'e1', null, '{}'], [4, good[1], 'A', 'fin_e', 'e1', 7, '{}'], [5, good[1], 'A', 'fin_e', 'e1', null, null], 'row', null];
-    expect(store.fin.load([good, ...bad])).toEqual({ fin_log: 1, skipped: bad.length });
+    expect(store.fin.load([good, ...bad])).toEqual({ fin_log: 1, skipped: bad.length, clash: 0 });
   });
 });
 
@@ -632,7 +632,7 @@ describe('the nightly check: each kind of drift', () => {
   it('a slot with no log row, a log row with no slot, a deletion behind the log’s back; unreadable rows counted', () => {
     a('event', ev('a1', 'fin_e', entry('e1')));
     a('event', ev('a2', 'fin_t', tpl));
-    expect(store.fin.check()).toEqual({ n: 1, logN: 1, net: 500, logNet: 500, drift: false, bad: 0 });
+    expect(store.fin.check()).toMatchObject({ n: 1, logN: 1, net: 500, logNet: 500, drift: false, bad: 0 });
     // a deleted entry put in behind the log: the count and the balance agree, the slots don't
     db.sql.exec("INSERT INTO events (id, at, person, type, data, slot, late) VALUES ('x1', '2026-11-28T03:00:01.000Z', 'A', 'fin_e', ?, 'fin_e|x1', NULL)", JSON.stringify(entry('x1', { del: T0 })));
     expect(store.fin.check()).toMatchObject({ n: 1, logN: 1, net: 500, logNet: 500, drift: true });

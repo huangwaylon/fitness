@@ -37,12 +37,14 @@ export interface ImportRows {
   /** The stored ledger's rows and its log (ledger.ts). */
   ledger?: unknown[][];
   ledger_log?: unknown[][];
-  /** The shared money's log (finance.ts dumpRows: `[seq, at, who, type, id, before, after]`). */
+  /** The shared money's log (finance.ts dumpRows: `[seq, at, who, type, id, before, after, g]`; `g` absent before 2026-11-29). */
   fin_log?: unknown[][];
 }
 
 export interface ImportResult {
   metrics: number; events: number; uploads: number; skipped: number; held?: number; share?: number; share_visit?: number; places?: number; fin_log?: number;
+  /** Of `skipped`: fin_log rows whose `seq` the log holds with other content (finance.ts load: never written over). */
+  fin_clash?: number;
   /** Of `skipped`: a `pref` row of a key the model no longer reads, a profile row its locked slot already holds. */
   refused?: { prefKey: number; profileLocked: number };
 }
@@ -103,6 +105,7 @@ export class StoreDump {
       if (rows.fin_log) {
         const f = this.fin.load(rows.fin_log);
         out.fin_log = f.fin_log;
+        out.fin_clash = f.clash;
         out.skipped += f.skipped;
       }
       if (rows.places) {
@@ -303,7 +306,9 @@ export class StoreDump {
         if (rs.length < page) return;
       }
     }
-    yield `{"ok":true,"rev":${JSON.stringify(rev)},"rows":{"metrics":[`;
+    // (the money log's digest head at the last check, finance.ts head: an anchor outside the record; none before one)
+    const head = this.fin.head();
+    yield `{"ok":true,"rev":${JSON.stringify(rev)},${head ? `"finHead":${JSON.stringify(head)},` : ''}"rows":{"metrics":[`;
     yield* table<MetricCols>('metrics', METRIC_COLS, metricRow);
     yield '],"events":[';
     yield* table<EventCols>('events', EVENT_COLS, eventRow);
@@ -335,15 +340,16 @@ export class StoreDump {
 
   /** The admin's `dump {limit?, after?, all?}`: a page of the dump (`limit` rows, SNAPSHOT_PAGE_MAX by default: the
    *  metrics and events as rowsPage pages them, the audit and the held values on the first page, `next` the `after` of
-   *  the next); `all: true`, every row at once (dump). */
-  dumpPage(o: Rec): { ok: true; rows: DumpRows; next?: string } | Fail {
+   *  the next; the money log's digest head on the first, finance.ts head); `all: true`, every row at once (dump). */
+  dumpPage(o: Rec): { ok: true; rows: DumpRows; next?: string; finHead?: { seq: number; h: string } } | Fail {
     // paged by default (SNAPSHOT_PAGE_MAX rows): a whole year at once is past what one reply should carry; `all: true`
     // the whole at once (record.ts always pages)
-    if (o.all === true) return { ok: true, ...this.dump() };
+    const head = this.fin.head(), finHead = head ? { finHead: head } : {};
+    if (o.all === true) return { ok: true, ...finHead, ...this.dump() };
     const after = o.after === undefined ? null : cursorOf(o.after);
     const limit = o.limit === undefined ? SNAPSHOT_PAGE_MAX : o.limit;
     if (after === undefined || !isPageSize(limit)) return fail('bad_request');
     const p = rowsPage(this.b.io.sql, '', after, limit);
-    return { ok: true, rows: { ...p.rows, uploads: after ? [] : this.b.uploadRows(), ...(after ? { share: [], share_visit: [], places: [], ledger: [], ledger_log: [], fin_log: [] } : { ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), fin_log: this.fin.dumpRows() }) }, ...(p.next ? { next: p.next } : {}) };
+    return { ok: true, ...(after ? {} : finHead), rows: { ...p.rows, uploads: after ? [] : this.b.uploadRows(), ...(after ? { share: [], share_visit: [], places: [], ledger: [], ledger_log: [], fin_log: [] } : { ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), fin_log: this.fin.dumpRows() }) }, ...(p.next ? { next: p.next } : {}) };
   }
 }

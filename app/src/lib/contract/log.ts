@@ -15,7 +15,7 @@ export type LogLevel = 0 | 1 | 2 | 3;
 /** The record's API actions (relay/src/store.ts route), and `other`. @public (relay/src/reqMeta.ts) */
 export const LOG_ACTIONS = ['health', 'ingest', 'event', 'events', 'snapshot', 'uploads', 'whoami', 'share_list', 'share_make', 'share_set', 'share_visits', 'paircode', 'pairredeem', 'finlog', 'other'] as const;
 /** A request's outcome: `ok`, the record's error codes, the phone's own (`offline`, `http`, `json`), `none` (no answer). @public (relay/src/reqMeta.ts) */
-export const LOG_STATUS = ['ok', 'unauthorized', 'forbidden', 'bad_request', 'too_large', 'busy', 'unavailable', 'offline', 'http', 'json', 'none'] as const;
+export const LOG_STATUS = ['ok', 'unauthorized', 'forbidden', 'bad_request', 'too_large', 'busy', 'unavailable', 'offline', 'http', 'json', 'none', 'budget'] as const;
 /** The app's routes (their first segment). */
 const LOG_ROUTES = ['/', '/pair', '/tent', '/shop', '/museum', '/jar', '/editor', '/dev', '/world3d', '/sugoroku', '/speech', '/gym', '/s', 'other'] as const;
 /** The island's sheets, as `perf.sheet` names them (ui-state/sheetTiming.ts), the `use` counters' `sheet:` and the

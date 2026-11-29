@@ -150,7 +150,7 @@ describe('IslandStore', () => {
     }
     expect((await admin(s, { op: 'counts' })).status).toBe(200);
     expect((await admin(s, { op: 'rev' })).body).toMatchObject({ ok: true });
-    expect(JSON.parse(s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' })).body)).toMatchObject({ ok: true, me: 'A' });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toMatchObject({ ok: true, me: 'A' });
     // the cron's places tick waits it out
     expect(await s.placesTick()).toEqual({ ok: true, full: false, ms: 0 });
     // the log's own queries alone over theirs: logs refused, a dump served
@@ -167,12 +167,34 @@ describe('IslandStore', () => {
     expect((await s.adminSigned(...(await sign({ op: 'dump' })))).status).toBe(429);
   });
 
+  it('the money\'s history feed asks the read budget: over it `budget`, one row\'s history still served, the log down counts as over; other bodies never ask', async () => {
+    const s = make();
+    const api = async (o: object) => JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'finlog', ...o }))).body);
+    let asked = 0;
+    log.reads = () => (asked++, Promise.resolve(reads));
+    expect(await api({})).toEqual({ ok: true, rows: [] });
+    reads = { n: 3_100_000, pct: 62, shed: true, rshed: true, logsShed: true };
+    for (const o of [{}, { type: 'fin_e' }, { who: 'A' }, { g: 'x' }, { desc: true, after: 5 }]) expect(await api(o), JSON.stringify(o)).toEqual({ ok: false, error: 'budget' });
+    expect(await api({ id: 'e1' })).toEqual({ ok: true, rows: [] });
+    // (over the write guard alone: served, the feed only reads)
+    reads = { n: 1_200_000, pct: 24, shed: true, rshed: false, logsShed: false };
+    expect(await api({})).toEqual({ ok: true, rows: [] });
+    log.reads = () => Promise.reject(new Error('down'));
+    expect(await api({})).toEqual({ ok: false, error: 'budget' });
+    log.reads = () => (asked++, Promise.resolve(reads));
+    const n = asked;
+    expect(JSON.parse((s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' })) as { body: string }).body)).toMatchObject({ ok: true });
+    expect(asked).toBe(n);
+    const { meta } = await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }));
+    expect(meta).toMatchObject({ action: 'finlog', st: 'ok' });
+  });
+
   it('answers /api as its core does, with the meta for the log, and tells the room of a write', async () => {
     const s = make({ COMMIT: 'abc1234' });
     // `build`: the deployed commit
-    expect(JSON.parse(s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' })).body)).toEqual({ ok: true, me: 'A', build: 'abc1234' });
-    expect(JSON.parse(s.apiMeta(JSON.stringify({ action: 'health' })).body)).toEqual({ ok: true, build: 'abc1234' });
-    const { body, meta } = s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' }));
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toEqual({ ok: true, me: 'A', build: 'abc1234' });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'abc1234' });
+    const { body, meta } = (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     expect(JSON.parse(body)).toEqual({ ok: true, metrics: 1 });
     expect(meta).toMatchObject({ action: 'ingest', st: 'ok', role: 'B' });
     await settle();
@@ -181,7 +203,7 @@ describe('IslandStore', () => {
 
   it('the rows no request carries (the admin’s, the cron’s) are told the log’s counts: a write at once, reads in a lump or at the tick', async () => {
     const s = make();
-    s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' }));
+    (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     await admin(s, { op: 'adjust', id: 'adj-1', who: 'A', v: 1, note: 'x' });
     await settle();
     // (the schema's first rows at the first look, then the admin's write)
@@ -282,7 +304,7 @@ describe('IslandStore', () => {
       GYM_TOKEN: ' gt\n'
     } as unknown as Partial<Env>;
     const s = make(env);
-    s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' }));
+    (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     await admin(s, { op: 'adjust', id: 'adj-1', who: 'A', v: 1, note: 'x' });
     calls = {};
     expect((await admin(s, { op: 'backup' })).body).toMatchObject({ ok: true, st: 'ok', state: { ok: '2026-11-02', fails: 0 } });
@@ -318,7 +340,7 @@ describe('IslandStore', () => {
     const st = fakeState();
     // (fakeGitHub takes TOKEN only: every upload carries the App's)
     const s = new IslandStore(st.state, envOf({ ...base, GH_APP_KEY_RELAY: pem }));
-    s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' }));
+    (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     await admin(s, { op: 'adjust', id: 'adj-1', who: 'A', v: 1, note: 'x' });
     calls = {};
     expect((await admin(s, { op: 'backup' })).body).toMatchObject({ ok: true, st: 'ok' });
@@ -415,7 +437,7 @@ describe('IslandStore', () => {
     vi.stubGlobal('fetch', app.fetch);
     const st = fakeState();
     const s = new IslandStore(st.state, envOf({ ARCHIVE_AUTO: '0', ...app.env, ARCHIVE_REPO: 'o/r', ARCHIVE_RELEASE: 'dumps-test', ARCHIVE_RECIPIENT: await identityToRecipient(await generateX25519Identity()) }));
-    s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' }));
+    (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     await admin(s, { op: 'adjust', id: 'adj-1', who: 'A', v: 1, note: 'x' });
     calls = {};
     await s.armCheck();
@@ -501,7 +523,7 @@ describe('IslandStore', () => {
 
   it('an op’s audit says the record’s rows it wrote and read, its time and the tool (via); places_ingest only when it fails (2026-11-24)', async () => {
     const s = make();
-    s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' }));
+    (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     calls = {};
     await s.adminSigned(...(await sign({ op: 'adjust', id: 'adj-1', who: 'A', v: 2, note: 'x' })), 'record:adjust');
     await s.adminSigned(...(await sign({ op: 'island_prune', dry: true })), 'a bad label!');
@@ -540,7 +562,7 @@ describe('IslandStore', () => {
     expect((await admin(s, { op: 'restore' })).body).toEqual({ ok: false, error: 'bad_request' });
     expect((await admin(s, { op: 'restore', bookmark: 'bm-1' })).body).toMatchObject({ ok: true, restoring: 'bm-1', note: expect.stringContaining('by itself') });
     expect([calls.restoreBookmark, calls['ROOM.restoring']]).toEqual([[['bm-1']], [[]]]);
-    expect(JSON.parse(s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' })).body)).toMatchObject({ ok: false, error: 'unavailable' });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toMatchObject({ ok: false, error: 'unavailable' });
     expect(calls.abort).toBeUndefined();
     vi.advanceTimersByTime(200);
     expect(calls.abort).toEqual([['restoring a bookmark']]);
@@ -555,7 +577,7 @@ describe('IslandStore', () => {
     st.storage.onNextSessionRestoreBookmark = () => Promise.reject(new Error('no such bookmark'));
     const s = new IslandStore(st.state, envOf());
     expect((await admin(s, { op: 'restore', bookmark: 'bm-1' })).body).toEqual({ ok: false, error: 'unavailable', detail: 'Error: no such bookmark' });
-    expect(JSON.parse(s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' })).body)).toMatchObject({ ok: true, me: 'A' });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toMatchObject({ ok: true, me: 'A' });
     log.stats = () => Promise.reject(new TypeError('reset'));
     expect((await admin(s, { op: 'logstats' })).body).toMatchObject({ ok: false, error: 'unavailable' });
     await settle();

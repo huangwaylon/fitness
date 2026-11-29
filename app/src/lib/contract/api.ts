@@ -163,8 +163,9 @@ export type EventRow = [at: string, person: Who, id: string, type: EventType, da
 
 export interface SnapshotRows { metrics: MetricRow[]; events: EventRow[] }
 
-/** `forbidden`: what the key may never write (the guest's ingest, a buy, a からだ goal: contract/guest.ts; a locked profile; another's room look). @public (relay/src/store.ts) */
-export type ApiError = 'unauthorized' | 'forbidden' | 'bad_request' | 'too_large' | 'busy' | 'unavailable';
+/** `forbidden`: what the key may never write (the guest's ingest, a buy, a からだ goal: contract/guest.ts; a locked profile; another's room look).
+ *  `budget`: an optional read refused over the day's read budget (the money's history feed: relay/src/finance.ts). @public (relay/src/store.ts) */
+export type ApiError = 'unauthorized' | 'forbidden' | 'bad_request' | 'too_large' | 'busy' | 'unavailable' | 'budget';
 /** @public (relay/src/store.ts) */
 export type Fail = { ok: false; error: ApiError; detail?: string };
 

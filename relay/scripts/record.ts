@@ -94,12 +94,13 @@ async function dump(): Promise<Record<string, unknown>> {
     const rows = { metrics: [] as unknown[], events: [] as unknown[], uploads: [] as unknown[], held: [] as unknown[], share: [] as unknown[], share_visit: [] as unknown[], places: [] as unknown[] };
     // (the stored ledger, src/ledger.ts: whole on the first page)
     const ledger = { ledger: [] as unknown[], ledger_log: [] as unknown[], fin_log: [] as unknown[] };
-    let after: unknown, rev: unknown = null, pages = 0;
+    let after: unknown, rev: unknown = null, pages = 0, finHead: unknown = null;
     do {
-      const r = (await signed({ op: 'dump', limit: DUMP_PAGE, ...(after ? { after } : {}) })) as { ok: boolean; rev: string; next?: string; rows: typeof rows };
+      const r = (await signed({ op: 'dump', limit: DUMP_PAGE, ...(after ? { after } : {}) })) as { ok: boolean; rev: string; next?: string; rows: typeof rows; finHead?: unknown };
       if (!r.ok) throw new Error(`dump: ${JSON.stringify(r)}`);
       if (rev !== null && r.rev !== rev) break;
       rev = r.rev;
+      if (!after) finHead = r.finHead ?? null;
       for (const k of ['metrics', 'events', 'uploads', 'held', 'share', 'share_visit', 'places'] as const) rows[k].push(...(r.rows[k] ?? []));
       for (const k of ['ledger', 'ledger_log', 'fin_log'] as const) ledger[k].push(...((r.rows as Record<string, unknown[] | undefined>)[k] ?? []));
       after = r.next;
@@ -119,7 +120,7 @@ async function dump(): Promise<Record<string, unknown>> {
     }
     if (!after) {
       console.error(`dump: ${pages} pages, ${rows.metrics.length} metrics, ${rows.events.length} events, ${rows.uploads.length} uploads, ${rows.held.length} held, ${rows.share.length} links, ${rows.share_visit.length} visits, ${rows.places.length} places, ${img.length} pictures, rev ${String(rev)}`);
-      return { ok: true, rev, rows: { ...rows, img, ...ledger } };
+      return { ok: true, rev, ...(finHead ? { finHead } : {}), rows: { ...rows, img, ...ledger } };
     }
     console.error('dump: a new epoch under it, again');
   }
@@ -157,9 +158,10 @@ async function load(rows: { metrics?: unknown[][]; events?: unknown[][]; uploads
   // 行きたい場所's places (by id; the next tick syncs the list again); the shared money's log (by seq)
   for (const tab of ['share', 'share_visit', 'places', 'fin_log'] as const) {
     for (let i = 0; i < (rows[tab] ?? []).length; i += CHUNK) {
-      const r = (await signed({ op: 'load', rows: { [tab]: rows[tab]!.slice(i, i + CHUNK) } })) as { ok: boolean; share?: number; share_visit?: number; places?: number; fin_log?: number; skipped: number; counts: unknown };
+      const r = (await signed({ op: 'load', rows: { [tab]: rows[tab]!.slice(i, i + CHUNK) } })) as { ok: boolean; share?: number; share_visit?: number; places?: number; fin_log?: number; fin_clash?: number; skipped: number; counts: unknown };
       if (!r.ok) throw new Error(`load ${tab}: ${JSON.stringify(r)}`);
-      console.log(tab, JSON.stringify({ added: r[tab] ?? 0, skipped: r.skipped }));
+      // (a fin_log seq the record holds with other content: never written over, said here)
+      console.log(tab, JSON.stringify({ added: r[tab] ?? 0, skipped: r.skipped, ...(r.fin_clash ? { clash: r.fin_clash } : {}) }));
       last = r.counts;
     }
   }
@@ -266,9 +268,11 @@ async function finImport(file: string, dry: boolean): Promise<void> {
     return;
   }
   const sum = { added: 0, dup: 0, bad: 0 };
+  // (one run id for every chunk: each fin_log row's `g`, src/finance.ts importRows)
+  const run = `imp-${new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14)}`;
   let sent = 0;
   for (; sent < rows.length; sent += FIN_IMPORT_CHUNK) {
-    const r = (await signed({ op: 'fin_import', rows: rows.slice(sent, sent + FIN_IMPORT_CHUNK), ...(dry ? { dry: true } : {}) }).catch((e: Error) => {
+    const r = (await signed({ op: 'fin_import', run, rows: rows.slice(sent, sent + FIN_IMPORT_CHUNK), ...(dry ? { dry: true } : {}) }).catch((e: Error) => {
       if (!/^\/admin: 429 .*"budget"/.test(e.message)) throw e;
       return null;
     })) as ({ ok: boolean } & Partial<typeof sum>) | null;

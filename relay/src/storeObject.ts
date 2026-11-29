@@ -392,11 +392,17 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     return this.meter(this.core.imgGet(id));
   }
 
-  /** The same, with the request's meta for the log's `req` (reqMeta.ts; the Worker times it and sends it). */
-  apiMeta(text: string): { body: string; meta: ReqMeta } {
+  /** The same, with the request's meta for the log's `req` (reqMeta.ts; the Worker times it and sends it). A body that
+   *  may be the money's history (`finlog`, or any JSON escape) first asks the read budget (log.ts reads: in memory, no
+   *  SQL): its feed is optional, refused `budget` past the shed share (finance.ts history readsShed). */
+  apiMeta(text: string): { body: string; meta: ReqMeta } | Promise<{ body: string; meta: ReqMeta }> {
     const keys = { KEY_A: this.env.KEY_A, KEY_B: this.env.KEY_B, KEY_C: this.env.KEY_C };
     this.meter(null);
-    return apiWithMeta(this.core, text, (k) => roleOfKey(k, keys), this.rows);
+    const answer = (shed: boolean) => {
+      this.core.fin.readsShed = shed;
+      return apiWithMeta(this.core, text, (k) => roleOfKey(k, keys), this.rows);
+    };
+    return text.includes('finlog') || text.includes('\\u') ? this.budget().then((b) => answer(b.rshed !== false)) : answer(false);
   }
 
   /** A signed `/admin` body (storeRoute.ts): `{op, ...}` → its status and JSON reply; `via` the tool's label. */

@@ -98,12 +98,16 @@ describe('the dump', () => {
       await store.imgPut('A', await idOf(b), b);
     }
     now += H;
+    // (a money row and a check: the dump carries the log's digest head, record.ts too)
+    store.handle({ key: KEY_A, action: 'event', id: 'f1', type: 'fin_e', data: { id: 'e1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: '', cat: '' } }, 0);
+    const head = store.fin.check().head;
     // record.ts dump(): the pages put together, then the pictures' pages
     const rows = { metrics: [] as unknown[], events: [] as unknown[], uploads: [] as unknown[], held: [] as unknown[], share: [] as unknown[], share_visit: [] as unknown[], places: [] as unknown[], img: [] as unknown[], ledger: [] as unknown[], ledger_log: [] as unknown[], fin_log: [] as unknown[] };
-    let after: unknown, rev: unknown;
+    let after: unknown, rev: unknown, finHead: unknown = null;
     do {
-      const r = { rev: store.rev(), ...store.dumpPage({ limit: 7, ...(after ? { after } : {}) }) } as unknown as { rev: string; next?: string; rows: typeof rows };
+      const r = { rev: store.rev(), ...store.dumpPage({ limit: 7, ...(after ? { after } : {}) }) } as unknown as { rev: string; next?: string; rows: typeof rows; finHead?: unknown };
       rev = r.rev;
+      if (!after) finHead = r.finHead ?? null;
       for (const k of ['metrics', 'events', 'uploads', 'held', 'share', 'share_visit', 'places', 'ledger', 'ledger_log', 'fin_log'] as const) rows[k].push(...(r.rows[k] ?? []));
       after = r.next;
     } while (after);
@@ -113,7 +117,9 @@ describe('the dump', () => {
       after = r.next;
     } while (after);
     expect(rows.img).toHaveLength(25);
-    const tool = `${JSON.stringify({ ok: true, rev, rows })}\n`;
+    expect(finHead).toEqual({ seq: 1, h: head.h });
+    expect(head.h).toMatch(/^[0-9a-f]{8}$/);
+    const tool = `${JSON.stringify({ ok: true, rev, ...(finHead ? { finHead } : {}), rows })}\n`;
     const before = db.db.prepare('SELECT total_changes() AS n').get() as { n: number };
     for (const page of [1, 3, 2000]) expect([...store.dumpText(page)].join('')).toBe(tool);
     expect(tool).toContain('"uploads":[["');

@@ -66,7 +66,7 @@ import { StoreDump, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './
 /** A share's kind as the log names it. */
 const shareLogKind = (k: unknown): 'trip' | 'trips' | 'other' => (isShareKind(k) ? k : 'other');
 
-export { keepMetrics, METRICS_TOUCH, SCHEMA_V, type Sql } from './storeSchema.ts';
+export { FIN_LOG_TOUCH, keepMetrics, METRICS_TOUCH, SCHEMA_V, type Sql } from './storeSchema.ts';
 export { LATE_MARGIN_MS } from './storeRows.ts';
 
 export const RATE_PER_MINUTE = 120;
@@ -275,7 +275,7 @@ export class StoreCore {
       case 'uploads': return this.uploads(me);
       case 'whoami': return { ok: true, me, build: this.io.build ?? 'dev' };
       case 'paircode': return this.fin.mint(me as PersonId);
-      case 'finlog': return this.fin.history(body);
+      case 'finlog': return this.fin.history(me as PersonId, body);
       default: return fail('bad_request');
     }
   }
@@ -515,15 +515,17 @@ export class StoreCore {
    * group kept is each a duplicate; a buy of a piece the sender has already (their other phone got there first) is
    * refused `owned` alone and costs nothing, the rest kept; any other refusal (`wallet short`: their かいがら spent
    * meanwhile) or a write that throws rolls the lot back, that one answered as it was and the others `group`
-   * (`unavailable` for a throw: the phone sends them all again).
+   * (`unavailable` for a throw: the phone sends them all again). The money's ops of a group share one fin_log `g`: its
+   * first event's id (an id is taken once, so a group's never names another's), their rows contiguous in `seq`.
    */
   private group(me: Who, part: readonly unknown[]): (Reply & { at?: string })[] {
     const out: (Reply & { at?: string })[] = [];
+    const first = part[0], batch = isRec(first) && isId(first.id) ? first.id : null;
     let bad: { i: number; r: Reply } | null = null;
     try {
       this.io.tx(() => {
         for (const [i, e] of part.entries()) {
-          const r = isRec(e) ? this.keep(me, e, (fn) => fn()) : fail('bad_request');
+          const r = isRec(e) ? this.keep(me, e, (fn) => fn(), batch) : fail('bad_request');
           if (!r.ok && !(r.error === 'bad_request' && r.detail === 'owned')) {
             bad = { i, r };
             throw new GroupRefused();
@@ -543,7 +545,7 @@ export class StoreCore {
   }
 
   /** One event checked and kept (or acknowledged): the reply, with the stored row's `at` when one was written. */
-  private keep(me: Who, body: Rec, tx: <R>(fn: () => R) => R = (fn) => this.io.tx(fn)): Reply & { at?: string } {
+  private keep(me: Who, body: Rec, tx: <R>(fn: () => R) => R = (fn) => this.io.tx(fn), batch: string | null = null): Reply & { at?: string } {
     const id = body.id;
     if (!isId(id)) return fail('bad_request');
     // the import's ids are its own (finance.ts importRows: `fin-imp-<slot>`, idempotent by them): a phone's never squats one
@@ -699,7 +701,7 @@ export class StoreCore {
       const ledgers = type === 'tally' || type === 'tally_back' || type === 'farm' || isShopEvent(type) ? [me] : rewardTo;
       for (const who of ledgers) this.shop.ledgerReady(who);
       this.base.put(id, at, by, type, kept, slot, null);
-      if (isFinType(type)) this.fin.note(at, me, type, String(data.id), finWas, kept);
+      if (isFinType(type)) this.fin.note(at, me, type, String(data.id), finWas, kept, batch);
       if (farm) this.shop.farmNote(farm.f, at);
       if (type === 'tally' || type === 'tally_back' || type === 'farm' || type === 'sg_reward' || isShopEvent(type)) this.shop.ledgerNote(me, id, at, type, kept, was, rewardTo, farm);
       if (type === 'decor') this.books.decorNote(me, data, wasDecor);

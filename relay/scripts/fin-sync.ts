@@ -115,9 +115,11 @@ if (APPLY) {
   const probe = await signed({ op: 'fin_import', sync: true, dry: true, rows: [] });
   if (probe.sync !== true) throw new Error(`fin-sync: the relay has no sync yet (${JSON.stringify({ ok: probe.ok, error: probe.error })}): let CI deploy it first`);
   const sum = { added: 0, changed: 0, dup: 0, stale: 0, bad: 0 };
+  // (one run id for every chunk: each fin_log row's `g`, src/finance.ts syncRows)
+  const run = `sync-${new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14)}`;
   let sent = 0;
   for (; sent < sends.length; sent += CHUNK) {
-    const r = (await signed({ op: 'fin_import', sync: true, rows: sends.slice(sent, sent + CHUNK) }).catch((e: Error) => {
+    const r = (await signed({ op: 'fin_import', sync: true, run, rows: sends.slice(sent, sent + CHUNK) }).catch((e: Error) => {
       if (!/^\/admin: 429 .*"budget"/.test(e.message)) throw e;
       return null;
     })) as ({ ok: boolean } & Partial<typeof sum>) | null;

@@ -5,7 +5,7 @@ import { inbodyOf } from '../../app/src/lib/contract/bodyEst.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { IMG_TABLE } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
-import { FIN_TABLES } from './finance.ts';
+import { addFinLogG, FIN_TABLES } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
 import { SHARE_TABLES } from './share.ts';
 
@@ -21,11 +21,18 @@ export interface Sql {
  *  compacted, the user's standing rule); keepMetrics refuses it. test/metrics-kept.test.ts checks the source too. */
 export const METRICS_TOUCH = /\b(?:DELETE\s+FROM|DROP\s+TABLE(?:\s+IF\s+EXISTS)?|UPDATE(?:\s+OR\s+\w+)?|(?:INSERT\s+OR\s+)?REPLACE\s+INTO|ALTER\s+TABLE|TRUNCATE(?:\s+TABLE)?)\s+["`]?metrics\b/i;
 
-/** `sql` that throws on a METRICS_TOUCH statement (before it runs). */
+/** A statement that deletes, changes or drops a row of the money's history (`fin_log`: append-only, its rows never
+ *  rewritten, docs/finance.md; the nightly digest would call it a drift), or its table. A column added (`ALTER TABLE
+ *  fin_log ADD …`: no row rewritten) and `INSERT OR IGNORE` (the load) are not. keepMetrics refuses it too;
+ *  test/metrics-kept.test.ts checks the source. */
+export const FIN_LOG_TOUCH = /\b(?:DELETE\s+FROM|DROP\s+TABLE(?:\s+IF\s+EXISTS)?|UPDATE(?:\s+OR\s+\w+)?|(?:INSERT\s+OR\s+)?REPLACE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+["`]?fin_log\b|\bALTER\s+TABLE\s+["`]?fin_log\b["`]?\s+(?!\s*ADD\b)/i;
+
+/** `sql` that throws on a METRICS_TOUCH or FIN_LOG_TOUCH statement (before it runs). */
 export function keepMetrics(sql: Sql): Sql {
   return {
     exec: (q, ...b) => {
       if (METRICS_TOUCH.test(q)) throw new Error('metrics are never deleted or changed');
+      if (FIN_LOG_TOUCH.test(q)) throw new Error('fin_log is never deleted or changed');
       return sql.exec(q, ...b);
     }
   } as Sql;
@@ -129,6 +136,10 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   // and no index on `events` (its rows read by events_type_person and events_at)
   (sql) => {
     for (const q of FIN_TABLES) sql.exec(q);
-  }
+  },
+  // 15 (2026-11-29): the money's history grouped (finance.ts addFinLogG): fin_log's `g` (a desk batch's, an import's or
+  // a sync's run; a column added, no row rewritten) and a partial index on it (the rows with a `g` only: every row
+  // there is null, so building it writes nothing; then a row per batched op)
+  (sql) => addFinLogG(sql)
 ];
 export const SCHEMA_V = MIGRATIONS.length;

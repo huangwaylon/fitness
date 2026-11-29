@@ -92,7 +92,7 @@ const RELAY_EVENTS = {
   // category: the nightly check (n live entries, drift: the slots' balance or live count not the log's replay; error
   // when it drifts), the admin's import (rows added, duplicates, refused; dry: counted only; sync: the Sheet's, with rows
   // changed and stale), a pairing code minted or redeemed (why: the refusal's)
-  "fin.check": { src: 'r', f: { n: 'n', drift: 'b', logN: 'n', ms: 'n' } },
+  "fin.check": { src: 'r', f: { n: 'n', drift: 'b', logN: 'n', ms: 'n', slots: 'n', digest: 'b', head: 't' } },
   "fin.import": { src: 'r', f: { dry: 'b', sync: 'b', added: 'n', changed: 'n', stale: 'n', dup: 'n', bad: 'n', ms: 'n' } },
   "fin.pair": { src: 'r', f: { op: ['mint', 'redeem'], ok: 'b', why: ['code', 'busy', 'many'] } },
   // やること's reminders and the phones' subscriptions (relay/src/pusher.ts): a push's outcome, a subscription kept,
