@@ -2,7 +2,8 @@
   // お金の管理: the desk view of /money/ on a wide screen (docs/finance.md "The desktop"), members only, mouse and keyboard.
   // 記録: every entry in one table (EntryTable.svelte) with its filters in the URL, bulk changes previewed and sent as one
   // group (batches.ts), ⌘Z, a row's 履歴 (a recurring cost's and the config's too), 精算, export; 定期 (RecurPanel.svelte);
-  // 設定 (ConfigPanel.svelte); 変更履歴 (HistoryPanel.svelte, its own chunk: every change, by batch). The data:
+  // 取り込み (ImportPanel.svelte, its own chunk: a CSV / TSV staged, then sent as batches); 設定 (ConfigPanel.svelte);
+  // 変更履歴 (HistoryPanel.svelte, its own chunk: every change, by batch). The data:
   // deskStore.svelte.ts (the record's money rows, online). Keys: "/" the search, ⌘Z undo, Esc the selection, ⌘A all.
   // The key on a shared computer: このセッションだけ, or 忘れる. The guest is told 「メンバー専用」 (the relay refuses it too),
   // with a member's pairing code to sign this browser in as them.
@@ -44,7 +45,7 @@
   const first = viewFromParams(new URLSearchParams(location.search));
   let filter = $state<DeskFilter>(first.filter);
   let sort = $state<DeskSort>(first.sort);
-  let tab = $state<'rec' | 'recur' | 'cfg' | 'log'>(((t) => (t === 'recur' || t === 'cfg' || t === 'log' ? t : 'rec'))(new URLSearchParams(location.search).get('tab')));
+  let tab = $state<'rec' | 'recur' | 'imp' | 'cfg' | 'log'>(((t) => (t === 'recur' || t === 'imp' || t === 'cfg' || t === 'log' ? t : 'rec'))(new URLSearchParams(location.search).get('tab')));
   // (written once the typing pauses: deskParts debounced)
   const url = debounced((q) => q !== location.search.slice(1) && history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash}`));
   $effect(() => {
@@ -54,6 +55,10 @@
     url.set(p.toString());
   });
 
+  let importSeen = $state(false);
+  $effect(() => {
+    if (tab === 'imp') importSeen = true;
+  });
   const ledger = $derived(store.ledger);
   const entries = $derived(ledger.entries);
   const bal = $derived(runningBalances(entries));
@@ -282,6 +287,7 @@
       <nav class="tabs" aria-label="表示">
         <button type="button" aria-pressed={tab === 'rec'} onclick={() => (tab = 'rec')} data-tab="rec">記録</button>
         <button type="button" aria-pressed={tab === 'recur'} onclick={() => (tab = 'recur')} data-tab="recur">定期の支出</button>
+        <button type="button" aria-pressed={tab === 'imp'} onclick={() => (tab = 'imp')} data-tab="imp">取り込み</button>
         <button type="button" aria-pressed={tab === 'cfg'} onclick={() => (tab = 'cfg')} data-tab="cfg">設定</button>
         <button type="button" aria-pressed={tab === 'log'} onclick={() => (tab = 'log')} data-tab="log">変更履歴</button>
       </nav>
@@ -373,10 +379,18 @@
           onhistory={(t) => (drawer = { type: 'fin_t', id: t.id, title: t.desc })} />
       {:else if tab === 'cfg'}
         <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => (drawer = { type: 'fin_c', id: 'cfg', title: '設定' })} />
-      {:else}
+      {:else if tab === 'log'}
         <Lazy load={() => import('./HistoryPanel.svelte')}>{#snippet children(HistoryPanel)}
           <HistoryPanel {names} months={logMonths} {today} read={(f, after) => store.feed(f, after)} save={download} />
         {/snippet}</Lazy>
+      {/if}
+      <!-- (取り込み stays mounted once opened: a staged file survives a look at 記録 or 変更履歴) -->
+      {#if importSeen}
+        <div class="pane" style:display={tab === 'imp' ? null : 'none'}>
+          <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
+            <ImportPanel {ledger} {names} {me} {newId} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `取り込みルール（${rules.length}件）`)} />
+          {/snippet}</Lazy>
+        </div>
       {/if}
       {#if drawer}<HistoryDrawer target={drawer} {names} load={(type, id, after) => store.history(type, id, after)} onclose={() => (drawer = null)} />{/if}
     </div>
@@ -466,6 +480,7 @@
   .grp { display: inline-flex; gap: 4px; }
   .pct { width: 110px; }
   .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .loading { margin: 40px auto; }
   .status { display: flex; align-items: center; gap: 12px; flex: none; min-height: 34px; font-size: 13px; font-weight: 700; padding-bottom: 4px; }

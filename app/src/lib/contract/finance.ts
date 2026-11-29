@@ -176,7 +176,7 @@ export function finTemplateOf(d: Rec): FinTemplate | null {
 }
 
 /** An import rule from a config's list, its known keys only, each well-formed (texts already clean), or null. */
-export function finRuleOf(r: unknown): FinRule | null {
+function finRuleOf(r: unknown): FinRule | null {
   if (typeof r !== 'object' || r === null || Array.isArray(r)) return null;
   const o = r as Rec;
   if (!only(o, ['p', 'm', 'cat', 'payer', 'ps', 'min', 'max']) || !isClean(o.p, FIN_RULE_P, false) || !RULE_MODES.includes(o.m)) return null;

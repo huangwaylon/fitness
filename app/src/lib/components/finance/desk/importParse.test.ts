@@ -1,0 +1,148 @@
+// The desk's 取り込み, reading (importParse.ts, importFormats.ts, importRules.ts): bytes to text (UTF-8, Shift_JIS, or
+// refused), CSV and TSV cells, dates and yen as statements print them, the formats told apart, a generic table's
+// mapping guessed, each format's rows, the ids (the old bank script's UUID v5: the same row, the same id), the rules'
+// folding and order. Synthetic rows only: made-up shops and amounts.
+import { describe, expect, it } from 'vitest';
+import { decodeBytes, delimOf, parseTable, readDate, readYen } from './importParse.ts';
+import { detectFormat, guessMapping, mapKey, srcRows, uuid5 } from './importFormats.ts';
+import { loose, matchRule, ruleOutcome } from './importRules.ts';
+import type { FinRule } from '#lib/contract/finance.ts';
+
+const names = { A: 'ウェイ', B: 'うめ' };
+/** A line of the bank's export: date, shop, JPY, in, out, balance, note. */
+const bank = (d: string, shop: string, out: string | number, bal: string | number, note = '', inn: string | number = '') => [d, shop, 'JPY', String(inn), String(out), String(bal), note].join('\t');
+
+describe('bytes to text', () => {
+  it('UTF-8 (its BOM dropped), Shift_JIS converted, anything else refused with why', () => {
+    expect(decodeBytes(new TextEncoder().encode('﻿日付,メモ'))).toEqual({ text: '日付,メモ', enc: 'utf-8' });
+    // 「日付,ミドリ商店」 in Shift_JIS
+    const sjis = Uint8Array.from([0x93, 0xfa, 0x95, 0x74, 0x2c, 0x83, 0x7e, 0x83, 0x68, 0x83, 0x8a, 0x8f, 0xa4, 0x93, 0x58]);
+    expect(decodeBytes(sjis)).toEqual({ text: '日付,ミドリ商店', enc: 'shift_jis' });
+    const junk = decodeBytes(Uint8Array.from([0xff, 0xff, 0xfd, 0x80]));
+    expect('error' in junk && junk.error).toMatch(/UTF-8 か Shift_JIS/);
+  });
+});
+
+describe('cells', () => {
+  it('CSV: quotes, doubled quotes, commas and line breaks in a cell, CRLF, blank lines dropped', () => {
+    expect(parseTable('a,"b, c","say ""hi""",\r\n\r\n"two\nlines",x,,\n')).toEqual([['a', 'b, c', 'say "hi"', ''], ['two\nlines', 'x', '', '']]);
+  });
+  it('TSV, and the bank export with its tabs as four spaces (eight: an empty cell between)', () => {
+    expect(delimOf('a\tb\nc\td')).toBe('\t');
+    expect(parseTable('a\t"b\tc"\t\nd\te\tf')).toEqual([['a', 'b\tc', ''], ['d', 'e', 'f']]);
+    expect(delimOf('2026年9月1日    ミドリ商店    JPY        1500    98500')).toBe('spaces');
+    expect(parseTable('2026年9月1日    ミドリ商店    JPY        1500    98500')).toEqual([['2026年9月1日', 'ミドリ商店', 'JPY', '', '1500', '98500']]);
+  });
+  it('dates as written: ISO, slashes, dots, 年月日, compact, full-width, with a time; never off the calendar', () => {
+    for (const s of ['2026-09-01', '2026/9/1', '2026.09.01', '2026年9月1日', '20260901', '２０２６年９月１日', '2026-09-01 12:30', '2026-09-01T03:00:00Z'])
+      expect(readDate(s), s).toBe('2026-09-01');
+    for (const s of ['2026年9月31日', '2026-02-29', '9/1', 'soon', '']) expect(readDate(s), s).toBeNull();
+  });
+  it('yen as printed: ¥, 円, commas, full-width, the bank\'s zero decimals; negatives; a real fraction or junk refused', () => {
+    expect(readYen('1,200')).toEqual({ yen: 1200, neg: false });
+    expect(readYen('￥１，２００')).toEqual({ yen: 1200, neg: false });
+    expect(readYen('1200円')).toEqual({ yen: 1200, neg: false });
+    expect(readYen('1480.000000')).toEqual({ yen: 1480, neg: false });
+    for (const s of ['-500', '−500', '△500', '▲500', '(500)', '¥-500']) expect(readYen(s), s).toEqual({ yen: 500, neg: true });
+    expect(readYen('')).toBeNull();
+    expect(readYen('12.50')).toMatchObject({ error: expect.stringMatching(/端数/) });
+    expect(readYen('1,20')).toMatchObject({ error: expect.stringMatching(/読めません/) });
+    expect(readYen('USD 5')).toMatchObject({ error: expect.any(String) });
+  });
+});
+
+describe('formats', () => {
+  it('tells apart the export, the Sheet (with or without its header), a bank export, anything else', () => {
+    expect(detectFormat(parseTable('日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID'))).toBe('export');
+    expect(detectFormat(parseTable('date\tdescription\tamount\tcategory\tpayer_share\tdeleted_at\tid'))).toBe('sheets');
+    expect(detectFormat(parseTable('2026-09-01\tパン\t300\tFood\t0.8\t\tabc-1'))).toBe('sheets');
+    expect(detectFormat(parseTable(['取引明細', bank('2026年9月1日', 'ミドリ商店', 1500, 98500)].join('\n')))).toBe('bank');
+    expect(detectFormat(parseTable('取引日,摘要,お支払金額,お預り金額,残高\n2026/09/01,ミドリ商店,1500,,98500'))).toBe('generic');
+  });
+
+  it('a generic table\'s mapping from its names (出金 before 金額, 入金 apart); none named: date, memo, amount', () => {
+    const t = parseTable('取引日,摘要,お支払金額,お預り金額,残高');
+    expect(guessMapping(t)).toEqual({ header: true, map: { d: 0, desc: 1, amt: 2, credit: 3, bal: 4, cat: -1, payer: -1, ps: -1, id: -1 } });
+    expect(guessMapping(parseTable('2026/09/01,パン,300'))).toMatchObject({ header: false, map: { d: 0, desc: 1, amt: 2 } });
+    expect(mapKey(t)).toBe(['取引日', '摘要', 'お支払金額', 'お預り金額', '残高'].join('\u001f'));
+  });
+
+  it('the bank export (the old script\'s parse_line): debits, a credit, JPY only, the bank\'s decimals, a fraction refused, the note', () => {
+    const t = parseTable([
+      '入出金明細', bank('2026年9月1日', 'Visa デビット 1234 5678 ミドリ商店', 1500, 98500), bank('2026年9月2日', 'サクラ食堂', '1400.000000', 97100, '昼'),
+      bank('2026年9月3日', '給与', '', 297100, '', 200000), ['2026年9月4日', 'Example Mart', 'USD', '', '12', '100'].join('\t'), bank('2026年9月5日', 'カフェ', '480.5', 96000)
+    ].join('\n'));
+    const { rows, other } = srcRows('bank', t, { names });
+    expect(other).toBe(1);
+    expect(rows.map((r) => [r.n, r.d, r.desc, r.amt, r.credit, r.bad.length])).toEqual([
+      [2, '2026-09-01', 'ミドリ商店', 1500, false, 0], [3, '2026-09-02', 'サクラ食堂 · 昼', 1400, false, 0], [4, '2026-09-03', '給与', 200000, true, 0],
+      [5, '2026-09-04', 'Example Mart', 12, false, 1], [6, '2026-09-05', 'カフェ', null, false, 1]
+    ]);
+    expect(rows[3].bad[0]).toMatch(/USD は円ではありません/);
+    expect(rows[4].bad[0]).toMatch(/端数/);
+    expect(rows[1].text).toBe('サクラ食堂 昼');
+  });
+
+  it('ids: the old script\'s UUID v5 of date|description|debit|balance|n, the same on every read; repeats counted', () => {
+    // (Python: uuid.uuid5(uuid.UUID('6ba7b810-9dad-11d1-80b4-00c04fd430c8'), 'python.org'), the RFC's namespace example)
+    expect(uuid5('python.org', '6ba7b810-9dad-11d1-80b4-00c04fd430c8')).toBe('886313e1-3b8a-5372-9b90-0c9aee199e5d');
+    const text = [bank('2026年9月1日', 'ミドリ商店', 300, 1000), bank('2026年9月1日', 'ミドリ商店', 300, 1000), bank('2026年9月1日', 'ミドリ商店', 300, 700)].join('\n');
+    const ids = srcRows('bank', parseTable(text), { names }).rows.map((r) => r.id);
+    expect(ids[0]).toBe(uuid5('2026-09-01|ミドリ商店|300|1000|1'));
+    expect(ids[1]).toBe(uuid5('2026-09-01|ミドリ商店|300|1000|2'));
+    expect(new Set(ids).size).toBe(3);
+    expect(srcRows('bank', parseTable(text), { names }).rows.map((r) => r.id)).toEqual(ids);
+  });
+
+  it('the export round trip: the payer by name, A\'s percent as the payer\'s share, 精算, 削除, the id', () => {
+    const t = parseTable([
+      '﻿日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID', '2026-09-01,パン,Food,うめ,30,70,300,支出,,0,e-1',
+      '2026-09-02,精算,,ウェイ,0,100,5000,精算,,0,e-2', '2026-09-03,"a, b",Food,ウェイ,50,50,"1,000",支出,削除,0,e-3'
+    ].join('\r\n').replace(/^﻿/, ''));
+    const { rows } = srcRows('export', t, { names });
+    expect(rows.map((r) => [r.n, r.payer, r.ps, r.k, r.del, r.id, r.amt, r.desc])).toEqual([
+      [2, 'B', 7000, 'x', false, 'e-1', 300, 'パン'], [3, 'A', 0, 's', false, 'e-2', 5000, '精算'], [4, 'A', 5000, 'x', true, 'e-3', 1000, 'a, b']
+    ]);
+  });
+
+  it('the Sheet: an expenses tab (share as a fraction, blank even, deleted_at), the settlements tab (its payer column)', () => {
+    const exp = parseTable('date,description,amount,category,payer_share,deleted_at,id\n2026-09-01,パン,300,Food,0.8,,s-1\n2026-09-02,米,2000,Food,,,s-2\n2026-09-03,x,10,Food,1,2026-09-04T00:00:00Z,s-3');
+    expect(srcRows('sheets', exp, { names }).rows.map((r) => [r.ps, r.del, r.id, r.payer])).toEqual([[8000, false, 's-1', null], [5000, false, 's-2', null], [10000, true, 's-3', null]]);
+    const set = parseTable('date,description,amount,payer,deleted_at,id\n2026-09-05,精算,4000,p2,,t-1');
+    expect(srcRows('sheets', set, { names }).rows[0]).toMatchObject({ k: 's', ps: 0, payer: 'B', cat: '', amt: 4000 });
+  });
+
+  it('a generic table by its mapping: money out and money in apart, a negative amount money in, full-width', () => {
+    const t = parseTable('取引日,摘要,お支払金額,お預り金額,残高\n2026/09/01,ミドリ商店,"1,500",,98500\n2026/09/02,返金,,500,99000\n２０２６/９/３,パン,-300,,98700');
+    const { map, header } = guessMapping(t);
+    const { rows } = srcRows('generic', t, { names, map, header });
+    expect(rows.map((r) => [r.n, r.d, r.amt, r.credit, r.bad])).toEqual([[2, '2026-09-01', 1500, false, []], [3, '2026-09-02', 500, true, []], [4, '2026-09-03', 300, true, []]]);
+  });
+});
+
+describe('rules', () => {
+  const R = (p: string, m: FinRule['m'], o: Partial<FinRule> = {}): FinRule => ({ p, m, ...o });
+  it('fold: width, case, hiragana and small kana, dashes kept apart from nothing, spaces and dots gone', () => {
+    expect(loose('ﾐﾄﾞﾘ ｼｮｳﾃﾝ')).toBe(loose('みどり　しょうてん'));
+    expect(loose('example mart')).toBe('EXAMPLEMART');
+    expect(loose('オーケー')).not.toBe(loose('オケ'));
+    expect(loose('ｷｯﾃ')).toBe(loose('キツテ'));
+  });
+  it('first match wins, a range narrows a rule, an amount unread meets no range', () => {
+    const rules = [R('ミドリ', 'own', { min: 10_000 }), R('ミドリ', 'share', { cat: 'Food' }), R('ATM', 'skip')];
+    expect(matchRule(rules, 'ﾐﾄﾞﾘ商店', 500)).toBe(1);
+    expect(matchRule(rules, 'みどり商店', 12_000)).toBe(0);
+    expect(matchRule(rules, 'ミドリ商店', null)).toBe(1);
+    expect(matchRule(rules, '引出 atm', 1)).toBe(2);
+    expect(matchRule(rules, 'サクラ食堂', 1)).toBe(-1);
+  });
+  it('what a rule makes: own 100 %, shared at its share or the default, settle 0, skip; none: shared 未分類', () => {
+    const share = (p: 'A' | 'B') => (p === 'A' ? 8000 : 5000);
+    expect(ruleOutcome(R('x', 'own', { cat: 'Food' }), 'A', share)).toEqual({ kind: 'x', payer: 'A', ps: 10000, cat: 'Food' });
+    expect(ruleOutcome(R('x', 'share', { payer: 'B' }), 'A', share)).toEqual({ kind: 'x', payer: 'B', ps: 5000, cat: '' });
+    expect(ruleOutcome(R('x', 'share', { ps: 6000 }), 'A', share)).toMatchObject({ ps: 6000 });
+    expect(ruleOutcome(R('x', 'settle'), 'A', share)).toMatchObject({ kind: 's', ps: 0, cat: '' });
+    expect(ruleOutcome(R('x', 'skip'), 'A', share).kind).toBe('skip');
+    expect(ruleOutcome(undefined, 'A', share)).toEqual({ kind: 'x', payer: 'A', ps: 8000, cat: '' });
+  });
+});

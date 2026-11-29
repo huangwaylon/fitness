@@ -97,6 +97,8 @@ export function changeOf(r: LogRow): Change | null {
 /** A ⌘Z's batch id (desk/DeskApp undo: newId('dku')); the Sheet's sync run's (relay fin_import `run`: `sync-…`). */
 const UNDO_ID = /^dku/;
 const SYNC_ID = /^sync-/;
+/** The desk's 取り込み's batch ids (desk/importStage.ts importBatches: newId('dki')). */
+const IMPORT_ID = /^dki/;
 
 /** Changes (newest first) grouped: the consecutive ones of one batch (`g`) one group; a change of none its own. */
 export function groupsOf(changes: readonly Change[]): Group[] {
@@ -111,7 +113,7 @@ export function groupsOf(changes: readonly Change[]): Group[] {
     out.push({ key: `k${c.seq}`, g: c.g, who: c.who, at: c.at, kind: 'single', rows: [c], net: c.net });
   }
   for (const grp of out) {
-    grp.kind = !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : grp.who === 'imp' ? (SYNC_ID.test(grp.g) ? 'sync' : 'import') : grp.rows.length > 1 ? 'bulk' : 'single';
+    grp.kind = !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : IMPORT_ID.test(grp.g) ? 'import' : grp.who === 'imp' ? (SYNC_ID.test(grp.g) ? 'sync' : 'import') : grp.rows.length > 1 ? 'bulk' : 'single';
   }
   return out;
 }
@@ -149,7 +151,7 @@ export function changeLine(c: Change, names: Names): string {
   return [subject, KIND_WORD[c.kind], parts.join('、')].filter(Boolean).join(' ');
 }
 
-/** A group's 何を: 一括変更 n件, 元に戻す (its line when one), Sheetから同期 n件, 取り込み n件 (the admin's import), or the
+/** A group's 何を: 一括変更 n件, 元に戻す (its line when one), Sheetから同期 n件, 取り込み n件 (the desk's or the admin's import), or the
  *  one change's line. */
 export function groupLine(grp: Group, names: Names): string {
   const n = grp.rows.length;

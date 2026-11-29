@@ -78,6 +78,9 @@ describe('batches', () => {
     expect([sync[0].kind, groupLine(sync[0], names), whoName(sync[0].who, names)]).toEqual(['sync', 'Sheetから同期 2件', '同期']);
     const imp = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'imp-2026', who: 'imp' }))]);
     expect([imp[0].kind, groupLine(imp[0], names)]).toEqual(['import', '取り込み 1件']);
+    // the desk's 取り込み: a member's batch `dki…` (its first event id the group), 取り込み n件 by that member
+    const desk = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiX-0', who: 'B' })), ch(row(null, e({ id: 'b' }), { g: 'dkiX-0', who: 'B' }))]);
+    expect([desk[0].kind, groupLine(desk[0], names), whoName(desk[0].who, names)]).toEqual(['import', '取り込み 2件', 'うめ']);
     // (a desk's one-cell edit is a batch of one: its line)
     expect(groupsOf([ch(row(e(), e({ amt: 1 }), { g: 'dke1', who: 'A' }))])[0].kind).toBe('single');
   });
