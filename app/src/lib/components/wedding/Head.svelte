@@ -94,4 +94,20 @@
     font: 600 var(--fs-s)/1 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 3px 9px; border-radius: 999px;
     background: color-mix(in srgb, var(--bg) 94%, transparent); color: var(--text-soft);
   }
+
+  /* a short screen (375 × 667; design.md "Small screens": compact): a lower photo, the type and the ring smaller and
+     tighter, so the tilted names plate clears the countdown above and the day below, and the ring the plate */
+  @media (max-height: 700px) {
+    .band { height: 152px; }
+    img { object-position: 50% 30%; }
+    .in { bottom: 9px; gap: 10px; }
+    .who { gap: 6px; }
+    .n { font-size: 36px; }
+    .names { padding: 4px 11px; font-size: var(--fs-s); transform: rotate(-2deg); }
+    .ring { width: 84px; height: 84px; }
+    .ring svg { inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+    .posy { scale: .8; margin: -7px 0 -4px; }
+    .pct { font-size: 17px; }
+    .prep { gap: 4px; }
+  }
 </style>

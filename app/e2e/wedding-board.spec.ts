@@ -102,6 +102,56 @@ test('finished rows: hidden under すべて, shown on asking; who finished one i
   await shot(page, 'e2e-plan');
 });
 
+// The board's tasks are 「準備」: やること is only the shared list's name (docs/design.md "One spelling a term").
+test('the board calls its tasks 準備, never やること: ＋, show/hide finished, the form\'s titles and 削除, 設定\'s deleted list', async ({ page, browserName }) => {
+  await board(page);
+  const tap = (l: Locator) => (browserName === 'webkit' ? l.tap() : l.click());
+  await expect(root(page).locator('[data-wed-add]')).toHaveAccessibleName('準備を追加');
+  await expect(sheet(page).locator('[data-wed-showdone]')).toContainText('完了した準備を表示');
+  await tap(sheet(page).locator('[data-wed-showdone]'));
+  await expect(sheet(page).locator('[data-wed-showdone]')).toHaveText('完了した準備を隠す');
+  await expect(root(page)).not.toContainText('やること');
+  await tap(root(page).locator('[data-wed-add]'));
+  await expect(form(page).locator('.navbar')).toContainText('新しい準備');
+  await form(page).locator('.navbar .close').click();
+  await expect(form(page)).toHaveCount(0);
+  await open(page, 'wdemo02');
+  await tap(card(page, 'wdemo02').locator('[data-wed-edit]'));
+  await expect(form(page).locator('.navbar')).toContainText('準備を編集');
+  await expect(form(page).locator('[data-wed-remove]')).toHaveText('この準備を削除');
+  await expect(form(page)).not.toContainText('やること');
+  await form(page).locator('.navbar .close').click();
+  await expect(form(page)).toHaveCount(0);
+  await tap(root(page).locator('[data-wed-tab="settings"]'));
+  await expect(sheet(page).getByRole('heading', { name: '削除した準備' })).toBeVisible();
+  await expect(root(page)).not.toContainText('やること');
+});
+
+// 375 × 667 (compact): the banner lower, its type and ring smaller, nothing in it overlapping (the tilted names plate
+// sat on the countdown's foot and the day's line); 393 × 852 unchanged (184 px).
+for (const vp of [{ width: 393, height: 852, band: 184 }, { width: 375, height: 667, band: 152 }]) {
+  test(`the banner at ${vp.width} × ${vp.height}: ${vp.band} px tall, countdown, names, day and ring apart, all inside it`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await board(page);
+    const top = sheet(page).locator('[data-wed-top]');
+    const boxes = await top.evaluate((el) => {
+      const r = (s: string) => { const b = (s ? el.querySelector(s)! : el).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+      return { band: r(''), days: r('.days'), names: r('[data-wed-names]'), when: r('.when'), prep: r('.prep') };
+    });
+    expect(Math.round(boxes.band.b - boxes.band.t)).toBe(vp.band);
+    const parts = { days: boxes.days, names: boxes.names, when: boxes.when, prep: boxes.prep };
+    for (const [k, b] of Object.entries(parts)) {
+      expect(b.l >= boxes.band.l && b.r <= boxes.band.r && b.t >= boxes.band.t && b.b <= boxes.band.b, `${k} inside the banner`).toBe(true);
+    }
+    const ks = Object.keys(parts) as (keyof typeof parts)[];
+    for (let i = 0; i < ks.length; i++) for (const k of ks.slice(i + 1)) {
+      const a = parts[ks[i]], b = parts[k];
+      expect(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, `${ks[i]} and ${k} apart`).toBe(true);
+    }
+    await shot(page, `e2e-banner-${vp.height}`);
+  });
+}
+
 test('a slice: 期限切れ only, its heading counting its rows; the chips stay pinned as the plan scrolls', async ({ page }) => {
   // (659 px tall: the demo's eight rows scroll past the banner)
   await page.setViewportSize({ width: 393, height: 659 });

@@ -31,6 +31,22 @@ test('the room bare: the buttons and the hint hidden, a drag still turns the cam
   for (const c of chrome) await expect(c).toBeVisible();
   // the pair's hits are 44 × 44 (design.md: controls ≥ 44px; they were 44 × 40)
   for (const b of await page.locator('[data-room-bare], [data-face-cam]').all()) expect((await b.boundingBox())!.height).toBe(44);
+  // their 30 px disc reads over any room: an opaque cream face (≥ 3:1 on a dark scene) in a rim ≥ 3:1 on a white one,
+  // the glyph ≥ 4.5:1 on the face (off it was #A88B68 on 82 % cream, ~3:1)
+  const disc = await page.locator('[data-face-cam]').evaluate((el) => {
+    const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const rgba = (s: string) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+    const lum = (c: number[]) => { const [r, g, b] = c.slice(0, 3).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    const before = getComputedStyle(el, '::before');
+    const face = rgba(before.backgroundColor), rim = rgba(before.boxShadow.match(/rgba?\([^)]*\)/)![0]), glyph = rgba(getComputedStyle(el).color);
+    return { faceAlpha: face[3], rimAlpha: rim[3], onDark: ratio(face, [0, 0, 0]), onLight: ratio(rim, [255, 255, 255]), glyph: ratio(glyph, face) };
+  });
+  expect(disc.faceAlpha).toBe(255);
+  expect(disc.rimAlpha).toBe(255);
+  expect(disc.onDark).toBeGreaterThanOrEqual(3);
+  expect(disc.onLight).toBeGreaterThanOrEqual(3);
+  expect(disc.glyph).toBeGreaterThanOrEqual(4.5);
   await tap(page, browserName, page.locator('[data-room-bare]'));
   await expect(page.locator('main[data-bare]')).toBeVisible();
   for (const c of chrome) await expect(c).toBeHidden();
