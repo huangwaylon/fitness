@@ -240,6 +240,22 @@ describe('お金の管理 (desk): 履歴 and 忘れる', () => {
     expect(await s.history('fin_e', 'a')).toBeNull();
   });
 
+  it('変更履歴: every row newest first, a full page, the record’s filters; a refusal said as the record said it (budget)', async () => {
+    const rows = [[3, '2026-11-02T00:00:00Z', 'B', 'fin_e', 'a', '{"id":"a","amt":1}', '{"id":"a","amt":2}', 'dkb1']];
+    h.relay = (c) => (c.action === 'finlog' ? { ok: true, rows, next: 3 } : c.action === 'snapshot' ? snap([]) : undefined);
+    const s = await signedIn();
+    await s.load();
+    expect(await s.feed({ who: 'B', type: 'fin_e' })).toEqual({ rows, next: 3 });
+    expect(h.calls.at(-1)).toMatchObject({ action: 'finlog', body: { who: 'B', type: 'fin_e', desc: true, limit: 100 }, key: 'KA' });
+    expect(h.calls.at(-1)!.body).not.toHaveProperty('id');
+    await s.feed({}, 3);
+    expect(h.calls.at(-1)!.body).toEqual({ desc: true, limit: 100, after: 3 });
+    h.relay = () => ({ ok: false, error: 'unavailable', detail: 'HTTP 429' });
+    expect(await s.feed({})).toEqual({ error: 'budget' });
+    h.relay = () => ({ ok: false, error: 'offline' });
+    expect(await s.feed({})).toEqual({ error: 'offline' });
+  });
+
   it('忘れる: the key and who it is gone from both storages, the money off the page', async () => {
     relay(() => [row(e('a'))], () => ({ ok: false, error: 'offline' }));
     const local = kv({ [LIVE.key]: 'KA', [LIVE.me]: '"A"' }), session = kv();

@@ -2,8 +2,8 @@
   // Add or edit one entry (EntryFormSheet.jsx), its fields by how often they're touched: 金額 → メモ (the config's
   // presets as toggles) → カテゴリー (a select, the stored one always offered) → 支払った人 (🐼 / 🐻 and the name) →
   // 日付 → 分担. A settlement (from the import: nothing here makes one) keeps 金額, 支払った人 (and what it records) and
-  // 日付. Only a refused amount is said, at its field, from the value refused (it clears as it's edited). The footer:
-  // its trash (an edit's: the confirmation, which hands back what was typed), キャンセル, then 追加 / 保存.
+  // 日付; an edit's small 履歴 last (the entry's history). Only a refused amount is said, at its field, from the value
+  // refused (it clears as it's edited). The footer: its trash (an edit's: the confirmation, which hands back what was typed), キャンセル, then 追加 / 保存.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor } from '#lib/finance/split.ts';
@@ -28,9 +28,11 @@
     people: People;
     onsave: (e: FinEntry) => void;
     ondelete: (e: FinEntry, typed: Draft) => void;
+    /** An edit's 履歴 (HistorySheet of this entry; hands back what was typed, as a delete's キャンセル does). */
+    onhistory?: ((e: FinEntry, typed: Draft) => void) | null;
     onclose: () => void;
   }
-  let { draft, base, id, editing, config, people, onsave, ondelete, onclose }: Props = $props();
+  let { draft, base, id, editing, config, people, onsave, ondelete, onhistory = null, onclose }: Props = $props();
 
   // (the form's own copy: what's typed; `draft` is only where it starts)
   let d = $state<Draft>(untrack(() => ({ ...draft })));
@@ -117,6 +119,11 @@
 
     {#if !settlement}
       <SplitField {split} {people} payer={d.payer} {configured} amountYen={yen} onset={(s) => (d.held = s)} />
+    {/if}
+
+    {#if editing && onhistory}
+      <div class="frow form-history"><button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-haspopup="dialog" data-fin-entry-history data-sfx="open"
+        onclick={() => onhistory?.(editing, $state.snapshot(d))}>{t('fin.hist.link')}</button></div>
     {/if}
   </form>
 </FinSheet>

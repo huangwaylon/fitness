@@ -21,8 +21,10 @@
     month: string;
     onsave: (t: FinTemplate, before: FinTemplate | null) => void;
     onrecord: (e: FinEntry) => void;
+    /** A cost's 履歴 (the desk's drawer). */
+    onhistory: (t: FinTemplate) => void;
   }
-  let { templates, all, config, names, month, onsave, onrecord }: Props = $props();
+  let { templates, all, config, names, month, onsave, onrecord, onhistory }: Props = $props();
 
   const months = $derived(monthsEnding(month, 12));
   const grid = $derived(recurGrid(templates, all, months));
@@ -103,6 +105,7 @@
     <label><span>開始</span><input class="input" bind:value={f.from} placeholder="2026-01" data-r-from /></label>
     <label><span>終了（空欄で続く）</span><input class="input" bind:value={f.to} placeholder="YYYY-MM" data-r-to /></label>
     <div class="acts wide">
+      {#if editing}{@const t = editing}<button type="button" class="hist" onclick={() => onhistory(t)} data-r-history>履歴</button>{/if}
       {#if editing && !editing.to}<button type="button" onclick={() => (f.to = month)}>この支出を停止</button>{/if}
       <button type="submit" class="primary" disabled={!ok} data-r-save>保存</button>
     </div>
@@ -150,6 +153,7 @@
   .months legend { font-size: 13px; font-weight: 700; margin-bottom: 4px; padding: 0; }
   .recur .m { padding: 4px 10px; }
   .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  .acts .hist { margin-right: auto; }
   .recur .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .gt { display: grid; gap: 2px; margin-top: 10px; overflow-x: auto; }
   .gr { display: grid; grid-template-columns: 180px repeat(var(--n), minmax(76px, 1fr)); gap: 2px; align-items: center; }

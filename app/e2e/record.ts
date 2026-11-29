@@ -106,6 +106,10 @@ export function newRecord() {
       const group = `e2eg${++events}`;
       return store.handle({ key: KEY_OF[who], action: 'events', events: list.map((e, i) => ({ id: `${group}-${i}`, group, ...e })) }, 100);
     },
+    /** The Sheet's sync run (scripts/fin-sync.ts `--apply`: the admin's `fin_import {sync: true}`): the record's reply. */
+    finSync(rows: { type: string; data: Record<string, unknown>; base: string | null }[]) {
+      return store.fin.importRows({ sync: true, rows });
+    },
     /** A Shortcut's health body to the record as `who`'s (relay/src/parse.ts): the record's reply. */
     ingest(who: 'A' | 'B', body: Record<string, unknown>) {
       return store.handle({ key: KEY_OF[who], action: 'ingest', ...body }, 100);

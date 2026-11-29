@@ -4,7 +4,8 @@
   // balance band (sticky: the all-time balance, ↻, ⚙, the island's ✕), 支出を追加, the offline notice, ‹ the month ›,
   // the month's summary, its entries (定期の支出 first, then by day) and its deleted ones. Every sheet is one value
   // (`overlay`), so exactly one is up: the entry form, a delete's confirmation (handing back what a form had typed on
-  // キャンセル), 設定 (ホームに追加 in it), 定期の支出 and a cost's form. Each sheet is a chunk of its own (the form's
+  // キャンセル), 設定 (ホームに追加 in it), 変更履歴 (設定's, or an entry's from its form: ✕ goes back there), 定期の支出
+  // and a cost's form. Each sheet is a chunk of its own (the form's
   // fetched a moment after the mount; the /money app's worker precaches them, scripts/headers.ts).
   import Phrases from '../ui/Phrases.svelte';
   import './fin-palette.css';
@@ -24,6 +25,7 @@
   import FinIcon from './FinIcon.svelte';
   import { finAccent } from './accent.svelte.ts';
   import { deleteTemplate, newEntryId, newTemplateId, removeEntry, restoreEntry, saveEntry, saveTemplate, type MoneySource } from './source.ts';
+  import type { HistoryTarget } from './history.ts';
   import { draftOf, draftOfRecurring, newDraft, newTemplate, peopleOf, titleOf, tplDraftOf, type Draft, type TplDraft } from './view.ts';
 
   let { src, onclose = null, onunpair = null }: { src: MoneySource; onclose?: (() => void) | null; onunpair?: (() => void) | null } = $props();
@@ -33,6 +35,8 @@
   type Overlay =
     | EntryOverlay
     | { kind: 'settings' }
+    /** 変更履歴 (`target`: one entry's, from its form; `back`: where ✕ returns) */
+    | { kind: 'history'; target: HistoryTarget | null; back: Overlay | null }
     | { kind: 'recurring' }
     | TplOverlay
     | { kind: 'confirm'; title: string; body: string; verb: string; onyes: () => void; onno: () => void };
@@ -141,12 +145,19 @@
     <Lazy load={loadForm}>{#snippet children(EntryForm)}
       <EntryForm draft={o.draft} base={o.base} id={o.id} editing={o.editing} config={ledger.config} {people} onclose={close}
         onsave={(e) => (saveEntry(src, e, !!o.editing), close())}
-        ondelete={(e, typed) => confirmEntry(e, { ...o, draft: typed, base: o.base ?? o.draft })} />
+        ondelete={(e, typed) => confirmEntry(e, { ...o, draft: typed, base: o.base ?? o.draft })}
+        onhistory={(e, typed) => (overlay = { kind: 'history', target: { type: 'fin_e', id: e.id, title: titleOf(e, t) }, back: { ...o, draft: typed, base: o.base ?? o.draft } })} />
     {/snippet}</Lazy>
   {:else if overlay?.kind === 'settings'}
     <Lazy load={() => import('./SettingsSheet.svelte')}>{#snippet children(SettingsSheet)}
       <SettingsSheet config={ledger.config} {people} templateCount={ledger.templates.length} onrecurring={toRecurring}
+        onhistory={() => (overlay = { kind: 'history', target: null, back: { kind: 'settings' } })}
         onunpair={onunpair ? confirmUnpair : null} onclose={close} />
+    {/snippet}</Lazy>
+  {:else if overlay?.kind === 'history'}
+    {@const o = overlay}
+    <Lazy load={() => import('./HistorySheet.svelte')}>{#snippet children(HistorySheet)}
+      <HistorySheet names={src.names} offline={src.offline} target={o.target} onclose={() => (overlay = o.back)} />
     {/snippet}</Lazy>
   {:else if overlay?.kind === 'recurring'}
     <Lazy load={() => import('./RecurringSheet.svelte')}>{#snippet children(RecurringSheet)}

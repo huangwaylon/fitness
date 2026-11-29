@@ -1,97 +1,87 @@
 <script lang="ts">
-  // A row's 履歴 (DeskApp.svelte): the record's fin_log for the entry, newest first: who, when (Tokyo), and each field
-  // before → after, a page at a time (もっと見る for older). A drawer at the right; Esc or ✕ closes it.
-  import type { FinEntry } from '#lib/contract/finance.ts';
-  import { localDateAt, clockAt } from '#lib/contract/tokyo.ts';
+  // A row's 履歴 (DeskApp.svelte): the record's fin_log for one entry, recurring cost or the config, newest first: who,
+  // when (Tokyo), 作成 or a ⌘Z's 元に戻す, and each field before → after in the desk's words
+  // (../history.ts; a no-op row never shown), a page at a time (もっと見る for older). A drawer at the right; Esc or ✕
+  // closes it.
+  import type { FinType } from '#lib/contract/finSlot.ts';
   import type { PersonId } from '#lib/types.ts';
-  import type { LogRow } from './deskStore.svelte.ts';
-  import { diffFields } from './deskParts.ts';
-  import { fieldLabel, fieldValue } from './labels.ts';
+  import { changeOf, fieldDiffs, groupsOf, whenText, whoName, type Change, type HistoryTarget, type LogRow } from '../history.ts';
   import NavButton from '../../ui/NavButton.svelte';
 
   interface Props {
-    entry: FinEntry;
+    target: HistoryTarget;
     names: Record<PersonId, string>;
-    /** A page of the row's history (`after`: past a reply's `next`); null when the read failed. */
-    load: (id: string, after?: number) => Promise<{ rows: LogRow[]; next?: number } | null>;
+    /** A page of the slot's history (`after`: past a reply's `next`); null when the read failed. */
+    load: (type: FinType, id: string, after?: number) => Promise<{ rows: LogRow[]; next?: number } | null>;
     onclose: () => void;
   }
-  let { entry, names, load, onclose }: Props = $props();
+  let { target, names, load, onclose }: Props = $props();
 
   let rows = $state.raw<LogRow[] | null>(null);
   let failed = $state(false);
   /** The cursor past the rows shown (none: all shown). */
   let next = $state<number | undefined>(undefined);
   let more = $state<'idle' | 'busy' | 'failed'>('idle');
+  const key = $derived(`${target.type}|${target.id}`);
   $effect(() => {
-    const id = entry.id;
+    const k = key, { type, id } = target;
     rows = null;
     failed = false;
     next = undefined;
     more = 'idle';
-    void load(id).then((r) => {
-      if (id !== entry.id) return;
+    void load(type, id).then((r) => {
+      if (k !== key) return;
       if (r) ((rows = r.rows), (next = r.next));
       else failed = true;
     });
   });
   /** もっと見る: the next page appended. */
   async function loadMore(): Promise<void> {
-    const id = entry.id, after = next;
+    const k = key, after = next;
     if (after === undefined || more === 'busy') return;
     more = 'busy';
-    const r = await load(id, after);
-    if (id !== entry.id) return;
+    const r = await load(target.type, target.id, after);
+    if (k !== key) return;
     if (!r) return void (more = 'failed');
     rows = [...(rows ?? []), ...r.rows];
     next = r.next;
     more = 'idle';
   }
-
-  const parse = (s: string | null): Record<string, unknown> | null => {
-    if (s === null) return null;
-    try {
-      return JSON.parse(s) as Record<string, unknown>;
-    } catch {
-      return null;
-    }
-  };
-  const whoName = (w: string): string => (w === 'A' || w === 'B' ? names[w] : w === 'imp' ? '取り込み' : w);
-  const when = (at: string): string => {
-    const ms = Date.parse(at);
-    return `${localDateAt(ms).replace(/-/g, '/')} ${clockAt(ms)}`;
-  };
+  // (a ⌘Z's rows read 元に戻す: their batch's kind)
+  const changes = $derived.by(() => {
+    const cs = (rows ?? []).map(changeOf).filter((c): c is Change => !!c);
+    const undo = new Set(groupsOf(cs).filter((g) => g.kind === 'undo').flatMap((g) => g.rows.map((c) => c.seq)));
+    return cs.map((c) => ({ c, undo: undo.has(c.seq) }));
+  });
+  
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), onclose())} />
 
-<aside class="drawer" aria-label="履歴" data-desk-drawer={entry.id}>
+<aside class="drawer" aria-label="履歴" data-desk-drawer={target.id} data-desk-drawer-type={target.type}>
   <header>
-    <h2>履歴 <small>{entry.d} {entry.desc || '（メモなし）'}</small></h2>
+    <h2>履歴 <small>{target.title}</small></h2>
     <NavButton kind="close" onclick={onclose} data-desk-drawer-close />
   </header>
   {#if failed}
     <p class="soft">履歴を読み込めませんでした</p>
   {:else if !rows}
     <p class="soft">…</p>
-  {:else if !rows.length}
+  {:else if !changes.length && next === undefined}
     <p class="soft">まだ履歴がありません</p>
   {:else}
     <ol class="log">
-      {#each rows as [seq, at, who, , , before, after] (seq)}
-        {@const b = parse(before)}
-        {@const a = parse(after)}
-        <li data-log-seq={seq}>
-          <div class="meta"><strong class="who who-{who}">{whoName(who)}</strong><span class="soft">{when(at)}</span>{#if !b}<span class="tag">作成</span>{/if}</div>
-          {#if a}
-            <ul class="chg">
-              {#each diffFields(b, a) as [k, x, y] (k)}
-                <li data-log-field={k}><span class="k">{fieldLabel(k)}</span> {#if b}<span class="was">{fieldValue(k, x, names)}</span> → {/if}<span class="now">{fieldValue(k, y, names)}</span></li>
-              {:else}
-                <li class="soft">変更なし</li>
-              {/each}
-            </ul>
-          {/if}
+      {#each changes as { c, undo } (c.seq)}
+        <li data-log-seq={c.seq} data-log-kind={undo ? 'undo' : c.kind}>
+          <div class="meta">
+            <strong class="who who-{c.who}">{whoName(c.who, names)}</strong><span class="soft">{whenText(c.at, true)}</span>
+            {#if undo}<span class="tag">元に戻す</span>{:else if c.kind === 'add'}<span class="tag">作成</span>{/if}
+          </div>
+          <ul class="chg">
+            {#each fieldDiffs(c, names) as f (f.k)}
+              <li data-log-field={f.k}><span class="k">{f.label}</span> {#if f.was !== null}<span class="was">{f.was}</span> → {/if}<span class="now">{f.now}</span></li>
+            {/each}
+          </ul>
         </li>
       {/each}
     </ol>

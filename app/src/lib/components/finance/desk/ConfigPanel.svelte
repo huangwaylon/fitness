@@ -15,8 +15,10 @@
     config: FinConfig;
     names: Record<PersonId, string>;
     onsave: (c: FinConfig) => void;
+    /** The config's 履歴 (the desk's drawer). */
+    onhistory: () => void;
   }
-  let { config, names, onsave }: Props = $props();
+  let { config, names, onsave, onhistory }: Props = $props();
 
   let cats = $state<string[]>([]);
   let notes = $state<string[]>([]);
@@ -104,6 +106,7 @@
 
   <footer>
     <p class="soft">変更はこれからの記録だけに使われます。過去の記録のカテゴリーや分担は変わりません。</p>
+    <button type="button" onclick={onhistory} data-cfg-history>履歴</button>
     <button type="button" disabled={!dirty} onclick={reset}>元に戻す</button>
     <button type="button" class="primary" disabled={!ok || !dirty} onclick={save} data-cfg-save>保存</button>
   </footer>

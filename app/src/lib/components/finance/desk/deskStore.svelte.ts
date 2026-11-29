@@ -8,12 +8,11 @@ import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, relayUrl, type ApiError } from '#lib/sync/transport.ts';
 import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
+import { LOG_LIMIT, logError, type LogPage, type LogRow } from '../history.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
 import { deskKey, forgetDevice, keepForSession, keepPaired, pairPlace, replaceAsk, sessionOnly } from './deskParts.ts';
 
 type Data = Record<string, unknown>;
-/** A `finlog` row: [seq, at, who, type, id, before, after] (before/after JSON). */
-export type LogRow = [number, string, string, string, string, string | null, string];
 
 /** A snapshot page's rows at most (the record's own cap is higher; a year's money is ~2k rows). */
 const PAGE = 2000;
@@ -192,6 +191,15 @@ export class DeskStore {
     if (!key) return null;
     const r = await post<{ rows: LogRow[]; next?: number }>('finlog', { id, type, desc: true, limit: LOG_PAGE, ...(after !== undefined ? { after } : {}) }, { key });
     return r.ok ? { rows: r.rows, ...(r.next !== undefined ? { next: r.next } : {}) } : null;
+  }
+
+  /** A page of the whole history (変更履歴), newest first, past `after`; `who` / `type` the record's filters. The
+   *  record's refusal comes back as it said it (`budget`: the account's reads are tight). */
+  async feed(f: { who?: 'A' | 'B' | 'imp'; type?: FinType }, after?: number): Promise<LogPage | { error: string }> {
+    const key = this.key();
+    if (!key) return { error: 'unauthorized' };
+    const r = await post<LogPage>('finlog', { ...f, desc: true, limit: LOG_LIMIT, ...(after !== undefined ? { after } : {}) }, { key });
+    return r.ok ? { rows: r.rows, ...(r.next !== undefined ? { next: r.next } : {}) } : { error: logError(r) };
   }
 
   /** A pairing code (from a member's phone) redeemed for this device; `session`: kept for this tab only (nothing in

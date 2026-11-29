@@ -155,5 +155,17 @@
   "fin.toast.failed": "保存できませんでした。",
   "fin.err.name": "「家賃」のように名前を入力してください。",
   "fin.err.tplAmount": "金額は円単位の整数、または変動する場合は空にしてください。",
-  "fin.err.day": "毎月の日付は 1〜31で指定してください。"
+  "fin.err.day": "毎月の日付は 1〜31で指定してください。",
+  "fin.set.history": "変更履歴",
+  "fin.set.historyHint": "だれが・いつ・何を変えたか。",
+  "fin.set.historyOpen": "変更履歴を見る",
+  "fin.hist.title": "変更履歴",
+  "fin.hist.entryTitle": "履歴: {name}",
+  "fin.hist.link": "履歴",
+  "fin.hist.offline": "変更履歴はオンラインのときに見られます。",
+  "fin.hist.budget": "今は読み込めません。少し待ってからもう一度お試しください。",
+  "fin.hist.failed": "読み込めませんでした。",
+  "fin.hist.empty": "まだ変更はありません。",
+  "fin.hist.loading": "読み込み中…",
+  "fin.hist.more": "もっと見る"
 }

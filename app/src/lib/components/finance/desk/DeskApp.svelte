@@ -1,7 +1,8 @@
 <script lang="ts">
   // お金の管理: the desk view of /money/ on a wide screen (docs/finance.md "The desktop"), members only, mouse and keyboard.
   // 記録: every entry in one table (EntryTable.svelte) with its filters in the URL, bulk changes previewed and sent as one
-  // group (batches.ts), ⌘Z, a row's 履歴, 精算, export; 定期 (RecurPanel.svelte); 設定 (ConfigPanel.svelte). The data:
+  // group (batches.ts), ⌘Z, a row's 履歴 (a recurring cost's and the config's too), 精算, export; 定期 (RecurPanel.svelte);
+  // 設定 (ConfigPanel.svelte); 変更履歴 (HistoryPanel.svelte, its own chunk: every change, by batch). The data:
   // deskStore.svelte.ts (the record's money rows, online). Keys: "/" the search, ⌘Z undo, Esc the selection, ⌘A all.
   // The key on a shared computer: このセッションだけ, or 忘れる. The guest is told 「メンバー専用」 (the relay refuses it too),
   // with a member's pairing code to sign this browser in as them.
@@ -16,7 +17,7 @@
   import { PEOPLE } from '#lib/config/rules.ts';
   import { liveBadge } from '../../editor/liveBadge.ts';
   import { DeskStore, newId } from './deskStore.svelte.ts';
-  import { debounced } from './deskParts.ts';
+  import { debounced, monthsEnding } from './deskParts.ts';
   import { NO_FILTER, runningBalances, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
   import { cellEdit, editBatch, planBulk, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
   import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
@@ -24,6 +25,8 @@
   import EntryTable, { type Col } from './EntryTable.svelte';
   import BulkPreview from './BulkPreview.svelte';
   import HistoryDrawer from './HistoryDrawer.svelte';
+  import type { HistoryTarget } from '../history.ts';
+  import Lazy from '../../ui/Lazy.svelte';
   import EntryDialog from './EntryDialog.svelte';
   import RecurPanel from './RecurPanel.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
@@ -41,7 +44,7 @@
   const first = viewFromParams(new URLSearchParams(location.search));
   let filter = $state<DeskFilter>(first.filter);
   let sort = $state<DeskSort>(first.sort);
-  let tab = $state<'rec' | 'recur' | 'cfg'>(((t) => (t === 'recur' || t === 'cfg' ? t : 'rec'))(new URLSearchParams(location.search).get('tab')));
+  let tab = $state<'rec' | 'recur' | 'cfg' | 'log'>(((t) => (t === 'recur' || t === 'cfg' || t === 'log' ? t : 'rec'))(new URLSearchParams(location.search).get('tab')));
   // (written once the typing pauses: deskParts debounced)
   const url = debounced((q) => q !== location.search.slice(1) && history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash}`));
   $effect(() => {
@@ -125,7 +128,10 @@
   }
 
   // ---- 履歴, the dialogs ----
-  let drawer = $state<FinEntry | null>(null);
+  let drawer = $state<HistoryTarget | null>(null);
+  const entryHistory = (e: FinEntry) => (drawer = { type: 'fin_e', id: e.id, title: `${e.d} ${e.desc || '（メモなし）'}` });
+  /** 変更履歴's months: this one and the 23 before. */
+  const logMonths = monthsEnding(month, 24).reverse();
   let adding = $state<'x' | 's' | null>(null);
   const settle = $derived(balance.debtor ? { payer: balance.debtor, amt: balance.amt } : null);
   function saveNew(e: Omit<FinEntry, 'id'>): void {
@@ -276,6 +282,7 @@
         <button type="button" aria-pressed={tab === 'rec'} onclick={() => (tab = 'rec')} data-tab="rec">記録</button>
         <button type="button" aria-pressed={tab === 'recur'} onclick={() => (tab = 'recur')} data-tab="recur">定期の支出</button>
         <button type="button" aria-pressed={tab === 'cfg'} onclick={() => (tab = 'cfg')} data-tab="cfg">設定</button>
+        <button type="button" aria-pressed={tab === 'log'} onclick={() => (tab = 'log')} data-tab="log">変更履歴</button>
       </nav>
       <p class="balance" aria-live="polite" data-desk-balance={balance.net}><span class="soft">残高</span> <strong>{balanceLine(balance.net, names)}</strong></p>
       <div class="acts">
@@ -301,70 +308,77 @@
       </div>
     </header>
 
-    {#if tab === 'rec'}
-      <div class="filters" role="search" data-desk-filters>
-        <label>期間
-          <select bind:value={filter.from} data-f="from"><option value={null}>はじめから</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
-          〜
-          <select bind:value={filter.to} data-f="to"><option value={null}>今まで</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
-        </label>
-        <label>支払った人
-          <select bind:value={filter.payer} data-f="payer"><option value={null}>全員</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
-        </label>
-        <label>カテゴリー
-          <select bind:value={filter.cat} data-f="cat"><option value={null}>すべて</option><option value="">未分類</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
-        </label>
-        <label>種別
-          <select bind:value={filter.kind} data-f="kind"><option value={null}>すべて</option><option value="x">支出</option><option value="s">精算</option></select>
-        </label>
-        <label class="q"><span class="vh">検索</span>
-          <input type="search" bind:this={search} bind:value={filter.q} placeholder="検索（/）" data-f="q"
-            onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
-        </label>
-        <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> 削除も表示</label>
-        {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>条件をクリア</button>{/if}
-      </div>
-
-      {#if selected.size}
-        <div class="bulk" data-desk-bulk={selected.size}>
-          <strong>{selected.size}件を選択</strong>
-          <span class="grp">
-            <select bind:value={bulkCat} aria-label="カテゴリーを変更" data-bulk-cat>
-              <option value="">カテゴリー…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
-            </select>
-            <button type="button" disabled={!bulkCat} onclick={() => preview({ kind: 'cat', cat: bulkCat })} data-bulk-cat-go>変更</button>
-          </span>
-          <span class="grp">
-            <select bind:value={bulkPayer} aria-label="支払った人を変更" data-bulk-payer>
-              <option value="">支払った人…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
-            </select>
-            <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && preview({ kind: 'payer', payer: bulkPayer })} data-bulk-payer-go>変更</button>
-          </span>
-          <span class="grp">
-            <input class="pct" inputmode="numeric" bind:value={bulkShare} placeholder="{names.A}の分 %" aria-label="分担（{names.A}の分 %）" data-bulk-share />
-            <button type="button" disabled={parsePercent(bulkShare) === null} onclick={() => preview({ kind: 'share', aBp: parsePercent(bulkShare)! * 100 })} data-bulk-share-go>分担を変更</button>
-          </span>
-          <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>削除</button>
-          {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>復元</button>{/if}
-          <button type="button" class="link" onclick={() => (selected = new Set())}>選択解除</button>
+    <div class="body">
+      {#if tab === 'rec'}
+        <div class="filters" role="search" data-desk-filters>
+          <label>期間
+            <select bind:value={filter.from} data-f="from"><option value={null}>はじめから</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+            〜
+            <select bind:value={filter.to} data-f="to"><option value={null}>今まで</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+          </label>
+          <label>支払った人
+            <select bind:value={filter.payer} data-f="payer"><option value={null}>全員</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
+          </label>
+          <label>カテゴリー
+            <select bind:value={filter.cat} data-f="cat"><option value={null}>すべて</option><option value="">未分類</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
+          </label>
+          <label>種別
+            <select bind:value={filter.kind} data-f="kind"><option value={null}>すべて</option><option value="x">支出</option><option value="s">精算</option></select>
+          </label>
+          <label class="q"><span class="vh">検索</span>
+            <input type="search" bind:this={search} bind:value={filter.q} placeholder="検索（/）" data-f="q"
+              onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
+          </label>
+          <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> 削除も表示</label>
+          {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>条件をクリア</button>{/if}
         </div>
-      {/if}
 
-      <main class="main">
-        {#if store.status === 'loading'}
-          <p class="soft loading">…</p>
-        {:else}
-          <EntryTable {rows} {bal} {totals} {names} {cats} {sort} {selected} {pending}
-            onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
-            onselect={(s) => (selected = s)} {onedit} onhistory={(e) => (drawer = e)} />
+        {#if selected.size}
+          <div class="bulk" data-desk-bulk={selected.size}>
+            <strong>{selected.size}件を選択</strong>
+            <span class="grp">
+              <select bind:value={bulkCat} aria-label="カテゴリーを変更" data-bulk-cat>
+                <option value="">カテゴリー…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
+              </select>
+              <button type="button" disabled={!bulkCat} onclick={() => preview({ kind: 'cat', cat: bulkCat })} data-bulk-cat-go>変更</button>
+            </span>
+            <span class="grp">
+              <select bind:value={bulkPayer} aria-label="支払った人を変更" data-bulk-payer>
+                <option value="">支払った人…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
+              </select>
+              <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && preview({ kind: 'payer', payer: bulkPayer })} data-bulk-payer-go>変更</button>
+            </span>
+            <span class="grp">
+              <input class="pct" inputmode="numeric" bind:value={bulkShare} placeholder="{names.A}の分 %" aria-label="分担（{names.A}の分 %）" data-bulk-share />
+              <button type="button" disabled={parsePercent(bulkShare) === null} onclick={() => preview({ kind: 'share', aBp: parsePercent(bulkShare)! * 100 })} data-bulk-share-go>分担を変更</button>
+            </span>
+            <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>削除</button>
+            {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>復元</button>{/if}
+            <button type="button" class="link" onclick={() => (selected = new Set())}>選択解除</button>
+          </div>
         {/if}
-        {#if drawer}<HistoryDrawer entry={drawer} {names} load={(id, after) => store.history('fin_e', id, after)} onclose={() => (drawer = null)} />{/if}
-      </main>
-    {:else if tab === 'recur'}
-      <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} onsave={saveTemplate} onrecord={recordInstance} />
-    {:else}
-      <ConfigPanel config={ledger.config} {names} onsave={saveConfig} />
-    {/if}
+
+        <main class="main">
+          {#if store.status === 'loading'}
+            <p class="soft loading">…</p>
+          {:else}
+            <EntryTable {rows} {bal} {totals} {names} {cats} {sort} {selected} {pending}
+              onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
+              onselect={(s) => (selected = s)} {onedit} onhistory={entryHistory} />
+          {/if}
+        </main>
+      {:else if tab === 'recur'}
+        <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} onsave={saveTemplate} onrecord={recordInstance}
+          onhistory={(t) => (drawer = { type: 'fin_t', id: t.id, title: t.desc })} />
+      {:else if tab === 'cfg'}
+        <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => (drawer = { type: 'fin_c', id: 'cfg', title: '設定' })} />
+      {:else}
+        <Lazy load={() => import('./HistoryPanel.svelte')}>{#snippet children(HistoryPanel)}
+          <HistoryPanel {names} months={logMonths} {today} read={(f, after) => store.feed(f, after)} save={download} />
+        {/snippet}</Lazy>
+      {/if}
+      {#if drawer}<HistoryDrawer target={drawer} {names} load={(type, id, after) => store.history(type, id, after)} onclose={() => (drawer = null)} />{/if}
+    </div>
 
     <footer class="status">
       <span class="live {badge.state}" data-desk-badge={badge.state}>{badge.text}</span>
@@ -450,6 +464,7 @@
   }
   .grp { display: inline-flex; gap: 4px; }
   .pct { width: 110px; }
+  .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
   .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .loading { margin: 40px auto; }
   .status { display: flex; align-items: center; gap: 12px; flex: none; min-height: 34px; font-size: 13px; font-weight: 700; padding-bottom: 4px; }

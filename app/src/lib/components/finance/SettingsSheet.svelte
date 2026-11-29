@@ -1,6 +1,6 @@
 <script lang="ts">
   // 設定 (SettingsSheet.jsx): アクセントカラー (its five swatches, this phone's only: accent.svelte.ts), 定期の支出 (its
-  // count: the recurring page), the config read-only (categories, each person's default split, the note presets: edited
+  // count: the recurring page), 変更履歴 (HistorySheet: ours, not the old app's), the config read-only (categories, each person's default split, the note presets: edited
   // on the desk's 設定), ホームに追加 (お金 as its own home-screen app: the three Safari steps, the link, a one-time code:
   // the relay's `paircode`, 8 letters, 5 minutes, once, this member's), and in the /money app この端末を外す last. Its
   // footer: 閉じる. The old app's identity, language, Sheet link and compaction have no place here (the key says who, the
@@ -21,11 +21,13 @@
     people: People;
     templateCount: number;
     onrecurring: () => void;
+    /** 変更履歴 (HistorySheet). */
+    onhistory: () => void;
     /** The /money app's この端末を外す. */
     onunpair?: (() => void) | null;
     onclose: () => void;
   }
-  let { config, people, templateCount, onrecurring, onunpair = null, onclose }: Props = $props();
+  let { config, people, templateCount, onrecurring, onhistory, onunpair = null, onclose }: Props = $props();
 
   let code = $state<{ code: string; exp: number } | null>(null);
   let busy = $state(false);
@@ -90,6 +92,14 @@
         <button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-haspopup="dialog" data-fin-open-recurring data-sfx="open" onclick={onrecurring}>
           {templateCount ? t('fin.set.recurringCount', { count: templateCount }) : t('fin.set.recurringEmpty')}
         </button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">{t('fin.set.history')}</span>
+      <p class="field__hint"><Phrases text={t('fin.set.historyHint')} /></p>
+      <div class="frow">
+        <button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-haspopup="dialog" data-fin-open-history data-sfx="open" onclick={onhistory}>{t('fin.set.historyOpen')}</button>
       </div>
     </div>
 

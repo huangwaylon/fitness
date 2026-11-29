@@ -155,5 +155,17 @@
   "fin.toast.failed": "Could not save that.",
   "fin.err.name": "Enter a name, like Rent.",
   "fin.err.tplAmount": "Enter whole yen, or leave it empty if it varies.",
-  "fin.err.day": "Pick a day from 1 to 31."
+  "fin.err.day": "Pick a day from 1 to 31.",
+  "fin.set.history": "Change history",
+  "fin.set.historyHint": "Who changed what, and when.",
+  "fin.set.historyOpen": "View change history",
+  "fin.hist.title": "Change history",
+  "fin.hist.entryTitle": "History: {name}",
+  "fin.hist.link": "History",
+  "fin.hist.offline": "The change history is available when online.",
+  "fin.hist.budget": "Can’t load right now. Please wait a little and try again.",
+  "fin.hist.failed": "Couldn’t load.",
+  "fin.hist.empty": "No changes yet.",
+  "fin.hist.loading": "Loading…",
+  "fin.hist.more": "Show more"
 }
