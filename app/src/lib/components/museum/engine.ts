@@ -19,7 +19,7 @@ import { DPR_MOVING, endRenderer, makeRenderer, watchContext } from '../world3d/
 import { FPS } from '#lib/store/frameRate.ts';
 import { pacer } from '../world3d/pace.ts';
 import { HOME_MS, PITCH_MAX, PITCH_MIN, along, atAim, orbitAt, roomScreen, roomView, type Insets } from '../rooms/view.ts';
-import { blinkTimer, entryHold, fpvOf, frameLog, onShown } from '../rooms/roomCore.ts';
+import { blinkTimer, entryHold, fpvOf, frameLog, gpuMem, hopNow, onShown } from '../rooms/roomCore.ts';
 import { firstPerson as createFirstPerson } from '../rooms/firstPerson.ts';
 import { ENTRANCE, HALL_H, ROOMS, WING_H, boundsOf, roomHeld, roomIdAt, roomOf, wingOfRoom, type Pt, type RoomId } from './plan.ts';
 import { LOOK, PORTAL } from './look.ts';
@@ -437,8 +437,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     hop(who) {
       const w = villagers.get(who);
       if (!w) return;
-      w.hop = now();
-      w.v3?.act('hop');
+      hopNow(w);
       invalidate();
     },
     face(who, toward) {
@@ -565,7 +564,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     kit: kit.kit,
     screensCut: () => cutaway.screens().map((sc) => (cutaway.stateOf(sc).fade < 0.5 ? '1' : '0')).join(''),
     stats: () => ({ frames: log.frames, draws, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), cost: [...log.cost], queued: pace.asked(), ambient: ambientOn, loading: kit.pending(), warming: warmup.warming(),
-      mem: [renderer.info.memory.geometries, renderer.info.memory.textures, renderer.info.programs?.length ?? 0] }),
+      mem: gpuMem(renderer) }),
     ready: log.ready,
     dispose() {
       blink.clear();

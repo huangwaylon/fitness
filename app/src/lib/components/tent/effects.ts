@@ -12,7 +12,7 @@ import { createStandFx, type ActOn, type StandOn } from './standFx.ts';
 import type { OnPiece, Uses } from './uses.ts';
 import type { Once } from '../villager3d/poses-stand.ts';
 import { loopNow } from '../villager3d/loopClock.ts';
-import { seedOf } from './walkers.ts';
+import { seedOf } from '../rooms/roomCore.ts';
 import { now, type Ctx } from './ctx.ts';
 import type { Pieces } from './pieces.ts';
 import type { Who } from './types.ts';

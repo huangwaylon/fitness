@@ -20,7 +20,7 @@ import { endRenderer, makeRenderer } from '../world3d/stage.ts';
 import { freeModel } from '../world3d/modelCache.ts';
 import { roomScreen } from '../rooms/view.ts';
 import { gazeOf } from '../rooms/lookAt.ts';
-import { fpvOf } from '../rooms/roomCore.ts';
+import { fpvOf, gpuMem } from '../rooms/roomCore.ts';
 import { firstPerson as createFirstPerson } from '../rooms/firstPerson.ts';
 import { furniture } from './models.ts';
 import { WALL_H, midX, midZ, now, type Ctx } from './ctx.ts';
@@ -164,7 +164,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
     stats: () => {
       const s = loop.stats();
       return { frames: s.frames, shadows: s.shadows, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), cost: s.cost, queued: s.queued,
-        mem: [renderer.info.memory.geometries, renderer.info.memory.textures, renderer.info.programs?.length ?? 0], models: furniture.stats(), lamps: lighting.lamps(), lampsWanted: lighting.lampsWanted(), moving: pieces.animated().size,
+        mem: gpuMem(renderer), models: furniture.stats(), lamps: lighting.lamps(), lampsWanted: lighting.lampsWanted(), moving: pieces.animated().size,
         gap: s.gap };
     },
     drawMs: loop.drawMs,

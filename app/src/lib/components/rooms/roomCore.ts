@@ -1,11 +1,15 @@
 // What the room engines (tent/engine.ts: the tent, the homes, the shop; museum/engine.ts) run alike: the entry hold,
 // the frames' count and cost, the still faces' blink timer, the warm-up's timer (paused while the page is hidden), and
-// a 3D villager's pose step and head. Each engine keeps what's its own: what it warms, when a face is due, the walkers.
-import { Vector3 } from 'three';
+// a 3D villager's pose step and head; of the walkers, their models' scale, seed and arrival, a walk's and a hop's step,
+// the blob shadow, a render's load. Each engine keeps what's its own: what it warms, when a face is due, the rest of
+// its walkers (the tent's cards, seats, plays; the museum's rooms).
+import { Mesh, TextureLoader, Vector3, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from 'three';
+import { quiet } from '#lib/quiet.ts';
+import { turn } from '#lib/math.ts';
 import type { Villager3D } from '../villager3d/villager3d.ts';
 import { headLook } from './lookAt.ts';
 import { EYE_MARGIN, clampEye, headAnchor, type FirstPerson, type Rect } from './firstPerson.ts';
-import { COST_FRAMES, ENTRY_HOLD_MS, type Insets, type Walk } from './view.ts';
+import { COST_FRAMES, ENTRY_HOLD_MS, VILLAGER_H, along, type Insets, type Walk } from './view.ts';
 import type { Pt } from '#lib/contract/live-protocol.ts';
 import type { Who } from '#lib/types.ts';
 
@@ -162,6 +166,66 @@ export function stride(w: Stepped): number {
   w.was = [w.pos[0], w.pos[1]];
   return moved;
 }
+
+/** The villagers' models are in the island's units (80 u tall): the rooms' are VILLAGER_H. */
+export const V3_SCALE = VILLAGER_H / 80;
+
+/** Its 3D model's seed (poses.ts: its loops' phase; tent/standFx.ts times a use's fx off it): staggered, a person's by
+ *  their letter, a place's own characters (`n:<id>`) each by their name. */
+export const seedOf = (who: string) => (who.length > 1 ? [...who].reduce((a, c) => a + c.charCodeAt(0), 0) * 0.37 : who.charCodeAt(0) * 0.7);
+
+/** A walker's 3D model (`p`: its look's create) put on it once in (tracked: the first frame's `hold`), over the one it
+ *  had, scaled to the room and lit by `lift()` then; never if `stale()` by then (gone, another look, the room left: the
+ *  model disposed). `onIn` places it (`had`: it had a model before: swapped in place). A failed load: no model. */
+export function modelIn(hold: ReturnType<typeof entryHold>, p: Promise<Villager3D> | null | undefined, w: { v3: Villager3D | null }, stale: () => boolean, lift: () => number, onIn: (v: Villager3D, had: boolean) => void): void {
+  if (p) void hold.track(p).then((v) => {
+    if (stale()) return v.dispose();
+    const had = !!w.v3;
+    w.v3?.dispose();
+    w.v3 = v;
+    v.group.scale.setScalar(V3_SCALE);
+    v.lift(lift());
+    onIn(v, had);
+  }, () => {});
+}
+
+/** A walk's frame at `t`: the walker where its walk has it, turned toward its leg (`dt` ms since the last), its walk
+ *  dropped once over. Where `along` put it (its leg's way: `d`). */
+export function walkStep(w: Stepped & { yaw: number }, t: number, dt: number): ReturnType<typeof along> {
+  const a = along(w.path!, t);
+  w.pos = a.p;
+  if (Math.hypot(a.d[0], a.d[1]) > 0.01) w.yaw = turn(w.yaw, Math.atan2(a.d[0], a.d[1]), dt, 14);
+  if (a.done) w.path = null;
+  return a;
+}
+
+/** A hop (a tap on a villager): its start, and its model's own hop. */
+export function hopNow(w: { hop: number; v3: Villager3D | null }): void {
+  w.hop = now();
+  w.v3?.act('hop');
+}
+/** Whether a hop started at `w.hop` still wants a model's frames at `t` (over: cleared). */
+export function hopping(w: { hop: number }, t: number): boolean {
+  if (w.hop && t - w.hop < 1400) return true;
+  w.hop = 0;
+  return false;
+}
+
+/** A walker's soft round shadow on the floor (`geo` a disc, `mat` its soft map), drawn over the floor's decals. */
+export function blobShadow<G extends BufferGeometry, M extends Material>(geo: G, mat: M): Mesh<G, M> {
+  const m = new Mesh(geo, mat);
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 2;
+  return m;
+}
+
+const loader = new TextureLoader();
+/** A picture as a texture (a villager's render, a wallpaper), or null once it fails, counted as `swallow:<tag>` (the
+ *  engine's own: tex.tent, museum.card). Never rejects. */
+export const loadTexture = (url: string, tag: string): Promise<Texture | null> => quiet(loader.loadAsync(url), tag, null);
+
+/** The renderer's GPU memory now (the e2e's stats): geometries, textures, programs. */
+export const gpuMem = (r: WebGLRenderer): [number, number, number] => [r.info.memory.geometries, r.info.memory.textures, r.info.programs?.length ?? 0];
 
 /** A 3D villager's state (a change: posed till it settles). */
 export function stateTo(v: Villager3D, w: Stepped, state: Parameters<Villager3D['set']>[0]): void {

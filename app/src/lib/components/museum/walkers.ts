@@ -1,20 +1,18 @@
 // The villagers in the museum: NH's own 3D models (villager3d/), walking as in the rooms (rooms/roomCore.ts), or a
 // villager with no model its render standing as a card, facing the camera; each its blob shadow, its seat, its hop.
 // And the first person's eye: my villager's (its model's eyes), kept off the walls and what stands on the floors.
-import { CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, type Vector3 } from 'three';
-import { swallowed } from '#lib/quiet.ts';
+import { CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Vector3 } from 'three';
 import { turn, wrapAngle } from '#lib/math.ts';
 import type { Villager3D } from '../villager3d/villager3d.ts';
 import type { Anchor } from '../villager3d/seats3d.ts';
-import { VILLAGER_H, along, walkOf, type Walk } from '../rooms/view.ts';
-import { eyeFollow, modelHead, poseStep, stateTo, stride, type entryHold } from '../rooms/roomCore.ts';
+import { VILLAGER_H, walkOf, type Walk } from '../rooms/view.ts';
+import { V3_SCALE, blobShadow, eyeFollow, hopping, loadTexture, modelHead, modelIn, poseStep, seedOf, stateTo, stride, walkStep, type entryHold } from '../rooms/roomCore.ts';
 import { softDisc } from '../world3d/cards.ts';
 import { decal } from './geometry.ts';
 import { ENTRANCE, OPENINGS, ROOMS, type Pt, type Rect } from './plan.ts';
 import type { Ctx, Look, Who } from './types.ts';
 
 const now = () => performance.now();
-const V3_SCALE = VILLAGER_H / 80;
 
 export interface Walker {
   look: Look;
@@ -56,7 +54,7 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
   const shadowGeo = new CircleGeometry(4.6, 20);
   const shadowMat = decal(new MeshBasicMaterial({ map: disc, transparent: true, depthWrite: false }), 5);
   disposables.push(shadowGeo, shadowMat);
-  const cardGeo = new PlaneGeometry(1, 1).translate(0, 0.5, 0), cardTex = new TextureLoader();
+  const cardGeo = new PlaneGeometry(1, 1).translate(0, 0.5, 0);
   disposables.push(cardGeo);
   /** Its card (a villager with no model: its look's card, its render) put up, or the one it had taken down. A render that
    *  fails to load (`swallow:museum.card`) leaves it a shadow, as before its picture's in. */
@@ -71,7 +69,8 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
     w.card = m;
     scene.add(m);
     const look = w.look;
-    cardTex.loadAsync(cd.url).then((t) => {
+    void loadTexture(cd.url, 'museum.card').then((t) => {
+      if (!t) return;
       if (!alive() || w.card !== m || w.look !== look) return t.dispose();
       t.colorSpace = SRGBColorSpace;
       mat.map = t;
@@ -79,18 +78,12 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
       mat.needsUpdate = true;
       place(w);
       invalidate();
-    }, () => swallowed('museum.card'));
+    });
   }
   /** Its 3D model up (`look`), placed where the walker is, once loaded; over the one it had (another look: swapped in
    *  place, the walk and the seat going on with the new model). */
   function model3(who: Who, w: Walker, look: Look) {
-    const p = look.create(who.charCodeAt(0) * 0.7);
-    if (p) void hold.track(p).then((v) => {
-      if (!alive() || villagers.get(who) !== w || w.look !== look) return v.dispose();
-      w.v3?.dispose();
-      w.v3 = v;
-      v.group.scale.setScalar(V3_SCALE);
-      v.lift(0.32);
+    modelIn(hold, look.create(seedOf(who)), w, () => !alive() || villagers.get(who) !== w || w.look !== look, () => 0.32, (v) => {
       v.group.traverse((n) => (n.userData.who = who));
       // (where it stands first: one already seated sits down from its step, not from the middle of the floor)
       v.group.position.set(w.pos[0], 0, w.pos[1]);
@@ -99,7 +92,7 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
       w.posing = true;
       place(w);
       invalidate();
-    }, () => {});
+    });
   }
   function villager(who: Who, look: Look | null) {
     const was = villagers.get(who);
@@ -119,9 +112,7 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
       invalidate();
     }
     if (!look || villagers.has(who)) return;
-    const shadow = new Mesh(shadowGeo, shadowMat);
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.renderOrder = 2;
+    const shadow = blobShadow(shadowGeo, shadowMat);
     const w: Walker = { look, v3: null, card: null, shadow, pos: [...ENTRANCE], was: [...ENTRANCE], yaw: Math.PI, path: null, hop: 0, posing: true, seat: null };
     villagers.set(who, w);
     scene.add(shadow);
@@ -173,10 +164,7 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
     const dt = lastV ? Math.min(100, t - lastV) : 16;
     let busy = false;
     if (w.path) {
-      const a = along(w.path!, t);
-      w.pos = a.p;
-      if (Math.hypot(a.d[0], a.d[1]) > 0.01) w.yaw = turn(w.yaw, Math.atan2(a.d[0], a.d[1]), dt, 14);
-      if (a.done) w.path = null;
+      walkStep(w, t, dt);
       busy = true;
     } else if (!w.seat && fp.on && w === villagers.get(c.followed()) && Math.abs(wrapAngle(fp.yaw - w.yaw)) > 0.01) {
       // at its eyes, standing: its (hidden) body turns to where it looks (seated, only its head: the seat holds the body);
@@ -185,8 +173,7 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
       busy = true;
     }
     const moved = stride(w);
-    if (w.hop && t - w.hop < 1400) busy = true;
-    else w.hop = 0;
+    if (hopping(w, t)) busy = true;
     place(w);
     const v = w.v3;
     if (!v) return busy;

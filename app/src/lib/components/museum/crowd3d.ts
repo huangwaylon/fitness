@@ -16,12 +16,11 @@ import { createVillager, type Villager3D } from '../villager3d/villager3d.ts';
 import { url3d } from '../villager3d/manifest.ts';
 import type { Anchor } from '../villager3d/seats3d.ts';
 import { VILLAGER_H } from '../rooms/view.ts';
+import { V3_SCALE as SCALE, blobShadow } from '../rooms/roomCore.ts';
 import { softDisc } from '../world3d/cards.ts';
 import { decal } from './geometry.ts';
 import { ROSTER } from '#lib/villagers/roster.ts';
 
-/** The players' scale (engine.ts V3_SCALE). */
-const SCALE = VILLAGER_H / 80;
 /** The longest sleep between frames (ms): a wake now and then, whatever the plan says. */
 const NAP = 60_000;
 /** A finger's reach (px): a visitor's tap box is at least this wide and tall. */
@@ -116,9 +115,7 @@ export function buildCrowd(kit: Kit, o: {
     let b = bodies.get(id);
     if (b) return b;
     const mat = decal(new MeshBasicMaterial({ map: disc, transparent: true, depthWrite: false }), 5);
-    const shadow = new Mesh(shadowGeo, mat);
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.renderOrder = 2;
+    const shadow = blobShadow(shadowGeo, mat);
     group.add(shadow);
     bodies.set(id, (b = { v: null, shadow, mats: [], h: VILLAGER_H, was: [0, 0], seat: null, fade: 1, busy: true, bubble: bubbleOf() }));
     const url = url3d(id, o.dir);

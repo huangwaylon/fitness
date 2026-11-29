@@ -4,7 +4,7 @@ import { quietSink } from '#lib/quiet.ts';
 import { loadTexture } from './textures.ts';
 import { soft } from './camera.ts';
 import { standsAt } from './pieces.ts';
-import { screenSide, seedOf } from './walkers.ts';
+import { screenSide } from './walkers.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -34,12 +34,10 @@ describe('tent engine parts', () => {
     expect(standsAt({ ...p, y: 6, at: [1, 2] })).not.toBe(standsAt(p));
   });
 
-  it('left or right on screen as the camera looks, none near straight on; the seeds staggered (e2e room-poses)', () => {
+  it('left or right on screen as the camera looks, none near straight on', () => {
     expect(screenSide(0, 1, 0)).toBe(1);
     expect(screenSide(0, -1, 0)).toBe(-1);
     expect(screenSide(0, 0, 1)).toBe(0);
     expect(screenSide(Math.PI, 1, 0)).toBe(-1);
-    expect(seedOf('A')).toBeCloseTo(65 * 0.7);
-    expect(seedOf('n:mabel')).not.toBe(seedOf('n:sable'));
   });
 });

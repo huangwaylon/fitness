@@ -14,17 +14,12 @@ import { HELD_PLAY } from './heldPlay.ts';
 import { actPose, onceMs } from '../villager3d/poses-stand.ts';
 import { softDisc } from '../world3d/cards.ts';
 import { VILLAGER_H, along, walkOf } from '../rooms/view.ts';
-import { modelHead, poseStep, stateTo, stride, type entryHold } from '../rooms/roomCore.ts';
+import { V3_SCALE, blobShadow, hopNow, hopping, modelHead, modelIn, poseStep, seedOf, stateTo, stride, walkStep, type entryHold } from '../rooms/roomCore.ts';
 import { BLANK_PX, loadTexture } from './textures.ts';
 import { now, type Ctx, type Walker } from './ctx.ts';
 import type { Actor, Look, Pose, Who } from './types.ts';
 
 const HOP_MS = 420;
-/** The villagers' models are in the island's units (80 u tall): the room's are VILLAGER_H. */
-const V3_SCALE = VILLAGER_H / 80;
-/** Its 3D model's seed (poses.ts: its loops' phase; standFx.ts times a use's fx off it): staggered, a person's by
- *  their letter, the place's own characters each by their name. */
-export const seedOf = (who: Actor) => (who.length > 1 ? [...who].reduce((a, c) => a + c.charCodeAt(0), 0) * 0.37 : who.charCodeAt(0) * 0.7);
 /** Left (-1) or right (1) on screen for a heading (x, z) in the room, as the camera looks from heading `az` (0: neither,
  *  near enough straight toward or away). */
 export const screenSide = (az: number, dx: number, dz: number) => {
@@ -46,15 +41,9 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
   /** Its 3D model up (`look`'s person), placed where the walker is, once loaded; over the one it had (another look:
    *  swapped in place, the walk, the seat and the first person going on with the new model). */
   function model3(who: Actor, w: Walker, look: Look) {
-    const p = look.person?.create(seedOf(who));
-    if (p) void d.hold.track(p).then((v) => {
-      if (c.disposed || villagers.get(who) !== w || w.look !== look) return v.dispose();
-      if (w.v3) w.v3.dispose();
+    modelIn(d.hold, look.person?.create(seedOf(who)), w, () => c.disposed || villagers.get(who) !== w || w.look !== look, d.v3Lift, (v, had) => {
       // (seated already, posed before its model came: the seat's way, as pose() set it)
-      else w.yaw = w.pose ? w.heading : c.az + w.face * 0.5;
-      w.v3 = v;
-      v.group.scale.setScalar(V3_SCALE);
-      v.lift(d.v3Lift());
+      if (!had) w.yaw = w.pose ? w.heading : c.az + w.face * 0.5;
       scene.add(v.group);
       // the card stays as its tap area, undrawn; the model has its own shadow
       w.mat.visible = false;
@@ -62,7 +51,7 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
       w.posing = true;
       place(w);
       c.invalidate();
-    }, () => {});
+    });
   }
   function villager(who: Actor, look: Look | null) {
     const was = villagers.get(who);
@@ -86,9 +75,7 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
     const card = new Mesh(cardGeo, mat);
     card.rotation.order = 'YXZ';
     card.userData.who = who;
-    const shadow = new Mesh(shadowGeo, shadowMat);
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.renderOrder = 2;
+    const shadow = blobShadow(shadowGeo, shadowMat);
     const w: Walker = { look, card, mat, shadow, pos: [who === 'A' ? -6 : who === 'B' ? 6 : 0, 20], face: who === 'A' ? 1 : -1, path: null, hop: 0, alpha: null, pose: null, v3: null, was: [0, 0], yaw: 0, posing: true, heading: Math.PI, upAt: 0 };
     w.was = [...w.pos];
     villagers.set(who, w);
@@ -265,8 +252,7 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
   function hop(who: Actor) {
     const w = villagers.get(who);
     if (!w) return;
-    w.hop = now();
-    w.v3?.act('hop');
+    hopNow(w);
     c.invalidate();
   }
   const headV = new Vector3();
@@ -289,15 +275,10 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
     const v = w.v3!;
     let busy = false;
     if (w.path) {
-      const a = along(w.path, t);
-      w.pos = a.p;
-      if (Math.hypot(a.d[0], a.d[1]) > 0.01) {
-        w.heading = Math.atan2(a.d[0], a.d[1]);
-        w.yaw = turn(w.yaw, w.heading, dt, 14);
-      }
+      const a = walkStep(w, t, dt);
+      if (Math.hypot(a.d[0], a.d[1]) > 0.01) w.heading = Math.atan2(a.d[0], a.d[1]);
       const s = side(a.d[0], a.d[1]);
       if (s) w.face = s;
-      if (a.done) w.path = null;
       busy = true;
     }
     else if (w.play) {
@@ -334,8 +315,7 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
     const moved = stride(w);
     // (on a piece used, its use: the treadmill's run, the bench's press, a bath's soak)
     stateTo(v, w, w.pose ? (w.pose.a?.use ?? (w.pose.lie ? 'lie' : 'sit')) : w.path ? 'walk' : 'idle');
-    if (w.hop && t - w.hop < 1400) busy = true;
-    else w.hop = 0;
+    if (hopping(w, t)) busy = true;
     place(w);
     const going = poseStep(v, w, t, dt, moved, V3_SCALE, busy, c.cameraMoving, c.lookCam && !c.fp.on && !c.fp.mix ? c.camera.position : null);
     // (a use's loop alone, nothing else of it moving: the idle rate's frames, not the full one)

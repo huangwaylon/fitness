@@ -2,15 +2,14 @@
 // the handle over what I hold, a surface's colour till its picture comes), and the ones it loads (a wallpaper, a
 // flooring, a villager's render): a load that fails is counted (IslandLog swallow:tex.tent) and the room goes on
 // without it (the swatch stays, the card stays undrawn).
-import { CanvasTexture, DataTexture, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three';
-import { quiet } from '#lib/quiet.ts';
+import { CanvasTexture, DataTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+import { loadTexture as load } from '../rooms/roomCore.ts';
 
 /** A clear pixel: the card of one with no render (its model only). */
 export const BLANK_PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=';
 
-const loader = new TextureLoader();
 /** A picture as a texture, or null once it fails (counted: swallow:tex.tent). Never rejects. */
-export const loadTexture = (url: string): Promise<Texture | null> => quiet(loader.loadAsync(url), 'tex.tent', null);
+export const loadTexture = (url: string): Promise<Texture | null> => load(url, 'tex.tent');
 
 /** The ceiling from below (the first person's): warm plaster crossed by two wooden beams, tiled. */
 export function beams(): CanvasTexture {
