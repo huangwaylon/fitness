@@ -70,7 +70,7 @@ describe('room walkers (shared)', () => {
     hopNow(w);
     expect(v.acted).toBe('hop');
     expect(hopping(w, w.hop + 100)).toBe(true);
-    expect(hopping(w, w.hop + 1400)).toBe(false);
+    expect(hopping(w, w.hop + 1401)).toBe(false); // (+1400 exactly: a float clock can make it 1399.99…)
     expect(w.hop).toBe(0);
     expect(hopping(w, 5)).toBe(false);
   });
