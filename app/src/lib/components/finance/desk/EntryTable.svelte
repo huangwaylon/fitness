@@ -283,60 +283,59 @@
 </div>
 
 <style>
+  /* (お金's palette, set on the desk: ../fin-palette.css) white rows on the ground, the old app's hairlines; under the
+     mouse the sunken fill, chosen the accent's wash; money's direction never in a hue (the old app's rule) */
   .table {
     --cols: 40px 112px minmax(200px, 2.4fr) minmax(120px, 1fr) 104px 88px 112px 72px 64px 120px 64px;
-    display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 14px; overflow: hidden;
+    display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; overflow: hidden;
   }
   .row { display: grid; grid-template-columns: var(--cols); align-items: center; height: 36px; box-sizing: border-box; }
-  .head { background: var(--c-paper); border-bottom: 2px solid var(--c-lip); flex: none; height: 38px; }
-  .th { padding: 0 8px; font-size: 13px; font-weight: 700; color: var(--c-ink-soft); white-space: nowrap; }
+  .head { background: var(--bg); border-bottom: 2px solid var(--line); flex: none; height: 38px; }
+  .th { padding: 0 8px; font-size: 13px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
   .th.num { text-align: right; }
   .sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
-  .sort:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+  .sort:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
   .arrow { font-size: 13px; }
   .body { position: relative; overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
   .space { position: relative; }
-  .body .row { position: absolute; left: 0; right: 0; border-bottom: 1px solid color-mix(in srgb, var(--c-lip) 55%, transparent); }
-  .body .row:hover { background: color-mix(in srgb, var(--c-yuzu) 12%, transparent); }
-  .row.sel { background: var(--hl); }
-  .row.gone .td:not(:first-child, :last-child) { color: var(--c-ink-soft); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-ink-soft) 60%, transparent); }
+  .body .row { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--line); }
+  .body .row:hover { background: var(--sunken); }
+  .body .row.wait { background: var(--sunken); }
+  .body .row.sel { background: var(--accent-wash); }
+  .row.gone .td:not(:first-child, :last-child) { color: var(--ink-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-2) 60%, transparent); }
   .row.gone [data-col='del'] { text-decoration: none; }
   .td { padding: 0 8px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 100%; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; }
   .td.num { justify-content: flex-end; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
   .td[tabindex] { cursor: default; }
-  .td[tabindex]:focus-visible, .td[tabindex]:focus { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 4px; }
-  .td.ro { color: var(--c-ink-soft); }
+  .td[tabindex]:focus-visible, .td[tabindex]:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+  .td.ro { color: var(--ink-2); }
   .txt { overflow: hidden; text-overflow: ellipsis; }
   .td input:not([type='checkbox']), .td select {
-    width: 100%; box-sizing: border-box; font-family: inherit; font-size: var(--fs-input); height: 30px; padding: 2px 6px; border: 2px solid var(--c-edge); border-radius: 6px;
-    background: #fff; color: var(--c-ink);
+    width: 100%; box-sizing: border-box; font-family: inherit; font-size: var(--fs-input); height: 30px; padding: 2px 6px; border: 2px solid var(--accent); border-radius: 6px;
+    background: var(--f-surface); color: var(--ink);
   }
   .td.num input { text-align: right; }
   .row.editing { z-index: 2; }
   .td.bad { overflow: visible; position: relative; }
-  .td.bad :is(input, select) { border-color: var(--coral-text); }
+  .td.bad :is(input, select) { border-color: var(--danger); }
   .cellerr {
     position: absolute; top: calc(100% - 2px); left: 4px; z-index: 3; padding: 3px 8px; border-radius: 6px; white-space: nowrap;
-    font-size: 13px; font-weight: 700; background: var(--c-cream); color: var(--coral-text); border: 2px solid var(--coral-text);
+    font-size: 13px; font-weight: 700; background: var(--f-surface); color: var(--danger); border: 2px solid var(--danger);
   }
-  input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--c-leaf-edge); cursor: pointer; }
+  input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
   .who { font-weight: 700; }
-  .who-A { color: var(--person-a); }
-  .who-B { color: var(--person-b); }
-  .kind { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--c-paper); }
-  .kind-s { background: color-mix(in srgb, var(--c-sky) 22%, var(--c-card)); color: var(--sky-text); }
-  .tag { font-size: 13px; font-weight: 700; color: var(--coral-text); }
+  /* 支出 the quiet pill (the phone's), 精算 the accent's (its row's wash on the phone) */
+  .kind { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sunken); color: var(--ink-2); }
+  .kind-s { background: var(--accent-wash); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .tag { font-size: 13px; font-weight: 700; color: var(--danger); }
   .bal { font-size: 13px; }
-  .bal.pos { color: var(--person-a); }
-  .bal.neg { color: var(--person-b); }
-  .saving { font-size: 13px; color: var(--c-ink-soft); flex: none; }
-  .row.wait { background: color-mix(in srgb, var(--c-yuzu) 18%, transparent); }
-  .hist { font: inherit; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 8px; border: 2px solid var(--c-lip); background: var(--c-card); color: var(--c-ink); cursor: pointer; }
-  .hist:hover { border-color: var(--c-edge); }
-  .empty { position: absolute; inset: 40px 0 auto; text-align: center; color: var(--c-ink-soft); margin: 0; }
-  .foot { flex: none; height: 40px; background: var(--c-paper); border-top: 2px solid var(--c-lip); }
+  .saving { font-size: 13px; color: var(--ink-2); flex: none; }
+  .hist { font: inherit; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 8px; border: 2px solid var(--edge); background: var(--f-surface); color: var(--ink); cursor: pointer; }
+  .hist:hover { background: var(--sunken); }
+  .empty { position: absolute; inset: 40px 0 auto; text-align: center; color: var(--ink-3); margin: 0; }
+  .foot { flex: none; height: 40px; background: var(--bg); border-top: 2px solid var(--line); }
   .foot .span { grid-column: 3 / 10; justify-content: space-between; }
   .foot .td { font-size: 13px; }
   .foot strong { font-family: var(--font-num); }
-  .soft { color: var(--c-ink-soft); }
+  .soft { color: var(--ink-2); }
 </style>

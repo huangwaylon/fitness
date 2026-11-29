@@ -120,15 +120,14 @@
   .f { display: grid; gap: 12px; padding: 0 0 12px; font: 700 var(--fs-body)/1.35 var(--font-ui); }
   label { display: grid; gap: 4px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .soft { color: var(--text-soft); font-weight: 400; margin: 0; }
-  .err { color: var(--coral-text); font-weight: 700; }
-  .input[aria-invalid='true'] { border-color: var(--coral-text); }
+  .soft { color: var(--ink-2); font-weight: 400; margin: 0; }
+  .err { color: var(--danger); font-weight: 700; }
   /* centred in the window with a margin (a dialog on the desk, not the phone's bottom sheet) */
   :global(dialog:has(> .inner > [data-desk-form])) {
     margin: auto; max-width: 480px; width: calc(100% - 64px); max-height: calc(100dvh - 64px); border-radius: var(--r-sheet);
   }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 2px solid var(--c-lip); background: var(--c-card); cursor: pointer; color: var(--c-ink); }
-  .chip[aria-pressed='true'] { background: var(--c-yuzu); border-color: var(--c-yuzu-lip); }
+  .chip { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 2px solid var(--edge); background: var(--f-surface); cursor: pointer; color: var(--ink); }
+  .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .btn { justify-self: end; }
 </style>

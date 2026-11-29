@@ -1,11 +1,15 @@
 <script lang="ts">
   // 設定 on the desk (DeskApp.svelte): the categories (add, remove, reorder), each person's default share as the payer,
   // the メモ presets. Forward only: a change is what new entries default to; no past entry is rewritten (its own
-  // category and share stay as recorded). Saved as the config's one op (⌘Z undoes it).
+  // category and share stay as recorded). Saved as the config's one op (⌘Z undoes it). And アクセントカラー, the phone's
+  // 設定's swatches: this device's only (accent.svelte.ts), applied at once, never part of 保存.
   import { FIN_BP, FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
   import { percentOf } from '#lib/finance/split.ts';
   import { parsePercent } from '#lib/finance/money.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import '#lib/i18n/money.ts';
   import type { PersonId } from '#lib/types.ts';
+  import { ACCENTS, finAccent, setAccent } from '../accent.svelte.ts';
 
   interface Props {
     config: FinConfig;
@@ -84,6 +88,20 @@
     </form>
   </section>
 
+  <section>
+    <h2 id="desk-accent-label">{t('fin.set.accent')} <small>{t('fin.set.accentHint')}</small></h2>
+    <div class="swatches" role="radiogroup" aria-labelledby="desk-accent-label" data-desk-accents>
+      {#each ACCENTS as preset (preset)}
+        <label class="swatch" title={t(`fin.accent.${preset}`)}>
+          <input type="radio" name="desk-accent" value={preset} checked={finAccent.current === preset} aria-label={t(`fin.accent.${preset}`)}
+            onchange={() => setAccent(preset)} data-desk-accent-option={preset} />
+          <!-- (the preset's own accent scoped on the disc it paints: fin-palette.css) -->
+          <span class="swatch-disc" data-fin-swatch={preset} aria-hidden="true"></span>
+        </label>
+      {/each}
+    </div>
+  </section>
+
   <footer>
     <p class="soft">変更はこれからの記録だけに使われます。過去の記録のカテゴリーや分担は変わりません。</p>
     <button type="button" disabled={!dirty} onclick={reset}>元に戻す</button>
@@ -93,9 +111,9 @@
 
 <style>
   .cfg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-content: start; overflow-y: auto; flex: 1; min-height: 0; padding: 4px 2px 24px; }
-  section { background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 14px; padding: 12px; display: grid; gap: 10px; align-content: start; }
+  section { background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 10px; align-content: start; }
   h2 { font-size: 15px; margin: 0; }
-  h2 small { font-size: 13px; color: var(--c-ink-soft); font-weight: 500; margin-left: 6px; }
+  h2 small { font-size: 13px; color: var(--ink-3); font-weight: 500; margin-left: 6px; }
   ol, ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   li { display: flex; align-items: center; gap: 4px; font-size: 14px; }
   li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -107,6 +125,13 @@
   .pct input { width: 80px; font-size: var(--fs-input); min-height: 34px; padding: 4px 8px; }
   footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
   footer p { flex: 1; margin: 0; font-size: 13px; }
-  .soft { color: var(--c-ink-soft); }
-  .cfg .primary { background: var(--c-leaf); border-color: var(--c-leaf-edge); }
+  .soft { color: var(--ink-2); }
+  .cfg .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  /* アクセントカラー: the phone's swatches (fin.css .swatch), a 28px disc in a 36px target, the chosen one ringed */
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: -4px; }
+  .swatch { position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .swatch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .swatch-disc { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); }
+  .swatch:has(input:checked) .swatch-disc { box-shadow: 0 0 0 2px var(--f-surface), 0 0 0 4px var(--ink); }
+  .swatch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0; }
 </style>

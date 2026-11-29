@@ -1,10 +1,12 @@
 // お金's colours (docs/finance.md "The phone"): the old app's palette on the /money app and in the island's sheet, and
 // its アクセントカラー in 設定: five swatches, the chosen one applied at once to the page and the sheet over it (and to
 // nothing of the island's), kept on this phone (localStorage island.money.accent) across a reload and shared with the
-// island's sheet in the same browser. Contrast is vitest's (components/finance/fin.test.ts). WebKit taps, Chromium clicks.
+// island's sheet in the same browser. The desk (お金の管理, ≥ 900 px) in the same palette and accent, with the same
+// swatches in its 設定. Contrast is vitest's (components/finance/fin.test.ts). WebKit taps, Chromium clicks.
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
+import { DESK, openDesk } from './moneyDesk.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
@@ -62,4 +64,36 @@ test("the island's sheet: the same palette and the same chosen accent; the islan
   await expect.poll(() => bg(view)).toBe('rgb(247, 245, 242)');
   // the island's own theme colour stays the island's
   await expect(page.locator('meta[name="theme-color"]')).not.toHaveAttribute('content', '#f7f5f2');
+});
+
+test.describe('the desk (お金の管理)', () => {
+  test.use(DESK);
+  test('the same palette and this device’s accent; its 設定 offers the swatches, applied at once and followed from another tab', async ({ page, context }) => {
+    await context.addInitScript(() => localStorage.getItem('island.money.accent') ?? localStorage.setItem('island.money.accent', 'teal'));
+    await openDesk(page, context);
+    const desk = page.locator('[data-desk]');
+    const tab = page.locator('[data-tab="rec"]');
+    await expect(desk).toHaveAttribute('data-fin-accent', 'teal');
+    await expect.poll(() => bg(desk)).toBe('rgb(247, 245, 242)');
+    await expect.poll(() => bg(page.locator('[data-desk-table]'))).toBe('rgb(255, 255, 255)');
+    await expect.poll(() => bg(tab)).toBe('rgb(31, 92, 107)');
+
+    await page.locator('[data-tab="cfg"]').click();
+    const group = page.locator('[data-desk-accents]');
+    await expect(group).toHaveAccessibleName(/^アクセントカラー/);
+    await expect(group.locator('input')).toHaveCount(5);
+    await expect(group.locator('[data-desk-accent-option="teal"]')).toBeChecked();
+    await group.locator('label:has([data-desk-accent-option="plum"])').click();
+    await expect(desk).toHaveAttribute('data-fin-accent', 'plum');
+    await expect.poll(() => bg(page.locator('[data-tab="cfg"]'))).toBe('rgb(107, 58, 110)');
+    expect(await page.evaluate(() => localStorage.getItem('island.money.accent'))).toBe('plum');
+
+    // the phone view's 設定 in another tab of this browser: the desk follows
+    const other = await context.newPage();
+    await other.goto(`money/`);
+    await other.evaluate(() => localStorage.setItem('island.money.accent', 'sepia'));
+    await expect(desk).toHaveAttribute('data-fin-accent', 'sepia');
+    await expect(group.locator('[data-desk-accent-option="sepia"]')).toBeChecked();
+    await other.close();
+  });
 });

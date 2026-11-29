@@ -65,7 +65,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **アクセントカラー** (設定's first field, the old app's swatches, order and names: 藍 (default) · 松葉 · 青緑 · 紫根 ·
   焦茶; hint 「この端末だけの設定です。」, its 「言語と同じく、」 dropped with the language): applied at once, kept per device
   in localStorage `island.money.accent` (`accent.svelte.ts`; the island's sheet and a /money tab share it, the home-screen
-  app has its own), set as `data-fin-accent` on each `.fin` root. It restyles お金 only; the desk keeps fitness's look.
+  app has its own), set as `data-fin-accent` on each `.fin` root and the desk's. It restyles お金 only (phone and desk).
 - **The page:** 支出を追加, the offline notice, ‹ month › (› stops at this month), the summary (支出; ひとりあたり as a
   meter, 支払い toggled per device; カテゴリー別, a donut of ≤ 6 slices), 定期の支出 (the month's unrecorded costs, 未記録
   with a tick: one tap, or the form when the amount varies; then the recorded), then a section a day (今日, 昨日,
@@ -85,7 +85,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - Logic: `components/finance/view.ts`, `source.ts` (the one way the money is written); state `lib/finance/fold.ts`
   (rows, then this phone's queue, folded by `ledger.ts`).
 
-| The old app's token | お金 (`.fin`, fin.css) |
+| The old app's token | お金 (`fin-palette.css`: `.fin`, fin.css, and the desk's `.fin-palette`) |
 |---|---|
 | `--bg` (page, band) / `--surface` (cards, rows, sheets) / `--sunken` | the old app's: `#f7f5f2` / `#ffffff` (`--f-surface`) / `#efeae3` |
 | `--line` / `--line-input` | `#e4ded6` (also the row stitch's colour) / `#9a9186` |
@@ -97,7 +97,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 | fonts, sizes, weights, controls | the old app's |
 
 Every text on its ground holds 4.5:1 and every control edge or accent glyph 3:1, for each preset
-(`components/finance/fin.test.ts`, reading fin.css).
+(`components/finance/fin.test.ts`, reading fin-palette.css), on the phone and on the desk.
 
 ### In the island
 A member's menu tile お金 (ほか: 結婚式 · ボット · お金, a がま口 line icon; `ui-state/menuGrid.ts`) opens
@@ -141,7 +141,8 @@ the same event ids).
 - **履歴:** a row's `finlog` in a drawer (who, Tokyo time, each field before → after), 30 a page (もっと見る reads the
   next by `after`).
 - **精算** prefilled with who owes whom; **定期:** every template field and a 12-month grid (recorded, due, not
-  scheduled; a due fixed amount records with a click); **設定:** categories, default shares, presets (forward only).
+  scheduled; a due fixed amount records with a click); **設定:** categories, default shares, presets (forward only),
+  アクセントカラー.
 - **Export** of the rows in view, in the browser: CSV (BOM, CRLF, formula-like cells as text, full-width ＝＋－＠
   too), a TSV copy for Google Sheets, XLSX (`xlsx.ts`, no dependency, loaded on use).
 - **The key** (`deskParts.ts`): このパソコン → このセッションだけ keeps it in sessionStorage (nothing in localStorage);
@@ -154,6 +155,14 @@ the same event ids).
   `parseShare`, `parsePercent`, `parseDay`), NFKC first, so a Japanese keyboard's １２００, ￥１，２００, ３０％ are taken.
 - **Words:** the phone's, one spelling a term (メモ, 既定の分担, よく使うメモ, 記録ずみ, 未分類, 金額は変動); `formatYen`'s
   half-width ¥ in every engine. 支出を追加 / 精算 are a centred dialog; menus close on Esc, a press outside, a dialog.
+- **Colours:** the phone's (`fin-palette.css`, the table above) in this device's アクセントカラー (`data-fin-accent` on
+  `.desk`; a change in another tab followed: `followAccent`), the desk's own layout, type and spacing. The ground
+  `--bg`; white table, panels, dialogs, drawer, menus; `--sunken` under the mouse and for a waiting row, the accent's
+  wash for a chosen row and the bulk bar; a pressed tab, 保存 and a chosen chip the accent with white; 支出 a sunken pill,
+  精算 the accent on its wash, 削除 and refusals `--danger`; the badge's dot accent / ink-3 / danger. Payer and balance
+  in ink (the old app's rule: money's direction never in a hue). Control edges `--ink-4`, not `--line-input` (under 3:1
+  on the ground and the wash). The kit inside (ui/Sheet, NavButton, `.btn`, `.input`) takes it through its semantic
+  tokens remapped on `.desk`. 設定 has the phone's swatches too (this device's, never part of 保存).
 
 ## API
 On `/api` (members; the guest `forbidden`):

@@ -7,6 +7,7 @@
   // キャンセル), 設定 (ホームに追加 in it), 定期の支出 and a cost's form. Each sheet is a chunk of its own (the form's
   // fetched a moment after the mount; the /money app's worker precaches them, scripts/headers.ts).
   import Phrases from '../ui/Phrases.svelte';
+  import './fin-palette.css';
   import './fin.css';
   import { onMount, untrack } from 'svelte';
   import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';

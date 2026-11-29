@@ -5,6 +5,8 @@
   // deskStore.svelte.ts (the record's money rows, online). Keys: "/" the search, ⌘Z undo, Esc the selection, ⌘A all.
   // The key on a shared computer: このセッションだけ, or 忘れる. The guest is told 「メンバー専用」 (the relay refuses it too),
   // with a member's pairing code to sign this browser in as them.
+  // Colours: お金's, the old shared-expense app's (../fin-palette.css, the phone's too) in this device's アクセントカラー;
+  // the layout, type and spacing are the desk's own.
   import { onMount, untrack } from 'svelte';
   import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import { localDateAt } from '#lib/contract/tokyo.ts';
@@ -27,6 +29,8 @@
   import ConfigPanel from './ConfigPanel.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Phrases from '../../ui/Phrases.svelte';
+  import { finAccent, followAccent } from '../accent.svelte.ts';
+  import '../fin-palette.css';
 
   const store = new DeskStore();
   const names = { A: PEOPLE.A.villager, B: PEOPLE.B.villager };
@@ -202,6 +206,7 @@
 
   onMount(() => {
     void store.load();
+    const stopAccent = followAccent();
     const on = () => (online = navigator.onLine);
     const back = () => document.visibilityState === 'visible' && store.status === 'ready' && void store.refreshBack();
     const hide = () => document.visibilityState === 'hidden' && url.flush();
@@ -216,6 +221,7 @@
       document.removeEventListener('visibilitychange', back);
       document.removeEventListener('visibilitychange', hide);
       removeEventListener('focus', back);
+      stopAccent();
       url.flush();
     };
   });
@@ -243,7 +249,7 @@
   <title>お金の管理</title>
 </svelte:head>
 
-<div class="desk" data-desk={store.status} data-me={store.me ?? ''}>
+<div class="desk fin-palette" data-fin-accent={finAccent.current} data-desk={store.status} data-me={store.me ?? ''}>
   {#if store.status === 'guest' || store.status === 'nokey'}
     <!-- the guest's key here (the island signed in as ゲスト) or none: a member's pairing code (the guest's key replaced
          only on a confirm, else this tab's alone: deskStore pair) -->
@@ -375,25 +381,49 @@
 
 <style>
   .desk {
-    position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 0; box-sizing: border-box; background: var(--c-paper);
-    color: var(--c-ink); font-family: var(--font-ui); font-size: 14px;
+    position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 0; box-sizing: border-box; background: var(--bg);
+    color: var(--ink); font-family: var(--font-ui); font-size: 14px;
+    /* a control's edge: the old app's --ink-4, not its --line-input: the desk's controls also sit on the ground, the
+       sunken hover and the accent's wash, where --line-input falls under 3:1 (fin.test.ts) */
+    --edge: var(--ink-4);
+    /* the kit inside (ui/Sheet's dialogs, NavButton's ✕, .btn, .input) in the same palette: its semantic tokens pointed at
+       fin-palette.css's (declared on this element, so they follow the accent preset set here too) */
+    --surface: var(--f-surface); --card: var(--f-surface); --text: var(--ink); --text-soft: var(--ink-2); --focus: var(--accent);
+    --leaf-text: var(--accent); --coral-text: var(--danger); --ctl: var(--f-surface); --ctl-off: var(--sunken);
+    --sh-ctl-s: inset 0 0 0 1.5px var(--edge), 0 2px 0 var(--edge); --sh-ctl-s-press: inset 0 0 0 1.5px var(--edge), 0 0 0 var(--edge);
+    --sh-float: var(--shadow-overlay);
   }
-  .soft { color: var(--c-ink-soft); }
+  .desk :global(.btn) { --fill: var(--accent); --lip-c: var(--accent-hover); color: var(--accent-text); }
+  .desk :global(.btn.paper) { --fill: var(--f-surface); --lip-c: var(--edge); color: var(--ink); }
+  .desk :global(.btn.danger) { --fill: var(--danger); --lip-c: var(--danger-hover); color: var(--danger-text); }
+  .desk :global(.btn:is(:disabled, [aria-disabled='true'])) { --fill: var(--sunken); color: var(--ink-3); }
+  .desk :global(.input[aria-invalid='true']), .desk :global(.input[aria-invalid='true']:focus) { box-shadow: inset 0 0 0 2px var(--danger); }
+  .desk :global(::placeholder) { color: var(--ink-4); opacity: 1; }
+  .soft { color: var(--ink-2); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .row { display: inline-flex; align-items: center; gap: 6px; }
-  /* (the desk's controls, its parts' too; never the kit's NavButton) */
+  /* (the desk's controls, its parts' too; never the kit's NavButton): white with the old app's control edge, the sunken
+     fill under a mouse; pressed (a tab), the accent with white */
   :global(:where(.desk button:not(.disc, .sort, .due, .btn))), :global(:where(.desk summary)) {
-    font: inherit; font-weight: 700; font-size: 13px; color: var(--c-ink); background: var(--c-card); border: 2px solid var(--c-edge);
+    font: inherit; font-weight: 700; font-size: 13px; color: var(--ink); background: var(--f-surface); border: 2px solid var(--edge);
     border-radius: 10px; padding: 5px 10px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
   }
-  :global(:where(.desk button:not(.disc, .btn)[aria-pressed='true'])) { background: var(--c-yuzu); border-color: var(--c-yuzu-lip); }
+  @media (hover: hover) {
+    :global(:where(.desk button:not(.disc, .sort, .due, .btn, .link, .primary, [aria-pressed='true']):hover:enabled)), :global(:where(.desk summary:hover)) { background: var(--sunken); }
+  }
+  /* (out of :where: theme.css's `button { color: inherit }` outranks a zero-specificity colour) */
+  .desk :global(button:not(.disc, .btn)[aria-pressed='true']) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   :global(:where(.desk button:not(.disc, .btn):disabled)) { opacity: 0.45; cursor: default; }
   :global(:where(.desk select:not(.input), .desk input.pct, .desk input[type='search'])) {
-    font-family: inherit; font-size: var(--fs-input); color: var(--c-ink); background: var(--c-card); border: 2px solid var(--c-lip); border-radius: 8px; padding: 4px 6px; min-height: 30px;
+    font-family: inherit; font-size: var(--fs-input); color: var(--ink); background: var(--f-surface); border: 2px solid var(--edge); border-radius: 8px; padding: 4px 6px; min-height: 30px;
   }
-  .desk .danger { border-color: var(--c-coral-text); color: var(--c-coral-text); }
-  .desk .primary { background: var(--c-leaf); border-color: var(--c-leaf-edge); }
-  .desk .link { border: 0; background: none; text-decoration: underline; color: var(--c-ink-soft); padding: 4px; }
+  :global(:where(.desk input[type='checkbox'])) { accent-color: var(--accent); }
+  .desk .danger { border-color: var(--danger); color: var(--danger); }
+  .desk .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  @media (hover: hover) {
+    .desk .primary:hover:enabled { background: var(--accent-hover); border-color: var(--accent-hover); }
+  }
+  .desk .link { border: 0; background: none; text-decoration: underline; color: var(--ink-2); padding: 4px; }
   .top { display: flex; align-items: center; gap: 16px; flex: none; }
   h1 { font-size: 18px; margin: 0; white-space: nowrap; }
   .tabs { display: flex; gap: 4px; }
@@ -404,33 +434,34 @@
   .menu summary { list-style: none; }
   .menu summary::-webkit-details-marker { display: none; }
   .pop {
-    position: absolute; top: calc(100% + 6px); left: 0; z-index: 8; display: grid; gap: 6px; padding: 10px; min-width: 220px; background: var(--c-cream);
-    border: 2px solid var(--c-edge); border-radius: 12px; box-shadow: var(--sh-float);
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 8; display: grid; gap: 6px; padding: 10px; min-width: 220px; background: var(--f-surface);
+    border: 2px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-overlay);
   }
   .pop.right { left: auto; right: 0; }
   .pop button { text-align: left; }
   .pop label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-weight: 700; font-size: 13px; }
-  .pop small { grid-column: 2; color: var(--c-ink-soft); font-weight: 500; }
+  .pop small { grid-column: 2; color: var(--ink-3); font-weight: 500; }
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex: none; font-size: 13px; font-weight: 700; }
   .filters label { display: inline-flex; align-items: center; gap: 6px; }
   .filters .q input { width: 220px; }
   .bulk {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: none; padding: 8px 12px; border-radius: 12px; background: var(--hl);
-    border: 2px solid var(--c-yuzu-lip);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: none; padding: 8px 12px; border-radius: 12px; background: var(--accent-wash);
+    border: 2px solid var(--accent);
   }
   .grp { display: inline-flex; gap: 4px; }
   .pct { width: 110px; }
   .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .loading { margin: 40px auto; }
   .status { display: flex; align-items: center; gap: 12px; flex: none; min-height: 34px; font-size: 13px; font-weight: 700; padding-bottom: 4px; }
+  /* the badge's dot: the accent when live, the soft ink while waiting, danger when away (its words carry the state) */
   .live { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-coral); flex: none; }
-  .live.on::before { background: var(--c-leaf-edge); }
-  .live.wait::before { background: var(--c-yuzu-lip); }
-  .toast { background: var(--c-cream); border: 2px solid var(--c-edge); border-radius: 999px; padding: 3px 12px; }
+  .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); flex: none; }
+  .live.on::before { background: var(--accent); }
+  .live.wait::before { background: var(--ink-3); }
+  .toast { background: var(--f-surface); border: 2px solid var(--edge); border-radius: 999px; padding: 3px 12px; }
   .keys { margin-left: auto; font-weight: 500; }
   .msg { margin: auto; display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 420px; }
   .msg p { margin: 0; }
   .pair .input { font-size: 18px; text-align: center; letter-spacing: 0.1em; width: 220px; }
-  .err { color: var(--coral-text); font-weight: 700; }
+  .err { color: var(--danger); font-weight: 700; }
 </style>

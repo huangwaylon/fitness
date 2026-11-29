@@ -216,7 +216,7 @@ test('the desk’s words are the phone’s, and one yen sign throughout', async 
   await expect(page.locator('[data-recur-new]')).toHaveText('＋ 定期の支出を追加');
   await expect(page.locator('[data-desk-recur]')).toContainText('✓ 記録ずみ');
   await page.locator('[data-tab="cfg"]').click();
-  await expect(page.locator('[data-desk-config] h2')).toHaveText(['カテゴリー', /^既定の分担/, 'よく使うメモ']);
+  await expect(page.locator('[data-desk-config] h2')).toHaveText(['カテゴリー', /^既定の分担/, 'よく使うメモ', /^アクセントカラー/]);
 });
 
 test('export: the CSV, the copy for Sheets and the XLSX hold the rows in view, quotes, commas and formulas kept as text', async ({ page, context }) => {

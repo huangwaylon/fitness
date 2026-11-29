@@ -78,13 +78,13 @@
   .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 var(--fs-body)/1.45 var(--font-ui); }
   p { margin: 0; }
   .big { font: 700 var(--fs-talk)/1.4 var(--font-ui); }
-  .soft { color: var(--text-soft); }
-  .err { color: var(--coral-text); font-weight: 700; }
-  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--c-card); }
+  .soft { color: var(--ink-2); }
+  .err { color: var(--danger); font-weight: 700; }
+  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
   .sample { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; max-height: 220px; overflow: auto; }
   .sample li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .what { font-weight: 700; }
-  .chg { color: var(--text-soft); }
+  .chg { color: var(--ink-2); }
   .word { display: grid; gap: 6px; font-weight: 700; }
   .word input { font-size: var(--fs-input); }
 </style>

@@ -106,22 +106,20 @@
 
 <style>
   .drawer {
-    position: absolute; top: 0; right: 0; bottom: 0; width: 380px; z-index: 6; display: flex; flex-direction: column; background: var(--c-cream);
-    border-left: 2px solid var(--c-lip); box-shadow: var(--sh-float); overflow: hidden;
+    position: absolute; top: 0; right: 0; bottom: 0; width: 380px; z-index: 6; display: flex; flex-direction: column; background: var(--f-surface);
+    border-left: 2px solid var(--line); box-shadow: var(--shadow-overlay); overflow: hidden;
   }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 2px solid var(--c-lip); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 2px solid var(--line); }
   h2 { font-size: 16px; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  h2 small { font-size: 13px; color: var(--c-ink-soft); margin-left: 6px; }
-  .soft { color: var(--c-ink-soft); }
+  h2 small { font-size: 13px; color: var(--ink-3); margin-left: 6px; }
+  .soft { color: var(--ink-2); }
   p { margin: 16px; }
   .log { list-style: none; margin: 0; padding: 12px 16px; overflow-y: auto; display: grid; gap: 12px; }
-  .log > li { background: var(--c-card); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+  .log > li { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
   .meta { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
-  .who-A { color: var(--person-a); }
-  .who-B { color: var(--person-b); }
-  .tag { font-size: 13px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--ok-bg); }
+  .tag { font-size: 13px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--accent-wash); color: var(--accent); }
   .chg { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
-  .k { display: inline-block; min-width: 76px; color: var(--c-ink-soft); font-weight: 700; }
-  .was { text-decoration: line-through; color: var(--c-ink-soft); }
+  .k { display: inline-block; min-width: 76px; color: var(--ink-2); font-weight: 700; }
+  .was { text-decoration: line-through; color: var(--ink-2); }
   .now { font-weight: 700; }
 </style>
