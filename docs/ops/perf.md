@@ -10,6 +10,8 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   `progPre`/`progHit`/`prog`); a cold open after a deploy is the cached shell ([backend](../backend.md) "Service
   worker"). The island is held till its first placing is in (`launchHeld`; let go after a 400 ms stall); a file
   unanswered for 5 s is given up (fetchBytes.ts).
+- **Sound**: the hour's music is fetched ahead only once the island's models are in (swLate.ts `afterLaunch`, 8 s
+  at most), never beside them.
 - **ごはん**: products.json and kalori.json load only for a search or a logged food from them (`db.wantMore`); a picture
   holds its canvas, not the sheet (food/cells.ts). `components/food/prime.ts` fetches the day's pictures' sheets at idle;
   the index loads ~600 ms after open only when something shown is unknown (`OPEN_MS`). The scanner: ~400 KB on first
@@ -18,7 +20,7 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
 - **The island's length**: a band (8 tile rows) is 4 draws and a ~2 MB bake target, ≤ 12 baked (terrain.ts
   `BAND_BUDGET`); draws per frame don't grow with length.
 - **Frames**: ≤ 30 fps ([design](../design.md#frame-rate)), 12 at rest (`calm`), critters calm after 15 s
-  (`CRIT_CALM_MS`), a float bobs at the rest rate but for a bite (`floatWants`). Nothing runs per frame in the log,
+  (`CRIT_CALM_MS`), a float bobs at the rest rate but for a bite (`floatWants`), a villager's mark (♪ ♥ zzz) too. Nothing runs per frame in the log,
   sync, clouds or sheets. `perf.rest`'s `why1`-`why3`, `fx1`, `nd1` name what kept the island awake.
 - **The museum**: ~100–230 draw calls a room; every texture and program warmed up, so a room change compiles nothing;
   0 fps at rest.

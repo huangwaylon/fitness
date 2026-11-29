@@ -42,6 +42,27 @@ describe('the service worker registered late (swLate)', () => {
     expect(sw2.register).toHaveBeenCalledTimes(1);
   });
 
+  it('afterLaunch (the music\'s prefetch): at the island\'s release, else its cap; a release before it counts', async () => {
+    const { afterLaunch, releaseWorker } = await fresh();
+    const done = vi.fn();
+    void afterLaunch(8000).then(done);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(done).not.toHaveBeenCalled();
+    releaseWorker();
+    await tick();
+    expect(done).toHaveBeenCalledTimes(1);
+    const capped = vi.fn();
+    void (await fresh()).afterLaunch(8000).then(capped);
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(capped).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(capped).toHaveBeenCalledTimes(1);
+    const early = vi.fn();
+    void afterLaunch(8000).then(early);
+    await tick();
+    expect(early).toHaveBeenCalledTimes(1);
+  });
+
   it('off the island: IDLE_MS after the window loads', async () => {
     const { IDLE_MS, registerLate } = await fresh();
     let onLoad = () => {};

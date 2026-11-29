@@ -25,7 +25,7 @@
   import { claimed } from '#lib/ui-state/claims.ts';
   import { DEVICE, localKV } from '#lib/sync/storage.ts';
   import { replaceState } from '$app/navigation';
-  import { registerLate, releaseWorker } from '#lib/ui-state/swLate.ts';
+  import { afterLaunch, registerLate, releaseWorker } from '#lib/ui-state/swLate.ts';
   import { opensIsland } from '#lib/ui-state/boot.ts';
   import { musicNow, startSound } from '#lib/sound/sound.svelte.ts';
   import { acked, bindStage, hear, hush, request, stage } from '#lib/sound/stage.svelte.ts';
@@ -204,7 +204,8 @@
     // a touch's click where the finger was, over the island and in the rooms (no snapping onto a door nearby)
     const stopExactTaps = startExactTaps();
     // Sound (all off by default): unlocks on the first tap, muffles the music under a sheet, the panel or the harvest.
-    const stopSound = startSound({ muffled: () => ui.sheets.length > 0 || showHarvest });
+    // (the hour's music fetched ahead once the island's models are in, 8 s at most: never beside them)
+    const stopSound = startSound({ muffled: () => ui.sheets.length > 0 || showHarvest, launched: afterLaunch(8000) });
     // the shared music stages (K.K., the stereos: sound/stage.svelte.ts) over the shared world's relay; the e2e's look
     bindStage({ send: (i) => i.kind === 'music' && world.tell(i), serverNow: () => world.serverNow(), me: () => world.me });
     const offStage = [world.hear((m) => m.kind === 'music' && hear(m)), world.onAck(acked)];

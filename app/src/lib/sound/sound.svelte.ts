@@ -4,7 +4,7 @@
 // session finds it there, its tap the unlock). App moments go through cue() (cues.ts); until the player is here a call
 // is the nothing it would be without a context (an effect, a prefetch), or remembered (the room, the floor, しずえ's
 // announcement). Nothing is created while every setting is off.
-//   startSound({ muffled: () => ui.sheets.length > 0 })   // once, in the root layout
+//   startSound({ muffled: () => ui.sheets.length > 0, launched })   // once, in the root layout
 //   setSound({ music: true })                             // from a tap (the settings app)
 //   sound.weather = 'rain'; sound.heavy = true            // set by the island's weather (island/weatherNow.svelte.ts)
 //   waspMusic('chase')                                    // a cut-in of my own over the island's music (events.ts)
@@ -44,7 +44,7 @@ type Player = typeof import('./player.svelte.ts');
 let player: Player | null = null;
 let loading: Promise<Player> | null = null;
 /** startSound's options while started (the player starts with them once loaded), and the player's cleanup. */
-let started: { muffled: () => boolean } | null = null;
+let started: { muffled: () => boolean; launched?: Promise<void> } | null = null;
 let stopPlayer: (() => void) | null = null;
 /** しずえ's announcement asked for before the player loaded (its time). */
 let announceAt = 0;
@@ -178,10 +178,11 @@ export function prefetchPlace(id: PlaceId): void {
   player?.prefetchPlace(id);
 }
 
-/** Once, in the root layout. `muffled`: a sheet, the phone or the harvest is up. The gesture listeners go on now (before
+/** Once, in the root layout. `muffled`: a sheet, the phone or the harvest is up; `launched`: the launch's own fetches
+ *  are over (the hour's music is fetched ahead only after). The gesture listeners go on now (before
  *  the taps' own, startTaps, so a tap's unlock runs first); the player loads now if a setting is on, else at the first
  *  tap. Returns the cleanup. */
-export function startSound(o: { muffled: () => boolean }): () => void {
+export function startSound(o: { muffled: () => boolean; launched?: Promise<void> }): () => void {
   floor.covered = o.muffled;
   started = o;
   sound.settings = loadSound(localKV());

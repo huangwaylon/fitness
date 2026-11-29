@@ -376,7 +376,7 @@ export function heldAnnounce(at: number): void {
  *  `muffled`: a sheet, the phone or the harvest is up (the music goes soft and dull under it, as under NH's menus).
  *  The weather's arrangement and rain follow the island's weather (`?weather=` forces one in dev or test mode:
  *  island/weatherNow.svelte.ts). Returns the cleanup. */
-export function startSound(o: { muffled: () => boolean }): () => void {
+export function startSound(o: { muffled: () => boolean; launched?: Promise<void> }): () => void {
   initMediaSession({
     // ▶: only in front, with a kind on; ⏸ (and ⏹): the track holds until a tap in the app
     play: () => {
@@ -391,8 +391,10 @@ export function startSound(o: { muffled: () => boolean }): () => void {
     }
   });
   // the renderer is pure and small: fetch it ahead of the first tap when a setting is on (nothing loads while off);
-  // with ミュージック on, the hour's file too, so the first tap anywhere starts it inside that tap (no fetch to wait for)
-  const first = silent(sound.settings) ? undefined : setTimeout(prefetchFirst, 1000);
+  // with ミュージック on, the hour's file too, so the first tap anywhere starts it inside that tap (no fetch to wait for).
+  // Once the launch's own fetches are over (`launched`: never beside the island's), then a second
+  let first: ReturnType<typeof setTimeout> | undefined, gone = false;
+  if (!silent(sound.settings)) void (o.launched ?? Promise.resolve()).then(() => void (gone || (first = setTimeout(prefetchFirst, 1000))));
   // a stage started, replaced, stopped or over, or I went where another plays: inside the tap that asked, if one did
   const offStage = onStage(() => syncMusic());
   const onHide = () => {
@@ -436,6 +438,7 @@ export function startSound(o: { muffled: () => boolean }): () => void {
   });
   hourClock.start();
   return () => {
+    gone = true;
     clearTimeout(first);
     offStage();
     document.removeEventListener('visibilitychange', onVisible);

@@ -29,6 +29,10 @@ export const warmToo = (url: string): void => void fetchedElsewhere.add(url);
 
 /** The island has its models in (or failed, or isn't coming): register now. */
 export const releaseWorker = (): void => release();
+/** The launch's own fetches over (the island's models in, failed or not coming: releaseWorker), or `capMs` after now,
+ *  whichever first: what a fetch nobody waits for holds off for, so it never shares the phone's network with the
+ *  island's (the hour's music, ~0.1–1.1 MB, was the worker's biggest fetch in the phones' launches, 11-26..29). */
+export const afterLaunch = (capMs: number): Promise<void> => Promise.race([released, new Promise<void>((r) => setTimeout(r, capMs))]);
 
 /** Starts the wait (once, at the app's start): `island`, whether this launch opens the island (ui-state/boot.ts). */
 export function registerLate(island: boolean, sw: ServiceWorkerContainer | undefined = globalThis.navigator?.serviceWorker): void {

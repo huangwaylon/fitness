@@ -517,9 +517,11 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
         part('glow', x, y + 4, z, { life: 500, vy: 10, s0: 1.2 * k, s1: 0.3 * k, tint: '#ffa04a', face: true });
         return;
       case 'mark': {
-        // a villager's floating mark: pops in over its head, bobs a little, fades (Emote.svelte's float)
+        // a villager's floating mark: pops in over its head, bobs a little, fades (Emote.svelte's float). A small
+        // in-place move, drawn at the rest's 12 fps as a reaction's picture is (`calm`): the villagers' ambient emotes
+        // kept the resting island at 30 fps for 2.2 s each (perf.rest's top `fx1` on the phones, 11-26..29)
         const m = o.v && MODEL[o.v] ? o.v : 'sparkle', src = m === 'sparkle' ? 'star' : m, s = (MARK_U[m] ?? 14) / ((SCALE[src] ?? 5) * 2) * k;
-        part(src, x, y, z, { life: o.ms ?? 2200, s0: s * 0.4, s1: s, vy: 2, sway: 0.6, face: true });
+        part(src, x, y, z, { life: o.ms ?? 2200, s0: s * 0.4, s1: s, vy: 2, sway: 0.6, face: true, calm: true });
         return;
       }
       case 'zap': {

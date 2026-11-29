@@ -1,5 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { starGeometry } from './effects.ts';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { Scene } from 'three';
+import { createEffects, starGeometry } from './effects.ts';
+
+describe('the rest rate (effects.ts spawn: true asks the island for the full rate)', () => {
+  // (node: the page's two globals it reads, its base and the e2e's hook)
+  vi.stubGlobal('document', { baseURI: 'http://localhost/' });
+  vi.stubGlobal('window', {});
+  const fx = createEffects(new Scene(), () => 0);
+  it("a villager's floating mark is a small in-place move: drawn at the rest's 12 fps, never the full rate", () => {
+    expect(fx.spawn('mark', 0, 0, 10, { v: 'sparkle', ms: 2200 })).toBe(false);
+  });
+  it('a flourish that travels still asks for the full rate', () => {
+    expect(fx.spawn('zap', 0, 0, 10)).toBe(true);
+  });
+  afterAll(() => (fx.dispose(), vi.unstubAllGlobals()));
+});
 
 describe('the star sparkle (effects.ts: the high five\'s, a sparkle, a ✦ mark)', () => {
   const g = starGeometry(), pos = g.getAttribute('position'), col = g.getAttribute('color');
