@@ -4,7 +4,7 @@
 // shake, flip or hop; an instrument bobbing while it's played; a gadget's whir, wobble, beckon, ring or loop; a bin
 // gulping what's tossed in) and the ♪, the confetti, bubbles or twinkles over it. NH's models are one mesh a material with no moving parts,
 // so a fan's blades are a disc over them and a door is the piece's wiggle. The moving ones animate at the room's
-// ambient rate (engine.ts AMBIENT_FPS), at most toggles.ts ACTIVE_MAX at once; a glow costs no frame.
+// ambient rate (loop.ts AMBIENT_FPS), at most toggles.ts ACTIVE_MAX at once; a glow costs no frame.
 import {
   Box3, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Points, PointsMaterial,
   SRGBColorSpace, Sprite, SpriteMaterial, type MeshLambertMaterial, type Object3D
@@ -138,7 +138,7 @@ function partsOf(body: Object3D): { mesh: Mesh; mat: MeshLambertMaterial; box: B
 }
 
 /** A switched piece's drawing, made once its model is in (`body`: its own clone, not yet placed; `root`: its spot's
- *  group; `lit`: its glowing materials already its own: engine.ts, a lamp's). */
+ *  group; `lit`: its glowing materials already its own: pieces.ts, a lamp's). */
 export function fxOf(fam: Switched, item: string, body: Object3D, root: Object3D, lit: MeshLambertMaterial[]): PieceFx {
   const parts = partsOf(body), all = new Box3();
   for (const p of parts) all.union(p.box);
@@ -218,7 +218,7 @@ export function fxOf(fam: Switched, item: string, body: Object3D, root: Object3D
 }
 
 /** On or off (a screen on channel `ch`): its glow, its disc shown. `lamp`: its glow's strength is the lamp's (a light
- *  too: engine.ts fades it), only its tint set here. */
+ *  too: lighting.ts fades it), only its tint set here. */
 export function setOn(fx: PieceFx, on: boolean, ch: number, lamp: (m: MeshLambertMaterial) => boolean): void {
   fx.on = on;
   const tint = fx.fam === 'screen' ? TINTS[ch % TINTS.length] : fx.fam === 'glow' ? PLASMA : HEAT;

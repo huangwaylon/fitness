@@ -1,4 +1,4 @@
-// The rooms' few real lamp lights (tent/engine.ts lights): a fixed set of point lights (the programs compile once, for
+// The rooms' few real lamp lights (tent/lighting.ts lights): a fixed set of point lights (the programs compile once, for
 // that count) handed to the lamps that want one, each faded in and out, never popped (decisions "Lights in depth").
 
 /** A point light's fade in or out (ms). */

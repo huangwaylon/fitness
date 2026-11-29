@@ -173,7 +173,7 @@ describe('the tent’s catalogue (scripts/room-models.ts)', () => {
     expect(RUGS.slice(0, 6).every((c) => ITEMS[c].starter)).toBe(true);
     const ceiling = Object.keys(ITEMS).filter((c) => ITEMS[c].cl);
     expect(ceiling).toHaveLength(39);
-    // a ceiling piece hangs from its origin: its model under it (grid.ts isCeiling: engine.ts hangs it at the ceiling)
+    // a ceiling piece hangs from its origin: its model under it (grid.ts isCeiling: pieces.ts hangs it at the ceiling)
     for (const c of ceiling) {
       const { all } = boundsOf(c);
       expect(all.max.y, c).toBeLessThan(0.6);
@@ -275,7 +275,7 @@ describe('the tent’s catalogue (scripts/room-models.ts)', () => {
       const part = !m.el && m.lit && !lit.isEmpty() ? lit : all;
       if (part === lit) byGlow++;
       for (let f = 0; f < 4; f++) {
-        // the room turns a piece by rotation.y = f·90° (engine.ts placeRoot; a wall thing stays at f 0 in its wall's frame)
+        // the room turns a piece by rotation.y = f·90° (pieces.ts placeRoot; a wall thing stays at f 0 in its wall's frame)
         const turned = new Box3().setFromPoints([0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Vector3(
           i & 1 ? part.max.x : part.min.x, i & 2 ? part.max.y : part.min.y, i & 4 ? part.max.z : part.min.z).applyAxisAngle(up, (f * Math.PI) / 2)));
         expect(turned.expandByScalar(SLACK).containsPoint(new Vector3(...emitterOf(code, f))), `${code} f${f}`).toBe(true);

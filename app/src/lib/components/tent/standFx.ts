@@ -23,7 +23,7 @@ export interface StandOn {
   use?: string;
   seed: number;
 }
-/** A one-off playing (engine.ts act): who, at what piece, which, since when (now's clock). */
+/** A one-off playing (effects.ts act): who, at what piece, which, since when (now's clock). */
 export interface ActOn {
   key: string;
   v: Villager3D | null;

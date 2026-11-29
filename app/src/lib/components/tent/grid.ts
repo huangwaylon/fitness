@@ -163,7 +163,7 @@ export const onTop = (parent: string, kid: { item: string; x: number; z: number;
   topPoint(topOf(parent), ...footprint(kid.item, kid.f), kid.x, kid.z);
 
 /** A point in a piece's own frame (model units, its spot at 0) as an offset in the room's: turned as the room turns the
- *  piece (engine.ts placeRoot: rotation.y = f·90°; a wall thing, in its wall's frame, at f 0) and scaled by `s` (the
+ *  piece (pieces.ts placeRoot: rotation.y = f·90°; a wall thing, in its wall's frame, at f 0) and scaled by `s` (the
  *  room's pieces stand at their model size: 1). */
 export function toRoom(local: readonly [number, number, number], f: number, s = 1): [number, number, number] {
   const t = (((f % 4) + 4) % 4) * (Math.PI / 2), c = Math.round(Math.cos(t)), n = Math.round(Math.sin(t));

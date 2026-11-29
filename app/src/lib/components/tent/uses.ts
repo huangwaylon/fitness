@@ -7,7 +7,7 @@
 // horse or a ride-on rocking with its rider (seats.ts ROCKERS, in step with villager3d.ts's rock) and the stall's
 // 「しようちゅう」 sign on its door while someone's shut in there. Everything follows from
 // the seat each phone already draws (its pose, its piece) and the clock: nothing goes over the relay. The engine
-// (tent/engine.ts) hands over who sits where each frame; this answers whether it still moves.
+// (tent/effects.ts) hands over who sits where each frame; this answers whether it still moves.
 import {
   Box3, CanvasTexture, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3, type Camera, type Material, type Object3D
 } from 'three';

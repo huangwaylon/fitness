@@ -81,6 +81,8 @@ describe('cleanData', () => {
     const fin = ['fin.idb.open', 'fin.idb.read', 'fin.idb.write', 'fin.idb.drop', 'fin.pair.net', 'fin.pair.reply', 'fin.desk.pair', 'fin.row.json', 'fin.form.chunk'];
     const counts = Object.fromEntries(fin.map((n) => [`swallow:${n}`, 1]));
     expect(cleanData('use', counts)).toEqual(counts);
+    // (the rooms' swallowed loads: a tent texture that failed, tent/textures.ts)
+    expect(cleanData('use', { 'swallow:tex.tent': 2 })).toEqual({ 'swallow:tex.tent': 2 });
     expect(cleanData('req', { why: 'pocket short', ms: 1e12 })).toEqual({ ms: 1e7 });
     expect(cleanData('perf.sheet', { sheet: 'food', first: true, chunk: 12.34, long: 48, title: 'ごはん', sheetName: 'x' })).toEqual({ sheet: 'food', first: true, chunk: 12.3, long: 48 });
     expect(cleanData('perf.sheet', { sheet: 'island.food' })).toEqual({});
