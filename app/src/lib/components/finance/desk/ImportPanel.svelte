@@ -476,7 +476,8 @@
   .grp { display: inline-flex; gap: 4px; }
   .catin { width: 120px; }
   .grid {
-    --cols: 36px 72px 40px 100px minmax(140px, 2fr) 92px 92px 84px 72px minmax(90px, 1fr) minmax(190px, 1.6fr);
+    /* (their least fits beside the rules at 1440: the 理由 column's button never clipped) */
+    --cols: 36px 72px 40px 100px minmax(110px, 2fr) 92px 84px 92px 72px minmax(90px, 1fr) minmax(190px, 1.6fr);
     flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; overflow: hidden;
   }
   .tr { display: grid; grid-template-columns: var(--cols); align-items: center; min-height: 36px; border-bottom: 1px solid var(--line); }

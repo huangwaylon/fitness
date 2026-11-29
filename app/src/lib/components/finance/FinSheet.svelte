@@ -36,7 +36,7 @@
         onclick={() => sheet?.guard(() => (open = false))}><FinIcon name="close" /></button>
     </header>
     <div class="fsheet__body">{@render children()}</div>
-    {#if footer}<footer class="fsheet__footer">{@render footer()}</footer>{/if}
+    {#if footer}<footer class="fsheet__footer" data-toast-floor>{@render footer()}</footer>{/if}
   </div>
 </Sheet>
 

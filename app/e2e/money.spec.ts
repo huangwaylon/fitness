@@ -320,6 +320,25 @@ test('one ✕ on screen: the page’s hidden while its sheet is up; closing 設�
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
+test('a delete from the form: the focus on 支出を追加 (its row gone), never <body>; a toast stands over a form\'s buttons', async ({ page }) => {
+  await openMoney(page);
+  const row = page.locator('[data-fin-entry="edemo-2026-11-18"]');
+  await press(row.locator('[data-fin-edit]'));
+  await press(page.locator('[data-fin-remove]'));
+  await press(page.locator('[data-confirm-yes]'));
+  await expect(row).toHaveCount(0);
+  await expect(page.locator('[data-fin-add]')).toBeFocused();
+  // the 削除しました toast still up: a form opened over it keeps its footer's buttons clear of it
+  await press(page.locator('[data-fin-add]'));
+  // (read in one frame: the toast times out on its own, so never measured across awaits)
+  await page.waitForFunction(() => {
+    const ts = [...document.querySelectorAll('dialog[open] .banner[role="status"]')], foot = document.querySelector('[data-fin-sheet="money.form"] footer');
+    return !!foot && ts.length > 0 && ts.every((t) => t.getBoundingClientRect().bottom <= foot.getBoundingClientRect().top + 0.5);
+  });
+  await press(page.locator('[data-fin-cancel]'));
+  await expect(page.locator('[data-fin-form]')).toHaveCount(0);
+});
+
 test('every small control has a full tap target (44px) under its look', async ({ page }) => {
   await openMoney(page);
   // (44 px, less a sub-pixel: Linux Chromium measured min-height 44px as 43.99997)

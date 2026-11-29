@@ -309,6 +309,13 @@ test('精算: prefilled with who owes whom and how much, one save brings the bal
   await shot(page, 'desk-settle');
   await page.locator('[data-f-save]').click();
   await expect(page.locator('[data-desk-balance]')).toHaveAttribute('data-desk-balance', '0');
+  // the dialog gone, the focus back on the desk's buttons (精算 now disabled: 追加), never <body>
+  await expect(page.locator('[data-desk-add]')).toBeFocused();
+  await page.locator('[data-desk-add]').click();
+  await expect(page.locator('[data-f-amt]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-f-amt]')).toHaveCount(0);
+  await expect(page.locator('[data-desk-add]')).toBeFocused();
   await expect(page.locator('[data-desk-balance] strong')).toHaveText('精算ずみ');
   await expect(page.locator('[data-desk-settle]')).toBeDisabled();
   await expect.poll(() => rec.sent.filter((s) => s.data.k === 's').map((s) => [s.data.amt, s.data.payer, s.data.ps, s.ok])).toEqual([[net, 'B', 0, true]]);

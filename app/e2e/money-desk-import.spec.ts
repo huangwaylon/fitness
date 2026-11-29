@@ -52,6 +52,10 @@ test.describe('the desk: 取り込み', () => {
     await expect(page.locator('[data-rule]')).toHaveCount(2);
     await expect(rows(page, 'skip')).toHaveCount(2);
     await expect(page.locator('[data-imp-row="2"] [data-imp-why]')).toContainText('ルールなし');
+    // beside the rules at 1440, the last column's button whole (not clipped by the sheet)
+    const grid = (await page.locator('[data-imp-grid]').boundingBox())!;
+    const add = (await page.locator('[data-imp-row="2"] [data-imp-addrule]').boundingBox())!;
+    expect(add.x + add.width).toBeLessThanOrEqual(grid.x + grid.width - 2);
     await page.locator('[data-imp-rules-save]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_c' && s.ok).map((s) => s.data.rules)).toEqual([[{ p: 'みどり', m: 'share', cat: 'Groceries' }, { p: 'ATM', m: 'skip' }]]);
     await expect(page.locator('[data-imp-rules-save]')).toBeDisabled();

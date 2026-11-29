@@ -59,7 +59,8 @@
       } else if (!up && opener) {
         const el = opener;
         opener = null;
-        requestAnimationFrame(() => el.isConnected && el.focus({ preventScroll: true }));
+        // (gone with what it opened, a deleted row's ✎ or trash: 支出を追加, never <body>)
+        requestAnimationFrame(() => (el.isConnected ? el : root?.querySelector<HTMLElement>('[data-fin-add]'))?.focus({ preventScroll: true }));
       }
     });
   });

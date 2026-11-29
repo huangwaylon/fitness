@@ -139,6 +139,16 @@
   const logMonths = monthsEnding(month, 24).reverse();
   let adding = $state<'x' | 's' | null>(null);
   const settle = $derived(balance.debtor ? { payer: balance.debtor, amt: balance.amt } : null);
+  /** The dialog closed: its button has the focus back (the dialog's unmounted, so the browser's own return is lost);
+   *  精算 disabled by the settlement just saved: 追加. */
+  function closeAdding(): void {
+    const was = adding;
+    adding = null;
+    requestAnimationFrame(() => {
+      const b = document.querySelector<HTMLButtonElement>(was === 's' ? '[data-desk-settle]' : '[data-desk-add]');
+      (b && !b.disabled ? b : document.querySelector<HTMLElement>('[data-desk-add]'))?.focus();
+    });
+  }
   function saveNew(e: FinEntry): void {
     const full: FinEntry = { ...e, id: newId('') };
     void send({ id: newId('dkn'), label: e.k === 's' ? '精算' : `追加: ${e.desc || '（メモなし）'}`, ops: [{ type: 'fin_e', before: null, after: full as unknown as Record<string, unknown> }] });
@@ -404,7 +414,7 @@
     </footer>
 
     <BulkPreview {plan} {names} onsend={(p) => void sendPlan(p)} onclose={() => (plan = null)} />
-    <EntryDialog kind={adding} {settle} config={ledger.config} {names} {me} {today} onsave={saveNew} onclose={() => (adding = null)} />
+    <EntryDialog kind={adding} {settle} config={ledger.config} {names} {me} {today} onsave={saveNew} onclose={closeAdding} />
   {/if}
 </div>
 
