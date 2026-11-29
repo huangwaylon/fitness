@@ -115,5 +115,5 @@
   .foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
   .foot .btn { margin: 0 0 var(--lip-h); width: 100%; padding-inline: 10px; white-space: nowrap; }
   .more span { margin-left: 4px; }
-  .add small { margin-left: 8px; font-size: var(--fs-s); opacity: .8; }
+  .add small { margin-left: 8px; font-size: var(--fs-s); font-weight: 600; } /* (full ink: faded it fell under 4.5:1 on the leaf) */
 </style>

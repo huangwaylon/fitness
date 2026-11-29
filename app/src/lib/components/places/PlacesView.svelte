@@ -629,7 +629,7 @@
   .state { margin: 24px 16px; text-align: center; color: var(--text-soft); font: 600 var(--fs-s)/1.5 var(--font-ui); }
   .state.none { display: grid; justify-items: center; gap: 10px; }
   .state.none p { margin: 0; }
-  .list :global(.load-error) { margin: 8px 4px; }
+  .list :global(.load-error) { width: auto; margin: 8px 4px; }
   .skel { position: relative; }
   .sk-i { width: 22px; height: 22px; border-radius: 50%; background: var(--ctl-off); }
   .sk-t { flex: 1; display: grid; gap: 6px; }

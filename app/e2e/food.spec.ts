@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { openFood, openFoodSheet } from './hud.ts';
+import { lowContrast } from './contrast.ts';
 
 const DATE = '2026-11-04T12:30';
 /** The open sheet (its banner, its box). */
@@ -69,6 +70,8 @@ test('ごはん is けんこう’s second tab (no bowl in the HUD); search ご�
   await settled(page);
   await expect(sheet(page).locator('.chip[aria-pressed=true]')).toContainText('茶碗1杯'); // its default portion, opened in place under its row
   await expect(sheet(page).locator('[data-food-open-add]')).toContainText('234 kcal'); // 追加 says what it adds
+  // the chosen portion's grams and 追加's kcal read at 4.5:1 (faded by opacity they were 3.8 and 3.9)
+  expect(await lowContrast(page, { min: 4.5, root: 'dialog[open] [data-food-open]' })).toEqual([]);
   await sheet(page).locator('[data-food-open-add]').click();
   // back in the meal's search for the next food, this one listed at its top; 完了 → the day
   await expect(sheet(page).locator('.navbar h2')).toHaveText('朝ごはん');

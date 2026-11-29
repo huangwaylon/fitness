@@ -24,14 +24,14 @@
 </button>
 
 <style>
-  /* the eye button's disc, 30 px to the eye, 40 px to the thumb */
+  /* the eye button's disc, 30 px to the eye, a 44 px hit to the thumb (design.md: controls ≥ 44px) */
   .mini {
-    appearance: none; border: 0; margin: 0; padding: 0; width: 44px; height: 40px; display: grid; place-items: center;
+    appearance: none; border: 0; margin: 0; padding: 0; width: 44px; height: 44px; display: grid; place-items: center;
     background: none; cursor: pointer; position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation; color: #A88B68;
   }
   .mini[aria-pressed='true'] { color: var(--c-ink, #4A3B2C); }
   .mini::before {
-    content: ''; position: absolute; left: 7px; top: 5px; width: 30px; height: 30px; border-radius: 50%;
+    content: ''; position: absolute; left: 7px; top: 7px; width: 30px; height: 30px; border-radius: 50%;
     background: color-mix(in srgb, var(--c-cream, #FFF9E3) 82%, transparent); box-shadow: 0 2px 0 rgba(150, 110, 70, .28), 0 2px 6px rgba(60, 40, 20, .12);
     transition: translate .12s, box-shadow .12s, background-color .12s;
   }

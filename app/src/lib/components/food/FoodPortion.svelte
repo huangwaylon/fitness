@@ -77,7 +77,7 @@
   .why.soft { margin-top: -4px; color: var(--text-soft); }
   /* the chips: theme.css .chip.big */
   .chip small { margin-left: 4px; font-size: var(--fs-xs); color: var(--text-soft); }
-  .chip[aria-pressed='true'] small { color: inherit; opacity: .7; }
+  .chip[aria-pressed='true'] small { color: var(--c-ink-soft); } /* (solid, not faded: 4.5:1 on yuzu) */
   .qty { display: flex; align-items: center; gap: 8px; }
   .mult { min-width: 3.4em; text-align: center; font-size: var(--fs-talk); }
   .grams { margin-left: auto; display: flex; align-items: baseline; gap: 6px; }

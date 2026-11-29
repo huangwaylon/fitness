@@ -29,6 +29,8 @@ test('the room bare: the buttons and the hint hidden, a drag still turns the cam
   await tentStill(page, 15_000);
   const chrome = [page.getByRole('button', { name: 'しまへ' }), page.locator('[data-fpv]'), page.locator('[data-tent-edit-open]'), page.locator('[data-tent-lights]'), page.locator('[data-room-bare]')];
   for (const c of chrome) await expect(c).toBeVisible();
+  // the pair's hits are 44 × 44 (design.md: controls ≥ 44px; they were 44 × 40)
+  for (const b of await page.locator('[data-room-bare], [data-face-cam]').all()) expect((await b.boundingBox())!.height).toBe(44);
   await tap(page, browserName, page.locator('[data-room-bare]'));
   await expect(page.locator('main[data-bare]')).toBeVisible();
   for (const c of chrome) await expect(c).toBeHidden();

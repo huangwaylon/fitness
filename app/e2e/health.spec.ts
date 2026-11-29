@@ -272,6 +272,12 @@ test('〰 傾向線 on 体重’s card: on by default, every からだ card’s 
   expect(l.x + l.width - (t.x + t.width)).toBeLessThan(2);
   const hit = await toggle.evaluate((el) => getComputedStyle(el, '::after').inset);
   expect(hit).toBe('-14px -8px');
+  // the whole 44 is its own: the chart under the line never takes its lower edge (it took 5px)
+  const own = await toggle.evaluate((el) => {
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return [-21, 21].map((dy) => { const h = document.elementFromPoint(cx, cy + dy); return !!h && (h === el || el.contains(h)); });
+  });
+  expect(own).toEqual([true, true]);
   await expect(weight.locator('path[data-trend]')).toHaveCount(1);
   await toggle[how]();
   await expect(toggle).toHaveAttribute('data-weight-line', 'raw');

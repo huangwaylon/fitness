@@ -98,7 +98,7 @@
 
 <style>
   /* a soft word in the stat line, its tap area 44 px tall without growing the line */
-  .est { all: unset; position: relative; cursor: pointer; color: var(--text-soft); font: inherit; white-space: nowrap; }
+  .est { all: unset; position: relative; z-index: 1; cursor: pointer; color: var(--text-soft); font: inherit; white-space: nowrap; } /* (z: its hit over the chart drawn under it) */
   .est::after { content: ''; position: absolute; inset: -14px -8px; }
   .est:focus-visible { border-radius: var(--r-chip); }
   /* 体重's toggle at the line's right end (the chip beside the stats, not pushed away from them) */
