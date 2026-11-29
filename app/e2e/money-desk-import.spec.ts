@@ -150,12 +150,12 @@ test.describe('the desk: 取り込み', () => {
 test.describe('the desk: 取り込み, a big file', () => {
   test.use(DESK);
 
-  // A year of a busy statement (3,000 made-up rows): the staging list draws a window (as the table), so loading it,
+  // A busy statement (1,000 made-up rows: 3,000 timed out on CI's chromium-x3, three copies at once, 7760f6090; 1,000 is still ~10× the window): the staging list draws a window (as the table), so loading it,
   // ticking a row and switching the filter stay quick; the last row reached by scrolling, edited in place.
-  test('3,000 rows pasted: a window of rows drawn, every row reachable, a cell edited at the end', async ({ page, context }) => {
+  test('1,000 rows pasted: a window of rows drawn, every row reachable, a cell edited at the end', async ({ page, context }) => {
     await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
-    const N = 3000;
+    const N = 1000;
     const lines = ['入出金明細', ...Array.from({ length: N }, (_, i) => bank(`2026年${1 + (i % 12)}月${1 + (i % 28)}日`, `ミセ${i}`, 100 + (i % 900), 9_000_000 - i * 37))];
     await page.locator('[data-imp-paste]').fill(lines.join('\n'));
     const t0 = Date.now();
