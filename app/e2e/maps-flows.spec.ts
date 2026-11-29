@@ -59,7 +59,8 @@ test.describe('393×852', () => {
     const how = howOf(info.project.name);
     await phone(page, context);
     await fromMenu(page, 'places', how);
-    await settled(page);
+    // (the first open only writes the copy: the list's count, never its drawn map, waited on. Two drawn opens of
+    // 3,400 places took ~28 s of CI's software GL, at the 30 s timeout: flaky, full logic tier 46090366718, 46092765897)
     await expect(meta(page)).toContainText('3,400件');
     // (the copy written: IndexedDB)
     await expect.poll(() => page.evaluate(() => new Promise<number>((res) => {

@@ -34,8 +34,8 @@ export function useCake(w: World, o: { enabled: () => boolean; on: () => boolean
   let api!: Prop;
   const stop = $effect.root(() => {
     const date = $derived(localDateAt(minuteNow().getTime()));
-    let out = $state(false);
-    $effect(() => void (out = candlesOut(date)));
+    // (the day's answer, a blow-out (mine or another's) over it till the day turns: a writable $derived, no effect)
+    let out = $derived(candlesOut(date));
     /** Its spot (world.ts CAKE, on the island's layout: site.rev). */
     const at = $derived((void site.rev, CAKE));
     /** The birthday song on the island's stage (events.ts `happy-birthday`), and whether it's playing (anyone's tap). */

@@ -8,6 +8,7 @@ import { lastOkAt, post, type ApiError } from './transport.ts';
 import { newestLedgers, newestWallets } from './wallets.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
 import { count, log } from './log.ts';
+import { swallowed } from '#lib/quiet.ts';
 
 export interface QueuedEvent {
   id: string;
@@ -62,7 +63,7 @@ function readList(k: string): QueuedEvent[] {
   try {
     raw = kv?.getItem(k) ?? null;
   } catch {
-    /* unreadable: as empty */
+    swallowed('queue.unreadable'); // (as empty)
   }
   const c = lists.get(k);
   if (c && c.kv === kv && c.raw === raw) return c.list;
@@ -70,8 +71,11 @@ function readList(k: string): QueuedEvent[] {
   try {
     q = raw ? JSON.parse(raw) : null;
   } catch {
-    /* corrupt: as empty */
+    /* corrupt: as empty, counted below */
   }
+  // (a text that isn't a list: its unsent events are gone at the next write. Counted once per text (the cache above),
+  // the only trace of a lost queue in IslandLog: review 11-29)
+  if (raw && !Array.isArray(q)) swallowed('queue.corrupt');
   const list = Array.isArray(q) ? q.filter(isEvent) : [];
   lists.set(k, { kv, raw, list });
   return list;

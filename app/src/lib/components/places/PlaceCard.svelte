@@ -45,7 +45,7 @@
   // place's id so a stale answer never lands on the next card. A place with photos holds the band as the paper box
   // while its links are out (E3: the title doesn't jump when they land; none reached: the box goes).
   const detail = $derived(e.p.det ?? null);
-  let pics = $state<{ id: string; urls: string[] } | null>(null);
+  let pics = $state.raw<{ id: string; urls: string[] } | null>(null);
   let settled = $state<string | null>(null);
   $effect(() => {
     const id = p.id, n = detail?.pn ?? 0;

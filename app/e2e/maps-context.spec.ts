@@ -42,7 +42,9 @@ test('trip: a context lost and restored keeps the view the user panned to', asyn
   const b = (await page.locator('dialog[open] .maplibregl-canvas').boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
-  for (let k = 1; k <= 12; k++) await page.mouse.move(b.x + b.width / 2 - k * 12, b.y + b.height / 2 - k * 6, { steps: 3 });
+  // (the same 144 × 72 px drag in 8 events, not 36: each a software-GL frame on CI, where 36 of them ran this test into
+  // its 30 s timeout mid-drag: full logic tier 46158163384, quarantined 11-28)
+  for (let k = 1; k <= 4; k++) await page.mouse.move(b.x + b.width / 2 - k * 36, b.y + b.height / 2 - k * 18, { steps: 2 });
   await page.mouse.up();
   await mapSettled(page);
   const c2 = (await mapState(page)).center!;

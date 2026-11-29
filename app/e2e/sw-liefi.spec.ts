@@ -8,7 +8,7 @@ import { fromMenu, hudMenu, openKenkou } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
 import { routePlaces } from './places.ts';
-import { shellOf } from './swShell.ts';
+import { shellSettles } from './swShell.ts';
 
 test.use({ serviceWorkers: 'allow', viewport: { width: 393, height: 852 } });
 
@@ -77,7 +77,7 @@ test('lie-fi: the cached shell, the HUD and every sheet seen before, with its da
   expect(hung.length, 'the network was asked (and never answered)').toBeGreaterThan(0);
   // the page answered before the network's page was read, and the worker's check read it after (`same`): till 11-23
   // the answer waited 400 ms on it and then gave it up (`cache`)
-  await expect.poll(() => shellOf(page), { timeout: 15_000 }).toBe('same');
+  await shellSettles(page, 'same');
   release();
 });
 

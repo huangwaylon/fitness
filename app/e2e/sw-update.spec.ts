@@ -7,7 +7,7 @@ import { islandUp } from './island.ts';
 import { fromMenu, hudMenu } from './hud.ts';
 import { newRecord } from './record.ts';
 import { ORIGIN as ITS, cors, payload } from './its.ts';
-import { shellOf } from './swShell.ts';
+import { shellOf, shellSettles } from './swShell.ts';
 
 test.use({ serviceWorkers: 'allow' });
 // one test at a time, in order: a deploy (scripts/serve-build.ts /__e2e/deploy) changes the worker's script for the
@@ -310,7 +310,7 @@ test('a launch after a deploy is the cached shell (`new`), its lazy sheets from 
   await unfresh(page);
   await page.goto('?demo');
   await islandUp(page);
-  await expect.poll(() => shellOf(page)).toBe('same');
+  await shellSettles(page, 'same');
   await expect.poll(() => fresh(page)).toBe(true);
   await page.goto('?demo');
   await islandUp(page);
@@ -320,7 +320,7 @@ test('a launch after a deploy is the cached shell (`new`), its lazy sheets from 
   await page.goto('?demo&e2eSlowBody=3000');
   await islandUp(page);
   expect(await buildOf(page)).toBe(own);
-  await expect.poll(() => shellOf(page), { timeout: 10_000 }).toBe('same');
+  await shellSettles(page, 'same');
   // offline: the cached shell at once
   await context.setOffline(true);
   await page.goto('?demo');
@@ -335,7 +335,7 @@ test('a launch after a deploy is the cached shell (`new`), its lazy sheets from 
   expect(open?.fromServiceWorker()).toBe(true);
   await islandUp(page);
   expect(await buildOf(page)).toBe(own);
-  await expect.poll(() => shellOf(page)).toBe('new');
+  await shellSettles(page, 'new');
   expect(await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('?e2e=')).length), 'none of the deploy\'s chunks').toBe(0);
   // (設定, then ずかん from it: two lazy sheets)
   await fromMenu(page, 'zukan');
@@ -391,7 +391,7 @@ test('a cold open at ?open=its into a waiting deploy opens ボット on 保養�
   await page.goto('?open=its&e2eVersion=next');
   await islandUp(page);
   expect(await buildOf(page)).toBe(own);
-  await expect.poll(() => shellOf(page)).toBe('new');
+  await shellSettles(page, 'new');
   const sheet = page.locator('dialog[open] [data-bots]');
   await expect(sheet).toHaveAttribute('data-tab', 'its');
   await expect(sheet.locator('[data-its-verdict]')).toBeVisible();

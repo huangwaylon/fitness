@@ -10,7 +10,7 @@
   import { areaOf, tapsNow } from '../world3d/pick3d.ts';
 
   const w = useWorld();
-  let boxes = $state<{ box: HitBox; kind: string; own: boolean }[]>([]);
+  let boxes = $state.raw<{ box: HitBox; kind: string; own: boolean }[]>([]);
   onMount(() => {
     let raf = 0;
     const frame = () => {

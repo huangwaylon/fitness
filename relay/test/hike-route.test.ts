@@ -170,6 +170,7 @@ describe('POST /hiking', () => {
     console.log(`10k points: JSON ${(json.length / 1e6).toFixed(2)} MB, parse + convert ${(t1 - t0).toFixed(1)} ms, fitTrack ${(t2 - t1).toFixed(1)} ms, ${t.pts.length} kept`);
     expect(t.pts.length).toBeGreaterThan(1);
     expect(t).toEqual(trackOf(r.pts, r.wpts));
-    expect(t2 - t1).toBeLessThan(100);
+    // (fitTrack's time budget is app/src/lib/contract/hikeTrack.test.ts's, warmed and averaged: one cold call here
+    // timed against 100 ms was the flakier copy of it, review 11-29)
   });
 });

@@ -253,7 +253,7 @@ describe('the read guards', () => {
     expect(a('finlog', { type: 'fin_t', desc: true, after: d2.next })).toEqual({ ok: true, rows: [] });
   });
 
-  it('a 50k-row log: a page reads ≤ limit + 1 rows (a filtered look its window and page), never a full scan; the check < 1 s', () => {
+  it('a 50k-row log: a page reads ≤ limit + 1 rows (a filtered look its window and page), never a full scan; the check reads the 55k rows at most twice, in time', () => {
     // the store's SQL counted and its statements kept (the record's wrapper, test/sqlite.ts reads)
     const seen: { q: string; b: unknown[] }[] = [];
     const spy: Sql = { exec: (q, ...bs) => (seen.push({ q, b: bs }), db.sql.exec(q, ...bs)) } as Sql;
@@ -287,14 +287,18 @@ describe('the read guards', () => {
       expect(measure(q).reads, JSON.stringify(q)).toBeLessThanOrEqual(lim + 1);
     }
     for (const q of [{ who: 'A' }, { type: 'fin_t' }, { who: 'B', desc: true }]) expect(measure(q).reads, JSON.stringify(q)).toBeLessThanOrEqual(FINLOG_SCAN_MAX + FINLOG_PAGE_MAX + 1);
-    // the nightly check over it all: in time, no drift; then again (the digest compared)
-    const t0 = performance.now();
+    // the nightly check over it all: the log and the events read at most twice (~110k), no drift; then again (the digest
+    // compared). The rows read, not the clock, is the bound: alone ~0.2 s, but a busy full run took 1.1 s once (a red
+    // `< 1 s`, review 11-29); 5 s still fails a check that re-reads the log per entry (quadratic: minutes)
+    const r0 = db.reads(), t0 = performance.now();
     expect(store.fin.check()).toMatchObject({ drift: false, slots: 0, digest: true, n: 5000 });
-    const t1 = performance.now();
+    const r1 = db.reads(), t1 = performance.now();
     expect(store.fin.check()).toMatchObject({ drift: false, digest: true });
-    const t2 = performance.now();
-    expect(t1 - t0).toBeLessThan(1000);
-    expect(t2 - t1).toBeLessThan(1000);
+    const r2 = db.reads(), t2 = performance.now();
+    expect(r1 - r0).toBeLessThanOrEqual(2 * 55_000 + 10);
+    expect(r2 - r1).toBeLessThanOrEqual(2 * 55_000 + 10);
+    expect(t1 - t0).toBeLessThan(5000);
+    expect(t2 - t1).toBeLessThan(5000);
   });
 });
 

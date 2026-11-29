@@ -80,7 +80,7 @@
   // 川の道 (RiverTool.svelte, imported as it opens): the save it's worked out, shown in the 3D preview
   let riverPreview = $state.raw<Layout | null>(null);
   let selected = $state<Set<string>>(new Set());
-  let issues = $state<Issue[]>([]);
+  let issues = $state.raw<Issue[]>([]);
   let focus = $state<Issue | null>(null);
   let toast = $state<string | null>(null);
   let sent = $state(0);
@@ -238,7 +238,7 @@
 
   // the issues, a moment after a change, and where the visitor stands while no usable mark of theirs is down (spots.ts
   // stageOf)
-  let auto = $state<AutoSpot[]>([]);
+  let auto = $state.raw<AutoSpot[]>([]);
   function autoSpots(l: Layout): AutoSpot[] {
     const st = markerSpot(l, 'plaza')?.at ? null : stageOf(l);
     return st ? [{ label: 'お客さんの場所（自動）', x: st[0], z: st[1] }] : [];
