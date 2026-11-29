@@ -4,6 +4,7 @@
   // 支払った人 → 日付 → 分担); よく使うメモ as chips. Saved as one batch (⌘Z undoes it). 保存 always answers: a refused
   // field says why at the field (the phone's form: from the value refused, cleared as it's edited), focused. A dialog
   // centred on the desk's window, not a bottom sheet.
+  import { untrack } from 'svelte';
   import Sheet from '../../ui/Sheet.svelte';
   import Phrases from '../../ui/Phrases.svelte';
   import { FIN_BP, FIN_DESC, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
@@ -33,16 +34,21 @@
   let d = $state('');
   /** A's share, whole percent, as typed. */
   let aPct = $state('50');
+  // the form filled when it opens (on `kind` alone: reading `payer` or the config here re-ran it on a payer picked or a
+  // read of the record, putting every field back)
   $effect(() => {
-    open = kind !== null;
-    if (!kind) return;
-    payer = kind === 's' && settle ? settle.payer : me;
-    amt = kind === 's' && settle ? String(settle.amt) : '';
-    desc = kind === 's' ? '精算' : '';
-    cat = '';
-    d = today;
-    aPct = String(aDefault(payer));
-    refused = null;
+    const k = kind;
+    untrack(() => {
+      open = k !== null;
+      if (!k) return;
+      payer = k === 's' && settle ? settle.payer : me;
+      amt = k === 's' && settle ? String(settle.amt) : '';
+      desc = k === 's' ? '精算' : '';
+      cat = '';
+      d = today;
+      aPct = String(aDefault(payer));
+      refused = null;
+    });
   });
   const aDefault = (p: PersonId): number => {
     const ps = defaultSplitFor(config, p);

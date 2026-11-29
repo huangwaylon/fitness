@@ -201,6 +201,18 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   await page.locator('[data-f-date]').fill('');
   await page.locator('[data-f-save]').click();
   await expect(page.locator('[data-f-error="date"]')).toBeVisible();
+  // the payer changed keeps what's typed (only the share follows the payer's default)
+  await page.locator('[data-f-date]').fill('2026-10-02');
+  await page.locator('[data-f-desc]').fill('Kept');
+  await page.locator('[data-f-payer]').selectOption('B');
+  await expect(page.locator('[data-f-payer]')).toHaveValue('B');
+  await expect(page.locator('[data-f-amt]')).toHaveValue('1200');
+  await expect(page.locator('[data-f-desc]')).toHaveValue('Kept');
+  await expect(page.locator('[data-f-date]')).toHaveValue('2026-10-02');
+  await page.locator('[data-f-payer]').selectOption('A');
+  await page.locator('[data-f-date]').fill('');
+  await page.locator('[data-f-save]').click();
+  await expect(page.locator('[data-f-error="date"]')).toBeVisible();
   // centred with a margin, not a bottom sheet
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   const box = (await page.locator('dialog[open]').boundingBox())!;
