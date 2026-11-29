@@ -62,7 +62,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **The band** (sticky, `Header.svelte`): the balance from the viewer's side (「うめに払う分」 / 「うめからもらう分」,
   or 精算ずみ; the heading's `aria-label` the sentence), ↻, ⚙ (お金's 設定), in the island its ✕ (hidden while a
   sheet is up: one ✕ on screen). No settle button, as in the old app: a settlement comes back as an entry (the sync,
-  later the bank import, or the desk's 精算); a recorded one opens as 精算を編集.
+  the desk's 取り込み, or its 精算); a recorded one opens as 精算を編集.
 - **アクセントカラー** (設定's first field, the old app's swatches, order and names: 藍 (default) · 松葉 · 青緑 · 紫根 ·
   焦茶; hint 「この端末だけの設定です。」, its 「言語と同じく、」 dropped with the language): applied at once, kept per device
   in localStorage `island.money.accent` (`accent.svelte.ts`; the island's sheet and a /money tab share it, the home-screen
@@ -159,6 +159,28 @@ the same event ids).
   and balance in ink (money's direction never in a hue); control edges `--ink-4` (3:1 on the ground and the wash). The
   kit (ui/Sheet, NavButton, `.btn`, `.input`) through its semantic tokens remapped on `.desk`.
 
+## The desk's import
+取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV pasted or
+dropped, read in the browser only (never uploaded; nothing kept but the entries sent). UTF-8, else Shift_JIS converted,
+else refused with why. Formats (guessed, changeable): お金's export (round trip), the old app's Sheet tabs (the payer
+chosen; a settlements tab by its `payer` column), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
+balance, note), or any table with its columns mapped (remembered per header on this device).
+- **Staging:** each row OK, 要確認 (why), 重複 (its id in the record, deleted too; the same id twice in the file; a live
+  entry of the same date, yen and folded memo: 取り込む takes that one anyway) or スキップ (a rule, by hand, money in, a
+  file's deleted row); a cell edits in place, the selection's 種別 / payer / share / category in bulk.
+- **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`, the old bank script's very ids: a statement
+  imported again, by either, is 重複.
+- **Amounts:** whole yen (full-width, ¥, 円, commas, `△`/`(…)` negatives); a real fraction or another currency 要確認.
+- **Rules** (bank, or a table without a category column): ordered, first match; the row's text contains the pattern
+  (folded: width, case, kana, dashes) and its yen within `min`…`max` → `own` (100 %), `share` (its share or the
+  import's default), `settle` or `skip`, a category, a payer. No match: shared 未分類 at the default, flagged. Kept on
+  the config (`fin_c.rules`, ≤ 200, pattern ≤ 60, members only, never in the repo); the phone ignores them, 設定 and the
+  sync keep them.
+- **Reconciliation:** the statement's debits = OK + スキップ + 重複 to the yen, nothing 要確認 (credits listed apart);
+  the balance now → after.
+- **Commit:** a preview, then the OK rows as batches of ≤ 256 (`dki…`, one group each, labelled `取り込み 2/3（256件）`
+  when split), each on ⌘Z; 変更履歴 says 取り込み n件. The guest never sees the desk; the relay refuses its `fin_*`.
+
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
 (一括変更 n件, 元に戻す `dku…`, Sheetから同期 n件 `sync-…`, 取り込み n件); 30 lines a page, a batch never cut.
@@ -252,7 +274,7 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
   cleaned twice is unchanged), `lib/finance/*.test.ts` (split, balance, recurring, ledger, fold, money: incl. what a
   Japanese keyboard types), `store/demo/fin.test.ts` (the made-up ledger never after `now`).
 - UI logic: `components/finance/view.test.ts`, `history.test.ts`, `source.test.ts`, `standalone.svelte.test.ts`;
-  `desk/*.test.ts` (filters, batches and inverses, CSV / XLSX, the store); `service-worker/money.test.ts`.
+  `desk/*.test.ts` (filters, batches and inverses, CSV / XLSX, the store, the import's parsing and staging); `service-worker/money.test.ts`.
 - Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, sync upsert),
   `relay/test/finlog.test.ts` (one row per write path, `g`, paging, the guest, the read guards on a 50k log, drifts,
   clashes), `metrics-kept.test.ts` (FIN_LOG_TOUCH),
@@ -262,12 +284,12 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
   offline); the desk at 1440×900 on a seeded record of made-up money (`e2e/moneyDesk.ts`: the seed, the locators,
   `backLater`): `money-desk.spec.ts` (the table, filters, keys, export, the guest), `money-desk-bulk.spec.ts` (bulk
   changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期, 設定, the key, pairing), `money-history.spec.ts`
-  (変更履歴, desk and phone); WebKit for the sheets.
+  (変更履歴, desk and phone), `money-desk-import.spec.ts` (取り込み); WebKit for the sheets.
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
 
 ## Limits and follow-ups
 - **Cutover:** the Sheet stays the record until the owner moves over; the sync's parity holding run after run is the
   precondition, then the sync retires and the record is the only copy.
-- **Bank import** (phase 2): settlements and expenses from the bank; until then from the sync or the desk's 精算.
+- **Bank import** (phase 2) done: [the desk's import](#the-desks-import); the old local Python bank script is retired.
 - **Keys:** per person, so a lost device costs that member's key rotation (all their devices re-pair).
 - `finance/desk/EntryDialog.svelte` and `desk/labels.ts balanceLine` still to fold into the shared finance components.

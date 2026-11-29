@@ -62,7 +62,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
   system fonts, glyphs and its 🐼 / 🐻 person marks (an exception to no emoji in chrome, this page only), in the
   old app's colours too (its warm neutrals, the chart's six, its five アクセントカラー presets per device: the owner,
   2026-11-29), the island's chrome round it (its ✕, toasts); no settle button on the phone (the old app had none: settlements
-  come from the sync, the desk's 精算 or a later bank import); deletes confirm first and come back from 削除ずみ, no
+  come from the sync, the desk's 精算 or the desk's 取り込み); deletes confirm first and come back from 削除ずみ, no
   取り消す; its ¥ icon on /money. Why: the two already know that app.
 - <a id="the-guest"></a>**The guest:** the same app as a member, its villager and own wallet too, but never the
   members' からだ figures, enforced by the record (`contract/guest.ts`, [backend](backend.md#the-guest)); its wallet
