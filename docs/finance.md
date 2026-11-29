@@ -139,8 +139,9 @@ the same event ids).
   (≤ `GROUP_MAX`). A bulk change (category, payer, share, delete, restore) previews the count and the balance
   before → after; a delete needs 「削除」 typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
   the inverse as another batch, skipping slots changed since; an added entry undone is deleted (`del`).
-- **履歴:** a row's `finlog` in a drawer (who, Tokyo time, each field before → after), 30 a page (もっと見る reads the
-  next by `after`).
+- **履歴:** a row's `finlog` in a drawer (who, Tokyo time, each field before → after; 作成, a ⌘Z's 元に戻す), 30 a page
+  (もっと見る reads the next by `after`); an entry's (the table's 履歴), a recurring cost's (定期's form) and the
+  config's (設定). The whole history: the 変更履歴 tab ([History](#history)).
 - **精算** prefilled with who owes whom; **定期:** every template field and a 12-month grid (recorded, due, not
   scheduled; a due fixed amount records with a click); **設定:** categories, default shares, presets (forward only),
   アクセントカラー.
@@ -164,6 +165,23 @@ the same event ids).
   in ink (the old app's rule: money's direction never in a hue). Control edges `--ink-4`, not `--line-input` (under 3:1
   on the ground and the wash). The kit inside (ui/Sheet, NavButton, `.btn`, `.input`) takes it through its semantic
   tokens remapped on `.desk`. 設定 has the phone's swatches too (this device's, never part of 保存).
+
+## History
+Who changed what and when, from `fin_log` (`finlog`), read the same way on the desk and the phone
+(`components/finance/history.ts`, pure): a row is a change, each field before → after in the desk's words (`labels.ts`:
+amounts by `formatYen`, a share as %, a delete or restore stated as 状態 有効 → 削除); a no-op row (nothing moved but a
+delete's time or the import's mark) never shown. Rows of one batch (`g`) are one line: 一括変更 n件 (a desk bulk change),
+元に戻す (a ⌘Z: `dku…`), Sheetから同期 n件 (`sync-…`, by 同期), 取り込み n件 (the admin's import); a batch of one or
+none, the change itself (「スーパー ¥3,200 → ¥3,400」). 30 lines a page, もっと見る reading on; a batch is never cut at
+a page's end.
+- **Desk** (変更履歴 tab, `desk/HistoryPanel.svelte`, its own chunk): who · when · what · the balance moved (「残高 ¥200
+  ウェイ側へ」), a batch opened to its rows; filters by person (`who`: ウェイ / うめ / 同期) and type (支出 / 定期 / 設定),
+  the record's, and month (in the browser: the read stops past its start); CSV of the filtered history, paged through
+  finlog (toCsv: formula-like cells as text), waiting out the record's per-minute `busy`.
+- **Phone** (設定 → 変更履歴, and an entry's 履歴 from its form: `HistorySheet.svelte`, precached): the old app's list,
+  何を over 誰が · いつ (「うめ · 11/28 21:04」); online only (offline: a calm note, no read); no badges, unread or push.
+- A feed read refused for the account's read budget (`budget`, the relay's 429) says 今は読み込めません。少し待ってから
+  もう一度お試しください。; a row's own 履歴 is still read. The guest never sees any of it (no お金; the relay refuses).
 
 ## API
 On `/api` (members; the guest `forbidden`):
@@ -249,8 +267,9 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
 - Contract and logic: `contract/finance.test.ts`, `contract/guest.test.ts`, `contract/cleanOrder.test.ts` (a text
   cleaned twice is unchanged), `lib/finance/*.test.ts` (split, balance, recurring, ledger, fold, money: incl. what a
   Japanese keyboard types), `store/demo/fin.test.ts` (the made-up ledger never after `now`).
-- UI logic: `components/finance/view.test.ts`, `source.test.ts`, `standalone.svelte.test.ts`; `desk/*.test.ts`
-  (filters, batches and inverses, CSV / XLSX, the store); `service-worker/money.test.ts`.
+- UI logic: `components/finance/view.test.ts`, `history.test.ts` (the history's words, batches, paging, CSV),
+  `source.test.ts`, `standalone.svelte.test.ts`; `desk/*.test.ts` (filters, batches and inverses, CSV / XLSX, the store);
+  `service-worker/money.test.ts`.
 - Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, sync upsert),
   `relay/test/finlog.test.ts` (one row per write path, `g`, paging, the guest, the read guards on a 50k log, drifts,
   clashes), `metrics-kept.test.ts` (FIN_LOG_TOUCH),
@@ -259,7 +278,8 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts` (/money, pairing), `money-sw.spec.ts` (its worker
   offline); the desk at 1440×900 on a seeded record of made-up money (`e2e/moneyDesk.ts`: the seed, the locators,
   `backLater`): `money-desk.spec.ts` (the table, filters, keys, export, the guest), `money-desk-bulk.spec.ts` (bulk
-  changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期, 設定, the key, pairing); WebKit for the sheets.
+  changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期, 設定, the key, pairing), `money-history.spec.ts`
+  (変更履歴 on the desk and the phone, the drawers, the budget's note, the guest); WebKit for the sheets.
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
 
 ## Limits and follow-ups
