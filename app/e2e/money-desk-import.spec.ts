@@ -142,3 +142,44 @@ test.describe('the desk: 取り込み', () => {
     await expect(page.locator('[data-imp-commit]')).toHaveText('取り込む（1件）');
   });
 });
+
+test.describe('the desk: 取り込み, a big file', () => {
+  test.use(DESK);
+
+  // A year of a busy statement (3,000 made-up rows): the staging list draws a window (as the table), so loading it,
+  // ticking a row and switching the filter stay quick; the last row reached by scrolling, edited in place.
+  test('3,000 rows pasted: a window of rows drawn, every row reachable, a cell edited at the end', async ({ page, context }) => {
+    await openDesk(page, context);
+    await page.locator('[data-tab="imp"]').click();
+    const N = 3000;
+    const lines = ['入出金明細', ...Array.from({ length: N }, (_, i) => bank(`2026年${1 + (i % 12)}月${1 + (i % 28)}日`, `ミセ${i}`, 100 + (i % 900), 9_000_000 - i * 37))];
+    await page.locator('[data-imp-paste]').fill(lines.join('\n'));
+    const t0 = Date.now();
+    await page.locator('[data-imp-load]').click();
+    await expect(page.locator('[data-imp-commit]')).toHaveText(`取り込む（${N}件）`);
+    const loaded = Date.now() - t0;
+    const grid = page.locator('[data-imp-grid]');
+    await expect(grid).toHaveAttribute('data-rows', String(N));
+    // a row ticked, the filter switched: the bulk bar and the filtered list
+    const t1 = Date.now();
+    await rows(page).first().locator('input[type="checkbox"]').check();
+    await expect(page.locator('[data-imp-bulk]')).toHaveAttribute('data-imp-bulk', '1');
+    const ticked = Date.now() - t1;
+    const t2 = Date.now();
+    await page.locator('[data-imp-show="skip"]').click();
+    await expect(grid).toHaveAttribute('data-rows', '0');
+    await page.locator('[data-imp-show="all"]').click();
+    await expect(grid).toHaveAttribute('data-rows', String(N));
+    const filtered = Date.now() - t2;
+    test.info().annotations.push({ type: 'perf', description: `load ${loaded} ms, tick ${ticked} ms, filter ×2 ${filtered} ms` });
+    expect(await rows(page).count()).toBeLessThan(120);
+    // the end of the list scrolled to: the last row drawn, its memo edited
+    await page.locator('[data-imp-body]').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const lastRow = page.locator(`[data-imp-row="${N - 1}"]`);
+    await expect(lastRow).toBeVisible();
+    await lastRow.locator('[data-col="desc"] button').click();
+    await page.locator('[data-imp-edit]').fill('ミセ最後');
+    await page.locator('[data-imp-edit]').press('Enter');
+    await expect(lastRow.locator('[data-col="desc"]')).toHaveText('ミセ最後');
+  });
+});

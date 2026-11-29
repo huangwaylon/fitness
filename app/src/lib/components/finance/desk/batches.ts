@@ -98,7 +98,7 @@ export interface BulkPlan {
   tooMany: boolean;
 }
 
-const BULK_LABEL: Record<BulkChange['kind'], string> = { cat: 'カテゴリー変更', payer: '支払った人の変更', share: '分担の変更', del: '削除', restore: '復元' };
+const BULK_LABEL: Record<BulkChange['kind'], string> = { cat: 'カテゴリー変更', payer: '支払った人の変更', share: '分担の変更', del: '削除', restore: '元に戻す' };
 
 /** A bulk change previewed: the batch it would send and what it does to the balance. `all`: every entry (the balance). */
 export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[], c: BulkChange, now: number, id: string): BulkPlan {

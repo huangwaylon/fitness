@@ -90,7 +90,7 @@
           {#if plan.batch.ops.length > sample.length}<li class="soft">ほか{plan.batch.ops.length - sample.length}件</li>{/if}
         </ul>
       {/if}
-      <p class="soft small">⌘Zでまとめて元に戻せます</p>
+      <p class="soft small">⌘Zでまとめて取り消せます</p>
     </div>
   {/if}
 </Sheet>

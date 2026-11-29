@@ -6,7 +6,7 @@ import { newRecord } from './record.ts';
 import type { Who } from './relay.ts';
 
 export const DESK = { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 } as const;
-const CATS = ['Groceries', 'Dining', 'Household', 'Travel', 'Rent', 'Other'];
+export const CATS = ['Groceries', 'Dining', 'Household', 'Travel', 'Rent', 'Other'];
 const DESCS = ['スーパー', 'カフェ', 'ドラッグストア', '電車', '家賃', '日用品', 'パン屋', '映画'];
 /** The live rows the seed shows (36 entries and a settlement; one deleted hidden). */
 export const SEEDED = 37;

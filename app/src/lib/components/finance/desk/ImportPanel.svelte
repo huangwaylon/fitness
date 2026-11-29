@@ -1,10 +1,10 @@
 <script lang="ts">
   // 取り込み on the desk (DeskApp.svelte, its own chunk; docs/finance.md "The desk's import"): a CSV / TSV pasted or
   // dropped (an お金 export, the old app's Sheet, a bank statement, or any table mapped by hand), read here in the
-  // browser and never sent: a staging sheet of every row with its status (OK / 要確認 and why / 重複 / スキップ), each row
-  // and the selection set by hand (種別, 支払った人, 分担, カテゴリー; a cell edited in place), the bank's rules (ordered,
-  // "contains" and an amount range; kept on the config: members only), the totals and the reconciliation to the yen, the
-  // balance after. 取り込む previews, then sends the OK rows as batches of ≤ 256 (each undoable: ⌘Z; 変更履歴's
+  // browser and never sent: a staging sheet of every row (drawn a window at a time) with its status (OK / 要確認 and
+  // why / 重複 / スキップ), each row and the selection set by hand (種別, 支払った人, 分担, カテゴリー; a cell edited in
+  // place), the bank's rules (ordered, "contains" and an amount range; kept on the config: members only), the totals and
+  // the reconciliation to the yen, the balance after. 取り込む previews, then sends the OK rows as batches of ≤ 256 (each undoable: ⌘Z; 変更履歴's
   // 取り込み n件). The logic: importParse.ts, importFormats.ts, importRules.ts, importStage.ts.
   import { untrack } from 'svelte';
   import { FIN_BP, FIN_RULE_P, FIN_RULES_MAX, type FinRule } from '#lib/contract/finance.ts';
@@ -148,6 +148,14 @@
   const noRule = $derived(rows.filter((r) => r.rule === -1 && r.status !== 'skip').length);
   let show = $state<'all' | Status | 'norule'>('all');
   const visible = $derived(show === 'all' ? rows : show === 'norule' ? rows.filter((r) => r.rule === -1 && r.status !== 'skip') : rows.filter((r) => r.status === show));
+  // the list drawn a window at a time, as the table (rows of ROW_H: a 3,000-row statement draws a few dozen)
+  const ROW_H = 36;
+  const OVERSCAN = 12;
+  let top = $state(0);
+  let height = $state(600);
+  const first = $derived(Math.max(0, Math.floor(top / ROW_H) - OVERSCAN));
+  const last = $derived(Math.min(visible.length, Math.ceil((top + height) / ROW_H) + OVERSCAN));
+  const shown = $derived(visible.slice(first, last));
   const count = (s: Status): number => (s === 'skip' ? rows.filter((r) => r.status === 'skip').length : recon[s].n);
   const cats = $derived([...new Set([...ledger.config.cats, ...rules.map((r) => r.cat ?? '').filter(Boolean)])]);
 
@@ -313,8 +321,9 @@
             <span class="th" role="columnheader">支払った人</span><span class="th" role="columnheader">分担 A:B</span><span class="th" role="columnheader">カテゴリー</span>
             <span class="th" role="columnheader">理由</span>
           </div>
-          <div class="tbody">
-            {#each visible as r (r.i)}
+          <div class="tbody" bind:clientHeight={height} onscroll={(e) => (top = e.currentTarget.scrollTop)} data-imp-body>
+            <div class="space" style:height="{visible.length * ROW_H}px" style:padding-top="{first * ROW_H}px">
+            {#each shown as r (r.i)}
               <div class="tr st-{r.status}" class:sel={selected.has(r.i)} role="row" data-imp-row={r.i} data-status={r.status}>
                 <span class="td" role="cell"><input type="checkbox" checked={selected.has(r.i)} aria-label="{r.n}行目を選択" onchange={(e) => toggle(r.i, e.currentTarget.checked)} /></span>
                 <span class="td" role="cell"><span class="badge b-{r.status}">{STATUS_NAME[r.status]}</span></span>
@@ -358,9 +367,9 @@
                   {#if r.rule === -1 && r.status !== 'skip'}<button type="button" class="mini" onclick={() => addRule(src.rows[r.i]?.text.split(' ')[0] ?? '')} data-imp-addrule>ルールに</button>{/if}
                 </span>
               </div>
-            {:else}
-              <p class="empty">この条件の行はありません</p>
             {/each}
+            </div>
+            {#if !visible.length}<p class="empty">この条件の行はありません</p>{/if}
           </div>
         </div>
       </div>
@@ -475,6 +484,8 @@
   .th { padding: 0 8px; font-size: 13px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
   .num { text-align: right; justify-content: flex-end; }
   .tbody { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
+  .space { box-sizing: border-box; }
+  .tbody .tr { height: 36px; box-sizing: border-box; }
   .tbody .tr:hover { background: var(--sunken); }
   .tr.sel { background: var(--accent-wash); }
   .tr.st-skip .td:not(:first-child, :nth-child(2), [data-col='kind']) { color: var(--ink-2); }

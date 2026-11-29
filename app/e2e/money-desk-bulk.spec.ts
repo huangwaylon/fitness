@@ -83,7 +83,7 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   expect(rec.sent.filter((s) => s.data.id === 'e2e-settle')).toEqual([]);
 });
 
-test('a delete asks for 「削除」 typed first; 履歴 lists who changed what; 復元 brings it back', async ({ page, context }) => {
+test('a delete asks for 「削除」 typed first; 履歴 lists who changed what; 元に戻す brings it back', async ({ page, context }) => {
   const rec = await openDesk(page, context);
   const before = await balance(page);
   await row(page, 'e2e-30').locator('[data-desk-check]').click();
@@ -207,7 +207,7 @@ test('履歴 a page at a time: もっと見る reads the older changes, then is 
   await expect(drawer.locator('[data-log-seq]').first().locator('[data-log-field="amt"] .now')).toHaveText('¥1,040');
   await drawer.locator('[data-log-more]').click();
   await expect(drawer.locator('[data-log-seq]')).toHaveCount(41);
-  await expect(drawer.locator('[data-log-seq]').last().locator('.tag')).toHaveText('作成');
+  await expect(drawer.locator('[data-log-seq]').last().locator('.tag')).toHaveText('追加');
   await expect(drawer.locator('[data-log-more]')).toHaveCount(0);
   expect(finlogs).toEqual([expect.objectContaining({ limit: 30 }), expect.objectContaining({ limit: 30, after: expect.any(Number) })]);
 });

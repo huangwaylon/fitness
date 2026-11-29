@@ -37,7 +37,7 @@ describe('a row as a change', () => {
     expect([del.kind, del.net, changeLine(del, names)]).toEqual(['del', -1600, 'スーパー 削除']);
     expect(fieldDiffs(del, names)).toEqual([{ k: 'del', label: '状態', was: '有効', now: '削除' }]);
     const back = ch(row(e({ del: 5 }), e()));
-    expect([back.kind, back.net, changeLine(back, names)]).toEqual(['restore', 1600, 'スーパー 復元']);
+    expect([back.kind, back.net, changeLine(back, names)]).toEqual(['restore', 1600, 'スーパー 元に戻す']);
   });
   it('a no-op is never a change: the same data, a delete again (only its time moved), only the import\'s mark', () => {
     expect(changeOf(row(e(), e()))).toBeNull();
@@ -69,11 +69,11 @@ describe('batches', () => {
     expect(g[1].net).toBe(-100);
     expect(new Set(g.map((x) => x.key)).size).toBe(3);
   });
-  it('a ⌘Z reads 元に戻す (its line when one row); a sync run Sheetから同期 n件, by 同期', () => {
+  it('a ⌘Z reads 取り消し (its line when one row); a sync run Sheetから同期 n件, by 同期', () => {
     const undo1 = groupsOf([ch(row(e({ amt: 3400 }), e(), { g: 'dkuX', who: 'A' }))]);
-    expect([undo1[0].kind, groupLine(undo1[0], names)]).toEqual(['undo', '元に戻す: スーパー ¥3,400 → ¥3,200']);
+    expect([undo1[0].kind, groupLine(undo1[0], names)]).toEqual(['undo', '取り消し: スーパー ¥3,400 → ¥3,200']);
     const undo2 = groupsOf([ch(row(e({ id: 'a', del: 1 }), e({ id: 'a' }), { g: 'dkuY' })), ch(row(e({ id: 'b', del: 1 }), e({ id: 'b' }), { g: 'dkuY' }))]);
-    expect(groupLine(undo2[0], names)).toBe('元に戻す 2件');
+    expect(groupLine(undo2[0], names)).toBe('取り消し 2件');
     const sync = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'sync-1', who: 'imp' })), ch(row(null, e({ id: 'b' }), { g: 'sync-1', who: 'imp' }))]);
     expect([sync[0].kind, groupLine(sync[0], names), whoName(sync[0].who, names)]).toEqual(['sync', 'Sheetから同期 2件', '同期']);
     const imp = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'imp-2026', who: 'imp' }))]);

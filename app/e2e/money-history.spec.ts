@@ -1,5 +1,5 @@
 // お金's change history (docs/finance.md "History"): the desk's 変更履歴 tab at 1440×900 (a bulk change one group of n
-// that opens to its rows, a ⌘Z 元に戻す, a sync run labelled, the filters, the CSV), the 履歴 drawer of an entry, a
+// that opens to its rows, a ⌘Z 取り消し, a sync run labelled, the filters, the CSV), the 履歴 drawer of an entry, a
 // recurring cost and the config, a feed read refused for the budget said calmly (a row's own 履歴 still read); the
 // phone's 設定 → 変更履歴 (the partner's edit in words), an entry's 履歴 from its form, offline and the budget's notes;
 // the guest shown none of it. On a record of its own (e2e/record.ts: the relay's real code); the words, the grouping,
@@ -25,7 +25,7 @@ test.describe('the desk: 変更履歴', () => {
   test.use(DESK);
   const groups = (page: Page) => page.locator('[data-desk-log] [data-log-group]');
 
-  test('a bulk change is one group of n that opens to its rows; ⌘Z reads 元に戻す; the partner\'s edit in words; filters by person, type and month; もっと見る', async ({ page, context }) => {
+  test('a bulk change is one group of n that opens to its rows; ⌘Z reads 取り消し; the partner\'s edit in words; filters by person, type and month; もっと見る', async ({ page, context }) => {
     const rec = await openDesk(page, context);
     // the カフェ rows to Rent in bulk, then undone
     await page.locator('[data-f="q"]').fill('カフェ');
@@ -51,7 +51,7 @@ test.describe('the desk: 変更履歴', () => {
     await expect(groups(page).nth(1).locator('.net')).toHaveText('残高 ¥108 ウェイ側へ');
     const undo = groups(page).nth(2), bulk = groups(page).nth(3);
     await expect(undo).toHaveAttribute('data-log-group', 'undo');
-    await expect(undo).toContainText('元に戻す 5件');
+    await expect(undo).toContainText('取り消し 5件');
     await expect(bulk).toHaveAttribute('data-log-group', 'bulk');
     await expect(bulk).toHaveAttribute('data-log-n', '5');
     await expect(bulk).toContainText('ウェイ');
@@ -109,7 +109,7 @@ test.describe('the desk: 変更履歴', () => {
     expect(lines.at(-1)).toBe('');
   });
 
-  test('履歴 drawers: a recurring cost\'s, the config\'s, an entry\'s ⌘Z read 元に戻す; a feed read refused for the budget is said calmly, a row\'s own still read', async ({ page, context }) => {
+  test('履歴 drawers: a recurring cost\'s, the config\'s, an entry\'s ⌘Z read 取り消し; a feed read refused for the budget is said calmly, a row\'s own still read', async ({ page, context }) => {
     await openDesk(page, context);
     // an amount edited in its cell, then ⌘Z
     await row(page, 'e2e-34').locator('[data-col="amt"]').dblclick();
@@ -123,14 +123,14 @@ test.describe('the desk: 変更履歴', () => {
     const drawer = page.locator('[data-desk-drawer="e2e-34"]');
     await expect(drawer.locator('[data-log-seq]')).toHaveCount(3);
     await expect(drawer.locator('[data-log-seq]').first()).toHaveAttribute('data-log-kind', 'undo');
-    await expect(drawer.locator('[data-log-seq]').first().locator('.tag')).toHaveText('元に戻す');
+    await expect(drawer.locator('[data-log-seq]').first().locator('.tag')).toHaveText('取り消し');
     await expect(drawer.locator('[data-log-seq]').nth(1).locator('[data-log-field="amt"] .now')).toHaveText('¥4,321');
     await page.keyboard.press('Escape');
 
     await page.locator('[data-tab="recur"]').click();
     await page.locator('[data-recur-item="rent"]').click();
     await page.locator('[data-r-history]').click();
-    await expect(page.locator('[data-desk-drawer="rent"][data-desk-drawer-type="fin_t"] [data-log-seq] .tag')).toHaveText('作成');
+    await expect(page.locator('[data-desk-drawer="rent"][data-desk-drawer-type="fin_t"] [data-log-seq] .tag')).toHaveText('追加');
     await page.locator('[data-desk-drawer-close]').click();
     await page.locator('[data-tab="cfg"]').click();
     await page.locator('[data-cfg-history]').click();

@@ -140,7 +140,7 @@ export function subjectOf(c: Pick<Change, 'type' | 'after'>): string {
 export const fieldDiffs = (c: Change, names: Names): FieldDiff[] =>
   c.fields.map(([k, x, y]) => ({ k, label: fieldLabel(k), was: c.kind === 'add' ? null : fieldValue(k, x, names), now: fieldValue(k, y, names) }));
 
-const KIND_WORD: Record<ChangeKind, string> = { add: '追加', edit: '', del: '削除', restore: '復元' };
+const KIND_WORD: Record<ChangeKind, string> = { add: '追加', edit: '', del: '削除', restore: '元に戻す' };
 
 /** A change in one line, 何を: 「スーパー ¥3,200 → ¥3,400」 (the amount needs no label), 「カフェ カテゴリー Dining →
  *  Groceries、支払った人 ウェイ → うめ」, 「スーパー 追加 ¥3,200」, 「スーパー 削除」. */
@@ -151,7 +151,7 @@ export function changeLine(c: Change, names: Names): string {
   return [subject, KIND_WORD[c.kind], parts.join('、')].filter(Boolean).join(' ');
 }
 
-/** A group's 何を: 一括変更 n件, 元に戻す (its line when one), Sheetから同期 n件, 取り込み n件 (the desk's or the admin's import), or the
+/** A group's 何を: 一括変更 n件, 取り消し (a ⌘Z: its line when one), Sheetから同期 n件, 取り込み n件 (the desk's or the admin's import), or the
  *  one change's line. */
 export function groupLine(grp: Group, names: Names): string {
   const n = grp.rows.length;
@@ -159,7 +159,7 @@ export function groupLine(grp: Group, names: Names): string {
     case 'bulk': return `一括変更 ${n}件`;
     case 'sync': return `Sheetから同期 ${n}件`;
     case 'import': return `取り込み ${n}件`;
-    case 'undo': return n === 1 ? `元に戻す: ${changeLine(grp.rows[0], names)}` : `元に戻す ${n}件`;
+    case 'undo': return n === 1 ? `取り消し: ${changeLine(grp.rows[0], names)}` : `取り消し ${n}件`;
     case 'single': return changeLine(grp.rows[0], names);
   }
 }
@@ -217,7 +217,7 @@ export function historyTable(groups: readonly Group[], names: Names): Cell[][] {
   for (const grp of groups) {
     const head = grp.kind === 'single' ? '' : groupLine(grp, names);
     for (const c of grp.rows) {
-      const what = c.kind === 'add' ? '追加' : c.kind === 'del' ? '削除' : c.kind === 'restore' ? '復元' : '';
+      const what = c.kind === 'add' ? '追加' : c.kind === 'del' ? '削除' : c.kind === 'restore' ? '元に戻す' : '';
       const diffs = fieldDiffs(c, names).filter((f) => f.k !== 'del').map((f) => `${f.label}: ${f.was === null ? '' : `${f.was} → `}${f.now}`);
       rows.push([whenText(c.at, true), whoName(c.who, names), head, TYPE_WORD[c.type], c.id, subjectOf(c), [what, ...diffs].filter(Boolean).join(' / '), c.net, c.g ?? '']);
     }

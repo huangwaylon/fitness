@@ -29,6 +29,7 @@
   import { CLEARABLE, GRID_COLS, inRange, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, readCell, toBlock, withoutTitles, writable, type GridCol, type Pos } from './grid.ts';
   import { clearWrites, columnWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
   import { newId } from './deskStore.svelte.ts';
+  import { newDraft } from '../entryDraft.ts';
   import GridPreview from './GridPreview.svelte';
 
   interface Props {
@@ -100,7 +101,8 @@
    *  the payer's default follows the payer). */
   let fresh = $state<FinEntry | null>(null);
   let psSet = false;
-  const blank = (): FinEntry => ({ id: '', k: 'x', d: today, amt: 0, payer: me, ps: defaultSplitFor(config, me), desc: '', cat: '' });
+  // newDraft's defaults, as the 追加 dialog and the phone open (the old app's form: the first category, only a guess)
+  const blank = (): FinEntry => ({ id: '', k: 'x', d: today, amt: 0, payer: me, ps: defaultSplitFor(config, me), desc: '', cat: newDraft(me, today, config).cat });
   const newRow = $derived(fresh ?? blank());
   /** The last row checked (shift-click ranges from it). */
   let checkAnchor = -1;
@@ -545,7 +547,7 @@
           </div>
         </div>
       {/each}
-      <!-- the new-row line: typing here makes a new 支出 (today, paid by me, my default share, 未分類), sent once it has an
+      <!-- the new-row line: typing here makes a new 支出 (today, paid by me, my default share, the first category: newDraft's), sent once it has an
            amount and Enter is pressed or the cursor leaves the line; Esc drops it -->
       <div class="row new" class:drafting={!!fresh} class:editing={editing?.r === NEW} role="row" aria-rowindex={NEW + 2} style:top="{NEW * ROW_H}px" data-r={NEW} data-desk-new>
         <div class="td plus" role="gridcell" aria-colindex="1" aria-hidden="true">＋</div>

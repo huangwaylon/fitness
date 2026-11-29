@@ -5,7 +5,7 @@
 // the copy read off the browser's own `copy` event, a paste dispatched as a `paste` event (no clipboard permission).
 // On a record of its own (e2e/record.ts); the rules: desk/grid.test.ts, gridPlan.test.ts. Shots under SHOTS=<dir>.
 import { expect, test, type Page } from './fixtures.ts';
-import { cell, DESK, editor, openDesk, row, SEEDED, shot, table, toast, UNDO } from './moneyDesk.ts';
+import { CATS, cell, DESK, editor, openDesk, row, SEEDED, shot, table, toast, UNDO } from './moneyDesk.ts';
 
 test.use(DESK);
 
@@ -190,11 +190,13 @@ test('the new-row line: typing makes a draft, kept till it has an amount; Enter 
   await expect(line.locator('[data-col="amt"]')).toBeFocused();
   await expect(line.locator('[data-col="payer"]')).toHaveText('ウェイ');
   await expect(line.locator('[data-col="ps"]')).toHaveText('50 : 50');
+  // the first category, as the 追加 dialog and the phone open (entryDraft's newDraft), never 未分類
+  await expect(line.locator('[data-col="cat"]')).toHaveText(CATS[0]);
   await page.keyboard.type('450');
   await page.keyboard.press('Enter');
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 1));
   await expect.poll(() => rec.sent.map((s) => ({ ...s.data, id: typeof s.data.id, ok: s.ok }))).toEqual([
-    { id: 'string', k: 'x', d: '2026-11-04', amt: 450, payer: 'A', ps: 5000, desc: 'Snack', cat: '', ok: true }
+    { id: 'string', k: 'x', d: '2026-11-04', amt: 450, payer: 'A', ps: 5000, desc: 'Snack', cat: CATS[0], ok: true }
   ]);
   await expect(line).not.toHaveClass(/drafting/);
   await expect(line.locator('[data-col="amt"]')).toBeFocused();

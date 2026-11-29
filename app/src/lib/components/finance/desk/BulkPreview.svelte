@@ -65,7 +65,7 @@
       {/if}
       {#if plan.destructive && !plan.tooMany}
         <label class="word">
-          <span>確認のため「{WORD}」と入力してください（⌘Zで元に戻せます）</span>
+          <span>確認のため「{WORD}」と入力してください（⌘Zで取り消せます）</span>
           <input class="input" type="text" bind:value={typed} autocomplete="off" spellcheck="false" data-desk-word
             onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), send())} />
         </label>

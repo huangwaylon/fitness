@@ -360,7 +360,7 @@
               <button type="button" disabled={parsePercent(bulkShare) === null} onclick={() => preview({ kind: 'share', aBp: parsePercent(bulkShare)! * 100 })} data-bulk-share-go>分担を変更</button>
             </span>
             <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>削除</button>
-            {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>復元</button>{/if}
+            {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>元に戻す</button>{/if}
             <button type="button" class="link" onclick={() => (selected = new Set())}>選択解除</button>
           </div>
         {/if}

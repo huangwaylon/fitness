@@ -1,6 +1,6 @@
 <script lang="ts">
   // A row's 履歴 (DeskApp.svelte): the record's fin_log for one entry, recurring cost or the config, newest first: who,
-  // when (Tokyo), 作成 or a ⌘Z's 元に戻す, and each field before → after in the desk's words
+  // when (Tokyo), 追加 or a ⌘Z's 取り消し, and each field before → after in the desk's words
   // (../history.ts; a no-op row never shown), a page at a time (もっと見る for older). A drawer at the right; Esc or ✕
   // closes it.
   import type { FinType } from '#lib/contract/finSlot.ts';
@@ -47,7 +47,7 @@
     next = r.next;
     more = 'idle';
   }
-  // (a ⌘Z's rows read 元に戻す: their batch's kind)
+  // (a ⌘Z's rows read 取り消し: their batch's kind)
   const changes = $derived.by(() => {
     const cs = (rows ?? []).map(changeOf).filter((c): c is Change => !!c);
     const undo = new Set(groupsOf(cs).filter((g) => g.kind === 'undo').flatMap((g) => g.rows.map((c) => c.seq)));
@@ -75,7 +75,7 @@
         <li data-log-seq={c.seq} data-log-kind={undo ? 'undo' : c.kind}>
           <div class="meta">
             <strong class="who who-{c.who}">{whoName(c.who, names)}</strong><span class="soft">{whenText(c.at, true)}</span>
-            {#if undo}<span class="tag">元に戻す</span>{:else if c.kind === 'add'}<span class="tag">作成</span>{/if}
+            {#if undo}<span class="tag">取り消し</span>{:else if c.kind === 'add'}<span class="tag">追加</span>{/if}
           </div>
           <ul class="chg">
             {#each fieldDiffs(c, names) as f (f.k)}

@@ -137,7 +137,7 @@ keyboard, online only (no queue: the record took a change, or 未送信 with 再
   reads as typed (`readCell`, `money.ts parse*`, `cellEdit`: ￥１，２００, `2026/1/3`); refused, the
   editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix:
   nothing sent while one is; > 256 rows refused). Read only: 状態, 残高, a settlement's share. Copies: YYYY-MM-DD,
-  plain yen, A's `60%` (exact: `33.33%`, so a paste or ⌘D never rounds a share). A paste adds no rows; the new-row line (today, me, my default share, 未分類) is sent
+  plain yen, A's `60%` (exact: `33.33%`, so a paste or ⌘D never rounds a share). A paste adds no rows; the new-row line (today, me, my default share, newDraft's first category, as 追加) is sent
   once it has an amount, on Enter or leaving it; Esc drops.
 - **Batches** (`batches.ts`): every change is slot ops (before, after) sent as ONE `events` group, all or none
   (≤ `GROUP_MAX`). A bulk change previews the count and the balance
@@ -177,7 +177,8 @@ chosen; a settlements tab by its `payer` column), the bank's TSV (the old script
 balance, note), or any table with its columns mapped (remembered per header on this device).
 - **Staging:** each row OK, 要確認 (why), 重複 (its id in the record, deleted too; the same id twice in the file; a live
   entry of the same date, yen and folded memo: 取り込む takes that one anyway) or スキップ (a rule, by hand, money in (always), a
-  file's deleted row); a cell edits in place, the selection's 種別 / payer / share / category in bulk.
+  file's deleted row); a cell edits in place, the selection's 種別 / payer / share / category in bulk. Windowed like
+  the table.
 - **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`, the old bank script's very ids: a statement
   imported again, by either, is 重複.
 - **Amounts:** whole yen (full-width, ¥, 円, commas, `△`/`(…)` negatives); a real fraction or another currency 要確認.
@@ -193,7 +194,7 @@ balance, note), or any table with its columns mapped (remembered per header on t
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
-(一括変更 n件, 元に戻す `dku…`, Sheetから同期 n件 `sync-…`, 取り込み n件); 30 lines a page, a batch never cut.
+(一括変更 n件, 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), Sheetから同期 n件 `sync-…`, 取り込み n件); 30 lines a page, a batch never cut.
 - **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved, a batch opens; filters `who`, `type`, month;
   CSV (toCsv), waiting out `busy`.
 - **Phone** 設定 → 変更履歴, an entry's 履歴 (`HistorySheet.svelte`): online only, no badges.
