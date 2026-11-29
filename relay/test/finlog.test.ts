@@ -404,3 +404,19 @@ describe('load: a seq clash is skipped and counted', () => {
     expect(s2.dump().rows.fin_log!.map((r) => r[7])).toEqual([null, null]);
   });
 });
+
+describe('a record already at schema 15 from the reverted per-device keys (its fin_log without g)', () => {
+  it('migration 16 adds g and its index, and money writes work again', () => {
+    // (as the test copy and production were: schema_v 15, fin_log with no g, the partial index absent)
+    db.db.exec('DROP INDEX IF EXISTS fin_log_g');
+    db.db.exec('ALTER TABLE fin_log DROP COLUMN g');
+    db.db.prepare("UPDATE meta SET v = '15' WHERE k = 'schema_v'").run();
+    const cols = () => (db.db.prepare('PRAGMA table_info(fin_log)').all() as { name: string }[]).map((c) => c.name);
+    expect(cols()).not.toContain('g');
+    store = make();
+    expect(cols()).toContain('g');
+    expect(db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'fin_log_g'").get()).toBeTruthy();
+    expect(a('event', ev('p1', 'fin_e', entry('e1'))).ok).toBe(true);
+    expect(log().at(-1)).toMatchObject({ who: 'A', id: 'e1', g: null });
+  });
+});

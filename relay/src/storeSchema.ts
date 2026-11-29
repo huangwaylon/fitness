@@ -140,6 +140,11 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   // 15 (2026-11-29): the money's history grouped (finance.ts addFinLogG): fin_log's `g` (a desk batch's, an import's or
   // a sync's run; a column added, no row rewritten) and a partial index on it (the rows with a `g` only: every row
   // there is null, so building it writes nothing; then a row per batched op)
+  (sql) => addFinLogG(sql),
+  // 16 (2026-11-29): 15 again — a record already at 15 from the reverted per-device keys (6e2bcbe7b's fin_dev, deployed
+  // to the test copy and production on 11-28 before f3b8c8eb3 reverted it) skipped 15 above, so its fin_log had no `g`
+  // and every money write failed (the test copy's smoke, 2026-11-29); addFinLogG adds what's missing, nothing twice.
+  // (fin_dev, empty, stays: never read.)
   (sql) => addFinLogG(sql)
 ];
 export const SCHEMA_V = MIGRATIONS.length;
