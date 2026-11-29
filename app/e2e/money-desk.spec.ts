@@ -11,7 +11,7 @@ import { KEY_OF } from './relay.ts';
 
 test.use(DESK);
 
-test('a cell edited in place: Enter saves it to the record, Tab saves and opens the next, Esc drops an edit, the totals follow', async ({ page, context }) => {
+test('a cell edited in place: Enter saves it to the record, Tab saves and moves right, Esc drops an edit, the totals follow', async ({ page, context }) => {
   const rec = await openDesk(page, context);
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   await shot(page, 'desk-table');
@@ -24,10 +24,13 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and opens 
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.data.id === 'e2e-35').map((s) => [s.data.amt, s.ok])).toEqual([[4500, true]]);
   await expect(page.locator('[data-total-spend]')).toHaveAttribute('data-total-spend', String(before - seeded(35).amt + 4500));
 
-  // Tab: the memo saved, the category's select opened next; Enter saves it (a select, 未分類 among its options)
+  // Tab: the memo saved, the cursor on the category (as Sheets); Enter opens its select, Enter saves it (未分類 among
+  // its options)
   await cell(page, 'e2e-35', 'desc').dblclick();
   await editor(page).fill('  夕飯  ');
   await editor(page).press('Tab');
+  await expect(cell(page, 'e2e-35', 'cat')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(cell(page, 'e2e-35', 'cat').locator('select[data-desk-edit]')).toBeFocused();
   await editor(page).selectOption({ label: '未分類' });
   await editor(page).press('Enter');

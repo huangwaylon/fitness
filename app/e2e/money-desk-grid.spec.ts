@@ -1,0 +1,255 @@
+// お金の管理's table, spreadsheet style (docs/finance.md "The desktop", "Spreadsheet keys"): the arrows and typing over a
+// cell (Enter down, a read-only cell left alone), Delete emptying a memo, a range copied as TSV and pasted elsewhere,
+// a Sheets block with a bad cell (the preview flags it; fixed, it goes), the new-row line making an entry, ⌘D, one
+// value into a column (⌘Enter), ⌘Z undoing a paste as one batch, and the guest never given the table. The clipboard:
+// the copy read off the browser's own `copy` event, a paste dispatched as a `paste` event (no clipboard permission).
+// On a record of its own (e2e/record.ts); the rules: desk/grid.test.ts, gridPlan.test.ts. Shots under SHOTS=<dir>.
+import { expect, test, type Page } from './fixtures.ts';
+import { cell, DESK, editor, openDesk, row, SEEDED, shot, table, toast, UNDO } from './moneyDesk.ts';
+
+test.use(DESK);
+
+const META = process.platform === 'darwin' ? 'Meta' : 'Control';
+const at = (page: Page, r: number, col: string) => table(page).locator(`[data-r="${r}"] [data-col="${col}"]`);
+const idAt = async (page: Page, r: number) => (await table(page).locator(`[data-r="${r}"]`).getAttribute('data-id'))!;
+const preview = (page: Page) => page.locator('[data-desk-grid-preview]');
+const yes = (page: Page) => page.locator('[data-desk-grid-yes]');
+const live = (page: Page) => page.locator('[data-grid-live]');
+
+/** A paste into the focused cell, as the browser fires one (a DataTransfer holding `text`). */
+async function paste(page: Page, text: string): Promise<void> {
+  await page.evaluate((t) => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', t);
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, text);
+}
+
+/** Every `events` request's groups (one batch: one request, one group). */
+function batches(page: Page): string[][] {
+  const out: string[][] = [];
+  page.on('request', (r) => {
+    const body = r.postData() ?? '';
+    if (!body.includes('"events"')) return;
+    try {
+      const b = JSON.parse(body) as { action?: string; events?: { group?: string }[] };
+      if (b.action === 'events' && b.events) out.push(b.events.map((e) => e.group ?? ''));
+    } catch { /* not JSON */ }
+  });
+  return out;
+}
+
+test('the arrows and typing: a key replaces the value, Enter saves and goes down, Delete empties a memo, a read-only cell stays', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  const [id0, id1] = [await idAt(page, 0), await idAt(page, 1)];
+  await at(page, 0, 'd').click();
+  await page.keyboard.press('ArrowRight');
+  await expect(at(page, 0, 'desc')).toBeFocused();
+  await page.keyboard.type('Lunch');
+  await expect(editor(page)).toHaveValue('Lunch');
+  await page.keyboard.press('Enter');
+  await expect(at(page, 1, 'desc')).toBeFocused();
+  await expect(cell(page, id0, 'desc')).toHaveText('Lunch');
+  // Delete: the memo emptied (never the row)
+  await page.keyboard.press('Delete');
+  await expect(cell(page, id1, 'desc')).toHaveText('');
+  // the amount typed over (full-width digits as a Japanese keyboard's IME-off types them: ASCII here), Shift+Enter up
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(at(page, 1, 'amt')).toBeFocused();
+  await page.keyboard.type('777');
+  await page.keyboard.press('Shift+Enter');
+  await expect(at(page, 0, 'amt')).toBeFocused();
+  await expect(cell(page, id1, 'amt')).toHaveText('¥777');
+  await expect.poll(() => rec.sent.map((s) => [s.data.id, s.data.desc, s.data.amt, s.ok])).toEqual([
+    [id0, 'Lunch', expect.any(Number), true], [id1, '', expect.any(Number), true], [id1, '', 777, true]
+  ]);
+  // End: 残高, read only: typing there opens nothing; Delete on an amount empties nothing
+  await page.keyboard.press('End');
+  await expect(at(page, 0, 'bal')).toBeFocused();
+  await page.keyboard.press('5');
+  await expect(editor(page)).toHaveCount(0);
+  await expect(live(page)).toHaveText('残高は読み取り専用です');
+  await page.keyboard.press(`${META}+ArrowLeft`);
+  await expect(at(page, 0, 'd')).toBeFocused();
+  await page.keyboard.press(`${META}+ArrowDown`);
+  await expect(table(page).locator('[data-desk-new] [data-col="d"]')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Backspace');
+  await expect(live(page)).toHaveText('消せるのはメモとカテゴリーだけです');
+  await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
+  expect(rec.sent.length).toBe(3);
+  // the shortcuts' help: "?"
+  await page.keyboard.press('?');
+  await expect(page.locator('[data-desk-shortcuts]')).toContainText('⌘D');
+  await shot(page, 'desk-grid-help');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-desk-shortcuts]')).toHaveCount(0);
+});
+
+test('a range copied as TSV and pasted elsewhere: previewed, ONE batch; ⌘Z puts the whole paste back', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    addEventListener('copy', (e) => void ((window as unknown as { copied: string }).copied = e.clipboardData!.getData('text/plain')));
+  });
+  const rec = await openDesk(page, context);
+  const groups = batches(page);
+  // rows 0–1, カテゴリー and 支払った人: a drag
+  await at(page, 0, 'cat').hover();
+  await page.mouse.down();
+  await at(page, 1, 'payer').hover();
+  await page.mouse.up();
+  await expect(page.locator('[data-desk-range]')).toHaveText('2×2');
+  await expect(table(page).locator('[aria-selected="true"][data-col]')).toHaveCount(4);
+  await shot(page, 'desk-grid-range');
+  const [id0, id1, id4, id5] = await Promise.all([0, 1, 4, 5].map((r) => idAt(page, r)));
+  const want = await Promise.all([0, 1].map(async (r) => [await at(page, r, 'cat').textContent(), await at(page, r, 'payer').textContent()].join('\t')));
+  await page.keyboard.press(`${META}+c`);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { copied?: string }).copied)).toBe(want.join('\n'));
+  const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+  const before = await Promise.all([4, 5].map(async (r) => [await at(page, r, 'cat').textContent(), await at(page, r, 'payer').textContent()]));
+
+  // pasted at row 4's category
+  await at(page, 4, 'cat').click();
+  await paste(page, copied);
+  await expect(preview(page)).toHaveAttribute('data-kind', 'paste');
+  await expect(preview(page)).toHaveAttribute('data-issues', '0');
+  const n = Number(await preview(page).getAttribute('data-count'));
+  expect(n).toBeGreaterThan(0);
+  await shot(page, 'desk-grid-paste');
+  await yes(page).click();
+  for (const [i, id] of [[0, id4], [1, id5]] as const) {
+    const [c, p] = want[i].split('\t');
+    await expect(cell(page, id, 'cat')).toHaveText(c);
+    await expect(cell(page, id, 'payer')).toHaveText(p);
+  }
+  await expect.poll(() => rec.sent.filter((s) => s.ok).length).toBe(n);
+  expect(groups.at(-1)!.length).toBe(n);
+  expect(new Set(groups.at(-1)).size).toBe(1);
+  // ⌘Z: both rows back, as one batch
+  await page.locator('body').press(UNDO);
+  await expect(toast(page)).toContainText('取り消した: 貼り付け');
+  for (const [i, id] of [[0, id4], [1, id5]] as const) {
+    await expect(cell(page, id, 'cat')).toHaveText(before[i][0]!);
+    await expect(cell(page, id, 'payer')).toHaveText(before[i][1]!);
+  }
+  await expect.poll(() => groups.length).toBe(2);
+  expect(new Set(groups[1]).size).toBe(1);
+  expect([id0, id1]).not.toContain(id4);
+});
+
+test('a Sheets block with a bad cell: the preview names it and why, nothing sent; fixed in the preview, it goes as one batch', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  const groups = batches(page);
+  const [id2, id3] = [await idAt(page, 2), await idAt(page, 3)];
+  await at(page, 2, 'cat').click();
+  // (Google Sheets' copy: TSV, a title row, the yen sign, commas, full-width digits, a name nobody has)
+  await paste(page, 'カテゴリー\t支払った人\t分担\t金額\r\nRent\tうめ\t30%\t¥1,200\r\nDining\tたろう\t５０％\t"９００"\r\n');
+  await expect(preview(page)).toHaveAttribute('data-issues', '1');
+  const fix = page.locator(`[data-grid-fix="${id3}|payer"]`);
+  await expect(fix).toHaveValue('たろう');
+  await expect(fix).toHaveAttribute('aria-invalid', 'true');
+  await expect(preview(page)).toContainText('支払った人はウェイかうめで');
+  await expect(yes(page)).toHaveAttribute('aria-disabled', 'true');
+  await shot(page, 'desk-grid-bad');
+  await yes(page).dispatchEvent('click');
+  expect(rec.sent).toEqual([]);
+  await fix.fill('ウェイ');
+  await expect(preview(page)).toHaveAttribute('data-issues', '0');
+  await expect(preview(page)).toHaveAttribute('data-count', '2');
+  const delta = Number(await preview(page).getAttribute('data-delta'));
+  const bal0 = Number(await page.locator('[data-desk-balance]').getAttribute('data-desk-balance'));
+  await yes(page).click();
+  await expect(cell(page, id2, 'amt')).toHaveText('¥1,200');
+  await expect(cell(page, id3, 'amt')).toHaveText('¥900');
+  await expect(cell(page, id2, 'ps')).toHaveText('30 : 70');
+  await expect.poll(() => rec.sent.filter((s) => s.ok).map((s) => [s.data.id, s.data.cat, s.data.payer, s.data.amt])).toEqual([[id2, 'Rent', 'B', 1200], [id3, 'Dining', 'A', 900]]);
+  await expect.poll(() => page.locator('[data-desk-balance]').getAttribute('data-desk-balance')).toBe(String(bal0 + delta));
+  expect(groups).toHaveLength(1);
+});
+
+test('the new-row line: typing makes a draft, kept till it has an amount; Enter sends it as a new 支出 with the defaults; Esc drops one', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  const line = table(page).locator('[data-desk-new]');
+  await line.locator('[data-col="desc"]').click();
+  await page.keyboard.type('Snack');
+  await page.keyboard.press('Enter');
+  await expect(live(page)).toHaveText('金額を入れると追加されます');
+  await expect(line).toHaveClass(/drafting/);
+  expect(rec.sent).toEqual([]);
+  // Tab across to the amount (category, payer, share), the payer's default share shown
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  await expect(line.locator('[data-col="amt"]')).toBeFocused();
+  await expect(line.locator('[data-col="payer"]')).toHaveText('ウェイ');
+  await expect(line.locator('[data-col="ps"]')).toHaveText('50 : 50');
+  await page.keyboard.type('450');
+  await page.keyboard.press('Enter');
+  await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 1));
+  await expect.poll(() => rec.sent.map((s) => ({ ...s.data, id: typeof s.data.id, ok: s.ok }))).toEqual([
+    { id: 'string', k: 'x', d: '2026-11-04', amt: 450, payer: 'A', ps: 5000, desc: 'Snack', cat: '', ok: true }
+  ]);
+  await expect(line).not.toHaveClass(/drafting/);
+  await expect(line.locator('[data-col="amt"]')).toBeFocused();
+  // a draft dropped with Esc
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('70');
+  await page.keyboard.press('Enter');
+  await expect(line.locator('[data-col="ps"]')).toHaveText('70 : 30');
+  await page.keyboard.press('Escape');
+  await expect(line).not.toHaveClass(/drafting/);
+  await expect(line.locator('[data-col="ps"]')).toHaveText('50 : 50');
+  // a paste on the line makes no rows
+  await paste(page, 'a\tb\nc\td');
+  await expect(live(page)).toHaveText('新しい行には貼り付けできません（入力してください）');
+  await expect(preview(page)).toHaveCount(0);
+  expect(rec.sent).toHaveLength(1);
+});
+
+test('⌘D fills the top row down the range, ⌘Enter writes one value into the column: each previewed, one batch, undoable', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  const groups = batches(page);
+  const ids = await Promise.all([0, 1, 2, 3].map((r) => idAt(page, r)));
+  const top = await at(page, 0, 'cat').textContent();
+  await at(page, 0, 'cat').click();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press(`${META}+d`);
+  await expect(preview(page)).toHaveAttribute('data-kind', 'fill');
+  await expect(preview(page)).toHaveAttribute('data-delta', '0');
+  await yes(page).click();
+  for (const id of ids) await expect(cell(page, id, 'cat')).toHaveText(top!);
+
+  // memos of rows 0–2: typed once, ⌘Enter
+  await at(page, 0, 'desc').click();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.type('Same');
+  await page.keyboard.press(`${META}+Enter`);
+  await expect(preview(page)).toHaveAttribute('data-kind', 'multi');
+  await expect(preview(page)).toHaveAttribute('data-count', '3');
+  await yes(page).click();
+  for (const id of ids.slice(0, 3)) await expect(cell(page, id, 'desc')).toHaveText('Same');
+  await expect(cell(page, ids[3], 'desc')).not.toHaveText('Same');
+  await expect.poll(() => groups.length).toBe(2);
+  expect(groups.map((g) => new Set(g).size)).toEqual([1, 1]);
+  expect(groups[1]).toHaveLength(3);
+  await page.locator('body').press(UNDO);
+  await expect(toast(page)).toContainText('取り消した: まとめて入力');
+  await expect(cell(page, ids[0], 'desc')).not.toHaveText('Same');
+  expect(rec.sent.every((s) => s.ok)).toBe(true);
+});
+
+test('the guest: no table, so nothing to type into or paste over', async ({ page, context }) => {
+  const rec = await openDesk(page, context, { who: 'G' });
+  await expect(page.locator('[data-desk-guest]')).toBeVisible();
+  await expect(table(page)).toHaveCount(0);
+  await expect(row(page, 'e2e-00')).toHaveCount(0);
+  await paste(page, 'Rent\t1200');
+  await page.keyboard.type('abc');
+  expect(rec.sent).toEqual([]);
+});

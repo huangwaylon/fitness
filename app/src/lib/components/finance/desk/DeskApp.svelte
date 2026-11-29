@@ -369,7 +369,7 @@
           {#if store.status === 'loading'}
             <p class="soft loading">…</p>
           {:else}
-            <EntryTable {rows} {bal} {totals} {names} {cats} {sort} {selected} {pending}
+            <EntryTable {rows} all={entries} {bal} {totals} {names} {cats} config={ledger.config} {me} {today} {sort} {selected} {pending} onsend={send} current={store.current}
               onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
               onselect={(s) => (selected = s)} {onedit} onhistory={entryHistory} />
           {/if}
@@ -400,7 +400,7 @@
       {#if store.unsent.length}<button type="button" class="link" onclick={() => void store.resend()} data-desk-resend>再送</button>{/if}
       <span class="soft">{entries.length}件{#if ledger.bad} · 読めない行 {ledger.bad}{/if}</span>
       {#if toast}<span class="toast" role="status" data-desk-toast>{toast}</span>{/if}
-      <span class="keys soft">/ 検索 · ⌘Z 取り消す · Enter 編集 · Esc 選択解除</span>
+      <span class="keys soft">/ 検索 · ⌘Z 取り消す · 入力で編集 · ⌘C / ⌘V · ? ショートカット</span>
     </footer>
 
     <BulkPreview {plan} {names} onsend={(p) => void sendPlan(p)} onclose={() => (plan = null)} />

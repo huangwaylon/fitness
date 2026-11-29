@@ -69,8 +69,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   app has its own), set as `data-fin-accent` on each `.fin` root and the desk's. It restyles お金 only (phone and desk).
 - **The page:** 支出を追加, the offline notice, ‹ month › (› stops at this month), the summary (支出; ひとりあたり as a
   meter, 支払い toggled per device; カテゴリー別, a donut of ≤ 6 slices), 定期の支出 (the month's unrecorded costs, 未記録
-  with a tick: one tap, or the form when the amount varies; then the recorded), then a section a day (今日, 昨日,
-  8月5日(水)). A row: title, 🐼 / 🐻 · category · the viewer's share when uneven, its 🗑; a queued row says 保存中… and offers
+  with a tick: one tap, or the form when the amount varies; then the recorded), then a section a day. A row: title, 🐼 / 🐻 · category · the viewer's share when uneven, its 🗑; a queued row says 保存中… and offers
   neither. Then 削除ずみ・N件 (closed; 元に戻す).
 - **The donut** (`view.ts donutSlices`): past 6 categories the smallest fold into one その他; a category itself named
   その他 joins that fold, so the legend never lists the name twice.
@@ -82,7 +81,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   input asks 「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
 - **Deletes** ask first (the old app's confirmation) and are restored from 削除ずみ, never a 取り消す snackbar. Each
   write is a toast (追加しました, 保存しました, 削除しました, 元に戻しました, 停止しました; a refusal 保存できませんでした).
-- Left out of the old app's 設定: あなたは (the key says who), 言語, the Sheet link, compaction.
+- Left out of the old app's 設定: あなたは, 言語, the Sheet link, compaction.
 - Logic: `components/finance/view.ts`, `source.ts` (the one way the money is written); state `lib/finance/fold.ts`
   (rows, then this phone's queue, folded by `ledger.ts`).
 
@@ -98,7 +97,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 | fonts, sizes, weights, controls | the old app's |
 
 Every text on its ground holds 4.5:1 and every control edge or accent glyph 3:1, for each preset
-(`components/finance/fin.test.ts`, reading fin-palette.css), on the phone and on the desk.
+(`components/finance/fin.test.ts`), on the phone and on the desk.
 
 ### In the island
 A member's menu tile お金 (ほか: 結婚式 · ボット · お金, a がま口 line icon; `ui-state/menuGrid.ts`) opens
@@ -129,35 +128,45 @@ System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
 
 ## The desktop
 お金の管理 (`components/finance/desk/`, its own chunk; `DeskApp.svelte`, `deskStore.svelte.ts`): members, mouse and
-keyboard, online only (no queue: a change is previewed, then the record took it or the status says 未送信 with 再送,
-the same event ids).
+keyboard, online only (no queue: the record took a change, or 未送信 with 再送, the same event ids).
 - **記録:** one virtualised table of every entry (`EntryTable.svelte`), sortable, each row's running balance (A's side),
   a totals row for the filtered set. Filters in the URL (`from`, `to`, `payer`, `cat`, `kind`, `q`, `del`, `sort`,
-  `tab`: `filters.ts`). A cell edits in place (Enter or double click; Enter saves, Esc drops, Tab saves and moves);
-  "/" searches. A value the record would refuse keeps its editor open, the reason under the cell (`cellEdit`).
+  `tab`: `filters.ts`).
+- **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a cursor and range as in Sheets. A value
+  reads as typed (`readCell`, `money.ts parse*`, `cellEdit`: ￥１，２００, `2026/1/3`); refused, the
+  editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix:
+  nothing sent while one is; > 256 rows refused). Read only: 状態, 残高, a settlement's share. Copies: YYYY-MM-DD,
+  plain yen, A's `60%`. A paste adds no rows; the new-row line (today, me, my default share, 未分類) is sent
+  once it has an amount, on Enter or leaving it; Esc drops.
 - **Batches** (`batches.ts`): every change is slot ops (before, after) sent as ONE `events` group, all or none
-  (≤ `GROUP_MAX`). A bulk change (category, payer, share, delete, restore) previews the count and the balance
+  (≤ `GROUP_MAX`). A bulk change previews the count and the balance
   before → after; a delete needs 「削除」 typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
   the inverse as another batch, skipping slots changed since; an added entry undone is deleted (`del`).
-- **履歴:** a row's, a cost's or the config's `finlog` in a drawer (who, when, each field before → after; a ⌘Z's
-  元に戻す), 30 a page (もっと見る by `after`). All of it: [History](#history).
+- **履歴:** a row's, a cost's or the config's `finlog` in a drawer (who, when, each field before → after), 30 a
+  page (もっと見る). All of it: [History](#history).
 - **精算** prefilled with who owes whom; **定期:** every template field and a 12-month grid (recorded, due, not
   scheduled; a due fixed amount records with a click); **設定:** categories, default shares, presets (forward only),
   アクセントカラー.
-- **Export** of the rows in view, in the browser: CSV (BOM, CRLF, formula-like cells as text, full-width ＝＋－＠
-  too), a TSV copy for Google Sheets, XLSX (`xlsx.ts`, no dependency, loaded on use).
-- **The key** (`deskParts.ts`): このセッションだけ keeps it in sessionStorage only; 忘れる removes it. No key, or the
-  guest's: a member's pairing code; another person's island key is replaced only on a confirm, else the tab's alone.
-- **The badge:** ライブ only while the record is reached; a send that couldn't reach it (offline, unavailable) says
-  オフライン（未送信 n件） until a send or a read gets through.
-- **Typed numbers** (desk and phone): `lib/finance/money.ts` `parse*`, NFKC first (１２００, ￥１，２００, ３０％).
-- **Words:** the phone's, one spelling a term; `formatYen`'s half-width ¥. 支出を追加 / 精算 a centred dialog; menus
-  close on Esc, a press outside, a dialog.
-- **Colours:** the phone's (`fin-palette.css`) in this device's アクセントカラー (`data-fin-accent` on `.desk`, followed
-  across tabs: `followAccent`), the desk's own layout and type. White surfaces on `--bg`; `--sunken` hover and waiting,
-  the accent's wash for a chosen row; pressed controls the accent with white; `--danger` for 削除 and refusals. Payer
-  and balance in ink (money's direction never in a hue); control edges `--ink-4` (3:1 on the ground and the wash). The
-  kit (ui/Sheet, NavButton, `.btn`, `.input`) through its semantic tokens remapped on `.desk`.
+- **Export** of the rows in view: CSV (BOM, CRLF, formula-like cells as text), a TSV copy, XLSX (`xlsx.ts`,
+  loaded on use).
+- **The key** (`deskParts.ts`): このセッションだけ (sessionStorage only); 忘れる. No key, or the guest's: a member's
+  pairing code; another person's island key replaced only on a confirm, else the tab's alone.
+- **The badge:** ライブ only while the record is reached; a send that couldn't reach it: オフライン（未送信 n件）
+  till a send or read gets through.
+- **Words:** the phone's, one spelling a term; `formatYen`'s half-width ¥. dialogs centred; menus close on Esc, a press
+  outside, a dialog.
+- **Colours:** the phone's (`fin-palette.css`) in this device's アクセントカラー (`data-fin-accent` on `.desk`:
+  `followAccent`). `--sunken` hover and waiting, the accent's wash a chosen row, its tint a range; `--danger` 削除 and
+  refusals; money's direction never in a hue; control edges `--ink-4`.
+
+| keys (`?` lists them; `/` search, ⌘Z undo) | |
+|---|---|
+| arrows, Home / End, PgUp / PgDn, ⌘ arrow | move (Shift, a drag, Shift-click: a range) |
+| a key · Enter / F2 / double click | edit, replacing · keeping the value |
+| Enter · Tab (Shift: back) · Esc | save, go down · right; drop |
+| Delete | empty memos, categories (never a row) |
+| ⌘C · ⌘V | the range as TSV · a TSV / CSV block at the cursor |
+| ⌘D · ⌘Enter | fill down · the typed value into the range's column |
 
 ## The desk's import
 取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV pasted or
@@ -264,17 +273,17 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
 - **Rows:** steady use ~30 written a day; a 3,000-row import ~33k of the account's 100k (`fin_log_g` a row each).
   `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000: no index, a row per op each); the nightly check
   reads them twice.
-- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 147 KB gz (the bare root layout is ~116), CSS
+- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 147 KB gz, CSS
   ≤ 21, a fresh container ≤ 300 KB; the island's first load carries none of お金 (`contract/finance.ts` and
-  `contract/logRelay.ts` stay off it: `deps.test.ts`). CI's Node 24 zlib gzips ~0.4 % larger than a Mac's Homebrew
-  Node: check a cap with `npx node@24 scripts/load-budget.ts`.
+  `contract/logRelay.ts` stay off it: `deps.test.ts`). CI's Node 24 gzips ~0.4 % larger than a Mac's: check a cap with `npx node@24 scripts/load-budget.ts`.
 
 ## Tests
 - Contract and logic: `contract/finance.test.ts`, `contract/guest.test.ts`, `contract/cleanOrder.test.ts` (a text
   cleaned twice is unchanged), `lib/finance/*.test.ts` (split, balance, recurring, ledger, fold, money: incl. what a
   Japanese keyboard types), `store/demo/fin.test.ts` (the made-up ledger never after `now`).
 - UI logic: `components/finance/view.test.ts`, `history.test.ts`, `source.test.ts`, `standalone.svelte.test.ts`;
-  `desk/*.test.ts` (filters, batches and inverses, CSV / XLSX, the store, the import's parsing and staging); `service-worker/money.test.ts`.
+  `desk/*.test.ts` (filters, batches and inverses, the grid and TSV, CSV / XLSX, the store, the import's parsing and
+  staging); `service-worker/money.test.ts`.
 - Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, sync upsert),
   `relay/test/finlog.test.ts` (one row per write path, `g`, paging, the guest, the read guards on a 50k log, drifts,
   clashes), `metrics-kept.test.ts` (FIN_LOG_TOUCH),
@@ -282,9 +291,10 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
   `relay/scripts/smoke.ts` (a member's entry and snapshot on the test relay).
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts` (/money, pairing), `money-sw.spec.ts` (its worker
   offline); the desk at 1440×900 on a seeded record of made-up money (`e2e/moneyDesk.ts`: the seed, the locators,
-  `backLater`): `money-desk.spec.ts` (the table, filters, keys, export, the guest), `money-desk-bulk.spec.ts` (bulk
-  changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期, 設定, the key, pairing), `money-history.spec.ts`
-  (変更履歴, desk and phone), `money-desk-import.spec.ts` (取り込み); WebKit for the sheets.
+  `backLater`): `money-desk.spec.ts` (the table, filters, keys, export, the guest), `money-desk-grid.spec.ts` (the
+  spreadsheet), `money-desk-bulk.spec.ts` (bulk changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期,
+  設定, the key, pairing), `money-history.spec.ts` (変更履歴, desk and phone), `money-desk-import.spec.ts` (取り込み);
+  WebKit for the sheets.
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
 
 ## Limits and follow-ups
