@@ -19,13 +19,14 @@
   const { t } = scoped();
 </script>
 
-<div class="prow static load-error" class:bad={tone === 'bad'} aria-live="polite" {...rest}>
+<div class="card dense load-error" class:bad={tone === 'bad'} aria-live="polite" {...rest}><div class="row">
   <span class="prl"><Phrases {text} /></span>
   {#if onretry}<button type="button" class="btn small paper" data-sfx="tick" aria-disabled={busy} onclick={() => busy || onretry()}>{retry ?? t('state.retry')}</button>{/if}
-</div>
+</div></div>
 
 <style>
-  /* (a class of its own, so .prow.static's background can't win) */
-  .prow.load-error { background: var(--warn-soft); }
-  .prow.load-error.bad { color: var(--coral-text); background: color-mix(in srgb, var(--c-coral) 18%, var(--card)); }
+  /* an information row (theme.css .card.dense .row), tinted */
+  .load-error { width: 100%; background: var(--warn-soft); }
+  .load-error.bad { color: var(--coral-text); background: color-mix(in srgb, var(--c-coral) 18%, var(--card)); }
+  .btn { flex: none; }
 </style>

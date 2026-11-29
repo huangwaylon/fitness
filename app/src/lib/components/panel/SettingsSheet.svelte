@@ -108,19 +108,19 @@
       <div class="page"><LookPage {view} /></div>
     {:else if !push && view && me && worn}
       {#if unsent}
-        <div class="prow static" data-unsent={unsent}>
+        <div class="card dense"><div class="row" data-unsent={unsent}>
           <span class="prl">{t('panel.unsent', { n: unsent, time: formatSyncTime(sentAt === null ? null : new Date(sentAt), dayKey()) })}</span>
           <button type="button" class="btn small paper" data-sfx="sync" aria-disabled={week.syncing} onclick={() => week.refresh({ unpark: true })}>{t('panel.unsentSend')}</button>
-        </div>
+        </div></div>
       {/if}
       <section class="sec" aria-labelledby="sec-profile" data-profile-section><h3 id="sec-profile" class="sec-label">{t('panel.profile')}</h3><ProfileSection {view} /></section>
       <section class="sec" aria-labelledby="sec-look">
         <h3 id="sec-look" class="sec-label">{t('panel.look')}</h3>
-        <div class="prow static me" data-look-row={worn.kind}>
+        <div class="card dense"><div class="row me" data-look-row={worn.kind}>
           <LookPortrait who={me.who} look={worn} size={48} />
           <span class="prl">{me.villagerName}{#if wornName}<small data-look-worn>{wornName}</small>{/if}</span>
           <button type="button" class="btn small paper" data-push="look" data-sfx="page" onclick={() => go('look')}>{t('panel.change')}</button>
-        </div>
+        </div></div>
       </section>
       <section class="sec" aria-labelledby="sec-sound"><h3 id="sec-sound" class="sec-label">{t('panel.sound')}</h3><SoundSection /></section>
       <section class="sec" aria-labelledby="sec-lang"><h3 id="sec-lang" class="sec-label">{t('panel.lang')}</h3><LangSection /></section>
@@ -154,9 +154,8 @@
 
   /* one section per topic: a small heading over its rows */
   .sec { display: grid; gap: 8px; }
-  .me .prl small { display: block; margin-top: 2px; font-size: var(--fs-s); color: var(--text-soft); }
-  .me .btn { flex: none; }
+  /* (rows: theme.css, the information row .card.dense .row and the control row .prow) */
+  .row .btn { flex: none; }
   /* a row that goes somewhere (図鑑): an icon, the label, a chevron */
   .go .ic { flex: none; display: flex; width: 40px; justify-content: center; }
-  .go .chev { flex: none; display: flex; color: var(--text-soft); }
 </style>

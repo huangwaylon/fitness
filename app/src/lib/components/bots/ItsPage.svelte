@@ -417,8 +417,8 @@
             onclick={() => edit((d) => setSearch(d, [r.name], true))}>{t('its.hotel.newOn')}</button>
         </div>
       {/each}
-      <details class="card fold" bind:open={openHotels} data-its-fold="hotels" data-its-search>
-        <summary class="prow static"><span class="prl">{t('its.sec.hotels')}<small data-its-sum-hotels>{sums?.hotels}</small></span>{#if changed.hotels}<span class="tag unsaved" data-its-unsaved>{t('its.set.unsaved')}</span>{/if}<span class="chev" aria-hidden="true"></span></summary>
+      <details class="card dense fold" bind:open={openHotels} data-its-fold="hotels" data-its-search>
+        <summary class="row"><span class="prl">{t('its.sec.hotels')}<small data-its-sum-hotels>{sums?.hotels}</small></span>{#if changed.hotels}<span class="tag unsaved" data-its-unsaved>{t('its.set.unsaved')}</span>{/if}<span class="chev" aria-hidden="true"></span></summary>
         <div class="fbody">
         <p class="hint" data-its-hotel-hint><Phrases text={hotelHint(shown.autoConfirm, stops)} /></p>
         <p class="hint" data-its-sum-full><span data-its-sum>{summary.title}</span>{#if summary.line} · <span data-its-sum-line>{summary.line}</span>{/if}{#if summary.more} · <span data-its-sum-more>{summary.more}</span>{/if}</p>
@@ -440,8 +440,8 @@
         {/if}
         </div>
       </details>
-      <details class="card fold" data-its-fold="detail">
-        <summary class="prow static"><span class="prl">{t('its.sec.detail')}<small data-its-sum-detail>{sums?.detail}</small></span>{#if changed.detail}<span class="tag unsaved" data-its-unsaved>{t('its.set.unsaved')}</span>{/if}<span class="chev" aria-hidden="true"></span></summary>
+      <details class="card dense fold" data-its-fold="detail">
+        <summary class="row"><span class="prl">{t('its.sec.detail')}<small data-its-sum-detail>{sums?.detail}</small></span>{#if changed.detail}<span class="tag unsaved" data-its-unsaved>{t('its.set.unsaved')}</span>{/if}<span class="chev" aria-hidden="true"></span></summary>
         <div class="fbody">
         <div class="card pad opts" role={viewOnly ? 'group' : undefined} aria-disabled={viewOnly ? 'true' : undefined}>
           <span class="lbl">{t('its.interval')}</span>
@@ -452,8 +452,8 @@
         </div>
         </div>
       </details>
-      <details class="card fold" data-its-fold="notify">
-        <summary class="prow static"><span class="prl">{t('its.sec.notify')}<small data-its-sum-notify>{sums?.notify}</small></span>{#if changed.notify}<span class="tag unsaved" data-its-unsaved>{t('its.set.unsaved')}</span>{/if}<span class="chev" aria-hidden="true"></span></summary>
+      <details class="card dense fold" data-its-fold="notify">
+        <summary class="row"><span class="prl">{t('its.sec.notify')}<small data-its-sum-notify>{sums?.notify}</small></span>{#if changed.notify}<span class="tag unsaved" data-its-unsaved>{t('its.set.unsaved')}</span>{/if}<span class="chev" aria-hidden="true"></span></summary>
         <div class="fbody">
         <button type="button" class="prow" role="switch" aria-checked={shown.autoConfirm} bind:this={autoBtn} data-its-auto data-sfx="self" aria-disabled={viewOnly}
           onclick={() => (shown!.autoConfirm ? setAuto(false) : (askAuto = true))}>
@@ -516,7 +516,7 @@
   .holds > li { min-height: 0; }
   .rline { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); }
   .rline.bad { color: var(--coral-text); }
-  /* 設定's rows: a .prow each, folded (plain <details>), the body under it; 未保存 a yuzu tag */
+  /* 設定's rows: a dense card each, folded (plain <details>), the body under its row; 未保存 a yuzu tag */
   .fbody { display: grid; gap: 8px; margin-top: 8px; }
   .tag.unsaved { flex: none; background: var(--c-yuzu); color: var(--c-ink); }
 
@@ -570,11 +570,9 @@
 
 
   .presets { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-  /* 設定's rows: くわしく's card (a static row, no edge), the body inside it */
-  .fold { padding: 0; }
-  .fold > summary { box-shadow: none; background: none; cursor: pointer; }
-  .fold > summary, .psum { list-style: none; }
-  .fold > summary::-webkit-details-marker, .psum::-webkit-details-marker { display: none; }
+  /* 設定's rows: くわしく's card (an information row: theme.css summary.row), the body inside it */
+  .psum { list-style: none; }
+  .psum::-webkit-details-marker { display: none; }
   .fold > .fbody { padding: 0 12px 12px; margin: 0; }
   /* a card inside the row's card: flat, sunk */
   .fold .fbody :global(.card) { box-shadow: none; background: color-mix(in srgb, var(--ctl-off) 35%, var(--card)); }

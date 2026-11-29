@@ -71,9 +71,6 @@
 
 <style>
   .notify { display: grid; gap: 6px; }
-  .prow[aria-disabled='true'] { cursor: default; }
-  .prow[aria-disabled='true'][aria-checked='false'] { color: var(--text-soft); }
-  .prow[aria-disabled='true'][aria-checked='false'] .sw { opacity: .55; }
   .test { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 4px; }
   .hint { font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
 </style>

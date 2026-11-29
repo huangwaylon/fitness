@@ -115,13 +115,8 @@
   .notify { display: grid; gap: 8px; }
   .hint { margin: 0 4px; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); }
   .hint.bad { color: var(--coral-text); }
-  small { display: block; margin-top: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); line-height: 1.3; }
-  .prow[aria-checked='true'] small { color: var(--c-ink-soft); }
-  .prow[aria-disabled='true'] { cursor: default; }
-  /* nothing to turn on here (a Safari tab, a Worker without push): the kit's switch row as 自動で確定's above it, its
-     label soft and its switch faded (the line under it says why) */
-  .prow[aria-disabled='true'][aria-checked='false'] { color: var(--text-soft); }
-  .prow[aria-disabled='true'][aria-checked='false'] .sw { opacity: .55; }
+  /* nothing to turn on here (a Safari tab, a Worker without push): the control row's can't (theme.css .prow), the line
+     under it says why */
   .test { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .test .btn { margin: 0; }
   .test .hint { flex: 1; min-width: 10em; }

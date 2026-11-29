@@ -225,16 +225,21 @@ button.disc:active:not(:disabled, [aria-disabled='true'])::before { transform: t
    ためた ベル, いえを かえる's), 4px in from the cards' edge ---------- */
 .sec-label { margin: 6px 4px 0; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); letter-spacing: .04em; }
 
-/* ---------- a settings row (設定's sections, ボット's pages): a control row, 52px, the label (.prl) then its control;
-   .static: information, not a control (the soft card lip, no edge); chosen: NH's yellow highlight ---------- */
+/* ---------- the control row (docs/design.md "Rows"; 設定, やること, ボット, 英語): one control a row, 52px, the edge, the
+   label (.prl) then its control: a switch (.sw), a chevron (goes somewhere), a slider, a select; chosen: NH's yellow
+   highlight. Can't act (:disabled, aria-disabled, .off): the same row, its label soft and its control faded (unless on).
+   Information is never a .prow: the dense card's rows (.card.dense .row, below) ---------- */
 .prows { display: grid; gap: 10px; }
 .prow {
   appearance: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px;
   border-radius: var(--r-card); border: 0; background: var(--ctl); color: var(--text);
   box-shadow: var(--sh-ctl); text-align: left; width: 100%; margin: 0; font: inherit;
 }
-.prow:not(.static, :disabled, [aria-disabled='true']):active { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
-.prow.static { box-shadow: var(--sh-lip); background: var(--card); cursor: default; }
+.prow:not(:disabled, [aria-disabled='true'], .off):active { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
+.prow:is(:disabled, [aria-disabled='true'], .off) { cursor: default; }
+.prow:is(:disabled, [aria-disabled='true'], .off):not([aria-checked='true']) { color: var(--text-soft); }
+.prow:is(:disabled, [aria-disabled='true'], .off):not([aria-checked='true']) > :is(.sw, input) { opacity: .55; }
+.prow > :is(svg, .chev) { flex: none; display: flex; color: var(--text-soft); }
 .prow[aria-checked='true'] { background: var(--ctl-sel); color: var(--c-ink); }
 .prl { flex: 1; min-width: 0; font-weight: 700; font-size: var(--fs-body); text-wrap: balance; line-height: 1.3; }
 /* its line under the label (what the row does) */
@@ -296,7 +301,8 @@ button.disc:active:not(:disabled, [aria-disabled='true'])::before { transform: t
 .chip .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dot, var(--c-coral)); }
 /* a dense card: no padding (its rows pad themselves), the row radius and the small lip */
 .card.dense { padding: 0; border-radius: var(--r-row); box-shadow: var(--sh-lip-s); overflow: hidden; }
-/* a row in a dense card: 44px+, 10 / 12 padding, a dashed stitch between rows (12px in); a button.row is tappable */
+/* the information row (docs/design.md "Rows"): a row in a dense card, 44px+, 10 / 12 padding, a dashed stitch between
+   rows (12px in), no edge; one card holds a topic's rows; a button.row is tappable (a list's item), a summary.row folds its card (ボット's), a .btn may end one */
 :where(.card.dense) .row { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--hit); padding: 10px 12px; }
 :where(.card.dense) .row + .row::before {
   content: ''; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1.5px dashed var(--stitch); pointer-events: none;
@@ -305,8 +311,10 @@ button.disc:active:not(:disabled, [aria-disabled='true'])::before { transform: t
   appearance: none; width: 100%; margin: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit;
   text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-:where(.card.dense) button.row:active { background: var(--hl); }
-:where(.card.dense) button.row:focus-visible { outline-offset: -3px; }
+:where(.card.dense) summary.row { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:where(.card.dense) summary.row::-webkit-details-marker { display: none; }
+:where(.card.dense) :is(button, summary).row:active { background: var(--hl); }
+:where(.card.dense) :is(button, summary).row:focus-visible { outline-offset: -3px; }
 /* key / value rows (a booking's, a trail's facts) */
 :where(.card.dense) .row.kv { justify-content: space-between; align-items: baseline; }
 :where(.card.dense) .row.kv > :first-child { flex: none; max-width: 45%; color: var(--text-soft); font-size: var(--fs-s); }

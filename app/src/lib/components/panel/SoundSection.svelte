@@ -25,7 +25,7 @@
     </button>
   {/each}
 
-  <!-- nothing to turn up while both are off: the disabled tier (sunk, no edge) -->
+  <!-- nothing to turn up while both are off: the row as it is, its label soft and the slider faded (theme.css .prow.off) -->
   <label class="prow vol" class:off>
     <span class="prl">{t('sound.volume')}</span>
     <input type="range" min="0" max="10" step="1" value={volume} disabled={off} data-sfx="self" style:--v="{volume * 10}%"
@@ -34,14 +34,8 @@
 </div>
 
 <style>
-
-
-  /* 音量: a cream row with a track that fills leaf green up to the knob */
+  /* 音量: a control row (theme.css .prow; off: its label soft, the slider faded) with a track that fills leaf green up to the knob */
   .vol { cursor: default; }
-  .prow.vol.off { background: var(--ctl-off); box-shadow: none; transform: translateY(4px); color: var(--text-soft); }
-  .vol.off input { cursor: default; }
-  .vol.off input::-webkit-slider-runnable-track { background: var(--ctl-off); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--edge) 35%, transparent); }
-  .vol.off input::-webkit-slider-thumb { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c-edge) 45%, transparent); }
   .vol .prl { flex: none; }
   input[type='range'] {
     flex: 1; min-width: 0; height: var(--hit); margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer;
@@ -63,5 +57,4 @@
     background: var(--c-card); box-shadow: inset 0 0 0 2px var(--c-edge), 0 3px 0 var(--c-edge);
   }
   input[type='range']:focus-visible { border-radius: var(--r-pill); }
-
 </style>

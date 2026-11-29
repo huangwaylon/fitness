@@ -3,6 +3,7 @@
 // taking an edge. Health plan C5: the wedding filters' row clipped their hits to 38px, km | mi's were 38–41px wide.
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
+import { rowsLaidOut } from './rows.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
@@ -58,4 +59,22 @@ test('りょこう’s km | mi and a trip map’s day cells: a 44 × 44 hit each
   const days = page.locator('dialog[open] [data-map-day]');
   await expect(days.first()).toBeVisible();
   await all44(days);
+});
+
+// 設定's rows (docs/design.md "Rows"): the information rows (プロフィール, 姿) and the control rows (サウンド's two switches and
+// 音量, 言語, 図鑑), at an iPhone 15's size and an SE's; 音量 while both sounds are off is the same control row, its slider
+// disabled (never the sunk block). The controls by role and name, as VoiceOver reads them.
+test('設定’s rows: information and control rows, each ≥ 44px, none overlapping; the controls named by role', async ({ page }) => {
+  await island(page);
+  await fromMenu(page, 'settings');
+  const dlg = page.locator('dialog[open]');
+  for (const name of ['ミュージック', '効果音']) await expect(dlg.getByRole('switch', { name: new RegExp(`^${name}`) })).toHaveAttribute('aria-checked', 'false');
+  await expect(dlg.getByRole('slider', { name: '音量' })).toBeDisabled();
+  await expect(dlg.getByRole('combobox', { name: '言語' })).toHaveValue('ja');
+  await expect(dlg.locator('[data-preview-toggle]')).toHaveAttribute('aria-expanded', 'false');
+  await expect(dlg.locator('[data-settings-zukan]')).toHaveAttribute('aria-haspopup', 'dialog');
+  for (const size of [{ width: 393, height: 852 }, { width: 375, height: 667 }]) {
+    await page.setViewportSize(size);
+    await rowsLaidOut(dlg.locator('[data-settings] :is(.prow, .card.dense > .row, .season)'));
+  }
 });

@@ -67,7 +67,6 @@
 
 <style>
   .lines { white-space: pre-line; }
-  .prow :global(svg) { flex: none; color: var(--text-soft); }
   .screen { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
   .top { flex: none; background-color: var(--surface); }
   .body { display: flex; flex-direction: column; gap: 8px; padding: 4px calc(12px + var(--safe-right)) calc(var(--safe-bottom) + 24px) calc(12px + var(--safe-left)); scrollbar-width: none; }

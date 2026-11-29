@@ -10,6 +10,7 @@ import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
+import { rowsLaidOut } from './rows.ts';
 
 type Island = ReturnType<typeof newIsland>;
 type How = 'tap' | 'click';
@@ -95,6 +96,13 @@ test('a member adds, ticks and edits items (a note too); the partner’s open sh
   await expect(texts(b)).toHaveText(['牛乳', '卵 10個']);
   await expect(item(b, '卵 10個').locator('[data-todo-note]')).toHaveText('赤玉\nなければ白');
   await dayAndNight(a, 'todo-list', info.project.name);
+  // the rows (docs/design.md "Rows"): the list's information rows and この端末に通知's control row, each ≥ 44px, none
+  // overlapping, at this size and an SE's; the switch by its role and name
+  await expect(a.getByRole('switch', { name: /^この端末に通知/ })).toHaveAttribute('aria-checked', 'false');
+  for (const size of [VIEW, { width: 375, height: 667 }]) {
+    await a.setViewportSize(size);
+    await rowsLaidOut(a.locator('dialog[open] [data-todo] :is(.card.dense > .row, .prow)'));
+  }
 });
 
 test('上へ / 下へ move an item; 削除 acts at once with 取り消す; 完了した項目を削除 takes the done ones; the partner sees it', async ({ browser }, info) => {

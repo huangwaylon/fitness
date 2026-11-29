@@ -137,6 +137,10 @@ rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
 - **Components** (ui/, on `/dev/kit`): `Sheet`, `NavBar`, `NavButton`, `TabBar`, `Chip`/`ChipRow`, `Segmented`,
   `Tick`, `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `LoadError`. **Controls:** `Segmented` one of ≤ 6,
   `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu.
+- <a id="rows"></a>**Rows** (theme.css, two looks only): **information** is a row in a dense card (`.card.dense > .row`:
+  cream, soft lip, no edge, 44px+, stitched; a topic's rows share one card; a `button.row` / `summary.row` acts in place,
+  a `.btn` may end one); **a control** is its own `.prow` (cream, the brown edge, 52px, label then a switch, slider,
+  select or chevron; on = yuzu). A control row that can't act keeps its look: label soft, control faded (never sunk).
 - **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named.
 
 ## Economy
