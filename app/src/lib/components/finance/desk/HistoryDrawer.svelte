@@ -79,7 +79,7 @@
           </div>
           <ul class="chg">
             {#each fieldDiffs(c, names) as f (f.k)}
-              <li data-log-field={f.k}><span class="k">{f.label}</span> {#if f.was !== null}<span class="was">{f.was}</span> → {/if}<span class="now">{f.now}</span></li>
+              <li data-log-field={f.k}><span class="k">{f.label}</span> {#if f.was !== null}<span class="was">{f.was}</span>{' → '}{/if}<span class="now">{f.now}</span></li>
             {/each}
           </ul>
         </li>

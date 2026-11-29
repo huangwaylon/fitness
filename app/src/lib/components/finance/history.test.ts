@@ -16,7 +16,7 @@ const J = (v: unknown) => JSON.stringify(v);
 let seq = 100;
 /** A finlog row (newest first as the feed reads them: seq counts down). */
 const row = (before: unknown, after: unknown, o: { who?: string; g?: string | null; type?: string; id?: string; at?: string } = {}): LogRow =>
-  [seq--, o.at ?? '2026-11-28T12:04:00.000Z', o.who ?? 'B', o.type ?? 'fin_e', o.id ?? String((after as { id?: string }).id ?? 'e1'), before === null ? null : J(before), J(after), o.g ?? null];
+  [seq--, o.at ?? '2026-11-28T12:04:00.000Z', o.who ?? 'B', o.type ?? 'fin_e', o.id ?? String((after as { id?: string }).id ?? 'e1'), before === null ? null : J(before), J(after), o.g ?? null] as LogRow;
 const ch = (r: LogRow): Change => changeOf(r)!;
 
 describe('a row as a change', () => {
@@ -43,8 +43,8 @@ describe('a row as a change', () => {
     expect(changeOf(row(e(), e()))).toBeNull();
     expect(changeOf(row(e({ del: 5 }), e({ del: 9 })))).toBeNull();
     expect(changeOf(row(e(), { ...e(), imp: 1 }))).toBeNull();
-    expect(changeOf([1, 'x', 'A', 'fin_e', 'e1', null, 'not json'])).toBeNull();
-    expect(changeOf([1, 'x', 'A', 'nope', 'e1', null, J(e())])).toBeNull();
+    expect(changeOf([1, 'x', 'A', 'fin_e', 'e1', null, 'not json', null])).toBeNull();
+    expect(changeOf([1, 'x', 'A', 'nope', 'e1', null, J(e()), null] as unknown as LogRow)).toBeNull();
   });
   it('a cost and the config: their names, no balance', () => {
     const tpl = ch(row({ id: 't1', desc: '家賃', amt: 90000 }, { id: 't1', desc: '家賃', amt: null }, { type: 'fin_t', id: 't1' }));
@@ -54,7 +54,7 @@ describe('a row as a change', () => {
   });
   it('a row of an older relay (no g) is a change of no batch', () => {
     const r = row(e(), e({ amt: 1 }));
-    expect(ch(r.slice(0, 7) as LogRow).g).toBeNull();
+    expect(ch(r.slice(0, 7) as unknown as LogRow).g).toBeNull();
   });
 });
 

@@ -8,7 +8,7 @@ import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, relayUrl, type ApiError } from '#lib/sync/transport.ts';
 import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
-import { LOG_LIMIT, logError, type LogPage, type LogRow } from '../history.ts';
+import { LOG_LIMIT, logError, type LogFilter, type LogPage, type LogRow } from '../history.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
 import { deskKey, forgetDevice, keepForSession, keepPaired, pairPlace, replaceAsk, sessionOnly } from './deskParts.ts';
 
@@ -195,7 +195,7 @@ export class DeskStore {
 
   /** A page of the whole history (変更履歴), newest first, past `after`; `who` / `type` the record's filters. The
    *  record's refusal comes back as it said it (`budget`: the account's reads are tight). */
-  async feed(f: { who?: 'A' | 'B' | 'imp'; type?: FinType }, after?: number): Promise<LogPage | { error: string }> {
+  async feed(f: LogFilter, after?: number): Promise<LogPage | { error: string }> {
     const key = this.key();
     if (!key) return { error: 'unauthorized' };
     const r = await post<LogPage>('finlog', { ...f, desc: true, limit: LOG_LIMIT, ...(after !== undefined ? { after } : {}) }, { key });

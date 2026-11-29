@@ -8,18 +8,18 @@
   import { untrack } from 'svelte';
   import type { FinType } from '#lib/contract/finSlot.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { FEED_PAGE, FEED_START, feedGroups, fieldDiffs, groupLine, historyTable, monthWindow, netText, readFeed, subjectOf, whenText, whoName, type Feed, type FeedFilter, type LogRead } from '../history.ts';
+  import { FEED_PAGE, FEED_START, feedGroups, fieldDiffs, groupLine, historyTable, monthWindow, netText, readFeed, subjectOf, whenText, whoName, type Feed, type FeedFilter, type LogFilter, type LogRead } from '../history.ts';
   import { toCsv } from './exportRows.ts';
   import Phrases from '../../ui/Phrases.svelte';
 
-  type Who = 'A' | 'B' | 'imp';
+  type Who = NonNullable<LogFilter['who']>;
   interface Props {
     names: Record<PersonId, string>;
     /** The months offered (newest first). */
     months: string[];
     today: string;
     /** A page of the history with the record's filters. */
-    read: (f: { who?: Who; type?: FinType }, after?: number) => ReturnType<LogRead>;
+    read: (f: LogFilter, after?: number) => ReturnType<LogRead>;
     save: (name: string, blob: Blob) => void;
   }
   let { names, months, today, read, save }: Props = $props();
@@ -139,7 +139,7 @@
                     <span class="subj">{c.type === 'fin_e' && typeof c.after.d === 'string' ? `${c.after.d} ` : ''}{subjectOf(c)}{#if c.kind === 'add'} <em>追加</em>{/if}</span>
                     <ul class="chg">
                       {#each fieldDiffs(c, names) as f (f.k)}
-                        <li data-log-field={f.k}><span class="k">{f.label}</span> {#if f.was !== null}<span class="was">{f.was}</span> → {/if}<span class="now">{f.now}</span></li>
+                        <li data-log-field={f.k}><span class="k">{f.label}</span> {#if f.was !== null}<span class="was">{f.was}</span>{' → '}{/if}<span class="now">{f.now}</span></li>
                       {/each}
                     </ul>
                   </li>

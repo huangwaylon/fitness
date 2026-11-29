@@ -3,7 +3,7 @@
 // dropped), grouped by batch (`g`: a desk bulk change, a ⌘Z, a sync run, an import), each group named (一括変更 n件 /
 // 元に戻す / Sheetから同期 n件 / 取り込み n件 / the one change's line) with what it moved the balance by; the feed paged a group-count at a time
 // over finlog's pages; the CSV export's table. Pure (the reads injected).
-import { finEntryOf, finNet } from '#lib/contract/finance.ts';
+import { finEntryOf, finNet, FINLOG_PAGE_MAX, type FinLogQuery, type FinLogRow } from '#lib/contract/finance.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
 import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
 import { formatYen } from '#lib/finance/money.ts';
@@ -14,9 +14,10 @@ import type { Cell } from './desk/exportRows.ts';
 type Data = Record<string, unknown>;
 type Names = Record<PersonId, string>;
 
-/** A `finlog` row: [seq, at, who, type, id, before, after, g] (before / after JSON; g the batch's id or null; an older
- *  relay's rows end at after). */
-export type LogRow = [number, string, string, string, string, string | null, string, (string | null)?];
+/** A `finlog` row (contract/finance.ts FinLogRow: before / after JSON, g the batch's id or null). */
+export type LogRow = FinLogRow;
+/** The feed's own filters (the record's: an entry's history is `id`'s). */
+export type LogFilter = Pick<FinLogQuery, 'who' | 'type'>;
 /** What a 履歴 is of: a slot and its title (the desk's drawer, the phone's entry 履歴). */
 export interface HistoryTarget { type: FinType; id: string; title: string }
 /** finlog's reply. */
@@ -29,7 +30,7 @@ export type LogRead = (after?: number) => Promise<LogPage | { error: string }>;
 export const logError = (r: { error: string; detail?: string }): string => (r.error === 'budget' || r.detail === 'HTTP 429' ? 'budget' : r.error);
 
 /** A finlog page's rows (the record's cap). */
-export const LOG_LIMIT = 100;
+export const LOG_LIMIT = FINLOG_PAGE_MAX;
 /** A feed's groups a page (もっと見る adds as many). */
 export const FEED_PAGE = 30;
 /** One ask's finlog pages at most (a month far back, a filter that matches little): もっと見る reads on. */
