@@ -684,7 +684,7 @@
   /** The water's height for a swimmer (swim.ts wetLift): a fish's read at its middle (m3 `wet`), not its nose. */
   const waters = { waterY, bedY, heightOf };
   const feetOf = (x: number, z: number) => lground?.feet(x, z) ?? 0;
-  /** The self-light of the island's models at each time of day (engine.ts TOD lift): the 3D villagers' too. */
+  /** The self-light of the island's models at each time of day (look.ts TOD lift): the 3D villagers' too. */
   const LIFT = { day: 0.32, dusk: 0.22, night: 0.08 } as const;
   const todNow = () => (tod === 'night' ? 'night' : tod === 'dusk' || tod === 'dawn' ? 'dusk' : 'day');
   /** My cast is out (the bobber's node): my 3D villager holds NH's rod, its line from the rod's tip. */

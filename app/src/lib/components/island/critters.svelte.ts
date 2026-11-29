@@ -15,57 +15,55 @@
 //   hook and the island seed, `&dice=<seed>` another);
 //   ?sea=<id>|pearl: a bubble spot; ?flea: a tap on my villager always sends a flea off it.
 import { fx3d } from '#lib/world/fx3d.ts';
-import { angle, angling, floatLift, nibbled } from '../world3d/fishing3d.ts';
+import { angle, angling, nibbled } from '../world3d/fishing3d.ts';
 import { NOTICE_U, cast as castLine, due, pull, step as stepLine, type Around, type Line as MyLine, type Plan, type Step } from '#lib/world/fishing.ts';
-import { actorOf } from '#lib/ui-state/cast.ts';
 import { moveFast, pace, type CritKind } from '../world3d/pace.ts';
-import { showCatch } from './catchCard.ts';
 import { timers } from './timers.ts';
 import { fnv1a as seedOf, pickOne, seeded } from '#lib/random.ts';
-import { hook, hookFlag, hooksOn, islandSeed } from '#lib/world/devHooks.ts';
-import { skyAt, yieldSky } from './weatherNow.svelte.ts';
+import { hook, hookFlag, islandSeed } from '#lib/world/devHooks.ts';
+import { yieldSky } from './weatherNow.svelte.ts';
 import type { Sky } from '#lib/world/weather.ts';
 import { untrack } from 'svelte';
 import { SHOWN, drawn3, grow, hitSources, inside, type Seen } from './hitbox.ts';
 import { flowersOf } from './flowers.svelte.ts';
 import { artUrl } from '#lib/art.ts';
 import { jst, now } from '#lib/time/clock.ts';
-import { bugRivals, crittersAt, msToNextSlot, slotAt, slotStart, spawnRand, type Spawn } from './ambient.ts';
+import { slotAt } from './ambient.ts';
 import { relayOffset } from './ambientClock.ts';
 import { coasts } from '#lib/world/coast.ts';
 import { site } from './site.svelte.ts';
 import { hitWorld, sceneSfx } from './sceneTaps.ts';
 import type { Box } from '#lib/world/geom.ts';
 import { clearAt, guardsU, stageGeo } from './placement.ts';
-import { recordFind, recordGoods } from '#lib/store/actions.ts';
-import { catchLine, loadLines, loadNames } from './catchLine.ts';
-import { digSpots, findArt } from '#lib/world/beach.ts';
-import { eggTime, eventNow } from '#lib/world/events.ts';
-import { eggOnLine } from '#lib/world/eggs.ts';
+import { loadLines } from './catchLine.ts';
+import { findArt } from '#lib/world/beach.ts';
 import { partnerTurnTo, sendTo, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { caught, lyingAt } from '#lib/sync/world-day.ts';
-import type { FishPhase, How, Relayed, Who } from '#lib/contract/live-protocol.ts';
-import { GLIDE_U, STILL, bubblesAt, bugAt, bugPath, clearOf, critterId, fishPath, freshWater, groundOk, inWater, legAt, type BugOpts, type Leg } from './critterPath.ts';
+import { caught } from '#lib/sync/world-day.ts';
+import type { How, Who } from '#lib/contract/live-protocol.ts';
+import { GLIDE_U, STILL, bubblesAt, bugAt, bugPath, fishPath, groundOk, inWater, legAt, type BugOpts, type Leg } from './critterPath.ts';
 import { tellPartner } from './partnerNews.ts';
 import { inMotion, livePos } from '../motion/director.svelte.ts';
-import { t } from '#lib/i18n/index.ts';
 import type { DiveItem } from '#lib/world/sea.ts';
 import type { World } from './camera.svelte.ts';
-import { thing, things3 } from '../world3d/things3.ts';
-import { GOAL_TREES, ROCK, SEA_BOX, SHORE_Z, offBuildingsAt } from '#lib/world/world.ts';
+import { things3 } from '../world3d/things3.ts';
+import { GOAL_TREES, ROCK, SEA_BOX, SHORE_Z } from '#lib/world/world.ts';
 import {
-  BUGS, bushes, FISH, FRESH, POND_SHADOW, REAR_MS, SEA_SWIM, STAY_MS, bugPlace, bushBug, findKind, fleesFrom,
-  freshAreas, shadowLen, fleaJumps, hookItem, netSwing, oddsAt, patches, perch3d, pickBug, pickFish, stalkTap,
-  swimAt, swimPick, swimmable, type BugId, type Catch, type FishId, type JunkId, type Patch, type Swim
+  BUGS, bushes, FISH, FRESH, POND_SHADOW, REAR_MS, SEA_SWIM, STAY_MS, bugPlace, bushBug, fleesFrom, freshAreas, shadowLen, fleaJumps, hookItem, netSwing, oddsAt, patches, perch3d, pickFish, stalkTap, swimAt, swimPick, swimmable, type BugId, type FishId, type Patch, type Swim
 } from '#lib/world/critters.ts';
 import { critterArt, landing, perches, sameWater, type Water } from '#lib/world/critterBits.ts';
 import type { PondFishId } from '#lib/world/pondFish.ts';
 import type { FreshWhere } from '#lib/world/world.ts';
-import { poolOf, seaPool, type Bug, type Fish, type Line, type P3, type Pool, type Shared } from './critterTypes.ts';
+import { poolOf, type Bug, type Fish, type P3, type Pool, type Shared } from './critterTypes.ts';
 import { critterMotion3d } from './critterMotion3d.ts';
 import { clamp } from '#lib/math.ts';
 import { once } from '#lib/once.ts';
+import { claim, nameOf, artOf, verbOf, theirs } from './critterShare.ts';
+import { catchPlates } from './critterCatch.ts';
+import { critterLines } from './critterLines.svelte.ts';
+import { critterProbes } from './critterProbes.svelte.ts';
+import { critterVisits } from './critterVisits.svelte.ts';
+import { critters3d } from './critters3d.svelte.ts';
 
 /** The critters on island `w`: their effects in a root of their own (SceneTaps loads this chunk after the first load and
  *  calls this once it's in: `stop` with the scene). */
@@ -93,9 +91,9 @@ export function useCritters(w: World, o: {
     // ---------- my line (fishing.ts: its state machine; here, what each of its steps plays) ----------
     /** My line, as the machine has it (null: none out). */
     let line = $state.raw<MyLine | null>(null);
-    /** Each line's number (a shadow's darts at an older one stand down), when it went out (the relay's clock: the others'
-     *  phones hear it), and its rings so far (the landing's, each nibble's small ring, the bite's splash: a node each). */
-    let lineN = 0, lineS = 0;
+    /** Each line's number (a shadow's darts at an older one stand down), and its rings so far (the landing's, each
+     *  nibble's small ring, the bite's splash: a node each). */
+    let lineN = 0;
     let rings = $state(0);
     // (the bite's 「！」 is the 3D island's, over my villager's head: world3d/biteMark.ts, from the angler's step)
     /** Why the last tap on water did what it did (the e2e's `__fish.why()`). */
@@ -107,20 +105,16 @@ export function useCritters(w: World, o: {
       if (l) angle(l.phase === 'bite' ? 'bite' : l.phase === 'flying' ? 'cast' : 'wait', l);
       else if (angling.phase !== 'reel') angle(null);
       // (the line in without a reel: the critters left, the day ended)
-      if (!l) untrack(() => tellLine('off'));
+      if (!l) untrack(() => others.tell('off'));
     });
     // gone with the line out (through a door: the phone's socket stays, so the others hear it end), and the others'
     // villagers' rods down (their steps go unheard till I'm back)
     mount(() => () => {
       clearTimeout(tickT);
-      if (line) tellLine('off');
+      if (line) others.tell('off');
       angle(null);
-      for (const l of Object.values(lines)) if (l) angle(null, undefined, l.slot);
+      for (const l of others.all()) if (l) angle(null, undefined, l.slot);
     });
-    /** Where the 3D float is this frame (one array, rewritten: read every frame). */
-    const floatXYZ: [number, number, number] = [0, 0, 0];
-    const floatAt = (l: MyLine) => ((floatXYZ[0] = l.x), (floatXYZ[1] = l.z), (floatXYZ[2] = floatLift(performance.now())), floatXYZ);
-    // (the 3D float bobs, dips and plunges each frame, fishing3d.ts floatLift; its frames are the 3D island's: floatWants)
     /** The bugs about (ambient life's two roaming ones, one out of a bush, from under the rock, off a villager), at
      *  most MAX_BUGS. */
     let bugs = $state<Bug[]>([]);
@@ -382,7 +376,7 @@ export function useCritters(w: World, o: {
           return;
         case 'notice':
           // (the others' phones: the shadow at it is mine now)
-          tellLine('cast');
+          others.tell('cast');
           if (f) follow(f, l, st.plan);
           return;
         case 'arrive':
@@ -397,18 +391,18 @@ export function useCritters(w: World, o: {
           // bite lasts (world3d/biteMark.ts, from the angler's step: on the others' phones too); its splash and big ring
           // are the float's
           rings++;
-          tellLine('bite');
+          others.tell('bite');
           sceneSfx('bite');
           return;
         }
         case 'escape':
           // too late: it got away (the float stays out, bobbing)
-          tellLine('cast');
+          others.tell('cast');
           sceneSfx('flee');
           if (f) fleeFrom(f, l.x, l.z);
           return;
         case 'lost':
-          tellLine('cast');
+          others.tell('cast');
           return;
         case 'off':
           return;
@@ -429,11 +423,11 @@ export function useCritters(w: World, o: {
       turnTo(to.x);
       line = castLine(to, performance.now(), today());
       lineN++;
-      lineS = Math.round(shared.now());
+      others.cast();
       rings = 0;
       // the partner's phone: their villager of mine turns to it (the line itself is the `fish` steps')
       shared.share({ kind: 'act', act: 'cast', pt: [Math.round(to.x), Math.round(to.z)] });
-      tellLine('cast');
+      others.tell('cast');
       sceneSfx('cast');
       why = `cast in the ${to.water}`;
       tick();
@@ -480,9 +474,10 @@ export function useCritters(w: World, o: {
     // behind it. While it plays with my line its nose meets the float: backed off a little, each nibble a bump on it with
     // the float's dip (fishing3d.ts), the bite a lunge onto it as it plunges; scared, it darts off with a quick tail
     // wiggle. The models fade in and out (world3d/things.ts: never popped).
-    const { mos, fishId, bugId, len3, fishGlide, mirrorFish, mirrorBug, srcBug, fish3, fishYaw, fishMid, bug3, bugYaw, bugOff, ball3, ballRoll, ballOff } = critterMotion3d({
+    const mo = critterMotion3d({
       line: () => line, nose: () => nose, lineN: () => lineN, relayNow: () => shared.now(), snapshot: (v) => $state.snapshot(v) as typeof v
     });
+    const { mos, fishId, bugId, len3, fishGlide } = mo;
     /** My line's fish, nose to the float from `at` (performance.now() ms) on, for that line (`n`: lineN). */
     let nose: { f: Fish; at: number; n: number } | null = null;
     // the 3D island's frames for them (world3d/pace.ts): a shadow dawdling at the ambient rate (the engine's 30 a
@@ -550,7 +545,7 @@ export function useCritters(w: World, o: {
      *  nose bumping it (critterMotion3d.ts). */
     function nibble() {
       nibbled();
-      tellLine('nibble');
+      others.tell('nibble');
     }
 
     /** NH's A button while the line is out (fishing.ts pull, on the line as it's shown): the line comes in; on the bite
@@ -561,7 +556,7 @@ export function useCritters(w: World, o: {
       line = null;
       turnTo(l.x);
       angle('reel', l);
-      tellLine('reel', l);
+      others.tell('reel', l);
       sceneSfx('reel');
       if (p.ev === 'reel' || !f) return void ((why = 'reel'), letGo(fishByKey(l.fish)));
       if (p.ev === 'scare') {
@@ -869,59 +864,10 @@ export function useCritters(w: World, o: {
       void show(d.item, at.x, at.y, d.cid);
     }
 
-    // ---------- the catch ----------
-    /** The catch: NH's caption on a plate with the official icon, popping up out of the catch at (x, y) (stage
-     *  units) (in the bottom stack: CatchStack.svelte). */
-    /** The plates asked for: only a newer one drops one still waiting for its words (a spawn, a line or a dig in the
-     *  meantime dropped it, its find already recorded: the session's first catch, its names' fetch the wait). */
-    let plates = 0;
-    async function show(item: Catch | DiveItem, x: number, y: number, cid?: string) {
-      // the partner's claim reached the relay first: it's theirs (its plate is the news's)
-      if (!stillMine(cid)) return;
-      const pearl = item === 'pearl';
-      const kind = pearl ? 'shell' : S && item in S.SEA ? 'sea' : findKind(item as FishId | PondFishId | JunkId | BugId);
-      // Bunny Day's celebrations: now and then a fish on the line (any water's) is NH's water egg (a caption only, no find)
-      const t0 = now();
-      if (kind === 'fish' && eggTime(eventNow(t0)) && eggOnLine(rand)) {
-        const n = ++plates;
-        await loadNames().catch(() => {});
-        if (plates !== n) return;
-        recordGoods('water-egg', cid && `catch:${cid}`);
-        showCatch(x, y, findArt('water-egg'), t('beach.fished', { name: t('beach.name.water-egg') }));
-        return;
-      }
-      // the shared ずかん: the first catch of each fish, bug or sea creature (junk isn't a find; the pearl is a shell) gets
-      // a second page saying so
-      const added = kind ? recordFind(kind, item, cid && `catch:${cid}`) : false;
-      // junk is no find, but it's kept (the shop buys it: contract/pocket.ts goods)
-      if (!kind) recordGoods(item, cid && `catch:${cid}`);
-      // a fish or a bug tells the island (Turkey Day's Franklin and Wendell wait for a fish; Chip and Nat cheer)
-      if (kind === 'fish' || kind === 'bug') o.scene()?.dispatchEvent(new CustomEvent('island:catch', { detail: { kind, id: item } }));
-      const n = ++plates;
-      const text = pearl ? await loadNames().then(() => t('beach.picked', { name: t('beach.name.pearl') }), () => '') : await catchLine(item as Catch);
-      if (plates !== n) return;
-      const art = pearl ? findArt(item) : critterArt(item as Catch);
-      showCatch(x, y, art, text, added);
-    }
+    // ---------- the catch (critterCatch.ts) ----------
+    const show = catchPlates(o.scene, () => S?.SEA ?? null, rand);
 
-    // ---------- the shared world ----------
-    /** Claim a shared critter as mine (`how`: caught by, or `flee`: it got away): false when the partner has it already
-     *  (first wins). A critter without a shared id (a dev hook's) is always mine. */
-    function claim(cid: string | undefined, what: string, x: number, z: number, how: How): boolean {
-      if (!cid) return true;
-      return shared.share({ kind: 'catch', what, id: cid, at: [Math.round(x), Math.round(z)], how }).fresh;
-    }
-    /** Still mine when its moment comes: the partner's claim may have reached the relay first. */
-    const stillMine = (cid?: string) => !cid || (caught(shared.day, cid)?.who ?? shared.me) === shared.me;
-    /** The partner has it (caught, or it got away from them). */
-    const theirs = (cid?: string) => !!cid && !stillMine(cid);
-
-    /** What a shared catch's line names and shows. */
-    const nameOf = (what: string, how?: How) =>
-      what === 'pearl' ? 'beach.name.pearl' : how === 'dive' || (S && what in S.SEA) ? `sea.name.${what}` : `critter.name.${what}`;
-    const artOf = (what: string) => (what === 'pearl' ? findArt('pearl') : critterArt(what as Catch));
-    const verbOf = (how?: How) => (how === 'rod' ? 'fished' : how === 'dive' ? 'dived' : how === 'dig' ? 'dug' : 'caught') as 'fished' | 'dived' | 'dug' | 'caught';
-
+    // ---------- the shared world (the claims: critterShare.ts) ----------
     /** The partner's catch (or a critter that got away from them), heard over the relay: gone here too. Just now (`live`):
      *  their villager runs over and nets it, reels it in, digs it up or dives for it, and its plate joins the stack (out
      *  of view, its icon from the edge); `beat`: I tapped it too, and the relay heard them first. */
@@ -967,7 +913,7 @@ export function useCritters(w: World, o: {
       later(() => {
         gone();
         if (how === 'rod' || how === 'dive') sceneSfx('splash', [x, z]);
-        tellPartner({ who: e.who, art: artOf(e.what), verb: beat ? 'beat' : verbOf(how), name: nameOf(e.what, how), x, z });
+        tellPartner({ who: e.who, art: artOf(e.what), verb: beat ? 'beat' : verbOf(how), name: nameOf(e.what, how, S?.SEA ?? null), x, z });
       }, ms);
     }
 
@@ -1185,41 +1131,10 @@ export function useCritters(w: World, o: {
       ((r) => (r ? [r.left + r.width / 2, r.top + r.height / 2] as const : w.clientAt(dv.x, dv.z)))(drawn3(w, `dive-${dv.n}`));
     /** NH's shovel at a mound and the earth flying up (the 3D island's). */
     const digFx = (x: number, z: number) => (fx3d('swing', x, z, 0, { v: 'shovel' }), fx3d('dust', x, z, 0, { v: '#b48a5a' }));
-    // The e2e's boxes (things3 boxes: box('critter' | 'bobber' | 'bubbles' | 'chase')) and lists (things3 probes:
-    // critters(), dive()), all from the critters' state and the 3D island: a bug's box is bugBox, the first of its
-    // species; a shadow's (`fish`, `pond`), the float's, the dive spot's and the chased shadow's a point, where each one's
-    // middle is drawn now.
-    const at0 = (p: readonly [number, number]) => ({ left: p[0], top: p[1], width: 0, height: 0 });
-    const shadowAt = (f: Fish) => ((p) => at0(w.clientAt(p.x, p.z)))(fishNow(f));
-    const critterBox = (id: string) => {
-      const b = bugs.find((b) => b.id === id && !b.gone);
-      if (b) return bugBox(b);
-      const f = allFish().find((f) => (f.water === 'sea' ? 'fish' : 'pond') === id);
-      return f ? shadowAt(f) : null;
-    };
-    const critterList = () => [
-      ...allFish().map((f) => ({ id: f.water === 'sea' ? 'fish' : 'pond', place: null, water: f.water, pool: f.pool, flight: null, stalk: null, shape: f.shape ?? null, gone: f.gone, fled: false, sat: false, box: shadowAt(f) })),
-      ...bugs.map((b) => ({ id: b.id, place: b.place, water: null, pool: null, flight: b.flight, stalk: b.flight === 'stalk' ? (b.stalk ?? null) : null, shape: null, gone: b.gone, fled: !!b.fled, sat: b.sat, box: bugBox(b) }))
-    ];
-    $effect(() => {
-      const r = things3(w), boxes = {
-        critter: critterBox,
-        // (what one draws: its 3D model's silhouette, the first of its species, a shadow's by its water)
-        'drawn:critter': (id: string) => {
-          const b = bugs.find((b) => b.id === id && !b.gone), f = b ? null : allFish().find((f) => (f.water === 'sea' ? 'fish' : 'pond') === id);
-          const d = b ? drawn3(w, bugId(b)) : f ? drawn3(w, fishId(f)) : null;
-          return d && { left: d.left, top: d.top, width: d.width, height: d.height };
-        },
-        bobber: () => (line ? at0(w.clientAt(line.x, line.z)) : null),
-        bubbles: () => (bubbles ? at0(w.clientAt(bubbles.x, bubbles.z)) : null),
-        chase: () => (diving?.chase ? at0(chaseMid(diving)) : null)
-      }, probes = { critters: critterList, dive: () => ({ bubbles: bubbles?.item ?? null, dive: diving ? (diving.chase ? 'chase' : 'splash') : null }) };
-      for (const [k, f] of Object.entries(boxes)) r.boxes.set(k, f);
-      for (const [k, f] of Object.entries(probes)) r.probes.set(k, f);
-      return () => {
-        for (const [k, f] of Object.entries(boxes)) if (r.boxes.get(k) === f) r.boxes.delete(k);
-        for (const [k, f] of Object.entries(probes)) if (r.probes.get(k) === f) r.probes.delete(k);
-      };
+    // the e2e's boxes and lists, and window.__fish (critterProbes.svelte.ts)
+    critterProbes(w, {
+      fish: allFish, bugs: () => bugs, line: () => line, lines: () => others.all(), bubbles: () => bubbles, diving: () => diving,
+      chaseAt: () => (diving?.chase ? chaseMid(diving) : null), fishId, bugId, fishNow, sizeU, bugBox, why: () => why, bites: () => others.bites()
     });
     /** Whether a tap at client (px, py) is on my bug as drawn: SceneTaps gives it the tap over the island's buttons (a bug
      *  flies or crawls in front of my villager, a canopy, a door). A fish's shadow lies on the water, behind them all: a
@@ -1240,204 +1155,20 @@ export function useCritters(w: World, o: {
       }
       return best;
     }
-    // ---------- the others' lines (docs/design.md "Shared world") ----------
-    // Each step of my line goes to the others' phones (`fish`: presence only), and theirs come here: their villager's rod,
-    // the line to their float, its dips and plunge and the reel, and the shadow at their float swims up to it, theirs
-    // while it's at it (it never notices mine). A `cast` step again at the same float says which shadow is at it now
-    // (one noticed it, or it got away: none). Someone coming while my line is out hears its step again; someone whose
-    // phone goes is no longer fishing.
-    /** The last step of mine told (`off` and `reel` end it). */
-    let told: FishPhase | null = null;
-    function tellLine(ph: FishPhase, l: MyLine | null = line) {
-      if (ph === 'off' ? told === null || told === 'reel' || told === 'off' : !l) return;
-      told = ph;
-      // (the line runs from my villager's rod: `from` its feet, where a phone draws it from when the rod isn't in)
-      const [mx, mz] = livePos('mine'), cid = fishByKey(l?.fish)?.cid;
-      shared.tell({
-        kind: 'fish', ph,
-        ...(l ? { pt: [Math.round(l.x), Math.round(l.z)] as const, from: [Math.round(mx), Math.round(mz)] as const, s: lineS, ...(cid ? { id: cid } : {}) } : {})
-      });
-    }
-    let lines = $state<Partial<Record<Who, Line>>>({});
-    /** The others' bites heard (the e2e's `__fish.bites()`). */
-    const bitesHeard: Who[] = [];
-    const lineFish = (l: Line) => (l.id ? (allFish().find((f) => !f.gone && f.cid === l.id) ?? null) : null);
-    /** The shadow another's line is at: theirs, swimming up to their float (never one at my line). */
-    function takeFor(l: Line) {
-      const f = lineFish(l);
-      if (!f || !f.cid || theirs(f.cid) || line?.fish === fishId(f) || f.taken === l.who) return;
-      f.taken = l.who;
-      const p = fishNow(f), d = Math.hypot(p.x - l.x, p.z - l.z) || 1, gap = Math.min(d, sizeU(f) / 2 + 2);
-      Object.assign(f, { x: p.x, z: p.z, ms: 0 });
-      swimTo(f, l.x + ((p.x - l.x) / d) * gap, l.z + ((p.z - l.z) / d) * gap, clamp(d * 12, 600, 2400));
-    }
-    /** A step of another's line. */
-    function theirLine(m: Extract<Relayed, { kind: 'fish' }>) {
-      const slot = actorOf(m.who);
-      if (slot === 'mine') return;
-      const was = lines[m.who];
-      if (m.ph === 'reel' || m.ph === 'off') {
-        if (!was) return;
-        angle(m.ph === 'reel' ? 'reel' : null, undefined, slot);
-        const f = lineFish(was);
-        if (f?.taken === m.who) (f.taken = undefined), letGo(f); // (a catch or its getting away comes as their `catch`)
-        const { [m.who]: _gone, ...rest } = lines;
-        lines = rest;
-        return;
-      }
-      if (!m.pt) return;
-      if (!was || was.x !== m.pt[0] || was.z !== m.pt[1]) {
-        // the line goes out (or a phone coming late hears where it is): their villager's rod swings it out, the float
-        // lands a moment later (cast again elsewhere, its off unheard: the shadow the old line was at goes free)
-        const old = was && lineFish(was);
-        if (old?.taken === m.who) (old.taken = undefined), letGo(old);
-        lines = { ...lines, [m.who]: { who: m.who, slot, id: m.id, x: m.pt[0], z: m.pt[1], sx: m.from?.[0] ?? m.pt[0], sz: m.from?.[1] ?? m.pt[1], landed: false, under: false, rings: 0, n: ++seq } };
-        angle('cast', { x: m.pt[0], z: m.pt[1] }, slot);
-        const l = lines[m.who]!;
-        later(() => {
-          if (lines[m.who]?.n !== l.n || l.landed) return;
-          l.landed = true;
-          l.rings++;
-          angle(l.under ? 'bite' : 'wait', undefined, slot);
-        }, m.ph === 'cast' ? 300 : 0);
-      } else if (m.ph === 'cast' && was.id !== m.id) {
-        // the same float, another shadow at it (or none: it got away), the float back up bobbing
-        const old = lineFish(was);
-        if (old?.taken === m.who) (old.taken = undefined), letGo(old);
-        was.id = m.id;
-        if (was.under) (was.under = false), angle('wait', undefined, slot);
-      }
-      const l = lines[m.who]!;
-      takeFor(l);
-      if (m.ph === 'nibble') {
-        if (!l.landed) (l.landed = true), angle('wait', undefined, slot);
-        l.rings++;
-        nibbled(slot);
-      } else if (m.ph === 'bite' && !l.under) {
-        l.under = true;
-        l.rings++;
-        angle('bite', undefined, slot);
-        if (hooksOn()) bitesHeard.push(m.who);
-      }
-    }
-    mount(() => {
-      const offs = [
-        shared.hear((m) => m.kind === 'fish' && theirLine(m)),
-        // someone came: my line's step again (they see it as it is); someone gone: their line with them
-        shared.onHere((here) => {
-          for (const w of Object.keys(lines) as Who[]) if (!here.includes(w)) theirLine({ kind: 'fish', ph: 'off', who: w, v: 3, t: 0 });
-          const l = line, now = here.join();
-          if (l && told && told !== 'off' && told !== 'reel' && now !== hereWas && here.some((w) => !hereWas.split(',').includes(w))) tellLine(l.phase === 'bite' ? 'bite' : 'cast');
-          hereWas = now;
-        }),
-        // someone here said hello again (a new page of theirs, nothing of mine on it): my line's step again
-        shared.onRejoin(() => {
-          if (line && told && told !== 'off' && told !== 'reel') tellLine(line.phase === 'bite' ? 'bite' : 'cast');
-        })
-      ];
-      return () => offs.forEach((f) => f());
-    });
-    let hereWas = '';
-    /** Another's float this frame (world x, z, lift: their line's bob, dips and plunge). */
-    const floatOf = (l: Line): [number, number, number] => [l.x, l.z, floatLift(performance.now(), l.slot)];
+    // ---------- the others' lines (critterLines.svelte.ts) ----------
+    const others = critterLines({ line: () => line, fish: allFish, fishByKey, fishId, fishNow, sizeU, swimTo, letGo, later });
 
-    // ---------- the visits ----------
-    // Ambient life's critters (island/ambient.ts, docs/backend.md#ambient-life): each 10-second slot of the day brings the
-    // same on both phones, on the relay's clock: a sea shadow or bubbles, a fresh-water shadow or a bug, its species from
-    // the slot's seed, staying to the same boundary. This phone shows each where its camera sees that water or patch (none
-    // in view, or the place taken: not here). While the island is live and visible; under a sheet or in a hidden tab the
-    // critters leave, and coming back shows the ones still staying.
-    /** `?critter=` (dev or test mode) shows that one alone: no ambient visits around it, so it can be looked at and tested. */
-    const pinned = hookFlag('critter') || hookFlag('sea');
+    // ---------- the visits (critterVisits.svelte.ts) ----------
+    critterVisits({
+      scene: o.scene, enabled, later, clearAll,
+      hasFish: (pool) => !!fishes[pool], hasBubbles: () => !!bubbles, diving: () => !!diving, hasBug: (cid) => bugs.some((b) => b.cid === cid),
+      fish: (water, stay, r, v) => void spawnFish(water, stay, undefined, false, r, v),
+      bubbles: (stay, r, v) => void spawnBubbles(stay, undefined, false, r, v),
+      bug: (id, v) => void spawnBug(id, v),
+      whiteHeads
+    });
     /** `?flea` (dev or test mode): every tap on my villager sends a flea hopping off it (the e2e's hook). */
     const forceFlea = hookFlag('flea');
-    /** The first look at the slots after the island shows (ms): the scene measured and the camera placed by then. */
-    const FIRST_LOOK_MS = 3000;
-    /** What lies on the ground to be tapped at `t` (a slot's start), as the shared day has it on both phones (world x,
-     *  z): the puts lying then (presents, wood: lyingAt, never what each phone has heard since) where they're drawn, and
-     *  the day's dig spots (dug or not: the same on both). */
-    function tapSpots(date: string, t: number): { x: number; z: number }[] {
-      const puts = lyingAt(shared.day, t).filter((p) => !p.what.startsWith('bug:')).map((p) => {
-        const [x, z] = offBuildingsAt(p.at[0], p.at[1]);
-        return { x, z };
-      });
-      return [...puts, ...digSpots(date, new Set(), islandSeed()).map((d) => ({ x: d.x, z: d.y }))];
-    }
-    /** A slot's critter comes now, staying until the end of its last slot (`end`, the relay's ms), where its seed puts it
-     *  in the world (critterPath.ts: the same on both phones; this camera shows it if it sees it), unless one of us has
-     *  caught it (or it got away) today. */
-    function visit(c: Spawn, date: string, end: number) {
-      const stay = end - shared.now();
-      if (stay < 1000) return;
-      const cid = critterId(c);
-      if (caught(shared.day, cid)) return;
-      const t0 = slotStart(date, c.slot) + c.at;
-      // (the sky at its start: the same species on both phones across a change of weather)
-      const o = { cid, path: { seed: c.seed, t0, total: end - t0 }, month: +date.slice(5, 7), hour: Math.floor(c.slot / 360), sky: skyAt(t0) };
-      const r = spawnRand(c);
-      if (c.kind === 'fish') {
-        // (off its stretch of coast; the front's waits on a dive there, never on its bubbles: every stretch's shadow alike)
-        if (!fishes[seaPool(c.coast)] && (c.coast || !diving)) void spawnFish('sea', stay, undefined, false, r, { ...o, coast: c.coast });
-      } else if (c.kind === 'bubbles') {
-        if (!bubbles && !diving) void spawnBubbles(stay, undefined, false, r, o);
-      } else if (c.kind === 'fresh') {
-        const wt = freshWater(c);
-        if (!fishes[wt]) void spawnFish(wt, stay, undefined, false, r, o);
-      } else if (!bugs.some((b) => b.cid === cid)) {
-        // (the second lane's spot keeps off the first lane's bugs about in its stay: ambient.ts bugRivals)
-        // (clear of what lies to be tapped: a bug hovering over a present took the finger meant for it; its rivals' too)
-        const keep = clearOf(tapSpots(date, t0));
-        const taken = bugRivals(date, c).flatMap((q) => {
-          const id = pickBug(o.month, Math.floor(q.slot / 360), spawnRand(q), skyAt(slotStart(date, q.slot) + q.at));
-          const p = id && bugPath(id, q.seed, 0, { white: whiteHeads(), keep });
-          return p ? [p.spot] : [];
-        });
-        spawnBug(pickBug(o.month, o.hour, r, o.sky), { stay, ...o, taken, keep });
-      }
-    }
-    $effect(() => {
-      if (!o.scene() || !enabled() || pinned) return;
-      let id: ReturnType<typeof setTimeout>;
-      /** The slot now: those coming in it (at their `at`) and, the first time, those still staying from before. */
-      const slotNow = (first: boolean) => {
-        const t = slotAt(now().getTime(), relayOffset());
-        for (const c of crittersAt(t.date, t.slot, coasts().length)) {
-          const end = slotStart(t.date, c.slot + c.slots);
-          if (c.slot === t.slot && c.at > t.into) later(() => visit(c, t.date, end), c.at - t.into);
-          else if (first || c.slot === t.slot) visit(c, t.date, end);
-        }
-        // a moment past the boundary, so the next reading is in the next slot
-        id = setTimeout(() => slotNow(false), msToNextSlot(now().getTime(), relayOffset()) + 20);
-      };
-      // the first look once the scene has settled (measured, the camera placed), as the old first visit after 3–6 s
-      id = setTimeout(() => slotNow(true), FIRST_LOOK_MS);
-      return () => {
-        clearTimeout(id);
-        clearAll();
-      };
-    });
-
-    // the e2e's view of the fishing (dev builds and test mode): what the last tap on water did and why, and the shadows
-    // now (world: where each is seen now, and its water)
-    mount(() => {
-      if (!hooksOn()) return;
-      window.__fish = {
-        why: () => why,
-        fish: () => allFish().flatMap((f) => {
-          if (f.gone) return [];
-          const p = fishNow(f);
-          return [{ water: f.water, pool: f.pool, id: fishId(f), x: p.x, z: p.z, to: [f.x, f.z], len: sizeU(f), cid: f.cid ?? null, theirs: theirs(f.cid) }];
-        }),
-        casting: () => !!line,
-        /** My line now (fishing.ts: its phase, where its float is, the shadow at it) and the others' as their phones tell
-         *  them. */
-        line: () => (line ? { x: line.x, z: line.z, water: line.water, phase: line.phase, landed: line.phase !== 'flying', under: line.phase === 'bite', fish: line.fish } : null),
-        lines: () => Object.values(lines).map((l) => l && { who: l.who, x: l.x, z: l.z, landed: l.landed, under: l.under, id: l.id ?? null }),
-        /** Whose bites this phone heard (each one as it came: a tab behind another runs no frames). */
-        bites: () => bitesHeard.slice()
-      };
-      return () => void delete window.__fish;
-    });
     mount(() => {
       const want = hook('critter'), dive = hook('sea');
       // (?critter=none, the e2e's default: no critter, and nothing loaded for one: not the pond fish's chunk)
@@ -1478,81 +1209,8 @@ export function useCritters(w: World, o: {
       return clearAll;
     });
 
-    // ---------- the 3D island's things (world3d/things3.ts: Island3D's mirror draws them) ----------
-    // Each critter NH's model where it is, moving by critterMotion3d.ts (its `live`, frame by frame); the bubbles, the
-    // floats' rings and splashes flourishes given off where they are (fx3d's kinds). What an effect reads to build them
-    // makes them anew (their ids kept: the same instances); the rest is read each frame by their getters.
-    const three = () => w.rest.three;
-    // (what each frame's reader reads of a fish or a bug, mirrored off its state proxy as its fields change)
-    $effect(() => {
-      for (const f of allFish()) mirrorFish(f)();
-    });
-    $effect(() => {
-      for (const b of bugs) mirrorBug(b)();
-    });
-    const shadowKey = (f: Fish) => (f.shape ? `shadow/${f.shape}` : `shadow/${f.water === 'sea' ? 'sea' : 'fresh'}-${Math.max(1, Math.min(6, Math.round(f.size)))}`);
-    $effect(() => {
-      if (!three()) return;
-      // (its moves, its heading and its nose at the float: fish3, each frame; it fades in and out: world3d/things.ts)
-      const offs = allFish().map((f) => thing(w, { x: f.ax, z: f.az, lift: -2.5, h: 4, live: () => fish3(f),
-        m3: { key: shadowKey(f), id: fishId(f), water: true, wet: () => fishMid(f), get off() { return f.gone; }, get yaw() { return fishYaw(f); } } })());
-      return () => offs.forEach((off) => off());
-    });
-    $effect(() => {
-      const d = diving;
-      if (!three() || !d?.chase) return;
-      return thing(w, { x: d.x, z: d.z, h: 4, m3: { key: 'shadow/dive', id: `dive-${d.n}`, ms: d.ms, face: 'move', water: true, off: d.gone } })();
-    });
-    $effect(() => {
-      const b = bubbles;
-      if (!three() || !b) return;
-      return thing(w, { x: b.x, z: b.z, h: 4, m3: { key: '', id: `bubbles-${b.n}`, water: true, emit: { kind: 'bubbles', every: 420 } } })();
-    });
-    /** Each nibble's small ring on the water at a float, and the bite's splash and big ring (once each: a thing of its
-     *  own; the landing's ring is the float's own). */
-    const ring = (x: number, z: number, id: string, n: number, under: boolean) =>
-      n > 1 ? thing(w, { x, z, h: 4, m3: { key: '', id: `ring-${id}`, water: true, emit: under ? { kind: 'splash', every: 60_000 } : { kind: 'ripple', every: 60_000, size: 0.7 } } })() : () => {};
-    $effect(() => {
-      if (!three()) return;
-      // another's float and the line from their villager's rod (or the bank) to it (their phone's steps)
-      const offs = Object.values(lines).flatMap((l) => (l ? [
-        thing(w, { x: l.x, z: l.z, h: 4, live: () => floatOf(l), m3: { key: 'tools/bobber', id: `bobber-${l.slot}`, water: true, off: !l.landed && !l.under,
-          emit: l.landed && !l.under ? { kind: 'ripple', every: 2600, size: 0.45 } : undefined, line: () => [l.sx, l.sz, 4] as const } })(),
-        ring(l.x, l.z, `${l.slot}-${l.rings}`, l.rings, l.under)
-      ] : []));
-      return () => offs.forEach((off) => off());
-    });
-    $effect(() => {
-      const l = line;
-      if (!three() || !l) return;
-      const out = l.phase !== 'flying', under = l.phase === 'bite';
-      // the float on the water, sinking at the bite (its bob, a nibble's dip and the bite's plunge: fishing3d.ts
-      // floatLift, each frame; a soft ring now and then while it waits); the line from my villager's rod to it (from the
-      // hand's height at its feet till its model holds the rod)
-      const offs = [
-        thing(w, { x: l.x, z: l.z, h: 4, live: () => floatAt(l), m3: { key: 'tools/bobber', id: 'bobber', water: true, off: !out,
-          emit: out && !under ? { kind: 'ripple', every: 2600, size: 0.45 } : undefined,
-          line: () => {
-            // (a hand's reach toward the float, however far it is)
-            const [mx, mz] = livePos('mine'), d = Math.hypot(l.x - mx, l.z - mz) || 1, k = Math.min(1, 10 / d);
-            return [mx + (l.x - mx) * k, mz + (l.z - mz) * k, 34] as const;
-          } } })(),
-        ring(l.x, l.z, `${rings}`, rings, under)
-      ];
-      return () => offs.forEach((off) => off());
-    });
-    $effect(() => {
-      if (!three()) return;
-      // (its moves and its turns: bug3, each frame; it fades in where it comes, and out over its leave's end)
-      const offs = bugs.flatMap((b) => [
-        thing(w, { x: b.ax, z: b.az, lift: 0, h: 4, live: () => bug3(b), m3: { key: `critters/${b.id}`, id: bugId(b), get yaw() { return bugYaw(b); }, get flap() { return mos.get(srcBug(b).id)?.flap ?? 0; }, get off() { return bugOff(b); },
-          // perched on a trunk: flat on its bark, its back to the camera (read each frame, as its yaw)
-          get pitch() { return b.sat && (b.place === 'trunk' || b.place === 'palm') ? (b.flip ? -1 : 1) * Math.PI / 2 : 0; } } })(),
-        // NH's dung beetle rolls a snowball before it (critterMotion3d.ts ball3)
-        ...(b.id === 'dung-beetle' ? [thing(w, { x: b.ax, z: b.az, lift: 0, h: 4, live: () => ball3(b), m3: { key: 'critters/dung-beetle-ball', id: `ball-${b.n}`, get yaw() { return bugYaw(b); }, get pitch() { return ballRoll(b); }, get off() { return ballOff(b); } } })()] : [])
-      ]);
-      return () => offs.forEach((off) => off());
-    });
+    // ---------- the 3D island's things (critters3d.svelte.ts) ----------
+    critters3d(w, { fish: allFish, bugs: () => bugs, bubbles: () => bubbles, diving: () => diving, line: () => line, rings: () => rings, lines: () => others.all() }, mo);
 
     api = { tap, claims, fishClaims, fish, lineOut, onCritter, fromRock, fromVillager, fromBush };
   });

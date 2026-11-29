@@ -140,7 +140,7 @@ export interface Things {
   /** One frame (the critters' fades, the wobbles): true while a wobble runs, 'ambient' while only critters fade (a
    *  fish's shadow, a bug: small in-place moves, at the ambient rate: r3 L6), 'cast' when a caster's shadow changed in
    *  a frame that wants the full rate (a wobble's), 'ambient-cast' in one at the ambient rate (a bug's fade as it
-   *  passes half, where its shadow comes or goes: things.ts lambert). `seen` (engine.ts thingSeen): a fade out of view
+   *  passes half, where its shadow comes or goes: things.ts lambert). `seen` (cull.ts seen): a fade out of view
    *  is at its end at once. */
   frame(t: number, seen?: (box: Box3) => boolean): boolean | 'cast' | 'ambient' | 'ambient-cast';
   has(id: string): boolean;
@@ -186,7 +186,7 @@ export interface Things {
   /** The models in so far, in order, when (performance.now) and their file, the first ARRIVALS a mount. */
   arrivals(): readonly (readonly [string, number, string])[];
   /** A still model's instances, farthest first (by z, as built), drawn up to the last one `seen` (its box, three's
-   *  space, unbent: engine.ts thingSeen); the nearer ones past it, out of view (behind the camera, under the screen's
+   *  space, unbent: cull.ts seen); the nearer ones past it, out of view (behind the camera, under the screen's
    *  bottom), and their shadows, not drawn. One draw a model still. True when a count grew (the shadow map's due). */
   cull(seen: (box: Box3) => boolean): boolean;
   /** Bumped when what cull tests changes (a build, a model gone, an instance moved): cull again. */

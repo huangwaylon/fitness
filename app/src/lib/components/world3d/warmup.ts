@@ -5,7 +5,7 @@
 // the island's ~50 models did all of it in one frame: 255-533 ms in the iOS Simulator, the island frozen as it
 // appeared (~180 uploads, ~36 MB with mips, queued ahead of each program's sync read). Here each step primes first,
 // with the GPU's queue near empty (the last frame's work done), then uploads up to its budget; the engine holds back
-// what uses a material still waiting (engine.ts hold) and draws it all in one frame once none is.
+// what uses a material still waiting (hold.ts) and draws it all in one frame once none is.
 import type { Material, Texture, WebGLRenderer } from 'three';
 
 /** A step's uploads at most: this many pixels (the textures' own; 512² is 0.26 MPx) and this long (ms) on the main

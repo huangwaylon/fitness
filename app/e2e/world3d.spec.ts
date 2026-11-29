@@ -34,7 +34,7 @@ test('the island draws in 3D and a tap on the lawn walks my villager', { tag: '@
   await ready(page);
   expect(scripts).toContain('three');
   await expect(page.locator('.if-scene[data-3d]')).toBeVisible();
-  // (drawn the frame after its first placing is in: till then the launch holds it all back, engine.ts launchHeld)
+  // (drawn the frame after its first placing is in: till then the launch holds it all back, hold.ts launchHeld)
   await expect.poll(() => w3(page, (w) => w.stats().calls)).toBeGreaterThan(10);
   const s = await w3(page, (w) => w.stats());
   expect(s.dpr).toBeLessThanOrEqual(2);
@@ -289,7 +289,7 @@ test('a model the network never answers (lie-fi) holds back neither the island n
   await page.goto(`?${Q}`);
   await expect(page.locator('canvas[data-w3d]')).toBeVisible({ timeout: 30_000 });
   await page.waitForFunction(() => (window as unknown as { __world3d?: unknown }).__world3d);
-  // the launch's hold let go once the models stall (engine.ts launchHeld), then loaded once that fetch is given up
+  // the launch's hold let go once the models stall (hold.ts launchHeld), then loaded once that fetch is given up
   await expect.poll(() => w3(page, (w) => w.stats().calls), { timeout: 15_000 }).toBeGreaterThan(10);
   await ready(page);
   expect(asked).toBe(1);

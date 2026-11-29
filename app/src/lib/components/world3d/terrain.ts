@@ -579,7 +579,7 @@ const BAND_BUDGET = 12;
 export function deepLit(base: Color, sky: Color, sun: Color, up: number): Color {
   return new Color().copy(sun).multiplyScalar(Math.max(0, up)).add(sky).multiply(base).multiplyScalar(1 / Math.PI);
 }
-/** The day's light (engine.ts TOD.day, the editor's preview's): the deep seabed's till the engine says. */
+/** The day's light (look.ts TOD.day, the editor's preview's): the deep seabed's till the engine says. */
 const DAY_SKY = new Color(0xffffff).multiplyScalar(3.0), DAY_SUN_C = new Color(0xfff3df).multiplyScalar(1.5);
 const DAY_UP = DAY_SUN[1] / Math.hypot(...DAY_SUN);
 

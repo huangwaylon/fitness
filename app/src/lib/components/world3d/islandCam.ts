@@ -121,7 +121,7 @@ export function fitZoomEnds(sy: (camZ: number, k: number, x: number, z: number, 
 export const PIVOT_DROP = 0.16;
 /** The haze's start and end, as shares of the horizon's view depth: only what stands by the horizon fades a little. */
 const LAND_HAZE = [0.8, 1.35] as const;
-/** The day's sun (toward it, three's space: engine.ts TOD; the editor's light). */
+/** The day's sun (toward it, three's space: look.ts TOD; the editor's light). */
 export const DAY_SUN = [-0.55, 1, 0.75] as const;
 const TAN = Math.tan(((FOV / 2) * Math.PI) / 180);
 

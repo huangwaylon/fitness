@@ -8,26 +8,26 @@
 //   liftProfile); it never rotates, and nothing but the finger moves it.
 //   The ground: the layout's (terrain.ts buildGround: its land, cliffs and water, bent here).
 //   The things: NH's models (things.ts); the villagers and what has no model yet: cards (cards.ts).
-//   The lights: lights.ts (always-on emissive and halos, faded point lights). Shadows on by default.
+//   The lights: lights.ts (always-on emissive and halos, faded point lights); the time of day's: look.ts. Shadows on by
+//   default.
 //   The frames: the frame rate (30: store/frameRate.ts) while anything moves; while only the
 //   ambience does (the water, the season's fall, a fire's flicker, a sleeper's zzz, a blink) `ambient` a second (30 at
 //   most; a software renderer's few; REST_FPS at rest: REST_MS), the water's only while some
 //   is on screen; none when nothing does, none hidden or paused (a sheet over the island). The
 //   World's step runs in each frame before it draws, so the DOM moves with the picture.
+//   Its parts: island3.ts (its shapes), project.ts (world ↔ screen), cull.ts (what's in view), hold.ts (what's new made
+//   ready ahead), look.ts (the time of day), sceneChecks.ts (the test hooks' checks).
 // Plain TS; world3d/Island3D.svelte drives it.
-import {
-  Box3, Color, DirectionalLight, Fog, Frustum, HemisphereLight, Matrix4, Mesh, NearestFilter, PerspectiveCamera, Scene, Sphere, Texture, Vector3,
-  WebGLRenderTarget, PCFSoftShadowMap, MeshDepthMaterial, RGBADepthPacking, FrontSide, BackSide, DoubleSide, type Material, type MeshLambertMaterial, type Object3D, type Side, type WebGLRenderer
-} from 'three';
+import { Box3, DirectionalLight, Fog, HemisphereLight, NearestFilter, PerspectiveCamera, Scene, Sphere, Texture, WebGLRenderTarget, PCFSoftShadowMap, type Material, type Mesh, type Object3D, type WebGLRenderer } from 'three';
 import { cubicInOut, cubicOut } from '#lib/math.ts';
-import { bendTree, bendU, overLog, unbendRay } from './bend.ts';
-import { waterFog, waterU } from './water.ts';
-import { createThings, type Things } from './things.ts';
+import { bendTree, bendU } from './bend.ts';
+import { waterFog } from './water.ts';
+import { createThings } from './things.ts';
 import { shadowBox, sunOn, type ShadowBox } from './shadowBox.ts';
-import { DAY_SUN, FOV, PIVOT_DROP, VIEW_W, ZOOM, backAt, backFor, endsAt, liftProfile, type ZoomEnds, stretchZoom, zoomOutOf, cullBands, dropPivot, focalOf, haze, horizonAt, pitchAt, pose } from './islandCam.ts';
-import { createCards, type Cards } from './cards.ts';
-import { createEffects, type FxKind, type FxOpts } from './effects.ts';
-import { createBiteMarks, type MarkState } from './biteMark.ts';
+import { FOV, PIVOT_DROP, VIEW_W, ZOOM, backAt, backFor, endsAt, liftProfile, type ZoomEnds, stretchZoom, zoomOutOf, cullBands, dropPivot, focalOf, haze, pitchAt, pose } from './islandCam.ts';
+import { createCards } from './cards.ts';
+import { createEffects } from './effects.ts';
+import { createBiteMarks } from './biteMark.ts';
 import { createLights, lampFog, type LampSpot } from './lights.ts';
 import type { Inst } from './objects.ts';
 import { drawOff } from '#lib/ui-state/testMode.ts';
@@ -38,109 +38,16 @@ import { FPS } from '#lib/store/frameRate.ts';
 import { critWant, pace as critters, pacer } from './pace.ts';
 import type { BootWait } from './boot.ts';
 import type { LOG_ACTIVE_TAGS } from '#lib/contract/log.ts';
-import { createWarmup, texturesOf, WAIT_MAX_MS } from './warmup.ts';
-import { letGo, preLink, primeAhead, readProgs, recOf, writeProgs, type Prog } from './progCache.ts';
 import { ktx2Target } from './ktx2.ts';
 import { SEA_X, midXOf } from '#lib/layout/model.ts';
-import { SEA_Y } from '#lib/layout/height.ts';
+import { createProjection } from './project.ts';
+import { createCull } from './cull.ts';
+import { createHold } from './hold.ts';
+import { TOD, light as lightFor } from './look.ts';
+import { alphaBlends, strays } from './sceneChecks.ts';
+import type { BuiltGround, Island3, Options, Tod, Want } from './island3.ts';
 
-type Tod = 'day' | 'dusk' | 'night';
-
-/** A world point on screen (engine at(); camera.svelte.ts Proj3's). */
-export interface At { sx: number; sy: number; k: number; up: number; ground: number; depth: number; visible: boolean }
-
-/** @public */
-export interface Land {
-  x0: number;
-  x1: number;
-  z0: number;
-  z1: number;
-  r: number;
-}
-/** @public The ground the island stands on (the layout's: terrain.ts buildGround): its own meshes (the land, the cliffs
- *  and all its water), added once and bent here. */
-export interface BuiltGround {
-  group: Object3D;
-  heightAt(x: number, z: number): number;
-  /** Where a walker's feet are (a bridge's deck); the ground's height if absent. */
-  feet?(x: number, z: number): number;
-  land: Land;
-  /** Its bands (a row of chunks across the island), culled with the camera. */
-  chunks?(): readonly { z0: number; z1: number; meshes: Mesh[] }[];
-  /** A frame's camera (each draw, not each pose: Island3D's fitEnds solves through a hundred): the bands in its reach
-   *  given targets and every bake due done (terrain.ts near), before the culling. */
-  near?(camZ: number): void;
-  /** Called in each frame (its water's time, a paint stroke's rebuild): true while it moves (frames at the full rate),
-   *  'ambient' while only its ambience does (its water: the ambient rate), false when still. */
-  update?(t: number): Want;
-  /** A lost context back: what it baked on the GPU baked again. */
-  restore?(): void;
-  /** The light now (the time of day's, the weather's): the hemisphere's sky and the sun's colour × intensity, the sun's
-   *  height (terrain.ts: the deep seabed's flat colour). */
-  light?(sky: Color, sun: Color, up: number): void;
-  dispose?(): void;
-}
-/** What a frame's part wants next: true something moves (the full rate), 'ambient' only its ambience (the ambient rate),
- *  false nothing. */
-type Want = boolean | 'ambient';
-
-export interface Options {
-  dpr: number;
-  shadows: boolean;
-  /** Frames a second while only the ambience moves (the water, the fall, a flicker): 0 none (it holds still). */
-  ambient: number;
-  /** The models' textures from their KTX2 (ktx2.ts; default on): off, their WebPs (`?ktx2=0`, an A/B). */
-  ktx2?: boolean;
-}
-interface Stats {
-  fps: number;
-  /** CPU per frame (ms: the World's step, three's work and the GL calls) and the interval between frames drawn. */
-  cpu: [number, number];
-  gap: [number, number];
-  /** The last frame's draw calls and triangles (with the shadow map's, when it redrew), and the last frame's without a
-   *  shadow redraw (the scene alone: perf.rest). */
-  calls: number;
-  tris: number;
-  sceneCalls: number;
-  sceneTris: number;
-  textures: number;
-  geometries: number;
-  /** The GPU programs compiled (three's). */
-  programs: number;
-  /** The shadow map's redraws so far. */
-  shadows: number;
-  /** The scene's compiles ahead (programs: hold), and materials linking now. */
-  compiles: number;
-  linking: number;
-  dpr: number;
-  frames: number;
-  /** The last frame's time (performance.now's clock: what the scene moved to; a sampler's own may be a tick off). */
-  at: number;
-  /** The last finger's (or wheel's) time on the camera. */
-  input: number;
-  loading: number;
-  camZ: number;
-  zoom: number;
-  points: number;
-  lamps: number;
-  /** The flourishes playing (effects.ts). */
-  fx: number;
-  /** How many flourishes' parts (not the ambience's) have come on so far (a short one may be over when it's read). */
-  fxShown: number;
-  /** What wanted the last frame (`~`: its ambience only), and whether the island is paused. */
-  why: string[];
-  /** The frames drawn at the full rate so far (another asked for at once), and what asked for them, each name's count
-   *  (`touch` a finger, `active` a change's while; perf.rest's top three). */
-  full: number;
-  fullWhy: Readonly<Record<string, number>>;
-  /** Of those `fx` asked for, the flourish's kind that did, each's count (perf.rest's `fx1`). */
-  fxWhy: Readonly<Record<string, number>>;
-  paused: boolean;
-  /** False in the e2e's logic mode (testMode.ts drawOff): the frames run, nothing is drawn. */
-  drawn: boolean;
-  /** The ground has been on screen (a frame drew it, not held back by the warm-up; the logic mode's first frame). */
-  island: boolean;
-}
+export type { At, Island3 } from './island3.ts';
 
 /** A pinch released zoomed out past the widest goes back to it over this, eased out (the user's approved move). */
 const ZOOM_BACK_MS = 350;
@@ -160,10 +67,6 @@ const LEAN = 0.42;
  *  a thing shown or hidden: things.ts) at most every SLOW_SHADOW_MS, while a finger or a fling moves the camera every
  *  MOVING_SHADOW_MS (a crawling bug's speck, a thing at the view's edge: 13 of a pinch's 18 redraws a second), the
  *  rest's in their frame. */
-/** The launch's hold (launchHeld): let go of once no model has come in for this long (ms), the first for the longer. */
-const LAUNCH_STALL_MS = 400, LAUNCH_FIRST_MS = 1200;
-/** The launch's programs linked ahead asked for already (progCache.ts: once a page load, the launch's mount). */
-let progsAsked = false;
 const REST_MS = 2000, REST_FPS = 12, REST_SHADOW_MS = 250, SLOW_SHADOW_MS = 66, MOVING_SHADOW_MS = 200;
 /** A fling faster than this (px/ms) rushes (Island3['rushing']): a touch on it only stops it, as iOS's scroll. */
 const RUSH_V = 0.1;
@@ -179,147 +82,6 @@ const pctl = (a: number[], p: number) => {
   const s = [...a].sort((x, y) => x - y);
   return s[Math.min(s.length - 1, Math.floor(p * s.length))];
 };
-
-interface TodLook {
-  fog: number;
-  hemi: [number, number, number];
-  sun: [number, number];
-  sunAt: readonly [number, number, number];
-  tint: number;
-  lamps: number;
-  villager: number;
-  /** NH's flat, soft look: each model lit a little by its own colour, whatever way its faces turn. */
-  lift: number;
-}
-/** Halloween night's grade (tod's `spooky`): what the sky's, the ground's and the fog's light lean toward. */
-const SPOOKY = { sky: new Color(0x9a6ad8), ground: new Color(0xd07a40), fog: new Color(0x4a2a70) };
-const TOD: Record<Tod, TodLook> = {
-  day: { fog: 0xd7f0ff, hemi: [0xffffff, 0xe6efd4, 3.0], sun: [0xfff3df, 1.5], sunAt: DAY_SUN, tint: 0xffffff, lamps: 0, villager: 0xffffff, lift: 0.32 },
-  dusk: { fog: 0xf2b996, hemi: [0xffd2b4, 0xb09ab0, 2.5], sun: [0xffa66a, 1.3], sunAt: [0.9, 0.45, 0.4], tint: 0xffd6c0, lamps: 0.7, villager: 0xffd9c4, lift: 0.22 },
-  night: { fog: 0x223463, hemi: [0x7d93d6, 0x3a4570, 1.7], sun: [0xa9bcff, 0.5], sunAt: [-0.3, 1, 0.5], tint: 0x8795c8, lamps: 1, villager: 0x9aa6d6, lift: 0.08 }
-};
-
-export interface Island3 {
-  resize(): void;
-  /** What stands on the island (a full list: only what changed rebuilds). */
-  place(list: readonly Inst[]): Promise<void>;
-  things: Things;
-  cards: Cards;
-  /** Extra lights beside the models' (a decoration's lamp, a Halloween lantern). */
-  glows(list: readonly LampSpot[]): void;
-  /** The time of day, and a wet day's darkening (0 … 1) and its colour; `spooky`: Halloween night's purple and
-   *  orange grade. */
-  tod(t: Tod, wet?: number, fog?: string, spooky?: boolean): void;
-  // ---- the finger ----
-  /** Scroll by a drag of `dy` client px (down: toward まえ). */
-  pan(dy: number, dx?: number): void;
-  /** Zoom by a factor, about a screen y (the pinch's middle: the ground there stays put). */
-  zoom(f: number, sy?: number): void;
-  /** A release's fling (px/ms). */
-  fling(vy: number, vx?: number): void;
-  touching(on: boolean): void;
-  /** The camera moving fast under a gesture: a finger's drag or pinch, or a fling faster than RUSH_V. The DOM's tap
-   *  areas may lag it meanwhile (the World places only what shows), and a touch landing on a fast fling only stops it. */
-  rushing(): boolean;
-  /** The camera (the e2e, the way back from the tent). */
-  view(): { camZ: number; zoom: number; pitch: number; camX: number };
-  /** `free`: past the ends if need be (the e2e's camera, at world.ts's old stops: the ends widen to take it); `x` the
-   *  camera's x (clamped: centred at the default zoom). */
-  go(camZ: number, zoom?: number, free?: boolean, x?: number): void;
-  /** How far the camera's x may be from the middle at this zoom (u): 0 at the default or wider. */
-  xRoom(zoom?: number): number;
-  /** The zoom's range (the widest: the land's width; the default; fully in). */
-  zoomRange(): { min: number; def: number; max: number };
-  /** The ends at the zoom now. */
-  limits(): { min: number; max: number };
-  /** The test hook's (docs/ops/testing.md): what's drawn now with a NaN in its bounds, or reaching far off the island
-   *  (`reach` u past the ground's plan): a stray vertex (a quantized mesh baked wrong) draws a line across the screen. */
-  strays(reach?: number): { name: string; box: number[] }[];
-  /** The test hook's: drawn materials whose blending writes the canvas's alpha with light (three's additive, subtractive,
-   *  multiply): over the transparent sky they draw a box (bend.ts glow()). */
-  alphaBlends(): string[];
-  /** Frame one thing (the bulletin board: the user's one exception to "nothing but the finger moves the camera"): the
-   *  camera eases to it over `ms` (600), centred on it, `zoom` (2.2) and `pitch` (degrees, 30) its own; the finger does
-   *  nothing until restore(), which eases back to exactly where the camera was. */
-  focusOn(target: { x: number; z: number; lift?: number }, o?: { zoom?: number; pitch?: number; ms?: number }): Promise<void>;
-  /** The bulletin board's focus (docs/board.md): a rect (its middle x, z on the ground, y up, w × h u) framed face-on
-   *  in the screen above `bottom` px, filling `fill` of it; called again while focused it re-frames from where it is. */
-  frame(f: { x: number; z: number; y: number; w: number; h: number; yaw?: number; top?: number; bottom?: number; fill?: number }, ms?: number): Promise<void>;
-  restore(ms?: number): Promise<void>;
-  /** A flourish in the world (effects.ts): a tap's dust, a splash, sparkles, a 「！」. */
-  fx(kind: FxKind, x: number, z: number, lift?: number, o?: FxOpts): void;
-  /** The bite's 「！」 over a villager's head (biteMark.ts: `at` its anchor, three's space, set each frame it's held;
-   *  null pops it out), and as last drawn (the e2e's). */
-  bite(slot: string, at: Vector3 | null): void;
-  biteState(slot: string): MarkState | null;
-  /** A built model of the scene's own stood on the island (a home, a bridge, stairs: world3d/home.ts, structure.ts),
-   *  its origin on the ground at (x, z) (or at `y`), turned by `yaw`, bent with the island, casting shadows; again
-   *  with the same id replaces it, null takes it away. */
-  placeGroup(id: string, obj: Object3D | null, at?: { x: number; z: number; yaw?: number; y?: number }): void;
-  /** The ids of the groups placed (the e2e's). */
-  placedGroups(): string[];
-  /** Something of the scene's own in the world (a fishing line), bent with the island; its removal returned. */
-  add(obj: Object3D): () => void;
-  /** Every flourish's model loaded and on the GPU ahead of its first use (effects.ts warm): once, after the island loads. */
-  warmFx(): Promise<void>;
-  fxWarmed(): boolean;
-  /** How many flourishes play (with this ambient tag). */
-  fxCount(tag?: string): number;
-  /** The ids of the lamps lit now (the e2e's: a model's id, a stand-in's `s:` prefixed). */
-  lamps(): string[];
-  /** The GPU's name (a software renderer, CI's: the scene draws at its lightest). */
-  gpu(): string;
-  /** Its renderer (a still through it, into a render target: the players' portraits, person3d). */
-  renderer(): WebGLRenderer;
-  /** The launch's programs linked ahead (progCache.ts): how many were made, how many of them a material took by the
-   *  island whole, and when the launch's programs were last all linked (performance.now(); 0: never one waiting). */
-  progStats(): { progPre: number; progHit: number; linkedAt: number };
-  /** The camera's ends for this screen at a few zooms, read between (the scene fits them: islandCam.ts fitZoomEnds). */
-  setLimits(ends: readonly ZoomEnds[]): void;
-  // ---- the projection (the World's Proj3; px from the canvas's top-left) ----
-  /** (`out`: written into and returned, no object a call: the camera's hot path) */
-  at(x: number, z: number, lift: number, out?: At): At;
-  /** An instance's silhouette on screen (its outline's points, bent, as px from the canvas's top-left; null: no such
-   *  model built, or some of it behind the camera). One array reused: valid till the next call. */
-  outline(id: string): readonly (readonly [number, number])[] | null;
-  groundAt(sx: number, sy: number): { x: number; z: number } | null;
-  horizon(): number;
-  rev(): number;
-  /** A frame. `added` false: nothing new in the scene, only moved (the World's kicks: what it changes reaches the scene
-   *  through the things, the cards and the flourishes, which say when they add), so the frame looks for no new
-   *  material in all of it (hold). */
-  kick(added?: boolean): void;
-  /** Nothing moving (the ambience may still run at its rate). */
-  idle(): boolean;
-  /** One frame `ms` from now (a still villager's next blink): the soonest asked for wins; nothing else is drawn for it. */
-  wake(ms: number): void;
-  /** Where the island's water is (the sea, a river, a pond: true at a world x, z): its ambience (the ground's water
-   *  moving) is drawn only while some of it is on screen. Again when the water changes (a layout's edit). */
-  water(at: ((x: number, z: number) => boolean) | null): void;
-  /** No frames at all while paused (a sheet over the island); a frame at once when it ends. */
-  pause(on: boolean): void;
-  /** Paused (pause()). */
-  isPaused(): boolean;
-  /** The camera at rest: no finger, fling, spring back, settle or focus move under way (whatever else moves), and its
-   *  last move framed (the DOM's tap areas placed for it: a tap now lands on what the picture shows). */
-  camStill(): boolean;
-  /** Called in every frame before it draws: true wants another at the full rate (something moves), 'ambient' at the
-   *  ambient rate. */
-  onFrame(fn: ((t: number) => Want) | null): void;
-  /** In onFrame's hook: what of the scene wanted the full rate (perf.rest's names: contract/log.ts LOG_FULL_WHY). */
-  tag(name: string): void;
-  /** After each frame drawn: its start and end (ms) and what held some of it back (programs linking, models or cards
-   *  loading), null: it was whole (the launch's clock, boot.ts); `island`: the ground has been on screen (stats). */
-  onDrawn(fn: ((t0: number, t1: number, wait: BootWait, island: boolean) => void) | null): void;
-  /** Whether `obj` is drawn as it is (none of its materials new or held back by the warm-up: hold), or waits. */
-  ready(obj: Object3D): boolean;
-  /** Each pixel-ratio swap a gesture makes (light: down as the camera starts moving, back once it's still): the ms of
-   *  setPixelRatio and setSize, and the first frame's own after it (its CPU: the buffers made again as it draws). */
-  onSwap(fn: ((on: boolean, setMs: number, frameMs: number) => void) | null): void;
-  options(o: Partial<Options>): void;
-  stats(): Stats;
-  dispose(): void;
-}
 
 /** The island's renderer (createIsland's, or made ahead of it). Throws NoWebGL. */
 export const islandRenderer = (canvas: HTMLCanvasElement, aa: boolean | undefined, dpr: number): WebGLRenderer => makeRenderer(canvas, { antialias: aa ?? true, alpha: true, dpr }).renderer;
@@ -351,8 +113,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 1.2;
   // the map made now, as three's pass would make it in the first shadowed frame (WebGLShadowMap: its size, nearest
-  // filtering), so the first prepare compiles the casters' depth programs ahead (shadowsAhead): with none yet, each
-  // mount's first frame linked 1-3 of them in the frame (review 11/13 r3 O2)
+  // filtering), so the first prepare compiles the casters' depth programs ahead (hold.ts shadowsAhead): with none yet,
+  // each mount's first frame linked 1-3 of them in the frame (review 11/13 r3 O2)
   if (opts.shadows) sun.shadow.map = new WebGLRenderTarget(sun.shadow.mapSize.x, sun.shadow.mapSize.y, { minFilter: NearestFilter, magFilter: NearestFilter });
   scene.add(hemi, sun, sun.target);
   let todLook = TOD.day;
@@ -381,11 +143,15 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   };
   async function place(list: readonly Inst[]) {
     await things.place(list);
-    launching = false;
+    hold.launched();
     relight();
     shadowed();
     kick();
   }
+
+  // ---- the projection (project.ts) and what's in view (cull.ts) ----
+  const proj = createProjection(camera, src.height, src.feet, (id, fn) => things.outlineEach(id, fn));
+  const cull = createCull(camera, things, proj.bent, () => todLook, () => opts.shadows);
 
   // ---- the camera ----
   /** The scroll's ends at each fitted zoom (setLimits), and at the zoom now (`lim`: again as the zoom changes, aim). */
@@ -397,8 +163,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   /** The camera's rev in the last frame's scene step (its DOM nodes placed for it). */
   let framedRev = -1;
   let W = 1, H = 1, D0 = 1500, focal = 1;
-  /** A focus (the bulletin board's: docs/decisions.md "The island in 3D"): the camera framing one thing, its own x,
-   *  pitch, height and pivot drop, eased in (k 0 … 1) over the finger's camera. */
   /** The island's middle (the camera's x at the default zoom): its land's (model.ts midXOf), followed as it grows. */
   const midX = () => midXOf(ground.land);
   /** The widest zoom: the land's width and a little sea (islandCam.ts zoomOutOf), followed as it grows. */
@@ -407,6 +171,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
    *  layout's change: setLimits). */
   let lift: ((z: number) => number) | null = null;
   const liftAt = () => (lift ??= liftProfile(src.height, ground.land));
+  /** A focus (the bulletin board's: docs/decisions.md "The island in 3D"): the camera framing one thing, its own x,
+   *  pitch, height and pivot drop, eased in (fk 0 … 1) over the finger's camera. */
   let camX = midX(), fx = camX, fy = 0, fpitch = 0, fk = 0, fdrop = 0, drop = PIVOT_DROP;
   function aim() {
     limNow();
@@ -429,7 +195,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       shadowed();
     }
     rev++;
-    horizonY = NaN;
+    proj.sync(camZ, W, H, focal);
   }
   /** The size the drawing buffer was last given: the ResizeObserver's first call (as the island mounts) is the size
    *  createIsland gave it, and setting a canvas's width reallocates its buffer even to the same value (~70 ms at 4×
@@ -447,117 +213,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     aim();
     kick();
   }
-
-  // ---- the projection ----
-  const v3 = new Vector3();
-  // (the projection's scratch: at() runs for every moving node each frame, every node while the camera moves, stretch
-  // for every card; bendPoint's and a screen point's tuples were six arrays a call)
-  const bp = new Float64Array(3), sp = new Float64Array(3);
-  /** bendPoint into bp. */
-  function bendTo(x: number, y: number, z: number, pivotZ: number, R: number) {
-    const th = (pivotZ - z) / R, r = R + y;
-    bp[0] = x;
-    bp[1] = r * Math.cos(th) - R;
-    bp[2] = pivotZ - r * Math.sin(th);
-  }
-  /** A three-space point (already bent) → canvas px and its view depth, into sp. */
-  function screenTo(x: number, y: number, z: number) {
-    v3.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
-    const depth = -v3.z;
-    v3.applyMatrix4(camera.projectionMatrix);
-    sp[0] = ((v3.x + 1) / 2) * W;
-    sp[1] = ((1 - v3.y) / 2) * H;
-    sp[2] = depth;
-  }
-  function at(x: number, z: number, lift: number, out?: At): At {
-    const R = bendU.uBendR.value, pz = -camZ;
-    const gy = src.feet(x, z);
-    bendTo(x, gy + lift, -z, pz, R);
-    const by = bp[1], bz = bp[2];
-    screenTo(bp[0], by, bz);
-    const sx = sp[0], sy = sp[1], depth = sp[2];
-    const k = depth > 1 ? focal / depth : 0;
-    // the foreshortening of an upright (a model's height) and of the ground, here
-    bendTo(x, gy + lift + 10, -z, pz, R);
-    screenTo(bp[0], bp[1], bp[2]);
-    const uy2 = sp[1];
-    bendTo(x, gy, -(z + 6), pz, R);
-    screenTo(bp[0], bp[1], bp[2]);
-    const fy2 = sp[1];
-    const up = k ? Math.max(0.05, (sy - uy2) / (10 * k)) : 1, ground = k ? Math.max(0, (sy - fy2) / (6 * k)) : 0;
-    // in front of the horizon: the ground faces the camera here (a tall thing's top may still show over it)
-    const th = (z - camZ) / R, ny = Math.cos(th), nz = -Math.sin(th);
-    const cy = camera.position.y - by, cz = camera.position.z - bz;
-    // (lifted: its sight line over the ground under it, its foot may be past the curve: overLog)
-    const visible = depth > 1 && ((ny * cy + nz * cz) / Math.hypot(cy, cz) > -0.12 || (lift > 0 && overLog(by, bz, camera.position.y, camera.position.z, gy, pz, R)));
-    if (!out) return { sx, sy, k, up, ground, depth, visible };
-    out.sx = sx;
-    out.sy = sy;
-    out.k = k;
-    out.up = up;
-    out.ground = ground;
-    out.depth = depth;
-    out.visible = visible;
-    return out;
-  }
-  // (outline's points: one array of pairs kept and refilled, no arrays a point a frame: 1.1 MB/s while dragging)
-  const shape: [number, number][] = [];
-  // (its pairs kept apart: the list's cut to each outline's length, a longer one's next refilled the same pairs)
-  const pairs: [number, number][] = [];
-  let shapeN = 0, behind = false;
-  const toShape = (p: Vector3) => {
-    if (behind) return;
-    bendTo(p.x, p.y, p.z, -camZ, bendU.uBendR.value);
-    screenTo(bp[0], bp[1], bp[2]);
-    if (sp[2] <= 1) return void (behind = true);
-    const q = (shape[shapeN] = pairs[shapeN] ??= [0, 0]);
-    q[0] = sp[0];
-    q[1] = sp[1];
-    shapeN++;
-  };
-  function outline(id: string): readonly (readonly [number, number])[] | null {
-    shapeN = 0;
-    behind = false;
-    if (!things.outlineEach(id, toShape) || behind || !shapeN) return null;
-    shape.length = shapeN;
-    return shape;
-  }
-  function groundAt(sx: number, sy: number): { x: number; z: number } | null {
-    v3.set((sx / W) * 2 - 1, -(sy / H) * 2 + 1, 0.5).unproject(camera);
-    const o = camera.position, d = v3.sub(o).normalize();
-    let h = 3, hitP: { x: number; z: number } | null = null;
-    for (let i = 0; i < 3; i++) {
-      const p = unbendRay([o.x, o.y, o.z], [d.x, d.y, d.z], h, -camZ, bendU.uBendR.value);
-      if (!p) return hitP;
-      hitP = { x: p[0], z: -p[1] };
-      h = Math.max(-2, src.height(hitP.x, hitP.z));
-    }
-    return hitP;
-  }
-  let horizonY = NaN;
-  const tg = new Float64Array(2);
-  /** Where the ground's silhouette is on screen: the tangent from the camera to the log, seen in the y-z plane. */
-  function horizon(): number {
-    if (!Number.isNaN(horizonY)) return horizonY;
-    horizonAt(camera, camZ, tg);
-    screenTo(camera.position.x, tg[0], tg[1]);
-    horizonY = Math.max(0, sp[1]);
-    return horizonY;
-  }
-  /** How much a card must stretch to show as tall as it's wide-scaled: the inverse of its height's foreshortening. */
-  function stretch(x: number, y: number, z: number, lean: number): number {
-    const R = bendU.uBendR.value;
-    bendTo(x, y, -z, -camZ, R);
-    const bx = bp[0], by = bp[1], bz = bp[2];
-    screenTo(bx, by, bz);
-    const sy = sp[1], depth = sp[2];
-    const th = (z - camZ) / R, a = lean + th;
-    // its up: leaning back by its lean and the log's slope there
-    screenTo(bx, by + 10 * Math.cos(a), bz - 10 * Math.sin(a));
-    const ty = sp[1];
-    const k = depth > 1 ? focal / depth : 1;
-    return Math.min(2.2, Math.max(1, (10 * k) / Math.max(0.1, sy - ty)));
-  }
+  const { groundAt, horizon } = proj;
 
   // ---- the finger ----
   let touch = false, vel = 0, lastT = 0, settling = false;
@@ -749,25 +405,9 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     });
   }
 
-  // ---- time of day ----
-  const skyNow = new Color(), sunNow = new Color();
+  // ---- time of day (look.ts) ----
   function tod(t: Tod, wet = 0, fogCss?: string, spooky = false) {
-    todLook = TOD[t];
-    const dim = 1 - 0.35 * wet;
-    fog.color.set(fogCss && /^#[0-9a-f]{6}$/i.test(fogCss) ? fogCss : todLook.fog);
-    hemi.color.set(todLook.hemi[0]);
-    hemi.groundColor.set(todLook.hemi[1]);
-    // (Halloween night: purple from above, a warm orange from below, as the 2D wash's gradient was)
-    if (spooky) fog.color.lerp(SPOOKY.fog, 0.4), hemi.color.lerp(SPOOKY.sky, 0.45), hemi.groundColor.lerp(SPOOKY.ground, 0.35);
-    hemi.intensity = todLook.hemi[2] * dim;
-    sun.color.set(todLook.sun[0]);
-    sun.intensity = todLook.sun[1] * (1 - 0.6 * wet);
-    const [sx, sy, sz] = todLook.sunAt;
-    ground.light?.(skyNow.copy(hemi.color).multiplyScalar(hemi.intensity), sunNow.copy(sun.color).multiplyScalar(sun.intensity), sy / Math.hypot(sx, sy, sz));
-    waterU.uTint.value.set(todLook.tint).multiplyScalar(dim);
-    things.tod(todLook.lamps, todLook.lift * dim);
-    lights.level(todLook.lamps);
-    cards.tint(new Color(todLook.villager).multiplyScalar(0.94 + 0.06 * dim).getHex());
+    todLook = lightFor({ fog, hemi, sun, ground, things, lights, cards }, t, wet, fogCss, spooky);
     aim();
     activity('tod');
   }
@@ -842,52 +482,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   let busy = false, ambience = false, paused = false, inFrame = false;
   let hook: ((t: number) => Want) | null = null;
   let drawnHook: ((t0: number, t1: number, wait: BootWait, island: boolean) => void) | null = null;
-  const groupsPlaced = new Map<string, { obj: Object3D; off: () => void; ball: Sphere }>();
-  /** The placed groups (a home, a bridge, a pond: still, bounds known) culled with the camera, as three can't: their
-   *  meshes are bent in the shader, so each group's ball is bent here (its middle; its radius doubled, for the shadow
-   *  it casts into view) and tested against the view (once a camera rev, or a group placed). */
-  const frustum = new Frustum(), viewProj = new Matrix4(), bentBall = new Sphere();
-  let culledRev = -1, culledThings = -1, culledSun: readonly number[] | null = null;
-  /** A still thing's box (three's space, unbent: things.ts cull) in view, or its shadow: swept down the sun's way from
-   *  its top to the ground as low as the sea's (one under the screen's bottom edge whose shadow falls on it stays
-   *  drawn), its corners bent, a margin round them, tested against the view. */
-  const swept = new Box3(), bentBox = new Box3(), corner = new Vector3();
-  function thingSeen(box: Box3): boolean {
-    const [sx, sy, sz] = todLook.sunAt;
-    const reach = opts.shadows ? Math.max(0, box.max.y - SEA_Y) / Math.max(0.2, sy) : 0;
-    swept.copy(box);
-    swept.min.y = Math.min(swept.min.y, SEA_Y);
-    swept.expandByPoint(corner.set(box.min.x - sx * reach, SEA_Y, box.min.z - sz * reach));
-    swept.expandByPoint(corner.set(box.max.x - sx * reach, SEA_Y, box.max.z - sz * reach));
-    bentBox.makeEmpty();
-    const R = bendU.uBendR.value, pz = -camZ;
-    for (let i = 0; i < 8; i++) {
-      bendTo(i & 1 ? swept.max.x : swept.min.x, i & 2 ? swept.max.y : swept.min.y, i & 4 ? swept.max.z : swept.min.z, pz, R);
-      bentBox.expandByPoint(corner.set(bp[0], bp[1], bp[2]));
-    }
-    return frustum.intersectsBox(bentBox.expandByScalar(20));
-  }
-  function cullGroups() {
-    if (culledRev === rev && culledThings === things.cullRev() && culledSun === todLook.sunAt) return;
-    culledRev = rev;
-    culledThings = things.cullRev();
-    culledSun = todLook.sunAt;
-    viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    frustum.setFromProjectionMatrix(viewProj);
-    if (things.cull(thingSeen)) shadowed();
-    const R = bendU.uBendR.value, pz = -camZ;
-    for (const g of groupsPlaced.values()) {
-      const c = g.ball.center;
-      bendTo(c.x, c.y, c.z, pz, R);
-      bentBall.center.set(bp[0], bp[1], bp[2]);
-      bentBall.radius = g.ball.radius * 2 + 20;
-      const on = frustum.intersectsSphere(bentBall);
-      if (g.obj.visible !== on) {
-        g.obj.visible = on;
-        shadowed();
-      }
-    }
-  }
   /** A placed group's resources once it was replaced or removed (a もようがえ's home, bridge or pond: the models'
    *  cache's, maybe in nothing else in the scene by the end): let go of with the scene's at the end, or they keep this
    *  renderer alive. */
@@ -901,212 +495,19 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       kick();
     };
   }
-  // ---- what's new, made ready ahead: what's new in view is compiled before its first draw and not drawn until the GPU
-  // has linked its programs (KHR_parallel_shader_compile: off the main thread), their first use is primed and its
-  // textures are uploaded, a few a frame (warmup.ts). Drawn at once, a new material's link was waited for in the frame
-  // (three's first use: its uniforms), 108-129 ms long tasks as the island loaded, and the island's ~180 textures went
-  // up in the frame it appeared (255-533 ms in the iOS Simulator) ----
+  // ---- what's new, made ready ahead (hold.ts) ----
   const parallel = !noDraw && renderer.extensions.has('KHR_parallel_shader_compile');
-  /** A kick since the last frame's look (a model in, a card, a flourish: maybe a new material). Not a move's, a timed
-   *  redraw's or the World's (kick(false)): those were ~210 a second on the demo, the whole scene walked every frame
-   *  drawn (13.4 a second at rest, 7 ms/s at 4x CPU; now ~2, review 11/13 r2). */
-  let fresh = true;
-  /** Compiled, not ready to draw yet (linking, its first use, its textures): what uses them is held back. */
-  const warm = createWarmup(renderer);
-  const heldBack: Object3D[] = [];
-  const warming = (m: Material) => warm.has(m);
-  /** Not drawn yet: new to the renderer (the next frame compiles it), or warming. */
-  const waits = (m: Material) => !renderer.properties.has(m) || warm.has(m);
-  /** None of `obj`'s materials `waits` (or warming alone: held back now). */
-  function ready(obj: Object3D, test = waits): boolean {
-    if (!parallel) return true;
-    let ok = true;
-    obj.traverse((o) => void (ok &&= !someMaterial(o, test)));
-    return ok;
-  }
+  const hold = createHold({
+    renderer, scene, camera, sun, parallel, things,
+    shadows: () => opts.shadows,
+    kick: () => kick(false),
+    whole: () => (shadowed(), (shadowsNow = true)),
+    inFrame: () => inFrame
+  });
   /** The ground has been on screen (stats `island`). */
   let island = false;
-  let compiles = 0, holding = false, calmAt = 0;
-  const materialsOf = (o: Object3D): Material[] => {
-    const m = (o as Mesh).material as Material | Material[] | undefined;
-    return !m || !drawn(o) ? [] : Array.isArray(m) ? m : [m];
-  };
-  const drawn = (o: Object3D) => (o as Mesh).isMesh || (o as unknown as { isPoints?: boolean }).isPoints || (o as unknown as { isLine?: boolean }).isLine;
-  /** Whether one of `o`'s materials passes `test` (materialsOf without its array: hold looks at every object of the
-   *  scene on a fresh kick, and the arrays were 0.9 MB/s). */
-  const someMaterial = (o: Object3D, test: (m: Material) => boolean): boolean => {
-    const m = (o as Mesh).material as Material | Material[] | undefined;
-    if (!m || !drawn(o)) return false;
-    if (!Array.isArray(m)) return test(m);
-    for (const x of m) if (test(x)) return true;
-    return false;
-  };
-  const programList = () => (renderer.info.programs ?? []) as object[];
-  /** `root`'s meshes compiled with the island's lights and fog, and what they need handed to the warm-up: its new
-   *  materials (`news`; all of them when absent), and any whose program is new. */
-  function prepare(root: Object3D, news?: Set<Material>) {
-    const had = new Set(programList());
-    const ms = renderer.compile(root, camera, scene);
-    // (no parallel compile, or nothing drawn: no warm-up, its textures uploaded at once as before)
-    if (!parallel) return void ms.forEach((m) => texturesOf(m).forEach((t) => renderer.initTexture(t)));
-    const depths = news ? shadowsAhead(root) : [];
-    const made = programList().filter((p) => !had.has(p));
-    warm.add([...ms].filter((m) => !news || news.has(m) || made.includes((renderer.properties.get(m) as { currentProgram?: object }).currentProgram!)), made);
-    warm.add(depths, []);
-    kick(false);
-  }
-  /** The shadow map's depth materials, as its pass sets them up (three's WebGLShadowMap getDepthMaterial: a mesh's own
-   *  customDepthMaterial or a plain RGBA one, its side, cut-out and map from the mesh's material), compiled ahead
-   *  for `root`'s casters with the shadow map bound (its target's colour space: the same program keys): the pass
-   *  compiled and linked them in the frame the island appeared, ~40 ms in the iOS Simulator. Its programs' links and
-   *  first uses go through the warm-up too. None before the map exists (made with the engine: shadows turned on later,
-   *  three's pass makes it). */
-  const plainDepth = new Map<string, MeshDepthMaterial>();
-  /** The pass draws into no scene of its own (three's empty one: no fog), with the island's lights. */
-  const noScene = new Scene();
-  const SHADOW_SIDE: Record<number, Side> = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]: DoubleSide };
-  function shadowsAhead(root: Object3D): Material[] {
-    const map = sun.shadow.map;
-    if (!opts.shadows || !map) return [];
-    const out = new Set<Material>(), casters: [Mesh, Material][] = [];
-    root.traverse((o) => {
-      if (!(o as Mesh).isMesh || !o.castShadow) return;
-      for (const m of materialsOf(o)) casters.push([o as Mesh, m]);
-    });
-    if (!casters.length) return [];
-    const was = renderer.getRenderTarget();
-    renderer.setRenderTarget(map);
-    // (one pass: each caster seen with its depth material as the pass sets it up, its own put back after)
-    renderer.compile({
-      traverse(fn: (x: Object3D) => void) {
-        for (const [o, m] of casters) {
-          const s = m as MeshLambertMaterial;
-          let d = o.customDepthMaterial as MeshDepthMaterial | undefined;
-          if (!d) {
-            const k = `${s.side}|${s.alphaTest > 0 && !!s.map}`;
-            if (!plainDepth.has(k)) plainDepth.set(k, new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
-            d = plainDepth.get(k)!;
-          }
-          Object.assign(d, { side: m.shadowSide ?? SHADOW_SIDE[m.side], alphaTest: m.alphaTest, map: s.map ?? null, alphaMap: s.alphaMap ?? null });
-          const own = o.material;
-          o.material = d;
-          fn(o);
-          o.material = own;
-          out.add(d);
-        }
-      },
-      traverseVisible: (fn: (x: Object3D) => void) => scene.traverseVisible(fn)
-    } as unknown as Object3D, camera, noScene);
-    renderer.setRenderTarget(was);
-    return [...out];
-  }
-  /** Before a frame draws: a new material compiles (in view or not yet: what's coming too, prepare); what's
-   *  waiting gets this frame's step (warmup.ts), and what uses it is hidden for this frame (hold's list, shown again
-   *  after it). Held back together: what was waiting is drawn in one frame, as it all came. True: some is held back. */
-  function hold(): boolean {
-    // (held, with none waiting now: a step between the frames had the last of it, midStep; drawn now as below)
-    if (!parallel || (!fresh && !warm.size() && !holding)) return false;
-    let any = fresh;
-    fresh = false;
-    if (any) {
-      // (every new one, in view or not yet: what's coming too; its materials new to this renderer)
-      const fresh: Object3D[] = [], news = new Set<Material>();
-      const isNew = (m: Material) => !renderer.properties.has(m) && (news.add(m), true);
-      scene.traverse((o) => {
-        const m = (o as Mesh).material as Material | Material[] | undefined;
-        if (!m || !drawn(o)) return;
-        // (every new material of it noted, no closure an object: a fresh kick looks at the whole scene)
-        let is = false;
-        if (Array.isArray(m)) for (const x of m) is = isNew(x) || is;
-        else is = isNew(m);
-        if (is) fresh.push(o);
-      });
-      any = fresh.length > 0;
-      if (any) {
-        compiles++;
-        // (theirs alone, in one pass: three's compile of the whole scene worked out every material's program again,
-        // ~350 of them, a 79 ms frame in the iOS Simulator for a flourish's few; a material drawn before (a model's
-        // shared one) waits only for a new program)
-        prepare({ traverse: (fn: (o: Object3D) => void) => fresh.forEach(fn), traverseVisible: () => {} } as unknown as Object3D, news);
-      }
-    }
-    if (!warm.size() || warm.step(launchHeld())) {
-      // (what was held back is drawn now, its shadow too, at once)
-      if (holding) (shadowed(), (shadowsNow = true), (calmAt = now()));
-      return (holding = false);
-    }
-    scene.traverseVisible((o) => {
-      if (someMaterial(o, warming)) heldBack.push(o);
-    });
-    for (const o of heldBack) o.visible = false;
-    return (holding = true);
-  }
-  /** While something is held back, a warm-up step of its own at the display frame between two drawn ones (no draw:
-   *  the frame rate's cap is the drawing's): the uploads and first uses go at the display's rate, not the cap's (the
-   *  launch's island whole one or two 30 fps frames after its models are in, not five or six); all ready, the next
-   *  frame draws it. */
-  let midRaf = 0;
-  /** The launch: till the first placing is in (place()), what's ready stays held with the rest (the island appears
-   *  whole in one frame, as when the steps took longer than the models), unless its models stall: none in for
-   *  LAUNCH_STALL_MS (LAUNCH_FIRST_MS for the first: a model the network never answers, lie-fi: the rest drawn, it
-   *  joins when in); at most WAIT_MAX_MS from the engine's start. */
-  let launching = true;
-  const bornAt = now();
-  function launchHeld(): boolean {
-    if (!launching) return false;
-    const ins = things.arrivals(), t = now(), last = ins.length ? ins[ins.length - 1][1] : bornAt;
-    return (launching = t - bornAt < WAIT_MAX_MS && t - last < (ins.length ? LAUNCH_STALL_MS : LAUNCH_FIRST_MS));
-  }
-  // ---- the launch's programs linked ahead (progCache.ts): the last launch's set made right after the island's first
-  // frame, before the models land; this launch's set kept once the island stands whole (once a page load) ----
-  const progsKept = parallel && !progsAsked ? readProgs() : null;
-  if (progsKept) progsAsked = true;
-  /** The programs the first frame made (the ground's, the sky's: not kept), those made ahead, and the launch's
-   *  numbers. */
-  let firstProgs: Set<object> | null = null, ahead: Prog[] = [], unprime = () => {}, progHit = 0, linkedAt = 0, unlinked = false, progsDone = !progsKept;
-  /** linkAhead's, keepLinks' and warmFx's timers, cleared by dispose: a pending one held this renderer, its context and its
-   *  page (its closure's programs) up to 2 s after the island was left, one more context alive in the room just
-   *  entered (leaks.spec, ~1 in 3 on CI: an island left within 2 s of standing whole). */
-  let linkTimer: ReturnType<typeof setTimeout> | 0 = 0, keepTimer: ReturnType<typeof setTimeout> | 0 = 0, fxTimer: ReturnType<typeof setTimeout> | 0 = 0;
-  function linkAhead() {
-    // (a task after the frame: never in it; those the models made meanwhile not made twice)
-    linkTimer = setTimeout(() => void progsKept?.then((recs) => {
-      if (disposed || !recs?.length) return;
-      ahead = preLink(renderer, recs, parallel);
-      unprime = primeAhead(renderer, ahead);
-    }), 0);
-  }
-  /** At each frame of the launch: whether a program is still linking (`linkedAt`: when the last of them was in). */
-  function watchLinks() {
-    let un = false;
-    for (const p of programList() as Prog[]) if (p.program && !p.isReady()) (un = true);
-    if (unlinked && !un) linkedAt = now();
-    unlinked = un;
-  }
-  /** The island whole: this launch's programs (all made since the first frame, the ones made ahead no material took
-   *  left out) kept for the next launch, a moment later, and those made ahead let go of. */
-  function keepLinks() {
-    progsDone = true;
-    const late = (programList() as Prog[]).filter((p) => !firstProgs?.has(p) && !(ahead.includes(p) && p.usedTimes < 2));
-    progHit = ahead.filter((p) => p.usedTimes > 1).length;
-    keepTimer = setTimeout(() => {
-      if (disposed) return;
-      unprime();
-      for (const p of ahead) letGo(renderer, p);
-      const gl = renderer.getContext();
-      // (the same set as kept: not written again, ~0.8 MB a launch)
-      void progsKept?.then((had) => {
-        const keys = new Set(had?.map((r) => r.k));
-        if (keys.size !== late.length || late.some((p) => !keys.has(p.cacheKey))) void writeProgs(late.map((p) => recOf(gl, p)).filter((r) => r !== null));
-      });
-    }, 2000);
-  }
-  function midStep() {
-    midRaf = 0;
-    // (none while the launch's models come in: its steps then took their parsing's time, `loaded` 10-25 ms later)
-    if (disposed || !warm.size() || inFrame || (launching && things.holding())) return;
-    if (warm.step(launchHeld())) kick(false);
-  }
+  /** linkAhead's, keepLinks' (hold.ts) and warmFx's timers, cleared by dispose. */
+  let fxTimer: ReturnType<typeof setTimeout> | 0 = 0;
   const cpu: number[] = [], gaps: number[] = [], stamps: number[] = [];
   /** What wanted the last frames (the e2e's and perf's: which part keeps the island drawing). */
   const why = new Set<string>();
@@ -1130,7 +531,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
    *  from a model in or a critter's tick); pause(false) and the page shown again kick. */
   function kick(changed = true) {
     // (something may be new in the scene: the frame looks for programs to compile first, `linking`)
-    if (changed) fresh = true;
+    if (changed) hold.fresh = true;
     if (inFrame || disposed || paused || document.hidden) return;
     if (pace.queued() && now() - lastInput > REST_MS) return;
     pace.kick();
@@ -1209,13 +610,13 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     }
     // (a wobbling model moves its shadow, a critter's fade brings its own or takes it: the map redraws; a walker's is a
     // blob, a fish's shadow casts none)
-    const th = things.frame(t, thingSeen);
+    const th = things.frame(t, cull.seen);
     if (th === 'cast' || th === 'ambient-cast') shadowed();
     want(th === 'cast' || (th === 'ambient-cast' ? 'ambient' : th), 'things');
     if (hook) want(hook(t), 'scene');
     // (the scene placed its nodes for this camera: camStill waits for it)
     framedRev = rev;
-    want(cards.frame(pitch * LEAN, stretch, src.feet), 'cards');
+    want(cards.frame(pitch * LEAN, proj.stretch, src.feet), 'cards');
     want(effects.frame(t, camera), 'fx');
     // (a critter's dart or move on screen, or the tarantula rearing: critters.svelte.ts, pace.ts; by kind for perf.rest;
     // the ambient rate once untouched CRIT_CALM_MS)
@@ -1233,9 +634,9 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     want(lights.frame(t, camX, camZ + 110, bendU.uBendR.value, -camZ), 'lights');
     ground.near?.(camZ);
     if (ground.chunks) cullBands(ground.chunks(), camZ);
-    cullGroups();
+    if (cull.frame(rev)) shadowed();
     // (new programs compiled ahead, what waits on them held back: before the shadow map's turn, which they join once in)
-    const held = !noDraw && hold();
+    const held = !noDraw && hold.hold();
     // (the first frame only compiles: all of it is held back, and its draw was another ~20 ms of programs on top in one
     // frame; drawn in the next)
     const compileOnly = held && frames === 0;
@@ -1251,26 +652,18 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       if (!compileOnly) renderer.render(scene, camera);
       if (!compileOnly && !shadowFrame) (sceneCalls = renderer.info.render.calls), (sceneTris = renderer.info.render.triangles);
       if (held) {
-        for (const o of heldBack) o.visible = true;
-        heldBack.length = 0;
-        // (the GPU's links are polled: a frame again soon, till they're in; and a step at the display frame between:
-        // midStep)
+        // (the GPU's links are polled: a frame again soon, till they're in; and a step at the display frame between)
         wake(16);
-        midRaf ||= requestAnimationFrame(midStep);
+        hold.release();
       }
     }
     // (nothing drawn: the counts are none, whatever the layout's ground baked on the GPU as it was built)
     else renderer.info.reset();
     // (a mount's first frame only compiles, and a held-back ground isn't drawn: the canvas still blank)
-    if (!island && !compileOnly) island = noDraw || ready(ground.group, warming);
+    if (!island && !compileOnly) island = noDraw || hold.shown(ground.group);
     const t1 = now();
     const wait = held ? 'link' : things.holding() ? 'models' : cards.pending() ? 'cards' : null;
-    // (the first frame's programs, the ground's and the sky's, not kept; the rest linked ahead from a task after it)
-    if (!progsDone && !firstProgs) (firstProgs = new Set(programList())), linkAhead();
-    else if (!progsDone && island) {
-      watchLinks();
-      if (!wait && things.arrivals().length) keepLinks();
-    }
+    hold.drawn(island, wait);
     drawnHook?.(t, t1, wait, island);
     if (swapAt && !noDraw && !compileOnly) {
       swapHook?.(swapOn, swapSet, t1 - t);
@@ -1342,39 +735,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       activity('go');
     },
     limits: () => ({ min: lim.min, max: lim.max }),
-    alphaBlends() {
-      const out = new Set<string>();
-      scene.traverseVisible((n) => {
-        const m = (n as Mesh).material as Material | Material[] | undefined;
-        for (const x of m ? (Array.isArray(m) ? m : [m]) : []) if (x.blending >= 2 && x.blending <= 4) out.add(`${x.type}:${n.name || n.parent?.name || '?'}`);
-      });
-      return [...out];
-    },
-    strays(reach = 900) {
-      const out: { name: string; box: number[] }[] = [], b = new Box3();
-      scene.updateMatrixWorld();
-      scene.traverseVisible((n) => {
-        const m = n as Mesh & { isInstancedMesh?: boolean; isLine?: boolean; isPoints?: boolean; count?: number; computeBoundingBox?: () => void; boundingBox?: Box3 | null };
-        if (!(m.isMesh || m.isLine || m.isPoints) || !m.geometry || m.userData.backdrop) return;
-        if (m.isInstancedMesh) {
-          if (!m.count) return;
-          m.computeBoundingBox!();
-          b.copy(m.boundingBox!);
-        } else {
-          m.geometry.computeBoundingBox();
-          b.copy(m.geometry.boundingBox!);
-        }
-        if (b.isEmpty()) return;
-        b.applyMatrix4(m.matrixWorld);
-        // the sea and the water's flat planes reach to the horizon
-        if (b.max.y - b.min.y < 2 && Number.isFinite(b.max.y)) return;
-        const v = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
-        const L = ground.land;
-        const far = b.min.x < L.x0 - reach || b.max.x > L.x1 + reach || b.min.y < -reach || b.max.y > reach || b.max.z > -L.z0 + reach || b.min.z < -L.z1 - reach;
-        if (v.some((x) => !Number.isFinite(x)) || far) out.push({ name: `${m.type}:${m.name || m.parent?.name || '?'}`, box: v.map((x) => Math.round(x)) });
-      });
-      return out;
-    },
+    alphaBlends: () => alphaBlends(scene),
+    strays: (reach) => strays(scene, ground.land, reach),
     focusOn, restore, frame: frameRect,
     setLimits(e) {
       ends = e.map((x) => ({ k: x.k, min: x.min, max: Math.max(x.min, x.max) }));
@@ -1389,27 +751,27 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     lamps: () => lights.lit(),
     fxCount: (tag) => effects.count(tag),
     placeGroup(id, obj, at) {
-      const was = groupsPlaced.get(id);
+      const was = cull.groups.get(id);
       if (was) {
         was.off();
         resourcesOf(was.obj, unplaced);
-        groupsPlaced.delete(id);
+        cull.groups.delete(id);
       }
       if (obj && at) {
         obj.position.set(at.x, at.y ?? src.height(at.x, at.z), -at.z);
         obj.rotation.y = at.yaw ?? 0;
         obj.updateMatrixWorld(true);
-        groupsPlaced.set(id, { obj, off: addObj(obj), ball: new Box3().setFromObject(obj).getBoundingSphere(new Sphere()) });
-        culledRev = -1;
+        cull.groups.set(id, { obj, off: addObj(obj), ball: new Box3().setFromObject(obj).getBoundingSphere(new Sphere()) });
+        cull.dirty();
       }
       shadowed();
       kick();
     },
     add: addObj,
-    placedGroups: () => [...groupsPlaced.keys()],
+    placedGroups: () => [...cull.groups.keys()],
     // (once nothing has waited for FX_CALM_MS: the island's own first, whole and drawn, then the flourishes', a few a frame)
     warmFx: () => new Promise<void>((done, fail) => {
-      const go = () => (disposed ? done() : parallel && (warm.size() || fresh || now() - calmAt < FX_CALM_MS) ? (fxTimer = setTimeout(go, 100)) : effects.warm((s) => prepare(s)).then(done, fail));
+      const go = () => (disposed ? done() : hold.busy(FX_CALM_MS) ? (fxTimer = setTimeout(go, 100)) : effects.warm((s) => hold.prepare(s)).then(done, fail));
       go();
     }),
     fxWarmed: () => effects.warmed(),
@@ -1424,12 +786,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       else kick();
     },
     renderer: () => renderer,
-    progStats: () => ({ progPre: ahead.length, progHit, linkedAt }),
-    gpu() {
-      const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
-      return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-    },
-    at, outline, groundAt, horizon,
+    progStats: hold.progStats,
+    at: proj.at, outline: proj.outline, groundAt, horizon,
     rev: () => rev,
     kick: (added = true) => kick(added),
     camStill: () => !touch && !vel && !velX && !zoomBack && !settling && !move && (framedRev === rev || paused || document.hidden),
@@ -1458,7 +816,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     onDrawn(fn) {
       drawnHook = fn;
     },
-    ready: (obj) => ready(obj),
+    ready: (obj) => hold.ready(obj),
     onSwap(fn) {
       swapHook = fn;
     },
@@ -1467,22 +825,17 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       return {
         fps: stamps.length, cpu: [pctl(cpu, 0.5), pctl(cpu, 0.95)], gap: [pctl(gaps, 0.5), pctl(gaps, 0.95)],
         calls: renderer.info.render.calls, tris: renderer.info.render.triangles, sceneCalls, sceneTris, textures: renderer.info.memory.textures,
-        geometries: renderer.info.memory.geometries, programs: renderer.info.programs?.length ?? 0, shadows: shadowsDrawn, compiles, linking: warm.size(), dpr: renderer.getPixelRatio(), frames, at: lastFrame, input: lastInput,
+        geometries: renderer.info.memory.geometries, programs: renderer.info.programs?.length ?? 0, shadows: shadowsDrawn, compiles: hold.compiles(), linking: hold.size(), dpr: renderer.getPixelRatio(), frames, at: lastFrame, input: lastInput,
         loading: things.pending() + cards.pending(), camZ, zoom: zoomK, points: l.points, lamps: l.lamps, fx: effects.count(),
         fxShown: effects.shown(), why: [...why], full, fullWhy: { ...fullWhy }, fxWhy: { ...fxWhy }, paused, drawn: !noDraw, island
       };
     },
     dispose() {
       disposed = true;
-      warm.clear();
-      unprime();
-      for (const d of plainDepth.values()) d.dispose();
+      hold.dispose();
       pace.stop();
       if (wakeTimer) clearTimeout(wakeTimer);
-      clearTimeout(linkTimer);
-      clearTimeout(keepTimer);
       clearTimeout(fxTimer);
-      cancelAnimationFrame(midRaf);
       document.removeEventListener('visibilitychange', onVis);
       unwatchGL();
       // every geometry, material and texture still in the scene (and once placed) let go of on this renderer: three's

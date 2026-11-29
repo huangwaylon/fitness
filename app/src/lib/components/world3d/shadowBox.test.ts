@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OrthographicCamera, Vector3 } from 'three';
 import { shadowBox, STEP, type ShadowBox } from './shadowBox.ts';
 
-/** engine.ts TOD's suns (day, dusk, night), its VIEW_W and ZOOM.min. */
+/** look.ts TOD's suns (day, dusk, night), its VIEW_W and ZOOM.min. */
 const SUNS = [[-0.55, 1, 0.75], [0.9, 0.45, 0.4], [-0.3, 1, 0.5]] as const;
 const VIEW_W = 420;
 

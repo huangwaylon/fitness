@@ -92,7 +92,7 @@ export interface Villagers3 {
   /** One frame: `active` the island moves (the camera, a walk): the bones are posed. Returns the slots still drawn as
    *  cards (no model, loading, or not drawn yet: in the warm-up) and whether one moves. */
   frame(t: number, specs: readonly VSpec[], active: boolean): Frame3;
-  /** The time of day's self-light (engine.ts TOD lift). */
+  /** The time of day's self-light (look.ts TOD lift). */
   lift(l: number): void;
   /** A villager's head (a balloon's, a hat's anchor), its world position (three's space) or null. */
   head(slot: string): Object3D | null;
