@@ -18,9 +18,9 @@ const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
  *  (Gzipped by the Node that runs it: CI's (its bundled zlib, 1.3) comes out ~0.4 % larger than a Mac's Homebrew
  *  Node on the system's zlib 1.2.12, ~1.5 KB of the first load: check a cap against CI's number, or
  *  `npx node@24 scripts/load-budget.ts` after a build.) */
-const FIRST_JS = 374 * 1024;
+const FIRST_JS = 355 * 1024;
 const FIRST_CSS = 70 * 1024;
-const PRECACHE = 3.605 * 1024 * 1024;
+const PRECACHE = 3.6 * 1024 * 1024;
 /** English Study's sheet chunk with the library's index. */
 const ENGLISH_SHEET = 80 * 1024;
 /** A 共有リンク's page (/s, build-pages/s.html): its JS before the map (a stranger's phone; its CSS is the app's, FIRST_CSS). */
@@ -56,6 +56,9 @@ const LAZY_SOURCES = [
   'src/lib/contract/partIds.json',
   // the editor's 川の道 (and layout/riverPath.ts with it), imported as the tool opens
   'src/lib/components/editor/RiverTool.svelte',
+  // the scene's taps, balloons and board (IslandScene asks for them beside the 3D island's chunk; the phrase balloon and
+  // picker share a chunk with others, no manifest key of their own)
+  'src/lib/components/island/SceneTaps.svelte', 'src/lib/components/island/Talk.svelte', 'src/lib/components/board/Board.svelte',
   // お金's sheet (a member's tile; the /money app has its own entry)
   'src/lib/components/finance/MoneySheet.svelte'
 ];
@@ -168,7 +171,7 @@ else for (const f of closure([...shareFirst, pane.file])) if (f.endsWith('.js') 
 
 // what a phone may never open (the English catalogs, the wedding board, ごはん's scanner, すごろく's word lists:
 // vite.config.ts feature-names): carried
-const feats = readdirSync(join(BUILD, '_app/immutable/chunks')).filter((f) => /^(en|en-[\w-]+|wedding|scan|sg|fin)\./.test(f)).map((f) => `_app/immutable/chunks/${f}`);
+const feats = readdirSync(join(BUILD, '_app/immutable/chunks')).filter((f) => /^(en|en-[\w-]+|wedding|scan|sg|fin|museum|editor)\./.test(f)).map((f) => `_app/immutable/chunks/${f}`);
 for (const f of feats) if (first.has(f) || precachable(f)) fail.push(`${f} (a feature carried once used) is in the first load or the precache`);
 
 // English Study: its banks are files fetched on use (caches.ts isEnglishData), never precached; its sheet's chunk holds

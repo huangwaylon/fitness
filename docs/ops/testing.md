@@ -113,8 +113,8 @@ listener, timer or editor buffer remains (`e2e/memory.ts`; wait out the warm-up,
 components/map/gl.ts `removeMap`.
 
 ## Load budget
-`npm run build` ends with `scripts/load-budget.ts`: first load ≤ 374 KB JS and 70 KB CSS gzipped, with no three.js,
-MapLibre or feature sheet; precache ≤ 3.6 MB; plus share page, `/gym`, `/money` ([finance](../finance.md#budgets)) and
+`npm run build` ends with `scripts/load-budget.ts`: first load ≤ 355 KB JS and 70 KB CSS gzipped, with no three.js,
+MapLibre or feature sheet (the island scene's taps, balloons, phrase picker and board load beside the 3D island); precache ≤ 3.6 MiB (the museum and the editor carried once used, not precached); plus share page, `/gym`, `/money` ([finance](../finance.md#budgets)) and
 English caps. CI's Node 24 gzips ~0.4 % larger than a Mac's Homebrew Node: check a cap with `npx node@24
 scripts/load-budget.ts`. Timing: [perf.md](perf.md#measuring).
 

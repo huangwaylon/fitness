@@ -347,7 +347,8 @@ const mapLibreNames: Plugin = {
 
 /** What a phone may never open, under stable names (`_app/immutable/chunks/<name>.<hash>.js`): the English catalogs
  *  (`en`, `en-<part>`: lib/i18n's *.en.json, loaded only with English on), the wedding board's sheet (`wedding`),
- *  ごはん's barcode scanner and its decoder (`scan`) and 英語すごろく's word lists (`sg`: ~150 KB on the wire), so
+ *  ごはん's barcode scanner and its decoder (`scan`), 英語すごろく's word lists (`sg`: ~150 KB on the wire), お金
+ *  (`fin`), the museum's inside (`museum`) and the island's editor (`editor`), so
  *  the service worker leaves them out of its precache (caches.ts carried: kept once used, an install carrying a changed
  *  one by its name). Not トレイル's: a trail never opened works offline on the mountain
  *  (offline.spec). A chunk is named only if all of it is the feature's; nothing outside the feature imports one
@@ -364,7 +365,14 @@ const FEATURE_CHUNK: [RegExp, (m: RegExpExecArray) => string][] = [
   [/\/src\/lib\/sugoroku\/(?:words\.txt|accept\.txt|everyday\.json|sentences\.json|mini\/data\/[\w-]+\.json)$/, () => 'sg'],
   // お金 (docs/finance.md): the sheet's and the /money app's own code and strings, kept in the island's shell once used,
   // never its precache (the /money app's own worker precaches its own: service-worker/money.ts)
-  [/\/src\/lib\/(?:components\/finance|finance)\/|\/src\/lib\/i18n\/money\.(?:ts|ja\.json)$|\/src\/routes\/money\//, () => 'fin']
+  [/\/src\/lib\/(?:components\/finance|finance)\/|\/src\/lib\/i18n\/money\.(?:ts|ja\.json)$|\/src\/routes\/money\//, () => 'fin'],
+  // はくぶつかん's inside (routes/museum loads MuseumRoom lazily): drawn only with its models, which are the room cache's
+  // on first use (caches.ts isRoomAsset), never precached, so its code is kept once used too (~85 KB on the wire)
+  // (but artIds.ts: the island's catalog and finds name its pictures)
+  [/\/src\/lib\/components\/museum\/(?!artIds\.ts$)/, () => 'museum'],
+  // しまの エディター (routes/editor loads its page lazily: a big screen's or the phone's preview, online with the relay)
+  // and what only it imports (layout/resize.ts, riverPath.ts); but liveBadge.ts: お金's desk shows it too
+  [/\/src\/lib\/(?:components\/(?:editor\/(?!liveBadge\.ts$)|layoutEdit\/)|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor']
 ];
 /** A chunk's feature: all its modules one feature's (or a package's only it uses: svelte/transition with the board). */
 const featureOf = (ids: readonly string[]): string | null => {
@@ -393,9 +401,9 @@ const featureNames: Plugin = {
   },
   generateBundle(_, bundle) {
     // (a feature's own: its chunks, the English ones each other's)
-    const groupOf = (f: string) => /(?:^|\/)(en|wedding|scan|sg|fin)(?:-[\w-]+)?\.[\w-]+\.js$/.exec(f)?.[1] ?? null;
+    const groupOf = (f: string) => /(?:^|\/)(en|wedding|scan|sg|fin|museum|editor)(?:-[\w-]+)?\.[\w-]+\.js$/.exec(f)?.[1] ?? null;
     const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
-    for (const want of ['en', 'wedding', 'scan', 'sg', 'fin']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
+    for (const want of ['en', 'wedding', 'scan', 'sg', 'fin', 'museum', 'editor']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
     // (the /money app's own route: its entry's first load is お金's, precached by its own worker)
     const moneyRoute = (c: { moduleIds: readonly string[] }) => c.moduleIds.some((id) => id.includes('/src/routes/money/'));
     for (const c of chunks) {

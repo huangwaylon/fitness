@@ -33,10 +33,9 @@
   import Particles from './Particles.svelte';
   import { raining, weather } from './weatherNow.svelte.ts';
   import { WET } from '#lib/world/weather.ts';
-  import SceneTaps from './SceneTaps.svelte';
-  import Talk from './Talk.svelte';
-  import Says from './Says.svelte';
-  import SayPicker from './SayPicker.svelte';
+  import type SceneTaps from './SceneTaps.svelte';
+  import type Talk from './Talk.svelte';
+  import type Says from './Says.svelte';
   import SayButton from './SayButton.svelte';
   import { farmUi } from './farmUi.svelte.ts';
   import { layoutPlots } from '#lib/layout/field.ts';
@@ -84,7 +83,6 @@
   import { decorLayout } from '#lib/contract/decor.ts';
   import { useDecor } from './decor.svelte.ts';
   import { useScenery } from './scenery.svelte.ts';
-  import Board from '../board/Board.svelte';
   import { World, dropLive, horizonGuess, provideWorld } from './camera.svelte.ts';
   import { hybridFor, hybridsOf } from '#lib/world/care.ts';
   import { actors, addFx, applyStep, busy, eventsQuiet, inMotion, react, livePos, onMove, onStep, place, setEmote, setHome, setMotion, wake } from '../motion/director.svelte.ts';
@@ -184,6 +182,14 @@
   site.sync();
   const island3dC = lazyComponent(() => import('../world3d/Island3D.svelte'));
   const Island3DC = $derived(island3dC.get(up3d));
+  // What only a tap, a speaker or the board's own look needs (the scenery's taps, the balloons, the phrase picker, the
+  // bulletin board): their own chunks, asked for at once beside the 3D island's (three.js, far the bigger: they're in
+  // before it draws, the island answering no tap until it does), so out of the first load (scripts/load-budget.ts).
+  const sceneTapsC = lazyComponent(() => import('./SceneTaps.svelte')), talkC = lazyComponent(() => import('./Talk.svelte'));
+  const saysC = lazyComponent(() => import('./Says.svelte')), boardC = lazyComponent(() => import('../board/Board.svelte'));
+  const sayPickerC = lazyComponent(() => import('./SayPicker.svelte'));
+  const SceneTapsC = $derived(sceneTapsC.get(true)), TalkC = $derived(talkC.get(true)), SaysC = $derived(saysC.get(true));
+  const BoardC = $derived(boardC.get(true)), SayPickerC = $derived(sayPickerC.get(true));
   let island3d = $state<{ go(z: number, k?: number): void; limits(): { min: number; max: number } }>();
   /** Where the 3D camera opens (back from the tent: where it was). */
   let start3 = $state<number | null>(null);
@@ -1196,9 +1202,9 @@
 
 <div class="if-scene scene" bind:this={sceneEl} data-3d={up3d || undefined} data-season={season} data-tod={tod} data-sky={weather.sky} data-paused={life.hidden || undefined}
   data-covered={ui.overlay || (covered && up) || undefined} data-sheet={(paused && up) || undefined} data-live="true" data-horizon={horizonPx}>
-  {#if picking && sceneEl}
+  {#if picking && sceneEl && SayPickerC}
     <!-- what my villager says: outside the viewport (its field's focus never moves the island), over the stage -->
-    <SayPicker scene={sceneEl} anchor={picking} onpick={pickSay} onclose={(e) => {
+    <SayPickerC scene={sceneEl} anchor={picking} onpick={pickSay} onclose={(e) => {
       closePicker(e);
       if (!e) sayBtn?.focus({ preventScroll: true }); // ✕ or Esc: the focus back on its button
     }} />
@@ -1240,7 +1246,7 @@
       {/each}
 
       <!-- the bulletin board on the front beach (docs/board.md): a tap walks up to it and opens it -->
-      <Board enabled={() => !covered && !life.hidden} night={tod === 'night'} {season} />
+      {#if BoardC}<BoardC enabled={() => !covered && !life.hidden} night={tod === 'night'} {season} />{/if}
 
       {#if edge && partnerHere && !where.partnerInTent}
         <!-- the partner out of view: their villager's face at the edge they're off (a cue; the finger scrolls) -->
@@ -1253,12 +1259,12 @@
 
       <Particles {season} {foliage} {tod} quiet={asleepNow} mode="fireflies" raining={raining()} />
       <!-- scenery taps (bushes, flowers, clouds, sun / moon, sea, sand, grass): a short flourish, nothing else -->
-      <SceneTaps bind:this={sceneTaps} scene={sceneEl} {season} {tod} enabled={() => !covered && !life.hidden} swallowed={() => closedBy} walk={walkThere} sit={sitOn}
+      {#if SceneTapsC}<SceneTapsC bind:this={sceneTaps} scene={sceneEl} {season} {tod} enabled={() => !covered && !life.hidden} swallowed={() => closedBy} walk={walkThere} sit={sitOn}
         exercise={view.people.A.rings.peach.met || view.people.B.rings.peach.met} cake={bday.length > 0}
         skyTap={(x, y) => !!fireworks?.tap(x, y)}
-        say={(name, parts, from, o) => talk?.say(name, parts, from, o)} ontrick={faces.trick} tree={treeTap} />
-      <Talk bind:this={talk} scene={sceneEl} />
-      <Says bind:this={says} scene={sceneEl} />
+        say={(name, parts, from, o) => talk?.say(name, parts, from, o)} ontrick={faces.trick} tree={treeTap} />{/if}
+      {#if TalkC}<TalkC bind:this={talk} scene={sceneEl} />{/if}
+      {#if SaysC}<SaysC bind:this={says} scene={sceneEl} />{/if}
       {#if hookFlag('hit')}
         <!-- ?hit: every tap target drawn over the island (its own chunk) -->
         <Lazy load={() => import('./HitOverlay.svelte')}>{#snippet children(HitOverlay)}<HitOverlay />{/snippet}</Lazy>

@@ -78,7 +78,7 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
   terrain-textures`. Bridges and inclines: `npm run structure-models`, `world3d/structure.ts`.
 
 ## The editor
-`/editor/` (`routes/editor/+page.svelte`, `components/editor/`: `Editor.svelte`, `plan.ts`, `edits.ts`,
+`/editor/` (`routes/editor/+page.svelte` loading `components/editor/EditorPage.svelte`, its own chunk, kept once used, never precached; `components/editor/`: `Editor.svelte`, `plan.ts`, `edits.ts`,
 `Preview3D.svelte`): unlinked, noindex, anyone paired; `?demo` on the made-up island.
 - **Plan and tools**: top-down map, select/drag, terrain brush, cliff tier, palette (`Palette.svelte`). Delete never
   takes a goal tree, home, spot or one-off (seasonal pieces via the 季節 tab). ⌘Z one action; each action is sent at
