@@ -139,49 +139,33 @@ the same event ids).
   (≤ `GROUP_MAX`). A bulk change (category, payer, share, delete, restore) previews the count and the balance
   before → after; a delete needs 「削除」 typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
   the inverse as another batch, skipping slots changed since; an added entry undone is deleted (`del`).
-- **履歴:** a row's `finlog` in a drawer (who, Tokyo time, each field before → after; 作成, a ⌘Z's 元に戻す), 30 a page
-  (もっと見る reads the next by `after`); an entry's (the table's 履歴), a recurring cost's (定期's form) and the
-  config's (設定). The whole history: the 変更履歴 tab ([History](#history)).
+- **履歴:** a row's, a cost's or the config's `finlog` in a drawer (who, when, each field before → after; a ⌘Z's
+  元に戻す), 30 a page (もっと見る by `after`). All of it: [History](#history).
 - **精算** prefilled with who owes whom; **定期:** every template field and a 12-month grid (recorded, due, not
   scheduled; a due fixed amount records with a click); **設定:** categories, default shares, presets (forward only),
   アクセントカラー.
 - **Export** of the rows in view, in the browser: CSV (BOM, CRLF, formula-like cells as text, full-width ＝＋－＠
   too), a TSV copy for Google Sheets, XLSX (`xlsx.ts`, no dependency, loaded on use).
-- **The key** (`deskParts.ts`): このパソコン → このセッションだけ keeps it in sessionStorage (nothing in localStorage);
-  忘れる removes it. No key, or the guest's (メンバー専用): a member's pairing code. Another person's island key in the
-  browser (the guest's too) is replaced only on a confirm (their unsent island events dropped); refused, the new key is
-  the tab's alone.
+- **The key** (`deskParts.ts`): このセッションだけ keeps it in sessionStorage only; 忘れる removes it. No key, or the
+  guest's: a member's pairing code; another person's island key is replaced only on a confirm, else the tab's alone.
 - **The badge:** ライブ only while the record is reached; a send that couldn't reach it (offline, unavailable) says
   オフライン（未送信 n件） until a send or a read gets through.
-- **Typed numbers** (every amount, share and day, desk and phone): read by `lib/finance/money.ts` (`parseYen`,
-  `parseShare`, `parsePercent`, `parseDay`), NFKC first, so a Japanese keyboard's １２００, ￥１，２００, ３０％ are taken.
-- **Words:** the phone's, one spelling a term (メモ, 既定の分担, よく使うメモ, 記録ずみ, 未分類, 金額は変動); `formatYen`'s
-  half-width ¥ in every engine. 支出を追加 / 精算 are a centred dialog; menus close on Esc, a press outside, a dialog.
-- **Colours:** the phone's (`fin-palette.css`, the table above) in this device's アクセントカラー (`data-fin-accent` on
-  `.desk`; a change in another tab followed: `followAccent`), the desk's own layout, type and spacing. The ground
-  `--bg`; white table, panels, dialogs, drawer, menus; `--sunken` under the mouse and for a waiting row, the accent's
-  wash for a chosen row and the bulk bar; a pressed tab, 保存 and a chosen chip the accent with white; 支出 a sunken pill,
-  精算 the accent on its wash, 削除 and refusals `--danger`; the badge's dot accent / ink-3 / danger. Payer and balance
-  in ink (the old app's rule: money's direction never in a hue). Control edges `--ink-4`, not `--line-input` (under 3:1
-  on the ground and the wash). The kit inside (ui/Sheet, NavButton, `.btn`, `.input`) takes it through its semantic
-  tokens remapped on `.desk`. 設定 has the phone's swatches too (this device's, never part of 保存).
+- **Typed numbers** (desk and phone): `lib/finance/money.ts` `parse*`, NFKC first (１２００, ￥１，２００, ３０％).
+- **Words:** the phone's, one spelling a term; `formatYen`'s half-width ¥. 支出を追加 / 精算 a centred dialog; menus
+  close on Esc, a press outside, a dialog.
+- **Colours:** the phone's (`fin-palette.css`) in this device's アクセントカラー (`data-fin-accent` on `.desk`, followed
+  across tabs: `followAccent`), the desk's own layout and type. White surfaces on `--bg`; `--sunken` hover and waiting,
+  the accent's wash for a chosen row; pressed controls the accent with white; `--danger` for 削除 and refusals. Payer
+  and balance in ink (money's direction never in a hue); control edges `--ink-4` (3:1 on the ground and the wash). The
+  kit (ui/Sheet, NavButton, `.btn`, `.input`) through its semantic tokens remapped on `.desk`.
 
 ## History
-Who changed what and when, from `fin_log` (`finlog`), read the same way on the desk and the phone
-(`components/finance/history.ts`, pure): a row is a change, each field before → after in the desk's words (`labels.ts`:
-amounts by `formatYen`, a share as %, a delete or restore stated as 状態 有効 → 削除); a no-op row (nothing moved but a
-delete's time or the import's mark) never shown. Rows of one batch (`g`) are one line: 一括変更 n件 (a desk bulk change),
-元に戻す (a ⌘Z: `dku…`), Sheetから同期 n件 (`sync-…`, by 同期), 取り込み n件 (the admin's import); a batch of one or
-none, the change itself (「スーパー ¥3,200 → ¥3,400」). 30 lines a page, もっと見る reading on; a batch is never cut at
-a page's end.
-- **Desk** (変更履歴 tab, `desk/HistoryPanel.svelte`, its own chunk): who · when · what · the balance moved (「残高 ¥200
-  ウェイ側へ」), a batch opened to its rows; filters by person (`who`: ウェイ / うめ / 同期) and type (支出 / 定期 / 設定),
-  the record's, and month (in the browser: the read stops past its start); CSV of the filtered history, paged through
-  finlog (toCsv: formula-like cells as text), waiting out the record's per-minute `busy`.
-- **Phone** (設定 → 変更履歴, and an entry's 履歴 from its form: `HistorySheet.svelte`, precached): the old app's list,
-  何を over 誰が · いつ (「うめ · 11/28 21:04」); online only (offline: a calm note, no read); no badges, unread or push.
-- A feed read refused for the account's read budget (`budget`, the relay's 429) says 今は読み込めません。少し待ってから
-  もう一度お試しください。; a row's own 履歴 is still read. The guest never sees any of it (no お金; the relay refuses).
+`components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
+(一括変更 n件, 元に戻す `dku…`, Sheetから同期 n件 `sync-…`, 取り込み n件); 30 lines a page, a batch never cut.
+- **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved, a batch opens; filters `who`, `type`, month;
+  CSV (toCsv), waiting out `busy`.
+- **Phone** 設定 → 変更履歴, an entry's 履歴 (`HistorySheet.svelte`): online only, no badges.
+- `budget`: a calm note; a row's own 履歴 still reads. Never the guest's.
 
 ## API
 On `/api` (members; the guest `forbidden`):
@@ -267,9 +251,8 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
 - Contract and logic: `contract/finance.test.ts`, `contract/guest.test.ts`, `contract/cleanOrder.test.ts` (a text
   cleaned twice is unchanged), `lib/finance/*.test.ts` (split, balance, recurring, ledger, fold, money: incl. what a
   Japanese keyboard types), `store/demo/fin.test.ts` (the made-up ledger never after `now`).
-- UI logic: `components/finance/view.test.ts`, `history.test.ts` (the history's words, batches, paging, CSV),
-  `source.test.ts`, `standalone.svelte.test.ts`; `desk/*.test.ts` (filters, batches and inverses, CSV / XLSX, the store);
-  `service-worker/money.test.ts`.
+- UI logic: `components/finance/view.test.ts`, `history.test.ts`, `source.test.ts`, `standalone.svelte.test.ts`;
+  `desk/*.test.ts` (filters, batches and inverses, CSV / XLSX, the store); `service-worker/money.test.ts`.
 - Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, sync upsert),
   `relay/test/finlog.test.ts` (one row per write path, `g`, paging, the guest, the read guards on a 50k log, drifts,
   clashes), `metrics-kept.test.ts` (FIN_LOG_TOUCH),
@@ -279,7 +262,7 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
   offline); the desk at 1440×900 on a seeded record of made-up money (`e2e/moneyDesk.ts`: the seed, the locators,
   `backLater`): `money-desk.spec.ts` (the table, filters, keys, export, the guest), `money-desk-bulk.spec.ts` (bulk
   changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期, 設定, the key, pairing), `money-history.spec.ts`
-  (変更履歴 on the desk and the phone, the drawers, the budget's note, the guest); WebKit for the sheets.
+  (変更履歴, desk and phone); WebKit for the sheets.
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
 
 ## Limits and follow-ups
