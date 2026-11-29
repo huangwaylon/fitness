@@ -285,7 +285,9 @@
 
   function editKeys(ev: KeyboardEvent): void {
     ev.stopPropagation();
-    if (ev.isComposing) return;
+    // (an IME's key: Safari ends the composition before the Return that picks a candidate, isComposing false, keyCode 229;
+    // its Esc too: neither saves nor drops the cell)
+    if (ev.isComposing || ev.keyCode === 229) return;
     if (ev.key === 'Enter') (ev.preventDefault(), commit(ev.shiftKey ? 'up' : 'down', false, ev.metaKey || ev.ctrlKey));
     else if (ev.key === 'Escape') (ev.preventDefault(), cancel());
     else if (ev.key === 'Tab') (ev.preventDefault(), commit(ev.shiftKey ? 'left' : 'right'));

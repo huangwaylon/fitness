@@ -56,6 +56,12 @@ describe('a cell as text and back', () => {
     expect(readCell('ps', '６０％', names)).toEqual({ value: '60' });
     expect(readCell('ps', '60 : 40', names)).toEqual({ value: '60' });
     expect(readCell('ps', '101', names)).toEqual({ error: '分担は0〜100で' });
+    // (a share to the basis point: the old app's thirds, copied as 33.33% and read back as they were)
+    expect(cellText(e('t', { ps: 3333 }), 'ps', names)).toBe('33.33%');
+    expect(readCell('ps', '33.33%', names)).toEqual({ value: '33.33' });
+    expect(readCell('ps', '33.33 : 66.67', names)).toEqual({ value: '33.33' });
+    expect(readCell('ps', '33.333', names)).toEqual({ error: '分担は0〜100で' });
+    expect(readCell('ps', '100.01', names)).toEqual({ error: '分担は0〜100で' });
     expect(readCell('d', '2026/1/3', names)).toEqual({ value: '2026-01-03' });
     expect(readDate('２０２６年１１月３日')).toBe('2026-11-03');
     expect(readDate('11/3')).toBeNull();

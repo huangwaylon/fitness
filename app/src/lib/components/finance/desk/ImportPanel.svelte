@@ -100,14 +100,17 @@
   }
 
   // ---- the rules (a draft over the config's; saved as one op) ----
-  const saved = $derived(ledger.config.rules ?? []);
+  // (as text: every read of the record makes a new config object, and a draft reset on each one would drop a person's
+  // unsaved rules whenever the window came back into focus or any change was sent)
+  const savedJson = $derived(JSON.stringify(ledger.config.rules ?? []));
+  const savedRules = (): FinRule[] => JSON.parse(savedJson) as FinRule[];
   let rules = $state<FinRule[]>([]);
   let rulesOpen = $state(true);
   $effect(() => {
-    const s = saved;
-    untrack(() => (rules = structuredClone($state.snapshot(s)) as FinRule[]));
+    void savedJson;
+    untrack(() => (rules = savedRules()));
   });
-  const rulesDirty = $derived(JSON.stringify(rules) !== JSON.stringify(saved));
+  const rulesDirty = $derived(JSON.stringify(rules) !== savedJson);
   const useRules = $derived(format === 'bank' || (format === 'generic' && map.cat < 0));
   function setRule(i: number, patch: Partial<FinRule>): void {
     const r = { ...rules[i], ...patch };
@@ -196,6 +199,8 @@
     } else edit(i, { [col]: value });
   }
   function editKeys(ev: KeyboardEvent): void {
+    // (an IME's key: Safari ends the composition before the Return that picks a candidate, isComposing false, keyCode 229)
+    if (ev.isComposing || ev.keyCode === 229) return;
     if (ev.key === 'Enter') (ev.preventDefault(), commitEdit());
     else if (ev.key === 'Escape') (ev.preventDefault(), ev.stopPropagation(), (editing = null));
   }
@@ -299,7 +304,10 @@
         {/if}
         <div class="grid" role="table" aria-label="取り込む行" data-imp-grid data-rows={visible.length}>
           <div class="tr head" role="row">
-            <span class="th" role="columnheader"><input type="checkbox" checked={allShown} aria-label="表示中をすべて選択" onchange={(e) => (selected = e.currentTarget.checked ? new Set([...selected, ...visible.map((r) => r.i)]) : new Set([...selected].filter((i) => !visible.some((r) => r.i === i))))} data-imp-all /></span>
+            <span class="th" role="columnheader"><input type="checkbox" checked={allShown} aria-label="表示中をすべて選択" onchange={(e) => {
+              const shown = new Set(visible.map((r) => r.i));
+              selected = e.currentTarget.checked ? new Set([...selected, ...shown]) : new Set([...selected].filter((i) => !shown.has(i)));
+            }} data-imp-all /></span>
             <span class="th" role="columnheader">状態</span><span class="th num" role="columnheader">行</span><span class="th" role="columnheader">日付</span>
             <span class="th" role="columnheader">メモ</span><span class="th num" role="columnheader">金額</span><span class="th" role="columnheader">種別</span>
             <span class="th" role="columnheader">支払った人</span><span class="th" role="columnheader">分担 A:B</span><span class="th" role="columnheader">カテゴリー</span>
@@ -321,7 +329,7 @@
                   </span>
                 {/each}
                 <span class="td" role="cell" data-col="kind">
-                  <select value={r.kind} aria-label="種別" onchange={(e) => edit(r.i, { kind: e.currentTarget.value as Kind })} data-imp-kind>
+                  <select value={r.kind} aria-label="種別" disabled={r.credit} title={r.credit ? '入金は取り込みません' : undefined} onchange={(e) => edit(r.i, { kind: e.currentTarget.value as Kind })} data-imp-kind>
                     <option value="x">支出</option><option value="s">精算</option><option value="skip">スキップ</option>
                   </select>
                 </span>
@@ -393,7 +401,7 @@
           </ol>
           <div class="row">
             <button type="button" onclick={() => addRule()} data-imp-rule-add>ルールを追加</button>
-            <button type="button" disabled={!rulesDirty} onclick={() => (rules = structuredClone($state.snapshot(saved)) as FinRule[])}>元に戻す</button>
+            <button type="button" disabled={!rulesDirty} onclick={() => (rules = savedRules())}>元に戻す</button>
             <button type="button" class="primary" disabled={!rulesDirty || !rulesOk} onclick={() => saveRules($state.snapshot(rules) as FinRule[])} data-imp-rules-save>ルールを保存</button>
           </div>
         </details>

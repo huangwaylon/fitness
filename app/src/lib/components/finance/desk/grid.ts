@@ -4,10 +4,9 @@
 // a cell, CRLF). What the copy writes reads back the same: amounts plain integers, dates YYYY-MM-DD, A's share as %.
 // Pure.
 import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
-import { parsePercent, parseYen } from '#lib/finance/money.ts';
-import { percentOf } from '#lib/finance/split.ts';
+import { parseYen } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
-import type { CellCol } from './batches.ts';
+import { percentBp, type CellCol } from './batches.ts';
 
 /** A column the cursor visits: the editable ones (batches.ts CellCol), then 状態 and 残高 (read only). */
 export type GridCol = CellCol | 'del' | 'bal';
@@ -66,14 +65,14 @@ export function moveBy(key: string, meta: boolean, p: Pos, rows: number, cols: n
 const aShare = (e: Pick<FinEntry, 'payer' | 'ps'>): number => (e.payer === 'A' ? e.ps : FIN_BP - e.ps);
 
 /** A cell as the copy writes it (and the paste reads back): the date YYYY-MM-DD, the payer's name, A's share as `60%`
- *  (a settlement's none), the amount a plain integer, the kind 支出 / 精算, 削除 or nothing, the balance signed. */
+ *  (exact: `33.33%`; a settlement's none), the amount a plain integer, the kind 支出 / 精算, 削除 or nothing, the balance signed. */
 export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, string>, bal?: number): string {
   switch (col) {
     case 'd': return e.d;
     case 'desc': return e.desc;
     case 'cat': return e.cat;
     case 'payer': return names[e.payer];
-    case 'ps': return e.k === 's' ? '' : `${percentOf(aShare(e))}%`;
+    case 'ps': return e.k === 's' ? '' : `${aShare(e) / 100}%`;
     case 'amt': return String(e.amt);
     case 'k': return e.k === 's' ? '精算' : '支出';
     case 'del': return e.del !== undefined ? '削除' : '';
@@ -115,8 +114,8 @@ export function readCell(col: GridCol, text: string, names: Record<PersonId, str
     }
     case 'ps': {
       // `60%`, `60`, or the table's own `60 : 40` (A's part first)
-      const p = parsePercent(n.replace(/\s*[:：]\s*\d{1,3}\s*$/, ''));
-      return p === null ? { error: '分担は0〜100で' } : { value: String(p) };
+      const bp = percentBp(n.replace(/\s*[:：]\s*\d{1,3}(?:\.\d{1,2})?\s*$/, ''));
+      return bp === null ? { error: '分担は0〜100で' } : { value: String(bp / 100) };
     }
     case 'amt': {
       const y = parseYen(t);

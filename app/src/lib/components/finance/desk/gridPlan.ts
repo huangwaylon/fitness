@@ -113,7 +113,7 @@ export function pasteWrites(block: readonly (readonly string[])[], at: { r: numb
 }
 
 /** ⌘D: the range's top row copied down its other rows (a one-row range: the row above copied into it), the fillable
- *  columns only (FILLABLE: never an amount or a kind). */
+ *  columns only (FILLABLE: never an amount or a kind; a settlement's share none). */
 export function fillWrites(g: Range, rows: readonly FinEntry[], names: Record<PersonId, string>): Write[] {
   const src = g.r0 === g.r1 ? g.r0 - 1 : g.r0;
   const from = rows[src];
@@ -122,7 +122,8 @@ export function fillWrites(g: Range, rows: readonly FinEntry[], names: Record<Pe
   for (let r = Math.max(src + 1, g.r0); r <= Math.min(g.r1, rows.length - 1); r++)
     for (let c = g.c0; c <= g.c1; c++) {
       const col = GRID_COLS[c];
-      if (FILLABLE.includes(col)) writes.push({ id: rows[r].id, col, text: cellText(from, col, names) });
+      // (a settlement has no share to copy: its targets keep theirs)
+      if (FILLABLE.includes(col) && writable(from, col)) writes.push({ id: rows[r].id, col, text: cellText(from, col, names) });
     }
   return writes;
 }

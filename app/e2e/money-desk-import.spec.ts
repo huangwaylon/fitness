@@ -42,6 +42,15 @@ test.describe('the desk: 取り込み', () => {
     await page.locator('[data-rule="1"] [data-rule-m]').selectOption('skip');
     await expect(rows(page, 'skip')).toHaveCount(2);
     await expect(page.locator('[data-imp-row="0"] [data-col="cat"]')).toHaveText('Groceries');
+    // the unsaved rules survive the record changing under them (a cell edited on 記録: a new config object read)
+    await page.locator('[data-tab="rec"]').click();
+    await table(page).locator('[data-r="0"] [data-col="desc"]').dblclick();
+    await page.locator('[data-desk-edit]').fill('Edited');
+    await page.locator('[data-desk-edit]').press('Enter');
+    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).length).toBe(1);
+    await page.locator('[data-tab="imp"]').click();
+    await expect(page.locator('[data-rule]')).toHaveCount(2);
+    await expect(rows(page, 'skip')).toHaveCount(2);
     await expect(page.locator('[data-imp-row="2"] [data-imp-why]')).toContainText('ルールなし');
     await page.locator('[data-imp-rules-save]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_c' && s.ok).map((s) => s.data.rules)).toEqual([[{ p: 'みどり', m: 'share', cat: 'Groceries' }, { p: 'ATM', m: 'skip' }]]);
@@ -63,7 +72,7 @@ test.describe('the desk: 取り込み', () => {
     await expect(page.locator('[data-imp-preview]')).toHaveAttribute('data-count', '3');
     await expect(page.locator('[data-imp-count="skip"]')).toHaveText('スキップ 2件');
     await page.locator('[data-imp-yes]').click();
-    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).length).toBe(3);
+    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).length).toBe(4);
     await expect(rows(page, 'dup')).toHaveCount(3);
     await page.locator('[data-tab="rec"]').click();
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 3));
@@ -124,5 +133,12 @@ test.describe('the desk: 取り込み', () => {
     await expect(page.locator('[data-imp-row="0"] [data-col="desc"]')).toHaveText('ミドリ商店');
     await expect(page.locator('[data-imp-row="0"] [data-col="amt"]')).toHaveText('¥1,500');
     await expect(page.locator('[data-imp-row="1"] [data-imp-why]')).toContainText('入金');
+    // money in is never taken: its 種別 can't be set to an expense, nor by a bulk set over it
+    await expect(page.locator('[data-imp-row="1"] [data-imp-kind]')).toBeDisabled();
+    await page.locator('[data-imp-all]').check();
+    await page.locator('[data-imp-bulk-kind]').selectOption('x');
+    await page.locator('[data-imp-bulk-kind] + button').click();
+    await expect(page.locator('[data-imp-row="1"]')).toHaveAttribute('data-status', 'skip');
+    await expect(page.locator('[data-imp-commit]')).toHaveText('取り込む（1件）');
   });
 });

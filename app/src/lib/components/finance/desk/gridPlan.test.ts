@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { finNet, type FinEntry } from '#lib/contract/finance.ts';
 import { BATCH_MAX } from './batches.ts';
-import { parseBlock } from './grid.ts';
+import { parseBlock, rangeText, toBlock } from './grid.ts';
 import { clearWrites, columnWrites, fillWrites, pasteWrites, planWrites, sendable } from './gridPlan.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
@@ -71,6 +71,20 @@ describe('fill down, a column at once, a range cleared', () => {
     // one row: the row above copied into it
     expect(fillWrites({ r0: 3, c0: 1, r1: 3, c1: 1 }, rows, names)).toEqual([{ id: 'c', col: 'desc', text: 'x' }]);
     expect(fillWrites({ r0: 0, c0: 1, r1: 0, c1: 1 }, rows, names)).toEqual([]);
+  });
+  it('a share copied exactly: a paste of the rows over themselves changes nothing, ⌘D carries 33.33 %, never 33 %', () => {
+    const thirds = [e('t', { ps: 3333 }), e('u', { payer: 'B', ps: 6667 }), e('v', { ps: 5000 })];
+    const block = parseBlock(toBlock(rangeText({ r0: 0, c0: 0, r1: 1, c1: 8 }, thirds, names, new Map())));
+    const same = planWrites('paste', pasteWrites(block, { r: 0, c: 0 }, thirds).writes, thirds, names, config, 'X1');
+    expect(same.issues).toEqual([]);
+    expect(same.batch.ops).toEqual([]);
+    const fill = planWrites('fill', fillWrites({ r0: 0, c0: 4, r1: 2, c1: 4 }, thirds, names), thirds, names, config, 'X2');
+    expect(fill.batch.ops.map((o) => [o.after.id, o.after.ps])).toEqual([['v', 3333]]); // (u: B's 66.67 % is A's 33.33 % already)
+  });
+  it('⌘D from a settlement leaves the targets’ shares (it has none), never a bad cell', () => {
+    const w = fillWrites({ r0: 2, c0: 1, r1: 3, c1: 4 }, rows, names);
+    expect(w.map((x) => x.col)).toEqual(['desc', 'cat', 'payer']);
+    expect(planWrites('fill', w, rows, names, config, 'F2').issues).toEqual([]);
   });
   it('⌘Enter writes one value into every selected cell of the column', () => {
     const p = planWrites('multi', columnWrites({ r0: 0, c0: 0, r1: 3, c1: 2 }, 2, 'Travel', rows), rows, names, config, 'M1');

@@ -79,7 +79,8 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
     }
     if (r.credit) (kind = 'skip'), (why = '入金（取り込みません）');
     else if (r.del) (kind = 'skip'), (why = 'ファイルで削除ずみ');
-    if (ed.kind && ed.kind !== kind) {
+    // (money in stays out whatever a person sets: the reconciliation counts it apart, never as an OK row)
+    if (ed.kind && ed.kind !== kind && !r.credit) {
       if (ed.kind === 'skip') why = '手動でスキップ';
       else if (kind === 'skip') why = '';
       // (to a settlement: its share 0; back to an expense: the default)

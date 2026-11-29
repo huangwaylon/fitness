@@ -42,6 +42,11 @@ describe('staging a bank statement', () => {
     expect(s[1].e).toMatchObject({ ps: 5000, cat: 'Food' });
     expect(s[2]).toMatchObject({ kind: 'x', e: { k: 'x', ps: 8000 } });
     expect(stage(src(), OPTS, new Map([[5, { d: '2026-13-01' }]]), none)[5]).toMatchObject({ status: 'bad', why: '日付は YYYY-MM-DD で' });
+    // money in stays out, whatever 種別 a person (or a bulk set over a selection) gives it: never an OK row the
+    // reconciliation leaves uncounted
+    const credit = stage(src(), OPTS, new Map([[6, { kind: 'x' }]]), none);
+    expect(credit[6]).toMatchObject({ status: 'skip', kind: 'skip', why: '入金（取り込みません）' });
+    expect(importBatches(credit, () => 'dki').flatMap((b) => b.ops.map((o) => o.after.id))).not.toContain(credit[6].e.id);
   });
 
   it('a re-import: every row committed is 重複 by its id (deleted ones too), nothing OK; skips stay skips', () => {

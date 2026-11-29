@@ -107,6 +107,7 @@ describe('a cell typed into', () => {
     expect(cellEdit(e('a'), 'ps', '101', cfg)).toHaveProperty('error');
     expect(cellEdit(e('a', { payer: 'B' }), 'ps', '0', cfg)).toMatchObject({ ps: 10_000 });
     expect(cellEdit(e('a'), 'ps', '100', cfg)).toMatchObject({ ps: 10_000 });
+    expect(cellEdit(e('a', { payer: 'B' }), 'ps', '33.33', cfg)).toMatchObject({ ps: 6667 });
   });
   it('every accepted edit is an entry the record reads', () => {
     for (const [col, v] of [['d', '2026-12-31'], ['desc', ' 夕飯 '], ['cat', 'Rent'], ['payer', 'B'], ['amt', '1.234,5'], ['ps', '33'], ['k', 's']] as const) {
@@ -119,8 +120,8 @@ describe('a cell typed into', () => {
     expect(cellEdit(e('a'), 'amt', '￥１，２００', cfg)).toMatchObject({ amt: 1200 });
     expect(cellEdit(e('a'), 'ps', '３０', cfg)).toMatchObject({ ps: 3000 });
   });
-  it('refuses the rest: a short or impossible date, a sign or a fraction in a share, nothing at all', () => {
-    for (const [col, v] of [['d', '2026-1-05'], ['d', '2026-13-01'], ['d', ''], ['amt', ''], ['amt', '-500'], ['amt', '1e3'], ['ps', '-1'], ['ps', '50.5'], ['ps', '']] as const)
+  it('refuses the rest: a short or impossible date, a sign or a share past two decimals or 100, nothing at all', () => {
+    for (const [col, v] of [['d', '2026-1-05'], ['d', '2026-13-01'], ['d', ''], ['amt', ''], ['amt', '-500'], ['amt', '1e3'], ['ps', '-1'], ['ps', '50.555'], ['ps', ''], ['ps', '100.5']] as const)
       expect(cellEdit(e('a'), col, v, cfg), `${col} ${v}`).toHaveProperty('error');
   });
   it('a share typed into a settlement changes nothing; a payer switched keeps the payer’s share; a kind switched back takes the payer’s default', () => {

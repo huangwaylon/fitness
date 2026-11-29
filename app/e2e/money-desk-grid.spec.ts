@@ -132,6 +132,8 @@ test('a range copied as TSV and pasted elsewhere: previewed, ONE batch; ⌘Z put
   await expect.poll(() => rec.sent.filter((s) => s.ok).length).toBe(n);
   expect(groups.at(-1)!.length).toBe(n);
   expect(new Set(groups.at(-1)).size).toBe(1);
+  // (the desk's reply in: the batch on the ⌘Z stack only once the page has read the record's answer, after the record has it)
+  await expect(toast(page)).toHaveText(`貼り付け（${n}件）`);
   // ⌘Z: both rows back, as one batch
   await page.locator('body').press(UNDO);
   await expect(toast(page)).toContainText('取り消した: 貼り付け');
@@ -238,10 +240,27 @@ test('⌘D fills the top row down the range, ⌘Enter writes one value into the 
   await expect.poll(() => groups.length).toBe(2);
   expect(groups.map((g) => new Set(g).size)).toEqual([1, 1]);
   expect(groups[1]).toHaveLength(3);
+  await expect(toast(page)).toHaveText('まとめて入力（3件）');
   await page.locator('body').press(UNDO);
   await expect(toast(page)).toContainText('取り消した: まとめて入力');
   await expect(cell(page, ids[0], 'desc')).not.toHaveText('Same');
   expect(rec.sent.every((s) => s.ok)).toBe(true);
+});
+
+test('an IME\'s Return and Esc (Safari: isComposing false, keyCode 229) neither save nor drop the cell; a plain Return saves', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  const id0 = await idAt(page, 0);
+  await at(page, 0, 'desc').click();
+  await page.keyboard.type('Kaimono');
+  await expect(editor(page)).toHaveValue('Kaimono');
+  // (the keys Safari sends just after a candidate is picked or a composition is cancelled)
+  for (const key of ['Enter', 'Escape'])
+    await editor(page).evaluate((el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, keyCode: 229, bubbles: true, cancelable: true })), key);
+  await expect(editor(page)).toHaveValue('Kaimono');
+  expect(rec.sent).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(cell(page, id0, 'desc')).toHaveText('Kaimono');
+  await expect.poll(() => rec.sent.map((s) => [s.data.id, s.data.desc])).toEqual([[id0, 'Kaimono']]);
 });
 
 test('the guest: no table, so nothing to type into or paste over', async ({ page, context }) => {

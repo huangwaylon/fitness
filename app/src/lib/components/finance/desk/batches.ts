@@ -4,7 +4,7 @@
 // first: its row count and what it moves the balance by. Pure.
 import { FIN_BP, finClean, finNet, isFinYen, type FinEntry, type FinType } from '#lib/contract/finance.ts';
 import { GROUP_MAX, isLocalDate } from '#lib/contract/api.ts';
-import { parsePercent, parseYen } from '#lib/finance/money.ts';
+import { parseYen } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
 import { defaultSplitFor } from '#lib/finance/split.ts';
 import type { FinConfig } from '#lib/contract/finance.ts';
@@ -128,6 +128,15 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
 export const stalePlan = (p: BulkPlan, current: (type: FinType, id: string) => Data | null): boolean =>
   p.batch.ops.some((op) => !same(current(op.type, String(op.after.id)), op.before));
 
+/** A percent typed or pasted (A's share: `60`, `60%`, or to two decimals, `33.33`: the old app's thirds, which the grid
+ *  copies exactly so a paste or ⌘D never rounds a share) as basis points 0…FIN_BP, or null. */
+export function percentBp(text: string): number | null {
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?%?$/.exec(text.normalize('NFKC').trim());
+  if (!m) return null;
+  const bp = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return bp <= FIN_BP ? bp : null;
+}
+
 /** A table cell's column (EntryTable.svelte). */
 export type CellCol = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k';
 
@@ -146,10 +155,9 @@ export function cellEdit(e: FinEntry, col: CellCol, value: string, config: Pick<
       return isFinYen(y) ? { ...e, amt: y } : { error: '金額は1円〜1億円で' };
     }
     case 'ps': {
-      const p = parsePercent(v);
-      if (p === null) return { error: '分担は0〜100で' };
+      const a = percentBp(v);
+      if (a === null) return { error: '分担は0〜100で' };
       if (e.k === 's') return e;
-      const a = p * 100;
       return { ...e, ps: e.payer === 'A' ? a : FIN_BP - a };
     }
     case 'k': return withKind(e, v === 's' ? 's' : 'x', config);

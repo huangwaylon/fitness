@@ -136,7 +136,7 @@ keyboard, online only (no queue: the record took a change, or 未送信 with 再
   reads as typed (`readCell`, `money.ts parse*`, `cellEdit`: ￥１，２００, `2026/1/3`); refused, the
   editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix:
   nothing sent while one is; > 256 rows refused). Read only: 状態, 残高, a settlement's share. Copies: YYYY-MM-DD,
-  plain yen, A's `60%`. A paste adds no rows; the new-row line (today, me, my default share, 未分類) is sent
+  plain yen, A's `60%` (exact: `33.33%`, so a paste or ⌘D never rounds a share). A paste adds no rows; the new-row line (today, me, my default share, 未分類) is sent
   once it has an amount, on Enter or leaving it; Esc drops.
 - **Batches** (`batches.ts`): every change is slot ops (before, after) sent as ONE `events` group, all or none
   (≤ `GROUP_MAX`). A bulk change previews the count and the balance
@@ -175,7 +175,7 @@ else refused with why. Formats (guessed, changeable): お金's export (round tri
 chosen; a settlements tab by its `payer` column), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
 balance, note), or any table with its columns mapped (remembered per header on this device).
 - **Staging:** each row OK, 要確認 (why), 重複 (its id in the record, deleted too; the same id twice in the file; a live
-  entry of the same date, yen and folded memo: 取り込む takes that one anyway) or スキップ (a rule, by hand, money in, a
+  entry of the same date, yen and folded memo: 取り込む takes that one anyway) or スキップ (a rule, by hand, money in (always), a
   file's deleted row); a cell edits in place, the selection's 種別 / payer / share / category in bulk.
 - **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`, the old bank script's very ids: a statement
   imported again, by either, is 重複.
