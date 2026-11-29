@@ -108,7 +108,8 @@ export function newRecord() {
     },
     /** The Sheet's sync run (scripts/fin-sync.ts `--apply`: the admin's `fin_import {sync: true}`): the record's reply. */
     finSync(rows: { type: string; data: Record<string, unknown>; base: string | null }[]) {
-      return store.fin.importRows({ sync: true, rows });
+      const { fin } = store;
+      return fin.importRows({ sync: true, rows });
     },
     /** A Shortcut's health body to the record as `who`'s (relay/src/parse.ts): the record's reply. */
     ingest(who: 'A' | 'B', body: Record<string, unknown>) {

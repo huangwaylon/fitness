@@ -49,6 +49,7 @@
     if (!offline) untrack(() => void fill());
   });
   function showMore(): void {
+    if (busy) return;
     want += FEED_PAGE;
     void fill();
   }
@@ -97,7 +98,7 @@
       </ul>
       {#if note}<p class="field__hint" role="status" data-fin-history-note={offline ? 'offline' : error}><Phrases text={note} /></p>{/if}
       {#if more && !offline}
-        <div class="frow"><button type="button" class="fbtn fbtn--ghost fbtn--sm" disabled={busy} data-fin-history-more data-sfx="tick" onclick={showMore}>{t('fin.hist.more')}</button></div>
+        <div class="frow"><button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-disabled={busy || undefined} data-fin-history-more data-sfx="tick" onclick={showMore}>{t('fin.hist.more')}</button></div>
       {/if}
     {/if}
   </div>
