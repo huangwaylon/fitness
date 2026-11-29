@@ -1310,6 +1310,8 @@ describe('英語すごろく’s games, kept apart from the day’s ring', () =>
     // seated: theirs too
     say(a, { kind: 'sg', g: 'kkkkkkkkkk', i: 0, a: 'start', s: 'A2G1', l: 's', c: 3 });
     expect([moves(g), moves(b).length]).toEqual([['0startA'], 2]);
+    // a hello's replay too: the guest gets its own game's moves only, B the A–B game's only
+    expect([moves(join(KEY_C, 0)), moves(join(KEY_B, 0))]).toEqual([['0startA'], ['0startA', '1rollA', '2endB']]);
   });
 
   it('an end races a move at its i: the end stands, the moves from it on count for nothing (and the earliest end wins)', () => {

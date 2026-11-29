@@ -3,7 +3,7 @@
 // op's transaction, the money's own snapshot, pairing codes, the nightly check, the admin's import, the history read.
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StoreCore } from '../src/store.ts';
+import { RATE_PER_MINUTE, StoreCore } from '../src/store.ts';
 import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
@@ -256,6 +256,10 @@ describe('the money’s own snapshot (`kinds: fin`, the /money app)', () => {
     expect(whole.wallets).toBeUndefined();
     expect(whole.ledgers).toBeUndefined();
     expect(whole.rows.events.map((r: unknown[]) => r[2])).toEqual(['e0', 'e1', 'e2', 'e3', 'e4']);
+    // a full fetch's pages: FIN_FULL_PAGE_MIN rows at least (each reads every money row), so one page here
+    expect(a('snapshot', { kinds: 'fin', page: 2 })).toMatchObject({ rows: { events: whole.rows.events } });
+    expect(a('snapshot', { kinds: 'fin', page: 2 }).next).toBeUndefined();
+    store.fin.fullPageMin = 1;
     const got: string[] = [];
     let after: string | undefined, pages = 0;
     do {
@@ -270,6 +274,12 @@ describe('the money’s own snapshot (`kinds: fin`, the /money app)', () => {
     expect(b('snapshot', { kinds: 'fin', since }).rows.events.map((r: unknown[]) => r[2])).toEqual(['e3', 'e4']);
     expect(b('snapshot', { kinds: 'fin', since, page: 1 }).rows.events.map((r: unknown[]) => r[2])).toEqual(['e3']);
     expect(a('snapshot', { kinds: 'all' })).toEqual({ ok: false, error: 'bad_request' });
+  });
+  it('its later pages are requests to the rate limit, never the whole snapshot’s page budget', () => {
+    const after = `${new Date(now).toISOString()}|e|1`;
+    const busy = Array.from({ length: RATE_PER_MINUTE + 1 }, () => a('snapshot', { kinds: 'fin', page: 1, after }).error);
+    expect(busy.filter((e) => e === 'busy')).toHaveLength(1);
+    expect(busy.at(-1)).toBe('busy');
   });
 });
 

@@ -28,6 +28,12 @@ export const membersOnly = (type: unknown): boolean => typeof type === 'string' 
  */
 export const guestMayWrite = (type: string, d: Rec): boolean => !membersOnly(type) && !(type === 'pref' && BODY_GOAL_KEYS.includes(d.key));
 
+/**
+ * Whether the guest's phone gets a row of this event (rowsFor) and so hears of its write (the room's notice, relay/src/
+ * store.ts): not the money's, an InBody sheet or a からだ goal. @public (relay/src/store.ts)
+ */
+export const guestSees = (type: string, d: Rec): boolean => type !== 'inbody' && guestMayWrite(type, d);
+
 /** A `pref` row's data: null for any other row, false for an unreadable one. */
 function prefData(r: EventRow): Rec | null | false {
   if (r[3] !== 'pref') return null;

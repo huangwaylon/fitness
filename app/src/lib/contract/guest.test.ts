@@ -3,7 +3,7 @@
 // money's.
 import { describe, expect, it } from 'vitest';
 import { EVENT_TYPES, type EventRow, type MetricRow, type SnapshotRows } from './api.ts';
-import { guestMayWrite, membersOnly, rowsFor } from './guest.ts';
+import { guestMayWrite, guestSees, membersOnly, rowsFor } from './guest.ts';
 import { FIN_TYPES } from './finSlot.ts';
 import { isShareKind, SHARE_KINDS } from './share.ts';
 
@@ -97,6 +97,15 @@ describe('the shared money: members only (2026-11-28)', () => {
     expect(membersOnly('fin_later')).toBe(true);
     expect(membersOnly('food')).toBe(false);
     expect(membersOnly(undefined)).toBe(false);
+  });
+
+  it('guestSees (the room’s notice): exactly the rows rowsFor hands the guest, by type and data', () => {
+    const row = (type: string, d: Record<string, unknown>): EventRow => ['2026-11-29T00:00:00.000Z', 'A', 'x1', type as EventRow[3], JSON.stringify(d)];
+    for (const [type, d] of [['fin_e', {}], ['inbody', { date: '2026-11-01' }], ['pref', { key: 'goalWeight', value: 60 }], ['pref', { key: 'goalWeightFrom', value: '2026-11-01' }], ['pref', { key: 'moveGoal', value: 600 }], ['find', { kind: 'fish', id: 'carp' }]] as const) {
+      expect(guestSees(type, d), `${type} ${JSON.stringify(d)}`).toBe(rowsFor('G', { metrics: [], events: [row(type, d)] }).events.length === 1);
+    }
+    expect(guestSees('find', {})).toBe(true);
+    expect(guestSees('inbody', {})).toBe(false);
   });
 
   it('the guest gets none of their rows, a member every one, in a snapshot and in a delta alike', () => {

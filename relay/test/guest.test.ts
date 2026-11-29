@@ -27,12 +27,15 @@ describe('the guest key', () => {
 describe('the record and the guest', () => {
   let now: number;
   let notices: Notice[];
+  /** Each notice's word for the guest (room.ts guestNotice: false, never told). */
+  let forG: (boolean | undefined)[];
   let store: StoreCore;
   beforeEach(() => {
     now = T0;
     notices = [];
+    forG = [];
     const db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n) => notices.push(n) });
+    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n, guest) => (notices.push(n), forG.push(guest)) });
   });
   const call = (key: string, action: string, extra: object = {}) => store.handle({ key, action, ...extra }, 100) as Record<string, any>;
   const a = (action: string, extra: object = {}) => call(KEY_A, action, extra);
@@ -74,6 +77,16 @@ describe('the record and the guest', () => {
     // B's InBody sheet, the admin's (store.ts inbody)
     expect(store.inbody({ id: `a9-${now}`, who: 'B', date: '2026-11-01', muscle_kg: 35.1, smm_kg: 20.4 })).toMatchObject({ ok: true });
   }
+
+  it('the guest is never told of a write it gets no row of: a からだ goal, an InBody sheet, a batch of nothing else', () => {
+    const told = (f: () => unknown) => (f(), tick(), forG.at(-1));
+    expect(told(() => a('event', ev('n1', 'pref', { key: 'goalWeight', value: 65 })))).toBe(false);
+    expect(told(() => a('event', ev('n2', 'pref', { key: 'moveGoal', value: 650 })))).toBeUndefined();
+    expect(told(() => store.inbody({ id: 'n3', who: 'A', date: '2026-11-01', muscle_kg: 35.1, smm_kg: 20.4 }))).toBe(false);
+    expect(told(() => b('events', { events: [ev('n4', 'pref', { key: 'goalBodyFat', value: 23, person: 'B' })] }))).toBe(false);
+    expect(told(() => b('events', { events: [ev('n5', 'pref', { key: 'goalLean', value: 41, person: 'B' }), ev('n6', 'find', { kind: 'fish', id: 'sea-bass' })] }))).toBeUndefined();
+    expect(notices).toHaveLength(5);
+  });
 
   it('whoami answers G; the guest’s snapshot has every row a member’s has but the body data: no からだ row, InBody sheet or からだ goal', () => {
     memberDay();

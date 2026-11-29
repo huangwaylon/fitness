@@ -88,6 +88,10 @@ const SEQ_MAX = 9e15;
 const codeNorm = (v: string): string => v.toUpperCase().replace(/[^0-9A-Z]/g, '');
 
 
+/** A full money fetch's page at least (rows): each reads every money row (FinCore rows), so a small page size (a bug, a
+ *  loop) would read them all again a page (review 11-29: a page of 1 over ~3,000 rows, the day's reads in minutes). */
+const FIN_FULL_PAGE_MIN = 1000;
+
 export class FinCore {
   /** The redeems of the current minute (in memory: an eviction only forgives a minute). */
   private tries = { minute: 0, n: 0 };
@@ -95,6 +99,8 @@ export class FinCore {
   private logRate = { minute: 0, A: 0, B: 0 };
   /** Set by the object before a `finlog` (storeObject.ts apiMeta: log.ts reads().rshed): the feed is refused `budget`. */
   readsShed = false;
+  /** A full fetch's page at least this many rows (FIN_FULL_PAGE_MIN; rows). */
+  fullPageMin = FIN_FULL_PAGE_MIN;
 
   constructor(private readonly b: StoreBase) {}
 
@@ -197,10 +203,14 @@ export class FinCore {
   /**
    * The money's rows after `since` ('' = all), a page at a time as storeRows.ts rowsPage pages the whole (`after` the
    * last page's `next`, `limit` null: all at once), the late rows on the first page of a poll. A full fetch reads them
-   * by `events_type_person` (the money's rows only, sorted), a poll by `events_at` (the rows since): no index of its own.
+   * by `events_type_person` (the money's rows only, sorted: each page reads them all, so its pages are fullPageMin rows
+   * at least, and counted as requests, not as pages: store.ts underRateLimit), a poll by `events_at` (the rows since): no
+   * index of its own.
    */
-  rows(since: string, after: Cursor | null, limit: number | null): { events: EventRow[]; next: string | null } {
+  rows(since: string, after: Cursor | null, limit0: number | null): { events: EventRow[]; next: string | null } {
     const sql = this.b.io.sql;
+    // (a full fetch's page reads every money row, whatever its size: fullPageMin at least, so the pages stay few)
+    const limit = limit0 !== null && !since ? Math.max(limit0, this.fullPageMin) : limit0;
     const c = after ?? { at: since, t: 'e' as const, seq: SEQ_MAX };
     const by = since ? 'events_at' : 'events_type_person';
     const got = sql.exec<EventCols & { seq: number }>(

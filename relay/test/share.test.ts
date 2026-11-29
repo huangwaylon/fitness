@@ -5,7 +5,7 @@
 // the Worker's gate (junk never reaches the record); the dump and its load; the migration on a populated record.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_V, StoreCore, type Sql } from '../src/store.ts';
-import { GONE, ipNet, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, shareRoute, type ShareReadIn } from '../src/share.ts';
+import { GONE, ipNet, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, shareRoute, type ShareReadIn } from '../src/share.ts';
 import { SHARE_LIVE_PER_REF, SHARE_VISITS_KEPT, type ShareRow } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';
 
@@ -173,15 +173,30 @@ describe('the visitor’s read', () => {
     expect((await again.share.read({ t: r.token, self: false, ip: '203.0.113.7', ua: IPHONE, cc: 'JP' })).why).toBe('counted');
     expect(rowOf(r.id).uniq).toBe(2);
   });
-  it('keeps the last 500 visits a link, its counters whole', async () => {
+  it('keeps the last 500 visits a link (trimmed every 50th), its counters whole', async () => {
     const r = make();
-    for (let i = 0; i < SHARE_VISITS_KEPT + 5; i++) {
+    const kept = () => (db.db.prepare('SELECT count(*) AS n FROM share_visit WHERE id = ?').get(r.id) as { n: number }).n;
+    for (let i = 0; i < SHARE_VISITS_KEPT + 49; i++) {
       now += 31 * MIN;
       await read(r.token, { ip: `10.0.${i >> 8}.${i & 255}` });
     }
-    expect((db.db.prepare('SELECT count(*) AS n FROM share_visit WHERE id = ?').get(r.id) as { n: number }).n).toBe(SHARE_VISITS_KEPT);
-    expect(rowOf(r.id).views).toBe(SHARE_VISITS_KEPT + 5);
+    expect(kept()).toBe(SHARE_VISITS_KEPT + 49);
+    now += 31 * MIN;
+    await read(r.token, { ip: '10.9.9.9' });
+    expect(kept()).toBe(SHARE_VISITS_KEPT);
+    expect(rowOf(r.id).views).toBe(SHARE_VISITS_KEPT + 50);
     expect((api(KEY_A, 'share_visits', { id: r.id }).visits as unknown[]).length).toBe(50);
+  });
+  it('a network’s visits on a link: its devices counted, never a new User-Agent per read (6 an hour, then repeats)', async () => {
+    const r = make();
+    const whys: string[] = [];
+    for (let i = 0; i < 10; i++) whys.push((await read(r.token, { ua: `${IPHONE} x${i}` })).why);
+    expect(whys).toEqual([...Array<string>(SHARE_COUNTED_PER_NET_HOUR).fill('counted'), ...Array<string>(10 - SHARE_COUNTED_PER_NET_HOUR).fill('repeat')]);
+    expect(rowOf(r.id).views).toBe(SHARE_COUNTED_PER_NET_HOUR);
+    // another network meanwhile, and the same one the next hour
+    expect((await read(r.token, { ip: '198.51.100.40' })).why).toBe('counted');
+    now += 60 * MIN;
+    expect((await read(r.token, { ua: `${IPHONE} x0` })).why).toBe('counted');
   });
   it('limits: a visitor’s 30 reads a minute, 20 misses an hour, then busy (429)', async () => {
     const r = make();

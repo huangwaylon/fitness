@@ -487,7 +487,7 @@ export class RoomCore<S extends Sock> {
     if (since !== undefined) {
       // the day in as few `replay` messages as fit (mine too: a phone that lost its own record gets it back)
       // (the games' moves after the day's world: each game's in its order; the phone's own game from its `n`th move)
-      const day = [...this.fresh().filter((e) => e.t > since), ...this.sgSince(since, sg).sort((a, b) => a.t - b.t)];
+      const day = [...this.fresh().filter((e) => e.t > since), ...this.sgSince(who, since, sg).sort((a, b) => a.t - b.t)];
       for (const es of chunks(day.map(strip))) this.send(s, { v: LIVE_V, kind: 'replay', es, t });
     }
     // the high-fives held for me while I was away, one from each (a day old: let go); each goes once my phone says `got`
@@ -786,9 +786,11 @@ export class RoomCore<S extends Sock> {
 
   /** The games' moves after `since` (a hello's), the moves from an end on left out; the hello's own game (`at`) from
    *  its `n`th move and its end, however old (a game crosses Tokyo midnight: `since` restarts at it). */
-  private sgSince(since: number, at?: SgAt): SgKept[] {
+  private sgSince(who: Who, since: number, at?: SgAt): SgKept[] {
     const out: SgKept[] = [];
     for (const [g, x] of this.games) {
+      // (a game's moves to its seats only, as they go live: sgMove)
+      if (!(x.moves[0]?.s ?? '').includes(who)) continue;
       const n = at?.g === g ? at.n : Infinity, after = (e: SgKept) => e.t > since || e.i >= n;
       for (const e of x.moves) if (after(e) && !(x.end && e.i >= x.end.i)) out.push(e);
       if (x.end && (x.end.t > since || at?.g === g)) out.push(x.end);

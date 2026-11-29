@@ -41,7 +41,7 @@ import { PLACES_OPS, verifyAdmin } from './sign.ts';
 import { errName } from './log.ts';
 import { isLogId, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { roleOfKey } from './auth.ts';
-import { guestMayWrite, membersOnly, rowsFor } from '../../app/src/lib/contract/guest.ts';
+import { guestMayWrite, guestSees, rowsFor } from '../../app/src/lib/contract/guest.ts';
 import { FIN_CFG_CHARS, finClean } from '../../app/src/lib/contract/finance.ts';
 import { isFinType } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
@@ -261,7 +261,8 @@ export class StoreCore {
     if (body.action === 'pairredeem') return this.fin.redeem(body, bytes);
     const me = roleOfKey(body.key, this.io.keys);
     if (!me) return fail('unauthorized');
-    if (!this.underRateLimit(me, body.action === 'snapshot' && body.page !== undefined && body.after !== undefined)) return fail('busy');
+    // (a money page reads every money row: a request's budget, not a page's, FinCore rows)
+    if (!this.underRateLimit(me, body.action === 'snapshot' && body.page !== undefined && body.after !== undefined && body.kinds === undefined)) return fail('busy');
     // the guest (docs/backend.md#the-guest): no Health data in, no audit to read (the uploads hold the members' bodies)
     if (me === 'G' && (body.action === 'ingest' || body.action === 'uploads')) return fail('forbidden');
     // the shared money is the members' (contract/guest.ts membersOnly): no pairing code for the guest, no money's snapshot
@@ -457,8 +458,8 @@ export class StoreCore {
   private event(me: Who, body: Rec): Reply {
     this.ledger.written.clear();
     const r = this.keep(me, body);
-    // (the guest never hears of the money's: room.ts guestNotice)
-    if (r.ok && r.at) this.io.notify({ what: 'event', who: me, at: r.at, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calmType(body.type) ? { calm: true } : {}) }, membersOnly(body.type) ? false : undefined);
+    // (the guest never hears of a row it doesn't get, the money's or a からだ goal: room.ts guestNotice)
+    if (r.ok && r.at) this.io.notify({ what: 'event', who: me, at: r.at, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calmType(body.type) ? { calm: true } : {}) }, guestSees(String(body.type), isRec(body.data) ? body.data : {}) ? undefined : false);
     const { at: _at, ...reply } = r;
     const touched = walletsTouched(me, [body]);
     return { ...reply, ...(touched.size ? { wallets: this.shop.walletsFor(me, touched) } : {}), ...this.shop.ledgersMoved(touched, body.type === 'farm') };
@@ -486,7 +487,7 @@ export class StoreCore {
       const rs = g ? this.group(me, part) : [this.keepOne(me, part[0])];
       for (const [k, r] of rs.entries()) {
         const e = part[k];
-        if (r.ok && r.at) (last = r.at), (calm &&= isRec(e) && calmType(e.type)), (forG ||= !(isRec(e) && membersOnly(e.type)));
+        if (r.ok && r.at) (last = r.at), (calm &&= isRec(e) && calmType(e.type)), (forG ||= isRec(e) && guestSees(String(e.type), isRec(e.data) ? e.data : {}));
         const { at, ...rest } = r;
         results.push({ id: isRec(e) && typeof e.id === 'string' ? e.id : null, ...rest, ...(at ? { at } : {}) });
       }
@@ -725,7 +726,8 @@ export class StoreCore {
       this.base.put(id, at, who, 'inbody', JSON.stringify(data), eventSlot('inbody', who, who, { ...data }, Date.parse(at)), null);
       return { ok: true, id, at };
     });
-    if (typeof r.at === 'string') this.io.notify({ what: 'ingest', who, at: r.at, rev: this.base.rev() }, true);
+    // (never told the guest: room.ts guestNotice)
+    if (typeof r.at === 'string') this.io.notify({ what: 'ingest', who, at: r.at, rev: this.base.rev() }, false);
     return r;
   }
 

@@ -30,6 +30,13 @@ export const SHARE_TABLES = [
 const SHARE_READS_PER_MINUTE = 600;
 export const SHARE_VISITOR_PER_MINUTE = 30;
 export const SHARE_MISSES_PER_HOUR = 20;
+/** Visits counted an hour from one network (ipNet) on one link: its devices (an iPhone and a Mac on the same Wi-Fi are
+ *  two visitors, by their UA), never a new UA per read (each counted visit writes ~7 rows: a looping reader with a fresh
+ *  UA each time would spend the day's writes, review 11-29). Past it a read is a `repeat`. */
+export const SHARE_COUNTED_PER_NET_HOUR = 6;
+/** The visits kept a link are trimmed back to SHARE_VISITS_KEPT once every this many counted visits (the trim reads
+ *  the link's kept rows: once a visit, it cost ~SHARE_VISITS_KEPT reads each). */
+const SHARE_TRIM_EVERY = 50;
 
 const SHARE_COLS = 'id, token, kind, ref, label, by, at, exp, off_at, views, uniq, first_at, last_at';
 type ShareCols = { id: string; token: string; kind: string; ref: string; label: string; by: string; at: string; exp: string; off_at: string | null; views: number; uniq: number; first_at: string | null; last_at: string | null };
@@ -90,6 +97,8 @@ export class ShareCore {
   private all = { minute: 0, n: 0 };
   private visitors = { minute: 0, n: new Map<string, number>() };
   private misses = { hour: 0, n: new Map<string, number>() };
+  /** Visits counted this hour per network and link (SHARE_COUNTED_PER_NET_HOUR). */
+  private counted = { hour: 0, n: new Map<string, number>() };
   /** Each kind's last snapshot and the version of the record it was built from. */
   private built = new Map<ShareKind, { v: string; data: Record<string, unknown> | null }>();
 
@@ -248,17 +257,22 @@ export class ShareCore {
     const data = this.snapshot(r.kind);
     if (!data) return { status: 200, reply: GONE, why: 'off', kind: r.kind };
     const reply: ShareReadReply = { ok: true, kind: r.kind, ref: r.ref, exp: r.exp, data };
-    const why = isBotUa(i.ua) ? 'bot' : i.self ? 'self' : await this.visit(r, salt, i, now);
+    const why = isBotUa(i.ua) ? 'bot' : i.self ? 'self' : await this.visit(r, salt, i, now, vk);
     return { status: 200, reply, why, kind: r.kind };
   }
 
-  /** A visit, unless the same visitor opened this link within SHARE_REPEAT_MS: kept (≤ SHARE_VISITS_KEPT a link) and
+  /** A visit, unless the same visitor opened this link within SHARE_REPEAT_MS: kept (≤ SHARE_VISITS_KEPT a link, trimmed
+   *  back to it every SHARE_TRIM_EVERY counted; ≤ SHARE_COUNTED_PER_NET_HOUR a network's an hour) and
    *  counted (`uniq`: the visitor's first today). */
-  private async visit(r: ShareCols, salt: string, i: ShareReadIn, now: number): Promise<'counted' | 'repeat'> {
+  private async visit(r: ShareCols, salt: string, i: ShareReadIn, now: number, vk: string): Promise<'counted' | 'repeat'> {
     const h = await hash8(salt, i.ip, i.ua, r.id);
+    const hour = Math.floor(now / 3_600_000), nk = `${vk}|${r.id}`;
+    if (this.counted.hour !== hour) this.counted = { hour, n: new Map() };
+    if ((this.counted.n.get(nk) ?? 0) >= SHARE_COUNTED_PER_NET_HOUR) return 'repeat';
     return this.io.tx(() => {
       const seen = this.io.sql.exec<{ at: number }>('SELECT at FROM share_seen WHERE id = ? AND h = ?', r.id, h).toArray()[0];
       if (seen && now - Number(seen.at) < SHARE_REPEAT_MS) return 'repeat';
+      this.counted.n.set(nk, (this.counted.n.get(nk) ?? 0) + 1);
       // (a visit's `at` its own a link: two in the same millisecond a millisecond apart, so a load keeps both)
       const last = this.io.sql.exec<{ at: string | null }>('SELECT max(at) AS at FROM share_visit WHERE id = ?', r.id).toArray()[0]?.at;
       // (its time to the minute, the security review's (4): a small audience isn't timed to the millisecond; a later visit
@@ -267,7 +281,7 @@ export class ShareCore {
       this.io.sql.exec('INSERT INTO share_seen (id, h, at) VALUES (?, ?, ?) ON CONFLICT (id, h) DO UPDATE SET at = excluded.at', r.id, h, now);
       this.io.sql.exec('INSERT OR IGNORE INTO share_visit (id, at, dev, cc, fresh) VALUES (?, ?, ?, ?, ?)', r.id, at, devOf(i.ua), /^[A-Z]{2}$/.test(i.cc) ? i.cc : '', fresh);
       this.io.sql.exec('UPDATE share SET views = views + 1, uniq = uniq + ?, first_at = coalesce(first_at, ?), last_at = ? WHERE id = ?', fresh, at, at, r.id);
-      this.io.sql.exec('DELETE FROM share_visit WHERE id = ? AND seq NOT IN (SELECT seq FROM share_visit WHERE id = ? ORDER BY at DESC, seq DESC LIMIT ?)', r.id, r.id, SHARE_VISITS_KEPT);
+      if ((Number(r.views) + 1) % SHARE_TRIM_EVERY === 0) this.io.sql.exec('DELETE FROM share_visit WHERE id = ? AND seq NOT IN (SELECT seq FROM share_visit WHERE id = ? ORDER BY at DESC, seq DESC LIMIT ?)', r.id, r.id, SHARE_VISITS_KEPT);
       return 'counted';
     });
   }
