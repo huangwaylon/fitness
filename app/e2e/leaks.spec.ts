@@ -340,6 +340,9 @@ test.describe('the editor', () => {
 test.describe('the editor on a phone', () => {
   test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
   test('3D on and off four times: no WebGL context or listener left behind', { tag: ['@chromium', '@render'] }, async ({ page }) => {
+    // five full-screen previews drawn in software GL: 21 s on a Mac under SwiftShader, past 30 s on CI's runners (red
+    // every e2e-render run 11-28..11-29 on the test timeout, not a leak); 2.5 s with a GPU
+    test.setTimeout(120_000);
     await watch(page);
     await page.goto('editor/?demo&date=2026-11-04T12:00');
     type H = { __editor?: object; __preview3d?: { frames(): number } };

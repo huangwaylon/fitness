@@ -124,7 +124,7 @@
     "launch-flash.spec.ts": 1,
     "launch-timeline.spec.ts": 1,
     "layout-island.spec.ts": 5,
-    "leaks.spec.ts": 4,
+    "leaks.spec.ts": 5,
     "live-sync.spec.ts": 9,
     "log.spec.ts": 1,
     "look.spec.ts": 4,
