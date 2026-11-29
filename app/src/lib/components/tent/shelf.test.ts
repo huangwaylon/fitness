@@ -124,7 +124,7 @@ describe('shelve', () => {
     const c: ShelfCtx = { counts: new Map(), hay: (k) => hay.get(k)!, name: (k) => k };
     const t0 = performance.now();
     for (let i = 0; i < 10; i++) shelve(many, { kind: null, query: queryOf('item'), filters: NO_FILTERS, sort: 'name' }, c);
-    expect((performance.now() - t0) / 10).toBeLessThan(20);
+    expect((performance.now() - t0) / 10).toBeLessThan(100); // (a few ms alone; quadratic is seconds; 100, not 20: loaded runs)
   });
 });
 

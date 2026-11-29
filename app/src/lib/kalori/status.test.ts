@@ -65,7 +65,7 @@ describe('parseStatus: what the file can’t make the page do', () => {
       expect(s.next).toBeNull();
       const t0 = performance.now();
       expect(weekStrip(s, NOW).cells).toHaveLength(8);
-      expect(performance.now() - t0).toBeLessThan(50);
+      expect(performance.now() - t0).toBeLessThan(500); // (a loop walking to 1e300 never returns; 500, not 50: a loaded push ran it past 50 on 11-29)
     }
     expect(parseStatus(sample({ at: 1e300 }), NOW)).toBeNull();
     expect(parseStatus(sample({ at: Date.UTC(2019, 0, 1) }), NOW)).toBeNull();

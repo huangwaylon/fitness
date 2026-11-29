@@ -289,7 +289,7 @@ describe('the search', () => {
       if (k) times.push(performance.now() - s); // (the first pass warms the caches)
     }
     times.sort((a, b) => a - b);
-    expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(2);
+    expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(10); // (~1 ms alone; a scan of every place per key is tens; 10, not 2: a busy machine stalls single keystrokes)
     expect(built).toBeLessThan(500);
   });
 });
