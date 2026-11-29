@@ -2,7 +2,7 @@
 // that has some draws them, keeps the walk off them and makes them tappable (engine.ts seats): the island's park bench,
 // loaded once, a clone a bench. Nothing on them moves (frame never asks for one).
 import { Group } from 'three';
-import type { Exhibit, Kit } from './engine.ts';
+import type { Exhibit, Kit } from './types.ts';
 import type { RoomId } from './plan.ts';
 import { BENCHES, BENCH_HALF, BENCH_MODEL, BENCH_S, benchRect } from './seats.ts';
 

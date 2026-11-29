@@ -3,7 +3,7 @@
 // skeleton's pieces in their row on their own bases (NH's: the found ones join where they stand; the whole animal once
 // all are in), a standalone fossil on a marble stand. Still: nothing here moves, so it asks for no frames of its own.
 import { BoxGeometry, Group, Matrix4, type BufferGeometry } from 'three';
-import type { Exhibit, Kit } from './engine.ts';
+import type { Exhibit, Kit } from './types.ts';
 import type { RoomId } from './plan.ts';
 import { SET_S, SPOTS, footOf, setOf, type FossilOnShow } from './fossils.ts';
 import { batcher } from './geometry.ts';

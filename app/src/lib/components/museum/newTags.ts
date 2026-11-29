@@ -6,7 +6,7 @@
 // own, so a room at rest stays at 0 frames. Depth-tested (never through a wall); hidden at my villager's eyes.
 // An exhibit (engine.ts Exhibit) of the room drawn, nothing to tap.
 import { CanvasTexture, Group, SRGBColorSpace, Sprite, SpriteMaterial } from 'three';
-import type { Exhibit, Kit } from './engine.ts';
+import type { Exhibit, Kit } from './types.ts';
 import type { RoomId } from './plan.ts';
 import { TANKS } from './tanks.ts';
 import { SEA_TANKS } from './seaTanks.ts';

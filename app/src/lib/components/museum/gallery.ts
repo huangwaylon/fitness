@@ -3,7 +3,7 @@
 // once one of its artworks is on show): the paintings hung on the walls and the panels, the statues on marble plinths,
 // the wild painting's halves as a screen on a dais. Still: it asks for no frames of its own.
 import { BoxGeometry, Group, Matrix4, Mesh, type BufferGeometry, type Material, type Object3D } from 'three';
-import type { Exhibit, Kit, Screen } from './engine.ts';
+import type { Exhibit, Kit, Screen } from './types.ts';
 import { ART_SPOTS, DAIS, PANELS, PANEL_H, PANEL_T, plinthOf, type ArtOnShow } from './art.ts';
 import { batcher } from './geometry.ts';
 import type { Card, Pool } from './bake.ts';

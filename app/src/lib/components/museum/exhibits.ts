@@ -4,7 +4,7 @@
 // sea creatures' tanks in the aquarium (seaLife.ts), each fossil room's fossils (fossilWing.ts) and each
 // gallery room's art (gallery.ts); and the benches of each room that has some (benches.ts). A unit is rebuilt only
 // when its own list changed (a new fish rebuilds the aquarium, not the garden; a new T. rex piece F2, not F1).
-import type { Exhibit, Museum } from './engine.ts';
+import type { Exhibit, Museum } from './types.ts';
 import { wingOfRoom, type RoomId, type Wing } from './plan.ts';
 import type { Specimen } from './species.ts';
 import { SPOTS as FOSSIL_SPOTS, type FossilOnShow } from './fossils.ts';

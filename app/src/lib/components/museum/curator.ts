@@ -13,7 +13,7 @@
 // rig's held pose: villager3d hold()).
 // An exhibit (engine.ts Exhibit) so the engine drives it and a tap finds him (pick: lines.ts CURATOR).
 import { Group, Sphere } from 'three';
-import type { Exhibit, Kit } from './engine.ts';
+import type { Exhibit, Kit } from './types.ts';
 import type { Pt, Rect } from './plan.ts';
 import { CURATOR } from './lines.ts';
 import { createVillager, VILLAGER_S, type Villager3D } from '../villager3d/villager3d.ts';

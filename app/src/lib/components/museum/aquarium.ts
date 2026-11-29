@@ -21,7 +21,7 @@ import {
   type Material, type Texture
 } from 'three';
 import { smallHash } from '#lib/random.ts';
-import type { Exhibit, Kit } from './engine.ts';
+import type { Exhibit, Kit } from './types.ts';
 import { WALKERS, onDisplay, type Specimen, type TankId } from './species.ts';
 import { ditherMaterial, fadeMaterial, fadeStep, hourWatch } from './hourFader.ts';
 import { FISH_PLANTS, TANKS, bodyIn, faceOf, frontOf, openOf, piecesOf, propsOf, waterOf, type Body, type Box, type Tank } from './tanks.ts';

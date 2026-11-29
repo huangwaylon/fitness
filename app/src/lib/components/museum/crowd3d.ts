@@ -8,7 +8,7 @@
 // stays at 0 frames. A tap's box at least a finger's (44 px) round each.
 // An exhibit (engine.ts Exhibit, `people`: a tap on one is a visitor's, after the players', before the creatures).
 import { Box3, CanvasTexture, CircleGeometry, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Sprite, SpriteMaterial, Vector3, type Material } from 'three';
-import type { Exhibit, Kit } from './engine.ts';
+import type { Exhibit, Kit } from './types.ts';
 import type { RoomId } from './plan.ts';
 import type { Crowd, Emote, VisitorPose } from './visitors.ts';
 import type { Pt } from './plan.ts';

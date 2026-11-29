@@ -68,7 +68,7 @@
   import type { Crowd3D } from './crowd3d.ts';
   import type { Curator } from './curator.ts';
   import type { NewTags } from './newTags.ts';
-  import type { Hit, Look, Museum, Who } from './engine.ts';
+  import type { Hit, Look, Museum, Who } from './types.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
 
   let { view }: { view: WeekView } = $props();

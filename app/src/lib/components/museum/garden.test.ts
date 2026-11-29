@@ -4,7 +4,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { BoxGeometry, BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, type Sphere } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { Kit } from './engine.ts';
+import type { Kit } from './types.ts';
 import { BUGS_SHOWN, bugsOnDisplay } from './bugShow.ts';
 import { BUG_IDS, hourOf, onShow } from './species.ts';
 import { findKey } from '#lib/model/finds.ts';

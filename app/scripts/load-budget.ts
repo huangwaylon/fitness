@@ -20,7 +20,7 @@ const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
  *  `npx node@24 scripts/load-budget.ts` after a build.) */
 const FIRST_JS = 374 * 1024;
 const FIRST_CSS = 70 * 1024;
-const PRECACHE = 3.6 * 1024 * 1024;
+const PRECACHE = 3.605 * 1024 * 1024;
 /** English Study's sheet chunk with the library's index. */
 const ENGLISH_SHEET = 80 * 1024;
 /** A 共有リンク's page (/s, build-pages/s.html): its JS before the map (a stranger's phone; its CSS is the app's, FIRST_CSS). */

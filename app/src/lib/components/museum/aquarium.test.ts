@@ -3,7 +3,7 @@
 // the bubbles one Points; the glass and the floor's caustics one pass each. (The misses collected, checked once.)
 import { describe, expect, test } from 'vitest';
 import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Points, Vector3, type Material, type Sphere } from 'three';
-import type { Kit } from './engine.ts';
+import type { Kit } from './types.ts';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { swimBox } from './boids.ts';
 import { FEEDERS, FEEDER_REACH, PREDATORS } from './feeding.ts';

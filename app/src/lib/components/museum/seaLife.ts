@@ -5,7 +5,7 @@
 // the reef tank's water, the rest lie still on the sand. The water and the glass are the aquarium's (aquarium.ts WATER_*);
 // static, batched; the drifters ask for frames only while on screen (at the ambient rate).
 import { AdditiveBlending, BoxGeometry, Color, DoubleSide, Group, Matrix4, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Sphere, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
-import type { Exhibit, Kit } from './engine.ts';
+import type { Exhibit, Kit } from './types.ts';
 import type { Rect } from './plan.ts';
 import { WATER_FRAG, WATER_VERT, tankLight } from './aquarium.ts';
 import { lookAt } from './look.ts';
