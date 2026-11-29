@@ -45,7 +45,7 @@ agents, the record's `detail` / `warnings`. `js.error` messages scrubbed (120 ch
   `ws.close`. `cron.places`: a pull's change or refusal. `cf.usage`: Jobs' usage read failing or well again.
 - **The money** (counts only): `fin.import` (a run's added / changed / stale / dup / bad), `fin.pair` (a code minted
   or redeemed; the minute's first `busy`), `req` `forbidden` `why: 'fin'` (a guest at the gate).
-- **Nightly jobs** (`nightly.ts`): ledger check, the money check (`fin.check`, an error on a drift; `finDrift`), link
+- **Nightly jobs** (`nightly.ts`): ledger check, the money check (`fin.check`: each slot against its last fin_log row and the log's SHA-256 digest, its head's 8 hex; an error on a drift; `finDrift` the drifted slots), link
   sweep, prunes; one `cron.nightly`; `/health/log` `nightlyH`.
 - **Caps** (UTC day, `LOG_CAPS`, 8,000 total): over one, dropped, `log.cap` once. Retention: `relay/src/log.ts` header.
 

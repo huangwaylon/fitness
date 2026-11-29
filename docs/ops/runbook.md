@@ -78,7 +78,7 @@ PITR keeps 30 days.
   [--test]`; check `verify-dump [date]`; read: `gh release download dumps -R huangwaylon/fitness-archive -p <name>`,
   then `record.ts load` or `age -d -i ~/.config/island-fund/archive-age.key <name> | gunzip`.
 
-**Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then `fincheck` (the money's count and balance, [finance](../finance.md#the-nightly-check)); re-check
+**Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then `fincheck` (the money's slots against its log, and the log's digest; [finance](../finance.md#the-nightly-check)); re-check
 each trip's 共有リンク (a restore revives links turned off since). **A bot:** from its decrypted file (`rm` it after),
 its README's "Operations".
 
@@ -87,7 +87,7 @@ its README's "Operations".
 from `relay/` run `npx wrangler dev --local --persist-to /tmp/restore-drill/state --port 8790 --ip 127.0.0.1
 --env-file /tmp/restore-drill/keys`; with `env -u KEY_A -u KEY_B -u KEY_C RELAY_ORIGIN=http://127.0.0.1:8790
 KEYS_FILE=/tmp/restore-drill/keys` `load` it, then compare `counts` (`events` ~1 % fewer), `wallet`, `shopcheck`,
-`decorcheck` and `fincheck` (count and balance) with live. Bots: `wrangler dev --local --var MODE:off` in `its/worker/` (8799) and `gym/` (8798) with
+`decorcheck` and `fincheck` (slots and digest) with live. Bots: `wrangler dev --local --var MODE:off` in `its/worker/` (8799) and `gym/` (8798) with
 `KEY_A`, `ITS_RUNNER_TOKEN`, `GYM_TOKEN`; restore, read back equal. Then stop all, `rm -rf /tmp/restore-drill`.
 
 **The secrets bundle:** `~/.config/island-fund/secrets-bundle.age` (600) holds every Worker and Actions secret this Mac

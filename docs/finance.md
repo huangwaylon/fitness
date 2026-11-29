@@ -31,9 +31,10 @@ Three event types, a slot per id, the latest op kept as any slot:
 - **`imp`:** the import's mark, set only by the relay's `fin_import`; a phone's op carrying it is `bad_request`, a
   phone's edit of an imported entry keeps it. Texts are cleaned (`finClean`) then checked (`finValid`, called from
   `contract/shopCheck.ts validEvent`, the relay's whole check) as any op.
-- **`fin_log`:** append-only `(seq, at, who, type, id, before, after)`, a row per op kept (`who` the sender or `imp`),
-  in the op's transaction; never pruned; in the nightly encrypted dump and `record.ts dump` / `load` (by `seq`,
-  idempotent). Index `fin_log_id`; none added on `events`.
+- **`fin_log`:** append-only `(seq, at, who, type, id, before, after, g)`, a row per op that changes its slot (`who`
+  the sender or `imp`); `g` a desk group's first event id or an import's / sync's run (`fin_import {run}`), else null.
+  Never changed (`FIN_LOG_TOUCH`). Dumped; `load` by `seq` (a clash skipped: `fin_clash`). Indexes `fin_log_id`,
+  partial `fin_log_g`.
 
 ## Members only
 The guest (`KEY_C`) never reads, writes or hears of the money, at two layers:
@@ -171,21 +172,26 @@ On `/api` (members; the guest `forbidden`):
 |---|---|---|
 | `event` / `events` | `fin_e` · `fin_t` · `fin_c` ops | as any op |
 | `snapshot` | `kinds: 'fin'`, `since?`, `page?`, `after?` | `{ok, me, now, rev, rows: {metrics: [], events}, next?}`: the money's rows only |
-| `finlog` | `id?`, `type?`, `after?` (a `seq`), `desc?`, `limit?` (≤ 500, 100) | `{ok, rows: [[seq, at, who, type, id, before, after]], next?}` |
+| `finlog` | `id?`, `type?`, `who?` (`'A'`·`'B'`·`'imp'`), `g?`, `after?` (a `seq`), `desc?`, `limit?` (≤ 100, 100) | `{ok, rows: [[seq, at, who, type, id, before, after, g]], next?}` |
 | `paircode` | | `{ok, code: 'ABCD-EFGH', exp}`; `busy` with 3 live |
 | `pairredeem` | `code` (no key) | `{ok, me, key}`, or `forbidden` `code` (wrong, used, expired), `busy` |
 | `/admin` `fin_import` | `rows`, `dry?`, `sync?` ([Import](#import), [sync](#sync-from-the-sheet)) | counts |
 
-A full money snapshot reads by `events_type_person`, a poll by `events_at`. **Pairing:** 8 letters of 32 (no 0 O 1 I),
+A full money snapshot reads by `events_type_person`, a poll by `events_at`. **`finlog`** (`finance.ts history`): by
+`seq` past `after`, `g` the 8th element; read on while `next`. `id` always served; else `budget` past the read budget;
+30 a minute a key. `who` / `type` (no index) look through 2,000 `seq`s a request: a page may be short, with `next`.
+**Pairing:** 8 letters of 32 (no 0 O 1 I),
 5 minutes, once, bound to its member, ≤ 3 live each; kept only as a SHA-256 keyed with the members' keys (`fin_pair`,
 never dumped). Redeems: 5 a minute per address in the Worker (`storeRoute.ts pairLimiter`, every redeem ≤ 512 bytes,
 key or none), then 30 code-shaped tries a minute in all in the record (a redeem with a key or over 512 bytes is
 `bad_request` first, so no key-holder can make pairing `busy`); each layer logs its minute's first refusal.
 
 ## The nightly check
-`fincheck`, a job of the 03:00 run (`relay/src/nightly.ts`): the live entries' count and `finNet` from the slots
-against fin_log's replay (each entry's last `after`). A drift logs `fin.check` as an error and sets `/health/log`'s
-`finDrift`, which opens the `alert` issue (health.yml). By hand: `record.ts fincheck` (the balance on the terminal).
+`fincheck` (03:00, `relay/src/nightly.ts`), two reads: every `fin_*` slot exactly its last fin_log `after` (keys in any
+order), and a SHA-256 of fin_log in `seq` order (each row's JSON + `\n`) up to the last check's stored head (meta
+`fin_digest`): a past row changed, deleted or rolled back drifts, an append doesn't; then the new head, its 8 hex in
+`fin.check` and the dump's `finHead`. A drift logs `fin.check` as an error (counts only) and sets `/health/log`'s
+`finDrift` (slots drifted): the `alert` issue (health.yml); their names only in `record.ts fincheck`.
 
 ## Import
 `node scripts/record.ts fin-import [dry] <file.json>` (from `relay/`, the admin's keys): a JSON array of `{type, data}`,
@@ -231,8 +237,9 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
   `stale` (run again); an equal row is a duplicate. Entries keep `imp: 1`; each write is a fin_log row.
 
 ## Budgets
-- **Rows:** steady use ~30 written a day; a 3,000-row import ~30k of the account's 100k. `finlog` reads a page; the
-  nightly check reads the money's rows twice.
+- **Rows:** steady use ~30 written a day; a 3,000-row import ~33k of the account's 100k (`fin_log_g` a row each).
+  `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000: no index, a row per op each); the nightly check
+  reads them twice.
 - **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 147 KB gz (the bare root layout is ~116), CSS
   ≤ 21, a fresh container ≤ 300 KB; the island's first load carries none of お金 (`contract/finance.ts` and
   `contract/logRelay.ts` stay off it: `deps.test.ts`). CI's Node 24 zlib gzips ~0.4 % larger than a Mac's Homebrew
@@ -245,6 +252,8 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
 - UI logic: `components/finance/view.test.ts`, `source.test.ts`, `standalone.svelte.test.ts`; `desk/*.test.ts`
   (filters, batches and inverses, CSV / XLSX, the store); `service-worker/money.test.ts`.
 - Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, sync upsert),
+  `relay/test/finlog.test.ts` (one row per write path, `g`, paging, the guest, the read guards on a 50k log, drifts,
+  clashes), `metrics-kept.test.ts` (FIN_LOG_TOUCH),
   `relay/test/finSync.test.ts` (synthetic rows only: the old app's cases, mapping, plan, parity, mocked Google),
   `relay/scripts/smoke.ts` (a member's entry and snapshot on the test relay).
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts` (/money, pairing), `money-sw.spec.ts` (its worker
