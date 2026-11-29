@@ -244,3 +244,17 @@ test('the record out of reach: 未送信 with 再送 (the same change, taken onc
   await expect(page.locator('[data-desk-undo]')).toBeEnabled(); // (only the taken change to undo)
   await expect(page.locator('[data-desk-badge]')).not.toContainText('未送信');
 });
+
+test('a row picked by its box shows ticked, as highlighted; picked again, both go; a shift-click ticks the range', async ({ page, context }) => {
+  await openDesk(page, context);
+  const box = (r: number) => table(page).locator(`[data-r="${r}"] [data-desk-check]`);
+  await box(0).click();
+  await expect(box(0)).toBeChecked();
+  await expect(table(page).locator('[data-r="0"]')).toHaveAttribute('aria-selected', 'true');
+  await box(3).click({ modifiers: ['Shift'] });
+  for (const r of [0, 1, 2, 3]) await expect(box(r), `row ${r}`).toBeChecked();
+  await expect(page.locator('[data-desk-bulk]')).toHaveAttribute('data-desk-bulk', '4');
+  await box(0).click();
+  await expect(box(0)).not.toBeChecked();
+  await expect(table(page).locator('[data-r="0"]')).toHaveAttribute('aria-selected', 'false');
+});

@@ -220,7 +220,7 @@
           class:sel={selected.has(e.id)} class:editing={editing?.id === e.id} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
           <div class="td" role="gridcell">
             <input type="checkbox" aria-label="{e.d} {e.desc || '（メモなし）'}を選択" checked={selected.has(e.id)}
-              onclick={(ev) => (ev.preventDefault(), toggle(r, ev.shiftKey))} data-desk-check />
+              onclick={(ev) => toggle(r, ev.shiftKey)} data-desk-check />
           </div>
           {#each COLS as col, c (col)}
             {@const on = editing?.id === e.id && editing.col === col}
