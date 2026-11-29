@@ -2,9 +2,10 @@
 // total the same; past midnight the next day's; null the plan's own; the sunset; hike mode's instants.
 import { describe, expect, it } from 'vitest';
 import { trailOf } from './trails.ts';
-import { fmtHm, inputHm, scheduleOf, shiftPlan, toMin, userEnd } from './start.ts';
+import { fmtHm, inputHm, scheduleOf, shiftPlan, toMin, trailZone, userEnd } from './start.ts';
 import { span } from './strings.ts';
 import type { Plan } from './types.ts';
+import { instantIn } from '#lib/time/zone.ts';
 
 const kinpu = trailOf('kinpu-odarumi')!.plan!, ono = trailOf('ono-yama')!.plan!;
 const times = (p: { stops: { time: string; depart?: string }[] }) => p.stops.map((s) => (s.depart ? `${s.time}-${s.depart}` : s.time));
@@ -70,14 +71,27 @@ describe('the clock’s strings', () => {
 describe('scheduleOf (hike mode)', () => {
   it('a plan: its day’s start and finish as moved, its sunset (Tokyo)', () => {
     const t = trailOf('ono-yama')!;
-    expect(scheduleOf(t, null)).toEqual({ start: Date.parse('2026-11-23T10:00+09:00'), end: Date.parse('2026-11-23T15:38+09:00'), sunset: Date.parse('2026-11-23T16:33+09:00') });
-    expect(scheduleOf(t, '11:30')).toMatchObject({ start: Date.parse('2026-11-23T11:30+09:00'), end: Date.parse('2026-11-23T17:08+09:00') });
+    expect(scheduleOf(t, null, instantIn)).toEqual({ start: Date.parse('2026-11-23T10:00+09:00'), end: Date.parse('2026-11-23T15:38+09:00'), sunset: Date.parse('2026-11-23T16:33+09:00'), tz: 'Asia/Tokyo' });
+    expect(scheduleOf(t, '11:30', instantIn)).toMatchObject({ start: Date.parse('2026-11-23T11:30+09:00'), end: Date.parse('2026-11-23T17:08+09:00') });
   });
   it('a registered hike: only with its day and a start; its finish from its time', () => {
     const user = { id: 'h1', status: 'planned', src: 'manual', who: 'A', track: false } as const;
-    expect(scheduleOf({ time: '3 h 40 min', user }, '8:00')).toBeNull();
-    expect(scheduleOf({ time: '3 h 40 min', user: { ...user, date: '2026-12-01' } }, null)).toBeNull();
-    expect(scheduleOf({ time: '3 h 40 min', user: { ...user, date: '2026-12-01' } }, '8:00')).toEqual({ start: Date.parse('2026-12-01T08:00+09:00'), end: Date.parse('2026-12-01T11:40+09:00'), sunset: null });
-    expect(scheduleOf({ time: '', user: { ...user, date: '2026-12-01' } }, '8:00')).toMatchObject({ end: null });
+    const jp = { tiles: 'jp', center: { lat: 35.68, lon: 139.77 } } as const;
+    expect(scheduleOf({ ...jp, time: '3 h 40 min', user }, '8:00', instantIn)).toBeNull();
+    expect(scheduleOf({ ...jp, time: '3 h 40 min', user: { ...user, date: '2026-12-01' } }, null, instantIn)).toBeNull();
+    expect(scheduleOf({ ...jp, time: '3 h 40 min', user: { ...user, date: '2026-12-01' } }, '8:00', instantIn)).toEqual({ start: Date.parse('2026-12-01T08:00+09:00'), end: Date.parse('2026-12-01T11:40+09:00'), sunset: null, tz: 'Asia/Tokyo' });
+    expect(scheduleOf({ ...jp, time: '', user: { ...user, date: '2026-12-01' } }, '8:00', instantIn)).toMatchObject({ end: null });
+  });
+  it('abroad: on the trail’s own clock (a Washington hike’s 8:00 is Seattle’s, summer and winter); Japan and unknown places Tokyo’s', () => {
+    const user = { id: 'h1', status: 'planned', src: 'gpx', who: 'A', track: true, date: '2026-07-04' } as const;
+    const wa = trailOf('lake-22')!;
+    expect(scheduleOf({ tiles: wa.tiles, center: wa.center, time: '4 h', user }, '8:00', instantIn)).toEqual({ start: Date.parse('2026-07-04T08:00-07:00'), end: Date.parse('2026-07-04T12:00-07:00'), sunset: null, tz: 'America/Los_Angeles' });
+    expect(scheduleOf({ tiles: 'us', center: wa.center, time: '4 h', user: { ...user, date: '2026-12-05' } }, '8:00', instantIn)).toMatchObject({ start: Date.parse('2026-12-05T08:00-08:00') });
+    expect(trailZone({ tiles: 'us', center: { lat: 39.74, lon: -105 } })).toBe('America/Denver');
+    expect(trailZone({ tiles: 'us', center: { lat: 36.06, lon: -112.14 } })).toBe('America/Phoenix');
+    expect(trailZone({ tiles: 'us', center: { lat: 44.27, lon: -71.3 } })).toBe('America/New_York');
+    expect(trailZone({ tiles: 'us', center: { lat: 19.4, lon: -155.3 } })).toBe('Pacific/Honolulu');
+    expect(trailZone({ tiles: 'us', center: { lat: 46.5, lon: 8 } })).toBe('Asia/Tokyo'); // the Alps: unknown, Tokyo's
+    expect(trailZone({ tiles: 'jp', center: { lat: 35.37, lon: 138.73 } })).toBe('Asia/Tokyo');
   });
 });

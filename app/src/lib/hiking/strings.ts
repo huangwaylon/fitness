@@ -28,6 +28,7 @@ export const S = {
   filterBar: { ja: 'コースの絞り込みと並べ替え', en: 'Filter and sort trails' },
   elevation: { ja: '標高グラフ', en: 'Elevation' },
   scrub: { ja: 'ドラッグでコース上の標高を確認', en: 'Drag to inspect elevation along the trail' },
+  scrubNone: { ja: '未選択', en: 'None selected' },
   secOverview: { ja: '概要', en: 'Overview' },
   secHike: { ja: 'コース紹介', en: 'The hike' },
   secTips: { ja: 'ヒント・注意点', en: 'Tips & need-to-know' },

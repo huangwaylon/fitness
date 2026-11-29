@@ -15,7 +15,8 @@ export function rowMin(t: string | undefined): number | null {
 }
 
 export type Phase =
-  /** before the first day: whole days to go (1: tomorrow) */
+  /** before the first day: whole days to go at home (1: tomorrow; 0: today, at home, before the trip's own first day
+   *  has come where it is: a trip west of Tokyo, its flight out today) */
   | { k: 'soon'; days: number }
   /** on day `day` of the trip (1-based) */
   | { k: 'now'; day: number }
@@ -25,14 +26,16 @@ type Clock = Pick<Trip, 'start' | 'end' | 'tz' | 'days'>;
 
 /** Where the trip stands: on its own calendar, or on a row that is now outside it (the eve's flight out, the flight
  *  home past midnight: the trip is on while they are). The days to go are counted at home (the app's day, Tokyo's:
- *  結婚式's too), where the travellers are till they leave, so 「あと 91日」 doesn't turn at 20:00 on Auckland's midnight. */
+ *  結婚式's too), where the travellers are till they leave, so 「あと 91日」 doesn't turn at 20:00 on Auckland's midnight,
+ *  and a trip west of Tokyo (Seattle's Jul 2 is Tokyo's Jul 2 till 16:00 there) reads 今日 on Tokyo's start day, not
+ *  明日 (once clamped to 1: a day off). */
 export function phaseOf(trip: Clock, now: number): Phase {
   const today = wallIn(trip.tz, now).date;
   const to = daysBetween(today, trip.start);
   if (to <= 0 && daysBetween(today, trip.end) >= 0) return { k: 'now', day: 1 - to };
   const row = rowNow(trip, now);
   if (row && !row.next) return { k: 'now', day: row.day };
-  return to > 0 ? { k: 'soon', days: Math.max(1, daysBetween(localDateAt(now), trip.start)) } : { k: 'past' };
+  return to > 0 ? { k: 'soon', days: Math.max(0, daysBetween(localDateAt(now), trip.start)) } : { k: 'past' };
 }
 
 /** A trip that's over is read-only (the user, 2026-11-07: "they are finished"): its packing list the seed, frozen (no

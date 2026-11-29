@@ -15,7 +15,8 @@ each with an optional note, due date and reminder. Everyone edits everything, th
 ## The sheet
 `TodoSheet.svelte`: a shared Tick per item; tapping the text opens 編集 · 上へ · 下へ · 削除 (buttons, not drag; 削除 with
 取り消す). A note's first 3 lines show under it. While adding, 今日 · 明日 · 日付… date the next adds; 編集
-(`DueFields.svelte`) sets text, メモ, 期限 and 通知. Today in leaf text, overdue in coral. 「完了した項目を削除」 (one
+(`DueFields.svelte`) sets text, メモ, 期限 and 通知; 保存 on an item the other phone deleted meanwhile says so on the
+snackbar, its 新しく追加 keeping the edit as a new item. Today in leaf text, overdue in coral. 「完了した項目を削除」 (one
 取り消す). 「この端末に通知」 subscribes this phone (one subscription also serves 保養所). `todoSheet.show({item})` flashes an
 item (`?open=todo&item=…`).
 

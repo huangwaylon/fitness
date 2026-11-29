@@ -86,4 +86,10 @@ describe('note, due, rem and to carried forward', () => {
     expect(todo.add('なし')).toBeTruthy();
     expect(fake.sent.at(-1)).not.toHaveProperty('due');
   });
+  it('an edit kept as a new item (the partner removed the one edited): its note, due, reminder and recipients, last', () => {
+    const id = todo.add(' 牛乳2本 ', { due: '2026-11-20T15:00', rem: 'b10', to: ['A', 'B'] }, ' 低脂肪 ');
+    expect(id).toBeTruthy();
+    expect(fake.sent.at(-1)).toMatchObject({ id, text: '牛乳2本', note: '低脂肪', done: 0, due: '2026-11-20T15:00', rem: 'b10', to: ['A', 'B'] });
+    expect(items().at(-1)).toMatchObject({ id, text: '牛乳2本', note: '低脂肪' });
+  });
 });

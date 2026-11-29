@@ -11,6 +11,8 @@
   "todo.down": "Move down",
   "todo.delete": "Delete",
   "todo.removed": "Deleted “{name}”",
+  "todo.goneWhileEditing": "“{name}” was deleted on another phone",
+  "todo.keepAsNew": "Add as new",
   "todo.clearDone": "Delete done items ({n})",
   "todo.cleared": "Deleted {n} done items",
   "todo.today": "Today",

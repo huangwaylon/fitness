@@ -39,6 +39,12 @@ describe('where a trip stands', () => {
     // the eve: Tokyo's Feb 10 is a day before Auckland's Feb 11 start, Auckland's Feb 10 already past 20:00 Tokyo
     expect(phaseOf(nz, jst('2027-02-10T12:00'))).toEqual({ k: 'soon', days: 1 });
   });
+  it('a trip west of Tokyo: its start day at home is today (0), though the trip’s own calendar is a day behind', () => {
+    // Seattle's Jul 2 starts at 16:00 Tokyo time; Tokyo's Jul 2 morning is still Jul 1 there
+    expect(phaseOf(seattle, jst('2026-07-01T10:00'))).toEqual({ k: 'soon', days: 1 });
+    expect(phaseOf(seattle, jst('2026-07-02T10:00'))).toEqual({ k: 'soon', days: 0 });
+    expect(phaseOf(seattle, jst('2026-07-02T16:00'))).toEqual({ k: 'now', day: 1 });
+  });
   it('on while a row outside the calendar is: the eve’s flight out, the flight home past midnight', () => {
     // NZ 98 leaves Narita at 18:30 Tokyo time on Feb 10 (22:30 in Auckland, the trip's day still a day off)
     expect(phaseOf(nz, jst('2027-02-10T18:40'))).toEqual({ k: 'now', day: 1 });

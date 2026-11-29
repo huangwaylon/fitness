@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { foodOp } from '#lib/contract/food.ts';
-import { janItem, loadFoodDb, NewerFoodData } from './load.ts';
+import { janItem, loadFoodDb, NewerFoodData, PARSER_RESTART_MS } from './load.ts';
+import { quietSink } from '#lib/quiet.ts';
 import { janShard, janShips } from './jan.ts';
 import { kalShard, kalShards } from './kal.ts';
 import { addDataset, countOf, credits, decodeItems, emptyDb, findFoods, FOOD_SCHEMA, toColumns, itemById, nearFoods, searchFoods, shopIn, shopsFor, SLICE, verifyOf, fromFile, type FoodDb } from './db.ts';
@@ -773,6 +774,70 @@ describe('a dataset that fails to load', () => {
       expect(times.map(([s]) => s)).toEqual(['core', 'off']);
       expect(times.every(([, ms]) => ms >= 0)).toBe(true);
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+// (last in the file: the session's one restart is spent here)
+describe('a parsing worker that crashes', () => {
+  it('its parse fails (logged), the retry parsed here; started again once after PARSER_RESTART_MS; a second crash: here for the session', async () => {
+    const workers: { onerror: () => void; posted: number }[] = [];
+    class FakeWorker {
+      onmessage = (_e: { data: unknown }) => {};
+      onerror = () => {};
+      onmessageerror = () => {};
+      posted = 0;
+      constructor() {
+        workers.push(this);
+      }
+      postMessage() {
+        this.posted++;
+      }
+      terminate() {}
+    }
+    const tags: string[] = [];
+    quietSink((tag) => tags.push(tag), () => {});
+    const restarts: (() => void)[] = [];
+    const real = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => (ms === PARSER_RESTART_MS ? (restarts.push(fn), 0) : real(fn, ms))) as typeof setTimeout);
+    let here = 0;
+    vi.stubGlobal('Worker', FakeWorker);
+    vi.stubGlobal('location', { href: 'https://x.test/' });
+    vi.stubGlobal('fetch', async (href: string) => {
+      if (href.includes('kalori')) here++;
+      return new Response(href.includes('index.json') ? JSON.stringify({ version: 'v0', files: {}, datasets: [{ file: 'kalori.json', source: 'kalori', badge: '店', secondary: true, lazy: true }] }) : 'null');
+    });
+    const go: (() => void)[] = [];
+    try {
+      const db = await loadFoodDb((n) => new Promise<void>((r) => (go[n] = r)));
+      void db.wantMore();
+      await vi.waitFor(() => expect(workers[0]?.posted).toBe(1));
+      workers[0].onerror();
+      await vi.waitFor(() => expect(go[0]).toBeDefined());
+      expect(tags).toEqual(expect.arrayContaining(['food.parser', 'food.load']));
+      expect(restarts).toHaveLength(1);
+      // the retry before the restart: parsed here
+      go[0]();
+      await vi.waitFor(() => expect(go[1]).toBeDefined());
+      expect([here, workers.length]).toEqual([1, 1]);
+      // the restart: the next retry in a new worker
+      restarts[0]();
+      go[1]();
+      await vi.waitFor(() => expect(workers[1]?.posted).toBe(1));
+      expect(here).toBe(1);
+      // a second crash: here for good, never started again
+      workers[1].onerror();
+      await vi.waitFor(() => expect(go[2]).toBeDefined());
+      expect(tags).toContain('food.parserOff');
+      expect(restarts).toHaveLength(1);
+      go[2]();
+      await vi.waitFor(() => expect(go[3]).toBeDefined());
+      expect([here, workers.length]).toEqual([2, 2]);
+      db.close();
+    } finally {
+      spy.mockRestore();
+      quietSink(() => {}, () => {});
       vi.unstubAllGlobals();
     }
   });

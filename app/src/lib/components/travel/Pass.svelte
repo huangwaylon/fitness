@@ -32,8 +32,8 @@
     </span>
   </span>
   <span class="stub" aria-hidden="true">
-    {#if phase.k === 'soon' && phase.days === 1}
-      <b class="tmr" data-days="1">{t('travel.tomorrow')}</b>
+    {#if phase.k === 'soon' && phase.days <= 1}
+      <b class="tmr" data-days={phase.days}>{t(phase.days ? 'travel.tomorrow' : 'travel.today')}</b>
     {:else if phase.k === 'soon'}
       <small>{t('travel.soonPre')}</small><b class="num" data-days={phase.days}>{phase.days}</b><small>{t('travel.soonPost')}</small>
     {:else if phase.k === 'now'}

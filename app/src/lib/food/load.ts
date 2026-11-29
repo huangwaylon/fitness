@@ -52,6 +52,10 @@ function intern(items: Dataset['items'], into: Dataset['items'], pool: Map<strin
   }
 }
 let nextId = 0;
+/** A crashed worker is started again once, this long after (the parses meanwhile here); a second crash: here for the
+ *  session. */
+export const PARSER_RESTART_MS = 2000;
+let crashes = 0;
 
 function startParser(): Worker | null {
   if (parser !== undefined || typeof Worker === 'undefined') return parser ?? null;
@@ -74,12 +78,16 @@ function startParser(): Worker | null {
       parser = undefined;
     }
   };
-  // (a worker that can't start or run: what it was parsing fails, to be fetched again at its next chance, here)
+  // (a worker that can't start or run: what it was parsing fails, to be fetched again at its next chance, here till
+  // the worker is started again: once, after PARSER_RESTART_MS; logged `swallow:food.parser`, `food.parserOff` the
+  // second, for good)
   parser.onerror = parser.onmessageerror = () => {
     parser?.terminate();
     parser = null;
     for (const p of parsing.values()) p.no(new Error('food parser failed'));
     parsing.clear();
+    swallowed(++crashes > 1 ? 'food.parserOff' : 'food.parser');
+    if (crashes === 1) setTimeout(() => void (parser === null && (parser = undefined)), PARSER_RESTART_MS);
   };
   return parser;
 }

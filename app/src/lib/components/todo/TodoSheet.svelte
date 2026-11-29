@@ -36,6 +36,7 @@
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
+  import { toasts } from '#lib/ui-state/toast.svelte.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -147,8 +148,14 @@
   function submit(e: SubmitEvent) {
     e.preventDefault();
     if (!can || !form.id) return;
-    todo.edit(form.id, form.text, form.note, { due: form.due, rem: form.rem, to: form.to });
+    const { id, text, note } = form, due = { due: form.due, rem: form.rem, to: [...form.to] };
     form.open = false;
+    // the other phone removed it meanwhile: said on the one snackbar, its action keeps the edit as a new item
+    if (!items.some((i) => i.id === id)) {
+      toasts.show(t('todo.goneWhileEditing', { name: clip(text.trim()) }), UNDO_MS, { action: { label: t('todo.keepAsNew'), run: () => void todo.add(text, due, note) } });
+      return;
+    }
+    todo.edit(id, text, note, due);
   }
 
   // ---- an item's actions

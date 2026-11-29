@@ -148,6 +148,28 @@ test('上へ moves from where the item is now: the partner removed one above it 
   await expect(texts(a)).toHaveText(['パン', '卵', 'りんご']);
 });
 
+test('保存 after the partner removed the item being edited: said on the snackbar, 新しく追加 keeps the edit as a new item', async ({ browser }, info) => {
+  const how = howOf(info.project.name);
+  const island = newIsland();
+  seed(island, 'A', ['牛乳', '卵'], [], { 卵: { due: '2026-11-30' } });
+  const a = await phone(browser, island, 'A', how);
+  await act(a, how, '卵', 'edit');
+  await top(a).locator('[data-todo-form-field]').fill('卵 10個');
+  await top(a).locator('[data-todo-form-note]').fill('赤玉');
+  // the partner's removal, arriving with the form open
+  expect(island.event('B', 'todo', { id: 'dseed001', at: island.now() + 10, rm: true })).toMatchObject({ ok: true });
+  await expect(texts(a)).toHaveText(['牛乳']);
+  await top(a).locator('[data-todo-save]')[how]();
+  // the one snackbar: what happened, and its action
+  const snack = a.getByRole('status').filter({ has: a.locator('[data-toast-act]') });
+  await expect(snack).toContainText('ほかの端末で「卵 10個」が削除されました');
+  await expect(snack.locator('[data-toast-act]')).toHaveText('新しく追加');
+  await snack.locator('[data-toast-act]')[how]();
+  await expect(texts(a)).toHaveText(['牛乳', '卵 10個']);
+  await expect(item(a, '卵 10個').locator('[data-todo-note]')).toHaveText('赤玉');
+  await expect(item(a, '卵 10個').locator('[data-todo-due]')).toBeVisible();
+});
+
 test('the guest adds, ticks and edits as a member does; a migrated list reads as its title over its first lines', async ({ browser }, info) => {
   const how = howOf(info.project.name);
   const island = newIsland();

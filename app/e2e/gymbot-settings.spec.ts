@@ -10,7 +10,7 @@ import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
-import { fakeGym, routeGym } from './gymbot.ts';
+import { CONFIG, fakeGym, routeGym } from './gymbot.ts';
 import { at } from '../src/lib/gym/contract.ts';
 
 /** `ahead`: the bot's clock that many days on (its rows reach next month). */
@@ -558,6 +558,34 @@ test('今すぐ確認 after a LINE 🔎: the cooldown counted from the Worker’
   await expect(sheet.locator('[data-gym-result]')).toHaveText(/⏱️ 45秒ほど待ってから、もう一度お試しください。/);
   await menuRows(page, sheet);
   await expect(page.locator('dialog[open] [data-action="check"]')).toHaveText(/^今すぐ確認（あと4[3-5]秒）$/);
+});
+
+test('今すぐ確認 over a settings read begun before it: the older read, arriving last, doesn’t take back its slot or cooldown (read again instead)', async ({ page, context }) => {
+  const { gym, sheet, calls } = await phone(page, context);
+  await expect(sheet.locator('[data-gym-config]')).toBeVisible();
+  // the next settings read answered with the config as it was when asked, held until released
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let asked = () => {};
+  const askedP = new Promise<void>((r) => (asked = r));
+  await page.route(CONFIG, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const before = JSON.stringify(gym.config());
+    asked();
+    await held;
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: before });
+  }, { times: 1 });
+  await page.evaluate(() => dispatchEvent(new Event('online'))); // a read now (poll.svelte.ts)
+  await askedP;
+  await menuRows(page, sheet);
+  await page.locator('dialog[open] [data-action="check"]').click();
+  const open = sheet.locator('[data-gym-open] [data-gym-open-slot]');
+  await expect(open).toHaveCount(1);
+  const n = calls.config;
+  release();
+  await expect.poll(() => calls.config).toBe(n + 1); // the old read let go, read again
+  await expect(open).toHaveCount(1);
+  await expect(sheet.locator('[data-gym-result] [data-gym-wait]')).toHaveText(/^· 次はあと(60|5\d)秒$/);
 });
 
 test('screenshots (GYM_UI_SHOTS)', async ({ page, context }) => {

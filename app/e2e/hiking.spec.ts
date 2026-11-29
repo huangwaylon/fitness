@@ -154,6 +154,33 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
+test('the chart from the keyboard and VoiceOver: a slider; ← → step along, its value the readout’s words; End, Home; Esc lets go', async ({ page }) => {
+  await openTrails(page);
+  await sheet(page).locator('[data-trail="lake-22"]').click();
+  const view = sheet(page).locator('[data-trail-view="lake-22"]');
+  const elev = view.locator('[data-elev]');
+  const slider = view.getByRole('slider', { name: 'ドラッグでコース上の標高を確認' });
+  await expect(slider).toHaveAttribute('aria-valuetext', '未選択');
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(elev.locator('[data-scrub-tip]')).toBeVisible();
+  await expect(slider).toHaveAttribute('aria-valuetext', /^\d[\d,]* m · \d+(\.\d+)? km$/);
+  const one = Number(await elev.getAttribute('data-held'));
+  expect(Math.abs(one - TRACK.len / 50)).toBeLessThan(TRACK.len * 0.01);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => Number(await elev.getAttribute('data-held'))).toBeGreaterThan(one * 1.5);
+  await expect(view.locator('[data-scrub-dot]')).toHaveCount(1);
+  await page.keyboard.press('End');
+  await expect(slider).toHaveAttribute('aria-valuenow', String(Math.round(Number(await slider.getAttribute('aria-valuemax')))));
+  await page.keyboard.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuenow', '0');
+  // Esc lets the scrub go (the sheet stays as it was)
+  await page.keyboard.press('Escape');
+  await expect(elev.locator('[data-scrub-tip]')).toHaveCount(0);
+  await expect(slider).toHaveAttribute('aria-valuetext', '未選択');
+  await expect(view).toBeVisible();
+});
+
 test("Kinpu's plan: the date, the timeline (a stay's badge, a leg's minutes), its private values locked; openTrail lands on the trail, ‹ the list", async ({ page }) => {
   await openTrails(page);
   await sheet(page).locator('.nav.close:visible').click();
@@ -988,6 +1015,27 @@ async function startPhone(browser: Browser, island: ReturnType<typeof newIsland>
   await context.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));
   await context.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
   await context.grantPermissions(['geolocation']);
+  // no fix till the test gives one (__geoGo: the watches asked so far, and every later one, reach the browser's, its
+  // override set by then): before it, Chrome on a Mac asks the machine's own location, and a Chrome without macOS
+  // Location Services answers PERMISSION_DENIED, the hike's watch stopped as refused, before a late setGeolocation (a
+  // loaded run: every time in the drawn tier, never in the lighter logic one)
+  await context.addInitScript(() => {
+    const geo = navigator.geolocation, watch = geo.watchPosition.bind(geo), clear = geo.clearWatch.bind(geo);
+    const held = new Map<number, Parameters<Geolocation['watchPosition']>>(), real = new Map<number, number>();
+    let go = false, n = 0;
+    geo.watchPosition = (...a) => {
+      const id = ++n;
+      if (go) real.set(id, watch(...a));
+      else held.set(id, a);
+      return id;
+    };
+    geo.clearWatch = (id) => (held.delete(id), real.has(id) && clear(real.get(id)!), real.delete(id));
+    (window as unknown as { __geoGo(): void }).__geoGo = () => {
+      go = true;
+      for (const [id, a] of held) real.set(id, watch(...a));
+      held.clear();
+    };
+  });
   const page = await context.newPage();
   await page.goto('');
   await islandUp(page, { timeout: 20_000 });
@@ -1045,7 +1093,9 @@ test('the start time: Ōno’s moved on one phone shifts every stop, the stay an
   const arrive = a.view.locator('[data-hike-strip] dd').nth(3);
   await expect(arrive).toHaveText('17:08予定');
   await expect(a.view.locator('[data-hike-late]')).toHaveText('日の入り後に下山');
+  // (the phone's first fix: the override set, then the watch let through: see startPhone)
   await a.page.context().setGeolocation({ latitude: 35.0, longitude: 139.0, accuracy: 8 });
+  await a.page.evaluate(() => (window as unknown as { __geoGo(): void }).__geoGo());
   await expect(arrive).toHaveText(/^\d{1,2}:\d\dごろ$/);
   const moved = mins(await arrive.textContent());
   expect(moved).toBeGreaterThan(11 * 60 + 30);

@@ -11,6 +11,8 @@
   "todo.down": "下へ",
   "todo.delete": "削除",
   "todo.removed": "「{name}」を削除しました",
+  "todo.goneWhileEditing": "ほかの端末で「{name}」が削除されました",
+  "todo.keepAsNew": "新しく追加",
   "todo.clearDone": "完了した項目を削除（{n}件）",
   "todo.cleared": "完了した項目を{n}件削除しました",
   "todo.today": "今日",

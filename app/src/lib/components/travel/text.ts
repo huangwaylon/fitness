@@ -52,9 +52,9 @@ export function hrefOf(href: string, note: Record<string, string> | null): strin
   return /^https:\/\//.test(parts[0].s) ? parts[0].s : null;
 }
 
-/** Where a trip stands, in words (its boarding pass's label): 「あと97日」, 「明日」, 「2日目」, 「行ってきた」. */
+/** Where a trip stands, in words (its boarding pass's label): 「あと97日」, 「明日」, 「今日」, 「2日目」, 「行ってきた」. */
 export const phaseLabel = (p: Phase): string =>
-  p.k === 'now' ? t('travel.day', { n: p.day }) : p.k === 'past' ? t('travel.stamp') : p.days === 1 ? t('travel.tomorrow') : t('travel.soon', { n: p.days });
+  p.k === 'now' ? t('travel.day', { n: p.day }) : p.k === 'past' ? t('travel.stamp') : p.days === 0 ? t('travel.today') : p.days === 1 ? t('travel.tomorrow') : t('travel.soon', { n: p.days });
 
 
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;

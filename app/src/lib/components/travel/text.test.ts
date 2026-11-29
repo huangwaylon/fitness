@@ -55,6 +55,7 @@ describe('the guides’ text', () => {
   it('says where a trip stands (its boarding pass)', () => {
     expect(phaseLabel({ k: 'soon', days: 97 })).toBe('あと97日');
     expect(phaseLabel({ k: 'soon', days: 1 })).toBe('明日');
+    expect(phaseLabel({ k: 'soon', days: 0 })).toBe('今日');
     expect(phaseLabel({ k: 'now', day: 2 })).toBe('2日目');
     expect(phaseLabel({ k: 'past' })).toBe('行ってきた');
   });

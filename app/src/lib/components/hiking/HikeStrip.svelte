@@ -7,7 +7,8 @@
   import StatStrip from '../ui/StatStrip.svelte';
   import type { Live } from './map/live.svelte.ts';
   import type { Prepared } from '#lib/hiking/track.ts';
-  import type { Schedule } from '#lib/hiking/start.ts';
+  import { fmtHm, type Schedule } from '#lib/hiking/start.ts';
+  import { wallIn } from '#lib/time/zone.ts';
   import Icon from '../ui/Icon.svelte';
   import { S } from '#lib/hiking/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
@@ -21,7 +22,9 @@
   /** A distance on the strip: km (mi) to a tenth. */
   const dist = (m: number) => (units.current === 'mi' ? { value: (m / 1609.344).toFixed(1), unit: 'mi' } : { value: (m / 1000).toFixed(1), unit: 'km' });
   const height = (m: number) => (units.current === 'mi' ? { value: Math.round(m * 3.28084).toLocaleString('en-US'), unit: 'ft' } : { value: Math.round(m).toLocaleString('en-US'), unit: 'm' });
+  /** An instant on the trail's clock (its zone: lib/hiking/start.ts trailZone; without a schedule the phone's). */
   const clock = (t: number) => {
+    if (sched) return fmtHm(wallIn(sched.tz, t).min);
     const d = new Date(t);
     return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   };

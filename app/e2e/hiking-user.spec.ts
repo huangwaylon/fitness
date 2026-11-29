@@ -150,6 +150,45 @@ test('a YAMAP link: preview, 保存, 歩いた; 編集 to 行きたい moves it;
   await expect(mine(a)).toHaveCount(1);
 });
 
+test('a YAMAP import still on its way as its form closes: its late answer opens nothing (a saved link’s hike stays shut)', async ({ browser }, info) => {
+  const how = howOf(info.project.name);
+  const island = newIsland();
+  const a = await phone(browser, island, 'A', how);
+  await add(a, how, 'yamap');
+  await top(a).locator('[data-hike-url]').fill('https://yamap.com/activities/90000001');
+  await top(a).locator('[data-hike-load]')[how]();
+  await top(a).locator('[data-hike-save]')[how]();
+  await expect(view(a)).toBeVisible();
+  await view(a).locator('.nav.back')[how]();
+  await expect(view(a)).toHaveCount(0);
+  // the same link again, its answer held until the form is closed
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let asked = () => {};
+  const askedP = new Promise<void>((r) => (asked = r));
+  let answered = false;
+  await a.route(`${RELAY}/hiking`, async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    asked();
+    await held;
+    await r.fulfill({ status: 200, headers: CORS, json: { ok: true, meta: META, track: TRACK } }).catch(() => {}); // (let go by the page: nothing to answer)
+    answered = true;
+  });
+  await add(a, how, 'yamap');
+  await top(a).locator('[data-hike-url]').fill('https://yamap.com/activities/90000001');
+  await top(a).locator('[data-hike-load]')[how]();
+  await askedP;
+  await top(a).locator('.nav.close')[how]();
+  await top(a).locator('[data-discard-yes]')[how]();
+  await expect(a.locator('[data-hike-form]')).toHaveCount(0);
+  release();
+  await expect.poll(() => answered).toBe(true);
+  // (the page's next tasks: an answer that got through has been handled by then)
+  for (let i = 0; i < 3; i++) await a.evaluate(() => new Promise((r) => setTimeout(r)));
+  await expect(view(a)).toHaveCount(0);
+  await expect(list(a)).toBeVisible();
+});
+
 test('a GPX file: read on the phone, its chart, 保存; a broken file says so', async ({ browser }, info) => {
   const how = howOf(info.project.name);
   const island = newIsland();

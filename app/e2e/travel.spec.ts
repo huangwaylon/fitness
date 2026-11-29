@@ -87,6 +87,14 @@ test('the countdown counts at home: the same at 21:30 as at noon, one fewer afte
   }
 });
 
+test('a trip west of Tokyo on its start day at home: 今日, not 明日 (Seattle’s Jul 2 begins at 16:00 Tokyo time)', async ({ page }) => {
+  for (const [at, text] of [['2026-07-01T10:00', '明日'], ['2026-07-02T10:00', '今日']] as const) {
+    await gotoTrips(page, at);
+    await expect(sheet(page).locator('[data-trip="seattle"] [data-days]')).toHaveText(text);
+    await expect(sheet(page).locator('[data-trip="seattle"]')).toHaveAttribute('aria-label', new RegExp(`${text}$`));
+  }
+});
+
 test('単位は設定タブに: km | mi kept on this phone, none in the title bar', async ({ page }) => {
   await gotoTrips(page, '2026-11-04T12:00');
   await listTab(page, 'settings').click();

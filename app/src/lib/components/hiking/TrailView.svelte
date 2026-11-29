@@ -34,7 +34,7 @@
   import { scheduleOf, userEnd } from '#lib/hiking/start.ts';
   import { hikeToday } from '#lib/hiking/list.ts';
   import { minuteNow } from '#lib/time/clock.ts';
-  import { todayIn } from '#lib/time/zone.ts';
+  import { instantIn, todayIn } from '#lib/time/zone.ts';
   import TrailMap from './TrailMap.svelte';
   import SaveButton from '../offline/SaveButton.svelte';
   import { areas } from '#lib/offline/areas.svelte.ts';
@@ -110,7 +110,7 @@
   // its day's start and finish, the start as moved (hike_start: lib/hiking/start.ts): the arrival counted from a start
   // still ahead, the plan's finish before the first fix
   const startHm = $derived(hikes.start(trail.slug));
-  const sched = $derived(scheduleOf(trail, startHm));
+  const sched = $derived(scheduleOf(trail, startHm, instantIn));
   const live = new Live({ prep: () => prep, std: () => standardMin(trail), start: () => sched?.start ?? null, slug: () => trail.slug, name: () => pick(trail.name, L), locale: () => L });
   // OSM's other trails (a Japan guide trail's net file, lib/hiking/net.ts): drawn under the route, toggled by 参考ルート
   function loadRef() {

@@ -59,6 +59,10 @@ class Areas {
   private checked = false;
   /** A save past its tap, still checking whether it may start. */
   private starting = false;
+  /** The save running, settled once it has let go of its cache (削除 waits for it). */
+  private running: Promise<void> = Promise.resolve();
+  /** The area 削除 stopped mid-save: its save lists nothing more (remove() deletes it once the save has let go). */
+  private removing: string | null = null;
 
   private keep(): void {
     writeJson(localKV(), DEVICE.offlineAreas, this.list);
@@ -120,6 +124,8 @@ class Areas {
       this.starting = false;
     }
     this.abort = new AbortController();
+    let ended!: () => void;
+    this.running = new Promise<void>((r) => (ended = r));
     this.job = { id: plan.id, done: 0, total: plan.tiles.length, bytes: 0 };
     const entry = (m: Pick<Manifest, 'bytes' | 'done' | 'at' | 'tileVersion'>): Entry => ({ name, source: plan.source, bytes: m.bytes, at: m.at, done: m.done, tileVersion: m.tileVersion });
     this.list[plan.id] = entry({ bytes: this.list[plan.id]?.bytes ?? 0, done: false, at: Date.now(), tileVersion: this.list[plan.id]?.tileVersion ?? null });
@@ -137,13 +143,16 @@ class Areas {
     } catch (e) {
       // stopped or the TileJSON not had: what's stored stays, 一部のみ
       why = saveWhy(e, !!this.abort?.signal.aborted);
-      m = await quiet(readManifest(caches, plan.id), 'offline.manifest', null);
+      m = this.removing === plan.id ? null : await quiet(readManifest(caches, plan.id), 'offline.manifest', null);
       if (m) this.list[plan.id] = entry(m);
       else delete this.list[plan.id];
     } finally {
+      // (削除 meanwhile: nothing listed, whatever the save wrote last is deleted by remove())
+      if (this.removing === plan.id) delete this.list[plan.id];
       this.job = null;
       this.abort = null;
       this.keep();
+      ended();
     }
     log('offline.save', saveReport(plan, m, why, Date.now() - t0), why && why !== 'abort' ? 2 : 1);
     return null;
@@ -153,8 +162,15 @@ class Areas {
     this.abort?.abort();
   }
 
+  /** An area deleted; mid-save, the save stopped first and waited for (its last manifest write or read after the
+   *  cache's deletion listed the area again, or left its cache). */
   async remove(id: string): Promise<void> {
-    if (this.job?.id === id) this.stop();
+    if (this.job?.id === id) {
+      this.removing = id;
+      this.stop();
+      await this.running;
+      this.removing = null;
+    }
     await deleteArea(caches, id).catch(() => false);
     delete this.list[id];
     delete this.gone[id];

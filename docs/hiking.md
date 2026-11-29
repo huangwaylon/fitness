@@ -60,7 +60,9 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - **The list** (`TrailList.svelte`): sort, region and level chips; 予定, 行きたい, 歩いた.
 - **A trail:** the map full screen under a drag-up sheet (chart, plan card, write-up, credits).
 - <a id="start-time"></a>**Start time** (anyone's): 「出発 7:00 ✎」 (`StartChip.svelte`) shifts every stop
-  (`start.ts shiftPlan`); 日の入り後に下山 past sunset; the record's `hike_start` `{slug, hm}`, one a slug.
+  (`start.ts shiftPlan`); 日の入り後に下山 past sunset; the record's `hike_start` `{slug, hm}`, one a slug. Times are on
+  the trail's clock (`start.ts trailZone`): Tokyo's in Japan or where unknown, a US trail's own zone from its
+  coordinates (hike mode's 予定 / ごろ too).
 - **Adding a hike:** ＋ → YAMAPのリンク · GPX · 手で入力 (`HikeForm.svelte`). Units follow km / mi.
 
 ## Open

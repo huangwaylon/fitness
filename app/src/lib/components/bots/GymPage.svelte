@@ -233,6 +233,7 @@
     checking = true;
     result = null;
     const r = await postAct({ a: 'check' }, poll.life);
+    acts.answered++; // a settings read begun before it is older than its config: read again instead (loadConfig)
     checking = false;
     if (poll.life.aborted) return;
     if (r.config) {

@@ -65,12 +65,14 @@ class Todo {
     return week.send('todo', { id, at: this.#now(id), rm: true }, holdMs > 0 ? { holdMs } : {});
   }
 
-  /** A new item, last (`due`: the quick chip's date; never a reminder): its id, or null (no text, or can't send). */
-  add(text: string, due?: string): string | null {
-    const t = cleanLine(text, TODO_TEXT);
+  /** A new item, last (`due`: the quick chip's date, or 編集's due and reminder kept as a new item: the partner removed
+   *  the one edited; `note` its メモ): its id, or null (no text, or can't send). */
+  add(text: string, due?: string | Due, note = ''): string | null {
+    const t = cleanLine(text, TODO_TEXT), n = cleanNote(note);
     if (!t || !this.ready) return null;
     const at = this.#now(), id = newTodoId(at);
-    return week.send('todo', { id, at, text: t, ord: ordBetween(this.items.at(-1)?.ord, undefined), done: 0, ...(due && { due }) }).ok ? id : null;
+    const d = typeof due === 'string' ? { due } : dueOp(due ?? {});
+    return week.send('todo', { id, at, text: t, ...(n && { note: n }), ord: ordBetween(this.items.at(-1)?.ord, undefined), done: 0, ...d }).ok ? id : null;
   }
   /** 編集's 保存: the text, the note ('' none) and the due (`due` null: none; `rem` without a due, or `to` without a
    *  `rem`, dropped). */

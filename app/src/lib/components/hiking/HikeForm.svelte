@@ -94,13 +94,24 @@
     return true;
   }
 
+  /** 読み込む's request: let go as the form closes (or goes). */
+  let loadCtl: AbortController | null = null;
+  $effect(() => {
+    if (!open) untrack(() => ((loadCtl?.abort()), (loading = false)));
+    return () => loadCtl?.abort();
+  });
+
   async function load() {
     err = null;
     notFound = false;
     if (!yamapLink(url)) return void (err = pick(S.errBadLink, L));
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return void (err = pick(S.errOffline, L));
     loading = true;
-    const r = await importYamap(url);
+    loadCtl?.abort();
+    const c = (loadCtl = new AbortController());
+    const r = await importYamap(url, c.signal);
+    // the form closed meanwhile: its answer goes nowhere (a saved link's hike no longer opens under the sheet)
+    if (c.signal.aborted) return;
     loading = false;
     if (!r.ok) {
       err = pick(S[IMPORT_ERR[r.error]], L);
