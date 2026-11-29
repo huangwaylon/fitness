@@ -63,7 +63,11 @@ export function keyedEp(url: string): (typeof LOG_KEYED_EPS)[number] {
   return 'other';
 }
 
-const API = { action: LOG_ACTIONS, err: LOG_STATUS, http: 'n', ms: 'n', tries: 'n' } as const;
+/** A phone's `api.ok` this slow (ms) or slower is always kept, the faster ones sampled (sync/log.ts API_OK_SAMPLE;
+ *  relay/scripts/logs.ts report weighs them back). @public (relay/scripts/logs.ts) */
+export const API_SLOW_MS = 1000;
+/** A request: `pre`, `dns`, `con`, `ttfb`, `dl` its resource timing's phases (sync/apiLog.ts). */
+const API = { action: LOG_ACTIONS, err: LOG_STATUS, http: 'n', ms: 'n', tries: 'n', pre: 'n', dns: 'n', con: 'n', ttfb: 'n', dl: 'n' } as const;
 /** Where a failure happened: the topmost open sheet (sync/log.ts adds it). */
 const AT = { sheet: LOG_SHEETS } as const;
 /**

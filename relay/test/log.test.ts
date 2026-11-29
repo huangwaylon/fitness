@@ -360,6 +360,8 @@ describe('/api’s req meta', () => {
     const res = await apiRoute(new Request('https://r/api', { method: 'POST', body: JSON.stringify({ key: KEY_A, action: 'whoami', rid: 'rq12345678' }), headers: { Origin: 'https://island-fund.pages.dev' } }), 'https://island-fund.pages.dev', () => room, (m, ms) => got.push([m.action, m.st, m.rid, ms]));
     expect([res.headers.get('X-Request-Id'), res.headers.get('Access-Control-Expose-Headers'), ((await res.json()) as { me: string }).me]).toEqual(['rq12345678', 'X-Request-Id', 'A']);
     expect(got).toEqual([['whoami', 'ok', 'rq12345678', expect.any(Number)]]);
+    // the page may read the request's phases (its resource timing): the allowed origin only
+    expect(res.headers.get('Timing-Allow-Origin')).toBe('https://island-fund.pages.dev');
   });
 });
 

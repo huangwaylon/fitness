@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { signed, TEST } from './admin.ts';
+import { API_SLOW_MS } from '../../app/src/lib/contract/log.ts';
 
 type Row = { id: number; ts: number; ct: number | null; lvl: number; ev: string; src: 'c' | 'r'; role: string | null; sid: string | null; rid: string | null; q: number | null; build: string | null; os: string | null; d: Record<string, number | boolean | string> };
 
@@ -141,11 +142,23 @@ function report(rows: Row[], since: number): void {
   // the signed ops (the reads only when they failed): by op, outcome and tool, the record's rows they wrote
   table('Admin ops', ['n', 'op', 'st', 'via', 'rows written', 'max ms'], countBy(rows.filter((r) => r.ev === 'admin'), (r) => `${r.d.op}|${r.d.st}|${r.d.via ?? r.d.by ?? '-'}`).map(([k, xs]) => [xs.length, ...k.split('|'), sum(xs), ms(Math.max(...xs.map((x) => Number(x.d.ms) || 0)))]));
   const api = rows.filter((r) => r.ev === 'api.ok' || r.ev === 'api.fail');
-  table('Phones: /api as they saw it (ok 10 % sampled; ms)', ['action', 'ok', 'p50', 'p95', 'fail', 'by error'], countBy(api, (r) => String(r.d.action ?? '?')).map(([a, xs]) => {
+  // (an ok under API_SLOW_MS is a 10 % sample, weighed ×10; one of 1 s or more always kept since 11-29's builds: ×1. A
+  // p95 of a handful of rows is their slowest one: `ok` says how many)
+  const weighed = (t: number[]) => t.flatMap((x) => (x >= API_SLOW_MS ? [x] : Array<number>(10).fill(x)));
+  table('Phones: /api as they saw it (ok < 1 s 10 % sampled, weighed; ms)', ['action', 'ok', 'p50', 'p95', '≥ 1 s', 'fail', 'by error'], countBy(api, (r) => String(r.d.action ?? '?')).map(([a, xs]) => {
     const ok = xs.filter((x) => x.ev === 'api.ok'), fail = xs.filter((x) => x.ev === 'api.fail');
     const t = ok.map((x) => Number(x.d.ms)).filter(Number.isFinite);
-    return [a, ok.length, ms(pct(t, 0.5)), ms(pct(t, 0.95)), fail.length, countBy(fail, (x) => String(x.d.err)).map(([e, ys]) => `${e} ${ys.length}`).join(', ')];
+    return [a, ok.length, ms(pct(weighed(t), 0.5)), ms(pct(weighed(t), 0.95)), t.filter((x) => x >= API_SLOW_MS).length, fail.length, countBy(fail, (x) => String(x.d.err)).map(([e, ys]) => `${e} ${ys.length}`).join(', ')];
   }));
+  // where a phone's call spent its time (sync/apiLog.ts, the relay's Timing-Allow-Origin): before the
+  // network (the worker, a queue), the lookup, TCP + TLS, the first byte, the body, and the page's own (the parse); p50/p95,
+  // and the slow calls' (≥ 1 s) p50 apart
+  const phased = api.filter((r) => r.d.ttfb !== undefined && (r.d.action === 'snapshot' || Number(r.d.ms) >= API_SLOW_MS));
+  const PH = ['pre', 'dns', 'con', 'ttfb', 'dl'] as const;
+  const page = (d: Row['d']) => Number(d.ms) - PH.reduce((n, k) => n + Number(d[k]), 0);
+  const ph = (xs: Row[], q: number) => [...PH.map((k) => ms(pct(xs.map((x) => Number(x.d[k])), q))), ms(pct(xs.map((x) => page(x.d)), q))];
+  const slowOnes = phased.filter((r) => Number(r.d.ms) >= API_SLOW_MS);
+  table('Phones: /api phases (the snapshot, and any call ≥ 1 s; ms)', ['rows', 'n', ...PH, 'page'], [['p50', phased.length, ...ph(phased, 0.5)], ['p95', phased.length, ...ph(phased, 0.95)], ['≥ 1 s p50', slowOnes.length, ...ph(slowOnes, 0.5)]].filter((r) => Number(r[1]) > 0));
   // the members-only calls that failed (keyed.ts: ジム's settings, the places, やること's push, a hike's import, …)
   table('Members-only calls failed (keyed.fail)', ['n', 'ep', 'why', 'who', 'last (Tokyo)'], countBy(rows.filter((r) => r.ev === 'keyed.fail'), (r) => `${r.d.ep}|${r.d.why}`).map(([k, xs]) => [xs.reduce((n, x) => n + (Number(x.d.n) || 1), 0), ...k.split('|'), [...new Set(xs.map((x) => x.role ?? '-'))].join(''), tokyo(Math.max(...xs.map((x) => x.ts)))]));
   const q = rows.filter((r) => r.ev.startsWith('queue.') || r.ev === 'sync.fail' || r.ev === 'auth.lost');
@@ -182,9 +195,12 @@ function report(rows: Row[], since: number): void {
     ['long frames in 5 s', frames.length, ms(pct(frames.map((r) => Number(r.d.long)), 0.5)), ms(pct(frames.map((r) => Number(r.d.long)), 0.95))],
     ...bootRows,
     // warm launches with a deploy's new worker beside them (perf.boot `swi`, ui-state/launchSw.ts) or none: the real
-    // wait, the mount, and the app's last file begun before the mount (`chunkEnd`)
+    // wait, the mount, and the app's last file begun before the mount (`chunkEnd`). Both a deploy's first launches (the
+    // network named a newer build: `shell` new), like with like: the others are mostly a relaunch within FRESH_MS (`skip`,
+    // a warm worker and cache), which no deploy's launch is (perf review 11-29: 1.6 / 7.3 s beside vs 1.4 / 5.0 s was the
+    // mix; 1.5 / 2.8 s vs 1.9 / 4.7 s like with like)
     ...([true, false] as const).flatMap((w) => {
-      const bs = boots.filter((r) => r.d.warm === true && r.d.pre !== undefined && (r.d.swi !== undefined) === w), k = w ? 'new worker beside' : 'no new worker';
+      const bs = boots.filter((r) => r.d.warm === true && r.d.pre !== undefined && r.d.shell === 'new' && (r.d.swi !== undefined) === w), k = w ? 'a deploy\'s first, new worker beside' : 'a deploy\'s first, no new worker';
       const p = (f: (d: Row['d']) => number) => {
         const v = bs.map((r) => f(r.d)).filter(Number.isFinite);
         return [v.length, ms(pct(v, 0.5)), ms(pct(v, 0.95))];

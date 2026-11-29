@@ -22,8 +22,10 @@ Stored: `id`, `ct` (phone clock), `lvl` (0 debug · 1 info · 2 warn · 3 error)
 **What we log:** every event, level and field is in `LOG_EVENTS` (`contract/log.ts` the phones', `contract/logRelay.ts` the relay's own:
 apart, off the phones' first load). Names `area.verb` /
 `area.noun`, never renamed. Error = lost data or a bug; warn = degraded or refused; info = lifecycle and samples; debug
-= polls. An ok path is sampled (`api.ok`) or a daily summary; routine failures `swallow:<name>`, user actions
-`act:<name>` counters.
+= polls. An ok path is sampled (`api.ok`: 10 %, every one ≥ 1 s `API_SLOW_MS`, the report weighs them back) or a daily
+summary; routine failures `swallow:<name>`, user actions `act:<name>` counters. `api.*` carry the request's resource
+timing phases (`pre` before the network, `dns`, `con` TCP + TLS, `ttfb`, `dl`; the rest of `ms` the parse: the relay's
+`Timing-Allow-Origin` opens them; sync/apiLog.ts).
 
 **Never logged:** keys, health values, food names, board text, names, e-mails, URL queries or fragments, IPs, user
 agents, the record's `detail` / `warnings`. `js.error` messages scrubbed (120 chars), stacks four frames. Tests:

@@ -5,7 +5,7 @@ import type { Who } from '#lib/types.ts';
 import type { WhoamiReply } from '#lib/contract/api.ts';
 import { getKey } from './storage.ts';
 import { LIVE_URL } from './liveUrl.ts';
-import { API_OK_SAMPLE, log, logId, sessionId } from './log.ts';
+import { logId, sessionId } from './log.ts';
 
 export type ApiError = 'offline' | 'unauthorized' | 'forbidden' | 'busy' | 'unavailable' | 'bad_request' | 'too_large';
 /** `served`: the relay itself answered the failure (its JSON `unavailable`, or an HTTP 5xx: a Worker or record that
@@ -81,14 +81,9 @@ export async function post<T extends object = object>(action: string, body: Reco
     const rid = logId(), t0 = performance.now();
     const r = await send<T>(action, key, rid, body, opts.timeoutMs, opts.keepalive);
     const ms = Math.round(performance.now() - t0);
-    if (r.ok) (lastOk = Date.now()), log('api.ok', { action, ms }, 1, { r: rid, sample: API_OK_SAMPLE });
-    else {
-      const http = /^HTTP (\d{3})$/.exec(r.detail ?? '')?.[1];
-      // (`timeout`: no answer in time with the page on screen throughout; `resumed`, `hidden`: the phone's)
-      const err = http ? 'http' : r.detail === 'not JSON' ? 'json' : r.detail === 'timeout' || r.detail === 'resumed' || r.detail === 'hidden' ? r.detail : r.error;
-      // offline is the phone's, not a failure of ours: info
-      log('api.fail', { action, err, ms, ...(http ? { http: Number(http) } : {}) }, r.error === 'offline' ? 1 : 2, { r: rid });
-    }
+    if (r.ok) lastOk = Date.now();
+    // its api.* event, with the request's phases (apiLog.ts: off the first load, the entry read a moment later)
+    void import('./apiLog.ts').then((m) => m.logApi(url, t0, action, ms, r, rid), () => {});
     if (r.ok || r.detail !== 'resumed' || n > 0 || !AGAIN_ON_RESUME.has(action)) return r;
   }
 }

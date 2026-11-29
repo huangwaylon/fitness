@@ -16,6 +16,17 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   holds its canvas, not the sheet (food/cells.ts). `components/food/prime.ts` fetches the day's pictures' sheets at idle;
   the index loads ~600 ms after open only when something shown is unknown (`OPEN_MS`). The scanner: ~400 KB on first
   press, never precached, a read every 180 ms, the camera off on exit and after 60 s idle.
+- **The record's first call**: the relay is another origin, so the page preconnects to it as the entry's modules run
+  (sync/cacheEarly.ts `preconnect`; not under automation): the opening's snapshot (~1 s in) finds its lookup and TLS
+  done. The phones' `api.*` phases say where a slow call went (report "/api phases"). Perf review 11-29: the 6.9 s
+  "p95" was one sampled call of seven (3 days), the relay's 25 ms; the same launch's socket took 7.0 s to its welcome
+  and the worker's shell check 3.7 s, after 73 min away: the phone's network waking, not the record (7 days: p50 ~165,
+  p95 ~370 ms). Not a preflight (text/plain), not a retry, not the parse.
+- **A deploy's new worker**: never waited on by a launch: the shell from the running worker's cache at once (`swAns` ≈
+  `swOwn`), its install held till the launch is over (`launchDone`), its claim after `shown`, its reload at a safe
+  moment. Compare a deploy's first launches (`shell` new) with and without one (report): 7 days to 11-29, 1.5 / 2.8 s
+  beside one vs 1.9 / 4.7 s without; the 1.6 / 7.3 s vs 1.4 / 5.0 s of all warm launches was the mix (relaunches within
+  FRESH_MS, `skip`, run warm; a p95 of 20 launches is the slowest).
 - **The model**: `npm run bench`, year 3 compacted ≤ 15 ms.
 - **The island's length**: a band (8 tile rows) is 4 draws and a ~2 MB bake target, ≤ 12 baked (terrain.ts
   `BAND_BUDGET`); draws per frame don't grow with length.

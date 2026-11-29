@@ -147,9 +147,11 @@ export type OnReq = (meta: ReqMeta, ms: number) => void;
 export async function apiRoute(req: Request, allowed: string, store: () => StoreRoom, onReq?: OnReq, keys?: Keys, pairIp?: PairIp): Promise<Response> {
   const headers = corsRoute(req, allowed, 'Content-Type');
   if (headers instanceof Response) return headers;
-  // the request id echoed (the phone sent it in the body: its failure joins the relay's `req` row)
+  // the request id echoed (the phone sent it in the body: its failure joins the relay's `req` row); the page's resource
+  // timing opened to it (Timing-Allow-Origin: the phases of a slow call, the phone's api.* `pre` … `dl`)
+  const tao: Record<string, string> = headers['Access-Control-Allow-Origin'] ? { 'Timing-Allow-Origin': headers['Access-Control-Allow-Origin'] } : {};
   const json = (body: string, rid?: string | null) => new Response(body, {
-    headers: { ...headers, 'Content-Type': 'application/json', ...(rid ? { 'X-Request-Id': rid, ...(headers['Access-Control-Allow-Origin'] ? { 'Access-Control-Expose-Headers': 'X-Request-Id' } : {}) } : {}) }
+    headers: { ...headers, ...tao, 'Content-Type': 'application/json', ...(rid ? { 'X-Request-Id': rid, ...(headers['Access-Control-Allow-Origin'] ? { 'Access-Control-Expose-Headers': 'X-Request-Id' } : {}) } : {}) }
   });
   const t0 = Date.now();
   const bare = (st: string, inB: number, exc?: string): ReqMeta => ({ action: 'other', st, role: null, rid: null, sid: null, inB, outB: 0, ...(exc ? { exc } : {}) });
