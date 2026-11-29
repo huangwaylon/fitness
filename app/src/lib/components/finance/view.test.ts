@@ -1,12 +1,12 @@
 // お金's screens' pure logic (components/finance/view.ts): the people as the old app named them, a row's title and
-// meta, the labels, the split control's transitions and what it saves, the entry and template drafts in and out, the
+// meta, the labels, the split control's transitions and what it saves, the template drafts in and out, the
 // donut's slices.
 import { describe, expect, it } from 'vitest';
 import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import {
-  dayLabel, donutSlices, draftOf, draftOfRecurring, draftYen, entryOf, metaOf, monthLabel, newDraft, newTemplate, nextSplit, peopleOf, savedShare, shownSplit, splitAtPercent,
-  templateOf, templateProblem, titleOf, toSplit, tplDraftOf
+  dayLabel, donutSlices, metaOf, monthLabel, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
 } from './view.ts';
+import { draftYen, nextSplit, savedShare, shownSplit, splitAtPercent, toSplit } from './entryDraft.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
 const cfg = { cats: ['食費', '外食'], split: { A: 8000, B: 5000 }, notes: [] };
@@ -60,41 +60,6 @@ describe('the split control', () => {
     expect(shownSplit(null, 8000)).toEqual({ mode: 'custom', pct: 80, ps: 8000 });
     expect(savedShare(shownSplit(null, 5000))).toBe(5000);
     expect(savedShare(toSplit(null, 8000))).toBeNull();
-  });
-});
-
-describe('the entry form', () => {
-  it('a new draft: mine, the first category, following the default; saved with the payer’s default share', () => {
-    const d = newDraft('B', '2026-11-20', cfg);
-    expect(d).toMatchObject({ payer: 'B', cat: '食費', held: null });
-    expect(entryOf({ ...d, amt: '1,200' }, 'x1', cfg)).toEqual({ id: 'x1', k: 'x', d: '2026-11-20', amt: 1200, payer: 'B', ps: 5000, desc: '', cat: '食費' });
-    expect(entryOf({ ...d, payer: 'A', amt: '1000' }, 'x1', cfg)?.ps).toBe(8000);
-  });
-  it('refuses a missing, zero, junk or over-1億 amount; takes the bounds and a typed comma', () => {
-    const d = newDraft('A', '2026-11-20', cfg);
-    for (const amt of ['', '0', 'abc', '-5', '100,000,001']) expect(entryOf({ ...d, amt }, 'x', cfg)).toBeNull();
-    expect(['1', '100,000,000', ' 1,250 '].map(draftYen)).toEqual([1, 100_000_000, 1250]);
-  });
-  it('a note saved trimmed; no category configured: blank', () => {
-    expect(entryOf({ ...newDraft('A', '2026-11-20', cfg), amt: '5', desc: '  ランチ ' }, 'x', cfg)?.desc).toBe('ランチ');
-    expect(newDraft('A', '2026-11-20', { cats: [] }).cat).toBe('');
-  });
-  it('an edit keeps its share pinned (a payer switch keeps it) and drops the import mark and a delete', () => {
-    const d = draftOf(e({ ps: 7000, imp: 1, del: 5 }), cfg);
-    expect(d.held).toEqual({ mode: 'custom', pct: 70, ps: 7000 });
-    expect(entryOf({ ...d, payer: 'B' }, 'e1', cfg)).toEqual({ id: 'e1', k: 'x', d: '2026-11-03', amt: 1000, payer: 'B', ps: 7000, desc: 'スーパー', cat: '食費' });
-  });
-  it('a settlement saves share 0 and no category', () => {
-    const d = draftOf(e({ k: 's', ps: 0, desc: '', cat: '' }), cfg);
-    expect(entryOf(d, 'e1', cfg)).toMatchObject({ k: 's', ps: 0, cat: '' });
-  });
-  it('a recurring month opens empty when variable, following the default when blank', () => {
-    const d = draftOfRecurring({ id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '光熱費' }, cfg);
-    expect(d).toMatchObject({ amt: '', desc: '電気代', cat: '光熱費', held: null });
-    // a fixed one with a pinned share: both shown, saved under the month's instance id
-    const f = draftOfRecurring({ id: 't#2026-11', k: 'x', d: '2026-11-05', amt: 1490, payer: 'B', ps: 7000, desc: '動画', cat: '' }, cfg);
-    expect(f).toMatchObject({ amt: '1490', cat: '食費', held: { mode: 'custom', ps: 7000 } });
-    expect(entryOf(f, 't#2026-11', cfg)).toMatchObject({ id: 't#2026-11', amt: 1490, ps: 7000, d: '2026-11-05' });
   });
 });
 

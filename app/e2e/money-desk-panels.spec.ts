@@ -102,6 +102,14 @@ test('設定: categories, default shares and note presets saved as one; forward 
   // a new expense: ウェイ's new default share; a full-width amount (a Japanese keyboard's) read as its digits
   await page.locator('[data-desk-add]').click();
   await expect(page.locator('[data-f-share]')).toHaveValue('60');
+  // the share is the payer's (the phone's): untyped, it follows the payer's default; typed (to two decimals), it stays
+  const share = page.locator('[data-f-share]'), payer = page.locator('[data-f-payer]');
+  await payer.selectOption('B');
+  await expect(share).toHaveValue('50');
+  await share.fill('33.33');
+  await payer.selectOption('A');
+  await expect(share).toHaveValue('33.33');
+  await share.fill('60');
   await expect(page.locator('[data-f-cat] option')).toHaveText(['未分類', 'Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット']);
   await page.locator('[data-f-amt]').fill('￥１，２００');
   await page.locator('[data-f-desc]').fill('ランチ');

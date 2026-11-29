@@ -8,6 +8,7 @@ import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, relayUrl, type ApiError } from '#lib/sync/transport.ts';
 import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
+import { swallowed } from '#lib/quiet.ts';
 import { LOG_LIMIT, logError, type LogFilter, type LogPage, type LogRow } from '../history.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
 import { deskKey, forgetDevice, keepForSession, keepPaired, pairPlace, replaceAsk, sessionOnly } from './deskParts.ts';
@@ -93,7 +94,9 @@ export class DeskStore {
         try {
           const d = JSON.parse(data) as Data;
           slots.set(`${type}|${String(d.id)}`, { type, d });
-        } catch { /* a row not JSON: the ledger counts none */ }
+        } catch {
+          swallowed('fin.row.json'); // (a row not JSON: the ledger counts none)
+        }
       }
       // (a page may come back empty with a `next`: keep paging till none)
       if (!r.next) break;
@@ -211,6 +214,7 @@ export class DeskStore {
       const res = await fetch(relayUrl('/api'), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code: code.trim().toUpperCase() }) });
       r = await res.json();
     } catch {
+      swallowed('fin.desk.pair');
       return 'offline';
     }
     if (!r.ok || !r.key || !r.me) return r.error ?? 'forbidden';

@@ -82,7 +82,8 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **Deletes** ask first (the old app's confirmation) and are restored from 削除ずみ, never a 取り消す snackbar. Each
   write is a toast (追加しました, 保存しました, 削除しました, 元に戻しました, 停止しました; a refusal 保存できませんでした).
 - Left out of the old app's 設定: あなたは, 言語, the Sheet link, compaction.
-- Logic: `components/finance/view.ts`, `source.ts` (the one way the money is written); state `lib/finance/fold.ts`
+- Logic: `components/finance/view.ts`, `entryDraft.ts` (one entry as typed, the phone's form and the desk's dialog
+  alike: defaults, the payer's share, what a save refuses, the fin_e), `source.ts` (the one way the money is written); state `lib/finance/fold.ts`
   (rows, then this phone's queue, folded by `ledger.ts`).
 
 | The old app's token | お金 (`fin-palette.css`: `.fin`, fin.css, and the desk's `.fin-palette`) |
@@ -302,4 +303,5 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
   precondition, then the sync retires and the record is the only copy.
 - **Bank import** (phase 2) done: [the desk's import](#the-desks-import); the old local Python bank script is retired.
 - **Keys:** per person, so a lost device costs that member's key rotation (all their devices re-pair).
-- `finance/desk/EntryDialog.svelte` and `desk/labels.ts balanceLine` still to fold into the shared finance components.
+- `desk/labels.ts balanceLine` stays the desk's own: a neutral 「うめがウェイに ¥1,200」, where the phone says it from the
+  viewer's side (もらう分 / 払う分); the arithmetic is already one (`lib/finance/balance.ts`).

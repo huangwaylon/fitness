@@ -1,0 +1,108 @@
+// One entry as typed, the phone's form (EntryForm.svelte) and the desk's dialog (desk/EntryDialog.svelte) alike: its
+// defaults on open, the share it follows (the payer's default until one is set; a set share is the PAYER's, basis
+// points, and stays across a payer switch), the amount / date / share read from what's typed, what a save refuses, and
+// the fin_e it saves. The split is the contract's (finSplit: payer's part = round(amt × ps / FIN_BP)). Pure.
+import { FIN_BP, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
+import { isLocalDate } from '#lib/contract/api.ts';
+import { parseYen, percentBp } from '#lib/finance/money.ts';
+import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
+import type { FinDraft } from '#lib/finance/recurring.ts';
+import type { PersonId } from '#lib/types.ts';
+
+/** The even share. */
+const EVEN = FIN_BP / 2;
+
+/** The split control's state (split.js): `default` follows the payer's configured share (a template's only), `even`
+ *  half, `custom` a percentage of the PAYER's share (`ps`: its basis points, exact: an imported 33.3 % stays so until
+ *  the slider moves). */
+export interface Split {
+  mode: 'default' | 'even' | 'custom';
+  pct: number;
+  ps: number | null;
+}
+/** A stored share as the control: null → default, half → even, else custom. */
+export function toSplit(ps: number | null, configured = EVEN): Split {
+  if (ps === null) return { mode: 'default', pct: percentOf(configured), ps: null };
+  return { mode: ps === EVEN ? 'even' : 'custom', pct: percentOf(ps), ps };
+}
+/** A mode picked: custom starts on the configured share (custom at exactly half still reads custom). */
+export function nextSplit(mode: Split['mode'], configured: number): Split {
+  if (mode === 'default') return toSplit(null, configured);
+  if (mode === 'even') return toSplit(EVEN);
+  return { mode: 'custom', pct: percentOf(configured), ps: configured };
+}
+/** The slider or a preset: custom at a whole percent. */
+export const splitAtPercent = (pct: number): Split => ({ mode: 'custom', pct, ps: pct * 100 });
+/** The control as shown: what was set (`held`), else the payer's configured share (an entry's null: following it, so a
+ *  payer switch re-derives it). */
+export const shownSplit = (held: Split | null, configured: number): Split => held ?? toSplit(configured);
+/** The share a split saves: even's half, custom's own, default's null (a template's blank: it keeps following). */
+export const savedShare = (s: Split): number | null => (s.mode === 'even' ? EVEN : s.ps);
+
+/** The amount typed, or null when it can't be saved (whole yen, 1…100,000,000; full-width digits, ￥ and ，as a
+ *  Japanese keyboard types them). */
+export function draftYen(amt: string): number | null {
+  const y = parseYen(amt);
+  return y !== null && isFinYen(y) ? y : null;
+}
+
+/** The entry form as typed (EntryFormSheet's fields): `held` the split control's own state, null while an entry
+ *  follows the payer's default. */
+export interface Draft {
+  k: 'x' | 's';
+  amt: string;
+  desc: string;
+  cat: string;
+  payer: PersonId;
+  d: string;
+  held: Split | null;
+}
+
+/** A new expense: paid by me, on `day`, the first category, following the payer's default split. */
+export const newDraft = (me: PersonId, day: string, config: Pick<FinConfig, 'cats'>): Draft =>
+  ({ k: 'x', amt: '', desc: '', cat: config.cats[0] ?? '', payer: me, d: day, held: null });
+
+/** A new settlement (the desk's 精算): the one who owes paying back what's owed (`settle`; none: mine, blank), its
+ *  note `desc` (the caller's word, 精算). */
+export const settleDraft = (settle: { payer: PersonId; amt: number } | null, me: PersonId, day: string, desc: string): Draft =>
+  ({ k: 's', amt: settle ? String(settle.amt) : '', desc, cat: '', payer: settle?.payer ?? me, d: day, held: null });
+
+/** An entry's draft (編集): its share as stored, pinned. */
+export const draftOf = (e: FinEntry, config: Pick<FinConfig, 'cats'>): Draft =>
+  ({ k: e.k, amt: String(e.amt), desc: e.desc, cat: e.cat || (e.k === 's' ? '' : config.cats[0] ?? ''), payer: e.payer, d: e.d, held: e.k === 's' ? null : toSplit(e.ps) });
+
+/** A recurring month as an ADD (a variable amount opens empty; a blank share follows the payer's default). */
+export const draftOfRecurring = (r: FinDraft, config: Pick<FinConfig, 'cats'>): Draft =>
+  ({ k: 'x', amt: r.amt ? String(r.amt) : '', desc: r.desc, cat: r.cat || (config.cats[0] ?? ''), payer: r.payer, d: r.d, held: r.ps === null ? null : toSplit(r.ps) });
+
+/** The share the draft saves (the payer's, basis points): a settlement's 0, else what's set, else the payer's default. */
+export function draftShare(d: Pick<Draft, 'k' | 'payer' | 'held'>, config: Pick<FinConfig, 'split'>): number {
+  if (d.k === 's') return 0;
+  const configured = defaultSplitFor(config, d.payer);
+  return savedShare(shownSplit(d.held, configured)) ?? configured;
+}
+
+/** A share as a percent box shows it, exact to its basis points (8000 → `80`, 3333 → `33.33`). */
+export const shareText = (bp: number): string => String(bp / 100);
+
+/** The share typed as a percent (`60`, `60%`, or to two decimals, `33.33`) set on the draft; null for junk. */
+export function withShareText<D extends Pick<Draft, 'held'>>(d: D, text: string): D | null {
+  const bp = percentBp(text);
+  return bp === null ? null : { ...d, held: toSplit(bp) };
+}
+
+/** The fields a save refuses, in the form's order: an amount not whole yen 1…1億, a date not on the calendar. */
+export function draftProblems(d: Pick<Draft, 'amt' | 'd'>): ('amt' | 'd')[] {
+  const out: ('amt' | 'd')[] = [];
+  if (draftYen(d.amt) === null) out.push('amt');
+  if (!isLocalDate(d.d)) out.push('d');
+  return out;
+}
+
+/** The entry a draft saves under `id` (null: refused, draftProblems). An edit clears a delete and never carries the
+ *  import's mark; a settlement keeps its note as it is and no category. */
+export function entryOf(d: Draft, id: string, config: Pick<FinConfig, 'split'>): FinEntry | null {
+  const amt = draftYen(d.amt);
+  if (amt === null || !isLocalDate(d.d)) return null;
+  return { id, k: d.k, d: d.d, amt, payer: d.payer, ps: draftShare(d, config), desc: d.k === 's' ? d.desc : d.desc.trim(), cat: d.k === 's' ? '' : d.cat };
+}

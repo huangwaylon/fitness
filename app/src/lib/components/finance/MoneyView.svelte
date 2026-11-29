@@ -11,6 +11,7 @@
   import './fin-palette.css';
   import './fin.css';
   import { onMount, untrack } from 'svelte';
+  import { quiet } from '#lib/quiet.ts';
   import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import { balanceOf, deletedIn, initialMonth, inMonth, monthFigures, monthSections } from '#lib/finance/balance.ts';
   import { recordableEntry, restoredTemplate, retiredTemplate, unpaidRecurring, type FinDraft } from '#lib/finance/recurring.ts';
@@ -26,7 +27,8 @@
   import { finAccent } from './accent.svelte.ts';
   import { deleteTemplate, newEntryId, newTemplateId, removeEntry, restoreEntry, saveEntry, saveTemplate, type MoneySource } from './source.ts';
   import type { HistoryTarget } from './history.ts';
-  import { draftOf, draftOfRecurring, newDraft, newTemplate, peopleOf, titleOf, tplDraftOf, type Draft, type TplDraft } from './view.ts';
+  import { newTemplate, peopleOf, titleOf, tplDraftOf, type TplDraft } from './view.ts';
+  import { draftOf, draftOfRecurring, newDraft, type Draft } from './entryDraft.ts';
 
   let { src, onclose = null, onunpair = null }: { src: MoneySource; onclose?: (() => void) | null; onunpair?: (() => void) | null } = $props();
 
@@ -83,7 +85,7 @@
 
   const loadForm = () => import('./EntryForm.svelte');
   onMount(() => {
-    const timer = setTimeout(() => void loadForm().catch(() => {}), 1200);
+    const timer = setTimeout(() => void quiet(loadForm(), 'fin.form.chunk'), 1200);
     return () => clearTimeout(timer);
   });
 

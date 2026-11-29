@@ -14,7 +14,8 @@
   import FinSegmented from './FinSegmented.svelte';
   import FinIcon from './FinIcon.svelte';
   import SplitField from './SplitField.svelte';
-  import { draftYen, PEOPLE_AB, PERSON_MARK, templateOf, templateProblem, type People, type TplDraft } from './view.ts';
+  import { PEOPLE_AB, PERSON_MARK, templateOf, templateProblem, type People, type TplDraft } from './view.ts';
+  import { draftYen } from './entryDraft.ts';
 
   interface Props {
     template: FinTemplate;

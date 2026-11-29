@@ -13,8 +13,10 @@ const h = vi.hoisted(() => ({
   posts: [] as Record<string, unknown>[],
   writes: [] as string[],
   cleared: 0,
-  whoami: { ok: true, me: 'A' } as object
+  whoami: { ok: true, me: 'A' } as object,
+  swallowed: [] as string[]
 }));
+vi.mock('#lib/quiet.ts', async (orig) => ({ ...(await orig<typeof import('#lib/quiet.ts')>()), swallowed: (t: string) => void h.swallowed.push(t) }));
 vi.mock('#lib/sync/transport.ts', () => ({
   post: async (action: string, body: Record<string, unknown> = {}) => (h.posts.push({ action, ...body }), h.replies.shift() ?? { ok: false, error: 'offline' }),
   relayUrl: () => 'https://relay.test/api',
@@ -47,7 +49,7 @@ async function fresh(local: KV, standalone = false) {
   return standaloneMoney;
 }
 const settle = () => new Promise((ok) => setTimeout(ok, 0));
-const reset = () => ((h.replies = []), (h.posts = []), (h.writes = []), (h.cleared = 0), (h.whoami = { ok: true, me: 'A' }));
+const reset = () => ((h.replies = []), (h.posts = []), (h.writes = []), (h.cleared = 0), (h.swallowed = []), (h.whoami = { ok: true, me: 'A' }));
 const paired = () => ({ [LIVE.key]: 'k'.repeat(32), [LIVE.me]: '"A"' });
 
 describe('お金 (/money): opening', () => {
@@ -141,12 +143,12 @@ describe('お金 (/money): pairing', () => {
   beforeEach(reset);
   afterEach(() => vi.unstubAllGlobals());
   /** fetch as the relay's pairredeem answers (or throws: unreachable); the bodies sent. */
-  const relay = (answer: object | null) => {
+  const relay = (answer: object | null | 'not json') => {
     const bodies: unknown[] = [];
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
       bodies.push(JSON.parse(String(init.body)));
       if (!answer) throw new TypeError('Load failed');
-      return { json: async () => answer };
+      return { json: async () => (answer === 'not json' ? JSON.parse('<html>') : answer) };
     });
     return bodies;
   };
@@ -160,16 +162,17 @@ describe('お金 (/money): pairing', () => {
     expect(bodies).toEqual([{ action: 'pairredeem', code: 'ABCD-EFGH' }]);
     expect([m.state, m.me, local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.moneyOff)]).toEqual(['ready', 'B', 'b'.repeat(64), '"B"', undefined]);
   });
-  it('a code refused (wrong, used, expired: forbidden; malformed: bad_request) is wrong; busy or unreachable: wait; nothing kept', async () => {
+  it('a code refused (wrong, used, expired: forbidden; malformed: bad_request) is wrong; busy or a reply not JSON: wait; unreachable: offline (each failure counted); nothing kept', async () => {
     const local = kv();
     const m = await fresh(local);
     await m.start();
     const said = [];
-    for (const answer of [{ ok: false, error: 'forbidden' }, { ok: false, error: 'bad_request' }, { ok: false, error: 'busy' }, null]) {
+    for (const answer of [{ ok: false, error: 'forbidden' }, { ok: false, error: 'bad_request' }, { ok: false, error: 'busy' }, null, 'not json' as const]) {
       relay(answer);
       said.push(await m.redeem('ABCD-EFGH'));
     }
-    expect(said).toEqual(['wrong', 'wrong', 'wait', 'wait']);
+    expect(said).toEqual(['wrong', 'wrong', 'wait', 'offline', 'wait']);
+    expect(h.swallowed).toEqual(['fin.pair.net', 'fin.pair.reply']);
     expect([m.state, local.m.get(LIVE.key)]).toEqual(['pair', undefined]);
   });
   it('pairing as the other member drops this phone’s queued money and copy; as the same member keeps them', async () => {
@@ -185,13 +188,15 @@ describe('お金 (/money): pairing', () => {
     expect(await m.pairKey('b'.repeat(64))).toBe('ok');
     expect([ids(), local.m.get(LIVE.me), h.writes.includes('drop')]).toEqual([[], '"B"', true]);
   });
-  it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable wait', async () => {
+  it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable offline, busy wait', async () => {
     const local = kv();
     const m = await fresh(local);
     await m.start();
     h.whoami = { ok: false, error: 'unauthorized' };
     expect(await m.pairKey('c'.repeat(64))).toBe('wrong');
     h.whoami = { ok: false, error: 'offline' };
+    expect(await m.pairKey('c'.repeat(64))).toBe('offline');
+    h.whoami = { ok: false, error: 'busy' };
     expect(await m.pairKey('c'.repeat(64))).toBe('wait');
     h.whoami = { ok: true, me: 'G' };
     expect(await m.pairKey('c'.repeat(64))).toBe('guest');

@@ -4,9 +4,9 @@
 // a cell, CRLF). What the copy writes reads back the same: amounts plain integers, dates YYYY-MM-DD, A's share as %.
 // Pure.
 import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
-import { parseYen } from '#lib/finance/money.ts';
+import { parseYen, percentBp } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
-import { percentBp, type CellCol } from './batches.ts';
+import type { CellCol } from './batches.ts';
 
 /** A column the cursor visits: the editable ones (batches.ts CellCol), then 状態 and 残高 (read only). */
 export type GridCol = CellCol | 'del' | 'bal';

@@ -139,8 +139,8 @@
   const logMonths = monthsEnding(month, 24).reverse();
   let adding = $state<'x' | 's' | null>(null);
   const settle = $derived(balance.debtor ? { payer: balance.debtor, amt: balance.amt } : null);
-  function saveNew(e: Omit<FinEntry, 'id'>): void {
-    const full = { ...e, id: newId('') } as FinEntry;
+  function saveNew(e: FinEntry): void {
+    const full: FinEntry = { ...e, id: newId('') };
     void send({ id: newId('dkn'), label: e.k === 's' ? '精算' : `追加: ${e.desc || '（メモなし）'}`, ops: [{ type: 'fin_e', before: null, after: full as unknown as Record<string, unknown> }] });
   }
   function saveTemplate(t: FinTemplate, before: FinTemplate | null): void {

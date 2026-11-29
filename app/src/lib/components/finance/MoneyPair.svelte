@@ -1,12 +1,14 @@
 <script lang="ts">
   // お金's own app's pairing (docs/finance.md "The /money app"): the one-time code the island's ホームに追加 shows (8
   // letters, `ABCD-EFGH`, 5 minutes, once), redeemed for this member's key; or, its fallback, the key pasted as on /pair.
-  // The guest's key never pairs (メンバー専用). In the page's own type (the old app's system font, never the island's
-  // display face); the lead's quoted names (「お金」, 「ホームに追加」) each kept on one line.
+  // Every failure is said under the field (wrong, busy, unreachable), never silence. The guest's key never pairs
+  // (メンバー専用). In the page's own type (the old app's system font, never the island's display face); the lead's
+  // quoted names (「お金」, 「ホームに追加」) each kept on one line.
   import Phrases from '../ui/Phrases.svelte';
   import { standaloneMoney as money } from './standalone.svelte.ts';
   import { withKeyboardInset } from '../ui/keyboardInset.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
+  import { caught } from '#lib/quiet.ts';
 
   let mode = $state<'code' | 'key'>('code');
   let value = $state('');
@@ -29,10 +31,18 @@
     e.preventDefault();
     if (!ready || busy) return;
     busy = true;
-    const r = mode === 'code' ? await money.redeem(`${letters.slice(0, 4)}-${letters.slice(4)}`) : await money.pairKey(value.trim().toLowerCase());
-    busy = false;
-    if (r === 'wrong') ((msg = t('fin.pair.wrong')), (value = ''));
-    else if (r === 'wait') msg = t('fin.pair.wait');
+    try {
+      const r = mode === 'code' ? await money.redeem(`${letters.slice(0, 4)}-${letters.slice(4)}`) : await money.pairKey(value.trim().toLowerCase());
+      if (r === 'wrong') ((msg = t('fin.pair.wrong')), (value = ''));
+      else if (r === 'wait') msg = t('fin.pair.wait');
+      else if (r === 'offline') msg = t('fin.pair.offline');
+    } catch (err) {
+      // (a bug, or storage refusing the key: said, logged, the button given back)
+      caught(err, 'fin.pair');
+      msg = t('fin.pair.wait');
+    } finally {
+      busy = false;
+    }
   }
   /** The lead in runs: a quoted name (「…」) whole, the prose between by phrase. */
   const leadRuns = $derived(t('fin.pair.lead').split(/(「[^」]*」)/).filter(Boolean));

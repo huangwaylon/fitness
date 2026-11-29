@@ -77,6 +77,10 @@ describe('cleanData', () => {
     // (every err sync/transport.ts post logs is kept: a timeout's or a resume's was dropped till 2026-11-29)
     for (const err of ['timeout', 'resumed', 'hidden', 'offline', 'http', 'json', 'busy']) expect(cleanData('api.fail', { action: 'events', err })).toEqual({ action: 'events', err });
     expect(cleanData('use', { 'sheet:island.food': 2, 'ev:tally': 1, 'x:y': 1, 'route:/tent': 1, 'act:fish': true, 'swallow:tex.idb': 3 })).toEqual({ 'sheet:island.food': 2, 'swallow:tex.idb': 3 });
+    // お金's swallowed failures (moneyCache.ts, standalone.svelte.ts pairing, the desk's store, MoneyView's preload)
+    const fin = ['fin.idb.open', 'fin.idb.read', 'fin.idb.write', 'fin.idb.drop', 'fin.pair.net', 'fin.pair.reply', 'fin.desk.pair', 'fin.row.json', 'fin.form.chunk'];
+    const counts = Object.fromEntries(fin.map((n) => [`swallow:${n}`, 1]));
+    expect(cleanData('use', counts)).toEqual(counts);
     expect(cleanData('req', { why: 'pocket short', ms: 1e12 })).toEqual({ ms: 1e7 });
     expect(cleanData('perf.sheet', { sheet: 'food', first: true, chunk: 12.34, long: 48, title: 'ごはん', sheetName: 'x' })).toEqual({ sheet: 'food', first: true, chunk: 12.3, long: 48 });
     expect(cleanData('perf.sheet', { sheet: 'island.food' })).toEqual({});

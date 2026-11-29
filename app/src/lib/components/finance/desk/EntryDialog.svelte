@@ -1,17 +1,19 @@
 <script lang="ts">
   // A new entry from the desk (DeskApp.svelte): an expense (＋ 追加) or a settlement (精算: prefilled with who owes whom
-  // and how much, so one click brings the balance to 0). The form's order is the phone's (金額 → 内容 → カテゴリー →
-  // 支払った人 → 日付 → 分担); よく使うメモ as chips. Saved as one batch (⌘Z undoes it). 保存 always answers: a refused
-  // field says why at the field (the phone's form: from the value refused, cleared as it's edited), focused. A dialog
-  // centred on the desk's window, not a bottom sheet.
+  // and how much, so one click brings the balance to 0). The phone's form in the desk's look: the same draft
+  // (entryDraft.ts: defaults, the share the payer's until one is typed, what a save refuses, the fin_e) and strings, in
+  // its order (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担); よく使うメモ as chips. Saved as one batch (⌘Z undoes
+  // it). 保存 always answers: a refused field says why at the field (from the value refused, cleared as it's edited),
+  // focused. A dialog centred on the desk's window, not a bottom sheet.
   import { untrack } from 'svelte';
   import Sheet from '../../ui/Sheet.svelte';
   import Phrases from '../../ui/Phrases.svelte';
-  import { FIN_BP, FIN_DESC, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
-  import { isLocalDate } from '#lib/contract/api.ts';
-  import { parsePercent, parseYen, formatYen } from '#lib/finance/money.ts';
-  import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
+  import { FIN_DESC, finSplit, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
+  import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import '#lib/i18n/money.ts';
+  import { draftProblems, draftShare, draftYen, entryOf, newDraft, settleDraft, shareText, withShareText, type Draft } from '../entryDraft.ts';
 
   interface Props {
     /** The kind to make (null: closed); `settle` the prefill. */
@@ -21,104 +23,96 @@
     names: Record<PersonId, string>;
     me: PersonId;
     today: string;
-    onsave: (e: Omit<FinEntry, 'id'>) => void;
+    /** The entry (its id blank: the caller's to give). */
+    onsave: (e: FinEntry) => void;
     onclose: () => void;
   }
   let { kind, settle, config, names, me, today, onsave, onclose }: Props = $props();
 
   let open = $state(false);
-  let amt = $state('');
-  let desc = $state('');
-  let cat = $state('');
-  let payer = $state<PersonId>('A');
-  let d = $state('');
-  /** A's share, whole percent, as typed. */
-  let aPct = $state('50');
-  // the form filled when it opens (on `kind` alone: reading `payer` or the config here re-ran it on a payer picked or a
-  // read of the record, putting every field back)
+  let d = $state<Draft>(untrack(() => newDraft(me, today, config)));
+  /** The payer's share as typed (null: not typed, so the box shows the share the draft follows: the payer's default). */
+  let typedShare = $state<string | null>(null);
+  /** The values 保存 refused (each field's error shows while it still holds that value). */
+  let refused = $state<{ amt: string; d: string; share: string } | null>(null);
+  // the form filled when it opens (on `kind` alone: reading the payer or the config here re-ran it on a payer picked or
+  // a read of the record, putting every field back)
   $effect(() => {
     const k = kind;
     untrack(() => {
       open = k !== null;
       if (!k) return;
-      payer = k === 's' && settle ? settle.payer : me;
-      amt = k === 's' && settle ? String(settle.amt) : '';
-      desc = k === 's' ? '精算' : '';
-      cat = '';
-      d = today;
-      aPct = String(aDefault(payer));
+      d = k === 's' ? settleDraft(settle, me, today, t('fin.entry.settled')) : newDraft(me, today, config);
+      typedShare = null;
       refused = null;
     });
   });
-  const aDefault = (p: PersonId): number => {
-    const ps = defaultSplitFor(config, p);
-    return percentOf(p === 'A' ? ps : FIN_BP - ps);
-  };
 
-  // (full-width digits, ￥ and ，as a Japanese keyboard types them: the shared readers take them)
-  const yen = $derived(parseYen(amt));
-  const pct = $derived(parsePercent(aPct));
-  const ok = $derived(isFinYen(yen) && isLocalDate(d) && (kind === 's' || pct !== null));
-  /** The values 保存 refused (each field's error shows while it still holds that value). */
-  let refused = $state<{ amt: string; d: string; aPct: string } | null>(null);
-  const amtError = $derived(refused && refused.amt === amt && !isFinYen(yen) ? '1250のように金額を入力してください。' : null);
-  const dateError = $derived(refused && refused.d === d && !isLocalDate(d) ? '日付を入力してください。' : null);
-  const shareError = $derived(refused && kind === 'x' && refused.aPct === aPct && pct === null ? '分担は0〜100で入力してください。' : null);
+  const shareBox = $derived(typedShare ?? shareText(draftShare(d, config)));
+  /** The draft with the typed share set (null: the share typed is junk). */
+  const typed = $derived(typedShare === null || d.k === 's' ? d : withShareText(d, typedShare));
+  const yen = $derived(draftYen(d.amt));
+  const parts = $derived(yen !== null && typed ? finSplit(yen, draftShare(typed, config)) : null);
+  const other = $derived<PersonId>(d.payer === 'A' ? 'B' : 'A');
+  const problems = $derived(draftProblems(d));
+  const amtError = $derived(refused && refused.amt === d.amt && problems.includes('amt') ? t('fin.form.amountError', { example: '1250' }) : null);
+  const dateError = $derived(refused && refused.d === d.d && problems.includes('d') ? t('fin.form.dateError') : null);
+  const shareError = $derived(refused && refused.share === shareBox && !typed ? t('fin.form.shareError') : null);
   let form = $state<HTMLFormElement>();
 
   function save(): void {
     if (!kind) return;
-    if (!ok) {
-      refused = { amt, d, aPct };
+    const e = typed && entryOf(typed, '', config);
+    if (!e) {
+      refused = { amt: d.amt, d: d.d, share: shareBox };
       queueMicrotask(() => form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
-    const aBp = (pct ?? 0) * 100;
-    onsave({ k: kind, d, amt: yen!, payer, ps: kind === 's' ? 0 : payer === 'A' ? aBp : FIN_BP - aBp, desc: desc.trim().slice(0, FIN_DESC), cat: kind === 's' ? '' : cat });
+    onsave(e);
     open = false;
   }
 </script>
 
-<Sheet name="money.desk.add" bind:open title={kind === 's' ? '精算する' : '支出を追加'} onclose={onclose} focusField>
+<Sheet name="money.desk.add" bind:open title={kind === 's' ? t('fin.form.settleTitle') : t('fin.form.addTitle')} onclose={onclose} focusField>
   <form class="f" bind:this={form} onsubmit={(e) => (e.preventDefault(), save())} novalidate data-desk-form={kind}>
-    <label><span>金額</span><input class="input" inputmode="numeric" bind:value={amt} placeholder="0" aria-invalid={amtError ? 'true' : undefined}
+    <label><span>{t('fin.form.amount')}</span><input class="input" inputmode="numeric" bind:value={d.amt} placeholder="0" aria-invalid={amtError ? 'true' : undefined}
       aria-describedby={amtError ? 'desk-f-amt-e' : undefined} data-f-amt />
       {#if amtError}<small class="err" id="desk-f-amt-e" role="status" data-f-error="amt">{amtError}</small>{/if}</label>
     {#if kind === 's'}
-      <p class="soft"><Phrases text={`${names[payer]}が${names[payer === 'A' ? 'B' : 'A']}に${yen ? formatYen(yen) : '…'}を返したことを記録します。`} /></p>
+      <p class="soft"><Phrases text={t('fin.form.settlementHint', { payer: names[d.payer], other: names[other] })} /></p>
     {/if}
-    <label><span>メモ</span><input class="input" bind:value={desc} maxlength={FIN_DESC} data-f-desc /></label>
+    <label><span>{t('fin.form.note')}</span><input class="input" bind:value={d.desc} maxlength={FIN_DESC} data-f-desc /></label>
     {#if kind === 'x' && config.notes.length}
-      <div class="chips" role="group" aria-label="よく使うメモ">
-        {#each config.notes as n (n)}<button type="button" class="chip" aria-pressed={desc === n} onclick={() => (desc = n)}>{n}</button>{/each}
+      <div class="chips" role="group" aria-label={t('fin.notePresets')}>
+        {#each config.notes as n (n)}<button type="button" class="chip" aria-pressed={d.desc === n} onclick={() => (d.desc = d.desc === n ? '' : n)}>{n}</button>{/each}
       </div>
     {/if}
     {#if kind === 'x'}
-      <label><span>カテゴリー</span>
-        <select class="input" bind:value={cat} data-f-cat>
-          <option value="">未分類</option>
+      <label><span>{t('fin.form.category')}</span>
+        <select class="input" bind:value={d.cat} data-f-cat>
+          <option value="">{t('fin.sum.uncategorized')}</option>
           {#each config.cats as c (c)}<option value={c}>{c}</option>{/each}
         </select>
       </label>
     {/if}
     <div class="two">
-      <label><span>支払った人</span>
-        <select class="input" bind:value={payer} onchange={() => (aPct = String(aDefault(payer)))} data-f-payer>
+      <label><span>{t('fin.whoPaid')}</span>
+        <select class="input" bind:value={d.payer} data-f-payer>
           <option value="A">{names.A}</option><option value="B">{names.B}</option>
         </select>
       </label>
-      <label><span>日付</span><input class="input" type="date" bind:value={d} aria-invalid={dateError ? 'true' : undefined}
+      <label><span>{t('fin.form.date')}</span><input class="input" type="date" bind:value={d.d} aria-invalid={dateError ? 'true' : undefined}
         aria-describedby={dateError ? 'desk-f-date-e' : undefined} data-f-date />
         {#if dateError}<small class="err" id="desk-f-date-e" role="status" data-f-error="date">{dateError}</small>{/if}</label>
     </div>
     {#if kind === 'x'}
-      <label><span>分担（{names.A}の分 %）</span>
-        <input class="input" inputmode="numeric" bind:value={aPct} aria-invalid={shareError ? 'true' : undefined} data-f-share />
+      <label><span>{t('fin.form.split')}（{t('fin.share', { owner: t('fin.namePossessive', { name: names[d.payer] }) })} %）</span>
+        <input class="input" inputmode="decimal" value={shareBox} oninput={(e) => (typedShare = e.currentTarget.value)} aria-invalid={shareError ? 'true' : undefined} data-f-share />
         {#if shareError}<small class="err" role="status" data-f-error="share">{shareError}</small>
-        {:else if pct !== null}<small class="soft">{names.A} {pct}% · {names.B} {100 - pct}%</small>{/if}
+        {:else if parts}<small class="soft" data-f-parts>{t('fin.form.breakdown', { payer: names[d.payer], payerAmount: formatYen(parts.payerYen), other: names[other], otherAmount: formatYen(parts.otherYen) })}</small>{/if}
       </label>
     {/if}
-    <button type="submit" class="btn small" data-f-save>{kind === 's' ? '精算を記録' : '保存'}</button>
+    <button type="submit" class="btn small" data-f-save>{kind === 's' ? t('fin.form.settleSave') : t('fin.save')}</button>
   </form>
 </Sheet>
 

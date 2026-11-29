@@ -18,8 +18,13 @@ import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
+import { swallowed } from '#lib/quiet.ts';
 import { dropMoney, readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
 import type { MoneySource } from './source.ts';
+
+/** A pairing's answer, as the page says it: kept and ready; the code or key refused; the relay busy or its reply
+ *  unreadable; the relay unreachable; the guest's key (メンバー専用). */
+type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest';
 
 type Reply = { ok: true; me: Who; now: string; rev: string; rows: { events: EventRow[] }; next?: string };
 /** A background read's floor (a phone shown again, back online). */
@@ -201,15 +206,23 @@ class StandaloneMoney implements MoneySource {
     }
   }
 
-  /** A one-time code from the island app (`ABCD-EFGH`): this member's key. */
-  async redeem(code: string): Promise<'ok' | 'wrong' | 'wait' | 'guest'> {
+  /** A one-time code from the island app (`ABCD-EFGH`): this member's key. The relay unreachable is `offline`, a
+   *  reply not JSON (a proxy's page) `wait`: each counted for IslandLog (`swallow:fin.pair.net` / `.reply`). */
+  async redeem(code: string): Promise<PairResult> {
     const url = relayUrl('/api');
     if (!url) return 'wait';
+    let res: Response;
+    try {
+      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code }) });
+    } catch {
+      swallowed('fin.pair.net');
+      return 'offline';
+    }
     let r: { ok?: boolean; me?: unknown; key?: unknown; error?: unknown };
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code }) });
       r = (await res.json()) as typeof r;
     } catch {
+      swallowed('fin.pair.reply');
       return 'wait';
     }
     if (r.ok && typeof r.key === 'string' && (r.me === 'A' || r.me === 'B')) return this.#paired(r.key, r.me);
@@ -217,9 +230,9 @@ class StandaloneMoney implements MoneySource {
   }
 
   /** The old way: the key pasted (whoami says whose). */
-  async pairKey(key: string): Promise<'ok' | 'wrong' | 'wait' | 'guest'> {
+  async pairKey(key: string): Promise<PairResult> {
     const r = await whoami(key);
-    if (!r.ok) return r.error === 'unauthorized' || r.error === 'bad_request' ? 'wrong' : 'wait';
+    if (!r.ok) return r.error === 'unauthorized' || r.error === 'bad_request' ? 'wrong' : r.error === 'offline' ? 'offline' : 'wait';
     if (r.me === 'G') return (this.state = 'guest');
     return this.#paired(key, r.me);
   }

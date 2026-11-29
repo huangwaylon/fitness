@@ -182,6 +182,13 @@ test('the pairing’s refusals: busy says wait; a key the record doesn’t know 
   await expect(msg).toHaveText('今はつなげません。少し待ってからもう一度お試しください');
   await expect(field).not.toHaveValue(''); // (kept to try again)
   record.tamper(null);
+  // the relay unreachable: said so (never silence), the code kept, the button given back
+  await page.route('**/api', (route) => route.abort('internetdisconnected'));
+  await press(go);
+  await expect(msg).toHaveText('つながりません。インターネット接続を確かめて、もう一度お試しください');
+  await expect(field).not.toHaveValue('');
+  await expect(go).toBeEnabled();
+  await page.unroute('**/api');
   // the key instead
   await press(page.locator('[data-fin-pair-swap]'));
   await expect(page.locator('[data-fin-pair="key"]')).toBeVisible();

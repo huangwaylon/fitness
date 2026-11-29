@@ -1,0 +1,93 @@
+// The entry draft both forms share (components/finance/entryDraft.ts): the phone's EntryForm and the desk's
+// EntryDialog. Defaults on open, a payer switch, reading what's typed, what a save refuses, the fin_e built (the phone's
+// outputs as before; the desk's as its old dialog made them where the two agreed).
+import { describe, expect, it } from 'vitest';
+import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
+import { draftOf, draftOfRecurring, draftProblems, draftShare, draftYen, entryOf, newDraft, settleDraft, shareText, withShareText } from './entryDraft.ts';
+
+const cfg = { cats: ['食費', '外食'], split: { A: 8000, B: 5000 }, notes: [] };
+const e = (o: Partial<FinEntry> = {}): FinEntry => ({ id: 'e1', k: 'x', d: '2026-11-03', amt: 1000, payer: 'A', ps: 5000, desc: 'スーパー', cat: '食費', ...o });
+
+describe('the entry form (the phone’s outputs, unchanged)', () => {
+  it('a new draft: mine, the first category, following the default; saved with the payer’s default share', () => {
+    const d = newDraft('B', '2026-11-20', cfg);
+    expect(d).toMatchObject({ payer: 'B', cat: '食費', held: null });
+    expect(entryOf({ ...d, amt: '1,200' }, 'x1', cfg)).toEqual({ id: 'x1', k: 'x', d: '2026-11-20', amt: 1200, payer: 'B', ps: 5000, desc: '', cat: '食費' });
+    expect(entryOf({ ...d, payer: 'A', amt: '1000' }, 'x1', cfg)?.ps).toBe(8000);
+  });
+  it('refuses a missing, zero, junk or over-1億 amount; takes the bounds and a typed comma', () => {
+    const d = newDraft('A', '2026-11-20', cfg);
+    for (const amt of ['', '0', 'abc', '-5', '100,000,001']) expect(entryOf({ ...d, amt }, 'x', cfg)).toBeNull();
+    expect(['1', '100,000,000', ' 1,250 ', '￥１，２００'].map(draftYen)).toEqual([1, 100_000_000, 1250, 1200]);
+  });
+  it('a note saved trimmed; no category configured: blank', () => {
+    expect(entryOf({ ...newDraft('A', '2026-11-20', cfg), amt: '5', desc: '  ランチ ' }, 'x', cfg)?.desc).toBe('ランチ');
+    expect(newDraft('A', '2026-11-20', { cats: [] }).cat).toBe('');
+  });
+  it('an edit keeps its share pinned (a payer switch keeps it) and drops the import mark and a delete', () => {
+    const d = draftOf(e({ ps: 7000, imp: 1, del: 5 }), cfg);
+    expect(d.held).toEqual({ mode: 'custom', pct: 70, ps: 7000 });
+    expect(entryOf({ ...d, payer: 'B' }, 'e1', cfg)).toEqual({ id: 'e1', k: 'x', d: '2026-11-03', amt: 1000, payer: 'B', ps: 7000, desc: 'スーパー', cat: '食費' });
+  });
+  it('a settlement saves share 0 and no category', () => {
+    const d = draftOf(e({ k: 's', ps: 0, desc: '', cat: '' }), cfg);
+    expect(entryOf(d, 'e1', cfg)).toMatchObject({ k: 's', ps: 0, cat: '' });
+  });
+  it('a recurring month opens empty when variable, following the default when blank', () => {
+    const d = draftOfRecurring({ id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '光熱費' }, cfg);
+    expect(d).toMatchObject({ amt: '', desc: '電気代', cat: '光熱費', held: null });
+    // a fixed one with a pinned share: both shown, saved under the month's instance id
+    const f = draftOfRecurring({ id: 't#2026-11', k: 'x', d: '2026-11-05', amt: 1490, payer: 'B', ps: 7000, desc: '動画', cat: '' }, cfg);
+    expect(f).toMatchObject({ amt: '1490', cat: '食費', held: { mode: 'custom', ps: 7000 } });
+    expect(entryOf(f, 't#2026-11', cfg)).toMatchObject({ id: 't#2026-11', amt: 1490, ps: 7000, d: '2026-11-05' });
+  });
+});
+
+describe('the payer switch', () => {
+  it('keeps every typed field; an unset share follows the new payer’s default, a set one stays the payer’s', () => {
+    const typed = { ...newDraft('A', '2026-11-20', cfg), amt: '1200', desc: 'ランチ', cat: '外食', d: '2026-10-02' };
+    const switched = { ...typed, payer: 'B' as const };
+    expect(switched).toMatchObject({ amt: '1200', desc: 'ランチ', cat: '外食', d: '2026-10-02' });
+    expect([draftShare(typed, cfg), draftShare(switched, cfg)]).toEqual([8000, 5000]);
+    const set = withShareText(typed, '70')!;
+    expect(draftShare({ ...set, payer: 'B' }, cfg)).toBe(7000);
+  });
+});
+
+describe('the desk’s share box and its settlement', () => {
+  it('a share shown exact to its basis points; typed whole, with %, full-width or to two decimals; junk refused', () => {
+    expect([8000, 3333, 5000, 0, 10000].map(shareText)).toEqual(['80', '33.33', '50', '0', '100']);
+    const d = newDraft('A', '2026-11-20', cfg);
+    expect(['60', '60%', '６０％', '33.33', ' 0 ', '100'].map((s) => draftShare(withShareText(d, s)!, cfg))).toEqual([6000, 6000, 6000, 3333, 0, 10000]);
+    for (const s of ['', 'abc', '101', '-5', '33.333', '50,5']) expect(withShareText(d, s)).toBeNull();
+  });
+  it('a default share never rounded through the box (3333 stays 3333: the old dialog saved 3300)', () => {
+    const c = { ...cfg, split: { A: 3333, B: 5000 } };
+    const d = { ...newDraft('A', '2026-11-20', c), amt: '1000' };
+    expect(entryOf(withShareText(d, shareText(draftShare(d, c)))!, '', c)?.ps).toBe(3333);
+  });
+  it('the old dialog’s outputs where it agreed: default share, the payer’s share typed, a settlement', () => {
+    const d = { ...newDraft('A', '2026-11-04', cfg), amt: '￥１，２００', desc: 'ランチ', cat: '' };
+    expect(entryOf(d, '', { split: { A: 6000, B: 5000 } })).toEqual({ id: '', k: 'x', d: '2026-11-04', amt: 1200, payer: 'A', ps: 6000, desc: 'ランチ', cat: '' });
+    expect(entryOf(withShareText({ ...d, payer: 'B' }, '30')!, '', cfg)).toMatchObject({ payer: 'B', ps: 3000 });
+    const s = settleDraft({ payer: 'B', amt: 4321 }, 'A', '2026-11-04', '精算');
+    expect(entryOf(s, '', cfg)).toEqual({ id: '', k: 's', d: '2026-11-04', amt: 4321, payer: 'B', ps: 0, desc: '精算', cat: '' });
+    expect(settleDraft(null, 'A', '2026-11-04', '精算')).toMatchObject({ payer: 'A', amt: '', k: 's' });
+  });
+  it('the yen breakdown is finSplit of the saved share (the two parts add back)', () => {
+    const d = withShareText({ ...newDraft('A', '2026-11-04', cfg), amt: '1001' }, '33.33')!;
+    const p = finSplit(draftYen(d.amt)!, draftShare(d, cfg));
+    expect(p).toEqual({ payerYen: Math.round(1001 * 3333 / 10000), otherYen: 1001 - Math.round(1001 * 3333 / 10000) });
+  });
+});
+
+describe('what a save refuses', () => {
+  it('the amount, then the date, in the form’s order; none: saved', () => {
+    const d = newDraft('A', '2026-11-20', cfg);
+    expect(draftProblems(d)).toEqual(['amt']);
+    expect(draftProblems({ ...d, d: '' })).toEqual(['amt', 'd']);
+    expect(draftProblems({ ...d, amt: '5', d: '2026-02-30' })).toEqual(['d']);
+    expect(entryOf({ ...d, amt: '5', d: '' }, 'x', cfg)).toBeNull();
+    expect(draftProblems({ ...d, amt: '5' })).toEqual([]);
+  });
+});

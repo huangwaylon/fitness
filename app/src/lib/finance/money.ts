@@ -127,6 +127,15 @@ export function parsePercent(text: string): number | null {
   return m && Number(m[1]) <= 100 ? Number(m[1]) : null;
 }
 
+/** A percent typed or pasted (a share: `60`, `60%`, or to two decimals, `33.33`: the old app's thirds, which the grid
+ *  copies exactly so a paste or ⌘D never rounds a share) as basis points 0…FIN_BP, or null. */
+export function percentBp(text: string): number | null {
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?%?$/.exec(typed(text).trim());
+  if (!m) return null;
+  const bp = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return bp <= FIN_BP ? bp : null;
+}
+
 /** A day of the month typed (a recurring cost's), 1…31, or null. */
 export function parseDay(text: string): number | null {
   const t = typed(text).trim();

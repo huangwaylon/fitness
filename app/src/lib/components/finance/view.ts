@@ -2,10 +2,10 @@
 // app's (sharedfinances: identity.js PERSON_MARK, split.js toSplit / nextSplit / splitAtPercent, dates.js dayLabel /
 // monthLabel, recurring.js templateFormProblem, i18n usePeopleLabels / useEntryTitle) on fitness's data model (basis
 // points, A / B, contract/finance.ts). The money itself is lib/finance/'s. i18n keys come back with their params. Pure.
-import { FIN_BP, isFinYen, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
-import { parseDay, parseYen } from '#lib/finance/money.ts';
+import { FIN_BP, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+import { parseDay } from '#lib/finance/money.ts';
 import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
-import type { FinDraft } from '#lib/finance/recurring.ts';
+import { draftYen, savedShare, toSplit, type Split } from './entryDraft.ts';
 import type { PersonId } from '#lib/types.ts';
 
 /** The two people's names (their villagers'). */
@@ -67,72 +67,6 @@ export function dayLabel(d: string, today: string, labels: { today: string; yest
   if (d === y) return labels.yesterday;
   const o: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' };
   return dtf(locale, d.slice(0, 4) === today.slice(0, 4) ? o : { ...o, year: 'numeric' }).format(utc(d));
-}
-
-/** The split control's state (split.js): `default` follows the payer's configured share (a template's only), `even`
- *  half, `custom` a percentage of the PAYER's share (`ps`: its basis points, exact: an imported 33.3 % stays so until
- *  the slider moves). */
-export interface Split {
-  mode: 'default' | 'even' | 'custom';
-  pct: number;
-  ps: number | null;
-}
-/** A stored share as the control: null → default, half → even, else custom. */
-export function toSplit(ps: number | null, configured = EVEN): Split {
-  if (ps === null) return { mode: 'default', pct: percentOf(configured), ps: null };
-  return { mode: ps === EVEN ? 'even' : 'custom', pct: percentOf(ps), ps };
-}
-/** A mode picked: custom starts on the configured share (custom at exactly half still reads custom). */
-export function nextSplit(mode: Split['mode'], configured: number): Split {
-  if (mode === 'default') return toSplit(null, configured);
-  if (mode === 'even') return toSplit(EVEN);
-  return { mode: 'custom', pct: percentOf(configured), ps: configured };
-}
-/** The slider or a preset: custom at a whole percent. */
-export const splitAtPercent = (pct: number): Split => ({ mode: 'custom', pct, ps: pct * 100 });
-/** The control as shown: what was set (`held`), else the payer's configured share (an entry's null: following it, so a
- *  payer switch re-derives it). */
-export const shownSplit = (held: Split | null, configured: number): Split => held ?? toSplit(configured);
-/** The share a split saves: even's half, custom's own, default's null (a template's blank: it keeps following). */
-export const savedShare = (s: Split): number | null => (s.mode === 'even' ? EVEN : s.ps);
-
-/** The entry form as typed (EntryFormSheet's fields): `held` the split control's own state, null while an entry
- *  follows the payer's default. */
-export interface Draft {
-  k: 'x' | 's';
-  amt: string;
-  desc: string;
-  cat: string;
-  payer: PersonId;
-  d: string;
-  held: Split | null;
-}
-
-/** A new expense: paid by me, on `day`, the first category, following the payer's default split. */
-export const newDraft = (me: PersonId, day: string, config: Pick<FinConfig, 'cats'>): Draft =>
-  ({ k: 'x', amt: '', desc: '', cat: config.cats[0] ?? '', payer: me, d: day, held: null });
-
-/** An entry's draft (編集): its share as stored, pinned. */
-export const draftOf = (e: FinEntry, config: Pick<FinConfig, 'cats'>): Draft =>
-  ({ k: e.k, amt: String(e.amt), desc: e.desc, cat: e.cat || (e.k === 's' ? '' : config.cats[0] ?? ''), payer: e.payer, d: e.d, held: e.k === 's' ? null : toSplit(e.ps) });
-
-/** A recurring month as an ADD (a variable amount opens empty; a blank share follows the payer's default). */
-export const draftOfRecurring = (r: FinDraft, config: Pick<FinConfig, 'cats'>): Draft =>
-  ({ k: 'x', amt: r.amt ? String(r.amt) : '', desc: r.desc, cat: r.cat || (config.cats[0] ?? ''), payer: r.payer, d: r.d, held: r.ps === null ? null : toSplit(r.ps) });
-
-/** The amount a draft says, or null when it can't be saved (whole yen, 1…100,000,000). */
-export function draftYen(amt: string): number | null {
-  const y = parseYen(amt);
-  return y !== null && isFinYen(y) ? y : null;
-}
-
-/** The entry a draft saves under `id` (null: the amount is refused). An edit clears a delete and never carries the
- *  import's mark. */
-export function entryOf(d: Draft, id: string, config: Pick<FinConfig, 'split'>): FinEntry | null {
-  const amt = draftYen(d.amt);
-  if (amt === null) return null;
-  const ps = d.k === 's' ? 0 : (savedShare(shownSplit(d.held, defaultSplitFor(config, d.payer))) ?? defaultSplitFor(config, d.payer));
-  return { id, k: d.k, d: d.d, amt, payer: d.payer, ps, desc: d.k === 's' ? d.desc : d.desc.trim(), cat: d.k === 's' ? '' : d.cat };
 }
 
 /** The template form as typed. */
