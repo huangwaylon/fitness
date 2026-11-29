@@ -98,8 +98,8 @@ class Todo {
     const ord = ordBetween(sibs[i - 1]?.ord, sibs[i]?.ord);
     if (ord !== null) return ord === x.ord || this.#set(x, { ord }).ok;
     sibs.splice(i, 0, x);
-    sibs.forEach((s, n) => s.ord !== n && this.#set(s, { ord: n }));
-    return true;
+    // (every renumbered one sent, even after a refusal: its neighbours' ords stay apart either way)
+    return sibs.map((s, n) => s.ord === n || this.#set(s, { ord: n }).ok).every(Boolean);
   }
   removeHeld(id: string, holdMs: number): SendResult {
     return this.#find(id) ? this.#held(id, holdMs) : { ok: false };

@@ -70,6 +70,8 @@
   /** Why 保存 didn't save (shown by the button). */
   let saveErr = $state<string | null>(null);
   let picked = $state('');
+  /** The name and date the last file filled in (a later file replaces them, never what was typed). */
+  let fromFile = { name: '', date: '' };
 
   const start = untrack(() => JSON.stringify([name, area, date, status, km, gain, hh, mm, notes]));
   const unsaved = () => !!url.trim() || !!picked || JSON.stringify([name, area, date, status, km, gain, hh, mm, notes]) !== start;
@@ -135,7 +137,6 @@
     const input = e.currentTarget as HTMLInputElement, f = input.files?.[0];
     err = null;
     if (!f) return;
-    picked = f.name;
     let t: TrackFile | null = null, text = '', up = 0;
     try {
       // (a phone's day out is a few MB at most)
@@ -158,20 +159,26 @@
       // (the same file picked again fires change again)
       input.value = '';
     }
+    // (a file that failed leaves the last one's track, name and figures as they were: `picked` names the track saved)
+    picked = f.name;
     track = t;
-    name ||= gpxName(text, f.name).slice(0, HIKE_NAME);
-    date ||= gpxDay(text);
+    // the name and date from the file, unless typed: an earlier file's own ones are replaced by this one's
+    const n = gpxName(text, f.name).slice(0, HIKE_NAME), d = gpxDay(text);
+    if (!name || name === fromFile.name) name = n;
+    if (!date || date === fromFile.date) date = d;
+    fromFile = { name: n, date: d };
     km = String(Math.round(t.len / 100) / 10);
     gain = String(up);
     read = true;
   }
 
-  const num = (s: string, max: number): number | undefined => {
-    const n = Number(s.trim().replace(',', '.'));
+  /** A figure typed: `dec`, a comma is its decimal point (1,5 km); else a thousands separator (1,234 m). */
+  const num = (s: string, max: number, dec = false): number | undefined => {
+    const n = Number(dec ? s.trim().replace(',', '.') : s.trim().replace(/,/g, ''));
     return s.trim() && Number.isFinite(n) && n >= 0 && n <= max ? n : undefined;
   };
   function fields(): HikeFields {
-    const k = num(km, 1000), g = num(gain, 20_000), h = num(hh, 99), m = num(mm, 59);
+    const k = num(km, 1000, true), g = num(gain, 20_000), h = num(hh, 99), m = num(mm, 59);
     const f: HikeFields = { ...base, src: mode, name: name.trim(), area: area.trim(), status } as HikeFields;
     for (const key of ['date', 'km', 'gainM', 'time', 'notes'] as const) delete f[key];
     if (date) f.date = date;
@@ -188,7 +195,7 @@
   function badFigures(): string[] {
     const bad = (s: string, max: number) => !!s.trim() && num(s, max) === undefined;
     return [
-      ...(typed && bad(km, 1000) ? [pick(S.statDist, L)] : []),
+      ...(typed && !!km.trim() && num(km, 1000, true) === undefined ? [pick(S.statDist, L)] : []),
       ...(typed && bad(gain, 20_000) ? [pick(S.statGain, L)] : []),
       ...(mode !== 'yamap' && (bad(hh, 99) || bad(mm, 59)) ? [pick(S.statTime, L)] : [])
     ];

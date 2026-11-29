@@ -284,3 +284,20 @@ test('this phone’s opt-in: asked in the tap, handed to the relay; a chosen per
   await top(a).locator('[data-todo-save]')[how]();
   await expect(chip(a, '歯医者').locator('svg')).toHaveCount(1);
 });
+
+test('the opt-in from 編集 (この端末で受け取る) turns the foot’s switch on too: one stored switch', async ({ browser }, info) => {
+  const how = howOf(info.project.name);
+  const island = newIsland();
+  seed(island, 'A', 'dhome002', [{ text: '薬', due: '2026-11-05T09:30' }]);
+  const { page: a } = await phone(browser, island, 'A', how, { push: true });
+  await fromMenu(a, 'todo', how);
+  const sw = a.locator('[data-todo-notify] [role="switch"]');
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await chip(a, '薬')[how]();
+  await top(a).locator('[data-due-rem="at"]')[how]();
+  await top(a).locator('[data-due-enable]')[how]();
+  await expect(top(a).locator('[data-due-enable]')).toHaveCount(0);
+  await top(a).locator('[data-todo-save]')[how]();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(a.locator('[data-todo-push-test]')).toBeVisible();
+});

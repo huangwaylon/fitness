@@ -126,6 +126,20 @@ test('上へ / 下へ move an item; 削除 acts at once with 取り消す; 完�
   await expect(texts(b)).toHaveText(['パン', '牛乳'], { timeout: 15_000 });
 });
 
+test('上へ moves from where the item is now: the partner removed one above it while its actions were open', async ({ browser }, info) => {
+  const how = howOf(info.project.name);
+  const island = newIsland();
+  seed(island, 'A', ['牛乳', '卵', 'パン', 'りんご']);
+  const a = await phone(browser, island, 'A', how);
+  await acts(a, 'パン')[how]();
+  await expect(top(a).locator('[data-action="up"]')).toBeVisible();
+  // the partner's removal of the first, arriving with the actions open
+  expect(island.event('B', 'todo', { id: 'dseed000', at: island.now() + 10, rm: true })).toMatchObject({ ok: true });
+  await expect(texts(a)).toHaveText(['卵', 'パン', 'りんご']);
+  await top(a).locator('[data-action="up"]')[how]();
+  await expect(texts(a)).toHaveText(['パン', '卵', 'りんご']);
+});
+
 test('the guest adds, ticks and edits as a member does; a migrated list reads as its title over its first lines', async ({ browser }, info) => {
   const how = howOf(info.project.name);
   const island = newIsland();

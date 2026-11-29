@@ -351,4 +351,20 @@ describe('the live map', () => {
     q.at(north(20), 8, 10_000);
     expect(q.live.at!.d).toBeGreaterThan(prep.total - 100);
   });
+
+  it('resumed 11 h on from a car park 1.5 km off (the kept place too old to search from): the neutral approach, never the alert', () => {
+    const kv = mem();
+    kv.setItem(DEVICE.hikeNow, JSON.stringify({ slug: 'oab', d: 1400, dir: 1, t: Date.now() - 11 * 3_600_000 }));
+    const p = phone({ kv });
+    p.live.resumeHike();
+    expect(p.live.hiking).toBe(true);
+    for (let i = 0; i < 5; i++) p.at(north(0, 1500 - i * 10));
+    expect(p.live.off).toMatchObject({ approach: true });
+    expect(p.live.slot).toBe('toRoute');
+    // kept a minute ago: the route was reached, so the same place is off it (the alert)
+    const q = phone({ kv: (kv.setItem(DEVICE.hikeNow, JSON.stringify({ slug: 'oab', d: 400, dir: 1, t: Date.now() - 60_000 })), kv) });
+    q.live.resumeHike();
+    for (let i = 0; i < 5; i++) q.at(north(400, 1500 - i * 10));
+    expect(q.live.off).toMatchObject({ approach: false });
+  });
 });

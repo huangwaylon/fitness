@@ -8,9 +8,10 @@
   import { t, i18n } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { pushSupport, type EnableResult, type TestResult } from '#lib/push/phone.ts';
-  import { pushState, todoPush } from './push.svelte.ts';
+  import { pushState, syncPhone, todoPush } from './push.svelte.ts';
 
-  let on = $state(todoPush.on());
+  /** The stored switch, shared with 編集's opt-in (DueFields) and kept fresh by each opening's refresh. */
+  const on = $derived(pushState.phone);
   let busy = $state(false);
   let why = $state<EnableResult | null>(null);
   let tested = $state<TestResult | null>(null);
@@ -29,9 +30,9 @@
     if (busy) return;
     if (on) {
       cue('toggle-off');
-      on = false;
+      pushState.phone = false;
       why = tested = null;
-      void todoPush.disable();
+      void todoPush.disable().then(syncPhone);
       return;
     }
     if (!usable) return void cue('boop');
@@ -39,10 +40,10 @@
     why = tested = null;
     void todoPush.enable(vapid, lang()).then((r) => {
       busy = false;
-      on = r === 'on';
+      syncPhone();
       why = r;
       support = pushSupport();
-      cue(on ? 'toggle-on' : 'boop');
+      cue(r === 'on' ? 'toggle-on' : 'boop');
     });
   }
   async function test() {
@@ -50,7 +51,7 @@
     busy = true;
     tested = await todoPush.test(vapid, lang());
     busy = false;
-    if (tested !== 'sent') on = todoPush.on();
+    syncPhone();
   }
 </script>
 

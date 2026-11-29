@@ -10,7 +10,7 @@ function memCaches() {
     match: async (k: RequestInfo | URL) => m.get(String(k instanceof Request ? k.url : k))?.clone(),
     put: async (k: RequestInfo | URL, r: Response) => void m.set(String(k instanceof Request ? k.url : k), r.clone()),
     keys: async () => [...m.keys()].map((u) => new Request(u)),
-    delete: async (k: RequestInfo | URL) => m.delete(String(k))
+    delete: async (k: RequestInfo | URL) => m.delete(String(k instanceof Request ? k.url : k))
   }) as unknown as Cache;
   return {
     all,
@@ -142,5 +142,68 @@ describe('saving an area', () => {
     await deleteArea(store, 't-usgs');
     expect(all.has(cacheOf('t-usgs'))).toBe(false);
     expect(await readManifest(store, 't-usgs')).toBeNull();
+  });
+
+  it('更新 cut short keeps the old tiles serving (never a hole); its resume asks only the old build’s again, then done', async () => {
+    const { all, store } = memCaches();
+    await saveArea(plan('ofm', 8), deps(host({ build: 'old_pt' }), store));
+    const ctl = new AbortController();
+    let n = 0;
+    await expect(saveArea(plan('ofm', 8), deps(host({ build: 'new_pt' }), store), () => ++n === 4 && ctl.abort(), ctl.signal)).rejects.toThrow();
+    const c = all.get(cacheOf('t-ofm'))!;
+    expect(c.size).toBe(8 + 2);
+    const builds = await Promise.all([...c.entries()].filter(([k]) => k.endsWith('.pbf')).map(([, r]) => r.headers.get('x-island-build')));
+    expect(builds.filter((b) => b === 'new_pt').length).toBeGreaterThan(0);
+    expect(builds.filter((b) => b === 'new_pt').length).toBeLessThan(8);
+    const part = (await readManifest(store, 't-ofm'))!;
+    expect(part).toMatchObject({ tileVersion: 'new_pt', done: false });
+    const h = host({ build: 'new_pt' });
+    const m = await saveArea(plan('ofm', 8), deps(h, store));
+    expect(m).toMatchObject({ tileVersion: 'new_pt', stored: 8, bytes: 800, done: true });
+    expect(h.tiles().length).toBe(8 - part.stored);
+  });
+
+  it('an area saved before tiles carried their build resumes from its manifest’s (nothing fetched twice)', async () => {
+    const { all, store } = memCaches();
+    await saveArea(plan('ofm', 4), deps(host({ build: 'b_pt' }), store));
+    const c = all.get(cacheOf('t-ofm'))!;
+    for (const [k, r] of c) if (k.endsWith('.pbf')) c.set(k, new Response(new Uint8Array(100), { headers: { 'x-island-bytes': r.headers.get('x-island-bytes')! } }));
+    const h = host({ build: 'b_pt' });
+    expect(await saveArea(plan('ofm', 4), deps(h, store))).toMatchObject({ stored: 4, bytes: 400, done: true });
+    expect(h.tiles()).toEqual([]);
+  });
+
+  it('a body cut off mid-tile is asked again like a failed fetch (the save goes on); a tile left out of the plan is dropped', async () => {
+    const { all, store } = memCaches();
+    const broken = new Set<string>();
+    const h = host();
+    const f = h.f;
+    h.f = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await f(input, init);
+      const url = String(input);
+      if (url.endsWith('/14/1/7.pbf') && !broken.has(url)) {
+        broken.add(url);
+        return { ok: true, status: 200, type: 'basic', headers: new Headers(), blob: () => Promise.reject(new TypeError('Load failed')) } as unknown as Response;
+      }
+      return res;
+    }) as typeof fetch;
+    const m = await saveArea(plan('ofm', 6), deps(h, store));
+    expect(m).toMatchObject({ stored: 6, done: true });
+    // the plan shrunk to 3 (a trip's places changed): 3 stored, the others gone, never over 100 %
+    const seen: number[] = [];
+    const m2 = await saveArea(plan('ofm', 3), deps(host(), store), (p) => seen.push(p.done / p.total));
+    expect(m2).toMatchObject({ tiles: 3, stored: 3, bytes: 300, done: true });
+    expect(Math.max(...seen)).toBe(1);
+    expect([...all.get(cacheOf('t-ofm'))!.keys()].filter((k) => k.endsWith('.pbf'))).toHaveLength(3);
+  });
+
+  it('止める during a retry’s wait stops at once (the wait cut short)', async () => {
+    const { store } = memCaches();
+    const ctl = new AbortController();
+    const h = host({ fail: (u) => u.endsWith('/14/0/7.png') });
+    const waits: number[] = [];
+    const sleep = (ms: number) => (waits.push(ms), ms >= 1000 ? (ctl.abort(), new Promise<void>(() => {})) : Promise.resolve());
+    await expect(saveArea(plan('gsi', 2), { ...deps(h, store), sleep }, () => {}, ctl.signal)).rejects.toThrow();
+    expect(waits.filter((w) => w >= 1000)).toEqual([1000]);
   });
 });

@@ -114,7 +114,10 @@
   /** The day shown (null: today, following the clock). */
   let picked_d = $state<LocalDate | null>(null);
   const today = $derived(view?.today ?? '');
-  const date = $derived(picked_d ?? today);
+  /** Today as it was when a level opened over the day (a meal's search, its amount, an editor): what it logs stays on
+   *  that day when midnight passes meanwhile (as quickAdd's day at its tap). Null on the day itself. */
+  let heldDay = $state<LocalDate | null>(null);
+  const date = $derived(picked_d ?? heldDay ?? today);
   /** My own day, up to today: ＋ and the entries take taps (tomorrow's いつもの is only shown). */
   const mine = $derived(who === me && date <= today);
   /** A past day of mine I've added to or changed this opening (a meal's ＋, an entry's amount): it is being logged, so
@@ -144,6 +147,10 @@
   let root: HTMLElement | undefined = $state();
   let scroller: Element | null = null;
   const levels = new Levels({ scroller: () => (scroller ??= root?.closest('[data-food-sheet]') ?? null), root: () => root, leave });
+  $effect.pre(() => {
+    const over = levels.stack.length > 0;
+    untrack(() => (heldDay = over ? (heldDay ?? today) : null));
+  });
   const top = $derived(levels.top);
   /** A meal's search's さいきん: that meal's foods first (recentOf). */
   const mealRecent = $derived(top?.k === 'search' ? recentOf(myEntries, 20, top.meal) : recent);

@@ -155,9 +155,11 @@ export class Live {
     this.began = resumed ? resumed.s : Date.now();
     if (this.note.start(this.noteInfo(), resumed ? 'resume' : 'tap')) this.flash('noteHint', NOTE_MS);
     this.eff = effort(p);
-    this.matcher = new Matcher(p, resumed && resumable(p, resumed, this.std(), Date.now(), this.eff));
+    const place = resumed && resumable(p, resumed, this.std(), Date.now(), this.eff);
+    this.matcher = new Matcher(p, place);
     this.offr.reset();
-    this.reached = !!resumed;
+    // (a place too old to search from is no route reached: a start far off is an approach again, as at a tap)
+    this.reached = !!place;
     this.approach = false;
     this.saved = resumed;
     this.hiking = true;

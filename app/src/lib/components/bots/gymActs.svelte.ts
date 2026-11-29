@@ -93,4 +93,10 @@ async function drain() {
     }
     resolve?.(r.ok);
   }
+  // (the settings let go meanwhile, a 401's link gone: the acts behind it can't go out; dropped, each answered not
+  // applied, so the next act drains again and the page's re-read isn't held behind them for the session)
+  if (acts.queue.length) {
+    acts.queue = [];
+    for (const resolve of done.splice(0)) resolve(false);
+  }
 }

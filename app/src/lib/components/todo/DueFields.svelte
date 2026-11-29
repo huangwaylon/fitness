@@ -22,7 +22,7 @@
   import Segmented from '../ui/Segmented.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { dayLabel, defaultTime, fireLine } from './dueLabel.ts';
-  import { pushState, todoPush } from './push.svelte.ts';
+  import { pushState, syncPhone, todoPush } from './push.svelte.ts';
   import { pushSupport, type EnableResult } from '#lib/push/phone.ts';
 
   interface Props {
@@ -72,7 +72,7 @@
   const off = $derived(rem && pushState.status ? to.filter((w) => !pushState.status!.subs[w] && !(w === me && !phoneOn)) : []);
 
   // ---- this phone's opt-in, offered when I'm chosen and it isn't on
-  let phoneOn = $state(todoPush.on());
+  const phoneOn = $derived(pushState.phone);
   let support = $state(pushSupport());
   let why = $state<EnableResult | null>(null);
   let busy = $state(false);
@@ -82,7 +82,7 @@
     why = null;
     void todoPush.enable(pushState.status?.vapidPublic ?? null, i18n.locale === 'en' ? 'en' : 'ja').then((r) => {
       busy = false;
-      phoneOn = r === 'on';
+      syncPhone();
       why = r;
       support = pushSupport();
     });

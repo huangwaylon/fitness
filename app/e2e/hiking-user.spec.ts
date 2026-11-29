@@ -188,7 +188,7 @@ test('by hand as the guest, offline (no track: the plain page; on the record onc
   await form.locator('[data-hike-status="planned"]')[how]();
   await form.locator('[data-hike-field="date"]').fill('2027-05-03');
   await form.locator('[data-hike-field="km"]').fill('8.5');
-  await form.locator('[data-hike-field="gain"]').fill('900');
+  await form.locator('[data-hike-field="gain"]').fill('1,200');
   await form.locator('[data-hike-field="notes"]').fill('始発で行く\n雨なら延期');
   await dayAndNight(g, 'trail-user-form-manual', info.project.name);
   // saved offline: queued, shown at once
@@ -198,6 +198,8 @@ test('by hand as the guest, offline (no track: the plain page; on the record onc
   await expect(view(g)).toHaveAttribute('data-sheet', 'none');
   await expect(view(g).locator('[data-trail-map]')).toHaveCount(0);
   await expect(view(g)).toContainText('8.5');
+  // (a comma in the climb: thousands, never a decimal point)
+  await expect(view(g)).toContainText('1,200m');
   await expect(view(g).locator('[data-hike-notes]')).toHaveText('始発で行く\n雨なら延期');
   await dayAndNight(g, 'trail-user-plain', info.project.name);
   await view(g).locator('.nav.back')[how]();
@@ -245,6 +247,15 @@ test("a GPX's odd shapes: single quotes and a route only read; a picked file pic
   expect(await form.locator('[data-hike-file]').evaluate((i: HTMLInputElement) => i.value)).toBe('');
   // the same file again: read again (the name, emptied, filled from it)
   await form.locator('[data-hike-field="name"]').fill('');
+  await form.locator('[data-hike-file]').setInputFiles(file);
+  await expect(form.locator('[data-hike-field="name"]')).toHaveValue('plan');
+  // another file (the right one): its name replaces the first file's; a broken one then leaves it all as it was
+  await form.locator('[data-hike-file]').setInputFiles(GPX);
+  await expect(form.locator('[data-hike-field="name"]')).toHaveValue('Fixture');
+  await form.locator('[data-hike-file]').setInputFiles({ name: 'broken.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from('<gpx><trk></trk></gpx>') });
+  await expect(form.locator('[data-hike-error]')).toBeVisible();
+  await expect(form.locator('label.file')).toContainText('tiny.gpx');
+  await expect(form.locator('[data-hike-field="name"]')).toHaveValue('Fixture');
   await form.locator('[data-hike-file]').setInputFiles(file);
   await expect(form.locator('[data-hike-field="name"]')).toHaveValue('plan');
   await form.locator('[data-hike-field="hours"]').fill('l');

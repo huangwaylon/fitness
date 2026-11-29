@@ -25,7 +25,7 @@
   import TodoNotify from './TodoNotify.svelte';
   import { todo } from './todo.svelte.ts';
   import { todoSheet } from './open.svelte.ts';
-  import { readPushState, todoPush } from './push.svelte.ts';
+  import { readPushState, syncPhone, todoPush } from './push.svelte.ts';
   import { dayLabel, dueLabel } from './dueLabel.ts';
   import { TODO_NOTE, TODO_TEXT, type TodoItemView } from '#lib/contract/todo.ts';
   import { dayOf, type Rem } from '#lib/contract/todoDue.ts';
@@ -89,7 +89,10 @@
   // the relay's push state, read at each opening (the form's presence; this phone's subscription kept fresh)
   $effect(() => {
     if (!open) return;
-    untrack(() => void readPushState().then((s) => s && todoPush.refresh(s.vapidPublic, i18n.locale === 'en' ? 'en' : 'ja')));
+    untrack(() => {
+      syncPhone();
+      void readPushState().then((s) => s && todoPush.refresh(s.vapidPublic, i18n.locale === 'en' ? 'en' : 'ja')).then(syncPhone);
+    });
   });
 
   // ---- opened at an item (todoSheet.show({item})): the item in view (not scrolled if it already is), flashed 1 s;
@@ -149,22 +152,25 @@
   }
 
   // ---- an item's actions
-  let target = $state<{ item: TodoItemView; i: number } | null>(null);
+  let target = $state<{ item: TodoItemView } | null>(null);
   let acting = $state(false);
+  const targetI = $derived(target ? items.findIndex((it) => it.id === target!.item.id) : -1);
   const itemActs = $derived<Action[][]>(target ? [
     [
       { id: 'edit', label: t('todo.editItem'), icon: 'edit' },
-      { id: 'up', label: t('todo.up'), icon: 'up', off: target.i === 0 },
-      { id: 'down', label: t('todo.down'), icon: 'down', off: target.i === items.length - 1 }
+      { id: 'up', label: t('todo.up'), icon: 'up', off: targetI <= 0 },
+      { id: 'down', label: t('todo.down'), icon: 'down', off: targetI < 0 || targetI === items.length - 1 }
     ],
     [{ id: 'del', label: t('todo.delete'), icon: 'trash', danger: true }]
   ] : []);
   function pickItem(a: string) {
     const x = target;
     if (!x) return;
+    // (its place now: the other phone may have added or removed one above it since the tap)
+    const i = items.findIndex((it) => it.id === x.item.id);
     if (a === 'edit') openItem(x.item);
-    else if (a === 'up') todo.move(x.item.id, x.i - 1);
-    else if (a === 'down') todo.move(x.item.id, x.i + 1);
+    else if (a === 'up' && i > 0) todo.move(x.item.id, i - 1);
+    else if (a === 'down' && i >= 0) todo.move(x.item.id, i + 1);
     else if (a === 'del') undoBanner(t('todo.removed', { name: clip(x.item.text) }), todo.removeHeld(x.item.id, UNDO_MS));
   }
   function clearDone() {
@@ -178,11 +184,11 @@
     <div class="td-body sheet-scroll" bind:this={body} data-todo>
       {#if !items.length}<p class="empty" data-todo-empty><Phrases text={t('todo.empty')} /></p>{/if}
       <div class="card dense">
-        {#each items as it, i (it.id)}
+        {#each items as it (it.id)}
           <div class="row item" class:done={it.done} class:hl={flash === it.id} data-todo-item={it.id} data-done={it.done || undefined}>
             <Tick checked={it.done} label={it.text} onchange={(v) => todo.tick(it.id, v)} />
             <button type="button" class="txt" class:sel={acting && target?.item.id === it.id} aria-label={t('todo.acts', { name: it.text })} data-todo-acts={it.id} data-sfx="open"
-              onclick={() => ((target = { item: it, i }), (acting = true))}>
+              onclick={() => ((target = { item: it }), (acting = true))}>
               <span class="t">{it.text}</span>
               {#if it.note}<span class="note" data-todo-note>{it.note}</span>{/if}
             </button>

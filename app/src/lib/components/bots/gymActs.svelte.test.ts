@@ -35,6 +35,20 @@ describe('gymActs', () => {
     await send({ a: 'resume' });
     expect(heard).toEqual(['pause']);
   });
+  it('the settings let go mid-queue (a 401: the link gone): the acts behind are dropped, answered false; the next one goes out', async () => {
+    const { acts, attach, send } = await import('./gymActs.svelte.ts');
+    acts.confirmed = cfg;
+    const off = attach(() => void (acts.confirmed = null));
+    const first = send({ a: 'pause' }), second = send({ a: 'resume' });
+    expect(await first).toBe(true);
+    expect(await second).toBe(false);
+    expect(acts.queue).toEqual([]);
+    off();
+    acts.confirmed = cfg;
+    h.sent.length = 0;
+    expect(await send({ a: 'interval', m: 30 })).toBe(true);
+    expect(h.sent).toEqual([{ a: 'interval', m: 30 }]);
+  });
   it('the settings last answered kept (localStorage), shown from the next start before any fetch; garbage or `hide` keeps none', async () => {
     const m = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });

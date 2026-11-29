@@ -111,3 +111,31 @@ test('one tap while the catalog loads: a second tap logs nothing more (code revi
   await expect(dlg(page).locator('.banner')).toContainText('おやつに追加しました', { timeout: 15_000 });
   await expect(snack).toHaveCount(1);
 });
+
+test('a meal’s search opened before midnight logs to that day when the pick comes after it (review 11-29)', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-04T23:58:00+09:00') });
+  await page.clock.resume();
+  await openFood(page, { date: null, how: 'tap' });
+  const s = sheet(page);
+  await expect(s.locator('[data-food-date]')).toHaveAttribute('data-food-date', '2026-11-04');
+  const dinner = s.locator('section[data-meal=d] [data-entry]');
+  const n = await dinner.count();
+  await s.locator('[data-add=d]').tap();
+  await s.locator('[data-food-q]').fill('牛乳');
+  const milk = s.locator('[data-food-results]').getByRole('button', { name: /^牛乳/ }).first();
+  await expect(milk).toBeVisible({ timeout: 15_000 });
+  // midnight passes with the search open
+  await page.clock.fastForward('03:00');
+  await milk.tap();
+  await settled(page);
+  await s.locator('[data-food-open-add]').tap();
+  await s.locator('[data-food-finish]').tap();
+  await expect(s.locator('.navbar h2')).toHaveText('ごはん');
+  // the day: today's now (11/5), its dinner empty; 11/4's dinner has it, last
+  await expect(s.locator('[data-food-date]')).toHaveAttribute('data-food-date', '2026-11-05');
+  await expect(dinner).toHaveCount(0);
+  await s.locator('[data-nav=back]').tap();
+  await expect(s.locator('[data-food-date]')).toHaveAttribute('data-food-date', '2026-11-04');
+  await expect(dinner).toHaveCount(n + 1);
+  await expect(dinner.last()).toContainText('牛乳');
+});

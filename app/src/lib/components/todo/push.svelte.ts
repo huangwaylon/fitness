@@ -14,8 +14,10 @@ import { relayUrl } from '#lib/sync/transport.ts';
 /** An answer waited for this long at most. */
 const ANSWER_MS = 10_000;
 
-/** The relay's push state as last read (null: not yet, or the relay has none). */
-export const pushState = $state<{ status: PushStatus | null }>({ status: null });
+/** The relay's push state as last read (null: not yet, or the relay has none), and this phone's switch as stored
+ *  (`phone`: todoPush.on(), read again after every enable, disable, refresh or test: the foot's switch and the form's
+ *  opt-in show the same one). */
+export const pushState = $state<{ status: PushStatus | null; phone: boolean }>({ status: null, phone: false });
 
 const statusOf = (x: unknown): PushStatus | null => {
   if (!isRec(x) || !isRec(x.push)) return null;
@@ -40,6 +42,10 @@ const notReady = (r: PushAnswer) => !r.ok && ((r.http === 404 && r.err !== 'not_
 
 /** The switch (phone.ts pushClient): on, enable (from the tap), disable, refresh, test. */
 export const todoPush = pushClient<TodoPushLang>('todo', () => (route, body) => call(PUSH_PATHS[route], body as PushSubscribeInput | PushEndpointInput), notReady);
+pushState.phone = todoPush.on();
+
+/** pushState.phone read again from the stored switch (after anything that may have changed it). */
+export const syncPhone = (): boolean => (pushState.phone = todoPush.on());
 
 /** The relay's push state read (POST /api/push, with this phone's endpoint when it's on) into pushState; null when it
  *  can't be read. */
