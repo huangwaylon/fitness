@@ -144,8 +144,9 @@
   function recordInstance(e: FinEntry): void {
     void send({ id: newId('dkr'), label: `定期の支出を記録: ${e.desc} ${e.d.slice(0, 7)}`, ops: [{ type: 'fin_e', before: null, after: e as unknown as Record<string, unknown> }] });
   }
-  function saveConfig(c: FinConfig): void {
-    void send({ id: newId('dkc'), label: '設定', ops: [{ type: 'fin_c', before: { id: 'cfg', ...ledger.config }, after: { id: 'cfg', ...c } }] });
+  /** The config saved (設定's fields, or 取り込み's rules): what it doesn't name kept (設定 never drops the rules). */
+  function saveConfig(c: Partial<FinConfig>, label = '設定'): void {
+    void send({ id: newId('dkc'), label, ops: [{ type: 'fin_c', before: { id: 'cfg', ...ledger.config }, after: { id: 'cfg', ...ledger.config, ...c } }] });
   }
 
   // ---- export ----

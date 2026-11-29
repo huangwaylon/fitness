@@ -154,9 +154,12 @@ export function plan(mapped: Mapped, held: Map<string, Held>, read: SheetRead, {
     const slot = `${r.type}|${String(r.data.id)}`;
     sheetSlots.add(slot);
     const cur = held.get(slot);
-    const send = { type: r.type, data: r.data, base: cur?.eventId ?? null };
+    // (the config's import rules are the desk's, never the Sheet's: the record's carried over, so the Sheet's config
+    // neither differs for lacking them nor writes them away)
+    const data = r.type === 'fin_c' && cur?.data.rules !== undefined ? { ...r.data, rules: cur.data.rules } : r.data;
+    const send = { type: r.type, data, base: cur?.eventId ?? null };
     if (!cur) actions.push({ kind: 'add', slot, send });
-    else if (noImp(cur.data) === noImp(r.data)) same++;
+    else if (noImp(cur.data) === noImp(data)) same++;
     else if (byImport(cur)) actions.push({ kind: 'change', slot, send });
     else actions.push({ kind: 'conflict', slot, send: force ? send : null, why: 'edited' });
   }

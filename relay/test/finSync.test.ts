@@ -306,6 +306,15 @@ describe('the parity and the plan: the edges', () => {
     expect(plan(mapSheet(r, 'A'), held([['phone-c', 'fin_c', { id: 'cfg', cats: ['x'], split: { A: 5000, B: 5000 }, notes: [] }]]), r, { now: NOW }).actions).toEqual([]);
   });
 
+  it('the config’s import rules (the desk’s) are kept: the Sheet’s config equal but for them is the same, a change carries them', () => {
+    const r = SAMPLE(), m = mapSheet(r, 'A');
+    const c = m.rows.find((x) => x.type === 'fin_c')!.data;
+    const rules = [{ p: 'マーケット', m: 'share' }];
+    expect(plan(m, held([['fin-imp-fin_c|cfg', 'fin_c', { ...c, rules }]]), r, { now: NOW }).actions.filter((a) => a.slot === 'fin_c|cfg')).toEqual([]);
+    const changed = plan(m, held([['fin-imp-fin_c|cfg', 'fin_c', { ...c, notes: [], rules }]]), r, { now: NOW }).actions.find((a) => a.slot === 'fin_c|cfg')!;
+    expect(changed.send!.data).toEqual({ ...c, rules });
+  });
+
   it('a snapshot row it can’t read, or not the money’s, is no slot', () => {
     const rows = [['t', 'A', 'e1', 'fin_e', '{oops'], ['t', 'A', 'e2', 'find', '{"id":"x"}'], ['t', 'A', 'e3', 'fin_e', '[1]'], ['t', 'A', 'e4', 'fin_t', '{"id":"rent"}']];
     expect([...heldOf(rows).keys()]).toEqual(['fin_t|rent']);

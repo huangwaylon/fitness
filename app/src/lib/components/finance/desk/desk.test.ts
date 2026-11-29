@@ -176,6 +176,7 @@ describe('履歴 and words', () => {
     expect(balanceLine(0, names)).toBe('精算ずみ');
     expect(fieldValue('payer', 'B', names)).toBe('うめ');
     expect(fieldValue('del', null, names)).toBe('有効');
+    expect(fieldValue('rules', [{ p: 'x', m: 'own' }, { p: 'y', m: 'skip' }], names)).toBe('2件');
     expect(fieldValue('months', [], names)).toBe('毎月');
     expect(fieldValue('split', { A: 8000, B: 5000 }, names)).toBe('ウェイ 80% · うめ 50%');
   });

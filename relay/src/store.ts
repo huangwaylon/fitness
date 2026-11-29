@@ -42,7 +42,7 @@ import { errName } from './log.ts';
 import { isLogId, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { roleOfKey } from './auth.ts';
 import { guestMayWrite, membersOnly, rowsFor } from '../../app/src/lib/contract/guest.ts';
-import { finClean } from '../../app/src/lib/contract/finance.ts';
+import { FIN_CFG_CHARS, finClean } from '../../app/src/lib/contract/finance.ts';
 import { isFinType } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
 import { FIN_IMPORT_ID } from './finImport.ts';
@@ -584,8 +584,10 @@ export class StoreCore {
     // a scoped decor op: a home's look and room its owner's, the outdoors anyone's (contract/layout.ts)
     if (body.type === 'decor' && !scopeMayWrite(me, data)) return fail('forbidden');
     const json = JSON.stringify(data);
-    // (the wedding note its own cap: a document, contract/wedding.ts; a hike's track its own: contract/hikeTrack.ts)
-    if (json.length > (body.type === 'wnote' ? WNOTE_DATA_CHARS : body.type === 'hike_trk' ? HIKE_TRK_CHARS : MAX_EVENT_DATA_CHARS)) return fail('too_large');
+    // (the wedding note its own cap: a document, contract/wedding.ts; a hike's track its own: contract/hikeTrack.ts; the
+    // money's config with its import rules: contract/finance.ts)
+    const cap = body.type === 'wnote' ? WNOTE_DATA_CHARS : body.type === 'hike_trk' ? HIKE_TRK_CHARS : body.type === 'fin_c' ? FIN_CFG_CHARS : MAX_EVENT_DATA_CHARS;
+    if (json.length > cap) return fail('too_large');
     const subject = eventSubject(body.type, data, me);
     if (!subject || !validEvent(body.type, data, this.io.now())) return fail('bad_request');
     // each person sets only their own goals (the user, 2026-11-24): a goal naming another (`person`) is refused

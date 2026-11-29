@@ -151,6 +151,34 @@ describe('the record: members only (the second layer, behind the gate)', () => {
   });
 });
 
+describe('the import rules on the config (the desk\'s 取り込み: members only, never in the repo)', () => {
+  // (made-up patterns only)
+  const rule = (i: number, o: object = {}) => ({ p: `店${String(i).padStart(3, '0')}`.padEnd(60, 'x'), m: 'share', cat: 'カ'.repeat(40), payer: 'B', ps: 8000, min: 1, max: 100_000_000, ...o });
+  it('a config with rules is kept (200 of the longest: past the 20,000-character cap of other ops) and read back; an older config without them still is', () => {
+    const rules = Array.from({ length: 200 }, (_, i) => rule(i));
+    expect(JSON.stringify({ ...cfg, rules }).length).toBeGreaterThan(20_000);
+    expect(a('event', ev('r1', 'fin_c', { ...cfg, rules }))).toMatchObject({ ok: true });
+    expect(JSON.parse(a('snapshot').rows.events.find((r: unknown[]) => r[2] === 'r1')[4]).rules).toHaveLength(200);
+    expect(b('event', ev('r2', 'fin_c', cfg))).toMatchObject({ ok: true });
+    // the texts cleaned as any (one line), then checked
+    expect(a('event', ev('r3', 'fin_c', { ...cfg, rules: [{ p: '  スーパー\n ', m: 'own' }] }))).toMatchObject({ ok: true });
+    expect(JSON.parse(a('snapshot').rows.events.find((r: unknown[]) => r[2] === 'r3')[4]).rules).toEqual([{ p: 'スーパー', m: 'own' }]);
+  });
+  it('refuses 201 rules, an empty pattern, an unknown mode or key, a share off a shared rule, min over max; a long pattern cut to 60 as any text', () => {
+    expect(a('event', ev('long', 'fin_c', { ...cfg, rules: [rule(0, { p: 'x'.repeat(61) })] }))).toMatchObject({ ok: true });
+    expect(JSON.parse(a('snapshot').rows.events.find((r: unknown[]) => r[2] === 'long')[4]).rules[0].p).toBe('x'.repeat(60));
+    for (const [i, rules] of [
+      Array.from({ length: 201 }, (_, i) => ({ p: `p${i}`, m: 'skip' })), [rule(0, { p: ' ' })], [rule(0, { m: 'gift' })],
+      [rule(0, { re: '.*' })], [rule(0, { m: 'own' })], [rule(0, { min: 10, max: 9 })], [rule(0, { payer: 'G' })], ['p']
+    ].entries()) expect(a('event', ev(`x${i}`, 'fin_c', { ...cfg, rules })), String(i)).toEqual({ ok: false, error: 'bad_request' });
+  });
+  it('the guest\'s config with rules refused at the gate and by the record', async () => {
+    expect(finGate(JSON.stringify({ action: 'event', type: 'fin_c', data: { ...cfg, rules: [rule(0)] } }))).toBe(true);
+    expect(g('event', ev('g1', 'fin_c', { ...cfg, rules: [rule(0)] }))).toMatchObject({ ok: false, error: 'forbidden' });
+    expect(finLog()).toEqual([]);
+  });
+});
+
 describe('fin_log: append-only, in the op’s transaction', () => {
   it('a row per op kept: who, type, id, the slot’s data before and after; a duplicate or a refusal writes none', () => {
     a('event', ev('a1', 'fin_e', entry('e1')));
