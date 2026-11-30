@@ -16,23 +16,33 @@
   const get = lazy(() => load());
   /** もう一度's taps: each asks again (lazy forgets a failed load). */
   let tries = $state(0);
-  const attempt = (n: number) =>
-    get().catch(async (e: unknown) => {
-      if (await reloadOnRepeat(n, { module: true })) throw e;
-      if (floating) toasts.show(t(navigator.onLine ? 'common.loadFailed' : 'panel.sheetOffline'), 6000, { action: { label: t('state.retry'), run: () => tries++ } });
-      throw e;
-    });
+  /** The loaded component, or `failed` (its LoadError shown); null while it loads. State set from the promise, not an
+   *  `{#await}`: Svelte's await block keeps the batch it started in, and one mounted with a page (a route's body) kept
+   *  the navigation's, whose old values held the page before it (the island and its WebGL context, in the museum). */
+  let got = $state.raw<{ C: C } | 'failed' | null>(null);
+  $effect(() => {
+    const n = tries;
+    let live = true;
+    got = null;
+    get().then(
+      (m) => live && (got = { C: m.default }),
+      async () => {
+        if (await reloadOnRepeat(n, { module: true })) return;
+        if (floating) toasts.show(t(navigator.onLine ? 'common.loadFailed' : 'panel.sheetOffline'), 6000, { action: { label: t('state.retry'), run: () => tries++ } });
+        if (live) got = 'failed';
+      }
+    );
+    return () => (live = false);
+  });
 </script>
 
-{#key tries}
-  {#await attempt(tries) then m}
-    {@render children(m.default)}
-  {:catch}
-    {#if !floating}
-      <div class="failed"><LoadError text={t('common.loadFailed')} onretry={() => tries++} data-lazy-failed /></div>
-    {/if}
-  {/await}
-{/key}
+{#if got === 'failed'}
+  {#if !floating}
+    <div class="failed"><LoadError text={t('common.loadFailed')} onretry={() => tries++} data-lazy-failed /></div>
+  {/if}
+{:else if got}
+  {@render children(got.C)}
+{/if}
 
 <style>
   .failed { margin: 16px 0; }

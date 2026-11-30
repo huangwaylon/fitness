@@ -113,7 +113,8 @@ test('すがた in and out, dressed: no WebGL context, listener or DOM node left
 // bench sat on and left, its lazy wings woken (the fossils', the art's and the sea creatures', each with a find on
 // show: their packs fetched and drawn). In the museum only its own context is alive, the island it came from gone
 // (before the fixes one more: the island's hooks, its sleep clock and a lazy chunk's CSS link held a whole island, its
-// DOM and context).
+// DOM and context; and ui/Lazy.svelte's `{#await}`, MuseumRoom's since it's lazy: Svelte's await block kept the
+// navigation's batch, whose old values held the island).
 test('the museum in first person and out, the eye button, a bench, its fossils, art and sea creatures: no context or listener left, the island gone inside', { tag: '@chromium' }, async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => {
