@@ -222,9 +222,14 @@ key or none), then 30 code-shaped tries a minute in all in the record (a redeem 
 ## The nightly check
 `fincheck` (03:00, `relay/src/nightly.ts`), two reads: every `fin_*` slot exactly its last fin_log `after` (keys in any
 order), and a SHA-256 of fin_log in `seq` order (each row's JSON + `\n`) up to the last check's stored head (meta
-`fin_digest`): a past row changed, deleted or rolled back drifts, an append doesn't; then the new head, its 8 hex in
-`fin.check` and the dump's `finHead`. A drift logs `fin.check` as an error (counts only) and sets `/health/log`'s
-`finDrift` (slots drifted): the `alert` issue (health.yml); their names only in `record.ts fincheck`.
+`fin_digest`): a past row changed, deleted or rolled back drifts, an append doesn't; while it holds, the new head is
+stored, its 8 hex in `fin.check` and the dump's `finHead`. A drift logs `fin.check` as an error (counts only) and sets
+`/health/log`'s `finDrift` (slots drifted; 1 for the digest alone): the `alert` issue (health.yml); their names only in
+`record.ts fincheck`. A digest drift is sticky: the head stays where it was, so every night drifts (the alert stays
+open) until the log is put back or, once looked into (`npm run logs`, a dump's `verify-dump`), the admin's
+`record.ts fincheck ack` takes the log as it is (the new head stored; a slot's drift is never acked, it clears when
+the slot or the log is fixed). `verify-dump` checks a backup's money offline: fin_log present beside money rows, no
+longer than the live one, and its SHA-256 up to the dump's `finHead.seq` that head's.
 
 ## Import
 `node scripts/record.ts fin-import [dry] <file.json>` (from `relay/`, the admin's keys): a JSON array of `{type, data}`,
@@ -236,7 +241,8 @@ each a contract payload (no `imp`: the relay adds it).
 - Checked locally first: one bad row and nothing is sent. Sent 200 rows a signed `fin_import` (optional: shed by the
   budget guards; refused `budget` past 50 % of the day's rows written: run it early in the UTC day).
 - Idempotent by id (event id `fin-imp-<slot>`, which no phone may send): a re-run is all duplicates, and a slot a phone
-  wrote is never written over. Prints counts and the file's balance per person; the log keeps counts.
+  wrote is never written over. A slot twice in the file: the first kept, the rest duplicates (never sent). Prints
+  counts and the file's balance per person (of the rows kept); the log keeps counts.
 
 ## Budgets
 - **Rows:** steady use ~30 written a day; a 3,000-row import ~33k of the account's 100k (`fin_log_g` a row each).

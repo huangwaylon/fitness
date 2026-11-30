@@ -19,7 +19,9 @@
 //   verify-dump [date]  the restore drill, writing nothing: the newest backup (or that day's) from the archive's release
 //                       (gh), decrypted and read in memory, its rows per table next to the live record's `counts`
 //                       (only counts printed: never a row, never the key), then the newest its-/gym- files' counts
-//                       (its: settings present, dates, bookings, events, seen; gym: the version, days, interval)
+//                       (its: settings present, dates, bookings, events, seen; gym: the version, days, interval);
+//                       the money (src/finImport.ts finDumpCheck): fin_log there beside money rows, no longer than the
+//                       live one, its digest up to the dump's finHead that head's
 //   held [A|B]          the values an ingest held back (a past day's 0 over a value above it), never served
 //   promote <person> <date> <metric> [value]   a held value made a row of the day's history (its latest now)
 //   shopcheck [fix]     the stored field against the fold of the farm rows; `fix`: the fold's taken
@@ -45,8 +47,11 @@
 //                       {type, data}, data a contract payload) into the record in chunks, each row marked imp: 1; checked
 //                       here first (one refused row: nothing sent); idempotent by id (a re-run: all duplicates); refused
 //                       past half the day's rows written (run it early in the UTC day); `dry`: counted, nothing written.
-//                       Prints counts and the file's per-person balance (this terminal only: never a log)
-//   fincheck            the money's nightly check now: live entries, the balance from the slots and from fin_log's replay
+//                       Prints counts and the file's per-person balance (this terminal only: never a log); a slot
+//                       repeated in the file kept once (the first, as the relay does), counted a duplicate
+//   fincheck [ack]      the money's nightly check now: live entries, the balance from the slots and from fin_log's replay;
+//                       `ack` (after a digest drift is looked into: docs/finance.md "The nightly check") takes the log
+//                       as it is, the digest's new head stored
 //   places              行きたい場所's cron tick now (the categories), counts printed
 //   places-pull [--recent] [--force]   the list fetched here into the relay (the whole once in 20 h, else or with
 //                       --recent the newest 50), unless a pull just did (Google refuses Cloudflare; places-pull.yml)
@@ -63,9 +68,8 @@ import { homedir } from 'node:os';
 import { signed, TEST } from './admin.ts';
 import { openDump } from '../src/archive.ts';
 import { DET_BATCH, getList, PLACES_ALL, PLACES_POLL } from '../src/places.ts';
-import { FIN_IMPORT_MAX } from '../src/finImport.ts';
-import { finClean, finConfigOf, finEntryOf, finNet, finTemplateOf, type FinEntry } from '../../app/src/lib/contract/finance.ts';
-import { isFinType } from '../../app/src/lib/contract/finSlot.ts';
+import { FIN_IMPORT_MAX, finDumpCheck, finImportPlan } from '../src/finImport.ts';
+import { finNet } from '../../app/src/lib/contract/finance.ts';
 
 const args = process.argv.slice(2).filter((a: string) => a !== '--test' && a !== '--dry-run');
 
@@ -83,8 +87,8 @@ function ageIdentity(): string {
 }
 
 /** A dump file's `{rows}` in memory, whatever its kind (archive.ts openDump). */
-const readDump = async (bytes: Uint8Array): Promise<{ rev?: string; rows: Record<string, unknown[][]> }> =>
-  JSON.parse(await openDump(bytes, new TextDecoder().decode(bytes.slice(0, 21)) === 'age-encryption.org/v1' ? ageIdentity() : undefined)) as { rev?: string; rows: Record<string, unknown[][]> };
+const readDump = async (bytes: Uint8Array): Promise<{ rev?: string; finHead?: unknown; rows: Record<string, unknown[][]> }> =>
+  JSON.parse(await openDump(bytes, new TextDecoder().decode(bytes.slice(0, 21)) === 'age-encryption.org/v1' ? ageIdentity() : undefined)) as { rev?: string; finHead?: unknown; rows: Record<string, unknown[][]> };
 /** Rows a dump page (the record's SNAPSHOT_PAGE_MAX at most). */
 const DUMP_PAGE = 5000;
 
@@ -214,6 +218,9 @@ async function verifyDump(day?: string): Promise<void> {
   const ok = (['metrics', 'events', 'uploads'] as const).every((k) => dump[k] <= (live.counts[k] ?? 0)) && dump.metrics > 0 && dump.events > 0;
   console.log(ok ? 'restorable: every table read, none above the record\'s' : 'CHECK: a table empty or above the live record\'s');
   if (!ok) process.exitCode = 1;
+  const fin = finDumpCheck(d, live.counts.fin_log);
+  console.log(fin.why.length ? `CHECK: the money: ${fin.why.join('; ')}` : `the money: fin_log ${fin.log} rows beside ${fin.money} money rows, its digest finHead's`);
+  if (fin.why.length) process.exitCode = 1;
   // the bots' state beside it (src/archive.ts runBots; the test relay has none): the newest of each, its counts only
   if (TEST) return;
   for (const bot of ['its', 'gym'] as const) {
@@ -239,8 +246,9 @@ async function verifyDump(day?: string): Promise<void> {
 const FIN_IMPORT_CHUNK = Math.min(200, FIN_IMPORT_MAX);
 
 /**
- * `fin-import [dry] <file.json>` (docs/finance.md "Import"): the file checked here as the relay will check it (every
- * row a `{type, data}` the contract takes, an entry with `imp: 1` added), then sent FIN_IMPORT_CHUNK rows a request.
+ * `fin-import [dry] <file.json>` (docs/finance.md "Import"): the file checked here as the relay will check it
+ * (src/finImport.ts finImportPlan: every row a `{type, data}` the contract takes, a slot's repeat counted a duplicate
+ * and not sent), then sent FIN_IMPORT_CHUNK rows a request.
  * The relay keeps each once (by id: a re-run is all duplicates) and refuses a chunk past half the day's rows written
  * (429 `budget`: stopped, the rest for a re-run tomorrow). Prints counts and the file's balance per person, on this
  * terminal only (never an amount in a log, a commit or a workflow).
@@ -248,36 +256,23 @@ const FIN_IMPORT_CHUNK = Math.min(200, FIN_IMPORT_MAX);
 async function finImport(file: string, dry: boolean): Promise<void> {
   const rows = JSON.parse(readFileSync(file, 'utf8')) as unknown;
   if (!Array.isArray(rows)) throw new Error('fin-import: the file is not a JSON array of {type, data}');
-  const types: Record<string, number> = { fin_e: 0, fin_t: 0, fin_c: 0 };
-  const entries: FinEntry[] = [], refused: number[] = [];
-  for (const [i, r] of rows.entries()) {
-    const o = (r && typeof r === 'object' ? r : {}) as { type?: unknown; data?: unknown };
-    const data = o.data && typeof o.data === 'object' && !Array.isArray(o.data) ? (o.data as Record<string, unknown>) : null;
-    if (!isFinType(o.type) || !data) {
-      refused.push(i);
-      continue;
-    }
-    const d = { ...finClean(o.type, data), ...(o.type === 'fin_e' ? { imp: 1 } : {}) };
-    const e = o.type === 'fin_e' ? finEntryOf(d, { imp: true }) : null;
-    if (o.type === 'fin_e' ? !e : o.type === 'fin_t' ? !finTemplateOf(d) : !finConfigOf(d)) refused.push(i);
-    else (types[o.type]++, e && entries.push(e));
-  }
+  const { types, entries, refused, send, repeats } = finImportPlan(rows);
   if (refused.length) {
     console.error(`fin-import: ${refused.length} rows the contract refuses (rows ${refused.slice(0, 20).join(', ')}${refused.length > 20 ? ', …' : ''}); nothing sent`);
     process.exitCode = 1;
     return;
   }
-  const sum = { added: 0, dup: 0, bad: 0 };
+  const sum = { added: 0, dup: repeats, bad: 0 };
   // (one run id for every chunk: each fin_log row's `g`, src/finance.ts importRows)
   const run = `imp-${new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14)}`;
   let sent = 0;
-  for (; sent < rows.length; sent += FIN_IMPORT_CHUNK) {
-    const r = (await signed({ op: 'fin_import', run, rows: rows.slice(sent, sent + FIN_IMPORT_CHUNK), ...(dry ? { dry: true } : {}) }).catch((e: Error) => {
+  for (; sent < send.length; sent += FIN_IMPORT_CHUNK) {
+    const r = (await signed({ op: 'fin_import', run, rows: send.slice(sent, sent + FIN_IMPORT_CHUNK), ...(dry ? { dry: true } : {}) }).catch((e: Error) => {
       if (!/^\/admin: 429 .*"budget"/.test(e.message)) throw e;
       return null;
     })) as ({ ok: boolean } & Partial<typeof sum>) | null;
     if (!r) {
-      console.error(`fin-import: stopped, the day's rows written are past half the Free plan's; ${rows.length - sent} rows left (run it again after 00:00 UTC: what's in is skipped)`);
+      console.error(`fin-import: stopped, the day's rows written are past half the Free plan's; ${send.length - sent} rows left (run it again after 00:00 UTC: what's in is skipped)`);
       process.exitCode = 1;
       break;
     }
@@ -285,7 +280,7 @@ async function finImport(file: string, dry: boolean): Promise<void> {
     for (const k of Object.keys(sum) as (keyof typeof sum)[]) sum[k] += r[k] ?? 0;
   }
   const net = finNet(entries), yen = (v: number) => `${v < 0 ? '-' : '+'}¥${Math.abs(v).toLocaleString('en-US')}`;
-  console.log(`fin-import${dry ? ' (dry: nothing written)' : ''}: ${rows.length} rows (${types.fin_e} entries, ${types.fin_t} templates, ${types.fin_c} config), ${Math.min(sent, rows.length)} sent: added ${sum.added}, duplicates ${sum.dup}, refused ${sum.bad}`);
+  console.log(`fin-import${dry ? ' (dry: nothing written)' : ''}: ${rows.length} rows (${types.fin_e} entries, ${types.fin_t} templates, ${types.fin_c} config), ${Math.min(sent, send.length)} sent: added ${sum.added}, duplicates ${sum.dup}, refused ${sum.bad}`);
   console.log(`the file's balance, all time (live entries ${entries.filter((e) => e.del === undefined).length}): A ${yen(net)}, B ${yen(-net)}${net === 0 ? ' (even)' : net > 0 ? ' (B owes A)' : ' (A owes B)'}`);
 }
 
@@ -419,9 +414,9 @@ switch (cmd) {
   }
   // (the balance on this terminal only: never logged)
   case 'fincheck':
-    console.log(JSON.stringify(await signed({ op: 'fincheck' })));
+    console.log(JSON.stringify(await signed({ op: 'fincheck', ...(arg === 'ack' ? { ack: true } : {}) })));
     break;
   default:
-    console.error('commands: counts | backup | bookmark [ms] | restore <bookmark> | rev | dump | load <file> | verify-dump [date] | held [person] | promote <person> <date> <metric> [value] | shopcheck [fix] | decorcheck [fix] | adjust <who> <v> <note> | img-set <who> <custom> <file> [--ig] [--dry-run] | island-prune [dry] | ledger [who] | ledgercheck | ledger-retire [dry] | wallet | walletset <who> <h> <note> | inbody <person> <date> <muscle_kg> <smm_kg> | places | places-pull [--recent] [--force] | places-details <file> | places-ids <file> | tomb-prune [dry] | todo-migrate [dry] | fin-import [dry] <file.json> | fincheck  [--test]');
+    console.error('commands: counts | backup | bookmark [ms] | restore <bookmark> | rev | dump | load <file> | verify-dump [date] | held [person] | promote <person> <date> <metric> [value] | shopcheck [fix] | decorcheck [fix] | adjust <who> <v> <note> | img-set <who> <custom> <file> [--ig] [--dry-run] | island-prune [dry] | ledger [who] | ledgercheck | ledger-retire [dry] | wallet | walletset <who> <h> <note> | inbody <person> <date> <muscle_kg> <smm_kg> | places | places-pull [--recent] [--force] | places-details <file> | places-ids <file> | tomb-prune [dry] | todo-migrate [dry] | fin-import [dry] <file.json> | fincheck [ack]  [--test]');
     process.exit(1);
 }

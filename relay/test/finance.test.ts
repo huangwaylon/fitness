@@ -7,8 +7,9 @@ import { RATE_PER_MINUTE, StoreCore } from '../src/store.ts';
 import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
-import { PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS, sha256Hex } from '../src/finance.ts';
-import { FIN_IMPORT_MAX } from '../src/finImport.ts';
+import { PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS } from '../src/finance.ts';
+import { FIN_IMPORT_MAX, finImportPlan, sha256Hex } from '../src/finImport.ts';
+import { finNet } from '../../app/src/lib/contract/finance.ts';
 import { EVENT_TYPES } from '../../app/src/lib/contract/api.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
@@ -635,7 +636,7 @@ describe('fin_log: what each op leaves', () => {
 
   it('a dump’s malformed log rows are skipped and counted on load', () => {
     const good = [1, '2026-11-28T03:00:00.000Z', 'A', 'fin_e', 'e1', null, JSON.stringify(entry('e1'))];
-    const bad = [[1.5, ...good.slice(1)], [2, 5, ...good.slice(2)], [3, good[1], 'A', 'food', 'e1', null, '{}'], [4, good[1], 'A', 'fin_e', 'e1', 7, '{}'], [5, good[1], 'A', 'fin_e', 'e1', null, null], 'row', null];
+    const bad = [[1.5, ...good.slice(1)], [2, 5, ...good.slice(2)], [3, good[1], 'A', 'food', 'e1', null, '{}'], [4, good[1], 'A', 'fin_e', 'e1', 7, '{}'], [5, good[1], 'A', 'fin_e', 'e1', null, null], [6, 'yesterday', 'A', 'fin_e', 'e1', null, '{}'], [7, good[1], 'G', 'fin_e', 'e1', null, '{}'], [8, good[1], 'sync', 'fin_e', 'e1', null, '{}'], 'row', null];
     expect(store.fin.load([good, ...bad])).toEqual({ fin_log: 1, skipped: bad.length, clash: 0 });
   });
 });
@@ -659,6 +660,9 @@ describe('the nightly check: each kind of drift', () => {
     expect(store.fin.check()).toMatchObject({ n: 0, logN: 1, net: 0, logNet: 500, drift: true });
     db.sql.exec("UPDATE events SET data = '{not json' WHERE id = 'a1'");
     expect(store.fin.check()).toMatchObject({ bad: 1, drift: true });
+    // (an entry slot that doesn't read counted once, its log row's `after` unreadable too)
+    db.sql.exec("UPDATE fin_log SET after = '{not json' WHERE id = 'e1'");
+    expect(store.fin.check()).toMatchObject({ bad: 1, drift: true });
   });
 });
 
@@ -672,5 +676,25 @@ describe('the import: the edges', () => {
     expect(notices).toHaveLength(1);
     expect(store.fin.check()).toMatchObject({ drift: false, n: 498 });
     expect(store.fin.importRows({ rows: 'x' })).toEqual({ ok: false, error: 'bad_request' });
+  });
+  it('the tool\'s plan (record.ts fin-import): a slot repeated across chunks counted once, its balance the first row\'s, as the relay keeps', () => {
+    const rows = [
+      { type: 'fin_e', data: entry('e1', { amt: 1000 }) }, { type: 'fin_e', data: entry('e2', { amt: 400 }) }, { type: 'fin_c', data: cfg },
+      { type: 'fin_e', data: entry('e1', { amt: 9000 }) }, { type: 'fin_c', data: cfg }, { type: 'fin_t', data: tpl }
+    ];
+    const p = finImportPlan(rows);
+    expect({ ...p, entries: p.entries.length }).toEqual({ send: [rows[0], rows[1], rows[2], rows[5]], refused: [], repeats: 2, types: { fin_e: 2, fin_t: 1, fin_c: 1 }, entries: 2 });
+    expect(finNet(p.entries)).toBe(700);
+    // sent in chunks of 2 (each its own request: the relay's `seen` per request), dry then for real: the same counts
+    for (const dry of [true, false]) {
+      const sum = { added: 0, dup: p.repeats, bad: 0 };
+      for (let i = 0; i < p.send.length; i += 2) {
+        const r = store.fin.importRows({ rows: p.send.slice(i, i + 2), dry }) as Record<string, number>;
+        for (const k of ['added', 'dup', 'bad'] as const) sum[k] += r[k];
+      }
+      expect(sum).toEqual({ added: 4, dup: 2, bad: 0 });
+    }
+    expect(store.fin.check()).toMatchObject({ drift: false, net: 700 });
+    expect(finImportPlan([null, { type: 'fin_e', data: entry('x', { amt: 0 }) }, { type: 'fin_e', data: entry('y') }]).refused).toEqual([0, 1]);
   });
 });

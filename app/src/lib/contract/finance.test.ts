@@ -3,7 +3,7 @@
 // the all-time balance.
 import { describe, expect, it } from 'vitest';
 import {
-  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, FIN_RULES_MAX, finClean, finConfigOf, finEntryOf, finInstanceId, finNet, finSplit, finTemplateOf, type FinEntry
+  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, FIN_RULES_MAX, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finNet, finSplit, finTemplateOf, type FinEntry
 } from './finance.ts';
 import { finSlot, isFinType } from './finSlot.ts';
 import { mulberry32 } from '../random.ts';
@@ -198,9 +198,32 @@ describe('cleaning: whatever is typed, the record keeps what it cleaned (a prope
 
   it('composes what a stripped character kept apart, and drops a list’s items that clean to nothing or to a repeat', () => {
     expect(finClean('fin_e', entry({ desc: 'cafe\u200b\u0301' })).desc).toBe('café');
-    expect(finClean('fin_c', cfg({ cats: ['Food', 'Fo\u200bod', '\u200b', 7, ' Home '] })).cats).toEqual(['Food', 'Home']);
+    expect(finClean('fin_c', cfg({ cats: ['Food', 'Fo\u200bod', '\u200b', ' Home '] })).cats).toEqual(['Food', 'Home']);
+    // (an item not a string kept, so the config is refused, never quietly accepted without it)
+    const odd = finClean('fin_c', cfg({ cats: [1, 'Food'], notes: ['a', null] }));
+    expect([odd.cats, odd.notes]).toEqual([[1, 'Food'], ['a', null]]);
+    expect(finConfigOf(odd)).toBeNull();
     // (numbers and the rest untouched: the contract refuses a wrong type, cleaning never coerces one)
     expect(finClean('fin_e', entry({ amt: '1200', desc: 5 }))).toMatchObject({ amt: '1200', desc: 5 });
+  });
+});
+
+describe('an import\'s row (finImportOf: the relay\'s and record.ts\'s one parse)', () => {
+  it('cleans, marks an entry imp, checks it as its type\'s op, names its slot', () => {
+    expect(finImportOf({ type: 'fin_e', data: entry({ desc: ' lunch ' }) })).toEqual({
+      type: 'fin_e', d: entry({ imp: 1 }), slot: `fin_e|${UUID}`, entry: finEntryOf(entry({ imp: 1 }), { imp: true })
+    });
+    expect(finImportOf({ type: 'fin_t', data: tpl() })).toEqual({ type: 'fin_t', d: tpl(), slot: 'fin_t|rent-1', entry: null });
+    expect(finImportOf({ type: 'fin_c', data: cfg() })).toMatchObject({ slot: 'fin_c|cfg', entry: null });
+    // (a template or the config never marked)
+    expect(finImportOf({ type: 'fin_t', data: tpl() })?.d.imp).toBeUndefined();
+  });
+
+  it('refuses a row not {type, data}, a type not the money\'s, data its type refuses or with no slot', () => {
+    for (const bad of [null, 'x', [], {}, { type: 'fin_e' }, { type: 'fin_e', data: [] }, { type: 'food', data: entry() }, { type: 'fin_e', data: entry({ amt: 0 }) },
+      { type: 'fin_t', data: tpl({ id: 'a#b' }) }, { type: 'fin_c', data: cfg({ id: 'x' }) }, { type: 'fin_c', data: cfg({ cats: [1] }) }]) {
+      expect(finImportOf(bad), JSON.stringify(bad)).toBeNull();
+    }
   });
 });
 

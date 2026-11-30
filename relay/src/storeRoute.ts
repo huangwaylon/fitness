@@ -49,8 +49,9 @@ function keyValue(raw: string): string | null {
   }
   return typeof v === 'string' && KEY_SHAPE.test(v) ? v : null;
 }
-/** A body without a key at all that still goes on to the record: keyless `health`, or small junk it refuses. */
-const KEYLESS_MAX = 512;
+/** A body without a key at all that still goes on to the record: keyless `health`, a `pairredeem` (so as large as the
+ *  record takes one), or small junk it refuses. */
+const KEYLESS_MAX = PAIR_BODY_MAX;
 
 /**
  * Whether a body may go on to the record (the Worker's check, before it spends a Durable Object request): one of its

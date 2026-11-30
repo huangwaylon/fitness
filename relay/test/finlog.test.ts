@@ -9,7 +9,8 @@ import { StoreCore, type Sql } from '../src/store.ts';
 import { apiRoute, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
-import { FINLOG_PER_MINUTE, FINLOG_SCAN_MAX, Sha256, sha256Hex } from '../src/finance.ts';
+import { FINLOG_PER_MINUTE, FINLOG_SCAN_MAX } from '../src/finance.ts';
+import { finDumpCheck, Sha256, sha256Hex } from '../src/finImport.ts';
 import { FINLOG_PAGE_MAX } from '../../app/src/lib/contract/finance.ts';
 import { memSql } from './sqlite.ts';
 
@@ -329,13 +330,39 @@ describe('integrity: the nightly check', () => {
   it('a past fin_log row tampered with, deleted, or the latest rolled back (its slot too): the digest drifts', () => {
     db.db.prepare('UPDATE fin_log SET after = ? WHERE seq = 1').run(JSON.stringify(entry('e1', { amt: 1 })));
     expect(store.fin.check()).toMatchObject({ drift: true, slots: 0, digest: false });
-    // (the next check takes the new head: a drift is raised once, the alert's issue stays open till a green run)
+    // (the head kept: every night drifts, an op appended or not, so the alert stays open; the nightly job's n is 1)
+    a('event', ev('p9', 'fin_e', entry('e3')));
+    expect(store.fin.check()).toMatchObject({ drift: true, digest: false });
+    store.nightly(false, true, { fail: () => {}, done: () => {} });
+    expect(store.fin.check()).toMatchObject({ drift: true, digest: false });
+    expect(store.nightlyStatus().finDrift).toBe(1);
+    // the admin's ack takes the log as it is: no drift raised, the new head stored, the next night green
+    expect(store.fin.check(true)).toMatchObject({ drift: false, digest: false });
+    expect(store.nightlyStatus().finDrift).toBe(0);
     expect(store.fin.check()).toMatchObject({ drift: false, digest: true });
     db.db.prepare("UPDATE fin_log SET at = '2026-01-01T00:00:00.000Z' WHERE seq = 2").run();
     expect(store.fin.check()).toMatchObject({ drift: true, digest: false });
-    store.fin.check();
+    store.fin.check(true);
     db.db.prepare('DELETE FROM fin_log WHERE seq = 2').run();
     expect(store.fin.check()).toMatchObject({ drift: true, slots: 1, ids: ['fin_e|e2'], digest: false });
+    // an ack never hides a slot's drift
+    expect(store.fin.check(true)).toMatchObject({ drift: true, slots: 1, digest: false });
+  });
+
+  it('a digest drift undone (the row put back as it was): the next check holds again, the head moves on', () => {
+    const was = log()[0].after;
+    db.db.prepare('UPDATE fin_log SET after = ? WHERE seq = 1').run(JSON.stringify(entry('e1', { amt: 1 })));
+    expect(store.fin.check()).toMatchObject({ drift: true, digest: false });
+    db.db.prepare('UPDATE fin_log SET after = ? WHERE seq = 1').run(was);
+    expect(store.fin.check()).toMatchObject({ drift: false, digest: true });
+  });
+
+  it('the nightly job counts the drifted slots (cron.nightly `fin`)', () => {
+    setSlot('fin_e|e1', entry('e1', { amt: 5 }));
+    setSlot('fin_e|e2', entry('e2', { amt: 5 }));
+    let fin: unknown;
+    store.nightly(false, true, { fail: () => {}, done: (d) => (fin = (d as { fin?: unknown }).fin) });
+    expect(fin).toBe(2);
   });
 
   it('the latest op rolled back in both places (its slot gone with its log row): the digest drifts, the slots agree', () => {
@@ -364,6 +391,40 @@ describe('integrity: the nightly check', () => {
   it('the digest is SHA-256 over the rows in seq order (an outside copy can recompute it)', () => {
     const want = createHash('sha256').update(log().map((r) => `${JSON.stringify([r.seq, r.at, r.who, r.type, r.id, r.before, r.after, r.g])}\n`).join('')).digest('hex');
     expect(store.fin.check().head.h).toBe(want.slice(0, 8));
+  });
+});
+
+describe('verify-dump: a dump\'s money checked offline (finDumpCheck)', () => {
+  type Dump = { finHead?: { seq: number; h: string }; rows: Record<string, unknown[][]> };
+  const dumped = (): Dump => JSON.parse(JSON.stringify(store.dumpPage({ all: true })));
+  beforeEach(() => {
+    a('events', { events: [ev('dk1-0', 'fin_e', entry('e1'), 'dk1'), ev('dk1-1', 'fin_e', entry('e2'), 'dk1')] });
+    b('event', ev('p3', 'fin_e', entry('e1', { amt: 1200 })));
+    store.fin.check();
+    // (rows after the head: the digest reads up to finHead.seq only)
+    a('event', ev('p4', 'fin_c', cfg()));
+  });
+
+  it('a sound dump: no reason, its counts', () => {
+    const d = dumped();
+    expect(d.finHead?.seq).toBe(3);
+    expect(finDumpCheck(d, log().length)).toEqual({ log: 4, money: 3, why: [] });
+    // no live count known: that check skipped
+    expect(finDumpCheck(d, undefined).why).toEqual([]);
+  });
+
+  it('a past row changed, one gone, the head absent or another\'s, money rows beside no log, a log above the live one: each named', () => {
+    const d = dumped(), why = (x: Dump, live = 99) => finDumpCheck(x, live).why;
+    const rows = (f: (l: unknown[][]) => unknown[][]): Dump => ({ ...d, rows: { ...d.rows, fin_log: f(d.rows.fin_log) } });
+    expect(why(rows((l) => l.map((r, i) => (i === 1 ? [...r.slice(0, 6), JSON.stringify(entry('e2', { amt: 1 })), r[7]] : r))))).toEqual(["fin_log's digest up to seq 3 is not finHead's"]);
+    expect(why(rows((l) => l.filter((_, i) => i !== 0)))).toEqual(["fin_log's digest up to seq 3 is not finHead's"]);
+    expect(why(rows((l) => l.slice(0, 2)))).toEqual(["fin_log's digest up to seq 3 is not finHead's"]);
+    expect(why({ ...d, finHead: undefined })).toEqual(['no finHead']);
+    expect(why({ ...d, finHead: { seq: 3, h: 'deadbeef' } })).toEqual(["fin_log's digest up to seq 3 is not finHead's"]);
+    expect(why(rows(() => []))).toEqual(['fin_log empty beside 3 money rows']);
+    expect(why(d, 3)).toEqual(["fin_log 4 above the live record's 3"]);
+    // no money at all: nothing to check
+    expect(finDumpCheck({ rows: { events: [], fin_log: [] } }, 0)).toEqual({ log: 0, money: 0, why: [] });
   });
 });
 

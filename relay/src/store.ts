@@ -771,7 +771,10 @@ export class StoreCore {
       now: this.io.now, backedUp, stamps: () => this.nightlyStamps(), setMeta: (k, v) => this.base.setMeta(k, v), ...hooks,
       jobs: {
         ledgercheck: () => ({ n: this.shop.ledgerCheck().drift.length }),
-        fincheck: () => ({ n: this.fin.check().drift ? 1 : 0 }),
+        fincheck: () => {
+          const r = this.fin.check();
+          return { n: r.slots || (r.drift ? 1 : 0) };
+        },
         sharesweep: () => this.share.sweep(),
         islandprune: () => {
           const r = this.shop.islandPrune();

@@ -37,9 +37,10 @@ export function rowsSince(sql: Sql, since: string): SnapshotRows {
   return { metrics: pick<MetricCols>('metrics', METRIC_COLS).map(metricRow), events: pick<EventCols>('events', EVENT_COLS).map(eventRow) };
 }
 
-/** The late rows a poll at `since` also gets: stamped at or before it, arrived after it less LATE_MARGIN_MS. */
-function lateRows<T extends Record<string, Bind>>(sql: Sql, tab: 'metrics' | 'events', cols: string, since: string): (T & { seq: number; at: string })[] {
-  return sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE late > ? AND at <= ?`, Date.parse(since) - LATE_MARGIN_MS, since).toArray();
+/** The late rows a poll at `since` also gets: stamped at or before it, arrived after it less LATE_MARGIN_MS; `only` a
+ *  further clause and its binds (the money's types: finance.ts rows). */
+export function lateRows<T extends Record<string, Bind>>(sql: Sql, tab: 'metrics' | 'events', cols: string, since: string, only?: { where: string; binds: readonly Bind[] }): (T & { seq: number; at: string })[] {
+  return sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE late > ? AND at <= ?${only ? ` AND ${only.where}` : ''}`, Date.parse(since) - LATE_MARGIN_MS, since, ...(only?.binds ?? [])).toArray();
 }
 
 /** The rows a caller never gets (the guest's: store.ts), skipped by rowsPage as it reads. */

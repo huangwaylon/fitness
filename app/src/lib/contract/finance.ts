@@ -19,7 +19,8 @@ import type { PersonId } from '../types.ts';
 import { isLocalDate } from './api.ts';
 import { cleanLine } from './text.ts';
 import { isInt, isMs, only } from './ops.ts';
-import { FIN_CFG_ID, isFinId, isTplId, type FinType } from './finSlot.ts';
+import { isRec } from './guards.ts';
+import { FIN_CFG_ID, finSlot, isFinId, isFinType, isTplId, type FinType } from './finSlot.ts';
 export type { FinType };
 
 type Rec = Record<string, unknown>;
@@ -129,7 +130,8 @@ export function finClean(type: FinType, d: Rec): Rec {
   if (typeof d.desc === 'string') out.desc = cleanLine(d.desc, FIN_DESC);
   if (typeof d.cat === 'string') out.cat = cleanLine(d.cat, FIN_CAT);
   if (type === 'fin_c') {
-    const list = (v: unknown, max: number): unknown => (Array.isArray(v) ? [...new Set(v.map((s) => cleanLine(s, max)).filter(Boolean))] : v);
+    // (an item not a string kept as it is, for finConfigOf to refuse)
+    const list = (v: unknown, max: number): unknown => (Array.isArray(v) ? [...new Set(v.map((s) => (typeof s === 'string' ? cleanLine(s, max) : s)).filter((s) => s !== ''))] : v);
     out.cats = list(d.cats, FIN_CAT);
     out.notes = list(d.notes, FIN_DESC);
     // a rule's texts one clean line each (a rule not an object, or its keys, left for finConfigOf to refuse)
@@ -218,20 +220,30 @@ export function finConfigOf(d: Rec): FinConfig | null {
 export const finValid = (type: FinType, d: Rec): boolean =>
   type === 'fin_e' ? finEntryOf(d) !== null : type === 'fin_t' ? finTemplateOf(d) !== null : finConfigOf(d) !== null;
 
+/** An import's row (`{type, data}`: the admin's, relay/src/finance.ts importRows and relay/scripts/record.ts
+ *  fin-import) as the record keeps it: cleaned (finClean), an entry marked `imp: 1`, checked as its type's op, with its
+ *  slot (contract/finSlot.ts) and, an entry's, the entry; null when refused. @public (relay/) */
+export function finImportOf(r: unknown): { type: FinType; d: Rec; slot: string; entry: FinEntry | null } | null {
+  if (!isRec(r) || !isFinType(r.type) || !isRec(r.data)) return null;
+  const type = r.type, d: Rec = { ...finClean(type, r.data), ...(type === 'fin_e' ? { imp: 1 } : {}) };
+  const entry = type === 'fin_e' ? finEntryOf(d, { imp: true }) : null;
+  const ok = type === 'fin_e' ? entry !== null : type === 'fin_t' ? finTemplateOf(d) !== null : finConfigOf(d) !== null;
+  const slot = ok ? finSlot(type, d) : null;
+  return slot ? { type, d, slot, entry } : null;
+}
+
 /** A template's entry id for a month: `<template id>#YYYY-MM`. */
 export const finInstanceId = (templateId: string, month: string): string => `${templateId}#${month}`;
 
 /**
- * An amount split between the payer and the other person: the payer's part as the old app rounded it (Math.round of
- * amt × the share as a fraction), the other's the rest, so the two always add back to `amt`: a shared cost never loses or invents a yen.
- * `amt` integer yen (0 allowed: a draft's), `ps` basis points; anything else throws rather than reaching a balance.
+ * An amount split between the payer and the other person: the payer's part Math.round(amt × ps / FIN_BP) (the old
+ * app's arithmetic exactly, on the share as a double, so a row moved over keeps its yen to the one: never integer
+ * half-up, 1 yen more at ¥45 × 70 %), the other's the rest, so the two always add back to `amt`. `amt` integer yen
+ * (0 allowed: a draft's), `ps` basis points; anything else throws rather than reaching a balance.
  */
 export function finSplit(amt: number, ps: number): { payerYen: number; otherYen: number } {
   if (!isInt(amt, 0, FIN_AMT_MAX)) throw new TypeError(`amt must be integer yen 0…${FIN_AMT_MAX}, got ${String(amt)}`);
   if (!isBp(ps)) throw new TypeError(`ps must be integer basis points 0…${FIN_BP}, got ${String(ps)}`);
-  // (the old app's arithmetic exactly, sharedfinances money.js splitYen: Math.round(yen × share) on the fraction as a
-  // double, so a row moved over keeps its yen to the one: ps / FIN_BP is the same double as the old fraction for every
-  // whole-bp share; exact half-up integer maths gave 1 yen more at e.g. ¥45 × 0.7, 31.4999… → 31 there)
   const payerYen = Math.round(amt * (ps / FIN_BP));
   return { payerYen, otherYen: amt - payerYen };
 }
