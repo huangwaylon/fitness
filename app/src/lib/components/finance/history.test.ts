@@ -67,6 +67,9 @@ describe('batches', () => {
     expect(groupLine(g[1], names)).toBe('スーパー ¥3,200 → ¥3,000');
     expect(g[1].net).toBe(-100);
     expect(new Set(g.map((x) => x.key)).size).toBe(3);
+    // a range's Delete (desk/EntryTable newId('dkx')): 消去 n件
+    const cleared = groupsOf([row(e({ id: 'a' }), e({ id: 'a', desc: '' }), { g: 'dkx1' }), row(e({ id: 'b' }), e({ id: 'b', desc: '' }), { g: 'dkx1' })].map(ch));
+    expect(groupLine(cleared[0], names)).toBe('消去 2件');
   });
   it('a ⌘Z reads 取り消し (its line when one row); the admin\'s import (who imp, a sync- run or an imp- one) n件, by 移行', () => {
     const undo1 = groupsOf([ch(row(e({ amt: 3400 }), e(), { g: 'dkuX', who: 'A' }))]);

@@ -357,7 +357,7 @@
   let plan = $state<GridPlan | null>(null);
   let fixes = $state<Write[]>([]);
   function openPlan(kind: GridKind, writes: Write[], beyond = { rows: 0, cols: 0 }): void {
-    const p = planWrites(kind, writes, all, names, config, newId('dkg'), beyond);
+    const p = planWrites(kind, writes, all, names, config, newId(kind === 'clear' ? 'dkx' : 'dkg'), beyond);
     fixes = p.issues.map(({ error: _e, ...w }) => w);
     plan = p;
     say(`${p.batch.ops.length}件の行が変わります${p.issues.length ? `。${p.issues.length}セルが読めません` : ''}`);
@@ -370,7 +370,7 @@
   async function sendPlan(p: GridPlan): Promise<void> {
     // (a row changed since, by another device: planned again over it and shown again, never written over it)
     if (stalePlan(p, current)) {
-      plan = planWrites(p.kind, p.writes, all, names, config, newId('dkg'), p.beyond);
+      plan = planWrites(p.kind, p.writes, all, names, config, newId(p.kind === 'clear' ? 'dkx' : 'dkg'), p.beyond);
       return say('他で変更があったため、プレビューを更新しました');
     }
     plan = null;
@@ -391,7 +391,7 @@
     }
     const writes = clearWrites(range, rows);
     if (!writes.length) return say('消せるのはメモとカテゴリーだけです');
-    const p = planWrites('clear', writes, all, names, config, newId('dkg'));
+    const p = planWrites('clear', writes, all, names, config, newId('dkx'));
     if (!sendable(p)) return say('消すものはありません');
     if (p.batch.ops.length > 1) return openPlan('clear', writes);
     void onsend(p.batch);

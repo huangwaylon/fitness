@@ -51,7 +51,7 @@ export interface Change {
   net: number;
 }
 
-type GroupKind = 'bulk' | 'undo' | 'moved' | 'import' | 'single';
+type GroupKind = 'bulk' | 'clear' | 'undo' | 'moved' | 'import' | 'single';
 export interface Group { key: string; g: string | null; who: string; at: string; kind: GroupKind; rows: Change[]; net: number }
 
 const parse = (s: string | null): Data | null => {
@@ -101,6 +101,8 @@ export function changeOf(r: FinLogRow): Change | null {
 const UNDO_ID = /^dku/;
 /** The desk's 取り込み's batch ids (desk/importStage.ts importBatches: newId('dki')). */
 const IMPORT_ID = /^dki/;
+/** The desk table's cleared ranges (desk/EntryTable Delete: newId('dkx')). */
+const CLEAR_ID = /^dkx/;
 
 /** Changes (newest first) grouped: the consecutive ones of one batch (`g`) one group; a change of none its own. */
 export function groupsOf(changes: readonly Change[]): Group[] {
@@ -116,7 +118,7 @@ export function groupsOf(changes: readonly Change[]): Group[] {
   }
   // (who `imp`: the admin's import, whatever its g: 移行)
   for (const grp of out) {
-    grp.kind = grp.who === 'imp' ? 'moved' : !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : IMPORT_ID.test(grp.g) ? 'import' : grp.rows.length > 1 ? 'bulk' : 'single';
+    grp.kind = grp.who === 'imp' ? 'moved' : !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : IMPORT_ID.test(grp.g) ? 'import' : grp.rows.length < 2 ? 'single' : CLEAR_ID.test(grp.g) ? 'clear' : 'bulk';
   }
   return out;
 }
@@ -154,12 +156,13 @@ export function changeLine(c: Change, names: Names): string {
   return [subject, KIND_WORD[c.kind], parts.join('、')].filter(Boolean).join(' ');
 }
 
-/** A group's 何を: 一括変更 n件, 取り消し (a ⌘Z: its line when one), n件 (the admin's import, by 移行), 取り込み n件 (the
+/** A group's 何を: 一括変更 n件, 消去 n件 (a range's memos and categories emptied), 取り消し (a ⌘Z: its line when one), n件 (the admin's import, by 移行), 取り込み n件 (the
  *  desk's), or the one change's line. */
 export function groupLine(grp: Group, names: Names): string {
   const n = grp.rows.length;
   switch (grp.kind) {
     case 'bulk': return `一括変更 ${n}件`;
+    case 'clear': return `消去 ${n}件`;
     case 'moved': return `${n}件`;
     case 'import': return `取り込み ${n}件`;
     case 'undo': return n === 1 ? `取り消し: ${changeLine(grp.rows[0], names)}` : `取り消し ${n}件`;

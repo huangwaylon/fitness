@@ -1,8 +1,8 @@
 // The desk's words for the money (kanji chrome): the balance as a sentence, a field's name and value as the 履歴 and
 // the bulk preview show them. Pure.
-import type { FinEntry } from '#lib/contract/finance.ts';
+import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
 import { formatYen } from '#lib/finance/money.ts';
-import { percentOf, shareFor } from '#lib/finance/split.ts';
+import { shareFor } from '#lib/finance/split.ts';
 import type { PersonId } from '#lib/types.ts';
 
 /** The balance (A's side) as a sentence: 「うめがウェイに ¥1,200」 (who owes whom), or 精算ずみ. */
@@ -38,10 +38,10 @@ export function fieldValue(k: string, v: unknown, names: Record<PersonId, string
 /** An entry's words in a list or a status line: its date and memo. */
 export const entryTitle = (e: Pick<FinEntry, 'd' | 'desc'>): string => `${e.d} ${e.desc || '（メモなし）'}`;
 
-/** A's share of an entry as the table shows it, `60 : 40` (A : B). */
+/** A's share of an entry as the table shows it, `60 : 40` (A : B), exact (`33.33 : 66.67`). */
 export const abText = (e: Pick<FinEntry, 'payer' | 'ps'>): string => {
-  const a = percentOf(shareFor(e, 'A'));
-  return `${a} : ${100 - a}`;
+  const a = shareFor(e, 'A');
+  return `${a / 100} : ${(FIN_BP - a) / 100}`;
 };
 
 /** The payer's share (basis points) for A's share `aBp`: the desk's A-side boxes written as the record keeps it. */
