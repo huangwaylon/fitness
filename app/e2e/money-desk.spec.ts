@@ -184,10 +184,17 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   await page.locator('[data-desk-export]').click();
   await page.locator('[data-desk-filters]').click({ position: { x: 600, y: 4 } });
   await expect(menu).not.toHaveAttribute('open', '');
-  // このパソコン's the same
+  // この端末's the same; its 忘れる asks in the glossary's words (キー, この端末), the island's sign-in said to stay
   const key = page.locator('details.menu:has([data-desk-key])');
+  await expect(page.locator('[data-desk-key]')).toHaveText('この端末');
   await page.locator('[data-desk-key]').click();
   await expect(key).toHaveAttribute('open', '');
+  const asked: string[] = [];
+  page.once('dialog', (d) => (asked.push(d.message()), void d.dismiss()));
+  await page.locator('[data-desk-forget]').click();
+  await expect.poll(() => asked).toEqual([expect.stringMatching(/^この端末からお金のキー.*ブラウザの島のサインインはそのままです。$/)]);
+  await expect(table(page)).toBeVisible();
+  await expect(key).toHaveAttribute('open', ''); // (refused: nothing went, the menu still open)
   await page.keyboard.press('Escape');
   await expect(key).not.toHaveAttribute('open', '');
   await page.locator('[data-desk-export]').click();

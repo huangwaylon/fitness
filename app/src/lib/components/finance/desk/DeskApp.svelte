@@ -3,6 +3,8 @@
   // status line, bulk changes, ⌘Z, the dialogs and the pairing screen; the data is deskStore.svelte.ts's. Colours:
   // お金's (../fin-palette.css) in this device's アクセントカラー.
   import { onMount, untrack } from 'svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import '#lib/i18n/money.ts';
   import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import { localDateAt } from '#lib/contract/tokyo.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
@@ -292,12 +294,12 @@
   async function pair(): Promise<void> {
     pairError = null;
     const e = await store.pair(code, pairSession);
-    if (e) pairError = e === 'offline' ? 'オフラインです' : 'コードが違うか、期限切れです';
+    if (e) pairError = e === 'offline' ? 'オフラインです' : e === 'kept' || e === 'wait' ? t(`fin.pair.${e}`) : 'コードが違うか、期限切れです';
   }
   function forget(): void {
-    if (!confirm('このパソコンからお金の鍵を消します。もう一度使うにはペアリングが必要です。')) return;
+    if (!confirm('この端末からお金のキーと保存したデータを削除します。もう一度使うにはペアリングコードが必要です。ブラウザの島のサインインはそのままです。')) return;
     keyMenu?.removeAttribute('open');
-    store.forget();
+    void store.forget();
   }
   const filtered = $derived(JSON.stringify(filter) !== JSON.stringify({ ...NO_FILTER }));
 </script>
@@ -350,7 +352,11 @@
         <details class="menu" bind:this={keyMenu}>
           <summary data-desk-key>この端末</summary>
           <div class="pop right">
-            <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={(e) => store.setSessionOnly(e.currentTarget.checked)} data-desk-session />
+            <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
+              const box = e.currentTarget;
+              await store.setSessionOnly(box.checked);
+              box.checked = store.sessionOnly;
+            }} data-desk-session />
               このセッションだけ<small>タブを閉じたらキーを忘れる</small></label>
             <button type="button" class="danger" onclick={forget} data-desk-forget>忘れる</button>
           </div>
