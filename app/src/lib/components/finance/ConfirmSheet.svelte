@@ -1,7 +1,5 @@
 <script lang="ts">
-  // The stop between a destructive control and its write (ConfirmSheet.jsx): the question, the caller's sentence (what
-  // goes, and whether it comes back), キャンセル first, then the verb in the danger colour. Its own chunk (with the
-  // sheet's frame): the page's first load draws no sheet.
+  // The stop before a destructive write: the question, the caller's sentence, キャンセル, then the verb in the danger colour.
   import Phrases from '../ui/Phrases.svelte';
   import { t } from '#lib/i18n/index.ts';
   import FinSheet from './FinSheet.svelte';

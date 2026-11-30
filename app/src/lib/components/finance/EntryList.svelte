@@ -1,8 +1,6 @@
 <script lang="ts">
-  // The month's entries (EntryList.jsx), in sections: 定期の支出 first (the costs still to record, then the recorded
-  // ones: monthSections), then a section a day, newest first, each with its spend (none at 0). A row is its edit's
-  // button and a trash (the confirmation); a row still in the queue says 保存中… and offers neither. An unrecorded
-  // cost says 未記録 with its tick (one tap, or the form when something must be typed). Nothing logged: the empty card.
+  // The month's entries in sections: 定期の支出 first (costs still to record, then recorded), then a section a day,
+  // newest first. A row is its edit's button and a trash; a row still in the queue says 保存中… and offers neither.
   import Phrases from '../ui/Phrases.svelte';
   import type { FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
@@ -32,7 +30,8 @@
 {#snippet row(e: FinEntry)}
   {@const wait = pending.has(e.id)}
   {@const title = titleOf(e, t)}
-  <li class="entry" class:entry--settlement={e.k === 's'} class:entry--pending={wait} data-fin-entry={e.id} data-fin-pending={wait || undefined}>
+  <!-- (tabindex -1: 元に戻す focuses a row still saving, which has no ✎) -->
+  <li class="entry" class:entry--settlement={e.k === 's'} class:entry--pending={wait} data-fin-entry={e.id} data-fin-pending={wait || undefined} tabindex="-1">
     {#if wait}
       <span class="entry__main"><span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span><span class="entry__meta">{t('fin.entry.saving')}</span></span>
     {:else}

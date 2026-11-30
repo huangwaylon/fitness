@@ -1,9 +1,6 @@
 <script lang="ts">
-  // The month's spending (SummaryCard.jsx + DonutChart.jsx): 支出 and its total, ひとりあたり as a meter (two values:
-  // the number is the chart) with each person's line (負担 by default, 支払い toggled: a per-device preference), and
-  // カテゴリー別 as a donut (hand-rolled SVG, a circumference of exactly 100, at most six slices, the tail folded into
-  // その他, a category of that name in it too: view.ts donutSlices) with its legend (name, value, share). Nothing when
-  // the month spent nothing.
+  // The month's spending: 支出, ひとりあたり as a meter with each person's line (負担, or 支払い: a per-device toggle),
+  // and カテゴリー別 as a donut (view.ts donutSlices) with its legend. Nothing when the month spent nothing.
   import Phrases from '../ui/Phrases.svelte';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';

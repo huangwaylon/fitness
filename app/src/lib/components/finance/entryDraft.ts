@@ -12,7 +12,7 @@ import type { PersonId } from '#lib/types.ts';
 /** The even share (a row's meta line names no percentage at it). */
 export const EVEN = FIN_BP / 2;
 
-/** The split control's state (split.js): `default` follows the payer's configured share (a template's only), `even`
+/** The split control's state: `default` follows the payer's configured share (a template's only), `even`
  *  half, `custom` a percentage of the PAYER's share (`ps`: its basis points, exact: an imported 33.3 % stays so until
  *  the slider moves). */
 export interface Split {
@@ -46,7 +46,7 @@ export function draftYen(amt: string): number | null {
   return y !== null && isFinYen(y) ? y : null;
 }
 
-/** The entry form as typed (EntryFormSheet's fields): `held` the split control's own state, null while an entry
+/** The entry form as typed: `held` the split control's own state, null while an entry
  *  follows the payer's default. */
 export interface Draft {
   k: 'x' | 's';

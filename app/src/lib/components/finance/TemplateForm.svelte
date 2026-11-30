@@ -1,9 +1,7 @@
 <script lang="ts">
-  // Add or edit one recurring cost (TemplateFormSheet.jsx), its fields by what identifies it: 名前 → 金額 (任意: blank is
-  // a variable bill) → カテゴリー → 支払った人 → 毎月の日付 → 分担 (既定 keeps following the payer's default). Six of
-  // the declaration's fields; its months and its from / to ride along untouched (the desk edits them: said on screen).
-  // Each refusal at its own field, from the value refused. The footer: its clock (stop / start again: reversible, so
-  // not the danger colour), キャンセル, 追加 / 保存; deleting sits last behind its prose (the confirmation).
+  // Add or edit one recurring cost: 名前, 金額 (blank: a variable bill), カテゴリー, 支払う人, 毎月の日付, 分担. Its months
+  // and from / to ride along untouched (the desk edits them). Each refusal at its own field. The footer: stop / start
+  // again, キャンセル, 追加 / 保存; delete sits last behind its prose (the confirmation).
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor } from '#lib/finance/split.ts';
@@ -83,7 +81,7 @@
       <label class="field__label" for="{uid}-a">{t('fin.form.amount')} <span class="field__hint">{t('fin.optional')}</span></label>
       <div class="amount-input">
         <span class="amount-input__symbol" aria-hidden="true">¥</span>
-        <input id="{uid}-a" bind:this={els.amt} class="finput input--amount tnum" type="text" inputmode="numeric" autocomplete="off" placeholder={t('fin.rec.amountVaries')}
+        <input id="{uid}-a" bind:this={els.amt} class="finput input--amount input--word tnum" type="text" inputmode="numeric" autocomplete="off" placeholder={t('fin.rec.amountVaries')}
           bind:value={d.amt} data-fin-field="tpl-amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} />
       </div>
       {#if amountError}<p class="field__error" role="status" data-fin-error="tpl-amt"><Phrases text={t('fin.err.tplAmount')} /></p>{/if}
@@ -97,7 +95,7 @@
       </select>
     </div>
 
-    <FinSegmented name="tpl-payer" label={t('fin.whoPaid')} value={d.payer} attr="fin-tpl-payer" onpick={(p) => (d.payer = p)}
+    <FinSegmented name="tpl-payer" label={t('fin.whoPays')} value={d.payer} attr="fin-tpl-payer" onpick={(p) => (d.payer = p)}
       options={PEOPLE_AB.map((p) => ({ id: p, label: people.label(p), mark: PERSON_MARK[p] }))} />
 
     <div class="field">
@@ -110,10 +108,9 @@
 
     <SplitField split={d.held} {people} payer={d.payer} configured={defaultSplitFor(config, d.payer)} amountYen={d.amt.trim() ? draftYen(d.amt) : null} withDefault onset={(s) => (d.held = s)} />
 
-    <p class="field__hint"><Phrases text={t('fin.rec.deskOnlyHint')} /></p>
-    {#if editing}<p class="field__hint"><Phrases text={t('fin.rec.editScopeHint')} /></p>{/if}
-
     {#if editing}
+      {#if template.months.length}<p class="field__hint" data-fin-tpl-desk-only><Phrases text={t('fin.rec.deskOnlyHint')} /></p>{/if}
+      <p class="field__hint"><Phrases text={t('fin.rec.editScopeHint')} /></p>
       <div class="field">
         <span class="field__label">{t('fin.rec.deleteTitle')}</span>
         <p class="field__hint"><Phrases text={t('fin.rec.deleteHint')} /></p>

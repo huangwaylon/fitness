@@ -1,7 +1,6 @@
 <script lang="ts">
-  // お金 in the island app (docs/finance.md): the menu's tile opens it, full height (Sheet's `full`), its own chunk with its
-  // strings: the old app's screen (MoneyView) with the app's ✕ in its band, back to the island. ホームに追加 lives in its
-  // 設定. A member's only: the guest has no tile, and its snapshot no money.
+  // お金 in the island app (docs/finance.md): the menu tile opens it full height, its own chunk with its strings, the
+  // app's ✕ in its band. Members only: the guest has no tile.
   import '#lib/i18n/money.ts';
   import Sheet from '../ui/Sheet.svelte';
   import MoneyView from './MoneyView.svelte';

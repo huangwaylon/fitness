@@ -1,8 +1,5 @@
-/* お金's colours, the old shared-expense app's (sharedfinances src/styles/tokens.css) as they were: warm neutrals, one
-   accent, one danger, the chart's six (the owner, 2026-11-29: "the original coloring scheme … plus the option to change
-   color themes"; then "apply the original colors to the desktop table too"). One place for both: the phone's page and
-   sheets (`.fin`, fin.css) and the desk (`.fin-palette` on `.desk`, desk/DeskApp.svelte). Colours only: type, scale
-   and spacing stay each one's own. Every pair either draws holds its contrast for each preset (fin.test.ts). */
+/* お金's colours for the phone (`.fin`, fin.css) and the desk (`.fin-palette`, desk/DeskApp.svelte): warm neutrals, one
+   accent (five presets), one danger, the chart's six. Colours only. Every pair holds its contrast per preset (fin.test.ts). */
 
 .fin, .fin-palette {
   --bg: #f7f5f2;
@@ -34,7 +31,7 @@
   --series-5: #e87ba4;
   --series-6: #008300;
 }
-/* アクセントカラー's presets (the old app's [data-accent]): three values each, on a root (data-fin-accent: MoneyView,
+/* アクセントカラー's presets: three values each, on a root (data-fin-accent: MoneyView,
    FinSheet, the desk) or a swatch's disc (data-fin-swatch). White text on each 7.5:1 or better, each on --bg 6.8:1 or
    better (fin.test.ts). */
 :is(.fin, .fin-palette)[data-fin-accent='indigo'], [data-fin-swatch='indigo'] { --accent: #3d4e8b; --accent-hover: #313f73; --accent-wash: #edeef7; }

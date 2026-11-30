@@ -1,6 +1,5 @@
 <script lang="ts">
-  // ‹ the month › (MonthNav.jsx): › stops at this month; the month's name is a heading and a live region (the arrows
-  // change everything under it and say nothing themselves).
+  // ‹ the month ›: › stops at this month; the name is a heading and a live region (the arrows say nothing themselves).
   import { shiftMonth } from '#lib/finance/dates.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import FinIcon from './FinIcon.svelte';

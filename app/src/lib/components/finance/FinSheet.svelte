@@ -1,15 +1,13 @@
 <script lang="ts">
-  // One of お金's sheets in the old app's grammar (BottomSheet.jsx): its title bar (the title on the left, a plain ✕ at
-  // the right), one scroller, a footer of its buttons over a hairline; `full`: the whole screen with a hairline under the
-  // title bar (its full panels: the entry form, 定期の支出, a cost's form). The spacing is the app's (docs/finance.md):
-  // the 48px title bar, the sheet's 12px sides, the footer's foot over the home indicator. The old app's white panel
-  // (its colours, the chosen accent: accent.svelte.ts) in ui/Sheet (`bare`: its dialog, backdrop, Esc and discard question: `dirty`, a form's typed input, makes ✕, Esc and the backdrop ask
-  // 「入力した内容を破棄しますか？」 first). Open while mounted: the page shows one at a time (MoneyView's
-  // `overlay`), and a close (✕, the backdrop, Esc) is `onclose`.
-  import type { Snippet } from 'svelte';
+  // One of お金's sheets (docs/finance.md "The phone"): a title bar (title, ✕), one scroller, a footer over a hairline;
+  // `full`: the whole screen. ui/Sheet's `bare` frame gives the dialog, backdrop, Esc and the discard question (`dirty`).
+  // A low toast from before it opened is dismissed (it would stand over the sheet's text); `keepToast`: a sheet opened
+  // by a write, whose toast says it.
+  import { untrack, type Snippet } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
   import FinIcon from './FinIcon.svelte';
   import { finAccent } from './accent.svelte.ts';
+  import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
 
   interface Props {
@@ -22,8 +20,10 @@
     full?: boolean;
     /** The form in it holds input not saved (ui/Sheet's `dirty`). */
     dirty?: () => boolean;
+    keepToast?: boolean;
   }
-  let { title, name, onclose, children, footer, focusField = false, full = false, dirty }: Props = $props();
+  let { title, name, onclose, children, footer, focusField = false, full = false, dirty, keepToast = false }: Props = $props();
+  untrack(() => !keepToast && toasts.current?.low && !toasts.current.action && toasts.dismiss());
   let open = $state(true);
   let sheet: Sheet | undefined = $state();
 </script>
@@ -55,6 +55,7 @@
     padding: 4px calc(var(--side) + var(--safe-right)) 16px calc(var(--side) + var(--safe-left));
   }
   .full > .fsheet__body { padding-top: 12px; }
+  .fsheet__body:last-child { padding-bottom: var(--pad-foot); }
   .fsheet__footer {
     flex: none; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); border-top: 1px solid var(--line);
     padding: 10px calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left));

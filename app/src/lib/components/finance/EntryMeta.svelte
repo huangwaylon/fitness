@@ -1,7 +1,6 @@
 <script lang="ts">
-  // An entry's second line (EntryMeta.jsx), the list's and the deleted list's alike: the payer as a mark (🐼 / 🐻) then
-  // the category when the title is the note and the viewer's share when it isn't even; a settlement its direction (🐻 →
-  // 🐼). Seen and heard apart: the eye gets the marks, a screen reader the sentence. `date`: the deleted list's lead.
+  // An entry's second line: the payer's mark, the category when the title is the note, the viewer's share when it isn't
+  // even; a settlement its direction. Marks for the eye, a sentence for a screen reader. `date`: the deleted list's lead.
   import type { FinEntry } from '#lib/contract/finance.ts';
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';

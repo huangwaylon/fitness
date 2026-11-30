@@ -1,4 +1,4 @@
-// お金's colours (docs/finance.md "The phone"): the old app's palette on the /money app and in the island's sheet, and
+// お金's colours (docs/finance.md "The phone"): the palette on the /money app and in the island's sheet, and
 // its アクセントカラー in 設定: five swatches, the chosen one applied at once to the page and the sheet over it (and to
 // nothing of the island's), kept on this phone (localStorage island.money.accent) across a reload and shared with the
 // island's sheet in the same browser. The desk (お金の管理, ≥ 900 px) in the same palette and accent, with the same
@@ -37,8 +37,8 @@ test('設定 → アクセントカラー: five swatches, indigo first; pine pai
 
   await press(swatch(page, 'pine'));
   await expect(group.locator('[data-fin-accent-option="pine"]')).toBeChecked();
-  // at once: the sheet's 閉じる and the page under it
-  await expect.poll(() => bg(page.locator('[data-fin-settings-close]'))).toBe('rgb(44, 92, 70)');
+  // at once: the sheet and the page under it
+  await expect.poll(() => page.locator('[data-fin-sheet="money.settings"]').evaluate((e) => getComputedStyle(e).getPropertyValue('--accent').trim())).toBe('#2c5c46');
   await expect.poll(() => bg(add)).toBe('rgb(44, 92, 70)');
   expect(await page.evaluate(() => localStorage.getItem('island.money.accent'))).toBe('pine');
 

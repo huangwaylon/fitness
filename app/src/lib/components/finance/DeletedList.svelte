@@ -1,6 +1,5 @@
 <script lang="ts">
-  // The month's deleted entries (DeletedList.jsx), newest deleted first, closed until asked for (a native <details>):
-  // each as its live twin said it, its day leading the meta, and 元に戻す.
+  // The month's deleted entries, newest deleted first, closed until asked for (<details>), each with 元に戻す.
   import Phrases from '../ui/Phrases.svelte';
   import type { FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';

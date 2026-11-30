@@ -1,16 +1,11 @@
 <script lang="ts">
-  // 設定 (SettingsSheet.jsx): アクセントカラー (its five swatches, this phone's only: accent.svelte.ts), 定期の支出 (its
-  // count: the recurring page), 変更履歴 (HistorySheet: ours, not the old app's), the config read-only (categories, each person's default split, the note presets: edited
-  // on the desk's 設定), ホームに追加 (お金 as its own home-screen app: the three Safari steps, the link, a one-time code:
-  // the relay's `paircode`, 8 letters, 5 minutes, once, this member's), and in the /money app この端末を外す last. Its
-  // footer: 閉じる. The old app's identity, language, link and compaction have no place here (the key says who, the
-  // app's locale is the island's, the record keeps every row); so its hint drops 「言語と同じく、」.
+  // 設定: アクセントカラー (this phone's), 定期の支出, 変更履歴, the config read-only (edited on the desk), a pairing code
+  // for another device (in the island also the home-screen steps and link), and in the /money app この端末を外す.
   import Phrases from '../ui/Phrases.svelte';
   import { resolve } from '$app/paths';
   import type { FinConfig } from '#lib/contract/finance.ts';
   import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
   import { post } from '#lib/sync/transport.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import FinSheet from './FinSheet.svelte';
   import { ACCENTS, finAccent, setAccent } from './accent.svelte.ts';
@@ -29,15 +24,18 @@
   }
   let { config, people, templateCount, onrecurring, onhistory, onunpair = null, onclose }: Props = $props();
 
+  /** In the /money app (already on the home screen): only the code for another device. */
+  const app = $derived(!!onunpair);
   let code = $state<string | null>(null);
+  let copied = $state(false);
   let busy = $state(false);
   let failed = $state(false);
-  /** The code shown has run out (its 5 minutes on this phone's clock: the relay's PAIR_TTL; a skew between the two
-   *  clocks never hides it early): the code goes, 「期限切れ」 and the button for another. */
+  /** The code has run out (5 minutes on this phone's clock, the relay's PAIR_TTL): 期限切れ and a button for another. */
   let expired = $state(false);
   const CODE_MS = 5 * 60_000;
   let codeTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => () => clearTimeout(codeTimer));
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => (clearTimeout(codeTimer), clearTimeout(copyTimer)));
   const link = `${location.origin}${resolve('/')}money/`;
 
   async function mint() {
@@ -56,18 +54,16 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      toasts.show(t('fin.home.copied'), 1800, { low: true });
+      copied = true;
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copied = false), 1800);
     } catch {
       /* no clipboard: the link is on screen to select */
     }
   }
 </script>
 
-{#snippet footer()}
-  <button type="button" class="fbtn fbtn--primary fbtn--block" data-fin-settings-close data-sfx="back" onclick={onclose}>{t('fin.close')}</button>
-{/snippet}
-
-<FinSheet title={t('fin.set.title')} name="money.settings" {onclose} {footer}>
+<FinSheet title={t('fin.set.title')} name="money.settings" {onclose}>
   <div class="stack" data-fin-settings-sheet>
     <div class="field">
       <span class="field__label" id="fin-accent-label">{t('fin.set.accent')}</span>
@@ -106,13 +102,13 @@
     <div class="field">
       <span class="field__label">{t('fin.set.configTitle')}</span>
       <p class="field__hint"><Phrases text={t('fin.set.configHint')} /></p>
-      <div class="frow">{#each config.cats as c (c)}<span class="fpill">{c}</span>{/each}</div>
+      <p class="settings__value" data-fin-set-cats><Phrases text={config.cats.join(t('fin.sep'))} /></p>
     </div>
 
     <div class="field">
       <span class="field__label">{t('fin.set.defaultSplit')}</span>
       {#each PEOPLE_AB as p (p)}
-        <p class="settings__value"><Phrases text={t('fin.set.defaultSplitValue', { name: people.name(p), percent: percentOf(defaultSplitFor(config, p)) })} /></p>
+        <p class="settings__value"><Phrases text={t('fin.set.defaultSplitValue', { name: people.label(p), percent: percentOf(defaultSplitFor(config, p)) })} /></p>
       {/each}
       <p class="field__hint"><Phrases text={t('fin.set.defaultSplitHint')} /></p>
     </div>
@@ -120,21 +116,23 @@
     <div class="field">
       <span class="field__label">{t('fin.notePresets')}</span>
       {#if config.notes.length}
-        <div class="frow">{#each config.notes as n (n)}<span class="fpill">{n}</span>{/each}</div>
+        <p class="settings__value" data-fin-set-notes><Phrases text={config.notes.join(t('fin.sep'))} /></p>
       {:else}
         <p class="field__hint"><Phrases text={t('fin.set.notePresetsEmpty')} /></p>
       {/if}
     </div>
 
     <div class="field" data-fin-pairhome>
-      <span class="field__label">{t('fin.home')}</span>
-      <p class="field__hint"><Phrases text={t('fin.home.hint')} /></p>
-      <ol class="home-steps">
-        <li>{t('fin.home.s1')}</li>
-        <li>{t('fin.home.s2')}</li>
-        <li>{t('fin.home.s3')}</li>
-      </ol>
-      <div class="frow"><span class="home-link">{link}</span><button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-copy data-sfx="tick" onclick={copy}>{t('fin.home.copy')}</button></div>
+      <span class="field__label">{t(app ? 'fin.home.other' : 'fin.home')}</span>
+      <p class="field__hint"><Phrases text={t(app ? 'fin.home.otherHint' : 'fin.home.hint')} /></p>
+      {#if !app}
+        <ol class="home-steps">
+          <li>{t('fin.home.s1')}</li>
+          <li>{t('fin.home.s2')}</li>
+          <li>{t('fin.home.s3')}</li>
+        </ol>
+        <div class="frow"><span class="home-link">{link}</span><button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-copy data-sfx="tick" onclick={copy}>{t(copied ? 'fin.home.copied' : 'fin.home.copy')}</button></div>
+      {/if}
       {#if code}
         <p class="field__hint"><Phrases text={t('fin.home.code')} /></p>
         <p class="home-code" data-fin-code={code}><Phrases text={code} /></p>

@@ -1,18 +1,12 @@
-/* お金's page (components/finance: MoneyView and its sheets), the old shared-expense app's stylesheets (sharedfinances
-   src/styles: tokens.css, base.css, primitives.css, app.css) ported as they were, its typography included (the owner,
-   2026-11-28: "basically identical … only the theme should be unified"; "even fonts should stay the same"), and its
-   colours too (the owner, 2026-11-29: "the original coloring scheme … plus the option to change color themes"): its
-   tokens.css values and its five accent presets, in fin-palette.css (docs/finance.md "The phone" table). The sheets keep the old app's frame (FinSheet: the title on the left, a plain ✕, a footer over a hairline).
-   The spacing is fitness's (the owner, 2026-11-29: "margins, row style, padding to match that of the fitness app"):
-   the page's and sheet's sides (--side), the 48px title bar, cards at the dense radius (--r-row) and 12 / 14 padding,
-   rows 44–52px with the dashed stitch 12px in, section labels 4px in, 14px between blocks and fields. Every rule sits under
-   `.fin`, and the four class names the app's theme.css already uses (btn, card, row, input/select) carry an `f`. */
+/* お金's page and sheets (components/finance), the phone's look: docs/finance.md "The phone". Colours and the accent
+   presets are fin-palette.css (shared with the desk). Every rule sits under `.fin`; the class names theme.css already
+   uses (btn, card, row, input/select) carry an `f`. */
 
 .fin {
   /* the colours and アクセントカラー's presets: fin-palette.css (shared with the desk); the row stitch is the line's */
   --stitch: var(--line);
 
-  /* the old app's own scale, type and radii */
+  /* the scale, type and radii */
   --radius-xs: 0.25rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
@@ -148,7 +142,7 @@
 .fin .segmented { display: flex; gap: var(--space-1); padding: var(--space-1); background-color: var(--sunken); border-radius: var(--radius-md); }
 .fin .segmented__option {
   position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: var(--space-2);
-  min-width: 0; overflow-wrap: anywhere; touch-action: manipulation; min-height: var(--tap-target-sm); padding: 0 var(--space-2);
+  min-width: 0; overflow-wrap: anywhere; touch-action: manipulation; min-height: var(--tap-target); padding: 0 var(--space-2);
   border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-label); font-weight: 500; line-height: var(--lh-tight);
   text-align: center; cursor: pointer; transition: background-color var(--transition-fast), color var(--transition-fast);
 }
@@ -169,8 +163,6 @@
 .fin .swatch:active .swatch__disc { transform: scale(0.92); }
 .fin .swatch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0; }
 
-/* ---- pills ---- */
-.fin .fpill { display: inline-flex; align-items: center; max-width: 100%; min-height: 32px; padding: 0 12px; border-radius: var(--radius-full); font-size: var(--fs-caption); font-weight: 500; line-height: var(--lh-tight); overflow-wrap: anywhere; background-color: var(--sunken); color: var(--ink-2); }
 
 /* ---- empty state ---- */
 .fin .empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: 32px 12px; text-align: center; }
@@ -319,6 +311,8 @@
 }
 .fin .input--amount { min-width: 0; padding-inline-start: calc(var(--space-7) + var(--space-1)); font-size: var(--fs-xl); font-weight: 600; }
 .fin .input--amount::placeholder { font-weight: 400; }
+/* a word in the box (定期's 金額は変動) at the body's size, never read as an amount typed */
+.fin .input--amount.input--word::placeholder { font-size: var(--f-fs-body); }
 
 /* ---- split control ---- */
 .fin .split-control { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; background-color: var(--sunken); border-radius: var(--r-row); }

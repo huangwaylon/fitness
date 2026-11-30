@@ -1,8 +1,6 @@
 <script lang="ts" generics="T extends string">
-  // The old app's segmented radio group (Segmented.jsx), its field label naming it (role="radiogroup" +
-  // aria-labelledby): one option a person, a split's mode. `mark`: an emoji before the label (a payer's 🐼 / 🐻, hidden:
-  // the name says it). `attr`: each option's data hook (`data-fin-payer="A"`); `children`: more of the same field (the
-  // split's custom control).
+  // A segmented radio group named by its field label: a person each, a split's mode. `mark`: an emoji before the label
+  // (hidden: the name says it); `attr`: each option's data hook; `children`: more of the same field.
   import Phrases from '../ui/Phrases.svelte';
   import type { Snippet } from 'svelte';
 

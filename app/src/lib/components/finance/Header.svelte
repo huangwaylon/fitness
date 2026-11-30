@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The sticky band (Header.jsx): the all-time balance from the viewer's side (or 精算ずみ), its aria-label the whole
-  // sentence; ↻, ⚙, and in the island its ✕, hidden while a sheet is up.
+  // The sticky band: the all-time balance from the viewer's side (or 精算ずみ), its aria-label the whole sentence; ↻, ⚙,
+  // and in the island its ✕, hidden while a sheet is up.
   import Phrases from '../ui/Phrases.svelte';
   import type { Balance } from '#lib/finance/balance.ts';
   import type { PersonId } from '#lib/types.ts';

@@ -1,7 +1,6 @@
 <script lang="ts">
-  // Add or edit one entry (EntryFormSheet.jsx): 金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担; a settlement keeps
-  // 金額, 支払った人 and 日付; an edit's 履歴 last. A refused amount is said at its field. The footer: an edit's trash
-  // (the confirmation), キャンセル, 追加 / 保存.
+  // Add or edit one entry: 金額, メモ, カテゴリー, 支払った人, 日付, 分担 (a settlement: 金額, 支払った人, 日付); an edit's 履歴
+  // last. A refused amount is said at its field. The footer: an edit's trash, キャンセル, 追加 / 保存.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor } from '#lib/finance/split.ts';

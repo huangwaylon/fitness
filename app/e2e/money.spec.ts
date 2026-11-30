@@ -120,22 +120,31 @@ test('an edit: the form’s trash asks, キャンセル hands back what was type
   await expect.poll(() => net(page)).toBe(before + 300);
 });
 
-test('a delete asks first, goes to 削除ずみ and comes back with 元に戻す', async ({ page }) => {
+test('a delete asks first (no earlier toast over its sentence), goes to 削除ずみ and comes back with 元に戻す: the row in view and focused', async ({ page }) => {
   await openMoney(page);
   const row = page.locator('[data-fin-entry="edemo-2026-11-18"]');
   const before = await net(page);
+  // an add's 追加しました still up: the confirmation opened over it dismisses it
+  await press(page.locator('[data-fin-add]'));
+  await page.locator('[data-fin-field="amt"]').fill('500');
+  await save(page);
+  await expect(page.locator('.banner[role="status"]')).toContainText('追加しました');
   await press(page.locator('[data-fin-delete="edemo-2026-11-18"]'));
   await expect(page.locator('[data-fin-confirm]')).toHaveText(new RegExp(`^電車・${Y}2,400は下の「削除ずみ」に移ります。`));
+  await expect(page.locator('.banner[role="status"]')).toHaveCount(0);
   await press(page.locator('[data-confirm-yes]'));
   await expect(row).toHaveCount(0);
-  await expect.poll(() => net(page)).toBe(before - 1200);
+  await expect.poll(() => net(page)).toBe(before + 250 - 1200);
   const gone = page.locator('[data-fin-deleted]');
   await expect(gone.locator('summary')).toHaveText('削除ずみ・1件');
   await press(gone.locator('summary'));
   await press(page.locator('[data-fin-restore="edemo-2026-11-18"]'));
   await expect(row).toBeVisible();
-  await expect.poll(() => net(page)).toBe(before);
+  await expect.poll(() => net(page)).toBe(before + 250);
   await expect(gone).toHaveCount(0);
+  // the focus on the row back (its ✎, or the row while it saves), never <body>; the row on screen
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-fin-entry="edemo-2026-11-18"]'))).toBe(true);
+  await expect(row).toBeInViewport();
 });
 
 test('定期の支出: a fixed cost is one tick (its month’s instance); a variable one opens the form on the cost, the amount typed', async ({ page }) => {
@@ -169,6 +178,9 @@ test('a new cost: each refusal at its field, in the form’s order; saved, it is
   await toRecurring(page);
   await expect(tplRow(page, 'tdemo-rent')).toContainText('毎月27日・あなたの支払い・未記録');
   await press(page.locator('[data-fin-tpl-add]'));
+  // a future cost's payer is 支払う人; nothing said of months a new cost hasn't got
+  await expect(page.locator('[data-fin-tpl-form] .field__label').filter({ hasText: '支払う人' })).toHaveCount(1);
+  await expect(page.locator('[data-fin-tpl-desk-only]')).toHaveCount(0);
   const save = page.locator('[data-fin-tpl-save]');
   await press(save);
   await expect(page.locator('[data-fin-error="tpl-name"]')).toHaveText('「家賃」のように名前を入力してください。');
@@ -257,19 +269,36 @@ test('‹ the month ›: › stops at this month; last month’s entries, record
   await expect(page.locator('[data-fin-next]')).toBeDisabled();
 });
 
-test('設定: 定期の支出 N件, the categories, default splits and note presets read-only, ホームに追加; no この端末を外す in the island', async ({ page }) => {
+test('設定: 定期の支出 N件, the categories, default splits and note presets read-only, ホームに追加; no この端末を外す in the island; one ✕', async ({ page }) => {
   await openMoney(page);
   await press(page.locator('[data-fin-settings]'));
   const sheet = page.locator('[data-fin-settings-sheet]');
   await expect(page.locator('[data-fin-open-recurring]')).toHaveText('3件を管理');
-  // (in order, other sections free to sit among them: アクセントカラー's, say)
-  await expect(sheet.locator('.fpill')).toContainText(['食費', '外食', '日用品', '家賃', '光熱費', '交通', '旅行', 'その他', 'スーパー', 'コンビニ', 'ランチ', 'ドラッグストア']);
-  await expect(sheet.locator('.settings__value')).toContainText(['ウェイが支払ったとき、ウェイの負担は50%', 'うめが支払ったとき、うめの負担は50%']);
+  // read-only text, not chips like the form's
+  await expect(sheet.locator('[data-fin-set-cats]')).toHaveText('食費・外食・日用品・家賃・光熱費・交通・旅行・その他');
+  await expect(sheet.locator('[data-fin-set-notes]')).toHaveText('スーパー・コンビニ・ランチ・ドラッグストア');
+  await expect(sheet.locator('button, [role="button"]').filter({ hasText: '食費' })).toHaveCount(0);
+  await expect(sheet.locator('.settings__value')).toContainText(['あなたが支払ったとき、あなたの負担は50%', 'うめが支払ったとき、うめの負担は50%']);
   await expect(page.locator('[data-fin-pairhome]')).toContainText('Safariでこのリンクを開く');
   await expect(page.locator('[data-fin-pairhome] .home-link')).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/money\/$/);
   await expect(page.locator('[data-fin-unpair]')).toHaveCount(0);
-  await press(page.locator('[data-fin-settings-close]'));
+  // the ✕ only: no second close in a footer
+  const dlg = page.locator('[data-fin-sheet="money.settings"]');
+  await expect(dlg.getByRole('button', { name: '閉じる' })).toHaveCount(1);
+  await expect(dlg.locator('footer')).toHaveCount(0);
+  await press(dlg.locator('[data-fin-sheet-close]'));
   await expect(sheet).toHaveCount(0);
+});
+
+test('the /money app’s 設定: already on the home screen, so only the pairing code for another device (no Safari steps, no link)', async ({ page }) => {
+  await page.goto(`money/?demo&date=${DATE}`);
+  await press(page.locator('[data-fin-settings]'));
+  const home = page.locator('[data-fin-pairhome]');
+  await expect(home.locator('.field__label')).toHaveText('ほかの端末をつなぐ');
+  await expect(home).not.toContainText('Safari');
+  await expect(home.locator('.home-link, [data-fin-copy]')).toHaveCount(0);
+  await expect(home.locator('[data-fin-mint]')).toBeVisible();
+  await expect(page.locator('[data-fin-unpair]')).toBeVisible();
 });
 
 test('a typed form asks before ✕ throws it away (破棄する / 編集を続ける); an untouched one closes at once', async ({ page }) => {
@@ -320,7 +349,7 @@ test('one ✕ on screen: the page’s hidden while its sheet is up; closing 設�
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
-test('a delete from the form: the focus on 支出を追加 (its row gone), never <body>; a toast stands over a form\'s buttons', async ({ page }) => {
+test('a delete from the form: the focus on 支出を追加 (its row gone), never <body>; a form opened then dismisses the toast', async ({ page }) => {
   await openMoney(page);
   const row = page.locator('[data-fin-entry="edemo-2026-11-18"]');
   await press(row.locator('[data-fin-edit]'));
@@ -328,13 +357,11 @@ test('a delete from the form: the focus on 支出を追加 (its row gone), never
   await press(page.locator('[data-confirm-yes]'));
   await expect(row).toHaveCount(0);
   await expect(page.locator('[data-fin-add]')).toBeFocused();
-  // the 削除しました toast still up: a form opened over it keeps its footer's buttons clear of it
+  await expect(page.locator('.banner[role="status"]')).toContainText('削除しました');
+  // the 削除しました toast still up: a form opened over it takes it away (never over the form's fields or buttons)
   await press(page.locator('[data-fin-add]'));
-  // (read in one frame: the toast times out on its own, so never measured across awaits)
-  await page.waitForFunction(() => {
-    const ts = [...document.querySelectorAll('dialog[open] .banner[role="status"]')], foot = document.querySelector('[data-fin-sheet="money.form"] footer');
-    return !!foot && ts.length > 0 && ts.every((t) => t.getBoundingClientRect().bottom <= foot.getBoundingClientRect().top + 0.5);
-  });
+  await expect(page.locator('[data-fin-form]')).toBeVisible();
+  await expect(page.locator('.banner[role="status"]')).toHaveCount(0);
   await press(page.locator('[data-fin-cancel]'));
   await expect(page.locator('[data-fin-form]')).toHaveCount(0);
 });
@@ -352,6 +379,9 @@ test('every small control has a full tap target (44px) under its look', async ({
   await press(page.locator('[data-fin-add]'));
   expect(await hit(page.locator('[data-fin-note]').first())).toBeGreaterThanOrEqual(TAP);
   expect((await page.locator('[data-fin-field="cat"]').boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
+  // a segmented option (支払った人, 分担) is a whole tap target itself
+  expect((await page.locator('[data-fin-payer="A"]').boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
+  expect((await page.locator('[data-fin-split="even"]').boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
   await press(page.locator('[data-fin-split="custom"]'));
   expect(await hit(page.locator('[data-fin-preset]').first())).toBeGreaterThanOrEqual(TAP);
   // (a tap at the hit's edge, past the look, lands)

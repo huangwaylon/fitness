@@ -1,8 +1,6 @@
 <script lang="ts">
-  // Who covers how much (SplitField.jsx): 半分ずつ · カスタム (and 既定 first on a recurring cost: its blank share keeps
-  // following the payer's default); カスタム opens the presets 「<the other>が全額 · 半分 · <the payer>が全額」, in the
-  // slider's order, over the payer's share slider (5 % steps), and the breakdown in yen under it all (finSplit: the
-  // two parts add back to the amount).
+  // Who covers how much: 半分ずつ · カスタム (既定 first on a recurring cost); カスタム opens the presets and the payer's
+  // share slider (5 % steps), the breakdown in yen under it (finSplit: the two parts add back to the amount).
   import Phrases from '../ui/Phrases.svelte';
   import { finSplit } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';

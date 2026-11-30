@@ -1,7 +1,5 @@
-// お金's writes (components/finance/source.ts): what a phone sends is what its own fold reads back, so an entry typed
-// with untidy text never vanishes from the list while it waits in the queue; each action's op (an edit, a delete's
-// `del`, a restore, a cost stopped, started again or deleted) and the toast that says it (保存できませんでした when the
-// op couldn't be queued). The e2e (money*.spec) leave these to this file.
+// お金's phone writes (source.ts): what a phone sends is what its own fold reads back; each action's op and its toast;
+// a write from a form opened before another phone's change.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FinEntry, FinTemplate, FinType } from '#lib/contract/finance.ts';
 import { finFold } from '#lib/finance/fold.ts';
@@ -119,6 +117,13 @@ describe('a write from a form opened before another phone’s change', () => {
     saveTemplate(src, retiredTemplate(tpl, '2026-11'), 'fin.toast.retired', tpl);
     saveTemplate(src, restoredTemplate(retiredTemplate({ ...tpl, day: 5 }, '2026-11')), 'fin.toast.restored', retiredTemplate(tpl, '2026-11'));
     expect(src.sent.map((s) => [s.data.desc, s.data.amt, s.data.day, s.data.to])).toEqual([['家賃（新）', 130000, 27, '2026-10'], ['家賃（新）', 130000, 5, null]]);
+  });
+  it('an edit, a stop or a restart of a cost another phone deleted since: nothing sent (never revived), said', () => {
+    const src = fakeSource(true, [{ type: 'fin_t', d: { ...tpl, del: 5 } }]);
+    saveTemplate(src, { ...tpl, amt: 125000 }, 'fin.toast.saved', tpl);
+    saveTemplate(src, retiredTemplate(tpl, '2026-11'), 'fin.toast.retired', tpl);
+    expect(src.sent).toEqual([]);
+    expect(h.toasts).toEqual(['この定期の支出はほかの端末で削除されています。', 'この定期の支出はほかの端末で削除されています。']);
   });
   it('a cost deleted writes it as it is now (a name typed and not saved never recorded)', () => {
     const src = fakeSource(true, now);

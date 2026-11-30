@@ -1,18 +1,7 @@
-// The shared money on the relay (docs/finance.md; the contract app/src/lib/contract/finance.ts): members only, never the
-// guest's (contract/guest.ts membersOnly; the Worker's gate, storeRoute.ts finGate). The `fin_*` rows are ordinary
-// `events` rows (a slot per id, the latest kept: store.ts keep); this file keeps what the record adds for them:
-// - `fin_log`, append-only, a row per op kept (who, the slot's data before and after, `g` its batch), written in the
-//   op's transaction, never pruned or changed (storeSchema.ts FIN_LOG_TOUCH), in the dump and the nightly backup
-//   (storeDump.ts); none for an op that changes nothing;
-// - the snapshot of the money's rows alone (`snapshot {kinds: 'fin'}`, the /money app), paged as the whole one is;
-// - one-time pairing codes (`paircode` a member mints, `pairredeem` a new device redeems for that member's key), kept
-//   only as a keyed hash, 5 minutes, once;
-// - the nightly check (`fincheck`): every money slot exactly as its last fin_log `after`, and a digest of the log (SHA-256
-//   over its rows in seq order) up to the last check's head as that check stored it; a drift is logged as an error
-//   (counts only) and raised by /health/log's `finDrift` (health.yml's alert);
-// - the history (`finlog`, a member's read of fin_log: the desktop page), paged by seq, its feed shed over the read budget;
-// - the admin's import (`fin_import`, record.ts fin-import): rows marked `imp: 1`, idempotent by id.
-// Counts only in the log (never an amount, a description or a category). Free of the Workers runtime (test/finance.test.ts).
+// The shared money on the relay (docs/finance.md "The record"; contract app/src/lib/contract/finance.ts): members only.
+// The `fin_*` rows are ordinary `events` rows; this file adds fin_log (append-only, an op's before/after), the money
+// snapshot, pairing codes, the nightly check, finlog reads and the admin's import. Counts only in the log.
+// Free of the Workers runtime (test/finance.test.ts).
 import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finEntryOf, finImportOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
 import { FIN_TYPES, isFinType, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';

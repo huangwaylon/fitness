@@ -1,7 +1,6 @@
 <script lang="ts">
-  // 定期の支出 (RecurringSheet.jsx), reached from 設定: every cost and what the month ON SCREEN says of it (記録ずみ,
-  // 未記録, 停止中, 今月は対象外), its amount, day and payer, a row a cost (a tap edits it). It only declares: recording
-  // is the ledger's. The footer adds one.
+  // 定期の支出, reached from 設定: every cost, a row each (a tap edits it), and what the month on screen says of it.
+  // It only declares; recording is the ledger's. Opened after a cost's write, so its toast stays (FinSheet keepToast).
   import Phrases from '../ui/Phrases.svelte';
   import type { FinTemplate } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
@@ -30,7 +29,7 @@
   <button type="button" class="fbtn fbtn--primary fbtn--block" data-fin-tpl-add data-sfx="open" onclick={onadd}><FinIcon name="plus" />{t('fin.rec.add')}</button>
 {/snippet}
 
-<FinSheet title={t('fin.rec.title')} name="money.recurring" {onclose} {footer} full>
+<FinSheet title={t('fin.rec.title')} name="money.recurring" {onclose} {footer} full keepToast>
   <div class="stack" data-fin-recur>
     <p class="field__hint"><Phrases text={t('fin.rec.hint', { month: monthLabel(month, thisMonth, i18n.locale) })} /></p>
     {#if rows.length}

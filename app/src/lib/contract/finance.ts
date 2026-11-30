@@ -100,7 +100,7 @@ export interface FinConfig {
 
 /** The config before anyone writes one: an even default split. */
 export const FIN_CFG_DEFAULT: Readonly<FinConfig> = Object.freeze({
-  cats: ['Groceries', 'Dining', 'Household', 'Travel', 'Rent', 'Other'],
+  cats: ['食費', '外食', '日用品', '家賃', '光熱費', '交通', '旅行', 'その他'],
   split: { A: FIN_BP / 2, B: FIN_BP / 2 },
   notes: []
 });

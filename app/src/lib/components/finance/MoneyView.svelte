@@ -1,11 +1,10 @@
 <script lang="ts">
-  // お金's one screen, the island's sheet's and the /money app's (docs/finance.md "The phone"): the old app's
-  // LedgerScreen, screen for screen. One sheet at a time (`overlay`), each its own chunk (the entry form's fetched
-  // a moment after the mount).
+  // お金's one screen, the island's sheet's and the /money app's (docs/finance.md "The phone"). One sheet at a time
+  // (`overlay`), each its own chunk (the entry form's fetched a moment after the mount).
   import Phrases from '../ui/Phrases.svelte';
   import './fin-palette.css';
   import './fin.css';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { quiet } from '#lib/quiet.ts';
   import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import { balanceOf, deletedIn, initialMonth, inMonth, monthFigures, monthSections } from '#lib/finance/balance.ts';
@@ -39,9 +38,8 @@
     | { kind: 'confirm'; title: string; body: string; verb: string; onyes: () => void; onno: () => void };
   let overlay = $state<Overlay | null>(null);
   const close = () => (overlay = null);
-  // The control that opened the first sheet gets the focus back when the last one closes (its dialog is unmounted, so
-  // the browser's own return doesn't happen): the focused one, else the one last pressed (Safari never focuses a tapped
-  // button).
+  // The control that opened the first sheet gets the focus back when the last one closes: the focused one, else the
+  // one last pressed (Safari never focuses a tapped button).
   let pressed: HTMLElement | null = null;
   let opener: HTMLElement | null = null;
   let root: HTMLElement | undefined = $state();
@@ -54,11 +52,23 @@
       } else if (!up && opener) {
         const el = opener;
         opener = null;
-        // (gone with what it opened, a deleted row's ✎ or trash: 支出を追加, never <body>)
-        requestAnimationFrame(() => (el.isConnected ? el : root?.querySelector<HTMLElement>('[data-fin-add]'))?.focus({ preventScroll: true }));
+        requestAnimationFrame(() => (el.isConnected ? el : addButton())?.focus({ preventScroll: true }));
       }
     });
   });
+
+  /** Where the focus goes when its control left with its row: 支出を追加, never <body>. */
+  const addButton = () => root?.querySelector<HTMLElement>('[data-fin-add]');
+  /** 元に戻す: the row back in the list, scrolled to and focused (its ✎, or the row while it's saving). */
+  async function restore(e: FinEntry) {
+    restoreEntry(src, e);
+    await tick();
+    requestAnimationFrame(() => {
+      const row = root?.querySelector<HTMLElement>(`[data-fin-entry="${CSS.escape(e.id)}"]`);
+      row?.scrollIntoView({ block: 'center' });
+      (row?.querySelector<HTMLElement>('[data-fin-edit]') ?? row ?? addButton())?.focus({ preventScroll: true });
+    });
+  }
 
   const thisMonth = $derived(src.today.slice(0, 7));
   let month = $state(untrack(() => src.today.slice(0, 7)));
@@ -70,7 +80,7 @@
   const sections = $derived(monthSections(inMonth(ledger.entries, month), unpaidRecurring(ledger.templates, ledger.all, month)));
   const gone = $derived(deletedIn(ledger.entries, month));
 
-  // (useInitialMonth: the first ledger with entries opens on the newest month that has any, when this one has none)
+  // the first ledger with entries opens on the newest month that has any, when this one has none
   let placed = false;
   $effect(() => {
     if (placed || !ledger.entries.length) return;
@@ -136,7 +146,7 @@
     <section class="layout__main">
       <EntryList groups={sections.groups} recurring={sections.recurring} today={src.today} me={src.me} {people} pending={src.pending}
         onedit={openEdit} ondelete={(e) => confirmEntry(e, null)} onrecord={record} />
-      <DeletedList entries={gone} today={src.today} me={src.me} {people} onrestore={(e) => restoreEntry(src, e)} />
+      <DeletedList entries={gone} today={src.today} me={src.me} {people} onrestore={restore} />
     </section>
   </main>
 

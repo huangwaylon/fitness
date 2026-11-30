@@ -1,22 +1,6 @@
-// お金's own app's worker (docs/finance.md): the same service-worker.js, registered by the /money/ page alone
-// (ui-state/moneySw.ts) as `service-worker.js?entry=money` with the scope /money/, so its own home-screen app (its
-// own storage container on iOS) fetches お金's few files, never the island's ~3.6 MB precache. index.ts runs this
-// instead of the island's worker when its URL says so.
-// - install: the list the build wrote (scripts/headers.ts → money/precache.json: the page's shell, its first load's
-//   JS and CSS, the fonts it draws with, its manifest) into its own cache, `island-money-<version>` (caches.ts
-//   MONEY_PREFIX: the island's worker never deletes it, nor this one the island's). A hashed file (`_app/immutable/`:
-//   its URL is its content) an older money cache holds is copied, as the island's install copies its chunks
-//   (caches.ts copyChunks): a deploy fetches the shell, the manifest and what changed, not all ~84 files again;
-// - navigations under /money/: this version's cached shell at once (version-checked, caches.ts isShellOf, as the
-//   island's); the browser's own update check on the navigation installs a deploy in the background (taken at the
-//   next launch). The network (NET_FALLBACK_MS, then whatever shell is cached) only when there is no such shell;
-// - a same-origin GET of a listed file: the cache first; a hashed file not listed (an open page of the build before:
-//   its lazy views) from the older money caches; anything else passes through untouched: the relay's /api (another
-//   origin, a POST) and every other response never goes into Cache API;
-// - activate: the older `island-money-*` caches go, but the newest while a page open at activate (the build before's)
-//   is still open (HELD_KEY: looked at on each navigation); nothing else.
-// The decisions are pure (moneyRoute, moneyFiles, staleMoneyCaches, heldDone: money.test.ts), installMoney and
-// moneyShell over a cache handed in; startMoney wires them.
+// お金's own app's worker (docs/finance.md "The /money app"): the same service-worker.js registered by /money/ alone
+// (`?entry=money`, scope /money/), so the home-screen app caches お金's few files, never the island's precache.
+// The decisions are pure (moneyRoute, moneyFiles, staleMoneyCaches, heldDone: money.test.ts); startMoney wires them.
 import { MONEY_PREFIX, copyChunks, isMoneyCache, isShellOf } from './caches.ts';
 import { netOrSaved } from './netFallback.ts';
 
