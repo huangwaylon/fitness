@@ -82,7 +82,7 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   record.offline(true);
   await press(page.locator('[data-fin-add]'));
   await page.locator('[data-fin-field="amt"]').fill('777');
-  await page.locator('[data-fin-field="cat"]').selectOption('Groceries');
+  await page.locator('[data-fin-field="cat"]').selectOption('食費');
   await press(page.locator('[data-fin-save]'));
   const saving = page.locator('[data-fin-entry][data-fin-pending]');
   await expect(saving).toHaveCount(1);

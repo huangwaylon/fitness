@@ -71,7 +71,7 @@ relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look`
 | `paircode` / `pairredeem` / `finlog` | the money's ([finance](finance.md#api)): a code redeems for the member's own key; `snapshot` `kinds: 'fin'` its rows alone | |
 
 <a id="groups"></a>A **group** (the shop's 全部, a room's change) commits all or none (`detail: 'group'`). **Keys:**
-`KEY_A`, `KEY_B`, `KEY_C` (guest `G`), one per person (お金's pairing hands out the same), constant-time; `storeRoute.ts keyGate` refuses keyless calls before the object.
+`KEY_A`, `KEY_B`, `KEY_C` (guest `G`), one per person (お金's pairing hands out the same), constant-time; `storeRoute.ts keyGate` refuses keyless calls before the object, but a small (≤ `PAIR_BODY_MAX`) keyless `health` or `pairredeem`.
 **Rate:** `RATE_PER_MINUTE` (120) a key, then `busy`; snapshot pages `PAGES_PER_MINUTE`. <a id="revision"></a>
 **Revision:** `rev`, the epoch (`e1`, …), changes on a restore or `record.ts rev`; a new `rev` or `me` drops the
 client's cache (never the queue).

@@ -205,7 +205,7 @@ test.describe('the phone: 変更履歴', () => {
     await shot(page, 'phone-history');
     await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
     await expect(page.locator('[data-fin-settings-sheet]')).toBeVisible();
-    await press(page.locator('[data-fin-settings-close]'));
+    await press(page.locator('[data-fin-sheet="money.settings"] [data-fin-sheet-close]'));
 
     await press(page.locator('[data-fin-entry="e-1"] [data-fin-edit]'));
     await page.locator('[data-fin-field="desc"]').fill('スーパーX');

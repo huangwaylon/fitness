@@ -179,7 +179,7 @@ test('a new cost: each refusal at its field, in the form’s order; saved, it is
   await expect(tplRow(page, 'tdemo-rent')).toContainText('毎月27日・あなたの支払い・未記録');
   await press(page.locator('[data-fin-tpl-add]'));
   // a future cost's payer is 支払う人; nothing said of months a new cost hasn't got
-  await expect(page.locator('[data-fin-tpl-form] .field__label').filter({ hasText: '支払う人' })).toHaveCount(1);
+  await expect(page.locator('[data-fin-tpl-form]').getByRole('radiogroup', { name: '支払う人' })).toHaveCount(1);
   await expect(page.locator('[data-fin-tpl-desk-only]')).toHaveCount(0);
   const save = page.locator('[data-fin-tpl-save]');
   await press(save);
@@ -277,7 +277,7 @@ test('設定: 定期の支出 N件, the categories, default splits and note pres
   // read-only text, not chips like the form's
   await expect(sheet.locator('[data-fin-set-cats]')).toHaveText('食費・外食・日用品・家賃・光熱費・交通・旅行・その他');
   await expect(sheet.locator('[data-fin-set-notes]')).toHaveText('スーパー・コンビニ・ランチ・ドラッグストア');
-  await expect(sheet.locator('button, [role="button"]').filter({ hasText: '食費' })).toHaveCount(0);
+  await expect(sheet.locator('[data-fin-set-cats] button, [data-fin-set-notes] button')).toHaveCount(0);
   await expect(sheet.locator('.settings__value')).toContainText(['あなたが支払ったとき、あなたの負担は50%', 'うめが支払ったとき、うめの負担は50%']);
   await expect(page.locator('[data-fin-pairhome]')).toContainText('Safariでこのリンクを開く');
   await expect(page.locator('[data-fin-pairhome] .home-link')).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/money\/$/);

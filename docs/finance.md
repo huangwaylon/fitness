@@ -8,6 +8,13 @@ is, never read or written again). The contract is
 part `contract/record.ts` needs, kept out of the first load); the phones' logic `app/src/lib/finance/`; the UI
 `app/src/lib/components/finance/`; the relay's half `relay/src/finance.ts` ([backend](backend.md) for the record).
 
+**Words** (one spelling a term, phone, desk and docs): the share is **負担** (あなたの負担 n%; 分担 only names the
+form's split control); the payer **支払った人** (a recurring cost's **支払う人**); **キー**, never 鍵; **ペアリングコード**
+(コード after it on the same screen); a device **この端末**. The balance: the phone from the viewer's side (うめからもらう
+分 / うめに払う分); the desk neutral, 「うめがウェイに ¥1,200」 (`desk/labels.ts balanceLine`) in its header, 変更履歴
+and previews, its 残高 column signed from A's side. The phone's copy is `i18n/money.*.json`; the desk's is Japanese
+in its components (`desk/labels.ts` for the shared field names).
+
 ## The record
 Three event types, a slot per id, the latest op kept as any slot:
 
@@ -15,7 +22,7 @@ Three event types, a slot per id, the latest op kept as any slot:
 |---|---|---|
 | `fin_e` | an entry `{id, k: 'x'·'s', d, amt, payer, ps, desc, cat, del?, imp?}` | `fin_e\|<id>` |
 | `fin_t` | a recurring cost `{id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?}` | `fin_t\|<id>` |
-| `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes}` | `fin_c\|cfg` |
+| `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes, rules?}` | `fin_c\|cfg` |
 
 - **Money:** integer yen, 1…1億. A share `ps` is the payer's own, integer basis points (10,000 = 100 %), so the other
   owes the rest; a settlement (`k` 's') is share 0 and no special case. `finSplit` rounds
@@ -27,7 +34,8 @@ Three event types, a slot per id, the latest op kept as any slot:
   `<template id>#YYYY-MM` (`finInstanceId`; template ids have no `#`), so two phones' taps are one entry and a month
   stays recorded, deleted or not. Stopping sets `to`; 完全に削除 sets the template's `del`.
 - **Config:** categories, each person's default share as the payer (independent: only the payer's is read), note
-  presets; forward only: a change never rewrites a past entry. Before any write: `FIN_CFG_DEFAULT` (even).
+  presets; forward only: a change never rewrites a past entry. Before any write: `FIN_CFG_DEFAULT` (even; 食費 · 外食 ·
+  日用品 · 家賃 · 光熱費 · 交通 · 旅行 · その他).
 - **`imp`:** the import's mark, set only by the relay's `fin_import`; a phone's op carrying it is `bad_request`, a
   phone's edit of an imported entry keeps it. Texts are cleaned (`finClean`) then checked (`finValid`, called from
   `contract/shopCheck.ts validEvent`, the relay's whole check) as any op.
@@ -73,17 +81,22 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   neither. Then 削除ずみ・N件 (closed; 元に戻す).
 - **The donut** (`view.ts donutSlices`): past 6 categories the smallest fold into one その他; a category itself named
   その他 joins that fold, so the legend never lists the name twice.
-- **Sheets** (one at a time, each its own chunk, the old app's frame `FinSheet` on ui/Sheet's paper): the entry form
-  (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担: 半分ずつ · カスタム, a 5 % slider with 「あなたが全額 · 半分 ·
-  うめが全額」 and the yen breakdown); a delete's confirmation; 設定 (定期の支出 N件を管理, the categories, default
-  splits and presets read-only: edited on the desk; ホームに追加; in the /money app この端末を外す); 定期の支出; a cost's
-  form (名前, 金額 任意, カテゴリー, 支払った人, 毎月の日付, 分担; months and from / to ride along). A form with typed
-  input asks 「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
-- **Deletes** ask first (the old app's confirmation) and are restored from 削除ずみ, never a 取り消す snackbar. Each
-  write is a toast (追加しました, 保存しました, 削除しました, 元に戻しました, 停止しました; a refusal 保存できませんでした).
+- **Sheets** (one at a time, each its own chunk, the old app's frame `FinSheet` on ui/Sheet's paper, one ✕ each): the
+  entry form (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担: 半分ずつ · カスタム, a 5 % slider with 「あなたが全額 ·
+  半分 · うめが全額」 and the yen breakdown; segmented options 44 px); a delete's confirmation; 設定 (定期の支出 N件を管理,
+  変更履歴, the categories, default shares (あなた for the viewer) and presets as read-only text: edited on the desk;
+  in the island ホームに追加 (the Safari steps, the link, a ペアリングコード); in the /money app ほかの端末をつなぐ (the
+  code only) and この端末を外す); 定期の支出; a cost's form (名前, 金額 任意, カテゴリー, 支払う人, 毎月の日付, 分担;
+  months and from / to ride along, said only on a cost that has months). A form with typed input asks
+  「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
+- **Deletes** ask first (the old app's confirmation) and are restored from 削除ずみ (元に戻す scrolls to the row and
+  focuses it), never a 取り消す snackbar. Each write is a toast (追加しました, 保存しました, 削除しました, 元に戻しました,
+  停止しました; a refusal 保存できませんでした), over the footer; one still up when a sheet opens goes (定期の支出, opened
+  by a cost's write, keeps it). A cost's edit, stop or restart over one another device deleted is refused, said.
 - Left out of the old app's 設定: あなたは, 言語, its link, compaction.
 - Logic: `components/finance/view.ts`, `entryDraft.ts` (one entry as typed, the phone's form and the desk's dialog
-  alike: defaults, the payer's share, what a save refuses, the fin_e), `source.ts` (the one way the money is written); state `lib/finance/fold.ts`
+  alike: defaults, the payer's share, what a save refuses, the fin_e), `source.ts` (the one way the money is written,
+  from the row as it is at the write); state `lib/finance/fold.ts`
   (rows, then this phone's queue, folded by `ledger.ts`).
 
 | The old app's token | お金 (`fin-palette.css`: `.fin`, fin.css, and the desk's `.fin-palette`) |
@@ -94,7 +107,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 | `--accent` / `-hover` / `-wash`, `--accent-text` | the preset's (indigo `#3d4e8b` / `#313f73` / `#edeef7`), white text |
 | `--danger` / `-hover`, `--danger-text` | `#a33a2e` / `#8d3025`, white text |
 | `--series-1…6` | the old app's six, in its order: `#2a78d6` `#eb6834` `#1baf7a` `#eda100` `#e87ba4` `#008300` |
-| spacing | fitness's: `--side`, 48px title bar, `--r-row` cards padded 12 / 14, rows 44–52 with the dashed stitch, 14px between blocks, 32px pills, small buttons with a 44px hit |
+| spacing | fitness's: `--side`, 48px title bar, `--r-row` cards padded 12 / 14, rows 44–52 with the dashed stitch, 14px between blocks, small buttons with a 44px hit |
 | fonts, sizes, weights, controls | the old app's |
 
 Every text on its ground holds 4.5:1 and every control edge or accent glyph 3:1, for each preset
@@ -116,8 +129,8 @@ System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
   precaches the build's money/precache.json alone (never the island's ~3.6 MB), never stores `/api`. A launch is this version's
   cached shell at once; the navigation's update check installs a deploy in the background, copying unchanged hashed
   files from the older cache; activate keeps that older cache while a page open at the time is (`HELD_KEY`).
-- **Pairing** (`MoneyPair.svelte`): the 8-letter code from the island's ホームに追加 (`pairredeem`), or the key pasted
-  (`whoami`); the guest's: メンバー専用. A paired app mints codes for another phone too.
+- **Pairing** (`MoneyPair.svelte`): the 8-letter ペアリングコード from a paired phone's お金 → 設定 (`pairredeem`), or
+  the key pasted (`whoami`); the guest's: メンバー専用. A paired app mints codes for another device (ほかの端末をつなぐ).
 - **Data** (`standalone.svelte.ts`): `snapshot {kinds: 'fin'}` paged, then polled `since` (≥ 30 s apart on return),
   kept in IndexedDB `island-money` (`moneyCache.ts`; a poll with nothing new writes only its cursor); writes through
   `sync/queue.ts`, so an offline add waits (保存中…) and goes when back; a refused one is said.
@@ -141,21 +154,22 @@ keyboard, online only (no queue: the record took a change, or 未送信 with 再
   once it has an amount, on Enter or leaving it; Esc drops.
 - **Batches** (`batches.ts`): every change is slot ops (before, after) sent as ONE `events` group, all or none
   (≤ `GROUP_MAX`). A bulk change previews the count and the balance
-  before → after; a delete needs 「削除」 typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
+  before → after (neutral: 差 ¥n), centred like 追加 / 精算 with a ✕; a delete needs 「削除」 typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
   the inverse as another batch, skipping slots changed since; an added entry undone is deleted (`del`).
 - **履歴:** a row's, a cost's or the config's `finlog` in a drawer (who, when, each field before → after), 30 a
   page (もっと見る). All of it: [History](#history).
 - **精算** prefilled with who owes whom; **定期:** every template field and a 12-month grid (recorded, due, not
-  scheduled; a due fixed amount records with a click); **設定:** categories, default shares, presets (forward only),
-  アクセントカラー.
+  scheduled; a due fixed amount records with a click; January carries its year); **設定:** categories, default shares,
+  presets (forward only; a save sends only the fields changed), アクセントカラー.
 - **Export** of the rows in view: CSV (BOM, CRLF, formula-like cells as text), a TSV copy, XLSX (`xlsx.ts`,
   loaded on use).
 - **The key** (`deskParts.ts`): このセッションだけ (sessionStorage only); 忘れる. No key, or the guest's: a member's
   pairing code; another person's island key replaced only on a confirm, else the tab's alone.
 - **The badge:** ライブ only while the record is reached; a send that couldn't reach it: オフライン（未送信 n件）
   till a send or read gets through.
-- **Words:** the phone's, one spelling a term; `formatYen`'s half-width ¥. dialogs centred; menus close on Esc, a press
-  outside, a dialog.
+- **Words:** the Words above; `formatYen`'s half-width ¥; a share shown exact (33.33%) and
+  typed to the hundredth everywhere (grid, bulk bar, 定期, 設定, 取り込み). Dialogs and the drawer centred or docked
+  with a ✕, the focus back on their opener (WebKit focuses no clicked button); menus close on Esc, a press outside.
 - **Colours:** the phone's (`fin-palette.css`) in this device's アクセントカラー (`data-fin-accent` on `.desk`:
   `followAccent`). `--sunken` hover and waiting, the accent's wash a chosen row, its tint a range; `--danger` 削除 and
   refusals; money's direction never in a hue; control edges `--ink-4`.
@@ -165,7 +179,7 @@ keyboard, online only (no queue: the record took a change, or 未送信 with 再
 | arrows, Home / End, PgUp / PgDn, ⌘ arrow | move (Shift, a drag, Shift-click: a range) |
 | a key · Enter / F2 / double click | edit, replacing · keeping the value |
 | Enter · Tab (Shift: back) · Esc | save, go down · right; drop |
-| Delete | empty memos, categories (never a row) |
+| Delete | empty memos, categories (never a row; more than one row previewed) |
 | ⌘C · ⌘V | the range as TSV · a TSV / CSV block at the cursor |
 | ⌘D · ⌘Enter | fill down · the typed value into the range's column |
 
@@ -193,7 +207,8 @@ balance, note), or any table with its columns mapped (remembered per header on t
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
 (一括変更 n件, 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), 移行 n件 (who `imp`: the admin's import and the carried-over rows, `sync-…`), 取り込み n件); 30 lines a page, a batch never cut.
-- **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved, a batch opens; filters `who`, `type`, month;
+- One pager (`history.svelte.ts FeedPager`, `finlogPage`) for the three views; a batch opens (▸ / ▾).
+- **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved (「残高 うめがウェイに +¥200」); filters `who`, `type`, month;
   CSV (toCsv), waiting out `busy`.
 - **Phone** 設定 → 変更履歴, an entry's 履歴 (`HistorySheet.svelte`): online only, no badges.
 - `budget`: a calm note; a row's own 履歴 still reads. Never the guest's.
@@ -235,8 +250,8 @@ longer than the live one, and its SHA-256 up to the dump's `finHead.seq` that he
 `node scripts/record.ts fin-import [dry] <file.json>` (from `relay/`, the admin's keys): a JSON array of `{type, data}`,
 each a contract payload (no `imp`: the relay adds it).
 ```json
-[{"type": "fin_c", "data": {"id": "cfg", "cats": ["Groceries"], "split": {"A": 8000, "B": 5000}, "notes": []}},
- {"type": "fin_e", "data": {"id": "…", "k": "x", "d": "2026-11-01", "amt": 1200, "payer": "A", "ps": 8000, "desc": "", "cat": "Groceries"}}]
+[{"type": "fin_c", "data": {"id": "cfg", "cats": ["食費"], "split": {"A": 8000, "B": 5000}, "notes": []}},
+ {"type": "fin_e", "data": {"id": "…", "k": "x", "d": "2026-11-01", "amt": 1200, "payer": "A", "ps": 8000, "desc": "", "cat": "食費"}}]
 ```
 - Checked locally first: one bad row and nothing is sent. Sent 200 rows a signed `fin_import` (optional: shed by the
   budget guards; refused `budget` past 50 % of the day's rows written: run it early in the UTC day).
@@ -277,5 +292,4 @@ each a contract payload (no `imp`: the relay adds it).
   `~/.config/island-fund/sf-app-key`; rotate the old app's key when retiring it.
 - **Bank import** (phase 2) done: [the desk's import](#the-desks-import); the old local Python bank script is retired.
 - **Keys:** per person, so a lost device costs that member's key rotation (all their devices re-pair).
-- `desk/labels.ts balanceLine` stays the desk's own: a neutral 「うめがウェイに ¥1,200」, where the phone says it from the
-  viewer's side (もらう分 / 払う分); the arithmetic is already one (`lib/finance/balance.ts`).
+- The balance's two wordings (Words, above) share one arithmetic (`lib/finance/balance.ts`).

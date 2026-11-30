@@ -101,3 +101,10 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `gym/`, `its/` | The bots (not the game) |
 | `food-data/` | The food pipeline (Python): `scripts/` builds `out/` from `raw/` (gitignored) and `data_src/` |
 | `english-captions/` | English clip captions tooling |
+
+## Comments
+- A file header is at most 3 lines: what the file is, then the doc section for behaviour; never a retold spec or flow.
+- A doc comment states the contract (inputs, units, what null means, invariants), not what the code plainly does.
+- No history: no review dates, "the old app's", "ported from" or "retired" unless the line exists only for
+  compatibility. Git and the commit message hold the story; docs hold the decisions.
+- A parenthesised aside only for a non-obvious why (a WebKit quirk, a budget), one line.
