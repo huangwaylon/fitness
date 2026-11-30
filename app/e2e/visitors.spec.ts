@@ -3,6 +3,8 @@
 // nudge). They stand at centre stage (the layout's plaza, a clear patch of lawn behind the villagers, seen as the island
 // opens at まえ), Gulliver on the front beach, never under a control; a tap gives a line (an introduction first), no
 // trading, no ベル.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from './fixtures.ts';
 import { BUTTONS, camTo, controlsUnder, geo, islandUp, offFrom, quiet, tapAt, tapFigure, visitorOut, visitorsOut, type W3 } from './island.ts';
 import { hudBells } from './hud.ts';
@@ -10,7 +12,6 @@ import { ROLES, isSpecial } from '../src/lib/world/visitorRoles.ts';
 import { dayVisitor } from '../src/lib/world/visitors.ts';
 import { addDays } from '../src/lib/time/dates.ts';
 import JA from '../src/lib/i18n/visitors.ja.json' with { type: 'json' };
-import KK from '../static/audio/kk.json' with { type: 'json' };
 
 // the day's visitor and their life are ambient life (e2e/fixtures.ts): on here; a test pins its own with ?visitor=
 test.use({ ambient: 'on' });
@@ -101,6 +102,8 @@ test('K.K. lives on his stool, every day (a Friday evening too); on Saturday fro
 // the screen, the balloon found no room and closed at once. Here his two longest titles, the shuffle's draws set
 // for them (kk.svelte.ts request: shuffle over every song, the first two).
 test('K.K.’s song menu with his two longest titles stays whole on the phone: the row wraps inside the balloon', async ({ page }) => {
+  // (read here, not imported: the plan job lists the specs from a checkout without static/audio)
+  const KK = JSON.parse(readFileSync(join(import.meta.dirname, '../static/audio/kk.json'), 'utf8')) as { kk: { id: string; ja: string }[] };
   const ids = KK.kk.map((k) => k.id);
   const [a, b] = [...KK.kk].sort((x, y) => y.ja.length - x.ja.length);
   // the draws that leave a and b first: every step keeps them off the tail, swapping one into slot 0 or 1 (random.ts shuffle)
