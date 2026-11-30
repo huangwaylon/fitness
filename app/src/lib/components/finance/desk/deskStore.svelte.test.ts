@@ -34,6 +34,9 @@ vi.mock('#lib/sync/transport.ts', () => ({
   }
 }));
 
+vi.mock('../moneyCache.ts', () => ({ dropMoney: async () => {} }));
+vi.mock('#lib/sync/cache.ts', () => ({ clearCache: async () => {} }));
+
 const kv = (init: Record<string, string> = {}): KV & { m: Map<string, string> } => {
   const m = new Map(Object.entries(init));
   return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
@@ -41,6 +44,7 @@ const kv = (init: Record<string, string> = {}): KV & { m: Map<string, string> } 
 async function store(local: KV, session: KV) {
   vi.resetModules();
   (await import('#lib/sync/storage.ts')).configureStorage({ local, session });
+  await import('#lib/i18n/money.ts');
   const { DeskStore } = await import('./deskStore.svelte.ts');
   return new DeskStore();
 }
@@ -300,17 +304,22 @@ describe('お金の管理 (desk): 履歴 and 忘れる', () => {
     expect(await s.feed({})).toEqual({ error: 'offline' });
   });
 
-  it('忘れる: the key and who it is gone from both storages, the money off the page', async () => {
+  it('このセッションだけ copies the key to the tab, the island’s left signed in; 忘れる lets /money go, as the phone’s この端末を外す', async () => {
     relay(() => [row(e('a'))], () => ({ ok: false, error: 'offline' }));
     const local = kv({ [LIVE.key]: 'KA', [LIVE.me]: '"A"' }), session = kv();
     const s = await store(local, session);
     await s.load();
     await s.send(edit(e('a'), e('a', { amt: 3 })));
-    s.setSessionOnly(true);
-    expect([local.m.has(LIVE.key), s.sessionOnly, s.key()]).toEqual([false, true, 'KA']);
-    s.forget();
-    expect([s.status, s.me, s.key(), s.ledger.entries.length, s.unsent.length, s.undoStack.length]).toEqual(['nokey', null, null, 0, 0, 0]);
-    expect([...local.m.keys(), ...session.m.keys()]).toEqual([]);
+    await s.setSessionOnly(true);
+    expect([local.m.get(LIVE.key), local.m.get(LIVE.moneyOff), session.m.get('island.money.sessionKey'), s.sessionOnly, s.key()]).toEqual(['KA', '1', 'KA', true, 'KA']);
+    await s.setSessionOnly(false);
+    expect([local.m.get(LIVE.key), local.m.get(LIVE.moneyOff), session.m.size, s.sessionOnly, s.key()]).toEqual(['KA', undefined, 0, false, 'KA']);
+    await s.setSessionOnly(true);
+    await s.forget();
+    expect([s.status, s.me, s.key(), s.sessionOnly, s.ledger.entries.length, s.unsent.length, s.undoStack.length]).toEqual(['nokey', null, null, false, 0, 0, 0]);
+    expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.moneyOff), session.m.size]).toEqual(['KA', '"A"', '1', 0]);
+    // and the next page here (either view) asks for a code
+    expect((await store(local, kv())).key()).toBeNull();
   });
 });
 
@@ -340,17 +349,27 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
   beforeEach(() => (reset(), ready()));
   afterEach(() => vi.unstubAllGlobals());
 
-  it("another person's key is kept unless they confirm; refused, this key is this tab's alone", async () => {
+  it("another person's key is kept unless they confirm; refused, nothing kept (`kept`, as the phone view)", async () => {
     const local = kv({ [LIVE.key]: 'KG', [LIVE.me]: '"G"', [LIVE.queue]: '[]' }), session = kv();
     const s = await store(local, session);
     const ask = vi.fn(() => false);
-    expect(await s.pair('abcd-efgh', false, ask)).toBeNull();
+    expect(await s.pair('abcd-efgh', false, ask)).toBe('kept');
     expect(ask).toHaveBeenCalledOnce();
-    expect(ask.mock.calls[0]).toEqual([expect.stringContaining('ゲスト')]);
-    expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue)]).toEqual(['KG', '"G"', '[]']);
-    expect(s.key()).toBe('KB');
-    expect(s.sessionOnly).toBe(true);
-    expect(s.me).toBe('B');
+    expect(ask.mock.calls[0]).toEqual([expect.stringContaining('ゲストのキー')]);
+    expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue), session.m.size]).toEqual(['KG', '"G"', '[]', 0]);
+    expect(s.sessionOnly).toBe(false);
+  });
+
+  it('このセッションだけ over another person’s island key: theirs untouched; unticked, asked first (refused: still the tab’s)', async () => {
+    const local = kv({ [LIVE.key]: 'KA', [LIVE.me]: '"A"', [LIVE.queue]: '[{"id":"x"}]' }), session = kv();
+    const s = await store(local, session);
+    const ask = vi.fn((_m: string) => false);
+    expect(await s.pair('abcd-efgh', true, ask)).toBeNull();
+    expect([ask.mock.calls.length, local.m.get(LIVE.key), local.m.get(LIVE.moneyOff), s.key(), s.me, s.sessionOnly]).toEqual([0, 'KA', '1', 'KB', 'B', true]);
+    await s.setSessionOnly(false, ask);
+    expect([ask.mock.calls[0][0], local.m.get(LIVE.key), s.key(), s.sessionOnly]).toEqual([expect.stringContaining('ウェイのキー'), 'KA', 'KB', true]);
+    await s.setSessionOnly(false, () => true);
+    expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue), local.m.get(LIVE.moneyOff), session.m.size, s.sessionOnly]).toEqual(['KB', '"B"', undefined, undefined, 0, false]);
   });
 
   it("confirmed: replaced, the other person's unsent island events dropped", async () => {
@@ -387,7 +406,7 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
     expect([s.status, s.me]).toEqual(['guest', 'G']);
     const ask = vi.fn(() => true);
     expect(await s.pair('abcd-efgh', false, ask)).toBeNull();
-    expect(ask.mock.calls[0]).toEqual([expect.stringContaining('ゲストの鍵')]);
+    expect(ask.mock.calls[0]).toEqual([expect.stringContaining('ゲストのキー')]);
     expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue)]).toEqual(['KB', '"B"', undefined]);
     expect([s.status, s.me, s.key()]).toEqual(['ready', 'B', 'KB']);
   });

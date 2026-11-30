@@ -1,15 +1,18 @@
 <script lang="ts">
-  // お金's own app (/money/, docs/finance.md "The /money app"): the home screen's お金, bare (no island, no app shell): the
-  // old app's screen (MoneyView, no ✕) over its own money (standalone.svelte.ts); its 設定 holds ホームに追加 (a code
-  // for another phone) and この端末を外す. Before a key: the pairing (a one-time code from 設定 → ホームに追加, or the
-  // key pasted); the guest's: メンバー専用.
+  // お金's own app (/money/, docs/finance.md "The /money app"): the home screen's お金, bare (no island, no app shell):
+  // MoneyView (no ✕) over its own money (standalone.svelte.ts); its 設定 holds a pairing code for another device and
+  // この端末を外す. Before a key: the pairing (MoneyPair); the guest's: メンバー専用 and the way back to the island.
   import { onMount } from 'svelte';
   import '#lib/i18n/money.ts';
   import Lazy from '../ui/Lazy.svelte';
+  import Phrases from '../ui/Phrases.svelte';
   import MoneyView from './MoneyView.svelte';
   import { standaloneMoney as money } from './standalone.svelte.ts';
   import { registerMoneySw } from '#lib/ui-state/moneySw.ts';
   import { t } from '#lib/i18n/index.ts';
+  import { resolve } from '$app/paths';
+  import { PEOPLE } from '#lib/config/people.ts';
+  import { finAccent } from './accent.svelte.ts';
 
   onMount(() => {
     void money.start();
@@ -23,8 +26,12 @@
   {#if money.state === 'ready'}
     <MoneyView src={money} onunpair={() => void money.unpair()} />
   {:else if money.state === 'guest'}
-    <div class="center" data-fin-members>
-      <p class="card pad msg"><b>{t('fin.members')}</b><span>{t('fin.membersSub')}</span></p>
+    <div class="center fin" data-fin-accent={finAccent.current} data-fin-members>
+      <div class="fcard msg">
+        <h1>{t('fin.members')}</h1>
+        <p><Phrases text={t('fin.membersSub', { a: PEOPLE.A.villager, b: PEOPLE.B.villager })} /></p>
+        <a class="fbtn fbtn--ghost" href={resolve('/')} data-sveltekit-reload data-fin-members-back data-sfx="back">{t('fin.membersBack')}</a>
+      </div>
     </div>
   {:else if money.state === 'pair'}
     <!-- (its own chunk: a paired phone never loads it; the worker precaches it, scripts/headers.ts) -->
@@ -40,7 +47,7 @@
   }
   .money-app > :global(.mv) { padding: 0 var(--safe-right) 0 var(--safe-left); }
   .center { flex: 1; display: grid; place-items: center; padding: var(--safe-top) calc(var(--side) + var(--safe-right)) var(--safe-bottom) calc(var(--side) + var(--safe-left)); }
-  .msg { margin: 0; display: grid; gap: 6px; text-align: center; font: 600 var(--fs-body)/1.5 var(--font-body); }
-  .msg b { font-size: 1.125rem; font-weight: 600; }
-  .msg span { color: var(--text-soft); font-size: var(--fs-s); }
+  .msg { display: grid; gap: 10px; justify-items: center; max-width: 360px; padding: 20px 16px; text-align: center; }
+  .msg h1 { font-size: var(--fs-lg); }
+  .msg p { color: var(--ink-3); font-size: var(--fs-label); line-height: var(--lh-tight); }
 </style>

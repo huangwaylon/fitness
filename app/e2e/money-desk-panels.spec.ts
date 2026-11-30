@@ -190,14 +190,14 @@ test('設定: categories, default shares and note presets saved as one; forward 
   expect(rec.sent.filter((s) => s.type === 'fin_e')).toHaveLength(1);
 });
 
-test('このパソコン: このセッションだけ moves the key to the tab, back again; 忘れる asks, then leaves no key and the pairing', async ({ page, context }) => {
+test('この端末: このセッションだけ copies the key to the tab (the island’s kept), back again; 忘れる asks, then lets /money go as the phone does', async ({ page, context }) => {
   await openDesk(page, context);
-  const storage = () => page.evaluate(() => ({ key: localStorage.getItem('island.key'), me: localStorage.getItem('island.me'), tab: sessionStorage.getItem('island.money.sessionKey') }));
+  const storage = () => page.evaluate(() => ({ key: localStorage.getItem('island.key'), me: localStorage.getItem('island.me'), off: localStorage.getItem('island.moneyOff'), tab: sessionStorage.getItem('island.money.sessionKey') }));
   await page.locator('[data-desk-key]').click();
   await page.locator('[data-desk-session]').check();
-  expect(await storage()).toMatchObject({ key: null, tab: KEY_OF.A });
+  await expect.poll(storage).toMatchObject({ key: KEY_OF.A, off: '1', tab: KEY_OF.A });
   await page.locator('[data-desk-session]').uncheck();
-  expect(await storage()).toMatchObject({ key: KEY_OF.A, tab: null });
+  await expect.poll(storage).toMatchObject({ key: KEY_OF.A, off: null, tab: null });
 
   // 忘れる: refused at the question, nothing goes; confirmed, all of it
   page.once('dialog', (d) => void d.dismiss());
@@ -209,7 +209,9 @@ test('このパソコン: このセッションだけ moves the key to the tab, 
   await page.locator('[data-desk-forget]').click();
   await expect(page.locator('[data-desk-pair]')).toBeVisible();
   await expect(table(page)).toHaveCount(0);
-  expect(await storage()).toEqual({ key: null, me: null, tab: null });
+  await expect.poll(storage).toEqual({ key: KEY_OF.A, me: '"A"', off: '1', tab: null });
+  await page.reload();
+  await expect(page.locator('[data-desk-pair]')).toBeVisible();
 });
 
 test('pairing with a code: このセッションだけ (the default) writes nothing to localStorage; a wrong code says so', async ({ page, context }) => {
@@ -233,7 +235,7 @@ test('pairing with a code: このセッションだけ (the default) writes noth
   await expect(page.locator('[data-desk]')).toHaveAttribute('data-me', 'A');
 });
 
-test('pairing on a browser holding another person’s island key: replaced only on a confirm; refused, the key is the tab’s alone', async ({ page, context }) => {
+test('pairing on a browser holding another person’s island key: replaced only on a confirm; refused, nothing kept (as the phone view)', async ({ page, context }) => {
   const rec = newRecord();
   await rec.pair(context, 'A', { key: false });
   // うめ's island signed in here once, with a key the record no longer takes
@@ -251,15 +253,12 @@ test('pairing on a browser holding another person’s island key: replaced only 
   page.once('dialog', (d) => (asked.push(d.message()), void d.dismiss()));
   await page.locator('[data-pair-code]').fill(rec.paircode('A'));
   await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
-  await expect(page.locator('[data-desk="ready"]')).toBeVisible();
-  expect(asked).toEqual([expect.stringContaining('うめの鍵')]);
+  await expect(page.locator('[data-desk-pair] .err')).toBeVisible();
+  expect(asked).toEqual([expect.stringContaining('うめのキー')]);
   const kept = await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.queue'), sessionStorage.getItem('island.money.sessionKey')]);
-  expect(kept).toEqual(['stale-key', '"B"', '[{"id":"unsent"}]', KEY_OF.A]);
+  expect(kept).toEqual(['stale-key', '"B"', '[{"id":"unsent"}]', null]);
 
-  // confirmed (a fresh pairing): replaced, うめ's unsent island events dropped
-  await page.evaluate(() => sessionStorage.removeItem('island.money.sessionKey'));
-  await page.reload();
-  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
+  // confirmed (a fresh code): replaced, うめ's unsent island events dropped
   page.once('dialog', (d) => void d.accept());
   await page.locator('[data-pair-code]').fill(rec.paircode('A'));
   await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();

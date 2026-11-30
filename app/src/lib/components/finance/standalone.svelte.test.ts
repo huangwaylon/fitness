@@ -37,9 +37,9 @@ const ent = (id: string) => JSON.stringify({ id, k: 'x', d: '2026-11-03', amt: 1
 const row = (at: string, type: string, data: string): EventRow => [at, 'A', `ev-${at}`, type as EventRow[3], data];
 const reply = (now: string, events: EventRow[], rev = 'r1') => ({ ok: true, me: 'A', now, rev, rows: { events } });
 
-async function fresh(local: KV, standalone = false) {
+async function fresh(local: KV, standalone = false, session: KV | null = null) {
   vi.resetModules();
-  (await import('#lib/sync/storage.ts')).configureStorage({ local });
+  (await import('#lib/sync/storage.ts')).configureStorage({ local, session });
   vi.stubGlobal('navigator', { onLine: true, ...(standalone ? { standalone: true } : {}) });
   vi.stubGlobal('addEventListener', () => {});
   vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
@@ -218,6 +218,42 @@ describe('お金 (/money): pairing', () => {
     h.whoami = { ok: true, me: 'G' };
     expect(await m.pairKey('c'.repeat(64))).toBe('guest');
     expect([m.state, local.m.get(LIVE.key)]).toEqual(['guest', undefined]);
+  });
+});
+
+describe('お金 (/money): one key with the desk view (the same page ≥ 900 px)', () => {
+  beforeEach(reset);
+  afterEach(() => vi.unstubAllGlobals());
+  const TAB = 'island.money.sessionKey';
+
+  it('a desk tab’s own key (このセッションだけ) is not this view’s: the pairing, the island’s key untouched', async () => {
+    const local = kv({ ...paired(), [LIVE.moneyOff]: '1' }), session = kv({ [TAB]: 'b'.repeat(64) });
+    const m = await fresh(local, false, session);
+    await m.start();
+    expect([m.state, h.posts.length, local.m.get(LIVE.key)]).toEqual(['pair', 0, 'k'.repeat(32)]);
+    // the same key as the device's: usable here
+    session.m.set(TAB, 'k'.repeat(32));
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', []));
+    await m.start();
+    expect(m.state).toBe('ready');
+  });
+
+  it('mounted again after the desk paired or forgot: opened again on the key as it is now', async () => {
+    const local = kv();
+    const m = await fresh(local);
+    await m.start();
+    expect(m.state).toBe('pair');
+    // the window widened, the desk paired this device, narrowed again
+    local.m.set(LIVE.key, 'k'.repeat(32));
+    local.m.set(LIVE.me, '"A"');
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]));
+    await m.start();
+    await settle();
+    expect([m.state, m.ledger.all.size]).toEqual(['ready', 1]);
+    // the desk's 忘れる (moneyOff), narrowed again: the pairing
+    local.m.set(LIVE.moneyOff, '1');
+    await m.start();
+    expect([m.state, m.ledger.all.size]).toEqual(['pair', 0]);
   });
 });
 

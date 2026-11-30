@@ -49,10 +49,18 @@ test('/money without its slash ends on /money/ (the manifest scope)', async ({ p
   expect(new URL(page.url()).pathname).toMatch(/\/money\/$/);
 });
 
-test('the guest is refused: メンバー専用, no rows, no ＋', async ({ page }) => {
+test('the guest is refused: メンバー専用, no rows, no ＋; who may, in お金’s palette, and the way back to the island', async ({ page }) => {
   await page.goto(`money/?demo&as=G&date=${DATE}`);
-  await expect(page.locator('[data-fin-members]')).toContainText('メンバー専用');
+  const card = page.locator('[data-fin-members]');
+  await expect(card).toContainText('メンバー専用');
+  await expect(card).toContainText('お金はウェイとうめだけが使えます');
   await expect(page.locator('[data-fin-entry], [data-fin-add], [data-fin-balance]')).toHaveCount(0);
+  // お金's surface (fin-palette.css --f-surface), never the island's cream card
+  expect(await card.locator('.fcard').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  const back = card.locator('[data-fin-members-back]');
+  await expect(back).toHaveText('島に戻る');
+  expect(new URL((await back.getAttribute('href'))!, page.url()).pathname).toMatch(/\/$/);
+  expect(new URL((await back.getAttribute('href'))!, page.url()).pathname).not.toContain('money');
 });
 
 test('a one-time code pairs it; an add with the relay out of reach waits (保存中…) and goes once it is back', async ({ browser }) => {
@@ -120,8 +128,8 @@ test("a browser tab holding the other member's island key: a code asks before re
   page.once('dialog', (d) => void (asked.push(d.message()), d.dismiss()));
   await page.locator('[data-fin-pair-field]').fill(record.paircode('B'));
   await press(page.locator('[data-fin-pair-go]'));
-  await expect(page.locator('[data-fin-pair-msg]')).toHaveText('置き換えませんでした。このブラウザの島の鍵はそのままです');
-  expect(asked).toEqual([expect.stringContaining('ウェイの鍵')]);
+  await expect(page.locator('[data-fin-pair-msg]')).toHaveText('置き換えませんでした。このブラウザの島のキーはそのままです');
+  expect(asked).toEqual([expect.stringContaining('ウェイのキー')]);
   expect(await island()).toEqual([KEY_OF.A, '"A"', 1]);
   // said yes: うめ's, the other person's unsent island event dropped with the key
   page.once('dialog', (d) => void d.accept());
@@ -129,6 +137,36 @@ test("a browser tab holding the other member's island key: a code asks before re
   await press(page.locator('[data-fin-pair-go]'));
   await ready(page);
   expect(await island()).toEqual([KEY_OF.B, '"B"', 0]);
+  await ctx.close();
+});
+
+test('one key for both widths: paired on the desk (on the device), narrowed it is ready; この端末を外す narrow, widened the desk asks for a code; the island’s key kept', async ({ browser }) => {
+  const record = newRecord();
+  // (a desktop browser's window resized: never a phone's)
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, serviceWorkers: 'block' });
+  await record.pair(ctx, 'A', { key: false });
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
+  await page.locator('[data-pair-code]').fill(record.paircode('A'));
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  await page.setViewportSize({ width: 393, height: 852 });
+  await ready(page);
+  // この端末を外す (設定, then its confirm), then wide again: the desk asks too
+  await page.locator('[data-fin-settings]').click();
+  await page.locator('[data-fin-unpair]').click();
+  await page.locator('[data-confirm-yes]').click();
+  await expect(page.locator('[data-fin-pair]')).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('[data-desk-pair]')).toBeVisible();
+  expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.moneyOff')])).toEqual([KEY_OF.A, '1']);
+  // このセッションだけ (the default) over the island's key of the same person: that key, so ready narrow too
+  await page.locator('[data-pair-code]').fill(record.paircode('A'));
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  await page.setViewportSize({ width: 393, height: 852 });
+  await ready(page);
   await ctx.close();
 });
 

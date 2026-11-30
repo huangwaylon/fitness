@@ -303,7 +303,7 @@ test('the guest: 「メンバー専用」, the money never asked for, no table t
   await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   await expect(page.locator('[data-desk]')).toHaveAttribute('data-me', 'B');
-  expect(said).toEqual([expect.stringContaining('ゲストの鍵')]);
+  expect(said).toEqual([expect.stringContaining('ゲストのキー')]);
   expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me')])).toEqual([KEY_OF.B, '"B"']);
 });
 

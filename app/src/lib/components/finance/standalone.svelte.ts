@@ -1,6 +1,7 @@
 // お金's own app (/money/, docs/finance.md "The /money app"): the record's money slice (`snapshot {kinds: 'fin'}`,
 // paged, then polled `since`) kept in its own IndexedDB copy (moneyCache.ts), this phone's queue over it
-// (sync/queue.ts). Its key: from a one-time code (pair.ts) or pasted (whoami); the guest's refused (メンバー専用).
+// (sync/queue.ts). Its key: /money's (pair.ts), from a one-time code or pasted (whoami), the device's (the queue sends
+// with it); the guest's refused (メンバー専用).
 // `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
 import type { EventRow, Who } from '#lib/contract/api.ts';
 import { SNAPSHOT_PAGE } from '#lib/contract/api.ts';
@@ -8,24 +9,21 @@ import type { FinType } from '#lib/contract/finance.ts';
 import { localDateAt } from '#lib/contract/tokyo.ts';
 import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
 import { PEOPLE } from '#lib/config/people.ts';
-import { LIVE, getKey, getStoredMe, localKV, remove, storeMe, writeRaw } from '#lib/sync/storage.ts';
-import { ackedEvents, clearQueue, dropEvents, enqueue, flush, keepAcked, nextRetryAt, queued } from '#lib/sync/queue.ts';
+import { getKey, getStoredMe, storeMe } from '#lib/sync/storage.ts';
+import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued } from '#lib/sync/queue.ts';
 import { post, whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
-import { dropMoney, readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
+import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
 import type { MoneySource } from './source.ts';
-import { redeemCode } from './pair.ts';
+import { keepKey, letGo, moneyKey, redeemCode, type Confirm } from './pair.ts';
 
 /** A pairing's answer, as the page says it: kept and ready; the code or key refused; the relay busy or its reply
  *  unreadable; the relay unreachable; the guest's key (メンバー専用); another person's island key kept (not replaced). */
 type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest' | 'kept';
-/** Asks before a browser tab's island key of another person is replaced (true: replace). */
-type Confirm = (message: string) => boolean;
-const confirmBox: Confirm = (m) => globalThis.confirm?.(m) ?? false;
 
 type Reply = { ok: true; me: Who; now: string; rev: string; rows: { events: EventRow[] }; next?: string };
 /** A background read's floor (a phone shown again, back online). */
@@ -50,6 +48,8 @@ class StandaloneMoney implements MoneySource {
   #started = false;
   /** Bumped as the pairing changes (paired, この端末を外す): a read begun before writes nothing. */
   #gen = 0;
+  /** The key the state is for (null: none usable here). */
+  #key: string | null = null;
 
   #folded = $derived.by(() => {
     void this.#tick;
@@ -74,9 +74,13 @@ class StandaloneMoney implements MoneySource {
     return this.#folded.pending;
   }
 
-  /** Once, as the page mounts: the demo, or the kept key and copy, then a read. */
+  /** As the page mounts: the demo, or the kept key and copy, then a read. Mounted again (the window narrowed from the
+   *  desk view): opened again if /money's key changed there. */
   async start(): Promise<void> {
-    if (this.#started) return;
+    if (this.#started) {
+      if (!this.#demo && usableKey() !== this.#key) (this.#gen++, await this.#open());
+      return;
+    }
     this.#started = true;
     addEventListener('online', () => ((this.offline = false), void this.sync()));
     addEventListener('offline', () => (this.offline = true));
@@ -96,9 +100,11 @@ class StandaloneMoney implements MoneySource {
   }
 
   async #open(): Promise<void> {
-    const key = getKey();
+    const key = (this.#key = usableKey());
     let me = getStoredMe();
-    if (!key || localKV()?.getItem(LIVE.moneyOff)) return void (this.state = 'pair');
+    this.#cache = null;
+    this.#rows = [];
+    if (!key) return void (this.state = 'pair');
     // (a key kept without its person: whoami says whose; unreachable, the pairing waits for a retry)
     if (!me) {
       const r = await whoami(key);
@@ -213,74 +219,53 @@ class StandaloneMoney implements MoneySource {
   }
 
   /** A one-time code from the island app (`ABCD-EFGH`): this member's key. */
-  async redeem(code: string, confirm: Confirm = confirmBox): Promise<PairResult> {
+  async redeem(code: string, confirm?: Confirm): Promise<PairResult> {
     const r = await redeemCode(code);
     return r.ok ? this.#paired(r.key, r.me, confirm) : r.error;
   }
 
   /** The key pasted (whoami says whose). */
-  async pairKey(key: string, confirm: Confirm = confirmBox): Promise<PairResult> {
+  async pairKey(key: string, confirm?: Confirm): Promise<PairResult> {
     const r = await whoami(key);
     if (!r.ok) return r.error === 'unauthorized' || r.error === 'bad_request' ? 'wrong' : r.error === 'offline' ? 'offline' : 'wait';
     if (r.me === 'G') return (this.state = 'guest');
     return this.#paired(key, r.me, confirm);
   }
 
-  /** The key kept. In a browser tab (the island's storage too) another person's island key is replaced only when
-   *  `confirm` says so; replaced, that person's unsent island events and outbox go with it (as the island's own
-   *  pairing drops them). */
-  async #paired(key: string, me: PersonId, confirm: Confirm): Promise<'ok' | 'kept'> {
-    // (the desk's pairPlace `ask`: a key kept, not this one, and not known to be this person's)
-    const held = getKey();
-    if (!ownStorage() && held && held !== key && getStoredMe() !== me && !confirm(this.#replaceAsk())) return 'kept';
+  /** The key kept on this device (pair.ts keepKey: another person's island key replaced only when `confirm` says so). */
+  async #paired(key: string, me: PersonId, confirm?: Confirm): Promise<'ok' | 'kept'> {
+    const other = getStoredMe() !== me;
+    if ((await keepKey(key, me, { confirm })) === 'kept') return 'kept';
     this.#gen++;
-    if (getStoredMe() !== me) {
-      clearQueue();
-      remove(localKV(), LIVE.outbox);
-      await dropMoney();
+    this.#key = key;
+    if (other) {
       this.#cache = null;
       this.#rows = [];
     }
-    writeRaw(localKV(), LIVE.key, key);
-    storeMe(me);
-    remove(localKV(), LIVE.moneyOff);
     this.#me = me;
     this.state = 'ready';
     void this.sync();
     return 'ok';
   }
 
-  /** The question before the island's key of another person is replaced, naming whose it is. */
-  #replaceAsk(): string {
-    const held = getStoredMe();
-    const name = held === 'A' || held === 'B' ? this.names[held] : t(held === 'G' ? 'fin.pair.guestName' : 'fin.pair.someoneName');
-    return t('fin.pair.replaceAsk', { name });
-  }
-
-  /** この端末を外す: this app's money gone (its queued and acked ops, its copy), back to pairing. The key goes only where
-   *  it is this app's alone (ownStorage); in a browser tab the island's key, queue, outbox and snapshot stay and this
-   *  page asks for a code again (LIVE.moneyOff). */
+  /** この端末を外す: this app's money gone, back to pairing (pair.ts letGo: in a browser tab the island stays signed in). */
   async unpair(): Promise<void> {
     this.#gen++;
-    dropEvents((e) => e.type.startsWith('fin_'));
+    this.#key = null;
     this.#cache = null;
     this.#rows = [];
-    await dropMoney();
-    if (ownStorage()) {
-      remove(localKV(), LIVE.key);
-      remove(localKV(), LIVE.me);
-      remove(localKV(), LIVE.outbox);
-      // (the island's snapshot cache, if the island was ever opened in this container)
-      await import('#lib/sync/cache.ts').then((m) => m.clearCache(), () => {});
-    } else writeRaw(localKV(), LIVE.moneyOff, '1');
-    // (the worker's cache stays: public files only, no money)
     this.#tick++;
     this.state = 'pair';
+    await letGo();
+    this.#tick++;
   }
 }
 
-/** Whether this page's storage is its own: an iOS home-screen app (`navigator.standalone`, Safari's alone: its own
- *  container). Not `display-mode: standalone` alone: a desktop browser's installed app shares the browser's storage. */
-const ownStorage = (): boolean => (globalThis.navigator as (Navigator & { standalone?: boolean }) | undefined)?.standalone === true;
+/** The key this view can send with: /money's, when it is the device's (the queue sends with that; a desk tab's own
+ *  key, このセッションだけ, isn't). */
+const usableKey = (): string | null => {
+  const key = moneyKey();
+  return key && key === getKey() ? key : null;
+};
 
 export const standaloneMoney = new StandaloneMoney();

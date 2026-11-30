@@ -2,18 +2,18 @@
 // changes sent as batches (batches.ts: one `events` group each, all or none) and kept on an undo stack, a row's
 // history (`finlog`). Online only, unlike the phones' queue: a desk change is a deliberate act, previewed, and either
 // the record took it or the badge says 未送信 with 再送 (the same event ids: a resend the record took is a duplicate).
-// The key: this session's or the device's (deskParts.ts deskKey); members only, the guest told so before anything.
+// The key: /money's (../pair.ts moneyKey, the phone view's too); members only, the guest told so before anything.
 import type { FinType } from '#lib/contract/finance.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, type ApiError } from '#lib/sync/transport.ts';
 import { newId } from '../source.ts';
-import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
+import { getKey } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
 import { swallowed } from '#lib/quiet.ts';
-import { LOG_LIMIT, logError, type LogFilter, type LogPage } from '../history.ts';
+import type { LogFilter, LogPage } from '../history.ts';
+import { finlogPage } from '../history.svelte.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
-import { deskKey, forgetDevice, keepForSession, keepPaired, pairPlace, replaceAsk, sessionOnly } from './deskParts.ts';
-import { redeemCode } from '../pair.ts';
+import { keepKey, letGo, moneyKey, redeemCode, tabOnly, type Confirm } from '../pair.ts';
 
 type Data = Record<string, unknown>;
 
@@ -42,7 +42,8 @@ export class DeskStore {
    *  send or a read gets through. */
   away = $state(false);
   undoStack = $state.raw<Batch[]>([]);
-  sessionOnly = $state(sessionOnly(localKV(), sessionKV()));
+  /** このセッションだけ: the key is this tab's only. */
+  sessionOnly = $state(tabOnly());
   #since = '';
   /** The record's epoch the rows are of (a new one: it was rebuilt, everything read again). */
   #rev: unknown = null;
@@ -51,7 +52,7 @@ export class DeskStore {
   #readAt = 0;
 
   key(): string | null {
-    return deskKey(localKV(), sessionKV());
+    return moneyKey();
   }
 
   /** Who the key is, then every money row. */
@@ -144,15 +145,12 @@ export class DeskStore {
     this.#apply(b);
     this.unsent = [...this.unsent, b];
     const r = await this.#post(b);
-    if (r.ok) {
-      this.unsent = this.unsent.filter((x) => x !== b);
-      if (undoable) this.undoStack = [...this.undoStack.slice(1 - UNDO_MAX), b];
-    } else if (r.refused) {
-      // the record said no (all or none: nothing of it kept): the desk shows the record's again (read whole: putting
-      // `before` back would undo a later unsent batch's change of the same slot)
-      this.unsent = this.unsent.filter((x) => x !== b);
-      await this.refresh(true);
-    } else if (undoable) this.undoStack = [...this.undoStack.slice(1 - UNDO_MAX), b];
+    // taken, or unsent (kept to resend): on the ⌘Z stack
+    if (undoable && !r.refused) this.undoStack = [...this.undoStack.slice(1 - UNDO_MAX), b];
+    if (r.ok || r.refused) this.unsent = this.unsent.filter((x) => x !== b);
+    // the record said no (all or none: nothing of it kept): the desk shows the record's again (read whole: putting
+    // `before` back would undo a later unsent batch's change of the same slot)
+    if (r.refused) await this.refresh(true);
     return r;
   }
 
@@ -197,41 +195,41 @@ export class DeskStore {
   async feed(f: LogFilter, after?: number): Promise<LogPage | { error: string }> {
     const key = this.key();
     if (!key) return { error: 'unauthorized' };
-    const r = await post<LogPage>('finlog', { ...f, desc: true, limit: LOG_LIMIT, ...(after !== undefined ? { after } : {}) }, { key });
-    return r.ok ? { rows: r.rows, ...(r.next !== undefined ? { next: r.next } : {}) } : { error: logError(r) };
+    return finlogPage(f, after, key);
   }
 
-  /** A pairing code (from a member's phone) redeemed for this device; `session`: kept for this tab only (nothing in
-   *  localStorage). This browser's island key of another person (the guest's, the other member's) is replaced only
-   *  when `confirmReplace` says so; else this key is kept for this tab alone, theirs left as it was. */
-  async pair(code: string, session: boolean, confirmReplace: (message: string) => boolean = (m) => globalThis.confirm?.(m) ?? false): Promise<string | null> {
+  /** A pairing code (from a member's phone) redeemed: kept for this tab (`session`) or on the device (pair.ts keepKey:
+   *  another person's island key replaced only when `confirm` says so; refused, `kept` and nothing kept). */
+  async pair(code: string, session: boolean, confirm?: Confirm): Promise<string | null> {
     const r = await redeemCode(code);
     if (!r.ok) return r.error;
-    const where = pairPlace(localKV(), r.key, r.me, session);
     // (the browser's key as whoami found it: the guest's, say, which the island may never have stored as `me`)
-    const held = this.me && this.key() === localKV()?.getItem(LIVE.key) ? this.me : null;
-    const keep = where === 'ask' ? (confirmReplace(replaceAsk(localKV(), held)) ? 'device' : 'session') : where;
-    keepPaired(localKV(), sessionKV(), r.key, r.me, keep);
-    this.sessionOnly = keep === 'session';
+    const held = this.me && this.key() === getKey() ? this.me : null;
+    if ((await keepKey(r.key, r.me, { tab: session, held, confirm })) === 'kept') return 'kept';
+    this.sessionOnly = tabOnly();
     this.status = 'loading';
     await this.load();
     return null;
   }
 
-  /** "This session only" on or off. */
-  setSessionOnly(on: boolean): void {
-    keepForSession(localKV(), sessionKV(), on);
-    this.sessionOnly = sessionOnly(localKV(), sessionKV());
+  /** このセッションだけ on: the key in effect copied to this tab, the device's let go of by /money. Off: the tab's key
+   *  kept on the device (keepKey's question over another person's island key; refused, it stays the tab's). */
+  async setSessionOnly(on: boolean, confirm?: Confirm): Promise<void> {
+    const key = this.key();
+    if (key && (this.me === 'A' || this.me === 'B') && on !== tabOnly()) await keepKey(key, this.me, { tab: on, confirm });
+    this.sessionOnly = tabOnly();
   }
 
-  /** 忘れる: the key off this device, the money off the page. */
-  forget(): void {
-    forgetDevice(localKV(), sessionKV());
+  /** 忘れる: /money let go of on this device (pair.ts letGo, as the phone's この端末を外す), the money off the page. */
+  forget(): Promise<void> {
+    const gone = letGo();
     this.#slots = new Map();
     this.undoStack = [];
     this.unsent = [];
     this.away = false;
     this.me = null;
     this.status = 'nokey';
+    this.sessionOnly = false;
+    return gone;
   }
 }

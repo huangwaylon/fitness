@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
-import { LIVE, type KV } from '#lib/sync/storage.ts';
 import { csvCell, exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
 import { colName, crc32, toXlsx } from './xlsx.ts';
-import { debounced, deskKey, forgetDevice, keepForSession, keepPaired, monthsEnding, pairPlace, recurGrid, replaceAsk, sessionOnly } from './deskParts.ts';
+import { debounced, monthsEnding, recurGrid } from './deskParts.ts';
 import { abText, balanceLine, fieldValue, psFromA } from './labels.ts';
 import { diffFields } from '../history.ts';
 
@@ -200,59 +199,6 @@ describe('履歴 and words', () => {
     expect(fieldValue('del', 1_700_000_000_000, names)).toBe('削除');
     expect(fieldValue('months', [1, 4], names)).toBe('1月・4月');
     expect(fieldValue('cats', ['Rent', 'Dining'], names)).toBe('Rent・Dining');
-  });
-});
-
-describe('the key on a shared computer', () => {
-  const kv = (): KV & { m: Map<string, string> } => {
-    const m = new Map<string, string>();
-    return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
-  };
-  it('moves the key to this session and back, never copies it; 忘れる clears both', () => {
-    const local = kv(), session = kv();
-    local.setItem(LIVE.key, 'K');
-    local.setItem(LIVE.me, '"A"');
-    expect(deskKey(local, session)).toBe('K');
-    expect(sessionOnly(local, session)).toBe(false);
-    keepForSession(local, session, true);
-    expect(local.getItem(LIVE.key)).toBeNull();
-    expect(deskKey(local, session)).toBe('K');
-    expect(sessionOnly(local, session)).toBe(true);
-    keepForSession(local, session, false);
-    expect(local.getItem(LIVE.key)).toBe('K');
-    expect(session.m.size).toBe(0);
-    keepForSession(local, session, true);
-    forgetDevice(local, session);
-    expect(deskKey(local, session)).toBeNull();
-    expect(local.getItem(LIVE.me)).toBeNull();
-  });
-  it('a redeemed key’s place: asked only over another person’s (or an unknown person’s) key', () => {
-    const with_ = (key?: string, me?: string) => {
-      const l = kv();
-      if (key) l.setItem(LIVE.key, key);
-      if (me) l.setItem(LIVE.me, me);
-      return l;
-    };
-    expect(pairPlace(with_(), 'KB', 'B', false)).toBe('device');
-    expect(pairPlace(with_('KB'), 'KB', 'B', false)).toBe('device');
-    expect(pairPlace(with_('old', '"B"'), 'KB', 'B', false)).toBe('device');
-    expect(pairPlace(with_('KA', '"A"'), 'KB', 'B', false)).toBe('ask');
-    expect(pairPlace(with_('KG', '"G"'), 'KB', 'B', false)).toBe('ask');
-    expect(pairPlace(with_('K?', '{junk'), 'KB', 'B', false)).toBe('ask');
-    expect(pairPlace(with_('KA', '"A"'), 'KB', 'B', true)).toBe('session');
-    expect(replaceAsk(with_('KA', '"A"'))).toContain('ウェイの鍵');
-    expect(replaceAsk(with_('KG', '"G"'))).toContain('ゲストの鍵');
-    expect(replaceAsk(with_('K?'))).toContain('ほかの人の鍵');
-  });
-  it('kept for the tab alone: localStorage untouched; on the device over the same person: their unsent island events kept', () => {
-    const local = kv(), session = kv();
-    local.setItem(LIVE.key, 'KA');
-    local.setItem(LIVE.queue, '[1]');
-    keepPaired(local, session, 'KB', 'B', 'session');
-    expect([local.getItem(LIVE.key), local.getItem(LIVE.queue), deskKey(local, session), sessionOnly(local, session)]).toEqual(['KA', '[1]', 'KB', false]);
-    local.setItem(LIVE.me, '"B"');
-    keepPaired(local, session, 'KB2', 'B', 'device');
-    expect([local.getItem(LIVE.key), local.getItem(LIVE.queue), session.m.size]).toEqual(['KB2', '[1]', 0]);
   });
 });
 

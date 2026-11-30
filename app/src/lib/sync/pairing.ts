@@ -1,19 +1,13 @@
 // Pairing: the per-person key (from the `#key=…` link or typed in) and who it belongs to.
 import type { Who } from '#lib/types.ts';
-import { LIVE, getStoredMe, localKV, storeMe, writeRaw } from './storage.ts';
+import { getStoredMe } from './storage.ts';
 import { clearCache } from './cache.ts';
-import { clearQueue } from './queue.ts';
-import { clearLog } from './log.ts';
+import { storeKey } from './storeKey.ts';
 
-/** Store the key for `me`. A different person than before drops that person's cache and unsent queue. */
+/** Store the key for `me`. A different person than before drops that person's cache, unsent queue, log and outbox. */
 export function setKey(key: string, me: Who): void {
-  if (getStoredMe() !== me) {
-    void clearCache();
-    clearQueue();
-    clearLog();
-  }
-  writeRaw(localKV(), LIVE.key, key);
-  storeMe(me);
+  if (getStoredMe() !== me) void clearCache();
+  storeKey(key, me);
 }
 
 /** The key from `#key=…` (first open from a shared link), or null. */
