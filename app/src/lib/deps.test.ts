@@ -1,30 +1,109 @@
 // Folder boundaries: each top-level folder of src/lib may import only the folders on its allow-list,
 // so the direction contract/time → config/scoring/model → sync → store → ui-state → components holds, and nothing
-// under lib imports a route. A new edge has to be added here on purpose.
+// under lib imports a route. A new edge has to be added here on purpose. The relay (relay/) imports only contract/.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const LIB = import.meta.dirname;
 const DOMAIN = ['types', 'contract', 'time', 'config', 'scoring', 'model'];
+/** Leaves that import nothing (their own allow-list is empty): any folder may import them. */
+const FREE = ['math', 'quiet', 'once', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip'];
 
 const ALLOW: Record<string, string[]> = {
   types: [],
   random: [],
-  contract: ['types'],
+  // the leaves (FREE): math.ts (clamp, smoothstep, the easing curves), quiet.ts (a swallowed failure counted in
+  // IslandLog, the log plugging its counter in) and staticUrl.ts (a static file's URL: $app/paths only); packPlan.ts and
+  // packStore.ts (files in packs: planned, read on the phone: the players' parts)
+  math: [],
+  quiet: [],
+  // once.ts: a load done once, a failure let go of (the lazy chunks and tables that don't reload the page)
+  once: [],
+  // keyed.ts: a members-only call (the key's header, one failure vocabulary): the bots
+  keyed: [],
+  // strip.ts: the bots' status strip, its slots placed (保養所's minutes, ジム's checks), on Tokyo's clock (contract/tokyo.ts)
+  strip: ['contract'],
+  staticUrl: [],
+  packPlan: [],
+  packStore: [],
+  // packedKeys.ts: tables shipped by a key list the app holds (vite.config.ts packed-keys)
+  packedKeys: [],
+  // surface.ts: NH's table tops' rules, the rooms' and the island's (pass.ts: their arches' ways through); touch.ts:
+  // the slops, the tap and the scroll physics
+  surface: [],
+  pass: [],
+  touch: [],
+  // (random.ts imports nothing: the shop's stock is seeded by it, the relay bundling it along)
+  contract: ['types', 'random'],
   time: ['types', 'contract'],
   config: ['types'],
-  scoring: ['types', 'contract', 'time', 'config'],
+  scoring: ['types', 'time', 'config'],
   model: DOMAIN,
-  i18n: ['types', 'time', 'config'],
-  sync: [...DOMAIN],
-  store: [...DOMAIN, 'sync', 'i18n', 'ui-state', 'random'],
-  // store → ui-state (toasts), never back: ui-state importing store would close a cycle
-  'ui-state': [...DOMAIN, 'i18n'],
+  // the couple's money (/money): pure figures over the contract's ops (contract/finance.ts)
+  finance: ['types', 'contract'],
+  // the island's layout (docs/island-layout.md): pure, over the contract's ops
+  layout: ['contract', 'random'],
+  // the meal log's food catalog (lib/food/index.ts): pure but for its loader, over the contract's snapshot
+  food: ['contract'],
+  // ごはん's barcode scan (lib/scan: the code's keys, the camera, the decoder, Open Food Facts' answer as a food item,
+  // its name cleaned as the record's: contract/text.ts)
+  scan: ['food', 'contract'],
+  // けっこんしき (docs/wedding.md): the board's pure rules (lib/wedding: progress, its settings' defaults, the note's
+  // markdown and its links; the board's zone and the days between two days: time/zone.ts, time/dates.ts)
+  wedding: ['contract', 'time'],
+  i18n: ['time'],
+  sync: [...DOMAIN, 'random'],
+  store: [...DOMAIN, 'layout', 'sync', 'i18n', 'ui-state', 'random'],
+  // store → ui-state (toasts), never back: ui-state importing store would close a cycle (the island's look, the
+  // record's, is bound in by the root layout: ui-state/preview.svelte.ts bindLook)
+  'ui-state': [...DOMAIN, 'i18n', 'sync'],
   art: ['types', 'ui-state'],
-  villagers: ['types', 'art', 'i18n'],
-  sound: ['types', 'time', 'sync', 'i18n', 'random'],
-  components: [...DOMAIN, 'sync', 'store', 'ui-state', 'i18n', 'art', 'villagers', 'sound', 'random']
+  // artPack/: the ずかん's packed icons (scripts/art-packs.ts), read on the phone over art.ts's keys
+  artPack: ['art'],
+  villagers: ['art'],
+  // (contract: the music stages' records and their rule, sound/stage.svelte.ts)
+  sound: ['contract', 'time', 'sync', 'i18n', 'random'],
+  // りょこう (docs/travel.md): the guides' data and its tokens, pure; the packing seed is the relay contract's type
+  // (contract/pack.ts PackSeed)
+  travel: ['contract'],
+  // トレイル (docs/hiking.md): the trails' data and their tracks, pure; a text pair is the guides' (travel), a locale i18n's, a registered hike the contract's
+  hiking: ['types', 'contract', 'travel', 'i18n'],
+  // 保存した場所 (docs/places.md): the list's search, hours and store, pure but for the copy and the fetch; the food
+  // search's key (food/text.ts), the payload's contract, a locale's type, the phone's key and the relay's URL (sync)
+  places: ['contract', 'food', 'i18n', 'sync'],
+  // (hiking: a trail's net file saved with its area, plan.ts planTrail)
+  offline: ['travel', 'sync', 'hiking'],
+  // ボット's ジム (docs/bots.md): the gym bot's /status, read and worded for its page, and its
+  // /gym/config with the member key (the guards: contract/guards.ts)
+  gym: ['i18n', 'sync', 'contract', 'bots'],
+  // ボット's 保養所 (docs/bots.md): the its-bot Worker's client (the member key, the log) and the page's view
+  its: ['i18n', 'sync', 'contract', 'bots', 'push'],
+  // the phone's one Web Push subscription, shared by 保養所's 通知 and やること's reminders (push/phone.ts: its switches'
+  // prefs and the log)
+  push: ['sync'],
+  // the Kalori scraper's status.json, read and worded for 定期処理's メニューの更新 row (docs/bots.md)
+  kalori: ['i18n', 'contract', 'bots'],
+  // ボット's 定期処理 (docs/bots.md): the relay's /jobs (the member key: sync's relayUrl), read and worded for its page
+  jobs: ['i18n', 'contract', 'bots', 'sync', 'kalori'],
+  // ボット's one shape (docs/bots.md): the driver's types, the tones' order, the public status read (the log)
+  bots: ['sync'],
+  // the island's game model (world.ts, the walk, the critters, the sea, the day's weather and seeds, the farm's batch
+  // writes…): pure, never a component nor the DOM (below), so the DOM island, the 3D renderer and the sheets (ずかん, the museum, the shop)
+  // all read it, never each other's folders for it. The day's own records (storage: sceneDay, birthday, say, …)
+  world: [...DOMAIN, 'layout', 'random', 'art', 'ui-state', 'sync'],
+  // English Study (docs/english.md): its content, pure rules and the sheet's own components (the kit's ui/, the
+  // store's model and send, the storage's keys), and sound's videoFocus (a lesson pauses the island's audio and sets
+  // iOS's session to 'playback', so a clip plays on the silent switch), and random's seeded draws and hash
+  english: [...DOMAIN, 'sync', 'store', 'ui-state', 'i18n', 'components', 'sound', 'sugoroku', 'random'],
+  // 英語すごろく (docs/sugoroku.md): the game's pure rules and its sheet; the
+  // speaking step's mic and words (speech)
+  // the speech test (docs/speech-test.md): the mic, the relay's /stt, the log
+  // and /grade's (contract/grade.ts: one sanitiser with the relay)
+  speech: ['sync', 'contract', 'i18n'],
+  sugoroku: [...DOMAIN, 'sync', 'store', 'ui-state', 'i18n', 'components', 'random', 'sound', 'world', 'speech'],
+  // (styles: the trip map's font faces are the app's own font files, map/fonts.ts)
+  components: [...DOMAIN, 'layout', 'food', 'scan', 'wedding', 'finance', 'sync', 'store', 'ui-state', 'i18n', 'art', 'artPack', 'villagers', 'sound', 'random', 'travel', 'hiking', 'places', 'offline', 'gym', 'its', 'push', 'kalori', 'jobs', 'bots', 'world', 'english', 'styles']
 };
 
 function files(dir: string): string[] {
@@ -50,19 +129,22 @@ const edges: { from: string; to: string; file: string }[] = [];
 const graph = new Map<string, string[]>();
 /** Aliased specifiers this scan doesn't understand: each must be added here on purpose. */
 const unknown: string[] = [];
+/** lib/world read from outside by a relative path (the house style is the alias, as for layout/, store/, sync/). */
+const relativeWorld: string[] = [];
 for (const f of files(LIB)) {
   const out: string[] = [];
-  for (const [, spec] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+  for (const [, spec] of readFileSync(f, 'utf8').matchAll(/(?<![\w'".-])(?:from|import)\s*\(?\s*['"]([^'"\s,]+)['"]/g)) {
     let target: string;
     if (spec.startsWith('#lib/')) target = join(LIB, spec.slice(5));
     else if (spec.startsWith('$lib/')) target = join(LIB, spec.slice(5));
     else if (spec.startsWith('.')) target = resolve(dirname(f), spec);
-    else if (/^\$app\/|^\$service-worker$/.test(spec) || /^(@[\w.-]+\/)?[\w.-]+(\/[\w./-]+)?$|^node:/.test(spec)) continue; // packages, Kit's modules
+    else if (/^\$app\/|^\$service-worker$/.test(spec) || /^(@[\w.-]+\/)?[\w.-]+(\/[\w./-]+)?(\?(worker&)?url)?$|^node:/.test(spec)) continue; // packages (a file of one as a URL: `?url`, `?worker&url`), Kit's modules
     else { unknown.push(`${relative(LIB, f)}: ${spec}`); continue; }
     out.push(fileOf(target));
     const from = folderOf(f);
     const to = folderOf(target);
     if (from !== to) edges.push({ from, to, file: relative(LIB, f) });
+    if (from !== to && to === 'world' && !spec.startsWith('#lib/world/')) relativeWorld.push(`${relative(LIB, f)}: ${spec}`);
   }
   graph.set(f, out);
 }
@@ -85,20 +167,137 @@ describe('src/lib folder boundaries', () => {
   });
 
   it('imports only what its folder allows', () => {
-    // art.ts and sound/manifest.ts bundle static/art/manifest.json and static/audio/manifest.json (outside src/lib):
-    // the only allowed reaches outside.
-    const outside = (e: { from: string; to: string }) =>
-      (e.from === 'art' && e.to.endsWith('static/art/manifest.json')) || (e.from === 'sound' && e.to.endsWith('static/audio/manifest.json'));
+    // art.ts and sound/manifest.ts bundle static/art/manifest.json and static/audio/manifest.json (outside src/lib),
+    // sound/kk.ts imports static/audio/kk.json (its own chunk), the saved map areas the worker's names and tile keys
+    // for them (SAVED_PREFIX, tileKey), マイ食品's pictures its photo cache's name (customPics.svelte.ts), and 保養所ボット's demo the ITS contract's example (its/contract-example.json): the only
+    // allowed reaches outside; storage.use the worker's file stores (sync/cacheSizes.ts → service-worker/blobCache.ts).
+    const outside = (e: { from: string; to: string; file: string }) =>
+      (e.from === 'art' && e.to.endsWith('static/art/manifest.json')) || (e.from === 'sound' && /static\/audio\/(manifest|kk)\.json$/.test(e.to)) ||
+      ((e.from === 'offline' || (e.from === 'components' && e.file.endsWith('food/customPics.svelte.ts'))) && e.to.endsWith('service-worker/caches.ts')) || (e.from === 'its' && e.to.endsWith('its/contract-example.json')) || (e.file.endsWith('sync/cacheSizes.ts') && e.to.endsWith('service-worker/blobCache.ts'));
     const bad = edges
-      .filter((e) => !(ALLOW[e.from] ?? []).includes(e.to) && !outside(e))
+      .filter((e) => !(ALLOW[e.from] ?? []).includes(e.to) && !FREE.includes(e.to) && !outside(e))
       .map((e) => `${e.file} → ${e.to}`);
     expect(bad).toEqual([]);
+  });
+
+  it('each folder an allow-list names is still imported (a DOMAIN spread aside): a gone edge leaves the list', () => {
+    const spread = (list: string[]) => DOMAIN.every((d) => list.includes(d));
+    const stale = Object.entries(ALLOW).flatMap(([a, list]) =>
+      list.filter((b) => !(spread(list) && DOMAIN.includes(b)) && !edges.some((e) => e.from === a && e.to === b)).map((b) => `${a} → ${b}`));
+    expect(stale).toEqual([]);
+  });
+
+  it('no folder loop: no folder reaches back to itself through others (but the loops listed, on their way out)', () => {
+    const next = new Map<string, Set<string>>();
+    for (const e of edges) if (!e.to.startsWith('..') && !LOOPS.some(([a, b]) => e.from === a && e.to === b)) next.set(e.from, (next.get(e.from) ?? new Set()).add(e.to));
+    const reaches = (a: string) => {
+      const seen = new Set<string>(), todo = [a];
+      while (todo.length) for (const b of next.get(todo.pop()!) ?? []) if (!seen.has(b)) (seen.add(b), todo.push(b));
+      return seen;
+    };
+    expect([...next.keys()].filter((a) => reaches(a).has(a)).sort()).toEqual([]);
+    for (const [a, b] of LOOPS) expect(edges.some((e) => e.from === a && e.to === b), `${a} → ${b} (gone: off the list)`).toBe(true);
+  });
+});
+
+/** Folder edges that close a loop, each on its way out. English Study and すごろく sit on components/' kit (ui/,
+ *  characters/); back the other way: the HUD opening English Study (island/Hud, HudMenu, sheetChunks →
+ *  english/open.svelte.ts: the kit as a folder of its own ends that one, once ui/ and characters/ stop reaching into
+ *  motion/ and look/). */
+const LOOPS: [string, string][] = [['components', 'english']];
+
+// Inside components/: the 3D renderers and rooms draw, the sheets are the UI over them. A renderer never imports a
+// sheet (what both need is world/'s, or a kit's), and a sheet another sheet only by an edge named here.
+const RENDERERS = ['world3d', 'villager3d', 'player3d', 'person3d', 'rooms', 'homes', 'tent', 'museum', 'shop'];
+const SHEETS = ['panel', 'health', 'food', 'wallet', 'board', 'kiroku', 'bots', 'travel', 'hiking', 'wedding', 'look', 'sheets', 'editor', 'layoutEdit'];
+/** The one renderer → sheet edge: the villagers' portraits (すがた's), the cards' faces on the island and in the rooms. */
+const RENDERER_READS = ['look/portraits.svelte.ts'];
+/** Sheet → sheet, on purpose: ごはん on けんこう's kit (its pager, range, cards, whose) and けんこう hosting ごはん, 登山
+ *  on 旅行's guide kit (and its packing) and 旅行's day opening a trail, the layout editor and the world editor's shared
+ *  pieces, the panel's own pages (すがた, the wallet), the harvest overlay's fill (the wallet's), anyone's
+ *  きろく formatters. */
+const SHEET_EDGES: Record<string, string[]> = {
+  food: ['health'], health: ['food'], hiking: ['travel'], travel: ['hiking'], layoutEdit: ['editor'], editor: ['layoutEdit'],
+  panel: ['look', 'wallet', 'kiroku'], sheets: ['wallet']
+};
+const subOf = (f: string) => relative(join(LIB, 'components'), f).split('/');
+const componentEdges = [...graph].flatMap(([f, to]) => {
+  const [a, ...rest] = subOf(f);
+  return a.startsWith('..') || !rest.length ? [] : to.map((t) => ({ file: relative(LIB, f), a, b: subOf(t)[0], to: subOf(t).join('/') })).filter((e) => !e.b.startsWith('..') && e.b !== e.a);
+});
+
+describe('inside components/', () => {
+  it('a renderer never imports a sheet (but the portraits)', () => {
+    expect(componentEdges.length).toBeGreaterThan(100);
+    const bad = componentEdges.filter((e) => RENDERERS.includes(e.a) && SHEETS.includes(e.b) && !RENDERER_READS.includes(e.to));
+    expect(bad.map((e) => `${e.file} → ${e.to}`)).toEqual([]);
+  });
+
+  it('a sheet imports another sheet only by an edge on the list (anyone may read きろく’s formatters)', () => {
+    const bad = componentEdges.filter((e) => SHEETS.includes(e.a) && SHEETS.includes(e.b) && e.b !== 'kiroku' && !(SHEET_EDGES[e.a] ?? []).includes(e.b));
+    expect(bad.map((e) => `${e.file} → ${e.to}`)).toEqual([]);
+    // (each edge listed still there: a gone one leaves the list)
+    for (const [a, bs] of Object.entries(SHEET_EDGES)) for (const b of bs) expect(componentEdges.some((e) => e.a === a && e.b === b), `${a} → ${b}`).toBe(true);
+  });
+});
+
+describe('English Study’s banks', () => {
+  it('the app never bundles clips/ (each bank a file of its own: lib/english/data.ts), only its index, `clips/index.ts?english-index`', () => {
+    const CLIPS = join(LIB, 'english/clips/');
+    const app = [...graph.keys()].filter((f) => !f.endsWith('.test.ts') && !f.startsWith(CLIPS));
+    const bad = app.filter((f) => [...reachable(f)].some((g) => g.startsWith(CLIPS) && !g.includes('?')));
+    expect(bad.map((f) => relative(LIB, f))).toEqual([]);
+    expect(graph.get(join(LIB, 'english/data.ts'))).toContain(join(CLIPS, 'index.ts?english-index'));
+  });
+});
+
+describe('the relay boundary', () => {
+  it('relay/ (its code, tests and scripts) imports from the app only contract/, and contract/ reaches only itself, types.ts and random.ts', () => {
+    const RELAY = resolve(LIB, '../../../relay');
+    const APP = resolve(LIB, '../..');
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => {
+      const p = join(d, f);
+      return statSync(p).isDirectory() ? (f === 'node_modules' ? [] : walk(p)) : /\.ts$/.test(f) ? [p] : [];
+    });
+    const seen: string[] = [];
+    const bad: string[] = [];
+    for (const f of ['src', 'test', 'scripts'].flatMap((d) => walk(join(RELAY, d))))
+      for (const [, spec] of readFileSync(f, 'utf8').matchAll(/(?<![\w'".-])(?:from|import)\s*\(?\s*['"]([^'"\s,]+)['"]/g)) {
+        if (!spec.startsWith('.')) continue;
+        const target = fileOf(resolve(dirname(f), spec));
+        if (!target.startsWith(`${APP}/`)) continue;
+        seen.push(target);
+        if (!target.startsWith(join(LIB, 'contract/'))) bad.push(`${relative(RELAY, f)} → ${relative(APP, target)}`);
+      }
+    expect(seen.length).toBeGreaterThan(10); // the scan found the relay's imports
+    expect(bad).toEqual([]);
+    // what the relay bundles through the contract
+    const ok = (f: string) => f.startsWith(join(LIB, 'contract/')) || f === join(LIB, 'types.ts') || f === join(LIB, 'random.ts');
+    const reached = new Set(seen.flatMap((f) => [f, ...reachable(f)]));
+    expect([...reached].filter((f) => !ok(f)).map((f) => relative(APP, f))).toEqual([]);
   });
 });
 
 describe('import specifiers', () => {
   it('are all understood by this scan (relative, #lib/, $lib/, a package or Kit)', () => {
     expect(unknown).toEqual([]);
+  });
+});
+
+describe('lib/world is the game model', () => {
+  it('is imported from outside as #lib/world/…, never by a relative path', () => {
+    expect(relativeWorld).toEqual([]);
+  });
+
+  it('touches no element, style or animation: the DOM glue (placement, hit boxes, clouds, echoes) is components/island’s', () => {
+    const DOM = /\b(?:document|window)\.|\bHTMLElement\b|\.getAnimations\(|\bmatchMedia\(|\.getBoundingClientRect\(|\.querySelector(?:All)?\(/g;
+    // (sceneDay.ts tells the page a plot was watered: one event on document)
+    const ALLOWED = ['sceneDay.ts: document.'];
+    const world = join(LIB, 'world');
+    const code = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const found = new Set(files(world).flatMap((f) => [...code(f).matchAll(DOM)].map((m) => `${relative(world, f)}: ${m[0]}`)));
+    expect(found.size).toBeGreaterThan(0); // the scan sees sceneDay's
+    expect([...found].filter((h) => !ALLOWED.includes(h))).toEqual([]);
   });
 });
 
@@ -119,7 +318,51 @@ describe('scenery is never rewarded', () => {
     const finds = join(LIB, 'model/finds.ts');
     expect(existsSync(finds)).toBe(true);
     const roots = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];
-    const bad = (r: string) => [...reachable(r)].some((f) => f === finds || f.includes('/components/island/'));
+    const bad = (r: string) => [...reachable(r)].some((f) => f === finds || f.includes('/components/island/') || relative(LIB, f).startsWith('world/'));
     expect(roots.filter(bad).map((r) => relative(LIB, r))).toEqual([]);
+  });
+});
+
+describe('かいがら never mix with ベル', () => {
+  it('the economy (model/bells.ts, scoring/*) never imports the shop’s fold, and the shop never the economy or its prices', () => {
+    const shop = [join(LIB, 'model/shop.ts'), join(LIB, 'contract/shop.ts')];
+    for (const f of shop) expect(existsSync(f)).toBe(true);
+    const economy = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];
+    // (the model's State reads the shop's rows as it reads a tally's: model/state.ts → contract/shop.ts, its shapes only)
+    expect(economy.filter((r) => reachable(r).has(shop[0])).map((r) => relative(LIB, r))).toEqual([]);
+    const bells = [...economy, join(LIB, 'config/rules.ts'), join(LIB, 'contract/rules.ts')];
+    expect(shop.filter((r) => bells.some((f) => reachable(r).has(f))).map((r) => relative(LIB, r))).toEqual([]);
+  });
+});
+
+describe('the buy prices stay off the first load', () => {
+  it('only the relay imports contract/shopCheck.ts, and the model never reaches the buy price list', () => {
+    const check = join(LIB, 'contract/shopCheck.ts'), prices = join(LIB, 'contract/buyPrices.ts');
+    for (const f of [check, prices]) expect(existsSync(f)).toBe(true);
+    expect([...graph].filter(([, to]) => to.includes(check)).map(([f]) => relative(LIB, f))).toEqual([]);
+    // (the model's State takes the record's rules, contract/record.ts, and the shop's shapes, contract/shop.ts)
+    expect(reachable(join(LIB, 'model/state.ts')).has(prices)).toBe(false);
+    // the check can see it: the shop's room reaches the list
+    expect(reachable(join(LIB, 'components/shop/ShopRoom.svelte')).has(prices)).toBe(true);
+  });
+});
+
+describe('the money’s rules and the relay’s log events stay off the first load', () => {
+  it('the record’s rules and the phones’ log never reach contract/finance.ts nor contract/logRelay.ts', () => {
+    const fin = join(LIB, 'contract/finance.ts'), relayLog = join(LIB, 'contract/logRelay.ts');
+    for (const f of [fin, relayLog]) expect(existsSync(f)).toBe(true);
+    // (the model's State and compaction take contract/record.ts; sync/log.ts the phones' registry, contract/log.ts)
+    for (const r of ['model/state.ts', 'model/compact.ts', 'sync/log.ts']) expect([fin, relayLog].filter((f) => reachable(join(LIB, r)).has(f)).map((f) => relative(LIB, f)), r).toEqual([]);
+    // the check can see them: お金's source reaches the money's rules, the record's whole check both
+    expect(reachable(join(LIB, 'components/finance/source.ts')).has(fin)).toBe(true);
+    expect(reachable(join(LIB, 'contract/shopCheck.ts')).has(fin)).toBe(true);
+  });
+});
+
+describe('meals are never rewarded', () => {
+  it('model/bells.ts and scoring/* never import the food catalog (lib/food/) or the model’s meal log, even indirectly', () => {
+    const roots = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];
+    const food = (f: string) => relative(LIB, f).startsWith('food/') || f === join(LIB, 'model/food.ts');
+    expect(roots.filter((r) => [...reachable(r)].some(food)).map((r) => relative(LIB, r))).toEqual([]);
   });
 });

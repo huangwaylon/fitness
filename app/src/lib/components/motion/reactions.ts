@@ -6,20 +6,32 @@ import type { Cue } from '#lib/sound/cues.ts';
 /** CSS keyframe primitives (tokens.css Builder A block), prefix `if-`. */
 export type Motion =
   | 'squish' | 'hop' | 'hop2' | 'wiggle' | 'turn' | 'nod' | 'laugh' | 'surprise' | 'shy' | 'stretch'
-  | 'proud' | 'dance' | 'shake' | 'bow' | 'headshake' | 'hum' | 'holdup'
+  | 'proud' | 'dance' | 'shake' | 'bow' | 'headshake' | 'hum'
   // group stretching (island/stretching.ts, NH's ラジオ体操): Posture Warm-Up, Side Bends, Jump
-  | 'warmup' | 'sidebend' | 'leap';
+  | 'warmup' | 'sidebend' | 'leap'
+  // the visitors' own (island/visitor.svelte.ts, visitorLife.ts): Jack's twirl, Gulliver's sleeping twitch, Celeste's
+  // look up at the sky and point, Franklin's flap, Reese and Cyrus leaning together, a samba, a wake-up stand
+  | 'twirl' | 'twitch' | 'lookup' | 'point' | 'flap' | 'nuzzle' | 'samba';
 
 /** Durations in ms (must match the keyframes). */
 export const MOTION_MS: Record<Motion, number> = {
   squish: 220, hop: 600, hop2: 900, wiggle: 700, turn: 1400, nod: 520, laugh: 620, surprise: 420, shy: 1000,
-  stretch: 1400, proud: 900, dance: 1600, shake: 480, bow: 1100, headshake: 600, hum: 2400, holdup: 1600,
-  warmup: 2000, sidebend: 2000, leap: 2000
+  stretch: 1400, proud: 900, dance: 1600, shake: 480, bow: 1100, headshake: 600, hum: 2400,
+  warmup: 2000, sidebend: 2000, leap: 2000,
+  twirl: 900, twitch: 420, lookup: 1800, point: 1400, flap: 900, nuzzle: 1600, samba: 2000
 };
 
 export type FxKind = 'sparkles' | 'hearts' | 'notes' | 'sweat' | 'zzz' | 'confetti' | 'puff' | 'glint';
+/** How long each effect lives (ms; characters/Fx.svelte draws it that long, the director keeps an actor's that long);
+ *  zzz loops until removed. */
+export const FX_MS: Record<FxKind, number> = {
+  sparkles: 700 + 3 * 90, hearts: 1200 + 2 * 150, notes: 1100 + 2 * 220, sweat: 900, zzz: Infinity,
+  confetti: 1600, puff: 500, glint: 600
+};
 
-export type ActorId = 'mine' | 'partner' | 'host';
+/** The villagers (mine, the partner's, and a third: the guest's on a member's phone, B's on the guest's: ui-state/cast.ts),
+ *  しずえ, the visitor of the day on centre stage (island/visitor.svelte.ts) and K.K. on his stool (island/kk.svelte.ts). */
+export type ActorId = 'mine' | 'partner' | 'third' | 'host' | 'visitor' | 'kk';
 
 export interface Step {
   actor: ActorId | 'both';
@@ -38,7 +50,7 @@ export interface Step {
 }
 
 export type ReactionId =
-  | 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9' | 'R10' | 'R11' | 'R12' | 'R13' | 'R14'
+  | 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9' | 'R11' | 'R12' | 'R13' | 'R14'
   | 'R15' | 'R16' | 'R17' | 'R18' | 'R19';
 
 export interface Reaction {
@@ -68,16 +80,15 @@ export const REACTIONS: Record<ReactionId, Reaction> = {
     { actor: 'partner', at: 900, motion: 'hop', emote: 'mark-note' },
     { actor: 'mine', at: 600, motion: 'nod' }
   ] },
-  R4: { name: 'high-five sent', ms: 2200, steps: [
-    { actor: 'mine', motion: 'hop', emote: 'mark-sparkle', fx: 'sparkles', face: 'other', cue: 'emote-joy' },
-    { actor: 'mine', at: 1600, face: 'home' }
+  R4: { name: 'high-five (a tap on the partner)', ms: 2200, steps: [
+    { actor: 'both', motion: 'hop', emote: 'mark-sparkle', fx: 'sparkles', face: 'other', cue: 'emote-joy' },
+    { actor: 'both', at: 1600, face: 'home' }
   ] },
   R5: { name: 'high-five received', ms: 2400, steps: [{ actor: 'mine', motion: 'hop2', emote: 'love', fx: 'hearts', cue: 'emote-love' }] },
   R6: { name: 'fruit ripe', ms: 2200, steps: [{ actor: 'mine', motion: 'proud', emote: 'mark-sparkle', fx: 'sparkles', cue: 'emote-joy' }] },
   R7: { name: 'fruit stage up', ms: 2200, steps: [{ actor: 'mine', motion: 'nod', emote: 'inspiration', cue: 'emote-idea' }] },
   R8: { name: 'all ripe', ms: 2400, steps: [{ actor: 'mine', motion: 'dance', emote: 'glee', fx: 'confetti', cue: 'emote-joy' }] },
-  R9: { name: 'tap mine', ms: 2200, steps: [{ actor: 'mine', motion: 'squish', emote: 'mark-note', cue: 'villager-tap' }] },
-  R10: { name: 'tap partner', ms: 2200, steps: [{ actor: 'partner', motion: 'squish', emote: 'mark-heart', cue: 'villager-tap' }] },
+  R9: { name: 'tap mine', ms: 2200, steps: [{ actor: 'mine', motion: 'squish', cue: 'villager-tap' }] }, // no ♪ (the say button opens the phrases)
   R11: { name: 'morning stretch', ms: 2200, steps: [
     { actor: 'mine', motion: 'stretch', emote: 'mark-sparkle' },
     { actor: 'partner', at: 500, motion: 'stretch', emote: 'mark-note' }
@@ -108,12 +119,12 @@ export const REACTIONS: Record<ReactionId, Reaction> = {
 
 /** Idle-life actions (design.md "Motion"). */
 export type IdleAction =
-  | 'look' | 'wiggle' | 'hum' | 'hop' | 'wander' | 'peek' | 'daydream' | 'treeshake' | 'chat' | 'dance' | 'stretch' | 'doze';
+  | 'look' | 'wiggle' | 'hum' | 'hop' | 'wander' | 'peek' | 'daydream' | 'treeshake' | 'chat' | 'dance' | 'stretch';
 
 interface IdleEntry {
   action: IdleAction;
   weight: number;
-  /** Day only: skipped in the evening (tod night, 19–22, before the villagers fall asleep). */
+  /** Day only: skipped in the evening and at night (tod night). */
   day?: boolean;
   /** Hours [from, to) the action is allowed in. */
   hours?: [number, number];
@@ -124,24 +135,18 @@ interface IdleEntry {
 }
 
 /** Idle life stays in the background. Small body motions only (no emote bubbles, no notes:
- *  emotes are for events), mostly the quiet ones. */
+ *  emotes are for events), mostly the quiet ones. Outings to points of interest come on their own odds
+ *  (island/ambient.ts OUTING_ODDS). */
 export const IDLE_POOL: IdleEntry[] = [
   { action: 'look', weight: 14 },
   { action: 'wiggle', weight: 8 },
   { action: 'hop', weight: 6, day: true },
-  // a walk to a point of interest or a few (island/avatar.ts wander): mine only when I've left it alone a while; the
-  // partner's outings come on their own beat (idle life's tick, below the pool)
-  { action: 'wander', weight: 8, every: 60_000 },
   { action: 'peek', weight: 6, day: true, every: 120_000 }, // a glance up at the jar in the HUD
   { action: 'treeshake', weight: 5, day: true, every: 60_000 },
   { action: 'chat', weight: 8, every: 60_000, pair: true },
   { action: 'dance', weight: 3, pair: true },
   { action: 'stretch', weight: 6, hours: [5, 10] }
 ];
-
-/** Idle cadence (ms): 9–15 s while someone is around, 25–40 s after 3 min without input. */
-export const IDLE_GAP: [number, number] = [9_000, 15_000];
-export const IDLE_GAP_SLOW: [number, number] = [25_000, 40_000];
 
 /** しずえ's idle moves (every 20–30 s at most). */
 export const HOST_IDLE = ['swap', 'wiggle', 'hop'] as const;

@@ -3,16 +3,10 @@
    Depth is the 4px lip (--sh-lip) and --sh-float on floating layers only. Tappable things add an edge
    (a 2px outline + the lip in one >= 3:1 colour: --sh-ctl / --sh-obj, tokens.css "button tiers"). */
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
-    animation-delay: 0s !important; transition-duration: 120ms !important;
-  }
-}
 
 * { box-sizing: border-box; }
 /* The document is the scroller of the
-   scrolling pages (/jar, /pair, error), so the root has a stable svh min-height, no overscroll-behavior (iOS
+   scrolling pages (/pair, error), so the root has a stable svh min-height, no overscroll-behavior (iOS
    keeps its rubber band; only the island, which never scrolls, opts out) and overflow-x: clip on html
    (clip makes no scroll container and does not break sticky). */
 html, body { margin: 0; min-height: var(--vh-page); }
@@ -22,6 +16,14 @@ html:has(.island) { overscroll-behavior: none; }
    ui/scrollLock.ts; iOS 16+ honours overflow: hidden on the root for touch scrolling). */
 :root.sheet-open { overflow: hidden; }
 dialog { overscroll-behavior: contain; }
+/* Every sheet on the kit's sizes (the user, 2026-11-07: "unify the size … with that of the new pages": docs/design.md
+   "Sizes"): its controls the small edge (1.5px, a 2px lip), its cards the row radius and the small lip, 12px sides.
+   The same scope as the copy's (below): dialogs and .sheet-copy (pairing, the board, the trays, the shop's menu, the
+   error page). The world (the HUD, the menu, the rooms) keeps the game's 2px edge and 4px lip; the action (.btn) its lip. */
+:is(dialog, .sheet-copy) {
+  --sh-ctl: var(--sh-ctl-s); --sh-ctl-press: var(--sh-ctl-s-press);
+  --r-card: var(--r-row); --sh-lip: var(--sh-lip-s); --side: 12px;
+}
 body {
   font-family: var(--font-ui); font-weight: 500; color: var(--text); background: var(--bg);
   font-size: var(--fs-body); line-height: var(--lh); font-feature-settings: "palt";
@@ -30,23 +32,47 @@ body {
   overflow-wrap: break-word; line-break: strict;
   transition: background-color var(--dur-base) var(--ease-soft), color var(--dur-base);
 }
+/* No text selection, no iOS callout, anywhere by default (docs/design.md "Taps"): a long press is a game's (the
+   menu's edit mode, a world object), never a selection, a magnifier or a word's double-tap. Fields stay editable
+   (caret, selection, paste); `.selectable` is the opt-in for words worth copying or looking up (a trip's lines, a
+   phrase); a button inside one stays a button. (dialog too: Chromium's own sheet makes a modal one text.) */
+body, dialog { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+:is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"]), textarea, [contenteditable]:not([contenteditable="false"]), .selectable) {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
+.selectable :is(button, [role="button"]) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html[lang="ja"] * { letter-spacing: 0 !important; }
-/* Japanese lines break only where the copy has a space (the kids-style 分かち書き) or after 、。！, never inside
-   a word (ごほう / び, がんばろ / う), the same on iPhone Safari and in Chrome (keep-all is WebKit-safe; auto-phrase is not) */
+/* Two zones (docs/design.md "Copy"). The world (the island and its rooms: lines, bubbles, signs, the HUD, the menu's
+   pills) is kids-style spaced kana (分かち書き): its lines break only at a space or after 、。！, never inside a word
+   (ごほう / び), the same on iPhone Safari and in Chrome (keep-all is WebKit-safe; auto-phrase is not). Everything
+   opened from it (a sheet, panel, dialog, form, a page of its own: `.sheet-copy`) is normal Japanese with kanji and
+   breaks as such, between any two characters, kinsoku kept (line-break: strict above). A bubble is always the world's. */
 html[lang="ja"] body { word-break: keep-all; }
+html[lang="ja"] :is(dialog, [role="dialog"], .sheet-copy) { word-break: normal; }
+html[lang="ja"] .bubble { word-break: keep-all; }
+/* a character's spaced-kana line inside a sheet (the shop's twins, Resetti's: linebreaks.test's WORLD keys)
+   keeps the world's breaking, at its spaces only, balanced so no line is left with one word */
+html[lang="ja"] .kana { word-break: keep-all; text-wrap: pretty; }
+/* English inside Japanese copy (lang="en" on it: a phrase, an English button) breaks as English, at its spaces (strict
+   line-break broke after ’), a word never cut. A sheet's lead, note or hint of Japanese wraps by phrase: ui/Phrases
+   (WebKit has no word-break: auto-phrase; linebreaks.test holds it) */
+:not(html)[lang='en'] { line-break: auto; overflow-wrap: normal; }
 h1, h2, h3 { font-family: var(--font-ui); font-weight: 700; margin: 0; line-height: 1.2; font-size: var(--fs-title); }
+/* a paragraph's last line never a lone word or character (「…わかりま / す」, 「ひとりでも / OK」) */
+p { text-wrap: pretty; }
 button { font: inherit; color: inherit; }
 button, [role="button"], [role="switch"], a {
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: var(--r-chip); }
+/* the one focus ring (no component restates it; one inset or offset at most: outline-offset) */
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--r-chip); }
 /* after a touch, a programmatic focus (‹ back, an edit saved, a sheet opened) shows no ring (ui/modality.ts) */
 html[data-input='pointer'] :focus-visible:not(input, textarea, select),
 html[data-input='pointer'] :focus-visible .screen { outline: none !important; }
 /* iOS zooms on focus below 16px. A scoped `font:` shorthand beats this, so components use --fs-input
    (lib/inputs.test.ts fails on any input / textarea / select rule below 16px). */
 input, textarea, select { font-size: var(--fs-input); font-family: var(--font-ui); }
-/* keyboardInset scrolls a focused field into the part of the screen above the keyboard (--kb) */
+/* withKeyboardInset (ui/keyboardInset.svelte.ts) scrolls a focused field into the part of the screen above the keyboard (--kb) */
 input, textarea, select, [data-kb-scroll] { scroll-margin-bottom: calc(var(--kb, 0px) + 12px); }
 .sr-only {
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -62,6 +88,22 @@ input, textarea, select, [data-kb-scroll] { scroll-margin-bottom: calc(var(--kb,
   position: relative; background: var(--card); color: var(--text); border-radius: var(--r-card);
   box-shadow: var(--sh-lip); padding: 16px;
 }
+/* .pad: a sheet's denser card (12 / 14); .form: a form's card, its fields stacked 10px apart (ごはん's amount, recipe, いつもの) */
+.card.pad { padding: 12px 14px; }
+.card.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; }
+
+/* ---------- a chart card (けんこう's metrics and body cards; ごはん's グラフ): its icon, title and goal chip in the
+   header, one stat line (the figure, a soft caption, a sunk change chip at the right), the chart, any footnote; one
+   padding and rhythm for all of them, the chart the card's weight ---------- */
+.hcard { display: grid; gap: 8px; padding: 12px 14px 10px; }
+.hcard > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hcard > header .ic { display: inline-flex; flex: none; }
+.hcard > header h3 { margin: 0; font-size: var(--fs-talk); font-weight: 700; }
+.hcard .none { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
+.hcard .sl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.hcard .sl .v { font: 700 var(--fs-talk)/1.2 var(--font-num); color: var(--text); white-space: nowrap; }
+.hcard .sl .dc { margin-left: auto; padding: 3px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--lip) 35%, transparent); color: var(--text); white-space: nowrap; }
+.hcard .foot { margin: 0; font: 600 var(--fs-s)/1.35 var(--font-body); color: var(--text-soft); }
 
 /* ---------- nameplate: the tilted yuzu tag (dialogue box, sheet titles) ---------- */
 .plate {
@@ -89,59 +131,293 @@ input, textarea, select, [data-kb-scroll] { scroll-margin-bottom: calc(var(--kb,
 /* disabled: sunk into the panel (no edge, no lip), soft text: clearly not the action. aria-disabled is the same look: a
    control that still takes the tap, to answer it with the "can't" boop (sound/taps.ts) */
 .btn:is(:disabled, [aria-disabled='true']) { --fill: var(--ctl-off); color: var(--text-soft); cursor: default; box-shadow: none; transform: translateY(4px); }
+/* .readonly: a live mirror of someone else's controls (a watched turn: with inert, nothing in it takes a tap): its buttons
+   the same sunk look, no edge, no lip, the text still readable (soft) */
+.readonly .btn { --fill: var(--ctl-off); color: var(--text-soft); cursor: default; box-shadow: none; transform: translateY(4px); }
+/* .off: the same sunk look on a control that still takes the tap to say why (GoalEdit's けってい with nothing to set:
+   its hint turns coral); aria-disabled swallows the tap (sound/taps.ts) */
+.btn.off { --fill: var(--ctl-off); color: var(--text-soft); box-shadow: none; transform: translateY(4px); }
 .btn svg, .btn .ic { width: 24px; height: 24px; flex: none; }
 .btn.small { min-height: 44px; width: auto; font-size: var(--fs-body); padding: 0 18px; }
 .btn.small svg { width: 20px; height: 20px; }
 .btn.paper { --fill: var(--c-card); --lip-c: var(--c-edge); }
-@media (prefers-reduced-motion: reduce) {
-  .btn:active:not(:disabled, [aria-disabled='true']) { transform: none; filter: brightness(.95); }
+/* (a disabled one sunk too, as any) */
+.btn.paper:is(:disabled, [aria-disabled='true']) { --fill: var(--ctl-off); }
+/* a confirm's 削除 (the action that takes something away): coral */
+.btn.danger { --fill: var(--c-coral); --lip-c: var(--c-coral-text); }
+/* .yuzu: taking in what's ready (畑's 収穫: a gift to collect, not the leaf's "do"); sunk like any while it can't */
+.btn.yuzu:not(:disabled, [aria-disabled='true'], .off) { --fill: var(--c-yuzu); --lip-c: var(--c-yuzu-lip); }
+/* .rec: the mic on (/speech's 録音, すごろく's 止める): yuzu with a pulsing dot before the label, one look for both; never
+   coral (coral is errors only) */
+.btn.rec:not(:disabled, [aria-disabled='true'], .off) { --fill: var(--c-yuzu); --lip-c: var(--c-yuzu-lip); color: var(--c-ink); }
+.btn.rec::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; animation: rec-dot 1s ease-in-out infinite alternate; }
+@keyframes rec-dot { from { opacity: 1; } to { opacity: .25; } }
+/* .sky: a listening act (English Study's この部分を聞く, 意味を見る): the sky's tint, the paper's edge */
+.btn.sky { --fill: color-mix(in srgb, var(--c-sky) 22%, var(--c-card)); --lip-c: var(--c-edge); color: var(--c-ink); }
+/* .quiet: a text button out of the way (今日はスキップ, 答えを見る, ⚑ 報告), 44 tall */
+.quiet { appearance: none; border: 0; background: none; color: var(--text-soft); font: inherit; font-size: var(--fs-s); min-height: var(--hit); padding: 0 8px; cursor: pointer; }
+/* a confirm's footer: キャンセル (paper) and the verb, wider (docs/design.md "Forms and confirms") */
+.two-cta { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.two-cta .btn { margin: 0; }
+
+/* ---------- the press: a control drawn with the edge (--sh-ctl: a tile, a segment, a picker) sinks 2px onto its lip while
+   held, never while it can't (`.press` on it; .chip and .prow have it built in) ---------- */
+:is(.press, .btn-step):active:not(:disabled, [aria-disabled='true']) { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
+/* a stepper's − / ＋ (a goal, ごはん's amount): a round 44 control beside its field; sunk while it can't */
+.btn-step {
+  appearance: none; border: 0; cursor: pointer; flex: none; width: var(--hit); min-height: var(--hit); padding: 0; border-radius: var(--r-pill);
+  font: 700 var(--fs-talk)/1 var(--font-ui); color: var(--text); background: var(--ctl); box-shadow: var(--sh-ctl);
+}
+.btn-step[aria-disabled='true'] { background: var(--ctl-off); color: var(--text-soft); box-shadow: none; cursor: default; }
+
+/* ---------- a text link: a quiet action written in a line (目標をなくす, ＋3人, この食品の値を確かめる): green and
+   underlined, 44 tall; a link in prose (a note's URL) takes the colour and the underline only ---------- */
+.text-link {
+  appearance: none; border: 0; background: none; cursor: pointer; display: inline-flex; align-items: center; min-height: var(--hit);
+  margin: 0; padding: 0 4px; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--leaf-text); text-align: start;
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+}
+/* a small control (a 24-36px ✕, tick or swatch) drawn in a 44 hit: its ::after reaches 44 around it (never shrinks it) */
+.hit44 { position: relative; }
+.hit44::after { content: ''; position: absolute; inset: min(0px, calc((100% - var(--hit)) / 2)); }
+/* .disc, the small round button (NavButton's ‹ ✕ ⚙, a map's ＋ − ⌖, a player's ▶): a 32px disc of the kit's control drawn
+   in the 44px hit; held, the disc sinks; focused, the ring is the disc's. `.pill`: grown into a pill (‹ しまへ, 保存) */
+.disc {
+  appearance: none; position: relative; flex: none; width: var(--hit); height: var(--hit); margin: 0; padding: 0; border: 0;
+  border-radius: 50%; display: inline-grid; place-items: center; background: none; color: var(--text); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.disc::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--ctl); box-shadow: var(--sh-ctl-s); }
+.disc > * { position: relative; }
+button.disc:active:not(:disabled, [aria-disabled='true'])::before { transform: translateY(2px); box-shadow: var(--sh-ctl-s-press); }
+.disc:focus-visible { outline: none; }
+.disc:focus-visible::before { outline: 3px solid var(--focus); outline-offset: 2px; }
+.disc.pill { width: auto; display: inline-flex; align-items: center; border-radius: var(--r-pill); white-space: nowrap; }
+.disc.pill::before { inset: 6px 0; border-radius: var(--r-pill); }
+
+/* ---------- .input, a text field (one look: docs/design.md "Forms and confirms"): the control's cream with the edge, 16px (no
+   iOS zoom); focused, the edge turns green and thickens (no ring over it); invalid, coral. `.num`: a number, right-aligned
+   in the number font (its unit sits beside it as text, never in the placeholder too). In the info sheets (.kit) user text
+   is the body font. ---------- */
+.input {
+  width: 100%; min-width: 0; min-height: var(--hit); margin: 0; padding: 8px 12px; border: 0; border-radius: var(--r-btn);
+  -webkit-appearance: none; appearance: none; font: 700 var(--fs-input)/1.25 var(--font-ui); color: var(--text);
+  background: var(--ctl); box-shadow: inset 0 0 0 2px var(--edge);
+}
+:where(.kit) .input { font: 400 var(--fs-input)/1.3 var(--font-body); }
+.input.num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.input::placeholder { color: color-mix(in srgb, var(--text-soft) 55%, transparent); }
+.input:focus { outline: none; box-shadow: inset 0 0 0 3px var(--leaf-text); }
+.input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--c-coral); }
+.input[aria-invalid='true']:focus { box-shadow: inset 0 0 0 3px var(--c-coral); }
+
+/* a full-height sheet's one scroller (under its NavBar, over its foot): it takes the room left and scrolls, its
+   overscroll kept in */
+.sheet-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.titlebar { flex: none; position: relative; z-index: 2; margin-bottom: 4px; }
+/* a full-height sheet's NavBar (Sheet top / pop): rows scrolling up fade out under it, not cut at a hard edge */
+.titlebar::after {
+  content: ''; position: absolute; left: -8px; right: -8px; top: 100%; height: 14px; pointer-events: none;
+  background: linear-gradient(var(--surface), transparent);
 }
 
-/* ---------- ✎ (きろく): a 44px cream object with the brown edge, the pencil in ink ---------- */
-.pen-btn {
-  appearance: none; border: 0; cursor: pointer; width: var(--hit); height: var(--hit); border-radius: var(--r-btn); flex: none;
-  display: grid; place-items: center; background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-obj);
-  /* the lip hangs 4px under the box: lift it by half, so the button and its lip sit centred in the row */
-  margin-bottom: var(--lip-h);
-}
-.pen-btn:active { transform: translateY(2px); box-shadow: var(--sh-obj-press); }
+/* ---------- a section's label: the small soft heading over a sheet's group of rows or cards (せってい's, ごほうび's
+   ためた ベル, いえを かえる's), 4px in from the cards' edge ---------- */
+.sec-label { margin: 6px 4px 0; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); letter-spacing: .04em; }
 
-/* ---------- ＋ add a row (a workout, a treat): a leaf-tinted secondary with the leaf edge ---------- */
-.add-btn {
-  appearance: none; border: 0; cursor: pointer; width: 100%; min-height: var(--hit); border-radius: var(--r-btn);
-  font: 700 var(--fs-body)/1 var(--font-ui); color: var(--c-ink); background: color-mix(in srgb, var(--c-leaf) 35%, var(--c-card));
-  box-shadow: inset 0 0 0 2px var(--c-leaf-edge), 0 var(--lip-h) 0 var(--c-leaf-edge);
+/* ---------- the control row (docs/design.md "Rows"; 設定, やること, ボット, 英語): one control a row, 52px, the edge, the
+   label (.prl) then its control: a switch (.sw), a chevron (goes somewhere), a slider, a select; chosen: NH's yellow
+   highlight. Can't act (:disabled, aria-disabled, .off): the same row, its label soft and its control faded (unless on).
+   Information is never a .prow: the dense card's rows (.card.dense .row, below) ---------- */
+.prows { display: grid; gap: 10px; }
+.prow {
+  appearance: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px;
+  border-radius: var(--r-card); border: 0; background: var(--ctl); color: var(--text);
+  box-shadow: var(--sh-ctl); text-align: left; width: 100%; margin: 0; font: inherit;
 }
-.add-btn:active:not([aria-disabled='true']) { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--c-leaf-edge), 0 1px 0 var(--c-leaf-edge); }
-.add-btn[aria-disabled='true'] { background: var(--ctl-off); color: var(--text-soft); box-shadow: none; transform: translateY(4px); cursor: default; }
+.prow:not(:disabled, [aria-disabled='true'], .off):active { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
+.prow:is(:disabled, [aria-disabled='true'], .off) { cursor: default; }
+.prow:is(:disabled, [aria-disabled='true'], .off):not([aria-checked='true']) { color: var(--text-soft); }
+.prow:is(:disabled, [aria-disabled='true'], .off):not([aria-checked='true']) > :is(.sw, input) { opacity: .55; }
+.prow > :is(svg, .chev) { flex: none; display: flex; color: var(--text-soft); }
+.prow[aria-checked='true'] { background: var(--ctl-sel); color: var(--c-ink); }
+.prl { flex: 1; min-width: 0; font-weight: 700; font-size: var(--fs-body); text-wrap: balance; line-height: 1.3; }
+/* its line under the label (what the row does) */
+.prl small { display: block; margin-top: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
+.prow[aria-checked='true'] .prl small { color: var(--c-ink-soft); }
+/* the switch in a role="switch" row (`<span class="sw" aria-hidden="true"><i></i></span>`, the row holds aria-checked): a
+   sunk track (off) or a leaf one (on), its knob a cream object (the brown edge); .s the small one */
+.sw {
+  position: relative; flex: none; width: 56px; height: 32px; border-radius: var(--r-pill);
+  background: var(--ctl-off); box-shadow: inset 0 0 0 2px var(--edge); transition: background var(--dur-quick);
+}
+.sw i {
+  position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--c-card); box-shadow: inset 0 0 0 2px var(--c-edge), 0 2px 0 var(--c-edge); transition: translate var(--dur-base) var(--ease-bounce);
+}
+.sw.s { width: 44px; height: 26px; }
+.sw.s i { top: 3px; left: 3px; width: 20px; height: 20px; }
+[role='switch'][aria-checked='true'] .sw { background: var(--c-leaf); box-shadow: inset 0 0 0 2px var(--c-leaf-edge); }
+[role='switch'][aria-checked='true'] .sw i { translate: 24px 0; }
+[role='switch'][aria-checked='true'] .sw.s i { translate: 18px 0; }
 
-/* ---------- 島 ⇄ ごほうび (ui-state/jarTransition.ts) ----------
-   The jar itself morphs island → hero (view-transition-name: jar; timings in the scene block of tokens.css).
-   Around it the pages crossfade with a slight push about the jar (--vt-x / --vt-y): in 320ms, back 280ms,
-   cubic-bezier(.4,0,.2,1); the Jar page's blocks rise 16px with a 40ms stagger. Reduced motion: 150ms fade. */
-:root[data-vt="in"]::view-transition-old(root), :root[data-vt="in"]::view-transition-new(root),
-:root[data-vt="out"]::view-transition-old(root), :root[data-vt="out"]::view-transition-new(root) {
-  transform-origin: var(--vt-x, 50%) var(--vt-y, 70%); mix-blend-mode: normal;
-  animation-duration: 320ms; animation-timing-function: cubic-bezier(.4, 0, .2, 1); animation-fill-mode: both;
+/* ---------- a level's actions (ごはん's amount, マイ食品, マイレシピ, いつもの): its one action and what goes with it, held at the
+   foot of the sheet's scroller while the level is longer than the screen, and over the keyboard while a field is being
+   typed in (sticky keeps clear of the scroller's bottom padding, --body-pad, which holds the home indicator and the
+   keyboard: Sheet's --kb); the action (the leaf .btn) takes the row's room, the cream ones their own. Its ::after is
+   paper over that padding, so the rows scrolling under the buttons don't show again below them ---------- */
+.level-acts {
+  position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -8px; padding: 14px 8px 6px;
+  background: linear-gradient(transparent, var(--surface) 14px);
 }
-:root[data-vt="out"]::view-transition-old(root), :root[data-vt="out"]::view-transition-new(root) { animation-duration: 280ms; }
-:root[data-vt="in"]::view-transition-old(root) { animation-name: vt-push-out; }
-:root[data-vt="in"]::view-transition-new(root) { animation-name: vt-fade-in; }
-:root[data-vt="out"]::view-transition-old(root) { animation-name: vt-fade-out; z-index: 1; }
-:root[data-vt="out"]::view-transition-new(root) { animation-name: vt-pull-in; }
-:root[data-vt="fade"]::view-transition-group(root) { animation-duration: 150ms; }
-@keyframes vt-push-out { to { transform: scale(1.12); opacity: 0; } }
-@keyframes vt-fade-in { from { opacity: 0; } }
-@keyframes vt-fade-out { to { opacity: 0; } }
-@keyframes vt-pull-in { from { transform: scale(1.12); opacity: 0; } }
-@keyframes vt-rise { from { transform: translateY(16px); opacity: 0; } }
-/* The Jar page's blocks rise in after the jar (live inside the new snapshot, or as the fallback entrance). */
-:root:is([data-vt="in"], [data-enter="in"]) .jar-screen > :not(.top, .hero) { animation: vt-rise 320ms cubic-bezier(.4, 0, .2, 1) both; }
-:root:is([data-vt="in"], [data-enter="in"]) .jar-screen > :nth-child(n + 4) { animation-delay: 40ms; }
-/* No View Transitions (older iOS): the arriving page zooms out of / back into the jar as a plain entrance. */
-:root[data-enter="in"] .page > main { transform-origin: var(--vt-x, 50%) var(--vt-y, 70%); animation: vt-grow 320ms cubic-bezier(.4, 0, .2, 1) both; }
-:root[data-enter="out"] .page > main { animation: vt-fade-in 280ms cubic-bezier(.4, 0, .2, 1) both; }
-@keyframes vt-grow { from { transform: scale(.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  :root[data-enter] .page > main, :root[data-vt] .jar-screen * { animation: none !important; }
+.level-acts::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: var(--body-pad, 0px); background: var(--surface); }
+.level-acts > .btn { margin: 0 0 var(--lip-h); width: auto; flex: none; }
+.level-acts > .btn:not(.paper) { flex: 1 1 8em; }
+
+/* ---------- a chip: a choice among a few (せってい's きせつ, いえを かえる): 32px drawn in a 44px target, the edge;
+   chosen: yuzu (aria-checked in a radiogroup, aria-pressed in a group of toggles) ---------- */
+.chip {
+  appearance: none; border: 0; cursor: pointer; min-height: 32px; padding: 0 12px; border-radius: var(--r-pill); position: relative;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  background: var(--ctl); color: var(--text); box-shadow: var(--sh-ctl); font: 700 var(--fs-s)/1 var(--font-ui);
 }
+.chip::after { content: ''; position: absolute; inset: -6px -3px; }
+.chip:active { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
+.chip:is([aria-checked='true'], [aria-pressed='true']) { background: var(--ctl-sel); color: var(--c-ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+/* a chip at the full 44px (ごはん's portions and いつもの's days: the choice is the level's main control); a toggle (one
+   thing on or off, スープ半分): .chip.big with aria-pressed, yuzu while on */
+.chip.big { min-height: var(--hit); padding: 0 14px; font-size: var(--fs-body); }
+.chip.big::after { content: none; }
+
+/* ---------- the unified kit (docs/design.md "Unified kit"): the info sheets' dense pieces, on the app's tokens ----------
+   A small chip (32px drawn in a 44px hit, the small edge): a day, a filter; `.n` its count, `.dot` a colour dot
+   (style="--dot: …"); chosen = yuzu, as every chip. ui/Chip + ui/ChipRow draw it. */
+.chip.s { min-height: 32px; padding: 0 12px; gap: 6px; flex: none; white-space: nowrap; box-shadow: var(--sh-ctl-s); }
+.chip.s::after { inset: -6px -3px; }
+.chip.s:active { box-shadow: var(--sh-ctl-s-press); }
+.chip .n { font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }
+.chip:is([aria-checked='true'], [aria-pressed='true']) .n { color: var(--c-ink-soft); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dot, var(--c-coral)); }
+/* a dense card: no padding (its rows pad themselves), the row radius and the small lip */
+.card.dense { padding: 0; border-radius: var(--r-row); box-shadow: var(--sh-lip-s); overflow: hidden; }
+/* the information row (docs/design.md "Rows"): a row in a dense card, 44px+, 10 / 12 padding, a dashed stitch between
+   rows (12px in), no edge; one card holds a topic's rows; a button.row is tappable (a list's item), a summary.row folds its card (ボット's), a .btn may end one */
+:where(.card.dense) .row { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--hit); padding: 10px 12px; }
+:where(.card.dense) .row + .row::before {
+  content: ''; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1.5px dashed var(--stitch); pointer-events: none;
+}
+:where(.card.dense) button.row {
+  appearance: none; width: 100%; margin: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit;
+  text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+:where(.card.dense) summary.row { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:where(.card.dense) summary.row::-webkit-details-marker { display: none; }
+:where(.card.dense) :is(button, summary).row:active { background: var(--hl); }
+:where(.card.dense) :is(button, summary).row:focus-visible { outline-offset: -3px; }
+/* key / value rows (a booking's, a trail's facts) */
+:where(.card.dense) .row.kv { justify-content: space-between; align-items: baseline; }
+:where(.card.dense) .row.kv > :first-child { flex: none; max-width: 45%; color: var(--text-soft); font-size: var(--fs-s); }
+:where(.card.dense) .row.kv > :last-child { min-width: 0; text-align: end; overflow-wrap: anywhere; }
+/* ボット's fold chevron (a <span class="chev">): pointing down, up once its <details> is open */
+:where([data-bots]) .chev {
+  flex: none; width: 10px; height: 10px; border-right: 2.6px solid var(--text-soft); border-bottom: 2.6px solid var(--text-soft);
+  rotate: 45deg; margin: -4px 6px 0; transition: rotate var(--dur-quick);
+}
+:where([data-bots]) details[open] > summary .chev { rotate: 225deg; margin-top: 4px; }
+/* a dashed stitch divider on its own */
+.stitch { border: 0; border-top: 1.5px dashed var(--stitch); margin: 0; }
+/* a section's head in a dense list (a month of tasks): tones coral (期限切れ) / leaf (今月), the count at the right
+   (「3件」); .sticky holds it under the control row while its section scrolls (--sticky-top) */
+.sec-label.head { display: flex; align-items: baseline; gap: 8px; margin: 14px 4px 6px; }
+.sec-label.head > .n { margin-left: auto; font-family: var(--font-num); font-weight: 600; }
+.sec-label.coral { color: var(--coral-text); }
+.sec-label.leaf { color: var(--leaf-text); }
+.sec-label.sticky { position: sticky; top: var(--sticky-top, 0px); z-index: 2; margin: 0 -12px; padding: 10px 16px 6px; background: var(--surface); }
+/* a tag: a small label on a row (a category, ☑ 1/3, a game's level, a booking's state), a sunk pill at 13px; in the
+   kit's scope (the full sheet and anything opened in it) and ボット's (a pop sheet). .new: the one NEW marker
+   (gold, anywhere: a museum room's new finds, ことば's first catch) */
+:where(.kit, [data-bots]) .tag, .tag.new {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: var(--r-pill); white-space: nowrap;
+  font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); background: var(--ctl-off);
+}
+.tag.new { color: var(--c-ink); background: var(--c-gold); box-shadow: 0 2px 0 var(--c-gold-lip); font-variant-numeric: tabular-nums; }
+/* a sticker: the plate's tilted yuzu tag, small (今日, 中級); .coral a past trip's 「行ってきた」 stamp */
+.sticker {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: var(--r-pill); white-space: nowrap;
+  font: 700 var(--fs-xs)/1 var(--font-ui); color: var(--c-ink); background: var(--c-yuzu); box-shadow: 0 2px 0 var(--c-yuzu-lip);
+  transform: rotate(-3deg);
+}
+.sticker.coral { color: var(--coral-text); background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.sticker.leaf { background: var(--c-leaf); box-shadow: 0 2px 0 var(--c-leaf-edge); }
+/* paper grain (a 4% noise): the letter only (a header band is plain --surface, the body's colour) */
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .29 0 0 0 0 .23 0 0 0 0 .17 .08 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- もようがえ's tray (tent/TentEdit, layoutEdit/IslandEdit): one look for both editors ----------
+   The bar (what's held: its name or why not, ↻ 🗑 ✕ ✓) over the tray (tabs, the icons' grid, ✓ おわる), fixed-cream
+   game plates (--plate) at --side from the screen's sides, its foot --pad-foot over the home indicator. The tabs scroll
+   sideways when they don't fit: each ≥ 44 wide, the strip's end fading out (there's more), room to scroll the last
+   one clear of it. ✓ おく and おわる are the action (leaf), ↻ 🗑 ✕ the cream game objects, ✓ sunk while it can't. */
+.edit-tray {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  padding: 0 calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left)); pointer-events: none;
+  font: 700 var(--fs-s)/1.2 var(--font-ui);
+}
+.edit-tray :is(.bar, .tray) {
+  pointer-events: auto; background: var(--plate, var(--c-cream)); color: var(--plate-ink, var(--c-ink)); border-radius: var(--r-card);
+  box-shadow: 0 var(--lip-h) 0 var(--plate-lip, var(--c-lip)), var(--sh-float);
+}
+.edit-tray .bar { display: flex; align-items: center; gap: 6px; padding: 6px 6px 10px 16px; align-self: center; max-width: 100%; }
+.edit-tray .bar.hint { padding: 12px 18px; color: var(--c-ink-soft); text-align: center; }
+.edit-tray .say { flex: 1; min-width: 0; padding-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.edit-tray .say.bad::before { content: '! '; color: var(--c-coral); }
+.edit-tray .tray { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.edit-tray .tabs {
+  display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-inline-end: 20px; scroll-padding-inline-end: 20px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
+}
+.edit-tray :is(.tabs, .items)::-webkit-scrollbar { display: none; }
+.edit-tray .tab {
+  appearance: none; flex: 1 0 auto; min-width: var(--hit); min-height: var(--hit); padding: 0 10px; border-radius: var(--r-btn); border: 0; cursor: pointer;
+  font: inherit; color: var(--c-ink); background: transparent; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.edit-tray .tab[aria-selected='true'] { background: var(--c-yuzu); box-shadow: 0 2px 0 var(--c-yuzu-lip); }
+.edit-tray .row { display: flex; gap: 6px; align-items: stretch; }
+/* NH's grid: rows of icons, two and a bit in view (the next row peeking: there's more), scrolled up and down; no
+   snapping and no sideways pan, so a tap is never taken for the start of a scroll that jumps the list */
+.edit-tray .items {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); grid-auto-rows: 60px; gap: 6px;
+  max-height: calc(60px * 2.4 + 12px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y;
+  scrollbar-width: none; padding: 2px;
+}
+.edit-tray :is(.it, .act, .done) {
+  appearance: none; border: 0; margin: 0; font: inherit; color: var(--c-ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  display: grid; place-items: center; flex: none;
+}
+.edit-tray .it { position: relative; width: 100%; height: 60px; border-radius: var(--r-btn); background: var(--c-card); box-shadow: inset 0 0 0 2px var(--c-edge); touch-action: pan-y; }
+.edit-tray .it img { width: 48px; height: 48px; object-fit: contain; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.edit-tray .it[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--c-leaf-edge); background: color-mix(in srgb, var(--c-leaf) 14%, var(--c-card)); }
+.edit-tray .act { width: var(--hit); height: var(--hit); border-radius: 50%; background: var(--c-card); box-shadow: var(--sh-obj); }
+.edit-tray :is(.act, .done) svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.edit-tray :is(.act.ok, .done) { background: var(--c-leaf); box-shadow: inset 0 0 0 2px var(--c-leaf-edge), 0 var(--lip-h) 0 var(--c-leaf-edge); }
+.edit-tray .act.ok[aria-disabled='true'] { background: color-mix(in srgb, var(--c-lip) 55%, var(--c-cream)); color: var(--c-ink-soft); box-shadow: none; transform: translateY(var(--lip-h)); }
+.edit-tray .done { width: 68px; padding: 6px 4px; gap: 2px; display: flex; flex-direction: column; justify-content: center; border-radius: var(--r-btn); margin-bottom: var(--lip-h); }
+.edit-tray :is(.it, .act:not([aria-disabled='true']), .done):active { transform: translateY(2px); }
+
+
+/* ---------- 島 ⇄ テント (ui-state/doorTransition.ts) ----------
+   NH's door: a black iris closes on the door we go through (260ms, easing in), stays black while the route changes
+   and the room's first frame is drawn, then opens out of the arriving screen's door (420ms). One fixed layer over
+   everything; its radius is a registered property, so the cut-out animates on its own. */
+@property --door-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+:root[data-door]::after {
+  content: ''; position: fixed; inset: 0; z-index: var(--z-door); pointer-events: auto;
+  background: radial-gradient(circle at var(--door-x, 50%) var(--door-y, 75%), transparent calc(var(--door-r) - 1px), #120c08 var(--door-r));
+}
+:root[data-door="close"]::after { animation: door-close 260ms cubic-bezier(.5, 0, .9, .6) both; }
+:root[data-door="black"]::after { --door-r: 0px; }
+:root[data-door="open"]::after { animation: door-open 420ms cubic-bezier(.2, .6, .4, 1) both; pointer-events: none; }
+@keyframes door-close { from { --door-r: 150vmax; } to { --door-r: 0px; } }
+@keyframes door-open { from { --door-r: 0px; } to { --door-r: 150vmax; } }

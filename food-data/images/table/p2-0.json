@@ -1,0 +1,2969 @@
+[
+ {
+  "key": "maff_kyodo-28_10_iwate",
+  "ja": "煮しめ",
+  "desc": "nishime, simmered vegetables in soy broth: brown grilled tofu blocks, orange carrot chunks, whole shiitake caps, knotted kelp, grey konjac and green mountain vegetable shoots, glossy and amber, packed in a lacquered square box",
+  "items": [
+   "maff_kyodo:28_10_iwate",
+   "maff_kyodo:31_19_tochigi",
+   "maff_kyodo:nishime_miyazaki"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Nishime_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nishime_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Japanese_onishime_2009.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese_onishime_2009.JPG",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Nishime.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Nishime.JPG",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Japanese_onishime_2014.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese_onishime_2014.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Nishime_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nishime_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 osechi, map, person"
+ },
+ {
+  "key": "maff_kyodo-28_11_iwate",
+  "ja": "お茶もち",
+  "desc": "ochamochi, rice-flour dumplings, two or three flat round cakes on a bamboo skewer, steamed then grilled and coated in a thick light-brown walnut and soy glaze, lying on a ceramic plate",
+  "items": [
+   "maff_kyodo:28_11_iwate"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ochamochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ochamochi.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_12_iwate",
+  "ja": "氷頭なます",
+  "desc": "a small bowl of hizu namasu: thin shreds of white daikon and orange carrot dressed in vinegar mixed with thin glassy translucent milky-white slices of cartilage, topped with a few orange salmon roe beads",
+  "items": [
+   "maff_kyodo:28_12_iwate"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Hizu-namasu_20171026.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hizu-namasu_20171026.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_13_iwate",
+  "ja": "いもの子汁",
+  "desc": "imonoko-jiru, taro stew, a bowl of clear soy broth with round peeled taro pieces, chunks of chicken, white tofu cubes, sliced daikon, carrot and burdock, topped with green spring onion rings",
+  "items": [
+   "maff_kyodo:28_13_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_14_iwate",
+  "ja": "へっちょこだんご",
+  "desc": "a lacquered bowl of thick dark red sweet azuki bean soup with whole beans, holding small flattened dumplings in yellow, tan and reddish brown, each pressed in the centre by a thumb into a deep dimple, like a small concave belly-button disc; not smooth round balls",
+  "items": [
+   "maff_kyodo:28_14_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_15_iwate",
+  "ja": "かまもち",
+  "desc": "kamamochi, pale white half-moon wheat dumplings folded over a dark brown sugar, miso and walnut filling, boiled and glossy, piled in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:28_15_iwate"
+  ],
+  "refs": [],
+  "vet": "phone booths, buildings; c4 anko mochi not kamamochi"
+ },
+ {
+  "key": "maff_kyodo-28_16_iwate",
+  "ja": "そばかっけ",
+  "desc": "soba kakke, thin flat grey-beige triangles of buckwheat dough simmered with white daikon slices and tofu in clear broth in a white bowl, with a small dish of brown garlic miso beside it",
+  "items": [
+   "maff_kyodo:28_16_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_17_iwate",
+  "ja": "ひなまんじゅう",
+  "desc": "hina manju, small steamed rice-flour sweets shaped and coloured like flowers, peaches, persimmons and white rabbits in pastel pink, green, yellow and orange, arranged in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:28_17_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_18_iwate",
+  "ja": "さんまのすり身汁",
+  "desc": "sanma no surimi-jiru, miso soup with round grey-brown saury fish balls, white tofu cubes, daikon and carrot chunks and long green spring onion, in a dark lacquered bowl",
+  "items": [
+   "maff_kyodo:28_18_iwate",
+   "maff_kyodo:sanmano_surimi_shiru_miyagi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_19_iwate",
+  "ja": "うこぎのほろほろ",
+  "desc": "ukogi no horohoro, finely chopped bright green boiled ukogi leaves mixed with minced yellow miso-pickled daikon and walnut bits, a loose crumbly green heap on an oval plate",
+  "items": [
+   "maff_kyodo:28_19_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_1_iwate",
+  "ja": "ひっつみ",
+  "desc": "hittsumi, soup of thin torn irregular sheets of wheat dough, translucent and silky, with chicken, burdock, carrot and mushrooms in a light soy broth, in a deep bowl topped with spring onion",
+  "items": [
+   "maff_kyodo:28_1_iwate",
+   "maff_kyodo:hittsumi_aomori"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Hittsumi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hittsumi.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:ひっつみ（ももどり駅前食堂・盛岡）20220702-P1000610.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%B2%E3%81%A3%E3%81%A4%E3%81%BF%EF%BC%88%E3%82%82%E3%82%82%E3%81%A9%E3%82%8A%E9%A7%85%E5%89%8D%E9%A3%9F%E5%A0%82%E3%83%BB%E7%9B%9B%E5%B2%A1%EF%BC%8920220702-P1000610.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_20_iwate",
+  "ja": "小豆ばっとう",
+  "desc": "a red lacquered bowl of wide flat white wheat noodles like broad ribbons, thick as fettuccine, smothered in a thick opaque dark red-brown sweet bean porridge of mashed and whole azuki beans, like chunky red bean paste; no clear broth, not thin round noodles",
+  "items": [
+   "maff_kyodo:28_20_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_22_iwate",
+  "ja": "うす焼き",
+  "desc": "usuyaki, a thin round pale golden crepe of wheat batter topped with red pickled ginger shreds, pink dried shrimp, green onion and tempura crumbs, brushed with soy and with two squares of nori, on a white plate",
+  "items": [
+   "maff_kyodo:28_22_iwate"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:ささきのうす焼き.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%95%E3%81%95%E3%81%8D%E3%81%AE%E3%81%86%E3%81%99%E7%84%BC%E3%81%8D.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "others other dishes"
+ },
+ {
+  "key": "maff_kyodo-28_23_iwate",
+  "ja": "どんこ汁",
+  "desc": "donko-jiru, cloudy miso soup with chunks of grey-skinned donko fish and liver, large pieces of daikon, carrot and potato, white tofu and slanted green and white leek slices, in a ceramic bowl",
+  "items": [
+   "maff_kyodo:28_23_iwate",
+   "maff_kyodo:30_30_fukushima",
+   "maff_kyodo:donko_jiru_miyagi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_25_iwate",
+  "ja": "みずたたき",
+  "desc": "a small glass bowl holding a compact sticky mound of very finely minced green plant stems, chopped into tiny bits like a coarse paste and mixed with brown miso, greyish-green and moist, topped with shredded nori and white spring onion; no long stems or strands",
+  "items": [
+   "maff_kyodo:28_25_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_26_iwate",
+  "ja": "ホヤの酢の物",
+  "desc": "hoya no sunomono, bright orange-yellow pieces of sea pineapple flesh mixed with thin round green cucumber slices in vinegar, in a pale ceramic bowl",
+  "items": [
+   "maff_kyodo:28_26_iwate",
+   "maff_kyodo:hoyano_sunomono_miyagi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_27_iwate",
+  "ja": "くるみ豆腐",
+  "desc": "kurumi-dofu, rectangular slices of smooth pale beige walnut tofu, firm like a jelly, lying on shredded white daikon with a shiso leaf, on a dark rectangular plate",
+  "items": [
+   "maff_kyodo:28_27_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_29_iwate",
+  "ja": "くるみ雑煮",
+  "desc": "kurumi-zouni, clear soy broth zouni with a grilled square mochi on julienned daikon, carrot and burdock in a red lacquered bowl, beside a small cup of pale beige sweet walnut dipping sauce",
+  "items": [
+   "maff_kyodo:28_29_iwate"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Iwate_Style_Kurumi_Mochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Iwate_Style_Kurumi_Mochi.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_2_iwate",
+  "ja": "きりせんしょ",
+  "desc": "kirisensho, oval steamed rice-flour cakes, pale beige speckled with black sesame and walnut bits, their tops ridged with parallel lines, arranged in a row",
+  "items": [
+   "maff_kyodo:28_2_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_30_iwate",
+  "ja": "ぬっぺい汁",
+  "desc": "nuppei-jiru, a clear amber soy broth thickened slightly glossy, full of long thin strips of white tofu and brown dried shiitake, scattered with small green onion rings, in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:28_30_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_3_iwate",
+  "ja": "まめぶ汁",
+  "desc": "mamebu-jiru, clear soy broth with small round white wheat dumplings hiding walnut and brown sugar, with carrot, burdock, grilled tofu, shiitake and gourd strips, in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:28_3_iwate"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Mamebujiru.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Mamebujiru.JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:まめぶ汁_(9523261654).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%BE%E3%82%81%E3%81%B6%E6%B1%81_(9523261654).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:宮古・久慈_GW_2017_(34118403510).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E5%AE%AE%E5%8F%A4%E3%83%BB%E4%B9%85%E6%85%88_GW_2017_(34118403510).jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_4_iwate",
+  "ja": "がんづき",
+  "desc": "ganzuki, a thick wedge of steamed brown sugar sponge cake, soft and airy, dark brown with walnut pieces and white sesame seeds on top, on a lacquered plate",
+  "items": [
+   "maff_kyodo:28_4_iwate",
+   "maff_kyodo:ganzuki_miyagi"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Ganzuki_steamed_cake.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ganzuki_steamed_cake.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:がんづき（岩手県遠野市）.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%8C%E3%82%93%E3%81%A5%E3%81%8D%EF%BC%88%E5%B2%A9%E6%89%8B%E7%9C%8C%E9%81%A0%E9%87%8E%E5%B8%82%EF%BC%89.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 train"
+ },
+ {
+  "key": "maff_kyodo-28_5_iwate",
+  "ja": "すき昆布の煮物",
+  "desc": "suki konbu no nimono, simmered sheets of thin dark green kelp cut into strips with orange carrot julienne and fried tofu strips, glossy with soy, in a small bowl",
+  "items": [
+   "maff_kyodo:28_5_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_6_iwate",
+  "ja": "伝統餅料理",
+  "desc": "traditional mochi dishes, several small lacquered bowls of soft white mochi pieces coated in different toppings: dark red azuki paste, bright green mashed edamame zunda, brown walnut sauce and sticky natto",
+  "items": [
+   "maff_kyodo:28_6_iwate"
+  ],
+  "refs": [],
+  "vet": "potato pancakes, not mochi bowls"
+ },
+ {
+  "key": "maff_kyodo-28_7_iwate",
+  "ja": "柳ばっと",
+  "desc": "yanagi-batto, willow-leaf-shaped buckwheat dumplings, grey-brown, thick in the middle and pointed at both ends, simmered in soy broth with daikon, carrot, burdock and shimeji mushrooms in a lacquered bowl",
+  "items": [
+   "maff_kyodo:28_7_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-28_8_iwate",
+  "ja": "豆しとぎ",
+  "desc": "mame-shitogi, a pale green log of mashed green soybean and rice flour cut into thick round slices with a slightly rough texture, on bamboo leaves on a dark plate",
+  "items": [
+   "maff_kyodo:28_8_iwate",
+   "maff_kyodo:mame_shitogi_aomori"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:MameShitogi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:MameShitogi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 bag, scenery"
+ },
+ {
+  "key": "maff_kyodo-28_9_iwate",
+  "ja": "果報だんご",
+  "desc": "kahou dango, small white rice-flour dumplings in a reddish-brown azuki bean and rice porridge, in a black lacquered bowl",
+  "items": [
+   "maff_kyodo:28_9_iwate"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_10_akita",
+  "ja": "てんこ小豆の赤飯",
+  "desc": "tenko azuki no sekihan, a mound of sticky glutinous rice tinted pale purplish pink, dotted with dark reddish-brown beans, on a green bamboo leaf on a blue and white plate",
+  "items": [
+   "maff_kyodo:29_10_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_11_akita",
+  "ja": "卵寒天",
+  "desc": "tamago kanten, rectangular blocks of firm agar jelly in two layers, a bright yellow egg layer over a pale translucent white layer, on a lilac plate",
+  "items": [
+   "maff_kyodo:29_11_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_12_akita",
+  "ja": "豆腐カステラ",
+  "desc": "tofu castella, rectangular slices of baked tofu cake, pale yellow inside with a golden-brown crust on top and bottom, fanned out on a red lacquered plate",
+  "items": [
+   "maff_kyodo:29_12_akita"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Tofu-castella_20110618.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tofu-castella_20110618.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Tofu-castella_20110620.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tofu-castella_20110620.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_13_akita",
+  "ja": "あさづけ",
+  "desc": "asazuke, a milky white sweet and sour rice porridge with thin cucumber and turnip slices, topped with red strawberries and canned fruit, in a clear glass bowl",
+  "items": [
+   "maff_kyodo:29_13_akita"
+  ],
+  "refs": [
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Celery_asadzuke_by_ayustety_in_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Celery_asadzuke_by_ayustety_in_Tokyo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "others unrelated/pickles"
+ },
+ {
+  "key": "maff_kyodo-29_14_akita",
+  "ja": "鱈の子炒り",
+  "desc": "a small square bowl of cod roe stir-fried until dry: a fluffy heap of tiny pale pink-beige crumbly roe grains like loose couscous clinging to short cut translucent grey shirataki strands, topped with fine white shredded leek; mostly crumbly roe, not spaghetti",
+  "items": [
+   "maff_kyodo:29_14_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_15_akita",
+  "ja": "かまぶく",
+  "desc": "kamabuku, round slices of a steamed potato and mochi log with swirled patterns in pastel yellow, pink and purple, like decorative kamaboko slices, arranged on a white plate",
+  "items": [
+   "maff_kyodo:29_15_akita"
+  ],
+  "refs": [],
+  "vet": "bentos, harumaki, building"
+ },
+ {
+  "key": "maff_kyodo-29_16_akita",
+  "ja": "じゅんさい鍋",
+  "desc": "junsai nabe, an earthenware hot pot of clear chicken broth with chicken, burdock, green seri stems, mushrooms, tofu and shirataki, topped with small slippery jelly-coated green junsai shoots",
+  "items": [
+   "maff_kyodo:29_16_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_17_akita",
+  "ja": "鱈汁",
+  "desc": "tara-jiru, cod soup, a pot of cloudy white miso broth with big bone-in chunks of cod with grey skin, milky soft cod milt and green spring onion slices",
+  "items": [
+   "maff_kyodo:29_17_akita"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Tarajiru.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Tarajiru.JPG",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Dongara_Jiru.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dongara_Jiru.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 river, c3 unclear"
+ },
+ {
+  "key": "maff_kyodo-29_18_akita",
+  "ja": "とんぶりの長芋和え",
+  "desc": "on a small square dish, a pile of crisp white nagaimo yam cut into thin matchsticks, topped with a spoonful of tonburi: hundreds of tiny glossy dark olive-green seeds, each smaller than a sesame seed, clustered like caviar; tiny seeds, not peas, not large balls",
+  "items": [
+   "maff_kyodo:29_18_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_19_akita",
+  "ja": "なすの花ずし",
+  "desc": "nasu no hana-zushi, halved small purple eggplants each topped with a mound of white sticky rice, yellow chrysanthemum petals and a red chili ring, like flowers, on a bamboo leaf on a square plate",
+  "items": [
+   "maff_kyodo:29_19_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_20_akita",
+  "ja": "鯉の甘煮",
+  "desc": "koi no amani, chunky bone-in pieces of carp simmered in sweet soy until very dark brown and glossy with a sticky glaze, on a white plate",
+  "items": [
+   "maff_kyodo:29_20_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_21_akita",
+  "ja": "おやき",
+  "desc": "oyaki, flat round pan-grilled mochi-flour cakes, soft white with light golden spots, stuffed with dark red sweet azuki paste, several overlapping on a dark plate",
+  "items": [
+   "maff_kyodo:29_21_akita"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Oyaki_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Oyaki_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Nagano_Oyaki_in_shop_Sep_23_2019_06-44PM.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nagano_Oyaki_in_shop_Sep_23_2019_06-44PM.jpeg",
+    "ok": true
+   }
+  ],
+  "vet": "shops, c6 imagawayaki-like"
+ },
+ {
+  "key": "maff_kyodo-29_22_akita",
+  "ja": "かすべ煮",
+  "desc": "kasube-ni, pieces of dried skate wing simmered in sweet soy until dark brown and glossy, showing fine cartilage ridges, with thin red chili strips, in a white bowl",
+  "items": [
+   "maff_kyodo:29_22_akita"
+  ],
+  "refs": [],
+  "vet": "stone monument"
+ },
+ {
+  "key": "maff_kyodo-29_23_akita",
+  "ja": "しょっつる鍋",
+  "desc": "shottsuru nabe, an earthenware pot of clear pale fish-sauce broth with whole small silver hatahata fish, tofu, napa cabbage, green seri, mushrooms and sliced white leek rings",
+  "items": [
+   "maff_kyodo:29_23_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_24_akita",
+  "ja": "とろろまんま",
+  "desc": "tororo manma, a bowl of frothy smooth off-white grated mountain yam thinned with miso broth, ready to pour over a small bowl of hot white rice beside it",
+  "items": [
+   "maff_kyodo:29_24_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_25_akita",
+  "ja": "きゃのっこ汁",
+  "desc": "kyanokko-jiru, a thick miso soup of very finely diced daikon, carrot, sweet potato, tofu and yam, a chunky beige mosaic of small cubes, in a dark pot",
+  "items": [
+   "maff_kyodo:29_25_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_26_akita",
+  "ja": "干し餅",
+  "desc": "hoshi-mochi, thin flat white rectangles of freeze-dried rice cake, porous and dry, strung in rows on straw cord, with a few pieces on a small lacquered plate",
+  "items": [
+   "maff_kyodo:29_26_akita"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Hoshimochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hoshimochi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 people"
+ },
+ {
+  "key": "maff_kyodo-29_3_akita",
+  "ja": "笹巻き",
+  "desc": "sasamaki, triangular bundles of glutinous rice wrapped in dark green bamboo leaves and tied with rush string, piled on a round bamboo basket",
+  "items": [
+   "maff_kyodo:29_3_akita",
+   "maff_kyodo:sasamaki_yamagata"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Akusasamaki1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Akusasamaki1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 unwrapped white, c2 machine"
+ },
+ {
+  "key": "maff_kyodo-29_4_akita",
+  "ja": "だまこ鍋",
+  "desc": "damako nabe, an iron hot pot of clear soy chicken broth with small round white balls of pounded rice, chicken pieces, maitake mushrooms, burdock shavings, green seri and long leek pieces",
+  "items": [
+   "maff_kyodo:29_4_akita"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Damako_Nabe.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Damako_Nabe.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-29_5_akita",
+  "ja": "納豆汁",
+  "desc": "natto-jiru, a cloudy miso soup with mashed natto, taro, fried tofu, white tofu cubes, mushrooms and bracken shoots, topped with green spring onion, in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:29_5_akita",
+   "maff_kyodo:nattojiru_yamagata"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:納豆汁20101231.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:%E7%B4%8D%E8%B1%86%E6%B1%8120101231.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c1 set meal, soup unclear"
+ },
+ {
+  "key": "maff_kyodo-29_6_akita",
+  "ja": "きりたんぽ鍋",
+  "desc": "kiritanpo nabe, a clay pot of clear golden chicken broth with cut cylinders of toasted pounded rice, white with light brown char marks, chicken, burdock shavings, leek, mushrooms and green seri on top",
+  "items": [
+   "maff_kyodo:29_6_akita"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Kiritanpo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kiritanpo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2-c6 grilled kiritanpo not nabe, c7 sushi"
+ },
+ {
+  "key": "maff_kyodo-29_7_akita",
+  "ja": "いものこ汁",
+  "desc": "imonoko-jiru, miso soup with whole round peeled taro, chicken, shirataki noodles and mushrooms, topped with long green seri stems and roots, in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:29_7_akita"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_10_fukushima",
+  "ja": "大根もち",
+  "desc": "daikon mochi, small flat round pan-fried patties of grated daikon and rice flour with tiny pink shrimp and green onion, golden and crisp at the edges, on a long plate with vinegar soy",
+  "items": [
+   "maff_kyodo:30_10_fukushima"
+  ],
+  "refs": [],
+  "vet": "Chinese turnip cake (different dish), daikon drying"
+ },
+ {
+  "key": "maff_kyodo-30_11_fukushima",
+  "ja": "つゆ煮しめ",
+  "desc": "tsuyu nishime, a generous bowl of soy broth with large white tofu blocks, round peeled taro, orange carrot pieces, dark green kelp knots and brown dried herring strips",
+  "items": [
+   "maff_kyodo:30_11_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_12_fukushima",
+  "ja": "はらこ飯",
+  "desc": "harako meshi, a bowl of white rice completely covered with glistening translucent orange-red salmon roe beads, a sprig of green on top, in a black lacquered bowl",
+  "items": [
+   "maff_kyodo:30_12_fukushima"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Harakomesi-01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Harakomesi-01.JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Ekiben_Harakomeshi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ekiben_Harakomeshi.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Sakeikuradon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakeikuradon.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 old photo"
+ },
+ {
+  "key": "maff_kyodo-30_13_fukushima",
+  "ja": "豆数の子",
+  "desc": "mame kazunoko, bright green boiled soybeans mixed with pale golden-yellow chunks of herring roe with a grainy texture, in a small ceramic bowl",
+  "items": [
+   "maff_kyodo:30_13_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_16_fukushima",
+  "ja": "あんぽ柿のなます",
+  "desc": "a small patterned bowl with a tangled heap of very fine matchstick-thin shreds of white daikon and orange carrot, mixed with thin strips of soft translucent orange dried persimmon, moist and glistening with a clear sweet vinegar dressing; no sauce pool, no thick batons, no tomato",
+  "items": [
+   "maff_kyodo:30_16_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_18_fukushima",
+  "ja": "鯉のあらい",
+  "desc": "koi no arai, thin translucent white slices of raw carp, curled and firm, with pinkish red edges, fanned over crushed ice in a glass dish, with yellow mustard vinegared miso",
+  "items": [
+   "maff_kyodo:30_18_fukushima"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Arai_of_Carp_at_Saku_city.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Arai_of_Carp_at_Saku_city.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "old photos"
+ },
+ {
+  "key": "maff_kyodo-30_19_fukushima",
+  "ja": "凍豆腐の卵とじ",
+  "desc": "shimi-dofu no tamago-toji, strips of porous freeze-dried tofu and green komatsuna simmered in soy and bound with soft yellow scrambled egg, in a lacquered bowl",
+  "items": [
+   "maff_kyodo:30_19_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_1_fukushima",
+  "ja": "いかにんじん",
+  "desc": "ika ninjin, a tangle of fine matchstick strips of bright orange carrot and pale dried squid, glossy with soy marinade, piled on a dark plate",
+  "items": [
+   "maff_kyodo:30_1_fukushima"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Ikaninjin1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ikaninjin1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 carrots"
+ },
+ {
+  "key": "maff_kyodo-30_21_fukushima",
+  "ja": "しんごろう",
+  "desc": "shingoro, egg-sized balls of mashed rice on wooden skewers, grilled and coated in brown-green perilla seed miso with scorched spots",
+  "items": [
+   "maff_kyodo:30_21_fukushima"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:しんごろう（福島県下郷町・大内宿）20090502-IMG_6228.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%97%E3%82%93%E3%81%94%E3%82%8D%E3%81%86%EF%BC%88%E7%A6%8F%E5%B3%B6%E7%9C%8C%E4%B8%8B%E9%83%B7%E7%94%BA%E3%83%BB%E5%A4%A7%E5%86%85%E5%AE%BF%EF%BC%8920090502-IMG_6228.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 c3 not rice balls, bentos"
+ },
+ {
+  "key": "maff_kyodo-30_22_fukushima",
+  "ja": "鯉こく",
+  "desc": "a lacquered bowl of koikoku: thick cloudy brown miso soup with a round cross-section slice of carp, grey skin around off-white cooked fish flesh and a central bone, with white tofu cubes and black wood ear mushrooms",
+  "items": [
+   "maff_kyodo:30_22_fukushima",
+   "maff_kyodo:koikoku_nagano"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Koikoku_at_Saku_city.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Koikoku_at_Saku_city.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_23_fukushima",
+  "ja": "馬刺し",
+  "desc": "basashi raw horse meat on a plate: thick rectangular slices of deep wine-red lean meat, uniform colour without any white fat, glossy, laid on shiso leaves with grated ginger and a small dish of soy sauce",
+  "items": [
+   "maff_kyodo:30_23_fukushima",
+   "maff_kyodo:basashi_yama_nashi"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Basashi111.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Basashi111.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:Basashi_(15121111029).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Basashi_(15121111029).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-cat",
+    "file": "File:Basashi_nigiri.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Basashi_nigiri.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-cat",
+    "file": "File:Basashi_馬刺し.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Basashi_%E9%A6%AC%E5%88%BA%E3%81%97.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c6 marbled, c0 c1 c4 mixed sashimi"
+ },
+ {
+  "key": "maff_kyodo-30_24_fukushima",
+  "ja": "打ち豆と切り昆布の煮物",
+  "desc": "uchimame to kiri-konbu no nimono, simmered flattened beige soybeans with thin dark green kelp strands, daikon, carrot and fried tofu strips, glossy with soy, in a white bowl",
+  "items": [
+   "maff_kyodo:30_24_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_26_fukushima",
+  "ja": "はっとう",
+  "desc": "hatto, diamond-shaped thick slabs of boiled buckwheat and mochi dough coated all over in crushed grey-brown roasted perilla seeds, on a blue plate",
+  "items": [
+   "maff_kyodo:30_26_fukushima"
+  ],
+  "refs": [],
+  "vet": "buildings, person"
+ },
+ {
+  "key": "maff_kyodo-30_28_fukushima",
+  "ja": "じゅうねん冷やだれ",
+  "desc": "juunen hiyadare, cold white udon noodles with a brown speckled dipping sauce of ground roasted perilla seeds and miso in a small glass bowl, beside condiments of green onion and nori",
+  "items": [
+   "maff_kyodo:30_28_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_29_fukushima",
+  "ja": "こんにゃくの白和え",
+  "desc": "konnyaku no shira-ae, short grey konjac strips and orange carrot strips coated in a creamy white mashed tofu dressing, a small heap in a dark bowl",
+  "items": [
+   "maff_kyodo:30_29_fukushima",
+   "maff_kyodo:32_12_gunma"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_2_fukushima",
+  "ja": "こづゆ",
+  "desc": "kozuyu, a clear light soy broth in a shallow lacquered bowl with small cubes of taro, carrot and dried shiitake, tiny white ring-shaped wheat gluten, wood ear mushroom, shirataki and green bracken pieces",
+  "items": [
+   "maff_kyodo:30_2_fukushima"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Kozuyu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kozuyu.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "festival, melons, print"
+ },
+ {
+  "key": "maff_kyodo-30_4_fukushima",
+  "ja": "サンマのポーポー焼き",
+  "desc": "sanma no popo-yaki, round thick patties of minced saury mixed with miso and green onion, pan-fried dark brown and crusty, on green shiso leaves on a plate",
+  "items": [
+   "maff_kyodo:30_4_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_5_fukushima",
+  "ja": "ほっきめし",
+  "desc": "a bowl of light brown rice cooked in soy broth, topped with chopped pieces of surf clam meat with no shells: thick curved pieces, white with bright pink-red tips, plus green shredded shiso leaf; no clam shells anywhere",
+  "items": [
+   "maff_kyodo:30_5_fukushima",
+   "maff_kyodo:hokki_meshi_miyagi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_6_fukushima",
+  "ja": "鯉の甘露煮",
+  "desc": "koi no kanroni, round bone-in slices of carp simmered for hours in sweet soy and syrup until dark brown, glossy and sticky, on a blue and white plate",
+  "items": [
+   "maff_kyodo:30_6_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_7_fukushima",
+  "ja": "キャベツ餅",
+  "desc": "cabbage mochi, soft white rice cakes tossed with stir-fried green and pale cabbage in a soy broth glaze, in a dark bowl",
+  "items": [
+   "maff_kyodo:30_7_fukushima"
+  ],
+  "refs": [],
+  "vet": "no mochi visible; menus, dishes"
+ },
+ {
+  "key": "maff_kyodo-30_8_fukushima",
+  "ja": "ざくざく",
+  "desc": "zakuzaku, a soy broth with small dice of taro, carrot, burdock, konjac, daikon, dried shiitake and chicken, garnished with green herb, in a small lacquered lidded bowl",
+  "items": [
+   "maff_kyodo:30_8_fukushima"
+  ]
+ },
+ {
+  "key": "maff_kyodo-30_9_fukushima",
+  "ja": "みそかんぷら",
+  "desc": "miso kanpura, small whole unpeeled baby potatoes stir-simmered in sweet miso until glossy golden brown, with chopped green shiso, in a bowl",
+  "items": [
+   "maff_kyodo:30_9_fukushima"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Misokampura.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Misokampura.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_10_tochigi",
+  "ja": "モロの煮付",
+  "desc": "moro no nitsuke, simmered salmon shark, thick boneless pale pinkish-white fillets with a smooth firm texture sitting in shallow brown sweet soy broth in small white bowls",
+  "items": [
+   "maff_kyodo:31_10_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_11_tochigi",
+  "ja": "干瓢のごま酢あえ",
+  "desc": "kanpyo no gomasu-ae, short pale creamy strips of dried gourd mixed with julienned cucumber, carrot and fried tofu in a white sesame vinegar dressing, in a dark bowl",
+  "items": [
+   "maff_kyodo:31_11_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_12_tochigi",
+  "ja": "ゆず巻き",
+  "desc": "yuzumaki, small white rolls of thin daikon slices wrapped around yellow yuzu peel strips, pickled in sweet vinegar, stacked in a black square box with a few red chili threads",
+  "items": [
+   "maff_kyodo:31_12_tochigi",
+   "maff_kyodo:32_25_gunma",
+   "maff_kyodo:33_17_saitama"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_13_tochigi",
+  "ja": "五目飯",
+  "desc": "gomoku meshi, mixed rice with soy-simmered gourd, shiitake, carrot, burdock and fried tofu, topped with yellow shredded egg, green snow pea strips, nori and red pickled ginger, in a wooden sushi tub",
+  "items": [
+   "maff_kyodo:31_13_tochigi"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Takikomi_gohan_(7775849146).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Takikomi_gohan_(7775849146).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Steps_of_cooking_Cabbage_Takikomi_Gohan_7.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Steps_of_cooking_Cabbage_Takikomi_Gohan_7.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1-c4 cooking in progress"
+ },
+ {
+  "key": "maff_kyodo-31_14_tochigi",
+  "ja": "いなりずし",
+  "desc": "inari-zushi, plump golden-brown pouches of sweet fried tofu stuffed with vinegared rice, some with the opening showing rice and yellow egg, tied around the middle with a gourd strip, on an oval plate",
+  "items": [
+   "maff_kyodo:31_14_tochigi"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Inari_zushi_in_201902_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inari_zushi_in_201902_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Inari_zushi_in_201902_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inari_zushi_in_201902_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Menuma_Inari-zushi_01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Menuma_Inari-zushi_01.JPG",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:いなりずし.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%84%E3%81%AA%E3%82%8A%E3%81%9A%E3%81%97.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 shrine model, c4 c6 mixed, c7 tray"
+ },
+ {
+  "key": "maff_kyodo-31_15_tochigi",
+  "ja": "あいその甘露煮",
+  "desc": "aiso no kanroni, small whole dace fish simmered for hours in sweet soy until dark brown and glossy, lying side by side on a rectangular blue and white plate",
+  "items": [
+   "maff_kyodo:31_15_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_17_tochigi",
+  "ja": "ばっとう汁・だんご汁（すいとん）（ばっとうじる・だんごじる（すいとん））",
+  "desc": "batto-jiru, suiton soup, irregular spoon-dropped soft white wheat dumplings in miso soup with potato, carrot, shiitake, burdock and pork, topped with green spinach, in a ceramic bowl",
+  "items": [
+   "maff_kyodo:31_17_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_18_tochigi",
+  "ja": "かんぴょうのり巻き寿司",
+  "desc": "kanpyo nori-maki, thin sushi rolls of white rice wrapped in black nori with a core of brown sweet simmered gourd strips, cut into short rounds standing on a white plate",
+  "items": [
+   "maff_kyodo:31_18_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_1_tochigi",
+  "ja": "しもつかれ",
+  "desc": "a white bowl of shimotsukare: a rough wet sloppy mash, like coarse coleslaw cooked down, of coarsely grated white daikon and orange carrot strands stewed together, pale pinkish-beige, with a few soybeans and tofu bits mixed in",
+  "items": [
+   "maff_kyodo:31_1_tochigi",
+   "maff_kyodo:shimotukare_ibaraki"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Shimotsukare1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shimotsukare1.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:しもつかれ.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%97%E3%82%82%E3%81%A4%E3%81%8B%E3%82%8C.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "grater, soybeans, misc"
+ },
+ {
+  "key": "maff_kyodo-31_20_tochigi",
+  "ja": "ニシンとタケノコの煮付け",
+  "desc": "nishin to takenoko no nitsuke, chunks of pale yellow bamboo shoot and pieces of dried herring with silvery skin, simmered in soy, garnished with green sansho leaves, on a white plate",
+  "items": [
+   "maff_kyodo:31_20_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_21_tochigi",
+  "ja": "ぼた餅",
+  "desc": "two botamochi on a blue and white plate: oval balls completely covered in a thick rough matte coating of dark reddish-purple bean paste with visible bean skins, grainy and lumpy like rough plaster",
+  "items": [
+   "maff_kyodo:31_21_tochigi"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Ohagi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ohagi.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Ohagi_Botamochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ohagi_Botamochi.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Botamochi_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Botamochi_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-cat",
+    "file": "File:Botamochi_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Botamochi_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 c4 c5 daifuku-like, c7 mixed"
+ },
+ {
+  "key": "maff_kyodo-31_22_tochigi",
+  "ja": "鮎めし",
+  "desc": "ayu meshi, rice cooked with whole grilled ayu sweetfish laid on top, silvery-brown fish with heads, with green shiso strips and ginger, in a wooden rice tub",
+  "items": [
+   "maff_kyodo:31_22_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_23_tochigi",
+  "ja": "えび大根",
+  "desc": "ebi daikon, thick half-moon slices of daikon simmered in soy until translucent amber, topped with a pile of small whole pinkish river shrimp, in a white bowl",
+  "items": [
+   "maff_kyodo:31_23_tochigi"
+  ],
+  "refs": [],
+  "vet": "set meal, nimono without shrimp"
+ },
+ {
+  "key": "maff_kyodo-31_24_tochigi",
+  "ja": "草餅",
+  "desc": "kusa-mochi, round smooth deep green mugwort rice-flour dumplings, soft and matte, on a dark ceramic plate, with a small dish of soybean flour beside them",
+  "items": [
+   "maff_kyodo:31_24_tochigi"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Yomogi_mochi.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Yomogi_mochi.JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Yomogi-dango_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yomogi-dango_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "enwiki-page",
+    "file": "File:Kusa_mochi_-_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kusa_mochi_-_2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 c4 c7 herb, mortar, pounding"
+ },
+ {
+  "key": "maff_kyodo-31_25_tochigi",
+  "ja": "白あえ",
+  "desc": "shira-ae, short strips of grey konjac and orange carrot with green leaves and mushrooms coated in a thick creamy white mashed tofu dressing, a mound in a brown ceramic bowl",
+  "items": [
+   "maff_kyodo:31_25_tochigi"
+  ],
+  "refs": [],
+  "vet": "no white tofu dressing visible"
+ },
+ {
+  "key": "maff_kyodo-31_26_tochigi",
+  "ja": "ちたけとなすの油炒め",
+  "desc": "chitake to nasu no abura-itame, stir-fried pieces of orange-brown chitake milk-cap mushrooms and purple-skinned eggplant chunks, glossy with oil and soy, in a white bowl",
+  "items": [
+   "maff_kyodo:31_26_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_28_tochigi",
+  "ja": "どじょう汁",
+  "desc": "dojo-jiru, a soy broth with small whole dark grey loach fish, burdock and leek, in a red lacquered bowl, beside a block of white tofu",
+  "items": [
+   "maff_kyodo:31_28_tochigi"
+  ],
+  "refs": [],
+  "vet": "tent event"
+ },
+ {
+  "key": "maff_kyodo-31_29_tochigi",
+  "ja": "焼き餅",
+  "desc": "yakimochi, oval pan-fried patties of rice and flour dotted with yellow corn kernels, green laver and sesame, golden brown on the surface, on shiso leaves on a plate",
+  "items": [
+   "maff_kyodo:31_29_tochigi"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-31_2_tochigi",
+  "ja": "耳うどん",
+  "desc": "mimi udon, ear-shaped folded pieces of flat wheat dough in a clear brown soy broth with taro, carrot, shiitake and green onion, in a bowl",
+  "items": [
+   "maff_kyodo:31_2_tochigi"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Mimi-udon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mimi-udon.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-31_30_tochigi",
+  "ja": "切干し大根の煮物",
+  "desc": "kiriboshi daikon no nimono, a small heap of soft tan strands of rehydrated dried shredded daikon simmered in soy, with a few thin red chili rings, in a small ceramic bowl",
+  "items": [
+   "maff_kyodo:31_30_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_3_tochigi",
+  "ja": "干瓢の卵とじ",
+  "desc": "kanpyo no tamagotoji, soft fluffy yellow and white egg ribbons with short pale gourd strips in a clear broth, topped with a green leaf, in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:31_3_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-31_4_tochigi",
+  "ja": "芋ぐし",
+  "desc": "imogushi, small whole peeled taro on bamboo skewers, two or three to a stick, grilled and brushed with sweet golden miso glaze, laid on a long plate",
+  "items": [
+   "maff_kyodo:31_4_tochigi"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-31_5_tochigi",
+  "ja": "さがんぼの煮つけ",
+  "desc": "saganbo no nitsuke, thick round steaks of dogfish shark simmered in sweet soy, brown outside with pale flesh, topped with fine ginger shreds, on a rectangular plate",
+  "items": [
+   "maff_kyodo:31_5_tochigi"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Saganbo_no_Nitsuke.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Saganbo_no_Nitsuke.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-31_6_tochigi",
+  "ja": "板台餅",
+  "desc": "bandai mochi, round balls of pounded rice on wooden skewers, two to a stick, grilled over a hearth and glazed with glossy amber sweet soy miso with charred spots",
+  "items": [
+   "maff_kyodo:31_6_tochigi"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Bandai-mochi.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Bandai-mochi.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-31_7_tochigi",
+  "ja": "小麦まんじゅう",
+  "desc": "komugi manju, round domed steamed wheat buns with a smooth matte pale beige skin, filled with sweet azuki paste, arranged on a plate",
+  "items": [
+   "maff_kyodo:31_7_tochigi",
+   "maff_kyodo:33_28_saitama"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Komugi-Manju_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Komugi-Manju_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-31_9_tochigi",
+  "ja": "ちたけうどん",
+  "desc": "chitake udon, thick white udon noodles in a dark soy broth with orange-brown chitake mushrooms and soft eggplant chunks, in a bowl",
+  "items": [
+   "maff_kyodo:31_9_tochigi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_10_gunma",
+  "ja": "上州きんぴら",
+  "desc": "joshu kinpira, thick sticks of brown burdock, orange carrot, grey konjac, shiitake and pork strips stir-fried glossy with sweet soy, in a white bowl",
+  "items": [
+   "maff_kyodo:32_10_gunma"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_11_gunma",
+  "ja": "群馬のうどん",
+  "desc": "gunma udon, chilled glossy thick white udon noodles piled on a round bamboo basket, with a cup of dark dipping sauce and condiments beside it",
+  "items": [
+   "maff_kyodo:32_11_gunma"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Mizusawa_Udon_Tamaruya.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Mizusawa_Udon_Tamaruya.JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Mizusawa_Udon,_Tamaruya,_Ikaho_-_Nov_14,_2009.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mizusawa_Udon,_Tamaruya,_Ikaho_-_Nov_14,_2009.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Mizusawa_Udon,_Matsushimaya,_Ikaho_-_Jun_6,_2012.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mizusawa_Udon,_Matsushimaya,_Ikaho_-_Jun_6,_2012.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Mizusawa_Udon,_Shimizuya,_Ikaho_-_Aug_30,_2009.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mizusawa_Udon,_Shimizuya,_Ikaho_-_Aug_30,_2009.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_13_gunma",
+  "ja": "すみつかれ",
+  "desc": "a plate of sumitsukare: a rough wet sloppy mash of coarsely grated white daikon and orange carrot strands stewed together into a pale orange-beige heap, moist and juicy, a few soybeans mixed in",
+  "items": [
+   "maff_kyodo:32_13_gunma",
+   "maff_kyodo:33_19_saitama",
+   "maff_kyodo:sumi_tsukare_chiba"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:しもつかれ.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%97%E3%82%82%E3%81%A4%E3%81%8B%E3%82%8C.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_14_gunma",
+  "ja": "ざく煮",
+  "desc": "zakuni, a clear soy broth thick with small cubes of daikon, carrot, konjac, taro and burdock, all cut into similar dice, in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:32_14_gunma"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_15_gunma",
+  "ja": "花いんげんの煮豆",
+  "desc": "a small white bowl of shelled sweet-simmered runner beans: large plump individual kidney-shaped beans, each 2-3 cm long, glossy dark purple-black skin with lighter mottled speckles, in a little syrup; loose beans only, no pods",
+  "items": [
+   "maff_kyodo:32_15_gunma"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_16_gunma",
+  "ja": "なまずの天ぷら",
+  "desc": "namazu no tempura, long pieces of catfish fried in crisp light golden tempura batter, on white paper on a plate",
+  "items": [
+   "maff_kyodo:32_16_gunma"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Catfish_Tempura_in_Itakura.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Catfish_Tempura_in_Itakura.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_17_gunma",
+  "ja": "鮎塩焼き",
+  "desc": "two ayu shioyaki grilled sweetfish: whole slim fish each pierced on a long wooden stick in a wavy S-curve as if swimming, grilled skin browned and charred in spots, white crusty salt caked on the fins and tail",
+  "items": [
+   "maff_kyodo:32_17_gunma"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:鮎の塩焼き（大瀬やな）.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E9%AE%8E%E3%81%AE%E5%A1%A9%E7%84%BC%E3%81%8D%EF%BC%88%E5%A4%A7%E7%80%AC%E3%82%84%E3%81%AA%EF%BC%89.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Yanagizu_柳津虚空蔵尊の鮎の塩焼き_-_panoramio.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yanagizu_%E6%9F%B3%E6%B4%A5%E8%99%9A%E7%A9%BA%E8%94%B5%E5%B0%8A%E3%81%AE%E9%AE%8E%E3%81%AE%E5%A1%A9%E7%84%BC%E3%81%8D_-_panoramio.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:パック入りアユの塩焼き.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%83%91%E3%83%83%E3%82%AF%E5%85%A5%E3%82%8A%E3%82%A2%E3%83%A6%E3%81%AE%E5%A1%A9%E7%84%BC%E3%81%8D.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Charcoal_broiled_Ayu.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Charcoal_broiled_Ayu.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_1_gunma",
+  "ja": "おきりこみ",
+  "desc": "an iron pot of okirikomi stew: very wide flat thick ribbon noodles, broad as a belt, pale and soft, in thick cloudy brown broth with carrot, leek, daikon, shiitake and taro chunks",
+  "items": [
+   "maff_kyodo:32_1_gunma"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Okirikomi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Okirikomi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_21_gunma",
+  "ja": "呉汁",
+  "desc": "gojiru, a miso soup clouded pale beige with ground soybean curds, containing carrot, daikon, burdock, mushrooms and green onion, in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:32_21_gunma",
+   "maff_kyodo:33_2_saitama",
+   "maff_kyodo:gojiru_fukui",
+   "maff_kyodo:gojiru_miyagi"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_22_gunma",
+  "ja": "じりやき",
+  "desc": "jiriyaki, thin wheat flour pancakes flavoured with miso, cooked until brown and slightly crisp, folded and cut into wedges, with flecks of green onion and shrimp, on an oval plate",
+  "items": [
+   "maff_kyodo:32_22_gunma"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_23_gunma",
+  "ja": "こんにゃく味噌おでん",
+  "desc": "konnyaku miso dengaku: three thick flat triangles of dark slate-grey speckled konjac jelly, each on a wooden skewer, the top smeared with thick glossy brown sweet miso paste",
+  "items": [
+   "maff_kyodo:32_23_gunma"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Miso_oden_by_jetalone_in_Mount_Takao,_Hachioji.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Miso_oden_by_jetalone_in_Mount_Takao,_Hachioji.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_24_gunma",
+  "ja": "こしね汁",
+  "desc": "koshine-jiru, a cloudy miso soup with konjac pieces, sliced shiitake, carrot, burdock, taro, tofu and plenty of soft leek, in a white bowl",
+  "items": [
+   "maff_kyodo:32_24_gunma"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_27_gunma",
+  "ja": "ぎゅうてん",
+  "desc": "gyuuten, flat pan-pressed wheat pancakes with chopped cabbage and leek, golden with browned spots, cut into squares and sprinkled with green laver, on a round plate",
+  "items": [
+   "maff_kyodo:32_27_gunma"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_2_gunma",
+  "ja": "すいとん",
+  "desc": "a ceramic bowl of suiton: soft lumpy irregular white flour dumplings, rough torn blobs like small clouds, floating in a brown broth with carrot, pumpkin chunks, burdock and leek",
+  "items": [
+   "maff_kyodo:32_2_gunma"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Suiton_by_Rubyran.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Suiton_by_Rubyran.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Suiton_by_typester.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Suiton_by_typester.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Suiton_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Suiton_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_3_gunma",
+  "ja": "炭酸まんじゅう",
+  "desc": "tansan manju, round soft steamed wheat buns with a smooth pale yellowish-beige skin, one broken open to show dark coarse azuki bean paste inside",
+  "items": [
+   "maff_kyodo:32_3_gunma"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_4_gunma",
+  "ja": "やきもち",
+  "desc": "yakimochi, thick round wheat flour cakes mixed with chopped vegetables and herbs, grilled golden brown, one cut open to show green and orange flecks inside, on a plate",
+  "items": [
+   "maff_kyodo:32_4_gunma"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_5_gunma",
+  "ja": "あまねじ",
+  "desc": "amaneji, soft irregular white wheat flour dumplings in a dark reddish-brown soup of whole sweet azuki beans, in a red lacquered bowl",
+  "items": [
+   "maff_kyodo:32_5_gunma"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_6_gunma",
+  "ja": "しめ豆腐",
+  "desc": "shime tofu, a firm cylinder of tofu pressed in a bamboo mat and simmered in soy, light tan with fine ridged lines on the surface, cut into thick round slices, on a green plate",
+  "items": [
+   "maff_kyodo:32_6_gunma"
+  ]
+ },
+ {
+  "key": "maff_kyodo-32_7_gunma",
+  "ja": "かて飯",
+  "desc": "katemeshi, rice mixed with barley, beans and small pieces of carrot, burdock, mushrooms, chicken and fried tofu seasoned with soy, light brown, topped with red pickled ginger, in a bowl",
+  "items": [
+   "maff_kyodo:32_7_gunma",
+   "maff_kyodo:35_8_kanagawa"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_8_gunma",
+  "ja": "ねぎぬた",
+  "desc": "negi nuta, soft steamed thick white and pale green leek pieces dressed in a creamy pale yellow sweet vinegared miso with ground sesame, in a patterned bowl",
+  "items": [
+   "maff_kyodo:32_8_gunma",
+   "maff_kyodo:33_9_saitama"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-32_9_gunma",
+  "ja": "まゆ玉",
+  "desc": "mayudama, small round white and pink dumplings of rice or millet flour shaped like silk cocoons, stuck on the tips of bare twigs of a branch",
+  "items": [
+   "maff_kyodo:32_9_gunma"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_10_saitama",
+  "ja": "ねじ",
+  "desc": "a black and red lacquered bowl of neji: short twisted spirals of soft white dough, each a short flat strip twisted like a screw, tossed with sweet reddish-brown azuki beans",
+  "items": [
+   "maff_kyodo:33_10_saitama"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_11_saitama",
+  "ja": "みそポテト",
+  "desc": "miso potato, chunks of potato in a light batter, deep-fried crisp and pale golden, each topped with a dab of glossy brown sweet miso sauce, on a white scalloped plate",
+  "items": [
+   "maff_kyodo:33_11_saitama"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Misopoteto_1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Misopoteto_1.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Misopoteto_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Misopoteto_2.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:【パーソル_パ・リーグ公式戦】埼玉西武ライオンズ_vs_北海道日本ハムファイターズ_10回戦_ベルーナドーム_2025年6月28日の埼玉県_202506281930_IMG_1064.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%80%90%E3%83%91%E3%83%BC%E3%82%BD%E3%83%AB_%E3%83%91%E3%83%BB%E3%83%AA%E3%83%BC%E3%82%B0%E5%85%AC%E5%BC%8F%E6%88%A6%E3%80%91%E5%9F%BC%E7%8E%89%E8%A5%BF%E6%AD%A6%E3%83%A9%E3%82%A4%E3%82%AA%E3%83%B3%E3%82%BA_vs_%E5%8C%97%E6%B5%B7%E9%81%93%E6%97%A5%E6%9C%AC%E3%83%8F%E3%83%A0%E3%83%95%E3%82%A1%E3%82%A4%E3%82%BF%E3%83%BC%E3%82%BA_10%E5%9B%9E%E6%88%A6_%E3%83%99%E3%83%AB%E3%83%BC%E3%83%8A%E3%83%89%E3%83%BC%E3%83%A0_2025%E5%B9%B46%E6%9C%8828%E6%97%A5%E3%81%AE%E5%9F%BC%E7%8E%89%E7%9C%8C_202506281930_IMG_1064.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_12_saitama",
+  "ja": "甘露梅",
+  "desc": "kanrobai, small sugar-candied green plums each wrapped in dark purple red shiso leaves, glistening with syrup, on a bamboo leaf on a small plate",
+  "items": [
+   "maff_kyodo:33_12_saitama"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_13_saitama",
+  "ja": "栗の渋皮煮",
+  "desc": "kuri no shibukawani, whole chestnuts simmered in syrup with their thin inner skin left on, glossy dark reddish-brown and smooth, on a small plate",
+  "items": [
+   "maff_kyodo:33_13_saitama"
+  ]
+ },
+ {
+  "key": "maff_kyodo-33_14_saitama",
+  "ja": "つみっこ",
+  "desc": "tsumikko, soup of irregular hand-pinched white wheat dough pieces with shiitake, carrot, leek and green mizuna in a clear soy broth, in a bowl",
+  "items": [
+   "maff_kyodo:33_14_saitama"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Suiton_by_Rubyran.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Suiton_by_Rubyran.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Suiton_by_typester.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Suiton_by_typester.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_15_saitama",
+  "ja": "こんにゃくのみそおでん",
+  "desc": "konnyaku no miso oden, a large thick triangle of grey konjac on a wooden skewer, topped with a smear of glossy orange-brown sweet miso, on a white plate",
+  "items": [
+   "maff_kyodo:33_15_saitama"
+  ]
+ },
+ {
+  "key": "maff_kyodo-33_18_saitama",
+  "ja": "うでまんじゅう",
+  "desc": "ude manju, round smooth boiled wheat dumplings with a soft white matte skin, one split to show dark purple azuki paste filling, on a leaf on a blue plate",
+  "items": [
+   "maff_kyodo:33_18_saitama"
+  ]
+ },
+ {
+  "key": "maff_kyodo-33_20_saitama",
+  "ja": "フライ",
+  "desc": "furai, a large thin flat savoury wheat pancake with green onion and pork, pressed on a griddle until crisp and browned, brushed with brown sauce",
+  "items": [
+   "maff_kyodo:33_20_saitama"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:行田フライ.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E8%A1%8C%E7%94%B0%E3%83%95%E3%83%A9%E3%82%A4.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-cat",
+    "file": "File:行田フライ（いかはさみフライ）.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E8%A1%8C%E7%94%B0%E3%83%95%E3%83%A9%E3%82%A4%EF%BC%88%E3%81%84%E3%81%8B%E3%81%AF%E3%81%95%E3%81%BF%E3%83%95%E3%83%A9%E3%82%A4%EF%BC%89.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_21_saitama",
+  "ja": "飯餅",
+  "desc": "meshi mochi, thick round patties of mashed leftover rice and flour, pan-fried with dark charred spots and glazed with sweet soy, on a white plate",
+  "items": [
+   "maff_kyodo:33_21_saitama"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_22_saitama",
+  "ja": "八ツ頭の茎の炒め煮",
+  "desc": "yatsugashira no kuki no itameni, dried taro stalks rehydrated and stir-simmered in soy until dark brown, a tangle of long chewy strips, in a white bowl",
+  "items": [
+   "maff_kyodo:33_22_saitama"
+  ]
+ },
+ {
+  "key": "maff_kyodo-33_23_saitama",
+  "ja": "たらし焼き",
+  "desc": "tarashi-yaki, thin flat pancakes of miso-flavoured wheat batter with chopped shiso and green onion, pan-fried pale with brown patches, cut into pieces on a dark plate",
+  "items": [
+   "maff_kyodo:33_23_saitama"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_24_saitama",
+  "ja": "つとっこ",
+  "desc": "tsutokko, glutinous rice studded with red azuki beans wrapped and steamed inside large green tochi leaves tied with straw, one bundle opened to show the white rice inside",
+  "items": [
+   "maff_kyodo:33_24_saitama"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_27_saitama",
+  "ja": "くわいの含め煮",
+  "desc": "kuwai no fukumeni, whole peeled arrowhead tubers dyed bright yellow with gardenia, round with a long curved sprout on top, sweet-simmered, on a plate",
+  "items": [
+   "maff_kyodo:33_27_saitama"
+  ]
+ },
+ {
+  "key": "maff_kyodo-33_29_saitama",
+  "ja": "聖天ずし",
+  "desc": "shoten-zushi, very long cylindrical inari pouches of sweet brown fried tofu filled with vinegared rice, beside slices of nori-wrapped sushi rolls with pink fish flakes, on a blue and white plate",
+  "items": [
+   "maff_kyodo:33_29_saitama"
+  ]
+ },
+ {
+  "key": "maff_kyodo-33_3_saitama",
+  "ja": "冷や汁",
+  "desc": "hiyajiru, cold soup of ground sesame and miso thinned with icy water, pale beige, with thin cucumber rounds, shiso and myoga, poured over white udon noodles in a bowl",
+  "items": [
+   "maff_kyodo:33_3_saitama"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Hiyashiru.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hiyashiru.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_4_saitama",
+  "ja": "いがまんじゅう",
+  "desc": "iga manju, round buns coated all over with grains of pinkish red bean sticky rice dotted with red azuki beans, like chestnut burrs, on a dark plate",
+  "items": [
+   "maff_kyodo:33_4_saitama"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Iga_Manju1(Saitama).JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Iga_Manju1(Saitama).JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Iga_Manju2(Saitama).JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Iga_Manju2(Saitama).JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_5_saitama",
+  "ja": "塩あんびん",
+  "desc": "shio anbin, flat round white pounded mochi with a soft dusty surface, filled with salted azuki paste, on a bamboo leaf on a plate",
+  "items": [
+   "maff_kyodo:33_5_saitama"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Shioanbin_2.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Shioanbin_2.JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Shioanbin_1.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Shioanbin_1.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_6_saitama",
+  "ja": "かてめし",
+  "desc": "katemeshi, white rice mixed with soy-simmered shiitake, taro stem, carrot strips and shirataki, topped with whole green beans, in a pale ceramic bowl",
+  "items": [
+   "maff_kyodo:33_6_saitama"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_7_saitama",
+  "ja": "煮ぼうとう",
+  "desc": "a black pot of nibouto: very wide flat thick ribbon noodles, broad as a belt and pale, in brown soy broth with daikon, carrot, napa cabbage, taro, shiitake and leek",
+  "items": [
+   "maff_kyodo:33_7_saitama"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Niboto.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Niboto.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Okirikomi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Okirikomi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-33_8_saitama",
+  "ja": "ゼリーフライ",
+  "desc": "jelly fry, oval patties of okara and mashed potato with vegetables, fried without breading to a deep dark brown and dipped in sauce, one cut to show the pale inside, on a striped plate",
+  "items": [
+   "maff_kyodo:33_8_saitama"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Zellyfry_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Zellyfry_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Zellyfry_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Zellyfry_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_11_tokyo",
+  "ja": "玉子焼き",
+  "desc": "tamagoyaki, a thick rolled omelette, sweet and golden yellow with fine layered lines, cut into rectangular slices lined up on a bamboo leaf on a plate",
+  "items": [
+   "maff_kyodo:34_11_tokyo"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_15_tokyo",
+  "ja": "おくたまワサビのTOKYO-X巻き",
+  "desc": "okutama wasabi TOKYO-X maki, rolls of thin pork slices wrapped around julienned pale green wasabi root, pan-fried glossy brown with soy and mirin, cut to show the green core, with salad and tomato",
+  "items": [
+   "maff_kyodo:34_15_tokyo"
+  ]
+ },
+ {
+  "key": "maff_kyodo-34_16_tokyo",
+  "ja": "のしこみうどん",
+  "desc": "noshikomi udon, flat wide white udon noodles stewed in a clear brown dried-sardine soy broth with shiitake, carrot strips, fried tofu, sliced chikuwa rings and green onion, in a bowl",
+  "items": [
+   "maff_kyodo:34_16_tokyo"
+  ]
+ },
+ {
+  "key": "maff_kyodo-34_18_tokyo",
+  "ja": "穴子寿司",
+  "desc": "anago sushi, long hand-pressed rice fingers each draped with a whole soft simmered conger eel fillet, pale brown with a glossy dark sweet sauce brushed on top",
+  "items": [
+   "maff_kyodo:34_18_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:金沢まいもん寿司_自家製_穴子寿司_(27238748919).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E9%87%91%E6%B2%A2%E3%81%BE%E3%81%84%E3%82%82%E3%82%93%E5%AF%BF%E5%8F%B8_%E8%87%AA%E5%AE%B6%E8%A3%BD_%E7%A9%B4%E5%AD%90%E5%AF%BF%E5%8F%B8_(27238748919).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:寿司めいじん,_廣島,_Hiroshima_(6237883933).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E5%AF%BF%E5%8F%B8%E3%82%81%E3%81%84%E3%81%98%E3%82%93,_%E5%BB%A3%E5%B3%B6,_Hiroshima_(6237883933).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_19_tokyo",
+  "ja": "島ずし",
+  "desc": "shima-zushi, island sushi, small nigiri of marinated fish, glossy pinkish-orange and red slices darkened at the edge by soy, with a dab of yellow mustard, on a plate or wooden tray",
+  "items": [
+   "maff_kyodo:34_19_tokyo"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_1_tokyo",
+  "ja": "深川めし",
+  "desc": "fukagawa meshi, rice cooked in clam broth, light brown, mixed with small plump asari clams, shreds of carrot, burdock and fried tofu, sprinkled with green onion, in a bowl",
+  "items": [
+   "maff_kyodo:34_1_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Fukagawameshi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fukagawameshi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_20_tokyo",
+  "ja": "そば",
+  "desc": "soba, a mound of thin grey-brown buckwheat noodles on a bamboo slat tray topped with shredded nori, with a cup of dark dipping sauce, wasabi and chopped green onion",
+  "items": [
+   "maff_kyodo:34_20_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Mori-soba_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mori-soba_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:160429_Shinshu_soba_Nagano_Japan01s8.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:160429_Shinshu_soba_Nagano_Japan01s8.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:160430_Togakushi_soba_Nagano_Japan02s.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:160430_Togakushi_soba_Nagano_Japan02s.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:7-Eleven_meal_(2884927884).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:7-Eleven_meal_(2884927884).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_21_tokyo",
+  "ja": "こはだの粟づけ",
+  "desc": "kohada no awazuke, vinegar-pickled gizzard shad fillets with silver dotted skin, layered with bright yellow steamed foxtail millet grains, red chili rings and ginger, on a dark plate",
+  "items": [
+   "maff_kyodo:34_21_tokyo"
+  ]
+ },
+ {
+  "key": "maff_kyodo-34_22_tokyo",
+  "ja": "桜もち",
+  "desc": "sakura-mochi, a thin pink wheat-flour crepe rolled around smooth azuki paste, wrapped in a salted olive-green cherry leaf with visible veins, on a plate",
+  "items": [
+   "maff_kyodo:34_22_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:A_rice_cake_filled_with_sweet_bean_paste_and_wrapped_in_a_pickled_cherry_leaf,katori-city,japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:A_rice_cake_filled_with_sweet_bean_paste_and_wrapped_in_a_pickled_cherry_leaf,katori-city,japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Sakura-mochi_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakura-mochi_003.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_23_tokyo",
+  "ja": "いもようかん",
+  "desc": "imo-yokan on a small rectangular plate: neat rectangular bars of smooth dense pale golden-yellow sweet potato paste, like firm fudge, matte with a fine uniform texture and sharp clean corners",
+  "items": [
+   "maff_kyodo:34_23_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Funawa_imo_yokan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Funawa_imo_yokan.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_24_tokyo",
+  "ja": "鰻のかば焼き",
+  "desc": "unagi no kabayaki, split grilled eel fillets lacquered in a glossy dark brown sweet soy glaze with charred edges, laid over white rice in a lacquered box",
+  "items": [
+   "maff_kyodo:34_24_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Unagi_kabayaki_by_Kossy@FINEDAYS_in_Akabane.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Unagi_kabayaki_by_Kossy@FINEDAYS_in_Akabane.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Unagi_Kabayaki-2005-08-28.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Unagi_Kabayaki-2005-08-28.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Kabayaki_grilled_eel.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kabayaki_grilled_eel.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Unagi3.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Unagi3.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_26_tokyo",
+  "ja": "ねぎま鍋",
+  "desc": "negima nabe, an earthenware pot of clear soy broth with thick chunks of tuna turned pale grey-pink, long pieces of white and green leek and enoki mushrooms",
+  "items": [
+   "maff_kyodo:34_26_tokyo"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_27_tokyo",
+  "ja": "きんぴら",
+  "desc": "kinpira, thin matchsticks of brown burdock and orange carrot stir-fried glossy with sweet soy and sesame, a few red chili flecks, in a small bowl",
+  "items": [
+   "maff_kyodo:34_27_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Kinpira_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kinpira_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:ゴボウとニンジンのきんぴら---2024-07-08.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%82%B4%E3%83%9C%E3%82%A6%E3%81%A8%E3%83%8B%E3%83%B3%E3%82%B8%E3%83%B3%E3%81%AE%E3%81%8D%E3%82%93%E3%81%B4%E3%82%89---2024-07-08.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_29_tokyo",
+  "ja": "串だんご",
+  "desc": "kushi dango, four small round rice-flour dumplings on bamboo skewers, one skewer glazed in glossy amber sweet soy with toasted spots, one coated in dark smooth azuki paste, on a plate",
+  "items": [
+   "maff_kyodo:34_29_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:やまざき_串だんご_たれ_(25234493737).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%82%84%E3%81%BE%E3%81%96%E3%81%8D_%E4%B8%B2%E3%81%A0%E3%82%93%E3%81%94_%E3%81%9F%E3%82%8C_(25234493737).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Tsukimi_dango_by_yomi955.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tsukimi_dango_by_yomi955.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_2_tokyo",
+  "ja": "にぎりずし",
+  "desc": "nigiri zushi, hand-formed rice fingers topped with red tuna, silver-skinned gizzard shad, a pink striped prawn, white fish and brown conger eel, lined up on a dark tray",
+  "items": [
+   "maff_kyodo:34_2_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Rokusanen_Wakayama_Japan07s5.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Rokusanen_Wakayama_Japan07s5.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Bacon_nigirizushi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bacon_nigirizushi.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Hebinome_Sushi.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Hebinome_Sushi.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_30_tokyo",
+  "ja": "うどの酢味噌和え",
+  "desc": "udo no sumiso-ae, thick white rectangular sticks of blanched udo stalk with a dollop of pale yellow sweet vinegared miso and green wakame, in a white bowl",
+  "items": [
+   "maff_kyodo:34_30_tokyo"
+  ]
+ },
+ {
+  "key": "maff_kyodo-34_4_tokyo",
+  "ja": "柳川鍋",
+  "desc": "yanagawa nabe in a shallow round iron pan: many small slender eel-like brown loach fish and thin shavings of burdock simmered in sweet soy, covered with soft runny yellow scrambled egg, sprinkled with green onion",
+  "items": [
+   "maff_kyodo:34_4_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Yanagawa_nabe_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yanagawa_nabe_Tokyo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_6_tokyo",
+  "ja": "てんぷら",
+  "desc": "tempura, prawns, whiting, squid and vegetables fried in light lacy pale golden batter, on paper on a plate with a bowl of dark dipping sauce and grated daikon",
+  "items": [
+   "maff_kyodo:34_6_tokyo"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_7_tokyo",
+  "ja": "お雑煮",
+  "desc": "ozoni, a clear dashi soup with a grilled square mochi, chicken pieces, shiitake, a slice of pink and white kamaboko and green leaves, topped with yuzu peel and mitsuba, in a lacquered bowl",
+  "items": [
+   "maff_kyodo:34_7_tokyo"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Japanese_zoni_and_osechi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese_zoni_and_osechi.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Buri_zoni_nagano_matsumoto.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Buri_zoni_nagano_matsumoto.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Hakata_zoni.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hakata_zoni.jpeg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-34_9_tokyo",
+  "ja": "しょっから汁",
+  "desc": "shokkara-jiru, a clear soup of fermented mackerel scad broth with dark green ashitaba leaves and round peeled taro, in a black bowl",
+  "items": [
+   "maff_kyodo:34_9_tokyo"
+  ]
+ },
+ {
+  "key": "maff_kyodo-35_10_kanagawa",
+  "ja": "梅ごはん",
+  "desc": "ume gohan, white rice cooked with pickled plum and tiny white dried baby sardines, flecked with pink, topped with a heap of finely shredded green shiso, in a bowl",
+  "items": [
+   "maff_kyodo:35_10_kanagawa"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_11_kanagawa",
+  "ja": "にごみうどん",
+  "desc": "nigomi udon, thick flat udon noodles stewed in a cloudy thickened miso broth with daikon, carrot, napa cabbage, shimeji, fried tofu and green onion, in a bowl",
+  "items": [
+   "maff_kyodo:35_11_kanagawa"
+  ]
+ },
+ {
+  "key": "maff_kyodo-35_12_kanagawa",
+  "ja": "かんこ焼き",
+  "desc": "kanko-yaki, round flat wheat buns lightly toasted with brown spots and then steamed, broken open to show fillings of pumpkin, dark pickled greens and azuki paste, on a bamboo tray",
+  "items": [
+   "maff_kyodo:35_12_kanagawa"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_15_kanagawa",
+  "ja": "のらぼう菜のおひたし",
+  "desc": "norabouna no ohitashi, boiled bright green norabouna greens with thick tender stems, cut into short lengths, in a little soy broth with bonito flakes, in a bowl",
+  "items": [
+   "maff_kyodo:35_15_kanagawa"
+  ]
+ },
+ {
+  "key": "maff_kyodo-35_16_kanagawa",
+  "ja": "サンマーメン",
+  "desc": "sanma-men, ramen noodles in a clear soy soup under a thick glossy sauce of stir-fried bean sprouts, napa cabbage, wood ear mushroom, carrot and pork, in a large white bowl",
+  "items": [
+   "maff_kyodo:35_16_kanagawa"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Sanma-men_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sanma-men_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Sanma-men.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sanma-men.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Sanmamen---2023-12-07.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sanmamen---2023-12-07.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Sanmamen_-_Hiratsuka_Kanagawa_-_2025_09_26.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sanmamen_-_Hiratsuka_Kanagawa_-_2025_09_26.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_17_kanagawa",
+  "ja": "牛鍋",
+  "desc": "gyu nabe, a shallow iron pan of beef slices simmered in sweet soy with leek, grilled tofu, shiitake, shungiku and shirataki, with a dish of raw beaten egg beside it",
+  "items": [
+   "maff_kyodo:35_17_kanagawa"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Sukiyaki_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sukiyaki_01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_18_kanagawa",
+  "ja": "石垣団子",
+  "desc": "ishigaki dango, round steamed wheat flour dumplings, white and lumpy like a stone wall, studded with bright yellow sweet potato cubes, on a dark plate",
+  "items": [
+   "maff_kyodo:35_18_kanagawa"
+  ]
+ },
+ {
+  "key": "maff_kyodo-35_20_kanagawa",
+  "ja": "奈良茶飯",
+  "desc": "nara chameshi, rice cooked in green tea, pale beige, mixed with chestnuts and reddish azuki or soybeans, in a bowl",
+  "items": [
+   "maff_kyodo:35_20_kanagawa"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_21_kanagawa",
+  "ja": "田にしの味噌煮",
+  "desc": "tanishi no misoni, small dark pond snail meat and burdock simmered in thick brown sweet miso until glossy, piled in a small footed dish with a sprig of green",
+  "items": [
+   "maff_kyodo:35_21_kanagawa"
+  ]
+ },
+ {
+  "key": "maff_kyodo-35_22_kanagawa",
+  "ja": "シューマイ",
+  "desc": "shumai, open-topped steamed pork dumplings in thin yellow-white wrappers with pleated sides, each topped with one green pea, in a round bamboo steamer",
+  "items": [
+   "maff_kyodo:35_22_kanagawa"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Shaomai_by_Kent_Wang_in_Seattle,_Vancouver.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shaomai_by_Kent_Wang_in_Seattle,_Vancouver.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Siumaai.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Siumaai.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:烧麦.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E7%83%A7%E9%BA%A6.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "enwiki",
+    "file": "File:Yellow_dim_sum_in_steamer_basket.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yellow_dim_sum_in_steamer_basket.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_23_kanagawa",
+  "ja": "茹で落花生",
+  "desc": "yude rakkasei, boiled peanuts still in their beige wrinkled shells, damp and soft, piled in a bowl",
+  "items": [
+   "maff_kyodo:35_23_kanagawa"
+  ]
+ },
+ {
+  "key": "maff_kyodo-35_2_kanagawa",
+  "ja": "大山の豆腐料理",
+  "desc": "oyama tofu, a smooth white block of chilled silken tofu topped with grated ginger, chopped green onion and bonito flakes, with soy sauce, on a plate",
+  "items": [
+   "maff_kyodo:35_2_kanagawa"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Hiyayakko_by_jetalone_in_Isehara,_Kanagawa.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hiyayakko_by_jetalone_in_Isehara,_Kanagawa.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_3_kanagawa",
+  "ja": "生しらす丼",
+  "desc": "a nama shirasu don: a bowl of white rice heaped with a wet glistening pile of hundreds of tiny thin translucent glassy grey-white baby fish, each with tiny black dot eyes, topped with a raw egg yolk, grated ginger and green onion",
+  "items": [
+   "maff_kyodo:35_3_kanagawa",
+   "maff_kyodo:36_23_shizuoka"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Whitebait_Rice_Bowl_at_Enoshima.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Whitebait_Rice_Bowl_at_Enoshima.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Namashirasudon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Namashirasudon.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:淡路島に来ました。遅めの昼食は、ビジュアルに目がくらんでしまった、生しらす丼です。_卵としらすの滑らかさ、美味しい！_(50049410231).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E6%B7%A1%E8%B7%AF%E5%B3%B6%E3%81%AB%E6%9D%A5%E3%81%BE%E3%81%97%E3%81%9F%E3%80%82%E9%81%85%E3%82%81%E3%81%AE%E6%98%BC%E9%A3%9F%E3%81%AF%E3%80%81%E3%83%93%E3%82%B8%E3%83%A5%E3%82%A2%E3%83%AB%E3%81%AB%E7%9B%AE%E3%81%8C%E3%81%8F%E3%82%89%E3%82%93%E3%81%A7%E3%81%97%E3%81%BE%E3%81%A3%E3%81%9F%E3%80%81%E7%94%9F%E3%81%97%E3%82%89%E3%81%99%E4%B8%BC%E3%81%A7%E3%81%99%E3%80%82_%E5%8D%B5%E3%81%A8%E3%81%97%E3%82%89%E3%81%99%E3%81%AE%E6%BB%91%E3%82%89%E3%81%8B%E3%81%95%E3%80%81%E7%BE%8E%E5%91%B3%E3%81%97%E3%81%84%EF%BC%81_(50049410231).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_4_kanagawa",
+  "ja": "へらへら団子",
+  "desc": "a bowl of herahera dango: flat thin wavy pieces of white flour dough like small pressed pancakes, covered with thick dark reddish-brown sweet bean paste",
+  "items": [
+   "maff_kyodo:35_4_kanagawa"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:横須賀市田浦で販売されていたへらへら団子（持ち上げたところ）.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E6%A8%AA%E9%A0%88%E8%B3%80%E5%B8%82%E7%94%B0%E6%B5%A6%E3%81%A7%E8%B2%A9%E5%A3%B2%E3%81%95%E3%82%8C%E3%81%A6%E3%81%84%E3%81%9F%E3%81%B8%E3%82%89%E3%81%B8%E3%82%89%E5%9B%A3%E5%AD%90%EF%BC%88%E6%8C%81%E3%81%A1%E4%B8%8A%E3%81%92%E3%81%9F%E3%81%A8%E3%81%93%E3%82%8D%EF%BC%89.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:横須賀市田浦で販売されていたへらへら団子（中身）.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E6%A8%AA%E9%A0%88%E8%B3%80%E5%B8%82%E7%94%B0%E6%B5%A6%E3%81%A7%E8%B2%A9%E5%A3%B2%E3%81%95%E3%82%8C%E3%81%A6%E3%81%84%E3%81%9F%E3%81%B8%E3%82%89%E3%81%B8%E3%82%89%E5%9B%A3%E5%AD%90%EF%BC%88%E4%B8%AD%E8%BA%AB%EF%BC%89.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_5_kanagawa",
+  "ja": "よこすか海軍カレー",
+  "desc": "Yokosuka navy curry, white rice with a thick brown curry stew of diced beef, potato, carrot and onion on a white plate, with a side salad, a glass of milk and chutney",
+  "items": [
+   "maff_kyodo:35_5_kanagawa"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:海自カレーでお昼。_お子様ランチ的なビジュアルでテンション上がる（笑）_(33469920591).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E6%B5%B7%E8%87%AA%E3%82%AB%E3%83%AC%E3%83%BC%E3%81%A7%E3%81%8A%E6%98%BC%E3%80%82_%E3%81%8A%E5%AD%90%E6%A7%98%E3%83%A9%E3%83%B3%E3%83%81%E7%9A%84%E3%81%AA%E3%83%93%E3%82%B8%E3%83%A5%E3%82%A2%E3%83%AB%E3%81%A7%E3%83%86%E3%83%B3%E3%82%B7%E3%83%A7%E3%83%B3%E4%B8%8A%E3%81%8C%E3%82%8B%EF%BC%88%E7%AC%91%EF%BC%89_(33469920591).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Curry_and_rice_at_JMSDF_Uraga_(MST-463).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Curry_and_rice_at_JMSDF_Uraga_(MST-463).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Kaigun_Curry_at_Wood_Island.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Kaigun_Curry_at_Wood_Island.JPG",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Beef_Kaigun_Curry_at_CoCo_CHIBANYA.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Beef_Kaigun_Curry_at_CoCo_CHIBANYA.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-35_7_kanagawa",
+  "ja": "酒まんじゅう",
+  "desc": "saka manju, round domed steamed buns with a soft smooth white skin, slightly fermented and puffy, filled with azuki paste, on a red lacquered plate",
+  "items": [
+   "maff_kyodo:35_7_kanagawa",
+   "maff_kyodo:sakemanju_oita"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Manju_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Manju_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:A_funeral_steamed_bun,kasuga-manjyu,soushiki-manjyu,katori-city,japan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:A_funeral_steamed_bun,kasuga-manjyu,soushiki-manjyu,katori-city,japan.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_10_shizuoka",
+  "ja": "ぼくめし",
+  "desc": "bokumeshi, rice mixed with finely chopped brown simmered eel and burdock shavings, topped with diagonal slices of green beans and yellow shredded egg, in a bowl",
+  "items": [
+   "maff_kyodo:36_10_shizuoka"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_11_shizuoka",
+  "ja": "げんなり寿司",
+  "desc": "gennari-zushi, rectangular blocks of pressed white sushi rice with a hidden layer of sweet orange carrot shreds, topped with a thick layer of fluffy pink-orange flaked golden-eye snapper, on a plate",
+  "items": [
+   "maff_kyodo:36_11_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-36_13_shizuoka",
+  "ja": "沖あがり",
+  "desc": "a black earthenware pot of okiagari: cubes of tofu stained brown and long green onion pieces simmered in sweet soy, topped with a heap of tiny thin pink shrimp, each smaller than a fingernail",
+  "items": [
+   "maff_kyodo:36_13_shizuoka"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_14_shizuoka",
+  "ja": "おざく",
+  "desc": "ozaku, chunky irregular cuts of taro, carrot, burdock, daikon, shiitake and torn konjac with fried tofu, simmered in sweet soy until the broth is nearly gone, in a pot",
+  "items": [
+   "maff_kyodo:36_14_shizuoka"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_16_shizuoka",
+  "ja": "静岡おでん",
+  "desc": "Shizuoka oden, skewered pieces simmered in a very dark brown broth: grey-black fish cake, beef tendon, daikon, konjac and boiled eggs, sprinkled with green laver and fish powder, with yellow mustard",
+  "items": [
+   "maff_kyodo:36_16_shizuoka"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Shizoka_oden_9_20151022.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shizoka_oden_9_20151022.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_17_shizuoka",
+  "ja": "金目の煮付け",
+  "desc": "kinme no nitsuke, whole bright red golden-eye snapper with big eyes simmered in dark sweet soy until glossy, with ginger slices and burdock sticks, on a large blue plate",
+  "items": [
+   "maff_kyodo:36_17_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-36_18_shizuoka",
+  "ja": "安倍川もち",
+  "desc": "abekawa mochi, soft pieces of fresh pounded mochi completely coated in a thick dusting of sweet golden-yellow roasted soybean flour, on an octagonal plate",
+  "items": [
+   "maff_kyodo:36_18_shizuoka"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Abekawa_Mochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Abekawa_Mochi.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:Abekawa_Mochi_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Abekawa_Mochi_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_1_shizuoka",
+  "ja": "黒はんぺんフライ",
+  "desc": "kuro hanpen fry on a green plate: flat half-moon shaped fish cakes in a fine crisp golden-brown breadcrumb coating, one cut open showing a dense grey fish paste inside, with lemon wedges and brown sauce",
+  "items": [
+   "maff_kyodo:36_1_shizuoka"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:ミックスフライ---2024-06-30_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%83%9F%E3%83%83%E3%82%AF%E3%82%B9%E3%83%95%E3%83%A9%E3%82%A4---2024-06-30_02.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Fried_Kurohanpen（Shizuoka_Soul_food）.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fried_Kurohanpen%EF%BC%88Shizuoka_Soul_food%EF%BC%89.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_20_shizuoka",
+  "ja": "筍のアラメ煮",
+  "desc": "takenoko no arame-ni, pale yellow bamboo shoot pieces and tan dried daikon strands simmered with glossy black arame seaweed, in a white bowl",
+  "items": [
+   "maff_kyodo:36_20_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-36_21_shizuoka",
+  "ja": "落花生なます",
+  "desc": "rakkasei namasu, julienned white daikon and orange carrot dressed in a creamy beige sweet vinegar sauce of ground roasted peanuts, a small heap in a bowl",
+  "items": [
+   "maff_kyodo:36_21_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-36_22_shizuoka",
+  "ja": "折戸なすの田楽",
+  "desc": "orido nasu no dengaku, a round eggplant halved and pan-grilled, its cut face spread with thick glossy reddish-brown sweet miso and sprinkled with white sesame, on a plate",
+  "items": [
+   "maff_kyodo:36_22_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-36_25_shizuoka",
+  "ja": "なまり節と白玉葱のサラダ",
+  "desc": "namaribushi to shiro-tamanegi salad, flakes of pale pinkish-brown boiled bonito mixed with thin white onion slices and green vegetables in a light dressing, in a bowl",
+  "items": [
+   "maff_kyodo:36_25_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-36_26_shizuoka",
+  "ja": "たまごふわふわ",
+  "desc": "tamago fuwafuwa, a pot of very fluffy pale yellow whipped egg risen like a souffle over clear dashi, with a pinch of green or nori on top, in a small earthenware pot",
+  "items": [
+   "maff_kyodo:36_26_shizuoka"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_27_shizuoka",
+  "ja": "へそもち",
+  "desc": "several heso mochi on a plate: small flattened white rice-flour dumplings, each coin-sized, with a deep round thumb dent pressed into the centre like a navel so each looks like a shallow cup, beside a mound of dark azuki paste; not filled buns, not plain discs",
+  "items": [
+   "maff_kyodo:36_27_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-36_28_shizuoka",
+  "ja": "サクラエビのかき揚げ",
+  "desc": "sakura ebi kakiage, a round loose cluster of tiny translucent pink sakura shrimp fried together in light batter, crisp and lacy, in a dark bowl",
+  "items": [
+   "maff_kyodo:36_28_shizuoka"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_2_shizuoka",
+  "ja": "がわ",
+  "desc": "gawa, a cold soup of finely chopped pink raw bonito mashed with miso and pickled plum in icy water, with sliced cucumber, onion, shiso and ginger floating, in a white bowl",
+  "items": [
+   "maff_kyodo:36_2_shizuoka"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_4_shizuoka",
+  "ja": "とろろ汁",
+  "desc": "tororo-jiru, smooth frothy pale grey-white grated wild yam thinned with miso dashi, topped with shredded nori and green onion, in a bowl beside barley rice",
+  "items": [
+   "maff_kyodo:36_4_shizuoka"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Mugitoro_gohan_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mugitoro_gohan_2.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Mugitoro_gohan_(2014-12-06)_01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Mugitoro_gohan_(2014-12-06)_01.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_7_shizuoka",
+  "ja": "染飯",
+  "desc": "someii in a lacquered box: a flat level slab of sticky rice packed into a square box, every grain dyed a vivid golden yellow, with green leaves on top",
+  "items": [
+   "maff_kyodo:36_7_shizuoka"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:瀬戸の染飯（レプリカ）.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E7%80%AC%E6%88%B8%E3%81%AE%E6%9F%93%E9%A3%AF%EF%BC%88%E3%83%AC%E3%83%97%E3%83%AA%E3%82%AB%EF%BC%89.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-36_8_shizuoka",
+  "ja": "鯖の箱寿司",
+  "desc": "saba hakozushi, pressed sushi in a wooden box, the white rice covered in sections with sweet flaked mackerel, sliced lotus root, carrot, shiitake, yellow egg and pink kamaboko",
+  "items": [
+   "maff_kyodo:36_8_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-36_9_shizuoka",
+  "ja": "御厨そば",
+  "desc": "mikuriya soba, grey buckwheat noodles in a hot dark soy broth topped with chicken pieces, julienned orange carrot, sliced shiitake and green leaves, in a lacquered bowl",
+  "items": [
+   "maff_kyodo:36_9_shizuoka"
+  ]
+ },
+ {
+  "key": "maff_kyodo-37_10_toyama",
+  "ja": "昆布巻き",
+  "desc": "konbumaki, short dark brown-black rolls of glossy simmered kelp wrapped around dried herring, each tied in the middle with a pale gourd strip, cut to show the spiral, on a long plate",
+  "items": [
+   "maff_kyodo:37_10_toyama",
+   "maff_kyodo:kobumaki_fukui",
+   "maff_kyodo:kobumaki_hokkaido"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Kobumaki_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kobumaki_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:Kobumaki,_Kombumaki,_Kombu_roll.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kobumaki,_Kombumaki,_Kombu_roll.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-37_11_toyama",
+  "ja": "黒豆おこわ",
+  "desc": "kuromame okowa, sticky white glutinous rice dotted with plump glossy black soybeans, in a white bowl",
+  "items": [
+   "maff_kyodo:37_11_toyama"
+  ]
+ },
+ {
+  "key": "maff_kyodo-37_12_toyama",
+  "ja": "昆布〆",
+  "desc": "kobujime, thin slices of white fish and pink swordfish cured between sheets of kelp, slightly translucent and tinged amber at the edges, fanned on a long plate with garnish",
+  "items": [
+   "maff_kyodo:37_12_toyama"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Kobu_Jime_(Sashimi_Marinated_on_Kombu_Seaweed)_(5095532256).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kobu_Jime_(Sashimi_Marinated_on_Kombu_Seaweed)_(5095532256).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-cat",
+    "file": "File:Kobu_Jime_(Sashimi_Marinated_on_Kombu_Seaweed)_(5094935513).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kobu_Jime_(Sashimi_Marinated_on_Kombu_Seaweed)_(5094935513).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-37_14_toyama",
+  "ja": "よごし",
+  "desc": "yogoshi, chopped boiled dark green daikon leaves stir-fried in sesame oil and coated in miso, a glossy dark green heap on a plate",
+  "items": [
+   "maff_kyodo:37_14_toyama"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "maff_kyodo-37_15_toyama",
+  "ja": "おすわい",
+  "desc": "osuwai, julienned white daikon and orange carrot in sweet vinegar mixed with thin brown strips of simmered fried tofu, sprinkled with white sesame, in a glass bowl",
+  "items": [
+   "maff_kyodo:37_15_toyama"
+  ]
+ }
+]

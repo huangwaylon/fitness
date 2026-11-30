@@ -1,197 +1,179 @@
 # Island Fund: backend
 
-The Google Sheet, the Apps Script web app in front of it, and the client's sync. The contract (tabs, row tuples, reply
-shapes, bounds) is `app/src/lib/contract/api.ts`, shared by the script (`app/gas/`) and the client. After changing it,
-rebuild `Code.js` and redeploy (`docs/ops/google-setup.md`).
+The record (a Durable Object's SQLite on the relay), the live room and the client's sync. The contract (tables, rows,
+replies, bounds) is `app/src/lib/contract/api.ts`, shared by the record (`relay/src/store.ts`) and the client; the relay
+imports only `app/src/lib/contract/` (`deps.test.ts`). Parts and routes: [architecture](architecture.md); operating:
+[runbook](ops/runbook.md); log and costs: [observability](ops/observability.md).
 
 ## Overview
+An append-only log with slots (a later row replaces the earlier). `IslandStore` alone reads and writes it:
+authenticates, checks shapes, stamps `at`, appends; the client derives every number. Actions are `event` rows from a
+persisted queue; health data comes from each phone's Shortcut (`ingest`).
+Workers AI routes have day caps (`STT_DAY_MAX`, `GRADE_DAY_MAX`; `STT_OFF` / `GRADE_OFF` `"1"` turns one off).
 
-The sheet is an append-only log. `app/gas/main.ts` and `parse.ts`, bundled by `npm run gas:build` into
-`app/apps-script/Code.js`, are its only reader and writer: they authenticate, validate shapes and append. There is no
-server-side economy and no config tab: the client caches the rows and derives every number on read. User actions are
-`event` rows sent through a persisted queue and shown at once. `appsscript.json`: V8, `Asia/Tokyo`, scope
-`spreadsheets.currentonly`; the web app accepts anonymous calls (the key is the auth).
+<a id="tabs"></a>
+## Tables
+`at`: ISO 8601 UTC with ms, strictly increasing; dates `YYYY-MM-DD` (Tokyo). Only `metrics` and `events` sync.
 
-## Tabs
-
-Row 1 is the header. A missing tab is created on first use with its text columns formatted as plain text (so Sheets
-never turns dates into Dates). `at` is the request's server time, ISO 8601 UTC with milliseconds, strictly increasing
-and shared by all rows of one request. Dates are `YYYY-MM-DD` (Tokyo). The app never updates or deletes a row.
-
-| Tab | Columns | Written by |
+| Table | Columns | Written by |
 |---|---|---|
-| `metrics` | `at`, `person`, `date`, `metric`, `value` | `ingest`; `metric` ∈ `steps` · `exercise_min` · `move_kcal` · `stand_min` · `weight` |
-| `events` | `at`, `person`, `id`, `type`, `data` (JSON text) | `event`; `id` client-generated |
-| `uploads` | `at`, `person`, `status`, `bytes`, `error` | `ingest`'s audit: `ok` / `partial` / `error`, size, warnings and the body's shape (never the body or key) |
-
-`metrics` and `events` are synced to the client; `uploads` is read only by the `uploads` action.
+| `metrics` | `at`, `person`, `date`, `metric`, `value` | `ingest`: `steps` · `exercise_min` · `move_kcal` · `stand_min` · `weight` · `body_fat_pct` · `bmi` · `lean_kg` |
+| `events` | `at`, `person`, `id`, `type`, `data` (JSON) | `event` / `events`; `id` client-generated |
+| `uploads` | `at`, `person`, `status`, `bytes`, `error` | `ingest`'s audit (never the body or key); 60 days |
 
 ## Events
+Exactly `EVENT_TYPES` (else `bad_request`); `data` ≤ 20,000 chars (`wnote` 140,000, `hike_trk` 60,000), else
+`too_large`. Fields, bounds and merge: the type's `contract/` module; shapes `contract/record.ts`. Ops on the sender's
+clock (`decor`, `board`, `food*`, `pack*`, `w*`) are refused past `AHEAD_MS` (a day) ahead. Per-id ops keep the latest:
+a stale one is acked `duplicate`; a removal's row goes after 60 days (`contract/tomb.ts`). Only `spend`, `spend_void`
+and `harvest` touch ベル.
 
-Exactly the types in `EVENT_TYPES`; another type or a bad shape is refused with `bad_request`. `data` is an object,
-≤ 20,000 characters as JSON. The server checks shapes (and a spend's item and price, `SHOP` in `config/rules.ts`);
-wallet cover is a read-time rule in the model, which ignores an invalid row.
-
-| type | data | Rules |
+| type | module | doc / note |
 |---|---|---|
-| `spend` | `{spendId, item, bells}` | `spendId` 1–128 chars; `item` `snack` with `bells` 8, or `dinner` with `bells` 15 |
-| `spend_void` | `{spendId}` | from either person; the script refuses one naming no `spend` row and acknowledges a second void of the same buy as `duplicate` (nothing appended); the model takes the first after the spend |
-| `harvest` | `{week}` | a week key; counts only for the harvest open at the time |
-| `highfive` | `{}` | |
-| `pref` | `{key, value, person?}` | `locale` (`ja`/`en`), `villagerName` (1–20), `villager` (roster id), `goalWeight` (20–300 kg, one decimal, or null), `moveGoal` (integer 100–2,000) |
-| `find` | `{kind, id}` | the island's scenery for the shared ずかん: `kind` ∈ `fish` · `bug` · `sea` · `fossil` · `shell` · `fragment` (`FIND_KINDS`), `id` a catalog id (`[a-z][a-z0-9-]{0,47}`; the lists live in the client, so they can grow without a redeploy). Never ベル |
+| `spend`, `spend_void`, `harvest` | `rules.ts`, `record.ts` | the ベル wallet; a buy's `day` ≤ 14 days back |
+| `pref` | `record.ts`, `goals.ts`, `profile.ts` | [below](#pref) |
+| `find` | `api.ts FIND_KINDS` | the shared ずかん's first finds |
+| `tally`, `tally_back` | `tally.ts` | <a id="tally"></a>a day's catches, each count the larger (`mergeTally`); give-back after a lost race |
+| `island` | `island.ts` | a person's part of a [Shared world](#shared-world) day, yesterday to tomorrow |
+| `decor`, `room_save` | `decor.ts`, `tent.ts`, `roomSave.ts` | [layout](island-layout.md#ops-the-record-and-the-relay), [The tent](design.md#the-tent) |
+| `board` | `board.ts` | [board.md](board.md) |
+| `food*` | `food.ts` | [food-data.md](food-data.md); own entries only, recipes/custom foods shared |
+| `sell`, `buy`, `buy_starts`, `sg_reward` | `shop.ts`, `stock.ts` | [The shop](design.md#the-shop); `pocket short` / `wallet short` |
+| `shop_adjust` | `shop.ts adjustOf` | <a id="shop-adjust"></a>admin-only かいがら correction `{v, note}` (`record.ts adjust`); undone by −v |
+| `farm`, `wet` | `farm.ts`, `wet.ts` | [farming.md](farming.md#rules-the-records); `wet` from the weather cron |
+| `listen`, `eflag`, `eflag_done` | `listen.ts`, `eflag.ts` | [english.md](english.md#progress); `listen` private (`rowsFor`) |
+| `inbody` | `bodyEst.ts` | admin-only InBody sheet (`record.ts inbody`) |
+| `pack*`, `trip_note` | `pack.ts` | [travel.md](travel.md#packing-list-relay), [private values](travel.md#private-values) |
+| `wtask`, `wdone`, `wconf`, `wnote` | `wedding.ts` | [wedding.md](wedding.md#the-record-relay) |
+| `todo` | `todo.ts` | [todo.md](todo.md) |
+| `hike`, `hike_trk`, `hike_start` | `hike.ts`, `hikeStart.ts` | [hiking.md](hiking.md) |
+| `check` | `checks.ts` | [daily checks](design.md#daily-checks) |
+| `fin_e`, `fin_t`, `fin_c` | `finance.ts` | [finance.md](finance.md): members only, soft delete by `del`, `fin_log` |
 
-**Finds:** the client sends a `find` only the first time either person finds that `kind:id` (the model holds queued
-events too, so a second catch before the ack sends nothing; a race between the two phones only adds a duplicate the
-model folds away). The model's `findsView` (`model/finds.ts`) keeps the first find per `kind:id` across both people
-(its Tokyo date and finder); the economy never imports it (`deps.test.ts`).
-
-`person` (`A`/`B`, whose goal; absent = the sender) is allowed only on the `goalWeight` / `moveGoal` prefs
-(`eventSubject`, shared by both sides). The row's `person` column is always the sender. There are no health-data events:
-Apple Health is the source of truth ([design.md](design.md#health-data)); the old `metric_set`, `workout_add` and
-`workout_edit` are refused, and rows of them in the sheet are ignored.
+<a id="pref"></a>**`pref`** `{key, value, person?}` (`PREF_KEYS`): cosmetic (`locale`, `villager*`, `look`, `menu*`,
+`tentFavs`); goals (`goals.ts` GOALS; each person's own, else `forbidden`); the profile (`sex`, `birth`,
+[design](design.md#profile)), **locked**; island-wide `weatherMode`, `seasonLook`. A new type, key or field deploys the
+relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look` (unset = いつもの) and `savedLooks`
+(≤ 20), read part by part so a broken field falls back alone.
 
 ## API
-
-`POST <exec url>`, body = JSON text, `Content-Type: text/plain` (no CORS preflight), `{key, action, ...}`. Every reply
-is JSON: `{ok:true, ...}` or `{ok:false, error, detail?}`, `error` ∈ `unauthorized` · `bad_request` · `too_large` ·
-`busy` · `unavailable`. `doPost` never throws (an uncaught error would return Google's HTML page). No `doGet`;
-`e.parameter` is never read (a key in a query string would reach Google's logs). Body cap 1,000,000 characters.
+`POST https://island-fund-relay.island-fund-relay.workers.dev/api`, `text/plain` JSON (no preflight), `{key, action,
+...}`. Always HTTP 200: `{ok:true, ...}` or `{ok:false, error, detail?}`, `error` ∈ `unauthorized` · `forbidden` ·
+`bad_request` · `too_large` · `busy` · `unavailable`. Body ≤ `MAX_BODY_CHARS` (1 MB).
 
 | `action` | Request | Reply |
 |---|---|---|
-| `ingest` | the Shortcut's fields ([Ingest](#ingest)) | `{ok, metrics, skipped?, warnings?}` |
-| `event` | `id, type, data` | `{ok, duplicate?}`: a repeated `id` is acked as a duplicate, so retries are safe |
-| `snapshot` | `since?` (ISO: the max `at` cached) | `{ok, me, now, rev, rows:{metrics, events}}`: compact arrays in column order, rows with `at > since`, both people |
-| `uploads` | | `{ok, rows:[{at, status, bytes, notes}]}`: the caller's last 20 audit rows, newest first |
-| `whoami` | | `{ok, me, build}` (pairing; creates missing tabs) |
-| `health` | no `key` | `{ok, build}`: no Properties, no lock, no sheet (the monitor) |
+| `ingest` | Shortcut fields ([Ingest](#ingest)) | `{ok, metrics, skipped?, warnings?}` |
+| `event` | `id, type, data` | `{ok, duplicate?, wallets?, ledgers?, field?}` (a repeated `id` is a duplicate) |
+| `events` | `events: [{id, type, data, group?}]` (≤ `EVENTS_MAX`, group ≤ `GROUP_MAX`) | `{ok, results, wallets?, ledgers?, field?}` |
+| `snapshot` | `since?`, `fseq?`, `page?` (≤ `SNAPSHOT_PAGE_MAX`), `after?` | `{ok, me, now, rev, rows, next?, wallets?, ledgers?, field?}` |
+| `uploads` / `whoami` / `health` | (`health`: no key) | last 20 audit rows / `{me, build}` / `{build}` |
+| `paircode` / `pairredeem` / `finlog` | the money's ([finance](finance.md#api)): a code redeems for the member's own key; `snapshot` `kinds: 'fin'` its rows alone | |
 
-An unreadable `since` is `bad_request`; an unknown action too. `build` = the first 12 hex chars of SHA-256 over the
-bundle (`gas/build.ts`; `dev` unbundled), also on line 3 of `Code.js`.
-
-## Auth and limits
-
-- **Keys:** the caller is whichever Script Property `KEY_A` / `KEY_B` matches, in constant time; a key that isn't
-  32–128 hex characters is refused before any read. Keys are cached in `CacheService` for 5 minutes, so a rotated key
-  works up to 5 minutes more.
-- **Rate limit:** 120 requests per key per minute (a CacheService counter; a cache outage lets requests through).
-  Over it: `busy`.
-
-## Locks and server state
-
-Every keyed action runs under the script lock (wait ≤ 10 s, else `busy`), so a snapshot never sees half a request's
-rows. Each locked request reads Script Properties once and writes them at most once, also after a failure:
-`LAST_AT` (the last `at`; the next is max(now, `LAST_AT` + 1 ms)), `ROWS` (each synced tab's last row as the script left
-it) and `REV` ([Revision](#revision)).
-
-**Tail reads:** rows are appended in `at` order, so "rows after X" is a tail, read backwards in doubling chunks (256,
-512, …) until a chunk starts at or before X. `snapshot` with `since`, `ingest`'s comparison (from the day before the
-body's earliest date) and `uploads` read tails; a full `snapshot` and the `event` id dedupe read the whole tab.
-
-## Revision
-
-`since` only finds appended rows, so a cache would miss a row deleted or corrected by hand. `REV` changes when, and
-only when, a synced tab changed outside the app:
-
-- rows added or deleted by hand (or a tab recreated): every read or append compares the tab's last row with `ROWS`;
-- cells edited by hand: the simple trigger `onEdit`;
-- manually: run `resync` from the script editor.
-
-`rev` is opaque (equality only). A `snapshot` whose `rev` or `me` differs from the cache's makes the client drop the
-cache (never the unsent queue) and fetch everything. Locked weeks' earnings are memoised per `rev`.
+<a id="groups"></a>A **group** (the shop's 全部, a room's change) commits all or none (`detail: 'group'`). **Keys:**
+`KEY_A`, `KEY_B`, `KEY_C` (guest `G`), one per person (お金's pairing hands out the same), constant-time; `storeRoute.ts keyGate` refuses keyless calls before the object, but a small (≤ `PAIR_BODY_MAX`) keyless `health` or `pairredeem`.
+**Rate:** `RATE_PER_MINUTE` (120) a key, then `busy`; snapshot pages `PAGES_PER_MINUTE`. <a id="revision"></a>
+**Revision:** `rev`, the epoch (`e1`, …), changes on a restore or `record.ts rev`; a new `rev` or `me` drops the
+client's cache (never the queue).
 
 ## Ingest
-
-`gas/parse.ts`: newline-joined Text lists, one line per day, each optional: `dates` (Shortcuts' date text, English or
-Japanese; only the day is used), `steps` (the iPhone's), `steps_watch` (the Apple Watch's), `exercise_minutes` (→ `exercise_min`), `calories` (→ `move_kcal`),
-`stand_minutes` (→ `stand_min`), `weight` (kg; 0 = none). Other fields are ignored. A list whose length differs from
-`dates` is dropped with a warning; an unreadable line, an activity value above `METRIC_BOUNDS` or a weight
-outside 20–300 kg is skipped. A body with none of the fields is `bad_request` (audited as `error`).
-
-**Steps:** Shortcuts' Find Health Samples sums every source, so the iPhone's and the Watch's steps would count twice
-(Health de-duplicates them; Shortcuts doesn't). The Shortcut sends each device's list, filtered by Source, and a day's
-steps are max(`steps`, `steps_watch`) (Health's merge counts one device at a time, so the max is close to its total;
-a day unreadable in one list takes the other). Without `steps_watch`, `steps` is stored as sent. `steps_watch` is
-validated like the other lists (Text, length = `dates`, ≤ 100,000).
-
-**Latest wins:** Apple Health is the source of truth, so a row is appended whenever a value differs from the last row
-for (person, date, metric), lower or higher (weight with one decimal); the same value is never appended twice. The
-model reads a day's latest row ([design.md](design.md#health-data)); a locked week reads it as of its lock (Wednesday
-04:00), so a later sync never moves locked earnings. The Shortcut posts to the `/exec` URL with `"key"`
-and `"action": "ingest"` (`docs/ops/shortcut-health-sync.md`).
+`relay/src/parse.ts` (header: fields, bounds, steps = max of phone and Watch), a line per day
+([shortcut §1](ops/shortcut-health-sync.md#1-what-the-shortcut-sends)). **Latest wins:** a row is appended when
+(person, date, metric) changes value; a `0` for a past day over a higher value is **held** (`metrics_held`) until
+promoted ([runbook §9](ops/runbook.md#9-the-record)). All-zero activity = no Watch ([decisions](decisions.md#no-watch-days)).
 
 ## Client sync
-
-`lib/sync/` (storage, transport, pairing, queue, cache) and `lib/store/` (the week store, actions, `live.ts`,
-`view.ts`, and the demo backend, loaded only with `?demo`).
-
-### Storage keys
-
-`sync/storage.ts` registers every key: live `island.key`, `island.me`, `island.queue`, `island.acked`; the demo
-`island-demo.*` (it can never touch a live key); per device `island.sound`. If storage fails (full, private mode) the
-data lives in memory for the session and a banner says so once. Pairing as a different person clears the cache, queue
-and acked list. `sync/transport.ts` `post()` never throws (20 s timeout; network failure = `offline`; timeout,
-non-2xx or non-JSON = `unavailable`).
-
-### Snapshot cache
-
-`sync/cache.ts`: `{me, rows, since, rev, rowsAt, skewMs, fetchedAt}` in IndexedDB (database `island`; in memory if
-unavailable). A refresh posts `snapshot` with `since`, merges (`model/snapshot.ts`: deduped by natural key, ordered by
-`at`; an empty poll keeps the same rows object, so nothing re-reduces), records the server clock skew and saves in
-order. Overlapping refreshes share one request; a `fresh` caller waits for one more after any in flight. A reply that
-lands after pairing again is dropped.
+`lib/sync/` and `lib/store/`: `storage.ts` registers every `island.*` key; `transport.ts post()` never throws;
+`cache.ts` keeps rows in IndexedDB segments (`fetchPages` atomic); `model/snapshot.ts` merges by natural key.
 
 ### Compaction
-
-On each merge `model/compact.ts` drops `metrics` rows of locked weeks the model can no longer read: per (person, date,
-metric) it keeps the latest row at the lock and the latest overall; per person the newest row. Weight keeps the newest
-row per day. Views are unchanged; ~90% of rows go.
+`model/compact.ts` drops from the phone's cache what the model no longer reads (`compactKeep.ts`) and removals past
+60 days; the record keeps every Health row.
 
 ### Write queue
+`sync/queue.ts` (header): `island.queue`, sent in order in `events` batches, halved when the relay refuses the whole
+batch. An event failing `PARK_AFTER` times is parked (`queue.poison`, counted on the sync pill, never dropped); held
+events (`holdMs`, undo) wait; `bad_request` / `too_large` drop with a message; `unauthorized` → pairing; others back
+off. `store/view.ts composeModel` shows queued events at once; かいがら is the cached [ledger](#the-ledger) plus unsent rows.
 
-`sync/queue.ts`: events in `island.queue`, sent in order until acked.
-
-- **Holds:** a held event (`holdMs`, the undo window) is skipped, not waited for; `unqueue` takes it back, `holdEvent`
-  moves its time.
-- **Subjects:** a later event on the same spend (its `spend_void`) never overtakes a held one, so the server keeps the
-  on-screen order.
-- **Replies:** acked (`ok` or `duplicate`) → into `island.acked`, then out of the queue; acked events stay in the view
-  until a snapshot holds their id (given up 5 minutes after the ack). `bad_request` / `too_large` → dropped with a
-  message. `unauthorized` → pairing. Other errors keep the event and all after it, with backoff 1 s, 2 s, 4 s … ≤ 5
-  min, ±20%.
-- **Retry now:** the `online` event, a sync tap and the re-read after an ack send backed-off events at once (a
-  background refresh on becoming visible keeps the backoff).
-
-### Optimistic view
-
-`store/view.ts composeModel`: the cached rows plus acked and queued events, each stamped just after the newest server
-row on the server's clock, so read-time rules judge it as the server will. The store recomputes on every change and
-each minute (not while hidden: a missed minute recomputes once on return).
-
+<a id="live-sync"></a>
 ### When it syncs
+Launch, show (≤ every 30 s), a sync tap, `online`, and the relay's `changed` ([Push](#push)): flush, then fetch (a
+`welcome` whose `rec` is cached only flushes). Failed fetches retry (`FAIL_RETRY_MS`); a request caught by a hide is
+resent on return (`AGAIN_ON_RESUME`). One socket per device and tab (4002 replaces it).
 
-On launch (after painting from the cache), when the app becomes visible (≤ every 30 s), on a sync tap, on `online`, and
-1.5 s after an ack (a `fresh` re-read so server timestamps replace optimistic ones). Each refresh flushes the queue,
-then fetches.
+<a id="the-record"></a>
+## The record
+- **Where:** `relay/src/store.ts` (`StoreCore`) in `IslandStore` (`storeObject.ts`), split into `store*.ts`; tables
+  `storeSchema.ts SCHEMA`, `MIGRATIONS` only append.
+- **Rules** (`contract/record.ts`): an event id once, forever; slots (`eventSlot`, …); shop prices
+  `contract/shopCheck.ts`; out-of-order rows `late` (`LATE_MARGIN_MS`).
+- **Admin:** `POST /admin`, signed with a secret derived from `KEY_A:KEY_B` (`sign.ts`, 5-minute window, `restore` /
+  `rev` / `logpurge` once per signature); `PLACES_KEY` signs `PLACES_OPS` only. Ops: [runbook §9](ops/runbook.md#9-the-record).
+- **Health rows** are kept forever (`keepMetrics` refuses any statement that would drop one).
+- <a id="the-ledger"></a><a id="the-wallet"></a>**The stored ledger** (`relay/src/ledger.ts`, `contract/ledger.ts`):
+  rows per person and part (`hp` かいがら + pocket, `w` pieces, `g` games, `z` ずかん; `F|field` plots) with `seq`,
+  stepped by each op in its transaction, never below 0; `ledger_log` 60 days; `ledgercheck` at 03:00. `F|field` is the
+  fold of the `farm` rows (meta `farm|t6h` names the rules), sent when changed or `seq` ≠ the phone's `fseq`, and with
+  every `farm` ack. A refused `farm` says its first op's reason; dropped ops log `farm.refused`.
+- **Snapshot size:** a year of three is ~50–100k rows (3–6 MB): paged.
+- **Restore:** `/api` is `unavailable` until the restart; a new epoch ([runbook §6](ops/runbook.md#6-backups)).
+
+## Live relay
+Presence while the app is open; intents only, never the record. `IslandRoom` (`relay/src/room.ts`) at `/room`;
+`GET /health` → `{ok, v, versions, sha, t, wx, cronAt}`.
+- **Admission:** `ALLOWED_ORIGINS`, subprotocol `island-v1` plus an HMAC ticket (`contract/ticket.ts`); `hello {key,
+  since?, beat?, dev?, …}` → `welcome {me, peer, t, rec?, here, gone?, …}`.
+- **Close codes:** 4001 bad key, 4002 replaced, 4003 no hello, 4004 unknown `v`
+  ([decisions](decisions.md#relay-versions-side-by-side)); the phone's 4000 ping lost, 4010 no welcome.
+- **Protocol:** `contract/live-protocol.ts`; shared-world intents kept for the day, the rest presence; an intent with
+  `c` gets `ack {c, t, ok}` after its write. Heartbeat auto-answered without waking the room (`SILENT_MS`); per-socket
+  token bucket. Client `sync/live.ts`.
+- **Measured:** [perf.md](ops/perf.md) "Measuring". Cost: [budget](ops/observability.md#request-budget).
+
+## The real weather
+`relay/src/weather.ts` ([design](design.md#weather)): Open-Meteo (JMA, `WX_LAT` / `WX_LON`, no key, CC BY 4.0) on the
+:15/:45 cron or a hello; 12 h back, 36 ahead; a bad answer never replaces a good one (`wx-fail`). Phones get `wx` over
+the room (`sync/wx.ts`), never from the record; admin op `wx`. Tests: `relay/test/weather.test.ts`, `e2e/realweather.spec.ts`.
+
+## Saved places
+`relay/src/places.ts`, `contract/places.ts`: the `places` table, the only copy, filled by `places-pull.yml` through admin
+`places_ingest` (Google blocks Cloudflare); categories (`PLACE_CATS`) by rules, then Workers AI each tick. Reads `GET
+/places[?since=<ver>]`, `/places/pics?id=` ([places](places.md#details)), `/places/status`. Operating:
+[runbook](ops/runbook.md#saved-places).
+
+## The guest
+A third player, `KEY_C` (unset = none), who `G` ([decisions](decisions.md#the-guest)). One rule (`contract/guest.ts`):
+no body data out (`rowsFor`: weight, body fat, BMI, lean, `inbody`, からだ goals) or in (`ingest`, `uploads`
+`forbidden`; `guestMayWrite`); none of the shared money at all (`membersOnly`, refused first by the Worker's gate:
+[finance](finance.md#members-only)). Its ベル wallet earns nothing. Members draw its villager as `third`
+(`ui-state/cast.ts`). Tests: `guest.test.ts`, `e2e/guest.spec.ts`.
+
+## Ambient life
+Decided per 10-second Tokyo slot from date, slot and shared world, so every phone agrees without a message
+(`components/island/ambient.ts`: `slotAt`, `slotRand`, `villagerBeats`, `crittersAt`; `ambientClock.ts relayOffset`).
+
+## Shared world
+Every phone shows the same island ([design](design.md#shared-world)): [Ambient life](#ambient-life) plus intents the
+room keeps for the day (`RING_MAX`), folded into a `WorldDay` (`sync/world-day.ts`; first claim wins). A lost race gives
+the catch back (`lostRace`, `tally_back`); record row `island`. Each phone moves its own villager
+(`island/villagerSync.ts`). **Sleep** ([design](design.md#sleep)): offline person, sleeping villager (`GRACE_MS`).
+Test mode: tabs over a BroadcastChannel.
+
+## Push
+A write that added rows makes the room send `changed {what, who, at, rev, …}` to every socket (the guest only what it
+may see); the phone refreshes after `PUSH_GATHER_MS`. Web Push for やること: `relay/src/pusher.ts`, `VAPID_PUBLIC` +
+secret `VAPID_PRIVATE`.
 
 ## Service worker
-
-`app/src/service-worker/` (pure rules in `caches.ts`).
-
-- **Install:** precaches built JS/CSS and static files except fonts, audio, the art manifest and villager art beyond
-  the two defaults. Non-hashed files and the shell are fetched with `cache: 'reload'` (past Pages' 10-minute HTTP
-  cache).
-- **Activate:** keeps the current shell (`island-shell-<version>`), the previous one (an old page loads its lazy chunks
-  from it) and the runtime caches; deletes the rest.
-- **Navigations:** network first; the cached shell offline or after 3 s. A response becomes this version's shell only
-  if it has none, so an old worker never stores a newer build's HTML.
-- **Runtime:** fonts and villager art cache-first on first use; audio (`island-audio-v1`) cache-first with the 3 most
-  recent music files (the hours, event music, K.K.'s songs) kept; Range requests pass through. Other GETs: this version's cache, the previous one, then the
-  network. The Apps Script backend is cross-origin and always live.
+`app/src/service-worker/` (rules, cache bounds: `caches.ts`), registered late (`swLate.ts`). A page takes a deploy only
+at a safe moment (`ui-state/update.ts`): back after 5 min away, before its first touch, nothing in hand; on a `COMPAT`
+break or a lost chunk also as it hides. A worker change must serve the previous build's page. Deploys keep older
+builds' hashed files 3 days (`scripts/deploy-keep.ts`). Navigations serve the cached shell, checked behind
+(`checkShell`; `SHELLS_KEPT`). Cache API: shells, audio, food data, English, offline areas, fonts; IndexedDB
+(`blobCache.ts`): models, art, tiles, photos. A feature chunk gives up on the network after 10 s (`netFallback.ts`).
+What was shown once reads offline (`e2e/offline.spec.ts`); precache `scripts/load-budget.ts PRECACHE`.
 
 ## Tests
-
-`gas/main.test.ts` (a fake of the Apps Script services in `gas/fakes.ts`), `gas/parse.test.ts`, `gas/perf.test.ts`,
-`gas/bundle.test.ts`; queue, cache, sync and store tests; the golden fixtures (`GOLDEN_UPDATE=1` to regenerate) and
-`npm run bench` for the model at year-3 volume.
+`relay/test/` (node:sqlite); the app's queue, cache, sync and store tests; `GOLDEN_UPDATE=1`; `npm run bench`
+([perf.md](ops/perf.md) "Budgets").

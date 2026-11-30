@@ -1,26 +1,51 @@
 <script module lang="ts">
   import type { Period } from '#lib/model/health.ts';
-  /** The period and whose data (null: this phone's person), kept for the session like the panel's tab. */
-  const last: { period: Period; who: 'A' | 'B' | null } = { period: 'month', who: null };
+  import { last } from './healthLast.ts';
 </script>
 
 <script lang="ts">
-  // けんこう (health, design.md "Kenkou"): the island panel's first tab (it opens on it), the Health data over time for
-  // the personal trainer, one person at a time. First whose data (ウェイ / うめ, this phone's person by default;
-  // switching keeps the period and the range), then one period for every chart (1週 / 1か月 / 3か月 / 1年 / すべて) and
-  // a sticky row with ‹ the visible range › and きょう; then a card per metric, steps first (🍎 Steps, 🍐 Move,
-  // 🍑 Exercise, 🍒 Stand), and 体重. A horizontal drag on any chart turns the page; a tap shows a bar's numbers.
-  // Read-only, computed on read from the store's model (model/health.ts); loaded with the tab, not with the island.
+  // けんこう (health, design.md "Kenkou"): the health popup (the HUD's dumbbell), the Health data over time for
+  // the personal trainer, one person at a time. Whose data (ウェイ / うめ, this phone's person by default; switching
+  // keeps the period and the range) is a native dropdown in the title bar, left of 健康 | ごはん (`lead`, bindable: the
+  // popup's NavBar renders it), one pick with ごはん's (whose.svelte.ts): the guest picked there, this shows the last
+  // member picked, its pill dashed and a line under the bar saying so. Then one row: which cards (かつどう / からだ, かつどう
+  // on each opening; switching keeps the period, range and person) and one period for every chart (1週 / 1か月 / 3か月 /
+  // 1年, a dropdown) beside it; then a sticky row with ‹ the visible range › and きょう; then a card per metric in the group's CARDS order: かつどう 🍎 Steps,
+  // 🍐 Move, 🍑 Exercise, 🍒 Stand; からだ 体重のペース (PaceCard: as of today, its period line the period's), 体重, 体脂肪率, BMI, 除脂肪体重,
+  // 筋肉量, 骨格筋量, 基礎代謝量. A horizontal drag on any chart turns the page; a tap shows a bar's numbers.
+  // Each card's goal sits at its upper right (ChartCard, GoalEdit: every chart has one, set in place, its direction
+  // shown); each person sets only their own, another's shown read-only (the guest's phone: every chip, no からだ cards).
+  // The charts are read-only, computed on read from the store's model (model/health.ts); loaded with the popup, not with the island.
   import '#lib/i18n/kenkou.ts'; // the tab's strings, loaded with it
-  import type { LocalDate, PersonId } from '#lib/types.ts';
-  import { canShift, healthSeries, METRICS, PERIODS, rangeFor, shiftAnchor, type Metric } from '#lib/model/health.ts';
+  import { untrack, type Snippet } from 'svelte';
+  import type { PersonId } from '#lib/types.ts';
+  import { CARDS, dotLine, GROUPS, healthSeries, metricSeries, PERIODS, type Group, type Metric } from '#lib/model/health.ts';
+  import { setWeightLine, weightLineOn } from './prefs.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
-  import Avatar from '../characters/Avatar.svelte';
-  import MetricCard from './MetricCard.svelte';
-  import WeightCard from './WeightCard.svelte';
-  import { rangeLabel } from './fmt.ts';
+  import Segmented from '../ui/Segmented.svelte';
+  import RangeNav from './RangeNav.svelte';
+  import RangeLabel from './RangeLabel.svelte';
+  import Pick from './Pick.svelte';
+  import BarCard from './BarCard.svelte';
+  import BodyCard from './BodyCard.svelte';
+  import PaceCard from './PaceCard.svelte';
+  import { paceOf, weightLine } from '#lib/model/pace.ts';
+  import { count } from '#lib/sync/log.ts';
+  import { goalName, saveGoal } from './goals.ts';
+  import { goalStartBackfill } from '#lib/store/actions.ts';
+  import { RangePager } from './pager.svelte.ts';
+  import { isGuest } from '#lib/ui-state/viewer.ts';
+  import { pickWhose, whose } from './whose.svelte.ts';
+
+  /** The switch's emoji (docs/design.md "Icons"): 活動 the sneaker, 体 the teddy bear. */
+  const GROUP_EMOJI = { activity: '👟', body: '🧸' } as const;
+
+  /** `opens`: the sheet's openings (HealthSheet keeps this mounted between them): each one starts again from `last`.
+   *  `focus`: a tree goal's ask (open.svelte.ts askActivity), a new object each time: 活動, that card scrolled to and
+   *  marked a moment. */
+  let { lead = $bindable(null), opens = 0, focus = null }: { lead?: Snippet | null; opens?: number; focus?: { metric: Metric } | null } = $props();
 
   const m = $derived(week.model);
   const view = $derived(week.view);
@@ -31,134 +56,156 @@
   const villagers = $derived({ A: view?.people.A.villager ?? null, B: view?.people.B.villager ?? null } as Record<PersonId, string | null>);
 
   let period = $state<Period>(last.period);
-  let picked = $state<PersonId | null>(last.who);
+  let pickedGroup = $state<Group>(last.group);
+  /** The guest's phone has かつどう only (docs/design.md "The guest": never a からだ figure; its snapshot has none). */
+  const guest = $derived(isGuest(view));
+  const group = $derived<Group>(guest ? 'activity' : pickedGroup);
+  /** The person picked on either tab (this phone's by default); 健康 has no guest data, so with the guest picked it
+   *  shows the last member picked (`away`). */
+  const shared = $derived(whose.who ?? view?.viewer ?? me);
+  const away = $derived(shared === 'G');
   /** Whose data every card shows. */
-  const who = $derived<PersonId>(picked ?? me);
-  /** The last day shown (null: today, following the clock). */
-  let anchor = $state<LocalDate | null>(null);
-  let slide = $state<-1 | 0 | 1>(0);
-  /** The one open callout: a metric's bar or the weight dot. */
-  let sel = $state<{ k: Metric | 'weight'; i: number } | null>(null);
+  const who = $derived<PersonId>(shared === 'G' ? (whose.member ?? me) : shared);
+  const guestName = $derived(view?.guest.villagerName ?? '');
+  const awayNote = $derived(away ? t('health.noGuest', { guest: guestName, name: names[who] }) : '');
 
   const today = $derived(hs?.to ?? '');
-  const range = $derived(hs ? rangeFor(period, anchor ?? today, hs.from) : null);
-  const can = $derived(hs && range ? canShift(range, hs.from, today) : { back: false, on: false });
-  const unitKey = $derived(range?.unit ?? 'day');
+  /** 体's pace and 体重's line: worked out only while 体 shows (model/pace.ts, memoised per State and day). */
+  const body = $derived(m && group === 'body' && !guest);
+  const pace = $derived(body ? paceOf(m!.state, who, m!.now) : null);
+  const wline = $derived(body ? weightLine(m!.state, who, m!.now) : null);
+  // a goal weight from before the pace's start was a record fact: written once (store/actions.ts goalStartBackfill)
+  $effect(() => {
+    if (pace && pace.goal !== null) untrack(() => goalStartBackfill(who));
+  });
+  // the pace card shown, counted once a sheet opening (never its verdict: a health value)
+  let paceTold = -1;
+  $effect(() => {
+    if (pace && opens !== paceTold) (paceTold = opens), count('act:health.pace.shown');
+  });
+  /** 傾向線 on every からだ card (体重's toggle; on this phone). */
+  let trend = $state(weightLineOn());
+  function toggleTrend() {
+    trend = !trend;
+    setWeightLine(trend);
+  }
+  const pager = new RangePager(() => ({ period, today, first: hs?.from ?? today }));
+  const range = $derived(pager.range);
 
   function setPeriod(p: Period) {
-    if (p === period) return;
+    if (p === period || !PERIODS.includes(p)) return;
+    cue('tick');
     period = last.period = p;
-    slide = 0;
-    sel = null;
+    pager.reset();
+  }
+  /** The other cards: the same period, range and person. */
+  function setGroup(g: Group) {
+    if (g === group || guest) return;
+    pickedGroup = last.group = g;
+    pager.sel = null;
   }
   /** Another person: the same period and range, their numbers. */
   function setWho(p: PersonId) {
-    if (p === who) return;
-    picked = last.who = p;
-    sel = null;
+    if ((p === who && !away) || (p !== 'A' && p !== 'B')) return;
+    cue('tick');
+    pickWhose(p);
+    pager.sel = null;
   }
-  /** ‹ / ›, a swipe: one whole period older (−1) or newer (+1). */
-  function go(dir: -1 | 1, swiped = false) {
-    if (!hs || !(dir < 0 ? can.back : can.on)) return;
-    const next = shiftAnchor(period, anchor ?? today, dir, today);
-    anchor = next >= today ? null : next;
-    slide = dir < 0 ? -1 : 1;
-    sel = null;
-    if (swiped) cue('tick');
-  }
-  function jumpToday() {
-    if (anchor === null) return;
-    anchor = null;
-    slide = 1;
-    sel = null;
-  }
-  const swipe = (dir: -1 | 1) => go(dir, true);
-  function pick(k: Metric | 'weight', i: number | null) {
-    sel = i === null ? null : { k, i };
-    if (i !== null) cue('tick');
-  }
+
+  let opened = untrack(() => opens);
+  $effect.pre(() => {
+    if (opens === opened) return;
+    opened = opens;
+    untrack(() => {
+      period = last.period;
+      pickedGroup = last.group;
+      pager.anchor = null;
+      pager.reset();
+    });
+  });
+
+  let root: HTMLElement | undefined = $state();
+  $effect(() => {
+    const f = focus;
+    if (!f) return;
+    untrack(() => {
+      pickedGroup = last.group = 'activity';
+      pager.sel = null;
+    });
+    // after the sheet's own scroll to the top (HealthSheet, a microtask) and this render: the card in view, marked
+    const id = requestAnimationFrame(() => {
+      const card = root?.querySelector<HTMLElement>(`[data-metric="${f.metric}"]`);
+      if (!card) return;
+      card.scrollIntoView({ block: 'center' });
+      card.dataset.asked = '';
+      card.addEventListener('animationend', () => delete card.dataset.asked, { once: true });
+    });
+    return () => cancelAnimationFrame(id);
+  });
+
+  $effect(() => {
+    lead = hs ? whoPill : null;
+  });
+  // (unmounted: HealthSheet's lead let go of, else it holds this component's DOM, the title bar's ‹ and ごはん with it)
+  $effect(() => () => void (lead = null));
+  /** The shown person's goal setter: my own only (the user, 2026-11-24); another's chips read-only (the guest's phone:
+   *  every chip, the members' goals). */
+  const saver = (k: Parameters<typeof saveGoal>[0]) => (who === view?.viewer ? (v: number | null) => saveGoal(k, who, v) : null);
+  /** An activity goal in force today (the editor starts from it). */
+  const nowGoal = (k: Metric) => hs?.people[who].goals[k].at(-1) ?? null;
 </script>
 
-<div class="health">
+{#snippet whoPill()}
+  <!-- whose data, in the title bar (NavBar's lead) -->
+  <Pick kind="who" value={who} options={[me, partner].map((id) => ({ id, label: names[id] }))} label={t('health.who')} onpick={setWho}
+    person={{ p: who, villager: villagers[who] }} compact {away} note={awayNote} />
+{/snippet}
+
+<div class="health" bind:this={root}>
   {#if hs && range}
-    <div class="seg who" role="group" aria-label={t('health.who')}>
-      {#each [me, partner] as p (p)}
-        <button type="button" class="sb pp" aria-pressed={who === p} data-who={p} data-sfx={who === p ? 'none' : 'tick'} onclick={() => setWho(p)}>
-          <Avatar person={p} villager={villagers[p]} size={28} /><span class="nm">{names[p]}</span><i class="sw p{p}" aria-hidden="true"></i>
-        </button>
-      {/each}
-    </div>
-    <div class="seg" role="group" aria-label={t('health.period')}>
-      {#each PERIODS as id (id)}
-        <button type="button" class="sb" aria-pressed={period === id} data-period={id} data-sfx={period === id ? 'none' : 'tick'} onclick={() => setPeriod(id)}>{t(`health.period.${id}`)}</button>
-      {/each}
-    </div>
-
-    <div class="nav">
-      <button type="button" class="nb" data-nav="back" aria-label={t('health.earlier')} aria-disabled={!can.back} data-sfx="tick" onclick={() => go(-1)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" /></svg>
-      </button>
-      <span class="rl" aria-live="polite">
-        <!-- the range wraps after its dash when a long one (2024/10–2026/10) doesn't fit beside the buttons -->
-        <b class="money">{#each rangeLabel(range, today).split('–') as part, i (i)}{#if i}–<wbr />{/if}<span>{part}</span>{/each}</b>
-        <small>{t(`health.unit.${unitKey}`)}</small>
-      </span>
-      <button type="button" class="nb" data-nav="on" aria-label={t('health.later')} aria-disabled={!can.on} data-sfx="tick" onclick={() => go(1)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 L16 12 L9 19" /></svg>
-      </button>
-      <button type="button" class="nb today" data-nav="today" aria-disabled={anchor === null} data-sfx="tick" onclick={jumpToday}>{t('health.today')}</button>
-    </div>
-
-    {#if !hs.any}
-      <section class="card empty"><p>{t('kiroku.empty')}</p></section>
-    {:else}
-      {#each METRICS as k (k)}
-        <MetricCard metric={k} {hs} {range} p={who} {slide} onswipe={swipe}
-          selected={sel?.k === k ? sel.i : null} onselect={(i) => pick(k, i)} />
-      {/each}
-      <WeightCard {hs} {range} p={who} name={names[who]} {slide} onswipe={swipe}
-        selected={sel?.k === 'weight' ? sel.i : null} onselect={(i) => pick('weight', i)} />
-      <p class="note">{t('health.note')}</p>
+    {#if away}<p class="away" role="status" data-health-away>{awayNote}</p>{/if}
+    <!-- one row: which cards, and the period beside them (a native dropdown: iOS's own picker); the guest has no cards to
+         pick, so its period sits at the range row's end, as ごはん's グラフ's (no row left empty) -->
+    {#snippet periodPick()}
+      <Pick kind="period" value={period} options={PERIODS.map((id) => ({ id, label: t(`health.period.${id}`) }))} label={t('health.period')} onpick={setPeriod} compact />
+    {/snippet}
+    {#if !guest}
+      <div class="sel">
+        <Segmented items={GROUPS.map((id) => ({ id, label: t(`health.group.${id}`), emoji: GROUP_EMOJI[id] }))} value={group} label={t('health.group')} attr="group" onpick={setGroup} />
+        {@render periodPick()}
+      </div>
     {/if}
+
+    <RangeNav earlier={t('health.earlier')} later={t('health.later')} today={t('health.today')} canBack={pager.can.back} canOn={pager.can.on} atToday={pager.anchor === null}
+      onback={() => pager.go(-1)} onon={() => pager.go(1)} ontoday={() => pager.jumpToday()} end={guest ? periodEnd : undefined}>
+      <RangeLabel {range} {today} />
+    </RangeNav>
+    {#snippet periodEnd()}<span class="per">{@render periodPick()}</span>{/snippet}
+
+    {#if pace}<PaceCard {pace} p={who} {today} {period} line={wline ?? []} onsave={saver('weight')} />{/if}
+    {#each CARDS[group] as k (k)}
+      {#if k === 'steps' || k === 'move' || k === 'exercise' || k === 'stand'}
+        <BarCard id={k} ds={metricSeries(hs, who, k)} {range} {today} p={who} name={names[who]} title={goalName(k)} empty={!hs.any} now={nowGoal(k)} onsave={saver(k)}
+          selected={pager.selected(k)} onselect={(i) => pager.pick(k, i)} onswipe={pager.swipe} slide={pager.slide} />
+      {:else if !guest}
+        <!-- からだ: never on the guest's phone -->
+        <BodyCard id={k} {hs} {range} p={who} name={names[who]} slide={pager.slide} onswipe={pager.swipe}
+          selected={pager.selected(k)} onselect={(i) => pager.pick(k, i)} onsave={k === 'bmr' ? null : saver(k)}
+          line={dotLine(hs, who, k)} {trend} ontrend={k === 'weight' ? toggleTrend : null}
+          ahead={k === 'weight' && range.to === today && (period === 'month' || period === 'quarter') ? pace?.ahead : null} />
+      {/if}
+    {/each}
   {/if}
 </div>
 
 <style>
-  .health { display: grid; gap: 12px; padding-bottom: 8px; }
-  /* a segmented switch: the panel's tab look, smaller */
-  .seg { display: flex; gap: 6px; }
-  .sb {
-    appearance: none; border: 0; cursor: pointer; flex: 1 1 0; min-width: 0; min-height: var(--hit); padding: 0 4px; border-radius: var(--r-pill);
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
-    font: 700 var(--fs-body)/1 var(--font-ui); color: var(--text); background: var(--ctl); box-shadow: var(--sh-ctl);
-  }
-  .sb[aria-pressed='true'] { background: var(--ctl-sel); color: var(--c-ink); box-shadow: inset 0 0 0 2px var(--c-edge), 0 var(--lip-h) 0 var(--c-edge); }
-  .sb:active { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
-  /* whose data: the avatar pills, a little taller, the person's colour (their bars) under the pressed one's name */
-  .who .sb { position: relative; min-height: 52px; gap: 8px; font-size: var(--fs-talk); }
-  .pp .nm { overflow: hidden; text-overflow: ellipsis; }
-  .pp .sw { position: absolute; left: 50%; bottom: 7px; width: 28px; height: 4px; margin-left: -14px; border-radius: 2px; opacity: 0; }
-  .pp[aria-pressed='true'] .sw { opacity: 1; }
-  .sw.pA { background: var(--person-a); }
-  .sw.pB { background: var(--person-b); }
-  /* the range row stays at the top of the panel while the charts scroll under it */
-  .nav {
-    position: sticky; top: -6px; z-index: 2; display: flex; align-items: center; gap: 8px; min-width: 0;
-    margin: 0 -8px; padding: 6px 8px calc(var(--lip-h) + 6px); background: var(--surface);
-  }
-  .nav::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12px; pointer-events: none; background: linear-gradient(var(--surface), transparent); }
-  .nb {
-    appearance: none; border: 0; cursor: pointer; flex: none; min-width: var(--hit); height: var(--hit); padding: 0 10px; border-radius: var(--r-pill);
-    display: inline-flex; align-items: center; justify-content: center;
-    font: 700 var(--fs-body)/1 var(--font-ui); color: var(--text); background: var(--ctl); box-shadow: var(--sh-ctl);
-  }
-  .nb svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
-  .nb:active:not([aria-disabled='true']) { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
-  .nb[aria-disabled='true'] { background: var(--ctl-off); color: var(--text-soft); box-shadow: none; transform: translateY(4px); cursor: default; }
-  .rl { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 3px; text-align: center; }
-  .rl b { font-size: var(--fs-talk); line-height: 1.1; text-wrap: balance; }
-  .rl b span { white-space: nowrap; }
-  .rl small { font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); white-space: nowrap; }
-  .empty p { margin: 0; font-weight: 700; color: var(--text-soft); }
-  .note { margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); line-height: var(--lh); }
+  .health { display: grid; gap: var(--kk-gap); padding-bottom: 8px; }
+  /* the card a tree's goal asked for: a focus ring that fades (ChartCard's section) */
+  .health :global([data-asked]) { animation: asked 1600ms ease-out both; }
+  @keyframes asked { 0%, 40% { box-shadow: 0 0 0 3px var(--focus); } 100% { box-shadow: 0 0 0 3px transparent; } }
+  .away { margin: 0; font: 600 var(--fs-s)/1.4 var(--font-body); color: var(--text-soft); text-align: center; }
+  /* かつどう · からだ, the period pill beside them at its own width (the guest's: the pill alone, at the right); centred,
+     not stretched: the pills ごはん's きろく · グラフ (Segmented's 36), the dropdown its グラフ's (Pick compact) */
+  .sel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: var(--kk-row); }
+  .per { flex: none; display: flex; }
 </style>

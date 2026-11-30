@@ -1,6 +1,6 @@
 // The live backend says so when the phone can't keep data, once per kind and session.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { configureStorage, type KV } from '#lib/sync/storage.ts';
+import { LIVE, configureStorage, type KV } from '#lib/sync/storage.ts';
 import { configureTransport } from '#lib/sync/transport.ts';
 import { IDBFactory } from 'fake-indexeddb';
 import { cacheWritten, configureCache, type SnapshotCache } from '#lib/sync/cache.ts';
@@ -11,6 +11,8 @@ import { setKey } from '#lib/sync/pairing.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
 import { LiveBackend } from './live.ts';
+import { asRecord } from '#lib/sync/fake-record.ts';
+import type { EventRow } from '#lib/contract/api.ts';
 import type { Host } from './backend.ts';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -26,7 +28,7 @@ class Mem implements KV {
   removeItem(k: string) { this.m.delete(k); }
 }
 
-const host = (): Host => ({ status: 'loading', syncing: false, offline: false, lastSync: null, changed() {} });
+const host = (): Host => ({ status: 'loading', syncing: false, offline: false, lastSync: null, current: false, changed() {} });
 
 // LiveBackend schedules retries and re-reads (setTimeout): fake them, so none fires into a later test.
 const TIMERS = ['setTimeout', 'clearTimeout'] as const;
@@ -55,11 +57,11 @@ describe('LiveBackend storage problems', () => {
     await b.refresh({});
     expect(h.offline || h.status === 'error').toBe(true); // the fake server is busy
     kv.full = true;
-    expect(b.send('highfive', {}, {}).ok).toBe(true);
+    expect(b.send('harvest', { week: '2026-10-26' }, {}).ok).toBe(true);
     expect(queued()).toHaveLength(1);
     expect(toasts.current?.text).toBe(t('state.storageFull'));
     toasts.dismiss();
-    b.send('highfive', {}, {});
+    b.send('harvest', { week: '2026-10-26' }, {});
     expect(toasts.current).toBeNull();
   });
 });
@@ -69,21 +71,18 @@ describe('LiveBackend refused events', () => {
     url: 'https://script.example/exec',
     fetch: (async (_u: unknown, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as { action: string };
-      return new Response(JSON.stringify(body.action === 'event' ? { ok: false, error: 'bad_request' }
-        : { ok: true, me: 'A', now: new Date().toISOString(), rev: 'r1', rows: { metrics: [], events: [] } }));
+      return new Response(JSON.stringify(asRecord((b) => (b.action === 'event' ? { ok: false, error: 'bad_request' }
+        : { ok: true, me: 'A', now: new Date().toISOString(), rev: 'r1', rows: { metrics: [], events: [] } }))(body)));
     }) as typeof fetch
   });
-  it('a refused buy or pref says so; a refused ずかん find (a script not yet redeployed) goes quietly', async () => {
+  it('a refused event leaves the queue and says so', async () => {
     configureStorage({ local: new Mem() });
     setKey('ab'.repeat(32), 'A');
     refusing();
     const b = new LiveBackend(host());
-    b.send('find', { kind: 'fish', id: 'tuna' }, {});
+    b.send('harvest', { week: '2026-10-26' }, {});
     await b.refresh({});
     expect(queued()).toHaveLength(0);
-    expect(toasts.current).toBeNull();
-    b.send('highfive', {}, {});
-    await b.refresh({});
     expect(toasts.current?.text).toBe(t('state.saveFailed'));
   });
 });
@@ -121,11 +120,11 @@ describe('LiveBackend after a long time offline', () => {
       fetch: (async (_u: unknown, init?: RequestInit) => {
         if (!online) throw new TypeError('Load failed');
         const body = JSON.parse(String(init?.body)) as { action: string; id?: string };
-        if (body.action === 'event') sent.push(body.id!);
-        return new Response(JSON.stringify({ ok: true, me: 'A', now: new Date().toISOString(), rev: 'r1', rows: { metrics: [], events: [] } }));
+        const reply = asRecord((b) => (b.action === 'event' ? { ok: true } : { ok: true, me: 'A', now: new Date().toISOString(), rev: 'r1', rows: { metrics: [], events: [] } }), (b) => sent.push(String(b.id)));
+        return new Response(JSON.stringify(reply(body)));
       }) as typeof fetch
     });
-    const ev = enqueue('highfive', {});
+    const ev = enqueue('harvest', { week: '2026-10-26' });
     for (let i = 0; i < 9; i++) {
       await flush(() => queued()[0].nextAt); // each retry fails offline: the backoff grows to minutes
     }
@@ -183,9 +182,9 @@ describe('LiveBackend cold open after an ack (no flash of the old state)', () =>
       url: 'https://script.example/exec',
       fetch: (async (_u: unknown, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body)) as { action: string; id?: string; type?: string; data?: unknown };
-        if (body.action === 'event') {
-          serverEvents.push(['2026-11-18T12:00:05.000Z', 'A', body.id!, body.type!, JSON.stringify(body.data)]);
-          return new Response('{"ok":true}');
+        if (body.action === 'events') {
+          // acked with no row (as a duplicate is): the re-read brings the server's
+          return new Response(JSON.stringify(asRecord((b) => (serverEvents.push(['2026-11-18T12:00:05.000Z', 'A', String(b.id), b.type as EventRow[3], JSON.stringify(b.data)]), { ok: true }))(body)));
         }
         snapshots++;
         if (hang) return new Promise<Response>((ok) => hung.push(() => ok(new Response(JSON.stringify(reply())))));
@@ -241,5 +240,53 @@ describe('LiveBackend cold open after an ack (no flash of the old state)', () =>
     const ev = { id: 'x', ackedAt: NOW - 1000 };
     expect(pendingAcked({ ...cache }, [ev])).toEqual([ev]);
     expect(pendingAcked({ ...cache, fetchedAt: NOW - 1000 + ACKED_MAX_UNSEEN_MS }, [ev])).toEqual([]);
+  });
+});
+
+describe('LiveBackend against the relay’s record', () => {
+  it('an event the record stored is in the cache at once as its row: no re-read after the ack', async () => {
+    configureStorage({ local: new Mem() });
+    setKey('ab'.repeat(32), 'A');
+    const calls: string[] = [];
+    configureTransport({
+      url: 'https://relay.example/api',
+      fetch: (async (_u: unknown, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as { action: string; events?: { id: string }[] };
+        calls.push(body.action);
+        return new Response(JSON.stringify(body.action === 'events'
+          ? { ok: true, results: body.events!.map((e) => ({ id: e.id, ok: true, at: '2026-11-02T01:00:00.000Z' })) }
+          : { ok: true, me: 'A', now: '2026-11-02T00:59:00.000Z', rev: 'e1', rows: { metrics: [], events: [] } }));
+      }) as typeof fetch
+    });
+    const b = new LiveBackend(host());
+    await b.refresh({});
+    b.send('pref', { key: 'moveGoal', value: 450 }, {});
+    await vi.waitFor(() => expect(b.cache()?.rows.events).toHaveLength(1));
+    expect(b.cache()!.rows.events[0]).toEqual(['2026-11-02T01:00:00.000Z', 'A', expect.any(String), 'pref', '{"key":"moveGoal","value":450}']);
+    expect(b.cache()!.since).toBe(null); // unmoved: the next poll still brings what others wrote meanwhile
+    expect(b.events()).toEqual([]); // the acked copy gives way to the row
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toEqual(['snapshot', 'events']);
+  });
+});
+
+describe('LiveBackend held sends', () => {
+  it('replace: the held event’s data in one recompute and one queue write, its undo and hold still its own; false once sent', () => {
+    const kv = new Mem();
+    configureStorage({ local: kv });
+    setKey('ab'.repeat(32), 'A');
+    let changes = 0, writes = 0;
+    const set = kv.setItem.bind(kv);
+    kv.setItem = (k, v) => (k === LIVE.queue && writes++, set(k, v));
+    const b = new LiveBackend({ ...host(), changed: () => void changes++ });
+    const r = b.send('farm', { d: '2026-11-04', ops: [1] }, { holdMs: 2000 });
+    [changes, writes] = [0, 0];
+    expect(r.replace!({ d: '2026-11-04', ops: [1, 2] }, 2000)).toBe(true);
+    expect([changes, writes]).toEqual([1, 1]); // an undo and a send again: 2 and 2
+    expect(queued().map((e) => e.data)).toEqual([{ d: '2026-11-04', ops: [1, 2] }]);
+    expect(r.hold!(null)).toBe(120_000);
+    expect(r.undo!()).toBe(true);
+    expect(queued()).toEqual([]);
+    expect(r.replace!({ d: '2026-11-04', ops: [3] }, 2000)).toBe(false);
   });
 });

@@ -4,15 +4,15 @@
 //     summer Jun 1 – Sep 15, autumn Sep 16 – Dec 10.
 //   foliage (the oaks): cherry blossom only Apr 1–10, green leaves Feb 25 – Oct 15 otherwise,
 //     red-orange fall leaves Oct 16 – Dec 10 (maple week Nov 16–25 is the peak), snow Dec 11 – Feb 24.
-//   time of day: always the clock, never OS dark mode: dawn 05–07, day 07–16, dusk 16–19, night 19–05.
-//     It drives both the scene sky and the chrome (prefers-color-scheme is ignored).
+//   time of day (the scene's sky and light; the chrome has one light theme): dawn 05–07, day 07–16, dusk 16–19,
+//     night 19–05.
 import { jst } from '#lib/time/clock.ts';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
-type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
+export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
 export type Foliage = 'blossom' | 'green' | 'fall' | 'snow';
 
-const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+export const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
 /** Month-day as a sortable number (Apr 3 → 403). */
 const md = (d: Date) => {
@@ -36,11 +36,6 @@ export function foliageFor(d: Date): Foliage {
   return 'green';
 }
 
-/** A forced `?season=` previews that season's signature look. */
-export function defaultFoliage(s: Season): Foliage {
-  return s === 'spring' ? 'blossom' : s === 'summer' ? 'green' : s === 'autumn' ? 'fall' : 'snow';
-}
-
 export function todFor(d: Date): TimeOfDay {
   const h = jst(d).hour;
   if (h >= 19 || h < 5) return 'night';
@@ -49,15 +44,13 @@ export function todFor(d: Date): TimeOfDay {
   return 'day';
 }
 
+/** The preview (ui-state/preview.ts): what to show instead of the clock's (null: the clock's). */
 export interface ThemeInput {
-  /** `?theme=` preview (this load only). */
-  theme?: 'night' | 'day' | null;
-  /** `?season=` preview (this load only). */
+  tod?: TimeOfDay | null;
   season?: Season | null;
+  foliage?: Foliage | null;
 }
 export interface ThemeState {
-  /** Night chrome (= tod is night). */
-  night: boolean;
   season: Season;
   foliage: Foliage;
   /** Scene sky. */
@@ -65,23 +58,8 @@ export interface ThemeState {
 }
 
 export function deriveTheme(d: Date, o: ThemeInput = {}): ThemeState {
-  const clockTod = todFor(d);
-  const tod: TimeOfDay = o.theme === 'night' ? 'night' : o.theme === 'day' ? (clockTod === 'night' ? 'day' : clockTod) : clockTod;
-  const night = tod === 'night';
-  const season = o.season ?? seasonFor(d);
-  const foliage = o.season ? defaultFoliage(o.season) : foliageFor(d);
-  return { night, season, foliage, tod };
-}
-
-/** Read the preview params from a query string (never persisted). */
-export function previewParams(search: string): Pick<ThemeInput, 'theme' | 'season'> {
-  const q = new URLSearchParams(search);
-  const t = q.get('theme');
-  const s = q.get('season') as Season | null;
-  return {
-    theme: t === 'night' || t === 'day' ? t : null,
-    season: s && SEASONS.includes(s) ? s : null
-  };
+  const tod = o.tod ?? todFor(d);
+  return { season: o.season ?? seasonFor(d), foliage: o.foliage ?? foliageFor(d), tod };
 }
 
 /**

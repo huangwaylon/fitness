@@ -1,28 +1,54 @@
 <script lang="ts">
-  // 島 Island: the scene full bleed under a light HUD: today's ベル ribbon at the top with the jar (the shared wallet)
-  // beside it, the pair centred; the ribbon is the focal point and the door to everything else (tap → the island panel slides down: きろく, むらびと, settings, あそびかた).
+  // 島 Island: the scene full bleed under a light HUD, one cluster in the sky's top-right corner (Hud): the dumbbell
+  // (けんこう), the bowl (ごはん) and NH's leaf, the door to everything else (「ベル」 → the island panel slides down on
+  // ごほうび, today's ベル there; ずかん; せってい).
   // The day needs zero taps (the Watch and the Shortcut fill the trees);
-  // ハイタッチ lives with the partner's villager (tap them → their villager card), as talking to a villager does in NH.
+  // ハイタッチ lives with the partner's villager: a tap on them and mine walks over for it (no card).
   // The app asks no daily questions: the band under the scene is しずえ's, and her dialogue box shows only when she has
-  // news (the harvest). Tap the jar → the wallet (ごほうび); a tree → its popup; the partner → their card; my villager → a hop.
+  // news (the harvest). Tap the dumbbell → けんこう (the health popup); a tree → its popup; the partner → a high-five; the say button (bottom right) → the phrase picker.
   import { onDestroy } from 'svelte';
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
-  import IslandScene from '#lib/components/island/IslandScene.svelte';
-  import { emit } from '#lib/components/motion/bus.svelte.ts';
+  import { lazyComponent } from '#lib/ui-state/lazyComponent.svelte.ts';
+  import { emit } from '#lib/ui-state/bus.svelte.ts';
   import Bubble from '#lib/components/ui/Bubble.svelte';
   import Hud from '#lib/components/island/Hud.svelte';
-  import HudJar from '#lib/components/island/HudJar.svelte';
-  import PartnerSheet from '#lib/components/sheets/PartnerSheet.svelte';
+  import HudCoins from '#lib/components/island/HudCoins.svelte';
   import { week } from '#lib/store/week.svelte.ts';
+  import { trips } from '#lib/components/travel/open.svelte.ts';
+  import { weddingSheet } from '#lib/components/wedding/open.svelte.ts';
+  import { todoSheet } from '#lib/components/todo/open.svelte.ts';
+  import { hiking } from '#lib/components/hiking/open.svelte.ts';
+  import { placesSheet } from '#lib/components/places/open.svelte.ts';
+  import { english } from '#lib/english/open.svelte.ts';
+  import { kenkou } from '#lib/components/health/open.svelte.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
-  import { localKV, readJson, SCENE, writeRaw } from '#lib/sync/storage.ts';
-  import { highFive } from '#lib/store/actions.ts';
   import { t, hostLine } from '#lib/i18n/index.ts';
+  import { birthdaysShown } from '#lib/world/birthday.ts';
+  import { scenePreview } from '#lib/ui-state/preview.svelte.ts';
+  import { localDateAt } from '#lib/time/dates.ts';
+  import { minuteNow } from '#lib/time/clock.ts';
+  import type { Who } from '#lib/types.ts';
+  import { plantHint } from '#lib/components/island/farm.ts';
+  import { farmOfState } from '#lib/model/farm.ts';
+  import { freePlots } from '#lib/world/farmPlan.ts';
+  import { layoutPlots } from '#lib/layout/field.ts';
+  import { layout as layoutStore } from '#lib/store/layout.svelte.ts';
+  import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+  import { LIVE_URL, liveRelay, pageVer } from '#lib/sync/live.ts';
+  import { newerPeer } from '#lib/ui-state/peerVer.ts';
 
-  let partnerOpen = $state(false);
+  /** The scene, a chunk of its own (a quarter of the first load's JS): the HUD and the menu paint and answer taps
+   *  without waiting for it to load and mount (index.html preloads it with the page: scripts/headers.ts). */
+  const sceneC = lazyComponent(() => import('#lib/components/island/IslandScene.svelte'));
+  const IslandScene = $derived(sceneC.get(true));
+
   let panelOpen = $state(false);
+  let zukanOpen = $state(false);
+  let settingsOpen = $state(false);
+  /** A full-height sheet is open: the island pauses under it, no coins fly. */
+  const sheetOpen = $derived(panelOpen || kenkou.open || zukanOpen || settingsOpen || trips.open || weddingSheet.open || todoSheet.open || hiking.open || placesSheet.open || english.open);
+  /** しずえ's box's height while it shows: the island's say button (bottom right) stands over it. */
+  let newsH = $state(0);
 
   const view = $derived(week.view);
   const me = $derived(view ? view.people[view.me] : null);
@@ -41,20 +67,44 @@
     timers.clear();
   });
 
-  /** しずえ's news, or null (then she stays away and the island is HUD-light): only the harvest. Before my 受け取る！
+  /** しずえ's first-time farm line (once a phone, FARM_HINT_MS): the first time I hold starts and a plot is empty. */
+  const FARM_HINT_MS = 12_000;
+  let farmHint = $state<'wait' | 'shown' | 'gone'>(readJson(localKV(), DEVICE.farmHint) ? 'gone' : 'wait');
+  const canPlant = $derived.by(() => {
+    const m = week.model;
+    if (farmHint === 'gone' || !m) return false;
+    return !!plantHint(m.state, m.me) && freePlots(layoutPlots(layoutStore.current), farmOfState(m.state)) > 0;
+  });
+  $effect(() => {
+    if (farmHint !== 'wait' || !canPlant || ui.overlay) return;
+    farmHint = 'shown';
+    writeJson(localKV(), DEVICE.farmHint, 1);
+    later(() => (farmHint = 'gone'), FARM_HINT_MS);
+  });
+
+  /** しずえ's news, or null (then she stays away and the island is HUD-light): the harvest, a birthday, the farm's
+   *  first-time line. Before my 受け取る！
    *  「収穫の時間ですよ！」, after it 「あとは うめさんの ばんですよ！」 until they collect theirs. */
   const news = $derived.by((): string | null => {
     const h = view?.harvest;
-    if (!view || !h) return null;
+    if (!view) return null;
+    // one of our birthdays (world/birthday.ts): 「うめさん、おたんじょうび おめでとう！」 (the harvest still comes first)
+    const born = h ? [] : birthdaysShown(localDateAt(minuteNow().getTime()), scenePreview().event);
+    if (born.length) return hostLine('birthday', { name: view.people[born[0]].villagerName });
+    if (!h) return farmHint === 'shown' && canPlant ? hostLine('farm_hint') : null;
     return h.confirmedBy.includes(view.me) ? hostLine('harvest_waiting', { name: view.people[view.partner].villagerName }) : hostLine('harvest_ready');
   });
 
-  // The partner sheet has closed by now, so R4 plays in the scene behind it.
-  function sendHighFive() {
+  /** Whose villager name (the guest's too). */
+  const nameOf = (w: Who) => (!view ? '' : w === 'G' ? view.guest.villagerName : view.people[w].villagerName);
+  /** The banner's face: whose villager (the guest's too). */
+  const faceOf = (w: Who) => w;
+
+  // A tap on another's villager (IslandScene: in place, sent over the relay): the banner, and (the partner) both hop (R4).
+  function sendHighFive(who: Who) {
     if (!view) return;
-    highFive();
-    toasts.show(t('island.highfiveSent', { name: view.people[view.partner].villagerName }), 1800, { person: view.partner, reaction: 'encouraging' });
-    emit('highfive-sent');
+    toasts.show(t('island.highfiveSent', { name: nameOf(who) }), 1800, { person: faceOf(who), reaction: 'encouraging' });
+    if (who === (view.viewer === 'G' ? 'A' : view.partner)) emit('highfive-sent');
   }
 
   // A failed save (the store's toast, by its code, not its wording) → my villager looks sheepish (R17).
@@ -62,44 +112,56 @@
     if (toasts.current?.code === 'save-failed') emit('sync-error');
   });
 
-  // Tell me when my partner sent a high-five today (once per new one, per device), with their villager on the
-  // banner, but not over the harvest: wait until it closes, and not over another banner: one at a time.
+  // My partner's high-five reached this phone (IslandScene: the relay's, live or held while I was away; once each):
+  // the banner with their villager, but not over the harvest: it waits until that closes, and not over another
+  // banner: one at a time.
+  let gotFive = $state<Who | null>(null);
   $effect(() => {
-    const v = week.view;
-    if (!v || v.highFivesToday <= 0 || ui.overlay || toasts.current) return;
-    const k = SCENE.highFivesSeen(v.today);
-    const seen = Number(readJson<number>(localKV(), k) ?? 0);
-    if (v.highFivesToday > seen) {
-      writeRaw(localKV(), k, String(v.highFivesToday));
-      later(() => toasts.show(t('island.highfiveGot', { name: v.people[v.partner].villagerName }), 3200, { person: v.partner, reaction: 'love' }), 700);
-    }
+    const v = week.view, from = gotFive;
+    if (!from || !v || ui.overlay || toasts.current) return;
+    gotFive = null;
+    later(() => toasts.show(t('island.highfiveGot', { name: nameOf(from) }), 3200, { person: faceOf(from), reaction: 'love' }), 700);
+  });
+  // The guest's villager came ashore on my island (its app opened): a banner, NH's 「○○が あそびに きたよ！」
+  function guestArrived(name: string) {
+    if (!ui.overlay) toasts.show(t('guest.arrived', { name }), 2800, { person: 'G', reaction: 'joy' });
+  }
+
+  // Someone here on a newer app than mine (ui-state/peerVer.ts: what they do may show wrong here): a banner, once a
+  // session; the deploy is taken at the next safe moment (ui-state/update.ts). The live app's relay only (the demo's has none).
+  let toldNewer = false;
+  $effect(() => {
+    if (week.demo || !LIVE_URL) return;
+    return liveRelay().onStatus((st) => {
+      const w = toldNewer ? null : newerPeer(pageVer(), st.peers);
+      if (!w || ui.overlay || toasts.current) return;
+      toldNewer = true;
+      toasts.show(t('island.partnerNewer', { name: nameOf(w) }), 4000, { person: faceOf(w), reaction: 'encouraging' });
+    });
   });
 </script>
 
 {#if view && me}
-  <main class="island" class:covered={ui.overlay}>
+  <main class="island" class:covered={ui.overlay} style:--news-lift={news && newsH ? `calc(${newsH}px + var(--gap) + 4px)` : null}>
     <h1 class="sr-only">{t('app.name')}</h1>
-    <!-- DOM order = focus / VoiceOver order = the visual order: the heading, today's ベル, the jar beside it, the scene (trees,
+    <!-- DOM order = focus / VoiceOver order = the visual order: the heading, today's ベル, the health button beside it, the scene (trees,
          villagers), then しずえ's box at the bottom. All are absolutely placed, so the order costs no layout; the stacking
          comes from the --z-* scale (tokens.css). -->
-    <Hud bells={view.wallet.today} bind:panelOpen>
-      {#snippet jar()}
-        <HudJar {view} covered={partnerOpen || panelOpen || ui.overlay} onjar={() => goto(resolve('/jar'))} {later} />
-      {/snippet}
-    </Hud>
+    <Hud today={view.wallet.today} balance={view.wallet.balance} bind:panelOpen bind:zukanOpen bind:settingsOpen {later} />
+    <!-- (covered till the scene is in: the coins fly from its fruit) -->
+    <HudCoins {view} covered={sheetOpen || ui.overlay || !IslandScene} {later} />
     <div class="top">
-      <IslandScene {view} onpartner={() => (partnerOpen = true)} paused={partnerOpen || panelOpen} />
+      {#if IslandScene}<IslandScene {view} onhighfive={sendHighFive} onhighfivegot={(who) => (gotFive = who)} onguest={guestArrived} paused={sheetOpen} />{/if}
     </div>
     <!-- しずえ's box, when she has news, floats over the sea at the bottom, so nothing in the scene moves when she speaks. -->
-    {#if news}<div class="news"><Bubble text={news} host={false} /></div>{/if}
+    {#if news}<div class="news" bind:clientHeight={newsH}><Bubble text={news} host={false} /></div>{/if}
   </main>
-  <PartnerSheet bind:open={partnerOpen} onhighfive={sendHighFive} />
 {/if}
 
 <style>
   /* The island is centred in the visible ocean, from the horizon down to the bottom of the screen (above the home
-     indicator), never under the ribbon: IslandScene centres it between the horizon and --island-bottom, and keeps
-     the horizon under --hud-bottom (the ribbon's lip, tokens.css). */
+     indicator), never under the HUD: IslandScene centres it between the horizon and --island-bottom, and keeps
+     the horizon under --hud-bottom (the HUD row's lip, tokens.css). */
   .island {
     --hud-bottom: calc(var(--hud-top) + var(--hit) + var(--lip-h));
     --island-bottom: var(--safe-bottom);
@@ -108,7 +170,7 @@
   }
   .top { position: absolute; inset: 0; overflow: hidden; }
   /* Under the harvest only the island shows through the tint: no HUD, no dialogue. */
-  .covered :global(.hud), .covered :global(.ribbon-wrap), .covered .news { visibility: hidden; }
+  .covered :global(.ribbon-wrap), .covered .news { visibility: hidden; }
   /* しずえ's box: over the sea at the bottom, the column's width, above the home indicator */
   .news {
     position: absolute; z-index: var(--z-dock); left: calc(var(--side) + var(--safe-left)); right: calc(var(--side) + var(--safe-right));

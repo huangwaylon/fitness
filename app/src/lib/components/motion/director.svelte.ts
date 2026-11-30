@@ -2,15 +2,14 @@
 // components render from (Villager / Host read it; nothing here touches the DOM). Reactions and idle
 // life call `play()`; every motion starts and ends at `transform: none` (the CSS keyframes do that),
 // and a new step on an actor preempts whatever it was doing.
+import { pickOne } from '#lib/random.ts';
 import type { EmoteIcon } from '#lib/art.ts';
-import { HOST_TAP, MOTION_MS, REACTIONS, type ActorId, type FxKind, type Motion, type ReactionId, type Step } from './reactions.ts';
-import { reducedMotion } from '#lib/time/clock.ts';
+import { FX_MS, HOST_TAP, MOTION_MS, REACTIONS, type ActorId, type FxKind, type Motion, type ReactionId, type Step } from './reactions.ts';
 import { cue } from '#lib/sound/cues.ts';
+import { wakeMs } from '#lib/ui-state/cast.ts';
 
 /** Which way an actor looks: as drawn ('home'), toward the middle of the island ('in'), or left / right. */
 export type Facing = 'home' | 'in' | 'l' | 'r';
-/** A tool in my villager's hand (NH: out of the pocket for the job). */
-export type Tool = 'can' | 'shovel' | 'net' | 'rod';
 type Pt = readonly [number, number];
 
 interface ActorState {
@@ -23,12 +22,13 @@ interface ActorState {
   emoteHold: boolean;
   fx: { kind: FxKind; n: number }[];
   face: Facing;
-  /** Where the feet are (stage units): the spot the CSS transition is heading for. */
+  /** Where the feet are heading (world units, x across and y = the world's z, into the island): the current segment's
+   *  end. The scene moves the feet from `from` to here over `walkMs` from `t0` (livePos). */
   x: number;
   y: number;
-  /** The feet's y the depth (z) is taken from: set at a segment's start walking toward the camera, at its end walking
-   *  away, so the villager never pops in front of what it's still behind. */
-  zy: number;
+  /** The current segment's start and when it started (performance.now()). */
+  from: Pt;
+  t0: number;
   /** The current segment's duration (ms; 0 = a snap). */
   walkMs: number;
   /** One walk cycle (two steps), ms. */
@@ -36,10 +36,6 @@ interface ActorState {
   /** Where the villager lives on the island (stage units). */
   home: Pt;
   walking: boolean;
-  tool: Tool | null;
-  toolN: number;
-  /** NH's hold-up: the item's art over the head. */
-  holding: { art: string; n: number } | null;
   asleep: boolean;
   /** しずえ pose override while a beat plays. */
   pose: 'wave' | 'stand' | 'bow' | null;
@@ -49,18 +45,18 @@ interface ActorState {
 }
 
 const blank = (): ActorState => ({
-  motion: null, motionN: 0, emote: null, emoteN: 0, emoteHold: false, fx: [], face: 'home', x: 0, y: 0, zy: 0, walkMs: 0,
-  stepMs: 640, home: [0, 0], walking: false, tool: null, toolN: 0, holding: null, asleep: false, pose: null, present: false,
+  motion: null, motionN: 0, emote: null, emoteN: 0, emoteHold: false, fx: [], face: 'home', x: 0, y: 0, from: [0, 0], t0: 0, walkMs: 0,
+  stepMs: 640, home: [0, 0], walking: false, asleep: false, pose: null, present: false,
   busyUntil: 0
 });
 
-export const actors = $state<Record<ActorId, ActorState>>({ mine: blank(), partner: blank(), host: blank() });
+export const actors = $state<Record<ActorId, ActorState>>({ mine: blank(), partner: blank(), third: blank(), host: blank(), visitor: blank(), kk: blank() });
 
 const EMOTE_MS = 2200;
 let fxN = 0;
 /** Pending timers per actor → an optional "dropped" hook, called when cancel() / resetAll() drops it. */
 type Dropped = (() => void) | undefined;
-const timers: Record<ActorId, Map<ReturnType<typeof setTimeout>, Dropped>> = { mine: new Map(), partner: new Map(), host: new Map() };
+const timers: Record<ActorId, Map<ReturnType<typeof setTimeout>, Dropped>> = { mine: new Map(), partner: new Map(), third: new Map(), host: new Map(), visitor: new Map(), kk: new Map() };
 /** Last time any event reaction ran (idle life waits 3 s after one). */
 export const lastEvent = { at: 0 };
 
@@ -122,12 +118,49 @@ export function cancel(id: ActorId) {
     dropped?.();
   }
   const a = actors[id];
+  // my villager stopped mid-walk: it ends at this segment's end (the partner's phone stops it there too)
+  if (id === 'mine' && a.walking) {
+    const t = clock(), left = a.walkMs ? Math.max(0, a.t0 + a.walkMs - t) : 0;
+    ownMove?.({ id, from: livePos(id, t), pts: left ? [[a.x, a.y]] : [], ms: left, face: a.face });
+  }
+  const rw = remote[id] && a.walking ? remoteWalk[id] : undefined;
   a.motion = null;
   a.walking = false; // a segment under way slides on to its end and stops there
-  a.tool = null;
   a.pose = null;
   a.busyUntil = 0;
   walks[id].clear();
+  // a remote villager's walk is its phone's: a reaction here doesn't stop it (it goes on from where it is by now)
+  if (rw) {
+    const { at, rest, left } = along(rw.from, rw.pts, rw.ms, clock() - rw.t0);
+    if (left) walkTo(id, rest, { ms: left, from: at, face: rw.face, remote: true });
+  }
+}
+
+/** Where a walk along `pts` from `from` taking `ms` has its walker `t` ms after it set off: the point, the rest of the
+ *  way, and how long that takes (0: arrived). Segments share the time by length (as walkTo does). */
+export function along(from: Pt, pts: readonly Pt[], ms: number, t: number): { at: Pt; rest: Pt[]; left: number } {
+  const end = pts.length ? pts[pts.length - 1] : from;
+  if (!pts.length || ms <= 0 || t >= ms) return { at: end, rest: [], left: 0 };
+  const lens: number[] = [];
+  let prev = from;
+  for (const p of pts) {
+    lens.push(Math.hypot(p[0] - prev[0], p[1] - prev[1]));
+    prev = p;
+  }
+  const len = lens.reduce((s, l) => s + l, 0);
+  if (len < 1) return { at: end, rest: [], left: 0 };
+  const t0 = Math.max(0, t);
+  let d = (t0 / ms) * len;
+  prev = from;
+  for (let i = 0; i < pts.length; i++) {
+    if (d <= lens[i]) {
+      const k = lens[i] ? d / lens[i] : 1;
+      return { at: [prev[0] + (pts[i][0] - prev[0]) * k, prev[1] + (pts[i][1] - prev[1]) * k], rest: pts.slice(i), left: ms - t0 };
+    }
+    d -= lens[i];
+    prev = pts[i];
+  }
+  return { at: end, rest: [], left: 0 };
 }
 
 export function busy(id: ActorId): boolean {
@@ -136,7 +169,7 @@ export function busy(id: ActorId): boolean {
 
 export function setMotion(id: ActorId, m: Motion | null, ms = m ? MOTION_MS[m] : 0) {
   const a = actors[id];
-  a.motion = reducedMotion() ? null : m;
+  a.motion = m;
   a.motionN++;
   if (m) {
     const n = a.motionN;
@@ -159,24 +192,33 @@ export function setEmote(id: ActorId, e: EmoteIcon | null, hold = false) {
   }
 }
 
+/** An effect on an actor (≤ 6: the oldest goes), gone after its FX_MS here (+60: as characters/Fx.svelte drew it),
+ *  whoever draws it (the 3D island's actorFx, the DOM's Fx); a zzz stays till its sleeper wakes. Not an actor timer:
+ *  cancel() leaves it to run out. */
 export function addFx(id: ActorId, kind: FxKind) {
-  const a = actors[id];
+  const a = actors[id], n = ++fxN;
   if (a.fx.length >= 6) a.fx.shift();
-  a.fx.push({ kind, n: ++fxN });
+  a.fx.push({ kind, n });
+  if (Number.isFinite(FX_MS[kind])) setTimeout(() => removeFx(id, n), FX_MS[kind] + 60);
 }
 
-export function removeFx(id: ActorId, n: number) {
+function removeFx(id: ActorId, n: number) {
   const a = actors[id];
   const i = a.fx.findIndex((f) => f.n === n);
   if (i >= 0) a.fx.splice(i, 1);
 }
 
+/** Which way R18's glance up at the HUD goes (its idle peek too): the HUD's one cluster, top right (the dumbbell, the
+ *  bowl, the leaf menu). */
+const HUD_SIDE = 'r';
+
 /** Apply one catalogue step to one actor now. */
 export function applyStep(id: ActorId, s: Step) {
   const a = actors[id];
   if (id === 'host' && !a.present) return;
-  // 'jar': the jar sits in the sky HUD beside the ribbon, up to the right: both look that way
-  if (s.face) a.face = s.face === 'home' ? 'home' : s.face === 'other' ? toward(id, actors[id === 'mine' ? 'partner' : 'mine'].x) : s.face === 'jar' ? 'r' : 'in';
+  // 'jar' (by its old name): the HUD control tapped (R18), up in the sky's top-right corner (HUD_SIDE)
+  if (s.face) a.face = s.face === 'home' ? 'home' : s.face === 'other' ? toward(id, actors[id === 'mine' ? 'partner' : 'mine'].x) : s.face === 'jar' ? HUD_SIDE : 'in';
+  // (the third villager's `other` is mine: the one it high-fives on this phone)
   if (s.pose) {
     a.pose = s.pose;
     later(id, EMOTE_MS, () => (actors[id].pose = null));
@@ -188,10 +230,10 @@ export function applyStep(id: ActorId, s: Step) {
 
 // Events play one at a time. A reaction that arrives while another event is still playing
 // waits in a short queue (≤ 3, no duplicates) and starts 400 ms after the current one ends. Direct
-// touch feedback (tapping a villager or the jar, waking a sleeper) never waits.
-const IMMEDIATE = new Set<ReactionId>(['R9', 'R10', 'R14', 'R18']);
+// touch feedback (tapping a villager, the high-five a tap on the partner starts, the jar, waking a sleeper) never waits.
+const IMMEDIATE = new Set<ReactionId>(['R4', 'R9', 'R14', 'R18']);
 const EVENT_GAP_MS = 400;
-const queue: { rid: ReactionId; swap: boolean }[] = [];
+const queue: { rid: ReactionId; as: Cast }[] = [];
 let eventUntil = 0;
 let drainTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -207,6 +249,11 @@ export function holdEvents(ms: number) {
   }
 }
 
+/** No event playing nor queued (the e2e's: the island's opening beats are over; idle life may still wander). */
+export function eventsQuiet(): boolean {
+  return !queue.length && !drainTimer && Date.now() >= eventUntil;
+}
+
 /** Queued events (tests / the gallery). */
 export function queuedEvents(): ReactionId[] {
   return queue.map((q) => q.rid);
@@ -217,28 +264,33 @@ function drainLater() {
   drainTimer = setTimeout(() => {
     drainTimer = null;
     const next = queue.shift();
-    if (next) play(next.rid, next.swap);
+    if (next) play(next.rid, next.as);
     if (queue.length) drainLater();
   }, Math.max(0, eventUntil - Date.now()));
 }
 
+/** Who plays a reaction's `mine` and `partner` parts. */
+export type Cast = { mine: 'mine' | 'partner' | 'third'; partner: 'mine' | 'partner' | 'third' };
+/** As written: mine's part mine, the partner's the partner's. */
+export const AS_WRITTEN: Cast = { mine: 'mine', partner: 'partner' };
+
 /** Play a catalogue reaction, or queue it behind the event that is playing. Preempts idle life
- *  on every actor it touches. `swap` plays the 'mine' part on the partner (e.g. the partner's fruit
- *  ripened). */
-export function react(rid: ReactionId, swap = false) {
+ *  on every actor it touches. `as`: who plays its parts (the partner's fruit ripened: mine's part the partner's,
+ *  the partner's mine; on the guest's phone, B's: the third's). */
+export function react(rid: ReactionId, as: Cast = AS_WRITTEN) {
   if (!IMMEDIATE.has(rid) && Date.now() < eventUntil) {
-    if (queue.length < 3 && !queue.some((q) => q.rid === rid && q.swap === swap)) queue.push({ rid, swap });
+    if (queue.length < 3 && !queue.some((q) => q.rid === rid && q.as.mine === as.mine && q.as.partner === as.partner)) queue.push({ rid, as });
     drainLater();
     return;
   }
-  play(rid, swap);
+  play(rid, as);
 }
 
-function play(rid: ReactionId, swap: boolean) {
+function play(rid: ReactionId, as: Cast) {
   const r = REACTIONS[rid];
   if (!IMMEDIATE.has(rid)) eventUntil = Date.now() + r.ms + EVENT_GAP_MS;
   const who = (a: Step['actor']): ActorId[] =>
-    a === 'both' ? ['mine', 'partner'] : swap && a === 'mine' ? ['partner'] : swap && a === 'partner' ? ['mine'] : [a];
+    a === 'both' ? [as.mine, as.partner] : a === 'mine' || a === 'partner' ? [as[a]] : [a];
   const ids = new Set<ActorId>();
   for (const s of r.steps) for (const id of who(s.actor)) ids.add(id);
   for (const id of ids) {
@@ -273,10 +325,12 @@ export function awayFromHome(id: ActorId): boolean {
   return Math.hypot(a.x - a.home[0], a.y - a.home[1]) > 2;
 }
 
-/** Where an actor lives; puts it there unless it's out walking (the scene calls this as it mounts). */
+/** Where an actor lives; puts it there unless it's out walking (the scene calls this as it mounts and on each of the
+ *  layout's recomputes: the same home does nothing, so no put is told to the room, nor a walk home cut short). */
 export function setHome(id: ActorId, x: number, y: number) {
-  const a = actors[id];
-  const atHome = !awayFromHome(id) || (a.x === 0 && a.y === 0);
+  const a = actors[id], unplaced = a.x === 0 && a.y === 0;
+  if (a.home[0] === x && a.home[1] === y && !unplaced) return;
+  const atHome = unplaced || (!a.walking && !awayFromHome(id));
   a.home = [x, y];
   if (atHome) place(id, x, y);
 }
@@ -290,13 +344,60 @@ export function routeHome(id: ActorId): Pt[] {
   return router?.(id) ?? [actors[id].home];
 }
 
-/** Put an actor at (x, y) at once (no walk): back home after a long absence, frozen under a sheet. */
-export function place(id: ActorId, x: number, y: number) {
+// The shared world's villagers (island/villagerSync.ts, docs/backend.md#shared-world "Villagers"): each person's phone
+// moves their own villager and tells the other phone every walk and put of it (`onOwnMove`); there, while that person
+// has the island open, their villager is the relay's to move (`setRemote`): this phone's own life (a follow, an
+// outing, a put under a sheet) leaves it alone, and only `remote` walks and puts move it.
+/** A walk or a put of an actor (a put: `ms` 0, `pts` empty, `from` where). */
+export interface Move {
+  id: ActorId;
+  from: Pt;
+  pts: readonly Pt[];
+  ms: number;
+  face?: Facing;
+}
+let ownMove: ((m: Move) => void) | null = null;
+/** Every walk and put of my villager (the scene sends them over the relay). */
+export function onOwnMove(fn: typeof ownMove): () => void {
+  ownMove = fn;
+  return () => {
+    if (ownMove === fn) ownMove = null;
+  };
+}
+const remote: Partial<Record<ActorId, boolean>> = {};
+/** A remote actor's walk under way (to go on with after a cancel). */
+const remoteWalk: Partial<Record<ActorId, { from: Pt; pts: readonly Pt[]; ms: number; t0: number; face?: Facing }>> = {};
+/** `id` is moved from elsewhere (the partner's villager while they're here): only `remote` walks and puts move it. */
+export function setRemote(id: ActorId, on: boolean): void {
+  remote[id] = on;
+}
+export const isRemote = (id: ActorId): boolean => !!remote[id];
+/** `id` is on a walk the relay gave it (the partner's own, played here), not one of this phone's. */
+export const remoteWalking = (id: ActorId): boolean => actors[id].walking && !!remoteWalk[id];
+
+/** Put an actor at (x, y) at once (no walk): back home after a long absence, frozen under a sheet. `fromRemote`: the
+ *  relay's put of a remote actor (setRemote); a local one of it does nothing. */
+export function place(id: ActorId, x: number, y: number, fromRemote = false) {
+  if (remote[id] && !fromRemote) return;
   const a = actors[id];
   for (const c of walks[id]) c();
   walks[id].clear();
-  Object.assign(a, { x, y, zy: y, walkMs: 0, walking: false });
+  Object.assign(a, { x, y, from: [x, y], t0: 0, walkMs: 0, walking: false });
+  if (id === 'mine') ownMove?.({ id, from: [x, y], pts: [], ms: 0, face: a.face });
 }
+
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** Where an actor's feet are right now (world units): along the current segment, by the clock. */
+export function livePos(id: ActorId, t = clock()): Pt {
+  const a = actors[id];
+  if (!a.walkMs) return [a.x, a.y];
+  const k = Math.min(1, Math.max(0, (t - a.t0) / a.walkMs));
+  return [a.from[0] + (a.x - a.from[0]) * k, a.from[1] + (a.y - a.from[1]) * k];
+}
+
+/** Still on its way along a segment (the scene keeps placing it). */
+export const inMotion = (id: ActorId, t = clock()): boolean => actors[id].walkMs > 0 && t < actors[id].t0 + actors[id].walkMs;
 
 /** Called at each step of a walk (the scene plays a footstep: grass or sand), at most one per STEP_GAP_MS. */
 let stepHook: ((id: ActorId, x: number, y: number) => void) | null = null;
@@ -308,7 +409,7 @@ export function onStep(fn: (id: ActorId, x: number, y: number) => void): () => v
 }
 export const STEP_GAP_MS = 320;
 /** Walk timers per actor (a new walk drops the last one's; so do cancel() and place()). */
-const walks: Record<ActorId, Set<() => void>> = { mine: new Set(), partner: new Set(), host: new Set() };
+const walks: Record<ActorId, Set<() => void>> = { mine: new Set(), partner: new Set(), third: new Set(), host: new Set(), visitor: new Set(), kk: new Set() };
 
 interface WalkOpts {
   /** Total duration (ms), shared between the segments by length; else from `speed`. */
@@ -321,12 +422,24 @@ interface WalkOpts {
   then?: () => void;
   /** Face this way on arrival. */
   face?: Facing;
+  /** The relay's walk of a remote actor (setRemote): a local one of it does nothing. */
+  remote?: boolean;
 }
 
-/** Walk an actor along `pts` (stage units; design.md "Walking"): one CSS transition of transform per segment (no rAF),
- *  facing the way it goes, the walk bounce, a dust puff and a footstep every other step, depth from the feet's y. A new
- *  walk replaces the last; returns the total ms. */
+/** A segment started (the scene keeps its one rAF running while anyone is on the way). */
+let moved: ((id: ActorId) => void) | null = null;
+export function onMove(fn: typeof moved): () => void {
+  moved = fn;
+  return () => {
+    if (moved === fn) moved = null;
+  };
+}
+
+/** Walk an actor along `pts` (world units; design.md "Walking"): segment by segment (the scene moves the feet each
+ *  frame: livePos), facing the way it goes, the walk bounce, a dust puff and a footstep every other step. A new walk
+ *  replaces the last; returns the total ms. */
 export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): number {
+  if (remote[id] && !o.remote) return 0;
   const a = actors[id];
   for (const c of walks[id]) c();
   walks[id].clear();
@@ -344,6 +457,9 @@ export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): numbe
     return 0;
   }
   const total = o.ms ?? (len / (o.speed ?? 90)) * 1000;
+  if (id === 'mine') ownMove?.({ id, from, pts, ms: total, face: o.face });
+  if (o.remote) remoteWalk[id] = { from, pts, ms: total, t0: clock(), face: o.face };
+  else delete remoteWalk[id];
   const own = (ms: number, fn: () => void) => {
     const c = later(id, ms, () => {
       walks[id].delete(c);
@@ -362,14 +478,15 @@ export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): numbe
     const prev = at;
     const seg = () => {
       if (Math.abs(p[0] - prev[0]) >= 3) a.face = p[0] < prev[0] ? 'l' : 'r';
+      a.from = t === 0 ? livePos(id) : prev;
+      a.t0 = clock();
       a.walkMs = Math.round(ms);
       a.x = p[0];
       a.y = p[1];
-      if (p[1] >= prev[1]) a.zy = p[1];
+      moved?.(id);
     };
     if (t === 0) seg();
     else own(t, seg);
-    if (p[1] < prev[1]) own(t + ms, () => (a.zy = p[1]));
     t += ms;
     at = p;
   });
@@ -388,70 +505,69 @@ export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): numbe
   return total;
 }
 
-/** A tool out for `ms` (my villager's watering can, shovel, net or rod). */
-export function useTool(id: ActorId, tool: Tool | null, ms = 900) {
-  const a = actors[id];
-  a.tool = tool;
-  const n = ++a.toolN;
-  if (tool) later(id, ms, () => actors[id].toolN === n && (actors[id].tool = null));
-}
-
-/** How long a hold-up lasts by default (ms): about a catch plate's first page. */
-export const HOLD_MS = 3200;
-
-/** NH's hold-up: the villager lifts the item over its head (a squash, a rise, held) for `ms`. */
-export function holdUp(id: ActorId, art: string, ms = HOLD_MS) {
-  const a = actors[id];
-  if (a.asleep) return;
-  const n = (a.holding?.n ?? 0) + 1;
-  a.tool = null;
-  a.holding = { art, n };
-  a.busyUntil = Math.max(a.busyUntil, Date.now() + ms);
-  setMotion(id, 'holdup');
-  // not through later(): a reaction may preempt the pose, the item still goes away
-  setTimeout(() => actors[id].holding?.n === n && (actors[id].holding = null), ms);
-}
-
-/** Put the held item away (its plate closed). */
-export function putAway(id: ActorId) {
-  actors[id].holding = null;
-}
-
 /** Turn to face stage x. */
 export function faceToward(id: ActorId, x: number) {
   actors[id].face = toward(id, x);
 }
 
-/** Night naps (R13): asleep = slow breath + a zzz loop (reduced motion: a held zzz mark). */
+/** Sleep (R13): asleep = slow breath + a zzz loop, where it stands (on its way somewhere, woken by a tap: it stops
+ *  there, at the same instant on every phone). */
 export function setAsleep(id: ActorId, asleep: boolean) {
   const a = actors[id];
   if (a.asleep === asleep) return;
+  if (asleep && a.walking) {
+    const [x, y] = livePos(id);
+    cancel(id);
+    place(id, x, y);
+  }
   a.asleep = asleep;
   if (asleep) {
-    // the zzz loop is the sleep sign; under reduced motion a held (static) zzz mark instead
-    if (reducedMotion()) setEmote(id, 'sleepy', true);
-    else {
-      setEmote(id, 'dozing');
-      addFx(id, 'zzz');
-    }
-  } else if (a.emoteHold) {
-    setEmote(id, null);
+    setEmote(id, 'dozing');
+    addFx(id, 'zzz');
+  } else {
+    // (back online: up, its zzz gone)
+    a.fx = a.fx.filter((f) => f.kind !== 'zzz');
+    if (a.emoteHold) setEmote(id, null);
   }
 }
 
-/** Wake a dozing villager for 10 s (R14), then back to sleep. */
-export function wake(id: 'mine' | 'partner') {
+/** How long a woken villager is busy with its start (its surprise), before the island's life has it. */
+export const WAKE_START_MS = 2_400;
+/** Whether a villager sleeps now (islandLife asleepNow: its person's app closed, by the relay's word, the same on
+ *  every phone): a woken villager goes back to sleep after its minute only then. */
+let sleepy: (id: ActorId) => boolean = () => true;
+export function setSleepClock(fn: (id: ActorId) => boolean): void {
+  sleepy = fn;
+}
+/** A villager was woken here (a tap, a high-five): the scene tells the other phone (villagerSync), whose own wake of it
+ *  is `remote`. */
+let woken: ((id: 'mine' | 'partner' | 'third') => void) | null = null;
+export function onWake(fn: typeof woken): () => void {
+  woken = fn;
+  return () => {
+    if (woken === fn) woken = null;
+  };
+}
+
+const wakeEnds: Partial<Record<ActorId, ReturnType<typeof setTimeout>>> = {};
+/** Wake a sleeping villager for its minute (R14, cast.ts wakeMs; `ms`: what's left of a wake on another phone), then back to sleep where
+ *  it ends up, unless its person's app is open by then. */
+export function wake(id: 'mine' | 'partner' | 'third', o: { remote?: boolean; ms?: number } = {}) {
   const a = actors[id];
+  if (!o.remote) woken?.(id);
   cancel(id);
   a.asleep = false;
   a.fx = a.fx.filter((f) => f.kind !== 'zzz');
-  a.busyUntil = Date.now() + 10_000;
+  a.busyUntil = Date.now() + WAKE_START_MS;
   lastEvent.at = Date.now();
   setMotion(id, 'surprise');
   setEmote(id, 'shocked');
   addFx(id, 'sweat');
   cue('emote-surprise');
-  later(id, 10_000, () => setAsleep(id, true));
+  // (a moment past its end on the relay's clock, as every phone's; its own timer: a reaction meanwhile, a high-five,
+  // cancels the actor's, not this)
+  clearTimeout(wakeEnds[id]);
+  wakeEnds[id] = setTimeout(() => setAsleep(id, sleepy(id)), (o.ms ?? wakeMs()) + 50);
 }
 
 /** Reset everything (scene unmount). */
@@ -460,10 +576,11 @@ export function resetAll() {
   if (drainTimer) clearTimeout(drainTimer);
   drainTimer = null;
   eventUntil = 0;
-  for (const id of ['mine', 'partner', 'host'] as const) {
+  for (const id of ['mine', 'partner', 'third', 'host', 'visitor', 'kk'] as const) {
+    clearTimeout(wakeEnds[id]);
     const { present, home } = actors[id];
     cancel(id);
-    Object.assign(actors[id], blank(), { present, home, x: home[0], y: home[1], zy: home[1] });
+    Object.assign(actors[id], blank(), { present, home, x: home[0], y: home[1], from: home });
   }
 }
 
@@ -473,6 +590,6 @@ export function hostTap() {
   cancel('host');
   actors.host.busyUntil = Date.now() + EMOTE_MS;
   setMotion('host', 'hop');
-  setEmote('host', HOST_TAP[Math.floor(Math.random() * HOST_TAP.length)]);
+  setEmote('host', pickOne(HOST_TAP, Math.random));
   cue('host-tap');
 }

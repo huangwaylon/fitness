@@ -1,45 +1,37 @@
 <script lang="ts">
-  // The one back / close button (docs/design.md "Navigation"): a round cream NH game-object button (the
-  // edged tier, 44px), ‹ back always top-left, ✕ close always top-right. `text` adds a visible label to the
-  // back pill (‹ 島へ on a full page). `href` makes it a link (a page's way back).
-  //   <NavButton kind="close" onclick={…} />   <NavButton kind="back" text="島へ" href="/" />
+  // The one title-bar button (docs/design.md "Navigation"): ‹ back (top-left, only on a level), ✕ close (top-right, every
+  // sheet), or a `tool` (⚙ ＋…: the lead slot on a top level, or before ✕). One size app-wide: a 32px disc drawn in
+  // the 44px hit, the kit's control (`--ctl`, `--sh-ctl-s`: cream), the glyph `ui/Icon` at stroke 2.4.
+  // The same disc over a photo or a map (a trip's hero, a trail's map): one look everywhere.
+  // `text`: ‹ grown into a labelled pill, a full page's way back (‹ しまへ in a room).
+  //   <NavButton kind="close" onclick={…} />   <NavButton kind="back" text="しまへ" onclick={…} />
+  //   <NavButton kind="tool" icon="gear" label="設定" sfx="open" onclick={…} />
   import { t } from '#lib/i18n/index.ts';
+  import Icon, { type IconName } from './Icon.svelte';
 
   interface Props {
-    kind: 'back' | 'close';
-    onclick?: () => void;
-    href?: string;
+    kind: 'back' | 'close' | 'tool';
+    onclick: () => void;
     /** A visible label beside ‹ (where it goes). */
     text?: string;
-    /** The accessible name (defaults to もどる / とじる, or `text`). */
+    /** The accessible name (defaults to 戻る / 閉じる, or `text`; a tool's own). */
     label?: string;
-    /** `self`: the handler plays its own cue (the phone's close tune). */
-    sfx?: 'back' | 'self';
+    /** The cue: `back` (‹ ✕), `self` (the handler plays its own), a tool's (`open`, `tick`). */
+    sfx?: 'back' | 'self' | 'open' | 'tick' | 'undo';
+    /** A tool's glyph. */
+    icon?: IconName;
+    /** It opens a sheet (a tool's ⋯: aria-haspopup). */
+    popup?: boolean;
   }
-  let { kind, onclick, href, text, label, sfx = 'back' }: Props = $props();
+  let { kind, onclick, text, label, sfx = kind === 'tool' ? 'tick' : 'back', icon, popup = false, ...rest }: Props & Record<`data-${string}`, unknown> = $props();
   const name = $derived(label ?? text ?? t(kind === 'back' ? 'common.back' : 'common.close'));
+  const glyph = $derived<IconName>(kind === 'tool' ? (icon ?? 'gear') : kind);
 </script>
 
-{#snippet glyph()}
-  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#{kind === 'back' ? 'i-back' : 'i-close'}" /></svg>
-{/snippet}
-
-{#if href}
-  <a class="nav {kind}" class:pill={!!text} {href} aria-label={text ? undefined : name} data-sfx={sfx === 'self' ? 'self' : 'back'}>{@render glyph()}{#if text}<span>{text}</span>{/if}</a>
-{:else}
-  <button type="button" class="nav {kind}" class:pill={!!text} aria-label={text ? undefined : name} data-sfx={sfx === 'self' ? 'self' : 'back'} {onclick}>{@render glyph()}{#if text}<span>{text}</span>{/if}</button>
-{/if}
+<button type="button" class="nav disc {kind}" class:pill={!!text} aria-label={text ? undefined : name} aria-haspopup={popup ? 'dialog' : undefined}
+  data-sfx={sfx} {...rest} {onclick}><Icon name={glyph} size={kind === 'back' ? 20 : 18} stroke={2.4} />{#if text}<span>{text}</span>{/if}</button>
 
 <style>
-  .nav {
-    appearance: none; cursor: pointer; flex: none; width: var(--hit); height: var(--hit); border-radius: 50%; padding: 0; border: 0;
-    display: inline-grid; place-items: center; background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-obj);
-    text-decoration: none; transition: transform var(--dur-base) var(--ease-bounce); -webkit-tap-highlight-color: transparent;
-  }
-  .nav:active { transform: translateY(2px) scale(1.06, .92); box-shadow: var(--sh-obj-press); transition-duration: var(--dur-tap); }
-  .nav:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .nav svg { width: 22px; height: 22px; }
-  .close svg { width: 20px; height: 20px; }
-  /* ‹ + where it goes (a page's way back): the same button, grown into a pill */
-  .pill { width: auto; display: inline-flex; gap: 4px; padding: 0 16px 0 10px; border-radius: var(--r-btn); font: 700 var(--fs-body)/1 var(--font-ui); }
+  /* theme.css .disc: the 32px disc in the 44px hit; ‹ + where it goes (a page's way back) grown into its pill */
+  .pill { gap: 2px; padding: 0 14px 0 8px; font: 700 var(--fs-body)/1 var(--font-ui); }
 </style>

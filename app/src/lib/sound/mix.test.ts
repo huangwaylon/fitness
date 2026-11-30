@@ -1,9 +1,17 @@
 // The mix rules (docs/design.md#mix): the voice limit, pitch jitter, the duck under a jingle, and the cue table.
 import { describe, expect, it } from 'vitest';
-import { MAX_VOICES, VoiceLimiter, duckPlan, jitterRate, semitones } from './mix.ts';
-import { SOUNDS, SOUND_IDS, isSoundId } from './ids.ts';
+import { MAX_VOICES, VoiceLimiter, duckPlan, jitterRate } from './mix.ts';
+import { semitones } from './cues.ts';
+import { RADIO_JINGLES, SOUNDS, SOUND_IDS, isSoundId, type SoundId, type SynthId } from './ids.ts';
 import { CUES, coinStep } from './cues.ts';
 import { REACTIONS } from '../components/motion/reactions.ts';
+
+/** Whose placeholder an id uses: its own, or its `like`'s (followed to the end). */
+const placeholderOf = (id: SoundId): SynthId => {
+  let i = id;
+  for (let n = 0; SOUNDS[i].like && n < 8; n++) i = SOUNDS[i].like!;
+  return i as SynthId;
+};
 
 describe('voice limit', () => {
   it('stops the oldest of an id over its own cap (coin: 3)', () => {
@@ -77,10 +85,26 @@ describe('duck under a jingle', () => {
 });
 
 describe('the catalogue and the cue table', () => {
-  it('every cue names a real sound, and every sound is used by a cue', () => {
+  it('every cue names a real sound, and every sound is used by a cue (the radio jingles by the announcement)', () => {
     for (const c of Object.values(CUES)) expect(isSoundId(c.sound)).toBe(true);
-    const used = new Set<string>(Object.values(CUES).map((c) => c.sound));
+    // the announcement's chime plays the moment's radio jingle (radio.ts); a sound's `like` (its placeholder) is used
+    // with it
+    const used = new Set<string>();
+    for (let id of [...Object.values(CUES).map((c) => c.sound), ...RADIO_JINGLES]) {
+      used.add(id);
+      while (SOUNDS[id].like) used.add((id = SOUNDS[id].like!));
+    }
     expect(SOUND_IDS.filter((id) => !used.has(id))).toEqual([]);
+  });
+  it("a sound without a placeholder of its own borrows a jingle's: the radio's the chime's", () => {
+    expect(placeholderOf('radio-noon-3')).toBe('chime');
+    expect(SOUNDS['radio-noon-3'].like).toBe('chime');
+    expect(placeholderOf('get-fanfare')).toBe('fanfare');
+    expect(placeholderOf('complete-fanfare')).toBe('fanfare');
+    expect(placeholderOf('coin')).toBe('coin');
+    for (const id of SOUND_IDS) expect(SOUNDS[placeholderOf(id)].like).toBeUndefined();
+    // the many once-a-day jingles load on their first play, never all at the unlock
+    for (const id of RADIO_JINGLES) expect(SOUNDS[id]).toMatchObject({ jingle: true, lazy: true });
   });
   it('levels stay gentle: nothing above 0.8, UI ticks under the island actions, jingles on the sfx bus', () => {
     for (const id of SOUND_IDS) expect(SOUNDS[id].gain).toBeLessThanOrEqual(0.8);
@@ -89,11 +113,11 @@ describe('the catalogue and the cue table', () => {
   });
   it('only events and taps sound: the startup beats, naps and the dance are silent', () => {
     for (const rid of ['R2', 'R11', 'R12', 'R13', 'R15', 'R16', 'R19'] as const) expect(REACTIONS[rid].steps.some((s) => s.cue)).toBe(false);
-    for (const rid of ['R9', 'R10', 'R17'] as const) expect(REACTIONS[rid].steps.some((s) => s.cue)).toBe(true);
+    for (const rid of ['R4', 'R9', 'R17'] as const) expect(REACTIONS[rid].steps.some((s) => s.cue)).toBe(true);
   });
   it('island sounds wait while the scene is covered; UI sounds never do', () => {
     for (const c of ['tree-shake', 'fruit-land', 'coin-land', 'bells-arrive', 'emote-joy', 'announce'] as const) expect(CUES[c].world).toBe(true);
-    for (const c of ['phone-open', 'choice-pick', 'buy', 'badge-met', 'harvest-receive', 'back'] as const) expect(CUES[c].world).toBeUndefined();
+    for (const c of ['panel-open', 'choice-pick', 'buy', 'badge-met', 'harvest-receive', 'back'] as const) expect(CUES[c].world).toBeUndefined();
   });
   it('a coin run climbs one pentatonic step per coin across the batch, then holds the top', () => {
     expect([0, 1, 2, 3, 4].map(coinStep)).toEqual([0, 2, 4, 7, 9]);

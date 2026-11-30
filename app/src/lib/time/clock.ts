@@ -1,18 +1,28 @@
-// Scene clock: the device time, or `?date=YYYY-MM-DDTHH:mm` (Tokyo time; testing seasonal events, night naps).
+// Scene clock: the device time, or `?date=YYYY-MM-DDTHH:mm` (Tokyo time; testing seasonal events, the night).
 // The preview lasts for this page load only (kept across in-app navigation, never persisted).
 // Every wall-clock reading (sky, season, naps, the host's greeting, the phone clock) goes through jst(): the model's
 // days and cutoffs are Tokyo's, so the island agrees with them on a phone set to another zone.
 import { localDateAt, parseInstant, ZONE_OFFSET_MS } from './dates.ts';
-import { prefersReducedMotion } from 'svelte/motion';
 import { createSubscriber } from 'svelte/reactivity';
 
 let offset: number | null = null;
+
+/** The e2e's pinned scene clock (`localStorage['e2e.date']`, set by playwright.config.ts for every test; docs/ops/
+ *  testing.md "Hermetic"): a `?date=` for a load that has none, so no test reads the real day, hour or seeded sky. A
+ *  live phone never sets it. */
+function e2eDate(): string | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem('e2e.date');
+  } catch {
+    return null;
+  }
+}
 
 function init(): number {
   if (offset !== null) return offset;
   offset = 0;
   if (typeof location === 'undefined') return offset;
-  const q = new URLSearchParams(location.search).get('date');
+  const q = new URLSearchParams(location.search).get('date') ?? e2eDate();
   if (q) {
     try {
       offset = parseInstant(q) - Date.now();
@@ -26,6 +36,9 @@ function init(): number {
 export function now(): Date {
   return new Date(Date.now() + init());
 }
+
+/** Whether a `?date=` preview moved the scene clock off the device's (the real weather's hours are then another day's). */
+export const clockMoved = (): boolean => init() !== 0;
 
 type Doc = Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>;
 
@@ -61,16 +74,11 @@ export function minuteTimer(update: () => void, doc: Doc | undefined = globalThi
 /** One timer for every clock on screen, while anything reads it. */
 const minuteTick = createSubscriber((update) => minuteTimer(update));
 
-/** The scene clock, reactive: an effect or template that reads it re-runs at each new minute (HUD, しまフォン, the
+/** The scene clock, reactive: an effect or template that reads it re-runs at each new minute (HUD, the panel, the
  *  island's naps, the theme, the store's recompute). */
 export function minuteNow(): Date {
   minuteTick();
   return now();
-}
-
-/** Shared, reactive `prefers-reduced-motion` (follows the setting when the user toggles it). */
-export function reducedMotion(): boolean {
-  return prefersReducedMotion.current;
 }
 
 /** Tokyo wall-clock fields of an instant (month 1–12, weekday 0 = Sunday). */

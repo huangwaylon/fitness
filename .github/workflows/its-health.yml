@@ -1,0 +1,73 @@
+# The ITS booker's alert (its/README.md "Investigating"): its-bot's dispatches (docs/ops/runbook.md §0), the its-bot
+# Worker's GET /health/its (Bearer ITS_HEALTH_TOKEN, a repository secret: no environment here) → one issue labelled
+# `its-alert`, opened or commented when something needs a look, closed when healthy (.github/scripts/ops-issue.sh).
+# The repo is public: the Worker answers codes and counts only, and this prints and posts nothing else (each field
+# below is held to a code or a number). Inert until
+# the secret exists: no token, a notice and a green exit. /health/its not answering turns the run red; twice in a row
+# (this workflow's previous run failed too) it is also the alert: `health_unreachable`.
+name: ITS health
+
+on:
+  schedule:
+    # the backstop: its-bot's :15/:45 cron dispatches this (its/worker/src/dispatch.ts), GitHub drops most of a schedule
+    - cron: '23,53 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: read   # the previous run's conclusion: the second failure in a row is an alert (health_unreachable)
+
+# (its-bot's dispatch, the schedule and a hand's at once: one at a time, so never two issues)
+concurrency:
+  group: its-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    if: github.repository == 'huangwaylon/fitness'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: The booker's health
+        env:
+          ITS_HEALTH_TOKEN: ${{ secrets.ITS_HEALTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$ITS_HEALTH_TOKEN" ]; then echo "::notice::no ITS_HEALTH_TOKEN secret: the ITS alert is off (its/README.md)"; exit 0; fi
+          # The Worker's URL is remote.DEFAULT_URL's (test_remote checks they agree).
+          code=$(curl -sS --max-time 30 -o h.json -w '%{http_code}' -H "Authorization: Bearer $ITS_HEALTH_TOKEN" \
+            https://its-bot.island-fund-relay.workers.dev/health/its) || code=000
+          # codes and numbers only, whatever the body holds: anything else becomes "?"
+          c='if type == "string" and test("^[a-z_]{1,40}$") then . else "?" end'
+          n='if type == "number" then floor else null end'
+          s=$(jq -c "{verdict: (.verdict | $c), reasons: [(.reasons // [])[] | $c], phase: (.phase | if . == null then null else $c end),
+                      lastSeenAgeSec: (.lastSeenAgeSec | $n), unsynced: (.unsynced | $n), unsyncedAgeSec: (.unsyncedAgeSec | $n),
+                      lastPreflightAgeSec: (.lastPreflightAgeSec | $n)}" h.json 2>/dev/null) || s=
+          rm -f h.json
+          case "$code" in [0-9][0-9][0-9]) ;; *) code=000 ;; esac
+          if [ "$code" != 200 ] || [ -z "$s" ]; then
+            echo "::error::/health/its answered $code (its/README.md \"Investigating\")"
+            # One failure turns this run red; the second in a row (the previous run of this workflow failed too) is also
+            # the alert (--twice). No cache: the previous run's conclusion is the memory.
+            unreachable=--twice
+            why=health_unreachable
+            counts="/health/its answered $code"
+          else
+            echo "$s"
+            # verdict late or failing; human_needed, dispatch_failed, mail_failing, settings_stale; unsynced for 30+ min
+            why=$(echo "$s" | jq -r '[
+              (if .verdict == "late" or .verdict == "failing" then "verdict_\(.verdict)" else empty end),
+              (.reasons[] | select(. == "human_needed" or . == "dispatch_failed" or . == "mail_failing" or . == "settings_stale")),
+              (if (.reasons | index("unsynced")) and (.unsyncedAgeSec // 0) > 1800 then "unsynced" else empty end)
+            ] | join(" ")')
+            counts=$(echo "$s" | jq -r '"verdict \(.verdict); reasons \(.reasons | join(" ")); phase \(.phase // "-"); last report \(.lastSeenAgeSec // "-") s ago; unsynced \(.unsynced // 0) (\(.unsyncedAgeSec // "-") s); last preflight \(.lastPreflightAgeSec // "-") s ago"')
+          fi
+          WHY=$why COUNTS=$counts LOOK="its/README.md \"Investigating\" (the app's ボット → 保養所, \`cd its/worker && npm run its:logs -- <run>\`)" \
+            .github/scripts/ops-issue.sh its-alert ITS ${unreachable:+"$unreachable"}
+          [ -z "${unreachable:-}" ] || exit 1

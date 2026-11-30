@@ -1,164 +1,70 @@
 <script lang="ts">
-  import { asset, resolve } from '$app/paths';
-  import { routeOf } from '#lib/ui-state/paths.ts';
+  import { asset } from '$app/paths';
+  import { isBare, isMoney, routeOf } from '#lib/ui-state/paths.ts';
   // Fredoka (numbers): the latin woff2 only (no hebrew / latin-ext subsets, no .woff fallbacks).
-  import '@fontsource/fredoka/latin-600.css';
-  import '@fontsource/fredoka/latin-700.css';
-  // Zen Maru Gothic trimmed to the slices the app uses (scripts/font-subsets.ts).
+  import '#lib/styles/fredoka.css';
+  // Zen Maru Gothic: kana, 常用 and the app's other kanji, a file each a weight (scripts/font-subsets.ts).
   import '#lib/styles/fonts.css';
   import '#lib/styles/tokens.css';
   import '#lib/styles/theme.css';
   import { onMount, type Snippet } from 'svelte';
-  import type { HarvestView } from '#lib/types.ts';
-  import { page, updated } from '$app/state';
+  import { page } from '$app/state';
   import Sprites from '#lib/components/ui/Sprites.svelte';
-  import Bubble from '#lib/components/ui/Bubble.svelte';
-  import Host from '#lib/components/characters/Host.svelte';
   import ToastHost from '#lib/components/ui/ToastHost.svelte';
-  import OfficialArt from '#lib/components/characters/OfficialArt.svelte';
-  import { week } from '#lib/store/week.svelte.ts';
+  import { shot } from '#lib/components/rooms/shot.svelte.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
-  import { startTheme } from '#lib/ui-state/theme.svelte.ts';
   import { startViewport } from '#lib/ui-state/viewport.ts';
-  import { jarTransition } from '#lib/ui-state/jarTransition.ts';
-  import { lazy, safeReload } from '#lib/ui-state/reload.ts';
-  import { startSound } from '#lib/sound/sound.svelte.ts';
-  import { startTaps } from '#lib/sound/taps.ts';
   import { startModality } from '#lib/components/ui/modality.ts';
   import { t } from '#lib/i18n/index.ts';
 
   let { children }: { children: Snippet } = $props();
 
   const route = $derived(routeOf(page.url.pathname));
-  const onPair = $derived(route.startsWith('/pair'));
-  const pageKind = $derived(route.startsWith('/jar') ? 'jar' : 'island');
-
-  let laterFor = $state<string | null>(null);
-  /** The harvest being finished: kept through the end card even after confirming drops it from the view. */
-  let kept = $state<HarvestView | null>(null);
-  const harvest = $derived(kept ?? week.view?.harvest ?? null);
-  const showHarvest = $derived(
-    !onPair && !page.error && !!week.view && !!harvest && (!!kept || (!harvest.confirmedBy.includes(week.view.me) && laterFor !== harvest.weekKey))
-  );
-  // Pages hold their toasts while the harvest is up.
-  ui.provideOverlay(() => showHarvest);
-  /** The overlay is loaded the first time a harvest opens (Sunday evening), not on every route. */
-  const loadHarvest = lazy(() => import('#lib/components/sheets/HarvestOverlay.svelte'));
-  let Harvest = $state<typeof import('#lib/components/sheets/HarvestOverlay.svelte').default | null>(null);
-  // Loaded in script, so the page goes inert only once the overlay can show; a failed load (and no reload) leaves the
-  // island usable and treats it as あとで, instead of an inert page with nothing on it.
+  /** A 共有リンク's page (routes/s) or the LINE menu's ジム (routes/gym): bare, a phone without the app's key (no sync, no
+   *  room, no sound, no log, no service worker), so the app's shell (./AppShell.svelte: the week, the world, the sound,
+   *  the log, the harvest) is never loaded for it: a stranger's first load is the page's own chunks. index.html
+   *  modulepreloads the shell (scripts/headers.ts), so the island's import of it is no wave of its own. */
+  const onShare = $derived(isBare(route));
+  /** お金's own app (routes/money): its own name and icon for Add to Home Screen (its manifest: money/index.html's). */
+  const money = $derived(isMoney(route));
+  let Shell = $state<typeof import('./AppShell.svelte').default | null>(null);
+  let asked = false;
   $effect(() => {
-    if (!showHarvest || Harvest) return;
-    const wk = harvest?.weekKey ?? null;
-    loadHarvest().then((m) => (Harvest = m.default), () => (laterFor = wk));
+    if (onShare || asked) return;
+    asked = true;
+    // a chunk not fetched: a stale build, reloaded once (ui-state/reload.ts, imported only then: it holds the log)
+    void import('./AppShell.svelte').then((m) => (Shell = m.default), (e: unknown) => import('#lib/ui-state/reload.ts').then((r) => {
+      if (r.isChunkError(e)) void r.reloadUnlessLeaving();
+    }));
   });
 
-  // A new deploy (Kit checks _app/version.json when the app comes back to the front): reload into it once nothing
-  // is open, so a resident PWA never keeps running an old build against new chunks.
-  $effect(() => {
-    if (updated.current && !onPair && !showHarvest && !ui.sheets.length) safeReload();
-  });
-
-  // 島 ⇄ ごほうび: a zoom into the jar and back out of it.
-  jarTransition();
-
+  // (no scene theme here: the page is the paper, its theme-color the head's, never the island's sky)
   onMount(() => {
-    const stopTheme = startTheme();
-    week.init();
-    if (!routeOf(location.pathname).startsWith('/pair')) week.refresh();
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && !routeOf(location.pathname).startsWith('/pair')) week.refresh({ background: true });
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    // Any other chunk that fails to load (Vite's preload helper reports it): a stale build, reload once.
-    const onStale = () => safeReload();
-    window.addEventListener('vite:preloadError', onStale);
-    const stopViewport = startViewport();
-    // Sound (all off by default): unlocks on the first tap, muffles the music under a sheet, the panel or the harvest.
-    const stopSound = startSound({ muffled: () => ui.sheets.length > 0 || showHarvest });
-    // every tap's sound (data-sfx) and the "can't" boop (aria-disabled): after startSound, so its unlock runs first
-    const stopTaps = startTaps();
-    // no focus ring after a touch (focus is still restored for keyboard and VoiceOver users)
-    const stopModality = startModality();
-    return () => {
-      stopModality();
-      stopTaps();
-      stopSound();
-      stopViewport();
-      stopTheme();
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('vite:preloadError', onStale);
-    };
+    if (!isBare(routeOf(location.pathname))) return;
+    const stops = [startViewport(), startModality()];
+    return () => stops.forEach((f) => f());
   });
 </script>
 
 <svelte:head>
-  <title>{t('app.name')}</title>
-  <meta name="theme-color" content="#FFF9E3" />
+  <!-- (a bare page names itself: ジム, 共有リンク, お金) -->
+  {#if !onShare}<title>{t('app.name')}</title>{/if}
+  <meta name="theme-color" content={money ? '#f7f5f2' : '#FFF9E3'} />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="しまの貯金箱" />
-  <link rel="apple-touch-icon" href={asset('icons/apple-touch-icon-180.png')} />
+  <meta name="apple-mobile-web-app-title" content={money ? 'お金' : 'しまの貯金箱'} />
+  <link rel="apple-touch-icon" href={asset(money ? 'money/icon-180.png' : 'icons/apple-touch-icon-180.png')} />
 </svelte:head>
 
-<Sprites />
-
-<!-- The harvest is a real modal, so everything behind it is inert. -->
-<div class="page" data-page={onPair ? 'pair' : pageKind} inert={showHarvest && !!Harvest}>
-{#if week.status === 'unconfigured'}
-  <main class="state">
-    <span class="nook"><OfficialArt key="host/tom-nook" alt="" size="var(--nook-h)" eager>
-      {#snippet fallback()}<Host pose="stand" size={96} />{/snippet}
-    </OfficialArt></span>
-    <h1><span lang="ja">{t('state.notSetUp', undefined, 'ja')}</span><small lang="en">{t('state.notSetUp', undefined, 'en')}</small></h1>
-    <a class="btn" href={resolve('/') + '?demo'} data-sveltekit-reload data-sfx="confirm">{t('state.tryDemo', undefined, 'ja')} · {t('state.tryDemo', undefined, 'en')}</a>
-  </main>
-{:else if onPair}
-  {@render children()}
-{:else if !week.view && week.status === 'error'}
-  <main class="state">
-    <span class="nook"><OfficialArt key="host/tom-nook" alt="" size="var(--nook-h)" eager>
-      {#snippet fallback()}<Host pose="stand" size={96} />{/snippet}
-    </OfficialArt></span>
-    <Bubble text={t('state.error')} host={false} name={t('host.nook')} />
-    <button type="button" class="btn" data-sfx="sync" onclick={() => week.refresh()}>{t('state.retry')}</button>
-  </main>
-{:else if !week.view}
-  <main class="state" aria-busy="true">
-    <span class="bob"><Host size={96} animate={false} eager /></span>
-    <p>{t('state.loading')}</p>
-  </main>
-{:else}
-  {@render children()}
+{#if onShare}
+  <Sprites />
+  <div class="page" data-page={route === '/gym' ? 'gym' : money ? 'money' : 'share'}>{@render children()}</div>
+  <!-- Inside the open sheet when there is one (Sheet.svelte): outside a modal dialog it would be inert. -->
+  {#if !ui.sheets.length && !shot.bare}<ToastHost />{/if}
+{:else if Shell}
+  <Shell {children} />
 {/if}
-</div>
-
-{#if showHarvest && week.view && harvest && Harvest}
-  <Harvest view={week.view} {harvest} onlater={() => (laterFor = harvest.weekKey)}
-    onkeep={() => (kept = $state.snapshot(harvest))} ondone={() => (kept = null)} />
-{/if}
-
-<!-- Inside the open sheet when there is one (Sheet.svelte): outside a modal dialog it would be inert. -->
-{#if !showHarvest && !ui.sheets.length}<ToastHost />{/if}
 
 <style>
   .page { min-height: var(--vh-page); background: var(--bg); }
-  /* 島: the island floats in the flat map sea, which runs on under the dialogue box and the action. */
-  .page[data-page='island'] { background: var(--sea-flat); }
-  /* not set up / error: on the tan panel, not the sea (the soft ink line is only 2.1:1 on the sea blue) */
-  .page[data-page='island']:has(> .state:not([aria-busy])) { background: var(--bg); }
-  /* Not set up / error / loading: one figure, one line, one action. */
-  .state {
-    --nook-h: 120px;
-    max-width: 380px; margin: 0 auto;
-    min-height: var(--vh-page); display: grid; place-content: center stretch; justify-items: center; gap: 16px; text-align: center;
-    padding: calc(var(--safe-top) + 24px) calc(var(--side) + 6px) calc(var(--pad-bottom) + 24px);
-  }
-  .state :global(.talk) { width: 100%; }
-  .nook { line-height: 0; }
-  .state h1 { display: grid; gap: 4px; text-wrap: balance; }
-  .state h1 small { font-size: var(--fs-body); color: var(--text-soft); }
-  .state p { margin: 0; font-size: var(--fs-talk); font-weight: 700; color: var(--text-soft); }
-  .bob { display: block; transform-origin: 50% 100%; animation: if-hop 1.1s var(--ease-idle) infinite; }
-  @media (max-height: 700px), (max-width: 359px) { .state { --nook-h: 96px; gap: 12px; } }
 </style>

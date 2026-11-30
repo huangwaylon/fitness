@@ -2,14 +2,13 @@
    The single source of CSS custom properties. Loaded globally from routes/+layout.svelte BEFORE
    styles/theme.css (element styles and the few shared building blocks).
 
-   One system: 15 colours, 5 radii (+ pill for the ribbon / plate / choices), 5 type sizes, weights 500/700,
+   One system: the palette below (one primitive a colour), 6 radii (+ pill), 6 type sizes (+ input), weights 500/700,
    outlines only on tappable things (--sh-ctl), one depth rule (a 4px lip; --sh-float only on floating layers).
-   Time of day re-tints the chrome from <html data-tod> (ui-state/theme.svelte.ts); the phone's dark mode is
-   ignored. Game objects (ribbon, plate, dialogue box, choices) stay cream / yellow at every time of day.
-   Scene tokens (season x time of day) live in the Builder A block at the end, on .if-scene. */
+   One light theme, as NH's menus: the chrome never follows the clock or the phone's dark mode. Only the scene
+   (season x time of day) does: its tokens live in the Builder A block at the end, on .if-scene. */
 
 :root {
-  /* ---------- palette (15) ---------- */
+  /* ---------- palette ---------- */
   --c-ink:#4A3A2C;   --c-ink-soft:#6B5544;              /* text (never black) */
   --c-cream:#FFF9E3; --c-paper:#F5E4BC; --c-lip:#E0C48A; /* surfaces + the lip under them. Paper is
                                                            NH's tan list panel, a step darker than the cards */
@@ -19,54 +18,104 @@
   --c-leaf:#6ED07A;  --c-leaf-lip:#4FB35C; --c-leaf-edge:#2F8A3F; /* the action; -edge = its outline + lip (>= 3:1) */
   --c-leaf-text:#256E33;                                 /* green TEXT on a light fill (4.98:1 on paper,
                                                            ~5.8:1 on a card); -lip is never a text colour */
-  --c-yuzu:#FFD84D;  --c-yuzu-lip:#E6B22E;               /* the focus (ribbon, nameplates) */
-  --c-mint:#7BD7C1;  --c-mint-lip:#63B4B5;               /* NH map mint (tiles, bars track) */
+  --c-coral-text:#AD3F2B;                                /* coral TEXT (a miss, 1い, an invite): 4.7:1 on paper,
+                                                           5.7:1 on cream, 5.8:1 on a card; --c-coral is fills only */
+  --c-yuzu:#FFD84D;  --c-yuzu-lip:#E6B22E;               /* the focus (today's ベル pill, nameplates) */
+  --c-mint:#7BD7C1;                                    /* NH map mint (bars track) */
+  --c-lilac:#CDB4F2;                                     /* the guest's chip (ゲスト) */
   --c-coral:#FF8F7A;                                     /* errors only */
   --person-a:#2F86BD; --person-b:#D2701F;           /* けんこう's charts: ウェイ blue, うめ orange (CVD-safe pair, >= 3:1 on the card) */
+  --bar-floor: .34;                                      /* a chart's bar that met no goal: its fill's opacity (BarChart) */
+  --c-sky:#4F9BE0;                                       /* the info sheets' sky: the airline strip, map water, the "now" marker (fills) */
+  --c-rose:#E88FAE;                                      /* the wedding's rose: the ring, the letter's band and rules, the heart stamp */
+  --c-gold:#F2C14E;  --c-gold-lip:#B8862A;               /* NEW (.tag.new) and the gold medal / trophy fills (fills only) */
+  --c-moss:#6E8B3D;  --c-grape:#7E57C2; --c-slate:#5F7488; /* the menu's tiles only (登山, 英語, ボット): fills under a white
+                                                           line icon (>= 3:1 to it) */
 
-  /* ---------- semantic chrome (re-tinted by time of day below) ---------- */
+  /* ---------- semantic chrome ---------- */
   --bg: var(--c-paper); --surface: var(--c-paper); --lip: var(--c-lip);
   --card: var(--c-card);       /* cards on the page / in sheets (one step lighter than the panel) */
   --text: var(--c-ink); --text-soft: var(--c-ink-soft);
-  --leaf-text: var(--c-leaf-text); /* green text on the themed panel / card (night: a light green, 5.8:1 on navy) */
-  --focus: var(--c-ink);       /* focus ring: ink by day, cream at night (>= 3:1 on every surface) */
+  --leaf-text: var(--c-leaf-text); /* green text on the panel / card */
+  --coral-text: var(--c-coral-text); /* coral text on the panel / card */
+  --focus: var(--c-ink);       /* focus ring (>= 3:1 on every surface) */
   --scrim: rgba(74, 58, 44, .32);
-  --hl: color-mix(in srgb, var(--c-yuzu) 30%, transparent); /* a highlighted strip / pressed row (night: cream, yuzu over navy turns grey) */
+  --hl: color-mix(in srgb, var(--c-yuzu) 30%, transparent); /* a highlighted strip / pressed row */
+  --c-sky-text:#24609A; --sky-text: var(--c-sky-text); /* sky TEXT on the panel / card (5.2:1 on paper) */
+  /* a warn / highlight surface on the card (a bot's 一部不調, 確認が必要, a load error, a tip): yuzu over cream.
+     Stronger: a local yuzu mix over it */
+  --warn-soft: color-mix(in srgb, var(--c-yuzu) 30%, var(--c-card));
+  /* an answer / success card (English Study's reveal, すごろく's answers, a bot's 正常, any ✓ callout): a leaf wash on the
+     card, its edge leaf */
+  --ok-bg: color-mix(in srgb, var(--c-leaf) 22%, var(--c-card)); --ok-edge: color-mix(in srgb, var(--c-leaf) 70%, var(--c-card));
+  --rose-soft: color-mix(in srgb, var(--c-rose) 22%, var(--card)); /* the letter's rules, a rose tint */
+  /* the leaf menu's tiles (HudMenu): one hue each, a white 2px line icon on it (>= 3:1; ベル's gold takes ink); the
+     palette's own, the light ones deepened toward a darker relative (contrast.test.ts holds them) */
+  --tile-todo: var(--c-leaf-edge); --tile-english: var(--c-grape); --tile-bells: var(--c-gold);
+  --tile-travel: color-mix(in srgb, var(--c-sky) 60%, var(--c-sky-text));
+  --tile-places: color-mix(in srgb, var(--c-mint) 35%, color-mix(in srgb, var(--c-sky-text), var(--c-leaf-edge)));
+  --tile-hiking: var(--c-moss);
+  --tile-wedding: color-mix(in srgb, var(--c-rose) 60%, color-mix(in srgb, var(--c-grape), var(--c-coral-text)));
+  --tile-bots: var(--c-slate); --tile-settings: var(--c-edge);
+  --tile-money: #2E8484; /* お金 (a member's ほか): a deep teal under the white purse, never ベル's gold (4.4:1 to white) */
+  --pfc-tint-1: 18%; --pfc-tint-2: 40%; /* きろく's P · F · C tints: their colour's share over the card */
+  --stitch: color-mix(in srgb, var(--edge) 35%, transparent);     /* the 1.5px dashed stitch between dense rows, a ticket's perforation */
   /* --sea-flat (the NH-blue sea under 島's chrome = the scene's open sea through its tint) lives in the
      Builder A block below */
 
   /* ---------- type: 11 axes · 13 small · 15 body · 18 talk/button · 22-26 title/score · 36-44 hero ----------
      --fs-s is the floor for content text (13px); --fs-xs (11px) only for chart axes and table
      headers. No literal 11px / 12px in components. --fs-input: every input / textarea / select (iOS zooms
-     the page on focus below 16px; enforced by lib/inputs.test.ts). */
-  --font-ui: "Zen Maru Gothic", "Fredoka", ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
-  --font-num: "Fredoka", "Zen Maru Gothic", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; /* numbers only */
+     the page on focus below 16px; enforced by lib/inputs.test.ts). --font-zmg: unset but on ジム's page, which puts
+     its own subset of Zen Maru Gothic first (fonts-gym.css: scripts/font-subsets.ts). */
+  --font-ui: var(--font-zmg, "Zen Maru Gothic"), "Fredoka", ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  --font-num: "Fredoka", var(--font-zmg, "Zen Maru Gothic"), ui-rounded, "SF Pro Rounded", system-ui, sans-serif; /* numbers only */
   --fs-xs:.6875rem; --fs-s:.8125rem; --fs-body:.9375rem; --fs-talk:1.125rem;
   --fs-title: clamp(1.375rem, 6.4vw, 1.625rem); --fs-hero: clamp(2.25rem, 11vw, 2.75rem);
   --fs-input: max(16px, 1rem);
+  /* dense body text (13-15px) in the info sheets (りょこう, けっこんしき, トレイル): the system font; titles, labels and
+     numbers stay --font-ui / --font-num */
+  --font-body: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
   --lh:1.45;
 
-  /* ---------- radius: 8 chips · 16 buttons · 24 cards/dialogue · 32 sheets/panel ---------- */
+  /* ---------- radius: 8 chips · 16 buttons · 24 cards/dialogue · 32 sheets/panel · bars are pills ---------- */
   --r-chip:8px; --r-btn:16px; --r-card:24px; --r-sheet:32px; --r-pill:999px;
+  --r-row:14px;     /* dense cards (the info sheets) */
 
   /* ---------- depth: one lip (chrome) + one float (floating layers only) ---------- */
   --lip-h:4px;      /* the one lip depth */
   --sh-lip:0 var(--lip-h) 0 var(--lip);
+  /* the small lip: dense cards and rows (the 4px lip stays for game chrome and CTAs) */
+  --lip-s:2px;
+  --sh-lip-s:0 var(--lip-s) 0 var(--lip);
   --sh-float:0 12px 32px rgba(74, 58, 44, .18);
+  /* a lifted thing's small soft drop under its lip (a picked tile, the letter, a shop line, the board's ✎) */
+  --sh-drop:0 8px 18px rgb(74 58 44 / .16);
+  /* text over a photo: the dark band under it */
+  --scrim-photo:rgb(30 22 16 / .5);
 
   /* ---------- motion ---------- */
   --ease-bounce:cubic-bezier(.34,1.56,.64,1);
   --ease-soft:cubic-bezier(.25,.8,.25,1);
   --ease-squash:cubic-bezier(.3,0,.5,1);
   --ease-idle:cubic-bezier(.45,0,.55,1);
+  --ease-out:cubic-bezier(.2,.8,.2,1);   /* a sheet / level arriving (design.md "Motion"), a bar filling, a fold turning */
   --dur-tap:90ms; --dur-quick:140ms; --dur-base:260ms; --dur-pop:360ms; --dur-emote:2200ms;
+  --dur-sheet:240ms;  /* a sheet up, a level pushed in (with --ease-out) */
 
   /* ---------- platform + layout ---------- */
   --safe-top: env(safe-area-inset-top, 0px);
+  /* The top controls' own edge (the HUD, a sheet's head, a room's buttons): under the safe area, and in the Home Screen
+     app a little further, clear of iOS 27's frosted band under the status bar (WebKit 329103: it runs past the safe
+     area and no page setting turns it off; the user: "it's covering the top level icons a bit") */
+  --ui-top: var(--safe-top);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --pad-bottom: max(var(--safe-bottom), 8px);
+  /* A bottom action row's own room under it (a sheet's footer, the harvest's 受け取る, the shop's bar, the board's): its
+     lip 12px clear of the home indicator */
+  --pad-foot: calc(var(--safe-bottom) + 12px);
   --kb: 0px;          /* on-screen keyboard height (Sheet / pair set it from visualViewport) */
   --col: 480px;
   --side: 18px;       /* page side padding (14 at 320) */
@@ -75,35 +124,32 @@
   /* The one tap-target floor. min-height (and min-width for icon-only controls) on anything
      tappable; a smaller visual can keep its size and grow an ::after hit area to --hit. */
   --hit: 44px;
-  /* The island's ribbon (Hud.svelte): its centre in the middle of the sky, between the safe area and the horizon (27%
-     of the screen, IslandScene's cap, which is the horizon on every phone size), never closer than 16px to the safe
-     area. The island page sets --hud-bottom (its lip) from it; the banners on 島 go under it. */
-  --hud-top: max(calc(var(--safe-top) + 16px), calc((var(--safe-top) + var(--vh-fill) * .27) / 2 - (var(--hit) + var(--lip-h)) / 2));
+  /* The island's HUD row (Hud.svelte: the dumbbell, the meal bowl, the leaf menu): as high as the safe area lets it (under the status bar or the Dynamic Island in
+     the Home Screen app, under Safari's top bar in the browser), all in the sky, well over the horizon (world.ts SKY,
+     21% down). The island page sets --hud-bottom (its lip) from it; the banners on 島 go under it. */
+  --hud-top: calc(var(--ui-top) + 10px);
   /* A list row that holds an edged 44px object (✎, とりけす): 3px clear above it and under its 4px lip */
   --row-obj: calc(var(--hit) + var(--lip-h) + 6px);
 
   /* ---------- stacking: one z scale ----------
-     The page: the scene's stage < the HUD (ribbon, sync chip) < the dock (しずえ's box). Modal <dialog>s
+     The page: the scene's stage < the HUD (the dumbbell, the meal bowl, the leaf menu, the sync chip) < the dock (しずえ's box). Modal <dialog>s
      (sheets, the panel, the harvest) live in the top layer above every z-index; the banner is a popover shown after
      them, so it sits above an open sheet (--z-toast is its fallback without popover support).
-     Inside the stage (its own stacking context): trees < canopy taps < ground fruit < the fruit-row tap < falling leaves
-     < villagers (mine in front) < tree-shake leaves < the time-of-day tint < scenery flourishes
-     < flying coins (HudJar's, in their own layer over the stage) < the "+N" pop < the tree popup. The HUD and dock stay above the whole stage, the popup included. */
+     Inside the stage (its own stacking context; IslandScene .stage restates these over the world's depths): the world
+     < the morning fog < the taps < flying coins (HudCoins', in their own layer over the stage)
+     < the "+N" pop < the tree popup. The HUD and dock stay above the whole stage, the popup included. */
   --z-stage: 1; --z-hud: 7; --z-dock: 9; --z-harvest: 60; --z-toast: 90;
-  --z-tree: 30; --z-canopy: 32; --z-fruit: 33; --z-fruit-row: 34; --z-fall: 50; --z-villager: 51; --z-villager-mine: 52;
-  --z-leaf: 70; --z-tint: 80; --z-taps: 82; --z-coin: 90; --z-coin-gain: 91; --z-gain: 92; --z-popup: 95;
+  --z-fog: 80; --z-taps: 82; --z-coin: 90; --z-coin-gain: 91; --z-popup: 95;
+  --z-door: 2147483000; /* the door's iris (and ?hit's overlay): over everything */
 
   /* ---------- viewport heights ----------
      --vh-fill: 100dvh, for things that fill the visible screen and never scroll themselves (island, panel,
      sheet max-height). --vh-page: 100svh, the min-height of a page the document scrolls (stable while
-     Safari's toolbars collapse). --vh1: 1dvh for clamps. Each falls back to vh before Safari 15.4 (the
-     @supports block below), so a height never resolves to an invalid dvh. Never add --kb to these: iOS
-     does not resize the layout viewport for the keyboard; --kb is only padding / sticky bottom. */
-  --vh-fill: 100vh; --vh-page: 100vh; --vh1: 1vh;
+     Safari's toolbars collapse). --vh1: 1dvh for clamps (set below, with --doc-height). Never add --kb to
+     these: iOS does not resize the layout viewport for the keyboard; --kb is only padding / sticky bottom. */
 
   /* ---------- fluid scale: clamps instead of breakpoint steps ---------- */
   --cta-h: clamp(48px, calc(6.6 * var(--vh1)), 60px);  /* the one action */
-  --jar-h: clamp(84px, calc(16 * var(--vh1)), 160px);  /* ごほうび hero jar */
 
   /* ---------- surfaces + button tiers ----------
      The panel (--bg / --surface: NH's tan) is a step darker than what sits on it (--card: white-cream).
@@ -111,40 +157,26 @@
      the panel (WCAG 1.4.11), like Pocket Camp's outlined cream buttons. Static cards keep the soft --lip only,
      so "has a brown edge" = "you can tap it".
        primary   .btn            leaf fill, ink text, --c-leaf-edge outline + lip
-       secondary --ctl + --sh-ctl white-cream (night: a lighter navy), --edge outline + lip
+       secondary --ctl + --sh-ctl white-cream, --edge outline + lip
        selected  --ctl-sel       NH yellow (yuzu) fill, ink text, keeps the edge
-       disabled  --ctl-off       a sunk tan (night: navy), soft text, no edge, no lip
-     Fixed-cream game objects (sheet close, keypad, back pill) use --sh-obj: always brown, every time of day. */
-  --ctl: var(--c-card); --ctl-sel: var(--c-yuzu); --ctl-off: #EAD7AC; --edge: var(--c-edge);
+       disabled  --ctl-off       a sunk tan, soft text, no edge, no lip
+     Game objects (sheet close, keypad, back pill) use --sh-obj: the brown edge whatever a local --edge says. */
+  --c-sunk:#EAD7AC; --ctl: var(--c-card); --ctl-sel: var(--c-yuzu); --ctl-off: var(--c-sunk); --edge: var(--c-edge);
   --sh-ctl: inset 0 0 0 2px var(--edge), 0 var(--lip-h) 0 var(--edge);
   --sh-ctl-press: inset 0 0 0 2px var(--edge), 0 1px 0 var(--edge);
   --sh-obj: inset 0 0 0 2px var(--c-edge), 0 var(--lip-h) 0 var(--c-edge);
   --sh-obj-press: inset 0 0 0 2px var(--c-edge), 0 1px 0 var(--c-edge);
+  /* a small control (32px chips, ticks, icon buttons in the info sheets): a 1.5px edge, a 2px lip */
+  --sh-ctl-s: inset 0 0 0 1.5px var(--edge), 0 2px 0 var(--edge);
+  --sh-ctl-s-press: inset 0 0 0 1.5px var(--edge), 0 0 0 var(--edge);
   --fill-on-surface: var(--ctl);
 
-  /* ---------- the ground ellipse under villagers / props (the depth rule; also read outside .if-scene) ---------- */
-  --sh-ground: rgba(40, 60, 40, .18);
-
   color-scheme: light;
-}
-
-/* ---------- time of day: dawn and day are cream / ink ---------- */
-:root[data-tod="dusk"] { --bg:#F6DFC0; --surface:#F6DFC0; --lip:#E8B98A; }
-:root[data-tod="night"] {
-  --bg:#3A4886; --surface:#3A4886; --lip:#2E3A72; --card:#4858A0;
-  --ctl:#4858A0; --ctl-off:#34417C; --edge:#B9C3F0;   /* edge 3.8:1 on a control, 5:1 on the panel */
-  --text:#FFF6E0; --text-soft:#D2D9F5; --focus:#FFF6E0; --leaf-text:#9EE6A6;
-  --person-a:#7EC8F0; --person-b:#FFB066;             /* the same pair lightened for the navy card (>= 3:1) */
-  --scrim: rgba(30, 36, 80, .45); --hl: rgba(255, 246, 224, .14);
-  color-scheme: dark;
 }
 
 /* A cold iOS Home Screen launch under-reports dvh/svh by the status bar, leaving a beige band at the bottom:
    ui-state/viewport.ts publishes the screen height as --doc-height in a full-screen standalone window. */
 :root { --vh-fill: var(--doc-height, 100dvh); --vh-page: var(--doc-height, 100svh); --vh1: calc(var(--doc-height, 100dvh) / 100); }
-@supports not (height: 100dvh) {
-  :root { --vh-fill: var(--doc-height, 100vh); --vh-page: var(--doc-height, 100vh); --vh1: calc(var(--doc-height, 100vh) / 100); }
-}
 
 /* ---------- small screens: compact = SE height or < 360 wide; tiny = 320 phones ----------
    (--cta-h is a fluid clamp: no steps here) */
@@ -155,17 +187,12 @@
   :root { --side: 14px; }
 }
 
-/* ---------- reduced motion = static ---------- */
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --dur-tap:0ms; --dur-quick:0ms; --dur-base:120ms; --dur-pop:120ms; --dur-emote:1600ms;
-    --ease-bounce: ease; --ease-squash: ease;
-  }
-}
 
 /* ---------- chrome keyframes (prefix if-; if-pop / if-hop live in the Builder A block) ---------- */
 /* letter reveal: each glyph */
 @keyframes if-letter { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+/* a sheet's level pushed in from the right (the panel's day, 図鑑's kinds, ごはん's levels, りょこう's trip) */
+@keyframes if-lvl { from { opacity: 0; transform: translateX(24%); } to { opacity: 1; transform: none; } }
 
 /* ======================================================================================
    Builder A: scene + fx + keyframes (design.md "Motion").
@@ -176,10 +203,6 @@
 :root {
   --fx-spark:#FFE27A; --fx-heart:#FF7FA8; --fx-note-1:#5BC85A; --fx-note-2:#4DB4F0; --fx-sweat:#8FD3F4; --fx-zzz:#8F9CE6;
   --jar-glass:#DDF2FB; --jar-coin:#F7C548; --jar-coin-rim:#E0A93A; --jar-leaf: var(--c-leaf);
-  --firefly:#F3FF9E; --firefly-glow:#E8F59A;
-  --dur-walk:1600ms; /* = WALK_MS in motion/director.svelte.ts */
-  /* depth: the ground ellipse under anything standing on the ground (villagers, trees, the jar) */
-  --sh-ground: rgba(40, 60, 40, .18);
 }
 /* docs/design.md "Environment", a "Pocket Camp diorama": the scene is painted like the official
    renders. Light from the upper left; every surface = one base + one gentle gradient + one soft lower shade +
@@ -194,56 +217,46 @@
 :root[data-tod="dusk"] { --sea-flat:#3D78A3; }
 :root[data-tod="night"] { --sea-flat:#255CC5; }
 
-/* the horizon and the stage top in px, resolved on the stage against the scene (IslandScene .stage) */
-@property --if-hy { syntax: '<length>'; inherits: true; initial-value: 0px; }
-@property --if-st { syntax: '<length>'; inherits: true; initial-value: 0px; }
-
 .if-scene {
-  /* sea */
-  --sea-haze:#8EDDF5; --sea-mid:#4C9DE8; --sea-open:#3D8FE2; --shallow:#5ED8E8; --foam:#FFFFFF; --glint:#FFFFFF;
   /* sky (day; spring) · sun · moon · clouds */
   --sky-top:#4AA3F6; --sky-mid:#79C9FC; --sky-hz:#C6EEFF;
   --sun-core:#FFFEF2; --sun-ring:#FFE989; --moon:#FFF4C8; --moon-glow:rgba(255,244,200,.35);
   --cloud-top:#FFFFFF; --cloud-mid:#E8F2FC; --cloud-under:#D2E3F5; --cloud-op:1;
   /* ground (spring) */
-  --grass:#7CC95A; --grass-hi:#9BD970; --fleck-hi:#A8E07A; --fleck-lo:#5EAE47; --grass-shade:#3F8F33; --overhang:#5FA847;
-  --cliff-top:#DDA472; --cliff-bottom:#B97A50; --strata:#C88B5D;
-  --sand-hi:#FCE7AE; --sand:#F4D184; --sand-wet:#E2B66E; --sand-shade:#D6AE68;
-  /* contact shadows: on grass / on sand (snow in winter); dusk stretches them to the right */
-  --sh-c:rgba(34,74,28,.32); --sh-sand:rgba(140,98,40,.28); --sh-scale:1;
-  --tod-tint:transparent;
+  --grass:#7CC95A;
   --plate: var(--c-cream); --plate-lip: var(--c-lip); --plate-ink: var(--c-ink);
 }
 .if-scene[data-season="summer"] {
-  --grass:#5DBE4A; --grass-hi:#7CCF5E; --fleck-hi:#8ED96C; --fleck-lo:#46A23A; --grass-shade:#2F7F2A; --overhang:#4CA03E;
+  --grass:#5DBE4A;
   --sky-top:#2F92F0;
 }
 .if-scene[data-season="autumn"] {
-  --grass:#A8C457; --grass-hi:#C2D46E; --fleck-hi:#D9C26A; --fleck-lo:#8AA845; --grass-shade:#6F8A35; --overhang:#90AA48;
+  --grass:#A8C457;
   --sky-hz:#E8F2EE;
 }
 .if-scene[data-season="winter"] {
-  --grass:#F5F8FF; --grass-hi:#FFFFFF; --grass-shade:#B9C8E6; --overhang:#D5E0F2;
-  --sand-hi:#F6F0E2; --sand:#EEE6D4; --sand-wet:#D2C7B0; --sand-shade:#C9BEA6;
-  --sh-c:rgba(80,110,160,.25); --sh-sand:rgba(80,110,160,.25);
+  --grass:#F5F8FF;
   --sky-top:#8EC2EE; --sky-mid:#BFE0F8; --sky-hz:#EEF7FF;
 }
-/* time of day (after the seasons, so it wins the sky): the sky table, warm sun, cloud undersides, the tint */
+/* time of day (after the seasons, so it wins the sky): the sky table, warm sun, cloud undersides */
 .if-scene[data-tod="dawn"] {
   --sky-top:#7FA8E8; --sky-mid:#F6C3B4; --sky-hz:#FFE6CC;
   --sun-core:#FFF3D6; --sun-ring:#FFB36B; --cloud-mid:#FFEEE6; --cloud-under:#FFE0D2;
-  --tod-tint:#FFE6DA;
 }
 .if-scene[data-tod="dusk"] {
   --sky-top:#5B6FC4; --sky-mid:#F59A86; --sky-hz:#FFD39A;
   --sun-core:#FFF3D6; --sun-ring:#FFB36B; --cloud-mid:#FFE4D6; --cloud-under:#FFC9B0;
-  --tod-tint:#FFD7B8; --sh-scale:1.25;
 }
 .if-scene[data-tod="night"] {
   --sky-top:#1F2C66; --sky-mid:#34478F; --sky-hz:#5A6CB4;
   --cloud-top:#C3CBF0; --cloud-mid:#A3AEE2; --cloud-under:#7F8CC8; --cloud-op:.6;
-  --tod-tint:#9AA4DE;
   --plate:#FFF6E0;
+}
+/* A short caption on the island (the wish, K.K.'s song, Gulliver's sleep talk): one cream pill, the plate's colours and
+   lip, one size; each places and animates its own. */
+.if-caption {
+  position: absolute; width: max-content; max-width: calc(100vw - 24px); padding: 5px 12px; border-radius: 999px; white-space: nowrap;
+  background: var(--plate); color: var(--plate-ink); font: 700 13px/1.3 var(--font-ui); box-shadow: 0 2px 0 var(--plate-lip); pointer-events: none;
 }
 /* Pause every scene animation while the tab is hidden (design.md "Particles and events"). */
 .if-scene[data-paused] *, .if-scene[data-paused] *::before, .if-scene[data-paused] *::after { animation-play-state: paused !important; }
@@ -251,13 +264,18 @@
    villagers' idle bob, so the compositor draws no frames for a scene nobody is looking at. One-off motions (a hop,
    an emote) still finish. */
 .if-scene[data-covered] :is(.cloud, .glints, .star, .ff, .body.bob) { animation-play-state: paused !important; }
+/* Under a full-height sheet (the panel, けんこう, ごはん, りょこう…: IslandScene's data-sheet, set once the sheet's open
+   animation is done) nothing of the island is seen: every animation in it holds (a one-off finishes once the sheet
+   closes), so no layer behind the sheet asks the compositor for a frame while it's open; and where the sheet's column
+   covers the screen (a phone), the island isn't drawn at all. */
+.if-scene[data-sheet] *, .if-scene[data-sheet] *::before, .if-scene[data-sheet] *::after { animation-play-state: paused !important; }
+@media (max-width: 480px) { .if-scene[data-sheet] { visibility: hidden; } .if-scene[data-sheet] dialog[open] { visibility: visible; } }
 
 /* Motion primitives (design.md "Motion"): all on `.body` (transform-origin 50% 100%) unless noted; every one starts
    and ends at `transform: none`, so the idle loop resumes without a jump. */
 @keyframes if-bob { 0%,100% { transform: none; } 50% { transform: translateY(-2%) scale(.985,1.015); } }
 @keyframes if-bob-soft { 0%,100% { transform: none; } 50% { transform: translateY(-1.5%); } }
 @keyframes if-breath-slow { 0%,100% { transform: none; } 50% { transform: translateY(1%) rotate(5deg) scale(1.01,.99); } }
-@keyframes if-squish { 0%,100% { transform: none; } 40% { transform: scale(1.08,.9); } }
 @keyframes if-hop {
   0%,100% { transform: none; } 15% { transform: scale(1.1,.9); } 40% { transform: translateY(-16%) scale(.92,1.08); }
   65% { transform: translateY(0) scale(1.08,.92); } 82% { transform: scale(.97,1.03); }
@@ -266,75 +284,16 @@
   0%,100% { transform: none; } 15% { transform: scale(1.06,.94); } 40% { transform: translateY(-8%) scale(.96,1.04); }
   65% { transform: translateY(0) scale(1.04,.96); }
 }
-@keyframes if-hop2 {
-  0%,100% { transform: none; } 8% { transform: scale(1.1,.9); } 25% { transform: translateY(-16%) scale(.92,1.08); }
-  45% { transform: scale(1.08,.92); } 65% { transform: translateY(-10%) scale(.95,1.05); } 85% { transform: scale(1.05,.95); }
-}
 @keyframes if-wiggle {
   0%,100% { transform: none; } 16.6% { transform: rotate(-7deg); } 33.3% { transform: rotate(7deg); }
   50% { transform: rotate(-5deg); } 66.6% { transform: rotate(5deg); } 83.3% { transform: rotate(-2deg); }
-}
-/* on .face (origin at the feet): look around = lean and tilt toward the middle, then the other way, and
-   back (no paper-doll mirror flip). --in = +1 when the middle of the island is to the right. */
-@keyframes if-turn {
-  0%,100% { transform: scaleX(var(--facing,1)); }
-  14%,42% { transform: scaleX(var(--facing,1)) translateX(calc(var(--in,1) * 4%)) rotate(calc(var(--in,1) * 6deg)); }
-  58%,84% { transform: scaleX(var(--facing,1)) translateX(calc(var(--in,1) * -3%)) rotate(calc(var(--in,1) * -5deg)); }
-}
-@keyframes if-turn-dip {
-  0%,6%,18%,86%,98%,100% { transform: none; } 12%,92% { transform: scale(1.04,.96); }
-}
-@keyframes if-nod {
-  0%,50%,100% { transform: none; } 25% { transform: translateY(3%) scaleY(.97); } 75% { transform: translateY(2%) scaleY(.97); }
-}
-@keyframes if-laugh {
-  0%,100% { transform: none; } 16% { transform: translateY(-4%); } 33% { transform: scale(1.02,.98); }
-  50% { transform: translateY(-4%); } 66% { transform: scale(1.02,.98); } 83% { transform: translateY(-3%); }
 }
 @keyframes if-surprise {
   0%,100% { transform: none; } 18% { transform: scale(1.12,.88); } 45% { transform: translateY(-10%) scale(.94,1.08); }
   72% { transform: translateY(0) scale(1.04,.96); }
 }
-@keyframes if-shy { 0%,100% { transform: none; } 25%,75% { transform: rotate(-6deg) scale(.97); } }
-@keyframes if-stretch { 0%,100% { transform: none; } 30%,70% { transform: scale(.95,1.09); } 85% { transform: scale(1.04,.96); } }
 @keyframes if-proud { 0%,100% { transform: none; } 30%,75% { transform: translateY(-2%) scale(1.05,.97); } }
-@keyframes if-dance {
-  0%,100% { transform: none; }
-  12.5%,62.5% { transform: translate(-4%,-5%) rotate(-8deg); }
-  25%,75% { transform: translate(-4%,0) rotate(-8deg) scale(1.04,.96); }
-  37.5%,87.5% { transform: translate(4%,-5%) rotate(8deg); }
-  50% { transform: translate(4%,0) rotate(8deg) scale(1.04,.96); }
-}
-/* a walk: two steps a cycle, a bob with a ±2° rock and a small squash at each footfall (0% and 50%) */
-@keyframes if-walkbounce {
-  0%,100% { transform: scale(1.03,.97); } 25% { transform: translateY(-4%) rotate(2deg); }
-  50% { transform: scale(1.03,.97); } 75% { transform: translateY(-4%) rotate(-2deg); }
-}
-/* NH's hold-up (a catch, a find): a squash, a rise onto the toes as the item goes up, held, settle */
-@keyframes if-holdup {
-  0%,100% { transform: none; } 14% { transform: scale(1.1,.88); } 34% { transform: translateY(-5%) scale(.95,1.07); }
-  48%,88% { transform: translateY(-1.5%) scale(.98,1.03); }
-}
-/* trees: origin at the trunk base */
-/* NH's tree shake: ±4°, three swings, 500ms */
-@keyframes if-shake {
-  0%,100% { transform: none; } 16% { transform: rotate(4deg); } 33% { transform: rotate(-4deg); }
-  50% { transform: rotate(3deg); } 67% { transform: rotate(-3deg); } 84% { transform: rotate(1.5deg); }
-}
 /* a front-facing bow (there is no official bow render): the figure dips and squashes from the feet, holds, rises */
-/* group stretching (NH's ラジオ体操), 2 s each, the same beat for everyone: Posture Warm-Up (knees bend, then up on
-   the toes, arms high: tall and thin, twice), Side Bends (lean left, hold, right, hold), Jump (three hops and a
-   landing) */
-@keyframes if-warmup {
-  0%,50%,100% { transform: none; } 10%,60% { transform: scale(1.06,.92); } 25%,35%,75%,85% { transform: translateY(-3%) scale(.94,1.1); }
-}
-@keyframes if-sidebend {
-  0%,50%,100% { transform: none; } 15%,35% { transform: rotate(-11deg) scale(.98,1.02); } 65%,85% { transform: rotate(11deg) scale(.98,1.02); }
-}
-@keyframes if-leap {
-  0%,100% { transform: none; } 6%,30%,54% { transform: scale(1.08,.92); } 18%,42%,66% { transform: translateY(-12%) scale(.94,1.06); }
-  78% { transform: translateY(-16%) scale(.92,1.08); } 90% { transform: scale(1.1,.9); }
-}
 @keyframes if-bow { 0%,100% { transform: none; } 30%,62% { transform: translateY(1.5%) scale(1.03,.91); } }
 @keyframes if-talk { 0%,100% { transform: none; } 50% { transform: translateY(-1.5%); } }
 @keyframes if-headshake {
@@ -346,13 +305,8 @@
   0% { transform: scale(0); opacity: 0; } 10% { transform: scale(1.15); opacity: 1; } 16.4% { transform: none; }
   90.9% { transform: none; opacity: 1; } 100% { transform: scale(.8); opacity: 0; }
 }
-@keyframes if-fade-hold { 0% { opacity: 0; } 5.5%, 94.5% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes if-twinkle { 0%,100% { transform: scale(.2); opacity: 0; } 50% { transform: none; opacity: 1; } }
 
-/* Jar ⇄ ごほうび shared element: the HUD's jar carries view-transition-name: jar (<Jar name="jar">);
-   when the ごほうび hero jar carries it too, it morphs jar-to-jar on top of the page zoom (ui-state/jarTransition.ts,
-   data-vt in / out / fade). In: 320ms, back: 280ms, both cubic-bezier(.4,0,.2,1). */
-::view-transition-group(jar) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
-::view-transition-old(jar), ::view-transition-new(jar) { animation-duration: 320ms; height: 100%; }
-:root[data-vt="out"]::view-transition-group(jar), :root[data-vt="out"]::view-transition-old(jar), :root[data-vt="out"]::view-transition-new(jar) { animation-duration: 280ms; }
-:root[data-vt="fade"]::view-transition-group(jar) { animation-duration: 150ms; }
+@media (display-mode: standalone) {
+  :root { --ui-top: calc(var(--safe-top) + 16px); }
+}

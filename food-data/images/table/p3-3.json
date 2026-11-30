@@ -1,0 +1,3367 @@
+[
+ {
+  "key": "mext-10291",
+  "ja": "エスカルゴ 水煮缶詰",
+  "desc": "a small dish of canned escargot: small shell-less snail meats, soft dark grey-brown curled coils like small shrimp, glistening in a little clear brine",
+  "items": [
+   "mext:10291"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Canned_snails_for_sale_in_Barcelona.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Canned_snails_for_sale_in_Barcelona.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 jars of escargot on shelf; c1/c4 cooked dishes (other state)"
+ },
+ {
+  "key": "mext-10293",
+  "ja": "かき 養殖 水煮",
+  "desc": "a small bowl of boiled oysters without shells: plump shrunken oyster meats, opaque cream-grey bodies with dark ruffled frilly edges, glossy",
+  "items": [
+   "mext:10293"
+  ],
+  "refs": [],
+  "vet": "lace, portrait, persimmons, places"
+ },
+ {
+  "key": "mext-10294",
+  "ja": "かき くん製油漬缶詰",
+  "desc": "Smoked oysters in oil: small shucked oysters smoked to a deep amber-brown, wrinkled and glossy, packed in golden oil in a small shallow dish",
+  "items": [
+   "mext:10294"
+  ],
+  "refs": [],
+  "vet": "paella-type dishes, no canned smoked oysters"
+ },
+ {
+  "key": "mext-10296",
+  "ja": "さざえ 焼き",
+  "desc": "Grilled sazae turban shell: a heavy knobbly spiked grey-green spiral shell sitting upright, its opening bubbling with broth, a curled dark green-grey meat peeking out",
+  "items": [
+   "mext:10296"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Grilled_Turban_Shells_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Grilled_Turban_Shells_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-search",
+    "file": "File:Sazae_tzuboyaki.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sazae_tzuboyaki.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:Sazae_on_Grill.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sazae_on_Grill.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "turban shells grilling on grills; c5 unclear; c2-c4 shells/live"
+ },
+ {
+  "key": "mext-10318",
+  "ja": "さるぼう 味付け缶詰",
+  "desc": "a small dish of shell-less ark clam meats from a can: small soft oval morsels of clam meat simmered in sweet soy, glossy reddish-brown, sitting in thick dark sauce; absolutely no shells anywhere",
+  "items": [
+   "mext:10318"
+  ]
+ },
+ {
+  "key": "mext-10413",
+  "ja": "しじみ 水煮",
+  "desc": "Boiled shijimi clams: tiny glossy black-brown clams with shells open showing small cream meats, a heap of them in a small bowl",
+  "items": [
+   "mext:10413"
+  ],
+  "refs": [],
+  "vet": "people, shells, ramen"
+ },
+ {
+  "key": "mext-10298",
+  "ja": "たいらがい 貝柱 生",
+  "desc": "a small dish of raw pen shell adductor muscles: a few thick round cylindrical ivory-white discs like large scallops, smooth and semi-translucent with clean flat cut faces, a couple sliced into thick rounds; smooth surfaces and edges, no ruffles or crimps, not dumplings",
+  "items": [
+   "mext:10298"
+  ]
+ },
+ {
+  "key": "mext-10299",
+  "ja": "たにし 生",
+  "desc": "Raw tanishi: small freshwater mud snails with dark olive-brown conical spiral shells, smooth and wet, a handful in a small dish",
+  "items": [
+   "mext:10299"
+  ],
+  "refs": [],
+  "vet": "ikebana, buildings, leaves, baby"
+ },
+ {
+  "key": "mext-10300",
+  "ja": "つぶ 生",
+  "desc": "Raw tsubu whelk: firm cream-white sliced whelk meat with a yellowish rim, crunchy-looking, laid beside a brown spiral whelk shell",
+  "items": [
+   "mext:10300"
+  ],
+  "refs": [],
+  "vet": "jar, sweets, landscapes"
+ },
+ {
+  "key": "mext-10301",
+  "ja": "とこぶし 生",
+  "desc": "Raw tokobushi: small abalone with a flat oval brown-green shell showing a row of small holes, tan muscular meat underneath",
+  "items": [
+   "mext:10301"
+  ],
+  "refs": [],
+  "vet": "landscapes, train"
+ },
+ {
+  "key": "mext-10303",
+  "ja": "とりがい 斧足 生",
+  "desc": "Raw torigai cockle foot: opened flat curved triangles, glossy purple-black on the outer face and creamy white beneath, laid in a small dish",
+  "items": [
+   "mext:10303"
+  ],
+  "refs": [],
+  "vet": "live/empty cockle shells, no foot meat"
+ },
+ {
+  "key": "mext-10304",
+  "ja": "ばい 生",
+  "desc": "Raw bai whelk: small smooth spiral shells, creamy white with neat brown spots, pointed tips, a few on a plate",
+  "items": [
+   "mext:10304"
+  ],
+  "refs": [],
+  "vet": "prints, leaves, cat"
+ },
+ {
+  "key": "mext-10305",
+  "ja": "ばかがい 生",
+  "desc": "Raw bakagai (aoyagi): bright orange-red tongue-shaped clam feet, glossy and pointed, curled on a small dish, with a pale smooth clam shell",
+  "items": [
+   "mext:10305"
+  ]
+ },
+ {
+  "key": "mext-10307",
+  "ja": "はまぐり 水煮",
+  "desc": "Boiled hamaguri clams: plump cream and pale orange cooked clam meats sitting in their opened smooth glossy patterned shells in a small bowl",
+  "items": [
+   "mext:10307"
+  ],
+  "refs": [],
+  "vet": "clam ramen, empty shells"
+ },
+ {
+  "key": "mext-10308",
+  "ja": "はまぐり 焼き",
+  "desc": "Grilled hamaguri clams: large smooth glossy clams with brown-grey patterned shells, popped open on a grill, juicy plump meats bubbling inside",
+  "items": [
+   "mext:10308"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Kuwana_no_Yakihamaguri2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuwana_no_Yakihamaguri2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 grilled clam open in shell; c0 unclear"
+ },
+ {
+  "key": "mext-10309",
+  "ja": "はまぐり つくだ煮",
+  "desc": "a small dish of hamaguri tsukudani: a heap of small soft shell-less clam meats simmered dark brown, glossy and sticky with sweet soy glaze",
+  "items": [
+   "mext:10309"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Shigure_hamaguri.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shigure_hamaguri.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 dark clam tsukudani in bowl; rest shells/ramen"
+ },
+ {
+  "key": "mext-10310",
+  "ja": "ちょうせんはまぐり 生",
+  "desc": "Raw chosen hamaguri: large heavy clams with thick smooth pale grey-brown shells and faint growth lines, one opened to show raw cream meat",
+  "items": [
+   "mext:10310"
+  ]
+ },
+ {
+  "key": "mext-10312",
+  "ja": "ほたてがい 水煮",
+  "desc": "Boiled scallop: a whole shell-less cooked scallop, white round adductor with the orange crescent roe and grey frilly mantle attached, in a small dish",
+  "items": [
+   "mext:10312"
+  ],
+  "refs": [],
+  "vet": "geyser pools"
+ },
+ {
+  "key": "mext-10414",
+  "ja": "ほたてがい 貝柱 焼き",
+  "desc": "Grilled scallop adductors: thick round white cylinders seared golden-brown on top and bottom, glistening, on a small plate",
+  "items": [
+   "mext:10414"
+  ],
+  "refs": [],
+  "vet": "night lanterns"
+ },
+ {
+  "key": "mext-10314",
+  "ja": "ほたてがい 貝柱 煮干し",
+  "desc": "Dried scallop adductors (hoshi kaibashira): small hard round discs, translucent amber-gold and fibrous, a few in a small dish",
+  "items": [
+   "mext:10314"
+  ],
+  "refs": [],
+  "vet": "c0 small white granules, not clearly dried scallop"
+ },
+ {
+  "key": "mext-10316",
+  "ja": "ほっきがい 生",
+  "desc": "Raw hokkigai surf clam: sliced clam meat opened flat, dark purple tips fading to pink-red and white at the base, on a small dish",
+  "items": [
+   "mext:10316"
+  ]
+ },
+ {
+  "key": "mext-10317",
+  "ja": "みるがい 水管 生",
+  "desc": "Raw mirugai geoduck siphon: peeled siphon sliced thin, pale cream with light brown tips, crunchy and glossy, fanned on a small plate",
+  "items": [
+   "mext:10317"
+  ]
+ },
+ {
+  "key": "mext-10467",
+  "ja": "アルゼンチンあかえび 生",
+  "desc": "Raw Argentine red shrimp: whole long shrimp already deep red-crimson when raw, glossy shell, long antennae, on a plate",
+  "items": [
+   "mext:10467"
+  ]
+ },
+ {
+  "key": "mext-10468",
+  "ja": "アルゼンチンあかえび ゆで",
+  "desc": "Boiled Argentine red shrimp: whole shrimp curled into a C, bright orange-red shell, firm opaque white flesh showing at the tail",
+  "items": [
+   "mext:10468"
+  ]
+ },
+ {
+  "key": "mext-10469",
+  "ja": "アルゼンチンあかえび 焼き",
+  "desc": "Grilled Argentine red shrimp: whole red shrimp with charred dark spots on the shell, straight and glossy, on a plate",
+  "items": [
+   "mext:10469"
+  ]
+ },
+ {
+  "key": "mext-10320",
+  "ja": "いせえび 生",
+  "desc": "Raw ise-ebi spiny lobster: large lobster with a dark reddish-brown spiny shell, thick long antennae, no claws, on a plate",
+  "items": [
+   "mext:10320"
+  ]
+ },
+ {
+  "key": "mext-10322",
+  "ja": "くるまえび 養殖 ゆで",
+  "desc": "Boiled kuruma prawns: whole prawns curled into C shapes with bold red and white stripes across the body, on a small plate",
+  "items": [
+   "mext:10322"
+  ]
+ },
+ {
+  "key": "mext-10323",
+  "ja": "くるまえび 養殖 焼き",
+  "desc": "Grilled kuruma prawns: whole straight prawns with red and white banded shells, lightly charred, on a plate",
+  "items": [
+   "mext:10323"
+  ]
+ },
+ {
+  "key": "mext-10431",
+  "ja": "さくらえび 生",
+  "desc": "a small dish heaped with hundreds of tiny raw sakura shrimp, each only about 4 cm long, slender and translucent pale pink like glass with black dot eyes and fine long antennae, glistening wet, piled in a tangled mound; not large opaque shrimp, not arranged in a ring",
+  "items": [
+   "mext:10431"
+  ]
+ },
+ {
+  "key": "mext-10324",
+  "ja": "さくらえび ゆで",
+  "desc": "Boiled sakura shrimp: a heap of tiny opaque bright pink-orange shrimp, curled, in a small dish",
+  "items": [
+   "mext:10324"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Boiled_Sakura_Shrimp.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Boiled_Sakura_Shrimp.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 small pink boiled shrimp in bowl"
+ },
+ {
+  "key": "mext-10326",
+  "ja": "さくらえび 煮干し",
+  "desc": "Dried sakura shrimp: tiny crisp papery pink-orange dried shrimp with long whiskers, light and loose, in a small dish",
+  "items": [
+   "mext:10326"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Sakura_ebi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakura_ebi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 dried small shrimp; c0 drying field scene (food not close-up)"
+ },
+ {
+  "key": "mext-10327",
+  "ja": "大正えび 生",
+  "desc": "Raw taisho fleshy prawns: large whole prawns with smooth translucent grey-blue shells and long antennae, on a plate",
+  "items": [
+   "mext:10327"
+  ]
+ },
+ {
+  "key": "mext-10328",
+  "ja": "しばえび 生",
+  "desc": "Raw shiba shrimp: small whole greyish translucent shrimp with faint speckles, a handful on a small plate",
+  "items": [
+   "mext:10328"
+  ],
+  "refs": [],
+  "vet": "piers, seascapes"
+ },
+ {
+  "key": "mext-10331",
+  "ja": "えび つくだ煮",
+  "desc": "a small dish of shrimp tsukudani: a sticky clump of tiny whole shrimp, each smaller than a fingernail, glossy dark reddish-brown with sweet soy",
+  "items": [
+   "mext:10331"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Shrimp_or_prawn_dishes-1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shrimp_or_prawn_dishes-1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 shrimp tsukudani in bowl; rest burgers, art"
+ },
+ {
+  "key": "mext-10332",
+  "ja": "がざみ 生",
+  "desc": "a raw swimming crab seen from above: a very wide flat olive-brown carapace twice as wide as long, with a long sharp spine sticking out at each side, long slender blue-tinged claws, and the last pair of legs flattened into oval paddles; not a round crab",
+  "items": [
+   "mext:10332"
+  ]
+ },
+ {
+  "key": "mext-10333",
+  "ja": "毛がに 生",
+  "desc": "Raw kegani hairy crab: small round crab with a dull brownish-purple shell covered in fine short bristles, short legs",
+  "items": [
+   "mext:10333"
+  ],
+  "refs": [],
+  "vet": "buildings, cars"
+ },
+ {
+  "key": "mext-10334",
+  "ja": "毛がに ゆで",
+  "desc": "Boiled kegani hairy crab: small round crab turned bright red-orange, shell covered in fine short bristles, short legs",
+  "items": [
+   "mext:10334"
+  ],
+  "refs": [],
+  "vet": "art, animals"
+ },
+ {
+  "key": "mext-10335",
+  "ja": "ずわいがに 生",
+  "desc": "a raw zuwaigani snow crab: a crab with a small round dull brownish-tan shell and long thin spindly legs, dark muddy brown-beige, uncooked",
+  "items": [
+   "mext:10335"
+  ],
+  "refs": [],
+  "vet": "live snow crabs in tanks, not food presentation"
+ },
+ {
+  "key": "mext-10338",
+  "ja": "たらばがに 生",
+  "desc": "Raw taraba king crab: thick spiny legs with a dark red-purple shell, one leg cut showing white raw meat",
+  "items": [
+   "mext:10338"
+  ],
+  "refs": [],
+  "vet": "mushrooms, people, ramen"
+ },
+ {
+  "key": "mext-10340",
+  "ja": "たらばがに 水煮缶詰",
+  "desc": "Canned king crab meat: chunks and shreds of white crab leg meat tinged red on the edges, in a small dish",
+  "items": [
+   "mext:10340"
+  ],
+  "refs": [],
+  "vet": "live/specimen crabs; no canned crab"
+ },
+ {
+  "key": "mext-10341",
+  "ja": "かに がん漬",
+  "desc": "Gan-zuke: salted fermented crushed crab paste from Saga, a chunky reddish-brown paste with shell bits and red chilli flecks, in a small dish",
+  "items": [
+   "mext:10341"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ganduke.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Ganduke.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c0 dark crab paste in dish; rest signs, art"
+ },
+ {
+  "key": "mext-10342",
+  "ja": "あかいか 生",
+  "desc": "Raw akaika (neon flying squid): a long squid with reddish-purple speckled skin and a pointed tail fin, on a plate",
+  "items": [
+   "mext:10342"
+  ]
+ },
+ {
+  "key": "mext-10343",
+  "ja": "けんさきいか 生",
+  "desc": "Raw kensaki squid: a slender squid with translucent reddish-brown skin and long diamond fins, on a plate",
+  "items": [
+   "mext:10343"
+  ]
+ },
+ {
+  "key": "mext-10344",
+  "ja": "こういか 生",
+  "desc": "Raw kouika cuttlefish: a broad oval cuttlefish with brown striped skin, the cut body showing thick pure white flesh",
+  "items": [
+   "mext:10344"
+  ],
+  "refs": [],
+  "vet": "buildings, landscape"
+ },
+ {
+  "key": "mext-10346",
+  "ja": "するめいか 水煮",
+  "desc": "Boiled surume squid: opaque white squid rings and curled tentacles, a small pile in a small bowl",
+  "items": [
+   "mext:10346"
+  ],
+  "refs": [],
+  "vet": "shrines, kimono"
+ },
+ {
+  "key": "mext-10347",
+  "ja": "するめいか 焼き",
+  "desc": "Grilled surume squid: a whole squid body grilled glossy golden-brown with scored lines, tentacles alongside, on a plate",
+  "items": [
+   "mext:10347"
+  ],
+  "refs": [],
+  "vet": "fire, shrines, kimono"
+ },
+ {
+  "key": "mext-10417",
+  "ja": "するめいか 胴 皮つき 生",
+  "desc": "Raw surume squid body, skin on: a squid tube with reddish-brown speckled translucent skin, a cut ring showing white flesh",
+  "items": [
+   "mext:10417"
+  ],
+  "refs": [],
+  "vet": "shrines, kimono"
+ },
+ {
+  "key": "mext-10418",
+  "ja": "するめいか 胴 皮なし 生",
+  "desc": "Raw surume squid body, skinned: smooth glossy translucent white squid flesh opened flat, on a small plate",
+  "items": [
+   "mext:10418"
+  ]
+ },
+ {
+  "key": "mext-10419",
+  "ja": "するめいか 胴 皮なし 天ぷら",
+  "desc": "Squid tempura: strips of squid in a light crisp pale golden lacy batter, on a plate",
+  "items": [
+   "mext:10419"
+  ],
+  "refs": [],
+  "vet": "tempura candidates, can't confirm squid"
+ },
+ {
+  "key": "mext-10470",
+  "ja": "するめいか 胴 皮なし フライ",
+  "desc": "Squid fry: squid rings coated in coarse golden-brown breadcrumbs, deep-fried, on a plate",
+  "items": [
+   "mext:10470"
+  ],
+  "refs": [
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Deep-fried_squid_with_garlic.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Deep-fried_squid_with_garlic.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c5 fried squid rings; c0 breaded strips could be fish"
+ },
+ {
+  "key": "mext-10420",
+  "ja": "するめいか 耳・足 生",
+  "desc": "a small plate of raw squid fins and tentacles: two flat triangular pale fins and a bundle of long tentacles with small suckers, reddish-speckled skin, no squid body",
+  "items": [
+   "mext:10420"
+  ],
+  "refs": [],
+  "vet": "shrines, kimono"
+ },
+ {
+  "key": "mext-10350",
+  "ja": "ほたるいか くん製",
+  "desc": "Smoked firefly squid: tiny whole squids smoked dark reddish-brown and semi-dry, a few in a small dish",
+  "items": [
+   "mext:10350"
+  ],
+  "refs": [],
+  "vet": "c3/c4 boiled firefly squid (not smoked); buildings, soba"
+ },
+ {
+  "key": "mext-10351",
+  "ja": "ほたるいか つくだ煮",
+  "desc": "Firefly squid tsukudani: tiny whole squids simmered in sweet soy, glossy dark brown and sticky, in a small dish",
+  "items": [
+   "mext:10351"
+  ],
+  "refs": [],
+  "vet": "boiled firefly squid, not tsukudani; buildings"
+ },
+ {
+  "key": "mext-10355",
+  "ja": "いか くん製",
+  "desc": "Smoked squid snack (ika kunsei): chewy shredded strips, white inside with a reddish-brown edge, a loose pile in a small dish",
+  "items": [
+   "mext:10355"
+  ],
+  "refs": [],
+  "vet": "c1 saki-ika (shredded dried, lookalike); rest places/signs"
+ },
+ {
+  "key": "mext-10356",
+  "ja": "切りいかあめ煮",
+  "desc": "Candied shredded squid (kiri ika ame-ni): thin dried squid shreds bound in amber sugar syrup into glossy sticky clusters with sesame seeds",
+  "items": [
+   "mext:10356"
+  ]
+ },
+ {
+  "key": "mext-10357",
+  "ja": "いかあられ",
+  "desc": "Ika arare: bite-size cubes of seasoned dried squid, light golden-brown and slightly puffed, a pile in a small dish",
+  "items": [
+   "mext:10357"
+  ],
+  "refs": [],
+  "vet": "print"
+ },
+ {
+  "key": "mext-10359",
+  "ja": "いか 味付け缶詰",
+  "desc": "Canned seasoned squid: squid rings and pieces simmered in soy, brown and glossy, in a small dish with dark sauce",
+  "items": [
+   "mext:10359"
+  ]
+ },
+ {
+  "key": "mext-10360",
+  "ja": "いいだこ 生",
+  "desc": "Raw iidako baby octopus: small whole octopus, grey-brown, with a round head full of rice-like eggs and short curled arms",
+  "items": [
+   "mext:10360"
+  ],
+  "refs": [],
+  "vet": "people, places, prints"
+ },
+ {
+  "key": "mext-10471",
+  "ja": "まだこ 皮なし 生",
+  "desc": "a small plate of skinned raw octopus slices: thin slices of smooth pale cream-white translucent flesh, no purple skin, no suckers",
+  "items": [
+   "mext:10471"
+  ],
+  "refs": [],
+  "vet": "legs, dessert, signs, night sky"
+ },
+ {
+  "key": "mext-10472",
+  "ja": "まだこ 蒸しだこ",
+  "desc": "Steamed octopus (mushi dako): a curled tentacle with deep red-maroon skin and pale suckers, cut slices showing white flesh",
+  "items": [
+   "mext:10472"
+  ],
+  "refs": [],
+  "vet": "dishes unclear, no clear steamed octopus"
+ },
+ {
+  "key": "mext-10473",
+  "ja": "まだこ 蒸しだこ 油いため",
+  "desc": "Stir-fried steamed octopus: chunky slices of red-skinned octopus glossy with oil and lightly browned, on a plate",
+  "items": [
+   "mext:10473"
+  ]
+ },
+ {
+  "key": "mext-10474",
+  "ja": "まだこ 蒸しだこ 素揚げ",
+  "desc": "Plain deep-fried octopus (su-age): chunks of red octopus fried without batter, shiny, darkened and blistered, on a plate",
+  "items": [
+   "mext:10474"
+  ],
+  "refs": [],
+  "vet": "forest, legs, signs"
+ },
+ {
+  "key": "mext-10432",
+  "ja": "みずだこ 生",
+  "desc": "Raw mizudako giant octopus: a thick tentacle slice with pale flesh, mottled reddish-brown skin and large round suckers",
+  "items": [
+   "mext:10432"
+  ],
+  "refs": [],
+  "vet": "chicken, crest, people, prints"
+ },
+ {
+  "key": "mext-10363",
+  "ja": "あみ つくだ煮",
+  "desc": "Ami tsukudani: tiny mysid shrimp simmered in sweet soy, a sticky dark brown cluster in a small dish",
+  "items": [
+   "mext:10363"
+  ],
+  "refs": [],
+  "vet": "weather, boats, art"
+ },
+ {
+  "key": "mext-10364",
+  "ja": "あみ 塩辛",
+  "desc": "Ami shiokara: salted fermented tiny shrimp, a wet pinkish-grey paste with whole tiny shrimp visible, in a small dish",
+  "items": [
+   "mext:10364"
+  ],
+  "refs": [],
+  "vet": "weather, boats, art"
+ },
+ {
+  "key": "mext-10366",
+  "ja": "粒うに",
+  "desc": "a small glass jar filled with salted sea urchin paste: a dense moist orange-yellow paste with a coarse granular texture like wet sand, made of tiny packed grains, a little scooped on a spoon beside; not whole uni lobes, not balls",
+  "items": [
+   "mext:10366"
+  ]
+ },
+ {
+  "key": "mext-10367",
+  "ja": "練りうに",
+  "desc": "Neri uni: smooth sea urchin paste, thick glossy ochre-orange, in a small dish",
+  "items": [
+   "mext:10367"
+  ],
+  "refs": [],
+  "vet": "text, people, cities"
+ },
+ {
+  "key": "mext-10368",
+  "ja": "おきあみ 生",
+  "desc": "Raw krill (okiami): a heap of tiny translucent pinkish krill with black eyes, in a small dish",
+  "items": [
+   "mext:10368"
+  ],
+  "refs": [],
+  "vet": "live fish, boats"
+ },
+ {
+  "key": "mext-10369",
+  "ja": "おきあみ ゆで",
+  "desc": "Boiled krill: a heap of tiny bright pink-orange cooked krill, in a small dish",
+  "items": [
+   "mext:10369"
+  ],
+  "refs": [],
+  "vet": "c0 shop shelf, no krill visible"
+ },
+ {
+  "key": "mext-10370",
+  "ja": "くらげ 塩蔵 塩抜き",
+  "desc": "Salted jellyfish, desalted: thin crunchy translucent amber-cream shreds like glassy noodles, piled in a small dish",
+  "items": [
+   "mext:10370"
+  ],
+  "refs": [],
+  "vet": "c2 shredded salad unclear; rest live jellyfish/art"
+ },
+ {
+  "key": "mext-10371",
+  "ja": "しゃこ ゆで",
+  "desc": "Boiled mantis shrimp (shako): peeled flat segmented meats, purple-grey on top and pinkish beneath, on a small plate",
+  "items": [
+   "mext:10371"
+  ]
+ },
+ {
+  "key": "mext-10372",
+  "ja": "なまこ 生",
+  "desc": "Raw sea cucumber (namako): a cucumber-shaped creature with dark green-brown bumpy skin, sliced showing firm cream-coloured flesh",
+  "items": [
+   "mext:10372"
+  ],
+  "refs": [],
+  "vet": "live sea cucumbers"
+ },
+ {
+  "key": "mext-10373",
+  "ja": "なまこ このわた",
+  "desc": "a small dish of konowata: a tangle of thin slimy wet glistening amber-orange threads like thin noodles in a puddle, gooey",
+  "items": [
+   "mext:10373"
+  ],
+  "refs": [],
+  "vet": "orange/amber pastes, can't tell konowata from ika shiokara"
+ },
+ {
+  "key": "mext-10374",
+  "ja": "ほや 生",
+  "desc": "Raw hoya sea squirt: a knobbly bright orange-red bumpy shell like a small pineapple, cut open showing bright orange flesh",
+  "items": [
+   "mext:10374"
+  ],
+  "refs": [],
+  "vet": "sea squirt dishes too unclear; shops"
+ },
+ {
+  "key": "mext-10375",
+  "ja": "ほや 塩辛",
+  "desc": "Hoya shiokara: chunks of salted fermented sea squirt, glistening orange, in a small dish",
+  "items": [
+   "mext:10375"
+  ],
+  "refs": [],
+  "vet": "c0 package unclear; shops"
+ },
+ {
+  "key": "mext-10423",
+  "ja": "黒はんぺん",
+  "desc": "kuro hanpen on a plate: flat half-moon shaped fish cakes, uniform dark slate-grey colour like grey stone, speckled with darker flecks, matte",
+  "items": [
+   "mext:10423"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Kuro_Hanpen.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuro_Hanpen.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Kuro_Hanpen_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuro_Hanpen_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Kuro_Hanpen_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuro_Hanpen_002.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "grey sardine fishcake patties; c2 fried, c6 oden (other dishes)"
+ },
+ {
+  "key": "mext-10377",
+  "ja": "昆布巻きかまぼこ",
+  "desc": "kombu-maki kamaboko slices on a plate: round white fish cake slices, each showing a dark green-black spiral line of kelp swirled inside the white paste like a cinnamon roll",
+  "items": [
+   "mext:10377"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:昆布巻きかまぼこ.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E6%98%86%E5%B8%83%E5%B7%BB%E3%81%8D%E3%81%8B%E3%81%BE%E3%81%BC%E3%81%93.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 kombu-rolled kamaboko slices"
+ },
+ {
+  "key": "mext-10378",
+  "ja": "す巻きかまぼこ",
+  "desc": "Su-maki kamaboko: a cylindrical fish cake with ridged grooves from a straw mat on the outside, cut slices white inside",
+  "items": [
+   "mext:10378"
+  ]
+ },
+ {
+  "key": "mext-10380",
+  "ja": "焼き抜きかまぼこ",
+  "desc": "a half-moon shaped loaf of baked fish cake with a thin evenly browned top crust, a few cut slices showing dense smooth bouncy glossy white inside, uniform like firm tofu; no crumb holes or swirls, not bread",
+  "items": [
+   "mext:10380"
+  ]
+ },
+ {
+  "key": "mext-10387",
+  "ja": "魚肉ハム",
+  "desc": "Fish ham: round smooth pink slices like ham made from fish, with tiny white fat dots, fanned on a plate",
+  "items": [
+   "mext:10387"
+  ],
+  "refs": [],
+  "vet": "fish hooks, lure; no fish ham"
+ },
+ {
+  "key": "mext-11002",
+  "ja": "いのぶた肉 脂身つき 生",
+  "desc": "Raw inobuta (boar-pig) meat: a slab of rosy-red pork-like meat with a thick white fat rim",
+  "items": [
+   "mext:11002"
+  ]
+ },
+ {
+  "key": "mext-11003",
+  "ja": "うさぎ肉 赤肉 生",
+  "desc": "raw rabbit meat on a plate: a few small boneless pieces of very pale pink meat, uniform colour without white fat, smooth fine-grained surface",
+  "items": [
+   "mext:11003"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Jumbo_rabbit_meat.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Jumbo_rabbit_meat.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 raw rabbit meat packs labelled; c1 cooked plate"
+ },
+ {
+  "key": "mext-11006",
+  "ja": "和牛肩 赤肉 生",
+  "desc": "a block of lean raw beef shoulder on a plate: uniform deep red meat with no white fat at all, coarse grain, like lean stewing beef",
+  "items": [
+   "mext:11006",
+   "mext:11032",
+   "mext:11062"
+  ],
+  "refs": [],
+  "vet": "live cattle"
+ },
+ {
+  "key": "mext-11007",
+  "ja": "和牛肩 脂身 生",
+  "desc": "Raw beef fat: chunks of pure creamy white fat, soft and waxy, no red meat, on a plate",
+  "items": [
+   "mext:11007",
+   "mext:11033",
+   "mext:11063",
+   "mext:11014",
+   "mext:11042",
+   "mext:11070",
+   "mext:11022",
+   "mext:11052",
+   "mext:11078",
+   "mext:11259",
+   "mext:11266"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Wagyu_beef_marbling_detail.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Wagyu_beef_marbling_detail.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 raw beef fat slices; c2 raw beef but lean; c1 roast dinner"
+ },
+ {
+  "key": "mext-11010",
+  "ja": "和牛肩ロース 赤肉 生",
+  "desc": "a few slices of raw lean wagyu beef shoulder on a plate: mostly solid deep red meat with only very fine thin white flecks of marbling, cut into flat slices, no fat rim and no fat cap; lean red meat, not a heavily marbled steak",
+  "items": [
+   "mext:11010",
+   "mext:11036",
+   "mext:11066"
+  ]
+ },
+ {
+  "key": "mext-11249",
+  "ja": "和牛リブロース 脂身つき ゆで",
+  "desc": "a small bowl of thin boiled shabu-shabu beef slices, paper-thin and fully cooked, dull grey-brown with no pink, loosely folded and crinkled, with soft white fat edges; not raw, not thick pink slabs, not pork belly",
+  "items": [
+   "mext:11249",
+   "mext:11039",
+   "mext:11269",
+   "mext:11309",
+   "mext:11256"
+  ]
+ },
+ {
+  "key": "mext-11248",
+  "ja": "和牛リブロース 脂身つき 焼き",
+  "desc": "Grilled ribeye with fat: a beef steak with a browned seared crust and visible marbling, sliced showing a pink centre",
+  "items": [
+   "mext:11248",
+   "mext:11038",
+   "mext:11268",
+   "mext:11255"
+  ]
+ },
+ {
+  "key": "mext-11013",
+  "ja": "和牛リブロース 赤肉 生",
+  "desc": "a boneless trimmed lean ribeye slab on a plate: a thick oval of red beef with only fine thin white flecks of marbling, no fat rim, no bone",
+  "items": [
+   "mext:11013",
+   "mext:11041",
+   "mext:11069",
+   "mext:11258"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Raw_Texas_Roadhouse_ribeye_steaks.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Raw_Texas_Roadhouse_ribeye_steaks.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Raw_Beef_Ribeye_Slices_for_Hot_Pot.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Raw_Beef_Ribeye_Slices_for_Hot_Pot.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Liat_Portal_for_Foodie_Disorder_-_Ribeye_steak_preparation_with_garlic_and_fresh_herbs_before_cooking.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Ribeye_steak_preparation_with_garlic_and_fresh_herbs_before_cooking.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "raw ribeye steaks / slices"
+ },
+ {
+  "key": "mext-11017",
+  "ja": "和牛サーロイン 赤肉 生",
+  "desc": "a thick boneless lean sirloin slab on a plate: a deep red block of beef, no fat edge, fine grain with only faint thin flecks",
+  "items": [
+   "mext:11017",
+   "mext:11045",
+   "mext:11073"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:대통령상에_빛나는_행주한우.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%EB%8C%80%ED%86%B5%EB%A0%B9%EC%83%81%EC%97%90_%EB%B9%9B%EB%82%98%EB%8A%94_%ED%96%89%EC%A3%BC%ED%95%9C%EC%9A%B0.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 raw beef cuts in box; c4 cooked; rest prints/text"
+ },
+ {
+  "key": "mext-11020",
+  "ja": "和牛もも肉 脂身なし 生",
+  "desc": "a block of lean raw beef round on a plate: uniform deep red lean meat with no white fat at all, smooth fine grain",
+  "items": [
+   "mext:11020",
+   "mext:11076",
+   "mext:11021",
+   "mext:11051",
+   "mext:11077",
+   "mext:11025",
+   "mext:11055",
+   "mext:11081",
+   "mext:11028",
+   "mext:11058",
+   "mext:11084",
+   "mext:11265"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Beef_round_top_round_steak_in_pan,_raw.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Beef_round_top_round_steak_in_pan,_raw.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 raw lean beef slab; rest roast dinners (cooked)"
+ },
+ {
+  "key": "mext-11251",
+  "ja": "和牛もも肉 脂身なし ゆで",
+  "desc": "Boiled lean beef: slices of lean beef cooked through to grey-brown, no fat, in a small bowl",
+  "items": [
+   "mext:11251",
+   "mext:11050",
+   "mext:11271",
+   "mext:11301",
+   "mext:11264"
+  ],
+  "refs": [],
+  "vet": "meat sauce dish, prints; no boiled lean beef"
+ },
+ {
+  "key": "mext-11250",
+  "ja": "和牛もも肉 脂身なし 焼き",
+  "desc": "Grilled lean beef: a lean steak with a browned seared surface and pink inside, sliced, on a plate",
+  "items": [
+   "mext:11250",
+   "mext:11049",
+   "mext:11270",
+   "mext:11302",
+   "mext:11263"
+  ],
+  "refs": [],
+  "vet": "burger, not grilled lean beef"
+ },
+ {
+  "key": "mext-11023",
+  "ja": "和牛そともも 脂身つき 生",
+  "desc": "Raw outside round with fat: a block of dark red lean beef with a thin white fat layer along one side",
+  "items": [
+   "mext:11023",
+   "mext:11024",
+   "mext:11053",
+   "mext:11054",
+   "mext:11079",
+   "mext:11080",
+   "mext:11261",
+   "mext:11262"
+  ],
+  "refs": [],
+  "vet": "roast dinners (cooked), prints"
+ },
+ {
+  "key": "mext-11026",
+  "ja": "和牛ランプ 脂身つき 生",
+  "desc": "Raw beef rump with fat: a red rump steak with a white fat cap along one edge, on a plate",
+  "items": [
+   "mext:11026",
+   "mext:11027",
+   "mext:11056",
+   "mext:11057",
+   "mext:11082",
+   "mext:11083"
+  ],
+  "refs": [],
+  "vet": "drawing"
+ },
+ {
+  "key": "mext-11029",
+  "ja": "和牛ヒレ 赤肉 生",
+  "desc": "Raw beef fillet: a thick round tenderloin medallion, deep red, very fine and tender, no fat, on a plate",
+  "items": [
+   "mext:11029",
+   "mext:11267"
+  ],
+  "refs": [],
+  "vet": "c0 cooked/seared lump unclear; others dishes, buildings"
+ },
+ {
+  "key": "mext-11310",
+  "ja": "国産牛肩 脂身つき 焼き",
+  "desc": "Grilled beef shoulder with fat: browned beef slices with fat edges and grill marks, on a plate",
+  "items": [
+   "mext:11310"
+  ]
+ },
+ {
+  "key": "mext-11252",
+  "ja": "国産牛バラ 脂身つき 焼き",
+  "desc": "Grilled beef belly (karubi): thin short rib slices streaked with fat, browned and glossy with grill marks, on a plate",
+  "items": [
+   "mext:11252"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Kulbasti_Char-grilled_Veal_with_Mustard_Sauce_-_degustation_-_Ottoman_Cuisine.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kulbasti_Char-grilled_Veal_with_Mustard_Sauce_-_degustation_-_Ottoman_Cuisine.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 grilled beef slices on plate; c1 grill scene unclear"
+ },
+ {
+  "key": "mext-11253",
+  "ja": "国産牛ヒレ 赤肉 焼き",
+  "desc": "Grilled beef fillet: a thick round fillet steak with a browned crust, cut to show a pink centre, on a plate",
+  "items": [
+   "mext:11253"
+  ],
+  "refs": [],
+  "vet": "salads, plates unclear; no clear grilled fillet"
+ },
+ {
+  "key": "mext-11254",
+  "ja": "交雑牛リブロース 脂身つき 生",
+  "desc": "Raw crossbred ribeye with fat: red beef slices heavily marbled with white fat, on a plate",
+  "items": [
+   "mext:11254",
+   "mext:11257"
+  ]
+ },
+ {
+  "key": "mext-11260",
+  "ja": "交雑牛バラ 脂身つき 生",
+  "desc": "Raw beef belly: slices of short rib in alternating layers of red meat and white fat, on a plate",
+  "items": [
+   "mext:11260"
+  ],
+  "refs": [],
+  "vet": "sushi, prints"
+ },
+ {
+  "key": "mext-11086",
+  "ja": "子牛リブロース 脂身なし 生",
+  "desc": "Raw veal rib loin: pale pink lean veal slab, much lighter than beef, fine grain, on a plate",
+  "items": [
+   "mext:11086"
+  ]
+ },
+ {
+  "key": "mext-11087",
+  "ja": "子牛バラ 脂身なし 生",
+  "desc": "Raw veal belly: pale pink layered veal belly meat with thin pale fat seams, on a plate",
+  "items": [
+   "mext:11087"
+  ]
+ },
+ {
+  "key": "mext-11088",
+  "ja": "子牛もも肉 脂身なし 生",
+  "desc": "Raw veal round: a pale pink lean veal block, smooth and fine, no fat, on a plate",
+  "items": [
+   "mext:11088"
+  ]
+ },
+ {
+  "key": "mext-11091",
+  "ja": "牛ハツ 生",
+  "desc": "Raw beef heart (hatsu): dense dark red muscle slices with a white fat edge, on a plate",
+  "items": [
+   "mext:11091"
+  ],
+  "refs": [],
+  "vet": "c1 plate unclear; prints, people"
+ },
+ {
+  "key": "mext-11093",
+  "ja": "牛マメ（じん臓） 生",
+  "desc": "Raw beef kidney: a dark red-brown kidney made of many small lobes like a cluster, on a plate",
+  "items": [
+   "mext:11093"
+  ],
+  "refs": [],
+  "vet": "c0/c2 look like fat/suet (lookalike), not kidney; c3/c4 cooking"
+ },
+ {
+  "key": "mext-11095",
+  "ja": "牛ハチノス ゆで",
+  "desc": "Boiled honeycomb tripe (hachinosu): pale grey-white tripe with a raised hexagonal honeycomb pattern, cut pieces in a small dish",
+  "items": [
+   "mext:11095"
+  ]
+ },
+ {
+  "key": "mext-11096",
+  "ja": "牛センマイ 生",
+  "desc": "Raw beef omasum (senmai): thin dark grey-black leaf-like pleats covered in tiny bumps, sliced, on a small plate",
+  "items": [
+   "mext:11096"
+  ],
+  "refs": [],
+  "vet": "shell, prints, buildings"
+ },
+ {
+  "key": "mext-11097",
+  "ja": "牛ギアラ ゆで",
+  "desc": "Boiled beef abomasum (giara): thick folded chewy strips, brownish-grey with pinkish fatty patches, on a small plate",
+  "items": [
+   "mext:11097"
+  ],
+  "refs": [],
+  "vet": "shell, coral, raw organs; not boiled abomasum"
+ },
+ {
+  "key": "mext-11100",
+  "ja": "牛直腸 生",
+  "desc": "Raw beef rectum: thick-walled pinkish-white tube of intestine, cut into rings, on a plate",
+  "items": [
+   "mext:11100"
+  ]
+ },
+ {
+  "key": "mext-11102",
+  "ja": "牛子宮 ゆで",
+  "desc": "Boiled beef uterus: pale pinkish-white chewy curved tube slices, on a small plate",
+  "items": [
+   "mext:11102"
+  ]
+ },
+ {
+  "key": "mext-11296",
+  "ja": "牛ハラミ ゆで",
+  "desc": "Boiled beef skirt (harami): fibrous strips of diaphragm meat cooked to grey-brown, coarse grain visible, in a small dish",
+  "items": [
+   "mext:11296"
+  ],
+  "refs": [],
+  "vet": "yakiniku/gyudon (other states)"
+ },
+ {
+  "key": "mext-11106",
+  "ja": "味付け缶詰",
+  "desc": "Canned seasoned beef (yamato-ni): shreds and chunks of beef simmered dark brown in sweet soy, glossy, in a small dish",
+  "items": [
+   "mext:11106"
+  ],
+  "refs": [],
+  "vet": "vintage ads, sailboat"
+ },
+ {
+  "key": "mext-11108",
+  "ja": "スモークタン",
+  "desc": "Smoked beef tongue: oval slices, dark pink inside with a darker brown smoked rim, fine grain, fanned on a plate",
+  "items": [
+   "mext:11108"
+  ],
+  "refs": [],
+  "vet": "menus, ads"
+ },
+ {
+  "key": "mext-11110",
+  "ja": "くじら肉 赤肉 生",
+  "desc": "raw whale meat sashimi on a plate: thick slices of very dark crimson meat, almost black-red like dark liver, completely lean, glossy",
+  "items": [
+   "mext:11110"
+  ],
+  "refs": [],
+  "vet": "c1 red meat unclear; c0 grilled skewers"
+ },
+ {
+  "key": "mext-11111",
+  "ja": "くじら うねす 生",
+  "desc": "Raw whale unesu: ventral groove blubber, thick white fat with striped pinkish ridged layers, sliced, on a plate",
+  "items": [
+   "mext:11111"
+  ],
+  "refs": [],
+  "vet": "constellation art"
+ },
+ {
+  "key": "mext-11112",
+  "ja": "くじら 本皮 生",
+  "desc": "raw honkawa on a plate: neat rectangular cut blocks, each a thin layer of glossy black skin on top of a thick layer of pure white fat, like layered black and white bricks",
+  "items": [
+   "mext:11112"
+  ],
+  "refs": [],
+  "vet": "c2-c5 whale sculpture/skin texture, not food"
+ },
+ {
+  "key": "mext-11113",
+  "ja": "さらしくじら",
+  "desc": "Sarashi kujira: thin wavy frilly curls of white blanched whale blubber, translucent edges, in a small dish",
+  "items": [
+   "mext:11113"
+  ]
+ },
+ {
+  "key": "mext-11114",
+  "ja": "鹿 あかしか 赤肉 生",
+  "desc": "a block of raw lean venison on a plate: very dark maroon-red meat almost purple, uniform colour, no white fat, fine grain",
+  "items": [
+   "mext:11114",
+   "mext:11294",
+   "mext:11295",
+   "mext:11311"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Raw_venison_shoulder_meat,_2012.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Raw_venison_shoulder_meat,_2012.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Venison_escalope_raw.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Venison_escalope_raw.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "raw venison cuts"
+ },
+ {
+  "key": "mext-11117",
+  "ja": "豚肩 赤肉 生",
+  "desc": "a block of lean raw pork shoulder on a plate: uniform pale pink meat with no white fat, slightly coarse grain",
+  "items": [
+   "mext:11117",
+   "mext:11143"
+  ],
+  "refs": [],
+  "vet": "prints"
+ },
+ {
+  "key": "mext-11118",
+  "ja": "豚肩 脂身 生",
+  "desc": "Raw pork fat: chunks of soft pure white pork fat, no meat, on a plate",
+  "items": [
+   "mext:11118",
+   "mext:11122",
+   "mext:11128",
+   "mext:11135",
+   "mext:11139",
+   "mext:11144",
+   "mext:11148",
+   "mext:11152",
+   "mext:11157",
+   "mext:11161"
+  ],
+  "refs": [],
+  "vet": "roast dinner, sausages (lookalike), text"
+ },
+ {
+  "key": "mext-11121",
+  "ja": "豚肩ロース 赤肉 生",
+  "desc": "Raw pork shoulder loin, lean: pink lean pork slices with fine fat streaks, on a plate",
+  "items": [
+   "mext:11121",
+   "mext:11147"
+  ],
+  "refs": [],
+  "vet": "c0 cooked ginger pork set, not raw"
+ },
+ {
+  "key": "mext-11125",
+  "ja": "豚ロース 脂身つき ゆで",
+  "desc": "Boiled pork loin with fat: thin shabu-shabu pork slices cooked pale greyish-white with a white fat edge, in a small bowl",
+  "items": [
+   "mext:11125"
+  ],
+  "refs": [],
+  "vet": "c2 ham-like roast (lookalike); other dishes"
+ },
+ {
+  "key": "mext-11127",
+  "ja": "豚ロース 赤肉 生",
+  "desc": "Raw pork loin, lean: a pale pink lean pork slab with no fat, smooth grain, on a plate",
+  "items": [
+   "mext:11127",
+   "mext:11134",
+   "mext:11138",
+   "mext:11151",
+   "mext:11156",
+   "mext:11160"
+  ],
+  "refs": [],
+  "vet": "cooked pork plates, not raw"
+ },
+ {
+  "key": "mext-11133",
+  "ja": "豚もも肉 脂身なし ゆで",
+  "desc": "Boiled lean pork: pale greyish-white cooked lean pork slices, no fat, in a small bowl",
+  "items": [
+   "mext:11133"
+  ],
+  "refs": [],
+  "vet": "c0 bacon-like slices; bento, charts"
+ },
+ {
+  "key": "mext-11132",
+  "ja": "豚もも肉 脂身なし 焼き",
+  "desc": "Grilled lean pork: lean pork slices browned on the surface and white inside, on a plate",
+  "items": [
+   "mext:11132"
+  ],
+  "refs": [],
+  "vet": "dishes unclear"
+ },
+ {
+  "key": "mext-11136",
+  "ja": "豚そともも 脂身つき 生",
+  "desc": "Raw pork with fat: a block of pink lean pork with a white fat layer along one side, on a plate",
+  "items": [
+   "mext:11136",
+   "mext:11137",
+   "mext:11141",
+   "mext:11142",
+   "mext:11154",
+   "mext:11155",
+   "mext:11158",
+   "mext:11159"
+  ],
+  "refs": [],
+  "vet": "roast dinner, sausages, prints"
+ },
+ {
+  "key": "mext-11278",
+  "ja": "豚ヒレ 赤肉 焼き",
+  "desc": "Grilled pork fillet: round tenderloin medallions browned outside, pale white inside, on a plate",
+  "items": [
+   "mext:11278"
+  ],
+  "refs": [],
+  "vet": "plates unclear, can't confirm grilled pork fillet"
+ },
+ {
+  "key": "mext-11145",
+  "ja": "豚肩ロース 脂身つき 生（中型種）",
+  "desc": "Raw pork shoulder loin with fat: pink pork slices marbled with streaks and seams of white fat, on a plate",
+  "items": [
+   "mext:11145",
+   "mext:11146"
+  ],
+  "refs": [],
+  "vet": "cooked ginger pork set, not raw"
+ },
+ {
+  "key": "mext-11149",
+  "ja": "豚ロース 脂身つき 生（中型種）",
+  "desc": "Raw pork loin with fat: a pink pork loin chop with a thick white fat rim, on a plate",
+  "items": [
+   "mext:11149",
+   "mext:11150"
+  ],
+  "refs": [],
+  "vet": "c1 ham roast (lookalike); cooked dishes"
+ },
+ {
+  "key": "mext-11153",
+  "ja": "豚バラ 脂身つき 生（中型種）",
+  "desc": "Raw pork belly: a slab showing alternating stripes of pink meat and white fat, on a plate",
+  "items": [
+   "mext:11153"
+  ],
+  "refs": [],
+  "vet": "ribs grilled, other dishes; no raw pork belly"
+ },
+ {
+  "key": "mext-11162",
+  "ja": "豚ヒレ 赤肉 生（中型種）",
+  "desc": "Raw pork tenderloin: a long slender cylinder of pale pink lean pork, cut end showing fine grain, on a plate",
+  "items": [
+   "mext:11162"
+  ],
+  "refs": [],
+  "vet": "c4 raw pork belly slab (wrong cut); cooked dishes"
+ },
+ {
+  "key": "mext-11312",
+  "ja": "豚頭部 ジョウルミート 生",
+  "desc": "Raw pork jowl (tontoro): flat pinkish-white slices densely marbled with fat, on a plate",
+  "items": [
+   "mext:11312"
+  ]
+ },
+ {
+  "key": "mext-11313",
+  "ja": "豚頭部 ジョウルミート 焼き",
+  "desc": "Grilled pork jowl (tontoro): fatty marbled slices grilled golden-brown with crisp edges, on a plate",
+  "items": [
+   "mext:11313"
+  ],
+  "refs": [],
+  "vet": "grill fire, fish; unclear"
+ },
+ {
+  "key": "mext-11164",
+  "ja": "豚タン 生",
+  "desc": "Raw pork tongue: a whole pink tongue with a rough textured surface, some slices cut, on a plate",
+  "items": [
+   "mext:11164"
+  ],
+  "refs": [
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Chilled_Pork_Tongue.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chilled_Pork_Tongue.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c5 raw pork tongues; c4 state unclear; grilled/ramen others"
+ },
+ {
+  "key": "mext-11165",
+  "ja": "豚ハツ 生",
+  "desc": "Raw pork heart: small dark red dense heart sliced open, on a plate",
+  "items": [
+   "mext:11165"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Raw_pork_heart_for_sale_-_Kanagawa_Japan_-_2024_May_2.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Raw_pork_heart_for_sale_-_Kanagawa_Japan_-_2024_May_2.jpeg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 raw pork heart slices packed; c3 grilled skewer"
+ },
+ {
+  "key": "mext-11167",
+  "ja": "豚マメ（じん臓） 生",
+  "desc": "Raw pork kidney: smooth bean-shaped reddish-brown kidney, halved showing the pale core, on a plate",
+  "items": [
+   "mext:11167"
+  ]
+ },
+ {
+  "key": "mext-11169",
+  "ja": "豚小腸 ゆで",
+  "desc": "Boiled pork small intestine (motsu): pale greyish-white chewy curled tube pieces, in a small bowl",
+  "items": [
+   "mext:11169"
+  ],
+  "refs": [],
+  "vet": "diagram, cooked dish unclear"
+ },
+ {
+  "key": "mext-11171",
+  "ja": "豚子宮 生",
+  "desc": "Raw pork uterus (kobukuro): long thin pale pink rippled tube pieces, on a plate",
+  "items": [
+   "mext:11171"
+  ]
+ },
+ {
+  "key": "mext-11173",
+  "ja": "豚軟骨 ゆで",
+  "desc": "Boiled pork cartilage (nankotsu): white translucent cartilage chunks with bits of meat attached, in a small dish",
+  "items": [
+   "mext:11173"
+  ],
+  "refs": [],
+  "vet": "text, braised dish unclear"
+ },
+ {
+  "key": "mext-11174",
+  "ja": "骨付きハム",
+  "desc": "Bone-in ham: a large leg ham with the bone, a browned smoked rind, and a pink cut face, a slice beside it",
+  "items": [
+   "mext:11174"
+  ],
+  "refs": [],
+  "vet": "c0/c1 bologna-type sausage, c2/c3 sliced packs; no bone-in ham"
+ },
+ {
+  "key": "mext-11303",
+  "ja": "ロースハム ゆで",
+  "desc": "Boiled loin ham: round pink ham slices with a thin fat rim, pale and moist from boiling, on a plate",
+  "items": [
+   "mext:11303"
+  ],
+  "refs": [],
+  "vet": "c0 sliced loin ham is unheated (state in name: boiled)"
+ },
+ {
+  "key": "mext-11304",
+  "ja": "ロースハム 焼き",
+  "desc": "Grilled loin ham: round pink ham slices browned and slightly curled at the edges, on a plate",
+  "items": [
+   "mext:11304"
+  ],
+  "refs": [],
+  "vet": "ham unheated, not grilled; buildings"
+ },
+ {
+  "key": "mext-11305",
+  "ja": "ロースハム フライ",
+  "desc": "Ham fry (ham katsu): a thin breaded cutlet with a golden crumb coat, cut to show a pink ham layer inside",
+  "items": [
+   "mext:11305"
+  ],
+  "refs": [],
+  "vet": "unbreaded ham, other dishes; no ham cutlet"
+ },
+ {
+  "key": "mext-11180",
+  "ja": "チョップドハム",
+  "desc": "Chopped pressed ham: round pink slices showing chunky meat pieces bound together, mosaic-like, on a plate",
+  "items": [
+   "mext:11180",
+   "mext:11179"
+  ],
+  "refs": [],
+  "vet": "illustration"
+ },
+ {
+  "key": "mext-11314",
+  "ja": "ばらベーコン ゆで",
+  "desc": "Boiled bacon: slices of pork belly bacon, pale pink with white fat stripes, soft and limp, on a plate",
+  "items": [
+   "mext:11314"
+  ],
+  "refs": [],
+  "vet": "stews, packaging; no plain boiled bacon"
+ },
+ {
+  "key": "mext-11316",
+  "ja": "ばらベーコン 油いため",
+  "desc": "Stir-fried bacon: crisp browned curled strips of bacon glistening with fat, on a plate",
+  "items": [
+   "mext:11316"
+  ],
+  "refs": [],
+  "vet": "c4 breakfast plate with bacon (not main subject); other dishes"
+ },
+ {
+  "key": "mext-11308",
+  "ja": "ウインナーソーセージ フライ",
+  "desc": "Wiener sausage fry: small sausages coated in golden breadcrumbs and deep-fried, one cut showing pink inside",
+  "items": [
+   "mext:11308"
+  ],
+  "refs": [],
+  "vet": "sausages raw/pan-fried, not deep-fried"
+ },
+ {
+  "key": "mext-11187",
+  "ja": "セミドライソーセージ",
+  "desc": "Semi-dry sausage: a firm dark red salami-like sausage, sliced into rounds with white fat specks",
+  "items": [
+   "mext:11187"
+  ],
+  "refs": [],
+  "vet": "drawing"
+ },
+ {
+  "key": "mext-11190",
+  "ja": "ボロニアソーセージ",
+  "desc": "Bologna sausage: large round slices, smooth pale pink, even texture, fanned on a plate",
+  "items": [
+   "mext:11190"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Lyoner-1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lyoner-1.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Bologna_lunch_meat_style_sausage.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Bologna_lunch_meat_style_sausage.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c0 cut bologna sausage; c3 bologna slices; c2 ring sausage unclear"
+ },
+ {
+  "key": "mext-11191",
+  "ja": "リオナソーセージ",
+  "desc": "Lyoner sausage: round pale pink slices studded with small red and green diced pepper pieces, on a plate",
+  "items": [
+   "mext:11191"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Lyoner-1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lyoner-1.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Bologna_lunch_meat_style_sausage.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Bologna_lunch_meat_style_sausage.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c0 Lyoner-type sausage cut; c2 slices"
+ },
+ {
+  "key": "mext-11192",
+  "ja": "レバーソーセージ",
+  "desc": "slices of liver sausage on a plate: round slices of soft smooth fine paste, dull greyish-brown like pate, matte, one smeared",
+  "items": [
+   "mext:11192"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Leberwurst_gekocht.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Leberwurst_gekocht.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-cat",
+    "file": "File:Liverwurst_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Liverwurst_01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 cut liverwurst; c6 pale liver sausage; c7 pate; c4/c5 other sausages"
+ },
+ {
+  "key": "mext-11193",
+  "ja": "混合ソーセージ",
+  "desc": "Mixed meat and fish sausage: a smooth pink sausage, cut into rounds, uniform fine texture, on a plate",
+  "items": [
+   "mext:11193"
+  ]
+ },
+ {
+  "key": "mext-11197",
+  "ja": "スモークレバー",
+  "desc": "Smoked pork liver: dense dark brown smoked liver slices, smooth and firm, on a plate",
+  "items": [
+   "mext:11197"
+  ],
+  "refs": [],
+  "vet": "dish unclear, prints"
+ },
+ {
+  "key": "mext-11281",
+  "ja": "マトンロース 脂身つき 焼き",
+  "desc": "Grilled mutton loin with fat: lamb loin slices grilled brown with fat edges and grill marks, on a plate",
+  "items": [
+   "mext:11281"
+  ]
+ },
+ {
+  "key": "mext-11200",
+  "ja": "マトンもも肉 脂身つき 生",
+  "desc": "Raw mutton leg with fat: dark red meat with a white fat layer, on a plate",
+  "items": [
+   "mext:11200"
+  ],
+  "refs": [],
+  "vet": "prints"
+ },
+ {
+  "key": "mext-11201",
+  "ja": "ラム肩 脂身つき 生",
+  "desc": "Raw lamb shoulder with fat: pinkish-red lamb slices with seams of white fat, on a plate",
+  "items": [
+   "mext:11201"
+  ]
+ },
+ {
+  "key": "mext-11283",
+  "ja": "ラムもも肉 脂身つき 焼き",
+  "desc": "Grilled lamb leg with fat: lamb slices browned outside and pink inside with fat edges, on a plate",
+  "items": [
+   "mext:11283"
+  ]
+ },
+ {
+  "key": "mext-11204",
+  "ja": "やぎ肉 赤肉 生",
+  "desc": "a block of raw lean goat meat on a plate: dark brick-red meat, completely lean with no white fat, fine grain, plus a few thin slices",
+  "items": [
+   "mext:11204"
+  ],
+  "refs": [],
+  "vet": "c2 sliced raw meat unclear species; others unclear/prints"
+ },
+ {
+  "key": "mext-11207",
+  "ja": "うずら肉 皮つき 生",
+  "desc": "Raw quail meat with skin: small pinkish-red quail pieces with thin pale skin, a tiny dressed bird shape, on a plate",
+  "items": [
+   "mext:11207"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Wachtel-aufgeklappt.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Wachtel-aufgeklappt.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Quail_meat_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Quail_meat_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Quail_meat_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Quail_meat_02.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Quail,_six,_frozen_and_packaged_for_sale.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Quail,_six,_frozen_and_packaged_for_sale.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "raw dressed quail; c5 cooked"
+ },
+ {
+  "key": "mext-11239",
+  "ja": "がちょう フォアグラ ゆで",
+  "desc": "Boiled goose foie gras: a smooth plump lobe of liver, pale beige-yellow, creamy and glossy, sliced, on a plate",
+  "items": [
+   "mext:11239"
+  ],
+  "refs": [],
+  "vet": "live geese, art; no foie gras"
+ },
+ {
+  "key": "mext-11208",
+  "ja": "かも まがも肉 皮なし 生",
+  "desc": "Raw wild duck, skinless: a deep dark red duck breast with no skin or fat, on a plate",
+  "items": [
+   "mext:11208",
+   "mext:11247"
+  ],
+  "refs": [],
+  "vet": "egg plates, duck paintings"
+ },
+ {
+  "key": "mext-11206",
+  "ja": "かも あひる肉 皮つき 生",
+  "desc": "Raw duck with skin: a red duck breast with a thick white fatty skin layer on top, on a plate",
+  "items": [
+   "mext:11206"
+  ],
+  "refs": [],
+  "vet": "people, x-ray, text"
+ },
+ {
+  "key": "mext-11284",
+  "ja": "かも あひる 皮 生",
+  "desc": "Raw duck skin: thick creamy white fatty skin pieces with a pimpled surface, on a plate",
+  "items": [
+   "mext:11284"
+  ],
+  "refs": [],
+  "vet": "people, x-ray, text"
+ },
+ {
+  "key": "mext-11209",
+  "ja": "きじ肉 皮なし 生",
+  "desc": "raw skinless pheasant meat on a plate: a few small boneless fillets of pinkish-red lean meat, fine grain, smooth glossy surface",
+  "items": [
+   "mext:11209"
+  ],
+  "refs": [],
+  "vet": "ships, people"
+ },
+ {
+  "key": "mext-11210",
+  "ja": "七面鳥肉 皮なし 生",
+  "desc": "a raw skinless turkey breast fillet on a plate: one large boneless teardrop-shaped piece of pale pink lean meat, smooth, glossy",
+  "items": [
+   "mext:11210"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Krůtí_prsa.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kr%C5%AFt%C3%AD_prsa.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4 raw skinless turkey breast; c3/c7 cooked shredded; c5 pack unclear"
+ },
+ {
+  "key": "mext-11211",
+  "ja": "すずめ肉 骨・皮つき 生",
+  "desc": "Raw sparrow with bone and skin: tiny whole plucked birds flattened open, pink with pale skin and small bones, on a plate",
+  "items": [
+   "mext:11211"
+  ]
+ },
+ {
+  "key": "mext-11212",
+  "ja": "親鶏手羽 皮つき 生",
+  "desc": "two raw uncooked chicken wings with skin on a plate: pale pinkish-cream raw skin with goose-bump pore texture, soft and moist, the wing joints visible; not cooked, not fried, not golden, no batter",
+  "items": [
+   "mext:11212"
+  ]
+ },
+ {
+  "key": "mext-11214",
+  "ja": "親鶏むね肉 皮なし 生",
+  "desc": "Raw hen breast, skinless: a pale pink chicken breast fillet with no skin, on a plate",
+  "items": [
+   "mext:11214"
+  ],
+  "refs": [],
+  "vet": "prints"
+ },
+ {
+  "key": "mext-11215",
+  "ja": "親鶏もも肉 皮つき 生",
+  "desc": "Raw hen thigh with skin: darker pink chicken thigh meat covered in yellowish skin, on a plate",
+  "items": [
+   "mext:11215"
+  ]
+ },
+ {
+  "key": "mext-11216",
+  "ja": "親鶏もも肉 皮なし 生",
+  "desc": "raw skinless boneless thigh meat on a plate: a flat irregular piece of darker rose-pink meat about the size of a hand, lying flat, visible muscle seams",
+  "items": [
+   "mext:11216"
+  ],
+  "refs": [],
+  "vet": "prints, text"
+ },
+ {
+  "key": "mext-11217",
+  "ja": "親鶏ささみ 生",
+  "desc": "Raw chicken sasami: long slender pale pink tenderloin strips with a thin white tendon, on a plate",
+  "items": [
+   "mext:11217"
+  ]
+ },
+ {
+  "key": "mext-11226",
+  "ja": "鶏もも肉 皮なし ゆで",
+  "desc": "a small bowl of boiled skinless chicken thigh chunks: bite-size boneless pieces of cooked meat, matte opaque white-grey, moist",
+  "items": [
+   "mext:11226"
+  ],
+  "refs": [],
+  "vet": "dishes unclear, no plain boiled thigh"
+ },
+ {
+  "key": "mext-11298",
+  "ja": "鶏ささみ ソテー",
+  "desc": "Sauteed chicken sasami: tender chicken strips pan-fried light golden brown, on a plate",
+  "items": [
+   "mext:11298"
+  ],
+  "refs": [],
+  "vet": "set meal, chicken, flowers"
+ },
+ {
+  "key": "mext-11299",
+  "ja": "鶏ささみ 天ぷら",
+  "desc": "Chicken sasami tempura: strips of chicken in a crisp pale golden lacy batter, on a plate",
+  "items": [
+   "mext:11299"
+  ],
+  "refs": [],
+  "vet": "set meal, chicken, flowers"
+ },
+ {
+  "key": "mext-11238",
+  "ja": "はと肉 皮なし 生",
+  "desc": "raw skinless pigeon breast meat on a plate: two small boneless oval fillets of very dark red lean meat, glossy",
+  "items": [
+   "mext:11238"
+  ],
+  "refs": [],
+  "vet": "live pigeons, old photo"
+ },
+ {
+  "key": "mext-11240",
+  "ja": "ほろほろ鳥肉 皮なし 生",
+  "desc": "raw skinless guinea fowl meat on a plate: a few boneless fillets of pinkish lean meat a little darker than chicken breast, smooth and glossy",
+  "items": [
+   "mext:11240"
+  ],
+  "refs": [],
+  "vet": "bird paintings, prints"
+ },
+ {
+  "key": "mext-11241",
+  "ja": "いなご つくだ煮",
+  "desc": "Inago tsukudani: whole rice locusts simmered in sweet soy, glossy brown grasshoppers with legs, piled in a small dish",
+  "items": [
+   "mext:11241"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Inago_no_tsukudani_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inago_no_tsukudani_02.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Inago_No_Tsukudani_(Sweet_and_sour_grasshoppers).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inago_No_Tsukudani_(Sweet_and_sour_grasshoppers).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Inago_no_tsukudani.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inago_no_tsukudani.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "glazed locust tsukudani; c5 plain dried insects; c3/c4 unclear"
+ },
+ {
+  "key": "mext-11242",
+  "ja": "かえる肉 生",
+  "desc": "raw frog legs on a plate: a pair of slim pale pink skinned legs joined at the hips like a small letter V, meaty thighs and thin shins",
+  "items": [
+   "mext:11242"
+  ],
+  "refs": [],
+  "vet": "live frog, prints"
+ },
+ {
+  "key": "mext-11243",
+  "ja": "すっぽん肉 生",
+  "desc": "raw suppon soft-shelled turtle meat on a plate: chopped pieces of pinkish meat with dark grey skin and thick translucent jelly-like edges",
+  "items": [
+   "mext:11243"
+  ],
+  "refs": [],
+  "vet": "drawings, turtle model, statue"
+ },
+ {
+  "key": "mext-11244",
+  "ja": "はちの子缶詰",
+  "desc": "Canned wasp larvae (hachinoko): small plump cream-brown grubs simmered in sweet soy, glossy, in a small dish",
+  "items": [
+   "mext:11244"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Hachinoko_(wasp_larvae_and_pupae)_for_sale_at_a_grocery_store_in_Japan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hachinoko_(wasp_larvae_and_pupae)_for_sale_at_a_grocery_store_in_Japan.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 cans of hachinoko on shelf"
+ },
+ {
+  "key": "mext-12001",
+  "ja": "うこっけい卵 全卵 生",
+  "desc": "Raw ukokkei silkie egg: a small pale cream-tan egg, beside one cracked into a small dish showing a round orange yolk",
+  "items": [
+   "mext:12001"
+  ]
+ },
+ {
+  "key": "mext-12007",
+  "ja": "鶏卵 全卵 水煮缶詰",
+  "desc": "Canned boiled eggs: whole peeled hard-boiled eggs, smooth white, in a small dish with a little water",
+  "items": [
+   "mext:12007"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:09042jfCuisine_Foods_Philippines_Baliuag_Bulacanfvf_11.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:09042jfCuisine_Foods_Philippines_Baliuag_Bulacanfvf_11.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:09042jfCuisine_Foods_Philippines_Baliuag_Bulacanfvf_19.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:09042jfCuisine_Foods_Philippines_Baliuag_Bulacanfvf_19.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:09042jfCuisine_Foods_Philippines_Baliuag_Bulacanfvf_17.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:09042jfCuisine_Foods_Philippines_Baliuag_Bulacanfvf_17.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "peeled hard-boiled eggs (halved); no can shown"
+ },
+ {
+  "key": "mext-12008",
+  "ja": "鶏卵 加糖全卵",
+  "desc": "Sugared liquid whole egg: a glass of smooth beaten egg, syrupy bright yellow liquid",
+  "items": [
+   "mext:12008"
+  ],
+  "refs": [],
+  "vet": "raw eggs, prints; no sugared liquid egg"
+ },
+ {
+  "key": "mext-12009",
+  "ja": "鶏卵 乾燥全卵",
+  "desc": "Dried whole egg powder: fine pale yellow powder in a small dish",
+  "items": [
+   "mext:12009"
+  ],
+  "refs": [],
+  "vet": "raw eggs, prints; no egg powder"
+ },
+ {
+  "key": "mext-12011",
+  "ja": "鶏卵 卵黄 ゆで",
+  "desc": "a small dish of boiled egg yolks only: round bright yellow hard-cooked yolk balls without any white, two halved showing a dry crumbly yellow interior",
+  "items": [
+   "mext:12011"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Hard_boiled_egg.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hard_boiled_egg.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Boiled_Egg_-_Crossection.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Boiled_Egg_-_Crossection.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Boiled_egg_-_Two_pieces.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Boiled_egg_-_Two_pieces.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 crumbled boiled yolk; c1/c4 halved boiled eggs showing yolk"
+ },
+ {
+  "key": "mext-12012",
+  "ja": "鶏卵 加糖卵黄",
+  "desc": "Sugared egg yolk: thick glossy orange-yellow syrupy liquid in a small glass",
+  "items": [
+   "mext:12012"
+  ],
+  "refs": [],
+  "vet": "sweets, packages; no sugared yolk liquid"
+ },
+ {
+  "key": "mext-12013",
+  "ja": "鶏卵 乾燥卵黄",
+  "desc": "Dried egg yolk powder: fine deep yellow powder in a small dish",
+  "items": [
+   "mext:12013"
+  ],
+  "refs": [],
+  "vet": "waffle iron, ads; no yolk powder"
+ },
+ {
+  "key": "mext-12015",
+  "ja": "鶏卵 卵白 ゆで",
+  "desc": "a small dish of boiled egg whites only: firm glossy white cooked egg halves with the yolk removed, each half an empty hollow white cup",
+  "items": [
+   "mext:12015"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Perfectly_cooked_hard-boiled_egg_cross-section_showing_latebra_structure.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Perfectly_cooked_hard-boiled_egg_cross-section_showing_latebra_structure.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Boiled_Egg_-_Crossection.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Boiled_Egg_-_Crossection.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "halved hard-boiled eggs show cooked white; c5 ramen"
+ },
+ {
+  "key": "mext-12016",
+  "ja": "鶏卵 乾燥卵白",
+  "desc": "Dried egg white powder: fine pure white powder in a small dish",
+  "items": [
+   "mext:12016"
+  ],
+  "refs": [],
+  "vet": "cocoa, dishes; no dried egg white"
+ },
+ {
+  "key": "mext-13001",
+  "ja": "生乳 ジャージー種",
+  "desc": "Raw Jersey milk: a glass of rich creamy ivory-yellow milk",
+  "items": [
+   "mext:13001"
+  ],
+  "refs": [],
+  "vet": "blue cheese, girl with bottle; no raw milk"
+ },
+ {
+  "key": "mext-13002",
+  "ja": "生乳 ホルスタイン種",
+  "desc": "Raw Holstein milk: a glass of plain white milk",
+  "items": [
+   "mext:13002",
+   "mext:13052"
+  ],
+  "refs": [],
+  "vet": "cows being milked (not the food)"
+ },
+ {
+  "key": "mext-13059",
+  "ja": "乳児用液体ミルク",
+  "desc": "Infant liquid milk: a small baby bottle filled with off-white milk",
+  "items": [
+   "mext:13059"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:米国内で販売されている乳児用液体ミルク.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E7%B1%B3%E5%9B%BD%E5%86%85%E3%81%A7%E8%B2%A9%E5%A3%B2%E3%81%95%E3%82%8C%E3%81%A6%E3%81%84%E3%82%8B%E4%B9%B3%E5%85%90%E7%94%A8%E6%B6%B2%E4%BD%93%E3%83%9F%E3%83%AB%E3%82%AF.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 liquid formula bottles; rest ads/charts"
+ },
+ {
+  "key": "mext-13009",
+  "ja": "全粉乳",
+  "desc": "Whole milk powder: fine cream-coloured powder in a small dish",
+  "items": [
+   "mext:13009"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:PowderedMilk.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:PowderedMilk.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Powdered_whole_milk,_Heino,_1940s.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Powdered_whole_milk,_Heino,_1940s.JPG",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Powdered_egg_and_milk,_United_States,_1939-1945_Wellcome_L0059407.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Powdered_egg_and_milk,_United_States,_1939-1945_Wellcome_L0059407.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 white milk powder; c4/c5 powdered-milk tins"
+ },
+ {
+  "key": "mext-13011",
+  "ja": "乳児用調製粉乳",
+  "desc": "Infant formula powder: fine pale cream powder in a small dish with a measuring scoop",
+  "items": [
+   "mext:13011"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Baby_Formula_Powder_(50841930296).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Baby_Formula_Powder_(50841930296).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:HK_TKO_將軍澳廣場_Tseung_Kwan_O_Plaza_mall_September_2021_SS2_70.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:HK_TKO_%E5%B0%87%E8%BB%8D%E6%BE%B3%E5%BB%A3%E5%A0%B4_Tseung_Kwan_O_Plaza_mall_September_2021_SS2_70.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 formula powder in scoop; c5 formula cans on shelf"
+ },
+ {
+  "key": "mext-13012",
+  "ja": "無糖練乳",
+  "desc": "Evaporated milk: thick pale tan-cream liquid in a small jug",
+  "items": [
+   "mext:13012"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Dosenmilch.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dosenmilch.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:MODOBordens.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:MODOBordens.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 Borden evaporated unsweetened can; c0 cans with poured milk; c2 glass of milk unclear"
+ },
+ {
+  "key": "mext-13015",
+  "ja": "クリーム 乳脂肪・植物性脂肪",
+  "desc": "Fresh cream: thick white liquid cream in a small jug",
+  "items": [
+   "mext:13015"
+  ],
+  "refs": [],
+  "vet": "milk-like liquids and desserts; can't confirm cream"
+ },
+ {
+  "key": "mext-13018",
+  "ja": "ホイップクリーム 乳脂肪・植物性脂肪",
+  "desc": "Whipped cream: soft white piped peaks of whipped cream in a small dish",
+  "items": [
+   "mext:13018",
+   "mext:13019"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:And_some_whipped_cream_(4315201282).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:And_some_whipped_cream_(4315201282).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Crème_Chantilly.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cr%C3%A8me_Chantilly.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 piped whipped cream in bowl; c1 whipped cream on brownie; others garnish"
+ },
+ {
+  "key": "mext-13021",
+  "ja": "コーヒーホワイトナー 液状 乳脂肪・植物性脂肪",
+  "desc": "a tiny round plastic portion cup of liquid coffee creamer, the size of a thimble, its foil lid peeled back to show flat smooth white liquid filling it level to the rim, on a small saucer; plain liquid, no whipped cream swirl, no foam",
+  "items": [
+   "mext:13021"
+  ]
+ },
+ {
+  "key": "mext-13023",
+  "ja": "コーヒーホワイトナー 粉末状 乳脂肪",
+  "desc": "Powdered coffee creamer: fine white powder in a small dish",
+  "items": [
+   "mext:13023",
+   "mext:13024"
+  ]
+ },
+ {
+  "key": "mext-13030",
+  "ja": "乳酸菌飲料 非乳製品",
+  "desc": "Non-dairy lactic acid drink: a glass of thin cloudy translucent white drink",
+  "items": [
+   "mext:13030"
+  ],
+  "refs": [],
+  "vet": "Yakult bottles (dairy type, lookalike for non-dairy)"
+ },
+ {
+  "key": "mext-13031",
+  "ja": "エダムチーズ",
+  "desc": "Edam cheese: a round ball of cheese with red wax rind, a wedge cut showing pale yellow paste",
+  "items": [
+   "mext:13031"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:SmallEdamCheese.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SmallEdamCheese.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:006_Cheese_store_in_Amsterdam,_Netherlands_-_kaaswinkel.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:006_Cheese_store_in_Amsterdam,_Netherlands_-_kaaswinkel.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 Edam with red rind; c3 shelves of red-wax Edam balls"
+ },
+ {
+  "key": "mext-13032",
+  "ja": "エメンタールチーズ",
+  "desc": "Emmental cheese: a pale yellow wedge with large round holes",
+  "items": [
+   "mext:13032"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Emmental_(fromage)_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Emmental_(fromage)_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Emmentaler.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Emmentaler.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "enwiki",
+    "file": "File:Emmentaler_Premier_Cru.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Emmentaler_Premier_Cru.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "enwiki-page",
+    "file": "File:Selection_Rolf_Beeler_Emmental.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Selection_Rolf_Beeler_Emmental.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "Emmental with holes; c3 cows, c4/c6 dairy"
+ },
+ {
+  "key": "mext-13039",
+  "ja": "ブルーチーズ",
+  "desc": "Blue cheese: a crumbly white wedge streaked with blue-green veins",
+  "items": [
+   "mext:13039"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Danish_Blue_cheese.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Danish_Blue_cheese.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Blue_Stilton_Quarter_Front.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Blue_Stilton_Quarter_Front.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Bleu_de_Gex.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bleu_de_Gex.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki",
+    "file": "File:Bleu_au_lait_de_chèvre.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bleu_au_lait_de_ch%C3%A8vre.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "enwiki-page",
+    "file": "File:2015-01-25_Jersey_Blue_-_Städtchäsi_Lichtensteig_-_der_Schweizer_-_hu_-_8005.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2015-01-25_Jersey_Blue_-_St%C3%A4dtch%C3%A4si_Lichtensteig_-_der_Schweizer_-_hu_-_8005.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "blue-veined cheeses; c4 orange blue unclear"
+ },
+ {
+  "key": "mext-13057",
+  "ja": "やぎチーズ",
+  "desc": "Goat cheese: a small white log with a soft bloomy rind, a round slice cut",
+  "items": [
+   "mext:13057"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Goat_cheese_with_thymus.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Goat_cheese_with_thymus.JPG",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Crottin_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Crottin_02.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "goat cheese log and rounds; c4/c5 dishes"
+ },
+ {
+  "key": "mext-13058",
+  "ja": "リコッタチーズ",
+  "desc": "Ricotta: soft moist white grainy curds in a small bowl",
+  "items": [
+   "mext:13058"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Ricotta.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ricotta.jpeg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Ricotta_salata_e_zucchina.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ricotta_salata_e_zucchina.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "fresh ricotta; c4 unclear; c6 aged cheese"
+ },
+ {
+  "key": "mext-13041",
+  "ja": "チーズスプレッド",
+  "desc": "Cheese spread: smooth creamy pale yellow spread in a small dish",
+  "items": [
+   "mext:13041"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Hall's_Beer_Cheese_-_The_Original_Snappy_Beer_Cheese.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hall%27s_Beer_Cheese_-_The_Original_Snappy_Beer_Cheese.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Beer_Cheese_Picture_Wiki.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Beer_Cheese_Picture_Wiki.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "tubs of cheese spread; c2 unclear"
+ },
+ {
+  "key": "mext-13046",
+  "ja": "ラクトアイス 低脂肪",
+  "desc": "Low-fat lacto ice: a scoop of white vanilla ice in a small cup",
+  "items": [
+   "mext:13046"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Meiji_Essel_super_cup_(Super_vanilla).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Meiji_Essel_super_cup_(Super_vanilla).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Meiji_Essel_Super_Cup_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Meiji_Essel_Super_Cup_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:MEIJI_ESSEL_SUPER_CUP_CHO-VANILLA_ICE_CREAM.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:MEIJI_ESSEL_SUPER_CUP_CHO-VANILLA_ICE_CREAM.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:MEIJI_ESSEL_SUPER_CUP_CHO-VANILLA_ICE_CREAM_(14).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:MEIJI_ESSEL_SUPER_CUP_CHO-VANILLA_ICE_CREAM_(14).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "ice cream cups (lacto-ice indistinguishable); c2 matcha flavour"
+ },
+ {
+  "key": "mext-13048",
+  "ja": "カゼイン",
+  "desc": "Casein: fine white powder in a small dish",
+  "items": [
+   "mext:13048"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Organiccaseinproteinbag.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Organiccaseinproteinbag.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Caseinesamplejar.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Caseinesamplejar.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 casein bag, c4 jar labelled caseine"
+ },
+ {
+  "key": "mext-13050",
+  "ja": "チーズホエーパウダー",
+  "desc": "Cheese whey powder: fine pale cream-yellow powder in a small dish",
+  "items": [
+   "mext:13050"
+  ],
+  "refs": [],
+  "vet": "old photo, chart"
+ },
+ {
+  "key": "mext-13051",
+  "ja": "人乳",
+  "desc": "Human breast milk: thin bluish-white milk in a small baby bottle",
+  "items": [
+   "mext:13051"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Bottles_of_Donated_Human_Milk_in_a_Fridge.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bottles_of_Donated_Human_Milk_in_a_Fridge.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 bottles of expressed milk; others art/signs"
+ },
+ {
+  "key": "mext-14003",
+  "ja": "米ぬか油",
+  "desc": "Rice bran oil: clear pale golden oil in a small glass dish",
+  "items": [
+   "mext:14003",
+   "mext:14014"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-cat",
+    "file": "File:Dune_Aura_Rice_Bran_oil_bottle.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dune_Aura_Rice_Bran_oil_bottle.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 rice bran oil bottles; c0 label unreadable"
+ },
+ {
+  "key": "mext-14004",
+  "ja": "サフラワー油 ハイオレイック",
+  "desc": "Vegetable oil: clear pale yellow oil in a small glass dish",
+  "items": [
+   "mext:14004",
+   "mext:14025",
+   "mext:14005",
+   "mext:14011",
+   "mext:14026",
+   "mext:14027",
+   "mext:14012"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Bequer-B100-SOJA-SOYBEAM.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bequer-B100-SOJA-SOYBEAM.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 plain vegetable oil in beaker; c1 branded unclear"
+ },
+ {
+  "key": "mext-14007",
+  "ja": "とうもろこし油",
+  "desc": "Corn oil: clear golden yellow oil in a small glass dish",
+  "items": [
+   "mext:14007"
+  ],
+  "refs": [],
+  "vet": "c0 oil jug type unclear; corn cobs"
+ },
+ {
+  "key": "mext-14009",
+  "ja": "パーム油",
+  "desc": "Palm oil: a semi-solid creamy pale orange-yellow fat in a small dish",
+  "items": [
+   "mext:14009"
+  ],
+  "refs": [
+   {
+    "n": 6,
+    "origin": "enwiki",
+    "file": "File:Palm_oil.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Palm_oil.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c6 semi-solid orange palm oil in dish; c2/c0 liquid red oil with fruit unclear; plantations rejected"
+ },
+ {
+  "key": "mext-14010",
+  "ja": "パーム核油",
+  "desc": "Palm kernel oil: a solid white fat in a small dish",
+  "items": [
+   "mext:14010"
+  ],
+  "refs": [],
+  "vet": "coconuts, palm fruit; no clear solid white palm kernel oil"
+ },
+ {
+  "key": "mext-14028",
+  "ja": "ぶどう油",
+  "desc": "Grapeseed oil: clear pale greenish-yellow oil in a small glass dish",
+  "items": [
+   "mext:14028"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Grapeseed-oil.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Grapeseed-oil.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:11_-_IMG_20170402_194004.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:11_-_IMG_20170402_194004.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Huile_de_pépins_de_raisins.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Huile_de_p%C3%A9pins_de_raisins.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:HK_SYP_Sai_Ying_Pun_Queen's_Road_West_shop_759_store_food_goods_食油_eating_oil_April_2020_SS2_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:HK_SYP_Sai_Ying_Pun_Queen%27s_Road_West_shop_759_store_food_goods_%E9%A3%9F%E6%B2%B9_eating_oil_April_2020_SS2_01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "grapeseed oil bottles"
+ },
+ {
+  "key": "mext-14015",
+  "ja": "牛脂",
+  "desc": "Beef tallow: a solid creamy white block of fat in a small dish",
+  "items": [
+   "mext:14015"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Tallow-beef_suet_after_rendering.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tallow-beef_suet_after_rendering.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 white tallow in jar; c1 marbled beef (not tallow)"
+ },
+ {
+  "key": "mext-14032",
+  "ja": "たらのあぶら",
+  "desc": "Cod liver oil: clear amber-golden oil in a small glass dish",
+  "items": [
+   "mext:14032"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Möller's_cod_liver_oil.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:M%C3%B6ller%27s_cod_liver_oil.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 cod liver oil bottle; c4 old emulsion bottles; c5 generic oil"
+ },
+ {
+  "key": "mext-14033",
+  "ja": "マーガリン 家庭用 無塩",
+  "desc": "Margarine: a pale yellow block of soft spread with a knife-smoothed surface in a small dish",
+  "items": [
+   "mext:14033",
+   "mext:14029",
+   "mext:14034"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Margarine.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Margarine.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 tub of soft margarine; c0/c7 could be butter (lookalike)"
+ },
+ {
+  "key": "mext-14022",
+  "ja": "ショートニング 家庭用",
+  "desc": "Shortening: a soft smooth pure white solid fat in a small dish",
+  "items": [
+   "mext:14022",
+   "mext:14030",
+   "mext:14031"
+  ],
+  "refs": [],
+  "vet": "white fats unclear (lard lookalike); ads"
+ },
+ {
+  "key": "mext-15001",
+  "ja": "甘納豆 あずき",
+  "desc": "Amanatto azuki: small whole red beans candied and coated in sugar, glistening, in a small dish",
+  "items": [
+   "mext:15001"
+  ],
+  "refs": [],
+  "vet": "mixed or other amanatto; no clear azuki amanatto"
+ },
+ {
+  "key": "mext-15002",
+  "ja": "甘納豆 いんげんまめ",
+  "desc": "Amanatto kidney beans: large whole kidney beans, pale and purple-mottled, candied and sugar-coated, in a small dish",
+  "items": [
+   "mext:15002"
+  ],
+  "refs": [],
+  "vet": "c0 large sugared pieces species unclear; mixes"
+ },
+ {
+  "key": "mext-15003",
+  "ja": "甘納豆 えんどう",
+  "desc": "Amanatto peas: whole green peas candied and sugar-glazed, in a small dish",
+  "items": [
+   "mext:15003"
+  ],
+  "refs": [],
+  "vet": "mixed amanatto plates; no clear pea amanatto"
+ },
+ {
+  "key": "mext-15146",
+  "ja": "今川焼 カスタードクリーム入り",
+  "desc": "Imagawayaki with custard: a thick round griddle cake, golden brown with pale sides, cut open showing yellow custard",
+  "items": [
+   "mext:15146"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "enwiki-page",
+    "file": "File:Chichibu_(4488803367).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chichibu_(4488803367).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4 imagawayaki bitten showing custard; c0 has red bean filling; stalls"
+ },
+ {
+  "key": "mext-15006",
+  "ja": "ういろう 白",
+  "desc": "White uiro: smooth dense steamed rice-flour cake, semi-translucent white, cut into rectangular slices",
+  "items": [
+   "mext:15006"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Aoyagiuirou_ac_(1).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Aoyagiuirou_ac_(1).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 white uiro slices; c0 tri-colour mix; others other colours/packaged"
+ },
+ {
+  "key": "mext-15147",
+  "ja": "ういろう 黒",
+  "desc": "Black uiro: smooth dense steamed cake, dark brown from brown sugar, semi-translucent, cut into rectangular slices",
+  "items": [
+   "mext:15147"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:CodazziNairo1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CodazziNairo1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 brown uiro slices; c4/c7 dark sweets unclear (yokan lookalike); c0 tri-colour"
+ },
+ {
+  "key": "mext-15007",
+  "ja": "うぐいすもち こしあん入り",
+  "desc": "uguisu mochi: oval soft mochi with slightly pointed ends like a small bird, completely covered all over in pale green soybean flour powder, one cut open to show smooth dark purple-brown bean paste inside, no whole beans; green all over, not white",
+  "items": [
+   "mext:15007",
+   "mext:15148"
+  ]
+ },
+ {
+  "key": "mext-15149",
+  "ja": "かしわもち つぶしあん入り",
+  "desc": "kashiwa mochi on a plate: a flat white half-moon rice cake folded like a taco, the whole cake wrapped inside a large green oak leaf folded around it, only a little white showing",
+  "items": [
+   "mext:15149"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Kashiwa-mochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kashiwa-mochi.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Kashiwa_mochi_on_a_leave.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kashiwa_mochi_on_a_leave.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Kashiwa-mochi_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kashiwa-mochi_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "kashiwa-mochi on oak leaf; c5/c7 unclear; prints"
+ },
+ {
+  "key": "mext-15010",
+  "ja": "かのこ",
+  "desc": "Kanoko: a ball of bean paste covered with glossy whole candied red beans, in a small dish",
+  "items": [
+   "mext:15010"
+  ],
+  "refs": [],
+  "vet": "prints, people, horse"
+ },
+ {
+  "key": "mext-15011",
+  "ja": "かるかん",
+  "desc": "Karukan: white spongy steamed yam cake with fine pores, cut into rectangles",
+  "items": [
+   "mext:15011"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Karukan_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Karukan_01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 karukan slices; c1-c4 karukan manju (filled variant)"
+ },
+ {
+  "key": "mext-15012",
+  "ja": "きび団子",
+  "desc": "Kibi dango: small soft chewy pale yellow flattened round dumplings dusted with starch, in a small dish",
+  "items": [
+   "mext:15012"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Kibidango01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Kibidango01.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c0 pale kibi dango on plate; c1 print"
+ },
+ {
+  "key": "mext-15013",
+  "ja": "ぎゅうひ",
+  "desc": "Gyuhi: soft chewy translucent white rice-flour sweet, dusted with starch, cut into blocks",
+  "items": [
+   "mext:15013"
+  ],
+  "refs": [],
+  "vet": "c0 package, food not visible; c1 nerikiri-like"
+ },
+ {
+  "key": "mext-15014",
+  "ja": "きりざんしょ",
+  "desc": "Kirizansho: chewy mochi sticks in white, pale pink and light brown, flat and rectangular, in a small dish",
+  "items": [
+   "mext:15014"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Kirizansho.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kirizansho.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 kirizansho sticks with package"
+ },
+ {
+  "key": "mext-15015",
+  "ja": "きんぎょく糖",
+  "desc": "Kingyokuto: translucent agar jelly cubes with a crisp sugar crust, clear and pale, in a small dish",
+  "items": [
+   "mext:15015"
+  ]
+ },
+ {
+  "key": "mext-15016",
+  "ja": "きんつば",
+  "desc": "Kintsuba: a square block of chunky red bean paste with a thin pale griddled batter coat, beans visible on the sides",
+  "items": [
+   "mext:15016"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Kintsuba_of_Shibafune_Koide_(2).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kintsuba_of_Shibafune_Koide_(2).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Potato-kintsuba,katori-city,japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Potato-kintsuba,katori-city,japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-cat",
+    "file": "File:Kintsuba_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kintsuba_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-cat",
+    "file": "File:Kintsuba_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kintsuba_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-cat",
+    "file": "File:Kintsuba.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kintsuba.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "kintsuba squares; c0/c2/c6 unclear"
+ },
+ {
+  "key": "mext-15150",
+  "ja": "草もち つぶしあん入り",
+  "desc": "Kusa mochi: green mugwort rice cake, round and soft, with chunky red bean paste inside, in a small dish",
+  "items": [
+   "mext:15150"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Yomogi-dango_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yomogi-dango_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "enwiki-page",
+    "file": "File:Kusa_mochi_-_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kusa_mochi_-_2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "green kusa-mochi; c0 slab unclear; plants"
+ },
+ {
+  "key": "mext-15151",
+  "ja": "くし団子 つぶしあん入り",
+  "desc": "Kushi dango with bean paste: three round white dumplings on a bamboo skewer, topped with chunky red bean paste",
+  "items": [
+   "mext:15151"
+  ]
+ },
+ {
+  "key": "mext-15121",
+  "ja": "くずもち 関西風 くずでん粉製品",
+  "desc": "Kansai kuzumochi: glassy clear translucent jelly cubes dusted with kinako and drizzled with black sugar syrup",
+  "items": [
+   "mext:15121"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:140614_Yagyu_Iris_Garden_Nara_Japan07s.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:140614_Yagyu_Iris_Garden_Nara_Japan07s.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki-page",
+    "file": "File:2010_Kuzumochi(Kudzu_starch_cake)_by_Sanda-Minoya.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2010_Kuzumochi(Kudzu_starch_cake)_by_Sanda-Minoya.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "translucent Kansai-style kuzumochi; opaque pieces are Kanto style"
+ },
+ {
+  "key": "mext-15122",
+  "ja": "くずもち 関東風 小麦でん粉製品",
+  "desc": "Kanto kuzumochi: opaque milky white triangle wedges topped with kinako and dark black syrup",
+  "items": [
+   "mext:15122"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Kudzu_starch_cake,katori-city,japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Kudzu_starch_cake,katori-city,japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "enwiki-page",
+    "file": "File:Funabashiya5.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Funabashiya5.JPG",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-cat",
+    "file": "File:Funabashiya_Kuzumochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Funabashiya_Kuzumochi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "opaque Kanto-style kuzumochi with kinako; translucent ones are Kansai"
+ },
+ {
+  "key": "mext-15020",
+  "ja": "げっぺい",
+  "desc": "Geppei mooncake: a round baked cake with a golden brown crust and stamped pattern, cut showing bean paste filling",
+  "items": [
+   "mext:15020"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Mooncake.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mooncake.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Mooncake1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mooncake1.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Lotus_seed_paste.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lotus_seed_paste.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "enwiki",
+    "file": "File:Mooncake_3-4,_lotus_seed_paste.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mooncake_3-4,_lotus_seed_paste.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "mooncakes; c6/c7 other sweets"
+ },
+ {
+  "key": "mext-15123",
+  "ja": "五平もち",
+  "desc": "Gohei mochi: a flattened oval rice cake on a wooden skewer, grilled and glazed with sweet brown miso sauce",
+  "items": [
+   "mext:15123"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:CodazziGoheimochi1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CodazziGoheimochi1.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Gohei_mochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gohei_mochi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "flat grilled gohei-mochi with sauce; c0/c3/c4 dango-style unclear"
+ },
+ {
+  "key": "mext-15153",
+  "ja": "桜もち 関西風 つぶしあん入り",
+  "desc": "Kansai sakura mochi (domyoji): a pink ball of coarse grainy steamed rice wrapped in a salted cherry leaf, red bean inside",
+  "items": [
+   "mext:15153"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Sakuramochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakuramochi.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "jawiki-page",
+    "file": "File:Sakura-mochi_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakura-mochi_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "granular pink Domyoji (Kansai) sakuramochi; c0/c2 crepe Kanto style"
+ },
+ {
+  "key": "mext-15152",
+  "ja": "桜もち 関東風 つぶしあん入り",
+  "desc": "Kanto sakura mochi (chomeiji): a thin pink crepe rolled around red bean paste and wrapped in a salted cherry leaf",
+  "items": [
+   "mext:15152"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:A_rice_cake_filled_with_sweet_bean_paste_and_wrapped_in_a_pickled_cherry_leaf,katori-city,japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:A_rice_cake_filled_with_sweet_bean_paste_and_wrapped_in_a_pickled_cherry_leaf,katori-city,japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Sakura-mochi_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakura-mochi_003.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "crepe-rolled Chomeiji (Kanto) sakuramochi; c1/c5 Kansai style"
+ }
+]

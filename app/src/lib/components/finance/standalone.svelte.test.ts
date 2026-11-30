@@ -1,0 +1,310 @@
+// お金's own app's store (standalone.svelte.ts) against a fake relay and a fake copy: how it opens (no key, a key
+// without its person, the guest's), the reads (an empty poll stores only its cursor: the rows, the ledger and the
+// IndexedDB copy left alone; pages followed; another epoch read whole; a forbidden read is the guest's), the pairing
+// (a code's and a key's replies as the page says them; pairing as the other member drops this phone's money; in a
+// browser tab another person's island key replaced only when they say so), and この端末を外す drops the money alone
+// (a read in flight writes nothing after it): in a browser tab (the island's storage too) the island's key, queue and outbox
+// stay; in the home-screen app (its own) the key goes. The real relay's side of each: money-app.spec (e2e/record.ts).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EventRow } from '#lib/contract/api.ts';
+import { LIVE, type KV } from '#lib/sync/storage.ts';
+
+const h = vi.hoisted(() => ({
+  replies: [] as (object | Promise<object>)[],
+  posts: [] as Record<string, unknown>[],
+  writes: [] as string[],
+  cleared: 0,
+  whoami: { ok: true, me: 'A' } as object,
+}));
+vi.mock('#lib/sync/transport.ts', () => ({
+  post: async (action: string, body: Record<string, unknown> = {}, o: { key?: string | null } = {}) =>
+    (h.posts.push({ action, ...body, ...(o.key === null ? { keyless: true } : {}) }), h.replies.shift() ?? { ok: false, error: 'offline' }),
+  whoami: async () => h.whoami
+}));
+vi.mock('./moneyCache.ts', () => ({
+  readMoney: async () => null,
+  writeMoney: async () => void h.writes.push('rows'),
+  writeCursor: async () => void h.writes.push('cursor'),
+  dropMoney: async () => void h.writes.push('drop')
+}));
+vi.mock('#lib/sync/cache.ts', () => ({ clearCache: async () => void h.cleared++ }));
+
+const kv = (init: Record<string, string> = {}): KV & { m: Map<string, string> } => {
+  const m = new Map(Object.entries(init));
+  return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+};
+const ent = (id: string) => JSON.stringify({ id, k: 'x', d: '2026-11-03', amt: 1000, payer: 'A', ps: 5000, desc: '', cat: '食費' });
+const row = (at: string, type: string, data: string): EventRow => [at, 'A', `ev-${at}`, type as EventRow[3], data];
+const reply = (now: string, events: EventRow[], rev = 'r1') => ({ ok: true, me: 'A', now, rev, rows: { events } });
+
+async function fresh(local: KV, standalone = false, session: KV | null = null) {
+  vi.resetModules();
+  (await import('#lib/sync/storage.ts')).configureStorage({ local, session });
+  vi.stubGlobal('navigator', { onLine: true, ...(standalone ? { standalone: true } : {}) });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
+  vi.stubGlobal('location', { search: '' });
+  await import('#lib/i18n/money.ts');
+  const { standaloneMoney } = await import('./standalone.svelte.ts');
+  return standaloneMoney;
+}
+const settle = () => new Promise((ok) => setTimeout(ok, 0));
+const reset = () => ((h.replies = []), (h.posts = []), (h.writes = []), (h.cleared = 0), (h.whoami = { ok: true, me: 'A' }));
+const paired = () => ({ [LIVE.key]: 'k'.repeat(32), [LIVE.me]: '"A"' });
+
+describe('お金 (/money): opening', () => {
+  beforeEach(reset);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('no key: the pairing, nothing asked of the relay', async () => {
+    const m = await fresh(kv());
+    await m.start();
+    expect([m.state, h.posts]).toEqual(['pair', []]);
+  });
+  it('a key kept without its person: whoami says whose (kept); the guest’s: メンバー専用; unreachable: the pairing', async () => {
+    const local = kv({ [LIVE.key]: 'k'.repeat(32) });
+    h.whoami = { ok: true, me: 'B' };
+    const m = await fresh(local);
+    await m.start();
+    expect([m.state, m.me, local.m.get(LIVE.me)]).toEqual(['ready', 'B', '"B"']);
+    h.whoami = { ok: true, me: 'G' };
+    const g = await fresh(kv({ [LIVE.key]: 'k'.repeat(32) }));
+    await g.start();
+    expect(g.state).toBe('guest');
+    h.whoami = { ok: false, error: 'offline' };
+    const off = await fresh(kv({ [LIVE.key]: 'k'.repeat(32) }));
+    await off.start();
+    expect(off.state).toBe('pair');
+  });
+});
+
+describe('お金 (/money): reads', () => {
+  beforeEach(reset);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('an empty poll stores the cursor alone: the rows, the ledger and the copy as they were', async () => {
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]));
+    const m = await fresh(kv({ [LIVE.key]: 'k'.repeat(32), [LIVE.me]: '"A"' }));
+    await m.start();
+    await settle();
+    expect(h.writes).toEqual(['rows']);
+    const ledger = m.ledger;
+    expect([...ledger.all.keys()]).toEqual(['a']);
+    h.replies.push(reply('2026-11-29T00:01:00.000Z', []));
+    await m.refresh();
+    expect(h.writes).toEqual(['rows', 'cursor']);
+    expect(m.ledger).toBe(ledger);
+    // a poll with a row: the copy written again
+    h.replies.push(reply('2026-11-29T00:02:00.000Z', [row('2026-11-29T00:01:30.000Z', 'fin_e', ent('b'))]));
+    await m.refresh();
+    expect(h.writes).toEqual(['rows', 'cursor', 'rows']);
+    expect([...m.ledger.all.keys()].sort()).toEqual(['a', 'b']);
+  });
+  it('the money slice paged (`after` the last page’s next), then read on `since` the last read’s time', async () => {
+    h.replies.push({ ...reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]), next: 'p1' });
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:01:00.000Z', 'fin_e', ent('b'))]));
+    const m = await fresh(kv(paired()));
+    await m.start();
+    await settle();
+    expect([...m.ledger.all.keys()].sort()).toEqual(['a', 'b']);
+    h.replies.push(reply('2026-11-29T00:05:00.000Z', []));
+    await m.refresh();
+    expect(h.posts.map(({ action, kinds, since, after }) => ({ action, kinds, since, after }))).toEqual([
+      { action: 'snapshot', kinds: 'fin', since: undefined, after: undefined },
+      { action: 'snapshot', kinds: 'fin', since: undefined, after: 'p1' },
+      { action: 'snapshot', kinds: 'fin', since: '2026-11-29T00:00:00.000Z', after: undefined }
+    ]);
+  });
+  it('another epoch than the copy’s (the record rebuilt): read again whole, the old rows dropped', async () => {
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))], 'r1'));
+    const m = await fresh(kv(paired()));
+    await m.start();
+    await settle();
+    h.replies.push(reply('2026-11-29T00:01:00.000Z', [], 'r2'), reply('2026-11-29T00:01:00.000Z', [row('2026-11-29T00:00:30.000Z', 'fin_e', ent('b'))], 'r2'));
+    await m.refresh();
+    expect(h.posts.at(-1)).toMatchObject({ action: 'snapshot', kinds: 'fin' });
+    expect(h.posts.at(-1)).not.toHaveProperty('since');
+    expect([...m.ledger.all.keys()]).toEqual(['b']);
+  });
+  it('a read refused forbidden (the guest’s key, pasted before or rotated): メンバー専用, never the money; offline: the copy, said offline', async () => {
+    h.replies.push({ ok: false, error: 'forbidden' });
+    const m = await fresh(kv(paired()));
+    await m.start();
+    await settle();
+    expect(m.state).toBe('guest');
+    const off = await fresh(kv(paired()));
+    await off.start();
+    await settle();
+    expect([off.state, off.offline, off.failed]).toEqual(['ready', true, false]);
+  });
+});
+
+describe('お金 (/money): pairing', () => {
+  beforeEach(reset);
+  afterEach(() => vi.unstubAllGlobals());
+  it('a code: its member’s key and person kept, ready (a page let go is let back); asked keyless', async () => {
+    const local = kv({ [LIVE.moneyOff]: '1' });
+    const m = await fresh(local);
+    await m.start();
+    h.replies.push({ ok: true, me: 'B', key: 'b'.repeat(64) });
+    expect(await m.redeem('ABCD-EFGH')).toBe('ok');
+    expect(h.posts[0]).toEqual({ action: 'pairredeem', code: 'ABCD-EFGH', keyless: true });
+    expect([m.state, m.me, local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.moneyOff)]).toEqual(['ready', 'B', 'b'.repeat(64), '"B"', undefined]);
+  });
+  it('a code refused: said as pair.ts reads it, nothing kept', async () => {
+    const local = kv();
+    const m = await fresh(local);
+    await m.start();
+    h.replies.push({ ok: false, error: 'forbidden' });
+    expect(await m.redeem('ABCD-EFGH')).toBe('wrong');
+    expect([m.state, local.m.get(LIVE.key)]).toEqual(['pair', undefined]);
+  });
+  describe("in a browser tab holding the other member's island key", () => {
+    const island = { id: 'i1', type: 'tally', data: { date: '2026-11-29' }, queuedAt: 1, tries: 0, nextAt: 0 };
+    const held = () => kv({ [LIVE.key]: 'a'.repeat(64), [LIVE.me]: '"A"', [LIVE.moneyOff]: '1', [LIVE.queue]: JSON.stringify([island]), [LIVE.outbox]: '{"k":"h","es":[]}' });
+    it('asks first, naming whose; refused, the island keeps its key, person, queue and outbox', async () => {
+      const local = held();
+      const m = await fresh(local);
+      await m.start();
+      h.replies.push({ ok: true, me: 'B', key: 'b'.repeat(64) });
+      const ask = vi.fn((_m: string) => false);
+      expect(await m.redeem('ABCD-EFGH', ask)).toBe('kept');
+      expect(ask.mock.calls[0][0]).toContain(m.names.A);
+      expect([m.state, local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.outbox)]).toEqual(['pair', 'a'.repeat(64), '"A"', '{"k":"h","es":[]}']);
+      expect(JSON.parse(local.m.get(LIVE.queue)!)).toHaveLength(1);
+      expect(h.writes).not.toContain('drop');
+    });
+    it("confirmed: replaced, that person's unsent island events and outbox dropped (a pasted key alike)", async () => {
+      const local = held();
+      const m = await fresh(local);
+      await m.start();
+      h.whoami = { ok: true, me: 'B' };
+      expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
+      expect([m.state, local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue), local.m.get(LIVE.outbox)]).toEqual(['ready', 'b'.repeat(64), '"B"', undefined, undefined]);
+    });
+    it('the home-screen app (its own storage) asks nothing', async () => {
+      const local = held();
+      const m = await fresh(local, true);
+      await m.start();
+      h.replies.push({ ok: true, me: 'B', key: 'b'.repeat(64) });
+      const ask = vi.fn((_m: string) => false);
+      expect(await m.redeem('ABCD-EFGH', ask)).toBe('ok');
+      expect([ask.mock.calls.length, local.m.get(LIVE.key)]).toEqual([0, 'b'.repeat(64)]);
+    });
+  });
+  it('pairing as the other member drops this phone’s queued money and copy; as the same member keeps them', async () => {
+    const money = JSON.stringify([{ id: 'f1', type: 'fin_e', data: { id: 'x' }, queuedAt: 1, tries: 0, nextAt: 0 }]);
+    const local = kv({ [LIVE.me]: '"A"', [LIVE.queue]: money });
+    const m = await fresh(local);
+    await m.start();
+    h.whoami = { ok: true, me: 'A' };
+    expect(await m.pairKey('a'.repeat(64))).toBe('ok');
+    const ids = () => (JSON.parse(local.m.get(LIVE.queue) ?? '[]') as { id: string }[]).map((e) => e.id);
+    expect([ids(), h.writes.includes('drop')]).toEqual([['f1'], false]);
+    h.whoami = { ok: true, me: 'B' };
+    expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
+    expect([ids(), local.m.get(LIVE.me), h.writes.includes('drop')]).toEqual([[], '"B"', true]);
+  });
+  it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable offline, busy wait', async () => {
+    const local = kv();
+    const m = await fresh(local);
+    await m.start();
+    h.whoami = { ok: false, error: 'unauthorized' };
+    expect(await m.pairKey('c'.repeat(64))).toBe('wrong');
+    h.whoami = { ok: false, error: 'offline' };
+    expect(await m.pairKey('c'.repeat(64))).toBe('offline');
+    h.whoami = { ok: false, error: 'busy' };
+    expect(await m.pairKey('c'.repeat(64))).toBe('wait');
+    h.whoami = { ok: true, me: 'G' };
+    expect(await m.pairKey('c'.repeat(64))).toBe('guest');
+    expect([m.state, local.m.get(LIVE.key)]).toEqual(['guest', undefined]);
+  });
+});
+
+describe('お金 (/money): one key with the desk view (the same page ≥ 900 px)', () => {
+  beforeEach(reset);
+  afterEach(() => vi.unstubAllGlobals());
+  const TAB = 'island.money.sessionKey';
+
+  it('a desk tab’s own key (このセッションだけ) is not this view’s: the pairing, the island’s key untouched', async () => {
+    const local = kv({ ...paired(), [LIVE.moneyOff]: '1' }), session = kv({ [TAB]: 'b'.repeat(64) });
+    const m = await fresh(local, false, session);
+    await m.start();
+    expect([m.state, h.posts.length, local.m.get(LIVE.key)]).toEqual(['pair', 0, 'k'.repeat(32)]);
+    // the same key as the device's: usable here
+    session.m.set(TAB, 'k'.repeat(32));
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', []));
+    await m.start();
+    expect(m.state).toBe('ready');
+  });
+
+  it('mounted again after the desk paired or forgot: opened again on the key as it is now', async () => {
+    const local = kv();
+    const m = await fresh(local);
+    await m.start();
+    expect(m.state).toBe('pair');
+    // the window widened, the desk paired this device, narrowed again
+    local.m.set(LIVE.key, 'k'.repeat(32));
+    local.m.set(LIVE.me, '"A"');
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]));
+    await m.start();
+    await settle();
+    expect([m.state, m.ledger.all.size]).toEqual(['ready', 1]);
+    // the desk's 忘れる (moneyOff), narrowed again: the pairing
+    local.m.set(LIVE.moneyOff, '1');
+    await m.start();
+    expect([m.state, m.ledger.all.size]).toEqual(['pair', 0]);
+  });
+});
+
+describe('お金 (/money): この端末を外す', () => {
+  beforeEach(reset);
+  afterEach(() => vi.unstubAllGlobals());
+  const island = { id: 'i1', type: 'tally', data: { date: '2026-11-29' }, queuedAt: 1, tries: 0, nextAt: 0 };
+  const money = { id: 'f1', type: 'fin_e', data: { id: 'x' }, queuedAt: 1, tries: 0, nextAt: 0 };
+  const stored = () => ({ [LIVE.key]: 'k'.repeat(32), [LIVE.me]: '"A"', [LIVE.queue]: JSON.stringify([island, money]), [LIVE.acked]: JSON.stringify([{ ...money, id: 'f0', ackedAt: 1 }]), [LIVE.outbox]: '{"k":"h","es":[]}' });
+
+  it("in a browser tab (the island's storage): only the money goes; the island stays signed in, its events kept", async () => {
+    const local = kv(stored());
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', []));
+    const m = await fresh(local);
+    await m.start();
+    await m.unpair();
+    expect(m.state).toBe('pair');
+    expect(local.m.get(LIVE.key)).toBe('k'.repeat(32));
+    expect(local.m.get(LIVE.me)).toBe('"A"');
+    expect(local.m.get(LIVE.outbox)).toBeDefined();
+    expect(JSON.parse(local.m.get(LIVE.queue)!).map((e: { id: string }) => e.id)).toEqual(['i1']);
+    expect(local.m.get(LIVE.acked)).toBeUndefined();
+    expect(h.writes).toContain('drop');
+    expect(h.cleared).toBe(0);
+    // and it stays let go: opened again, it asks for a code
+    const again = await fresh(local);
+    await again.start();
+    expect(again.state).toBe('pair');
+  });
+
+  it('a read in flight as it happens writes nothing after: the copy stays gone', async () => {
+    let answer: (r: object) => void = () => {};
+    h.replies.push(new Promise<object>((ok) => (answer = ok)));
+    const m = await fresh(kv(paired()));
+    await m.start();
+    await m.unpair();
+    answer(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]));
+    await settle();
+    expect(h.writes).toEqual(['drop']);
+    expect(m.ledger.all.size).toBe(0);
+  });
+
+  it("in the home-screen app (its own storage): the key, the outbox and any island snapshot go too; never another event", async () => {
+    const local = kv(stored());
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', []));
+    const m = await fresh(local, true);
+    await m.start();
+    await m.unpair();
+    expect(m.state).toBe('pair');
+    expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.outbox), local.m.get(LIVE.moneyOff)]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(JSON.parse(local.m.get(LIVE.queue)!).map((e: { id: string }) => e.id)).toEqual(['i1']);
+    expect(h.cleared).toBe(1);
+  });
+});

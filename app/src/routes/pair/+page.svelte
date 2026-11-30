@@ -9,9 +9,14 @@
   import { isStandalone } from '#lib/ui-state/standalone.ts';
   import { onMount } from 'svelte';
   import { t, i18n, setLocale } from '#lib/i18n/index.ts';
+  import '#lib/i18n/visitors.ts'; // the guard's line (the visitors' catalog)
+  import '#lib/i18n/sheets.ts';
   import Bubble from '#lib/components/ui/Bubble.svelte';
+  import Phrases from '#lib/components/ui/Phrases.svelte';
   import OfficialArt from '#lib/components/characters/OfficialArt.svelte';
-  import { keyboardInset } from '#lib/components/ui/keyboardInset.ts';
+  import { withKeyboardInset } from '#lib/components/ui/keyboardInset.svelte.ts';
+  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { staticUrl } from '#lib/staticUrl.ts';
 
   let code = $state('');
   let busy = $state(false);
@@ -45,6 +50,8 @@
       week.reset();
       void week.refresh();
       await goto(resolve('/'));
+      // the guest's key (docs/design.md "The guest"): a word of welcome to the island
+      if (r.me === 'G') toasts.show(t('guest.welcome'), 4200, { reaction: 'joy' });
     } else {
       msg = r.error === 'unauthorized' || r.error === 'bad_request' ? t('pair.wrong') : t('pair.wait');
       if (r.error === 'unauthorized') code = '';
@@ -58,10 +65,10 @@
 </script>
 
 <!-- The dodo airport brings you to the island; しずえ greets you; paste the key. -->
-<!-- The key field and the button ride above the on-screen keyboard (--kb, keyboardInset): the page gains --kb of
+<!-- The key field and the button ride above the on-screen keyboard (--kb, withKeyboardInset): the page gains --kb of
      bottom padding so it can scroll, and on focus the whole form (field + つなぐ) scrolls to just above the keyboard
      (data-kb-scroll). No transform and no sticky lift: either would move the button over the art or the field. -->
-<main class="pair" {@attach keyboardInset}>
+<main class="pair sheet-copy" {@attach withKeyboardInset}>
   <button type="button" class="lang" data-sfx="tick" onclick={() => setLocale(i18n.locale === 'ja' ? 'en' : 'ja')}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-globe" /></svg>{i18n.locale === 'ja' ? 'English' : '日本語'}
   </button>
@@ -86,11 +93,20 @@
       aria-describedby="pair-msg"
       data-sfx="none"
     />
-    <!-- A key that can't be right yet (too short) says what a key looks like, instead of a silent grey button. -->
-    <p id="pair-msg" class="msg" class:info={!msg} role="status">{msg || (code && !ready ? t('pair.keyHint') : '')}</p>
+    <!-- A key that can't be right yet (too short) says what a key looks like (as `ready` checks it) and where it comes from,
+         instead of a silent grey button. -->
+    <p id="pair-msg" class="msg" class:info={!msg} role="status"><Phrases text={msg || (code && !ready ? t('pair.keyHint') : '')} /></p>
+    {#if msg}
+      <!-- the gate's police (NH's Copper turns a wrong key away; Booker asks to wait while it can't be checked) -->
+      {@const guard = msg === t('pair.wrong') ? 'copper' : 'booker'}
+      <p class="guard" data-gate={guard}>
+        <img src={staticUrl(`room/npc/${guard}.webp`)} alt={t(`cast.name.${guard}`)} width="44" height="44" />
+        <span>{t(guard === 'copper' ? 'chat.sp.copper.wrong' : 'chat.sp.booker.wait')}</span>
+      </p>
+    {/if}
     <button type="submit" class="btn" aria-disabled={!ready} disabled={busy} data-sfx="confirm">{t('pair.go')}</button>
   </form>
-  <p class="hint" class:strong={!standalone}>{t('pair.hint')}</p>
+  <p class="hint" class:strong={!standalone}><Phrases text={t('pair.hint')} /></p>
 </main>
 
 <style>
@@ -98,10 +114,10 @@
     --pair-host: 72px;
     max-width: 420px; margin: 0 auto; min-height: var(--vh-page); display: flex; flex-direction: column; align-items: stretch; justify-content: center;
     gap: 14px; position: relative;
-    padding: calc(var(--safe-top) + 60px) calc(var(--side) + var(--safe-right)) calc(var(--safe-bottom) + 20px + var(--kb, 0px)) calc(var(--side) + var(--safe-left));
+    padding: calc(var(--ui-top) + 60px) calc(var(--side) + var(--safe-right)) calc(var(--safe-bottom) + 20px + var(--kb, 0px)) calc(var(--side) + var(--safe-left));
   }
   .lang {
-    position: absolute; top: calc(var(--safe-top) + 8px); right: calc(var(--side) + var(--safe-right)); cursor: pointer; min-height: 44px; padding: 0 14px;
+    position: absolute; top: calc(var(--ui-top) + 8px); right: calc(var(--side) + var(--safe-right)); cursor: pointer; min-height: 44px; padding: 0 14px;
     display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: var(--r-btn); background: var(--c-card); color: var(--c-ink);
     box-shadow: var(--sh-obj); font: 700 var(--fs-body)/1 var(--font-ui);
   }
@@ -119,6 +135,8 @@
   .msg { min-height: 1.4em; margin: 0; font-weight: 700; text-align: center; }
   .msg:not(.info):not(:empty) { background: var(--c-coral); color: var(--c-ink); border-radius: var(--r-chip); padding: 4px 8px; }
   .msg.info { color: var(--text-soft); font-size: var(--fs-s); }
+  .guard { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-s); white-space: pre-line; word-break: keep-all; }
+  .guard img { flex: none; width: 44px; height: 44px; }
   .hint { margin: 0; text-align: center; color: var(--text-soft); padding: 10px 14px; font-weight: 700; font-size: var(--fs-s); }
   .hint.strong { background: var(--c-yuzu); color: var(--c-ink); border-radius: var(--r-btn); }
   @media (max-height: 700px), (max-width: 359px) {

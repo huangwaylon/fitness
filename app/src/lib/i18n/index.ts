@@ -1,19 +1,58 @@
 // Tiny homegrown i18n: two flat catalogs, `{param}` interpolation, ベル formatting (dates and times: format.ts).
+// Japanese is bundled; English is its own chunk, loaded the first time it's asked for.
+import { getContext, setContext } from 'svelte';
 import ja from './ja.json';
-import en from './en.json';
-import { i18n, setLocale, type Locale } from './state.svelte.ts';
+import { applyLocale, i18n, type Locale } from './state.svelte.ts';
+import { swallowed } from '#lib/quiet.ts';
 
-export { i18n, setLocale, type Locale };
+export { i18n, type Locale };
 
 type Catalog = Record<string, string>;
-const catalogs: Record<Locale, Catalog> = { ja, en };
+const catalogs: Record<Locale, Catalog> = { ja, en: {} };
+
+type English = () => Promise<{ default: Catalog }>;
+/** The lazily loaded parts' English strings (addStrings), each a chunk of its own. */
+const parts: English[] = [];
+const partEnglish = (load: English): Promise<void> =>
+  load().then((m) => {
+    Object.assign(catalogs.en, m.default);
+    i18n.rev++;
+  });
+
+let english: Promise<void> | null = null;
+/** Load the English catalog (once), and every part's loaded so far. Lazily loaded parts may have added their English
+ *  strings already: they stay. */
+export const loadEnglish = (): Promise<void> =>
+  (english ??= Promise.all([import('./en.json').then((m) => void (catalogs.en = { ...m.default, ...catalogs.en })), ...parts.map(partEnglish)]).then(
+    () => void i18n.rev++,
+    (e: unknown) => {
+      english = null;
+      throw e;
+    }
+  ));
+
+let wanted: Locale = 'ja';
+/** Switch the language: Japanese at once, English once its catalog is in (until then the strings stay Japanese). */
+export function setLocale(locale: Locale): void {
+  wanted = locale;
+  if (locale === 'ja') return applyLocale('ja');
+  void loadEnglish().then(() => wanted === 'en' && applyLocale('en'), () => swallowed('i18n.en'));
+}
 
 type Params = Record<string, string | number | null | undefined>;
 
-/** A lazily loaded part's own strings (kenkou.ts), merged in once its chunk loads. */
+/** Strings merged in as they are (the tent's and the catalogue's names: their own loaders, one language each). */
 export function addCatalog(extra: Record<Locale, Catalog>): void {
   Object.assign(catalogs.ja, extra.ja);
   Object.assign(catalogs.en, extra.en);
+}
+
+/** A lazily loaded part's own strings (kenkou.ts), merged in once its chunk loads: its Japanese at once, its English
+ *  (`en`, a chunk of its own) fetched only once English is wanted (now, or at the switch); Japanese meanwhile. */
+export function addStrings(ja: Catalog, en: English): void {
+  Object.assign(catalogs.ja, ja);
+  parts.push(en);
+  if (english) void english.then(() => partEnglish(en)).catch(() => swallowed('i18n.en'));
 }
 
 function interpolate(msg: string, params?: Params): string {
@@ -29,8 +68,37 @@ function has(key: string, locale: Locale = i18n.locale): boolean {
   return key in catalogs[locale] || key in catalogs.ja;
 }
 
+/** The language inLocale pins while its function runs. */
+let pinned: Locale | null = null;
+/** `fn`'s t() calls in `locale` (null: the app's), synchronously: a page in one language whatever the app's (ボット →
+ *  Jobs is English only), its helpers (when.ts's dates, the verdict's words) included. */
+export function inLocale<T>(locale: Locale | null, fn: () => T): T {
+  if (!locale) return fn();
+  const was = pinned;
+  pinned = locale;
+  try {
+    return fn();
+  } finally {
+    pinned = was;
+  }
+}
+
+const PIN = Symbol('i18n.pin');
+/** In a component's script: its subtree in `locale` (the shared parts' scoped() reads it). English's catalog loads now. */
+export function pinLocale(locale: Locale): void {
+  setContext(PIN, locale);
+  if (locale === 'en') void loadEnglish().catch(() => swallowed('i18n.en'));
+}
+/** In a component's script: t() and `at` (a helper's call) in its subtree's pinned language (pinLocale), else the app's. */
+export function scoped(): { t: (key: string, params?: Params) => string; at: <T>(fn: () => T) => T } {
+  const locale = getContext<Locale | undefined>(PIN) ?? null;
+  const at = <T>(fn: () => T): T => inLocale(locale, fn);
+  return { t: (key, params) => at(() => t(key, params)), at };
+}
+
 /** Translate `key`; falls back to Japanese, then to the key itself. */
-export function t(key: string, params?: Params, locale: Locale = i18n.locale): string {
+export function t(key: string, params?: Params, locale: Locale = pinned ?? i18n.locale): string {
+  void i18n.rev;
   const msg = catalogs[locale][key] ?? catalogs.ja[key];
   if (msg === undefined) return key;
   return interpolate(msg, params);
@@ -48,14 +116,17 @@ export function hostLine(key: string, params?: Params): string {
   return t(full, p);
 }
 
+/** One formatter for every tile and row (making one is the cost). */
+const NUM = new Intl.NumberFormat('en-US');
+
 /** `1,234 ベル` / `1,234 Bells` (play money). `signed`: `+620 ベル` (a gain; a loss is always `−`). */
 export function formatBells(amount: number, opts: { signed?: boolean } = {}): string {
   const n = Math.round(amount);
-  const digits = new Intl.NumberFormat('en-US').format(Math.abs(n));
+  const digits = NUM.format(Math.abs(n));
   const sign = n < 0 ? '−' : opts.signed && n > 0 ? '+' : '';
   return t('bells.amount', { n: sign + digits });
 }
 
 /** Just the digits with separators: `1,234` (when the unit is drawn apart, e.g. a big total). */
-export const formatNum = (n: number): string => new Intl.NumberFormat('en-US').format(Math.round(n));
+export const formatNum = (n: number): string => NUM.format(Math.round(n));
 

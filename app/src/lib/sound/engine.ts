@@ -11,18 +11,33 @@
 // 20–40 MB of PCM on a phone); their levels are gain nodes, because iOS ignores HTMLMediaElement.volume. Each hour is
 // one loop period plus a copy of its first seconds (scripts/music.ts): the two decks hand over inside that copy, so
 // the loop never relies on `<audio loop>`'s seek at the end. Effects are small decoded buffers.
-import { SOUNDS, SOUND_IDS, type Bus, type SoundId } from './ids.ts';
+import { SOUNDS, SYNTH_IDS, type Bus, type SoundId, type SynthId } from './ids.ts';
 import { LEVELS, VoiceLimiter, duckPlan, jitterRate } from './mix.ts';
-import { crossfadePlan, trackLevel, type MusicTrack } from './hourly.ts';
+import { crossfadePlan, trackLevel, type Fade, type MusicTrack } from './hourly.ts';
 import { AUDIO, audioUrl } from './manifest.ts';
 import { IdleTimer, QUEUED_DROP_MS, WRAP, canSound, gestureAction, needsFadeIn, needsUnlock, wrapTarget, type Gesture } from './session.ts';
-import type { AmbientId } from './ambient.ts';
+import type { AmbientLayer } from './ambient.ts';
 import type { SoundSettings } from './settings.ts';
+import { quiet } from '#lib/quiet.ts';
+import { once } from '#lib/once.ts';
+import { setAudioSession } from './audioSession.ts';
 
 /** The music when muffled (a sheet or the phone is up: NH muffles its BGM under the phone and menus). */
 const MUFFLE_HZ = 900;
 /** A sound asked for while the renderer is still loading plays if it arrives within this long (the first tap). */
 const LATE_MS = 400;
+/** A lazy file (ids.ts `lazy`: the day's radio jingle) fetched at its first play sounds if it arrives within this long;
+ *  past it the placeholder (its `like`'s) plays instead, never nothing. */
+const LAZY_LATE_MS = 2500;
+/** Lazy files kept decoded at once: the oldest goes first. A radio jingle is 7.6–14.5 s mono, decoded at the context's
+ *  rate (48 kHz on an iPhone) as 32-bit floats: 1.5–2.8 MB of PCM each. */
+const LAZY_CAP = 2;
+/** After ミュージック goes off (release), the files are let go once the fade-out is over. */
+const RELEASE_MS = 1000;
+/** How many files fetched ahead only (prefetch) are kept beyond the track's and the pins (K.K.'s two offered songs). */
+const AHEAD_KEEP = 2;
+/** A lazy file that failed (offline) isn't asked for again for this long: its placeholder plays meanwhile. */
+const LAZY_RETRY_MS = 5 * 60_000;
 
 interface Deck {
   el: HTMLAudioElement;
@@ -41,8 +56,6 @@ interface Deck {
   gen: number;
 }
 
-type AudioSessionNav = Navigator & { audioSession?: { type: string } };
-type WebkitWindow = Window & { webkitAudioContext?: typeof AudioContext };
 type Synth = typeof import('./synth.ts');
 
 /** A 50 ms silent WAV: played once inside the first tap so iOS lets the music <audio> elements play later. */
@@ -56,16 +69,6 @@ function silentWav(): Blob {
   v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true);
   b.fill(128, 44); // 8-bit PCM silence
   return new Blob([b], { type: 'audio/wav' });
-}
-
-/** Where `navigator.audioSession` exists (WebKit), set its type; elsewhere nothing to do. */
-function applySession(type: string): void {
-  try {
-    const nav = navigator as AudioSessionNav;
-    if (nav.audioSession) nav.audioSession.type = type;
-  } catch {
-    /* not supported */
-  }
 }
 
 /** Run `f` when the main thread is idle (Safari has no requestIdleCallback: a short timeout instead). */
@@ -92,6 +95,21 @@ function firstEvent(el: HTMLMediaElement, events: string[], ms?: number): Promis
 }
 const clock = () => performance.now();
 
+/** The rain bed's fade in and out (a time constant, s: ~95 % in 10 s): the real weather's rain comes and goes with
+ *  the hour, so it eases in and out as the rain on screen fades (island/Weather.svelte), not in a second or two. */
+const RAIN_TAU = 3.3;
+/** A shared stage's deck more than this off where the song is now (s: a hidden tab, a lock, a slow start) is put back. */
+const DRIFT_S = 0.3;
+
+/** Where a shared stage's track is now (s into its file, docs/sound-sync.md): `from` is when its position 0 played, on
+ *  this device's clock; a loop's (`end`: the period) wraps. */
+export function stagePos(t: MusicTrack): number {
+  const nowMs = Date.now();
+  const p = t.start + (nowMs - (t.from ?? nowMs)) / 1000;
+  return t.end ? p % t.end : p;
+}
+const isRainBed = (key: string): boolean => key === 'rain' || key.startsWith('rain:');
+
 export class Engine {
   ctx: AudioContext | null = null;
   #master!: GainNode;
@@ -104,6 +122,10 @@ export class Engine {
   #prerendering = false;
   #buffers = new Map<SoundId, AudioBuffer>();
   #files: Promise<void> | null = null;
+  /** The lazy files decoded, oldest first (LAZY_CAP), those on their way, and when one last failed. */
+  #lazyKept: SoundId[] = [];
+  #lazyLoading = new Map<SoundId, Promise<void>>();
+  #lazyFailed = new Map<SoundId, number>();
   #limiter = new VoiceLimiter();
   #live = new Map<number, AudioBufferSourceNode>();
   #decks: Deck[] = [];
@@ -116,8 +138,15 @@ export class Engine {
   /** The same, resolved (path → URL): a file already here starts inside the tap that asks for it (setTrack). */
   #urls = new Map<string, string>();
   #pinned: string[] = [];
-  #ambient = new Map<AmbientId, { src: AudioBufferSourceNode; gain: GainNode }>();
-  #ambientBuffers = new Map<AmbientId, Promise<AudioBuffer | null>>();
+  /** The files fetched ahead only (prefetch: the next hour's, a song K.K. offers or a stereo's list pressed), oldest
+   *  first: AHEAD_KEEP at most, the older let go of (a scroll of the 70 songs had fetched dozens, ~0.5 MB each, kept
+   *  till the next track change). A track change or a pin takes its file out of here. */
+  #ahead: string[] = [];
+  /** The sounding layers and their buffers, by bed and variant (`birds:spring`). */
+  #ambient = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
+  #ambientBuffers = new Map<string, Promise<AudioBuffer | null>>();
+  /** The procedural beds' chunk (offline before it came: the next change tries again). */
+  #beds = once(() => import('./ambientSynth.ts'));
   #ambientToken = 0;
   /** When the last resume() was asked for (performance.now()): a tap's own cue may sound while it settles. */
   #resumeAt = -Infinity;
@@ -128,21 +157,25 @@ export class Engine {
   #wrapTimer: ReturnType<typeof setTimeout> | undefined;
   #wrapToken = 0;
   #wrapping = false;
+  #releaseTimer: ReturnType<typeof setTimeout> | undefined;
   /** Paused from outside (holdMusic): no track sounds again until a tap (unlock) or the Media Session's ▶ (unhold). */
   #held = false;
   /** Called when a one-shot track (the opening, a jingle, a sting, a K.K. song) ends. */
   onended: ((key: string) => void) | null = null;
+  /** Called when a track can't play: its file couldn't be fetched (offline, never heard) or the deck couldn't decode
+   *  it. A one-shot would otherwise never end (and its cut-in hold the island's music back for good). */
+  onfailed: ((key: string) => void) | null = null;
   /** Called when the context starts running again (after an interruption, or iOS resuming it on its own). */
   onrunning: (() => void) | null = null;
 
   /** The context, created on first use (inside a tap on iOS). Null where Web Audio is missing. */
   #ensure(): AudioContext | null {
     if (this.ctx) return this.ctx;
-    const AC = window.AudioContext ?? (window as WebkitWindow).webkitAudioContext;
+    const AC = window.AudioContext;
     if (!AC) return null;
     // Game music (user): 'ambient' mixes with other apps' audio and follows the Ring/Silent switch. WebKit takes the
     // type when audio first starts, so it's set before the context exists.
-    applySession('ambient');
+    setAudioSession('ambient');
     const ctx = new AC({ latencyHint: 'interactive' });
     const g = () => ctx.createGain();
     this.#master = g();
@@ -166,7 +199,9 @@ export class Engine {
 
   #unlockState(music: boolean) {
     const f = this.#decks[this.#front];
-    return { state: this.ctx?.state ?? null, music, decksReady: this.#decksReady, frontStalled: !!f?.key && f.el.paused && !f.starting };
+    // (a deck still starting but paused had its play() refused: stalled too, the tap's to retry, not the fade-in's
+    // later play(), outside any tap and refused again)
+    return { state: this.ctx?.state ?? null, music, decksReady: this.#decksReady, frontStalled: !!f?.key && f.el.paused };
   }
 
   /** Waiting for a tap (session.ts needsUnlock). */
@@ -189,11 +224,7 @@ export class Engine {
     clearTimeout(this.#sleepTimer);
     if (ctx.state !== 'running') this.#wake(ctx);
     if (activation) {
-      // older iOS: a buffer started inside the tap opens the output
-      const src = ctx.createBufferSource();
-      src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
-      src.connect(ctx.destination);
-      src.start();
+      this.#openOutput(ctx);
       if (music) {
         this.#unlockDecks(ctx);
         // a track that should be playing but isn't (the browser refused a play() outside a gesture, or something
@@ -207,6 +238,14 @@ export class Engine {
     this.#prerender();
     this.#loadFiles();
     this.#idle.poke();
+  }
+
+  /** Older iOS: a buffer started inside the tap opens the output. */
+  #openOutput(ctx: AudioContext): void {
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    src.connect(ctx.destination);
+    src.start();
   }
 
   #wake(ctx: AudioContext): void {
@@ -244,8 +283,8 @@ export class Engine {
   #prerender(): void {
     if (this.#prerendering || !this.ctx || !this.#synth) return;
     this.#prerendering = true;
-    const first: SoundId[] = ['chime', 'fanfare', 'heart', 'miles'];
-    const order = [...first, ...SOUND_IDS.filter((id) => !first.includes(id))];
+    const first: SynthId[] = ['chime', 'fanfare', 'heart', 'miles'];
+    const order = [...first, ...SYNTH_IDS.filter((id) => !first.includes(id))];
     const step = () => {
       const ctx = this.ctx;
       const s = this.#levels;
@@ -271,8 +310,10 @@ export class Engine {
         ctx.createMediaElementSource(el).connect(gain).connect(this.#duck);
         const deck: Deck = { el, gain, key: null, level: 1, end: null, starting: false, fadeEnd: 0, gen: 0 };
         el.addEventListener('ended', () => this.#ended(deck));
+        // an undecodable file (or one gone mid-play): only the deck meant to sound reports it
+        el.addEventListener('error', () => deck.key && this.#decks[this.#front] === deck && this.onfailed?.(deck.key));
         // Never in the background: the lock screen, Control Center or headphones may play the element while the page
-        // is hidden (it's the Now Playing item under the 'playback' session). Keep it paused there.
+        // is hidden (it's the Media Session's Now Playing item). Keep it paused there.
         el.addEventListener('play', () => document.hidden && el.pause());
         // a jump in the playing deck (a seek from outside) re-times the loop hand-off
         el.addEventListener('seeked', () => this.#decks[this.#front] === deck && !this.#wrapping && this.#armWrap());
@@ -294,10 +335,11 @@ export class Engine {
     }
   }
 
-  /** Real files from the manifest replace their placeholders as they decode. */
+  /** Real files from the manifest replace their placeholders as they decode (only while 効果音 is on: nothing is fetched
+   *  or decoded for effects nobody hears; turning it on loads them, setLevels). */
   #loadFiles(): void {
-    if (this.#files || !this.ctx) return;
-    const entries = Object.entries(AUDIO.sfx) as [SoundId, string][];
+    if (this.#files || !this.ctx || !this.#levels?.sfx) return;
+    const entries = (Object.entries(AUDIO.sfx) as [SoundId, string][]).filter(([id]) => !SOUNDS[id].lazy);
     let failed = false;
     this.#files = Promise.all(
       entries.map(async ([id, path]) => {
@@ -320,12 +362,40 @@ export class Engine {
     }
   }
 
-  /** The buffer of an id: its decoded file, else the placeholder (rendered on first use, then kept). Null while the
-   *  renderer is still loading. */
+  /** A lazy id's file, fetched now (once at a time) and kept among the last LAZY_CAP. */
+  #loadLazy(id: SoundId, path: string): Promise<void> {
+    let p = this.#lazyLoading.get(id);
+    if (!p) {
+      p = this.#decode(path).then((b) => {
+        this.#lazyLoading.delete(id);
+        if (!b) return void this.#lazyFailed.set(id, clock());
+        this.#buffers.set(id, b);
+        this.#lazyKept.push(id);
+        while (this.#lazyKept.length > LAZY_CAP) this.#buffers.delete(this.#lazyKept.shift()!);
+      });
+      this.#lazyLoading.set(id, p);
+    }
+    return p;
+  }
+
+  /** A lazy id whose file should be fetched before it plays (it has one, not decoded, not failed lately). */
+  #lazyPath(id: SoundId): string | null {
+    const path = AUDIO.sfx[id];
+    if (!SOUNDS[id].lazy || !path || this.#buffers.has(id)) return null;
+    const failed = this.#lazyFailed.get(id);
+    return failed !== undefined && clock() - failed < LAZY_RETRY_MS ? null : path;
+  }
+
+  /** The buffer of an id: its decoded file, else its `like`'s buffer, else its placeholder (rendered on first use,
+   *  then kept). Null while the renderer is still loading. */
   #buffer(ctx: AudioContext, id: SoundId): AudioBuffer | null {
     let b = this.#buffers.get(id);
+    const kept = b && SOUNDS[id].lazy ? this.#lazyKept.indexOf(id) : -1;
+    if (kept >= 0) this.#lazyKept.push(...this.#lazyKept.splice(kept, 1)); // the newest again
+    const like = SOUNDS[id].like;
+    if (!b && like) return this.#buffer(ctx, like);
     if (!b && this.#synth) {
-      const data = this.#synth.render(id, ctx.sampleRate);
+      const data = this.#synth.render(id as SynthId, ctx.sampleRate);
       b = ctx.createBuffer(1, data.length, ctx.sampleRate);
       b.getChannelData(0).set(data);
       this.#buffers.set(id, b);
@@ -352,6 +422,15 @@ export class Engine {
   play(id: SoundId, o: { gain?: number; rate?: number; delay?: number } = {}, late = false): void {
     const ctx = this.#ready();
     if (!ctx) return;
+    // (an id with no file of its own plays its `like`'s buffer: #buffer)
+    const lazy = late ? null : this.#lazyPath(id);
+    if (lazy) {
+      let played = false;
+      const go = () => !played && ((played = true), this.play(id, o, true));
+      const timer = setTimeout(go, LAZY_LATE_MS);
+      void this.#loadLazy(id, lazy).then(() => (clearTimeout(timer), go()));
+      return;
+    }
     const buf = this.#buffer(ctx, id);
     if (!buf) {
       // the renderer is still loading (the first tap): play when it arrives, if that's soon
@@ -434,6 +513,7 @@ export class Engine {
     set(this.#bus.music.gain, s.music ? LEVELS.music : 0);
     set(this.#bus.ambient.gain, s.music ? LEVELS.ambient : 0);
     set(this.#bus.sfx.gain, s.sfx ? LEVELS.sfx : 0);
+    this.#loadFiles();
   }
 
   /** A music file as a blob URL. The whole file (0.4–0.9 MB) is fetched through the service worker's audio cache
@@ -442,9 +522,7 @@ export class Engine {
   #blob(path: string): Promise<string | null> {
     let p = this.#blobs.get(path);
     if (!p) {
-      p = fetch(audioUrl(path))
-        .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
-        .catch(() => null);
+      p = quiet(fetch(audioUrl(path)).then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null)), 'sound.fetch', null);
       p.then((url) => {
         if (url === null) this.#blobs.delete(path);
         else if (this.#blobs.get(path) === p) this.#urls.set(path, url);
@@ -457,35 +535,72 @@ export class Engine {
   /** Fetch a file now so a later change starts at once (the next hour a minute before it; the current hour at
    *  launch when ミュージック is on, so the first tap can start it inside the tap). Needs no context. */
   prefetch(path: string): void {
+    const i = this.#ahead.indexOf(path);
+    // (here for a track or a pin already: not one fetched ahead)
+    if (i < 0 && this.#blobs.has(path)) return;
+    if (i >= 0) this.#ahead.splice(i, 1);
+    this.#ahead.push(path);
     void this.#blob(path);
+    while (this.#ahead.length > AHEAD_KEEP) this.#forget(this.#ahead.shift()!);
+  }
+
+  /** Let go of the files fetched ahead only (a stereo's list closed: the song picked is a track's by then). */
+  dropAhead(): void {
+    for (const p of this.#ahead.splice(0)) this.#forget(p);
+  }
+
+  /** A file's blob and its URL let go of (unless pinned). */
+  #forget(path: string): void {
+    const i = this.#ahead.indexOf(path);
+    if (i >= 0) this.#ahead.splice(i, 1);
+    if (this.#pinned.includes(path)) return;
+    const p = this.#blobs.get(path);
+    if (!p) return;
+    this.#blobs.delete(path);
+    this.#urls.delete(path);
+    void p.then((url) => url && URL.revokeObjectURL(url));
   }
 
   /** Files a track change keeps (and fetches now): during a cut-in, the track it interrupted (so coming back starts
    *  at once) and the wasps' sting after their chase. `[]` lets them go at the next change. */
   pin(paths: string[]): void {
     this.#pinned = paths;
+    this.#ahead = this.#ahead.filter((p) => !paths.includes(p));
     for (const p of paths) void this.#blob(p);
+  }
+
+  /** ミュージック off (or everything): nothing will play the files soon, so once the fade-out is over the blobs and their
+   *  object URLs go (a track kept for hours off is ~1 MB held), and the idle decks let go of their media (src removed,
+   *  load()). Pins go too. A track started again meanwhile keeps everything. */
+  release(): void {
+    this.#pinned = [];
+    clearTimeout(this.#releaseTimer);
+    this.#releaseTimer = setTimeout(() => {
+      if (this.track) return;
+      this.#trimBlobs([]);
+      for (const d of this.#decks) {
+        if (d.key || !d.el.paused || !d.el.getAttribute('src')) continue;
+        d.el.removeAttribute('src');
+        d.el.load();
+      }
+    }, RELEASE_MS);
   }
 
   /** Drop every blob but these paths (and the pinned ones). */
   #trimBlobs(keep: string[]): void {
-    for (const [path, p] of this.#blobs) {
-      if (keep.includes(path) || this.#pinned.includes(path)) continue;
-      this.#blobs.delete(path);
-      this.#urls.delete(path);
-      void p.then((url) => url && URL.revokeObjectURL(url));
-    }
+    for (const path of [...this.#blobs.keys()]) if (!keep.includes(path)) this.#forget(path);
   }
 
   /** Play `track` under `key` (an hour like 'sunny/07', or 'opening'), crossfading from the one playing
    *  (hourly.ts crossfadePlan). The same key again fades it back in where it is if it isn't audibly up (paused, or
    *  played by iOS at gain 0 while hidden). Looping tracks wrap seamlessly; a one-shot calls `onended`. Null = fade
-   *  out to silence. `cut`: the quick swap of a cut-in (hourly.ts CUT). */
-  async setTrack(key: string | null, track: MusicTrack | null, loop = true, cut = false): Promise<void> {
+   *  out to silence. `fade`: the hour's crossfade, a cut-in's quick swap, a doorway's (hourly.ts). */
+  async setTrack(key: string | null, track: MusicTrack | null, loop = true, fade: Fade = 'hour'): Promise<void> {
     const ctx = this.ctx;
     if (!ctx || !this.#decks.length || (key && this.#held)) return; // held: not even a cue's wake or coming back
     const cur = this.#decks[this.#front];
     if (key && cur.key === key) {
+      if (track?.from !== undefined && !cur.starting) this.#reseek(cur, track);
       const fading = cur.starting || ctx.currentTime < cur.fadeEnd;
       if (!fading && needsFadeIn(cur.el.paused, cur.gain.gain.value, cur.level)) this.#fadeIn(cur, crossfadePlan(ctx.currentTime, false));
       return;
@@ -493,14 +608,26 @@ export class Engine {
     const token = ++this.#token;
     this.#cancelWrap();
     const playing = !!cur.key && !cur.el.paused;
-    const plan = crossfadePlan(ctx.currentTime, playing, cut);
+    const plan = crossfadePlan(ctx.currentTime, playing, fade);
     this.#fadeOut(cur, plan.outFrom, plan.outTo);
     if (!key || !track) return;
+    // (its file a track's now, not one fetched ahead)
+    const ahead = this.#ahead.indexOf(track.file);
+    if (ahead >= 0) this.#ahead.splice(ahead, 1);
     // Already fetched (prefetched at launch, or heard this session): no await, so when this runs inside a tap the
     // deck's play() below is inside it too, and iOS can't refuse it. Otherwise wait for the file; the deck was
-    // unlocked by its silent clip in the first tap, and a refused play() is retried by the next tap.
-    const url = this.#urls.get(track.file) ?? (await this.#blob(track.file));
-    if (!url || token !== this.#token) return; // offline and never heard: silence until the next change
+    // unlocked by its silent clip in the first tap, and a refused play() is retried by the next tap. Meanwhile
+    // nothing is sounding (the old track faded out), so the idle timer is held off: a slow fetch must not let the
+    // context sleep under the track it's fetching.
+    let url = this.#urls.get(track.file);
+    if (!url) {
+      this.#idle.cancel();
+      url = (await this.#blob(track.file)) ?? undefined;
+      if (this.#asleep && ctx.state === 'suspended' && !document.hidden) this.#wake(ctx);
+      this.#idle.poke();
+    }
+    if (token !== this.#token) return;
+    if (!url) return void this.onfailed?.(key); // offline and never heard: silence until the next change
     this.#trimBlobs([track.file]);
     this.#front = 1 - this.#front;
     const next = this.#decks[this.#front];
@@ -514,18 +641,36 @@ export class Engine {
     next.gain.gain.value = 0;
     next.el.src = url;
     next.el.play().catch(() => {}); // at gain 0: the seek and the fade-in follow
-    // seek once the element knows the file (start = where the loop begins musically); an undecodable file goes on
-    const known = next.el.readyState >= 1 || (await firstEvent(next.el, ['loadedmetadata', 'error'])) === 'loadedmetadata';
-    if (known) {
-      try {
-        next.el.currentTime = track.start;
-      } catch {
-        /* plays from 0 */
-      }
-    }
+    // seek once the element knows the file (start = where the loop begins musically); an undecodable file stops
+    // here (the deck's error listener has reported it: onfailed)
+    if (next.el.readyState < 1 && (await firstEvent(next.el, ['loadedmetadata', 'error'])) === 'error') return void (next.starting = false);
     if (token !== this.#token) return void (next.starting = false);
+    // a shared stage's song from where it is now (the offset taken after the fetch: a slow one still lines up); one
+    // already over by then has ended
+    const at = track.from === undefined ? track.start : stagePos(track);
+    if (at >= (next.el.duration || Infinity)) {
+      this.#fadeOut(next, ctx.currentTime, ctx.currentTime);
+      return void this.onended?.(key);
+    }
+    try {
+      next.el.currentTime = at;
+    } catch {
+      /* plays from 0 */
+    }
     const lead = Math.max(0, plan.inFrom - ctx.currentTime);
     this.#fadeIn(next, { inFrom: ctx.currentTime + lead, inTo: ctx.currentTime + lead + (plan.inTo - plan.inFrom) });
+  }
+
+  /** A shared stage's deck put back where its song is now, when it drifted (DRIFT_S). */
+  #reseek(d: Deck, track: MusicTrack): void {
+    const at = stagePos(track);
+    if (at >= (d.el.duration || Infinity) || Math.abs(d.el.currentTime - at) <= DRIFT_S) return;
+    try {
+      d.el.currentTime = at;
+    } catch {
+      return;
+    }
+    if (d.end !== null) this.#armWrap();
   }
 
   #fadeIn(d: Deck, p: { inFrom: number; inTo: number }): void {
@@ -680,6 +825,12 @@ export class Engine {
     return this.#decks[this.#front]?.key ?? null;
   }
 
+  /** How far into its file the playing track is (s), or null (none, or not playing). */
+  position(): number | null {
+    const d = this.#decks[this.#front];
+    return d?.key && !d.el.paused ? d.el.currentTime : null;
+  }
+
   stopMusic(): void {
     ++this.#token;
     this.#cancelWrap();
@@ -713,17 +864,38 @@ export class Engine {
     this.#held = false;
   }
 
-  /** The ambience layers to sound now (only ids with a file): new ones fade in, gone ones fade out (`immediate`: stop
-   *  at once, for pause(): the suspended clock would freeze a fade, so they'd still sound on the way back). Loops are
-   *  decoded buffers (short, mono), so they loop without the gap an <audio loop> can have. */
-  async setAmbient(layers: { id: AmbientId; gain: number }[], immediate = false): Promise<void> {
+  /** A bed's buffer: its file when the manifest names one, else the procedural bed (ambientSynth.ts, its own chunk),
+   *  rendered when the main thread is idle, one bed at a time. */
+  #bed(ctx: AudioContext, l: AmbientLayer): Promise<AudioBuffer | null> {
+    const path = AUDIO.ambient[l.id];
+    if (path) return this.#decode(path);
+    return this.#beds().then(
+      (m) =>
+        new Promise((done) =>
+          whenIdle(() => {
+            const data = m.renderBed(l.id, l.v);
+            const b = ctx.createBuffer(1, data.length, m.RATE);
+            b.getChannelData(0).set(data);
+            done(b);
+          })
+        ),
+      () => null
+    );
+  }
+
+  /** The ambience layers to sound now: new ones fade in, gone ones fade out (the rain bed over about 10 s: RAIN_TAU,
+   *  as the real weather's rain comes and goes with the hour; `immediate`: stop at once, for pause():
+   *  the suspended clock would freeze a fade, so they'd still sound on the way back). Loops are buffers (short, mono),
+   *  so they loop without the gap an <audio loop> can have. */
+  async setAmbient(layers: AmbientLayer[], immediate = false): Promise<void> {
     const ctx = this.ctx;
     if (!ctx) return;
     const token = ++this.#ambientToken;
-    const want = new Map(layers.map((l) => [l.id, l.gain]));
-    for (const [id, a] of this.#ambient) {
-      if (want.has(id)) {
-        a.gain.gain.setTargetAtTime(want.get(id)!, ctx.currentTime, 0.5);
+    const keyOf = (l: AmbientLayer) => (l.v ? `${l.id}:${l.v}` : l.id);
+    const want = new Map(layers.map((l) => [keyOf(l), l]));
+    for (const [key, a] of this.#ambient) {
+      if (want.has(key)) {
+        a.gain.gain.setTargetAtTime(want.get(key)!.gain, ctx.currentTime, 0.5);
         continue;
       }
       if (immediate) {
@@ -731,30 +903,31 @@ export class Engine {
         a.gain.gain.value = 0;
         a.src.stop();
       } else {
-        a.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.5);
-        a.src.stop(ctx.currentTime + 2.5);
+        const tau = isRainBed(key) ? RAIN_TAU : 0.5;
+        a.gain.gain.setTargetAtTime(0, ctx.currentTime, tau);
+        a.src.stop(ctx.currentTime + 5 * tau);
       }
-      this.#ambient.delete(id);
+      this.#ambient.delete(key);
     }
-    for (const [id, gain] of want) {
-      if (this.#ambient.has(id)) continue;
-      const path = AUDIO.ambient[id];
-      if (!path) continue;
-      if (!this.#ambientBuffers.has(id)) this.#ambientBuffers.set(id, this.#decode(path));
-      const buf = await this.#ambientBuffers.get(id)!;
-      if (!buf) this.#ambientBuffers.delete(id); // offline: the next change tries again
-      if (!buf || token !== this.#ambientToken || this.#ambient.has(id)) continue;
+    for (const [key, l] of want) {
+      if (this.#ambient.has(key)) continue;
+      if (!this.#ambientBuffers.has(key)) this.#ambientBuffers.set(key, this.#bed(ctx, l));
+      const buf = await this.#ambientBuffers.get(key)!;
+      if (!buf) this.#ambientBuffers.delete(key); // offline: the next change tries again
+      if (!buf || token !== this.#ambientToken || this.#ambient.has(key)) continue;
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
       const g = ctx.createGain();
       g.gain.value = 0;
-      g.gain.setTargetAtTime(gain, ctx.currentTime, 0.8);
+      g.gain.setTargetAtTime(l.gain, ctx.currentTime, isRainBed(key) ? RAIN_TAU : 0.8);
       src.connect(g).connect(this.#bus.ambient);
       src.onended = () => g.disconnect();
       src.start(ctx.currentTime, Math.random() * buf.duration); // a random point: not the same surf every launch
-      this.#ambient.set(id, { src, gain: g });
+      this.#ambient.set(key, { src, gain: g });
     }
+    // test hook (e2e/weather.spec.ts): the layers sounding, when the page set an array there
+    if (globalThis.__ambient && token === this.#ambientToken) globalThis.__ambient = [...this.#ambient.keys()];
   }
 
   /** The page went to the background (or the phone locked): silence at once and let the hardware sleep. The front
@@ -794,9 +967,10 @@ export class Engine {
     this.#sleepTimer = setTimeout(() => this.pause(), 800);
   }
 
-  /** Everything off: no music, no ambience, a suspended context. */
+  /** Everything off: no music, no ambience, a suspended context, the files let go. */
   sleep(): void {
     this.stopMusic();
+    this.release();
     void this.setAmbient([]);
     clearTimeout(this.#sleepTimer);
     this.#sleepTimer = setTimeout(() => void this.ctx?.suspend().catch(() => {}), 800);

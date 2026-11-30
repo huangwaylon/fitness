@@ -1,8 +1,11 @@
 // Calendar helpers. Asia/Tokyo is UTC+9 with no DST, so a fixed offset is exact.
 import type { LocalDate, WeekKey } from '#lib/types.ts';
 import { DATE_RE } from '../contract/api.ts';
+import { ZONE_OFFSET_MS, localDateAt, ymd } from '../contract/tokyo.ts';
 
-export const ZONE_OFFSET_MS = 9 * 60 * 60 * 1000;
+// (the Tokyo day of an instant is the contract's: the record checks dates with it)
+export { ZONE_OFFSET_MS, localDateAt };
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -65,13 +68,6 @@ export function instantOrNull(v: unknown): number | null {
   }
 }
 
-function ymd(d: Date): LocalDate {
-  const y = String(d.getUTCFullYear()).padStart(4, '0');
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 // The model does calendar arithmetic on the same few thousand dates over and over (weeks × days × cutoffs): memoize
 // the pure date → ms and date → week steps. Bounded by the dates the app ever sees.
 const DATE_MS = new Map<string, number>();
@@ -86,15 +82,6 @@ export function dateMs(date: LocalDate): number {
     DATE_MS.set(date, (ms = Date.UTC(y, m - 1, d)));
   }
   return ms;
-}
-
-const LOCAL_DAY = new Map<number, LocalDate>();
-/** Epoch ms → local date in Asia/Tokyo. */
-export function localDateAt(ms: number): LocalDate {
-  const day = Math.floor((ms + ZONE_OFFSET_MS) / DAY_MS);
-  let d = LOCAL_DAY.get(day);
-  if (d === undefined) LOCAL_DAY.set(day, (d = ymd(new Date(day * DAY_MS))));
-  return d;
 }
 
 /** ISO timestamp (with offset) → local date in Asia/Tokyo. */
@@ -133,8 +120,17 @@ export function jstMs(date: LocalDate, hour: number, minute: number): number {
 /** Whole days from `a` to `b`. */
 export const daysBetween = (a: LocalDate, b: LocalDate): number => Math.round((dateMs(b) - dateMs(a)) / DAY_MS);
 
-/** Whether a date's `MM-DD` falls in [from, to] (inclusive), handling ranges that wrap past New Year. */
-export function inMonthDayRange(date: LocalDate, from: string, to: string): boolean {
-  const md = date.slice(5);
-  return from <= to ? md >= from && md <= to : md >= from || md <= to;
+/** The date of the `n`th `weekday` (0 = Sunday) of a month (1–12). */
+export function nthWeekday(year: number, month: number, weekday: number, n: number): LocalDate {
+  const first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  return ymd(new Date(Date.UTC(year, month - 1, 1 + ((weekday - first + 7) % 7) + (n - 1) * 7)));
 }
+
+/** Western Easter Sunday of a year (the Gregorian computus, Meeus/Jones/Butcher). */
+export function easter(year: number): LocalDate {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return ymd(new Date(Date.UTC(year, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1)));
+}
+

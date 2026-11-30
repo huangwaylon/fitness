@@ -1,7 +1,13 @@
-node_modules/
+node_modules
 .svelte-kit/
 .env
 build-pages/
-apps-script/.clasp.json
 test-results/
 playwright-report/
+playwright-results.json
+# the asset scripts' work folders (.cache/player/, .cache/room/)
+.cache/
+# npm run coverage (vitest --coverage: coverage/coverage-summary.json)
+coverage/
+# the e2e shards' test lists (scripts/e2e-shards.ts plan: written by CI)
+shards/

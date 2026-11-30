@@ -1,382 +1,199 @@
-// Sound for the app (docs/design.md#sound): the settings, the unlock on the first tap, the hourly music clock, the
-// weather, the muffle under sheets and the pause in the background. App moments go through cue() (cues.ts);
-// this module decides whether anything may sound at all. Nothing is created while every setting is off.
-//   startSound({ muffled: () => ui.sheets.length > 0 })   // once, in the root layout
+// Sound for the app (docs/design.md#sound): the settings, the floor (a video, the mic, the room, a sheet over the
+// scene) and the way in to the player (player.svelte.ts: the engine, the music, the unlock), which is its own chunk,
+// never in the first load: loaded at launch when a setting is on, else at the first tap (so a setting turned on in that
+// session finds it there, its tap the unlock). App moments go through cue() (cues.ts); until the player is here a call
+// is the nothing it would be without a context (an effect, a prefetch), or remembered (the room, the floor, しずえ's
+// announcement). Nothing is created while every setting is off.
+//   startSound({ muffled: () => ui.sheets.length > 0, launched })   // once, in the root layout
 //   setSound({ music: true })                             // from a tap (the settings app)
-//   sound.weather = 'rain'                                // the hour's rain arrangement (only `?weather=` sets it yet)
-//   waspMusic('chase') · playKK('kk-march')               // cut-ins over the island's music (events.ts, kk.ts)
-import { untrack } from 'svelte';
+//   sound.weather = 'rain'; sound.heavy = true            // set by the island's weather (island/weatherNow.svelte.ts)
+//   waspMusic('chase')                                    // a cut-in of my own over the island's music (events.ts)
+//   (the shared stages: K.K., the stereos, stage.svelte.ts request / hush; the player plays the one where I am)
+//   eventJingle(['turkey-cooking-start', …])             // a cut-in of my own (events.ts CutInId: Franklin's)
+//   setPlace('shop') · setPlace(null)                     // a building's room plays its own track (places.ts)
 import type { SoundId } from './ids.ts';
-import { Engine } from './engine.ts';
-import type { Gesture } from './session.ts';
+import type { Weather } from './hourly.ts';
+import type { CutInId } from './events.ts';
+import type { KKSource } from './kk.ts';
+import type { PlaceId } from './places.ts';
+import type { Playing } from './choose.ts';
 import { DEFAULT_SOUND, loadSound, sanitize, saveSound, silent, type SoundSettings } from './settings.ts';
-import { AUDIO, hasMusic } from './manifest.ts';
-import { WEATHERS, trackAt, type MusicTrack, type Weather } from './hourly.ts';
-import { eventMusicAt, type EventMusicId } from './events.ts';
-import { kkTracks } from './kk.ts';
-import { HourClock } from './session.ts';
-import { ambientFor } from './ambient.ts';
+import { setAudioSession } from './audioSession.ts';
 import { localKV } from '#lib/sync/storage.ts';
-import { dayKey, jst, now } from '#lib/time/clock.ts';
-import { i18n, t } from '#lib/i18n/index.ts';
-import { asset } from '$app/paths';
 
-/** What the music is: the opening theme, the hour's track, an event's (events.ts, the wasps' too), a K.K. song, or
- *  nothing. */
-export type Playing = 'opening' | 'hour' | EventMusicId | 'kk' | null;
-
-export const sound = $state<{ settings: SoundSettings; weather: Weather; playing: Playing; kk: string | null }>({
+export const sound = $state<{ settings: SoundSettings; weather: Weather; heavy: boolean; shift: number; playing: Playing; unlocked: boolean }>({
   settings: { ...DEFAULT_SOUND },
   weather: 'sunny',
+  /** How far (ms) the island's music runs from the clock: the island's look shows another day or time of day (設定 →
+   *  季節, island/weatherNow.svelte.ts: its event's music, its hour's track and ambience); 0, the clock's. */
+  shift: 0,
+  /** A downpour: the rain bed louder (ambient.ts). */
+  heavy: false,
   /** What the music is (for the settings' note and the Now Playing tile). */
   playing: null,
-  /** The K.K. song playing (kk.ts id), else null. */
-  kk: null
+  /** Audio is unlocked (a tap made the context): a shared stage's song can be heard (else its caption says 🔇). */
+  unlocked: false
 });
 
-/** A track the engine should play: its key, whether it loops, and `cut` for a cut-in's quick swap. */
-interface Want {
-  key: string;
-  track: MusicTrack;
-  playing: Exclude<Playing, null>;
-  loop: boolean;
-  cut?: boolean;
-}
+/** What the player reads, kept here so it holds before the player loads. `video`: a video has the floor (English
+ *  Study's lesson); `mic`: the mic has it (the speech test); `place`: the building's room I'm in (places.ts; null:
+ *  outdoors); `covered`: a sheet, the phone or the harvest covers the scene (world cues wait; the music muffled). */
+export const floor = { video: false, mic: false, place: null as PlaceId | null, covered: (): boolean => false };
 
-/** A cut-in over the island's music, as in NH: the wasps' chase (loops until they're netted or sting), their sting
- *  (once) or a K.K. song (once). It ends by itself (a one-shot's end, CUT_IN_MAX_MS for the chase) or is cleared. */
-let cutIn: (Want & { kk?: string }) | null = null;
-let cutInTimer: ReturnType<typeof setTimeout> | undefined;
-/** A chase the scene never ended (it went away mid-swarm) lets the island's music back after this long. */
-const CHASE_MAX_MS = 6000;
-/** The days whose midnight jingle was heard (events.ts intro): never twice. */
-const introHeard = new Set<string>();
-
-let engine: Engine | null = null;
-/** The opening theme is playing (or about to): the hourly track waits for it to end. */
-let opening = false;
-/** A sheet, the phone or the harvest covers the scene (from the layout). */
-let coveredBy: () => boolean = () => false;
-/** しずえ's daily announcement fires as the island opens, before any tap can unlock audio: it waits this long for the
- *  first tap (NH plays it as you step outside), then lapses. */
-const ANNOUNCE_WAIT_MS = 15_000;
+type Player = typeof import('./player.svelte.ts');
+let player: Player | null = null;
+let loading: Promise<Player> | null = null;
+/** startSound's options while started (the player starts with them once loaded), and the player's cleanup. */
+let started: { muffled: () => boolean; launched?: Promise<void> } | null = null;
+let stopPlayer: (() => void) | null = null;
+/** しずえ's announcement asked for before the player loaded (its time). */
 let announceAt = 0;
 
-function eng(): Engine {
-  if (!engine) {
-    engine = new Engine();
-    engine.onended = (key) => {
-      if (key === 'opening') opening = false;
-      else if (cutIn?.key === key) endCutIn();
-      else if (key === 'event/happy-new-year') introHeard.add(dayKey());
-      else return;
-      syncMusic();
-    };
-    // the context came back by itself (after a call or Siri): bring the music back without waiting for a tap
-    engine.onrunning = () => engine?.track && syncMusic();
-    // the opening is title music: it plays clear under the phone that started it
-  }
-  return engine;
+function load(): Promise<Player> {
+  return (loading ??= import('./player.svelte.ts').then((p) => {
+    player = p;
+    if (announceAt) p.heldAnnounce(announceAt);
+    if (started) stopPlayer = p.startSound(started);
+    p.refocus();
+    return p;
+  }));
 }
 
-const musicOn = (s: SoundSettings): boolean => s.music && hasMusic();
-const anyOn = (s: SoundSettings): boolean => s.music || s.sfx;
-
-/** Inside a user gesture: start audio (or wake it after iOS suspended it, or restart a track something outside
- *  paused or the browser refused to start) if any setting wants it (session.ts gestureAction). Any tap does it, on
- *  a control or on plain scenery: a scenery tap sounds on pointerdown, which on a touch screen isn't a user
- *  activation, so it only gets the context going (that tap's sound is scheduled), and the pointerup or touchend
- *  unlocks the rest. Never waits for a click (iOS fires none on plain scenery). */
-function unlock(ev?: Event): void {
-  const s = sound.settings;
-  if (typeof window === 'undefined' || silent(s)) return;
-  const e = eng();
-  const music = musicOn(s);
-  const act = e.gesture((ev?.type ?? 'click') as Gesture, music);
-  if (act === 'none') return; // nothing waits, or only the decks: that's the pointerup's / touchend's job
-  const activation = act === 'full';
-  e.unlock(music, activation);
-  apply();
-  if (!activation) return;
-  if (Date.now() - announceAt < ANNOUNCE_WAIT_MS) void e.whenReady().then(() => play('chime'));
-  announceAt = 0;
+/** A tap anywhere (capture, from the launch): the player's unlock, or (sound off) its load, so a setting turned on later
+ *  finds it here and its tap unlocks. */
+function gesture(ev: Event): void {
+  if (player) player.unlock(ev);
+  else void load();
 }
 
-function apply(): void {
-  const e = engine;
-  if (!e?.ctx) return;
-  const s = sound.settings;
-  e.setLevels(s);
-  if (!anyOn(s)) e.sleep();
-  else if (s.volume <= 0) {
-    e.hush(); // muted, not off: the track keeps its place
-    const ms = mediaSession();
-    if (ms?.metadata) ms.playbackState = 'paused';
-  } else {
-    e.resume();
-    syncMusic();
-  }
+/** A shared stage's song can be heard on this phone (ミュージック on with files, not muted, a tap made the context):
+ *  reactive (sound.settings, sound.unlocked), for a caption's 🔇. */
+export const musicHeard = (): boolean => sound.unlocked && !!player && player.musicHeard();
+/** A tap that picked a song wants to hear it: ミュージック on here if it's off (K.K.'s pick, a stereo's). */
+export function wantMusic(): void {
+  if (!sound.settings.music) setSound({ music: true });
 }
 
-/** The island's own music at an instant: the event's track on an event day (its midnight jingle first, once), else
- *  the Tokyo hour's. Cut-ins (the wasps, K.K.) come on top of it. */
-function musicAt(d: Date): Want | null {
-  const ev = eventMusicAt(d);
-  const intro = ev?.intro && AUDIO.events[ev.intro];
-  if (ev?.intro && intro && !introHeard.has(dayKey(d))) return { key: `event/${ev.intro}`, track: intro, playing: ev.intro, loop: false };
-  const loop = ev && AUDIO.events[ev.id];
-  if (ev && loop) return { key: `event/${ev.id}`, track: loop, playing: ev.id, loop: true };
-  const tr = trackAt(d, sound.weather, AUDIO.music);
-  return tr && { key: tr.key, track: tr, playing: 'hour', loop: true };
-}
-
-/** What the settings' note and the Now Playing tile say about the music (null: none). */
-export function playingLabel(playing: Playing, hour: number, kk: string | null = sound.kk): string | null {
-  if (playing === 'opening') return t('sound.opening');
-  if (playing === 'hour') return t('sound.nowPlaying', { hour });
-  if (playing === 'kk') {
-    const k = kkTracks.find((s) => s.id === kk);
-    return k ? t('sound.nowPlayingTitle', { title: i18n.locale === 'en' ? k.en : k.ja }) : null;
-  }
-  return playing ? t('sound.nowPlayingTitle', { title: t(`sound.title.${playing}`) }) : null;
-}
-
-function endCutIn(): void {
-  clearTimeout(cutInTimer);
-  cutIn = null;
-  sound.kk = null;
-  engine?.pin([]);
-}
-
-/** Start a cut-in (when ミュージック can sound) and play it at once. False: it can't sound now. */
-function startCutIn(want: Want & { kk?: string }, maxMs?: number): boolean {
-  const s = sound.settings;
-  if (!musicOn(s) || s.volume <= 0 || !engine?.ctx || document.hidden) return false;
-  clearTimeout(cutInTimer);
-  const base = musicAt(now());
-  cutIn = want;
-  sound.kk = want.kk ?? null;
-  // keep the interrupted track (coming back starts at once) and, during the chase, the sting that may follow
-  engine.pin([...(base ? [base.track.file] : []), ...(want.playing === 'bee-chase' && AUDIO.events['bee-stung'] ? [AUDIO.events['bee-stung'].file] : [])]);
-  if (maxMs) cutInTimer = setTimeout(() => cutIn === want && (endCutIn(), syncMusic()), maxMs);
-  syncMusic();
-  return true;
-}
-
-/** The music and ambience that should sound now: the opening while it plays, a cut-in, else the island's (musicAt). */
-function syncMusic(): void {
-  const e = engine;
-  if (!e?.ctx || document.hidden) return;
-  const s = sound.settings;
-  if (!s.music || !anyOn(s)) {
-    opening = false;
-    if (cutIn) endCutIn();
-    sound.playing = null;
-    e.stopMusic();
-    void e.setAmbient([]);
-    nowPlaying(null);
+/** A video has the floor (English Study's lesson): the island's audio paused and kept so (no tap, return or lock-screen
+ *  ▶ resumes it), and iOS's audio session 'playback', so the clip plays with the Ring/Silent switch on silent (under
+ *  the island's 'ambient' the page's session silenced the embed too). Off: 'ambient' again, and the island's sound as
+ *  it was. */
+export function videoFocus(on: boolean): void {
+  if (floor.video === on) return;
+  floor.video = on;
+  if (on) {
+    player?.refocus();
+    setAudioSession('playback');
     return;
   }
-  if (s.volume <= 0) return; // muted: everything holds where it is
-  e.muffle(coveredBy() && !opening);
-  const d = now();
-  const { hour, month } = jst(d);
-  const want: Want | null = opening && AUDIO.opening ? { key: 'opening', track: AUDIO.opening, playing: 'opening', loop: false } : cutIn ?? musicAt(d);
-  sound.playing = want?.playing ?? null;
-  void e.setTrack(want?.key ?? null, want?.track ?? null, want?.loop, want?.cut);
-  nowPlaying(playingLabel(sound.playing, hour));
-  void e.setAmbient(ambientFor(hour, month, sound.weather).filter((l) => AUDIO.ambient[l.id]));
+  setAudioSession(floor.mic ? 'play-and-record' : 'ambient');
+  player?.refocus();
 }
 
-const mediaSession = (): MediaSession | null => (typeof navigator !== 'undefined' && 'mediaSession' in navigator ? navigator.mediaSession : null);
-
-/** The Media Session (the lock screen's and Control Center's Now Playing tile). Under the 'playback' session iOS may
- *  show one for the music deck. Its ▶ and ⏸ are ours: ▶ only resumes while the app is in front (never
- *  music from a pocket), ⏸ holds the track until the next tap in the app. The tile is named after the tune with the
- *  app's icon, so it isn't a bare URL; no seeking or skipping. */
-function initMediaSession(): void {
-  const ms = mediaSession();
-  if (!ms) return;
-  const handle = (a: MediaSessionAction, f: MediaSessionActionHandler | null) => {
-    try {
-      ms.setActionHandler(a, f);
-    } catch {
-      /* this action isn't supported */
-    }
-  };
-  handle('play', () => {
-    if (document.hidden || !engine?.ctx || silent(sound.settings)) return void (ms.playbackState = 'paused');
-    engine.unhold();
-    engine.resume();
-    syncMusic();
-  });
-  const hold = () => {
-    engine?.holdMusic();
-    ms.playbackState = 'paused';
-  };
-  handle('pause', hold);
-  handle('stop', hold);
-  for (const a of ['seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack'] as const) handle(a, null);
-}
-
-/** What the Now Playing tile says (null: no music). */
-function nowPlaying(title: string | null): void {
-  const ms = mediaSession();
-  if (!ms) return;
-  if (!title) {
-    ms.metadata = null;
-    ms.playbackState = 'none';
-    return;
+/** The mic has the floor (the speech test, docs/speech-test.md): iOS's audio session 'play-and-record' (WebKit refuses
+ *  getUserMedia under 'ambient' or 'playback': "AudioSession category is not compatible with audio capture"), the
+ *  island's audio paused and no effect sounding, till off: then the session it had and the island's sound as it was.
+ *  On before the mic is asked for, in the same tap. Returns the session's type before (null: no audioSession). */
+let micWas: string | null = null;
+export function micFocus(on: boolean): string | null {
+  if (floor.mic === on) return micWas;
+  floor.mic = on;
+  if (on) {
+    player?.refocus();
+    return (micWas = setAudioSession('play-and-record'));
   }
-  const name = title.replace(/^♪\s*/, '');
-  if (ms.metadata?.title !== name && typeof MediaMetadata === 'function') {
-    ms.metadata = new MediaMetadata({ title: name, artist: t('app.name'), artwork: [{ src: asset('icons/icon-512.webp'), sizes: '512x512', type: 'image/webp' }] });
-  }
-  ms.playbackState = document.hidden ? 'paused' : 'playing';
+  setAudioSession(floor.video ? 'playback' : 'ambient');
+  player?.refocus();
+  return micWas;
 }
 
-/** Ahead of the first tap (needs no context): the renderer, and the hour's track when ミュージック is on. */
-function prefetchFirst(): void {
-  const s = sound.settings;
-  if (silent(s)) return;
-  const e = eng();
-  e.warm();
-  const tr = musicOn(s) && !e.ctx ? musicAt(now()) : null;
-  if (tr) e.prefetch(tr.track.file);
-}
+/** The island's AudioContext's state ('none': not made yet), for the speech test's log. */
+export const audioState = (): string => player?.audioState() ?? 'none';
 
-/** The next hour's track a minute early (only while it could play: visible, ミュージック on and audible), and the change
- *  on the hour. Stopped while hidden (onHide), so nothing is fetched and kept for hours nobody hears. */
-const hourClock = new HourClock(
-  now,
-  (at) => {
-    const s = sound.settings;
-    const tr = musicAt(at);
-    if (tr && s.music && s.volume > 0 && engine?.ctx && !document.hidden) engine.prefetch(tr.track.file);
-  },
-  syncMusic
-);
+/** ミュージック can be heard now (on, 音量 above 0, unlocked, in front): else a moment's song plays its effect. */
+export const hearsMusic = (): boolean => !!player && player.hearsMusic();
+
+/** What the music deck plays now and how far in (s), and where the stage's song is meant to be (the e2e's look,
+ *  window.__music: player.svelte.ts musicNow). */
+export const musicNow = (): { key: string | null; pos: number | null; sched: number | null } => player?.musicNow() ?? { key: null, pos: null, sched: null };
 
 /** Change settings (from a tap: that tap unlocks audio). Turning a kind on previews it: 効果音 a confirm, ミュージック
- *  the opening theme before the hour's track (NH's title screen). */
+ *  the opening theme before the hour's track (NH's title screen). Before the player is here (a setting turned on
+ *  before any tap): kept, and played once it loads. */
 export function setSound(patch: Partial<SoundSettings>): void {
+  if (player) return player.setSound(patch);
   const prev = sound.settings;
   const next = sanitize({ ...prev, ...patch });
   sound.settings = next;
   saveSound(localKV(), next);
-  opening = next.music && (opening || (!prev.music && !!AUDIO.opening));
-  unlock();
-  apply();
-  const e = engine;
-  if (!e) return;
-  if (next.sfx && !prev.sfx) void e.whenReady().then(() => play('confirm'));
+  if (!silent(next)) void load().then((p) => p.settingsChanged(prev));
 }
 
 /** The scene is covered (world cues wait; cues.ts). */
-export const covered = (): boolean => coveredBy();
+export const covered = (): boolean => floor.covered();
 
 /** Play an effect if 効果音 is on (cues.ts is the usual way in). */
 export function play(id: SoundId, o?: { gain?: number; rate?: number; delay?: number }): void {
+  player?.play(id, o);
+}
+
+/** しずえ's announcement (cue 'announce'): the radio jingle of the moment. Fired as the island opens, before any tap:
+ *  it waits for the first one (player.svelte.ts ANNOUNCE_WAIT_MS). */
+export function announce(o?: { gain?: number }): void {
+  if (player) return player.announce(o);
   const s = sound.settings;
-  if (s.volume <= 0 || !s.sfx) return;
-  if (id === 'chime' && engine?.needsUnlock(false) !== false) announceAt = Date.now();
-  else engine?.play(id, o);
+  if (s.volume > 0 && s.sfx) announceAt = Date.now();
 }
 
-/** The wasps (island/TreeShakes.svelte), as in NH: `nest` (it fell: fetch the chase ahead), `chase` (they're out:
- *  Chased by Bees cuts in over the island's music and loops), `caught` (netted: the island's music comes straight
- *  back), `stung` (Stung by Bees, once, then the island's music fades back in). Only with ミュージック on. */
+/** The wasps (island/treeShakes.svelte.ts): player.svelte.ts waspMusic. Only with ミュージック on. */
 export function waspMusic(phase: 'nest' | 'chase' | 'caught' | 'stung'): void {
-  const chase = AUDIO.events['bee-chase'], stung = AUDIO.events['bee-stung'];
-  if (phase === 'nest') {
-    if (chase && musicOn(sound.settings) && engine?.ctx) engine.prefetch(chase.file);
-  } else if (phase === 'chase') {
-    if (chase) startCutIn({ key: 'event/bee-chase', track: chase, playing: 'bee-chase', loop: true, cut: true }, CHASE_MAX_MS);
-  } else if (cutIn?.playing === 'bee-chase') {
-    // caught or stung: the chase ends either way
-    endCutIn();
-    if (phase === 'stung' && stung && startCutIn({ key: 'event/bee-stung', track: stung, playing: 'bee-stung', loop: false, cut: true })) return;
-    const base = musicAt(now());
-    if (base && engine?.ctx) void engine.setTrack(base.key, base.track, base.loop, true);
-    syncMusic();
-  }
+  player?.waspMusic(phase);
 }
 
-/** K.K. plays song `id` (kk.ts kkTracks) over the island's music, which stops for it and comes back after (NH's
- *  show). Only with ミュージック on and audio unlocked (call it from a tap). `sound.kk` is the song while it plays.
- *  False: it can't sound now (no such song, music off, locked or muted). */
-export function playKK(id: string): boolean {
-  const k = kkTracks.find((s) => s.id === id);
-  return !!k && startCutIn({ key: `kk/${k.id}`, track: k, playing: 'kk', loop: false, cut: true, kk: k.id });
+/** Fetch a song ahead (offered by K.K.'s リクエスト, pressed in a stereo's list), when ミュージック can sound. */
+export function prefetchKK(id: string, source: KKSource = 'live'): void {
+  player?.prefetchKK(id, source);
 }
 
-/** Stop K.K.'s song early (the show ends, he leaves): the island's music fades back in. */
-export function stopKK(): void {
-  if (!cutIn?.kk) return;
-  endCutIn();
-  syncMusic();
+/** Let go of the songs fetched ahead (a stereo's list closed). */
+export function dropPrefetched(): void {
+  player?.dropPrefetched();
 }
 
-/** Once, in the root layout. `muffled`: a sheet, the phone or the harvest is up (the music goes soft and dull under
- *  it, as under NH's menus). `?weather=rain|snow` previews a weather for this load. Returns the cleanup. */
-export function startSound(o: { muffled: () => boolean }): () => void {
-  coveredBy = o.muffled;
+/** A cut-in of my own (events.ts CutInId): player.svelte.ts eventJingle. False: it can't sound now (no player yet
+ *  either), and the caller plays its effect. */
+export function eventJingle(ids: CutInId | CutInId[], loopMs?: number): boolean {
+  return !!player && player.eventJingle(ids, loopMs);
+}
+
+/** The player is in a building's room (places.ts PlaceId), or back out (null): its track plays there
+ *  (player.svelte.ts setPlace). Only a value till the player is here. */
+export function setPlace(id: PlaceId | null): void {
+  if (player) player.setPlace(id);
+  else floor.place = id;
+}
+
+/** Fetch a room's track ahead (its door tapped), when ミュージック can sound. */
+export function prefetchPlace(id: PlaceId): void {
+  player?.prefetchPlace(id);
+}
+
+/** Once, in the root layout. `muffled`: a sheet, the phone or the harvest is up; `launched`: the launch's own fetches
+ *  are over (the hour's music is fetched ahead only after). The gesture listeners go on now (before
+ *  the taps' own, startTaps, so a tap's unlock runs first); the player loads now if a setting is on, else at the first
+ *  tap. Returns the cleanup. */
+export function startSound(o: { muffled: () => boolean; launched?: Promise<void> }): () => void {
+  floor.covered = o.muffled;
+  started = o;
   sound.settings = loadSound(localKV());
-  const w = new URLSearchParams(location.search).get('weather') as Weather | null;
-  if (w && WEATHERS.includes(w)) sound.weather = w;
   const gestures = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
-  for (const g of gestures) document.addEventListener(g, unlock, { capture: true, passive: true });
-  initMediaSession();
-  // the renderer is pure and small: fetch it ahead of the first tap when a setting is on (nothing loads while off);
-  // with ミュージック on, the hour's file too, so the first tap anywhere starts it inside that tap (no fetch to wait for)
-  const first = silent(sound.settings) ? undefined : setTimeout(prefetchFirst, 1000);
-  const onHide = () => {
-    hourClock.stop();
-    engine?.pause();
-    const ms = mediaSession();
-    if (ms && ms.playbackState !== 'none') ms.playbackState = 'paused';
-  };
-  const onVisible = () => {
-    if (document.hidden) return onHide();
-    hourClock.start(); // even before the first tap: the tap's syncMusic needs the hour change after it
-    if (!engine?.ctx || silent(sound.settings)) return;
-    engine.resume();
-    syncMusic();
-  };
-  // pagehide / pageshow: a bfcache restore, or a pagehide without a visibilitychange first (a fast reload)
-  const onPageShow = (e: PageTransitionEvent) => e.persisted && onVisible();
-  document.addEventListener('visibilitychange', onVisible);
-  window.addEventListener('pagehide', onHide);
-  window.addEventListener('pageshow', onPageShow);
-  const stopEffects = $effect.root(() => {
-    // Under a sheet the music goes muffled. The opening theme is NH's title screen: closing the phone it started in
-    // is "pressing A", and the island's hour takes over with the usual crossfade.
-    let was = false;
-    $effect(() => {
-      const m = o.muffled();
-      untrack(() => {
-        if (was && !m && opening) {
-          opening = false;
-          syncMusic();
-        }
-        was = m;
-        engine?.muffle(m && !opening);
-      });
-    });
-    $effect(() => {
-      void sound.weather;
-      untrack(syncMusic);
-    });
-  });
-  hourClock.start();
+  for (const g of gestures) document.addEventListener(g, gesture, { capture: true, passive: true });
+  if (player) stopPlayer = player.startSound(o);
+  else if (!silent(sound.settings)) void load();
   return () => {
-    clearTimeout(first);
-    for (const g of gestures) document.removeEventListener(g, unlock, { capture: true });
-    document.removeEventListener('visibilitychange', onVisible);
-    window.removeEventListener('pagehide', onHide);
-    window.removeEventListener('pageshow', onPageShow);
-    stopEffects();
-    hourClock.stop();
-    engine?.pause();
+    for (const g of gestures) document.removeEventListener(g, gesture, { capture: true });
+    started = null;
+    stopPlayer?.();
+    stopPlayer = null;
   };
 }

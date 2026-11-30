@@ -1,798 +1,557 @@
 # Island Fund: design
 
-What the app is and how it behaves. The backend is in [backend.md](backend.md), the reasons in
-[decisions.md](decisions.md). Numbers come from `app/src/lib/config/rules.ts`, which wins if they disagree.
+What the app is and how it behaves. Backend [backend.md](backend.md); reasons [decisions.md](decisions.md); budgets
+[ops/perf.md](ops/perf.md). Numbers live in `app/src/lib/config/rules.ts` and `contract/rules.ts` and win over this
+doc; most files named here explain themselves in their header.
 
 ## Product
 
-A two-player Animal Crossing–style island for a couple in Tokyo (ウェイ = A, うめ = B), each with an iPhone and an
-Apple Watch. Their activity, measured automatically, grows fruit and earns **ベル** (play money, a stamp card: +1 per daily goal)
-into one shared wallet, spent on two treats: おやつ and 外食. Japanese first, English per person.
+A two-player Animal Crossing (NH) style island for a couple in Tokyo (A and B, each with an iPhone and an Apple Watch)
+plus an optional guest ([The guest](#the-guest)). Activity grows fruit and earns **ベル** (+1 per daily goal) into each
+person's wallet, spent on two treats. Japanese first, English per person.
 
-- **Data in:** an iOS Shortcut posts Health's daily totals (steps, exercise minutes, active energy, stand minutes,
-  weight) several times a day. **Apple Health is the source of truth:** no health number is entered or fixed in the
-  app ([Health data](#health-data)).
-- **Data out:** the PWA (SvelteKit, static on GitHub Pages) fetches the raw rows and computes every number on the
-  phone (`lib/model/`, pure functions).
-- **Principles:** zero required taps a day; both people see all data; no notifications.
+- <a id="health-data"></a>**Data in:** an iOS Shortcut posts Health's daily totals (steps, exercise, active energy,
+  stand, weight, body fat %, BMI, lean mass) as `metrics` rows; a day's value is its latest row. No health number is
+  typed. What the app sends: [backend.md "Events"](backend.md#events).
+- **Data out:** the static PWA fetches raw rows and computes every number on the phone (`lib/model/`, pure).
+- **Principles:** zero required taps a day; both see all data; only opt-in notifications; no reduced-motion variants.
 
-Modules: `contract/` (shared with the script) · `config/rules.ts` · `scoring/` · `model/` · `sync/` · `store/` ·
-`ui-state/` · `sound/` · `components/`, `routes/`. `deps.test.ts` enforces the import direction.
+Code map: [architecture.md](architecture.md#code-layout) (`deps.test.ts` enforces import direction). Helpers: `lazy`
+(`ui-state/reload.ts`), `quiet()` (`lib/quiet.ts`), `lib/math.ts`, `staticUrl()`, last-writer-wins maps
+(`store/synced.svelte.ts`). <a id="maps"></a>**Maps:** controls, status and location dot in `components/map/`;
+features import it, not each other.
 
 ## Simplicity rules
 
-- No tab bar: 島 (the island) and ごほうび (the wallet), plus one panel for everything else (tap the ribbon).
-- One focal point per screen (島: today's ベル, which is also the door to the panel; ごほうび: the balance).
-- A number is shown in full in one place; elsewhere it is only a doorway to it.
-- Per screen at most 40 Japanese characters of non-numeric text, 3 cards, 5 rows a card; one しずえ line (≤ 16
-  characters), only with news.
+No app tab bar: 島, the health popup and the menu's sheets. One focal point per screen; a number in full in one place,
+elsewhere a doorway to it. Per screen ≤ 40 Japanese characters of non-numeric text, 3 cards, 5 rows a card, one しずえ
+line (≤ 16 characters) only with news; trip guides excepted.
 
 ## Screens
 
 ### Island
 
-Top to bottom: the ribbon 「きょう +6 ベル」 (both people today, ふたりでぜんぶ included; counts up; tap → [the panel](#panel))
-with the jar beside it on its right, the two one row centred in the sky between the safe area and the horizon, a sync chip
-only when sync isn't ok, the scene, しずえ's box only with news. Nothing else sits at the bottom: the island is centred
-in the visible ocean, from the horizon down to the screen's bottom above the home indicator, and never runs under the
-ribbon.
+The HUD row, a sync chip only when sync fails, the 3D scene ([World](#world)), しずえ's box only with news. One finger
+scrolls まえ → おく, two pinch-zoom, a tap on empty ground walks my villager.
 
-- **Trees:** one per person; today's four fruits hang in the canopy, grey at 0 and colouring in toward the goal; a met
-  one falls to the ground for a tap to pick up, and that goal's flower blooms in the person's bed ([Trees](#trees)). A tap opens a
-  popup: per goal, 🍎 steps first, then Move, Exercise, Stand (its own order; the canopy and the beds keep
-  `RING_FRUITS`), today's amount against the goal, met or not (「14,164 / 8,000歩」, 「638 / 600 kcal」), a ✓ before
-  it once met, and a small yuzu chip 「がんばり」 after it at 1.5× ([がんばり](#goals)): the same chip on every row at
-  1.5×, whichever the cap pays; no ベル on the rows. Then one ledger, word left and ベル right: 「もくひょう +3」 (goals
-  met), 「がんばり +1」 when any goal is at 1.5× (「がんばり（上限 2） +2」 when three or four were reached), and under a
-  hairline this person's total, 「うめの きょう +6 ベル」 (goals + がんばり). Then a star line for today's ふたりでぜんぶ,
-  「ふたりで ぜんぶ まで：あと 2つ」 (goals left, both people) or 「ふたりで ぜんぶ！ +2 ふたりに」: the pair's, shown in
-  both popups and outside either total, so ウェイ's total + うめ's + ふたりでぜんぶ is the ribbon. No stretch target on
-  rows not yet at 1.5× (mocked: it repeated がんばり on every row and widened the popup at 320; あそびかた lists them). The last
-  line says, softly, when that person's data last arrived (「15:24 に とどいた」, 「きのう 21:10」, 「10/29」), with a
-  small dot once it is over 6 hours old.
-- **Jar** (`island/HudJar.svelte`, in the HUD row): a cream pill as tall as the ribbon, with its lip, the jar (our
-  drawing, 36–42px wide) rising out of its left end, then the shared balance and a leaf ▶ dot. The ribbon's right tail
-  sits in the 20–26px gap; the row's left pad balances the left tail, so the pair is centred; on a narrow phone the
-  ribbon's padding tightens (realistic widths, 「+18」 and 9,999, fit 320 with 12px to spare). Each goal met flies in as
-  a +1 coin from its fruit on the island (+2 with its がんばり), up into the jar (CoinFlow, in a layer over the stage); ふたりでぜんぶ as a +2
-  under the jar. Tap → ごほうび (the page zooms about the jar, which morphs into the hero jar).
-- **Centre stage:** the island's open middle (column 0 of the tree row, `scene.ts` `CENTRE_STAGE`), plain lawn kept free
-  of every placement for a visitor.
-- **Villagers:** mine hops when tapped and says a line ([Villager chats](#villager-chats)); the partner opens their card.
-- Controls are real buttons with `aria-label`, ≥ 44px (villagers 64px); focus order = visual order.
+- **HUD row** (top-right, `--hud-top`): [やること's disc](todo.md#the-disc-and-the-peek) (only when due), health, menu.
+- **Menu** (`island/HudMenu.svelte`, `ui-state/menuGrid.ts`): the leaf drops one fixed grid for everyone: 毎日
+  (やること [todo.md](todo.md), 英語 [english.md](english.md), ベル [the panel](#panel)), お出かけ (旅行 [Trips](#trips),
+  地図 [places.md](places.md), 登山 [hiking.md](hiking.md)), ほか (結婚式 [wedding.md](wedding.md), ボット [bots.md](bots.md), a
+  member's お金 [finance.md](finance.md#the-phone)), then [設定](#settings) a tile alone on a fourth row with no label,
+  for everyone (a short screen's tiles lower so the card fits). 56px squircles in their hue (`--tile-*`), a white line icon, the
+  name under; badges: ボット's 「!」, 英語's dot.
+- **Health button** (`island/HudHealth.svelte`): the popup on its last tab, [健康](#kenkou) or [ごはん](#gohan).
+- **Coins** (`island/HudCoins.svelte`): a newly met goal flies +1 (+2 with がんばり) into the leaf.
+- **Say button** (`island/SayButton.svelte`): the phrase picker ([Villager taps](#villager-taps)); rooms too.
+- Controls are buttons with `aria-label`, ≥ 44px; focus order = visual order.
 
 ### Wallet
 
-ごほうび (`routes/jar/+page.svelte`, `wallet/Shop.svelte`): the jar over 「ふたりのベル」 and the balance, then two big
-tiles with NH item art: 🍦 おやつ 8 ベル (たこやき・アイス・あんみつ・ポテチ・スイーツ・スタバ) and 🍜 外食 15 ベル (マーラータン・
-おすし・ラーメン・韓国料理・トッポッキ). One the wallet can't cover is sunk with あと N ベル. 買う！ asks first, applies at
-once and waits 5 s with とりけす before it is sent.
+<a id="panel"></a>ごほうび (`panel/IslandPanel.svelte`, `wallet/Wallet.svelte`, `wallet/Shop.svelte`; `/jar` redirects
+to `?panel=rewards`): both wallets as jars (`Jar.svelte`, `walletFill`) with today's ベル; the two [rewards](#rewards),
+bought from my wallet after a confirm, sent after its 取り消す; 貯めたベル ([Kiroku](#kiroku)); 買い物の記録
+(`wallet/Purchases.svelte`), where anyone voids any buy.
 
-Under the tiles, 「かいもの きろく」 (`wallet/Purchases.svelte`): the buys, newest first, one line each: the item's art and
-name, the day (10/31(土)), who bought it (their villager's head and よびな) and the price. Ten at first, ten more per
-「もっと見る」. Each line has ✕ (either of us, any buy: one wallet, in case of a mistake): it asks first, NH style
-(「このかいものを けしますか？ 8 ベル もどります」 はい / いいえ); はい sends a `spend_void`, the line leaves the list, the ベル
-go back, and the banner carries とりけす for 5 s like a buy's.
+### Settings
 
-### Panel
+**設定** (`panel/SettingsSheet.svelte`): プロフィール, 姿, サウンド ([Sound settings](#sound-settings)), 言語, 季節
+([Seasonal look](#seasonal-look), [Weather](#weather)'s switch), 図鑑 ([Zukan](#zukan)); opened by the menu's 設定 tile.
 
-Tap the ribbon → the island panel slides down from the top (`panel/IslandPanel.svelte`, a top sheet: the safe area
-over its title bar 「しまの てちょう」, filling the screen to its bottom edge, rounded there like the screen's corners;
-its height never changes between tabs). Three tabs sit
-pinned under the title bar (NH's yellow for the one shown), けんこう · きろく · せってい; it opens on **けんこう**, and
-remembers the last tab for the session (a new launch opens on けんこう again):
+<a id="sugata"></a>**すがた** (`look/LookPage.svelte`): [players.md "The dresser"](players.md#the-dresser).
 
-- **けんこう:** the Health data over time for the trainer, one person at a time: whose data, then a chart per metric and 体重
-  ([Kenkou](#kenkou)); its own chunk, loaded when the panel first opens on it (never with the island).
-- **きろく:** the ベル ledger by week and day, then 目標 (the Move and weight goals) ([Kiroku](#kiroku)).
-- **せってい:** **むらびと** (my villager and よびな; かえる → the picker: 23 special characters and all 417 NH villagers; its head (my villager, よびな, the search) stays pinned while the head grid scrolls under it),
-  **サウンド** ([Sound settings](#sound-settings)), **ことば** (日本語 / English), **つうしん** (when each of us last
-  synced; いま つうしん) and **あそびかた** (one line; くわしく → the guide: the four goals at +1 each, ふたりでぜんぶ
-  +2, the two treats and their prices, the Sunday recap; a protein hint of 1.6 g per kg a day, not tracked).
-
-A day, a goal, the picker and the guide push a level with ‹ (the tabs hide while a level is
-open); ✕, the backdrop and Esc close the panel. It is its own chunk, loaded on the first tap.
+<a id="profile"></a>**プロフィール** (`panel/ProfileSection.svelte`, `model/profile.ts`): read-only, locked sex and birth
+date ([backend](backend.md#pref)). Feeds height √(weight ÷ BMI); resting energy (`bmrOn`: InBody's formula on
+`smoothLine`'s lean line within 60 days, else Mifflin–St Jeor); daily energy = resting + the mean Move of the last 28
+Watch-worn days (≥ 7, `activityOn`), else × 1.4, within 1.2–2.2 × resting; ごはん's default goals (`contract/goals.ts`
+`derived`); BMI category with Asian cut-offs (23 / 25).
 
 ### Kiroku
 
-きろく (`model/history.ts`, `components/kiroku/*`) is a read-only history, the panel's second tab, in two sections:
-
-- **ベル:** everything earned, then by week (its ベル earned: earnings only; the buys live on ごほうび's かいもの きろく)
-  one line per day under the two avatars: each person's four fruits (bright = met), a star on a ふたりでぜんぶ day, the
-  day's ベル (tap → the day); on a day either of us reached 1.5× of a goal, a smaller second line in the same columns:
-  「がんばり」 under the date and each person's がんばり ベル (+1 / +2) under their fruits.
-- **目標:** the Move and weight goals (two avatar pills pick whose, either person sets either person's). The weight
-  itself is in [けんこう](#kenkou).
-- **ずかん** ([Zukan](#zukan)): one row per kind with how many either of us has found (→ that kind's page).
-- **Day:** ふたりでぜんぶ (+2 or —), then me and the partner: the day's ベル and, per goal, its value (green when met,
-  the popup's 「がんばり」 chip at 1.5×) and its goal's +1, then a がんばり row when any (+1, +2, or 「がんばり（上限 2）」
-  +2), like the tree's popup.
+The ベル ledger (`model/bells.ts` bellsLedger, `components/kiroku/*`), read-only in [ごほうび](#wallet): weeks newest
+first, each person's ベル beside their four fruits; a day shows each goal, +1 and がんばり.
 
 ### Kenkou
 
-けんこう (`model/health.ts`, `components/health/*`, `e2e/health.spec.ts`) is the Health data over time, read-only, for
-the personal trainer to review, one person at a time; computed on read from the same model, nothing sent. Top to bottom:
+健康 (`model/health.ts`, `components/health/*`, own chunk): one person's Health data over time. Whose (shared with
+ごはん) · 健康 | ごはん · ✕; 活動 · 体 (the guest: 活動 only); 1週 · 1か月 · 3か月 · 1年. Cards `CARDS` (`BarCard`: solid on
+goal days; `BodyCard`: dots and trend line `dotLine`, toggled by 傾向線を表示; muscle estimated, 基礎代謝量 = 370 + 21.6 ×
+除脂肪体重).
 
-- **Whose data:** two avatar pills, ウェイ · うめ (this phone's person first and chosen on opening; the pressed one
-  carries the person's colour under the name). Every card follows it. Switching keeps the period and the visible range
-  and closes an open callout (one derived pass, no long task at 4× CPU). The choice is kept for the session like the
-  period (closing and reopening the panel keeps it); a new launch starts on this phone's person again.
-- **Controls:** the period 1週 · 1か月 · 3か月 · 1年 · すべて (default 1か月, kept for the session), then a sticky row: ‹
-  the visible range (「10/2–10/31」, the year when it isn't this one; 「1日ごと」 / 「1週ごとの 1日平均」 / 「1か月ごとの
-  1日平均」 under it) › and きょう (‹ › and きょう are `aria-disabled` when there's nothing that way).
-- **A card per metric**, steps first (🍎 歩数, 🍐 ムーブ, 🍑 エクササイズ, 🍒 スタンド, like the tree's popup; the canopy and the beds keep the rings' order):
-  the person's goal; 1日の平均（記録のある日） large,
-  前の期間より ↑/↓ % beside it, then 目標 n/N日（%）, ベスト and 記録なし n日; the chart; a one-line key in the person's
-  colour (with 記録なし's stub).
-- **Chart** (`BarChart`, hand-drawn SVG): one series, a bar per day (1週, 1か月), per week (3か月: 13 weeks ending on the
-  last day shown) or per calendar month (1年, すべて), the bucket's daily average, wide bars in the person's colour
-  (ウェイ blue, うめ orange, `--person-a/-b`); solid when the goal was met, pale when not (a week or month: darker the
-  more of its days met it); today outlined (still running); a finished day or bucket with no record gets a short faint
-  stub on the axis (7 px, hatched, a dashed neutral outline, `--text-soft`: plainly missing, never a gap that reads as
-  zero nor a column that reads as a value; its callout says 記録なし). Dashed: their goal (stepped when their Move goal changed). No trend line
-  (user decision): the bars, the goal and the stats carry it. On 1週 each bar carries its value (`620`, `9.2k`). A tap shows that bar's one value (inside
-  the chart, on the side away from the bar); a horizontal drag turns the page (right = older); vertical drags scroll
-  the panel (`touch-action: pan-y`).
-- **体重** (`WeightCard`, `WeightChart`): the person's 平均 (n回の記録), 期間の変化 ([Weight](#weight): the period's plain
-  change, with what it compares, 「最初の週→最後の週」 or 「最初→最後の記録」, and 1週間に when the two are a week or more
-  apart; – under two weigh-ins), the chart on an axis fitted to their weights (dots = weigh-ins or a bucket's average,
-  joined by a thin line across the days between weigh-ins; no smoothed line; dashes = the goal, or a 「目標 66.0 ↓」
-  label when it's far off), and the goal month at that pace (only when the period ends today).
-- **Rules** (decisions.md "Health trends"): a day's value is Health's latest; no record = no row, under 500 steps (the
-  phone left home: steps only), or the Watch not clearly worn (Move under 100 kcal and Stand under 30 min: Move,
-  Exercise and Stand together), left out of every average, best day, goal count and change, and counted as 記録なし
-  from the first activity record on; today is drawn (anything above 0) but left out of the numbers; the previous period is the same
-  length just before (1年: the 12 months before). The tab's footnote says so.
-- **Cost:** the tab's code and its strings (`i18n/kenkou.*.json`, merged by `i18n/kenkou.ts`) load with the tab, so
-  the island's first load doesn't grow; the daily series is built once per model and day (memoised); a period switch at
-  4× CPU with two years of data is ~100 ms and a person switch ~20–70 ms, with no long task. `?demo&weeks=60` makes a longer demo history (default 8 weeks), with a day without
-  the Watch now and then.
+- <a id="pace"></a>**ペース** (`model/pace.ts`, [why](decisions.md#weight-pace-a-forecast-on-request)): 体's first card:
+  verdict, ETA month, progress on `smoothLine`, weekly rate, streak; its 計算 counts a day's Move only with ≥ 60 min
+  Stand (`dayMove`).
+- <a id="goals-in-place"></a>**Goals in place** (`GoalEdit` over `contract/goals.ts` GOALS): a card's chip opens a
+  tray; only one's own; activity goals apply from today; the ベル keep 60 / 120 ([Goals](#goals)).
+- <a id="goal-directions"></a>**Goal directions** (GOALS `dir`, [why](decisions.md#goal-directions)): at least (steps,
+  Move, Exercise, Stand, lean, muscle, protein, fibre), at most (body fat, fat, salt), near (weight ±1.5 %, BMI ±4 %,
+  kcal ±10 %, carbs ±15 %).
+- **Rules:** no record, no row; today is drawn, not counted; **a day without the Watch**
+  ([decisions](decisions.md#no-watch-days)) has no Move/Exercise/Stand; steps stay.
+
+### Gohan
+
+ごはん (`model/food.ts`, `components/food/*`; data [food-data.md](food-data.md)): a typed meal log, never ベル; all see
+all, the owner edits. A day renders from its entries' snapshots
+([decisions](decisions.md#recalculation-future-automatic-past-by-hand)); food data loads in a worker at first search
+or idle.
+
+- **記録 · グラフ:** kcal against the goal (coral past 20 % over), P · F · C · 塩分, every nutrient, PFC balance against
+  食事摂取基準 2025; meals 朝 · 昼 · 夜 · おやつ. My own past day with 2+ main meals under my resting energy (`profile.ts
+  lowKcal`) gets a gentle note asking about drinks, snacks and oil; it still counts.
+- **Goals:** kcal, protein, fat, carbs, salt, fibre; defaults from [Profile](#profile)
+  ([fibre](decisions.md#fibre-no-alcohol); [low kcal warns](decisions.md#low-kcal-goals-warn-allow)).
+- **Search** (`FoodSearch`; ranking `food/search.ts`, golden queries `food/load.test.ts`): recent, best matches, 近いもの;
+  empty, さいきん lists this meal's items at their amount first (`foodUi.ts recentOf`); chain menus
+  ([food-data.md](food-data.md#kalori)) rank under generic foods unless the shop is named. **Barcode** (`FoodScan`;
+  [food-data.md](food-data.md#barcodes)): not found → この商品を登録. **Amount** (`FoodAmount`, `FoodPortion`): past 15 g
+  salt, 2,500 kcal or 200 g of a seasoning mix shows 「量を確認」 (`food/portionCheck.ts amountCheck`), never blocking; a
+  name stating its weight also takes grams (`food/nutrition.ts servingGrams`). **Forgotten items** (`food/quick.ts`):
+  on my own day's meals with entries, chips (drink, oil, alcohol, snack, kinds logged there before) add my most-logged item of the kind (90 days),
+  undone by the snackbar. **いつもの:** a meal on set weekdays, changes from tomorrow. **My recipes and foods:**
+  everyone's; the maker deletes.
 
 ### Sheets and harvest
 
-- One sheet skin (`ui/Sheet.svelte`, a native `<dialog>`): tan paper, cream cards (navy at night), sticky title bar,
-  one CTA in a sticky footer above the keyboard.
-- **Partner card:** face, one line about their day, ハイタッチ (when their data arrived is on their tree).
-- **Harvest** (`sheets/HarvestOverlay.svelte`): from Sunday 19:30 until both have tapped, a recap of the week: each
-  person's ベル, the ふたりでぜんぶ days (+2 each) and the week's total; 受け取る → the week's coins fall into the jar. ✕ =
-  あとで. Nothing more lands: the week's ベル came in day by day.
-- **Pair** (`routes/pair`): paste the key, or open a `#key=` link in the installed app.
+One sheet skin, `ui/Sheet.svelte` (a `<dialog>`). **Harvest** (`sheets/HarvestOverlay.svelte`): Sunday 19:30 until
+both tap, the week's recap. **Pair** (`routes/pair`): paste the key or open a `#key=` link in the installed app.
 
 ### Navigation
 
-✕ sits top-right and closes the whole sheet from any level; ‹ sits top-left only when there is a level to go up to; a
-full page has ‹ 島へ. Backdrop tap and Esc also close. `ui/NavBar.svelte` + `ui/NavButton.svelte`; `ui/nav.test.ts`
-fails on a modal without them. Sheets rise and levels slide in over 240 ms (no slide under reduced motion).
+One rule app-wide (`ui/nav.test.ts`).
+
+- **The title bar** (`ui/NavBar`, 48px): ✕ top-right closes the whole sheet; ‹ top-left only on a level; backdrop and
+  Esc close. One button, `ui/NavButton` (`.disc`, 32 in 44; `.pill` over a photo or map); no words but the title.
+- **A half-filled form asks first** (`ui/discard.svelte.ts`).
+- **Forms and confirms:** a form is ✕ + one footer action; an inline edit キャンセル + its action. A confirm answers
+  with the verb, never はい / いいえ (`ActionSheet` or `Sheet confirm`); an undoable delete acts at once with 取り消す
+  (お金 excepted: the old app's confirm, [finance](finance.md#the-phone)).
+- Full-height sheets open at once; a form sheet or level slides 240 ms.
+
+### Unified kit
+
+<a id="sizes"></a>**Sizes:** `:is(dialog, .sheet-copy)` in theme.css: title bar 48, controls 32–36px in a 44px hit,
+rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
+
+- **Type:** `--font-ui` 700 (Zen Maru Gothic), `--font-num` 600 (Fredoka), `--font-body`; 18 · 15 · 13 · 11.
+- **Components** (ui/, on `/dev/kit`): `Sheet`, `NavBar`, `NavButton`, `TabBar`, `Chip`/`ChipRow`, `Segmented`,
+  `Tick`, `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `LoadError`. **Controls:** `Segmented` one of ≤ 6,
+  `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu.
+- <a id="rows"></a>**Rows** (theme.css, two looks only): **information** is a row in a dense card (`.card.dense > .row`:
+  cream, soft lip, no edge, 44px+, stitched; a topic's rows share one card; a `button.row` / `summary.row` acts in place,
+  a `.btn` may end one); **a control** is its own `.prow` (cream, the brown edge, 52px, label then a switch, slider,
+  select or chevron; on = yuzu). A control row that can't act keeps its look: label soft, control faded (never sunk).
+- **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named.
 
 ## Economy
 
-A stamp card with small numbers. Rule `scoring/bells.ts`, economy on read `model/bells.ts`, values `config/rules.ts`
-(`RULES`, `STRETCH`, `SHOP`); pinned by their tests, `model/properties.test.ts` and the golden fixtures. Earnings are recomputed
-from the rows, so they move whenever data arrives.
+Rule `scoring/bells.ts`, on read `model/bells.ts`, values `config/rules.ts` (`RULES`, `STRETCH`), `contract/rules.ts`
+(`SHOP`, `PRICE_HALVED_MS`); pinned by their tests and golden fixtures. Earnings are recomputed from rows.
 
 ### Goals
 
-Every list shows them in Apple's ring order, Move, Exercise, Stand, then steps (`RING_FRUITS`), except けんこう and the tree's popup (steps first). Per person per Tokyo
-day, all or nothing: **+1 ベル for each goal met**, so at most 4 (plus がんばり, below).
+Per person per Tokyo day, all or nothing: **+1 ベル per goal met** (`RING_FRUITS` order).
 
-| Fruit | Metric (Shortcut field → stored) | Daily goal |
+| Fruit | Metric (Shortcut → stored) | Goal |
 |---|---|---|
-| 🍐 Move | active kcal (`calories` → `move_kcal`) | per person `pref` moveGoal, 100–2,000 (default ウェイ 600, うめ 400) |
-| 🍑 Exercise | Watch exercise minutes (`exercise_minutes` → `exercise_min`) | 60 min |
-| 🍒 Stand | Stand Time (`stand_minutes` → `stand_min`) | 120 min |
-| 🍎 Steps | `steps` | 8,000 |
+| 🍐 Move | `calories` → `move_kcal` | `pref` moveGoal |
+| 🍑 Exercise | `exercise_minutes` → `exercise_min` | 60 min |
+| 🍒 Stand | `stand_minutes` → `stand_min` | 120 min |
+| 🍎 Steps | max of `steps`, `steps_watch` | `pref` stepsGoal |
 
-The Move goal on a day is the last one set on or before that Tokyo date: a change never re-prices earlier days.
-
-**がんばり (stretch):** +1 more for each goal reached at 1.5× its target (`STRETCH.multiplier`), at most **+2 a person
-a day** (`STRETCH.cap`), on every day alike. The targets: 🍐 1.5 × that day's Move goal (900 kcal for 600, 600 for 400),
-🍑 90 min, 🍒 180 min (whole minutes, like the goal), 🍎 12,000 steps; at or above counts. When three or four are
-reached, the cap is paid to the first ones in `RING_FRUITS` order (so the per-fruit ベル add up to the day). A person
-earns 0–4 + 0–2 a day. Locked weeks read it as of the lock, like the goals.
-
-**ふたりでぜんぶ:** +2 shared when both people meet all four goals on the same Tokyo day (がんばり doesn't enter it). A
-day pays 0–14 for the pair.
-
-### Numbers check
-
-`scoring/bells.test.ts` asserts these (the pair, one week):
-
-| Week | How | ベル |
-|---|---|---|
-| Most | every goal every day, both, and two at 1.5× every day | (4 + 2) × 7 × 2 + 2 × 7 = **98** |
-| Perfect | every goal every day, both, no がんばり | 4 × 7 × 2 + 2 × 7 = **70** |
-| Typical | each goal met on 5 of 7 days, both perfect on 3 days with one goal at 1.5× | 23 × 2 + 3 × 2 = **52** |
-| Lazy | two easy goals a day (say Move and Stand), never all four | 2 × 7 × 2 = **28** |
-
-The most a week pays buys four おやつ and four 外食 (92); a perfect week three of each (69); a typical week two of each
-(46, 6 left over); a lazy one a 外食 and a おやつ.
+A day's Move and steps goals are the last set on or before it. **がんばり:** +1 per goal at 1.5× (`STRETCH`), ≤ +2 a
+person a day. **ふたりでぜんぶ:** +2 shared when both meet all four. A day pays the pair 0–14 (`scoring/bells.test.ts`).
 
 ### Rewards
 
-Exactly two, one shared wallet (`SHOP`): 🍦 **おやつ 8 ベル** (`snack`: takoyaki, ice cream, anmitsu, chips, sweets,
-Starbucks) and 🍜 **外食 15 ベル** (`dinner`: malatang, sushi, ramen, Korean food, tteokbokki). A buy is
-`spend {spendId, item, bells}` with `bells` exactly the item's price (the server refuses anything else; the model
-ignores it too). Either person buys, no approvals; either person undoes any buy (`spend_void`).
-
-### The first week
-
-The economy starts with the data: its first week is the first one with an activity row stamped by that week's lock
-(`firstWeek`). A baseline of old days, synced long after their weeks locked, never earns and never moves it.
+`SHOP`: **おやつ 20 ベル**, **外食 35 ベル**. `spend {spendId, item, bells, day?}`: `bells` = `shopPrice` at the record's
+clock (doubled before `PRICE_HALVED_MS`), `day` ≤ 14 days back (`spendOf`); anyone voids (`spend_void`).
 
 ### Harvest and lock
 
-- **Sunday 19:30 JST:** the harvest recap opens (nothing lands then: the week's ベル came in day by day).
-- **The following Wednesday 04:00 JST:** the week locks. Until then its earnings move with late syncs; after, they are
-  computed as of the lock, so the past stays put. The lock is internal: nothing shows it.
+<a id="the-first-week"></a>**The first week** (`firstWeek`): the first with an activity row stamped by that week's
+lock. **Sunday 19:30 JST** the recap; **Wednesday 04:00 JST** the week's earnings lock (internal).
 
 ### Wallet and buys
 
-A day's ベル count in the wallet from that day (at their current value). Buys and voids replay in server order.
-
-- **Coverage:** a buy counts only if covered: everything earned on days up to its date minus earlier accepted buys.
-  An uncovered buy is ignored, so the balance never goes negative (a higher Move goal set later the same day can lower
-  that day's ベル and so uncover a buy).
-- **Voids:** either of us, any buy, once (`spend_void`); the ベル return. Buys and voids never lock (the lock freezes
-  earnings, not spending), so a buy can be erased any time.
-
-## Health data
-
-Apple Health is the source of truth. Steps, exercise, Move, Stand and weight come only from the Shortcut's `metrics`
-rows; a day's value (activity and weight) is its latest row, so each sync replaces it with Health's current total (a
-locked week's earnings stay as of its lock). Nothing in the app enters or fixes them.
-
-What the app sends instead ([backend.md](backend.md#events)): the two goals (`pref` `moveGoal`, `goalWeight`, either
-person's: `data.person`, absent = the sender), buys and voids, harvest taps, high-fives, and the sender's own
-`locale`, `villagerName` and `villager`, and the island's finds for the ずかん (`find`, the first of each, never ベル). A buy and its とりけす are shown at once and wait 5 s with とりけす before they
-are sent (touching the banner holds it, ≤ 2 min). Rows of an event type the app no longer knows are ignored.
+`walletAt`: own ベル plus half of ふたりでぜんぶ; buys and voids replay by `at`; a buy counts only if covered, so no
+balance goes negative. Buys never lock.
 
 ## Weight
 
-`model/weight.ts`, for けんこう's 期間の変化 and goal month; never earns (`deps.test.ts`: the economy never imports it).
-Plain arithmetic, no smoothing: over the visible period, the average of the first week's weigh-ins (the 7 days from the
-first) → the average of the last week's (the 7 days to the last), when the weigh-ins span 14 days or more; else (1週, or
-a short stretch) the first weigh-in → the last; under two, none (–). Per week: that change over the days between the
-two weeks' middles (their weigh-ins' mean date), shown from 7 days apart. Goal month: from the last week's average at
-that pace, only from two weeks, when it heads to the goal at ≥ 0.05 kg a week within 156 weeks (else 「あせらず、ゆっくり
-いこうね」; at or past the goal: 「目標に届いています」).
+`model/weight.ts`: a day's latest row, never earns; dots raw, the line a local linear fit over ±21 days
+(`smoothLine`), also the からだ cards' change (`dotStats`). Body metrics (`State.body`: body fat 2–70 %, BMI 10–60, lean
+10–150 kg) alike; goals `goalBodyFat`, `goalBmi`, `goalLean`.
 
 ## Island scene
 
-`lib/components/island/*`: a Pocket Camp–style diorama in SVG/CSS around official renders. Light from the upper left;
-each surface one fill, one gradient, one soft shade, sparse flecks; no strokes or lips on scenery.
+`components/island/*`, `world3d/*` (rules `lib/world/`). Day-only things load when due
+(`ui-state/lazyComponent.svelte.ts`). The DOM animates only `transform`/`opacity`; `data-paused` (hidden),
+`data-covered` (a sheet pauses life), `data-sheet` (full-height sheet: nothing drawn). Nothing on the island pays ベル.
+Dev URL params: [ops/testing.md](ops/testing.md#url-params).
 
-### Layout and scale
+### World
 
-An elastic sky over a **stage of 390 × 360 units (u)**. The island (14u–356u: the hedge's top to the foam; the horizon at 0u) is centred between the horizon and the
-screen's bottom above the home indicator (`--island-bottom`); the sky is at most 27% of the screen; nothing runs under
-the ribbon. Back
-to front: sky · sea · ground · hedge · trees + fruit · flower beds · villagers · particles · one tint.
+`world3d/engine.ts`, mounted by `island/IslandScene.svelte`; layout coordinates ([island-layout.md](island-layout.md)),
+an 80u villager. **No WebGL:** a line (`[data-no3d]`), the rest works. **In 3D**: no island DOM; things from
+`world3d/things3.ts`.
 
-`scene.ts`: **1 tile = 44u**, **1 row = 31u** deep; `col(k) = 195 + 44k`, k = −3…3; row bases hedge 62 · trees + centre stage
-173 · bed back 266 · front 297 (grass y 32–316, sand from 26: the back runs 111u behind the trunks, the rock and a
-weed spot in the gaps between the canopies and centre stage). Villager 80u (cols ±1, front row) · hardwood 120u (cols ±2) · bush 48u (cols −3…3) ·
-flower 32u (cols ±2/±3) · hanging fruit 20u · ground fruit 24u · centre stage (col 0, a visitor's spot).
+- **The camera** (`world3d/islandCam.ts`; `camera.svelte.ts` `World`, `world.at(…)`): zoom 1 to 3.2, out to the land's
+  width (`zoomOutOf`), springing back only past the ends; x centred; one finger scrolls (no snap, no automatic move); it
+  backs off with the land's height under the view (`liftProfile`); scroll ends per zoom (`fitZoomEnds`).
+- **Layout** (`layout/default.json`, `npm run layout`): home A left, B right. **The sea's wash**: `layout/swash.ts`.
+- **Decor** (`world/fixedDecor.ts`): obstacles answering a tap in place, life in `island/ambient.ts`. **Sitting**
+  (`island/sitting.ts`): a seat tap walks to the nearest free seat.
+- **Lights** (`world3d/lights.ts`): models' own lights at dusk and night; snowy models in winter.
+
+### Startup
+
+[ops/perf.md](ops/perf.md). The 3D import starts while the week loads (`ui-state/boot.ts`); ground fields from a
+worker or cache (`layout/fieldsPrime.ts`). **A failed load retries** (`ui-state/retry.ts`); **a failed chunk reloads**
+into a newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/headers.ts`.
+
+### Frame rate
+
+≤ **30** fps (`store/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
+**At rest** **12** fps (engine.ts REST_FPS), the museum 15; critters drop to 12 after 15 s (CRIT_CALM_MS). One renderer
+(`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`).
+
+### Buildings
+
+`world/buildings.ts`, `island/doorOut.ts`: campsite, homes, [museum](#the-museum), [shop](#the-shop). A tap walks in;
+‹ しまへ comes out at the door facing out on every phone (`layout/nav.ts` exitOf).
 
 ### Environment
 
-- **Seasons** (`ui-state/season.ts`): winter (snow) Dec 11 – Feb 24, spring to May 31, summer to Sep 15, autumn to Dec
-  10. Oaks: blossom Apr 1–10, fall leaves Oct 16 – Dec 10.
-- **Time of day**, Tokyo clock only: dawn 05–07, day 07–16, dusk 16–19, night 19–05; it sets the sky and one tint.
-  Night is soft periwinkle, never black.
-- **Hedge:** one species a month (Apr–May azalea, Jun hydrangea, Jul–Aug hibiscus, Sep–Oct tea olive, Nov–Dec holly,
-  Jan–Mar camellia). Two flower beds by season, each its person's goal flowers ([Trees](#trees)). A newly met goal shakes its tree and its fruit drops.
+Seasons (`ui-state/season.ts`): winter Dec 11 – Feb 24, spring to May 31, summer to Sep 15, autumn to Dec 10. Sky by
+Tokyo time: dawn 05, day 07, dusk 16, night 19 (never black).
 
 ### Particles and events
 
-≤ 3 particles (petals, maple leaves, snow, summer fireflies). Events (`eventsAt`): cherry blossom Apr 1–10, maple week
-Nov 16–25, fireworks on August Sundays from 19:00 and at New Year, Toy Day Dec 24, the balloon present. Only
-`transform` and `opacity` animate; everything pauses while hidden (`data-paused`); a sheet also pauses particles and
-idle life (`data-covered`).
+≤ 3 particles; petals and leaves float (`floats3d.ts`); `eventsAt`: cherry blossom Apr 1–10, maple Nov 16–25, Toy Day
+Dec 24.
+
+### Weather
+
+`world/weather.ts`, relay `src/weather.ts`: Tokyo's real hourly weather ([backend](backend.md#the-real-weather)) or the
+seeded day, same on every phone. **The switch** (設定 → 季節 → 天気): 自動 / ゲーム island-wide; 晴れ / 雨 / 雪 force the look
+only; `?weather=`. Winter rain is snow; event nights stay fine; rain critters and shooting stars follow it.
 
 ### Trees
 
-`island/FruitTree.svelte`, `island/FlowerBeds.svelte`, `island/fruitDay.ts`, `e2e/trees.spec.ts`. A tree's fruit and
-its person's flowers through one Tokyo day (a quick run of canopy taps shakes it instead: [Shaking a tree](#shaking-a-tree)):
+`island/FruitTree.svelte`, `world/fruitDay.ts`: one per person, four fruits filling toward the goals; a met fruit falls
+and the owner's tap (within 22u) picks it up for 60 かいがら (`contract/pocket.ts GOAL_GOODS`, `fr:<person>:<fruit>`;
+`pickMaySend`); all four, a gold one, 150. Other taps open the popup: goals (`world/progress.ts goalMark`),
+[daily checks](#daily-checks), meals (`world/mealChecks.ts`).
 
-- **Hanging:** each goal's fruit hangs in the canopy, 🍐 🍑 🍒 🍎 left to right, grey at 0 and filling with colour as
-  today's amount nears the goal (grayscale = 1 − share, washed lighter while grey so a dark apple never reads as a
-  black lump; a 1.2 s fade as new data arrives).
-- **Falling:** met, it falls to its spot on the ground in front of the trunk: the tree shakes, the fruit drops and
-  bounces with a thud, a puff of dust; several fall 150 ms apart. The fall plays once per phone, the first time the
-  island shows that fruit met (on opening, after a 0.7 s beat; with live data, once its colour has filled in); a
-  reload finds it lying there.
-- **Picking up:** a tap on a fallen fruit picks it up (NH's pick-up: a hop and gone, a sparkle, a little pop). It
-  stays gone on this phone until the next Tokyo day (midnight, the model's day). Either person may pick up either
-  tree's fruit; it is cosmetic: no ベル (those come from the goal, on read), no event, never synced. The fruit row is
-  the one button: a tap within 22u (or 22px on a small stage, a 44px target for a lone fruit) of a fallen fruit picks
-  up the nearest, else it opens the popup as before; from the keyboard (focusable once something lies there) it
-  picks up the first.
-- **Goal flowers:** each 2 × 2 flower bed belongs to the person whose villager stands beside it (mine on the left, the
-  partner's on the right), one flower per goal in reading order, the same in both beds (`BED_FRUIT`): 🍐 Move
-  back-left, 🍑 Exercise back-right, 🍒 Stand front-left, 🍎 Steps front-right. The species stay the season's bed
-  (autumn: pink cosmos behind, purple mums in front), not the fruit's colour: a tidy two-species bed is how NH players
-  plant, and 🍒 and 🍎 would both be red. Not met today: NH's growth stage before the bloom at the flower's full height
-  (its leaves and stem, a closed bud about 0.45 of the head's width in a darker shade of its petals, green sepals),
-  swaying ±1.5° every 3.6 s. Met: it blooms once per phone (as the tree's fruit lands: 1.3 s after opening, else 1.5 s
-  after the data; several 150 ms apart): the bud squashes (120 ms), the flower pops .6 → 1.14 and settles (to 620 ms),
-  five petal-coloured bits burst 10–14u, a white glint at 300 ms, a soft pop (`flower-bloom`). A reload finds it open;
-  buds again at the next Tokyo day. A tap still waters it (watering a bud is fine); a hybrid shows once its cell blooms.
-- **All four met:** four warm glints (24u, #FFF7CF with a gold glow) twinkle on the canopy in turn over a soft gold
-  pulse (NH's money tree; a 2.6 s loop, the right tree .33 s later), above the night tint, paused under a sheet.
-- `fruit-day` in localStorage (`{ date, dropped, picked, bloomed }`, ids `A:pear`): losing it only drops a fruit and
-  blooms a flower again. Cost: transform and opacity, a static filter on eight small images, eight small swaying buds,
-  four glints on a perfect day.
+### Daily checks
+
+`model/checks.ts`: 顔, HIIT, Core, ticked by the owner, never from Health; 0 ベル.
 
 ### Shaking a tree
 
-`island/treeShake.ts`, `island/TreeShakes.svelte`, `e2e/shake.spec.ts`. NH's shake, beside the tree's popup:
-
-- **Tap or shake:** one canopy tap opens (or closes) the popup as before; a quick run, the third tap within 1.2 s
-  and each quick tap after, is a shake: the popup closes, the tree rustles and drops its leaves (`tree-shake`).
-- **What falls:** 1 in 8 shakes a wasp nest (at most one per tree an hour, `tree-nest` in localStorage), else 1 in 7
-  a dangling bug, else 1 in 5 a tree branch (NH's 木の枝 art). A branch lies beside the trunk on the middle's side,
-  between the canopy's and the fruit row's buttons, until a tap picks it up (a hop and gone, `scene-twig`; cosmetic).
-  No ベル ever: scenery never pays (NH's bells and furniture from trees are left out).
-- **The nest:** it falls beside the trunk on the outer side (`scene-nest`); 0.6 s later three wasps buzz out
-  (`scene-buzz`) and charge the villager on that side (the left tree's at mine) for 1.5 s, a ≥ 44px button. A tap on
-  them in time nets one: the net's swing, `scene-catch`, NH's catch line on the plate (「ハチを つかまえた！ ブン！ ブン！
-  ブン！ （手づかみ しないでね）」 / "I caught a wasp! That's gotta sting...") and the shared ずかん's wasp (a `find`;
-  the wasp is never about on its own: weight 0). Too late, they sting (`scene-sting`): that villager starts with a 「！」
-  and one eye swells under a pink lump for a minute (not kept across a reload), and the wasps fly off. The nest fades
-  once they are out.
-- **A dangling bug** (NH's hardwood shake): a bagworm, or in the spider's hours (19:00–08:00) a spider 3 times in 8
-  (NH's 50 : 30), drops out of the canopy on its thread beside the trunk on the outer side and sways there for 10 s,
-  its ≥ 44px tap target between the canopy's and the fruit row's buttons. A tap nets it (the net's swing, NH's catch
-  line, a ずかん find); left alone it climbs back up. Both are weight 0 in the bug table: never about on their own.
-- `?shake=nest|branch|bagworm|spider` (dev or `?demo`) makes the next shake drop that.
+`island/treeShake.ts`: three quick taps shake any tree but bamboo: nests, bugs, branches, coconuts, never fruit;
+presents `island/treeGifts.ts`; shared. Wasps chase the shaker ([Event music](#event-music)).
 
 ### Scene interactions
 
-`island/SceneTaps.svelte`, `island/sceneTaps.ts`, `island/Critters.svelte`, `island/critters.ts`, `e2e/scenery.spec.ts`,
-`e2e/critters.spec.ts`. Every part of the island answers a tap softly and counts for nothing: no ベル, no state, no
-navigation, no writes; one `pointerdown` listener; ≤ 4 flourishes at once; taps on controls are ignored; nothing while
-covered or hidden; reduced motion gives a 450 ms glow and no critters; decorative, `aria-hidden`, pointer-only.
+`island/sceneTaps.ts`: everything answers a tap softly, ≤ 4 flourishes; water casts ([Critters](#critters)), flowers
+are watered ([Island care](#island-care)), empty ground walks ([Walking](#walking)). **Tap targets**
+(`world3d/pick3d.ts`, `island/hitbox.ts`, `SceneTaps`): a thing's visible body, ≥ 44px, front wins; overlays own their
+taps; nothing on a building's footprint (`layout/clear.ts`); WebKit never retargets (`ui-state/exactTaps.ts`).
 
-**Scenery** (≤ 1 s each): a bush jiggles and sheds seasonal leaves (1 in 10 a bug flies out: a moth after dark, else a
-butterfly of the season, sometimes a ladybug); a flower wiggles (1 in 8 by day outside winter a butterfly, 1 in 2 on
-summer nights a firefly); the sea ripples (1 in 10 a fish shadow); sand leaves footprints; grass puffs dust (snow in
-winter); a cloud squishes; the sun glints; the moon sends a shooting star; the night sky twinkles (1 in 4 a shooting
-star); a clear night sends a shooting star every 15–40 s (a meteor shower's night: every 3–8 s, [Celeste and meteor
-showers](#celeste-and-meteor-showers)).
+### Balloon
 
-**Balloon** (NH's balloon present): by day every 45–90 s of on-screen time (the first after 20–40 s), in a lane under
-the ribbon. A tap pops it (a "pan!", confetti in its colours); the present falls onto the lawn in front of the hedge,
-behind the trees, bounces, sparkles and fades (off the island's corner it drops into the sea). No caption.
-Short skies fly a smaller balloon under the ribbon, or none.
+`world/balloonFlight.ts`, `island/balloon.svelte.ts`: by day every 45–90 s; the present lands clear of controls
+(`world/presentLanding.ts`); contents by NH's rates (`island/catalog.ts`, `npm run catalog:build`).
 
-**Critters** (NH species, Tokyo clock; for fun, frequent): a visit every 8–15 s of on-screen time (the first after
-3–6 s; the countdown holds while covered or hidden, and the critters leave): a fish shadow whenever the sea is empty,
-else usually a bug; ≤ 1 of each. **Seasons are a flavour, not a gate:** any fish or bug can come in any month, 3× likelier
-in its NH northern-hemisphere months; hours still hold (butterflies and bees by day, fireflies and moths at night).
+### Shared world
 
-- **Fishing:** a shadow (NH sizes 1–6) dawdles off the front beach. A tap near it (1.5× the old reach) casts a
-  red-and-white bobber; the fish swims up and nibbles 0–3 times (small wiggles), then bites: a 「！」 pops, the bobber is
-  yanked under with its own sound, and a tap anywhere on the sea in the next 1.6 s catches it. The first early tap only
-  makes it hesitate and nibble again; a second scares it off. 1 in 14 a boot, tire or can.
-- **Fish** (all 33 of NH's sea and pier fish, `FISH`): mostly sea bass; the reef fish of spring and summer, the big ones
-  (ray, tuna, marlin, oarfish), the sharks after dark in summer and, rarest of all, the coelacanth (no weather here, so
-  no rain gate). NH's shadows: sizes 1–6, a long thin one for the eels, a fin cutting the surface for the sharks, the
-  ocean sunfish and the suckerfish. The pier fish come to the beach (there's no pier).
-- **Bugs** (67 of NH's 80, `BUGS`): butterflies (the paper kite, agrias, monarch, the two birdwings, the common
-  bluebottle and the great purple emperor among them) and the Madagascan sunset moth,
-  the honeybee, ladybug and a snail on the beds; dragonflies and the damselfly over the hedge; the cicadas (a shell
-  now and then), the stag beetles, the horned dynastid, the Goliath, drone and jewel beetles and the walking stick on
-  the trunks; fireflies and the Atlas moth at night; grasshoppers, locusts, mantises, crickets, the pill bug and the
-  centipede in the grass; the hermit crab (after dark) and the wharf roach on the front beach. More of NH's: the
-  mosquito on summer evenings; the stink bugs on the beds (the man-faced one at night); the tiger beetle (it runs),
-  the earth-boring dung beetle and the walking leaf in the grass; NH's stump beetles (violin, citrus long-horned,
-  rosalia batesi: the island has no stumps, so a trunk, like the jewel beetle) and the scarab at night on the trunks;
-  the **mole cricket** under a little mound of earth in the grass that twitches as it chirps (a tap digs it up: clods
-  fly, `scene-dig`); the **tarantula** (winter) and the **scorpion** (summer), rare, in the grass at night: the first
-  tap on or near one makes it rear up (NH: it's been come at); a tap while it's reared and it charges and scuttles off
-  (`scene-bug-flee`); once it settles (1.6 s) a tap nets it. A tap on my villager sends a **flea** hopping off into
-  the grass 1 in 10 (Apr–Nov; 1 in 30 otherwise; `?flea` always). Fliers come in from the
-  side, perchers fly in to a trunk (a shell and a walking stick are just there), crawlers fade in and creep (a crab
-  scuttles sideways, a snail barely moves). A tap on one swings the net (caught); within 80px it startles away. A
-  shaken bush lets one out 1 in 3. Bugs keep clear of every control (the trunk spot sits between the canopy and the
-  fruit row).
-- **Diving** (`island/sea.ts`, NH's 40 sea creatures, loaded with the first bubble spot; `e2e/dive.spec.ts`): the sea
-  holds one thing at a time, and 1 turn in 4 it's a spot of bubbles rising and popping where a shadow would swim
-  (gone after 30 s), instead of a fish. A tap on it (a 44px reach) is a dive: a splash and a ring (`scene-splash`).
-  NH's speeds decide: still and slow ones are caught at once; a medium one half the time, else, like a fast one, its
-  shadow (NH's size 1–5) darts a little way off inside its patch of sea and a second tap on it within 1.6 s (medium),
-  1.3 s (fast) or 1.0 s (very fast) catches it, else it gets away (`scene-flee`); a very fast one is clean away 1 time
-  in 3. Months and hours as NH's, weighting the odds (×3 in season, rare = low weight: the gigas giant clam, the sea
-  pig, the vampire squid, the giant isopod). The catch line is NH's dive line (「タコを とったよ！ …」). 1 bubble spot in
-  25 is NH's pearl (a quick one; 「しんじゅを ひろった！」, a shell in the ずかん). `?sea=<id>|pearl` (dev or `?demo`)
-  brings a spot at once and keeps it until dived.
-- **The catch:** the official critterpedia icon pops out of the catch onto a plate like the jar's with NH's own catch
-  line for it (`island/catchLines.ts`, every fish, bug and sea creature and the three pieces of junk: English from Nookipedia,
-  Japanese from the game's messages, a line break where the game has one; 「スズキを 釣り上げた！ 鈴木・・・じゃなくて、
-  鱸なのね！」 / "I caught a sea bass! No, wait—it's at least a C+!"), loaded with the first critter of a session. It
-  sits centred above (else below) the catch, inside the safe area and clear of every control, popup and しずえ's box;
-  with no room it's skipped. 2.6 s plus the line's length; a tap on it dismisses it (NH's A).
+`store/world.svelte.ts`, `sync/world-day.ts`, `island/villagerSync.ts`; [backend](backend.md#shared-world). Catches,
+pick-ups and drops on all phones, villagers and fishing in step; first claim wins; a partner's act within 12 s plays
+here, older ones only change the island.
 
-**Beach finds** (`island/Finds.svelte`, `island/beach.ts`, `island/sceneDay.ts`, `e2e/finds.spec.ts`): the day's items
-derive from the Tokyo date and time plus a seed (`?seed=` in the demo), so both phones broadly see the same island;
-what a phone picks up is hidden there only (`scene-day` in localStorage), and the first of each shell, fossil and
-fragment is a ずかん `find` (never ベル).
+### Sleep
 
-- **Seashells** (NH's eight beach shells: sea snail, cowrie, venus comb, sand dollar, coral, conch, giant clam and the
-  summer shell, rare, 3× likelier June–September): one washes up on the front beach every 60–120 s, the newest three lie
-  on the sand (one arriving on screen slides in from the foam). A tap picks it up: 「タカラガイを ひろった！」.
-- **Fossils** (all 73 of NH's: the 14 standalone ones and every piece of the 21 dinosaurs, `FOSSIL_SETS`, each as likely
-  as any other): NH's star-shaped ✕ crack on the lawn, 1–2 at
-  a time on six spots measured clear of every control (beside the trunks, between the fruit rows and the beds; a spot a
-  control covers on a small screen isn't shown). A tap digs it up (the official shovel strikes twice, earth flies, a
-  hole): 「化石を ほりだした！ アンモナイトだ！」. The next spot turns up 20–40 s later.
-- **Mushroom season** (`island/mushrooms.ts`): NH's November mushrooms beside the trees: every November day 1–2 (half
-  the days two) on the four trunk spots (beside each trunk, between the canopy and the fruit row, relative to `TREE`; one
-  a control covers on this screen isn't shown), NH's weights (skinny 35, round 30, flat 30, elegant 5); not a hard gate:
-  1 in 8 October and December days bring one, other months none. A tap picks it up: 「まるいキノコを ひろった！」
-  (`scene-mushroom`). 1 in 20 November dig spots hold the rare mushroom instead of their fossil (their own stream):
-  「めずらしいキノコを ほりだした！」. Cosmetic: no ベル and no `find` (the ずかん has no kind for them).
-  `?find=mushroom|rare-mushroom` (dev or `?demo`) brings one now / makes every dig spot the rare one.
-- **Message bottle:** every 8–14 minutes one lies at the water's edge for 6; a tap reads its note (16 short, kind notes,
-  ja/en). Not a find.
-- **Star fragments:** a tap in the night sky while a shooting star crosses is a wish (「ながれぼしに おねがい！」,
-  `scene-wish` in localStorage); the next morning (a wish before 05:00: that morning) 2–3 fragments lie on the beach:
-  star fragments, now and then a large one or the season's zodiac fragment; after a meteor shower's night 4–5, the
-  zodiac one twice as likely.
-- The plate is the catch's (`island/Plate.svelte`, placed by `island/placement.ts` clear of every control); taps reach
-  44px. `?find=bottle|fragment|mushroom|rare-mushroom` (dev or `?demo`)
-  brings one now.
+`ui-state/presence.ts` ([decisions](decisions.md#sleep-by-presence)): awake while its person's app is open (`GRACE_MS`
+45 s), else asleep where it stands; a tap wakes it for `WAKE_MS` (a minute).
 
-**Island care** (`island/Care.svelte`, `island/care.ts`, `e2e/care.spec.ts`; no ベル, no find):
+### The guest
 
-- **Weeds** (our own tufts: NH's icon is a sack of them) sprout every 30–60 minutes on the lawn's free spots (`LAWN`:
-  beside the trunks, in front of the hedge beside centre stage, between the villagers' feet; a showing dig spot keeps its spot),
-  the newest three at a time. A tap pulls one: it pops up and tumbles away with two clods of earth (`scene-weed`).
-- **Watering:** a flower tap is NH's watering can (it tilts in over the bloom, three drops, a late glint; `scene-water`)
-  on top of the wiggle. A bed watered today has a 1 in 4 chance of a hybrid colour in one watered cell tomorrow (NH's
-  hybrids, simplified: tulips → purple, black, orange; roses → black, orange, pink, purple, blue; cosmos → orange,
-  black; mums → pink, green; pansies → blue, purple), for that whole day (`scene-garden` in localStorage).
-- **The rock** (NH's rock, in front of the hedge, left of centre stage): a tap clonks it (a jolt, `scene-clonk`), 1 in 4 a
-  sparkle (NH's money rock, without the money), 1 in 8 a pill bug or a centipede crawls out from under it.
-- Weeds, dig spots and the rock are measured clear of the controls themselves on each screen (a spot a control covers
-  isn't shown); a flower's tap cell is a reach away from every lawn spot. `?hybrid` (dev or `?demo`) shows one.
+`contract/guest.ts`, `ui-state/cast.ts` ([backend](backend.md#the-guest), [decisions](decisions.md#the-guest)): ゲスト,
+its own key ([runbook](ops/runbook.md#10-pair-a-phone)); tests `?demo&as=G`. A member's app and island life, except: 健康
+is 活動 only (no body data in its snapshot); ボット read-only; its wallet earns nothing (no Health data), so its ベル
+reads 0; its harvest tap is its own recap seen. "The partner" cases: `ui-state/cast.ts` islandActors.
 
-### Dialogue
+### The island's layout
 
-`island/pager.ts`, `island/Talk.svelte`, `island/Plate.svelte`, `e2e/dialogue.spec.ts`. The speech balloon and the catch
-plate read like NH's dialogue box: the text types in at 33 ms a glyph, two lines a page (split at the text's line
-breaks: NH's own catch lines carry the game's; each part of a dialogue starts a page; the box is sized for its longest
-page). A tap on the box finishes the page at once, the next turns it, and the last closes it; a small orange ▼ bobs at
-its bottom-right (0.6 s) only while another page follows. Left alone a finished page turns after 6 s and the last
-closes after a read's length. The balloon's name tag sits tilted on its top-left in the speaker's own NH colour (the
-roster's), its ink picked to read on it. The box is a button (`data-sfx` tick), placed clear of every control; no
-voices or blips. Multi-page: some villager lines go on (`<key>.more`), a visitor's first tap is their introduction, a
-first find adds 「ずかんに のったよ！」 after the catch line. A line may end on NH's answers (Jack's trick or treat, [Halloween](#halloween)).
+`layout/`, `store/layout.svelte.ts`: [island-layout.md](island-layout.md); edited in /editor only.
 
-### Villager chats
+### Decorating
 
-`island/chat.ts`, `island/Talk.svelte`, `e2e/chat.spec.ts`. A tap on my villager keeps its hop (R9) and says a line in
-NH's speech balloon (cream, a nameplate with my よびな, a tail to the speaker; 33 ms a glyph; ≥ 2.8 s), as close above
-(else below) the head as fits, clear of every control and of its own ♪. The partner's tap still opens their card.
-Lines follow the villager's NH personality (lazy, peppy, smug, cranky, normal, jock, snooty, sisterly: 12 each; special
-characters 10 of their own), 3 in 10 about the day instead (the morning, the night, today's goals so far: 「目標 2つ
-クリア！ あと すこし！」, never ベル), a sleepy one when the tap wakes them; never the same line twice in a row. Kid-friendly,
-ja/en. The roster (personalities) loads on the first chat. One balloon at a time; a new tap replaces it.
+`layoutEdit/IslandEdit.svelte`, `island/decor.svelte.ts`, `world/decor.ts`: anyone places NH's outdoor furniture, in
+/editor only ([island-layout.md](island-layout.md#phone-editing)); ≤ 1,500 objects (LAYOUT_MAX). **The gym** (ジム), in
+rooms and on the island: a tap uses a piece in a loop (`world3d/benchBar.ts`, `tent/uses.ts`, `tent/rideFx.ts`);
+**Stood at** pieces (`standFx.ts`) sync as seats.
 
-### Visitors
+### The bulletin board
 
-`island/Visitor.svelte`, `island/visitors.ts`, `e2e/visitors.spec.ts`. NH's visitors (official renders), one at a time,
-seeded by the date (both phones see the same): **K.K. Slider** with his guitar on Saturday nights 18:00–24:00,
-**Daisy Mae** on Sunday mornings 05:00–12:00, **Wisp** (see-through, a slow bob) on 1 in 4 nights 20:00–04:00,
-**Gulliver** on 1 in 4 days 06:00–18:00; **Jack** on Halloween night ([Halloween](#halloween)); **Celeste** on a meteor shower's night 20:00–04:00 ([Celeste and meteor showers](#celeste-and-meteor-showers)); NH's holiday hosts on their days
-([Holiday hosts](#holiday-hosts)). They stand on the centre stage (`CENTRE_STAGE` in `island/scene.ts`: column
-0 of the tree row, NH's plaza, where the jar stood) at the villagers' scale (`VILLAGER.h` × their NH height: K.K. 1,
-Daisy Mae 0.78, Wisp 0.7 floating 12u up, Gulliver 1.1, Jack 1, Celeste 0.85, Franklin 1, Jingle 1.05, Pavé 1.1, Zipper 0.9) with the villagers' contact shadow; while a control still
-covers the centre (the jar), a smaller figure on the front beach (Gulliver asleep on his side), else none. A tap: their
-introduction the first time (two pages), then one of their lines. No trading, no ベル. `?visitor=<id>` (dev or `?demo`).
+[board.md](board.md).
 
-**K.K.'s show** (NH's Saturday concert): he strums with a gentle head-bob. With ミュージック on, a tap is his greeting,
-「よう、 今夜も 来てくれたな リクエストは あるかな？」 with NH's choice box: **リクエスト** (up to four of his songs to
-pick from) or **おまかせ** (one at random). Then the island's music stops for the song (`playKK` in `sound/sound.svelte.ts`, [K.K. Slider](#kk-slider)),
-he strums harder, ♪ float up, the villagers
-sway, and a 「♪ けけボッサ」 caption sits by him (placed clear of every control). A tap mid-song offers ストップ /
-つづけて. At its end (or ストップ, or the music turned off) his sign-off 「…サンキュー！ また 来週の 土曜に な」 and the
-island's music comes back. His songs are `sound/kk.ts` `kkTracks` (the manifest's `kk`); with none he says he's
-tuning his guitar, and with the music off he only talks.
+### The tent
 
-### Halloween
+`tent/`, `store/tent.svelte.ts`, `contract/tent.ts`; homes are the same system; one place at a time
+(`store/where.svelte.ts`). `ROOM_SIZES`, ≤ 120 pieces (`TENT_MAX`); camera `rooms/pan.ts` or [First
+person](#first-person); arches pass between posts (`scripts/room-pass.ts`); **stereos** (`tent/stereo.ts`) on the
+room's [stage](#shared-music). **Table tops:** one small thing a tile, carried with the table. **Whose room:** anyone
+arranges any room; a home's look stays its owner's; tray `tent/shelf.ts`. Undo `tent/steps.ts`;
+**Saved arrangements** `contract/roomSave.ts` (three a room); seats `tent/seats.ts`; models
+[world3d-assets.md](world3d-assets.md#room-packs).
 
-`island/events.ts`, `island/Halloween.svelte`, `island/Visitor.svelte`, `e2e/halloween.spec.ts`. NH's Halloween on Oct 31
-(Tokyo), the first of the dated events (`eventAt`: a date rule and the hour its evening starts; `?event=halloween`, dev
-or `?demo`, forces it with its evening):
+### Critters
 
-- **All day:** NH's orange pumpkins (22u) on the lawn, in front of the hedge in the middle, a pair mid-lawn and one between each trunk and
-  its person's bed (`HALLOWEEN_SPOTS` in `scene.ts`, from the shared columns and rows), each shown only where it's
-  clear of every control on this screen. Decoration: no taps.
-- **17:00–24:00:** they become NH's orange spooky lanterns (jack-o'-lanterns), lit above the night tint with a soft
-  candle glow and flicker, under a light purple-to-orange wash (soft light). **Jack** (パンプキング, the official render,
-  the visitors' size and centre-stage spot) comes instead of anyone else, K.K. included. His first tap: his
-  introduction (two pages) and 「トリック オア トリート！」; later taps the ask alone, and after a treat one of his lines.
-  The ask ends on NH's answers, a row of pills at the balloon's foot once its last page has typed (the box keeps their
-  room on every page; a tap on the box waits for an answer; unanswered it closes after 15 s; with no room clear of the
-  controls the question may sit over them): 「キャンディを あげる」 → he's delighted (a joyful cue, the candy pops up over
-  his head in orange and purple glints); 「なにも あげない」 → his trick: my villager starts with a 「！」 and wears party
-  nose glasses (鼻めがね) for a minute (not kept across a reload). No inventory, no ベル.
-- **Villagers:** in the evening their day lines include three Halloween ones, weighed double (about 1 tap in 6).
-- **Music:** the Halloween BGM belongs to the hourly music (the audio side), not this.
+`world/critters.ts`, `island/critterPath.ts`: NH species on the Tokyo clock, seeded ([backend](backend.md) "Ambient
+life"); catches shared by id; seasons 3× in NH's months, hours hold. **Fishing** (`world/fishing.ts`): a tap on water
+casts, any tap but a door reels. **Bugs:** a tap nets. **How the bugs move** (bugPath): NH's paces. Diving `world/sea.ts`; plates
+`island/CatchStack.svelte`.
 
-### Holiday hosts
+### Beach finds
 
-`island/events.ts`, `island/visitors.ts` (`HOSTS`), `island/eggs.ts`, `e2e/holidays.spec.ts`. Each of NH's holidays is one
-date rule in `events.ts` (verified on Nookipedia; `nthWeekday`, `easter`), and its host takes the visitor slot from the
-hour its main part starts, before anyone else (official renders, Nookipedia's title colour on the name tag; an
-introduction, then four lines; ja/en; their day's two villager lines join the chats):
+`island/finds.svelte.ts`, `world/beach.ts`: shells, four dig spots (`DIGS_A_DAY`), mushrooms, bottles, star fragments;
+seeded, shared; first finds go in the ずかん.
 
-- **Franklin** (フランクリン), Turkey Day: the fourth Thursday of November, 09:00–24:00 (2026-11-26). His introduction ends
-  on NH's ask, a fish for the dish; the next fish caught that day (Critters tells the scene, `island:catch`) makes him
-  happy: the fish pops up over his head and he thanks you by its name (「おお！ りっぱな スズキ！」). Kept for the day on
-  this phone (`scene-franklin`); after that he chats. No ベル, the fish is still the ずかん's.
-- **Jingle** (ジングル), Toy Day: Dec 24, all day in NH (from 05:00), beside the Toy Day decorations.
-- **Pavé** (ベルリーナ), Festivale: Shrove Monday, 48 days before Easter (2027-02-08), all day.
-- **Zipper** (ぴょんたろう), Bunny Day: Easter Sunday; NH's celebrations run the seven days before, and Zipper comes on the
-  first and the last day (2027-03-21 and 03-28). All week, NH's eggs turn up (cosmetic, a caption, no find): a balloon
-  drops a sky egg (そらとぶたまご) instead of its present 1 in 3, a dig spot holds an earth egg (じめんのたまご) 1 in 4 (its own
-  stream), a fish on the line is a water egg (サカナのたまご) 1 in 6.
+### Island care
 
-Jack keeps Halloween ([Halloween](#halloween)). `?event=<id>` (dev or `?demo`) forces a day; `?visitor=<id>` brings a
-host; `?find=earth-egg` makes every dig spot an egg.
+`island/care.svelte.ts`, `world/care.ts`: weeds, watering, the rock; fields [farming.md](farming.md). A flower watered
+yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded), the same on every phone, greeted once per phone.
 
-### Celeste and meteor showers
+### Pond
 
-`island/meteor.ts`, `island/visitors.ts`, `e2e/celeste.spec.ts`. NH's meteor showers: about one night in ten, at most one a
-week (a week has one with a 0.7 chance, on one of its seven nights; seeded by the week's Monday, so both phones agree;
-2026-11-12 is one). That night Celeste (フーコ, the official render) is the visitor from 20:00 to 04:00 (after Jack on
-Halloween, before K.K. and Wisp), and shooting stars cross every 3–8 s instead of every 15–40 s. Her introduction (two
-pages) says the shower is on; her lines explain wishing (tap the sky while a star crosses), the fragments it brings, and
-the season's sign (「いまの 季節の 星座は さそりざ。」, `zodiac.<sign>`). A wish that night brings 4–5 fragments the next
-morning instead of 2–3, the season's zodiac fragment twice as likely (`fragmentsOn(date, seed, shower)`, the night
-before the morning). No ベル. `?shower` (dev or `?demo`) makes tonight a shower's night; `?visitor=celeste` brings her.
-
-### Group stretching
-
-`island/stretching.ts`, `island/TapeDeck.svelte`, `motion/stretch.svelte.ts`, `e2e/radio.spec.ts`. NH's ラジオ体操: NH's
-tape deck (official icon) comes out on the lawn on a day either of us met 🍑 Exercise, or when the island is opened
-06:00–08:00 (kept for the day: `scene-stretch` in localStorage), in front of the hedge beside the plaza (else between the
-villagers' feet; measured clear of every control, the rock, a dig spot and a mushroom, else not shown); a ♪ floats up
-from it now and then. A tap (a scene item like the visitors, a 44px reach) plays its tape (`stretch`, an original
-~6 s march on a soft piano, a jingle: the music ducks) and both villagers, and the visitor if one is out and awake
-(Gulliver sleeps through it), do three of NH's stretches together on one beat: Posture Warm-Up, Side Bends, Jump (2 s
-each, `if-warmup`, `if-sidebend`, `if-leap`); a villager out on a walk walks home first, a sleeper joins in and dozes
-off again, event reactions wait for the end (`holdEvents`). ♪ rise from the deck while it plays; then a note over each
-villager and the deck goes for the day (once a day per phone). No ベル. `?stretch` (dev or `?demo`) brings it out.
+`world/pondFish.ts`: fresh-water fish by where you cast; rare river fish (weight ≤ 0.4) stray into the pond at half
+odds in their months and hours (about 1–7 % of shadows).
 
 ### Zukan
 
-`kiroku/Zukan.svelte`, `kiroku/ZukanCard.svelte`, `kiroku/zukan.ts`, `model/finds.ts`, `e2e/zukan.spec.ts`. The ずかん
-(Critterpedia) in きろく: さかな 33, むし 67 (the wasp, bagworm and spider from a shaken tree and the flea included),
-うみのさち 40 (diving), かせき 73, かいがら 9 (the pearl from diving last), shared between the two of us (the first `find` of either). A kind's page lists every entry in the
-game's order: the official icon (loaded lazily) and the name for the found ones, a silhouette (the icon in one shade)
-and ？？？ for the rest; 「コンプリート！」 when all are in. The fossils are laid out like NH's museum: the standalone ones,
-then each dinosaur under its name with how many of its pieces are in (「Tレックス 1 / 3」) and its pieces. The names of
-everything catchable live in their own catalog (`i18n/catch.ts`), loaded with the ずかん, the first critter of a session
-or a beach find's plate, out of the island's first load. A tap on a
-found one shows it on top: the icon, the name, 「7/4 ウェイが 見つけた」 and, for fish, bugs and sea creatures, NH's catch line.
+`kiroku/Zukan.svelte`, `kiroku/zukan.ts`, `model/finds.ts`: from 設定; a row per kind, shared first finds, each
+person's tally ([backend](backend.md#tally)).
 
-**Cost:** transforms and opacity only; critters move by CSS transitions between waypoints a timer picks (no rAF), one
-wing or fin loop each while on screen; between visits one timer. Art loads on first need. Layers: sea life z 1 (under
-the tint), bugs `--z-leaf` (night `--z-taps`, so fireflies glow), the catch `--z-taps`, the present under `--z-tree`.
-Cues: `scene-<kind>` world cues, quiet and jittered (≤ 0.5, ≤ 2 at once, < 1 s, never jingles; [Cues](#cues)).
-`?critter=fish|<fish id>|<bug id>` (dev or `?demo`) brings one on at once and keeps it until caught; `?balloon` floats one.
+### The museum
+
+`museum/` ([island-layout.md](island-layout.md#the-islands-buildings)): rooms in `plan.ts`, one drawn at a time
+(engine.ts showRoom), a doorway changes the music ([Place music](#place-music)); baked light (`bake.ts`); visitors
+`visitors.ts`; NEW tags `newTags.ts`; [First person](#first-person).
+
+### First person
+
+`rooms/firstPerson.ts`, `rooms/gesture.ts`: the eye button in rooms and the museum (`island.fpv`, `?fpv=1|0`); a drag
+turns the head, a walk never does; a pinch is the lens (`rooms/lens.svelte.ts`).
+
+### The shop
+
+`shop/`, `contract/shop.ts` (`npm run shop:prices`): タヌキ商店, money かいがら, never ベル
+([decisions](decisions.md#the-shops-かいがら)); everyone has a pocket. `shop/Counter.svelte`; 24 pieces a day each.
+Prices NH ÷ 20 (a sell ≥ 3), catches and beach finds sell × 10, ≤ 10,000.
+
+### Dialogue
+
+`world/pager.ts`, `island/Talk.svelte`: NH's box, 33 ms a glyph, two lines a page, auto-turn after 6 s; placement
+`island/placement.ts` `placeBy`.
+
+### Villager taps
+
+Mine: a squish. **Phrases** (`island/SayPicker.svelte`): ≤ 20 characters, 4 s on every phone. The partner's: a ハイタッチ
+on both (`world/highFives.ts`).
+
+### Players
+
+`components/player3d/`, `components/person3d/person3d.ts`: [players.md](players.md).
+
+### Visitors
+
+`island/visitor.svelte.ts`, `world/visitors.ts`: at most one (K.K. aside), seeded by date (every phone agrees).
+Priority (`visitorAt`): an event's host, the wedding couple, Celeste, Pavé, nobody Saturday from 18:00
+([K.K.](#kk-on-his-stool)), Daisy Mae (Sunday 05–12), else the day's `ROTATION` visitor (Mon–Sat: weekday visitors and
+special characters, each once per 23 weekdays and a week apart across cycles, Wisp never Saturday). Hours
+(`hoursOf`): Wisp 20–04, beach ones 06–18, the rest 06–22. All at the visitors' spot
+(`plaza`, else `stageOf`); Gulliver, Gullivarrr and Wendell on the beach (`washedUp`). `?visitor=<id>|none`.
+
+### Visitors: roles
+
+`world/visitorRoles.ts` (`ROLES`): shops (Gracie, Wardell: `VisitorShop.svelte`), gifts (Pete, Leilani, Lottie),
+Katrina's fortune, Wendell's fish, cheers (Chip, Nat), chat; plaza and chat/cheer characters ask おねがい
+([farming.md](farming.md)).
+
+### K.K. on his stool
+
+`island/kk.svelte.ts`, `island/kkSlider.ts`: a fixed layout piece; `kkMode` (`?kk=show|day|asleep`): show Saturday
+18:00–24:00, strumming by day, asleep 00–06; a tap offers a song on the island's [shared stage](#shared-music).
+
+### Visitors: life
+
+`island/visitorLife.ts`: the director's fourth actor; Gulliver wakes on the fifth tap.
+
+### Halloween
+
+`world/events.ts`, `island/Halloween.svelte`: Oct 31, pumpkins all day, lit 17:00–24:00 with Jack.
+
+### Holiday hosts
+
+`world/events.ts`, `world/visitors.ts` (`HOSTS`), `world/eggs.ts`: Franklin (Turkey Day), Jingle (Toy Day), Zipper
+(Bunny Day week: eggs from balloons, digs and the line).
+
+### Birthdays
+
+`world/birthday.ts`, `island/Birthday.svelte`, `island/cake.svelte.ts`: from `PEOPLE` in `config/rules.ts` (Feb 29 →
+Feb 28); hats and a cake whose tap plays ハッピーバースデー on the [shared stage](#shared-music).
+
+### Wedding countdown
+
+`world/wedding.ts`, `island/Wedding.svelte`: the 結婚式 board's date ([wedding.md](wedding.md), `time/holidays.ts`
+`weddingDate`); milestones bring Reese and Cyrus, the day fireworks from 19:00.
+
+### Shooting stars
+
+`world/stars.ts`: clear nights 19:00–04:00, a streak in open sky only; a sky tap during one is a wish (`scene-wish`), a
+star fragment next morning. <a id="celeste-and-meteor-showers"></a>**Celeste and meteor showers** (`world/meteor.ts`):
+about one night in ten, ≤ one a week, a star every 3–8 s.
+
+### Fireworks
+
+`world/fireworks.ts`, `island/Fireworks.svelte`: August Sundays, New Year's, the wedding night, and when both meet
+every goal; a sky tap adds one; ≤ 4 bursts.
+
+### Group stretching
+
+`island/stretching.ts`, `island/deck.svelte.ts`: the tape deck plays on a day either met Exercise, or 06–08; a tap plays
+ラジオ体操 on the [shared stage](#shared-music) and awake villagers stretch; once a day.
+
+### Trips
+
+旅行 ([travel.md](travel.md)): `travel/TravelSheet.svelte`. <a id="offline-maps"></a>**Offline maps**:
+`offline/SaveButton`, `travel/OfflineMaps`.
+
+- **A trip** (`travel/TripView.svelte`; /s `share/TripShare.svelte`): 日程 · 地図 · 準備 · 持ち物.
+- **日程** (`travel/Itinerary.svelte`): every day on one page, a boarding pass each (its stub held at the top); a stop:
+  arrival, place, one line of how we got there, 「泊」, **未予約** in bold; notes, km, sun, maps only on a tap. Each fact
+  once a screen.
+- **Now:** one yuzu line on the stop we're heading to, earlier lines soft; the page opens on it. Later days are
+  `content-visibility: auto` with a guessed height, never one holding an open line.
+
+### Seasonal look
+
+`ui-state/preview.ts`, `panel/SeasonSection.svelte`: forces the island's look only (`pref seasonLook`).
 
 ## Motion
 
-- **Rig** (`Villager.svelte`, `Host.svelte`): `.actor` › `.face` (facing) › `.body` (one motion) › the art; emotes and
-  fx sit beside `.face`, so they never squash or mirror. The director (`motion/director.svelte.ts`) holds one state per
-  actor; `holdEvents(ms)` makes event reactions queue behind a routine ([Group stretching](#group-stretching)).
-- **Primitives:** `if-` keyframes in `tokens.css`; durations in `MOTION_MS` (`motion/reactions.ts`) must match.
-- **Marks:** villagers get floating marks (`Mark.svelte`) or official glyphs; しずえ the cream bubble
-  (`Emote.svelte`). Effects (`Fx.svelte`) remove themselves.
-- **Reactions** (`REACTIONS`, R1–R19): events such as first open, the partner's day growing, high-fives, a goal met,
-  all four goals met, taps, waking, a low week (Thu–Sat), a sync problem, the harvest. They never fire
-  on first render; pages `emit(…)` (`motion/bus.svelte.ts`).
-- **Idle life** (`motion/idleLife.svelte.ts`): every 9–15 s one actor does one small thing (a look around, a wiggle, a wander off, a glance up at the jar in the HUD, …) (しずえ ≤ every 20–30 s), no
-  emotes or fx; slower after 3 min idle, stopped after 10 min; paused while hidden, covered or under reduced motion.
-  The partner's outings ([Walking](#walking)) ride on its ticks.
-- **Reduced motion:** no loops, hops or dances; emotes fade in; dialogue appears at once. Walking is the exception
-  (user): it always animates.
+`motion/director.svelte.ts` (one state per actor), `motion/idleLife.svelte.ts` (ambient life's slots); reactions
+`REACTIONS`, never on first render.
 
 ### Walking
 
-`island/walkGraph.ts`, `island/wander.ts` (pure), `island/avatar.ts`, `motion/director.svelte.ts` `walkTo`,
-`e2e/movement.spec.ts`.
+`world/walkGraph.ts`, `island/tapWalk.ts`, `layout/nav.ts`, `island/avatar.ts`.
 
-- **My villager is me:** on each phone a tap on something to do walks my villager there first, then the action plays
-  where it stands: a bush (a shake), a flower (the watering can in hand), the rock (the shovel), a weed, a dig spot
-  (the shovel), a fallen fruit, a branch, a mushroom, a shell, a fragment or the bottle, a tree to shake, the sea
-  (down to the beach, the rod in hand, then the cast), bubbles (down to the water's edge, a hop, then the dive), a bug
-  (the net in hand; the bug holds still until the swing; a tarantula or a scorpion once it has settled), a mole
-  cricket's mound (the shovel), a dangling bagworm or spider (the net), a visitor (they speak once it's there). With the
-  tool in hand the scene's floating one stays away. A flea is tapped off my villager itself: no walk.
-- **Snappy:** 240 u/s, a walk clamped to 150–900 ms; one that would take over 1.2 s (or with nowhere clear to stand)
-  isn't made: the villager turns to it and the action plays as before. The outcome is decided at the tap (a find is in
-  the ずかん at once); only what shows waits for the walk. The reel, a dive's chase, a tarantula's rear and charge
-  and the wasps never walk (their timing is the game); the villager just turns.
-- **Where it stands:** around the target at 26u, else 40u (a can or a net also across a bed, 74–96u, level with it),
-  the nearest by walking; a spot counts only if the standing figure (0.45 × 0.92 of its height) covers no control, no visitor and
-  no canopy, measured, and stays on screen. Bubbles and plates are placed against the villager's live box (the held-up
-  item is a guard too).
-- **After:** it stays 4–6 s, then wanders home at 90 u/s. A new tap re-targets from where it is. A sheet stops
-  everyone where they stand; uncovered, they wander home; hidden for over 30 s, they're home on return, no walk. A
-  balloon opens only over a villager standing still; setting off closes it.
-- **Hold-up:** a catch or a find (fish, bug, wasp, shell, fragment, bottle, fossil, mushroom) is lifted over my
-  villager's head (`if-holdup`: a squash, a rise, held; the item rises and bobs) while its plate reads.
-- **Walk mask:** the lawn (inside the plateau, in front of the hedge), the front beach, and the low front of the cliff
-  between the homes as the way down; obstacles are the trunks, the beds and the rock (grown by an 8u footprint).
-  ~20 named nodes (homes, beside and behind each tree, mid-lawn, centre stage, the rock, the ramp, the shore) built from
-  the scene's constants; a straight segment when it's clear, else the shortest route through the nodes (a visibility
-  graph, no nav-mesh). `walkGeo(extra)` takes more zones, obstacles and nodes (a back strip, a pond, a museum door).
-- **Rendering:** the actor's feet at `translate(x, y)` u, one CSS transition of `transform` per segment (duration =
-  length / speed, linear); no rAF; `will-change` only while walking. Facing by the direction (`LOOKS_RIGHT` says how a
-  render looks as drawn; `NO_MIRROR` ones lean instead of flipping). Depth from the feet's y (`depthZ`): behind the
-  trees 27, between the trees and the beds 47, among the beds 50, the front row 51, the beach 53; set at a segment's
-  start toward the camera and at its end away from it; in one band the nearer is in front. The walk cycle is
-  `if-walkbounce` (a ±2° rock and a squash at each footfall; quick steps at 360 ms, a wander's at 640), a dust puff
-  every other step.
-- **The villagers' own outings:** the partner's villager goes about the island: on an idle tick (at most one per 9 s,
-  about every other tick) it walks at 90 u/s to a point of interest, 1–3 of them, staying 3–5 s at each, then home:
-  beside or behind either tree (a stretch), the rock (a nod), the shore (it stares out to sea), centre stage (left to a
-  visitor while one is out, with the shore in front of it), and any spot a later layout adds as a walk node (a
-  pondside, a museum door). Mine does the same only when I've left the island alone for 2 min. One villager leaves
-  home at a time; nothing starts after 10 min without input (idle life stops). `?wander` (dev or `?demo`) sends the
-  partner off at once.
-- **Follow and chat:** when mine has been away over 8 s (a line out, one tap after another) the partner comes over and
-  stands beside it; two villagers standing within 64u chat (face each other, a nod, a laugh: idle life's chat). When
-  mine heads home, a partner who came along does too.
-- **Goals:** a fruit newly met walks that person's villager briskly to their own tree (as the fruit falls), and its
-  reaction (R6, or R8 for all four) plays there; ふたりでぜんぶ (both all four for the first time) brings both to the
-  middle of the lawn, a step either side of centre stage's column, for a high-five (both hop with sparkles, one
-  `emote-joy`). Then they wander home.
-- **Footsteps:** a quiet step under a walker by the ground under its feet (`footstep-grass`, `-sand`, `-snow` in
-  winter: the scenery's step sounds at 0.3), at most one per 320 ms; world cues, so silent under a sheet.
+- **Only empty ground walks:** anything to do acts in place; doors, the board and seats are walked up to. Off-limits
+  ground snaps to the nearest reachable point.
+- **Position persists**; a gone phone leaves its villager asleep there. **No teleports** on other phones. **The camera
+  never moves for a walk.**
+- A newly met goal walks the villager to its tree; ふたりでぜんぶ brings both together for a high-five.
 
 ## Chrome and tokens
 
-- **Dialogue** (`ui/Bubble.svelte`): cream box, yuzu nameplate, 33 ms a glyph, tap to finish, `aria-live` mirror.
-  **Choices** (`ui/ChoiceList.svelte`), **banner** (`ui/Toast.svelte`, one at a time).
-- **Buttons:** every tappable has an edge (2px outline + 4px lip); static cards only a soft lip. Primary leaf,
-  secondary cream, selected yuzu, disabled sunk. "Can't now" = `aria-disabled` ([Taps](#taps)).
-- **Focus:** no ring after a pointer input (`ui/modality.ts`); focus is restored for keyboard and VoiceOver.
-- **Type:** Zen Maru Gothic (UI, Japanese) and Fredoka (numbers); `word-break: keep-all` for Japanese.
-- **Tokens** (`styles/tokens.css`): ink `#4A3A2C`, cream `#FFF9E3`, paper `#F5E4BC`, card `#FFFCF2`, edge `#937047`,
-  leaf `#6ED07A`, yuzu `#FFD84D`, mint `#7BD7C1`, coral `#FF8F7A` (errors only), the chart pair `--person-a` `#2F86BD` / `--person-b` `#D2701F` (night `#7EC8F0` / `#FFB066`; CVD-checked); semantic tokens in components; one
-  `--z-*` stacking scale.
-- **Theme:** `data-tod` comes only from the Tokyo clock (`prefers-color-scheme` ignored); night chrome `#3A4886`. The
-  ribbon, plate, dialogue and choices stay cream/yellow. Previews: `?theme=`, `?season=`, `?date=`.
+- **Dialogue** (`ui/Bubble.svelte`): an `aria-live` mirror. **Banner** (`ui/Toast.svelte`): one at a time, wrapped by
+  phrase (`i18n/phrases.ts`); undo and retry as the bottom snackbar over `FLOOR` (`UNDO_MS`). English in Japanese copy
+  has `lang="en"`.
+- **Buttons:** primary leaf, secondary cream, selected yuzu, disabled sunk; "can't now" = `aria-disabled`.
+- **Text:** `--text`, `--text-soft`, `--leaf-text`, `--coral-text`, `--sky-text`; ≥ 13px; 4.5:1
+  (`styles/contrast.test.ts`). **Focus:** one `:focus-visible` ring (`ui/modality.ts`).
+- **Tokens:** `styles/tokens.css` only (`styles/vars.test.ts`); coral for errors; `--person-a` / `--person-b`
+  CVD-checked. **Theme:** light only (`e2e/night.spec.ts`); only the scene follows `data-tod`.
+
+## Copy
+
+Two zones by where a string shows (`i18n/linebreaks.test.ts` WORLD):
+
+- **The world** (island, rooms, HUD, bubbles, world toasts): spaced kana, `word-break: keep-all`, no run over 12.
+- **Everything opened from it** (sheets, dialogs, the editor, the board, the shop's list) **and the leaf menu**: kanji
+  Japanese, `word-break: normal`. A bubble is keep-all anywhere; a banner takes its act's zone (`undoBanner`).
+- **Dots:** 「・」 inside a phrase, 「 · 」 between items. **Register:** English Study and すごろく casual.
+- **One spelling a term:** 設定 · 記録 · 目標 · 歩数 · 体重 · 完了 · 削除 · 取り消す · 保存 · 編集 · 決定 · キャンセル · 閉じる ·
+  戻る · 元に戻す · もう一度 · 今日 · 変更 · 並び順 · 同期 · オフライン · 住民 · ゲスト · 姿 · 模様替え · 片付ける · 季節 · 天気 · 図鑑 ·
+  捕まえた · 作る · 資料 · 詳しく · 並べ替え · すべて · 準備 (結婚式's tasks; やること is only the shared list); a day `11/4（水）` (when.ts), alone `11月4日（水）`. Game words (ベル,
+  かいがら, がんばり, ふたりで全部, いつもの, ごはん, ごほうび) and NH's names stay.
 
 ## Small screens
 
-Compact = `(max-height: 700px) or (max-width: 359px)`, tiny = `(max-width: 339px)`; portrait; wider screens centre a
-480px column. No horizontal scroll at 320, inputs ≥ 16px (`inputs.test.ts`), targets ≥ 44px; the keyboard inset `--kb`
-from `visualViewport` (`ui/keyboardInset.ts`). Short screens scale the island down. Check at 393×852, 375×667 and 320×568, day, dusk, night and winter.
+Compact = `(max-height: 700px) or (max-width: 359px)`, tiny = `(max-width: 339px)`; portrait; wider screens centre 480px.
+No horizontal scroll at 320, inputs ≥ 16px (`inputs.test.ts`), targets ≥ 44px; keyboard via
+`ui/keyboardInset.svelte.ts` (`--kb`); safe areas only via `--safe-*`, `--ui-top`, `--pad-foot`. Check 393×852,
+375×667, 320×568.
 
 ## Official art
 
-Official NH renders only from `static/art/` through `<OfficialArt>`, with a fallback so a missing file never breaks a
-screen; WebP, never upscaled. Manifest and helpers `lib/art.ts`; files from `scripts/fetch-assets.ts`. Groups:
-villagers (all 417 of NH + 23 special characters; roster `lib/villagers/roster.ts`, loaded with the picker; the
-island draws through `lib/villagers/look.ts`: ids, facing, defaults goldie and anchovy), host (しずえ, たぬきち),
-fruit, seasonal oaks, bushes, flowers, season particles, reactions, money, deco. Ours: sky, sea, ground, the jar (HUD and ごほうび), effects, marks,
-UI sprites. Names follow the Japanese game (しずえ, ベル); no Nintendo fonts.
+NH renders only from `static/art/` via `<OfficialArt>` (a missing file never breaks a screen); WebP, never upscaled.
+Manifest `lib/art.ts`; `scripts/fetch-assets.ts`, NH icons `scripts/nh-icons.ts`; villagers `lib/villagers/roster.ts`;
+Japanese names; one file a picture (`scripts/art-dedupe.ts`, `static-files.test`). **Packed icons**
+(`scripts/art-packs.ts`): clothing, recipes, artworks in `static/art/finds/pack/`, cut by `lib/artPack`, evicted by
+`artEvict`. **The 3D renders** (`scripts/models.ts`): `world/models.json` (feet and box per model) and the sprites
+([world3d-assets.md](world3d-assets.md)).
 
 ## Sound
 
-`lib/sound/`. Off by default, kept per phone. Nothing sounds without a visible reason (idle life is silent). The
-hourly music and opening are the user's own files; every effect is an original placeholder, replaceable by a file.
+`lib/sound/`. <a id="sound-settings"></a>**Sound settings** (設定 → サウンド): ミュージック, 効果音, 音量 0–10; off at first,
+per phone (`island.sound`). Nothing sounds without a visible reason; effects are placeholders (`synth.ts`).
 
 ### Hourly music
 
-One track per **Tokyo hour** (`hourly.ts`) in sunny / rain / snow arrangements (`sound.weather`, sunny for now;
-`?weather=` previews; a missing variant falls back to the hour's sunny track). A 3 s crossfade on the hour; the next
-file is fetched a minute early. Each file is a loop period plus a 3 s copy of its start; two `<audio>` decks hand over
-inside the copy (aligned to ~12 ms, 0.15 s crossfade), so the loop has no gap. Turning ミュージック on plays the
-opening theme until it ends or the panel closes. Under a sheet, the panel or the harvest the music is low-passed at 900 Hz.
+One track per Tokyo hour (`hourly.ts`) in sunny / rain / snow, 3 s crossfade, gapless; the opening theme first;
+low-passed under a sheet.
 
 ### Event music
 
-On NH's event days its track replaces the hour's (`events.ts eventMusicAt`, Tokyo date and hour, any weather), with
-the hour's crossfade at the boundaries (all on the hour, so the hour clock drives them):
+NH's event tracks replace the hour's (`events.ts`). **Cut-ins** (`player.svelte.ts`, per phone): the wasps' chase and
+sting, Franklin's jingle. Now Playing and Media Session name the track.
 
-| When (Tokyo) | Track |
-| --- | --- |
-| Oct 31 17:00–24:00 | ハロウィン (Halloween) |
-| 4th Thursday of Nov 09:00–24:00 | サンクスギビングデー (Turkey Day) |
-| Jan 1 00:00 | ニューイヤー（Happy New Year）, once, if within 2 minutes of midnight |
-| Jan 1 00:00–02:00 | ニューイヤー（午前0時）, the fireworks |
-| Jan 1 02:00–05:00 | ニューイヤー（午前2時）, the calmer version |
-| Jan 1 05:00 – Jan 2 05:00 | 元日 (New Year's Day, NH's whole day) |
+### Place music
 
-Dec 31 23:00–24:00 plays the 23:00 hour (the countdown tracks aren't in the files).
+A room's own track (`places.ts`): the museum's rooms, the shop; tent and homes none. Priority (`choose.ts pickMusic`):
+opening, cut-in, shared stage, room, island.
 
-**Cut-ins** (`sound.svelte.ts`) swap at once over the island's music (0.25 s) and hand back to it: the wasps
-(`waspMusic`, called by `TreeShakes`): the nest's fall fetches Chased by Bees (ハチに追いかけられる), which loops from the
-moment they come out; a net brings the island's music straight back; a sting plays Stung by Bees (ハチにさされた) once
-(11.5 s), then the island's music fades in. The track they interrupted is kept in memory, so it comes back without
-a fetch. A chase the scene never ends lets go after 6 s. K.K.'s songs are cut-ins too ([K.K. Slider](#kk-slider)).
-The settings' note and the Now Playing tile name the event track or song.
+### Shared music
 
-### K.K. Slider
-
-`kk.ts kkTracks`: K.K.'s songs from the manifest's `kk` list, `{ id, ja, en, file, gain }` with NH's official titles
-(けけさんびか K.K. Chorale, けけマーチ, けけワルツ, けけスウィング, けけボッサ, けけサルサ, けけレゲエ, けけロック, けけのロケンロール
-Rockin' K.K.), one-shots under `audio/kk/`. `playKK(id)` plays one over the island's music (from a tap; false when
-it can't sound), `stopKK()` ends it early, `sound.kk` is the song playing. A tap on K.K. (Saturday 18–24) with
-ミュージック on plays one (`kkPick`: never the last one again) unless one is playing; his show ending or the island
-closing stops it. Without song files, his short placeholder tune plays instead.
+`sound/stage.svelte.ts`: music someone starts is a **stage** (K.K., stretch, cake; each room's stereo) heard where
+audio is on; mechanism [sound-sync.md](sound-sync.md). <a id="kk-slider"></a>**K.K. Slider** (`kk.ts`): live files on
+the stool, airchecks on stereos; never the last song twice.
 
 ### Ambience
 
-`ambientFor(hour, month, weather)` on the music bus: waves always; birds 05–17 Mar–Nov when fine; cicadas 08–17
-Jul–Aug; higurashi 04–08 and 16–19 Jul–Aug; crickets 17–05 Sep–Nov; wind Dec–Feb or snow; rain. Files only (none are
-listed yet).
-
-### UI sounds
-
-Soft mallets and bells for the phone, cursor, confirm and cancel. Dialogue is silent: the villagers don't speak (the
-text just types).
+`ambient.ts` by hour, month and weather (waves always; nothing alive in rain or snow); procedural beds
+(`ambientSynth.ts`) unless a file `ambient.<id>` exists.
 
 ### Cues
 
-`cues.ts CUES` maps moments to sounds, levels and delays; nothing calls `play()` directly. Reactions name a cue per
-step, taps in `data-sfx`, outcomes call `cue()`. Examples: tree tap → rustle, fruit lands → thud, a fallen fruit picked up → pop, each coin → coin
-(climbing a pentatonic run), a ふたりでぜんぶ week in the harvest → miles, 受け取る → fanfare, buy → purchase, villager/jar tap → pop, first open of
-the day → chime (waits up to 15 s for the first tap), scenery → `scene-<kind>`. **World cues** (the island's own
-sounds) are skipped while a sheet, the panel or the harvest covers the scene; UI cues always play.
+`cues.ts CUES` maps moments to sounds; nothing calls `play()` directly; outcomes call `cue()` (`scene-<kind>`). The
+day's first open plays a radio jingle (`radio.ts`); a missing file borrows a `like`'s (`ids.ts`); world cues skip
+while covered. Dialogue is silent.
 
 ### Taps
 
-Every tappable names its sound in `data-sfx`; one capture listener (`taps.ts`) plays it on the click. `self`: the
-handler plays the outcome's cue; `none`: silent (text fields). A control with `aria-disabled="true"` has its click
-swallowed and plays `boop`. Enforced by `taps.test.ts`, walked by `e2e/sound.spec.ts`.
+No text selection or iOS callout (`.selectable` opts in). Every tappable names its sound in `data-sfx`; one listener
+(`taps.ts`) plays it (`self`, `none`); `aria-disabled="true"` swallows the click with `boop` (`taps.test.ts`).
 
 ### Mix
 
-Buses: music 0.30, ambience 0.28, effects 0.90; master 音量 squared (default 0.8). ≤ 6 voices and a cap
-per sound (`ids.ts`); jingles (fanfare, miles, chime) never overlap and duck the music to 25%. Effects jitter pitch
-(UI and jingles don't).
+`mix.ts` LEVELS: music, ambience, effects; 音量 squared (default 0.8); jingles duck music; effects decode at unlock,
+`lazy` ones at first play.
 
 ### Engine lifecycle
 
-`sound.svelte.ts` drives `engine.ts`; the rules are pure in `session.ts`; `engine.test.ts` uses a fake context.
-
-- **Unlock:** no context until a setting is on. `pointerup`, `touchend`, `click` or `keydown` creates and resumes it
-  and unlocks both decks; `pointerdown` only wakes it, so scenery taps are heard. With ミュージック on, the hour's file is
-  fetched 1 s after launch, so the first tap starts it inside the gesture; a track that should play but doesn't is
-  started by the next tap.
-- **Nothing queues:** a cue on a context that isn't running is dropped; a tap's own sound may run within 250 ms of its
-  resume and is cancelled if the context still isn't running 300 ms later.
-- **Idle suspend:** with only effects on (or the music held by an outside ⏸) the context sleeps 10 s after
-  the last sound.
-- **Background:** hidden → decks paused, ambience stopped, context suspended, the hour clock stopped (no prefetch while
-  hidden or muted); back in front the same hour fades in over 0.8 s. A deck that starts while hidden is paused again.
-- **Decks:** a fade-out's delayed pause applies only to the assignment it faded (deck generation). Failed effect
-  decodes retry on a later unlock.
-- **iOS session:** always `ambient`, like game music: it mixes with other apps' audio and follows the Ring/Silent
-  switch (user decision). The Media Session tile names the tune; ▶ resumes only in front, ⏸ holds until the next tap.
+`player.svelte.ts` drives `engine.ts`; rules in `session.ts` (`engine.test.ts`). The chunk loads at launch with a
+setting on, else at the first tap. **Unlock:** the first tap creates the context; nothing queues. **Suspend:** idle
+effects sleep, hidden pauses, music off releases files. **iOS session:** `ambient`; a video's floor (`videoFocus`)
+switches to `playback`.
 
 ### Audio files
 
-`static/audio/manifest.json` (bundled by `manifest.ts`): `sfx.<id>`, `music.<weather>.<00–23>` = `{file, start, end?,
-gain?}`, `opening`, `ambient.<id>`, `events.<id>` (the same shape) and `kk[]`. Add a file and its entry, no code
-change; a missing effect keeps its placeholder (`synth.ts`), missing music or ambience is silence. `sound.test.ts`:
-files exist and every audio file is named, ≤ 1 MB a looped track and ≤ 20 MB for `music/` (14 MB of hours, 3.6 MB
-of events), ≤ 1.2 MB a K.K. song and ≤ 12 MB for `kk/` (9.9 MB). `npm run audio:music -- <dir>` (`scripts/music.ts`,
-ffmpeg) builds the 24 tracks from the user's MP3s: finds the loop, appends the copy, encodes AAC 64 kbps, sets `gain`
-to −16 LUFS; `-- --extras <dir>` does the same for the event loops (the wasps' chase too: a 10.3 s loop) and trims the
-one-shots (Happy New Year!, Stung by Bees, K.K.'s songs) by the OST titles. Audio is never precached
-([backend.md](backend.md#service-worker)); `music/` and `kk/` share the runtime cache's three-file LRU.
-
-### Sound settings
-
-The panel's サウンド: **ミュージック** (music, ambience), **効果音** (effects, jingles), **音量** 0–10; both off at
-first; turning one on previews it. 音量 0 mutes in place. In localStorage (`island.sound`), never
-synced.
+`static/audio/manifest.json` (`manifest.ts`), `static/audio/kk.json`; `v` is a content hash, so `/audio/*` is immutable
+([backend.md](backend.md#service-worker)); never precached. `npm run audio:music -- <dir>` (`scripts/music.ts`);
+`sound.test.ts` checks paths, hashes, budgets.

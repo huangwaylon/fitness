@@ -53,8 +53,12 @@ describe('crossfade schedule', () => {
     expect(crossfadePlan(5, false)).toEqual({ outFrom: 5, outTo: 5, inFrom: 5, inTo: 5 + FADE_IN });
   });
   it('a cut-in (the wasps, K.K.) swaps at once: out in a quarter second as the new one comes up', () => {
-    expect(crossfadePlan(10, true, true)).toEqual({ outFrom: 10, outTo: 10.25, inFrom: 10, inTo: 10.25 });
-    expect(crossfadePlan(10, false, true)).toEqual({ outFrom: 10, outTo: 10, inFrom: 10, inTo: 10.25 });
+    expect(crossfadePlan(10, true, 'cut')).toEqual({ outFrom: 10, outTo: 10.25, inFrom: 10, inTo: 10.25 });
+    expect(crossfadePlan(10, false, 'cut')).toEqual({ outFrom: 10, outTo: 10, inFrom: 10, inTo: 10.25 });
+    // through a door: under its black, 0.65 s in all
+    const d = crossfadePlan(10, true, 'door');
+    expect([d.outTo - 10, d.inFrom - 10, d.inTo - 10].map((x) => Math.round(x * 100) / 100)).toEqual([0.35, 0.15, 0.65]);
+    expect(crossfadePlan(10, false, 'door').inTo).toBe(10.5);
   });
 });
 
@@ -78,6 +82,24 @@ describe('ambience', () => {
     expect(ids(7, 4, 'rain')).toContain('rain');
     expect(ids(12, 1)).toContain('wind');
     expect(ids(12, 1, 'snow')).not.toContain('crickets');
+  });
+  it('the season of the birds: the bush warbler in spring, a few birds in winter, quieter; none at night', () => {
+    const birds = (h: number, m: number) => ambientFor(h, m, 'sunny').find((l) => l.id === 'birds');
+    expect(birds(7, 4)?.v).toBe('spring');
+    expect(birds(7, 7)?.v).toBe('summer');
+    expect(birds(7, 10)?.v).toBe('autumn');
+    expect(birds(7, 1)?.v).toBe('winter');
+    expect(birds(7, 1)!.gain).toBeLessThan(birds(7, 4)!.gain);
+    expect(birds(16, 1)).toBeUndefined();
+    expect(birds(21, 5)).toBeUndefined();
+  });
+  it('a downpour: the rain louder, the surf under it; no insects in the rain', () => {
+    const gain = (id: string, heavy: boolean) => ambientFor(12, 6, 'rain', { heavy }).find((l) => l.id === id)!.gain;
+    expect(gain('rain', true)).toBeGreaterThan(gain('rain', false));
+    expect(gain('waves', true)).toBeLessThan(gain('waves', false));
+    expect(ids(21, 10, 'rain')).not.toContain('crickets');
+    expect(ids(13, 8, 'rain')).not.toContain('cicadas');
+    expect(ids(13, 1, 'snow')).toEqual(['waves', 'wind']);
   });
   it('every layer stays soft', () => {
     for (const l of ambientFor(6, 8, 'sunny')) expect(l.gain).toBeLessThanOrEqual(0.55);

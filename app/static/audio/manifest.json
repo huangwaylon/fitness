@@ -1,10 +1,116 @@
 {
-  "_readme": "Audio files for the app (docs/design.md#audio-files). Paths are relative to static/audio/. Add a file and its entry here; no code change. sfx.<id> = a file for a sound id in src/lib/sound/ids.ts (without one, the id plays its procedural placeholder from src/lib/sound/synth.ts): AAC .m4a, mono 44.1 kHz ~64 kbps, under 3 s. music.<sunny|rain|snow>.<00-23> = the Tokyo hour's track, { file, start, end?, gain? }: one seamless loop period (start = the second where the loop begins musically; playback starts there), plus a 3 s copy of the period's start when `end` (where the period ends) is given, for the engine's deck hand-off; without `end` the file is just the period and `<audio loop>` wraps it. gain = dB to the common loudness (-16 LUFS). Written by `npm run audio:music -- <dir>` (scripts/music.ts) from the user's own files: AAC-LC stereo 64 kbps; `npm run audio:music -- --gains` re-measures only the gains. opening = the opening theme (one-shot), { file, start: 0, gain } or a bare path. ambient.<waves|birds|cicadas|higurashi|crickets|wind|rain> = mono loops of 10-30 s. events.<id> = the event music (src/lib/sound/events.ts: halloween, turkey-day, new-year-0am, new-year-2am, new-years-day and bee-chase loop like the hours; happy-new-year and bee-stung are one-shots); kk = K.K.'s songs in NH's order, [{ id, ja, en, file, gain }] (ja/en: NH's official titles; one-shots under kk/). Both written by `npm run audio:music -- --extras <dir>`.The music files are user-provided and committed by the user's decision (docs/design.md#audio-files). Do not commit downloaded effects.",
-  "sfx": {},
+  "_readme": "Audio files for the app (docs/design.md#audio-files). Paths are relative to static/audio/. Add a file and its entry here; no code change. Every entry is built by `npm run audio:music -- <dir> [--only <key regex>]` (scripts/music.ts, its CATALOGUE: source track number -> key) from the user's own files; `npm run audio:music -- --gains` re-measures only the gains, `-- --hashes` rewrites only the hashes. Every entry carries `v`, its file's content hash (the app fetches file?v=, so a re-cut file is a new URL: /audio/* is cached as immutable); a file replaced by hand needs `--hashes`. A music entry is { file, start, end?, gain, v }: a loop is one seamless period (start = the second where the loop begins musically; playback starts there) plus a 3 s copy of the period's start, `end` = where the period ends (the engine's two decks hand over inside the copy); a one-shot has start 0 and no `end` (K.K.'s and the events' also `d`, the file's length in s: a shared stage's end, docs/sound-sync.md; `-- --durations` re-measures them). gain = dB to the common loudness (-16 LUFS). Music: AAC-LC stereo 44.1 kHz, 64 kbps (K.K.'s from the GameCube / e+ rip mono at 40: the rip is all but mono). music.<sunny|rain|snow>.<00-23> = the Tokyo hour's loop (music/hour-HH, rain-HH, snow-HH). opening = the opening theme (one-shot). events.<id> = the event music and cut-ins (src/lib/sound/events.ts EVENT_MUSIC_IDS), music/<id>. places.<id> = a room's loop (src/lib/sound/places.ts), places/<id>. K.K.'s songs and airchecks are in kk.json (loaded when first needed). sfx.<id> = a file for a sound id in src/lib/sound/ids.ts (without one, the id plays its procedural placeholder from src/lib/sound/synth.ts or its `like`'s): AAC .m4a, mono 44.1 kHz 64 kbps, { file, v } (no gain: the jingles from the OST, sfx/<id>, are trimmed, faded and normalised in the file to -16 LUFS as heard, from both speakers). ambient.<waves|birds|cicadas|higurashi|crickets|wind|rain> = mono loops of 10-30 s. The music files are user-provided and committed by the user's decision (docs/design.md#audio-files). Do not commit downloaded effects.",
+  "sfx": {
+    "get-fanfare": {
+      "file": "sfx/get-fanfare.m4a",
+      "v": "57c2dfbc"
+    },
+    "complete-fanfare": {
+      "file": "sfx/complete-fanfare.m4a",
+      "v": "14d0c85c"
+    },
+    "radio-morning-1": {
+      "file": "sfx/radio-morning-1.m4a",
+      "v": "f790f7c4"
+    },
+    "radio-morning-2": {
+      "file": "sfx/radio-morning-2.m4a",
+      "v": "da7ccbad"
+    },
+    "radio-morning-3": {
+      "file": "sfx/radio-morning-3.m4a",
+      "v": "9613b4e0"
+    },
+    "radio-morning-4": {
+      "file": "sfx/radio-morning-4.m4a",
+      "v": "80c4cb6c"
+    },
+    "radio-morning-5": {
+      "file": "sfx/radio-morning-5.m4a",
+      "v": "1cc2bb7a"
+    },
+    "radio-morning-6": {
+      "file": "sfx/radio-morning-6.m4a",
+      "v": "ac019deb"
+    },
+    "radio-noon-1": {
+      "file": "sfx/radio-noon-1.m4a",
+      "v": "604c1b52"
+    },
+    "radio-noon-2": {
+      "file": "sfx/radio-noon-2.m4a",
+      "v": "8ec12427"
+    },
+    "radio-noon-3": {
+      "file": "sfx/radio-noon-3.m4a",
+      "v": "74a3514d"
+    },
+    "radio-noon-4": {
+      "file": "sfx/radio-noon-4.m4a",
+      "v": "1a497dcc"
+    },
+    "radio-noon-5": {
+      "file": "sfx/radio-noon-5.m4a",
+      "v": "33828770"
+    },
+    "radio-noon-6": {
+      "file": "sfx/radio-noon-6.m4a",
+      "v": "6fa5a07d"
+    },
+    "radio-evening-1": {
+      "file": "sfx/radio-evening-1.m4a",
+      "v": "8e6cf912"
+    },
+    "radio-evening-2": {
+      "file": "sfx/radio-evening-2.m4a",
+      "v": "a9d17cb0"
+    },
+    "radio-evening-3": {
+      "file": "sfx/radio-evening-3.m4a",
+      "v": "7d985a1b"
+    },
+    "radio-evening-4": {
+      "file": "sfx/radio-evening-4.m4a",
+      "v": "3b2c3ec1"
+    },
+    "radio-evening-5": {
+      "file": "sfx/radio-evening-5.m4a",
+      "v": "f89ba1b3"
+    },
+    "radio-evening-6": {
+      "file": "sfx/radio-evening-6.m4a",
+      "v": "895440c4"
+    },
+    "radio-bunny-day": {
+      "file": "sfx/radio-bunny-day.m4a",
+      "v": "61f7d1d6"
+    },
+    "radio-halloween": {
+      "file": "sfx/radio-halloween.m4a",
+      "v": "db3b69a2"
+    },
+    "radio-turkey-day": {
+      "file": "sfx/radio-turkey-day.m4a",
+      "v": "14d5b844"
+    },
+    "radio-toy-day": {
+      "file": "sfx/radio-toy-day.m4a",
+      "v": "26023363"
+    },
+    "radio-countdown": {
+      "file": "sfx/radio-countdown.m4a",
+      "v": "8aedbcd1"
+    },
+    "radio-carnival": {
+      "file": "sfx/radio-carnival.m4a",
+      "v": "f0a78f28"
+    }
+  },
   "opening": {
     "file": "music/opening.m4a",
     "start": 0,
-    "gain": -5.3
+    "gain": -5.3,
+    "v": "ef2e962c"
   },
   "music": {
     "sunny": {
@@ -12,149 +118,511 @@
         "file": "music/hour-10.m4a",
         "start": 60.623,
         "end": 69.333333,
-        "gain": -2.2
+        "gain": -2.2,
+        "v": "23bc0847"
       },
       "11": {
         "file": "music/hour-11.m4a",
         "start": 70.758,
         "end": 79.384626,
-        "gain": -2.6
+        "gain": -2.6,
+        "v": "737f965a"
       },
       "12": {
         "file": "music/hour-12.m4a",
         "start": 56.514,
         "end": 65.21746,
-        "gain": -4.1
+        "gain": -4.1,
+        "v": "a29e0321"
       },
       "13": {
         "file": "music/hour-13.m4a",
         "start": 47.385,
         "end": 55.384603,
-        "gain": -1.2
+        "gain": -1.2,
+        "v": "065e485e"
       },
       "14": {
         "file": "music/hour-14.m4a",
         "start": 75.163,
         "end": 83.72093,
-        "gain": -2
+        "gain": -2,
+        "v": "d36ccb9d"
       },
       "15": {
         "file": "music/hour-15.m4a",
         "start": 48.024,
         "end": 56.842109,
-        "gain": -2.7
+        "gain": -2.7,
+        "v": "4858c803"
       },
       "16": {
         "file": "music/hour-16.m4a",
         "start": 30.526,
         "end": 50.526327,
-        "gain": -1.9
+        "gain": -1.9,
+        "v": "68a67514"
       },
       "17": {
         "file": "music/hour-17.m4a",
         "start": 89.804,
         "end": 98.630136,
-        "gain": -1.3
+        "gain": -1.3,
+        "v": "3c885793"
       },
       "18": {
         "file": "music/hour-18.m4a",
         "start": 41.475,
         "end": 54.130431,
-        "gain": 0.9
+        "gain": 0.9,
+        "v": "23f0716f"
       },
       "19": {
         "file": "music/hour-19.m4a",
         "start": 91.054,
         "end": 103.783764,
-        "gain": 0.2
+        "gain": 0.2,
+        "v": "2c22a684"
       },
       "20": {
         "file": "music/hour-20.m4a",
         "start": 43.794,
         "end": 54,
-        "gain": -1.8
+        "gain": -1.8,
+        "v": "7e475bf8"
       },
       "21": {
         "file": "music/hour-21.m4a",
         "start": 43.495,
         "end": 56.29737,
-        "gain": -0.2
+        "gain": -0.2,
+        "v": "738063aa"
       },
       "22": {
         "file": "music/hour-22.m4a",
         "start": 57.932,
         "end": 66.671043,
-        "gain": -1.1
+        "gain": -1.1,
+        "v": "237b38e5"
       },
       "23": {
         "file": "music/hour-23.m4a",
         "start": 63.395,
         "end": 72,
-        "gain": -0.1
+        "gain": -0.1,
+        "v": "0fa42e1c"
       },
       "00": {
         "file": "music/hour-00.m4a",
         "start": 57.245,
         "end": 69.76746,
-        "gain": 1.4
+        "gain": 1.4,
+        "v": "92ce1813"
       },
       "01": {
         "file": "music/hour-01.m4a",
         "start": 75.444,
         "end": 84,
-        "gain": 0
+        "gain": 0,
+        "v": "f98f199c"
       },
       "02": {
         "file": "music/hour-02.m4a",
         "start": 93.71,
         "end": 102.352971,
-        "gain": 0.9
+        "gain": 0.9,
+        "v": "3658231d"
       },
       "03": {
         "file": "music/hour-03.m4a",
         "start": 41.885,
         "end": 50.526304,
-        "gain": -0.1
+        "gain": -0.1,
+        "v": "3e2f7424"
       },
       "04": {
         "file": "music/hour-04.m4a",
         "start": 42.124,
         "end": 54.857143,
-        "gain": 0.6
+        "gain": 0.6,
+        "v": "29567dff"
       },
       "05": {
         "file": "music/hour-05.m4a",
         "start": 80,
         "end": 95.999955,
-        "gain": 2.7
+        "gain": 2.7,
+        "v": "3695901d"
       },
       "06": {
         "file": "music/hour-06.m4a",
         "start": 52.754,
         "end": 61.621633,
-        "gain": 0.2
+        "gain": 0.2,
+        "v": "d41a13ff"
       },
       "07": {
         "file": "music/hour-07.m4a",
         "start": 66.188,
         "end": 75,
-        "gain": -1.8
+        "gain": -1.8,
+        "v": "c92027f3"
       },
       "08": {
         "file": "music/hour-08.m4a",
         "start": 61.806,
         "end": 70.714263,
-        "gain": -3.4
+        "gain": -3.4,
+        "v": "a79baea1"
       },
       "09": {
         "file": "music/hour-09.m4a",
         "start": 50.183,
         "end": 58.784104,
-        "gain": -2.3
+        "gain": -2.3,
+        "v": "e8acee52"
       }
     },
-    "rain": {},
-    "snow": {}
+    "rain": {
+      "10": {
+        "file": "music/rain-10.m4a",
+        "start": 60.333,
+        "end": 69.333333,
+        "gain": 0.5,
+        "v": "c6e2a3ef"
+      },
+      "11": {
+        "file": "music/rain-11.m4a",
+        "start": 77.385,
+        "end": 79.384626,
+        "gain": -0.6,
+        "v": "63078523"
+      },
+      "12": {
+        "file": "music/rain-12.m4a",
+        "start": 64.217,
+        "end": 65.21737,
+        "gain": -1.9,
+        "v": "2f1fe4ff"
+      },
+      "13": {
+        "file": "music/rain-13.m4a",
+        "start": 45.885,
+        "end": 55.384626,
+        "gain": 1,
+        "v": "7f6c7685"
+      },
+      "14": {
+        "file": "music/rain-14.m4a",
+        "start": 82.721,
+        "end": 83.72093,
+        "gain": 0.7,
+        "v": "12282224"
+      },
+      "15": {
+        "file": "music/rain-15.m4a",
+        "start": 55.342,
+        "end": 56.842109,
+        "gain": -0.1,
+        "v": "99132edb"
+      },
+      "16": {
+        "file": "music/rain-16.m4a",
+        "start": 34.519,
+        "end": 50.519048,
+        "gain": 2.1,
+        "v": "3bd2820c"
+      },
+      "17": {
+        "file": "music/rain-17.m4a",
+        "start": 89.13,
+        "end": 98.630136,
+        "gain": -0.1,
+        "v": "a68dd346"
+      },
+      "18": {
+        "file": "music/rain-18.m4a",
+        "start": 51.13,
+        "end": 54.130431,
+        "gain": 2.8,
+        "v": "d1a3c696"
+      },
+      "19": {
+        "file": "music/rain-19.m4a",
+        "start": 96.784,
+        "end": 103.783787,
+        "gain": 2.6,
+        "v": "bf3fdcc1"
+      },
+      "20": {
+        "file": "music/rain-20.m4a",
+        "start": 53,
+        "end": 54,
+        "gain": 0.7,
+        "v": "a16daf28"
+      },
+      "21": {
+        "file": "music/rain-21.m4a",
+        "start": 53.296,
+        "end": 56.296281,
+        "gain": 1.1,
+        "v": "68f30278"
+      },
+      "22": {
+        "file": "music/rain-22.m4a",
+        "start": 65.667,
+        "end": 66.666667,
+        "gain": -0.2,
+        "v": "68e9b514"
+      },
+      "23": {
+        "file": "music/rain-23.m4a",
+        "start": 71,
+        "end": 72,
+        "gain": 3.4,
+        "v": "9ed1fe5e"
+      },
+      "00": {
+        "file": "music/rain-00.m4a",
+        "start": 68.767,
+        "end": 69.767438,
+        "gain": 1.5,
+        "v": "a5774d49"
+      },
+      "01": {
+        "file": "music/rain-01.m4a",
+        "start": 83,
+        "end": 84,
+        "gain": 0.5,
+        "v": "1253eebc"
+      },
+      "02": {
+        "file": "music/rain-02.m4a",
+        "start": 100.353,
+        "end": 102.352948,
+        "gain": 2.8,
+        "v": "f1054448"
+      },
+      "03": {
+        "file": "music/rain-03.m4a",
+        "start": 49.526,
+        "end": 50.526304,
+        "gain": 1.5,
+        "v": "560afe25"
+      },
+      "04": {
+        "file": "music/rain-04.m4a",
+        "start": 48.857,
+        "end": 54.857188,
+        "gain": 3.8,
+        "v": "a96cff88"
+      },
+      "05": {
+        "file": "music/rain-05.m4a",
+        "start": 95,
+        "end": 96,
+        "gain": 3.5,
+        "v": "d5dd280c"
+      },
+      "06": {
+        "file": "music/rain-06.m4a",
+        "start": 60.622,
+        "end": 61.621633,
+        "gain": 3.7,
+        "v": "6508ba80"
+      },
+      "07": {
+        "file": "music/rain-07.m4a",
+        "start": 74,
+        "end": 75,
+        "gain": 0.7,
+        "v": "4acb0c6d"
+      },
+      "08": {
+        "file": "music/rain-08.m4a",
+        "start": 69.714,
+        "end": 70.714263,
+        "gain": -2.2,
+        "v": "90773fcf"
+      },
+      "09": {
+        "file": "music/rain-09.m4a",
+        "start": 55.784,
+        "end": 58.784104,
+        "gain": -2,
+        "v": "81b3f0e1"
+      }
+    },
+    "snow": {
+      "10": {
+        "file": "music/snow-10.m4a",
+        "start": 59.333,
+        "end": 69.333333,
+        "gain": 0.6,
+        "v": "6cc88290"
+      },
+      "11": {
+        "file": "music/snow-11.m4a",
+        "start": 77.385,
+        "end": 79.384626,
+        "gain": -0.5,
+        "v": "de476aa0"
+      },
+      "12": {
+        "file": "music/snow-12.m4a",
+        "start": 61.217,
+        "end": 65.21746,
+        "gain": -0.7,
+        "v": "2254b897"
+      },
+      "13": {
+        "file": "music/snow-13.m4a",
+        "start": 51.885,
+        "end": 55.384626,
+        "gain": 1.3,
+        "v": "517bbb81"
+      },
+      "14": {
+        "file": "music/snow-14.m4a",
+        "start": 82.721,
+        "end": 83.72093,
+        "gain": 0.2,
+        "v": "3bc46831"
+      },
+      "15": {
+        "file": "music/snow-15.m4a",
+        "start": 54.842,
+        "end": 56.842109,
+        "gain": -0.9,
+        "v": "569fbe1b"
+      },
+      "16": {
+        "file": "music/snow-16.m4a",
+        "start": 34.519,
+        "end": 50.51907,
+        "gain": 0.4,
+        "v": "c4ce9e02"
+      },
+      "17": {
+        "file": "music/snow-17.m4a",
+        "start": 89.13,
+        "end": 98.630136,
+        "gain": -0.4,
+        "v": "8d085591"
+      },
+      "18": {
+        "file": "music/snow-18.m4a",
+        "start": 53.13,
+        "end": 54.130431,
+        "gain": 2.6,
+        "v": "5c2ead58"
+      },
+      "19": {
+        "file": "music/snow-19.m4a",
+        "start": 99.784,
+        "end": 103.783787,
+        "gain": 2.2,
+        "v": "8a5f9435"
+      },
+      "20": {
+        "file": "music/snow-20.m4a",
+        "start": 53,
+        "end": 54,
+        "gain": 1.4,
+        "v": "701d238f"
+      },
+      "21": {
+        "file": "music/snow-21.m4a",
+        "start": 53.296,
+        "end": 56.296281,
+        "gain": 1.4,
+        "v": "2a8ffd48"
+      },
+      "22": {
+        "file": "music/snow-22.m4a",
+        "start": 65.667,
+        "end": 66.666667,
+        "gain": -0.2,
+        "v": "9088d300"
+      },
+      "23": {
+        "file": "music/snow-23.m4a",
+        "start": 71,
+        "end": 72,
+        "gain": 2,
+        "v": "af944cd2"
+      },
+      "00": {
+        "file": "music/snow-00.m4a",
+        "start": 68.767,
+        "end": 69.767438,
+        "gain": 2.8,
+        "v": "eab7bb54"
+      },
+      "01": {
+        "file": "music/snow-01.m4a",
+        "start": 83,
+        "end": 84,
+        "gain": 0.5,
+        "v": "1b22f14d"
+      },
+      "02": {
+        "file": "music/snow-02.m4a",
+        "start": 97.353,
+        "end": 102.352971,
+        "gain": 3.6,
+        "v": "723e6689"
+      },
+      "03": {
+        "file": "music/snow-03.m4a",
+        "start": 49.526,
+        "end": 50.526304,
+        "gain": 0.4,
+        "v": "1ef3f37a"
+      },
+      "04": {
+        "file": "music/snow-04.m4a",
+        "start": 46.857,
+        "end": 54.857143,
+        "gain": 2.2,
+        "v": "19104557"
+      },
+      "05": {
+        "file": "music/snow-05.m4a",
+        "start": 95,
+        "end": 96,
+        "gain": 2.8,
+        "v": "37f9aacf"
+      },
+      "06": {
+        "file": "music/snow-06.m4a",
+        "start": 60.622,
+        "end": 61.621633,
+        "gain": 2.2,
+        "v": "20115680"
+      },
+      "07": {
+        "file": "music/snow-07.m4a",
+        "start": 74,
+        "end": 75,
+        "gain": 0.8,
+        "v": "6659f26a"
+      },
+      "08": {
+        "file": "music/snow-08.m4a",
+        "start": 64.714,
+        "end": 70.714263,
+        "gain": -2.5,
+        "v": "a56e41c3"
+      },
+      "09": {
+        "file": "music/snow-09.m4a",
+        "start": 55.784,
+        "end": 58.784104,
+        "gain": -1.8,
+        "v": "bc06bfcb"
+      }
+    }
   },
   "ambient": {},
   "events": {
@@ -162,121 +630,206 @@
       "file": "music/halloween.m4a",
       "start": 69.335,
       "end": 78.139546,
-      "gain": -0.5
+      "gain": -0.5,
+      "v": "02774745"
     },
     "turkey-day": {
       "file": "music/turkey-day.m4a",
       "start": 62.469,
       "end": 71.111156,
-      "gain": -3
+      "gain": -3,
+      "v": "31f01028"
     },
     "happy-new-year": {
       "file": "music/happy-new-year.m4a",
       "start": 0,
-      "gain": -2.4
+      "gain": -2.4,
+      "v": "fee200fc",
+      "d": 18.4
     },
     "new-year-0am": {
       "file": "music/new-year-0am.m4a",
       "start": 88.818,
       "end": 96.818141,
-      "gain": -5.9
+      "gain": -5.9,
+      "v": "d33fe60b"
     },
     "new-year-2am": {
       "file": "music/new-year-2am.m4a",
       "start": 63.005,
       "end": 72,
-      "gain": -3.5
+      "gain": -3.5,
+      "v": "134d2b5a"
     },
     "new-years-day": {
       "file": "music/new-years-day.m4a",
       "start": 62.611,
       "end": 71.25,
-      "gain": -3.1
+      "gain": -3.1,
+      "v": "eb2f3ba7"
     },
     "bee-chase": {
       "file": "music/bee-chase.m4a",
       "start": 8.775,
       "end": 10.32263,
-      "gain": -0.4
+      "gain": -0.4,
+      "v": "22bf20a5"
     },
     "bee-stung": {
       "file": "music/bee-stung.m4a",
       "start": 0,
-      "gain": 2.2
+      "gain": 2.2,
+      "v": "42910643",
+      "d": 11.5
+    },
+    "wedding-party": {
+      "file": "music/wedding-party.m4a",
+      "start": 47.072,
+      "end": 57.6,
+      "gain": 0.2,
+      "v": "6b876688"
+    },
+    "fireworks-show": {
+      "file": "music/fireworks-show.m4a",
+      "start": 52.931,
+      "end": 57.93102,
+      "gain": -2.6,
+      "v": "042b701b"
+    },
+    "turkey-cooking-start": {
+      "file": "music/turkey-cooking-start.m4a",
+      "start": 0,
+      "gain": -1.4,
+      "v": "3db86028",
+      "d": 4.5
+    },
+    "turkey-cooking-done": {
+      "file": "music/turkey-cooking-done.m4a",
+      "start": 0,
+      "gain": 0.1,
+      "v": "19717bd2",
+      "d": 5.1
+    },
+    "toy-day-snow": {
+      "file": "music/toy-day-snow.m4a",
+      "start": 65.676,
+      "end": 73.142857,
+      "gain": -1.4,
+      "v": "c1bcb727"
+    },
+    "toy-day": {
+      "file": "music/toy-day.m4a",
+      "start": 67.114,
+      "end": 73.142857,
+      "gain": -2.2,
+      "v": "c651c124"
+    },
+    "countdown-2300": {
+      "file": "music/countdown-2300.m4a",
+      "start": 55.361,
+      "end": 58.94737,
+      "gain": -1.7,
+      "v": "85247ff8"
+    },
+    "countdown-2330": {
+      "file": "music/countdown-2330.m4a",
+      "start": 52.21,
+      "end": 55,
+      "gain": -3.3,
+      "v": "3799255e"
+    },
+    "countdown-2350": {
+      "file": "music/countdown-2350.m4a",
+      "start": 56.969,
+      "end": 63.157868,
+      "gain": -4.1,
+      "v": "44ad6c05"
+    },
+    "countdown-2355": {
+      "file": "music/countdown-2355.m4a",
+      "start": 47.677,
+      "end": 49.230771,
+      "gain": -4.1,
+      "v": "8d125ba3"
+    },
+    "happy-birthday": {
+      "file": "music/happy-birthday.m4a",
+      "start": 0,
+      "gain": 3.6,
+      "v": "a272ffd6",
+      "d": 62.3
+    },
+    "aerobics": {
+      "file": "music/aerobics.m4a",
+      "start": 0,
+      "end": 98.275261,
+      "gain": 2.7,
+      "v": "41c8b7e2"
+    },
+    "bunny-day": {
+      "file": "music/bunny-day.m4a",
+      "start": 55.429,
+      "end": 61.714263,
+      "gain": -2.5,
+      "v": "b706aa50"
+    },
+    "wedding": {
+      "file": "music/wedding.m4a",
+      "start": 122.326,
+      "end": 127.8261,
+      "gain": 0.8,
+      "v": "a6493277"
+    },
+    "festivale": {
+      "file": "music/festivale.m4a",
+      "start": 47.646,
+      "end": 50.323016,
+      "gain": -1.2,
+      "v": "a0ba2c87"
     }
   },
-  "kk": [
-    {
-      "id": "kk-chorale",
-      "ja": "けけさんびか",
-      "en": "K.K. Chorale",
-      "file": "kk/kk-chorale.m4a",
-      "start": 0,
-      "gain": -2.7
+  "places": {
+    "shop": {
+      "file": "places/shop.m4a",
+      "start": 53.472,
+      "end": 62.337664,
+      "gain": 0.7,
+      "v": "6ef3ce34"
     },
-    {
-      "id": "kk-march",
-      "ja": "けけマーチ",
-      "en": "K.K. March",
-      "file": "kk/kk-march.m4a",
-      "start": 0,
-      "gain": -4.1
+    "museum-hall": {
+      "file": "places/museum-hall.m4a",
+      "start": 22.226,
+      "end": 23.225805,
+      "gain": 6,
+      "v": "458ea884"
     },
-    {
-      "id": "kk-waltz",
-      "ja": "けけワルツ",
-      "en": "K.K. Waltz",
-      "file": "kk/kk-waltz.m4a",
-      "start": 0,
-      "gain": -3.4
+    "museum-fish": {
+      "file": "places/museum-fish.m4a",
+      "start": 63.677,
+      "end": 69.677392,
+      "gain": 6,
+      "v": "58a76dd5"
     },
-    {
-      "id": "kk-swing",
-      "ja": "けけスウィング",
-      "en": "K.K. Swing",
-      "file": "kk/kk-swing.m4a",
-      "start": 0,
-      "gain": -2.7
+    "museum-bugs": {
+      "file": "places/museum-bugs.m4a",
+      "start": 53.677,
+      "end": 69.677392,
+      "gain": 6,
+      "v": "3a5c3649"
     },
-    {
-      "id": "kk-bossa",
-      "ja": "けけボッサ",
-      "en": "K.K. Bossa",
-      "file": "kk/kk-bossa.m4a",
-      "start": 0,
-      "gain": -3.5
+    "museum-fossils": {
+      "file": "places/museum-fossils.m4a",
+      "start": 60.677,
+      "end": 69.677392,
+      "gain": 4.1,
+      "v": "39176e42"
     },
-    {
-      "id": "kk-salsa",
-      "ja": "けけサルサ",
-      "en": "K.K. Salsa",
-      "file": "kk/kk-salsa.m4a",
-      "start": 0,
-      "gain": -3
-    },
-    {
-      "id": "kk-reggae",
-      "ja": "けけレゲエ",
-      "en": "K.K. Reggae",
-      "file": "kk/kk-reggae.m4a",
-      "start": 0,
-      "gain": -3
-    },
-    {
-      "id": "kk-rock",
-      "ja": "けけロック",
-      "en": "K.K. Rock",
-      "file": "kk/kk-rock.m4a",
-      "start": 0,
-      "gain": -3.4
-    },
-    {
-      "id": "kk-rockin",
-      "ja": "けけのロケンロール",
-      "en": "Rockin' K.K.",
-      "file": "kk/kk-rockin.m4a",
-      "start": 0,
-      "gain": -4.1
+    "museum-art": {
+      "file": "places/museum-art.m4a",
+      "start": 39.452,
+      "end": 46.451655,
+      "gain": 6,
+      "v": "cb9ea18a"
     }
-  ]
+  }
 }

@@ -1,6 +1,8 @@
 // Sound in the built app (docs/design.md "Engine lifecycle", "Taps"), in Chrome with an instrumented
 // media element and AudioContext.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures.ts';
+import { quiet, tapBox, tapOn, villager } from './island.ts';
+import { fromMenu } from './hud.ts';
 
 type Play = { music: boolean; gesture: boolean; ok: boolean };
 type Probe = { plays: Play[]; decks: HTMLMediaElement[]; contexts: number; music: Set<string> };
@@ -69,41 +71,56 @@ const probe = (page: Page) => page.evaluate(() => {
 /** Open sea, under the horizon: plain scenery, no control under the finger. */
 const sea = (page: Page) =>
   page.locator('.if-scene .stage').evaluate((st) => {
-    const cs = getComputedStyle(st);
     const r = st.getBoundingClientRect();
-    return { x: r.left + r.width * 0.7, y: r.top + parseFloat(cs.getPropertyValue('--if-hy')) - parseFloat(cs.getPropertyValue('--if-st')) + 14 };
+    return { x: r.left + r.width * 0.7, y: r.top + Number(st.closest<HTMLElement>('.if-scene')!.dataset.horizon) + 14 };
   });
 
 test.describe('the first tap starts the music', () => {
-  for (const [wait, perSrc] of [[1800, false], [0, false], [1800, true]] as const) {
-    test(`a tap on plain scenery, no click (iOS), ${wait ? 'hour prefetched' : 'straight after launch'}${perSrc ? ', strict per-source policy' : ''}`, async ({ page }) => {
+  for (const [prefetched, perSrc] of [[true, false], [false, false], [true, true]] as const) {
+    test(`a tap on plain scenery, no click (iOS), ${prefetched ? 'hour prefetched' : 'straight after launch'}${perSrc ? ', strict per-source policy' : ''}`, async ({ page }) => {
       await instrument(page, { sound: { music: true, sfx: false, volume: 0.8 }, noClick: true, perSrc });
       await page.goto('?demo&date=2026-11-04T12:00');
       await expect(page.locator('.if-scene .stage')).toBeVisible();
-      await page.waitForTimeout(wait);
+      // prefetched: the hour's file in (the engine's blob of it), not a time (1.8 s was short of it on the macOS runner)
+      if (prefetched) await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.music.size), { message: 'the hour prefetched' }).toBeGreaterThan(0);
       expect((await probe(page)).contexts).toBe(0); // nothing before the tap
       const { x, y } = await sea(page);
       await page.touchscreen.tap(x, y);
-      await expect.poll(async () => (await probe(page)).playing, { timeout: wait ? 1000 : 4000 }).toBe(1);
+      // (a wait on state, not the proof: the gesture checks below say the hour started inside the tap, never refused.
+      // A 1 s cap for the prefetched ones went red 5 times on CI's loaded runners, 2026-11-08, the 4 s one never)
+      await expect.poll(async () => (await probe(page)).playing, { timeout: 4000 }).toBe(1);
       const p = await probe(page);
       if (process.env.DEBUG_SOUND) console.log(JSON.stringify(p.plays));
       expect(p.contexts).toBe(1);
       expect(p.plays.filter((x) => x.music).every((x) => x.ok)).toBe(true); // never refused
       // prefetched: the hour itself started inside the tap
-      if (wait) expect(p.plays.some((x) => x.music && x.gesture && x.ok)).toBe(true);
+      if (prefetched) expect(p.plays.some((x) => x.music && x.gesture && x.ok)).toBe(true);
     });
   }
 });
 
 test('strict per-source policy, tapped before the file is in: a refused start is retried by the next plain tap', async ({ page }) => {
   await instrument(page, { sound: { music: true, sfx: false, volume: 0.8 }, noClick: true, perSrc: true });
+  // the music files held till the first tap is done (the launch's prefetch too): the hour comes in after it, every run
+  let tapped!: () => void;
+  const held = new Promise<void>((ok) => (tapped = ok));
+  await page.route('**/audio/music/**', async (r) => (await held, r.continue()));
   await page.goto('?demo&date=2026-11-04T12:00');
   await expect(page.locator('.if-scene .stage')).toBeVisible();
   const { x, y } = await sea(page);
   await page.touchscreen.tap(x, y);
-  await page.waitForTimeout(1500);
-  if ((await probe(page)).playing === 0) await page.touchscreen.tap(x, y);
-  await expect.poll(async () => (await probe(page)).playing, { timeout: 1000 }).toBe(1);
+  tapped();
+  // the hour's start, once its file is in, refused (outside the tap): the next tap's to retry
+  await expect.poll(async () => (await probe(page)).plays.some((p) => p.music && !p.ok), { message: 'the hour\'s start refused' }).toBe(true);
+  expect((await probe(page)).playing).toBe(0);
+  await page.touchscreen.tap(x, y);
+  // (a wait on state, not the proof: the proof is that the start came inside that tap. A 1 s cap here went red under
+  // CI's load, 2 in 48 h, as the first-tap tests' did, 2026-11-08)
+  await expect.poll(async () => (await probe(page)).playing).toBe(1);
+  const music = (await probe(page)).plays.filter((p) => p.music);
+  const first = music.findIndex((p) => p.ok);
+  expect(music.slice(0, first).every((p) => !p.ok && !p.gesture)).toBe(true);
+  expect(music[first]).toEqual({ music: true, gesture: true, ok: true });
 });
 
 test('sound off: no AudioContext, no media element, however much is tapped', async ({ page }) => {
@@ -112,9 +129,9 @@ test('sound off: no AudioContext, no media element, however much is tapped', asy
   await expect(page.locator('.if-scene .stage')).toBeVisible();
   const { x, y } = await sea(page);
   await page.touchscreen.tap(x, y);
-  await page.getByRole('button', { name: /^きょう [\d,]+\sベル$/ }).click();
-  await page.locator('.tab[data-tab=settings]').click();
-  await page.locator('[data-push=help]').click();
+  await fromMenu(page, 'settings', 'tap');
+  await page.locator('[data-push=look]').click();
+  await page.locator('[data-look-tab=villager]').click();
   await page.locator('.titlebar .back').click();
   await page.locator('.titlebar .close').click();
   await page.waitForTimeout(500);
@@ -140,13 +157,14 @@ test('the tap walk: each tap plays its one cue', async ({ page }) => {
   await page.goto('?demo&date=2026-11-04T12:00');
   const dlg = page.locator('dialog[open]');
   const log: [string, string, string][] = [];
-  const take = () => page.evaluate(() => (window as unknown as { __cues: string[] }).__cues.splice(0));
+  // (a walker's footsteps are the island's own, whenever they fall: never a tap's)
+  const take = () => page.evaluate(() => (window as unknown as { __cues: string[] }).__cues.splice(0).filter((c) => !c.startsWith('footstep-')));
   async function step(screen: string, name: string, act: () => Promise<unknown>, want?: string[]) {
     await take();
     await act();
     // wait for the tap's own cue (no fixed sleep); a tap that should be silent gets a short settle
     if (want?.length) {
-      await expect.poll(() => page.evaluate((n) => (window as unknown as { __cues: string[] }).__cues.slice(0, n), want.length), { timeout: 3000 }).toEqual(want);
+      await expect.poll(() => page.evaluate((n) => (window as unknown as { __cues: string[] }).__cues.filter((c) => !c.startsWith('footstep-')).slice(0, n), want.length), { timeout: 3000 }).toEqual(want);
     } else await page.waitForTimeout(260);
     // and for a sheet that is sliding in or out to settle, so the next tap lands where its button ends up
     await page.waitForFunction(() => document.getAnimations().every((a) => {
@@ -164,79 +182,111 @@ test('the tap walk: each tap plays its one cue', async ({ page }) => {
   const btn = (name: string | RegExp, scope = page.locator('body')) => scope.getByRole('button', { name, exact: typeof name === 'string' });
 
   // 島
-  await expect(btn(/^きょう [\d,]+\sベル$/)).toBeVisible();
-  await page.waitForTimeout(1500); // the opening beats
-  await step('島', 'tree canopy', () => page.locator('button.canopy').first().tap(), ['tree-shake']);
+  await expect(page.locator('[data-hud-menu]')).toBeVisible();
+  await quiet(page); // the opening beats are over
+  await step('島', 'tree canopy', () => tapOn(page, 'goal', 'A'), ['tree-shake']);
   await expect(page.locator('.detail')).toHaveCount(1);
-  await step('島', 'the tree popup (closes)', () => page.locator('.detail .plate').tap(), ['tick']);
-  await step('島', 'partner villager', () => page.locator('.if-scene button.vil').nth(1).tap());
-  await expect(dlg).toHaveCount(1);
-  await step('なかま', '✕', () => dlg.locator('.navbar .close').tap(), ['back']);
-  await expect(dlg).toHaveCount(0);
-  await page.waitForTimeout(400);
-  await page.locator('.if-scene button.vil').nth(1).tap();
-  await expect(dlg).toHaveCount(1);
-  await page.waitForTimeout(300);
-  await step('なかま', 'Esc', () => page.keyboard.press('Escape'), ['back']);
-  await page.waitForTimeout(400);
-  await page.locator('.if-scene button.vil').nth(1).tap();
-  await expect(dlg).toHaveCount(1);
-  await step('なかま', 'ハイタッチ', () => btn(/ハイタッチ/, dlg).tap());
+  await step('島', 'the tree popup (a tap in it: it stays)', () => page.locator('.detail .plate').tap(), ['tick']);
+  await expect(page.locator('.detail')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.detail')).toHaveCount(0);
+  await page.waitForTimeout(800); // the camera back from making room for the popup
+  // まえ again (a locator's tap may scroll the island's sticky stage), and the partner home from any outing
+  await page.evaluate(() => (window as unknown as { __world: { go(z: number): void } }).__world.go(0));
+  await expect.poll(async () => !!(await villager(page, 'partner')) && !(await villager(page, 'partner'))!.inside, { timeout: 15_000 }).toBe(true);
+  await step('島', 'partner villager (→ the high-five)', () => tapBox(page, 'villager', 'partner', { clear: null }), ['villager-tap']);
+  await expect(dlg).toHaveCount(0); // no card
+  // in place: the hop's joyful sound comes with the tap (the step's log has it after the tap's own cue)
+  expect(log.at(-1)?.[2]).toContain('emote-joy');
   await page.waitForTimeout(2000);
 
-  // the island panel (tap the ribbon)
-  await step('島', 'ribbon (→ the panel)', () => btn(/^きょう [\d,]+\sベル$/).tap(), ['phone-open']);
-  await step('パネル', 'きろく tab', () => dlg.locator('.tab[data-tab=kiroku]').tap(), ['tick']);
-  await step('きろく', 'day', () => dlg.locator('button.dbtn').first().tap(), ['page']);
-  await step('きろく', 'back (‹) to the panel', () => dlg.locator('.titlebar .back').tap(), ['back']);
-  await step('きろく', '✎ Move goal', () => btn(/ムーブ（1日） ✎$/, dlg).tap(), ['page']);
-  await step('きろく', 'Move goal field', () => dlg.getByRole('textbox').tap(), []);
-  await step('きろく', 'やめる (Move goal)', () => btn('やめる', dlg).tap(), ['back']);
-  await step('パネル', 'けんこう tab', () => dlg.locator('.tab[data-tab=health]').tap(), ['tick']);
-  await step('けんこう', '1年', () => dlg.locator('[data-period=year]').tap(), ['tick']);
-  await step('けんこう', '1年 again', () => dlg.locator('[data-period=year]').tap(), []);
-  await step('けんこう', '1か月', () => dlg.locator('[data-period=month]').tap(), ['tick']);
-  await step('けんこう', 'うめ', () => dlg.locator('[data-who=B]').tap(), ['tick']);
-  await step('けんこう', 'うめ again', () => dlg.locator('[data-who=B]').tap(), []);
-  await step('けんこう', '‹', () => dlg.locator('[data-nav=back]').tap(), ['tick']);
-  await step('けんこう', 'きょう', () => dlg.locator('[data-nav=today]').tap(), ['tick']);
-  await step('けんこう', 'きょう again (aria-disabled)', () => dlg.locator('[data-nav=today]').tap({ force: true }), ['boop']);
-  await step('けんこう', '› at today (aria-disabled)', () => dlg.locator('[data-nav=on]').tap({ force: true }), ['boop']);
-  await step('けんこう', 'back to ウェイ', () => dlg.locator('[data-who=A]').tap(), ['tick']);
-  await step('パネル', 'せってい tab', () => dlg.locator('.tab[data-tab=settings]').tap(), ['tick']);
-  await step('パネル', 'せってい tab again', () => dlg.locator('.tab[data-tab=settings]').tap(), []);
-  await step('むらびと', 'かえる', () => dlg.locator('[data-push=villager]').tap(), ['page']);
-  await step('むらびと', 'search field', () => dlg.getByRole('searchbox').tap(), []);
-  await step('むらびと', 'pick a villager', () => dlg.locator('.rv[aria-checked="false"]').first().tap(), ['tick']);
-  await step('むらびと', 'back (‹)', () => dlg.locator('.titlebar .back').tap(), ['back']);
-  await step('サウンド', '音量 slider (change)', () => dlg.locator('input[type=range]').fill('6'), ['tick']);
-  await step('ことば', '日本語 (already chosen)', () => dlg.getByRole('radio', { name: '日本語' }).tap(), []);
-  await step('つうしん', 'いま つうしん', () => dlg.locator('.prows .btn').tap(), ['sync']);
-  await step('つうしん', 'いま つうしん while syncing (aria-disabled)', () => dlg.locator('.prows .btn[aria-disabled="true"]').tap({ force: true, timeout: 300 }).catch(() => {}));
-  await step('あそびかた', 'くわしく', () => dlg.locator('[data-push=help]').tap(), ['page']);
-  await step('あそびかた', 'back (‹)', () => dlg.locator('.titlebar .back').tap(), ['back']);
-  await step('パネル', 'けんこう tab (back)', () => dlg.locator('.tab[data-tab=health]').tap(), ['tick']);
-  await step('パネル', 'close (×)', () => dlg.locator('.titlebar .close').tap(), ['phone-close']);
-  await expect(dlg).toHaveCount(0);
-  await page.waitForTimeout(400);
-
-  // ごほうび
-  await step('島', 'jar', () => page.locator('.hud-jar').tap(), ['jar-tap']);
-  await expect(page.locator('.jar-screen')).toBeVisible();
-  await page.waitForTimeout(600);
-  const shop = page.locator('.shop');
+  // the island panel, ごほうび (the HUD menu's ベル row: the villagers glance up at it)
+  const leaf = page.locator('[data-hud-menu]');
+  await step('島', 'menu (unfold)', () => leaf.tap(), ['toggle-on']);
+  await step('島', 'ベル (→ the panel)', () => page.locator('[data-hud-bells]').tap(), ['jar-tap', 'panel-open']);
+  await step('ごほうび', 'ⓘ (a reward\'s examples)', () => dlg.locator('[data-info=snack]').tap(), ['tick']);
+  await step('ごほうび', 'ⓘ again (folds them)', () => dlg.locator('[data-info=snack]').tap(), ['tick']);
+  await step('ごほうび', 'a ledger day', () => dlg.locator('button.dbtn').first().tap(), ['page']);
+  await step('ごほうび', 'back (‹) to the wallet', () => dlg.locator('.titlebar .back').tap(), ['back']);
+  await step('ごほうび', 'かいもの きろく (unfold)', () => dlg.locator('[data-hist-toggle]').tap(), ['toggle-on']);
+  await step('ごほうび', 'かいもの きろく (fold)', () => dlg.locator('[data-hist-toggle]').tap(), ['toggle-off']);
+  await dlg.locator('.panel-body').evaluate((el) => el.scrollTo({ top: 0 }));
+  const shop = dlg.locator('.shop');
   const cant = shop.locator('button.item[aria-disabled="true"]');
   if (await cant.count()) await step('ごほうび', 'a reward it can\'t afford', () => cant.first().tap({ force: true }), ['boop']);
   await step('ごほうび', 'a reward', () => shop.locator('button.item:not([aria-disabled="true"])').first().tap(), ['open']);
   await step('ごほうび', '買う！', () => btn('買う！', dlg).tap(), ['buy']);
-  const undo = btn('とりけす');
+  const undo = btn('取り消す');
   await step('ごほうび', 'とりけす', () => undo.tap(), ['undo']);
   await page.waitForTimeout(400);
   await step('ごほうび', 'a reward, then やめる', () => shop.locator('button.item:not([aria-disabled="true"])').first().tap(), ['open']);
-  await step('ごほうび', 'やめる (buy confirm)', () => btn('やめる', dlg).tap(), ['back']);
+  await step('ごほうび', 'やめる (buy confirm)', () => btn('キャンセル', dlg).tap(), ['back']);
+  await expect(dlg).toHaveCount(1); // the panel stays
+
+  await step('パネル', 'close (×)', () => dlg.locator('.titlebar .close').tap(), ['panel-close']);
   await expect(dlg).toHaveCount(0);
   await page.waitForTimeout(400);
-  await step('ごほうび', '◀ 島へ', () => page.locator('a.back').tap(), ['back']);
+
+  // the HUD menu (NH's leaf): せってい drops out of it, ずかん from its last row; each pill: the villagers glance up, then its sheet
+  await step('島', 'menu (unfold)', () => leaf.tap(), ['toggle-on']);
+  await step('島', 'menu (fold)', () => leaf.tap(), ['toggle-off']);
+  await step('島', 'menu (unfold) again', () => leaf.tap(), ['toggle-on']);
+  await step('島', 'せってい (→ the sheet) for ずかん', () => page.locator('[data-hud-settings]').tap(), ['jar-tap', 'panel-open']);
+  await dlg.locator('[data-settings-zukan]').scrollIntoViewIfNeeded();
+  await step('せってい', 'ずかん (→ its sheet)', () => dlg.locator('[data-settings-zukan]').tap(), ['tick', 'panel-close', 'panel-open']);
+  await step('ずかん', 'a kind', () => dlg.locator('[data-zukan="shell"]').tap(), ['page']);
+  await step('ずかん', 'back (‹)', () => dlg.locator('.titlebar .back').tap(), ['back']);
+  await step('ずかん', 'close (×)', () => dlg.locator('.titlebar .close').tap(), ['panel-close']);
+  await expect(dlg).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await step('島', 'menu (unfold)', () => leaf.tap(), ['toggle-on']);
+  await step('島', 'せってい (→ the sheet)', () => page.locator('[data-hud-settings]').tap(), ['jar-tap', 'panel-open']);
+  await step('すがた', 'かえる', () => dlg.locator('[data-push=look]').tap(), ['page']);
+  await step('すがた', 'a category', () => dlg.locator('[data-look-sub=bottoms]').tap(), ['tick']);
+  await step('すがた', 'むらびと tab', () => dlg.locator('[data-look-tab=villager]').tap(), ['tick']);
+  await step('すがた', 'the tab already shown', () => dlg.locator('[data-look-tab=villager]').tap(), []);
+  await step('むらびと', 'search field', () => dlg.getByRole('searchbox').tap(), []);
+  await step('むらびと', 'pick a villager', () => dlg.locator('.rv[aria-checked="false"]').first().tap(), ['tick']);
+  await step('すがた', 'もどす', () => dlg.locator('[data-look-revert]').tap(), ['back']);
+  await step('すがた', 'back (‹)', () => dlg.locator('.titlebar .back').tap(), ['back']);
+  await step('サウンド', '音量 slider (change)', () => dlg.locator('input[type=range]').fill('6'), ['tick']);
+  await step('せってい', 'close (×)', () => dlg.locator('.titlebar .close').tap(), ['panel-close']);
+  await expect(dlg).toHaveCount(0);
+  await page.waitForTimeout(400);
+
+  // the ベル row again: the panel at the wallet's top again (not where it closed)
+  await step('島', 'menu (unfold) for ベル', () => leaf.tap(), ['toggle-on']);
+  await step('島', 'ベル again (→ ごほうび)', () => page.locator('[data-hud-bells]').tap(), ['jar-tap', 'panel-open']);
+  await expect(dlg.locator('[data-wallet]')).toBeVisible();
+  await step('パネル', 'close (×)', () => dlg.locator('.titlebar .close').tap(), ['panel-close']);
+  await expect(dlg).toHaveCount(0);
+  await page.waitForTimeout(400);
+
+  // けんこう (the HUD's dumbbell): the villagers glance up at it, then the popup
+  await step('島', 'dumbbell (→ けんこう)', () => page.locator('.hud-health').tap(), ['jar-tap', 'panel-open']);
+  const period = dlg.locator('select[data-pick=period]'), who = dlg.locator('select[data-pick=who]');
+  await step('けんこう', '1年', () => period.selectOption('year'), ['tick']);
+  await step('けんこう', '1年 again', () => period.selectOption('year'), []);
+  await step('けんこう', '1か月', () => period.selectOption('month'), ['tick']);
+  await step('けんこう', 'からだ', () => dlg.locator('[data-group=body]').tap(), ['tick']);
+  await step('けんこう', 'からだ again', () => dlg.locator('[data-group=body]').tap(), []);
+  await step('けんこう', 'かつどう', () => dlg.locator('[data-group=activity]').tap(), ['tick']);
+  await step('けんこう', 'うめ', () => who.selectOption('B'), ['tick']);
+  await step('けんこう', 'うめ again', () => who.selectOption('B'), []);
+  await step('けんこう', '‹', () => dlg.locator('[data-nav=back]').tap(), ['tick']);
+  await step('けんこう', 'きょう', () => dlg.locator('[data-nav=today]').tap(), ['tick']);
+  await step('けんこう', 'きょう again (aria-disabled)', () => dlg.locator('[data-nav=today]').tap({ force: true }), ['boop']);
+  await step('けんこう', '› at today (aria-disabled)', () => dlg.locator('[data-nav=on]').tap({ force: true }), ['boop']);
+  await step('けんこう', 'back to ウェイ', () => who.selectOption('A'), ['tick']);
+  // a goal, at its card's upper right
+  await step('けんこう', 'the Move goal', () => dlg.locator('button[data-goal=move-goal]').tap(), ['page']);
+  await step('けんこう', 'Move goal field', () => dlg.getByRole('textbox').tap(), []);
+  await step('けんこう', '＋ (Move goal)', () => dlg.locator('[data-goal-step="1"]').tap(), ['tick']);
+  await step('けんこう', 'やめる (Move goal)', () => btn('キャンセル', dlg).tap(), ['back']);
+  await step('けんこう', 'the steps goal', () => dlg.locator('button[data-goal=steps-goal]').tap(), ['page']);
+  await step('けんこう', 'the steps goal again (closes it)', () => dlg.locator('button[data-goal=steps-goal]').tap(), ['back']);
+  await step('けんこう', 'close (×)', () => dlg.locator('.titlebar .close').tap(), ['panel-close']);
+  await expect(dlg).toHaveCount(0);
   await expect(page.locator('.if-scene')).toBeVisible();
 
   if (process.env.WALK_LOG) {

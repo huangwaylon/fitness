@@ -12,7 +12,10 @@ class FakeParam {
   setValueAtTime(v: number) {
     this.value = v;
   }
-  linearRampToValueAtTime(v: number) {
+  /** The ramps scheduled (value, time): the fake jumps to each at once. */
+  ramps: [number, number][] = [];
+  linearRampToValueAtTime(v: number, t: number) {
+    this.ramps.push([v, t]);
     this.value = v;
   }
   setTargetAtTime(v: number) {
@@ -27,8 +30,10 @@ class FakeNode {
   Q = new FakeParam();
   type = '';
   connected = 0;
+  to: unknown[] = [];
   connect<T>(n: T): T {
     this.connected++;
+    this.to.push(n);
     return n;
   }
   disconnect() {
@@ -42,7 +47,12 @@ class FakeSource extends FakeNode {
   playbackRate = new FakeParam();
   onended: (() => void) | null = null;
   stopped: number | 'now' | null = null;
-  start() {}
+  at: number | null = null;
+  offset = 0;
+  start(at = 0, offset = 0) {
+    this.at = at;
+    this.offset = offset;
+  }
   stop(at?: number) {
     this.stopped = at ?? 'now';
   }
@@ -60,8 +70,11 @@ class FakeContext {
   constructor() {
     FakeContext.last = this;
   }
+  gains: FakeNode[] = [];
   createGain() {
-    return new FakeNode();
+    const g = new FakeNode();
+    this.gains.push(g);
+    return g;
   }
   createBiquadFilter() {
     return new FakeNode();
@@ -92,6 +105,10 @@ class FakeContext {
     this.suspends++;
     this.state = 'suspended';
   }
+  /** A statechange the fake didn't fire itself (a lock's suspend). */
+  dispatch() {
+    this.#listeners.forEach((f) => f());
+  }
 }
 
 class FakeAudio {
@@ -109,6 +126,12 @@ class FakeAudio {
     FakeAudio.all.push(this);
   }
   setAttribute() {}
+  getAttribute(n: string) {
+    return n === 'src' ? this.src || null : null;
+  }
+  removeAttribute(n: string) {
+    if (n === 'src') this.src = '';
+  }
   addEventListener(type: string, f: () => void, o?: { once?: boolean; signal?: AbortSignal }) {
     const set = this.listeners.get(type) ?? new Set();
     this.listeners.set(type, set);
@@ -156,11 +179,12 @@ afterEach(() => {
 const OPENING: MusicTrack = { file: 'music/opening.m4a', start: 0 };
 const HOUR: MusicTrack = { file: 'music/hour-10.m4a', start: 0 };
 
-/** An engine unlocked by a tap with ミュージック on (the context and the two decks). */
-async function unlocked() {
+/** An engine unlocked by a tap with ミュージック on (the context and the two decks), 効果音 on unless `sfx: false`. */
+async function unlocked(o: { sfx?: boolean } = {}) {
   const { Engine } = await import('./engine.ts');
   const e = new Engine();
   e.unlock(true);
+  e.setLevels({ music: true, sfx: o.sfx ?? true, volume: 1 });
   await vi.advanceTimersByTimeAsync(0);
   for (const a of FakeAudio.all) a.readyState = 1; // the files' metadata is known at once
   return { e, ctx: FakeContext.last, decks: FakeAudio.all };
@@ -201,10 +225,123 @@ describe('decks', () => {
     const done = e.setTrack('10', HOUR);
     await vi.advanceTimersByTimeAsync(0);
     const deck = decks.find((d) => d.count('loadedmetadata') > 0)!;
-    expect(deck.count('error')).toBe(1);
+    expect(deck.count('error')).toBe(2); // the wait's, and the deck's own (onfailed)
     deck.fire('loadedmetadata');
     await done;
-    expect([deck.count('loadedmetadata'), deck.count('error')]).toEqual([0, 0]);
+    expect([deck.count('loadedmetadata'), deck.count('error')]).toEqual([0, 1]);
+  });
+});
+
+describe('a track that can’t play (onfailed)', () => {
+  it('a one-shot whose file can’t be fetched reports it (a cut-in would otherwise never end)', async () => {
+    const { e } = await unlocked();
+    const failed: string[] = [];
+    e.onfailed = (k) => failed.push(k);
+    vi.mocked(fetch).mockImplementationOnce(async () => ({ ok: false }) as Response);
+    await e.setTrack('kk/live/kk-march', { file: 'kk/kk-march.m4a', start: 0 }, false, 'cut');
+    expect(failed).toEqual(['kk/live/kk-march']);
+  });
+  it('an undecodable file reports it from its deck, and stops there', async () => {
+    const { e, decks } = await unlocked();
+    for (const a of decks) a.readyState = 0;
+    const failed: string[] = [];
+    e.onfailed = (k) => failed.push(k);
+    const done = e.setTrack('opening', OPENING, false);
+    await vi.advanceTimersByTimeAsync(0);
+    const deck = decks.find((d) => d.count('loadedmetadata') > 0)!;
+    deck.fire('error');
+    await done;
+    expect(failed).toEqual(['opening']);
+    // a deck that isn't the one meant to sound (a faded-out one, its blob let go) says nothing
+    decks.find((d) => d !== deck)!.fire('error');
+    expect(failed).toEqual(['opening']);
+  });
+  it('a slow fetch never lets the idle timer put the context to sleep under the track it waits for', async () => {
+    const { e, ctx } = await unlocked();
+    let arrive!: () => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((ok) => (arrive = () => ok({ ok: true, blob: async () => new Blob(['x']) } as Response))));
+    const done = e.setTrack('event/bee-chase', HOUR, true, 'cut');
+    await vi.advanceTimersByTimeAsync(IDLE_SUSPEND_MS * 2);
+    expect(ctx.suspends).toBe(0);
+    arrive();
+    await done;
+    await settle();
+    expect([ctx.state, e.track]).toEqual(['running', 'event/bee-chase']);
+  });
+});
+
+describe('release (ミュージック off)', () => {
+  it('after the fade the files and their URLs go and the decks let go of their media; a track started meanwhile keeps them', async () => {
+    const { e, decks } = await unlocked();
+    void e.setTrack('10', HOUR);
+    await settle();
+    e.stopMusic();
+    e.release();
+    void e.setTrack('10', HOUR); // back on at once
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    e.stopMusic();
+    e.release();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(URL.revokeObjectURL).toHaveBeenCalled();
+    expect(decks.every((d) => !d.src)).toBe(true);
+  });
+});
+
+describe('files fetched ahead (prefetch)', () => {
+  it('keeps the last two fetched ahead only, never the track’s or a pin’s; dropAhead lets them go, not the track picked', async () => {
+    const { e } = await unlocked();
+    void e.setTrack('10', HOUR);
+    await settle();
+    e.pin(['music/pinned.m4a']);
+    await settle();
+    const urlOf = new Map<string, string>();
+    vi.mocked(URL.createObjectURL).mockClear();
+    const songs = ['a', 'b', 'c', 'd', 'e'].map((s) => `kk/${s}.m4a`);
+    for (const s of songs) {
+      e.prefetch(s);
+      await settle();
+      urlOf.set(s, vi.mocked(URL.createObjectURL).mock.results.at(-1)!.value as string);
+    }
+    // the track's and the pin's, asked for ahead: theirs already, nothing fetched
+    e.prefetch(HOUR.file);
+    e.prefetch('music/pinned.m4a');
+    await settle();
+    const revoked = () => vi.mocked(URL.revokeObjectURL).mock.calls.map(([u]) => u);
+    expect(revoked()).toEqual(['a', 'b', 'c'].map((s) => urlOf.get(`kk/${s}.m4a`)));
+    // one asked for again is the newest: the older of the other goes on the next
+    e.prefetch('kk/d.m4a');
+    e.prefetch('kk/f.m4a');
+    await settle();
+    urlOf.set('kk/f.m4a', vi.mocked(URL.createObjectURL).mock.results.at(-1)!.value as string);
+    expect(revoked()).toContain(urlOf.get('kk/e.m4a'));
+    expect(revoked()).not.toContain(urlOf.get('kk/d.m4a'));
+    // a song picked (the track's now) stays as the list closes; the other goes
+    void e.setTrack('kk/d', { file: 'kk/d.m4a', start: 0 }, false, 'cut');
+    e.dropAhead();
+    await settle();
+    expect(revoked()).toContain(urlOf.get('kk/f.m4a'));
+    expect(revoked()).not.toContain(urlOf.get('kk/d.m4a'));
+    expect(e.track).toBe('kk/d');
+  });
+});
+
+describe('a refused start', () => {
+  it('a play() refused while the track still starts (its file loading) is the next tap\'s to retry, inside it', async () => {
+    const { e, decks } = await unlocked();
+    // (outside a tap the browser refuses: paused it stays)
+    const refuse = (d: FakeAudio) => (d.play = () => Promise.reject(new DOMException('not allowed', 'NotAllowedError')));
+    decks.forEach((d) => ((d.readyState = 0), refuse(d)));
+    void e.setTrack('10', HOUR);
+    await vi.advanceTimersByTimeAsync(0);
+    const deck = decks.find((d) => d.src === vi.mocked(URL.createObjectURL).mock.results.at(-1)!.value)!;
+    expect(deck.paused).toBe(true);
+    // the next tap, its metadata not in yet: the unlock plays it inside the tap
+    expect(e.needsUnlock(true)).toBe(true);
+    const play = vi.fn(() => ((deck.paused = false), Promise.resolve()));
+    deck.play = play;
+    e.unlock(true);
+    expect(play).toHaveBeenCalled();
   });
 });
 
@@ -226,7 +363,7 @@ describe('the idle suspend', () => {
 describe('an outside ⏸ holds until a tap', () => {
   it('a cue that wakes the sleeping context, or coming back to the app, doesn’t bring the music back; a tap or ▶ does', async () => {
     const { e, ctx, decks } = await unlocked();
-    e.onrunning = () => void e.setTrack('10', HOUR); // as sound.svelte.ts does (syncMusic)
+    e.onrunning = () => void e.setTrack('10', HOUR); // as player.svelte.ts does (syncMusic)
     void e.setTrack('10', HOUR);
     await settle();
     const deck = decks.find((d) => !d.paused)!;
@@ -285,5 +422,193 @@ describe('ambience', () => {
     } finally {
       delete ambient.waves;
     }
+  });
+  it('a bed without a file is the procedural one, rendered when idle, looping; a variant is a layer of its own', async () => {
+    await import('./ambientSynth.ts'); // the chunk is here (the engine imports it on first use)
+    const { e, ctx } = await unlocked();
+    const n = ctx.sources.length;
+    const p = e.setAmbient([{ id: 'crickets', gain: 0.35 }]);
+    await vi.advanceTimersByTimeAsync(100);
+    await p;
+    expect(ctx.sources.slice(n).find((s) => s.loop)?.buffer).toBeTruthy();
+    const p2 = e.setAmbient([{ id: 'crickets', gain: 0.35 }, { id: 'birds', gain: 0.3, v: 'autumn' }]);
+    await vi.advanceTimersByTimeAsync(100);
+    await p2;
+    const loops = ctx.sources.slice(n).filter((s) => s.loop);
+    expect(loops).toHaveLength(2);
+    e.pause();
+    expect(loops.every((s) => s.stopped === 'now')).toBe(true);
+  });
+});
+
+describe('a room’s music (places.ts)', () => {
+  it('crossfades in over the hour’s and back out; the hour’s file stays while pinned, the room’s is let go', async () => {
+    const { e, decks } = await unlocked();
+    const ROOM: MusicTrack = { file: 'places/shop.m4a', start: 0 };
+    void e.setTrack('sunny/10', HOUR);
+    await settle();
+    const hourDeck = decks.find((d) => !d.paused)!;
+    const hourSrc = hourDeck.src;
+    e.pin([HOUR.file]); // indoors: the island's track kept (player.svelte.ts syncMusic)
+    void e.setTrack('place/shop', ROOM);
+    await settle();
+    const roomDeck = decks.find((d) => d !== hourDeck)!;
+    expect([e.track, roomDeck.paused]).toEqual(['place/shop', false]);
+    const roomSrc = roomDeck.src;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(hourDeck.paused).toBe(true); // faded out, then paused
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    const fetches = vi.mocked(fetch).mock.calls.length;
+    e.pin([]);
+    void e.setTrack('sunny/10', HOUR); // out of the door
+    await settle();
+    expect(vi.mocked(fetch).mock.calls.length).toBe(fetches); // from memory: no wait on the network
+    expect([e.track, hourDeck.src, hourDeck.paused]).toEqual(['sunny/10', hourSrc, false]);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(roomSrc);
+  });
+});
+
+describe('a shared stage’s song (`from`: docs/sound-sync.md)', () => {
+  const SONG: MusicTrack = { file: 'kk/kk-march.m4a', start: 0 };
+  it('starts where the song is now, the offset taken after a slow fetch', async () => {
+    const { e, decks } = await unlocked();
+    let arrive!: () => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((ok) => (arrive = () => ok({ ok: true, blob: async () => new Blob(['x']) } as Response))));
+    const done = e.setTrack('st/isl/kk-march/1', { ...SONG, from: Date.now() - 30_000 }, false, 'cut');
+    await vi.advanceTimersByTimeAsync(2000); // the fetch takes 2 s
+    arrive();
+    await done;
+    expect(decks.find((d) => !d.paused)!.currentTime).toBeCloseTo(32, 1);
+  });
+
+  it('the same key again puts a drifted deck back (over 0.3 s), and leaves a close one', async () => {
+    const { e, decks } = await unlocked();
+    const tr = { ...SONG, from: Date.now() };
+    void e.setTrack('st/isl/kk-march/1', tr, false, 'cut');
+    await settle();
+    const deck = decks.find((d) => !d.paused)!;
+    deck.currentTime = 0.8; // ~1 s in: close enough
+    void e.setTrack('st/isl/kk-march/1', tr, false, 'cut');
+    expect(deck.currentTime).toBe(0.8);
+    await vi.advanceTimersByTimeAsync(60_000); // a lock: the element held still
+    void e.setTrack('st/isl/kk-march/1', tr, false, 'cut');
+    expect(deck.currentTime).toBeCloseTo(61, 1);
+  });
+
+  it('a song already over when its file is here ends at once (onended), nothing sounding', async () => {
+    const { e, decks } = await unlocked();
+    const ended: string[] = [];
+    e.onended = (k) => ended.push(k);
+    await e.setTrack('st/isl/kk-march/1', { ...SONG, from: Date.now() - 121_000 }, false, 'cut'); // the file: 120 s
+    expect(ended).toEqual(['st/isl/kk-march/1']);
+    expect(e.track).toBeNull();
+    await settle();
+    expect(decks.every((d) => d.paused)).toBe(true);
+  });
+});
+
+describe('lazy effects (ids.ts `lazy`: the radio jingles)', () => {
+  const RADIO = (['1', '2', '3', '4', '5'] as const).map((n) => `radio-morning-${n}` as const);
+  beforeEach(() => {
+    vi.resetModules();
+    vi.doMock('./manifest.ts', async (orig) => {
+      const m = await orig<typeof import('./manifest.ts')>();
+      const sfx = { coin: 'sfx/coin.m4a', fanfare: 'sfx/fanfare.m4a', ...Object.fromEntries(RADIO.map((id) => [id, `sfx/${id}.m4a`])) };
+      return { ...m, audioUrl: (p: string) => `/audio/${p}`, AUDIO: { ...m.AUDIO, sfx } };
+    });
+  });
+  afterEach(() => {
+    vi.doUnmock('./manifest.ts');
+    vi.resetModules();
+  });
+  const fetched = (path: string) => vi.mocked(fetch).mock.calls.filter(([u]) => u === `/audio/${path}`).length;
+
+  it('the unlock decodes the others, not the lazy ones; a first play fetches its file and plays it', async () => {
+    const { e, ctx } = await unlocked();
+    expect(fetched('sfx/coin.m4a')).toBe(1);
+    for (const id of RADIO) expect(fetched(`sfx/${id}.m4a`)).toBe(0);
+    const before = ctx.sources.length;
+    e.play('radio-morning-1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetched('sfx/radio-morning-1.m4a')).toBe(1);
+    const src = ctx.sources.slice(before).find((s) => s.buffer);
+    expect((src?.buffer as AudioBuffer | undefined)?.duration).toBe(1); // the decoded file (the fake's 1 s)
+  });
+
+  it('keeps two decoded at most, the least recently played going first', async () => {
+    const { e } = await unlocked();
+    for (const id of RADIO.slice(0, 3)) {
+      e.play(id);
+      await vi.advanceTimersByTimeAsync(20_000); // past the jingle (one at a time)
+    }
+    e.play('radio-morning-3');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetched('sfx/radio-morning-3.m4a')).toBe(1); // still here
+    e.play('radio-morning-1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetched('sfx/radio-morning-1.m4a')).toBe(2); // let go, fetched again
+  });
+
+  it('with 効果音 off the unlock fetches no effect file; turning it on does', async () => {
+    const { e } = await unlocked({ sfx: false });
+    expect(fetched('sfx/coin.m4a')).toBe(0);
+    e.setLevels({ music: true, sfx: true, volume: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetched('sfx/coin.m4a')).toBe(1);
+  });
+
+  it("a file that can't be had plays the placeholder (the chime's), and isn't asked for again at once", async () => {
+    const { e, ctx } = await unlocked();
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: false }) as Response);
+    await vi.advanceTimersByTimeAsync(1000); // the renderer chunk
+    const before = ctx.sources.length;
+    e.play('radio-morning-2');
+    await vi.advanceTimersByTimeAsync(0);
+    const src = ctx.sources.slice(before).find((s) => s.buffer);
+    expect((src?.buffer as AudioBuffer | undefined)?.duration).toBeGreaterThan(1); // the chime's ~1.7 s placeholder
+    await vi.advanceTimersByTimeAsync(20_000);
+    e.play('radio-morning-2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetched('sfx/radio-morning-2.m4a')).toBe(1);
+  });
+
+  it("a sound with no file of its own plays its `like`'s: the item-get fanfare the fanfare's file, a radio jingle the chime's placeholder", async () => {
+    const { e, ctx } = await unlocked();
+    await vi.advanceTimersByTimeAsync(1000); // the files and the renderer
+    let before = ctx.sources.length;
+    e.play('get-fanfare');
+    expect((ctx.sources.slice(before).find((s) => s.buffer)?.buffer as AudioBuffer | undefined)?.duration).toBe(1); // the fanfare's file
+    ctx.currentTime = 20; // past the fanfare (jingles never overlap)
+    before = ctx.sources.length;
+    const calls = vi.mocked(fetch).mock.calls.length;
+    e.play('radio-noon-6');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(fetch).mock.calls.length).toBe(calls); // nothing to fetch
+    expect((ctx.sources.slice(before).find((s) => s.buffer)?.buffer as AudioBuffer | undefined)?.duration).toBeGreaterThan(1); // the chime's ~1.7 s placeholder
+  });
+
+  it('a file too slow to arrive plays the placeholder at the wait’s end, not nothing (and not the file late)', async () => {
+    const { e, ctx } = await unlocked();
+    await vi.advanceTimersByTimeAsync(1000); // the files and the renderer
+    let arrive!: () => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((ok) => (arrive = () => ok({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) } as Response))));
+    const before = ctx.sources.length;
+    e.play('radio-morning-4');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(ctx.sources.slice(before).filter((s) => s.buffer)).toHaveLength(0); // still waiting
+    await vi.advanceTimersByTimeAsync(600);
+    const placeholder = ctx.sources.slice(before).filter((s) => s.buffer);
+    expect(placeholder).toHaveLength(1);
+    expect((placeholder[0].buffer as AudioBuffer).duration).toBeGreaterThan(1); // the chime's
+    arrive();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.sources.slice(before).filter((s) => s.buffer)).toHaveLength(1);
+  });
+
+  it('nothing is fetched while effects are off (no context, no play)', async () => {
+    const { Engine } = await import('./engine.ts');
+    new Engine().play('radio-morning-3');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetched('sfx/radio-morning-3.m4a')).toBe(0);
   });
 });

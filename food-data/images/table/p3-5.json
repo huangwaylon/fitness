@@ -1,0 +1,3963 @@
+[
+ {
+  "key": "kurume-104",
+  "ja": "ブリの刺身（5切）（醤油付き）",
+  "desc": "Yellowtail sashimi: five thick slices of raw buri with pale pink flesh and a dark red band, fanned on a small plate with shredded daikon, shiso leaf and a tiny dish of soy sauce",
+  "items": [
+   "kurume:104"
+  ],
+  "refs": [],
+  "vet": "carpaccio, assortments, sushi, simmered"
+ },
+ {
+  "key": "kurume-105",
+  "ja": "サーモンの刺身（5切）（醤油付き）",
+  "desc": "Salmon sashimi: five glossy raw slices of bright orange salmon with white fat stripes, fanned on a small plate with shredded daikon, a green shiso leaf and a tiny dish of soy sauce",
+  "items": [
+   "kurume:105"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Sashimi_of_São_Paulo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sashimi_of_S%C3%A3o_Paulo.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Salmon_Sashimi_with_Calamansi.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Salmon_Sashimi_with_Calamansi.JPG",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Salmon_sashimi_slices.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Salmon_sashimi_slices.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 rolled, c4 spoons"
+ },
+ {
+  "key": "kurume-106",
+  "ja": "イカの刺身（醤油付き）",
+  "desc": "Squid sashimi: thin strips of raw squid, translucent milky white and glossy, piled on a small plate with shredded daikon and shiso, a tiny dish of dark soy sauce beside",
+  "items": [
+   "kurume:106"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ika_somen_by_woinary_in_New_Chitose_Airport.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ika_somen_by_woinary_in_New_Chitose_Airport.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Squid_sashimi_(26498395600).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Squid_sashimi_(26498395600).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Ika_somen_by_jetalone_in_Minato,_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ika_somen_by_jetalone_in_Minato,_Tokyo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 with roe, c5 assortment"
+ },
+ {
+  "key": "kurume-107",
+  "ja": "タコの刺身（5切）（醤油付き）",
+  "desc": "Octopus sashimi: five thin slices of boiled octopus tentacle, white inside with a purple-red skin edge and suckers, on a small plate with shredded daikon and a tiny dish of soy sauce",
+  "items": [
+   "kurume:107"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Octopus_ocellatus_(suckers).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Octopus_ocellatus_(suckers).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "others assortments/sets"
+ },
+ {
+  "key": "kurume-108",
+  "ja": "甘えびの刺身（5尾）（醤油付き）",
+  "desc": "five amaebi sashimi on a small plate: peeled raw shrimp bodies, translucent glossy soft pink like jelly, only the small red tail fan left on, lined up on a shiso leaf, a tiny dish of soy sauce",
+  "items": [
+   "kurume:108"
+  ],
+  "refs": [],
+  "vet": "c0 pork slices, c1 crab bowl, c2 unclear"
+ },
+ {
+  "key": "kurume-109",
+  "ja": "たまごの袋煮",
+  "desc": "a small bowl with sweet soy broth holding a plump golden-brown simmered fried tofu pouch, one cut in half to show a whole cooked egg with set white and yellow yolk inside the pouch; the egg is inside the pouch, no separate egg",
+  "items": [
+   "kurume:109"
+  ]
+ },
+ {
+  "key": "kurume-111",
+  "ja": "ゆで卵（塩）",
+  "desc": "Boiled egg: a peeled hard-boiled hen egg, smooth white, one half cut showing a round firm yellow yolk, on a small plate with a pinch of salt",
+  "items": [
+   "kurume:111"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Boiled_Egg_-_Crossection.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Boiled_Egg_-_Crossection.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Boiled_eggs,_increasing_in_boiling_time_from_left_to_right.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Boiled_eggs,_increasing_in_boiling_time_from_left_to_right.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 raw eggs, others other"
+ },
+ {
+  "key": "kurume-112",
+  "ja": "目玉焼き（塩）",
+  "desc": "Fried egg, sunny side up: one egg with a round glossy yellow yolk in the middle of flat white with lightly crisp golden edges, on a small plate, sprinkled with salt",
+  "items": [
+   "kurume:112"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Pan-fried_egg.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pan-fried_egg.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Fried_eggs.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fried_eggs.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "enwiki",
+    "file": "File:Fried_Egg_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fried_Egg_2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c4 with ham, others other"
+ },
+ {
+  "key": "kurume-114",
+  "ja": "厚焼き卵",
+  "desc": "Atsuyaki tamago: a thick rectangular Japanese rolled omelette cut into slices showing fine yellow layers, golden lightly browned outside, on a small plate with grated daikon",
+  "items": [
+   "kurume:114"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Dashimaki_tamago_and_teapot_by_yajico_in_Ebisu,_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dashimaki_tamago_and_teapot_by_yajico_in_Ebisu,_Tokyo.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:鳥焼き居酒屋_(39394233682).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E9%B3%A5%E7%84%BC%E3%81%8D%E5%B1%85%E9%85%92%E5%B1%8B_(39394233682).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-cat",
+    "file": "File:Dashimaki_tamago_by_jetalone_in_Kyobashi,_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dashimaki_tamago_by_jetalone_in_Kyobashi,_Tokyo.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-cat",
+    "file": "File:Dashimaki_tamago_by_june29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dashimaki_tamago_by_june29.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-cat",
+    "file": "File:Dashimaki_tamago_by_rhosoi_in_Koga,_Shiga.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dashimaki_tamago_by_rhosoi_in_Koga,_Shiga.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 pans, c3 kitchen, c4 pot"
+ },
+ {
+  "key": "kurume-115",
+  "ja": "オムレツ",
+  "desc": "Omelette: a smooth oval yellow folded Western omelette, soft and glossy, on a white plate with a stripe of red ketchup on top",
+  "items": [
+   "kurume:115",
+   "toyonaka:120371"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:FoodOmelete.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:FoodOmelete.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:オムレツ.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%82%AA%E3%83%A0%E3%83%AC%E3%83%84.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3/c7 frittata-like, c6 tenshin, others other"
+ },
+ {
+  "key": "kurume-116",
+  "ja": "湯豆腐（3分の1丁）（味付けあり）",
+  "desc": "Yudofu: a large white soft tofu block simmering in clear broth with a strip of kelp in a small earthenware pot, with a small dish of soy dipping sauce, green onion and bonito flakes",
+  "items": [
+   "kurume:116"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Yudōfu_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yud%C5%8Dfu_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "rooms, sets, pots with other contents"
+ },
+ {
+  "key": "kurume-122",
+  "ja": "厚揚げの煮物",
+  "desc": "Simmered atsuage: thick deep-fried tofu cut into triangles, golden brown skin and white inside, soaked in brown soy-dashi broth in a small bowl with green beans",
+  "items": [
+   "kurume:122"
+  ]
+ },
+ {
+  "key": "kurume-123",
+  "ja": "おからの炒め煮",
+  "desc": "Okara iri-ni: crumbly pale beige soy pulp stir-simmered with small bits of carrot, shiitake, green onion and konnyaku, moist and fluffy, mounded in a small bowl",
+  "items": [
+   "kurume:123"
+  ]
+ },
+ {
+  "key": "kurume-124",
+  "ja": "ほうれん草のお浸し",
+  "desc": "Spinach ohitashi: boiled dark green spinach squeezed and cut into neat bundles of stems and leaves, in a small bowl with a little dashi soy and bonito flakes on top",
+  "items": [
+   "kurume:124"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Spinach_Ohitashi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spinach_Ohitashi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 unclear"
+ },
+ {
+  "key": "kurume-125",
+  "ja": "小松菜のお浸し",
+  "desc": "Komatsuna ohitashi: boiled bright green komatsuna cut into short lengths, stems and flat leaves, in a small bowl with a little soy dashi and a pinch of bonito flakes",
+  "items": [
+   "kurume:125"
+  ],
+  "refs": [],
+  "vet": "set meals"
+ },
+ {
+  "key": "kurume-126",
+  "ja": "なすの中華お浸し",
+  "desc": "Chinese-style eggplant ohitashi: soft cooked eggplant strips, purple skin and pale green-gold flesh, soaked in a soy, vinegar and sesame oil sauce with green onion, in a small dish",
+  "items": [
+   "kurume:126"
+  ]
+ },
+ {
+  "key": "kurume-128",
+  "ja": "菜花のからし和え",
+  "desc": "Nanohana karashi-ae: boiled rapeseed shoots with green stems, leaves and small yellow-green flower buds, dressed with a light yellow mustard soy sauce in a small dish",
+  "items": [
+   "kurume:128"
+  ]
+ },
+ {
+  "key": "kurume-129",
+  "ja": "わかめとレタスのポン酢和え",
+  "desc": "Wakame and lettuce ponzu salad: dark green glossy wakame seaweed and torn pale green lettuce dressed with brown citrus ponzu in a small bowl",
+  "items": [
+   "kurume:129"
+  ]
+ },
+ {
+  "key": "kurume-130",
+  "ja": "夏野菜のなめたけ和え",
+  "desc": "Summer vegetables with nametake: cucumber, eggplant and okra pieces tossed with glossy brown soy-simmered thin enoki mushrooms (nametake) in a small bowl",
+  "items": [
+   "kurume:130"
+  ]
+ },
+ {
+  "key": "kurume-131",
+  "ja": "トマトとオクラのごまおかか和え",
+  "desc": "Tomato and okra with sesame and bonito: red tomato wedges and green star-shaped okra slices tossed with ground sesame and pink-brown bonito flakes in a small bowl",
+  "items": [
+   "kurume:131"
+  ]
+ },
+ {
+  "key": "kurume-132",
+  "ja": "豆苗ともやしのごま酢和え",
+  "desc": "Pea shoots and bean sprouts with sesame vinegar: green tobyo shoots and white mung bean sprouts dressed in a pale tan sesame vinegar sauce in a small bowl",
+  "items": [
+   "kurume:132"
+  ]
+ },
+ {
+  "key": "kurume-133",
+  "ja": "小松菜とこんにゃくのごま和え",
+  "desc": "a small bowl of goma-ae: cut lengths of boiled komatsuna with soft flat dark green leaves and thin stalks, mixed with thin grey konnyaku strips speckled with black dots, all evenly coated in a sandy brown ground sesame dressing; leaves visible, not green onions",
+  "items": [
+   "kurume:133"
+  ]
+ },
+ {
+  "key": "kurume-134",
+  "ja": "チンゲン菜のさっぱりネギだれ",
+  "desc": "Bok choy with green onion sauce: boiled pale green bok choy stems and dark leaves topped with chopped green onion in a clear soy vinegar sauce on a small plate",
+  "items": [
+   "kurume:134"
+  ],
+  "refs": [],
+  "vet": "spring roll with red sauce"
+ },
+ {
+  "key": "kurume-135",
+  "ja": "大根と長いもの梅びしお和え",
+  "desc": "Daikon and nagaimo with ume bishio: white daikon and slippery white yam sticks tossed with a pinkish-red pickled plum paste in a small bowl",
+  "items": [
+   "kurume:135"
+  ]
+ },
+ {
+  "key": "kurume-136",
+  "ja": "小松菜の昆布和え",
+  "desc": "Komatsuna with kombu: boiled green komatsuna lengths tossed with thin dark shiny strips of salted kelp in a small bowl",
+  "items": [
+   "kurume:136"
+  ]
+ },
+ {
+  "key": "kurume-137",
+  "ja": "きのこのおろし和え",
+  "desc": "a small bowl of mushrooms with grated daikon: cooked shimeji, enoki and brown shiitake slices mixed into a big wet mound of white grated daikon pulp, a dash of soy",
+  "items": [
+   "kurume:137"
+  ],
+  "refs": [],
+  "vet": "people, sets; c0 unclear"
+ },
+ {
+  "key": "kurume-138",
+  "ja": "にんじんとえのきのナムル",
+  "desc": "Carrot and enoki namul: thin orange carrot strips and thin white enoki mushrooms glossy with sesame oil and sprinkled with white sesame seeds in a small dish",
+  "items": [
+   "kurume:138"
+  ]
+ },
+ {
+  "key": "kurume-140",
+  "ja": "きゅうりとみょうがの甘酢和え",
+  "desc": "Cucumber and myoga sweet vinegar salad: thin green cucumber rounds and pink-tinged sliced myoga ginger buds in clear sweet vinegar in a small dish",
+  "items": [
+   "kurume:140"
+  ]
+ },
+ {
+  "key": "kurume-142",
+  "ja": "レタスサラダ（ドレッシングなし）",
+  "desc": "Lettuce salad, no dressing: torn crisp pale green lettuce leaves with a few cucumber slices and tomato wedges on a small plate",
+  "items": [
+   "kurume:142"
+  ],
+  "refs": [],
+  "vet": "lettuce plants in field, c0 mixed salad with cheese"
+ },
+ {
+  "key": "kurume-143",
+  "ja": "コーンサラダ（ドレッシングなし）",
+  "desc": "Corn salad, no dressing: yellow sweet corn kernels with shredded cabbage, cucumber and carrot bits on a small plate",
+  "items": [
+   "kurume:143"
+  ],
+  "refs": [],
+  "vet": "mache plant (corn salad lookalike), drawings"
+ },
+ {
+  "key": "kurume-144",
+  "ja": "ツナサラダ（ドレッシングなし）",
+  "desc": "Tuna salad, no dressing: flaked pale canned tuna on shredded cabbage, lettuce and cucumber slices on a small plate",
+  "items": [
+   "kurume:144"
+  ],
+  "refs": [
+   {
+    "n": 5,
+    "origin": "commons-cat",
+    "file": "File:Salat_(4228278270).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Salat_(4228278270).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 tuna spread on bread, c6 seared tuna"
+ },
+ {
+  "key": "kurume-147",
+  "ja": "大根サラダ（ドレッシングなし）",
+  "desc": "Daikon salad, no dressing: thin white julienned daikon radish strips with a few green mizuna or shiso shreds and red carrot threads, piled on a small plate",
+  "items": [
+   "kurume:147"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Small_Salad,_at_Ikinari!_Steak_(2019-04-13).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Small_Salad,_at_Ikinari!_Steak_(2019-04-13).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 mostly lettuce, others other"
+ },
+ {
+  "key": "kurume-148",
+  "ja": "春キャベツのサラダ（味付けあり）",
+  "desc": "Spring cabbage salad: soft pale green torn spring cabbage with thin carrot strips, lightly dressed and glossy, in a small bowl",
+  "items": [
+   "kurume:148"
+  ],
+  "refs": [],
+  "vet": "ornamental kale, other dishes"
+ },
+ {
+  "key": "kurume-149",
+  "ja": "ミモザサラダ（マヨネーズ和え）",
+  "desc": "a small bowl of mimosa salad: green lettuce and broccoli covered with a thick sprinkle of finely crumbled hard-boiled egg, fine yellow yolk crumbs and white bits like tiny yellow flowers, dabs of mayonnaise",
+  "items": [
+   "kurume:149"
+  ],
+  "refs": [],
+  "vet": "layered Russian mimosa salad (different dish), flowers"
+ },
+ {
+  "key": "kurume-150",
+  "ja": "かぼちゃのヨーグルトサラダ（マヨネーズ和え）",
+  "desc": "Kabocha yogurt salad: mashed bright orange kabocha squash with green skin bits, creamy with yogurt and mayonnaise, with raisins, mounded in a small bowl",
+  "items": [
+   "kurume:150"
+  ]
+ },
+ {
+  "key": "kurume-151",
+  "ja": "かぼちゃサラダ（マヨネーズ和え）",
+  "desc": "Kabocha salad: mashed orange kabocha squash with flecks of dark green skin, creamy with mayonnaise, with cucumber or onion bits, mounded in a small bowl",
+  "items": [
+   "kurume:151",
+   "toyonaka:118874"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Danhobak_salad_(kabocha_squash_salad)_(cropped).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Danhobak_salad_(kabocha_squash_salad)_(cropped).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Danhobak_salad_(kabocha_squash_salad).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Danhobak_salad_(kabocha_squash_salad).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:かぼちゃのマッシュサラダ---2024-06-07.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%8B%E3%81%BC%E3%81%A1%E3%82%83%E3%81%AE%E3%83%9E%E3%83%83%E3%82%B7%E3%83%A5%E3%82%B5%E3%83%A9%E3%83%80---2024-06-07.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 roasted squash salad, c4 set"
+ },
+ {
+  "key": "kurume-152",
+  "ja": "れんこんのマヨサラダ",
+  "desc": "Lotus root mayo salad: crunchy white lotus root slices showing their round holes, with cucumber and carrot, coated in mayonnaise in a small bowl",
+  "items": [
+   "kurume:152"
+  ]
+ },
+ {
+  "key": "kurume-153",
+  "ja": "白菜ツナサラダ（マヨ醤油和え）",
+  "desc": "Napa cabbage and tuna salad: shredded pale white and green napa cabbage with flaked tuna, dressed in mayonnaise and soy, in a small bowl",
+  "items": [
+   "kurume:153"
+  ]
+ },
+ {
+  "key": "kurume-154",
+  "ja": "大根と水菜のサラダ",
+  "desc": "Daikon and mizuna salad: thin white daikon strips and feathery green mizuna leaves in clear sanbaizu vinegar dressing in a small bowl",
+  "items": [
+   "kurume:154"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Mizuna&Daikon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mizuna%26Daikon.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c2 harvesting in field"
+ },
+ {
+  "key": "kurume-155",
+  "ja": "白菜とりんごのサラダ（ドレッシングかけ）",
+  "desc": "Napa cabbage and apple salad: shredded pale napa cabbage with thin apple slices showing red skin, with a pale dressing, in a small bowl",
+  "items": [
+   "kurume:155"
+  ]
+ },
+ {
+  "key": "kurume-156",
+  "ja": "れんこん挟み焼き＿きのこ餡かけ",
+  "desc": "two stuffed lotus root sandwiches on a plate: each made of two round white lotus root slices with their ring of holes, a thick layer of minced meat pressed between them, browned, under a glossy clear brown sauce with shimeji mushrooms",
+  "items": [
+   "kurume:156"
+  ],
+  "refs": [],
+  "vet": "table spreads, dish unclear"
+ },
+ {
+  "key": "kurume-157",
+  "ja": "しいたけの網焼き",
+  "desc": "Grilled shiitake: three whole fresh shiitake caps, brown tops with grill marks and pale gills up holding juices, on a small plate with a dash of soy",
+  "items": [
+   "kurume:157"
+  ],
+  "refs": [],
+  "vet": "mixed bbq, stuffed peppers, other"
+ },
+ {
+  "key": "kurume-158",
+  "ja": "焼き茄子",
+  "desc": "yaki nasu on a long plate: peeled grilled eggplants torn into soft long strips, pale olive-green and gold fibrous flesh with no skin, topped with grated ginger and pink bonito flakes",
+  "items": [
+   "kurume:158"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:焼きなす.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E7%84%BC%E3%81%8D%E3%81%AA%E3%81%99.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "others unpeeled/other eggplant dishes"
+ },
+ {
+  "key": "kurume-159",
+  "ja": "野菜の甘酢炒め",
+  "desc": "Sweet and sour vegetable stir-fry: cabbage, onion, carrot, green pepper and bamboo pieces glossy with a translucent orange sweet vinegar sauce on a plate",
+  "items": [
+   "kurume:159"
+  ],
+  "refs": [],
+  "vet": "c1-c3 sweet-sour pork, not veg-only"
+ },
+ {
+  "key": "kurume-160",
+  "ja": "にんじんのカレーきんぴら",
+  "desc": "a small dish of curry kinpira: a tangle of very thin fine carrot matchsticks, thin as toothpicks, bright orange tinged yellow with curry powder, glossy with oil, soft and slightly bent from stir-frying; thin orange shreds, not thick French fries",
+  "items": [
+   "kurume:160"
+  ]
+ },
+ {
+  "key": "kurume-161",
+  "ja": "大根きんぴら",
+  "desc": "Daikon kinpira: matchstick strips of daikon and its skin stir-fried in soy until light brown and glossy, with red chili bits and sesame, in a small dish",
+  "items": [
+   "kurume:161"
+  ],
+  "refs": [],
+  "vet": "sets; c0 gobo-like"
+ },
+ {
+  "key": "kurume-162",
+  "ja": "野菜きんぴら",
+  "desc": "Vegetable kinpira: thin matchsticks of brown burdock, orange carrot and lotus root stir-fried in sweet soy, glossy, sprinkled with sesame, in a small dish",
+  "items": [
+   "kurume:162"
+  ],
+  "refs": [],
+  "vet": "school-lunch tray, illegible"
+ },
+ {
+  "key": "kurume-163",
+  "ja": "大根の煮物",
+  "desc": "Simmered daikon: thick round slices of daikon radish simmered translucent amber-brown in dashi soy, soft, in a small bowl with a little broth",
+  "items": [
+   "kurume:163"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:SimmeredRadishWithYuzuMizo_FurofukiDaikon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SimmeredRadishWithYuzuMizo_FurofukiDaikon.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c1 shredded dishes, sets, soup"
+ },
+ {
+  "key": "kurume-165",
+  "ja": "切干大根の煮物",
+  "desc": "Kiriboshi daikon nimono: soft tangled light brown strands of rehydrated dried daikon simmered with orange carrot strips and aburaage, in a small bowl",
+  "items": [
+   "kurume:165",
+   "toyonaka:106846"
+  ]
+ },
+ {
+  "key": "kurume-166",
+  "ja": "若竹煮",
+  "desc": "Wakatake-ni: simmered pale yellow bamboo shoot chunks with dark green glossy wakame seaweed in clear light dashi broth in a small bowl, a sansho leaf on top",
+  "items": [
+   "kurume:166",
+   "toyonaka:266743"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Japanese_wakatakeni_2014.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese_wakatakeni_2014.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1-c6 artworks"
+ },
+ {
+  "key": "kurume-167",
+  "ja": "小松菜と桜えびの炒め煮",
+  "desc": "Komatsuna and sakura shrimp stir-simmer: green komatsuna lengths with tiny dried pink-red sakura shrimp, glossy, in a small dish",
+  "items": [
+   "kurume:167"
+  ]
+ },
+ {
+  "key": "kurume-168",
+  "ja": "炊き合わせ",
+  "desc": "Takiawase: separately simmered vegetables arranged in a bowl: taro, orange carrot, brown shiitake, pale bamboo shoot, green snow peas and a block of koya tofu, in light broth",
+  "items": [
+   "kurume:168"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Obanzai_yasai.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Obanzai_yasai.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c0 other, sets/kaiseki spreads"
+ },
+ {
+  "key": "kurume-169",
+  "ja": "なすのおろし煮",
+  "desc": "Eggplant oroshi-ni: soft fried eggplant pieces with purple skin in brown dashi broth, covered with wet white grated daikon, in a small bowl",
+  "items": [
+   "kurume:169"
+  ]
+ },
+ {
+  "key": "kurume-170",
+  "ja": "ごろごろ野菜のポトフ＿カレー風味",
+  "desc": "Curry pot-au-feu: big chunks of potato, carrot, onion, cabbage and sausage in a yellowish curry-tinted clear broth in a soup bowl",
+  "items": [
+   "kurume:170"
+  ]
+ },
+ {
+  "key": "kurume-171",
+  "ja": "こんにゃく土佐煮",
+  "desc": "Konnyaku tosa-ni: grey speckled konnyaku pieces simmered brown in soy and coated with pink-brown bonito flakes, in a small dish",
+  "items": [
+   "kurume:171"
+  ]
+ },
+ {
+  "key": "kurume-172",
+  "ja": "ひじき煮",
+  "desc": "Hijiki nimono: tiny black glossy hijiki seaweed sprigs simmered with orange carrot strips, aburaage and soybeans, in a small bowl",
+  "items": [
+   "kurume:172"
+  ],
+  "refs": [],
+  "vet": "table of several bowls, hijiki not main"
+ },
+ {
+  "key": "kurume-173",
+  "ja": "千切りキャベツ（ドレッシングなし）",
+  "desc": "Shredded cabbage: a fluffy mound of very fine raw pale green cabbage threads on a small plate, no dressing",
+  "items": [
+   "kurume:173"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Shredded_Cabbage_(Side_Dish)_in_Taiwan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shredded_Cabbage_(Side_Dish)_in_Taiwan.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 poster, others other dishes"
+ },
+ {
+  "key": "kurume-175",
+  "ja": "ブロッコリー",
+  "desc": "Broccoli: one boiled bright green broccoli floret with a pale stalk on a small plate",
+  "items": [
+   "kurume:175"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Broccoli_bunches.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Broccoli_bunches.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:Broccoli_and_cross_section_edit.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Broccoli_and_cross_section_edit.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c2/c3 growing plant, c5-c7 flowers/leaves"
+ },
+ {
+  "key": "kurume-176",
+  "ja": "人参のグラッセ",
+  "desc": "a carrot glace on a small plate: one short chunk of carrot trimmed into a smooth rounded barrel shape, cooked soft, glossy shiny orange with a buttery glaze",
+  "items": [
+   "kurume:176"
+  ],
+  "refs": [],
+  "vet": "steak plate, carrots not main"
+ },
+ {
+  "key": "kurume-177",
+  "ja": "里芋の含め煮",
+  "desc": "Satoimo fukumeni: small peeled taro potatoes simmered whole, smooth pale cream-beige and slightly slick, in light amber dashi in a small bowl",
+  "items": [
+   "kurume:177"
+  ]
+ },
+ {
+  "key": "kurume-178",
+  "ja": "さつま芋の天ぷら",
+  "desc": "one sweet potato tempura slice: a round slice of sweet potato completely coated in a lumpy crisp pale golden tempura batter, a ring of purple skin and yellow flesh visible through the batter",
+  "items": [
+   "kurume:178"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Sweet_potato_tempura_(39014621204).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sweet_potato_tempura_(39014621204).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "udon sets, shop display"
+ },
+ {
+  "key": "kurume-179",
+  "ja": "さつまいものデリ風サラダ",
+  "desc": "Deli-style sweet potato salad: chunks of yellow sweet potato with purple skin, mixed with mayonnaise, raisins and nuts, in a small bowl",
+  "items": [
+   "kurume:179"
+  ]
+ },
+ {
+  "key": "kurume-180",
+  "ja": "さつまいもの白和え",
+  "desc": "Sweet potato shira-ae: yellow sweet potato cubes with purple skin coated in a thick white mashed tofu and sesame dressing, in a small bowl, not plain potato",
+  "items": [
+   "kurume:180"
+  ]
+ },
+ {
+  "key": "kurume-182",
+  "ja": "さつまいものレモン煮",
+  "desc": "Sweet potato lemon-ni: thick rounds of sweet potato with purple skin rims and glossy bright yellow flesh simmered in syrup with thin lemon slices, in a small dish",
+  "items": [
+   "kurume:182",
+   "toyonaka:125933"
+  ]
+ },
+ {
+  "key": "kurume-183",
+  "ja": "山芋のカレー煮",
+  "desc": "Curried yam: chunks of yam simmered with meat, onion and carrot in a yellow-brown curry-flavoured broth in a small bowl",
+  "items": [
+   "kurume:183"
+  ],
+  "refs": [],
+  "vet": "no yam curry stew visible"
+ },
+ {
+  "key": "kurume-184",
+  "ja": "豆腐とわかめのみそ汁",
+  "desc": "Miso soup with tofu and wakame: cloudy light brown miso broth with small white tofu cubes and dark green wakame in a lacquered soup bowl",
+  "items": [
+   "kurume:184",
+   "kumagaya:00236"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Miso_Soup_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Miso_Soup_001.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "kurume-185",
+  "ja": "もやしと油揚げのみそ汁",
+  "desc": "Miso soup with bean sprouts and aburaage: cloudy brown miso broth with white bean sprouts and golden fried tofu strips in a lacquered soup bowl",
+  "items": [
+   "kurume:185"
+  ]
+ },
+ {
+  "key": "kurume-186",
+  "ja": "大根と油揚げのみそ汁",
+  "desc": "Miso soup with daikon and aburaage: cloudy brown miso broth with thin white daikon strips and golden fried tofu strips in a lacquered soup bowl",
+  "items": [
+   "kurume:186"
+  ]
+ },
+ {
+  "key": "kurume-187",
+  "ja": "なめこ汁",
+  "desc": "Nameko jiru: miso soup with small glossy orange-brown nameko mushrooms in slippery gel, with tofu cubes and green onion, in a lacquered soup bowl",
+  "items": [
+   "kurume:187"
+  ],
+  "refs": [],
+  "vet": "nameko not visible; sets"
+ },
+ {
+  "key": "kurume-188",
+  "ja": "具だくさん味噌汁",
+  "desc": "Hearty miso soup: brown miso broth crowded with daikon, carrot, burdock, potato, cabbage, tofu and green onion in a large lacquered soup bowl",
+  "items": [
+   "kurume:188"
+  ]
+ },
+ {
+  "key": "kurume-189",
+  "ja": "だご汁",
+  "desc": "a soup bowl of dago-jiru: cloudy brown miso soup with flat irregular hand-torn white dumplings like soft torn noodle sheets, pork, daikon, carrot, taro and burdock",
+  "items": [
+   "kurume:189"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Dango_jiru.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dango_jiru.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 unclear, c2 set"
+ },
+ {
+  "key": "kurume-191",
+  "ja": "あさりのみそ汁",
+  "desc": "Clam miso soup: brown miso broth with small asari clams in their open striped shells and green onion in a lacquered soup bowl",
+  "items": [
+   "kurume:191",
+   "kumagaya:2"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Littleneck_clam_miso_soup_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Littleneck_clam_miso_soup_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Miso_soup_of_Japanese_littleneck_clam(asari)_2014.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Miso_soup_of_Japanese_littleneck_clam(asari)_2014.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 shijimi-like, c4/c5 packaged clams"
+ },
+ {
+  "key": "kurume-192",
+  "ja": "大根のすまし汁",
+  "desc": "Daikon sumashi-jiru: clear golden dashi soup with thin white daikon strips and a green herb leaf in a lacquered soup bowl",
+  "items": [
+   "kurume:192"
+  ]
+ },
+ {
+  "key": "kurume-193",
+  "ja": "豆腐とえのきのすまし汁",
+  "desc": "Clear soup with tofu and enoki: clear pale golden dashi with white tofu cubes, thin white enoki and green onion in a lacquered soup bowl",
+  "items": [
+   "kurume:193"
+  ]
+ },
+ {
+  "key": "kurume-194",
+  "ja": "豆腐とわかめのすまし汁",
+  "desc": "Clear soup with tofu and wakame: clear pale golden dashi with white tofu cubes and green wakame in a lacquered soup bowl",
+  "items": [
+   "kurume:194"
+  ]
+ },
+ {
+  "key": "kurume-195",
+  "ja": "かき玉汁",
+  "desc": "Kakitama-jiru: clear dashi soup, slightly thickened, with soft yellow egg ribbons floating and chopped green onion, in a lacquered soup bowl",
+  "items": [
+   "kurume:195",
+   "toyonaka:120420"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Egg_drop_soup_(in_Fresno_California)_-_蛋花湯_-_(在加利福尼亞州的弗雷斯諾）.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Egg_drop_soup_(in_Fresno_California)_-_%E8%9B%8B%E8%8A%B1%E6%B9%AF_-_(%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%B7%9E%E7%9A%84%E5%BC%97%E9%9B%B7%E6%96%AF%E8%AB%BE%EF%BC%89.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Einlaufsuppe_im_Teller-0372.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Einlaufsuppe_im_Teller-0372.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4/c7 corn-type soup, c6 seaweed soup, c5 murky"
+ },
+ {
+  "key": "kurume-196",
+  "ja": "卵豆腐のすまし汁",
+  "desc": "Clear soup with egg tofu: a smooth custard-like yellow square of tamago-dofu in clear dashi with a green leaf in a lacquered soup bowl",
+  "items": [
+   "kurume:196"
+  ],
+  "refs": [],
+  "vet": "meatball/vegetable soups, no egg tofu"
+ },
+ {
+  "key": "kurume-198",
+  "ja": "とろろ梅のお吸い物",
+  "desc": "Tororo kombu and ume clear soup: clear dashi with a fluffy tangle of fine pale green shaved kelp and a red pickled plum in a lacquered soup bowl",
+  "items": [
+   "kurume:198"
+  ]
+ },
+ {
+  "key": "kurume-199",
+  "ja": "押し麦とわかめのすまし汁",
+  "desc": "Clear soup with pressed barley and wakame: clear dashi with plump white barley grains showing a dark line, and green wakame, in a lacquered soup bowl",
+  "items": [
+   "kurume:199"
+  ]
+ },
+ {
+  "key": "kurume-201",
+  "ja": "かぼちゃのポタージュ",
+  "desc": "Kabocha potage: smooth thick bright orange-yellow pumpkin cream soup with a swirl of cream and parsley in a soup cup",
+  "items": [
+   "kurume:201"
+  ],
+  "refs": [],
+  "vet": "tray, potage not visible"
+ },
+ {
+  "key": "kurume-202",
+  "ja": "かぶのポタージュ",
+  "desc": "Turnip potage: smooth thick ivory-white turnip cream soup with a few green turnip leaf bits in a soup cup",
+  "items": [
+   "kurume:202"
+  ]
+ },
+ {
+  "key": "kurume-203",
+  "ja": "オニオンスープ",
+  "desc": "a soup cup of onion soup: clear amber-brown broth filled with thin soft golden-brown caramelised onion slices, limp and translucent, like strands",
+  "items": [
+   "kurume:203",
+   "toyonaka:266724"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "enwiki",
+    "file": "File:Soupe_à_l'oignon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Soupe_%C3%A0_l%27oignon.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c7 unclear, others other/text"
+ },
+ {
+  "key": "kurume-204",
+  "ja": "春キャベツの具沢山ミルクスープ",
+  "desc": "Spring cabbage milk soup: creamy white milk soup with chunks of pale green cabbage, carrot, potato and bacon in a soup bowl",
+  "items": [
+   "kurume:204"
+  ],
+  "refs": [],
+  "vet": "menu, x-ray"
+ },
+ {
+  "key": "kurume-205",
+  "ja": "じゃがいものコンソメスープ",
+  "desc": "Potato consomme soup: clear golden broth with cubes of potato, carrot and onion, parsley flecks, in a soup bowl",
+  "items": [
+   "kurume:205"
+  ],
+  "refs": [],
+  "vet": "old menus/illustrations"
+ },
+ {
+  "key": "kurume-206",
+  "ja": "もやしとわかめのコンソメスープ",
+  "desc": "Bean sprout and wakame consomme soup: clear golden broth with white bean sprouts and dark green wakame in a soup bowl",
+  "items": [
+   "kurume:206"
+  ]
+ },
+ {
+  "key": "kurume-207",
+  "ja": "にら玉スープ",
+  "desc": "Nira egg soup: clear soup with soft yellow egg ribbons and dark green garlic chive pieces in a soup bowl",
+  "items": [
+   "kurume:207"
+  ]
+ },
+ {
+  "key": "kurume-227",
+  "ja": "りんごのコンポート",
+  "desc": "Apple compote: soft translucent pale pink-gold apple slices poached in syrup in a small glass dish",
+  "items": [
+   "kurume:227"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Apfelkompott.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Apfelkompott.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Apfelkompott.mit.Zimt.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Apfelkompott.mit.Zimt.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c3 on meat, others other"
+ },
+ {
+  "key": "kurume-230",
+  "ja": "広島風お好み焼き",
+  "desc": "Hiroshima okonomiyaki: a layered round savoury pancake with thin crepe, cabbage, pork, yakisoba noodles and fried egg, brushed with dark sauce, green aonori and mayo, on a plate",
+  "items": [
+   "kurume:230"
+  ],
+  "refs": [
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:広島風お好み焼き.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E5%BA%83%E5%B3%B6%E9%A2%A8%E3%81%8A%E5%A5%BD%E3%81%BF%E7%84%BC%E3%81%8D.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c5 Kansai-style with mayo, stalls, griddles"
+ },
+ {
+  "key": "kurume-233",
+  "ja": "ポテトチップ",
+  "desc": "Potato chips: thin wavy golden crisp potato slices, lightly salted, piled in a small bowl",
+  "items": [
+   "kurume:233"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Potato-Chips.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Potato-Chips.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "enwiki-page",
+    "file": "File:Cape_Cod_potato_chips_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cape_Cod_potato_chips_2.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "enwiki-page",
+    "file": "File:Packet_of_walkers_crisps.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Packet_of_walkers_crisps.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "enwiki-page",
+    "file": "File:Pizza_potato.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Pizza_potato.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c1 stacked crisps, c3 tortilla, c4 puffs, c5 packaging"
+ },
+ {
+  "key": "kurume-235",
+  "ja": "ショートケーキ",
+  "desc": "Strawberry shortcake: a triangular slice of white whipped-cream sponge cake with a layer of cream and red strawberries inside and one whole strawberry on top, on a small plate",
+  "items": [
+   "kurume:235"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Japanese-style_Strawberry_Shortcake_-_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese-style_Strawberry_Shortcake_-_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:Laika_strawberry_cake_(cropped).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Laika_strawberry_cake_(cropped).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 American shortcake, c0/c5 other cakes, c2/c6/c7 displays"
+ },
+ {
+  "key": "kurume-236",
+  "ja": "チョコレートケーキ",
+  "desc": "Chocolate cake: a triangular slice of dark brown chocolate sponge cake with chocolate cream layers and glossy ganache top, on a small plate",
+  "items": [
+   "kurume:236"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:300x300_choc_rose_cake.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:300x300_choc_rose_cake.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Chocolate_fudge_cake.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chocolate_fudge_cake.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Keoln_Maerz_2009_PD_20090327_078.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Keoln_Maerz_2009_PD_20090327_078.JPG",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Brown_Chocolate_Cake.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Brown_Chocolate_Cake.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "jawiki-page",
+    "file": "File:ChocolateTruffleCakeIdeal01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:ChocolateTruffleCakeIdeal01.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c5 brownies, c6 chocolate bars"
+ },
+ {
+  "key": "kurume-240",
+  "ja": "オレンジゼリー",
+  "desc": "Orange jelly: a cup of clear bright orange gelatin dessert with mandarin segments set inside",
+  "items": [
+   "kurume:240"
+  ],
+  "refs": [],
+  "vet": "tower, candies, fungus, mango-like pudding"
+ },
+ {
+  "key": "kurume-242",
+  "ja": "アイスクリーム",
+  "desc": "Ice cream: a scoop of creamy pale vanilla ice cream in a small cup",
+  "items": [
+   "kurume:242"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:A_cup_of_three_ice_cream_in_Victoria_Peak_Hong_Kong.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:A_cup_of_three_ice_cream_in_Victoria_Peak_Hong_Kong.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Frozen_Fruit_Ice_Cream_(44474096241).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Frozen_Fruit_Ice_Cream_(44474096241).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Ice_Cream_dessert_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ice_Cream_dessert_02.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 wafers, people, truck, c6 empty/plastic cone"
+ },
+ {
+  "key": "kurume-243",
+  "ja": "回転饅頭（今川焼）",
+  "desc": "an imagawayaki: a thick round flat-topped cylinder cake like a hockey puck, golden-brown top and pale cream sides, cut in half showing a thick smooth dark red bean paste filling",
+  "items": [
+   "kurume:243"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Imagawayaki_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Imagawayaki_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Gozasoro.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Gozasoro.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c1 packaged, c3 stall"
+ },
+ {
+  "key": "kurume-245",
+  "ja": "串団子（醤油味）",
+  "desc": "a mitarashi dango skewer: four round white rice dumplings on a bamboo skewer, completely coated in a thick glossy translucent amber-brown soy glaze, toasted with charred spots",
+  "items": [
+   "kurume:245"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Mitarashi_dango_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mitarashi_dango_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "others anko/sesame/hanami dango"
+ },
+ {
+  "key": "kurume-246",
+  "ja": "蒸饅頭",
+  "desc": "Steamed manju: a round soft white steamed bun with a smooth matte skin, cut showing dark red sweet bean paste inside, on a small plate",
+  "items": [
+   "kurume:246"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Saka-manju_of_Yamazaki_Baking.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Saka-manju_of_Yamazaki_Baking.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Manju_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Manju_002.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c4 baked-looking, c2 bread, c5 package"
+ },
+ {
+  "key": "kurume-247",
+  "ja": "さくら餅（関西風）",
+  "desc": "Kansai sakura mochi: a pink domyoji mochi of coarse sticky rice grains around red bean paste, wrapped in a salted olive-green cherry leaf",
+  "items": [
+   "kurume:247"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:A_rice_cake_filled_with_sweet_bean_paste_and_wrapped_in_a_pickled_cherry_leaf,katori-city,japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:A_rice_cake_filled_with_sweet_bean_paste_and_wrapped_in_a_pickled_cherry_leaf,katori-city,japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Sakuramochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakuramochi.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "jawiki-page",
+    "file": "File:Sakura-mochi_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakura-mochi_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 crepe-style Kanto, c3/c4 temples, c6 leaves"
+ },
+ {
+  "key": "kurume-248",
+  "ja": "練ようかん",
+  "desc": "a slice of neri yokan on a small plate: a dense smooth glossy opaque dark maroon rectangle like a dark chocolate bar, uniform colour throughout",
+  "items": [
+   "kurume:248"
+  ],
+  "refs": [],
+  "vet": "wrapped package only"
+ },
+ {
+  "key": "toyonaka-117748",
+  "ja": "コンソメスープ",
+  "desc": "Consomme soup: clear golden-brown broth with small diced carrot, onion and cabbage in a soup bowl",
+  "items": [
+   "toyonaka:117748"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki-page",
+    "file": "File:Austrian_Dish_5.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Austrian_Dish_5.JPG",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Bruehe-2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bruehe-2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 tea-like, c3-c6 other"
+ },
+ {
+  "key": "toyonaka-117749",
+  "ja": "鶏肉の竜田揚げ",
+  "desc": "Chicken tatsuta-age: deep-fried soy-marinated chicken pieces, reddish-brown with white patches of crisp potato starch coating, on a plate",
+  "items": [
+   "toyonaka:117749",
+   "kumagaya:2660"
+  ],
+  "refs": [],
+  "vet": "sandwich"
+ },
+ {
+  "key": "toyonaka-117750",
+  "ja": "いちごゼリー",
+  "desc": "Strawberry jelly: a small plastic cup of clear red-pink gelatin dessert",
+  "items": [
+   "toyonaka:117750"
+  ],
+  "refs": [],
+  "vet": "jam toast/PB&J, not jelly dessert"
+ },
+ {
+  "key": "toyonaka-117751",
+  "ja": "コールスローサラダ（フレンチドレッシング白）",
+  "desc": "Coleslaw: finely shredded white-green cabbage with carrot and corn in a creamy white dressing in a small bowl",
+  "items": [
+   "toyonaka:117751",
+   "toyonaka:266765"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Bowl'o'Coleslaw_modified.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bowl%27o%27Coleslaw_modified.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "enwiki",
+    "file": "File:2015-12-20_Spitzkohlsalat_mit_Möhren_anagoria.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:2015-12-20_Spitzkohlsalat_mit_M%C3%B6hren_anagoria.JPG",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "enwiki-page",
+    "file": "File:Bavarian_Krautsalat_Munich.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Bavarian_Krautsalat_Munich.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c3 unclear, c4 red cabbage, plates"
+ },
+ {
+  "key": "toyonaka-117752",
+  "ja": "くきわかめの炒め物",
+  "desc": "Stir-fried kuki wakame: thick crunchy dark green wakame stem strips stir-fried glossy with carrot and sesame in a small dish",
+  "items": [
+   "toyonaka:117752"
+  ]
+ },
+ {
+  "key": "toyonaka-119194",
+  "ja": "五目汁",
+  "desc": "Gomoku-jiru: clear soy dashi soup with five ingredients: diced tofu, carrot, daikon, shiitake and green onion, in a lacquered soup bowl",
+  "items": [
+   "toyonaka:119194"
+  ]
+ },
+ {
+  "key": "toyonaka-119195",
+  "ja": "ハンバーグの和風あんかけ",
+  "desc": "Hamburg steak with Japanese ankake: a thick browned oval minced-meat patty covered in a glossy translucent brown soy starch sauce with mushrooms, on a plate",
+  "items": [
+   "toyonaka:119195"
+  ]
+ },
+ {
+  "key": "toyonaka-119196",
+  "ja": "切干大根のカレーツナマヨ和え",
+  "desc": "Kiriboshi daikon curry tuna mayo salad: pale rehydrated dried daikon strands, carrot and tuna dressed in a yellowish curry mayonnaise in a small bowl",
+  "items": [
+   "toyonaka:119196"
+  ]
+ },
+ {
+  "key": "toyonaka-119197",
+  "ja": "ベーコンとアスパラガスの炒め物",
+  "desc": "Bacon and asparagus stir-fry: green asparagus pieces and pink bacon strips, glossy with oil, on a small plate",
+  "items": [
+   "toyonaka:119197",
+   "toyonaka:266181"
+  ]
+ },
+ {
+  "key": "toyonaka-117761",
+  "ja": "豆腐入りごま豆乳スープ",
+  "desc": "Sesame soy milk soup with tofu: creamy beige soy milk and sesame soup with tofu cubes, napa cabbage, carrot and green onion in a soup bowl",
+  "items": [
+   "toyonaka:117761"
+  ],
+  "refs": [],
+  "vet": "chart"
+ },
+ {
+  "key": "toyonaka-117762",
+  "ja": "チヂミ",
+  "desc": "Jijimi: a flat golden pan-fried Korean pancake with green chives and vegetables showing, cut into squares, with a small dish of soy dipping sauce",
+  "items": [
+   "toyonaka:117762"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Banga_buchimgae_(Korean_mint_pancake)_(Agastache_rugosa).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Banga_buchimgae_(Korean_mint_pancake)_(Agastache_rugosa).jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:Korean_pancake-Kimchijeon-05.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_pancake-Kimchijeon-05.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "jawiki-page",
+    "file": "File:Korean_pancake-Pajeon-05.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_pancake-Pajeon-05.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "jawiki-page",
+    "file": "File:Korean_potato_pancake-Gamjajeon-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_potato_pancake-Gamjajeon-01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c2/c3/c6 other"
+ },
+ {
+  "key": "toyonaka-117764",
+  "ja": "もやしとハムのサラダ",
+  "desc": "Bean sprout and ham salad: white bean sprouts with pink ham strips, cucumber and carrot in light dressing in a small bowl",
+  "items": [
+   "toyonaka:117764"
+  ],
+  "refs": [],
+  "vet": "text page"
+ },
+ {
+  "key": "toyonaka-119200",
+  "ja": "中華スープ",
+  "desc": "Chinese soup: clear light brown soup with napa cabbage, carrot, mushrooms, green onion and egg ribbons in a soup bowl",
+  "items": [
+   "toyonaka:119200",
+   "kumagaya:3640"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki-page",
+    "file": "File:Korean_soup-Galbitang-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_soup-Galbitang-01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 unclear, c2-c7 ramen"
+ },
+ {
+  "key": "toyonaka-119201",
+  "ja": "白身魚フライのソースかけ",
+  "desc": "Fried white fish with sauce: a breaded golden panko-fried white fish fillet drizzled with dark brown Worcestershire sauce, on a plate",
+  "items": [
+   "toyonaka:119201"
+  ],
+  "refs": [],
+  "vet": "no white-fish fry visible"
+ },
+ {
+  "key": "toyonaka-119204",
+  "ja": "ほうれん草とコーンのソテー",
+  "desc": "Spinach and corn saute: dark green spinach lengths with yellow corn kernels, glossy with butter, on a small plate",
+  "items": [
+   "toyonaka:119204"
+  ]
+ },
+ {
+  "key": "toyonaka-117781",
+  "ja": "ミンチカツ",
+  "desc": "Menchi katsu: a thick round breaded deep-fried minced-meat cutlet, crisp golden panko outside, cut showing juicy brown meat inside",
+  "items": [
+   "toyonaka:117781"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Menchi_(minced_pork)_katsu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Menchi_(minced_pork)_katsu.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c7 raw patty, c1 sando, sets, signs"
+ },
+ {
+  "key": "toyonaka-117782",
+  "ja": "ささみサラダ",
+  "desc": "Chicken tender salad: shredded white boiled chicken breast with cucumber, cabbage and carrot strips in a small bowl",
+  "items": [
+   "toyonaka:117782"
+  ],
+  "refs": [],
+  "vet": "fried chicken salads/curries, not sasami"
+ },
+ {
+  "key": "toyonaka-117783",
+  "ja": "ブロッコリーのソテー",
+  "desc": "Broccoli saute: bright green broccoli florets glossy with oil, lightly browned, on a small plate",
+  "items": [
+   "toyonaka:117783"
+  ],
+  "refs": [],
+  "vet": "pasta, mixed stir-fries"
+ },
+ {
+  "key": "toyonaka-117842",
+  "ja": "にゅうめん汁",
+  "desc": "Nyumen: very thin white somen noodles in hot clear dashi soup with green onion, kamaboko slices and shiitake in a bowl",
+  "items": [
+   "toyonaka:117842"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Nyumen_with_an_egg_by_maaco.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nyumen_with_an_egg_by_maaco.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 portrait, c2-c4 unclear, c5 concert"
+ },
+ {
+  "key": "toyonaka-117843",
+  "ja": "コーンしゅうまい",
+  "desc": "Corn shumai: small steamed pork dumplings with thin pale wrappers covered in yellow corn kernels, in a row on a plate",
+  "items": [
+   "toyonaka:117843"
+  ],
+  "refs": [],
+  "vet": "yellow-wrapped shumai, corn not discernible"
+ },
+ {
+  "key": "toyonaka-117844",
+  "ja": "奈良のっぺ",
+  "desc": "Nara noppe: a thick soy stew with chunks of taro, carrot, daikon, konnyaku, aburaage and chicken in a slightly thick broth in a bowl",
+  "items": [
+   "toyonaka:117844"
+  ],
+  "refs": [],
+  "vet": "forest, trains, art"
+ },
+ {
+  "key": "toyonaka-117845",
+  "ja": "キャベツのあま酢和え",
+  "desc": "Cabbage amazu-ae: blanched pale green cabbage pieces with carrot and cucumber in clear sweet vinegar in a small bowl",
+  "items": [
+   "toyonaka:117845"
+  ]
+ },
+ {
+  "key": "toyonaka-117846",
+  "ja": "きな粉わらびもち",
+  "desc": "Warabimochi with kinako: soft wobbly translucent grey-brown jelly cubes dusted with golden-tan roasted soybean flour in a small dish",
+  "items": [
+   "toyonaka:117846"
+  ],
+  "refs": [],
+  "vet": "sets/parfait, kinako warabimochi not main"
+ },
+ {
+  "key": "toyonaka-119617",
+  "ja": "ホイコーロー",
+  "desc": "Hoikoro: twice-cooked pork slices stir-fried with big pieces of cabbage, green pepper and leek in a glossy reddish-brown miso chili sauce on a plate",
+  "items": [
+   "toyonaka:119617",
+   "kumagaya:00490"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Twice_cooked_pork_of_Gyoza-no-Manshu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork_of_Gyoza-no-Manshu.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki",
+    "file": "File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_003.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "enwiki-page",
+    "file": "File:Twice_cooked_pork_@_Le_Boky_@_Geneva_(43540070114).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork_@_Le_Boky_@_Geneva_(43540070114).jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "enwiki-page",
+    "file": "File:Twice-cooked_Pork_回锅肉_(1648213963).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice-cooked_Pork_%E5%9B%9E%E9%94%85%E8%82%89_(1648213963).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 unclear, c5 set, c7 dumplings"
+ },
+ {
+  "key": "toyonaka-119618",
+  "ja": "さわらの梅塩こうじづけ",
+  "desc": "Sawara with ume shio-koji: a grilled Spanish mackerel fillet with pale white flesh and silver-grey skin, lightly browned, with pink plum paste traces, on a plate",
+  "items": [
+   "toyonaka:119618"
+  ]
+ },
+ {
+  "key": "toyonaka-119619",
+  "ja": "バンバンジー",
+  "desc": "Bang bang ji: sliced steamed white chicken on cucumber strips, covered with a thick creamy tan sesame sauce, on a plate",
+  "items": [
+   "toyonaka:119619"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Bon_bon_chicken_1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bon_bon_chicken_1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c2 sauced other chicken, displays"
+ },
+ {
+  "key": "toyonaka-117800",
+  "ja": "わかめスープ（チキンスープ・出し昆布）",
+  "desc": "Wakame soup: clear light golden chicken broth with dark green wakame, green onion and sesame seeds in a soup bowl",
+  "items": [
+   "toyonaka:117800",
+   "toyonaka:267051",
+   "kumagaya:3043"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Korea.food-Miyeok.guk-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korea.food-Miyeok.guk-01.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Miyeok_Guk.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Miyeok_Guk.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 with noodles, c2/c4/c5 hot pots with other items"
+ },
+ {
+  "key": "toyonaka-117801",
+  "ja": "肉団子のあま酢あんかけ",
+  "desc": "Sweet and sour meatballs: round deep-fried brown meatballs coated in glossy translucent red-orange sweet vinegar sauce in a small bowl",
+  "items": [
+   "toyonaka:117801"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Sweet_and_sour_meatball1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sweet_and_sour_meatball1.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:0700_jfCuisine_of_Bulacan_foods_and_fruits_homefvf_09.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:0700_jfCuisine_of_Bulacan_foods_and_fruits_homefvf_09.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:9861Photos_taken_during_the_2020_coronavirus_pandemic_in_Baliuag,_Bulacan_10.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:9861Photos_taken_during_the_2020_coronavirus_pandemic_in_Baliuag,_Bulacan_10.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:8228Photos_taken_during_2020_coronavirus_pandemic_43.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:8228Photos_taken_during_2020_coronavirus_pandemic_43.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:9861Photos_taken_during_the_2020_coronavirus_pandemic_in_Baliuag,_Bulacan_11.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:9861Photos_taken_during_the_2020_coronavirus_pandemic_in_Baliuag,_Bulacan_11.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:8228Photos_taken_during_2020_coronavirus_pandemic_36.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:8228Photos_taken_during_2020_coronavirus_pandemic_36.jpg",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "toyonaka-117802",
+  "ja": "小松菜とエリンギのソテー",
+  "desc": "Komatsuna and eryngii saute: green komatsuna lengths and thick sliced pale eryngii mushrooms glossy with oil on a small plate",
+  "items": [
+   "toyonaka:117802"
+  ]
+ },
+ {
+  "key": "toyonaka-117806",
+  "ja": "油揚げのみそ汁",
+  "desc": "Aburaage miso soup: cloudy brown miso broth with golden fried tofu strips and green onion in a lacquered soup bowl",
+  "items": [
+   "toyonaka:117806",
+   "kumagaya:02908"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Uobei-in-Chiba---2025-10-16_028.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Uobei-in-Chiba---2025-10-16_028.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 tofu cubes, c2/c3 sets"
+ },
+ {
+  "key": "toyonaka-117807",
+  "ja": "豚肉のオニオンソースかけ",
+  "desc": "Pork with onion sauce: grilled pork slices covered in a brown sauce of grated and chopped onion, on a plate",
+  "items": [
+   "toyonaka:117807"
+  ],
+  "refs": [],
+  "vet": "no clear pork with onion sauce"
+ },
+ {
+  "key": "toyonaka-117808",
+  "ja": "キャベツのカレーソテー",
+  "desc": "Curry cabbage saute: soft pale cabbage pieces with carrot strips stir-fried and tinted yellow with curry powder on a small plate",
+  "items": [
+   "toyonaka:117808"
+  ],
+  "refs": [],
+  "vet": "curry with potatoes, not cabbage"
+ },
+ {
+  "key": "toyonaka-117809",
+  "ja": "たけのこのおかか煮",
+  "desc": "Bamboo shoot okaka-ni: pale yellow bamboo shoot pieces simmered light brown in soy and coated with bonito flakes in a small dish",
+  "items": [
+   "toyonaka:117809"
+  ]
+ },
+ {
+  "key": "toyonaka-117812",
+  "ja": "牛肉のオイスターソース炒め",
+  "desc": "Beef with oyster sauce: thin beef slices stir-fried with onion, green pepper and carrot in a glossy dark brown oyster sauce on a plate",
+  "items": [
+   "toyonaka:117812"
+  ],
+  "refs": [],
+  "vet": "stir-fries unclear, diagrams"
+ },
+ {
+  "key": "toyonaka-117814",
+  "ja": "鶏キムチ",
+  "desc": "Chicken kimchi: chicken pieces stir-fried with red-orange napa cabbage kimchi and green onion, glossy, on a plate",
+  "items": [
+   "toyonaka:117814"
+  ],
+  "refs": [],
+  "vet": "no clear chicken kimchi"
+ },
+ {
+  "key": "toyonaka-117815",
+  "ja": "豆苗ともやしのごま和え",
+  "desc": "Pea shoots and bean sprouts goma-ae: green tobyo shoots and white bean sprouts coated in sweet brown ground sesame dressing in a small bowl",
+  "items": [
+   "toyonaka:117815"
+  ]
+ },
+ {
+  "key": "toyonaka-119220",
+  "ja": "マカロニナポリタン",
+  "desc": "Macaroni Napolitan: short elbow macaroni coated in orange-red ketchup sauce with ham or sausage, onion and green pepper on a plate",
+  "items": [
+   "toyonaka:119220",
+   "toyonaka:265077"
+  ]
+ },
+ {
+  "key": "toyonaka-119221",
+  "ja": "ビーフコロッケ",
+  "desc": "Beef croquette: an oval breaded deep-fried croquette with crisp golden panko, cut showing pale mashed potato with bits of minced beef",
+  "items": [
+   "toyonaka:119221"
+  ],
+  "refs": [],
+  "vet": "burger, set, shop; croquette not clear main"
+ },
+ {
+  "key": "toyonaka-119222",
+  "ja": "チンゲン菜と鶏肉のソテー",
+  "desc": "Bok choy and chicken saute: pale green bok choy stems and leaves with chicken pieces glossy with oil on a plate",
+  "items": [
+   "toyonaka:119222"
+  ]
+ },
+ {
+  "key": "toyonaka-119223",
+  "ja": "キャベツのサラダ（イタリアンドレッシング）",
+  "desc": "Cabbage salad, Italian dressing: shredded pale cabbage with carrot and cucumber, glossy with an oily dressing showing herb flecks, in a small bowl",
+  "items": [
+   "toyonaka:119223"
+  ],
+  "refs": [],
+  "vet": "red cabbage, rice dishes; c4 unclear"
+ },
+ {
+  "key": "toyonaka-117824",
+  "ja": "米粉ポークカレー（ごはんなし）",
+  "desc": "Japanese curry without rice: thick brown curry sauce with chunks of pork, potato, carrot and onion in a deep bowl",
+  "items": [
+   "toyonaka:117824",
+   "toyonaka:118695"
+  ],
+  "refs": [],
+  "vet": "all served with rice (name says no rice)"
+ },
+ {
+  "key": "toyonaka-117826",
+  "ja": "大根のサラダ",
+  "desc": "Daikon salad: thin white daikon strips with cucumber and carrot in a light dressing in a small bowl",
+  "items": [
+   "toyonaka:117826"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Mizuna&Daikon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mizuna%26Daikon.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0-c3 raw red radish"
+ },
+ {
+  "key": "toyonaka-117827",
+  "ja": "フルーツナタデココ",
+  "desc": "Fruit with nata de coco: translucent white chewy nata de coco cubes mixed with canned peach, pineapple and mandarin in syrup in a small cup",
+  "items": [
+   "toyonaka:117827"
+  ],
+  "refs": [],
+  "vet": "c1 macaroni-like, c0 unclear"
+ },
+ {
+  "key": "toyonaka-117830",
+  "ja": "豆腐のすまし汁",
+  "desc": "Tofu clear soup: clear golden dashi with white tofu cubes and green onion slices in a lacquered soup bowl",
+  "items": [
+   "toyonaka:117830"
+  ],
+  "refs": [],
+  "vet": "meatball/vegetable soups, tofu not clear"
+ },
+ {
+  "key": "toyonaka-117831",
+  "ja": "鶏肉の照り焼き",
+  "desc": "Chicken teriyaki: two grilled chicken pieces with browned skin, glazed glossy dark brown with sweet soy, on a plate",
+  "items": [
+   "toyonaka:117831"
+  ],
+  "refs": [],
+  "vet": "donburi/sets, teriyaki chicken not clear main"
+ },
+ {
+  "key": "toyonaka-117832",
+  "ja": "ハムとわかめの和え物",
+  "desc": "Ham and wakame aemono: pink ham strips with green wakame, cucumber and bean sprouts in vinegar soy in a small bowl",
+  "items": [
+   "toyonaka:117832"
+  ]
+ },
+ {
+  "key": "toyonaka-117833",
+  "ja": "きんぴらごぼう（豚肉入り）",
+  "desc": "a small dish of kinpira gobo with pork: a heap of thin matchstick-thin strips of brown burdock and orange carrot, with thin pork strips, glossy brown with sweet soy and white sesame seeds",
+  "items": [
+   "toyonaka:117833"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Celery_Kinpira.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Celery_Kinpira.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Kinpira_gobou.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kinpira_gobou.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:伏見の一位IMG_20220310_09.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E4%BC%8F%E8%A6%8B%E3%81%AE%E4%B8%80%E4%BD%8DIMG_20220310_09.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 carrot-heavy, c1 carrots, c2 other"
+ },
+ {
+  "key": "toyonaka-117837",
+  "ja": "ポークぎょうざ",
+  "desc": "Fried pork gyoza: crescent-shaped dumplings with pleated wrappers, deep-fried crisp golden-brown and blistered, on a plate",
+  "items": [
+   "toyonaka:117837"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Cheese_Gyoza_Maedaya.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cheese_Gyoza_Maedaya.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Duck_Gyoza_-_Wagamama_Flinders_Lane.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Duck_Gyoza_-_Wagamama_Flinders_Lane.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Prawn_and_Chicken_Gyoza_-_Satsuki_AUD5,AUD4.50.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Prawn_and_Chicken_Gyoza_-_Satsuki_AUD5,AUD4.50.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Gyoza,_rice,_salad_-_Ichiban_Boshi,_The_Galleries_Victoria_-_part_of_Tokyo_Ramen_Set_AUD16.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gyoza,_rice,_salad_-_Ichiban_Boshi,_The_Galleries_Victoria_-_part_of_Tokyo_Ramen_Set_AUD16.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 other dumplings, c5 sauced"
+ },
+ {
+  "key": "toyonaka-117838",
+  "ja": "ウインナーと大豆のトマト煮",
+  "desc": "Sausage and soybean tomato stew: sliced wieners and round beige soybeans with onion and carrot in a red tomato sauce in a small bowl",
+  "items": [
+   "toyonaka:117838"
+  ]
+ },
+ {
+  "key": "toyonaka-117839",
+  "ja": "チンゲン菜のサラダ",
+  "desc": "Bok choy salad: blanched pale green bok choy with carrot and corn in a light dressing in a small bowl",
+  "items": [
+   "toyonaka:117839"
+  ],
+  "refs": [],
+  "vet": "mixed salads/tables, no bok choy salad"
+ },
+ {
+  "key": "toyonaka-265078",
+  "ja": "ハートハンバーグ",
+  "desc": "Heart hamburg steak: a heart-shaped browned minced-meat patty with ketchup on a plate",
+  "items": [
+   "toyonaka:265078"
+  ]
+ },
+ {
+  "key": "toyonaka-265079",
+  "ja": "みかんゼリー",
+  "desc": "Mandarin jelly: a small cup of clear orange gelatin with whole mandarin orange segments set inside",
+  "items": [
+   "toyonaka:265079"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Kouzubukuro_Murakamikaishindo(orange_jelly).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kouzubukuro_Murakamikaishindo(orange_jelly).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 green jelly, c1 assorted, c3 crates"
+ },
+ {
+  "key": "toyonaka-261437",
+  "ja": "豚じゃが",
+  "desc": "Butajaga: thinly sliced pork simmered with potato chunks, carrot, onion, shirataki noodles and green peas in sweet soy broth in a bowl",
+  "items": [
+   "toyonaka:261437"
+  ]
+ },
+ {
+  "key": "toyonaka-261438",
+  "ja": "じゃこ天",
+  "desc": "Jakoten: a flat oval fried fish cake from Ehime, grey-brown and rough with tiny fish bones and skin specks, lightly grilled, on a plate",
+  "items": [
+   "toyonaka:261438"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Serving_jakoten_in_Dogo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Serving_jakoten_in_Dogo.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Serving_jakoten_in_Dogo_(cropped).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Serving_jakoten_in_Dogo_(cropped).jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:伊予蒲鉾_ディープライス_じゃこ天_20250403_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E4%BC%8A%E4%BA%88%E8%92%B2%E9%89%BE_%E3%83%87%E3%82%A3%E3%83%BC%E3%83%97%E3%83%A9%E3%82%A4%E3%82%B9_%E3%81%98%E3%82%83%E3%81%93%E5%A4%A9_20250403_02.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2-c6 other dishes/processing"
+ },
+ {
+  "key": "toyonaka-261439",
+  "ja": "キャベツとささみのごま酢あえ",
+  "desc": "Cabbage and chicken tender with sesame vinegar: blanched cabbage and shredded white chicken in a tan sesame vinegar dressing in a small bowl",
+  "items": [
+   "toyonaka:261439",
+   "toyonaka:112199"
+  ]
+ },
+ {
+  "key": "toyonaka-265146",
+  "ja": "肉吸い",
+  "desc": "a bowl of nikusui: clear golden dashi soup with no noodles, thin brown simmered beef slices, a soft white tofu block and chopped green onion",
+  "items": [
+   "toyonaka:265146"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Nikusui_with_Syoutama.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Nikusui_with_Syoutama.JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:ちとせ(20211104)_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%A1%E3%81%A8%E3%81%9B(20211104)_01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2-c5 sets"
+ },
+ {
+  "key": "toyonaka-265147",
+  "ja": "ごぼうのミンチカツ",
+  "desc": "Burdock menchi katsu: a round breaded deep-fried minced-meat cutlet, crisp golden panko, cut showing meat with brown burdock bits",
+  "items": [
+   "toyonaka:265147"
+  ]
+ },
+ {
+  "key": "toyonaka-265157",
+  "ja": "米粉ヒレカツ",
+  "desc": "Rice-flour hire katsu: small thick breaded deep-fried pork fillet pieces, crisp golden crust, cut showing pale white-pink pork",
+  "items": [
+   "toyonaka:265157"
+  ]
+ },
+ {
+  "key": "toyonaka-265158",
+  "ja": "スパゲティボンゴレ",
+  "desc": "Spaghetti vongole: spaghetti glossy with olive oil and garlic, with small clams in open shells and chopped parsley on a plate",
+  "items": [
+   "toyonaka:265158"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_vongole_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_vongole_2.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_alle_vongole.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_alle_vongole.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_Vongole_by_Jason_Hutchens.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_Vongole_by_Jason_Hutchens.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_Vongole_by_ayustety_in_Ginza,_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_Vongole_by_ayustety_in_Ginza,_Tokyo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2/c4 other pasta"
+ },
+ {
+  "key": "toyonaka-265161",
+  "ja": "とりそぼろ",
+  "desc": "a small dish of chicken soboro: fine dry crumbled minced chicken in tiny granules like coarse sand, light golden-brown, loose and fluffy",
+  "items": [
+   "toyonaka:265161"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Tori-soboro-don,seasoned-chicken-powder,japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Tori-soboro-don,seasoned-chicken-powder,japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Minced_chicken_and_egg_bento_of_Lawson.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Minced_chicken_and_egg_bento_of_Lawson.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "bentos, c1 other bowl"
+ },
+ {
+  "key": "toyonaka-265164",
+  "ja": "切干大根のサラダ",
+  "desc": "Kiriboshi daikon salad: pale rehydrated dried daikon strands with cucumber, carrot and ham in a light dressing in a small bowl",
+  "items": [
+   "toyonaka:265164",
+   "kumagaya:2263"
+  ]
+ },
+ {
+  "key": "toyonaka-265167",
+  "ja": "チンゲンサイともずくのスープ",
+  "desc": "Bok choy and mozuku soup: clear soup with fine slippery dark brown mozuku seaweed strands and green bok choy in a soup bowl",
+  "items": [
+   "toyonaka:265167"
+  ]
+ },
+ {
+  "key": "toyonaka-265168",
+  "ja": "チキンのチーズオーブン焼き",
+  "desc": "Chicken cheese oven bake: chicken pieces topped with melted golden-browned cheese in a small foil cup",
+  "items": [
+   "toyonaka:265168"
+  ],
+  "refs": [],
+  "vet": "ad, carrots, landscape"
+ },
+ {
+  "key": "toyonaka-265169",
+  "ja": "ツナポテトサラダ",
+  "desc": "Tuna potato salad: chunky mashed pale potato with flaked tuna, cucumber, carrot and mayonnaise in a small bowl",
+  "items": [
+   "toyonaka:265169"
+  ],
+  "refs": [],
+  "vet": "tuna/potato not clear; other salads"
+ },
+ {
+  "key": "toyonaka-265172",
+  "ja": "塩こうじスープ",
+  "desc": "Shio-koji soup: clear pale soup with napa cabbage, carrot, onion and chicken in a soup bowl",
+  "items": [
+   "toyonaka:265172"
+  ]
+ },
+ {
+  "key": "toyonaka-265174",
+  "ja": "チンジャオロース",
+  "desc": "Chinjao rosu: thin strips of beef or pork stir-fried with green pepper strips and bamboo shoot strips in glossy brown oyster sauce on a plate",
+  "items": [
+   "toyonaka:265174",
+   "kumagaya:2569"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Pepper_steak.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pepper_steak.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-cat",
+    "file": "File:20260426_Schweinefleisch_und_Paprika_Restaurant_Kyoto_Seikaen_anagoria.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:20260426_Schweinefleisch_und_Paprika_Restaurant_Kyoto_Seikaen_anagoria.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-cat",
+    "file": "File:Chin-jao_Rosu,_in_Chinese_restaurant_in_Roppongi.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chin-jao_Rosu,_in_Chinese_restaurant_in_Roppongi.jpeg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:Chinjao_Rosu_(青椒肉絲)_(27557347630).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chinjao_Rosu_(%E9%9D%92%E6%A4%92%E8%82%89%E7%B5%B2)_(27557347630).jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-cat",
+    "file": "File:Chinjao_Rosu_(青椒肉絲)_(6805698268).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chinjao_Rosu_(%E9%9D%92%E6%A4%92%E8%82%89%E7%B5%B2)_(6805698268).jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:大皿に盛られたチンジャオロース.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E5%A4%A7%E7%9A%BF%E3%81%AB%E7%9B%9B%E3%82%89%E3%82%8C%E3%81%9F%E3%83%81%E3%83%B3%E3%82%B8%E3%83%A3%E3%82%AA%E3%83%AD%E3%83%BC%E3%82%B9.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c5/c6 rice dishes"
+ },
+ {
+  "key": "toyonaka-265177",
+  "ja": "鶏すき煮",
+  "desc": "Chicken sukiyaki stew: chicken pieces simmered with napa cabbage, leek, tofu, shirataki and carrot in sweet brown soy broth in a bowl",
+  "items": [
+   "toyonaka:265177"
+  ]
+ },
+ {
+  "key": "toyonaka-265178",
+  "ja": "魚すり身カツ",
+  "desc": "Fish surimi katsu: a breaded deep-fried patty of minced fish paste, golden panko outside and white springy inside, on a plate",
+  "items": [
+   "toyonaka:265178"
+  ]
+ },
+ {
+  "key": "toyonaka-265179",
+  "ja": "茎わかめのサラダ",
+  "desc": "Kuki wakame salad: thick dark green crunchy wakame stem strips with cucumber and carrot in a light dressing in a small bowl",
+  "items": [
+   "toyonaka:265179",
+   "kumagaya:2388"
+  ]
+ },
+ {
+  "key": "toyonaka-265183",
+  "ja": "ウインナーとレタスのスープ",
+  "desc": "Wiener and lettuce soup: clear golden broth with sliced sausage rounds, soft green lettuce and onion in a soup bowl",
+  "items": [
+   "toyonaka:265183"
+  ]
+ },
+ {
+  "key": "toyonaka-265184",
+  "ja": "カップも食べられるグラタン（トマト）",
+  "desc": "Edible-cup tomato gratin: a small round baked crust cup filled with macaroni and red tomato sauce under browned melted cheese",
+  "items": [
+   "toyonaka:265184"
+  ]
+ },
+ {
+  "key": "toyonaka-265185",
+  "ja": "ミニ焼きそば",
+  "desc": "Mini yakisoba: stir-fried wavy noodles glossy dark brown with sauce, with cabbage, carrot, pork and aonori flecks, on a small plate",
+  "items": [
+   "toyonaka:265185"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Sukiya_Yakisoba_Beef_Bowl_mini.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sukiya_Yakisoba_Beef_Bowl_mini.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 tray"
+ },
+ {
+  "key": "toyonaka-265188",
+  "ja": "キャロットスープ（米粉）",
+  "desc": "Carrot soup: smooth creamy bright orange carrot potage in a soup cup",
+  "items": [
+   "toyonaka:265188"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Carrot_soup.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Carrot_soup.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "jawiki-page",
+    "file": "File:Cream_of_Carrot_Soup_(4129540261).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cream_of_Carrot_Soup_(4129540261).jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "jawiki-page",
+    "file": "File:Potage_Crécy_soup.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Potage_Cr%C3%A9cy_soup.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 clear soup, c3 topped, c4 green, c5 raw carrots"
+ },
+ {
+  "key": "toyonaka-265190",
+  "ja": "ツナとブロッコリーのサラダ",
+  "desc": "Tuna and broccoli salad: green broccoli florets with flaked tuna and corn, lightly dressed, in a small bowl",
+  "items": [
+   "toyonaka:265190",
+   "toyonaka:118634"
+  ],
+  "refs": [],
+  "vet": "c0 salad, tuna/broccoli not clear"
+ },
+ {
+  "key": "toyonaka-120167",
+  "ja": "こいのぼりハンバーグのケチャップかけ",
+  "desc": "Koinobori hamburg steak: a carp-streamer fish-shaped browned minced-meat patty with red ketchup on top, on a plate",
+  "items": [
+   "toyonaka:120167",
+   "toyonaka:266135"
+  ]
+ },
+ {
+  "key": "toyonaka-120169",
+  "ja": "ベーコンともやしのソテー",
+  "desc": "Bacon and bean sprout saute: white bean sprouts and pink bacon strips stir-fried glossy, with green chives, on a small plate",
+  "items": [
+   "toyonaka:120169"
+  ]
+ },
+ {
+  "key": "toyonaka-119636",
+  "ja": "あじの南蛮だれかけ",
+  "desc": "Horse mackerel nanban: deep-fried aji fillet pieces soaked in a clear sweet vinegar sauce with thin onion, carrot and pepper strips, on a plate",
+  "items": [
+   "toyonaka:119636"
+  ]
+ },
+ {
+  "key": "toyonaka-119637",
+  "ja": "鶏肉とアスパラガスのソテー",
+  "desc": "Chicken and asparagus saute: chicken pieces and green asparagus lengths glossy with oil on a plate",
+  "items": [
+   "toyonaka:119637"
+  ],
+  "refs": [],
+  "vet": "old ad"
+ },
+ {
+  "key": "toyonaka-118554",
+  "ja": "チリビーンズ",
+  "desc": "Chili beans: red kidney beans and minced meat in a thick red-brown tomato chili sauce with onion in a small bowl",
+  "items": [
+   "toyonaka:118554"
+  ],
+  "refs": [],
+  "vet": "dancers, illustration"
+ },
+ {
+  "key": "toyonaka-118555",
+  "ja": "かぼちゃチーズフライ",
+  "desc": "Kabocha cheese fry: breaded deep-fried balls, crisp golden panko, cut showing orange mashed pumpkin with melted cheese inside",
+  "items": [
+   "toyonaka:118555"
+  ]
+ },
+ {
+  "key": "toyonaka-118556",
+  "ja": "キャベツとハムのサラダ（フレンチドレッシング）",
+  "desc": "Cabbage and ham salad, French dressing: shredded cabbage with pink ham strips, cucumber and carrot in a creamy pale dressing in a small bowl",
+  "items": [
+   "toyonaka:118556"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:2015_0718_Warmer_Speckkrautsalat_Sölden.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2015_0718_Warmer_Speckkrautsalat_S%C3%B6lden.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 other salad, displays, engravings"
+ },
+ {
+  "key": "toyonaka-118557",
+  "ja": "ツナと人参の炒め物",
+  "desc": "Tuna and carrot stir-fry: thin orange carrot strips stir-fried with flaked tuna, glossy, in a small dish",
+  "items": [
+   "toyonaka:118557"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ninjin_Shirishiri.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Ninjin_Shirishiri.JPG",
+    "ok": true
+   }
+  ]
+ },
+ {
+  "key": "toyonaka-118560",
+  "ja": "スタミナ炒め",
+  "desc": "Stamina stir-fry: pork slices stir-fried with garlic chives, bean sprouts, cabbage and onion in a glossy garlicky soy sauce on a plate",
+  "items": [
+   "toyonaka:118560"
+  ],
+  "refs": [],
+  "vet": "set of bowls, unclear"
+ },
+ {
+  "key": "toyonaka-118561",
+  "ja": "ポークコロッケ",
+  "desc": "Pork croquette: an oval breaded deep-fried croquette, crisp golden panko, cut showing pale mashed potato with minced pork",
+  "items": [
+   "toyonaka:118561"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Milestones_-_Pork_Croquettes_(5853142656).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Milestones_-_Pork_Croquettes_(5853142656).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Milestones_-_Pork_Croquettes_(5853135812).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Milestones_-_Pork_Croquettes_(5853135812).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Milestones_-_Pork_Croquettes_(5853128946).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Milestones_-_Pork_Croquettes_(5853128946).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Milestones_-_Pork_Croquettes_(5853122406).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Milestones_-_Pork_Croquettes_(5853122406).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 plate with sauce, c4 unclear"
+ },
+ {
+  "key": "toyonaka-118563",
+  "ja": "あま夏みかん缶",
+  "desc": "a small glass dish of canned citrus: many separate peeled crescent-shaped segments, smooth glossy translucent pale yellow-orange with no membrane, floating in clear syrup; not a whole fruit, not a ball",
+  "items": [
+   "toyonaka:118563"
+  ]
+ },
+ {
+  "key": "toyonaka-119462",
+  "ja": "豆腐のみそ汁",
+  "desc": "Tofu miso soup: cloudy brown miso broth with white tofu cubes and green onion slices in a lacquered soup bowl",
+  "items": [
+   "toyonaka:119462",
+   "kumagaya:00236-2"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Pholiota_microspora_miso_soup_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pholiota_microspora_miso_soup_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Miso_Soup_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Miso_Soup_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Tofu_in_miso_soup_by_cathykid_in_Taipei.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tofu_in_miso_soup_by_cathykid_in_Taipei.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:Miso_soup_overhead.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Miso_soup_overhead.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c2/c6 sets, c1 other soup"
+ },
+ {
+  "key": "toyonaka-119463",
+  "ja": "さばのよしる干し",
+  "desc": "one semi-dried mackerel fillet grilled on a plate: a flat boneless half-fish fillet without head or tail, glossy golden-brown grilled flesh, the edge showing blue-silver striped skin; not a whole fish",
+  "items": [
+   "toyonaka:119463"
+  ]
+ },
+ {
+  "key": "toyonaka-119464",
+  "ja": "豚肉とごぼうのあまから煮",
+  "desc": "a small bowl of pork and burdock simmered in glossy sweet soy: thin slices of pork mixed with many long thin diagonal-cut slices of burdock root, dark brown woody sticks with fibrous texture, the burdock as plentiful as the pork and clearly visible",
+  "items": [
+   "toyonaka:119464"
+  ]
+ },
+ {
+  "key": "toyonaka-119466",
+  "ja": "大根の浅づけ",
+  "desc": "Lightly pickled daikon: crisp white daikon slices or sticks with green leaf bits, lightly salted, in a small dish",
+  "items": [
+   "toyonaka:119466"
+  ]
+ },
+ {
+  "key": "toyonaka-118586",
+  "ja": "アスパラガスのクリーム煮",
+  "desc": "Asparagus cream stew: green asparagus, chicken, onion and carrot in a thick white cream sauce in a small bowl",
+  "items": [
+   "toyonaka:118586"
+  ],
+  "refs": [],
+  "vet": "engravings"
+ },
+ {
+  "key": "toyonaka-118587",
+  "ja": "いかナゲット",
+  "desc": "Squid nuggets: small oval deep-fried battered squid nuggets, golden brown, on a plate",
+  "items": [
+   "toyonaka:118587",
+   "kumagaya:00311"
+  ]
+ },
+ {
+  "key": "toyonaka-118588",
+  "ja": "チンゲン菜とハムのソテー",
+  "desc": "Bok choy and ham saute: pale green bok choy and pink ham strips glossy with oil on a small plate",
+  "items": [
+   "toyonaka:118588"
+  ]
+ },
+ {
+  "key": "toyonaka-118589",
+  "ja": "ビーンズサラダ",
+  "desc": "Bean salad: mixed round beans, red kidney, white and green soybeans, with corn and cucumber dice in a light dressing in a small bowl",
+  "items": [
+   "toyonaka:118589"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Colourful_bean_salad.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Colourful_bean_salad.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Bean_salad.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bean_salad.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 plain beans, others other"
+ },
+ {
+  "key": "toyonaka-118625",
+  "ja": "厚揚げのねぎソースかけ",
+  "desc": "Atsuage with green onion sauce: grilled thick fried tofu squares, golden skin and white inside, topped with chopped green onion in brown soy sauce",
+  "items": [
+   "toyonaka:118625"
+  ]
+ },
+ {
+  "key": "toyonaka-118627",
+  "ja": "ちりめんじゃこと小松菜の炒め物",
+  "desc": "a small dish of stir-fried komatsuna: chopped leafy dark green leaves and stems, wilted and glossy, with lots of tiny dried white baby sardines, each a thin white sliver with black dot eyes, scattered all over; leafy greens, not green beans, no meat",
+  "items": [
+   "toyonaka:118627",
+   "toyonaka:118980"
+  ]
+ },
+ {
+  "key": "toyonaka-119259",
+  "ja": "ジュリエンヌスープ（ポークスープ・出し昆布）",
+  "desc": "Julienne soup: clear golden broth with thin matchstick strips of carrot, celery, onion and cabbage in a soup bowl",
+  "items": [
+   "toyonaka:119259"
+  ],
+  "refs": [],
+  "vet": "ads, curry soups, letter"
+ },
+ {
+  "key": "toyonaka-119260",
+  "ja": "鶏肉のから揚げ",
+  "desc": "Karaage: Japanese fried chicken, bumpy irregular chunks with crisp deep golden-brown crust, on a plate with a lemon wedge",
+  "items": [
+   "toyonaka:119260"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Chicken_karaage_006.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_karaage_006.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Chicken_karaage_20080129.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_karaage_20080129.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2/c3 other fried chicken, salad, set"
+ },
+ {
+  "key": "toyonaka-119261",
+  "ja": "春野菜とクイッティオのカレーソテー",
+  "desc": "Spring vegetable and kuy teav curry saute: flat white rice noodles stir-fried with cabbage, carrot, peas and pork, tinted yellow with curry, on a plate",
+  "items": [
+   "toyonaka:119261"
+  ]
+ },
+ {
+  "key": "toyonaka-118631",
+  "ja": "牛どん",
+  "desc": "Gyudon topping without rice: thin sweet soy-simmered beef slices with soft translucent onion in brown broth in a bowl",
+  "items": [
+   "toyonaka:118631"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:どん亭_牛丼.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%A9%E3%82%93%E4%BA%AD_%E7%89%9B%E4%B8%BC.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:JP_日本_Japan_京都_Kyoto_四條_Shijo_side_Sukiya_Restaurant_food_Gyudon_牛肉丼_beef_toppings_and_rice_bowl_June_2026_N13P_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:JP_%E6%97%A5%E6%9C%AC_Japan_%E4%BA%AC%E9%83%BD_Kyoto_%E5%9B%9B%E6%A2%9D_Shijo_side_Sukiya_Restaurant_food_Gyudon_%E7%89%9B%E8%82%89%E4%B8%BC_beef_toppings_and_rice_bowl_June_2026_N13P_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:JP_日本_Japan_京都_Kyoto_四條_Shijo_side_Sukiya_Restaurant_food_Gyudon_牛肉丼_beef_toppings_and_rice_bowl_1914pm_June_2026_N13P_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:JP_%E6%97%A5%E6%9C%AC_Japan_%E4%BA%AC%E9%83%BD_Kyoto_%E5%9B%9B%E6%A2%9D_Shijo_side_Sukiya_Restaurant_food_Gyudon_%E7%89%9B%E8%82%89%E4%B8%BC_beef_toppings_and_rice_bowl_1914pm_June_2026_N13P_02.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:JP_日本_Japan_京都_Kyoto_四條_Shijo_side_Sukiya_Restaurant_food_Gyudon_牛肉丼_beef_toppings_and_rice_bowl_1914pm_June_2026_N13P_06.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:JP_%E6%97%A5%E6%9C%AC_Japan_%E4%BA%AC%E9%83%BD_Kyoto_%E5%9B%9B%E6%A2%9D_Shijo_side_Sukiya_Restaurant_food_Gyudon_%E7%89%9B%E8%82%89%E4%B8%BC_beef_toppings_and_rice_bowl_1914pm_June_2026_N13P_06.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-search",
+    "file": "File:JP_日本_Japan_京都_Kyoto_四條_Shijo_side_Sukiya_Restaurant_food_Gyudon_牛肉丼_beef_toppings_and_rice_bowl_1914pm_June_2026_N13P_04.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:JP_%E6%97%A5%E6%9C%AC_Japan_%E4%BA%AC%E9%83%BD_Kyoto_%E5%9B%9B%E6%A2%9D_Shijo_side_Sukiya_Restaurant_food_Gyudon_%E7%89%9B%E8%82%89%E4%B8%BC_beef_toppings_and_rice_bowl_1914pm_June_2026_N13P_04.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 other bowl, c5/c7 heavy toppings"
+ },
+ {
+  "key": "toyonaka-118643",
+  "ja": "おざく",
+  "desc": "Ozaku: Akita-style stew with chunks of taro, carrot, daikon, burdock, konnyaku and chicken in a light soy broth in a bowl",
+  "items": [
+   "toyonaka:118643"
+  ],
+  "refs": [],
+  "vet": "ukiyo-e prints"
+ },
+ {
+  "key": "toyonaka-118644",
+  "ja": "かつおフライのソースかけ",
+  "desc": "Fried bonito with sauce: thick breaded deep-fried katsuo pieces with dark red fish inside, drizzled with brown sauce, on a plate",
+  "items": [
+   "toyonaka:118644"
+  ],
+  "refs": [],
+  "vet": "no bonito fry; stews, udon"
+ },
+ {
+  "key": "toyonaka-118645",
+  "ja": "抹茶プリン",
+  "desc": "Matcha pudding: a small cup of smooth set pale green tea custard pudding",
+  "items": [
+   "toyonaka:118645"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Starbucks_matcha_pudding_(close-up).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Starbucks_matcha_pudding_(close-up).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Starbucks_matcha_pudding.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Starbucks_matcha_pudding.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "parfait, drinks, shelves"
+ },
+ {
+  "key": "toyonaka-118646",
+  "ja": "たけのこと豚肉のしぐれ煮",
+  "desc": "Bamboo shoot and pork shigure-ni: pork slices and bamboo shoot pieces simmered dark brown in sweet soy with ginger, glossy, in a small bowl",
+  "items": [
+   "toyonaka:118646"
+  ]
+ },
+ {
+  "key": "toyonaka-118657",
+  "ja": "じゃがいものミルクスープ",
+  "desc": "Potato milk soup: creamy white milk soup with potato cubes, onion, carrot and bacon in a soup bowl",
+  "items": [
+   "toyonaka:118657"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Kesäkeitto_DSC04420_C.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Kes%C3%A4keitto_DSC04420_C.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c2 unclear, others other"
+ },
+ {
+  "key": "toyonaka-118658",
+  "ja": "お魚フライ",
+  "desc": "Fish fry: a breaded deep-fried white fish fillet with crisp golden panko crust, cut showing flaky white flesh, on a plate",
+  "items": [
+   "toyonaka:118658"
+  ],
+  "refs": [],
+  "vet": "spiced pan-fried whole fish, not breaded fry"
+ },
+ {
+  "key": "toyonaka-118659",
+  "ja": "鶏肉とコーンの炒め物",
+  "desc": "Chicken and corn stir-fry: chicken pieces with yellow corn kernels, onion and green pepper glossy with oil on a plate",
+  "items": [
+   "toyonaka:118659"
+  ],
+  "refs": [],
+  "vet": "no chicken-corn stir-fry"
+ },
+ {
+  "key": "toyonaka-118661",
+  "ja": "りんご缶",
+  "desc": "Canned apple: soft pale yellow translucent apple slices in clear syrup in a small dish",
+  "items": [
+   "toyonaka:118661"
+  ],
+  "refs": [],
+  "vet": "labels, fresh apples, cans unclear"
+ },
+ {
+  "key": "toyonaka-118664",
+  "ja": "マーボー厚揚げ",
+  "desc": "Mabo atsuage: cubes of fried tofu with golden skin in a red-brown spicy minced pork sauce with green onion in a small bowl",
+  "items": [
+   "toyonaka:118664"
+  ]
+ },
+ {
+  "key": "toyonaka-118665",
+  "ja": "人参しゅうまい",
+  "desc": "Carrot shumai: small steamed pork dumplings covered in fine orange carrot shreds, on a plate",
+  "items": [
+   "toyonaka:118665"
+  ],
+  "refs": [],
+  "vet": "pilaf, dim sum unclear"
+ },
+ {
+  "key": "toyonaka-118666",
+  "ja": "ささみとごぼうのごまサラダ（マヨネーズ風ドレッシング）",
+  "desc": "Chicken tender and burdock sesame salad: brown burdock strips, carrot and shredded white chicken in a creamy tan sesame mayo dressing in a small bowl",
+  "items": [
+   "toyonaka:118666"
+  ]
+ },
+ {
+  "key": "toyonaka-118667",
+  "ja": "マッシュポテト",
+  "desc": "Mashed potato: a smooth mound of creamy pale yellow-white mashed potato in a small dish",
+  "items": [
+   "toyonaka:118667"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:MashedPotatoes.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:MashedPotatoes.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "enwiki",
+    "file": "File:Sous_vide_mashed_potatoes.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sous_vide_mashed_potatoes.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki-page",
+    "file": "File:2021-11-25_21_30_25_Mashed_potatoes_with_gravy_from_Wegmans_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2021-11-25_21_30_25_Mashed_potatoes_with_gravy_from_Wegmans_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "plates with other food, machine"
+ },
+ {
+  "key": "toyonaka-118670",
+  "ja": "豚肉とキャベツのスープ",
+  "desc": "Pork and cabbage soup: clear golden broth with pork slices, soft cabbage, onion and carrot in a soup bowl",
+  "items": [
+   "toyonaka:118670"
+  ],
+  "refs": [],
+  "vet": "no clear pork-cabbage soup"
+ },
+ {
+  "key": "toyonaka-118671",
+  "ja": "大豆とごぼうのミンチカツ",
+  "desc": "Soybean and burdock menchi katsu: a round breaded deep-fried cutlet, golden panko outside, cut showing minced meat with beige soybeans and burdock bits",
+  "items": [
+   "toyonaka:118671"
+  ]
+ },
+ {
+  "key": "toyonaka-118672",
+  "ja": "こんにゃくと鶏肉の炒め物",
+  "desc": "Konnyaku and chicken stir-fry: grey speckled konnyaku pieces and chicken stir-fried in glossy brown soy with carrot in a small dish",
+  "items": [
+   "toyonaka:118672"
+  ]
+ },
+ {
+  "key": "toyonaka-118673",
+  "ja": "小松菜の和え物",
+  "desc": "Komatsuna aemono: boiled green komatsuna lengths with carrot strips and bean sprouts in a light soy dressing in a small bowl",
+  "items": [
+   "toyonaka:118673"
+  ]
+ },
+ {
+  "key": "toyonaka-120284",
+  "ja": "タッカルビ",
+  "desc": "Dak galbi: chicken pieces, cabbage, onion and short white chewy rice cake cylinders stir-fried in a thick red gochujang sauce on a plate",
+  "items": [
+   "toyonaka:120284"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Korean_cuisine-Dakgalbi-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_cuisine-Dakgalbi-01.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Dakgalbi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dakgalbi.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-cat",
+    "file": "File:Chicken_galbi_a0.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_galbi_a0.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-cat",
+    "file": "File:Chicken_galbi_a1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_galbi_a1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 bbq grill, c3-c5 unclear"
+ },
+ {
+  "key": "toyonaka-120286",
+  "ja": "チンゲン菜のオイスターソース炒め",
+  "desc": "Bok choy with oyster sauce: pale green bok choy stems and dark leaves in a glossy brown oyster sauce on a plate",
+  "items": [
+   "toyonaka:120286"
+  ],
+  "refs": [],
+  "vet": "ramen, spring roll, table"
+ },
+ {
+  "key": "toyonaka-120287",
+  "ja": "こんにゃく寒天とわかめのサラダ（かんきつドレッシング）",
+  "desc": "Konnyaku agar and wakame salad: translucent clear jelly noodle strands with green wakame and cucumber in a citrus dressing in a small bowl",
+  "items": [
+   "toyonaka:120287"
+  ]
+ },
+ {
+  "key": "toyonaka-119087",
+  "ja": "厚揚げのみそ汁",
+  "desc": "Atsuage miso soup: cloudy brown miso broth with cubes of fried tofu with golden skin and green onion in a lacquered soup bowl",
+  "items": [
+   "toyonaka:119087",
+   "kumagaya:907",
+   "toyonaka:266741"
+  ]
+ },
+ {
+  "key": "toyonaka-119088",
+  "ja": "さわらのゆずしょうゆかけ",
+  "desc": "Sawara with yuzu soy: a grilled Spanish mackerel fillet with white flesh and grey skin, drizzled with brown yuzu soy sauce, on a plate",
+  "items": [
+   "toyonaka:119088",
+   "toyonaka:266202"
+  ]
+ },
+ {
+  "key": "toyonaka-119090",
+  "ja": "もやしの炒め物",
+  "desc": "Bean sprout stir-fry: white bean sprouts stir-fried glossy with green chives and carrot strips on a small plate",
+  "items": [
+   "toyonaka:119090"
+  ],
+  "refs": [],
+  "vet": "cabbage/greens/noodle stir-fries, sprouts not main"
+ },
+ {
+  "key": "toyonaka-119091",
+  "ja": "すりおろしりんごゼリー",
+  "desc": "Grated apple jelly: a small cup of pale yellow translucent jelly with fine grated apple pulp suspended inside",
+  "items": [
+   "toyonaka:119091"
+  ],
+  "refs": [],
+  "vet": "old illustrations, drink"
+ },
+ {
+  "key": "toyonaka-118872",
+  "ja": "さけフライ",
+  "desc": "Salmon fry: a breaded deep-fried salmon fillet with crisp golden panko, cut showing pink-orange flesh, on a plate",
+  "items": [
+   "toyonaka:118872",
+   "toyonaka:266159"
+  ],
+  "refs": [],
+  "vet": "grilled salmon, ponds, fish swimming"
+ },
+ {
+  "key": "toyonaka-118873",
+  "ja": "鶏肉とキャベツのソテー",
+  "desc": "Chicken and cabbage saute: chicken pieces with soft pale cabbage and carrot glossy with oil on a plate",
+  "items": [
+   "toyonaka:118873"
+  ],
+  "refs": [],
+  "vet": "curry pan, cook"
+ },
+ {
+  "key": "toyonaka-118696",
+  "ja": "とんかつ",
+  "desc": "Tonkatsu: a thick breaded deep-fried pork cutlet with crisp golden panko, sliced in strips showing white-pink pork, on a plate with shredded cabbage",
+  "items": [
+   "toyonaka:118696",
+   "kumagaya:02947"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Tonkatsu_of_Kimukatsu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tonkatsu_of_Kimukatsu.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Tonkatsu_by_ayustety_in_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tonkatsu_by_ayustety_in_Tokyo.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:Tonkatsu_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tonkatsu_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "enwiki",
+    "file": "File:\"Amai-Yuwaku\"_Special_Loin_Pork_Cutlet1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%22Amai-Yuwaku%22_Special_Loin_Pork_Cutlet1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 other, c3 sando, c5 building, c7 set"
+ },
+ {
+  "key": "toyonaka-118697",
+  "ja": "野菜のドレッシング和え（和風ドレッシング）",
+  "desc": "Vegetables with Japanese dressing: cabbage, cucumber, carrot and corn tossed in a brown soy oil dressing in a small bowl",
+  "items": [
+   "toyonaka:118697"
+  ],
+  "refs": [],
+  "vet": "fruit carving, engravings, text"
+ },
+ {
+  "key": "toyonaka-118698",
+  "ja": "フルーツ杏仁豆腐",
+  "desc": "Fruit almond tofu: cubes of smooth white almond jelly with mandarin, peach and pineapple in syrup in a small cup",
+  "items": [
+   "toyonaka:118698"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Almond_tofu_June_2020.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Almond_tofu_June_2020.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 bento, c2 chart"
+ },
+ {
+  "key": "toyonaka-118897",
+  "ja": "チンゲン菜のスープ（チキンスープ）",
+  "desc": "Bok choy soup: clear golden chicken broth with green bok choy pieces and carrot strips in a soup bowl",
+  "items": [
+   "toyonaka:118897",
+   "toyonaka:119278"
+  ],
+  "refs": [],
+  "vet": "bok choy dishes not clear soups"
+ },
+ {
+  "key": "toyonaka-118898",
+  "ja": "鶏肉の黒こしょう焼き",
+  "desc": "Black pepper chicken: two grilled chicken pieces with browned skin speckled with coarse black pepper, on a plate",
+  "items": [
+   "toyonaka:118898"
+  ],
+  "refs": [],
+  "vet": "roast chicken without visible pepper; other dishes"
+ },
+ {
+  "key": "toyonaka-118899",
+  "ja": "バジルスパゲティ",
+  "desc": "Basil spaghetti: spaghetti coated in bright green basil pesto with bits of bacon or vegetables on a plate",
+  "items": [
+   "toyonaka:118899"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Basil_pesto_spaghetti_and_tomato_juice.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Basil_pesto_spaghetti_and_tomato_juice.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 tomato, c3/c5 vongole, others other"
+ },
+ {
+  "key": "toyonaka-118900",
+  "ja": "ツナと玉ねぎのサラダ",
+  "desc": "Tuna and onion salad: thin raw onion slices with flaked tuna, cucumber and carrot in a light dressing in a small bowl",
+  "items": [
+   "toyonaka:118900"
+  ],
+  "refs": [],
+  "vet": "no clear tuna-onion salad"
+ },
+ {
+  "key": "toyonaka-266134",
+  "ja": "白身魚団子のすまし汁",
+  "desc": "Clear soup with white fish dumplings: soft round pale grey-white fish paste balls in clear golden dashi with green onion and carrot in a lacquered soup bowl",
+  "items": [
+   "toyonaka:266134"
+  ]
+ },
+ {
+  "key": "toyonaka-266136",
+  "ja": "豚肉とピーマンのオイスターソース炒め",
+  "desc": "Pork and green pepper oyster stir-fry: pork slices and green pepper strips with onion in glossy dark brown oyster sauce on a plate",
+  "items": [
+   "toyonaka:266136"
+  ],
+  "refs": [],
+  "vet": "plates unclear, menu board"
+ },
+ {
+  "key": "toyonaka-266725",
+  "ja": "肉団子の照り焼き",
+  "desc": "Teriyaki meatballs: round fried meatballs glazed glossy dark brown with sweet soy sauce, sesame on top, in a small dish",
+  "items": [
+   "toyonaka:266725"
+  ]
+ },
+ {
+  "key": "toyonaka-266726",
+  "ja": "マカロニソテー",
+  "desc": "Macaroni saute: elbow macaroni stir-fried glossy with ham, cabbage, carrot and corn on a plate",
+  "items": [
+   "toyonaka:266726"
+  ],
+  "refs": [],
+  "vet": "mixed plate, ad"
+ },
+ {
+  "key": "toyonaka-266147",
+  "ja": "肉うどんじる",
+  "desc": "Niku udon soup: thick white udon noodles in clear golden soy dashi topped with sweet simmered beef slices and green onion in a bowl",
+  "items": [
+   "toyonaka:266147"
+  ]
+ },
+ {
+  "key": "toyonaka-266149",
+  "ja": "ささみときゅうりの酢の物",
+  "desc": "Chicken tender and cucumber sunomono: thin green cucumber slices with shredded white chicken and wakame in clear vinegar in a small dish",
+  "items": [
+   "toyonaka:266149"
+  ]
+ },
+ {
+  "key": "toyonaka-266154",
+  "ja": "ひき肉と野菜のチャプチェ",
+  "desc": "Japchae with minced meat: glossy translucent grey sweet potato glass noodles stir-fried with minced meat, carrot, spinach, onion and sesame on a plate",
+  "items": [
+   "toyonaka:266154"
+  ]
+ },
+ {
+  "key": "toyonaka-266160",
+  "ja": "ピヨピヨサラダ",
+  "desc": "Piyopiyo salad: a cheerful salad with yellow crumbled egg and corn like chicks over cabbage, cucumber and carrot in a small bowl",
+  "items": [
+   "toyonaka:266160"
+  ]
+ },
+ {
+  "key": "toyonaka-267052",
+  "ja": "棒ぎょうざ",
+  "desc": "Bo-gyoza: long thin stick-shaped dumplings with rolled wrappers, deep-fried crisp golden-brown, on a plate",
+  "items": [
+   "toyonaka:267052"
+  ]
+ },
+ {
+  "key": "toyonaka-266385",
+  "ja": "フランクフルトソーセージ",
+  "desc": "Frankfurter sausage: one long plump reddish-brown grilled frankfurter with a glossy taut skin on a plate",
+  "items": [
+   "toyonaka:266385"
+  ],
+  "refs": [
+   {
+    "n": 7,
+    "origin": "jawiki-page",
+    "file": "File:Nürnberger_Bratwürstchen.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:N%C3%BCrnberger_Bratw%C3%BCrstchen.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 hot dog, c1 ring sausage, others other"
+ },
+ {
+  "key": "toyonaka-266742",
+  "ja": "かつおのごまがらめ",
+  "desc": "Bonito with sesame glaze: fried dark red-brown katsuo chunks coated in sweet soy glaze and lots of white sesame seeds, in a small dish",
+  "items": [
+   "toyonaka:266742"
+  ]
+ },
+ {
+  "key": "toyonaka-266173",
+  "ja": "セルフケチャップライスの具",
+  "desc": "Ketchup rice topping: diced chicken, onion, carrot and green peas cooked in red ketchup sauce, in a small bowl, to mix into rice",
+  "items": [
+   "toyonaka:266173"
+  ]
+ },
+ {
+  "key": "toyonaka-266175",
+  "ja": "バジルポテト",
+  "desc": "Basil potato: roasted potato wedges or cubes with skin, glossy with oil and sprinkled with green dried basil, on a plate",
+  "items": [
+   "toyonaka:266175"
+  ],
+  "refs": [],
+  "vet": "egg plates, field, other"
+ },
+ {
+  "key": "toyonaka-266179",
+  "ja": "チキンヌードルスープ",
+  "desc": "Chicken noodle soup: clear golden broth with short thin noodles, chicken pieces, carrot, onion and parsley in a soup bowl",
+  "items": [
+   "toyonaka:266179"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Chicken_Noodle_Soup_US.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_Noodle_Soup_US.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Chicken_noodle_soup_(cropped).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_noodle_soup_(cropped).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1-c4 other soups"
+ },
+ {
+  "key": "toyonaka-266180",
+  "ja": "カップも食べられるグラタン",
+  "desc": "Edible-cup gratin: a small round baked crust cup filled with macaroni in white cream sauce under browned bubbly cheese",
+  "items": [
+   "toyonaka:266180"
+  ]
+ },
+ {
+  "key": "toyonaka-266757",
+  "ja": "おさかなそぼろ",
+  "desc": "Fish soboro: fine crumbled cooked white fish flakes seasoned sweet soy, pale beige-brown and fluffy, in a small dish",
+  "items": [
+   "toyonaka:266757"
+  ],
+  "refs": [],
+  "vet": "packaged sticks"
+ },
+ {
+  "key": "toyonaka-266758",
+  "ja": "ふきとつくね団子のすまし汁",
+  "desc": "Clear soup with fuki and tsukune: clear dashi with pale green butterbur stalk pieces and round brown chicken meatballs in a lacquered soup bowl",
+  "items": [
+   "toyonaka:266758"
+  ]
+ },
+ {
+  "key": "toyonaka-266759",
+  "ja": "太刀魚のレモン醤油かけ",
+  "desc": "a plate with a grilled hairtail fillet: a long flat ribbon-like strip of fish with bright shiny metallic silver skin like aluminium foil, no stripes or scales, and white flesh, drizzled with a little brown lemon soy sauce, a lemon slice beside; not mackerel",
+  "items": [
+   "toyonaka:266759"
+  ]
+ },
+ {
+  "key": "toyonaka-266760",
+  "ja": "もやしのごま酢あえ",
+  "desc": "Bean sprouts with sesame vinegar: white bean sprouts with cucumber and carrot strips in a tan sesame vinegar dressing in a small bowl",
+  "items": [
+   "toyonaka:266760",
+   "toyonaka:110014"
+  ],
+  "refs": [],
+  "vet": "table spread"
+ },
+ {
+  "key": "toyonaka-266190",
+  "ja": "レタスと春雨のスープ",
+  "desc": "Lettuce and harusame soup: clear golden broth with thin translucent glass noodles, soft green lettuce and carrot in a soup bowl",
+  "items": [
+   "toyonaka:266190"
+  ]
+ },
+ {
+  "key": "toyonaka-266191",
+  "ja": "鶏肉のオニオンソースかけ",
+  "desc": "Chicken with onion sauce: grilled chicken pieces covered in a brown sauce of grated and chopped onion, on a plate",
+  "items": [
+   "toyonaka:266191"
+  ],
+  "refs": [],
+  "vet": "curry-like stews, onion sauce not clear"
+ },
+ {
+  "key": "toyonaka-266192",
+  "ja": "ウインナーとコーンのソテー",
+  "desc": "Wiener and corn saute: sliced sausage rounds with yellow corn kernels and green pepper glossy with butter on a small plate",
+  "items": [
+   "toyonaka:266192"
+  ]
+ },
+ {
+  "key": "toyonaka-266814",
+  "ja": "アロエ入りフルーツミックス",
+  "desc": "Fruit mix with aloe: translucent clear aloe vera cubes with mandarin, peach and pineapple in syrup in a small cup",
+  "items": [
+   "toyonaka:266814"
+  ]
+ },
+ {
+  "key": "toyonaka-266200",
+  "ja": "のりの佃煮",
+  "desc": "Nori tsukudani: a glossy jet-black jam-like paste of soy-simmered seaweed in a small dish",
+  "items": [
+   "toyonaka:266200"
+  ],
+  "refs": [],
+  "vet": "set trays"
+ },
+ {
+  "key": "toyonaka-266201",
+  "ja": "切干大根の味噌汁",
+  "desc": "Kiriboshi daikon miso soup: cloudy brown miso broth with tangled pale dried daikon strands, aburaage and green onion in a lacquered soup bowl",
+  "items": [
+   "toyonaka:266201"
+  ]
+ },
+ {
+  "key": "toyonaka-266203",
+  "ja": "うらかみそぼろ",
+  "desc": "Urakami soboro: Nagasaki stir-simmer of pork strips, burdock, carrot, konnyaku, bean sprouts and kamaboko in sweet soy, glossy, in a small bowl",
+  "items": [
+   "toyonaka:266203"
+  ]
+ },
+ {
+  "key": "toyonaka-266763",
+  "ja": "クリームスープスパゲティ",
+  "desc": "Cream soup spaghetti: spaghetti pieces with chicken, onion, carrot and mushrooms in a thin creamy white soup in a bowl",
+  "items": [
+   "toyonaka:266763"
+  ],
+  "refs": [],
+  "vet": "ads, buildings; c0 unclear"
+ },
+ {
+  "key": "toyonaka-266764",
+  "ja": "ピーマン肉詰めフライ",
+  "desc": "Fried stuffed green pepper: halves of green bell pepper filled with minced meat, breaded and deep-fried golden, showing green edges, on a plate",
+  "items": [
+   "toyonaka:266764"
+  ],
+  "refs": [],
+  "vet": "c2 stuffed peppers not fried, others other"
+ },
+ {
+  "key": "toyonaka-266212",
+  "ja": "えんどう豆のかき揚げ",
+  "desc": "Pea kakiage: a round crisp tempura fritter of bright green peas held together with onion strips in pale golden batter",
+  "items": [
+   "toyonaka:266212"
+  ],
+  "refs": [],
+  "vet": "bowl, peas not visible"
+ },
+ {
+  "key": "toyonaka-266213",
+  "ja": "切干大根の肉味噌",
+  "desc": "Kiriboshi daikon with meat miso: pale dried daikon strands stir-fried with minced pork in a thick brown sweet miso sauce in a small bowl",
+  "items": [
+   "toyonaka:266213"
+  ]
+ },
+ {
+  "key": "toyonaka-266423",
+  "ja": "鶏と野菜のフリッター",
+  "desc": "Chicken and vegetable fritters: puffy pale golden battered deep-fried chicken and vegetable pieces, smooth not panko, on a plate",
+  "items": [
+   "toyonaka:266423"
+  ],
+  "refs": [],
+  "vet": "engravings, menu, bottle"
+ },
+ {
+  "key": "toyonaka-266424",
+  "ja": "ハムとチンゲンサイのサラダ",
+  "desc": "Ham and bok choy salad: blanched pale green bok choy with pink ham strips and carrot in a light dressing in a small bowl",
+  "items": [
+   "toyonaka:266424"
+  ]
+ },
+ {
+  "key": "toyonaka-266222",
+  "ja": "はっと汁",
+  "desc": "Hatto-jiru: Tohoku soup with flat thin chewy torn wheat dough pieces, chicken, burdock, carrot, mushrooms and green onion in soy broth in a bowl",
+  "items": [
+   "toyonaka:266222"
+  ],
+  "refs": [],
+  "vet": "temples, portrait"
+ },
+ {
+  "key": "toyonaka-266224",
+  "ja": "牛肉とひじきの炒め煮",
+  "desc": "a small bowl of simmered hijiki: lots of tiny short black seaweed sprigs like little black grains of rice, mixed with thin beef slices, carrot matchsticks and konnyaku strips in glossy sweet soy; no long wide seaweed strips",
+  "items": [
+   "toyonaka:266224"
+  ]
+ },
+ {
+  "key": "toyonaka-122489",
+  "ja": "トマト豚じゃが",
+  "desc": "Tomato butajaga: pork, potato chunks, carrot and onion simmered in a red-orange tomato soy sauce in a bowl",
+  "items": [
+   "toyonaka:122489"
+  ]
+ },
+ {
+  "key": "toyonaka-122490",
+  "ja": "ひじき入りぎょうざ",
+  "desc": "Hijiki gyoza: crescent pleated dumplings deep-fried golden, one cut showing meat filling with black hijiki specks, on a plate",
+  "items": [
+   "toyonaka:122490"
+  ]
+ },
+ {
+  "key": "toyonaka-122491",
+  "ja": "チンゲン菜の和え物",
+  "desc": "Bok choy aemono: blanched pale green bok choy with carrot strips in a light soy sesame dressing in a small bowl",
+  "items": [
+   "toyonaka:122491"
+  ]
+ },
+ {
+  "key": "toyonaka-122492",
+  "ja": "キャベツのピリ辛じゃこ炒め",
+  "desc": "Spicy cabbage and jako stir-fry: soft cabbage pieces with tiny dried white baby sardines and red chili flakes, glossy, on a small plate",
+  "items": [
+   "toyonaka:122492"
+  ]
+ },
+ {
+  "key": "toyonaka-110010",
+  "ja": "菜めし",
+  "desc": "Nameshi: white steamed rice mixed with finely chopped green daikon or turnip leaves in a rice bowl",
+  "items": [
+   "toyonaka:110010"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Nameshi_1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nameshi_1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1-c5 sets, c6 building"
+ },
+ {
+  "key": "toyonaka-110015",
+  "ja": "ツナとピーマンの炒め物",
+  "desc": "Tuna and green pepper stir-fry: green pepper strips stir-fried with flaked tuna, glossy, in a small dish",
+  "items": [
+   "toyonaka:110015"
+  ]
+ },
+ {
+  "key": "toyonaka-106857",
+  "ja": "ハヤシ（ごはんなし）",
+  "desc": "a deep bowl of hayashi sauce: a glossy thick dark reddish-brown gravy like beef stew, with thin soft brown beef slices, onion and sliced mushrooms",
+  "items": [
+   "toyonaka:106857",
+   "kumagaya:230"
+  ],
+  "refs": [],
+  "vet": "c0 served with rice (name says no rice); wrestlers"
+ },
+ {
+  "key": "toyonaka-106858",
+  "ja": "卵ロール",
+  "desc": "Egg roll: a rolled yellow omelette log with a spiral of layers, sometimes around a filling, cut into rounds on a plate",
+  "items": [
+   "toyonaka:106858"
+  ],
+  "refs": [],
+  "vet": "no egg roll visible"
+ },
+ {
+  "key": "toyonaka-106859",
+  "ja": "マカロニサラダ（マヨネーズ風ドレッシング）",
+  "desc": "Macaroni salad: elbow macaroni with ham, cucumber and carrot coated in creamy white mayonnaise in a small bowl",
+  "items": [
+   "toyonaka:106859"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "enwiki-page",
+    "file": "File:Chicken_macaroni_salad.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_macaroni_salad.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-cat",
+    "file": "File:0001jfPhilippine_cuisine_dishes_Baliuag_Bulacafvf_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:0001jfPhilippine_cuisine_dishes_Baliuag_Bulacafvf_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-cat",
+    "file": "File:02859jfCuisine_of_Bulacan_foodfvf_12.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:02859jfCuisine_of_Bulacan_foodfvf_12.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c1 other pasta salads, c7 tub"
+ },
+ {
+  "key": "toyonaka-106844",
+  "ja": "かみかみどん",
+  "desc": "Kamikami don topping: chewy stir-fried mix of minced meat, diced konnyaku, burdock, lotus root and soybeans in sweet soy, in a small bowl",
+  "items": [
+   "toyonaka:106844"
+  ]
+ },
+ {
+  "key": "toyonaka-106848",
+  "ja": "かみかみ大豆",
+  "desc": "Kamikami soybeans: fried crunchy beige soybeans and small dried fish coated in a glossy sweet soy glaze in a small dish",
+  "items": [
+   "toyonaka:106848"
+  ]
+ },
+ {
+  "key": "toyonaka-120304",
+  "ja": "ベーコンとじゃがいものトマト煮",
+  "desc": "Bacon and potato tomato stew: potato chunks and bacon with onion in a red tomato sauce in a small bowl",
+  "items": [
+   "toyonaka:120304"
+  ],
+  "refs": [],
+  "vet": "old images"
+ },
+ {
+  "key": "toyonaka-121187",
+  "ja": "担担ビーフン",
+  "desc": "Tantan bifun: thin white rice vermicelli stir-fried with minced pork, bok choy and carrot in a reddish sesame chili sauce on a plate",
+  "items": [
+   "toyonaka:121187"
+  ],
+  "refs": [],
+  "vet": "menu"
+ },
+ {
+  "key": "toyonaka-121188",
+  "ja": "鶏肉のバーベキューソースかけ",
+  "desc": "Chicken with barbecue sauce: two grilled chicken pieces covered in a thick glossy dark red-brown barbecue sauce, on a plate",
+  "items": [
+   "toyonaka:121188"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Chicken_and_pork_ear_with_barbecue_sauce.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_and_pork_ear_with_barbecue_sauce.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Barbecued_chicken_drumsticks-02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Barbecued_chicken_drumsticks-02.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 skewers, c2 other, c4 dish unclear"
+ },
+ {
+  "key": "toyonaka-121189",
+  "ja": "玉ねぎとウインナーのソテー",
+  "desc": "Onion and wiener saute: soft golden onion slices with sausage rounds glossy with oil on a small plate",
+  "items": [
+   "toyonaka:121189"
+  ]
+ },
+ {
+  "key": "toyonaka-112197",
+  "ja": "プルコギ",
+  "desc": "Bulgogi: thin sweet soy-marinated beef slices stir-fried with onion, carrot, green onion and sesame, glossy brown, on a plate",
+  "items": [
+   "toyonaka:112197"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Korean.cuisine-Bulgogi-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean.cuisine-Bulgogi-01.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Bulgogi_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bulgogi_2.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Korean_barbeque-Bulgogi-06.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_barbeque-Bulgogi-06.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "enwiki-page",
+    "file": "File:Bassak-bulgogi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bassak-bulgogi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2/c5 table spreads, c4 soup, c7 unclear"
+ },
+ {
+  "key": "toyonaka-121212",
+  "ja": "卵入りコーンスープ",
+  "desc": "Egg corn soup: thickened pale yellow creamy corn soup with soft egg ribbons and corn kernels in a soup bowl",
+  "items": [
+   "toyonaka:121212"
+  ],
+  "refs": [],
+  "vet": "cans/egg, unclear soups, sets"
+ },
+ {
+  "key": "toyonaka-121214",
+  "ja": "和風スパゲティ",
+  "desc": "Japanese-style spaghetti: spaghetti stir-fried in soy butter with mushrooms, bacon and green leaves, topped with shredded nori, on a plate",
+  "items": [
+   "toyonaka:121214"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Wafu_Mushroom_Spaghetti_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Wafu_Mushroom_Spaghetti_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Japanese-style_spaghetti_in_Shirokane.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese-style_spaghetti_in_Shirokane.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2/c3/c5 other pasta, display, shop"
+ },
+ {
+  "key": "toyonaka-121216",
+  "ja": "ブロッコリーのサラダ（イタリアンドレッシング）",
+  "desc": "Broccoli salad, Italian dressing: green broccoli florets with corn and carrot glossy with an oily herb-flecked dressing in a small bowl",
+  "items": [
+   "toyonaka:121216"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Broccoli_Salad_(4848522048).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Broccoli_Salad_(4848522048).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Broccoli_Salad_(4848520108).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Broccoli_Salad_(4848520108).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Broccoli_Salad_(4847896907).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Broccoli_Salad_(4847896907).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c4 deli packs, c1 other salad"
+ },
+ {
+  "key": "toyonaka-120451",
+  "ja": "厚揚げとキャベツのみそ炒め",
+  "desc": "Atsuage and cabbage miso stir-fry: fried tofu pieces with golden skin and cabbage, pork and green pepper in a brown miso sauce on a plate",
+  "items": [
+   "toyonaka:120451"
+  ]
+ },
+ {
+  "key": "toyonaka-120452",
+  "ja": "さけのレモンしょうゆかけ",
+  "desc": "Salmon with lemon soy: a grilled salmon fillet with pink-orange flesh and silver skin, drizzled with brown lemon soy sauce, on a plate",
+  "items": [
+   "toyonaka:120452"
+  ]
+ },
+ {
+  "key": "toyonaka-120453",
+  "ja": "ひじき豆",
+  "desc": "Hijiki mame: tiny black hijiki sprigs simmered with round beige soybeans and carrot in sweet soy in a small dish",
+  "items": [
+   "toyonaka:120453"
+  ]
+ }
+]

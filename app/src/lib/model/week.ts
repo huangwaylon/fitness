@@ -1,30 +1,32 @@
 // Compute-on-read: validated state + "now" → the WeekView the UI renders (the island, the wallet, the harvest). The
 // ベル economy itself (earnings, the wallet, buys, the ledger) lives in bells.ts; golden.test.ts pins the views.
-import type { HarvestView, LocalDate, PersonId, PersonWeekView, RingFruit, RingProgress, TogetherView, WeekKey, WeekView } from '#lib/types.ts';
-import { PEOPLE, RING_FRUITS, RULES } from '#lib/config/rules.ts';
+import type { HarvestView, LocalDate, PersonId, PersonWeekView, RingFruit, RingProgress, WeekKey, WeekView, Who } from '#lib/types.ts';
+import { GUEST, PEOPLE, RING_FRUITS, RULES } from '#lib/config/rules.ts';
 import { noneMet, ringBells, type WeekEarning } from '#lib/scoring/bells.ts';
-import { walletAt, weekBells, weekSum, type WeekBells } from './bells.ts';
-import { addDays, jstMs, localDateAt, weekKeyOf } from '#lib/time/dates.ts';
-import { firstWeek, moveGoalOn, partnerOf, provisionalMs, type State } from './state.ts';
+import { ownDayBells, walletAt, weekBells, weekSum, type WeekBells } from './bells.ts';
+import { addDays, localDateAt, weekKeyOf } from '#lib/time/dates.ts';
+import { firstWeek, moveGoalOn, partnerOf, provisionalMs, stepsGoalOn, type State } from './state.ts';
 
-/** Which week's harvest is open at t, given the confirmations so far (Sunday 19:30 until both tapped). */
-function harvestWeekAt(s: State, t: number, confirms: Map<WeekKey, Set<PersonId>>): WeekKey | null {
+/** Which week's harvest is open at t, given the confirmations so far (Sunday 19:30 until both members tapped: the
+ *  guest's tap is its own recap seen, never the week's close). */
+function harvestWeekAt(s: State, t: number, confirms: Map<WeekKey, Set<Who>>): WeekKey | null {
   const cur = weekKeyOf(localDateAt(t));
   for (const wk of [cur, addDays(cur, -7)]) {
     const first = firstWeek(s);
     if (t < provisionalMs(wk) || first === null || wk < first) continue;
-    return (confirms.get(wk)?.size ?? 0) < 2 ? wk : null;
+    const c = confirms.get(wk);
+    return c?.has('A') && c.has('B') ? null : wk;
   }
   return null;
 }
 
 /** Accepted harvest taps: only for the week that was open at the time of the tap. */
-function replayHarvests(s: State, now: number): Map<WeekKey, Set<PersonId>> {
-  const confirms = new Map<WeekKey, Set<PersonId>>();
+function replayHarvests(s: State, now: number): Map<WeekKey, Set<Who>> {
+  const confirms = new Map<WeekKey, Set<Who>>();
   for (const h of s.harvests) {
     if (h.at > now) break;
     if (harvestWeekAt(s, h.at, confirms) !== h.week) continue;
-    const set = confirms.get(h.week) ?? new Set<PersonId>();
+    const set = confirms.get(h.week) ?? new Set<Who>();
     set.add(h.person);
     confirms.set(h.week, set);
   }
@@ -34,13 +36,13 @@ function replayHarvests(s: State, now: number): Map<WeekKey, Set<PersonId>> {
 // ---------- view ----------
 
 /** A ring fruit's progress today. */
-function ringView(e: WeekEarning, key: RingFruit, today: LocalDate, moveGoal: number): RingProgress {
+function ringView(e: WeekEarning, key: RingFruit, today: LocalDate, moveGoal: number, stepsGoal: number): RingProgress {
   const d = e.days.find((x) => x.date === today);
   const amount: Record<RingFruit, [today: number, goal: number]> = {
     pear: [d?.moveKcal ?? 0, d?.moveGoal ?? moveGoal],
     peach: [d?.exerciseMin ?? 0, RULES.goals.exerciseMin],
     cherry: [d?.standMin ?? 0, RULES.goals.standMin],
-    apple: [d?.steps ?? 0, RULES.goals.steps]
+    apple: [d?.steps ?? 0, d?.stepsGoal ?? stepsGoal]
   };
   return { today: amount[key][0], goal: amount[key][1], met: d?.met[key] ?? false, stretched: d?.stretched[key] ?? false };
 }
@@ -49,7 +51,8 @@ function ringView(e: WeekEarning, key: RingFruit, today: LocalDate, moveGoal: nu
 function personView(s: State, person: PersonId, e: WeekEarning, today: LocalDate, weekBells: number): PersonWeekView {
   const pref = s.prefs[person];
   const moveGoal = moveGoalOn(s, person, today);
-  const rings = Object.fromEntries(RING_FRUITS.map((k) => [k, ringView(e, k, today, moveGoal)])) as PersonWeekView['rings'];
+  const stepsGoal = stepsGoalOn(s, person, today);
+  const rings = Object.fromEntries(RING_FRUITS.map((k) => [k, ringView(e, k, today, moveGoal, stepsGoal)])) as PersonWeekView['rings'];
   const d = e.days.find((x) => x.date === today);
   return {
     person,
@@ -59,41 +62,40 @@ function personView(s: State, person: PersonId, e: WeekEarning, today: LocalDate
     weekBells,
     rings,
     moveGoal,
+    stepsGoal,
     lastSyncAt: s.lastSync[person]
   };
 }
 
-/** Today's ふたりでぜんぶ: met, or how many goals both people still have to meet. */
-function togetherView(w: WeekBells, today: LocalDate): TogetherView {
-  const i = w.A.days.findIndex((d) => d.date === today);
-  const left = (['A', 'B'] as const).reduce((n, p) => n + RING_FRUITS.filter((f) => !w[p].days[i]?.met[f]).length, 0);
-  return { met: w.together[i] ?? false, left };
-}
-
 /** しずえ's line (usage.test.ts checks every key emitted here exists in ja and en). */
 function hostLine(v: Omit<WeekView, 'host'>): WeekView['host'] {
-  if (v.harvest && !v.harvest.confirmedBy.includes(v.me)) return { key: 'host.harvest_ready', params: { bells: v.harvest.totalBells } };
-  if (v.harvest) return { key: 'host.harvest_waiting', params: { name: v.people[v.partner].villagerName } };
+  const h = v.harvest;
+  if (h && !h.confirmedBy.includes(v.viewer)) return { key: 'host.harvest_ready', params: { bells: h.totalBells } };
+  const waiting = h && harvestWaitingOn(h, v.viewer);
+  if (waiting) return { key: 'host.harvest_waiting', params: { name: v.people[waiting].villagerName } };
   return { key: 'host.default' };
 }
 
 /**
- * The WeekView for `me` at `now` (server-clock ms). Rows stamped after `now` still count for open weeks (the server
- * clock may run ahead of the phone); `now` decides which harvests opened and weeks locked.
+ * The WeekView for `viewer` at `now` (server-clock ms). Rows stamped after `now` still count for open weeks (the server
+ * clock may run ahead of the phone); `now` decides which harvests opened and weeks locked. The guest's (`G`) is A's
+ * and B's as either of them would see it, with its own language and `viewer: 'G'`.
  */
-export function buildWeekView(s: State, me: PersonId, now: number): WeekView {
+export function buildWeekView(s: State, viewer: Who, now: number): WeekView {
+  const me: PersonId = viewer === 'G' ? 'A' : viewer;
   const today = localDateAt(now);
   const weekKey = weekKeyOf(today);
   const partner = partnerOf(me);
-  const locale = s.prefs[me].locale ?? 'ja';
+  const locale = s.prefs[viewer].locale ?? 'ja';
 
-  const startOfToday = jstMs(today, 0, 0);
   const w = weekBells(s, weekKey, now);
   const sum = weekSum(w, today);
   const i = w.A.days.findIndex((d) => d.date === today);
   const base: Omit<WeekView, 'host'> = {
+    viewer,
     me,
     partner,
+    guest: { villagerName: (s.prefs.G.villagerName !== GUEST.was && s.prefs.G.villagerName) || GUEST.villager, villager: s.prefs.G.villager ?? null },
     locale,
     weekKey,
     today,
@@ -101,16 +103,28 @@ export function buildWeekView(s: State, me: PersonId, now: number): WeekView {
       [me]: personView(s, me, w[me], today, sum[me]),
       [partner]: personView(s, partner, w[partner], today, sum[partner])
     } as Record<PersonId, PersonWeekView>,
-    together: togetherView(w, today),
-    wallet: { balance: walletAt(s, now).wallet.balance, today: w.dayTotals[i] ?? 0 },
-    harvest: harvestView(s, now),
-    highFivesToday: s.highfives.filter((h) => h.person === partner && h.at >= startOfToday && h.at <= now).length
+    wallet: walletView(s, viewer, w, i, now),
+    harvest: harvestView(s, now)
   };
   return { ...base, host: hostLine(base) };
 }
 
+/** The wallets at `now` (`i`: today's index in `w`): each member's, and the viewer's own (the guest's: empty, it has no
+ *  Health data to earn with; the user, 2026-11-25: the guest's phone as a member's). */
+function walletView(s: State, viewer: Who, w: WeekBells, i: number, now: number): WeekView['wallet'] {
+  const p = walletAt(s, now);
+  // today's ベル into each member's wallet
+  const today = (who: PersonId) => (i < 0 ? 0 : ownDayBells(w, who, i));
+  const people = { A: { balance: p.balance.A, today: today('A') }, B: { balance: p.balance.B, today: today('B') } };
+  return { ...(viewer === 'G' ? { balance: 0, today: 0 } : people[viewer]), people };
+}
+
+/** The member a harvest still waits on, as `viewer` sees it (not the viewer; null: none). */
+export const harvestWaitingOn = (h: HarvestView, viewer: Who): PersonId | null =>
+  (['A', 'B'] as const).filter((p) => p !== viewer).find((p) => !h.confirmedBy.includes(p)) ?? null;
+
 /** A week's harvest recap: each person's ベル, the ふたりでぜんぶ days and the total (also the demo's `?demo=harvest`). */
-export function harvestOf(w: WeekBells, confirmedBy: PersonId[]): HarvestView {
+export function harvestOf(w: WeekBells, confirmedBy: Who[]): HarvestView {
   const sum = weekSum(w, w.A.days[6].date);
   return {
     weekKey: w.weekKey,

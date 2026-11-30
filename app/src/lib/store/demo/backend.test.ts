@@ -14,7 +14,7 @@ class Mem implements KV {
   removeItem(k: string) { this.m.delete(k); }
 }
 
-const host = (): Host & { changes: number } => ({ status: 'loading', syncing: false, offline: false, lastSync: null, changes: 0, changed() { this.changes++; } });
+const host = (): Host & { changes: number } => ({ status: 'loading', syncing: false, offline: false, lastSync: null, current: false, changes: 0, changed() { this.changes++; } });
 
 let kv: Mem;
 const fetchSpy = vi.fn(async () => new Response('{"ok":true}'));
@@ -29,7 +29,7 @@ beforeEach(() => {
 describe('demo isolation', () => {
   it('keeps its taps under island-demo.* and never touches the live queue or key', async () => {
     kv.m.set(LIVE.key, 'ab'.repeat(32));
-    const live = enqueue('highfive', {});
+    const live = enqueue('harvest', { week: '2026-10-26' });
     const before = new Map(kv.m);
     const h = host();
     const b = new DemoBackend(h, 'plain', 'A');
@@ -42,13 +42,16 @@ describe('demo isolation', () => {
     for (const [k, v] of before) expect(kv.m.get(k)).toBe(v);
     expect([...kv.m.keys()].filter((k) => !before.has(k))).toEqual([DEMO.events]);
     expect(queued().map((e) => e.id)).toEqual([live.id]);
+    expect(r.replace!({ key: 'moveGoal', value: 600 }, 5000)).toBe(true);
+    expect(b.events().map((e) => e.data)).toEqual([{ key: 'moveGoal', value: 600 }]);
     expect(r.undo!()).toBe(true);
     expect(b.events()).toEqual([]);
+    expect(r.replace!({ key: 'moveGoal', value: 700 }, 5000)).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('reads only today’s taps', async () => {
-    kv.m.set(DEMO.events, JSON.stringify({ day: 'Mon Jan 01 2001', events: [{ id: 'old', type: 'highfive', data: {} }] }));
+    kv.m.set(DEMO.events, JSON.stringify({ day: 'Mon Jan 01 2001', events: [{ id: 'old', type: 'harvest', data: {} }] }));
     const b = new DemoBackend(host(), 'plain', 'B');
     await b.refresh();
     expect(b.events()).toEqual([]);

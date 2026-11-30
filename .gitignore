@@ -2,5 +2,22 @@
 .shots/
 .DS_Store
 # a stray npm install / svelte-kit sync at the repo root
-node_modules/
+node_modules
 .svelte-kit/
+# the food-data pipeline: third-party raw downloads (never committed), its build output (app/static/food/ ships it,
+# via npm run food:data; Kalori's kalori.json included: docs/food-data.md#kalori), a build's staging dir
+food-data/raw/
+food-data/out/
+food-data/.build-*/
+food-data/**/__pycache__/
+# the retired saved-places scrape's staging (raw Google data, never committed)
+app/scripts/data/places-raw/
+# agents' worktrees and local settings (git worktree add .claude/worktrees/…): never committed
+.claude/
+# its-bot's local dev (wrangler dev): the DO's local storage and the secrets file
+its/worker/.wrangler/
+its/worker/.dev.vars
+# local env files (the real person keys for real-data testing: .env.local): never committed
+.env
+.env.*
+!.env.example

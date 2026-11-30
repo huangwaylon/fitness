@@ -21,7 +21,7 @@
   import Fx from './Fx.svelte';
   import { artUrl, hostArt, type HostPose } from '#lib/art.ts';
   import { theme } from '#lib/ui-state/theme.svelte.ts';
-  import { actors, claimHost, hostOwner, removeFx } from '../motion/director.svelte.ts';
+  import { actors, claimHost, hostOwner } from '../motion/director.svelte.ts';
   import { jst, minuteNow } from '#lib/time/clock.ts';
   import { hostIsNook } from './hostWho.ts';
 
@@ -31,7 +31,7 @@
     size?: number | string;
     /** Head icon only. */
     head?: boolean;
-    /** Idle bob + director beats (off under reduced motion). */
+    /** Idle bob + director beats. */
     animate?: boolean;
     /** Her line is typing (letter reveal running): small talking bounce. */
     talking?: boolean;
@@ -48,7 +48,7 @@
   const resolve = (p: HostPose): HostPose => (head ? 'icon' : theme.season === 'winter' ? 'winter' : p);
   const h = $derived(typeof size === 'number' ? `${size}px` : size);
   const nook = $derived(hostIsNook());
-  // asleep-ish by the scene clock (the island naps 22–05), not by the chrome palette
+  // asleep-ish by the scene clock (her night, 22–05: the villagers sleep by presence), not by the chrome palette
   // (minuteNow, not theme.tod: the time of day only changes at 05:00 and 19:00, so it would miss 22:00)
   const night = $derived.by(() => {
     const hr = jst(minuteNow()).hour;
@@ -56,8 +56,7 @@
   });
 
   // Crossfade: keep the shown pose until the next one is decoded, then fade (opacity only).
-  // svelte-ignore state_referenced_locally
-  let shown = $state<HostPose>(resolve(pose));
+  let shown = $state<HostPose>(untrack(() => resolve(pose)));
   let prev = $state<HostPose | null>(null);
   // A→B→A within one decode must end on A: each run gets an `alive` token that the next run (or
   // unmount) revokes, and the clear-prev timer is cancelled with it.
@@ -133,7 +132,7 @@
   {/if}
   {#if driven}
     {#each st.fx as f (f.n)}
-      <span class="fxa {f.kind}"><Fx kind={f.kind} spread="calc(var(--h) * .5)" ondone={() => removeFx('host', f.n)} /></span>
+      <span class="fxa {f.kind}"><Fx kind={f.kind} spread="calc(var(--h) * .5)" /></span>
     {/each}
   {/if}
 </span>
@@ -157,8 +156,4 @@
   .fxa { position: absolute; left: 50%; top: 6%; width: 0; height: 0; }
   .fxa.sweat { left: 70%; top: 20%; }
   .fxa.notes { left: 72%; }
-  @media (prefers-reduced-motion: reduce) {
-    .body.float, .body.talk, .body.sleep, .body:global([data-act]), .layer.in, .layer.out { animation: none; }
-    .layer.out { opacity: 0; }
-  }
 </style>

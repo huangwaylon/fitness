@@ -1,0 +1,221 @@
+# The full logic tier, the drawn smoke, the unit tests' coverage floors and the shards' test times on the deployed
+# commit, after each green *Deploy UI* push run and on demand (docs/ops/testing.md "CI"). Never holds a deploy back, so a failure is red: the next push's.
+# The throttle (docs/ops/testing.md "CI cost"): to run at most every 30 min, swap `workflow_run` for `schedule` below.
+name: e2e logic full
+
+on:
+  workflow_run:
+    workflows: ['Deploy UI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '7,37 * * * *'
+
+permissions:
+  contents: read
+
+# (the condition in the group's name: a run that skips its jobs would still replace a real one waiting)
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)) && 'e2e-logic-full' || format('skip-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  # Throttled (on the schedule) only: the newest green Deploy UI push run on main, if it
+  # finished after this workflow's previous scheduled run began (else nothing new was deployed: go=false).
+  throttle:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      go: ${{ steps.pick.outputs.go }}
+      sha: ${{ steps.pick.outputs.sha }}
+      run: ${{ steps.pick.outputs.run }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/e2e-logic-full.yml/runs?event=schedule&per_page=2" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)][0].created_at // \"1970-01-01T00:00:00Z\"")
+          read -r sha at run < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0] | "\(.head_sha) \(.updated_at) \(.id)"')
+          if [ -n "$sha" ] && [[ "$at" > "$last" ]]; then go=true; else go=false; fi
+          echo "newest green deploy $sha at $at; the previous scheduled run $last: go=$go"
+          { echo "go=$go"; echo "sha=$sha"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
+
+  # Every test in 6 shards balanced by time (e2e/timings.json), one retry: flaky ones go to the flaky ledger
+  # (flaky-<shard>), which the gate reads.
+  e2e-logic:
+    # (after a deploy: not after a red or cancelled gate, nor a pull request's: a fork's code, its own `main` too)
+    needs: throttle
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.throttle.outputs.go == 'true' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # (4 of the 6 at once: the account's 20 runners stay free for the next gate, as it never waits on this tier)
+      max-parallel: 4
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    defaults:
+      run:
+        working-directory: app
+    env:
+      E2E_RENDER: none
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          ref: ${{ needs.throttle.outputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-headless-shell
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --only-shell chromium
+      - run: npm run build
+      - run: node scripts/e2e-shards.ts plan 6 shards e2e/timings.json -- --project=chromium --grep-invert "@render|@quarantine"
+      - id: e2e
+        # (the plan leaves them out, but a whole spec file in a shard list (serial or ›-titled) brings its quarantined
+        # tests back in: so filter here too)
+        run: npx playwright test --project=chromium --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20
+        env:
+          E2E_FLAKY_FILE: flaky.json
+      - if: failure() && steps.e2e.outcome == 'failure'
+        run: node scripts/e2e-report.ts playwright-results.json "Failed in the full logic tier, shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
+      # (each test's time, for the plan)
+      - if: always() && steps.e2e.outcome != 'skipped'
+        run: cp playwright-results.json timings-${{ matrix.shard }}.json 2>/dev/null || true
+      - if: always() && steps.e2e.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timings-${{ matrix.shard }}
+          path: app/timings-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 1
+      # the flaky ledger's entry (a run with a flaky test writes one)
+      - if: always() && steps.e2e.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flaky-${{ matrix.shard }}
+          path: app/flaky.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # The unit tests' coverage floors (scripts/coverage-floors.ts: contract/, sync/ and store/actions.ts per file), on
+  # the deployed commit: red when a file falls under its floor.
+  coverage:
+    needs: throttle
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.throttle.outputs.go == 'true' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    # (3-6 min. The 46 timeouts of 11-17/18 were clips.test.ts, 115 s bare and far longer instrumented, never ending
+    # inside 10 min: f9d16feea cut it to 15 s; none since. A slower suite: cut the slow file, don't raise this.)
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          ref: ${{ needs.throttle.outputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx vitest run --coverage --testTimeout=120000
+      - run: node scripts/coverage-floors.ts >> "$GITHUB_STEP_SUMMARY"
+
+  # The drawn smoke: @render and @smoke with real (software) GL, one runner. Advisory (CI's software GL isn't the
+  # phones' Metal): continue-on-error, its failures in its summary.
+  e2e-render:
+    needs: throttle
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.throttle.outputs.go == 'true' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          ref: ${{ needs.throttle.outputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-headless-shell
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --only-shell chromium
+      - run: npm run build
+      - id: e2e
+        run: npx playwright test --project=chromium --grep "@render|@smoke" --grep-invert "@quarantine"
+      - if: failure() && steps.e2e.outcome == 'failure'
+        run: node scripts/e2e-report.ts playwright-results.json "Failed in the drawn smoke (e2e-render)" >> "$GITHUB_STEP_SUMMARY"
+
+  # The tier's test times folded into e2e/timings.json (the `e2e-timings` artifact) and the shards' spread; and the
+  # failing specs the deployed commit's gate didn't run (scripts/e2e-missed.ts): the next e2e/impact.json rule.
+  timings:
+    needs: [throttle, e2e-logic]
+    if: always() && needs.e2e-logic.result != 'skipped'
+    runs-on: ubuntu-latest
+    # (the Deploy UI run's gate-plan)
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          ref: ${{ needs.throttle.outputs.sha || github.event.workflow_run.head_sha || github.sha }}
+          sparse-checkout: |
+            app/scripts
+            app/e2e
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: timings-*
+          path: reports
+          merge-multiple: true
+      - if: github.event.workflow_run.id || needs.throttle.outputs.run
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gate-plan
+          path: gate-plan
+          run-id: ${{ github.event.workflow_run.id || needs.throttle.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: |
+          cp app/e2e/timings.json e2e-timings.json
+          node app/scripts/e2e-shards.ts timings e2e-timings.json reports/*.json
+          node app/scripts/e2e-shards.ts spread reports/*.json >> "$GITHUB_STEP_SUMMARY"
+          node app/scripts/e2e-missed.ts gate-plan reports/*.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-timings
+          path: e2e-timings.json
+          retention-days: 30

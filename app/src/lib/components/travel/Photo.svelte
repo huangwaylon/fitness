@@ -1,0 +1,26 @@
+<script lang="ts">
+  // A guide photo (static/travel/<trip>/, docs/travel.md "Photos"): its box held from its size before it loads (no
+  // layout shift), loaded lazily, its caption under it in the reader's locale.
+  //   <Photo photo={day.photo} />
+  import { photoFallback } from '../ui/photoFallback.ts';
+  import type { Photo } from '#lib/travel/types.ts';
+  import { i18n } from '#lib/i18n/index.ts';
+  import { pick } from './text.ts';
+  import { staticUrl } from '#lib/staticUrl.ts';
+
+  let { photo }: { photo: Photo } = $props();
+  const src = $derived(staticUrl(photo.src));
+  const alt = $derived(pick(photo.alt, i18n.locale));
+  const caption = $derived(pick(photo.caption, i18n.locale));
+</script>
+
+<figure class="ph">
+  <img {src} {alt} width={photo.w} height={photo.h} loading="lazy" decoding="async" {@attach photoFallback} />
+  {#if caption}<figcaption>{caption}</figcaption>{/if}
+</figure>
+
+<style>
+  .ph { margin: 0; display: grid; gap: 6px; }
+  img { display: block; width: 100%; height: auto; border-radius: var(--r-chip); background: var(--ctl-off); }
+  figcaption { font-size: var(--fs-s); line-height: 1.35; color: var(--text-soft); padding: 0 2px; }
+</style>

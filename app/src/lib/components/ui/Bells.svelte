@@ -2,9 +2,9 @@
   // A ベル amount: the official Bells bag before `1,234 ベル` / `1,234 Bells`.
   //   <Bells bells={n} />                  bag at 1.1em, the unit a little smaller than the digits
   //   <Bells bells={620} signed />         `+620 ベル` (today's flow)
-  // When the amount changes, the digits count up over 600 ms and the bag hops (instant under reduced motion).
+  // When the amount changes, the digits count up over 600 ms and the bag hops.
   import { untrack } from 'svelte';
-  import { Tween, prefersReducedMotion } from 'svelte/motion';
+  import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import LeafCoin from './LeafCoin.svelte';
   import { formatNum, t } from '#lib/i18n/index.ts';
@@ -23,9 +23,8 @@
   $effect(() => {
     const to = bells;
     if (to === untrack(() => shown.target)) return;
-    const instant = prefersReducedMotion.current;
-    if (!instant) hop++;
-    shown.set(to, { duration: instant ? 0 : 600 });
+    hop++;
+    shown.set(to, { duration: 600 });
   });
   const n = $derived(Math.round(shown.current));
   const sign = $derived(n < 0 ? '−' : signed && n > 0 ? '+' : '');
@@ -41,7 +40,7 @@
 <style>
   .bells { display: inline-flex; align-items: baseline; gap: .22em; white-space: nowrap; }
   .bag { display: inline-flex; flex: none; align-self: center; line-height: 0; transform-origin: 50% 100%; margin-right: .06em; }
-  .unit { font-family: var(--font-ui); font-size: .62em; font-weight: 700; letter-spacing: 0; }
+  .unit { font-family: var(--font-ui); font-size: max(.62em, 11px); font-weight: 700; letter-spacing: 0; }
   .hop { animation: bag-hop 600ms var(--ease-bounce); }
   @keyframes bag-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-10%) scale(.94, 1.06); } 60% { transform: scale(1.06, .94); } }
 </style>

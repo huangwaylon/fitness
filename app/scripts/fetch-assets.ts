@@ -1,5 +1,8 @@
-// Fetch the official New Horizons art the UI uses (from Nookipedia's file pages) into static/art/.
-// Usage (from app/): npm run assets:fetch   [--force to re-download everything]
+// Fetch the official New Horizons art the UI uses (from Nookipedia's file pages) into static/art/. The critters', the
+// beach finds' and the balloon catalogue's icons are NH's own from the game files instead (scripts/nh-icons.ts: their
+// manifest source `nh:<folder>`), never fetched here.
+// Usage (from app/): npm run assets:fetch   [--force to re-download everything] [--prune: drop this script's entries
+//                    no longer in SPECS, and their files]
 //                    npm run assets:fetch -- --only=trees/oak,host/   (re-download keys with these prefixes)
 //
 // The art is Nintendo's, used for a personal, non-commercial app: see docs/decisions.md#official-nh-art.
@@ -12,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { registerHooks } from 'node:module';
+import { dedupeArt } from './art-dedupe.ts';
 
 // The roster's look helpers import lib/art.ts, which reads Kit's `$app/paths` and the art manifest as JSON: stub the
 // one and load the other as JSON, so this script can read the roster outside Vite.
@@ -29,6 +33,7 @@ const OUT = join(import.meta.dirname, '..', 'static', 'art');
 const MANIFEST = join(OUT, 'manifest.json');
 const DELAY_MS = 400;
 const force = process.argv.includes('--force');
+const prune = process.argv.includes('--prune');
 const only = (process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? '').split(',').filter(Boolean);
 
 /** key → [max px on the longer side, ...candidate file titles in preference order]. */
@@ -43,6 +48,8 @@ const SPECS: Record<string, Spec> = {
   'host/isabelle-winter': [512, 'Isabelle_NH_Model_2.png'],
   'host/isabelle-icon': [128, 'Isabelle_NH_Character_Icon.png'],
   'host/tom-nook': [512, 'Tom_Nook_NH.png'],
+  // The shop's twins behind its counter (components/shop): NH has them only together (no head icons)
+  'host/timmy-tommy': [512, 'Timmy_&_Tommy_NH_Transparent.png'],
   // The fruit icons (🍒 cherry = Stand).
   'fruit/peach': [128, 'Peach_NH_Inv_Icon.png'],
   'fruit/apple': [128, 'Apple_NH_Inv_Icon.png'],
@@ -51,142 +58,62 @@ const SPECS: Record<string, Spec> = {
   // The wallet's two rewards: soft serve (おやつ) and shoyu ramen (外食).
   'items/snack': [128, 'Soft_Serve_NH_Inv_Icon.png'],
   'items/dinner': [128, 'Shoyu_Ramen_NH_Icon.png'],
-  // Island flower beds (scale pass): the NH inventory art of each planted flower, trimmed to the figure (TRIM).
+  // The HUD's health button (けんこう): NH's red dumbbell.
+  'items/dumbbell': [128, 'Dumbbell_(Red)_NH_Icon.png'],
+  // The flowers the app shows as pictures (the 3D island draws NH's flower models): the layout editor's flower icon
+  // (layout/catalog.ts) and the wedding header's roses (wedding/Head.svelte), trimmed to the figure (TRIM).
   'flowers/red-tulips': [128, 'Red_Tulips_NH_Inv_Icon.png'],
-  'flowers/yellow-tulips': [128, 'Yellow_Tulips_NH_Inv_Icon.png'],
-  'flowers/red-roses': [128, 'Red_Roses_NH_Inv_Icon.png'],
-  'flowers/white-roses': [128, 'White_Roses_NH_Inv_Icon.png'],
-  'flowers/pink-cosmos': [128, 'Pink_Cosmos_NH_Inv_Icon.png'],
-  'flowers/purple-mums': [128, 'Purple_Mums_NH_Inv_Icon.png'],
-  'flowers/orange-pansies': [128, 'Orange_Pansies_NH_Inv_Icon.png'],
+  'flowers/pink-roses': [128, 'Pink_Roses_NH_Inv_Icon.png'],
   // Money UI.
   'money/bells': [128, '99k_Bells_NH_Inv_Icon.png'],
   'money/leaf': [128, 'Leaf_NH_Icon.png'],
-  // NookPhone (しまフォン launcher).
-  // v4 launcher: full squircle tiles (92 px) and bare menu glyphs (180 px, transparent; drawn on our tile).
-  // v4 trees: the hardwood in its four seasonal looks is the NH fruit tree (each bears one fruit kind);
-  // A11: the seasonal sources are only 329×409, so they ship at full
-  // resolution (never upscaled: the orchard draws them ≤ 104u ≈ 315 device px); summer has a big
-  // source and ships at 2× the drawn size.
-  'trees/oak-spring': [409, 'Oak_Tree_NH_Spring.png'],
-  'trees/oak-summer': [640, 'Oak_Tree_NH.png'],
-  'trees/oak-fall': [409, 'Oak_Tree_NH_Fall.png'],
-  'trees/oak-winter': [409, 'Oak_Tree_NH_Winter.png'],
-  // Scale pass (docs/design.md#layout-and-scale): the hedge uses the 3D catalog renders (`*_Bush_NH_Icon`,
-  // 128 px, the largest Nookipedia has), trimmed to the figure (TRIM), one species per season, two colours.
-  'bushes/pink-azalea': [128, 'Pink-Azalea_Bush_NH_Icon.png'],
-  'bushes/white-azalea': [128, 'White-Azalea_Bush_NH_Icon.png'],
-  'bushes/blue-hydrangea': [128, 'Blue-Hydrangea_Bush_NH_Icon.png'],
-  'bushes/pink-hydrangea': [128, 'Pink-Hydrangea_Bush_NH_Icon.png'],
-  'bushes/red-hibiscus': [128, 'Red-Hibiscus_Bush_NH_Icon.png'],
-  'bushes/yellow-hibiscus': [128, 'Yellow-Hibiscus_Bush_NH_Icon.png'],
-  'bushes/orange-tea-olive': [128, 'Orange-Tea-Olive_Bush_NH_Icon.png'],
-  'bushes/yellow-tea-olive': [128, 'Yellow-Tea-Olive_Bush_NH_Icon.png'],
-  'bushes/holly': [128, 'Holly_Bush_NH_Icon.png'],
-  'bushes/pink-camellia': [128, 'Pink-Camellia_Bush_NH_Icon.png'],
-  'bushes/red-camellia': [128, 'Red-Camellia_Bush_NH_Icon.png'],
-  // v4 island decorations.
-  'deco/airport': [256, 'Airport_(Blue)_NH_Map_Icon.png'],
+  // The trees, the hedge's and the campsite's bushes, the campsite, the lamps and the rocks are NH's own models rendered by
+  // scripts/models.ts (source "rendered"). The plumeria's are its catalog renders (128 px, trimmed: TRIM), from before NH's model was in the files.
+  'bushes/white-plumeria': [128, 'White-Plumeria_Bush_NH_Icon.png'],
+  'bushes/pink-plumeria': [128, 'Pink-Plumeria_Bush_NH_Icon.png'],
+  // Island decorations.
+  // NH's map icon of the airport (the pairing page; 320 px, trimmed: TRIM)
+  'deco/airport': [320, 'Airport_(Blue)_NH_Map_Icon.png'],
+  // the paths' furniture (NH's catalog icons, trimmed: TRIM)
+  'deco/campsite-sign': [128, 'Campsite_Sign_NH_Icon.png'],
   'deco/present': [96, 'Present_NH_Inv_Icon.png'],
-  // Halloween (Oct 31): NH's orange pumpkin by day, the orange spooky lantern (a jack-o'-lantern) from 17:00, the candy
-  // Jack is given; Jack himself (the 3D model: his NH artwork is a small crop; a visitor only, so not in the roster).
-  'deco/pumpkin': [96, 'Orange_Pumpkin_NH_Inv_Icon.png'],
-  'deco/spooky-lantern': [128, 'Spooky_Lantern_(Orange)_NH_Icon.png'],
+  // Halloween (Oct 31): the candy Jack is given (the pumpkins, the lanterns and the wedding's arch are their 3D models only)
   'items/candy': [96, 'Candy_NH_Inv_Icon.png'],
-  'villagers/jack': [512, 'Jack_NH_Model.png', 'Jack_NH.png'],
-  // NH's holiday hosts (island/visitors.ts HOSTS; visitors only, not in the roster): Franklin (Turkey Day), Jingle (Toy
-  // Day), Pavé (Festivale), Zipper (Bunny Day)
-  'villagers/franklin': [512, 'Franklin_NH_Model.png', 'Franklin_NH.png'],
-  'villagers/jingle': [512, 'Jingle_NH_Model.png'],
-  'villagers/pave': [512, 'Pavé_NH_Model.png', 'Pavé_NH.png'],
-  'villagers/zipper': [512, 'Zipper_T._Bunny_NH_Model.png'],
-  // group stretching's tape deck (island/TapeDeck.svelte)
+  // birthdays (island/Birthday.svelte): NH's birthday cake, the party hats our villagers wear, the party popper
+  'deco/birthday-cake': [128, 'Birthday_Cake_(Strawberry_Buttercream)_NH_Icon.png'],
+  'deco/birthday-hat-pink': [96, 'Birthday_Hat_(Pink)_NH_Icon.png'],
+  'deco/birthday-hat-blue': [96, 'Birthday_Hat_(Blue)_NH_Icon.png'],
+  'deco/party-popper': [96, 'Party_Popper_NH_Inv_Icon.png'],
+  // group stretching's tape deck (island/deck.svelte.ts)
   'deco/tape-deck': [96, 'Tape_Deck_NH_Icon.png'],
   // Game-derived replacements for hand-drawn chrome.
-  // v4 seasonal particles.
-  'season/petal': [64, 'Cherry-Blossom_Petal_NH_Inv_Icon.png'],
-  'season/maple-leaf': [64, 'Maple_Leaf_NH_Inv_Icon.png'],
-  'season/snowflake': [64, 'Snowflake_NH_Inv_Icon.png'],
   // a shaken tree's branch, on the ground to pick up (island/TreeShakes.svelte)
   'finds/tree-branch': [64, 'Tree_Branch_NH_Inv_Icon.png'],
+  // a shaken palm's coconuts (NH: a coconut palm drops its two when shaken)
+  'finds/coconut': [64, 'Coconut_NH_Inv_Icon.png'],
+  // a shaken tree's wood (NH's three, from a tree's three a day: island/treeShake.ts), and a pulled weed: the pocket's
+  // しげん in the shop's うる (shop/pocket.ts)
+  'finds/wood': [64, 'Wood_NH_Inv_Icon.png'],
+  'finds/softwood': [64, 'Softwood_NH_Inv_Icon.png'],
+  'finds/hardwood': [64, 'Hardwood_NH_Inv_Icon.png'],
+  'finds/weeds': [64, 'Clump_of_Weeds_NH_Inv_Icon.png', 'Weeds_NH_Inv_Icon.png'],
 };
-// Scene critters (docs/design.md#scene-interactions): the critterpedia icon of each catch (fish, bugs, junk), shown
-// ~36px for a moment after a catch and only loaded then (island/critters.ts critterArt).
-for (const name of [
-  'Sea Bass', 'Horse Mackerel', 'Olive Flounder', 'Red Snapper', 'Dab', 'Squid', 'Sea Butterfly', 'Puffer Fish',
-  'Barred Knifejaw', 'Anchovy', 'Common Butterfly', 'Yellow Butterfly', 'Tiger Butterfly', 'Darner Dragonfly',
-  'Red Dragonfly', 'Firefly', 'Moth', 'Bell Cricket', 'Cricket', 'Ladybug', 'Boot', 'Old Tire', 'Empty Can',
-  'Peacock Butterfly', 'Emperor Butterfly', 'Honeybee', 'Banded Dragonfly', 'Robust Cicada', 'Evening Cicada',
-  'Rice Grasshopper', 'Grasshopper', 'Migratory Locust', 'Mantis', 'Orchid Mantis',
-  // the rest of NH's sea and pier fish
-  'Zebra Turkeyfish', 'Ribbon Eel', 'Football Fish', 'Clownfish', 'Surgeonfish', 'Butterfly Fish', 'Sea Horse', 'Moray Eel',
-  'Napoleonfish', 'Ray', 'Ocean Sunfish', 'Mahi-Mahi', 'Giant Trevally', 'Tuna', 'Blue Marlin', 'Suckerfish', 'Oarfish',
-  'Saw Shark', 'Hammerhead Shark', 'Great White Shark', 'Whale Shark', 'Barreleye', 'Coelacanth',
-  // more NH bugs: on the trees, on the beach and in the grass, flying
-  'Walker Cicada', 'Brown Cicada', 'Giant Cicada', 'Cicada Shell', 'Saw Stag', 'Miyama Stag', 'Giant Stag', 'Rainbow Stag',
-  'Horned Dynastid', 'Goliath Beetle', 'Drone Beetle', 'Jewel Beetle', 'Walking Stick', 'Hermit Crab', 'Wharf Roach',
-  'Pill Bug', 'Centipede', 'Snail', 'Paper Kite Butterfly', 'Agrias Butterfly', "Queen Alexandra's Birdwing",
-  "Rajah Brooke's Birdwing", 'Monarch Butterfly', 'Atlas Moth', 'Damselfly', 'Long Locust',
-  // only from a shaken tree's wasp nest (island/treeShake.ts)
-  'Wasp',
-  // the rest of NH's bugs the island can hold (a flea off a villager, a bagworm or a spider from a shaken tree)
-  'Common Bluebottle', 'Great Purple Emperor', 'Madagascan Sunset Moth', 'Mosquito', 'Stinkbug', 'Man-Faced Stink Bug',
-  'Tiger Beetle', 'Earth-Boring Dung Beetle', 'Walking Leaf', 'Violin Beetle', 'Citrus Long-Horned Beetle',
-  'Rosalia Batesi Beetle', 'Scarab Beetle', 'Mole Cricket', 'Tarantula', 'Scorpion', 'Flea', 'Bagworm', 'Spider',
-  // NH's 40 sea creatures, caught by diving at a bubble spot (island/sea.ts)
-  'Seaweed', 'Sea Grapes', 'Sea Cucumber', 'Sea Pig', 'Sea Star', 'Sea Urchin', 'Slate Pencil Urchin', 'Sea Anemone',
-  'Moon Jellyfish', 'Sea Slug', 'Pearl Oyster', 'Mussel', 'Oyster', 'Scallop', 'Whelk', 'Turban Shell', 'Abalone',
-  'Gigas Giant Clam', 'Chambered Nautilus', 'Octopus', 'Umbrella Octopus', 'Vampire Squid', 'Firefly Squid', 'Gazami Crab',
-  'Dungeness Crab', 'Snow Crab', 'Red King Crab', 'Acorn Barnacle', 'Spider Crab', 'Tiger Prawn', 'Sweet Shrimp',
-  'Mantis Shrimp', 'Spiny Lobster', 'Lobster', 'Giant Isopod', 'Horseshoe Crab', 'Sea Pineapple', 'Spotted Garden Eel',
-  'Flatworm', "Venus' Flower Basket"
-])
-  SPECS[`critters/${name.toLowerCase().replace(/'/g, '').replace(/ /g, '-')}`] = [96, `${name.replace(/ /g, '_')}_NH_Icon.png`];
-// Beach finds (docs/design.md#beach-finds): NH's seashells, fossils (the assessed icon), star fragments, the message
-// bottle and the shovel, shown small on the sand and on the catch plate, only loaded when one is about.
-const FIND_FILES: Record<string, string> = {
-  'sea-snail': 'Sea_Snail_NH_Inv_Icon.png', cowrie: 'Cowrie_NH_Inv_Icon.png', 'venus-comb': 'Venus_Comb_NH_Inv_Icon.png',
-  'sand-dollar': 'Sand_Dollar_NH_Inv_Icon.png', coral: 'Coral_NH_Inv_Icon.png', conch: 'Conch_NH_Inv_Icon.png',
-  'giant-clam': 'Giant_Clam_NH_Inv_Icon.png', 'summer-shell': 'Summer_Shell_NH_Inv_Icon.png',
-  pearl: 'Pearl_NH_Inv_Icon.png', 'message-bottle': 'Message_Bottle_NH_Inv_Icon.png', shovel: 'Shovel_NH_Icon.png',
-  'star-fragment': 'Star_Fragment_NH_Inv_Icon.png', 'large-star-fragment': 'Large_Star_Fragment_NH_Inv_Icon.png'
-};
-for (const z of ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpius', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'])
-  FIND_FILES[`${z.toLowerCase()}-fragment`] = `${z}_Fragment_NH_Inv_Icon.png`;
-for (const f of [
-  'Amber', 'Ammonite', 'Trilobite', 'Dinosaur Track', 'Shark-Tooth Pattern', 'Coprolite', 'Myllokunmingia', 'Juramaia',
-  'Anomalocaris', 'Archaeopteryx', 'Dunkleosteus', 'Eusthenopteron', 'Acanthostega', 'Australopith', 'T. Rex Skull',
-  'Tricera Skull', 'Stego Skull', 'Brachio Skull', 'Mammoth Skull', 'Sabertooth Skull', 'Dimetrodon Skull', 'Ankylo Skull',
-  'Plesio Skull', 'Spino Skull', 'Iguanodon Skull', 'Pachy Skull', 'Diplo Skull', 'Ptera Body', 'Megacero Skull',
-  'Parasaur Skull', 'Ophthalmo Skull', 'Archelon Skull',
-  // the rest of each dinosaur (beach.ts FOSSIL_SETS)
-  'T. Rex Torso', 'T. Rex Tail', 'Tricera Torso', 'Tricera Tail', 'Stego Torso', 'Stego Tail', 'Brachio Chest', 'Brachio Pelvis',
-  'Brachio Tail', 'Mammoth Torso', 'Sabertooth Tail', 'Dimetrodon Torso', 'Ankylo Torso', 'Ankylo Tail', 'Plesio Torso',
-  'Plesio Tail', 'Spino Torso', 'Spino Tail', 'Iguanodon Torso', 'Iguanodon Tail', 'Pachy Tail', 'Diplo Neck', 'Diplo Chest',
-  'Diplo Pelvis', 'Diplo Tail', 'Diplo Tail Tip', 'Left Ptera Wing', 'Right Ptera Wing', 'Megacero Torso', 'Megacero Tail',
-  'Parasaur Torso', 'Parasaur Tail', 'Ophthalmo Torso', 'Archelon Tail', 'Deinony Torso', 'Deinony Tail', 'Left Megalo Side',
-  'Right Megalo Side', 'Quetzal Torso', 'Left Quetzal Wing', 'Right Quetzal Wing'
-])
-  FIND_FILES[f.toLowerCase().replace(/\. /g, '-').replace(/ /g, '-')] = `${f.replace(/ /g, '_')}_NH_Icon.png`;
-// Island care: the watering can and the rock by the hedge (the weeds are ours: NH's icon is a sack of them).
-Object.assign(FIND_FILES, { 'watering-can': 'Watering_Can_NH_Icon.png', rock: 'Rock_NH_Icon.png' });
-// Mushroom season (island/mushrooms.ts): NH's four ground mushrooms beside the trees and the rare one dug up.
-for (const m of ['Round', 'Skinny', 'Flat', 'Elegant', 'Rare']) FIND_FILES[`${m.toLowerCase()}-mushroom`] = `${m}_Mushroom_NH_Icon.png`;
-// Bunny Day's eggs (island/eggs.ts): dug up, from a balloon, on the line.
-for (const e of ['Earth', 'Sky', 'Water']) FIND_FILES[`${e.toLowerCase()}-egg`] = `${e}_Egg_NH_Inv_Icon.png`;
-for (const [id, file] of Object.entries(FIND_FILES)) SPECS[`finds/${id}`] = [96, file];
-// The hybrid flowers a watered bed can grow the next day (NH's genetics, simplified), trimmed like the beds' flowers.
-for (const f of ['Purple Tulips', 'Black Tulips', 'Orange Tulips', 'Pink Roses', 'Orange Roses', 'Black Roses', 'Purple Roses', 'Blue Roses',
-  'Orange Cosmos', 'Black Cosmos', 'Pink Mums', 'Green Mums', 'Blue Pansies', 'Purple Pansies'])
-  SPECS[`flowers/${f.toLowerCase().replace(/ /g, '-')}`] = [128, `${f.replace(/ /g, '_')}_NH_Inv_Icon.png`];
+// The critters' and the beach finds' icons (fish, bugs, sea creatures, the junk, shells, fossils, fragments, eggs,
+// mushrooms, goods, the shovel and the watering can) are NH's own from the game files: scripts/nh-icons.ts (2026-11-10;
+// a new catch's icon too, from the catch names). Only the rock by the hedge is no item there: Nookipedia's.
+SPECS['finds/rock'] = [96, 'Rock_NH_Icon.png'];
+// NH's DIY recipe card, held up when a balloon's present held a recipe (island/finds.svelte.ts; the presents' own icons are the
+// catalogue's, scripts/catalog.ts).
+SPECS['presents/diy-recipe'] = [96, 'DIY_Recipe_NH_Inv_Icon.png'];
 /** Keys whose transparent margin is trimmed off (alpha bbox + 2 px), so `size` = the figure's height and
- *  scene sizes are true to the tile unit (docs/design.md#layout-and-scale). */
-const TRIM = ['bushes/', 'flowers/', 'finds/rock', 'deco/pumpkin', 'deco/spooky-lantern', 'deco/tape-deck', ...['round', 'skinny', 'flat', 'elegant', 'rare'].map((m) => `finds/${m}-mushroom`)];
+ *  scene sizes are true to the tile unit (docs/design.md#world). */
+const TRIM = ['bushes/', 'flowers/', 'finds/rock', 'deco/tape-deck', 'deco/birthday-', 'deco/party-popper',
+  'deco/airport', 'deco/campsite-sign', ...['round', 'skinny', 'flat', 'elegant', 'rare'].map((m) => `finds/${m}-mushroom`)];
 /** Villager renders are trimmed too (not the round icons; Hamlet's padded render is cropped by lib/art.ts BOX). */
 const trims = (key: string) =>
   TRIM.some((p) => key.startsWith(p)) || (key.startsWith('villagers/') && !key.endsWith('-icon') && key !== 'villagers/hamlet');
 
-// v4 reaction icons (the NH reaction wheel: grey cat face + coloured accents), shown inside our emote bubble.
+// Reaction icons (the NH reaction wheel: grey cat face + coloured accents), shown inside our emote bubble.
 const EMOTIONS = [
   'Joy', 'Love', 'Surprise', 'Laughter', 'Sleepy', 'Happiness', 'Encouraging', 'Glee', 'Pleased', 'Pride',
   'Inspiration', 'Dozing', 'Curiosity', 'Thought', 'Flourish', 'Sheepishness', 'Worry', 'Shocked'
@@ -313,18 +240,21 @@ async function main() {
   const manifest: Manifest = existsSync(MANIFEST)
     ? JSON.parse(readFileSync(MANIFEST, 'utf8'))
     : { version: 1, files: {} };
+  // (an icon from the game files is scripts/nh-icons.ts's: never fetched here)
   const todo = Object.entries(SPECS).filter(
     ([key]) =>
-      force || only.some((o) => key.startsWith(o)) || !manifest.files[key] || !existsSync(join(OUT, manifest.files[key].path))
+      !manifest.files[key]?.source.startsWith('nh:') &&
+      (force || only.some((o) => key.startsWith(o)) || !manifest.files[key] || !existsSync(join(OUT, manifest.files[key].path)))
   );
   console.log(`${Object.keys(SPECS).length} assets, ${todo.length} to fetch`);
-  // Drop manifest entries (and files) the UI no longer uses.
-  for (const [key, e] of Object.entries(manifest.files)) {
-    if (SPECS[key]) continue;
-    rmSync(join(OUT, e.path), { force: true });
+  // Drop manifest entries (and files) the UI no longer uses: only with --prune (never another script's: rendered,
+  // nh-icons.ts's), so a run can't delete an icon other code still uses.
+  if (prune) for (const [key, e] of Object.entries(manifest.files)) {
+    if (SPECS[key] || /^(derived|rendered|nh:)/.test(e.source)) continue; // models.ts's, nh-icons.ts's (and the old derived ones')
+    if (e.path === `${key}.webp`) rmSync(join(OUT, e.path), { force: true });
     delete manifest.files[key];
   }
-  if (!todo.length) return writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
+  if (!todo.length) return dedupeArt(manifest.files, OUT), writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
 
   const infos = await resolve([...new Set(todo.flatMap(([, [, ...t]]) => t))]);
   const tmp = join(tmpdir(), `island-art-${process.pid}`);
@@ -333,6 +263,7 @@ async function main() {
 
   const save = () => {
     manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => a.localeCompare(b)));
+    dedupeArt(manifest.files, OUT);
     writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
   };
   mkdirSync(OUT, { recursive: true });

@@ -1,6 +1,12 @@
-// Shared contracts between scoring, the model, the Apps Script (type-only) and the UI. Keep this file dependency-free.
+// Shared contracts between scoring, the model, the relay (type-only) and the UI. Keep this file dependency-free.
 
 export type PersonId = 'A' | 'B';
+/**
+ * Anyone with a key: the two members (PersonId) and the guest (`G`, docs/design.md "The guest"), a third person who
+ * plays on the island and in the tent but never earns or sees ベル or health. The economy, the trees, きろく and
+ * けんこう stay strictly A + B; presence, the finds, the ずかん's counts, cosmetic prefs and the tent's decor take a Who.
+ */
+export type Who = PersonId | 'G';
 /** Local calendar date in the person's zone (Asia/Tokyo), `YYYY-MM-DD`. */
 export type LocalDate = string;
 /** Monday of the Mon–Sun week, `YYYY-MM-DD`. */
@@ -17,15 +23,20 @@ export type RingBells = Record<RingFruit, number>;
 
 // ---- View model computed in the browser by lib/model (snapshot → UI). Both players see all data. ----
 
-/** The two rewards (config/rules.ts SHOP): 🍡 おやつ and 🍜 外食. */
+/** The two rewards (contract/rules.ts SHOP): 🍡 おやつ and 🍜 外食. */
 export type ShopItemId = 'snack' | 'dinner';
 
-/** The shared wallet as the island shows it. */
-interface WalletView {
-  /** Every ベル earned minus the accepted buys (never negative: a buy above the balance is ignored on read). */
+/** A wallet as the island shows it (model/bells.ts walletAt). */
+interface PurseView {
+  /** What it holds: earned minus the accepted buys (never negative: a buy above it is ignored on read). */
   balance: number;
-  /** Both people today so far, ふたりでぜんぶ included. */
+  /** Today's ベル into it so far (a member's own and half of ふたりでぜんぶ; the guest's: none). */
   today: number;
+}
+
+/** The wallets: each member's own, and the HUD's ベル row. */
+interface WalletView extends PurseView {
+  people: Record<PersonId, PurseView>;
 }
 
 /** One person's earnings of one day: +1 ベル per goal met, + がんばり (+1 per goal at 1.5×, at most +2). */
@@ -64,14 +75,9 @@ export interface PersonWeekView {
   rings: Record<RingFruit, RingProgress>;
   /** The person's Move goal in force today, kcal (`pref` moveGoal; default ウェイ 600, うめ 400). */
   moveGoal: number;
+  /** The person's steps goal in force today (`pref` stepsGoal; default 8,000). */
+  stepsGoal: number;
   lastSyncAt: string | null;
-}
-
-/** Today's ふたりでぜんぶ: both people meet all four goals. */
-export interface TogetherView {
-  met: boolean;
-  /** Goals still to meet today, both people counted (0–8). */
-  left: number;
 }
 
 /** The Sunday harvest: a recap of the week (its ベル landed day by day; nothing more lands here). */
@@ -83,23 +89,36 @@ export interface HarvestView {
   togetherDays: number;
   /** bells.A + bells.B + bells.together. */
   totalBells: number;
-  /** Who tapped 「受け取る」 (a ceremony only). */
-  confirmedBy: PersonId[];
+  /** Who tapped 「受け取る」 (a ceremony only; the week closes once both members have, the guest's tap its own). */
+  confirmedBy: Who[];
+}
+
+/** The guest as the island draws it (docs/design.md "The guest"): its own villager and name, 「ゲスト」 by default. */
+interface GuestLook {
+  villagerName: string;
+  /** Roster key; null = the guest's default. */
+  villager: string | null;
 }
 
 export interface WeekView {
+  /**
+   * Who holds this phone: a member (then the same as `me`), or the guest (`G`). On the guest's phone `me` and
+   * `partner` are just A and B (the members whose activity and ベル it looks at); it earns nothing, buys nothing,
+   * confirms no harvest and sets no goal, and its snapshot holds no からだ figure.
+   */
+  viewer: Who;
   me: PersonId;
   partner: PersonId;
+  /** The guest's villager (drawn while the guest has the island open). */
+  guest: GuestLook;
   locale: 'ja' | 'en';
   weekKey: WeekKey;
   today: LocalDate;
   people: Record<PersonId, PersonWeekView>;
-  together: TogetherView;
-  /** The shared wallet. */
+  /** The wallets; `balance`/`today` are the viewer's own (the guest's: empty, no Health data to earn with). */
   wallet: WalletView;
   /** Present from Sunday 19:30 until both tapped 「受け取る」. */
   harvest: HarvestView | null;
   /** i18n key (`host.*`) for the host しずえ's one line, plus params. */
   host: { key: string; params?: Record<string, string | number> };
-  highFivesToday: number;
 }

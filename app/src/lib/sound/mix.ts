@@ -2,8 +2,8 @@
 // pitch jitter and the music duck under a jingle.
 import { SOUNDS, type SoundId } from './ids.ts';
 
-/** Bus levels at full volume (engine.ts). NH's BGM is gentle and sits well under the effects.
- *  scripts/music.ts reads `music` for the tracks' true-peak ceiling. */
+/** Bus levels at full volume (engine.ts). NH's BGM is gentle and sits well under the effects. scripts/music.ts reads
+ *  `music` for the tracks' true-peak ceiling. */
 export const LEVELS = { music: 0.3, ambient: 0.28, sfx: 0.9 } as const;
 
 /** At most this many effects sound at once (NH stays sparse: one or two things at a time). */
@@ -71,9 +71,6 @@ export function jitterRate(cents: number, rng: () => number = Math.random): numb
   if (!cents) return 1;
   return 2 ** (((rng() * 2 - 1) * cents) / 1200);
 }
-
-/** Playback rate `semitones` up (a coin run climbs). */
-export const semitones = (n: number): number => 2 ** (n / 12);
 
 /** Music under a jingle (NH dips the BGM for the item-get fanfare and brings it back after). */
 const DUCK = { depth: 0.25, attack: 0.12, release: 0.8 } as const;

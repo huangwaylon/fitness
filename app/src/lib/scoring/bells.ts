@@ -6,7 +6,7 @@ import { RING_FRUITS, RULES, STRETCH, stretchOf } from '#lib/config/rules.ts';
 import type { LocalDate, PersonId, RingBells, RingFruit, WeekKey } from '#lib/types.ts';
 import { weekDays } from '#lib/time/dates.ts';
 
-/** One day's raw metrics (null = no row) and the person's Move goal in force that day. */
+/** One day's raw metrics (null = no row) and the person's Move and steps goals in force that day. */
 export interface EarnDay {
   date: LocalDate;
   steps: number | null;
@@ -16,8 +16,12 @@ export interface EarnDay {
   moveKcal: number | null;
   /** Health Stand Time, minutes. */
   standMin: number | null;
-  /** kcal (`pref` moveGoal in force that day, else PEOPLE[p].moveGoal). */
+  /** kcal (`pref` moveGoal in force that day, else the member's default: GOALS.move). */
   moveGoal: number;
+  /** Steps (`pref` stepsGoal in force that day, else its default: contract/goals.ts GOALS.steps). */
+  stepsGoal: number;
+  /** The tree popup's three daily checks all done (model/checks.ts): +RULES.checks. */
+  checks?: boolean;
 }
 
 /** One person's week as of some time: the inputs `earnWeek` needs (dates outside the week are ignored). */
@@ -28,10 +32,12 @@ export interface EarnInput {
 }
 
 /** A day's earnings with the facts behind them. */
-export interface DayEarning {
+interface DayEarning {
   date: LocalDate;
-  /** +RULES.perGoal per goal met (0–4) + がんばり (`stretch`, 0–2). */
+  /** +RULES.perGoal per goal met (0–4) + がんばり (`stretch`, 0–2) + RULES.checks with all three checks done. */
   bells: number;
+  /** All three daily checks done. */
+  checks: boolean;
   /** The daily goal met, per fruit. */
   met: Record<RingFruit, boolean>;
   /** The stretch target (1.5 × the goal) reached, per fruit (implies met; may be more than the cap pays). */
@@ -44,6 +50,7 @@ export interface DayEarning {
   moveGoal: number;
   standMin: number | null;
   steps: number | null;
+  stepsGoal: number;
 }
 
 export interface WeekEarning {
@@ -73,8 +80,9 @@ export const noneMet = (): Record<RingFruit, boolean> => ({ pear: false, peach: 
 
 /**
  * One person's ベル for a week. A goal is met at or above it: 🍐 kcal ≥ the Move goal in force that day, 🍑 Watch
- * exercise minutes ≥ 60 (fractions count), 🍒 whole Stand minutes ≥ 120, 🍎 steps ≥ 8,000; and stretched at or above
- * 1.5 × the same (900 kcal for a 600 goal, 90 min, 180 min, 12,000 steps), paying がんばり up to its cap. A day with no
+ * exercise minutes ≥ 60 (fractions count), 🍒 whole Stand minutes ≥ 120, 🍎 steps ≥ the steps goal in force that day
+ * (8,000 unless set); and stretched at or above 1.5 × the same (900 kcal for a 600 goal, 90 min, 180 min, 12,000 steps
+ * for 8,000), paying がんばり up to its cap. A day with no
  * row meets nothing.
  */
 export function earnWeek(input: EarnInput): WeekEarning {
@@ -89,22 +97,24 @@ export function earnWeek(input: EarnInput): WeekEarning {
     const moveKcal = m?.moveKcal ?? null;
     const standMin = m?.standMin ?? null;
     const moveGoal = m?.moveGoal ?? 0;
+    const stepsGoal = m?.stepsGoal ?? 0;
     const ex = Math.max(0, m?.exerciseMin ?? 0);
     const met: Record<RingFruit, boolean> = {
       pear: moveGoal > 0 && (moveKcal ?? 0) >= moveGoal,
       peach: ex >= g.exerciseMin,
       cherry: Math.floor(standMin ?? 0) >= g.standMin,
-      apple: (steps ?? 0) >= g.steps
+      apple: stepsGoal > 0 && (steps ?? 0) >= stepsGoal
     };
     const stretched: Record<RingFruit, boolean> = {
       pear: met.pear && (moveKcal ?? 0) >= stretchOf(moveGoal),
       peach: met.peach && ex >= stretchOf(g.exerciseMin),
       cherry: met.cherry && Math.floor(standMin ?? 0) >= stretchOf(g.standMin),
-      apple: met.apple && (steps ?? 0) >= stretchOf(g.steps)
+      apple: met.apple && (steps ?? 0) >= stretchOf(stepsGoal)
     };
     const stretch = Math.min(STRETCH.cap, RING_FRUITS.filter((f) => stretched[f]).length * STRETCH.perGoal);
-    const bells = RING_FRUITS.filter((f) => met[f]).length * RULES.perGoal + stretch;
-    return { date, bells, met, stretched, stretch, exerciseMin: Math.floor(ex), moveKcal, moveGoal, standMin, steps };
+    const checks = m?.checks === true;
+    const bells = RING_FRUITS.filter((f) => met[f]).length * RULES.perGoal + stretch + (checks ? RULES.checks : 0);
+    return { date, bells, checks, met, stretched, stretch, exerciseMin: Math.floor(ex), moveKcal, moveGoal, standMin, steps, stepsGoal };
   });
   return { person: input.person, weekKey: input.weekKey, days };
 }

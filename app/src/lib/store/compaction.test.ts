@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { SnapshotRows } from '#lib/contract/api.ts';
 import { reduce } from '#lib/model/state.ts';
 import { buildWeekView } from '#lib/model/week.ts';
-import { bellsLedger } from '#lib/model/history.ts';
+import { bellsLedger } from '#lib/model/bells.ts';
 import { addDays } from '#lib/time/dates.ts';
 import { applySnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
 import { FIRST_DAY, jst, syntheticRows } from '../../../scripts/bench-rows.ts';
@@ -39,12 +39,13 @@ describe('compacted cache through applySnapshot', () => {
       model = composeModel(cache, [], t, model);
       // Checking every poll is slow; every few polls and around the cutoffs is enough.
       if (i % 9 && !(t >= at(41, '19:00') && t <= at(44, '05:00'))) continue;
-      const full = between(all, 0, t);
-      expect(shown(model), new Date(t).toISOString()).toBe(shown({ state: reduce(full), now: t }));
+      // (the full rows reduced once, for both checks)
+      const full = reduce(between(all, 0, t));
+      expect(shown(model), new Date(t).toISOString()).toBe(shown({ state: full, now: t }));
       // The minute tick: same rows, later now (the reduced state is reused).
       const later = composeModel(cache, [], t + 50 * 60_000, model);
       expect(later.state).toBe(model.state);
-      expect(shown(later)).toBe(shown({ state: reduce(full), now: t + 50 * 60_000 }));
+      expect(shown(later)).toBe(shown({ state: full, now: t + 50 * 60_000 }));
     }
     expect(cache!.rows.metrics.length).toBeLessThan(between(all, 0, last).metrics.length * 0.3);
   });
@@ -81,7 +82,7 @@ describe('compacted cache through applySnapshot', () => {
   it('passes rev to the model, except while a queued row is stamped before the latest lock (an old offline tap)', () => {
     const t = at(44, '04:10'); // Wednesday, 10 minutes after the lock
     const c = applySnapshot(null, { me: 'A', now: new Date(t - 3 * 3600_000).toISOString(), rev: 'r1', rows: between(all, 0, t - 3 * 3600_000) }, t - 3 * 3600_000);
-    const tap = (queuedAt: number) => ({ id: `q${queuedAt}`, type: 'highfive' as const, data: {}, queuedAt, tries: 0, nextAt: queuedAt });
+    const tap = (queuedAt: number) => ({ id: `q${queuedAt}`, type: 'harvest' as const, data: { week: '2026-10-26' }, queuedAt, tries: 0, nextAt: queuedAt });
     expect(composeModel(c, [], t).from?.rev).toBe(`r1@${c.rowsAt}`);
     expect(composeModel(c, [tap(t - 60_000)], t).from?.rev).toBe(`r1@${c.rowsAt}`);
     expect(composeModel(c, [tap(at(44, '03:00'))], t).from?.rev).toBeNull();

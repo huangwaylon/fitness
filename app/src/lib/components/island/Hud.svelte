@@ -1,93 +1,147 @@
 <script lang="ts">
-  // 島's HUD, NH island-view light and symmetric: today's ベル ribbon centred under the notch / Dynamic Island (a copy
-  // of the NH map's yellow title banner: the screen's one focal point, 「きょう +620 ベル」 for both of us) and, only
-  // when sync is not ok, the sync chip centred under it. When ベル arrive the ribbon counts up (the focus beat).
-  // Tap → the island panel slides down from under it (きろく first). The panel is its own chunk, loaded on first open.
-  import { tick, untrack, type Snippet } from 'svelte';
-  import { Tween, prefersReducedMotion } from 'svelte/motion';
-  import { cubicOut } from 'svelte/easing';
+  // 島's HUD, NH island-view light: the sky clean, one small cluster in its top-right corner (docs/design.md "Island"):
+  // [やること's disc, only with something due] [the health button] [the menu]. The disc (todo/TodoDisc.svelte) counts
+  // what's due today or before and peeks at them. The health button (NH's dumbbell) → けんこう and ごはん's sheet (HealthSheet: two
+  // tabs); the menu (NH's leaf, at the screen's side) drops its fixed grid of tiles under it (HudMenu): ベル (my wallet's
+  // balance, the guest's 0; today's +N flashing by the leaf as coins land) → the island panel (ごほうび), the
+  // others (やること, 英語, 旅行, 地図, 登山, 結婚式, ボット, お金, and the card's ⚙ 設定) each open their own sheet, at once
+  // (each sheet's chunk fetched ahead: sheetChunks.ts).
+  // Only when sync is not ok, the sync chip centred under the row; under it, while 設定's 季節 is on, its chip. The
+  // panel, the popups and every sheet are their own chunks, loaded on first open.
+  import { onMount } from 'svelte';
+  import { replaceState } from '$app/navigation';
+  import { page } from '$app/state';
+  import Lazy from '../ui/Lazy.svelte';
   import SyncPill from '../ui/SyncPill.svelte';
-  import { lazy } from '#lib/ui-state/reload.ts';
-  import { formatBells, formatNum, t } from '#lib/i18n/index.ts';
+  import PreviewPill from './PreviewPill.svelte';
+  import HudHealth from './HudHealth.svelte';
+  import HudMenu from './HudMenu.svelte';
+  import TodoDisc from '../todo/TodoDisc.svelte';
+  import { trips } from '../travel/open.svelte.ts';
+  import { weddingSheet } from '../wedding/open.svelte.ts';
+  import { moneySheet } from '../finance/open.svelte.ts';
+  import { todoSheet } from '../todo/open.svelte.ts';
+  import { hiking, listenHike, openHike } from '../hiking/open.svelte.ts';
+  import { placesSheet } from '../places/open.svelte.ts';
+  import { english } from '#lib/english/open.svelte.ts';
+  import { kenkou } from '../health/open.svelte.ts';
+  import { botsSheet, listenOpen, openIts, openTodo } from '../bots/open.svelte.ts';
+  import { loadPanel, loadSettings, loadZukan, prefetchSheets } from './sheetChunks.ts';
 
   interface Props {
-    /** Today's ベル so far, both people. */
-    bells: number;
+    /** Today's ベル so far, both people (the ベル row's label and the flash; shown in full in ごほうび). */
+    today: number;
+    /** My wallet's balance (the ベル row's number; the guest's 0). */
+    balance: number;
     /** Bindable: the panel is open (the island pauses under it). */
     panelOpen?: boolean;
-    /** The jar (HudJar), beside the ribbon: the two are one group, centred. */
-    jar?: Snippet;
+    /** Bindable: ずかん, せってい open (the island pauses under them too). */
+    zukanOpen?: boolean;
+    settingsOpen?: boolean;
+    /** The page's timer (cleared with the page). */
+    later: (fn: () => void, ms: number) => void;
   }
-  let { bells, panelOpen = $bindable(false), jar }: Props = $props();
-  const loadPanel = lazy(() => import('../panel/IslandPanel.svelte'));
-  /** Mounted from the first open on (it keeps its state between opens). */
+  let { today, balance, panelOpen = $bindable(false), zukanOpen = $bindable(false), settingsOpen = $bindable(false), later }: Props = $props();
+  /** Mounted from the first open on (each keeps its state between opens). */
   let opened = $state(false);
-
-  // Count-up on a rise (instant under reduced motion, on a fall and on first paint), with a beat. The ribbon is never
-  // remounted for it, so a focused ribbon keeps its focus.
-  const shown = new Tween(untrack(() => bells), { duration: 900, easing: cubicOut });
-  let beat = $state(false);
-  let ribbon: HTMLButtonElement | undefined = $state();
-  $effect(() => {
-    const to = bells;
-    const rise = to > untrack(() => shown.target) && !prefersReducedMotion.current;
-    shown.set(to, { duration: rise ? 900 : 0 });
-    if (rise) void replayBeat();
-  });
-  async function replayBeat() {
-    beat = false;
-    await tick();
-    void ribbon?.offsetWidth; // restart the animation
-    beat = true;
+  let zukanMounted = $state(false);
+  let settingsMounted = $state(false);
+  /** ずかん (opened from 設定's row, its only door) going back by ‹: 設定 reopens where it was. */
+  let settingsResume = $state(false);
+  // every sheet's chunk ahead of its first tap, once the island is in and the worker serves them
+  onMount(prefetchSheets);
+  /** A one-time param read: it goes (a reload opens the island as ever), the rest of the query stays as it was written;
+   *  `more`: the params that came with it, gone in the same replace (a second replace read the query from before the first). */
+  function take(k: string, v: string, more: [string, string | undefined][] = []): boolean {
+    if (new URLSearchParams(location.search).get(k) !== v) return false;
+    let q = location.search;
+    for (const [a, b] of [[k, v], ...more]) if (b) q = q.replace(new RegExp(`([?&])${a}=${b}(&|$)`), (_, x: string, y: string) => (y ? x : ''));
+    replaceState(location.pathname + q.replace(/^\?$/, '') + location.hash, page.state);
+    return true;
   }
+  // the old /jar page (`?panel=rewards`): the panel open at once; a notification's `?open=its`: ボット on 保養所, its
+  // `?open=todo&list=…&item=…`: やること there
+  onMount(() => {
+    if (take('panel', 'rewards')) opened = panelOpen = true;
+    // a notification's tap opened the app (service-worker/notify.ts): ボット on 保養所; one while open: its message
+    const q = new URLSearchParams(location.search);
+    if (q.get('open') === 'its') {
+      openIts();
+      take('open', 'its');
+    }
+    // a やること reminder's: the list at its item
+    if (q.get('open') === 'todo') {
+      const at = { list: q.get('list') ?? undefined, item: q.get('item') ?? undefined };
+      openTodo(at);
+      take('open', 'todo', [['list', at.list], ['item', at.item]]);
+    }
+    // a hike's (its own, hiking/map/notify.ts): the trail, back in hike mode
+    const trail = q.get('open') === 'hike' ? q.get('trail') : null;
+    if (trail && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trail)) {
+      openHike(trail);
+      take('open', 'hike', [['trail', trail]]);
+    }
+    const off = [listenOpen(), listenHike()];
+    return () => off.forEach((f) => f());
+  });
 </script>
 
+<!-- (.ribbon-wrap: the HUD's box, by its old name: the 3D island measures it for the sky under it) -->
 <div class="ribbon-wrap">
   <div class="hud-row">
-  <!-- Tap → the island panel (design.md "Panel"). -->
-  <button type="button" class="ribbon" class:beat bind:this={ribbon} data-sfx="self" aria-label={t('hud.today', { bells: formatBells(bells) })}
-    aria-haspopup="dialog" aria-expanded={panelOpen} onanimationend={() => (beat = false)} onclick={() => { opened = true; panelOpen = true; }}>
-    <span class="wk" aria-hidden="true">{t('hud.todayShort')}</span><b class="money" aria-hidden="true">{shown.current >= 0.5 ? '+' : ''}{formatNum(shown.current)}<small>{t('bells.unit')}</small></b>
-  </button>
-  {@render jar?.()}
+    <TodoDisc />
+    <HudHealth onopen={() => kenkou.show()} />
+    <HudMenu bells={balance} {today} {later} expanded={panelOpen} onbells={() => (opened = panelOpen = true)}
+      onsettings={() => { settingsMounted = true; settingsOpen = true; }} />
   </div>
   <SyncPill />
+  <PreviewPill />
 </div>
 
+<!-- each sheet through <Lazy> (a failed chunk: the island's toast with もういちど), its loader quiet: <Lazy> does the stale-build reload -->
 {#if opened}
-  {#await loadPanel() then { default: IslandPanel }}<IslandPanel bind:open={panelOpen} />{/await}
+  <Lazy floating load={() => loadPanel(true)}>{#snippet children(IslandPanel)}<IslandPanel bind:open={panelOpen} />{/snippet}</Lazy>
 {/if}
+{#if zukanMounted}
+  <Lazy floating load={() => loadZukan(true)}>{#snippet children(ZukanSheet)}<ZukanSheet bind:open={zukanOpen} onback={() => (settingsResume = settingsOpen = true)} />{/snippet}</Lazy>
+{/if}
+{#if settingsMounted}
+  <Lazy floating load={() => loadSettings(true)}>{#snippet children(SettingsSheet)}<SettingsSheet bind:open={settingsOpen} bind:resume={settingsResume} onzukan={() => { zukanMounted = true; zukanOpen = true; }} />{/snippet}</Lazy>
+{/if}
+<!-- 旅行's and 結婚式's sheets, lazySheets from their first opening (the menu's pills) -->
+{#if trips.Sheet}<trips.Sheet bind:open={trips.open} />{/if}
+{#if weddingSheet.Sheet}<weddingSheet.Sheet bind:open={weddingSheet.open} />{/if}
+{#if moneySheet.Sheet}<moneySheet.Sheet bind:open={moneySheet.open} />{/if}
+<!-- やること's (the menu's pill) -->
+{#if todoSheet.Sheet}<todoSheet.Sheet bind:open={todoSheet.open} />{/if}
+<!-- トレイル's, opened by the menu's pill or a hike card (over りょこう's) -->
+{#if hiking.Sheet}<hiking.Sheet bind:open={hiking.open} />{/if}
+<!-- 保存した場所's (the menu's 地図 pill) -->
+{#if placesSheet.Sheet}<placesSheet.Sheet bind:open={placesSheet.open} />{/if}
+<!-- English Study's (lib/english) -->
+{#if english.Sheet}<english.Sheet bind:open={english.open} />{/if}
+<!-- ボット's, opened by the menu's tile (a phone with a bot) -->
+{#if botsSheet.Sheet}<botsSheet.Sheet bind:open={botsSheet.open} />{/if}
+<!-- けんこう and ごはん's, opened by the dumbbell or a tree's ごはん -->
+{#if kenkou.Sheet}<kenkou.Sheet bind:open={kenkou.open} />{/if}
 
 <style>
-  /* centred on the column (left/right 0 inside the centred .island), its centre in the middle of the sky (--hud-top,
-     tokens.css); the chip, when shown, sits centred 12px under the ribbon */
+  /* across the column (left/right 0 inside the centred .island), at --hud-top (tokens.css: 10px under the safe area,
+     clear of iOS 27's top-edge blur); the chip, when shown, sits centred 12px under the row */
   .ribbon-wrap {
     position: absolute; z-index: var(--z-hud); left: 0; right: 0; top: var(--hud-top);
     display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none;
   }
-  .ribbon-wrap > :global(*) { pointer-events: auto; }
-  /* the ribbon and the jar: one row, centred as a group (the ribbon's left tail counted in: the row's 16px left pad
-     balances it), 24px apart (the right tail sits in the gap); on a narrow phone both tighten */
-  .hud-row { display: flex; align-items: center; gap: clamp(20px, 6vw, 26px); padding-left: 16px; max-width: 100%; }
-  .hud-row:has(> :only-child) { padding-left: 0; }
-  .hud-row:not(:has(> :only-child)) .ribbon { padding: 0 clamp(12px, 4vw, 28px); gap: clamp(6px, 2.4vw, 10px); }
-  /* The NH map title banner: a yuzu band, darker swallow-tails tucked behind each end. */
-  .ribbon {
-    appearance: none; border: 0; cursor: pointer; font: inherit; pointer-events: auto;
-    /* 44px tall (the tap target); its type and padding grow with the screen */
-    position: relative; margin: 0; height: var(--hit); padding: 0 clamp(22px, 6vw, 28px);
-    display: flex; align-items: center; gap: 10px;
-    background: var(--c-yuzu); color: var(--c-ink); border-radius: var(--r-chip); box-shadow: 0 var(--lip-h) 0 var(--c-yuzu-lip);
+  /* only the controls take taps: the sky between them lets a tap through (the sun, the moon, a wish) */
+  .ribbon-wrap > :global(*:not(.hud-row)), .hud-row > :global(*) { pointer-events: auto; }
+  /* [the disc] [the health button] [the menu]: one cluster in the top-right corner, inset 14px or the safe area's side (a
+     landscape notch), 6px apart; the dumbbell's pill --hud-side wide, the menu's
+     44px disc at the right end (its pills drop under it along the screen's side); the row is under the safe area
+     (--hud-top), so the Dynamic Island stays clear above it, and the sky's left clear for the sun, the moon and the
+     balloon */
+  .hud-row {
+    --hud-side: 60px;
+    align-self: stretch; display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+    padding: 0 max(14px, var(--safe-right)) 0 max(14px, var(--safe-left));
   }
-  .ribbon::before, .ribbon::after {
-    content: ''; position: absolute; z-index: -1; top: 25%; width: 24px; height: 83%; background: var(--c-yuzu-lip);
-  }
-  .ribbon::before { left: -16px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 38% 50%); }
-  .ribbon::after { right: -16px; clip-path: polygon(0 0, 100% 0, 62% 50%, 100% 100%, 0 100%); }
-  .wk { font: 700 clamp(.9375rem, calc(1.9 * var(--vh1)), 1.125rem)/1 var(--font-ui); }
-  .ribbon b { font-size: clamp(1.5rem, calc(3.4 * var(--vh1)), 1.875rem); }
-  .ribbon small { font: 700 .6em/1 var(--font-ui); margin-left: .3em; }
-  .beat { animation: beat 900ms var(--ease-bounce); }
-  @keyframes beat { 0%, 100% { transform: none; } 30% { transform: scale(1.12); } }
-  
 </style>

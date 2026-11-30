@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { deriveTheme, foliageFor, previewParams, seasonFor, SKY_TOP, themeColor, TOD_TOP, todFor } from './season.ts';
+import { deriveTheme, foliageFor, seasonFor, SKY_TOP, themeColor, TOD_TOP, todFor } from './season.ts';
 
 const at = (s: string) => new Date(`${s}+09:00`); // Tokyo time (time/clock.ts jst)
 
@@ -36,12 +36,10 @@ describe('time of day follows the clock', () => {
     ['15:59', 'day'], ['16:00', 'dusk'], ['18:59', 'dusk'], ['19:00', 'night'], ['23:30', 'night']
   ])('%s → %s', (hm, tod) => expect(todFor(at(`2026-10-29T${hm}`))).toBe(tod));
 
-  it('the chrome follows the time of day alone: night only 19–05', () => {
-    expect(deriveTheme(at('2026-10-29T12:26'))).toMatchObject({ tod: 'day', night: false });
-    expect(deriveTheme(at('2026-10-29T05:30'))).toMatchObject({ tod: 'dawn', night: false });
-    expect(deriveTheme(at('2026-10-29T17:30'))).toMatchObject({ tod: 'dusk', night: false });
-    expect(deriveTheme(at('2026-10-29T21:00'))).toMatchObject({ tod: 'night', night: true });
-    expect(deriveTheme(at('2026-10-29T04:59'))).toMatchObject({ tod: 'night', night: true });
+  it('the scene’s look: the clock’s time of day, season and foliage', () => {
+    expect(deriveTheme(at('2026-10-29T12:26'))).toEqual({ tod: 'day', season: 'autumn', foliage: 'fall' });
+    expect(deriveTheme(at('2026-10-29T21:00')).tod).toBe('night');
+    expect(deriveTheme(at('2026-10-29T04:59')).tod).toBe('night');
   });
 
   it('theme-color = the top of the sky', () => {
@@ -59,19 +57,11 @@ describe('time of day follows the clock', () => {
   });
 });
 
-describe('previews', () => {
-  it('?season= shows that season’s signature foliage', () => {
-    expect(deriveTheme(at('2026-10-29T12:00'), { season: 'spring' })).toMatchObject({ season: 'spring', foliage: 'blossom' });
-    expect(deriveTheme(at('2026-10-29T12:00'), { season: 'winter' }).foliage).toBe('snow');
-  });
-  it('?theme= forces chrome and sky', () => {
-    expect(deriveTheme(at('2026-10-29T12:00'), { theme: 'night' })).toMatchObject({ night: true, tod: 'night' });
-    expect(deriveTheme(at('2026-10-29T22:00'), { theme: 'day' })).toMatchObject({ night: false, tod: 'day' });
-    expect(deriveTheme(at('2026-10-29T17:00'), { theme: 'day' }).tod).toBe('dusk');
-  });
-  it('parses only valid params', () => {
-    expect(previewParams('?demo&season=spring&theme=night')).toEqual({ season: 'spring', theme: 'night' });
-    expect(previewParams('?demo&season=monsoon&theme=dim')).toEqual({ season: null, theme: null });
-    expect(previewParams('?demo')).toEqual({ season: null, theme: null });
+describe('previews (ui-state/preview.ts resolves them)', () => {
+  it('show the season, foliage and time of day given, the clock’s for the rest', () => {
+    expect(deriveTheme(at('2026-10-29T12:00'), { season: 'spring', foliage: 'blossom' })).toMatchObject({ season: 'spring', foliage: 'blossom', tod: 'day' });
+    expect(deriveTheme(at('2026-10-29T12:00'), { tod: 'night' })).toMatchObject({ tod: 'night', season: 'autumn', foliage: 'fall' });
+    expect(deriveTheme(at('2026-10-29T22:00'), { tod: 'day' })).toMatchObject({ tod: 'day' });
+    expect(deriveTheme(at('2026-10-29T17:00'), { tod: null }).tod).toBe('dusk');
   });
 });

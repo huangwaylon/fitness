@@ -1,17 +1,19 @@
 // Cached snapshot + still-queued events → the reduced state (optimistic: a tap shows at once, before the server acks it).
 import type { EventRow } from '#lib/contract/api.ts';
-import type { PersonId } from '#lib/types.ts';
-import { lastLockAt, reduce, type State } from '#lib/model/state.ts';
+import type { Who } from '#lib/types.ts';
+import { foldEvents, lastLockAt, reduce, type State } from '#lib/model/state.ts';
+import { eventIds } from '#lib/model/snapshot.ts';
 import type { QueuedEvent } from '#lib/sync/queue.ts';
 import type { SnapshotCache } from '#lib/sync/cache.ts';
 
 /** The reduced state (cache + queue) and the server-clock "now": what the island and きろく (model/history.ts) read. */
 export interface ComposedModel {
   state: State;
-  me: PersonId;
+  /** Who this phone is (`G`: the guest). */
+  me: Who;
   now: number;
   /** What `state` was reduced from: an unchanged input reuses it (the minute tick only moves `now`). */
-  readonly from?: { rows: SnapshotCache['rows']; demo: SnapshotCache['demo']; extra: string; rev: string | null };
+  readonly from?: { rows: SnapshotCache['rows']; demo: SnapshotCache['demo']; extra: string; unsent: string; rev: string | null; wallets: SnapshotCache['wallets']; ledgers: SnapshotCache['ledgers']; field: SnapshotCache['field'] };
 }
 
 /**
@@ -22,28 +24,55 @@ export interface ComposedModel {
  * States, unless a queued row is stamped before the latest lock (an old offline tap): the server will stamp it
  * later, so it must not pin a locked week.
  */
-export function composeModel(cache: SnapshotCache, queue: QueuedEvent[], clientNow: number, prev?: ComposedModel | null): ComposedModel {
-  const known = new Set(cache.rows.events.map((r) => String(r[2])));
+export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[], clientNow: number, prev?: ComposedModel | null): ComposedModel {
+  const known = eventIds(cache.rows);
+  const seen = new Set<string>();
   const lastAt = cache.since ? Date.parse(cache.since) : 0;
   let floor = Number.isNaN(lastAt) ? 0 : lastAt;
   const extra: EventRow[] = [];
+  // (the ones the record hasn't acknowledged: its wallets don't hold them yet, model/shop.ts)
+  const unsent = new Set<string>();
   for (const ev of queue) {
-    if (known.has(ev.id)) continue; // acked but the ack was lost: the server row wins
-    known.add(ev.id); // the same event twice (sent + still queued, overlapping flushes) is one row
+    if (known.has(ev.id) || seen.has(ev.id)) continue; // acked but the ack was lost: the server row wins
+    seen.add(ev.id); // the same event twice (sent + still queued, overlapping flushes) is one row
+    if (ev.ackedAt === undefined) unsent.add(ev.id);
     const at = Math.max(ev.queuedAt + cache.skewMs, floor + 1);
     floor = at;
     // Only the demo's shared event list names another sender; live events are always mine.
     extra.push([new Date(at).toISOString(), (cache.demo && ev.person) || cache.me, ev.id, ev.type, JSON.stringify(ev.data)]);
   }
   const now = Math.max(clientNow + cache.skewMs, floor);
-  const rev = cache.demo || !cache.rev || (extra.length && Date.parse(extra[0][0]) <= lastLockAt(now)) ? null : `${cache.rev}@${cache.rowsAt ?? 0}`;
-  const from = { rows: cache.rows, demo: cache.demo, extra: JSON.stringify(extra), rev };
+  const baseRev = cache.demo || !cache.rev ? null : `${cache.rev}@${cache.rowsAt}`;
+  const rev = baseRev === null || (extra.length && Date.parse(extra[0][0]) <= lastLockAt(now)) ? null : baseRev;
+  const from = { rows: cache.rows, demo: cache.demo, extra: JSON.stringify(extra), unsent: [...unsent].join(), rev, wallets: cache.wallets, ledgers: cache.ledgers, field: cache.field };
   const p = prev?.from;
-  if (prev && p && p.rows === from.rows && p.demo === from.demo && p.extra === from.extra && p.rev === from.rev && prev.me === cache.me) {
+  if (prev && p && p.rows === from.rows && p.demo === from.demo && p.extra === from.extra && p.unsent === from.unsent && p.rev === from.rev && p.wallets === from.wallets && p.ledgers === from.ledgers && p.field === from.field && prev.me === cache.me) {
     return { state: prev.state, me: cache.me, now, from };
   }
-  const rows = extra.length ? { ...cache.rows, events: [...cache.rows.events, ...extra] } : cache.rows;
-  return { state: reduce(rows, rev), me: cache.me, now, from };
+  // The cached rows' state is reduced once per row set; the queued rows are folded over a copy of it (a tap
+  // re-reduces nothing).
+  const base = reduceRows(cache.rows, baseRev);
+  const folded = extra.length ? (foldEvents(base, extra, rev, unsent) ?? reduce({ ...cache.rows, events: [...cache.rows.events, ...extra] }, rev, new Set(extra.map((e) => e[2])), unsent)) : base;
+  // (the relay's かいがら wallets, stored ledgers and field beside the rows: a copy, never the reduced State itself; the same
+  // copy while none changes, as bells.ts caches per State)
+  const state = cache.wallets || cache.ledgers ? withRelay(folded, cache.wallets, cache.ledgers, cache.field) : folded;
+  return { state, me: cache.me, now, from };
+}
+
+type Relay = Pick<SnapshotCache, 'wallets' | 'ledgers' | 'field'>;
+let walleted: { of: State; state: State } & Relay | null = null;
+function withRelay(of: State, wallets: Relay['wallets'], ledgers: Relay['ledgers'], field: Relay['field']): State {
+  if (walleted?.of !== of || walleted.wallets !== wallets || walleted.ledgers !== ledgers || walleted.field !== field) {
+    walleted = { of, wallets, ledgers, field, state: { ...of, ...(wallets ? { wallets } : {}), ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}) } };
+  }
+  return walleted.state;
+}
+
+/** The last row set reduced, and its State (never mutated: bells.ts caches per State). */
+let reduced: { rows: SnapshotCache['rows']; rev: string | null; state: State } | null = null;
+function reduceRows(rows: SnapshotCache['rows'], rev: string | null): State {
+  if (reduced?.rows !== rows || reduced.rev !== rev) reduced = { rows, rev, state: reduce(rows, rev) };
+  return reduced.state;
 }
 
 /**
@@ -53,13 +82,13 @@ export function composeModel(cache: SnapshotCache, queue: QueuedEvent[], clientN
 export const ACKED_MAX_UNSEEN_MS = 5 * 60_000;
 
 /** The acked events still to show: not in the cache yet, and not given up on (see ACKED_MAX_UNSEEN_MS). */
-export function pendingAcked<E extends { id: string; ackedAt?: number }>(cache: SnapshotCache, list: E[]): E[] {
+export function pendingAcked<E extends { id: string; ackedAt?: number }>(cache: SnapshotCache, list: readonly E[]): E[] {
   return notInCache(cache, list).filter((e) => e.ackedAt === undefined || cache.fetchedAt < e.ackedAt + ACKED_MAX_UNSEEN_MS);
 }
 
 /** The events from `list` whose rows the cache doesn't have yet (acked events drop out once fetched back). */
-export function notInCache<E extends { id: string }>(cache: SnapshotCache, list: E[]): E[] {
-  if (!list.length) return list;
-  const known = new Set(cache.rows.events.map((r) => String(r[2])));
+export function notInCache<E extends { id: string }>(cache: SnapshotCache, list: readonly E[]): E[] {
+  if (!list.length) return [];
+  const known = eventIds(cache.rows);
   return list.filter((e) => !known.has(e.id));
 }

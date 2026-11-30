@@ -1,0 +1,3328 @@
+[
+ {
+  "key": "mext-09007",
+  "ja": "いわのり 素干し",
+  "desc": "Dried iwanori rock laver: a thick, rough, blackish-green sheet of coarse wild seaweed with irregular torn edges and a crinkly, matted texture, on a small plate, not smooth nori",
+  "items": [
+   "mext:09007"
+  ],
+  "refs": [],
+  "vet": "buildings, people, print"
+ },
+ {
+  "key": "mext-09008",
+  "ja": "えごのり 素干し",
+  "desc": "Dried egonori seaweed: a small tangled pile of thin, wiry, branching strands, dark reddish-brown to purplish, dry and brittle, on a small plate",
+  "items": [
+   "mext:09008"
+  ]
+ },
+ {
+  "key": "mext-09009",
+  "ja": "えごのり おきうと",
+  "desc": "Okyuto: thin flat sheets of firm seaweed jelly, translucent dark olive-brown, rolled up and cut into short strips on a small dish, topped with grated ginger and soy sauce",
+  "items": [
+   "mext:09009"
+  ],
+  "refs": [],
+  "vet": "c0 noodle-like dish with bonito flakes unclear"
+ },
+ {
+  "key": "mext-09010",
+  "ja": "おごのり 塩蔵 塩抜き",
+  "desc": "Ogonori seaweed, desalted: bright green thin round strands like tangled glossy noodles, crisp and springy, heaped in a small dish",
+  "items": [
+   "mext:09010"
+  ],
+  "refs": [],
+  "vet": "c0 purple strands unclear (desalted ogonori usually green)"
+ },
+ {
+  "key": "mext-09011",
+  "ja": "かわのり 素干し",
+  "desc": "Dried kawanori river laver: paper-thin, slightly translucent sheets of vivid deep green, folded and stacked on a small plate",
+  "items": [
+   "mext:09011"
+  ],
+  "refs": [],
+  "vet": "text pages, forest, person"
+ },
+ {
+  "key": "mext-09013",
+  "ja": "えながおにこんぶ 素干し",
+  "desc": "Dried oni kelp (kombu): long, wide, flat strips of dark brown-black kelp with a white powdery bloom on the surface, stiff and leathery, folded on a plate",
+  "items": [
+   "mext:09013"
+  ]
+ },
+ {
+  "key": "mext-09014",
+  "ja": "がごめこんぶ 素干し",
+  "desc": "a dried gagome kombu sheet: one wide flat thin kelp blade lying flat, dark olive-brown, its whole surface covered with a raised bumpy honeycomb net of small pits and ridges like an embossed waffle texture, light white powdery bloom; flat sheet, not a tube",
+  "items": [
+   "mext:09014"
+  ]
+ },
+ {
+  "key": "mext-09015",
+  "ja": "ながこんぶ 素干し",
+  "desc": "Dried naga kombu: very long, narrow, dark blackish-green kelp strips folded into a bundle, matte with faint white bloom",
+  "items": [
+   "mext:09015"
+  ]
+ },
+ {
+  "key": "mext-09016",
+  "ja": "ほそめこんぶ 素干し",
+  "desc": "Dried hosome kombu: slender, thin, dark green-brown kelp strips with slightly wavy edges, tied in a small bundle",
+  "items": [
+   "mext:09016"
+  ]
+ },
+ {
+  "key": "mext-09056",
+  "ja": "まこんぶ 素干し 水煮",
+  "desc": "Boiled kombu: soft, glossy, dark olive-green rehydrated kelp cut into flat squares, slick and supple, in a small bowl",
+  "items": [
+   "mext:09056"
+  ],
+  "refs": [],
+  "vet": "oden dish, old map"
+ },
+ {
+  "key": "mext-09018",
+  "ja": "みついしこんぶ 素干し",
+  "desc": "Dried hidaka (mitsuishi) kombu: flat, medium-width, dark greenish-black kelp strips, stiff, with faint white bloom, folded on a plate",
+  "items": [
+   "mext:09018"
+  ],
+  "refs": [],
+  "vet": "kelp drying on shore/scenery, not clear"
+ },
+ {
+  "key": "mext-09019",
+  "ja": "りしりこんぶ 素干し",
+  "desc": "Dried rishiri kombu: a thick, broad, flat rectangle of dark brown kelp with a white powdery surface bloom, stiff and leathery",
+  "items": [
+   "mext:09019"
+  ],
+  "refs": [],
+  "vet": "drying yard, kelp not clear"
+ },
+ {
+  "key": "mext-09020",
+  "ja": "刻み昆布",
+  "desc": "Kizami kombu, shredded kelp: a loose heap of very thin dark green-black dried kelp threads, like fine tangled noodles, on a small plate",
+  "items": [
+   "mext:09020"
+  ],
+  "refs": [],
+  "vet": "dish with strands unclear"
+ },
+ {
+  "key": "mext-09021",
+  "ja": "削り昆布",
+  "desc": "a small dish of tororo kombu: a fluffy soft airy heap of very fine hair-thin shaved kelp, like a wad of pale olive-brown cotton wool or fine steel wool",
+  "items": [
+   "mext:09021"
+  ],
+  "refs": [],
+  "vet": "c2 shredded item in tub unclear, dishes, illustration"
+ },
+ {
+  "key": "mext-09024",
+  "ja": "すいぜんじのり 素干し 水戻し",
+  "desc": "Suizenjinori, rehydrated: thick, soft, gelatinous irregular pieces of freshwater algae, translucent dark green jelly, in a small dish of water",
+  "items": [
+   "mext:09024"
+  ],
+  "refs": [],
+  "vet": "signboard, wetland"
+ },
+ {
+  "key": "mext-09025",
+  "ja": "てんぐさ 素干し",
+  "desc": "Dried tengusa seaweed: a tangled bunch of fine, branching, wiry strands, pale reddish-purple fading to bleached yellowish-white, dry and crisp",
+  "items": [
+   "mext:09025"
+  ],
+  "refs": [],
+  "vet": "people drying on beach far away, shrines, trains"
+ },
+ {
+  "key": "mext-09027",
+  "ja": "てんぐさ 角寒天",
+  "desc": "Kaku-kanten agar bars: long square sticks of dried agar, white, light and porous, with a crinkled spongy honeycomb texture, not bread or tofu",
+  "items": [
+   "mext:09027"
+  ],
+  "refs": [],
+  "vet": "shrines, people, trains"
+ },
+ {
+  "key": "mext-09049",
+  "ja": "てんぐさ 粉寒天",
+  "desc": "Powdered agar (kona-kanten): a fine, dry, off-white powder in a small dish, matte like flour",
+  "items": [
+   "mext:09049"
+  ],
+  "refs": [],
+  "vet": "shrines, people, trains"
+ },
+ {
+  "key": "mext-09052",
+  "ja": "ほしひじき ステンレス釜 油いため",
+  "desc": "Stir-fried hijiki: short glossy black seaweed sprigs like tiny black twigs and grains, shiny with oil, heaped in a small bowl",
+  "items": [
+   "mext:09052",
+   "mext:09055"
+  ]
+ },
+ {
+  "key": "mext-09053",
+  "ja": "ほしひじき 鉄釜 乾",
+  "desc": "Dried hijiki: a small heap of short, thin, dry black seaweed twigs, matte, brittle and wrinkled, on a small plate",
+  "items": [
+   "mext:09053"
+  ],
+  "refs": [],
+  "vet": "too dark, illegible"
+ },
+ {
+  "key": "mext-09054",
+  "ja": "ほしひじき 鉄釜 ゆで",
+  "desc": "a small bowl of boiled hijiki: a heap of short black seaweed bits, each like a small fat black grain of rice or a tiny twig, plump, moist and glossy",
+  "items": [
+   "mext:09054"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-09032",
+  "ja": "ひとえぐさ 素干し",
+  "desc": "Dried hitoegusa green laver: thin, papery, vivid green flakes of crumbled seaweed sheet, light and crisp, on a small plate",
+  "items": [
+   "mext:09032"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-09033",
+  "ja": "ひとえぐさ つくだ煮",
+  "desc": "a small dish of nori tsukudani: a thick smooth glossy black-green paste like dark jam or tar, spooned up, shiny and sticky",
+  "items": [
+   "mext:09033"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-09035",
+  "ja": "まつも 素干し",
+  "desc": "dried matsumo on a small plate: a thin flat crisp square sheet made of fine dark brown-black needle-like seaweed strands pressed together like a felt mat",
+  "items": [
+   "mext:09035"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-09036",
+  "ja": "むかでのり 塩蔵 塩抜き",
+  "desc": "Mukadenori seaweed, desalted: flat, glossy reddish-purple fronds with comb-like rows of short side branches like a centipede, in a small dish",
+  "items": [
+   "mext:09036"
+  ]
+ },
+ {
+  "key": "mext-09039",
+  "ja": "わかめ 原藻 生",
+  "desc": "Raw wakame: a whole fresh frond, brownish olive-green and glossy, a broad wavy blade split into lobes along a thick central midrib",
+  "items": [
+   "mext:09039"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:CSIRO_ScienceImage_952_Undaria_pinnatifida_Japanese_kelp.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_952_Undaria_pinnatifida_Japanese_kelp.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:CSIRO_ScienceImage_902_Undaria_pinnatifida_Japanese_kelp.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_902_Undaria_pinnatifida_Japanese_kelp.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-09040",
+  "ja": "乾燥わかめ 素干し",
+  "desc": "a small plate of dried wakame: small dry brittle crumpled flakes, nearly black dark green, matte, crinkled like dried tea leaves",
+  "items": [
+   "mext:09040"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Dried_wakame.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dried_wakame.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Salted_wakame_leaves.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Salted_wakame_leaves.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-09060",
+  "ja": "乾燥わかめ 素干し 水戻し 水煮",
+  "desc": "Rehydrated boiled wakame: soft, silky, bright green, slightly translucent seaweed leaves, slippery and glossy, in a small bowl",
+  "items": [
+   "mext:09060",
+   "mext:09057"
+  ]
+ },
+ {
+  "key": "mext-09042",
+  "ja": "乾燥わかめ 板わかめ",
+  "desc": "Ita-wakame: a thin, flat, crisp sheet of pressed dried wakame, dark green and papery with a lacy texture, on a plate",
+  "items": [
+   "mext:09042"
+  ]
+ },
+ {
+  "key": "mext-09043",
+  "ja": "乾燥わかめ 灰干し 水戻し",
+  "desc": "Ash-dried wakame, rehydrated: firm, thick, springy dark green wakame fronds with a glossy surface, in a small bowl",
+  "items": [
+   "mext:09043"
+  ]
+ },
+ {
+  "key": "mext-09058",
+  "ja": "カットわかめ 水煮",
+  "desc": "Boiled cut wakame: small cut pieces of soft, bright green, glossy rehydrated seaweed, in a small bowl",
+  "items": [
+   "mext:09058"
+  ]
+ },
+ {
+  "key": "mext-09059",
+  "ja": "カットわかめ 水煮の汁",
+  "desc": "Wakame cooking liquid: a small glass of clear, pale greenish-yellow liquid, slightly cloudy, with no solids",
+  "items": [
+   "mext:09059"
+  ]
+ },
+ {
+  "key": "mext-09046",
+  "ja": "くきわかめ 湯通し塩蔵 塩抜き",
+  "desc": "Kuki wakame, wakame stems: thick, flat, bright green stems cut into short strips, crunchy and glossy, in a small dish",
+  "items": [
+   "mext:09046"
+  ]
+ },
+ {
+  "key": "mext-10001",
+  "ja": "あいなめ 生",
+  "desc": "Raw fat greenling (ainame): a whole fish with mottled yellow-brown body and a long dorsal fin, beside a cut fillet of white flesh",
+  "items": [
+   "mext:10001"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10002",
+  "ja": "あこうだい 生",
+  "desc": "Raw red rockfish (akoudai): a whole bright red-orange fish with large bulging eyes and spiny fins, beside a fillet of white flesh",
+  "items": [
+   "mext:10002",
+   "mext:10030",
+   "mext:10076"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10389",
+  "ja": "まあじ 皮なし 生",
+  "desc": "Raw horse mackerel fillet, skinless: pale pinkish-beige glossy raw flesh with a darker red line, cut into slices on a plate",
+  "items": [
+   "mext:10389"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10004",
+  "ja": "まあじ 皮つき 水煮",
+  "desc": "a small plate with a boiled horse mackerel fillet: a flat boneless fillet, plain opaque white-grey cooked flesh, silvery skin along one side, no sauce",
+  "items": [
+   "mext:10004",
+   "mext:10009"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10391",
+  "ja": "まあじ 小型 骨付き 生",
+  "desc": "three small raw aji horse mackerels on a plate: slim silver fish with plain blue-green backs without stripes, a distinctive line of hard bony ridges along the rear half of each side, big eyes",
+  "items": [
+   "mext:10391"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10392",
+  "ja": "まあじ 小型 骨付き から揚げ",
+  "desc": "Deep-fried small horse mackerel: whole small fish fried crisp and golden-brown, fins and tails crunchy, on a plate with a lemon wedge",
+  "items": [
+   "mext:10392"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10393",
+  "ja": "まるあじ 生",
+  "desc": "a raw maruaji round scad on a plate: a long slim torpedo-shaped silver fish, round in cross-section, bluish back, small fins, beside a pink raw fillet",
+  "items": [
+   "mext:10393"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10394",
+  "ja": "まるあじ 焼き",
+  "desc": "a salt-grilled maruaji round scad on a long plate: a long slim torpedo-shaped fish with browned blistered skin and char marks, white salt on the fins",
+  "items": [
+   "mext:10394",
+   "mext:10012"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10008",
+  "ja": "にしまあじ 生",
+  "desc": "Raw Atlantic horse mackerel: a whole silver fish with greenish back and bony scutes along the side, beside a pinkish raw fillet",
+  "items": [
+   "mext:10008"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Jurel_(Trachurus_trachurus),_Parque_natural_de_la_Arrábida,_Portugal,_2023-07-28,_DD_42.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Jurel_(Trachurus_trachurus),_Parque_natural_de_la_Arr%C3%A1bida,_Portugal,_2023-07-28,_DD_42.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Jurel_(Trachurus_trachurus),_Parque_natural_de_la_Arrábida,_Portugal,_2023-07-28,_DD_43.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Jurel_(Trachurus_trachurus),_Parque_natural_de_la_Arr%C3%A1bida,_Portugal,_2023-07-28,_DD_43.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10010",
+  "ja": "にしまあじ 焼き",
+  "desc": "Salt-grilled horse mackerel: a whole fish with golden-brown blistered skin and char marks, on a long rectangular plate with grated daikon",
+  "items": [
+   "mext:10010"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10457",
+  "ja": "にしまあじ 開き干し 生",
+  "desc": "a raw aji no hiraki: a horse mackerel split open flat like an open book, head split in half, glossy pale pink flesh side up with the spine in the middle",
+  "items": [
+   "mext:10457",
+   "mext:10013"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10458",
+  "ja": "にしまあじ 開き干し 焼き",
+  "desc": "a grilled aji no hiraki on a plate: a horse mackerel split open flat like an open book, flesh side up, golden-brown with char marks and the spine visible, beside grated daikon",
+  "items": [
+   "mext:10458"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10011",
+  "ja": "むろあじ 生",
+  "desc": "Raw mackerel scad (muroaji): a whole slender cylindrical fish with bluish back, silver belly and faint yellow side stripe, beside dark red flesh",
+  "items": [
+   "mext:10011"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Comètes_(Decapterus)_(Ifremer_00763-87549).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Com%C3%A8tes_(Decapterus)_(Ifremer_00763-87549).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Decapterus_(Ifremer_00535-64709_-_8952).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Decapterus_(Ifremer_00535-64709_-_8952).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Decapterus_koheru_(koheru).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Decapterus_koheru_(koheru).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10014",
+  "ja": "むろあじ くさや",
+  "desc": "kusaya on a plate: thin dry stiff strips torn from a dried fish, dark amber-brown and leathery like jerky, fibrous",
+  "items": [
+   "mext:10014"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Kusaya-oshima-march1-2007.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kusaya-oshima-march1-2007.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Kusaya_lunch_set_-_hachijojima_-_2018_5_5.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kusaya_lunch_set_-_hachijojima_-_2018_5_5.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10015",
+  "ja": "あなご 生",
+  "desc": "Raw conger eel (anago): a long slender grey-brown eel with a row of white dots along its side, beside a split-open flat white fillet",
+  "items": [
+   "mext:10015"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Conger.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Conger.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10017",
+  "ja": "あまご 養殖 生",
+  "desc": "Raw amago trout: a slim whole fish with olive back, dark oval parr marks and small red spots along its silver side",
+  "items": [
+   "mext:10017"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10018",
+  "ja": "あまだい 生",
+  "desc": "Raw tilefish (amadai): a whole pinkish-red fish with a blunt square forehead and yellow marks below the eye, beside white fillet",
+  "items": [
+   "mext:10018"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10019",
+  "ja": "あまだい 水煮",
+  "desc": "Boiled tilefish: a plain simmered fillet with soft white flesh and pink skin, on a small plate, no sauce",
+  "items": [
+   "mext:10019"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10020",
+  "ja": "あまだい 焼き",
+  "desc": "Grilled tilefish: a fillet with crisp, upright golden scales on pink skin and moist white flesh, on a plate",
+  "items": [
+   "mext:10020"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10022",
+  "ja": "あゆ 天然 焼き",
+  "desc": "Salt-grilled ayu sweetfish: a whole slim fish curved as if swimming, on a skewer, golden-brown skin with white salt crusted on fins and tail",
+  "items": [
+   "mext:10022",
+   "mext:10026"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10023",
+  "ja": "あゆ 天然 内臓 生",
+  "desc": "Raw ayu entrails: a small heap of soft dark greenish-brown fish guts in a small dish",
+  "items": [
+   "mext:10023",
+   "mext:10027"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10024",
+  "ja": "あゆ 天然 内臓 焼き",
+  "desc": "Grilled ayu entrails: small firm pieces of dark brown-black cooked fish guts in a small dish",
+  "items": [
+   "mext:10024",
+   "mext:10028"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10029",
+  "ja": "あゆ うるか",
+  "desc": "a tiny dish of uruka: a small spoonful of chunky dark grey-brown fermented paste, coarse and glossy like dark tapenade",
+  "items": [
+   "mext:10029"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10031",
+  "ja": "あんこう 生",
+  "desc": "Raw monkfish: chunks of firm white flesh with grey-brown skin and translucent gelatinous pieces, heaped on a plate",
+  "items": [
+   "mext:10031"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10032",
+  "ja": "あんこう きも 生",
+  "desc": "Raw monkfish liver (ankimo): a soft, smooth, glossy lobe of pale peach-orange liver, creamy-looking, on a plate",
+  "items": [
+   "mext:10032"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10033",
+  "ja": "いかなご 生",
+  "desc": "Raw sand lance (ikanago): small, pencil-thin, silvery and translucent little fish, in a heap on a plate",
+  "items": [
+   "mext:10033"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10034",
+  "ja": "いかなご 煮干し",
+  "desc": "Dried sand lance (niboshi): small thin straight dried fish, stiff and silver-grey, in a pile on a plate",
+  "items": [
+   "mext:10034"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10035",
+  "ja": "いかなご つくだ煮",
+  "desc": "a small dish of ikanago kugini: a clump of many thin small fish the size of a matchstick, curled and tangled together, glossy dark brown with sweet soy",
+  "items": [
+   "mext:10035"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ikanago_2.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Ikanago_2.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10036",
+  "ja": "いかなご あめ煮",
+  "desc": "Candied sand lance: small slender fish coated in sticky, shiny amber syrup, clumped in a small dish",
+  "items": [
+   "mext:10036",
+   "mext:10278"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10037",
+  "ja": "いさき 生",
+  "desc": "Raw grunt (isaki): a whole olive-grey fish with faint horizontal stripes, beside a white-pink raw fillet",
+  "items": [
+   "mext:10037"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10038",
+  "ja": "いしだい 生",
+  "desc": "Raw striped beakperch (ishidai): a whole grey-white fish with bold black vertical bands, beside a white fillet",
+  "items": [
+   "mext:10038"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10039",
+  "ja": "いとよりだい 生",
+  "desc": "Raw threadfin bream (itoyoridai): a whole pink fish with yellow lengthwise stripes and a long thread trailing from its tail fin",
+  "items": [
+   "mext:10039"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Besugato_de_Arabia_(Scolopsis_ghanam),_Zanzíbar,_Tanzania,_2024-06-01,_DD_66.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Besugato_de_Arabia_(Scolopsis_ghanam),_Zanz%C3%ADbar,_Tanzania,_2024-06-01,_DD_66.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10040",
+  "ja": "いとよりだい すり身",
+  "desc": "Fish surimi paste: a smooth, sticky, dense pale white paste in a small bowl",
+  "items": [
+   "mext:10040",
+   "mext:10200"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10041",
+  "ja": "いぼだい 生",
+  "desc": "Raw butterfish (ibodai): a small, flat, round, silvery-grey whole fish with a small head, beside a white fillet",
+  "items": [
+   "mext:10041"
+  ]
+ },
+ {
+  "key": "mext-10042",
+  "ja": "うるめいわし 生",
+  "desc": "Raw round herring (urume iwashi): a slim whole sardine with a large eye, blue back and silver belly",
+  "items": [
+   "mext:10042"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10043",
+  "ja": "うるめいわし 丸干し",
+  "desc": "Dried round herrings (maruboshi): whole small fish, silver-blue, stiff and slightly wrinkled, lined up on a plate",
+  "items": [
+   "mext:10043"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10044",
+  "ja": "かたくちいわし 生",
+  "desc": "Raw Japanese anchovies: small slender silver fish with blue-green backs and large mouths, heaped on a plate",
+  "items": [
+   "mext:10044"
+  ]
+ },
+ {
+  "key": "mext-10046",
+  "ja": "かたくちいわし 田作り",
+  "desc": "Tazukuri: tiny whole dried baby sardines glazed in sweet soy syrup, glossy amber-brown and crisp, in a small dish",
+  "items": [
+   "mext:10046"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Gomame.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Gomame.JPG",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:カネハツ_伊勢湾産たつくり_20250106_1815-4.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%82%AB%E3%83%8D%E3%83%8F%E3%83%84_%E4%BC%8A%E5%8B%A2%E6%B9%BE%E7%94%A3%E3%81%9F%E3%81%A4%E3%81%8F%E3%82%8A_20250106_1815-4.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10048",
+  "ja": "まいわし 水煮",
+  "desc": "a boiled sardine on a small plate: a whole sardine cooked plain, matte opaque grey-white soft body, dull and soft, no shine, a row of dark spots on its side",
+  "items": [
+   "mext:10048"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10049",
+  "ja": "まいわし 焼き",
+  "desc": "Salt-grilled sardines: whole fish with blistered browned skin and a row of dark spots on silver sides, on a plate",
+  "items": [
+   "mext:10049"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:いわしのごま漬け20250607-P1068765.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%84%E3%82%8F%E3%81%97%E3%81%AE%E3%81%94%E3%81%BE%E6%BC%AC%E3%81%9120250607-P1068765.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10395",
+  "ja": "まいわし フライ",
+  "desc": "Sardine fry: butterflied sardines in crisp golden panko crust, on a plate with shredded cabbage",
+  "items": [
+   "mext:10395"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10050",
+  "ja": "まいわし 塩いわし",
+  "desc": "Salted sardine: a whole firm sardine, dull silver skin dusted with salt crystals, on a plate",
+  "items": [
+   "mext:10050"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10051",
+  "ja": "まいわし 生干し",
+  "desc": "Semi-dried sardines: whole sardines lightly dried, slightly wrinkled glossy silver-blue skin, on a plate",
+  "items": [
+   "mext:10051"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10053",
+  "ja": "めざし 生",
+  "desc": "Mezashi: several small dried sardines skewered together through the eyes on a straw or bamboo stick, silvery, raw",
+  "items": [
+   "mext:10053"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10054",
+  "ja": "めざし 焼き",
+  "desc": "Grilled mezashi: a skewered row of small dried sardines, browned and slightly charred, on a plate",
+  "items": [
+   "mext:10054"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Mezashi_by_Kossy@FINEDAYS_in_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mezashi_by_Kossy@FINEDAYS_in_Tokyo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10396",
+  "ja": "しらす 生",
+  "desc": "a small dish of raw shirasu: a wet glistening heap of tiny glassy see-through baby fish, clear like glass threads, each with two tiny black dot eyes",
+  "items": [
+   "mext:10396"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:淡路島に来ました。遅めの昼食は、ビジュアルに目がくらんでしまった、生しらす丼です。_卵としらすの滑らかさ、美味しい！_(50049410231).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E6%B7%A1%E8%B7%AF%E5%B3%B6%E3%81%AB%E6%9D%A5%E3%81%BE%E3%81%97%E3%81%9F%E3%80%82%E9%81%85%E3%82%81%E3%81%AE%E6%98%BC%E9%A3%9F%E3%81%AF%E3%80%81%E3%83%93%E3%82%B8%E3%83%A5%E3%82%A2%E3%83%AB%E3%81%AB%E7%9B%AE%E3%81%8C%E3%81%8F%E3%82%89%E3%82%93%E3%81%A7%E3%81%97%E3%81%BE%E3%81%A3%E3%81%9F%E3%80%81%E7%94%9F%E3%81%97%E3%82%89%E3%81%99%E4%B8%BC%E3%81%A7%E3%81%99%E3%80%82_%E5%8D%B5%E3%81%A8%E3%81%97%E3%82%89%E3%81%99%E3%81%AE%E6%BB%91%E3%82%89%E3%81%8B%E3%81%95%E3%80%81%E7%BE%8E%E5%91%B3%E3%81%97%E3%81%84%EF%BC%81_(50049410231).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Shirasu-don_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shirasu-don_003.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Japanese_raw_whitebait_2014.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese_raw_whitebait_2014.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10056",
+  "ja": "しらす干し 半乾燥品",
+  "desc": "Shirasu-boshi: boiled and dried whitebait, tiny opaque white fluffy little fish with black eyes, soft pile in a small dish",
+  "items": [
+   "mext:10056"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Dried_whitebait_for_sale_-_Funabashi_Japan_-_Nov_2014.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dried_whitebait_for_sale_-_Funabashi_Japan_-_Nov_2014.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10057",
+  "ja": "たたみいわし",
+  "desc": "Tatami iwashi: a thin, crisp rectangular sheet of tiny whitebait dried together in a lacy mesh, pale beige, on a plate",
+  "items": [
+   "mext:10057"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Tatami-iwashi.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Tatami-iwashi.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10058",
+  "ja": "みりん干し かたくちいわし",
+  "desc": "mirin-boshi on a plate: three small fish split open and pressed perfectly flat like flat leaves, no thickness, glossy sticky amber-brown sweet glaze, sprinkled with white sesame seeds",
+  "items": [
+   "mext:10058",
+   "mext:10059"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10060",
+  "ja": "いわし 缶詰 水煮",
+  "desc": "Canned sardines in water: whole pale grey-silver sardine pieces in clear liquid, in an open can",
+  "items": [
+   "mext:10060"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:2006_sardines_can_open.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2006_sardines_can_open.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:2006_sardines_plate.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2006_sardines_plate.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:2006_sardines_plate_ruler.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2006_sardines_plate_ruler.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10061",
+  "ja": "いわし 缶詰 味付け",
+  "desc": "Canned seasoned sardines: glossy brown sardine pieces in dark sweet soy sauce, in an open can",
+  "items": [
+   "mext:10061"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10062",
+  "ja": "いわし 缶詰 トマト漬",
+  "desc": "Canned sardines in tomato: sardines in bright red tomato sauce, in an open oval can",
+  "items": [
+   "mext:10062"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10064",
+  "ja": "いわし 缶詰 かば焼",
+  "desc": "Canned sardine kabayaki: flat fillets glazed with thick, glossy dark brown sweet soy sauce, in a shallow open can",
+  "items": [
+   "mext:10064"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10397",
+  "ja": "いわし 缶詰 アンチョビ",
+  "desc": "a small flat open tin of anchovies: thin narrow flat strips of fillet, no heads, brownish-pink and glistening, lying side by side in golden olive oil",
+  "items": [
+   "mext:10397"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10065",
+  "ja": "いわな 養殖 生",
+  "desc": "Raw char (iwana): a slender whole fish, dark olive-brown with pale white and orange spots and white-edged fins",
+  "items": [
+   "mext:10065"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10066",
+  "ja": "うぐい 生",
+  "desc": "Raw dace (ugui): a slender whole silvery fish with greenish back and faint reddish stripes, on a plate",
+  "items": [
+   "mext:10066"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10067",
+  "ja": "うなぎ 養殖 生",
+  "desc": "Raw eel: a long, slick dark grey-black eel beside a split-open flat white fillet with skin",
+  "items": [
+   "mext:10067"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10068",
+  "ja": "うなぎ きも 生",
+  "desc": "Raw eel liver: small soft dark pinkish-brown pieces of eel liver and innards, in a small dish",
+  "items": [
+   "mext:10068"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10071",
+  "ja": "うまづらはぎ 生",
+  "desc": "Raw black scraper (umazurahagi): a flat grey-blue filefish with long snout and a spine on its head, beside a skinned white fillet",
+  "items": [
+   "mext:10071"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10072",
+  "ja": "うまづらはぎ 味付け開き干し",
+  "desc": "Seasoned dried filefish: thin, flat, golden-amber dried fish sheets, glossy with sweet glaze, sprinkled with sesame, like fish jerky",
+  "items": [
+   "mext:10072"
+  ]
+ },
+ {
+  "key": "mext-10073",
+  "ja": "えい 生",
+  "desc": "Raw ray: pieces of ray wing, pale pinkish-white flesh with fine parallel cartilage lines, grey skin on one side",
+  "items": [
+   "mext:10073"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10074",
+  "ja": "えそ 生",
+  "desc": "Raw lizardfish (eso): a slender brownish whole fish with a lizard-like head and wide mouth, beside white fillet",
+  "items": [
+   "mext:10074"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Synodus_intermedius-lizardfish_profile_IMG_4812.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Synodus_intermedius-lizardfish_profile_IMG_4812.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Synodus_intermedius-lizardfish_IMG_4817.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Synodus_intermedius-lizardfish_IMG_4817.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Chile_lagarto_(Synodus_lacertinus),_La_Paz,_Baja_California,_México,_2024-12-20,_DD_64.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chile_lagarto_(Synodus_lacertinus),_La_Paz,_Baja_California,_M%C3%A9xico,_2024-12-20,_DD_64.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Pez_lagarto_diamante_(Synodus_synodus),_franja_marina_Teno-Rasca,_Tenerife,_España,_2022-01-08,_DD_42.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pez_lagarto_diamante_(Synodus_synodus),_franja_marina_Teno-Rasca,_Tenerife,_Espa%C3%B1a,_2022-01-08,_DD_42.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10075",
+  "ja": "おいかわ 生",
+  "desc": "Raw pale chub (oikawa): small whole silvery minnows, with faint blue-green and pink stripes, on a plate",
+  "items": [
+   "mext:10075"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:おいかわ.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%8A%E3%81%84%E3%81%8B%E3%82%8F.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10077",
+  "ja": "おこぜ 生",
+  "desc": "Raw devil stingfish (okoze): a whole knobby, warty, mottled red-brown fish with spiny fins, beside a white fillet",
+  "items": [
+   "mext:10077"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Inimicus_japonicus.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inimicus_japonicus.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Inimicus_japonicus_Nanami.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inimicus_japonicus_Nanami.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Inimicus_japonicus_Mitosea.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inimicus_japonicus_Mitosea.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10078",
+  "ja": "おひょう 生",
+  "desc": "Raw Pacific halibut: a thick slab of firm white raw fillet with a grey skin edge, on a plate",
+  "items": [
+   "mext:10078"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10079",
+  "ja": "かさご 生",
+  "desc": "Raw scorpionfish (kasago): a whole mottled red-brown fish with a spiny head and fins, beside a white fillet",
+  "items": [
+   "mext:10079"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Escórpora_(Scorpaena_notata),_Catania,_Sicilia,_Italia,_2025-04-04,_DD_32.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Esc%C3%B3rpora_(Scorpaena_notata),_Catania,_Sicilia,_Italia,_2025-04-04,_DD_32.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10080",
+  "ja": "かじか 生",
+  "desc": "Raw sculpin (kajika): small whole freshwater fish, mottled brown, with a big flat head and wide mouth",
+  "items": [
+   "mext:10080"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10081",
+  "ja": "かじか 水煮",
+  "desc": "Boiled sculpin: small whole plain-cooked fish, opaque grey-brown with big flat heads, on a small plate",
+  "items": [
+   "mext:10081"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10082",
+  "ja": "かじか つくだ煮",
+  "desc": "Fish tsukudani: small whole fish simmered in soy and sugar, dark brown and glossy, clumped in a small dish",
+  "items": [
+   "mext:10082",
+   "mext:10226"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ikadaba'e,_Tsukudani_of_Hae_fish.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ikadaba%27e,_Tsukudani_of_Hae_fish.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Ikanago_1.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Ikanago_1.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10083",
+  "ja": "くろかじき 生",
+  "desc": "Raw blue marlin: a lean block of pinkish-red raw flesh cut into sashimi slices",
+  "items": [
+   "mext:10083"
+  ]
+ },
+ {
+  "key": "mext-10084",
+  "ja": "まかじき 生",
+  "desc": "Raw striped marlin: a block of pale pink-orange raw flesh, cut into glossy sashimi slices",
+  "items": [
+   "mext:10084"
+  ]
+ },
+ {
+  "key": "mext-10398",
+  "ja": "めかじき 焼き",
+  "desc": "Grilled swordfish: a thick white steak with brown grill marks, firm and moist, on a plate",
+  "items": [
+   "mext:10398"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10088",
+  "ja": "そうだがつお 生",
+  "desc": "Raw frigate mackerel (soudagatsuo): a torpedo-shaped whole fish with wavy dark stripes on a blue back, beside dark red flesh",
+  "items": [
+   "mext:10088"
+  ]
+ },
+ {
+  "key": "mext-10089",
+  "ja": "かつお なまり",
+  "desc": "namari on a plate: chunks of boiled bonito, firm and dry-looking, matte dull dark brown-grey outside, flaking into layered dark reddish-brown flakes inside, like cooked tuna",
+  "items": [
+   "mext:10089"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10090",
+  "ja": "かつお なまり節",
+  "desc": "Namaribushi: a steamed, lightly smoked bonito loin, brown outside, with a cut showing flaky dark pinkish-brown inside",
+  "items": [
+   "mext:10090"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10446",
+  "ja": "かつお 裸節",
+  "desc": "a dried bonito block: a hard smooth dark brown elongated loin shaped like a large banana or a smooth wooden club, polished matte surface, one cut end showing a dense dark red-brown glassy core",
+  "items": [
+   "mext:10446"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Katsuobushi_block.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Katsuobushi_block.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10093",
+  "ja": "かつお 削り節つくだ煮",
+  "desc": "a small dish of bonito flake tsukudani: a sticky clump of fine shaved bonito flakes, thin wispy flakes simmered dark glossy brown in soy, flecked with white sesame seeds",
+  "items": [
+   "mext:10093"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10094",
+  "ja": "かつお 角煮",
+  "desc": "Bonito kakuni: small cubes of bonito simmered in sweet soy, dark brown, glossy and firm, in a small dish",
+  "items": [
+   "mext:10094"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10095",
+  "ja": "かつお 塩辛",
+  "desc": "Bonito shiokara (shuto): salted fermented bonito entrails, a chunky dark reddish-brown paste in a tiny dish",
+  "items": [
+   "mext:10095"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10097",
+  "ja": "かつお 缶詰 油漬 フレーク",
+  "desc": "an open can of bonito flakes in oil: loose broken flakes of light brown cooked fish, like canned tuna, soaked in golden oil",
+  "items": [
+   "mext:10097"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10098",
+  "ja": "かます 生",
+  "desc": "Raw barracuda (kamasu): a long slender silvery fish with a pointed snout and jutting lower jaw, beside white fillet",
+  "items": [
+   "mext:10098"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10099",
+  "ja": "かます 焼き",
+  "desc": "Salt-grilled barracuda: a whole long slim fish with browned crisp skin, on a long plate",
+  "items": [
+   "mext:10099"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10100",
+  "ja": "かれい 生",
+  "desc": "Raw flatfish (karei): a whole oval flatfish, brown on top with both eyes on one side, beside a white fillet",
+  "items": [
+   "mext:10100",
+   "mext:10103"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Pleuronectes_platessa.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pleuronectes_platessa.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10101",
+  "ja": "まがれい 水煮",
+  "desc": "Boiled flatfish: a plain-cooked piece of flounder, opaque white flesh with brown skin, on a small plate, no sauce",
+  "items": [
+   "mext:10101"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10102",
+  "ja": "まがれい 焼き",
+  "desc": "Grilled flatfish: a whole oval flounder, browned skin with crisp fringe fins, on a plate",
+  "items": [
+   "mext:10102",
+   "mext:10399"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Grilled_Plaice_&_Chips_-_Chipwick_2026-09-15.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Grilled_Plaice_%26_Chips_-_Chipwick_2026-09-15.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10105",
+  "ja": "子持ちがれい 水煮",
+  "desc": "a single thick crosswise cut piece of boiled flatfish on a plate: plain cooked white flesh with brown skin on one side, its belly cavity packed with a solid cooked block of dense orange-yellow roe, firm and grainy, not beads; not a whole fish",
+  "items": [
+   "mext:10105"
+  ]
+ },
+ {
+  "key": "mext-10106",
+  "ja": "干しかれい",
+  "desc": "Dried flounder: a whole flat flatfish dried stiff, golden-brown with translucent fins, on a plate",
+  "items": [
+   "mext:10106"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10107",
+  "ja": "かわはぎ 生",
+  "desc": "Raw filefish (kawahagi): a flat diamond-shaped fish with rough grey-brown skin and a spine on its head, beside skinned white fillet",
+  "items": [
+   "mext:10107"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Gallito_(Stephanolepis_hispidus),_franja_marina_Teno-Rasca,_Tenerife,_España,_2022-01-06,_DD_16.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gallito_(Stephanolepis_hispidus),_franja_marina_Teno-Rasca,_Tenerife,_Espa%C3%B1a,_2022-01-06,_DD_16.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10424",
+  "ja": "かんぱち 背側 生",
+  "desc": "Raw amberjack (kanpachi): a block of glossy pinkish-white raw flesh cut into firm sashimi slices",
+  "items": [
+   "mext:10424"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Bangeo-hoe_5.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bangeo-hoe_5.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Bangeo-hoe_1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bangeo-hoe_1.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Bangeo-hoe_3.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bangeo-hoe_3.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Bangeo-hoe_4.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bangeo-hoe_4.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Bangeo-hoe_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bangeo-hoe_2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10110",
+  "ja": "きちじ 生",
+  "desc": "Raw thornyhead (kichiji): a whole bright red fish with big eyes and a black spot on its dorsal fin",
+  "items": [
+   "mext:10110"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10111",
+  "ja": "きびなご 生",
+  "desc": "Raw kibinago: small slender translucent fish with a bright silver-blue stripe along the side, arranged in a fan on a plate",
+  "items": [
+   "mext:10111"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Kibinago_sashimi_with_chopsticks_by_jetalone_in_Kagoshima.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kibinago_sashimi_with_chopsticks_by_jetalone_in_Kagoshima.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Kibinago_sashimi_closeup_by_jetalone_in_Kagoshima.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kibinago_sashimi_closeup_by_jetalone_in_Kagoshima.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Kibinago_sashimi_by_jetalone_in_Kagoshima.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kibinago_sashimi_by_jetalone_in_Kagoshima.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10112",
+  "ja": "きびなご 調味干し",
+  "desc": "Seasoned dried kibinago: small stiff dried fish, glossy light brown, in a pile on a plate",
+  "items": [
+   "mext:10112"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10113",
+  "ja": "キャビア 塩蔵品",
+  "desc": "Caviar: small round glossy black-grey fish eggs heaped in a small dish",
+  "items": [
+   "mext:10113"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Caviar_spoons.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Caviar_spoons.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Caviar_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Caviar_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Caviar_-_beluga_and_salmon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Caviar_-_beluga_and_salmon.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Poached_egg_with_green_asparagus_and_Caviar_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Poached_egg_with_green_asparagus_and_Caviar_01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10114",
+  "ja": "キングクリップ 生",
+  "desc": "Raw kingclip: a firm white fillet with pinkish mottled skin, on a plate",
+  "items": [
+   "mext:10114"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10401",
+  "ja": "ぎんだら 水煮",
+  "desc": "Boiled sablefish (gindara): a thick fillet of soft, rich, white flaky flesh with dark grey-black skin, plain, on a plate",
+  "items": [
+   "mext:10401"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10117",
+  "ja": "ぐち 生",
+  "desc": "Raw croaker (guchi): a whole silver-grey fish with a golden-yellow tinge, beside a white fillet",
+  "items": [
+   "mext:10117"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10118",
+  "ja": "ぐち 焼き",
+  "desc": "Salt-grilled croaker: a whole silver fish with browned skin and char marks, on a plate",
+  "items": [
+   "mext:10118"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-10119",
+  "ja": "こい 養殖 生",
+  "desc": "Raw carp: a whole bronze-gold large-scaled carp beside thin raw slices of pinkish-white flesh on ice",
+  "items": [
+   "mext:10119"
+  ],
+  "refs": [],
+  "vet": "live koi in ponds, murals; no raw carp meat"
+ },
+ {
+  "key": "mext-10120",
+  "ja": "こい 養殖 水煮",
+  "desc": "Boiled carp: round cross-cut slices of carp through the bone, plain cooked white flesh with large-scaled skin, in a shallow bowl",
+  "items": [
+   "mext:10120"
+  ],
+  "refs": [],
+  "vet": "c2 possibly cooked fish but unclear; rest illustrations/tables"
+ },
+ {
+  "key": "mext-10121",
+  "ja": "こい 養殖 内臓 生",
+  "desc": "Raw carp innards: a small pile of soft dark reddish-brown raw entrails in a small dish",
+  "items": [
+   "mext:10121"
+  ],
+  "refs": [],
+  "vet": "live koi only"
+ },
+ {
+  "key": "mext-10122",
+  "ja": "まごち 生",
+  "desc": "a raw magochi flathead on a plate: a long slim brown fish with a very broad flattened head like a shovel, wide mouth, flat body tapering to a thin tail, beside a white fillet",
+  "items": [
+   "mext:10122"
+  ],
+  "refs": [],
+  "vet": "crest, stereo cards"
+ },
+ {
+  "key": "mext-10123",
+  "ja": "めごち 生",
+  "desc": "three small raw megochi on a plate: small slender sandy-brown fish with flat wide shovel-shaped heads, thin tapering bodies like small tadpoles",
+  "items": [
+   "mext:10123"
+  ],
+  "refs": [],
+  "vet": "crest, stereo cards, art"
+ },
+ {
+  "key": "mext-10124",
+  "ja": "このしろ 生",
+  "desc": "Raw gizzard shad (konoshiro): a whole deep-bodied silvery fish with a dark spot behind the gills and fine dark lines",
+  "items": [
+   "mext:10124"
+  ],
+  "refs": [],
+  "vet": "c0 whole fish on plate but state (raw?) unclear; c1 text"
+ },
+ {
+  "key": "mext-10125",
+  "ja": "このしろ 甘酢漬",
+  "desc": "a small plate of vinegar-marinated kohada: flat cured fillets folded or laid flat, shiny silver skin speckled with a row of dark dots, pale pinkish-white flesh",
+  "items": [
+   "mext:10125"
+  ],
+  "refs": [],
+  "vet": "no vinegared fish; c0 plain whole fish"
+ },
+ {
+  "key": "mext-10126",
+  "ja": "からふとます 生",
+  "desc": "Raw pink salmon: a pale orange-pink raw fillet with silver skin, on a plate",
+  "items": [
+   "mext:10126"
+  ],
+  "refs": [],
+  "vet": "seed catalog pages"
+ },
+ {
+  "key": "mext-10127",
+  "ja": "からふとます 焼き",
+  "desc": "Grilled pink salmon: a fillet of light orange flaky flesh with browned skin, on a plate",
+  "items": [
+   "mext:10127"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:DFC_5074_Pan-seared_salmon_with_crinkle-cut_fries_and_a_crisp_green_salad_-_a_simple_satisfying_plate.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:DFC_5074_Pan-seared_salmon_with_crinkle-cut_fries_and_a_crisp_green_salad_-_a_simple_satisfying_plate.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 grilled salmon fillet; rest catalog art"
+ },
+ {
+  "key": "mext-10128",
+  "ja": "からふとます 塩ます",
+  "desc": "Salted pink salmon: a firm pinkish-orange fillet coated with salt, silver skin, on a plate",
+  "items": [
+   "mext:10128"
+  ],
+  "refs": [],
+  "vet": "live spawning salmon, not salted fish"
+ },
+ {
+  "key": "mext-10129",
+  "ja": "からふとます 水煮缶詰",
+  "desc": "Canned salmon in water: pale pink salmon chunks with skin and soft bones, in an open can",
+  "items": [
+   "mext:10129",
+   "mext:10143"
+  ],
+  "refs": [],
+  "vet": "ships, people, no canned fish"
+ },
+ {
+  "key": "mext-10131",
+  "ja": "ぎんざけ 養殖 焼き",
+  "desc": "Grilled coho salmon: a fillet of deep orange-red flesh with crisp browned silver skin, on a plate",
+  "items": [
+   "mext:10131"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Milestone's_at_Market_Mall_-_Wild_Pacific_Coho_Salmon_(5717935686).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Milestone%27s_at_Market_Mall_-_Wild_Pacific_Coho_Salmon_(5717935686).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 grilled salmon fillet; portraits rejected"
+ },
+ {
+  "key": "mext-10132",
+  "ja": "さくらます 生",
+  "desc": "Raw cherry salmon (sakuramasu): a bright pink-orange raw fillet with silver skin, on a plate",
+  "items": [
+   "mext:10132"
+  ],
+  "refs": [],
+  "vet": "c0 cooked salmon with sauce, not raw; rest catalog pages"
+ },
+ {
+  "key": "mext-10133",
+  "ja": "さくらます 焼き",
+  "desc": "Grilled cherry salmon: a fillet of pink-orange flaky flesh with browned silver skin, on a plate",
+  "items": [
+   "mext:10133"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Liat_Portal_for_Foodie_Disorder_-_Grilled_salmon_with_tahini_salad_and_cherry_tomatoes.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Grilled_salmon_with_tahini_salad_and_cherry_tomatoes.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 cooked salmon fillet plate; c2 sauced, unsure"
+ },
+ {
+  "key": "mext-10135",
+  "ja": "しろさけ 水煮",
+  "desc": "a small plate with a boiled salmon fillet: matte opaque pale pink cooked flesh, dry-looking, flaking into big layered flakes, no sauce",
+  "items": [
+   "mext:10135"
+  ],
+  "refs": [],
+  "vet": "bento with salmon roe, art; no boiled salmon"
+ },
+ {
+  "key": "mext-10137",
+  "ja": "しろさけ 新巻き 生",
+  "desc": "Aramaki salted salmon, raw: a thick bone-in cross-cut salmon steak, bright orange flesh with silver skin",
+  "items": [
+   "mext:10137"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Aramaki-zake_displayed_for_sale_at_Seapal-Pier_Onagawa.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Aramaki-zake_displayed_for_sale_at_Seapal-Pier_Onagawa.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 hanging aramaki salted salmon; c2 unclear"
+ },
+ {
+  "key": "mext-10138",
+  "ja": "しろさけ 新巻き 焼き",
+  "desc": "Grilled salted salmon (shiozake): an orange flaky salmon steak with browned crisp skin, on a plate with grated daikon",
+  "items": [
+   "mext:10138"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Salt_grilled_salmon_teishoku_-_August_2014.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Salt_grilled_salmon_teishoku_-_August_2014.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 grilled salted salmon slice in set meal"
+ },
+ {
+  "key": "mext-10142",
+  "ja": "しろさけ めふん",
+  "desc": "Mefun: salted salmon kidney, a glossy dark reddish-black paste in a tiny dish",
+  "items": [
+   "mext:10142"
+  ],
+  "refs": [],
+  "vet": "no salted salmon kidney (mefun)"
+ },
+ {
+  "key": "mext-10447",
+  "ja": "しろさけ サケ節 削り節",
+  "desc": "a small dish of sake-bushi: a fluffy heap of thin dry curly paper-like shavings, pale pinkish-beige, like wood shavings or bonito flakes",
+  "items": [
+   "mext:10447"
+  ],
+  "refs": [],
+  "vet": "no salmon flakes clearly shown"
+ },
+ {
+  "key": "mext-10433",
+  "ja": "たいせいようさけ 養殖 皮つき 水煮",
+  "desc": "a small plate with a poached salmon fillet with skin: matte opaque pale orange-pink cooked flesh splitting into flakes, silver-grey skin on the bottom, no sauce",
+  "items": [
+   "mext:10433",
+   "mext:10434",
+   "mext:10435"
+  ],
+  "refs": [],
+  "vet": "landscape, text pages"
+ },
+ {
+  "key": "mext-10436",
+  "ja": "たいせいようさけ 養殖 皮つき ソテー",
+  "desc": "Sauteed salmon, skin on: a pan-fried fillet with golden-brown seared crisp skin and orange flesh, glossy with oil",
+  "items": [
+   "mext:10436"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Liat_Portal_for_Foodie_Disorder_-_Salmon_with_garlic_and_herbs,_crushed_potatoes_and_peas.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Salmon_with_garlic_and_herbs,_crushed_potatoes_and_peas.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4 sauteed salmon fillet; c5 mixed with scallops, others unclear"
+ },
+ {
+  "key": "mext-10437",
+  "ja": "たいせいようさけ 養殖 皮つき 天ぷら",
+  "desc": "Salmon tempura: pieces of orange salmon in light, crisp, pale golden lacy batter, on a plate",
+  "items": [
+   "mext:10437",
+   "mext:10444"
+  ],
+  "refs": [],
+  "vet": "sushi rolls, not tempura"
+ },
+ {
+  "key": "mext-10439",
+  "ja": "たいせいようさけ 養殖 皮なし 水煮",
+  "desc": "a small plate with a poached skinless salmon fillet: matte opaque pale pinkish-orange cooked flesh splitting into big soft flakes, no skin, no sauce",
+  "items": [
+   "mext:10439",
+   "mext:10440",
+   "mext:10441"
+  ],
+  "refs": [],
+  "vet": "landscape, text pages"
+ },
+ {
+  "key": "mext-10442",
+  "ja": "たいせいようさけ 養殖 皮なし 焼き",
+  "desc": "Grilled skinless salmon: an orange fillet with browned edges and grill marks, no skin, on a plate",
+  "items": [
+   "mext:10442"
+  ]
+ },
+ {
+  "key": "mext-10443",
+  "ja": "たいせいようさけ 養殖 皮なし ソテー",
+  "desc": "Sauteed skinless salmon: a pan-fried orange fillet with golden seared surfaces, glossy with oil, no skin",
+  "items": [
+   "mext:10443"
+  ]
+ },
+ {
+  "key": "mext-10402",
+  "ja": "にじます 海面養殖 皮なし 生",
+  "desc": "a small plate of raw skinless trout slices: thick rectangular slices of bright orange fish flesh with thin white fat lines, glossy, no skin",
+  "items": [
+   "mext:10402"
+  ],
+  "refs": [],
+  "vet": "whole live/caught trout, not skinless raw fillet"
+ },
+ {
+  "key": "mext-10147",
+  "ja": "にじます 海面養殖 皮つき 焼き",
+  "desc": "Grilled rainbow trout fillet, skin on: orange flaky flesh with browned spotted skin, on a plate",
+  "items": [
+   "mext:10147"
+  ],
+  "refs": [],
+  "vet": "live trout, landscapes"
+ },
+ {
+  "key": "mext-10148",
+  "ja": "にじます 淡水養殖 皮つき 生",
+  "desc": "Raw rainbow trout: a whole fish with a spotted olive back and a pink-red stripe along its side",
+  "items": [
+   "mext:10148"
+  ],
+  "refs": [],
+  "vet": "illustrations, text; no raw trout"
+ },
+ {
+  "key": "mext-10150",
+  "ja": "べにざけ 焼き",
+  "desc": "Grilled sockeye salmon: a fillet of deep red-orange flaky flesh with browned skin, on a plate",
+  "items": [
+   "mext:10150"
+  ],
+  "refs": [],
+  "vet": "c0 salmon mixed with scallops, unclear; rest old photos"
+ },
+ {
+  "key": "mext-10152",
+  "ja": "ますのすけ 生",
+  "desc": "Raw king salmon: a rich orange raw fillet marbled with thick white fat lines, silver skin",
+  "items": [
+   "mext:10152"
+  ],
+  "refs": [],
+  "vet": "c2 salmon tartare unclear; rest portraits/diagrams"
+ },
+ {
+  "key": "mext-10153",
+  "ja": "ますのすけ 焼き",
+  "desc": "Grilled king salmon: a thick orange fillet with browned crisp skin and glistening fat, on a plate",
+  "items": [
+   "mext:10153"
+  ],
+  "refs": [],
+  "vet": "c0/c1 unclear cooked fish; can't confirm grilled king salmon"
+ },
+ {
+  "key": "mext-10155",
+  "ja": "まさば 水煮",
+  "desc": "a small plate with a boiled mackerel fillet: a flat boneless fillet, opaque greyish-white cooked flesh, blue-green striped skin along the top, no sauce",
+  "items": [
+   "mext:10155",
+   "mext:10405",
+   "mext:10159"
+  ],
+  "refs": [],
+  "vet": "salads, set meals; no boiled mackerel clearly"
+ },
+ {
+  "key": "mext-10403",
+  "ja": "まさば フライ",
+  "desc": "Mackerel fry: breaded deep-fried mackerel pieces in crisp golden panko, on a plate with shredded cabbage",
+  "items": [
+   "mext:10403"
+  ],
+  "refs": [],
+  "vet": "c1/c2/c0 look like aji fry (lookalike); c3 unclear pack"
+ },
+ {
+  "key": "mext-10404",
+  "ja": "ごまさば 生",
+  "desc": "Raw spotted mackerel (gomasaba): a whole fish with wavy dark stripes on a blue-green back and small black dots on a silver belly",
+  "items": [
+   "mext:10404"
+  ],
+  "refs": [],
+  "vet": "c0 is the goma-saba dish (different dish); rest portraits"
+ },
+ {
+  "key": "mext-10406",
+  "ja": "ごまさば 焼き",
+  "desc": "Grilled mackerel: a fillet with crisp blistered skin showing striped pattern, browned, on a plate with grated daikon",
+  "items": [
+   "mext:10406",
+   "mext:10160"
+  ],
+  "refs": [],
+  "vet": "grilled fish candidates too small to confirm mackerel"
+ },
+ {
+  "key": "mext-10157",
+  "ja": "ごまさば さば節",
+  "desc": "Saba-bushi: a hard, dark brown smoked dried mackerel block beside thin pale brown shavings",
+  "items": [
+   "mext:10157"
+  ],
+  "refs": [],
+  "vet": "goma-saba dish, portraits"
+ },
+ {
+  "key": "mext-10162",
+  "ja": "さば 開き干し",
+  "desc": "a saba no hiraki: a dried mackerel split open flat like an open book, pale glossy flesh side up with the spine in the middle, blue-striped skin edge visible",
+  "items": [
+   "mext:10162"
+  ],
+  "refs": [],
+  "vet": "c0 raw mackerel; c1 hanging dried fish species unclear; c7 grilled whole"
+ },
+ {
+  "key": "mext-10167",
+  "ja": "あぶらつのざめ 生",
+  "desc": "Raw spiny dogfish: boneless chunks of pinkish-white shark meat, on a plate",
+  "items": [
+   "mext:10167"
+  ],
+  "refs": [],
+  "vet": "illustrations, old photos"
+ },
+ {
+  "key": "mext-10168",
+  "ja": "よしきりざめ 生",
+  "desc": "Raw blue shark: a pale pink-white chunk of firm shark meat, on a plate",
+  "items": [
+   "mext:10168"
+  ],
+  "refs": [],
+  "vet": "live sharks underwater, not the meat"
+ },
+ {
+  "key": "mext-10169",
+  "ja": "ふかひれ",
+  "desc": "Dried shark fin: a whole fan-shaped fin, pale golden and translucent, showing fine needle-like fibres",
+  "items": [
+   "mext:10169"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:SharkFinTin9.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SharkFinTin9.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 whole dried fin on display; c6 strands unclear; soups rejected (dish not ingredient)"
+ },
+ {
+  "key": "mext-10170",
+  "ja": "さより 生",
+  "desc": "Raw halfbeak (sayori): a very slender silvery fish with a long needle-like lower jaw tipped red",
+  "items": [
+   "mext:10170"
+  ],
+  "refs": [],
+  "vet": "temple photos"
+ },
+ {
+  "key": "mext-10172",
+  "ja": "さわら 焼き",
+  "desc": "Grilled Spanish mackerel (sawara): a fillet of white flaky flesh with browned silver-grey skin, on a plate",
+  "items": [
+   "mext:10172"
+  ],
+  "refs": [],
+  "vet": "c1/c2 grilled fish but species unconfirmable; c0 chicken"
+ },
+ {
+  "key": "mext-10407",
+  "ja": "さんま 皮なし 生",
+  "desc": "Raw saury, skinless: pinkish-beige raw fillets cut into sashimi slices, on a plate",
+  "items": [
+   "mext:10407"
+  ],
+  "refs": [],
+  "vet": "whole raw sanma with skin, grilled sets; no skinless raw"
+ },
+ {
+  "key": "mext-10175",
+  "ja": "さんま 開き干し",
+  "desc": "a dried sanma no hiraki on a long plate: a very long thin needle-like saury split open flat like an open book, pale glossy flesh up, longer than the plate",
+  "items": [
+   "mext:10175"
+  ],
+  "refs": [],
+  "vet": "raw/grilled whole sanma, not opened dried"
+ },
+ {
+  "key": "mext-10176",
+  "ja": "さんま みりん干し",
+  "desc": "sanma mirin-boshi on a long plate: a very long thin saury split open flat like a ribbon, glossy amber-brown sweet glaze, sprinkled with white sesame seeds",
+  "items": [
+   "mext:10176"
+  ],
+  "refs": [],
+  "vet": "no mirin-dried sanma"
+ },
+ {
+  "key": "mext-10177",
+  "ja": "さんま 缶詰 味付け",
+  "desc": "Canned seasoned saury: chunks of saury in brown sweet soy sauce, in an open can",
+  "items": [
+   "mext:10177"
+  ],
+  "refs": [],
+  "vet": "no canned sanma"
+ },
+ {
+  "key": "mext-10179",
+  "ja": "しいら 生",
+  "desc": "Raw mahi-mahi (shiira): a pale pink raw fillet, on a plate",
+  "items": [
+   "mext:10179"
+  ],
+  "refs": [],
+  "vet": "buildings, drawing"
+ },
+ {
+  "key": "mext-10180",
+  "ja": "ししゃも 生干し 生",
+  "desc": "Shishamo, raw: whole small lightly dried smelt with roe-swollen bellies, silvery-grey, lined up on a plate",
+  "items": [
+   "mext:10180"
+  ],
+  "refs": [
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Shishamo_by_rhosoi_in_Hokkaido.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shishamo_by_rhosoi_in_Hokkaido.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c5 raw semi-dried shishamo display; c0/c4 grilled (wrong state); c1/c2 live"
+ },
+ {
+  "key": "mext-10181",
+  "ja": "ししゃも 生干し 焼き",
+  "desc": "Grilled shishamo: whole small smelt, browned skin and plump roe-filled bellies, lined up on a plate",
+  "items": [
+   "mext:10181"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Grilled_shishamo_(6085591598).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Grilled_shishamo_(6085591598).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Shishamo_by_ayustety_in_Tsukiji.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shishamo_by_ayustety_in_Tsukiji.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Grilled_shishamo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Grilled_shishamo.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Shishamo_smelt_(18356022450).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shishamo_smelt_(18356022450).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "grilled shishamo plates"
+ },
+ {
+  "key": "mext-10184",
+  "ja": "したびらめ 生",
+  "desc": "Raw sole: a whole elongated tongue-shaped brown flatfish, beside a white fillet",
+  "items": [
+   "mext:10184"
+  ],
+  "refs": [],
+  "vet": "illustrations only"
+ },
+ {
+  "key": "mext-10185",
+  "ja": "しまあじ 養殖 生",
+  "desc": "Raw striped jack (shimaaji): pale pink-white sashimi slices with silver skin showing a yellow stripe",
+  "items": [
+   "mext:10185"
+  ],
+  "refs": [],
+  "vet": "engravings of people"
+ },
+ {
+  "key": "mext-10186",
+  "ja": "しらうお 生",
+  "desc": "Raw icefish (shirauo): small slender clear translucent fish with black eyes, heaped in a small dish",
+  "items": [
+   "mext:10186"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Taihu_silverbait.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Taihu_silverbait.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Frozen_Taihu_silverbait.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Frozen_Taihu_silverbait.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c5 translucent raw icefish; c0/c3 could be boiled shirasu (lookalike); c4 sushi"
+ },
+ {
+  "key": "mext-10187",
+  "ja": "シルバー 生",
+  "desc": "Raw silver warehou: a white raw fillet with grey skin, on a plate",
+  "items": [
+   "mext:10187"
+  ],
+  "refs": [],
+  "vet": "buildings, people, art"
+ },
+ {
+  "key": "mext-10189",
+  "ja": "きだい 生",
+  "desc": "Raw yellowback seabream (kidai): a whole pink-red sea bream with a yellow patch on its back",
+  "items": [
+   "mext:10189"
+  ],
+  "refs": [],
+  "vet": "plants, chicken, cars, road"
+ },
+ {
+  "key": "mext-10190",
+  "ja": "くろだい 生",
+  "desc": "Raw black seabream (kurodai): a whole dark grey-black sea bream, beside a white fillet",
+  "items": [
+   "mext:10190"
+  ],
+  "refs": [],
+  "vet": "live fish underwater"
+ },
+ {
+  "key": "mext-10191",
+  "ja": "ちだい 生",
+  "desc": "Raw crimson seabream (chidai): a whole pink sea bream with a red edge on its tail fin",
+  "items": [
+   "mext:10191"
+  ],
+  "refs": [],
+  "vet": "movie posters, people"
+ },
+ {
+  "key": "mext-10194",
+  "ja": "まだい 養殖 皮つき 水煮",
+  "desc": "a small plate with a boiled sea bream fillet: a flat boneless piece of plain cooked white flaky fish, pink-red skin on top, no sauce",
+  "items": [
+   "mext:10194"
+  ],
+  "refs": [],
+  "vet": "fish woodblock prints, cherry trees"
+ },
+ {
+  "key": "mext-10195",
+  "ja": "まだい 養殖 皮つき 焼き",
+  "desc": "Salt-grilled sea bream fillet: white flesh with browned pink-red skin, on a plate",
+  "items": [
+   "mext:10195"
+  ],
+  "refs": [],
+  "vet": "fish woodblock prints, cherry trees"
+ },
+ {
+  "key": "mext-10408",
+  "ja": "まだい 養殖 皮なし 生",
+  "desc": "Raw sea bream, skinless: translucent white sashimi slices with a pink tinge, on a plate",
+  "items": [
+   "mext:10408"
+  ],
+  "refs": [],
+  "vet": "live fish, text page"
+ },
+ {
+  "key": "mext-10196",
+  "ja": "たかさご 生",
+  "desc": "Raw fusilier (takasago): a slender fish, blue-green back, pink belly and a yellow line along its side",
+  "items": [
+   "mext:10196"
+  ],
+  "refs": [],
+  "vet": "lure, ship, soldiers"
+ },
+ {
+  "key": "mext-10197",
+  "ja": "たかべ 生",
+  "desc": "Raw takabe: small whole fish, olive-coloured with a yellow stripe along the body",
+  "items": [
+   "mext:10197"
+  ],
+  "refs": [],
+  "vet": "people, landscape, chicken"
+ },
+ {
+  "key": "mext-10199",
+  "ja": "すけとうだら 生",
+  "desc": "Raw Alaska pollock: a white raw fillet with grey-brown skin, on a plate",
+  "items": [
+   "mext:10199"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Walleye_pollock.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Walleye_pollock.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Polaca-do-Alasca_vendida_em_São_Paulo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Polaca-do-Alasca_vendida_em_S%C3%A3o_Paulo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 whole raw pollock; c3 frozen pollock fillet pack; c1 drawing, c2 chart"
+ },
+ {
+  "key": "mext-10409",
+  "ja": "すけとうだら フライ",
+  "desc": "a pollock fry on a plate: a flat rectangular breaded fish fillet with no head, coarse golden-brown panko crust, cut showing flaky white fish inside",
+  "items": [
+   "mext:10409"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:2020-03-06_23_18_03_A_fillet_of_Alaska_pollock_served_as_part_of_a_Stouffer's_Fish_Filet_Meal_after_heating_in_the_Dulles_section_of_Sterling,_Loudoun_County,_Virginia.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2020-03-06_23_18_03_A_fillet_of_Alaska_pollock_served_as_part_of_a_Stouffer%27s_Fish_Filet_Meal_after_heating_in_the_Dulles_section_of_Sterling,_Loudoun_County,_Virginia.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 breaded fried white fish fillet; others unclear/other dishes"
+ },
+ {
+  "key": "mext-10201",
+  "ja": "すけとうだら すきみだら",
+  "desc": "Sukimidara: thin, flat, stiff salted dried pollock fillets, pale ivory, in strips on a plate",
+  "items": [
+   "mext:10201"
+  ],
+  "refs": [],
+  "vet": "no salted pollock strips; whole fish, chart, frozen fillet"
+ },
+ {
+  "key": "mext-10206",
+  "ja": "まだら 焼き",
+  "desc": "Grilled cod: a fillet of white flaky flesh with browned surface and grey skin, on a plate",
+  "items": [
+   "mext:10206"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Thanksgiving_grilled_cod_fig_taupenade.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Thanksgiving_grilled_cod_fig_taupenade.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-search",
+    "file": "File:Grilled_Ling_Cod_(15873332281).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Grilled_Ling_Cod_(15873332281).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4/c6 grilled white fish fillets; others other dishes, chicken"
+ },
+ {
+  "key": "mext-10209",
+  "ja": "まだら 干しだら",
+  "desc": "Dried cod (hoshidara): a stiff, flat, pale greyish split cod, hard as wood, on a plate",
+  "items": [
+   "mext:10209"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Stockfisch.wmt.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stockfisch.wmt.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Seasoned_dried_cod_slices.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Seasoned_dried_cod_slices.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c5 dried salted cod; c2/c3 fish heads, c1/c4 unclear"
+ },
+ {
+  "key": "mext-10210",
+  "ja": "たら でんぶ",
+  "desc": "Fish denbu: a fluffy heap of fine, pale beige-brown fish floss in a small dish",
+  "items": [
+   "mext:10210"
+  ],
+  "refs": [],
+  "vet": "c1 orange flakes unclear; rest whole fish, drawings, seafood platter"
+ },
+ {
+  "key": "mext-10448",
+  "ja": "たら 桜でんぶ",
+  "desc": "a small dish of sakura denbu: a fluffy loose heap of fine dry bright pink flakes like pink sawdust or pink snow",
+  "items": [
+   "mext:10448"
+  ],
+  "refs": [],
+  "vet": "no pink sakura denbu visible"
+ },
+ {
+  "key": "mext-10211",
+  "ja": "ちか 生",
+  "desc": "Raw chika smelt: small slender silver fish with translucent bodies, on a plate",
+  "items": [
+   "mext:10211"
+  ],
+  "refs": [],
+  "vet": "people"
+ },
+ {
+  "key": "mext-10213",
+  "ja": "どじょう 生",
+  "desc": "Raw loach (dojo): small slender eel-like brown fish with whiskers, heaped in a small bowl",
+  "items": [
+   "mext:10213"
+  ],
+  "refs": [],
+  "vet": "illustrations, text pages"
+ },
+ {
+  "key": "mext-10214",
+  "ja": "どじょう 水煮",
+  "desc": "Boiled loach: whole small eel-like fish, plain cooked, soft and brown, in a small bowl",
+  "items": [
+   "mext:10214"
+  ],
+  "refs": [],
+  "vet": "raw/live loaches, drawings; not boiled"
+ },
+ {
+  "key": "mext-10215",
+  "ja": "とびうお 生",
+  "desc": "a raw flying fish on a plate: a slim blue-backed silver fish with huge long wing-like clear fins spread out on both sides like dragonfly wings",
+  "items": [
+   "mext:10215"
+  ],
+  "refs": [],
+  "vet": "drawings, crafts, ships"
+ },
+ {
+  "key": "mext-10421",
+  "ja": "とびうお 煮干し",
+  "desc": "a few dried flying fish on a plate: stiff hard dried whole fish, dull grey-brown and matte, long wing-like fins folded dry along the sides",
+  "items": [
+   "mext:10421"
+  ],
+  "refs": [],
+  "vet": "no clear boiled-dried flying fish"
+ },
+ {
+  "key": "mext-10422",
+  "ja": "とびうお 焼き干し",
+  "desc": "Yaki-ago: grilled then dried flying fish, smoky brown and stiff, on bamboo skewers",
+  "items": [
+   "mext:10422"
+  ],
+  "refs": [],
+  "vet": "text, portraits"
+ },
+ {
+  "key": "mext-10212",
+  "ja": "ナイルティラピア 生",
+  "desc": "Raw tilapia: a whole grey fish with faint dark vertical bars, beside a white raw fillet",
+  "items": [
+   "mext:10212"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Liat_Portal_for_Foodie_Disorder_-_Whole_raw_tilapia_fish.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Whole_raw_tilapia_fish.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Raw_Tilapia_at_Davao_City.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Raw_Tilapia_at_Davao_City.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c1 raw whole tilapia; c2 fillets unclear; c3/c5 live, c4 drawing"
+ },
+ {
+  "key": "mext-10216",
+  "ja": "なまず 生",
+  "desc": "Raw catfish (namazu): a whole dark fish with a broad head and long whiskers, beside a white fillet",
+  "items": [
+   "mext:10216"
+  ],
+  "refs": [],
+  "vet": "packaging/office photos, buildings"
+ },
+ {
+  "key": "mext-10217",
+  "ja": "にぎす 生",
+  "desc": "Raw nigisu (deep-sea smelt): slender silver fish with very large eyes, on a plate",
+  "items": [
+   "mext:10217"
+  ],
+  "refs": [],
+  "vet": "shrines"
+ },
+ {
+  "key": "mext-10218",
+  "ja": "にしん 生",
+  "desc": "Raw herring: a whole bluish-silver fish with a slim body, on a plate",
+  "items": [
+   "mext:10218"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Haring_04.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Haring_04.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4 raw herrings on plate; c1/c2/c5 Dutch cured herring (other state); c3 other dish"
+ },
+ {
+  "key": "mext-10219",
+  "ja": "身欠きにしん",
+  "desc": "migaki nishin on a plate: two long headless dried herring fillets, hard and stiff like wood, dark golden-brown and slightly oily",
+  "items": [
+   "mext:10219"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Yaotoku_Honten_2021-12_ac_(4).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yaotoku_Honten_2021-12_ac_(4).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 dried herring strips packed; c2/c3 bento dishes"
+ },
+ {
+  "key": "mext-10220",
+  "ja": "にしん 開き干し",
+  "desc": "a dried nishin no hiraki on a plate: a herring split open flat like an open book, glossy pale flesh side up with the spine in the middle",
+  "items": [
+   "mext:10220"
+  ],
+  "refs": [],
+  "vet": "no opened dried herring"
+ },
+ {
+  "key": "mext-10221",
+  "ja": "にしん くん製",
+  "desc": "Smoked herring: golden-brown smoked fillets with glossy skin, on a plate",
+  "items": [
+   "mext:10221"
+  ],
+  "refs": [],
+  "vet": "c3 whole cured fish unclear; rest buildings/dishes"
+ },
+ {
+  "key": "mext-10223",
+  "ja": "にしん かずのこ 乾",
+  "desc": "Dried kazunoko: hard, pale yellowish-beige herring roe skeins with a dense grainy texture, on a plate",
+  "items": [
+   "mext:10223"
+  ],
+  "refs": [],
+  "vet": "no dried herring roe"
+ },
+ {
+  "key": "mext-10225",
+  "ja": "はぜ 生",
+  "desc": "Raw goby (haze): small whole brown mottled fish with big heads, on a plate",
+  "items": [
+   "mext:10225"
+  ],
+  "refs": [],
+  "vet": "nature, prints"
+ },
+ {
+  "key": "mext-10227",
+  "ja": "はぜ 甘露煮",
+  "desc": "Goby kanroni: whole small fish simmered in syrupy sweet soy, glossy dark amber, in a small dish",
+  "items": [
+   "mext:10227"
+  ],
+  "refs": [],
+  "vet": "woodblock prints"
+ },
+ {
+  "key": "mext-10228",
+  "ja": "はたはた 生",
+  "desc": "three raw hatahata sandfish on a plate: long slim fish without scales, pale sandy brown with dark mottled spots, big upturned mouths and large fan-like side fins",
+  "items": [
+   "mext:10228"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Arctoscopus_japonicus,_-Japan,_Dec._2009_a.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Arctoscopus_japonicus,_-Japan,_Dec._2009_a.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Arctoscopus_japonicus_(FDA_197).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Arctoscopus_japonicus_(FDA_197).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 fresh hatahata close-up; c3 raw specimen on colour card; c2 live, c0/c4 drawings"
+ },
+ {
+  "key": "mext-10229",
+  "ja": "はたはた 生干し",
+  "desc": "Semi-dried sandfish: whole scaleless fish lightly dried, glossy pale brown, on a plate",
+  "items": [
+   "mext:10229"
+  ],
+  "refs": [],
+  "vet": "only raw/live fish and drawings; not semi-dried"
+ },
+ {
+  "key": "mext-10230",
+  "ja": "はまふえふき 生",
+  "desc": "Raw spangled emperor: a whole silver fish with blue lines on its face, beside a white fillet",
+  "items": [
+   "mext:10230"
+  ],
+  "refs": [],
+  "vet": "live fish underwater"
+ },
+ {
+  "key": "mext-10231",
+  "ja": "はも 生",
+  "desc": "Raw pike conger (hamo): a long silvery eel beside white fillet pieces finely scored so they bloom open like flowers",
+  "items": [
+   "mext:10231"
+  ],
+  "refs": [],
+  "vet": "gardens"
+ },
+ {
+  "key": "mext-10233",
+  "ja": "ひらまさ 生",
+  "desc": "Raw yellowtail amberjack (hiramasa): pale pinkish-white glossy sashimi slices, on a plate",
+  "items": [
+   "mext:10233"
+  ],
+  "refs": [],
+  "vet": "portraits, monuments"
+ },
+ {
+  "key": "mext-10235",
+  "ja": "ひらめ 養殖 皮つき 生",
+  "desc": "Raw flounder (hirame), skin on: a white fillet with dark brown skin on one side, on a plate",
+  "items": [
+   "mext:10235"
+  ],
+  "refs": [],
+  "vet": "c0 skinless sashimi (wrong cut); rest live flounder in tanks"
+ },
+ {
+  "key": "mext-10410",
+  "ja": "ひらめ 養殖 皮なし 生",
+  "desc": "a plate of skinless raw flounder sashimi: paper-thin almost transparent white slices arranged in a circle of petals, the plate pattern showing through",
+  "items": [
+   "mext:10410"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Korean_cuisine_olive_flounder_hoe_Seoul.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_cuisine_olive_flounder_hoe_Seoul.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 hirame usuzukuri sashimi; rest live flounder"
+ },
+ {
+  "key": "mext-10236",
+  "ja": "とらふぐ 養殖 生",
+  "desc": "a large round plate of fugu sashimi: paper-thin see-through white slices of fish arranged in a big circle of overlapping petals like a chrysanthemum, the blue plate pattern visible through them",
+  "items": [
+   "mext:10236",
+   "mext:10237"
+  ],
+  "refs": [],
+  "vet": "buildings, art, people"
+ },
+ {
+  "key": "mext-10238",
+  "ja": "ふな 生",
+  "desc": "Raw crucian carp (funa): a whole golden-silver deep-bodied fish, on a plate",
+  "items": [
+   "mext:10238"
+  ],
+  "refs": [],
+  "vet": "towns, buildings"
+ },
+ {
+  "key": "mext-10239",
+  "ja": "ふな 水煮",
+  "desc": "Boiled crucian carp: a whole plain cooked fish, opaque grey-white with scales, in a shallow dish",
+  "items": [
+   "mext:10239"
+  ],
+  "refs": [],
+  "vet": "buildings, mascots, market stall unclear"
+ },
+ {
+  "key": "mext-10240",
+  "ja": "ふな 甘露煮",
+  "desc": "Crucian carp kanroni: a whole small carp simmered in sweet soy, glossy dark brown, on a small plate",
+  "items": [
+   "mext:10240"
+  ],
+  "refs": [],
+  "vet": "buildings, mascots"
+ },
+ {
+  "key": "mext-10449",
+  "ja": "ふなずし",
+  "desc": "Funazushi: fermented crucian carp cut in slices, translucent amber flesh with bright orange roe and pasty white rice, on a small plate",
+  "items": [
+   "mext:10449"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Funazushi_鮒寿司_Maibara_City_Shiga_Japan_2022-10-06.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Funazushi_%E9%AE%92%E5%AF%BF%E5%8F%B8_Maibara_City_Shiga_Japan_2022-10-06.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 funazushi slices with roe; c0/c5 unclear; c3 live fish"
+ },
+ {
+  "key": "mext-10411",
+  "ja": "ぶり はまち 養殖 皮なし 生",
+  "desc": "Raw young yellowtail (hamachi), skinless: glossy pinkish-cream sashimi slices with a darker red edge",
+  "items": [
+   "mext:10411"
+  ],
+  "refs": [],
+  "vet": "c1 sashimi set too small to confirm hamachi; c2 whole fish; prints"
+ },
+ {
+  "key": "mext-10244",
+  "ja": "ほうぼう 生",
+  "desc": "a raw houbou red gurnard on a plate: a red fish with a big bony square head and enormous fan-like pectoral fins spread out like butterfly wings, blue-green with bright blue spots",
+  "items": [
+   "mext:10244"
+  ],
+  "refs": [],
+  "vet": "live fish underwater"
+ },
+ {
+  "key": "mext-10245",
+  "ja": "ホキ 生",
+  "desc": "Raw hoki: a white raw fillet, on a plate",
+  "items": [
+   "mext:10245"
+  ],
+  "refs": [],
+  "vet": "poke bowls (name lookalike), no hoki"
+ },
+ {
+  "key": "mext-10246",
+  "ja": "ほっけ 生",
+  "desc": "Raw atka mackerel (hokke): a whole yellowish-brown fish with dark bands, on a plate",
+  "items": [
+   "mext:10246"
+  ],
+  "refs": [],
+  "vet": "c1 grilled hokke (wrong state); buildings"
+ },
+ {
+  "key": "mext-10247",
+  "ja": "塩ほっけ",
+  "desc": "a salted hokke fish butterflied and opened completely flat, both halves spread like a book: a wide flat oval of pale pinkish-white flesh, spine down the middle, edged with yellowish-brown striped skin, lying on a plate; not a whole round fish",
+  "items": [
+   "mext:10247"
+  ]
+ },
+ {
+  "key": "mext-10249",
+  "ja": "ぼら 生",
+  "desc": "Raw grey mullet (bora): a whole silver-grey fish with dark lengthwise lines, on a plate",
+  "items": [
+   "mext:10249"
+  ],
+  "refs": [],
+  "vet": "eggs, people, text"
+ },
+ {
+  "key": "mext-10250",
+  "ja": "ぼら からすみ",
+  "desc": "Karasumi: dried mullet roe, a flat translucent amber-orange slab, cut into thin slices on a plate",
+  "items": [
+   "mext:10250"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Karasumi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Karasumi.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Fish_liver_or_something,_drying_in_the_street_outside_restaurant_in_Azabujuban,_close-up.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fish_liver_or_something,_drying_in_the_street_outside_restaurant_in_Azabujuban,_close-up.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c5 whole karasumi; c3 slices with daikon unclear"
+ },
+ {
+  "key": "mext-10251",
+  "ja": "ほんもろこ 生",
+  "desc": "Raw honmoroko: small slender silvery minnows, on a plate",
+  "items": [
+   "mext:10251"
+  ]
+ },
+ {
+  "key": "mext-10451",
+  "ja": "くろまぐろ 養殖 赤身 水煮",
+  "desc": "Boiled lean bluefin tuna: a plain cooked block, opaque grey-brown, firm and dry, on a plate",
+  "items": [
+   "mext:10451",
+   "mext:10452",
+   "mext:10453"
+  ]
+ },
+ {
+  "key": "mext-10454",
+  "ja": "くろまぐろ 養殖 赤身 焼き",
+  "desc": "Grilled lean tuna: a block with browned seared surface and grill marks, grey-brown inside, on a plate",
+  "items": [
+   "mext:10454"
+  ]
+ },
+ {
+  "key": "mext-10455",
+  "ja": "くろまぐろ 養殖 赤身 ソテー",
+  "desc": "Sauteed lean tuna: a pan-fried steak with golden-brown seared edges, glossy with oil, on a plate",
+  "items": [
+   "mext:10455"
+  ]
+ },
+ {
+  "key": "mext-10456",
+  "ja": "くろまぐろ 養殖 赤身 天ぷら",
+  "desc": "Tuna tempura: pieces of tuna in light, crisp, pale golden lacy batter, on a plate",
+  "items": [
+   "mext:10456"
+  ],
+  "refs": [],
+  "vet": "sushi rolls, sashimi, seared tuna; no tuna tempura"
+ },
+ {
+  "key": "mext-10460",
+  "ja": "くろまぐろ 養殖 脂身 水煮",
+  "desc": "Boiled fatty tuna (toro): a plain cooked piece, pale greyish-beige with visible fat layers, soft, on a plate",
+  "items": [
+   "mext:10460",
+   "mext:10461",
+   "mext:10462"
+  ]
+ },
+ {
+  "key": "mext-10463",
+  "ja": "くろまぐろ 養殖 脂身 焼き",
+  "desc": "Grilled fatty tuna: a piece with browned, glistening surface and pale fat-layered flesh, on a plate",
+  "items": [
+   "mext:10463"
+  ],
+  "refs": [],
+  "vet": "sushi plates; no grilled toro"
+ },
+ {
+  "key": "mext-10464",
+  "ja": "くろまぐろ 養殖 脂身 ソテー",
+  "desc": "Sauteed fatty tuna: a pan-fried piece, golden-brown seared, glossy with rendered fat, on a plate",
+  "items": [
+   "mext:10464"
+  ]
+ },
+ {
+  "key": "mext-10465",
+  "ja": "くろまぐろ 養殖 脂身 天ぷら",
+  "desc": "Fatty tuna tempura: pieces in light, crisp, pale golden batter, on a plate",
+  "items": [
+   "mext:10465"
+  ],
+  "refs": [],
+  "vet": "nigiri, not tempura"
+ },
+ {
+  "key": "mext-10256",
+  "ja": "みなみまぐろ 赤身 生",
+  "desc": "Raw lean southern bluefin tuna (akami): a deep red glossy block cut into sashimi slices",
+  "items": [
+   "mext:10256"
+  ]
+ },
+ {
+  "key": "mext-10257",
+  "ja": "みなみまぐろ 脂身 生",
+  "desc": "Raw fatty tuna (toro): a pale pink block marbled with white fat streaks, cut into sashimi slices",
+  "items": [
+   "mext:10257",
+   "mext:10426"
+  ],
+  "refs": [],
+  "vet": "mixed nigiri plate; can't confirm southern bluefin toro"
+ },
+ {
+  "key": "mext-10258",
+  "ja": "めじまぐろ 生",
+  "desc": "Raw young bluefin tuna (meji): a deep red block of raw flesh, cut into sashimi slices",
+  "items": [
+   "mext:10258"
+  ],
+  "refs": [],
+  "vet": "mixed sashimi plate, unclear"
+ },
+ {
+  "key": "mext-10261",
+  "ja": "まぐろ 缶詰 水煮 フレーク ホワイト",
+  "desc": "Canned white tuna flakes in water: pale cream-white flaked fish in clear liquid, in an open can",
+  "items": [
+   "mext:10261"
+  ],
+  "refs": [],
+  "vet": "sushi, restaurants; no canned tuna"
+ },
+ {
+  "key": "mext-10265",
+  "ja": "マジェランあいなめ 生",
+  "desc": "a thick raw Patagonian toothfish fillet on a plate: a rectangular slab of snow-white fatty flesh with glossy flaky layers and black-grey skin on the underside; a cut fillet piece only, no head, no tail, not a whole fish",
+  "items": [
+   "mext:10265"
+  ]
+ },
+ {
+  "key": "mext-10266",
+  "ja": "まながつお 生",
+  "desc": "Raw silver pomfret (managatsuo): a whole flat diamond-shaped silver fish, on a plate",
+  "items": [
+   "mext:10266"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Raw_Silver_pomfret_fish.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Raw_Silver_pomfret_fish.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 raw whole silver pomfret; rest unrelated"
+ },
+ {
+  "key": "mext-10232",
+  "ja": "みなみくろたち 生",
+  "desc": "Raw snoek: a long, slender silver fish beside a white fillet",
+  "items": [
+   "mext:10232"
+  ],
+  "refs": [],
+  "vet": "cars"
+ },
+ {
+  "key": "mext-10267",
+  "ja": "みなみだら 生",
+  "desc": "a raw boneless white fish fillet on a plate: a flat translucent pale white piece of raw fish flesh, no head, no skin",
+  "items": [
+   "mext:10267"
+  ],
+  "refs": [],
+  "vet": "buildings, sign"
+ },
+ {
+  "key": "mext-10268",
+  "ja": "むつ 生",
+  "desc": "Raw gnomefish (mutsu): a whole dark purplish-black fish with very large eyes, beside a white fillet",
+  "items": [
+   "mext:10268"
+  ],
+  "refs": [],
+  "vet": "battleship photos"
+ },
+ {
+  "key": "mext-10269",
+  "ja": "むつ 水煮",
+  "desc": "Boiled gnomefish: a plain cooked fillet, soft white flesh with dark skin, no sauce, on a plate",
+  "items": [
+   "mext:10269"
+  ],
+  "refs": [],
+  "vet": "battleship photos"
+ },
+ {
+  "key": "mext-10270",
+  "ja": "めじな 生",
+  "desc": "Raw opaleye (mejina): a whole dark blue-black fish, beside a white fillet",
+  "items": [
+   "mext:10270"
+  ],
+  "refs": [],
+  "vet": "shrines"
+ },
+ {
+  "key": "mext-10271",
+  "ja": "めばる 生",
+  "desc": "Raw rockfish (mebaru): a whole dark brown fish with very large eyes, on a plate",
+  "items": [
+   "mext:10271"
+  ],
+  "refs": [],
+  "vet": "thin sashimi platters, likely fugu usuzukuri (lookalike)"
+ },
+ {
+  "key": "mext-10272",
+  "ja": "メルルーサ 生",
+  "desc": "Raw hake (merluza): a white raw fillet, on a plate",
+  "items": [
+   "mext:10272"
+  ],
+  "refs": [],
+  "vet": "text pages, people"
+ },
+ {
+  "key": "mext-10273",
+  "ja": "やつめうなぎ 生",
+  "desc": "Raw lamprey: a long eel-like dark fish with a round sucker mouth and a row of small gill holes behind the eye",
+  "items": [
+   "mext:10273"
+  ],
+  "refs": [],
+  "vet": "live lamprey, prints, fossil; c5 cooked"
+ },
+ {
+  "key": "mext-10274",
+  "ja": "やつめうなぎ 干しやつめ",
+  "desc": "Dried lamprey: long stiff dark brown dried eel-like strips, on a plate",
+  "items": [
+   "mext:10274"
+  ],
+  "refs": [],
+  "vet": "c0 lamprey unclear state; drawings, maps"
+ },
+ {
+  "key": "mext-10275",
+  "ja": "やまめ 養殖 生",
+  "desc": "a raw yamame trout: a slim whole fish with an olive-brown back with small black dots, silvery sides marked with a row of large dark bluish-grey vertical oval blotches like thumbprints, white belly; no pink or red stripe, no red spots",
+  "items": [
+   "mext:10275"
+  ]
+ },
+ {
+  "key": "mext-10277",
+  "ja": "わかさぎ つくだ煮",
+  "desc": "Wakasagi tsukudani: small whole pond smelt simmered in soy and sugar, dark brown and glossy, in a small dish",
+  "items": [
+   "mext:10277"
+  ],
+  "refs": [],
+  "vet": "raw/grilled/fried smelt, not tsukudani"
+ },
+ {
+  "key": "mext-10279",
+  "ja": "あかがい 生",
+  "desc": "raw akagai on a plate: bright orange-red raw clam meat sliced open into a butterfly shape, beside a round bivalve clam shell with thick radial ribs, white with dark brown fuzz",
+  "items": [
+   "mext:10279"
+  ],
+  "refs": [],
+  "vet": "shell chart, factories"
+ },
+ {
+  "key": "mext-10280",
+  "ja": "あげまき 生",
+  "desc": "raw agemaki clams on a plate: long narrow rectangular yellowish shells like razor clams, open, with plump pale cream raw meat inside",
+  "items": [
+   "mext:10280"
+  ],
+  "refs": [],
+  "vet": "woodblock prints"
+ },
+ {
+  "key": "mext-10466",
+  "ja": "あさり 蒸し",
+  "desc": "Steamed asari clams: small clams with patterned shells opened to show plump cream-orange meat, in a shallow bowl",
+  "items": [
+   "mext:10466"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:丸亀製麺_あさりうどん.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E4%B8%B8%E4%BA%80%E8%A3%BD%E9%BA%BA_%E3%81%82%E3%81%95%E3%82%8A%E3%81%86%E3%81%A9%E3%82%93.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 steamed clams in broth; c5 shellfish species unclear; others other dishes"
+ },
+ {
+  "key": "mext-10282",
+  "ja": "あさり つくだ煮",
+  "desc": "a small dish of clam tsukudani: a heap of tiny shell-less clam meats, each a small soft curled nugget, simmered dark brown almost black, sticky and glossy with soy glaze; no shells at all, no broth",
+  "items": [
+   "mext:10282"
+  ]
+ },
+ {
+  "key": "mext-10284",
+  "ja": "あさり 缶詰 味付け",
+  "desc": "Canned seasoned asari: small brown clam meats in a sweet soy sauce, in an open can",
+  "items": [
+   "mext:10284"
+  ],
+  "refs": [],
+  "vet": "clam dishes, no canned seasoned clams"
+ },
+ {
+  "key": "mext-10427",
+  "ja": "くろあわび 生",
+  "desc": "a raw kuro-awabi: an abalone in its oval ear-shaped shell with a row of small holes along one edge, a thick black and dark green muscular foot filling the shell",
+  "items": [
+   "mext:10427",
+   "mext:10428"
+  ],
+  "refs": [],
+  "vet": "c1 abalone on plate state unclear; rest dishes, prints"
+ },
+ {
+  "key": "mext-10429",
+  "ja": "めがいあわび 生",
+  "desc": "Raw megai abalone: an abalone with reddish-brown foot in its oval ear-shaped shell with a row of holes",
+  "items": [
+   "mext:10429"
+  ]
+ },
+ {
+  "key": "mext-10286",
+  "ja": "あわび 干し",
+  "desc": "a dried abalone on a plate: a hard oval disc without shell, translucent dark amber-brown like amber glass or a toffee, wrinkled edge",
+  "items": [
+   "mext:10286"
+  ],
+  "refs": [],
+  "vet": "no dried abalone (c0 looks like dried small fish/shrimp)"
+ },
+ {
+  "key": "mext-10287",
+  "ja": "あわび 塩辛",
+  "desc": "a tiny dish of abalone shiokara: chopped small chunks of abalone in a thick greenish-brown salty paste, glossy",
+  "items": [
+   "mext:10287"
+  ],
+  "refs": [],
+  "vet": "shells, prints; no salted abalone guts"
+ },
+ {
+  "key": "mext-10288",
+  "ja": "あわび 水煮缶詰",
+  "desc": "Canned abalone: a whole cream-coloured cooked abalone in clear liquid, in an open can",
+  "items": [
+   "mext:10288"
+  ],
+  "refs": [],
+  "vet": "shells, prints; no canned abalone"
+ },
+ {
+  "key": "mext-10289",
+  "ja": "いがい 生",
+  "desc": "Raw mussel (igai): blue-black shells opened to show bright orange meat, on a plate",
+  "items": [
+   "mext:10289"
+  ],
+  "refs": [],
+  "vet": "labs, portrait, buildings"
+ },
+ {
+  "key": "mext-10290",
+  "ja": "いたやがい 養殖 生",
+  "desc": "Raw Japanese baking scallop (itayagai): a ribbed fan-shaped shell holding a white adductor muscle and orange roe",
+  "items": [
+   "mext:10290"
+  ],
+  "refs": [],
+  "vet": "station, railway, pot"
+ }
+]

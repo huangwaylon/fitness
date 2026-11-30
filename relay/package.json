@@ -1,0 +1,32 @@
+{
+  "name": "island-fund-relay",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "knip": "knip",
+    "test": "vitest run",
+    "dev": "wrangler dev",
+    "deploy": "sh scripts/deploy.sh",
+    "deploy:test": "sh scripts/deploy.sh --env test",
+    "smoke": "node scripts/smoke.ts",
+    "latency": "node scripts/latency.ts",
+    "logs": "node scripts/logs.ts",
+    "flags": "node scripts/flags.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261125.1",
+    "@types/node": "^26.6.10",
+    "knip": "^6.48.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.168.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "age-encryption": "0.3.1"
+  }
+}

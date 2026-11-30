@@ -1,15 +1,15 @@
 // きろく's views and the event rules around them (docs/design.md#kiroku). Read-only: Apple Health is the source of
 // truth, so the only data is the Shortcut's rows; the goals (`pref` moveGoal / goalWeight) may be set for either
-// person (`data.person`). Rows of event types since removed (`metric_set`, `workout_add`, `workout_edit`) are ignored.
+// person (`data.person`).
 import { describe, expect, it } from 'vitest';
 import type { EventRow, MetricRow, SnapshotRows } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
 import { weekDays } from '#lib/time/dates.ts';
-import { moveGoalOn, reduce } from './state.ts';
+import { moveGoalOn, reduce, stepsGoalOn } from './state.ts';
 import { buildWeekView } from './week.ts';
 import { metricAsOf } from './inputs.ts';
-import { weekBells } from './bells.ts';
-import { bellsLedger, dayDetail } from './history.ts';
+import { bellsLedger, weekBells } from './bells.ts';
+import { dayDetail } from './history.ts';
 
 // A week of the economy: Sunday 19:30 = 11-22, the lock = Wednesday 11-25 04:00 JST.
 const WK = '2026-11-16';
@@ -45,14 +45,11 @@ const WED_MID = ms(DAYS[2], '23:30'); // mid-week, open
 const THU_AFTER = ms('2026-11-26', '12:00'); // locked
 
 describe('Apple Health is the source of truth', () => {
-  it('rows of the removed edit events (metric_set, workout_add, workout_edit) are ignored, without a crash', () => {
+  it('an unknown event type changes no metric, weight or ベル, without a crash', () => {
     const rows = withRows(goodWeek(), {
       events: [
-        ev(jst(DAYS[2], '09:00'), 'B', 'metric_set', { date: DAYS[0], metric: 'exercise_min', value: 60 }),
-        ev(jst(DAYS[2], '09:01'), 'A', 'metric_set', { person: 'B', date: DAYS[1], metric: 'weight', value: 61.2 }),
-        ev(jst(DAYS[2], '09:02'), 'B', 'workout_add', { id: 'm:1', date: DAYS[2], type: 'Pilates', durationMin: 70 }),
-        ev(jst(DAYS[2], '09:03'), 'B', 'workout_edit', { id: 'm:1', excluded: true }),
-        ev(jst(DAYS[2], '09:04'), 'B', 'no_such_type', {})
+        ev(jst(DAYS[2], '09:00'), 'B', 'no_such_type', { date: DAYS[0], metric: 'exercise_min', value: 60 }),
+        ev(jst(DAYS[2], '09:01'), 'A', 'no_such_type', { person: 'B', date: DAYS[1], metric: 'weight', value: 61.2 })
       ]
     });
     const s = reduce(rows);
@@ -101,16 +98,20 @@ describe('Apple Health is the source of truth', () => {
   });
 });
 
-describe('goals: either person sets either person’s', () => {
-  it('`person` on moveGoal / goalWeight names whose goal; without it, the sender’s', () => {
+describe('goals: `person` names whose goal (the record takes only its own since 2026-11-24)', () => {
+  it('`person` on moveGoal / stepsGoal / goalWeight names whose goal; without it, the sender’s', () => {
     const rows = withRows(goodWeek(), {
       events: [
         ev(jst(DAYS[2], '09:07'), 'B', 'pref', { person: 'A', key: 'moveGoal', value: 450 }),
         ev(jst(DAYS[2], '09:08'), 'B', 'pref', { person: 'A', key: 'goalWeight', value: 58.5 }),
-        ev(jst(DAYS[2], '09:09'), 'B', 'pref', { key: 'goalWeight', value: 52 })
+        ev(jst(DAYS[2], '09:09'), 'B', 'pref', { key: 'goalWeight', value: 52 }),
+        ev(jst(DAYS[2], '09:10'), 'B', 'pref', { person: 'A', key: 'stepsGoal', value: 6000 })
       ]
     });
     const s = reduce(rows);
+    expect(stepsGoalOn(s, 'A', DAYS[2])).toBe(6000);
+    expect(stepsGoalOn(s, 'A', DAYS[1])).toBe(8000);
+    expect(stepsGoalOn(s, 'B', DAYS[2])).toBe(8000);
     expect(moveGoalOn(s, 'A', DAYS[2])).toBe(450);
     expect(moveGoalOn(s, 'A', DAYS[1])).toBe(600); // never re-prices earlier days
     expect(moveGoalOn(s, 'B', DAYS[2])).toBe(400);
@@ -124,13 +125,13 @@ describe('goals: either person sets either person’s', () => {
       events: [
         ev(jst(DAYS[2], '09:00'), 'B', 'pref', { person: 'A', key: 'villagerName', value: 'X' }),
         ev(jst(DAYS[2], '09:01'), 'B', 'pref', { person: 'C', key: 'moveGoal', value: 450 }),
-        ev(jst(DAYS[2], '09:02'), 'B', 'spend', { person: 'A', spendId: 's1', item: 'snack', bells: 8 })
+        ev(jst(DAYS[2], '09:02'), 'B', 'spend', { person: 'A', spendId: 's1', item: 'snack', bells: 40 })
       ]
     });
     const s = reduce(rows);
     expect(s.prefs.A.villagerName).toBeUndefined();
     expect(s.prefs.B.villagerName).toBeUndefined();
-    expect(s.moveGoals.A.length + s.moveGoals.B.length).toBe(0);
+    expect(s.dailyGoals.A.move.length + s.dailyGoals.B.move.length).toBe(0);
     expect(s.bellSpends).toEqual([]);
   });
 });

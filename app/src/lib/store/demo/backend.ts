@@ -1,9 +1,9 @@
-// The demo backend (`?demo`, `?demo=harvest`, `?demo&as=B`, `?demo&weeks=60` for a longer history): generated rows (rows.ts) and the session's taps, run
+// The demo backend (`?demo`, `?demo=harvest`, `?demo&as=B`, `?demo&weeks=60` for a longer history, `?demo&health=none` for none yet): generated rows (rows.ts) and the session's taps, run
 // through the same model as the live app. Nothing is sent. Its taps are kept under `island-demo.*` for the (scene) day,
 // shared by both players' tabs; it never touches the live key, queue or cache. Loaded only in the demo.
 // Its clock is the scene clock: `?demo&date=2026-11-03T12:10` builds the rows and runs the model on that day.
 import type { EventType } from '#lib/contract/api.ts';
-import type { PersonId, WeekView } from '#lib/types.ts';
+import type { WeekView, Who } from '#lib/types.ts';
 import { addDays } from '#lib/time/dates.ts';
 import { dayKey, now as sceneNow } from '#lib/time/clock.ts';
 import { harvestOf } from '#lib/model/week.ts';
@@ -20,14 +20,14 @@ export type DemoMode = 'plain' | 'harvest';
 export class DemoBackend implements Backend {
   #host: Host;
   #mode: DemoMode;
-  #me: PersonId;
+  #me: Who;
   #cache: SnapshotCache | null = null;
   /** The session's events (never sent), applied by the model like the live queue. */
   #events: QueuedEvent[] = [];
   /** `?demo=harvest`: the harvest overlay over last week, until I drop it in. */
   #harvested = false;
 
-  constructor(host: Host, mode: DemoMode, me: PersonId) {
+  constructor(host: Host, mode: DemoMode, me: Who) {
     this.#host = host;
     this.#mode = mode;
     this.#me = me;
@@ -43,7 +43,8 @@ export class DemoBackend implements Backend {
 
   async refresh(): Promise<void> {
     if (!this.#cache) {
-      this.#cache = demoCache(this.now(), this.#me, Number(sessionKV()?.getItem(DEMO.weeks)) || undefined);
+      const health = sessionKV()?.getItem(DEMO.health);
+      this.#cache = demoCache(this.now(), this.#me, Number(sessionKV()?.getItem(DEMO.weeks)) || undefined, health === 'none' ? health : 'some');
       this.#events = this.#load();
       globalThis.window?.addEventListener('storage', (e) => {
         if (e.key !== DEMO.events) return;
@@ -53,6 +54,7 @@ export class DemoBackend implements Backend {
     }
     this.#host.changed();
     this.#host.status = 'ready';
+    this.#host.current = true;
     this.#host.lastSync = new Date();
   }
 
@@ -64,7 +66,7 @@ export class DemoBackend implements Backend {
 
   send(type: EventType, data: Record<string, unknown>, opts: SendOptions): SendResult {
     const now = this.now();
-    const ev: QueuedEvent = { id: `demo-${now.toString(36)}-${this.#events.length}`, type, data, queuedAt: now, tries: 0, nextAt: now, person: this.#me };
+    let ev: QueuedEvent = { id: `demo-${now.toString(36)}-${this.#events.length}`, type, data, queuedAt: now, tries: 0, nextAt: now, person: this.#me };
     this.#events.push(ev);
     this.#save();
     if (type === 'harvest') this.#harvested = true;
@@ -78,14 +80,31 @@ export class DemoBackend implements Backend {
       this.#host.changed();
       return true;
     };
-    return { ok: true, undo, hold: (ms) => ms ?? HOLD_MAX_MS };
+    const replace = (data: Record<string, unknown>) => {
+      const i = this.#events.indexOf(ev);
+      if (i < 0) return false;
+      this.#events.splice(i, 1);
+      this.#events.push((ev = { ...ev, data, queuedAt: this.now() }));
+      this.#save();
+      this.#host.changed();
+      return true;
+    };
+    return { ok: true, undo, hold: (ms) => ms ?? HOLD_MAX_MS, replace };
+  }
+
+  sendMany(events: readonly { type: EventType; data: Record<string, unknown> }[]): void {
+    if (!events.length) return;
+    const now = this.now();
+    for (const { type, data } of events) this.#events.push({ id: `demo-${now.toString(36)}-${this.#events.length}`, type, data, queuedAt: now, tries: 0, nextAt: now, person: this.#me });
+    this.#save();
+    this.#host.changed();
   }
 
   /** `?demo=harvest` shows last week's harvest whatever the day (the model opens it only from Sunday 19:30). */
   decorate(m: ComposedModel, v: WeekView): void {
     if (this.#mode !== 'harvest' || v.harvest) return;
     const wk = addDays(v.weekKey, -7);
-    v.harvest = harvestOf(weekBells(m.state, wk, m.now), this.#harvested ? [v.me] : []);
+    v.harvest = harvestOf(weekBells(m.state, wk, m.now), this.#harvested ? [v.viewer] : []);
   }
 
   /** The demo's taps of today (both players), oldest first. */

@@ -1,0 +1,4754 @@
+[
+ {
+  "key": "mext-15124",
+  "ja": "笹だんご こしあん入り",
+  "desc": "Sasa dango: green mugwort rice dumplings wrapped in bamboo leaves tied with straw string, one unwrapped and cut showing smooth dark purple-brown koshian bean paste inside",
+  "items": [
+   "mext:15124"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Sasa-dango_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sasa-dango_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Sasa-dango_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sasa-dango_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Sasadango1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sasadango1.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Sasadango2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sasadango2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "bamboo-leaf wrapped sasa dango, c4 opened with bean paste"
+ },
+ {
+  "key": "mext-15154",
+  "ja": "笹だんご つぶしあん入り",
+  "desc": "Sasa dango: green mugwort rice dumplings wrapped in bamboo leaves tied with straw string, one unwrapped and cut showing chunky red bean paste with visible bean skins inside",
+  "items": [
+   "mext:15154"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Sasa-dango_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sasa-dango_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Sasa-dango_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sasa-dango_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Sasadango1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sasadango1.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Sasadango2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sasadango2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "bamboo-leaf wrapped sasa dango, c4 opened with bean paste"
+ },
+ {
+  "key": "mext-15143",
+  "ja": "ずんだあん",
+  "desc": "Zunda an: bright pale green sweet paste of mashed edamame with small bean bits, mounded in a small dish, coarse and moist, not wasabi or matcha",
+  "items": [
+   "mext:15143"
+  ],
+  "refs": [],
+  "vet": "sky, buildings, statue"
+ },
+ {
+  "key": "mext-15144",
+  "ja": "ずんだもち",
+  "desc": "zunda mochi on a small plate: soft round white rice cakes fully covered and buried under a thick heap of bright pale green chunky mashed edamame paste with coarse bean bits",
+  "items": [
+   "mext:15144"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Zunda-mochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Zunda-mochi.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:パックのずんだ餅.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%83%91%E3%83%83%E3%82%AF%E3%81%AE%E3%81%9A%E3%82%93%E3%81%A0%E9%A4%85.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:ずんだ餅_(ずんだ茶寮).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%9A%E3%82%93%E3%81%A0%E9%A4%85_(%E3%81%9A%E3%82%93%E3%81%A0%E8%8C%B6%E5%AF%AE).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:ずんだ餅_桜内梨子ちゃん.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%81%9A%E3%82%93%E3%81%A0%E9%A4%85_%E6%A1%9C%E5%86%85%E6%A2%A8%E5%AD%90%E3%81%A1%E3%82%83%E3%82%93.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "zunda mochi; c2 paste only"
+ },
+ {
+  "key": "mext-15024",
+  "ja": "タルト（和菓子）",
+  "desc": "Wagashi taruto from Ehime: a sliced roll of soft yellow sponge cake spiralled around smooth dark red bean paste, cut rounds showing the swirl, on a plate",
+  "items": [
+   "mext:15024"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Taruto,Matsuyama-city,Japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Taruto,Matsuyama-city,Japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Ichiroku-tarte_of_Ichiroku-honpo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ichiroku-tarte_of_Ichiroku-honpo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "Ehime tart roll with anko; others western tarts"
+ },
+ {
+  "key": "mext-15025",
+  "ja": "ちまき",
+  "desc": "Chimaki: long slim cone-shaped sweet rice cakes wrapped in green bamboo leaves bound with rush string, one unwrapped showing a smooth white translucent dumpling",
+  "items": [
+   "mext:15025"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Chimaki_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chimaki_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-cat",
+    "file": "File:Chimaki_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chimaki_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-cat",
+    "file": "File:Kawabata-Douki9.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Kawabata-Douki9.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "long Japanese chimaki in bamboo leaves; c3/c6/c7 Chinese zongzi (lookalike)"
+ },
+ {
+  "key": "mext-15026",
+  "ja": "ちゃつう",
+  "desc": "Chatsu: small round baked wagashi buns with a thin brown crust, a tea-leaf mark on top, one cut showing dark bean paste inside, on a plate",
+  "items": [
+   "mext:15026"
+  ]
+ },
+ {
+  "key": "mext-15157",
+  "ja": "生八つ橋 こしあん入り",
+  "desc": "Nama yatsuhashi: soft thin pale cinnamon-tinted mochi squares folded into triangles around smooth dark red bean paste, on a small plate",
+  "items": [
+   "mext:15157",
+   "mext:15004"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Yatsuhashi_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yatsuhashi_002.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 nama yatsuhashi triangles; c5 hard yatsuhashi; shops"
+ },
+ {
+  "key": "mext-15158",
+  "ja": "生八つ橋 つぶしあん入り",
+  "desc": "Nama yatsuhashi: soft thin pale cinnamon-tinted mochi squares folded into triangles around chunky red bean paste with bean skins, on a small plate",
+  "items": [
+   "mext:15158"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Yatsuhashi_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yatsuhashi_002.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 nama yatsuhashi triangles; c5 hard yatsuhashi; shops"
+ },
+ {
+  "key": "mext-15028",
+  "ja": "ねりきり",
+  "desc": "Nerikiri: a small exquisitely shaped wagashi of smooth pastel pink and white bean paste moulded like a flower with fine petal lines, on a small plate",
+  "items": [
+   "mext:15028"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Summer_wagashi_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Summer_wagashi_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Nerikiri_natsu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nerikiri_natsu.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:Kibuna_by_Kourindo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kibuna_by_Kourindo.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-cat",
+    "file": "File:Nerikiri_(fuyo).JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Nerikiri_(fuyo).JPG",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-cat",
+    "file": "File:Nerikiri_(hozuki).JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Nerikiri_(hozuki).JPG",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-cat",
+    "file": "File:Nerikiri_(Suika).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nerikiri_(Suika).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "nerikiri; c2 kinton style; c7 display"
+ },
+ {
+  "key": "mext-15029",
+  "ja": "カステラまんじゅう こしあん入り",
+  "desc": "small round baked buns with a glossy golden-brown cake crust on a plate, one cut in half showing a smooth uniform dark purple-brown bean paste filling, silky like chocolate ganache with no whole beans, inside a thin pale yellow cake layer",
+  "items": [
+   "mext:15029"
+  ]
+ },
+ {
+  "key": "mext-15159",
+  "ja": "カステラまんじゅう つぶしあん入り",
+  "desc": "Castella manju: small round baked buns with a glossy golden-brown cake crust, one cut showing chunky red bean paste with bean skins inside, on a plate",
+  "items": [
+   "mext:15159"
+  ]
+ },
+ {
+  "key": "mext-15160",
+  "ja": "かるかんまんじゅう こしあん入り",
+  "desc": "karukan manju on a plate: smooth round snow-white domed buns with a fine spongy matte surface like a marshmallow, perfectly smooth tops, one cut in half showing smooth dark purple-brown bean paste like chocolate filling",
+  "items": [
+   "mext:15160"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Akashiya_Karukan-manju_(3).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Akashiya_Karukan-manju_(3).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Akashiya_Karukan-manju_(2).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Akashiya_Karukan-manju_(2).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Akashiya_Karukan-manju_(1).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Akashiya_Karukan-manju_(1).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Karukan01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Karukan01.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "karukan manju, c0/c1 cut with smooth paste"
+ },
+ {
+  "key": "mext-15161",
+  "ja": "かるかんまんじゅう つぶしあん入り",
+  "desc": "karukan manju on a plate: smooth round snow-white domed buns with a fine spongy matte surface like a marshmallow, perfectly smooth tops, one cut in half showing chunky dark red bean paste with bean skins",
+  "items": [
+   "mext:15161"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Akashiya_Karukan-manju_(1).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Akashiya_Karukan-manju_(1).jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Karukan01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Karukan01.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "uncut karukan manju; c0/c1 show smooth paste (not tsubuan)"
+ },
+ {
+  "key": "mext-15030",
+  "ja": "くずまんじゅう こしあん入り",
+  "desc": "Kuzu manju: clear glassy translucent kudzu-starch dumplings with a dark ball of smooth bean paste visible through them, glistening, on a small plate",
+  "items": [
+   "mext:15030"
+  ],
+  "refs": [],
+  "vet": "c0 looks like mizu-yokan/jelly, not clear kuzu manju"
+ },
+ {
+  "key": "mext-15162",
+  "ja": "くずまんじゅう つぶしあん入り",
+  "desc": "Kuzu manju: clear glassy translucent kudzu-starch dumplings with a dark ball of chunky bean paste visible through them, glistening, on a small plate",
+  "items": [
+   "mext:15162"
+  ],
+  "refs": [],
+  "vet": "c0 looks like mizu-yokan/jelly, not clear kuzu manju"
+ },
+ {
+  "key": "mext-15031",
+  "ja": "くりまんじゅう こしあん入り",
+  "desc": "Kuri manju: oval baked buns with a shiny dark egg-glazed brown top like a chestnut, one cut showing bean paste and a yellow chestnut piece, on a plate",
+  "items": [
+   "mext:15031",
+   "mext:15163"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Kuri_manju_of_Horaiya_(2).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuri_manju_of_Horaiya_(2).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Kuri_manju_of_Awashimado.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuri_manju_of_Awashimado.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Kuri_manju_of_Horaiya_(1).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuri_manju_of_Horaiya_(1).jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Kuri_man_of_Pasco_Shikishima.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuri_man_of_Pasco_Shikishima.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:むらたや_栗饅頭.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%82%80%E3%82%89%E3%81%9F%E3%82%84_%E6%A0%97%E9%A5%85%E9%A0%AD.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "kuri manju with glazed tops; c3 unclear"
+ },
+ {
+  "key": "mext-15032",
+  "ja": "とうまんじゅう こしあん入り",
+  "desc": "to manju on a plate: small round baked buns with a thin glossy tan crust, one cut in half showing a perfectly smooth dark purple-brown paste filling like chocolate fudge, no visible beans",
+  "items": [
+   "mext:15032"
+  ],
+  "refs": [],
+  "vet": "steamed white buns and others; no baked to-manju"
+ },
+ {
+  "key": "mext-15164",
+  "ja": "とうまんじゅう つぶしあん入り",
+  "desc": "To manju: small round baked buns with a thin glossy tan crust, one cut showing chunky red bean paste with bean skins inside, on a plate",
+  "items": [
+   "mext:15164"
+  ],
+  "refs": [],
+  "vet": "steamed white buns and others; no baked to-manju"
+ },
+ {
+  "key": "mext-15165",
+  "ja": "蒸しまんじゅう つぶしあん入り",
+  "desc": "Steamed manju: soft smooth white steamed buns, slightly domed, one cut showing chunky red bean paste with bean skins, on a plate",
+  "items": [
+   "mext:15165"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Noh_manju,_traditional_Japanese_confection.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Noh_manju,_traditional_Japanese_confection.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Red-and-white_steamed_bun,kouhaku-manjyu,Katori-city,Japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Red-and-white_steamed_bun,kouhaku-manjyu,Katori-city,Japan.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "white steamed manju; c1 packed; c4/c5 other sweets"
+ },
+ {
+  "key": "mext-15166",
+  "ja": "中華まんじゅう あんまん つぶしあん入り",
+  "desc": "Anman: a large fluffy white Chinese steamed bun with a red dot on top, torn open to show dark sweet red bean paste, on a small plate",
+  "items": [
+   "mext:15166"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Anman_shinjuku_nakamuraya_2014-2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Anman_shinjuku_nakamuraya_2014-2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 steamed bun torn showing bean paste; c1 plain bun unclear"
+ },
+ {
+  "key": "mext-15167",
+  "ja": "もなか つぶしあん入り",
+  "desc": "Monaka: crisp pale beige wafer shells pressed in a flower pattern sandwiching chunky red bean paste, one broken open, on a small plate",
+  "items": [
+   "mext:15167"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Kimonaka.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kimonaka.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Tawara-monaka_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tawara-monaka_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Kuya_monaka_(3).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kuya_monaka_(3).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "jawiki-page",
+    "file": "File:Morinaba_Choco-monaka-jumbo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Morinaba_Choco-monaka-jumbo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "monaka wafers with bean paste; c4 packed, c2 unclear"
+ },
+ {
+  "key": "mext-15037",
+  "ja": "ゆべし",
+  "desc": "Yubeshi: a firm chewy brown steamed rice-flour cake flavoured with soy and walnuts, cut into slices showing walnut bits, on a small plate",
+  "items": [
+   "mext:15037"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Sendai_kurumi_yubeshi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sendai_kurumi_yubeshi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 walnut yubeshi slab; c0/c1 yuzu-style maru yubeshi; c3/c7 packed"
+ },
+ {
+  "key": "mext-15040",
+  "ja": "蒸しようかん",
+  "desc": "Mushi yokan: a bar of soft matte dark red-brown steamed bean jelly, sliced into rectangles, less glossy than regular yokan, on a small plate",
+  "items": [
+   "mext:15040"
+  ]
+ },
+ {
+  "key": "mext-15042",
+  "ja": "芋かりんとう",
+  "desc": "Imo karinto: sweet potato sticks deep fried and coated in a glossy amber sugar glaze, crunchy yellow inside, piled in a small bowl",
+  "items": [
+   "mext:15042"
+  ]
+ },
+ {
+  "key": "mext-15043",
+  "ja": "おこし",
+  "desc": "Okoshi: hard crunchy rectangular bars of puffed rice grains bound with sugar syrup, pale golden, sometimes with peanuts, on a plate",
+  "items": [
+   "mext:15043"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Awaokoshi_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Awaokoshi_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Japanese_kaminari_okoshi_2014.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese_kaminari_okoshi_2014.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:Puffed_rice_cakes.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Puffed_rice_cakes.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "puffed-rice okoshi bars; c3 pink unclear; c6 other"
+ },
+ {
+  "key": "mext-15044",
+  "ja": "おのろけ豆",
+  "desc": "Onoroke mame: peanuts coated in a crunchy shell of rice cracker, glossy brown with soy glaze, piled in a small dish",
+  "items": [
+   "mext:15044"
+  ]
+ },
+ {
+  "key": "mext-15046",
+  "ja": "かりんとう 白",
+  "desc": "White karinto: knobbly fried dough sticks coated in pale white sugar glaze, crunchy, piled in a small bowl",
+  "items": [
+   "mext:15046"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Delicia_Shinshu-umare_Azumino_milk_karinto.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Delicia_Shinshu-umare_Azumino_milk_karinto.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 pale white karintou; others dark (black-sugar) karintou"
+ },
+ {
+  "key": "mext-15047",
+  "ja": "ごかぼう",
+  "desc": "gokabo on a plate: short solid cylindrical sticks, like fat chalk sticks, completely coated in a thick dusty layer of pale tan powder, matte and powdery all over",
+  "items": [
+   "mext:15047"
+  ],
+  "refs": [],
+  "vet": "buildings"
+ },
+ {
+  "key": "mext-15048",
+  "ja": "小麦粉せんべい 磯部せんべい",
+  "desc": "Isobe senbei: thin crisp light wheat crackers with a strip of dark green seaweed on each, pale cream, on a plate",
+  "items": [
+   "mext:15048"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Isobe_Senbei_01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Isobe_Senbei_01.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c0 thin rectangular isobe senbei; c1 round, unclear"
+ },
+ {
+  "key": "mext-15049",
+  "ja": "小麦粉せんべい かわらせんべい",
+  "desc": "two kawara senbei on a plate: large thin rectangular crackers gently curved like Japanese roof tiles, smooth glossy golden-brown with a stamped emblem pressed in the middle",
+  "items": [
+   "mext:15049"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:瓦せんべい_-_panoramio.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E7%93%A6%E3%81%9B%E3%82%93%E3%81%B9%E3%81%84_-_panoramio.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 stamped kawara senbei in packet"
+ },
+ {
+  "key": "mext-15050",
+  "ja": "小麦粉せんべい 巻きせんべい",
+  "desc": "Maki senbei: thin crisp wheat crackers rolled into golden-brown tubes, on a plate",
+  "items": [
+   "mext:15050"
+  ],
+  "refs": [],
+  "vet": "c0 flat round cracker, not rolled"
+ },
+ {
+  "key": "mext-15051",
+  "ja": "小麦粉せんべい 南部せんべい ごま入り",
+  "desc": "Nanbu senbei: round flat pale wheat crackers with a thin crisp lacy rim, studded with black sesame seeds, on a plate",
+  "items": [
+   "mext:15051"
+  ],
+  "refs": [],
+  "vet": "c0 peanut nanbu (wrong variety); others packs/vending"
+ },
+ {
+  "key": "mext-15052",
+  "ja": "小麦粉せんべい 南部せんべい 落花生入り",
+  "desc": "Nanbu senbei: round flat pale wheat crackers with a thin crisp lacy rim, studded with halved peanuts, on a plate",
+  "items": [
+   "mext:15052"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Nanbu_senbei_-_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nanbu_senbei_-_01.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 nanbu senbei with peanuts; others packs/vending"
+ },
+ {
+  "key": "mext-15053",
+  "ja": "しおがま",
+  "desc": "Shiogama: small pressed square cakes of fine white rice flour and sugar with a pale green tint and shiso flecks, dry and crumbly, on a plate",
+  "items": [
+   "mext:15053"
+  ],
+  "refs": [],
+  "vet": "shops, workers, other sweets"
+ },
+ {
+  "key": "mext-15056",
+  "ja": "ひなあられ 関西風",
+  "desc": "Kansai hina arare: small round pastel pink, white, green and yellow fried rice crackers about pea size, crunchy, in a small bowl",
+  "items": [
+   "mext:15056"
+  ],
+  "refs": [],
+  "vet": "puffed sweet Kanto-style arare, not Kansai"
+ },
+ {
+  "key": "mext-15055",
+  "ja": "ひなあられ 関東風",
+  "desc": "Kanto hina arare: tiny puffed rice grains coated in pastel pink, white and green sugar, light like popcorn, in a small bowl",
+  "items": [
+   "mext:15055"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Hinaarare_nagoya.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hinaarare_nagoya.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Hina_arare_(2).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hina_arare_(2).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Hina_arare_(3).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hina_arare_(3).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "sweet puffed hina-arare"
+ },
+ {
+  "key": "mext-15061",
+  "ja": "ボーロ 小粒",
+  "desc": "Small bolo: tiny round pale cream and orange cookie balls that melt in the mouth, piled in a small dish",
+  "items": [
+   "mext:15061"
+  ],
+  "refs": [],
+  "vet": "financiers, brownies; no tiny boro"
+ },
+ {
+  "key": "mext-15062",
+  "ja": "そばボーロ",
+  "desc": "Soba bolo: small flower-shaped buckwheat cookies with a shiny light brown top, crisp, on a plate",
+  "items": [
+   "mext:15062"
+  ],
+  "refs": [],
+  "vet": "c0 round cookies, not clearly soba boro; buildings"
+ },
+ {
+  "key": "mext-15063",
+  "ja": "松風",
+  "desc": "Matsukaze: a thin flat baked wheat cake, brown on top and sprinkled with white poppy seeds, cut into rectangles, pale underneath, on a plate",
+  "items": [
+   "mext:15063"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15064",
+  "ja": "みしま豆",
+  "desc": "Mishima mame: roasted soybeans coated in a thin white sugar shell with a green tint, piled in a small dish",
+  "items": [
+   "mext:15064"
+  ]
+ },
+ {
+  "key": "mext-15065",
+  "ja": "八つ橋",
+  "desc": "hard yatsuhashi on a plate: long thin strips of smooth glossy tan cracker, each bent in a gentle arch like a small bridge, a fine dusting of cinnamon",
+  "items": [
+   "mext:15065"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "wikidata",
+    "file": "File:Yatsuhashi_20160422.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Yatsuhashi_20160422.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15066",
+  "ja": "らくがん",
+  "desc": "Rakugan: small pressed dry sugar sweets moulded into flowers and leaves, pale pink, white and green, powdery, on a small plate",
+  "items": [
+   "mext:15066"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Rakugan,Inashiki-city,Japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Rakugan,Inashiki-city,Japan.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15067",
+  "ja": "麦らくがん",
+  "desc": "Mugi rakugan: small pressed dry sweets of roasted barley flour and sugar, light brown, powdery, moulded in patterns, on a small plate",
+  "items": [
+   "mext:15067"
+  ]
+ },
+ {
+  "key": "mext-15068",
+  "ja": "もろこしらくがん",
+  "desc": "Morokoshi rakugan: flat square pressed sweets of red bean flour and sugar from Akita, light brown-pink with a stamped pattern, on a small plate",
+  "items": [
+   "mext:15068"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15126",
+  "ja": "あんパン 薄皮タイプ こしあん入り",
+  "desc": "Thin-skinned anpan: a round soft glossy brown bun with sesame on top, a very thin bread layer, cut to show a thick filling of smooth dark bean paste",
+  "items": [
+   "mext:15126"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Anpan_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Anpan_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Anpan_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Anpan_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Bean-jam-bun,anpan,katori-city,japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Bean-jam-bun,anpan,katori-city,japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:Yamazaki_Shiro-anpan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yamazaki_Shiro-anpan.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15169",
+  "ja": "あんパン 薄皮タイプ つぶしあん入り",
+  "desc": "Thin-skinned anpan: a round soft glossy brown bun with sesame on top, a very thin bread layer, cut to show a thick filling of chunky red bean paste",
+  "items": [
+   "mext:15169"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Anpan_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Anpan_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Anpan_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Anpan_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Bean-jam-bun,anpan,katori-city,japan.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Bean-jam-bun,anpan,katori-city,japan.JPG",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:Yamazaki_Shiro-anpan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yamazaki_Shiro-anpan.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15128",
+  "ja": "カレーパン 皮のみ",
+  "desc": "Curry bread crust: the empty fried breaded bread shell of a curry bun, golden-brown with crunchy panko crumbs, hollow inside",
+  "items": [
+   "mext:15128"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15129",
+  "ja": "カレーパン 具のみ",
+  "desc": "a small dish holding only curry bread filling: a mound of thick brown curry paste with minced meat and tiny diced vegetables, a spoon in it, no bread",
+  "items": [
+   "mext:15129"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15130",
+  "ja": "クリームパン 薄皮タイプ",
+  "desc": "Thin-skinned cream bread: a soft glossy brown half-moon bun, cut to show a thick filling of pale yellow custard cream",
+  "items": [
+   "mext:15130"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Cream_pan_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cream_pan_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Cream_pan_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cream_pan_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:薄皮_クリームパン.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:%E8%96%84%E7%9A%AE_%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0%E3%83%91%E3%83%B3.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15131",
+  "ja": "チョコパン 薄皮タイプ",
+  "desc": "Thin-skinned chocolate bread: a soft glossy brown bun, cut to show a thick filling of glossy chocolate cream",
+  "items": [
+   "mext:15131"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Minipan-series_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Minipan-series_003.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15075",
+  "ja": "ショートケーキ 果実なし",
+  "desc": "a wedge of plain shortcake on a plate: soft yellow sponge layers and thick white whipped cream layers, covered all over in smooth white cream, only white and yellow, plain",
+  "items": [
+   "mext:15075"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15133",
+  "ja": "タルト（洋菓子）",
+  "desc": "Fruit tart: a round crisp golden pastry shell filled with custard and topped with glossy fresh fruit slices, on a plate",
+  "items": [
+   "mext:15133"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Tart_with_strawberry_and_blueberries_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tart_with_strawberry_and_blueberries_2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15182",
+  "ja": "デニッシュペストリー アメリカンタイプ プレーン",
+  "desc": "American Danish pastry: a soft golden spiral pastry with a white icing drizzle, bready layers, on a plate",
+  "items": [
+   "mext:15182"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15076",
+  "ja": "デニッシュペストリー デンマークタイプ プレーン",
+  "desc": "Danish pastry: a flaky crisp golden pastry with many buttery layers, a folded square shape, on a plate",
+  "items": [
+   "mext:15076"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Glazed_apple_Danish.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Glazed_apple_Danish.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15183",
+  "ja": "デニッシュペストリー アメリカンタイプ あん入り こしあん",
+  "desc": "an American Danish pastry on a plate: a soft golden swirled pastry with white icing drizzle, cut to show a smooth dark purple-brown paste filling like chocolate fudge",
+  "items": [
+   "mext:15183"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15184",
+  "ja": "デニッシュペストリー アメリカンタイプ あん入り つぶしあん",
+  "desc": "American Danish pastry: a soft golden swirled pastry with icing drizzle, filled with chunky red bean paste, on a plate",
+  "items": [
+   "mext:15184"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15171",
+  "ja": "デニッシュペストリー デンマークタイプ あん入り こしあん",
+  "desc": "Danish pastry: a flaky crisp golden layered pastry with a centre of smooth dark red bean paste, on a plate",
+  "items": [
+   "mext:15171"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15172",
+  "ja": "デニッシュペストリー デンマークタイプ あん入り つぶしあん",
+  "desc": "Danish pastry: a flaky crisp golden layered pastry with a centre of chunky red bean paste with bean skins, on a plate",
+  "items": [
+   "mext:15172"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15185",
+  "ja": "デニッシュペストリー アメリカンタイプ あん入り カスタードクリーム",
+  "desc": "American Danish pastry: a soft golden swirled pastry with icing drizzle and a centre of pale yellow custard cream, on a plate",
+  "items": [
+   "mext:15185"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15173",
+  "ja": "デニッシュペストリー デンマークタイプ あん入り カスタードクリーム",
+  "desc": "Danish pastry: a flaky crisp golden layered pastry with a centre of pale yellow custard cream, on a plate",
+  "items": [
+   "mext:15173"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Danish_-_29785349265.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Danish_-_29785349265.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15174",
+  "ja": "イーストドーナッツ あん入り こしあん",
+  "desc": "a filled yeast doughnut on a plate: a solid round puffy ball-shaped fried bun like a bun with no hole, golden with sugar, cut in half showing a smooth dark purple-brown paste filling",
+  "items": [
+   "mext:15174"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15175",
+  "ja": "イーストドーナッツ あん入り つぶしあん",
+  "desc": "a filled yeast doughnut on a plate: a solid round puffy ball-shaped fried bun like a bun with no hole, golden with sugar, cut in half showing chunky dark red bean paste filling",
+  "items": [
+   "mext:15175"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15176",
+  "ja": "イーストドーナッツ あん入り カスタードクリーム",
+  "desc": "a filled yeast doughnut on a plate: a solid round puffy ball-shaped fried bun like a bun with no hole, golden with sugar, cut in half showing creamy pale yellow custard filling",
+  "items": [
+   "mext:15176"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15177",
+  "ja": "ケーキドーナッツ あん入り こしあん",
+  "desc": "Cake doughnut: a dense round fried cake with a cracked dark golden crust, cut to show smooth dark bean paste inside, on a plate",
+  "items": [
+   "mext:15177"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15178",
+  "ja": "ケーキドーナッツ あん入り つぶしあん",
+  "desc": "Cake doughnut: a dense round fried cake with a cracked dark golden crust, cut to show chunky red bean paste inside, on a plate",
+  "items": [
+   "mext:15178"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15179",
+  "ja": "ケーキドーナッツ あん入り カスタードクリーム",
+  "desc": "a filled cake doughnut on a plate: a solid round dense fried cake like a muffin top, cracked dark golden crust, no hole, cut in half showing creamy pale yellow custard filling",
+  "items": [
+   "mext:15179"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15079",
+  "ja": "パイ皮",
+  "desc": "Puff pastry: a sheet of baked puff pastry, golden and risen in many flaky thin layers, empty shell, on a plate",
+  "items": [
+   "mext:15079"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15081",
+  "ja": "ミートパイ",
+  "desc": "Meat pie: a round golden flaky pastry pie with a crimped edge, cut to show brown minced meat filling, on a plate",
+  "items": [
+   "mext:15081"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Fydzhin_cross-section.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fydzhin_cross-section.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki",
+    "file": "File:MeatPie.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:MeatPie.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15085",
+  "ja": "ワッフル ジャム入り",
+  "desc": "Japanese waffle: a soft folded half-moon sponge cake with a grid pattern, golden, cut to show red jam inside, on a plate",
+  "items": [
+   "mext:15085"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15136",
+  "ja": "牛乳寒天",
+  "desc": "Milk kanten: firm opaque white milk agar jelly cut into cubes, with canned mandarin orange segments, in a small glass bowl",
+  "items": [
+   "mext:15136"
+  ]
+ },
+ {
+  "key": "mext-15089",
+  "ja": "ゼリー ミルク",
+  "desc": "Milk jelly: a smooth wobbly opaque white milk gelatin dessert in a small glass cup",
+  "items": [
+   "mext:15089"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15090",
+  "ja": "ゼリー ワイン",
+  "desc": "Wine jelly: a clear glossy ruby-red translucent wine gelatin dessert in a small glass cup",
+  "items": [
+   "mext:15090"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15141",
+  "ja": "ウエハース クリーム入り",
+  "desc": "Cream wafers: light crisp rectangular wafer biscuits with a fine grid pattern, pale beige layers sandwiching white cream, on a plate",
+  "items": [
+   "mext:15141"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Waffle-2016.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Waffle-2016.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15093",
+  "ja": "オイルスプレークラッカー",
+  "desc": "Oil spray crackers: small square crisp crackers with a glossy oiled surface and docking holes, golden, salted, on a plate",
+  "items": [
+   "mext:15093"
+  ]
+ },
+ {
+  "key": "mext-15054",
+  "ja": "中華風クッキー",
+  "desc": "Chinese-style cookie: a round thick crumbly golden cookie with cracked top and an almond in the centre, on a plate",
+  "items": [
+   "mext:15054"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:HK_MK_旺角_Mongkok_朗豪坊_Cordis_Hotel_酒店_banquet_Chinese_style_晚餐_diner_food_December_2022_Px3_45.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_%E6%9C%97%E8%B1%AA%E5%9D%8A_Cordis_Hotel_%E9%85%92%E5%BA%97_banquet_Chinese_style_%E6%99%9A%E9%A4%90_diner_food_December_2022_Px3_45.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15099",
+  "ja": "プレッツェル",
+  "desc": "Pretzels: small crisp knot-shaped baked pretzels with a shiny dark brown surface and coarse salt crystals, on a plate",
+  "items": [
+   "mext:15099"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Brezel_l_Bäckerei-Raisch.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Brezel_l_B%C3%A4ckerei-Raisch.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:BrezelnSalz02_(cropped).JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:BrezelnSalz02_(cropped).JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15096",
+  "ja": "リーフパイ",
+  "desc": "Leaf pie: heart-shaped flaky puff pastry cookies with a leaf vein pattern and glossy caramelised sugar, on a plate",
+  "items": [
+   "mext:15096"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Iwamizawa_souvenir-confectionery_maple-leaf-pie.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Iwamizawa_souvenir-confectionery_maple-leaf-pie.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15100",
+  "ja": "ロシアケーキ",
+  "desc": "Russian cake: small baked biscuit sweets topped with jam, a cherry or chocolate, piped golden dough, on a plate",
+  "items": [
+   "mext:15100"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Russian_Cake_of_Eikodo_Seika_(1).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Russian_Cake_of_Eikodo_Seika_(1).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15101",
+  "ja": "小麦粉あられ",
+  "desc": "Wheat arare: small crunchy fried wheat cracker bites, irregular golden pieces glazed with soy, in a small bowl",
+  "items": [
+   "mext:15101"
+  ]
+ },
+ {
+  "key": "mext-15109",
+  "ja": "かわり玉",
+  "desc": "Kawaridama: hard round jawbreaker candies with colourful concentric layers, pink, white, yellow and blue, in a small dish",
+  "items": [
+   "mext:15109"
+  ]
+ },
+ {
+  "key": "mext-15107",
+  "ja": "ゼリーキャンデー",
+  "desc": "Jelly candy: soft chewy translucent jelly sweets dusted in sugar, orange, green, red and yellow fruit shapes, in a small dish",
+  "items": [
+   "mext:15107"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Lemon_and_lemon_jelly_candy_(446334604).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lemon_and_lemon_jelly_candy_(446334604).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Lime_with_lime_jelly_candy_(446341319).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lime_with_lime_jelly_candy_(446341319).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15108",
+  "ja": "ゼリービーンズ",
+  "desc": "Jelly beans: small glossy bean-shaped chewy candies in many bright colours, piled in a small dish",
+  "items": [
+   "mext:15108"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:JellyBellyBeans.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:JellyBellyBeans.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:1000_7825.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:1000_7825.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:100_1373.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:100_1373.JPG",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki",
+    "file": "File:JellyBellyPile.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:JellyBellyPile.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15110",
+  "ja": "ドロップ",
+  "desc": "Drops: hard clear fruit candies, small round flattened discs in translucent red, orange, yellow and green, in a small dish",
+  "items": [
+   "mext:15110"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Sakuma_shiki_drops.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sakuma_shiki_drops.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15111",
+  "ja": "バタースコッチ",
+  "desc": "Butterscotch: hard glossy amber-golden candies, small rounded squares, in a small dish",
+  "items": [
+   "mext:15111"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Butterscotch-Candies.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Butterscotch-Candies.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15112",
+  "ja": "ブリットル",
+  "desc": "Brittle: a slab of hard glassy amber caramel with peanuts set in it, broken into shards, on a plate",
+  "items": [
+   "mext:15112"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15106",
+  "ja": "ラムネ",
+  "desc": "Ramune candy: small round pressed white and pastel blue tablet candies, chalky and dry, in a small dish",
+  "items": [
+   "mext:15106"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Ramune_tablet_candies.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ramune_tablet_candies.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Meiji_Yoguret.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Meiji_Yoguret.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15114",
+  "ja": "カバーリングチョコレート",
+  "desc": "Covered chocolates: nuts or biscuits enrobed in glossy brown chocolate, small rounded pieces, one cut showing the inside, in a small dish",
+  "items": [
+   "mext:15114"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Deliciously_Ella_chocolate-covered_almonds.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Deliciously_Ella_chocolate-covered_almonds.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:2020-06-12_19_13_37_A_sample_of_Goodfield's_Dipped_Treats_Double_Dipped_Almonds_(Almonds_covered_with_greek_style_yogurt_and_topped_with_dark_chocolate)_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2020-06-12_19_13_37_A_sample_of_Goodfield%27s_Dipped_Treats_Double_Dipped_Almonds_(Almonds_covered_with_greek_style_yogurt_and_topped_with_dark_chocolate)_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15117",
+  "ja": "マロングラッセ",
+  "desc": "Marron glace: whole candied chestnuts with a glossy shining sugar glaze, golden-brown, on a small plate",
+  "items": [
+   "mext:15117"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Marrons_glacés.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Marrons_glac%C3%A9s.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-cat",
+    "file": "File:Closeup_of_marrons_glacés_in_Palermo_(5200071943).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Closeup_of_marrons_glac%C3%A9s_in_Palermo_(5200071943).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-cat",
+    "file": "File:Marons.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Marons.JPG",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:Marrons_glaces.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Marrons_glaces.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15120",
+  "ja": "風船ガム",
+  "desc": "Bubble gum: pink chewing gum pieces, small soft rectangles, one blown into a bubble shape",
+  "items": [
+   "mext:15120"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Blowing_bubble_gum.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Blowing_bubble_gum.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-15180",
+  "ja": "チョコレートクリーム",
+  "desc": "Chocolate cream: a smooth glossy dark brown chocolate spread in a small dish",
+  "items": [
+   "mext:15180"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Nutella_ak.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nutella_ak.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16003",
+  "ja": "清酒 本醸造酒",
+  "desc": "Honjozo sake: clear colourless rice wine in a small ceramic sake cup beside a tokkuri flask",
+  "items": [
+   "mext:16003"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "enwiki",
+    "file": "File:Overflowing_sake_glass_in_masu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Overflowing_sake_glass_in_masu.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16005",
+  "ja": "清酒 純米吟醸酒",
+  "desc": "Junmai ginjo sake: clear pale rice wine in a small glass sake cup, delicate and slightly golden",
+  "items": [
+   "mext:16005"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "enwiki",
+    "file": "File:Overflowing_sake_glass_in_masu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Overflowing_sake_glass_in_masu.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16008",
+  "ja": "ビール スタウト",
+  "desc": "Stout beer: opaque near-black beer with a thick creamy tan foam head in a tall glass",
+  "items": [
+   "mext:16008"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16020",
+  "ja": "ラム",
+  "desc": "Rum: clear amber-golden spirit in a small tumbler glass",
+  "items": [
+   "mext:16020"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16021",
+  "ja": "マオタイ酒",
+  "desc": "Maotai: clear colourless Chinese baijiu liquor in a tiny glass",
+  "items": [
+   "mext:16021"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:HK_Wan_Chai_North_灣仔北_Grand_Hyatt_Hotel_保利集團_Poly_Auction_preview_exhibits_拍賣_Moutai_貴州茅台酒_Maotai_大麯白酒_Sept_2017_IX1_07_label.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:HK_Wan_Chai_North_%E7%81%A3%E4%BB%94%E5%8C%97_Grand_Hyatt_Hotel_%E4%BF%9D%E5%88%A9%E9%9B%86%E5%9C%98_Poly_Auction_preview_exhibits_%E6%8B%8D%E8%B3%A3_Moutai_%E8%B2%B4%E5%B7%9E%E8%8C%85%E5%8F%B0%E9%85%92_Maotai_%E5%A4%A7%E9%BA%AF%E7%99%BD%E9%85%92_Sept_2017_IX1_07_label.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "enwiki",
+    "file": "File:Kweichow_Moutai_2023_Part_1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kweichow_Moutai_2023_Part_1.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "enwiki-page",
+    "file": "File:HK_Wan_Chai_North_灣仔北_Grand_Hyatt_Hotel_保利集團_Poly_Auction_preview_exhibits_拍賣_Moutai_貴州茅台酒_Maotai_大麯白酒_Sept_2017_IX1_01_label.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:HK_Wan_Chai_North_%E7%81%A3%E4%BB%94%E5%8C%97_Grand_Hyatt_Hotel_%E4%BF%9D%E5%88%A9%E9%9B%86%E5%9C%98_Poly_Auction_preview_exhibits_%E6%8B%8D%E8%B3%A3_Moutai_%E8%B2%B4%E5%B7%9E%E8%8C%85%E5%8F%B0%E9%85%92_Maotai_%E5%A4%A7%E9%BA%AF%E7%99%BD%E9%85%92_Sept_2017_IX1_01_label.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki-page",
+    "file": "File:HK_Wan_Chai_North_灣仔北_Grand_Hyatt_Hotel_保利集團_Poly_Auction_preview_exhibits_拍賣_Moutai_貴州茅台酒_Maotai_大麯白酒_Sept_2017_IX1_05_wine_bottles.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:HK_Wan_Chai_North_%E7%81%A3%E4%BB%94%E5%8C%97_Grand_Hyatt_Hotel_%E4%BF%9D%E5%88%A9%E9%9B%86%E5%9C%98_Poly_Auction_preview_exhibits_%E6%8B%8D%E8%B3%A3_Moutai_%E8%B2%B4%E5%B7%9E%E8%8C%85%E5%8F%B0%E9%85%92_Maotai_%E5%A4%A7%E9%BA%AF%E7%99%BD%E9%85%92_Sept_2017_IX1_05_wine_bottles.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "enwiki-page",
+    "file": "File:HK_Wan_Chai_North_灣仔北_Grand_Hyatt_Hotel_保利集團_Poly_Auction_preview_exhibits_拍賣_Moutai_貴州茅台酒_Maotai_大麯白酒_Sept_2017_IX1_06.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:HK_Wan_Chai_North_%E7%81%A3%E4%BB%94%E5%8C%97_Grand_Hyatt_Hotel_%E4%BF%9D%E5%88%A9%E9%9B%86%E5%9C%98_Poly_Auction_preview_exhibits_%E6%8B%8D%E8%B3%A3_Moutai_%E8%B2%B4%E5%B7%9E%E8%8C%85%E5%8F%B0%E9%85%92_Maotai_%E5%A4%A7%E9%BA%AF%E7%99%BD%E9%85%92_Sept_2017_IX1_06.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16023",
+  "ja": "合成清酒",
+  "desc": "Synthetic sake: clear pale yellowish rice wine in a small ceramic cup",
+  "items": [
+   "mext:16023"
+  ]
+ },
+ {
+  "key": "mext-16024",
+  "ja": "白酒",
+  "desc": "Shirozake: thick milky white sweet sake, opaque and creamy, in a small cup for the Hinamatsuri festival",
+  "items": [
+   "mext:16024"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki-page",
+    "file": "File:豊島屋の白酒.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E8%B1%8A%E5%B3%B6%E5%B1%8B%E3%81%AE%E7%99%BD%E9%85%92.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16026",
+  "ja": "みりん 本直し",
+  "desc": "Hon-naoshi mirin: clear pale golden sweet rice liquor in a small glass",
+  "items": [
+   "mext:16026"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16027",
+  "ja": "薬味酒",
+  "desc": "Herbal liqueur: a dark brown medicinal liqueur in a small glass",
+  "items": [
+   "mext:16027"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Tohtohshu-Dry-201211.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tohtohshu-Dry-201211.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16028",
+  "ja": "キュラソー",
+  "desc": "Curacao: a clear bright blue orange liqueur in a small liqueur glass",
+  "items": [
+   "mext:16028"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:2020_Bols_Blue.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2020_Bols_Blue.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "enwiki-page",
+    "file": "File:Blue_Curaçao_Bottle.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Blue_Cura%C3%A7ao_Bottle.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16029",
+  "ja": "スイートワイン",
+  "desc": "Sweet wine: a rich golden-amber dessert wine in a small wine glass",
+  "items": [
+   "mext:16029"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16030",
+  "ja": "ペパーミント",
+  "desc": "Peppermint liqueur: a clear vivid emerald green liqueur in a small liqueur glass",
+  "items": [
+   "mext:16030"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16031",
+  "ja": "ベルモット 甘口タイプ",
+  "desc": "Sweet vermouth: a dark red-brown fortified wine in a small glass",
+  "items": [
+   "mext:16031"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Vermouth_Pio_Cesare_di_Alba.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Vermouth_Pio_Cesare_di_Alba.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16032",
+  "ja": "ベルモット 辛口タイプ",
+  "desc": "Dry vermouth: a pale straw-coloured clear fortified wine in a small glass",
+  "items": [
+   "mext:16032"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Dolin's_Vermouth_(Dry)_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dolin%27s_Vermouth_(Dry)_02.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Dolin's_Vermouth_(Dry)_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dolin%27s_Vermouth_(Dry)_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Vermouth.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Vermouth.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16033",
+  "ja": "玉露（茶葉）",
+  "desc": "a small dish of gyokuro tea leaves: a heap of tiny thin dry tightly rolled dark green tea needles, each as fine as a pine needle fragment, deep blackish-green, glossy",
+  "items": [
+   "mext:16033"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Gyokuro_img_0067.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gyokuro_img_0067.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki-page",
+    "file": "File:The-IMG_0016.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:The-IMG_0016.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16036",
+  "ja": "せん茶（茶葉）",
+  "desc": "a small dish of sencha tea leaves: a heap of tiny thin dry rolled dark green tea needle fragments, short and fine like dried herbs, dark olive green",
+  "items": [
+   "mext:16036"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Sencha_img_0597.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sencha_img_0597.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:00122615-Sencha-tea-Leaves.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:00122615-Sencha-tea-Leaves.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16038",
+  "ja": "かまいり茶 浸出液",
+  "desc": "Kamairi cha: a clear pale yellow-green pan-fired green tea in a small Japanese teacup",
+  "items": [
+   "mext:16038"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16062",
+  "ja": "番茶（茶葉）",
+  "desc": "Bancha tea leaves: larger flat coarse olive-green and brownish loose tea leaves with stems, in a small dish",
+  "items": [
+   "mext:16062"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Bancha_tea_yoshino-nikkan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bancha_tea_yoshino-nikkan.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16063",
+  "ja": "ほうじ茶（茶葉）",
+  "desc": "Hojicha tea leaves: roasted loose tea leaves and stems, reddish brown, in a small dish",
+  "items": [
+   "mext:16063"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Houjicha.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Houjicha.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Karigane-hojicha.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Karigane-hojicha.jpeg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16043",
+  "ja": "紅茶（茶葉）",
+  "desc": "Black tea leaves: dark brown-black finely cut twisted dry tea leaves in a small dish",
+  "items": [
+   "mext:16043"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Assam_black_tea.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Assam_black_tea.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16052",
+  "ja": "果実色飲料",
+  "desc": "a glass of Japanese melon soda: a vivid bright emerald-green fizzy drink full of rising bubbles in a tall clear glass with ice cubes and a straw",
+  "items": [
+   "mext:16052"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Melon_soda.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Melon_soda.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Melon_soda_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Melon_soda_02.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-16061",
+  "ja": "なぎなたこうじゅ 浸出液",
+  "desc": "Naginata koju tea: a clear pale yellow-brown herbal infusion in a small teacup",
+  "items": [
+   "mext:16061"
+  ]
+ },
+ {
+  "key": "mext-17005",
+  "ja": "チリペッパーソース",
+  "desc": "Chili pepper sauce: a thin bright red hot sauce like Tabasco, in a small dish",
+  "items": [
+   "mext:17005"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Tabasco_sauce.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tabasco_sauce.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Tabasco-varieties.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tabasco-varieties.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17139",
+  "ja": "うすくちしょうゆ 低塩",
+  "desc": "Low-salt light soy sauce: a clear light amber-brown thin soy sauce in a small dish, paler than regular soy sauce",
+  "items": [
+   "mext:17139"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17009",
+  "ja": "たまりしょうゆ",
+  "desc": "Tamari soy sauce: a thick very dark nearly black glossy soy sauce in a small dish",
+  "items": [
+   "mext:17009"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17010",
+  "ja": "さいしこみしょうゆ",
+  "desc": "Saishikomi soy sauce: a thick rich very dark reddish-brown double-brewed soy sauce in a small dish",
+  "items": [
+   "mext:17010"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17011",
+  "ja": "しろしょうゆ",
+  "desc": "Shiro shoyu: a very pale clear golden-amber white soy sauce in a small dish, much lighter than regular soy",
+  "items": [
+   "mext:17011"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17088",
+  "ja": "照りしょうゆ",
+  "desc": "Teri shoyu: a thick glossy dark brown sweet soy glaze in a small dish",
+  "items": [
+   "mext:17088"
+  ]
+ },
+ {
+  "key": "mext-17013",
+  "ja": "並塩",
+  "desc": "Coarse table salt: slightly coarse white salt crystals in a small dish",
+  "items": [
+   "mext:17013"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17146",
+  "ja": "減塩タイプ食塩 調味料含む",
+  "desc": "Reduced-salt seasoned salt: fine white salt granules in a small dish",
+  "items": [
+   "mext:17146",
+   "mext:17147"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17014",
+  "ja": "精製塩 家庭用",
+  "desc": "Refined salt: very fine pure white free-flowing salt in a small dish",
+  "items": [
+   "mext:17014",
+   "mext:17089"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Salt_shaker_on_white_background.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Salt_shaker_on_white_background.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17091",
+  "ja": "果実酢 バルサミコ酢",
+  "desc": "Balsamic vinegar: a thick glossy very dark brown-black vinegar in a small dish",
+  "items": [
+   "mext:17091"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:BALSAMIC_VINEGAR_WITH_PROTECTIVE_GEOGRAPHICAL_SIGN.חומץ_בלסמי_עם_סימון_הגנה_גאוגרפי.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:BALSAMIC_VINEGAR_WITH_PROTECTIVE_GEOGRAPHICAL_SIGN.%D7%97%D7%95%D7%9E%D7%A5_%D7%91%D7%9C%D7%A1%D7%9E%D7%99_%D7%A2%D7%9D_%D7%A1%D7%99%D7%9E%D7%95%D7%9F_%D7%94%D7%92%D7%A0%D7%94_%D7%92%D7%90%D7%95%D7%92%D7%A8%D7%A4%D7%99.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Balsamic_Vinegar_-_Product_of_Greece.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Balsamic_Vinegar_-_Product_of_Greece.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Balsamic_vinegar_(drops).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Balsamic_vinegar_(drops).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17017",
+  "ja": "果実酢 ぶどう酢",
+  "desc": "Wine vinegar: a clear pale golden grape vinegar in a small glass",
+  "items": [
+   "mext:17017"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Red_wine_vinegar.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Red_wine_vinegar.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17018",
+  "ja": "果実酢 りんご酢",
+  "desc": "Apple vinegar: a clear pale amber apple cider vinegar in a small glass",
+  "items": [
+   "mext:17018"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:02023_0257_Apple_cider_vinegar.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:02023_0257_Apple_cider_vinegar.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17130",
+  "ja": "あごだし",
+  "desc": "Ago dashi: a clear pale golden flying-fish broth in a small bowl, with a dried flying fish beside it",
+  "items": [
+   "mext:17130"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17019",
+  "ja": "かつおだし 荒節",
+  "desc": "Katsuo dashi: a clear light golden bonito broth in a small bowl, with pink-brown bonito flakes beside it",
+  "items": [
+   "mext:17019",
+   "mext:17131"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17020",
+  "ja": "昆布だし 水出し",
+  "desc": "Kombu dashi: a clear very pale yellow kelp broth in a small bowl, with a piece of dark green dried kombu beside it",
+  "items": [
+   "mext:17020",
+   "mext:17132"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17148",
+  "ja": "かつお・昆布だし 本枯れ節・昆布だし",
+  "desc": "a small bowl of clear pale golden broth; beside it a small heap of thin curly pale pink-brown dried bonito shavings like wood shavings, and a flat rectangular sheet of dried kelp, dark olive-green with a white powdery surface; nothing spiky",
+  "items": [
+   "mext:17148"
+  ]
+ },
+ {
+  "key": "mext-17022",
+  "ja": "しいたけだし",
+  "desc": "Shiitake dashi: a clear light brown mushroom broth in a small bowl, with dried shiitake mushrooms beside it",
+  "items": [
+   "mext:17022"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17023",
+  "ja": "煮干しだし",
+  "desc": "Niboshi dashi: a clear pale golden broth in a small bowl, with small dried silver sardines beside it",
+  "items": [
+   "mext:17023"
+  ]
+ },
+ {
+  "key": "mext-17025",
+  "ja": "中華だし",
+  "desc": "Chinese stock: a clear light golden chicken soup stock with tiny fat droplets in a small bowl",
+  "items": [
+   "mext:17025"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17026",
+  "ja": "洋風だし",
+  "desc": "Western stock: a clear golden-brown consomme broth in a small bowl",
+  "items": [
+   "mext:17026"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17092",
+  "ja": "顆粒おでん用",
+  "desc": "a small dish holding a little heap of dry granulated soup stock: very fine sandy pale yellow-tan granules like coarse sugar or instant broth powder, matte and dry, a few grains spilled beside the dish; no liquid, no lumps or balls",
+  "items": [
+   "mext:17092"
+  ]
+ },
+ {
+  "key": "mext-17140",
+  "ja": "なべつゆ ストレート しょうゆ味",
+  "desc": "Hot pot soup: a light brown clear soy-flavoured broth in a small bowl",
+  "items": [
+   "mext:17140"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17142",
+  "ja": "ラーメンスープ 濃縮 ストレートしょうゆ味",
+  "desc": "a small bowl of clear brown soy ramen soup only: a clear tea-brown liquid with small round golden oil droplets floating on the surface, liquid only",
+  "items": [
+   "mext:17142"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17143",
+  "ja": "ラーメンスープ 濃縮 ストレートみそ味",
+  "desc": "a small bowl of miso ramen soup only: an opaque cloudy light orange-brown liquid like milky tea, small oil droplets on the surface, liquid only",
+  "items": [
+   "mext:17143"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17095",
+  "ja": "エビチリの素",
+  "desc": "Ebi chili sauce base: a thick glossy red-orange sweet chili sauce with flecks of garlic and green onion, in a small dish",
+  "items": [
+   "mext:17095"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17096",
+  "ja": "黄身酢",
+  "desc": "Kimizu: a smooth thick glossy bright yellow egg-yolk vinegar sauce in a small dish",
+  "items": [
+   "mext:17096"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17133",
+  "ja": "魚醤油 いかなごしょうゆ",
+  "desc": "Ikanago fish sauce: a clear dark amber-brown fish sauce in a small dish",
+  "items": [
+   "mext:17133"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:P_l_ikanago.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:P_l_ikanago.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Sauce_de_poisson.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sauce_de_poisson.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17134",
+  "ja": "魚醤油 いしる",
+  "desc": "Ishiru fish sauce: a clear deep amber-brown fish sauce in a small dish",
+  "items": [
+   "mext:17134"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Sauce_de_poisson.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sauce_de_poisson.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17135",
+  "ja": "魚醤油 しょっつる",
+  "desc": "Shottsuru fish sauce: a clear light amber-brown fish sauce in a small dish",
+  "items": [
+   "mext:17135"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Gyosyou2830.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Gyosyou2830.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17097",
+  "ja": "ごま酢",
+  "desc": "Goma-zu: a creamy light tan sesame vinegar dressing with ground sesame flecks, in a small dish",
+  "items": [
+   "mext:17097"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17099",
+  "ja": "三杯酢",
+  "desc": "Sanbaizu: a clear light amber sweet vinegar-soy dressing in a small dish",
+  "items": [
+   "mext:17099"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17100",
+  "ja": "二杯酢",
+  "desc": "Nihaizu: a clear light brown vinegar and soy dressing in a small dish",
+  "items": [
+   "mext:17100"
+  ]
+ },
+ {
+  "key": "mext-17102",
+  "ja": "すし酢 にぎり用",
+  "desc": "Sushi vinegar: a clear colourless seasoned rice vinegar in a small glass",
+  "items": [
+   "mext:17102",
+   "mext:17103"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Sushi_vinegar.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sushi_vinegar.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17104",
+  "ja": "中華風合わせ酢",
+  "desc": "Chinese-style dressing: a clear brown vinegar-soy dressing with sesame oil droplets in a small dish",
+  "items": [
+   "mext:17104"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17111",
+  "ja": "マリネ液",
+  "desc": "Marinade: a clear pale golden oil and vinegar liquid with herb flecks in a small dish",
+  "items": [
+   "mext:17111"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17144",
+  "ja": "焼きそば粉末ソース",
+  "desc": "Yakisoba powder sauce: a fine dark brown seasoning powder in a small dish",
+  "items": [
+   "mext:17144"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17114",
+  "ja": "みたらしのたれ",
+  "desc": "Mitarashi sauce: a thick glossy translucent amber-brown sweet soy glaze in a small dish",
+  "items": [
+   "mext:17114"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17034",
+  "ja": "トマトピューレー",
+  "desc": "Tomato puree: a smooth thick bright red tomato puree in a small dish",
+  "items": [
+   "mext:17034"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Tomato_passata.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tomato_passata.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17035",
+  "ja": "トマトペースト",
+  "desc": "Tomato paste: a very thick dense deep brick-red tomato paste in a small dish",
+  "items": [
+   "mext:17035"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Tomato_paste_on_spoon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tomato_paste_on_spoon.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:Baltimor_tomat_past.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Baltimor_tomat_past.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-cat",
+    "file": "File:Baltimor_tomat.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Baltimor_tomat.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17038",
+  "ja": "チリソース",
+  "desc": "Chili sauce: a thick chunky red tomato chili sauce in a small dish",
+  "items": [
+   "mext:17038"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Sambal_rica.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Sambal_rica.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17145",
+  "ja": "だし入りみそ 減塩",
+  "desc": "Dashi miso: a smooth light brown soybean paste mounded in a small dish",
+  "items": [
+   "mext:17145"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17121",
+  "ja": "辛子酢みそ",
+  "desc": "Karashi sumiso: a smooth thick pale yellow mustard and vinegar miso sauce in a small dish",
+  "items": [
+   "mext:17121"
+  ]
+ },
+ {
+  "key": "mext-17122",
+  "ja": "ごまみそ",
+  "desc": "Goma miso: a thick tan brown miso paste mixed with ground sesame seeds, in a small dish",
+  "items": [
+   "mext:17122"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17123",
+  "ja": "酢みそ",
+  "desc": "Sumiso: a smooth thick pale cream-yellow sweet vinegar miso sauce in a small dish",
+  "items": [
+   "mext:17123"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Japanese_nuta_by_ayustety_tsukiji_tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese_nuta_by_ayustety_tsukiji_tokyo.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:米沢市で、アサツキと酢味噌.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E7%B1%B3%E6%B2%A2%E5%B8%82%E3%81%A7%E3%80%81%E3%82%A2%E3%82%B5%E3%83%84%E3%82%AD%E3%81%A8%E9%85%A2%E5%91%B3%E5%99%8C.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17124",
+  "ja": "練りみそ",
+  "desc": "Neri miso: a glossy thick sweet brown kneaded miso paste in a small dish",
+  "items": [
+   "mext:17124"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17136",
+  "ja": "キムチの素",
+  "desc": "Kimchi base: a thick bright red chili paste with garlic and pepper flakes in a small dish",
+  "items": [
+   "mext:17136"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17126",
+  "ja": "即席すまし汁",
+  "desc": "Instant clear soup: a clear pale golden suimono broth in a lacquered soup bowl with a few bits of fu and green onion",
+  "items": [
+   "mext:17126"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17055",
+  "ja": "オールスパイス 粉",
+  "desc": "Allspice powder: a fine reddish-brown spice powder in a small dish",
+  "items": [
+   "mext:17055"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17056",
+  "ja": "オニオンパウダー",
+  "desc": "Onion powder: a fine pale cream-beige powder in a small dish",
+  "items": [
+   "mext:17056"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Onion_Powder,_Penzeys_Spices,_Arlington_Heights_MA.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Onion_Powder,_Penzeys_Spices,_Arlington_Heights_MA.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17057",
+  "ja": "からし 粉",
+  "desc": "Karashi powder: a fine bright yellow mustard powder in a small dish",
+  "items": [
+   "mext:17057"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17062",
+  "ja": "クローブ 粉",
+  "desc": "Clove powder: a fine dark brown spice powder in a small dish",
+  "items": [
+   "mext:17062"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Groundcloves.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Groundcloves.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17065",
+  "ja": "こしょう 混合 粉",
+  "desc": "a small dish of ground mixed pepper: a fine powder in grey and black specks and white specks, like fine grey sand",
+  "items": [
+   "mext:17065"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17066",
+  "ja": "さんしょう 粉",
+  "desc": "Sansho powder: a fine olive green-brown Japanese pepper powder in a small dish",
+  "items": [
+   "mext:17066"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17067",
+  "ja": "シナモン 粉",
+  "desc": "Cinnamon powder: a fine warm reddish-brown powder in a small dish",
+  "items": [
+   "mext:17067"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ground_cinnamon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ground_cinnamon.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Chocolate_and_cinnamon.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chocolate_and_cinnamon.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Ground_Cinnamon_Powder_and_a_Cinnamon_Stick.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ground_Cinnamon_Powder_and_a_Cinnamon_Stick.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17068",
+  "ja": "しょうが 粉",
+  "desc": "Ginger powder: a fine pale yellow-beige powder in a small dish",
+  "items": [
+   "mext:17068"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ginger_powder_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ginger_powder_2.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Ginger_powder_3.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ginger_powder_3.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17069",
+  "ja": "しょうが おろし",
+  "desc": "a small dish with a small mound of grated ginger: wet stringy fibrous pale cream-beige pulp with watery juice pooling around it",
+  "items": [
+   "mext:17069"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17070",
+  "ja": "セージ 粉",
+  "desc": "Sage powder: a fine greyish-green ground herb in a small dish",
+  "items": [
+   "mext:17070"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17071",
+  "ja": "タイム 粉",
+  "desc": "Thyme powder: a fine dull olive green ground herb in a small dish",
+  "items": [
+   "mext:17071"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17072",
+  "ja": "チリパウダー",
+  "desc": "Chili powder: a fine deep orange-red spice powder in a small dish",
+  "items": [
+   "mext:17072"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "enwiki-page",
+    "file": "File:Aleppopepper.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Aleppopepper.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "enwiki-page",
+    "file": "File:India_-_Kolkata_2_-_24_-_New_Market_spice_shops_(3504585620).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:India_-_Kolkata_2_-_24_-_New_Market_spice_shops_(3504585620).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17074",
+  "ja": "ナツメグ 粉",
+  "desc": "Nutmeg powder: a fine light brown spice powder in a small dish",
+  "items": [
+   "mext:17074"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Nutmeg-spice.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nutmeg-spice.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:NuezMoscada.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:NuezMoscada.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17075",
+  "ja": "にんにく ガーリックパウダー 食塩無添加",
+  "desc": "Garlic powder: a fine pale cream powder in a small dish",
+  "items": [
+   "mext:17075",
+   "mext:17128"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17076",
+  "ja": "にんにく おろし",
+  "desc": "a small dish with a small mound of grated garlic: a smooth wet creamy off-white paste like thick mayonnaise",
+  "items": [
+   "mext:17076"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17077",
+  "ja": "バジル 粉",
+  "desc": "Dried basil: crumbled dark green dried herb flakes in a small dish",
+  "items": [
+   "mext:17077"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17078",
+  "ja": "パセリ 乾",
+  "desc": "Dried parsley: tiny bright green dried flakes in a small dish",
+  "items": [
+   "mext:17078"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17079",
+  "ja": "パプリカ 粉",
+  "desc": "Paprika powder: a fine vivid brick-red powder in a small dish",
+  "items": [
+   "mext:17079"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17080",
+  "ja": "わさび 粉 からし粉入り",
+  "desc": "Wasabi powder: a fine pale green-yellow powder in a small dish",
+  "items": [
+   "mext:17080"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17082",
+  "ja": "パン酵母 圧搾",
+  "desc": "Fresh compressed yeast: a soft moist beige crumbly block of baker's yeast, broken edge showing, on a small plate",
+  "items": [
+   "mext:17082"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Compressed_fresh_yeast_-_1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Compressed_fresh_yeast_-_1.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-17083",
+  "ja": "パン酵母 乾燥",
+  "desc": "Dry yeast: tiny tan-beige dry granules in a small dish",
+  "items": [
+   "mext:17083"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Dry_yeast_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dry_yeast_2.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Yeast_and_nutrients.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Yeast_and_nutrients.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-18054",
+  "ja": "鶏のから揚げ",
+  "desc": "Karaage: Japanese fried chicken, chunky irregular nuggets with a craggy deep golden-brown crisp coating, with a lemon wedge, on a plate",
+  "items": [
+   "mext:18054",
+   "kurume:067"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Chicken_karaage_006.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_karaage_006.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-cat",
+    "file": "File:202407171815_IMG_7125.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:202407171815_IMG_7125.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-18008",
+  "ja": "いかフライ 冷凍（揚げる前）",
+  "desc": "Frozen squid fry: raw breaded squid rings covered in pale uncooked white panko crumbs, frosty, on a plate, not yet fried",
+  "items": [
+   "mext:18008"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-18006",
+  "ja": "クリームコロッケ 冷凍（揚げる前）",
+  "desc": "Frozen cream croquettes: raw oval cylinders covered in pale uncooked white panko crumbs, frosty, on a plate, not yet fried",
+  "items": [
+   "mext:18006"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-18010",
+  "ja": "白身フライ 冷凍（揚げる前）",
+  "desc": "frozen white fish fry on a plate: flat rectangular fillets with no head or tail, covered in coarse pale white raw breadcrumbs, dusted with white frost",
+  "items": [
+   "mext:18010"
+  ],
+  "refs": [],
+  "vet": "vetted in the Claude check"
+ },
+ {
+  "key": "mext-18016",
+  "ja": "メンチカツ 冷凍（揚げる前）",
+  "desc": "Frozen menchi katsu: raw thick round minced meat patties covered in pale uncooked white panko crumbs, frosty, on a plate, not yet fried",
+  "items": [
+   "mext:18016"
+  ],
+  "refs": [],
+  "vet": "all fried/cooked; name says frozen before frying"
+ },
+ {
+  "key": "takatsuki-r01",
+  "ja": "カレーピラフ",
+  "desc": "Curry pilaf: yellow curry-coloured rice with diced carrot, onion, green peas and bits of meat, on a plate",
+  "items": [
+   "takatsuki:r01"
+  ],
+  "refs": [],
+  "vet": "c3 package only, c2 bento unclear, others not pilaf"
+ },
+ {
+  "key": "takatsuki-r02",
+  "ja": "きのこごはん",
+  "desc": "Kinoko gohan: light brown soy-seasoned mixed rice with shimeji, shiitake and enoki mushrooms and carrot, in a rice bowl",
+  "items": [
+   "takatsuki:r02",
+   "toyonaka:278117"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Mushroom_rice_(5047537954).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mushroom_rice_(5047537954).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Mushrooom_rice_(5148664340).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mushrooom_rice_(5148664340).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Maitake_rice_(4348648458).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Maitake_rice_(4348648458).jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Maitake_mushroom_rice_(8039200846).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Maitake_mushroom_rice_(8039200846).jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Shiitake_mushroom_rice_(29896276690).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shiitake_mushroom_rice_(29896276690).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 unclear"
+ },
+ {
+  "key": "takatsuki-r03",
+  "ja": "クファジューシー",
+  "desc": "Kufa juushii: Okinawan seasoned rice, light brown, with pork, carrot, hijiki and shiitake bits, firm grains, in a rice bowl",
+  "items": [
+   "takatsuki:r03"
+  ],
+  "refs": [],
+  "vet": "c0 is porridge-style juushii, c1/c2 set meals"
+ },
+ {
+  "key": "takatsuki-r04",
+  "ja": "さつまいもごはん",
+  "desc": "Satsumaimo gohan: white rice mixed with chunks of sweet potato with purple skin and yellow flesh, black sesame on top, in a rice bowl",
+  "items": [
+   "takatsuki:r04"
+  ]
+ },
+ {
+  "key": "takatsuki-r05",
+  "ja": "たけのこごはん",
+  "desc": "Takenoko gohan: light brown seasoned rice with thin pale bamboo shoot slices, carrot and fried tofu, in a rice bowl",
+  "items": [
+   "takatsuki:r05",
+   "kumagaya:00122"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Takenoko_gohan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Takenoko_gohan.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Bamboo_shoot_rice_(2443018926).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bamboo_shoot_rice_(2443018926).jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Bamboo_shoot_rice_(3493325111).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bamboo_shoot_rice_(3493325111).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 bento, c4 unclear"
+ },
+ {
+  "key": "takatsuki-r06",
+  "ja": "中華おこわ",
+  "desc": "Chinese okowa: glossy brown sticky glutinous rice with pork, shiitake, bamboo shoot and carrot, in a rice bowl",
+  "items": [
+   "takatsuki:r06"
+  ],
+  "refs": [],
+  "vet": "bookshelf"
+ },
+ {
+  "key": "takatsuki-r07",
+  "ja": "鶏めし",
+  "desc": "Tori meshi: light brown seasoned rice mixed with small pieces of chicken, burdock and carrot, in a rice bowl",
+  "items": [
+   "takatsuki:r07"
+  ],
+  "refs": [],
+  "vet": "buildings, packaging, bentos unclear"
+ },
+ {
+  "key": "takatsuki-r08",
+  "ja": "ひじきごはん",
+  "desc": "Hijiki gohan: white rice mixed with black hijiki seaweed strands, carrot and fried tofu bits, in a rice bowl",
+  "items": [
+   "takatsuki:r08"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Hijiki_rice_with_grilled_mackerel_lunch_box_of_Origin_Bento.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hijiki_rice_with_grilled_mackerel_lunch_box_of_Origin_Bento.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 hijiki rice beside fish in bento; c1 unclear"
+ },
+ {
+  "key": "takatsuki-r09",
+  "ja": "豚キムチごはん",
+  "desc": "a bowl of pork kimchi fried rice: every grain of rice stir-fried and tinted reddish orange, mixed with chopped red kimchi and pieces of pork, green onion on top",
+  "items": [
+   "takatsuki:r09"
+  ],
+  "refs": [],
+  "vet": "stews/other dishes"
+ },
+ {
+  "key": "takatsuki-r10",
+  "ja": "豆ごはん",
+  "desc": "Mame gohan: white rice dotted with bright green peas, in a rice bowl",
+  "items": [
+   "takatsuki:r10"
+  ],
+  "refs": [],
+  "vet": "plant; c1 mixed veg rice not bean rice"
+ },
+ {
+  "key": "takatsuki-r11",
+  "ja": "鮭とかぶのシチュー",
+  "desc": "Salmon and turnip stew: a creamy white stew with pink salmon pieces, white turnip chunks, carrot and green turnip leaves, in a bowl",
+  "items": [
+   "takatsuki:r11"
+  ],
+  "refs": [],
+  "vet": "illustration"
+ },
+ {
+  "key": "takatsuki-r12",
+  "ja": "さつまいものポタージュ",
+  "desc": "Sweet potato potage: a smooth thick pale yellow cream soup in a soup bowl with a swirl of cream",
+  "items": [
+   "takatsuki:r12"
+  ]
+ },
+ {
+  "key": "takatsuki-r13",
+  "ja": "四川風スープ",
+  "desc": "Sichuan-style soup: a slightly spicy reddish clear soup with tofu, egg ribbons, wood ear mushroom and vegetables, in a bowl",
+  "items": [
+   "takatsuki:r13"
+  ],
+  "refs": [],
+  "vet": "c0 unclear soup, c1 noodle soup"
+ },
+ {
+  "key": "takatsuki-r14",
+  "ja": "とうがんスープ",
+  "desc": "Togan soup: a clear light soup with translucent pale green winter melon chunks, chicken and egg, in a bowl",
+  "items": [
+   "takatsuki:r14"
+  ]
+ },
+ {
+  "key": "takatsuki-r15",
+  "ja": "ハッシュドビーフ",
+  "desc": "Hashed beef: thin beef slices and onion in a glossy dark brown demi-glace sauce, in a bowl",
+  "items": [
+   "takatsuki:r15"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Hashed_Beef_&_Rice,_Renga-Tei,_Ginza_(6639260429).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hashed_Beef_%26_Rice,_Renga-Tei,_Ginza_(6639260429).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Hashed_Beef.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Hashed_Beef.JPG",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Hashed_beef_20201119-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hashed_beef_20201119-01.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Hashed_beef_20201119-03.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hashed_beef_20201119-03.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-search",
+    "file": "File:Hashed_beef_20201119-02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hashed_beef_20201119-02.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2/c3 other dishes"
+ },
+ {
+  "key": "takatsuki-r16",
+  "ja": "レタススープ",
+  "desc": "Lettuce soup: a clear light golden consomme with wilted green lettuce leaves and egg ribbons, in a bowl",
+  "items": [
+   "takatsuki:r16",
+   "toyonaka:117836"
+  ],
+  "refs": [],
+  "vet": "raw lettuce, green potages, unclear soups"
+ },
+ {
+  "key": "takatsuki-r17",
+  "ja": "若竹汁",
+  "desc": "Wakatake jiru: a clear soup with pale bamboo shoot pieces and soft green wakame seaweed, in a lacquered soup bowl",
+  "items": [
+   "takatsuki:r17",
+   "kurume:197",
+   "toyonaka:120166"
+  ]
+ },
+ {
+  "key": "takatsuki-r18",
+  "ja": "アドボ",
+  "desc": "Adobo: Filipino chicken braised in soy and vinegar, glossy dark brown pieces with garlic and bay leaf, on a plate",
+  "items": [
+   "takatsuki:r18"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Chicken_adobo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_adobo.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Chipotlesenadobo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chipotlesenadobo.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c5 uncertain, others other dishes"
+ },
+ {
+  "key": "takatsuki-r19",
+  "ja": "いろいろ豆と根菜のトマト煮込み",
+  "desc": "Bean and root vegetable tomato stew: mixed beans, diced carrot, burdock and lotus root in red tomato sauce, in a bowl",
+  "items": [
+   "takatsuki:r19"
+  ]
+ },
+ {
+  "key": "takatsuki-r20",
+  "ja": "牛肉とマカロニのトマト煮",
+  "desc": "Beef and macaroni tomato stew: elbow macaroni with beef, onion and carrot in red tomato sauce, in a bowl",
+  "items": [
+   "takatsuki:r20"
+  ]
+ },
+ {
+  "key": "takatsuki-r21",
+  "ja": "凍り豆腐の甘酢あん",
+  "desc": "Koya tofu in sweet sour sauce: fried cubes of spongy freeze-dried tofu coated in a glossy orange sweet and sour sauce with vegetables, on a plate",
+  "items": [
+   "takatsuki:r21"
+  ]
+ },
+ {
+  "key": "takatsuki-r22",
+  "ja": "さばのソース煮",
+  "desc": "Saba sauce-ni: mackerel pieces simmered in dark brown Worcester-style sauce, glossy, on a plate",
+  "items": [
+   "takatsuki:r22"
+  ]
+ },
+ {
+  "key": "takatsuki-r23",
+  "ja": "大根のそぼろ煮",
+  "desc": "Daikon soboro-ni: soft translucent beige simmered daikon chunks with minced meat in a thickened clear sauce, in a bowl",
+  "items": [
+   "takatsuki:r23"
+  ]
+ },
+ {
+  "key": "takatsuki-r24",
+  "ja": "豚肉と大豆の中華煮",
+  "desc": "Pork and soybean Chinese stew: pork pieces, soybeans, carrot and bamboo shoot in a glossy brown sauce, in a bowl",
+  "items": [
+   "takatsuki:r24"
+  ]
+ },
+ {
+  "key": "takatsuki-r26",
+  "ja": "かわりきんぴら",
+  "desc": "Kawari kinpira: a variant kinpira of thin strips of burdock, carrot and other vegetables stir-fried in soy with sesame, in a small bowl",
+  "items": [
+   "takatsuki:r26"
+  ]
+ },
+ {
+  "key": "takatsuki-r27",
+  "ja": "切干し大根のごま酢いため",
+  "desc": "Kiriboshi daikon with sesame vinegar: stir-fried tangled strands of dried shredded daikon with carrot and sesame, pale tan, in a small bowl",
+  "items": [
+   "takatsuki:r27"
+  ]
+ },
+ {
+  "key": "takatsuki-r28",
+  "ja": "くきわかめのピリカラ",
+  "desc": "Spicy kuki wakame: dark green crunchy seaweed stem strips stir-fried with chili and sesame, glossy, in a small bowl",
+  "items": [
+   "takatsuki:r28"
+  ]
+ },
+ {
+  "key": "takatsuki-r30",
+  "ja": "家郷豆腐",
+  "desc": "Jiaxiang tofu: fried tofu slices simmered with pork, vegetables and wood ear mushroom in a brown sauce, on a plate",
+  "items": [
+   "takatsuki:r30"
+  ]
+ },
+ {
+  "key": "takatsuki-r31",
+  "ja": "チャプチェ",
+  "desc": "a plate of japchae: glossy clear see-through grey-brown glass noodles, thin and slippery, stir-fried with strips of beef, spinach, carrot, onion and mushroom, sesame seeds on top",
+  "items": [
+   "takatsuki:r31",
+   "toyonaka:117763"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Korean.food-Chapchae-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean.food-Chapchae-01.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Polish_Korean_Cuisine_and_Culture_Exchanges_Gradmother’s_Recipes_05.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Polish_Korean_Cuisine_and_Culture_Exchanges_Gradmother%E2%80%99s_Recipes_05.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Korean_cuisine-Japchae-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_cuisine-Japchae-01.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "jawiki-page",
+    "file": "File:Korean_mixed_vegetarian_noodle.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_mixed_vegetarian_noodle.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c5/c7 julienne stir-fry without clear glass noodles"
+ },
+ {
+  "key": "takatsuki-r32",
+  "ja": "青椒肉絲",
+  "desc": "Qingjiao rousi: thin strips of green bell pepper, bamboo shoot and pork stir-fried in glossy brown sauce, on a plate",
+  "items": [
+   "takatsuki:r32"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Pepper_steak.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pepper_steak.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-cat",
+    "file": "File:20260426_Schweinefleisch_und_Paprika_Restaurant_Kyoto_Seikaen_anagoria.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:20260426_Schweinefleisch_und_Paprika_Restaurant_Kyoto_Seikaen_anagoria.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-cat",
+    "file": "File:Chin-jao_Rosu,_in_Chinese_restaurant_in_Roppongi.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chin-jao_Rosu,_in_Chinese_restaurant_in_Roppongi.jpeg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-cat",
+    "file": "File:Chinjao_Rosu_(青椒肉絲)_(27557347630).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chinjao_Rosu_(%E9%9D%92%E6%A4%92%E8%82%89%E7%B5%B2)_(27557347630).jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-cat",
+    "file": "File:Chinjao_Rosu_(青椒肉絲)_(6805698268).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chinjao_Rosu_(%E9%9D%92%E6%A4%92%E8%82%89%E7%B5%B2)_(6805698268).jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:Green_pepper_steak_(青椒肉絲)_(26880875325).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Green_pepper_steak_(%E9%9D%92%E6%A4%92%E8%82%89%E7%B5%B2)_(26880875325).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c5/c6 rice dishes"
+ },
+ {
+  "key": "takatsuki-r33",
+  "ja": "回鍋肉",
+  "desc": "Hoikoro: twice-cooked pork slices stir-fried with large cabbage pieces and green pepper in a reddish brown miso sauce, on a plate",
+  "items": [
+   "takatsuki:r33"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "jawiki-page",
+    "file": "File:Twice_cooked_pork_of_Gyoza-no-Manshu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork_of_Gyoza-no-Manshu.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki",
+    "file": "File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_003.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "enwiki-page",
+    "file": "File:Twice_cooked_pork_@_Le_Boky_@_Geneva_(43540070114).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork_@_Le_Boky_@_Geneva_(43540070114).jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "enwiki-page",
+    "file": "File:Twice-cooked_Pork_回锅肉_(1648213963).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Twice-cooked_Pork_%E5%9B%9E%E9%94%85%E8%82%89_(1648213963).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 unclear, c5 set meal, c7 dumplings"
+ },
+ {
+  "key": "takatsuki-r36",
+  "ja": "キムチうどん",
+  "desc": "Kimchi udon: thick white udon noodles in a red spicy kimchi broth with pork and green onion, in a bowl",
+  "items": [
+   "takatsuki:r36"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Udon_noodles_with_chicken,_mushrooms,_kimchi,_and_scallions_in_a_seafood_broth_and_roasted_beetsカツオ昆布出汁の鶏肉キムチキノコうどん、ローストビーツ.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Udon_noodles_with_chicken,_mushrooms,_kimchi,_and_scallions_in_a_seafood_broth_and_roasted_beets%E3%82%AB%E3%83%84%E3%82%AA%E6%98%86%E5%B8%83%E5%87%BA%E6%B1%81%E3%81%AE%E9%B6%8F%E8%82%89%E3%82%AD%E3%83%A0%E3%83%81%E3%82%AD%E3%83%8E%E3%82%B3%E3%81%86%E3%81%A9%E3%82%93%E3%80%81%E3%83%AD%E3%83%BC%E3%82%B9%E3%83%88%E3%83%93%E3%83%BC%E3%83%84.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 yaki udon, others unclear"
+ },
+ {
+  "key": "takatsuki-r37",
+  "ja": "ソーススパゲッティ",
+  "desc": "Sauce spaghetti: spaghetti stir-fried with dark brown Worcester sauce, cabbage, carrot and pork, like yakisoba, on a plate",
+  "items": [
+   "takatsuki:r37"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:サイゼリヤ_ミートソーススパゲッティ.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%82%B5%E3%82%A4%E3%82%BC%E3%83%AA%E3%83%A4_%E3%83%9F%E3%83%BC%E3%83%88%E3%82%BD%E3%83%BC%E3%82%B9%E3%82%B9%E3%83%91%E3%82%B2%E3%83%83%E3%83%86%E3%82%A3.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:ミートソーススパ.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%83%9F%E3%83%BC%E3%83%88%E3%82%BD%E3%83%BC%E3%82%B9%E3%82%B9%E3%83%91.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c3 tomato pasta, c2 dry pasta"
+ },
+ {
+  "key": "takatsuki-r38",
+  "ja": "ベトナム風汁めん",
+  "desc": "Vietnamese noodle soup: flat white rice noodles in a clear broth with chicken, bean sprouts and fresh herbs, in a bowl",
+  "items": [
+   "takatsuki:r38"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Vietnamese_noodle_soup_with_3_Mushrooms_-_Pho,_Brighton_2026-08-14.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Vietnamese_noodle_soup_with_3_Mushrooms_-_Pho,_Brighton_2026-08-14.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Pho_Vietnamese_noodle_soup_in_Ho_Chi_Minh_City,_Vietnam.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pho_Vietnamese_noodle_soup_in_Ho_Chi_Minh_City,_Vietnam.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Tofu_noodle_soup_(Phở_chay)_-_Pho_Hanoi_Authentic_2024-12-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tofu_noodle_soup_(Ph%E1%BB%9F_chay)_-_Pho_Hanoi_Authentic_2024-12-01.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Beef_noodle_soup_(Phở_bò)_-_Pho_Hanoi_Authentic_2024-12-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Beef_noodle_soup_(Ph%E1%BB%9F_b%C3%B2)_-_Pho_Hanoi_Authentic_2024-12-01.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Pho,_popular_Vietnamese_noodle_soup.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pho,_popular_Vietnamese_noodle_soup.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 curry-like"
+ },
+ {
+  "key": "takatsuki-r39",
+  "ja": "和風カレーうどん",
+  "desc": "Japanese curry udon: thick white udon noodles in a thick yellow-brown curry broth with green onion and pork, in a bowl",
+  "items": [
+   "takatsuki:r39"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Udon_noodle_in_curry_soup_(4316164692).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Udon_noodle_in_curry_soup_(4316164692).jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-search",
+    "file": "File:Curry_Udon_(1795336164).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Curry_Udon_(1795336164).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 cream style, others unclear"
+ },
+ {
+  "key": "takatsuki-r40",
+  "ja": "かきあげ",
+  "desc": "Kakiage: a round crispy fritter of shredded onion, carrot and vegetables in light golden tempura batter, on a plate",
+  "items": [
+   "takatsuki:r40"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Kakiage_tendon_by_chidorian.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kakiage_tendon_by_chidorian.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Kakiage_(mixed_vegetable_and_seafood_tempura)_(22925391864).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kakiage_(mixed_vegetable_and_seafood_tempura)_(22925391864).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4/c5 shrimp tempura, c6/c7 shop"
+ },
+ {
+  "key": "takatsuki-r41",
+  "ja": "かつおのチリソース",
+  "desc": "Katsuo with chili sauce: fried bonito chunks coated in a glossy red-orange chili sauce, on a plate",
+  "items": [
+   "takatsuki:r41"
+  ]
+ },
+ {
+  "key": "takatsuki-r42",
+  "ja": "鯨肉のオーロラソース",
+  "desc": "Whale with aurora sauce: fried dark red whale meat pieces in a pink mayonnaise-ketchup sauce, on a plate",
+  "items": [
+   "takatsuki:r42"
+  ]
+ },
+ {
+  "key": "takatsuki-r43",
+  "ja": "コーンとアスパラガスのかきあげ",
+  "desc": "a corn and asparagus kakiage on a plate: one round thick puffy deep-fried tempura fritter about palm-sized, a craggy clump of yellow corn kernels and short green asparagus pieces bound together in crisp golden-brown batter with lacy crunchy edges; not loose vegetables, not long spears",
+  "items": [
+   "takatsuki:r43"
+  ]
+ },
+ {
+  "key": "takatsuki-r45",
+  "ja": "魚のカレー風味焼き",
+  "desc": "Curry-flavoured grilled fish: a fish fillet with a yellow curry powder crust, lightly browned, on a plate",
+  "items": [
+   "takatsuki:r45"
+  ]
+ },
+ {
+  "key": "takatsuki-r46",
+  "ja": "さわらのゆず風味焼き",
+  "desc": "Sawara yuzu grilled: a grilled Spanish mackerel fillet with a glossy golden glaze and yuzu zest flecks, on a plate",
+  "items": [
+   "takatsuki:r46"
+  ]
+ },
+ {
+  "key": "takatsuki-r48",
+  "ja": "ぶどう寒天",
+  "desc": "Grape kanten: firm translucent purple grape agar jelly cubes, in a small glass bowl",
+  "items": [
+   "takatsuki:r48"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Cup_jelly_80C(grape).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cup_jelly_80C(grape).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 portrait, c2 building"
+ },
+ {
+  "key": "takatsuki-r51",
+  "ja": "切干し大根の甘酢",
+  "desc": "Kiriboshi daikon amazu: dried shredded daikon strands with carrot and cucumber strips in a sweet vinegar dressing, in a small bowl",
+  "items": [
+   "takatsuki:r51"
+  ]
+ },
+ {
+  "key": "takatsuki-r52",
+  "ja": "豆腐と春菊のいためもの",
+  "desc": "Tofu and shungiku stir-fry: white tofu pieces stir-fried with dark green chrysanthemum greens and pork, on a plate",
+  "items": [
+   "takatsuki:r52"
+  ]
+ },
+ {
+  "key": "takatsuki-r53",
+  "ja": "バジルパスタ",
+  "desc": "Basil pasta: spaghetti coated in bright green basil pesto, on a plate",
+  "items": [
+   "takatsuki:r53"
+  ],
+  "refs": [
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Basil_pesto_pasta.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Basil_pesto_pasta.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0-c3 shrimp/tomato pasta not clearly basil"
+ },
+ {
+  "key": "takatsuki-r55",
+  "ja": "わかさぎのバーベキューソース",
+  "desc": "Wakasagi BBQ sauce: small whole fried smelt fish coated in a glossy dark brown barbecue sauce, on a plate",
+  "items": [
+   "takatsuki:r55"
+  ]
+ },
+ {
+  "key": "takatsuki-r56",
+  "ja": "さんまのかば焼き",
+  "desc": "Sanma kabayaki: butterflied saury fillets glazed in a glossy dark brown sweet soy sauce, on a plate",
+  "items": [
+   "takatsuki:r56",
+   "kumagaya:00275"
+  ]
+ },
+ {
+  "key": "takatsuki-r57",
+  "ja": "ポテトのピザソース焼き",
+  "desc": "Potato pizza bake: sliced potatoes topped with red pizza sauce and melted golden cheese, baked, in a small oven dish",
+  "items": [
+   "takatsuki:r57"
+  ],
+  "refs": [],
+  "vet": "signs, people; c0 unclear"
+ },
+ {
+  "key": "kurume-001",
+  "ja": "ごはん",
+  "desc": "Gohan: plain steamed white rice, glossy short grains mounded in a rice bowl",
+  "items": [
+   "kurume:001"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Meshi_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Meshi_001.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Meshi_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Meshi_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki-page",
+    "file": "File:Bap_(cooked_rice)_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bap_(cooked_rice)_2.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "enwiki-page",
+    "file": "File:Lao_sticky_rice.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lao_sticky_rice.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 thali, c6 black rice, c7 dish"
+ },
+ {
+  "key": "kurume-002",
+  "ja": "麦ごはん",
+  "desc": "Mugi gohan: white rice mixed with pale barley grains showing a dark line down each, in a rice bowl",
+  "items": [
+   "kurume:002",
+   "kumagaya:00117"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Mugimeshi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mugimeshi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 white rice, others other"
+ },
+ {
+  "key": "kurume-003",
+  "ja": "きのこたっぷり混ぜご飯",
+  "desc": "Mushroom mixed rice: rice mixed with plenty of shimeji, shiitake and maitake mushrooms in soy seasoning, light brown, in a rice bowl",
+  "items": [
+   "kurume:003"
+  ],
+  "refs": [],
+  "vet": "stir-fries/other dishes, no mixed rice"
+ },
+ {
+  "key": "kurume-004",
+  "ja": "五目炊き込みご飯",
+  "desc": "Gomoku takikomi gohan: light brown seasoned rice with chicken, carrot, burdock, shiitake and fried tofu bits, in a rice bowl",
+  "items": [
+   "kurume:004"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Takikomi_gohan_(7775849146).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Takikomi_gohan_(7775849146).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1-c5 cooking stir-fry"
+ },
+ {
+  "key": "kurume-007",
+  "ja": "巻き寿司",
+  "desc": "Maki sushi: thick sushi rolls in dark nori sliced to show white rice around colourful fillings of egg, cucumber, kanpyo and pink denbu, on a plate",
+  "items": [
+   "kurume:007"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Makizushi2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Makizushi2.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:8hosomak8.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:8hosomak8.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2-c7 western uramaki rolls"
+ },
+ {
+  "key": "kurume-016",
+  "ja": "炒飯",
+  "desc": "Chahan: fried rice with scrambled egg, green onion, diced pork, loose golden grains, on a plate",
+  "items": [
+   "kurume:016"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "jawiki",
+    "file": "File:Ramen_and_Chahan_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ramen_and_Chahan_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Arroz_chau_chau.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Arroz_chau_chau.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "jawiki-page",
+    "file": "File:Fried_rice_Japan.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fried_rice_Japan.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "jawiki-page",
+    "file": "File:Yeung_Chow_Fried_Rice_in_Hong_Kong_Fast_Food_Shop.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Yeung_Chow_Fried_Rice_in_Hong_Kong_Fast_Food_Shop.JPG",
+    "ok": true
+   }
+  ],
+  "vet": "c5 ramen set, c7 package"
+ },
+ {
+  "key": "kurume-017",
+  "ja": "きな粉もち",
+  "desc": "kinako mochi on a small plate: soft rice cakes completely buried in a thick layer of fine sandy golden-tan powder, no white showing, extra tan powder heaped around them",
+  "items": [
+   "kurume:017"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Kinako_mochi.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Kinako_mochi.JPG",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Senjuan_Yoshimune_warabimochi.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Senjuan_Yoshimune_warabimochi.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c4 warabimochi-like, c3 ohagi"
+ },
+ {
+  "key": "kurume-018",
+  "ja": "磯辺焼き",
+  "desc": "a small plate with two grilled mochi rice cakes: smooth rectangular blocks of soft pounded rice cake, puffed and slightly stretchy, no rice grains visible, glazed shiny amber with soy sauce, each wrapped in a band of dark green nori; not an onigiri",
+  "items": [
+   "kurume:018"
+  ]
+ },
+ {
+  "key": "kurume-019",
+  "ja": "卵野菜サンドイッチ",
+  "desc": "Egg and vegetable sandwich: white bread sandwich triangles with egg salad, lettuce and tomato, on a plate",
+  "items": [
+   "kurume:019"
+  ],
+  "refs": [],
+  "vet": "no clear egg-veg sandwich"
+ },
+ {
+  "key": "kurume-020",
+  "ja": "卵サンドイッチ",
+  "desc": "Egg sandwich: soft white crustless bread triangles filled with pale yellow mashed egg salad, on a plate",
+  "items": [
+   "kurume:020"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Egg_Sandwich.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Egg_Sandwich.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "others burgers/open toasts"
+ },
+ {
+  "key": "kurume-021",
+  "ja": "チーズ野菜サンドイッチ",
+  "desc": "Cheese and vegetable sandwich: white bread sandwich triangles with cheese slices, lettuce and cucumber, on a plate",
+  "items": [
+   "kurume:021"
+  ],
+  "refs": [],
+  "vet": "subs/hot dogs, cheese unclear"
+ },
+ {
+  "key": "kurume-022",
+  "ja": "ツナサンドイッチ",
+  "desc": "Tuna sandwich: white bread sandwich triangles with tuna mayonnaise and lettuce, on a plate",
+  "items": [
+   "kurume:022"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Tuna_olive_and_avocado_sandwich.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tuna_olive_and_avocado_sandwich.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "enwiki",
+    "file": "File:Tuna_fish_sandwiches_for_the_National_School_Lunch_Program.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tuna_fish_sandwiches_for_the_National_School_Lunch_Program.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "others different fillings/unclear"
+ },
+ {
+  "key": "kurume-023",
+  "ja": "トースト",
+  "desc": "Toast: a thick slice of Japanese white bread toasted golden-brown with a pat of butter, on a plate",
+  "items": [
+   "kurume:023"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Toast-2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Toast-2.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Toast-3.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Toast-3.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2/c6 pizza toast, c7 toaster"
+ },
+ {
+  "key": "kurume-025",
+  "ja": "いちごジャムトースト",
+  "desc": "Strawberry jam toast: a thick slice of toasted white bread spread with glossy red strawberry jam, on a plate",
+  "items": [
+   "kurume:025"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:A_modest_breakfast_at_a_London_hotel._Toast_with_strawberry_jam.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:A_modest_breakfast_at_a_London_hotel._Toast_with_strawberry_jam.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "others not jam toast"
+ },
+ {
+  "key": "kurume-037",
+  "ja": "やまかけうどん",
+  "desc": "a bowl of thick white udon noodles in clear brown broth topped with a large dollop of grated yam: a thick sticky foamy white goo, creamy and gloopy like whipped egg white, spreading over the noodles, with thin nori strips; no tofu cubes",
+  "items": [
+   "kurume:037"
+  ]
+ },
+ {
+  "key": "kurume-039",
+  "ja": "えび天うどん",
+  "desc": "Ebi ten udon: thick white udon noodles in clear brown broth topped with a large golden fried shrimp tempura and green onion, in a bowl",
+  "items": [
+   "kurume:039"
+  ],
+  "refs": [],
+  "vet": "c0 unclear udon, c1 fried shrimp only"
+ },
+ {
+  "key": "kurume-040",
+  "ja": "ごぼう天うどん",
+  "desc": "Gobo ten udon: thick white udon in clear broth topped with crispy golden fried burdock root strip tempura, in a bowl",
+  "items": [
+   "kurume:040"
+  ],
+  "refs": [],
+  "vet": "plain udon/other noodles, no gobo tempura"
+ },
+ {
+  "key": "kurume-043",
+  "ja": "わかめそば",
+  "desc": "a bowl of wakame soba: thin grey-brown buckwheat noodles in dark brown broth, half the surface covered by a big heap of glossy dark green wakame seaweed pieces, with green onion",
+  "items": [
+   "kurume:043"
+  ],
+  "refs": [
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Photo-with-Xiaomi15Ultra_079.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Photo-with-Xiaomi15Ultra_079.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Photo-with-Xiaomi15Ultra_082.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Photo-with-Xiaomi15Ultra_082.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0/c1/c4/c5 tempura-topped"
+ },
+ {
+  "key": "kurume-045",
+  "ja": "えび天そば",
+  "desc": "Ebi ten soba: thin grey-brown buckwheat noodles in dark broth topped with a large golden shrimp tempura, in a bowl",
+  "items": [
+   "kurume:045"
+  ]
+ },
+ {
+  "key": "kurume-048",
+  "ja": "ミートソーススパゲティ",
+  "desc": "Meat sauce spaghetti: spaghetti topped with red-brown minced meat bolognese sauce and parmesan, on a plate",
+  "items": [
+   "kurume:048"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_with_Meat_Sauce_in_Plastic_Container.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_with_Meat_Sauce_in_Plastic_Container.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_with_skipjack_tuna_sauce.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_with_skipjack_tuna_sauce.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_served_with_meat_sauce.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_served_with_meat_sauce.jpg",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_in_meat_sauce-_Guido_^_Angelina_restaurant_-_panoramio.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_in_meat_sauce-_Guido_%5E_Angelina_restaurant_-_panoramio.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2/c6 other pasta, c3 bag"
+ },
+ {
+  "key": "kurume-049",
+  "ja": "カルボナーラスパゲティ",
+  "desc": "Carbonara: spaghetti in a creamy pale yellow egg and cheese sauce with bacon bits and black pepper, on a plate",
+  "items": [
+   "kurume:049"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_Carbonara_with_pan_roasted_broccolini_スパゲティカルボナーラとブロッコリーニのロースト.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_Carbonara_with_pan_roasted_broccolini_%E3%82%B9%E3%83%91%E3%82%B2%E3%83%86%E3%82%A3%E3%82%AB%E3%83%AB%E3%83%9C%E3%83%8A%E3%83%BC%E3%83%A9%E3%81%A8%E3%83%96%E3%83%AD%E3%83%83%E3%82%B3%E3%83%AA%E3%83%BC%E3%83%8B%E3%81%AE%E3%83%AD%E3%83%BC%E3%82%B9%E3%83%88.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Lidia_Bastianich's_Easter_Spaghetti_Carbonara_with_broccoli_and_tomatoes_リディアおばさんのイースター風スパゲティカルボナーラ、ブロッコリーとトマト添え.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lidia_Bastianich%27s_Easter_Spaghetti_Carbonara_with_broccoli_and_tomatoes_%E3%83%AA%E3%83%87%E3%82%A3%E3%82%A2%E3%81%8A%E3%81%B0%E3%81%95%E3%82%93%E3%81%AE%E3%82%A4%E3%83%BC%E3%82%B9%E3%82%BF%E3%83%BC%E9%A2%A8%E3%82%B9%E3%83%91%E3%82%B2%E3%83%86%E3%82%A3%E3%82%AB%E3%83%AB%E3%83%9C%E3%83%8A%E3%83%BC%E3%83%A9%E3%80%81%E3%83%96%E3%83%AD%E3%83%83%E3%82%B3%E3%83%AA%E3%83%BC%E3%81%A8%E3%83%88%E3%83%9E%E3%83%88%E6%B7%BB%E3%81%88.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Espaguetis_carbonara.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Espaguetis_carbonara.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:Spaghetti_Carbonara_von_Unico_Tauberbischofsheim_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spaghetti_Carbonara_von_Unico_Tauberbischofsheim_2.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3 roe pasta, c4-c6 other"
+ },
+ {
+  "key": "kurume-051",
+  "ja": "豚肉のしょうが焼き",
+  "desc": "Shogayaki: thin pork slices pan-fried in glossy brown ginger soy sauce with onion, shredded cabbage beside, on a plate",
+  "items": [
+   "kurume:051",
+   "toyonaka:128870"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Shogayaki_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shogayaki_002.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Shogayaki_004.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shogayaki_004.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "commons-search",
+    "file": "File:Shogayaki_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shogayaki_003.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4-c6 other cuts/dishes"
+ },
+ {
+  "key": "kurume-052",
+  "ja": "鶏もも肉の照り焼き",
+  "desc": "Teriyaki chicken thigh: sliced chicken thigh with crisp skin and a glossy dark brown sweet soy glaze, on a plate",
+  "items": [
+   "kurume:052"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Teriyaki_air-fried_chicken_thighs.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Teriyaki_air-fried_chicken_thighs.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 unclear glaze, others other"
+ },
+ {
+  "key": "kurume-053",
+  "ja": "鶏むね肉の味噌ダレ焼き",
+  "desc": "Miso-glazed chicken breast: grilled sliced chicken breast with a browned brown miso glaze, on a plate",
+  "items": [
+   "kurume:053"
+  ]
+ },
+ {
+  "key": "kurume-054",
+  "ja": "鶏の甘酢あんかけ",
+  "desc": "Chicken in sweet sour sauce: fried chicken pieces coated in a glossy orange sweet and sour sauce, on a plate",
+  "items": [
+   "kurume:054"
+  ],
+  "refs": [],
+  "vet": "sauce cups; c0 unclear"
+ },
+ {
+  "key": "kurume-055",
+  "ja": "鶏のきのこあんかけ",
+  "desc": "Chicken with mushroom ankake: fried chicken pieces under a thick glossy translucent brown sauce with shimeji and shiitake, on a plate",
+  "items": [
+   "kurume:055"
+  ]
+ },
+ {
+  "key": "kurume-056",
+  "ja": "鶏もも肉のマヨ焼き",
+  "desc": "Mayo-baked chicken thigh: chicken thigh pieces baked with a browned blistered mayonnaise topping, on a plate",
+  "items": [
+   "kurume:056"
+  ],
+  "refs": [],
+  "vet": "takeout box, illegible"
+ },
+ {
+  "key": "kurume-057",
+  "ja": "鶏肉のマーマレード焼き",
+  "desc": "Marmalade chicken: chicken pieces glazed in glossy orange marmalade sauce with peel strips, on a plate",
+  "items": [
+   "kurume:057"
+  ],
+  "refs": [],
+  "vet": "illustrations, ads, dessert"
+ },
+ {
+  "key": "kurume-059",
+  "ja": "蓮根ハンバーグ",
+  "desc": "Renkon hamburg: a Japanese hamburger patty with crunchy lotus root bits, a lotus root slice with holes on top, on a plate",
+  "items": [
+   "kurume:059"
+  ]
+ },
+ {
+  "key": "kurume-060",
+  "ja": "豆腐ハンバーグ＿ジャポネソース",
+  "desc": "a tofu hamburg steak on a plate: a thick round oval patty with a browned pan-seared surface and soft pale beige inside, topped with glossy brown soy-onion sauce and a small mound of white grated daikon; a formed patty like a burger, not a plain white tofu block",
+  "items": [
+   "kurume:060"
+  ]
+ },
+ {
+  "key": "kurume-064",
+  "ja": "とんカツ（ソース付き）",
+  "desc": "Tonkatsu: a breaded deep-fried pork cutlet with a crisp golden panko crust, sliced, with dark brown sauce and shredded cabbage, on a plate",
+  "items": [
+   "kurume:064"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Tonkatsu_by_ayustety_in_Tokyo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tonkatsu_by_ayustety_in_Tokyo.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Tonkatsu_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tonkatsu_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1 other dish, c2 katsu sando, c4 building"
+ },
+ {
+  "key": "kurume-065",
+  "ja": "ヒレカツ（ソース付き）",
+  "desc": "Hire katsu: thick round breaded fried pork tenderloin pieces with golden panko crust, with dark brown sauce and shredded cabbage, on a plate",
+  "items": [
+   "kurume:065"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "wikidata",
+    "file": "File:Tonkatsu_of_Kimukatsu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tonkatsu_of_Kimukatsu.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c4/c6 look like loin cutlet; sandwiches, building"
+ },
+ {
+  "key": "kurume-066",
+  "ja": "チキンカツ（ソース付き）",
+  "desc": "Chicken katsu: a breaded fried chicken cutlet with crisp golden panko crust, sliced, with dark brown sauce and cabbage, on a plate",
+  "items": [
+   "kurume:066"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Chicken_Cutlet_001_(cropped).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_Cutlet_001_(cropped).jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "jawiki-page",
+    "file": "File:Chicken_katsu_with_chili_sauce.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_katsu_with_chili_sauce.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "enwiki",
+    "file": "File:Matsunoya_W_Mega_Chicken_Katsu_Set_20200923-04.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Matsunoya_W_Mega_Chicken_Katsu_Set_20200923-04.jpg",
+    "ok": true
+   },
+   {
+    "n": 3,
+    "origin": "enwiki-page",
+    "file": "File:202407171822_IMG_7136.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:202407171822_IMG_7136.jpg",
+    "ok": true
+   },
+   {
+    "n": 4,
+    "origin": "enwiki-page",
+    "file": "File:Chicken_katsu_from_Kamameshi_House.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_katsu_from_Kamameshi_House.JPG",
+    "ok": true
+   },
+   {
+    "n": 5,
+    "origin": "enwiki-page",
+    "file": "File:Matsunoya_20200930-02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Matsunoya_20200930-02.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c6 curry, c7 drink"
+ },
+ {
+  "key": "kurume-068",
+  "ja": "ポテトコロッケ",
+  "desc": "Potato croquette: oval breaded fried croquettes with golden panko crust, one cut showing mashed potato and minced meat, with sauce, on a plate",
+  "items": [
+   "kurume:068"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "jawiki",
+    "file": "File:Potato_croquettes_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Potato_croquettes_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c4 maybe menchi; bentos"
+ },
+ {
+  "key": "kurume-071",
+  "ja": "ロールキャベツ（コンソメ味）",
+  "desc": "Rolled cabbage: soft pale green cabbage rolls stuffed with minced meat in a clear golden consomme broth, in a bowl",
+  "items": [
+   "kurume:071"
+  ],
+  "refs": [
+   {
+    "n": 3,
+    "origin": "jawiki-page",
+    "file": "File:Lebensmittel-Kohlroulade1a-Asio.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lebensmittel-Kohlroulade1a-Asio.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c1/c5 sauced, c7 cheese-baked, others not rolls"
+ },
+ {
+  "key": "kurume-072",
+  "ja": "すきやき",
+  "desc": "Sukiyaki: thin beef slices, tofu, green onion, shiitake, shirataki and greens simmered in sweet brown soy broth in a shallow iron pot",
+  "items": [
+   "kurume:072"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Sukiyaki_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sukiyaki_01.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:Sukiyaki_after_cooking_at_Ebisu_An,_The_Gate_City_Mall,_Beijing_(20201208193258).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sukiyaki_after_cooking_at_Ebisu_An,_The_Gate_City_Mall,_Beijing_(20201208193258).jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c2 bbq, c5 shop, others other"
+ },
+ {
+  "key": "kurume-075",
+  "ja": "冷しゃぶ",
+  "desc": "reishabu on a plate: thin pale whitish-pink boiled pork slices, soft and ruffled, laid over green lettuce and tomato wedges, drizzled with creamy beige sesame dressing",
+  "items": [
+   "kurume:075"
+  ],
+  "refs": [
+   {
+    "n": 5,
+    "origin": "commons-search",
+    "file": "File:豚肉の冷しゃぶサラダ---2024-05-22.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E8%B1%9A%E8%82%89%E3%81%AE%E5%86%B7%E3%81%97%E3%82%83%E3%81%B6%E3%82%B5%E3%83%A9%E3%83%80---2024-05-22.jpg",
+    "ok": true
+   },
+   {
+    "n": 6,
+    "origin": "commons-search",
+    "file": "File:冷豚しゃぶサラダ---2024-08-06.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E5%86%B7%E8%B1%9A%E3%81%97%E3%82%83%E3%81%B6%E3%82%B5%E3%83%A9%E3%83%80---2024-08-06.jpg",
+    "ok": true
+   },
+   {
+    "n": 7,
+    "origin": "commons-search",
+    "file": "File:千種駅_冷し豚しゃぶきしめん_730円_20240717_163609.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E5%8D%83%E7%A8%AE%E9%A7%85_%E5%86%B7%E3%81%97%E8%B1%9A%E3%81%97%E3%82%83%E3%81%B6%E3%81%8D%E3%81%97%E3%82%81%E3%82%93_730%E5%86%86_20240717_163609.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0-c4 hot shabu-shabu/raw meat"
+ },
+ {
+  "key": "kurume-076",
+  "ja": "あじの塩焼き",
+  "desc": "Aji shioyaki: a whole salt-grilled horse mackerel with charred silver skin, with grated daikon, on a long plate",
+  "items": [
+   "kurume:076"
+  ]
+ },
+ {
+  "key": "kurume-080",
+  "ja": "鰆のねぎ味噌焼き",
+  "desc": "Sawara negi miso grilled: a grilled Spanish mackerel fillet topped with a brown miso paste with chopped green onion, on a plate",
+  "items": [
+   "kurume:080"
+  ]
+ },
+ {
+  "key": "kurume-081",
+  "ja": "焼魚の野菜あんかけ",
+  "desc": "Grilled fish with vegetable ankake: a grilled fish fillet under a glossy thick sauce with shredded carrot, onion and green pepper, on a plate",
+  "items": [
+   "kurume:081"
+  ]
+ },
+ {
+  "key": "kurume-082",
+  "ja": "魚のホイル焼き",
+  "desc": "Fish foil bake: a fish fillet with mushrooms, onion and butter in an open aluminium foil parcel, on a plate",
+  "items": [
+   "kurume:082"
+  ],
+  "refs": [],
+  "vet": "campfire"
+ },
+ {
+  "key": "kurume-083",
+  "ja": "サバのチリ味炒め",
+  "desc": "Mackerel chili stir-fry: fried mackerel pieces in a glossy red-orange chili sauce with green onion, on a plate",
+  "items": [
+   "kurume:083"
+  ]
+ },
+ {
+  "key": "kurume-084",
+  "ja": "エビのチリ味炒め",
+  "desc": "Ebi chili: shrimp stir-fried in a glossy red-orange sweet chili sauce with green onion, on a plate",
+  "items": [
+   "kurume:084"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Ebi_chili.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ebi_chili.jpg",
+    "ok": true
+   },
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Kkansyo-saeu_DSC00978.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kkansyo-saeu_DSC00978.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Spotlight_Thai_Chili_Shrimp_at_The_Revel_Patio_Grill.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Spotlight_Thai_Chili_Shrimp_at_The_Revel_Patio_Grill.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c3-c5 other shrimp dish"
+ },
+ {
+  "key": "kurume-085",
+  "ja": "鯵フライ（ソース付き）",
+  "desc": "Aji fry: butterflied breaded fried horse mackerel with a golden panko crust, with dark sauce and shredded cabbage, on a plate",
+  "items": [
+   "kurume:085"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "jawiki",
+    "file": "File:Deep-fried_horse_mackerel_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Deep-fried_horse_mackerel_001.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 grilled dried aji, c2 other fried fish, sets, c7 shirasu"
+ },
+ {
+  "key": "kurume-086",
+  "ja": "南蛮漬（あじ）",
+  "desc": "Aji nanbanzuke: fried horse mackerel marinated in vinegar with thin strips of onion, carrot and green pepper, in a dish",
+  "items": [
+   "kurume:086"
+  ]
+ },
+ {
+  "key": "kurume-087",
+  "ja": "揚げ鮭のマリネ",
+  "desc": "on a plate, bite-size chunks of salmon dusted in flour and deep-fried, golden-brown and crusty outside, cooked opaque pale pink inside, soaked in a clear vinegar marinade with thin slices of onion, carrot and bell pepper on top; fried pieces, not a raw fillet",
+  "items": [
+   "kurume:087"
+  ]
+ },
+ {
+  "key": "kurume-089",
+  "ja": "イカの天ぷら（大根おろし天つゆ付き）",
+  "desc": "Squid tempura: white squid pieces in light crisp golden tempura batter, with tentsuyu dipping sauce and grated daikon, on a plate",
+  "items": [
+   "kurume:089"
+  ],
+  "refs": [],
+  "vet": "no clear squid tempura"
+ },
+ {
+  "key": "kurume-090",
+  "ja": "エビの天ぷら（大根おろし天つゆ付き）",
+  "desc": "Shrimp tempura: straight shrimp in light crisp golden tempura batter with red tails, with tentsuyu and grated daikon, on a plate",
+  "items": [
+   "kurume:090"
+  ],
+  "refs": [
+   {
+    "n": 1,
+    "origin": "commons-search",
+    "file": "File:Tempura_shrimp_and_vegetables_-_Massachusetts.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tempura_shrimp_and_vegetables_-_Massachusetts.jpg",
+    "ok": true
+   },
+   {
+    "n": 2,
+    "origin": "commons-search",
+    "file": "File:Shrimp_and_vegetables_tempura_-_Massachusetts.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shrimp_and_vegetables_tempura_-_Massachusetts.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "c0 nabe udon, c3 tendon, c4 set, c5 onigiri"
+ },
+ {
+  "key": "kurume-091",
+  "ja": "いかリング",
+  "desc": "Ika ring: breaded fried squid rings with a golden crumb coating, on a plate",
+  "items": [
+   "kurume:091"
+  ],
+  "refs": [],
+  "vet": "buildings/landscapes"
+ },
+ {
+  "key": "kurume-094",
+  "ja": "鯛の煮付け",
+  "desc": "a shallow dish with a chunk of sea bream simmered in dark sweet soy: a thick bone-in piece with red-pink scaly skin, the flesh cooked opaque white and flaky, glazed glossy brown, sitting in dark brown sauce with ginger shreds; not raw slices, not pork",
+  "items": [
+   "kurume:094"
+  ]
+ },
+ {
+  "key": "kurume-095",
+  "ja": "カレイの煮つけ",
+  "desc": "Karei nitsuke: a flat flounder piece with dark skin simmered in glossy brown sweet soy sauce, in a shallow dish",
+  "items": [
+   "kurume:095"
+  ]
+ },
+ {
+  "key": "kurume-097",
+  "ja": "秋刀魚のみぞれ煮",
+  "desc": "Sanma mizore-ni: a whole saury simmered in brown sauce topped with plenty of grated white daikon, in a shallow dish",
+  "items": [
+   "kurume:097"
+  ]
+ },
+ {
+  "key": "kurume-099",
+  "ja": "イカと里芋煮",
+  "desc": "Squid and taro simmered: soft white squid rings and round grey-white taro pieces simmered in soy, glossy brown, in a bowl",
+  "items": [
+   "kurume:099"
+  ],
+  "refs": [],
+  "vet": "c0 simmered squid but taro not visible"
+ },
+ {
+  "key": "kurume-100",
+  "ja": "マグロ（赤身）の刺身（5切）（醤油付き）",
+  "desc": "Maguro akami sashimi: five deep red tuna slices with shredded daikon and shiso, with a small dish of soy sauce, on a plate",
+  "items": [
+   "kurume:100"
+  ],
+  "refs": [],
+  "vet": "curry, burger, fossil, tuna-uni bowls"
+ },
+ {
+  "key": "kurume-101",
+  "ja": "マグロ（とろ）の刺身（5切）（醤油付き）",
+  "desc": "Toro sashimi: five pale pink marbled fatty tuna slices with shredded daikon and shiso, with a small dish of soy sauce, on a plate",
+  "items": [
+   "kurume:101"
+  ],
+  "refs": [],
+  "vet": "no toro sashimi; bowls, burger, fossil"
+ },
+ {
+  "key": "kurume-102",
+  "ja": "タイの刺身（5切）（醤油付き）",
+  "desc": "Tai sashimi: five translucent white sea bream slices with pink edges, with shredded daikon and shiso and soy sauce, on a plate",
+  "items": [
+   "kurume:102"
+  ],
+  "refs": [],
+  "vet": "c1-c5 salmon, c0 salmon platter"
+ },
+ {
+  "key": "kurume-103",
+  "ja": "かんぱちの刺身（5切）（醤油付き）",
+  "desc": "Kanpachi sashimi: five glossy pale pink-beige amberjack slices with shredded daikon and shiso and soy sauce, on a plate",
+  "items": [
+   "kurume:103"
+  ],
+  "refs": [
+   {
+    "n": 0,
+    "origin": "commons-search",
+    "file": "File:Sashimi_van_kanpachi,_-3_Oct._2012_a.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sashimi_van_kanpachi,_-3_Oct._2012_a.jpg",
+    "ok": true
+   }
+  ],
+  "vet": "pale yellowtail-type sashimi"
+ }
+]

@@ -1,0 +1,424 @@
+// The world's camera (docs/design.md "World"). Each IslandScene owns one World; the live island's is also `live()` for
+// the pure modules (the walk, the placement searches). The 3D island's camera (world3d/engine.ts, through `useThree`)
+// is the camera: the World answers where a world point is on screen, which ground is under a screen point, and steps the
+// island's life (the scene's hook) in the engine's frames, and on the game's own clock while something moves. The island
+// has no DOM of its own (R4): the few overlays anchored to a world point (`at`: the visitor's mumble caption) are placed
+// upright through that camera (translate + scale, `--inv` for their true size) in the same step, once after a change and
+// every frame the camera or they move; never when still. Until the 3D camera is up nothing is placed. Nothing in the
+// hot path is reactive: `rest` only carries what components need to know when the camera is still.
+import type { LogMoveTag } from '#lib/contract/log.ts';
+import { getContext, setContext } from 'svelte';
+import { zIndexAt } from '#lib/world/geom.ts';
+import { CAMS, PLAN, type Pt } from '#lib/world/world.ts';
+import type { At } from '../world3d/engine.ts';
+
+/** A scratch point for the camera (Proj3 at()'s `out`): no object a call. */
+const Q: At = { sx: 0, sy: 0, k: 0, up: 0, ground: 0, depth: 0, visible: false };
+
+/** An overlay anchored to a world point (its feet), upright. */
+interface NodeSpec {
+  x: number;
+  z: number;
+  /** Units above the ground. */
+  lift?: number;
+  /** Its height (u), for the on-screen test (default 80). */
+  h?: number;
+  /** Its own stacking order instead of its depth's (a number), or none set (null). */
+  zi?: number | null;
+  /** A moving thing's live position (read every frame while anything moves): [x, z, lift?]. */
+  live?: () => readonly [number, number, number?];
+  /** Set --inv = 1 / scale on the node (a caption drawn at its true size). */
+  inv?: boolean;
+}
+/** The 3D island's game clock: the World steps itself at least this often (ms) while anything moves, drawn or not. */
+const SIM_MS = 33;
+
+/** The island's log (world3d/bend.ts): its radius (u), engine.ts's (not imported there: the 3D chunk would split this
+ *  module off the first load's; camera.svelte.test checks they agree). */
+export const ISLAND_BEND_R = 1300;
+/** The 3D camera's horizon (px from the top) on a `vw` × `vh` screen at its opening zoom, before the engine is up to
+ *  say (Island3D onhorizon), so the sky opens where it stays. Its camera's (world3d/islandCam.ts: a 30° lens, 420 u
+ *  across at the pivot, the pivot 0.16 of the height below the middle, pitched 58°: layout/hides.ts PITCH.def) over the log (horizonAt's
+ *  tangent, 3 u up), worked out without three: camera.svelte.test checks it against the engine's. */
+export function horizonGuess(vw: number, vh: number): number {
+  const tan = Math.tan((15 * Math.PI) / 180), p = (58 * Math.PI) / 180, back = 420 / ((2 * tan * vw) / vh);
+  // (the camera from the pivot: up and back; the log's axis R below the pivot)
+  const cy = back * Math.sin(p), cz = back * Math.cos(p), R = ISLAND_BEND_R + 3, oy = -ISLAND_BEND_R;
+  const base = Math.atan2(cy - oy, cz), a = Math.acos(Math.min(1, R / Math.hypot(cy - oy, cz)));
+  const th = Math.cos(base + a) < Math.cos(base - a) ? base + a : base - a;
+  const dy = oy + R * Math.sin(th) - cy, dz = R * Math.cos(th) - cz;
+  // (in the camera's frame, looking down at the pivot by p)
+  const depth = -dy * Math.sin(p) - dz * Math.cos(p), up = dy * Math.cos(p) - dz * Math.sin(p);
+  return Math.max(0, ((1 - up / (depth * tan)) / 2 + 0.16) * vh);
+}
+
+/** Where a world point is on screen (px from the scene's top-left): the perspective scale (CSS px a unit there over
+ *  `view.s`), the ground's foreshortening there (a flat mark's), its distance from the camera, and whether it's in
+ *  front of the horizon (nothing is, before the 3D camera is up). */
+export interface Screen {
+  sx: number;
+  sy: number;
+  scale: number;
+  ground: number;
+  depth: number;
+  visible: boolean;
+}
+/** Off screen: before the 3D camera is up. */
+const NOWHERE: Screen = { sx: -1e5, sy: -1e5, scale: 1, ground: 1, depth: Infinity, visible: false };
+
+/** The 3D island's camera (world3d/engine.ts): every world point is placed through it. Px are from the scene's top-left. */
+export interface Proj3 {
+  /** A world point `lift` units above the ground under it: where it is on screen, the px a unit across there (an upright
+   *  thing's scale), how much an upright `model` is foreshortened there (its height's px over k), the ground's
+   *  foreshortening (a flat mark's), its distance from the camera, and whether it's in front of the horizon. */
+  at(x: number, z: number, lift: number, out?: At): At;
+  /** A model instance's silhouette on screen (px from the scene's top-left: its outline's points), or null (none built,
+   *  or some of it behind the camera). */
+  outline?(id: string): readonly (readonly [number, number])[] | null;
+  /** The ground under a screen point, or null in the sky. */
+  ground(sx: number, sy: number): { x: number; z: number } | null;
+  /** The ground's height where feet stand at (x, z) (world y): `at`'s lift is above it. */
+  feet?(x: number, z: number): number;
+  /** The horizon's height on screen (px from the top). */
+  horizon(): number;
+  /** Bumped on every camera move. */
+  rev(): number;
+  /** The camera moving fast under a gesture (a drag, a pinch, a fast fling: engine.ts rushing): a touch landing on it
+   *  only stops it (world3d/pick3d.ts). */
+  rushing?(): boolean;
+  /** Ask for a frame (the engine runs the World's step in it, then draws). */
+  kick(): void;
+  /** No frame pending. */
+  idle(): boolean;
+  /** Drawing paused (a sheet over the island): the World's own clock holds too. */
+  paused?(): boolean;
+  /** The bulletin board's (docs/board.md "The 3D hooks"): dolly and zoom to look at a rect face-on (its middle x, z on
+   *  the ground, y above it, w × h u), framed in the screen between `top` and `bottom` px and filling `fill` of it, over `ms` (600):
+   *  the user's one exception to "x centred, nothing but the finger moves the camera"; the finger does nothing while
+   *  focused; called again it re-frames from where it is. unfocus() goes back to exactly the view the first focus left. */
+  focus?(f: { x: number; z: number; y: number; w: number; h: number; yaw?: number; top?: number; bottom?: number; fill?: number }, ms?: number): Promise<void>;
+  unfocus?(ms?: number): Promise<void>;
+  /** A three.js object riding on a model instance by its id (the board's face plane with its CanvasTexture), in that
+   *  model's own units, placed, turned, scaled and bent with it; null takes it off. */
+  attach?(id: string, obj: object | null): void;
+}
+
+interface Node extends NodeSpec {
+  el: HTMLElement;
+  shown: boolean;
+  /** Its last place as numbers (px × 10, scale × 1e4), looked at before any string is made. */
+  last: number[];
+  zIndex: number;
+  invS: string;
+}
+
+/** Whether a node's place changed (its four numbers, rounded), kept in `last` if so. */
+function moved(last: number[], a: number, b: number, c: number, d: number): boolean {
+  a = Math.round(a);
+  b = Math.round(b);
+  c = Math.round(c);
+  d = Math.round(d);
+  if (a === last[0] && b === last[1] && c === last[2] && d === last[3]) return false;
+  last[0] = a;
+  last[1] = b;
+  last[2] = c;
+  last[3] = d;
+  return true;
+}
+
+/** The stacking order of what stands over every world thing (a popup, a plate): above any depth. */
+export const OVER = 50_000_000;
+
+/** The depth order of feet at (x, z): nearer in front, ties by x (left first). */
+const depthAt = (x: number, z: number): number => zIndexAt(z, x, PLAN.z1);
+
+/** Another player's sound: heard this far off screen (px), and this loud at the view's edge (docs/sound-sync.md). */
+const EAR_PAD = 60;
+const EAR_FAR = 0.35;
+/** A node's `--inv` (its true size against its scale) moves in steps of this much (log scale), rounded up: a change of
+ *  the custom property restyles the node's whole subtree, and the perspective moves its scale a little each frame the
+ *  camera moves. */
+const INV_STEP = Math.log(1.03);
+const invOf = (x: number): string => Math.exp(Math.ceil(Math.log(x) / INV_STEP - 1e-9) * INV_STEP).toFixed(3);
+
+export class World {
+  /** The hot state (read every frame). `s` = CSS px per unit (vw / 390); camZ: the 3D camera's z (Island3D writes it in
+   *  each frame); left / top: the scene's client offset. */
+  readonly view = { camZ: CAMS.mae as number, s: 1, vw: 390, vh: 844, horizon: 0, left: 0, top: 0 };
+  /** What components may read reactively: the camera when it settles (`settles`: each time, a pinch that leaves z
+   *  where it was too), the screen's size, the 3D camera up. */
+  readonly rest = $state({ z: CAMS.mae as number, settles: 0, s: 1, vw: 390, vh: 844, horizon: 0, ready: false, three: false });
+  /** The World's steps so far (e2e: a frame ran). */
+  readonly perf = { frames: 0 };
+
+  private nodes = new Set<Node>();
+  private movers = new Set<Node>();
+  private dirty = new Set<Node>();
+  /** The moves on (moveStart), each by its tag. */
+  private moving: string[] = [];
+  /** What kept the last step going (perf.rest): someone walking in view (the scene's hook), a node moving (moveStart:
+   *  `nodes:` the latest move's tag, perf.rest's nd1). */
+  going: 'walk' | `nodes:${string}` | null = null;
+  private lastCam = NaN;
+  private hook: ((ts: number) => boolean | 'ambient') | null = null;
+  /** The game's own clock under the 3D island (docs/decisions.md "The island in 3D"): the engine steps the World in
+   *  its frames (the DOM in step with the picture), and this steps it whenever no frame has for SIM_MS while anything
+   *  moves, so the island's life keeps real time however slowly (or seldom: the ambience's rate, a software renderer,
+   *  the e2e's logic mode) the picture is drawn. Every position is a function of the time, so a step is the same
+   *  whichever clock runs it. */
+  private lastStep = 0;
+  private simTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  private simWants = false;
+  /** The 3D island's camera (null: not up yet, or gone: nothing is placed). */
+  three: Proj3 | null = null;
+  /** Draw through the 3D island's camera from now on (null: it's gone). */
+  useThree(p: Proj3 | null): void {
+    this.three = p;
+    this.rest.three = !!p;
+    if (p) this.view.horizon = p.horizon();
+    this.invalidate();
+  }
+
+  /** Fit the camera to a viewport (the island's size and its client offset). */
+  fit(vw: number, vh: number, left = 0, top = 0): void {
+    const s = vw / 390, v = this.view;
+    Object.assign(v, { s, vw, vh, left, top });
+    v.horizon = this.three ? this.three.horizon() : 0;
+    Object.assign(this.rest, { s, vw, vh, horizon: v.horizon });
+    this.invalidate();
+  }
+
+  /** Where a world point is on screen: px from the scene's top-left (lift: units above the ground, upright). */
+  screenAt(x: number, z: number, lift = 0): Screen {
+    if (!this.three) return NOWHERE;
+    const q = this.three.at(x, z, lift, Q);
+    return { sx: q.sx, sy: q.sy, scale: q.k / this.view.s, ground: q.ground, depth: q.depth, visible: q.visible };
+  }
+
+  /** The same in client px (a balloon's speaker, a plate's point). */
+  clientAt(x: number, z: number, lift = 0): Pt {
+    const p = this.screenAt(x, z, lift);
+    return [p.sx + this.view.left, p.sy + this.view.top];
+  }
+
+  /** The world point under a screen point (px from the scene's top-left), or null in the sky. */
+  worldAt(sx: number, sy: number): { x: number; z: number } | null {
+    return this.three?.ground(sx, sy) ?? null;
+  }
+
+  /** The world point under a client point (a tap), or null in the sky. */
+  worldAtClient(cx: number, cy: number): { x: number; z: number } | null {
+    return this.worldAt(cx - this.view.left, cy - this.view.top);
+  }
+
+  /** A world point in stage units (screen px · 390 / vw from the scene's top-left): the placement searches. */
+  screenU(x: number, z: number, lift = 0): Pt {
+    const p = this.screenAt(x, z, lift), k = 390 / this.view.vw;
+    return [p.sx * k, p.sy * k];
+  }
+
+  /** The ground's height at (x, z) (world y: `screenAt`'s lift is above it); 0 before the 3D camera is up. */
+  feetAt(x: number, z: number): number {
+    return this.three?.feet?.(x, z) ?? 0;
+  }
+
+  /** The perspective scale at a world point. */
+  scaleAt(x: number, z: number): number {
+    return this.three ? this.three.at(x, z, 0, Q).k / this.view.s : 1;
+  }
+
+  /** How loud another player's sound at (x, z) is here (docs/sound-sync.md, sound/cues.ts hearFrom): 0 off screen
+   *  (EAR_PAD px round it), else 1 at the view's middle falling to EAR_FAR at its edge. */
+  earGain(x: number, z: number): number {
+    if (!this.inView(x, z, EAR_PAD)) return 0;
+    const p = this.screenAt(x, z), v = this.view, top = Math.max(0, v.horizon);
+    const dx = (p.sx - v.vw / 2) / (v.vw / 2 + EAR_PAD), dy = (p.sy - (top + v.vh) / 2) / ((v.vh - top) / 2 + EAR_PAD);
+    return 1 - (1 - EAR_FAR) * Math.min(1, Math.hypot(dx, dy));
+  }
+
+  /** Whether a world point is on screen (within `pad` px of it) and in front of the horizon. */
+  inView(x: number, z: number, pad = 0): boolean {
+    const p = this.screenAt(x, z), v = this.view;
+    return p.visible && p.sx > -pad && p.sx < v.vw + pad && p.sy > v.horizon - pad && p.sy < v.vh + pad;
+  }
+
+  /** The world z at the screen's bottom edge and at the horizon. */
+  zRange(): [number, number] {
+    const v = this.view;
+    return [this.worldAt(v.vw / 2, v.vh)?.z ?? v.camZ - 300, this.worldAt(v.vw / 2, v.horizon + 3)?.z ?? v.camZ + 600];
+  }
+
+  // ---- the overlays' anchors -----------------------------------------------------------------------------------------
+
+  private hide(n: Node) {
+    if (!n.shown) return;
+    n.el.style.visibility = 'hidden';
+    n.shown = false;
+  }
+  private show(n: Node) {
+    if (n.shown) return;
+    n.el.style.visibility = '';
+    n.shown = true;
+  }
+
+  /** Upright through the 3D camera; hidden until it's up, out of view, behind the horizon or past the screen's edges. */
+  private place(n: Node, x: number, z: number, lift: number): void {
+    const t = this.three, v = this.view;
+    if (!t) return this.hide(n);
+    const q = t.at(x, z, lift, Q), h = n.h ?? 80, k = q.k / v.s;
+    if (q.sy - (h + lift) * q.k > v.vh + 40 || q.sy < -60 || q.sx < -400 || q.sx > v.vw + 400) return this.hide(n);
+    // (its foot in front of the horizon, or its top over it: mirror3.ts inShot; Q's read before the top's projection)
+    const sx = q.sx, sy = q.sy;
+    if (!q.visible && !t.at(x, z, lift + h, Q).visible) return this.hide(n);
+    this.show(n);
+    if (moved(n.last, sx * 10, sy * 10, k * 1e4, 0)) {
+      n.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(${k.toFixed(4)})`;
+    }
+    if (n.inv) {
+      const iv = invOf(1 / k);
+      if (iv !== n.invS) n.el.style.setProperty('--inv', (n.invS = iv));
+    }
+  }
+
+  private zOf(n: Node, x: number, z: number): void {
+    if (n.zi === null) return;
+    const zi = n.zi ?? depthAt(x, z);
+    if (zi !== n.zIndex) n.el.style.zIndex = String((n.zIndex = zi));
+  }
+
+  private placeNode(n: Node): void {
+    if (n.live) {
+      const [x, z, lift] = n.live();
+      this.zOf(n, x, z);
+      return this.place(n, x, z, lift ?? n.lift ?? 0);
+    }
+    this.place(n, n.x, n.z, n.lift ?? 0);
+  }
+
+  /** One frame of the World: the scene's hook, then the anchors that moved (all when the camera did). True: more
+   *  frames wanted (something moves); 'ambient': only the ambience's (someone walking off screen). The 3D island's
+   *  engine runs it in its own frame, before it draws. */
+  step(ts: number): boolean | 'ambient' {
+    this.lastStep = performance.now();
+    this.perf.frames++;
+    const more = this.hook?.(ts) ?? false;
+    const v = this.view;
+    const cam = this.three ? this.three.rev() : NaN;
+    if (cam !== this.lastCam) {
+      this.lastCam = cam;
+      if (this.three) v.horizon = this.three.horizon();
+      for (const n of this.nodes) this.placeNode(n);
+      this.dirty.clear();
+    } else {
+      for (const n of this.dirty) this.placeNode(n);
+      this.dirty.clear();
+      for (const n of this.movers) this.placeNode(n);
+    }
+    const going = more === true || this.moving.length > 0;
+    this.going = more === true ? 'walk' : this.moving.length ? `nodes:${this.moving.at(-1)}` : null;
+    // (someone walking off screen: the ambience's frames, the game clock stepping it between them, its tap area and
+    // its walking into view)
+    this.simWants = going || more === 'ambient';
+    if (this.simWants) this.simLater();
+    return going || (more === 'ambient' && 'ambient');
+  }
+
+  /** The game clock's next step, SIM_MS on (it waits while the engine's frames step it). */
+  private simLater(): void {
+    if (this.simTimer || !this.three) return;
+    this.simTimer = setTimeout(this.simTick, SIM_MS);
+  }
+  private simTick = () => {
+    this.simTimer = 0;
+    const t = this.three;
+    if (!t || !this.simWants || (typeof document !== 'undefined' && document.hidden) || t.paused?.()) return;
+    if (performance.now() - this.lastStep >= SIM_MS - 2) this.step(performance.now());
+    else this.simLater();
+  };
+
+  /** Ask for one frame (a camera move, a node changed); none before the 3D camera is up. */
+  kick(): void {
+    if (!this.three) return;
+    // (a frame for the picture; the game clock steps it meanwhile if the frame is slow to come)
+    this.simWants = true;
+    this.simLater();
+    this.three.kick();
+  }
+
+  /** Re-place everything on the next frame (a resize, a new camera). */
+  invalidate(): void {
+    this.lastCam = NaN;
+    for (const n of this.nodes) n.last[0] = NaN;
+    this.kick();
+  }
+
+  /** The scene's per-frame hook (true keeps the frames coming: someone moving; 'ambient' the ambience's: off screen). */
+  onTick(fn: ((ts: number) => boolean | 'ambient') | null): void {
+    this.hook = fn;
+  }
+
+  /** Something started moving (`tag`: what, perf.rest's nd1): frames run until the returned stop is called. */
+  moveStart(tag: LogMoveTag = 'other'): () => void {
+    this.moving.push(tag);
+    this.kick();
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      this.moving.splice(this.moving.indexOf(tag), 1);
+    };
+  }
+
+  /** No frame pending (e2e and perf: nothing runs when still). */
+  idle(): boolean {
+    return this.three ? this.three.idle() : true;
+  }
+
+  /** Stop (the scene unmounts). */
+  stop(): void {
+    if (this.simTimer) clearTimeout(this.simTimer);
+    this.simTimer = 0;
+    this.hook = null;
+    this.three = null;
+  }
+
+  /** Anchor an element to a world point: `{@attach world.at({ x, z, ... })}` (re-attached when its spec changes). */
+  at(spec: NodeSpec): (el: HTMLElement) => () => void {
+    return (el: HTMLElement) => {
+      const n: Node = { ...spec, el, shown: el.style.visibility !== 'hidden', last: [NaN, NaN, NaN, NaN], zIndex: NaN, invS: '' };
+      el.style.position = 'absolute';
+      el.style.left = '0';
+      el.style.top = '0';
+      this.nodes.add(n);
+      if (n.live) this.movers.add(n);
+      this.zOf(n, n.x, n.z);
+      // placed at once when the camera is known (no flash at the origin)
+      if (this.rest.ready) this.placeNode(n);
+      else this.hide(n);
+      this.dirty.add(n);
+      this.kick();
+      return () => {
+        this.nodes.delete(n);
+        this.movers.delete(n);
+        this.dirty.delete(n);
+      };
+    };
+  }
+}
+
+const KEY = Symbol('world');
+let liveWorld: World | null = null;
+
+/** The scene's World for its children (IslandScene calls this once). */
+export function provideWorld(w: World): void {
+  setContext(KEY, w);
+  liveWorld = w;
+}
+/** The surrounding scene's World (a component of the island). */
+export const useWorld = (): World => getContext<World>(KEY);
+/** The live island's World, for the pure modules (null before it mounts / in tests). */
+export const live = (): World | null => liveWorld;
+/** Forget it (the live scene unmounts). */
+export function dropLive(w: World): void {
+  if (liveWorld === w) liveWorld = null;
+}

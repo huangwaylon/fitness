@@ -4,9 +4,10 @@
 // The rows are real-shaped (both people, every row stamped with its server `at`); they include Move goals, late
 // Health syncs (one before a lock, one after), a double-counted day corrected by a lower re-sync (A, 12-03: latest
 // wins), a lower re-sync after a lock (A, 11-29: the locked week stays put), ふたりでぜんぶ days (11-05, 12-16, 12-20),
-// がんばり days (a goal at 1.5×; both stretched past the cap on 12-14 and 12-15), wallet buys, a void, a void by the
-// partner (it counts: one wallet), buys at a wrong price or of an unknown item (ignored) and a buy beyond the wallet
-// (ignored).
+// がんばり days (a goal at 1.5×; both stretched past the cap on 12-14 and 12-15), buys from each member's own wallet
+// (one before PRICE_HALVED_MS, 2026-11-11 00:00 JST, at its old price), a void, a void by the
+// partner (it counts: the ベル go back to the buyer), buys at a wrong price (an old one after PRICE_HALVED_MS too) or of an
+// unknown item (ignored) and a buy beyond its buyer's wallet while the other's could pay (ignored).
 // - fixtures/timeline-rows.json: the sheet rows (both people, every row stamped with its server `at`). The view at
 //   instant t is built from the rows with `at <= t`.
 // - fixtures/timeline-views.json: the full WeekView for A and B at 50 key instants (Sunday 19:29/19:31, Monday 00:01,
@@ -48,15 +49,19 @@ function rowsAt(tMs: number): SnapshotRows {
 }
 
 /** Both people's views at t, from one reduce of the rows (the State is shared, as in the app). */
-const views = (t: string): Record<PersonId, WeekView> => {
+/** A view as pinned: the guest's fields left out. */
+type Pinned = Omit<WeekView, 'viewer' | 'guest'>;
+const views = (t: string): Record<PersonId, Pinned> => {
   const tMs = Date.parse(t);
   const s = reduce(rowsAt(tMs));
-  return { A: buildWeekView(s, 'A', tMs), B: buildWeekView(s, 'B', tMs) };
+  // (pinned without the guest's fields, which only ever add to it: the economy's views are as they were)
+  const bare = ({ viewer: _v, guest: _g, ...v }: WeekView) => v;
+  return { A: bare(buildWeekView(s, 'A', tMs)), B: bare(buildWeekView(s, 'B', tMs)) };
 };
 
 if (process.env.GOLDEN_UPDATE) {
   const dir = new URL('./fixtures/', import.meta.url);
-  const regen = <T>(keys: string[], f: (v: WeekView) => T) =>
+  const regen = <T>(keys: string[], f: (v: Pinned) => T) =>
     Object.fromEntries(keys.map((t) => { const v = views(t); return [t, { A: f(v.A), B: f(v.B) }]; }));
   const newViews = regen(Object.keys(VIEWS), (v) => v);
   const newDigests = regen(Object.keys(DIGESTS), digest);
@@ -80,21 +85,22 @@ describe('golden: the WeekView on a 10-week timeline', () => {
     expect(all.every((v) => PEOPLE.every((p) => Object.values(v.people[p].today.rings).reduce((a, b) => a + b, 0) === v.people[p].today.bells))).toBe(true);
     // がんばり today, paid (+2 on a fruit) at some instants.
     expect(all.some((v) => PEOPLE.some((p) => Object.values(v.people[p].today.rings).includes(2)))).toBe(true);
-    // Today's ふたりでぜんぶ, met (Sunday 12-20 19:29: 4 + 4 + うめ's がんばり 1 + 2 = 11) and not.
-    expect(all.some((v) => v.together.met && v.together.left === 0 && v.wallet.today === 11 && v.people.B.today.bells === 5)).toBe(true);
-    expect(all.some((v) => !v.together.met && v.together.left > 0)).toBe(true);
+    // Today's ふたりでぜんぶ, met (Sunday 12-20 19:29: うめ's 4 + がんばり 1 + her half of it 1 = 6) and not.
+    expect(all.some((v) => v.wallet.people.B.today === 6 && v.people.B.today.bells === 5)).toBe(true);
+    expect(all.some((v) => v.wallet.people.B.today === v.people.B.today.bells)).toBe(true);
     // Move and Stand earn, and the Move goal changes (g1–g3).
     expect(all.some((v) => v.people.A.rings.pear.met && v.people.B.rings.cherry.met)).toBe(true);
     expect(new Set(all.map((v) => v.people.A.moveGoal))).toEqual(new Set([600, 500]));
     expect(new Set(all.map((v) => v.people.B.moveGoal))).toEqual(new Set([400, 300]));
     const end = bellsLedger(reduce(ROWS), END);
-    // bs-wrong (5 ベル), bs-trip (no such reward) and bs-b28 (a 外食 beyond the wallet: 10 left) are ignored; B's void
-    // of A's dinner gives its 15 back (either of us may undo any buy).
-    expect(end.spends.map((x) => [x.spendId, x.voided]).reverse()).toEqual([
-      ['bs-early', false], ['bs-snack', true], ['bs-dinner', true], ['bs-snack-2', false],
-      ...['b10', 'b11', 'b12', 'b13', 'b14', 'b15', 'b16', 'b17', 'b18', 'b19', 'b20', 'b21', 'b22', 'b23', 'b24', 'b25', 'b26', 'b27'].map((id) => [`bs-${id}`, false])
+    // bs-wrong (8 ベル: an older おやつ price), bs-trip (no such reward), bs-old (40: the old おやつ price, after
+    // PRICE_HALVED_MS) and bs-b16 (a 外食 beyond B's wallet: 22 left, though A's holds 46) are ignored; B's void of A's
+    // dinner gives its 35 back to A (either of us may undo any buy).
+    expect(end.spends.map((x) => [x.spendId, x.by, x.bells, x.voided]).reverse()).toEqual([
+      ['bs-early', 'A', 40, false], ['bs-snack', 'A', 20, true], ['bs-dinner', 'A', 35, true], ['bs-snack-2', 'B', 20, false],
+      ...(['b10:A', 'b11:B', 'b12:A', 'b13:B', 'b14:B'].map((x) => [`bs-${x.slice(0, 3)}`, x.slice(4), 35, false]))
     ]);
-    expect(buildWeekView(reduce(ROWS), 'A', END).wallet.balance).toBe(10);
+    expect(buildWeekView(reduce(ROWS), 'A', END).wallet.people).toEqual({ A: { balance: 46, today: 0 }, B: { balance: 22, today: 0 } });
     // がんばり in the ledger, capped at 2 where more were reached
     expect(end.days.some((d) => d.people.A.stretch === 2 || d.people.B.stretch === 2)).toBe(true);
     expect(end.days.every((d) => d.people.A.stretch <= 2 && d.people.B.stretch <= 2)).toBe(true);
@@ -116,16 +122,24 @@ describe('golden: the WeekView on a 10-week timeline', () => {
     expect(mismatches.slice(0, 10), `${mismatches.length} views differ`).toEqual([]);
   }, 120_000);
 
-  it('the island, the wallet and きろく agree at every key instant', () => {
+  it('the island, the wallets and きろく agree at every key instant', () => {
     for (const t of Object.keys(VIEWS)) {
       const tMs = Date.parse(t);
       const s = reduce(rowsAt(tMs));
       const l = bellsLedger(s, tMs);
       const earned = l.days.reduce((n, d) => n + d.bells, 0);
       expect(l.earned, t).toBe(earned);
+      // each day's two wallets' shares are its ベル
+      for (const d of l.days) expect(d.own.A + d.own.B, `${t} ${d.date}`).toBe(d.bells);
+      // everything earned less the live buys: both wallets
+      const left = l.earned - l.spends.reduce((n, x) => (x.voided ? n : n + x.bells), 0);
+      const g = buildWeekView(s, 'G', tMs).wallet;
+      expect(left, t).toBe(g.people.A.balance + g.people.B.balance);
+      expect(g.balance, t).toBe(0);
       for (const me of PEOPLE) {
         const v = buildWeekView(s, me, tMs);
-        expect(v.wallet.balance, t).toBe(l.earned - l.spends.reduce((n, x) => (x.voided ? n : n + x.bells), 0));
+        expect(v.wallet.balance, t).toBe(v.wallet.people[me].balance);
+        expect(v.wallet.people.A.balance + v.wallet.people.B.balance, t).toBe(left);
         const h = v.harvest;
         if (h) expect(h.totalBells, `${t} harvest`).toBe(l.days.filter((d) => d.weekKey === h.weekKey).reduce((n, d) => n + d.bells, 0));
       }

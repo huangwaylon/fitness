@@ -1,0 +1,1026 @@
+# Kalori's refresh (docs/food-data.md "Kalori", docs/ops/runbook.md "Refresh Kalori"): an incremental crawl of kalori.jp
+# into the `kalori-wip` prerelease, in rounds, then a dated release `kalori-YYYY-MM-DD` that fetch.py's KALORI_TAG pins.
+# A round: the canary (the parsers on a few live pages; any failure stops it, exit 4 a layout drift), setup (seed kalori-wip from
+# the accepted release, main's KALORI_TAG; the sitemap once), 20 shards (each its own state-N.json and shard-N.jsonl.gz,
+# saved back even when it fails; at most 8 at a time, the rest queued: Actions' 20 jobs at once are account-wide, the
+# ITS runner 1 and suumo 8, and the ITS runner's successor and the deploys need room; a shard's rate is total_rate/20, so 8/20 of it at once), a retry (a new run of the shards that hit the site's limits, exit 2 or 3, or whose job
+# was lost), the report (coverage, the diff against the accepted release; complete and within the diff's limits:
+# publish), the update (kalori.json built without write access; then a commit on main, past a band too: noted, no
+# person's gate; a failed test or a main moved meanwhile: a branch, held, the next week redoes it), the status (status.json on the `kalori-status` branch, which the
+# app's bots tab reads: the only alert, no issue, no mail; then pages.yml and food-data.yml dispatched), the deploy check (the dispatched deploy's outcome). Runners are fresh IPs, so a retry needs no cool-down. Weekly, and by hand: a scheduled run has no inputs, so
+# every input has its default as a fallback (`inputs.x || 'default'`) and behaves as a default dispatch. GitHub drops
+# scheduled runs: its-bot's cron dispatches the week's (`weekly`) from an hour past the schedule when no run is this
+# week's (its/worker/src/dispatch.ts dispatchKalori: a weekly run is the schedule's or one named by run-name below). A
+# weekly run finding a dated release published in the last 12 h stops before the canary (GitHub's tick ran late,
+# after its-bot's dispatch had refreshed): never a run by hand. Only a run on
+# main publishes. The token is given only to the steps that call `gh`: never to npm's.
+name: Kalori scrape
+# (a weekly run's title is what its-bot's check reads: dispatch.ts KALORI_WEEKLY_TITLE)
+run-name: ${{ (github.event_name == 'schedule' || inputs.weekly) && 'Kalori scrape (weekly)' || (inputs.attempt && inputs.attempt != '1' && format('Kalori scrape (round {0})', inputs.attempt)) || 'Kalori scrape' }}
+
+on:
+  schedule:
+    # Wednesday 02:41 JST: off-peak there, and an odd minute (GitHub drops scheduled runs under load: health.yml)
+    - cron: '41 17 * * 2'
+  workflow_dispatch:
+    inputs:
+      total_rate:
+        description: 'Combined requests/s over the shards'
+        default: '16'
+      budget_minutes:
+        description: "A shard's time budget (at most 330: the job's limit is 350)"
+        default: '330'
+      shards:
+        description: 'JSON list of the shards to run (the retry sets it)'
+        default: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]'
+      attempt:
+        description: 'This round (the retry sets it)'
+        default: '1'
+      max_attempts:
+        description: 'Rounds before the retry gives up'
+        default: '10'
+      only_shops:
+        description: 'Comma-separated shop slugs only (a test: never publishes)'
+        default: ''
+      max_requests:
+        description: "A shard's request cap (a test: never publishes)"
+        default: ''
+      refetch_before:
+        description: 'Re-fetch products fetched before this ISO date (a full refetch: today)'
+        default: ''
+      recheck_no_nutrition:
+        description: 'Re-fetch the products marked as publishing no nutrition'
+        type: boolean
+        default: false
+      allow_big_diff:
+        description: "Publish past the diff's limits (a redesign or a new parser, checked by eye)"
+        type: boolean
+        default: false
+      wip_tag:
+        description: 'The work-in-progress prerelease, kalori-wip[-name] (another one: a smoke test, never published)'
+        default: 'kalori-wip'
+      weekly:
+        description: "The weekly run (its-bot's dispatch of a dropped schedule tick): as the schedule, a refresh's since anew"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time per wip release: the retry's run queues until this one ends. GitHub keeps one pending run a group:
+# a new dispatch or the schedule replaces a pending retry run (cancelled before it starts); the wip release keeps the
+# progress, and the new run starts all its shards from it.
+concurrency:
+  group: kalori-scrape-${{ inputs.wip_tag || 'kalori-wip' }}
+  cancel-in-progress: false
+
+env:
+  WIP: ${{ inputs.wip_tag || 'kalori-wip' }}
+  NSHARDS: '20'
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      code: ${{ steps.canary.outputs.code }}
+      published: ${{ steps.fresh.outputs.tag }}
+    steps:
+      # A weekly run (the schedule's, its-bot's `weekly`) after a dated release published in the last 12 h: this week's
+      # refresh is done (GitHub's tick ran late, after its-bot's dispatch), so nothing else runs, the status left as is.
+      - name: A refresh published already
+        id: fresh
+        if: github.event_name == 'schedule' || inputs.weekly == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '12 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          tag=$(gh release list --limit 20 --json tagName,publishedAt,isDraft,isPrerelease | jq -r --arg since "$since" \
+            '[.[] | select((.tagName | test("^kalori-[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?$")) and (.isDraft | not) and (.isPrerelease | not) and .publishedAt >= $since)] | first | .tagName // empty')
+          [ -z "$tag" ] || echo "::notice::$tag was published since $since: this week's refresh is done, nothing runs"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        if: steps.fresh.outputs.tag == ''
+        with:
+          persist-credentials: false
+          sparse-checkout: food-data/scripts
+      # exit 4: the pages no longer parse (update the fixtures and parsers, bump PARSER_VERSION); nothing else runs
+      - name: Canary
+        id: canary
+        if: steps.fresh.outputs.tag == ''
+        run: |
+          code=0
+          python3 -I food-data/scripts/kalori_scrape.py canary || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+
+  setup:
+    needs: canary
+    if: needs.canary.outputs.published == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read   # (the run's start, for status.json)
+    outputs:
+      since: ${{ steps.wip.outputs.since }}
+    steps:
+      - name: The wip tag
+        run: |
+          [[ "$WIP" =~ ^kalori-wip(-[a-z0-9-]+)?$ ]] || { echo "::error::wip_tag must be kalori-wip or kalori-wip-<name>"; exit 1; }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            food-data/scripts
+            .github/scripts
+      # The first round only: kalori-wip from the accepted release (main's KALORI_TAG: a published release's data and
+      # state, never a draft, a prerelease or a dated release left unmerged), and run.json's `since` (this refresh's
+      # start). Later rounds keep both; a scheduled run finding last week's unfinished kalori-wip keeps its progress but
+      # starts its `since` anew (each shop's listing read again), as does its-bot's dispatch of it (`weekly`).
+      - name: Seed the wip release
+        id: wip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEKLY: ${{ github.event_name == 'schedule' || inputs.weekly == true }}
+        run: |
+          d="$RUNNER_TEMP/wip"; mkdir -p "$d"
+          if ! gh release view "$WIP" > /dev/null 2>&1; then
+            base=$(gh api "repos/$GH_REPO/contents/food-data/scripts/fetch.py?ref=main" --jq .content | base64 -d \
+              | sed -n "s/^KALORI_TAG = '\(kalori-[0-9a-z-]*\)'$/\1/p")
+            ok=$(gh release view "$base" --json isDraft,isPrerelease --jq 'if .isDraft or .isPrerelease then "no" else "yes" end' 2>/dev/null) || ok=
+            [ "$ok" = yes ] || { echo "::error::main's KALORI_TAG ($base) is not a published release (docs/ops/runbook.md \"Refresh Kalori\": the seed)"; exit 1; }
+            gh release download "$base" -p kalori-data.tar.gz -p SHA256SUMS -D "$RUNNER_TEMP/seed"
+            (cd "$RUNNER_TEMP/seed" && sha256sum -c --ignore-missing SHA256SUMS)
+            tar -xzf "$RUNNER_TEMP/seed/kalori-data.tar.gz" -C "$RUNNER_TEMP/seed"
+            for n in $(seq 0 $((NSHARDS - 1))); do
+              [ ! -f "$RUNNER_TEMP/seed/shards/shard-$n.jsonl" ] || gzip -c "$RUNNER_TEMP/seed/shards/shard-$n.jsonl" > "$d/shard-$n.jsonl.gz"
+              [ ! -f "$RUNNER_TEMP/seed/state/state-$n.json" ] || cp "$RUNNER_TEMP/seed/state/state-$n.json" "$d/"
+            done
+            jq -n --arg since "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg from "$base" '{since: $since, seeded_from: $from}' > "$d/run.json"
+            gh release create "$WIP" --prerelease --latest=false --target "$GITHUB_SHA" --title "$WIP" \
+              --notes "Kalori refresh in progress (seeded from $base); deleted when published." "$d"/*
+            echo "seeded $WIP from $base"
+          else
+            id=$(gh api "repos/$GH_REPO/releases/tags/$WIP" \
+              --jq '[.assets[] | select(.state == "uploaded" and (.name == "run.json" or (.name | startswith("run.json."))))] | sort_by(.created_at) | last | .id // empty')
+            [ -z "$id" ] || gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$id" > "$d/run.json"
+            # (lost or stale, run.json is only made again: a new name, the old ones deleted after)
+            if [ ! -s "$d/run.json" ] || [ "$WEEKLY" = true ]; then
+              jq -n --arg since "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{since: $since, seeded_from: "an unfinished kalori-wip"}' > "$d/run.json"
+              u="run.json.$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"; cp "$d/run.json" "$d/$u"
+              gh release upload "$WIP" "$d/$u"
+              a=$(gh api "repos/$GH_REPO/releases/tags/$WIP" --jq '[.assets[] | select(.name == "run.json" or (.name | startswith("run.json.")))]')
+              for old in $(echo "$a" | jq -r --arg u "$u" '.[] | select(.name != $u) | .id'); do gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"; done
+              gh api -X PATCH "repos/$GH_REPO/releases/assets/$(echo "$a" | jq -r --arg u "$u" '.[] | select(.name == $u) | .id')" -f name=run.json --silent
+            fi
+          fi
+          echo "since=$(jq -r .since "$d/run.json")" >> "$GITHUB_OUTPUT"
+      - name: The sitemap, once a round
+        run: python3 -I food-data/scripts/kalori_scrape.py sitemap --out "$RUNNER_TEMP/sitemap.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sitemap
+          path: ${{ runner.temp }}/sitemap.json
+          retention-days: 3
+          overwrite: true
+      # The tab shows a refresh under way (this round, its shards); the status job's final one replaces it. Never a
+      # smoke or partial run's, never off main; a failed write only warns.
+      - name: status.json, running
+        if: github.ref == 'refs/heads/main' && env.WIP == 'kalori-wip' && !inputs.only_shops && !inputs.max_requests
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHARDS: ${{ inputs.shards || '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]' }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+        run: |
+          gh auth setup-git
+          started=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          .github/scripts/kalori-status.sh running --run-id "$GITHUB_RUN_ID" \
+            --run-url "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --event "$GITHUB_EVENT_NAME" \
+            --round "$ATTEMPT" --started-at "$started" --shards-done $((NSHARDS - $(echo "$SHARDS" | jq length)))
+
+  shard:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: ${{ fromJSON(inputs.shards || '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]') }}
+    env:
+      N: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: food-data/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sitemap
+          path: ${{ runner.temp }}
+      # The newest whole copy of each file: X, or X.<run>-<attempt>-<try> a save left before its rename (below). Each one
+      # the release has must download (else the shard would start over and its save overwrite the release's copy).
+      - name: Download this shard's files
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/s"; mkdir -p "$d"
+          for f in "state-$N.json" "shard-$N.jsonl.gz"; do
+            id=$(gh api "repos/$GH_REPO/releases/tags/$WIP" --jq "[.assets[] | select(.state == \"uploaded\" and (.name == \"$f\" or (.name | startswith(\"$f.\"))))] | sort_by(.created_at) | last | .id // empty")
+            [ -z "$id" ] || gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$id" > "$d/$f"
+          done
+          ls -l "$d"
+      # Exit codes: 0 done or out of budget, 2 the 429 limit, 3 network errors, 4 a layout drift, 5 the no-nutrition
+      # cap (too many new marks: undone), 1 a crash. The code goes to an artifact: the retry re-runs 2, 3 and a shard
+      # with none (a lost or timed-out job), as a failed matrix job alone doesn't say why.
+      - name: Scrape
+        env:
+          TOTAL_RATE: ${{ inputs.total_rate || '16' }}
+          BUDGET: ${{ inputs.budget_minutes || '330' }}
+          SINCE: ${{ needs.setup.outputs.since }}
+          ONLY_SHOPS: ${{ inputs.only_shops }}
+          MAX_REQUESTS: ${{ inputs.max_requests }}
+          REFETCH_BEFORE: ${{ inputs.refetch_before }}
+          RECHECK: ${{ inputs.recheck_no_nutrition || false }}
+        run: |
+          d="$RUNNER_TEMP/s"
+          [[ "$BUDGET" =~ ^[0-9]+$ ]] || { echo "::error::budget_minutes is not a number"; exit 1; }
+          budget=$(( BUDGET > 330 ? 330 : BUDGET ))   # the save after it fits in the job's 350
+          set -- --shards "$NSHARDS" --total-rate "$TOTAL_RATE" --budget-minutes "$budget" --since "$SINCE" \
+            --sitemap "$RUNNER_TEMP/sitemap.json" --state "$d/state-$N.json" --data "$d/shard-$N.jsonl.gz"
+          [ -z "$ONLY_SHOPS" ] || set -- "$@" --only-shops "$ONLY_SHOPS"
+          [ -z "$MAX_REQUESTS" ] || set -- "$@" --max-requests "$MAX_REQUESTS"
+          [ -z "$REFETCH_BEFORE" ] || set -- "$@" --refetch-before "$REFETCH_BEFORE"
+          [ "$RECHECK" != true ] || set -- "$@" --recheck-no-nutrition
+          code=0
+          python3 -I food-data/scripts/kalori_scrape.py shard "$N" "$@" || code=$?
+          mkdir -p "$RUNNER_TEMP/exit"; echo "$code" > "$RUNNER_TEMP/exit/exit-$N"
+          echo "shard $N: exit $code"
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: exit-${{ matrix.shard }}
+          path: ${{ runner.temp }}/exit/
+          if-no-files-found: ignore
+          retention-days: 3
+          overwrite: true
+      # always(): a failed or cancelled shard's progress too. Never a moment without a whole copy, never a clobber: upload
+      # under a new name, then delete X, rename the new one to X, delete the older copies (a stop between leaves the new
+      # one, which the next download takes as the newest).
+      - name: Save this shard's files to the wip release
+        if: always() && steps.download.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/s"
+          for f in "state-$N.json" "shard-$N.jsonl.gz"; do
+            [ -f "$d/$f" ] || continue
+            for i in 1 2 3; do
+              u="$f.$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$i"; cp "$d/$f" "$d/$u"
+              gh release upload "$WIP" "$d/$u" && break
+              u=; sleep $((i * 5))
+            done
+            [ -n "$u" ] || { echo "::error::$f did not upload"; exit 1; }
+            a=$(gh api "repos/$GH_REPO/releases/tags/$WIP" --jq "[.assets[] | select(.name == \"$f\" or (.name | startswith(\"$f.\")))]")
+            new=$(echo "$a" | jq -r --arg u "$u" '.[] | select(.name == $u and .state == "uploaded") | .id')
+            [ -n "$new" ] || { echo "::error::$u is not on the release"; exit 1; }
+            old=$(echo "$a" | jq -r --arg f "$f" '.[] | select(.name == $f) | .id')
+            [ -z "$old" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
+            gh api -X PATCH "repos/$GH_REPO/releases/assets/$new" -f name="$f" --silent
+            for id in $(echo "$a" | jq -r --arg u "$u" --arg f "$f" '.[] | select(.name != $u and .name != $f) | .id'); do
+              gh api -X DELETE "repos/$GH_REPO/releases/assets/$id"
+            done
+            echo "saved $f ($(stat -c %s "$d/$f") bytes)"
+          done
+
+  retry:
+    needs: shard
+    if: ${{ !cancelled() && (needs.shard.result == 'failure' || needs.shard.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    outputs:
+      retried: ${{ steps.retry.outputs.retried }}
+      exhausted: ${{ steps.retry.outputs.exhausted }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: exit-*
+          path: ${{ runner.temp }}/exit
+          merge-multiple: true
+      # Retried: the site's limits (2: 429s, 3: network) and a shard with no code (its job lost, timed out or cancelled
+      # alone); 1, 4 and 5 need a person. `retried` / `exhausted` tell the alert. A cancelled run never gets here.
+      - name: Re-dispatch the shards that hit the site's limits or were lost
+        id: retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHARDS: ${{ inputs.shards || '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]' }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+          MAX_ATTEMPTS: ${{ inputs.max_attempts || '10' }}
+          TOTAL_RATE: ${{ inputs.total_rate || '16' }}
+          BUDGET: ${{ inputs.budget_minutes || '330' }}
+          ONLY_SHOPS: ${{ inputs.only_shops }}
+          MAX_REQUESTS: ${{ inputs.max_requests }}
+          REFETCH_BEFORE: ${{ inputs.refetch_before }}
+          RECHECK: ${{ inputs.recheck_no_nutrition || false }}
+          ALLOW_BIG: ${{ inputs.allow_big_diff || false }}
+        run: |
+          grep -H . "$RUNNER_TEMP"/exit/exit-* 2>/dev/null | grep -v ':0$' || true
+          retry=$(for n in $(echo "$SHARDS" | jq -r '.[]'); do
+            f="$RUNNER_TEMP/exit/exit-$n"
+            if [ ! -f "$f" ] || grep -qxE '2|3' "$f"; then echo "$n"; fi
+          done | sort -n | paste -sd, -)
+          [ -n "$retry" ] || { echo "no shard to retry"; exit 0; }
+          if [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
+            echo "exhausted=$retry" >> "$GITHUB_OUTPUT"
+            echo "::error::shards $retry still failing after $ATTEMPT rounds"; exit 1
+          fi
+          echo "re-dispatching shards $retry (round $((ATTEMPT + 1)) of $MAX_ATTEMPTS)"
+          gh workflow run kalori-scrape.yml --ref "$GITHUB_REF_NAME" -f shards="[$retry]" -f attempt=$((ATTEMPT + 1)) \
+            -f max_attempts="$MAX_ATTEMPTS" -f total_rate="$TOTAL_RATE" -f budget_minutes="$BUDGET" \
+            -f only_shops="$ONLY_SHOPS" -f max_requests="$MAX_REQUESTS" -f refetch_before="$REFETCH_BEFORE" \
+            -f recheck_no_nutrition="$RECHECK" -f allow_big_diff="$ALLOW_BIG" -f wip_tag="$WIP"
+          echo "retried=$retry" >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: [setup, shard]
+    if: ${{ !cancelled() && needs.setup.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      complete: ${{ steps.coverage.outcome == 'success' && '1' || '0' }}
+      diff: ${{ steps.diff.outputs.code }}
+      tag: ${{ steps.publish.outputs.tag }}
+      diff_sha: ${{ steps.digest.outputs.diff }}
+      cov_sha: ${{ steps.digest.outputs.coverage }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: food-data/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sitemap
+          path: ${{ runner.temp }}
+      # Each file's newest whole copy (the shards' save, above).
+      - name: Download every shard's files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/wip"; mkdir -p "$d"
+          gh api "repos/$GH_REPO/releases/tags/$WIP" --jq '[.assets[] | select(.state == "uploaded")
+              | .base = (.name | sub("\\.[0-9]+-[0-9]+(-[0-9]+)?$"; ""))] | group_by(.base) | map(sort_by(.created_at) | last)
+              | .[] | "\(.id) \(.base)"' > "$RUNNER_TEMP/assets"
+          while read -r id name; do
+            [[ "$name" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || { echo "::error::odd asset name $name"; exit 1; }
+            gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$id" > "$d/$name"
+          done < "$RUNNER_TEMP/assets"
+          ls -l "$d"
+      # Red when incomplete or broken; the tables go to the summary either way.
+      - name: Coverage
+        id: coverage
+        continue-on-error: true
+        run: |
+          python3 -I food-data/scripts/kalori_scrape.py coverage --dir "$RUNNER_TEMP/wip" \
+            --sitemap "$RUNNER_TEMP/sitemap.json" --out "$RUNNER_TEMP/coverage.json" --strict
+      # Against the accepted release (main's KALORI_TAG), never the newest: a dated release left unmerged is rejected.
+      - name: Compact and diff against the accepted release
+        id: diff
+        if: steps.coverage.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOW_BIG: ${{ inputs.allow_big_diff || false }}
+        run: |
+          new="$RUNNER_TEMP/new"; old="$RUNNER_TEMP/old"; mkdir -p "$new" "$old"
+          python3 -I food-data/scripts/kalori_scrape.py compact --dir "$RUNNER_TEMP/wip" --out "$new/shards"
+          base=$(gh api "repos/$GH_REPO/contents/food-data/scripts/fetch.py?ref=main" --jq .content | base64 -d \
+            | sed -n "s/^KALORI_TAG = '\(kalori-[0-9a-z-]*\)'$/\1/p")
+          ok=$(gh release view "$base" --json isDraft,isPrerelease --jq 'if .isDraft or .isPrerelease then "no" else "yes" end' 2>/dev/null) || ok=
+          [ "$ok" = yes ] || { echo "::error::main's KALORI_TAG ($base) is not a published release"; exit 1; }
+          gh release download "$base" -p kalori-data.tar.gz -p SHA256SUMS -D "$old"
+          (cd "$old" && sha256sum -c --ignore-missing SHA256SUMS)
+          tar -xzf "$old/kalori-data.tar.gz" -C "$old"
+          echo "old=$base" >> "$GITHUB_OUTPUT"
+          code=0
+          python3 -I food-data/scripts/kalori_scrape.py diff --old "$old/shards" --new "$new/shards" \
+            --out "$RUNNER_TEMP/diff.json" | tee -a "$GITHUB_STEP_SUMMARY" || code=${PIPESTATUS[0]}
+          if [ "$code" = 6 ] && [ "$ALLOW_BIG" = true ]; then echo "::warning::over the diff's limits, published anyway (allow_big_diff)"; code=0; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = 0 ] || echo "::error::the diff against $base refused publishing (exit $code; docs/ops/runbook.md \"Refresh Kalori\")"
+          exit "$code"
+      # Only a whole, default refresh on main: a smoke test (another wip_tag), a partial one (only_shops, max_requests)
+      # or a run from another branch never. A draft first: the assets uploaded and checked, then published; on any
+      # failure the draft is deleted (no half release to trip the next run).
+      - name: Publish kalori-YYYY-MM-DD
+        id: publish
+        if: >-
+          steps.diff.outcome == 'success' && github.ref == 'refs/heads/main' &&
+          (inputs.wip_tag || 'kalori-wip') == 'kalori-wip' && !inputs.only_shops && !inputs.max_requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ steps.diff.outputs.old }}
+        run: |
+          d="$RUNNER_TEMP/pub"; mkdir -p "$d/state"
+          mv "$RUNNER_TEMP/new/shards" "$d/shards"
+          cp "$RUNNER_TEMP/wip"/state-*.json "$d/state/" 2>/dev/null || true
+          cp "$RUNNER_TEMP/coverage.json" "$RUNNER_TEMP/diff.json" "$RUNNER_TEMP/wip/run.json" "$d/"
+          tar -czf "$RUNNER_TEMP/kalori-data.tar.gz" -C "$d" shards state coverage.json diff.json run.json
+          (cd "$RUNNER_TEMP" && sha256sum kalori-data.tar.gz > SHA256SUMS)
+          tag="kalori-$(date -u +%Y-%m-%d)"; i=2
+          while gh release view "$tag" > /dev/null 2>&1; do tag="kalori-$(date -u +%Y-%m-%d)-$i"; i=$((i + 1)); done
+          notes=$(jq -rn --slurpfile c "$RUNNER_TEMP/coverage.json" --slurpfile f "$RUNNER_TEMP/diff.json" --arg old "$OLD" '
+            ($c[0].summary.products // {}) as $p | ($f[0].totals // $f[0]) as $t |
+            "Kalori data: \($p.fetched // "?") products fetched of \($p.discovered // "?") listed, \($c[0].summary.shops.tracked // "?") shops.\n" +
+            "Against \($old): \($t | to_entries | map(select(.value | type == "number") | "\(.key) \(.value)") | join(", ")).\n\n" +
+            "kalori-data.tar.gz: shards/shard-N.jsonl (one line a product), state/, coverage.json, diff.json, run.json. " +
+            "Accepted when its update (fetch.py KALORI_TAG) is on main: merged by itself within the bands, else its held PR; " +
+            "rejected: the PR left unmerged, the merge reverted, or the release deleted " +
+            "(docs/ops/runbook.md \"Refresh Kalori\")."')
+          published=
+          trap '[ -n "$published" ] || gh release delete "$tag" --yes 2>/dev/null || true' EXIT
+          gh release create "$tag" --draft --latest=false --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
+          gh release upload "$tag" "$RUNNER_TEMP/kalori-data.tar.gz" "$RUNNER_TEMP/SHA256SUMS"
+          want=$(stat -c %s "$RUNNER_TEMP/kalori-data.tar.gz")
+          have=$(gh release view "$tag" --json assets --jq '[.assets[] | select(.state == "uploaded") | "\(.name)=\(.size)"] | sort | join(" ")')
+          [ "$have" = "SHA256SUMS=$(stat -c %s "$RUNNER_TEMP/SHA256SUMS") kalori-data.tar.gz=$want" ] || { echo "::error::the draft's assets: $have"; exit 1; }
+          gh release edit "$tag" --draft=false --latest
+          published=1
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          gh release delete "$WIP" --yes --cleanup-tag
+          echo "published $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The dated releases past the newest 3 (this one and two to roll back to), never the one main's KALORI_TAG pins (as
+      # the diff read it, and again now)
+      # (kalori_prune.py: by the tag's date and suffix; never a wip, draft, prerelease or other release). A failure
+      # here is a warning: the update goes on.
+      - name: Delete the older Kalori releases
+        if: steps.publish.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ steps.diff.outputs.old }}
+        run: |
+          now=$(gh api "repos/$GH_REPO/contents/food-data/scripts/fetch.py?ref=main" --jq .content | base64 -d \
+            | sed -n "s/^KALORI_TAG = '\(kalori-[0-9a-z-]*\)'$/\1/p")
+          gone=$(gh release list --limit 200 --json tagName,isDraft,isPrerelease | python3 -I food-data/scripts/kalori_prune.py --pinned "$OLD" --pinned "${now:-$OLD}")
+          for t in $gone; do gh release delete "$t" --yes --cleanup-tag && echo "deleted $t" | tee -a "$GITHUB_STEP_SUMMARY"; done
+      # For update-merge's gates and the status (whatever the diff said). Any job of the run can upload an artifact by
+      # this name: update-merge takes it only when its digests match these outputs, which no other job can set.
+      - name: The report's digests
+        id: digest
+        if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
+        run: |
+          for f in diff coverage; do
+            [ ! -f "$RUNNER_TEMP/$f.json" ] || echo "$f=$(sha256sum < "$RUNNER_TEMP/$f.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
+        with:
+          name: kalori-report
+          path: |
+            ${{ runner.temp }}/coverage.json
+            ${{ runner.temp }}/diff.json
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+      # A smoke test's own wip release goes once no retry round is coming (all its shards ended well).
+      - name: Delete the smoke test's wip release
+        if: ${{ !cancelled() && (inputs.wip_tag || 'kalori-wip') != 'kalori-wip' && needs.shard.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "$WIP" --yes --cleanup-tag
+      # (a smoke test or a partial run is incomplete by design: a notice, not a red run)
+      - name: Fail on an incomplete round
+        if: >-
+          steps.coverage.outcome != 'success' &&
+          (inputs.wip_tag || 'kalori-wip') == 'kalori-wip' && !inputs.only_shops && !inputs.max_requests
+        run: echo "::notice::coverage incomplete (see the summary); the retry's round, or another dispatch, continues"; exit 1
+      - name: Note a partial run's coverage
+        if: >-
+          steps.coverage.outcome != 'success' &&
+          ((inputs.wip_tag || 'kalori-wip') != 'kalori-wip' || inputs.only_shops || inputs.max_requests)
+        run: echo '::notice::a smoke or partial run, so coverage is incomplete by design; nothing published'
+
+  # The published release into the app, in two jobs: update-build runs npm (dependency code) with a read-only token
+  # and no GH_TOKEN: KALORI_TAG bumped, kalori.json alone (food:data --only kalori: CI has no other out/ files), the
+  # tests; it uploads the three changed files, a body and the tests' status, and names the main it built on (`base`).
+  # update-merge (no npm) trusts none of it unchecked (below).
+  update-build:
+    needs: report
+    if: needs.report.outputs.tag != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      base: ${{ steps.base.outputs.base }}
+    env:
+      TAG: ${{ needs.report.outputs.tag }}
+    steps:
+      # (what the conversion and the food tests read; not static/'s 500 MB of art, audio and rooms)
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          ref: main
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /food-data/
+            /.github/scripts/
+            /its/contract-example.json
+            /app/*
+            !/app/static/*
+            /app/static/food/
+            /app/static/food-img/
+            /app/static/art/manifest.json
+            /app/static/audio/manifest.json
+      # (no npm cache: this job's dependency code must not write a cache main's other jobs restore)
+      - name: The main it builds on
+        id: base
+        run: echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kalori-report
+          path: ${{ runner.temp }}/report
+      - name: kalori.json from the release
+        run: |
+          jq '.cols.id | length' app/static/food/kalori.json > "$RUNNER_TEMP/before"
+          sed -i "s/^KALORI_TAG = '[^']*'$/KALORI_TAG = '$TAG'/" food-data/scripts/fetch.py
+          grep -qx "KALORI_TAG = '$TAG'" food-data/scripts/fetch.py
+          python3 -I food-data/scripts/fetch.py kalori
+          python3 -I food-data/scripts/kalori_convert.py food-data/raw/kalori --off app/static/food/products.json \
+            --out food-data/out/kalori.json | tee "$RUNNER_TEMP/convert.json"
+          cd app
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run food:data -- --only kalori
+      # Both run whatever the other gives; their results go in the body, and a failure holds the update (gate `tests`).
+      - name: Tests
+        id: tests
+        run: |
+          py=0; vt=0
+          python3 -I -m unittest discover -s food-data/scripts/tests > "$RUNNER_TEMP/py.log" 2>&1 || py=$?
+          (cd app && npx vitest run src/lib/food src/lib/components/food src/service-worker) > "$RUNNER_TEMP/vitest.log" 2>&1 || vt=$?
+          tail -5 "$RUNNER_TEMP/py.log"; tail -8 "$RUNNER_TEMP/vitest.log"
+          res() { [ "$1" = 0 ] && echo pass || echo "**FAIL**"; }
+          {
+            echo "- Python, food-data/scripts/tests: $(res $py) ($(grep -E '^(Ran|OK|FAILED)' "$RUNNER_TEMP/py.log" | tr '\n' ' '))"
+            echo "- vitest, src/lib/food, src/lib/components/food, src/service-worker: $(res $vt) ($(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/vitest.log" | grep -E '^ +Tests ' | xargs))"
+          } > "$RUNNER_TEMP/tests.md"
+          [ $py = 0 ] && [ $vt = 0 ] && echo 1 > "$RUNNER_TEMP/ok" || echo 0 > "$RUNNER_TEMP/ok"
+      - name: The update, for update-merge
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          r="$RUNNER_TEMP"; u="$r/update"; mkdir -p "$u/files/food-data/scripts" "$u/files/app/static/food"
+          cp food-data/scripts/fetch.py "$u/files/food-data/scripts/"
+          cp app/static/food/kalori.json app/static/food/index.json "$u/files/app/static/food/"
+          cp "$r/ok" "$u/ok"
+          jq -rn --arg tag "$TAG" --arg repo "$REPO" --argjson before "$(cat "$r/before")" \
+            --slurpfile k "$r/convert.json" --slurpfile c "$r/report/coverage.json" --slurpfile d "$r/report/diff.json" '
+            ($k[0]) as $k | ($c[0].summary) as $c | ($d[0].totals) as $t |
+            "Kalori data from the release [\($tag)](https://github.com/\($repo)/releases/tag/\($tag)) (kalori-scrape.yml).\n\n" +
+            "| | |\n|---|---|\n" +
+            "| items in kalori.json | \($before) → \($k.items) (\($k.shops) shops, \($k.ended) ended) |\n" +
+            "| products (the crawl) | \($t.products_old) → \($t.products_new); coverage complete: \($c.complete) |\n" +
+            "| added · gone · renamed | \($t.added) · \($t.gone) · \($t.renamed) |\n" +
+            "| values changed · est changed · ended changed | \($t.values_changed) · \($t.est_changed) · \($t.ended_changed) |\n" +
+            "| dropped by the converter | \($k.dropped | to_entries | map("\(.key) \(.value)") | join(", ")) |\n"' > "$u/body.md"
+          { echo; echo "Tests:"; cat "$r/tests.md"; } >> "$u/body.md"
+          cat "$u/body.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kalori-update
+          path: ${{ runner.temp }}/update/
+          retention-days: 7
+          overwrite: true
+
+
+  # The update into main with no person (docs/food-data.md "Kalori": the automatic merge). No npm here, and nothing
+  # from update-build taken unchecked: its files are checked against BASE (the main it built on, an ancestor of main),
+  # kalori.json against this job's own conversion of the release; the gates come from trusted inputs only (the report
+  # job's diff.json and coverage.json, their digests checked; the kalori.json made here and BASE's; status.json's
+  # history and the accepted drops), update-build's test flag only one more required signal; the bytes committed are
+  # this job's own (update-build's must equal them). Within every band, or past band_* ones only (no
+  # person's gate: the status notes the bands passed, the deploy check reverts on red Food data checks): the commit onto
+  # main (re-applied while main's food files are still BASE's, else held: main_moved); the status job writes the status,
+  # then dispatches the deploy. A failed test, or main_moved: the branch kalori-update/<tag> (no PR), held; the next
+  # weekly run redoes the update. Its verdict and reasons go to the status job.
+  update-merge:
+    needs: [report, update-build]
+    if: needs.report.outputs.tag != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write       # the push to main, a held update's branch, status.json on a failure
+    outputs:
+      verdict: ${{ steps.result.outputs.verdict }}
+      reasons: ${{ steps.result.outputs.reasons }}
+      past: ${{ steps.result.outputs.past }}
+      sha: ${{ steps.merge.outputs.sha }}
+      pr: ${{ steps.held.outputs.pr }}
+      gates_sha: ${{ steps.gates.outputs.digest }}
+    env:
+      TAG: ${{ needs.report.outputs.tag }}
+      BRANCH: kalori-update/${{ needs.report.outputs.tag }}
+      BASE: ${{ needs.update-build.outputs.base }}
+      DIFF_SHA: ${{ needs.report.outputs.diff_sha }}
+      COV_SHA: ${{ needs.report.outputs.cov_sha }}
+      # The bands (kalori_status.py gates; its defaults mirror these, docs/food-data.md "Kalori" has the table): shares
+      # of the accepted release's current products (diff.json's products_old, ~54k). A normal week is well inside
+      # each; past one, merged all the same and noted (status.json's alert). With 4+ merged runs in status.json's history, added, gone, values and
+      # ended become max(this, 3x the median of the last 8 merged runs) (kalori_status.py ADAPT_*).
+      KALORI_BAND_ADDED: '0.025'    # new products (a new chain's menu is ~0.5 %)
+      KALORI_BAND_GONE: '0.015'     # gone or missing (the report's own gate refuses publishing past 5 %)
+      KALORI_BAND_VALUES: '0.01'    # kcal, P, F or C changed by over 1 % (the report's gate: 15 %)
+      KALORI_BAND_EST: '0.005'      # an estimate flag or the no-table mark changed: a parser change shows here first
+      KALORI_BAND_ENDED: '0.01'     # 販売終了かも / unlisted flipped
+      KALORI_BAND_RENAMED: '0.01'   # renamed (no code of its own: held as band_values)
+      KALORI_BAND_ITEMS: '0.02'     # |kalori.json's items, new - BASE's|
+      KALORI_SHOPS_LOST: '2'        # shops in BASE's kalori.json, none in the new one
+      KALORI_SHOPS_NEW: '10'        # shops new in kalori.json
+      KALORI_DROPS_SLACK: '0.005'   # a converter drop reason: at most the accepted release's + this share of the items
+    steps:
+      # (all history, no blobs until read: BASE and main's moves are compared as trees)
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            food-data
+            app/static/food
+            app/scripts
+            app/src/lib/food
+            .github/scripts
+      # (node alone, no npm: app/scripts/food-data.ts imports only node: and lib/food, lib/food/nodeAlone.test.ts)
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kalori-update
+          path: ${{ runner.temp }}/update
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kalori-report
+          path: ${{ runner.temp }}/report
+      # BASE is update-build's word: only an ancestor of main is taken, and everything is checked against it (a wrong
+      # one fails the checks, or holds: main_moved).
+      - name: BASE, the main update-build built on
+        run: |
+          [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::update-build's base is not a commit: '$BASE'"; exit 1; }
+          git merge-base --is-ancestor "$BASE" HEAD || { echo "::error::$BASE is not on main"; exit 1; }
+          git checkout -q --detach "$BASE"
+          r="$RUNNER_TEMP/report"
+          [ "$(sha256sum < "$r/diff.json" | cut -d' ' -f1)" = "$DIFF_SHA" ] && [ "$(sha256sum < "$r/coverage.json" | cut -d' ' -f1)" = "$COV_SHA" ] \
+            || { echo "::error::the kalori-report artifact is not the report job's (digests differ)"; exit 1; }
+      # Exactly these files, no links; fetch.py is BASE's with KALORI_TAG bumped, nothing else. kalori.json and
+      # index.json are made here: this job's own conversion of the release (fetch.py kalori checks its SHA256SUMS and
+      # coverage), shipped by BASE's food-data.ts --only kalori (as update-build), the index checked by kalori-index.sh; update-build's
+      # must be the same bytes, and these are the ones committed.
+      - name: Check the update against BASE, and make kalori.json here
+        run: |
+          u="$RUNNER_TEMP/update"
+          got=$(cd "$u" && find . -mindepth 1 ! -type d | sort | paste -sd' ' -)
+          [ "$got" = "./body.md ./files/app/static/food/index.json ./files/app/static/food/kalori.json ./files/food-data/scripts/fetch.py ./ok" ] \
+            || { echo "::error::the update holds $got"; exit 1; }
+          [ -z "$(find "$u" -type l)" ] || { echo "::error::a link in the update"; exit 1; }
+          case "$(cat "$u/ok")" in 0|1) ;; *) echo "::error::bad test status"; exit 1 ;; esac
+          sed -i "s/^KALORI_TAG = '[^']*'$/KALORI_TAG = '$TAG'/" food-data/scripts/fetch.py
+          grep -qx "KALORI_TAG = '$TAG'" food-data/scripts/fetch.py
+          cmp food-data/scripts/fetch.py "$u/files/food-data/scripts/fetch.py" || { echo "::error::fetch.py is not BASE's with the tag"; exit 1; }
+          cp app/static/food/kalori.json "$RUNNER_TEMP/old-kalori.json"
+          python3 -I food-data/scripts/fetch.py kalori
+          mkdir -p "$RUNNER_TEMP/mine"
+          python3 -I food-data/scripts/kalori_convert.py food-data/raw/kalori --off app/static/food/products.json \
+            --out "$RUNNER_TEMP/mine/kalori.json" | tail -1 > "$RUNNER_TEMP/convert.json"
+          node app/scripts/food-data.ts --only kalori "$RUNNER_TEMP/mine"
+          # (kalori-index.sh reads BASE's index.json in the folder: a second computation of the one shipped)
+          cp app/static/food/index.json "$RUNNER_TEMP/mine-index.json"
+          git show HEAD:app/static/food/index.json > app/static/food/index.json
+          .github/scripts/kalori-index.sh app/static/food "$RUNNER_TEMP/mine-index.json"
+          f="$u/files/app/static/food"
+          # (`at` is when each job's food-data.ts wrote the new version: update-build's kept, the rest must match byte for byte)
+          node -e 'const fs = require("fs"), [m, b] = process.argv.slice(1).map((p) => JSON.parse(fs.readFileSync(p, "utf8")));
+            if (!Number.isSafeInteger(b.at)) process.exit(1); m.at = b.at; fs.writeFileSync("app/static/food/index.json", JSON.stringify(m));' \
+            "$RUNNER_TEMP/mine-index.json" "$f/index.json" || { echo "::error::update-build's index.json has no at"; exit 1; }
+          cmp app/static/food/kalori.json "$f/kalori.json" || { echo "::error::update-build's kalori.json is not the release's conversion"; exit 1; }
+          cmp app/static/food/index.json "$f/index.json" || { echo "::error::update-build's index.json is not BASE's with the new kalori.json"; exit 1; }
+      - name: The gates
+        id: gates
+        env:
+          ALLOW_BIG: ${{ inputs.allow_big_diff || false }}
+        run: |
+          .github/scripts/kalori-status.sh get > "$RUNNER_TEMP/prev.json"
+          flags=; [ "$ALLOW_BIG" != true ] || flags=allow_big_diff
+          mkdir -p "$RUNNER_TEMP/gates"
+          python3 -I food-data/scripts/kalori_status.py gates --diff "$RUNNER_TEMP/report/diff.json" \
+            --coverage "$RUNNER_TEMP/report/coverage.json" --new app/static/food/kalori.json \
+            --old "$RUNNER_TEMP/old-kalori.json" --convert "$RUNNER_TEMP/convert.json" --prev "$RUNNER_TEMP/prev.json" \
+            --tests-ok "$(cat "$RUNNER_TEMP/update/ok")" --flags "$flags" --out "$RUNNER_TEMP/gates/gates.json" > "$RUNNER_TEMP/gates.md"
+          cat "$RUNNER_TEMP/gates.md" >> "$GITHUB_STEP_SUMMARY"
+          g="$RUNNER_TEMP/gates/gates.json"
+          # merge: every gate passed, or only bands (band_*) failed: a big week merges too, its bands noted
+          { echo "ok=$(jq -r 'if .ok then 1 else 0 end' "$g")"; echo "reasons=$(jq -r '.reasons | join(",")' "$g")"
+            echo "merge=$(jq -r 'if .ok or (.reasons | all(startswith("band_"))) then 1 else 0 end' "$g")"
+            echo "digest=$(sha256sum < "$g" | cut -d' ' -f1)"; } >> "$GITHUB_OUTPUT"
+      # (for the status job: the limits and the drops)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kalori-gates
+          path: ${{ runner.temp }}/gates/gates.json
+          retention-days: 7
+          overwrite: true
+      - name: The commit, on BASE
+        id: commit
+        env:
+          MERGE: ${{ steps.gates.outputs.merge }}
+          REASONS: ${{ steps.gates.outputs.reasons }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add food-data/scripts/fetch.py app/static/food/kalori.json app/static/food/index.json
+          if git diff --cached --quiet; then echo "nothing changed: no commit"; echo "changed=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # (the subject stays "(auto)" past a band too: kalori-deploy.sh reverts only that subject)
+          { if [ "$MERGE" = 1 ]; then echo "Kalori: $TAG (auto)"; else echo "Kalori: $TAG (held)"; fi
+            echo; echo "kalori.json from the release $TAG (kalori-scrape.yml)."
+            [ "$MERGE" != 1 ] || [ -z "$REASONS" ] || { echo; echo "Past the bands ($REASONS): merged all the same, noted in status.json."; }
+            echo; cat "$RUNNER_TEMP/gates.md"; } > "$RUNNER_TEMP/msg"
+          git commit -q -F "$RUNNER_TEMP/msg"
+          { echo "changed=1"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+      # Up to 5 tries: main fetched; its food files (app/static/food, food-data/scripts, food-data/data_src,
+      # app/scripts/food-data.ts) changed since BASE: held, main_moved (the checks above no longer hold); else the
+      # commit re-applied on main's tip and pushed. 5 lost races: held too (main_moved). No dispatch here: the status
+      # job writes the status first, then dispatches (the watch's outcome always lands after it).
+      - name: Into main
+        id: merge
+        if: steps.gates.outputs.merge == '1' && steps.commit.outputs.changed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.commit.outputs.commit }}
+        run: |
+          gh auth setup-git
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main
+            if ! git diff --quiet --no-renames "$BASE" FETCH_HEAD -- app/static/food food-data/scripts food-data/data_src app/scripts/food-data.ts; then
+              echo "::warning::main changed the food files since $BASE: held (main_moved)"
+              echo "moved=1" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            if [ "$(git rev-parse FETCH_HEAD)" = "$BASE" ]; then git checkout -q --detach "$COMMIT"
+            else git checkout -q --detach FETCH_HEAD && git cherry-pick "$COMMIT" > /dev/null; fi
+            if git push -q origin HEAD:refs/heads/main; then
+              sha=$(git rev-parse HEAD); echo "sha=$sha" >> "$GITHUB_OUTPUT"
+              echo "merged $TAG into main: $sha" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            sleep $((i * 5))
+          done
+          echo "::warning::the push to main lost 5 races: held (main_moved)"
+          echo "moved=1" >> "$GITHUB_OUTPUT"
+      # Held (a failed test, or main moved): the commit on BASE as kalori-update/<tag>, no PR (no person's gate: the
+      # next weekly run redoes the update on main as it is then); its compare page is the status's link.
+      - name: Held, a branch
+        id: held
+        if: steps.commit.outputs.changed == '1' && (steps.gates.outputs.merge != '1' || steps.merge.outputs.moved == '1')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.commit.outputs.commit }}
+        run: |
+          gh auth setup-git
+          git push -q --force origin "$COMMIT:refs/heads/$BRANCH"
+          url="$GITHUB_SERVER_URL/$GH_REPO/compare/main...$BRANCH"
+          echo "pr=$url" >> "$GITHUB_OUTPUT"
+          echo "held: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+      # (the status job writes too; this one speaks if that one never runs)
+      - name: status.json, on a failure
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          .github/scripts/kalori-status.sh alert --reasons update --alert-text "update-merge failed ($TAG): its log" \
+            --run-url "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+      - name: The verdict
+        id: result
+        if: always()
+        env:
+          CHANGED: ${{ steps.commit.outputs.changed }}
+          SHA: ${{ steps.merge.outputs.sha }}
+          MOVED: ${{ steps.merge.outputs.moved }}
+          PR: ${{ steps.held.outputs.pr }}
+          REASONS: ${{ steps.gates.outputs.reasons }}
+        run: |
+          past=
+          if [ -n "$SHA" ]; then v=merged; r=; past=$REASONS
+          elif [ "$CHANGED" = 0 ]; then v=nochange; r=
+          elif [ -n "$PR" ]; then v=held; r=$REASONS; [ "$MOVED" != 1 ] || r=main_moved
+          else v=error; r=update; fi
+          { echo "verdict=$v"; echo "reasons=$r"; echo "past=$past"; } >> "$GITHUB_OUTPUT"
+          echo "update-merge: $v $r${past:+ (past the bands: $past)}"
+
+  # status.json (the spec: docs/food-data.md "Kalori", the status) at the end of every run on main but a smoke or
+  # partial one: the reasons (shared codes: the app's copy, kalori-watch.yml), the accepted dataset (main's KALORI_TAG
+  # and kalori.json, read after the merge), the diff and coverage, the merge, the alert (shown as a dot on the bots
+  # tab's メニュー: no issue, no mail) and the history carried over (12 runs); after a merge, then the deploy's dispatch. A round whose retry re-dispatched is
+  # `running`; a cancelled run is written too (no alert), so the tab never stays on `running`.
+  status:
+    needs: [canary, setup, shard, retry, report, update-build, update-merge]
+    if: >-
+      always() && github.ref == 'refs/heads/main' && (inputs.wip_tag || 'kalori-wip') == 'kalori-wip' &&
+      !inputs.only_shops && !inputs.max_requests && needs.canary.outputs.published == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # the kalori-status branch
+      actions: write    # the run's start; the deploy's dispatch after a merge
+    outputs:
+      dispatched: ${{ steps.status.outputs.dispatched }}
+    # (every step `always()`: a cancelled run's steps would be skipped otherwise)
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        if: always()
+        with:
+          persist-credentials: false
+          ref: main
+          sparse-checkout: |
+            food-data/scripts
+            app/static/food
+            .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: always()
+        continue-on-error: true
+        with:
+          pattern: exit-*
+          path: ${{ runner.temp }}/exit
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: always()
+        continue-on-error: true
+        with:
+          name: kalori-report
+          path: ${{ runner.temp }}/report
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: always()
+        continue-on-error: true
+        with:
+          name: kalori-gates
+          path: ${{ runner.temp }}/gates
+      # (cancelled() is for an `if` only)
+      - name: Cancelled?
+        id: cancel
+        if: cancelled()
+        run: echo "yes=true" >> "$GITHUB_OUTPUT"
+      - name: status.json
+        id: status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANCELLED: ${{ steps.cancel.outputs.yes }}
+          CANARY: ${{ needs.canary.result }}
+          CANARY_CODE: ${{ needs.canary.outputs.code }}
+          SETUP: ${{ needs.setup.result }}
+          RETRY: ${{ needs.retry.result }}
+          RETRIED: ${{ needs.retry.outputs.retried }}
+          EXHAUSTED: ${{ needs.retry.outputs.exhausted }}
+          REPORT: ${{ needs.report.result }}
+          COMPLETE: ${{ needs.report.outputs.complete }}
+          DIFF: ${{ needs.report.outputs.diff }}
+          TAG: ${{ needs.report.outputs.tag }}
+          BUILD: ${{ needs.update-build.result }}
+          MERGE: ${{ needs.update-merge.result }}
+          VERDICT: ${{ needs.update-merge.outputs.verdict }}
+          MERGE_REASONS: ${{ needs.update-merge.outputs.reasons }}
+          MERGE_PAST: ${{ needs.update-merge.outputs.past }}
+          MERGE_SHA: ${{ needs.update-merge.outputs.sha }}
+          DIFF_SHA: ${{ needs.report.outputs.diff_sha }}
+          COV_SHA: ${{ needs.report.outputs.cov_sha }}
+          GATES_SHA: ${{ needs.update-merge.outputs.gates_sha }}
+          MERGE_PR: ${{ needs.update-merge.outputs.pr }}
+          SHARDS: ${{ inputs.shards || '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]' }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+        run: |
+          shards() { grep -lx "$1" "$RUNNER_TEMP"/exit/exit-* 2>/dev/null | sed 's/.*exit-//' | sort -n | paste -sd, - || true; }
+          codes=(); why=()
+          add() { codes+=("$1"); why+=("$2"); }
+          if [ "$CANARY" = failure ]; then
+            if [ "$CANARY_CODE" = 4 ]; then add drift "canary: layout drift (exit 4)"; else add crash "canary failed (exit ${CANARY_CODE:-?})"; fi
+          fi
+          [ "$SETUP" != failure ] || add crash "setup failed (the wip tag, the seed release or the sitemap)"
+          s=$(shards 4); [ -z "$s" ] || add drift "layout drift (exit 4) in shards $s"
+          s=$(shards 5); [ -z "$s" ] || add nonut "the no-nutrition cap (exit 5) in shards $s"
+          s=$(shards 1); [ -z "$s" ] || add crash "a crash (exit 1) in shards $s"
+          [ -z "$EXHAUSTED" ] || add limits "shards $EXHAUSTED still at the site's limits or lost after $ATTEMPT rounds"
+          [ "$RETRY" != failure ] || [ -n "$EXHAUSTED" ] || add crash "the retry could not re-dispatch"
+          # incomplete with no next round coming (shards out of budget, or failed for good)
+          if [ "$REPORT" != skipped ] && [ "$COMPLETE" != 1 ] && [ -z "$RETRIED" ]; then add incomplete "coverage incomplete, no round left"; fi
+          case "$DIFF" in ''|0) ;; 6) add diff_gate "the diff gate (exit 6): not published" ;; *) add crash "the diff failed (exit $DIFF)" ;; esac
+          if [ "$REPORT" = failure ] && [ "$COMPLETE" = 1 ] && [ "$DIFF" = 0 ] && [ -z "$TAG" ]; then add publish "publishing failed"; fi
+          [ "$BUILD" != failure ] || add update "the update failed (update-build: kalori.json or its tests' run)"
+          if [ "$MERGE" = failure ] || [ "$VERDICT" = error ]; then add update "the update failed (update-merge's checks or the push)"; fi
+          if [ "$VERDICT" = held ]; then
+            for r in ${MERGE_REASONS//,/ }; do codes+=("$r"); done
+            why+=("held: ${MERGE_REASONS//,/, } (the run's summary has the gates)")
+          fi
+          # merged past the bands: no reason (healthy), a note as the alert's text (kalori_status.py final)
+          if [ "$VERDICT" = merged ] && [ -n "$MERGE_PAST" ]; then
+            p=${MERGE_PAST//band_/}; why+=("merged past the bands (${p//,/, }): the run's summary has the gates")
+          fi
+          # (each code once, in order)
+          uniq=(); for c in "${codes[@]}"; do [[ " ${uniq[*]} " == *" $c "* ]] || uniq+=("$c"); done
+          text=; [ ${#why[@]} -eq 0 ] || { text=$(printf '%s; ' "${why[@]}"); text=${text%; }; }
+          if [ "$CANCELLED" = true ]; then result=cancelled; uniq=(); text=
+          elif [ "$VERDICT" = merged ] || [ "$VERDICT" = nochange ]; then result=published
+          elif [ "$VERDICT" = held ] || [ "$DIFF" = 6 ]; then result=held
+          elif [ ${#uniq[@]} -gt 0 ]; then result=failed
+          elif [ -n "$RETRIED" ]; then result=running
+          else result=failed; uniq=(crash); text="the run ended with nothing published and no other reason (its log)"; fi
+          # shards done: the 20 less this round's with no exit 0
+          left=0; for n in $(echo "$SHARDS" | jq -r '.[]'); do grep -qx 0 "$RUNNER_TEMP/exit/exit-$n" 2>/dev/null || left=$((left + 1)); done
+          [ -z "$TAG" ] || left=0
+          deploy=; [ -z "$MERGE_SHA" ] || deploy=pending; [ "$VERDICT" != held ] || deploy=held
+          [ -z "$text" ] || echo "::warning::$text"
+          set -- final --run-id "$GITHUB_RUN_ID" --run-url "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID" \
+            --event "$GITHUB_EVENT_NAME" --round "$ATTEMPT" --shards-done $((NSHARDS - left)) --result "$result" \
+            --reasons "$(IFS=,; echo "${uniq[*]}")" --alert-text "$text" --tag "$TAG" \
+            --fetch-py food-data/scripts/fetch.py --kalori app/static/food/kalori.json \
+            --merge-sha "$MERGE_SHA" --merge-pr "$MERGE_PR" --deploy "$deploy"
+          started=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at) || started=
+          [ -z "$started" ] || set -- "$@" --started-at "$started"
+          # (an artifact only when its digest is its job's output: any job of the run can upload one by that name)
+          for x in "report/diff.json $DIFF_SHA" "report/coverage.json $COV_SHA" "gates/gates.json $GATES_SHA"; do
+            f=${x% *}; want=${x#* }
+            [ -f "$RUNNER_TEMP/$f" ] || continue
+            if [ -n "$want" ] && [ "$(sha256sum < "$RUNNER_TEMP/$f" | cut -d' ' -f1)" = "$want" ]; then set -- "$@" "--$(basename "$f" .json)" "$RUNNER_TEMP/$f"
+            else echo "::warning::$f is not its job's (digest): left out"; fi
+          done
+          gh auth setup-git
+          KALORI_STATUS_COPY="$RUNNER_TEMP/status.json" .github/scripts/kalori-status.sh "$@"
+          { echo '```json'; cat "$RUNNER_TEMP/status.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # The deploy, only now: status.json says merge.deploy pending before the deploy-check job hears an outcome (a
+          # push with the workflow token runs no workflow; a dispatch does).
+          if [ -n "$MERGE_SHA" ] && [ "$CANCELLED" != true ]; then
+            at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            if gh workflow run pages.yml --ref main && gh workflow run food-data.yml --ref main; then
+              echo "dispatched the deploy of $MERGE_SHA"; echo "dispatched=$at" >> "$GITHUB_OUTPUT"
+            else
+              echo "::error::the dispatch of pages.yml / food-data.yml failed: run them by hand"
+              .github/scripts/kalori-status.sh deploy --sha "$MERGE_SHA" --deploy failed --reason deploy_failed \
+                --alert-text "merged, but the deploy's dispatch failed: gh workflow run pages.yml --ref main" --run-url "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+              exit 1
+            fi
+          fi
+
+  # The dispatched deploy's outcome (docs/food-data.md "Kalori": the deploy check): a run the workflow token started
+  # fires no workflow_run, so this job polls for them (.github/scripts/kalori-deploy.sh check): Food data checks failed:
+  # the commit reverted; Deploy UI failed: re-run once, then deploy_failed; both green: ok. Still pending after 160 min
+  # (this job lost): kalori-watch.yml's backstop.
+  deploy-check:
+    needs: [update-merge, status]
+    if: always() && needs.update-merge.outputs.sha != '' && needs.status.outputs.dispatched != ''
+    runs-on: ubuntu-latest
+    # 70 min for the runs (Deploy UI ~5 min, at most ~55: its jobs' limits), 70 more after a re-run
+    timeout-minutes: 150
+    permissions:
+      contents: write   # the revert, the kalori-status branch
+      actions: write    # the re-run, the dispatch
+    steps:
+      # (all history, no blobs until read: the revert reads the three files' blobs alone)
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            food-data/scripts
+            app/static/food
+            .github/scripts
+      - name: The deploy's outcome
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.update-merge.outputs.sha }}
+          SINCE: ${{ needs.status.outputs.dispatched }}
+        run: |
+          gh auth setup-git
+          .github/scripts/kalori-deploy.sh check "$SHA" "$SINCE"
+      - name: status.json, on a failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.update-merge.outputs.sha }}
+        run: |
+          gh auth setup-git
+          .github/scripts/kalori-status.sh deploy --sha "$SHA" --deploy failed --reason deploy_failed \
+            --alert-text "the deploy check of the Kalori merge failed (re-run, revert or status): its log" \
+            --run-url "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"

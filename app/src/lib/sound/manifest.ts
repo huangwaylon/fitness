@@ -1,22 +1,19 @@
 // static/audio/manifest.json → which sounds have real files (docs/design.md#audio-files). Bundled at build time like
-// the art manifest, so the engine knows synchronously what to fetch and what to synthesise. The audio SOURCE is
+// the art manifest, so the engine knows synchronously what to fetch and what to synthesise (K.K.'s songs, the
+// manifest's bulk, are their own kk.json, loaded when first needed: kk.ts). The audio SOURCE is
 // pluggable: drop a file under static/audio/, add its line to the JSON, rebuild. Unknown keys are ignored (and
 // flagged by the test), so a typo never breaks the app.
-import { asset } from '$app/paths';
 import raw from '../../../static/audio/manifest.json';
 import { isSoundId, type SoundId } from './ids.ts';
 import { WEATHERS, hourKey, type MusicFiles, type MusicTrack, type Weather } from './hourly.ts';
 import { AMBIENT_IDS, type AmbientId } from './ambient.ts';
 import { EVENT_MUSIC_IDS, type EventMusicId } from './events.ts';
+import { PLACE_IDS, type PlaceId } from './places.ts';
+import { staticUrl } from '#lib/staticUrl.ts';
+import { isText } from '#lib/contract/guards.ts';
+import { obj, track, versioned } from './track.ts';
 
-/** One of K.K.'s songs (`kk[]`, in NH's song-list order): NH's official titles, a one-shot file under audio/kk/. */
-export interface KKTrack extends MusicTrack {
-  id: string;
-  ja: string;
-  en: string;
-}
-
-interface AudioManifest {
+export interface AudioManifest {
   sfx: Partial<Record<SoundId, string>>;
   /** The opening theme (a one-shot; `start` 0). */
   opening: MusicTrack | null;
@@ -24,25 +21,17 @@ interface AudioManifest {
   ambient: Partial<Record<AmbientId, string>>;
   /** Event music (events.ts): loops like the hours, the midnight jingle and the sting one-shots. */
   events: Partial<Record<EventMusicId, MusicTrack>>;
-  kk: KKTrack[];
+  /** A building's room's music (places.ts): loops like the hours, played indoors in place of the island's. */
+  places: Partial<Record<PlaceId, MusicTrack>>;
 }
 
 const HOURS = new Set(Array.from({ length: 24 }, (_, h) => hourKey(h)));
-const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-
-/** A bare path plays from 0; `{ file, start, end?, gain? }` from `start` s (see MusicTrack). A bad `end` (not after
- *  `start`) falls back to `<audio loop>`; a bad `gain` to 0 dB. */
-function track(v: unknown): MusicTrack | null {
-  const t = str(v) ? { file: v } : obj(v);
-  if (!str(t.file)) return null;
-  const start = num(t.start) && t.start >= 0 ? t.start : 0;
-  const out: MusicTrack = { file: t.file, start };
-  if (num(t.end) && t.end > start) out.end = t.end;
-  if (num(t.gain)) out.gain = t.gain;
-  return out;
+/** An effect's or a bed's entry: `{ file, v }` (or a plain path). */
+function path(v: unknown): string | null {
+  if (isText(v)) return v;
+  const t = obj(v);
+  return isText(t.file) ? versioned(t.file, t.v) : null;
 }
 
 /** Keep the well-formed entries; `problems` lists what was dropped. */
@@ -51,7 +40,8 @@ export function parseManifest(json: unknown): { manifest: AudioManifest; problem
   const root = obj(json);
   const sfx: AudioManifest['sfx'] = {};
   for (const [k, v] of Object.entries(obj(root.sfx))) {
-    if (isSoundId(k) && str(v)) sfx[k] = v;
+    const p = path(v);
+    if (isSoundId(k) && p) sfx[k] = p;
     else problems.push(`sfx.${k}`);
   }
   const music: MusicFiles = {};
@@ -70,7 +60,8 @@ export function parseManifest(json: unknown): { manifest: AudioManifest; problem
   }
   const ambient: AudioManifest['ambient'] = {};
   for (const [k, v] of Object.entries(obj(root.ambient))) {
-    if (AMBIENT_IDS.includes(k as AmbientId) && str(v)) ambient[k as AmbientId] = v;
+    const p = path(v);
+    if (AMBIENT_IDS.includes(k as AmbientId) && p) ambient[k as AmbientId] = p;
     else problems.push(`ambient.${k}`);
   }
   const opening = root.opening === undefined || root.opening === null ? null : track(root.opening);
@@ -81,19 +72,19 @@ export function parseManifest(json: unknown): { manifest: AudioManifest; problem
     if (EVENT_MUSIC_IDS.includes(k as EventMusicId) && t) events[k as EventMusicId] = t;
     else problems.push(`events.${k}`);
   }
-  const kk: KKTrack[] = [];
-  (Array.isArray(root.kk) ? root.kk : []).forEach((v: unknown, i) => {
-    const o = obj(v), t = track(v);
-    if (t && str(o.id) && str(o.ja) && str(o.en) && !kk.some((k) => k.id === o.id)) kk.push({ id: o.id, ja: o.ja, en: o.en, ...t, start: 0 });
-    else problems.push(`kk.${i}`);
-  });
-  return { manifest: { sfx, opening: opening && { ...opening, start: 0 }, music, ambient, events, kk }, problems };
+  const places: AudioManifest['places'] = {};
+  for (const [k, v] of Object.entries(obj(root.places))) {
+    const t = track(v);
+    if (PLACE_IDS.includes(k as PlaceId) && t) places[k as PlaceId] = t;
+    else problems.push(`places.${k}`);
+  }
+  return { manifest: { sfx, opening: opening && { ...opening, start: 0 }, music, ambient, events, places }, problems };
 }
 
 export const AUDIO = parseManifest(raw).manifest;
 
 /** URL of a manifest path (under the app's base path). */
-export const audioUrl = (path: string): string => asset(`audio/${path}` as Parameters<typeof asset>[0]);
+export const audioUrl = (path: string): string => staticUrl(`audio/${path}`);
 
 /** Any hourly track at all (the settings say so when there is none yet). */
 export const hasMusic = (): boolean => Object.values(AUDIO.music).some((h) => Object.keys(h ?? {}).length > 0);

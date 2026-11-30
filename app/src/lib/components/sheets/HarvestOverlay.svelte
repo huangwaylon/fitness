@@ -3,10 +3,12 @@
   // lands here. The island stays visible behind a light cool tint; しずえ's dialogue box, one card and the CTA sit at
   // the bottom, in the thumb zone. Recap: each person's ベル of the week (their goals met), the ふたりでぜんぶ days
   // (+2 each) and the week's ベル as the one big number. 「受け取る」 is a ceremony: it records that I saw it, then the
-  // end card shows the week's coins falling into the one shared wallet: a +N pops over the jar and fades over the
-  // balance (the one resting number). No confetti (not in the games): an item-get beat.
+  // end card shows the week's coins falling into the wallet: a +N pops over the jar and fades over my wallet's balance
+  // (the one resting number; the guest's 0: it earns none). Everyone's alike, the guest's too (the user, 2026-11-25: its
+  // tap is its own recap seen; the week closes with both members'). No confetti (not in the games): an item-get beat.
   // A real modal: a native <dialog> opened with showModal() (inert background, focus trap; Esc = あとで).
   import type { HarvestView, PersonId, WeekView } from '#lib/types.ts';
+  import { harvestWaitingOn } from '#lib/model/week.ts';
   import { RULES } from '#lib/config/rules.ts';
   import Avatar from '../characters/Avatar.svelte';
   import Emote from '../characters/Emote.svelte';
@@ -17,6 +19,7 @@
   import { walletFill } from '../wallet/fill.ts';
   import { confirmHarvest } from '#lib/store/actions.ts';
   import { formatBells, formatNum, t } from '#lib/i18n/index.ts';
+  import '#lib/i18n/sheets.ts';
   import { lockScroll } from '../ui/scrollLock.ts';
   import { cue } from '#lib/sound/cues.ts';
 
@@ -37,7 +40,8 @@
   const b = $derived(harvest.bells);
 
   let step = $state<'tally' | 'done'>('tally');
-  const partnerDone = $derived(harvest.confirmedBy.includes(partner));
+  /** The member it still waits on (not me). */
+  const waiting = $derived(harvestWaitingOn(harvest, view.viewer));
 
   function receive() {
     onkeep?.();
@@ -86,7 +90,7 @@
           {#each people as who, i (who)}
             {@const pv = view.people[who]}
             <div class="trow" style="animation-delay:{0.3 + i * 0.6}s">
-              <Avatar person={who} villager={pv.villager} size={40} />
+              <Avatar worn person={who} villager={pv.villager} size={40} />
               <span class="who"><b class="nm">{pv.villagerName}</b></span>
               <b class="plus money">{formatBells(b[who], { signed: true })}</b>
             </div>
@@ -116,7 +120,7 @@
             <b class="add money">{formatBells(harvest.totalBells, { signed: true })}</b>
             <span class="bal money">{formatNum(view.wallet.balance)}<small>{t('bells.unit')}</small></span>
           </div>
-          {#if !partnerDone}<span class="mini">{t('harvest.waiting', { name: view.people[partner].villagerName })}</span>{/if}
+          {#if waiting}<span class="mini">{t('harvest.waiting', { name: view.people[waiting].villagerName })}</span>{/if}
         </section>
         <button type="button" class="btn" data-sfx="confirm" onclick={() => ondone?.()}>{t('harvest.home')}</button>
       {/if}
@@ -126,7 +130,7 @@
 
 <style>
   /* The island stays visible under a cool tint that fades in below the sky: by day a light
-     periwinkle over the sea and island only, so the clouds stay white and the sun yellow; softer at night. */
+     periwinkle over the sea and island only, so the clouds stay white and the sun yellow. */
   .overlay {
     position: fixed; inset: 0; z-index: var(--z-harvest); overflow: hidden auto; overscroll-behavior: contain;
     width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
@@ -134,13 +138,12 @@
     background: linear-gradient(to bottom, rgba(58, 72, 134, 0) 22%, rgba(58, 72, 134, .18) 48%);
     animation: fade var(--dur-base) var(--ease-soft);
   }
-  :global(:root[data-tod='night']) .overlay { background: rgba(30, 36, 80, .16); }
   .overlay:focus { outline: none; }
   .overlay::backdrop { background: transparent; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   .col {
     position: relative; z-index: 1; max-width: 440px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-    padding: calc(var(--safe-top) + 12px) calc(var(--side) + var(--safe-right)) var(--pad-bottom) calc(var(--side) + var(--safe-left));
+    padding: calc(var(--ui-top) + 12px) calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left));
   }
   /* the plate | the step dots, centred on the screen | ✕ (equal 1fr sides keep the dots on the true centre) */
   .head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px; gap: 8px; }
@@ -182,7 +185,6 @@
   /* the +N pops in over the jar as its coins land, then fades: the balance below is the one resting number */
   .add { font-size: var(--fs-talk); color: var(--leaf-text); animation: add-pop 2.6s var(--ease-soft) calc(var(--d) + .2s) both; }
   @keyframes add-pop { 0% { opacity: 0; transform: translateY(6px) scale(.7); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
-  @media (prefers-reduced-motion: reduce) { .add { animation: none; } }
   .bal { font-size: var(--fs-talk); }
   .bal small { font: 700 .75em/1 var(--font-ui); margin-left: .25em; color: var(--text-soft); }
   /* three coins fall into the jar, one after another (the week's coins landing) */
@@ -194,5 +196,4 @@
   }
   .drop i:nth-child(2) { left: -16px; } .drop i:nth-child(3) { left: 0; }
   @keyframes coin-drop { 0% { transform: translateY(-40px) scale(.7); opacity: 0; } 20% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(34px) scale(.6); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .drop { display: none; } }
 </style>

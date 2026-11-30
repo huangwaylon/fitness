@@ -4,20 +4,22 @@
 import { describe, expect, it } from 'vitest';
 import type { PersonId, RingFruit } from '#lib/types.ts';
 import { weekDays } from '#lib/time/dates.ts';
-import { RING_FRUITS, RULES, SHOP, STRETCH, shopPrice, stretchOf } from '#lib/config/rules.ts';
+import { RING_FRUITS, RULES, STRETCH, stretchOf } from '#lib/config/rules.ts';
+import { SHOP, shopPrice, PRICE_HALVED_MS } from '#lib/contract/rules.ts';
+import { GOALS } from '#lib/contract/goals.ts';
 import { allMet, earnWeek, ringBells, togetherDays, type EarnDay, type WeekEarning } from './bells.ts';
 
 const WK = '2026-11-02';
 
 type Day = Partial<Omit<EarnDay, 'date'>>;
-/** One person's week from per-day metrics (missing = no row); the Move goal defaults to 600. */
+/** One person's week from per-day metrics (missing = no row); the Move goal defaults to 600, the steps goal to 8,000. */
 const week = (ds: (Day | null)[], person: PersonId = 'A', wk = WK): WeekEarning =>
   earnWeek({
     person,
     weekKey: wk,
     days: weekDays(wk).flatMap((date, i) => {
       const d = ds[i];
-      return d ? [{ date, steps: null, exerciseMin: null, moveKcal: null, standMin: null, moveGoal: 600, ...d }] : [];
+      return d ? [{ date, steps: null, exerciseMin: null, moveKcal: null, standMin: null, moveGoal: 600, stepsGoal: 8000, ...d }] : [];
     })
   });
 
@@ -42,13 +44,16 @@ const pairWeek = (a: WeekEarning, b: WeekEarning): number =>
   [a, b].reduce((n, e) => n + e.days.reduce((m, d) => m + d.bells, 0), 0) + togetherDays(a, b).filter(Boolean).length * RULES.together;
 
 describe('the rules', () => {
-  it('are a stamp card: +1 a goal, +2 ふたりでぜんぶ, goals 60 min / 120 min / 8,000 steps', () => {
-    expect(RULES).toEqual({ goals: { exerciseMin: 60, standMin: 120, steps: 8000 }, perGoal: 1, together: 2 });
+  it('are a stamp card: +1 a goal, +2 ふたりでぜんぶ, goals 60 min / 120 min, steps 8,000 unless set (1,000–30,000 by 500)', () => {
+    expect(RULES).toEqual({ goals: { exerciseMin: 60, standMin: 120 }, perGoal: 1, together: 2, checks: 0 });
+    expect(GOALS.steps).toMatchObject({ fallback: 8000, min: 1000, max: 30000, step: 500 });
+    // the けんこう defaults for Exercise and Stand are the ベル's fixed goals (setting another never changes the ベル)
+    expect([GOALS.exercise.fallback, GOALS.stand.fallback]).toEqual([RULES.goals.exerciseMin, RULES.goals.standMin]);
   });
 
   it('がんばり: +1 per goal at 1.5×, at most +2 a day: 90 min, 180 min, 12,000 steps, 900 / 600 kcal', () => {
     expect(STRETCH).toEqual({ multiplier: 1.5, perGoal: 1, cap: 2 });
-    expect([RULES.goals.exerciseMin, RULES.goals.standMin, RULES.goals.steps, 600, 400].map(stretchOf)).toEqual([90, 180, 12000, 900, 600]);
+    expect([RULES.goals.exerciseMin, RULES.goals.standMin, GOALS.steps.fallback as number, 600, 400].map(stretchOf)).toEqual([90, 180, 12000, 900, 600]);
   });
 });
 
@@ -83,6 +88,17 @@ describe('earnWeek: one person', () => {
     expect(week([{ moveKcal: 900, moveGoal: 0 }]).days[0].met.pear).toBe(false); // no goal: never met
   });
 
+  it('🍎 is the person\'s steps goal in force that day, and its がんばり 1.5× of it', () => {
+    const days = week([
+      { steps: 9999, stepsGoal: 10000 }, { steps: 10000, stepsGoal: 10000 }, { steps: 14999, stepsGoal: 10000 }, { steps: 15000, stepsGoal: 10000 },
+      { steps: 5000, stepsGoal: 5000 }, { steps: 7500, stepsGoal: 5000 }, { steps: 30000, stepsGoal: 0 }
+    ]).days;
+    expect(days.map((d) => [d.met.apple, d.stretched.apple, d.bells])).toEqual([
+      [false, false, 0], [true, false, 1], [true, false, 1], [true, true, 2], [true, false, 1], [true, true, 2], [false, false, 0] // no goal: never met
+    ]);
+    expect(days[1].stepsGoal).toBe(10000);
+  });
+
   it('a day with no row, a missing metric or a negative value meets nothing', () => {
     const w = week([null, { steps: 9000 }, { exerciseMin: -5, moveKcal: -1, standMin: -3, steps: -10 }]);
     expect(w.days.map((d) => d.bells)).toEqual([0, 1, 0, 0, 0, 0, 0]);
@@ -93,8 +109,8 @@ describe('earnWeek: one person', () => {
     const w = earnWeek({
       person: 'B', weekKey: WK,
       days: [
-        { date: '2026-11-01', steps: 9000, exerciseMin: 70, moveKcal: 700, standMin: 200, moveGoal: 400 },
-        { date: '2026-11-03', steps: 8100, exerciseMin: 61.7, moveKcal: 401, standMin: 121, moveGoal: 400 }
+        { date: '2026-11-01', steps: 9000, exerciseMin: 70, moveKcal: 700, standMin: 200, moveGoal: 400, stepsGoal: 8000 },
+        { date: '2026-11-03', steps: 8100, exerciseMin: 61.7, moveKcal: 401, standMin: 121, moveGoal: 400, stepsGoal: 8000 }
       ]
     });
     expect(w.days.map((d) => d.date)).toEqual(weekDays(WK));
@@ -199,10 +215,17 @@ describe('the numbers check (docs/design.md#economy)', () => {
     expect(pairWeek(week(days), week(days, 'B'))).toBe(28);
   });
 
-  it('the two rewards against it: おやつ 8, 外食 15; the most a week pays is 4 of each, a typical week two of each', () => {
-    expect(SHOP).toEqual([{ id: 'snack', bells: 8 }, { id: 'dinner', bells: 15 }]);
-    expect(98 - 4 * shopPrice('snack')! - 4 * shopPrice('dinner')!).toBe(6);
-    expect(52 - 2 * shopPrice('snack')! - 2 * shopPrice('dinner')!).toBe(6);
+  it('the two rewards against each wallet (half the pair’s week): おやつ 20, 外食 35; a perfect week is one 外食 each, the most a week pays is a 外食 or two おやつ, a typical week one おやつ, three typical weeks a 外食 and two おやつ', () => {
+    expect(SHOP).toEqual([{ id: 'snack', bells: 20 }, { id: 'dinner', bells: 35 }]);
+    const snack = shopPrice('snack', PRICE_HALVED_MS)!, dinner = shopPrice('dinner', PRICE_HALVED_MS)!;
+    expect(70 / 2 - dinner).toBe(0);
+    expect(98 / 2 - dinner).toBe(14);
+    expect(98 / 2 - 2 * snack).toBe(9);
+    expect(98 / 2 < snack + dinner).toBe(true);
+    expect(52 / 2 - snack).toBe(6);
+    expect(52 / 2 < dinner).toBe(true);
+    expect(3 * 52 / 2 - dinner - 2 * snack).toBe(3);
+    expect(28 / 2 < snack).toBe(true);
   });
 });
 
