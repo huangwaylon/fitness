@@ -1,8 +1,5 @@
-// お金's change history (docs/finance.md "History"), the desk's 変更履歴 tab and 履歴 drawer and the phone's 変更履歴
-// sheet alike: the record's `finlog` rows read as changes (each field before → after in the desk's words, a no-op row
-// dropped), grouped by batch (`g`: a desk bulk change, a ⌘Z, an import), each group named (一括変更 n件 /
-// 元に戻す / 移行 n件 / 取り込み n件 / the one change's line) with what it moved the balance by; the feed paged a group-count at a time
-// over finlog's pages; the CSV export's table. Pure (the reads injected).
+// お金's change history (docs/finance.md "History"): finlog rows read as changes in the desk's words, grouped by
+// batch, each group named with what it moved the balance by; the feed paged over finlog; the CSV table. Pure.
 import { finEntryOf, finNet, FINLOG_PAGE_MAX, type FinLogQuery, type FinLogRow } from '#lib/contract/finance.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
 import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
@@ -117,7 +114,7 @@ export function groupsOf(changes: readonly Change[]): Group[] {
     }
     out.push({ key: `k${c.seq}`, g: c.g, who: c.who, at: c.at, kind: 'single', rows: [c], net: c.net });
   }
-  // (who `imp`: the admin's import, the 11-28 carry-over's `sync-…` run among them, whatever its g: 移行)
+  // (who `imp`: the admin's import, whatever its g: 移行)
   for (const grp of out) {
     grp.kind = grp.who === 'imp' ? 'moved' : !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : IMPORT_ID.test(grp.g) ? 'import' : grp.rows.length > 1 ? 'bulk' : 'single';
   }
@@ -157,21 +154,23 @@ export function changeLine(c: Change, names: Names): string {
   return [subject, KIND_WORD[c.kind], parts.join('、')].filter(Boolean).join(' ');
 }
 
-/** A group's 何を: 一括変更 n件, 取り消し (a ⌘Z: its line when one), 移行 n件 (the admin's import), 取り込み n件 (the desk's), or the
- *  one change's line. */
+/** A group's 何を: 一括変更 n件, 取り消し (a ⌘Z: its line when one), n件 (the admin's import, by 移行), 取り込み n件 (the
+ *  desk's), or the one change's line. */
 export function groupLine(grp: Group, names: Names): string {
   const n = grp.rows.length;
   switch (grp.kind) {
     case 'bulk': return `一括変更 ${n}件`;
-    case 'moved': return `移行 ${n}件`;
+    case 'moved': return `${n}件`;
     case 'import': return `取り込み ${n}件`;
     case 'undo': return n === 1 ? `取り消し: ${changeLine(grp.rows[0], names)}` : `取り消し ${n}件`;
     case 'single': return changeLine(grp.rows[0], names);
   }
 }
 
-/** What a group moved the balance by, in words (money's direction never in a hue): 「残高 ¥200 ウェイ側へ」; '' for none. */
-export const netText = (net: number, names: Names): string => (net ? `残高 ${formatYen(Math.abs(net))} ${net > 0 ? names.A : names.B}側へ` : '');
+/** What a group moved the balance by, in the desk's balance words (labels.ts balanceLine, money's direction never in a
+ *  hue): 「残高 うめがウェイに +¥200」; '' for none. */
+export const netText = (net: number, names: Names): string =>
+  net ? `残高 ${net > 0 ? `${names.B}が${names.A}に` : `${names.A}が${names.B}に`} +${formatYen(Math.abs(net))}` : '';
 
 // ---------------------------------------------------------------- the feed
 

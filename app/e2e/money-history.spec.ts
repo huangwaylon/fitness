@@ -48,7 +48,7 @@ test.describe('the desk: 変更履歴', () => {
     await expect(groups(page).nth(1).locator('.when')).toHaveText(/^2026\/11\/04 12:\d\d$/);
     await expect(groups(page).nth(1)).toContainText(`ドラッグストア ¥3,040 → ¥3,400`);
     // (ウェイ paid, 70 % his: うめ owes ¥1,020 of ¥3,400 where she owed ¥912 of ¥3,040)
-    await expect(groups(page).nth(1).locator('.net')).toHaveText('残高 ¥108 ウェイ側へ');
+    await expect(groups(page).nth(1).locator('.net')).toHaveText('残高 うめがウェイに +¥108');
     const undo = groups(page).nth(2), bulk = groups(page).nth(3);
     await expect(undo).toHaveAttribute('data-log-group', 'undo');
     await expect(undo).toContainText('取り消し 5件');
@@ -93,7 +93,7 @@ test.describe('the desk: 変更履歴', () => {
     const moved = groups(page).first();
     await expect(moved).toHaveAttribute('data-log-group', 'moved');
     await expect(moved.locator('.who')).toHaveText('移行');
-    await expect(moved).toContainText('移行 2件');
+    await expect(moved.locator('.what')).toHaveText('2件');
     await moved.locator('button[aria-expanded]').click();
     await expect(moved.locator('[data-log-row]')).toHaveCount(2);
 
@@ -104,8 +104,8 @@ test.describe('the desk: 変更履歴', () => {
     const lines = readFileSync((await csv.path())!, 'utf8').split('\r\n');
     expect(lines[0]).toBe('﻿日時,誰,まとめ,対象,ID,内容,変更,残高への影響(A側),グループ');
     expect(lines.slice(1, -1)).toEqual([
-      expect.stringMatching(/^2026\/11\/04 12:\d\d,移行,移行 2件,支出,s2,パン,追加 \/ 金額: ¥800 \/ .*,-400,\S+$/),
-      expect.stringMatching(/^2026\/11\/04 12:\d\d,移行,移行 2件,支出,s1,'=1\+1,"追加 \/ 金額: ¥1,200 \/ .*",600,\S+$/)
+      expect.stringMatching(/^2026\/11\/04 12:\d\d,移行,2件,支出,s2,パン,追加 \/ 金額: ¥800 \/ .*,-400,\S+$/),
+      expect.stringMatching(/^2026\/11\/04 12:\d\d,移行,2件,支出,s1,'=1\+1,"追加 \/ 金額: ¥1,200 \/ .*",600,\S+$/)
     ]);
     expect(lines.at(-1)).toBe('');
   });
@@ -203,7 +203,7 @@ test.describe('the phone: 変更履歴', () => {
     await expect(list.nth(1)).toContainText('スーパー 追加 ¥3,200');
     await expect(page.locator('[data-fin-history] [data-fin-history-more]')).toHaveCount(0);
     await shot(page, 'phone-history');
-    await press(page.locator('[data-fin-history-close]'));
+    await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
     await expect(page.locator('[data-fin-settings-sheet]')).toBeVisible();
     await press(page.locator('[data-fin-settings-close]'));
 
@@ -211,9 +211,28 @@ test.describe('the phone: 変更履歴', () => {
     await page.locator('[data-fin-field="desc"]').fill('スーパーX');
     await press(page.locator('[data-fin-entry-history]'));
     await expect(page.locator('[data-fin-history="e-1"] [data-fin-change]')).toHaveCount(2);
-    await press(page.locator('[data-fin-history-close]'));
+    await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
     // (back on the form, as typed)
     await expect(page.locator('[data-fin-field="desc"]')).toHaveValue('スーパーX');
+    await ctx.close();
+  });
+
+  test('a batch of several (the admin\'s import): 2件 by 移行, a ▸ that opens to its rows', async ({ browser }) => {
+    const record = newRecord();
+    expect(record.finImport([{ type: 'fin_e', data: SUPER }, { type: 'fin_e', data: { ...SUPER, id: 'e-2', desc: 'パン' } }], 'sync-20261128')).toMatchObject({ ok: true, added: 2 });
+    const { ctx, page } = await phone(browser, record);
+    await press(page.locator('[data-fin-settings]'));
+    await press(page.locator('[data-fin-open-history]'));
+    const moved = page.locator('[data-fin-history="all"] [data-fin-change="moved"]');
+    const caret = () => moved.locator('.hist__caret').evaluate((el) => getComputedStyle(el, '::before').content);
+    await expect(moved.locator('.entry__desc')).toHaveText('2件');
+    expect(await caret()).toBe('"▸"');
+    await expect(moved.locator('.entry__meta')).toHaveText(/^移行 · 11\/4 12:\d\d$/);
+    await expect(moved.locator('[data-fin-change-row]').first()).toBeHidden();
+    await press(moved.locator('summary'));
+    await expect.poll(caret).toBe('"▾"');
+    await expect(moved.locator('[data-fin-change-row]')).toHaveCount(2);
+    await expect(moved.locator('[data-fin-change-row]').first()).toBeVisible();
     await ctx.close();
   });
 
@@ -225,7 +244,7 @@ test.describe('the phone: 変更履歴', () => {
     await press(page.locator('[data-fin-settings]'));
     await press(page.locator('[data-fin-open-history]'));
     await expect(page.locator('[data-fin-history-note="budget"]')).toHaveText(CALM);
-    await press(page.locator('[data-fin-history-close]'));
+    await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
     const asked: string[] = [];
     page.on('request', (r) => void asked.push(r.postData() ?? ''));
     await ctx.setOffline(true);

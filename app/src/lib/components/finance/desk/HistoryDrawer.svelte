@@ -1,59 +1,31 @@
 <script lang="ts">
-  // A row's 履歴 (DeskApp.svelte): the record's fin_log for one entry, recurring cost or the config, newest first: who,
-  // when (Tokyo), 追加 or a ⌘Z's 取り消し, and each field before → after in the desk's words (../history.ts readFeed: a
-  // no-op row never shown), FEED_PAGE batches at a time (もっと見る for older). A drawer at the right; ✕ or Esc (DeskApp's
-  // keys) closes it.
+  // A row's 履歴 (DeskApp.svelte): one entry's, recurring cost's or the config's changes, newest first, each field
+  // before → after. A drawer at the right; ✕ or Esc (DeskApp's keys) closes it.
   import { untrack } from 'svelte';
   import type { PersonId } from '#lib/types.ts';
-  import { FEED_PAGE, FEED_START, feedGroups, fieldDiffs, readFeed, whenText, whoName, type Feed, type HistoryTarget, type LogFilter, type LogPage } from '../history.ts';
+  import { fieldDiffs, whenText, whoName, type HistoryTarget, type LogFilter, type LogRead } from '../history.ts';
+  import { FeedPager } from '../history.svelte.ts';
   import NavButton from '../../ui/NavButton.svelte';
 
   interface Props {
     target: HistoryTarget;
     names: Record<PersonId, string>;
     /** A page of the history (deskStore feed), filtered to the slot. */
-    read: (f: LogFilter, after?: number) => Promise<LogPage | { error: string }>;
+    read: (f: LogFilter, after?: number) => ReturnType<LogRead>;
     onclose: () => void;
   }
   let { target, names, read, onclose }: Props = $props();
 
-  let feed = $state.raw<Feed | null>(null);
-  let want = $state(FEED_PAGE);
-  let more = $state<'idle' | 'busy' | 'failed'>('idle');
-  let failed = $state(false);
-  const key = $derived(`${target.type}|${target.id}`);
-  /** The feed read on till `want` batches show (a stale reply, of a slot no longer shown, dropped). */
-  async function fill(from: Feed, k: string): Promise<void> {
-    const { id, type } = target;
-    const r = await readFeed(from, (after) => read({ id, type }, after), want);
-    if (k !== key) return;
-    const { error, ...rest } = r;
-    if (error && from === FEED_START) return void (failed = true);
-    feed = rest;
-    more = error ? 'failed' : 'idle';
-  }
+  const pager = new FeedPager();
   $effect(() => {
-    const k = key;
-    feed = null;
-    failed = false;
-    more = 'idle';
+    const { id, type } = target;
     untrack(() => {
-      want = FEED_PAGE;
-      void fill(FEED_START, k);
+      pager.reset((after) => read({ id, type }, after));
+      void pager.fill();
     });
   });
-  /** もっと見る: the next batches shown (read when not yet). */
-  function loadMore(): void {
-    if (!feed || more === 'busy') return;
-    want += FEED_PAGE;
-    if (feed.done) return;
-    more = 'busy';
-    void fill(feed, key);
-  }
   // (a ⌘Z's rows read 取り消し: their batch's kind)
-  const groups = $derived(feed ? feedGroups(feed) : []);
-  const changes = $derived(groups.slice(0, want).flatMap((g) => g.rows.map((c) => ({ c, undo: g.kind === 'undo' }))));
-  const hasMore = $derived(!!feed && (!feed.done || groups.length > want));
+  const changes = $derived(pager.groups.flatMap((g) => g.rows.map((c) => ({ c, undo: g.kind === 'undo' }))));
 </script>
 
 <aside class="drawer" aria-label="履歴" data-desk-drawer={target.id} data-desk-drawer-type={target.type}>
@@ -61,11 +33,11 @@
     <h2>履歴 <small>{target.title}</small></h2>
     <NavButton kind="close" onclick={onclose} data-desk-drawer-close />
   </header>
-  {#if failed}
+  {#if pager.error && !changes.length}
     <p class="soft">履歴を読み込めませんでした</p>
-  {:else if !feed}
+  {:else if !changes.length && pager.busy}
     <p class="soft">…</p>
-  {:else if !changes.length && !hasMore}
+  {:else if !changes.length && !pager.hasMore}
     <p class="soft">まだ履歴がありません</p>
   {:else}
     <ol class="log">
@@ -83,10 +55,10 @@
         </li>
       {/each}
     </ol>
-    {#if hasMore}
+    {#if pager.hasMore}
       <p>
-        <button type="button" disabled={more === 'busy'} onclick={() => void loadMore()} data-log-more>もっと見る</button>
-        {#if more === 'failed'}<span class="soft">読み込めませんでした</span>{/if}
+        <button type="button" disabled={pager.busy} onclick={() => pager.more()} data-log-more>もっと見る</button>
+        {#if pager.error}<span class="soft">読み込めませんでした</span>{/if}
       </p>
     {/if}
   {/if}

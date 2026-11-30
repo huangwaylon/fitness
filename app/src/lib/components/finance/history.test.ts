@@ -68,15 +68,15 @@ describe('batches', () => {
     expect(g[1].net).toBe(-100);
     expect(new Set(g.map((x) => x.key)).size).toBe(3);
   });
-  it('a ⌘Z reads 取り消し (its line when one row); the admin\'s import (who imp, a sync- run or an imp- one) 移行 n件, by 移行', () => {
+  it('a ⌘Z reads 取り消し (its line when one row); the admin\'s import (who imp, a sync- run or an imp- one) n件, by 移行', () => {
     const undo1 = groupsOf([ch(row(e({ amt: 3400 }), e(), { g: 'dkuX', who: 'A' }))]);
     expect([undo1[0].kind, groupLine(undo1[0], names)]).toEqual(['undo', '取り消し: スーパー ¥3,400 → ¥3,200']);
     const undo2 = groupsOf([ch(row(e({ id: 'a', del: 1 }), e({ id: 'a' }), { g: 'dkuY' })), ch(row(e({ id: 'b', del: 1 }), e({ id: 'b' }), { g: 'dkuY' }))]);
     expect(groupLine(undo2[0], names)).toBe('取り消し 2件');
     const sync = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'sync-1', who: 'imp' })), ch(row(null, e({ id: 'b' }), { g: 'sync-1', who: 'imp' }))]);
-    expect([sync[0].kind, groupLine(sync[0], names), whoName(sync[0].who, names)]).toEqual(['moved', '移行 2件', '移行']);
+    expect([sync[0].kind, groupLine(sync[0], names), whoName(sync[0].who, names)]).toEqual(['moved', '2件', '移行']);
     const imp = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'imp-2026', who: 'imp' }))]);
-    expect([imp[0].kind, groupLine(imp[0], names), whoName(imp[0].who, names)]).toEqual(['moved', '移行 1件', '移行']);
+    expect([imp[0].kind, groupLine(imp[0], names), whoName(imp[0].who, names)]).toEqual(['moved', '1件', '移行']);
     // the desk's 取り込み: a member's batch `dki…` (its first event id the group), 取り込み n件 by that member
     const desk = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiX-0', who: 'B' })), ch(row(null, e({ id: 'b' }), { g: 'dkiX-0', who: 'B' }))]);
     expect([desk[0].kind, groupLine(desk[0], names), whoName(desk[0].who, names)]).toEqual(['import', '取り込み 2件', 'うめ']);
@@ -87,7 +87,7 @@ describe('batches', () => {
     expect([whoName('A', names), whoName('B', names)]).toEqual(['ウェイ', 'うめ']);
     expect(whenText('2026-11-28T12:04:00.000Z')).toBe('11/28 21:04');
     expect(whenText('2026-11-28T15:30:00.000Z', true)).toBe('2026/11/29 00:30');
-    expect([netText(200, names), netText(-1600, names), netText(0, names)]).toEqual(['残高 ¥200 ウェイ側へ', '残高 ¥1,600 うめ側へ', '']);
+    expect([netText(200, names), netText(-1600, names), netText(0, names)]).toEqual(['残高 うめがウェイに +¥200', '残高 ウェイがうめに +¥1,600', '']);
     expect(logError({ error: 'unavailable', detail: 'HTTP 429' })).toBe('budget');
     expect(logError({ error: 'offline' })).toBe('offline');
   });

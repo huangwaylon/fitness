@@ -1,14 +1,11 @@
 <script lang="ts">
-  // 変更履歴 on the desk (DeskApp.svelte, its own chunk): every change to the money, newest first, a line a batch (who ·
-  // when · 一括変更 n件 / 取り消し / 移行 n件 / the one change · what it moved the balance by), opened to each
-  // row's fields before → after (../history.ts: the words, the grouping, a no-op never shown). 30 lines a page (もっと見る
-  // reads on); filters by person (the record's `who`), type (its `type`) and month (the read stops past it); the whole
-  // filtered history as CSV, paged through finlog and made here (exportRows.ts toCsv: formula-like cells as text). A
-  // read the record refuses for its budget says so calmly; a row's own 履歴 still works.
+  // 変更履歴 on the desk (DeskApp.svelte, its own chunk): every change, newest first, a line a batch opened to its rows;
+  // filters by person, type and month; the filtered history as CSV.
   import { untrack } from 'svelte';
   import type { FinType } from '#lib/contract/finSlot.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { FEED_PAGE, FEED_START, feedGroups, fieldDiffs, groupLine, historyTable, monthWindow, netText, readFeed, subjectOf, whenText, whoName, type Feed, type FeedFilter, type LogFilter, type LogRead } from '../history.ts';
+  import { FEED_START, feedGroups, fieldDiffs, groupLine, historyTable, monthWindow, netText, readFeed, subjectOf, whenText, whoName, type Feed, type LogFilter, type LogRead } from '../history.ts';
+  import { FeedPager } from '../history.svelte.ts';
   import { toCsv } from './exportRows.ts';
   import Phrases from '../../ui/Phrases.svelte';
 
@@ -27,10 +24,7 @@
   let who = $state<'' | Who>('');
   let type = $state<'' | FinType>('');
   let month = $state('');
-  let feed = $state.raw<Feed>(FEED_START);
-  let want = $state(FEED_PAGE);
-  let busy = $state(false);
-  let error = $state<string | null>(null);
+  const pager = new FeedPager();
   let open = $state.raw(new Set<string>());
   let exporting = $state(false);
   let exportError = $state<string | null>(null);
@@ -41,37 +35,18 @@
   const BUSY_TRIES = 8;
 
   const server = $derived({ ...(who ? { who } : {}), ...(type ? { type } : {}) });
-  const span = $derived<FeedFilter>(month ? monthWindow(month) : {});
-  const groups = $derived(feedGroups(feed, span).slice(0, want));
-  const more = $derived(!feed.done || feedGroups(feed, span).length > want);
+  const span = $derived(month ? monthWindow(month) : {});
   const reader = (f: typeof server): LogRead => (after) => read(f, after);
-
-  /** Read on till `want` lines show (a filter's change starts again). */
-  async function fill(): Promise<void> {
-    const f = server, w = span, n = want, start = feed;
-    busy = true;
-    error = null;
-    const r = await readFeed(start, reader(f), n, w);
-    // (a filter changed meanwhile: that read's own)
-    if (f !== server || w !== span) return;
-    busy = false;
-    const { error: e, ...rest } = r;
-    feed = rest;
-    error = e ?? null;
-  }
   $effect(() => {
-    void server, void span;
+    const f = server, w = span;
     untrack(() => {
-      feed = FEED_START;
-      want = FEED_PAGE;
+      pager.reset(reader(f), w);
       open = new Set();
-      void fill();
+      void pager.fill();
     });
   });
-  function showMore(): void {
-    want += FEED_PAGE;
-    void fill();
-  }
+  const groups = $derived(pager.groups);
+  const error = $derived(pager.error);
   function toggle(key: string): void {
     const s = new Set(open);
     if (!s.delete(key)) s.add(key);
@@ -119,7 +94,7 @@
     {#if error && !groups.length}
       <p class="note" role="status" data-log-error={error}><Phrases text={say(error)} /></p>
     {:else if !groups.length}
-      <p class="soft"><Phrases text={busy ? '…' : 'まだ変更はありません'} /></p>
+      <p class="soft"><Phrases text={pager.busy ? '…' : 'まだ変更はありません'} /></p>
     {:else}
       <ol class="groups">
         {#each groups as g (g.key)}
@@ -150,7 +125,7 @@
         {/each}
       </ol>
       {#if error}<p class="note" role="status" data-log-error={error}><Phrases text={say(error)} /></p>{/if}
-      {#if more}<p><button type="button" disabled={busy} onclick={showMore} data-log-feed-more>もっと見る</button></p>{/if}
+      {#if pager.hasMore}<p><button type="button" disabled={pager.busy} onclick={() => pager.more()} data-log-feed-more>もっと見る</button></p>{/if}
     {/if}
   </div>
 </section>
@@ -166,7 +141,7 @@
   .list > p { margin: 16px; }
   .groups { list-style: none; margin: 0; padding: 0; }
   .group + .group { border-top: 1px solid var(--line); }
-  /* (a line: the table's row height, the whole line the button) */
+  /* a line: the table's row height, the whole line the button */
   .line {
     all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 16px 72px 132px minmax(0, 1fr) auto; align-items: center; gap: 10px;
     min-height: 40px; padding: 6px 16px; cursor: pointer; font-size: 14px;
