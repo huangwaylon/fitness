@@ -2,8 +2,7 @@
 // whole yen, a share as a fraction and as basis points (exact or reported), yen shown and summed (the split itself:
 // contract/finance.test.ts).
 import { describe, expect, it } from 'vitest';
-import { FIN_BP } from '#lib/contract/finance.ts';
-import { formatYen, parseDay, parsePercent, parseShare, parseShareBp, parseYen, shareToBp, sumYen } from './money.ts';
+import { formatYen, parseDay, parsePercent, parseShare, parseYen, sumYen } from './money.ts';
 
 describe('parseYen: what a person actually types', () => {
   it('reads plain integers', () => {
@@ -59,7 +58,7 @@ describe('what a Japanese keyboard types (its default: full-width digits, ￥, �
     for (const bad of ['－１２００', '１２ｏ００', '１ｅ３']) expect(parseYen(bad), bad).toBeNull();
   });
   it('reads a share as its ASCII would read', () => {
-    expect([parseShare('８０'), parseShare('８０％'), parseShare('０．５'), parseShareBp('３０％')]).toEqual([0.8, 0.8, 0.5, 3000]);
+    expect([parseShare('８０'), parseShare('８０％'), parseShare('０．５'), parseShare('３０％')]).toEqual([0.8, 0.8, 0.5, 0.3]);
     expect(parseShare('０，５')).toBeNull();
   });
   it('a whole percent 0–100 (the desk’s boxes) and a day of the month 1–31', () => {
@@ -82,31 +81,6 @@ describe('parseShare', () => {
 
   it('refuses what it can’t read whole, rather than reading part of it', () => {
     for (const bad of ['0,5', '0.5x', '0b1', '1e3', 'half', '', ' ', '-0.5', null, undefined, {}, NaN, -1]) expect(parseShare(bad), JSON.stringify(bad)).toBeNull();
-  });
-});
-
-describe('basis points', () => {
-  it('converts the common fractions exactly, and reports one that isn’t', () => {
-    expect(shareToBp(0.8)).toEqual({ bp: 8000, exact: true });
-    expect(shareToBp(0.5)).toEqual({ bp: 5000, exact: true });
-    expect(shareToBp(0.75)).toEqual({ bp: 7500, exact: true });
-    expect(shareToBp(1)).toEqual({ bp: FIN_BP, exact: true });
-    expect(shareToBp(0)).toEqual({ bp: 0, exact: true });
-    expect(shareToBp(0.333)).toEqual({ bp: 3330, exact: true });
-    expect(shareToBp(1 / 3)).toEqual({ bp: 3333, exact: false });
-    expect(shareToBp(2 / 3)).toEqual({ bp: 6667, exact: false });
-    expect(shareToBp(0.00005)).toEqual({ bp: 1, exact: false });
-    // every whole percent and every basis point is exact (the float noise of n / 100 rounds away)
-    for (let p = 0; p <= 100; p++) expect(shareToBp(p / 100), String(p)).toEqual({ bp: p * 100, exact: true });
-    for (let bp = 0; bp <= FIN_BP; bp++) expect(shareToBp(bp / FIN_BP).bp).toBe(bp);
-  });
-
-  it('refuses a fraction outside [0, 1]', () => {
-    for (const bad of [-0.1, 1.1, NaN, Infinity]) expect(() => shareToBp(bad)).toThrow(TypeError);
-  });
-
-  it('reads a typed share as basis points', () => {
-    expect([parseShareBp('80'), parseShareBp('0.8'), parseShareBp('100%'), parseShareBp('33.33%'), parseShareBp('x')]).toEqual([8000, 8000, FIN_BP, 3333, null]);
   });
 });
 

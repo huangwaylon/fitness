@@ -2,7 +2,7 @@
 // island's snapshot carries them for a member; the /money app fetches them alone) with this phone's events on top, in
 // queue order, folded by ledgerOf (each slot's latest), and the entries still on their way (保存中…). Pure.
 import type { EventRow } from '#lib/contract/api.ts';
-import { isFinType } from '#lib/contract/finSlot.ts';
+import { finSlot, isFinType } from '#lib/contract/finSlot.ts';
 import { copyFold, ledgerFold, ledgerFrom, type FinRow, type Ledger, type LedgerFold } from './ledger.ts';
 
 /** An event of this phone's (sync/queue.ts QueuedEvent's fields read here). */
@@ -30,12 +30,12 @@ export function finRowsOf(rows: readonly EventRow[]): FinRow[] {
   return out;
 }
 
-/** A row's slot (its type and its data's id: the record keeps one row a slot), or null for one not the money's. */
+/** A row's slot (contract/finSlot.ts: the record keeps one row a slot), or null for one not the money's or unreadable. */
 function slotOf(r: EventRow): string | null {
   if (!isFinType(r[3])) return null;
   try {
-    const d = JSON.parse(r[4]) as { id?: unknown };
-    return typeof d?.id === 'string' ? `${r[3]}|${d.id}` : null;
+    const d = JSON.parse(r[4]) as unknown;
+    return d && typeof d === 'object' && !Array.isArray(d) ? finSlot(r[3], d as Record<string, unknown>) : null;
   } catch {
     return null;
   }

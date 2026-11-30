@@ -107,20 +107,6 @@ export function parseShare(value: unknown): number | null {
   return Math.min(1, Math.max(0, percent || raw > 1 ? raw / 100 : raw));
 }
 
-/** A fraction in [0, 1] as basis points (the nearest), and whether that's exactly the fraction: 0.8 → 8000 exact,
- *  1/3 → 3333 not (the import reports each row that isn't). Throws outside [0, 1]. */
-export function shareToBp(fraction: number): { bp: number; exact: boolean } {
-  if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1) throw new TypeError(`a share is a fraction in [0, 1], got ${String(fraction)}`);
-  const bp = Math.round(fraction * FIN_BP);
-  return { bp, exact: bp / FIN_BP === fraction };
-}
-
-/** A share a person typed (parseShare) as basis points, rounded to the nearest; null for junk. */
-export function parseShareBp(value: unknown): number | null {
-  const f = parseShare(value);
-  return f === null ? null : shareToBp(f).bp;
-}
-
 /** A whole percent typed (the desk's share boxes: A's part, `30` or `30%`), 0…100, or null. */
 export function parsePercent(text: string): number | null {
   const m = /^(\d{1,3})%?$/.exec(typed(text).trim());
