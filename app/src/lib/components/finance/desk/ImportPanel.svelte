@@ -1,28 +1,25 @@
 <script lang="ts">
-  // 取り込み on the desk (DeskApp.svelte, its own chunk; docs/finance.md "The desk's import"): a CSV / TSV pasted or
-  // dropped (an お金 export, a bank statement, or any table mapped by hand), read here in the
-  // browser and never sent: a staging sheet of every row (drawn a window at a time) with its status (OK / 要確認 and
-  // why / 重複 / スキップ), each row and the selection set by hand (種別, 支払った人, 分担, カテゴリー; a cell edited in
-  // place), the bank's rules (ordered, "contains" and an amount range; kept on the config: members only), the totals and
-  // the reconciliation to the yen, the balance after. 取り込む previews, then sends the OK rows as batches of ≤ 256 (each undoable: ⌘Z; 変更履歴's
-  // 取り込み n件). The logic: importParse.ts, importFormats.ts, importRules.ts, importStage.ts.
+  // 取り込み on the desk (DeskApp.svelte, its own chunk; docs/finance.md "The desk's import"): a CSV / TSV pasted or dropped,
+  // read in the browser only, staged row by row (a window drawn at a time), set by hand or by the bank's rules,
+  // reconciled to the yen, then sent as undoable batches of ≤ 256.
   import { untrack } from 'svelte';
   import { FIN_CAT, FIN_RULE_P, FIN_RULES_MAX, type FinRule } from '#lib/contract/finance.ts';
   import { cleanLine } from '#lib/contract/text.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
-  import { formatYen, parsePercent } from '#lib/finance/money.ts';
-  import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
-  import { localKV } from '#lib/sync/storage.ts';
+  import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
+  import { defaultSplitFor, shareFor } from '#lib/finance/split.ts';
+  import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
   import Phrases from '../../ui/Phrases.svelte';
   import type { Batch } from './batches.ts';
   import { decodeBytes, parseTable, readDate, readYen } from './importParse.ts';
   import { detectFormat, FORMAT_NAME, guessMapping, MAP_FIELDS, MAP_NAME, mapKey, srcRows, type ImportFormat, type Mapping } from './importFormats.ts';
-  import { RULE_MODE } from './importRules.ts';
+  import { RULE_MODE, ruleWith, rulesOk as rulesValid } from './importRules.ts';
   import { importBatches, reconcile, stage, STATUS_NAME, type Edit, type Kind, type Staged, type Status } from './importStage.ts';
   import { abText, balanceLine, psFromA } from './labels.ts';
   import { newId } from '../source.ts';
+  import { shareText } from '../entryDraft.ts';
 
   interface Props {
     ledger: Ledger;
@@ -57,14 +54,9 @@
   /** The mappings kept on this device, by header (one kept under a headerless table's first row, a row of money, is
    *  dropped from the device as it's read). */
   function remembered(): Kept {
-    let all: Kept;
-    try {
-      all = JSON.parse(localKV()?.getItem(MAPS_KEY) ?? '{}') ?? {};
-    } catch {
-      return {};
-    }
+    const all = readJson<Kept>(localKV(), MAPS_KEY) ?? {};
     const kept = Object.fromEntries(Object.entries(all).filter(([, v]) => v?.header === true));
-    if (Object.keys(kept).length !== Object.keys(all).length) localKV()?.setItem(MAPS_KEY, JSON.stringify(kept));
+    if (Object.keys(kept).length !== Object.keys(all).length) writeJson(localKV(), MAPS_KEY, kept);
     return kept;
   }
   function remember(): void {
@@ -72,7 +64,7 @@
     if (!key) return;
     delete all[key];
     const next = Object.fromEntries([...Object.entries(all), [key, { map, header }]].slice(-MAPS_MAX));
-    localKV()?.setItem(MAPS_KEY, JSON.stringify(next));
+    writeJson(localKV(), MAPS_KEY, next);
   }
 
   function load(name: string, enc: string, text: string): void {
@@ -121,10 +113,7 @@
   const rulesDirty = $derived(JSON.stringify(rules) !== savedJson);
   const useRules = $derived(format === 'bank' || (format === 'generic' && map.cat < 0));
   function setRule(i: number, patch: Partial<FinRule>): void {
-    const r = { ...rules[i], ...patch };
-    for (const k of Object.keys(r) as (keyof FinRule)[]) if (r[k] === undefined || (k !== 'p' && r[k] === '')) delete r[k];
-    if (r.m !== 'share') delete r.ps;
-    rules = rules.map((x, j) => (j === i ? r : x));
+    rules = rules.map((x, j) => (j === i ? ruleWith(x, patch) : x));
   }
   function moveRule(i: number, by: number): void {
     const j = i + by;
@@ -138,7 +127,7 @@
     rules = [...rules, { p: cleanLine(p, FIN_RULE_P), m: 'share' }];
     rulesOpen = true;
   }
-  const rulesOk = $derived(rules.every((r) => cleanLine(r.p, FIN_RULE_P) !== '' && (r.min === undefined || r.max === undefined || r.min <= r.max)));
+  const rulesOk = $derived(rulesValid(rules));
   const yenOrNone = (v: string): number | undefined => {
     const y = readYen(v);
     return y && !('error' in y) && y.yen >= 1 ? y.yen : undefined;
@@ -146,8 +135,8 @@
 
   // ---- staging ----
   const shareOf = (p: PersonId): number => {
-    const typed = parsePercent(shareInput);
-    return p === payer && typed !== null ? typed * 100 : defaultSplitFor(ledger.config, p);
+    const typed = percentBp(shareInput);
+    return p === payer && typed !== null ? typed : defaultSplitFor(ledger.config, p);
   };
   let edits = $state.raw(new Map<number, Edit>());
   const src = $derived(source ? srcRows(format, table, { names, map, header }) : { rows: [], other: 0 });
@@ -167,11 +156,13 @@
   const count = (s: Status): number => (s === 'skip' ? rows.filter((r) => r.status === 'skip').length : recon[s].n);
   const cats = $derived([...new Set([...ledger.config.cats, ...rules.map((r) => r.cat ?? '').filter(Boolean)])]);
 
-  function edit(i: number, patch: Edit): void {
+  /** Each row of `ids` given its patch (a row's own edits kept under it). */
+  function patch(ids: Iterable<number>, of: (i: number) => Edit): void {
     const next = new Map(edits);
-    next.set(i, { ...next.get(i), ...patch });
+    for (const i of ids) next.set(i, { ...next.get(i), ...of(i) });
     edits = next;
   }
+  const edit = (i: number, p: Edit): void => patch([i], () => p);
   let selected = $state.raw(new Set<number>());
   const allShown = $derived(visible.length > 0 && visible.every((r) => selected.has(r.i)));
   function toggle(i: number, on: boolean): void {
@@ -180,31 +171,26 @@
     else s.delete(i);
     selected = s;
   }
-  function bulk(patch: Edit): void {
-    const next = new Map(edits);
-    for (const i of selected) next.set(i, { ...next.get(i), ...patch });
-    edits = next;
-  }
+  const bulk = (p: Edit): void => patch(selected, () => p);
   let bulkKind = $state<'' | Kind>('');
   let bulkPayer = $state<'' | PersonId>('');
   let bulkShare = $state('');
   let bulkCat = $state('');
-  /** A's percent typed as a row's payer's share. */
-  const psOfA = (r: Staged, a: number): number => psFromA(r.e.payer ?? payer, a * 100);
-  /** 分担を設定: A's percent on each selected row, as that row's payer's share. */
+  /** A's share (basis points) typed as a row's payer's share. */
+  const psOfA = (r: Staged, aBp: number): number => psFromA(r.e.payer ?? payer, aBp);
+  /** 分担を設定: A's share on each selected row, as that row's payer's share. */
   function bulkShareSet(): void {
-    const a = parsePercent(bulkShare);
+    const a = percentBp(bulkShare);
     if (a === null) return;
-    const next = new Map(edits);
-    for (const r of rows) if (selected.has(r.i)) next.set(r.i, { ...next.get(r.i), ps: psOfA(r, a) });
-    edits = next;
+    const byI = new Map(rows.map((r) => [r.i, r]));
+    patch(selected, (i) => (byI.has(i) ? { ps: psOfA(byI.get(i)!, a) } : {}));
   }
 
   // ---- a cell edited in place ----
   type Col = 'd' | 'desc' | 'amt' | 'ps' | 'cat';
   let editing = $state<{ i: number; col: Col; value: string } | null>(null);
   function startEdit(r: Staged, col: Col): void {
-    const v = col === 'd' ? r.e.d || (src.rows[r.i]?.rawD ?? '') : col === 'amt' ? (r.e.amt === null ? '' : String(r.e.amt)) : col === 'ps' ? String(percentOf(shareFor({ payer: r.e.payer ?? payer, ps: r.e.ps }, 'A'))) : r.e[col];
+    const v = col === 'd' ? r.e.d || (src.rows[r.i]?.rawD ?? '') : col === 'amt' ? (r.e.amt === null ? '' : String(r.e.amt)) : col === 'ps' ? shareText(shareFor({ payer: r.e.payer ?? payer, ps: r.e.ps }, 'A')) : r.e[col];
     editing = { i: r.i, col, value: v };
   }
   function commitEdit(): void {
@@ -218,8 +204,8 @@
       const y = readYen(value);
       edit(i, { amt: y && !('error' in y) ? y.yen : null });
     } else if (col === 'ps') {
-      const p = parsePercent(value);
-      if (p !== null) edit(i, { ps: psOfA(r, p) });
+      const a = percentBp(value);
+      if (a !== null) edit(i, { ps: psOfA(r, a) });
     } else edit(i, { [col]: value });
   }
   function editKeys(ev: KeyboardEvent): void {
@@ -253,7 +239,6 @@
     sending = false;
     say(`取り込みました（${n}件、⌘Zで取り消せます）`);
   }
-  const yen = (n: number) => formatYen(n);
 </script>
 
 <div class="imp" data-desk-import>
@@ -261,7 +246,7 @@
     <div class="src" class:drag={dragging} role="region" aria-label="取り込むデータ" data-imp-drop
       ondragover={(e) => (e.preventDefault(), (dragging = true))} ondragleave={() => (dragging = false)} ondrop={drop}>
       <h2>CSV・TSV を取り込む</h2>
-      <p class="soft"><Phrases text="お金の書き出しや銀行の明細などを貼り付けるか、ファイルをここにドロップしてください。読み込みはこのパソコンの中だけで、元のデータは送られません。" /></p>
+      <p class="soft"><Phrases text="お金の書き出しや銀行の明細などを貼り付けるか、ファイルをここにドロップしてください。読み込みはこの端末の中だけで、元のデータは送られません。" /></p>
       <textarea class="input" bind:value={paste} rows="8" placeholder="ここに貼り付け" spellcheck="false" data-imp-paste></textarea>
       <div class="row">
         <button type="button" class="primary" disabled={!paste.trim()} onclick={() => load('貼り付け', '', paste)} data-imp-load>読み込む</button>
@@ -280,8 +265,8 @@
       <label>支払った人
         <select bind:value={payer} data-imp-payer><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
       </label>
-      <label>共有の分担（払った人の分）
-        <input class="pct" inputmode="numeric" bind:value={shareInput} placeholder="{percentOf(defaultSplitFor(ledger.config, payer))}%" data-imp-share />
+      <label>共有の分担（支払った人の負担 %）
+        <input class="pct" inputmode="decimal" bind:value={shareInput} placeholder="{shareText(defaultSplitFor(ledger.config, payer))}%" data-imp-share />
       </label>
       <button type="button" class="link" onclick={reset} data-imp-reset>やり直す</button>
     </div>
@@ -314,8 +299,8 @@
               <button type="button" disabled={!bulkKind} onclick={() => bulkKind && bulk({ kind: bulkKind })}>設定</button></span>
             <span class="grp"><select bind:value={bulkPayer} aria-label="支払った人"><option value="">支払った人…</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
               <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && bulk({ payer: bulkPayer })}>設定</button></span>
-            <span class="grp"><input class="pct" inputmode="numeric" bind:value={bulkShare} placeholder="{names.A}の分 %" aria-label="分担（{names.A}の分 %）" />
-              <button type="button" disabled={parsePercent(bulkShare) === null} onclick={bulkShareSet}>分担を設定</button></span>
+            <span class="grp"><input class="pct" inputmode="decimal" bind:value={bulkShare} placeholder="{names.A}の負担 %" aria-label="分担（{names.A}の負担 %）" data-imp-bulk-share />
+              <button type="button" disabled={percentBp(bulkShare) === null} onclick={bulkShareSet}>分担を設定</button></span>
             <span class="grp"><input class="catin" list="imp-cats" bind:value={bulkCat} placeholder="カテゴリー" aria-label="カテゴリー" data-imp-bulk-cat />
               <button type="button" onclick={() => bulk({ cat: bulkCat })}>設定</button></span>
             <button type="button" class="link" onclick={() => (selected = new Set())}>選択解除</button>
@@ -360,9 +345,9 @@
                 </span>
                 <span class="td" role="cell" data-col="ps">
                   {#if editing?.i === r.i && editing.col === 'ps'}
-                    <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="{names.A}の分 %" data-imp-edit />
+                    <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="{names.A}の負担 %" data-imp-edit />
                   {:else if r.kind === 'x'}
-                    <button type="button" class="cell" onclick={() => startEdit(r, 'ps')} title="{names.A}の分 %">{abText({ payer: r.e.payer ?? payer, ps: r.e.ps })}</button>
+                    <button type="button" class="cell" onclick={() => startEdit(r, 'ps')} title="{names.A}の負担 %">{abText({ payer: r.e.payer ?? payer, ps: r.e.ps })}</button>
                   {:else}<span class="soft">—</span>{/if}
                 </span>
                 <span class="td" role="cell" data-col="cat">
@@ -401,8 +386,8 @@
                   <input class="input catin" list="imp-cats" value={rule.cat ?? ''} placeholder="カテゴリー" aria-label="カテゴリー" onchange={(e) => setRule(i, { cat: cleanLine(e.currentTarget.value, FIN_CAT) || undefined })} data-rule-cat />
                 {/if}
                 {#if rule.m === 'share'}
-                  <input class="input pct" value={rule.ps === undefined ? '' : String(percentOf(rule.ps))} placeholder="既定%" aria-label="払った人の分 %"
-                    onchange={(e) => { const p = parsePercent(e.currentTarget.value); setRule(i, { ps: p === null ? undefined : p * 100 }); }} />
+                  <input class="input pct" value={rule.ps === undefined ? '' : shareText(rule.ps)} placeholder="既定%" aria-label="支払った人の負担 %"
+                    onchange={(e) => setRule(i, { ps: percentBp(e.currentTarget.value) ?? undefined })} data-rule-ps />
                 {/if}
                 <select value={rule.payer ?? ''} aria-label="支払った人" onchange={(e) => setRule(i, { payer: (e.currentTarget.value || undefined) as PersonId | undefined })}>
                   <option value="">明細の人</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
@@ -487,8 +472,8 @@
   .grp { display: inline-flex; gap: 4px; }
   .catin { width: 120px; }
   .grid {
-    /* (their least fits beside the rules at 1440: the 理由 column's button never clipped) */
-    --cols: 36px 72px 40px 100px minmax(110px, 2fr) 92px 84px 92px 72px minmax(90px, 1fr) minmax(190px, 1.6fr);
+    /* their least fits beside the rules at 1440: 種別 whole (スキップ), 理由's button never clipped */
+    --cols: 36px 72px 40px 100px minmax(110px, 2fr) 92px 108px 92px 72px minmax(90px, 1fr) minmax(166px, 1.6fr);
     flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; overflow: hidden;
   }
   .tr { display: grid; grid-template-columns: var(--cols); align-items: center; min-height: 36px; border-bottom: 1px solid var(--line); }
@@ -509,7 +494,8 @@
   .td input:not([type='checkbox']), .td select { width: 100%; box-sizing: border-box; font-family: inherit; font-size: var(--fs-input); height: 30px; padding: 1px 4px; border: 2px solid var(--edge); border-radius: 6px; background: var(--f-surface); color: var(--ink); }
   .td input[data-imp-edit] { border-color: var(--accent); }
   .why { font-size: 13px; color: var(--ink-2); }
-  .why .txt { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  /* two lines in the row's 36px, the whole reason in its title */
+  .why .txt { flex: 1; min-width: 0; white-space: normal; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
   .st-bad .why { color: var(--danger); font-weight: 700; }
   /* the status: words carry it; 要確認 the danger's edge, OK the accent's wash, the rest quiet */
   .badge { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sunken); color: var(--ink-2); }

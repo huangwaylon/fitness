@@ -56,6 +56,23 @@ test.describe('the desk: 取り込み', () => {
     const grid = (await page.locator('[data-imp-grid]').boundingBox())!;
     const add = (await page.locator('[data-imp-row="2"] [data-imp-addrule]').boundingBox())!;
     expect(add.x + add.width).toBeLessThanOrEqual(grid.x + grid.width - 2);
+    // 種別 whole in its select (スキップ), the reason on two lines, never clipped, its full text in the title
+    const fits = await rows(page, 'skip').first().locator('[data-imp-kind]').evaluate((el: HTMLSelectElement) => {
+      const cs = getComputedStyle(el), c = document.createElement('canvas').getContext('2d')!;
+      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      // (the select's arrow takes ~18px of its inner width)
+      return c.measureText(el.selectedOptions[0].text).width + 18 <= el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    });
+    expect(fits).toBe(true);
+    for (const why of [page.locator('[data-imp-row="2"] [data-imp-why]'), rows(page, 'bad').locator('[data-imp-why]')]) {
+      expect(await why.locator('.txt').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      await expect(why).toHaveAttribute('title', (await why.locator('.txt').textContent())!);
+    }
+    // a share typed to the hundredth (33.33 %) set on a row: kept exact
+    await page.locator('[data-imp-row="0"] input[type="checkbox"]').check();
+    await page.locator('[data-imp-bulk-share]').fill('33.33');
+    await page.getByRole('button', { name: '分担を設定' }).click();
+    await page.getByRole('button', { name: '選択解除' }).click();
     await page.locator('[data-imp-rules-save]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_c' && s.ok).map((s) => s.data.rules)).toEqual([[{ p: 'みどり', m: 'share', cat: 'Groceries' }, { p: 'ATM', m: 'skip' }]]);
     await expect(page.locator('[data-imp-rules-save]')).toBeDisabled();
@@ -77,6 +94,7 @@ test.describe('the desk: 取り込み', () => {
     await expect(page.locator('[data-imp-count="skip"]')).toHaveText('スキップ 2件');
     await page.locator('[data-imp-yes]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).length).toBe(4);
+    expect(rec.sent.find((s) => s.type === 'fin_e' && s.data.desc === 'ミドリ商店' && s.data.d === '2026-10-01')?.data.ps).toBe(3333);
     await expect(rows(page, 'dup')).toHaveCount(3);
     await page.locator('[data-tab="rec"]').click();
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 3));

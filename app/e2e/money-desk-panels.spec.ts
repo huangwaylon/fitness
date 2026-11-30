@@ -34,7 +34,7 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await page.locator('[data-r-desc]').fill('保険');
   await page.getByRole('combobox', { name: 'カテゴリー' }).selectOption('Other');
   await page.getByRole('combobox', { name: '支払った人' }).selectOption('B');
-  await expect(page.locator('[data-r-share]')).toHaveAccessibleName(/うめの分 %/);
+  await expect(page.locator('[data-r-share]')).toHaveAccessibleName(/うめの負担 %/);
   await page.locator('[data-r-share]').fill('７０'); // (a Japanese keyboard's full-width digits, here and below)
   for (const m of ['4月', '10月']) await page.getByRole('button', { name: m, exact: true }).click();
   await page.locator('[data-r-day]').fill('32');
@@ -66,6 +66,37 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await save.click();
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t' && s.data.id === 'rent').map((s) => [s.data.to, s.data.amt, s.ok])).toEqual([['2026-11', 90000, true]]);
   await expect(page.locator('[data-recur-item="rent"]')).toContainText('2026-11まで');
+});
+
+test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 and 設定 save only what changed; the grid\'s legend and its year', async ({ page, context }) => {
+  const rec = await openDesk(page, context, {
+    more: (r) => {
+      r.event('A', 'fin_c', { id: 'cfg', cats: ['Groceries', 'Rent'], split: { A: 3333, B: 5000 }, notes: [] });
+      r.event('A', 'fin_t', { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 90000, ps: 3333, months: [], day: 27, from: '2026-09', to: null });
+    }
+  });
+  await page.locator('[data-tab="recur"]').click();
+  await expect(page.locator('[data-desk-recur] h2 small')).toHaveText('✓ 記録ずみ　• 未記録（クリックで記録）');
+  // (the 12 months to 2026-11: January carries its year)
+  await expect(page.locator('.gh [role="columnheader"]').nth(2)).toHaveText('2026年1月');
+  await expect(page.locator('.gh [role="columnheader"]').nth(1)).toHaveText('12月');
+  await page.locator('[data-recur-item="rent"]').click();
+  await expect(page.locator('[data-r-share]')).toHaveValue('33.33');
+  await page.locator('[data-r-day]').fill('25');
+  await page.locator('[data-r-save]').click();
+  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t').map((s) => [s.data.day, s.data.ps, s.ok])).toEqual([[25, 3333, true]]);
+
+  await page.locator('[data-tab="cfg"]').click();
+  await expect(page.locator('[data-cfg-a]')).toHaveValue('33.33');
+  await expect(page.locator('[data-desk-config]')).toContainText('ウェイが支払ったとき、ウェイの負担');
+  await page.locator('[data-cfg-cat]').fill('ペット');
+  await page.locator('[data-cfg-cat]').press('Enter');
+  await page.locator('[data-cfg-save]').click();
+  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_c' && s.ok).map((s) => s.data)).toEqual([{ id: 'cfg', cats: ['Groceries', 'Rent', 'ペット'], split: { A: 3333, B: 5000 }, notes: [] }]);
+  // typed to the hundredth: saved so
+  await page.locator('[data-cfg-b]').fill('66.67');
+  await page.locator('[data-cfg-save]').click();
+  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_c' && s.ok).map((s) => s.data.split)).toEqual([{ A: 3333, B: 5000 }, { A: 3333, B: 6667 }]);
 });
 
 test('定期: a cost changed on a phone since the form opened is never written over: the save refused, the form shows it as it is now', async ({ page, context }) => {

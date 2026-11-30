@@ -1,6 +1,6 @@
 // The months on Tokyo's calendar (finance/dates.ts), ported from the shared-expense app's dates tests.
 import { describe, expect, it } from 'vitest';
-import { dayInMonth, monthAt, monthNumber, shiftMonth } from './dates.ts';
+import { dayInMonth, monthNumber, shiftMonth } from './dates.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
 
 describe('months', () => {
@@ -45,11 +45,5 @@ describe('the calendar, against the record’s own (a property over every month 
         if (shiftMonth(shiftMonth(month, 13), -13) !== month || shiftMonth(month, 1) !== new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7)) throw new Error(month);
       }
     }
-  });
-
-  it('Tokyo’s month of an instant, not the device’s: it turns at 15:00 UTC on the last day, the year’s too', () => {
-    expect(monthAt(Date.parse('2026-12-31T14:59:59.999Z'))).toBe('2026-12');
-    expect(monthAt(Date.parse('2026-12-31T15:00:00.000Z'))).toBe('2027-01');
-    expect(monthAt(Date.parse('2028-02-29T15:00:00.000Z'))).toBe('2028-03');
   });
 });

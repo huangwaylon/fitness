@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeBytes, delimOf, parseTable, readDate, readYen } from './importParse.ts';
 import { detectFormat, guessMapping, mapKey, srcRows, uuid5 } from './importFormats.ts';
-import { loose, matchRule, ruleOutcome } from './importRules.ts';
+import { loose, matchRule, ruleOutcome, rulesOk, ruleWith } from './importRules.ts';
 import { exportTable, toCsv } from './exportRows.ts';
 import type { FinRule } from '#lib/contract/finance.ts';
 
@@ -151,5 +151,13 @@ describe('rules', () => {
     expect(ruleOutcome(R('x', 'settle'), 'A', share)).toMatchObject({ kind: 's', ps: 0, cat: '' });
     expect(ruleOutcome(R('x', 'skip'), 'A', share).kind).toBe('skip');
     expect(ruleOutcome(undefined, 'A', share)).toEqual({ kind: 'x', payer: 'A', ps: 8000, cat: '' });
+  });
+  it('the form\'s edit of a rule: unset and blank fields dropped (a blank pattern kept, to be refused), a share on a shared rule only, an exact one kept', () => {
+    expect(ruleWith(R('x', 'share', { cat: 'Food' }), { cat: undefined, ps: 3333 })).toEqual({ p: 'x', m: 'share', ps: 3333 });
+    expect(ruleWith(R('x', 'share', { ps: 3333, min: 5 }), { m: 'own', min: undefined })).toEqual({ p: 'x', m: 'own' });
+    expect(ruleWith(R('x', 'own'), { p: '' })).toEqual({ p: '', m: 'own' });
+    expect(rulesOk([R('x', 'own'), R('y', 'skip', { min: 5, max: 5 })])).toBe(true);
+    expect(rulesOk([R('  ', 'own')])).toBe(false);
+    expect(rulesOk([R('x', 'own', { min: 6, max: 5 })])).toBe(false);
   });
 });

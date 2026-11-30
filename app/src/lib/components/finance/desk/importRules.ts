@@ -1,9 +1,8 @@
-// The desk's import rules (contract/finance.ts FinRule, kept on the config: members only, never in the repo): which
-// statement rows are whose and what. Ordered, first match wins; a rule matches when the row's text contains its
-// pattern, both folded the same way (`loose`: width, case, hiragana as katakana, small kana as full size, every dash
-// one, spaces and punctuation gone: a bank writes one shop several ways), and the amount is within its range when it
-// has one. What matches nothing is a shared 未分類 at the default share, flagged (the old bank script's rule). Pure.
-import { FIN_BP, type FinRule } from '#lib/contract/finance.ts';
+// The desk's import rules (contract/finance.ts FinRule, kept on the config): ordered, first match wins; a rule matches
+// when the row's text contains its pattern (both `loose`-folded) and the amount is in its range. What matches nothing
+// is a shared 未分類 at the default share, flagged. Pure.
+import { FIN_BP, FIN_RULE_P, type FinRule } from '#lib/contract/finance.ts';
+import { cleanLine } from '#lib/contract/text.ts';
 import type { PersonId } from '#lib/types.ts';
 
 const SMALL = 'ァィゥェォャュョッヮヵヶ', BIG = 'アイウエオヤユヨツワカケ';
@@ -51,4 +50,17 @@ export function ruleOutcome(r: FinRule | undefined, payer: PersonId, share: (p: 
 }
 
 /** A rule's mode in words (the rules' list, a row's reason). */
-export const RULE_MODE: Record<FinRule['m'], string> = { own: '自分の分（100%）', share: '共有', settle: '精算', skip: 'スキップ' };
+export const RULE_MODE: Record<FinRule['m'], string> = { own: '自分の負担（100%）', share: '共有', settle: '精算', skip: 'スキップ' };
+
+/** A rule with `patch` applied as the rules' form keeps it: an unset field, or a blank one but the pattern, dropped;
+ *  `ps` on a shared rule only. */
+export function ruleWith(r: FinRule, patch: Partial<FinRule>): FinRule {
+  const out = { ...r, ...patch };
+  for (const k of Object.keys(out) as (keyof FinRule)[]) if (out[k] === undefined || (k !== 'p' && out[k] === '')) delete out[k];
+  if (out.m !== 'share') delete out.ps;
+  return out;
+}
+
+/** Rules that can be saved: each with a pattern, a range's low never past its high. */
+export const rulesOk = (rules: readonly FinRule[]): boolean =>
+  rules.every((r) => cleanLine(r.p, FIN_RULE_P) !== '' && (r.min === undefined || r.max === undefined || r.min <= r.max));

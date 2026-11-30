@@ -1,12 +1,6 @@
-// The desk's 取り込み, its second step: a table's rows (importParse.ts) as rows to stage (importStage.ts), by format:
-// - `export`: お金's own export (exportRows.ts: 日付, メモ, カテゴリー, 支払った人, 分担A(%), …, ID), round trip;
-// - `bank`: the bank's export as the old bank script read it (a 年月日 date, the description's cells, a currency, money
-//   in, money out, the running balance, a note), JPY only; a credit is money in, never imported;
-// - `generic`: any other table, its columns mapped by hand (date, amount, money in, memo, category, payer, share, id,
-//   balance), the mapping remembered per header on this device (ImportPanel.svelte).
-// Each row's id: the file's own (export, a mapped id), else deterministic: a UUID v5 of
-// `date|description|debit|balance|n` (n counting repeats of the same four), the old script's very ids, so a statement
-// imported again, by either, is 重複. Pure.
+// The desk's 取り込み, its second step: a table's rows as rows to stage, by format (`export`: お金's own; `bank`: the
+// bank's, JPY only; `generic`: columns mapped by hand, kept per header on this device). A row's id is the file's, else
+// a UUID v5 of `date|description|debit|balance|n` (the bank script's own ids, so a statement imported again is 重複). Pure.
 import { FIN_BP } from '#lib/contract/finance.ts';
 import { isFinId } from '#lib/contract/finSlot.ts';
 import { parseShare } from '#lib/finance/money.ts';
@@ -48,7 +42,7 @@ export interface SrcRow {
 /** Column indexes of a generic table (-1: none). */
 export interface Mapping { d: number; amt: number; credit: number; desc: number; cat: number; payer: number; ps: number; id: number; bal: number }
 export const MAP_FIELDS: readonly (keyof Mapping)[] = ['d', 'amt', 'credit', 'desc', 'cat', 'payer', 'ps', 'id', 'bal'];
-export const MAP_NAME: Record<keyof Mapping, string> = { d: '日付', amt: '金額（出金）', credit: '入金', desc: 'メモ', cat: 'カテゴリー', payer: '支払った人', ps: '分担（払った人の分）', id: 'ID', bal: '残高' };
+export const MAP_NAME: Record<keyof Mapping, string> = { d: '日付', amt: '金額（出金）', credit: '入金', desc: 'メモ', cat: 'カテゴリー', payer: '支払った人', ps: '分担（支払った人の負担）', id: 'ID', bal: '残高' };
 const NO_MAP: Mapping = { d: -1, amt: -1, credit: -1, desc: -1, cat: -1, payer: -1, ps: -1, id: -1, bal: -1 };
 
 const head = (cells: readonly string[]): string[] => cells.map((c) => c.normalize('NFKC').trim().toLowerCase());

@@ -1,13 +1,6 @@
-// The desk's 取り込み, its staging sheet (ImportPanel.svelte): every file row (importFormats.ts) decided, by the file,
-// the rules (bank statements and unmapped categories: importRules.ts) and a person's edits, then given a status:
-// - スキップ: set so (a rule, by hand), money in (a credit), or deleted in the file;
-// - 重複: already in the record: its id (the file's, or the deterministic one: a re-import), the same id twice in the
-//   file, or a live entry of the same date, amount and memo (a person may take that one anyway: `force`);
-// - 要確認: what the record would refuse, and why;
-// - OK: an entry the record takes.
-// Then the reconciliation (the statement's debits = OK + スキップ + 重複, to the yen; 要確認 left unaccounted), the
-// balance before → after, and the commit: the OK rows only, as batches of at most BATCH_MAX (one undoable `events`
-// group each, batch ids `dki…`: 変更履歴's 取り込み n件). Pure.
+// The desk's 取り込み, its staging (ImportPanel.svelte; docs/finance.md "The desk's import"): each file row given a
+// status (スキップ / 重複 / 要確認 / OK, and why), the reconciliation to the yen, the balance before → after, and the
+// OK rows as batches of at most BATCH_MAX (ids `dki…`: 変更履歴's 取り込み n件). Pure.
 import { FIN_DESC, FIN_CAT, finEntryOf, finNet, isFinYen, type FinEntry, type FinRule } from '#lib/contract/finance.ts';
 import { cleanLine } from '#lib/contract/text.ts';
 import { isLocalDate } from '#lib/contract/api.ts';

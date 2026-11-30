@@ -1,9 +1,6 @@
-// The desk's 取り込み, its first step (ImportPanel.svelte, docs/finance.md "The desk's import"): a pasted text or a dropped
-// file read in the browser, never sent anywhere: the bytes decoded (UTF-8, else Shift_JIS as Japanese banks write it,
-// else refused with why), the text split into rows of cells (CSV with quotes and line breaks in a cell, TSV, or the
-// bank export's columns rendered as four spaces), and a cell read as a date or as whole yen the way a statement prints
-// them (full-width digits, ¥, 円, commas, a minus as -, −, △, ▲ or brackets; "1480.000000" is ¥1,480, a real fraction
-// is refused: a yen has none, so it's another currency or the wrong column). Pure.
+// The desk's 取り込み, its first step (docs/finance.md "The desk's import"): bytes decoded (UTF-8, else Shift_JIS), the
+// text split into rows of cells (CSV, TSV, the bank export's four-space columns), a cell read as a date or whole yen
+// as a statement prints them (a real fraction refused: another currency or the wrong column). Pure.
 import { isLocalDate } from '#lib/contract/api.ts';
 
 export type Decoded = { text: string; enc: 'utf-8' | 'shift_jis' } | { error: string };

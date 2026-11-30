@@ -1,15 +1,13 @@
 <script lang="ts">
-  // 定期 on the desk (DeskApp.svelte): every recurring template with all its fields (内容, カテゴリー, 支払った人, 金額 or
-  // 毎回入力, 分担 or the payer's default, the months, the day, 開始 → 終了) and a grid of the last 12 months: each cell
-  // recorded (its amount; a deleted instance still recorded), due, or not scheduled. A due cell of a fixed amount
-  // records it with a click (its instance id: a second click, or a phone's tap, is the same entry). Retiring is 終了,
-  // never a delete (the instance ids are the only link to the months it posted).
-  import { FIN_DESC, finInstanceId, isFinYen, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
-  import { parseDay, parsePercent, parseYen, formatYen } from '#lib/finance/money.ts';
-  import { percentOf } from '#lib/finance/split.ts';
+  // 定期 on the desk (DeskApp.svelte): every recurring cost with all its fields, and the last 12 months' grid (recorded,
+  // due, not scheduled); a due month of a fixed amount recorded with a click (its instance id: a second click, or a
+  // phone's tap, is the same entry). Retired by 終了, never deleted (the instance ids link it to its months).
+  import { FIN_DESC, finInstanceId, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+  import { formatYen, parseDay, percentBp } from '#lib/finance/money.ts';
   import { draftOf, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
-  import { newTemplate } from '../view.ts';
+  import { newTemplate, templateProblem } from '../view.ts';
+  import { draftYen, shareText } from '../entryDraft.ts';
   import type { PersonId } from '#lib/types.ts';
   import { monthsEnding, recurGrid } from './deskParts.ts';
   import { fieldValue } from './labels.ts';
@@ -35,8 +33,8 @@
 
   /** The template in the form (null: a new one). */
   let editing = $state<FinTemplate | null>(null);
-  /** The form of a cost (a new one: the phone's, view.ts newTemplate: me, the first category); the share the payer's %. */
-  const formOf = (t: FinTemplate) => ({ desc: t.desc, cat: t.cat, payer: t.payer, amt: t.amt === null ? '' : String(t.amt), share: t.ps === null ? '' : String(percentOf(t.ps)),
+  /** The form of a cost (a new one: view.ts newTemplate, as the phone's); the share the payer's %, exact. */
+  const formOf = (t: FinTemplate) => ({ desc: t.desc, cat: t.cat, payer: t.payer, amt: t.amt === null ? '' : String(t.amt), share: t.ps === null ? '' : shareText(t.ps),
     months: [...t.months], day: String(t.day), from: t.from, to: t.to ?? '' });
   const blank = () => formOf(newTemplate('', me, month, config));
   let f = $state(blank());
@@ -44,16 +42,14 @@
     editing = t;
     f = t ? formOf(t) : blank();
   }
-  const amtV = $derived(f.amt.trim() === '' ? null : parseYen(f.amt));
-  const shareV = $derived(f.share.trim() === '' ? null : (parsePercent(f.share) ?? NaN));
-  const dayV = $derived(parseDay(f.day));
-  const ok = $derived(!!f.desc.trim() && (amtV === null || isFinYen(amtV)) && !Number.isNaN(shareV) && dayV !== null && isMonthKey(f.from) && (f.to === '' || isMonthKey(f.to)));
+  const shareV = $derived(f.share.trim() === '' ? null : (percentBp(f.share) ?? NaN));
+  const ok = $derived(!templateProblem(f) && !Number.isNaN(shareV) && isMonthKey(f.from) && (f.to === '' || isMonthKey(f.to)));
 
   function save(): void {
     if (!ok) return;
     const t: FinTemplate = {
-      id: editing?.id ?? newTemplateId(), desc: f.desc.trim().slice(0, FIN_DESC), cat: f.cat, payer: f.payer, amt: amtV, ps: shareV === null ? null : (shareV as number) * 100,
-      months: [...f.months].sort((x, y) => x - y), day: dayV!, from: f.from, to: f.to || null
+      id: editing?.id ?? newTemplateId(), desc: f.desc.trim().slice(0, FIN_DESC), cat: f.cat, payer: f.payer, amt: f.amt.trim() ? draftYen(f.amt) : null, ps: shareV,
+      months: [...f.months].sort((x, y) => x - y), day: parseDay(f.day)!, from: f.from, to: f.to || null
     };
     if (onsave(t, editing)) editing = t;
     else edit(templates.find((x) => x.id === t.id) ?? null);
@@ -65,7 +61,8 @@
     const e = recordableEntry(draftOf(t, m), config);
     if (e) onrecord(e);
   }
-  const short = (m: string): string => `${Number(m.slice(5))}月`;
+  /** A month's heading: 「4月」, January with its year (「2027年1月」: where the grid turns a year). */
+  const short = (m: string): string => `${m.endsWith('-01') ? `${m.slice(0, 4)}年` : ''}${Number(m.slice(5))}月`;
 </script>
 
 <div class="recur" data-desk-recur>
@@ -95,7 +92,7 @@
       <select class="input" bind:value={f.payer}><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
     </label>
     <label><span>金額（変動する場合は空欄）</span><input class="input" inputmode="numeric" bind:value={f.amt} data-r-amt /></label>
-    <label><span>分担（{names[f.payer]}の分 %、空欄で既定）</span><input class="input" inputmode="numeric" bind:value={f.share} data-r-share /></label>
+    <label><span>分担（{names[f.payer]}の負担 %、空欄で既定）</span><input class="input" inputmode="decimal" bind:value={f.share} data-r-share /></label>
     <fieldset class="wide months">
       <legend>月（選ばなければ毎月）</legend>
       {#each Array.from({ length: 12 }, (_, i) => i + 1) as m (m)}
@@ -113,7 +110,7 @@
   </form>
 
   <section class="grid wide" aria-label="月ごとの記録">
-    <h2>月ごとの記録 <small>✓ 記録ずみ · ・ 未記録（クリックで記録）</small></h2>
+    <h2>月ごとの記録 <small>✓ 記録ずみ　• 未記録（クリックで記録）</small></h2>
     <div class="gt" style:--n={months.length} role="table">
       <div class="gr gh" role="row"><span role="columnheader"></span>{#each months as m (m)}<span role="columnheader" class:now={m === month}>{short(m)}</span>{/each}</div>
       {#each grid as row (row.t.id)}
@@ -124,8 +121,8 @@
               {#if c.state === 'rec'}<span class:gone={c.del} title={c.del ? '削除ずみ（記録ずみとして数える）' : undefined}>✓ {formatYen(c.amt)}</span>
               {:else if c.state === 'due'}
                 {#if row.t.amt !== null && !all.has(finInstanceId(row.t.id, c.month))}
-                  <button type="button" class="due" onclick={() => record(row.t, c.month)} aria-label="{row.t.desc} {c.month}を記録">・ 記録</button>
-                {:else}<span class="soft" title="金額は変動">・ 未</span>{/if}
+                  <button type="button" class="due" onclick={() => record(row.t, c.month)} aria-label="{row.t.desc} {c.month}を記録">• 記録</button>
+                {:else}<span class="soft" title="金額は変動">• 未</span>{/if}
               {/if}
             </span>
           {/each}

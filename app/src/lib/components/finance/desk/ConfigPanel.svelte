@@ -1,12 +1,10 @@
 <script lang="ts">
-  // 設定 on the desk (DeskApp.svelte): the categories (add, remove, reorder), each person's default share as the payer,
-  // the メモ presets. Forward only: a change is what new entries default to; no past entry is rewritten (its own
-  // category and share stay as recorded). Saved as the config's one op (⌘Z undoes it). And アクセントカラー, the phone's
-  // 設定's swatches: this device's only (accent.svelte.ts), applied at once, never part of 保存.
+  // 設定 on the desk (DeskApp.svelte): categories, each person's default share as the payer, メモ presets; forward only
+  // (no past entry rewritten), only the changed fields saved, one op (⌘Z undoes it). アクセントカラー: this device's only.
   import { untrack } from 'svelte';
-  import { FIN_BP, FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
-  import { percentOf } from '#lib/finance/split.ts';
-  import { parsePercent } from '#lib/finance/money.ts';
+  import { FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
+  import { percentBp } from '#lib/finance/money.ts';
+  import { shareText } from '../entryDraft.ts';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
   import type { PersonId } from '#lib/types.ts';
@@ -15,7 +13,8 @@
   interface Props {
     config: FinConfig;
     names: Record<PersonId, string>;
-    onsave: (c: FinConfig) => void;
+    /** The fields changed (the rest of the config kept as the record has it). */
+    onsave: (c: Partial<FinConfig>) => void;
     /** The config's 履歴 (the desk's drawer). */
     onhistory: () => void;
   }
@@ -32,16 +31,21 @@
   function reset(): void {
     cats = [...config.cats];
     notes = [...config.notes];
-    split = { A: String(percentOf(config.split.A)), B: String(percentOf(config.split.B)) };
+    split = { A: shareText(config.split.A), B: shareText(config.split.B) };
   }
   $effect(() => {
     void savedJson;
     untrack(reset);
   });
-  const pct = parsePercent;
-  const ok = $derived(cats.length > 0 && pct(split.A) !== null && pct(split.B) !== null);
-  const dirty = $derived(JSON.stringify(cats) !== JSON.stringify(config.cats) || JSON.stringify(notes) !== JSON.stringify(config.notes)
-    || pct(split.A) !== percentOf(config.split.A) || pct(split.B) !== percentOf(config.split.B));
+  const bp = $derived({ A: percentBp(split.A), B: percentBp(split.B) });
+  const ok = $derived(cats.length > 0 && bp.A !== null && bp.B !== null);
+  const same = (x: string[], y: string[]) => JSON.stringify(x) === JSON.stringify(y);
+  const changed = $derived<Partial<FinConfig>>({
+    ...(same(cats, config.cats) ? {} : { cats }),
+    ...(same(notes, config.notes) ? {} : { notes }),
+    ...(bp.A === config.split.A && bp.B === config.split.B ? {} : { split: { A: bp.A!, B: bp.B! } })
+  });
+  const dirty = $derived(Object.keys(changed).length > 0);
 
   function add(list: string[], v: string, max: number): string[] {
     const s = v.trim().slice(0, max);
@@ -55,8 +59,7 @@
     cats = next;
   }
   function save(): void {
-    if (!ok) return;
-    onsave({ cats, notes, split: { A: Math.min(FIN_BP, pct(split.A)! * 100), B: Math.min(FIN_BP, pct(split.B)! * 100) } });
+    if (ok && dirty) onsave(changed);
   }
 </script>
 
@@ -80,9 +83,9 @@
   </section>
 
   <section>
-    <h2>既定の分担 <small>払った人が持つ分</small></h2>
-    <label><span>{names.A}が払ったとき、{names.A}の分</span><span class="pct"><input class="input" inputmode="numeric" bind:value={split.A} data-cfg-a />%</span></label>
-    <label><span>{names.B}が払ったとき、{names.B}の分</span><span class="pct"><input class="input" inputmode="numeric" bind:value={split.B} data-cfg-b />%</span></label>
+    <h2>既定の分担 <small>支払った人の負担</small></h2>
+    <label><span>{names.A}が支払ったとき、{names.A}の負担</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.A} data-cfg-a />%</span></label>
+    <label><span>{names.B}が支払ったとき、{names.B}の負担</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.B} data-cfg-b />%</span></label>
   </section>
 
   <section>

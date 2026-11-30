@@ -2,12 +2,8 @@
 // `YYYY-MM` (contract/finance.ts isMonthKey), and every step here is string or number arithmetic, never a Date in the
 // device's zone (ported from the shared-expense app's dates.js, whose local Dates shifted a day west of UTC). Pure.
 import { isMonthKey } from '#lib/contract/finance.ts';
-import { localDateAt } from '#lib/contract/tokyo.ts';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
-
-/** Tokyo's month of an instant (ms), `YYYY-MM`. */
-export const monthAt = (ms: number): string => localDateAt(ms).slice(0, 7);
 
 /** A month's number, 1–12 (a template's `months` list holds these), or null for anything not a month. */
 export const monthNumber = (month: unknown): number | null => (isMonthKey(month) ? Number(month.slice(5, 7)) : null);
