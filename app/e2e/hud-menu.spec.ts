@@ -169,11 +169,18 @@ test('the guest sees the same grid but お金 (and ボット: none in the demo),
 });
 
 test('at night the card stays the day’s cream and every label reads (3:1+); 英語’s dot while today’s study isn’t done', async ({ page }, info) => {
+  // today's goals already shown on this phone (HudCoins' bells-seen): no coins land, so no +N flash fading over ベル's
+  // tile as the labels are read (one mid-fade read 1.6:1)
+  await page.addInitScript(() => {
+    const all = { pear: 99, peach: 99, cherry: 99, apple: 99 };
+    localStorage.setItem('bells-seen', JSON.stringify({ date: '2026-11-04', parts: { A: all, B: all } }));
+  });
   await page.goto('?demo&date=2026-11-04T22:00');
   await islandUp(page);
   await expect(page.locator('html')).toHaveAttribute('data-tod', 'night');
   await unfoldMenu(page, howOf(info.project.name));
   await expect(card(page)).toHaveCSS('background-color', 'rgb(255, 249, 227)');
+  await expect(page.locator('[data-coin-flow], [data-bells-flash]')).toHaveCount(0);
   expect((await lowContrast(page, { root: '#hud-menu-items' })).map((l) => `${l.ratio}:1 “${l.text}” ${l.sel}`)).toEqual([]);
   await expect(page.locator('[data-hud-english] [data-hud-english-dot]')).toBeVisible();
   await shot(page, `menu-night-${info.project.name}`);

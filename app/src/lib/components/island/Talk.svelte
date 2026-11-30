@@ -302,8 +302,12 @@
     animation: bob .6s ease-in-out infinite alternate;
   }
   @keyframes bob { from { transform: translateY(-1.5px); } to { transform: translateY(1.5px); } }
-  /* the answers: a row at the balloon's foot, over its kept room; they pop in once the last page has typed */
-  .choices { position: absolute; display: flex; gap: 6px; width: max-content; pointer-events: none; visibility: hidden; }
+  /* the answers: a row at the balloon's foot, over its kept room; they pop in once the last page has typed. Never wider
+     than the balloon can be (its padding inside): two long song titles and ほかの きょく wrap to a second row */
+  .choices {
+    position: absolute; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content;
+    max-width: calc(min(272px, 100vw - 24px) - 16px); pointer-events: none; visibility: hidden;
+  }
   .choices.placed.asking { visibility: visible; pointer-events: auto; animation: pop .22s cubic-bezier(.3, 1.4, .5, 1) both; }
   .choice {
     appearance: none; border: 0; margin: 0; cursor: pointer; min-height: 36px; padding: 6px 11px; border-radius: 999px;

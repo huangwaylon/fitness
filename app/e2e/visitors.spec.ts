@@ -10,6 +10,7 @@ import { ROLES, isSpecial } from '../src/lib/world/visitorRoles.ts';
 import { dayVisitor } from '../src/lib/world/visitors.ts';
 import { addDays } from '../src/lib/time/dates.ts';
 import JA from '../src/lib/i18n/visitors.ja.json' with { type: 'json' };
+import KK from '../static/audio/kk.json' with { type: 'json' };
 
 // the day's visitor and their life are ambient life (e2e/fixtures.ts): on here; a test pins its own with ?visitor=
 test.use({ ambient: 'on' });
@@ -94,6 +95,51 @@ test('K.K. lives on his stool, every day (a Friday evening too); on Saturday fro
   await expect(page.locator('.if-scene[data-show]')).toHaveCount(0);
   await expect(page.locator('[data-fx="talk"] .sr')).toContainText('サンキュー');
   await expect(hudBells(page)).toHaveAttribute('aria-label', bells!);
+});
+
+// His リクエスト's two songs are a shuffle (Math.random): at 390 px two long titles and ほかの きょく made a row wider than
+// the screen, the balloon found no room and closed at once. Here his two longest titles, the shuffle's draws set
+// for them (kk.svelte.ts request: shuffle over every song, the first two).
+test('K.K.’s song menu with his two longest titles stays whole on the phone: the row wraps inside the balloon', async ({ page }) => {
+  const ids = KK.kk.map((k) => k.id);
+  const [a, b] = [...KK.kk].sort((x, y) => y.ja.length - x.ja.length);
+  // the draws that leave a and b first: every step keeps them off the tail, swapping one into slot 0 or 1 (random.ts shuffle)
+  const xs = [...ids], draws: number[] = [];
+  for (let i = xs.length - 1; i > 0; i--) {
+    const j = i >= 2 && [a.id, b.id].includes(xs[i]) ? [0, 1].find((p) => ![a.id, b.id].includes(xs[p]))! : i;
+    [xs[i], xs[j]] = [xs[j], xs[i]];
+    draws.push((j + 0.5) / (i + 1));
+  }
+  await page.goto('?demo&date=2026-11-04T15:00&critter=none&visitor=none');
+  await islandUp(page);
+  await camTo(page, (await geo(page)).CAMS.mae, false);
+  await quiet(page);
+  await tapKK(page);
+  await readOut(page);
+  // (the draws only for the click on a choice: the shuffle runs in its handler)
+  await page.evaluate((draws) => {
+    const real = Math.random;
+    document.addEventListener('click', (e) => {
+      if (!(e.target as Element).closest('.choice')) return;
+      Math.random = () => draws.shift() ?? real();
+      setTimeout(() => (Math.random = real));
+    }, { capture: true, once: true });
+  }, draws);
+  await expect(page.locator('.choice')).toHaveText(['リクエスト', 'おまかせ']);
+  await choose(page, page.locator('.choice').first());
+  await readOut(page);
+  await expect(page.locator('.choice')).toHaveText([a.ja, b.ja, JA['visitor.other']]);
+  const { say, row, pills, vw } = await page.evaluate(() => ({
+    say: document.querySelector('[data-fx="talk"].placed')!.getBoundingClientRect().toJSON(),
+    row: document.querySelector('[data-fx="choices"]')!.getBoundingClientRect().toJSON(),
+    pills: [...document.querySelectorAll('.choice')].map((c) => c.getBoundingClientRect().toJSON()),
+    vw: innerWidth
+  }));
+  expect(say.left).toBeGreaterThanOrEqual(0);
+  expect(say.right).toBeLessThanOrEqual(vw);
+  expect(row.left).toBeGreaterThanOrEqual(say.left);
+  expect(row.right).toBeLessThanOrEqual(say.right);
+  for (const p of pills) expect([p.left >= row.left - 0.5, p.right <= row.right + 0.5, p.bottom <= say.bottom]).toEqual([true, true, true]);
 });
 
 // The user: "who can request songs from kk slider and when? … everyone should be able to request songs at any time".
