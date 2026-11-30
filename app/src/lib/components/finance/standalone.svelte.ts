@@ -1,9 +1,7 @@
-// お金's own app (/money/, docs/finance.md "The /money app"): the member's money from the record's money slice alone
-// (`snapshot {kinds: 'fin'}`, paged, then polled `since`), kept in its own IndexedDB copy (moneyCache.ts: it opens on
-// it, offline too), with this phone's queue over it (sync/queue.ts: an add made offline waits there, 保存中…, and goes
-// when the phone is back). Its key: redeemed from a one-time code (pairredeem) or pasted (whoami); the guest's refused
-// (メンバー専用). 「この端末を外す」 wipes the money (the key too where it is this app's alone: unpair). `?demo` (test mode only): the made-up ledger
-// (store/demo/fin.ts), nothing sent.
+// お金's own app (/money/, docs/finance.md "The /money app"): the record's money slice (`snapshot {kinds: 'fin'}`,
+// paged, then polled `since`) kept in its own IndexedDB copy (moneyCache.ts), this phone's queue over it
+// (sync/queue.ts). Its key: from a one-time code (pair.ts) or pasted (whoami); the guest's refused (メンバー専用).
+// `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
 import type { EventRow, Who } from '#lib/contract/api.ts';
 import { SNAPSHOT_PAGE } from '#lib/contract/api.ts';
 import type { FinType } from '#lib/contract/finance.ts';
@@ -12,19 +10,22 @@ import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import { LIVE, getKey, getStoredMe, localKV, remove, storeMe, writeRaw } from '#lib/sync/storage.ts';
 import { ackedEvents, clearQueue, dropEvents, enqueue, flush, keepAcked, nextRetryAt, queued } from '#lib/sync/queue.ts';
-import { post, relayUrl, whoami } from '#lib/sync/transport.ts';
+import { post, whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
-import { swallowed } from '#lib/quiet.ts';
 import { dropMoney, readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
 import type { MoneySource } from './source.ts';
+import { redeemCode } from './pair.ts';
 
 /** A pairing's answer, as the page says it: kept and ready; the code or key refused; the relay busy or its reply
- *  unreadable; the relay unreachable; the guest's key (メンバー専用). */
-type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest';
+ *  unreadable; the relay unreachable; the guest's key (メンバー専用); another person's island key kept (not replaced). */
+type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest' | 'kept';
+/** Asks before a browser tab's island key of another person is replaced (true: replace). */
+type Confirm = (message: string) => boolean;
+const confirmBox: Confirm = (m) => globalThis.confirm?.(m) ?? false;
 
 type Reply = { ok: true; me: Who; now: string; rev: string; rows: { events: EventRow[] }; next?: string };
 /** A background read's floor (a phone shown again, back online). */
@@ -44,9 +45,11 @@ class StandaloneMoney implements MoneySource {
   #demoEvents: FinQueued[] = [];
   #cache: MoneyCache | null = null;
   #readAt = 0;
-  #reading: Promise<void> | null = null;
+  #reading: { gen: number; p: Promise<void> } | null = null;
   #retry: ReturnType<typeof setTimeout> | null = null;
   #started = false;
+  /** Bumped as the pairing changes (paired, この端末を外す): a read begun before writes nothing. */
+  #gen = 0;
 
   #folded = $derived.by(() => {
     void this.#tick;
@@ -151,16 +154,20 @@ class StandaloneMoney implements MoneySource {
 
   /** The money slice since the copy's last read (all of it on a new epoch), page by page; the copy kept. */
   #read(): Promise<void> {
-    return (this.#reading ??= this.#readOnce().finally(() => (this.#reading = null)));
+    if (this.#reading?.gen === this.#gen) return this.#reading.p;
+    const r = { gen: this.#gen, p: this.#readOnce().finally(() => this.#reading === r && (this.#reading = null)) };
+    this.#reading = r;
+    return r.p;
   }
   async #readOnce(): Promise<void> {
-    const started = Date.now();
+    const started = Date.now(), gen = this.#gen;
     let since = this.#cache?.since ?? null;
     for (let again = 0; again < 2; again++) {
       const got: EventRow[] = [];
       let after: string | undefined, head: Reply | null = null;
       for (;;) {
         const r = await post<Omit<Reply, 'ok'>>('snapshot', { kinds: 'fin', page: SNAPSHOT_PAGE, ...(since ? { since } : {}), ...(after ? { after } : {}) });
+        if (gen !== this.#gen) return;
         if (!r.ok) {
           this.failed = r.error !== 'offline';
           if (r.error === 'offline') this.offline = true;
@@ -180,8 +187,7 @@ class StandaloneMoney implements MoneySource {
         this.#cache = null;
         continue;
       }
-      // nothing new (most polls: each show, ≤ every 30 s): the rows kept as they are (the fold's own memo holds), only
-      // the cursor stored; it re-parsed every row, recomputed the ledger and rewrote the whole copy (~890 KB at 5k)
+      // nothing new (most polls): the rows kept as they are, only the cursor stored
       if (since && this.#cache && !got.length) {
         this.#cache = { ...this.#cache, since: head.now };
         this.#readAt = Date.now();
@@ -206,40 +212,31 @@ class StandaloneMoney implements MoneySource {
     }
   }
 
-  /** A one-time code from the island app (`ABCD-EFGH`): this member's key. The relay unreachable is `offline`, a
-   *  reply not JSON (a proxy's page) `wait`: each counted for IslandLog (`swallow:fin.pair.net` / `.reply`). */
-  async redeem(code: string): Promise<PairResult> {
-    const url = relayUrl('/api');
-    if (!url) return 'wait';
-    let res: Response;
-    try {
-      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code }) });
-    } catch {
-      swallowed('fin.pair.net');
-      return 'offline';
-    }
-    let r: { ok?: boolean; me?: unknown; key?: unknown; error?: unknown };
-    try {
-      r = (await res.json()) as typeof r;
-    } catch {
-      swallowed('fin.pair.reply');
-      return 'wait';
-    }
-    if (r.ok && typeof r.key === 'string' && (r.me === 'A' || r.me === 'B')) return this.#paired(r.key, r.me);
-    return r.error === 'forbidden' || r.error === 'bad_request' ? 'wrong' : 'wait';
+  /** A one-time code from the island app (`ABCD-EFGH`): this member's key. */
+  async redeem(code: string, confirm: Confirm = confirmBox): Promise<PairResult> {
+    const r = await redeemCode(code);
+    return r.ok ? this.#paired(r.key, r.me, confirm) : r.error;
   }
 
-  /** The old way: the key pasted (whoami says whose). */
-  async pairKey(key: string): Promise<PairResult> {
+  /** The key pasted (whoami says whose). */
+  async pairKey(key: string, confirm: Confirm = confirmBox): Promise<PairResult> {
     const r = await whoami(key);
     if (!r.ok) return r.error === 'unauthorized' || r.error === 'bad_request' ? 'wrong' : r.error === 'offline' ? 'offline' : 'wait';
     if (r.me === 'G') return (this.state = 'guest');
-    return this.#paired(key, r.me);
+    return this.#paired(key, r.me, confirm);
   }
 
-  async #paired(key: string, me: PersonId): Promise<'ok'> {
+  /** The key kept. In a browser tab (the island's storage too) another person's island key is replaced only when
+   *  `confirm` says so; replaced, that person's unsent island events and outbox go with it (as the island's own
+   *  pairing drops them). */
+  async #paired(key: string, me: PersonId, confirm: Confirm): Promise<'ok' | 'kept'> {
+    // (the desk's pairPlace `ask`: a key kept, not this one, and not known to be this person's)
+    const held = getKey();
+    if (!ownStorage() && held && held !== key && getStoredMe() !== me && !confirm(this.#replaceAsk())) return 'kept';
+    this.#gen++;
     if (getStoredMe() !== me) {
       clearQueue();
+      remove(localKV(), LIVE.outbox);
       await dropMoney();
       this.#cache = null;
       this.#rows = [];
@@ -253,11 +250,18 @@ class StandaloneMoney implements MoneySource {
     return 'ok';
   }
 
+  /** The question before the island's key of another person is replaced, naming whose it is. */
+  #replaceAsk(): string {
+    const held = getStoredMe();
+    const name = held === 'A' || held === 'B' ? this.names[held] : t(held === 'G' ? 'fin.pair.guestName' : 'fin.pair.someoneName');
+    return t('fin.pair.replaceAsk', { name });
+  }
+
   /** この端末を外す: this app's money gone (its queued and acked ops, its copy), back to pairing. The key goes only where
-   *  it is this app's alone (ownStorage: the home-screen app's own container); in a browser tab the storage is the
-   *  island's too, and clearing the key there signed the island out and lost its unsent events, so the island's key,
-   *  queue, live outbox and snapshot stay and only this page lets go (LIVE.moneyOff: it asks for a code again). */
+   *  it is this app's alone (ownStorage); in a browser tab the island's key, queue, outbox and snapshot stay and this
+   *  page asks for a code again (LIVE.moneyOff). */
   async unpair(): Promise<void> {
+    this.#gen++;
     dropEvents((e) => e.type.startsWith('fin_'));
     this.#cache = null;
     this.#rows = [];
@@ -266,12 +270,10 @@ class StandaloneMoney implements MoneySource {
       remove(localKV(), LIVE.key);
       remove(localKV(), LIVE.me);
       remove(localKV(), LIVE.outbox);
-      // (the island's snapshot cache, its money rows with it: none in this container unless the island was opened here;
-      // loaded only for this, its module the island's, and skipped offline)
+      // (the island's snapshot cache, if the island was ever opened in this container)
       await import('#lib/sync/cache.ts').then((m) => m.clearCache(), () => {});
     } else writeRaw(localKV(), LIVE.moneyOff, '1');
-    // (the worker's cache stays: the app's own public files only, no money in it, and it fills only as a new version
-    // installs, so a phone paired again would launch offline to nothing until the next deploy)
+    // (the worker's cache stays: public files only, no money)
     this.#tick++;
     this.state = 'pair';
   }

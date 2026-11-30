@@ -2,7 +2,7 @@
 // demo's ledger at the pinned day; the guest refused (メンバー専用); long text and the largest amounts at 320 and 393
 // px; on a record of its own (e2e/record.ts, the relay's real code): a one-time code from the island pairs it, and an
 // add made with the relay out of reach waits in the queue (保存中…) and goes once it's back; the pairing's refusals
-// (busy, a wrong key, the guest's); a paired launch opens on its copy, offline too; two phones recording one month's
+// (busy, a wrong key, the guest's); in a browser tab, another person's island key replaced only when they say so; a paired launch opens on its copy, offline too; two phones recording one month's
 // cost are one entry; a refused op is said; 設定's code and its 5 minutes. The store's rules behind these (the
 // pairing's replies, paging, epochs, この端末を外す in the home-screen app): components/finance/standalone.svelte.test.ts.
 // WebKit taps, Chromium clicks.
@@ -100,6 +100,35 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   expect(await kept()).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/), 0, '1']);
   await page.reload();
   await expect(page.locator('[data-fin-pair]')).toBeVisible();
+  await ctx.close();
+});
+
+test("a browser tab holding the other member's island key: a code asks before replacing it; refused, the island's key and queue stay", async ({ browser }) => {
+  const record = newRecord();
+  const { ctx, page } = await phone(browser, record, 'A', { key: false });
+  await page.goto('money/');
+  // the island signed in as ウェイ in this browser, an island event unsent, the お金 page let go (この端末を外す)
+  await page.evaluate((key) => {
+    localStorage.setItem('island.key', key);
+    localStorage.setItem('island.me', '"A"');
+    localStorage.setItem('island.moneyOff', '1');
+    localStorage.setItem('island.queue', JSON.stringify([{ id: 'i1', type: 'tally', data: { date: '2026-11-20' }, queuedAt: 1, tries: 0, nextAt: 0 }]));
+  }, KEY_OF.A);
+  await page.reload();
+  const island = () => page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), JSON.parse(localStorage.getItem('island.queue') ?? '[]').length]);
+  const asked: string[] = [];
+  page.once('dialog', (d) => void (asked.push(d.message()), d.dismiss()));
+  await page.locator('[data-fin-pair-field]').fill(record.paircode('B'));
+  await press(page.locator('[data-fin-pair-go]'));
+  await expect(page.locator('[data-fin-pair-msg]')).toHaveText('置き換えませんでした。このブラウザの島の鍵はそのままです');
+  expect(asked).toEqual([expect.stringContaining('ウェイの鍵')]);
+  expect(await island()).toEqual([KEY_OF.A, '"A"', 1]);
+  // said yes: うめ's, the other person's unsent island event dropped with the key
+  page.once('dialog', (d) => void d.accept());
+  await page.locator('[data-fin-pair-field]').fill(record.paircode('B'));
+  await press(page.locator('[data-fin-pair-go]'));
+  await ready(page);
+  expect(await island()).toEqual([KEY_OF.B, '"B"', 0]);
   await ctx.close();
 });
 

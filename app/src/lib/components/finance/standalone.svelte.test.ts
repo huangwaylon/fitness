@@ -1,25 +1,24 @@
 // お金's own app's store (standalone.svelte.ts) against a fake relay and a fake copy: how it opens (no key, a key
 // without its person, the guest's), the reads (an empty poll stores only its cursor: the rows, the ledger and the
 // IndexedDB copy left alone; pages followed; another epoch read whole; a forbidden read is the guest's), the pairing
-// (a code's and a key's replies as the page says them; pairing as the other member drops this phone's money), and
-// この端末を外す drops the money alone: in a browser tab (the island's storage too) the island's key, queue and outbox
+// (a code's and a key's replies as the page says them; pairing as the other member drops this phone's money; in a
+// browser tab another person's island key replaced only when they say so), and この端末を外す drops the money alone
+// (a read in flight writes nothing after it): in a browser tab (the island's storage too) the island's key, queue and outbox
 // stay; in the home-screen app (its own) the key goes. The real relay's side of each: money-app.spec (e2e/record.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EventRow } from '#lib/contract/api.ts';
 import { LIVE, type KV } from '#lib/sync/storage.ts';
 
 const h = vi.hoisted(() => ({
-  replies: [] as object[],
+  replies: [] as (object | Promise<object>)[],
   posts: [] as Record<string, unknown>[],
   writes: [] as string[],
   cleared: 0,
   whoami: { ok: true, me: 'A' } as object,
-  swallowed: [] as string[]
 }));
-vi.mock('#lib/quiet.ts', async (orig) => ({ ...(await orig<typeof import('#lib/quiet.ts')>()), swallowed: (t: string) => void h.swallowed.push(t) }));
 vi.mock('#lib/sync/transport.ts', () => ({
-  post: async (action: string, body: Record<string, unknown> = {}) => (h.posts.push({ action, ...body }), h.replies.shift() ?? { ok: false, error: 'offline' }),
-  relayUrl: () => 'https://relay.test/api',
+  post: async (action: string, body: Record<string, unknown> = {}, o: { key?: string | null } = {}) =>
+    (h.posts.push({ action, ...body, ...(o.key === null ? { keyless: true } : {}) }), h.replies.shift() ?? { ok: false, error: 'offline' }),
   whoami: async () => h.whoami
 }));
 vi.mock('./moneyCache.ts', () => ({
@@ -45,11 +44,12 @@ async function fresh(local: KV, standalone = false) {
   vi.stubGlobal('addEventListener', () => {});
   vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
   vi.stubGlobal('location', { search: '' });
+  await import('#lib/i18n/money.ts');
   const { standaloneMoney } = await import('./standalone.svelte.ts');
   return standaloneMoney;
 }
 const settle = () => new Promise((ok) => setTimeout(ok, 0));
-const reset = () => ((h.replies = []), (h.posts = []), (h.writes = []), (h.cleared = 0), (h.swallowed = []), (h.whoami = { ok: true, me: 'A' }));
+const reset = () => ((h.replies = []), (h.posts = []), (h.writes = []), (h.cleared = 0), (h.whoami = { ok: true, me: 'A' }));
 const paired = () => ({ [LIVE.key]: 'k'.repeat(32), [LIVE.me]: '"A"' });
 
 describe('お金 (/money): opening', () => {
@@ -142,38 +142,55 @@ describe('お金 (/money): reads', () => {
 describe('お金 (/money): pairing', () => {
   beforeEach(reset);
   afterEach(() => vi.unstubAllGlobals());
-  /** fetch as the relay's pairredeem answers (or throws: unreachable); the bodies sent. */
-  const relay = (answer: object | null | 'not json') => {
-    const bodies: unknown[] = [];
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
-      bodies.push(JSON.parse(String(init.body)));
-      if (!answer) throw new TypeError('Load failed');
-      return { json: async () => (answer === 'not json' ? JSON.parse('<html>') : answer) };
-    });
-    return bodies;
-  };
-
-  it('a code: its member’s key and person kept, ready (a page let go is let back); the body carries no key', async () => {
+  it('a code: its member’s key and person kept, ready (a page let go is let back); asked keyless', async () => {
     const local = kv({ [LIVE.moneyOff]: '1' });
     const m = await fresh(local);
     await m.start();
-    const bodies = relay({ ok: true, me: 'B', key: 'b'.repeat(64) });
+    h.replies.push({ ok: true, me: 'B', key: 'b'.repeat(64) });
     expect(await m.redeem('ABCD-EFGH')).toBe('ok');
-    expect(bodies).toEqual([{ action: 'pairredeem', code: 'ABCD-EFGH' }]);
+    expect(h.posts[0]).toEqual({ action: 'pairredeem', code: 'ABCD-EFGH', keyless: true });
     expect([m.state, m.me, local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.moneyOff)]).toEqual(['ready', 'B', 'b'.repeat(64), '"B"', undefined]);
   });
-  it('a code refused (wrong, used, expired: forbidden; malformed: bad_request) is wrong; busy or a reply not JSON: wait; unreachable: offline (each failure counted); nothing kept', async () => {
+  it('a code refused: said as pair.ts reads it, nothing kept', async () => {
     const local = kv();
     const m = await fresh(local);
     await m.start();
-    const said = [];
-    for (const answer of [{ ok: false, error: 'forbidden' }, { ok: false, error: 'bad_request' }, { ok: false, error: 'busy' }, null, 'not json' as const]) {
-      relay(answer);
-      said.push(await m.redeem('ABCD-EFGH'));
-    }
-    expect(said).toEqual(['wrong', 'wrong', 'wait', 'offline', 'wait']);
-    expect(h.swallowed).toEqual(['fin.pair.net', 'fin.pair.reply']);
+    h.replies.push({ ok: false, error: 'forbidden' });
+    expect(await m.redeem('ABCD-EFGH')).toBe('wrong');
     expect([m.state, local.m.get(LIVE.key)]).toEqual(['pair', undefined]);
+  });
+  describe("in a browser tab holding the other member's island key", () => {
+    const island = { id: 'i1', type: 'tally', data: { date: '2026-11-29' }, queuedAt: 1, tries: 0, nextAt: 0 };
+    const held = () => kv({ [LIVE.key]: 'a'.repeat(64), [LIVE.me]: '"A"', [LIVE.moneyOff]: '1', [LIVE.queue]: JSON.stringify([island]), [LIVE.outbox]: '{"k":"h","es":[]}' });
+    it('asks first, naming whose; refused, the island keeps its key, person, queue and outbox', async () => {
+      const local = held();
+      const m = await fresh(local);
+      await m.start();
+      h.replies.push({ ok: true, me: 'B', key: 'b'.repeat(64) });
+      const ask = vi.fn((_m: string) => false);
+      expect(await m.redeem('ABCD-EFGH', ask)).toBe('kept');
+      expect(ask.mock.calls[0][0]).toContain(m.names.A);
+      expect([m.state, local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.outbox)]).toEqual(['pair', 'a'.repeat(64), '"A"', '{"k":"h","es":[]}']);
+      expect(JSON.parse(local.m.get(LIVE.queue)!)).toHaveLength(1);
+      expect(h.writes).not.toContain('drop');
+    });
+    it("confirmed: replaced, that person's unsent island events and outbox dropped (a pasted key alike)", async () => {
+      const local = held();
+      const m = await fresh(local);
+      await m.start();
+      h.whoami = { ok: true, me: 'B' };
+      expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
+      expect([m.state, local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue), local.m.get(LIVE.outbox)]).toEqual(['ready', 'b'.repeat(64), '"B"', undefined, undefined]);
+    });
+    it('the home-screen app (its own storage) asks nothing', async () => {
+      const local = held();
+      const m = await fresh(local, true);
+      await m.start();
+      h.replies.push({ ok: true, me: 'B', key: 'b'.repeat(64) });
+      const ask = vi.fn((_m: string) => false);
+      expect(await m.redeem('ABCD-EFGH', ask)).toBe('ok');
+      expect([ask.mock.calls.length, local.m.get(LIVE.key)]).toEqual([0, 'b'.repeat(64)]);
+    });
   });
   it('pairing as the other member drops this phone’s queued money and copy; as the same member keeps them', async () => {
     const money = JSON.stringify([{ id: 'f1', type: 'fin_e', data: { id: 'x' }, queuedAt: 1, tries: 0, nextAt: 0 }]);
@@ -185,7 +202,7 @@ describe('お金 (/money): pairing', () => {
     const ids = () => (JSON.parse(local.m.get(LIVE.queue) ?? '[]') as { id: string }[]).map((e) => e.id);
     expect([ids(), h.writes.includes('drop')]).toEqual([['f1'], false]);
     h.whoami = { ok: true, me: 'B' };
-    expect(await m.pairKey('b'.repeat(64))).toBe('ok');
+    expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
     expect([ids(), local.m.get(LIVE.me), h.writes.includes('drop')]).toEqual([[], '"B"', true]);
   });
   it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable offline, busy wait', async () => {
@@ -229,6 +246,18 @@ describe('お金 (/money): この端末を外す', () => {
     const again = await fresh(local);
     await again.start();
     expect(again.state).toBe('pair');
+  });
+
+  it('a read in flight as it happens writes nothing after: the copy stays gone', async () => {
+    let answer: (r: object) => void = () => {};
+    h.replies.push(new Promise<object>((ok) => (answer = ok)));
+    const m = await fresh(kv(paired()));
+    await m.start();
+    await m.unpair();
+    answer(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]));
+    await settle();
+    expect(h.writes).toEqual(['drop']);
+    expect(m.ledger.all.size).toBe(0);
   });
 
   it("in the home-screen app (its own storage): the key, the outbox and any island snapshot go too; never another event", async () => {

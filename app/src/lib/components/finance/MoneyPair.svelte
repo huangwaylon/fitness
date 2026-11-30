@@ -36,6 +36,7 @@
       if (r === 'wrong') ((msg = t('fin.pair.wrong')), (value = ''));
       else if (r === 'wait') msg = t('fin.pair.wait');
       else if (r === 'offline') msg = t('fin.pair.offline');
+      else if (r === 'kept') msg = t('fin.pair.kept');
     } catch (err) {
       // (a bug, or storage refusing the key: said, logged, the button given back)
       caught(err, 'fin.pair');

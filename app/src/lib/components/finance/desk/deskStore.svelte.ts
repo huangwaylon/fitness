@@ -5,13 +5,14 @@
 // The key: this session's or the device's (deskParts.ts deskKey); members only, the guest told so before anything.
 import type { FinType } from '#lib/contract/finance.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
-import { post, relayUrl, type ApiError } from '#lib/sync/transport.ts';
+import { post, type ApiError } from '#lib/sync/transport.ts';
 import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
 import { swallowed } from '#lib/quiet.ts';
 import { LOG_LIMIT, logError, type LogFilter, type LogPage, type LogRow } from '../history.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
 import { deskKey, forgetDevice, keepForSession, keepPaired, pairPlace, replaceAsk, sessionOnly } from './deskParts.ts';
+import { redeemCode } from '../pair.ts';
 
 type Data = Record<string, unknown>;
 
@@ -209,15 +210,8 @@ export class DeskStore {
    *  localStorage). This browser's island key of another person (the guest's, the other member's) is replaced only
    *  when `confirmReplace` says so; else this key is kept for this tab alone, theirs left as it was. */
   async pair(code: string, session: boolean, confirmReplace: (message: string) => boolean = (m) => globalThis.confirm?.(m) ?? false): Promise<string | null> {
-    let r: { ok?: boolean; me?: Who; key?: string; error?: string };
-    try {
-      const res = await fetch(relayUrl('/api'), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pairredeem', code: code.trim().toUpperCase() }) });
-      r = await res.json();
-    } catch {
-      swallowed('fin.desk.pair');
-      return 'offline';
-    }
-    if (!r.ok || !r.key || !r.me) return r.error ?? 'forbidden';
+    const r = await redeemCode(code);
+    if (!r.ok) return r.error;
     const where = pairPlace(localKV(), r.key, r.me, session);
     // (the browser's key as whoami found it: the guest's, say, which the island may never have stored as `me`)
     const held = this.me && this.key() === localKV()?.getItem(LIVE.key) ? this.me : null;

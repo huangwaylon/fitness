@@ -26,6 +26,7 @@ vi.mock('#lib/sync/transport.ts', () => ({
     h.calls.push(call);
     const own = h.relay?.(call);
     if (own) return own;
+    if (action === 'pairredeem') return h.redeem;
     if (action === 'whoami') return { ok: true, me: o.key === 'KB' ? 'B' : o.key === 'KG' ? 'G' : 'A' };
     h.snapshots++;
     if (h.pending === null) await new Promise<void>((ok) => (h.pending = ok));
@@ -295,14 +296,8 @@ describe('お金の管理 (desk): reads on the window’s return', () => {
 describe('お金の管理 (desk): pairing on a browser with the island’s key', () => {
   beforeEach(() => (reset(), ready()));
   afterEach(() => vi.unstubAllGlobals());
-  const redeem = () => {
-    const bodies: unknown[] = [];
-    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => (bodies.push(JSON.parse(init.body)), new Response(JSON.stringify(h.redeem))));
-    return bodies;
-  };
 
   it("another person's key is kept unless they confirm; refused, this key is this tab's alone", async () => {
-    redeem();
     const local = kv({ [LIVE.key]: 'KG', [LIVE.me]: '"G"', [LIVE.queue]: '[]' }), session = kv();
     const s = await store(local, session);
     const ask = vi.fn(() => false);
@@ -316,7 +311,6 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
   });
 
   it("confirmed: replaced, the other person's unsent island events dropped", async () => {
-    redeem();
     const local = kv({ [LIVE.key]: 'KA', [LIVE.me]: '"A"', [LIVE.queue]: '[{"id":"x"}]', [LIVE.outbox]: '[1]' }), session = kv();
     const s = await store(local, session);
     expect(await s.pair('abcd-efgh', false, () => true)).toBeNull();
@@ -325,7 +319,6 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
   });
 
   it('the same person’s key (or none kept) asks nothing, and keeps their unsent island events', async () => {
-    redeem();
     const local = kv({ [LIVE.key]: 'KB-old', [LIVE.me]: '"B"', [LIVE.queue]: '[{"id":"x"}]' });
     const ask = vi.fn(() => false);
     const s = await store(local, kv());
@@ -335,7 +328,6 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
   });
 
   it('このセッションだけ: nothing in localStorage, not even who it is', async () => {
-    redeem();
     const local = kv(), session = kv();
     const s = await store(local, session);
     await s.pair('abcd-efgh', true, () => true);
@@ -346,7 +338,6 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
   });
 
   it('over a working guest key (メンバー専用): a member’s code asks before replacing it, named ゲスト though the island never stored who', async () => {
-    redeem();
     const local = kv({ [LIVE.key]: 'KG', [LIVE.queue]: '[{"id":"g"}]' }), session = kv();
     const s = await store(local, session);
     await s.load();
@@ -358,16 +349,13 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
     expect([s.status, s.me, s.key()]).toEqual(['ready', 'B', 'KB']);
   });
 
-  it('the code sent trimmed and upper-cased; a wrong code says the record’s reason, the network down says offline; nothing kept', async () => {
-    const bodies = redeem();
-    h.redeem = { ok: false, error: 'not_found' };
+  it('the code sent trimmed and upper-cased, keyless; refused it is wrong, the network down offline; nothing kept', async () => {
+    h.redeem = { ok: false, error: 'forbidden' };
     const local = kv(), session = kv();
     const s = await store(local, session);
-    expect(await s.pair('  abcd-efgh ', false)).toBe('not_found');
-    expect(bodies).toEqual([{ action: 'pairredeem', code: 'ABCD-EFGH' }]);
-    vi.stubGlobal('fetch', async () => {
-      throw new TypeError('Failed to fetch');
-    });
+    expect(await s.pair('  abcd-efgh ', false)).toBe('wrong');
+    expect(h.calls.filter((c) => c.action === 'pairredeem')).toEqual([{ action: 'pairredeem', body: { code: 'ABCD-EFGH' }, key: null }]);
+    h.redeem = { ok: false, error: 'offline' };
     expect(await s.pair('abcd-efgh', false)).toBe('offline');
     expect([local.m.size, session.m.size, s.key()]).toEqual([0, 0, null]);
   });

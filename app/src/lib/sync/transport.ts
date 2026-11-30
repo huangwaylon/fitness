@@ -73,9 +73,10 @@ function watchVisibility(): void {
 let lastOk = 0;
 export const lastOkAt = (): number => lastOk;
 
-export async function post<T extends object = object>(action: string, body: Record<string, unknown> = {}, opts: { key?: string; timeoutMs?: number; keepalive?: boolean } = {}): Promise<ApiResult<T>> {
-  const key = opts.key ?? getKey();
-  if (!key) return { ok: false, error: 'unauthorized' };
+export async function post<T extends object = object>(action: string, body: Record<string, unknown> = {}, opts: { key?: string | null; timeoutMs?: number; keepalive?: boolean } = {}): Promise<ApiResult<T>> {
+  // (`key: null`: a keyless call, a pairing code's redeem)
+  const key = opts.key === null ? null : (opts.key ?? getKey());
+  if (opts.key !== null && !key) return { ok: false, error: 'unauthorized' };
   if (!url) return { ok: false, error: 'unavailable', detail: 'no record URL' };
   for (let n = 0; ; n++) {
     const rid = logId(), t0 = performance.now();
@@ -91,7 +92,7 @@ export async function post<T extends object = object>(action: string, body: Reco
 /** `keepalive`: the request outlives the page (hidden, left: ≤ 64 KB of body, the browser's cap). A failure with the
  *  page hidden since it went is `offline` (the phone's): `resumed` when the phone's coming back aborted it, `hidden`
  *  at its timeout; at a timeout on screen throughout, `unavailable` (`timeout`). */
-async function send<T extends object>(action: string, key: string, rid: string, body: Record<string, unknown>, timeoutMs?: number, keepalive?: boolean): Promise<ApiResult<T>> {
+async function send<T extends object>(action: string, key: string | null, rid: string, body: Record<string, unknown>, timeoutMs?: number, keepalive?: boolean): Promise<ApiResult<T>> {
   const ctrl = new AbortController();
   const f = { ctrl, hid: pageHidden(), resumed: false };
   watchVisibility();
@@ -107,7 +108,7 @@ async function send<T extends object>(action: string, key: string, rid: string, 
     res = await fetcher(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ ...body, key, action, rid, sid: sessionId() }),
+      body: JSON.stringify({ ...body, ...(key === null ? {} : { key }), action, rid, sid: sessionId() }),
       signal: ctrl.signal,
       ...(keepalive ? { keepalive: true } : {})
     });
