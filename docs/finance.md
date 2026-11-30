@@ -130,14 +130,17 @@ System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
   cached shell at once; the navigation's update check installs a deploy in the background, copying unchanged hashed
   files from the older cache; activate keeps that older cache while a page open at the time is (`HELD_KEY`).
 - **Pairing** (`MoneyPair.svelte`): the 8-letter ペアリングコード from a paired phone's お金 → 設定 (`pairredeem`), or
-  the key pasted (`whoami`); the guest's: メンバー専用. A paired app mints codes for another device (ほかの端末をつなぐ).
+  the key pasted (`whoami`); the guest's: メンバー専用 (who may use it, 島に戻る). A paired app mints codes for another device (ほかの端末をつなぐ).
 - **Data** (`standalone.svelte.ts`): `snapshot {kinds: 'fin'}` paged, then polled `since` (≥ 30 s apart on return),
   kept in IndexedDB `island-money` (`moneyCache.ts`; a poll with nothing new writes only its cursor); writes through
   `sync/queue.ts`, so an offline add waits (保存中…) and goes when back; a refused one is said.
-- **この端末を外す** drops the queued and acked `fin_*` ops and the copy. In the home-screen app (its own storage) the
-  key, `me`, live outbox and any island snapshot go too; in a browser tab sharing the island's storage those stay
-  (clearing them would sign the island out) and only the page lets go (`island.moneyOff`). The worker's cache stays
-  (public files only).
+- **The key** (`pair.ts`, one model for the phone and desk views): `moneyKey()` is this tab's (sessionStorage, the
+  desk's このセッションだけ), else the device's unless /money let go of it (`island.moneyOff`). `keepKey` stores a
+  redeemed key through `sync/storeKey.ts` (setKey's drop set); another person's island key in a browser tab is
+  replaced only on a confirm (`fin.pair.replaceAsk`), refused: nothing kept (`kept`), on both views.
+- **この端末を外す** / the desk's 忘れる (`letGo`): drops the queued and acked `fin_*` ops, the copy and the tab's key.
+  In the home-screen app (its own storage) the key, `me`, live outbox and any island snapshot go too; in a browser tab
+  those stay (the island stays signed in) and /money lets go (`moneyOff`). The worker's cache stays (public files only).
 - `?demo` (test mode only): made-up rows (`store/demo/fin.ts`), `&as=G` the refusal.
 
 ## The desktop
@@ -163,8 +166,8 @@ keyboard, online only (no queue: the record took a change, or 未送信 with 再
   presets (forward only; a save sends only the fields changed), アクセントカラー.
 - **Export** of the rows in view: CSV (BOM, CRLF, formula-like cells as text), a TSV copy, XLSX (`xlsx.ts`,
   loaded on use).
-- **The key** (`deskParts.ts`): このセッションだけ (sessionStorage only); 忘れる. No key, or the guest's: a member's
-  pairing code; another person's island key replaced only on a confirm, else the tab's alone.
+- **The key:** [the /money app's](#the-money-app) (`pair.ts`): このセッションだけ keeps it for the tab; 忘れる lets go.
+  No key, or the guest's: a member's ペアリングコード.
 - **The badge:** ライブ only while the record is reached; a send that couldn't reach it: オフライン（未送信 n件）
   till a send or read gets through.
 - **Words:** the Words above; `formatYen`'s half-width ¥; a share shown exact (33.33%) and
@@ -206,7 +209,7 @@ balance, note), or any table with its columns mapped (remembered per header on t
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
-(一括変更 n件, 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), 移行 n件 (who `imp`: the admin's import and the carried-over rows, `sync-…`), 取り込み n件); 30 lines a page, a batch never cut.
+(一括変更 n件, 消去 n件 (a range's Delete), 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), 移行 n件 (who `imp`: the admin's import and the carried-over rows, `sync-…`), 取り込み n件); 30 lines a page, a batch never cut.
 - One pager (`history.svelte.ts FeedPager`, `finlogPage`) for the three views; a batch opens (▸ / ▾).
 - **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved (「残高 うめがウェイに +¥200」); filters `who`, `type`, month;
   CSV (toCsv), waiting out `busy`.
