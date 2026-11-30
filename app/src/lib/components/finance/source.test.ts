@@ -5,19 +5,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FinEntry, FinTemplate, FinType } from '#lib/contract/finance.ts';
 import { finFold } from '#lib/finance/fold.ts';
-import { ledgerOf } from '#lib/finance/ledger.ts';
+import { ledgerOf, type FinRow } from '#lib/finance/ledger.ts';
 import { retiredTemplate, restoredTemplate } from '#lib/finance/recurring.ts';
 import '#lib/i18n/money.ts';
-import { deleteTemplate, newEntryId, newTemplateId, removeEntry, restoreEntry, saveEntry, saveTemplate, type MoneySource } from './source.ts';
+import { deleteTemplate, newEntryId, newId, newTemplateId, removeEntry, restoreEntry, saveEntry, saveTemplate, type MoneySource } from './source.ts';
 
 const h = vi.hoisted(() => ({ toasts: [] as string[] }));
 vi.mock('#lib/ui-state/toast.svelte.ts', () => ({ toasts: { show: (text: string) => void h.toasts.push(text) } }));
 beforeEach(() => void (h.toasts = []));
 
-function fakeSource(ok = true): MoneySource & { sent: { type: FinType; data: Record<string, unknown> }[] } {
+function fakeSource(ok = true, rows: FinRow[] = []): MoneySource & { sent: { type: FinType; data: Record<string, unknown> }[] } {
   const sent: { type: FinType; data: Record<string, unknown> }[] = [];
   return {
-    me: 'A', names: { A: 'ウェイ', B: 'うめ' }, today: '2026-11-28', ledger: ledgerOf([]), pending: new Set(), offline: true, sent,
+    me: 'A', names: { A: 'ウェイ', B: 'うめ' }, today: '2026-11-28', ledger: ledgerOf(rows), pending: new Set(), offline: true, sent,
     send(type, data) {
       if (!ok) return false;
       sent.push({ type, data });
@@ -87,10 +87,42 @@ describe('each action’s op and its toast', () => {
     deleteTemplate(src, tpl);
     expect(h.toasts).toEqual(['保存できませんでした。', '保存できませんでした。']);
   });
-  it('new ids: an entry’s a UUID, a cost’s `t` and 16 hex, each its own (the contract’s id characters, ≤ 64)', () => {
-    const ids = [newEntryId(), newEntryId(), newTemplateId(), newTemplateId()];
-    expect(new Set(ids).size).toBe(4);
-    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+  it('new ids: an entry’s 32 hex, a cost’s `t` and 16 hex, the desk’s its prefix and 20; each its own', () => {
+    const ids = [newEntryId(), newEntryId(), newTemplateId(), newTemplateId(), newId('dkb'), newId('dkb')];
+    expect(new Set(ids).size).toBe(6);
+    expect(ids[0]).toMatch(/^[0-9a-f]{32}$/);
     expect(ids[2]).toMatch(/^t[0-9a-f]{16}$/);
+    expect(ids[4]).toMatch(/^dkb[0-9a-f]{20}$/);
+  });
+  it('without crypto: still its length, still its own', () => {
+    vi.stubGlobal('crypto', undefined);
+    try {
+      const ids = [newEntryId(), newEntryId(), newTemplateId()];
+      expect([ids[0].length, ids[2].length, new Set(ids).size]).toEqual([32, 17, 3]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('a write from a form opened before another phone’s change', () => {
+  const tpl: FinTemplate = { id: 't1', desc: '家賃', cat: '住居', payer: 'B', amt: 120000, ps: null, months: [], day: 27, from: '2026-01', to: null };
+  // the record has moved on since the form opened: うめ's phone renamed the cost and changed the entry
+  const now: FinRow[] = [{ type: 'fin_e', d: { ...e({ amt: 2000, desc: 'スーパー（うめ）' }) } }, { type: 'fin_t', d: { ...tpl, desc: '家賃（新）', amt: 130000 } }];
+  it('a delete (the form’s or a row’s) writes the entry as it is now, not as the form opened', () => {
+    const src = fakeSource(true, now);
+    removeEntry(src, e());
+    expect(src.sent[0].data).toMatchObject({ amt: 2000, desc: 'スーパー（うめ）', del: expect.any(Number) });
+  });
+  it('a cost stopped or started again: only what the form changed, over the cost as it is now', () => {
+    const src = fakeSource(true, now);
+    saveTemplate(src, retiredTemplate(tpl, '2026-11'), 'fin.toast.retired', tpl);
+    saveTemplate(src, restoredTemplate(retiredTemplate({ ...tpl, day: 5 }, '2026-11')), 'fin.toast.restored', retiredTemplate(tpl, '2026-11'));
+    expect(src.sent.map((s) => [s.data.desc, s.data.amt, s.data.day, s.data.to])).toEqual([['家賃（新）', 130000, 27, '2026-10'], ['家賃（新）', 130000, 5, null]]);
+  });
+  it('a cost deleted writes it as it is now (a name typed and not saved never recorded)', () => {
+    const src = fakeSource(true, now);
+    deleteTemplate(src, tpl);
+    expect(src.sent[0].data).toMatchObject({ desc: '家賃（新）', amt: 130000, del: expect.any(Number) });
   });
 });

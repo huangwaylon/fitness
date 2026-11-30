@@ -29,7 +29,7 @@
   }
   let { config, people, templateCount, onrecurring, onhistory, onunpair = null, onclose }: Props = $props();
 
-  let code = $state<{ code: string; exp: number } | null>(null);
+  let code = $state<string | null>(null);
   let busy = $state(false);
   let failed = $state(false);
   /** The code shown has run out (its 5 minutes on this phone's clock: the relay's PAIR_TTL; a skew between the two
@@ -44,10 +44,10 @@
     if (busy) return;
     busy = true;
     failed = false;
-    const r = await post<{ code: string; exp: number }>('paircode');
+    const r = await post<{ code: string }>('paircode');
     busy = false;
     if (r.ok && typeof r.code === 'string') {
-      code = { code: r.code, exp: r.exp };
+      code = r.code;
       expired = false;
       clearTimeout(codeTimer);
       codeTimer = setTimeout(() => ((code = null), (expired = true)), CODE_MS);
@@ -137,7 +137,7 @@
       <div class="frow"><span class="home-link">{link}</span><button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-copy data-sfx="tick" onclick={copy}>{t('fin.home.copy')}</button></div>
       {#if code}
         <p class="field__hint"><Phrases text={t('fin.home.code')} /></p>
-        <p class="home-code" data-fin-code={code.code}><Phrases text={code.code} /></p>
+        <p class="home-code" data-fin-code={code}><Phrases text={code} /></p>
       {:else}
         {#if expired}<p class="field__hint" data-fin-code-expired><Phrases text={t('fin.home.expired')} /></p>{/if}
         <div class="frow"><button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-mint disabled={busy} data-sfx="confirm" onclick={mint}>{t('fin.home.mint')}</button></div>

@@ -1,9 +1,6 @@
 <script lang="ts">
-  // The sticky band (Header.jsx): the all-time balance, from the viewer's side (「<name>に払う分」 / 「<name>からもらう
-  // 分」, or 精算ずみ), the figure from Intl's own parts so the ¥ recedes (half-width in every engine, as formatYen); the heading's aria-label is the whole sentence
-  // (the direction line under it hidden). No action: settling comes back as an entry (the bank's, through the import).
-  // Then ↻ and ⚙, and in the island its ✕ (the app's: back to the island), hidden while a sheet of the page is up (one ✕
-  // on screen: the sheet's).
+  // The sticky band (Header.jsx): the all-time balance from the viewer's side (or 精算ずみ), its aria-label the whole
+  // sentence; ↻, ⚙, and in the island its ✕, hidden while a sheet is up.
   import Phrases from '../ui/Phrases.svelte';
   import type { Balance } from '#lib/finance/balance.ts';
   import type { PersonId } from '#lib/types.ts';

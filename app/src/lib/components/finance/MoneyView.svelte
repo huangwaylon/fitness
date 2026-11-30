@@ -1,12 +1,7 @@
 <script lang="ts">
-  // お金's one screen, the island's sheet's and the /money app's alike (docs/finance.md "The phone"): the old shared-expense
-  // app's LedgerScreen and App, screen for screen (sharedfinances src/App.jsx and its components), in its colours too. The
-  // balance band (sticky: the all-time balance, ↻, ⚙, the island's ✕), 支出を追加, the offline notice, ‹ the month ›,
-  // the month's summary, its entries (定期の支出 first, then by day) and its deleted ones. Every sheet is one value
-  // (`overlay`), so exactly one is up: the entry form, a delete's confirmation (handing back what a form had typed on
-  // キャンセル), 設定 (ホームに追加 in it), 変更履歴 (設定's, or an entry's from its form: ✕ goes back there), 定期の支出
-  // and a cost's form. Each sheet is a chunk of its own (the form's
-  // fetched a moment after the mount; the /money app's worker precaches them, scripts/headers.ts).
+  // お金's one screen, the island's sheet's and the /money app's (docs/finance.md "The phone"): the old app's
+  // LedgerScreen, screen for screen. One sheet at a time (`overlay`), each its own chunk (the entry form's fetched
+  // a moment after the mount).
   import Phrases from '../ui/Phrases.svelte';
   import './fin-palette.css';
   import './fin.css';
@@ -116,8 +111,10 @@
     overlay = { kind: 'confirm', title: t('fin.confirm.deleteTitle'), body: t('fin.confirm.deleteBody', { description: titleOf(entry, t), amount: formatYen(entry.amt) }),
       verb: t('fin.delete'), onyes: () => (removeEntry(src, entry), close()), onno: () => (overlay = returnTo) };
   }
+  /** A cost's delete: the name as typed only in the question, never written. */
   function confirmTemplate(tpl: FinTemplate, returnTo: TplOverlay) {
-    overlay = { kind: 'confirm', title: t('fin.confirm.deleteTemplateTitle'), body: t('fin.confirm.deleteTemplateBody', { name: tpl.desc || t('fin.entry.expense') }),
+    const name = returnTo.draft.desc.trim() || tpl.desc || t('fin.entry.expense');
+    overlay = { kind: 'confirm', title: t('fin.confirm.deleteTemplateTitle'), body: t('fin.confirm.deleteTemplateBody', { name }),
       verb: t('fin.rec.delete'), onyes: () => (deleteTemplate(src, tpl), toRecurring()), onno: () => (overlay = returnTo) };
   }
   function confirmUnpair() {
@@ -171,9 +168,9 @@
     {@const o = overlay}
     <Lazy load={() => import('./TemplateForm.svelte')}>{#snippet children(TemplateForm)}
       <TemplateForm template={o.template} draft={o.draft} base={o.base} editing={o.editing} config={ledger.config} {people} onclose={toRecurring}
-        onsave={(tpl) => (saveTemplate(src, tpl, o.editing ? 'fin.toast.saved' : 'fin.toast.added'), toRecurring())}
-        onretire={(tpl) => (saveTemplate(src, retiredTemplate(tpl, thisMonth), 'fin.toast.retired'), toRecurring())}
-        onrestart={(tpl) => (saveTemplate(src, restoredTemplate(tpl), 'fin.toast.restored'), toRecurring())}
+        onsave={(tpl) => (saveTemplate(src, tpl, o.editing ? 'fin.toast.saved' : 'fin.toast.added', o.editing ? o.template : undefined), toRecurring())}
+        onretire={(tpl) => (saveTemplate(src, retiredTemplate(tpl, thisMonth), 'fin.toast.retired', o.template), toRecurring())}
+        onrestart={(tpl) => (saveTemplate(src, restoredTemplate(tpl), 'fin.toast.restored', o.template), toRecurring())}
         ondelete={(tpl, typed) => confirmTemplate(tpl, { ...o, draft: typed, base: o.base ?? o.draft })} />
     {/snippet}</Lazy>
   {:else if overlay?.kind === 'confirm'}

@@ -39,9 +39,7 @@ const dayInMonth = (month: string, day: number): string => {
 export function demoFinRows(now: number): EventRow[] {
   const today = localDateAt(now), month = today.slice(0, 7), prev = addDays(`${month}-01`, -1).slice(0, 7);
   const out: EventRow[] = [];
-  // (never a row stamped after `now`: an entry of today's at 21:00 seen in a morning's demo put the record's newest row
-  // in the future, and the island read its week from it: Sunday's harvest popped up over the HUD, the island e2e red
-  // from e33d237de. A row that would be later is written a moment before now instead, 100 ms apart)
+  // (never a row stamped after `now`: one that would be is written a moment before now, 100 ms apart)
   let early = 0;
   const row = (d: string, who: PersonId, id: string, type: EventType, data: Record<string, unknown>, min = 0) => {
     const late = jstMs(d, 21, min), at = late <= now ? late : now - 60_000 + early++ * 100;

@@ -2,10 +2,10 @@
 // app's (sharedfinances: identity.js PERSON_MARK, split.js toSplit / nextSplit / splitAtPercent, dates.js dayLabel /
 // monthLabel, recurring.js templateFormProblem, i18n usePeopleLabels / useEntryTitle) on fitness's data model (basis
 // points, A / B, contract/finance.ts). The money itself is lib/finance/'s. i18n keys come back with their params. Pure.
-import { FIN_BP, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import { parseDay } from '#lib/finance/money.ts';
 import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
-import { draftYen, savedShare, toSplit, type Split } from './entryDraft.ts';
+import { draftYen, EVEN, savedShare, toSplit, type Split } from './entryDraft.ts';
 import type { PersonId } from '#lib/types.ts';
 
 /** The two people's names (their villagers'). */
@@ -14,8 +14,6 @@ export const PEOPLE_AB: readonly PersonId[] = ['A', 'B'];
 export const otherOf = (p: PersonId): PersonId => (p === 'A' ? 'B' : 'A');
 /** Each person's mark (the old app's, by slot: A's the panda, on both phones). */
 export const PERSON_MARK: Record<PersonId, string> = { A: '🐼', B: '🐻' };
-/** The even share: a row's meta line names no percentage at it. */
-const EVEN = FIN_BP / 2;
 
 /** The people as the old app names them for the viewer: 「あなた」 for me, else the name; its possessive and the
  *  phrase-ending form (English inflects). `t` is the caller's. */

@@ -1,9 +1,7 @@
 <script lang="ts">
-  // Add or edit one entry (EntryFormSheet.jsx), its fields by how often they're touched: 金額 → メモ (the config's
-  // presets as toggles) → カテゴリー (a select, the stored one always offered) → 支払った人 (🐼 / 🐻 and the name) →
-  // 日付 → 分担. A settlement (from the import: nothing here makes one) keeps 金額, 支払った人 (and what it records) and
-  // 日付; an edit's small 履歴 last (the entry's history). Only a refused amount is said, at its field, from the value
-  // refused (it clears as it's edited). The footer: its trash (an edit's: the confirmation, which hands back what was typed), キャンセル, then 追加 / 保存.
+  // Add or edit one entry (EntryFormSheet.jsx): 金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担; a settlement keeps
+  // 金額, 支払った人 and 日付; an edit's 履歴 last. A refused amount is said at its field. The footer: an edit's trash
+  // (the confirmation), キャンセル, 追加 / 保存.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor } from '#lib/finance/split.ts';
@@ -50,9 +48,6 @@
   const title = $derived(settlement ? t('fin.form.editSettlementTitle') : editing ? t('fin.form.editTitle') : t('fin.form.addTitle'));
   let amountInput: HTMLInputElement | undefined = $state();
 
-  function setPayer(p: PersonId) {
-    d.payer = p;
-  }
   function submit(e?: SubmitEvent) {
     e?.preventDefault();
     const out = entryOf(d, id, config);
@@ -107,7 +102,7 @@
       </div>
     {/if}
 
-    <FinSegmented name="payer" label={t('fin.whoPaid')} value={d.payer} attr="fin-payer" onpick={setPayer}
+    <FinSegmented name="payer" label={t('fin.whoPaid')} value={d.payer} attr="fin-payer" onpick={(p: PersonId) => (d.payer = p)}
       options={PEOPLE_AB.map((p) => ({ id: p, label: people.label(p), mark: PERSON_MARK[p] }))}
       hint={settlement ? t('fin.form.settlementHint', { payer: people.label(d.payer), other: people.label(otherOf(d.payer)) }) : null} />
 

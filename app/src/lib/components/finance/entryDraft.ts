@@ -9,8 +9,8 @@ import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
 import type { FinDraft } from '#lib/finance/recurring.ts';
 import type { PersonId } from '#lib/types.ts';
 
-/** The even share. */
-const EVEN = FIN_BP / 2;
+/** The even share (a row's meta line names no percentage at it). */
+export const EVEN = FIN_BP / 2;
 
 /** The split control's state (split.js): `default` follows the payer's configured share (a template's only), `even`
  *  half, `custom` a percentage of the PAYER's share (`ps`: its basis points, exact: an imported 33.3 % stays so until

@@ -119,7 +119,7 @@
         <p class="field__hint"><Phrases text={t('fin.rec.deleteHint')} /></p>
         <div class="frow">
           <button type="button" class="fbtn fbtn--danger fbtn--sm" aria-haspopup="dialog" data-fin-tpl-delete data-sfx="tick"
-            onclick={() => ondelete({ ...template, desc: d.desc.trim() }, $state.snapshot(d))}>{t('fin.rec.delete')}</button>
+            onclick={() => ondelete(template, $state.snapshot(d))}>{t('fin.rec.delete')}</button>
         </div>
       </div>
     {/if}

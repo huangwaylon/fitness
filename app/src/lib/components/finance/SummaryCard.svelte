@@ -20,7 +20,13 @@
   let { total, byCat, paid, share, people }: Props = $props();
 
   const KEY = 'island.money.summary';
-  let showPaid = $state(globalThis.localStorage?.getItem(KEY) === 'paid');
+  let showPaid = $state((() => {
+    try {
+      return globalThis.localStorage?.getItem(KEY) === 'paid';
+    } catch {
+      return false;
+    }
+  })());
   function toggle() {
     showPaid = !showPaid;
     try {
