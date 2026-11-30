@@ -1,32 +1,18 @@
-<script lang="ts" module>
-  import type { FinConfig, FinEntry, FinType } from '#lib/contract/finance.ts';
-  import type { Batch, CellCol } from './batches.ts';
-  /** A column a cell edit writes. */
-  export type Col = CellCol;
-  /** Saves a cell's edit (the value as cellEdit reads it); a refused value returns its reason (the editor stays open). */
-  export type CellEdit = (e: FinEntry, col: Col, value: string) => string | null;
-</script>
-
 <script lang="ts">
-  // The desk's table (DeskApp.svelte), spreadsheet style (docs/finance.md "The desktop"): every row in view drawn a
-  // window at a time (rows of ROW_H; 5k rows draw a few dozen), its header sticky, a title sorting by it, a checkbox a
-  // row (shift: a range), the totals at the foot, and under the last row the new-row line. A cell is a grid cell: the
-  // arrows (Home / End, pages, ⌘ to the ends) move the cursor, Shift or a drag stretches a range (drawn like Google
-  // Sheets'). Typing starts an edit replacing the value, Enter / F2 / a double click keeps it; Enter saves and goes
-  // down, Tab right (Shift back), Esc drops. A refused value keeps the editor with the reason under the cell. ⌘C copies
-  // the range as TSV, ⌘V pastes a block (Sheets', Excel's, this table's), ⌘D fills down, ⌘Enter writes one value into
-  // the range's column, Delete empties memos and categories: each previewed (gridPlan.ts, GridPreview.svelte) and sent
-  // as ONE batch (⌘Z undoes it, DeskApp's). Never a row deleted here (that's the bulk 削除, typed).
+  // The desk's table (DeskApp.svelte), spreadsheet style: rows drawn a window at a time (window.ts), a grid cursor and
+  // range, a cell edited in place, many-cell changes previewed (gridPlan.ts, GridPreview.svelte) and sent as ONE batch.
+  // docs/finance.md "The desktop"; the keys are listed in the shortcuts popover below.
   import { flushSync, tick, untrack } from 'svelte';
-  import { isFinYen } from '#lib/contract/finance.ts';
+  import { isFinYen, type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
-  import { localKV } from '#lib/sync/storage.ts';
-  import { abText } from './labels.ts';
+  import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+  import { abText, entryTitle, fieldLabel } from './labels.ts';
   import type { PersonId } from '#lib/types.ts';
   import type { DeskSort, SortKey, Totals } from './filters.ts';
-  import { cellEdit, stalePlan } from './batches.ts';
-  import { CLEARABLE, GRID_COLS, inRange, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, readCell, toBlock, withoutTitles, writable, type GridCol, type Pos } from './grid.ts';
+  import { opBatch, same, stalePlan, type Batch } from './batches.ts';
+  import { CLEARABLE, GRID_COLS, cellWrite, inRange, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
+  import { ROW_H, rowWindow } from './window.ts';
   import { clearWrites, columnWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
   import { newEntryId, newId } from '../source.ts';
   import { newDraft } from '../entryDraft.ts';
@@ -48,32 +34,22 @@
     pending: ReadonlySet<string>;
     onsort: (key: SortKey) => void;
     onselect: (next: Set<string>) => void;
-    onedit: CellEdit;
     /** A batch sent (DeskApp's send: the status line, 未送信, ⌘Z). */
     onsend: (b: Batch) => Promise<void>;
     /** A slot's data now (a plan made over rows changed since is planned again). */
     current: (type: FinType, id: string) => Record<string, unknown> | null;
     onhistory: (e: FinEntry) => void;
   }
-  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, pending, onsort, onselect, onedit, onsend, current, onhistory }: Props = $props();
+  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, pending, onsort, onselect, onsend, current, onhistory }: Props = $props();
 
-  const ROW_H = 36;
-  const OVERSCAN = 12;
   const NC = GRID_COLS.length;
+  const NUM: readonly GridCol[] = ['ps', 'amt', 'bal'];
+  /** The header: the checkbox, a title a column (sorting by it), the 履歴 column's ?. */
   const HEADS: { key: SortKey | null; label: string; num?: boolean }[] = [
     { key: null, label: '' },
-    { key: 'd', label: '日付' },
-    { key: 'desc', label: 'メモ' },
-    { key: 'cat', label: 'カテゴリー' },
-    { key: 'payer', label: '支払った人' },
-    { key: 'ps', label: '分担', num: true },
-    { key: 'amt', label: '金額', num: true },
-    { key: 'k', label: '種別' },
-    { key: 'del', label: '状態' },
-    { key: 'bal', label: '残高', num: true },
+    ...GRID_COLS.map((c) => ({ key: c, label: fieldLabel(c), num: NUM.includes(c) })),
     { key: null, label: '' }
   ];
-  const LABEL = (c: GridCol): string => HEADS[GRID_COLS.indexOf(c) + 1].label;
 
   let scroller = $state<HTMLElement>();
   let clip = $state<HTMLTextAreaElement>();
@@ -81,8 +57,7 @@
   let height = $state(600);
   /** The new-row line's index (one past the last row). */
   const NEW = $derived(rows.length);
-  const first = $derived(Math.max(0, Math.floor(top / ROW_H) - OVERSCAN));
-  const last = $derived(Math.min(rows.length, Math.ceil((top + height) / ROW_H) + OVERSCAN));
+  const { first, last } = $derived(rowWindow(top, height, rows.length));
   const shown = $derived(rows.slice(first, last));
   const page = $derived(Math.max(1, Math.floor(height / ROW_H) - 1));
 
@@ -93,7 +68,7 @@
   const multi = $derived(isMulti(range));
   /** The open editor: its row (NEW: the new-row line), column, and whether typing opened it (a text box replacing the
    *  value, any column). */
-  let editing = $state<{ r: number; id: string | null; col: Col; typed: boolean } | null>(null);
+  let editing = $state<{ r: number; id: string | null; col: CellCol; typed: boolean } | null>(null);
   let draft = $state('');
   let refused = $state<{ value: string; error: string } | null>(null);
   const cellError = $derived(refused && refused.value === draft ? refused.error : null);
@@ -108,6 +83,9 @@
   let checkAnchor = -1;
   let dragging = false;
   let help = $state(false);
+  let helpBtn = $state<HTMLButtonElement>();
+  /** Where the focus goes back to when the shortcuts close (the cell or the ? that opened them). */
+  let helpFrom: HTMLElement | null = null;
   /** What a screen reader is told (edits, pastes, refusals). */
   let live = $state('');
   const say = (t: string): void => {
@@ -117,13 +95,7 @@
   // ---- column widths (a header's grip; kept on this computer) ----
   const WKEY = 'island.money.desk.cols';
   const DEF: Record<string, string> = { d: '112px', desc: 'minmax(200px, 2.4fr)', cat: 'minmax(120px, 1fr)', payer: '104px', ps: '88px', amt: '112px', k: '72px', del: '64px', bal: '120px' };
-  let widths = $state<Record<string, number>>(((): Record<string, number> => {
-    try {
-      return JSON.parse(localKV()?.getItem(WKEY) ?? '{}') as Record<string, number>;
-    } catch {
-      return {};
-    }
-  })());
+  let widths = $state<Record<string, number>>(readJson<Record<string, number>>(localKV(), WKEY) ?? {});
   const cols = $derived(['40px', ...GRID_COLS.map((c) => (widths[c] ? `${widths[c]}px` : DEF[c])), '64px'].join(' '));
   function resize(ev: PointerEvent, col: GridCol): void {
     ev.preventDefault();
@@ -136,7 +108,7 @@
     const up = () => {
       grip.removeEventListener('pointermove', move);
       grip.removeEventListener('pointerup', up);
-      localKV()?.setItem(WKEY, JSON.stringify(widths));
+      writeJson(localKV(), WKEY, widths);
     };
     grip.addEventListener('pointermove', move);
     grip.addEventListener('pointerup', up);
@@ -144,15 +116,9 @@
   function resetWidth(col: GridCol): void {
     const { [col]: _gone, ...rest } = widths;
     widths = rest;
-    localKV()?.setItem(WKEY, JSON.stringify(widths));
+    writeJson(localKV(), WKEY, widths);
   }
 
-  $effect(() => {
-    if (!scroller) return;
-    const ro = new ResizeObserver(() => (height = scroller!.clientHeight));
-    ro.observe(scroller);
-    return () => ro.disconnect();
-  });
   // the cursor stays inside as the rows change; on the new-row line it stays there (a row added above moves it down)
   let lastLen = untrack(() => rows.length);
   $effect.pre(() => {
@@ -168,8 +134,8 @@
   const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '') + formatYen(Math.abs(n));
   const entryAt = (r: number): FinEntry | undefined => (r === NEW ? newRow : rows[r]);
 
-  /** A cell's value as its editor starts with it (and cellEdit reads it). */
-  function valueOf(e: FinEntry, col: Col): string {
+  /** A cell's value as its editor starts with it (and cellWrite reads it back). */
+  function valueOf(e: FinEntry, col: CellCol): string {
     switch (col) {
       case 'd': return e.d;
       case 'desc': return e.desc;
@@ -206,7 +172,7 @@
     const e = entryAt(r);
     const col = GRID_COLS[c];
     if (!e) return;
-    if (!writable(e, col)) return say(`${LABEL(col)}は読み取り専用です`);
+    if (!writable(e, col)) return say(`${fieldLabel(col)}は読み取り専用です`);
     cursor = { r, c };
     reveal(r);
     editing = { r, id: r === NEW ? null : e.id, col, typed: typed !== undefined };
@@ -222,51 +188,38 @@
     }
   }
 
-  type Dir = 'down' | 'up' | 'right' | 'left' | null;
-  /** The edit saved (when changed), then the cursor moved by `dir`. `all` (⌘Enter, a range): the value into every
-   *  selected cell of the column, previewed. A refused value keeps the editor (focused again unless the focus left it:
-   *  `blur`). */
-  function commit(dir: Dir = null, blur = false, every = false): void {
+  /** The edit saved (when changed), then the cursor moved by `dir` (an arrow key's name). `every` (⌘Enter, a range):
+   *  the value into every selected cell of the column, previewed. A refused value keeps the editor (focused again
+   *  unless the focus left it: `blur`). */
+  function commit(dir: string | null = null, blur = false, every = false): void {
     if (!editing) return;
     const { r, id, col } = editing;
-    const read = readCell(col, draft, names);
-    const keep = (error: string) => {
-      refused = { value: draft, error };
+    // (from every entry: a row another device's change moved out of the view still takes the edit)
+    const e = r === NEW ? newRow : all.find((x) => x.id === id);
+    if (!e) return void (editing = null);
+    const out = cellWrite(e, col, draft, names, config);
+    if ('skip' in out) return void (editing = null);
+    if ('error' in out) {
+      refused = { value: draft, error: out.error };
       if (!blur) void tick().then(() => scroller?.querySelector<HTMLElement>('[data-desk-edit]')?.focus());
-    };
-    if ('skip' in read) return void (editing = null);
-    if (every && multi && r !== NEW) {
-      if ('error' in read) return keep(read.error);
-      editing = null;
-      return openPlan('multi', columnWrites(range, cursor.c, draft, rows));
+      return;
     }
+    editing = null;
+    refused = null;
+    if (every && multi && r !== NEW) return openPlan('multi', columnWrites(range, cursor.c, draft, rows));
     if (r === NEW) {
-      const out = 'error' in read ? read : cellEdit(newRow, col, read.value, config);
-      if ('error' in out) return keep(out.error);
       const next = { ...out };
       if (col === 'ps') psSet = true;
       if (col === 'payer' && !psSet && next.k === 'x') next.ps = defaultSplitFor(config, next.payer);
       fresh = next;
-      editing = null;
-      refused = null;
-      if (dir === 'down') {
+      if (dir === 'ArrowDown') {
         if (isFinYen(next.amt)) return (addFresh(), setCursor({ r: NEW, c: cursor.c }));
         say('金額を入れると追加されます');
         return setCursor({ r, c: cursor.c });
       }
-    } else {
-      // (from every entry: a row another device's change moved out of the view still takes the edit)
-      const e = all.find((x) => x.id === id);
-      if ('error' in read) return keep(read.error);
-      const error = e && read.value !== valueOf(e, col) ? onedit(e, col, read.value) : null;
-      if (error) return keep(error);
-      editing = null;
-      refused = null;
-    }
+    } else if (!same(e, out)) void onsend(opBatch(newId('dke'), `編集: ${entryTitle(e)}`, 'fin_e', e, out));
     if (blur) return;
-    const to = dir === 'down' ? { r: Math.min(NEW, r + 1), c: cursor.c } : dir === 'up' ? { r: Math.max(0, r - 1), c: cursor.c }
-      : dir === 'right' ? { r, c: Math.min(NC - 1, cursor.c + 1) } : dir === 'left' ? { r, c: Math.max(0, cursor.c - 1) } : { r, c: cursor.c };
-    setCursor(to);
+    setCursor((dir && moveBy(dir, false, { r, c: cursor.c }, NEW + 1, NC, page)) || { r, c: cursor.c });
   }
   function cancel(): void {
     editing = null;
@@ -280,7 +233,7 @@
     const e: FinEntry = { ...fresh, id: newEntryId() };
     fresh = null;
     psSet = false;
-    void onsend({ id: newId('dkn'), label: `追加: ${e.desc || '（メモなし）'}`, ops: [{ type: 'fin_e', before: null, after: e as unknown as Record<string, unknown> }] });
+    void onsend(opBatch(newId('dkn'), `追加: ${e.desc || '（メモなし）'}`, 'fin_e', null, e));
     say(`追加しました: ${e.d} ${e.desc} ${formatYen(e.amt)}`);
   }
 
@@ -289,9 +242,9 @@
     // (an IME's key: Safari ends the composition before the Return that picks a candidate, isComposing false, keyCode 229;
     // its Esc too: neither saves nor drops the cell)
     if (ev.isComposing || ev.keyCode === 229) return;
-    if (ev.key === 'Enter') (ev.preventDefault(), commit(ev.shiftKey ? 'up' : 'down', false, ev.metaKey || ev.ctrlKey));
+    if (ev.key === 'Enter') (ev.preventDefault(), commit(ev.shiftKey ? 'ArrowUp' : 'ArrowDown', false, ev.metaKey || ev.ctrlKey));
     else if (ev.key === 'Escape') (ev.preventDefault(), cancel());
-    else if (ev.key === 'Tab') (ev.preventDefault(), commit(ev.shiftKey ? 'left' : 'right'));
+    else if (ev.key === 'Tab') (ev.preventDefault(), commit(ev.shiftKey ? 'ArrowLeft' : 'ArrowRight'));
   }
 
   // ---- the grid's keys ----
@@ -324,12 +277,12 @@
     }
     if (k === 'Delete' || k === 'Backspace') return (done(), clear());
     if (k === 'Escape') {
-      if (help) return void (done(), (help = false));
+      if (help) return void (done(), showHelp(false));
       if (multi) return (done(), setCursor(cursor));
       if (r === NEW && fresh) return void (done(), (fresh = null), (psSet = false), say('新しい行の入力を取り消しました'));
       return;
     }
-    if (k === '?') return void (done(), (help = !help));
+    if (k === '?') return void (done(), showHelp(!help));
     if (k === ' ' && rows[r]) return (done(), toggle(r, ev.shiftKey));
     // typing: the cell's value replaced ("/" stays the search's); an IME's first key opens the editor and composes there
     if (k === 'Process' || ev.keyCode === 229) return startEdit(r, c, '');
@@ -429,6 +382,7 @@
     if (!writes.length) return say('下へコピーできる範囲がありません');
     openPlan('fill', writes);
   }
+  /** Delete: one row's memo / category emptied at once, more rows' previewed first. */
   function clear(): void {
     if (cursor.r === NEW && !multi) {
       const col = GRID_COLS[cursor.c];
@@ -439,13 +393,24 @@
     if (!writes.length) return say('消せるのはメモとカテゴリーだけです');
     const p = planWrites('clear', writes, all, names, config, newId('dkg'));
     if (!sendable(p)) return say('消すものはありません');
+    if (p.batch.ops.length > 1) return openPlan('clear', writes);
     void onsend(p.batch);
     say(`${p.batch.ops.length}件のメモ・カテゴリーを消しました`);
   }
   const rowLabel = (id: string): string => {
     const e = rows.find((x) => x.id === id);
-    return e ? `${e.d} ${e.desc || '（メモなし）'}` : id;
+    return e ? entryTitle(e) : id;
   };
+  /** The shortcuts shown or hidden; shown, the focus on their ✕; hidden, back where it was. */
+  function showHelp(on: boolean): void {
+    if (on === help) return;
+    help = on;
+    if (on) {
+      const a = document.activeElement;
+      helpFrom = a instanceof HTMLElement && a !== document.body ? a : helpBtn ?? null;
+      void tick().then(() => scroller?.parentElement?.querySelector<HTMLElement>('[data-desk-shortcuts] .x')?.focus());
+    } else (helpFrom?.isConnected ? helpFrom : helpBtn)?.focus();
+  }
 
   /** An editing control focused and its text chosen as it appears (a typed start keeps the caret at the end). */
   function grab(el: HTMLInputElement | HTMLSelectElement): void {
@@ -460,22 +425,22 @@
 
 <svelte:window onpointerup={() => (dragging = false)} />
 
-{#snippet editor(e: FinEntry, col: Col, typed: boolean)}
+{#snippet editor(e: FinEntry, col: CellCol, typed: boolean)}
   {#if typed || col === 'desc' || col === 'amt' || col === 'ps' || col === 'd'}
     <input type={col === 'd' && !typed ? 'date' : 'text'} inputmode={col === 'amt' || col === 'ps' ? 'numeric' : undefined} bind:value={draft} use:grab
-      list={col === 'cat' ? 'desk-cats' : undefined} onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={LABEL(col)}
+      list={col === 'cat' ? 'desk-cats' : undefined} onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)}
       aria-invalid={cellError ? 'true' : undefined} aria-describedby={cellError ? 'desk-cell-error' : undefined} autocomplete="off" spellcheck="false" data-desk-edit />
   {:else if col === 'cat'}
-    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={LABEL(col)} data-desk-edit>
+    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
       <option value="">未分類</option>
       {#each [...new Set([...cats, e.cat].filter(Boolean))] as x (x)}<option value={x}>{x}</option>{/each}
     </select>
   {:else if col === 'payer'}
-    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={LABEL(col)} data-desk-edit>
+    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
       <option value="A">{names.A}</option><option value="B">{names.B}</option>
     </select>
   {:else}
-    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={LABEL(col)} data-desk-edit>
+    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
       <option value="x">支出</option><option value="s">精算</option>
     </select>
   {/if}
@@ -511,14 +476,14 @@
           <span class="grip" title="ドラッグで列幅（ダブルクリックで戻す）" onpointerdown={(ev) => resize(ev, GRID_COLS[i - 1])} ondblclick={() => resetWidth(GRID_COLS[i - 1])}
             data-grip={GRID_COLS[i - 1]}></span>
         {:else}
-          <button type="button" class="helpbtn" aria-label="キーボードショートカット" aria-expanded={help} onclick={() => (help = !help)} data-desk-help>?</button>
+          <button type="button" class="helpbtn" bind:this={helpBtn} aria-label="キーボードショートカット" aria-expanded={help} onclick={() => showHelp(!help)} data-desk-help>?</button>
         {/if}
       </div>
     {/each}
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="body" class:ranging={multi} bind:this={scroller} onscroll={() => (top = scroller!.scrollTop)} onkeydown={gridKeys} {onpaste} role="rowgroup">
+  <div class="body" class:ranging={multi} bind:this={scroller} bind:clientHeight={height} onscroll={() => (top = scroller!.scrollTop)} onkeydown={gridKeys} {onpaste} role="rowgroup">
     <div class="space" style:height="{(rows.length + 1) * ROW_H}px">
       {#each shown as e, i (e.id)}
         {@const r = first + i}
@@ -526,14 +491,14 @@
         <div class="row" role="row" aria-rowindex={r + 2} aria-selected={selected.has(e.id)} style:top="{r * ROW_H}px"
           class:sel={selected.has(e.id)} class:editing={editing?.r === r} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
           <div class="td" role="gridcell" aria-colindex="1">
-            <input type="checkbox" aria-label="{e.d} {e.desc || '（メモなし）'}を選択" checked={selected.has(e.id)}
+            <input type="checkbox" aria-label="{entryTitle(e)}を選択" checked={selected.has(e.id)}
               onclick={(ev) => toggle(r, ev.shiftKey)} data-desk-check />
           </div>
           {#each GRID_COLS as col, c (col)}
             {@const on = editing?.r === r && editing.col === col}
             {@const inr = multi && inRange(range, r, c)}
             <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the grid's keys: gridKeys) -->
-            <div class="td c-{col}" id={cellId(r, c)} class:num={col === 'ps' || col === 'amt' || col === 'bal'} class:bal={col === 'bal'} class:pos={col === 'bal' && (b ?? 0) > 0} class:neg={col === 'bal' && (b ?? 0) < 0}
+            <div class="td c-{col}" id={cellId(r, c)} class:num={NUM.includes(col)} class:bal={col === 'bal'} class:pos={col === 'bal' && (b ?? 0) > 0} class:neg={col === 'bal' && (b ?? 0) < 0}
               class:ro={!writable(e, col)} class:bad={on && !!cellError} class:cur={cursor.r === r && cursor.c === c} class:inr
               class:et={inr && r === range.r0} class:eb={inr && r === range.r1} class:el={inr && c === range.c0} class:er={inr && c === range.c1}
               role="gridcell" aria-colindex={c + 2} aria-selected={inr || undefined} tabindex={cursor.r === r && cursor.c === c ? 0 : -1}
@@ -587,8 +552,10 @@
   </div>
 
   {#if help}
-    <div class="help" role="dialog" aria-label="キーボードショートカット" data-desk-shortcuts>
-      <div class="helphead"><strong>キーボードショートカット</strong><button type="button" class="x" aria-label="閉じる" onclick={() => (help = false)}>✕</button></div>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc closes it) -->
+    <div class="help" role="dialog" aria-label="キーボードショートカット" tabindex="-1" data-desk-shortcuts
+      onkeydown={(ev) => ev.key === 'Escape' && (ev.preventDefault(), ev.stopPropagation(), showHelp(false))}>
+      <div class="helphead"><strong>キーボードショートカット</strong><button type="button" class="x" aria-label="閉じる" onclick={() => showHelp(false)}>✕</button></div>
       <dl>
         <dt>↑ ↓ ← →</dt><dd>セルを移動（⌘で端まで、Home / End で行の端、PageUp / PageDown）</dd>
         <dt>Shift + 矢印 / ドラッグ</dt><dd>範囲を選択（Shift + クリックでも）</dd>
@@ -644,21 +611,15 @@
   .td.cur { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 2px; }
   .td[tabindex]:focus { outline: none; }
   .td[tabindex]:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
-  .td.inr { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .td.inr.et { box-shadow: inset 0 2px 0 var(--accent); }
-  .td.inr.eb { box-shadow: inset 0 -2px 0 var(--accent); }
-  .td.inr.el { box-shadow: inset 2px 0 0 var(--accent); }
-  .td.inr.er { box-shadow: inset -2px 0 0 var(--accent); }
-  .td.inr.et.el { box-shadow: inset 2px 2px 0 var(--accent); }
-  .td.inr.et.er { box-shadow: inset -2px 2px 0 var(--accent); }
-  .td.inr.eb.el { box-shadow: inset 2px -2px 0 var(--accent); }
-  .td.inr.eb.er { box-shadow: inset -2px -2px 0 var(--accent); }
-  .td.inr.et.eb { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
-  .td.inr.el.er { box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent); }
-  .td.inr.et.eb.el { box-shadow: inset 2px 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
-  .td.inr.et.eb.er { box-shadow: inset -2px 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
-  .td.inr.el.er.et { box-shadow: inset 2px 2px 0 var(--accent), inset -2px 0 0 var(--accent); }
-  .td.inr.el.er.eb { box-shadow: inset 2px -2px 0 var(--accent), inset -2px 0 0 var(--accent); }
+  /* a range: the accent's tint, its outer edges 2px (each edge's width a custom property) */
+  .td.inr {
+    --t: 0px; --b: 0px; --l: 0px; --r: 0px; background: color-mix(in srgb, var(--accent) 12%, transparent);
+    box-shadow: inset 0 var(--t) 0 var(--accent), inset 0 calc(-1 * var(--b)) 0 var(--accent), inset var(--l) 0 0 var(--accent), inset calc(-1 * var(--r)) 0 0 var(--accent);
+  }
+  .td.inr.et { --t: 2px; }
+  .td.inr.eb { --b: 2px; }
+  .td.inr.el { --l: 2px; }
+  .td.inr.er { --r: 2px; }
   .td.inr.cur { box-shadow: inset 0 0 0 2px var(--accent); background: var(--f-surface); }
   .td.ro { color: var(--ink-2); }
   .txt { overflow: hidden; text-overflow: ellipsis; }

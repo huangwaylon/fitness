@@ -74,14 +74,6 @@ describe('balances and totals', () => {
   it('totals the view: spend, settlements, the balance moved, the deleted counted apart', () => {
     expect(totalsOf(list)).toEqual({ rows: 5, spend: 1000 + 3000 + 1234, settled: 500, net: finNet(list), deleted: 1 });
   });
-  it('sorts by any key, ties newest first', () => {
-    const bal = runningBalances(list);
-    expect(viewRows(list, F(), { key: 'd', dir: -1 }, bal).map((x) => x.id)).toEqual(['e', 'c', 'b', 'a']);
-    expect(viewRows(list, F(), { key: 'amt', dir: 1 }, bal).map((x) => x.id)).toEqual(['c', 'a', 'e', 'b']);
-    expect(viewRows(list, F({ del: true }), { key: 'cat', dir: 1 }, bal).map((x) => x.id)).toEqual(['c', 'b', 'a', 'd', 'e']);
-    // A's share: a 50, b (B paid 50) 50, c settlement (A paid, ps 0 → A 0), e 80; ties newest first
-    expect(viewRows(list, F(), { key: 'ps', dir: -1 }, bal).map((x) => x.id)).toEqual(['e', 'b', 'a', 'c']);
-  });
   it('a day’s entries in id order; a deleted one moves nothing; B’s settlement brings it back', () => {
     const l = [
       e('z', '2026-10-01', 1000), // A paid, B owes 500

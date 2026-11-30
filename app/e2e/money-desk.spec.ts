@@ -15,6 +15,9 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and moves 
   const rec = await openDesk(page, context);
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   await shot(page, 'desk-table');
+  // one count of rows, the table's (the status line never a second one beside it)
+  await expect(page.locator('[data-desk-totals]')).toContainText(`${SEEDED}件`);
+  await expect(page.locator('footer.status')).not.toContainText('件');
   const before = Number(await page.locator('[data-total-spend]').getAttribute('data-total-spend'));
 
   await cell(page, 'e2e-35', 'amt').dblclick();
@@ -273,7 +276,7 @@ test('export: the CSV, the copy for Sheets and the XLSX hold the rows in view, q
   expect(sheet).not.toContain('<row r="3">');
 });
 
-test('the guest: 「メンバー専用」, the money never asked for', async ({ page, context }) => {
+test('the guest: 「メンバー専用」, the money never asked for, no table to type into or paste over', async ({ page, context }) => {
   const asked: string[] = [];
   page.on('request', (r) => {
     const body = r.postData() ?? '';
@@ -283,6 +286,12 @@ test('the guest: 「メンバー専用」, the money never asked for', async ({ 
   await expect(page.locator('[data-desk-guest]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'メンバー専用' })).toBeVisible();
   await expect(table(page)).toHaveCount(0);
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', 'Rent\t1200');
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await page.keyboard.type('abc');
   expect(asked).toEqual([]);
   expect(rec.sent).toEqual([]);
   await shot(page, 'desk-guest');

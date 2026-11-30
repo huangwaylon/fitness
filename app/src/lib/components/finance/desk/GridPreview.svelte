@@ -1,9 +1,10 @@
 <script lang="ts">
-  // A paste, a fill down (⌘D) or one value into a column (⌘Enter) asked first (EntryTable.svelte): how many rows, the
+  // A paste, a fill down (⌘D), one value into a column (⌘Enter) or a clear of more than one row asked first (EntryTable.svelte): how many rows, the
   // balance before → after, the first few rows' change, and every cell the record would refuse (which row, which column,
   // what was there, why) with a box to put it right: the plan is made again as it's typed. The verb sends it as ONE
   // batch (all or none); nothing is sent while a cell is wrong.
   import Sheet from '../../ui/Sheet.svelte';
+  import { t } from '#lib/i18n/index.ts';
   import Phrases from '../../ui/Phrases.svelte';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX } from './batches.ts';
@@ -25,6 +26,7 @@
   let { plan, fixes, names, rowLabel, onfix, onsend, onclose }: Props = $props();
 
   const TITLE = { paste: '貼り付け', fill: '下へコピー', multi: 'まとめて入力', clear: '消去' } as const;
+  const VERB = { paste: '貼り付ける', fill: '反映する', multi: '反映する', clear: '消去する' } as const;
   let open = $state(false);
   $effect(() => {
     open = !!plan;
@@ -42,8 +44,14 @@
   }
 </script>
 
-<Sheet name="money.desk.grid" bind:open title={plan ? TITLE[plan.kind] : ''} onclose={onclose}
-  confirm={{ verb: plan?.kind === 'paste' ? '貼り付ける' : '反映する', disabled: !ok, yes: 'desk-grid-yes', no: 'desk-grid-no', onyes: send }}>
+<!-- a centred dialog with ✕ (DeskApp's desk dialogs), キャンセル + the verb at its foot -->
+<Sheet name="money.desk.grid" bind:open title={plan ? TITLE[plan.kind] : ''} onclose={onclose}>
+  {#snippet footer()}
+    <div class="two-cta">
+      <button type="button" class="btn paper" data-sfx="back" onclick={() => (open = false)} data-desk-grid-no>{t('common.cancel')}</button>
+      <button type="button" class="btn" aria-disabled={!ok || undefined} data-sfx="confirm" onclick={send} data-desk-grid-yes>{plan ? VERB[plan.kind] : ''}</button>
+    </div>
+  {/snippet}
   {#if plan}
     <div class="pv" data-desk-grid-preview data-kind={plan.kind} data-count={plan.batch.ops.length} data-delta={delta} data-issues={plan.issues.length}>
       <p class="big"><strong>{plan.batch.ops.length}件</strong>の行が変わります</p>

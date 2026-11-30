@@ -18,6 +18,7 @@
   import { RULE_MODE, ruleWith, rulesOk as rulesValid } from './importRules.ts';
   import { importBatches, reconcile, stage, STATUS_NAME, type Edit, type Kind, type Staged, type Status } from './importStage.ts';
   import { abText, balanceLine, psFromA } from './labels.ts';
+  import { ROW_H, rowWindow } from './window.ts';
   import { newId } from '../source.ts';
   import { shareText } from '../entryDraft.ts';
 
@@ -145,13 +146,10 @@
   const noRule = $derived(rows.filter((r) => r.rule === -1 && r.status !== 'skip').length);
   let show = $state<'all' | Status | 'norule'>('all');
   const visible = $derived(show === 'all' ? rows : show === 'norule' ? rows.filter((r) => r.rule === -1 && r.status !== 'skip') : rows.filter((r) => r.status === show));
-  // the list drawn a window at a time, as the table (rows of ROW_H: a 3,000-row statement draws a few dozen)
-  const ROW_H = 36;
-  const OVERSCAN = 12;
+  // the list drawn a window at a time, as the table (window.ts)
   let top = $state(0);
   let height = $state(600);
-  const first = $derived(Math.max(0, Math.floor(top / ROW_H) - OVERSCAN));
-  const last = $derived(Math.min(visible.length, Math.ceil((top + height) / ROW_H) + OVERSCAN));
+  const { first, last } = $derived(rowWindow(top, height, visible.length));
   const shown = $derived(visible.slice(first, last));
   const count = (s: Status): number => (s === 'skip' ? rows.filter((r) => r.status === 'skip').length : recon[s].n);
   const cats = $derived([...new Set([...ledger.config.cats, ...rules.map((r) => r.cat ?? '').filter(Boolean)])]);

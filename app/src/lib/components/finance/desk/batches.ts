@@ -2,12 +2,9 @@
 // config) is a list of ops, each a slot's data before and after, sent as ONE `events` group (all or none: the record's
 // `group`, relay/src/store.ts) under a batch id, so ⌘Z can send the inverse as another. A bulk change is previewed
 // first: its row count and what it moves the balance by. Pure.
-import { finClean, finNet, isFinYen, type FinEntry, type FinType } from '#lib/contract/finance.ts';
-import { GROUP_MAX, isLocalDate } from '#lib/contract/api.ts';
-import { parseYen, percentBp } from '#lib/finance/money.ts';
+import { finClean, finNet, type FinEntry, type FinType } from '#lib/contract/finance.ts';
+import { GROUP_MAX } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
-import { defaultSplitFor } from '#lib/finance/split.ts';
-import type { FinConfig } from '#lib/contract/finance.ts';
 import { wire } from '../finWire.ts';
 import { psFromA } from './labels.ts';
 
@@ -27,14 +24,19 @@ export interface Batch {
   ops: Op[];
 }
 
+/** A batch of one slot's change (an entry, a recurring cost or the config: `before` null when the slot was empty). */
+export const opBatch = (id: string, label: string, type: FinType, before: object | null, after: object): Batch =>
+  ({ id, label, ops: [{ type, before: before as Data | null, after: after as Data }] });
+
 /** The most rows a batch may change: one group alone is all or none up to the record's GROUP_MAX. */
 export const BATCH_MAX = GROUP_MAX;
 
 /** Whether two slot datas are the same (keys in any order; the import's mark ignored). */
-export function same(a: Data | null, b: Data | null): boolean {
+export function same(a: object | null, b: object | null): boolean {
   if (a === null || b === null) return a === b;
-  const ka = Object.keys(wire(a)).sort(), kb = Object.keys(wire(b)).sort();
-  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && JSON.stringify(a[k]) === JSON.stringify(b[k]));
+  const x = wire(a), y = wire(b);
+  const ka = Object.keys(x).sort(), kb = Object.keys(y).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && JSON.stringify(x[k]) === JSON.stringify(y[k]));
 }
 
 /** A batch with each op's data cleaned as the record keeps it (contract/finance.ts finClean: one clean line a text),
@@ -76,7 +78,7 @@ export function changed(e: FinEntry, c: BulkChange, now: number): FinEntry | nul
       next = live;
       break;
   }
-  return same(e as unknown as Data, next as unknown as Data) ? null : next;
+  return same(e, next) ? null : next;
 }
 
 export interface BulkPlan {
@@ -123,43 +125,6 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
  *  ops' `after` would write the old values of the other fields back over that edit, so it's planned again first. */
 export const stalePlan = (p: Pick<BulkPlan, 'batch'>, current: (type: FinType, id: string) => Data | null): boolean =>
   p.batch.ops.some((op) => !same(current(op.type, String(op.after.id)), op.before));
-
-/** A table cell's column (EntryTable.svelte). */
-export type CellCol = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k';
-
-/** A cell typed into: the entry after it, or what's wrong (said in the status line) for a value the record would refuse
- *  (a date not on the calendar, an amount outside 1…FIN_AMT_MAX yen, a share outside 0–100). `ps` is A's share. */
-export function cellEdit(e: FinEntry, col: CellCol, value: string, config: Pick<FinConfig, 'split'>): FinEntry | { error: string } {
-  // (a number as a Japanese keyboard types it, full-width digits, ￥ and ，, is the shared readers' to read; texts kept as typed)
-  const v = value.trim();
-  switch (col) {
-    case 'd': return isLocalDate(v) ? { ...e, d: v } : { error: '日付は YYYY-MM-DD で' };
-    case 'desc': return { ...e, desc: v };
-    case 'cat': return { ...e, cat: v };
-    case 'payer': return { ...e, payer: v === 'B' ? 'B' : 'A' };
-    case 'amt': {
-      const y = parseYen(v);
-      return isFinYen(y) ? { ...e, amt: y } : { error: '金額は1円〜1億円で' };
-    }
-    case 'ps': {
-      const a = percentBp(v);
-      if (a === null) return { error: '分担は0〜100で' };
-      if (e.k === 's') return e;
-      return { ...e, ps: psFromA(e.payer, a) };
-    }
-    case 'k': return withKind(e, v === 's' ? 's' : 'x', config);
-  }
-}
-
-/** One entry edited (a cell): its batch, or null when nothing changed. */
-export function editBatch(e: FinEntry, next: FinEntry, id: string, label: string): Batch | null {
-  return same(e as unknown as Data, next as unknown as Data) ? null : { id, label, ops: [{ type: 'fin_e', before: e as unknown as Data, after: next as unknown as Data }] };
-}
-
-/** An entry's kind switched: a settlement's share is 0, an expense's the payer's default. */
-export function withKind(e: FinEntry, k: 'x' | 's', config: Pick<FinConfig, 'split'>): FinEntry {
-  return k === e.k ? e : { ...e, k, ps: k === 's' ? 0 : defaultSplitFor(config, e.payer) };
-}
 
 /**
  * ⌘Z: the batch that puts back what `b` changed, over the record as it is now (`current`: a slot's data, or null).

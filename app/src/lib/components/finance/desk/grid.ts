@@ -1,16 +1,16 @@
-// The desk table's spreadsheet parts (EntryTable.svelte, docs/finance.md "The desktop"): the grid's columns, a range of
-// cells (the cursor and its anchor, as Google Sheets draws them), a cell as copied text and a pasted text read back
-// (the money readers: full-width digits, ¥ and commas), and the TSV / CSV a spreadsheet copies (quotes, line breaks in
-// a cell, CRLF). What the copy writes reads back the same: amounts plain integers, dates YYYY-MM-DD, A's share as %.
-// Pure.
-import type { FinEntry } from '#lib/contract/finance.ts';
-import { shareFor } from '#lib/finance/split.ts';
+// The desk table's spreadsheet parts (EntryTable.svelte, docs/finance.md "The desktop"): columns, ranges, a cell as
+// text and a typed or pasted text written into an entry, and the TSV / CSV a spreadsheet copies. Pure.
+import { isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
+import { isLocalDate } from '#lib/contract/api.ts';
+import { defaultSplitFor, shareFor } from '#lib/finance/split.ts';
 import { defuse, undefuse } from './exportRows.ts';
 import { parseYen, percentBp } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
-import type { CellCol } from './batches.ts';
+import { psFromA } from './labels.ts';
 
-/** A column the cursor visits: the editable ones (batches.ts CellCol), then 状態 and 残高 (read only). */
+/** A column a cell edit, a paste or a fill writes. */
+export type CellCol = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k';
+/** A column the cursor visits: the editable ones, then 状態 and 残高 (read only). */
 export type GridCol = CellCol | 'del' | 'bal';
 export const GRID_COLS: readonly GridCol[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k', 'del', 'bal'];
 /** The columns a cell edit, a paste or a fill may write (a settlement's share aside: `writable`). */
@@ -80,17 +80,23 @@ export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, stri
 }
 
 /** A date as a spreadsheet may print it (2026-11-03, 2026/11/3, 2026.11.03, 2026年11月3日, full-width) as YYYY-MM-DD,
- *  or null. (The calendar's own check is cellEdit's.) */
+ *  or null (the calendar unchecked). */
 export function readDate(text: string): string | null {
   const m = /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$/.exec(text.normalize('NFKC').trim());
   return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null;
 }
 
-/** What a typed or pasted text means for a column, as `cellEdit` (batches.ts) reads it: `value` its canonical text, a
- *  reason it can't be, or `skip` (a read-only column: the paste leaves it). */
-export type CellRead = { value: string } | { error: string } | { skip: true };
+/** An entry's kind switched: a settlement's share is 0, an expense's the payer's default. */
+const withKind = (e: FinEntry, k: 'x' | 's', config: Pick<FinConfig, 'split'>): FinEntry =>
+  k === e.k ? e : { ...e, k, ps: k === 's' ? 0 : defaultSplitFor(config, e.payer) };
 
-export function readCell(col: GridCol, text: string, names: Record<PersonId, string>): CellRead {
+/**
+ * A typed or pasted text written into `e`'s column: the entry after it, the reason the record would refuse it (said at
+ * the cell), or `skip` (a read-only column: a paste leaves it). Reads what a spreadsheet or a Japanese keyboard writes:
+ * full-width digits, ¥ and commas, a `'`-guarded formula, `60%` / `60 : 40` (A's share first), 未分類 as none. A share
+ * typed into a settlement leaves it as it is.
+ */
+export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record<PersonId, string>, config: Pick<FinConfig, 'split'>): FinEntry | { error: string } | { skip: true } {
   const t = undefuse(text.replace(/[\t\r\n]+/g, ' ').trim());
   const n = t.normalize('NFKC').trim();
   switch (col) {
@@ -98,28 +104,28 @@ export function readCell(col: GridCol, text: string, names: Record<PersonId, str
     case 'bal': return { skip: true };
     case 'd': {
       const d = readDate(t);
-      return d ? { value: d } : { error: '日付は YYYY-MM-DD で' };
+      return d && isLocalDate(d) ? { ...e, d } : { error: '日付は YYYY-MM-DD で' };
     }
-    case 'desc': return { value: t };
-    case 'cat': return { value: t === '未分類' ? '' : t };
+    case 'desc': return { ...e, desc: t };
+    case 'cat': return { ...e, cat: t === '未分類' ? '' : t };
     case 'payer': {
       const low = n.toLowerCase();
-      if (low === 'a' || n === names.A.normalize('NFKC')) return { value: 'A' };
-      if (low === 'b' || n === names.B.normalize('NFKC')) return { value: 'B' };
+      if (low === 'a' || n === names.A.normalize('NFKC')) return { ...e, payer: 'A' };
+      if (low === 'b' || n === names.B.normalize('NFKC')) return { ...e, payer: 'B' };
       return { error: `支払った人は${names.A}か${names.B}で` };
     }
     case 'ps': {
-      // `60%`, `60`, or the table's own `60 : 40` (A's part first)
       const bp = percentBp(n.replace(/\s*[:：]\s*\d{1,3}(?:\.\d{1,2})?\s*$/, ''));
-      return bp === null ? { error: '分担は0〜100で' } : { value: String(bp / 100) };
+      if (bp === null) return { error: '分担は0〜100で' };
+      return e.k === 's' ? e : { ...e, ps: psFromA(e.payer, bp) };
     }
     case 'amt': {
       const y = parseYen(t);
-      return y === null ? { error: '金額は1円〜1億円で' } : { value: String(y) };
+      return isFinYen(y) ? { ...e, amt: y } : { error: '金額は1円〜1億円で' };
     }
     case 'k': {
-      if (n === '支出' || n.toLowerCase() === 'x') return { value: 'x' };
-      if (n === '精算' || n.toLowerCase() === 's') return { value: 's' };
+      if (n === '支出' || n.toLowerCase() === 'x') return withKind(e, 'x', config);
+      if (n === '精算' || n.toLowerCase() === 's') return withKind(e, 's', config);
       return { error: '種別は支出か精算で' };
     }
   }
@@ -177,7 +183,7 @@ export function parseBlock(text: string): string[][] {
 }
 
 /** One TSV cell as Google Sheets writes it: quoted (quotes doubled) when it holds a tab, a line break or a quote. A text
- *  a spreadsheet would run as a formula gets exportRows' leading `'` (read back off: readCell). */
+ *  a spreadsheet would run as a formula gets exportRows' leading `'` (read back off: cellWrite). */
 export function tsvCell(s: string): string {
   const v = defuse(s, true);
   return /[\t\r\n"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;

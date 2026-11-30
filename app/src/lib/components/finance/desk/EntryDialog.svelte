@@ -4,7 +4,7 @@
   // (entryDraft.ts: defaults, the share the payer's until one is typed, what a save refuses, the fin_e) and strings, in
   // its order (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担); よく使うメモ as chips. Saved as one batch (⌘Z undoes
   // it). 保存 always answers: a refused field says why at the field (from the value refused, cleared as it's edited),
-  // focused. A dialog centred on the desk's window, not a bottom sheet.
+  // focused. Centred on the desk's window (DeskApp's desk dialogs).
   import { untrack } from 'svelte';
   import Sheet from '../../ui/Sheet.svelte';
   import Phrases from '../../ui/Phrases.svelte';
@@ -122,10 +122,6 @@
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .soft { color: var(--ink-2); font-weight: 400; margin: 0; }
   .err { color: var(--danger); font-weight: 700; }
-  /* centred in the window with a margin (a dialog on the desk, not the phone's bottom sheet) */
-  :global(dialog:has(> .inner > [data-desk-form])) {
-    margin: auto; max-width: 480px; width: calc(100% - 64px); max-height: calc(100dvh - 64px); border-radius: var(--r-sheet);
-  }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 2px solid var(--edge); background: var(--f-surface); cursor: pointer; color: var(--ink); }
   .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }

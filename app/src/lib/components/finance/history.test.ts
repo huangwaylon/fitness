@@ -26,7 +26,7 @@ describe('a row as a change', () => {
     expect(fieldDiffs(c, names)).toEqual([{ k: 'amt', label: '金額', was: '¥3,200', now: '¥3,400' }]);
   });
   it('the other fields in the desk\'s words: a label, the payer by name, a share as %', () => {
-    expect(changeLine(ch(row(e(), e({ cat: 'Dining', payer: 'B', ps: 6000 }))), names)).toBe('スーパー カテゴリー Groceries → Dining、支払った人 ウェイ → うめ、分担 払った人 50% → 払った人 60%');
+    expect(changeLine(ch(row(e(), e({ cat: 'Dining', payer: 'B', ps: 6000 }))), names)).toBe('スーパー カテゴリー Groceries → Dining、支払った人 ウェイ → うめ、分担 支払った人 50% → 支払った人 60%');
   });
   it('an add, a delete and a restore are stated (and move the balance)', () => {
     const add = ch(row(null, e()));

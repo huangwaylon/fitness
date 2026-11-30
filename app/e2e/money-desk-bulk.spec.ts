@@ -72,6 +72,19 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   const share = page.locator('[data-bulk-share-go]');
   await page.locator('[data-bulk-share]').fill('101');
   await expect(share).toBeDisabled();
+  // a share to the basis point (33.33, the old app's thirds) kept as typed; the dialog centred like 追加, with its ✕;
+  // closed, the focus back on the button that opened it (WebKit focuses no clicked button)
+  await page.locator('[data-bulk-share]').fill('33.33');
+  await share.click();
+  await expect(preview(page)).toContainText('支払った人 33.33%');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const box = (await page.locator('dialog[open]').boundingBox())!;
+  expect(900 - (box.y + box.height)).toBeGreaterThanOrEqual(32);
+  expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(2);
+  await expect(page.locator('dialog[open] .nav.close')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(preview(page)).toHaveCount(0);
+  await expect(share).toBeFocused();
   await page.locator('[data-bulk-share]').fill('１００'); // (full-width, a Japanese keyboard's)
   await share.click();
   await expect(preview(page)).toHaveAttribute('data-count', '12');
@@ -112,8 +125,11 @@ test('a delete asks for 「削除」 typed first; 履歴 lists who changed what;
   await expect(made.locator('.who')).toHaveText('うめ');
   await expect(made.locator('[data-log-field="amt"] .now')).toHaveText(`¥${seeded(30).amt.toLocaleString('en-US')}`);
   await shot(page, 'desk-history');
+  // the drawer takes the focus (its ✕) and gives it back to the row's 履歴
+  await expect(drawer.locator('[data-desk-drawer-close]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
+  await expect(row(page, 'e2e-30').locator('[data-desk-history]')).toBeFocused();
 
   await row(page, 'e2e-30').locator('[data-desk-check]').click();
   await page.locator('[data-bulk-restore]').click();

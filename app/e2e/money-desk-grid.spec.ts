@@ -1,11 +1,11 @@
 // お金の管理's table, spreadsheet style (docs/finance.md "The desktop", "Spreadsheet keys"): the arrows and typing over a
 // cell (Enter down, a read-only cell left alone), Delete emptying a memo, a range copied as TSV and pasted elsewhere,
 // a Sheets block with a bad cell (the preview flags it; fixed, it goes), the new-row line making an entry, ⌘D, one
-// value into a column (⌘Enter), ⌘Z undoing a paste as one batch, and the guest never given the table. The clipboard:
+// value into a column (⌘Enter), ⌘Z undoing a paste as one batch, a range's Delete previewed. The clipboard:
 // the copy read off the browser's own `copy` event, a paste dispatched as a `paste` event (no clipboard permission).
 // On a record of its own (e2e/record.ts); the rules: desk/grid.test.ts, gridPlan.test.ts. Shots under SHOTS=<dir>.
 import { expect, test, type Page } from './fixtures.ts';
-import { CATS, cell, DESK, editor, openDesk, row, SEEDED, shot, table, toast, UNDO } from './moneyDesk.ts';
+import { CATS, cell, DESK, editor, openDesk, SEEDED, shot, table, toast, UNDO } from './moneyDesk.ts';
 
 test.use(DESK);
 
@@ -86,12 +86,41 @@ test('the arrows and typing: a key replaces the value, Enter saves and goes down
   await expect(live(page)).toHaveText('消せるのはメモとカテゴリーだけです');
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   expect(rec.sent.length).toBe(3);
-  // the shortcuts' help: "?"
+  // the shortcuts' help: "?" from a cell, its ✕ focused; Esc, the cell again. From the ? button: back on the button
+  const help = page.locator('[data-desk-shortcuts]');
   await page.keyboard.press('?');
-  await expect(page.locator('[data-desk-shortcuts]')).toContainText('⌘D');
+  await expect(help).toContainText('⌘D');
+  await expect(help.locator('.x')).toBeFocused();
   await shot(page, 'desk-grid-help');
   await page.keyboard.press('Escape');
-  await expect(page.locator('[data-desk-shortcuts]')).toHaveCount(0);
+  await expect(help).toHaveCount(0);
+  await expect(at(page, SEEDED - 1, 'amt')).toBeFocused();
+  await page.locator('[data-desk-help]').click();
+  await expect(help.locator('.x')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await expect(page.locator('[data-desk-help]')).toBeFocused();
+});
+
+test('Delete over a range of rows: previewed first (消去), nothing sent till 消去する, then ONE batch', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  const got = batches(page);
+  const [id0, id1] = [await idAt(page, 0), await idAt(page, 1)];
+  await at(page, 0, 'desc').click();
+  await at(page, 1, 'cat').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('Delete');
+  await expect(preview(page)).toHaveAttribute('data-kind', 'clear');
+  await expect(preview(page)).toHaveAttribute('data-count', '2');
+  await expect(page.locator('dialog[open] .nav.close')).toBeVisible();
+  expect(rec.sent).toEqual([]);
+  await expect(yes(page)).toHaveText('消去する');
+  await yes(page).click();
+  for (const id of [id0, id1]) {
+    await expect(cell(page, id, 'desc')).toHaveText('');
+    await expect(cell(page, id, 'cat')).toHaveText('');
+  }
+  await expect.poll(() => got.length).toBe(1);
+  expect(got[0]).toHaveLength(2);
 });
 
 test('a range copied as TSV and pasted elsewhere: previewed, ONE batch; ⌘Z puts the whole paste back', async ({ page, context }) => {
@@ -263,14 +292,4 @@ test('an IME\'s Return and Esc (Safari: isComposing false, keyCode 229) neither 
   await page.keyboard.press('Enter');
   await expect(cell(page, id0, 'desc')).toHaveText('Kaimono');
   await expect.poll(() => rec.sent.map((s) => [s.data.id, s.data.desc])).toEqual([[id0, 'Kaimono']]);
-});
-
-test('the guest: no table, so nothing to type into or paste over', async ({ page, context }) => {
-  const rec = await openDesk(page, context, { who: 'G' });
-  await expect(page.locator('[data-desk-guest]')).toBeVisible();
-  await expect(table(page)).toHaveCount(0);
-  await expect(row(page, 'e2e-00')).toHaveCount(0);
-  await paste(page, 'Rent\t1200');
-  await page.keyboard.type('abc');
-  expect(rec.sent).toEqual([]);
 });

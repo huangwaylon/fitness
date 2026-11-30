@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { FinEntry } from '#lib/contract/finance.ts';
+import { finEntryOf, type FinEntry } from '#lib/contract/finance.ts';
 import { toTsv } from './exportRows.ts';
-import { cellText, clampPos, GRID_COLS, inRange, isMulti, moveBy, parseBlock, rangeOf, rangeText, readCell, readDate, toBlock, tsvCell, withoutTitles, writable } from './grid.ts';
+import { cellText, cellWrite, clampPos, GRID_COLS, inRange, isMulti, moveBy, parseBlock, rangeOf, rangeText, readDate, toBlock, tsvCell, withoutTitles, writable, type GridCol } from './grid.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
+const cfg = { split: { A: 8000, B: 5000 } };
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 6000, desc: 'カフェ', cat: 'Dining', ...over });
+/** `text` written into a cell of e('a') (`over` on it). */
+const w = (col: GridCol, text: string, over: Partial<FinEntry> = {}) => cellWrite(e('a', over), col, text, names, cfg);
+const bad = (error: string) => ({ error });
 
 describe('ranges and moves', () => {
   it('a range is the rectangle between anchor and cursor, either way round', () => {
@@ -40,39 +44,61 @@ describe('a cell as text and back', () => {
   it('copies what reads back: YYYY-MM-DD, the name, A’s share as %, a plain integer, 支出 / 精算', () => {
     const x = e('a', { payer: 'B', ps: 7000, amt: 12345 });
     expect(GRID_COLS.map((c) => cellText(x, c, names, -1200))).toEqual(['2026-11-01', 'カフェ', 'Dining', 'うめ', '30%', '12345', '支出', '', '-1200']);
-    for (const c of GRID_COLS.slice(0, 7)) {
-      const r = readCell(c, cellText(x, c, names), names);
-      expect('value' in r).toBe(true);
-    }
-    expect(readCell('payer', 'うめ', names)).toEqual({ value: 'B' });
-    expect(readCell('ps', '30%', names)).toEqual({ value: '30' });
+    for (const c of GRID_COLS.slice(0, 7)) expect(cellWrite(x, c, cellText(x, c, names), names, cfg), c).toEqual(x);
     expect(cellText(e('s', { k: 's', ps: 0, del: 5 }), 'ps', names)).toBe('');
     expect(cellText(e('s', { k: 's', ps: 0, del: 5 }), 'del', names)).toBe('削除');
   });
   it('reads what a Japanese keyboard, Sheets or Excel writes', () => {
-    expect(readCell('amt', '￥１，２００', names)).toEqual({ value: '1200' });
-    expect(readCell('amt', '¥12,000', names)).toEqual({ value: '12000' });
-    expect(readCell('amt', 'abc', names)).toEqual({ error: '金額は1円〜1億円で' });
-    expect(readCell('ps', '６０％', names)).toEqual({ value: '60' });
-    expect(readCell('ps', '60 : 40', names)).toEqual({ value: '60' });
-    expect(readCell('ps', '101', names)).toEqual({ error: '分担は0〜100で' });
+    expect(w('amt', '￥１，２００')).toMatchObject({ amt: 1200 });
+    expect(w('amt', '¥12,000')).toMatchObject({ amt: 12000 });
+    expect(w('amt', '１２００')).toMatchObject({ amt: 1200 });
+    expect(w('amt', 'abc')).toEqual(bad('金額は1円〜1億円で'));
+    expect(w('ps', '６０％')).toMatchObject({ ps: 6000 });
+    expect(w('ps', '３０')).toMatchObject({ ps: 3000 });
+    expect(w('ps', '60 : 40', { payer: 'B' })).toMatchObject({ ps: 4000 }); // (A's part first; B paid)
+    expect(w('ps', '101')).toEqual(bad('分担は0〜100で'));
     // (a share to the basis point: the old app's thirds, copied as 33.33% and read back as they were)
     expect(cellText(e('t', { ps: 3333 }), 'ps', names)).toBe('33.33%');
-    expect(readCell('ps', '33.33%', names)).toEqual({ value: '33.33' });
-    expect(readCell('ps', '33.33 : 66.67', names)).toEqual({ value: '33.33' });
-    expect(readCell('ps', '33.333', names)).toEqual({ error: '分担は0〜100で' });
-    expect(readCell('ps', '100.01', names)).toEqual({ error: '分担は0〜100で' });
-    expect(readCell('d', '2026/1/3', names)).toEqual({ value: '2026-01-03' });
+    expect(w('ps', '33.33%')).toMatchObject({ ps: 3333 });
+    expect(w('ps', '33.33 : 66.67')).toMatchObject({ ps: 3333 });
+    expect(w('ps', '33.33', { payer: 'B' })).toMatchObject({ ps: 6667 });
+    expect(w('ps', '33.333')).toEqual(bad('分担は0〜100で'));
+    expect(w('ps', '100.01')).toEqual(bad('分担は0〜100で'));
+    expect(w('d', '2026/1/3')).toMatchObject({ d: '2026-01-03' });
     expect(readDate('２０２６年１１月３日')).toBe('2026-11-03');
     expect(readDate('11/3')).toBeNull();
-    expect(readCell('payer', 'b', names)).toEqual({ value: 'B' });
-    expect(readCell('payer', 'たろう', names)).toEqual({ error: '支払った人はウェイかうめで' });
-    expect(readCell('k', '精算', names)).toEqual({ value: 's' });
-    expect(readCell('k', '?', names)).toEqual({ error: '種別は支出か精算で' });
-    expect(readCell('cat', '未分類', names)).toEqual({ value: '' });
-    expect(readCell('desc', "'＝1+1", names)).toEqual({ value: '＝1+1' });
-    expect(readCell('desc', 'a\nb', names)).toEqual({ value: 'a b' });
-    expect(readCell('bal', '123', names)).toEqual({ skip: true });
+    expect(w('payer', 'b')).toMatchObject({ payer: 'B' });
+    expect(w('payer', 'たろう')).toEqual(bad('支払った人はウェイかうめで'));
+    expect(w('k', '?')).toEqual(bad('種別は支出か精算で'));
+    expect(w('cat', '未分類')).toMatchObject({ cat: '' });
+    expect(w('desc', "'＝1+1")).toMatchObject({ desc: '＝1+1' });
+    expect(w('desc', 'a\nb')).toMatchObject({ desc: 'a b' });
+    expect(w('desc', '  夕飯  ')).toMatchObject({ desc: '夕飯' });
+    expect(w('bal', '123')).toEqual({ skip: true });
+  });
+  it('refuses what the record would: a date off the calendar, an amount outside 1…1億 yen, a share outside 0–100', () => {
+    expect(w('d', '2026-02-30')).toHaveProperty('error');
+    expect(w('d', '2028-02-29')).toMatchObject({ d: '2028-02-29' });
+    expect(w('amt', '100,000,001')).toHaveProperty('error');
+    expect(w('amt', '0')).toHaveProperty('error');
+    expect(w('amt', '¥100,000,000')).toMatchObject({ amt: 100_000_000 });
+    expect(w('ps', '0', { payer: 'B' })).toMatchObject({ ps: 10_000 });
+    expect(w('ps', '100')).toMatchObject({ ps: 10_000 });
+    for (const [col, v] of [['d', '2026-13-01'], ['d', ''], ['amt', ''], ['amt', '-500'], ['amt', '1e3'], ['ps', '-1'], ['ps', '50.555'], ['ps', ''], ['ps', '100.5']] as const)
+      expect(w(col, v), `${col} ${v}`).toHaveProperty('error');
+  });
+  it('every accepted write is an entry the record reads', () => {
+    for (const [col, v] of [['d', '2026-12-31'], ['desc', ' 夕飯 '], ['cat', 'Rent'], ['payer', 'B'], ['amt', '1.234,5'], ['ps', '33'], ['k', 's']] as const)
+      expect(finEntryOf(w(col, v) as unknown as Record<string, unknown>), `${col} ${v}`).not.toBeNull();
+  });
+  it('a share into a settlement changes nothing; a payer switched keeps the share; a kind switch sets the share', () => {
+    const s = e('s', { k: 's', ps: 0 });
+    expect(cellWrite(s, 'ps', '40', names, cfg)).toBe(s);
+    expect(w('payer', 'うめ', { ps: 7000 })).toMatchObject({ payer: 'B', ps: 7000 });
+    expect(w('k', '精算')).toMatchObject({ k: 's', ps: 0 });
+    expect(w('k', 'x', { payer: 'B', k: 's', ps: 0 })).toMatchObject({ k: 'x', ps: 5000 });
+    expect(w('k', '支出', { k: 's', ps: 0 })).toMatchObject({ k: 'x', ps: 8000 });
+    expect(w('k', '支出')).toEqual(e('a'));
   });
 });
 
@@ -94,8 +120,8 @@ describe('TSV / CSV', () => {
     const back = parseBlock(text);
     expect(back[0]).toEqual(cells[0]);
     expect(back[1][0]).toBe('line\nbreak');
-    expect(readCell('desc', back[1][1], names)).toEqual({ value: '=SUM(A1)' });
-    expect(readCell('desc', back[2][1], names)).toEqual({ value: '＠x' });
+    expect(w('desc', back[1][1])).toMatchObject({ desc: '=SUM(A1)' });
+    expect(w('desc', back[2][1])).toMatchObject({ desc: '＠x' });
     expect(back[2][2]).toBe('全角１２');
   });
   it('reads the export’s TSV copy (exportRows toTsv) as cells', () => {

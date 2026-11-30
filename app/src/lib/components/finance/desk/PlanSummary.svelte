@@ -1,9 +1,11 @@
 <script lang="ts">
-  // A previewed batch's balance before → after and its first rows' change (BulkPreview, GridPreview).
+  // A previewed batch's balance before → after (the header's sentence, labels.ts balanceLine) and its first rows'
+  // change (BulkPreview, GridPreview).
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
   import type { Batch } from './batches.ts';
-  import { balanceLine, fieldLabel, fieldValue } from './labels.ts';
+  import type { FinEntry } from '#lib/contract/finance.ts';
+  import { balanceLine, entryTitle, fieldLabel, fieldValue } from './labels.ts';
   import { diffFields } from '../history.ts';
 
   interface Props {
@@ -25,13 +27,13 @@
   <span>{balanceLine(netBefore, names)}</span>
   <span aria-hidden="true">→</span>
   <strong>{balanceLine(netAfter, names)}</strong>
-  {#if delta}<span class="soft">（{names.A}側 {delta > 0 ? '+' : '−'}{formatYen(Math.abs(delta))}）</span>{:else}<span class="soft">（変わらない）</span>{/if}
+  <span class="soft">{delta ? `（差 ${formatYen(Math.abs(delta))}）` : '（変わらない）'}</span>
 </div>
 {#if sample.length}
   <ul class="sample">
     {#each sample as op (op.after.id)}
       <li>
-        <span class="what">{op.before?.d} {op.before?.desc || '（メモなし）'}</span>
+        <span class="what">{op.before ? entryTitle(op.before as Pick<FinEntry, 'd' | 'desc'>) : ''}</span>
         {#each diffFields(op.before, op.after) as [k, a, b] (k)}
           <span class="chg">{fieldLabel(k)}: {fieldValue(k, a, names)} → {fieldValue(k, b, names)}</span>
         {/each}

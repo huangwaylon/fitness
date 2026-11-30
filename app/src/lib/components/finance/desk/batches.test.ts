@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
-import { BATCH_MAX, cellEdit, changed, cleanBatch, editBatch, eventsOf, inverseOf, planBulk, same, stalePlan, withKind, type Batch } from './batches.ts';
+import { BATCH_MAX, changed, cleanBatch, eventsOf, inverseOf, opBatch, planBulk, same, stalePlan, type Batch } from './batches.ts';
 import { wire } from '../finWire.ts';
 
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'x', cat: 'Dining', ...over });
@@ -89,50 +89,9 @@ describe('the events and the undo', () => {
     const back = inverseOf(r.batch, () => r.batch.ops[0].after, 50, 'U').batch;
     expect(back.ops[0].after.del).toBe(5);
   });
-  it('an edit batch only when something changed; a kind switch fixes the share', () => {
-    expect(editBatch(e('a'), e('a'), 'E', 'x')).toBeNull();
-    expect(editBatch(e('a'), e('a', { amt: 2 }), 'E', 'x')?.ops.length).toBe(1);
-    expect(withKind(e('a'), 's', { split: { A: 8000, B: 5000 } })).toMatchObject({ k: 's', ps: 0 });
-    expect(withKind(e('a', { k: 's', ps: 0, payer: 'A' }), 'x', { split: { A: 8000, B: 5000 } })).toMatchObject({ k: 'x', ps: 8000 });
-  });
-});
-
-describe('a cell typed into', () => {
-  const cfg = { split: { A: 8000, B: 5000 } };
-  it('refuses what the record would: a date off the calendar, an amount outside 1…1億 yen, a share outside 0–100', () => {
-    expect(cellEdit(e('a'), 'd', '2026-02-30', cfg)).toHaveProperty('error');
-    expect(cellEdit(e('a'), 'd', '2028-02-29', cfg)).toMatchObject({ d: '2028-02-29' });
-    expect(cellEdit(e('a'), 'amt', '100,000,001', cfg)).toHaveProperty('error');
-    expect(cellEdit(e('a'), 'amt', '0', cfg)).toHaveProperty('error');
-    expect(cellEdit(e('a'), 'amt', '¥100,000,000', cfg)).toMatchObject({ amt: 100_000_000 });
-    expect(cellEdit(e('a'), 'ps', '101', cfg)).toHaveProperty('error');
-    expect(cellEdit(e('a', { payer: 'B' }), 'ps', '0', cfg)).toMatchObject({ ps: 10_000 });
-    expect(cellEdit(e('a'), 'ps', '100', cfg)).toMatchObject({ ps: 10_000 });
-    expect(cellEdit(e('a', { payer: 'B' }), 'ps', '33.33', cfg)).toMatchObject({ ps: 6667 });
-  });
-  it('every accepted edit is an entry the record reads', () => {
-    for (const [col, v] of [['d', '2026-12-31'], ['desc', ' 夕飯 '], ['cat', 'Rent'], ['payer', 'B'], ['amt', '1.234,5'], ['ps', '33'], ['k', 's']] as const) {
-      const out = cellEdit(e('a'), col, v, cfg);
-      expect(finEntryOf(out as unknown as Data), `${col} ${v}`).not.toBeNull();
-    }
-  });
-  it('what a Japanese keyboard types: full-width digits, a full-width yen sign and comma', () => {
-    expect(cellEdit(e('a'), 'amt', '１２００', cfg)).toMatchObject({ amt: 1200 });
-    expect(cellEdit(e('a'), 'amt', '￥１，２００', cfg)).toMatchObject({ amt: 1200 });
-    expect(cellEdit(e('a'), 'ps', '３０', cfg)).toMatchObject({ ps: 3000 });
-  });
-  it('refuses the rest: a short or impossible date, a sign or a share past two decimals or 100, nothing at all', () => {
-    for (const [col, v] of [['d', '2026-1-05'], ['d', '2026-13-01'], ['d', ''], ['amt', ''], ['amt', '-500'], ['amt', '1e3'], ['ps', '-1'], ['ps', '50.555'], ['ps', ''], ['ps', '100.5']] as const)
-      expect(cellEdit(e('a'), col, v, cfg), `${col} ${v}`).toHaveProperty('error');
-  });
-  it('a share typed into a settlement changes nothing; a payer switched keeps the payer’s share; a kind switched back takes the payer’s default', () => {
-    const s = e('s', { k: 's', ps: 0 });
-    expect(cellEdit(s, 'ps', '40', cfg)).toBe(s);
-    expect(editBatch(s, cellEdit(s, 'ps', '40', cfg) as FinEntry, 'E', 'x')).toBeNull();
-    expect(cellEdit(e('a', { ps: 7000 }), 'payer', 'B', cfg)).toMatchObject({ payer: 'B', ps: 7000 });
-    expect(cellEdit(e('a', { payer: 'B', k: 's', ps: 0 }), 'k', 'x', cfg)).toMatchObject({ k: 'x', ps: 5000 });
-    expect(cellEdit(e('a'), 'desc', '  夕飯  ', cfg)).toMatchObject({ desc: '夕飯' });
-    expect(cellEdit(e('a'), 'cat', '', cfg)).toMatchObject({ cat: '' });
+  it('a one-slot batch: its op the slot before (null: empty) and after', () => {
+    expect(opBatch('E', '編集', 'fin_e', e('a'), e('a', { amt: 2 }))).toEqual({ id: 'E', label: '編集', ops: [{ type: 'fin_e', before: e('a'), after: e('a', { amt: 2 }) }] });
+    expect(opBatch('N', '追加', 'fin_e', null, e('n')).ops[0].before).toBeNull();
   });
 });
 
@@ -163,10 +122,12 @@ describe('bulk changes, more', () => {
     expect(new Set(ev.map((x) => x.id)).size).toBe(BATCH_MAX);
     expect(new Set(ev.map((x) => x.group))).toEqual(new Set(['G']));
   });
-  it('stale when a row was deleted or emptied since; planned again over the record, the other device’s edit kept', () => {
+  it('stale when a row was edited, deleted or emptied since; planned again over the record, the other device’s edit kept', () => {
     const p = planBulk([e('a'), e('b')], [e('a'), e('b')], { kind: 'cat', cat: 'Rent' }, 9, 'P');
     expect(stalePlan(p, (_t, id) => (id === 'a' ? null : (e(id) as unknown as Data)))).toBe(true);
     expect(stalePlan(p, (_t, id) => (id === 'a' ? (e('a', { del: 3 }) as unknown as Data) : (e(id) as unknown as Data)))).toBe(true);
+    expect(stalePlan(p, (_t, id) => (id === 'b' ? (e('b', { amt: 4321 }) as unknown as Data) : (e(id) as unknown as Data)))).toBe(true);
+    expect(stalePlan(p, (_t, id) => e(id) as unknown as Data)).toBe(false);
     const now = [e('a', { amt: 4321 }), e('b')];
     const again = planBulk(now, now, p.change, 10, 'P2');
     expect(again.batch.ops.map((o) => [o.after.cat, o.after.amt])).toEqual([['Rent', 4321], ['Rent', 1000]]);
@@ -186,20 +147,11 @@ describe('bulk changes, more', () => {
 
 describe('what the desk sends', () => {
   it('is cleaned as the record keeps it, so its ⌘Z still finds its own row (never “changed by someone else”)', () => {
-    const b = cleanBatch(editBatch(e('a'), e('a', { desc: '夕飯  with\tうめ' }), 'E', 'x')!);
+    const b = cleanBatch(opBatch('E', 'x', 'fin_e', e('a'), e('a', { desc: '夕飯  with\tうめ' })));
     expect(b.ops[0].after.desc).toBe('夕飯 with うめ');
     // the record holds the cleaned row: the undo applies, nothing skipped
     const { skipped, batch } = inverseOf(b, () => ({ ...b.ops[0].after }), 9, 'U');
     expect(skipped).toBe(0);
     expect(batch.ops[0].after).toEqual(e('a'));
-  });
-  it('a bulk preview made before another device’s edit is stale (planned again, never written over it)', () => {
-    const all = [e('a'), e('b')];
-    const p = planBulk(all, all, { kind: 'cat', cat: 'Rent' }, 9, 'B1');
-    const held = new Map<string, Data>(all.map((x) => [x.id, x as unknown as Data]));
-    expect(stalePlan(p, (_t, id) => held.get(id) ?? null)).toBe(false);
-    held.set('b', { ...held.get('b')!, amt: 4321 });
-    expect(stalePlan(p, (_t, id) => held.get(id) ?? null)).toBe(true);
-    expect(p.change).toEqual({ kind: 'cat', cat: 'Rent' });
   });
 });

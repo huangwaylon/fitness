@@ -1,12 +1,12 @@
 // The desk table's many-cell changes (EntryTable.svelte): a paste, a fill down (⌘D), one value into every selected cell
 // of a column (⌘Enter) and a range cleared (Delete), each a list of writes (an entry, a column, the text) planned into
 // ONE batch (batches.ts: one `events` group, all or none, ⌘Z its inverse) through the same reading a typed cell takes
-// (grid.ts readCell, then batches.ts cellEdit). A value the record would refuse is an issue with its reason, and a
+// (grid.ts cellWrite). A value the record would refuse is an issue with its reason, and a
 // plan with any issue sends nothing (never part of a paste). Pure.
 import { finClean, finEntryOf, finNet, type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
-import { BATCH_MAX, cellEdit, same, type Batch, type CellCol } from './batches.ts';
-import { CLEARABLE, FILLABLE, GRID_COLS, cellText, readCell, writable, type GridCol, type Range } from './grid.ts';
+import { BATCH_MAX, same, type Batch } from './batches.ts';
+import { CLEARABLE, FILLABLE, GRID_COLS, cellText, cellWrite, writable, type GridCol, type Range } from './grid.ts';
 
 type Data = Record<string, unknown>;
 
@@ -65,23 +65,18 @@ export function planWrites(kind: GridKind, writes: readonly Write[], all: readon
     }
     let next = e;
     for (const w of [...ws].sort((a, b) => ORDER[a.col] - ORDER[b.col])) {
-      if (!writable(next, w.col)) {
-        skipped++;
-        continue;
+      const out = writable(next, w.col) ? cellWrite(next, w.col, w.text, names, config) : { skip: true as const };
+      if ('skip' in out) skipped++;
+      else if ('error' in out) issues.push({ ...w, error: out.error });
+      else {
+        // (cleaned as the record keeps texts, so a value the same once cleaned is no change: batches.ts cleanBatch)
+        const clean = finClean('fin_e', out as unknown as Data) as unknown as FinEntry;
+        if (same(next, clean)) skipped++;
+        else next = clean;
       }
-      const read = readCell(w.col, w.text, names);
-      if ('skip' in read) {
-        skipped++;
-        continue;
-      }
-      const out = 'error' in read ? read : cellEdit(next, w.col as CellCol, read.value, config);
-      if ('error' in out) issues.push({ ...w, error: out.error });
-      else if (same(next as unknown as Data, finClean('fin_e', out as unknown as Data))) skipped++;
-      // (cleaned as the record keeps texts, so a value the same once cleaned is no change: batches.ts cleanBatch)
-      else next = finClean('fin_e', out as unknown as Data) as unknown as FinEntry;
     }
     if (next !== e && finEntryOf(next as unknown as Data, { imp: true }) === null) issues.push({ ...ws[0], error: 'この行は保存できない値になります' });
-    else if (next !== e && !same(e as unknown as Data, next as unknown as Data)) after.set(rid, next);
+    else if (next !== e && !same(e, next)) after.set(rid, next);
   }
   const ops = [...after].map(([rid, n]) => ({ type: 'fin_e' as FinType, before: byId.get(rid) as unknown as Data, after: n as unknown as Data }));
   return {

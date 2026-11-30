@@ -2,6 +2,7 @@
   // A bulk change asked first (DeskApp.svelte): how many rows, the balance before → after, the first few rows' change;
   // a delete only once 「削除」 is typed. The verb sends the batch as one group (all or none).
   import Sheet from '../../ui/Sheet.svelte';
+  import { t } from '#lib/i18n/index.ts';
   import Phrases from '../../ui/Phrases.svelte';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX, type BulkPlan } from './batches.ts';
@@ -33,8 +34,16 @@
   }
 </script>
 
-<Sheet name="money.desk.bulk" bind:open title="まとめて変更" onclose={onclose}
-  confirm={{ verb: plan?.destructive ? '削除する' : '変更する', danger: plan?.destructive, disabled: !ok, focusNo: !!plan?.destructive, yes: 'desk-bulk-yes', no: 'desk-bulk-no', onyes: send }}>
+<!-- a centred dialog with ✕ (DeskApp's desk dialogs), キャンセル + the verb at its foot -->
+<Sheet name="money.desk.bulk" bind:open title="まとめて変更" onclose={onclose}>
+  {#snippet footer()}
+    <div class="two-cta">
+      <button type="button" class="btn paper" data-sfx="back" onclick={() => (open = false)} {@attach plan?.destructive && ((el) => queueMicrotask(() => el.focus()))}
+        data-desk-bulk-no>{t('common.cancel')}</button>
+      <button type="button" class="btn" class:danger={plan?.destructive} aria-disabled={!ok || undefined} data-sfx="confirm" onclick={send} data-desk-bulk-yes>
+        {plan?.destructive ? '削除する' : '変更する'}</button>
+    </div>
+  {/snippet}
   {#if plan}
     <div class="pv" data-desk-preview data-count={plan.batch.ops.length} data-delta={delta}>
       <p class="big"><strong>{plan.batch.ops.length}件</strong> · {plan.batch.label.replace(/（.*$/, '')}</p>

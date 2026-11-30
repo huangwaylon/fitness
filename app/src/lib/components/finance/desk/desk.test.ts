@@ -196,7 +196,7 @@ describe('履歴 and words', () => {
     expect(fieldValue('cat', '', names)).toBe('—');
     expect(fieldValue('k', 's', names)).toBe('精算');
     expect(fieldValue('k', 'x', names)).toBe('支出');
-    expect(fieldValue('ps', 7000, names)).toBe('払った人 70%');
+    expect(fieldValue('ps', 7000, names)).toBe('支払った人 70%');
     expect(fieldValue('del', 1_700_000_000_000, names)).toBe('削除');
     expect(fieldValue('months', [1, 4], names)).toBe('1月・4月');
     expect(fieldValue('cats', ['Rent', 'Dining'], names)).toBe('Rent・Dining');
