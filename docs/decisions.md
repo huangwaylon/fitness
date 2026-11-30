@@ -52,17 +52,17 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **The shared money on the record:** `fin_*` events, members only at two layers (the Worker's gate, the record's
   rule), soft delete by `del` kept for good, an append-only `fin_log`, a nightly `fincheck`
   ([finance](finance.md)). Why: one store, backed up nightly; the guest never sees it even via the cache.
-- **The old app's Sheet stays the money's system of record** during the proof of concept: a one-way Sheet → record
-  sync run by hand, never a cron, with a parity report to the yen ([finance](finance.md#sync-from-the-sheet)). Why:
-  the couple keep using what they trust until the record has matched it long enough to cut over.
+- **The record is the money's only copy:** the old app's state carried over once, then the old app and its Sheet
+  left as they are, never read or written; `fin_import` refuses a `sync` ([finance](finance.md)). Why: one record,
+  backed up nightly; fitness's money goes its own way.
 - **Per-person keys for お金 too:** a pairing code returns the member's own key, not a per-device token; a lost device
   is a rotation of that member's key ([runbook §3](ops/runbook.md#3-rotate-a-key)). Why: one key model, the owner's
   choice; the rare loss costs a re-pair.
 - **お金's phone page is the old shared-expense app's design** ([finance](finance.md#the-phone)): its layout, copy,
   system fonts, glyphs and its 🐼 / 🐻 person marks (an exception to no emoji in chrome, this page only), in the
   old app's colours too (its warm neutrals, the chart's six, its five アクセントカラー presets per device: the owner,
-  2026-11-29), the island's chrome round it (its ✕, toasts); no settle button on the phone (the old app had none: settlements
-  come from the sync, the desk's 精算 or the desk's 取り込み); deletes confirm first and come back from 削除ずみ, no
+  2026-11-29), the island's chrome round it (its ✕, toasts); no settle button on the phone (the old app had none: a settlement
+  is recorded on the desk, its 精算 or 取り込み's 精算 kind); deletes confirm first and come back from 削除ずみ, no
   取り消す; its ¥ icon on /money. Why: the two already know that app.
 - <a id="the-guest"></a>**The guest:** the same app as a member, its villager and own wallet too, but never the
   members' からだ figures, enforced by the record (`contract/guest.ts`, [backend](backend.md#the-guest)); its wallet

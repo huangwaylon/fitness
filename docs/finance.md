@@ -2,8 +2,8 @@
 
 The couple's shared expenses, A and B only: entries, recurring costs and one config on the record, a phone page (the
 island's sheet and its own home-screen app at `/money/`) and a desk page (`/money/` on a wide window). Ported from the
-old shared-expense app, whose Google Sheet stays the system of record during the proof of concept: a one-way sync, run
-by hand, copies it into the record ([Sync from the Sheet](#sync-from-the-sheet)). The contract is
+old shared-expense app; the record is the money's only copy (the old app's state carried over once, then left as it
+is, never read or written again). The contract is
 `app/src/lib/contract/finance.ts` (bounds, checks, split, balance) and `contract/finSlot.ts` (types, slots, ids: the
 part `contract/record.ts` needs, kept out of the first load); the phones' logic `app/src/lib/finance/`; the UI
 `app/src/lib/components/finance/`; the relay's half `relay/src/finance.ts` ([backend](backend.md) for the record).
@@ -18,8 +18,8 @@ Three event types, a slot per id, the latest op kept as any slot:
 | `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes}` | `fin_c\|cfg` |
 
 - **Money:** integer yen, 1…1億. A share `ps` is the payer's own, integer basis points (10,000 = 100 %), so the other
-  owes the rest; a settlement (`k` 's') is share 0 and no special case. `finSplit` rounds as the old app did
-  (`Math.round(amt × ps / 10000)` on the double, the other the rest), so a moved row keeps its yen to the one. The
+  owes the rest; a settlement (`k` 's') is share 0 and no special case. `finSplit` rounds
+  `Math.round(amt × ps / 10000)` on the double, the other the rest; never changed, so every row keeps its yen. The
   balance (`finNet`) is all time, from A's side, every live entry incl. settlements; spend figures are expenses only.
 - **Soft delete:** `del` (ms) set by an edit, cleared by the next; never a removal, so `contract/tomb.ts` neither prunes
   a `fin_*` row nor drops a late op on one. Rows are kept for good.
@@ -32,7 +32,7 @@ Three event types, a slot per id, the latest op kept as any slot:
   phone's edit of an imported entry keeps it. Texts are cleaned (`finClean`) then checked (`finValid`, called from
   `contract/shopCheck.ts validEvent`, the relay's whole check) as any op.
 - **`fin_log`:** append-only `(seq, at, who, type, id, before, after, g)`, a row per op that changes its slot (`who`
-  the sender or `imp`); `g` a desk group's first event id or an import's / sync's run (`fin_import {run}`), else null.
+  the sender or `imp`); `g` a desk group's first event id or an import's run (`fin_import {run}`), else null.
   Never changed (`FIN_LOG_TOUCH`). Dumped; `load` by `seq` (a clash skipped: `fin_clash`). Indexes `fin_log_id`,
   partial `fin_log_g`.
 
@@ -50,7 +50,7 @@ The UI follows: no お金 tile for the guest; /money and the desk say 「メン�
 desk offers a member's pairing code).
 **Logs** are counts only, never an amount, description or category (`fin.check`, `fin.import`, `fin.pair` in
 `contract/logRelay.ts`; `req` `why: 'fin'` for a gated guest). **Nothing real in the repo** (it's public): demo rows
-are made up (`store/demo/fin.ts`), import files and Sheet secrets stay on the owner's Mac, figures never in a commit.
+are made up (`store/demo/fin.ts`), import files stay on the owner's Mac, figures never in a commit.
 **Keys are per person:** a pairing code returns that member's own key (`KEY_A` / `KEY_B`), by the owner's choice over
 per-device tokens; a lost device means rotating that member's key ([runbook §3](ops/runbook.md#3-rotate-a-key)).
 
@@ -61,8 +61,8 @@ and its 🐼 / 🐻 marks for A / B, in its own colours (the owner's call), with
 island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **The band** (sticky, `Header.svelte`): the balance from the viewer's side (「うめに払う分」 / 「うめからもらう分」,
   or 精算ずみ; the heading's `aria-label` the sentence), ↻, ⚙ (お金's 設定), in the island its ✕ (hidden while a
-  sheet is up: one ✕ on screen). No settle button, as in the old app: a settlement comes back as an entry (the sync,
-  the desk's 取り込み, or its 精算); a recorded one opens as 精算を編集.
+  sheet is up: one ✕ on screen). No settle button, as in the old app: a settlement is recorded on the desk (精算,
+  or 取り込み's 精算 kind); a recorded one opens as 精算を編集.
 - **アクセントカラー** (設定's first field, the old app's swatches, order and names: 藍 (default) · 松葉 · 青緑 · 紫根 ·
   焦茶; hint 「この端末だけの設定です。」, its 「言語と同じく、」 dropped with the language): applied at once, kept per device
   in localStorage `island.money.accent` (`accent.svelte.ts`; the island's sheet and a /money tab share it, the home-screen
@@ -81,7 +81,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   input asks 「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
 - **Deletes** ask first (the old app's confirmation) and are restored from 削除ずみ, never a 取り消す snackbar. Each
   write is a toast (追加しました, 保存しました, 削除しました, 元に戻しました, 停止しました; a refusal 保存できませんでした).
-- Left out of the old app's 設定: あなたは, 言語, the Sheet link, compaction.
+- Left out of the old app's 設定: あなたは, 言語, its link, compaction.
 - Logic: `components/finance/view.ts`, `entryDraft.ts` (one entry as typed, the phone's form and the desk's dialog
   alike: defaults, the payer's share, what a save refuses, the fin_e), `source.ts` (the one way the money is written); state `lib/finance/fold.ts`
   (rows, then this phone's queue, folded by `ledger.ts`).
@@ -172,8 +172,7 @@ keyboard, online only (no queue: the record took a change, or 未送信 with 再
 ## The desk's import
 取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV pasted or
 dropped, read in the browser only (never uploaded; nothing kept but the entries sent). UTF-8, else Shift_JIS converted,
-else refused with why. Formats (guessed, changeable): お金's export (round trip), the old app's Sheet tabs (the payer
-chosen; a settlements tab by its `payer` column), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
+else refused with why. Formats (guessed, changeable): お金's export (round trip), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
 balance, note), or any table with its columns mapped (remembered per header on this device).
 - **Staging:** each row OK, 要確認 (why), 重複 (its id in the record, deleted too; the same id twice in the file; a live
   entry of the same date, yen and folded memo: 取り込む takes that one anyway) or スキップ (a rule, by hand, money in (always), a
@@ -185,8 +184,7 @@ balance, note), or any table with its columns mapped (remembered per header on t
 - **Rules** (bank, or a table without a category column): ordered, first match; the row's text contains the pattern
   (folded: width, case, kana, dashes) and its yen within `min`…`max` → `own` (100 %), `share` (its share or the
   import's default), `settle` or `skip`, a category, a payer. No match: shared 未分類 at the default, flagged. Kept on
-  the config (`fin_c.rules`, ≤ 200, pattern ≤ 60, members only, never in the repo); the phone ignores them, 設定 and the
-  sync keep them.
+  the config (`fin_c.rules`, ≤ 200, pattern ≤ 60, members only, never in the repo); the phone ignores them, 設定 keeps them.
 - **Reconciliation:** the statement's debits = OK + スキップ + 重複 to the yen, nothing 要確認 (credits listed apart);
   the balance now → after.
 - **Commit:** a preview, then the OK rows as batches of ≤ 256 (`dki…`, one group each, labelled `取り込み 2/3（256件）`
@@ -194,7 +192,7 @@ balance, note), or any table with its columns mapped (remembered per header on t
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
-(一括変更 n件, 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), Sheetから同期 n件 `sync-…`, 取り込み n件); 30 lines a page, a batch never cut.
+(一括変更 n件, 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), 移行 n件 (who `imp`: the admin's import and the carried-over rows, `sync-…`), 取り込み n件); 30 lines a page, a batch never cut.
 - **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved, a batch opens; filters `who`, `type`, month;
   CSV (toCsv), waiting out `busy`.
 - **Phone** 設定 → 変更履歴, an entry's 履歴 (`HistorySheet.svelte`): online only, no badges.
@@ -210,7 +208,7 @@ On `/api` (members; the guest `forbidden`):
 | `finlog` | `id?`, `type?`, `who?` (`'A'`·`'B'`·`'imp'`), `g?`, `after?` (a `seq`), `desc?`, `limit?` (≤ 100, 100) | `{ok, rows: [[seq, at, who, type, id, before, after, g]], next?}` |
 | `paircode` | | `{ok, code: 'ABCD-EFGH', exp}`; `busy` with 3 live |
 | `pairredeem` | `code` (no key) | `{ok, me, key}`, or `forbidden` `code` (wrong, used, expired), `busy` |
-| `/admin` `fin_import` | `rows`, `dry?`, `sync?` ([Import](#import), [sync](#sync-from-the-sheet)) | counts |
+| `/admin` `fin_import` | `rows`, `dry?`, `run?` ([Import](#import); a `sync` is `bad_request`) | counts |
 
 A full money snapshot reads by `events_type_person`, a poll by `events_at`. **`finlog`** (`finance.ts history`): by
 `seq` past `after`, `g` the 8th element; read on while `next`. `id` always served; else `budget` past the read budget;
@@ -240,37 +238,6 @@ each a contract payload (no `imp`: the relay adds it).
 - Idempotent by id (event id `fin-imp-<slot>`, which no phone may send): a re-run is all duplicates, and a slot a phone
   wrote is never written over. Prints counts and the file's balance per person; the log keeps counts.
 
-## Sync from the Sheet
-While the Sheet is the system of record, `relay/scripts/fin-sync.ts` copies it into the record on demand, by hand
-from the owner's Mac (never a cron or launchd), output on that terminal only ([runbook §9](ops/runbook.md#fin-sync)).
-```sh
-cd relay; set -a; . ~/.config/island-fund/keys; set +a
-node scripts/fin-sync.ts            # --dry (the default): the plan and the parity, nothing written
-node scripts/fin-sync.ts --apply    # write the plan, then the parity again on the record re-read
-```
-Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A), `--months` (every month's spend),
-`--test` (the test relay).
-- **Secrets** (read at run time, never printed, logged, written or cached; never in the repo): the app key
-  `~/.config/island-fund/sf-app-key` (mode 600, or `SF_KEY_FILE`), the Apps Script URL (`VITE_SCRIPT_URL` in the old
-  app's `.env`, or `SF_ENV_FILE`), the token and spreadsheet id it mints, the relay's keys.
-- **Reading** (`scripts/finSheet.ts`, ported from the old app's `schema.js`, `sheets.js`, `ledgerState.js`,
-  `money.js`, `balance.js`): one token mint, ONE `values:batchGet` of the five tabs (no write ever goes to Google). The
-  tab is the payer; a blank share is even; an id repeated across tabs is reconciled as the old app does; every row it
-  skips is listed by tab and row number only.
-- **Mapping** (`scripts/finPlan.ts mapSheet`): an expense `k` 'x', a settlement 's'; instance ids kept; shares → bp
-  (an inexact one listed and rounded); `deleted_at` → `del`; template blanks → `[]`, `2000-01`, null; the config's
-  categories, splits and presets. A row the contract can't take is refused by place, never sent.
-- **The plan** (`plan`, against the members' fin snapshot): each row **added**, **changed** (the slot's last writer was
-  the import: event id `fin-imp-…`) or unchanged; a live record row the Sheet lacks is **deleted** (`del` = now). A
-  slot a phone wrote last that the Sheet disagrees with, or a phone's row missing from the Sheet, is a **conflict**:
-  listed by slot, written over only with `--force`.
-- **Parity** (`parity`; planned state on a dry run, the record re-read after `--apply`): live rows per tab, each
-  person's all-time balance the old app's way against `finNet` to the yen, each month's spend, the ids of any entry
-  that differs. `--apply` exits non-zero unless it holds.
-- **Writing:** `fin_import {sync: true, rows: [{type, data, base}]}` (`src/finance.ts syncRows`), 200 a request, the
-  import's budget rule. A row is written only while its slot still holds the event id the plan saw (`base`), else
-  `stale` (run again); an equal row is a duplicate. Entries keep `imp: 1`; each write is a fin_log row.
-
 ## Budgets
 - **Rows:** steady use ~30 written a day; a 3,000-row import ~33k of the account's 100k (`fin_log_g` a row each).
   `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000: no index, a row per op each); the nightly check
@@ -286,10 +253,9 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
 - UI logic: `components/finance/view.test.ts`, `history.test.ts`, `source.test.ts`, `standalone.svelte.test.ts`;
   `desk/*.test.ts` (filters, batches and inverses, the grid and TSV, CSV / XLSX, the store, the import's parsing and
   staging); `service-worker/money.test.ts`.
-- Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, sync upsert),
+- Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, `sync` refused),
   `relay/test/finlog.test.ts` (one row per write path, `g`, paging, the guest, the read guards on a 50k log, drifts,
   clashes), `metrics-kept.test.ts` (FIN_LOG_TOUCH),
-  `relay/test/finSync.test.ts` (synthetic rows only: the old app's cases, mapping, plan, parity, mocked Google),
   `relay/scripts/smoke.ts` (a member's entry and snapshot on the test relay).
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts` (/money, pairing), `money-sw.spec.ts` (its worker
   offline); the desk at 1440×900 on a seeded record of made-up money (`e2e/moneyDesk.ts`: the seed, the locators,
@@ -300,8 +266,9 @@ Flags: `--force` (write over conflicts), `--p1 A|B` (whose the Sheet's p1 is; A)
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
 
 ## Limits and follow-ups
-- **Cutover:** the Sheet stays the record until the owner moves over; the sync's parity holding run after run is the
-  precondition, then the sync retires and the record is the only copy.
+- **Cutover** done: the record is the only copy of the money (the last sync's state carried forward); the old app
+  and its Sheet are left as they are, never written. Owner-only, outside the repo: delete
+  `~/.config/island-fund/sf-app-key`; rotate the old app's key when retiring it.
 - **Bank import** (phase 2) done: [the desk's import](#the-desks-import); the old local Python bank script is retired.
 - **Keys:** per person, so a lost device costs that member's key rotation (all their devices re-pair).
 - `desk/labels.ts balanceLine` stays the desk's own: a neutral 「うめがウェイに ¥1,200」, where the phone says it from the

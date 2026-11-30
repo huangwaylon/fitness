@@ -40,7 +40,6 @@ const ev = (id: string, type: string, data: object, group?: string) => ({ id, ty
 const log = (): Row[] => db.db.prepare('SELECT seq, at, who, type, id, before, after, g FROM fin_log ORDER BY seq').all() as Row[];
 const js = (t: string | null) => (t === null ? null : JSON.parse(t));
 const imp = (rows: object[], o: object = {}) => store.fin.importRows({ rows, ...o }) as Record<string, any>;
-const slotId = (slot: string) => (db.db.prepare('SELECT id FROM events WHERE slot = ?').get(slot) as { id: string } | undefined)?.id ?? null;
 
 describe('completeness: every write path, exactly one row (none for a no-op, a duplicate or a stale row)', () => {
   type Case = { name: string; setup?: () => void; act: () => void; rows: { who: string; type: string; id: string; before: object | null; after: object }[]; g?: string | null | 'shared' };
@@ -66,24 +65,16 @@ describe('completeness: every write path, exactly one row (none for a no-op, a d
       rows: ['e1', 'e2'].map((id) => ({ who: 'A', type: 'fin_e', id, before: entry(id, { del: T0 }), after: entry(id) })), g: 'dk4-0'
     },
     { name: 'import', act: () => imp([{ type: 'fin_e', data: entry('i1') }, { type: 'fin_t', data: tpl() }], { run: 'imp-20261129' }), rows: [{ who: 'imp', type: 'fin_e', id: 'i1', before: null, after: entry('i1', { imp: 1 }) }, { who: 'imp', type: 'fin_t', id: 'rent', before: null, after: tpl() }], g: 'imp-20261129' },
-    {
-      name: 'sync (the import\'s own row changed)', setup: () => imp([{ type: 'fin_e', data: entry('s1') }]),
-      act: () => imp([{ type: 'fin_e', data: entry('s1', { amt: 2000 }), base: slotId('fin_e|s1') }], { sync: true, run: 'sync-1' }),
-      rows: [{ who: 'imp', type: 'fin_e', id: 's1', before: entry('s1', { imp: 1 }), after: entry('s1', { amt: 2000, imp: 1 }) }], g: 'sync-1'
-    },
-    {
-      name: 'sync --force (over a phone\'s row)', setup: () => a('event', ev('p1', 'fin_e', entry('s1'))),
-      act: () => imp([{ type: 'fin_e', data: entry('s1', { amt: 2000 }), base: 'p1' }], { sync: true, run: 'sync-2' }),
-      rows: [{ who: 'imp', type: 'fin_e', id: 's1', before: entry('s1'), after: entry('s1', { amt: 2000, imp: 1 }) }], g: 'sync-2'
-    },
-    // none: the same data again (a new id; its keys in another order too), a retry, a stale sync, an import's duplicate,
-    // a refusal, the guest
+    // the 11-28 carry-over's shape (the retired sync's run, the live record's fin_log holds it): a plain import's rows
+    { name: 'import under a sync- run', act: () => imp([{ type: 'fin_e', data: entry('s1') }], { run: 'sync-20261128' }), rows: [{ who: 'imp', type: 'fin_e', id: 's1', before: null, after: entry('s1', { imp: 1 }) }], g: 'sync-20261128' },
+    // none: the same data again (a new id; its keys in another order too), a retry, an import's duplicate, a refusal,
+    // a retired sync, the guest
     { name: 'no-op', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => b('event', ev('p2', 'fin_e', entry('e1'))), rows: [] },
     { name: 'no-op, keys reordered', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => b('event', ev('p2', 'fin_e', Object.fromEntries(Object.entries(entry('e1')).reverse()))), rows: [] },
     { name: 'no-op in a group', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => a('events', { events: [ev('dk5-0', 'fin_e', entry('e1'), 'dk5'), ev('dk5-1', 'fin_e', entry('e2'), 'dk5')] }), rows: [{ who: 'A', type: 'fin_e', id: 'e2', before: null, after: entry('e2') }], g: 'dk5-0' },
     { name: 'duplicate (a retry)', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => a('event', ev('p1', 'fin_e', entry('e1', { amt: 9 }))), rows: [] },
-    { name: 'stale sync', setup: () => (imp([{ type: 'fin_e', data: entry('s1') }]), a('event', ev('p1', 'fin_e', entry('s1', { amt: 5 })))), act: () => imp([{ type: 'fin_e', data: entry('s1', { amt: 2000 }), base: 'fin-imp-fin_e|s1' }], { sync: true }), rows: [] },
     { name: 'import duplicate', setup: () => imp([{ type: 'fin_e', data: entry('i1') }]), act: () => imp([{ type: 'fin_e', data: entry('i1', { amt: 7 }) }]), rows: [] },
+    { name: 'a sync (retired)', setup: () => imp([{ type: 'fin_e', data: entry('s1') }]), act: () => imp([{ type: 'fin_e', data: entry('s1', { amt: 2000 }), base: 'fin-imp-fin_e|s1' }], { sync: true }), rows: [] },
     { name: 'refused (bad amount)', act: () => a('event', ev('p1', 'fin_e', entry('e1', { amt: 0 }))), rows: [] },
     { name: 'the guest', act: () => call(KEY_C, 'event', ev('g1', 'fin_e', entry('e1'))), rows: [] }
   ];
@@ -108,13 +99,11 @@ describe('completeness: every write path, exactly one row (none for a no-op, a d
     expect(store.fin.check()).toMatchObject({ drift: false, slots: 0 });
   });
 
-  it('an import without a run id: its rows share one of its own (`imp-<at>`); the sync\'s `sync-<at>`; a bad run id refused', () => {
+  it('an import without a run id: its rows share one of its own (`imp-<at>`); a bad run id refused', () => {
     imp([{ type: 'fin_e', data: entry('i1') }, { type: 'fin_e', data: entry('i2') }]);
     const [r1, r2] = log();
     expect(r1.g).toBe(`imp-${r1.at}`);
     expect(r2.g).toBe(r1.g);
-    imp([{ type: 'fin_e', data: entry('i1', { amt: 3 }), base: slotId('fin_e|i1') }], { sync: true });
-    expect(log().at(-1)!.g).toBe(`sync-${log().at(-1)!.at}`);
     for (const run of ['', 'x'.repeat(65), 'a b', 7]) expect(imp([], { run })).toEqual({ ok: false, error: 'bad_request' });
   });
 

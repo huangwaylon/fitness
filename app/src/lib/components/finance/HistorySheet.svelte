@@ -2,7 +2,7 @@
   // 変更履歴 on the phone (設定's row; an entry's 履歴 from its form: `target`), in the old app's list style: its sheet
   // frame (FinSheet, full), a surface of rows with the dashed stitch, its fonts, in fin-palette's colours with fitness's
   // spacing. Newest first, a line a batch, each readable: 何を (「スーパー ¥3,200 → ¥3,400」, 一括変更 n件, 取り消し,
-  // Sheetから同期 n件) over 誰が · いつ (「うめ · 11/28 21:04」); a batch of several opens to its rows. 30 lines a page
+  // 移行 n件) over 誰が · いつ (「うめ · 11/28 21:04」); a batch of several opens to its rows. 30 lines a page
   // (もっと見る). Online only: offline, a calm note and no read; a read the record refuses for its budget, a calm note too.
   // No badges, no unread, no push. The guest never gets here (no お金 for them; the record refuses `finlog` too).
   import { untrack } from 'svelte';

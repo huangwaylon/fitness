@@ -249,14 +249,14 @@ export function finNet(entries: Iterable<Pick<FinEntry, 'amt' | 'ps' | 'payer' |
 
 // ---------------------------------------------------------------- the change history (`finlog`, relay/src/finance.ts)
 
-/** Who wrote a fin_log row: a member, or `imp` (the admin's import and the Sheet's sync). @public (relay/src/finance.ts) */
+/** Who wrote a fin_log row: a member, or `imp` (the admin's import; the 11-28 carry-over's rows too). @public (relay/src/finance.ts) */
 export type FinLogWho = PersonId | 'imp';
 /** The `who` filter's values. @public (relay/src/finance.ts) */
 export const FIN_LOG_WHO: readonly FinLogWho[] = ['A', 'B', 'imp'];
 /**
  * A `finlog` row: the record's `seq` (the order), the server's `at` (ISO), who, the slot's type and id, its data
  * before (null: the slot's first op) and after (JSON text), and `g`: the batch it came in (a desk group's first event
- * id, an import's or a sync's run id; null for a single op). The rows of one group are contiguous in `seq`.
+ * id, an import's run id; null for a single op). The rows of one group are contiguous in `seq`.
  * @public (relay/src/finance.ts, the desk's 履歴)
  */
 export type FinLogRow = [seq: number, at: string, who: FinLogWho, type: FinType, id: string, before: string | null, after: string, g: string | null];

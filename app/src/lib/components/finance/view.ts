@@ -12,7 +12,7 @@ import type { PersonId } from '#lib/types.ts';
 export type Names = Record<PersonId, string>;
 export const PEOPLE_AB: readonly PersonId[] = ['A', 'B'];
 export const otherOf = (p: PersonId): PersonId => (p === 'A' ? 'B' : 'A');
-/** Each person's mark (the old app's, by slot: A is the Sheet's p1, so the panda on both phones). */
+/** Each person's mark (the old app's, by slot: A's the panda, on both phones). */
 export const PERSON_MARK: Record<PersonId, string> = { A: '🐼', B: '🐻' };
 /** The even share: a row's meta line names no percentage at it. */
 const EVEN = FIN_BP / 2;

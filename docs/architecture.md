@@ -25,8 +25,8 @@ One page: the parts, how data moves, where the code is, what limits it; detail i
   relays live intents (walks, catches, presence) and keeps the Tokyo weather. `IslandLog` is the capped, allow-listed
   log and counts the day's rows read and written. [backend.md](backend.md); operating it: [ops/runbook.md](ops/runbook.md).
 - **お金** (the couple's shared expenses, members only) rides the same record as `fin_*` events; besides its island
-  sheet it is its own home-screen app at `/money/` (own manifest, worker and cache; a desk view when wide), and the old
-  app's Google Sheet is synced in by hand ([finance.md](finance.md)).
+  sheet it is its own home-screen app at `/money/` (own manifest, worker and cache; a desk view when wide); ported from the
+  old shared-expense app, the record its only copy ([finance.md](finance.md)).
 - **Health data** arrives from each iPhone's Shortcut ([ops/shortcut-health-sync.md](ops/shortcut-health-sync.md)).
 - **The bots** are separate Workers on the same account: `gym-bot` ([gym/README.md](../gym/README.md)) and the ITS
   booker ([its/README.md](../its/README.md)); the app's ボット sheet reads them and the relay's `/jobs` ([bots.md](bots.md)).
@@ -65,7 +65,6 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | GitHub (App token) | Backups, dispatches, releases | the relay, its-bot, workflows |
 | Google Maps list | 保存した場所 and their photo links | `places-pull.yml`, `places-details.yml` |
 | OpenFreeMap, GSI | Map tiles | the phone |
-| Google Sheets (the old money app's Apps Script) | お金's one-way sync, read only | `relay/scripts/fin-sync.ts`, by hand |
 | YAMAP | Reading a hike link | the relay (`/hiking`) |
 | kalori.jp, Open Food Facts | Chain menus (weekly scrape), products | food-data, workflows; Kalori pictures hotlinked |
 | YouTube | English clips, embedded | the phone |

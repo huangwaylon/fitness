@@ -65,8 +65,8 @@ describe('staging a bank statement', () => {
     const s = stage(src(), OPTS, new Map(), new Map([['phone-1', { ...typed, desc: 'サクラ食堂' }]]));
     expect(s[4]).toMatchObject({ status: 'dup', forcible: true, why: '同じ日付・金額・メモの記録があります' });
     expect(stage(src(), OPTS, new Map([[4, { force: true }]]), new Map([['phone-1', { ...typed, desc: 'サクラ食堂' }]]))[4].status).toBe('ok');
-    const twice = srcRows('sheets', parseTable('date,description,amount,category,payer_share,deleted_at,id\n2026-09-01,a,1,F,1,,x\n2026-09-02,b,2,F,1,,x'), { names }).rows;
-    expect(stage(twice, { ...OPTS, format: 'sheets', useRules: false }, new Map(), none).map((r) => [r.status, r.why])).toEqual([['ok', ''], ['dup', 'ファイルの中に同じIDの行があります']]);
+    const twice = srcRows('export', parseTable('日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID\n2026-09-01,a,F,ウェイ,100,0,1,支出,,0,x\n2026-09-02,b,F,ウェイ,100,0,2,支出,,0,x'), { names }).rows;
+    expect(stage(twice, { ...OPTS, format: 'export', useRules: false }, new Map(), none).map((r) => [r.status, r.why])).toEqual([['ok', ''], ['dup', 'ファイルの中に同じIDの行があります']]);
   });
 });
 

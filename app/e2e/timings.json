@@ -752,7 +752,7 @@
  "money-desk.spec.ts › 書き出す’s menu closes on Esc, a click outside and when a dialog opens; 支出を追加 says why it can’t save, centred": 1656,
  "money-desk.spec.ts › 精算: prefilled with who owes whom and how much, one save brings the balance to 0": 1153,
  "money-history.spec.ts › the desk: 変更履歴 › a bulk change is one group of n that opens to its rows; ⌘Z reads 元に戻す; the partner's edit in words; filters by person, type and month; もっと見る": 1944,
- "money-history.spec.ts › the desk: 変更履歴 › a sync run reads Sheetから同期 n件 by 同期; the CSV holds the filtered history, formula-like text kept as text": 796,
+ "money-history.spec.ts › the desk: 変更履歴 › the 11-28 carry-over (who imp, a sync- run) reads 移行 n件 by 移行; the CSV holds the filtered history, formula-like text kept as text": 796,
  "money-history.spec.ts › the desk: 変更履歴 › the guest: no 変更履歴, nothing of it asked for": 798,
  "money-history.spec.ts › the desk: 変更履歴 › 履歴 drawers: a recurring cost's, the config's, an entry's ⌘Z read 元に戻す; a feed read refused for the budget is said calmly, a row's own still read": 1920,
  "money-history.spec.ts › the phone: 変更履歴 › offline: a calm note and no read; a feed read refused for the budget: a calm note": 1877,

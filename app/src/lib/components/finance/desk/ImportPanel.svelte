@@ -1,6 +1,6 @@
 <script lang="ts">
   // 取り込み on the desk (DeskApp.svelte, its own chunk; docs/finance.md "The desk's import"): a CSV / TSV pasted or
-  // dropped (an お金 export, the old app's Sheet, a bank statement, or any table mapped by hand), read here in the
+  // dropped (an お金 export, a bank statement, or any table mapped by hand), read here in the
   // browser and never sent: a staging sheet of every row (drawn a window at a time) with its status (OK / 要確認 and
   // why / 重複 / スキップ), each row and the selection set by hand (種別, 支払った人, 分担, カテゴリー; a cell edited in
   // place), the bank's rules (ordered, "contains" and an amount range; kept on the config: members only), the totals and
@@ -245,7 +245,7 @@
     <div class="src" class:drag={dragging} role="region" aria-label="取り込むデータ" data-imp-drop
       ondragover={(e) => (e.preventDefault(), (dragging = true))} ondragleave={() => (dragging = false)} ondrop={drop}>
       <h2>CSV・TSV を取り込む</h2>
-      <p class="soft"><Phrases text="お金の書き出し、旧アプリのGoogleスプレッドシート、銀行の明細などを貼り付けるか、ファイルをここにドロップしてください。読み込みはこのパソコンの中だけで、元のデータは送られません。" /></p>
+      <p class="soft"><Phrases text="お金の書き出しや銀行の明細などを貼り付けるか、ファイルをここにドロップしてください。読み込みはこのパソコンの中だけで、元のデータは送られません。" /></p>
       <textarea class="input" bind:value={paste} rows="8" placeholder="ここに貼り付け" spellcheck="false" data-imp-paste></textarea>
       <div class="row">
         <button type="button" class="primary" disabled={!paste.trim()} onclick={() => load('貼り付け', '', paste)} data-imp-load>読み込む</button>

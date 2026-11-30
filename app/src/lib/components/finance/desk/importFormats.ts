@@ -1,12 +1,10 @@
 // The desk's 取り込み, its second step: a table's rows (importParse.ts) as rows to stage (importStage.ts), by format:
 // - `export`: お金's own export (exportRows.ts: 日付, メモ, カテゴリー, 支払った人, 分担A(%), …, ID), round trip;
-// - `sheets`: the old app's Google Sheet tabs (date, description, amount, category, payer_share, deleted_at, id; the
-//   settlements tab's payer column instead of category and share), the payer the file's (the tab is the payer);
 // - `bank`: the bank's export as the old bank script read it (a 年月日 date, the description's cells, a currency, money
 //   in, money out, the running balance, a note), JPY only; a credit is money in, never imported;
 // - `generic`: any other table, its columns mapped by hand (date, amount, money in, memo, category, payer, share, id,
 //   balance), the mapping remembered per header on this device (ImportPanel.svelte).
-// Each row's id: the file's own (export, sheets, a mapped id), else deterministic: a UUID v5 of
+// Each row's id: the file's own (export, a mapped id), else deterministic: a UUID v5 of
 // `date|description|debit|balance|n` (n counting repeats of the same four), the old script's very ids, so a statement
 // imported again, by either, is 重複. Pure.
 import { FIN_BP } from '#lib/contract/finance.ts';
@@ -15,8 +13,8 @@ import { parseShare } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
 import { readDate, readYen } from './importParse.ts';
 
-export type ImportFormat = 'export' | 'sheets' | 'bank' | 'generic';
-export const FORMAT_NAME: Record<ImportFormat, string> = { export: 'お金の書き出し', sheets: 'Googleスプレッドシート（旧アプリ）', bank: '銀行の明細（TSV）', generic: 'その他（列を選ぶ）' };
+export type ImportFormat = 'export' | 'bank' | 'generic';
+export const FORMAT_NAME: Record<ImportFormat, string> = { export: 'お金の書き出し', bank: '銀行の明細（TSV）', generic: 'その他（列を選ぶ）' };
 
 /** A file's row as read, before any rule or edit. */
 export interface SrcRow {
@@ -53,23 +51,17 @@ const NO_MAP: Mapping = { d: -1, amt: -1, credit: -1, desc: -1, cat: -1, payer: 
 
 const head = (cells: readonly string[]): string[] => cells.map((c) => c.normalize('NFKC').trim().toLowerCase());
 const EXPORT_HEAD = ['日付', 'メモ', '金額', 'id'];
-const SHEETS_HEAD = ['date', 'description', 'amount'];
 const CURRENCY = /^[A-Z]{3}$/;
 const BANK_DATE = /^\d{4}年\d{1,2}月\d{1,2}日$/;
 
-/** Whether a row is a header of the export / the Sheet. */
+/** Whether a row is the export's header. */
 const isExportHead = (r: readonly string[]) => EXPORT_HEAD.every((h) => head(r).includes(h));
-const isSheetsHead = (r: readonly string[]) => SHEETS_HEAD.every((h) => head(r).includes(h));
-/** A headerless Sheet row (pasted from A2 down): ISO date, text, whole yen, category, a share 0…1, blank or a time, an id. */
-const isSheetsRow = (r: readonly string[]) => r.length >= 6 && /^\d{4}-\d{2}-\d{2}$/.test(r[0]) && /^\d+$/.test(r[2]) && (r.length < 7 || /^$|^(0(\.\d+)?|1(\.0+)?)$/.test(r[4]));
 
 /** The table's format, guessed (the panel lets a person change it). */
 export function detectFormat(rows: readonly string[][]): ImportFormat {
   const first = rows[0] ?? [];
   if (isExportHead(first)) return 'export';
-  if (isSheetsHead(first)) return 'sheets';
   if (rows.slice(0, 40).some((r) => BANK_DATE.test(r[0]?.normalize('NFKC') ?? '') && r.slice(1).some((c) => CURRENCY.test(c)))) return 'bank';
-  if (rows.length && rows.slice(0, 5).every(isSheetsRow)) return 'sheets';
   return 'generic';
 }
 
@@ -96,11 +88,11 @@ export function guessMapping(rows: readonly string[][]): { map: Mapping; header:
 /** A header's key for remembering its mapping on this device (its names only, never a row of money). */
 export const mapKey = (rows: readonly string[][]): string => head(rows[0] ?? []).join('\u001f').slice(0, 500);
 
-/** Who a cell names: A / B, a person's name, p1 / p2 (the old Sheet's: p1 is A, as the sync reads it). */
+/** Who a cell names: A / B, or a person's name. */
 function payerOf(cell: string, names: Record<PersonId, string>): PersonId | null {
   const s = cell.normalize('NFKC').trim();
-  if (s === 'A' || s === names.A || s.toLowerCase() === 'p1') return 'A';
-  if (s === 'B' || s === names.B || s.toLowerCase() === 'p2') return 'B';
+  if (s === 'A' || s === names.A) return 'A';
+  if (s === 'B' || s === names.B) return 'B';
   return null;
 }
 
@@ -236,19 +228,14 @@ export function srcRows(format: ImportFormat, rows: readonly string[][], o: SrcO
     });
     return { rows: out, other };
   }
-  const h = format === 'generic' ? (o.header ? head(rows[0] ?? []) : []) : isExportHead(rows[0] ?? []) || isSheetsHead(rows[0] ?? []) ? head(rows[0]) : [];
+  const h = format === 'generic' ? (o.header ? head(rows[0] ?? []) : []) : isExportHead(rows[0] ?? []) ? head(rows[0]) : [];
   const col = (name: string, fallback: number) => (h.length ? h.indexOf(name) : fallback);
   const at = (cells: readonly string[], i: number) => (i >= 0 ? (cells[i] ?? '').trim() : '');
   const body = rows.slice(h.length ? 1 : 0);
   const offset = h.length ? 2 : 1;
-  const settlementsTab = format === 'sheets' && h.includes('payer') && !h.includes('payer_share');
   const C = format === 'export'
     ? { d: col('日付', 0), desc: col('メモ', 1), cat: col('カテゴリー', 2), payer: col('支払った人', 3), ps: col('分担a(%)', 4), amt: col('金額', 6), k: col('種別', 7), del: col('状態', 8), id: col('id', 10), credit: -1, bal: -1 }
-    : format === 'sheets'
-      ? settlementsTab
-        ? { d: col('date', 0), desc: col('description', 1), amt: col('amount', 2), payer: col('payer', 3), del: col('deleted_at', 4), id: col('id', 5), cat: -1, ps: -1, k: -1, credit: -1, bal: -1 }
-        : { d: col('date', 0), desc: col('description', 1), amt: col('amount', 2), cat: col('category', 3), ps: col('payer_share', 4), del: col('deleted_at', 5), id: col('id', 6), payer: -1, k: -1, credit: -1, bal: -1 }
-      : { ...(o.map ?? NO_MAP), k: -1, del: -1 };
+    : { ...(o.map ?? NO_MAP), k: -1, del: -1 };
   body.forEach((cells, i) => {
     const r = blank(i + offset);
     r.rawD = at(cells, C.d);
@@ -276,11 +263,10 @@ export function srcRows(format: ImportFormat, rows: readonly string[][], o: SrcO
         r.ps = f === null ? null : Math.round(f * FIN_BP);
       }
       if (r.ps === null) r.bad.push(`分担が読めません（${s}）`);
-    } else if (format === 'sheets' && !settlementsTab) r.ps = FIN_BP / 2; // (the old app: a blank share is even)
+    }
     if (format === 'export') r.k = at(cells, C.k) === '精算' ? 's' : 'x';
-    if (settlementsTab) (r.k = 's'), (r.ps = 0), (r.cat = '');
     if (r.k === 's') r.ps = 0;
-    r.del = format === 'export' ? at(cells, C.del) === '削除' : at(cells, C.del) !== '';
+    r.del = at(cells, C.del) === '削除';
     own(r, at(cells, C.id));
     if (!r.id) {
       const bal = C.bal >= 0 ? readYen(at(cells, C.bal)) : null;

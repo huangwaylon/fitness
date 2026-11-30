@@ -1,7 +1,7 @@
 // お金の管理's 取り込み (docs/finance.md "The desk's import"; desk/ImportPanel.svelte): at 1440×900 on the e2e record
 // (e2e/record.ts: the relay's real code) seeded with made-up money (moneyDesk.ts). A bank statement pasted, rules
 // written and saved (on the config), a 要確認 row fixed, the reconciliation to the yen, the commit as one undoable batch
-// (変更履歴: 取り込み n件), the same statement again all 重複, ⌘Z; a Sheet's CSV dropped; a Shift_JIS bank CSV chosen.
+// (変更履歴: 取り込み n件), the same statement again all 重複, ⌘Z; an お金 export's CSV dropped; a Shift_JIS bank CSV chosen.
 // Synthetic shops and amounts only. The parsing, staging and ids in detail: desk/importParse.test.ts, importStage.test.ts.
 import { expect, test, type Page } from './fixtures.ts';
 import { DESK, openDesk, row, SEEDED, shot, table, UNDO } from './moneyDesk.ts';
@@ -102,27 +102,26 @@ test.describe('the desk: 取り込み', () => {
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   });
 
-  test('a Sheet\'s CSV dropped: the payer chosen, the file\'s ids (one already in the record), a deleted row skipped', async ({ page, context }) => {
+  test('an お金 export\'s CSV dropped: its payers and shares, the file\'s ids (one already in the record), a deleted row skipped', async ({ page, context }) => {
     const rec = await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
-    const csv = 'date,description,amount,category,payer_share,deleted_at,id\r\n2026-10-10,パン,"1,200",Groceries,0.8,,sh-1\r\n2026-10-11,米,2000,Groceries,,,sh-2\r\n'
-      + '2026-10-12,x,10,Other,1,2026-10-13T00:00:00Z,sh-3\r\n2026-09-01,スーパー,300,Groceries,0.5,,e2e-00\r\n';
+    const csv = '\ufeff日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID\r\n2026-10-10,パン,Groceries,B,20,80,"1,200",支出,,0,ex-1\r\n'
+      + '2026-10-11,米,Groceries,A,50,50,2000,支出,,0,ex-2\r\n2026-10-12,x,Other,A,100,0,10,支出,削除,0,ex-3\r\n2026-09-01,スーパー,Groceries,A,50,50,300,支出,,0,e2e-00\r\n';
     await page.locator('[data-imp-drop]').evaluate((el, text) => {
       const dt = new DataTransfer();
-      dt.items.add(new File([text], 'expenses_p2.csv', { type: 'text/csv' }));
+      dt.items.add(new File([text], 'okane-2026-10.csv', { type: 'text/csv' }));
       el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
     }, csv);
-    await expect(page.locator('[data-imp-format]')).toHaveValue('sheets');
-    await page.locator('[data-imp-payer]').selectOption('B');
+    await expect(page.locator('[data-imp-format]')).toHaveValue('export');
     await expect(rows(page, 'ok')).toHaveCount(2);
     await expect(rows(page, 'skip')).toHaveCount(1);
     await expect(rows(page, 'dup')).toHaveCount(1);
     await expect(rows(page, 'dup').locator('[data-imp-why]')).toContainText('同じIDが記録にあります');
     await page.locator('[data-imp-commit]').click();
     await page.locator('[data-imp-yes]').click();
-    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.payer, s.data.ps, s.data.amt])).toEqual([['sh-1', 'B', 8000, 1200], ['sh-2', 'B', 5000, 2000]]);
+    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.payer, s.data.ps, s.data.amt])).toEqual([['ex-1', 'B', 8000, 1200], ['ex-2', 'A', 5000, 2000]]);
     await page.locator('[data-tab="rec"]').click();
-    await expect(row(page, 'sh-1')).toBeVisible();
+    await expect(row(page, 'ex-1')).toBeVisible();
   });
 
   test('a Shift_JIS bank CSV chosen: converted, its columns mapped, money in skipped', async ({ page, context }) => {

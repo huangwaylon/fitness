@@ -183,7 +183,7 @@
   async function copyTsv(): Promise<void> {
     try {
       await navigator.clipboard.writeText(toTsv(table()));
-      say(`${rows.length}件をコピーしました（Googleスプレッドシートに貼り付けできます）`);
+      say(`${rows.length}件をコピーしました（スプレッドシートに貼り付けできます）`);
     } catch {
       say('コピーできませんでした');
     }

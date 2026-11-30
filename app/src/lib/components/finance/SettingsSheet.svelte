@@ -3,7 +3,7 @@
   // count: the recurring page), 変更履歴 (HistorySheet: ours, not the old app's), the config read-only (categories, each person's default split, the note presets: edited
   // on the desk's 設定), ホームに追加 (お金 as its own home-screen app: the three Safari steps, the link, a one-time code:
   // the relay's `paircode`, 8 letters, 5 minutes, once, this member's), and in the /money app この端末を外す last. Its
-  // footer: 閉じる. The old app's identity, language, Sheet link and compaction have no place here (the key says who, the
+  // footer: 閉じる. The old app's identity, language, link and compaction have no place here (the key says who, the
   // app's locale is the island's, the record keeps every row); so its hint drops 「言語と同じく、」.
   import Phrases from '../ui/Phrases.svelte';
   import { resolve } from '$app/paths';

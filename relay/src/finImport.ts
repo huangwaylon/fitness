@@ -1,8 +1,8 @@
-// The money's import, what the relay's tools share with the record (scripts/record.ts fin-import, scripts/fin-sync.ts;
+// The money's import, what the relay's tools share with the record (scripts/record.ts fin-import;
 // src/finance.ts importRows): dependency-free, as Node runs the tools by stripping types (no parameter properties
 // anywhere they import).
 
-/** An import request's rows at most (record.ts sends FIN_IMPORT_CHUNK, fin-sync.ts its CHUNK). */
+/** An import request's rows at most (record.ts sends FIN_IMPORT_CHUNK). */
 export const FIN_IMPORT_MAX = 500;
 /** The import's event ids' prefix (`fin-imp-<slot>`): no phone may send one (store.ts keep), so a slot whose event id
  *  starts with it was written last by the import. */

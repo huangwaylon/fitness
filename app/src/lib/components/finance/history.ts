@@ -1,7 +1,7 @@
 // お金's change history (docs/finance.md "History"), the desk's 変更履歴 tab and 履歴 drawer and the phone's 変更履歴
 // sheet alike: the record's `finlog` rows read as changes (each field before → after in the desk's words, a no-op row
-// dropped), grouped by batch (`g`: a desk bulk change, a ⌘Z, a sync run, an import), each group named (一括変更 n件 /
-// 元に戻す / Sheetから同期 n件 / 取り込み n件 / the one change's line) with what it moved the balance by; the feed paged a group-count at a time
+// dropped), grouped by batch (`g`: a desk bulk change, a ⌘Z, an import), each group named (一括変更 n件 /
+// 元に戻す / 移行 n件 / 取り込み n件 / the one change's line) with what it moved the balance by; the feed paged a group-count at a time
 // over finlog's pages; the CSV export's table. Pure (the reads injected).
 import { finEntryOf, finNet, FINLOG_PAGE_MAX, type FinLogQuery, type FinLogRow } from '#lib/contract/finance.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
@@ -56,7 +56,7 @@ export interface Change {
   net: number;
 }
 
-type GroupKind = 'bulk' | 'undo' | 'sync' | 'import' | 'single';
+type GroupKind = 'bulk' | 'undo' | 'moved' | 'import' | 'single';
 export interface Group { key: string; g: string | null; who: string; at: string; kind: GroupKind; rows: Change[]; net: number }
 
 const parse = (s: string | null): Data | null => {
@@ -94,9 +94,8 @@ export function changeOf(r: LogRow): Change | null {
   return { seq, at, who, type, id, g: g ?? null, kind, before, after, fields, net: type === 'fin_e' ? netOf(after) - netOf(before) : 0 };
 }
 
-/** A ⌘Z's batch id (desk/DeskApp undo: newId('dku')); the Sheet's sync run's (relay fin_import `run`: `sync-…`). */
+/** A ⌘Z's batch id (desk/DeskApp undo: newId('dku')). */
 const UNDO_ID = /^dku/;
-const SYNC_ID = /^sync-/;
 /** The desk's 取り込み's batch ids (desk/importStage.ts importBatches: newId('dki')). */
 const IMPORT_ID = /^dki/;
 
@@ -112,14 +111,15 @@ export function groupsOf(changes: readonly Change[]): Group[] {
     }
     out.push({ key: `k${c.seq}`, g: c.g, who: c.who, at: c.at, kind: 'single', rows: [c], net: c.net });
   }
+  // (who `imp`: the admin's import, the 11-28 carry-over's `sync-…` run among them, whatever its g: 移行)
   for (const grp of out) {
-    grp.kind = !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : IMPORT_ID.test(grp.g) ? 'import' : grp.who === 'imp' ? (SYNC_ID.test(grp.g) ? 'sync' : 'import') : grp.rows.length > 1 ? 'bulk' : 'single';
+    grp.kind = grp.who === 'imp' ? 'moved' : !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : IMPORT_ID.test(grp.g) ? 'import' : grp.rows.length > 1 ? 'bulk' : 'single';
   }
   return out;
 }
 
-/** Who made it, in words: the member's name, 同期 for the Sheet's sync (the import's `imp`). */
-export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who === 'imp' ? '同期' : who);
+/** Who made it, in words: the member's name, 移行 for the admin's import (`imp`). */
+export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who === 'imp' ? '移行' : who);
 
 /** When (Tokyo): `11/28 21:04`; `full`: `2026/11/28 21:04`. */
 export function whenText(at: string, full = false): string {
@@ -151,13 +151,13 @@ export function changeLine(c: Change, names: Names): string {
   return [subject, KIND_WORD[c.kind], parts.join('、')].filter(Boolean).join(' ');
 }
 
-/** A group's 何を: 一括変更 n件, 取り消し (a ⌘Z: its line when one), Sheetから同期 n件, 取り込み n件 (the desk's or the admin's import), or the
+/** A group's 何を: 一括変更 n件, 取り消し (a ⌘Z: its line when one), 移行 n件 (the admin's import), 取り込み n件 (the desk's), or the
  *  one change's line. */
 export function groupLine(grp: Group, names: Names): string {
   const n = grp.rows.length;
   switch (grp.kind) {
     case 'bulk': return `一括変更 ${n}件`;
-    case 'sync': return `Sheetから同期 ${n}件`;
+    case 'moved': return `移行 ${n}件`;
     case 'import': return `取り込み ${n}件`;
     case 'undo': return n === 1 ? `取り消し: ${changeLine(grp.rows[0], names)}` : `取り消し ${n}件`;
     case 'single': return changeLine(grp.rows[0], names);

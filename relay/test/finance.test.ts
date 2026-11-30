@@ -364,50 +364,24 @@ describe('the admin’s import (fin_import)', () => {
   it('refuses a chunk past FIN_IMPORT_MAX rows', () => {
     expect(store.fin.importRows({ rows: Array.from({ length: FIN_IMPORT_MAX + 1 }, (_, i) => ({ type: 'fin_e', data: entry(`x${i}`) })) })).toEqual({ ok: false, error: 'bad_request' });
   });
-});
 
-describe('the Sheet’s sync (fin_import sync: upsert and del, by base)', () => {
-  const sync = (rows: object[], dry = false) => store.fin.importRows({ sync: true, rows, ...(dry ? { dry: true } : {}) });
-  const slotId = (slot: string) => db.sql.exec<{ id: string }>('SELECT id FROM events WHERE slot = ?', slot).toArray()[0]?.id ?? null;
-  const data = (slot: string) => JSON.parse(db.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', slot).toArray()[0].data);
-
-  it('adds to an empty slot (base null), writes over its own row (base its id), a re-run is all duplicates; dry writes nothing', () => {
-    expect(sync([{ type: 'fin_e', data: entry('s1'), base: null }, { type: 'fin_c', data: cfg, base: null }], true)).toEqual({ ok: true, dry: true, sync: true, added: 2, changed: 0, dup: 0, stale: 0, bad: 0 });
+  it('refuses a `sync` (the upsert retired 2026-11-30), dry or not, writing and logging nothing; a phone may not send the import’s ids', () => {
+    const n = finLog().length;
+    for (const sync of [true, false, 'yes']) {
+      expect(store.fin.importRows({ sync, rows: [{ type: 'fin_e', data: entry('s1'), base: null }] })).toEqual({ ok: false, error: 'bad_request' });
+      expect(store.fin.importRows({ sync, dry: true, rows: [{ type: 'fin_e', data: entry('s1'), base: null }] })).toEqual({ ok: false, error: 'bad_request' });
+    }
     expect(a('snapshot').rows.events).toEqual([]);
-    expect(sync([{ type: 'fin_e', data: entry('s1'), base: null }, { type: 'fin_c', data: cfg, base: null }])).toMatchObject({ added: 2, changed: 0 });
-    expect(slotId('fin_e|s1')).toBe('fin-imp-fin_e|s1');
-    // the Sheet changed the amount, then deleted the row: each written over the import's own row, `before` logged
-    expect(sync([{ type: 'fin_e', data: entry('s1', { amt: 2500 }), base: 'fin-imp-fin_e|s1' }])).toMatchObject({ changed: 1, stale: 0 });
-    const id2 = slotId('fin_e|s1')!;
-    expect(id2).toMatch(/^fin-imp-fin_e\|s1\|2026-/);
-    expect(sync([{ type: 'fin_e', data: entry('s1', { amt: 2500, del: T0 }), base: id2 }])).toMatchObject({ changed: 1 });
-    expect(data('fin_e|s1')).toEqual({ ...entry('s1', { amt: 2500, del: T0 }), imp: 1 });
-    expect(sync([{ type: 'fin_e', data: entry('s1', { amt: 2500, del: T0 }), base: slotId('fin_e|s1') }])).toMatchObject({ changed: 0, dup: 1 });
-    const log = finLog().filter((r) => r.id === 's1');
-    expect(log.map((r) => [r.who, r.before && JSON.parse(r.before).amt, JSON.parse(r.after).amt])).toEqual([['imp', null, 1000], ['imp', 1000, 2500], ['imp', 2500, 2500]]);
-    expect(JSON.parse(log[2].after).del).toBe(T0);
-    expect(store.fin.check()).toMatchObject({ drift: false, n: 0, net: 0 });
-  });
-
-  it('never writes over a slot someone wrote since the plan (stale), unless the base names that write (--force)', () => {
-    sync([{ type: 'fin_e', data: entry('s2'), base: null }]);
-    a('event', ev('a9', 'fin_e', { ...entry('s2', { amt: 777 }), imp: undefined }));
-    expect(slotId('fin_e|s2')).toBe('a9');
-    expect(sync([{ type: 'fin_e', data: entry('s2', { amt: 3000 }), base: 'fin-imp-fin_e|s2' }])).toMatchObject({ changed: 0, stale: 1 });
-    expect(data('fin_e|s2').amt).toBe(777);
-    // a slot filled since a plan that saw it empty: stale too
-    a('event', ev('a10', 'fin_e', entry('s3')));
-    expect(sync([{ type: 'fin_e', data: entry('s3', { amt: 9 }), base: null }])).toMatchObject({ stale: 1 });
-    expect(sync([{ type: 'fin_e', data: entry('s2', { amt: 3000 }), base: 'a9' }])).toMatchObject({ changed: 1, stale: 0 });
-    expect(data('fin_e|s2')).toEqual({ ...entry('s2', { amt: 3000 }), imp: 1 });
-    expect(finLog().at(-1)).toMatchObject({ who: 'imp', id: 's2' });
-  });
-
-  it('refuses a row without a base, a repeated slot, a bad payload; a phone may not send the import’s ids', () => {
-    expect(sync([{ type: 'fin_e', data: entry('s4') }, { type: 'fin_e', data: entry('s5'), base: null }, { type: 'fin_e', data: entry('s5'), base: null }, { type: 'fin_e', data: entry('s6', { amt: 0 }), base: null }]))
-      .toMatchObject({ added: 1, bad: 3 });
-    expect(store.fin.importRows({ sync: 'yes', rows: [] })).toEqual({ ok: false, error: 'bad_request' });
+    expect(finLog()).toHaveLength(n);
+    expect(logged.filter(([e]) => e === 'fin.import')).toEqual([]);
+    expect(store.fin.check()).toMatchObject({ drift: false, n: 0 });
     expect(a('event', ev('fin-imp-fin_e|s9|x', 'fin_e', entry('s9')))).toMatchObject({ ok: false, error: 'bad_request' });
+  });
+
+  it('a slot held under the import’s later id (`fin-imp-<slot>|<at>`, as the 11-28 carry-over’s rows) is a duplicate on a re-import', () => {
+    store.fin.importRows({ rows: [{ type: 'fin_e', data: entry('i9') }] });
+    db.sql.exec("UPDATE events SET id = 'fin-imp-fin_e|i9|2026-11-28T12:00:00.000Z' WHERE slot = 'fin_e|i9'");
+    expect(store.fin.importRows({ rows: [{ type: 'fin_e', data: entry('i9', { amt: 5 }) }] })).toMatchObject({ added: 0, dup: 1 });
     expect(JSON.stringify(logged.filter(([e]) => e === 'fin.import'))).not.toMatch(/lunch|Dining|1000/);
   });
 });
@@ -688,10 +662,7 @@ describe('the nightly check: each kind of drift', () => {
   });
 });
 
-describe('the import and the sync: the edges', () => {
-  const sync = (rows: object[], dry = false) => store.fin.importRows({ sync: true, rows, ...(dry ? { dry: true } : {}) });
-  const slotData = (slot: string) => JSON.parse(db.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', slot).toArray()[0].data);
-
+describe('the import: the edges', () => {
   it('a chunk of exactly FIN_IMPORT_MAX rows; a slot twice in one chunk a duplicate; junk rows bad; one notice, none for nothing new', () => {
     const rows = Array.from({ length: FIN_IMPORT_MAX }, (_, i) => ({ type: 'fin_e', data: entry(`x${i % 499}`, i === 1 ? { del: T0 } : {}) }));
     expect(store.fin.importRows({ rows })).toEqual({ ok: true, dry: false, added: 499, dup: 1, bad: 0 });
@@ -701,19 +672,5 @@ describe('the import and the sync: the edges', () => {
     expect(notices).toHaveLength(1);
     expect(store.fin.check()).toMatchObject({ drift: false, n: 498 });
     expect(store.fin.importRows({ rows: 'x' })).toEqual({ ok: false, error: 'bad_request' });
-  });
-
-  it('a template’s and the config’s change by their base; an empty base refused; a dry run counts stale and changed alike, writing nothing', () => {
-    sync([{ type: 'fin_t', data: tpl, base: null }, { type: 'fin_c', data: cfg, base: null }]);
-    const id = (slot: string) => db.sql.exec<{ id: string }>('SELECT id FROM events WHERE slot = ?', slot).toArray()[0].id;
-    const tBase = id('fin_t|rent'), cBase = id('fin_c|cfg');
-    a('event', ev('a1', 'fin_c', { ...cfg, notes: ['phone'] }));
-    const rows = [{ type: 'fin_t', data: { ...tpl, to: '2026-12' }, base: tBase }, { type: 'fin_c', data: { ...cfg, cats: ['Rent'] }, base: cBase }, { type: 'fin_e', data: entry('n1'), base: '' }];
-    const n = finLog().length;
-    expect(sync(rows, true)).toEqual({ ok: true, dry: true, sync: true, added: 0, changed: 1, dup: 0, stale: 1, bad: 1 });
-    expect(finLog()).toHaveLength(n);
-    expect(sync(rows)).toMatchObject({ changed: 1, stale: 1, bad: 1 });
-    expect(slotData('fin_t|rent').to).toBe('2026-12');
-    expect(slotData('fin_c|cfg').notes).toEqual(['phone']);
   });
 });

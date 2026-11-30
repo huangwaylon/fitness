@@ -82,19 +82,20 @@ test.describe('the desk: 変更履歴', () => {
     await expect(groups(page)).toHaveCount(30);
   });
 
-  test('a sync run reads Sheetから同期 n件 by 同期; the CSV holds the filtered history, formula-like text kept as text', async ({ page, context }) => {
+  test('the 11-28 carry-over (who imp, a sync- run) reads 移行 n件 by 移行; the CSV holds the filtered history, formula-like text kept as text', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    expect(rec.finSync([
-      { type: 'fin_e', data: { id: 's1', k: 'x', d: '2026-11-02', amt: 1200, payer: 'A', ps: 5000, desc: '=1+1', cat: 'Other' }, base: null },
-      { type: 'fin_e', data: { id: 's2', k: 'x', d: '2026-11-03', amt: 800, payer: 'B', ps: 5000, desc: 'パン', cat: 'Other' }, base: null }
-    ])).toMatchObject({ ok: true, added: 2 });
+    // (the live record's shape: the 11-28 sync's run, who imp)
+    expect(rec.finImport([
+      { type: 'fin_e', data: { id: 's1', k: 'x', d: '2026-11-02', amt: 1200, payer: 'A', ps: 5000, desc: '=1+1', cat: 'Other' } },
+      { type: 'fin_e', data: { id: 's2', k: 'x', d: '2026-11-03', amt: 800, payer: 'B', ps: 5000, desc: 'パン', cat: 'Other' } }
+    ], 'sync-20261128')).toMatchObject({ ok: true, added: 2 });
     await page.locator('[data-tab="log"]').click();
-    const sync = groups(page).first();
-    await expect(sync).toHaveAttribute('data-log-group', 'sync');
-    await expect(sync).toContainText('同期');
-    await expect(sync).toContainText('Sheetから同期 2件');
-    await sync.locator('button[aria-expanded]').click();
-    await expect(sync.locator('[data-log-row]')).toHaveCount(2);
+    const moved = groups(page).first();
+    await expect(moved).toHaveAttribute('data-log-group', 'moved');
+    await expect(moved.locator('.who')).toHaveText('移行');
+    await expect(moved).toContainText('移行 2件');
+    await moved.locator('button[aria-expanded]').click();
+    await expect(moved.locator('[data-log-row]')).toHaveCount(2);
 
     await page.locator('[data-lf="who"]').selectOption('imp');
     await expect(groups(page)).toHaveCount(1);
@@ -103,8 +104,8 @@ test.describe('the desk: 変更履歴', () => {
     const lines = readFileSync((await csv.path())!, 'utf8').split('\r\n');
     expect(lines[0]).toBe('﻿日時,誰,まとめ,対象,ID,内容,変更,残高への影響(A側),グループ');
     expect(lines.slice(1, -1)).toEqual([
-      expect.stringMatching(/^2026\/11\/04 12:\d\d,同期,Sheetから同期 2件,支出,s2,パン,追加 \/ 金額: ¥800 \/ .*,-400,\S+$/),
-      expect.stringMatching(/^2026\/11\/04 12:\d\d,同期,Sheetから同期 2件,支出,s1,'=1\+1,"追加 \/ 金額: ¥1,200 \/ .*",600,\S+$/)
+      expect.stringMatching(/^2026\/11\/04 12:\d\d,移行,移行 2件,支出,s2,パン,追加 \/ 金額: ¥800 \/ .*,-400,\S+$/),
+      expect.stringMatching(/^2026\/11\/04 12:\d\d,移行,移行 2件,支出,s1,'=1\+1,"追加 \/ 金額: ¥1,200 \/ .*",600,\S+$/)
     ]);
     expect(lines.at(-1)).toBe('');
   });

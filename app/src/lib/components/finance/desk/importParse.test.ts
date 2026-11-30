@@ -52,10 +52,10 @@ describe('cells', () => {
 });
 
 describe('formats', () => {
-  it('tells apart the export, the Sheet (with or without its header), a bank export, anything else', () => {
+  it('tells apart the export, a bank export, anything else (a date / description / amount table, with its header or without, generic)', () => {
     expect(detectFormat(parseTable('日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID'))).toBe('export');
-    expect(detectFormat(parseTable('date\tdescription\tamount\tcategory\tpayer_share\tdeleted_at\tid'))).toBe('sheets');
-    expect(detectFormat(parseTable('2026-09-01\tパン\t300\tFood\t0.8\t\tabc-1'))).toBe('sheets');
+    expect(detectFormat(parseTable('date\tdescription\tamount\tcategory\tpayer_share\tdeleted_at\tid'))).toBe('generic');
+    expect(detectFormat(parseTable('2026-09-01\tパン\t300\tFood\t0.8\t\tabc-1'))).toBe('generic');
     expect(detectFormat(parseTable(['取引明細', bank('2026年9月1日', 'ミドリ商店', 1500, 98500)].join('\n')))).toBe('bank');
     expect(detectFormat(parseTable('取引日,摘要,お支払金額,お預り金額,残高\n2026/09/01,ミドリ商店,1500,,98500'))).toBe('generic');
   });
@@ -103,13 +103,6 @@ describe('formats', () => {
     expect(rows.map((r) => [r.n, r.payer, r.ps, r.k, r.del, r.id, r.amt, r.desc])).toEqual([
       [2, 'B', 7000, 'x', false, 'e-1', 300, 'パン'], [3, 'A', 0, 's', false, 'e-2', 5000, '精算'], [4, 'A', 5000, 'x', true, 'e-3', 1000, 'a, b']
     ]);
-  });
-
-  it('the Sheet: an expenses tab (share as a fraction, blank even, deleted_at), the settlements tab (its payer column)', () => {
-    const exp = parseTable('date,description,amount,category,payer_share,deleted_at,id\n2026-09-01,パン,300,Food,0.8,,s-1\n2026-09-02,米,2000,Food,,,s-2\n2026-09-03,x,10,Food,1,2026-09-04T00:00:00Z,s-3');
-    expect(srcRows('sheets', exp, { names }).rows.map((r) => [r.ps, r.del, r.id, r.payer])).toEqual([[8000, false, 's-1', null], [5000, false, 's-2', null], [10000, true, 's-3', null]]);
-    const set = parseTable('date,description,amount,payer,deleted_at,id\n2026-09-05,精算,4000,p2,,t-1');
-    expect(srcRows('sheets', set, { names }).rows[0]).toMatchObject({ k: 's', ps: 0, payer: 'B', cat: '', amt: 4000 });
   });
 
   it('a generic table by its mapping: money out and money in apart, a negative amount money in, full-width', () => {

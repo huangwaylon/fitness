@@ -32,8 +32,8 @@ export const FIN_TABLES = [
   'CREATE TABLE IF NOT EXISTS fin_pair (h TEXT PRIMARY KEY, who TEXT NOT NULL, exp INTEGER NOT NULL) WITHOUT ROWID'
 ];
 
-/** fin_log's batch (storeSchema.ts migration 15): `g` the group's (a desk batch: its first event's id; an import's or a
- *  sync's run id; null for a single op), a column added once (no row rewritten), and its index, partial: only a
+/** fin_log's batch (storeSchema.ts migration 15): `g` the group's (a desk batch: its first event's id; an import's run
+ *  id; null for a single op), a column added once (no row rewritten), and its index, partial: only a
  *  batched row costs an index row (~one a desk change, one an imported row), and the rows there before (all null) none. */
 export function addFinLogG(sql: Sql): void {
   if (!sql.exec<{ name: string }>('PRAGMA table_info(fin_log)').toArray().some((r) => r.name === 'g')) sql.exec('ALTER TABLE fin_log ADD COLUMN g TEXT');
@@ -64,7 +64,7 @@ const CHECK_META = 'fin_check';
 const DIGEST_META = 'fin_digest';
 /** The drifted slots an admin's check returns at most (never logged). */
 const DRIFT_IDS_MAX = 50;
-/** A run id (`fin_import {run}`): the tools' `imp-…` / `sync-…`. */
+/** A run id (`fin_import {run}`): the tools' `imp-…`. */
 const isRunId = (v: unknown): v is string => typeof v === 'string' && /^[\w.:-]{1,64}$/.test(v);
 /** A JSON text's canonical form (keys sorted), or the text marked when it isn't JSON. */
 const canonText = (t: string): string => {
@@ -347,13 +347,14 @@ export class FinCore {
    * holds a row already (the import's, or a phone's since), or whose id holds a row of its type, is a duplicate, never
    * written over (no phone may send a `fin-imp-` id: store.ts keep). One
    * transaction; `dry`: counted, nothing written. Counts only (the per-person balance is the tool's, from the file).
-   * `run`: the run's id, every chunk's (the tools'), each fin_log row's `g`; absent, `imp-<the first row's at>` (`sync-…`).
+   * `run`: the run's id, every chunk's (the tools'), each fin_log row's `g`; absent, `imp-<the first row's at>`.
    */
   importRows(o: Rec): Reply {
     const rows = o.rows, dry = o.dry === true;
     if (!Array.isArray(rows) || rows.length > FIN_IMPORT_MAX || (o.run !== undefined && !isRunId(o.run))) return fail('bad_request');
+    // (`sync`: the upsert retired 2026-11-30; refused, so an old tool's request is never read as a plain import)
+    if (o.sync !== undefined) return fail('bad_request');
     let run = o.run as string | undefined;
-    if (o.sync !== undefined) return o.sync === true ? this.syncRows(rows, dry, run) : fail('bad_request');
     const t0 = this.b.io.now();
     let last = '';
     const out = this.b.io.tx(() => {
@@ -397,59 +398,6 @@ export class FinCore {
     // (the members' phones fetch them; never the guest, who sees none: room.ts guestNotice)
     if (last) this.b.io.notify({ what: 'event', who: 'A', at: last, rev: this.b.rev() }, false);
     return { ok: true, dry, ...out };
-  }
-
-  /**
-   * The Sheet's sync (`fin_import {sync: true, rows: [{type, data, base}], dry?}`, scripts/fin-sync.ts; docs/finance.md
-   * "Sync from the Sheet"): each row the slot's new data, written over what the slot holds (the Sheet wins while it's
-   * the system of record) only when the slot still holds what the tool planned from: `base` the event id it saw there
-   * (null: the slot empty), else `stale` (someone wrote since: the tool's next run sees it). A row the slot already
-   * holds is a duplicate (a re-run writes nothing). Kept under `fin-imp-<slot>` (or `…|<at>` when the import's id is
-   * taken), so the slot's last writer reads as the import; its fin_log row `who` imp, `before` the slot's data. Entries
-   * marked `imp: 1`; a soft delete is a `del` in the data, never a removal. One transaction; `dry`: counted only.
-   */
-  private syncRows(rows: unknown[], dry: boolean, run?: string): Reply {
-    const t0 = this.b.io.now();
-    let last = '';
-    const out = this.b.io.tx(() => {
-      const c = { added: 0, changed: 0, dup: 0, stale: 0, bad: 0 };
-      const seen = new Set<string>();
-      for (const r of rows) {
-        const type = isRec(r) ? r.type : undefined;
-        const base = isRec(r) ? r.base : undefined;
-        if (!isRec(r) || !isFinType(type) || !isRec(r.data) || !(base === null || (typeof base === 'string' && base.length > 0))) {
-          c.bad++;
-          continue;
-        }
-        const d: Rec = { ...finClean(type, r.data), ...(type === 'fin_e' ? { imp: 1 } : {}) };
-        const ok = type === 'fin_e' ? finEntryOf(d, { imp: true }) : type === 'fin_t' ? finTemplateOf(d) : finConfigOf(d);
-        const slot = ok ? finSlot(type, d) : null;
-        if (!ok || !slot || seen.has(slot)) {
-          c.bad++;
-          continue;
-        }
-        seen.add(slot);
-        const cur = this.b.io.sql.exec<{ id: string; data: string }>('SELECT id, data FROM events WHERE slot = ?', slot).toArray()[0] ?? null;
-        const json = JSON.stringify(d);
-        if (cur && canon(this.b.rowRec(cur.data, 'fin')) === canon(d)) {
-          c.dup++;
-          continue;
-        }
-        if ((cur?.id ?? null) !== base) {
-          c.stale++;
-          continue;
-        }
-        c[cur ? 'changed' : 'added']++;
-        if (dry) continue;
-        const at = (last = this.b.nextAt()), id = `${FIN_IMPORT_ID}${slot}`;
-        this.b.put(this.b.known(id) ? `${id}|${at}` : id, at, type === 'fin_c' ? 'A' : (d.payer as PersonId), type, json, slot, null);
-        this.note(at, 'imp', type, String(d.id), cur?.data ?? null, json, (run ??= `sync-${at}`));
-      }
-      return c;
-    });
-    this.b.io.log?.('fin.import', { dry, sync: true, ...out, ms: this.b.io.now() - t0 });
-    if (last) this.b.io.notify({ what: 'event', who: 'A', at: last, rev: this.b.rev() }, false);
-    return { ok: true, dry, sync: true, ...out };
   }
 }
 

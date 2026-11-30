@@ -1,6 +1,6 @@
 <script lang="ts">
   // 変更履歴 on the desk (DeskApp.svelte, its own chunk): every change to the money, newest first, a line a batch (who ·
-  // when · 一括変更 n件 / 取り消し / Sheetから同期 n件 / the one change · what it moved the balance by), opened to each
+  // when · 一括変更 n件 / 取り消し / 移行 n件 / the one change · what it moved the balance by), opened to each
   // row's fields before → after (../history.ts: the words, the grouping, a no-op never shown). 30 lines a page (もっと見る
   // reads on); filters by person (the record's `who`), type (its `type`) and month (the read stops past it); the whole
   // filtered history as CSV, paged through finlog and made here (exportRows.ts toCsv: formula-like cells as text). A
@@ -102,7 +102,7 @@
 <section class="hist" data-desk-log>
   <div class="filters" role="search">
     <label>人
-      <select bind:value={who} data-lf="who"><option value="">全員</option><option value="A">{names.A}</option><option value="B">{names.B}</option><option value="imp">同期</option></select>
+      <select bind:value={who} data-lf="who"><option value="">全員</option><option value="A">{names.A}</option><option value="B">{names.B}</option><option value="imp">移行</option></select>
     </label>
     <label>月
       <select bind:value={month} data-lf="month"><option value="">すべて</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
