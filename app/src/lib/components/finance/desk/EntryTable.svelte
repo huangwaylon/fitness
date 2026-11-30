@@ -18,17 +18,17 @@
   // the range's column, Delete empties memos and categories: each previewed (gridPlan.ts, GridPreview.svelte) and sent
   // as ONE batch (⌘Z undoes it, DeskApp's). Never a row deleted here (that's the bulk 削除, typed).
   import { flushSync, tick, untrack } from 'svelte';
-  import { FIN_BP, isFinYen } from '#lib/contract/finance.ts';
+  import { isFinYen } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
+  import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
   import { localKV } from '#lib/sync/storage.ts';
-  import { shareText } from './labels.ts';
+  import { abText } from './labels.ts';
   import type { PersonId } from '#lib/types.ts';
   import type { DeskSort, SortKey, Totals } from './filters.ts';
-  import { cellEdit, same } from './batches.ts';
+  import { cellEdit, stalePlan } from './batches.ts';
   import { CLEARABLE, GRID_COLS, inRange, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, readCell, toBlock, withoutTitles, writable, type GridCol, type Pos } from './grid.ts';
   import { clearWrites, columnWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
-  import { newId } from './deskStore.svelte.ts';
+  import { newEntryId, newId } from '../source.ts';
   import { newDraft } from '../entryDraft.ts';
   import GridPreview from './GridPreview.svelte';
 
@@ -165,9 +165,7 @@
     });
   });
 
-  const yen = (n: number): string => formatYen(n);
   const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '') + formatYen(Math.abs(n));
-  const aShare = (e: FinEntry): number => (e.payer === 'A' ? e.ps : FIN_BP - e.ps);
   const entryAt = (r: number): FinEntry | undefined => (r === NEW ? newRow : rows[r]);
 
   /** A cell's value as its editor starts with it (and cellEdit reads it). */
@@ -177,7 +175,7 @@
       case 'desc': return e.desc;
       case 'cat': return e.cat;
       case 'payer': return e.payer;
-      case 'ps': return String(percentOf(aShare(e)));
+      case 'ps': return String(percentOf(shareFor(e, 'A')));
       case 'amt': return e.amt ? String(e.amt) : '';
       case 'k': return e.k;
     }
@@ -257,7 +255,8 @@
         return setCursor({ r, c: cursor.c });
       }
     } else {
-      const e = rows.find((x) => x.id === id);
+      // (from every entry: a row another device's change moved out of the view still takes the edit)
+      const e = all.find((x) => x.id === id);
       if ('error' in read) return keep(read.error);
       const error = e && read.value !== valueOf(e, col) ? onedit(e, col, read.value) : null;
       if (error) return keep(error);
@@ -278,11 +277,11 @@
   /** The new-row line's entry sent as a new 支出 (or 精算), the line empty again. */
   function addFresh(): void {
     if (!fresh || !isFinYen(fresh.amt)) return;
-    const e: FinEntry = { ...fresh, id: newId('') };
+    const e: FinEntry = { ...fresh, id: newEntryId() };
     fresh = null;
     psSet = false;
     void onsend({ id: newId('dkn'), label: `追加: ${e.desc || '（メモなし）'}`, ops: [{ type: 'fin_e', before: null, after: e as unknown as Record<string, unknown> }] });
-    say(`追加しました: ${e.d} ${e.desc} ${yen(e.amt)}`);
+    say(`追加しました: ${e.d} ${e.desc} ${formatYen(e.amt)}`);
   }
 
   function editKeys(ev: KeyboardEvent): void {
@@ -417,7 +416,7 @@
   }
   async function sendPlan(p: GridPlan): Promise<void> {
     // (a row changed since, by another device: planned again over it and shown again, never written over it)
-    if (p.batch.ops.some((op) => !same(current(op.type, String(op.after.id)), op.before))) {
+    if (stalePlan(p, current)) {
       plan = planWrites(p.kind, p.writes, all, names, config, newId('dkg'), p.beyond);
       return say('他で変更があったため、プレビューを更新しました');
     }
@@ -488,8 +487,8 @@
   {:else if col === 'desc'}<span class="txt">{e.desc}</span>{#if pending.has(e.id)}<span class="saving">保存中…</span>{/if}
   {:else if col === 'cat'}<span class="txt">{e.cat}</span>
   {:else if col === 'payer'}<span class="who who-{e.payer}">{names[e.payer]}</span>
-  {:else if col === 'ps'}{e.k === 's' ? '—' : shareText(e.payer, e.ps)}
-  {:else if col === 'amt'}{yen(e.amt)}
+  {:else if col === 'ps'}{e.k === 's' ? '—' : abText(e)}
+  {:else if col === 'amt'}{formatYen(e.amt)}
   {:else if col === 'k'}<span class="kind kind-{e.k}">{e.k === 's' ? '精算' : '支出'}</span>
   {:else if col === 'del'}{#if e.del !== undefined}<span class="tag">削除</span>{/if}
   {:else}{b === undefined ? '' : signed(b)}
@@ -578,8 +577,8 @@
     <div class="td" role="gridcell"></div>
     <div class="td" role="gridcell"><strong>{totals.rows}件</strong>{#if multi}<span class="soft rng" data-desk-range>{rangeRows(range)}×{rangeCols(range)}</span>{/if}</div>
     <div class="td span" role="gridcell">
-      <span>支出 <strong data-total-spend={totals.spend}>{yen(totals.spend)}</strong>
-        {#if totals.settled}　精算 <strong>{yen(totals.settled)}</strong>{/if}
+      <span>支出 <strong data-total-spend={totals.spend}>{formatYen(totals.spend)}</strong>
+        {#if totals.settled}　精算 <strong>{formatYen(totals.settled)}</strong>{/if}
         {#if totals.deleted}　<span class="soft">削除 {totals.deleted}件</span>{/if}</span>
       <span class="soft" title="この絞り込みの行で残高が動く分">残高への影響</span>
     </div>

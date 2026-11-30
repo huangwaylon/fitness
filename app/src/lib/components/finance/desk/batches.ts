@@ -2,12 +2,14 @@
 // config) is a list of ops, each a slot's data before and after, sent as ONE `events` group (all or none: the record's
 // `group`, relay/src/store.ts) under a batch id, so ⌘Z can send the inverse as another. A bulk change is previewed
 // first: its row count and what it moves the balance by. Pure.
-import { FIN_BP, finClean, finNet, isFinYen, type FinEntry, type FinType } from '#lib/contract/finance.ts';
+import { finClean, finNet, isFinYen, type FinEntry, type FinType } from '#lib/contract/finance.ts';
 import { GROUP_MAX, isLocalDate } from '#lib/contract/api.ts';
 import { parseYen, percentBp } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
 import { defaultSplitFor } from '#lib/finance/split.ts';
 import type { FinConfig } from '#lib/contract/finance.ts';
+import { wire } from '../finWire.ts';
+import { psFromA } from './labels.ts';
 
 type Data = Record<string, unknown>;
 
@@ -27,12 +29,6 @@ export interface Batch {
 
 /** The most rows a batch may change: one group alone is all or none up to the record's GROUP_MAX. */
 export const BATCH_MAX = GROUP_MAX;
-
-/** An entry as a phone sends it: never the import's mark (the record's; it carries it over on an edit). */
-export function wire(d: Data): Data {
-  const { imp: _imp, ...rest } = d;
-  return rest;
-}
 
 /** Whether two slot datas are the same (keys in any order; the import's mark ignored). */
 export function same(a: Data | null, b: Data | null): boolean {
@@ -69,7 +65,7 @@ export function changed(e: FinEntry, c: BulkChange, now: number): FinEntry | nul
     case 'payer': next = { ...e, payer: c.payer }; break;
     case 'share':
       if (e.k === 's') return null;
-      next = { ...e, ps: e.payer === 'A' ? c.aBp : FIN_BP - c.aBp };
+      next = { ...e, ps: psFromA(e.payer, c.aBp) };
       break;
     case 'del':
       if (e.del !== undefined) return null;
@@ -125,7 +121,7 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
 
 /** Whether a previewed plan was made over rows that have changed since (another device's edit, read in meanwhile): its
  *  ops' `after` would write the old values of the other fields back over that edit, so it's planned again first. */
-export const stalePlan = (p: BulkPlan, current: (type: FinType, id: string) => Data | null): boolean =>
+export const stalePlan = (p: Pick<BulkPlan, 'batch'>, current: (type: FinType, id: string) => Data | null): boolean =>
   p.batch.ops.some((op) => !same(current(op.type, String(op.after.id)), op.before));
 
 /** A table cell's column (EntryTable.svelte). */
@@ -149,7 +145,7 @@ export function cellEdit(e: FinEntry, col: CellCol, value: string, config: Pick<
       const a = percentBp(v);
       if (a === null) return { error: '分担は0〜100で' };
       if (e.k === 's') return e;
-      return { ...e, ps: e.payer === 'A' ? a : FIN_BP - a };
+      return { ...e, ps: psFromA(e.payer, a) };
     }
     case 'k': return withKind(e, v === 's' ? 's' : 'x', config);
   }

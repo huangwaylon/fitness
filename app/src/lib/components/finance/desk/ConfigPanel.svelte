@@ -3,6 +3,7 @@
   // the メモ presets. Forward only: a change is what new entries default to; no past entry is rewritten (its own
   // category and share stay as recorded). Saved as the config's one op (⌘Z undoes it). And アクセントカラー, the phone's
   // 設定's swatches: this device's only (accent.svelte.ts), applied at once, never part of 保存.
+  import { untrack } from 'svelte';
   import { FIN_BP, FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
   import { percentOf } from '#lib/finance/split.ts';
   import { parsePercent } from '#lib/finance/money.ts';
@@ -25,13 +26,18 @@
   let split = $state({ A: '50', B: '50' });
   let newCat = $state('');
   let newNote = $state('');
-  // the form from the config whenever the config changes (another device's save too)
+  // the form from the config whenever its values change (another device's save too), by value: every read of the
+  // record makes a new config object, and a reset on each would drop unsaved edits on any focus return or send
+  const savedJson = $derived(JSON.stringify({ cats: config.cats, notes: config.notes, split: config.split }));
   function reset(): void {
     cats = [...config.cats];
     notes = [...config.notes];
     split = { A: String(percentOf(config.split.A)), B: String(percentOf(config.split.B)) };
   }
-  $effect(reset);
+  $effect(() => {
+    void savedJson;
+    untrack(reset);
+  });
   const pct = parsePercent;
   const ok = $derived(cats.length > 0 && pct(split.A) !== null && pct(split.B) !== null);
   const dirty = $derived(JSON.stringify(cats) !== JSON.stringify(config.cats) || JSON.stringify(notes) !== JSON.stringify(config.notes)

@@ -7,11 +7,11 @@
   // the reconciliation to the yen, the balance after. 取り込む previews, then sends the OK rows as batches of ≤ 256 (each undoable: ⌘Z; 変更履歴's
   // 取り込み n件). The logic: importParse.ts, importFormats.ts, importRules.ts, importStage.ts.
   import { untrack } from 'svelte';
-  import { FIN_BP, FIN_RULE_P, FIN_RULES_MAX, type FinRule } from '#lib/contract/finance.ts';
+  import { FIN_CAT, FIN_RULE_P, FIN_RULES_MAX, type FinRule } from '#lib/contract/finance.ts';
   import { cleanLine } from '#lib/contract/text.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen, parsePercent } from '#lib/finance/money.ts';
-  import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
+  import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
   import { localKV } from '#lib/sync/storage.ts';
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
@@ -21,7 +21,8 @@
   import { detectFormat, FORMAT_NAME, guessMapping, MAP_FIELDS, MAP_NAME, mapKey, srcRows, type ImportFormat, type Mapping } from './importFormats.ts';
   import { RULE_MODE } from './importRules.ts';
   import { importBatches, reconcile, stage, STATUS_NAME, type Edit, type Kind, type Staged, type Status } from './importStage.ts';
-  import { balanceLine, shareText } from './labels.ts';
+  import { abText, balanceLine, psFromA } from './labels.ts';
+  import { newId } from '../source.ts';
 
   interface Props {
     ledger: Ledger;
@@ -31,10 +32,9 @@
     send: (b: Batch) => Promise<{ ok: boolean; error?: string }>;
     /** The rules saved on the config (one undoable op). */
     saveRules: (rules: FinRule[]) => void;
-    newId: (prefix: string) => string;
     say: (t: string) => void;
   }
-  let { ledger, names, me, send, saveRules, newId, say }: Props = $props();
+  let { ledger, names, me, send, saveRules, say }: Props = $props();
 
   const MAPS_KEY = 'island.money.importMaps';
   const MAPS_MAX = 20;
@@ -53,17 +53,25 @@
   let map = $state<Mapping>(guessMapping([]).map);
   let header = $state(false);
 
-  function remembered(): Record<string, { map: Mapping; header: boolean }> {
+  type Kept = Record<string, { map: Mapping; header: boolean }>;
+  /** The mappings kept on this device, by header (one kept under a headerless table's first row, a row of money, is
+   *  dropped from the device as it's read). */
+  function remembered(): Kept {
+    let all: Kept;
     try {
-      return JSON.parse(localKV()?.getItem(MAPS_KEY) ?? '{}') ?? {};
+      all = JSON.parse(localKV()?.getItem(MAPS_KEY) ?? '{}') ?? {};
     } catch {
       return {};
     }
+    const kept = Object.fromEntries(Object.entries(all).filter(([, v]) => v?.header === true));
+    if (Object.keys(kept).length !== Object.keys(all).length) localKV()?.setItem(MAPS_KEY, JSON.stringify(kept));
+    return kept;
   }
   function remember(): void {
-    const all = remembered();
-    delete all[mapKey(table)];
-    const next = Object.fromEntries([...Object.entries(all), [mapKey(table), { map, header }]].slice(-MAPS_MAX));
+    const all = remembered(), key = mapKey(table, header);
+    if (!key) return;
+    delete all[key];
+    const next = Object.fromEntries([...Object.entries(all), [key, { map, header }]].slice(-MAPS_MAX));
     localKV()?.setItem(MAPS_KEY, JSON.stringify(next));
   }
 
@@ -76,7 +84,7 @@
     const t = parseTable(text);
     if (!t.length) return void ((error = '行が見つかりません'), (source = null));
     format = detectFormat(t);
-    const kept = remembered()[mapKey(t)];
+    const kept = remembered()[mapKey(t, true)!];
     ({ map, header } = kept ?? guessMapping(t));
   }
   async function readFile(f: File | undefined): Promise<void> {
@@ -182,13 +190,21 @@
   let bulkShare = $state('');
   let bulkCat = $state('');
   /** A's percent typed as a row's payer's share. */
-  const psOfA = (r: Staged, a: number): number => ((r.e.payer ?? payer) === 'A' ? a * 100 : FIN_BP - a * 100);
+  const psOfA = (r: Staged, a: number): number => psFromA(r.e.payer ?? payer, a * 100);
+  /** 分担を設定: A's percent on each selected row, as that row's payer's share. */
+  function bulkShareSet(): void {
+    const a = parsePercent(bulkShare);
+    if (a === null) return;
+    const next = new Map(edits);
+    for (const r of rows) if (selected.has(r.i)) next.set(r.i, { ...next.get(r.i), ps: psOfA(r, a) });
+    edits = next;
+  }
 
   // ---- a cell edited in place ----
   type Col = 'd' | 'desc' | 'amt' | 'ps' | 'cat';
   let editing = $state<{ i: number; col: Col; value: string } | null>(null);
   function startEdit(r: Staged, col: Col): void {
-    const v = col === 'd' ? r.e.d || (src.rows[r.i]?.rawD ?? '') : col === 'amt' ? (r.e.amt === null ? '' : String(r.e.amt)) : col === 'ps' ? String(percentOf((r.e.payer ?? payer) === 'A' ? r.e.ps : FIN_BP - r.e.ps)) : r.e[col];
+    const v = col === 'd' ? r.e.d || (src.rows[r.i]?.rawD ?? '') : col === 'amt' ? (r.e.amt === null ? '' : String(r.e.amt)) : col === 'ps' ? String(percentOf(shareFor({ payer: r.e.payer ?? payer, ps: r.e.ps }, 'A'))) : r.e[col];
     editing = { i: r.i, col, value: v };
   }
   function commitEdit(): void {
@@ -299,12 +315,7 @@
             <span class="grp"><select bind:value={bulkPayer} aria-label="支払った人"><option value="">支払った人…</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
               <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && bulk({ payer: bulkPayer })}>設定</button></span>
             <span class="grp"><input class="pct" inputmode="numeric" bind:value={bulkShare} placeholder="{names.A}の分 %" aria-label="分担（{names.A}の分 %）" />
-              <button type="button" disabled={parsePercent(bulkShare) === null} onclick={() => {
-                const a = parsePercent(bulkShare)!;
-                const next = new Map(edits);
-                for (const r of rows) if (selected.has(r.i)) next.set(r.i, { ...next.get(r.i), ps: psOfA(r, a) });
-                edits = next;
-              }}>分担を設定</button></span>
+              <button type="button" disabled={parsePercent(bulkShare) === null} onclick={bulkShareSet}>分担を設定</button></span>
             <span class="grp"><input class="catin" list="imp-cats" bind:value={bulkCat} placeholder="カテゴリー" aria-label="カテゴリー" data-imp-bulk-cat />
               <button type="button" onclick={() => bulk({ cat: bulkCat })}>設定</button></span>
             <button type="button" class="link" onclick={() => (selected = new Set())}>選択解除</button>
@@ -351,7 +362,7 @@
                   {#if editing?.i === r.i && editing.col === 'ps'}
                     <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="{names.A}の分 %" data-imp-edit />
                   {:else if r.kind === 'x'}
-                    <button type="button" class="cell" onclick={() => startEdit(r, 'ps')} title="{names.A}の分 %">{shareText(r.e.payer ?? payer, r.e.ps)}</button>
+                    <button type="button" class="cell" onclick={() => startEdit(r, 'ps')} title="{names.A}の分 %">{abText({ payer: r.e.payer ?? payer, ps: r.e.ps })}</button>
                   {:else}<span class="soft">—</span>{/if}
                 </span>
                 <span class="td" role="cell" data-col="cat">
@@ -387,7 +398,7 @@
                   {#each Object.entries(RULE_MODE) as [k, v] (k)}<option value={k}>{v}</option>{/each}
                 </select>
                 {#if rule.m === 'own' || rule.m === 'share'}
-                  <input class="input catin" list="imp-cats" value={rule.cat ?? ''} placeholder="カテゴリー" aria-label="カテゴリー" onchange={(e) => setRule(i, { cat: cleanLine(e.currentTarget.value, 40) || undefined })} data-rule-cat />
+                  <input class="input catin" list="imp-cats" value={rule.cat ?? ''} placeholder="カテゴリー" aria-label="カテゴリー" onchange={(e) => setRule(i, { cat: cleanLine(e.currentTarget.value, FIN_CAT) || undefined })} data-rule-cat />
                 {/if}
                 {#if rule.m === 'share'}
                   <input class="input pct" value={rule.ps === undefined ? '' : String(percentOf(rule.ps))} placeholder="既定%" aria-label="払った人の分 %"

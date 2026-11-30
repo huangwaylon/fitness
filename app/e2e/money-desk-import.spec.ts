@@ -146,6 +146,27 @@ test.describe('the desk: 取り込み', () => {
   });
 });
 
+test.describe('the desk: 取り込み, the mapping kept', () => {
+  test.use(DESK);
+
+  test('a headerless table\'s mapping is never kept under its first row (money); a header\'s is, by its names', async ({ page, context }) => {
+    await openDesk(page, context);
+    // (an older copy's mapping kept under a row of money: dropped as the kept ones are read)
+    await page.evaluate(() => localStorage.setItem('island.money.importMaps', JSON.stringify({ '2026-10-01\u001fパン\u001f300': { map: { d: 0, amt: 2, credit: -1, desc: 1, cat: -1, payer: -1, ps: -1, id: -1, bal: -1 }, header: false } })));
+    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-imp-paste]').fill('2026-11-01,スーパー,3200,メモ\n2026-11-02,カフェ,800,');
+    await page.locator('[data-imp-load]').click();
+    await page.locator('[data-map="cat"]').selectOption('3');
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('island.money.importMaps') ?? '{}') as Record<string, unknown>);
+    expect(await kept()).toEqual({});
+    await page.locator('[data-imp-reset]').click();
+    await page.locator('[data-imp-paste]').fill('日付,店,金額\n2026-11-01,スーパー,3200');
+    await page.locator('[data-imp-load]').click();
+    await page.locator('[data-map="desc"]').selectOption('1');
+    expect(Object.keys(await kept())).toEqual(['日付\u001f店\u001f金額']);
+  });
+});
+
 test.describe('the desk: 取り込み, a big file', () => {
   test.use(DESK);
 

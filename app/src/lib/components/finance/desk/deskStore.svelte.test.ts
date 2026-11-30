@@ -109,6 +109,39 @@ describe('お金の管理 (desk): the load', () => {
   });
 });
 
+describe('お金の管理 (desk): a read since', () => {
+  beforeEach(reset);
+
+  it('nothing new: the rows kept as they are (the ledger not rebuilt), the cursor moved on', async () => {
+    let now = '2026-11-29T00:00:00.000Z', events: unknown[] = [row(e('a'))];
+    h.relay = (c) => (c.action === 'snapshot' ? { ok: true, now, rows: { events } } : undefined);
+    const s = await signedIn();
+    await s.load();
+    const before = s.slots;
+    ((now = '2026-11-29T01:00:00.000Z'), (events = []));
+    await s.refresh();
+    expect(s.slots).toBe(before);
+    await s.refresh();
+    expect(h.calls.at(-1)?.body.since).toBe('2026-11-29T01:00:00.000Z');
+    events = [row(e('b'))];
+    await s.refresh();
+    expect(s.slots).not.toBe(before);
+    expect(s.ledger.entries.map((x) => x.id).sort()).toEqual(['a', 'b']);
+  });
+
+  it('another epoch (the record rebuilt): everything read again, a row gone from it gone here', async () => {
+    let rev = 'r1', events: unknown[] = [row(e('a')), row(e('b'))];
+    h.relay = (c) => (c.action === 'snapshot' ? { ok: true, now: '2026-11-29T00:00:00.000Z', rev, rows: { events: c.body.since && rev === 'r2' ? [] : events } } : undefined);
+    const s = await signedIn();
+    await s.load();
+    ((rev = 'r2'), (events = [row(e('a'))]));
+    await s.refresh();
+    const reads = h.calls.filter((c) => c.action === 'snapshot');
+    expect(reads.at(-1)!.body).not.toHaveProperty('since');
+    expect(s.ledger.entries.map((x) => x.id)).toEqual(['a']);
+  });
+});
+
 describe('お金の管理 (desk): a batch sent', () => {
   beforeEach(reset);
 
@@ -163,6 +196,20 @@ describe('お金の管理 (desk): a batch sent', () => {
     expect([s.current('fin_e', 'a')?.cat, s.current('fin_e', 'b')?.cat]).toEqual(['Dining', 'Dining']);
     expect(s.unsent).toEqual([]);
     expect(s.undoStack).toEqual([]);
+  });
+
+  it('refused over a later unsent batch of the same slot: the record’s row (read whole), never the refused batch’s before', async () => {
+    let answer: Reply = { ok: false, error: 'offline' };
+    relay(() => [row(e('a'))], () => answer);
+    const s = await signedIn();
+    await s.load();
+    const first = s.send(edit(e('a'), e('a', { amt: 2 }), 'dk1'));
+    await first;
+    answer = { ok: false, error: 'bad_request' };
+    await s.send(edit(e('a', { amt: 2 }), e('a', { amt: 3 }), 'dk2'));
+    // the record's row and the first, still unsent, over it: never dk2's before (2) put back by hand
+    expect(s.current('fin_e', 'a')?.amt).toBe(2);
+    expect(s.unsent.map((b) => b.id)).toEqual(['dk1']);
   });
 
   it('the record busy (unavailable) is unsent, not refused', async () => {
@@ -226,19 +273,15 @@ describe('お金の管理 (desk): ⌘Z', () => {
 describe('お金の管理 (desk): 履歴 and 忘れる', () => {
   beforeEach(reset);
 
-  it('a row’s finlog: newest first, a small page, もっと見る past the reply’s next; a failed read is null (the drawer says so)', async () => {
+  it('a row’s finlog: the feed with its id and type, もっと見る past the reply’s next', async () => {
     const rows = [[2, '2026-11-02T00:00:00Z', 'B', 'fin_e', 'a', '{"id":"a","amt":1}', '{"id":"a","amt":2}']];
-    const older = [[1, '2026-11-01T00:00:00Z', 'A', 'fin_e', 'a', null, '{"id":"a","amt":1}']];
-    h.relay = (c) => (c.action === 'finlog' ? (c.body.after === 2 ? { ok: true, rows: older } : { ok: true, rows, next: 2 }) : c.action === 'snapshot' ? snap([]) : undefined);
+    h.relay = (c) => (c.action === 'finlog' ? { ok: true, rows, next: 2 } : c.action === 'snapshot' ? snap([]) : undefined);
     const s = await signedIn();
     await s.load();
-    expect(await s.history('fin_e', 'a')).toEqual({ rows, next: 2 });
-    expect(h.calls.at(-1)).toMatchObject({ action: 'finlog', body: { id: 'a', type: 'fin_e', desc: true, limit: 30 }, key: 'KA' });
-    expect(h.calls.at(-1)!.body).not.toHaveProperty('after');
-    expect(await s.history('fin_e', 'a', 2)).toEqual({ rows: older });
-    expect(h.calls.at(-1)!.body).toMatchObject({ after: 2, desc: true });
-    h.relay = () => ({ ok: false, error: 'offline' });
-    expect(await s.history('fin_e', 'a')).toBeNull();
+    expect(await s.feed({ id: 'a', type: 'fin_e' })).toEqual({ rows, next: 2 });
+    expect(h.calls.at(-1)).toMatchObject({ action: 'finlog', body: { id: 'a', type: 'fin_e', desc: true }, key: 'KA' });
+    await s.feed({ id: 'a', type: 'fin_e' }, 2);
+    expect(h.calls.at(-1)!.body).toMatchObject({ id: 'a', after: 2, desc: true });
   });
 
   it('変更履歴: every row newest first, a full page, the record’s filters; a refusal said as the record said it (budget)', async () => {

@@ -8,7 +8,7 @@
 // Then the reconciliation (the statement's debits = OK + スキップ + 重複, to the yen; 要確認 left unaccounted), the
 // balance before → after, and the commit: the OK rows only, as batches of at most BATCH_MAX (one undoable `events`
 // group each, batch ids `dki…`: 変更履歴's 取り込み n件). Pure.
-import { FIN_DESC, FIN_CAT, finEntryOf, finNet, type FinEntry, type FinRule } from '#lib/contract/finance.ts';
+import { FIN_DESC, FIN_CAT, finEntryOf, finNet, isFinYen, type FinEntry, type FinRule } from '#lib/contract/finance.ts';
 import { cleanLine } from '#lib/contract/text.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -56,16 +56,28 @@ export interface StageOptions {
 /** A fingerprint: the same day, yen and memo (folded: a re-typed memo's spaces or width don't hide it). */
 export const fingerprint = (d: string, amt: number | null, desc: string): string => `${d}|${amt ?? ''}|${loose(desc)}`;
 
+/** The record's live fingerprints, made once per record read (a staging runs on every edit and keystroke). */
+const PRINTS = new WeakMap<ReadonlyMap<string, FinEntry>, Set<string>>();
+function printsOf(all: ReadonlyMap<string, FinEntry>): Set<string> {
+  let p = PRINTS.get(all);
+  if (!p) {
+    p = new Set();
+    for (const e of all.values()) if (e.del === undefined) p.add(fingerprint(e.d, e.amt, e.desc));
+    PRINTS.set(all, p);
+  }
+  return p;
+}
+
 /** Every row staged against the record (`all`: every entry by id, deleted too). */
 export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMap<number, Edit>, all: ReadonlyMap<string, FinEntry>): Staged[] {
-  const prints = new Set<string>();
-  for (const e of all.values()) if (e.del === undefined) prints.add(fingerprint(e.d, e.amt, e.desc));
+  const prints = printsOf(all);
+  const folded = o.useRules ? o.rules.map((r) => loose(r.p)) : [];
   const seen = new Set<string>();
   return src.map((r, i): Staged => {
     const ed = edits.get(i) ?? {};
     let kind: Kind, payer: PersonId | null, ps: number, cat: string, rule: number | null = null, why = '';
     if (o.useRules && !r.credit) {
-      rule = matchRule(o.rules, r.text, r.amt);
+      rule = matchRule(o.rules, r.text, r.amt, folded);
       const out = ruleOutcome(o.rules[rule], r.payer ?? o.payer, o.share);
       ({ kind, payer, ps, cat } = out);
       if (r.cat) cat = r.cat;
@@ -109,7 +121,7 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
     if (!e.d) { if (!bad.some((b) => b.startsWith('日付'))) bad.push('日付がありません'); }
     else if (!isLocalDate(e.d)) bad.push('日付は YYYY-MM-DD で');
     if (e.amt === null) { if (!bad.some((b) => /金額|端数|円では/.test(b))) bad.push('金額がありません'); }
-    else if (e.amt < 1 || e.amt > 100_000_000) bad.push('金額は1円〜1億円で');
+    else if (!isFinYen(e.amt)) bad.push('金額は1円〜1億円で');
     if (!e.payer) bad.push('支払った人が未定です');
     if (!bad.length && !finEntryOf(e as unknown as Record<string, unknown>)) bad.push('記録に合わない値があります');
     if (bad.length) return { ...base, status: 'bad', why: bad.join(' / ') };

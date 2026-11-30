@@ -13,14 +13,14 @@
   import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import { localDateAt } from '#lib/contract/tokyo.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
-  import { monthAt } from '#lib/finance/dates.ts';
   import { parsePercent } from '#lib/finance/money.ts';
-  import { PEOPLE } from '#lib/config/rules.ts';
+  import { PEOPLE } from '#lib/config/people.ts';
   import { liveBadge } from '../../editor/liveBadge.ts';
-  import { DeskStore, newId } from './deskStore.svelte.ts';
+  import { DeskStore } from './deskStore.svelte.ts';
+  import { newEntryId, newId } from '../source.ts';
   import { debounced, monthsEnding } from './deskParts.ts';
   import { NO_FILTER, runningBalances, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
-  import { cellEdit, editBatch, planBulk, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
+  import { cellEdit, editBatch, planBulk, same, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
   import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
   import { balanceLine } from './labels.ts';
   import EntryTable, { type Col } from './EntryTable.svelte';
@@ -38,8 +38,11 @@
 
   const store = new DeskStore();
   const names = { A: PEOPLE.A.villager, B: PEOPLE.B.villager };
-  const today = localDateAt(Date.now());
-  const month = monthAt(Date.now());
+  // today (Tokyo) moved on when the day does (a desk left open past midnight): checked on the window's return and each
+  // minute
+  let today = $state(localDateAt(Date.now()));
+  const month = $derived(today.slice(0, 7));
+  const newDay = (): void => void (localDateAt(Date.now()) !== today && (today = localDateAt(Date.now())));
 
   // ---- the view, as the URL keeps it ----
   const first = viewFromParams(new URLSearchParams(location.search));
@@ -55,10 +58,12 @@
     url.set(p.toString());
   });
 
-  let importSeen = $state(false);
-  $effect(() => {
-    if (tab === 'imp') importSeen = true;
-  });
+  // (取り込み mounted once opened, then kept)
+  let importSeen = $state(untrack(() => tab) === 'imp');
+  function show(t: typeof tab): void {
+    tab = t;
+    if (t === 'imp') importSeen = true;
+  }
   const ledger = $derived(store.ledger);
   const entries = $derived(ledger.entries);
   const bal = $derived(runningBalances(entries));
@@ -95,7 +100,7 @@
   async function send(b: Batch | null): Promise<void> {
     if (!b) return;
     const r = await store.send(b);
-    if (r.ok) say(`${b.label}`);
+    if (r.ok) say(b.label);
     else say(r.error === 'offline' ? `未送信: ${b.label}（再送できます）` : `送れませんでした: ${b.label}（${r.error ?? ''}）`);
   }
   async function undo(): Promise<void> {
@@ -136,7 +141,7 @@
   let drawer = $state<HistoryTarget | null>(null);
   const entryHistory = (e: FinEntry) => (drawer = { type: 'fin_e', id: e.id, title: `${e.d} ${e.desc || '（メモなし）'}` });
   /** 変更履歴's months: this one and the 23 before. */
-  const logMonths = monthsEnding(month, 24).reverse();
+  const logMonths = $derived(monthsEnding(month, 24).reverse());
   let adding = $state<'x' | 's' | null>(null);
   const settle = $derived(balance.debtor ? { payer: balance.debtor, amt: balance.amt } : null);
   /** The dialog closed: its button has the focus back (the dialog's unmounted, so the browser's own return is lost);
@@ -150,18 +155,28 @@
     });
   }
   function saveNew(e: FinEntry): void {
-    const full: FinEntry = { ...e, id: newId('') };
+    const full: FinEntry = { ...e, id: newEntryId() };
     void send({ id: newId('dkn'), label: e.k === 's' ? '精算' : `追加: ${e.desc || '（メモなし）'}`, ops: [{ type: 'fin_e', before: null, after: full as unknown as Record<string, unknown> }] });
   }
-  function saveTemplate(t: FinTemplate, before: FinTemplate | null): void {
-    void send({ id: newId('dkt'), label: `定期の支出: ${t.desc}`, ops: [{ type: 'fin_t', before: (before as unknown as Record<string, unknown>) ?? null, after: t as unknown as Record<string, unknown> }] });
+  /** A recurring cost saved over the one the form opened (`before`); false, nothing sent, when it changed elsewhere
+   *  since (a phone's edit read in meanwhile: never written over). */
+  function saveTemplate(t: FinTemplate, before: FinTemplate | null): boolean {
+    const cur = before && store.current('fin_t', before.id);
+    if (before && !same(cur, before as unknown as Record<string, unknown>)) {
+      say('他で変更があったため、読み込み直しました');
+      return false;
+    }
+    void send({ id: newId('dkt'), label: `定期の支出: ${t.desc}`, ops: [{ type: 'fin_t', before: cur, after: t as unknown as Record<string, unknown> }] });
+    return true;
   }
+  /** A due month recorded (its instance id: a phone's tap of the same month is the same entry, `before` as the desk
+   *  has it, so ⌘Z never deletes a phone's). */
   function recordInstance(e: FinEntry): void {
-    void send({ id: newId('dkr'), label: `定期の支出を記録: ${e.desc} ${e.d.slice(0, 7)}`, ops: [{ type: 'fin_e', before: null, after: e as unknown as Record<string, unknown> }] });
+    void send({ id: newId('dkr'), label: `定期の支出を記録: ${e.desc} ${e.d.slice(0, 7)}`, ops: [{ type: 'fin_e', before: store.current('fin_e', e.id), after: e as unknown as Record<string, unknown> }] });
   }
   /** The config saved (設定's fields, or 取り込み's rules): what it doesn't name kept (設定 never drops the rules). */
   function saveConfig(c: Partial<FinConfig>, label = '設定'): void {
-    void send({ id: newId('dkc'), label, ops: [{ type: 'fin_c', before: { id: 'cfg', ...ledger.config }, after: { id: 'cfg', ...ledger.config, ...c } }] });
+    void send({ id: newId('dkc'), label, ops: [{ type: 'fin_c', before: store.current('fin_c', 'cfg'), after: { id: 'cfg', ...ledger.config, ...c } }] });
   }
 
   // ---- export ----
@@ -230,7 +245,8 @@
     void store.load();
     const stopAccent = followAccent();
     const on = () => (online = navigator.onLine);
-    const back = () => document.visibilityState === 'visible' && store.status === 'ready' && void store.refreshBack();
+    const back = () => document.visibilityState === 'visible' && (newDay(), store.status === 'ready') && void store.refreshBack();
+    const minute = setInterval(newDay, 60_000);
     const hide = () => document.visibilityState === 'hidden' && url.flush();
     addEventListener('online', on);
     addEventListener('offline', on);
@@ -243,6 +259,7 @@
       document.removeEventListener('visibilitychange', back);
       document.removeEventListener('visibilitychange', hide);
       removeEventListener('focus', back);
+      clearInterval(minute);
       stopAccent();
       url.flush();
     };
@@ -295,11 +312,11 @@
     <header class="top">
       <h1>お金の管理</h1>
       <nav class="tabs" aria-label="表示">
-        <button type="button" aria-pressed={tab === 'rec'} onclick={() => (tab = 'rec')} data-tab="rec">記録</button>
-        <button type="button" aria-pressed={tab === 'recur'} onclick={() => (tab = 'recur')} data-tab="recur">定期の支出</button>
-        <button type="button" aria-pressed={tab === 'imp'} onclick={() => (tab = 'imp')} data-tab="imp">取り込み</button>
-        <button type="button" aria-pressed={tab === 'cfg'} onclick={() => (tab = 'cfg')} data-tab="cfg">設定</button>
-        <button type="button" aria-pressed={tab === 'log'} onclick={() => (tab = 'log')} data-tab="log">変更履歴</button>
+        <button type="button" aria-pressed={tab === 'rec'} onclick={() => show('rec')} data-tab="rec">記録</button>
+        <button type="button" aria-pressed={tab === 'recur'} onclick={() => show('recur')} data-tab="recur">定期の支出</button>
+        <button type="button" aria-pressed={tab === 'imp'} onclick={() => show('imp')} data-tab="imp">取り込み</button>
+        <button type="button" aria-pressed={tab === 'cfg'} onclick={() => show('cfg')} data-tab="cfg">設定</button>
+        <button type="button" aria-pressed={tab === 'log'} onclick={() => show('log')} data-tab="log">変更履歴</button>
       </nav>
       <p class="balance" aria-live="polite" data-desk-balance={balance.net}><span class="soft">残高</span> <strong>{balanceLine(balance.net, names)}</strong></p>
       <div class="acts">
@@ -385,7 +402,7 @@
           {/if}
         </main>
       {:else if tab === 'recur'}
-        <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} onsave={saveTemplate} onrecord={recordInstance}
+        <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} {me} onsave={saveTemplate} onrecord={recordInstance}
           onhistory={(t) => (drawer = { type: 'fin_t', id: t.id, title: t.desc })} />
       {:else if tab === 'cfg'}
         <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => (drawer = { type: 'fin_c', id: 'cfg', title: '設定' })} />
@@ -398,11 +415,11 @@
       {#if importSeen}
         <div class="pane" style:display={tab === 'imp' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
-            <ImportPanel {ledger} {names} {me} {newId} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `取り込みルール（${rules.length}件）`)} />
+            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `取り込みルール（${rules.length}件）`)} />
           {/snippet}</Lazy>
         </div>
       {/if}
-      {#if drawer}<HistoryDrawer target={drawer} {names} load={(type, id, after) => store.history(type, id, after)} onclose={() => (drawer = null)} />{/if}
+      {#if drawer}<HistoryDrawer target={drawer} {names} read={(f, after) => store.feed(f, after)} onclose={() => (drawer = null)} />{/if}
     </div>
 
     <footer class="status">

@@ -3,11 +3,9 @@
   // a delete only once 「削除」 is typed. The verb sends the batch as one group (all or none).
   import Sheet from '../../ui/Sheet.svelte';
   import Phrases from '../../ui/Phrases.svelte';
-  import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX, type BulkPlan } from './batches.ts';
-  import { balanceLine, fieldLabel, fieldValue } from './labels.ts';
-  import { diffFields } from './deskParts.ts';
+  import PlanSummary from './PlanSummary.svelte';
 
   interface Props {
     plan: BulkPlan | null;
@@ -26,7 +24,6 @@
   });
   const ok = $derived(!!plan && plan.batch.ops.length > 0 && !plan.tooMany && (!plan.destructive || typed.trim() === WORD));
   const delta = $derived(plan ? plan.netAfter - plan.netBefore : 0);
-  const sample = $derived(plan ? plan.batch.ops.slice(0, 6) : []);
 
   function send(): void {
     if (!plan || !ok) return;
@@ -43,26 +40,7 @@
       <p class="big"><strong>{plan.batch.ops.length}件</strong> · {plan.batch.label.replace(/（.*$/, '')}</p>
       {#if plan.unchanged}<p class="soft"><Phrases text={`${plan.unchanged}件はそのまま（もう同じか、精算の分担）`} /></p>{/if}
       {#if plan.tooMany}<p class="err">一度に変えられるのは{BATCH_MAX}件までです。絞り込んでください。</p>{/if}
-      <div class="bal">
-        <span class="soft">残高</span>
-        <span>{balanceLine(plan.netBefore, names)}</span>
-        <span aria-hidden="true">→</span>
-        <strong>{balanceLine(plan.netAfter, names)}</strong>
-        {#if delta}<span class="soft">（{names.A}側 {delta > 0 ? '+' : '−'}{formatYen(Math.abs(delta))}）</span>{:else}<span class="soft">（変わらない）</span>{/if}
-      </div>
-      {#if sample.length}
-        <ul class="sample">
-          {#each sample as op (op.after.id)}
-            <li>
-              <span class="what">{op.before?.d} {op.before?.desc || '（メモなし）'}</span>
-              {#each diffFields(op.before, op.after) as [k, a, b] (k)}
-                <span class="chg">{fieldLabel(k)}: {fieldValue(k, a, names)} → {fieldValue(k, b, names)}</span>
-              {/each}
-            </li>
-          {/each}
-          {#if plan.batch.ops.length > sample.length}<li class="soft">ほか{plan.batch.ops.length - sample.length}件</li>{/if}
-        </ul>
-      {/if}
+      <PlanSummary batch={plan.batch} netBefore={plan.netBefore} netAfter={plan.netAfter} {names} />
       {#if plan.destructive && !plan.tooMany}
         <label class="word">
           <span>確認のため「{WORD}」と入力してください（⌘Zで取り消せます）</span>
@@ -80,11 +58,6 @@
   .big { font: 700 var(--fs-talk)/1.4 var(--font-ui); }
   .soft { color: var(--ink-2); }
   .err { color: var(--danger); font-weight: 700; }
-  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
-  .sample { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; max-height: 220px; overflow: auto; }
-  .sample li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-  .what { font-weight: 700; }
-  .chg { color: var(--ink-2); }
   .word { display: grid; gap: 6px; font-weight: 700; }
   .word input { font-size: var(--fs-input); }
 </style>

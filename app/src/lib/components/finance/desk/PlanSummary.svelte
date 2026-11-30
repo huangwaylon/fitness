@@ -1,0 +1,51 @@
+<script lang="ts">
+  // A previewed batch's balance before → after and its first rows' change (BulkPreview, GridPreview).
+  import { formatYen } from '#lib/finance/money.ts';
+  import type { PersonId } from '#lib/types.ts';
+  import type { Batch } from './batches.ts';
+  import { balanceLine, fieldLabel, fieldValue } from './labels.ts';
+  import { diffFields } from '../history.ts';
+
+  interface Props {
+    batch: Batch;
+    netBefore: number;
+    netAfter: number;
+    names: Record<PersonId, string>;
+  }
+  let { batch, netBefore, netAfter, names }: Props = $props();
+
+  /** The rows shown (the rest counted). */
+  const SAMPLE = 6;
+  const delta = $derived(netAfter - netBefore);
+  const sample = $derived(batch.ops.slice(0, SAMPLE));
+</script>
+
+<div class="bal">
+  <span class="soft">残高</span>
+  <span>{balanceLine(netBefore, names)}</span>
+  <span aria-hidden="true">→</span>
+  <strong>{balanceLine(netAfter, names)}</strong>
+  {#if delta}<span class="soft">（{names.A}側 {delta > 0 ? '+' : '−'}{formatYen(Math.abs(delta))}）</span>{:else}<span class="soft">（変わらない）</span>{/if}
+</div>
+{#if sample.length}
+  <ul class="sample">
+    {#each sample as op (op.after.id)}
+      <li>
+        <span class="what">{op.before?.d} {op.before?.desc || '（メモなし）'}</span>
+        {#each diffFields(op.before, op.after) as [k, a, b] (k)}
+          <span class="chg">{fieldLabel(k)}: {fieldValue(k, a, names)} → {fieldValue(k, b, names)}</span>
+        {/each}
+      </li>
+    {/each}
+    {#if batch.ops.length > sample.length}<li class="soft">ほか{batch.ops.length - sample.length}件</li>{/if}
+  </ul>
+{/if}
+
+<style>
+  .soft { color: var(--ink-2); }
+  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
+  .sample { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; max-height: 220px; overflow: auto; }
+  .sample li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .what { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chg { color: var(--ink-2); }
+</style>

@@ -1,62 +1,60 @@
 <script lang="ts">
   // A row's 履歴 (DeskApp.svelte): the record's fin_log for one entry, recurring cost or the config, newest first: who,
-  // when (Tokyo), 追加 or a ⌘Z's 取り消し, and each field before → after in the desk's words
-  // (../history.ts; a no-op row never shown), a page at a time (もっと見る for older). A drawer at the right; Esc or ✕
-  // closes it.
-  import type { FinType } from '#lib/contract/finSlot.ts';
+  // when (Tokyo), 追加 or a ⌘Z's 取り消し, and each field before → after in the desk's words (../history.ts readFeed: a
+  // no-op row never shown), FEED_PAGE batches at a time (もっと見る for older). A drawer at the right; ✕ or Esc (DeskApp's
+  // keys) closes it.
+  import { untrack } from 'svelte';
   import type { PersonId } from '#lib/types.ts';
-  import { changeOf, fieldDiffs, groupsOf, whenText, whoName, type Change, type HistoryTarget, type LogRow } from '../history.ts';
+  import { FEED_PAGE, FEED_START, feedGroups, fieldDiffs, readFeed, whenText, whoName, type Feed, type HistoryTarget, type LogFilter, type LogPage } from '../history.ts';
   import NavButton from '../../ui/NavButton.svelte';
 
   interface Props {
     target: HistoryTarget;
     names: Record<PersonId, string>;
-    /** A page of the slot's history (`after`: past a reply's `next`); null when the read failed. */
-    load: (type: FinType, id: string, after?: number) => Promise<{ rows: LogRow[]; next?: number } | null>;
+    /** A page of the history (deskStore feed), filtered to the slot. */
+    read: (f: LogFilter, after?: number) => Promise<LogPage | { error: string }>;
     onclose: () => void;
   }
-  let { target, names, load, onclose }: Props = $props();
+  let { target, names, read, onclose }: Props = $props();
 
-  let rows = $state.raw<LogRow[] | null>(null);
-  let failed = $state(false);
-  /** The cursor past the rows shown (none: all shown). */
-  let next = $state<number | undefined>(undefined);
+  let feed = $state.raw<Feed | null>(null);
+  let want = $state(FEED_PAGE);
   let more = $state<'idle' | 'busy' | 'failed'>('idle');
+  let failed = $state(false);
   const key = $derived(`${target.type}|${target.id}`);
+  /** The feed read on till `want` batches show (a stale reply, of a slot no longer shown, dropped). */
+  async function fill(from: Feed, k: string): Promise<void> {
+    const { id, type } = target;
+    const r = await readFeed(from, (after) => read({ id, type }, after), want);
+    if (k !== key) return;
+    const { error, ...rest } = r;
+    if (error && from === FEED_START) return void (failed = true);
+    feed = rest;
+    more = error ? 'failed' : 'idle';
+  }
   $effect(() => {
-    const k = key, { type, id } = target;
-    rows = null;
+    const k = key;
+    feed = null;
     failed = false;
-    next = undefined;
     more = 'idle';
-    void load(type, id).then((r) => {
-      if (k !== key) return;
-      if (r) ((rows = r.rows), (next = r.next));
-      else failed = true;
+    untrack(() => {
+      want = FEED_PAGE;
+      void fill(FEED_START, k);
     });
   });
-  /** もっと見る: the next page appended. */
-  async function loadMore(): Promise<void> {
-    const k = key, after = next;
-    if (after === undefined || more === 'busy') return;
+  /** もっと見る: the next batches shown (read when not yet). */
+  function loadMore(): void {
+    if (!feed || more === 'busy') return;
+    want += FEED_PAGE;
+    if (feed.done) return;
     more = 'busy';
-    const r = await load(target.type, target.id, after);
-    if (k !== key) return;
-    if (!r) return void (more = 'failed');
-    rows = [...(rows ?? []), ...r.rows];
-    next = r.next;
-    more = 'idle';
+    void fill(feed, key);
   }
   // (a ⌘Z's rows read 取り消し: their batch's kind)
-  const changes = $derived.by(() => {
-    const cs = (rows ?? []).map(changeOf).filter((c): c is Change => !!c);
-    const undo = new Set(groupsOf(cs).filter((g) => g.kind === 'undo').flatMap((g) => g.rows.map((c) => c.seq)));
-    return cs.map((c) => ({ c, undo: undo.has(c.seq) }));
-  });
-  
+  const groups = $derived(feed ? feedGroups(feed) : []);
+  const changes = $derived(groups.slice(0, want).flatMap((g) => g.rows.map((c) => ({ c, undo: g.kind === 'undo' }))));
+  const hasMore = $derived(!!feed && (!feed.done || groups.length > want));
 </script>
-
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), onclose())} />
 
 <aside class="drawer" aria-label="履歴" data-desk-drawer={target.id} data-desk-drawer-type={target.type}>
   <header>
@@ -65,9 +63,9 @@
   </header>
   {#if failed}
     <p class="soft">履歴を読み込めませんでした</p>
-  {:else if !rows}
+  {:else if !feed}
     <p class="soft">…</p>
-  {:else if !changes.length && next === undefined}
+  {:else if !changes.length && !hasMore}
     <p class="soft">まだ履歴がありません</p>
   {:else}
     <ol class="log">
@@ -85,7 +83,7 @@
         </li>
       {/each}
     </ol>
-    {#if next !== undefined}
+    {#if hasMore}
       <p>
         <button type="button" disabled={more === 'busy'} onclick={() => void loadMore()} data-log-more>もっと見る</button>
         {#if more === 'failed'}<span class="soft">読み込めませんでした</span>{/if}

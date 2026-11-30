@@ -6,7 +6,7 @@
 import { expect, test } from './fixtures.ts';
 import { newRecord } from './record.ts';
 import { KEY_OF } from './relay.ts';
-import { cell, DESK, openDesk, SEEDED, seeded, shot, table } from './moneyDesk.ts';
+import { backLater, balance, cell, DESK, openDesk, SEEDED, seeded, shot, table, toast } from './moneyDesk.ts';
 
 test.use(DESK);
 
@@ -23,15 +23,19 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await expect(rent.locator('[data-cell="2026-11"] button')).toHaveCount(0);
   await shot(page, 'desk-recur');
 
-  // a new one: うめ pays, the amount varies, ウェイ's part 30 %, April and October, the 31st, from April
+  // a new one (the phone's defaults: the one at the desk pays, the first category): うめ pays, the amount varies,
+  // うめ's part 70 % (the payer's, as the phone's form and 追加), April and October, the 31st, from April
   await page.locator('[data-recur-new]').click();
   await expect(page.locator('[data-recur-form="new"]')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '支払った人' })).toHaveValue('A');
+  await expect(page.getByRole('combobox', { name: 'カテゴリー' })).toHaveValue('Groceries');
   const save = page.locator('[data-r-save]');
   await expect(save).toBeDisabled(); // (no name)
   await page.locator('[data-r-desc]').fill('保険');
   await page.getByRole('combobox', { name: 'カテゴリー' }).selectOption('Other');
   await page.getByRole('combobox', { name: '支払った人' }).selectOption('B');
-  await page.locator('[data-r-share]').fill('３０'); // (a Japanese keyboard's full-width digits, here and below)
+  await expect(page.locator('[data-r-share]')).toHaveAccessibleName(/うめの分 %/);
+  await page.locator('[data-r-share]').fill('７０'); // (a Japanese keyboard's full-width digits, here and below)
   for (const m of ['4月', '10月']) await page.getByRole('button', { name: m, exact: true }).click();
   await page.locator('[data-r-day]').fill('32');
   await expect(save).toBeDisabled();
@@ -62,6 +66,42 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await save.click();
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t' && s.data.id === 'rent').map((s) => [s.data.to, s.data.amt, s.ok])).toEqual([['2026-11', 90000, true]]);
   await expect(page.locator('[data-recur-item="rent"]')).toContainText('2026-11まで');
+});
+
+test('定期: a cost changed on a phone since the form opened is never written over: the save refused, the form shows it as it is now', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  await page.locator('[data-tab="recur"]').click();
+  await page.locator('[data-recur-item="rent"]').click();
+  await expect(page.locator('[data-r-amt]')).toHaveValue('90000');
+  rec.event('B', 'fin_t', { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 95000, ps: null, months: [], day: 27, from: '2026-09', to: null });
+  await backLater(page);
+  await expect(page.locator('[data-recur-item="rent"]')).toContainText('¥95,000');
+  await page.locator('[data-r-day]').fill('25');
+  await page.locator('[data-r-save]').click();
+  await expect(toast(page)).toContainText('他で変更があったため');
+  await expect(page.locator('[data-r-amt]')).toHaveValue('95000');
+  await expect(page.locator('[data-r-day]')).toHaveValue('27');
+  expect(rec.sent.filter((s) => s.type === 'fin_t')).toEqual([]);
+  // saved again over what it is now: taken
+  await page.locator('[data-r-day]').fill('25');
+  await page.locator('[data-r-save]').click();
+  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t').map((s) => [s.data.amt, s.data.day, s.ok])).toEqual([[95000, 25, true]]);
+});
+
+test('設定: unsaved edits survive a read of the record (the window back, another device\'s change read in)', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  await page.locator('[data-tab="cfg"]').click();
+  await page.locator('[data-cfg-cat]').fill('ペット');
+  await page.locator('[data-cfg-cat]').press('Enter');
+  await page.locator('[data-cfg-a]').fill('70');
+  const before = await balance(page);
+  rec.event('B', 'fin_e', { ...seeded(0), amt: 1234 });
+  await backLater(page);
+  // (the read in: the balance moved by the other device's change)
+  await expect.poll(() => balance(page)).not.toBe(before);
+  await expect(page.locator('[data-desk-config] .cats li > span').last()).toHaveText('ペット');
+  await expect(page.locator('[data-cfg-a]')).toHaveValue('70');
+  await expect(page.locator('[data-cfg-save]')).toBeEnabled();
 });
 
 test('設定: categories, default shares and note presets saved as one; forward only: past rows kept, a new entry takes the new default', async ({ page, context }) => {

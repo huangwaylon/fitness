@@ -14,14 +14,12 @@ import type { Cell } from './desk/exportRows.ts';
 type Data = Record<string, unknown>;
 type Names = Record<PersonId, string>;
 
-/** A `finlog` row (contract/finance.ts FinLogRow: before / after JSON, g the batch's id or null). */
-export type LogRow = FinLogRow;
-/** The feed's own filters (the record's: an entry's history is `id`'s). */
-export type LogFilter = Pick<FinLogQuery, 'who' | 'type'>;
+/** The feed's filters (the record's): `id` and `type` a slot's 履歴, `who` / `type` 変更履歴's. */
+export type LogFilter = Pick<FinLogQuery, 'id' | 'who' | 'type'>;
 /** What a 履歴 is of: a slot and its title (the desk's drawer, the phone's entry 履歴). */
 export interface HistoryTarget { type: FinType; id: string; title: string }
 /** finlog's reply. */
-export interface LogPage { rows: LogRow[]; next?: number }
+export interface LogPage { rows: FinLogRow[]; next?: number }
 /** A read of finlog: a page, or the record's refusal (`budget`: the account's reads are tight; `offline`, …). */
 export type LogRead = (after?: number) => Promise<LogPage | { error: string }>;
 
@@ -74,19 +72,27 @@ const netOf = (d: Data | null): number => {
   const e = d && finEntryOf(d, { imp: true });
   return e ? finNet([e]) : 0;
 };
-const SKIP = new Set(['id', 'imp', 'del']);
+const SKIP = ['id', 'imp', 'del'];
 /** The fields in reading order: the amount, what, who, the share, the day, then the rest as they come. */
 const ORDER = ['amt', 'desc', 'cat', 'payer', 'ps', 'd', 'k'];
 const rank = (k: string): number => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length);
 
+/** The fields that changed, each [field, before, after] (null: absent), but those `skip` names (the bulk and grid
+ *  previews: only `id`, so `del` and `imp` show). */
+export function diffFields(before: Data | null, after: Data, skip: readonly string[] = ['id']): [string, unknown, unknown][] {
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])];
+  return keys
+    .filter((k) => !skip.includes(k) && JSON.stringify(before?.[k] ?? null) !== JSON.stringify(after[k] ?? null))
+    .map((k) => [k, before?.[k] ?? null, after[k] ?? null]);
+}
+
 /** A finlog row as a change; null for a no-op (nothing but a delete's time or the import's mark moved) or a row not
  *  readable. */
-export function changeOf(r: LogRow): Change | null {
+export function changeOf(r: FinLogRow): Change | null {
   const [seq, at, who, type, id, b, a, g] = r;
   const before = parse(b), after = parse(a);
   if (!after || !isFinType(type) || (b !== null && !before)) return null;
-  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])].filter((k) => !SKIP.has(k));
-  const fields = keys.sort((x, y) => rank(x) - rank(y)).filter((k) => JSON.stringify(before?.[k] ?? null) !== JSON.stringify(after[k] ?? null)).map((k): [string, unknown, unknown] => [k, before?.[k] ?? null, after[k] ?? null]);
+  const fields = diffFields(before, after, SKIP).sort(([x], [y]) => rank(x) - rank(y));
   const kind: ChangeKind = !before ? 'add' : deleted(before) === deleted(after) ? 'edit' : deleted(after) ? 'del' : 'restore';
   if (kind === 'edit' && !fields.length) return null;
   // (a delete or restore states itself: 状態 有効 → 削除)
@@ -170,7 +176,7 @@ export const netText = (net: number, names: Names): string => (net ? `残高 ${f
 // ---------------------------------------------------------------- the feed
 
 /** The rows read so far (newest first), the cursor past them, whether all are. */
-export interface Feed { rows: LogRow[]; next?: number; done: boolean }
+export interface Feed { rows: FinLogRow[]; next?: number; done: boolean }
 export const FEED_START: Feed = { rows: [], done: false };
 
 /** What a feed shows: a change kept by the filter, inside a window of time (a month: `since` its start, where the read
@@ -217,7 +223,7 @@ export function historyTable(groups: readonly Group[], names: Names): Cell[][] {
   for (const grp of groups) {
     const head = grp.kind === 'single' ? '' : groupLine(grp, names);
     for (const c of grp.rows) {
-      const what = c.kind === 'add' ? '追加' : c.kind === 'del' ? '削除' : c.kind === 'restore' ? '元に戻す' : '';
+      const what = KIND_WORD[c.kind];
       const diffs = fieldDiffs(c, names).filter((f) => f.k !== 'del').map((f) => `${f.label}: ${f.was === null ? '' : `${f.was} → `}${f.now}`);
       rows.push([whenText(c.at, true), whoName(c.who, names), head, TYPE_WORD[c.type], c.id, subjectOf(c), [what, ...diffs].filter(Boolean).join(' / '), c.net, c.g ?? '']);
     }

@@ -3,8 +3,9 @@ import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import { LIVE, type KV } from '#lib/sync/storage.ts';
 import { csvCell, exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
 import { colName, crc32, toXlsx } from './xlsx.ts';
-import { debounced, deskKey, diffFields, forgetDevice, keepForSession, keepPaired, monthsEnding, pairPlace, recurGrid, replaceAsk, sessionOnly } from './deskParts.ts';
-import { balanceLine, fieldValue } from './labels.ts';
+import { debounced, deskKey, forgetDevice, keepForSession, keepPaired, monthsEnding, pairPlace, recurGrid, replaceAsk, sessionOnly } from './deskParts.ts';
+import { abText, balanceLine, fieldValue, psFromA } from './labels.ts';
+import { diffFields } from '../history.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
 
@@ -169,6 +170,12 @@ describe('履歴 and words', () => {
   it('lists the fields that changed, before → after', () => {
     expect(diffFields({ id: 'a', amt: 1, cat: 'x' }, { id: 'a', amt: 2, cat: 'x', del: 9 })).toEqual([['amt', 1, 2], ['del', null, 9]]);
     expect(diffFields(null, { id: 'a', amt: 2 })).toEqual([['amt', null, 2]]);
+  });
+  it('A\'s share in the table\'s words, and back to the payer\'s', () => {
+    expect(abText({ payer: 'A', ps: 6000 })).toBe('60 : 40');
+    expect(abText({ payer: 'B', ps: 6000 })).toBe('40 : 60');
+    expect(psFromA('A', 3000)).toBe(3000);
+    expect(psFromA('B', 3000)).toBe(7000);
   });
   it('the balance as a sentence; a field’s value', () => {
     expect(balanceLine(1200, names)).toBe('うめがウェイに ¥1,200');

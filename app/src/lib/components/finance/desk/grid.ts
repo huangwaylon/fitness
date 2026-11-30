@@ -3,7 +3,9 @@
 // (the money readers: full-width digits, ¥ and commas), and the TSV / CSV a spreadsheet copies (quotes, line breaks in
 // a cell, CRLF). What the copy writes reads back the same: amounts plain integers, dates YYYY-MM-DD, A's share as %.
 // Pure.
-import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
+import type { FinEntry } from '#lib/contract/finance.ts';
+import { shareFor } from '#lib/finance/split.ts';
+import { defuse, undefuse } from './exportRows.ts';
 import { parseYen, percentBp } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
 import type { CellCol } from './batches.ts';
@@ -61,9 +63,6 @@ export function moveBy(key: string, meta: boolean, p: Pos, rows: number, cols: n
 
 // ---- a cell as text, and back ----
 
-/** A's share of an entry, basis points. */
-const aShare = (e: Pick<FinEntry, 'payer' | 'ps'>): number => (e.payer === 'A' ? e.ps : FIN_BP - e.ps);
-
 /** A cell as the copy writes it (and the paste reads back): the date YYYY-MM-DD, the payer's name, A's share as `60%`
  *  (exact: `33.33%`; a settlement's none), the amount a plain integer, the kind 支出 / 精算, 削除 or nothing, the balance signed. */
 export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, string>, bal?: number): string {
@@ -72,16 +71,13 @@ export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, stri
     case 'desc': return e.desc;
     case 'cat': return e.cat;
     case 'payer': return names[e.payer];
-    case 'ps': return e.k === 's' ? '' : `${aShare(e) / 100}%`;
+    case 'ps': return e.k === 's' ? '' : `${shareFor(e, 'A') / 100}%`;
     case 'amt': return String(e.amt);
     case 'k': return e.k === 's' ? '精算' : '支出';
     case 'del': return e.del !== undefined ? '削除' : '';
     case 'bal': return bal === undefined ? '' : String(bal);
   }
 }
-
-/** A text a spreadsheet kept from running as a formula (exportRows defuse's leading `'`) read as it was. */
-const undefuse = (s: string): string => (/^'[=+\-@＝＋－＠]/.test(s) ? s.slice(1) : s);
 
 /** A date as a spreadsheet may print it (2026-11-03, 2026/11/3, 2026.11.03, 2026年11月3日, full-width) as YYYY-MM-DD,
  *  or null. (The calendar's own check is cellEdit's.) */
@@ -183,7 +179,7 @@ export function parseBlock(text: string): string[][] {
 /** One TSV cell as Google Sheets writes it: quoted (quotes doubled) when it holds a tab, a line break or a quote. A text
  *  a spreadsheet would run as a formula gets exportRows' leading `'` (read back off: readCell). */
 export function tsvCell(s: string): string {
-  const v = /^[=+\-@＝＋－＠]/.test(s) && !/^[+-]?\d+$/.test(s) ? `'${s}` : s;
+  const v = defuse(s, true);
   return /[\t\r\n"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 

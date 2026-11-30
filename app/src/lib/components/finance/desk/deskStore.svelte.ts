@@ -6,10 +6,11 @@
 import type { FinType } from '#lib/contract/finance.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, type ApiError } from '#lib/sync/transport.ts';
+import { newId } from '../source.ts';
 import { localKV, sessionKV, LIVE } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
 import { swallowed } from '#lib/quiet.ts';
-import { LOG_LIMIT, logError, type LogFilter, type LogPage, type LogRow } from '../history.ts';
+import { LOG_LIMIT, logError, type LogFilter, type LogPage } from '../history.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
 import { deskKey, forgetDevice, keepForSession, keepPaired, pairPlace, replaceAsk, sessionOnly } from './deskParts.ts';
 import { redeemCode } from '../pair.ts';
@@ -20,14 +21,9 @@ type Data = Record<string, unknown>;
 const PAGE = 2000;
 /** The undo stack's depth. */
 const UNDO_MAX = 50;
-/** A 履歴 page's rows (the record reads one more): a row's history is mostly a few changes; もっと見る pages on. */
-const LOG_PAGE = 30;
 /** A read on the window's return at most this often (ms): focus and visibilitychange both fire, and a desk
  *  switched to and from often read everything since each time. */
 const BACK_GAP_MS = 30_000;
-
-export const newId = (prefix: string): string =>
-  `${prefix}${globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 20) ?? Date.now().toString(36) + String(performance.now()).replace('.', '')}`;
 
 export class DeskStore {
   status = $state<'loading' | 'ready' | 'nokey' | 'guest' | 'error'>('loading');
@@ -36,6 +32,10 @@ export class DeskStore {
   /** The slots' latest data (`type|id` → row), the record's and this desk's sent over it. */
   #slots = $state.raw(new Map<string, FinRow>());
   ledger: Ledger = $derived(ledgerOf(this.#slots.values()));
+  /** The slots as they are: replaced (the ledger rebuilt) only when a read or a send changed them. */
+  get slots(): ReadonlyMap<string, FinRow> {
+    return this.#slots;
+  }
   /** Batches sent and not yet taken (offline, the record away). */
   unsent = $state.raw<Batch[]>([]);
   /** The last send found the record out of reach (offline, unavailable): the badge says オフライン, never ライブ, till a
@@ -44,6 +44,8 @@ export class DeskStore {
   undoStack = $state.raw<Batch[]>([]);
   sessionOnly = $state(sessionOnly(localKV(), sessionKV()));
   #since = '';
+  /** The record's epoch the rows are of (a new one: it was rebuilt, everything read again). */
+  #rev: unknown = null;
   #reading: Promise<void> | null = null;
   /** When the last read ended well (ms). */
   #readAt = 0;
@@ -83,18 +85,17 @@ export class DeskStore {
     const key = this.key();
     if (!key || this.me === 'G' || !this.me) return;
     const since = full ? '' : this.#since;
-    const slots = full ? new Map<string, FinRow>() : new Map(this.#slots);
+    const got: { type: FinType; d: Data }[] = [];
     let after: string | undefined;
-    let now = '';
+    let head: { now: string; rev?: unknown } | null = null;
     for (;;) {
-      const r = await post<{ now: string; rows: { events: [string, string, string, string, string][] }; next?: string }>(
+      const r = await post<{ now: string; rev?: unknown; rows: { events: [string, string, string, string, string][] }; next?: string }>(
         'snapshot', { kinds: 'fin', page: PAGE, ...(since ? { since } : {}), ...(after ? { after } : {}) }, { key });
       if (!r.ok) return this.#fail(r.error);
-      now ||= r.now;
+      head ??= r;
       for (const [, , , type, data] of r.rows.events) {
         try {
-          const d = JSON.parse(data) as Data;
-          slots.set(`${type}|${String(d.id)}`, { type, d });
+          got.push({ type: type as FinType, d: JSON.parse(data) as Data });
         } catch {
           swallowed('fin.row.json'); // (a row not JSON: the ledger counts none)
         }
@@ -103,14 +104,21 @@ export class DeskStore {
       if (!r.next) break;
       after = r.next;
     }
-    this.#since = now;
+    // another epoch than the rows' (the record rebuilt): everything again
+    if (!full && head.rev !== this.#rev) return this.#read(true);
+    this.#rev = head.rev;
+    this.#since = head.now;
     this.#readAt = Date.now();
-    // what this desk sent and the record hasn't taken stays over the record's
-    for (const b of this.unsent) for (const op of b.ops) slots.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after });
-    this.#slots = slots;
     this.status = 'ready';
     this.error = null;
     this.away = false;
+    // nothing new (most reads on the window's return): the rows kept as they are, nothing rebuilt
+    if (!full && !got.length) return;
+    const slots = full ? new Map<string, FinRow>() : new Map(this.#slots);
+    for (const { type, d } of got) slots.set(`${type}|${String(d.id)}`, { type, d });
+    // what this desk sent and the record hasn't taken stays over the record's
+    for (const b of this.unsent) for (const op of b.ops) slots.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after });
+    this.#slots = slots;
   }
 
   #fail(e: ApiError): void {
@@ -123,14 +131,9 @@ export class DeskStore {
   /** A slot's data now (null: empty). */
   current = (type: FinType, id: string): Data | null => this.#slots.get(`${type}|${id}`)?.d ?? null;
 
-  #apply(b: Batch, back = false): void {
+  #apply(b: Batch): void {
     const s = new Map(this.#slots);
-    for (const op of b.ops) {
-      const k = `${op.type}|${String(op.after.id)}`;
-      const d = back ? op.before : op.after;
-      if (d) s.set(k, { type: op.type, d });
-      else s.delete(k);
-    }
+    for (const op of b.ops) s.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after });
     this.#slots = s;
   }
 
@@ -145,9 +148,10 @@ export class DeskStore {
       this.unsent = this.unsent.filter((x) => x !== b);
       if (undoable) this.undoStack = [...this.undoStack.slice(1 - UNDO_MAX), b];
     } else if (r.refused) {
-      // the record said no (all or none: nothing of it kept): the desk shows the record's again
+      // the record said no (all or none: nothing of it kept): the desk shows the record's again (read whole: putting
+      // `before` back would undo a later unsent batch's change of the same slot)
       this.unsent = this.unsent.filter((x) => x !== b);
-      this.#apply(b, true);
+      await this.refresh(true);
     } else if (undoable) this.undoStack = [...this.undoStack.slice(1 - UNDO_MAX), b];
     return r;
   }
@@ -188,16 +192,7 @@ export class DeskStore {
     return { label: last.label, skipped, ok: r.ok };
   }
 
-  /** A page of a row's history, newest first: the first (no `after`), or the one past a reply's `next` (もっと見る).
-   *  Null: the read failed. */
-  async history(type: FinType, id: string, after?: number): Promise<{ rows: LogRow[]; next?: number } | null> {
-    const key = this.key();
-    if (!key) return null;
-    const r = await post<{ rows: LogRow[]; next?: number }>('finlog', { id, type, desc: true, limit: LOG_PAGE, ...(after !== undefined ? { after } : {}) }, { key });
-    return r.ok ? { rows: r.rows, ...(r.next !== undefined ? { next: r.next } : {}) } : null;
-  }
-
-  /** A page of the whole history (変更履歴), newest first, past `after`; `who` / `type` the record's filters. The
+  /** A page of the history (変更履歴, a row's 履歴), newest first, past `after`; `id` / `who` / `type` the record's filters. The
    *  record's refusal comes back as it said it (`budget`: the account's reads are tight). */
   async feed(f: LogFilter, after?: number): Promise<LogPage | { error: string }> {
     const key = this.key();

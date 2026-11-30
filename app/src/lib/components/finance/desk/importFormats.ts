@@ -12,6 +12,8 @@ import { isFinId } from '#lib/contract/finSlot.ts';
 import { parseShare } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
 import { readDate, readYen } from './importParse.ts';
+import { undefuse } from './exportRows.ts';
+import { psFromA } from './labels.ts';
 
 export type ImportFormat = 'export' | 'bank' | 'generic';
 export const FORMAT_NAME: Record<ImportFormat, string> = { export: 'お金の書き出し', bank: '銀行の明細（TSV）', generic: 'その他（列を選ぶ）' };
@@ -85,8 +87,9 @@ export function guessMapping(rows: readonly string[][]): { map: Mapping; header:
   return { map: { ...NO_MAP, d: 0, desc: 1, amt: 2 }, header: false };
 }
 
-/** A header's key for remembering its mapping on this device (its names only, never a row of money). */
-export const mapKey = (rows: readonly string[][]): string => head(rows[0] ?? []).join('\u001f').slice(0, 500);
+/** A header's key for remembering its mapping on this device: its names only, so none for a table whose first row
+ *  isn't a header (that row is money). */
+export const mapKey = (rows: readonly string[][], header: boolean): string | null => (header ? head(rows[0] ?? []).join('\u001f').slice(0, 500) : null);
 
 /** Who a cell names: A / B, or a person's name. */
 function payerOf(cell: string, names: Record<PersonId, string>): PersonId | null {
@@ -197,8 +200,7 @@ function bankRow(cells: readonly string[], n: number, ids: ReturnType<typeof idM
 function exportShare(cell: string, payer: PersonId | null): number | null {
   const s = cell.normalize('NFKC').trim();
   if (!/^\d+(\.\d+)?$/.test(s) || Number(s) > 100 || !payer) return null;
-  const a = Math.round(Number(s) * 100);
-  return payer === 'A' ? a : FIN_BP - a;
+  return psFromA(payer, Math.round(Number(s) * 100));
 }
 
 export interface SrcOptions {
@@ -230,7 +232,8 @@ export function srcRows(format: ImportFormat, rows: readonly string[][], o: SrcO
   }
   const h = format === 'generic' ? (o.header ? head(rows[0] ?? []) : []) : isExportHead(rows[0] ?? []) ? head(rows[0]) : [];
   const col = (name: string, fallback: number) => (h.length ? h.indexOf(name) : fallback);
-  const at = (cells: readonly string[], i: number) => (i >= 0 ? (cells[i] ?? '').trim() : '');
+  // (a cell the export kept from running as a formula, `'=…`, read as it was)
+  const at = (cells: readonly string[], i: number) => (i >= 0 ? undefuse((cells[i] ?? '').trim()) : '');
   const body = rows.slice(h.length ? 1 : 0);
   const offset = h.length ? 2 : 1;
   const C = format === 'export'

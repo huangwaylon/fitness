@@ -96,13 +96,15 @@ export function readDate(cell: string): string | null {
 /** A cell's amount: whole yen and whether it's negative (money in), null for a blank cell, or what's wrong. */
 export type Yen = { yen: number; neg: boolean } | { error: string } | null;
 
-/** An amount as a statement prints it, as whole yen: full-width digits, `¥` `￥` `円`, commas grouping by three,
- *  spaces; negative as `-`, `−`, `△`, `▲` or `(…)`. Decimals of zeros only ("1480.000000"); any real fraction is
- *  refused (a yen has no sub-unit: another currency, or the wrong column). */
+/** An amount as a statement prints it, as whole yen: full-width digits, `¥` `￥` `円` `JPY`, commas grouping by
+ *  three, spaces; negative as `-`, `−`, `△`, `▲` or `(…)`. Decimals of zeros only ("1480.000000"); any real fraction
+ *  is refused (a yen has no sub-unit: another currency, or the wrong column), and so is another currency's sign or
+ *  code ($ € £ USD). */
 export function readYen(cell: string): Yen {
   const raw = cell.trim();
-  let s = raw.normalize('NFKC').replace(/\s|\p{Sc}|円/gu, '');
+  let s = raw.normalize('NFKC').replace(/\s|[¥円]|JPY/gu, '');
   if (!s) return null;
+  if (/\p{Sc}|[A-Z]{3}/u.test(s)) return { error: `円以外の通貨（${raw}）` };
   let neg = false;
   if (/^\(.*\)$/.test(s)) (neg = true), (s = s.slice(1, -1));
   if (/^[-−‐‒-―ー△▲]/u.test(s)) (neg = true), (s = s.slice(1));

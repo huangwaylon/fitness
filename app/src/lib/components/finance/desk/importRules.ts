@@ -25,11 +25,12 @@ export function loose(text: string): string {
 }
 
 /** The first rule (index) matching a row's text and amount, or -1. `text` the row's memo and note; `amt` null
- *  (unreadable) never meets a range. */
-export function matchRule(rules: readonly FinRule[], text: string, amt: number | null): number {
+ *  (unreadable) never meets a range; `folded` the rules' patterns already `loose` (a staging folds them once, not per
+ *  row). */
+export function matchRule(rules: readonly FinRule[], text: string, amt: number | null, folded: readonly string[] = rules.map((r) => loose(r.p))): number {
   const t = loose(text);
-  return rules.findIndex((r) => {
-    const p = loose(r.p);
+  return rules.findIndex((r, i) => {
+    const p = folded[i];
     if (!p || !t.includes(p)) return false;
     if (r.min !== undefined && (amt === null || amt < r.min)) return false;
     return !(r.max !== undefined && (amt === null || amt > r.max));

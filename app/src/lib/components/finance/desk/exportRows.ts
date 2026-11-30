@@ -2,6 +2,7 @@
 // Excel and Numbers open it as Japanese), a TSV for pasting into Google Sheets, and XLSX (xlsx.ts). A cell a
 // spreadsheet would run as a formula (`=`, `+`, `-`, `@` first, or their full-width forms) is kept as text with a leading `'`. Pure.
 import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
+import { shareFor } from '#lib/finance/split.ts';
 import type { PersonId } from '#lib/types.ts';
 
 export type Cell = string | number;
@@ -9,16 +10,21 @@ export type Cell = string | number;
 /** The export's columns, the table's order. */
 const HEAD = ['日付', 'メモ', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID'];
 
-/** A text a spreadsheet would read as a formula, kept as text (the full-width ＝＋－＠ too: a Japanese
- *  IME types them, and a spreadsheet may convert them to the ASCII ones). */
-const defuse = (s: string): string => (/^[=+\-@\t\r\n＝＋－＠]/.test(s) ? `'${s}` : s);
+/** What a spreadsheet would run as a formula when a text starts with it (the full-width ＝＋－＠ too: a Japanese IME
+ *  types them, and a spreadsheet may convert them to the ASCII ones). */
+const FORMULA = /^[=+\-@\t\r\n＝＋－＠]/;
+/** A text a spreadsheet would read as a formula, kept as text with a leading `'` (the export, the table's copy);
+ *  `ints`: a signed integer left a number (the table's copy: a balance pastes as one). */
+export const defuse = (s: string, ints = false): string => (FORMULA.test(s) && !(ints && /^[+-]?\d+$/.test(s)) ? `'${s}` : s);
+/** A text defused (`'` first) read back as it was (a paste, an import of an export). */
+export const undefuse = (s: string): string => (s.startsWith("'") && FORMULA.test(s.slice(1)) ? s.slice(1) : s);
 
 /** The rows in view as a table: the header, then one row an entry (numbers as numbers). */
 export function exportTable(rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>): Cell[][] {
   return [
     HEAD,
     ...rows.map((e) => {
-      const a = e.payer === 'A' ? e.ps : FIN_BP - e.ps;
+      const a = shareFor(e, 'A');
       return [e.d, e.desc, e.cat, names[e.payer], a / 100, (FIN_BP - a) / 100, e.amt, e.k === 's' ? '精算' : '支出', e.del !== undefined ? '削除' : '', bal.get(e.id) ?? '', e.id];
     })
   ];

@@ -3,11 +3,10 @@
 // a group-count at a time (a group never cut at a page's end, a month's window ending the read, a refusal kept), the
 // CSV's table (formula-safe through exportRows.ts).
 import { describe, expect, it } from 'vitest';
-import type { FinEntry } from '#lib/contract/finance.ts';
+import type { FinEntry, FinLogRow as LogRow } from '#lib/contract/finance.ts';
 import { toCsv } from './desk/exportRows.ts';
 import {
-  changeLine, changeOf, feedGroups, FEED_START, fieldDiffs, groupLine, groupsOf, historyTable, logError, monthWindow, netText, readFeed, whenText, whoName, type Change, type LogPage,
-  type LogRow
+  changeLine, changeOf, feedGroups, FEED_START, fieldDiffs, groupLine, groupsOf, historyTable, logError, monthWindow, netText, readFeed, whenText, whoName, type Change, type LogPage
 } from './history.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };

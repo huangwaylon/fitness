@@ -1,6 +1,5 @@
 // The desk's pure helpers beside the table: the 定期 grid (each template a row, each month a cell: recorded, due or
-// not scheduled), a 履歴 row's change (fin_log's before → after, field by field) and the key's keeping on a shared
-// computer (this session only, or forgotten). Pure but the key's three, over the storage they're handed.
+// not scheduled) and the key's keeping on a shared computer (this session only, or forgotten). Pure but the key's three, over the storage they're handed.
 import { finInstanceId, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
 import { recurringRows } from '#lib/finance/recurring.ts';
 import { shiftMonth } from '#lib/finance/dates.ts';
@@ -26,14 +25,6 @@ export function recurGrid(templates: readonly FinTemplate[], all: ReadonlyMap<st
       return { month, state: byMonth[mi][ti].scheduled ? 'due' : 'off' };
     })
   }));
-}
-
-/** A 履歴 row's fields that changed: each [field, before, after] (null: absent), `del` and `imp` included. */
-export function diffFields(before: Record<string, unknown> | null, after: Record<string, unknown>): [string, unknown, unknown][] {
-  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])];
-  return keys
-    .filter((k) => k !== 'id' && JSON.stringify(before?.[k] ?? null) !== JSON.stringify(after[k] ?? null))
-    .map((k) => [k, before?.[k] ?? null, after[k] ?? null]);
 }
 
 /** This tab's own copy of the key ("this session only": gone when the tab is). */

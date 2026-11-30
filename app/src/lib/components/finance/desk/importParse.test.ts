@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeBytes, delimOf, parseTable, readDate, readYen } from './importParse.ts';
 import { detectFormat, guessMapping, mapKey, srcRows, uuid5 } from './importFormats.ts';
 import { loose, matchRule, ruleOutcome } from './importRules.ts';
+import { exportTable, toCsv } from './exportRows.ts';
 import type { FinRule } from '#lib/contract/finance.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
@@ -48,6 +49,9 @@ describe('cells', () => {
     expect(readYen('12.50')).toMatchObject({ error: expect.stringMatching(/端数/) });
     expect(readYen('1,20')).toMatchObject({ error: expect.stringMatching(/読めません/) });
     expect(readYen('USD 5')).toMatchObject({ error: expect.any(String) });
+    // another currency is 要確認, never yen
+    for (const c of ['$1,200', '€30', '£5', 'US$12', '₩5000', '1200 EUR']) expect(readYen(c), c).toEqual({ error: `円以外の通貨（${c}）` });
+    expect(readYen('JPY 1,200')).toEqual({ yen: 1200, neg: false });
   });
 });
 
@@ -64,7 +68,9 @@ describe('formats', () => {
     const t = parseTable('取引日,摘要,お支払金額,お預り金額,残高');
     expect(guessMapping(t)).toEqual({ header: true, map: { d: 0, desc: 1, amt: 2, credit: 3, bal: 4, cat: -1, payer: -1, ps: -1, id: -1 } });
     expect(guessMapping(parseTable('2026/09/01,パン,300'))).toMatchObject({ header: false, map: { d: 0, desc: 1, amt: 2 } });
-    expect(mapKey(t)).toBe(['取引日', '摘要', 'お支払金額', 'お預り金額', '残高'].join('\u001f'));
+    expect(mapKey(t, true)).toBe(['取引日', '摘要', 'お支払金額', 'お預り金額', '残高'].join('\u001f'));
+    // a headerless table's first row is money: never a key kept on the device
+    expect(mapKey(parseTable('2026-11-01,スーパー,3200'), false)).toBeNull();
   });
 
   it('the bank export (the old script\'s parse_line): debits, a credit, JPY only, the bank\'s decimals, a fraction refused, the note', () => {
@@ -103,6 +109,14 @@ describe('formats', () => {
     expect(rows.map((r) => [r.n, r.payer, r.ps, r.k, r.del, r.id, r.amt, r.desc])).toEqual([
       [2, 'B', 7000, 'x', false, 'e-1', 300, 'パン'], [3, 'A', 0, 's', false, 'e-2', 5000, '精算'], [4, 'A', 5000, 'x', true, 'e-3', 1000, 'a, b']
     ]);
+  });
+
+  it('the export read back keeps a formula-like memo or category as it was (the export\'s leading \' dropped)', () => {
+    const e = { id: 'e-9', d: '2026-09-04', desc: '=SUM(A1)', cat: '-返金', payer: 'A' as const, ps: 5000, amt: 400, k: 'x' as const };
+    const csv = toCsv(exportTable([e], names, new Map([['e-9', -200]])));
+    expect(csv).toContain("'=SUM(A1)");
+    const { rows } = srcRows('export', parseTable(csv.replace(/^\ufeff/, '')), { names });
+    expect(rows.map((r) => [r.desc, r.cat, r.amt, r.ps, r.id])).toEqual([['=SUM(A1)', '-返金', 400, 5000, 'e-9']]);
   });
 
   it('a generic table by its mapping: money out and money in apart, a negative amount money in, full-width', () => {

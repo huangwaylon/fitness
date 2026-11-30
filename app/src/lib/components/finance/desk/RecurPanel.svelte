@@ -4,11 +4,12 @@
   // recorded (its amount; a deleted instance still recorded), due, or not scheduled. A due cell of a fixed amount
   // records it with a click (its instance id: a second click, or a phone's tap, is the same entry). Retiring is 終了,
   // never a delete (the instance ids are the only link to the months it posted).
-  import { FIN_BP, FIN_DESC, finInstanceId, isFinYen, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+  import { FIN_DESC, finInstanceId, isFinYen, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
   import { parseDay, parsePercent, parseYen, formatYen } from '#lib/finance/money.ts';
   import { percentOf } from '#lib/finance/split.ts';
   import { draftOf, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
+  import { newTemplate } from '../view.ts';
   import type { PersonId } from '#lib/types.ts';
   import { monthsEnding, recurGrid } from './deskParts.ts';
   import { fieldValue } from './labels.ts';
@@ -19,28 +20,29 @@
     config: FinConfig;
     names: Record<PersonId, string>;
     month: string;
-    onsave: (t: FinTemplate, before: FinTemplate | null) => void;
+    /** Who's at the desk (a new cost's payer). */
+    me: PersonId;
+    /** Saved; false: the cost changed elsewhere since it was opened (nothing sent: the form shows it as it is now). */
+    onsave: (t: FinTemplate, before: FinTemplate | null) => boolean;
     onrecord: (e: FinEntry) => void;
     /** A cost's 履歴 (the desk's drawer). */
     onhistory: (t: FinTemplate) => void;
   }
-  let { templates, all, config, names, month, onsave, onrecord, onhistory }: Props = $props();
+  let { templates, all, config, names, month, me, onsave, onrecord, onhistory }: Props = $props();
 
   const months = $derived(monthsEnding(month, 12));
   const grid = $derived(recurGrid(templates, all, months));
 
   /** The template in the form (null: a new one). */
   let editing = $state<FinTemplate | null>(null);
+  /** The form of a cost (a new one: the phone's, view.ts newTemplate: me, the first category); the share the payer's %. */
+  const formOf = (t: FinTemplate) => ({ desc: t.desc, cat: t.cat, payer: t.payer, amt: t.amt === null ? '' : String(t.amt), share: t.ps === null ? '' : String(percentOf(t.ps)),
+    months: [...t.months], day: String(t.day), from: t.from, to: t.to ?? '' });
+  const blank = () => formOf(newTemplate('', me, month, config));
   let f = $state(blank());
-  function blank() {
-    return { desc: '', cat: '', payer: 'A' as PersonId, amt: '', share: '', months: [] as number[], day: '1', from: month, to: '' };
-  }
   function edit(t: FinTemplate | null): void {
     editing = t;
-    f = t
-      ? { desc: t.desc, cat: t.cat, payer: t.payer, amt: t.amt === null ? '' : String(t.amt), share: t.ps === null ? '' : String(percentOf(t.payer === 'A' ? t.ps : FIN_BP - t.ps)),
-        months: [...t.months], day: String(t.day), from: t.from, to: t.to ?? '' }
-      : blank();
+    f = t ? formOf(t) : blank();
   }
   const amtV = $derived(f.amt.trim() === '' ? null : parseYen(f.amt));
   const shareV = $derived(f.share.trim() === '' ? null : (parsePercent(f.share) ?? NaN));
@@ -49,13 +51,12 @@
 
   function save(): void {
     if (!ok) return;
-    const a = shareV === null ? null : (shareV as number) * 100;
     const t: FinTemplate = {
-      id: editing?.id ?? newTemplateId(), desc: f.desc.trim().slice(0, FIN_DESC), cat: f.cat, payer: f.payer, amt: amtV, ps: a === null ? null : f.payer === 'A' ? a : FIN_BP - a,
+      id: editing?.id ?? newTemplateId(), desc: f.desc.trim().slice(0, FIN_DESC), cat: f.cat, payer: f.payer, amt: amtV, ps: shareV === null ? null : (shareV as number) * 100,
       months: [...f.months].sort((x, y) => x - y), day: dayV!, from: f.from, to: f.to || null
     };
-    onsave(t, editing);
-    editing = t;
+    if (onsave(t, editing)) editing = t;
+    else edit(templates.find((x) => x.id === t.id) ?? null);
   }
   function toggleMonth(m: number): void {
     f.months = f.months.includes(m) ? f.months.filter((x) => x !== m) : [...f.months, m];
@@ -94,7 +95,7 @@
       <select class="input" bind:value={f.payer}><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
     </label>
     <label><span>金額（変動する場合は空欄）</span><input class="input" inputmode="numeric" bind:value={f.amt} data-r-amt /></label>
-    <label><span>分担（{names.A}の分 %、空欄で既定）</span><input class="input" inputmode="numeric" bind:value={f.share} data-r-share /></label>
+    <label><span>分担（{names[f.payer]}の分 %、空欄で既定）</span><input class="input" inputmode="numeric" bind:value={f.share} data-r-share /></label>
     <fieldset class="wide months">
       <legend>月（選ばなければ毎月）</legend>
       {#each Array.from({ length: 12 }, (_, i) => i + 1) as m (m)}

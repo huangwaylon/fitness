@@ -5,12 +5,11 @@
   // batch (all or none); nothing is sent while a cell is wrong.
   import Sheet from '../../ui/Sheet.svelte';
   import Phrases from '../../ui/Phrases.svelte';
-  import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX } from './batches.ts';
   import { sendable, type GridPlan, type Write } from './gridPlan.ts';
-  import { balanceLine, fieldLabel, fieldValue } from './labels.ts';
-  import { diffFields } from './deskParts.ts';
+  import { fieldLabel } from './labels.ts';
+  import PlanSummary from './PlanSummary.svelte';
 
   interface Props {
     plan: GridPlan | null;
@@ -32,7 +31,6 @@
   });
   const ok = $derived(!!plan && sendable(plan));
   const delta = $derived(plan ? plan.netAfter - plan.netBefore : 0);
-  const sample = $derived(plan ? plan.batch.ops.slice(0, 6) : []);
   const issueOf = (w: Write) => plan?.issues.find((i) => i.id === w.id && i.col === w.col) ?? null;
   const textOf = (w: Write) => plan?.writes.find((x) => x.id === w.id && x.col === w.col)?.text ?? w.text;
 
@@ -70,26 +68,7 @@
           </ul>
         </div>
       {/if}
-      <div class="bal">
-        <span class="soft">残高</span>
-        <span>{balanceLine(plan.netBefore, names)}</span>
-        <span aria-hidden="true">→</span>
-        <strong>{balanceLine(plan.netAfter, names)}</strong>
-        {#if delta}<span class="soft">（{names.A}側 {delta > 0 ? '+' : '−'}{formatYen(Math.abs(delta))}）</span>{:else}<span class="soft">（変わらない）</span>{/if}
-      </div>
-      {#if sample.length}
-        <ul class="sample">
-          {#each sample as op (op.after.id)}
-            <li>
-              <span class="what">{op.before?.d} {op.before?.desc || '（メモなし）'}</span>
-              {#each diffFields(op.before, op.after) as [k, a, b] (k)}
-                <span class="chg">{fieldLabel(k)}: {fieldValue(k, a, names)} → {fieldValue(k, b, names)}</span>
-              {/each}
-            </li>
-          {/each}
-          {#if plan.batch.ops.length > sample.length}<li class="soft">ほか{plan.batch.ops.length - sample.length}件</li>{/if}
-        </ul>
-      {/if}
+      <PlanSummary batch={plan.batch} netBefore={plan.netBefore} netAfter={plan.netAfter} {names} />
       <p class="soft small">⌘Zでまとめて取り消せます</p>
     </div>
   {/if}
@@ -102,15 +81,11 @@
   .soft { color: var(--ink-2); }
   .small { font-size: 13px; }
   .err { color: var(--danger); font-weight: 700; }
-  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
   .issues { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--danger); }
   .issues ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; max-height: 200px; overflow: auto; }
   .issues li { display: grid; grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; }
   .issues .input { font-size: var(--fs-input); padding: 4px 8px; }
   .why { color: var(--ink-2); }
   li.bad .why { color: var(--danger); font-weight: 700; }
-  .sample { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; max-height: 200px; overflow: auto; }
-  .sample li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .what { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chg { color: var(--ink-2); }
 </style>

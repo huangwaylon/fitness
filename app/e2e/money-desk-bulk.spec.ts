@@ -5,6 +5,7 @@
 // reach (未送信, 再送) or refuses (put back). On a record of its own (e2e/record.ts); the rules: desk/*.test.ts.
 import { expect, test, type Page } from './fixtures.ts';
 import { backLater, balance, cell, DESK, editor, openDesk, row, SEEDED, seeded, shot, table, toast, UNDO } from './moneyDesk.ts';
+import { RELAY } from './relay.ts';
 
 test.use(DESK);
 
@@ -194,7 +195,7 @@ test('⌘Z after another device changed one of the rows: the rest put back, that
 });
 
 test('履歴 a page at a time: もっと見る reads the older changes, then is gone', async ({ page, context }) => {
-  // e2e-35 (on screen: the newest) changed 40 times since its making: 41 rows of fin_log, a page of 30 then the 11 older
+  // e2e-35 (on screen: the newest) changed 40 times since its making: 41 rows of fin_log, 30 shown then the 11 older
   await openDesk(page, context, { more: (rec) => { for (let n = 1; n <= 40; n++) rec.event('A', 'fin_e', { ...seeded(35), amt: 1000 + n }); } });
   const finlogs: unknown[] = [];
   page.on('request', (r) => {
@@ -209,7 +210,8 @@ test('履歴 a page at a time: もっと見る reads the older changes, then is 
   await expect(drawer.locator('[data-log-seq]')).toHaveCount(41);
   await expect(drawer.locator('[data-log-seq]').last().locator('.tag')).toHaveText('追加');
   await expect(drawer.locator('[data-log-more]')).toHaveCount(0);
-  expect(finlogs).toEqual([expect.objectContaining({ limit: 30 }), expect.objectContaining({ limit: 30, after: expect.any(Number) })]);
+  // (one read of the row's history: a page of the record's holds all 41; もっと見る shows the rest)
+  expect(finlogs).toEqual([expect.objectContaining({ id: 'e2e-35', type: 'fin_e', limit: 100 })]);
 });
 
 test('the record out of reach: 未送信 with 再送 (the same change, taken once); the record refusing: the row put back', async ({ page, context }) => {
@@ -234,8 +236,12 @@ test('the record out of reach: 未送信 with 再送 (the same change, taken onc
   await expect(cell(page, 'e2e-35', 'desc')).not.toContainText('保存中…');
   expect(rec.sent.map((s) => [s.data.id, s.data.amt, s.ok])).toEqual([['e2e-35', 4500, true]]);
 
-  // refused (all or none): said, and the record's value shown again
-  rec.tamper((body, reply) => (body.action === 'events' ? { ok: true, results: (body.events as unknown[]).map(() => ({ ok: false, error: 'bad_request', detail: 'amt' })) } : reply));
+  // refused (all or none: the record keeps none of it): said, and the record's value read again and shown
+  await page.route(`${RELAY}/**`, (route) => {
+    const body = JSON.parse(route.request().postData() || '{}') as { action?: string; events?: unknown[] };
+    if (body.action !== 'events') return route.fallback();
+    return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: true, results: (body.events ?? []).map(() => ({ ok: false, error: 'bad_request', detail: 'amt' })) }) });
+  });
   await cell(page, 'e2e-34', 'amt').dblclick();
   await editor(page).fill('777');
   await editor(page).press('Enter');

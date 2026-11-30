@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
-import { BATCH_MAX, cellEdit, changed, cleanBatch, editBatch, eventsOf, inverseOf, planBulk, same, stalePlan, withKind, wire, type Batch } from './batches.ts';
+import { BATCH_MAX, cellEdit, changed, cleanBatch, editBatch, eventsOf, inverseOf, planBulk, same, stalePlan, withKind, type Batch } from './batches.ts';
+import { wire } from '../finWire.ts';
 
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'x', cat: 'Dining', ...over });
 type Data = Record<string, unknown>;

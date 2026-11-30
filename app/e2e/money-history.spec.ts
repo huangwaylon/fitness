@@ -146,6 +146,23 @@ test.describe('the desk: 変更履歴', () => {
     await expect(page.locator('[data-desk-drawer="e2e-35"] [data-log-seq]')).toHaveCount(1);
   });
 
+  test('Esc and the 履歴 drawer: the search box\'s Esc stays the box\'s (clears, then leaves it), then one Esc closes the drawer', async ({ page, context }) => {
+    await openDesk(page, context);
+    await row(page, 'e2e-35').locator('[data-desk-history]').click();
+    const drawer = page.locator('[data-desk-drawer="e2e-35"]');
+    await expect(drawer.locator('[data-log-seq]')).toHaveCount(1);
+    const q = page.locator('[data-f="q"]');
+    await q.fill('パン');
+    await q.press('Escape');
+    await expect(q).toHaveValue('');
+    await expect(drawer).toBeVisible();
+    await q.press('Escape');
+    await expect(q).not.toBeFocused();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+  });
+
   test('the guest: no 変更履歴, nothing of it asked for', async ({ page, context }) => {
     const asked: string[] = [];
     page.on('request', (r) => void (r.url().startsWith(RELAY) && asked.push(r.postData() ?? '')));

@@ -3,6 +3,7 @@
 // side, as of that entry: the filters never change it) and the filtered set's totals. Pure.
 import { finOwed, isMonthKey, type FinEntry } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
+import { shareFor } from '#lib/finance/split.ts';
 
 export interface DeskFilter {
   /** Months `YYYY-MM`, inclusive; null: open. */
@@ -125,7 +126,7 @@ export function viewRows(entries: readonly FinEntry[], f: DeskFilter, s: DeskSor
       case 'desc': return e.desc;
       case 'cat': return e.cat;
       case 'payer': return e.payer;
-      case 'ps': return e.payer === 'A' ? e.ps : 10_000 - e.ps;
+      case 'ps': return shareFor(e, 'A');
       case 'amt': return e.amt;
       case 'k': return e.k;
       case 'del': return e.del ?? 0;
