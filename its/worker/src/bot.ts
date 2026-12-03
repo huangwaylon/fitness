@@ -183,8 +183,18 @@ export class ItsBot extends DurableObject<Env> {
     const search = edit.search ?? cur.search;
     // strictly later than the last save, so a draft from before it always conflicts
     const settings = { ...edit, ...(search && { search }), v: 1 as const, paused: cur.paused, updatedAt: Math.max(now, (cur.updatedAt ?? 0) + 1), updatedBy: by };
+    const was = bookerActive(this.rec, this.mode, now);
     await this.save({ settings });
     console.log(`its settings by=${by} dates=${settings.dates.length} skip=${settings.skip.length} pri=${settings.priority.length} int=${settings.intervalSec} guests=${settings.guests} auto=${settings.autoConfirm ? 1 : 0} search=${settings.search?.length ?? '-'}${!edit.search && search ? ' search_kept=1' : ''} list=${settings.dates.join(',') || '-'} rid=${rid}`);
+    // a save that wakes an idle bot (a date added, not stopped): the watchdog's tick now, not the cron's in ≤ 5 min,
+    // so a run is dispatched and the answer says starting, never late (the last report is the idle days' old one)
+    if (!was && bookerActive(this.rec, this.mode, now)) {
+      try {
+        await this.watch();
+      } catch (e) {
+        console.error(`its watchdog failed err=${errName(e)}`, e);
+      }
+    }
     return { ok: true, status: await this.status() };
   }
 

@@ -161,8 +161,9 @@ jobs:
           if [ -z "$RECIPIENT" ] || [ ! -d "$ITS_STATE_DIR" ]; then
             echo "::warning::no private log uploaded (no ITS_LOG_RECIPIENT or no state dir)"; exit 0
           fi
-          # tar's warnings name files, and file names carry dates and hotels: silenced (this log is public).
-          if tar --warning=none -C "$ITS_STATE_DIR" -czf - . 2>/dev/null | age -r "$RECIPIENT" -o "$out"; then
+          # tar's warnings name files, and file names carry dates and hotels: silenced (this log is public). -R: a
+          # recipients file, one key a line: a variable pasted with a newline or a second line still encrypts (-r fails).
+          if tar --warning=none -C "$ITS_STATE_DIR" -czf - . 2>/dev/null | age -R <(printf '%s\n' "$RECIPIENT") -o "$out"; then
             echo "encrypted: $(stat -c %s "$out") bytes"
           else
             rm -f "$out"; echo "::warning::encryption failed: nothing uploaded"

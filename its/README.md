@@ -77,7 +77,8 @@ GitHub drops most scheduled ticks, so three layers keep a runner alive:
 - **Alarm + cron**: each report re-arms the DO alarm 90 s out (it also drains the push outbox); the `*/5 * * * *` cron
   is the backstop. Nothing heard and no run on its way: an incident, a dispatch (not while GitHub lists one
   unfinished); backoff 10/20/40/60 min, `WATCH_DAY_CAP` (12) a day. A hung run (lease expired, 18 min silent) is
-  cancelled, then replaced.
+  cancelled, then replaced. A settings save that wakes an idle bot (a date added, not stopped) runs that tick at once:
+  its answer says `starting`, not `late` from the idle days' last report.
 - **The push**: one `runner_silent` per phone at 15 min, 2 failed recoveries, the cap, or a 3rd incident in 2 h.
 - Logs: `npx wrangler tail --search "its watchdog"`. Daily counts go to the relay's 03:00 `cron.backup`.
 

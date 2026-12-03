@@ -415,6 +415,19 @@ describe('bot.ts watch: dispatching a missing runner', () => {
     }
     expect(logs.debug.mock.calls.filter((c) => String(c[0]).startsWith('its watchdog '))).toEqual([]);
   });
+
+  it('idle for days, then a save adds a date: dispatched at the save, the answer starting (never late); a save while active asks nothing', async () => {
+    const base = () => bot.rec.settings.updatedAt;
+    await bot.putSettings({ ...settingsInput(), dates: [], baseUpdatedAt: base() }, 'A', 'r-test');
+    at(3 * 24 * 60);
+    runs = [{ id: 1, status: 'completed' }];
+    gh.mockClear();
+    const woke = await bot.putSettings({ ...settingsInput(), baseUpdatedAt: base() }, 'A', 'r-test');
+    expect([woke.ok, woke.status.verdict, dispatches()]).toEqual([true, 'starting', 1]);
+    gh.mockClear();
+    await bot.putSettings({ ...settingsInput(), baseUpdatedAt: base() }, 'A', 'r-test');
+    expect(gh.mock.calls.length).toBe(0);
+  });
 });
 
 
