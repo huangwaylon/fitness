@@ -5,7 +5,7 @@
 // answer as it was). Hermetic: fetch mocked, the clock pinned.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CF_ACCOUNT, FAIL_TTL_MS, USAGE_TTL_MS, cfUsage, newUsageCache, parseUsageReply, usageQuery, type UsageDeps } from '../src/cfUsage.ts';
+import { CF_ACCOUNT, FAIL_TTL_MS, USAGE_BG_TIMEOUT_MS, USAGE_TTL_MS, cfUsage, newUsageCache, parseUsageReply, usageQuery, type UsageDeps } from '../src/cfUsage.ts';
 import { jobsRoute } from '../src/jobs.ts';
 import { parseJobs, type Usage } from '../../app/src/lib/contract/jobs.ts';
 import type { RelayEvent } from '../src/log.ts';
@@ -156,6 +156,16 @@ describe('the copy and the failures', () => {
     await vi.advanceTimersByTimeAsync(3_000);
     expect(await p).toMatchObject({ err: 'timeout', limits: [] });
     expect(n.logs.map((e) => e.d?.why)).toEqual(['timeout']);
+  });
+
+  it('the background read (the log object) waits USAGE_BG_TIMEOUT_MS, not 3 s', async () => {
+    vi.useFakeTimers();
+    const c = newUsageCache(), n = net(() => 'hang');
+    const p = cfUsage(c, { ...n.deps, timeoutMs: USAGE_BG_TIMEOUT_MS });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(n.logs).toEqual([]);
+    await vi.advanceTimersByTimeAsync(USAGE_BG_TIMEOUT_MS - 3_000);
+    expect(await p).toMatchObject({ err: 'timeout' });
   });
 });
 
