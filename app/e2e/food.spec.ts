@@ -94,8 +94,12 @@ test('a value the label doesn’t say: 「–」 in the amount, never 0.0; the d
   await openFood(page);
   await sheet(page).locator('[data-add=b]').click();
   await sheet(page).locator('[data-food-q]').fill('ほしいもスティック');
-  const row = sheet(page).locator('[data-food-results]').getByRole('button', { name: /ほしいもスティック/ }).first();
-  await expect(row).toBeVisible({ timeout: 20_000 }); // (the products: lazy)
+  // 業務スーパー's (its salt not on the label), never ライフ's スマイルライフほしいもスティック (0.1 g, the chain menus): the
+  // two lazy datasets land in either order and the rows move as each comes, so the first match was either
+  const row = sheet(page).locator('[data-food-results] [data-item="off:4942355268284"]');
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(sheet(page).locator('[data-food-pending]')).toHaveCount(0, { timeout: 15_000 });
+  await settled(page);
   await row.click();
   await settled(page);
   await expect(sheet(page).locator('[data-food-open-live] [data-salt]')).toHaveText('–');
