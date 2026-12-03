@@ -28,6 +28,8 @@ export const PLACES_ALL = 5000;
 const MASS_DELETE = 0.2;
 /** The answer's size at most (the whole list ~1.9 MB). */
 const LIST_READ_MAX = 8_000_000;
+/** Chars under which an unreadable answer is `short` (the newest 50 are ~26 KB; a broken shape is as long). */
+const SHORT_MAX = 1024;
 const LIST_FETCH_MS = 15_000;
 
 /** The list's URL (maps.google.com: www.google.com sends Cloudflare's egress to its /sorry page; probed 2026-11-22). */
@@ -53,7 +55,7 @@ export interface ListItem {
   modified: number;
 }
 
-type ListFail = 'blocked' | 'http' | 'parse' | 'count' | 'coords' | 'timeout' | 'too_large' | 'mass_delete' | 'fetch';
+type ListFail = 'blocked' | 'http' | 'parse' | 'short' | 'count' | 'coords' | 'timeout' | 'too_large' | 'mass_delete' | 'fetch';
 export type ListRead = { ok: true; total: number; items: ListItem[]; skipped: number } | { ok: false; why: ListFail };
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -726,7 +728,9 @@ async function readList(g: ListGot, n: number): Promise<ListRead> {
   if (g.status !== 200 || !g.body) return { ok: false, why: 'http' };
   const text = await new Response(g.body).text();
   if (text.length > LIST_READ_MAX) return { ok: false, why: 'too_large' };
-  return parseList(text, n);
+  const r = parseList(text, n);
+  // (an answer under SHORT_MAX unreadable: Google's empty or cut reply, a blip the next pull retries, not its shape changed)
+  return !r.ok && r.why === 'parse' && text.length < SHORT_MAX ? { ok: false, why: 'short' } : r;
 }
 
 /** The list fetched by `fetch` (record.ts places-pull and places-pull.yml's probe), or why not. */
@@ -798,12 +802,12 @@ export async function ingestOp(o: Record<string, unknown>, tick: (full: boolean,
 }
 
 /** A tick as the log's `cron.places` (null: nothing worth saying): an ingest refused (an error: Google changed its
- *  shape, or half an answer; the last good list serves), a change, a whole read, a categoriser call that failed. Counts
+ *  shape, or half an answer; a warning: a `short` one, the next pull's retry; the last good list serves), a change, a whole read, a categoriser call that failed. Counts
  *  and classes only. */
 export function placesLog(r: TickOut): RelayEvent | null {
   const { ok, full, why, n, added, changed, gone, ruled, ai, aiFail, ms } = r;
   const d = { ok, full, why, n, added, changed, gone, ruled, ai, aiFail, ms };
-  if (!ok) return { e: 'cron.places', l: 3, d };
+  if (!ok) return { e: 'cron.places', l: why === 'short' ? 2 : 3, d };
   if (aiFail) return { e: 'cron.places', l: 2, d };
   return full || added || changed || gone ? { e: 'cron.places', l: 1, d } : null;
 }

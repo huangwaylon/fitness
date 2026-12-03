@@ -192,7 +192,7 @@ async function placesPull(recentOnly: boolean, force: boolean): Promise<void> {
   if (got.status !== 200 || !got.body) throw new Error(`places-pull: Google answered ${got.status}${/\/sorry/.test(got.loc) ? ' (/sorry)' : ''}`);
   const text = await new Response(got.body).text();
   const r = (await signed({ op: 'places_ingest', full: !recent, text })) as { ok: boolean; tick?: Record<string, unknown>; status?: Record<string, unknown> };
-  console.log(new Date().toISOString(), 'places-pull', JSON.stringify({ ok: r.ok, kB: Math.round(text.length / 1024), tick: r.tick, count: r.status?.count, syncedAt: r.status?.syncedAt }));
+  console.log(new Date().toISOString(), 'places-pull', JSON.stringify({ ok: r.ok, kB: Math.round(text.length / 1024), ...(r.ok ? {} : { chars: text.length }), tick: r.tick, count: r.status?.count, syncedAt: r.status?.syncedAt }));
   if (!r.ok) process.exitCode = 1;
 }
 

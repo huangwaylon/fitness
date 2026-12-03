@@ -287,11 +287,19 @@ describe('the tick', () => {
   it('a refused answer keeps the list, an error at once; a good read clears it', async () => {
     await placesTick(deps(), true, got());
     const before = core.read(null).body;
-    const broken = await placesTick(deps(), true, got(listRes(")]}'\n[[null]]").body));
+    // (a broken shape as long as an answer: an error; a short unreadable one, Google's empty or cut reply: a warning)
+    const broken = await placesTick(deps(), true, got(listRes(`)]}'\n[[null, ${'0,'.repeat(600)}0]]`).body));
     expect(broken).toMatchObject({ ok: false, why: 'parse' });
     expect(placesLog(broken)).toMatchObject({ e: 'cron.places', l: 3 });
     expect(core.read(null).body.replace(/"ver":\d+/, '')).toBe(before.replace(/"ver":\d+/, ''));
     expect(core.status()).toMatchObject({ count: 24, lastError: { what: 'parse', at: now } });
+    for (const text of [")]}'\n[[null]]", ")]}'\n", ')]}', '<html></html>', ' ']) {
+      const short = await placesTick(deps(), false, got(listRes(text).body));
+      expect(short).toMatchObject({ ok: false, why: 'short' });
+      expect(placesLog(short)).toMatchObject({ e: 'cron.places', l: 2, d: { why: 'short' } });
+    }
+    expect(core.read(null).body.replace(/"ver":\d+/, '')).toBe(before.replace(/"ver":\d+/, ''));
+    expect(core.status()).toMatchObject({ count: 24, lastError: { what: 'short', at: now } });
     expect(await placesTick(deps(), false, { status: 302, loc: 'https://www.google.com/sorry/index', body: null })).toMatchObject({ ok: false, why: 'blocked' });
     await placesTick(deps(), true, got());
     expect(core.status().lastError).toBeUndefined();
@@ -479,8 +487,12 @@ describe('the Actions pull (admin places_ingest)', () => {
     // a recent pull of the same changes nothing; one that drops a place is a poll: nothing gone
     expect(await ingestOp({ text: FIXTURE }, (full, g) => placesTick(deps(), full, g))).toMatchObject({ tick: { full: false, added: 0, changed: 0, gone: 0 } });
     // a broken answer: the last good list kept, the error the latest outcome
-    expect(await ingestOp({ text: ")]}'\n[[null]]", full: true }, (full, g) => placesTick(deps(), full, g))).toMatchObject({ ok: false, tick: { why: 'parse' } });
-    expect(core.status()).toMatchObject({ count: 24, lastError: { what: 'parse' } });
+    expect(await ingestOp({ text: ")]}'\n[[null]]", full: true }, (full, g) => placesTick(deps(), full, g))).toMatchObject({ ok: false, tick: { why: 'short' } });
+    expect(core.status()).toMatchObject({ count: 24, lastError: { what: 'short' } });
+    // a whole answer of none (an empty list read as such) never takes the places off: refused past MASS_DELETE
+    const none = `)]}'\n[[${'null,'.repeat(8)}[],null,null,null,0]]`;
+    expect(await ingestOp({ text: none, full: true }, (full, g) => placesTick(deps(), full, g))).toMatchObject({ ok: false, tick: { why: 'mass_delete' } });
+    expect(core.status()).toMatchObject({ count: 24 });
   });
 });
 

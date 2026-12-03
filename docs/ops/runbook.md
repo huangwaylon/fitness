@@ -141,7 +141,8 @@ every command.
 <a id="saved-places"></a>**Saved places** ([backend](../backend.md#saved-places)): `places-pull.yml` runs
 `places-pull [--recent] [--force]` (signed with `RELAY_PLACES_KEY`); `places-ids` / `places-details <file>` feed
 `places-details.yml` (docs/places.md "Details"); `places` runs a tick. Parsing broke (`cron.places` error): the last
-good list serves; fix `itemOf`/`parseList`. Healthy: `/places/status` `syncedAt` < 35 min.
+good list serves; fix `itemOf`/`parseList`. `why=short` (a warning): an answer under 1 KB unreadable, Google's blip;
+the next pull retries. Healthy: `/places/status` `syncedAt` < 35 min.
 
 ## 10. Pair a phone
 Safari → https://island-fund.pages.dev/ → Share → **Add to Home Screen** *first*, then paste the key in the installed
