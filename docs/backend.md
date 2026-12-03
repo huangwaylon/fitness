@@ -34,7 +34,7 @@ and `harvest` touch ベル.
 | `pref` | `record.ts`, `goals.ts`, `profile.ts` | [below](#pref) |
 | `find` | `api.ts FIND_KINDS` | the shared ずかん's first finds |
 | `tally`, `tally_back` | `tally.ts` | <a id="tally"></a>a day's catches, each count the larger (`mergeTally`); give-back after a lost race |
-| `island` | `island.ts` | a person's part of a [Shared world](#shared-world) day, yesterday to tomorrow |
+| `island` | `island.ts` | a person's part of a [Shared world](#shared-world) day, yesterday to tomorrow (an older day's acknowledged, not kept) |
 | `decor`, `room_save` | `decor.ts`, `tent.ts`, `roomSave.ts` | [layout](island-layout.md#ops-the-record-and-the-relay), [The tent](design.md#the-tent) |
 | `board` | `board.ts` | [board.md](board.md) |
 | `food*` | `food.ts` | [food-data.md](food-data.md); own entries only, recipes/custom foods shared |

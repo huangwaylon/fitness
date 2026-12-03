@@ -27,6 +27,7 @@ import { eventSubject, EVENTS_MAX, EVENT_TYPES, GROUP_MAX, isActivityMetric, isI
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
 import { isRoomScope, scopeMayWrite } from '../../app/src/lib/contract/layout.ts';
+import { isIslandDay } from '../../app/src/lib/contract/island.ts';
 import { todoClean } from '../../app/src/lib/contract/todo.ts';
 import { migrate, oldOf } from './todoMigrate.ts';
 import { hikeClean } from '../../app/src/lib/contract/hike.ts';
@@ -88,6 +89,8 @@ const utf8 = new TextEncoder();
 
 /** An event's `group` in an `events` batch (store.ts group), or null. */
 const groupOf = (e: unknown): string | null => (isRec(e) && isId(e.group) ? e.group : null);
+/** An island day's row as sent (contract/island.ts isIslandDay, its shape) for a day before yesterday (Tokyo). */
+const islandDayPast = (d: Rec, now: number): boolean => isIslandDay(d) && d.date < prevDay(localDateAt(now));
 /** The rows `me` never gets (contract/guest.ts rowsFor leaves them out), for rowsPage to skip as it reads. */
 const hiddenFrom = (me: Who): Hide => ({
   m: (r) => rowsFor(me, { metrics: [r], events: [] }).metrics.length === 0,
@@ -590,6 +593,9 @@ export class StoreCore {
     const cap = body.type === 'wnote' ? WNOTE_DATA_CHARS : body.type === 'hike_trk' ? HIKE_TRK_CHARS : body.type === 'fin_c' ? FIN_CFG_CHARS : MAX_EVENT_DATA_CHARS;
     if (json.length > cap) return fail('too_large');
     const subject = eventSubject(body.type, data, me);
+    // an island day before yesterday (a phone back after days away sends the row it queued then): that day is over, so
+    // its id kept and nothing stored (the island's day is past), never refused: the phone would drop it as an error
+    if (subject && body.type === 'island' && islandDayPast(data, this.io.now())) return tx(() => this.base.stale(id));
     if (!subject || !validEvent(body.type, data, this.io.now())) return fail('bad_request');
     // each person sets only their own goals (the user, 2026-11-24): a goal naming another (`person`) is refused
     if (subject !== me) return fail('forbidden', 'not your goal');

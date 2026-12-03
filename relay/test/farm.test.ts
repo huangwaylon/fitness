@@ -383,10 +383,12 @@ describe('the shared field in the record', () => {
     expect(store.handle({ key: KEY_A, action: 'events', events: [{ id: 'x4', type: 'tally', data: { date: D, counts: { 'bug:common-butterfly': 9 } } }] }, 100)).not.toHaveProperty('field');
   });
 
-  it('an island day before yesterday is refused (the record keeps only yesterday\'s, today\'s and tomorrow\'s)', () => {
+  it('an island day before yesterday is not kept (the record keeps only yesterday\'s, today\'s and tomorrow\'s): acknowledged, never refused', () => {
     now += 2 * DAY;
-    const island = (date: string) => send('A', 'island', { date, taken: [], puts: [], shakes: [], watered: [], wishes: {} });
-    expect(island(D)).toEqual({ ok: false, error: 'bad_request' });
+    const island = (date: string) => send('A', 'island', { date, taken: [], puts: [], shakes: [], watered: [P1], wishes: {} });
+    // (a refusal was the phone's queue.drop and its 保存できませんでした toast for a row queued days before)
+    expect(island(D)).toEqual({ ok: true, duplicate: true });
     expect(island(D1)).toEqual({ ok: true });
+    expect(typed('island').map((d) => d.date)).toEqual([D1]);
   });
 });

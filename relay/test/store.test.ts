@@ -283,6 +283,19 @@ describe('events', () => {
     expect(events().map((r) => [r[0], r[1]])).toEqual([['A', 'a1'], ['B', 'b1'], ['A', 'a3'], ['A', 'i2'], ['B', 'i3']]);
   });
 
+  it('an island day before yesterday (a phone back after days away) is acknowledged, nothing stored; a bad one still refused', () => {
+    const day = (id: string, date: string, o: object = {}) => ev(id, 'island', { date, taken: [id], puts: [], shakes: [], watered: [], wishes: {}, ...o });
+    // (12-02 09:34: the guest's row of 11-20, queued 12 days earlier, was a 400 and the phone's queue.drop error)
+    expect(a('event', day('old1', '2026-10-21'))).toEqual({ ok: true, duplicate: true });
+    expect(a('events', { events: [day('old2', '2026-10-31')] })).toMatchObject({ ok: true, results: [{ id: 'old2', ok: true, duplicate: true }] });
+    expect(a('event', day('old1', '2026-10-21'))).toEqual({ ok: true, duplicate: true });
+    expect(a('event', day('y1', '2026-11-01'))).toEqual({ ok: true }); // yesterday's still kept
+    expect(a('event', day('bad1', '2026-10-21', { extra: 1 }))).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('event', day('bad2', '2026-11-04'))).toEqual({ ok: false, error: 'bad_request' }); // after tomorrow
+    expect(events().map((r) => r[1])).toEqual(['y1']);
+    expect(notices).toEqual([expect.objectContaining({ what: 'event' })]);
+  });
+
   it('an island day replacing one merges only what grows: wishes, watering, the spot; the claims are the new row’s (health A8)', () => {
     const row = (id: string, o: object) => ev(id, 'island', { date: '2026-11-02', taken: [], puts: [], shakes: [], watered: [], wishes: {}, ...o });
     a('event', row('i1', { taken: ['catch:a', 'catch:b'], watered: ['fl:1:2'], wishes: { '2026-11-03': 3 }, at: [10, 20] }));
