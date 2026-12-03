@@ -3,7 +3,8 @@
 # it at 19:30 UTC (04:30 Tokyo, after the relay's 03:00 batch and places-details' 03:30; its/worker/src/dispatch.ts),
 # the schedule the backstop, skipping itself after a dispatched run in 20 h; and on demand. It gates nothing and stays
 # green: any test failing even once (or the hunt itself broken) opens or comments on the one `flake` issue with the
-# shards' summaries, worst first (.github/scripts/ops-issue.sh), a clean night closes it.
+# shards' summaries, worst first (.github/scripts/ops-issue.sh), a clean night closes it. A shard GitHub's macOS pool
+# never gave a machine is hunted once more after the rest (`unacquired`, `hunt-again`).
 name: e2e flake hunt
 
 on:
@@ -90,7 +91,7 @@ jobs:
         working-directory: app
     env:
       E2E_RENDER: none
-    steps:
+    steps: &hunt-steps
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
@@ -145,10 +146,50 @@ jobs:
           path: app/flake
           retention-days: 3
 
+  # The shards GitHub's macOS arm64 pool never gave a machine: cancelled ~15 min after queueing with no step run ("The
+  # job was not acquired by Runner of type hosted even after multiple attempts"; 2 of 5 on 12-02, 1 on 11-09), not the
+  # hunt's timeout. Their numbers as a JSON list for hunt-again, [] when every shard ran.
+  unacquired:
+    needs: [build, hunt]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      shards: ${{ steps.find.outputs.shards }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shards=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select((.name | test("^hunt \\([0-9]+\\)$")) and .conclusion == "cancelled" and (.steps | length) == 0)
+              | .name | capture("\\((?<n>[0-9]+)\\)").n' | jq -cs 'map(tonumber) | sort') || shards='[]'
+          echo "no machine: $shards"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
+  # Those shards once more (the hunt's steps), the pool freer by now; still none, the file job says hunt_broken.
+  hunt-again:
+    needs: unacquired
+    if: ${{ !cancelled() && needs.unacquired.outputs.shards != '' && needs.unacquired.outputs.shards != '[]' }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.unacquired.outputs.shards) }}
+    defaults:
+      run:
+        working-directory: app
+    env:
+      E2E_RENDER: none
+    steps: *hunt-steps
+
   # The night's verdict → the `flake` issue: a shard red (a test failed that wasn't the browser crashing), a shard with
   # no verdict or the build broken (hunt_broken); all clean closes it.
   file:
-    needs: [due, hunt]
+    needs: [due, hunt, unacquired, hunt-again]
     if: always() && needs.due.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -178,6 +219,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HUNT: ${{ needs.hunt.result }}
+          AGAIN: ${{ needs.unacquired.outputs.shards }}
+          AGAIN_RESULT: ${{ needs.hunt-again.result }}
         run: |
           red=0 none=0
           for i in 1 2 3 4 5; do
@@ -189,7 +232,7 @@ jobs:
           why=
           # the title says the specs' names ("9 tests failed: guest, gymbot, players, pond +4 more"); the places are in the body
           [ "$red" = 0 ] || why=$(printf '%s\n' "$where" | node app/scripts/flake-why.ts)
-          [ "$none" = 0 ] || why="${why:+$why; }hunt_broken: $none of 5 shards gave no verdict (the hunt: $HUNT)"
+          [ "$none" = 0 ] || why="${why:+$why; }hunt_broken: $none of 5 shards gave no verdict (the hunt: $HUNT${AGAIN:+; no machine at first: $AGAIN, again: $AGAIN_RESULT})"
           counts=$(cat flake/flake-*/summary.md 2>/dev/null | head -c 60000) || counts=
           WHY=$why COUNTS="${counts:-no summaries}" LOOK="docs/ops/testing.md \"CI\" (\`npm run e2e:flakes\`; quarantine: \`npm run e2e:quarantine\`)" \
             .github/scripts/ops-issue.sh flake "flake hunt"
