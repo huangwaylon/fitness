@@ -107,6 +107,9 @@ test('✓ saves the river to the east coast: one burst, the partner has it, the 
   const partner = await context.newPage();
   await partner.goto('?demo&as=B&date=2026-11-04T12:00');
   await partner.waitForFunction(() => (window as unknown as { __layout?: unknown }).__layout);
+  // (its 3D island up on the old river first, while its tab is in front: a ground still being made when the river
+  // came was made on it, no rebuild to count; the change lands on a mounted island, the rebuild this checks)
+  await partner.waitForFunction(() => !!(window as unknown as { __world3d?: { onLayout(): boolean } }).__world3d?.onLayout(), null, { timeout: 30_000 });
   const page = await context.newPage();
   await open(page);
   const kind = (p: Page, c: number, r: number) => p.evaluate(([c, r]) => (window as unknown as { __layout: { kind(c: number, r: number): string } }).__layout.kind(c, r), [c, r] as const);

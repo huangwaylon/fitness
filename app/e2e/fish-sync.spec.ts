@@ -26,7 +26,10 @@ async function open(page: Page, as = '', fish = true) {
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
   await page.goto(`?demo${as}&${Q}`);
   expect(await is3d(page)).toBe(true);
-  if (fish) await expect.poll(() => h(page, (w) => w.__fish?.fish().some((f) => f.water === 'sea') ?? false), { timeout: 15_000 }).toBe(true);
+  // (window.__fish comes with the critters' chunk, lazy: after the 3D island's loaded() at times, fish-sync:84's red
+  // reading __fish.lines() on B)
+  await page.waitForFunction(() => !!(window as unknown as { __fish?: unknown }).__fish, null, { timeout: 15_000 });
+  if (fish) await expect.poll(() => h(page, (w) => w.__fish.fish().some((f) => f.water === 'sea')), { timeout: 15_000 }).toBe(true);
 }
 /** A casts at its shadow from the beach by it (NH casts from where it stands): where its float went (world). A's tab
  *  in front first (the tab opened last is; a hidden tab's island takes no taps: the cast never came, fish-sync:121 red

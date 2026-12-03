@@ -39,6 +39,15 @@ describe('the demo relay (two tabs and the guest’s over a BroadcastChannel)', 
     expect(g.heard[0]).toMatchObject({ kind: 'say', text: 'go', who: 'A' });
   });
 
+  it('a tab’s second relay (the island’s after すごろく’s, one player) is answered too: it has the other tab here at once', async () => {
+    vi.stubGlobal('addEventListener', () => {});
+    vi.stubGlobal('removeEventListener', () => {});
+    const a = open('A'), b1 = open('B');
+    await until(() => a.live.status().here.length === 1 && b1.live.status().here.length === 1);
+    const b2 = open('B');
+    await until(() => b2.live.status().here.join() === 'A');
+  });
+
   it('a music stage set from a clock more than MUSIC_SKEW_MS off is taken at the relay’s clock, as the relay does', async () => {
     vi.stubGlobal('addEventListener', () => {});
     vi.stubGlobal('removeEventListener', () => {});

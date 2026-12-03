@@ -72,6 +72,7 @@
   import { buildGround, groundSteps, type Ground as LayoutGround, type Look } from './terrain.ts';
   import { fieldsFrom, primeFields } from '#lib/layout/fieldsPrime.ts';
   import { hasFields } from '#lib/layout/fields.ts';
+  import { diffLayouts } from '#lib/layout/diff.ts';
   import { meshKeyOf } from '#lib/layout/mesh.ts';
   import { bootReport, lateCards, lateModels, progsOf, watchBoot, type BootClock, type BootReport } from './boot.ts';
   import { watchRest } from './rest.ts';
@@ -1114,8 +1115,9 @@
    *  two at a time, its bake: terrain.ts groundSteps): the mount was one long task (~37 ms desktop WebKit, ~150 on a
    *  phone, L2's trace 130-210 at 4x CPU) and a tap on the HUD just shown waited for it; now each piece ~3-10 ms
    *  (desktop), the taps answered between. Nothing is drawn before the mount, so the island still appears whole. A
-   *  context refused here: the mount asks again (its retry). */
-  let ahead: { renderer: WebGLRenderer; ground: LayoutGround; at: number } | null = null;
+   *  context refused here: the mount asks again (its retry). `layout`: the one the ground was made for (a change landing
+   *  meanwhile is caught up once the mount listens: its ground was the old river, editor-river:141's red). */
+  let ahead: { renderer: WebGLRenderer; ground: LayoutGround; layout: Layout; at: number } | null = null;
   const nextTask = () => new Promise<void>((ok) => setTimeout(ok, 0));
   async function prepare(gone: () => boolean): Promise<void> {
     if (!canvas || gone()) return;
@@ -1126,12 +1128,13 @@
     } catch {
       return;
     }
-    const steps = groundSteps(layoutNow(), { renderer, look: lookNow(), stairs: false, px: groundPx(o.soft) });
+    const layout = layoutNow();
+    const steps = groundSteps(layout, { renderer, look: lookNow(), stairs: false, px: groundPx(o.soft) });
     for (;;) {
       await nextTask();
       if (gone()) return void endRenderer(renderer);
       const r = steps.next();
-      if (r.done) return void (ahead = { renderer, ground: r.value, at });
+      if (r.done) return void (ahead = { renderer, ground: r.value, layout, at });
     }
   }
   function mount(retry?: () => void): (() => void) | undefined {
@@ -1142,9 +1145,12 @@
     const o = mountOpts();
     ahead = null;
     try {
-      groundLayout = layoutNow();
       groundWait = null;
-      e = createIsland(canvas, (renderer) => (lground = made?.renderer === renderer ? made.ground : buildGround(layoutNow(), { renderer, look: lookNow(), stairs: false, px: groundPx(o.soft) })), { ...o, renderer: made?.renderer });
+      e = createIsland(canvas, (renderer) => {
+        const kept = made?.renderer === renderer ? made : null;
+        groundLayout = kept?.layout ?? layoutNow();
+        return (lground = kept?.ground ?? buildGround(groundLayout, { renderer, look: lookNow(), stairs: false, px: groundPx(o.soft) }));
+      }, { ...o, renderer: made?.renderer });
     } catch (err) {
       // (in IslandLog either way: a context refused, NoWebGL, is tried again once, as WebKit under load gives one back
       // a moment later; anything else, a bug in what's built on it, isn't)
@@ -1280,10 +1286,10 @@
     // answer rebuilds them all (an earlier one, no longer the island's, rebuilds nothing).
     const pendingChunks = new Set<number>();
     const isNow = (l: Layout) => meshKeyOf(layoutNow()) === meshKeyOf(l);
-    const offLayout = layoutStore.on(({ diff }) => {
-      if (!lground || !diff.chunks.length) return;
+    const rebuild = (chunks: number[]) => {
+      if (!lground || !chunks.length) return;
       const l = layoutNow();
-      for (const c of diff.chunks) pendingChunks.add(c);
+      for (const c of chunks) pendingChunks.add(c);
       groundWait ??= groundLayout;
       void primeFields(l, 4000, isNow).then(() => {
         if (!lground || eng !== e || !isNow(l) || !pendingChunks.size) return;
@@ -1294,7 +1300,10 @@
         groundWait = null;
         e.water(isWater);
       });
-    });
+    };
+    const offLayout = layoutStore.on(({ diff }) => rebuild(diff.chunks));
+    // (a change that landed while the ground was being made ahead, before this listened: its chunks rebuilt now)
+    if (groundLayout && !isNow(groundLayout)) rebuild(diffLayouts(groundLayout, layoutNow()).chunks);
     e.water(isWater);
     listen3d((id, k) => {
       if (e.things.has(id)) e.things.jiggle(id, k);
