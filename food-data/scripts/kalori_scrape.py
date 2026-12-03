@@ -17,7 +17,8 @@ A shard owns the shops with crc32(slug) % shards == N. A run: the shops index (s
 in-shard canary (a product this shard holds with a table must still show one); discovery of each shop not
 discovered since --since (its listing pages until a 404, the ids checked against the stated 全N品, re-walked up to
 MAX_PASSES on a mismatch); then the product pages `wanted` says: new, a changed sitemap lastmod, listed flipped, an
-older parser, a retryable failure, --refetch-before, or (--recheck-no-nutrition) a final no-nutrition. A product
+older parser, a record without its shop's name, a retryable failure, --refetch-before, or (--recheck-no-nutrition) a
+final no-nutrition. A product
 held but in neither its (whole) listing nor the sitemap gets a gone line: its last record, listed false, gone true;
 so does one whose page is a 404 (once: asked again on a new lastmod), and every product of a shop off the index whose
 listing is a 404 (the shop removed). A product that stops giving a record (a final no-nutrition, failed for good)
@@ -41,7 +42,7 @@ listing page 1 without a product link, DRIFT_STREAK drift pages in a row, no rec
 this run's failure and no-nutrition marks undone; 5 more new no-nutrition marks than max(25, 2% of the fetches),
 undone; 6 a diff over its limits. A shard's state and data are saved whatever stops it (signals too).
 """
-import argparse, glob, gzip, json, os, re, shutil, signal, sys, time, urllib.error, urllib.request, zlib
+import argparse, glob, gzip, http.client, json, os, re, shutil, signal, sys, time, urllib.error, urllib.request, zlib
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
@@ -69,6 +70,7 @@ CANARY_EST = ('fujisoba', '2764908')
 CANARY_DRINK = ('starbucks', '3106035')
 
 LDJSON = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
+SHOP_CRUMB = re.compile(r'/ja/shops/[^/]+/products/$')   # the breadcrumb's shop: its listing
 TITLE = re.compile(r'<title>(.*?)</title>', re.S)
 META_DESC = re.compile(r'<meta name="description" content="([^"]*)"')
 EXPECTED = re.compile(r'全([\d,]+)品')
@@ -183,6 +185,24 @@ def tableless_values(html, item):
     return dict(zip(('kcal', 'p', 'f', 'c'), (float(x) for x in m.groups()))) if m else None
 
 
+def shop_name_of(item, html=''):
+    """The shop's name: the JSON-LD's `menuAddOn`, the offer's seller, or the breadcrumb's shop (pages carry some of
+    them, none for certain); else None."""
+    offers = item.get('offers')
+    offer = offers[0] if isinstance(offers, list) and offers else offers
+    seller = offer.get('seller') if isinstance(offer, dict) else None
+    names = [item.get('menuAddOn'), seller.get('name') if isinstance(seller, dict) else None]
+    for m in LDJSON.finditer(html):
+        try:
+            b = json.loads(m.group(1))
+        except ValueError:
+            continue
+        if isinstance(b, dict) and b.get('@type') == 'BreadcrumbList':
+            names += [e.get('name') for e in b.get('itemListElement') or []
+                      if isinstance(e, dict) and SHOP_CRUMB.search(str(e.get('item') or ''))]
+    return next((n.strip() for n in names if isinstance(n, str) and n.strip()), None)
+
+
 def product_fields(html, item, rows=None):
     """A record's page fields: name, shop_name, genre, ended, image_id, table, nutrients. nutrients: the rows shown,
     each {v, est}, the value the JSON-LD's (exact; salt from sodium mg) unless it has none or disagrees; without a
@@ -207,7 +227,7 @@ def product_fields(html, item, rows=None):
         nutrients = {k: {'v': v, 'est': True} for k, v in (tableless_values(html, item) or {}).items()}
     g = GENRE.search(html)
     img = IMAGE_ID.search(str(item.get('image') or ''))
-    return {'name': (item.get('name') or '').strip(), 'shop_name': item.get('menuAddOn'),
+    return {'name': (item.get('name') or '').strip(), 'shop_name': shop_name_of(item, html),
             'genre': g.group(1) if g else None, 'ended': '販売終了' in title_of(html),
             'image_id': int(img.group(1)) if img else None, 'table': bool(rows), 'nutrients': nutrients}
 
@@ -382,12 +402,13 @@ class Http:
         url = path if path.startswith('http') else self.base + path
         headers = {}
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=60) as r:
-                status, body = r.status, r.read()
-        except urllib.error.HTTPError as e:
-            with e:
-                status, body, headers = e.code, e.read(), e.headers
-        except (urllib.error.URLError, OSError) as e:
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=60) as r:
+                    status, body = r.status, r.read()
+            except urllib.error.HTTPError as e:
+                with e:   # an error page's body read can time out too: a network error, as below
+                    status, body, headers = e.code, e.read(), e.headers
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             self.net_streak += 1
             self.log('  net error %s: %s' % (url, type(e).__name__))
             if self.net_streak >= MAX_NET_ERRORS:
@@ -576,7 +597,7 @@ class Shard:
                 return self.before(f.get('checked_at'))
             if f and f.get('status') == NO_NUTRITION and self.recheck:
                 return True
-            return (rec.get('parser', 2) < RECORDS_FROM or moved(rec.get('lastmod'))
+            return (rec.get('parser', 2) < RECORDS_FROM or moved(rec.get('lastmod')) or not rec.get('shop_name')
                     or rec.get('listed') is not listed or bool(f) and f.get('attempts', 0) < MAX_ATTEMPTS)
         if f is None or self.before(f.get('checked_at')):
             return True
@@ -774,7 +795,7 @@ def run_shard(a, log=print):
 # ---------- canary ----------
 def check_canary(http, log=print):
     """0 when the index (shops in categories), a listing (a total, links), a product with 推定 badges and a drink's
-    table parse; 4 (drift) or 3 (network) else. A canary product gone (404) is skipped, not drift."""
+    table and shop name parse; 4 (drift) or 3 (network) else. A canary product gone (404) is skipped, not drift."""
     def page(path):
         r = http.get(path)
         if r is None:
@@ -798,8 +819,9 @@ def check_canary(http, log=print):
             log('canary: %s/%s gone (404), skipped' % (s, pid))
             continue
         kind, what = classify(html) if status == 200 else ('failed', 'HTTP %d' % status)
-        if kind != 'record' or not what['table'] or need_est and not any(n['est'] for n in what['nutrients'].values()):
-            log('canary: %s/%s: %s' % (s, pid, what if kind != 'record' else 'no table or no 推定 badge'))
+        if kind != 'record' or not what['table'] or not what['shop_name'] \
+                or need_est and not any(n['est'] for n in what['nutrients'].values()):
+            log('canary: %s/%s: %s' % (s, pid, what if kind != 'record' else 'no table, shop name or 推定 badge'))
             return 4
         checked.append('%s/%s %s kcal' % (s, pid, what['nutrients']['kcal']['v']))
     if not checked:

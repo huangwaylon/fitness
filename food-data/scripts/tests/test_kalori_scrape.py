@@ -55,6 +55,23 @@ class Parsers(unittest.TestCase):
         self.assertEqual((f['name'], f['shop_name'], f['genre'], f['image_id'], f['ended'], f['table']),
                          ('かけそば(うどん)', '名代富士そば', 'noodle', 29258, False, True))
 
+    def test_shop_name_from_the_seller(self):
+        # pages without menuAddOn name the shop as the offer's seller
+        html = fixture('product_normal.html').replace(
+            '"menuAddOn":"名代富士そば"', '"offers":{"@type":"Offer","price":480,"seller":{"@type":"Organization","name":"名代富士そば"}}')
+        self.assertNotIn('menuAddOn', html)
+        self.assertEqual(K.classify(html)[1]['shop_name'], '名代富士そば')
+        self.assertEqual(K.shop_name_of({'offers': [{'seller': {'name': ' すき家 '}}]}), 'すき家')
+        self.assertIsNone(K.shop_name_of({'offers': {'price': 1}}))
+        # neither (a page with no price): the breadcrumb's shop, the crumb linking its listing
+        crumbs = ('<script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":['
+                  '{"position":2,"name":"ショップ一覧","item":"https://kalori.jp/ja/shops/"},'
+                  '{"position":3,"name":"スターバックス","item":"https://kalori.jp/ja/shops/starbucks/products/"},'
+                  '{"position":4,"name":"ラテ","item":"https://kalori.jp/ja/shops/starbucks/products/3106035/"}]}</script>')
+        bare = nameless(fixture('product_drink.html'))
+        self.assertIsNone(K.classify(bare)[1]['shop_name'])
+        self.assertEqual(K.classify(bare.replace('</head>', crumbs + '</head>', 1))[1]['shop_name'], 'スターバックス')
+
     def test_drink(self):
         kind, f = K.classify(fixture('product_drink.html'))
         self.assertEqual(kind, 'record')
@@ -110,6 +127,13 @@ class Parsers(unittest.TestCase):
         self.assertEqual(urls, {('a', '1'): '2026-01-01'})
 
 
+def nameless(html):
+    """A product page that names no shop: no menuAddOn, no breadcrumb."""
+    html = re.sub(r'"menuAddOn":"[^"]*",?', '', html)
+    return re.sub(r'<script type="application/ld\+json">\{"@context":"https://schema.org","@type":"BreadcrumbList".*?</script>',
+                  '', html, flags=re.S)
+
+
 def rec(shop, pid, at='2026-11-01T00:00:00+00:00', lastmod='L1', kcal=100.0, **kw):
     r = {'shop': shop, 'id': str(pid), 'url': 'u', 'lastmod': lastmod, 'fetched_at': at, 'parser': K.PARSER_VERSION,
          'listed': True, 'name': 'n%s' % pid, 'shop_name': 's', 'shop_category': None, 'genre': None, 'ended': False,
@@ -160,6 +184,8 @@ class Wanted(unittest.TestCase):
         self.assertTrue(sh.wanted('a/6', 'L2', True))
         sh.failures['a/7'] = dict(nonut, parser=2)
         self.assertTrue(sh.wanted('a/7', 'L1', True))                        # marked before the 0 kcal rule
+        sh.have['a/8'] = rec('a', 8, shop_name=None)
+        self.assertTrue(sh.wanted('a/8', 'L1', True))                        # a record without its shop's name
 
     def test_record_then_no_record(self):
         sh = self.shard()
@@ -802,6 +828,17 @@ class FakeSite(unittest.TestCase):
             self.assertEqual(self.scrape(), 3, self.log)
         self.assertTrue(os.path.exists(self.state))
 
+    def test_an_error_page_timing_out_is_a_network_error(self):
+        # a 404 whose body read times out: counted as a network error (exit 3 in a row, retried), never a crash (1)
+        def slow_404(req, timeout=None):
+            e = urllib.error.HTTPError(req.full_url, 404, 'Not Found', {}, io.BytesIO())
+            e.read = mock.Mock(side_effect=TimeoutError('The read operation timed out'))
+            raise e
+        self.menu()
+        with mock.patch.object(K, 'MAX_NET_ERRORS', 2), mock.patch.object(K.urllib.request, 'urlopen', side_effect=slow_404):
+            self.assertEqual(self.scrape(), 3, self.log)
+        self.assertIn('  net error', '\n'.join(self.log))
+
     def test_crash_and_signal_save_state(self):
         self.menu()
         with mock.patch.object(K.Shard, 'canary', side_effect=ValueError('boom')), \
@@ -830,6 +867,8 @@ class FakeSite(unittest.TestCase):
         self.assertEqual(K.main(['canary'], log=self.log.append), 0, self.log)
         pages['/ja/shops/starbucks/products/3106035/'] = without_table(fixture('product_drink.html'))
         self.assertEqual(K.main(['canary'], log=self.log.append), 4)
+        pages['/ja/shops/starbucks/products/3106035/'] = nameless(fixture('product_drink.html'))
+        self.assertEqual(K.main(['canary'], log=self.log.append), 4)                    # no shop name
         pages['/ja/shops/starbucks/products/3106035/'] = fixture('product_drink.html')
         pages['/ja/shops/fujisoba/products/2764908/'] = fixture('product_drink.html')   # no 推定 badge
         self.assertEqual(K.main(['canary'], log=self.log.append), 4)

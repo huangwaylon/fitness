@@ -115,6 +115,10 @@ class Convert(unittest.TestCase):
     def test_brand_falls_back_to_the_slug(self):
         doc, _ = self.conv([row(1, 'イカ定食', shop='nami', shop_name=None)])
         self.assertEqual(doc['shops'], {'nami': {'name': 'nami'}})
+        # a record without the name (a page that lacks it) never hides the name another record gives, in either order
+        for rows in ([row(1, 'イカ定食', shop='nami', shop_name='波'), row(2, 'タコ定食', shop='nami', shop_name=None)],
+                     [row(2, 'タコ定食', shop='nami', shop_name=None), row(1, 'イカ定食', shop='nami', shop_name='波')]):
+            self.assertEqual(self.conv(rows)[0]['shops'], {'nami': {'name': '波'}})
 
     def test_loader_keys_never_shipped(self):
         # sv, the 1食 portion and brand (the header's shop name) are the app's loader's (db.ts fillIn, portionsOf)

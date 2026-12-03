@@ -874,7 +874,8 @@ def convert(rows, aliases=None, off=None, names=None):
             drop['near_duplicate'] += 1
             if better(r) > better(sibs[near][0]):
                 sibs[near] = (r, name, cat)
-        shop_names[r['shop']] = shop_name
+        if shop_name != r['shop'] or r['shop'] not in shop_names:   # a record without its shop's name never hides one
+            shop_names[r['shop']] = shop_name
     # the lossy steps (an order code, a trailing note or price, a long name's tail), each only where no names would meet
     final = {(shop, r['id']): [r, name, cat] for (shop, _), sibs in kept.items() for r, name, cat in sibs}
     for cut in (uncoded, undecorated, unsuffixed, short):

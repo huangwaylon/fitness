@@ -11,7 +11,7 @@
 # every input has its default as a fallback (`inputs.x || 'default'`) and behaves as a default dispatch. GitHub drops
 # scheduled runs: its-bot's cron dispatches the week's (`weekly`) from an hour past the schedule when no run is this
 # week's (its/worker/src/dispatch.ts dispatchKalori: a weekly run is the schedule's or one named by run-name below). A
-# weekly run finding a dated release published in the last 12 h stops before the canary (GitHub's tick ran late,
+# weekly run finding a dated release published since this week's slot stops before the canary (GitHub's tick ran late,
 # after its-bot's dispatch had refreshed): never a run by hand. Only a run on
 # main publishes. The token is given only to the steps that call `gh`: never to npm's.
 name: Kalori scrape
@@ -87,15 +87,19 @@ jobs:
       code: ${{ steps.canary.outputs.code }}
       published: ${{ steps.fresh.outputs.tag }}
     steps:
-      # A weekly run (the schedule's, its-bot's `weekly`) after a dated release published in the last 12 h: this week's
-      # refresh is done (GitHub's tick ran late, after its-bot's dispatch), so nothing else runs, the status left as is.
+      # A weekly run (the schedule's, its-bot's `weekly`) after a dated release published since this week's slot (the
+      # cron's last Tuesday 17:41 UTC): this week's refresh is done (GitHub's tick ran late, after its-bot's dispatch,
+      # up to a day late), so nothing else runs, the status left as is.
       - name: A refresh published already
         id: fresh
         if: github.event_name == 'schedule' || inputs.weekly == true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          since=$(date -u -d '12 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          now=$(date -u +%s)
+          slot=$(( $(date -u -d "$(date -u +%F) 17:41" +%s) - ( ($(date -u +%u) - 2 + 7) % 7 ) * 86400 ))
+          [ "$slot" -le "$now" ] || slot=$((slot - 7 * 86400))
+          since=$(date -u -d "@$slot" +%Y-%m-%dT%H:%M:%SZ)
           tag=$(gh release list --limit 20 --json tagName,publishedAt,isDraft,isPrerelease | jq -r --arg since "$since" \
             '[.[] | select((.tagName | test("^kalori-[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?$")) and (.isDraft | not) and (.isPrerelease | not) and .publishedAt >= $since)] | first | .tagName // empty')
           [ -z "$tag" ] || echo "::notice::$tag was published since $since: this week's refresh is done, nothing runs"
@@ -504,7 +508,7 @@ jobs:
         if: >-
           steps.coverage.outcome != 'success' &&
           (inputs.wip_tag || 'kalori-wip') == 'kalori-wip' && !inputs.only_shops && !inputs.max_requests
-        run: echo "::notice::coverage incomplete (see the summary); the retry's round, or another dispatch, continues"; exit 1
+        run: echo "::error::coverage incomplete (see the summary); a retry round follows only for shards at the site's limits or lost (the retry job), else the status's alert says why and next week's run or a dispatch continues"; exit 1
       - name: Note a partial run's coverage
         if: >-
           steps.coverage.outcome != 'success' &&
