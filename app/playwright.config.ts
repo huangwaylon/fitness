@@ -31,7 +31,8 @@ const file = (f: string) => new RegExp(`(^|/)${f.replace(/[.*+?^${}()|[\]\\]/g, 
 /** The specs that change the server for everyone (serve-build.ts `/__e2e/deploy`: the worker's bytes): their three copies
  *  one at a time (chromium-x3-solo), as each runs its own tests in order; at once, one's deploy aborted another's
  *  navigation (sw-update's raceShell test, gate runs 43596052195). */
-const SHARED = /(^|\/)sw-update\.spec\.ts$/;
+/** (money-sw: `/__e2e/deploy-money`, お金's worker and shell.) */
+const SHARED = /(^|\/)(sw-update|money-sw)\.spec\.ts$/;
 const x3 = (p: Project, files: string[]): Project[] => {
   p.testIgnore = [...[p.testIgnore ?? []].flat(), ...X3.map(file)];
   const of = (fs: string[], name: string, more: Partial<Project> = {}): Project[] =>

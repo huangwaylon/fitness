@@ -2,8 +2,8 @@
 // each request is answered (only a same-origin GET of its own, never the relay), and activate's deletes (its own older
 // caches only); the island's worker never deletes its cache (caches.ts staleCaches).
 import { describe, expect, it } from 'vitest';
-import { MONEY_PREFIX, SHELL, staleCaches } from './caches.ts';
-import { heldDone, installMoney, isMoneyWorker, moneyCacheName, moneyFiles, moneyRoute, moneyShell, staleMoneyCaches } from './money.ts';
+import { MONEY_DESK, MONEY_PREFIX, SHELL, staleCaches } from './caches.ts';
+import { heldDone, installMoney, isMoneyWorker, moneyCacheName, moneyFiles, moneyNav, moneyRoute, moneyShell, staleMoneyCaches } from './money.ts';
 
 const ROOT = 'https://island.example/';
 const SCOPE = `${ROOT}money/`;
@@ -38,7 +38,7 @@ describe('money worker', () => {
 
   it('activate deletes its own older caches only', () => {
     const cur = moneyCacheName('2026-11-28.bbb');
-    const keys = [`${MONEY_PREFIX}2026-11-27.aaa`, cur, `${SHELL}2026-11-28.bbb`, 'island-fonts-v1', 'island-offline-x'];
+    const keys = [`${MONEY_PREFIX}2026-11-27.aaa`, MONEY_DESK, cur, `${SHELL}2026-11-28.bbb`, 'island-fonts-v1', 'island-offline-x'];
     expect(staleMoneyCaches(keys, cur)).toEqual([`${MONEY_PREFIX}2026-11-27.aaa`]);
   });
 
@@ -94,5 +94,13 @@ describe('money worker: a launch', () => {
     expect(await (await moneyShell(c.cache, `${ROOT}money/`, '2026-11-29.aaa'))?.text()).toBe(html('2026-11-29.aaa'));
     expect(await moneyShell(c.cache, `${ROOT}money/`, '2026-11-29.bbb')).toBeUndefined();
     expect(await moneyShell(memCache().cache, `${ROOT}money/`, '2026-11-29.aaa')).toBeUndefined();
+  });
+
+  it("is the cached shell on the phone, online or not; the network on the desk online (its reload the deployed build)", () => {
+    expect(moneyNav({ own: true, desk: false, online: true })).toBe('shell');
+    expect(moneyNav({ own: true, desk: false, online: false })).toBe('shell');
+    expect(moneyNav({ own: true, desk: true, online: true })).toBe('net');
+    expect(moneyNav({ own: true, desk: true, online: false })).toBe('shell');
+    expect(moneyNav({ own: false, desk: false, online: true })).toBe('net');
   });
 });

@@ -1,7 +1,7 @@
 // お金's own app's worker (docs/finance.md "The /money app"): the same service-worker.js registered by /money/ alone
 // (`?entry=money`, scope /money/), so the home-screen app caches お金's few files, never the island's precache.
-// The decisions are pure (moneyRoute, moneyFiles, staleMoneyCaches, heldDone: money.test.ts); startMoney wires them.
-import { MONEY_PREFIX, copyChunks, isMoneyCache, isShellOf } from './caches.ts';
+// The decisions are pure (moneyRoute, moneyNav, moneyFiles, staleMoneyCaches, heldDone: money.test.ts); startMoney wires them.
+import { MONEY_DESK, MONEY_PREFIX, copyChunks, isMoneyCache, isShellOf } from './caches.ts';
 import { netOrSaved } from './netFallback.ts';
 
 /** The registration's query naming this worker (`?entry=money`). */
@@ -17,9 +17,9 @@ export const isMoneyWorker = (href: string): boolean => new URL(href).searchPara
 /** A version's cache. */
 export const moneyCacheName = (version: string): string => MONEY_PREFIX + version;
 
-/** The older money caches, the newest first (`keys` in creation order): never the island's, a saved area or anything
- *  else. */
-export const staleMoneyCaches = (keys: readonly string[], current: string): string[] => keys.filter((k) => isMoneyCache(k) && k !== current).reverse();
+/** The older money caches, the newest first (`keys` in creation order): never the island's, a saved area, the desk's
+ *  mark (MONEY_DESK) or anything else. */
+export const staleMoneyCaches = (keys: readonly string[], current: string): string[] => keys.filter((k) => isMoneyCache(k) && k !== current && k !== MONEY_DESK).reverse();
 
 /** The key, in the current cache, of the older cache kept for the pages open at activate (`Held`). */
 const HELD_KEY = 'money/__held';
@@ -62,6 +62,14 @@ export async function moneyShell(cache: Pick<Cache, 'match'>, shell: string, ver
   const hit = await cache.match(shell);
   return hit && isShellOf(await hit.clone().text(), version) ? hit : undefined;
 }
+
+/**
+ * A navigation's answer: this version's cached shell at once (`own`), the phone's launch, on lie-fi or offline too;
+ * the network first (the cached shell if it fails) when there is no such shell, or online on the desk (`desk`: the
+ * page's MONEY_DESK mark), whose reload must be the deployed build (a desktop tab, online only): the cached shell
+ * first, a deploy was learnt only by the reload's own update check, taken by the reload after it.
+ */
+export const moneyNav = (o: { own: boolean; desk: boolean; online: boolean }): 'shell' | 'net' => (o.own && !(o.desk && o.online) ? 'shell' : 'net');
 
 /** How a request is answered: `nav` the cached shell (else the network); `file` the cache, else the network; `pass`
  *  the worker stays out of it (no respondWith: the browser's own fetch, nothing stored). */
@@ -131,13 +139,13 @@ export function startMoney(self: Worker, version: string): void {
       event.respondWith((async () => {
         const cache = await caches.open(name);
         const own = await moneyShell(cache, shell, version);
-        if (own) {
-          event.waitUntil(dropHeld().catch(() => {}));
-          return own;
-        }
-        // no shell of this version (a worker installed before it was cached): the network, else whatever is cached
+        const online = self.navigator.onLine !== false;
+        event.waitUntil(dropHeld().catch(() => {}));
+        if (own && moneyNav({ own: true, desk: await caches.has(MONEY_DESK), online }) === 'shell') return own;
+        // the desk online, or no shell of this version (a worker installed before it was cached): the network, else
+        // whatever is cached
         const net = fetch(req).then((r) => (r.ok ? r : null), () => null);
-        return netOrSaved(net, () => cache.match(shell), { online: self.navigator.onLine !== false });
+        return netOrSaved(net, () => cache.match(shell), { online });
       })());
       return;
     }

@@ -131,9 +131,10 @@ scope and start_url `/money/`, name お金; the old app's white ¥ on blue, 180 
 maskable; theme and background `#f7f5f2`, the old app's ground, as is the page's theme-color) and service worker.
 System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
 - **Worker** (`service-worker/money.ts`, `service-worker.js?entry=money`, scope `/money/`, cache `island-money-<version>`):
-  precaches the build's money/precache.json alone (never the island's ~3.6 MB), never stores `/api`. A launch is this version's
-  cached shell at once; the navigation's update check installs a deploy in the background, copying unchanged hashed
-  files from the older cache; activate keeps that older cache while a page open at the time is (`HELD_KEY`).
+  precaches money/precache.json alone, never `/api`. A launch is this version's cached shell at once; its update
+  check installs a deploy in the background (unchanged hashed files copied); activate keeps the old cache while a
+  page open then is (`HELD_KEY`). The desk online (`island-money-desk`) gets the network's page: a reload is the
+  deployed build (`moneyNav`).
 - **Pairing** (`MoneyPair.svelte`): the 8-letter ペアリングコード from a paired phone's お金 → 設定 (`pairredeem`), or
   the key pasted (`whoami`); the guest's: メンバー専用 (who may use it, 島に戻る). A paired app mints codes for another device (ほかの端末をつなぐ).
 - **Data** (`standalone.svelte.ts`): `snapshot {kinds: 'fin'}` paged, then polled `since` (≥ 30 s apart on return),

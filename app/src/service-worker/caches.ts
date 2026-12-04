@@ -11,6 +11,9 @@ export const isSavedArea = (name: string): boolean => name.startsWith(SAVED_PREF
  *  `island-money-<version>`. Never the island worker's to delete (one Safari origin holds both). */
 export const MONEY_PREFIX = 'island-money-';
 export const isMoneyCache = (name: string): boolean => name.startsWith(MONEY_PREFIX);
+/** The mark, there while /money/ shows the desk (routes/money: a wide window), that its worker answers a navigation
+ *  online from the network (a reload is the deployed build), not its cached shell first (the phone's launch). */
+export const MONEY_DESK = `${MONEY_PREFIX}desk`;
 /** An area's manifest's key in its cache (no tile's URL). */
 export const SAVED_MANIFEST = 'https://island-fund.invalid/__manifest';
 /** The page's own fetch of a tile to save (lib/offline/save.ts): the worker answers it from the network (USGS's and

@@ -76,12 +76,22 @@ createServer((req, res) => {
 /** The e2e's stand-in for a deploy (sw-update.spec): `/__e2e/deploy` changes the service worker's bytes from then on,
  *  as a deploy's new worker would (a browser fetches a worker's script itself: Playwright can't route it). */
 let deploys = 0;
+/** `/__e2e/deploy-money?v=<v>` (money-sw.spec): お金's worker (`?entry=money`) and its shell are build <v>'s from then
+ *  on (a deploy's new version: its own cache, its own shell), no `v` the build's own again. */
+let moneyAs = '';
+const builtVersion = (): string => (JSON.parse(readFileSync(join(root, '_app', 'version.json'), 'utf8')) as { version: string }).version;
 
 async function serve(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://x');
   const path = decodeURIComponent(url.pathname);
   if (path === '/__e2e/deploy') {
     res.writeHead(200, { 'content-type': 'text/plain' }).end(String(++deploys));
+    return;
+  }
+  if (path === '/__e2e/deploy-money') {
+    const v = url.searchParams.get('v') ?? '';
+    moneyAs = /^[\w.-]{1,40}$/.test(v) ? v : '';
+    res.writeHead(200, { 'content-type': 'text/plain' }).end(moneyAs);
     return;
   }
   if (path === base) {
@@ -100,7 +110,7 @@ async function serve(req: IncomingMessage, res: ServerResponse) {
   // the e2e's stand-in for a deploy's page (sw-update.spec): `?e2eVersion=<v>` serves the page as build <v>'s, its entry
   // chunks at new URLs (`?e2e=<v>`: in no cache, as a deploy's are), the bootstrap's CSP hash recomputed in the page and
   // the header
-  const asVersion = served.endsWith('.html') ? url.searchParams.get('e2eVersion') : null;
+  const asVersion = served.endsWith('.html') ? (url.searchParams.get('e2eVersion') ?? (moneyAs && served === join(root, 'money', 'index.html') ? moneyAs : null)) : null;
   let csp: [string, string] | null = null;
   if (asVersion && /^[\w.-]{1,40}$/.test(asVersion)) {
     const html = body.toString('utf8');
@@ -115,6 +125,7 @@ async function serve(req: IncomingMessage, res: ServerResponse) {
   }
   // `?e2eSlowBody=<ms>`: the page's headers at once, its body that late (a weak network's first bytes in time)
   const slowBody = served.endsWith('.html') ? Number(url.searchParams.get('e2eSlowBody') ?? 0) : 0;
+  if (moneyAs && path.endsWith('/service-worker.js') && url.searchParams.get('entry') === 'money') body = Buffer.from(body.toString('utf8').replaceAll(builtVersion(), moneyAs));
   if (deploys && path.endsWith('/service-worker.js')) body = Buffer.concat([body, Buffer.from(`\n// e2e deploy ${deploys}\n`)]);
   // (a type of _headers' over the file's: the models')
   const ruled = Object.fromEntries(Object.entries(headersFor(path)).map(([k, v]) => [k.toLowerCase(), v]));
