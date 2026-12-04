@@ -150,74 +150,40 @@ System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
 
 ## The desktop
 お金の管理, titled Money (`components/finance/desk/`, its own chunk; `DeskApp.svelte`, `deskStore.svelte.ts`): members,
-mouse and keyboard, online only (no queue: the record took a change, or Not sent with Retry, the same event ids).
-- **English:** `routes/money` sets the language to English while the window is wide (the desk's chunk awaits English's
-  catalog, so its first frame is English) and back to the device's (Japanese unless chosen) when it narrows to the
-  phone's view; the phone and the island never load English for it. The words: **Words**, above.
-- **Layout (Google Sheets'):** a 40px top row (Money, the balance, This computer); one 36px toolbar (Undo | Add expense,
-  Settle up | Export | the filters as selects and the search; while rows are ticked the bulk controls take the filters'
-  place, so the grid never moves); the formula bar; the grid; a bottom bar with the five views as sheet tabs at the left
-  (Entries, Recurring, Import, Settings, History: the shown one white, its words and a 3px underline the accent) and
-  the status at the right (the badge, Retry, unreadable rows, the last message).
-- **記録:** one virtualised table of every entry (`EntryTable.svelte`), sortable, each row's running balance (A's side),
-  a totals row for the filtered set. Filters in the URL (`from`, `to`, `payer`, `cat`, `kind`, `q`, `del`, `sort`,
-  `tab`: `filters.ts`).
-- **The grid:** rows of `GRID_ROW_H` (28px, `window.ts`; the import's stay `ROW_H` 36), given to CSS as `--row-h`; 1px
-  `--line` gridlines on every cell's right and bottom, square, full width, no row hover. A frozen head: a 20px strip of
-  column letters (A–I) over the grey titles (click to sort; a title's edge drags its width, kept on this computer), and a
-  56px gutter (the row's tick and its number). The cursor's letter and row number are lit (`--sunken`, a 2px accent
-  edge). The cursor is 2px of the accent; a range the accent's wash in a 1px accent edge (the cursor in it stays
-  white). Numbers right-aligned in tabular figures; the payer and kind plain text, a settlement's kind in the accent.
-- **Formula bar** (`data-desk-bar`): the name box (`F12`, `B3:F12`) and the cursor cell's text as a copy writes it
-  (`cellText`); typed into, it edits that cell through the same `cellWrite` / commit (Enter, Tab, Esc as in the cell;
-  the cell shows the draft as text, so there is one editor). Read-only cells show read only. A toolbar button, a tab or
-  the top row pressed while the bar has a draft drops it, never sends it (WebKit focuses no clicked button: the press
-  says where the focus went). `?` (the shortcuts) at its right end.
-- **Fill handle** (`data-desk-fill`): a 7×7 accent square at the range's bottom-right corner; dragged down (the window's
-  pointer events: rows scrolled away unmount) it grows the range, and on release the fill down (⌘D) is previewed.
-  With a range over the amounts, the totals row shows `Sum ¥n` beside `R×C`.
-- **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a cursor and range as in Sheets. A value
-  reads as typed (`readCell`, `money.ts parse*`, `cellEdit`: ￥１，２００, `2026/1/3`); refused, the
-  editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix:
-  nothing sent while one is; > 256 rows refused). Read only: 状態, 残高, a settlement's share. Copies: YYYY-MM-DD,
-  plain yen, A's `60%` (exact: `33.33%`, so a paste or ⌘D never rounds a share); the kind Expense / Settlement (an
-  older copy's 支出 / 精算 and 未分類 still read). A paste adds no rows; the new-row line (today, me, my default share, newDraft's first category, as 追加) is sent
-  once it has an amount, on Enter or leaving it; Esc drops.
-- **Batches** (`batches.ts`): every change is slot ops (before, after) sent as ONE `events` group, all or none
-  (≤ `GROUP_MAX`). A bulk change previews the count and the balance
-  before → after (neutral: difference ¥n), centred like Add / Settle up with a ✕; a delete needs "delete" typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
-  the inverse as another batch, skipping slots changed since; an added entry undone is deleted (`del`).
-- **履歴:** a row's, a cost's or the config's `finlog` in a drawer (who, when, each field before → after), 30 a
-  page (もっと見る). All of it: [History](#history).
-- **精算** prefilled with who owes whom; **定期:** every template field and a 12-month grid (recorded, due, not
-  scheduled; a due fixed amount records with a click; January carries its year); **設定:** categories, default shares,
-  presets (forward only; a save sends only the fields changed), アクセントカラー.
-- **Export** of the rows in view, English headers (Date, Memo, Category, Paid by, Share A (%), …): CSV (BOM, CRLF,
-  formula-like cells as text), a TSV copy, XLSX (`xlsx.ts`, loaded on use; its sheet Money).
-- **The key:** [the /money app's](#the-money-app) (`pair.ts`): このセッションだけ keeps it for the tab; 忘れる lets go.
-  No key, or the guest's: a member's ペアリングコード.
-- **The badge:** Live only while the record is reached; a send that couldn't reach it: Offline · Not sent (n) till a
-  send or read gets through.
-- **Words:** the Words above; `formatYen`'s half-width ¥; a share shown exact (33.33%) and
-  typed to the hundredth everywhere (grid, bulk bar, 定期, 設定, 取り込み). Dialogs and the drawer centred or docked
-  with a ✕ (the drawer a labelled Close), the focus back on their opener (WebKit focuses no clicked button); menus close on Esc, a press outside.
-- **The plain theme:** the phone's old-app look, never the island's: the system font stack (`--f-sans`) at 13–14px
-  (inputs and selects 16px, `inputs.test.ts`), tabular figures, 1px lines, flat 28px controls with 4px corners, one
-  filled button (Add expense), no pills, lips or rounded cards. The kit's parts inside (`ui/Sheet` dialogs, their ✕,
-  `.btn`, `.input`) get the same through tokens remapped on `.desk` (`--font-ui`, `--font-num`, `--fs-body`, `--r-btn`,
-  `--lip-h`…), so no island face or chunky button shows through. The panels (Recurring, Settings, History, Import, the
-  drawer, the dialogs) are plain white sections and lists with 1px separators.
-- **Colours:** the phone's (`fin-palette.css`) in this device's アクセントカラー (`data-fin-accent` on `.desk`:
-  `followAccent`), tokens only (`fin.test.ts` bans literal colours in the desk). Text 4.5:1, control edges `--ink-4`
-  3:1; the selection in the accent (never a fixed blue), so every preset works; `--sunken` waiting rows, the accent's
-  wash ticked rows and a range; `--danger` 削除 and refusals; money's direction never in a hue.
+mouse and keyboard, online only (the record took a change, or Not sent with Retry, the same event ids).
+- **English** while wide (`routes/money`), the device's language when narrow.
+- **Layout (Sheets'):** a top row (title, balance, This computer); one toolbar (Undo | Add expense, Settle up | Export |
+  filters and search; ticked rows' bulk controls take the filters' place); the formula bar; the grid; the five views as
+  sheet tabs at the bottom-left, the status at the right.
+- **記録** (`EntryTable.svelte`): every entry, windowed (`GRID_ROW_H` 28, CSS `--row-h`; the import's `ROW_H` 36),
+  sortable, running balances (A's side), totals; filters in the URL (`filters.ts`). 1px gridlines, a frozen head
+  (letters over titles; edges resize), a gutter (tick, row number); the cursor and range in the accent.
+- **Formula bar:** the name box (`F12`, `B3:F12`) and the cell's `cellText`, edited through the same `cellWrite` /
+  commit (the cell shows the draft: one editor); a toolbar, tab or top-row press drops the draft (WebKit: DeskApp's
+  `pressed`). **Fill handle:** the range's corner dragged down grows it; released, ⌘D's preview. A range over the
+  amounts: `Sum ¥n` beside `R×C`.
+- **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a value reads as typed (full-width, `2026/1/3`); refused, the
+  editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix). Read
+  only: 状態, 残高, a settlement's share. Copies: YYYY-MM-DD, plain yen, A's exact `33.33%`, Expense / Settlement. A
+  paste adds no rows; the new-row line is sent once it has an amount, on Enter or leaving it; Esc drops.
+- **Batches** (`batches.ts`): slot ops (before, after) as ONE `events` group, all or none. A bulk change previews the
+  count and balance before → after; a delete needs "delete" typed; a row changed since is planned again. ⌘Z (50
+  deep) sends the inverse, skipping slots changed since.
+- **履歴:** a row's, cost's or the config's `finlog` in a drawer. **精算** prefilled; **定期:** every field and
+  a 12-month grid (a due amount records in a click); **設定:** categories, default shares, presets (forward
+  only), アクセントカラー. **Export** (rows in view): CSV, TSV copy, XLSX.
+- **The key:** [the /money app's](#the-money-app). The badge: Live only while the record is reached.
+- **Look:** the phone's plain old-app look, never the island's: `--f-sans` 13–14px (fields 16px), tabular figures,
+  1px lines, flat 28px controls, 4px corners, one filled button; the kit inside follows via tokens remapped on
+  `.desk`. Colours `fin-palette.css` in the device's アクセントカラー, tokens only (`fin.test.ts`): text 4.5:1, edges
+  `--ink-4` 3:1; money's direction never a hue.
 
 | keys (`?` lists them; `/` search, ⌘Z undo) | |
 |---|---|
 | arrows, Home / End, PgUp / PgDn, ⌘ arrow | move (Shift, a drag, Shift-click: a range) |
 | a key · Enter / F2 / double click | edit, replacing · keeping the value |
 | Enter · Tab (Shift: back) · Esc | save, go down · right; drop |
-| Delete | empty memos, categories (never a row; more than one row previewed) |
+| Delete | empty memos, categories (never a row) |
 | ⌘C · ⌘V | the range as TSV · a TSV / CSV block at the cursor |
 | ⌘D · ⌘Enter | fill down · the typed value into the range's column |
 
