@@ -7,7 +7,6 @@
   import { FEED_START, feedGroups, fieldDiffs, groupLine, historyTable, monthWindow, netText, readFeed, subjectOf, whenText, whoName, type Feed, type LogFilter, type LogRead } from '../history.ts';
   import { FeedPager } from '../history.svelte.ts';
   import { toCsv } from './exportRows.ts';
-  import Phrases from '../../ui/Phrases.svelte';
 
   type Who = NonNullable<LogFilter['who']>;
   interface Props {
@@ -71,30 +70,30 @@
     save(`okane-history-${month || today}.csv`, new Blob([toCsv(historyTable(feedGroups(got, span), names))], { type: 'text/csv;charset=utf-8' }));
   }
   const say = (e: string): string =>
-    e === 'budget' || e === 'busy' ? '今は読み込めません。少し待ってからもう一度お試しください。' : e === 'offline' ? 'オフラインです。' : '読み込めませんでした。';
+    e === 'budget' || e === 'busy' ? 'Can’t load right now. Wait a little and try again.' : e === 'offline' ? 'You’re offline.' : 'Couldn’t load.';
 </script>
 
 <section class="hist" data-desk-log>
   <div class="filters" role="search">
-    <label>人
-      <select bind:value={who} data-lf="who"><option value="">全員</option><option value="A">{names.A}</option><option value="B">{names.B}</option><option value="imp">移行</option></select>
+    <label>Who
+      <select bind:value={who} data-lf="who"><option value="">Anyone</option><option value="A">{names.A}</option><option value="B">{names.B}</option><option value="imp">Migration</option></select>
     </label>
-    <label>月
-      <select bind:value={month} data-lf="month"><option value="">すべて</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+    <label>Month
+      <select bind:value={month} data-lf="month"><option value="">All</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
     </label>
-    <label>種別
-      <select bind:value={type} data-lf="type"><option value="">すべて</option><option value="fin_e">支出</option><option value="fin_t">定期</option><option value="fin_c">設定</option></select>
+    <label>Kind
+      <select bind:value={type} data-lf="type"><option value="">All</option><option value="fin_e">Entries</option><option value="fin_t">Recurring</option><option value="fin_c">Settings</option></select>
     </label>
-    <button type="button" class="export" disabled={exporting} onclick={() => void exportCsv()} data-log-export>CSVで書き出す</button>
-    {#if progress}<span class="note" role="status">書き出し中…（{progress}件）</span>{/if}
+    <button type="button" class="export" disabled={exporting} onclick={() => void exportCsv()} data-log-export>Export CSV</button>
+    {#if progress}<span class="note" role="status">Exporting… ({progress} rows)</span>{/if}
     {#if exportError}<span class="note" role="status" data-log-export-error>{say(exportError)}</span>{/if}
   </div>
 
   <div class="list">
     {#if error && !groups.length}
-      <p class="note" role="status" data-log-error={error}><Phrases text={say(error)} /></p>
+      <p class="note" role="status" data-log-error={error}>{say(error)}</p>
     {:else if !groups.length}
-      <p class="soft"><Phrases text={pager.busy ? '…' : 'まだ変更はありません'} /></p>
+      <p class="soft">{pager.busy ? '…' : 'No changes yet'}</p>
     {:else}
       <ol class="groups">
         {#each groups as g (g.key)}
@@ -111,7 +110,7 @@
               <ul class="rows">
                 {#each g.rows as c (c.seq)}
                   <li data-log-row={c.id}>
-                    <span class="subj">{c.type === 'fin_e' && typeof c.after.d === 'string' ? `${c.after.d} ` : ''}{subjectOf(c)}{#if c.kind === 'add'} <em>追加</em>{/if}</span>
+                    <span class="subj">{c.type === 'fin_e' && typeof c.after.d === 'string' ? `${c.after.d} ` : ''}{subjectOf(c)}{#if c.kind === 'add'} <em>added</em>{/if}</span>
                     <ul class="chg">
                       {#each fieldDiffs(c, names) as f (f.k)}
                         <li data-log-field={f.k}><span class="k">{f.label}</span> {#if f.was !== null}<span class="was">{f.was}</span>{' → '}{/if}<span class="now">{f.now}</span></li>
@@ -124,8 +123,8 @@
           </li>
         {/each}
       </ol>
-      {#if error}<p class="note" role="status" data-log-error={error}><Phrases text={say(error)} /></p>{/if}
-      {#if pager.hasMore}<p><button type="button" disabled={pager.busy} onclick={() => pager.more()} data-log-feed-more>もっと見る</button></p>{/if}
+      {#if error}<p class="note" role="status" data-log-error={error}>{say(error)}</p>{/if}
+      {#if pager.hasMore}<p><button type="button" disabled={pager.busy} onclick={() => pager.more()} data-log-feed-more>Show more</button></p>{/if}
     {/if}
   </div>
 </section>

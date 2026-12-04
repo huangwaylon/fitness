@@ -96,7 +96,7 @@ export interface BulkPlan {
   tooMany: boolean;
 }
 
-const BULK_LABEL: Record<BulkChange['kind'], string> = { cat: 'カテゴリー変更', payer: '支払った人の変更', share: '分担の変更', del: '削除', restore: '元に戻す' };
+const BULK_LABEL: Record<BulkChange['kind'], string> = { cat: 'Change category', payer: 'Change who paid', share: 'Change share', del: 'Delete', restore: 'Restore' };
 
 /** A bulk change previewed: the batch it would send and what it does to the balance. `all`: every entry (the balance). */
 export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[], c: BulkChange, now: number, id: string): BulkPlan {
@@ -111,7 +111,7 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
   const netBefore = finNet(all);
   const netAfter = finNet(all.map((e) => after.get(e.id) ?? e));
   return {
-    batch: { id, label: `${BULK_LABEL[c.kind]}（${ops.length}件）`, ops },
+    batch: { id, label: `${BULK_LABEL[c.kind]} (${ops.length})`, ops },
     change: c,
     unchanged: selected.length - ops.length,
     netBefore,
@@ -143,5 +143,5 @@ export function inverseOf(b: Batch, current: (type: FinType, id: string) => Data
     const back = op.before ?? { ...op.after, del: now };
     ops.push({ type: op.type, before: cur, after: back });
   }
-  return { batch: { id, label: `取り消し: ${b.label}`, ops }, skipped };
+  return { batch: { id, label: `Undo: ${b.label}`, ops }, skipped };
 }

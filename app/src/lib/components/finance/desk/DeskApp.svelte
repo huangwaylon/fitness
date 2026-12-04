@@ -1,7 +1,8 @@
 <script lang="ts">
   // お金の管理: the desk view of /money/ on a wide screen, members only (docs/finance.md "The desktop"): the tabs, the
-  // status line, bulk changes, ⌘Z, the dialogs and the pairing screen; the data is deskStore.svelte.ts's. Colours:
-  // お金's (../fin-palette.css) in this device's アクセントカラー.
+  // status line, bulk changes, ⌘Z, the dialogs and the pairing screen; the data is deskStore.svelte.ts's. In English
+  // (the route sets the language while wide; its own copy written here in English). Colours: お金's
+  // (../fin-palette.css) in this device's アクセントカラー.
   import { onMount, untrack } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
@@ -43,7 +44,7 @@
   const first = viewFromParams(new URLSearchParams(location.search));
   let filter = $state<DeskFilter>(first.filter);
   let sort = $state<DeskSort>(first.sort);
-  const TABS = [['rec', '記録'], ['recur', '定期の支出'], ['imp', '取り込み'], ['cfg', '設定'], ['log', '変更履歴']] as const;
+  const TABS = [['rec', 'Entries'], ['recur', 'Recurring'], ['imp', 'Import'], ['cfg', 'Settings'], ['log', 'History']] as const;
   type Tab = (typeof TABS)[number][0];
   let tab = $state<Tab>(((t) => TABS.find(([k]) => k === t)?.[0] ?? 'rec')(new URLSearchParams(location.search).get('tab')));
   // (written once the typing pauses: deskParts debounced)
@@ -90,20 +91,23 @@
     toastTimer = setTimeout(() => (toast = null), 3200);
   }
   let online = $state(navigator.onLine);
-  // (the network up but the last send never reached the record is オフライン too, never ライブ beside 未送信)
+  // (the network up but the last send never reached the record is Offline too, never Live beside Not sent)
   const reach = $derived(online && !store.away);
-  const badge = $derived(liveBadge(reach && store.status === 'ready' && !store.error, reach, store.unsent.reduce((n, b) => n + b.ops.length, 0)));
+  const unsentOps = $derived(store.unsent.reduce((n, b) => n + b.ops.length, 0));
+  const badge = $derived(liveBadge(reach && store.status === 'ready' && !store.error, reach, unsentOps));
+  /** The badge's words (liveBadge's are the editor's Japanese): Live, Connecting…, Offline, with "Not sent (n)". */
+  const badgeText = $derived(`${{ on: 'Live', wait: 'Connecting…', off: 'Offline' }[badge.state]}${unsentOps ? ` · Not sent (${unsentOps})` : ''}`);
 
   async function send(b: Batch | null): Promise<void> {
     if (!b) return;
     const r = await store.send(b);
     if (r.ok) say(b.label);
-    else say(r.error === 'offline' ? `未送信: ${b.label}（再送できます）` : `送れませんでした: ${b.label}（${r.error ?? ''}）`);
+    else say(r.error === 'offline' ? `Not sent: ${b.label} (you can retry)` : `Couldn’t send: ${b.label} (${r.error ?? ''})`);
   }
   async function undo(): Promise<void> {
     const r = await store.undo();
-    if (!r) return say('取り消せる変更はありません');
-    say(`取り消した: ${r.label}${r.skipped ? `（${r.skipped}件は他で変更ずみのためそのまま）` : ''}`);
+    if (!r) return say('Nothing to undo');
+    say(`Undone: ${r.label}${r.skipped ? ` (${r.skipped} left as they are: changed elsewhere since)` : ''}`);
   }
 
   // ---- the focus a dialog or the drawer gives back ----
@@ -121,7 +125,7 @@
       (ok ? el : document.querySelector<HTMLElement>(fallback))?.focus();
     });
   }
-  /** The table's cursor cell, else 追加. */
+  /** The table's cursor cell, else Add. */
   const BACK = '[data-desk-table] [data-c][tabindex="0"], [data-desk-add]';
 
   // ---- bulk ----
@@ -145,7 +149,7 @@
     if (stalePlan(p, store.current)) {
       const ids = new Set(p.batch.ops.map((op) => String(op.after.id)));
       plan = planBulk(entries.filter((e) => ids.has(e.id)), entries, p.change, Date.now(), newId('dkb'));
-      return say('他で変更があったため、プレビューを更新しました');
+      return say('Changed elsewhere, so the preview was updated');
     }
     plan = null;
     await send(p.batch);
@@ -170,33 +174,33 @@
   let adding = $state<'x' | 's' | null>(null);
   const settle = $derived(balance.debtor ? { payer: balance.debtor, amt: balance.amt } : null);
   /** The dialog closed: its button has the focus back (the dialog's unmounted, so the browser's own return is lost);
-   *  精算 disabled by the settlement just saved: 追加. */
+   *  Settle up disabled by the settlement just saved: Add. */
   function closeAdding(): void {
     const was = adding;
     adding = null;
     refocus(document.querySelector(was === 's' ? '[data-desk-settle]' : '[data-desk-add]'), '[data-desk-add]');
   }
   function saveNew(e: FinEntry): void {
-    void send(opBatch(newId('dkn'), e.k === 's' ? '精算' : `追加: ${e.desc || '（メモなし）'}`, 'fin_e', null, { ...e, id: newEntryId() }));
+    void send(opBatch(newId('dkn'), e.k === 's' ? 'Settlement' : `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, { ...e, id: newEntryId() }));
   }
   /** A recurring cost saved over the one the form opened (`before`); false, nothing sent, when it changed elsewhere
    *  since (a phone's edit read in meanwhile: never written over). */
   function saveTemplate(t: FinTemplate, before: FinTemplate | null): boolean {
     const cur = before && store.current('fin_t', before.id);
     if (before && !same(cur, before)) {
-      say('他で変更があったため、読み込み直しました');
+      say('Changed elsewhere, so it was reloaded');
       return false;
     }
-    void send(opBatch(newId('dkt'), `定期の支出: ${t.desc}`, 'fin_t', cur, t));
+    void send(opBatch(newId('dkt'), `Recurring: ${t.desc}`, 'fin_t', cur, t));
     return true;
   }
   /** A due month recorded (its instance id: a phone's tap of the same month is the same entry, `before` as the desk
    *  has it, so ⌘Z never deletes a phone's). */
   function recordInstance(e: FinEntry): void {
-    void send(opBatch(newId('dkr'), `定期の支出を記録: ${e.desc} ${e.d.slice(0, 7)}`, 'fin_e', store.current('fin_e', e.id), e));
+    void send(opBatch(newId('dkr'), `Recorded: ${e.desc} ${e.d.slice(0, 7)}`, 'fin_e', store.current('fin_e', e.id), e));
   }
   /** The config saved (設定's fields, or 取り込み's rules): what it doesn't name kept (設定 never drops the rules). */
-  function saveConfig(c: Partial<FinConfig>, label = '設定'): void {
+  function saveConfig(c: Partial<FinConfig>, label = 'Settings'): void {
     void send(opBatch(newId('dkc'), label, 'fin_c', store.current('fin_c', 'cfg'), { id: 'cfg', ...ledger.config, ...c }));
   }
 
@@ -219,9 +223,9 @@
   async function copyTsv(): Promise<void> {
     try {
       await navigator.clipboard.writeText(toTsv(table()));
-      say(`${rows.length}件をコピーしました（スプレッドシートに貼り付けできます）`);
+      say(`Copied ${rows.length} ${rows.length === 1 ? 'row' : 'rows'} (paste into a spreadsheet)`);
     } catch {
-      say('コピーできませんでした');
+      say('Couldn’t copy');
     }
   }
   let exportMenu = $state<HTMLDetailsElement>();
@@ -294,10 +298,10 @@
   async function pair(): Promise<void> {
     pairError = null;
     const e = await store.pair(code, pairSession);
-    if (e) pairError = e === 'offline' ? 'オフラインです' : e === 'kept' || e === 'wait' ? t(`fin.pair.${e}`) : 'コードが違うか、期限切れです';
+    if (e) pairError = e === 'offline' ? 'You’re offline' : e === 'kept' || e === 'wait' ? t(`fin.pair.${e}`) : 'That code is wrong or has expired';
   }
   function forget(): void {
-    if (!confirm('この端末からお金のキーと保存したデータを削除します。もう一度使うにはペアリングコードが必要です。ブラウザの島のサインインはそのままです。')) return;
+    if (!confirm('This removes the Money key and saved data from this computer. To use it again you’ll need a pairing code. The island in this browser stays signed in.')) return;
     keyMenu?.removeAttribute('open');
     void store.forget();
   }
@@ -307,7 +311,7 @@
 <svelte:window onkeydown={keys} onpointerdown={outside} />
 <svelte:head>
   <meta name="robots" content="noindex,nofollow" />
-  <title>お金の管理</title>
+  <title>Money</title>
 </svelte:head>
 
 <div class="desk fin-palette" data-fin-accent={finAccent.current} data-desk={store.status} data-me={store.me ?? ''}>
@@ -316,49 +320,49 @@
          only on a confirm, else this tab's alone: deskStore pair) -->
     <form class="msg pair" onsubmit={(e) => (e.preventDefault(), void pair())} data-desk-pair data-desk-guest={store.status === 'guest' || undefined}>
       {#if store.status === 'guest'}
-        <h1>メンバー専用</h1>
-        <p>お金のページは{names.A}と{names.B}だけが見られます。このブラウザのキーはゲストのものです。</p>
-        <p><Phrases text={`${names.A}か${names.B}のスマホのお金 → 設定 で出るペアリングコードでつなげます（5分有効）。`} /></p>
+        <h1>Members only</h1>
+        <p>Only {names.A} and {names.B} can see Money. The key in this browser is the guest’s.</p>
+        <p>Connect with a pairing code from {names.A}’s or {names.B}’s phone: お金 → 設定 (valid for 5 minutes).</p>
       {:else}
-        <h1>この端末をつなぐ</h1>
-        <p>スマホのお金 → 設定 で出るペアリングコードを入力してください（5分有効）。</p>
+        <h1>Connect this computer</h1>
+        <p>Enter the pairing code from your phone: お金 → 設定 (valid for 5 minutes).</p>
       {/if}
       <input class="input" bind:value={code} placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" data-pair-code />
-      <label class="row"><input type="checkbox" bind:checked={pairSession} /> このセッションだけ（タブを閉じたらキーを忘れる）</label>
+      <label class="row"><input type="checkbox" bind:checked={pairSession} /> This session only (forget the key when the tab closes)</label>
       {#if pairError}<p class="err"><Phrases text={pairError} /></p>{/if}
-      <button type="submit" class="primary" disabled={code.trim().length < 8}>つなぐ</button>
+      <button type="submit" class="primary" disabled={code.trim().length < 8}>Connect</button>
     </form>
   {:else if store.status === 'error'}
-    <div class="msg"><h1>読み込めませんでした</h1><p><Phrases text={store.error === 'offline' ? 'オフラインです。' : '時間をおいてもう一度。'} /></p><button type="button" onclick={() => void store.load()}>もう一度</button></div>
+    <div class="msg"><h1>Couldn’t load</h1><p>{store.error === 'offline' ? 'You’re offline.' : 'Try again in a little while.'}</p><button type="button" onclick={() => void store.load()}>Try again</button></div>
   {:else}
     <header class="top">
-      <h1>お金の管理</h1>
-      <nav class="tabs" aria-label="表示">
+      <h1>Money</h1>
+      <nav class="tabs" aria-label="Views">
         {#each TABS as [k, label] (k)}<button type="button" aria-pressed={tab === k} onclick={() => show(k)} data-tab={k}>{label}</button>{/each}
       </nav>
-      <p class="balance" aria-live="polite" data-desk-balance={balance.net}><span class="soft">残高</span> <strong>{balanceLine(balance.net, names)}</strong></p>
+      <p class="balance" aria-live="polite" data-desk-balance={balance.net}><span class="soft">Balance</span> <strong>{balanceLine(balance.net, names)}</strong></p>
       <div class="acts">
-        <button type="button" onclick={() => (adding = 'x')} data-desk-add><Icon name="plus" size={16} stroke={2.6} />追加</button>
-        <button type="button" onclick={() => (adding = 's')} disabled={!settle} data-desk-settle>精算</button>
-        <button type="button" onclick={() => void undo()} disabled={!store.undoStack.length} title="⌘Z" data-desk-undo><Icon name="undo" size={16} stroke={2.6} />取り消す</button>
+        <button type="button" onclick={() => (adding = 'x')} data-desk-add><Icon name="plus" size={16} stroke={2.6} />Add</button>
+        <button type="button" onclick={() => (adding = 's')} disabled={!settle} data-desk-settle>Settle up</button>
+        <button type="button" onclick={() => void undo()} disabled={!store.undoStack.length} title="⌘Z" data-desk-undo><Icon name="undo" size={16} stroke={2.6} />Undo</button>
         <details class="menu" bind:this={exportMenu}>
-          <summary data-desk-export><Icon name="download" size={16} stroke={2.6} />書き出す</summary>
+          <summary data-desk-export><Icon name="download" size={16} stroke={2.6} />Export</summary>
           <div class="pop" role="menu">
-            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), exportCsv())} data-export="csv">CSV（{rows.length}件）</button>
-            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void exportXlsx())} data-export="xlsx">Excel（.xlsx）</button>
-            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void copyTsv())} data-export="tsv">スプレッドシート用にコピー</button>
+            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), exportCsv())} data-export="csv">CSV ({rows.length} {rows.length === 1 ? 'row' : 'rows'})</button>
+            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void exportXlsx())} data-export="xlsx">Excel (.xlsx)</button>
+            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void copyTsv())} data-export="tsv">Copy for a spreadsheet</button>
           </div>
         </details>
         <details class="menu" bind:this={keyMenu}>
-          <summary data-desk-key>この端末</summary>
+          <summary data-desk-key>This computer</summary>
           <div class="pop right">
             <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
               const box = e.currentTarget;
               await store.setSessionOnly(box.checked);
               box.checked = store.sessionOnly;
             }} data-desk-session />
-              このセッションだけ<small>タブを閉じたらキーを忘れる</small></label>
-            <button type="button" class="danger" onclick={forget} data-desk-forget>忘れる</button>
+              This session only<small>Forget the key when the tab closes</small></label>
+            <button type="button" class="danger" onclick={forget} data-desk-forget>Forget</button>
           </div>
         </details>
       </div>
@@ -367,50 +371,50 @@
     <div class="body">
       {#if tab === 'rec'}
         <div class="filters" role="search" data-desk-filters>
-          <label>期間
-            <select bind:value={filter.from} data-f="from"><option value={null}>はじめから</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
-            〜
-            <select bind:value={filter.to} data-f="to"><option value={null}>今まで</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+          <label>From
+            <select bind:value={filter.from} data-f="from"><option value={null}>The start</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+            to
+            <select bind:value={filter.to} data-f="to"><option value={null}>Now</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
           </label>
-          <label>支払った人
-            <select bind:value={filter.payer} data-f="payer"><option value={null}>全員</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
+          <label>Paid by
+            <select bind:value={filter.payer} data-f="payer"><option value={null}>Anyone</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
           </label>
-          <label>カテゴリー
-            <select bind:value={filter.cat} data-f="cat"><option value={null}>すべて</option><option value="">未分類</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
+          <label>Category
+            <select bind:value={filter.cat} data-f="cat"><option value={null}>All</option><option value="">Uncategorized</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
           </label>
-          <label>種別
-            <select bind:value={filter.kind} data-f="kind"><option value={null}>すべて</option><option value="x">支出</option><option value="s">精算</option></select>
+          <label>Type
+            <select bind:value={filter.kind} data-f="kind"><option value={null}>All</option><option value="x">Expense</option><option value="s">Settlement</option></select>
           </label>
-          <label class="q"><span class="vh">検索</span>
-            <input type="search" bind:this={search} bind:value={filter.q} placeholder="検索（/）" data-f="q"
+          <label class="q"><span class="vh">Search</span>
+            <input type="search" bind:this={search} bind:value={filter.q} placeholder="Search (/)" data-f="q"
               onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
           </label>
-          <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> 削除も表示</label>
-          {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>条件をクリア</button>{/if}
+          <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> Show deleted</label>
+          {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>Clear filters</button>{/if}
         </div>
 
         {#if selected.size}
           <div class="bulk" data-desk-bulk={selected.size}>
-            <strong>{selected.size}件を選択</strong>
+            <strong>{selected.size} selected</strong>
             <span class="grp">
-              <select bind:value={bulkCat} aria-label="カテゴリーを変更" data-bulk-cat>
-                <option value="">カテゴリー…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
+              <select bind:value={bulkCat} aria-label="Change category" data-bulk-cat>
+                <option value="">Category…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
               </select>
-              <button type="button" disabled={!bulkCat} onclick={() => preview({ kind: 'cat', cat: bulkCat })} data-bulk-cat-go>変更</button>
+              <button type="button" disabled={!bulkCat} onclick={() => preview({ kind: 'cat', cat: bulkCat })} data-bulk-cat-go>Change</button>
             </span>
             <span class="grp">
-              <select bind:value={bulkPayer} aria-label="支払った人を変更" data-bulk-payer>
-                <option value="">支払った人…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
+              <select bind:value={bulkPayer} aria-label="Change who paid" data-bulk-payer>
+                <option value="">Paid by…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
               </select>
-              <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && preview({ kind: 'payer', payer: bulkPayer })} data-bulk-payer-go>変更</button>
+              <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && preview({ kind: 'payer', payer: bulkPayer })} data-bulk-payer-go>Change</button>
             </span>
             <span class="grp">
-              <input class="pct" inputmode="decimal" bind:value={bulkShare} placeholder="{names.A}の負担 %" aria-label="分担（{names.A}の負担 %）" data-bulk-share />
-              <button type="button" disabled={bulkBp === null} onclick={() => bulkBp !== null && preview({ kind: 'share', aBp: bulkBp })} data-bulk-share-go>分担を変更</button>
+              <input class="pct" inputmode="decimal" bind:value={bulkShare} placeholder="{names.A}’s share %" aria-label="Share ({names.A}’s share %)" data-bulk-share />
+              <button type="button" disabled={bulkBp === null} onclick={() => bulkBp !== null && preview({ kind: 'share', aBp: bulkBp })} data-bulk-share-go>Change share</button>
             </span>
-            <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>削除</button>
-            {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>元に戻す</button>{/if}
-            <button type="button" class="link" onclick={() => (selected = new Set())}>選択解除</button>
+            <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>Delete</button>
+            {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>Restore</button>{/if}
+            <button type="button" class="link" onclick={() => (selected = new Set())}>Clear selection</button>
           </div>
         {/if}
 
@@ -427,7 +431,7 @@
         <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} {me} onsave={saveTemplate} onrecord={recordInstance}
           onhistory={(t) => openDrawer({ type: 'fin_t', id: t.id, title: t.desc })} />
       {:else if tab === 'cfg'}
-        <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: '設定' })} />
+        <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} />
       {:else if tab === 'log'}
         <Lazy load={() => import('./HistoryPanel.svelte')}>{#snippet children(HistoryPanel)}
           <HistoryPanel {names} months={logMonths} {today} read={(f, after) => store.feed(f, after)} save={download} />
@@ -437,7 +441,7 @@
       {#if importSeen}
         <div class="pane" style:display={tab === 'imp' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
-            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `取り込みルール（${rules.length}件）`)} />
+            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `Import rules (${rules.length})`)} />
           {/snippet}</Lazy>
         </div>
       {/if}
@@ -445,11 +449,11 @@
     </div>
 
     <footer class="status">
-      <span class="live {badge.state}" data-desk-badge={badge.state}>{badge.text}</span>
-      {#if store.unsent.length}<button type="button" class="link" onclick={() => void store.resend()} data-desk-resend>再送</button>{/if}
-      {#if ledger.bad}<span class="soft" data-desk-bad>読めない行 {ledger.bad}</span>{/if}
+      <span class="live {badge.state}" data-desk-badge={badge.state}>{badgeText}</span>
+      {#if store.unsent.length}<button type="button" class="link" onclick={() => void store.resend()} data-desk-resend>Retry</button>{/if}
+      {#if ledger.bad}<span class="soft" data-desk-bad>Unreadable rows: {ledger.bad}</span>{/if}
       {#if toast}<span class="toast" role="status" data-desk-toast>{toast}</span>{/if}
-      <span class="keys soft">/ 検索 · ⌘Z 取り消す · 入力で編集 · ⌘C / ⌘V · ? ショートカット</span>
+      <span class="keys soft">/ search · ⌘Z undo · type to edit · ⌘C / ⌘V · ? shortcuts</span>
     </footer>
 
     <BulkPreview {plan} {names} onsend={(p) => void sendPlan(p)} onclose={closePlan} />

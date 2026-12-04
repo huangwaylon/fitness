@@ -23,12 +23,12 @@ describe('a paste', () => {
     expect(b).toMatchObject({ id: 'b', cat: '', payer: 'A', ps: 7000, amt: 1500 });
     expect(p.netBefore).toBe(finNet(rows));
     expect(p.netAfter).toBe(finNet([a as unknown as FinEntry, b as unknown as FinEntry, rows[2], rows[3]]));
-    expect(p.batch.label).toBe('貼り付け（2件）');
+    expect(p.batch.label).toBe('Paste (2)');
   });
   it('a bad cell is an issue (where, what, why) and nothing is sendable; fixed, it is', () => {
     const { writes } = pasteWrites([['1200'], ['abc'], ['900']], { r: 0, c: 5 }, rows);
     const p = planWrites('paste', writes, rows, names, config, 'P2');
-    expect(p.issues).toEqual([{ id: 'b', col: 'amt', text: 'abc', error: '金額は1円〜1億円で' }]);
+    expect(p.issues).toEqual([{ id: 'b', col: 'amt', text: 'abc', error: 'Amount: ¥1 to ¥100,000,000' }]);
     expect(sendable(p)).toBe(false);
     const fixed = planWrites('paste', writes.map((w) => (w.id === 'b' ? { ...w, text: '800' } : w)), rows, names, config, 'P2');
     expect(sendable(fixed)).toBe(true);

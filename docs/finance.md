@@ -1,19 +1,24 @@
 # お金: the shared money
 
 The couple's shared expenses, A and B only: entries, recurring costs and one config on the record, a phone page (the
-island's sheet and its own home-screen app at `/money/`) and a desk page (`/money/` on a wide window). Ported from the
+island's sheet and its own home-screen app at `/money/`, in the device's language: Japanese) and a desk page (`/money/`
+on a wide window, in English: its user's language, the owner's call 2026-12-04). Ported from the
 old shared-expense app; the record is the money's only copy (the old app's state carried over once, then left as it
 is, never read or written again). The contract is
 `app/src/lib/contract/finance.ts` (bounds, checks, split, balance) and `contract/finSlot.ts` (types, slots, ids: the
 part `contract/record.ts` needs, kept out of the first load); the phones' logic `app/src/lib/finance/`; the UI
 `app/src/lib/components/finance/`; the relay's half `relay/src/finance.ts` ([backend](backend.md) for the record).
 
-**Words** (one spelling a term, phone, desk and docs): the share is **負担** (あなたの負担 n%; 分担 only names the
+**Words** (one spelling a term). The phone's Japanese: the share is **負担** (あなたの負担 n%; 分担 only names the
 form's split control); the payer **支払った人** (a recurring cost's **支払う人**); **キー**, never 鍵; **ペアリングコード**
-(コード after it on the same screen); a device **この端末**. The balance: the phone from the viewer's side (うめからもらう
-分 / うめに払う分); the desk neutral, 「うめがウェイに ¥1,200」 (`desk/labels.ts balanceLine`) in its header, 変更履歴
-and previews, its 残高 column signed from A's side. The phone's copy is `i18n/money.*.json`; the desk's is Japanese
-in its components (`desk/labels.ts` for the shared field names).
+(コード after it on the same screen); a device **この端末**; the balance from the viewer's side (うめからもらう分 /
+うめに払う分). The desk's English (US, sentence case): **Expense**, **Settlement** (the act **Settle up**), **Paid by**,
+**Share** ("ウェイ’s share %"), **Balance**, neutral: "うめ owes ウェイ ¥1,200" / "All settled up" (`desk/labels.ts
+balanceLine`) in its header, History and previews, its Balance column signed from A's side; **Entries**, **Recurring**,
+**Import**, **Settings**, **History** (its tabs), **Deleted**, **Undo**, **Not sent (n)** with **Retry**, **Live** /
+**Offline**, **This session only**, **Forget**, **Pairing code**, **Members only**. Names (ウェイ, うめ), categories and memos
+stay as they are. The phone's copy is `i18n/money.*.json`; the desk's is English in its components; the parts both
+show (`desk/labels.ts` field names and values, `history.ts` lines) speak the app's language (`finance/lang.ts jaEn`).
 
 ## The record
 Three event types, a slot per id, the latest op kept as any slot:
@@ -144,8 +149,11 @@ System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
 - `?demo` (test mode only): made-up rows (`store/demo/fin.ts`), `&as=G` the refusal.
 
 ## The desktop
-お金の管理 (`components/finance/desk/`, its own chunk; `DeskApp.svelte`, `deskStore.svelte.ts`): members, mouse and
-keyboard, online only (no queue: the record took a change, or 未送信 with 再送, the same event ids).
+お金の管理, titled Money (`components/finance/desk/`, its own chunk; `DeskApp.svelte`, `deskStore.svelte.ts`): members,
+mouse and keyboard, online only (no queue: the record took a change, or Not sent with Retry, the same event ids).
+- **English:** `routes/money` sets the language to English while the window is wide (the desk's chunk awaits English's
+  catalog, so its first frame is English) and back to the device's (Japanese unless chosen) when it narrows to the
+  phone's view; the phone and the island never load English for it. The words: **Words**, above.
 - **記録:** one virtualised table of every entry (`EntryTable.svelte`), sortable, each row's running balance (A's side),
   a totals row for the filtered set. Filters in the URL (`from`, `to`, `payer`, `cat`, `kind`, `q`, `del`, `sort`,
   `tab`: `filters.ts`).
@@ -153,23 +161,24 @@ keyboard, online only (no queue: the record took a change, or 未送信 with 再
   reads as typed (`readCell`, `money.ts parse*`, `cellEdit`: ￥１，２００, `2026/1/3`); refused, the
   editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix:
   nothing sent while one is; > 256 rows refused). Read only: 状態, 残高, a settlement's share. Copies: YYYY-MM-DD,
-  plain yen, A's `60%` (exact: `33.33%`, so a paste or ⌘D never rounds a share). A paste adds no rows; the new-row line (today, me, my default share, newDraft's first category, as 追加) is sent
+  plain yen, A's `60%` (exact: `33.33%`, so a paste or ⌘D never rounds a share); the kind Expense / Settlement (an
+  older copy's 支出 / 精算 and 未分類 still read). A paste adds no rows; the new-row line (today, me, my default share, newDraft's first category, as 追加) is sent
   once it has an amount, on Enter or leaving it; Esc drops.
 - **Batches** (`batches.ts`): every change is slot ops (before, after) sent as ONE `events` group, all or none
   (≤ `GROUP_MAX`). A bulk change previews the count and the balance
-  before → after (neutral: 差 ¥n), centred like 追加 / 精算 with a ✕; a delete needs 「削除」 typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
+  before → after (neutral: difference ¥n), centred like Add / Settle up with a ✕; a delete needs "delete" typed; a row changed since is planned again (`stalePlan`). ⌘Z (50 deep) sends
   the inverse as another batch, skipping slots changed since; an added entry undone is deleted (`del`).
 - **履歴:** a row's, a cost's or the config's `finlog` in a drawer (who, when, each field before → after), 30 a
   page (もっと見る). All of it: [History](#history).
 - **精算** prefilled with who owes whom; **定期:** every template field and a 12-month grid (recorded, due, not
   scheduled; a due fixed amount records with a click; January carries its year); **設定:** categories, default shares,
   presets (forward only; a save sends only the fields changed), アクセントカラー.
-- **Export** of the rows in view: CSV (BOM, CRLF, formula-like cells as text), a TSV copy, XLSX (`xlsx.ts`,
-  loaded on use).
+- **Export** of the rows in view, English headers (Date, Memo, Category, Paid by, Share A (%), …): CSV (BOM, CRLF,
+  formula-like cells as text), a TSV copy, XLSX (`xlsx.ts`, loaded on use; its sheet Money).
 - **The key:** [the /money app's](#the-money-app) (`pair.ts`): このセッションだけ keeps it for the tab; 忘れる lets go.
   No key, or the guest's: a member's ペアリングコード.
-- **The badge:** ライブ only while the record is reached; a send that couldn't reach it: オフライン（未送信 n件）
-  till a send or read gets through.
+- **The badge:** Live only while the record is reached; a send that couldn't reach it: Offline · Not sent (n) till a
+  send or read gets through.
 - **Words:** the Words above; `formatYen`'s half-width ¥; a share shown exact (33.33%) and
   typed to the hundredth everywhere (grid, bulk bar, 定期, 設定, 取り込み). Dialogs and the drawer centred or docked
   with a ✕, the focus back on their opener (WebKit focuses no clicked button); menus close on Esc, a press outside.
@@ -189,10 +198,11 @@ keyboard, online only (no queue: the record took a change, or 未送信 with 再
 ## The desk's import
 取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV pasted or
 dropped, read in the browser only (never uploaded; nothing kept but the entries sent). UTF-8, else Shift_JIS converted,
-else refused with why. Formats (guessed, changeable): お金's export (round trip), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
+else refused with why. Formats (guessed, changeable): お金's export (round trip: its English headers, and an older
+export's Japanese ones), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
 balance, note), or any table with its columns mapped (remembered per header on this device).
-- **Staging:** each row OK, 要確認 (why), 重複 (its id in the record, deleted too; the same id twice in the file; a live
-  entry of the same date, yen and folded memo: 取り込む takes that one anyway) or スキップ (a rule, by hand, money in (always), a
+- **Staging:** each row OK, Review (why), Duplicate (its id in the record, deleted too; the same id twice in the file; a
+  live entry of the same date, yen and folded memo: Import takes that one anyway) or Skip (a rule, by hand, money in (always), a
   file's deleted row); a cell edits in place, the selection's 種別 / payer / share / category in bulk. Windowed like
   the table.
 - **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`, the old bank script's very ids: a statement

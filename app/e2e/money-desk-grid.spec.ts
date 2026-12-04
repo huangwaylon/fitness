@@ -71,7 +71,7 @@ test('the arrows and typing: a key replaces the value, Enter saves and goes down
   await expect(at(page, 0, 'bal')).toBeFocused();
   await page.keyboard.press('5');
   await expect(editor(page)).toHaveCount(0);
-  await expect(live(page)).toHaveText('残高は読み取り専用です');
+  await expect(live(page)).toHaveText('Balance is read-only');
   await page.keyboard.press(`${META}+ArrowLeft`);
   await expect(at(page, 0, 'd')).toBeFocused();
   await page.keyboard.press(`${META}+ArrowDown`);
@@ -83,7 +83,7 @@ test('the arrows and typing: a key replaces the value, Enter saves and goes down
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Backspace');
-  await expect(live(page)).toHaveText('消せるのはメモとカテゴリーだけです');
+  await expect(live(page)).toHaveText('Only memos and categories can be cleared');
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   expect(rec.sent.length).toBe(3);
   // the shortcuts' help: "?" from a cell, its ✕ focused; Esc, the cell again. From the ? button: back on the button
@@ -113,7 +113,7 @@ test('Delete over a range of rows: previewed first (消去), nothing sent till �
   await expect(preview(page)).toHaveAttribute('data-count', '2');
   await expect(page.locator('dialog[open] .nav.close')).toBeVisible();
   expect(rec.sent).toEqual([]);
-  await expect(yes(page)).toHaveText('消去する');
+  await expect(yes(page)).toHaveText('Clear');
   await yes(page).click();
   for (const id of [id0, id1]) {
     await expect(cell(page, id, 'desc')).toHaveText('');
@@ -162,10 +162,10 @@ test('a range copied as TSV and pasted elsewhere: previewed, ONE batch; ⌘Z put
   expect(groups.at(-1)!.length).toBe(n);
   expect(new Set(groups.at(-1)).size).toBe(1);
   // (the desk's reply in: the batch on the ⌘Z stack only once the page has read the record's answer, after the record has it)
-  await expect(toast(page)).toHaveText(`貼り付け（${n}件）`);
+  await expect(toast(page)).toHaveText(`Paste (${n})`);
   // ⌘Z: both rows back, as one batch
   await page.locator('body').press(UNDO);
-  await expect(toast(page)).toContainText('取り消した: 貼り付け');
+  await expect(toast(page)).toContainText('Undone: Paste');
   for (const [i, id] of [[0, id4], [1, id5]] as const) {
     await expect(cell(page, id, 'cat')).toHaveText(before[i][0]!);
     await expect(cell(page, id, 'payer')).toHaveText(before[i][1]!);
@@ -186,7 +186,7 @@ test('a Sheets block with a bad cell: the preview names it and why, nothing sent
   const fix = page.locator(`[data-grid-fix="${id3}|payer"]`);
   await expect(fix).toHaveValue('たろう');
   await expect(fix).toHaveAttribute('aria-invalid', 'true');
-  await expect(preview(page)).toContainText('支払った人はウェイかうめで');
+  await expect(preview(page)).toContainText('Paid by: ウェイ or うめ');
   await expect(yes(page)).toHaveAttribute('aria-disabled', 'true');
   await shot(page, 'desk-grid-bad');
   await yes(page).dispatchEvent('click');
@@ -211,7 +211,7 @@ test('the new-row line: typing makes a draft, kept till it has an amount; Enter 
   await line.locator('[data-col="desc"]').click();
   await page.keyboard.type('Snack');
   await page.keyboard.press('Enter');
-  await expect(live(page)).toHaveText('金額を入れると追加されます');
+  await expect(live(page)).toHaveText('Enter an amount to add it');
   await expect(line).toHaveClass(/drafting/);
   expect(rec.sent).toEqual([]);
   // Tab across to the amount (category, payer, share), the payer's default share shown
@@ -239,7 +239,7 @@ test('the new-row line: typing makes a draft, kept till it has an amount; Enter 
   await expect(line.locator('[data-col="ps"]')).toHaveText('50 : 50');
   // a paste on the line makes no rows
   await paste(page, 'a\tb\nc\td');
-  await expect(live(page)).toHaveText('新しい行には貼り付けできません（入力してください）');
+  await expect(live(page)).toHaveText('Can’t paste into the new row (type into it instead)');
   await expect(preview(page)).toHaveCount(0);
   expect(rec.sent).toHaveLength(1);
 });
@@ -271,9 +271,9 @@ test('⌘D fills the top row down the range, ⌘Enter writes one value into the 
   await expect.poll(() => groups.length).toBe(2);
   expect(groups.map((g) => new Set(g).size)).toEqual([1, 1]);
   expect(groups[1]).toHaveLength(3);
-  await expect(toast(page)).toHaveText('まとめて入力（3件）');
+  await expect(toast(page)).toHaveText('Fill range (3)');
   await page.locator('body').press(UNDO);
-  await expect(toast(page)).toContainText('取り消した: まとめて入力');
+  await expect(toast(page)).toContainText('Undone: Fill range');
   await expect(cell(page, ids[0], 'desc')).not.toHaveText('Same');
   expect(rec.sent.every((s) => s.ok)).toBe(true);
 });

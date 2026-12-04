@@ -37,7 +37,7 @@ describe('planBulk', () => {
     expect(p.netAfter).toBe(finNet([all[0], { ...all[1], payer: 'A' }, all[2], all[3]]));
     expect(p.netAfter - p.netBefore).toBe(3000);
     expect(p.destructive).toBe(false);
-    expect(p.batch.label).toBe('支払った人の変更（1件）');
+    expect(p.batch.label).toBe('Change who paid (1)');
   });
   it('a delete is destructive and takes the rows out of the balance', () => {
     const p = planBulk(all, all, { kind: 'del' }, 9, 'B2');
@@ -75,7 +75,7 @@ describe('the events and the undo', () => {
     const { batch, skipped } = inverseOf(p.batch, (_t, id) => now.get(id) ?? null, 10, 'U1');
     expect(skipped).toBe(1);
     expect(batch.ops.map((o) => o.after)).toEqual([e('a'), e('b')]);
-    expect(batch.label).toBe('取り消し: カテゴリー変更（3件）');
+    expect(batch.label).toBe('Undo: Change category (3)');
     // and the undo of the undo is the change again
     const later = new Map<string, Data>(batch.ops.map((o) => [String(o.after.id), o.after]));
     expect(inverseOf(batch, (_t, id) => later.get(id) ?? null, 11, 'U2').batch.ops.map((o) => o.after.cat)).toEqual(['Rent', 'Rent']);
@@ -103,7 +103,7 @@ describe('bulk changes, more', () => {
     expect(p.unchanged).toBe(1);
     // A takes the whole of both: B owed 500 and was owed 500, now owes nothing and is owed 1000
     expect(p.netAfter - p.netBefore).toBe(-500 - 500);
-    expect(p.batch.label).toBe('分担の変更（2件）');
+    expect(p.batch.label).toBe('Change share (2)');
   });
   it('a category to 未分類 moves no balance; a restore brings the row back into it', () => {
     const c = planBulk(all, all, { kind: 'cat', cat: '' }, 9, 'C');

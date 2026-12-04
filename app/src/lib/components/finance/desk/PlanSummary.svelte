@@ -23,11 +23,11 @@
 </script>
 
 <div class="bal">
-  <span class="soft">残高</span>
+  <span class="soft">Balance</span>
   <span>{balanceLine(netBefore, names)}</span>
   <span aria-hidden="true">→</span>
   <strong>{balanceLine(netAfter, names)}</strong>
-  <span class="soft">{delta ? `（差 ${formatYen(Math.abs(delta))}）` : '（変わらない）'}</span>
+  <span class="soft">{delta ? `(difference ${formatYen(Math.abs(delta))})` : '(no change)'}</span>
 </div>
 {#if sample.length}
   <ul class="sample">
@@ -39,7 +39,7 @@
         {/each}
       </li>
     {/each}
-    {#if batch.ops.length > sample.length}<li class="soft">ほか{batch.ops.length - sample.length}件</li>{/if}
+    {#if batch.ops.length > sample.length}<li class="soft">and {batch.ops.length - sample.length} more</li>{/if}
   </ul>
 {/if}
 

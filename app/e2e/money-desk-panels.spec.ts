@@ -27,16 +27,16 @@ test('定期: the month grid shows what is recorded, a click records a due month
   // うめ's part 70 % (the payer's, as the phone's form and 追加), April and October, the 31st, from April
   await page.locator('[data-recur-new]').click();
   await expect(page.locator('[data-recur-form="new"]')).toBeVisible();
-  await expect(page.getByRole('combobox', { name: '支払った人' })).toHaveValue('A');
-  await expect(page.getByRole('combobox', { name: 'カテゴリー' })).toHaveValue('Groceries');
+  await expect(page.getByRole('combobox', { name: 'Paid by' })).toHaveValue('A');
+  await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue('Groceries');
   const save = page.locator('[data-r-save]');
   await expect(save).toBeDisabled(); // (no name)
   await page.locator('[data-r-desc]').fill('保険');
-  await page.getByRole('combobox', { name: 'カテゴリー' }).selectOption('Other');
-  await page.getByRole('combobox', { name: '支払った人' }).selectOption('B');
-  await expect(page.locator('[data-r-share]')).toHaveAccessibleName(/うめの負担 %/);
+  await page.getByRole('combobox', { name: 'Category' }).selectOption('Other');
+  await page.getByRole('combobox', { name: 'Paid by' }).selectOption('B');
+  await expect(page.locator('[data-r-share]')).toHaveAccessibleName(/うめ’s share %/);
   await page.locator('[data-r-share]').fill('７０'); // (a Japanese keyboard's full-width digits, here and below)
-  for (const m of ['4月', '10月']) await page.getByRole('button', { name: m, exact: true }).click();
+  for (const m of ['Apr', 'Oct']) await page.getByRole('button', { name: m, exact: true }).click();
   await page.locator('[data-r-day]').fill('32');
   await expect(save).toBeDisabled();
   await page.locator('[data-r-day]').fill('３１');
@@ -53,7 +53,7 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await expect(ins.locator('[data-cell="2026-10"] button')).toHaveCount(0);
   await expect(ins.locator('[data-cell="2026-04"]')).toHaveAttribute('data-state', 'due');
   await expect(ins.locator('[data-cell="2026-05"]')).toHaveAttribute('data-state', 'off');
-  await expect(page.locator(`[data-recur-item="${made.id}"]`)).toContainText('金額は変動');
+  await expect(page.locator(`[data-recur-item="${made.id}"]`)).toContainText('Amount varies');
 
   // 家賃 opened: its fields; 停止 ends it this month
   await page.locator('[data-recur-item="rent"]').click();
@@ -61,11 +61,11 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await expect(page.locator('[data-r-amt]')).toHaveValue('90000');
   await expect(page.locator('[data-r-day]')).toHaveValue('27');
   await expect(page.locator('[data-r-share]')).toHaveValue('');
-  await page.getByRole('button', { name: 'この支出を停止' }).click();
+  await page.getByRole('button', { name: 'Stop this cost' }).click();
   await expect(page.locator('[data-r-to]')).toHaveValue('2026-11');
   await save.click();
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t' && s.data.id === 'rent').map((s) => [s.data.to, s.data.amt, s.ok])).toEqual([['2026-11', 90000, true]]);
-  await expect(page.locator('[data-recur-item="rent"]')).toContainText('2026-11まで');
+  await expect(page.locator('[data-recur-item="rent"]')).toContainText('until 2026-11');
 });
 
 test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 and 設定 save only what changed; the grid\'s legend and its year', async ({ page, context }) => {
@@ -76,10 +76,10 @@ test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 
     }
   });
   await page.locator('[data-tab="recur"]').click();
-  await expect(page.locator('[data-desk-recur] h2 small')).toHaveText('✓ 記録ずみ　• 未記録（クリックで記録）');
+  await expect(page.locator('[data-desk-recur] h2 small')).toHaveText('✓ recorded · • not recorded (click to record)');
   // (the 12 months to 2026-11: January carries its year)
-  await expect(page.locator('.gh [role="columnheader"]').nth(2)).toHaveText('2026年1月');
-  await expect(page.locator('.gh [role="columnheader"]').nth(1)).toHaveText('12月');
+  await expect(page.locator('.gh [role="columnheader"]').nth(2)).toHaveText('Jan 2026');
+  await expect(page.locator('.gh [role="columnheader"]').nth(1)).toHaveText('Dec');
   await page.locator('[data-recur-item="rent"]').click();
   await expect(page.locator('[data-r-share]')).toHaveValue('33.33');
   await page.locator('[data-r-day]').fill('25');
@@ -88,7 +88,7 @@ test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 
 
   await page.locator('[data-tab="cfg"]').click();
   await expect(page.locator('[data-cfg-a]')).toHaveValue('33.33');
-  await expect(page.locator('[data-desk-config]')).toContainText('ウェイが支払ったとき、ウェイの負担');
+  await expect(page.locator('[data-desk-config]')).toContainText('When ウェイ pays, ウェイ’s share');
   await page.locator('[data-cfg-cat]').fill('ペット');
   await page.locator('[data-cfg-cat]').press('Enter');
   await page.locator('[data-cfg-save]').click();
@@ -109,7 +109,7 @@ test('定期: a cost changed on a phone since the form opened is never written o
   await expect(page.locator('[data-recur-item="rent"]')).toContainText('¥95,000');
   await page.locator('[data-r-day]').fill('25');
   await page.locator('[data-r-save]').click();
-  await expect(toast(page)).toContainText('他で変更があったため');
+  await expect(toast(page)).toContainText('Changed elsewhere');
   await expect(page.locator('[data-r-amt]')).toHaveValue('95000');
   await expect(page.locator('[data-r-day]')).toHaveValue('27');
   expect(rec.sent.filter((s) => s.type === 'fin_t')).toEqual([]);
@@ -147,20 +147,20 @@ test('設定: categories, default shares and note presets saved as one; forward 
     await page.locator('[data-cfg-cat]').fill(c);
     await page.locator('[data-cfg-cat]').press('Enter');
   }
-  await page.getByRole('button', { name: 'Travelを削除' }).click();
-  await page.getByRole('button', { name: 'Otherを上へ' }).click();
+  await page.getByRole('button', { name: 'Remove Travel' }).click();
+  await page.getByRole('button', { name: 'Move Other up' }).click();
   await expect(cfg.locator('.cats li > span')).toHaveText(['Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット']);
   // ウェイ keeps 60 % of what ウェイ pays; a share over 100 can't be saved
   await page.locator('[data-cfg-a]').fill('101');
   await expect(save).toBeDisabled();
   await page.locator('[data-cfg-a]').fill('６０％'); // (full-width, a Japanese keyboard's)
   // a preset added (its duplicate not), one removed
-  const note = page.getByPlaceholder('新しいメモ');
+  const note = page.getByPlaceholder('New memo');
   for (const n of ['カフェ', 'ランチ']) {
     await note.fill(n);
     await note.press('Enter');
   }
-  await page.getByRole('button', { name: 'コンビニを削除' }).click();
+  await page.getByRole('button', { name: 'Remove コンビニ' }).click();
   await save.click();
   await expect.poll(() => rec.sent.map((s) => [s.type, s.ok])).toEqual([['fin_c', true]]);
   expect(rec.sent[0].data).toEqual({ id: 'cfg', cats: ['Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット'], split: { A: 6000, B: 5000 }, notes: ['ランチ', 'カフェ'] });
@@ -181,7 +181,7 @@ test('設定: categories, default shares and note presets saved as one; forward 
   await payer.selectOption('A');
   await expect(share).toHaveValue('33.33');
   await share.fill('60');
-  await expect(page.locator('[data-f-cat] option')).toHaveText(['未分類', 'Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット']);
+  await expect(page.locator('[data-f-cat] option')).toHaveText(['Uncategorized', 'Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット']);
   await page.locator('[data-f-amt]').fill('￥１，２００');
   await page.locator('[data-f-desc]').fill('ランチ');
   await page.locator('[data-f-save]').click();
@@ -221,12 +221,12 @@ test('pairing with a code: このセッションだけ (the default) writes noth
   await page.goto('money/');
   const form = page.locator('[data-desk-pair]');
   await expect(form).toBeVisible();
-  const go = form.getByRole('button', { name: 'つなぐ' });
+  const go = form.getByRole('button', { name: 'Connect' });
   await page.locator('[data-pair-code]').fill('ABCD-EF');
   await expect(go).toBeDisabled();
   await page.locator('[data-pair-code]').fill('ABCD-EFGH');
   await go.click();
-  await expect(form.locator('.err')).toHaveText('コードが違うか、期限切れです');
+  await expect(form.locator('.err')).toHaveText('That code is wrong or has expired');
   await page.locator('[data-pair-code]').fill(rec.paircode('A').toLowerCase());
   await go.click();
   await expect(table(page)).toHaveAttribute('data-rows', '1');
@@ -248,20 +248,20 @@ test('pairing on a browser holding another person’s island key: replaced only 
   });
   await page.goto('money/');
   await expect(page.locator('[data-desk-pair]')).toBeVisible();
-  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
+  await page.getByRole('checkbox', { name: /This session only/ }).uncheck();
   const asked: string[] = [];
   page.once('dialog', (d) => (asked.push(d.message()), void d.dismiss()));
   await page.locator('[data-pair-code]').fill(rec.paircode('A'));
-  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
   await expect(page.locator('[data-desk-pair] .err')).toBeVisible();
-  expect(asked).toEqual([expect.stringContaining('うめのキー')]);
+  expect(asked).toEqual([expect.stringContaining('うめ\'s key')]);
   const kept = await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.queue'), sessionStorage.getItem('island.money.sessionKey')]);
   expect(kept).toEqual(['stale-key', '"B"', '[{"id":"unsent"}]', null]);
 
   // confirmed (a fresh code): replaced, うめ's unsent island events dropped
   page.once('dialog', (d) => void d.accept());
   await page.locator('[data-pair-code]').fill(rec.paircode('A'));
-  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   const replaced = await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.queue')]);
   expect(replaced).toEqual([KEY_OF.A, '"A"', null]);

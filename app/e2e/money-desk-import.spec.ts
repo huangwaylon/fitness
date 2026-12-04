@@ -30,7 +30,7 @@ test.describe('the desk: 取り込み', () => {
     // no rules yet: every debit shared 未分類, the bad date 要確認, the salary money in
     await expect(rows(page, 'ok')).toHaveCount(3);
     await expect(rows(page, 'bad')).toHaveCount(1);
-    await expect(rows(page, 'bad').locator('[data-imp-why]')).toContainText('日付が読めません');
+    await expect(rows(page, 'bad').locator('[data-imp-why]')).toContainText('Date unreadable');
 
     // the rules: ミドリ shared Groceries, ATM skipped
     await page.locator('[data-imp-rule-add]').click();
@@ -51,7 +51,7 @@ test.describe('the desk: 取り込み', () => {
     await page.locator('[data-tab="imp"]').click();
     await expect(page.locator('[data-rule]')).toHaveCount(2);
     await expect(rows(page, 'skip')).toHaveCount(2);
-    await expect(page.locator('[data-imp-row="2"] [data-imp-why]')).toContainText('ルールなし');
+    await expect(page.locator('[data-imp-row="2"] [data-imp-why]')).toContainText('No rule');
     // beside the rules at 1440, the last column's button whole (not clipped by the sheet)
     const grid = (await page.locator('[data-imp-grid]').boundingBox())!;
     const add = (await page.locator('[data-imp-row="2"] [data-imp-addrule]').boundingBox())!;
@@ -71,8 +71,8 @@ test.describe('the desk: 取り込み', () => {
     // a share typed to the hundredth (33.33 %) set on a row: kept exact
     await page.locator('[data-imp-row="0"] input[type="checkbox"]').check();
     await page.locator('[data-imp-bulk-share]').fill('33.33');
-    await page.getByRole('button', { name: '分担を設定' }).click();
-    await page.getByRole('button', { name: '選択解除' }).click();
+    await page.getByRole('button', { name: 'Set share' }).click();
+    await page.getByRole('button', { name: 'Clear selection' }).click();
     await page.locator('[data-imp-rules-save]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_c' && s.ok).map((s) => s.data.rules)).toEqual([[{ p: 'みどり', m: 'share', cat: 'Groceries' }, { p: 'ATM', m: 'skip' }]]);
     await expect(page.locator('[data-imp-rules-save]')).toBeDisabled();
@@ -91,7 +91,7 @@ test.describe('the desk: 取り込み', () => {
     // the preview, then one batch
     await page.locator('[data-imp-commit]').click();
     await expect(page.locator('[data-imp-preview]')).toHaveAttribute('data-count', '3');
-    await expect(page.locator('[data-imp-count="skip"]')).toHaveText('スキップ 2件');
+    await expect(page.locator('[data-imp-count="skip"]')).toHaveText('Skip 2');
     await page.locator('[data-imp-yes]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).length).toBe(4);
     expect(rec.sent.find((s) => s.type === 'fin_e' && s.data.desc === 'ミドリ商店' && s.data.d === '2026-10-01')?.data.ps).toBe(3333);
@@ -101,7 +101,7 @@ test.describe('the desk: 取り込み', () => {
     await page.locator('[data-tab="log"]').click();
     const first = page.locator('[data-desk-log] [data-log-group]').first();
     await expect(first).toHaveAttribute('data-log-group', 'import');
-    await expect(first).toContainText('取り込み 3件');
+    await expect(first).toContainText('Import (3)');
 
     // the same statement again: every row taken is 重複, nothing to take
     await page.locator('[data-tab="imp"]').click();
@@ -134,7 +134,7 @@ test.describe('the desk: 取り込み', () => {
     await expect(rows(page, 'ok')).toHaveCount(2);
     await expect(rows(page, 'skip')).toHaveCount(1);
     await expect(rows(page, 'dup')).toHaveCount(1);
-    await expect(rows(page, 'dup').locator('[data-imp-why]')).toContainText('同じIDが記録にあります');
+    await expect(rows(page, 'dup').locator('[data-imp-why]')).toContainText('Same ID already recorded');
     await page.locator('[data-imp-commit]').click();
     await page.locator('[data-imp-yes]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.payer, s.data.ps, s.data.amt])).toEqual([['ex-1', 'B', 8000, 1200], ['ex-2', 'A', 5000, 2000]]);
@@ -146,21 +146,21 @@ test.describe('the desk: 取り込み', () => {
     await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
     await page.locator('[data-imp-file]').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: Buffer.from(SJIS_CSV, 'base64') });
-    await expect(page.locator('[data-imp-enc]')).toHaveAttribute('data-imp-enc', 'Shift_JIS から変換');
+    await expect(page.locator('[data-imp-enc]')).toHaveAttribute('data-imp-enc', 'converted from Shift_JIS');
     await expect(page.locator('[data-imp-format]')).toHaveValue('generic');
     await expect(page.locator('[data-map="amt"]')).toHaveValue('2');
     await expect(rows(page)).toHaveCount(2);
     await expect(page.locator('[data-imp-row="0"]')).toHaveAttribute('data-status', 'ok');
     await expect(page.locator('[data-imp-row="0"] [data-col="desc"]')).toHaveText('ミドリ商店');
     await expect(page.locator('[data-imp-row="0"] [data-col="amt"]')).toHaveText('¥1,500');
-    await expect(page.locator('[data-imp-row="1"] [data-imp-why]')).toContainText('入金');
+    await expect(page.locator('[data-imp-row="1"] [data-imp-why]')).toContainText('Money in');
     // money in is never taken: its 種別 can't be set to an expense, nor by a bulk set over it
     await expect(page.locator('[data-imp-row="1"] [data-imp-kind]')).toBeDisabled();
     await page.locator('[data-imp-all]').check();
     await page.locator('[data-imp-bulk-kind]').selectOption('x');
     await page.locator('[data-imp-bulk-kind] + button').click();
     await expect(page.locator('[data-imp-row="1"]')).toHaveAttribute('data-status', 'skip');
-    await expect(page.locator('[data-imp-commit]')).toHaveText('取り込む（1件）');
+    await expect(page.locator('[data-imp-commit]')).toHaveText('Import (1)');
   });
 });
 
@@ -198,7 +198,7 @@ test.describe('the desk: 取り込み, a big file', () => {
     await page.locator('[data-imp-paste]').fill(lines.join('\n'));
     const t0 = Date.now();
     await page.locator('[data-imp-load]').click();
-    await expect(page.locator('[data-imp-commit]')).toHaveText(`取り込む（${N}件）`);
+    await expect(page.locator('[data-imp-commit]')).toHaveText(`Import (${N})`);
     const loaded = Date.now() - t0;
     const grid = page.locator('[data-imp-grid]');
     await expect(grid).toHaveAttribute('data-rows', String(N));

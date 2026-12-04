@@ -38,15 +38,15 @@ describe('CSV', () => {
       { id: 'e2', k: 's', d: '2026-11-02', amt: 300, payer: 'A', ps: 0, desc: '', cat: '', del: 5 }
     ];
     const t = exportTable(rows, names, new Map([['e1', -300]]));
-    expect(t[0]).toEqual(['日付', 'メモ', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID']);
-    expect(t[1]).toEqual(['2026-11-01', 'カフェ, 2人', 'Dining', 'うめ', 30, 70, 1000, '支出', '', -300, 'e1']);
-    expect(t[2]).toEqual(['2026-11-02', '', '', 'ウェイ', 0, 100, 300, '精算', '削除', '', 'e2']);
-    expect(toCsv(t).split('\r\n')[1]).toBe('2026-11-01,"カフェ, 2人",Dining,うめ,30,70,1000,支出,,-300,e1');
+    expect(t[0]).toEqual(['Date', 'Memo', 'Category', 'Paid by', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance (A side)', 'ID']);
+    expect(t[1]).toEqual(['2026-11-01', 'カフェ, 2人', 'Dining', 'うめ', 30, 70, 1000, 'Expense', '', -300, 'e1']);
+    expect(t[2]).toEqual(['2026-11-02', '', '', 'ウェイ', 0, 100, 300, 'Settlement', 'Deleted', '', 'e2']);
+    expect(toCsv(t).split('\r\n')[1]).toBe('2026-11-01,"カフェ, 2人",Dining,うめ,30,70,1000,Expense,,-300,e1');
   });
   it('names the file by the view’s months', () => {
     expect(exportName(null, null, '2026-11-28', 'csv')).toBe('okane-2026-11-28.csv');
     expect(exportName('2026-01', null, '2026-11-28', 'xlsx')).toBe('okane-2026-01_2026-11.xlsx');
-    expect(exportName(null, '2026-03', '2026-11-28', 'csv')).toBe('okane-始め_2026-03.csv');
+    expect(exportName(null, '2026-03', '2026-11-28', 'csv')).toBe('okane-start_2026-03.csv');
     expect(exportName('2026-01', '2026-03', '2026-11-28', 'csv')).toBe('okane-2026-01_2026-03.csv');
   });
   it('the edge cases: a lone CR, a tab or a full-width sign first, a trailing space; numbers never touched', () => {
@@ -62,8 +62,8 @@ describe('CSV', () => {
   });
   it('a row B paid: B’s share and A’s from the payer’s, a deleted row marked, no balance', () => {
     const t = exportTable([{ id: 'e3', k: 'x', d: '2026-11-03', amt: 999, payer: 'B', ps: 2500, desc: '=1+1', cat: '', del: 9 }], names, new Map());
-    expect(t[1]).toEqual(['2026-11-03', '=1+1', '', 'うめ', 75, 25, 999, '支出', '削除', '', 'e3']);
-    expect(toCsv(t).split('\r\n')[1]).toBe("2026-11-03,'=1+1,,うめ,75,25,999,支出,削除,,e3");
+    expect(t[1]).toEqual(['2026-11-03', '=1+1', '', 'うめ', 75, 25, 999, 'Expense', 'Deleted', '', 'e3']);
+    expect(toCsv(t).split('\r\n')[1]).toBe("2026-11-03,'=1+1,,うめ,75,25,999,Expense,Deleted,,e3");
   });
 });
 
@@ -96,7 +96,7 @@ describe('XLSX', () => {
     expect(sheet).toContain('<t xml:space="preserve">A&amp;B &lt;x&gt;</t>');
     expect(sheet).toContain('<c r="B2"><v>1200</v></c>');
     expect(sheet).toContain('<row r="3"><c r="B3"><v>-3</v></c></row>');
-    expect(files.get('xl/workbook.xml')).toContain('name="お金"');
+    expect(files.get('xl/workbook.xml')).toContain('name="Money"');
   });
   it('the same table, the same bytes; column letters past Z', () => {
     expect(toXlsx([['a']])).toEqual(toXlsx([['a']]));
@@ -177,9 +177,9 @@ describe('履歴 and words', () => {
     expect(psFromA('B', 3000)).toBe(7000);
   });
   it('the balance as a sentence; a field’s value', () => {
-    expect(balanceLine(1200, names)).toBe('うめがウェイに ¥1,200');
-    expect(balanceLine(-5, names)).toBe('ウェイがうめに ¥5');
-    expect(balanceLine(0, names)).toBe('精算ずみ');
+    expect(balanceLine(1200, names)).toBe('うめ owes ウェイ ¥1,200');
+    expect(balanceLine(-5, names)).toBe('ウェイ owes うめ ¥5');
+    expect(balanceLine(0, names)).toBe('All settled up');
     expect(fieldValue('payer', 'B', names)).toBe('うめ');
     expect(fieldValue('del', null, names)).toBe('有効');
     expect(fieldValue('rules', [{ p: 'x', m: 'own' }, { p: 'y', m: 'skip' }], names)).toBe('2件');

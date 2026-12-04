@@ -64,7 +64,8 @@ export function moveBy(key: string, meta: boolean, p: Pos, rows: number, cols: n
 // ---- a cell as text, and back ----
 
 /** A cell as the copy writes it (and the paste reads back): the date YYYY-MM-DD, the payer's name, A's share as `60%`
- *  (exact: `33.33%`; a settlement's none), the amount a plain integer, the kind 支出 / 精算, 削除 or nothing, the balance signed. */
+ *  (exact: `33.33%`; a settlement's none), the amount a plain integer, the kind Expense / Settlement, Deleted or nothing,
+ *  the balance signed. */
 export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, string>, bal?: number): string {
   switch (col) {
     case 'd': return e.d;
@@ -73,8 +74,8 @@ export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, stri
     case 'payer': return names[e.payer];
     case 'ps': return e.k === 's' ? '' : `${shareFor(e, 'A') / 100}%`;
     case 'amt': return String(e.amt);
-    case 'k': return e.k === 's' ? '精算' : '支出';
-    case 'del': return e.del !== undefined ? '削除' : '';
+    case 'k': return e.k === 's' ? 'Settlement' : 'Expense';
+    case 'del': return e.del !== undefined ? 'Deleted' : '';
     case 'bal': return bal === undefined ? '' : String(bal);
   }
 }
@@ -93,7 +94,8 @@ const withKind = (e: FinEntry, k: 'x' | 's', config: Pick<FinConfig, 'split'>): 
 /**
  * A typed or pasted text written into `e`'s column: the entry after it, the reason the record would refuse it (said at
  * the cell), or `skip` (a read-only column: a paste leaves it). Reads what a spreadsheet or a Japanese keyboard writes:
- * full-width digits, ¥ and commas, a `'`-guarded formula, `60%` / `60 : 40` (A's share first), 未分類 as none. A share
+ * full-width digits, ¥ and commas, a `'`-guarded formula, `60%` / `60 : 40` (A's share first), Uncategorized (or 未分類)
+ * as none; the kind in English or Japanese (an older copy's 支出 / 精算). A share
  * typed into a settlement leaves it as it is.
  */
 export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record<PersonId, string>, config: Pick<FinConfig, 'split'>): FinEntry | { error: string } | { skip: true } {
@@ -104,29 +106,30 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
     case 'bal': return { skip: true };
     case 'd': {
       const d = readDate(t);
-      return d && isLocalDate(d) ? { ...e, d } : { error: '日付は YYYY-MM-DD で' };
+      return d && isLocalDate(d) ? { ...e, d } : { error: 'Date as YYYY-MM-DD' };
     }
     case 'desc': return { ...e, desc: t };
-    case 'cat': return { ...e, cat: t === '未分類' ? '' : t };
+    case 'cat': return { ...e, cat: t === '未分類' || n.toLowerCase() === 'uncategorized' ? '' : t };
     case 'payer': {
       const low = n.toLowerCase();
       if (low === 'a' || n === names.A.normalize('NFKC')) return { ...e, payer: 'A' };
       if (low === 'b' || n === names.B.normalize('NFKC')) return { ...e, payer: 'B' };
-      return { error: `支払った人は${names.A}か${names.B}で` };
+      return { error: `Paid by: ${names.A} or ${names.B}` };
     }
     case 'ps': {
       const bp = percentBp(n.replace(/\s*[:：]\s*\d{1,3}(?:\.\d{1,2})?\s*$/, ''));
-      if (bp === null) return { error: '分担は0〜100で' };
+      if (bp === null) return { error: 'Share: 0 to 100' };
       return e.k === 's' ? e : { ...e, ps: psFromA(e.payer, bp) };
     }
     case 'amt': {
       const y = parseYen(t);
-      return isFinYen(y) ? { ...e, amt: y } : { error: '金額は1円〜1億円で' };
+      return isFinYen(y) ? { ...e, amt: y } : { error: 'Amount: ¥1 to ¥100,000,000' };
     }
     case 'k': {
-      if (n === '支出' || n.toLowerCase() === 'x') return withKind(e, 'x', config);
-      if (n === '精算' || n.toLowerCase() === 's') return withKind(e, 's', config);
-      return { error: '種別は支出か精算で' };
+      const low = n.toLowerCase();
+      if (n === '支出' || low === 'x' || low === 'expense') return withKind(e, 'x', config);
+      if (n === '精算' || low === 's' || low === 'settlement') return withKind(e, 's', config);
+      return { error: 'Type: Expense or Settlement' };
     }
   }
 }
@@ -202,8 +205,9 @@ export function rangeText(g: Range, rows: readonly FinEntry[], names: Record<Per
   return out;
 }
 
-/** The column titles a copied block may start with (this table's, the export's). */
-const TITLES = new Set(['日付', 'メモ', 'カテゴリー', '支払った人', '分担', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高', '残高(A側)', 'ID']);
+/** The column titles a copied block may start with (this table's, the export's; an older one's Japanese too). */
+const TITLES = new Set(['日付', 'メモ', 'カテゴリー', '支払った人', '分担', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高', '残高(A側)', 'ID',
+  'Date', 'Memo', 'Category', 'Paid by', 'Share', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance', 'Balance (A side)']);
 /** A block without its title row (two titles or more in its first row: the export's or a sheet's head). */
 export const withoutTitles = (block: string[][]): string[][] =>
   block.length && block[0].filter((t) => TITLES.has(t.trim())).length >= 2 ? block.slice(1) : block;

@@ -147,12 +147,17 @@ test('one key for both widths: paired on the desk (on the device), narrowed it i
   await record.pair(ctx, 'A', { key: false });
   const page = await ctx.newPage();
   await page.goto('money/');
-  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
+  await page.getByRole('checkbox', { name: /This session only/ }).uncheck();
   await page.locator('[data-pair-code]').fill(record.paircode('A'));
-  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  // (the desk in English, the phone's view back in Japanese once narrowed)
+  await expect(page.locator('[data-desk] h1')).toHaveText('Money');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.setViewportSize({ width: 393, height: 852 });
   await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('data-fin-say', /^(精算ずみ|うめ)/);
   // この端末を外す (設定, then its confirm), then wide again: the desk asks too
   await page.locator('[data-fin-settings]').click();
   await page.locator('[data-fin-unpair]').click();
@@ -163,7 +168,7 @@ test('one key for both widths: paired on the desk (on the device), narrowed it i
   expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.moneyOff')])).toEqual([KEY_OF.A, '1']);
   // このセッションだけ (the default) over the island's key of the same person: that key, so ready narrow too
   await page.locator('[data-pair-code]').fill(record.paircode('A'));
-  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   await page.setViewportSize({ width: 393, height: 852 });
   await ready(page);

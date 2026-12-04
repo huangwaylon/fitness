@@ -19,7 +19,9 @@ async function budgetTight(page: Page) {
     return route.fallback();
   });
 }
-const CALM = '今は読み込めません。少し待ってからもう一度お試しください。';
+/** The budget's calm note: the desk's English, the phone's Japanese. */
+const CALM = 'Can’t load right now. Wait a little and try again.';
+const CALM_JA = '今は読み込めません。少し待ってからもう一度お試しください。';
 
 test.describe('the desk: 変更履歴', () => {
   test.use(DESK);
@@ -48,18 +50,18 @@ test.describe('the desk: 変更履歴', () => {
     await expect(groups(page).nth(1).locator('.when')).toHaveText(/^2026\/11\/04 12:\d\d$/);
     await expect(groups(page).nth(1)).toContainText(`ドラッグストア ¥3,040 → ¥3,400`);
     // (ウェイ paid, 70 % his: うめ owes ¥1,020 of ¥3,400 where she owed ¥912 of ¥3,040)
-    await expect(groups(page).nth(1).locator('.net')).toHaveText('残高 うめがウェイに +¥108');
+    await expect(groups(page).nth(1).locator('.net')).toHaveText('Balance: うめ owes ウェイ +¥108');
     const undo = groups(page).nth(2), bulk = groups(page).nth(3);
     await expect(undo).toHaveAttribute('data-log-group', 'undo');
-    await expect(undo).toContainText('取り消し 5件');
+    await expect(undo).toContainText('Undo (5)');
     await expect(bulk).toHaveAttribute('data-log-group', 'bulk');
     await expect(bulk).toHaveAttribute('data-log-n', '5');
     await expect(bulk).toContainText('ウェイ');
-    await expect(bulk).toContainText('一括変更 5件');
+    await expect(bulk).toContainText('Bulk change (5)');
     await expect(bulk.locator('[data-log-row]')).toHaveCount(0);
     await bulk.locator('button[aria-expanded]').click();
     await expect(bulk.locator('[data-log-row]')).toHaveCount(5);
-    await expect(bulk.locator('[data-log-row="e2e-01"] [data-log-field="cat"]')).toHaveText('カテゴリー Dining → Rent');
+    await expect(bulk.locator('[data-log-row="e2e-01"] [data-log-field="cat"]')).toHaveText('Category Dining → Rent');
     await shot(page, 'desk-history');
     // 30 lines a page (the seed's own rows are singles), もっと見る for older
     await expect(groups(page)).toHaveCount(30);
@@ -77,7 +79,7 @@ test.describe('the desk: 変更履歴', () => {
     await page.locator('[data-lf="who"]').selectOption('');
     await page.locator('[data-lf="type"]').selectOption('');
     await page.locator('[data-lf="month"]').selectOption('2026-10');
-    await expect(page.locator('[data-desk-log]')).toContainText('まだ変更はありません');
+    await expect(page.locator('[data-desk-log]')).toContainText('No changes yet');
     await page.locator('[data-lf="month"]').selectOption('2026-11');
     await expect(groups(page)).toHaveCount(30);
   });
@@ -92,8 +94,8 @@ test.describe('the desk: 変更履歴', () => {
     await page.locator('[data-tab="log"]').click();
     const moved = groups(page).first();
     await expect(moved).toHaveAttribute('data-log-group', 'moved');
-    await expect(moved.locator('.who')).toHaveText('移行');
-    await expect(moved.locator('.what')).toHaveText('2件');
+    await expect(moved.locator('.who')).toHaveText('Migration');
+    await expect(moved.locator('.what')).toHaveText('2 entries');
     await moved.locator('button[aria-expanded]').click();
     await expect(moved.locator('[data-log-row]')).toHaveCount(2);
 
@@ -102,10 +104,10 @@ test.describe('the desk: 変更履歴', () => {
     const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('[data-log-export]').click()]);
     expect(csv.suggestedFilename()).toBe('okane-history-2026-11-04.csv');
     const lines = readFileSync((await csv.path())!, 'utf8').split('\r\n');
-    expect(lines[0]).toBe('﻿日時,誰,まとめ,対象,ID,内容,変更,残高への影響(A側),グループ');
+    expect(lines[0]).toBe('﻿When,Who,Batch,Kind,ID,Subject,Change,Balance effect (A side),Group');
     expect(lines.slice(1, -1)).toEqual([
-      expect.stringMatching(/^2026\/11\/04 12:\d\d,移行,2件,支出,s2,パン,追加 \/ 金額: ¥800 \/ .*,-400,\S+$/),
-      expect.stringMatching(/^2026\/11\/04 12:\d\d,移行,2件,支出,s1,'=1\+1,"追加 \/ 金額: ¥1,200 \/ .*",600,\S+$/)
+      expect.stringMatching(/^2026\/11\/04 12:\d\d,Migration,2 entries,Entry,s2,パン,added \/ Amount: ¥800 \/ .*,-400,\S+$/),
+      expect.stringMatching(/^2026\/11\/04 12:\d\d,Migration,2 entries,Entry,s1,'=1\+1,"added \/ Amount: ¥1,200 \/ .*",600,\S+$/)
     ]);
     expect(lines.at(-1)).toBe('');
   });
@@ -124,14 +126,14 @@ test.describe('the desk: 変更履歴', () => {
     const drawer = page.locator('[data-desk-drawer="e2e-34"]');
     await expect(drawer.locator('[data-log-seq]')).toHaveCount(3);
     await expect(drawer.locator('[data-log-seq]').first()).toHaveAttribute('data-log-kind', 'undo');
-    await expect(drawer.locator('[data-log-seq]').first().locator('.tag')).toHaveText('取り消し');
+    await expect(drawer.locator('[data-log-seq]').first().locator('.tag')).toHaveText('Undo');
     await expect(drawer.locator('[data-log-seq]').nth(1).locator('[data-log-field="amt"] .now')).toHaveText('¥4,321');
     await page.keyboard.press('Escape');
 
     await page.locator('[data-tab="recur"]').click();
     await page.locator('[data-recur-item="rent"]').click();
     await page.locator('[data-r-history]').click();
-    await expect(page.locator('[data-desk-drawer="rent"][data-desk-drawer-type="fin_t"] [data-log-seq] .tag')).toHaveText('追加');
+    await expect(page.locator('[data-desk-drawer="rent"][data-desk-drawer-type="fin_t"] [data-log-seq] .tag')).toHaveText('Added');
     await page.locator('[data-desk-drawer-close]').click();
     await page.locator('[data-tab="cfg"]').click();
     await page.locator('[data-cfg-history]').click();
@@ -243,7 +245,7 @@ test.describe('the phone: 変更履歴', () => {
     await budgetTight(page);
     await press(page.locator('[data-fin-settings]'));
     await press(page.locator('[data-fin-open-history]'));
-    await expect(page.locator('[data-fin-history-note="budget"]')).toHaveText(CALM);
+    await expect(page.locator('[data-fin-history-note="budget"]')).toHaveText(CALM_JA);
     await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
     const asked: string[] = [];
     page.on('request', (r) => void asked.push(r.postData() ?? ''));

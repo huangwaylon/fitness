@@ -11,7 +11,7 @@ import { loose, matchRule, ruleOutcome } from './importRules.ts';
 
 export type Kind = 'x' | 's' | 'skip';
 export type Status = 'ok' | 'bad' | 'dup' | 'skip';
-export const STATUS_NAME: Record<Status, string> = { ok: 'OK', bad: '要確認', dup: '重複', skip: 'スキップ' };
+export const STATUS_NAME: Record<Status, string> = { ok: 'OK', bad: 'Review', dup: 'Duplicate', skip: 'Skip' };
 
 /** A person's changes to a staged row (a cell, a bulk set). */
 export interface Edit { kind?: Kind; d?: string; desc?: string; amt?: number | null; payer?: PersonId; ps?: number; cat?: string; force?: boolean }
@@ -74,19 +74,19 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
       const out = ruleOutcome(o.rules[rule], r.payer ?? o.payer, o.share);
       ({ kind, payer, ps, cat } = out);
       if (r.cat) cat = r.cat;
-      if (rule < 0) why = 'ルールなし: 共有・未分類';
-      else if (kind === 'skip') why = `ルール「${o.rules[rule].p}」`;
+      if (rule < 0) why = 'No rule: shared';
+      else if (kind === 'skip') why = `Rule “${o.rules[rule].p}”`;
     } else {
       payer = r.payer ?? o.payer;
       kind = r.k ?? 'x';
       ps = r.ps ?? (kind === 's' ? 0 : o.share(payer));
       cat = r.cat ?? '';
     }
-    if (r.credit) (kind = 'skip'), (why = '入金（取り込みません）');
-    else if (r.del) (kind = 'skip'), (why = 'ファイルで削除ずみ');
+    if (r.credit) (kind = 'skip'), (why = 'Money in (not imported)');
+    else if (r.del) (kind = 'skip'), (why = 'Deleted in the file');
     // (money in stays out whatever a person sets: the reconciliation counts it apart, never as an OK row)
     if (ed.kind && ed.kind !== kind && !r.credit) {
-      if (ed.kind === 'skip') why = '手動でスキップ';
+      if (ed.kind === 'skip') why = 'Skipped by hand';
       else if (kind === 'skip') why = '';
       // (to a settlement: its share 0; back to an expense: the default)
       if (ed.kind === 's') ps = 0;
@@ -104,21 +104,21 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
       ps: kind === 's' ? 0 : ps, desc: cleanLine(ed.desc ?? r.desc, FIN_DESC), cat: kind === 's' ? '' : cleanLine(cat, FIN_CAT)
     };
     const base = { i, n: r.n, kind, e, rule, credit: r.credit, srcAmt: r.amt, forcible: false };
-    if (kind === 'skip') return { ...base, status: 'skip', why: why || 'スキップ' };
+    if (kind === 'skip') return { ...base, status: 'skip', why: why || 'Skip' };
     const held = all.get(r.id);
-    if (held) return { ...base, status: 'dup', why: held.del === undefined ? '同じIDが記録にあります' : '同じIDが記録にあります（削除ずみ）' };
-    if (seen.has(r.id)) return { ...base, status: 'dup', why: 'ファイルの中に同じIDの行があります' };
+    if (held) return { ...base, status: 'dup', why: held.del === undefined ? 'Same ID already recorded' : 'Same ID already recorded (deleted)' };
+    if (seen.has(r.id)) return { ...base, status: 'dup', why: 'Same ID twice in the file' };
     seen.add(r.id);
     // (the file's own problems stand till the cell they're about is edited)
-    const bad = r.bad.filter((b) => !((ed.d !== undefined && b.startsWith('日付')) || (ed.amt !== undefined && /金額|端数|円では|入金と出金/.test(b))));
-    if (!e.d) { if (!bad.some((b) => b.startsWith('日付'))) bad.push('日付がありません'); }
-    else if (!isLocalDate(e.d)) bad.push('日付は YYYY-MM-DD で');
-    if (e.amt === null) { if (!bad.some((b) => /金額|端数|円では/.test(b))) bad.push('金額がありません'); }
-    else if (!isFinYen(e.amt)) bad.push('金額は1円〜1億円で');
-    if (!e.payer) bad.push('支払った人が未定です');
-    if (!bad.length && !finEntryOf(e as unknown as Record<string, unknown>)) bad.push('記録に合わない値があります');
+    const bad = r.bad.filter((b) => !((ed.d !== undefined && b.startsWith('Date')) || (ed.amt !== undefined && b.startsWith('Amount'))));
+    if (!e.d) { if (!bad.some((b) => b.startsWith('Date'))) bad.push('Date missing'); }
+    else if (!isLocalDate(e.d)) bad.push('Date as YYYY-MM-DD');
+    if (e.amt === null) { if (!bad.some((b) => b.startsWith('Amount'))) bad.push('Amount missing'); }
+    else if (!isFinYen(e.amt)) bad.push('Amount: ¥1 to ¥100,000,000');
+    if (!e.payer) bad.push('Paid by not set');
+    if (!bad.length && !finEntryOf(e as unknown as Record<string, unknown>)) bad.push('A value the record won’t take');
     if (bad.length) return { ...base, status: 'bad', why: bad.join(' / ') };
-    if (prints.has(fingerprint(e.d, e.amt, e.desc)) && !ed.force) return { ...base, status: 'dup', why: '同じ日付・金額・メモの記録があります', forcible: true };
+    if (prints.has(fingerprint(e.d, e.amt, e.desc)) && !ed.force) return { ...base, status: 'dup', why: 'An entry with the same date, amount and memo exists', forcible: true };
     return { ...base, status: 'ok', why };
   });
 }
@@ -167,14 +167,14 @@ export function reconcile(rows: readonly Staged[], record: readonly FinEntry[]):
 }
 
 /** The OK rows as batches of at most BATCH_MAX (one undoable group each, ids `dki…`); a larger import splits into
- *  consecutive batches whose labels say which part (取り込み 2/3（256件）). */
+ *  consecutive batches whose labels say which part (Import 2/3 (256)). */
 export function importBatches(rows: readonly Staged[], newId: () => string): Batch[] {
   const ok = rows.filter((s) => s.status === 'ok').map(entryOfStaged);
   const parts = Math.ceil(ok.length / BATCH_MAX);
   return Array.from({ length: parts }, (_, p) => {
     const chunk = ok.slice(p * BATCH_MAX, (p + 1) * BATCH_MAX);
     return {
-      id: newId(), label: `取り込み${parts > 1 ? ` ${p + 1}/${parts}` : ''}（${chunk.length}件）`,
+      id: newId(), label: `Import${parts > 1 ? ` ${p + 1}/${parts}` : ''} (${chunk.length})`,
       ops: chunk.map((e) => ({ type: 'fin_e' as const, before: null, after: e as unknown as Record<string, unknown> }))
     };
   });

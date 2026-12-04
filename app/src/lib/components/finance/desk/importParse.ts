@@ -15,12 +15,12 @@ export function decodeBytes(bytes: Uint8Array): Decoded {
   try {
     sjis = new TextDecoder('shift_jis', { fatal: true });
   } catch {
-    return { error: 'このファイルは UTF-8 ではなく、このブラウザは Shift_JIS を読めません。UTF-8 で書き出してから取り込んでください。' };
+    return { error: 'This file isn’t UTF-8, and this browser can’t read Shift_JIS. Save it as UTF-8, then import it.' };
   }
   try {
     return { text: sjis.decode(bytes), enc: 'shift_jis' };
   } catch {
-    return { error: '文字コードが分かりません。UTF-8 か Shift_JIS の CSV / TSV にしてください。' };
+    return { error: 'Unknown text encoding. Use a UTF-8 or Shift_JIS CSV / TSV.' };
   }
 }
 
@@ -101,14 +101,14 @@ export function readYen(cell: string): Yen {
   const raw = cell.trim();
   let s = raw.normalize('NFKC').replace(/\s|[¥円]|JPY/gu, '');
   if (!s) return null;
-  if (/\p{Sc}|[A-Z]{3}/u.test(s)) return { error: `円以外の通貨（${raw}）` };
+  if (/\p{Sc}|[A-Z]{3}/u.test(s)) return { error: `Amount in another currency (${raw})` };
   let neg = false;
   if (/^\(.*\)$/.test(s)) (neg = true), (s = s.slice(1, -1));
   if (/^[-−‐‒-―ー△▲]/u.test(s)) (neg = true), (s = s.slice(1));
   else if (s[0] === '+') s = s.slice(1);
-  if (!/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(s)) return { error: `金額が読めません（${raw}）` };
+  if (!/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(s)) return { error: `Amount unreadable (${raw})` };
   const [whole, frac = ''] = s.replace(/,/g, '').split('.');
-  if (/[1-9]/.test(frac)) return { error: `円未満の端数があります（${raw}）: 円以外の通貨か、別の列では？` };
+  if (/[1-9]/.test(frac)) return { error: `Amount has a fraction of a yen (${raw}): another currency, or the wrong column?` };
   const yen = Number(whole);
-  return Number.isSafeInteger(yen) ? { yen, neg } : { error: `金額が大きすぎます（${raw}）` };
+  return Number.isSafeInteger(yen) ? { yen, neg } : { error: `Amount too large (${raw})` };
 }

@@ -88,4 +88,4 @@ export function zipStored(files: readonly [string, Uint8Array][]): Uint8Array {
 }
 
 /** A table as an XLSX file's bytes, its one sheet named `name`. */
-export const toXlsx = (t: readonly Cell[][], name = 'お金'): Uint8Array => zipStored(PARTS(sheetXml(t), name).map(([n, s]) => [n, enc.encode(s)]));
+export const toXlsx = (t: readonly Cell[][], name = 'Money'): Uint8Array => zipStored(PARTS(sheetXml(t), name).map(([n, s]) => [n, enc.encode(s)]));

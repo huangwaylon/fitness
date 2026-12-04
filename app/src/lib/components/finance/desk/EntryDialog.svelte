@@ -106,7 +106,7 @@
         {#if dateError}<small class="err" id="desk-f-date-e" role="status" data-f-error="date">{dateError}</small>{/if}</label>
     </div>
     {#if kind === 'x'}
-      <label><span>{t('fin.form.split')}（{t('fin.share', { owner: t('fin.namePossessive', { name: names[d.payer] }) })} %）</span>
+      <label><span>{t('fin.form.split')} ({t('fin.share', { owner: t('fin.namePossessive', { name: names[d.payer] }) })} %)</span>
         <input class="input" inputmode="decimal" value={shareBox} oninput={(e) => (typedShare = e.currentTarget.value)} aria-invalid={shareError ? 'true' : undefined} data-f-share />
         {#if shareError}<small class="err" role="status" data-f-error="share">{shareError}</small>
         {:else if parts}<small class="soft" data-f-parts>{t('fin.form.breakdown', { payer: names[d.payer], payerAmount: formatYen(parts.payerYen), other: names[other], otherAmount: formatYen(parts.otherYen) })}</small>{/if}

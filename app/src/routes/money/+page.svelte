@@ -3,10 +3,14 @@
   // only. Served bare (ui-state/paths.ts isMoney): no app shell, no island, no three.js.
   // A window ≥ 900 px wide is the desk view instead (お金の管理: components/finance/desk/, its own lazy chunk;
   // docs/finance.md "The desktop"); narrower, the phone's.
+  // The desk is in English (its user's language, the owner's call 2026-12-04): English while the window is wide, the
+  // device's language back when it narrows to the phone's (Japanese, or English when chosen).
   // (no font of its own: the page is the old app's system fonts, components/finance/fin.css)
   import { onMount } from 'svelte';
   import MoneyApp from '#lib/components/finance/MoneyApp.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';
+  import { loadEnglish, setLocale } from '#lib/i18n/index.ts';
+  import { DEVICE, localKV, readJson } from '#lib/sync/storage.ts';
 
   const wideQuery = matchMedia('(min-width: 900px)');
   let wide = $state(wideQuery.matches);
@@ -15,10 +19,19 @@
     wideQuery.addEventListener('change', on);
     return () => wideQuery.removeEventListener('change', on);
   });
+  $effect(() => {
+    if (!wide) return;
+    setLocale('en');
+    // (the device's language, as routes/+layout.ts sets it)
+    return () => setLocale(readJson(localKV(), DEVICE.locale) === 'en' ? 'en' : 'ja');
+  });
+  /** The desk's chunk, then the English its strings need (money.en.json joins once the chunk has added お金's strings),
+   *  so the desk's first frame is English. */
+  const desk = () => import('#lib/components/finance/desk/DeskApp.svelte').then(async (m) => (await loadEnglish(), m));
 </script>
 
 {#if wide}
-  <Lazy load={() => import('#lib/components/finance/desk/DeskApp.svelte')}>{#snippet children(Desk)}<Desk />{/snippet}</Lazy>
+  <Lazy load={desk}>{#snippet children(Desk)}<Desk />{/snippet}</Lazy>
 {:else}
   <MoneyApp />
 {/if}

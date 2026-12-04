@@ -28,24 +28,24 @@
   const changes = $derived(pager.groups.flatMap((g) => g.rows.map((c) => ({ c, undo: g.kind === 'undo' }))));
 </script>
 
-<aside class="drawer" aria-label="履歴" data-desk-drawer={target.id} data-desk-drawer-type={target.type}>
+<aside class="drawer" aria-label="History" data-desk-drawer={target.id} data-desk-drawer-type={target.type}>
   <header>
-    <h2>履歴 <small>{target.title}</small></h2>
+    <h2>History <small>{target.title}</small></h2>
     <NavButton kind="close" onclick={onclose} data-desk-drawer-close />
   </header>
   {#if pager.error && !changes.length}
-    <p class="soft">履歴を読み込めませんでした</p>
+    <p class="soft">Couldn’t load the history</p>
   {:else if !changes.length && pager.busy}
     <p class="soft">…</p>
   {:else if !changes.length && !pager.hasMore}
-    <p class="soft">まだ履歴がありません</p>
+    <p class="soft">No history yet</p>
   {:else}
     <ol class="log">
       {#each changes as { c, undo } (c.seq)}
         <li data-log-seq={c.seq} data-log-kind={undo ? 'undo' : c.kind}>
           <div class="meta">
             <strong class="who who-{c.who}">{whoName(c.who, names)}</strong><span class="soft">{whenText(c.at, true)}</span>
-            {#if undo}<span class="tag">取り消し</span>{:else if c.kind === 'add'}<span class="tag">追加</span>{/if}
+            {#if undo}<span class="tag">Undo</span>{:else if c.kind === 'add'}<span class="tag">Added</span>{/if}
           </div>
           <ul class="chg">
             {#each fieldDiffs(c, names) as f (f.k)}
@@ -57,8 +57,8 @@
     </ol>
     {#if pager.hasMore}
       <p>
-        <button type="button" disabled={pager.busy} onclick={() => pager.more()} data-log-more>もっと見る</button>
-        {#if pager.error}<span class="soft">読み込めませんでした</span>{/if}
+        <button type="button" disabled={pager.busy} onclick={() => pager.more()} data-log-more>Show more</button>
+        {#if pager.error}<span class="soft">Couldn’t load</span>{/if}
       </p>
     {/if}
   {/if}

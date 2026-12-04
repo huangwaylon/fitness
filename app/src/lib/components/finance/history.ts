@@ -6,6 +6,7 @@ import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
 import { formatYen } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
 import { fieldLabel, fieldValue } from './desk/labels.ts';
+import { jaEn } from './lang.ts';
 import type { Cell } from './desk/exportRows.ts';
 
 type Data = Record<string, unknown>;
@@ -124,7 +125,7 @@ export function groupsOf(changes: readonly Change[]): Group[] {
 }
 
 /** Who made it, in words: the member's name, 移行 for the admin's import (`imp`). */
-export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who === 'imp' ? '移行' : who);
+export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who === 'imp' ? jaEn('移行', 'Migration') : who);
 
 /** When (Tokyo): `11/28 21:04`; `full`: `2026/11/28 21:04`. */
 export function whenText(at: string, full = false): string {
@@ -134,26 +135,28 @@ export function whenText(at: string, full = false): string {
   return `${full ? `${y}/${m}/${d}` : `${Number(m)}/${Number(d)}`} ${clockAt(ms)}`;
 }
 
-/** What a change is about: an entry's memo (else its category, else （メモなし）), a cost's name, 設定. */
+/** What a change is about: an entry's memo (else its category, else （メモなし）), a cost's name, 設定 (in English on the desk). */
 export function subjectOf(c: Pick<Change, 'type' | 'after'>): string {
-  if (c.type === 'fin_c') return '設定';
+  if (c.type === 'fin_c') return jaEn('設定', 'Settings');
   const s = (k: string) => (typeof c.after[k] === 'string' ? (c.after[k] as string) : '');
-  return c.type === 'fin_t' ? s('desc') || '定期の支出' : s('desc') || s('cat') || '（メモなし）';
+  return c.type === 'fin_t' ? s('desc') || jaEn('定期の支出', 'Recurring cost') : s('desc') || s('cat') || jaEn('（メモなし）', '(no memo)');
 }
 
 /** A change's fields in words (FieldDiff: the desk's labels and values). */
 export const fieldDiffs = (c: Change, names: Names): FieldDiff[] =>
   c.fields.map(([k, x, y]) => ({ k, label: fieldLabel(k), was: c.kind === 'add' ? null : fieldValue(k, x, names), now: fieldValue(k, y, names) }));
 
-const KIND_WORD: Record<ChangeKind, string> = { add: '追加', edit: '', del: '削除', restore: '元に戻す' };
+const KIND_JA: Record<ChangeKind, string> = { add: '追加', edit: '', del: '削除', restore: '元に戻す' };
+const KIND_EN: Record<ChangeKind, string> = { add: 'added', edit: '', del: 'deleted', restore: 'restored' };
+const kindWord = (k: ChangeKind): string => jaEn(KIND_JA, KIND_EN)[k];
 
 /** A change in one line, 何を: 「スーパー ¥3,200 → ¥3,400」 (the amount needs no label), 「カフェ カテゴリー Dining →
  *  Groceries、支払った人 ウェイ → うめ」, 「スーパー 追加 ¥3,200」, 「スーパー 削除」. */
 export function changeLine(c: Change, names: Names): string {
   const subject = subjectOf(c);
-  if (c.kind === 'add') return `${subject} 追加${c.type === 'fin_e' && typeof c.after.amt === 'number' ? ` ${fieldValue('amt', c.after.amt, names)}` : ''}`;
+  if (c.kind === 'add') return `${subject} ${kindWord('add')}${c.type === 'fin_e' && typeof c.after.amt === 'number' ? ` ${fieldValue('amt', c.after.amt, names)}` : ''}`;
   const parts = fieldDiffs(c, names).filter((f) => f.k !== 'del').map((f) => `${f.k === 'amt' ? '' : `${f.label} `}${f.was ?? ''} → ${f.now}`);
-  return [subject, KIND_WORD[c.kind], parts.join('、')].filter(Boolean).join(' ');
+  return [subject, kindWord(c.kind), parts.join(jaEn('、', ', '))].filter(Boolean).join(' ');
 }
 
 /** A group's 何を: 一括変更 n件, 消去 n件 (a range's memos and categories emptied), 取り消し (a ⌘Z: its line when one), n件 (the admin's import, by 移行), 取り込み n件 (the
@@ -161,19 +164,19 @@ export function changeLine(c: Change, names: Names): string {
 export function groupLine(grp: Group, names: Names): string {
   const n = grp.rows.length;
   switch (grp.kind) {
-    case 'bulk': return `一括変更 ${n}件`;
-    case 'clear': return `消去 ${n}件`;
-    case 'moved': return `${n}件`;
-    case 'import': return `取り込み ${n}件`;
-    case 'undo': return n === 1 ? `取り消し: ${changeLine(grp.rows[0], names)}` : `取り消し ${n}件`;
+    case 'bulk': return jaEn(`一括変更 ${n}件`, `Bulk change (${n})`);
+    case 'clear': return jaEn(`消去 ${n}件`, `Cleared (${n})`);
+    case 'moved': return jaEn(`${n}件`, `${n} ${n === 1 ? 'entry' : 'entries'}`);
+    case 'import': return jaEn(`取り込み ${n}件`, `Import (${n})`);
+    case 'undo': return n === 1 ? `${jaEn('取り消し', 'Undo')}: ${changeLine(grp.rows[0], names)}` : jaEn(`取り消し ${n}件`, `Undo (${n})`);
     case 'single': return changeLine(grp.rows[0], names);
   }
 }
 
 /** What a group moved the balance by, in the desk's balance words (labels.ts balanceLine, money's direction never in a
- *  hue): 「残高 うめがウェイに +¥200」; '' for none. */
+ *  hue): "Balance: うめ owes ウェイ +¥200"; '' for none. */
 export const netText = (net: number, names: Names): string =>
-  net ? `残高 ${net > 0 ? `${names.B}が${names.A}に` : `${names.A}が${names.B}に`} +${formatYen(Math.abs(net))}` : '';
+  net ? `Balance: ${net > 0 ? `${names.B} owes ${names.A}` : `${names.A} owes ${names.B}`} +${formatYen(Math.abs(net))}` : '';
 
 // ---------------------------------------------------------------- the feed
 
@@ -216,16 +219,17 @@ export function monthWindow(month: string): { since: string; until: string } {
 
 // ---------------------------------------------------------------- the export
 
-const HEAD = ['日時', '誰', 'まとめ', '対象', 'ID', '内容', '変更', '残高への影響(A側)', 'グループ'];
-const TYPE_WORD: Record<FinType, string> = { fin_e: '支出', fin_t: '定期', fin_c: '設定' };
+const HEAD = ['When', 'Who', 'Batch', 'Kind', 'ID', 'Subject', 'Change', 'Balance effect (A side)', 'Group'];
+const TYPE_WORD: Record<FinType, string> = { fin_e: 'Entry', fin_t: 'Recurring', fin_c: 'Settings' };
 
-/** The history as a table (exportRows.ts toCsv makes it CSV, formula-safe): one row a change, newest first. */
+/** The history as a table (the desk's, in English; exportRows.ts toCsv makes it CSV, formula-safe): one row a change,
+ *  newest first. */
 export function historyTable(groups: readonly Group[], names: Names): Cell[][] {
   const rows: Cell[][] = [HEAD];
   for (const grp of groups) {
     const head = grp.kind === 'single' ? '' : groupLine(grp, names);
     for (const c of grp.rows) {
-      const what = KIND_WORD[c.kind];
+      const what = kindWord(c.kind);
       const diffs = fieldDiffs(c, names).filter((f) => f.k !== 'del').map((f) => `${f.label}: ${f.was === null ? '' : `${f.was} → `}${f.now}`);
       rows.push([whenText(c.at, true), whoName(c.who, names), head, TYPE_WORD[c.type], c.id, subjectOf(c), [what, ...diffs].filter(Boolean).join(' / '), c.net, c.g ?? '']);
     }

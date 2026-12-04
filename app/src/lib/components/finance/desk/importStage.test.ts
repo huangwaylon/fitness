@@ -27,25 +27,25 @@ describe('staging a bank statement', () => {
       ['ok', 'x', 8000, 'Food', 0], ['ok', 'x', 10000, 'Household', 1], ['ok', 's', 0, '', 2], ['skip', 'skip', 8000, '', 3],
       ['ok', 'x', 8000, '', -1], ['bad', 'x', 8000, 'Food', 0], ['skip', 'skip', 8000, '', null]
     ]);
-    expect(s[4].why).toBe('ルールなし: 共有・未分類');
-    expect(s[5].why).toMatch(/日付が読めません/);
-    expect(s[6].why).toMatch(/入金/);
+    expect(s[4].why).toBe('No rule: shared');
+    expect(s[5].why).toMatch(/Date unreadable/);
+    expect(s[6].why).toMatch(/Money in/);
   });
 
   it('edits: the date fixed makes it OK; kind, payer, share, category set by hand; スキップ by hand', () => {
     const edits = new Map<number, Edit>([[5, { d: '2026-09-30' }], [4, { kind: 'skip' }], [0, { payer: 'B' }], [1, { ps: 5000, cat: 'Food' }], [2, { kind: 'x' }]]);
     const s = stage(src(), OPTS, edits, none);
     expect(s[5]).toMatchObject({ status: 'ok', e: { d: '2026-09-30' } });
-    expect(s[4]).toMatchObject({ status: 'skip', why: '手動でスキップ' });
+    expect(s[4]).toMatchObject({ status: 'skip', why: 'Skipped by hand' });
     // (B paid: the shared rule's default, B's own)
     expect(s[0].e).toMatchObject({ payer: 'B', ps: 5000 });
     expect(s[1].e).toMatchObject({ ps: 5000, cat: 'Food' });
     expect(s[2]).toMatchObject({ kind: 'x', e: { k: 'x', ps: 8000 } });
-    expect(stage(src(), OPTS, new Map([[5, { d: '2026-13-01' }]]), none)[5]).toMatchObject({ status: 'bad', why: '日付は YYYY-MM-DD で' });
+    expect(stage(src(), OPTS, new Map([[5, { d: '2026-13-01' }]]), none)[5]).toMatchObject({ status: 'bad', why: 'Date as YYYY-MM-DD' });
     // money in stays out, whatever 種別 a person (or a bulk set over a selection) gives it: never an OK row the
     // reconciliation leaves uncounted
     const credit = stage(src(), OPTS, new Map([[6, { kind: 'x' }]]), none);
-    expect(credit[6]).toMatchObject({ status: 'skip', kind: 'skip', why: '入金（取り込みません）' });
+    expect(credit[6]).toMatchObject({ status: 'skip', kind: 'skip', why: 'Money in (not imported)' });
     expect(importBatches(credit, () => 'dki').flatMap((b) => b.ops.map((o) => o.after.id))).not.toContain(credit[6].e.id);
   });
 
@@ -55,7 +55,7 @@ describe('staging a bank statement', () => {
     all.set(first[0].e.id, { ...entryOfStaged(first[0]), del: 1e12 });
     const again = stage(src(), OPTS, new Map(), all);
     expect(again.map((r) => r.status)).toEqual(['dup', 'dup', 'dup', 'skip', 'dup', 'dup', 'skip']);
-    expect(again[0].why).toBe('同じIDが記録にあります（削除ずみ）');
+    expect(again[0].why).toBe('Same ID already recorded (deleted)');
     expect(again.filter((r) => r.status === 'ok')).toHaveLength(0);
   });
 
@@ -63,10 +63,10 @@ describe('staging a bank statement', () => {
     const typed: FinEntry = { id: 'phone-1', k: 'x', d: '2026-09-05', amt: 1200, payer: 'B', ps: 5000, desc: 'さくら食堂', cat: '' };
     expect(fingerprint('2026-09-05', 1200, 'サクラ 食堂')).toBe(fingerprint(typed.d, typed.amt, typed.desc));
     const s = stage(src(), OPTS, new Map(), new Map([['phone-1', { ...typed, desc: 'サクラ食堂' }]]));
-    expect(s[4]).toMatchObject({ status: 'dup', forcible: true, why: '同じ日付・金額・メモの記録があります' });
+    expect(s[4]).toMatchObject({ status: 'dup', forcible: true, why: 'An entry with the same date, amount and memo exists' });
     expect(stage(src(), OPTS, new Map([[4, { force: true }]]), new Map([['phone-1', { ...typed, desc: 'サクラ食堂' }]]))[4].status).toBe('ok');
     const twice = srcRows('export', parseTable('日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID\n2026-09-01,a,F,ウェイ,100,0,1,支出,,0,x\n2026-09-02,b,F,ウェイ,100,0,2,支出,,0,x'), { names }).rows;
-    expect(stage(twice, { ...OPTS, format: 'export', useRules: false }, new Map(), none).map((r) => [r.status, r.why])).toEqual([['ok', ''], ['dup', 'ファイルの中に同じIDの行があります']]);
+    expect(stage(twice, { ...OPTS, format: 'export', useRules: false }, new Map(), none).map((r) => [r.status, r.why])).toEqual([['ok', ''], ['dup', 'Same ID twice in the file']]);
   });
 });
 
@@ -98,8 +98,8 @@ describe('the commit', () => {
     const s = stage(srcRows('bank', parseTable(lines.join('\n')), { names }).rows, OPTS, new Map([[0, { kind: 'skip' }]]), none);
     let k = 0;
     const b = importBatches(s, () => `dki${k++}`);
-    expect(b.map((x) => [x.id, x.label, x.ops.length])).toEqual([['dki0', `取り込み 1/2（${BATCH_MAX}件）`, BATCH_MAX], ['dki1', '取り込み 2/2（3件）', 3]]);
+    expect(b.map((x) => [x.id, x.label, x.ops.length])).toEqual([['dki0', `Import 1/2 (${BATCH_MAX})`, BATCH_MAX], ['dki1', 'Import 2/2 (3)', 3]]);
     expect(b[0].ops[0]).toMatchObject({ type: 'fin_e', before: null, after: { desc: 'ミドリ商店1', amt: 101, payer: 'A', ps: 8000, cat: 'Food', k: 'x' } });
-    expect(importBatches(s.slice(0, 3), () => 'dkiX').map((x) => x.label)).toEqual(['取り込み（2件）']);
+    expect(importBatches(s.slice(0, 3), () => 'dkiX').map((x) => x.label)).toEqual(['Import (2)']);
   });
 });

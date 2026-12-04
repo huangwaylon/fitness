@@ -4,6 +4,7 @@
 // CSV's table (formula-safe through exportRows.ts).
 import { describe, expect, it } from 'vitest';
 import type { FinEntry, FinLogRow as LogRow } from '#lib/contract/finance.ts';
+import { applyLocale } from '#lib/i18n/state.svelte.ts';
 import { toCsv } from './desk/exportRows.ts';
 import {
   changeLine, changeOf, feedGroups, FEED_START, fieldDiffs, groupLine, groupsOf, historyTable, logError, monthWindow, netText, readFeed, whenText, whoName, type Change, type LogPage
@@ -83,6 +84,11 @@ describe('batches', () => {
     // the desk's 取り込み: a member's batch `dki…` (its first event id the group), 取り込み n件 by that member
     const desk = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiX-0', who: 'B' })), ch(row(null, e({ id: 'b' }), { g: 'dkiX-0', who: 'B' }))]);
     expect([desk[0].kind, groupLine(desk[0], names), whoName(desk[0].who, names)]).toEqual(['import', '取り込み 2件', 'うめ']);
+    // (the desk's English: the same groups)
+    applyLocale('en');
+    expect([groupLine(undo1[0], names), groupLine(undo2[0], names), groupLine(sync[0], names), whoName(sync[0].who, names), groupLine(desk[0], names)])
+      .toEqual(['Undo: スーパー ¥3,400 → ¥3,200', 'Undo (2)', '2 entries', 'Migration', 'Import (2)']);
+    applyLocale('ja');
     // (a desk's one-cell edit is a batch of one: its line)
     expect(groupsOf([ch(row(e(), e({ amt: 1 }), { g: 'dke1', who: 'A' }))])[0].kind).toBe('single');
   });
@@ -90,7 +96,7 @@ describe('batches', () => {
     expect([whoName('A', names), whoName('B', names)]).toEqual(['ウェイ', 'うめ']);
     expect(whenText('2026-11-28T12:04:00.000Z')).toBe('11/28 21:04');
     expect(whenText('2026-11-28T15:30:00.000Z', true)).toBe('2026/11/29 00:30');
-    expect([netText(200, names), netText(-1600, names), netText(0, names)]).toEqual(['残高 うめがウェイに +¥200', '残高 ウェイがうめに +¥1,600', '']);
+    expect([netText(200, names), netText(-1600, names), netText(0, names)]).toEqual(['Balance: うめ owes ウェイ +¥200', 'Balance: ウェイ owes うめ +¥1,600', '']);
     expect(logError({ error: 'unavailable', detail: 'HTTP 429' })).toBe('budget');
     expect(logError({ error: 'offline' })).toBe('offline');
   });
@@ -154,10 +160,13 @@ describe('the export', () => {
   it('a row a change, a batch named on each; a formula-like memo kept as text in the CSV', () => {
     const g = groupsOf([ch(row(e({ id: 'a', desc: '=SUM(A1)' }), e({ id: 'a', desc: '=SUM(A1)', cat: 'X' }), { g: 'dkb1', who: 'A' })),
       ch(row(e({ id: 'b' }), e({ id: 'b', cat: 'X' }), { g: 'dkb1', who: 'A' })), ch(row(e({ id: 'c' }), e({ id: 'c', del: 3 }), { who: 'B' }))]);
+    // (the desk's: in English, as the desk is)
+    applyLocale('en');
     const t = historyTable(g, names);
-    expect(t[0]).toEqual(['日時', '誰', 'まとめ', '対象', 'ID', '内容', '変更', '残高への影響(A側)', 'グループ']);
-    expect(t[1]).toEqual(['2026/11/28 21:04', 'ウェイ', '一括変更 2件', '支出', 'a', '=SUM(A1)', 'カテゴリー: Groceries → X', 0, 'dkb1']);
-    expect(t[3]).toEqual(['2026/11/28 21:04', 'うめ', '', '支出', 'c', 'スーパー', '削除', -1600, '']);
+    applyLocale('ja');
+    expect(t[0]).toEqual(['When', 'Who', 'Batch', 'Kind', 'ID', 'Subject', 'Change', 'Balance effect (A side)', 'Group']);
+    expect(t[1]).toEqual(['2026/11/28 21:04', 'ウェイ', 'Bulk change (2)', 'Entry', 'a', '=SUM(A1)', 'Category: Groceries → X', 0, 'dkb1']);
+    expect(t[3]).toEqual(['2026/11/28 21:04', 'うめ', '', 'Entry', 'c', 'スーパー', 'deleted', -1600, '']);
     expect(toCsv(t)).toContain(",'=SUM(A1),");
   });
 });

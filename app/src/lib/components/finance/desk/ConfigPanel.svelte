@@ -65,37 +65,37 @@
 
 <div class="cfg" data-desk-config>
   <section>
-    <h2>カテゴリー</h2>
+    <h2>Categories</h2>
     <ol class="cats">
       {#each cats as c, i (c)}
         <li>
           <span>{c}</span>
-          <button type="button" aria-label="{c}を上へ" disabled={i === 0} onclick={() => move(i, -1)}>↑</button>
-          <button type="button" aria-label="{c}を下へ" disabled={i === cats.length - 1} onclick={() => move(i, 1)}>↓</button>
-          <button type="button" aria-label="{c}を削除" onclick={() => (cats = cats.filter((x) => x !== c))}>✕</button>
+          <button type="button" aria-label="Move {c} up" disabled={i === 0} onclick={() => move(i, -1)}>↑</button>
+          <button type="button" aria-label="Move {c} down" disabled={i === cats.length - 1} onclick={() => move(i, 1)}>↓</button>
+          <button type="button" aria-label="Remove {c}" onclick={() => (cats = cats.filter((x) => x !== c))}>✕</button>
         </li>
       {/each}
     </ol>
     <form class="add" onsubmit={(e) => (e.preventDefault(), (cats = add(cats, newCat, FIN_CAT)), (newCat = ''))}>
-      <input class="input" bind:value={newCat} maxlength={FIN_CAT} placeholder="新しいカテゴリー" data-cfg-cat />
-      <button type="submit">追加</button>
+      <input class="input" bind:value={newCat} maxlength={FIN_CAT} placeholder="New category" data-cfg-cat />
+      <button type="submit">Add</button>
     </form>
   </section>
 
   <section>
-    <h2>既定の分担 <small>支払った人の負担</small></h2>
-    <label><span>{names.A}が支払ったとき、{names.A}の負担</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.A} data-cfg-a />%</span></label>
-    <label><span>{names.B}が支払ったとき、{names.B}の負担</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.B} data-cfg-b />%</span></label>
+    <h2>Default shares <small>the payer’s own share</small></h2>
+    <label><span>When {names.A} pays, {names.A}’s share</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.A} data-cfg-a />%</span></label>
+    <label><span>When {names.B} pays, {names.B}’s share</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.B} data-cfg-b />%</span></label>
   </section>
 
   <section>
-    <h2>よく使うメモ</h2>
+    <h2>Frequent memos</h2>
     <ul class="notes">
-      {#each notes as n (n)}<li><span>{n}</span><button type="button" aria-label="{n}を削除" onclick={() => (notes = notes.filter((x) => x !== n))}>✕</button></li>{/each}
+      {#each notes as n (n)}<li><span>{n}</span><button type="button" aria-label="Remove {n}" onclick={() => (notes = notes.filter((x) => x !== n))}>✕</button></li>{/each}
     </ul>
     <form class="add" onsubmit={(e) => (e.preventDefault(), (notes = add(notes, newNote, FIN_DESC)), (newNote = ''))}>
-      <input class="input" bind:value={newNote} maxlength={FIN_DESC} placeholder="新しいメモ" />
-      <button type="submit">追加</button>
+      <input class="input" bind:value={newNote} maxlength={FIN_DESC} placeholder="New memo" />
+      <button type="submit">Add</button>
     </form>
   </section>
 
@@ -114,10 +114,10 @@
   </section>
 
   <footer>
-    <p class="soft">変更はこれからの記録だけに使われます。過去の記録のカテゴリーや分担は変わりません。</p>
-    <button type="button" onclick={onhistory} data-cfg-history>履歴</button>
-    <button type="button" disabled={!dirty} onclick={reset}>元に戻す</button>
-    <button type="button" class="primary" disabled={!ok || !dirty} onclick={save} data-cfg-save>保存</button>
+    <p class="soft">Changes apply to new entries only. Past entries keep their categories and shares.</p>
+    <button type="button" onclick={onhistory} data-cfg-history>History</button>
+    <button type="button" disabled={!dirty} onclick={reset}>Revert</button>
+    <button type="button" class="primary" disabled={!ok || !dirty} onclick={save} data-cfg-save>Save</button>
   </footer>
 </div>
 

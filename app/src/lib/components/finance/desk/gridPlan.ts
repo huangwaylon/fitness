@@ -40,7 +40,7 @@ export interface GridPlan {
   tooMany: boolean;
 }
 
-const LABEL: Record<GridKind, string> = { paste: '貼り付け', fill: '下へコピー', multi: 'まとめて入力', clear: '消去' };
+const LABEL: Record<GridKind, string> = { paste: 'Paste', fill: 'Fill down', multi: 'Fill range', clear: 'Clear' };
 /** The order a row's writes apply in: the kind first (it resets the share), the payer before the share (A's part is
  *  read by who paid), the share last. */
 const ORDER: Record<GridCol, number> = { k: 0, payer: 1, d: 2, desc: 3, cat: 4, amt: 5, ps: 6, del: 7, bal: 8 };
@@ -75,14 +75,14 @@ export function planWrites(kind: GridKind, writes: readonly Write[], all: readon
         else next = clean;
       }
     }
-    if (next !== e && finEntryOf(next as unknown as Data, { imp: true }) === null) issues.push({ ...ws[0], error: 'この行は保存できない値になります' });
+    if (next !== e && finEntryOf(next as unknown as Data, { imp: true }) === null) issues.push({ ...ws[0], error: 'This row would get a value that can’t be saved' });
     else if (next !== e && !same(e, next)) after.set(rid, next);
   }
   const ops = [...after].map(([rid, n]) => ({ type: 'fin_e' as FinType, before: byId.get(rid) as unknown as Data, after: n as unknown as Data }));
   return {
     kind,
     writes: [...writes],
-    batch: { id, label: `${LABEL[kind]}（${ops.length}件）`, ops },
+    batch: { id, label: `${LABEL[kind]} (${ops.length})`, ops },
     issues,
     skipped,
     beyond,

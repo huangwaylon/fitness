@@ -5,7 +5,6 @@
   // batch (all or none); nothing is sent while a cell is wrong.
   import Sheet from '../../ui/Sheet.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import Phrases from '../../ui/Phrases.svelte';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX } from './batches.ts';
   import { sendable, type GridPlan, type Write } from './gridPlan.ts';
@@ -25,8 +24,8 @@
   }
   let { plan, fixes, names, rowLabel, onfix, onsend, onclose }: Props = $props();
 
-  const TITLE = { paste: '貼り付け', fill: '下へコピー', multi: 'まとめて入力', clear: '消去' } as const;
-  const VERB = { paste: '貼り付ける', fill: '反映する', multi: '反映する', clear: '消去する' } as const;
+  const TITLE = { paste: 'Paste', fill: 'Fill down', multi: 'Fill range', clear: 'Clear' } as const;
+  const VERB = { paste: 'Paste', fill: 'Apply', multi: 'Apply', clear: 'Clear' } as const;
   let open = $state(false);
   $effect(() => {
     open = !!plan;
@@ -54,21 +53,21 @@
   {/snippet}
   {#if plan}
     <div class="pv" data-desk-grid-preview data-kind={plan.kind} data-count={plan.batch.ops.length} data-delta={delta} data-issues={plan.issues.length}>
-      <p class="big"><strong>{plan.batch.ops.length}件</strong>の行が変わります</p>
-      {#if plan.skipped}<p class="soft"><Phrases text={`${plan.skipped}セルはそのまま（同じ値か、読み取り専用）`} /></p>{/if}
+      <p class="big"><strong>{plan.batch.ops.length} {plan.batch.ops.length === 1 ? 'row changes' : 'rows change'}</strong></p>
+      {#if plan.skipped}<p class="soft">{plan.skipped} {plan.skipped === 1 ? 'cell' : 'cells'} left as they are (the same value, or read-only)</p>{/if}
       {#if plan.beyond.rows || plan.beyond.cols}
-        <p class="soft" data-grid-beyond><Phrases text={`表の外の${plan.beyond.rows ? `${plan.beyond.rows}行` : ''}${plan.beyond.rows && plan.beyond.cols ? '・' : ''}${plan.beyond.cols ? `${plan.beyond.cols}列` : ''}は貼り付けません（新しい行は最下行で入力）`} /></p>
+        <p class="soft" data-grid-beyond>{[plan.beyond.rows ? `${plan.beyond.rows} ${plan.beyond.rows === 1 ? 'row' : 'rows'}` : '', plan.beyond.cols ? `${plan.beyond.cols} ${plan.beyond.cols === 1 ? 'column' : 'columns'}` : ''].filter(Boolean).join(' and ')} past the table’s edge won’t be pasted (type new rows in the last line)</p>
       {/if}
-      {#if plan.tooMany}<p class="err" data-grid-toomany>一度に変えられるのは{BATCH_MAX}行までです。範囲を分けるか、絞り込んでから貼り付けてください。</p>{/if}
+      {#if plan.tooMany}<p class="err" data-grid-toomany>At most {BATCH_MAX} rows can change at once. Split the range, or narrow the filter and paste again.</p>{/if}
       {#if fixes.length}
         <div class="issues" data-grid-issues>
-          <p class:err={plan.issues.length > 0}>{plan.issues.length ? `${plan.issues.length}セルが読めません。直すと貼り付けられます。` : 'すべて直りました。'}</p>
+          <p class:err={plan.issues.length > 0}>{plan.issues.length ? `${plan.issues.length} ${plan.issues.length === 1 ? 'cell can’t' : 'cells can’t'} be read. Fix them to paste.` : 'All fixed.'}</p>
           <ul>
             {#each fixes as w (`${w.id}|${w.col}`)}
               {@const bad = issueOf(w)}
               <li class:bad={!!bad}>
                 <span class="what">{rowLabel(w.id)} · {fieldLabel(w.col)}</span>
-                <input class="input" value={textOf(w)} aria-label="{rowLabel(w.id)}の{fieldLabel(w.col)}" aria-invalid={bad ? 'true' : undefined}
+                <input class="input" value={textOf(w)} aria-label="{fieldLabel(w.col)} of {rowLabel(w.id)}" aria-invalid={bad ? 'true' : undefined}
                   oninput={(e) => onfix(w, e.currentTarget.value)} data-grid-fix="{w.id}|{w.col}" />
                 <span class="why" role={bad ? 'alert' : undefined}>{bad ? bad.error : '✓'}</span>
               </li>
@@ -77,7 +76,7 @@
         </div>
       {/if}
       <PlanSummary batch={plan.batch} netBefore={plan.netBefore} netAfter={plan.netAfter} {names} />
-      <p class="soft small">⌘Zでまとめて取り消せます</p>
+      <p class="soft small">⌘Z undoes it all at once</p>
     </div>
   {/if}
 </Sheet>

@@ -10,7 +10,7 @@ import { undefuse } from './exportRows.ts';
 import { psFromA } from './labels.ts';
 
 export type ImportFormat = 'export' | 'bank' | 'generic';
-export const FORMAT_NAME: Record<ImportFormat, string> = { export: 'お金の書き出し', bank: '銀行の明細（TSV）', generic: 'その他（列を選ぶ）' };
+export const FORMAT_NAME: Record<ImportFormat, string> = { export: 'Money export', bank: 'Bank statement (TSV)', generic: 'Other (choose columns)' };
 
 /** A file's row as read, before any rule or edit. */
 export interface SrcRow {
@@ -42,16 +42,20 @@ export interface SrcRow {
 /** Column indexes of a generic table (-1: none). */
 export interface Mapping { d: number; amt: number; credit: number; desc: number; cat: number; payer: number; ps: number; id: number; bal: number }
 export const MAP_FIELDS: readonly (keyof Mapping)[] = ['d', 'amt', 'credit', 'desc', 'cat', 'payer', 'ps', 'id', 'bal'];
-export const MAP_NAME: Record<keyof Mapping, string> = { d: '日付', amt: '金額（出金）', credit: '入金', desc: 'メモ', cat: 'カテゴリー', payer: '支払った人', ps: '分担（支払った人の負担）', id: 'ID', bal: '残高' };
+export const MAP_NAME: Record<keyof Mapping, string> = { d: 'Date', amt: 'Amount (out)', credit: 'Money in', desc: 'Memo', cat: 'Category', payer: 'Paid by', ps: 'Share (the payer’s)', id: 'ID', bal: 'Balance' };
 const NO_MAP: Mapping = { d: -1, amt: -1, credit: -1, desc: -1, cat: -1, payer: -1, ps: -1, id: -1, bal: -1 };
 
 const head = (cells: readonly string[]): string[] => cells.map((c) => c.normalize('NFKC').trim().toLowerCase());
-const EXPORT_HEAD = ['日付', 'メモ', '金額', 'id'];
+/** The export's header, as it is now (English) and as an older one wrote it (Japanese), lower-cased. */
+const EXPORT_HEADS = [['date', 'memo', 'amount', 'id'], ['日付', 'メモ', '金額', 'id']];
+/** The export's columns by name, English then Japanese (exportRows.ts HEAD, and its older Japanese). */
+const EXPORT_COL = { d: ['date', '日付'], desc: ['memo', 'メモ'], cat: ['category', 'カテゴリー'], payer: ['paid by', '支払った人'], ps: ['share a (%)', '分担a(%)'],
+  amt: ['amount', '金額'], k: ['type', '種別'], del: ['status', '状態'], id: ['id'] } as const;
 const CURRENCY = /^[A-Z]{3}$/;
 const BANK_DATE = /^\d{4}年\d{1,2}月\d{1,2}日$/;
 
 /** Whether a row is the export's header. */
-const isExportHead = (r: readonly string[]) => EXPORT_HEAD.every((h) => head(r).includes(h));
+const isExportHead = (r: readonly string[]) => EXPORT_HEADS.some((names) => names.every((h) => head(r).includes(h)));
 
 /** The table's format, guessed (the panel lets a person change it). */
 export function detectFormat(rows: readonly string[][]): ImportFormat {
@@ -63,7 +67,7 @@ export function detectFormat(rows: readonly string[][]): ImportFormat {
 
 const GUESS: [keyof Mapping, RegExp][] = [
   ['d', /日付|取引日|利用日|年月日|date/], ['credit', /入金|お預り|預入|預け入れ|credit/], ['amt', /出金|お支払|支払金額|お引出|引出|利用金額|金額|amount|debit/],
-  ['desc', /摘要|内容|メモ|説明|利用店|店名|明細|description|memo/], ['cat', /カテゴリ|分類|category/], ['payer', /支払った人|支払者|payer/],
+  ['desc', /摘要|内容|メモ|説明|利用店|店名|明細|description|memo/], ['cat', /カテゴリ|分類|category/], ['payer', /支払った人|支払者|payer|paid by/],
   ['ps', /分担|share/], ['id', /^id$/], ['bal', /残高|balance/]
 ];
 
@@ -165,13 +169,13 @@ function bankRow(cells: readonly string[], n: number, ids: ReturnType<typeof idM
   const r = blank(n);
   r.rawD = first;
   r.d = readDate(first);
-  if (!r.d) r.bad.push(`日付が読めません（${first}）`);
+  if (!r.d) r.bad.push(`Date unreadable (${first})`);
   // the currency: a three-letter code followed by money cells (a shop named ATM is no currency), else the first code
   const money = (c: string | undefined) => /^[\d,.()\s¥円+\-−△▲]*$/u.test((c ?? '').normalize('NFKC'));
   let at = cells.findIndex((c, i) => i > 0 && CURRENCY.test(c) && [1, 2, 3].every((k) => money(cells[i + k])));
   if (at < 0) at = cells.findIndex((c, i) => i > 0 && CURRENCY.test(c));
   if (at < 0) {
-    r.bad.push('通貨の列がありません');
+    r.bad.push('No currency column');
     at = cells.length;
   }
   const description = cells.slice(1, at).filter(Boolean).join(' ').normalize('NFKC').replace(VISA_PREFIX, '').trim();
@@ -179,10 +183,10 @@ function bankRow(cells: readonly string[], n: number, ids: ReturnType<typeof idM
   r.desc = note && !description.includes(note) ? `${description} · ${note}` : description;
   r.text = `${description} ${note}`;
   const cur = cells[at] ?? '';
-  if (cur && cur !== 'JPY') r.bad.push(`${cur} は円ではありません（円の明細だけ取り込めます）`);
+  if (cur && cur !== 'JPY') r.bad.push(`Amount in ${cur}, not yen (only yen statements import)`);
   const credit = yenInto(r, cells[at + 1] ?? ''), debit = yenInto(r, cells[at + 2] ?? ''), bal = yenInto(r, cells[at + 3] ?? '');
-  if (credit.yen && debit.yen) r.bad.push('入金と出金が同じ行にあります');
-  else if (!credit.yen && !debit.yen && !r.bad.length) r.bad.push('金額がありません');
+  if (credit.yen && debit.yen) r.bad.push('Amount: money in and out on one row');
+  else if (!credit.yen && !debit.yen && !r.bad.length) r.bad.push('Amount missing');
   r.credit = !!credit.yen && !debit.yen;
   r.amt = r.credit ? credit.yen : debit.yen;
   // (the old script's seed: its description, the debit as a Python int, the balance or None)
@@ -214,7 +218,7 @@ export function srcRows(format: ImportFormat, rows: readonly string[][], o: SrcO
     const s = cell.trim();
     if (!s) return;
     if (isFinId(s)) r.id = s;
-    else r.bad.push('IDに使えない文字があります');
+    else r.bad.push('ID has characters it can’t use');
   };
   if (format === 'bank') {
     rows.forEach((cells, i) => {
@@ -225,32 +229,33 @@ export function srcRows(format: ImportFormat, rows: readonly string[][], o: SrcO
     return { rows: out, other };
   }
   const h = format === 'generic' ? (o.header ? head(rows[0] ?? []) : []) : isExportHead(rows[0] ?? []) ? head(rows[0]) : [];
-  const col = (name: string, fallback: number) => (h.length ? h.indexOf(name) : fallback);
+  const col = (names: readonly string[], fallback: number) => (h.length ? Math.max(...names.map((n) => h.indexOf(n))) : fallback);
   // (a cell the export kept from running as a formula, `'=…`, read as it was)
   const at = (cells: readonly string[], i: number) => (i >= 0 ? undefuse((cells[i] ?? '').trim()) : '');
   const body = rows.slice(h.length ? 1 : 0);
   const offset = h.length ? 2 : 1;
   const C = format === 'export'
-    ? { d: col('日付', 0), desc: col('メモ', 1), cat: col('カテゴリー', 2), payer: col('支払った人', 3), ps: col('分担a(%)', 4), amt: col('金額', 6), k: col('種別', 7), del: col('状態', 8), id: col('id', 10), credit: -1, bal: -1 }
+    ? { d: col(EXPORT_COL.d, 0), desc: col(EXPORT_COL.desc, 1), cat: col(EXPORT_COL.cat, 2), payer: col(EXPORT_COL.payer, 3), ps: col(EXPORT_COL.ps, 4), amt: col(EXPORT_COL.amt, 6), k: col(EXPORT_COL.k, 7),
+      del: col(EXPORT_COL.del, 8), id: col(EXPORT_COL.id, 10), credit: -1, bal: -1 }
     : { ...(o.map ?? NO_MAP), k: -1, del: -1 };
   body.forEach((cells, i) => {
     const r = blank(i + offset);
     r.rawD = at(cells, C.d);
     r.d = readDate(r.rawD);
-    if (!r.d) r.bad.push(r.rawD ? `日付が読めません（${r.rawD}）` : '日付がありません');
+    if (!r.d) r.bad.push(r.rawD ? `Date unreadable (${r.rawD})` : 'Date missing');
     r.desc = at(cells, C.desc);
     r.text = r.desc;
     const amt = yenInto(r, at(cells, C.amt));
     const credit = C.credit >= 0 ? yenInto(r, at(cells, C.credit)) : { yen: null, neg: false };
-    if (amt.yen && credit.yen) r.bad.push('入金と出金が同じ行にあります');
+    if (amt.yen && credit.yen) r.bad.push('Amount: money in and out on one row');
     r.credit = (!!credit.yen && !amt.yen) || (amt.neg && !!amt.yen);
     r.amt = amt.yen || credit.yen || amt.yen;
-    if (r.amt === null && !r.bad.some((b) => b.startsWith('金額'))) r.bad.push('金額がありません');
+    if (r.amt === null && !r.bad.some((b) => b.startsWith('Amount'))) r.bad.push('Amount missing');
     if (C.cat >= 0) r.cat = at(cells, C.cat);
     if (C.payer >= 0) {
       const p = at(cells, C.payer);
       r.payer = payerOf(p, o.names);
-      if (p && !r.payer) r.bad.push(`支払った人が分かりません（${p}）`);
+      if (p && !r.payer) r.bad.push(`Paid by unknown (${p})`);
     }
     if (C.ps >= 0 && at(cells, C.ps)) {
       const s = at(cells, C.ps);
@@ -259,11 +264,11 @@ export function srcRows(format: ImportFormat, rows: readonly string[][], o: SrcO
         const f = parseShare(s);
         r.ps = f === null ? null : Math.round(f * FIN_BP);
       }
-      if (r.ps === null) r.bad.push(`分担が読めません（${s}）`);
+      if (r.ps === null) r.bad.push(`Share unreadable (${s})`);
     }
-    if (format === 'export') r.k = at(cells, C.k) === '精算' ? 's' : 'x';
+    if (format === 'export') r.k = /^(精算|settlement)$/i.test(at(cells, C.k)) ? 's' : 'x';
     if (r.k === 's') r.ps = 0;
-    r.del = at(cells, C.del) === '削除';
+    r.del = /^(削除|deleted)$/i.test(at(cells, C.del));
     own(r, at(cells, C.id));
     if (!r.id) {
       const bal = C.bal >= 0 ? readYen(at(cells, C.bal)) : null;

@@ -94,9 +94,9 @@
 
   // ---- column widths (a header's grip; kept on this computer) ----
   const WKEY = 'island.money.desk.cols';
-  const DEF: Record<string, string> = { d: '112px', desc: 'minmax(200px, 2.4fr)', cat: 'minmax(120px, 1fr)', payer: '104px', ps: '88px', amt: '112px', k: '72px', del: '64px', bal: '120px' };
+  const DEF: Record<string, string> = { d: '112px', desc: 'minmax(200px, 2.4fr)', cat: 'minmax(120px, 1fr)', payer: '104px', ps: '88px', amt: '112px', k: '104px', del: '80px', bal: '120px' };
   let widths = $state<Record<string, number>>(readJson<Record<string, number>>(localKV(), WKEY) ?? {});
-  const cols = $derived(['40px', ...GRID_COLS.map((c) => (widths[c] ? `${widths[c]}px` : DEF[c])), '64px'].join(' '));
+  const cols = $derived(['40px', ...GRID_COLS.map((c) => (widths[c] ? `${widths[c]}px` : DEF[c])), '84px'].join(' '));
   function resize(ev: PointerEvent, col: GridCol): void {
     ev.preventDefault();
     ev.stopPropagation();
@@ -172,7 +172,7 @@
     const e = entryAt(r);
     const col = GRID_COLS[c];
     if (!e) return;
-    if (!writable(e, col)) return say(`${fieldLabel(col)}は読み取り専用です`);
+    if (!writable(e, col)) return say(`${fieldLabel(col)} is read-only`);
     cursor = { r, c };
     reveal(r);
     editing = { r, id: r === NEW ? null : e.id, col, typed: typed !== undefined };
@@ -214,10 +214,10 @@
       fresh = next;
       if (dir === 'ArrowDown') {
         if (isFinYen(next.amt)) return (addFresh(), setCursor({ r: NEW, c: cursor.c }));
-        say('金額を入れると追加されます');
+        say('Enter an amount to add it');
         return setCursor({ r, c: cursor.c });
       }
-    } else if (!same(e, out)) void onsend(opBatch(newId('dke'), `編集: ${entryTitle(e)}`, 'fin_e', e, out));
+    } else if (!same(e, out)) void onsend(opBatch(newId('dke'), `Edited: ${entryTitle(e)}`, 'fin_e', e, out));
     if (blur) return;
     setCursor((dir && moveBy(dir, false, { r, c: cursor.c }, NEW + 1, NC, page)) || { r, c: cursor.c });
   }
@@ -233,8 +233,8 @@
     const e: FinEntry = { ...fresh, id: newEntryId() };
     fresh = null;
     psSet = false;
-    void onsend(opBatch(newId('dkn'), `追加: ${e.desc || '（メモなし）'}`, 'fin_e', null, e));
-    say(`追加しました: ${e.d} ${e.desc} ${formatYen(e.amt)}`);
+    void onsend(opBatch(newId('dkn'), `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, e));
+    say(`Added: ${e.d} ${e.desc} ${formatYen(e.amt)}`);
   }
 
   function editKeys(ev: KeyboardEvent): void {
@@ -279,7 +279,7 @@
     if (k === 'Escape') {
       if (help) return void (done(), showHelp(false));
       if (multi) return (done(), setCursor(cursor));
-      if (r === NEW && fresh) return void (done(), (fresh = null), (psSet = false), say('新しい行の入力を取り消しました'));
+      if (r === NEW && fresh) return void (done(), (fresh = null), (psSet = false), say('New row discarded'));
       return;
     }
     if (k === '?') return void (done(), showHelp(!help));
@@ -330,7 +330,7 @@
     document.removeEventListener('copy', set, { capture: true });
     if (!ok) void navigator.clipboard?.writeText(text).catch(() => {});
     setCursor(cursor, true);
-    say(`${cells.length}行×${cells[0].length}列をコピーしました`);
+    say(`Copied ${cells.length} × ${cells[0].length} cells`);
   }
   function armPaste(): void {
     if (!clip) return;
@@ -348,7 +348,7 @@
   function paste(text: string): void {
     const block = withoutTitles(parseBlock(text));
     if (!block.length) return;
-    if (range.r0 >= NEW) return say('新しい行には貼り付けできません（入力してください）');
+    if (range.r0 >= NEW) return say('Can’t paste into the new row (type into it instead)');
     const { writes, beyond } = pasteWrites(block, { r: range.r0, c: range.c0 }, rows);
     openPlan('paste', writes, beyond);
   }
@@ -360,7 +360,7 @@
     const p = planWrites(kind, writes, all, names, config, newId(kind === 'clear' ? 'dkx' : 'dkg'), beyond);
     fixes = p.issues.map(({ error: _e, ...w }) => w);
     plan = p;
-    say(`${p.batch.ops.length}件の行が変わります${p.issues.length ? `。${p.issues.length}セルが読めません` : ''}`);
+    say(`${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row changes' : 'rows change'}${p.issues.length ? `; ${p.issues.length} ${p.issues.length === 1 ? 'cell can’t' : 'cells can’t'} be read` : ''}`);
   }
   function fix(w: Write, text: string): void {
     if (!plan) return;
@@ -371,7 +371,7 @@
     // (a row changed since, by another device: planned again over it and shown again, never written over it)
     if (stalePlan(p, current)) {
       plan = planWrites(p.kind, p.writes, all, names, config, newId(p.kind === 'clear' ? 'dkx' : 'dkg'), p.beyond);
-      return say('他で変更があったため、プレビューを更新しました');
+      return say('Changed elsewhere, so the preview was updated');
     }
     plan = null;
     await onsend(p.batch);
@@ -379,7 +379,7 @@
   }
   function fill(): void {
     const writes = fillWrites(range, rows, names);
-    if (!writes.length) return say('下へコピーできる範囲がありません');
+    if (!writes.length) return say('Nothing to fill down');
     openPlan('fill', writes);
   }
   /** Delete: one row's memo / category emptied at once, more rows' previewed first. */
@@ -390,12 +390,12 @@
       return;
     }
     const writes = clearWrites(range, rows);
-    if (!writes.length) return say('消せるのはメモとカテゴリーだけです');
+    if (!writes.length) return say('Only memos and categories can be cleared');
     const p = planWrites('clear', writes, all, names, config, newId('dkx'));
-    if (!sendable(p)) return say('消すものはありません');
+    if (!sendable(p)) return say('Nothing to clear');
     if (p.batch.ops.length > 1) return openPlan('clear', writes);
     void onsend(p.batch);
-    say(`${p.batch.ops.length}件のメモ・カテゴリーを消しました`);
+    say(`Cleared memos and categories in ${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row' : 'rows'}`);
   }
   const rowLabel = (id: string): string => {
     const e = rows.find((x) => x.id === id);
@@ -432,7 +432,7 @@
       aria-invalid={cellError ? 'true' : undefined} aria-describedby={cellError ? 'desk-cell-error' : undefined} autocomplete="off" spellcheck="false" data-desk-edit />
   {:else if col === 'cat'}
     <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
-      <option value="">未分類</option>
+      <option value="">Uncategorized</option>
       {#each [...new Set([...cats, e.cat].filter(Boolean))] as x (x)}<option value={x}>{x}</option>{/each}
     </select>
   {:else if col === 'payer'}
@@ -441,7 +441,7 @@
     </select>
   {:else}
     <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
-      <option value="x">支出</option><option value="s">精算</option>
+      <option value="x">Expense</option><option value="s">Settlement</option>
     </select>
   {/if}
   {#if cellError}<span class="cellerr" id="desk-cell-error" role="alert" data-desk-cell-error>{cellError}</span>{/if}
@@ -449,34 +449,34 @@
 
 {#snippet value(e: FinEntry, col: GridCol, b: number | undefined)}
   {#if col === 'd'}{e.d}
-  {:else if col === 'desc'}<span class="txt">{e.desc}</span>{#if pending.has(e.id)}<span class="saving">保存中…</span>{/if}
+  {:else if col === 'desc'}<span class="txt">{e.desc}</span>{#if pending.has(e.id)}<span class="saving">Saving…</span>{/if}
   {:else if col === 'cat'}<span class="txt">{e.cat}</span>
   {:else if col === 'payer'}<span class="who who-{e.payer}">{names[e.payer]}</span>
   {:else if col === 'ps'}{e.k === 's' ? '—' : abText(e)}
   {:else if col === 'amt'}{formatYen(e.amt)}
-  {:else if col === 'k'}<span class="kind kind-{e.k}">{e.k === 's' ? '精算' : '支出'}</span>
-  {:else if col === 'del'}{#if e.del !== undefined}<span class="tag">削除</span>{/if}
+  {:else if col === 'k'}<span class="kind kind-{e.k}">{e.k === 's' ? 'Settlement' : 'Expense'}</span>
+  {:else if col === 'del'}{#if e.del !== undefined}<span class="tag">Deleted</span>{/if}
   {:else}{b === undefined ? '' : signed(b)}
   {/if}
 {/snippet}
 
-<div class="table" role="grid" aria-rowcount={rows.length + 3} aria-colcount={HEADS.length} aria-multiselectable="true" aria-label="記録（矢印で移動、入力で編集、?でショートカット）"
+<div class="table" role="grid" aria-rowcount={rows.length + 3} aria-colcount={HEADS.length} aria-multiselectable="true" aria-label="Entries (arrows move, type to edit, ? for shortcuts)"
   style:--cols={cols} data-desk-table data-rows={rows.length}>
   <div class="row head" role="row" aria-rowindex="1">
     {#each HEADS as h, i (i)}
       <div class="th" class:num={h.num} role="columnheader" aria-colindex={i + 1} aria-sort={h.key && sort.key === h.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
-        title={h.key === 'bal' ? `その行までの残高（＋は${names.A}が受け取る側）` : h.key === 'ps' ? `${names.A} : ${names.B}（%）` : undefined}>
+        title={h.key === 'bal' ? `The balance up to that row (+: ${names.B} owes ${names.A})` : h.key === 'ps' ? `${names.A} : ${names.B} (%)` : undefined}>
         {#if i === 0}
-          <input type="checkbox" aria-label="表示中をすべて選択" checked={allOn} onchange={() => onselect(allOn ? new Set() : new Set(rows.map((e) => e.id)))} data-desk-all />
+          <input type="checkbox" aria-label="Select all shown" checked={allOn} onchange={() => onselect(allOn ? new Set() : new Set(rows.map((e) => e.id)))} data-desk-all />
         {:else if h.key}
           <button type="button" class="sort" onclick={() => onsort(h.key!)} data-sort={h.key}>
             {h.label}{#if sort.key === h.key}<span class="arrow" aria-hidden="true">{sort.dir === 1 ? '▲' : '▼'}</span>{/if}
           </button>
           <!-- svelte-ignore a11y_no_static_element_interactions (a mouse's grip; the widths have defaults) -->
-          <span class="grip" title="ドラッグで列幅（ダブルクリックで戻す）" onpointerdown={(ev) => resize(ev, GRID_COLS[i - 1])} ondblclick={() => resetWidth(GRID_COLS[i - 1])}
+          <span class="grip" title="Drag to resize (double-click to reset)" onpointerdown={(ev) => resize(ev, GRID_COLS[i - 1])} ondblclick={() => resetWidth(GRID_COLS[i - 1])}
             data-grip={GRID_COLS[i - 1]}></span>
         {:else}
-          <button type="button" class="helpbtn" bind:this={helpBtn} aria-label="キーボードショートカット" aria-expanded={help} onclick={() => showHelp(!help)} data-desk-help>?</button>
+          <button type="button" class="helpbtn" bind:this={helpBtn} aria-label="Keyboard shortcuts" aria-expanded={help} onclick={() => showHelp(!help)} data-desk-help>?</button>
         {/if}
       </div>
     {/each}
@@ -491,7 +491,7 @@
         <div class="row" role="row" aria-rowindex={r + 2} aria-selected={selected.has(e.id)} style:top="{r * ROW_H}px"
           class:sel={selected.has(e.id)} class:editing={editing?.r === r} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
           <div class="td" role="gridcell" aria-colindex="1">
-            <input type="checkbox" aria-label="{entryTitle(e)}を選択" checked={selected.has(e.id)}
+            <input type="checkbox" aria-label="Select {entryTitle(e)}" checked={selected.has(e.id)}
               onclick={(ev) => toggle(r, ev.shiftKey)} data-desk-check />
           </div>
           {#each GRID_COLS as col, c (col)}
@@ -507,7 +507,7 @@
             </div>
           {/each}
           <div class="td" role="gridcell" aria-colindex={NC + 2}>
-            <button type="button" class="hist" aria-label="{e.d} {e.desc}の履歴" title="履歴" onclick={() => onhistory(e)} data-desk-history>履歴</button>
+            <button type="button" class="hist" aria-label="History of {e.d} {e.desc}" title="History" onclick={() => onhistory(e)} data-desk-history>History</button>
           </div>
         </div>
       {/each}
@@ -522,8 +522,8 @@
             role="gridcell" aria-colindex={c + 2} tabindex={cursor.r === NEW && cursor.c === c ? 0 : -1} data-c={c} data-col={col}
             onpointerdown={(ev) => down(ev, NEW, c)} ondblclick={() => startEdit(NEW, c)} aria-readonly={!writable(newRow, col)}>
             {#if on}{@render editor(newRow, col, editing!.typed)}
-            {:else if col === 'desc' && !fresh}<span class="hint">新しい行（入力して追加）</span>
-            {:else if col === 'amt' && !newRow.amt}<span class="hint">金額</span>
+            {:else if col === 'desc' && !fresh}<span class="hint">New row (type to add)</span>
+            {:else if col === 'amt' && !newRow.amt}<span class="hint">Amount</span>
             {:else if col === 'del' || col === 'bal'}{''}
             {:else}<span class="soft">{@render value(newRow, col, undefined)}</span>
             {/if}
@@ -532,7 +532,7 @@
         <div class="td" role="gridcell" aria-colindex={NC + 2}></div>
       </div>
     </div>
-    {#if !rows.length}<p class="empty" data-desk-empty>この条件の記録はありません</p>{/if}
+    {#if !rows.length}<p class="empty" data-desk-empty>No entries match</p>{/if}
   </div>
   <datalist id="desk-cats">{#each cats as x (x)}<option value={x}></option>{/each}</datalist>
   <!-- the browser's own copy and paste land here (a cell isn't a text box: Safari copies and pastes only in one) -->
@@ -540,12 +540,12 @@
 
   <div class="row foot" role="row" aria-rowindex={rows.length + 3} data-desk-totals>
     <div class="td" role="gridcell"></div>
-    <div class="td" role="gridcell"><strong>{totals.rows}件</strong>{#if multi}<span class="soft rng" data-desk-range>{rangeRows(range)}×{rangeCols(range)}</span>{/if}</div>
+    <div class="td" role="gridcell"><strong>{totals.rows} {totals.rows === 1 ? 'row' : 'rows'}</strong>{#if multi}<span class="soft rng" data-desk-range>{rangeRows(range)}×{rangeCols(range)}</span>{/if}</div>
     <div class="td span" role="gridcell">
-      <span>支出 <strong data-total-spend={totals.spend}>{formatYen(totals.spend)}</strong>
-        {#if totals.settled}　精算 <strong>{formatYen(totals.settled)}</strong>{/if}
-        {#if totals.deleted}　<span class="soft">削除 {totals.deleted}件</span>{/if}</span>
-      <span class="soft" title="この絞り込みの行で残高が動く分">残高への影響</span>
+      <span>Spent <strong data-total-spend={totals.spend}>{formatYen(totals.spend)}</strong>
+        {#if totals.settled} · Settled <strong>{formatYen(totals.settled)}</strong>{/if}
+        {#if totals.deleted} · <span class="soft">{totals.deleted} deleted</span>{/if}</span>
+      <span class="soft" title="What these filtered rows move the balance by">Balance effect</span>
     </div>
     <div class="td num bal" role="gridcell" class:pos={totals.net > 0} class:neg={totals.net < 0} data-total-net={totals.net}>{signed(totals.net)}</div>
     <div class="td" role="gridcell"></div>
@@ -553,24 +553,24 @@
 
   {#if help}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc closes it) -->
-    <div class="help" role="dialog" aria-label="キーボードショートカット" tabindex="-1" data-desk-shortcuts
+    <div class="help" role="dialog" aria-label="Keyboard shortcuts" tabindex="-1" data-desk-shortcuts
       onkeydown={(ev) => ev.key === 'Escape' && (ev.preventDefault(), ev.stopPropagation(), showHelp(false))}>
-      <div class="helphead"><strong>キーボードショートカット</strong><button type="button" class="x" aria-label="閉じる" onclick={() => showHelp(false)}>✕</button></div>
+      <div class="helphead"><strong>Keyboard shortcuts</strong><button type="button" class="x" aria-label="Close" onclick={() => showHelp(false)}>✕</button></div>
       <dl>
-        <dt>↑ ↓ ← →</dt><dd>セルを移動（⌘で端まで、Home / End で行の端、PageUp / PageDown）</dd>
-        <dt>Shift + 矢印 / ドラッグ</dt><dd>範囲を選択（Shift + クリックでも）</dd>
-        <dt>文字を入力</dt><dd>値を置き換えて編集</dd>
-        <dt>Enter / F2</dt><dd>値を残して編集（ダブルクリックでも）</dd>
-        <dt>Enter / Shift + Enter</dt><dd>保存して下 / 上へ</dd>
-        <dt>Tab / Shift + Tab</dt><dd>保存して右 / 左へ</dd>
-        <dt>Esc</dt><dd>編集をやめる・範囲を解除</dd>
-        <dt>Delete</dt><dd>メモ・カテゴリーを消す（行は消えません）</dd>
-        <dt>⌘C / ⌘V</dt><dd>範囲をコピー / 貼り付け（スプレッドシートと互換、確認してから）</dd>
-        <dt>⌘D</dt><dd>上のセルを範囲の下へコピー</dd>
-        <dt>⌘Enter</dt><dd>入力した値を範囲の列すべてに</dd>
-        <dt>⌘Z</dt><dd>取り消す（貼り付けもまとめて）</dd>
-        <dt>Space / ⌘A</dt><dd>行を選択 / 表示中をすべて選択</dd>
-        <dt>/</dt><dd>検索</dd>
+        <dt>↑ ↓ ← →</dt><dd>Move (⌘ to the edge, Home / End to the row’s ends, PageUp / PageDown)</dd>
+        <dt>Shift + arrows / drag</dt><dd>Select a range (or Shift + click)</dd>
+        <dt>Type</dt><dd>Edit, replacing the value</dd>
+        <dt>Enter / F2</dt><dd>Edit, keeping the value (or double-click)</dd>
+        <dt>Enter / Shift + Enter</dt><dd>Save and move down / up</dd>
+        <dt>Tab / Shift + Tab</dt><dd>Save and move right / left</dd>
+        <dt>Esc</dt><dd>Stop editing, clear the range</dd>
+        <dt>Delete</dt><dd>Clear memos and categories (rows stay)</dd>
+        <dt>⌘C / ⌘V</dt><dd>Copy / paste the range (works with spreadsheets; previewed first)</dd>
+        <dt>⌘D</dt><dd>Fill down from the top cell</dd>
+        <dt>⌘Enter</dt><dd>Put the typed value in the whole column of the range</dd>
+        <dt>⌘Z</dt><dd>Undo (a paste all at once)</dd>
+        <dt>Space / ⌘A</dt><dd>Select the row / all shown</dd>
+        <dt>/</dt><dd>Search</dd>
       </dl>
     </div>
   {/if}

@@ -80,7 +80,7 @@ test.describe('the desk (お金の管理)', () => {
 
     await page.locator('[data-tab="cfg"]').click();
     const group = page.locator('[data-desk-accents]');
-    await expect(group).toHaveAccessibleName(/^アクセントカラー/);
+    await expect(group).toHaveAccessibleName(/^Accent/);
     await expect(group.locator('input')).toHaveCount(5);
     await expect(group.locator('[data-desk-accent-option="teal"]')).toBeChecked();
     await group.locator('label:has([data-desk-accent-option="plum"])').click();

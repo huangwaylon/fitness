@@ -20,7 +20,7 @@ describe('bytes to text', () => {
     const sjis = Uint8Array.from([0x93, 0xfa, 0x95, 0x74, 0x2c, 0x83, 0x7e, 0x83, 0x68, 0x83, 0x8a, 0x8f, 0xa4, 0x93, 0x58]);
     expect(decodeBytes(sjis)).toEqual({ text: '日付,ミドリ商店', enc: 'shift_jis' });
     const junk = decodeBytes(Uint8Array.from([0xff, 0xff, 0xfd, 0x80]));
-    expect('error' in junk && junk.error).toMatch(/UTF-8 か Shift_JIS/);
+    expect('error' in junk && junk.error).toMatch(/UTF-8 or Shift_JIS/);
   });
 });
 
@@ -46,11 +46,11 @@ describe('cells', () => {
     expect(readYen('1480.000000')).toEqual({ yen: 1480, neg: false });
     for (const s of ['-500', '−500', '△500', '▲500', '(500)', '¥-500']) expect(readYen(s), s).toEqual({ yen: 500, neg: true });
     expect(readYen('')).toBeNull();
-    expect(readYen('12.50')).toMatchObject({ error: expect.stringMatching(/端数/) });
-    expect(readYen('1,20')).toMatchObject({ error: expect.stringMatching(/読めません/) });
+    expect(readYen('12.50')).toMatchObject({ error: expect.stringMatching(/fraction/) });
+    expect(readYen('1,20')).toMatchObject({ error: expect.stringMatching(/unreadable/) });
     expect(readYen('USD 5')).toMatchObject({ error: expect.any(String) });
     // another currency is 要確認, never yen
-    for (const c of ['$1,200', '€30', '£5', 'US$12', '₩5000', '1200 EUR']) expect(readYen(c), c).toEqual({ error: `円以外の通貨（${c}）` });
+    for (const c of ['$1,200', '€30', '£5', 'US$12', '₩5000', '1200 EUR']) expect(readYen(c), c).toEqual({ error: `Amount in another currency (${c})` });
     expect(readYen('JPY 1,200')).toEqual({ yen: 1200, neg: false });
   });
 });
@@ -84,8 +84,8 @@ describe('formats', () => {
       [2, '2026-09-01', 'ミドリ商店', 1500, false, 0], [3, '2026-09-02', 'サクラ食堂 · 昼', 1400, false, 0], [4, '2026-09-03', '給与', 200000, true, 0],
       [5, '2026-09-04', 'Example Mart', 12, false, 1], [6, '2026-09-05', 'カフェ', null, false, 1]
     ]);
-    expect(rows[3].bad[0]).toMatch(/USD は円ではありません/);
-    expect(rows[4].bad[0]).toMatch(/端数/);
+    expect(rows[3].bad[0]).toMatch(/Amount in USD, not yen/);
+    expect(rows[4].bad[0]).toMatch(/fraction/);
     expect(rows[1].text).toBe('サクラ食堂 昼');
   });
 
@@ -109,6 +109,16 @@ describe('formats', () => {
     expect(rows.map((r) => [r.n, r.payer, r.ps, r.k, r.del, r.id, r.amt, r.desc])).toEqual([
       [2, 'B', 7000, 'x', false, 'e-1', 300, 'パン'], [3, 'A', 0, 's', false, 'e-2', 5000, '精算'], [4, 'A', 5000, 'x', true, 'e-3', 1000, 'a, b']
     ]);
+  });
+
+  it('the English export (the desk\'s now) round trips the same: a settlement, a deleted row, the share', () => {
+    const settled = { id: 'e-2', d: '2026-09-02', desc: 'Settle', cat: '', payer: 'A' as const, ps: 0, amt: 5000, k: 's' as const };
+    const gone = { id: 'e-3', d: '2026-09-03', desc: 'a, b', cat: 'Food', payer: 'B' as const, ps: 7000, amt: 1000, k: 'x' as const, del: 5 };
+    const t = parseTable(toCsv(exportTable([settled, gone], names, new Map())).replace(/^﻿/, ''));
+    expect(t[0].slice(0, 4)).toEqual(['Date', 'Memo', 'Category', 'Paid by']);
+    expect(detectFormat(t)).toBe('export');
+    const { rows } = srcRows('export', t, { names });
+    expect(rows.map((r) => [r.payer, r.ps, r.k, r.del, r.id, r.amt, r.desc, r.cat])).toEqual([['A', 0, 's', false, 'e-2', 5000, 'Settle', ''], ['B', 7000, 'x', true, 'e-3', 1000, 'a, b', 'Food']]);
   });
 
   it('the export read back keeps a formula-like memo or category as it was (the export\'s leading \' dropped)', () => {
