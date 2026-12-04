@@ -10,7 +10,7 @@
   import { entryTitle, fieldLabel, splitText } from './labels.ts';
   import Icon from '../../ui/Icon.svelte';
   import type { PersonId } from '#lib/types.ts';
-  import type { DeskSort, SortKey, Totals } from './filters.ts';
+  import { isBankId, type DeskSort, type SortKey, type Totals } from './filters.ts';
   import { opBatch, same, stalePlan, type Batch } from './batches.ts';
   import { CLEARABLE, cellText, gridCols, cellWrite, inRange, isExport, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
@@ -576,7 +576,7 @@
 
 {#snippet value(e: FinEntry, col: GridCol, b: number | undefined)}
   {#if col === 'd'}<span class="v">{e.d}</span>
-  {:else if col === 'desc'}<span class="v">{e.desc}</span>{#if e.k === 's'}<span class="kindtag" data-desk-settle-tag>Settlement</span>{/if}{#if pending.has(e.id)}<span class="saving">Saving…</span>{/if}
+  {:else if col === 'desc'}<span class="v">{e.desc}</span>{#if e.k === 's'}<span class="kindtag" data-desk-settle-tag>Settlement</span>{/if}{#if isBankId(e.id)}<span class="kindtag" title="Imported from a bank statement" data-desk-bank-tag>Bank</span>{/if}{#if pending.has(e.id)}<span class="saving">Saving…</span>{/if}
   {:else if col === 'cat'}<span class="v">{e.cat}</span>
   {:else if col === 'payer'}<span class="v who-{e.payer}">{names[e.payer]}</span>
   {:else if col === 'ps'}<span class="v">{e.k === 's' ? '—' : splitText(e.ps)}</span>

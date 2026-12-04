@@ -25,7 +25,8 @@ const FIN = EVENT_TYPES.filter((t) => t.startsWith('fin_'));
 const entry = (id: string, o: object = {}) => ({ id, k: 'x', d: '2026-11-28', amt: 1000, payer: 'A', ps: 5000, desc: 'lunch', cat: 'Dining', ...o });
 const tpl = { id: 'rent', desc: 'rent', cat: 'Rent', payer: 'B', amt: 90000, ps: 5000, months: [], day: 27, from: '2026-01', to: null };
 const cfg = { id: 'cfg', cats: ['Dining', 'Rent'], split: { A: 8000, B: 5000 }, notes: [] };
-const sample: Record<string, object> = { fin_e: entry('s1'), fin_t: tpl, fin_c: cfg };
+const mark = { id: '886313e1-3b8a-5372-9b90-0c9aee199e5d', d: '2026-11-28', amt: 700 };
+const sample: Record<string, object> = { fin_e: entry('s1'), fin_t: tpl, fin_c: cfg, fin_x: mark };
 
 let now: number;
 let store: StoreCore;
@@ -94,7 +95,7 @@ describe('the gate (the Worker, before the record parses a byte)', () => {
 describe('the record: members only (the second layer, behind the gate)', () => {
   it('every fin_* type × every path (enumerated from EVENT_TYPES): the guest refused or shown nothing, a member served', () => {
     const forbidden = { ok: false, error: 'forbidden' };
-    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] } };
+    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] }, fin_x: { ...mark, del: T0 } };
     a('event', ev('f0', 'find', { kind: 'fish', id: 'koi' }));
     now += 1000;
     const since = new Date(now - 1).toISOString();
@@ -125,6 +126,16 @@ describe('the record: members only (the second layer, behind the gate)', () => {
     expect(a('snapshot', { kinds: 'fin' }).rows.events.map((x: unknown[]) => x[3]).sort()).toEqual([...FIN].sort());
     expect(finLog().map((r) => r.who).sort()).toEqual([...FIN.map(() => 'A'), ...FIN.map(() => 'B')].sort());
     expect(JSON.stringify(a('snapshot').rows.events)).not.toMatch(/"G"/);
+  });
+
+  it('a left-out bank row\'s mark (fin_x, the desk\'s import): a member\'s kept and logged, its delete too; a malformed one refused; never in the balance', () => {
+    expect(a('events', { events: [{ ...ev('x1', 'fin_e', entry('e1')), group: 'dki1' }, { ...ev('x2', 'fin_x', mark), group: 'dki1' }] }).results).toMatchObject([{ ok: true }, { ok: true }]);
+    for (const bad of [{ ...mark, amt: 0 }, { ...mark, desc: 'shop' }, { ...mark, id: 'a b' }, { id: mark.id, d: mark.d }]) expect(a('event', ev(`xb-${JSON.stringify(bad).length}-${Object.keys(bad).length}`, 'fin_x', bad)).ok).toBe(false);
+    now += 1000;
+    expect(b('event', ev('x3', 'fin_x', { ...mark, del: T0 }))).toEqual({ ok: true });
+    expect(finLog().filter((r) => r.type === 'fin_x').map((r) => [r.who, r.id, r.before === null])).toEqual([['A', mark.id, true], ['B', mark.id, false]]);
+    expect(store.fin.check()).toMatchObject({ n: 1, drift: false, bad: 0 });
+    expect(g('event', ev('gx', 'fin_x', mark))).toMatchObject({ ok: false, error: 'forbidden' });
   });
 
   it('the guest never hears of a write of the money alone; a batch with anything else, as before', () => {
@@ -602,7 +613,7 @@ describe('the history (finlog): what it refuses, its default page', () => {
     expect(a('finlog', { after: 101 })).toEqual({ ok: true, rows: [] });
     expect(a('finlog', { id: 'none' })).toEqual({ ok: true, rows: [] });
     expect(a('finlog', { type: 'fin_t' })).toEqual({ ok: true, rows: [] });
-    for (const body of [{ id: '' }, { id: 'x'.repeat(65) }, { id: 7 }, { type: 'fin_x' }, { after: -1 }, { after: 1.5 }, { after: '3' }, { desc: 1 }, { limit: 0 }, { limit: 1.5 }, { limit: '10' }])
+    for (const body of [{ id: '' }, { id: 'x'.repeat(65) }, { id: 7 }, { type: 'fin_y' }, { after: -1 }, { after: 1.5 }, { after: '3' }, { desc: 1 }, { limit: 0 }, { limit: 1.5 }, { limit: '10' }])
       expect(a('finlog', body), JSON.stringify(body)).toEqual({ ok: false, error: 'bad_request' });
   });
 });
@@ -683,7 +694,7 @@ describe('the import: the edges', () => {
       { type: 'fin_e', data: entry('e1', { amt: 9000 }) }, { type: 'fin_c', data: cfg }, { type: 'fin_t', data: tpl }
     ];
     const p = finImportPlan(rows);
-    expect({ ...p, entries: p.entries.length }).toEqual({ send: [rows[0], rows[1], rows[2], rows[5]], refused: [], repeats: 2, types: { fin_e: 2, fin_t: 1, fin_c: 1 }, entries: 2 });
+    expect({ ...p, entries: p.entries.length }).toEqual({ send: [rows[0], rows[1], rows[2], rows[5]], refused: [], repeats: 2, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_x: 0 }, entries: 2 });
     expect(finNet(p.entries)).toBe(700);
     // sent in chunks of 2 (each its own request: the relay's `seen` per request), dry then for real: the same counts
     for (const dry of [true, false]) {

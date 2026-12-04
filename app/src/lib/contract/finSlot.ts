@@ -3,8 +3,8 @@
 
 type Rec = Record<string, unknown>;
 
-/** The three event types. @public (relay/src/store.ts) */
-export const FIN_TYPES = ['fin_e', 'fin_t', 'fin_c'] as const;
+/** The four event types (`fin_x`: a bank row the desk's import left out, contract/finance.ts FinMark). @public (relay/src/store.ts) */
+export const FIN_TYPES = ['fin_e', 'fin_t', 'fin_c', 'fin_x'] as const;
 export type FinType = (typeof FIN_TYPES)[number];
 /** @public (relay/src/store.ts) */
 export const isFinType = (t: unknown): t is FinType => (FIN_TYPES as readonly unknown[]).includes(t);
@@ -26,5 +26,5 @@ export const isTplId = (v: unknown): v is string => typeof v === 'string' && v.l
 /** The slot a `fin_*` op fills (its type's and id's), or null for a malformed id. @public (relay/src/store.ts) */
 export function finSlot(type: FinType, d: Rec): string | null {
   if (type === 'fin_c') return d.id === FIN_CFG_ID ? `fin_c|${FIN_CFG_ID}` : null;
-  return (type === 'fin_e' ? isFinId(d.id) : isTplId(d.id)) ? `${type}|${d.id}` : null;
+  return (type === 'fin_t' ? isTplId(d.id) : isFinId(d.id)) ? `${type}|${d.id}` : null;
 }

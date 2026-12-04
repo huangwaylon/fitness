@@ -1,38 +1,186 @@
 // お金の管理's 取り込み (docs/finance.md "The desk's import"; desk/ImportPanel.svelte): at 1440×900 on the e2e record
-// (e2e/record.ts: the relay's real code) seeded with made-up money (moneyDesk.ts). A bank statement pasted, rules
-// written and saved (on the config), a 要確認 row fixed, the reconciliation to the yen, the commit as one undoable batch
-// (変更履歴: 取り込み n件), the same statement again all 重複, ⌘Z; an お金 export's CSV dropped; a Shift_JIS bank CSV chosen.
-// Synthetic shops and amounts only. The parsing, staging and ids in detail: desk/importParse.test.ts, importStage.test.ts.
+// (e2e/record.ts: the relay's real code) seeded with made-up money (moneyDesk.ts). A bank statement pasted: nothing
+// included by default, rows toggled by click, Space, ↑/↓ and Shift-click, the split presets, the commit (entries and
+// left-out marks, one undoable batch: History's Import n), the same statement again 0 new, an overlapping one only its
+// new rows, excluded-before kept across a reload and included later; rules pre-setting rows; an お金 export's CSV
+// dropped; a Shift_JIS bank CSV chosen; the Bank marker and filter in Entries. Synthetic shops and amounts only. The
+// parsing, staging and ids in detail: desk/importParse.test.ts, importStage.test.ts.
 import { expect, test, type Page } from './fixtures.ts';
 import { DESK, openDesk, row, SEEDED, shot, table, UNDO } from './moneyDesk.ts';
 
 const bank = (d: string, shop: string, out: string | number, bal: number, inn: string | number = '') => [d, shop, 'JPY', String(inn), String(out), String(bal)].join('\t');
-const STATEMENT = ['入出金明細', bank('2026年10月1日', 'ミドリ商店', 1500, 98500), bank('2026年10月2日', 'ATM', 10000, 88500), bank('2026年10月3日', 'サクラ食堂', 1200, 87300),
-  bank('2026年9月31日', 'ミドリ商店', 300, 87000), bank('2026年10月4日', '給与', '', 287000, 200000)].join('\n');
+const LINES = [bank('2026年10月1日', 'ミドリ商店', 1500, 98500), bank('2026年10月2日', 'ATM', 10000, 88500), bank('2026年10月3日', 'サクラ食堂', 1200, 87300),
+  bank('2026年10月4日', 'アオバ薬局', 800, 86500), bank('2026年10月5日', '給与', '', 286500, 200000)];
+const STATEMENT = ['入出金明細', ...LINES].join('\n');
+/** Next month's export: its first two rows last month's, then two new. */
+const NEXT = ['入出金明細', ...LINES.slice(3), bank('2026年11月1日', 'ミドリ商店', 700, 285800), bank('2026年11月2日', 'カエデ書店', 2000, 283800)].join('\n');
 /** 「取引日,摘要,お支払金額,お預り金額,残高 / 2026/10/05,ミドリ商店,"1,500",,98500 / 2026/10/06,ﾍﾝｷﾝ,,500,99000」 in Shift_JIS. */
 const SJIS_CSV = 'juaI+JP6LJNFl3YsgqiOeJWli+CKeiyCqJdhguiL4Ip6LI5jjYINCjIwMjYvMTAvMDUsg36DaIOKj6STWCwiMSw1MDAiLCw5ODUwMA0KMjAyNi8xMC8wNizN3bfdLCw1MDAsOTkwMDANCg==';
 
-const rows = (page: Page, status?: string) => page.locator(`[data-imp-row]${status ? `[data-status="${status}"]` : ''}`);
+const rows = (page: Page, group?: string) => page.locator(`[data-imp-row]${group ? `[data-group="${group}"]` : ''}`);
+const imp = (page: Page, i: number) => page.locator(`[data-imp-row="${i}"]`);
+const show = (page: Page, view: string) => page.locator(`[data-imp-show="${view}"]`).click();
 async function pasteIn(page: Page, text: string) {
   await page.locator('[data-imp-paste]').fill(text);
   await page.locator('[data-imp-load]').click();
+}
+async function again(page: Page, text: string) {
+  await page.locator('[data-imp-reset]').click();
+  await pasteIn(page, text);
+}
+async function commit(page: Page) {
+  await page.locator('[data-imp-commit]').click();
+  await page.locator('[data-imp-yes]').click();
 }
 
 test.describe('the desk: 取り込み', () => {
   test.use(DESK);
 
-  test('a bank statement: rules saved, a 要確認 fixed, reconciled, one batch; again all 重複; ⌘Z undoes', async ({ page, context }) => {
+  test('a bank statement: none included, toggled by click / Space / ↑↓ / Shift-click, split presets, one batch; again 0 new; ⌘Z undoes', async ({ page, context }) => {
     const rec = await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
     await pasteIn(page, STATEMENT);
     await expect(page.locator('[data-imp-format]')).toHaveValue('bank');
-    await expect(rows(page)).toHaveCount(5);
-    // no rules yet: every debit shared 未分類, the bad date 要確認, the salary money in
-    await expect(rows(page, 'ok')).toHaveCount(3);
-    await expect(rows(page, 'bad')).toHaveCount(1);
-    await expect(rows(page, 'bad').locator('[data-imp-why]')).toContainText('Date unreadable');
+    // four new rows, none included, each 80 : 20 paid by the viewer; the salary money in, apart
+    await expect(rows(page, 'new')).toHaveCount(4);
+    await expect(page.locator('[data-imp-row][data-inc="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-imp-show="todo"]')).toHaveText('Not reviewed 4');
+    await expect(page.locator('[data-imp-show="credit"]')).toHaveText('Money in (1)');
+    await expect(page.locator('[data-imp-commit]')).toHaveText('Import 0');
+    await expect(imp(page, 0).locator('[data-imp-preset="8000"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(imp(page, 0).locator('[data-imp-other]')).toHaveText('うめ ¥300');
+    await expect(imp(page, 0).locator('[data-col="payer"] select')).toHaveValue('A');
 
-    // the rules: ミドリ shared Groceries, ATM skipped
+    // a click anywhere on a row includes it, again excludes it; its preset 100 : 0
+    await imp(page, 0).locator('[data-col="desc"]').click();
+    await expect(imp(page, 0)).toHaveAttribute('data-inc', 'true');
+    await imp(page, 0).locator('[data-col="amt"]').click();
+    await expect(imp(page, 0)).toHaveAttribute('data-inc', 'false');
+    await imp(page, 0).locator('[data-imp-inc]').click();
+    await expect(imp(page, 0)).toHaveAttribute('data-inc', 'true');
+    await imp(page, 0).locator('[data-imp-preset="10000"]').click();
+    await expect(imp(page, 0).locator('[data-imp-other]')).toHaveText('うめ ¥0');
+    await expect(imp(page, 0)).toHaveAttribute('data-inc', 'true');
+    // ↓ and Space: the next row
+    await page.keyboard.press('ArrowDown');
+    await expect(imp(page, 1)).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(imp(page, 1)).toHaveAttribute('data-inc', 'true');
+    await page.keyboard.press('Space');
+    await expect(imp(page, 1)).toHaveAttribute('data-inc', 'false');
+    // Shift-click: a range (rows 2 and 3), then 50 : 50 for every included
+    await imp(page, 2).locator('[data-col="d"]').click();
+    await imp(page, 3).locator('[data-col="d"]').click({ modifiers: ['Shift'] });
+    await expect(page.locator('[data-imp-row][data-inc="true"]')).toHaveCount(3);
+    await page.locator('[data-imp-bulk-preset="5000"]').click();
+    await expect(imp(page, 0).locator('[data-imp-preset="5000"]')).toHaveAttribute('aria-pressed', 'true');
+    await imp(page, 0).locator('[data-imp-preset="8000"]').click();
+    // the filters
+    await show(page, 'in');
+    await expect(rows(page)).toHaveCount(3);
+    await show(page, 'out');
+    await expect(rows(page)).toHaveCount(1);
+    await show(page, 'all');
+    // Include all shown, Clear
+    await page.locator('[data-imp-include-all]').click();
+    await expect(page.locator('[data-imp-row][data-inc="true"]')).toHaveCount(4);
+    await page.locator('[data-imp-clear]').click();
+    await expect(page.locator('[data-imp-row][data-inc="true"]')).toHaveCount(0);
+    for (const i of [0, 2, 3]) await imp(page, i).locator('[data-col="desc"]').click();
+    await imp(page, 0).locator('[data-imp-preset="8000"]').click();
+    // the footer: 1,500 at 80 : 20, 1,200 and 800 at 50 : 50 (the presets kept through Clear)
+    await expect(page.locator('[data-imp-n]')).toHaveAttribute('data-imp-n', '3');
+    await expect(page.locator('[data-imp-ok-yen]')).toHaveAttribute('data-imp-ok-yen', '3500');
+    await expect(page.locator('[data-imp-mine]')).toHaveAttribute('data-imp-mine', String(1200 + 600 + 400));
+    await expect(page.locator('[data-imp-theirs]')).toHaveAttribute('data-imp-theirs', String(300 + 600 + 400));
+    await expect(page.locator('[data-imp-recon]')).toHaveAttribute('data-balanced', 'true');
+    await expect(page.locator('[data-imp-recon] .stats')).toHaveAttribute('title', /¥13,500 = including ¥3,500 \(3\) \+ excluded ¥10,000 \(1\)/);
+    await shot(page, 'desk-import');
+
+    // the preview: 3 entries, the ATM remembered as excluded; one batch
+    await page.locator('[data-imp-commit]').click();
+    await expect(page.locator('[data-imp-preview]')).toHaveAttribute('data-count', '3');
+    await expect(page.locator('[data-imp-preview]')).toHaveAttribute('data-marks', '1');
+    await page.locator('[data-imp-yes]').click();
+    await expect.poll(() => rec.sent.filter((s) => s.ok).map((s) => [s.type, s.data.desc ?? s.data.amt, s.data.ps])).toEqual([
+      ['fin_e', 'ミドリ商店', 8000], ['fin_x', 10000, undefined], ['fin_e', 'サクラ食堂', 5000], ['fin_e', 'アオバ薬局', 5000]
+    ]);
+    await expect(rows(page)).toHaveCount(0);
+    await page.locator('[data-tab="log"]').click();
+    const first = page.locator('[data-desk-log] [data-log-group]').first();
+    await expect(first).toHaveAttribute('data-log-group', 'import');
+    await expect(first).toContainText('Import 3 · 1 excluded');
+
+    // the same statement again: every row imported or excluded before, 0 new
+    await page.locator('[data-tab="imp"]').click();
+    await again(page, STATEMENT);
+    await expect(rows(page)).toHaveCount(0);
+    await expect(page.locator('[data-imp-show="all"]')).toHaveText('All 0');
+    await expect(page.locator('[data-imp-show="dup"]')).toHaveText('Imported (3)');
+    await expect(page.locator('[data-imp-show="before"]')).toHaveText('Excluded before (1)');
+    await expect(page.locator('[data-imp-commit]')).toBeDisabled();
+    await show(page, 'dup');
+    await expect(rows(page, 'dup').first().locator('[data-imp-why]')).toContainText(/Imported on \d{4}-\d\d-\d\d/);
+    await expect(rows(page, 'dup').first().locator('[data-imp-inc]')).toBeDisabled();
+
+    // in Entries: the bank's rows marked, and filtered
+    await page.locator('[data-tab="rec"]').click();
+    await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 3));
+    await expect(table(page).locator('[data-desk-bank-tag]')).toHaveCount(3);
+    await page.locator('[data-f="bank"]').check();
+    await expect(table(page)).toHaveAttribute('data-rows', '3');
+    await page.locator('[data-f="bank"]').uncheck();
+
+    // ⌘Z: the import undone (its entries deleted, its mark cleared)
+    await page.locator('body').press(UNDO);
+    await expect.poll(() => rec.sent.filter((s) => s.ok && s.data.del !== undefined).map((s) => s.type).sort()).toEqual(['fin_e', 'fin_e', 'fin_e', 'fin_x']);
+    await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
+  });
+
+  test('next month\'s overlapping export: only its new rows; excluded before kept across a reload, included later (its mark cleared)', async ({ page, context }) => {
+    const rec = await openDesk(page, context);
+    await page.locator('[data-tab="imp"]').click();
+    await pasteIn(page, STATEMENT);
+    await imp(page, 0).locator('[data-col="desc"]').click();
+    // nothing else reviewed: all remembered as excluded (the preview's choice, on by default)
+    await page.locator('[data-imp-commit]').click();
+    await expect(page.locator('[data-imp-rest]')).toBeChecked();
+    await expect(page.locator('[data-imp-preview]')).toHaveAttribute('data-marks', '3');
+    await page.locator('[data-imp-yes]').click();
+    await expect.poll(() => rec.sent.filter((s) => s.ok).map((s) => s.type)).toEqual(['fin_e', 'fin_x', 'fin_x', 'fin_x']);
+
+    // a reload: the marks are the record's, not the page's
+    await page.reload();
+    // (the URL keeps the tab: Import again)
+    await expect(page.locator('[data-imp-paste]')).toBeVisible();
+    await pasteIn(page, NEXT);
+    // the pharmacy (excluded before) and the salary (money in) apart; two new rows
+    await expect(rows(page, 'new')).toHaveCount(2);
+    await expect(page.locator('[data-imp-show="before"]')).toHaveText('Excluded before (1)');
+    await show(page, 'before');
+    await expect(rows(page, 'before').locator('[data-imp-why] .txt')).toHaveText('Excluded before');
+    await rows(page, 'before').locator('[data-col="desc"]').click();
+    await expect(rows(page, 'before')).toHaveAttribute('data-inc', 'true');
+    await show(page, 'all');
+    await imp(page, 2).locator('[data-col="desc"]').click();
+    await page.locator('[data-imp-commit]').click();
+    await page.locator('[data-imp-rest]').uncheck();
+    await expect(page.locator('[data-imp-preview]')).toHaveAttribute('data-marks', '0');
+    await page.locator('[data-imp-yes]').click();
+    await expect.poll(() => rec.sent.filter((s) => s.ok).slice(4).map((s) => [s.type, s.data.desc ?? null, s.data.del !== undefined])).toEqual([
+      ['fin_e', 'アオバ薬局', false], ['fin_x', null, true], ['fin_e', 'ミドリ商店', false]
+    ]);
+    // (the one not reviewed, not remembered: asked again next time)
+    await again(page, NEXT);
+    await expect(rows(page, 'new')).toHaveCount(1);
+    await expect(page.locator('[data-imp-show="dup"]')).toHaveText('Imported (2)');
+  });
+
+  test('rules pre-set rows (included at their split and category, or excluded), overridable; saved on the config', async ({ page, context }) => {
+    const rec = await openDesk(page, context);
+    await page.locator('[data-tab="imp"]').click();
+    await pasteIn(page, STATEMENT);
+    await page.locator('[data-imp-rules] summary').click();
     await page.locator('[data-imp-rule-add]').click();
     await page.locator('[data-rule="0"] [data-rule-p]').fill('みどり');
     await page.locator('[data-rule="0"] [data-rule-cat]').fill('Groceries');
@@ -40,9 +188,14 @@ test.describe('the desk: 取り込み', () => {
     await page.locator('[data-imp-rule-add]').click();
     await page.locator('[data-rule="1"] [data-rule-p]').fill('ATM');
     await page.locator('[data-rule="1"] [data-rule-m]').selectOption('skip');
-    await expect(rows(page, 'skip')).toHaveCount(2);
-    await expect(page.locator('[data-imp-row="0"] [data-col="cat"]')).toHaveText('Groceries');
-    // the unsaved rules survive the record changing under them (a cell edited on 記録: a new config object read)
+    await expect(imp(page, 0)).toHaveAttribute('data-inc', 'true');
+    await expect(imp(page, 0).locator('[data-col="cat"]')).toHaveText('Groceries');
+    await expect(imp(page, 0).locator('[data-imp-why]')).toHaveText('Rule “みどり”');
+    await expect(imp(page, 1)).toHaveAttribute('data-inc', 'false');
+    await expect(imp(page, 1).locator('[data-imp-why]')).toHaveText('Rule “ATM”: skip');
+    await imp(page, 1).locator('[data-col="desc"]').click();
+    await expect(imp(page, 1)).toHaveAttribute('data-inc', 'true');
+    // the unsaved rules survive the record changing under them (a cell edited on Entries: a new config object read)
     await page.locator('[data-tab="rec"]').click();
     await table(page).locator('[data-r="0"] [data-col="desc"]').dblclick();
     await page.locator('[data-desk-edit]').fill('Edited');
@@ -50,85 +203,18 @@ test.describe('the desk: 取り込み', () => {
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).length).toBe(1);
     await page.locator('[data-tab="imp"]').click();
     await expect(page.locator('[data-rule]')).toHaveCount(2);
-    await expect(rows(page, 'skip')).toHaveCount(2);
-    await expect(page.locator('[data-imp-row="2"] [data-imp-why]')).toContainText('No rule');
-    // beside the rules at 1440, the last column's button whole (not clipped by the sheet)
-    const grid = (await page.locator('[data-imp-grid]').boundingBox())!;
-    const add = (await page.locator('[data-imp-row="2"] [data-imp-addrule]').boundingBox())!;
-    expect(add.x + add.width).toBeLessThanOrEqual(grid.x + grid.width - 2);
-    // 種別 whole in its select (スキップ), the reason on one line, its full text in the title
-    const fits = await rows(page, 'skip').first().locator('[data-imp-kind]').evaluate((el: HTMLSelectElement) => {
-      const cs = getComputedStyle(el), c = document.createElement('canvas').getContext('2d')!;
-      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      // (the select's arrow takes ~18px of its inner width)
-      return c.measureText(el.selectedOptions[0].text).width + 18 <= el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    });
-    expect(fits).toBe(true);
-    for (const why of [page.locator('[data-imp-row="2"] [data-imp-why]'), rows(page, 'bad').locator('[data-imp-why]')]) {
-      expect(await why.locator('.txt').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-      await expect(why).toHaveAttribute('title', (await why.locator('.txt').textContent())!);
-    }
-    // a share typed to the hundredth (33.33 %) set on a row: kept exact
-    await page.locator('[data-imp-row="0"] input[type="checkbox"]').check();
-    await page.locator('[data-imp-bulk-share]').fill('33.33');
-    await page.getByRole('button', { name: 'Set split' }).click();
-    await page.getByRole('button', { name: 'Clear selection' }).click();
     await page.locator('[data-imp-rules-save]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_c' && s.ok).map((s) => s.data.rules)).toEqual([[{ p: 'みどり', m: 'share', cat: 'Groceries' }, { p: 'ATM', m: 'skip' }]]);
-    await expect(page.locator('[data-imp-rules-save]')).toBeDisabled();
-
-    // the 要確認 row's date fixed: reconciled to the yen (13,000 out = 3,000 + 10,000 skipped)
-    await expect(page.locator('[data-imp-recon]')).toHaveAttribute('data-balanced', 'false');
-    // Needs review: the Review filter
-    await page.locator('[data-imp-review]').click();
-    await expect(page.locator('[data-imp-show="bad"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(rows(page)).toHaveCount(1);
-    await rows(page, 'bad').locator('[data-col="d"] button').click();
-    await page.locator('[data-imp-edit]').fill('2026-09-30');
+    // a custom split typed to the hundredth (33.33 %): kept exact
+    await imp(page, 0).locator('[data-imp-custom]').click();
+    await page.locator('[data-imp-edit]').fill('33.33');
     await page.locator('[data-imp-edit]').press('Enter');
-    await expect(rows(page, 'bad')).toHaveCount(0);
-    await expect(page.locator('[data-imp-review]')).toHaveCount(0);
-    await page.locator('[data-imp-show="all"]').click();
-    await expect(page.locator('[data-imp-recon]')).toHaveAttribute('data-balanced', 'true');
-    await expect(page.locator('[data-imp-recon] .stats')).toHaveAttribute('title', /¥13,000 = imported ¥3,000 \(3\) \+ skipped ¥10,000 \(1\)/);
-    await expect(page.locator('[data-imp-recon] .stats')).toContainText('Skipped 2'); // (the ATM and the salary's money in)
-    await expect(page.locator('[data-imp-matched]')).toBeVisible();
-    await expect(page.locator('[data-imp-ok-yen]')).toHaveAttribute('data-imp-ok-yen', '3000');
-    await shot(page, 'desk-import');
-
-    // the preview, then one batch
-    await page.locator('[data-imp-commit]').click();
-    await expect(page.locator('[data-imp-preview]')).toHaveAttribute('data-count', '3');
-    await expect(page.locator('[data-imp-count="skip"]')).toHaveText('Skip 2');
-    await page.locator('[data-imp-yes]').click();
-    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).length).toBe(4);
-    expect(rec.sent.find((s) => s.type === 'fin_e' && s.data.desc === 'ミドリ商店' && s.data.d === '2026-10-01')?.data.ps).toBe(3333);
-    await expect(rows(page, 'dup')).toHaveCount(3);
-    await page.locator('[data-tab="rec"]').click();
-    await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 3));
-    await page.locator('[data-tab="log"]').click();
-    const first = page.locator('[data-desk-log] [data-log-group]').first();
-    await expect(first).toHaveAttribute('data-log-group', 'import');
-    await expect(first).toContainText('Import (3)');
-
-    // the same statement again: every row taken is 重複, nothing to take
-    await page.locator('[data-tab="imp"]').click();
-    await page.locator('[data-imp-reset]').click();
-    await pasteIn(page, STATEMENT);
-    // (the fixed row too: its id is the statement row's, whatever was edited)
-    await expect(rows(page, 'dup')).toHaveCount(3);
-    await expect(rows(page, 'ok')).toHaveCount(0);
-    await expect(rows(page, 'skip')).toHaveCount(2);
-    await expect(page.locator('[data-imp-commit]')).toBeDisabled();
-
-    // ⌘Z: the import undone (its entries deleted)
-    await page.locator('body').press(UNDO);
-    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok && s.data.del !== undefined).length).toBe(3);
-    await page.locator('[data-tab="rec"]').click();
-    await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
+    await expect(imp(page, 0).locator('[data-imp-custom]')).toHaveText('33.33 : 66.67');
+    await commit(page);
+    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok && s.data.d === '2026-10-01').map((s) => [s.data.ps, s.data.cat])).toEqual([[3333, 'Groceries']]);
   });
 
-  test('an お金 export\'s CSV dropped: its payers and shares, the file\'s ids (one already in the record), a deleted row skipped', async ({ page, context }) => {
+  test('an お金 export\'s CSV dropped: its payers and shares, the file\'s ids (one already in the record), a deleted row excluded', async ({ page, context }) => {
     const rec = await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
     const csv = '\ufeff日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID\r\n2026-10-10,パン,Groceries,B,20,80,"1,200",支出,,0,ex-1\r\n'
@@ -139,36 +225,36 @@ test.describe('the desk: 取り込み', () => {
       el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
     }, csv);
     await expect(page.locator('[data-imp-format]')).toHaveValue('export');
-    await expect(rows(page, 'ok')).toHaveCount(2);
-    await expect(rows(page, 'skip')).toHaveCount(1);
-    await expect(rows(page, 'dup')).toHaveCount(1);
-    await expect(rows(page, 'dup').locator('[data-imp-why]')).toContainText('Same ID already recorded');
-    await page.locator('[data-imp-commit]').click();
-    await page.locator('[data-imp-yes]').click();
+    await expect(rows(page, 'new')).toHaveCount(3);
+    await expect(imp(page, 2)).toHaveAttribute('data-inc', 'false');
+    await expect(imp(page, 2).locator('[data-imp-why]')).toHaveText('Deleted in the file');
+    await expect(page.locator('[data-imp-show="dup"]')).toHaveText('Imported (1)');
+    await show(page, 'todo');
+    await page.locator('[data-imp-include-all]').click();
+    await expect(page.locator('[data-imp-commit]')).toHaveText('Import 2');
+    await commit(page);
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.payer, s.data.ps, s.data.amt])).toEqual([['ex-1', 'B', 8000, 1200], ['ex-2', 'A', 5000, 2000]]);
     await page.locator('[data-tab="rec"]').click();
     await expect(row(page, 'ex-1')).toBeVisible();
   });
 
-  test('a Shift_JIS bank CSV chosen: converted, its columns mapped, money in skipped', async ({ page, context }) => {
+  test('a Shift_JIS bank CSV chosen: converted, its columns mapped, money in never includable', async ({ page, context }) => {
     await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
     await page.locator('[data-imp-file]').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: Buffer.from(SJIS_CSV, 'base64') });
     await expect(page.locator('[data-imp-enc]')).toHaveAttribute('data-imp-enc', 'converted from Shift_JIS');
     await expect(page.locator('[data-imp-format]')).toHaveValue('generic');
     await expect(page.locator('[data-map="amt"]')).toHaveValue('2');
-    await expect(rows(page)).toHaveCount(2);
-    await expect(page.locator('[data-imp-row="0"]')).toHaveAttribute('data-status', 'ok');
-    await expect(page.locator('[data-imp-row="0"] [data-col="desc"]')).toHaveText('ミドリ商店');
-    await expect(page.locator('[data-imp-row="0"] [data-col="amt"]')).toHaveText('¥1,500');
-    await expect(page.locator('[data-imp-row="1"] [data-imp-why]')).toContainText('Money in');
-    // money in is never taken: its 種別 can't be set to an expense, nor by a bulk set over it
-    await expect(page.locator('[data-imp-row="1"] [data-imp-kind]')).toBeDisabled();
-    await page.locator('[data-imp-all]').check();
-    await page.locator('[data-imp-bulk-kind]').selectOption('x');
-    await page.locator('[data-imp-bulk-kind] + button').click();
-    await expect(page.locator('[data-imp-row="1"]')).toHaveAttribute('data-status', 'skip');
-    await expect(page.locator('[data-imp-commit]')).toHaveText('Import (1)');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(imp(page, 0).locator('[data-col="desc"]')).toHaveText('ミドリ商店');
+    await expect(imp(page, 0).locator('[data-col="amt"]')).toHaveText('¥1,500');
+    await show(page, 'credit');
+    await expect(imp(page, 1).locator('[data-imp-why]')).toContainText('Money in');
+    await expect(imp(page, 1).locator('[data-imp-inc]')).toBeDisabled();
+    await imp(page, 1).locator('[data-col="desc"]').click();
+    await expect(imp(page, 1)).toHaveAttribute('data-inc', 'false');
+    await expect(page.locator('[data-imp-include-all]')).toBeDisabled();
+    await expect(page.locator('[data-imp-commit]')).toHaveText('Import 0');
   });
 });
 
@@ -191,13 +277,27 @@ test.describe('the desk: 取り込み, the mapping kept', () => {
     await page.locator('[data-map="desc"]').selectOption('1');
     expect(Object.keys(await kept())).toEqual(['日付\u001f店\u001f金額']);
   });
+
+  test('the import\'s default split kept on this computer (50 : 50 for the next file); the config\'s default share untouched', async ({ page, context }) => {
+    const rec = await openDesk(page, context);
+    await page.locator('[data-tab="imp"]').click();
+    await pasteIn(page, STATEMENT);
+    await page.locator('[data-imp-split="5000"]').click();
+    await expect(imp(page, 0).locator('[data-imp-preset="5000"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await page.locator('[data-tab="imp"]').click();
+    await pasteIn(page, STATEMENT);
+    await expect(page.locator('[data-imp-split="5000"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(imp(page, 0).locator('[data-imp-other]')).toHaveText('うめ ¥750');
+    expect(rec.sent.filter((s) => s.type === 'fin_c')).toEqual([]);
+  });
 });
 
 test.describe('the desk: 取り込み, a big file', () => {
   test.use(DESK);
 
   // A busy statement (1,000 made-up rows: 3,000 timed out on CI's chromium-x3, three copies at once, 7760f6090; 1,000 is still ~10× the window): the staging list draws a window (as the table), so loading it,
-  // ticking a row and switching the filter stay quick; the last row reached by scrolling, edited in place.
+  // toggling rows and switching the filter stay quick; the last row reached by the keyboard, edited in place.
   test('1,000 rows pasted: a window of rows drawn, every row reachable, a cell edited at the end', async ({ page, context }) => {
     await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
@@ -206,30 +306,34 @@ test.describe('the desk: 取り込み, a big file', () => {
     await page.locator('[data-imp-paste]').fill(lines.join('\n'));
     const t0 = Date.now();
     await page.locator('[data-imp-load]').click();
-    await expect(page.locator('[data-imp-commit]')).toHaveText(`Import (${N})`);
+    await expect(page.locator('[data-imp-show="todo"]')).toHaveText(`Not reviewed ${N}`);
     const loaded = Date.now() - t0;
     const grid = page.locator('[data-imp-grid]');
     await expect(grid).toHaveAttribute('data-rows', String(N));
-    // a row ticked, the filter switched: the bulk bar and the filtered list
+    // a row toggled, all shown included, the filter switched
     const t1 = Date.now();
-    await rows(page).first().locator('input[type="checkbox"]').check();
-    await expect(page.locator('[data-imp-bulk]')).toHaveAttribute('data-imp-bulk', '1');
+    await rows(page).first().locator('[data-col="desc"]').click();
+    await expect(page.locator('[data-imp-commit]')).toHaveText('Import 1');
+    await page.locator('[data-imp-include-all]').click();
+    await expect(page.locator('[data-imp-commit]')).toHaveText(`Import ${N}`);
     const ticked = Date.now() - t1;
     const t2 = Date.now();
-    await page.locator('[data-imp-show="skip"]').click();
+    await show(page, 'out');
     await expect(grid).toHaveAttribute('data-rows', '0');
-    await page.locator('[data-imp-show="all"]').click();
+    await show(page, 'all');
     await expect(grid).toHaveAttribute('data-rows', String(N));
     const filtered = Date.now() - t2;
     test.info().annotations.push({ type: 'perf', description: `load ${loaded} ms, tick ${ticked} ms, filter ×2 ${filtered} ms` });
     expect(await rows(page).count()).toBeLessThan(120);
-    // the end of the list scrolled to: the last row drawn, its memo edited
-    await page.locator('[data-imp-body]').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    // the end of the list by the keyboard (End): the last row drawn and focused, its memo edited (Enter)
+    await rows(page).first().focus();
+    await page.keyboard.press('End');
     const lastRow = page.locator(`[data-imp-row="${N - 1}"]`);
-    await expect(lastRow).toBeVisible();
-    await lastRow.locator('[data-col="desc"] button').click();
+    await expect(lastRow).toBeFocused();
+    await page.keyboard.press('Enter');
     await page.locator('[data-imp-edit]').fill('ミセ最後');
     await page.locator('[data-imp-edit]').press('Enter');
     await expect(lastRow.locator('[data-col="desc"]')).toHaveText('ミセ最後');
+    await expect(lastRow).toHaveAttribute('data-inc', 'true');
   });
 });

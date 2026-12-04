@@ -89,6 +89,18 @@ describe('formats', () => {
     expect(rows[1].text).toBe('サクラ食堂 昼');
   });
 
+  it('the bank\'s own CSV (取引日, 摘要, 参考情報, 通貨, 預入額, 引出額, 差引残高), and the same rows pasted from a sheet with Notes and Balance after: the same ids, the note kept, a balance never in the memo', () => {
+    const head = '"取引日","摘要","参考情報","通貨","預入額","引出額","差引残高"';
+    const csv = [head, '"2026年9月1日","Visa デビット 1234 ミドリ商店","ﾐﾄﾞﾘ","JPY","","1,500","98,500"', '"2026年9月2日","利息","","JPY","12","","98,512"'].join('\r\n');
+    const a = srcRows('bank', parseTable(csv), { names });
+    expect(detectFormat(parseTable(csv))).toBe('bank');
+    expect([a.other, a.rows.map((r) => [r.d, r.desc, r.amt, r.credit, r.bad.length])]).toEqual([1, [['2026-09-01', 'ミドリ商店 ミドリ', 1500, false, 0], ['2026-09-02', '利息', 12, true, 0]]]);
+    const sheet = [`${head},"Notes","Balance"`, '"2026年9月1日","Visa デビット 1234 ミドリ商店","ﾐﾄﾞﾘ","JPY","","1,500","98,500","groceries","-300"', '"2026年9月2日","利息","","JPY","12","","98,512","","-300"'].join('\n');
+    const b = srcRows('bank', parseTable(sheet), { names });
+    expect(b.rows.map((r) => r.id)).toEqual(a.rows.map((r) => r.id));
+    expect(b.rows.map((r) => [r.desc, r.amt, r.bad.length])).toEqual([['ミドリ商店 ミドリ · groceries', 1500, 0], ['利息', 12, 0]]);
+  });
+
   it('ids: the old script\'s UUID v5 of date|description|debit|balance|n, the same on every read; repeats counted', () => {
     // (Python: uuid.uuid5(uuid.UUID('6ba7b810-9dad-11d1-80b4-00c04fd430c8'), 'python.org'), the RFC's namespace example)
     expect(uuid5('python.org', '6ba7b810-9dad-11d1-80b4-00c04fd430c8')).toBe('886313e1-3b8a-5372-9b90-0c9aee199e5d');

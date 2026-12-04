@@ -186,6 +186,11 @@
   let drawer = $state<HistoryTarget | null>(null);
   let drawerFrom: HTMLElement | null = null;
   /** The 履歴 drawer opened on `t`, the focus on its ✕. */
+  /** The day the record took an entry (Tokyo; the import's "Imported on"), null unknown. */
+  function importedOn(id: string): string | null {
+    const at = store.slots.get(`fin_e|${id}`)?.at;
+    return at ? localDateAt(Date.parse(at)) : null;
+  }
   function openDrawer(t: HistoryTarget): void {
     drawerFrom = opener();
     drawer = t;
@@ -419,6 +424,7 @@
               <input type="search" bind:this={search} bind:value={filter.q} placeholder="Search (/)" data-f="q"
                 onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
             </label>
+            <label class="row"><input type="checkbox" bind:checked={filter.bank} data-f="bank" /> Imported from bank</label>
             <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> Show deleted</label>
             {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>Clear filters</button>{/if}
           </div>
@@ -465,7 +471,8 @@
       {#if importSeen}
         <div class="pane" style:display={tab === 'imp' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
-            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `Import rules (${rules.length})`)} />
+            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `Import rules (${rules.length})`)}
+              when={importedOn} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
           {/snippet}</Lazy>
         </div>
       {/if}

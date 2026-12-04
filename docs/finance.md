@@ -20,13 +20,14 @@ stay as they are. The phone's copy is `i18n/money.*.json`; the desk's is English
 show (`desk/labels.ts` field names and values, `history.ts` lines) speak the app's language (`finance/lang.ts jaEn`).
 
 ## The record
-Three event types, a slot per id, the latest op kept as any slot:
+Four event types, a slot per id, the latest op kept as any slot:
 
 | type | data | slot |
 |---|---|---|
 | `fin_e` | an entry `{id, k: 'x'·'s', d, amt, payer, ps, desc, cat, del?, imp?}` | `fin_e\|<id>` |
 | `fin_t` | a recurring cost `{id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?}` | `fin_t\|<id>` |
 | `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes, rules?}` | `fin_c\|cfg` |
+| `fin_x` | a bank row the import left out `{id, d, amt, del?}` (never money) | `fin_x\|<id>` |
 
 - **Money:** integer yen, 1…1億. A share `ps` is the payer's own, integer basis points (10,000 = 100 %), so the other
   owes the rest; a settlement (`k` 's') is share 0 and no special case. `finSplit` rounds
@@ -185,31 +186,29 @@ Keys: Sheets' (arrows, Shift ranges, type / Enter / F2 to edit, ⌘C ⌘V ⌘D �
 ⌘⇧S sort by the column; `?` lists them.
 
 ## The desk's import
-取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV pasted or
-dropped, read in the browser only (never uploaded; nothing kept but the entries sent). UTF-8, else Shift_JIS converted,
-else refused with why. Formats (guessed, changeable): お金's export (round trip: English or older Japanese
-headers), the bank's CSV or TSV (年月日 first, a JPY column then in, out,
-balance, note), or any table with its columns mapped (remembered per header on this device).
-- **Staging:** each row OK, Review (why), Duplicate (its id in the record, deleted too; the same id twice in the file; a
-  live entry of the same date, yen and folded memo: Import takes that one anyway) or Skip (a rule, by hand, money in (always), a
-  file's deleted row); a cell edits in place, the selection's 種別 / payer / share / category in bulk. Windowed like
-  the table.
-- **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`, the old bank script's very ids: a statement
-  imported again, by either, is 重複.
-- **Amounts:** whole yen (full-width, ¥, 円, commas, `△`/`(…)` negatives); a real fraction or another currency 要確認.
-- **Rules** (bank, or a table without a category column): ordered, first match; the row's text contains the pattern
-  (folded: width, case, kana, dashes) and its yen within `min`…`max` → `own` (100 %), `share` (its share or the
-  import's default), `settle` or `skip`, a category, a payer. No match: shared 未分類 at the default, flagged. Kept on
-  the config (`fin_c.rules`, ≤ 200, pattern ≤ 60, members only, never in the repo); the phone ignores them, 設定 keeps them.
-- **Reconciliation:** Importing n · ¥, Skipped n, Needs review n (→ the Review filter); the equation (debits = OK +
-  スキップ + 重複 to the yen) in its title; the balance now → after. Rows 28px, Why one line; the rules under the grid
-  below 1200px.
-- **Commit:** a preview, then the OK rows as batches of ≤ 256 (`dki…`, one group each, labelled `取り込み 2/3（256件）`
-  when split), each on ⌘Z; 変更履歴 says 取り込み n件. The guest never sees the desk; the relay refuses its `fin_*`.
+取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV dropped
+or pasted, read in the browser only (never uploaded), UTF-8 or Shift_JIS. Formats (guessed, changeable): the bank's CSV (Sony's `FutsuRireki.csv`: 年月日 first, a JPY column then in, out, balance;
+columns after: a note, money there ignored), お金's export, or a table mapped by hand (kept per header on this device).
+- **Review:** money-out rows get **Include**, off by default: a click on the row or Space toggles, ↑/↓ move,
+  Shift-click a range, Include all shown / Clear; views Not reviewed / Included / Excluded / All. Paid by the viewer;
+  split 80 : 20, the presets 80 : 20 · 100 : 0 · 50 : 50 (keys 1-3) or a % per row and for the included, the other's
+  yen beside; the default split kept per device (`island.money.importSplit`), not the config's.
+- **Apart:** Excluded before (a `fin_x`, includable), Imported (its id in the record, deleted too: Imported on, the
+  slot's day), Money in, Needs review. A live entry of the same date, yen and folded memo: "Looks like an existing
+  entry", never pre-set, Show opens it.
+- **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`; the balance makes overlapping exports
+  collide, so a statement again is 0 new. Entries reads the v5 ids as **Bank** (filter Imported from bank).
+- **Rules** (bank, or a table without a category column): ordered, first match; the text contains the pattern
+  (folded), yen within `min`…`max` → `own`, `share`, `settle` (pre-included) or `skip` (excluded), a category, a
+  payer. On the config (`fin_c.rules`, ≤ 200, never in the repo).
+- **Footer:** Including n · ¥ · yours / the other's, Not reviewed, the balance before → after, ✓ when the debits =
+  included + excluded + excluded before + imported to the yen (the equation in its title).
+- **Commit:** a preview, then batches of ≤ 256 ops (`dki…`, each on ⌘Z): the included as entries (an excluded-before
+  one's mark `del`), the excluded as `fin_x` (the not reviewed too unless unticked). History: Import n · m excluded.
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
-(一括変更 n件, 消去 n件 (a range's Delete), 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), 移行 n件 (who `imp`: the admin's import and the carried-over rows, `sync-…`), 取り込み n件); 30 lines a page, a batch never cut.
+(一括変更 n件, 消去 n件 (a range's Delete), 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), 移行 n件 (who `imp`: the admin's import and the carried-over rows, `sync-…`), 取り込み n件・除外 m件); 30 lines a page, a batch never cut.
 - One pager (`history.svelte.ts FeedPager`, `finlogPage`) for the three views; a batch opens (▸ / ▾).
 - **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved (Balance: うめ owes ウェイ ¥200), ISO times; filters `who`, `type`, month;
   CSV (toCsv), waiting out `busy`.

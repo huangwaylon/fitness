@@ -86,7 +86,7 @@ export class DeskStore {
     const key = this.key();
     if (!key || this.me === 'G' || !this.me) return;
     const since = full ? '' : this.#since;
-    const got: { type: FinType; d: Data }[] = [];
+    const got: { type: FinType; d: Data; at: string }[] = [];
     let after: string | undefined;
     let head: { now: string; rev?: unknown } | null = null;
     for (;;) {
@@ -94,9 +94,9 @@ export class DeskStore {
         'snapshot', { kinds: 'fin', page: PAGE, ...(since ? { since } : {}), ...(after ? { after } : {}) }, { key });
       if (!r.ok) return this.#fail(r.error);
       head ??= r;
-      for (const [, , , type, data] of r.rows.events) {
+      for (const [at, , , type, data] of r.rows.events) {
         try {
-          got.push({ type: type as FinType, d: JSON.parse(data) as Data });
+          got.push({ type: type as FinType, d: JSON.parse(data) as Data, at });
         } catch {
           swallowed('fin.row.json'); // (a row not JSON: the ledger counts none)
         }
@@ -116,9 +116,9 @@ export class DeskStore {
     // nothing new (most reads on the window's return): the rows kept as they are, nothing rebuilt
     if (!full && !got.length) return;
     const slots = full ? new Map<string, FinRow>() : new Map(this.#slots);
-    for (const { type, d } of got) slots.set(`${type}|${String(d.id)}`, { type, d });
+    for (const { type, d, at } of got) slots.set(`${type}|${String(d.id)}`, { type, d, at });
     // what this desk sent and the record hasn't taken stays over the record's
-    for (const b of this.unsent) for (const op of b.ops) slots.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after });
+    for (const b of this.unsent) for (const op of b.ops) slots.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after, at: new Date().toISOString() });
     this.#slots = slots;
   }
 
@@ -134,7 +134,8 @@ export class DeskStore {
 
   #apply(b: Batch): void {
     const s = new Map(this.#slots);
-    for (const op of b.ops) s.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after });
+    const at = new Date().toISOString();
+    for (const op of b.ops) s.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after, at });
     this.#slots = s;
   }
 

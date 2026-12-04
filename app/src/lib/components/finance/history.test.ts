@@ -87,8 +87,13 @@ describe('batches', () => {
     // (the desk's English: the same groups)
     applyLocale('en');
     expect([groupLine(undo1[0], names), groupLine(undo2[0], names), groupLine(sync[0], names), whoName(sync[0].who, names), groupLine(desk[0], names)])
-      .toEqual(['Undo: スーパー ¥3,400 → ¥3,200', 'Undo (2)', '2 entries', 'Migration', 'Import (2)']);
+      .toEqual(['Undo: スーパー ¥3,400 → ¥3,200', 'Undo (2)', '2 entries', 'Migration', 'Import 2']);
+    // the bank rows an import left out (`fin_x`) said apart from its entries, their subject in words
+    const mixed = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiY-0', who: 'A' })), ch(row(null, { id: 'x1', d: '2026-11-03', amt: 500 }, { g: 'dkiY-0', who: 'A', type: 'fin_x' }))]);
+    expect(groupLine(mixed[0], names)).toBe('Import 1 · 1 excluded');
+    expect(changeLine(mixed[0].rows[1], names)).toBe('Excluded bank row added');
     applyLocale('ja');
+    expect(groupLine(mixed[0], names)).toBe('取り込み 1件・除外 1件');
     // (a desk's one-cell edit is a batch of one: its line)
     expect(groupsOf([ch(row(e(), e({ amt: 1 }), { g: 'dke1', who: 'A' }))])[0].kind).toBe('single');
   });

@@ -179,7 +179,8 @@ function bankRow(cells: readonly string[], n: number, ids: ReturnType<typeof idM
     at = cells.length;
   }
   const description = cells.slice(1, at).filter(Boolean).join(' ').normalize('NFKC').replace(VISA_PREFIX, '').trim();
-  const note = cells.slice(at + 4).filter(Boolean).join(' ').trim();
+  // (after the balance: a note; a column of money there, a sheet's own running balance, never joins the memo)
+  const note = cells.slice(at + 4).filter((c) => c.trim() && !money(c)).join(' ').trim();
   r.desc = note && !description.includes(note) ? `${description} · ${note}` : description;
   r.text = `${description} ${note}`;
   const cur = cells[at] ?? '';

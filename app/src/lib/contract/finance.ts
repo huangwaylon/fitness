@@ -10,6 +10,9 @@
 // - `fin_c` the config, one slot (id 'cfg'): the categories, each person's default share as the payer (independent:
 //   they need not sum to 100 %, only the payer's is read), the note presets and, optional, the desk's import rules
 //   (FinRule: members-only data, never in the repo; an older client's config without them still reads).
+// - `fin_x` a bank row the desk's import left out (FinMark: its id the row's, `d` and `amt` the statement's), so the
+//   next statement overlapping it doesn't ask again; `del` set when a later import includes it after all. Never money:
+//   no balance reads it, and an older client skips the type.
 // Money is integer yen; a share is integer basis points (FIN_BP = 100 %), the payer's own share, so the other person
 // owes the rest and a settlement (share 0) needs no special case in the arithmetic (finSplit, finNet).
 // Members only: never the guest's to read or write (contract/guest.ts). Shared by the record (relay/src/store.ts: it
@@ -89,6 +92,15 @@ export interface FinRule {
   max?: number;
 }
 const RULE_MODES: readonly unknown[] = ['own', 'share', 'settle', 'skip'];
+
+/** A bank row the desk's import left out (`fin_x`): its id (importFormats.ts: the row's UUID v5), the statement's date
+ *  and yen; `del` (ms) once included after all. */
+export interface FinMark {
+  id: string;
+  d: string;
+  amt: number;
+  del?: number;
+}
 
 /** The config. `rules` only when set (the desk's import; the phone never reads them). */
 export interface FinConfig {
@@ -214,11 +226,21 @@ export function finConfigOf(d: Rec): FinConfig | null {
   return { cats: [...d.cats], split: { A, B }, notes: [...d.notes], ...(rules && { rules }) };
 }
 
+/** A left-out bank row's mark from an op's data, its known keys only, each well-formed, or null. */
+export function finMarkOf(d: Rec): FinMark | null {
+  if (!only(d, ['id', 'd', 'amt', 'del']) || !isFinId(d.id) || !isLocalDate(d.d) || !isFinYen(d.amt)) return null;
+  if (d.del !== undefined && !isMs(d.del)) return null;
+  return { id: d.id, d: d.d, amt: d.amt, ...(d.del !== undefined && { del: d.del as number }) };
+}
+
+/** Whether `d` is the type's op (an entry's import mark only when `imp`). */
+const finOk = (type: FinType, d: Rec, imp = false): boolean =>
+  type === 'fin_e' ? finEntryOf(d, { imp }) !== null : type === 'fin_t' ? finTemplateOf(d) !== null : type === 'fin_x' ? finMarkOf(d) !== null : finConfigOf(d) !== null;
+
 /** Whether the record keeps a `fin_*` op (its texts already clean, finClean): an entry (never `imp`, the import's mark:
- *  the admin's alone, relay/src/finance.ts), a recurring template, the config; members only (contract/guest.ts). The
- *  record's whole check's (contract/shopCheck.ts validEvent). */
-export const finValid = (type: FinType, d: Rec): boolean =>
-  type === 'fin_e' ? finEntryOf(d) !== null : type === 'fin_t' ? finTemplateOf(d) !== null : finConfigOf(d) !== null;
+ *  the admin's alone, relay/src/finance.ts), a recurring template, the config, a left-out bank row's mark; members only
+ *  (contract/guest.ts). The record's whole check's (contract/shopCheck.ts validEvent). */
+export const finValid = (type: FinType, d: Rec): boolean => finOk(type, d);
 
 /** An import's row (`{type, data}`: the admin's, relay/src/finance.ts importRows and relay/scripts/record.ts
  *  fin-import) as the record keeps it: cleaned (finClean), an entry marked `imp: 1`, checked as its type's op, with its
@@ -227,8 +249,7 @@ export function finImportOf(r: unknown): { type: FinType; d: Rec; slot: string; 
   if (!isRec(r) || !isFinType(r.type) || !isRec(r.data)) return null;
   const type = r.type, d: Rec = { ...finClean(type, r.data), ...(type === 'fin_e' ? { imp: 1 } : {}) };
   const entry = type === 'fin_e' ? finEntryOf(d, { imp: true }) : null;
-  const ok = type === 'fin_e' ? entry !== null : type === 'fin_t' ? finTemplateOf(d) !== null : finConfigOf(d) !== null;
-  const slot = ok ? finSlot(type, d) : null;
+  const slot = finOk(type, d, true) ? finSlot(type, d) : null;
   return slot ? { type, d, slot, entry } : null;
 }
 

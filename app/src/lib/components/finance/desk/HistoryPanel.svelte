@@ -82,7 +82,7 @@
       <select bind:value={month} data-lf="month"><option value="">All</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
     </label>
     <label>Type
-      <select bind:value={type} data-lf="type"><option value="">All</option><option value="fin_e">Entries</option><option value="fin_t">Recurring</option><option value="fin_c">Settings</option></select>
+      <select bind:value={type} data-lf="type"><option value="">All</option><option value="fin_e">Entries</option><option value="fin_t">Recurring</option><option value="fin_c">Settings</option><option value="fin_x">Excluded bank rows</option></select>
     </label>
     <button type="button" class="export" disabled={exporting} onclick={() => void exportCsv()} data-log-export>Export CSV</button>
     {#if progress}<span class="note" role="status">Exporting… ({progress} rows)</span>{/if}

@@ -16,7 +16,13 @@ export interface DeskFilter {
   q: string;
   /** Deleted entries shown too. */
   del: boolean;
+  /** Only the entries imported from a bank statement (isBankId). */
+  bank: boolean;
 }
+
+/** Whether an entry's id is a bank row's (the import's UUID v5, importFormats.ts; the old bank script's alike): an
+ *  entry made on a phone or the desk has a plain random id. */
+export const isBankId = (id: string): boolean => /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
 
 export type SortKey = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'del' | 'bal';
 export interface DeskSort {
@@ -24,7 +30,7 @@ export interface DeskSort {
   dir: 1 | -1;
 }
 
-export const NO_FILTER: Readonly<DeskFilter> = Object.freeze({ from: null, to: null, payer: null, cat: null, kind: null, q: '', del: false });
+export const NO_FILTER: Readonly<DeskFilter> = Object.freeze({ from: null, to: null, payer: null, cat: null, kind: null, q: '', del: false, bank: false });
 const DEFAULT_SORT: Readonly<DeskSort> = Object.freeze({ key: 'd', dir: -1 });
 const SORT_KEYS: readonly SortKey[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'del', 'bal'];
 
@@ -44,7 +50,8 @@ export function viewFromParams(p: URLSearchParams): { filter: DeskFilter; sort: 
       cat: p.has('cat') ? (p.get('cat') ?? '') : null,
       kind: kind === 'x' || kind === 's' ? kind : null,
       q: p.get('q') ?? '',
-      del
+      del,
+      bank: p.get('bank') === '1'
     },
     sort: (SORT_KEYS as readonly string[]).includes(sk) && (sk !== 'del' || del) ? { key: sk as SortKey, dir: sd === 'asc' ? 1 : -1 } : { ...DEFAULT_SORT }
   };
@@ -61,6 +68,7 @@ export function viewToParams(f: DeskFilter, s: DeskSort, base = new URLSearchPar
   set('kind', f.kind);
   set('q', f.q.trim() ? f.q : null);
   set('del', f.del ? '1' : null);
+  set('bank', f.bank ? '1' : null);
   set('sort', s.key === DEFAULT_SORT.key && s.dir === DEFAULT_SORT.dir ? null : `${s.key}.${s.dir === 1 ? 'asc' : 'desc'}`);
   return p;
 }
@@ -90,7 +98,7 @@ function inView(e: FinEntry, f: DeskFilter, words: readonly string[]): boolean {
   if (!f.del && e.del !== undefined) return false;
   const m = e.d.slice(0, 7);
   if ((f.from && m < f.from) || (f.to && m > f.to)) return false;
-  if ((f.payer && e.payer !== f.payer) || (f.kind && e.k !== f.kind) || (f.cat !== null && e.cat !== f.cat)) return false;
+  if ((f.payer && e.payer !== f.payer) || (f.kind && e.k !== f.kind) || (f.cat !== null && e.cat !== f.cat) || (f.bank && !isBankId(e.id))) return false;
   if (!words.length) return true;
   const hay = hayOf(e);
   return words.every((w) => hay.includes(w));

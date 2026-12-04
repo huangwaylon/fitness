@@ -1518,9 +1518,12 @@
  "money-desk-grid.spec.ts › the fill handle: dragged down from the cursor, the range grows and the fill down (⌘D) is previewed": 578,
  "money-desk-grid.spec.ts › a refused value in the bar stays till Esc (a click elsewhere moves nothing); a row’s History; rows ticked hide the cursor": 872,
  "money-desk-grid.spec.ts › an exact split edited unchanged writes nothing; the export pasted is refused; ⌥Enter opens History; ⌘⇧S sorts by the column": 645,
- "money-desk-import.spec.ts › the desk: 取り込み › a bank statement: rules saved, a 要確認 fixed, reconciled, one batch; again all 重複; ⌘Z undoes": 1807,
- "money-desk-import.spec.ts › the desk: 取り込み › an お金 export's CSV dropped: its payers and shares, the file's ids (one already in the record), a deleted row skipped": 906,
- "money-desk-import.spec.ts › the desk: 取り込み › a Shift_JIS bank CSV chosen: converted, its columns mapped, money in skipped": 581,
- "money-desk-import.spec.ts › the desk: 取り込み, the mapping kept › a headerless table's mapping is never kept under its first row (money); a header's is, by its names": 639,
- "money-desk-import.spec.ts › the desk: 取り込み, a big file › 1,000 rows pasted: a window of rows drawn, every row reachable, a cell edited at the end": 1521
+ "money-desk-import.spec.ts › the desk: 取り込み › a bank statement: none included, toggled by click / Space / ↑↓ / Shift-click, split presets, one batch; again 0 new; ⌘Z undoes": 2177,
+ "money-desk-import.spec.ts › the desk: 取り込み › next month's overlapping export: only its new rows; excluded before kept across a reload, included later (its mark cleared)": 2024,
+ "money-desk-import.spec.ts › the desk: 取り込み › rules pre-set rows (included at their split and category, or excluded), overridable; saved on the config": 1797,
+ "money-desk-import.spec.ts › the desk: 取り込み › an お金 export's CSV dropped: its payers and shares, the file's ids (one already in the record), a deleted row excluded": 1363,
+ "money-desk-import.spec.ts › the desk: 取り込み › a Shift_JIS bank CSV chosen: converted, its columns mapped, money in never includable": 962,
+ "money-desk-import.spec.ts › the desk: 取り込み, the mapping kept › a headerless table's mapping is never kept under its first row (money); a header's is, by its names": 1004,
+ "money-desk-import.spec.ts › the desk: 取り込み, the mapping kept › the import's default split kept on this computer (50 : 50 for the next file); the config's default share untouched": 1166,
+ "money-desk-import.spec.ts › the desk: 取り込み, a big file › 1,000 rows pasted: a window of rows drawn, every row reachable, a cell edited at the end": 1788
 }

@@ -1,9 +1,9 @@
-// The money contract (contract/finance.ts): the three ops read (known keys only, integer yen and basis points, the id
+// The money contract (contract/finance.ts): the four ops read (known keys only, integer yen and basis points, the id
 // shapes, the import's mark), the texts cleaned as the record keeps them, the slots, the split's exact arithmetic and
 // the all-time balance.
 import { describe, expect, it } from 'vitest';
 import {
-  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, FIN_RULES_MAX, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finNet, finSplit, finTemplateOf, type FinEntry
+  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, FIN_RULES_MAX, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finMarkOf, finNet, finSplit, finTemplateOf, finValid, type FinEntry
 } from './finance.ts';
 import { finSlot, isFinType } from './finSlot.ts';
 import { mulberry32 } from '../random.ts';
@@ -15,9 +15,27 @@ const tpl = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
 const cfg = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id: 'cfg', cats: ['Food', 'Home'], split: { A: 8000, B: 2000 }, notes: ['weekly shop'], ...extra });
 
 describe('the types', () => {
-  it('knows its three types', () => {
-    expect(['fin_e', 'fin_t', 'fin_c'].every(isFinType)).toBe(true);
-    for (const t of ['fin', 'fin_x', 'todo', 1, null]) expect(isFinType(t)).toBe(false);
+  it('knows its four types', () => {
+    expect(['fin_e', 'fin_t', 'fin_c', 'fin_x'].every(isFinType)).toBe(true);
+    for (const t of ['fin', 'fin_y', 'todo', 1, null]) expect(isFinType(t)).toBe(false);
+  });
+});
+
+describe('a left-out bank row\'s mark (fin_x)', () => {
+  const mark = (extra: Record<string, unknown> = {}) => ({ id: UUID, d: '2026-11-03', amt: 1200, ...extra });
+  it('its id, the statement\'s date and yen, a delete (included since); known keys only', () => {
+    expect(finMarkOf(mark())).toEqual(mark());
+    expect(finMarkOf(mark({ del: T }))).toEqual(mark({ del: T }));
+    expect(finValid('fin_x', mark())).toBe(true);
+    for (const bad of [mark({ id: 'a b' }), mark({ d: '2026-11-31' }), mark({ amt: 0 }), mark({ amt: 1.5 }), mark({ del: -1 }), mark({ desc: 'shop' }), mark({ imp: 1 }), { id: UUID, d: '2026-11-03' }]) {
+      expect(finMarkOf(bad), JSON.stringify(bad)).toBeNull();
+      expect(finValid('fin_x', bad)).toBe(false);
+    }
+    expect(finSlot('fin_x', mark())).toBe(`fin_x|${UUID}`);
+    expect(finImportOf({ type: 'fin_x', data: mark() })).toMatchObject({ type: 'fin_x', slot: `fin_x|${UUID}`, entry: null });
+    // (never money: an entry's shape isn't a mark, nor a mark an entry)
+    expect(finValid('fin_x', entry())).toBe(false);
+    expect(finValid('fin_e', mark())).toBe(false);
   });
 });
 
