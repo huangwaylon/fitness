@@ -188,7 +188,7 @@ Keys: Sheets' (arrows, Shift ranges, type / Enter / F2 to edit, ⌘C ⌘V ⌘D �
 取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV pasted or
 dropped, read in the browser only (never uploaded; nothing kept but the entries sent). UTF-8, else Shift_JIS converted,
 else refused with why. Formats (guessed, changeable): お金's export (round trip: English or older Japanese
-headers), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
+headers), the bank's CSV or TSV (年月日 first, a JPY column then in, out,
 balance, note), or any table with its columns mapped (remembered per header on this device).
 - **Staging:** each row OK, Review (why), Duplicate (its id in the record, deleted too; the same id twice in the file; a
   live entry of the same date, yen and folded memo: Import takes that one anyway) or Skip (a rule, by hand, money in (always), a

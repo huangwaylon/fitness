@@ -10,7 +10,7 @@ import { undefuse } from './exportRows.ts';
 import { psFromA } from './labels.ts';
 
 export type ImportFormat = 'export' | 'bank' | 'generic';
-export const FORMAT_NAME: Record<ImportFormat, string> = { export: 'Money export', bank: 'Bank statement (TSV)', generic: 'Other (choose columns)' };
+export const FORMAT_NAME: Record<ImportFormat, string> = { export: 'Money export', bank: 'Bank statement', generic: 'Other (choose columns)' };
 
 /** A file's row as read, before any rule or edit. */
 export interface SrcRow {
