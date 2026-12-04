@@ -82,17 +82,18 @@
 </Sheet>
 
 <style>
-  .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 var(--fs-body)/1.45 var(--font-ui); }
+  .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }
   p { margin: 0; }
-  .big { font: 700 var(--fs-talk)/1.4 var(--font-ui); }
+  .big { font-size: 16px; font-weight: 400; }
+  .big strong { font-weight: 600; }
   .soft { color: var(--ink-2); }
   .small { font-size: 13px; }
-  .err { color: var(--danger); font-weight: 700; }
-  .issues { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--danger); }
-  .issues ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; max-height: 200px; overflow: auto; }
-  .issues li { display: grid; grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; }
-  .issues .input { font-size: var(--fs-input); padding: 4px 8px; }
+  .err { color: var(--danger); font-weight: 600; }
+  /* the cells to fix: a plain list under a 1px danger line, one row each */
+  .issues { display: grid; gap: 8px; padding: 8px 0 0; border-top: 1px solid var(--danger); }
+  .issues ul { margin: 0; padding: 0; list-style: none; display: grid; max-height: 200px; overflow: auto; border-top: 1px solid var(--line); }
+  .issues li { display: grid; grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--line); }
   .why { color: var(--ink-2); }
-  li.bad .why { color: var(--danger); font-weight: 700; }
-  .what { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li.bad .why { color: var(--danger); font-weight: 600; }
+  .what { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

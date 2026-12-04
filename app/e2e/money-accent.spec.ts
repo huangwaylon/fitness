@@ -76,7 +76,9 @@ test.describe('the desk (お金の管理)', () => {
     await expect(desk).toHaveAttribute('data-fin-accent', 'teal');
     await expect.poll(() => bg(desk)).toBe('rgb(247, 245, 242)');
     await expect.poll(() => bg(page.locator('[data-desk-table]'))).toBe('rgb(255, 255, 255)');
-    await expect.poll(() => bg(tab)).toBe('rgb(31, 92, 107)');
+    // the shown sheet tab: white, its words in the accent
+    await expect.poll(() => bg(tab)).toBe('rgb(255, 255, 255)');
+    await expect.poll(() => tab.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(31, 92, 107)');
 
     await page.locator('[data-tab="cfg"]').click();
     const group = page.locator('[data-desk-accents]');
@@ -85,7 +87,7 @@ test.describe('the desk (お金の管理)', () => {
     await expect(group.locator('[data-desk-accent-option="teal"]')).toBeChecked();
     await group.locator('label:has([data-desk-accent-option="plum"])').click();
     await expect(desk).toHaveAttribute('data-fin-accent', 'plum');
-    await expect.poll(() => bg(page.locator('[data-tab="cfg"]'))).toBe('rgb(107, 58, 110)');
+    await expect.poll(() => page.locator('[data-tab="cfg"]').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(107, 58, 110)');
     expect(await page.evaluate(() => localStorage.getItem('island.money.accent'))).toBe('plum');
 
     // the phone view's 設定 in another tab of this browser: the desk follows

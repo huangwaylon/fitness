@@ -11,7 +11,6 @@
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
-  import Phrases from '../../ui/Phrases.svelte';
   import type { Batch } from './batches.ts';
   import { decodeBytes, parseTable, readDate, readYen } from './importParse.ts';
   import { detectFormat, FORMAT_NAME, guessMapping, MAP_FIELDS, MAP_NAME, mapKey, srcRows, type ImportFormat, type Mapping } from './importFormats.ts';
@@ -253,7 +252,7 @@
         <label class="file">Choose a file<input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" onchange={(e) => void readFile(e.currentTarget.files?.[0])} data-imp-file /></label>
         <span class="soft">UTF-8 / Shift_JIS · .csv .tsv .txt</span>
       </div>
-      {#if error}<p class="err" role="alert" data-imp-error><Phrases text={error} /></p>{/if}
+      {#if error}<p class="err" role="alert" data-imp-error>{error}</p>{/if}
     </div>
   {:else}
     <div class="bar" data-imp-source>
@@ -446,84 +445,87 @@
 </Sheet>
 
 <style>
-  .imp { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  /* 取り込み in the plain look: bars of 28px controls on 1px lines, the staging grid drawn as a sheet (1px gridlines,
+     the --bg head), square; words carry each status, never a pill */
+  .imp { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
   .soft { color: var(--ink-2); }
   .small { font-size: 13px; margin: 0; }
-  .err { color: var(--danger); font-weight: 700; }
+  .err { color: var(--danger); font-weight: 600; }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .src { margin: 24px auto; width: min(760px, 100%); display: grid; gap: 12px; padding: 20px; background: var(--f-surface); border: 2px dashed var(--edge); border-radius: 14px; }
-  .src.drag { background: var(--accent-wash); border-color: var(--accent); }
-  .src h2 { margin: 0; font-size: 16px; }
+  .src { margin: 24px auto; width: min(760px, calc(100% - 32px)); display: grid; gap: 12px; padding: 20px; background: var(--f-surface); border: 1px dashed var(--edge); }
+  .src.drag { background: var(--accent-wash); border-color: var(--accent); border-style: solid; }
+  .src h2 { margin: 0; font-size: 15px; font-weight: 600; }
   .src p { margin: 0; }
-  .src textarea { font-family: var(--font-num), monospace; font-size: var(--fs-input); min-height: 160px; resize: vertical; }
-  .file { position: relative; font-weight: 700; font-size: 13px; border: 2px solid var(--edge); border-radius: 10px; padding: 5px 10px; background: var(--f-surface); cursor: pointer; }
+  .src textarea { font-family: ui-monospace, Menlo, monospace; font-size: var(--fs-input); min-height: 160px; resize: vertical; }
+  .file { position: relative; display: inline-flex; align-items: center; min-height: 28px; box-sizing: border-box; font-size: 13px; font-weight: 500; border: 1px solid var(--edge); border-radius: 4px; padding: 0 10px; background: var(--f-surface); cursor: pointer; }
+  @media (hover: hover) { .file:hover { background: var(--sunken); } }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .file:focus-within { outline: 2px solid var(--accent); }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex: none; font-size: 13px; font-weight: 700; }
+  .file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: none; font-size: 13px; color: var(--ink-2); padding: 6px 16px; border-bottom: 1px solid var(--line); }
+  .bar strong { color: var(--ink); font-weight: 600; }
   .bar label { display: inline-flex; align-items: center; gap: 6px; }
-  .map { padding: 8px 12px; border-radius: 12px; background: var(--f-surface); border: 2px solid var(--line); }
+  .map { background: var(--f-surface); }
   .pct { width: 72px; }
-  .imp .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  .imp .link { border: 0; background: none; text-decoration: underline; color: var(--ink-2); padding: 4px; }
-  .work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
   .work.with-rules { grid-template-columns: minmax(0, 1fr) 400px; }
-  .sheet { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
-  .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-radius: 12px; background: var(--accent-wash); border: 2px solid var(--accent); font-size: 13px; }
+  .sheet { min-height: 0; display: flex; flex-direction: column; }
+  .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 16px; background: var(--accent-wash); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .bulk strong { font-weight: 600; }
   .grp { display: inline-flex; gap: 4px; }
   .catin { width: 120px; }
   .grid {
-    /* their least fits beside the rules at 1440: 種別 whole (スキップ), 理由's button never clipped */
+    /* their least fits beside the rules at 1440: Type whole (Settlement), Why's button never clipped */
     --cols: 36px 72px 40px 100px minmax(110px, 2fr) 92px 108px 92px 72px minmax(90px, 1fr) minmax(166px, 1.6fr);
-    flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; overflow: hidden;
+    flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface);
   }
-  .tr { display: grid; grid-template-columns: var(--cols); align-items: center; min-height: 36px; border-bottom: 1px solid var(--line); }
-  .head { background: var(--bg); border-bottom: 2px solid var(--line); flex: none; }
-  .th { padding: 0 8px; font-size: 13px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+  .tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; min-height: 36px; }
+  .head { background: var(--bg); flex: none; box-shadow: 0 1px 2px var(--line); position: relative; z-index: 1; }
+  .th, .td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); box-sizing: border-box; }
+  .th { padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; display: flex; align-items: center; }
   .num { text-align: right; justify-content: flex-end; }
   .tbody { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
   .space { box-sizing: border-box; }
   .tbody .tr { height: 36px; box-sizing: border-box; }
-  .tbody .tr:hover { background: var(--sunken); }
   .tr.sel { background: var(--accent-wash); }
   .tr.st-skip .td:not(:first-child, :nth-child(2), [data-col='kind']) { color: var(--ink-2); }
-  .td { padding: 0 6px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .td.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-  .imp .cell { all: unset; cursor: text; display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; border-radius: 4px; padding: 2px 0; }
+  .td { padding: 0 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .imp .cell { all: unset; cursor: text; display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
   .td.num .cell { text-align: right; }
   .imp .cell:focus-visible { outline: 2px solid var(--accent); }
-  .td input:not([type='checkbox']), .td select { width: 100%; box-sizing: border-box; font-family: inherit; font-size: var(--fs-input); height: 30px; padding: 1px 4px; border: 2px solid var(--edge); border-radius: 6px; background: var(--f-surface); color: var(--ink); }
-  .td input[data-imp-edit] { border-color: var(--accent); }
-  .why { font-size: 13px; color: var(--ink-2); }
+  /* a cell's own control fills its width (the desk's plain 1px select); the editor square in the accent */
+  .td input:not([type='checkbox']), .td select { width: 100%; height: 28px; min-height: 0; box-sizing: border-box; padding: 0 4px; }
+  .td input[data-imp-edit] { border: 2px solid var(--accent); border-radius: 0; background: var(--f-surface); font-size: var(--fs-input); }
+  .why { color: var(--ink-2); }
   /* two lines in the row's 36px, the whole reason in its title */
   .why .txt { flex: 1; min-width: 0; white-space: normal; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
-  .st-bad .why { color: var(--danger); font-weight: 700; }
-  /* the status: words carry it; 要確認 the danger's edge, OK the accent's wash, the rest quiet */
-  .badge { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sunken); color: var(--ink-2); }
-  .b-ok { background: var(--accent-wash); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .b-bad { background: var(--f-surface); color: var(--danger); box-shadow: inset 0 0 0 1.5px var(--danger); }
-  .imp .mini { padding: 1px 6px; font-size: 13px; border-radius: 8px; flex: none; }
+  .st-bad .why { color: var(--danger); }
+  /* the status in words: Review in the danger's ink, OK in the accent's, the rest quiet */
+  .badge { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .b-ok { color: var(--accent); }
+  .b-bad { color: var(--danger); }
+  .imp .mini { min-height: 24px; padding: 0 6px; font-size: 13px; flex: none; }
   .empty { margin: 32px auto; text-align: center; color: var(--ink-3); }
   input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--accent); }
-  .rules { min-height: 0; overflow-y: auto; background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; display: block; }
-  .rules summary { font-weight: 700; cursor: pointer; margin-bottom: 6px; }
-  .rules ol { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
-  .rules li { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px; border-radius: 10px; background: var(--bg); }
-  .rules .input { font-size: var(--fs-input); min-height: 28px; padding: 2px 6px; }
-  .rules select { font-size: var(--fs-input); }
+  .rules { min-height: 0; overflow-y: auto; background: var(--f-surface); border-left: 1px solid var(--line); padding: 10px 12px; display: block; }
+  .rules summary { font-weight: 600; cursor: pointer; margin-bottom: 6px; }
+  .rules ol { list-style: none; margin: 8px 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
+  .rules li { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .rules .input { min-height: 28px; padding: 0 6px; }
   .pat { flex: 1 1 140px; min-width: 0; }
   .yen { width: 72px; }
   .range { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; }
   .ctl { display: inline-flex; gap: 2px; margin-left: auto; }
-  .sum { flex: none; display: flex; align-items: center; gap: 16px; padding: 8px 12px; background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; font-size: 13px; }
+  .sum { flex: none; display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: var(--bg); border-top: 1px solid var(--line); font-size: 13px; }
   .lines { flex: 1; display: grid; gap: 4px; }
   .lines p { margin: 0; }
-  .lines strong { font-family: var(--font-num), var(--font-ui); }
-  .mark { margin-left: 6px; font-weight: 700; color: var(--danger); }
+  .lines strong { font-weight: 600; }
+  .mark { margin-left: 6px; font-weight: 600; color: var(--danger); }
   .mark.okmark { color: var(--accent); }
-  .imp .big { font-size: 14px; padding: 8px 16px; }
-  .pv { display: grid; gap: 10px; padding: 0 0 8px; font: 400 var(--fs-body)/1.45 var(--font-ui); }
+  .imp .big { min-height: 32px; font-size: 14px; padding: 0 16px; }
+  .pv { display: grid; gap: 10px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }
   .pv p { margin: 0; }
-  .bigp { font: 700 var(--fs-talk)/1.4 var(--font-ui); }
-  .counts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-weight: 700; }
-  .balrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
+  .bigp { font-size: 16px; }
+  .bigp strong { font-weight: 600; }
+  .counts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  .balrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 8px 12px; border-radius: 4px; background: var(--sunken); }
 </style>

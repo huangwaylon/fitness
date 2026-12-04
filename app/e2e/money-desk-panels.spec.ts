@@ -140,6 +140,7 @@ test('設定: categories, default shares and note presets saved as one; forward 
   await page.locator('[data-tab="cfg"]').click();
   const cfg = page.locator('[data-desk-config]');
   await expect(cfg.locator('.cats li')).toHaveCount(6);
+  await shot(page, 'desk-settings');
   const save = page.locator('[data-cfg-save]');
   await expect(save).toBeDisabled(); // (nothing changed)
   // a new category; a duplicate and a blank add nothing; one removed, one moved up

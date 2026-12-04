@@ -45,9 +45,10 @@
 
 <style>
   .soft { color: var(--ink-2); }
-  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
-  .sample { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; max-height: 220px; overflow: auto; }
-  .sample li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-  .what { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 8px 12px; border-radius: 4px; background: var(--sunken); }
+  .bal strong { font-weight: 600; }
+  .sample { margin: 0; padding: 0; list-style: none; display: grid; font-size: 13px; max-height: 220px; overflow: auto; border-top: 1px solid var(--line); }
+  .sample li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .what { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chg { color: var(--ink-2); }
 </style>

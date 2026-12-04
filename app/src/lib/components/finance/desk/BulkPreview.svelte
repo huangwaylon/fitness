@@ -61,11 +61,12 @@
 </Sheet>
 
 <style>
-  .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 var(--fs-body)/1.45 var(--font-ui); }
+  .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }
   p { margin: 0; }
-  .big { font: 700 var(--fs-talk)/1.4 var(--font-ui); }
+  .big { font-size: 16px; font-weight: 400; }
+  .big strong { font-weight: 600; }
   .soft { color: var(--ink-2); }
-  .err { color: var(--danger); font-weight: 700; }
-  .word { display: grid; gap: 6px; font-weight: 700; }
-  .word input { font-size: var(--fs-input); }
+  .err { color: var(--danger); font-weight: 600; }
+  .word { display: grid; gap: 4px; }
+  .word span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
 </style>

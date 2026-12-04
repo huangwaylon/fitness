@@ -135,37 +135,43 @@
 </div>
 
 <style>
-  .recur { display: grid; grid-template-columns: 320px 1fr; gap: 16px; overflow-y: auto; padding: 4px 2px 24px; align-content: start; flex: 1; min-height: 0; }
+  /* plain white sections with a 1px line, square; the old app's fields; the by-month grid drawn as a sheet */
+  .recur { display: grid; grid-template-columns: 320px 1fr; gap: 16px; overflow-y: auto; padding: 12px 16px 24px; align-content: start; flex: 1; min-height: 0; }
   .wide { grid-column: 1 / -1; }
-  h2 { font-size: 15px; margin: 0; }
-  h2 small { font-size: 13px; color: var(--ink-3); font-weight: 500; margin-left: 8px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  h2 small { font-size: 13px; color: var(--ink-2); font-weight: 400; margin-left: 8px; }
   .soft { color: var(--ink-2); }
-  .list, .form, .grid { background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; padding: 12px; }
+  .list, .form, .grid { background: var(--f-surface); border: 1px solid var(--line); padding: 12px; }
   .list header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
-  .recur .item { width: 100%; text-align: left; display: grid; gap: 2px; border-color: var(--edge); }
-  .item span { font-size: 13px; font-weight: 500; }
+  .list ul { list-style: none; margin: 0; padding: 0; display: grid; max-height: 360px; overflow-y: auto; border-top: 1px solid var(--line); }
+  .list li { border-bottom: 1px solid var(--line); }
+  .list li.soft { padding: 8px 4px; }
+  /* a cost: a plain line (not a button's frame); the one open in the form on the accent's wash */
+  .recur .item { all: unset; box-sizing: border-box; width: 100%; display: grid; gap: 2px; padding: 6px 8px; cursor: pointer; font-size: 14px; }
+  .recur .item strong { font-weight: 600; }
+  .recur .item[aria-pressed='true'] { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
+  .recur .item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  @media (hover: hover) { .recur .item:not([aria-pressed='true']):hover { background: var(--sunken); } }
+  .item span { font-size: 13px; color: var(--ink-2); }
   .form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; align-content: start; }
   .form h2 { grid-column: 1 / -1; }
-  .form label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
-  .form .input { font-size: var(--fs-input); min-height: 34px; padding: 4px 8px; }
-  .months { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0; }
-  .months legend { font-size: 13px; font-weight: 700; margin-bottom: 4px; padding: 0; }
-  .recur .m { padding: 4px 10px; }
+  .form label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+  .months { display: flex; flex-wrap: wrap; gap: 4px; border: 0; padding: 0; margin: 0; }
+  .months legend { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-bottom: 4px; padding: 0; }
+  .recur .m { min-width: 48px; justify-content: center; }
   .acts { display: flex; justify-content: flex-end; gap: 8px; }
   .acts .hist { margin-right: auto; }
-  .recur .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  .gt { display: grid; gap: 2px; margin-top: 10px; overflow-x: auto; }
-  .gr { display: grid; grid-template-columns: 180px repeat(var(--n), minmax(76px, 1fr)); gap: 2px; align-items: center; }
-  .gh span { font-size: 13px; font-weight: 700; color: var(--ink-3); text-align: center; }
-  .gh .now { color: var(--ink); background: var(--accent-wash); border-radius: 6px; }
-  .name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* a month: recorded (the accent on its wash), due (sunken, its 記録 button), outside the cost's months (the ground) */
-  .cell { font-size: 13px; text-align: center; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-family: var(--font-num); }
+  .gt { display: grid; margin-top: 10px; overflow-x: auto; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+  .gr { display: grid; grid-template-columns: 180px repeat(var(--n), minmax(76px, 1fr)); }
+  .gr > span { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 28px; box-sizing: border-box; }
+  .gh span { font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--bg); display: flex; align-items: center; justify-content: center; }
+  .gh .now { color: var(--ink); background: var(--sunken); box-shadow: inset 0 -2px 0 var(--accent); }
+  .name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; padding: 0 8px; }
+  /* a month: recorded (✓ in the accent on its wash), due (its Record link), outside the cost's months (the ground) */
+  .cell { font-size: 13px; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; }
   .cell.rec { background: var(--accent-wash); color: var(--accent); font-weight: 600; }
-  .cell.due { background: var(--sunken); }
   .cell.off { background: var(--bg); }
   .gone { text-decoration: line-through; }
-  .recur .due { all: unset; cursor: pointer; font-weight: 700; padding: 4px 6px; border-radius: 6px; }
-  .recur .due:hover, .recur .due:focus-visible { background: var(--f-surface); box-shadow: inset 0 0 0 2px var(--accent); }
+  .recur .due { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline; padding: 2px 4px; }
+  .recur .due:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 </style>

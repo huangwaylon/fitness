@@ -118,7 +118,7 @@ test('the filters and the sort: each narrows the table, all kept in the URL; a r
   await page.locator('[data-f="cat"]').selectOption({ label: 'Uncategorized' });
   await expect(table(page)).toHaveAttribute('data-rows', '1');
   await expect(row(page, 'e2e-settle')).toBeVisible();
-  await page.locator('[data-f="cat"]').selectOption({ label: 'All' });
+  await page.locator('[data-f="cat"]').selectOption({ label: 'All categories' });
   await page.locator('[data-f="from"]').selectOption('2026-10');
   await page.locator('[data-f="to"]').selectOption('2026-10');
   await expect(table(page)).toHaveAttribute('data-rows', '13'); // 12 entries and the settlement

@@ -154,9 +154,28 @@ mouse and keyboard, online only (no queue: the record took a change, or Not sent
 - **English:** `routes/money` sets the language to English while the window is wide (the desk's chunk awaits English's
   catalog, so its first frame is English) and back to the device's (Japanese unless chosen) when it narrows to the
   phone's view; the phone and the island never load English for it. The words: **Words**, above.
+- **Layout (Google Sheets'):** a 40px top row (Money, the balance, This computer); one 36px toolbar (Undo | Add expense,
+  Settle up | Export | the filters as selects and the search; while rows are ticked the bulk controls take the filters'
+  place, so the grid never moves); the formula bar; the grid; a bottom bar with the five views as sheet tabs at the left
+  (Entries, Recurring, Import, Settings, History: the shown one white, its words and a 3px underline the accent) and
+  the status at the right (the badge, Retry, unreadable rows, the last message).
 - **記録:** one virtualised table of every entry (`EntryTable.svelte`), sortable, each row's running balance (A's side),
   a totals row for the filtered set. Filters in the URL (`from`, `to`, `payer`, `cat`, `kind`, `q`, `del`, `sort`,
   `tab`: `filters.ts`).
+- **The grid:** rows of `GRID_ROW_H` (28px, `window.ts`; the import's stay `ROW_H` 36), given to CSS as `--row-h`; 1px
+  `--line` gridlines on every cell's right and bottom, square, full width, no row hover. A frozen head: a 20px strip of
+  column letters (A–I) over the grey titles (click to sort; a title's edge drags its width, kept on this computer), and a
+  56px gutter (the row's tick and its number). The cursor's letter and row number are lit (`--sunken`, a 2px accent
+  edge). The cursor is 2px of the accent; a range the accent's wash in a 1px accent edge (the cursor in it stays
+  white). Numbers right-aligned in tabular figures; the payer and kind plain text, a settlement's kind in the accent.
+- **Formula bar** (`data-desk-bar`): the name box (`F12`, `B3:F12`) and the cursor cell's text as a copy writes it
+  (`cellText`); typed into, it edits that cell through the same `cellWrite` / commit (Enter, Tab, Esc as in the cell;
+  the cell shows the draft as text, so there is one editor). Read-only cells show read only. A toolbar button, a tab or
+  the top row pressed while the bar has a draft drops it, never sends it (WebKit focuses no clicked button: the press
+  says where the focus went). `?` (the shortcuts) at its right end.
+- **Fill handle** (`data-desk-fill`): a 7×7 accent square at the range's bottom-right corner; dragged down (the window's
+  pointer events: rows scrolled away unmount) it grows the range, and on release the fill down (⌘D) is previewed.
+  With a range over the amounts, the totals row shows `Sum ¥n` beside `R×C`.
 - **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a cursor and range as in Sheets. A value
   reads as typed (`readCell`, `money.ts parse*`, `cellEdit`: ￥１，２００, `2026/1/3`); refused, the
   editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix:
@@ -181,10 +200,17 @@ mouse and keyboard, online only (no queue: the record took a change, or Not sent
   send or read gets through.
 - **Words:** the Words above; `formatYen`'s half-width ¥; a share shown exact (33.33%) and
   typed to the hundredth everywhere (grid, bulk bar, 定期, 設定, 取り込み). Dialogs and the drawer centred or docked
-  with a ✕, the focus back on their opener (WebKit focuses no clicked button); menus close on Esc, a press outside.
+  with a ✕ (the drawer a labelled Close), the focus back on their opener (WebKit focuses no clicked button); menus close on Esc, a press outside.
+- **The plain theme:** the phone's old-app look, never the island's: the system font stack (`--f-sans`) at 13–14px
+  (inputs and selects 16px, `inputs.test.ts`), tabular figures, 1px lines, flat 28px controls with 4px corners, one
+  filled button (Add expense), no pills, lips or rounded cards. The kit's parts inside (`ui/Sheet` dialogs, their ✕,
+  `.btn`, `.input`) get the same through tokens remapped on `.desk` (`--font-ui`, `--font-num`, `--fs-body`, `--r-btn`,
+  `--lip-h`…), so no island face or chunky button shows through. The panels (Recurring, Settings, History, Import, the
+  drawer, the dialogs) are plain white sections and lists with 1px separators.
 - **Colours:** the phone's (`fin-palette.css`) in this device's アクセントカラー (`data-fin-accent` on `.desk`:
-  `followAccent`). `--sunken` hover and waiting, the accent's wash a chosen row, its tint a range; `--danger` 削除 and
-  refusals; money's direction never in a hue; control edges `--ink-4`.
+  `followAccent`), tokens only (`fin.test.ts` bans literal colours in the desk). Text 4.5:1, control edges `--ink-4`
+  3:1; the selection in the accent (never a fixed blue), so every preset works; `--sunken` waiting rows, the accent's
+  wash ticked rows and a range; `--danger` 削除 and refusals; money's direction never in a hue.
 
 | keys (`?` lists them; `/` search, ⌘Z undo) | |
 |---|---|

@@ -122,23 +122,24 @@
 </div>
 
 <style>
-  .cfg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-content: start; overflow-y: auto; flex: 1; min-height: 0; padding: 4px 2px 24px; }
-  section { background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 10px; align-content: start; }
-  h2 { font-size: 15px; margin: 0; }
-  h2 small { font-size: 13px; color: var(--ink-3); font-weight: 500; margin-left: 6px; }
-  ol, ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-  li { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+  /* plain white sections with a 1px line, square; lists as rows with 1px separators */
+  .cfg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-content: start; overflow-y: auto; flex: 1; min-height: 0; padding: 12px 16px 24px; }
+  section { background: var(--f-surface); border: 1px solid var(--line); padding: 12px; display: grid; gap: 10px; align-content: start; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  h2 small { font-size: 13px; color: var(--ink-2); font-weight: 400; margin-left: 6px; }
+  ol, ul { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
+  ol:empty, ul:empty { display: none; }
+  li { display: flex; align-items: center; gap: 4px; font-size: 14px; min-height: 32px; border-bottom: 1px solid var(--line); padding-left: 4px; }
   li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .cfg li button { padding: 2px 8px; }
+  .cfg li button { min-width: 28px; justify-content: center; padding: 0 6px; }
   .add { display: flex; gap: 6px; }
-  .add input { flex: 1; min-width: 0; font-size: var(--fs-input); min-height: 34px; padding: 4px 8px; }
-  label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
-  .pct { display: flex; align-items: center; gap: 4px; }
-  .pct input { width: 80px; font-size: var(--fs-input); min-height: 34px; padding: 4px 8px; }
+  .add input { flex: 1; min-width: 0; }
+  label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+  .pct { display: flex; align-items: center; gap: 4px; color: var(--ink); }
+  .pct input { width: 80px; }
   footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
   footer p { flex: 1; margin: 0; font-size: 13px; }
   .soft { color: var(--ink-2); }
-  .cfg .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   /* アクセントカラー: the phone's swatches (fin.css .swatch), a 28px disc in a 36px target, the chosen one ringed */
   .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: -4px; }
   .swatch { position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }

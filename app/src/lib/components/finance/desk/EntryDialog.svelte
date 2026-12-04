@@ -7,7 +7,6 @@
   // focused. Centred on the desk's window (DeskApp's desk dialogs).
   import { untrack } from 'svelte';
   import Sheet from '../../ui/Sheet.svelte';
-  import Phrases from '../../ui/Phrases.svelte';
   import { FIN_DESC, finSplit, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
@@ -79,7 +78,7 @@
       aria-describedby={amtError ? 'desk-f-amt-e' : undefined} data-f-amt />
       {#if amtError}<small class="err" id="desk-f-amt-e" role="status" data-f-error="amt">{amtError}</small>{/if}</label>
     {#if kind === 's'}
-      <p class="soft"><Phrases text={t('fin.form.settlementHint', { payer: names[d.payer], other: names[other] })} /></p>
+      <p class="soft">{t('fin.form.settlementHint', { payer: names[d.payer], other: names[other] })}</p>
     {/if}
     <label><span>{t('fin.form.note')}</span><input class="input" bind:value={d.desc} maxlength={FIN_DESC} data-f-desc /></label>
     {#if kind === 'x' && config.notes.length}
@@ -117,13 +116,15 @@
 </Sheet>
 
 <style>
-  .f { display: grid; gap: 12px; padding: 0 0 12px; font: 700 var(--fs-body)/1.35 var(--font-ui); }
+  /* the phone's form: labels 13px --ink-2 over plain 1px fields (the desk's .input), the flat Save at the end */
+  .f { display: grid; gap: 12px; padding: 0 0 12px; font: 400 14px/1.4 var(--f-sans); }
   label { display: grid; gap: 4px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .soft { color: var(--ink-2); font-weight: 400; margin: 0; }
-  .err { color: var(--danger); font-weight: 700; }
+  label > span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  .soft { color: var(--ink-2); margin: 0; font-size: 13px; }
+  .err { color: var(--danger); font-size: 13px; font-weight: 600; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 2px solid var(--edge); background: var(--f-surface); cursor: pointer; color: var(--ink); }
+  .chip { font: inherit; font-size: 13px; min-height: 28px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--edge); background: var(--f-surface); cursor: pointer; color: var(--ink); }
   .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .btn { justify-self: end; }
 </style>

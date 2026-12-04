@@ -28,7 +28,6 @@
   import RecurPanel from './RecurPanel.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
   import Icon from '../../ui/Icon.svelte';
-  import Phrases from '../../ui/Phrases.svelte';
   import { finAccent, followAccent } from '../accent.svelte.ts';
   import '../fin-palette.css';
 
@@ -329,70 +328,47 @@
       {/if}
       <input class="input" bind:value={code} placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" data-pair-code />
       <label class="row"><input type="checkbox" bind:checked={pairSession} /> This session only (forget the key when the tab closes)</label>
-      {#if pairError}<p class="err"><Phrases text={pairError} /></p>{/if}
+      {#if pairError}<p class="err">{pairError}</p>{/if}
       <button type="submit" class="primary" disabled={code.trim().length < 8}>Connect</button>
     </form>
   {:else if store.status === 'error'}
     <div class="msg"><h1>Couldn’t load</h1><p>{store.error === 'offline' ? 'You’re offline.' : 'Try again in a little while.'}</p><button type="button" onclick={() => void store.load()}>Try again</button></div>
   {:else}
-    <header class="top">
+    <header class="top" data-desk-top>
       <h1>Money</h1>
-      <nav class="tabs" aria-label="Views">
-        {#each TABS as [k, label] (k)}<button type="button" aria-pressed={tab === k} onclick={() => show(k)} data-tab={k}>{label}</button>{/each}
-      </nav>
       <p class="balance" aria-live="polite" data-desk-balance={balance.net}><span class="soft">Balance</span> <strong>{balanceLine(balance.net, names)}</strong></p>
-      <div class="acts">
-        <button type="button" onclick={() => (adding = 'x')} data-desk-add><Icon name="plus" size={16} stroke={2.6} />Add</button>
+      <details class="menu" bind:this={keyMenu}>
+        <summary data-desk-key>This computer</summary>
+        <div class="pop right">
+          <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
+            const box = e.currentTarget;
+            await store.setSessionOnly(box.checked);
+            box.checked = store.sessionOnly;
+          }} data-desk-session />
+            This session only<small>Forget the key when the tab closes</small></label>
+          <button type="button" class="danger" onclick={forget} data-desk-forget>Forget</button>
+        </div>
+      </details>
+    </header>
+
+    {#if tab === 'rec'}
+      <!-- the toolbar, one row: Undo | Add, Settle up | Export | the filters (the bulk controls in their place while rows are
+           ticked, so the grid never moves) -->
+      <div class="tools" data-desk-tools>
+        <button type="button" onclick={() => void undo()} disabled={!store.undoStack.length} title="Undo (⌘Z)" data-desk-undo><Icon name="undo" size={14} stroke={2} />Undo</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="primary" onclick={() => (adding = 'x')} data-desk-add><Icon name="plus" size={14} stroke={2.4} />Add expense</button>
         <button type="button" onclick={() => (adding = 's')} disabled={!settle} data-desk-settle>Settle up</button>
-        <button type="button" onclick={() => void undo()} disabled={!store.undoStack.length} title="⌘Z" data-desk-undo><Icon name="undo" size={16} stroke={2.6} />Undo</button>
+        <span class="sep" aria-hidden="true"></span>
         <details class="menu" bind:this={exportMenu}>
-          <summary data-desk-export><Icon name="download" size={16} stroke={2.6} />Export</summary>
+          <summary data-desk-export><Icon name="download" size={14} stroke={2} />Export</summary>
           <div class="pop" role="menu">
             <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), exportCsv())} data-export="csv">CSV ({rows.length} {rows.length === 1 ? 'row' : 'rows'})</button>
             <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void exportXlsx())} data-export="xlsx">Excel (.xlsx)</button>
             <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void copyTsv())} data-export="tsv">Copy for a spreadsheet</button>
           </div>
         </details>
-        <details class="menu" bind:this={keyMenu}>
-          <summary data-desk-key>This computer</summary>
-          <div class="pop right">
-            <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
-              const box = e.currentTarget;
-              await store.setSessionOnly(box.checked);
-              box.checked = store.sessionOnly;
-            }} data-desk-session />
-              This session only<small>Forget the key when the tab closes</small></label>
-            <button type="button" class="danger" onclick={forget} data-desk-forget>Forget</button>
-          </div>
-        </details>
-      </div>
-    </header>
-
-    <div class="body">
-      {#if tab === 'rec'}
-        <div class="filters" role="search" data-desk-filters>
-          <label>From
-            <select bind:value={filter.from} data-f="from"><option value={null}>The start</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
-            to
-            <select bind:value={filter.to} data-f="to"><option value={null}>Now</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
-          </label>
-          <label>Paid by
-            <select bind:value={filter.payer} data-f="payer"><option value={null}>Anyone</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
-          </label>
-          <label>Category
-            <select bind:value={filter.cat} data-f="cat"><option value={null}>All</option><option value="">Uncategorized</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
-          </label>
-          <label>Type
-            <select bind:value={filter.kind} data-f="kind"><option value={null}>All</option><option value="x">Expense</option><option value="s">Settlement</option></select>
-          </label>
-          <label class="q"><span class="vh">Search</span>
-            <input type="search" bind:this={search} bind:value={filter.q} placeholder="Search (/)" data-f="q"
-              onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
-          </label>
-          <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> Show deleted</label>
-          {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>Clear filters</button>{/if}
-        </div>
-
+        <span class="sep" aria-hidden="true"></span>
         {#if selected.size}
           <div class="bulk" data-desk-bulk={selected.size}>
             <strong>{selected.size} selected</strong>
@@ -416,13 +392,36 @@
             {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>Restore</button>{/if}
             <button type="button" class="link" onclick={() => (selected = new Set())}>Clear selection</button>
           </div>
+        {:else}
+          <div class="filters" role="search" data-desk-filters>
+            <label>From
+              <select bind:value={filter.from} data-f="from"><option value={null}>The start</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+            </label>
+            <label>to
+              <select bind:value={filter.to} data-f="to"><option value={null}>Now</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
+            </label>
+            <select bind:value={filter.payer} aria-label="Paid by" data-f="payer"><option value={null}>Anyone paid</option><option value="A">Paid by {names.A}</option><option value="B">Paid by {names.B}</option></select>
+            <select bind:value={filter.cat} aria-label="Category" data-f="cat"><option value={null}>All categories</option><option value="">Uncategorized</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
+            <select bind:value={filter.kind} aria-label="Type" data-f="kind"><option value={null}>All types</option><option value="x">Expenses</option><option value="s">Settlements</option></select>
+            <label class="q"><span class="vh">Search</span>
+              <input type="search" bind:this={search} bind:value={filter.q} placeholder="Search (/)" data-f="q"
+                onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
+            </label>
+            <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> Show deleted</label>
+            {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>Clear filters</button>{/if}
+          </div>
         {/if}
+      </div>
+    {/if}
 
+    <div class="body">
+      {#if tab === 'rec'}
         <main class="main">
           {#if store.status === 'loading'}
             <p class="soft loading">…</p>
           {:else}
             <EntryTable {rows} all={entries} {bal} {totals} {names} {cats} config={ledger.config} {me} {today} {sort} {selected} {pending} onsend={send} current={store.current}
+              pressed={() => pressed}
               onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
               onselect={(s) => (selected = s)} onhistory={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
           {/if}
@@ -448,12 +447,17 @@
       {#if drawer}<HistoryDrawer target={drawer} {names} read={(f, after) => store.feed(f, after)} onclose={closeDrawer} />{/if}
     </div>
 
+    <!-- the bottom bar: the views as sheet tabs; the status at the right -->
     <footer class="status">
-      <span class="live {badge.state}" data-desk-badge={badge.state}>{badgeText}</span>
-      {#if store.unsent.length}<button type="button" class="link" onclick={() => void store.resend()} data-desk-resend>Retry</button>{/if}
-      {#if ledger.bad}<span class="soft" data-desk-bad>Unreadable rows: {ledger.bad}</span>{/if}
-      {#if toast}<span class="toast" role="status" data-desk-toast>{toast}</span>{/if}
-      <span class="keys soft">/ search · ⌘Z undo · type to edit · ⌘C / ⌘V · ? shortcuts</span>
+      <nav class="tabs" aria-label="Views">
+        {#each TABS as [k, label] (k)}<button type="button" class="tab" aria-pressed={tab === k} onclick={() => show(k)} data-tab={k}>{label}</button>{/each}
+      </nav>
+      <span class="state">
+        {#if toast}<span class="toast" role="status" data-desk-toast>{toast}</span>{/if}
+        {#if ledger.bad}<span class="soft" data-desk-bad>Unreadable rows: {ledger.bad}</span>{/if}
+        {#if store.unsent.length}<button type="button" class="link" onclick={() => void store.resend()} data-desk-resend>Retry</button>{/if}
+        <span class="live {badge.state}" data-desk-badge={badge.state}>{badgeText}</span>
+      </span>
     </footer>
 
     <BulkPreview {plan} {names} onsend={(p) => void sendPlan(p)} onclose={closePlan} />
@@ -462,92 +466,145 @@
 </div>
 
 <style>
+  /* The old app's plain look (../fin.css, the phone's), not the island's: the system font at 13–14px, tabular figures,
+     1px lines, flat controls with 4px corners, one filled button (Add expense). The kit inside (ui/Sheet's dialogs, its
+     NavBar ✕, .btn, .input) is pointed at the same: its fonts, sizes, radii and lips remapped here. */
   .desk {
-    position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 0; box-sizing: border-box; background: var(--bg);
-    color: var(--ink); font-family: var(--font-ui); font-size: 14px;
+    position: fixed; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; background: var(--bg);
+    --f-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+      "Yu Gothic Medium", "Yu Gothic", Meiryo, sans-serif;
+    color: var(--ink); font: 400 14px/1.4 var(--f-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; letter-spacing: 0;
     /* a control's edge: the old app's --ink-4, not its --line-input: the desk's controls also sit on the ground, the
-       sunken hover and the accent's wash, where --line-input falls under 3:1 (fin.test.ts) */
+       sunken fill and the accent's wash, where --line-input falls under 3:1 (fin.test.ts) */
     --edge: var(--ink-4);
-    /* the kit inside (ui/Sheet's dialogs, NavButton's ✕, .btn, .input) in the same palette: its semantic tokens pointed at
-       fin-palette.css's (declared on this element, so they follow the accent preset set here too) */
+    --font-ui: var(--f-sans); --font-num: var(--f-sans); --font-body: var(--f-sans);
+    --fs-body: 14px; --fs-talk: 16px; --r-btn: 4px; --r-chip: 4px; --r-sheet: 8px; --lip-h: 0px; --lip-s: 0px;
     --surface: var(--f-surface); --card: var(--f-surface); --text: var(--ink); --text-soft: var(--ink-2); --focus: var(--accent);
     --leaf-text: var(--accent); --coral-text: var(--danger); --ctl: var(--f-surface); --ctl-off: var(--sunken);
-    --sh-ctl-s: inset 0 0 0 1.5px var(--edge), 0 2px 0 var(--edge); --sh-ctl-s-press: inset 0 0 0 1.5px var(--edge), 0 0 0 var(--edge);
+    --sh-ctl-s: inset 0 0 0 1px var(--edge); --sh-ctl-s-press: inset 0 0 0 1px var(--edge);
     --sh-float: var(--shadow-overlay);
   }
-  .desk :global(.btn) { --fill: var(--accent); --lip-c: var(--accent-hover); color: var(--accent-text); }
-  .desk :global(.btn.paper) { --fill: var(--f-surface); --lip-c: var(--edge); color: var(--ink); }
-  .desk :global(.btn.danger) { --fill: var(--danger); --lip-c: var(--danger-hover); color: var(--danger-text); }
-  .desk :global(.btn:is(:disabled, [aria-disabled='true'])) { --fill: var(--sunken); color: var(--ink-3); }
-  .desk :global(.input[aria-invalid='true']), .desk :global(.input[aria-invalid='true']:focus) { box-shadow: inset 0 0 0 2px var(--danger); }
+  .desk :global(:is(h1, h2, h3)) { font-family: var(--f-sans); letter-spacing: 0; }
+  .desk :global(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .desk :global(::placeholder) { color: var(--ink-4); opacity: 1; }
   .soft { color: var(--ink-2); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .row { display: inline-flex; align-items: center; gap: 6px; }
-  /* (the desk's controls, its parts' too; never the kit's NavButton): white with the old app's control edge, the sunken
-     fill under a mouse; pressed (a tab), the accent with white */
-  :global(:where(.desk button:not(.disc, .sort, .due, .btn))), :global(:where(.desk summary)) {
-    font: inherit; font-weight: 700; font-size: 13px; color: var(--ink); background: var(--f-surface); border: 2px solid var(--edge);
-    border-radius: 10px; padding: 5px 10px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+
+  /* (the desk's controls, its parts' too; zero specificity, so a part's own rule wins): white, a 1px edge, 4px corners,
+     the sunken fill under a mouse; pressed, the accent with white */
+  :global(:where(.desk button:not(.disc, .sort, .due, .btn, .hist, .line, .cell, .tab))), :global(:where(.desk summary)) {
+    font: inherit; font-size: 13px; font-weight: 500; color: var(--ink); background: var(--f-surface); border: 1px solid var(--edge); border-radius: 4px;
+    height: 28px; padding: 0 10px; box-sizing: border-box; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
   }
   @media (hover: hover) {
-    :global(:where(.desk button:not(.disc, .sort, .due, .btn, .link, .primary, [aria-pressed='true']):hover:enabled)), :global(:where(.desk summary:hover)) { background: var(--sunken); }
+    :global(:where(.desk button:not(.disc, .sort, .due, .btn, .hist, .line, .cell, .tab, .link, .primary, .danger, [aria-pressed='true']):hover:enabled)), :global(:where(.desk summary:hover)) { background: var(--sunken); }
   }
   /* (out of :where: theme.css's `button { color: inherit }` outranks a zero-specificity colour) */
-  .desk :global(button:not(.disc, .btn)[aria-pressed='true']) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .desk :global(button:not(.disc, .btn, .tab)[aria-pressed='true']) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   :global(:where(.desk button:not(.disc, .btn):disabled)) { opacity: 0.45; cursor: default; }
-  :global(:where(.desk select:not(.input), .desk input.pct, .desk input[type='search'])) {
-    font-family: inherit; font-size: var(--fs-input); color: var(--ink); background: var(--f-surface); border: 2px solid var(--edge); border-radius: 8px; padding: 4px 6px; min-height: 30px;
+  :global(:where(.desk select:not(.input), .desk input.pct, .desk input.catin, .desk input[type='search'])) {
+    font-family: inherit; font-size: var(--fs-input); color: var(--ink); background: var(--f-surface); border: 1px solid var(--edge); border-radius: 4px;
+    height: 28px; padding: 0 6px; box-sizing: border-box;
   }
-  :global(:where(.desk input[type='checkbox'])) { accent-color: var(--accent); }
-  .desk .danger { border-color: var(--danger); color: var(--danger); }
-  .desk .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  :global(:where(.desk input[type='checkbox'], .desk input[type='radio'])) { accent-color: var(--accent); }
+  .desk :global(button.danger:not(.btn)) { border-color: var(--danger); color: var(--danger); }
+  .desk :global(button.primary) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
   @media (hover: hover) {
-    .desk .primary:hover:enabled { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .desk :global(button.primary:hover:enabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
   }
-  .desk .link { border: 0; background: none; text-decoration: underline; color: var(--ink-2); padding: 4px; }
-  .top { display: flex; align-items: center; gap: 16px; flex: none; }
-  h1 { font-size: 18px; margin: 0; white-space: nowrap; }
-  .tabs { display: flex; gap: 4px; }
-  .balance { margin: 0 auto 0 8px; font-size: 15px; white-space: nowrap; }
-  .balance strong { font-family: var(--font-num), var(--font-ui); }
-  .acts { display: flex; gap: 6px; align-items: center; }
+  .desk :global(button.link) { border: 0; background: none; text-decoration: underline; text-underline-offset: 2px; color: var(--ink-2); padding: 0 4px; height: auto; }
+
+  /* the kit inside: .input a plain field, .btn a flat button (the dialogs' Save, Cancel, Delete), the dialog square-ish
+     with a hairline, its title plain, its ✕ a small square */
+  .desk :global(.input) {
+    min-height: 32px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 4px; box-shadow: none; background: var(--f-surface); color: var(--ink);
+    font: 400 var(--fs-input)/1.3 var(--f-sans);
+  }
+  .desk :global(.input:focus) { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .desk :global(.input[aria-invalid='true']), .desk :global(.input[aria-invalid='true']:focus) { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+  .desk :global(.btn) {
+    --fill: var(--accent); --lip-c: var(--accent); width: auto; min-height: 32px; margin: 0; padding: 0 16px; border-radius: 4px; box-shadow: none; transform: none; transition: none;
+    font: 600 14px/1 var(--f-sans); color: var(--accent-text);
+  }
+  .desk :global(.btn:active:not(:disabled, [aria-disabled='true'])) { transform: none; box-shadow: none; }
+  @media (hover: hover) {
+    .desk :global(.btn:not(.paper, .danger):hover:not(:disabled, [aria-disabled='true'])) { --fill: var(--accent-hover); }
+  }
+  .desk :global(.btn.paper) { --fill: var(--f-surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
+  .desk :global(.btn.danger) { --fill: var(--danger); color: var(--danger-text); }
+  .desk :global(.btn:is(:disabled, [aria-disabled='true'])) { --fill: var(--sunken); color: var(--ink-2); box-shadow: none; transform: none; }
+  .desk :global(.two-cta) { display: flex; justify-content: flex-end; gap: 8px; }
+  .desk :global(dialog) { border: 1px solid var(--line); box-shadow: var(--shadow-overlay); font-family: var(--f-sans); }
+  .desk :global(dialog .ttl) { font: 600 16px/1.3 var(--f-sans); }
+  .desk :global(dialog .disc::before) { inset: 8px; border-radius: 4px; }
+  @media (hover: hover) {
+    .desk :global(dialog .disc:hover::before) { background: var(--sunken); }
+  }
+
+  /* the top row: the title, the balance, This computer */
+  .top { flex: none; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 12px; background: var(--f-surface); }
+  h1 { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; }
+  .balance { margin: 0 auto 0 0; font-size: 14px; white-space: nowrap; }
+  .balance strong { font-weight: 600; }
   .menu { position: relative; }
   .menu summary { list-style: none; }
   .menu summary::-webkit-details-marker { display: none; }
   .pop {
-    position: absolute; top: calc(100% + 6px); left: 0; z-index: 8; display: grid; gap: 6px; padding: 10px; min-width: 220px; background: var(--f-surface);
-    border: 2px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-overlay);
+    position: absolute; top: calc(100% + 4px); left: 0; z-index: 8; display: grid; gap: 2px; padding: 6px; min-width: 220px; background: var(--f-surface);
+    border: 1px solid var(--line); border-radius: 4px; box-shadow: var(--shadow-overlay);
   }
   .pop.right { left: auto; right: 0; }
-  .pop button { text-align: left; }
-  .pop label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-weight: 700; font-size: 13px; }
-  .pop small { grid-column: 2; color: var(--ink-3); font-weight: 500; }
-  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex: none; font-size: 13px; font-weight: 700; }
-  .filters label { display: inline-flex; align-items: center; gap: 6px; }
-  .filters .q input { width: 220px; }
-  .bulk {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: none; padding: 8px 12px; border-radius: 12px; background: var(--accent-wash);
-    border: 2px solid var(--accent);
+  .pop button { justify-content: flex-start; border-color: transparent; }
+  .pop label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: 13px; padding: 6px 4px; }
+  .pop small { grid-column: 2; color: var(--ink-3); font-size: 13px; }
+  .pop .danger { border-color: var(--danger); justify-content: center; margin-top: 4px; }
+
+  /* the toolbar: one row of 28px controls (the filters', or the selection's in their place) */
+  .tools {
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 36px; padding: 4px 12px; box-sizing: border-box;
+    background: var(--bg); border-top: 1px solid var(--line); font-size: 13px;
   }
+  .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+  .filters, .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .filters label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+  .filters .q input { width: 160px; }
+  .bulk strong { font-weight: 600; }
   .grp { display: inline-flex; gap: 4px; }
-  .pct { width: 110px; }
-  .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  .pct { width: 120px; }
+
+  .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface); }
   .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .loading { margin: 40px auto; }
-  .status { display: flex; align-items: center; gap: 12px; flex: none; min-height: 34px; font-size: 13px; font-weight: 700; padding-bottom: 4px; }
+
+  /* the bottom bar: the views as sheet tabs at the left (the shown one white, its words and a 3px underline the accent);
+     the status at the right */
+  .status { flex: none; display: flex; align-items: stretch; gap: 12px; height: 36px; padding: 0 12px 0 0; background: var(--bg); border-top: 1px solid var(--line); font-size: 13px; }
+  .tabs { display: flex; align-items: stretch; }
+  .tab {
+    all: unset; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 16px; cursor: pointer; color: var(--ink-2); font-weight: 500;
+    border-right: 1px solid var(--line);
+  }
+  @media (hover: hover) {
+    .tab:hover:not([aria-pressed='true']) { background: var(--sunken); color: var(--ink); }
+  }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .tab[aria-pressed='true'] { background: var(--f-surface); color: var(--accent); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
+  .state { margin-left: auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
   /* the badge's dot: the accent when live, the soft ink while waiting, danger when away (its words carry the state) */
-  .live { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .live { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--ink-2); }
   .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); flex: none; }
   .live.on::before { background: var(--accent); }
   .live.wait::before { background: var(--ink-3); }
-  .toast { background: var(--f-surface); border: 2px solid var(--edge); border-radius: 999px; padding: 3px 12px; }
-  .keys { margin-left: auto; font-weight: 500; }
+  .toast { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   .msg { margin: auto; display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 420px; }
-  .msg p { margin: 0; }
+  .msg h1 { font-size: 20px; }
+  .msg p { margin: 0; color: var(--ink-2); }
   .pair .input { font-size: 18px; text-align: center; letter-spacing: 0.1em; width: 220px; }
-  .err { color: var(--danger); font-weight: 700; }
+  .pair .row { font-size: 13px; color: var(--ink-2); }
+  .err { color: var(--danger); font-weight: 600; }
   /* the desk's dialogs (追加 / 精算, まとめて変更, a paste's preview): centred in the window, never the phone's bottom sheet */
   :global(dialog:has(> .inner > :is([data-desk-form], [data-desk-preview], [data-desk-grid-preview]))) {
     margin: auto; max-width: 480px; width: calc(100% - 64px); max-height: calc(100dvh - 64px); border-radius: var(--r-sheet);

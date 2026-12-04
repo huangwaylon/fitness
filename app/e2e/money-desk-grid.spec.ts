@@ -293,3 +293,81 @@ test('an IME\'s Return and Esc (Safari: isComposing false, keyCode 229) neither 
   await expect(cell(page, id0, 'desc')).toHaveText('Kaimono');
   await expect.poll(() => rec.sent.map((s) => [s.data.id, s.data.desc])).toEqual([[id0, 'Kaimono']]);
 });
+
+const bar = (page: Page) => page.locator('[data-desk-bar] input');
+const ref = (page: Page) => page.locator('[data-desk-ref]');
+
+test('the formula bar: the name box names the cell or range, the bar shows the cell as a copy writes it, Enter saves from it; Sum over amounts', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  const [id0, id1] = await Promise.all([0, 1].map((r) => idAt(page, r)));
+  await at(page, 0, 'amt').click();
+  await expect(ref(page)).toHaveText('F1');
+  const yen0 = (await at(page, 0, 'amt').textContent())!.replace(/[¥,]/g, '');
+  await expect(bar(page)).toHaveValue(yen0);
+  await at(page, 0, 'payer').click();
+  await expect(bar(page)).toHaveValue((await at(page, 0, 'payer').textContent())!);
+  // a read-only cell: the bar shows it, read only
+  await at(page, 0, 'bal').click();
+  await expect(bar(page)).toHaveAttribute('readonly', '');
+  // a range: E1:F2, and the amounts' Sum beside R×C
+  await at(page, 0, 'amt').click();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(ref(page)).toHaveText('E1:F2');
+  await expect(page.locator('[data-desk-range]')).toHaveText('2×2');
+  const yen1 = Number((await at(page, 1, 'amt').textContent())!.replace(/[¥,]/g, ''));
+  await expect(page.locator('[data-desk-sum]')).toHaveAttribute('data-desk-sum', String(Number(yen0) + yen1));
+  await at(page, 0, 'desc').click();
+  await expect(page.locator('[data-desk-sum]')).toHaveCount(0);
+
+  // edited from the bar: the cell shows the draft as text (one editor, the bar's), Enter saves and moves down
+  await at(page, 1, 'desc').click();
+  await bar(page).click();
+  await bar(page).fill('Bar memo');
+  await expect(editor(page)).toHaveCount(1);
+  await expect(at(page, 1, 'desc')).toHaveText('Bar memo');
+  await bar(page).press('Enter');
+  await expect(editor(page)).toHaveCount(0);
+  await expect(ref(page)).toHaveText('B3');
+  await expect(cell(page, id1, 'desc')).toHaveText('Bar memo');
+  await expect.poll(() => rec.sent.map((s) => [s.data.id, s.data.desc])).toEqual([[id1, 'Bar memo']]);
+
+  // kana through an IME: its Return (keyCode 229) picks the candidate, a plain Return saves
+  await at(page, 0, 'desc').click();
+  await bar(page).click();
+  await bar(page).fill('');
+  await page.keyboard.insertText('かいもの');
+  await bar(page).evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true, cancelable: true })));
+  await expect(bar(page)).toHaveValue('かいもの');
+  await expect(editor(page)).toHaveCount(1);
+  await bar(page).press('Enter');
+  await expect(cell(page, id0, 'desc')).toHaveText('かいもの');
+
+  // a toolbar button pressed while the bar has a draft: dropped, never sent under it (WebKit focuses no clicked button)
+  const sent = rec.sent.length;
+  await at(page, 0, 'desc').click();
+  await bar(page).click();
+  await bar(page).fill('Not this');
+  await page.locator('[data-desk-settle]').click();
+  await expect(page.locator('[data-desk-form="s"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(cell(page, id0, 'desc')).toHaveText('かいもの');
+  expect(rec.sent.length).toBe(sent);
+});
+
+test('the fill handle: dragged down from the cursor, the range grows and the fill down (⌘D) is previewed', async ({ page, context }) => {
+  await openDesk(page, context);
+  await at(page, 0, 'cat').click();
+  const handle = table(page).locator('[data-desk-fill]');
+  await expect(handle).toHaveCount(1);
+  const box = (await handle.boundingBox())!;
+  const to = (await at(page, 3, 'cat').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
+  await expect(page.locator('[data-desk-range]')).toHaveText('4×1');
+  await expect(ref(page)).toHaveText('C1:C4');
+  await page.mouse.up();
+  await expect(preview(page)).toHaveAttribute('data-kind', 'fill');
+  await shot(page, 'desk-grid-fill');
+});

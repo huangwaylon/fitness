@@ -130,35 +130,37 @@
 </section>
 
 <style>
-  .hist { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex: none; font-size: 13px; font-weight: 700; }
+  .hist { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex: none; font-size: 13px; color: var(--ink-2); padding: 6px 16px; border-bottom: 1px solid var(--line); }
   .filters label { display: inline-flex; align-items: center; gap: 6px; }
   .export { margin-left: auto; }
-  .list { flex: 1; min-height: 0; overflow-y: auto; background: var(--f-surface); border: 2px solid var(--line); border-radius: 14px; padding: 4px 0; }
+  .list { flex: 1; min-height: 0; overflow-y: auto; background: var(--f-surface); }
   .soft { color: var(--ink-2); }
-  .note { color: var(--ink-2); font-weight: 500; }
+  .note { color: var(--ink-2); }
   .list > p { margin: 16px; }
   .groups { list-style: none; margin: 0; padding: 0; }
-  .group + .group { border-top: 1px solid var(--line); }
-  /* a line: the table's row height, the whole line the button */
+  .group { border-bottom: 1px solid var(--line); }
+  /* a line: the whole line the button */
   .line {
     all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 16px 72px 132px minmax(0, 1fr) auto; align-items: center; gap: 10px;
-    min-height: 40px; padding: 6px 16px; cursor: pointer; font-size: 14px;
+    min-height: 32px; padding: 4px 16px; cursor: pointer; font-size: 14px;
   }
   @media (hover: hover) {
     .line:hover { background: var(--sunken); }
   }
   .line:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .line[aria-expanded='true'] { background: var(--bg); }
   .caret { color: var(--ink-3); }
+  .who { font-weight: 600; }
   .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .net, .when { font-size: 13px; white-space: nowrap; font-family: var(--font-num), var(--font-ui); }
-  .rows { list-style: none; margin: 0 16px 10px 114px; padding: 0; display: grid; gap: 8px; }
-  .rows > li { display: grid; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
-  .subj { font-weight: 700; }
-  .subj em { font-style: normal; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--accent-wash); color: var(--accent); }
+  .net, .when { font-size: 13px; white-space: nowrap; }
+  .rows { list-style: none; margin: 0; padding: 0 16px 8px 114px; display: grid; background: var(--bg); }
+  .rows > li { display: grid; gap: 2px; padding: 6px 0; font-size: 13px; border-top: 1px solid var(--line); }
+  .subj { font-weight: 600; }
+  .subj em { font-style: normal; font-weight: 600; color: var(--accent); }
   .chg { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-  .k { display: inline-block; min-width: 76px; color: var(--ink-2); font-weight: 700; }
+  .k { display: inline-block; min-width: 76px; color: var(--ink-2); }
   .was { text-decoration: line-through; color: var(--ink-2); }
-  .now { font-weight: 700; }
+  .now { font-weight: 600; }
   .list > p:last-child { margin: 12px 16px; }
 </style>
