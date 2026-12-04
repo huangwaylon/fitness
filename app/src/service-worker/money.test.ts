@@ -1,6 +1,7 @@
 // お金's own app's worker (service-worker/money.ts): which worker a registration is, the build's list read safely, how
 // each request is answered (only a same-origin GET of its own, never the relay), and activate's deletes (its own older
 // caches only); the island's worker never deletes its cache (caches.ts staleCaches).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MONEY_DESK, MONEY_PREFIX, SHELL, staleCaches } from './caches.ts';
 import { heldDone, installMoney, isMoneyWorker, moneyCacheName, moneyFiles, moneyNav, moneyRoute, moneyShell, staleMoneyCaches } from './money.ts';
@@ -34,6 +35,10 @@ describe('money worker', () => {
     expect(r('https://island-fund-relay.example/api', 'POST', 'cors')).toBe('pass');
     expect(r('https://island-fund-relay.example/api', 'GET', 'cors')).toBe('pass');
     expect(r(`${ROOT}money/`, 'POST', 'navigate')).toBe('pass');
+  });
+
+  it("the desk's mark is the one routes/money writes (its name written out there)", () => {
+    expect(readFileSync(new URL('../routes/money/+page.svelte', import.meta.url), 'utf8')).toContain(`const MONEY_DESK = '${MONEY_DESK}';`);
   });
 
   it('activate deletes its own older caches only', () => {

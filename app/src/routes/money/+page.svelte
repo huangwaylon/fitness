@@ -13,7 +13,6 @@
   import { applyLocale } from '#lib/i18n/state.svelte.ts';
   import { swallowed } from '#lib/quiet.ts';
   import { deviceLocale } from '#lib/sync/storage.ts';
-  import { MONEY_DESK } from '../../service-worker/caches.ts';
 
   const wideQuery = matchMedia('(min-width: 900px)');
   let wide = $state(wideQuery.matches);
@@ -23,7 +22,9 @@
     return () => wideQuery.removeEventListener('change', on);
   });
   // the worker's mark while the desk shows (service-worker/money.ts moneyNav): a desk's reload is the network's page,
-  // the deployed build; the phone's launch its cached shell
+  // the deployed build; the phone's launch its cached shell. Its name caches.ts MONEY_DESK's, written out (an import
+  // was a shared chunk more in /money's first load; money.test.ts holds them equal).
+  const MONEY_DESK = 'island-money-desk';
   $effect(() => {
     const on = wide, store = globalThis.caches as CacheStorage | undefined;
     void (on ? store?.open(MONEY_DESK).then((c) => c.put('desk', new Response('1'))) : store?.delete(MONEY_DESK))?.catch(() => swallowed('money.desk'));
