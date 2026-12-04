@@ -360,6 +360,6 @@ test.describe('the desk', () => {
     await context.route(/\/_app\/immutable\/chunks\/en(-money)?\.[\w-]+\.js/, (route) => route.abort());
     await openDesk(page, context);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(cell(page, 'e2e-settle', 'k')).toHaveText('Settlement');
+    await expect(cell(page, 'e2e-settle', 'desc').locator('[data-desk-settle-tag]')).toHaveText('Settlement');
   });
 });
