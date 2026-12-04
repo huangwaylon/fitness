@@ -31,6 +31,12 @@
 
   const months = $derived(monthsEnding(month, 12));
   const grid = $derived(recurGrid(templates, all, months));
+  // the By-month grid scrolled to its right end, the current month, when it opens and when the months move on
+  let gridEl = $state<HTMLElement>();
+  $effect(() => {
+    void months;
+    if (gridEl) gridEl.scrollLeft = gridEl.scrollWidth;
+  });
 
   /** The template in the form (null: a new one). */
   let editing = $state<FinTemplate | null>(null);
@@ -115,7 +121,7 @@
 
   <section class="grid wide" aria-label="By month">
     <h2>By month <small>✓ recorded · • not recorded (click to record)</small></h2>
-    <div class="gt" style:--n={months.length} role="table">
+    <div class="gt" style:--n={months.length} role="table" bind:this={gridEl} data-r-grid>
       <div class="gr gh" role="row"><span role="columnheader"></span>{#each months as m (m)}<span role="columnheader" class:now={m === month}>{short(m)}</span>{/each}</div>
       {#each grid as row (row.t.id)}
         <div class="gr" role="row" data-grid-row={row.t.id}>
@@ -170,6 +176,9 @@
   .gh span { font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--bg); display: flex; align-items: center; justify-content: center; }
   .gh .now { color: var(--ink); background: var(--sunken); box-shadow: inset 0 -2px 0 var(--accent); }
   .name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; padding: 0 8px; }
+  /* the cost's name stays at the left as the months scroll (opened at the current month: the right end) */
+  .gr > span:first-child { position: sticky; left: 0; z-index: 1; background: var(--f-surface); }
+  .gh > span:first-child { background: var(--bg); }
   /* a month: recorded (✓ in the accent on its wash), due (its Record link), outside the cost's months (the ground) */
   .cell { font-size: 13px; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; }
   .cell.rec { background: var(--accent-wash); color: var(--accent); font-weight: 600; }

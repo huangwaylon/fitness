@@ -79,13 +79,16 @@
         <span class="yen"><span aria-hidden="true">¥</span><input class="input" inputmode="numeric" bind:value={d.amt} placeholder="1250" aria-invalid={amtError ? 'true' : undefined}
           aria-describedby={amtError ? 'desk-f-amt-e' : undefined} data-f-amt /></span>
         {#if amtError}<small class="err" id="desk-f-amt-e" role="status" data-f-error="amt">{amtError}</small>{/if}</label>
-      <label><span>{t('fin.form.note')}</span><input class="input" bind:value={d.desc} maxlength={FIN_DESC} data-f-desc /></label>
-    </div>
-    {#if kind === 'x' && config.notes.length}
-      <div class="chips" role="group" aria-label={t('fin.notePresets')}>
-        {#each config.notes as n (n)}<button type="button" class="chip" aria-pressed={d.desc === n} onclick={() => (d.desc = d.desc === n ? '' : n)}>{n}</button>{/each}
+      <!-- the memo and its frequent memos under it, in the one column -->
+      <div class="col">
+        <label><span>{t('fin.form.note')}</span><input class="input" bind:value={d.desc} maxlength={FIN_DESC} data-f-desc /></label>
+        {#if kind === 'x' && config.notes.length}
+          <div class="chips" role="group" aria-label={t('fin.notePresets')} data-f-chips>
+            {#each config.notes as n (n)}<button type="button" class="chip" aria-pressed={d.desc === n} onclick={() => (d.desc = d.desc === n ? '' : n)}>{n}</button>{/each}
+          </div>
+        {/if}
       </div>
-    {/if}
+    </div>
     <div class="two">
       <label><span>{t('fin.form.date')}</span><input class="input" type="date" bind:value={d.d} aria-invalid={dateError ? 'true' : undefined}
         aria-describedby={dateError ? 'desk-f-date-e' : undefined} data-f-date />
@@ -132,6 +135,7 @@
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
   .soft { color: var(--ink-2); margin: 0; font-size: 13px; }
   .err { color: var(--danger); font-size: 13px; font-weight: 600; }
+  .col { display: grid; gap: 6px; align-content: start; min-width: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { font: inherit; font-size: 13px; min-height: 28px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--edge); background: var(--f-surface); cursor: pointer; color: var(--ink); }
   .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
@@ -141,8 +145,8 @@
   .yen .input { flex: 1; min-width: 0; }
   .fromto { display: flex; align-items: end; gap: 10px; }
   .fromto label { flex: 1; }
-  .arrow { line-height: 32px; color: var(--ink-2); }
+  .arrow { line-height: var(--input-h); color: var(--ink-2); }
   .to { flex: 1; display: grid; gap: 4px; }
   .to > span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
-  .to strong { line-height: 32px; font-weight: 600; }
+  .to strong { min-height: var(--input-h); display: flex; align-items: center; font-weight: 600; }
 </style>

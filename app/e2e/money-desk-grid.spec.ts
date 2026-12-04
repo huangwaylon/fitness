@@ -418,3 +418,43 @@ test('a refused value in the bar stays till Esc (a click elsewhere moves nothing
   await expect(table(page).locator('.cur')).toHaveCount(1);
   await expect(ref(page)).toHaveText('B4');
 });
+
+test('an exact split edited unchanged writes nothing; the export pasted is refused; ⌥Enter opens History; ⌘⇧S sorts by the column', async ({ page, context }) => {
+  const rec = await openDesk(page, context, {
+    rows: SEEDED + 1,
+    more: (r) => void r.event('A', 'fin_e', { id: 'e2e-third', k: 'x', d: '2026-11-30', amt: 3000, payer: 'A', ps: 3333, desc: '三等分', cat: 'Dining' })
+  });
+  const ps = cell(page, 'e2e-third', 'ps');
+  await expect(ps).toHaveText('33.33 : 66.67');
+  await ps.click();
+  await page.keyboard.press('Enter');
+  await expect(editor(page)).toHaveValue('33.33');
+  await page.keyboard.press('Enter');
+  await expect(editor(page)).toHaveCount(0);
+  await expect(ps).toHaveText('33.33 : 66.67');
+
+  // the export's TSV (Export → Copy for a spreadsheet) pasted into the grid: refused, nothing previewed
+  await ps.click();
+  await paste(page, 'Date\tMemo\tCategory\tPaid by\tShare A (%)\tShare B (%)\tAmount\tType\tStatus\tBalance (A side)\tID\n2026-11-30\t三等分\tDining\tウェイ\t33.33\t66.67\t3000\tExpense\t\t0\te2e-third');
+  await expect(live(page)).toHaveText('That’s an export: bring it back through Import');
+  await expect(preview(page)).toHaveCount(0);
+
+  // ⌥Enter: the cursor row's History (the cursor on its memo, as a row's clock button does)
+  await page.keyboard.press('Alt+Enter');
+  await expect(page.locator('[data-desk-drawer-close]')).toBeFocused();
+  await page.locator('[data-desk-drawer-close]').click();
+  await expect(cell(page, 'e2e-third', 'desc')).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(ps).toBeFocused();
+
+  // ⌘⇧S: sorted by the cursor's column, again the other way
+  const head = table(page).locator('[role="columnheader"]:has([data-sort="ps"])');
+  await page.keyboard.press(`${META}+Shift+s`);
+  await expect(head).toHaveAttribute('aria-sort', 'ascending');
+  await page.keyboard.press(`${META}+Shift+s`);
+  await expect(head).toHaveAttribute('aria-sort', 'descending');
+  await page.keyboard.press('?');
+  await expect(page.locator('[data-desk-shortcuts]')).toContainText('⌥Enter');
+  await expect(page.locator('[data-desk-shortcuts]')).toContainText('Fill down · drag the corner to repeat the block down');
+  expect(rec.sent).toEqual([]);
+});

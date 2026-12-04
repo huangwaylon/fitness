@@ -5,14 +5,14 @@
   import { flushSync, onMount, tick, untrack } from 'svelte';
   import { isFinYen, type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
+  import { defaultSplitFor } from '#lib/finance/split.ts';
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import { entryTitle, fieldLabel, splitText } from './labels.ts';
   import Icon from '../../ui/Icon.svelte';
   import type { PersonId } from '#lib/types.ts';
   import type { DeskSort, SortKey, Totals } from './filters.ts';
   import { opBatch, same, stalePlan, type Batch } from './batches.ts';
-  import { CLEARABLE, cellText, gridCols, cellWrite, inRange, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
+  import { CLEARABLE, cellText, gridCols, cellWrite, inRange, isExport, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { clearWrites, columnWrites, extendWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
   import { newEntryId, newId } from '../source.ts';
@@ -166,9 +166,9 @@
       case 'desc': return e.desc;
       case 'cat': return e.cat;
       case 'payer': return e.payer;
-      case 'ps': return String(percentOf(e.ps));
+      // (exact: 33.33 kept, so an edit left unchanged writes nothing back)
+      case 'ps': return String(e.ps / 100);
       case 'amt': return e.amt ? String(e.amt) : '';
-      case 'k': return e.k;
     }
   }
 
@@ -222,7 +222,7 @@
     // (from every entry: a row another device's change moved out of the view still takes the edit)
     const e = r === NEW ? newRow : all.find((x) => x.id === id);
     if (!e) return void (editing = null);
-    const out = cellWrite(e, col, draft, names, config);
+    const out = cellWrite(e, col, draft, names);
     if ('skip' in out) return void (editing = null);
     if ('error' in out) {
       refused = { value: draft, error: out.error };
@@ -282,6 +282,13 @@
     const done = () => (ev.preventDefault(), ev.stopPropagation());
     const to = moveBy(k, meta, cursor, NEW + 1, NC, page);
     if (to) return (done(), setCursor(to, ev.shiftKey));
+    // ⌘⇧S: sorted by the cursor's column (again: the other way)
+    if (meta && ev.shiftKey && !ev.altKey && k.toLowerCase() === 's') {
+      done();
+      onsort(COLS[c]);
+      // (the rows redrawn in their new order: the keys kept on the cursor cell)
+      return void tick().then(() => setCursor(cursor));
+    }
     if (meta && !ev.shiftKey && !ev.altKey) {
       const key = k.toLowerCase();
       if (key === 'c') return (done(), copy());
@@ -293,6 +300,12 @@
     if (k === 'Tab' && !ev.altKey) {
       const nc = c + (ev.shiftKey ? -1 : 1);
       if (nc >= 0 && nc < NC) (done(), setCursor({ r, c: nc }));
+      return;
+    }
+    // ⌥Enter: the cursor row's History
+    if (k === 'Enter' && ev.altKey) {
+      done();
+      if (rows[r]) history(r, rows[r]);
       return;
     }
     if (k === 'Enter' || k === 'F2') {
@@ -375,7 +388,10 @@
     paste(text);
   }
   function paste(text: string): void {
-    const block = withoutTitles(parseBlock(text));
+    const cells = parseBlock(text);
+    // (the export's columns aren't the grid's: its rows would land in the wrong cells)
+    if (isExport(cells)) return say('That’s an export: bring it back through Import');
+    const block = withoutTitles(cells);
     if (!block.length) return;
     if (range.r0 >= NEW) return say('Can’t paste into the new row (type into it instead)');
     const { writes, beyond } = pasteWrites(block, { r: range.r0, c: range.c0 }, rows, COLS);
@@ -386,7 +402,7 @@
   let plan = $state<GridPlan | null>(null);
   let fixes = $state<Write[]>([]);
   function openPlan(kind: GridKind, writes: Write[], beyond = { rows: 0, cols: 0 }): void {
-    const p = planWrites(kind, writes, all, names, config, newId(kind === 'clear' ? 'dkx' : 'dkg'), beyond);
+    const p = planWrites(kind, writes, all, names, newId(kind === 'clear' ? 'dkx' : 'dkg'), beyond);
     fixes = p.issues.map(({ error: _e, ...w }) => w);
     plan = p;
     say(`${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row changes' : 'rows change'}${p.issues.length ? `; ${p.issues.length} ${p.issues.length === 1 ? 'cell can’t' : 'cells can’t'} be read` : ''}`);
@@ -394,12 +410,12 @@
   function fix(w: Write, text: string): void {
     if (!plan) return;
     const writes = plan.writes.map((x) => (x.id === w.id && x.col === w.col ? { ...x, text } : x));
-    plan = planWrites(plan.kind, writes, all, names, config, plan.batch.id, plan.beyond);
+    plan = planWrites(plan.kind, writes, all, names, plan.batch.id, plan.beyond);
   }
   async function sendPlan(p: GridPlan): Promise<void> {
     // (a row changed since, by another device: planned again over it and shown again, never written over it)
     if (stalePlan(p, current)) {
-      plan = planWrites(p.kind, p.writes, all, names, config, newId(p.kind === 'clear' ? 'dkx' : 'dkg'), p.beyond);
+      plan = planWrites(p.kind, p.writes, all, names, newId(p.kind === 'clear' ? 'dkx' : 'dkg'), p.beyond);
       return say('Changed elsewhere, so the preview was updated');
     }
     plan = null;
@@ -420,7 +436,7 @@
     }
     const writes = clearWrites(range, rows, COLS);
     if (!writes.length) return say('Only memos and categories can be cleared');
-    const p = planWrites('clear', writes, all, names, config, newId('dkx'));
+    const p = planWrites('clear', writes, all, names, newId('dkx'));
     if (!sendable(p)) return say('Nothing to clear');
     if (p.batch.ops.length > 1) return openPlan('clear', writes);
     void onsend(p.batch);
@@ -705,10 +721,12 @@
         <dt>Esc</dt><dd>Stop editing, clear the range</dd>
         <dt>Delete</dt><dd>Clear memos and categories (rows stay)</dd>
         <dt>⌘C / ⌘V</dt><dd>Copy / paste the range (works with spreadsheets; previewed first)</dd>
-        <dt>⌘D</dt><dd>Fill down from the top cell (or drag the cell’s corner down)</dd>
+        <dt>⌘D</dt><dd>Fill down · drag the corner to repeat the block down</dd>
         <dt>⌘Enter</dt><dd>Put the typed value in the whole column of the range</dd>
         <dt>⌘Z</dt><dd>Undo (a paste all at once)</dd>
         <dt>Space / ⌘A</dt><dd>Select the row / all shown</dd>
+        <dt>⌥Enter</dt><dd>The row’s History</dd>
+        <dt>⌘⇧S</dt><dd>Sort by the column (again: the other way)</dd>
         <dt>/</dt><dd>Search</dd>
       </dl>
     </div>

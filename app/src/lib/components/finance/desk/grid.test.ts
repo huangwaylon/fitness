@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, type FinEntry } from '#lib/contract/finance.ts';
-import { toTsv } from './exportRows.ts';
-import { cellText, cellWrite, clampPos, GRID_COLS, gridCols, inRange, isMulti, moveBy, parseBlock, rangeOf, rangeText, readDate, toBlock, tsvCell, withoutTitles, writable, type GridCol } from './grid.ts';
+import { exportTable, toTsv } from './exportRows.ts';
+import { cellText, cellWrite, clampPos, GRID_COLS, gridCols, inRange, isMulti, moveBy, parseBlock, rangeOf, rangeText, readDate, toBlock, tsvCell, withoutTitles, isExport, writable, type GridCol } from './grid.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
-const cfg = { split: { A: 8000, B: 5000 } };
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 6000, desc: 'カフェ', cat: 'Dining', ...over });
 /** `text` written into a cell of e('a') (`over` on it). */
-const w = (col: GridCol, text: string, over: Partial<FinEntry> = {}) => cellWrite(e('a', over), col, text, names, cfg);
+const w = (col: GridCol, text: string, over: Partial<FinEntry> = {}) => cellWrite(e('a', over), col, text, names);
 const bad = (error: string) => ({ error });
 const SPLIT = 'Split: the payer’s share, 0 to 100';
 
@@ -37,7 +36,6 @@ describe('ranges and moves', () => {
   });
   it('read-only cells: 状態, 残高 and a settlement’s share', () => {
     expect(gridCols(true).filter((c) => writable(e('a'), c))).toEqual(['d', 'desc', 'cat', 'payer', 'ps', 'amt']);
-    expect(writable(e('a'), 'k')).toBe(true);
     // (状態 a column only while deleted rows are shown; the kind never one)
     expect([GRID_COLS, gridCols(true)]).toEqual([['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'bal'], ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'del', 'bal']]);
     expect(writable(e('s', { k: 's', ps: 0 }), 'ps')).toBe(false);
@@ -45,11 +43,10 @@ describe('ranges and moves', () => {
 });
 
 describe('a cell as text and back', () => {
-  it('copies what reads back: YYYY-MM-DD, the name, the payer’s share as %, a plain integer, 支出 / 精算', () => {
+  it('copies what reads back: YYYY-MM-DD, the name, the payer’s share as %, a plain integer', () => {
     const x = e('a', { payer: 'B', ps: 7000, amt: 12345 });
     expect(gridCols(true).map((c) => cellText(x, c, names, -1200))).toEqual(['2026-11-01', 'カフェ', 'Dining', 'うめ', '70%', '12345', '', '-1200']);
-    expect(cellText(x, 'k', names)).toBe('Expense');
-    for (const c of ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k'] as const) expect(cellWrite(x, c, cellText(x, c, names), names, cfg), c).toEqual(x);
+    for (const c of ['d', 'desc', 'cat', 'payer', 'ps', 'amt'] as const) expect(cellWrite(x, c, cellText(x, c, names), names), c).toEqual(x);
     expect(cellText(e('s', { k: 's', ps: 0, del: 5 }), 'ps', names)).toBe('');
     expect(cellText(e('s', { k: 's', ps: 0, del: 5 }), 'del', names)).toBe('Deleted');
   });
@@ -74,7 +71,6 @@ describe('a cell as text and back', () => {
     expect(readDate('11/3')).toBeNull();
     expect(w('payer', 'b')).toMatchObject({ payer: 'B' });
     expect(w('payer', 'たろう')).toEqual(bad('Paid by: ウェイ or うめ'));
-    expect(w('k', '?')).toEqual(bad('Type: Expense or Settlement'));
     expect(w('cat', '未分類')).toMatchObject({ cat: '' });
     expect(w('cat', 'Uncategorized')).toMatchObject({ cat: '' });
     expect(w('desc', "'＝1+1")).toMatchObject({ desc: '＝1+1' });
@@ -94,19 +90,13 @@ describe('a cell as text and back', () => {
       expect(w(col, v), `${col} ${v}`).toHaveProperty('error');
   });
   it('every accepted write is an entry the record reads', () => {
-    for (const [col, v] of [['d', '2026-12-31'], ['desc', ' 夕飯 '], ['cat', 'Rent'], ['payer', 'B'], ['amt', '1.234,5'], ['ps', '33'], ['k', 's']] as const)
+    for (const [col, v] of [['d', '2026-12-31'], ['desc', ' 夕飯 '], ['cat', 'Rent'], ['payer', 'B'], ['amt', '1.234,5'], ['ps', '33']] as const)
       expect(finEntryOf(w(col, v) as unknown as Record<string, unknown>), `${col} ${v}`).not.toBeNull();
   });
-  it('a share into a settlement changes nothing; a payer switched keeps the share; a kind switch sets the share', () => {
+  it('a share into a settlement changes nothing; a payer switched keeps the share', () => {
     const s = e('s', { k: 's', ps: 0 });
-    expect(cellWrite(s, 'ps', '40', names, cfg)).toBe(s);
+    expect(cellWrite(s, 'ps', '40', names)).toBe(s);
     expect(w('payer', 'うめ', { ps: 7000 })).toMatchObject({ payer: 'B', ps: 7000 });
-    expect(w('k', '精算')).toMatchObject({ k: 's', ps: 0 });
-    expect(w('k', 'Settlement')).toMatchObject({ k: 's', ps: 0 });
-    expect(w('k', 'x', { payer: 'B', k: 's', ps: 0 })).toMatchObject({ k: 'x', ps: 5000 });
-    expect(w('k', '支出', { k: 's', ps: 0 })).toMatchObject({ k: 'x', ps: 8000 });
-    expect(w('k', '支出')).toEqual(e('a'));
-    expect(w('k', 'expense', { k: 's', ps: 0 })).toMatchObject({ k: 'x', ps: 8000 });
   });
 });
 
@@ -147,5 +137,13 @@ describe('a title row', () => {
     expect(withoutTitles([['Date', 'Memo', 'Amount'], ['2026-11-01', 'x', '1']])).toEqual([['2026-11-01', 'x', '1']]);
     expect(withoutTitles([['メモ'], ['x']])).toEqual([['メモ'], ['x']]);
     expect(withoutTitles([])).toEqual([]);
+  });
+  it('the export’s block is told apart (its A-side share: brought back through Import, never pasted)', () => {
+    const exp = parseBlock(toTsv(exportTable([e('a', { payer: 'B' })], names, new Map())));
+    expect(isExport(exp)).toBe(true);
+    expect(isExport([['日付', 'メモ', '分担A(%)'], ['2026-11-01', 'x', '40']])).toBe(true);
+    expect(isExport([['Date', 'Memo', 'Split'], ['2026-11-01', 'x', '60%']])).toBe(false);
+    expect(isExport(parseBlock(toBlock(rangeText({ r0: 0, c0: 0, r1: 0, c1: 5 }, [e('a')], names, new Map()))))).toBe(false);
+    expect(isExport([])).toBe(false);
   });
 });

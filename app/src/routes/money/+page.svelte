@@ -15,18 +15,22 @@
   import { deviceLocale } from '#lib/sync/storage.ts';
 
   const wideQuery = matchMedia('(min-width: 900px)');
+  // (a computer's mouse or trackpad: a wide iPad held sideways still launches the phone's cached shell)
+  const fineQuery = matchMedia('(hover: hover) and (pointer: fine)');
   let wide = $state(wideQuery.matches);
+  let fine = $state(fineQuery.matches);
   onMount(() => {
-    const on = () => (wide = wideQuery.matches);
+    const on = () => ((wide = wideQuery.matches), (fine = fineQuery.matches));
     wideQuery.addEventListener('change', on);
-    return () => wideQuery.removeEventListener('change', on);
+    fineQuery.addEventListener('change', on);
+    return () => (wideQuery.removeEventListener('change', on), fineQuery.removeEventListener('change', on));
   });
-  // the worker's mark while the desk shows (service-worker/money.ts moneyNav): a desk's reload is the network's page,
+  // the worker's mark while the desk shows on a computer (wide, and a fine pointer that hovers: service-worker/money.ts moneyNav): a desk's reload is the network's page,
   // the deployed build; the phone's launch its cached shell. Its name caches.ts MONEY_DESK's, written out (an import
   // was a shared chunk more in /money's first load; money.test.ts holds them equal).
   const MONEY_DESK = 'island-money-desk';
   $effect(() => {
-    const on = wide, store = globalThis.caches as CacheStorage | undefined;
+    const on = wide && fine, store = globalThis.caches as CacheStorage | undefined;
     void (on ? store?.open(MONEY_DESK).then((c) => c.put('desk', new Response('1'))) : store?.delete(MONEY_DESK))?.catch(() => swallowed('money.desk'));
   });
   $effect(() => {

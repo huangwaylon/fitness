@@ -2,7 +2,8 @@
 // config) is a list of ops, each a slot's data before and after, sent as ONE `events` group (all or none: the record's
 // `group`, relay/src/store.ts) under a batch id, so ⌘Z can send the inverse as another. A bulk change is previewed
 // first: its row count and what it moves the balance by. Pure.
-import { finClean, finNet, type FinEntry, type FinType } from '#lib/contract/finance.ts';
+import { finClean, finNet, type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
+import { defaultSplitFor } from '#lib/finance/split.ts';
 import { GROUP_MAX } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
 import { wire } from '../finWire.ts';
@@ -54,8 +55,14 @@ export type BulkChange =
   | { kind: 'payer'; payer: PersonId }
   /** The payer's share (basis points) of each expense (the desk's `payer : other`); settlements keep 0. */
   | { kind: 'share'; bp: number }
+  /** Marked as an expense or a settlement (withKind: the share set to suit). */
+  | { kind: 'type'; k: 'x' | 's'; config: Pick<FinConfig, 'split'> }
   | { kind: 'del' }
   | { kind: 'restore' };
+
+/** An entry's type switched: a settlement's share is 0, an expense's the payer's default. */
+export const withKind = (e: FinEntry, k: 'x' | 's', config: Pick<FinConfig, 'split'>): FinEntry =>
+  k === e.k ? e : { ...e, k, ps: k === 's' ? 0 : defaultSplitFor(config, e.payer) };
 
 /** The entry after a change, or null when it changes nothing (already so, or not for it: a settlement's share). */
 export function changed(e: FinEntry, c: BulkChange, now: number): FinEntry | null {
@@ -68,6 +75,7 @@ export function changed(e: FinEntry, c: BulkChange, now: number): FinEntry | nul
       if (e.k === 's') return null;
       next = { ...e, ps: c.bp };
       break;
+    case 'type': next = withKind(e, c.k, c.config); break;
     case 'del':
       if (e.del !== undefined) return null;
       next = { ...e, del: now };
@@ -95,7 +103,8 @@ export interface BulkPlan {
   tooMany: boolean;
 }
 
-const BULK_LABEL: Record<BulkChange['kind'], string> = { cat: 'Change category', payer: 'Change who paid', share: 'Change split', del: 'Delete', restore: 'Restore' };
+const BULK_LABEL: Record<Exclude<BulkChange['kind'], 'type'>, string> = { cat: 'Change category', payer: 'Change who paid', share: 'Change split', del: 'Delete', restore: 'Restore' };
+const bulkLabel = (c: BulkChange): string => (c.kind === 'type' ? (c.k === 's' ? 'Mark as settlement' : 'Mark as expense') : BULK_LABEL[c.kind]);
 
 /** A bulk change previewed: the batch it would send and what it does to the balance. `all`: every entry (the balance). */
 export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[], c: BulkChange, now: number, id: string): BulkPlan {
@@ -110,7 +119,7 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
   const netBefore = finNet(all);
   const netAfter = finNet(all.map((e) => after.get(e.id) ?? e));
   return {
-    batch: { id, label: `${BULK_LABEL[c.kind]} (${ops.length})`, ops },
+    batch: { id, label: `${bulkLabel(c)} (${ops.length})`, ops },
     change: c,
     unchanged: selected.length - ops.length,
     netBefore,

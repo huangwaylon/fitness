@@ -3,7 +3,7 @@
 // ONE batch (batches.ts: one `events` group, all or none, ⌘Z its inverse) through the same reading a typed cell takes
 // (grid.ts cellWrite). A value the record would refuse is an issue with its reason, and a
 // plan with any issue sends nothing (never part of a paste). Pure.
-import { finClean, finEntryOf, finNet, type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
+import { finClean, finEntryOf, finNet, type FinEntry, type FinType } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
 import { BATCH_MAX, same, type Batch } from './batches.ts';
 import { CLEARABLE, FILLABLE, GRID_COLS, cellText, cellWrite, writable, type GridCol, type Range } from './grid.ts';
@@ -41,15 +41,14 @@ export interface GridPlan {
 }
 
 const LABEL: Record<GridKind, string> = { paste: 'Paste', fill: 'Fill down', multi: 'Fill range', clear: 'Clear' };
-/** The order a row's writes apply in: the kind first (it resets the share), the payer before the share (A's part is
- *  read by who paid), the share last. */
-const ORDER: Record<GridCol, number> = { k: 0, payer: 1, d: 2, desc: 3, cat: 4, amt: 5, ps: 6, del: 7, bal: 8 };
+/** The order a row's writes apply in: the payer before the share, the share last. */
+const ORDER: Record<GridCol, number> = { payer: 1, d: 2, desc: 3, cat: 4, amt: 5, ps: 6, del: 7, bal: 8 };
 
 /**
  * Writes planned over `all` (every entry, the balance's), each entry's own in ORDER: the batch (only the rows that
  * change), the issues (any: nothing to send), the cells skipped and the balance before → after.
  */
-export function planWrites(kind: GridKind, writes: readonly Write[], all: readonly FinEntry[], names: Record<PersonId, string>, config: Pick<FinConfig, 'split'>, id: string,
+export function planWrites(kind: GridKind, writes: readonly Write[], all: readonly FinEntry[], names: Record<PersonId, string>, id: string,
   beyond = { rows: 0, cols: 0 }): GridPlan {
   const byId = new Map(all.map((e) => [e.id, e]));
   const perRow = new Map<string, Write[]>();
@@ -65,7 +64,7 @@ export function planWrites(kind: GridKind, writes: readonly Write[], all: readon
     }
     let next = e;
     for (const w of [...ws].sort((a, b) => ORDER[a.col] - ORDER[b.col])) {
-      const out = writable(next, w.col) ? cellWrite(next, w.col, w.text, names, config) : { skip: true as const };
+      const out = writable(next, w.col) ? cellWrite(next, w.col, w.text, names) : { skip: true as const };
       if ('skip' in out) skipped++;
       else if ('error' in out) issues.push({ ...w, error: out.error });
       else {

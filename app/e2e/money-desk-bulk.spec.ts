@@ -73,6 +73,8 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   await share.fill('101');
   await share.press('Enter');
   await expect(preview(page)).toHaveCount(0);
+  await expect(page.locator('[data-bulk-share-error]')).toHaveText('Split: the payer’s share, 0 to 100');
+  await expect(share).toHaveAttribute('aria-invalid', 'true');
   // a split to the basis point (33.33, the old app's thirds) kept as typed; the dialog centred like 追加, with its ✕;
   // closed, the focus back on the box that opened it
   await share.fill('33.33');
@@ -277,4 +279,42 @@ test('a row picked by its box shows ticked, as highlighted; picked again, both g
   await box(0).click();
   await expect(box(0)).not.toBeChecked();
   await expect(table(page).locator('[data-r="0"]')).toHaveAttribute('aria-selected', 'false');
+});
+
+test('a bulk select with the keys: a typed letter previews nothing, Enter does; Mark as settlement and back', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  await cafes(page);
+  // (a letter picks an option at once: no preview mid-typing)
+  const cat = page.locator('[data-bulk-cat]');
+  await cat.focus();
+  await page.keyboard.press('r');
+  await expect(cat).toHaveValue('Rent');
+  await expect(preview(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(preview(page)).toHaveAttribute('data-count', '5');
+  await page.keyboard.press('Escape');
+  await expect(preview(page)).toHaveCount(0);
+  expect(rec.sent).toEqual([]);
+
+  // the type: e2e-01 marked as a settlement (its share 0, the balance moved as previewed), then an expense again
+  await page.locator('[data-bulk-clear]').click();
+  await page.locator('[data-f="q"]').fill('');
+  await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
+  await row(page, 'e2e-01').locator('[data-desk-check]').click();
+  await page.locator('[data-bulk-type]').selectOption('s');
+  await expect(preview(page)).toContainText('Mark as settlement');
+  await expect(preview(page)).toHaveAttribute('data-count', '1');
+  const delta = Number(await preview(page).getAttribute('data-delta')), before = await balance(page);
+  await yes(page).click();
+  await expect(cell(page, 'e2e-01', 'desc')).toContainText('Settlement');
+  await expect(cell(page, 'e2e-01', 'ps')).toHaveText('—');
+  await expect.poll(() => balance(page)).toBe(before + delta);
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-01' && s.ok).map((s) => [s.data.k, s.data.ps])).toEqual([['s', 0]]);
+  await row(page, 'e2e-01').locator('[data-desk-check]').click();
+  await page.locator('[data-bulk-type]').selectOption('x');
+  await expect(preview(page)).toContainText('Mark as expense');
+  await yes(page).click();
+  // (an expense again: the payer's default split, the config's 50 : 50)
+  await expect(cell(page, 'e2e-01', 'ps')).toHaveText('50 : 50');
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-01' && s.ok).map((s) => [s.data.k, s.data.ps])).toEqual([['s', 0], ['x', 5000]]);
 });

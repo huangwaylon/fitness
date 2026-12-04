@@ -483,8 +483,8 @@
   .grp { display: inline-flex; gap: 4px; }
   .catin { width: 120px; }
   .grid {
-    /* their least fits beside the rules at 1440: Type whole (Settlement), Why's button never clipped */
-    --cols: 32px 72px 40px 100px minmax(110px, 2fr) 92px 108px 92px 72px minmax(110px, 1fr) minmax(140px, 1.6fr);
+    /* their least fits beside the rules at 1440: Type whole (Settlement), Why's text (220px) and button never clipped */
+    --cols: 32px 72px 40px 100px minmax(100px, 2fr) 92px 108px 92px 72px minmax(110px, 1fr) minmax(220px, 2fr);
     flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; background: var(--f-surface);
   }
   .tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; min-height: 28px; min-width: min-content; }

@@ -3,7 +3,6 @@
 // side, as of that entry: the filters never change it) and the filtered set's totals. Pure.
 import { finOwed, isMonthKey, type FinEntry } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
-import { shareFor } from '#lib/finance/split.ts';
 
 export interface DeskFilter {
   /** Months `YYYY-MM`, inclusive; null: open. */
@@ -19,7 +18,7 @@ export interface DeskFilter {
   del: boolean;
 }
 
-export type SortKey = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k' | 'del' | 'bal';
+export type SortKey = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'del' | 'bal';
 export interface DeskSort {
   key: SortKey;
   dir: 1 | -1;
@@ -27,14 +26,16 @@ export interface DeskSort {
 
 export const NO_FILTER: Readonly<DeskFilter> = Object.freeze({ from: null, to: null, payer: null, cat: null, kind: null, q: '', del: false });
 const DEFAULT_SORT: Readonly<DeskSort> = Object.freeze({ key: 'd', dir: -1 });
-const SORT_KEYS: readonly SortKey[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k', 'del', 'bal'];
+const SORT_KEYS: readonly SortKey[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'del', 'bal'];
 
-/** The view from a URL's query (unknown or malformed params ignored). */
+/** The view from a URL's query (unknown or malformed params ignored: an old link's `sort=k`; `sort=del` with the deleted
+ *  rows hidden). */
 export function viewFromParams(p: URLSearchParams): { filter: DeskFilter; sort: DeskSort } {
   const month = (k: string) => (isMonthKey(p.get(k)) ? p.get(k) : null);
   const payer = p.get('payer');
   const kind = p.get('kind');
   const [sk, sd] = (p.get('sort') ?? '').split('.');
+  const del = p.get('del') === '1';
   return {
     filter: {
       from: month('from'),
@@ -43,9 +44,9 @@ export function viewFromParams(p: URLSearchParams): { filter: DeskFilter; sort: 
       cat: p.has('cat') ? (p.get('cat') ?? '') : null,
       kind: kind === 'x' || kind === 's' ? kind : null,
       q: p.get('q') ?? '',
-      del: p.get('del') === '1'
+      del
     },
-    sort: (SORT_KEYS as readonly string[]).includes(sk) ? { key: sk as SortKey, dir: sd === 'asc' ? 1 : -1 } : { ...DEFAULT_SORT }
+    sort: (SORT_KEYS as readonly string[]).includes(sk) && (sk !== 'del' || del) ? { key: sk as SortKey, dir: sd === 'asc' ? 1 : -1 } : { ...DEFAULT_SORT }
   };
 }
 
@@ -118,17 +119,21 @@ export function runningBalances(entries: readonly FinEntry[]): Map<string, numbe
   return out;
 }
 
+/** The sort a view uses: by 状態 only while deleted rows are shown (else the default). */
+export const sortFor = (f: Pick<DeskFilter, 'del'>, s: DeskSort): DeskSort => (s.key === 'del' && !f.del ? { ...DEFAULT_SORT } : s);
+
 /** The rows in view, sorted (ties by date then id, newest first, whatever the key). */
-export function viewRows(entries: readonly FinEntry[], f: DeskFilter, s: DeskSort, bal: ReadonlyMap<string, number>): FinEntry[] {
+export function viewRows(entries: readonly FinEntry[], f: DeskFilter, sort: DeskSort, bal: ReadonlyMap<string, number>): FinEntry[] {
+  const s = sortFor(f, sort);
   const key = (e: FinEntry): string | number => {
     switch (s.key) {
       case 'd': return e.d;
       case 'desc': return e.desc;
       case 'cat': return e.cat;
       case 'payer': return e.payer;
-      case 'ps': return shareFor(e, 'A');
+      // (the payer's share, as the cell shows it)
+      case 'ps': return e.ps;
       case 'amt': return e.amt;
-      case 'k': return e.k;
       case 'del': return e.del ?? 0;
       case 'bal': return bal.get(e.id) ?? Number.NEGATIVE_INFINITY;
     }

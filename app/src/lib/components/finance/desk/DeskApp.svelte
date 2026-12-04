@@ -14,7 +14,7 @@
   import { DeskStore } from './deskStore.svelte.ts';
   import { newEntryId, newId } from '../source.ts';
   import { debounced, monthsEnding } from './deskParts.ts';
-  import { NO_FILTER, runningBalances, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
+  import { NO_FILTER, runningBalances, sortFor, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
   import { opBatch, planBulk, same, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
   import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
   import { balanceLine, entryTitle } from './labels.ts';
@@ -42,6 +42,10 @@
   const first = viewFromParams(new URLSearchParams(location.search));
   let filter = $state<DeskFilter>(first.filter);
   let sort = $state<DeskSort>(first.sort);
+  // (状態's sort goes with its column: Show deleted unticked, back to the default)
+  $effect(() => {
+    if (!filter.del && sort.key === 'del') sort = sortFor(filter, sort);
+  });
   const TABS = [['rec', 'Entries'], ['recur', 'Recurring'], ['imp', 'Import'], ['cfg', 'Settings'], ['log', 'History']] as const;
   type Tab = (typeof TABS)[number][0];
   let tab = $state<Tab>(((t) => TABS.find(([k]) => k === t)?.[0] ?? 'rec')(new URLSearchParams(location.search).get('tab')));
@@ -131,18 +135,35 @@
   let planFrom: HTMLElement | null = null;
   let bulkCat = $state('');
   let bulkPayer = $state<'' | 'A' | 'B'>('');
+  let bulkType = $state<'' | 'x' | 's'>('');
   let bulkShare = $state('');
+  let shareError = $state<string | null>(null);
   /** A bulk change previewed (a select applies on its change, Split % on Enter; the selects back to their prompts). */
   function preview(c: BulkChange): void {
     planFrom = opener();
     plan = planBulk(chosen, entries, c, Date.now(), newId('dkb'));
     bulkCat = '';
     bulkPayer = '';
+    bulkType = '';
+    keyed = false;
   }
-  /** Split % (the payer's share, 33.33 kept as typed) previewed on Enter. */
+  /** Whether the keys, not the pointer, last worked a bulk select (a typed letter or an arrow picks an option at once:
+   *  previewed only on Enter, never mid-typing). */
+  let keyed = false;
+  /** A bulk select's event: picked with the pointer, its change previewed; with the keys, its Enter. */
+  function pick(ev: Event, c: BulkChange | null): void {
+    if (ev instanceof KeyboardEvent) {
+      keyed = true;
+      if (ev.key !== 'Enter' || ev.isComposing || !c) return;
+      ev.preventDefault();
+    } else if (keyed) return;
+    if (c) preview(c);
+  }
+  /** Split % (the payer's share, 33.33 kept as typed) previewed on Enter; a bad value said at the field. */
   function bulkSplit(ev: KeyboardEvent): void {
     if (ev.key !== 'Enter' || ev.isComposing) return;
     const bp = percentBp(bulkShare);
+    shareError = bp === null ? 'Split: the payer’s share, 0 to 100' : null;
     if (bp !== null) preview({ kind: 'share', bp });
   }
   function closePlan(): void {
@@ -362,16 +383,23 @@
           </div>
         </details>
         {#if selected.size}
+          {@const catC = () => (bulkCat ? { kind: 'cat' as const, cat: bulkCat } : null)}
+          {@const payerC = () => (bulkPayer ? { kind: 'payer' as const, payer: bulkPayer } : null)}
+          {@const typeC = () => (bulkType ? { kind: 'type' as const, k: bulkType, config: ledger.config } : null)}
           <div class="bulk" data-desk-bulk={selected.size}>
             <strong>{selected.size} selected</strong>
-            <select bind:value={bulkCat} onchange={() => bulkCat && preview({ kind: 'cat', cat: bulkCat })} aria-label="Change category" data-bulk-cat>
+            <select bind:value={bulkCat} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, catC())} onchange={(e) => pick(e, catC())} aria-label="Change category" data-bulk-cat>
               <option value="">Category…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
             </select>
-            <select bind:value={bulkPayer} onchange={() => bulkPayer && preview({ kind: 'payer', payer: bulkPayer })} aria-label="Change who paid" data-bulk-payer>
+            <select bind:value={bulkPayer} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, payerC())} onchange={(e) => pick(e, payerC())} aria-label="Change who paid" data-bulk-payer>
               <option value="">Paid by…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
             </select>
-            <input class="pct" inputmode="decimal" bind:value={bulkShare} onkeydown={bulkSplit} placeholder="Split %" title="The payer’s share (Enter to preview)"
-              aria-label="Split, the payer’s % (Enter to preview)" data-bulk-share />
+            <input class="pct" inputmode="decimal" bind:value={bulkShare} onkeydown={bulkSplit} oninput={() => (shareError = null)} placeholder="Split %" title="The payer’s share (Enter to preview)"
+              aria-label="Split, the payer’s % (Enter to preview)" aria-invalid={shareError ? 'true' : undefined} aria-describedby={shareError ? 'desk-bulk-share-e' : undefined} data-bulk-share />
+            {#if shareError}<span class="err small" id="desk-bulk-share-e" role="alert" data-bulk-share-error>{shareError}</span>{/if}
+            <select bind:value={bulkType} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, typeC())} onchange={(e) => pick(e, typeC())} aria-label="Change type" data-bulk-type>
+              <option value="">Type…</option><option value="x">Mark as expense</option><option value="s">Mark as settlement</option>
+            </select>
             <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>Delete</button>
             {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>Restore</button>{/if}
             <button type="button" onclick={() => (selected = new Set())} data-bulk-clear>Clear selection</button>
@@ -471,6 +499,8 @@
     --f-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
       "Yu Gothic Medium", "Yu Gothic", Meiryo, sans-serif;
     color: var(--ink); font: 400 14px/1.4 var(--f-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; letter-spacing: 0;
+    /* a dialog's or a panel's field (.input), a select too (WebKit's menulist ignores a min-height) */
+    --input-h: 32px;
     /* a control's edge: the old app's --ink-4, not its --line-input: the desk's controls also sit on the ground, the
        sunken fill and the accent's wash, where --line-input falls under 3:1 (fin.test.ts) */
     --edge: var(--ink-4);
@@ -515,11 +545,11 @@
   /* the kit inside: .input a plain field, .btn a flat button (the dialogs' Save, Cancel, Delete), the dialog square-ish
      with a hairline, its title plain, its ✕ a small square */
   .desk :global(.input) {
-    min-height: 32px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 4px; box-shadow: none; background: var(--f-surface); color: var(--ink);
+    min-height: var(--input-h); padding: 4px 8px; border: 1px solid var(--edge); border-radius: 4px; box-shadow: none; background: var(--f-surface); color: var(--ink);
     font: 400 var(--fs-input)/1.3 var(--f-sans);
   }
   /* (a select keeps its chevron: the kit's .input draws none) */
-  .desk :global(select.input) { appearance: auto; -webkit-appearance: menulist; }
+  .desk :global(select.input) { appearance: auto; -webkit-appearance: menulist; height: var(--input-h); box-sizing: border-box; }
   .desk :global(.input:focus) { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .desk :global(.input[aria-invalid='true']), .desk :global(.input[aria-invalid='true']:focus) { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
   .desk :global(.btn) {
@@ -574,6 +604,8 @@
   .filters .q input { width: 150px; }
   .bulk strong { font-weight: 600; }
   .pct { width: 80px; }
+  .pct[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+  .err.small { font-size: 13px; }
 
   .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface); }
   .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FinEntry } from '#lib/contract/finance.ts';
 import { finNet } from '#lib/contract/finance.ts';
-import { NO_FILTER, matches, runningBalances, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort } from './filters.ts';
+import { NO_FILTER, matches, runningBalances, sortFor, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort } from './filters.ts';
 
 const e = (id: string, d: string, amt: number, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d, amt, payer: 'A', ps: 5000, desc: '', cat: 'Groceries', ...over });
 const F = (o: Partial<DeskFilter> = {}): DeskFilter => ({ ...NO_FILTER, ...o });
@@ -113,12 +113,21 @@ describe('the sort, column by column', () => {
     expect(ids('amt', -1)).toEqual(['t4', 't2', 't1', 't3', 't5']);
     expect(ids('d', 1)).toEqual(['t3', 't2', 't1', 't5', 't4']);
   });
-  it('payer, kind, state and balance', () => {
+  it('payer, state and balance', () => {
     expect(ids('payer', 1)).toEqual(['t5', 't4', 't2', 't3', 't1']);
-    expect(ids('k', 1)).toEqual(['t3', 't5', 't4', 't2', 't1']); // 精算 (s) before 支出 (x)
     expect(ids('del', -1)).toEqual(['t4', 't5', 't2', 't1', 't3']); // the deleted first
     // a deleted row has no balance: last when the largest come first
     expect(ids('bal', -1).at(-1)).toBe('t4');
+  });
+  it('Split by the payer’s share, as the cell shows it (payer : other), never A’s', () => {
+    const two = [e('x', '2026-10-01', 100, { payer: 'A', ps: 3000 }), e('y', '2026-10-02', 100, { payer: 'B', ps: 7000 })];
+    expect(viewRows(two, F(), { key: 'ps', dir: 1 }, new Map()).map((r) => r.id)).toEqual(['x', 'y']);
+    expect(viewRows(two, F(), { key: 'ps', dir: -1 }, new Map()).map((r) => r.id)).toEqual(['y', 'x']);
+  });
+  it('by 状態 only with the deleted rows shown (else by date, newest first)', () => {
+    expect(sortFor({ del: false }, { key: 'del', dir: 1 })).toEqual({ key: 'd', dir: -1 });
+    expect(sortFor({ del: true }, { key: 'del', dir: 1 })).toEqual({ key: 'del', dir: 1 });
+    expect(viewRows(rows, F(), { key: 'del', dir: -1 }, bal).map((x) => x.id)).toEqual(viewRows(rows, F(), { key: 'd', dir: -1 }, bal).map((x) => x.id));
   });
   it('every key, both ways: each row in order by its key, ties newest first', () => {
     const many = Array.from({ length: 40 }, (_, i) =>
@@ -127,7 +136,7 @@ describe('the sort, column by column', () => {
       }));
     const b = runningBalances(many);
     const keyOf: Record<DeskSort['key'], (x: FinEntry) => string | number> = {
-      d: (x) => x.d, desc: (x) => x.desc, cat: (x) => x.cat, payer: (x) => x.payer, ps: (x) => (x.payer === 'A' ? x.ps : 10_000 - x.ps), amt: (x) => x.amt, k: (x) => x.k,
+      d: (x) => x.d, desc: (x) => x.desc, cat: (x) => x.cat, payer: (x) => x.payer, ps: (x) => x.ps, amt: (x) => x.amt,
       del: (x) => x.del ?? 0, bal: (x) => b.get(x.id) ?? -Infinity
     };
     for (const key of Object.keys(keyOf) as DeskSort['key'][])
@@ -172,8 +181,11 @@ describe('every filter', () => {
 
 describe('the URL, every param', () => {
   it('each sort key both ways; an empty cat= is 未分類, none is all; a blank q left out; junk months ignored', () => {
-    for (const key of ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k', 'del', 'bal'] as const)
-      for (const dir of [1, -1] as const) expect(viewFromParams(viewToParams(F(), { key, dir })).sort).toEqual({ key, dir });
+    for (const key of ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'del', 'bal'] as const)
+      for (const dir of [1, -1] as const) expect(viewFromParams(viewToParams(F({ del: true }), { key, dir })).sort).toEqual({ key, dir });
+    // (an old link's Type sort, and 状態's with the deleted rows hidden: the default)
+    expect(viewFromParams(new URLSearchParams('sort=k.asc')).sort).toEqual({ key: 'd', dir: -1 });
+    expect(viewFromParams(new URLSearchParams('sort=del.asc')).sort).toEqual({ key: 'd', dir: -1 });
     expect(viewFromParams(new URLSearchParams('cat=')).filter.cat).toBe('');
     expect(viewFromParams(new URLSearchParams('')).filter.cat).toBeNull();
     expect(viewToParams(F({ cat: '' }), { key: 'd', dir: -1 }).toString()).toBe('cat=');

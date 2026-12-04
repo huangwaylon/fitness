@@ -2,9 +2,8 @@
 
 The couple's shared expenses, A and B only: entries, recurring costs and one config on the record, a phone page (the
 island's sheet and its own home-screen app at `/money/`, in the device's language: Japanese) and a desk page (`/money/`
-on a wide window, in English: its user's language, the owner's call 2026-12-04). Ported from the
-old shared-expense app; the record is the money's only copy (the old app's state carried over once, then left as it
-is, never read or written again). The contract is
+on a wide window, in English). Ported from the old shared-expense app; the record is the money's only copy (the old
+app's state carried over once, then never touched). The contract is
 `app/src/lib/contract/finance.ts` (bounds, checks, split, balance) and `contract/finSlot.ts` (types, slots, ids: the
 part `contract/record.ts` needs, kept out of the first load); the phones' logic `app/src/lib/finance/`; the UI
 `app/src/lib/components/finance/`; the relay's half `relay/src/finance.ts` ([backend](backend.md) for the record).
@@ -155,39 +154,41 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
 - **English** while wide (`routes/money`), the device's language when narrow.
 - **Layout (Sheets'):** one top bar (Money and the balance, the biggest words; on Entries Undo (icon), Add expense,
   Settle up, Export; This computer at the right), on Entries a second line of filters (ticked rows' bulk controls in
-  their place: a select previews on change, Split % on Enter); the formula bar; the grid; the views as sheet tabs.
+  their place: Category, Paid by, Split %, Type (Mark as expense / settlement); a select previews on a click, by
+  keys on Enter); the formula bar; the grid; the views as sheet tabs.
 - **記録** (`EntryTable.svelte`): windowed (`GRID_ROW_H` 28, `--row-h`, the import's too), sortable, running
   balances (A's side: the Balance title says the sign), totals; filters in the URL (`filters.ts`). No Type or History
   column (a settlement tagged in Memo; Status only with Show deleted: `gridCols`); fits 1024. A frozen head (letters
-  over titles; edges resize), a gutter (tick, row number, ⏲ History on hover / the cursor's row). Tab enters the grid
-  once; the cursor cell focused on mount; ticked rows hide it.
+  over titles; edges resize), a gutter (tick, row number, ⏲ History on hover / the cursor's row). The cursor cell
+  focused on mount; ticked rows hide it.
 - **Formula bar:** the name box (`F12`, `B3:F12`) and the cell's `cellText`, edited through the same `cellWrite` /
-  commit (one editor; a refused value keeps it); a toolbar, tab or top-row press drops the draft (WebKit: `pressed`).
-  **Fill handle:** dragged down (rows in sight), the block repeated below, previewed. `Sum ¥n` skips deleted rows.
+  commit (a refused value keeps it); a toolbar, tab or top-row press drops the draft (WebKit: `pressed`).
+  **Fill handle:** dragged down, the block repeated below, previewed. `Sum ¥n` skips deleted rows.
 - **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a value reads as typed (full-width, `2026/1/3`); refused, the
   editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix). Read
   only: 状態, 残高, a settlement's split. Copies: YYYY-MM-DD, plain yen, the payer's exact `33.33%` (shown
-  `payer : other`, `splitText`). A paste adds no rows; the new-row line is sent with an amount, on Enter or leaving.
+  `payer : other`, `splitText`; sorted so). A paste adds no rows (the export's block refused: Import it); the new-row
+  line is sent with an amount, on Enter or leaving.
 - **Batches** (`batches.ts`): slot ops as ONE `events` group, all or none; a bulk change previews count and balance;
-  a delete needs "delete" typed; a row changed since is planned again. ⌘Z (50 deep): the inverse, slots changed since
+  a delete needs "delete" typed; a row changed since is planned again. ⌘Z (50 deep): the inverse, changed slots
   skipped.
 - **履歴:** a row's (the cursor on its memo first), cost's or the config's `finlog` in a drawer, ISO times.
   **Add / Settle up** (`EntryDialog`): Amount ¥ | Memo, Date | Paid by (From → To), Category | Split, Cancel | Save.
   **定期:** every field, a 12-month grid (a due amount records in a click); **設定:** categories, default split,
   frequent memos (forward only), アクセントカラー. Export: CSV, TSV, XLSX.
 - **The key:** [the /money app's](#the-money-app). The badge: Live only while the record is reached.
-- **Look:** the phone's plain old-app look: `--f-sans` 13–14px (fields 14px, the toolbar 13;
-  `inputs.test.ts` exempts the desk), tabular figures, 1px lines, flat 28px controls, 4px corners, selects with their
-  chevron, one filled button; the kit follows via tokens on `.desk`. Colours `fin-palette.css`, tokens only
+- **Look:** the phone's plain look: `--f-sans` 13–14px (`inputs.test.ts` exempts the desk), tabular figures, 1px
+  lines, flat 28px controls (fields `--input-h` 32), 4px corners, one filled button; the kit via tokens on `.desk`. Colours `fin-palette.css`, tokens only
   (`fin.test.ts`): text 4.5:1, edges `--ink-4` 3:1; money's direction never a hue.
 
-Keys: Sheets' (arrows, Shift ranges, type / Enter / F2 to edit, ⌘C ⌘V ⌘D ⌘Enter, Delete); `?` lists them.
+Keys: Sheets' (arrows, Shift ranges, type / Enter / F2 to edit, ⌘C ⌘V ⌘D ⌘Enter, Delete), ⌥Enter the row's History,
+⌘⇧S sort by the column; `?` lists them.
 
 ## The desk's import
 取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV pasted or
 dropped, read in the browser only (never uploaded; nothing kept but the entries sent). UTF-8, else Shift_JIS converted,
-else refused with why. Formats (guessed, changeable): お金's export (round trip: its English headers, and an older
-export's Japanese ones), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
+else refused with why. Formats (guessed, changeable): お金's export (round trip: English or older Japanese
+headers), the bank's TSV (the old script's: 年月日, description, JPY, in, out,
 balance, note), or any table with its columns mapped (remembered per header on this device).
 - **Staging:** each row OK, Review (why), Duplicate (its id in the record, deleted too; the same id twice in the file; a
   live entry of the same date, yen and folded memo: Import takes that one anyway) or Skip (a rule, by hand, money in (always), a
