@@ -34,7 +34,6 @@ test.describe('the desk: 変更履歴', () => {
     await expect(table(page)).toHaveAttribute('data-rows', '5');
     await page.locator('[data-desk-all]').check();
     await page.locator('[data-bulk-cat]').selectOption('Rent');
-    await page.locator('[data-bulk-cat-go]').click();
     await page.locator('[data-desk-bulk-yes]').click();
     await expect.poll(() => rec.sent.filter((s) => s.data.cat === 'Rent' && s.ok).length).toBe(5);
     await expect(page.locator('[data-desk-undo]')).toBeEnabled();
@@ -47,10 +46,10 @@ test.describe('the desk: 変更履歴', () => {
     await page.locator('[data-tab="log"]').click();
     await expect(groups(page).first()).toContainText('家賃 ¥90,000 → ¥95,000');
     await expect(groups(page).nth(1).locator('.who')).toHaveText('うめ');
-    await expect(groups(page).nth(1).locator('.when')).toHaveText(/^2026\/11\/04 12:\d\d$/);
+    await expect(groups(page).nth(1).locator('.when')).toHaveText(/^2026-11-04 12:\d\d$/);
     await expect(groups(page).nth(1)).toContainText(`ドラッグストア ¥3,040 → ¥3,400`);
     // (ウェイ paid, 70 % his: うめ owes ¥1,020 of ¥3,400 where she owed ¥912 of ¥3,040)
-    await expect(groups(page).nth(1).locator('.net')).toHaveText('Balance: うめ owes ウェイ +¥108');
+    await expect(groups(page).nth(1).locator('.net')).toHaveText('Balance: うめ owes ウェイ ¥108');
     const undo = groups(page).nth(2), bulk = groups(page).nth(3);
     await expect(undo).toHaveAttribute('data-log-group', 'undo');
     await expect(undo).toContainText('Undo (5)');
@@ -106,8 +105,8 @@ test.describe('the desk: 変更履歴', () => {
     const lines = readFileSync((await csv.path())!, 'utf8').split('\r\n');
     expect(lines[0]).toBe('﻿When,Who,Batch,Kind,ID,Subject,Change,Balance effect (A side),Group');
     expect(lines.slice(1, -1)).toEqual([
-      expect.stringMatching(/^2026\/11\/04 12:\d\d,Migration,2 entries,Entry,s2,パン,added \/ Amount: ¥800 \/ .*,-400,\S+$/),
-      expect.stringMatching(/^2026\/11\/04 12:\d\d,Migration,2 entries,Entry,s1,'=1\+1,"added \/ Amount: ¥1,200 \/ .*",600,\S+$/)
+      expect.stringMatching(/^2026-11-04 12:\d\d,Migration,2 entries,Entry,s2,パン,added \/ Amount: ¥800 \/ .*,-400,\S+$/),
+      expect.stringMatching(/^2026-11-04 12:\d\d,Migration,2 entries,Entry,s1,'=1\+1,"added \/ Amount: ¥1,200 \/ .*",600,\S+$/)
     ]);
     expect(lines.at(-1)).toBe('');
   });

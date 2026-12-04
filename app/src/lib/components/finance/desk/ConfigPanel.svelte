@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 設定 on the desk (DeskApp.svelte): categories, each person's default share as the payer, メモ presets; forward only
+  // 設定 on the desk (DeskApp.svelte): categories, each person's default split as the payer, メモ presets; forward only
   // (no past entry rewritten), only the changed fields saved, one op (⌘Z undoes it). アクセントカラー: this device's only.
   import { untrack } from 'svelte';
   import { FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
@@ -83,9 +83,9 @@
   </section>
 
   <section>
-    <h2>Default shares <small>the payer’s own share</small></h2>
-    <label><span>When {names.A} pays, {names.A}’s share</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.A} data-cfg-a />%</span></label>
-    <label><span>When {names.B} pays, {names.B}’s share</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.B} data-cfg-b />%</span></label>
+    <h2>Default split <small>the payer’s share</small></h2>
+    <label><span>{names.A} pays</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.A} aria-label="Default split when {names.A} pays, {names.A}’s %" data-cfg-a />%</span></label>
+    <label><span>{names.B} pays</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.B} aria-label="Default split when {names.B} pays, {names.B}’s %" data-cfg-b />%</span></label>
   </section>
 
   <section>
@@ -114,7 +114,7 @@
   </section>
 
   <footer>
-    <p class="soft">Changes apply to new entries only. Past entries keep their categories and shares.</p>
+    <p class="soft">Changes apply to new entries only. Past entries keep their categories and splits.</p>
     <button type="button" onclick={onhistory} data-cfg-history>History</button>
     <button type="button" disabled={!dirty} onclick={reset}>Revert</button>
     <button type="button" class="primary" disabled={!ok || !dirty} onclick={save} data-cfg-save>Save</button>
@@ -131,7 +131,9 @@
   ol:empty, ul:empty { display: none; }
   li { display: flex; align-items: center; gap: 4px; font-size: 14px; min-height: 32px; border-bottom: 1px solid var(--line); padding-left: 4px; }
   li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .cfg li button { min-width: 28px; justify-content: center; padding: 0 6px; }
+  /* a row's ↑ ↓ ✕: borderless, the sunken fill under a mouse */
+  .cfg li button { min-width: 28px; justify-content: center; padding: 0 6px; border-color: transparent; background: none; color: var(--ink-2); }
+  @media (hover: hover) { .cfg li button:hover:enabled { background: var(--sunken); color: var(--ink); } }
   .add { display: flex; gap: 6px; }
   .add input { flex: 1; min-width: 0; }
   label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }

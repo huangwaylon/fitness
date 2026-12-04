@@ -10,6 +10,9 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '..');
 const FIELD = /^(input|textarea|select)$/;
+/** お金's desk (/money/ on a wide window, a computer's: never on the phones, docs/finance.md "The desktop") sizes its
+ *  fields as a spreadsheet does, 13–14px. */
+const DESKTOP_ONLY = /^lib\/components\/finance\/desk\//;
 
 function files(p: string): string[] {
   return readdirSync(p, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(p, d.name)) : [join(p, d.name)]));
@@ -61,7 +64,7 @@ interface Hit { file: string; selector: string; value: string }
 function violations(): { checked: number; bad: Hit[] } {
   const bad: Hit[] = [];
   let checked = 0;
-  for (const f of files(SRC).filter((x) => x.endsWith('.svelte'))) {
+  for (const f of files(SRC).filter((x) => x.endsWith('.svelte') && !DESKTOP_ONLY.test(relative(SRC, x)))) {
     const text = readFileSync(f, 'utf8');
     const style = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
     const markup = text.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '');

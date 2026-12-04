@@ -12,8 +12,8 @@ part `contract/record.ts` needs, kept out of the first load); the phones' logic 
 **Words** (one spelling a term). The phone's Japanese: the share is **負担** (あなたの負担 n%; 分担 only names the
 form's split control); the payer **支払った人** (a recurring cost's **支払う人**); **キー**, never 鍵; **ペアリングコード**
 (コード after it on the same screen); a device **この端末**; the balance from the viewer's side (うめからもらう分 /
-うめに払う分). The desk's English (US, sentence case): **Expense**, **Settlement** (the act **Settle up**), **Paid by**,
-**Share** ("ウェイ’s share %"), **Balance**, neutral: "うめ owes ウェイ ¥1,200" / "All settled up" (`desk/labels.ts
+うめに払う分). The desk's English (US, sentence case): **Expense**, **Settlement** (the act **Settle up**), **Memo**, **Paid by**,
+**Split** (`payer : other`), **Balance**, neutral: "うめ owes ウェイ ¥1,200" / "All settled up" (`desk/labels.ts
 balanceLine`) in its header, History and previews, its Balance column signed from A's side; **Entries**, **Recurring**,
 **Import**, **Settings**, **History** (its tabs), **Deleted**, **Undo**, **Not sent (n)** with **Retry**, **Live** /
 **Offline**, **This session only**, **Forget**, **Pairing code**, **Members only**. Names (ウェイ, うめ), categories and memos
@@ -151,42 +151,37 @@ System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
 
 ## The desktop
 お金の管理, titled Money (`components/finance/desk/`, its own chunk; `DeskApp.svelte`, `deskStore.svelte.ts`): members,
-mouse and keyboard, online only (the record took a change, or Not sent with Retry, the same event ids).
+mouse and keyboard, online only (Not sent with Retry: the same event ids).
 - **English** while wide (`routes/money`), the device's language when narrow.
-- **Layout (Sheets'):** a top row (title, balance, This computer); one toolbar (Undo | Add expense, Settle up | Export |
-  filters and search; ticked rows' bulk controls take the filters' place); the formula bar; the grid; the five views as
-  sheet tabs at the bottom-left, the status at the right.
-- **記録** (`EntryTable.svelte`): every entry, windowed (`GRID_ROW_H` 28, CSS `--row-h`; the import's `ROW_H` 36),
-  sortable, running balances (A's side), totals; filters in the URL (`filters.ts`). 1px gridlines, a frozen head
-  (letters over titles; edges resize), a gutter (tick, row number); the cursor and range in the accent.
+- **Layout (Sheets'):** one top bar (Money and the balance, the biggest words; on Entries Undo (icon), Add expense,
+  Settle up, Export; This computer at the right), on Entries a second line of filters (ticked rows' bulk controls in
+  their place: a select previews on change, Split % on Enter); the formula bar; the grid; the views as sheet tabs.
+- **記録** (`EntryTable.svelte`): windowed (`GRID_ROW_H` 28, `--row-h`, the import's too), sortable, running
+  balances (A's side: the Balance title says the sign), totals; filters in the URL (`filters.ts`). No Type or History
+  column (a settlement tagged in Memo; Status only with Show deleted: `gridCols`); fits 1024. A frozen head (letters
+  over titles; edges resize), a gutter (tick, row number, ⏲ History on hover / the cursor's row). Tab enters the grid
+  once; the cursor cell focused on mount; ticked rows hide it.
 - **Formula bar:** the name box (`F12`, `B3:F12`) and the cell's `cellText`, edited through the same `cellWrite` /
-  commit (the cell shows the draft: one editor); a toolbar, tab or top-row press drops the draft (WebKit: DeskApp's
-  `pressed`). **Fill handle:** the range's corner dragged down grows it; released, ⌘D's preview. A range over the
-  amounts: `Sum ¥n` beside `R×C`.
+  commit (one editor; a refused value keeps it); a toolbar, tab or top-row press drops the draft (WebKit: `pressed`).
+  **Fill handle:** dragged down (rows in sight), the block repeated below, previewed. `Sum ¥n` skips deleted rows.
 - **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a value reads as typed (full-width, `2026/1/3`); refused, the
   editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix). Read
-  only: 状態, 残高, a settlement's share. Copies: YYYY-MM-DD, plain yen, A's exact `33.33%`, Expense / Settlement. A
-  paste adds no rows; the new-row line is sent once it has an amount, on Enter or leaving it; Esc drops.
-- **Batches** (`batches.ts`): slot ops (before, after) as ONE `events` group, all or none. A bulk change previews the
-  count and balance before → after; a delete needs "delete" typed; a row changed since is planned again. ⌘Z (50
-  deep) sends the inverse, skipping slots changed since.
-- **履歴:** a row's, cost's or the config's `finlog` in a drawer. **精算** prefilled; **定期:** every field and
-  a 12-month grid (a due amount records in a click); **設定:** categories, default shares, presets (forward
-  only), アクセントカラー. **Export** (rows in view): CSV, TSV copy, XLSX.
+  only: 状態, 残高, a settlement's split. Copies: YYYY-MM-DD, plain yen, the payer's exact `33.33%` (shown
+  `payer : other`, `splitText`). A paste adds no rows; the new-row line is sent with an amount, on Enter or leaving.
+- **Batches** (`batches.ts`): slot ops as ONE `events` group, all or none; a bulk change previews count and balance;
+  a delete needs "delete" typed; a row changed since is planned again. ⌘Z (50 deep): the inverse, slots changed since
+  skipped.
+- **履歴:** a row's (the cursor on its memo first), cost's or the config's `finlog` in a drawer, ISO times.
+  **Add / Settle up** (`EntryDialog`): Amount ¥ | Memo, Date | Paid by (From → To), Category | Split, Cancel | Save.
+  **定期:** every field, a 12-month grid (a due amount records in a click); **設定:** categories, default split,
+  frequent memos (forward only), アクセントカラー. Export: CSV, TSV, XLSX.
 - **The key:** [the /money app's](#the-money-app). The badge: Live only while the record is reached.
-- **Look:** the phone's plain old-app look, never the island's: `--f-sans` 13–14px (fields 16px), tabular figures,
-  1px lines, flat 28px controls, 4px corners, one filled button; the kit inside follows via tokens remapped on
-  `.desk`. Colours `fin-palette.css` in the device's アクセントカラー, tokens only (`fin.test.ts`): text 4.5:1, edges
-  `--ink-4` 3:1; money's direction never a hue.
+- **Look:** the phone's plain old-app look: `--f-sans` 13–14px (fields 14px, the toolbar 13;
+  `inputs.test.ts` exempts the desk), tabular figures, 1px lines, flat 28px controls, 4px corners, selects with their
+  chevron, one filled button; the kit follows via tokens on `.desk`. Colours `fin-palette.css`, tokens only
+  (`fin.test.ts`): text 4.5:1, edges `--ink-4` 3:1; money's direction never a hue.
 
-| keys (`?` lists them; `/` search, ⌘Z undo) | |
-|---|---|
-| arrows, Home / End, PgUp / PgDn, ⌘ arrow | move (Shift, a drag, Shift-click: a range) |
-| a key · Enter / F2 / double click | edit, replacing · keeping the value |
-| Enter · Tab (Shift: back) · Esc | save, go down · right; drop |
-| Delete | empty memos, categories (never a row) |
-| ⌘C · ⌘V | the range as TSV · a TSV / CSV block at the cursor |
-| ⌘D · ⌘Enter | fill down · the typed value into the range's column |
+Keys: Sheets' (arrows, Shift ranges, type / Enter / F2 to edit, ⌘C ⌘V ⌘D ⌘Enter, Delete); `?` lists them.
 
 ## The desk's import
 取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV pasted or
@@ -205,8 +200,9 @@ balance, note), or any table with its columns mapped (remembered per header on t
   (folded: width, case, kana, dashes) and its yen within `min`…`max` → `own` (100 %), `share` (its share or the
   import's default), `settle` or `skip`, a category, a payer. No match: shared 未分類 at the default, flagged. Kept on
   the config (`fin_c.rules`, ≤ 200, pattern ≤ 60, members only, never in the repo); the phone ignores them, 設定 keeps them.
-- **Reconciliation:** the statement's debits = OK + スキップ + 重複 to the yen, nothing 要確認 (credits listed apart);
-  the balance now → after.
+- **Reconciliation:** Importing n · ¥, Skipped n, Needs review n (→ the Review filter); the equation (debits = OK +
+  スキップ + 重複 to the yen) in its title; the balance now → after. Rows 28px, Why one line; the rules under the grid
+  below 1200px.
 - **Commit:** a preview, then the OK rows as batches of ≤ 256 (`dki…`, one group each, labelled `取り込み 2/3（256件）`
   when split), each on ⌘Z; 変更履歴 says 取り込み n件. The guest never sees the desk; the relay refuses its `fin_*`.
 
@@ -214,7 +210,7 @@ balance, note), or any table with its columns mapped (remembered per header on t
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
 (一括変更 n件, 消去 n件 (a range's Delete), 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), 移行 n件 (who `imp`: the admin's import and the carried-over rows, `sync-…`), 取り込み n件); 30 lines a page, a batch never cut.
 - One pager (`history.svelte.ts FeedPager`, `finlogPage`) for the three views; a batch opens (▸ / ▾).
-- **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved (「残高 うめがウェイに +¥200」); filters `who`, `type`, month;
+- **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved (Balance: うめ owes ウェイ ¥200), ISO times; filters `who`, `type`, month;
   CSV (toCsv), waiting out `busy`.
 - **Phone** 設定 → 変更履歴, an entry's 履歴 (`HistorySheet.svelte`): online only, no badges.
 - `budget`: a calm note; a row's own 履歴 still reads. Never the guest's.

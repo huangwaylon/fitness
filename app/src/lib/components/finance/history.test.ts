@@ -95,8 +95,8 @@ describe('batches', () => {
   it('words: who, when in Tokyo, the balance moved', () => {
     expect([whoName('A', names), whoName('B', names)]).toEqual(['ウェイ', 'うめ']);
     expect(whenText('2026-11-28T12:04:00.000Z')).toBe('11/28 21:04');
-    expect(whenText('2026-11-28T15:30:00.000Z', true)).toBe('2026/11/29 00:30');
-    expect([netText(200, names), netText(-1600, names), netText(0, names)]).toEqual(['Balance: うめ owes ウェイ +¥200', 'Balance: ウェイ owes うめ +¥1,600', '']);
+    expect(whenText('2026-11-28T15:30:00.000Z', true)).toBe('2026-11-29 00:30');
+    expect([netText(200, names), netText(-1600, names), netText(0, names)]).toEqual(['Balance: うめ owes ウェイ ¥200', 'Balance: ウェイ owes うめ ¥1,600', '']);
     expect(logError({ error: 'unavailable', detail: 'HTTP 429' })).toBe('budget');
     expect(logError({ error: 'offline' })).toBe('offline');
   });
@@ -165,8 +165,8 @@ describe('the export', () => {
     const t = historyTable(g, names);
     applyLocale('ja');
     expect(t[0]).toEqual(['When', 'Who', 'Batch', 'Kind', 'ID', 'Subject', 'Change', 'Balance effect (A side)', 'Group']);
-    expect(t[1]).toEqual(['2026/11/28 21:04', 'ウェイ', 'Bulk change (2)', 'Entry', 'a', '=SUM(A1)', 'Category: Groceries → X', 0, 'dkb1']);
-    expect(t[3]).toEqual(['2026/11/28 21:04', 'うめ', '', 'Entry', 'c', 'スーパー', 'deleted', -1600, '']);
+    expect(t[1]).toEqual(['2026-11-28 21:04', 'ウェイ', 'Bulk change (2)', 'Entry', 'a', '=SUM(A1)', 'Category: Groceries → X', 0, 'dkb1']);
+    expect(t[3]).toEqual(['2026-11-28 21:04', 'うめ', '', 'Entry', 'c', 'スーパー', 'deleted', -1600, '']);
     expect(toCsv(t)).toContain(",'=SUM(A1),");
   });
 });

@@ -56,7 +56,7 @@ test.describe('the desk: 取り込み', () => {
     const grid = (await page.locator('[data-imp-grid]').boundingBox())!;
     const add = (await page.locator('[data-imp-row="2"] [data-imp-addrule]').boundingBox())!;
     expect(add.x + add.width).toBeLessThanOrEqual(grid.x + grid.width - 2);
-    // 種別 whole in its select (スキップ), the reason on two lines, never clipped, its full text in the title
+    // 種別 whole in its select (スキップ), the reason on one line, its full text in the title
     const fits = await rows(page, 'skip').first().locator('[data-imp-kind]').evaluate((el: HTMLSelectElement) => {
       const cs = getComputedStyle(el), c = document.createElement('canvas').getContext('2d')!;
       c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
@@ -71,7 +71,7 @@ test.describe('the desk: 取り込み', () => {
     // a share typed to the hundredth (33.33 %) set on a row: kept exact
     await page.locator('[data-imp-row="0"] input[type="checkbox"]').check();
     await page.locator('[data-imp-bulk-share]').fill('33.33');
-    await page.getByRole('button', { name: 'Set share' }).click();
+    await page.getByRole('button', { name: 'Set split' }).click();
     await page.getByRole('button', { name: 'Clear selection' }).click();
     await page.locator('[data-imp-rules-save]').click();
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_c' && s.ok).map((s) => s.data.rules)).toEqual([[{ p: 'みどり', m: 'share', cat: 'Groceries' }, { p: 'ATM', m: 'skip' }]]);
@@ -79,12 +79,20 @@ test.describe('the desk: 取り込み', () => {
 
     // the 要確認 row's date fixed: reconciled to the yen (13,000 out = 3,000 + 10,000 skipped)
     await expect(page.locator('[data-imp-recon]')).toHaveAttribute('data-balanced', 'false');
+    // Needs review: the Review filter
+    await page.locator('[data-imp-review]').click();
+    await expect(page.locator('[data-imp-show="bad"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows(page)).toHaveCount(1);
     await rows(page, 'bad').locator('[data-col="d"] button').click();
     await page.locator('[data-imp-edit]').fill('2026-09-30');
     await page.locator('[data-imp-edit]').press('Enter');
     await expect(rows(page, 'bad')).toHaveCount(0);
+    await expect(page.locator('[data-imp-review]')).toHaveCount(0);
+    await page.locator('[data-imp-show="all"]').click();
     await expect(page.locator('[data-imp-recon]')).toHaveAttribute('data-balanced', 'true');
-    await expect(page.locator('[data-imp-recon]')).toContainText('¥13,000');
+    await expect(page.locator('[data-imp-recon] .stats')).toHaveAttribute('title', /¥13,000 = imported ¥3,000 \(3\) \+ skipped ¥10,000 \(1\)/);
+    await expect(page.locator('[data-imp-recon] .stats')).toContainText('Skipped 2'); // (the ATM and the salary's money in)
+    await expect(page.locator('[data-imp-matched]')).toBeVisible();
     await expect(page.locator('[data-imp-ok-yen]')).toHaveAttribute('data-imp-ok-yen', '3000');
     await shot(page, 'desk-import');
 

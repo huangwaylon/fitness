@@ -8,6 +8,7 @@
   import { newTemplateId } from '../source.ts';
   import { newTemplate, templateProblem } from '../view.ts';
   import { draftYen, shareText } from '../entryDraft.ts';
+  import { defaultSplitFor } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
   import { monthsEnding, recurGrid } from './deskParts.ts';
   import { fieldValue, monthWord } from './labels.ts';
@@ -86,26 +87,27 @@
 
   <form class="form" onsubmit={(e) => (e.preventDefault(), save())} data-recur-form={editing?.id ?? 'new'}>
     <h2>{editing ? 'Edit recurring cost' : 'Add a recurring cost'}</h2>
-    <label class="wide"><span>Name</span><input class="input" bind:value={f.desc} maxlength={FIN_DESC} data-r-desc /></label>
+    <label class="wide"><span>Memo</span><input class="input" bind:value={f.desc} maxlength={FIN_DESC} data-r-desc /></label>
     <label><span>Category</span>
       <select class="input" bind:value={f.cat}><option value="">Uncategorized</option>{#each [...new Set([...config.cats, f.cat].filter(Boolean))] as c (c)}<option value={c}>{c}</option>{/each}</select>
     </label>
     <label><span>Paid by</span>
       <select class="input" bind:value={f.payer}><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
     </label>
-    <label><span>Amount (blank if it varies)</span><input class="input" inputmode="numeric" bind:value={f.amt} data-r-amt /></label>
-    <label><span>Share ({names[f.payer]}’s share %, blank for the default)</span><input class="input" inputmode="decimal" bind:value={f.share} data-r-share /></label>
+    <label title="Blank if it varies"><span>Amount (optional)</span><input class="input" inputmode="numeric" bind:value={f.amt} data-r-amt /></label>
+    <label title="{names[f.payer]}’s share %; blank for the default split"><span>Split (optional)</span><input class="input" inputmode="decimal" bind:value={f.share}
+      placeholder="{shareText(defaultSplitFor(config, f.payer))}%" data-r-share /></label>
     <fieldset class="wide months">
       <legend>Months (none chosen: every month)</legend>
       {#each Array.from({ length: 12 }, (_, i) => i + 1) as m (m)}
         <button type="button" class="m" aria-pressed={f.months.includes(m)} onclick={() => toggleMonth(m)}>{monthWord(m)}</button>
       {/each}
     </fieldset>
-    <label><span>Day (past the month’s end: its last day)</span><input class="input" inputmode="numeric" bind:value={f.day} data-r-day /></label>
+    <label title="31 = last day"><span>Day of month</span><input class="input" inputmode="numeric" bind:value={f.day} data-r-day /></label>
     <label><span>Starts</span><input class="input" bind:value={f.from} placeholder="2026-01" data-r-from /></label>
-    <label><span>Ends (blank: keeps going)</span><input class="input" bind:value={f.to} placeholder="YYYY-MM" data-r-to /></label>
+    <label title="Blank: keeps going"><span>Ends (optional)</span><input class="input" bind:value={f.to} placeholder="YYYY-MM" data-r-to /></label>
     <div class="acts wide">
-      {#if editing}{@const t = editing}<button type="button" class="hist" onclick={() => onhistory(t)} data-r-history>History</button>{/if}
+      {#if editing}{@const t = editing}<button type="button" class="left" onclick={() => onhistory(t)} data-r-history>History</button>{/if}
       {#if editing && !editing.to}<button type="button" onclick={() => (f.to = month)}>Stop this cost</button>{/if}
       <button type="submit" class="primary" disabled={!ok} data-r-save>Save</button>
     </div>
@@ -149,7 +151,7 @@
   /* a cost: a plain line (not a button's frame); the one open in the form on the accent's wash */
   .recur .item { all: unset; box-sizing: border-box; width: 100%; display: grid; gap: 2px; padding: 6px 8px; cursor: pointer; font-size: 14px; }
   .recur .item strong { font-weight: 600; }
-  .recur .item[aria-pressed='true'] { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
+  .recur .item[aria-pressed='true'] { background: var(--accent-wash); box-shadow: inset 3px 0 0 var(--accent); color: var(--ink); }
   .recur .item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   @media (hover: hover) { .recur .item:not([aria-pressed='true']):hover { background: var(--sunken); } }
   .item span { font-size: 13px; color: var(--ink-2); }
@@ -159,8 +161,9 @@
   .months { display: flex; flex-wrap: wrap; gap: 4px; border: 0; padding: 0; margin: 0; }
   .months legend { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-bottom: 4px; padding: 0; }
   .recur .m { min-width: 48px; justify-content: center; }
+  .recur .m[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .acts { display: flex; justify-content: flex-end; gap: 8px; }
-  .acts .hist { margin-right: auto; }
+  .acts .left { margin-right: auto; }
   .gt { display: grid; margin-top: 10px; overflow-x: auto; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
   .gr { display: grid; grid-template-columns: 180px repeat(var(--n), minmax(76px, 1fr)); }
   .gr > span { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 28px; box-sizing: border-box; }

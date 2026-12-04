@@ -7,7 +7,7 @@
   import { cleanLine } from '#lib/contract/text.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
-  import { defaultSplitFor, shareFor } from '#lib/finance/split.ts';
+  import { defaultSplitFor } from '#lib/finance/split.ts';
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
@@ -16,8 +16,8 @@
   import { detectFormat, FORMAT_NAME, guessMapping, MAP_FIELDS, MAP_NAME, mapKey, srcRows, type ImportFormat, type Mapping } from './importFormats.ts';
   import { RULE_MODE, ruleWith, rulesOk as rulesValid } from './importRules.ts';
   import { importBatches, reconcile, stage, STATUS_NAME, type Edit, type Kind, type Staged, type Status } from './importStage.ts';
-  import { abText, balanceLine, psFromA } from './labels.ts';
-  import { ROW_H, rowWindow } from './window.ts';
+  import { balanceLine, splitText } from './labels.ts';
+  import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { newId } from '../source.ts';
   import { shareText } from '../entryDraft.ts';
 
@@ -150,7 +150,7 @@
   // the list drawn a window at a time, as the table (window.ts)
   let top = $state(0);
   let height = $state(600);
-  const { first, last } = $derived(rowWindow(top, height, visible.length));
+  const { first, last } = $derived(rowWindow(top, height, visible.length, ROW_H));
   const shown = $derived(visible.slice(first, last));
   const count = (s: Status): number => (s === 'skip' ? rows.filter((r) => r.status === 'skip').length : recon[s].n);
   const cats = $derived([...new Set([...ledger.config.cats, ...rules.map((r) => r.cat ?? '').filter(Boolean)])]);
@@ -175,21 +175,17 @@
   let bulkPayer = $state<'' | PersonId>('');
   let bulkShare = $state('');
   let bulkCat = $state('');
-  /** A's share (basis points) typed as a row's payer's share. */
-  const psOfA = (r: Staged, aBp: number): number => psFromA(r.e.payer ?? payer, aBp);
-  /** 分担を設定: A's share on each selected row, as that row's payer's share. */
+  /** Set split: the payer's share on each selected row. */
   function bulkShareSet(): void {
-    const a = percentBp(bulkShare);
-    if (a === null) return;
-    const byI = new Map(rows.map((r) => [r.i, r]));
-    patch(selected, (i) => (byI.has(i) ? { ps: psOfA(byI.get(i)!, a) } : {}));
+    const ps = percentBp(bulkShare);
+    if (ps !== null) bulk({ ps });
   }
 
   // ---- a cell edited in place ----
   type Col = 'd' | 'desc' | 'amt' | 'ps' | 'cat';
   let editing = $state<{ i: number; col: Col; value: string } | null>(null);
   function startEdit(r: Staged, col: Col): void {
-    const v = col === 'd' ? r.e.d || (src.rows[r.i]?.rawD ?? '') : col === 'amt' ? (r.e.amt === null ? '' : String(r.e.amt)) : col === 'ps' ? shareText(shareFor({ payer: r.e.payer ?? payer, ps: r.e.ps }, 'A')) : r.e[col];
+    const v = col === 'd' ? r.e.d || (src.rows[r.i]?.rawD ?? '') : col === 'amt' ? (r.e.amt === null ? '' : String(r.e.amt)) : col === 'ps' ? shareText(r.e.ps) : r.e[col];
     editing = { i: r.i, col, value: v };
   }
   function commitEdit(): void {
@@ -203,8 +199,8 @@
       const y = readYen(value);
       edit(i, { amt: y && !('error' in y) ? y.yen : null });
     } else if (col === 'ps') {
-      const a = percentBp(value);
-      if (a !== null) edit(i, { ps: psOfA(r, a) });
+      const ps = percentBp(value);
+      if (ps !== null) edit(i, { ps });
     } else edit(i, { [col]: value });
   }
   function editKeys(ev: KeyboardEvent): void {
@@ -217,6 +213,13 @@
     el.focus();
     el.select();
   };
+
+  /** The rows still to review (a row with no amount read counts too). */
+  const review = $derived(recon.bad.n || (recon.debits.unknown ? 1 : 0));
+  const equation = $derived(
+    `Money out, ${nRows(recon.debits.n)}: ${yen(recon.debits.yen)} = imported ${yen(recon.ok.yen)} (${recon.ok.n}) + skipped ${yen(recon.skip.yen)} (${recon.skip.n})` +
+      ` + duplicates ${yen(recon.dup.yen)} (${recon.dup.n})${recon.balanced ? ', to the yen' : ''}${recon.credits.n ? `; money in, ${nRows(recon.credits.n)} ${yen(recon.credits.yen)}, not imported` : ''}`
+  );
 
   // ---- the commit ----
   let asking = $state(false);
@@ -248,7 +251,7 @@
       <p class="soft">Paste a Money export, a bank statement or another table, or drop a file here. It’s read on this computer only; the file itself is never sent.</p>
       <textarea class="input" bind:value={paste} rows="8" placeholder="Paste here" spellcheck="false" data-imp-paste></textarea>
       <div class="row">
-        <button type="button" class="primary" disabled={!paste.trim()} onclick={() => load('Pasted', '', paste)} data-imp-load>Read</button>
+        <button type="button" class="primary" disabled={!paste.trim()} onclick={() => load('Pasted', '', paste)} data-imp-load>Preview</button>
         <label class="file">Choose a file<input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" onchange={(e) => void readFile(e.currentTarget.files?.[0])} data-imp-file /></label>
         <span class="soft">UTF-8 / Shift_JIS · .csv .tsv .txt</span>
       </div>
@@ -264,7 +267,7 @@
       <label>Paid by
         <select bind:value={payer} data-imp-payer><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
       </label>
-      <label>Shared split (the payer’s share %)
+      <label title="The payer’s share %">Split
         <input class="pct" inputmode="decimal" bind:value={shareInput} placeholder="{shareText(defaultSplitFor(ledger.config, payer))}%" data-imp-share />
       </label>
       <button type="button" class="link" onclick={reset} data-imp-reset>Start over</button>
@@ -298,14 +301,16 @@
               <button type="button" disabled={!bulkKind} onclick={() => bulkKind && bulk({ kind: bulkKind })}>Set</button></span>
             <span class="grp"><select bind:value={bulkPayer} aria-label="Paid by"><option value="">Paid by…</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
               <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && bulk({ payer: bulkPayer })}>Set</button></span>
-            <span class="grp"><input class="pct" inputmode="decimal" bind:value={bulkShare} placeholder="{names.A}’s share %" aria-label="Share ({names.A}’s share %)" data-imp-bulk-share />
-              <button type="button" disabled={percentBp(bulkShare) === null} onclick={bulkShareSet}>Set share</button></span>
+            <span class="grp"><input class="pct" inputmode="decimal" bind:value={bulkShare} placeholder="Split %" title="The payer’s share" aria-label="Split (the payer’s %)" data-imp-bulk-share />
+              <button type="button" disabled={percentBp(bulkShare) === null} onclick={bulkShareSet}>Set split</button></span>
             <span class="grp"><input class="catin" list="imp-cats" bind:value={bulkCat} placeholder="Category" aria-label="Category" data-imp-bulk-cat />
               <button type="button" onclick={() => bulk({ cat: bulkCat })}>Set</button></span>
-            <button type="button" class="link" onclick={() => (selected = new Set())}>Clear selection</button>
+            <button type="button" onclick={() => (selected = new Set())}>Clear selection</button>
           </div>
         {/if}
-        <div class="grid" role="table" aria-label="Rows to import" data-imp-grid data-rows={visible.length}>
+        <!-- the head and the rows one scroller (the head sticky): a narrow window scrolls them sideways together -->
+        <div class="grid" role="table" aria-label="Rows to import" style:--row-h="{ROW_H}px" bind:clientHeight={height} onscroll={(e) => (top = e.currentTarget.scrollTop)} data-imp-grid data-imp-body
+          data-rows={visible.length}>
           <div class="tr head" role="row">
             <span class="th" role="columnheader"><input type="checkbox" checked={allShown} aria-label="Select all shown" onchange={(e) => {
               const shown = new Set(visible.map((r) => r.i));
@@ -313,10 +318,10 @@
             }} data-imp-all /></span>
             <span class="th" role="columnheader">Status</span><span class="th num" role="columnheader">Row</span><span class="th" role="columnheader">Date</span>
             <span class="th" role="columnheader">Memo</span><span class="th num" role="columnheader">Amount</span><span class="th" role="columnheader">Type</span>
-            <span class="th" role="columnheader">Paid by</span><span class="th" role="columnheader">Share A:B</span><span class="th" role="columnheader">Category</span>
+            <span class="th" role="columnheader">Paid by</span><span class="th" role="columnheader" title="payer : other">Split</span><span class="th" role="columnheader">Category</span>
             <span class="th" role="columnheader">Why</span>
           </div>
-          <div class="tbody" bind:clientHeight={height} onscroll={(e) => (top = e.currentTarget.scrollTop)} data-imp-body>
+          <div class="tbody">
             <div class="space" style:height="{visible.length * ROW_H}px" style:padding-top="{first * ROW_H}px">
             {#each shown as r (r.i)}
               <div class="tr st-{r.status}" class:sel={selected.has(r.i)} role="row" data-imp-row={r.i} data-status={r.status}>
@@ -344,9 +349,9 @@
                 </span>
                 <span class="td" role="cell" data-col="ps">
                   {#if editing?.i === r.i && editing.col === 'ps'}
-                    <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="{names.A}’s share %" data-imp-edit />
+                    <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="Split (the payer’s %)" data-imp-edit />
                   {:else if r.kind === 'x'}
-                    <button type="button" class="cell" onclick={() => startEdit(r, 'ps')} title="{names.A}’s share %">{abText({ payer: r.e.payer ?? payer, ps: r.e.ps })}</button>
+                    <button type="button" class="cell" onclick={() => startEdit(r, 'ps')} title="payer : other">{splitText(r.e.ps)}</button>
                   {:else}<span class="soft">—</span>{/if}
                 </span>
                 <span class="td" role="cell" data-col="cat">
@@ -413,14 +418,13 @@
     </div>
 
     <footer class="sum" data-imp-recon data-balanced={recon.balanced}>
+      <!-- three plain stats; the whole equation (money out = imported + skipped + duplicates) in the title -->
       <div class="lines">
-        <p>
-          <span class="soft">Money out, {nRows(recon.debits.n)}</span> <strong>{yen(recon.debits.yen)}</strong>
-          = import <strong data-imp-ok-yen={recon.ok.yen}>{yen(recon.ok.yen)}</strong> ({recon.ok.n})
-          + skip {yen(recon.skip.yen)} ({recon.skip.n}) + duplicate {yen(recon.dup.yen)} ({recon.dup.n})
-          {#if recon.bad.n || recon.debits.unknown}<span class="err">· review {recon.bad.n}</span>{/if}
-          <span class="mark" class:okmark={recon.balanced}>{recon.balanced ? '✓ Matches to the yen' : recon.bad.n || recon.debits.unknown ? 'Fix or skip the rows to review' : `Off by ${yen(Math.abs(recon.debits.yen - recon.ok.yen - recon.skip.yen - recon.dup.yen))}`}</span>
-          {#if recon.credits.n}<span class="soft">· money in, {nRows(recon.credits.n)} {yen(recon.credits.yen)} (not imported)</span>{/if}
+        <p class="stats" title={equation}>
+          <span>Importing <strong>{recon.ok.n}</strong> · <strong data-imp-ok-yen={recon.ok.yen}>{yen(recon.ok.yen)}</strong></span>
+          <span class="soft">Skipped {count('skip') + recon.dup.n}</span>
+          {#if review}<button type="button" class="link" onclick={() => (show = 'bad')} data-imp-review>Needs review {review}</button>{/if}
+          {#if recon.balanced}<span class="soft" data-imp-matched>✓ Matches the statement</span>{/if}
         </p>
         <p><span class="soft">Balance</span> {balanceLine(recon.netNow, names)} → <strong data-imp-net-after={recon.netAfter}>{balanceLine(recon.netAfter, names)}</strong></p>
       </div>
@@ -468,24 +472,28 @@
   .pct { width: 72px; }
   .work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
   .work.with-rules { grid-template-columns: minmax(0, 1fr) 400px; }
-  .sheet { min-height: 0; display: flex; flex-direction: column; }
+  /* a narrower window: the rules under the grid */
+  @media (max-width: 1199px) {
+    .work.with-rules { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    .with-rules .rules { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
+  }
+  .sheet { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
   .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 16px; background: var(--accent-wash); border-bottom: 1px solid var(--line); font-size: 13px; }
   .bulk strong { font-weight: 600; }
   .grp { display: inline-flex; gap: 4px; }
   .catin { width: 120px; }
   .grid {
     /* their least fits beside the rules at 1440: Type whole (Settlement), Why's button never clipped */
-    --cols: 36px 72px 40px 100px minmax(110px, 2fr) 92px 108px 92px 72px minmax(90px, 1fr) minmax(166px, 1.6fr);
-    flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface);
+    --cols: 32px 72px 40px 100px minmax(110px, 2fr) 92px 108px 92px 72px minmax(110px, 1fr) minmax(140px, 1.6fr);
+    flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; background: var(--f-surface);
   }
-  .tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; min-height: 36px; }
-  .head { background: var(--bg); flex: none; box-shadow: 0 1px 2px var(--line); position: relative; z-index: 1; }
+  .tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; min-height: 28px; min-width: min-content; }
+  .head { background: var(--bg); box-shadow: 0 1px 2px var(--line); position: sticky; top: 0; z-index: 1; }
   .th, .td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); box-sizing: border-box; }
   .th { padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; display: flex; align-items: center; }
   .num { text-align: right; justify-content: flex-end; }
-  .tbody { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
   .space { box-sizing: border-box; }
-  .tbody .tr { height: 36px; box-sizing: border-box; }
+  .tbody .tr { height: var(--row-h); box-sizing: border-box; }
   .tr.sel { background: var(--accent-wash); }
   .tr.st-skip .td:not(:first-child, :nth-child(2), [data-col='kind']) { color: var(--ink-2); }
   .td { padding: 0 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -493,19 +501,23 @@
   .td.num .cell { text-align: right; }
   .imp .cell:focus-visible { outline: 2px solid var(--accent); }
   /* a cell's own control fills its width (the desk's plain 1px select); the editor square in the accent */
-  .td input:not([type='checkbox']), .td select { width: 100%; height: 28px; min-height: 0; box-sizing: border-box; padding: 0 4px; }
+  .td input:not([type='checkbox']), .td select { width: 100%; height: 26px; min-height: 0; box-sizing: border-box; padding: 0 4px; border-radius: 0; }
   .td input[data-imp-edit] { border: 2px solid var(--accent); border-radius: 0; background: var(--f-surface); font-size: var(--fs-input); }
   .why { color: var(--ink-2); }
-  /* two lines in the row's 36px, the whole reason in its title */
-  .why .txt { flex: 1; min-width: 0; white-space: normal; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+  /* one line, an ellipsis, the whole reason in its title; Add rule under a mouse (or the keyboard) */
+  .why .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (hover: hover) {
+    .why [data-imp-addrule] { opacity: 0; }
+    .tr:hover [data-imp-addrule], .why [data-imp-addrule]:focus-visible { opacity: 1; }
+  }
   .st-bad .why { color: var(--danger); }
-  /* the status in words: Review in the danger's ink, OK in the accent's, the rest quiet */
+  /* the status in words: OK plain, Review in the danger's ink, Skip quiet */
   .badge { font-size: 13px; font-weight: 600; color: var(--ink-2); }
-  .b-ok { color: var(--accent); }
   .b-bad { color: var(--danger); }
-  .imp .mini { min-height: 24px; padding: 0 6px; font-size: 13px; flex: none; }
+  .b-skip { color: var(--ink-3); font-weight: 500; }
+  .imp .mini { height: 22px; min-height: 0; padding: 0 6px; font-size: 13px; flex: none; }
   .empty { margin: 32px auto; text-align: center; color: var(--ink-3); }
-  input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--accent); }
+  input[type='checkbox'] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
   .rules { min-height: 0; overflow-y: auto; background: var(--f-surface); border-left: 1px solid var(--line); padding: 10px 12px; display: block; }
   .rules summary { font-weight: 600; cursor: pointer; margin-bottom: 6px; }
   .rules ol { list-style: none; margin: 8px 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
@@ -519,8 +531,8 @@
   .lines { flex: 1; display: grid; gap: 4px; }
   .lines p { margin: 0; }
   .lines strong { font-weight: 600; }
-  .mark { margin-left: 6px; font-weight: 600; color: var(--danger); }
-  .mark.okmark { color: var(--accent); }
+  .stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+  .lines .stats button.link { font-size: 13px; color: var(--danger); font-weight: 600; }
   .imp .big { min-height: 32px; font-size: 14px; padding: 0 16px; }
   .pv { display: grid; gap: 10px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }
   .pv p { margin: 0; }

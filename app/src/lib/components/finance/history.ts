@@ -127,12 +127,12 @@ export function groupsOf(changes: readonly Change[]): Group[] {
 /** Who made it, in words: the member's name, 移行 for the admin's import (`imp`). */
 export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who === 'imp' ? jaEn('移行', 'Migration') : who);
 
-/** When (Tokyo): `11/28 21:04`; `full`: `2026/11/28 21:04`. */
+/** When (Tokyo): `11/28 21:04` (the phone's); `full` (the desk's, ISO): `2026-11-28 21:04`. */
 export function whenText(at: string, full = false): string {
   const ms = Date.parse(at);
   if (!Number.isFinite(ms)) return at;
   const [y, m, d] = localDateAt(ms).split('-');
-  return `${full ? `${y}/${m}/${d}` : `${Number(m)}/${Number(d)}`} ${clockAt(ms)}`;
+  return `${full ? `${y}-${m}-${d}` : `${Number(m)}/${Number(d)}`} ${clockAt(ms)}`;
 }
 
 /** What a change is about: an entry's memo (else its category, else （メモなし）), a cost's name, 設定 (in English on the desk). */
@@ -173,10 +173,10 @@ export function groupLine(grp: Group, names: Names): string {
   }
 }
 
-/** What a group moved the balance by, in the desk's balance words (labels.ts balanceLine, money's direction never in a
- *  hue): "Balance: うめ owes ウェイ +¥200"; '' for none. */
+/** Desk only (English, as it is): what a group moved the balance by, in the desk's balance words (labels.ts balanceLine,
+ *  money's direction never in a hue): "Balance: うめ owes ウェイ ¥200"; '' for none. */
 export const netText = (net: number, names: Names): string =>
-  net ? `Balance: ${net > 0 ? `${names.B} owes ${names.A}` : `${names.A} owes ${names.B}`} +${formatYen(Math.abs(net))}` : '';
+  net ? `Balance: ${net > 0 ? `${names.B} owes ${names.A}` : `${names.A} owes ${names.B}`} ${formatYen(Math.abs(net))}` : '';
 
 // ---------------------------------------------------------------- the feed
 
@@ -222,8 +222,8 @@ export function monthWindow(month: string): { since: string; until: string } {
 const HEAD = ['When', 'Who', 'Batch', 'Kind', 'ID', 'Subject', 'Change', 'Balance effect (A side)', 'Group'];
 const TYPE_WORD: Record<FinType, string> = { fin_e: 'Entry', fin_t: 'Recurring', fin_c: 'Settings' };
 
-/** The history as a table (the desk's, in English; exportRows.ts toCsv makes it CSV, formula-safe): one row a change,
- *  newest first. */
+/** Desk only (English, as it is): the history as a table (exportRows.ts toCsv makes it CSV, formula-safe), one row a
+ *  change, newest first. */
 export function historyTable(groups: readonly Group[], names: Names): Cell[][] {
   const rows: Cell[][] = [HEAD];
   for (const grp of groups) {

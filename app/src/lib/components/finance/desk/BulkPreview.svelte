@@ -46,7 +46,7 @@
   {#if plan}
     <div class="pv" data-desk-preview data-count={plan.batch.ops.length} data-delta={delta}>
       <p class="big"><strong>{plan.batch.ops.length} {plan.batch.ops.length === 1 ? 'row' : 'rows'}</strong> · {plan.batch.label.replace(/ \(\d+\)$/, '')}</p>
-      {#if plan.unchanged}<p class="soft">{plan.unchanged} left as they are (already the same, or a settlement’s share)</p>{/if}
+      {#if plan.unchanged}<p class="soft">{plan.unchanged} left as they are (already the same, or a settlement’s split)</p>{/if}
       {#if plan.tooMany}<p class="err">At most {BATCH_MAX} rows can change at once. Narrow the filter.</p>{/if}
       <PlanSummary batch={plan.batch} netBefore={plan.netBefore} netAfter={plan.netAfter} {names} />
       {#if plan.destructive && !plan.tooMany}

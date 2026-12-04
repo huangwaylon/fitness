@@ -34,7 +34,7 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await page.locator('[data-r-desc]').fill('保険');
   await page.getByRole('combobox', { name: 'Category' }).selectOption('Other');
   await page.getByRole('combobox', { name: 'Paid by' }).selectOption('B');
-  await expect(page.locator('[data-r-share]')).toHaveAccessibleName(/うめ’s share %/);
+  await expect(page.locator('label:has([data-r-share])')).toHaveAttribute('title', /うめ’s share %/);
   await page.locator('[data-r-share]').fill('７０'); // (a Japanese keyboard's full-width digits, here and below)
   for (const m of ['Apr', 'Oct']) await page.getByRole('button', { name: m, exact: true }).click();
   await page.locator('[data-r-day]').fill('32');
@@ -81,6 +81,9 @@ test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 
   await expect(page.locator('.gh [role="columnheader"]').nth(2)).toHaveText('Jan 2026');
   await expect(page.locator('.gh [role="columnheader"]').nth(1)).toHaveText('Dec');
   await page.locator('[data-recur-item="rent"]').click();
+  // the open cost on the accent's wash in the ink (never the pressed fill's white)
+  await expect(page.locator('[data-recur-item="rent"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.locator('[data-recur-item="rent"]').evaluate((el) => getComputedStyle(el).color === getComputedStyle(el.closest('.desk')!).color)).toBe(true);
   await expect(page.locator('[data-r-share]')).toHaveValue('33.33');
   await page.locator('[data-r-day]').fill('25');
   await page.locator('[data-r-save]').click();
@@ -88,7 +91,7 @@ test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 
 
   await page.locator('[data-tab="cfg"]').click();
   await expect(page.locator('[data-cfg-a]')).toHaveValue('33.33');
-  await expect(page.locator('[data-desk-config]')).toContainText('When ウェイ pays, ウェイ’s share');
+  await expect(page.locator('[data-desk-config]')).toContainText('ウェイ pays');
   await page.locator('[data-cfg-cat]').fill('ペット');
   await page.locator('[data-cfg-cat]').press('Enter');
   await page.locator('[data-cfg-save]').click();

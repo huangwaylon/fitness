@@ -1,9 +1,9 @@
 <script lang="ts">
   // A new entry from the desk (DeskApp.svelte): an expense (＋ 追加) or a settlement (精算: prefilled with who owes whom
-  // and how much, so one click brings the balance to 0). The phone's form in the desk's look: the same draft
-  // (entryDraft.ts: defaults, the share the payer's until one is typed, what a save refuses, the fin_e) and strings, in
-  // its order (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担); よく使うメモ as chips. Saved as one batch (⌘Z undoes
-  // it). 保存 always answers: a refused field says why at the field (from the value refused, cleared as it's edited),
+  // and how much, so one click brings the balance to 0: From → To). The phone's draft in the desk's look (entryDraft.ts:
+  // defaults, the share the payer's until one is typed, what a save refuses, the fin_e) and strings, two to a row: Amount
+  // | Memo, Date | Paid by, Category | Split (the payer's %); よく使うメモ as chips; Cancel, Save. Saved as one batch (⌘Z
+  // undoes it). 保存 always answers: a refused field says why at the field (from the value refused, cleared as it's edited),
   // focused. Centred on the desk's window (DeskApp's desk dialogs).
   import { untrack } from 'svelte';
   import Sheet from '../../ui/Sheet.svelte';
@@ -74,44 +74,53 @@
 
 <Sheet name="money.desk.add" bind:open title={kind === 's' ? t('fin.form.settleTitle') : t('fin.form.addTitle')} onclose={onclose} focusField>
   <form class="f" bind:this={form} onsubmit={(e) => (e.preventDefault(), save())} novalidate data-desk-form={kind}>
-    <label><span>{t('fin.form.amount')}</span><input class="input" inputmode="numeric" bind:value={d.amt} placeholder="0" aria-invalid={amtError ? 'true' : undefined}
-      aria-describedby={amtError ? 'desk-f-amt-e' : undefined} data-f-amt />
-      {#if amtError}<small class="err" id="desk-f-amt-e" role="status" data-f-error="amt">{amtError}</small>{/if}</label>
-    {#if kind === 's'}
-      <p class="soft">{t('fin.form.settlementHint', { payer: names[d.payer], other: names[other] })}</p>
-    {/if}
-    <label><span>{t('fin.form.note')}</span><input class="input" bind:value={d.desc} maxlength={FIN_DESC} data-f-desc /></label>
+    <div class="two">
+      <label><span>{t('fin.form.amount')}</span>
+        <span class="yen"><span aria-hidden="true">¥</span><input class="input" inputmode="numeric" bind:value={d.amt} placeholder="1250" aria-invalid={amtError ? 'true' : undefined}
+          aria-describedby={amtError ? 'desk-f-amt-e' : undefined} data-f-amt /></span>
+        {#if amtError}<small class="err" id="desk-f-amt-e" role="status" data-f-error="amt">{amtError}</small>{/if}</label>
+      <label><span>{t('fin.form.note')}</span><input class="input" bind:value={d.desc} maxlength={FIN_DESC} data-f-desc /></label>
+    </div>
     {#if kind === 'x' && config.notes.length}
       <div class="chips" role="group" aria-label={t('fin.notePresets')}>
         {#each config.notes as n (n)}<button type="button" class="chip" aria-pressed={d.desc === n} onclick={() => (d.desc = d.desc === n ? '' : n)}>{n}</button>{/each}
       </div>
     {/if}
-    {#if kind === 'x'}
-      <label><span>{t('fin.form.category')}</span>
-        <select class="input" bind:value={d.cat} data-f-cat>
-          <option value="">{t('fin.sum.uncategorized')}</option>
-          {#each config.cats as c (c)}<option value={c}>{c}</option>{/each}
-        </select>
-      </label>
-    {/if}
     <div class="two">
-      <label><span>{t('fin.whoPaid')}</span>
-        <select class="input" bind:value={d.payer} data-f-payer>
-          <option value="A">{names.A}</option><option value="B">{names.B}</option>
-        </select>
-      </label>
       <label><span>{t('fin.form.date')}</span><input class="input" type="date" bind:value={d.d} aria-invalid={dateError ? 'true' : undefined}
         aria-describedby={dateError ? 'desk-f-date-e' : undefined} data-f-date />
         {#if dateError}<small class="err" id="desk-f-date-e" role="status" data-f-error="date">{dateError}</small>{/if}</label>
+      {#if kind === 's'}
+        <!-- a settlement: From (who pays back) → To (the other) -->
+        <div class="fromto"><label><span>From</span>
+          <select class="input" bind:value={d.payer} data-f-payer><option value="A">{names.A}</option><option value="B">{names.B}</option></select></label>
+          <span class="arrow" aria-hidden="true">→</span><span class="to"><span>To</span><strong data-f-to>{names[other]}</strong></span></div>
+      {:else}
+        <label><span>{t('fin.whoPaid')}</span>
+          <select class="input" bind:value={d.payer} data-f-payer><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
+        </label>
+      {/if}
     </div>
     {#if kind === 'x'}
-      <label><span>{t('fin.form.split')} ({t('fin.share', { owner: t('fin.namePossessive', { name: names[d.payer] }) })} %)</span>
-        <input class="input" inputmode="decimal" value={shareBox} oninput={(e) => (typedShare = e.currentTarget.value)} aria-invalid={shareError ? 'true' : undefined} data-f-share />
-        {#if shareError}<small class="err" role="status" data-f-error="share">{shareError}</small>
-        {:else if parts}<small class="soft" data-f-parts>{t('fin.form.breakdown', { payer: names[d.payer], payerAmount: formatYen(parts.payerYen), other: names[other], otherAmount: formatYen(parts.otherYen) })}</small>{/if}
-      </label>
+      <div class="two">
+        <label><span>{t('fin.form.category')}</span>
+          <select class="input" bind:value={d.cat} data-f-cat>
+            <option value="">{t('fin.sum.uncategorized')}</option>
+            {#each config.cats as c (c)}<option value={c}>{c}</option>{/each}
+          </select>
+        </label>
+        <label><span>{t('fin.form.split')}</span>
+          <span class="yen"><input class="input" inputmode="decimal" value={shareBox} oninput={(e) => (typedShare = e.currentTarget.value)} aria-invalid={shareError ? 'true' : undefined}
+            title="The payer’s share" aria-label="{t('fin.form.split')} ({t('fin.share', { owner: t('fin.namePossessive', { name: names[d.payer] }) })} %)" data-f-share /><span aria-hidden="true">%</span></span>
+          {#if shareError}<small class="err" role="status" data-f-error="share">{shareError}</small>
+          {:else if parts}<small class="soft" data-f-parts>{t('fin.form.breakdown', { payer: names[d.payer], payerAmount: formatYen(parts.payerYen), other: names[other], otherAmount: formatYen(parts.otherYen) })}</small>{/if}
+        </label>
+      </div>
     {/if}
-    <button type="submit" class="btn small" data-f-save>{kind === 's' ? t('fin.form.settleSave') : t('fin.save')}</button>
+    <div class="acts">
+      <button type="button" class="btn paper small" onclick={() => (open = false)} data-f-cancel>{t('fin.cancel')}</button>
+      <button type="submit" class="btn small" data-f-save>{kind === 's' ? t('fin.form.settleSave') : t('fin.save')}</button>
+    </div>
   </form>
 </Sheet>
 
@@ -126,5 +135,14 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { font: inherit; font-size: 13px; min-height: 28px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--edge); background: var(--f-surface); cursor: pointer; color: var(--ink); }
   .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  .btn { justify-self: end; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  /* ¥ before the amount, % after the split, in the field's row */
+  .yen { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; font-weight: 400; }
+  .yen .input { flex: 1; min-width: 0; }
+  .fromto { display: flex; align-items: end; gap: 10px; }
+  .fromto label { flex: 1; }
+  .arrow { line-height: 32px; color: var(--ink-2); }
+  .to { flex: 1; display: grid; gap: 4px; }
+  .to > span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+  .to strong { line-height: 32px; font-weight: 600; }
 </style>

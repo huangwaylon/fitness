@@ -11,7 +11,6 @@
   import { balanceOf } from '#lib/finance/balance.ts';
   import { percentBp } from '#lib/finance/money.ts';
   import { PEOPLE } from '#lib/config/people.ts';
-  import { liveBadge } from '../../editor/liveBadge.ts';
   import { DeskStore } from './deskStore.svelte.ts';
   import { newEntryId, newId } from '../source.ts';
   import { debounced, monthsEnding } from './deskParts.ts';
@@ -93,9 +92,9 @@
   // (the network up but the last send never reached the record is Offline too, never Live beside Not sent)
   const reach = $derived(online && !store.away);
   const unsentOps = $derived(store.unsent.reduce((n, b) => n + b.ops.length, 0));
-  const badge = $derived(liveBadge(reach && store.status === 'ready' && !store.error, reach, unsentOps));
-  /** The badge's words (liveBadge's are the editor's Japanese): Live, Connecting…, Offline, with "Not sent (n)". */
-  const badgeText = $derived(`${{ on: 'Live', wait: 'Connecting…', off: 'Offline' }[badge.state]}${unsentOps ? ` · Not sent (${unsentOps})` : ''}`);
+  /** The badge: on (the record read and reachable), wait (reachable, not yet), off; its words with "Not sent (n)". */
+  const badge = $derived(!reach ? 'off' : store.status === 'ready' && !store.error ? 'on' : 'wait');
+  const badgeText = $derived(`${{ on: 'Live', wait: 'Connecting…', off: 'Offline' }[badge]}${unsentOps ? ` · Not sent (${unsentOps})` : ''}`);
 
   async function send(b: Batch | null): Promise<void> {
     if (!b) return;
@@ -133,11 +132,18 @@
   let bulkCat = $state('');
   let bulkPayer = $state<'' | 'A' | 'B'>('');
   let bulkShare = $state('');
-  /** A's share typed in the bulk bar (basis points: 33.33 kept as typed), or null. */
-  const bulkBp = $derived(percentBp(bulkShare));
+  /** A bulk change previewed (a select applies on its change, Split % on Enter; the selects back to their prompts). */
   function preview(c: BulkChange): void {
     planFrom = opener();
     plan = planBulk(chosen, entries, c, Date.now(), newId('dkb'));
+    bulkCat = '';
+    bulkPayer = '';
+  }
+  /** Split % (the payer's share, 33.33 kept as typed) previewed on Enter. */
+  function bulkSplit(ev: KeyboardEvent): void {
+    if (ev.key !== 'Enter' || ev.isComposing) return;
+    const bp = percentBp(bulkShare);
+    if (bp !== null) preview({ kind: 'share', bp });
   }
   function closePlan(): void {
     plan = null;
@@ -250,7 +256,8 @@
   // ---- keys ----
   let search = $state<HTMLInputElement>();
   function keys(ev: KeyboardEvent): void {
-    const typing = ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLSelectElement;
+    // (a ticked box isn't typing: ⌘Z and Esc stay the desk's)
+    const typing = (ev.target instanceof HTMLInputElement && ev.target.type !== 'checkbox') || ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLSelectElement;
     if (ev.key === 'Escape' && closeMenus(true)) return ev.preventDefault();
     if (document.querySelector('dialog[open]')) return;
     if (ev.key === '/' && !typing && tab === 'rec') {
@@ -334,32 +341,18 @@
   {:else if store.status === 'error'}
     <div class="msg"><h1>Couldn’t load</h1><p>{store.error === 'offline' ? 'You’re offline.' : 'Try again in a little while.'}</p><button type="button" onclick={() => void store.load()}>Try again</button></div>
   {:else}
+    <!-- the top bar: Money and the balance | on Entries Undo, Add, Settle up, Export | This computer at the right; on
+         Entries a second line of the filters (the bulk controls in their place while rows are ticked: the grid never
+         moves) -->
     <header class="top" data-desk-top>
       <h1>Money</h1>
-      <p class="balance" aria-live="polite" data-desk-balance={balance.net}><span class="soft">Balance</span> <strong>{balanceLine(balance.net, names)}</strong></p>
-      <details class="menu" bind:this={keyMenu}>
-        <summary data-desk-key>This computer</summary>
-        <div class="pop right">
-          <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
-            const box = e.currentTarget;
-            await store.setSessionOnly(box.checked);
-            box.checked = store.sessionOnly;
-          }} data-desk-session />
-            This session only<small>Forget the key when the tab closes</small></label>
-          <button type="button" class="danger" onclick={forget} data-desk-forget>Forget</button>
-        </div>
-      </details>
-    </header>
-
-    {#if tab === 'rec'}
-      <!-- the toolbar, one row: Undo | Add, Settle up | Export | the filters (the bulk controls in their place while rows are
-           ticked, so the grid never moves) -->
+      <p class="balance" aria-live="polite" title="Balance" data-desk-balance={balance.net}>{balanceLine(balance.net, names)}</p>
+      {#if tab === 'rec'}
       <div class="tools" data-desk-tools>
-        <button type="button" onclick={() => void undo()} disabled={!store.undoStack.length} title="Undo (⌘Z)" data-desk-undo><Icon name="undo" size={14} stroke={2} />Undo</button>
         <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="icon" onclick={() => void undo()} disabled={!store.undoStack.length} aria-label="Undo" title="Undo (⌘Z)" data-desk-undo><Icon name="undo" size={14} stroke={2} /></button>
         <button type="button" class="primary" onclick={() => (adding = 'x')} data-desk-add><Icon name="plus" size={14} stroke={2.4} />Add expense</button>
         <button type="button" onclick={() => (adding = 's')} disabled={!settle} data-desk-settle>Settle up</button>
-        <span class="sep" aria-hidden="true"></span>
         <details class="menu" bind:this={exportMenu}>
           <summary data-desk-export><Icon name="download" size={14} stroke={2} />Export</summary>
           <div class="pop" role="menu">
@@ -368,29 +361,20 @@
             <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void copyTsv())} data-export="tsv">Copy for a spreadsheet</button>
           </div>
         </details>
-        <span class="sep" aria-hidden="true"></span>
         {#if selected.size}
           <div class="bulk" data-desk-bulk={selected.size}>
             <strong>{selected.size} selected</strong>
-            <span class="grp">
-              <select bind:value={bulkCat} aria-label="Change category" data-bulk-cat>
-                <option value="">Category…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
-              </select>
-              <button type="button" disabled={!bulkCat} onclick={() => preview({ kind: 'cat', cat: bulkCat })} data-bulk-cat-go>Change</button>
-            </span>
-            <span class="grp">
-              <select bind:value={bulkPayer} aria-label="Change who paid" data-bulk-payer>
-                <option value="">Paid by…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
-              </select>
-              <button type="button" disabled={!bulkPayer} onclick={() => bulkPayer && preview({ kind: 'payer', payer: bulkPayer })} data-bulk-payer-go>Change</button>
-            </span>
-            <span class="grp">
-              <input class="pct" inputmode="decimal" bind:value={bulkShare} placeholder="{names.A}’s share %" aria-label="Share ({names.A}’s share %)" data-bulk-share />
-              <button type="button" disabled={bulkBp === null} onclick={() => bulkBp !== null && preview({ kind: 'share', aBp: bulkBp })} data-bulk-share-go>Change share</button>
-            </span>
+            <select bind:value={bulkCat} onchange={() => bulkCat && preview({ kind: 'cat', cat: bulkCat })} aria-label="Change category" data-bulk-cat>
+              <option value="">Category…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
+            </select>
+            <select bind:value={bulkPayer} onchange={() => bulkPayer && preview({ kind: 'payer', payer: bulkPayer })} aria-label="Change who paid" data-bulk-payer>
+              <option value="">Paid by…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
+            </select>
+            <input class="pct" inputmode="decimal" bind:value={bulkShare} onkeydown={bulkSplit} placeholder="Split %" title="The payer’s share (Enter to preview)"
+              aria-label="Split, the payer’s % (Enter to preview)" data-bulk-share />
             <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>Delete</button>
             {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>Restore</button>{/if}
-            <button type="button" class="link" onclick={() => (selected = new Set())}>Clear selection</button>
+            <button type="button" onclick={() => (selected = new Set())} data-bulk-clear>Clear selection</button>
           </div>
         {:else}
           <div class="filters" role="search" data-desk-filters>
@@ -412,7 +396,20 @@
           </div>
         {/if}
       </div>
-    {/if}
+      {/if}
+      <details class="menu key" bind:this={keyMenu}>
+        <summary data-desk-key>This computer</summary>
+        <div class="pop right">
+          <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
+            const box = e.currentTarget;
+            await store.setSessionOnly(box.checked);
+            box.checked = store.sessionOnly;
+          }} data-desk-session />
+            This session only<small>Forget the key when the tab closes</small></label>
+          <button type="button" class="danger" onclick={forget} data-desk-forget>Forget</button>
+        </div>
+      </details>
+    </header>
 
     <div class="body">
       {#if tab === 'rec'}
@@ -420,7 +417,7 @@
           {#if store.status === 'loading'}
             <p class="soft loading">…</p>
           {:else}
-            <EntryTable {rows} all={entries} {bal} {totals} {names} {cats} config={ledger.config} {me} {today} {sort} {selected} {pending} onsend={send} current={store.current}
+            <EntryTable {rows} all={entries} {bal} {totals} {names} {cats} config={ledger.config} {me} {today} {sort} {selected} {pending} showDel={filter.del} onsend={send} current={store.current}
               pressed={() => pressed}
               onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
               onselect={(s) => (selected = s)} onhistory={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
@@ -456,7 +453,7 @@
         {#if toast}<span class="toast" role="status" data-desk-toast>{toast}</span>{/if}
         {#if ledger.bad}<span class="soft" data-desk-bad>Unreadable rows: {ledger.bad}</span>{/if}
         {#if store.unsent.length}<button type="button" class="link" onclick={() => void store.resend()} data-desk-resend>Retry</button>{/if}
-        <span class="live {badge.state}" data-desk-badge={badge.state}>{badgeText}</span>
+        <span class="live {badge}" data-desk-badge={badge}>{badgeText}</span>
       </span>
     </footer>
 
@@ -478,7 +475,7 @@
        sunken fill and the accent's wash, where --line-input falls under 3:1 (fin.test.ts) */
     --edge: var(--ink-4);
     --font-ui: var(--f-sans); --font-num: var(--f-sans); --font-body: var(--f-sans);
-    --fs-body: 14px; --fs-talk: 16px; --r-btn: 4px; --r-chip: 4px; --r-sheet: 8px; --lip-h: 0px; --lip-s: 0px;
+    --fs-body: 14px; --fs-talk: 16px; --fs-input: 14px; --r-btn: 4px; --r-chip: 4px; --r-sheet: 8px; --lip-h: 0px; --lip-s: 0px;
     --surface: var(--f-surface); --card: var(--f-surface); --text: var(--ink); --text-soft: var(--ink-2); --focus: var(--accent);
     --leaf-text: var(--accent); --coral-text: var(--danger); --ctl: var(--f-surface); --ctl-off: var(--sunken);
     --sh-ctl-s: inset 0 0 0 1px var(--edge); --sh-ctl-s-press: inset 0 0 0 1px var(--edge);
@@ -486,7 +483,7 @@
   }
   .desk :global(:is(h1, h2, h3)) { font-family: var(--f-sans); letter-spacing: 0; }
   .desk :global(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .desk :global(::placeholder) { color: var(--ink-4); opacity: 1; }
+  .desk :global(::placeholder) { color: var(--ink-3); opacity: 1; }
   .soft { color: var(--ink-2); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .row { display: inline-flex; align-items: center; gap: 6px; }
@@ -501,7 +498,7 @@
     :global(:where(.desk button:not(.disc, .sort, .due, .btn, .hist, .line, .cell, .tab, .link, .primary, .danger, [aria-pressed='true']):hover:enabled)), :global(:where(.desk summary:hover)) { background: var(--sunken); }
   }
   /* (out of :where: theme.css's `button { color: inherit }` outranks a zero-specificity colour) */
-  .desk :global(button:not(.disc, .btn, .tab)[aria-pressed='true']) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .desk :global(button:not(.disc, .btn, .tab, .item, .m, .chip)[aria-pressed='true']) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   :global(:where(.desk button:not(.disc, .btn):disabled)) { opacity: 0.45; cursor: default; }
   :global(:where(.desk select:not(.input), .desk input.pct, .desk input.catin, .desk input[type='search'])) {
     font-family: inherit; font-size: var(--fs-input); color: var(--ink); background: var(--f-surface); border: 1px solid var(--edge); border-radius: 4px;
@@ -521,6 +518,8 @@
     min-height: 32px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 4px; box-shadow: none; background: var(--f-surface); color: var(--ink);
     font: 400 var(--fs-input)/1.3 var(--f-sans);
   }
+  /* (a select keeps its chevron: the kit's .input draws none) */
+  .desk :global(select.input) { appearance: auto; -webkit-appearance: menulist; }
   .desk :global(.input:focus) { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .desk :global(.input[aria-invalid='true']), .desk :global(.input[aria-invalid='true']:focus) { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
   .desk :global(.btn) {
@@ -536,17 +535,22 @@
   .desk :global(.btn:is(:disabled, [aria-disabled='true'])) { --fill: var(--sunken); color: var(--ink-2); box-shadow: none; transform: none; }
   .desk :global(.two-cta) { display: flex; justify-content: flex-end; gap: 8px; }
   .desk :global(dialog) { border: 1px solid var(--line); box-shadow: var(--shadow-overlay); font-family: var(--f-sans); }
-  .desk :global(dialog .ttl) { font: 600 16px/1.3 var(--f-sans); }
+  .desk :global(dialog .ttl) { font: 600 16px/1.3 var(--f-sans); text-align: left; }
+  .desk :global(dialog .navbar:not(.led)) { grid-template-columns: 0 minmax(0, 1fr) var(--hit); margin-inline: 0 -6px; }
+  .desk :global(dialog .navbar:not(.led) > .side:first-child) { width: 0; }
   .desk :global(dialog .disc::before) { inset: 8px; border-radius: 4px; }
   @media (hover: hover) {
     .desk :global(dialog .disc:hover::before) { background: var(--sunken); }
   }
 
-  /* the top row: the title, the balance, This computer */
-  .top { flex: none; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 12px; background: var(--f-surface); }
-  h1 { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; }
-  .balance { margin: 0 auto 0 0; font-size: 14px; white-space: nowrap; }
-  .balance strong { font-weight: 600; }
+  /* the top bar: Money and the balance (the biggest words), the toolbar's 28px controls, This computer at the right */
+  .top {
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; padding: 5px 12px; box-sizing: border-box;
+    background: var(--f-surface); border-bottom: 1px solid var(--line); font-size: 13px;
+  }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; white-space: nowrap; }
+  .balance { margin: 0 4px 0 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .key { margin-left: auto; }
   .menu { position: relative; }
   .menu summary { list-style: none; }
   .menu summary::-webkit-details-marker { display: none; }
@@ -560,18 +564,16 @@
   .pop small { grid-column: 2; color: var(--ink-3); font-size: 13px; }
   .pop .danger { border-color: var(--danger); justify-content: center; margin-top: 4px; }
 
-  /* the toolbar: one row of 28px controls (the filters', or the selection's in their place) */
-  .tools {
-    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 36px; padding: 4px 12px; box-sizing: border-box;
-    background: var(--bg); border-top: 1px solid var(--line); font-size: 13px;
-  }
-  .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
-  .filters, .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  /* the toolbar (the filters', or the selection's in their place), its fields 13px */
+  .tools { display: contents; }
+  .tools :is(select, input[type='search'], input.pct) { font-size: 13px; }
+  .tools .icon { width: 28px; padding: 0; justify-content: center; }
+  .sep { width: 1px; height: 20px; background: var(--line); }
+  .filters, .bulk { order: 1; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 30px; }
   .filters label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
-  .filters .q input { width: 160px; }
+  .filters .q input { width: 150px; }
   .bulk strong { font-weight: 600; }
-  .grp { display: inline-flex; gap: 4px; }
-  .pct { width: 120px; }
+  .pct { width: 80px; }
 
   .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface); }
   .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }

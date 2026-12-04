@@ -24,8 +24,8 @@ test('a bulk change: previewed with its count and balance change, sent as one ba
   await cafes(page);
   // (the URL written once the typing pauses: deskParts debounced)
   await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('カフェ');
+  // (a select applies on its change)
   await page.locator('[data-bulk-payer]').selectOption('B');
-  await page.locator('[data-bulk-payer-go]').click();
   await expect(preview(page)).toHaveAttribute('data-count', '3'); // e2e-09 and -33 were B's already (i % 3 = 0)
   await expect(preview(page)).toContainText('2 left as they are');
   const delta = Number(await preview(page).getAttribute('data-delta'));
@@ -56,7 +56,6 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   const rec = await openDesk(page, context);
   await cafes(page);
   await page.locator('[data-bulk-cat]').selectOption('Rent');
-  await page.locator('[data-bulk-cat-go]').click();
   await expect(preview(page)).toHaveAttribute('data-count', '5');
   await expect(preview(page)).toHaveAttribute('data-delta', '0');
   await expect(preview(page)).toContainText('(no change)');
@@ -69,14 +68,16 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   await page.locator('[data-f="to"]').selectOption('2026-10');
   await expect(table(page)).toHaveAttribute('data-rows', '13');
   await page.locator('[data-desk-all]').check();
-  const share = page.locator('[data-bulk-share-go]');
-  await page.locator('[data-bulk-share]').fill('101');
-  await expect(share).toBeDisabled();
-  // a share to the basis point (33.33, the old app's thirds) kept as typed; the dialog centred like 追加, with its ✕;
-  // closed, the focus back on the button that opened it (WebKit focuses no clicked button)
-  await page.locator('[data-bulk-share]').fill('33.33');
-  await share.click();
-  await expect(preview(page)).toContainText('Payer 33.33%');
+  // Split % (the payer's share) previewed on Enter; 101 is no split
+  const share = page.locator('[data-bulk-share]');
+  await share.fill('101');
+  await share.press('Enter');
+  await expect(preview(page)).toHaveCount(0);
+  // a split to the basis point (33.33, the old app's thirds) kept as typed; the dialog centred like 追加, with its ✕;
+  // closed, the focus back on the box that opened it
+  await share.fill('33.33');
+  await share.press('Enter');
+  await expect(preview(page)).toContainText('33.33 : 66.67');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   const box = (await page.locator('dialog[open]').boundingBox())!;
   expect(900 - (box.y + box.height)).toBeGreaterThanOrEqual(32);
@@ -85,8 +86,8 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   await page.keyboard.press('Escape');
   await expect(preview(page)).toHaveCount(0);
   await expect(share).toBeFocused();
-  await page.locator('[data-bulk-share]').fill('１００'); // (full-width, a Japanese keyboard's)
-  await share.click();
+  await share.fill('１００'); // (full-width, a Japanese keyboard's)
+  await share.press('Enter');
   await expect(preview(page)).toHaveAttribute('data-count', '12');
   await expect(preview(page)).toContainText('1 left as they are');
   const delta = Number(await preview(page).getAttribute('data-delta')), before = await balance(page);
@@ -129,7 +130,7 @@ test('a delete asks for 「削除」 typed first; 履歴 lists who changed what;
   await expect(drawer.locator('[data-desk-drawer-close]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
-  await expect(row(page, 'e2e-30').locator('[data-desk-history]')).toBeFocused();
+  await expect(cell(page, 'e2e-30', 'desc')).toBeFocused(); // (History from a row: the cursor on its memo first)
 
   await row(page, 'e2e-30').locator('[data-desk-check]').click();
   await page.locator('[data-bulk-restore]').click();
@@ -157,7 +158,6 @@ test('the cap: 257 rows changed at once are refused (narrow it); 256 go as one g
   await expect(table(page)).toHaveAttribute('data-rows', String(many));
   await page.locator('[data-desk-all]').check();
   await page.locator('[data-bulk-cat]').selectOption('Groceries');
-  await page.locator('[data-bulk-cat-go]').click();
   await expect(preview(page)).toHaveAttribute('data-count', String(many));
   await expect(preview(page)).toContainText('At most 256 rows can change at once');
   await expect(yes(page)).toBeDisabled();
@@ -166,7 +166,7 @@ test('the cap: 257 rows changed at once are refused (narrow it); 256 go as one g
 
   await table(page).locator('[data-r="0"] [data-desk-check]').click();
   await expect(page.locator('[data-desk-bulk]')).toHaveAttribute('data-desk-bulk', String(many - 1));
-  await page.locator('[data-bulk-cat-go]').click();
+  await page.locator('[data-bulk-cat]').selectOption('Groceries');
   await expect(preview(page)).toHaveAttribute('data-count', '256');
   await yes(page).click();
   await expect.poll(() => rec.sent.filter((s) => s.data.cat === 'Groceries' && s.ok).length).toBe(256);
@@ -177,7 +177,6 @@ test('another device’s edit during a preview: planned again and shown again, i
   const rec = await openDesk(page, context);
   await cafes(page);
   await page.locator('[data-bulk-cat]').selectOption('Rent');
-  await page.locator('[data-bulk-cat-go]').click();
   await expect(preview(page)).toHaveAttribute('data-count', '5');
   // うめ's phone changes e2e-17's amount meanwhile; the desk reads it as the window comes back
   expect(rec.event('B', 'fin_e', { ...seeded(17), amt: 4321 }).ok).toBe(true);
@@ -196,7 +195,6 @@ test('⌘Z after another device changed one of the rows: the rest put back, that
   const rec = await openDesk(page, context);
   await cafes(page);
   await page.locator('[data-bulk-cat]').selectOption('Rent');
-  await page.locator('[data-bulk-cat-go]').click();
   await yes(page).click();
   await expect.poll(() => rec.sent.filter((s) => s.ok).length).toBe(5);
   expect(rec.event('B', 'fin_e', { ...seeded(25), cat: 'Rent', desc: 'カフェ（うめ）' }).ok).toBe(true);
