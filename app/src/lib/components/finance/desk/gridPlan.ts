@@ -95,45 +95,57 @@ export function planWrites(kind: GridKind, writes: readonly Write[], all: readon
 /** A plan with nothing wrong and something to send. */
 export const sendable = (p: GridPlan): boolean => !p.issues.length && !p.tooMany && p.batch.ops.length > 0;
 
-/** A pasted block's writes at `at` (its top-left cell) over the rows in view: rows past the last and columns past the
- *  last left out (counted). */
-export function pasteWrites(block: readonly (readonly string[])[], at: { r: number; c: number }, rows: readonly FinEntry[]): { writes: Write[]; beyond: { rows: number; cols: number } } {
+/** A pasted block's writes at `at` (its top-left cell) over the rows in view and the shown columns `cols`: rows past the
+ *  last and columns past the last left out (counted). */
+export function pasteWrites(block: readonly (readonly string[])[], at: { r: number; c: number }, rows: readonly FinEntry[], gc: readonly GridCol[] = GRID_COLS): { writes: Write[]; beyond: { rows: number; cols: number } } {
   const writes: Write[] = [];
   const fit = Math.max(0, Math.min(block.length, rows.length - at.r));
   const width = block[0]?.length ?? 0;
-  const cols = Math.max(0, Math.min(width, GRID_COLS.length - at.c));
+  const cols = Math.max(0, Math.min(width, gc.length - at.c));
   for (let i = 0; i < fit; i++)
-    for (let j = 0; j < cols; j++) writes.push({ id: rows[at.r + i].id, col: GRID_COLS[at.c + j], text: block[i][j] ?? '' });
+    for (let j = 0; j < cols; j++) writes.push({ id: rows[at.r + i].id, col: gc[at.c + j], text: block[i][j] ?? '' });
   return { writes, beyond: { rows: block.length - fit, cols: width - cols } };
 }
 
 /** ⌘D: the range's top row copied down its other rows (a one-row range: the row above copied into it), the fillable
  *  columns only (FILLABLE: never an amount or a kind; a settlement's share none). */
-export function fillWrites(g: Range, rows: readonly FinEntry[], names: Record<PersonId, string>): Write[] {
+export function fillWrites(g: Range, rows: readonly FinEntry[], names: Record<PersonId, string>, cols: readonly GridCol[] = GRID_COLS): Write[] {
   const src = g.r0 === g.r1 ? g.r0 - 1 : g.r0;
-  const from = rows[src];
-  if (!from) return [];
+  if (!rows[src]) return [];
   const writes: Write[] = [];
-  for (let r = Math.max(src + 1, g.r0); r <= Math.min(g.r1, rows.length - 1); r++)
-    for (let c = g.c0; c <= g.c1; c++) {
-      const col = GRID_COLS[c];
-      // (a settlement has no share to copy: its targets keep theirs)
-      if (FILLABLE.includes(col) && writable(from, col)) writes.push({ id: rows[r].id, col, text: cellText(from, col, names) });
-    }
+  for (let r = Math.max(src + 1, g.r0); r <= Math.min(g.r1, rows.length - 1); r++) copyRow(rows[src], rows[r], g, names, cols, writes);
   return writes;
 }
 
-/** ⌘Enter: one text into every selected cell of column `c`. */
-export function columnWrites(g: Range, c: number, text: string, rows: readonly FinEntry[]): Write[] {
+/** The fill handle: the block `g` (its rows, its columns) repeated down the rows below it to row `to`; the block itself
+ *  never written. */
+export function extendWrites(g: Range, to: number, rows: readonly FinEntry[], names: Record<PersonId, string>, cols: readonly GridCol[] = GRID_COLS): Write[] {
+  const h = g.r1 - g.r0 + 1;
   const writes: Write[] = [];
-  for (let r = g.r0; r <= Math.min(g.r1, rows.length - 1); r++) writes.push({ id: rows[r].id, col: GRID_COLS[c], text });
+  for (let r = g.r1 + 1; r <= Math.min(to, rows.length - 1); r++) copyRow(rows[g.r0 + ((r - g.r1 - 1) % h)], rows[r], g, names, cols, writes);
+  return writes;
+}
+
+/** `from`'s fillable cells in the range's columns written into `into` (FILLABLE: never an amount or a kind). */
+function copyRow(from: FinEntry, into: FinEntry, g: Range, names: Record<PersonId, string>, cols: readonly GridCol[], writes: Write[]): void {
+  for (let c = g.c0; c <= g.c1; c++) {
+    const col = cols[c];
+    // (a settlement has no share to copy: its targets keep theirs)
+    if (col && FILLABLE.includes(col) && writable(from, col)) writes.push({ id: into.id, col, text: cellText(from, col, names) });
+  }
+}
+
+/** ⌘Enter: one text into every selected cell of column `c`. */
+export function columnWrites(g: Range, c: number, text: string, rows: readonly FinEntry[], cols: readonly GridCol[] = GRID_COLS): Write[] {
+  const writes: Write[] = [];
+  for (let r = g.r0; r <= Math.min(g.r1, rows.length - 1); r++) writes.push({ id: rows[r].id, col: cols[c], text });
   return writes;
 }
 
 /** Delete / Backspace: the range's clearable cells emptied (a memo; a category back to 未分類). */
-export function clearWrites(g: Range, rows: readonly FinEntry[]): Write[] {
+export function clearWrites(g: Range, rows: readonly FinEntry[], cols: readonly GridCol[] = GRID_COLS): Write[] {
   const writes: Write[] = [];
   for (let r = g.r0; r <= Math.min(g.r1, rows.length - 1); r++)
-    for (let c = g.c0; c <= g.c1; c++) if (CLEARABLE.includes(GRID_COLS[c])) writes.push({ id: rows[r].id, col: GRID_COLS[c], text: '' });
+    for (let c = g.c0; c <= g.c1; c++) if (CLEARABLE.includes(cols[c])) writes.push({ id: rows[r].id, col: cols[c], text: '' });
   return writes;
 }

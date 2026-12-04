@@ -369,5 +369,52 @@ test('the fill handle: dragged down from the cursor, the range grows and the fil
   await expect(ref(page)).toHaveText('C1:C4');
   await page.mouse.up();
   await expect(preview(page)).toHaveAttribute('data-kind', 'fill');
+  // (only the rows below the block written: row 0 never)
+  const cats = await Promise.all([0, 1, 2, 3].map((r) => at(page, r, 'cat').textContent()));
+  await expect(preview(page)).toHaveAttribute('data-count', String(cats.slice(1).filter((c) => c !== cats[0]).length));
   await shot(page, 'desk-grid-fill');
+});
+
+test('a refused value in the bar stays till Esc (a click elsewhere moves nothing); a row’s History; rows ticked hide the cursor', async ({ page, context }) => {
+  const rec = await openDesk(page, context);
+  // the cursor cell has the keys from the start
+  await expect(at(page, 0, 'd')).toBeFocused();
+  await at(page, 0, 'amt').click();
+  await bar(page).click();
+  await bar(page).fill('abc');
+  await bar(page).press('Enter');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('Amount: ¥1 to ¥100,000,000');
+  await at(page, 2, 'desc').click();
+  await expect(ref(page)).toHaveText('F1');
+  await expect(bar(page)).toBeFocused();
+  await expect(page.locator('[data-desk-cell-error]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toHaveCount(0);
+  await expect(at(page, 0, 'amt')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(at(page, 1, 'amt')).toBeFocused();
+  await at(page, 2, 'desc').click();
+  await expect(ref(page)).toHaveText('B3');
+  expect(rec.sent).toEqual([]);
+
+  // a settlement: a tag in its memo (no Type column)
+  await expect(table(page).locator('[data-sort="k"]')).toHaveCount(0);
+  await expect(table(page).locator('[data-id="e2e-settle"] [data-col="desc"]')).toContainText('Settlement');
+
+  // History from a row: the cursor on its memo first, the focus back there when the drawer closes
+  await at(page, 3, 'amt').hover();
+  await table(page).locator('[data-r="3"] [data-desk-history]').click();
+  await expect(page.locator('[data-desk-drawer-close]')).toBeFocused();
+  await expect(ref(page)).toHaveText('B4');
+  await page.locator('[data-desk-drawer-close]').click();
+  await expect(at(page, 3, 'desc')).toBeFocused();
+
+  // a row ticked: no cell cursor, the bar empty; unticked, back
+  await table(page).locator('[data-r="1"] [data-desk-check]').click();
+  await expect(table(page).locator('.cur')).toHaveCount(0);
+  await expect(bar(page)).toHaveValue('');
+  await expect(ref(page)).toHaveText('');
+  await table(page).locator('[data-r="1"] [data-desk-check]').click();
+  await expect(table(page).locator('.cur')).toHaveCount(1);
+  await expect(ref(page)).toHaveText('B4');
 });

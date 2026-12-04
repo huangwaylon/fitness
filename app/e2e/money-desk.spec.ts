@@ -49,7 +49,7 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and moves 
   await editor(page).fill('２５');
   await editor(page).press('Enter');
   await expect(cell(page, 'e2e-35', 'ps')).toHaveText('25 : 75');
-  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.payer, s.data.ps, s.ok]).slice(3)).toEqual([['B', 7000, true], ['B', 7500, true]]);
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.payer, s.data.ps, s.ok]).slice(3)).toEqual([['B', 7000, true], ['B', 2500, true]]); // (payer : other: 25 the new payer's own)
 
   // Esc: nothing sent
   const n = rec.sent.length;
@@ -86,7 +86,7 @@ test('a refused cell value keeps its editor: the text as typed, aria-invalid, th
   await cell(page, 'e2e-35', 'ps').dblclick();
   await editor(page).fill('101');
   await editor(page).press('Enter');
-  await expect(page.locator('[data-desk-cell-error]')).toHaveText('Share: 0 to 100');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('Split: the payer’s share, 0 to 100');
   await editor(page).press('Escape');
   await cell(page, 'e2e-35', 'd').dblclick();
   await editor(page).fill('');
@@ -122,9 +122,12 @@ test('the filters and the sort: each narrows the table, all kept in the URL; a r
   await page.locator('[data-f="from"]').selectOption('2026-10');
   await page.locator('[data-f="to"]').selectOption('2026-10');
   await expect(table(page)).toHaveAttribute('data-rows', '13'); // 12 entries and the settlement
+  // (the Status column only while the deleted are shown)
+  await expect(table(page).locator('[data-sort="del"]')).toHaveCount(0);
   await page.locator('[data-f="del"]').check();
   await expect(table(page)).toHaveAttribute('data-rows', '14');
   await expect(row(page, 'e2e-gone')).toHaveClass(/gone/);
+  await expect(row(page, 'e2e-gone').locator('[data-col="del"]')).toHaveText('Deleted');
   // the search: half-width katakana finds カフェ (Oct: entries 17 and the hidden none)
   await page.locator('[data-f="q"]').fill('ｶﾌｪ');
   await expect(table(page)).toHaveAttribute('data-rows', '1');
@@ -182,7 +185,7 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   await expect(menu).not.toHaveAttribute('open', '');
   await expect(page.locator('[data-desk-export]')).toBeFocused();
   await page.locator('[data-desk-export]').click();
-  await page.locator('[data-desk-filters]').click({ position: { x: 600, y: 4 } });
+  await page.locator('[data-desk-table]').click({ position: { x: 600, y: 200 } });
   await expect(menu).not.toHaveAttribute('open', '');
   // この端末's the same; its 忘れる asks in the glossary's words (キー, この端末), the island's sign-in said to stay
   const key = page.locator('details.menu:has([data-desk-key])');
@@ -241,7 +244,7 @@ test('the desk’s words are the phone’s, and one yen sign throughout', async 
   await expect(page.locator('[data-recur-new]')).toHaveText('+ Add a recurring cost');
   await expect(page.locator('[data-desk-recur]')).toContainText('✓ recorded');
   await page.locator('[data-tab="cfg"]').click();
-  await expect(page.locator('[data-desk-config] h2')).toHaveText(['Categories', /^Default shares/, 'Frequent memos', /^Accent/]);
+  await expect(page.locator('[data-desk-config] h2')).toHaveText(['Categories', /^Default split/, 'Frequent memos', /^Accent/]);
 });
 
 test('export: the CSV, the copy for Sheets and the XLSX hold the rows in view, quotes, commas and formulas kept as text', async ({ page, context }) => {
@@ -318,9 +321,10 @@ test('精算: prefilled with who owes whom and how much, one save brings the bal
   const rec = await openDesk(page, context);
   const net = await balance(page);
   expect(net).toBeGreaterThan(0); // うめ owes ウェイ
-  await expect(page.locator('[data-desk-balance] strong')).toHaveText(`うめ owes ウェイ ¥${net.toLocaleString('en-US')}`);
+  await expect(page.locator('[data-desk-balance]')).toHaveText(`うめ owes ウェイ ¥${net.toLocaleString('en-US')}`);
   await page.locator('[data-desk-settle]').click();
   await expect(page.locator('[data-f-amt]')).toHaveValue(String(net));
+  await expect(page.locator('[data-f-to]')).toHaveText('ウェイ'); // (From うめ → To ウェイ)
   await expect(page.locator('[data-f-payer]')).toHaveValue('B');
   await shot(page, 'desk-settle');
   await page.locator('[data-f-save]').click();
@@ -332,7 +336,7 @@ test('精算: prefilled with who owes whom and how much, one save brings the bal
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-f-amt]')).toHaveCount(0);
   await expect(page.locator('[data-desk-add]')).toBeFocused();
-  await expect(page.locator('[data-desk-balance] strong')).toHaveText('All settled up');
+  await expect(page.locator('[data-desk-balance]')).toHaveText('All settled up');
   await expect(page.locator('[data-desk-settle]')).toBeDisabled();
   await expect.poll(() => rec.sent.filter((s) => s.data.k === 's').map((s) => [s.data.amt, s.data.payer, s.data.ps, s.ok])).toEqual([[net, 'B', 0, true]]);
 });

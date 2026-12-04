@@ -2,17 +2,20 @@
 // text and a typed or pasted text written into an entry, and the TSV / CSV a spreadsheet copies. Pure.
 import { isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
-import { defaultSplitFor, shareFor } from '#lib/finance/split.ts';
+import { defaultSplitFor } from '#lib/finance/split.ts';
 import { defuse, undefuse } from './exportRows.ts';
 import { parseYen, percentBp } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
-import { psFromA } from './labels.ts';
 
 /** A column a cell edit, a paste or a fill writes. */
 export type CellCol = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k';
-/** A column the cursor visits: the editable ones, then 状態 and 残高 (read only). */
+/** A column: the editable ones, then 状態 and 残高 (read only). */
 export type GridCol = CellCol | 'del' | 'bal';
-export const GRID_COLS: readonly GridCol[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k', 'del', 'bal'];
+/** The columns the table shows (the kind a tag in the memo cell, not a column); 状態 only with Show deleted (gridCols). */
+export const GRID_COLS: readonly GridCol[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'bal'];
+const WITH_DEL: readonly GridCol[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'del', 'bal'];
+/** The table's columns, 状態 among them while deleted rows are shown. */
+export const gridCols = (showDel: boolean): readonly GridCol[] => (showDel ? WITH_DEL : GRID_COLS);
 /** The columns a cell edit, a paste or a fill may write (a settlement's share aside: `writable`). */
 const isCellCol = (c: GridCol): c is CellCol => c !== 'del' && c !== 'bal';
 /** The cells Delete / Backspace empties (a memo; a category back to 未分類); the others keep their value. */
@@ -63,7 +66,7 @@ export function moveBy(key: string, meta: boolean, p: Pos, rows: number, cols: n
 
 // ---- a cell as text, and back ----
 
-/** A cell as the copy writes it (and the paste reads back): the date YYYY-MM-DD, the payer's name, A's share as `60%`
+/** A cell as the copy writes it (and the paste reads back): the date YYYY-MM-DD, the payer's name, the payer's share as `60%`
  *  (exact: `33.33%`; a settlement's none), the amount a plain integer, the kind Expense / Settlement, Deleted or nothing,
  *  the balance signed. */
 export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, string>, bal?: number): string {
@@ -72,7 +75,7 @@ export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, stri
     case 'desc': return e.desc;
     case 'cat': return e.cat;
     case 'payer': return names[e.payer];
-    case 'ps': return e.k === 's' ? '' : `${shareFor(e, 'A') / 100}%`;
+    case 'ps': return e.k === 's' ? '' : `${e.ps / 100}%`;
     case 'amt': return String(e.amt);
     case 'k': return e.k === 's' ? 'Settlement' : 'Expense';
     case 'del': return e.del !== undefined ? 'Deleted' : '';
@@ -94,7 +97,7 @@ const withKind = (e: FinEntry, k: 'x' | 's', config: Pick<FinConfig, 'split'>): 
 /**
  * A typed or pasted text written into `e`'s column: the entry after it, the reason the record would refuse it (said at
  * the cell), or `skip` (a read-only column: a paste leaves it). Reads what a spreadsheet or a Japanese keyboard writes:
- * full-width digits, ¥ and commas, a `'`-guarded formula, `60%` / `60 : 40` (A's share first), Uncategorized (or 未分類)
+ * full-width digits, ¥ and commas, a `'`-guarded formula, `60%` / `60 : 40` (the payer's share first, the desk's split), Uncategorized (or 未分類)
  * as none; the kind in English or Japanese (an older copy's 支出 / 精算). A share
  * typed into a settlement leaves it as it is.
  */
@@ -118,8 +121,8 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
     }
     case 'ps': {
       const bp = percentBp(n.replace(/\s*[:：]\s*\d{1,3}(?:\.\d{1,2})?\s*$/, ''));
-      if (bp === null) return { error: 'Share: 0 to 100' };
-      return e.k === 's' ? e : { ...e, ps: psFromA(e.payer, bp) };
+      if (bp === null) return { error: 'Split: the payer’s share, 0 to 100' };
+      return e.k === 's' ? e : { ...e, ps: bp };
     }
     case 'amt': {
       const y = parseYen(t);
@@ -195,19 +198,19 @@ export function tsvCell(s: string): string {
 /** Cells as TSV (rows on LF). */
 export const toBlock = (cells: readonly (readonly string[])[]): string => cells.map((r) => r.map(tsvCell).join('\t')).join('\n');
 
-/** The range's cells as text (rows past `rows` left out: the new-row line). */
-export function rangeText(g: Range, rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>): string[][] {
+/** The range's cells as text over the shown columns `cols` (rows past `rows` left out: the new-row line). */
+export function rangeText(g: Range, rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>, cols: readonly GridCol[] = GRID_COLS): string[][] {
   const out: string[][] = [];
   for (let r = g.r0; r <= Math.min(g.r1, rows.length - 1); r++) {
     const e = rows[r];
-    out.push(GRID_COLS.slice(g.c0, g.c1 + 1).map((col) => cellText(e, col, names, bal.get(e.id))));
+    out.push(cols.slice(g.c0, g.c1 + 1).map((col) => cellText(e, col, names, bal.get(e.id))));
   }
   return out;
 }
 
 /** The column titles a copied block may start with (this table's, the export's; an older one's Japanese too). */
 const TITLES = new Set(['日付', 'メモ', 'カテゴリー', '支払った人', '分担', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高', '残高(A側)', 'ID',
-  'Date', 'Memo', 'Category', 'Paid by', 'Share', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance', 'Balance (A side)']);
+  'Date', 'Memo', 'Category', 'Paid by', 'Share', 'Split', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance', 'Balance (A side)']);
 /** A block without its title row (two titles or more in its first row: the export's or a sheet's head). */
 export const withoutTitles = (block: string[][]): string[][] =>
   block.length && block[0].filter((t) => TITLES.has(t.trim())).length >= 2 ? block.slice(1) : block;

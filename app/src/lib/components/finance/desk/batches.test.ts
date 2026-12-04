@@ -10,19 +10,19 @@ describe('changed', () => {
   it('sets a category, a payer, A’s share (by who paid), deletes and restores', () => {
     expect(changed(e('a'), { kind: 'cat', cat: 'Rent' }, 9)?.cat).toBe('Rent');
     expect(changed(e('a'), { kind: 'payer', payer: 'B' }, 9)?.payer).toBe('B');
-    expect(changed(e('a'), { kind: 'share', aBp: 7000 }, 9)?.ps).toBe(7000);
-    expect(changed(e('a', { payer: 'B' }), { kind: 'share', aBp: 7000 }, 9)?.ps).toBe(3000);
+    expect(changed(e('a'), { kind: 'share', bp: 7000 }, 9)?.ps).toBe(7000);
+    expect(changed(e('a', { payer: 'B' }), { kind: 'share', bp: 3000 }, 9)?.ps).toBe(3000);
     expect(changed(e('a'), { kind: 'del' }, 9)?.del).toBe(9);
     expect(changed(e('a', { del: 5 }), { kind: 'restore' }, 9)).toEqual(e('a'));
   });
   it('is null for no change: already so, a settlement’s share, a delete of the deleted', () => {
     expect(changed(e('a'), { kind: 'cat', cat: 'Dining' }, 9)).toBeNull();
-    expect(changed(e('s', { k: 's', ps: 0 }), { kind: 'share', aBp: 5000 }, 9)).toBeNull();
+    expect(changed(e('s', { k: 's', ps: 0 }), { kind: 'share', bp: 5000 }, 9)).toBeNull();
     expect(changed(e('a', { del: 5 }), { kind: 'del' }, 9)).toBeNull();
     expect(changed(e('a'), { kind: 'restore' }, 9)).toBeNull();
   });
   it('every change is an entry the record reads', () => {
-    for (const c of [{ kind: 'cat', cat: '' }, { kind: 'payer', payer: 'B' }, { kind: 'share', aBp: 0 }, { kind: 'del' }] as const)
+    for (const c of [{ kind: 'cat', cat: '' }, { kind: 'payer', payer: 'B' }, { kind: 'share', bp: 0 }, { kind: 'del' }] as const)
       expect(finEntryOf(changed(e('a'), c, 1_795_000_000_000) as unknown as Data)).not.toBeNull();
   });
 });
@@ -97,13 +97,13 @@ describe('the events and the undo', () => {
 
 describe('bulk changes, more', () => {
   const all = [e('a'), e('b', { payer: 'B' }), e('s', { k: 's', ps: 0, amt: 700 }), e('d', { del: 4, amt: 2000 })];
-  it('a share: A’s part whoever paid, settlements left as they are and counted', () => {
-    const p = planBulk(all.slice(0, 3), all, { kind: 'share', aBp: 10_000 }, 9, 'S');
-    expect(p.batch.ops.map((o) => [o.after.id, o.after.ps])).toEqual([['a', 10_000], ['b', 0]]);
+  it('a split: the payer’s part whoever paid, settlements left as they are and counted', () => {
+    const p = planBulk(all.slice(0, 3), all, { kind: 'share', bp: 10_000 }, 9, 'S');
+    expect(p.batch.ops.map((o) => [o.after.id, o.after.ps])).toEqual([['a', 10_000], ['b', 10_000]]);
     expect(p.unchanged).toBe(1);
-    // A takes the whole of both: B owed 500 and was owed 500, now owes nothing and is owed 1000
-    expect(p.netAfter - p.netBefore).toBe(-500 - 500);
-    expect(p.batch.label).toBe('Change share (2)');
+    // each payer takes the whole of theirs: B owed A 500 and A owed B 500, now neither
+    expect(p.netAfter - p.netBefore).toBe(-500 + 500);
+    expect(p.batch.label).toBe('Change split (2)');
   });
   it('a category to 未分類 moves no balance; a restore brings the row back into it', () => {
     const c = planBulk(all, all, { kind: 'cat', cat: '' }, 9, 'C');

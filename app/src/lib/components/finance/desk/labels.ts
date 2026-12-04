@@ -14,21 +14,22 @@ export function balanceLine(net: number, names: Record<PersonId, string>): strin
 
 const LABEL_JA: Record<string, string> = { d: '日付', desc: 'メモ', cat: 'カテゴリー', payer: '支払った人', ps: '分担', amt: '金額', k: '種別', del: '状態', bal: '残高', imp: '取り込み',
   months: '月', day: '日', from: '開始', to: '終了', cats: 'カテゴリー', split: '既定の分担', notes: 'よく使うメモ', rules: '取り込みルール' };
-const LABEL_EN: Record<string, string> = { d: 'Date', desc: 'Memo', cat: 'Category', payer: 'Paid by', ps: 'Share', amt: 'Amount', k: 'Type', del: 'Status', bal: 'Balance', imp: 'Import',
-  months: 'Months', day: 'Day', from: 'Starts', to: 'Ends', cats: 'Categories', split: 'Default shares', notes: 'Frequent memos', rules: 'Import rules' };
+const LABEL_EN: Record<string, string> = { d: 'Date', desc: 'Memo', cat: 'Category', payer: 'Paid by', ps: 'Split', amt: 'Amount', k: 'Type', del: 'Status', bal: 'Balance', imp: 'Import',
+  months: 'Months', day: 'Day', from: 'Starts', to: 'Ends', cats: 'Categories', split: 'Default split', notes: 'Frequent memos', rules: 'Import rules' };
 export const fieldLabel = (k: string): string => jaEn(LABEL_JA, LABEL_EN)[k] ?? k;
 
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** A month's short name (1…12): 3月, Mar. */
 export const monthWord = (m: number): string => jaEn(`${m}月`, MONTH_EN[m - 1] ?? String(m));
 
-/** A field's value for a person to read ('—' for none). `ps` the payer's share; a share exact (33.33%, never rounded). */
+/** A field's value for a person to read ('—' for none). `ps` the payer's share (the desk's `payer : other`, 70 : 30); a
+ *  share exact (33.33%, never rounded). */
 export function fieldValue(k: string, v: unknown, names: Record<PersonId, string>): string {
   if (v === null || v === undefined || v === '') return k === 'del' ? jaEn('有効', 'Active') : k === 'to' ? jaEn('なし', 'None') : k === 'amt' ? jaEn('金額は変動', 'Varies') : '—';
   switch (k) {
     case 'payer': return names[v as PersonId] ?? String(v);
     case 'amt': return typeof v === 'number' ? formatYen(v) : String(v);
-    case 'ps': return typeof v === 'number' ? `${jaEn('支払った人', 'Payer')} ${v / 100}%` : String(v);
+    case 'ps': return typeof v === 'number' ? jaEn(`支払った人 ${v / 100}%`, splitText(v)) : String(v);
     case 'k': return v === 's' ? jaEn('精算', 'Settlement') : jaEn('支出', 'Expense');
     case 'del': return jaEn('削除', 'Deleted');
     // (the import rules: how many, never their patterns in a line)
@@ -45,11 +46,8 @@ export function fieldValue(k: string, v: unknown, names: Record<PersonId, string
 /** An entry's words in the desk's lists and status line: its date and memo. */
 export const entryTitle = (e: Pick<FinEntry, 'd' | 'desc'>): string => `${e.d} ${e.desc || '(no memo)'}`;
 
-/** A's share of an entry as the table shows it, `60 : 40` (A : B), exact (`33.33 : 66.67`). */
-export const abText = (e: Pick<FinEntry, 'payer' | 'ps'>): string => {
-  const a = shareFor(e, 'A');
-  return `${a / 100} : ${(FIN_BP - a) / 100}`;
-};
+/** A payer's share (basis points) as the desk writes every split, `payer : other`: `70 : 30`, exact (`33.33 : 66.67`). */
+export const splitText = (ps: number): string => `${ps / 100} : ${(FIN_BP - ps) / 100}`;
 
-/** The payer's share (basis points) for A's share `aBp`: the desk's A-side boxes written as the record keeps it. */
+/** The payer's share (basis points) for A's share `aBp` (an import file's A-side column).  */
 export const psFromA = (payer: PersonId, aBp: number): number => shareFor({ payer: 'A', ps: aBp }, payer);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, type FinEntry } from '#lib/contract/finance.ts';
 import { toTsv } from './exportRows.ts';
-import { cellText, cellWrite, clampPos, GRID_COLS, inRange, isMulti, moveBy, parseBlock, rangeOf, rangeText, readDate, toBlock, tsvCell, withoutTitles, writable, type GridCol } from './grid.ts';
+import { cellText, cellWrite, clampPos, GRID_COLS, gridCols, inRange, isMulti, moveBy, parseBlock, rangeOf, rangeText, readDate, toBlock, tsvCell, withoutTitles, writable, type GridCol } from './grid.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
 const cfg = { split: { A: 8000, B: 5000 } };
@@ -9,6 +9,7 @@ const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x',
 /** `text` written into a cell of e('a') (`over` on it). */
 const w = (col: GridCol, text: string, over: Partial<FinEntry> = {}) => cellWrite(e('a', over), col, text, names, cfg);
 const bad = (error: string) => ({ error });
+const SPLIT = 'Split: the payer’s share, 0 to 100';
 
 describe('ranges and moves', () => {
   it('a range is the rectangle between anchor and cursor, either way round', () => {
@@ -35,16 +36,20 @@ describe('ranges and moves', () => {
     expect(clampPos({ r: -3, c: 99 }, 5, 9)).toEqual({ r: 0, c: 8 });
   });
   it('read-only cells: 状態, 残高 and a settlement’s share', () => {
-    expect(GRID_COLS.filter((c) => writable(e('a'), c))).toEqual(['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k']);
+    expect(gridCols(true).filter((c) => writable(e('a'), c))).toEqual(['d', 'desc', 'cat', 'payer', 'ps', 'amt']);
+    expect(writable(e('a'), 'k')).toBe(true);
+    // (状態 a column only while deleted rows are shown; the kind never one)
+    expect([GRID_COLS, gridCols(true)]).toEqual([['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'bal'], ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'del', 'bal']]);
     expect(writable(e('s', { k: 's', ps: 0 }), 'ps')).toBe(false);
   });
 });
 
 describe('a cell as text and back', () => {
-  it('copies what reads back: YYYY-MM-DD, the name, A’s share as %, a plain integer, 支出 / 精算', () => {
+  it('copies what reads back: YYYY-MM-DD, the name, the payer’s share as %, a plain integer, 支出 / 精算', () => {
     const x = e('a', { payer: 'B', ps: 7000, amt: 12345 });
-    expect(GRID_COLS.map((c) => cellText(x, c, names, -1200))).toEqual(['2026-11-01', 'カフェ', 'Dining', 'うめ', '30%', '12345', 'Expense', '', '-1200']);
-    for (const c of GRID_COLS.slice(0, 7)) expect(cellWrite(x, c, cellText(x, c, names), names, cfg), c).toEqual(x);
+    expect(gridCols(true).map((c) => cellText(x, c, names, -1200))).toEqual(['2026-11-01', 'カフェ', 'Dining', 'うめ', '70%', '12345', '', '-1200']);
+    expect(cellText(x, 'k', names)).toBe('Expense');
+    for (const c of ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k'] as const) expect(cellWrite(x, c, cellText(x, c, names), names, cfg), c).toEqual(x);
     expect(cellText(e('s', { k: 's', ps: 0, del: 5 }), 'ps', names)).toBe('');
     expect(cellText(e('s', { k: 's', ps: 0, del: 5 }), 'del', names)).toBe('Deleted');
   });
@@ -55,15 +60,15 @@ describe('a cell as text and back', () => {
     expect(w('amt', 'abc')).toEqual(bad('Amount: ¥1 to ¥100,000,000'));
     expect(w('ps', '６０％')).toMatchObject({ ps: 6000 });
     expect(w('ps', '３０')).toMatchObject({ ps: 3000 });
-    expect(w('ps', '60 : 40', { payer: 'B' })).toMatchObject({ ps: 4000 }); // (A's part first; B paid)
-    expect(w('ps', '101')).toEqual(bad('Share: 0 to 100'));
+    expect(w('ps', '60 : 40', { payer: 'B' })).toMatchObject({ ps: 6000 }); // (the payer's part first: payer : other)
+    expect(w('ps', '101')).toEqual(bad(SPLIT));
     // (a share to the basis point: the old app's thirds, copied as 33.33% and read back as they were)
     expect(cellText(e('t', { ps: 3333 }), 'ps', names)).toBe('33.33%');
     expect(w('ps', '33.33%')).toMatchObject({ ps: 3333 });
     expect(w('ps', '33.33 : 66.67')).toMatchObject({ ps: 3333 });
-    expect(w('ps', '33.33', { payer: 'B' })).toMatchObject({ ps: 6667 });
-    expect(w('ps', '33.333')).toEqual(bad('Share: 0 to 100'));
-    expect(w('ps', '100.01')).toEqual(bad('Share: 0 to 100'));
+    expect(w('ps', '33.33', { payer: 'B' })).toMatchObject({ ps: 3333 });
+    expect(w('ps', '33.333')).toEqual(bad(SPLIT));
+    expect(w('ps', '100.01')).toEqual(bad(SPLIT));
     expect(w('d', '2026/1/3')).toMatchObject({ d: '2026-01-03' });
     expect(readDate('２０２６年１１月３日')).toBe('2026-11-03');
     expect(readDate('11/3')).toBeNull();
@@ -83,7 +88,7 @@ describe('a cell as text and back', () => {
     expect(w('amt', '100,000,001')).toHaveProperty('error');
     expect(w('amt', '0')).toHaveProperty('error');
     expect(w('amt', '¥100,000,000')).toMatchObject({ amt: 100_000_000 });
-    expect(w('ps', '0', { payer: 'B' })).toMatchObject({ ps: 10_000 });
+    expect(w('ps', '0', { payer: 'B' })).toMatchObject({ ps: 0 });
     expect(w('ps', '100')).toMatchObject({ ps: 10_000 });
     for (const [col, v] of [['d', '2026-13-01'], ['d', ''], ['amt', ''], ['amt', '-500'], ['amt', '1e3'], ['ps', '-1'], ['ps', '50.555'], ['ps', ''], ['ps', '100.5']] as const)
       expect(w(col, v), `${col} ${v}`).toHaveProperty('error');

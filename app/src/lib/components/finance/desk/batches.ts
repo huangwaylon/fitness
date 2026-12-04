@@ -6,7 +6,6 @@ import { finClean, finNet, type FinEntry, type FinType } from '#lib/contract/fin
 import { GROUP_MAX } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
 import { wire } from '../finWire.ts';
-import { psFromA } from './labels.ts';
 
 type Data = Record<string, unknown>;
 
@@ -53,8 +52,8 @@ export function eventsOf(b: Batch): { id: string; type: FinType; data: Data; gro
 export type BulkChange =
   | { kind: 'cat'; cat: string }
   | { kind: 'payer'; payer: PersonId }
-  /** A's share (basis points) of each expense, whoever paid; settlements keep 0. */
-  | { kind: 'share'; aBp: number }
+  /** The payer's share (basis points) of each expense (the desk's `payer : other`); settlements keep 0. */
+  | { kind: 'share'; bp: number }
   | { kind: 'del' }
   | { kind: 'restore' };
 
@@ -67,7 +66,7 @@ export function changed(e: FinEntry, c: BulkChange, now: number): FinEntry | nul
     case 'payer': next = { ...e, payer: c.payer }; break;
     case 'share':
       if (e.k === 's') return null;
-      next = { ...e, ps: psFromA(e.payer, c.aBp) };
+      next = { ...e, ps: c.bp };
       break;
     case 'del':
       if (e.del !== undefined) return null;
@@ -96,7 +95,7 @@ export interface BulkPlan {
   tooMany: boolean;
 }
 
-const BULK_LABEL: Record<BulkChange['kind'], string> = { cat: 'Change category', payer: 'Change who paid', share: 'Change share', del: 'Delete', restore: 'Restore' };
+const BULK_LABEL: Record<BulkChange['kind'], string> = { cat: 'Change category', payer: 'Change who paid', share: 'Change split', del: 'Delete', restore: 'Restore' };
 
 /** A bulk change previewed: the batch it would send and what it does to the balance. `all`: every entry (the balance). */
 export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[], c: BulkChange, now: number, id: string): BulkPlan {

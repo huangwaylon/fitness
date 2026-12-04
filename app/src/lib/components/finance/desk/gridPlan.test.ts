@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { finNet, type FinEntry } from '#lib/contract/finance.ts';
 import { BATCH_MAX } from './batches.ts';
-import { parseBlock, rangeText, toBlock } from './grid.ts';
-import { clearWrites, columnWrites, fillWrites, pasteWrites, planWrites, sendable } from './gridPlan.ts';
+import { gridCols, parseBlock, rangeText, toBlock } from './grid.ts';
+import { clearWrites, columnWrites, extendWrites, fillWrites, pasteWrites, planWrites, sendable } from './gridPlan.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
 const config = { split: { A: 5000, B: 5000 } };
@@ -18,8 +18,8 @@ describe('a paste', () => {
     expect(p.issues).toEqual([]);
     expect(sendable(p)).toBe(true);
     const [a, b] = p.batch.ops.map((o) => o.after);
-    // payer before the share: A's 30 % of a B-paid row is B's 70 %
-    expect(a).toMatchObject({ id: 'a', cat: 'Rent', payer: 'B', ps: 7000, amt: 2000 });
+    // the payer before the share: the share is the new payer's (B's 30 %)
+    expect(a).toMatchObject({ id: 'a', cat: 'Rent', payer: 'B', ps: 3000, amt: 2000 });
     expect(b).toMatchObject({ id: 'b', cat: '', payer: 'A', ps: 7000, amt: 1500 });
     expect(p.netBefore).toBe(finNet(rows));
     expect(p.netAfter).toBe(finNet([a as unknown as FinEntry, b as unknown as FinEntry, rows[2], rows[3]]));
@@ -36,12 +36,12 @@ describe('a paste', () => {
     expect(fixed.batch.ops.map((o) => [o.after.id, o.after.amt])).toEqual([['a', 1200], ['b', 800], ['s', 900]]);
   });
   it('read-only cells are skipped (状態, 残高, a settlement’s share); rows and columns past the end left out, never new rows', () => {
-    const { writes, beyond } = pasteWrites([['50%', '500', '精算', '削除', '99', 'extra'], ['50%', '1', '支出', '', '', ''], ['1', '2', '3', '4', '5', '6'], ['x']], { r: 2, c: 4 }, rows);
+    const { writes, beyond } = pasteWrites([['50%', '500', '削除', '99', 'extra'], ['50%', '1', '', '', ''], ['1', '2', '3', '4', '5'], ['x']], { r: 2, c: 4 }, rows, gridCols(true));
     expect(beyond).toEqual({ rows: 2, cols: 1 });
     const p = planWrites('paste', writes, rows, names, config, 'P3');
     expect(p.issues).toEqual([]);
     expect(p.batch.ops.map((o) => o.after.id)).toEqual(['c']);
-    expect(p.skipped).toBe(5 /* s: its share, amount and kind the same, 状態, 残高 */ + 4 /* c: share and kind the same, 状態, 残高 */);
+    expect(p.skipped).toBe(4 /* s: its share, amount the same, 状態, 残高 */ + 3 /* c: share the same, 状態, 残高 */);
   });
   it('a kind switched resets the share to the payer’s default before a pasted share', () => {
     const p = planWrites('paste', [{ id: 's', col: 'k', text: '支出' }], rows, names, { split: { A: 6000, B: 5000 } }, 'P4');
@@ -79,12 +79,19 @@ describe('fill down, a column at once, a range cleared', () => {
     expect(same.issues).toEqual([]);
     expect(same.batch.ops).toEqual([]);
     const fill = planWrites('fill', fillWrites({ r0: 0, c0: 4, r1: 2, c1: 4 }, thirds, names), thirds, names, config, 'X2');
-    expect(fill.batch.ops.map((o) => [o.after.id, o.after.ps])).toEqual([['v', 3333]]); // (u: B's 66.67 % is A's 33.33 % already)
+    expect(fill.batch.ops.map((o) => [o.after.id, o.after.ps])).toEqual([['u', 3333], ['v', 3333]]); // (the payer's share, whoever paid)
   });
   it('⌘D from a settlement leaves the targets’ shares (it has none), never a bad cell', () => {
     const w = fillWrites({ r0: 2, c0: 1, r1: 3, c1: 4 }, rows, names);
     expect(w.map((x) => x.col)).toEqual(['desc', 'cat', 'payer']);
     expect(planWrites('fill', w, rows, names, config, 'F2').issues).toEqual([]);
+  });
+  it('the fill handle repeats the block down the rows below it, the block itself never written', () => {
+    const four = [e('p', { desc: 'one' }), e('q', { desc: 'two' }), e('r', { desc: 'old' }), e('s2', { desc: 'old' }), e('t2', { desc: 'old' })];
+    const w = extendWrites({ r0: 0, c0: 1, r1: 1, c1: 1 }, 4, four, names);
+    expect(w.map((x) => [x.id, x.text])).toEqual([['r', 'one'], ['s2', 'two'], ['t2', 'one']]);
+    expect(extendWrites({ r0: 0, c0: 1, r1: 1, c1: 1 }, 1, four, names)).toEqual([]);
+    expect(extendWrites({ r0: 0, c0: 5, r1: 0, c1: 5 }, 2, four, names)).toEqual([]); // (never an amount)
   });
   it('⌘Enter writes one value into every selected cell of the column', () => {
     const p = planWrites('multi', columnWrites({ r0: 0, c0: 0, r1: 3, c1: 2 }, 2, 'Travel', rows), rows, names, config, 'M1');

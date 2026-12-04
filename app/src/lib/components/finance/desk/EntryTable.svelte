@@ -2,18 +2,19 @@
   // The desk's table (DeskApp.svelte), spreadsheet style: rows drawn a window at a time (window.ts), a grid cursor and
   // range, a cell edited in place, many-cell changes previewed (gridPlan.ts, GridPreview.svelte) and sent as ONE batch.
   // docs/finance.md "The desktop"; the keys are listed in the shortcuts popover below.
-  import { flushSync, tick, untrack } from 'svelte';
+  import { flushSync, onMount, tick, untrack } from 'svelte';
   import { isFinYen, type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
+  import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
-  import { abText, entryTitle, fieldLabel } from './labels.ts';
+  import { entryTitle, fieldLabel, splitText } from './labels.ts';
+  import Icon from '../../ui/Icon.svelte';
   import type { PersonId } from '#lib/types.ts';
   import type { DeskSort, SortKey, Totals } from './filters.ts';
   import { opBatch, same, stalePlan, type Batch } from './batches.ts';
-  import { CLEARABLE, GRID_COLS, cellText, cellWrite, inRange, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
+  import { CLEARABLE, cellText, gridCols, cellWrite, inRange, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
-  import { clearWrites, columnWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
+  import { clearWrites, columnWrites, extendWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
   import { newEntryId, newId } from '../source.ts';
   import { newDraft } from '../entryDraft.ts';
   import GridPreview from './GridPreview.svelte';
@@ -31,6 +32,8 @@
     today: string;
     sort: DeskSort;
     selected: Set<string>;
+    /** Deleted rows shown (the 状態 column with them). */
+    showDel: boolean;
     pending: ReadonlySet<string>;
     onsort: (key: SortKey) => void;
     onselect: (next: Set<string>) => void;
@@ -42,16 +45,19 @@
     /** The control last pressed (DeskApp's: WebKit focuses no clicked button, so a blur can't say where the focus went). */
     pressed: () => HTMLElement | null;
   }
-  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, pending, onsort, onselect, onsend, current, onhistory, pressed }: Props = $props();
+  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, showDel, pending, onsort, onselect, onsend, current, onhistory, pressed }: Props = $props();
 
-  const NC = GRID_COLS.length;
+  /** The columns shown (状態 with the deleted rows). */
+  const COLS = $derived(gridCols(showDel));
+  const NC = $derived(COLS.length);
   const NUM: readonly GridCol[] = ['ps', 'amt', 'bal'];
-  /** The header: the checkbox, a title a column (sorting by it), the 履歴 column's (empty). */
-  const HEADS: { key: SortKey | null; label: string; num?: boolean }[] = [
+  /** The header: the checkbox, then a title a column (sorting by it). */
+  const HEADS = $derived<{ key: SortKey | null; label: string; num?: boolean }[]>([
     { key: null, label: '' },
-    ...GRID_COLS.map((c) => ({ key: c, label: fieldLabel(c), num: NUM.includes(c) })),
-    { key: null, label: '' }
-  ];
+    ...COLS.map((c) => ({ key: c, label: fieldLabel(c), num: NUM.includes(c) }))
+  ]);
+  /** Rows ticked: the cell cursor hidden and the bar empty (the toolbar acts on the ticked rows). */
+  const ticking = $derived(selected.size > 0);
 
   let wrap = $state<HTMLElement>();
   let scroller = $state<HTMLElement>();
@@ -97,9 +103,10 @@
 
   // ---- column widths (a header's grip; kept on this computer) ----
   const WKEY = 'island.money.desk.cols';
-  const DEF: Record<string, string> = { d: '112px', desc: 'minmax(200px, 2.4fr)', cat: 'minmax(120px, 1fr)', payer: '104px', ps: '88px', amt: '112px', k: '104px', del: '80px', bal: '120px' };
+  // (fits 1024px wide with no sideways scroll: the memo and the category give way)
+  const DEF: Record<string, string> = { d: '100px', desc: 'minmax(140px, 1fr)', cat: 'minmax(110px, 0.6fr)', payer: '96px', ps: '88px', amt: '104px', del: '80px', bal: '112px' };
   let widths = $state<Record<string, number>>(readJson<Record<string, number>>(localKV(), WKEY) ?? {});
-  const cols = $derived(['56px', ...GRID_COLS.map((c) => (widths[c] ? `${widths[c]}px` : DEF[c])), '72px'].join(' '));
+  const cols = $derived(['72px', ...COLS.map((c) => (widths[c] ? `${widths[c]}px` : DEF[c]))].join(' '));
   function resize(ev: PointerEvent, col: GridCol): void {
     ev.preventDefault();
     ev.stopPropagation();
@@ -133,6 +140,21 @@
       lastLen = n;
     });
   });
+  // (and inside the columns as 状態 comes and goes)
+  $effect.pre(() => {
+    const n = NC;
+    untrack(() => {
+      if (cursor.c >= n) cursor = { ...cursor, c: n - 1 };
+      if (anchor.c >= n) anchor = { ...anchor, c: n - 1 };
+    });
+  });
+  // the cursor cell has the keys once the table is shown (opened, or back on Entries), unless something else took them
+  onMount(() => {
+    void tick().then(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body) cellEl(cursor.r, cursor.c)?.focus({ preventScroll: true });
+    });
+  });
 
   const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '') + formatYen(Math.abs(n));
   const entryAt = (r: number): FinEntry | undefined => (r === NEW ? newRow : rows[r]);
@@ -144,7 +166,7 @@
       case 'desc': return e.desc;
       case 'cat': return e.cat;
       case 'payer': return e.payer;
-      case 'ps': return String(percentOf(shareFor(e, 'A')));
+      case 'ps': return String(percentOf(e.ps));
       case 'amt': return e.amt ? String(e.amt) : '';
       case 'k': return e.k;
     }
@@ -173,7 +195,7 @@
   // ---- one cell's edit ----
   function startEdit(r: number, c: number, typed?: string): void {
     const e = entryAt(r);
-    const col = GRID_COLS[c];
+    const col = COLS[c];
     if (!e) return;
     if (!writable(e, col)) return say(`${fieldLabel(col)} is read-only`);
     cursor = { r, c };
@@ -209,7 +231,7 @@
     }
     editing = null;
     refused = null;
-    if (every && multi && r !== NEW) return openPlan('multi', columnWrites(range, cursor.c, draft, rows));
+    if (every && multi && r !== NEW) return openPlan('multi', columnWrites(range, cursor.c, draft, rows, COLS));
     if (r === NEW) {
       const next = { ...out };
       if (col === 'ps') psSet = true;
@@ -294,8 +316,12 @@
 
   // ---- the mouse: a click the cursor, a drag or shift-click a range ----
   function down(ev: PointerEvent, r: number, c: number): void {
-    if (ev.button !== 0 || (editing && editing.r === r && GRID_COLS[c] === editing.col)) return;
-    if (editing) commit(null, true);
+    if (ev.button !== 0 || (editing && editing.r === r && COLS[c] === editing.col)) return;
+    if (editing) {
+      commit(null, true);
+      // (refused: the editor kept, with the keys, till it's fixed or Esc drops it; never a cursor moved under it)
+      if (editing) return (ev.preventDefault(), void wrap?.querySelector<HTMLElement>('[data-desk-edit]')?.focus());
+    }
     dragging = true;
     setCursor({ r, c }, ev.shiftKey);
   }
@@ -316,7 +342,7 @@
 
   // ---- the clipboard: ⌘C a range as TSV, ⌘V a block (the hidden box takes the browser's own paste) ----
   function copy(): void {
-    const cells = rangeText(range, rows, names, bal);
+    const cells = rangeText(range, rows, names, bal, COLS);
     if (!cells.length) return;
     const text = toBlock(cells);
     const set = (e: ClipboardEvent) => (e.clipboardData?.setData('text/plain', text), e.preventDefault());
@@ -352,7 +378,7 @@
     const block = withoutTitles(parseBlock(text));
     if (!block.length) return;
     if (range.r0 >= NEW) return say('Can’t paste into the new row (type into it instead)');
-    const { writes, beyond } = pasteWrites(block, { r: range.r0, c: range.c0 }, rows);
+    const { writes, beyond } = pasteWrites(block, { r: range.r0, c: range.c0 }, rows, COLS);
     openPlan('paste', writes, beyond);
   }
 
@@ -381,18 +407,18 @@
     say(p.batch.label);
   }
   function fill(): void {
-    const writes = fillWrites(range, rows, names);
+    const writes = fillWrites(range, rows, names, COLS);
     if (!writes.length) return say('Nothing to fill down');
     openPlan('fill', writes);
   }
   /** Delete: one row's memo / category emptied at once, more rows' previewed first. */
   function clear(): void {
     if (cursor.r === NEW && !multi) {
-      const col = GRID_COLS[cursor.c];
+      const col = COLS[cursor.c];
       if (fresh && CLEARABLE.includes(col)) fresh = { ...fresh, [col]: '' };
       return;
     }
-    const writes = clearWrites(range, rows);
+    const writes = clearWrites(range, rows, COLS);
     if (!writes.length) return say('Only memos and categories can be cleared');
     const p = planWrites('clear', writes, all, names, config, newId('dkx'));
     if (!sendable(p)) return say('Nothing to clear');
@@ -423,27 +449,38 @@
       if (el instanceof HTMLInputElement && el.type === 'text' && !editing?.typed) el.select();
     });
   }
-  const cellId = (r: number, c: number) => `desk-cell-${r}-${c}`;
+  /** A row's 履歴: the cursor on its memo (the gutter lit, the focus there to come back to), then the drawer. */
+  function history(r: number, e: FinEntry): void {
+    cursor = anchor = { r, c: COLS.indexOf('desc') };
+    flushSync();
+    cellEl(cursor.r, cursor.c)?.focus({ preventScroll: true });
+    onhistory(e);
+  }
 
   // ---- the formula bar: the name box (F12, B3:F12) and the cursor cell's text, edited there through commit ----
-  const LETTERS = 'ABCDEFGHIJ';
+  /** The column letters, one a column shown (8 at most). */
+  const LETTERS = 'ABCDEFGHI';
   const ref = (r: number, c: number) => `${LETTERS[c]}${r + 1}`;
-  const refText = $derived(multi ? `${ref(range.r0, range.c0)}:${ref(range.r1, range.c1)}` : ref(cursor.r, cursor.c));
+  const refText = $derived(ticking ? '' : multi ? `${ref(range.r0, range.c0)}:${ref(range.r1, range.c1)}` : ref(cursor.r, cursor.c));
   const curEntry = $derived(entryAt(cursor.r));
-  const curCol = $derived(GRID_COLS[cursor.c]);
+  const curCol = $derived(COLS[cursor.c]);
   const barText = $derived.by(() => {
     const e = curEntry;
-    if (!e) return '';
+    if (!e || ticking) return '';
     if (cursor.r === NEW) return curCol === 'del' || curCol === 'bal' || (curCol === 'amt' && !e.amt) ? '' : cellText(e, curCol, names);
     return cellText(e, curCol, names, bal.get(e.id));
   });
-  const barWritable = $derived(!!curEntry && writable(curEntry, curCol));
-  /** The bar focused on a writable cell: its edit opens (the draft the cell's text, as a copy writes it). */
+  const barWritable = $derived(!ticking && !!curEntry && writable(curEntry, curCol));
+  /** The bar focused on a writable cell: its edit opens (the draft the cell's text, as a copy writes it); a cell's
+   *  refused value open, that editor stays. */
   function barFocus(): void {
     if (!barWritable || editing?.bar) return;
-    if (editing) commit(null, true);
+    if (editing) {
+      commit(null, true);
+      if (editing) return;
+    }
     const e = entryAt(cursor.r)!;
-    editing = { r: cursor.r, id: cursor.r === NEW ? null : e.id, col: GRID_COLS[cursor.c] as CellCol, typed: false, bar: true };
+    editing = { r: cursor.r, id: cursor.r === NEW ? null : e.id, col: COLS[cursor.c] as CellCol, typed: false, bar: true };
     draft = barText;
     refused = null;
   }
@@ -456,16 +493,17 @@
     commit(null, true);
   }
 
-  // ---- Sum of the range's amounts ----
-  const AMT = GRID_COLS.indexOf('amt');
+  // ---- Sum of the range's amounts (deleted rows none) ----
+  const AMT = $derived(COLS.indexOf('amt'));
   const sum = $derived.by(() => {
     if (!multi || range.c0 > AMT || range.c1 < AMT) return null;
     let n = 0;
-    for (let r = range.r0; r <= Math.min(range.r1, rows.length - 1); r++) n += rows[r].amt;
+    for (let r = range.r0; r <= Math.min(range.r1, rows.length - 1); r++) if (rows[r].del === undefined) n += rows[r].amt;
     return n;
   });
 
-  // ---- the fill handle: dragged down, the range grows down; let go, the fill (⌘D) previewed ----
+  // ---- the fill handle: dragged down, the range grows down (to the rows in sight); let go, the block repeated into the
+  // rows below it, previewed ----
   // (the window's listeners, not pointer capture: rows scrolled away unmount)
   function fillStart(ev: PointerEvent): void {
     if (ev.button !== 0) return;
@@ -477,7 +515,8 @@
     let last = g0.r1;
     const move = (e: PointerEvent) => {
       if (!scroller) return;
-      const y = e.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      const box = scroller.getBoundingClientRect();
+      const y = Math.min(Math.max(e.clientY, box.top), box.top + scroller.clientHeight - 1) - box.top + scroller.scrollTop;
       const r = Math.max(g0.r0, Math.min(rows.length - 1, Math.floor(y / ROW_H)));
       if (r === last) return;
       last = r;
@@ -488,7 +527,9 @@
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
-      if (last > g0.r1) fill();
+      const writes = last > g0.r1 ? extendWrites(g0, last, rows, names, COLS) : [];
+      if (writes.length) openPlan('fill', writes);
+      else if (last > g0.r1) say('Nothing to fill down');
       else setCursor(cursor, true);
     };
     addEventListener('pointermove', move);
@@ -509,13 +550,9 @@
       <option value="">Uncategorized</option>
       {#each [...new Set([...cats, e.cat].filter(Boolean))] as x (x)}<option value={x}>{x}</option>{/each}
     </select>
-  {:else if col === 'payer'}
-    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
-      <option value="A">{names.A}</option><option value="B">{names.B}</option>
-    </select>
   {:else}
     <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
-      <option value="x">Expense</option><option value="s">Settlement</option>
+      <option value="A">{names.A}</option><option value="B">{names.B}</option>
     </select>
   {/if}
   {#if cellError}<span class="cellerr" id="desk-cell-error" role="alert" data-desk-cell-error>{cellError}</span>{/if}
@@ -523,12 +560,11 @@
 
 {#snippet value(e: FinEntry, col: GridCol, b: number | undefined)}
   {#if col === 'd'}<span class="v">{e.d}</span>
-  {:else if col === 'desc'}<span class="v">{e.desc}</span>{#if pending.has(e.id)}<span class="saving">Saving…</span>{/if}
+  {:else if col === 'desc'}<span class="v">{e.desc}</span>{#if e.k === 's'}<span class="kindtag" data-desk-settle-tag>Settlement</span>{/if}{#if pending.has(e.id)}<span class="saving">Saving…</span>{/if}
   {:else if col === 'cat'}<span class="v">{e.cat}</span>
   {:else if col === 'payer'}<span class="v who-{e.payer}">{names[e.payer]}</span>
-  {:else if col === 'ps'}<span class="v">{e.k === 's' ? '—' : abText(e)}</span>
+  {:else if col === 'ps'}<span class="v">{e.k === 's' ? '—' : splitText(e.ps)}</span>
   {:else if col === 'amt'}<span class="v">{formatYen(e.amt)}</span>
-  {:else if col === 'k'}<span class="v kind-{e.k}">{e.k === 's' ? 'Settlement' : 'Expense'}</span>
   {:else if col === 'del'}{#if e.del !== undefined}<span class="v tag">Deleted</span>{/if}
   {:else}<span class="v">{b === undefined ? '' : signed(b)}</span>
   {/if}
@@ -542,13 +578,13 @@
 <div class="wrap" bind:this={wrap} style:--cols={cols} style:--row-h="{ROW_H}px">
   <!-- the formula bar: the name box, the cursor cell's text (edited here as in the cell), the shortcuts' ? -->
   <div class="fbar" data-desk-bar>
-    <span class="ref" aria-label="Selected cells" data-desk-ref>{refText}</span>
-    <input class="fx" value={editing?.bar ? draft : barText} readonly={!barWritable} aria-label="{fieldLabel(curCol)}, row {cursor.r + 1}"
+    <span class="ref"><span class="vh">Selected cells </span><span data-desk-ref>{refText}</span></span>
+    <input class="fx" tabindex="-1" value={editing?.bar ? draft : barText} readonly={!barWritable} aria-label="{fieldLabel(curCol)}, row {cursor.r + 1}"
       aria-invalid={editing?.bar && cellError ? 'true' : undefined} aria-describedby={editing?.bar && cellError ? 'desk-cell-error' : undefined}
       autocomplete="off" spellcheck="false" onfocus={barFocus} onblur={barBlur} oninput={(e) => editing?.bar && (draft = e.currentTarget.value)}
       onkeydown={(e) => editing?.bar && editKeys(e)} data-desk-edit={editing?.bar || undefined} />
     {#if editing?.bar && cellError}<span class="cellerr barerr" id="desk-cell-error" role="alert" data-desk-cell-error>{cellError}</span>{/if}
-    <button type="button" class="helpbtn" bind:this={helpBtn} aria-label="Keyboard shortcuts" aria-expanded={help} onclick={() => showHelp(!help)} data-desk-help>?</button>
+    <button type="button" class="helpbtn" tabindex="-1" bind:this={helpBtn} aria-label="Keyboard shortcuts" aria-expanded={help} onclick={() => showHelp(!help)} data-desk-help>?</button>
   </div>
 
   <div class="table" role="grid" aria-rowcount={rows.length + 3} aria-colcount={HEADS.length} aria-multiselectable="true" aria-label="Entries (arrows move, type to edit, ? for shortcuts)"
@@ -557,22 +593,21 @@
       <!-- the column letters (the name box's), the cursor's lit -->
       <div class="row letters" aria-hidden="true">
         <span class="corner"></span>
-        {#each GRID_COLS as col, c (col)}<span class="lt" class:on={cursor.c === c}>{LETTERS[c]}</span>{/each}
-        <span></span>
+        {#each COLS as col, c (col)}<span class="lt" class:on={!ticking && cursor.c === c}>{LETTERS[c]}</span>{/each}
       </div>
       <div class="row labels" role="row" aria-rowindex="1">
         {#each HEADS as h, i (i)}
           <div class="th" class:num={h.num} role="columnheader" aria-colindex={i + 1} aria-sort={h.key && sort.key === h.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
-            title={h.key === 'bal' ? `The balance up to that row (+: ${names.B} owes ${names.A})` : h.key === 'ps' ? `${names.A} : ${names.B} (%)` : undefined}>
+            title={h.key === 'bal' ? `Running balance up to that row: + means ${names.B} owes ${names.A}, − means ${names.A} owes ${names.B}` : h.key === 'ps' ? 'payer : other' : undefined}>
             {#if i === 0}
-              <input type="checkbox" aria-label="Select all shown" checked={allOn} onchange={() => onselect(allOn ? new Set() : new Set(rows.map((e) => e.id)))} data-desk-all />
+              <input type="checkbox" tabindex="-1" aria-label="Select all shown" checked={allOn} onchange={() => onselect(allOn ? new Set() : new Set(rows.map((e) => e.id)))} data-desk-all />
             {:else if h.key}
-              <button type="button" class="sort" onclick={() => onsort(h.key!)} data-sort={h.key}>
+              <button type="button" class="sort" tabindex="-1" onclick={() => onsort(h.key!)} data-sort={h.key}>
                 {h.label}{#if sort.key === h.key}<span class="arrow" aria-hidden="true">{sort.dir === 1 ? '▲' : '▼'}</span>{/if}
               </button>
               <!-- svelte-ignore a11y_no_static_element_interactions (a mouse's grip; the widths have defaults) -->
-              <span class="grip" title="Drag to resize (double-click to reset)" onpointerdown={(ev) => resize(ev, GRID_COLS[i - 1])} ondblclick={() => resetWidth(GRID_COLS[i - 1])}
-                data-grip={GRID_COLS[i - 1]}></span>
+              <span class="grip" title="Drag to resize (double-click to reset)" onpointerdown={(ev) => resize(ev, COLS[i - 1])} ondblclick={() => resetWidth(COLS[i - 1])}
+                data-grip={COLS[i - 1]}></span>
             {/if}
           </div>
         {/each}
@@ -588,38 +623,37 @@
           <div class="row" role="row" aria-rowindex={r + 2} aria-selected={selected.has(e.id)} style:top="{r * ROW_H}px"
             class:sel={selected.has(e.id)} class:here={cursor.r === r} class:tail={r === range.r1} class:editing={editing?.r === r} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
             <div class="td gut" role="gridcell" aria-colindex="1">
-              <input type="checkbox" aria-label="Select {entryTitle(e)}" checked={selected.has(e.id)}
-                onclick={(ev) => toggle(r, ev.shiftKey)} data-desk-check /><span class="rn" aria-hidden="true">{r + 1}</span>
+              <input type="checkbox" tabindex="-1" aria-label="Select {entryTitle(e)}" checked={selected.has(e.id)}
+                onclick={(ev) => toggle(r, ev.shiftKey)} data-desk-check />
+              <button type="button" class="hist" tabindex="-1" aria-label="History of {entryTitle(e)}" title="History" onclick={() => history(r, e)} data-desk-history><Icon name="clock" size={13} stroke={2} /></button>
+              <span class="rn" aria-hidden="true">{r + 1}</span>
             </div>
-            {#each GRID_COLS as col, c (col)}
+            {#each COLS as col, c (col)}
               {@const on = editing?.r === r && editing.col === col}
-              {@const inr = multi && inRange(range, r, c)}
-              {@const cur = cursor.r === r && cursor.c === c}
+              {@const inr = !ticking && multi && inRange(range, r, c)}
+              {@const cur = !ticking && cursor.r === r && cursor.c === c}
               <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the grid's keys: gridKeys) -->
-              <div class="td c-{col}" id={cellId(r, c)} class:num={NUM.includes(col)} class:open={on && !editing?.bar}
-                class:ro={!writable(e, col)} class:bad={on && !!cellError} class:cur class:inr class:hcell={!editing && r === range.r1 && c === range.c1}
+              <div class="td c-{col}" class:num={NUM.includes(col)} class:open={on && !editing?.bar}
+                class:ro={!writable(e, col)} class:bad={on && !!cellError} class:cur class:inr class:hcell={!editing && !ticking && r === range.r1 && c === range.c1}
                 class:et={inr && r === range.r0} class:eb={inr && r === range.r1} class:el={inr && c === range.c0} class:er={inr && c === range.c1}
-                role="gridcell" aria-colindex={c + 2} aria-selected={inr || undefined} tabindex={cur ? 0 : -1}
+                role="gridcell" aria-colindex={c + 2} aria-selected={inr || undefined} tabindex={cursor.r === r && cursor.c === c ? 0 : -1}
                 data-c={c} data-col={col} onpointerdown={(ev) => down(ev, r, c)} onpointerenter={() => over(r, c)} ondblclick={() => startEdit(r, c)} aria-readonly={!writable(e, col)}>
                 {#if on && editing?.bar}<span class="v">{draft}</span>
                 {:else if on && writable(e, col)}{@render editor(e, col, editing!.typed)}
-                {:else}{@render value(e, col, b)}{/if}{#if !editing && r === range.r1 && c === range.c1}{@render handle()}{/if}
+                {:else}{@render value(e, col, b)}{/if}{#if !editing && !ticking && r === range.r1 && c === range.c1}{@render handle()}{/if}
               </div>
             {/each}
-            <div class="td" role="gridcell" aria-colindex={NC + 2}>
-              <button type="button" class="hist" aria-label="History of {e.d} {e.desc}" title="History" onclick={() => onhistory(e)} data-desk-history>History</button>
-            </div>
           </div>
         {/each}
         <!-- the new-row line: typing here makes a new 支出 (today, paid by me, my default share, the first category: newDraft's), sent once it has an
              amount and Enter is pressed or the cursor leaves the line; Esc drops it -->
         <div class="row new" class:drafting={!!fresh} class:here={cursor.r === NEW} class:editing={editing?.r === NEW} role="row" aria-rowindex={NEW + 2} style:top="{NEW * ROW_H}px" data-r={NEW} data-desk-new>
           <div class="td gut plus" role="gridcell" aria-colindex="1" aria-hidden="true">＋</div>
-          {#each GRID_COLS as col, c (col)}
+          {#each COLS as col, c (col)}
             {@const on = editing?.r === NEW && editing.col === col}
             <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the grid's keys: gridKeys) -->
-            <div class="td c-{col}" id={cellId(NEW, c)} class:num={col === 'ps' || col === 'amt'} class:open={on && !editing?.bar} class:ro={!writable(newRow, col)} class:bad={on && !!cellError}
-              class:cur={cursor.r === NEW && cursor.c === c}
+            <div class="td c-{col}" class:num={col === 'ps' || col === 'amt'} class:open={on && !editing?.bar} class:ro={!writable(newRow, col)} class:bad={on && !!cellError}
+              class:cur={!ticking && cursor.r === NEW && cursor.c === c}
               role="gridcell" aria-colindex={c + 2} tabindex={cursor.r === NEW && cursor.c === c ? 0 : -1} data-c={c} data-col={col}
               onpointerdown={(ev) => down(ev, NEW, c)} ondblclick={() => startEdit(NEW, c)} aria-readonly={!writable(newRow, col)}>
               {#if on && editing?.bar}<span class="v">{draft}</span>
@@ -631,7 +665,6 @@
               {/if}
             </div>
           {/each}
-          <div class="td" role="gridcell" aria-colindex={NC + 2}></div>
         </div>
       </div>
       {#if !rows.length}<p class="empty" data-desk-empty>No entries match</p>{/if}
@@ -654,7 +687,6 @@
         </span>
       </div>
       <div class="td num bal" role="gridcell" data-total-net={totals.net}>{signed(totals.net)}</div>
-      <div class="td" role="gridcell"></div>
     </div>
   </div>
 
@@ -712,8 +744,7 @@
   .letters > span {
     display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; color: var(--ink-3); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
   }
-  .letters .lt.on { background: var(--sunken); color: var(--ink); }
-  .letters .lt.on { box-shadow: inset 0 -2px 0 var(--accent); }
+  .letters .lt.on { background: var(--sunken); color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
   .th {
     position: relative; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; display: flex; align-items: center; box-sizing: border-box;
     border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0;
@@ -730,7 +761,7 @@
   .body .row:is(.here, .tail) { z-index: 1; }
   .body .row.wait { background: var(--sunken); }
   .body .row.sel { background: var(--accent-wash); }
-  .row.gone .td:not(:first-child, :last-child) { color: var(--ink-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-2) 60%, transparent); }
+  .row.gone .td:not(.gut) { color: var(--ink-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-2) 60%, transparent); }
   .row.gone [data-col='del'] { text-decoration: none; }
   .td {
     position: relative; padding: 0 8px; font-size: 14px; white-space: nowrap; overflow: hidden; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0;
@@ -758,7 +789,7 @@
     position: absolute; right: -4px; bottom: -4px; width: 7px; height: 7px; z-index: 2; background: var(--accent); box-shadow: 0 0 0 1px var(--f-surface); cursor: crosshair;
   }
   .td.ro { color: var(--ink-2); }
-  .gut { padding: 0 6px; gap: 6px; background: var(--bg); }
+  .gut { padding: 0 6px; gap: 4px; background: var(--bg); }
   .rn { flex: 1; text-align: right; font-size: 13px; color: var(--ink-3); }
   .here .gut { background: var(--sunken); box-shadow: inset -2px 0 0 var(--accent); }
   .here .rn { color: var(--ink); }
@@ -780,11 +811,13 @@
   }
   .barerr { left: 80px; }
   input[type='checkbox'] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
-  .kind-s { color: var(--accent); }
+  .kindtag { flex: none; font-size: 13px; color: var(--ink-3); }
   .tag { color: var(--danger); }
   .saving { font-size: 13px; color: var(--ink-2); flex: none; }
-  .hist { all: unset; font-size: 13px; color: var(--ink-2); cursor: pointer; padding: 0 2px; }
-  .hist:hover { color: var(--ink); text-decoration: underline; }
+  /* a row's 履歴: a small clock in the gutter, shown under the mouse and on the cursor's row */
+  .hist { all: unset; flex: none; display: inline-flex; color: var(--ink-3); cursor: pointer; opacity: 0; border-radius: 2px; }
+  .row:is(:hover, .here) .hist, .hist:focus-visible { opacity: 1; }
+  .hist:hover { color: var(--ink); background: var(--sunken); }
   .hist:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .row.new { background: var(--f-surface); }
   .row.new.drafting { background: var(--accent-wash); }
@@ -795,7 +828,7 @@
   .foot { flex: none; height: 32px; background: var(--bg); border-top: 1px solid var(--line); }
   .foot .td { font-size: 13px; border-bottom: 0; }
   .foot strong { font-weight: 600; }
-  .foot .span { grid-column: 3 / 10; justify-content: space-between; }
+  .foot .span { grid-column: 3 / -2; justify-content: space-between; }
   .sel-info { display: inline-flex; gap: 14px; align-items: center; }
   .soft { color: var(--ink-2); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
