@@ -9,6 +9,7 @@
 import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
 import { newRecord } from './record.ts';
 import { KEY_OF } from './relay.ts';
+import { DESK, cell, openDesk } from './moneyDesk.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
@@ -351,4 +352,14 @@ test('long text and the largest amounts fit at 320 and 393 px: nothing runs off 
   await press(row.locator('[data-fin-edit]'));
   const form = page.locator('[data-fin-form]');
   expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test.describe('the desk', () => {
+  test.use(DESK);
+  test("opens in English when English's catalog doesn't load (routes/money: the locale pinned, no load error)", async ({ page, context }) => {
+    await context.route(/\/_app\/immutable\/chunks\/en(-money)?\.[\w-]+\.js/, (route) => route.abort());
+    await openDesk(page, context);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(cell(page, 'e2e-settle', 'k')).toHaveText('Settlement');
+  });
 });

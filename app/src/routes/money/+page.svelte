@@ -10,8 +10,9 @@
   import MoneyApp from '#lib/components/finance/MoneyApp.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';
   import { loadEnglish, setLocale } from '#lib/i18n/index.ts';
+  import { applyLocale } from '#lib/i18n/state.svelte.ts';
   import { swallowed } from '#lib/quiet.ts';
-  import { DEVICE, localKV, readJson } from '#lib/sync/storage.ts';
+  import { deviceLocale } from '#lib/sync/storage.ts';
   import { MONEY_DESK } from '../../service-worker/caches.ts';
 
   const wideQuery = matchMedia('(min-width: 900px)');
@@ -29,13 +30,16 @@
   });
   $effect(() => {
     if (!wide) return;
+    // English at once, its catalog or not (jaEn's words with it: no 日付 beside the desk's own English), and the
+    // catalog's strings as it lands (setLocale: a failed fetch leaves those in Japanese, never the desk unopened)
+    applyLocale('en');
     setLocale('en');
     // (the device's language, as routes/+layout.ts sets it)
-    return () => setLocale(readJson(localKV(), DEVICE.locale) === 'en' ? 'en' : 'ja');
+    return () => setLocale(deviceLocale());
   });
   /** The desk's chunk, then the English its strings need (money.en.json joins once the chunk has added お金's strings),
-   *  so the desk's first frame is English. */
-  const desk = () => import('#lib/components/finance/desk/DeskApp.svelte').then(async (m) => (await loadEnglish(), m));
+   *  so the desk's first frame is English; the desk opens without it if it fails (Lazy's error is the chunk's alone). */
+  const desk = () => import('#lib/components/finance/desk/DeskApp.svelte').then(async (m) => (await loadEnglish().catch(() => swallowed('i18n.en')), m));
 </script>
 
 {#if wide}

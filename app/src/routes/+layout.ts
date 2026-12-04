@@ -1,6 +1,6 @@
 // Client-rendered PWA: the browser computes the week from the record's snapshot (lib/model).
 import { loadEnglish, setLocale } from '#lib/i18n/index.ts';
-import { DEVICE, clearRetired, getKey, localKV, readJson } from '#lib/sync/storage.ts';
+import { DEVICE, clearRetired, deviceLocale, getKey, localKV, readJson } from '#lib/sync/storage.ts';
 import { isBare, routeOf } from '#lib/ui-state/paths.ts';
 import { resolve } from '$app/paths';
 import type { LayoutLoad } from './$types';
@@ -43,7 +43,7 @@ export const load: LayoutLoad = async ({ url, untrack }) => {
     // and NH's ground textures (world3d/groundTex.ts): in as the ground is built, its bands baked once, with them
     void import('#lib/components/world3d/groundTex.ts').then(({ primeGround }) => primeGround(), () => {});
   }, () => {});
-  if (readJson(localKV(), DEVICE.locale) !== 'en') return;
+  if (deviceLocale() !== 'en') return;
   await quiet(loadEnglish(), 'i18n.en');
   setLocale('en');
 };

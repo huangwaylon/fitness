@@ -79,6 +79,8 @@ test("the desk's reload after a deploy is the deployed build, not the cached one
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20_000 });
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  // (the desk's mark for the worker: routes/money)
+  await page.waitForFunction(() => caches.has('island-money-desk'));
   const before = await buildOf(page);
   expect(before).toBeTruthy();
   // a deploy (scripts/serve-build.ts: お金's worker and shell a new version's), then the user's one reload

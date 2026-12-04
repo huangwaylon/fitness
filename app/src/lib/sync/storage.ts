@@ -337,6 +337,9 @@ export function readJson<T>(kv: KV | null, k: string): T | null {
   }
 }
 
+/** The language this device last showed (DEVICE.locale): `en`, else `ja`. */
+export const deviceLocale = (): 'ja' | 'en' => (readJson(localKV(), DEVICE.locale) === 'en' ? 'en' : 'ja');
+
 /** False (and reported) when it could not be stored: the caller keeps it in memory for this session. */
 export function writeJson(kv: KV | null, k: string, v: unknown): boolean {
   return writeRaw(kv, k, JSON.stringify(v));
