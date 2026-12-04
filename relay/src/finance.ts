@@ -361,7 +361,7 @@ export class FinCore {
         c.added++;
         if (dry) continue;
         const id = `${FIN_IMPORT_ID}${slot}`, json = JSON.stringify(d), at = (last = this.b.nextAt());
-        this.b.put(this.b.known(id) ? `${id}|${at}` : id, at, type === 'fin_c' ? 'A' : (d.payer as PersonId), type, json, slot, null);
+        this.b.put(this.b.known(id) ? `${id}|${at}` : id, at, type === 'fin_c' || type === 'fin_x' ? 'A' : (d.payer as PersonId), type, json, slot, null);
         this.note(at, 'imp', type, String(d.id), null, json, (run ??= `imp-${at}`));
       }
       return c;

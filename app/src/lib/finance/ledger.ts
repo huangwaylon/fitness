@@ -7,8 +7,6 @@ import { FIN_CFG_DEFAULT, finConfigOf, finEntryOf, finMarkOf, finTemplateOf, typ
 export interface FinRow {
   type: string;
   d: Record<string, unknown>;
-  /** When the record took it (ISO; the desk's: the desk import's "Imported on"). */
-  at?: string;
 }
 
 export interface Ledger {

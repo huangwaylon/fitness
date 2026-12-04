@@ -189,22 +189,23 @@ Keys: Sheets' (arrows, Shift ranges, type / Enter / F2 to edit, ⌘C ⌘V ⌘D �
 取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV dropped
 or pasted, read in the browser only (never uploaded), UTF-8 or Shift_JIS. Formats (guessed, changeable): the bank's CSV (Sony's `FutsuRireki.csv`: 年月日 first, a JPY column then in, out, balance;
 columns after: a note, money there ignored), お金's export, or a table mapped by hand (kept per header on this device).
-- **Review:** money-out rows get **Include**, off by default: a click on the row or Space toggles, ↑/↓ move,
-  Shift-click a range, Include all shown / Clear; views Not reviewed / Included / Excluded / All. Paid by the viewer;
-  split 80 : 20, the presets 80 : 20 · 100 : 0 · 50 : 50 (keys 1-3) or a % per row and for the included, the other's
-  yen beside; the default split kept per device (`island.money.importSplit`), not the config's.
-- **Apart:** Excluded before (a `fin_x`, includable), Imported (its id in the record, deleted too: Imported on, the
-  slot's day), Money in, Needs review. A live entry of the same date, yen and folded memo: "Looks like an existing
-  entry", never pre-set, Show opens it.
+- **Review:** money-out rows get **Include**, on/off, off by default: a row click or Space toggles, ↑/↓
+  move, Shift-click a range, Include all shown / Clear. Paid by the viewer; split 80 : 20, the presets 80 : 20 ·
+  100 : 0 · 50 : 50 (keys 1-3 or a click: the row included too) or a %, the other's yen beside (left out: —); the
+  default split kept per device (`island.money.importSplit`).
+- **Views:** New, Included, Excluded before (a `fin_x`, includable), Imported (its entry live; Show: its History),
+  Money in, Needs review. An entry deleted since (⌘Z, Entries): new again, included over it. A look-alike (a live
+  entry of the same date, yen and folded memo, or a hand-typed one of the same yen ±3 days): a marker and Show in
+  Memo, never pre-set.
 - **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`; the balance makes overlapping exports
   collide, so a statement again is 0 new. Entries reads the v5 ids as **Bank** (filter Imported from bank).
 - **Rules** (bank, or a table without a category column): ordered, first match; the text contains the pattern
-  (folded), yen within `min`…`max` → `own`, `share`, `settle` (pre-included) or `skip` (excluded), a category, a
-  payer. On the config (`fin_c.rules`, ≤ 200, never in the repo).
-- **Footer:** Including n · ¥ · yours / the other's, Not reviewed, the balance before → after, ✓ when the debits =
-  included + excluded + excluded before + imported to the yen (the equation in its title).
+  (folded), yen within `min`…`max` → `own`, `share`, `settle` (pre-included) or `skip`, a category, a payer. On the
+  config (`fin_c.rules`, ≤ 200, never in the repo).
+- **Footer:** Including n · ¥ · yours / the other's, the balance before → after; "Doesn't match the statement" when
+  the debits ≠ included + left out + excluded before + imported (the equation in its title).
 - **Commit:** a preview, then batches of ≤ 256 ops (`dki…`, each on ⌘Z): the included as entries (an excluded-before
-  one's mark `del`), the excluded as `fin_x` (the not reviewed too unless unticked). History: Import n · m excluded.
+  one's mark `del`), every other new row as `fin_x`. History: Import n · m excluded.
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line

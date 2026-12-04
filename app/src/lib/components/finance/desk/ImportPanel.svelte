@@ -1,9 +1,10 @@
 <script lang="ts">
   // 取り込み on the desk (DeskApp.svelte, its own chunk; docs/finance.md "The desk's import"): a CSV / TSV pasted or dropped,
   // read in the browser only, staged row by row (a window drawn at a time). A person goes through the new rows and
-  // ticks Include (none by default; a rule may pre-set one), each at the import's split (80 : 20 unless kept otherwise
-  // on this device) or a preset; the commit sends the included as entries and remembers the rest as left out
-  // (`fin_x`), as undoable batches of ≤ 256. Rows already imported or left out before are set apart.
+  // ticks Include (off by default; a rule may pre-set it), each at the import's split (80 : 20 unless kept otherwise
+  // on this device) or a preset (keys 1-3 include the row too); the commit sends the included as entries and remembers
+  // every other new row as left out (`fin_x`), as undoable batches of ≤ 256. Rows imported (their entry live) or left
+  // out before are set apart.
   import { tick, untrack } from 'svelte';
   import { FIN_CAT, FIN_RULE_P, FIN_RULES_MAX, finSplit, isBp, type FinEntry, type FinRule } from '#lib/contract/finance.ts';
   import { cleanLine } from '#lib/contract/text.ts';
@@ -30,13 +31,11 @@
     send: (b: Batch) => Promise<{ ok: boolean; error?: string }>;
     /** The rules saved on the config (one undoable op). */
     saveRules: (rules: FinRule[]) => void;
-    /** The day an entry was recorded (YYYY-MM-DD), null unknown. */
-    when: (id: string) => string | null;
-    /** An entry's History opened (a look-alike's). */
+    /** An entry's History opened (a look-alike's, an imported row's). */
     onshow: (e: FinEntry) => void;
     say: (t: string) => void;
   }
-  let { ledger, names, me, send, saveRules, when, onshow, say }: Props = $props();
+  let { ledger, names, me, send, saveRules, onshow, say }: Props = $props();
 
   const MAPS_KEY = 'island.money.importMaps';
   const MAPS_MAX = 20;
@@ -86,7 +85,7 @@
     error = null;
     source = { name, enc, text };
     edits = new Map();
-    setView('all');
+    setView('new');
     cursor = 0;
     const t = parseTable(text);
     if (!t.length) return void ((error = 'No rows found'), (source = null));
@@ -150,13 +149,15 @@
   // ---- staging ----
   let edits = $state.raw(new Map<number, Edit>());
   const src = $derived(source ? srcRows(format, table, { names, map, header }) : { rows: [], other: 0 });
-  const rows: Staged[] = $derived(stage(src.rows, { format, payer, share: split, rules, useRules, marks: ledger.marks, when }, edits, ledger.all));
+  const rows: Staged[] = $derived(stage(src.rows, { format, payer, share: split, rules, useRules, marks: ledger.marks }, edits, ledger.all));
   const byI = $derived(new Map(rows.map((r) => [r.i, r])));
   const recon = $derived(reconcile(rows, ledger.entries, me));
   const isPreset = (bp: number): boolean => (SPLIT_PRESETS as readonly number[]).includes(bp);
+  /** A split in a row's narrow cell: 80:20. */
+  const tight = (bp: number): string => splitText(bp).replaceAll(' ', '');
   const other = (p: PersonId | null): PersonId => (p === 'A' ? 'B' : 'A');
   const partner = $derived(other(me));
-  let view = $state<View>('all');
+  let view = $state<View>('new');
   /** Rows reviewed while this view is shown stay in it (a row ticked under the mouse never jumps away). */
   let keep = $state.raw(new Set<number>());
   function setView(v: View): void {
@@ -166,9 +167,9 @@
     anchor = null;
   }
   const visible = $derived(rows.filter((r) => inView(r, view) || keep.has(r.i)));
-  const counts = $derived(Object.fromEntries((['todo', 'in', 'out', 'all', 'before', 'dup', 'credit', 'bad'] as const).map((v) => [v, rows.filter((r) => inView(r, v)).length])) as Record<View, number>);
-  const CHIPS: [View, string][] = [['todo', 'Not reviewed'], ['in', 'Included'], ['out', 'Excluded'], ['all', 'All']];
-  const APART: [View, string][] = [['before', 'Excluded before'], ['dup', 'Imported'], ['credit', 'Money in'], ['bad', 'Needs review']];
+  /** The views (New and Included always shown, the groups apart only when they hold a row). */
+  const VIEWS: [View, string][] = [['new', 'New'], ['in', 'Included'], ['before', 'Excluded before'], ['dup', 'Imported'], ['credit', 'Money in'], ['bad', 'Needs review']];
+  const counts = $derived(Object.fromEntries(VIEWS.map(([v]) => [v, rows.filter((r) => inView(r, v)).length])) as Record<View, number>);
   // the list drawn a window at a time, as the table (window.ts)
   let top = $state(0);
   let height = $state(600);
@@ -191,6 +192,12 @@
     patch(ok, () => ({ inc: on }));
     keep = new Set([...keep, ...ok]);
   }
+  /** A split preset on a row: the row included too (kept in the view). */
+  function preset(r: Staged, ps: number): void {
+    if (!includable(r)) return;
+    edit(r.i, { ps, inc: true });
+    keep = new Set([...keep, r.i]);
+  }
   const includedRows = $derived(rows.filter(included));
 
   // ---- the review: a click or Space toggles, ↑/↓ move, Shift-click a range ----
@@ -201,7 +208,7 @@
   function toggle(pos: number, range = false): void {
     const r = visible[pos];
     if (!r || !includable(r)) return;
-    const on = r.inc !== true;
+    const on = !r.inc;
     if (range && anchor !== null) {
       const [a, b] = anchor < pos ? [anchor, pos] : [pos, anchor];
       setInc(visible.slice(a, b + 1).map((x) => x.i), on);
@@ -221,6 +228,7 @@
   }
   /** A double-click on Date, Memo or Amount edits it (the click's toggle put back). */
   function rowDblClick(ev: MouseEvent, r: Staged): void {
+    if ((ev.target as HTMLElement).closest('button')) return;
     const col = (ev.target as HTMLElement).closest<HTMLElement>('[data-col]')?.dataset.col;
     if (col !== 'd' && col !== 'desc' && col !== 'amt') return;
     if (lastClick?.i === r.i) {
@@ -249,7 +257,7 @@
   function gridKeys(ev: KeyboardEvent): void {
     if (editing || (ev.target as HTMLElement).closest('input, select, textarea') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const r = visible[cursor];
-    const preset = ['1', '2', '3'].indexOf(ev.key);
+    const key = ['1', '2', '3'].indexOf(ev.key);
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       ev.preventDefault();
       void focusRow(cursor + (ev.key === 'ArrowDown' ? 1 : -1));
@@ -259,9 +267,9 @@
     } else if (ev.key === ' ' && !(ev.target as HTMLElement).closest('button')) {
       ev.preventDefault();
       toggle(cursor, ev.shiftKey);
-    } else if (preset >= 0 && r && includable(r) && r.e.k === 'x') {
+    } else if (key >= 0 && r && includable(r) && r.e.k === 'x') {
       ev.preventDefault();
-      edit(r.i, { ps: SPLIT_PRESETS[preset] });
+      preset(r, SPLIT_PRESETS[key]);
     } else if ((ev.key === 'Enter' || ev.key === 'F2') && r && !(ev.target as HTMLElement).closest('button')) {
       ev.preventDefault();
       startEdit(r, 'desc');
@@ -308,7 +316,7 @@
   };
 
   const equation = $derived(
-    `Money out, ${nRows(recon.debits.n)}: ${yen(recon.debits.yen)} = including ${yen(recon.inc.yen)} (${recon.inc.n}) + excluded ${yen(recon.out.yen)} (${recon.out.n})` +
+    `Money out, ${nRows(recon.debits.n)}: ${yen(recon.debits.yen)} = including ${yen(recon.inc.yen)} (${recon.inc.n}) + left out ${yen(recon.out.yen)} (${recon.out.n})` +
       ` + excluded before ${yen(recon.before.yen)} (${recon.before.n}) + imported ${yen(recon.dup.yen)} (${recon.dup.n})${recon.balanced ? ', to the yen' : ''}` +
       `${recon.credits.n ? `; money in, ${nRows(recon.credits.n)} ${yen(recon.credits.yen)}, not imported` : ''}`
   );
@@ -316,12 +324,14 @@
   // ---- the commit ----
   let asking = $state(false);
   let sending = $state(false);
-  /** The new rows not reviewed remembered as excluded too (the next statement won't ask again). */
-  let rest = $state(true);
-  const notReviewed = $derived(counts.todo);
   const reopened = $derived(includedRows.filter((r) => r.group === 'before').length);
-  const plan = $derived(asking ? importBatches(rows, () => newId('dki'), Date.now(), rest) : []);
-  const marking = $derived(recon.out.n - (rest ? 0 : notReviewed));
+  const plan = $derived(asking ? importBatches(rows, () => newId('dki'), Date.now()) : []);
+  /** Where the sums miss the statement ('' they match): the yen off, the rows of no amount. */
+  const mismatch = $derived.by(() => {
+    if (recon.balanced) return '';
+    const off = recon.debits.yen - recon.inc.yen - recon.out.yen - recon.before.yen - recon.dup.yen, u = recon.debits.unknown;
+    return [off ? `${yen(Math.abs(off))} off` : '', u ? `${nRows(u)} without an amount` : ''].filter(Boolean).join(', ') || `${nRows(recon.bad.n)} to review`;
+  });
   async function commit(): Promise<void> {
     const batches = plan;
     asking = false;
@@ -359,6 +369,7 @@
   {:else}
     <div class="bar" data-imp-source>
       <strong>{source.name}</strong>
+      <button type="button" class="link" onclick={reset} data-imp-reset>Start over</button>
       <span class="soft" data-imp-enc={source.enc}>{nRows(table.length)}{source.enc ? ` · ${source.enc}` : ''}{src.other ? ` · ${src.other} non-transaction ${src.other === 1 ? 'row' : 'rows'}` : ''}</span>
       <label>Format
         <select bind:value={format} data-imp-format>{#each Object.entries(FORMAT_NAME) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select>
@@ -371,7 +382,6 @@
         <input class="pct" inputmode="decimal" bind:value={splitInput} placeholder={isPreset(split) ? '%' : `${shareText(split)}%`} aria-label="Default split (the payer’s %)"
           onkeydown={(e) => { const bp = percentBp(splitInput); if (e.key === 'Enter' && bp !== null) setSplit(bp); }} onblur={() => { const bp = percentBp(splitInput); if (bp !== null) setSplit(bp); }} data-imp-share />
       </span>
-      <button type="button" class="link" onclick={reset} data-imp-reset>Start over</button>
     </div>
 
     {#if format === 'generic'}
@@ -391,15 +401,11 @@
     <div class="work">
       <div class="sheet">
         <div class="bar chips" role="group" aria-label="Rows to show">
-          {#each CHIPS as [k, label] (k)}
-            <button type="button" aria-pressed={view === k} onclick={() => setView(k)} data-imp-show={k}>{label} {counts[k]}</button>
-          {/each}
-          <span class="sep" aria-hidden="true"></span>
-          {#each APART as [k, label] (k)}
-            {#if counts[k] || view === k}<button type="button" class:warn={k === 'bad'} aria-pressed={view === k} onclick={() => setView(k)} data-imp-show={k}>{label} ({counts[k]})</button>{/if}
+          {#each VIEWS as [k, label] (k)}
+            {#if k === 'new' || k === 'in' || counts[k] || view === k}<button type="button" class:warn={k === 'bad'} aria-pressed={view === k} onclick={() => setView(k)} data-imp-show={k}>{label} {counts[k]}</button>{/if}
           {/each}
           <span class="acts">
-            <button type="button" disabled={!visible.some((r) => includable(r) && r.inc !== true)} onclick={() => setInc(visible.map((r) => r.i), true)} data-imp-include-all>Include all shown</button>
+            <button type="button" disabled={!visible.some((r) => includable(r) && !r.inc)} onclick={() => setInc(visible.map((r) => r.i), true)} data-imp-include-all>Include all shown</button>
             <button type="button" disabled={!visible.some(included)} onclick={() => setInc(visible.filter(included).map((r) => r.i), false)} data-imp-clear>Clear</button>
           </span>
         </div>
@@ -429,17 +435,23 @@
             {#each shown as r, k (r.i)}
               {@const pos = first + k}
               {@const can = includable(r)}
+              {@const likeEntry = r.like ? ledger.all.get(r.like) : undefined}
+              {@const own = r.group === 'dup' ? ledger.all.get(r.e.id) : undefined}
               <!-- svelte-ignore a11y_click_events_have_key_events (the grid's keys: Space, ↑/↓) -->
-              <div class="tr g-{r.group}" class:inc={r.inc === true} class:cur={pos === cursor} role="row" tabindex={pos === cursor ? 0 : -1} aria-selected={r.inc === true}
+              <div class="tr g-{r.group}" class:inc={r.inc} class:cur={pos === cursor} role="row" tabindex={pos === cursor ? 0 : -1} aria-selected={r.inc}
                 onclick={(e) => rowClick(e, pos)} ondblclick={(e) => rowDblClick(e, r)} onfocus={() => (cursor = pos)}
                 data-imp-row={r.i} data-imp-pos={pos} data-group={r.group} data-inc={String(r.inc)}>
-                <span class="td" role="gridcell"><input type="checkbox" checked={r.inc === true} disabled={!can} tabindex="-1" aria-label="Include row {r.n}" data-imp-inc /></span>
+                <span class="td" role="gridcell"><input type="checkbox" checked={r.inc} disabled={!can} tabindex="-1" aria-label="Include row {r.n}" data-imp-inc /></span>
                 {#each ['d', 'desc', 'amt'] as const as col (col)}
                   <span class="td" class:num={col === 'amt'} role="gridcell" data-col={col} title={col === 'desc' ? r.e.desc : undefined}>
                     {#if editing?.i === r.i && editing.col === col}
                       <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label={col === 'd' ? 'Date' : col === 'amt' ? 'Amount' : 'Memo'} data-imp-edit />
                     {:else}
                       <span class="v">{col === 'amt' ? (r.e.amt === null ? '—' : yen(r.e.amt)) : col === 'd' ? r.e.d || src.rows[r.i]?.rawD || '—' : r.e.desc || '(no memo)'}</span>
+                      {#if col === 'desc' && likeEntry}
+                        <span class="like" title="Looks like an existing entry: {entryTitle(likeEntry)}" data-imp-like-mark>Look-alike</span>
+                        <button type="button" class="mini" title="Open its History" onclick={() => onshow(likeEntry)} data-imp-like={r.like}>Show</button>
+                      {/if}
                     {/if}
                   </span>
                 {/each}
@@ -451,13 +463,13 @@
                   {:else if r.e.payer}<span class="v soft">{names[r.e.payer]}</span>{/if}
                 </span>
                 <span class="td split" role="gridcell" data-col="ps">
-                  {#if !can}<span class="soft">—</span>
+                  {#if !can || !r.inc}<span class="soft">—</span>
                   {:else if r.e.k === 's'}<span class="soft">Settlement</span>
                   {:else if editing?.i === r.i && editing.col === 'ps'}
                     <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="Split (the payer’s %)" data-imp-edit />
                   {:else}
-                    {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" aria-pressed={r.e.ps === bp} onclick={() => edit(r.i, { ps: bp })} data-imp-preset={bp}>{splitText(bp)}</button>{/each}
-                    <button type="button" class="mini custom" aria-pressed={!isPreset(r.e.ps)} title="Another split: the payer’s %" onclick={() => startEdit(r, 'ps')} data-imp-custom>{isPreset(r.e.ps) ? '%' : splitText(r.e.ps)}</button>
+                    {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" aria-pressed={r.e.ps === bp} title={splitText(bp)} onclick={() => preset(r, bp)} data-imp-preset={bp}>{tight(bp)}</button>{/each}
+                    <button type="button" class="mini custom" aria-pressed={!isPreset(r.e.ps)} title="Another split: the payer’s %" onclick={() => startEdit(r, 'ps')} data-imp-custom>{isPreset(r.e.ps) ? '%' : tight(r.e.ps)}</button>
                     {#if r.e.amt !== null && r.e.payer}<span class="otheryen" data-imp-other={finSplit(r.e.amt, r.e.ps).otherYen}>{names[other(r.e.payer)]} {yen(finSplit(r.e.amt, r.e.ps).otherYen)}</span>{/if}
                   {/if}
                 </span>
@@ -468,15 +480,15 @@
                     <button type="button" class="cell" class:soft={!r.e.cat} onclick={() => startEdit(r, 'cat')}>{r.e.cat || 'Uncategorized'}</button>
                   {:else}<span class="v soft">{r.e.cat}</span>{/if}
                 </span>
-                <span class="td why" role="gridcell" title={r.like ? `${r.why}: ${entryTitle(ledger.all.get(r.like)!)}` : r.why} data-imp-why>
+                <span class="td why" role="gridcell" title={r.why} data-imp-why>
                   <span class="txt">{r.why}</span>
-                  {#if r.like && ledger.all.get(r.like)}<button type="button" class="mini" onclick={() => onshow(ledger.all.get(r.like!)!)} data-imp-like={r.like}>Show</button>{/if}
+                  {#if own}<button type="button" class="mini" title="Open its History" onclick={() => onshow(own)} data-imp-own={r.e.id}>Show</button>{/if}
                   {#if r.rule === -1 && can}<button type="button" class="mini" onclick={() => addRule(src.rows[r.i]?.text.split(' ')[0] ?? '')} data-imp-addrule>Add rule</button>{/if}
                 </span>
               </div>
             {/each}
             </div>
-            {#if !visible.length}<p class="empty">{view === 'todo' && counts.all ? 'Every row reviewed' : 'No rows here'}</p>{/if}
+            {#if !visible.length}<p class="empty">{view === 'new' ? 'No new rows' : 'No rows here'}</p>{/if}
           </div>
         </div>
       </div>
@@ -525,18 +537,18 @@
     </div>
 
     <footer class="sum" data-imp-recon data-balanced={recon.balanced}>
-      <!-- what's going in, and the split of it; the whole equation (money out = included + excluded + …) in the title -->
+      <!-- what's going in, and the split of it; the whole equation (money out = included + left out + …) in the title;
+           the statement named only when the sums miss it -->
       <div class="lines">
         <p class="stats" title={equation}>
           <span>Including <strong data-imp-n={recon.inc.n}>{recon.inc.n}</strong> · <strong data-imp-ok-yen={recon.inc.yen}>{yen(recon.inc.yen)}</strong>
             · yours <span data-imp-mine={recon.mine}>{yen(recon.mine)}</span> / {names[partner]}’s <span data-imp-theirs={recon.theirs}>{yen(recon.theirs)}</span></span>
-          {#if counts.todo}<span class="soft">Not reviewed {counts.todo}</span>{/if}
           {#if counts.bad}<button type="button" class="link" onclick={() => setView('bad')} data-imp-review>Needs review {counts.bad}</button>{/if}
-          {#if recon.balanced}<span class="soft" data-imp-matched>✓ Matches the statement</span>{/if}
+          {#if mismatch}<span class="miss" data-imp-mismatch>Doesn’t match the statement: {mismatch}</span>{/if}
         </p>
         <p><span class="soft">Balance</span> {balanceLine(recon.netNow, names)} → <strong data-imp-net-after={recon.netAfter}>{balanceLine(recon.netAfter, names)}</strong></p>
       </div>
-      <button type="button" class="primary big" disabled={(!recon.inc.n && !recon.out.n) || sending} onclick={() => ((rest = true), (asking = true))} data-imp-commit>{sending ? 'Sending…' : `Import ${recon.inc.n}`}</button>
+      <button type="button" class="primary big" disabled={(!recon.inc.n && !recon.out.n) || sending} onclick={() => (asking = true)} data-imp-commit>{sending ? 'Sending…' : `Import ${recon.inc.n}`}</button>
     </footer>
   {/if}
   <datalist id="imp-cats">{#each cats as c (c)}<option value={c}></option>{/each}</datalist>
@@ -544,12 +556,9 @@
 
 <Sheet name="money.desk.import" bind:open={asking} title="Confirm the import" onclose={() => (asking = false)}
   confirm={{ verb: `Import ${recon.inc.n}`, disabled: !plan.length, yes: 'imp-yes', no: 'imp-no', onyes: () => void commit() }}>
-  <div class="pv" data-imp-preview data-count={recon.inc.n} data-batches={plan.length} data-marks={marking}>
-    <p class="bigp"><strong>{recon.inc.n} {recon.inc.n === 1 ? 'entry' : 'entries'}</strong> · {yen(recon.inc.yen)} · yours {yen(recon.mine)} / {names[partner]}’s {yen(recon.theirs)}</p>
-    {#if recon.out.n}
-      <p>{recon.out.n - notReviewed} excluded{notReviewed ? `, ${notReviewed} not reviewed` : ''}: remembered as excluded, so the next statement won’t ask again.</p>
-      {#if notReviewed}<label class="row"><input type="checkbox" bind:checked={rest} data-imp-rest /> Remember the {notReviewed} not reviewed as excluded too</label>{/if}
-    {/if}
+  <div class="pv" data-imp-preview data-count={recon.inc.n} data-batches={plan.length} data-marks={recon.out.n}>
+    <p class="bigp"><strong>Import {recon.inc.n}</strong>{recon.out.n ? ` · ${recon.out.n} ${recon.out.n === 1 ? 'other' : 'others'} remembered as not shared (Excluded before)` : ''}</p>
+    <p>{yen(recon.inc.yen)} · yours {yen(recon.mine)} / {names[partner]}’s {yen(recon.theirs)}</p>
     {#if reopened}<p class="soft">{reopened} excluded before {reopened === 1 ? 'is' : 'are'} included now.</p>{/if}
     <div class="balrow"><span class="soft">Balance</span> <span>{balanceLine(recon.netNow, names)}</span> <span aria-hidden="true">→</span> <strong>{balanceLine(recon.netAfter, names)}</strong></div>
     {#if plan.length > 1}<p class="soft">Sent in {plan.length} parts of up to 256; ⌘Z undoes one part at a time.</p>
@@ -579,7 +588,6 @@
   .bar label { display: inline-flex; align-items: center; gap: 6px; }
   .map { background: var(--f-surface); }
   .pct { width: 64px; }
-  .chips .sep { width: 1px; align-self: stretch; background: var(--line); }
   .chips .acts { margin-left: auto; display: inline-flex; gap: 6px; }
   .chips .warn { color: var(--danger); }
   .work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
@@ -589,8 +597,9 @@
   .grp { display: inline-flex; align-items: center; gap: 4px; }
   .catin { width: 120px; }
   .grid {
-    /* Include, Date, Memo, Amount, Paid by, Split (three presets, another, the other's yen), Category, Note */
-    --cols: 64px 100px minmax(180px, 2fr) 92px 96px 330px minmax(110px, 1fr) minmax(200px, 1.4fr);
+    /* Include, Date, Memo (a look-alike's marker in it), Amount, Paid by, Split (three presets, another, the other's
+       yen), Category, Note: no sideways scroll at 1024 */
+    --cols: 56px 96px minmax(160px, 2fr) 80px 84px 284px minmax(104px, 1fr) minmax(90px, 1.4fr);
     flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; background: var(--f-surface);
   }
   .tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; min-height: 28px; min-width: min-content; }
@@ -615,9 +624,12 @@
   .td input:not([type='checkbox']), .td select { width: 100%; height: 26px; min-height: 0; box-sizing: border-box; padding: 0 4px; border-radius: 0; }
   .td input[data-imp-edit] { border: 2px solid var(--accent); border-radius: 0; background: var(--f-surface); font-size: var(--fs-input); }
   .split { gap: 2px; }
-  .split .otheryen { margin-left: 6px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+  .split .mini { padding: 0 5px; }
+  .split .otheryen { flex: none; margin-left: 4px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
   .imp .mini[aria-pressed='true'] { background: var(--f-surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
   .why { color: var(--ink-2); }
+  .like { flex: none; margin-left: auto; color: var(--danger); }
+  .miss { color: var(--danger); font-weight: 600; }
   /* one line, an ellipsis, the whole note in its title; Add rule under a mouse (or the keyboard) */
   .why .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (hover: hover) {

@@ -373,6 +373,13 @@ describe('the admin’s import (fin_import)', () => {
     ]);
   });
 
+  it('a left-out mark (fin_x, no payer) is kept under A, as the config is; a re-run a duplicate', () => {
+    expect(store.fin.importRows({ rows: [{ type: 'fin_x', data: mark }] })).toEqual({ ok: true, dry: false, added: 1, dup: 0, bad: 0 });
+    expect(store.fin.importRows({ rows: [{ type: 'fin_x', data: mark }] })).toMatchObject({ added: 0, dup: 1 });
+    expect(a('snapshot').rows.events.map((r: unknown[]) => [r[1], r[2], r[3]])).toEqual([['A', `fin-imp-fin_x|${mark.id}`, 'fin_x']]);
+    expect(store.fin.check()).toMatchObject({ drift: false, n: 0 });
+  });
+
   it('refuses a chunk past FIN_IMPORT_MAX rows', () => {
     expect(store.fin.importRows({ rows: Array.from({ length: FIN_IMPORT_MAX + 1 }, (_, i) => ({ type: 'fin_e', data: entry(`x${i}`) })) })).toEqual({ ok: false, error: 'bad_request' });
   });

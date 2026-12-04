@@ -186,11 +186,6 @@
   let drawer = $state<HistoryTarget | null>(null);
   let drawerFrom: HTMLElement | null = null;
   /** The 履歴 drawer opened on `t`, the focus on its ✕. */
-  /** The day the record took an entry (Tokyo; the import's "Imported on"), null unknown. */
-  function importedOn(id: string): string | null {
-    const at = store.slots.get(`fin_e|${id}`)?.at;
-    return at ? localDateAt(Date.parse(at)) : null;
-  }
   function openDrawer(t: HistoryTarget): void {
     drawerFrom = opener();
     drawer = t;
@@ -471,8 +466,7 @@
       {#if importSeen}
         <div class="pane" style:display={tab === 'imp' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
-            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `Import rules (${rules.length})`)}
-              when={importedOn} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
+            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `Import rules (${rules.length})`)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
           {/snippet}</Lazy>
         </div>
       {/if}
