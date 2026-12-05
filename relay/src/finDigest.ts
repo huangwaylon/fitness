@@ -1,36 +1,11 @@
-// The money's parts the relay's tools share with the record (scripts/record.ts fin-import and verify-dump;
+// The money's parts the relay's tools share with the record (scripts/record.ts verify-dump, scripts/fin-sources.ts;
 // src/finance.ts): dependency-free but the pure contract, as Node runs the tools by stripping types (no parameter
 // properties anywhere they import).
-import { isFinType, type FinType } from '../../app/src/lib/contract/finSlot.ts';
-import { finImportOf, type FinEntry, type FinLogRow } from '../../app/src/lib/contract/finance.ts';
+import { isFinType } from '../../app/src/lib/contract/finSlot.ts';
+import type { FinLogRow } from '../../app/src/lib/contract/finance.ts';
 
-/** An import request's rows at most (record.ts sends FIN_IMPORT_CHUNK). */
-export const FIN_IMPORT_MAX = 500;
-/** The import's event ids' prefix (`fin-imp-<slot>`): no phone may send one (store.ts keep), so a slot whose event id
- *  starts with it was written last by the import. */
-export const FIN_IMPORT_ID = 'fin-imp-';
-
-/** An import's file read as the relay will read it (record.ts fin-import; contract/finance.ts finImportOf): the rows
- *  it refuses (their indexes), and each slot's first row to send (the relay keeps the first: a repeat is counted a
- *  duplicate here, never sent, so neither a dry run across chunks nor the file's balance counts it twice), with the
- *  counts per type and the entries kept. */
-export function finImportPlan(rows: readonly unknown[]): { send: unknown[]; refused: number[]; repeats: number; types: Record<FinType, number>; entries: FinEntry[] } {
-  const types: Record<FinType, number> = { fin_e: 0, fin_t: 0, fin_c: 0, fin_b: 0 };
-  const send: unknown[] = [], refused: number[] = [], entries: FinEntry[] = [], slots = new Set<string>();
-  let repeats = 0;
-  for (const [i, r] of rows.entries()) {
-    const got = finImportOf(r);
-    if (!got) refused.push(i);
-    else if (slots.has(got.slot)) repeats++;
-    else {
-      slots.add(got.slot);
-      send.push(r);
-      types[got.type]++;
-      if (got.entry) entries.push(got.entry);
-    }
-  }
-  return { send, refused, repeats, types, entries };
-}
+/** `fin_reset`'s confirm token (finance.ts reset): the body must carry it (it deletes the money). */
+export const FIN_RESET_CONFIRM = 'reset-the-money-pre-go-live';
 
 /** A fin_log row as the digest reads it (the nightly check's, finance.ts check; a dump's, finDumpCheck). */
 export const finLogRowText = (r: FinLogRow): string => `${JSON.stringify(r)}\n`;

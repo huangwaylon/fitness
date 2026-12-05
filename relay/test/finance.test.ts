@@ -8,8 +8,7 @@ import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } fr
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
 import { FIN_RESET_CONFIRM, PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS } from '../src/finance.ts';
-import { FIN_IMPORT_MAX, finImportPlan, sha256Hex } from '../src/finImport.ts';
-import { finNet } from '../../app/src/lib/contract/finance.ts';
+import { sha256Hex } from '../src/finDigest.ts';
 import { FIN_AUDIENCE, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { EVENT_TYPES } from '../../app/src/lib/contract/api.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
@@ -488,64 +487,6 @@ describe('the nightly check (fincheck)', () => {
   });
 });
 
-describe('the admin’s import (fin_import)', () => {
-  const rows = [
-    { type: 'fin_e', data: entry('i1') },
-    { type: 'fin_e', data: entry('i2', { payer: 'B', ps: 8000 }) },
-    { type: 'fin_t', data: tpl },
-    { type: 'fin_c', data: cfg },
-    { type: 'fin_e', data: entry('bad', { amt: 0 }) },
-    { type: 'food', data: {} }
-  ];
-  it('keeps entries as sent (never marked imp), writes fin_log (who imp), counts; a re-run is all duplicates; dry writes nothing', () => {
-    expect(store.fin.importRows({ rows, dry: true })).toEqual({ ok: true, dry: true, added: 4, dup: 0, bad: 2 });
-    expect(a('snapshot').rows.events).toEqual([]);
-    expect(store.fin.importRows({ rows })).toEqual({ ok: true, dry: false, added: 4, dup: 0, bad: 2 });
-    expect(store.fin.importRows({ rows })).toEqual({ ok: true, dry: false, added: 0, dup: 4, bad: 2 });
-    const evs = a('snapshot').rows.events;
-    expect(evs.map((r: unknown[]) => [r[1], r[2], r[3]])).toEqual([['A', 'fin-imp-fin_e|i1', 'fin_e'], ['B', 'fin-imp-fin_e|i2', 'fin_e'], ['B', 'fin-imp-fin_t|rent', 'fin_t'], ['A', 'fin-imp-fin_c|cfg', 'fin_c']]);
-    expect(JSON.parse(evs[0][4])).toEqual(entry('i1'));
-    expect(finLog().map((r) => r.who)).toEqual(['imp', 'imp', 'imp', 'imp']);
-    expect(notices.at(-1)?.[1]).toBe(false);
-    // a slot a phone has written since is never written over
-    a('event', ev('a1', 'fin_e', entry('i3')));
-    expect(store.fin.importRows({ rows: [{ type: 'fin_e', data: entry('i3', { amt: 5 }) }] })).toMatchObject({ added: 0, dup: 1 });
-    expect(store.fin.check()).toMatchObject({ drift: false, n: 3 });
-    expect(logged.filter(([e]) => e === 'fin.import').map(([, d]) => ({ ...d, ms: 0 }))).toEqual([
-      { dry: true, added: 4, dup: 0, bad: 2, ms: 0 }, { dry: false, added: 4, dup: 0, bad: 2, ms: 0 }, { dry: false, added: 0, dup: 4, bad: 2, ms: 0 }, { dry: false, added: 0, dup: 1, bad: 0, ms: 0 }
-    ]);
-  });
-
-  it('never a bank line (an owner\'s, sent by its owner alone) nor an entry marked imp', () => {
-    expect(store.fin.importRows({ rows: [{ type: 'fin_b', data: line() }, { type: 'fin_e', data: { ...entry('m1'), imp: 1 } }] })).toEqual({ ok: true, dry: false, added: 0, dup: 0, bad: 2 });
-    expect(a('snapshot', { kinds: 'bank' }).rows.events).toEqual([]);
-  });
-
-  it('refuses a chunk past FIN_IMPORT_MAX rows', () => {
-    expect(store.fin.importRows({ rows: Array.from({ length: FIN_IMPORT_MAX + 1 }, (_, i) => ({ type: 'fin_e', data: entry(`x${i}`) })) })).toEqual({ ok: false, error: 'bad_request' });
-  });
-
-  it('refuses a `sync` (the upsert retired 2026-11-30), dry or not, writing and logging nothing; a phone may not send the import’s ids', () => {
-    const n = finLog().length;
-    for (const sync of [true, false, 'yes']) {
-      expect(store.fin.importRows({ sync, rows: [{ type: 'fin_e', data: entry('s1'), base: null }] })).toEqual({ ok: false, error: 'bad_request' });
-      expect(store.fin.importRows({ sync, dry: true, rows: [{ type: 'fin_e', data: entry('s1'), base: null }] })).toEqual({ ok: false, error: 'bad_request' });
-    }
-    expect(a('snapshot').rows.events).toEqual([]);
-    expect(finLog()).toHaveLength(n);
-    expect(logged.filter(([e]) => e === 'fin.import')).toEqual([]);
-    expect(store.fin.check()).toMatchObject({ drift: false, n: 0 });
-    expect(a('event', ev('fin-imp-fin_e|s9|x', 'fin_e', entry('s9')))).toMatchObject({ ok: false, error: 'bad_request' });
-  });
-
-  it('a slot held under the import’s later id (`fin-imp-<slot>|<at>`, as the 11-28 carry-over’s rows) is a duplicate on a re-import', () => {
-    store.fin.importRows({ rows: [{ type: 'fin_e', data: entry('i9') }] });
-    db.sql.exec("UPDATE events SET id = 'fin-imp-fin_e|i9|2026-11-28T12:00:00.000Z' WHERE slot = 'fin_e|i9'");
-    expect(store.fin.importRows({ rows: [{ type: 'fin_e', data: entry('i9', { amt: 5 }) }] })).toMatchObject({ added: 0, dup: 1 });
-    expect(JSON.stringify(logged.filter(([e]) => e === 'fin.import'))).not.toMatch(/lunch|Dining|1000/);
-  });
-});
-
 describe('the history (finlog: the desktop’s)', () => {
   it('fin_log’s rows by seq, paged; one row’s history by id; newest first', () => {
     for (let i = 0; i < 3; i++) a('event', ev(`a${i}`, 'fin_e', entry('e1', { amt: 1000 + i })));
@@ -637,17 +578,6 @@ describe('the security review’s findings (2026-11-28)', () => {
     now += 60_000;
     for (let i = 0; i <= PAIR_TRIES_PER_MINUTE; i++) call(undefined, 'pairredeem', { code: 'ZZZZ-ZZZZ' });
     expect(logged.filter(([e, d]) => e === 'fin.pair' && d.why === 'busy')).toHaveLength(2);
-  });
-
-  it('no phone squats an import id; the import writes its row past an id squatted before this rule', () => {
-    for (const k of [g, a]) expect(k('event', ev('fin-imp-fin_c|cfg', 'find', { kind: 'fish', id: 'koi' }))).toEqual({ ok: false, error: 'bad_request' });
-    // (a squat from before: a guest's row under the config's import id)
-    db.sql.exec("INSERT INTO ids (id) VALUES ('fin-imp-fin_c|cfg')");
-    db.sql.exec("INSERT INTO events (id, at, person, type, data, slot, late) VALUES ('fin-imp-fin_c|cfg', '2026-11-27T00:00:00.000Z', 'G', 'find', '{}', NULL, NULL)");
-    expect(store.fin.importRows({ rows: [{ type: 'fin_c', data: cfg }] })).toMatchObject({ added: 1, dup: 0 });
-    expect(a('snapshot', { kinds: 'fin' }).rows.events.map((r: unknown[]) => r[3])).toEqual(['fin_c']);
-    expect(store.fin.check()).toMatchObject({ drift: false });
-    expect(store.fin.importRows({ rows: [{ type: 'fin_c', data: cfg }] })).toMatchObject({ added: 0, dup: 1 });
   });
 
   it('the guest learns nothing of a money id: forbidden before the duplicate check', () => {
@@ -822,39 +752,6 @@ describe('the nightly check: each kind of drift', () => {
     // (an entry slot that doesn't read counted once, its log row's `after` unreadable too)
     db.sql.exec("UPDATE fin_log SET after = '{not json' WHERE id = 'e1'");
     expect(store.fin.check()).toMatchObject({ bad: 1, drift: true });
-  });
-});
-
-describe('the import: the edges', () => {
-  it('a chunk of exactly FIN_IMPORT_MAX rows; a slot twice in one chunk a duplicate; junk rows bad; one notice, none for nothing new', () => {
-    const rows = Array.from({ length: FIN_IMPORT_MAX }, (_, i) => ({ type: 'fin_e', data: entry(`x${i % 499}`, i === 1 ? { del: T0 } : {}) }));
-    expect(store.fin.importRows({ rows })).toEqual({ ok: true, dry: false, added: 499, dup: 1, bad: 0 });
-    expect(notices).toHaveLength(1);
-    expect(store.fin.importRows({ rows: [null, 'x', { type: 'fin_e' }, { type: 'fin_e', data: [] }, { type: 'fin_e', data: { ...entry('y'), extra: 1 } }, { type: 'fin_e', data: entry('x1') }] }))
-      .toEqual({ ok: true, dry: false, added: 0, dup: 1, bad: 5 });
-    expect(notices).toHaveLength(1);
-    expect(store.fin.check()).toMatchObject({ drift: false, n: 498 });
-    expect(store.fin.importRows({ rows: 'x' })).toEqual({ ok: false, error: 'bad_request' });
-  });
-  it('the tool\'s plan (record.ts fin-import): a slot repeated across chunks counted once, its balance the first row\'s, as the relay keeps', () => {
-    const rows = [
-      { type: 'fin_e', data: entry('e1', { amt: 1000 }) }, { type: 'fin_e', data: entry('e2', { amt: 400 }) }, { type: 'fin_c', data: cfg },
-      { type: 'fin_e', data: entry('e1', { amt: 9000 }) }, { type: 'fin_c', data: cfg }, { type: 'fin_t', data: tpl }
-    ];
-    const p = finImportPlan(rows);
-    expect({ ...p, entries: p.entries.length }).toEqual({ send: [rows[0], rows[1], rows[2], rows[5]], refused: [], repeats: 2, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 0 }, entries: 2 });
-    expect(finNet(p.entries)).toBe(700);
-    // sent in chunks of 2 (each its own request: the relay's `seen` per request), dry then for real: the same counts
-    for (const dry of [true, false]) {
-      const sum = { added: 0, dup: p.repeats, bad: 0 };
-      for (let i = 0; i < p.send.length; i += 2) {
-        const r = store.fin.importRows({ rows: p.send.slice(i, i + 2), dry }) as Record<string, number>;
-        for (const k of ['added', 'dup', 'bad'] as const) sum[k] += r[k];
-      }
-      expect(sum).toEqual({ added: 4, dup: 2, bad: 0 });
-    }
-    expect(store.fin.check()).toMatchObject({ drift: false, net: 700 });
-    expect(finImportPlan([null, { type: 'fin_e', data: entry('x', { amt: 0 }) }, { type: 'fin_e', data: entry('y') }]).refused).toEqual([0, 1]);
   });
 });
 

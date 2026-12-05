@@ -3,7 +3,7 @@
 // the all-time balance.
 import { describe, expect, it } from 'vitest';
 import {
-  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finNet, finSplit, finTemplateOf, finValid, type FinEntry
+  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finClean, finConfigOf, finEntryOf, finInstanceId, finNet, finSplit, finTemplateOf, finValid, type FinEntry
 } from './finance.ts';
 import { finSlot, isFinType } from './finSlot.ts';
 import { mulberry32 } from '../random.ts';
@@ -189,25 +189,9 @@ describe('cleaning: whatever is typed, the record keeps what it cleaned (a prope
   });
 });
 
-describe('an import\'s row (finImportOf: the relay\'s and record.ts\'s one parse)', () => {
-  it('cleans, checks it as its type\'s op (never marked imp any more), names its slot; never a bank line', () => {
-    expect(finImportOf({ type: 'fin_e', data: entry({ desc: ' lunch ' }) })).toEqual({
-      type: 'fin_e', d: entry(), slot: `fin_e|${UUID}`, entry: finEntryOf(entry())
-    });
-    expect(finImportOf({ type: 'fin_e', data: entry({ imp: 1 }) })).toBeNull();
+describe('finValid', () => {
+  it('a members\' op as its type\'s (never marked imp); a bank line is finBank.ts\'s', () => {
     expect([finValid('fin_e', entry()), finValid('fin_e', entry({ imp: 1 })), finValid('fin_b', entry())]).toEqual([true, false, false]);
-    expect(finImportOf({ type: 'fin_b', data: { id: 'A:x', acct: 'sony', d: '2026-11-03', yen: -700, bal: 10, memo: 'm' } })).toBeNull();
-    expect(finImportOf({ type: 'fin_t', data: tpl() })).toEqual({ type: 'fin_t', d: tpl(), slot: 'fin_t|rent-1', entry: null });
-    expect(finImportOf({ type: 'fin_c', data: cfg() })).toMatchObject({ slot: 'fin_c|cfg', entry: null });
-    // (a template or the config never marked)
-    expect(finImportOf({ type: 'fin_t', data: tpl() })?.d.imp).toBeUndefined();
-  });
-
-  it('refuses a row not {type, data}, a type not the money\'s, data its type refuses or with no slot', () => {
-    for (const bad of [null, 'x', [], {}, { type: 'fin_e' }, { type: 'fin_e', data: [] }, { type: 'food', data: entry() }, { type: 'fin_e', data: entry({ amt: 0 }) },
-      { type: 'fin_t', data: tpl({ id: 'a#b' }) }, { type: 'fin_c', data: cfg({ id: 'x' }) }, { type: 'fin_c', data: cfg({ cats: [1] }) }]) {
-      expect(finImportOf(bad), JSON.stringify(bad)).toBeNull();
-    }
   });
 });
 

@@ -21,8 +21,7 @@ import type { PersonId } from '../types.ts';
 import { isLocalDate } from './api.ts';
 import { cleanLine } from './text.ts';
 import { isInt, isMs, only } from './ops.ts';
-import { isRec } from './guards.ts';
-import { FIN_AUDIENCE, FIN_CFG_ID, finSlot, isFinId, isFinType, isTplId, type FinType } from './finSlot.ts';
+import { FIN_CFG_ID, isFinId, isTplId, type FinType } from './finSlot.ts';
 export type { FinType };
 
 type Rec = Record<string, unknown>;
@@ -166,18 +165,6 @@ export function finConfigOf(d: Rec): FinConfig | null {
  *  The record's whole check's (contract/shopCheck.ts validEvent). */
 export const finValid = (type: FinType, d: Rec): boolean =>
   type === 'fin_e' ? finEntryOf(d) !== null : type === 'fin_t' ? finTemplateOf(d) !== null : type === 'fin_c' && finConfigOf(d) !== null;
-
-/** An import's row (`{type, data}`: the admin's, relay/src/finance.ts importRows and relay/scripts/record.ts
- *  fin-import; the old app's rows) as the record keeps it: cleaned (finClean), checked as its type's op (a members'
- *  type only: never a bank line, an owner's), with its slot (contract/finSlot.ts) and, an entry's, the entry; null
- *  when refused. @public (relay/) */
-export function finImportOf(r: unknown): { type: FinType; d: Rec; slot: string; entry: FinEntry | null } | null {
-  if (!isRec(r) || !isFinType(r.type) || FIN_AUDIENCE[r.type] !== 'members' || !isRec(r.data)) return null;
-  const type = r.type, d: Rec = finClean(type, r.data);
-  const entry = type === 'fin_e' ? finEntryOf(d) : null;
-  const slot = finValid(type, d) ? finSlot(type, d) : null;
-  return slot ? { type, d, slot, entry } : null;
-}
 
 /** A template's entry id for a month: `<template id>#YYYY-MM`. */
 export const finInstanceId = (templateId: string, month: string): string => `${templateId}#${month}`;

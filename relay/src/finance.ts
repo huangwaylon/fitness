@@ -1,19 +1,20 @@
 // The shared money on the relay (docs/finance.md "The record"; contract app/src/lib/contract/finance.ts): members only.
 // The `fin_*` rows are ordinary `events` rows; this file adds fin_log (append-only, an op's before/after), the money
-// snapshot, pairing codes, the nightly check, finlog reads and the admin's import. Counts only in the log.
+// snapshot, pairing codes, the nightly check, finlog reads and the admin's reset. Counts only in the log.
 // Free of the Workers runtime (test/finance.test.ts).
-import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finEntryOf, finImportOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
+import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finEntryOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
 import { FIN_TYPES, isFinType, isOwnerType, ownerOfId, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { finBankOf, linkAgrees, type FinBank } from '../../app/src/lib/contract/finBank.ts';
 import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
 import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { eventRow, lateRows, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
 import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
-import { FIN_IMPORT_ID, FIN_IMPORT_MAX, finLogRowText, Sha256, sha256Hex } from './finImport.ts';
+import { FIN_RESET_CONFIRM, finLogRowText, Sha256, sha256Hex } from './finDigest.ts';
 import type { Bind, Sql } from './storeSchema.ts';
 
 export const FIN_TABLES = [
-  // (`who`: the sender, or `imp` for the admin's import; `before` null for a slot's first op)
+  // (`who`: the sender, or `imp` (the admin's import, retired 2026-12-06: its rows read as they are); `before` null for a
+  // slot's first op)
   'CREATE TABLE IF NOT EXISTS fin_log (seq INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, type TEXT NOT NULL, id TEXT NOT NULL, before TEXT, after TEXT NOT NULL)',
   // (one row's history, `finlog {id}`: a row of its own an op, on fin_log, never on `events`)
   'CREATE INDEX IF NOT EXISTS fin_log_id ON fin_log (id, seq)',
@@ -56,17 +57,15 @@ export const FINLOG_SCAN_MAX = 2_000;
 const CHECK_META = 'fin_check';
 /** The meta row of fin_log's digest at the last check: `{seq, h}` (SHA-256 over its rows up to `seq`, rowText). */
 const DIGEST_META = 'fin_digest';
-/** `fin_reset`'s confirm token: the body must carry it (it deletes the money). */
-export const FIN_RESET_CONFIRM = 'reset-the-money-pre-go-live';
+export { FIN_RESET_CONFIRM };
 /** Whether the money is before its go-live (the record rebuilt from its sources: docs/finance.md "The nightly check"):
  *  `fin_reset` is refused once this is false. Set false at the cutover, with the sources tool's --wipe gone. */
 const FIN_PRE_LIVE = true;
 /** The drifted slots an admin's check returns at most (never logged). */
 const DRIFT_IDS_MAX = 50;
-/** A run of groups (`finlog {run}`): `run-` and a stamp (the desk's import), or `run-rebuild-` and one (scripts/fin-rebuild.ts), its groups `<run>-<i>-0`. */
-const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-(rebuild-)?\w{1,40}$/.test(v);
-/** A run id (`fin_import {run}`): the tools' `imp-…`. */
-const isRunId = (v: unknown): v is string => typeof v === 'string' && /^[\w.:-]{1,64}$/.test(v);
+/** A run of groups (`finlog {run}`): `run-` and a stamp (the desk's import), or `run-src-` and one (scripts/fin-sources.ts;
+ *  v2's `run-rebuild-`), its groups `<run>-<i>`. */
+const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-((rebuild|src)-)?\w{1,40}$/.test(v);
 /** A value as JSON with its objects' keys sorted (two payloads equal whatever their key order). */
 function canon(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
@@ -115,9 +114,9 @@ export class FinCore {
 
   // ---------------------------------------------------------------- the log
 
-  /** An op kept (store.ts keep, the import): its row of fin_log, in the op's transaction; none when it changes nothing
+  /** An op kept (store.ts keep): its row of fin_log, in the op's transaction; none when it changes nothing
    *  (`after` the data `before` was, whatever its keys' order). `g`: its batch (FIN_LOG_G). */
-  note(at: string, who: Who | 'imp', type: FinType, id: string, before: string | null, after: string, g: string | null = null): void {
+  note(at: string, who: Who, type: FinType, id: string, before: string | null, after: string, g: string | null = null): void {
     if (before !== null && (before === after || canonText(before) === canonText(after))) return;
     this.b.io.sql.exec('INSERT INTO fin_log (at, who, type, id, before, after, g) VALUES (?, ?, ?, ?, ?, ?, ?)', at, who, type, id, before, after, g);
   }
@@ -411,54 +410,5 @@ export class FinCore {
     } catch {
       return 0;
     }
-  }
-
-  // ---------------------------------------------------------------- the import
-
-  /**
-   * The admin's `fin_import {rows: [{type, data}], dry?}` (record.ts fin-import; docs/finance.md "Import"): each row a
-   * contract payload of a members' `fin_*` type (never a bank line), cleaned and checked as a phone's op is
-   * (contract/finance.ts finImportOf), kept under event id `fin-imp-<slot>` with its fin_log row (`who` imp).
-   * Idempotent: a row whose slot holds a row already (the import's, or a phone's since) is a duplicate, never written
-   * over (no phone may send a `fin-imp-` id: store.ts keep; an id taken by an older row of another type, the row gets
-   * `fin-imp-<slot>|<at>`). One transaction; `dry`: counted, nothing written. Counts only (the per-person balance is the
-   * tool's, from the file). `run`: the run's id, every chunk's (the tools'), each fin_log row's `g`; absent,
-   * `imp-<the first row's at>`.
-   */
-  importRows(o: Rec): Reply {
-    const rows = o.rows, dry = o.dry === true;
-    if (!Array.isArray(rows) || rows.length > FIN_IMPORT_MAX || (o.run !== undefined && !isRunId(o.run))) return fail('bad_request');
-    // (`sync`: the upsert retired 2026-11-30; refused, so an old tool's request is never read as a plain import)
-    if (o.sync !== undefined) return fail('bad_request');
-    let run = o.run as string | undefined;
-    const t0 = this.b.io.now();
-    let last = '';
-    const out = this.b.io.tx(() => {
-      const c = { added: 0, dup: 0, bad: 0 };
-      const seen = new Set<string>();
-      for (const r of rows as unknown[]) {
-        const got = finImportOf(r);
-        if (!got) {
-          c.bad++;
-          continue;
-        }
-        const { type, d, slot } = got;
-        if (seen.has(slot) || this.b.slotRow(slot)) {
-          c.dup++;
-          continue;
-        }
-        seen.add(slot);
-        c.added++;
-        if (dry) continue;
-        const id = `${FIN_IMPORT_ID}${slot}`, json = JSON.stringify(d), at = (last = this.b.nextAt());
-        this.b.put(this.b.known(id) ? `${id}|${at}` : id, at, type === 'fin_c' ? 'A' : (d.payer as PersonId), type, json, slot, null);
-        this.note(at, 'imp', type, String(d.id), null, json, (run ??= `imp-${at}`));
-      }
-      return c;
-    });
-    this.b.io.log?.('fin.import', { dry, ...out, ms: this.b.io.now() - t0 });
-    // (the members' phones fetch them; never the guest, who sees none: room.ts guestNotice)
-    if (last) this.b.io.notify({ what: 'event', who: 'A', at: last, rev: this.b.rev() }, false);
-    return { ok: true, dry, ...out };
   }
 }

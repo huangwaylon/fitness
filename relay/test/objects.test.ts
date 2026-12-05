@@ -227,23 +227,12 @@ describe('IslandStore', () => {
     expect(added()).toContainEqual({ e: 'do.error', l: 2, d: { where: 'notify', name: 'Error', msg: 'reset' } });
   });
 
-  it('fin_import: a chunk only while the day’s rows written are under half the Free plan’s; the log not answering, none', async () => {
+  it('fin_import: retired (2026-12-06: scripts/fin-sources.ts sends ordinary ops), refused and nothing written', async () => {
     const s = make();
     const rows = [{ type: 'fin_e', data: { id: 'i1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: '', cat: '' } }];
-    let pct = 49;
-    log.writes = () => Promise.resolve({ pct });
-    expect(await admin(s, { op: 'fin_import', rows })).toEqual({ status: 200, body: { ok: true, dry: false, added: 1, dup: 0, bad: 0 } });
-    pct = 50;
-    const r = await s.adminSigned(...(await sign({ op: 'fin_import', rows: [] })));
-    expect([r.status, JSON.parse(r.body)]).toEqual([429, { ok: false, error: 'budget', pct: 50 }]);
-    log.writes = () => Promise.reject(new Error('down'));
-    expect((await s.adminSigned(...(await sign({ op: 'fin_import', rows })))).body).toBe('{"ok":false,"error":"budget","pct":-1}');
-    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fincheck' })))).body)).toMatchObject({ ok: true, n: 1, drift: false });
-    // the retired sync (`sync`, 2026-11-30): refused, nothing written
     log.writes = () => Promise.resolve({ pct: 0 });
-    const old = await s.adminSigned(...(await sign({ op: 'fin_import', sync: true, rows: [{ ...rows[0], data: { ...rows[0].data, id: 'i2' }, base: null }] })));
-    expect([old.status, JSON.parse(old.body)]).toEqual([200, { ok: false, error: 'bad_request' }]);
-    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fincheck' })))).body)).toMatchObject({ ok: true, n: 1 });
+    expect(await admin(s, { op: 'fin_import', rows })).toEqual({ status: 200, body: { ok: false, error: 'bad_request' } });
+    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fincheck' })))).body)).toMatchObject({ ok: true, n: 0 });
   });
 
   it('restored() starts a new epoch', async () => {

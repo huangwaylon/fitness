@@ -56,9 +56,6 @@ const QUIET_OK = new Set(['places_ingest']);
  *  bookmark, an epoch, a load, the corrections, the counts, a backup by hand, the weather, a purge. */
 const ESSENTIAL_OPS: ReadonlySet<string> = new Set(['restore', 'bookmark', 'rev', 'load', 'adjust', 'walletset', 'inbody', 'promote', 'counts', 'backup', 'wx', 'logpurge']);
 
-/** The money's import (fin_import) stops past this share of the day's rows written (the account's: log.ts writes). */
-const FIN_IMPORT_WRITES_PCT = 50;
-
 export class IslandStore extends DurableObject<Env> implements StoreRoom {
   private core: StoreCore;
   /** The rows each request wrote and read (reqMeta.ts countingSql): the log's `req` `rw`, `rr`. */
@@ -464,8 +461,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    * - `backup`: the daily backup now (archive.ts), whether or not today's is up (it replaces it); its outcome;
    * - `wx {refresh?, s?, fx?}`: the room's real weather (index.ts wxAdmin): fetch it now, put a fixture timeline in, or
    *   say how it is;
-   * - `fin_import {rows, dry?, run?}`: the shared money's rows (finance.ts importRows: idempotent by id), refused
-   *   past FIN_IMPORT_WRITES_PCT of the day's rows written; `fincheck {ack?}`: the nightly check now (its balance the
+   * - the shared money: `fincheck {ack?}`: the nightly check now (its balance the
    *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check); `fin_reset {confirm,
    *   dry?}`: before the go-live, every money row and fin_log's deleted, a new epoch (finance.ts reset).
    */
@@ -571,12 +567,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       // the decor caps' kept counts against the rows' (`fix`: the rows' taken)
       case 'decorcheck':
         return this.core.decorCheck(o);
-      // the shared money (finance.ts): an import's chunk, only while the day's writes are under half the Free plan's
-      case 'fin_import': {
-        const w = await logDo(this.env).writes().catch(() => null);
-        if (!w || w.pct >= FIN_IMPORT_WRITES_PCT) return { ok: false, error: 'budget', pct: w?.pct ?? -1 };
-        return this.core.fin.importRows(o);
-      }
+      // the shared money (finance.ts)
       case 'fincheck':
         return { ok: true, ...this.core.fin.check(o.ack === true) };
       // the money made empty before its go-live, for the sources tool's replay (finance.ts reset: its confirm; `dry`)

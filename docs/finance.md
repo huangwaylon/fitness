@@ -58,7 +58,7 @@ Four event types, a slot per id, the latest op kept as any slot. Who reads each 
   日用品 · 家賃 · 光熱費 · 交通 · 旅行 · その他).
 - Texts are cleaned (`finClean`) then checked (`finValid`, `finBankOf`, from `contract/shopCheck.ts validEvent`).
 - **`fin_log`:** append-only `(seq, at, who, type, id, before, after, g)`, a row per op that changes its slot (`who`
-  the sender or `imp`); `g` a desk group's first event id or an import's run (`fin_import {run}`), else null.
+  the sender; `imp` the retired admin import's rows); `g` a desk group's first event id or a run's group, else null.
   Never changed (`FIN_LOG_TOUCH`). Dumped; `load` by `seq` (a clash skipped: `fin_clash`). Indexes `fin_log_id`,
   partial `fin_log_g`.
 
@@ -231,7 +231,6 @@ On `/api` (members; the guest `forbidden`):
 | `finlog` | `id?`, `type?`, `who?` (`'A'`·`'B'`·`'imp'`), `g?` or `run?` (a run's groups), `after?` (a `seq`), `desc?`, `limit?` (≤ 100, 100) | `{ok, rows: [[seq, at, who, type, id, before, after, g]], next?}` |
 | `paircode` | | `{ok, code: 'ABCD-EFGH', exp}`; `busy` with 3 live |
 | `pairredeem` | `code` (no key) | `{ok, me, key}`, or `forbidden` `code` (wrong, used, expired), `busy` |
-| `/admin` `fin_import` | `rows`, `dry?`, `run?` ([Import](#import); a `sync` is `bad_request`) | counts |
 
 A full money snapshot reads by `events_type_person`, a poll by `events_at`. **`finlog`** (`finance.ts history`): by
 `seq` past `after`, `g` the 8th element; read on while `next`. `id` always served; else `budget` past the read budget;
@@ -256,20 +255,21 @@ the slot or the log is fixed). `verify-dump` checks a backup's money offline: fi
 longer than the live one, and its SHA-256 up to the dump's `finHead.seq` that head's.
 
 **`fin_reset {confirm, dry?}`** (admin; pre-go-live, `FIN_PRE_LIVE`): one transaction deletes every `fin_*` row and
-fin_log, clears `fin_digest`/`fin_check`, a new epoch (the sources tool's `--wipe`).
+fin_log, clears `fin_digest`/`fin_check`, a new epoch (the sources tool's `--wipe`; ids stay known).
 
-## Import
-`node scripts/record.ts fin-import [dry] <file.json>` (from `relay/`, the admin's keys; the old app's rows): a JSON
-array of `{type, data}`, each a members' contract payload (`fin_e` · `fin_t` · `fin_c`; never `imp` or `fin_b`).
-- Checked locally first: one bad row and nothing is sent. Sent 200 rows a signed `fin_import` (refused `budget` past
-  50 % of the day's rows written: run it early in the UTC day).
-- Idempotent by id (event id `fin-imp-<slot>`, which no phone may send): a re-run is all duplicates, a slot a phone
-  wrote never written over. Prints counts and the file's balance per person; the log keeps counts.
+## Sources
+Till the go-live `relay/scripts/fin-sources.ts` (logic `scripts/fin/`; code only) rebuilds the money from the old
+sheet (read as the old app reads it), each account's whole statement and decisions.json (line decisions by key,
+v2-made entries). Counts on the terminal, details in a 0600 file under `~/.config/island-fund/`. From `relay/`:
+1. `node scripts/record.ts dump > <dump.json>`; `node scripts/fin-sources.ts sheet <sheet.json>`.
+2. `… export <decisions.json> --sheet-file <sheet.json>`.
+3. `… plan --csv sony=<csv> --decisions <f> --rules <rules.json> [--pairs <pairs.json>] --sheet-file <f> [--wipe]`
+   (`relay/scripts/fin/plan.ts`: links, classes, parity); a block: exit 1.
+4. `… apply <plan's flags> [--wipe --dump <dump.json>]`: the dump checked, `fin_reset`, the target as each row's
+   person in groups `run-src-<stamp>-<i>`; a refusal or a plan again not empty: exit 1.
+5. `node scripts/record.ts fincheck`: no drift.
 
-## The rebuild
-v2's one-off (ran 2026-12-05; v3's sources tool replaces it): `node scripts/fin-rebuild.ts dry|run <acct>=<csv>
-<confirm.json>` (from `relay/`; plan, links, parity and the `Confirm` schema: `scripts/finRebuild.ts`). Groups
-`run-rebuild-<stamp>-<i>`; a group refused, or a plan again not empty: exit 1.
+**Cutover:** a last run; the old app retired; `oldSheet.ts`, the old seed, legacy ids, `--wipe` deleted; `FIN_PRE_LIVE` false.
 
 ## Budgets
 - **Rows:** steady use ~30 written a day; an op ~8 rows.
@@ -284,14 +284,13 @@ v2's one-off (ran 2026-12-05; v3's sources tool replaces it): `node scripts/fin-
   `cleanOrder.test.ts`, `lib/finance/*.test.ts`, `store/demo/fin.test.ts`.
 - UI logic: `components/finance/*.test.ts`, `desk/*.test.ts` (filters, batches, the grid, export, the store, the
   import's parsing and staging), `service-worker/money.test.ts`.
-- Relay: `relay/test/finance.test.ts` (gate, audience, write rules, fin_log, pairing, check, import),
-  `finlog.test.ts` (each write path, `g`, paging, read guards, drifts), `finRebuild.test.ts`, `metrics-kept.test.ts`.
+- Relay: `relay/test/finance.test.ts` (gate, audience, write rules, fin_log, pairing, check, reset),
+  `finlog.test.ts` (each write path, `g`, paging, read guards, drifts), `finSources.test.ts`, `metrics-kept.test.ts`.
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts`, `money-sw.spec.ts`; the desk at 1440×900 on a
   seeded record of made-up money (`e2e/moneyDesk.ts`): `money-desk*.spec.ts`, `money-history.spec.ts`; WebKit for
   the sheets.
 - Real iPhone only: Add to Home Screen takes お金's manifest and icon; the app stays in scope.
 
 ## Limits and follow-ups
-- The record is the money's only copy; the old app stays running (reconciled with the read-only diff
-  tools, outside the repo). **Keys** per person: a lost device costs that member's key rotation.
+- Till the go-live the record is rebuilt from the old app ([Sources](#sources)). **Keys** per person: a lost device costs that member's key rotation.
 - The balance's two wordings (Words, above) share one arithmetic (`lib/finance/balance.ts`).

@@ -86,10 +86,10 @@ test.describe('the desk: 変更履歴', () => {
   test('the 11-28 carry-over (who imp, a sync- run) reads 移行 n件 by 移行; the CSV holds the filtered history, formula-like text kept as text', async ({ page, context }) => {
     const rec = await openDesk(page, context);
     // (the live record's shape: the 11-28 sync's run, who imp)
-    expect(rec.finImport([
+    rec.legacyImport([
       { type: 'fin_e', data: { id: 's1', k: 'x', d: '2026-11-02', amt: 1200, payer: 'A', ps: 5000, desc: '=1+1', cat: 'Other' } },
       { type: 'fin_e', data: { id: 's2', k: 'x', d: '2026-11-03', amt: 800, payer: 'B', ps: 5000, desc: 'パン', cat: 'Other' } }
-    ], 'sync-20261128')).toMatchObject({ ok: true, added: 2 });
+    ], 'sync-20261128');
     await page.locator('[data-tab="history"]').click();
     const moved = groups(page).first();
     await expect(moved).toHaveAttribute('data-log-group', 'moved');
@@ -218,9 +218,9 @@ test.describe('the phone: 変更履歴', () => {
     await ctx.close();
   });
 
-  test('a batch of several (the admin\'s import): 2件 by 移行, a ▸ that opens to its rows', async ({ browser }) => {
+  test('a batch of several (the retired admin import\'s): 2件 by 移行, a ▸ that opens to its rows', async ({ browser }) => {
     const record = newRecord();
-    expect(record.finImport([{ type: 'fin_e', data: SUPER }, { type: 'fin_e', data: { ...SUPER, id: 'e-2', desc: 'パン' } }], 'sync-20261128')).toMatchObject({ ok: true, added: 2 });
+    record.legacyImport([{ type: 'fin_e', data: SUPER }, { type: 'fin_e', data: { ...SUPER, id: 'e-2', desc: 'パン' } }], 'sync-20261128');
     const { ctx, page } = await phone(browser, record);
     await press(page.locator('[data-fin-settings]'));
     await press(page.locator('[data-fin-open-history]'));

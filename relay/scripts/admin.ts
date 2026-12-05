@@ -48,9 +48,11 @@ function placesSecretOf(): string | null {
   return k ? createHmac('sha256', k).update(PLACES_LABEL).digest('hex') : null;
 }
 
-/** An `/api` request as member A (a review's own writes, its reads: relay/scripts/flags.ts), its JSON reply. */
-export async function asMember(body: object): Promise<Record<string, unknown>> {
-  const res = await fetch(`${RELAY}/api`, { method: 'POST', body: JSON.stringify({ key: keys().a, ...body }), headers: { 'Content-Type': 'text/plain' } });
+/** An `/api` request as a member, A unless `who` (a review's own writes, its reads: relay/scripts/flags.ts; the
+ *  sources tool's reads and ops, each member's own: scripts/fin-sources.ts), its JSON reply. */
+export async function asMember(body: object, who: 'A' | 'B' = 'A'): Promise<Record<string, unknown>> {
+  const k = keys();
+  const res = await fetch(`${RELAY}/api`, { method: 'POST', body: JSON.stringify({ key: who === 'A' ? k.a : k.b, ...body }), headers: { 'Content-Type': 'text/plain' } });
   if (!res.ok) throw new Error(`/api: ${res.status}`);
   return (await res.json()) as Record<string, unknown>;
 }

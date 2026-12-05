@@ -136,7 +136,7 @@ every command.
 | `todo-migrate [dry]` | the one-off fold of やること's lists ([todo](../todo.md#the-move-from-lists)); rerun after `load`ing a dump from before 2026-11-25 |
 | `img-set <A\|B\|G> <id> <file> [--ig] [--dry-run]`, `inbody <A\|B> <date> <muscle_kg> <smm_kg>` | a custom food's picture (384 px, stripped); an InBody sheet |
 | `held [A\|B]`, `promote <person> <date> <metric> [value]` | held-back zeros; promote one |
-| `fin-import [dry] <file.json>`, `fincheck [ack]` | the shared money's one-off import (early in the UTC day, `dry` first; the file never in the repo) and its nightly check now; `ack` re-anchors a digest drift once looked into ([finance](../finance.md#the-nightly-check)) |
+| `fincheck [ack]` | the shared money's nightly check now; `ack` re-anchors a digest drift once looked into ([finance](../finance.md#the-nightly-check)); the money rebuilt from its sources: `scripts/fin-sources.ts` ([finance](../finance.md#sources)) |
 
 <a id="saved-places"></a>**Saved places** ([backend](../backend.md#saved-places)): `places-pull.yml` runs
 `places-pull [--recent] [--force]` (signed with `RELAY_PLACES_KEY`); `places-ids` / `places-details <file>` feed

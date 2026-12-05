@@ -52,9 +52,10 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **The shared money on the record:** `fin_*` events, members only at two layers (the Worker's gate, the record's
   rule), soft delete by `del` kept for good, an append-only `fin_log`, a nightly `fincheck`
   ([finance](finance.md)). Why: one store, backed up nightly; the guest never sees it even via the cache.
-- **The record is the money's only copy:** the old app's state carried over once, then the old app and its Sheet
-  left as they are, never read or written; `fin_import` refuses a `sync` ([finance](finance.md)). Why: one record,
-  backed up nightly; fitness's money goes its own way.
+- **Rebuilt from its sources till the go-live:** the record's money is made from the old app's sheet (read only),
+  the bank statements and decisions.json by one tool (`fin-sources.ts`; [finance](finance.md#sources)); at the
+  cutover the old app retires and the record is the money's only copy. Why: one import path, every rebuild proven by
+  parity; the old app's rows stay its own until then.
 - **Per-person keys for お金 too:** a pairing code returns the member's own key, not a per-device token; a lost device
   is a rotation of that member's key ([runbook §3](ops/runbook.md#3-rotate-a-key)). Why: one key model, the owner's
   choice; the rare loss costs a re-pair.

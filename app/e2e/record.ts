@@ -111,10 +111,15 @@ export function newRecord() {
       const r = store.handle({ key: KEY_OF[who], action: 'snapshot', ...body }, 100) as { rows?: { events: unknown[][] } };
       return (r.rows?.events ?? []).map((e) => String(e[3]));
     },
-    /** The admin's import (scripts/record.ts fin-import: `fin_import {rows, run?}`), `run` its fin_log group: the record's reply. */
-    finImport(rows: { type: string; data: Record<string, unknown> }[], run?: string) {
-      const { fin } = store;
-      return fin.importRows({ rows, ...(run ? { run } : {}) });
+    /** Rows as the retired admin import left them (2026-11-28's carry-over, on the live record till the sources tool's
+     *  --wipe): each under event id `fin-imp-<slot>`, its fin_log row `who` imp in group `run`. */
+    legacyImport(rows: { type: string; data: Record<string, unknown> }[], run: string) {
+      store.handle({ key: KEYS.KEY_A, action: 'whoami' }, 100); // (the tables)
+      for (const { type, data } of rows) {
+        const at = new Date(clock.now()).toISOString(), slot = `${type}|${String(data.id)}`, json = JSON.stringify(data);
+        db.sql.exec('INSERT INTO events (id, at, person, type, data, slot) VALUES (?, ?, ?, ?, ?, ?)', `fin-imp-${slot}`, at, type === 'fin_c' ? 'A' : String(data.payer), type, json, slot);
+        db.sql.exec('INSERT INTO fin_log (at, who, type, id, before, after, g) VALUES (?, ?, ?, ?, NULL, ?, ?)', at, 'imp', type, String(data.id), json, run);
+      }
     },
     /** A Shortcut's health body to the record as `who`'s (relay/src/parse.ts): the record's reply. */
     ingest(who: 'A' | 'B', body: Record<string, unknown>) {

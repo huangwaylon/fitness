@@ -48,7 +48,6 @@ import { BANK_FIXED, finBankOf, linkAgrees } from '../../app/src/lib/contract/fi
 import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
 import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
-import { FIN_IMPORT_ID } from './finImport.ts';
 import { saveName } from '../../app/src/lib/contract/roomSave.ts';
 import { isExpiringRemoval, lateOp, tombCut } from '../../app/src/lib/contract/tomb.ts';
 import { isShopEvent, rewardOf } from '../../app/src/lib/contract/shop.ts';
@@ -565,8 +564,6 @@ export class StoreCore {
   private keep(me: Who, body: Rec, tx: <R>(fn: () => R) => R = (fn) => this.io.tx(fn), batch: string | null = null): Reply & { at?: string } {
     const id = body.id;
     if (!isId(id)) return fail('bad_request');
-    // the import's ids are its own (finance.ts importRows: `fin-imp-<slot>`, idempotent by them): a phone's never squats one
-    if (id.startsWith(FIN_IMPORT_ID)) return fail('bad_request');
     // the guest's money op refused before the id is looked up, so its answer never says a members' id is kept
     // (contract/guest.ts; the data checked as sent: only a pref's `key` decides, which no cleaning changes)
     if (me === 'G' && !guestMayWrite(String(body.type), isRec(body.data) ? body.data : {})) return fail('forbidden');

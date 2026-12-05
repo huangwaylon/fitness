@@ -20,7 +20,7 @@
 //                       (gh), decrypted and read in memory, its rows per table next to the live record's `counts`
 //                       (only counts printed: never a row, never the key), then the newest its-/gym- files' counts
 //                       (its: settings present, dates, bookings, events, seen; gym: the version, days, interval);
-//                       the money (src/finImport.ts finDumpCheck): fin_log there beside money rows, no longer than the
+//                       the money (src/finDigest.ts finDumpCheck): fin_log there beside money rows, no longer than the
 //                       live one, its digest up to the dump's finHead that head's
 //   held [A|B]          the values an ingest held back (a past day's 0 over a value above it), never served
 //   promote <person> <date> <metric> [value]   a held value made a row of the day's history (its latest now)
@@ -43,12 +43,6 @@
 //                       (contract/bodyEst.ts; that day's again replaces it): it calibrates that person's estimates; the
 //                       day needs its lean mass row.
 //                       Values only on the record, never in the repo or a log
-//   fin-import [dry] <file.json>   the shared money's rows from a file (docs/finance.md "Import": a JSON array of
-//                       {type, data}, data a contract payload) into the record in chunks, each row marked imp: 1; checked
-//                       here first (one refused row: nothing sent); idempotent by id (a re-run: all duplicates); refused
-//                       past half the day's rows written (run it early in the UTC day); `dry`: counted, nothing written.
-//                       Prints counts and the file's per-person balance (this terminal only: never a log); a slot
-//                       repeated in the file kept once (the first, as the relay does), counted a duplicate
 //   fincheck [ack]      the money's nightly check now: live entries, the balance from the slots and from fin_log's replay;
 //                       `ack` (after a digest drift is looked into: docs/finance.md "The nightly check") takes the log
 //                       as it is, the digest's new head stored
@@ -68,8 +62,7 @@ import { homedir } from 'node:os';
 import { signed, TEST } from './admin.ts';
 import { openDump } from '../src/archive.ts';
 import { DET_BATCH, getList, PLACES_ALL, PLACES_POLL } from '../src/places.ts';
-import { FIN_IMPORT_MAX, finDumpCheck, finImportPlan } from '../src/finImport.ts';
-import { finNet } from '../../app/src/lib/contract/finance.ts';
+import { finDumpCheck } from '../src/finDigest.ts';
 
 const args = process.argv.slice(2).filter((a: string) => a !== '--test' && a !== '--dry-run');
 
@@ -242,48 +235,6 @@ async function verifyDump(day?: string): Promise<void> {
   }
 }
 
-/** Rows a `fin_import` request (the relay takes FIN_IMPORT_MAX). */
-const FIN_IMPORT_CHUNK = Math.min(200, FIN_IMPORT_MAX);
-
-/**
- * `fin-import [dry] <file.json>` (docs/finance.md "Import"): the file checked here as the relay will check it
- * (src/finImport.ts finImportPlan: every row a `{type, data}` the contract takes, a slot's repeat counted a duplicate
- * and not sent), then sent FIN_IMPORT_CHUNK rows a request.
- * The relay keeps each once (by id: a re-run is all duplicates) and refuses a chunk past half the day's rows written
- * (429 `budget`: stopped, the rest for a re-run tomorrow). Prints counts and the file's balance per person, on this
- * terminal only (never an amount in a log, a commit or a workflow).
- */
-async function finImport(file: string, dry: boolean): Promise<void> {
-  const rows = JSON.parse(readFileSync(file, 'utf8')) as unknown;
-  if (!Array.isArray(rows)) throw new Error('fin-import: the file is not a JSON array of {type, data}');
-  const { types, entries, refused, send, repeats } = finImportPlan(rows);
-  if (refused.length) {
-    console.error(`fin-import: ${refused.length} rows the contract refuses (rows ${refused.slice(0, 20).join(', ')}${refused.length > 20 ? ', …' : ''}); nothing sent`);
-    process.exitCode = 1;
-    return;
-  }
-  const sum = { added: 0, dup: repeats, bad: 0 };
-  // (one run id for every chunk: each fin_log row's `g`, src/finance.ts importRows)
-  const run = `imp-${new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14)}`;
-  let sent = 0;
-  for (; sent < send.length; sent += FIN_IMPORT_CHUNK) {
-    const r = (await signed({ op: 'fin_import', run, rows: send.slice(sent, sent + FIN_IMPORT_CHUNK), ...(dry ? { dry: true } : {}) }).catch((e: Error) => {
-      if (!/^\/admin: 429 .*"budget"/.test(e.message)) throw e;
-      return null;
-    })) as ({ ok: boolean } & Partial<typeof sum>) | null;
-    if (!r) {
-      console.error(`fin-import: stopped, the day's rows written are past half the Free plan's; ${send.length - sent} rows left (run it again after 00:00 UTC: what's in is skipped)`);
-      process.exitCode = 1;
-      break;
-    }
-    if (!r.ok) throw new Error(`fin_import: ${JSON.stringify(r)}`);
-    for (const k of Object.keys(sum) as (keyof typeof sum)[]) sum[k] += r[k] ?? 0;
-  }
-  const net = finNet(entries), yen = (v: number) => `${v < 0 ? '-' : '+'}¥${Math.abs(v).toLocaleString('en-US')}`;
-  console.log(`fin-import${dry ? ' (dry: nothing written)' : ''}: ${rows.length} rows (${types.fin_e} entries, ${types.fin_t} templates, ${types.fin_c} config), ${Math.min(sent, send.length)} sent: added ${sum.added}, duplicates ${sum.dup}, refused ${sum.bad}`);
-  console.log(`the file's balance, all time (live entries ${entries.filter((e) => e.del === undefined).length}): A ${yen(net)}, B ${yen(-net)}${net === 0 ? ' (even)' : net > 0 ? ' (B owes A)' : ' (A owes B)'}`);
-}
-
 /** `img-set <A|B|G> <custom id> <file> [--ig] [--dry-run]`: a picture on that person's custom food as its owner would
  *  set it (src/store.ts imgSet; the file a 384 px JPEG or WebP without metadata: src/img.ts imgCheck). */
 async function imgSet(who: string, custom: string, file: string): Promise<void> {
@@ -406,17 +357,11 @@ switch (cmd) {
   case 'load':
     await load((await readDump(readFileSync(arg))).rows);
     break;
-  case 'fin-import': {
-    const dry = arg === 'dry', file = dry ? args[2] : arg;
-    if (!file) throw new Error('fin-import [dry] <file.json>');
-    await finImport(file, dry);
-    break;
-  }
   // (the balance on this terminal only: never logged)
   case 'fincheck':
     console.log(JSON.stringify(await signed({ op: 'fincheck', ...(arg === 'ack' ? { ack: true } : {}) })));
     break;
   default:
-    console.error('commands: counts | backup | bookmark [ms] | restore <bookmark> | rev | dump | load <file> | verify-dump [date] | held [person] | promote <person> <date> <metric> [value] | shopcheck [fix] | decorcheck [fix] | adjust <who> <v> <note> | img-set <who> <custom> <file> [--ig] [--dry-run] | island-prune [dry] | ledger [who] | ledgercheck | ledger-retire [dry] | wallet | walletset <who> <h> <note> | inbody <person> <date> <muscle_kg> <smm_kg> | places | places-pull [--recent] [--force] | places-details <file> | places-ids <file> | tomb-prune [dry] | todo-migrate [dry] | fin-import [dry] <file.json> | fincheck [ack]  [--test]');
+    console.error('commands: counts | backup | bookmark [ms] | restore <bookmark> | rev | dump | load <file> | verify-dump [date] | held [person] | promote <person> <date> <metric> [value] | shopcheck [fix] | decorcheck [fix] | adjust <who> <v> <note> | img-set <who> <custom> <file> [--ig] [--dry-run] | island-prune [dry] | ledger [who] | ledgercheck | ledger-retire [dry] | wallet | walletset <who> <h> <note> | inbody <person> <date> <muscle_kg> <smm_kg> | places | places-pull [--recent] [--force] | places-details <file> | places-ids <file> | tomb-prune [dry] | todo-migrate [dry] | fincheck [ack]  [--test]');
     process.exit(1);
 }
