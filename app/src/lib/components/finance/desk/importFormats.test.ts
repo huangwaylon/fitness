@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { decodeBytes, delimOf, parseTable, readDate, readYen } from '#lib/contract/statement.ts';
 import { detectFormat, guessMapping, mapKey, srcRows } from './importFormats.ts';
 import { exportTable, toCsv } from './exportRows.ts';
-import { bankLines } from '#lib/contract/statement.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
 /** A line of the bank's export: date, shop, JPY, in, out, balance, note. */
@@ -71,33 +70,7 @@ describe('formats', () => {
     expect(mapKey(parseTable('2026-11-01,スーパー,3200'), false)).toBeNull();
   });
 
-  it('the bank export read as lines (contract/statement.ts): debits, a credit, JPY only, the bank\'s decimals, a fraction refused, the note', () => {
-    const t = parseTable([
-      '入出金明細', bank('2026年9月1日', 'Visa デビット 1234 5678 ミドリ商店', 1500, 98500), bank('2026年9月2日', 'サクラ食堂', '1400.000000', 97100, '昼'),
-      bank('2026年9月3日', '給与', '', 297100, '', 200000), ['2026年9月4日', 'Example Mart', 'USD', '', '12', '100'].join('\t'), bank('2026年9月5日', 'カフェ', '480.5', 96000)
-    ].join('\n'));
-    const { lines: rows, other } = bankLines(t);
-    expect(other).toBe(1);
-    expect(rows.map((r) => [r.n, r.d, r.memo, r.note, r.yen, r.bad.length])).toEqual([
-      [2, '2026-09-01', 'ミドリ商店', '', -1500, 0], [3, '2026-09-02', 'サクラ食堂', '昼', -1400, 0], [4, '2026-09-03', '給与', '', 200000, 0],
-      [5, '2026-09-04', 'Example Mart', '', -12, 1], [6, '2026-09-05', 'カフェ', '', null, 1]
-    ]);
-    expect(rows[3].bad[0]).toMatch(/Amount in USD, not yen/);
-    expect(rows[4].bad[0]).toMatch(/fraction/);
-  });
-
-  it('the bank\'s own CSV (取引日, 摘要, 参考情報, 通貨, 預入額, 引出額, 差引残高), and the same rows pasted from a sheet with Notes and Balance after: the same lines, the note kept, a balance never in the memo', () => {
-    const head = '"取引日","摘要","参考情報","通貨","預入額","引出額","差引残高"';
-    const csv = [head, '"2026年9月1日","Visa デビット 1234 ミドリ商店","ﾐﾄﾞﾘ","JPY","","1,500","98,500"', '"2026年9月2日","利息","","JPY","12","","98,512"'].join('\r\n');
-    const a = bankLines(parseTable(csv));
-    expect(detectFormat(parseTable(csv))).toBe('bank');
-    expect([a.other, a.lines.map((r) => [r.d, r.memo, r.yen, r.bal, r.bad.length])]).toEqual([1, [['2026-09-01', 'ミドリ商店 ミドリ', -1500, 98500, 0], ['2026-09-02', '利息', 12, 98512, 0]]]);
-    const sheet = [`${head},"Notes","Balance"`, '"2026年9月1日","Visa デビット 1234 ミドリ商店","ﾐﾄﾞﾘ","JPY","","1,500","98,500","groceries","-300"', '"2026年9月2日","利息","","JPY","12","","98,512","","-300"'].join('\n');
-    const b = bankLines(parseTable(sheet));
-    expect(b.lines.map((r) => [r.d, r.memo, r.yen, r.bal])).toEqual(a.lines.map((r) => [r.d, r.memo, r.yen, r.bal]));
-    expect(b.lines.map((r) => [r.note, r.bad.length])).toEqual([['groceries', 0], ['', 0]]);
-  });
-
+  // (a bank statement's lines: contract/sources/sony-futsu.test.ts)
   it('the export round trip: the payer by name, A\'s percent as the payer\'s share, 精算, 削除, the id', () => {
     const t = parseTable([
       '﻿日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID', '2026-09-01,パン,Food,うめ,30,70,300,支出,,0,e-1',

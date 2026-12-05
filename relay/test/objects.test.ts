@@ -20,6 +20,7 @@ import { IslandRoom, type Env } from '../src/index.ts';
 import { SILENT_MS } from '../src/room.ts';
 import { LIVE_V } from '../../app/src/lib/contract/live-protocol.ts';
 import { IslandStore, twice } from '../src/storeObject.ts';
+import { FIN_RESET_CONFIRM } from '../src/finance.ts';
 import { IslandLog } from '../src/logObject.ts';
 import { CAPS_SAVE_MS, LogCore, type RelayEvent } from '../src/log.ts';
 import { adminSecret, adminSig, PLACES_OPS, placesSecret } from '../src/sign.ts';
@@ -469,6 +470,16 @@ describe('IslandStore', () => {
     expect(await s.adminSigned(...(await sign({ op: 'rev' })))).toMatchObject({ status: 200 });
     const again = await sign({ op: 'rev' });
     expect(await s.adminSigned(...again)).toEqual({ status: 409, body: 'replayed' });
+  });
+
+  it('fin_reset: the admin\'s signed op, its confirm required, each signature once', async () => {
+    const s = make();
+    expect((await admin(s, { op: 'fin_reset' })).body).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fin_reset', confirm: FIN_RESET_CONFIRM, dry: true }, String(NOW - 1))))).body)).toEqual({ ok: true, dry: true, types: { fin_e: 0, fin_t: 0, fin_c: 0, fin_b: 0 }, fin_log: 0 });
+    const once = await sign({ op: 'fin_reset', confirm: FIN_RESET_CONFIRM }, String(NOW - 2));
+    const r = await s.adminSigned(...once);
+    expect([r.status, JSON.parse(r.body)]).toMatchObject([200, { ok: true, dry: false, rev: 'e2' }]);
+    expect(await s.adminSigned(...once)).toEqual({ status: 409, body: 'replayed' });
   });
 
   it('PLACES_KEY signs the places ops only, each signature once; off without it', async () => {

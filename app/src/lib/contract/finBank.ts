@@ -7,7 +7,7 @@ import type { PersonId } from '../types.ts';
 import { isLocalDate } from './api.ts';
 import { cleanLine } from './text.ts';
 import { isInt, isMs, only } from './ops.ts';
-import { isAcct, type AcctId } from './bankKey.ts';
+import { isAcct, parseBankKey, type AcctId } from './bankKey.ts';
 import { FIN_AMT_MAX, FIN_CAT, FIN_DESC, type FinEntry } from './finance.ts';
 import { isFinId, ownerOfId } from './finSlot.ts';
 
@@ -36,12 +36,16 @@ export const BANK_FIXED = ['acct', 'd', 'yen'] as const;
 
 const isClean = (v: unknown, max: number): v is string => typeof v === 'string' && cleanLine(v, max) === v;
 
-/** A line from an op's data, its known keys only, each well-formed (texts already clean), or null: its id
- *  `<P>:<key>`, yen never 0, a decision `x` or `v` (never both), `cat` only on a personal line. */
+/** A line from an op's data, its known keys only, each well-formed (texts already clean, the memo NFKC), or null: its
+ *  id `<P>:…`, a key (contract/bankKey.ts) naming its own account, date and yen; yen never 0, a decision `x` or `v`
+ *  (never both), `cat` only on a personal line. (An id of another shape is a line kept before the keys were readable,
+ *  read as it is: the relay keeps no new one, relay/src/store.ts finRefusal.) */
 export function finBankOf(d: Rec): FinBank | null {
   if (!only(d, ['id', 'acct', 'd', 'yen', 'bal', 'memo', 'gone', 'x', 'v', 'cat', 'note'])) return null;
   if (!isFinId(d.id) || !ownerOfId(d.id) || !isAcct(d.acct) || !isLocalDate(d.d) || !isInt(d.yen, -FIN_AMT_MAX, FIN_AMT_MAX) || d.yen === 0) return null;
-  if ((d.bal !== null && !isInt(d.bal, -BAL_MAX, BAL_MAX)) || !isClean(d.memo, FIN_DESC)) return null;
+  const k = parseBankKey(d.id);
+  if (k && (k.acct !== d.acct || k.d !== d.d || k.yen !== d.yen)) return null;
+  if ((d.bal !== null && !isInt(d.bal, -BAL_MAX, BAL_MAX)) || !isClean(d.memo, FIN_DESC) || d.memo.normalize('NFKC') !== d.memo) return null;
   if (d.gone !== undefined && !isMs(d.gone)) return null;
   if (d.x !== undefined && (!isFinId(d.x) || d.v !== undefined)) return null;
   if (d.v !== undefined && d.v !== 'p' && d.v !== 'n') return null;

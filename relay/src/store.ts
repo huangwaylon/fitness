@@ -45,6 +45,7 @@ import { roleOfKey } from './auth.ts';
 import { guestMayWrite, guestSees, rowsFor } from '../../app/src/lib/contract/guest.ts';
 import { finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
 import { BANK_FIXED, finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
+import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
 import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
 import { FIN_IMPORT_ID } from './finImport.ts';
@@ -83,7 +84,7 @@ const UPLOADS_KEEP_MS = 60 * 86_400_000;
  *  `at` its look through the removals has reached (its cursor). */
 const TOMB_META = 'tomb_cut', TOMB_REV = '~t', TOMB_SCAN = 'tomb_scan';
 /** The admin ops taken once per signature (a replay within the window would restore, start an epoch or purge again). */
-const ADMIN_ONCE = ['restore', 'rev', 'logpurge'];
+const ADMIN_ONCE = ['restore', 'rev', 'logpurge', 'fin_reset'];
 /** How long their signatures are remembered: past the signature's own window (±5 minutes) on both sides. */
 const ADMIN_SEEN_MS = 10 * 60_000;
 const utf8 = new TextEncoder();
@@ -733,16 +734,30 @@ export class StoreCore {
   }
 
   /**
-   * Why the record refuses a money op its contract takes (docs/finance.md "The record"), or null: an entry's `k` never
-   * changes; a bank line is its owner's alone (its id `<P>:…`, P the sender), its facts (BANK_FIXED) never change once
-   * kept, and its `x` names a live entry whose sign and payer agree (contract/finBank.ts linkAgrees). `was` the slot's
-   * data before. From keep, in its transaction.
+   * Why the record refuses a money op its contract takes (docs/finance.md "The record"), or null. An entry's `k` never
+   * changes, nor its payer or sign while a live bank line links it as they agree (an amount may: the desk's
+   * `differs`). A bank line is its owner's alone (its id `<P>:…`, P the sender), a new one keyed by its facts
+   * (contract/bankKey.ts: a line kept before the readable keys may still change, never a new one so); its facts
+   * (BANK_FIXED) never change once kept; its `x` names a live entry whose sign and payer agree (contract/finBank.ts
+   * linkAgrees) and no other live line of its owner links (FinCore.linksTo, by events_fin_x). `was` the slot's data
+   * before. From keep, in its transaction (a group's earlier op seen).
    */
   private finRefusal(me: Who, type: string, data: Rec, was: string | null): string | null {
     const held = was === null ? null : this.base.rowRec(was, 'fin');
-    if (type === 'fin_e') return held && held.k !== data.k ? 'kind fixed' : null;
+    if (type === 'fin_e') {
+      if (!held) return null;
+      if (held.k !== data.k) return 'kind fixed';
+      const [before, after] = [finEntryOf(held), finEntryOf(data)];
+      if (!before || !after) return null;
+      const broken = this.fin.linksTo(String(data.id)).some(({ line }) => {
+        const owner = ownerOfId(line.id)!;
+        return linkAgrees(owner, line.yen, before) && !linkAgrees(owner, line.yen, after);
+      });
+      return broken ? 'link disagrees' : null;
+    }
     if (type !== 'fin_b') return null;
     if (ownerOfId(data.id) !== me) return 'not yours';
+    if (!held && !parseBankKey(data.id)) return 'not a line key';
     if (held && BANK_FIXED.some((k) => held[k] !== data[k])) return 'facts fixed';
     if (data.x === undefined) return null;
     const row = this.base.slotRow(`fin_e|${String(data.x)}`);
@@ -750,7 +765,9 @@ export class StoreCore {
     const e = rec ? finEntryOf(rec) : null;
     const line = finBankOf(data);
     if (!e || e.del !== undefined) return 'no such entry';
-    return line && linkAgrees(me as 'A' | 'B', line.yen, e) ? null : 'link disagrees';
+    if (!line || !linkAgrees(me as 'A' | 'B', line.yen, e)) return 'link disagrees';
+    const slot = `fin_b|${line.id}`;
+    return line.gone === undefined && this.fin.linksTo(e.id).some((l) => l.slot !== slot && ownerOfId(l.line.id) === me) ? 'entry linked' : null;
   }
 
   /** The admin's `inbody {id, who, date, muscle_kg, smm_kg}`: a member's InBody sheet (contract/bodyEst.ts inbodyOf),

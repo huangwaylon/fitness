@@ -163,7 +163,7 @@ test.describe('the desk: a bank statement', () => {
   test('B never sees A\'s lines: B\'s Personal tab is empty, B\'s bank snapshot none', async ({ page, context }) => {
     const rec = await openDesk(page, context, {
       who: 'B',
-      more: (r) => void r.events('A', [{ type: 'fin_b', data: { id: 'A:0b9f7a52-3c1e-5d8a-9f00-1a2b3c4d5e6f', acct: 'sony', d: '2026-10-02', yen: -10_000, bal: 1000, memo: 'ATM', v: 'p' } }])
+      more: (r) => void r.events('A', [{ type: 'fin_b', data: { id: 'A:sony:2026-10-02:-10000:0', acct: 'sony', d: '2026-10-02', yen: -10_000, bal: 1000, memo: 'ATM', v: 'p' } }])
     });
     await page.locator('[data-tab="mine"]').click();
     await expect(page.locator('[data-desk-personal]')).toContainText('No personal lines');

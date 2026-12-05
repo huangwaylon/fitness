@@ -359,6 +359,19 @@ describe('the money’s rules and the relay’s log events stay off the first lo
   });
 });
 
+describe('the statement readers stay with the desk', () => {
+  it('only the desk and the readers themselves import contract/table.ts, bankMemo.ts and sources/; no phone ever reaches them', () => {
+    const readers = [join(LIB, 'contract/table.ts'), join(LIB, 'contract/bankMemo.ts'), ...readdirSync(join(LIB, 'contract/sources')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'contract/sources', f))];
+    for (const f of readers) expect(existsSync(f), f).toBe(true);
+    const own = (f: string) => readers.includes(f) || f === join(LIB, 'contract/statement.ts') || relative(LIB, f).startsWith('components/finance/desk/');
+    expect([...graph].filter(([f, to]) => !own(f) && to.some((t) => readers.includes(t))).map(([f]) => relative(LIB, f))).toEqual([]);
+    // (every import followed, the lazy ones too: /money's phone page and the island's お金 sheet; the desk is the route's own chunk)
+    for (const r of ['components/finance/MoneyApp.svelte', 'components/finance/MoneySheet.svelte']) expect(readers.filter((f) => reachable(join(LIB, r)).has(f)).map((f) => relative(LIB, f)), r).toEqual([]);
+    // the check can see them: the desk's import reaches the adapters
+    expect(reachable(join(LIB, 'components/finance/desk/BankImport.svelte')).has(join(LIB, 'contract/sources/sony-futsu.ts'))).toBe(true);
+  });
+});
+
 describe('meals are never rewarded', () => {
   it('model/bells.ts and scoring/* never import the food catalog (lib/food/) or the model’s meal log, even indirectly', () => {
     const roots = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];

@@ -1,31 +1,37 @@
-// A statement line's identity and reading (contract/bankKey.ts): the key, the file's n, the chain, the Visa memo and
-// the merchant key. Made-up lines only.
+// A bank line's identity (contract/bankKey.ts): the readable key, the file's n, the accounts, the chain. Made-up
+// lines only.
 import { describe, expect, it } from 'vitest';
-import { bankKey, chainBreak, fold, isAcct, keyLines, merchantKey, NS_V2, splitMemo, uuid5 } from './bankKey.ts';
+import { ACCOUNTS, acctsOf, bankKey, chainBreak, isAcct, keyLines, parseBankKey } from './bankKey.ts';
+import { isFinId } from './finSlot.ts';
 
 describe('the key', () => {
-  it('a UUID v5 as Python makes it (uuid.uuid5(NAMESPACE_DNS, "python.org"))', () => {
-    expect(uuid5('python.org', '6ba7b810-9dad-11d1-80b4-00c04fd430c8')).toBe('886313e1-3b8a-5372-9b90-0c9aee199e5d');
+  it('`<P>:<acct>:<d>:<signed yen>:<n>`: readable, stable; the owner, the sign and n tell lines apart; never the memo', () => {
+    const k = bankKey('A', 'sony', '2026-11-03', -1480, 0);
+    expect(k).toBe('A:sony:2026-11-03:-1480:0');
+    expect(new Set([k, bankKey('B', 'sony', '2026-11-03', -1480, 0), bankKey('A', 'sony', '2026-11-03', 1480, 0), bankKey('A', 'sony', '2026-11-03', -1480, 1), bankKey('A', 'sony', '2026-11-04', -1480, 0)]).size).toBe(5);
   });
 
-  it('`<P>:` + uuid5(NS_V2, acct|d|yen|n): stable, the owner, the sign and n tell lines apart; never the memo', () => {
-    const k = bankKey('A', 'sony', '2026-11-03', -700, 0);
-    expect(k).toBe(`A:${uuid5('sony|2026-11-03|-700|0', NS_V2)}`);
-    expect(k).toMatch(/^A:[0-9a-f-]{36}$/);
-    expect(new Set([k, bankKey('B', 'sony', '2026-11-03', -700, 0), bankKey('A', 'sony', '2026-11-03', 700, 0), bankKey('A', 'sony', '2026-11-03', -700, 1), bankKey('A', 'sony', '2026-11-04', -700, 0)]).size).toBe(5);
+  it('reads back to its parts; a key fits the record\'s id rule at the largest yen and n', () => {
+    expect(parseBankKey('A:sony:2026-11-03:-1480:0')).toEqual({ owner: 'A', acct: 'sony', d: '2026-11-03', yen: -1480, n: 0 });
+    expect(parseBankKey('B:sony:2026-11-03:250000:12')).toEqual({ owner: 'B', acct: 'sony', d: '2026-11-03', yen: 250_000, n: 12 });
+    const big = bankKey('A', 'sony', '2026-11-03', -100_000_000, 9999);
+    expect([isFinId(big), parseBankKey(big)?.yen]).toEqual([true, -100_000_000]);
+    for (const bad of ['A:0b9f7a52-3c1e-5d8a-9f00-1a2b3c4d5e6f', 'G:sony:2026-11-03:-1:0', 'A:sony:2026-11-03:0:0', 'A:sony:2026-11-03:-01:0', 'A:sony:2026-11-03:-1:01', 'A:Sony:2026-11-03:-1:0', 'A:sony:2026-11-3:-1:0', 'A:sony:2026-11-03:-1', 1, null])
+      expect(parseBankKey(bad), String(bad)).toBeNull();
   });
 
   it('n counts the file\'s lines of the same date and yen before each (0-based): a re-export keys alike', () => {
     const lines = [{ d: '2026-11-03', yen: -700 }, { d: '2026-11-03', yen: -500 }, { d: '2026-11-03', yen: -700 }, { d: '2026-11-04', yen: -700 }];
     const keys = keyLines('A', 'sony', lines);
-    expect(keys).toEqual([bankKey('A', 'sony', '2026-11-03', -700, 0), bankKey('A', 'sony', '2026-11-03', -500, 0), bankKey('A', 'sony', '2026-11-03', -700, 1), bankKey('A', 'sony', '2026-11-04', -700, 0)]);
-    expect(keyLines('A', 'sony', lines)).toEqual(keys);
+    expect(keys).toEqual(['A:sony:2026-11-03:-700:0', 'A:sony:2026-11-03:-500:0', 'A:sony:2026-11-03:-700:1', 'A:sony:2026-11-04:-700:0']);
     // (an overlapping export starting on a whole day keys the shared days alike)
     expect(keyLines('A', 'sony', lines.slice(3))).toEqual(keys.slice(3));
   });
 
-  it('knows its accounts', () => {
+  it('knows its accounts, each with its format', () => {
     expect([isAcct('sony'), isAcct('visa'), isAcct('toString'), isAcct(1)]).toEqual([true, false, false, false]);
+    expect(ACCOUNTS.sony).toEqual({ fmt: 'sony-futsu', cur: 'JPY', complete: true });
+    expect([acctsOf('sony-futsu'), acctsOf('visa-card')]).toEqual([['sony'], []]);
   });
 });
 
@@ -50,20 +56,5 @@ describe('the chain', () => {
   it('no balance column: no chain to check; one line without in a file with them breaks', () => {
     expect(chainBreak([l('2026-11-01', -1, null), l('2026-11-02', -1, null)])).toBe(-1);
     expect(chainBreak([l('2026-11-01', -1, 10), l('2026-11-02', -1, null)])).toBe(1);
-  });
-});
-
-describe('the memo', () => {
-  it('a Visa debit\'s prefix and approval number dropped, the number apart; anything else as it is', () => {
-    expect(splitMemo('Visaデビット　12　345678　OK STORE')).toEqual({ memo: 'OK STORE', apv: '345678' });
-    expect(splitMemo('ＶＩＳＡ')).toEqual({ memo: 'VISA', apv: null });
-    expect(splitMemo(' 振込 ヤマダ ')).toEqual({ memo: '振込 ヤマダ', apv: null });
-  });
-
-  it('the merchant key: folded, no digits or dates, so a shop\'s lines match across exports', () => {
-    expect(merchantKey('Visaデビット 12 345678 オーケー 戸越店')).toBe(merchantKey('オーケー戸越店'));
-    expect(merchantKey('AMAZON.CO.JP 2026/11/03 #1234')).toBe(merchantKey('Amazon co jp'));
-    expect(merchantKey('オーケー')).not.toBe(merchantKey('オケ'));
-    expect(fold('ｱｲｳ ぁ')).toBe('アイウア');
   });
 });

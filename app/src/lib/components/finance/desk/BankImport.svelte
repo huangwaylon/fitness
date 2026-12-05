@@ -8,7 +8,8 @@
   // puts the whole run back.
   import { tick } from 'svelte';
   import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
-  import type { BankLine } from '#lib/contract/bankKey.ts';
+  import { acctsOf } from '#lib/contract/bankKey.ts';
+  import { sonyFutsu, type SourceLine } from '#lib/contract/sources/index.ts';
   import type { FinBank } from '#lib/contract/finBank.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
@@ -26,7 +27,7 @@
   import './import.css';
 
   interface Props {
-    lines: BankLine[];
+    lines: SourceLine[];
     ledger: Ledger;
     bank: ReadonlyMap<string, FinBank>;
     names: Record<PersonId, string>;
@@ -44,11 +45,13 @@
 
   /** The last run sent from this computer (Undo import, after a reload too). */
   const RUN_KEY = 'island.money.lastRun';
+  // (the one format ImportPanel reads today: its account; the v3 import detects the file's)
+  const acct = acctsOf(sonyFutsu.fmt)[0];
   const other = $derived<PersonId>(me === 'A' ? 'B' : 'A');
   let edits = $state.raw(new Map<string, LineEdit>());
-  const staged = $derived(stageLines(lines, { me, acct: 'sony', names, share, bank, all: ledger.all, templates: ledger.templates, config: ledger.config }, edits));
+  const staged = $derived(stageLines(lines, { me, acct, names, share, bank, all: ledger.all, templates: ledger.templates, config: ledger.config }, edits));
   const byKey = $derived(new Map(staged.map((l) => [l.key, l])));
-  const sums = $derived(lineSums(staged, ledger.entries, 'sony', me));
+  const sums = $derived(lineSums(staged, ledger.entries, acct, me));
   const chain = $derived(lines.every((l) => l.bal === null) ? 'none' : staged.some((l) => l.state === 'bad' && l.why.startsWith('The balance')) ? 'broken' : 'ok');
 
   let view = $state<LineView>('new');
@@ -164,10 +167,10 @@
   let asking = $state(false);
   let sending = $state(false);
   let lastRun = $state(readJson<string>(localKV(), RUN_KEY));
-  const plan = $derived(asking ? importRun(staged, 'sony', me, Date.now(), newEntryId, `run-${Date.now().toString(36)}`) : []);
+  const plan = $derived(asking ? importRun(staged, acct, me, Date.now(), newEntryId, `run-${Date.now().toString(36)}`) : []);
   const ops = $derived(plan.reduce((n, b) => n + b.ops.length, 0));
   /** Whether anything would be sent (a re-drop of a statement decided: nothing). */
-  const toSend = $derived(importRun(staged, 'sony', me, 0, () => 'x', 'run-x').length > 0);
+  const toSend = $derived(importRun(staged, acct, me, 0, () => 'x', 'run-x').length > 0);
   async function commit(): Promise<void> {
     const batches = plan;
     asking = false;

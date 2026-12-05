@@ -2,7 +2,8 @@
 // groups (a line never split; nothing for a line unchanged), a re-drop writing nothing, a correction mid-file, the
 // chain's break, missing lines gone, a run undone. Made-up lines only.
 import { describe, expect, it } from 'vitest';
-import { bankKey, type BankLine } from '#lib/contract/bankKey.ts';
+import { bankKey } from '#lib/contract/bankKey.ts';
+import type { SourceLine } from '#lib/contract/sources/source.ts';
 import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
 import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import { importRun, inLineView, lineOps, lineSums, runInverse, stageLines, type LineEdit, type StageCtx, type StagedLine } from './bankStage.ts';
@@ -10,9 +11,10 @@ import { BATCH_MAX, type Batch } from './batches.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
 let bal = 100_000;
-/** A statement line (made up): money in > 0, out < 0; the balance follows. */
-const L = (n: number, d: string, yen: number, memo: string, apv: string | null = null): BankLine => ((bal += yen), { n, d, rawD: d, yen, bal, memo, apv, note: '', cur: 'JPY', bad: [] });
-function file(): BankLine[] {
+/** A statement line (made up): money in > 0, out < 0; the balance follows; a Visa debit's memo as the bank prints it. */
+const visa = (memo: string, apv: string | null) => (apv ? `Visaデビット 12 ${apv} ${memo}` : memo);
+const L = (row: number, d: string, yen: number, memo: string, apv: string | null = null): SourceLine => ((bal += yen), { row, d, yen, bal, memo: visa(memo, apv), bad: [] });
+function file(): SourceLine[] {
   bal = 100_000;
   return [
     L(2, '2026-11-01', -1200, 'OK STORE', '111111'),
@@ -120,12 +122,12 @@ describe('the next statement', () => {
 
   it('a correction mid-file (a line taken back, the balances after it moved): that line gone, the others\' balances updated, 0 new', () => {
     const ctx = first();
-    const f = file().filter((l) => l.n !== 5).map((l) => (l.n > 5 ? { ...l, bal: l.bal! + 800 } : l));
+    const f = file().filter((l) => l.row !== 5).map((l) => (l.row > 5 ? { ...l, bal: l.bal! + 800 } : l));
     const ls = stageLines(f, ctx, new Map());
     expect(ls.filter((l) => inLineView(l, 'new'))).toEqual([]);
     expect(ls.filter((l) => l.state === 'missing').map((l) => [l.d, l.yen])).toEqual([['2026-11-04', -800]]);
     const ops = importRun(ls, 'sony', 'A', 2e12, ids, 'run-V').flatMap((b) => b.ops);
-    expect(ops.map((o) => [o.after.d, o.after.gone ?? o.after.bal])).toEqual([...f.filter((l) => l.n > 5).map((l) => [l.d, l.bal]), ['2026-11-04', 2e12]]);
+    expect(ops.map((o) => [o.after.d, o.after.gone ?? o.after.bal])).toEqual([...f.filter((l) => l.row > 5).map((l) => [l.d, l.bal]), ['2026-11-04', 2e12]]);
   });
 
   it('an overlapping export: its old days decided, its new lines to review; a break in the chain refuses the lines from it', () => {
@@ -167,13 +169,13 @@ describe('the next statement', () => {
 describe('a large statement (12,000 lines: years of a busy account)', () => {
   it('stages in well under a second: merchants and approval numbers indexed, each memo keyed once', () => {
     const shops = Array.from({ length: 300 }, (_, i) => `SHOP ${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
-    const lines: BankLine[] = [];
+    const lines: SourceLine[] = [];
     let b = 10_000_000;
     for (let i = 0; i < 12_000; i++) {
       const d = new Date(Date.UTC(2024, 0, 1) + Math.floor(i / 12) * 86_400_000).toISOString().slice(0, 10);
       const yen = i % 10 === 9 ? 100 + (i % 7) * 10 : -(300 + (i % 40) * 50);
       b += yen;
-      lines.push({ n: i + 2, d, rawD: d, yen, bal: b, memo: i % 20 === 19 ? '利息' : shops[i % 299], apv: i % 3 ? String(100_000 + (i % 500)) : null, note: '', cur: 'JPY', bad: [] });
+      lines.push({ row: i + 2, d, yen, bal: b, memo: visa(i % 20 === 19 ? '利息' : shops[i % 299], i % 3 ? String(100_000 + (i % 500)) : null), bad: [] });
     }
     // 6,000 entries of repeating amounts; 3,000 stored lines decided (a third linked)
     const all = Array.from({ length: 6000 }, (_, i) => e(`x${i}`, { d: lines[i * 2].d!, amt: 300 + (i % 40) * 50 }));

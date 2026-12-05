@@ -466,7 +466,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    *   say how it is;
    * - `fin_import {rows, dry?, run?}`: the shared money's rows (finance.ts importRows: idempotent by id), refused
    *   past FIN_IMPORT_WRITES_PCT of the day's rows written; `fincheck {ack?}`: the nightly check now (its balance the
-   *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check).
+   *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check); `fin_reset {confirm,
+   *   dry?}`: before the go-live, every money row and fin_log's deleted, a new epoch (finance.ts reset).
    */
   private async admin(o: Record<string, unknown>): Promise<Record<string, unknown>> {
     const storage = this.ctx.storage;
@@ -578,6 +579,9 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       }
       case 'fincheck':
         return { ok: true, ...this.core.fin.check(o.ack === true) };
+      // the money made empty before its go-live, for the sources tool's replay (finance.ts reset: its confirm; `dry`)
+      case 'fin_reset':
+        return this.core.fin.reset(o);
       case 'load': {
         const r = this.core.load(o);
         await this.arm();

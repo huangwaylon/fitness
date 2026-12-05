@@ -18,13 +18,16 @@ import { GROUP_MAX, isLocalDate } from '../../app/src/lib/contract/api.ts';
 import { dayNum } from '../../app/src/lib/contract/tokyo.ts';
 import { FIN_DESC, finConfigOf, finEntryOf, finNet, finTemplateOf, type FinEntry } from '../../app/src/lib/contract/finance.ts';
 import { finBankOf, linkAgrees, type FinBank } from '../../app/src/lib/contract/finBank.ts';
-import { chainBreak, fold, keyLines, merchantKey, uuid5 } from '../../app/src/lib/contract/bankKey.ts';
-import type { BankLine } from '../../app/src/lib/contract/bankKey.ts';
+import { createHash } from 'node:crypto';
+import { chainBreak, keyLines, type AcctId } from '../../app/src/lib/contract/bankKey.ts';
+import { memoParts, merchantKey } from '../../app/src/lib/contract/bankMemo.ts';
+import { foldKey } from '../../app/src/lib/contract/fold.ts';
+import type { SourceLine } from '../../app/src/lib/contract/sources/source.ts';
 
 type Rec = Record<string, unknown>;
 
-/** The owner's confirmations (a file outside the repo: it names real entries). A memo pattern is folded (bankKey.ts
- *  fold) and matches a line whose folded memo contains it. Every key but `pending` and `notSpending` is required (`[]`
+/** The owner's confirmations (a file outside the repo: it names real entries). A memo pattern is folded (fold.ts
+ *  foldKey) and matches a line whose folded memo contains it. Every key but `pending` and `notSpending` is required (`[]`
  *  says none); an unknown key blocks, so a misspelt rule is never silently dropped. */
 export interface Confirm {
   /** The last date decided now (YYYY-MM-DD): lines after it stay pending. */
@@ -65,7 +68,7 @@ export function readConfirm(v: unknown): { c: Confirm; problems: string[] } {
     return [];
   };
   const pats = Object.fromEntries(PATTERNS.map((k) => [k, strings(k, k === 'toB' || k === 'fromB')])) as Record<PatternKey, string[]>;
-  for (const k of PATTERNS) if (pats[k].some((p) => !fold(p))) problems.push(`confirm.json: ${k} has an empty pattern (it would match every line)`);
+  for (const k of PATTERNS) if (pats[k].some((p) => !foldKey(p))) problems.push(`confirm.json: ${k} has an empty pattern (it would match every line)`);
   const cash = strings('cash', true);
   const pairs = Array.isArray(o.pairs) ? (o.pairs as unknown[]) : [];
   if (!Array.isArray(o.pairs)) problems.push(`confirm.json: pairs ${o.pairs === undefined ? 'missing (required: [] for none)' : 'not a list'}`);
@@ -100,13 +103,24 @@ export interface Plan {
 /** A refund of a shared debit comes at most this many days after it (the desk's suggestion's window too). */
 export const REFUND_DAYS = 60;
 
-/** The retired desk import's id namespace and seed (its idMaker): kept here alone, for rule (1). */
+/** A UUID v5 (RFC 4122: SHA-1 of the namespace's bytes and the name's UTF-8), as Python's uuid.uuid5 makes it: the
+ *  old seed's alone (node:crypto; the record's keys are readable, contract/bankKey.ts). */
+export function uuid5(name: string, ns: string): string {
+  const h = createHash('sha1').update(Buffer.from(ns.replace(/-/g, ''), 'hex')).update(name, 'utf8').digest().subarray(0, 16);
+  h[6] = (h[6] & 0x0f) | 0x50;
+  h[8] = (h[8] & 0x3f) | 0x80;
+  const hex = h.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** The retired desk import's id namespace and seed (its idMaker, over the memo without its Visa prefix): kept here
+ *  alone, for rule (1). */
 const OLD_NS = '6f9d1a2e-4b3c-5d6e-8f70-112233445566';
-export function oldSeedIds(lines: readonly BankLine[]): string[] {
+export function oldSeedIds(lines: readonly SourceLine[]): string[] {
   const seen = new Map<string, number>();
   return lines.map((l) => {
     const debit = l.yen !== null && l.yen > 0 ? '' : String(-(l.yen ?? 0) || 0);
-    const seed = `${l.d ?? l.rawD}|${l.memo}|${debit}|${l.bal === null ? 'None' : Math.abs(l.bal)}`;
+    const seed = `${l.d ?? ''}|${memoParts(l.memo).shop}|${debit}|${l.bal === null ? 'None' : Math.abs(l.bal)}`;
     const n = (seen.get(seed) ?? 0) + 1;
     seen.set(seed, n);
     return uuid5(`${seed}|${n}`, OLD_NS);
@@ -121,9 +135,9 @@ const emptyPlan = (blocks: string[]): Plan => ({
   counts: { links: { seed: 0, exact: 0, confirm: 0, held: 0 }, decisions: { p: 0, n: 0, pending: 0, held: 0, kept: 0 }, rewrite: 0, config: false, unchanged: 0, ops: 0 }
 });
 
-/** The plan: `lines` the statement's in its order, `rows` the record's money as A reads it (`kinds` fin and bank,
+/** The plan: `acct` the statement's account, `lines` its lines in its order, `rows` the record's money as A reads it (`kinds` fin and bank,
  *  each slot's latest), `confirm` confirm.json as parsed (readConfirm checks it), `stamp` the run's (group ids). */
-export function planRebuild(lines: readonly BankLine[], rows: readonly { type: string; d: Rec }[], confirm: unknown, stamp: string): Plan {
+export function planRebuild(acct: AcctId, lines: readonly SourceLine[], rows: readonly { type: string; d: Rec }[], confirm: unknown, stamp: string): Plan {
   const { c, problems } = readConfirm(confirm);
   if (problems.length) return emptyPlan(problems);
   const blocks: string[] = [];
@@ -150,12 +164,12 @@ export function planRebuild(lines: readonly BankLine[], rows: readonly { type: s
     }
   }
   // the statement: readable, yen, chained, keyed
-  for (const l of lines) if (l.bad.length || l.d === null || l.yen === null || l.yen === 0) blocks.push(`statement row ${l.n}: ${l.bad.join('; ') || 'unreadable'}`);
+  for (const l of lines) if (l.bad.length || l.d === null || l.yen === null || l.yen === 0) blocks.push(`statement row ${l.row}: ${l.bad.join('; ') || 'unreadable'}`);
   const ok = blocks.length === 0;
   const ls = lines.map((l) => ({ ...l, d: l.d ?? '', yen: l.yen ?? 0 }));
   const brk = ok ? chainBreak(ls, [...held.values()].filter((b) => !ls.some((l) => l.d === b.d))) : -1;
-  if (brk >= 0) blocks.push(`the balance chain breaks at statement row ${ls[brk].n}`);
-  const keys = keyLines('A', 'sony', ls);
+  if (brk >= 0) blocks.push(`the balance chain breaks at statement row ${ls[brk].row}`);
+  const keys = keyLines('A', acct, ls);
   if (new Set(keys).size !== keys.length) blocks.push('two lines share a key');
   const inFile = new Set(keys);
   const seeds = oldSeedIds(lines);
@@ -207,17 +221,17 @@ export function planRebuild(lines: readonly BankLine[], rows: readonly { type: s
   for (const [i, { e }] of link) {
     const l = ls[i];
     if (l.yen >= 0 || entries.get(e)?.k !== 'x') continue;
-    if (l.apv) sharedApv.add(l.apv);
-    const mk = merchantKey(l.memo);
+    const { ref, merchant: mk } = memoParts(l.memo);
+    if (ref) sharedApv.add(ref);
     if (mk) (sharedByMerchant.get(mk) ?? sharedByMerchant.set(mk, []).get(mk)!).push({ day: dayNum(l.d), yen: -l.yen });
   }
-  const pats = Object.fromEntries(PATTERNS.map((k) => [k, (c[k] ?? []).map((p) => [p, fold(p)] as const)])) as Record<PatternKey, (readonly [string, string])[]>;
+  const pats = Object.fromEntries(PATTERNS.map((k) => [k, (c[k] ?? []).map((p) => [p, foldKey(p)] as const)])) as Record<PatternKey, (readonly [string, string])[]>;
   const matchOf = (k: PatternKey, memo: string): string | null => pats[k].find(([, f]) => memo.includes(f))?.[0] ?? null;
   const planned: PlannedLine[] = ls.map((l, i) => {
     const h = held.get(keys[i]);
-    const base: FinBank = { id: keys[i], acct: 'sony', d: l.d, yen: l.yen, bal: l.bal, memo: cleanLine(l.memo, FIN_DESC) };
+    const base: FinBank = { id: keys[i], acct, d: l.d, yen: l.yen, bal: l.bal, memo: cleanLine(l.memo, FIN_DESC) };
     const lk = link.get(i);
-    const mk = merchantKey(l.memo), folded = fold(l.memo);
+    const { ref, merchant: mk } = memoParts(l.memo), folded = foldKey(l.memo);
     let data: FinBank = base, hold: PlannedLine['hold'] = null, rule: Rule, pat: string | null = null;
     const by = (k: PatternKey) => (pat = matchOf(k, folded)) !== null;
     if (h && (h.x || h.v)) (data = { ...h, memo: base.memo, bal: base.bal }), (rule = lk ? 'held' : 'decided');
@@ -226,13 +240,13 @@ export function planRebuild(lines: readonly BankLine[], rows: readonly { type: s
     else if (by('pending')) (hold = 'pending'), (rule = 'pending');
     else if (by('notSpending')) (data = { ...base, v: 'n' }), (rule = 'notSpending');
     else if (l.yen < 0 && by('toB')) {
-      blocks.push(`statement row ${l.n}: a transfer to B (toB ${JSON.stringify(pat)}) with no settlement entry to link`);
+      blocks.push(`statement row ${l.row}: a transfer to B (toB ${JSON.stringify(pat)}) with no settlement entry to link`);
       rule = 'toB';
     } else if (l.yen > 0 && by('fromB')) {
-      blocks.push(`statement row ${l.n}: a transfer from B (fromB ${JSON.stringify(pat)}) with no settlement entry to link`);
+      blocks.push(`statement row ${l.row}: a transfer from B (fromB ${JSON.stringify(pat)}) with no settlement entry to link`);
       rule = 'fromB';
     } else if (l.yen < 0) (data = { ...base, v: 'p' }), (rule = 'personal');
-    else if (l.apv && sharedApv.has(l.apv)) (hold = 'refund'), (rule = 'refundApv');
+    else if (ref && sharedApv.has(ref)) (hold = 'refund'), (rule = 'refundApv');
     else if (mk && sharedByMerchant.get(mk)?.some((x) => l.yen <= x.yen && dayNum(l.d) - x.day >= 0 && dayNum(l.d) - x.day <= REFUND_DAYS)) (hold = 'refund'), (rule = 'refundMerchant');
     else (data = { ...base, v: 'n' }), (rule = 'credit');
     const changed = !h || canon(h) !== canon(data);
@@ -243,7 +257,7 @@ export function planRebuild(lines: readonly BankLine[], rows: readonly { type: s
   const linkedBy = new Map(outside);
   for (const p of planned) if (p.data.x) linkedBy.set(p.data.x, (linkedBy.get(p.data.x) ?? 0) + 1);
   for (const [id, n] of linkedBy) if (n > 1) blocks.push(`entry ${id} linked ${n} times${outside.has(id) ? ' (lines outside this statement counted)' : ''}`);
-  for (const p of planned) if (p.data.x && !agree(p.i, entries.get(p.data.x))) blocks.push(`statement row ${ls[p.i].n}: its link's yen, sign or payer disagrees`);
+  for (const p of planned) if (p.data.x && !agree(p.i, entries.get(p.data.x))) blocks.push(`statement row ${ls[p.i].row}: its link's yen, sign or payer disagrees`);
   const aPaid = [...entries.values()].filter((e) => e.del === undefined && e.payer === 'A' && e.d <= c.cutoff);
   for (const e of aPaid) if (!linkedBy.has(e.id) && !cash.has(e.id)) blocks.push(`entry ${e.id} (${e.d}): A paid, up to the cutoff, not linked and not cash`);
   const before = [...entries.values()];

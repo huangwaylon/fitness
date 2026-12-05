@@ -90,10 +90,12 @@ const RELAY_EVENTS = {
   "todo.migrate": { src: 'r', f: { dry: 'b', lists: 'n', items: 'n', done: 'n', orphans: 'n', cut: 'n', due: 'n', rem: 'n' } },
   // the shared money (relay/src/finance.ts; docs/finance.md), counts only, never an amount, a description or a
   // category: the nightly check (n live entries, drift: the slots' balance or live count not the log's replay; error
-  // when it drifts), the admin's import (rows added, duplicates, refused; dry: counted only), a pairing code minted or redeemed (why: the refusal's)
-  "fin.check": { src: 'r', f: { n: 'n', drift: 'b', logN: 'n', ms: 'n', slots: 'n', digest: 'b', head: 't' } },
+  // when it drifts; the links' counts: multi and disagree drift, amt and legacy never), the admin's import (rows added, duplicates, refused; dry: counted only), a pairing code minted or redeemed (why: the refusal's)
+  "fin.check": { src: 'r', f: { n: 'n', drift: 'b', logN: 'n', ms: 'n', slots: 'n', digest: 'b', head: 't', multi: 'n', disagree: 'n', amt: 'n', legacy: 'n' } },
   "fin.import": { src: 'r', f: { dry: 'b', added: 'n', dup: 'n', bad: 'n', ms: 'n' } },
   "fin.pair": { src: 'r', f: { op: ['mint', 'redeem'], ok: 'b', why: ['code', 'busy', 'many'] } },
+  // the admin's pre-go-live fin_reset: the rows deleted by type and fin_log's (dry: counted only)
+  "fin.reset": { src: 'r', f: { dry: 'b', fin_e: 'n', fin_t: 'n', fin_c: 'n', fin_b: 'n', fin_log: 'n' } },
   // やること's reminders and the phones' subscriptions (relay/src/pusher.ts): a push's outcome, a subscription kept,
   // forgotten or dropped (its push service's 404/410), a reminder missed by more than 10 min; `ep` 6 hex of the
   // endpoint's SHA-256, never the endpoint or the item's text

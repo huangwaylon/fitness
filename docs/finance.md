@@ -28,19 +28,22 @@ Four event types, a slot per id, the latest op kept as any slot. Who reads each 
 | `fin_e` | an entry `{id, k: 'x'·'s', d, amt, payer, ps, desc, cat, del?}`: `k` fixed; an expense ±1…1億, never 0 (negative: a refund), a settlement 1…1億; ids a UUID, `<tpl>#YYYY-MM`, or carried over (opaque) | A, B |
 | `fin_t` | a recurring cost `{id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?}` | A, B |
 | `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes}` | A, B |
-| `fin_b` | a bank line (`contract/finBank.ts`): facts `{id: '<P>:'+key, acct, d, yen, bal, memo, gone?}`, then its owner's decision: `x` (the entry it is), or `v` `'p'` personal (`cat?`) / `'n'` not spending; neither: pending; `note?` | its owner |
+| `fin_b` | a bank line (`contract/finBank.ts`): facts `{id, acct, d, yen, bal, memo, gone?}`, then its owner's decision: `x` (the entry it is), or `v` `'p'` personal (`cat?`) / `'n'` not spending; neither: pending; `note?` | its owner |
 
 - **Relations:** a line's `x` names a live entry whose sign and payer agree (`finBank.ts linkAgrees`: out → the
   owner's expense or settlement paid; in → the owner's refund or the other's settlement); what it means (shared,
-  refund, settlement) is read from that entry, never stored. An entry is linked by at most one live line (the desk
-  before a commit; drift: nightly fincheck). Keys and statement rules: `contract/bankKey.ts` ([import](#the-desks-import)).
+  refund, settlement) is read from that entry, never stored. An entry is linked by at most one live line of each owner.
+- **A line:** id `<P>:<acct>:<date>:<signed yen>:<n>` (`A:sony:2026-11-03:-1480:0`, n: its order among the file's
+  lines of that date and yen; `contract/bankKey.ts`, `ACCOUNTS`); `memo` the 摘要 as printed (NFKC); shop, approval
+  number, merchant key derived (`bankMemo.ts`). v2's UUID ids read as legacy (none new) till the wipe.
 - **Audience applied:** `rowsFor` and `hiddenFrom` for everyone (a member never gets another's line); snapshots:
   none an owner row, but `kinds: 'bank'` (the caller's, read by person); `finlog` shows owner types only `<me>:…`;
   an owner-only write tells only that person's devices (`room.notify` `to`).
-- **Write rules** (`store.ts finRefusal`, in keep's transaction): a line's id prefix is the sender; `acct`, `d`, `yen`
-  never change (memo, bal, gone may); `x` checked as above; `fin_e.k` never changes. An old phone's `fin_x` is
-  `bad_request` (dropped from its queue). An entry with `imp` or a config with `rules` (retired by the rebuild)
-  doesn't read.
+- **Write rules** (`store.ts finRefusal`, in keep's transaction): a line's id prefix is the sender, a new one keyed
+  by its facts; `acct`, `d`, `yen` never change (memo, bal, gone may); `x` checked as above, and no other live line of
+  the owner links it (`events_fin_x`, partial on `fin_b`); `fin_e.k` never changes, nor payer or sign under a live
+  link that agrees (the amount may: `differs`). An old phone's `fin_x` is `bad_request`; `imp` and `rules`
+  (retired) don't read.
 - **Money:** integer yen; `ps` the payer's own share, basis points (10,000 = 100 %), the other the rest; a
   settlement is share 0, no special case. `finSplit` is
   `sign · Math.round(|amt| × ps / 10000)` on the double, the other the rest (a refund cancels its expense to the yen). The
@@ -192,8 +195,8 @@ Keys: Sheets', ⌥Enter the row's History, ⌘⇧S sort by it, ⌘E Edit; `?` li
 取り込み (`desk/ImportPanel.svelte`, lazy; reading `contract/statement.ts`): a CSV / TSV dropped or pasted, read in the
 browser only, UTF-8 or Shift_JIS. Formats (guessed): the bank's statement (Sony's `FutsuRireki.csv`), お金's export,
 or a table mapped by hand (kept per header on this device); the last two stage rows as entries (`importStage.ts`).
-- **A statement** (`BankImport.svelte`, `bankStage.ts`): each line keyed (`contract/bankKey.ts`: `<P>:` + UUID v5 of
-  `acct|d|yen|n`, never the 摘要), the balances chained (a break: nothing from that line on; no balance column: a
+- **A statement** (`BankImport.svelte`, `bankStage.ts`; rows by `contract/table.ts`, lines by `contract/sources/`):
+  each line keyed (`contract/bankKey.ts`), the balances chained (a break: nothing from that line on; no balance column: a
   note), then a state: **decided** (sends nothing; a memo or balance the bank changed: the line alone), **new**,
   **pending**, **differs** (its entry deleted or of other yen), **missing** (stored inside the file's dates, not in it:
   gone on commit), **can't import**.
@@ -243,13 +246,16 @@ key or none), then 30 code-shaped tries a minute in all in the record (a redeem 
 order), and a SHA-256 of fin_log in `seq` order (each row's JSON + `\n`) up to the last check's stored head (meta
 `fin_digest`): a past row changed, deleted or rolled back drifts, an append doesn't; while it holds, the new head is
 stored, its 8 hex in `fin.check` and the dump's `finHead`. A drift logs `fin.check` as an error (counts only) and sets
-`/health/log`'s `finDrift` (slots drifted; else 1: the digest, or links: an entry linked twice, sign / payer
-disagreeing): the `alert` issue (health.yml); their names only in
+`/health/log`'s `finDrift` (slots drifted; else 1: the digest, or links: an entry linked twice by an owner, sign /
+payer disagreeing; `amt` |yen|≠|amt| and `legacy` keys counted, never drift): the `alert` issue (health.yml); their names only in
 `record.ts fincheck`. A digest drift is sticky: the head stays where it was, so every night drifts (the alert stays
 open) until the log is put back or, once looked into (`npm run logs`, a dump's `verify-dump`), the admin's
 `record.ts fincheck ack` takes the log as it is (the new head stored; a slot's drift is never acked, it clears when
 the slot or the log is fixed). `verify-dump` checks a backup's money offline: fin_log present beside money rows, no
 longer than the live one, and its SHA-256 up to the dump's `finHead.seq` that head's.
+
+**`fin_reset {confirm, dry?}`** (admin; pre-go-live, `FIN_PRE_LIVE`): one transaction deletes every `fin_*` row and
+fin_log, clears `fin_digest`/`fin_check`, a new epoch (the sources tool's `--wipe`).
 
 ## Import
 `node scripts/record.ts fin-import [dry] <file.json>` (from `relay/`, the admin's keys; the old app's rows): a JSON
@@ -260,24 +266,20 @@ array of `{type, data}`, each a members' contract payload (`fin_e` · `fin_t` ·
   wrote never written over. Prints counts and the file's balance per person; the log keeps counts.
 
 ## The rebuild
-`node scripts/fin-rebuild.ts dry|run <statement.csv> <confirm.json>` (from `relay/`, A's key; plan and `Confirm`
-schema: `scripts/finRebuild.ts`): entries without `imp`, the config without `rules`, a `fin_b` a line linked by (1)
-the old import's seed id, (2) the one entry of its date and yen, (3) `pairs`; `cash` unlinked; an entry linked once
-(other stored lines counted). Up to `cutoff`, unlinked: `pending` undecided, `notSpending` not spending, a
-`toB` debit / `fromB` credit blocks, a debit personal, a shared debit's refund (approval no., or merchant ≤ 60 days)
-held, a credit not spending; later pending. A key missing (`[]`: none) or unknown blocks, as does parity (`net`,
-months to the yen, A-paid entries linked once or cash, links' yen / sign / payer). Groups `run-rebuild-<stamp>-<i>`
-(seconds + random); a group refused or `duplicate`, or a plan again not empty: exit 1. Then `record.ts fincheck`.
+v2's one-off (ran 2026-12-05; v3's sources tool replaces it): `node scripts/fin-rebuild.ts dry|run <acct>=<csv>
+<confirm.json>` (from `relay/`; plan, links, parity and the `Confirm` schema: `scripts/finRebuild.ts`). Groups
+`run-rebuild-<stamp>-<i>`; a group refused, or a plan again not empty: exit 1.
 
 ## Budgets
-- **Rows:** steady use ~30 written a day; an op ~8 rows (the rebuild ~1,400 ops ≈ 11k of the account's 100k).
+- **Rows:** steady use ~30 written a day; an op ~8 rows.
   `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000); the nightly check reads them twice.
 - **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 107 KB gz (104.3 on 12-05), CSS ≤ 21, a fresh container ≤ 300 KB;
-  the island's first load carries none of お金 (`deps.test.ts`); bank lines' code stays in the desk's chunk. CI's
+  the island's first load carries none of お金 (`deps.test.ts`); bank lines' code is the desk's chunk. CI's
   Node 24 gzips ~0.4 % larger: check with `npx node@24 scripts/load-budget.ts`.
 
 ## Tests
-- Contract and logic: `contract/finance.test.ts`, `finBank.test.ts`, `bankKey.test.ts`, `guest.test.ts`,
+- Contract and logic: `contract/finance.test.ts`, `finBank.test.ts`, `bankKey.test.ts`, `bankMemo.test.ts`,
+  `table.test.ts`, `sources/*.test.ts` (made-up rows), `guest.test.ts`,
   `cleanOrder.test.ts`, `lib/finance/*.test.ts`, `store/demo/fin.test.ts`.
 - UI logic: `components/finance/*.test.ts`, `desk/*.test.ts` (filters, batches, the grid, export, the store, the
   import's parsing and staging), `service-worker/money.test.ts`.
@@ -286,7 +288,7 @@ months to the yen, A-paid entries linked once or cash, links' yen / sign / payer
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts`, `money-sw.spec.ts`; the desk at 1440×900 on a
   seeded record of made-up money (`e2e/moneyDesk.ts`): `money-desk*.spec.ts`, `money-history.spec.ts`; WebKit for
   the sheets.
-- Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
+- Real iPhone only: Add to Home Screen takes お金's manifest and icon; the app stays in scope.
 
 ## Limits and follow-ups
 - The record is the money's only copy; the old app stays running (reconciled with the read-only diff

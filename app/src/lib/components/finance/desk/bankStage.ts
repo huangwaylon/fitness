@@ -3,7 +3,10 @@
 // Include (on: shared or linked; off: personal, or not spending for money in) and turned into the commit's groups:
 // per line its fin_b (and the fin_e it creates), never split, at most BATCH_MAX ops a group, ids `run-<ts>-<i>`.
 // A line already decided and unchanged sends nothing. Pure.
-import { chainBreak, fold, keyLines, merchantKey, type AcctId, type BankLine } from '#lib/contract/bankKey.ts';
+import { chainBreak, keyLines, type AcctId } from '#lib/contract/bankKey.ts';
+import { memoParts, merchantKey } from '#lib/contract/bankMemo.ts';
+import { fold } from '#lib/contract/fold.ts';
+import type { SourceLine } from '#lib/contract/sources/source.ts';
 import { linkAgrees, type FinBank } from '#lib/contract/finBank.ts';
 import { FIN_CAT, FIN_DESC, finNet, finSplit, type FinConfig, type FinEntry, type FinTemplate, type FinType } from '#lib/contract/finance.ts';
 import { defaultSplitFor } from '#lib/finance/split.ts';
@@ -75,7 +78,7 @@ const other = (p: PersonId): PersonId => (p === 'A' ? 'B' : 'A');
 const clean = (v: string, max: number) => cleanLine(v, max);
 
 /** Every line of the file (and every missing one) staged against the record. */
-export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: ReadonlyMap<string, LineEdit>): StagedLine[] {
+export function stageLines(lines: readonly SourceLine[], ctx: StageCtx, edits: ReadonlyMap<string, LineEdit>): StagedLine[] {
   const ok = lines.filter((l) => !l.bad.length && l.d && l.yen);
   const good = new Set(ok);
   const keyed = keyLines(ctx.me, ctx.acct, ok.map((l) => ({ d: l.d!, yen: l.yen! })));
@@ -130,9 +133,9 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
   const mkOf = new Map<StagedLine, string>();
   let nDebits = 0;
   for (const l of lines) {
-    const base = { n: l.n, memo: clean(l.memo, FIN_DESC), apv: l.apv, suggested: false };
+    const base = { n: l.row, memo: clean(l.memo, FIN_DESC), apv: memoParts(l.memo).ref, suggested: false };
     if (!good.has(l)) {
-      out.push({ ...base, key: `bad-${l.n}`, d: l.d ?? l.rawD, yen: l.yen ?? 0, bal: l.bal, held: null, state: 'bad', inc: false, act: { k: 'new' }, e: { desc: '', cat: '', ps: ctx.share }, off: 'p', why: l.bad.join(' / ') || 'Unreadable' });
+      out.push({ ...base, key: `bad-${l.row}`, d: l.d ?? '', yen: l.yen ?? 0, bal: l.bal, held: null, state: 'bad', inc: false, act: { k: 'new' }, e: { desc: '', cat: '', ps: ctx.share }, off: 'p', why: l.bad.join(' / ') || 'Unreadable' });
       continue;
     }
     const key = keyOf.get(l)!, d = l.d!, yen = l.yen!, held = ctx.bank.get(key) ?? null;
@@ -144,8 +147,8 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
       state = 'differs';
       why = !linkedTo || linkedTo.del !== undefined ? 'Its entry was deleted' : `Its entry is ${Math.abs(linkedTo.amt).toLocaleString('en-US')} yen now`;
     }
-    if (broken) (state = 'bad'), (why = `The balance doesn’t follow on from the line before (row ${brokenFrom!.n}): a line missing or changed. Nothing from here is imported.`);
-    const line: StagedLine = { ...base, key, d, yen, bal: l.bal, held, state, inc: false, act: { k: 'new' }, e: { desc: base.memo, cat: '', ps: ctx.share }, off: yen < 0 ? 'p' : 'n', why };
+    if (broken) (state = 'bad'), (why = `The balance doesn’t follow on from the line before (row ${brokenFrom!.row}): a line missing or changed. Nothing from here is imported.`);
+    const line: StagedLine = { ...base, key, d, yen, bal: l.bal, held, state, inc: false, act: { k: 'new' }, e: { desc: clean(memoParts(base.memo).shop, FIN_DESC), cat: '', ps: ctx.share }, off: yen < 0 ? 'p' : 'n', why };
     mkOf.set(line, merchantKey(line.memo));
     // (a line whose act a person chose takes no suggestion: nor does it hold one back from another line)
     if (reviewable(state) && !edits.get(key)?.act) suggest(line);

@@ -1,8 +1,10 @@
 // お金 v2's rebuild (docs/finance.md "The rebuild"): A's bank statement and the record's money made v2 in one labelled
 // run, gated by a parity proof (finRebuild.ts planRebuild). Run from relay/ with the members' keys (admin.ts):
 //
-//   node scripts/fin-rebuild.ts dry <FutsuRireki.csv> <confirm.json> [--test]   the plan and its parity, nothing sent
-//   node scripts/fin-rebuild.ts run <FutsuRireki.csv> <confirm.json> [--test]   the same, then sent as A when it holds
+//   node scripts/fin-rebuild.ts dry <acct>=<FutsuRireki.csv> <confirm.json> [--test]   the plan and its parity, nothing sent
+//   node scripts/fin-rebuild.ts run <acct>=<FutsuRireki.csv> <confirm.json> [--test]   the same, then sent as A when it holds
+//
+// (`acct` an account of contract/bankKey.ts ACCOUNTS; its format's adapter reads the file. お金 v3 replaces this tool.)
 //
 // RELAY_ORIGIN (with KEYS_FILE) points it at another relay (a local one). It reads the record's money as A (`snapshot`
 // kinds fin and bank), prints the parity table on this terminal only (never into a file or a log), and sends ordinary
@@ -14,11 +16,14 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { asMember } from './admin.ts';
 import { planRebuild, runStamp, sendPlan, type Plan } from './finRebuild.ts';
-import { bankLines, decodeBytes, parseTable } from '../../app/src/lib/contract/statement.ts';
+import { ACCOUNTS, isAcct, type AcctId } from '../../app/src/lib/contract/bankKey.ts';
+import { SOURCES } from '../../app/src/lib/contract/sources/index.ts';
+import { decodeBytes, parseTable } from '../../app/src/lib/contract/table.ts';
 
-const [mode, csv, confirmFile] = process.argv.slice(2).filter((a: string) => !a.startsWith('--'));
-if ((mode !== 'dry' && mode !== 'run') || !csv || !confirmFile) {
-  console.error('usage: node scripts/fin-rebuild.ts dry|run <statement.csv> <confirm.json> [--test]');
+const [mode, file, confirmFile] = process.argv.slice(2).filter((a: string) => !a.startsWith('--'));
+const [acct, csv] = (file ?? '').split(/=(.*)/s);
+if ((mode !== 'dry' && mode !== 'run') || !isAcct(acct) || !csv || !confirmFile) {
+  console.error(`usage: node scripts/fin-rebuild.ts dry|run <acct>=<statement.csv> <confirm.json> [--test]   (acct: ${Object.keys(ACCOUNTS).join(', ')})`);
   process.exit(2);
 }
 
@@ -56,15 +61,15 @@ function print(p: Plan): void {
 
 const decoded = decodeBytes(new Uint8Array(readFileSync(csv)));
 if ('error' in decoded) throw new Error(decoded.error);
-const { lines } = bankLines(parseTable(decoded.text));
+const { lines } = SOURCES[ACCOUNTS[acct as AcctId].fmt].read(parseTable(decoded.text));
 const confirm: unknown = JSON.parse(readFileSync(confirmFile, 'utf8'));
 const stamp = runStamp(new Date(), randomBytes(3).toString('hex'));
 const rows = await readRecord();
-const plan = planRebuild(lines, rows, confirm, stamp);
+const plan = planRebuild(acct as AcctId, lines, rows, confirm, stamp);
 console.log(`fin-rebuild ${mode}: ${lines.length} statement lines, ${rows.length} record rows, run run-rebuild-${stamp}`);
 print(plan);
 if (mode === 'dry' || plan.blocks.length) process.exit(plan.blocks.length ? 1 : 0);
 
-const r = await sendPlan(plan, (events) => asMember({ action: 'events', events }), async () => planRebuild(lines, await readRecord(), confirm, stamp));
+const r = await sendPlan(plan, (events) => asMember({ action: 'events', events }), async () => planRebuild(acct as AcctId, lines, await readRecord(), confirm, stamp));
 for (const line of r.out) (r.ok ? console.log : console.error)(line);
 process.exit(r.ok ? 0 : 1);

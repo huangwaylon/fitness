@@ -5,7 +5,7 @@ import { inbodyOf } from '../../app/src/lib/contract/bodyEst.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { IMG_TABLE } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
-import { addFinLogG, FIN_TABLES } from './finance.ts';
+import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
 import { SHARE_TABLES } from './share.ts';
 
@@ -145,6 +145,9 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   // to the test copy and production on 11-28 before f3b8c8eb3 reverted it) skipped 15 above, so its fin_log had no `g`
   // and every money write failed (the test copy's smoke, 2026-11-29); addFinLogG adds what's missing, nothing twice.
   // (fin_dev, empty, stays: never read.)
-  (sql) => addFinLogG(sql)
+  (sql) => addFinLogG(sql),
+  // 17 (2026-12-06): the bank lines by the entry each links (finance.ts FIN_X_INDEX: partial, the fin_b rows alone),
+  // for the write rules' one-link-an-entry and the entry edits that would break a link (store.ts finRefusal)
+  (sql) => void sql.exec(FIN_X_INDEX)
 ];
 export const SCHEMA_V = MIGRATIONS.length;
