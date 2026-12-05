@@ -14,7 +14,7 @@ form's split control); the payer **支払った人** (a recurring cost's **支�
 うめに払う分). The desk's English (US, sentence case): **Expense**, **Settlement** (the act **Settle up**), **Memo**, **Paid by**,
 **Split** (`payer : other`), **Balance**, neutral: "うめ owes ウェイ ¥1,200" / "All settled up" (`desk/labels.ts
 balanceLine`) in its header, History and previews, its Balance column signed from A's side; **Entries**, **Recurring**,
-**Import**, **Settings**, **History** (its tabs), **Deleted**, **Undo**, **Not sent (n)** with **Retry**, **Live** /
+**Import**, **Personal**, **Settings**, **History** (its tabs), **Deleted**, **Undo**, **Not sent (n)** with **Retry**, **Live** /
 **Offline**, **This session only**, **Forget**, **Pairing code**, **Members only**. Names (ウェイ, うめ), categories and memos
 stay as they are. The phone's copy is `i18n/money.*.json`; the desk's is English in its components; the parts both
 show (`desk/labels.ts` field names and values, `history.ts` lines) speak the app's language (`finance/lang.ts jaEn`).
@@ -179,6 +179,9 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
   **定期:** every field, a 12-month grid (a due amount records in a click); **設定:** categories, default split,
   frequent memos (forward only), アクセントカラー. Export: CSV, TSV, XLSX.
 - **The key:** [the /money app's](#the-money-app). The badge: Live only while the record is reached.
+- **Personal** (`PersonalPanel.svelte`, `personal.ts`; the member's own lines): personal lines (All lines: each
+  with what it is), a month's personal by category beside my share of shared, a category in its Edit, Make shared /
+  Make personal (one group). **IDs:** History shows an entry's id and bank line; Show IDs a column; export Bank line.
 - **Look:** the phone's plain look: `--f-sans` 13–14px, tabular figures, 1px
   lines, flat 28px controls (fields `--input-h` 32), 4px corners, one filled button; the kit via tokens on `.desk`. Colours `fin-palette.css`, tokens only
   (`fin.test.ts`): text 4.5:1, edges `--ink-4` 3:1; money's direction never a hue.
@@ -186,24 +189,24 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
 Keys: Sheets', ⌥Enter the row's History, ⌘⇧S sort by it, ⌘E Edit; `?` lists them (✎: Edit only).
 
 ## The desk's import
-取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importFormats`, `importRules`, `importStage`; reading `contract/statement.ts`): a CSV / TSV dropped
-or pasted, read in the browser only (never uploaded), UTF-8 or Shift_JIS. Formats (guessed, changeable): the bank's CSV (Sony's `FutsuRireki.csv`: 年月日 first, a JPY column then in, out, balance;
-columns after: a note, money there ignored), お金's export, or a table mapped by hand (kept per header on this device).
-- **Review:** money-out rows get **Include**, on/off, off by default: a row click or Space toggles, ↑/↓
-  move, Shift-click a range, Include all shown / Clear. Paid by the viewer; split 80 : 20, the presets 80 : 20 ·
-  100 : 0 · 50 : 50 (keys 1-3 or a click: the row included too) or a %, the other's yen beside (left out: —); the
-  default split kept per device (`island.money.importSplit`).
-- **Views:** New, Included, Imported (its entry live; Show: its History), Money in, Needs review. An entry deleted
-  since (⌘Z, Entries): new again, included over it. A look-alike (a live
-  entry of the same date, yen and folded memo, or a hand-typed one of the same yen ±3 days): a marker and Show in
-  Memo, never pre-set.
-- **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`, so a statement again is 0 new.
-- **Rules** (bank, or a table without a category column): ordered, first match; the text contains the pattern
-  (folded), yen within `min`…`max` → `own`, `share`, `settle` (pre-included) or `skip`, a category, a payer. On the
-  config (`fin_c.rules`, ≤ 200, never in the repo).
-- **Footer:** Including n · ¥ · yours / the other's, the balance before → after; "Doesn't match the statement" when
-  the debits ≠ included + left out + imported (the equation in its title).
-- **Commit:** a preview, then batches of ≤ 256 ops (`dki…`, each on ⌘Z): the included as entries.
+取り込み (`desk/ImportPanel.svelte`, lazy; reading `contract/statement.ts`): a CSV / TSV dropped or pasted, read in the
+browser only, UTF-8 or Shift_JIS. Formats (guessed): the bank's statement (Sony's `FutsuRireki.csv`), お金's export,
+or a table mapped by hand (kept per header on this device); the last two stage rows as entries (`importStage.ts`).
+- **A statement** (`BankImport.svelte`, `bankStage.ts`): each line keyed (`contract/bankKey.ts`: `<P>:` + UUID v5 of
+  `acct|d|yen|n`, never the 摘要), the balances chained (a break: nothing from that line on; no balance column: a
+  note), then a state: **decided** (sends nothing; a memo or balance the bank changed: the line alone), **new**,
+  **pending**, **differs** (its entry deleted or of other yen), **missing** (stored inside the file's dates, not in it:
+  gone on commit), **can't import**.
+- **Review** (to review = new, pending, differs): **Include** on is shared, off personal (money in: not spending); a
+  click or Space toggles, ↑/↓, Shift-click a range, presets 80 : 20 · 100 : 0 · 50 : 50 (keys 1-3, the line included),
+  the default split kept per device (`island.money.importSplit`).
+- **Suggestions**, never sent till Import: a settlement of the same yen ±3 days (B's transfer with none: Record
+  settlement from うめ); a recurring month ±5 days (unrecorded: Record <cost> for <month>, its instance id); a look-alike
+  (an entry of mine, no line, same yen ±3 days); a refund (approval number or merchant, ≤ the debit, ≤ 60 days: a
+  negative entry at its split); else the merchant's last decision (`merchantKey`). New entry overrides a link.
+- **Commit:** one run, groups `run-<ts>-<i>` of ≤ 256 ops, a line's entry and line never split; the confirm counts
+  shared, personal, not spending, updated, gone. **Undo import** reads `finlog {run}` and puts every slot back that
+  still holds the run's (entries deleted, lines pending).
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line

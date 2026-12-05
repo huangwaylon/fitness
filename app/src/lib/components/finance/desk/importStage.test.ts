@@ -60,7 +60,7 @@ describe('staging a bank statement', () => {
   it('the views: New, Included and the groups apart', () => {
     const s = stage(src(), OPTS, new Map<number, Edit>([[0, { inc: true }], [1, { inc: false }]]), none);
     const n = (v: View) => s.filter((r) => inView(r, v)).length;
-    expect((['new', 'in', 'before', 'dup', 'credit', 'bad'] as View[]).map(n)).toEqual([5, 1, 0, 0, 1, 1]);
+    expect((['new', 'in', 'dup', 'credit', 'bad'] as View[]).map(n)).toEqual([5, 1, 0, 1, 1]);
   });
 
   it('a look-alike (same day, yen and memo, folded) flagged with its entry, never pre-set; the same row twice in a file', () => {
@@ -72,14 +72,14 @@ describe('staging a bank statement', () => {
     expect(stage(twice, { ...OPTS, format: 'export', useRules: false }, new Map(), none).map((r) => [r.group, r.why])).toEqual([['new', ''], ['dup', 'The same row twice in the file']]);
   });
 
-  it('a look-alike typed by hand: the same yen within LIKE_DAYS, any memo (the nearest); never a bank row, a deleted one or another yen', () => {
+  it('a look-alike: the same yen within LIKE_DAYS, any memo (the nearest); never a deleted one or another yen', () => {
     const hand = (id: string, d: string, amt = 1200, o: Partial<FinEntry> = {}): [string, FinEntry] => [id, { id, k: 'x', d, amt, payer: 'B', ps: 5000, desc: 'lunch', cat: '', ...o }];
     const like = (...es: [string, FinEntry][]) => stage(src(), { ...OPTS, rules: [{ p: 'サクラ', m: 'share' }] }, new Map(), new Map(es))[4];
     expect(LIKE_DAYS).toBe(3);
     // (サクラ食堂 ¥1,200 on 2026-09-05)
     expect(like(hand('far', '2026-09-01'), hand('near', '2026-09-07'), hand('nearer', '2026-09-04'))).toMatchObject({ like: 'nearer', inc: false });
     expect(like(hand('edge', '2026-09-08')).like).toBe('edge');
-    expect(like(hand('late', '2026-09-09'), hand('yen', '2026-09-05', 1201), hand('gone', '2026-09-05', 1200, { del: 1 }), hand('886313e1-3b8a-5372-9b90-0c9aee199e5d', '2026-09-05')))
+    expect(like(hand('late', '2026-09-09'), hand('yen', '2026-09-05', 1201), hand('gone', '2026-09-05', 1200, { del: 1 })))
       .toMatchObject({ like: null, inc: true });
     expect(like(hand('next-month', '2026-10-05')).like).toBeNull();
   });
@@ -90,7 +90,7 @@ describe('the reconciliation', () => {
     const edits = new Map<number, Edit>([[0, { inc: true }], [2, { inc: true, ps: 10000 }], [4, { inc: true, ps: 5000 }]]);
     const r = reconcile(stage(src(), OPTS, edits, none), [], 'A');
     expect(r.debits).toEqual({ n: 6, yen: 33800, unknown: 0 });
-    expect([r.inc, r.out, r.before, r.dup, r.bad, r.credits]).toEqual([{ n: 3, yen: 22700 }, { n: 2, yen: 10800 }, { n: 0, yen: 0 }, { n: 0, yen: 0 }, { n: 1, yen: 300 }, { n: 1, yen: 200000 }]);
+    expect([r.inc, r.out, r.dup, r.bad, r.credits]).toEqual([{ n: 3, yen: 22700 }, { n: 2, yen: 10800 }, { n: 0, yen: 0 }, { n: 1, yen: 300 }, { n: 1, yen: 200000 }]);
     expect(r.balanced).toBe(false);
     // 1,500 at 80 : 20 (A 1,200, B 300), 20,000 at 100 : 0, 1,200 at 50 : 50
     expect([r.mine, r.theirs, r.netAfter]).toEqual([1200 + 20000 + 600, 300 + 600, 900]);

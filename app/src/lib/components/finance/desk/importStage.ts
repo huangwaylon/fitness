@@ -9,13 +9,12 @@ import { isLocalDate } from '#lib/contract/api.ts';
 import { dayNum } from '#lib/contract/tokyo.ts';
 import type { PersonId } from '#lib/types.ts';
 import { BATCH_MAX, type Batch } from './batches.ts';
-import { isBankId } from './filters.ts';
 import type { ImportFormat, SrcRow } from './importFormats.ts';
 import { loose, matchRule, ruleOutcome } from './importRules.ts';
 
-/** A row's group: `new` to review; `before` (unused till the bank lines' rewrite); `dup` already imported (its entry
+/** A row's group: `new` to review; `dup` already imported (its entry
  *  live) or twice in the file; `credit` money in, never imported; `bad` needs fixing first. */
-type Group = 'new' | 'before' | 'dup' | 'credit' | 'bad';
+type Group = 'new' | 'dup' | 'credit' | 'bad';
 
 /** The import's split presets (the payer's share, basis points: 80 : 20, 100 : 0, 50 : 50). */
 export const SPLIT_PRESETS = [8000, 10000, 5000] as const;
@@ -32,9 +31,9 @@ export interface Staged {
   /** The entry it would be (its values, valid or not). */
   e: { id: string; k: 'x' | 's'; d: string; amt: number | null; payer: PersonId | null; ps: number; desc: string; cat: string };
   group: Group;
-  /** Include, on or off. Only a `new` or `before` row is ever included. */
+  /** Include, on or off. Only a `new` row is ever included. */
   inc: boolean;
-  /** What to say beside it ('' none): its rule, Imported, Excluded before, why it needs review. */
+  /** What to say beside it ('' none): Imported, why it needs review. */
   why: string;
   /** The rule that decided it (its index), -1 none matched, null rules not used. */
   rule: number | null;
@@ -44,7 +43,7 @@ export interface Staged {
   /** A live entry this row looks like (the same date, yen and folded memo; or one typed by hand, the same yen within
    *  LIKE_DAYS): its id. A hint only: never pre-set. */
   like: string | null;
-  /** This row's own entry, deleted since (a `new` or `before` row): including it writes over it. */
+  /** This row's own entry, deleted since (a `new` row): including it writes over it. */
   prev: FinEntry | null;
 }
 
@@ -81,7 +80,7 @@ function printsOf(all: ReadonlyMap<string, FinEntry>): Prints {
     for (const e of all.values()) {
       if (e.del !== undefined) continue;
       p.print.set(fingerprint(e.d, e.amt, e.desc), e.id);
-      if (!isBankId(e.id) && isLocalDate(e.d)) {
+      if (isLocalDate(e.d)) {
         const at = p.typed.get(e.amt) ?? [];
         at.push([dayNum(e.d), e.id]);
         p.typed.set(e.amt, at);
@@ -157,13 +156,13 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
   });
 }
 
-/** Whether a row can be included (a `new` or `before` row). */
-export const includable = (s: Pick<Staged, 'group'>): boolean => s.group === 'new' || s.group === 'before';
+/** Whether a row can be included (a `new` row). */
+export const includable = (s: Pick<Staged, 'group'>): boolean => s.group === 'new';
 /** Whether a row is to be imported. */
 export const included = (s: Pick<Staged, 'group' | 'inc'>): boolean => s.inc === true && includable(s);
 
 /** The list's views: New, Included, and the groups apart. */
-export type View = 'new' | 'in' | 'before' | 'dup' | 'credit' | 'bad';
+export type View = 'new' | 'in' | 'dup' | 'credit' | 'bad';
 export const inView = (s: Staged, v: View): boolean => (v === 'in' ? included(s) : s.group === v);
 
 /** A staged included row's entry (as the record takes it). */
@@ -173,12 +172,11 @@ interface Tally { n: number; yen: number }
 export interface Reconciliation {
   /** The file's debits (money out: every row but credits), by its own amounts; `unknown` rows of no readable amount. */
   debits: Tally & { unknown: number };
-  /** Included; new rows left out; excluded before and left so; already imported or twice in the file; needing
-   *  review. */
-  inc: Tally; out: Tally; before: Tally; dup: Tally; bad: Tally;
+  /** Included; new rows left out; already imported or twice in the file; needing review. */
+  inc: Tally; out: Tally; dup: Tally; bad: Tally;
   /** Money in: listed, never imported. */
   credits: Tally;
-  /** Every debit accounted to the yen: included + left out + excluded before + duplicates = the debits, nothing to
+  /** Every debit accounted to the yen: included + left out + duplicates = the debits, nothing to
    *  review. */
   balanced: boolean;
   /** The included rows' yen: `me`'s part and the other's. */
@@ -192,7 +190,7 @@ export interface Reconciliation {
 /** The staging's sums: each bucket's rows and yen (each row's amount as staged), the debits by the file's amounts. */
 export function reconcile(rows: readonly Staged[], record: readonly FinEntry[], me: PersonId): Reconciliation {
   const t = (): Tally => ({ n: 0, yen: 0 });
-  const r = { debits: { ...t(), unknown: 0 }, inc: t(), out: t(), before: t(), dup: t(), bad: t(), credits: t() };
+  const r = { debits: { ...t(), unknown: 0 }, inc: t(), out: t(), dup: t(), bad: t(), credits: t() };
   let mine = 0, theirs = 0;
   const add: FinEntry[] = [];
   for (const s of rows) {
@@ -206,7 +204,7 @@ export function reconcile(rows: readonly Staged[], record: readonly FinEntry[], 
     const src = s.srcAmt ?? s.e.amt;
     if (src === null) r.debits.unknown++;
     else r.debits.yen += src;
-    const b = included(s) ? r.inc : s.group === 'new' ? r.out : r[s.group as 'before' | 'dup' | 'bad'];
+    const b = included(s) ? r.inc : s.group === 'new' ? r.out : r[s.group as 'dup' | 'bad'];
     b.n++;
     b.yen += yen;
     if (b === r.inc) {
@@ -220,7 +218,7 @@ export function reconcile(rows: readonly Staged[], record: readonly FinEntry[], 
   const netNow = finNet(record);
   return {
     ...r, mine, theirs, netNow, netAfter: netNow + finNet(add),
-    balanced: r.bad.n === 0 && r.debits.unknown === 0 && r.inc.yen + r.out.yen + r.before.yen + r.dup.yen === r.debits.yen
+    balanced: r.bad.n === 0 && r.debits.unknown === 0 && r.inc.yen + r.out.yen + r.dup.yen === r.debits.yen
   };
 }
 

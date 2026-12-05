@@ -267,6 +267,16 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
     expect(hist(a, { id: line().id })).toEqual(['fin_b']);
   });
 
+  it('finlog {run}: every group of a run (`run-<ts>-<i>`, the desk\'s bank import), never another run\'s; malformed refused', () => {
+    a('event', ev('e0', 'fin_e', entry('e0', { amt: 700 })));
+    const grp = (id: string, eid: string, key: string) => [{ ...ev(`${id}-0`, 'fin_e', entry(eid, { amt: 700 })), group: id }, { ...ev(`${id}-1`, 'fin_b', line({ id: key, yen: -700, x: eid })), group: id }];
+    for (const [id, eid, key] of [['run-k1-0', 'n1', 'A:k1'], ['run-k1-1', 'n2', 'A:k2'], ['run-k10-0', 'n3', 'A:k3']]) expect(a('events', { events: grp(id, eid, key) }).results.every((r: { ok: boolean }) => r.ok)).toBe(true);
+    expect(a('finlog', { run: 'run-k1' }).rows.map((r: unknown[]) => [r[4], r[7]])).toEqual([['n1', 'run-k1-0-0'], ['A:k1', 'run-k1-0-0'], ['n2', 'run-k1-1-0'], ['A:k2', 'run-k1-1-0']]);
+    for (const bad of [{ run: 'k1' }, { run: 'run-' }, { run: 'run-a/b' }, { run: 'run-k1', g: 'x' }]) expect(a('finlog', bad), JSON.stringify(bad)).toEqual({ ok: false, error: 'bad_request' });
+    // (B's history of A's run: the entries, never A's lines)
+    expect(b('finlog', { run: 'run-k1' }).rows.map((r: unknown[]) => r[3])).toEqual(['fin_e', 'fin_e']);
+  });
+
   it('the gate refuses the guest a `bank` snapshot before the record', () => {
     expect(finGate(JSON.stringify({ action: 'snapshot', kinds: 'bank' }))).toBe(true);
     expect(finGate('{"action":"snapshot","\\u006binds" : "bank"}')).toBe(true);

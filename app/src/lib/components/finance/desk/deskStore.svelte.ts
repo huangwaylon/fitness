@@ -1,9 +1,11 @@
-// The desk's money (DeskApp.svelte): the record's `fin_*` rows read whole (`snapshot {kinds: 'fin'}`, paged), the
+// The desk's money (DeskApp.svelte): the record's `fin_*` rows read whole (`snapshot {kinds: 'fin'}` and the
+// member's own bank lines, `{kinds: 'bank'}`, paged), the
 // changes sent as batches (batches.ts: one `events` group each, all or none) and kept on an undo stack, a row's
 // history (`finlog`). Online only, unlike the phones' queue: a desk change is a deliberate act, previewed, and either
 // the record took it or the badge says 未送信 with 再送 (the same event ids: a resend the record took is a duplicate).
 // The key: /money's (../pair.ts moneyKey, the phone view's too); members only, the guest told so before anything.
-import type { FinType } from '#lib/contract/finance.ts';
+import type { FinLogRow, FinType } from '#lib/contract/finance.ts';
+import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, type ApiError } from '#lib/sync/transport.ts';
 import { newId } from '../source.ts';
@@ -25,13 +27,28 @@ const UNDO_MAX = 50;
  *  switched to and from often read everything since each time. */
 const BACK_GAP_MS = 30_000;
 
+/** The bank lines among the slots, by key (a line the contract doesn't read left out). */
+function bankOf(rows: Iterable<FinRow>): Map<string, FinBank> {
+  const out = new Map<string, FinBank>();
+  for (const r of rows) {
+    if (r.type !== 'fin_b') continue;
+    const b = finBankOf(r.d);
+    if (b) out.set(b.id, b);
+  }
+  return out;
+}
+
 export class DeskStore {
   status = $state<'loading' | 'ready' | 'nokey' | 'guest' | 'error'>('loading');
   me = $state<Who | null>(null);
   error = $state<ApiError | null>(null);
   /** The slots' latest data (`type|id` → row), the record's and this desk's sent over it. */
   #slots = $state.raw(new Map<string, FinRow>());
-  ledger: Ledger = $derived(ledgerOf(this.#slots.values()));
+  ledger: Ledger = $derived(ledgerOf([...this.#slots.values()].filter((r) => r.type !== 'fin_b')));
+  /** This member's bank lines by key (contract/finBank.ts: theirs alone, the record never sends another's). */
+  bank: ReadonlyMap<string, FinBank> = $derived(bankOf(this.#slots.values()));
+  /** Each entry linked by a live line, to that line's key (an entry linked twice: the nightly check's drift). */
+  linked: ReadonlyMap<string, string> = $derived(new Map([...this.bank.values()].filter((b) => b.x && b.gone === undefined).map((b) => [b.x!, b.id])));
   /** The slots as they are: replaced (the ledger rebuilt) only when a read or a send changed them. */
   get slots(): ReadonlyMap<string, FinRow> {
     return this.#slots;
@@ -87,24 +104,28 @@ export class DeskStore {
     if (!key || this.me === 'G' || !this.me) return;
     const since = full ? '' : this.#since;
     const got: { type: FinType; d: Data }[] = [];
-    let after: string | undefined;
     let head: { now: string; rev?: unknown } | null = null;
-    for (;;) {
-      const r = await post<{ now: string; rev?: unknown; rows: { events: [string, string, string, string, string][] }; next?: string }>(
-        'snapshot', { kinds: 'fin', page: PAGE, ...(since ? { since } : {}), ...(after ? { after } : {}) }, { key });
-      if (!r.ok) return this.#fail(r.error);
-      head ??= r;
-      for (const [, , , type, data] of r.rows.events) {
-        try {
-          got.push({ type: type as FinType, d: JSON.parse(data) as Data });
-        } catch {
-          swallowed('fin.row.json'); // (a row not JSON: the ledger counts none)
+    // (the members' rows, then this member's bank lines: the first reply's time the next read's `since`)
+    for (const kinds of ['fin', 'bank'] as const) {
+      let after: string | undefined;
+      for (;;) {
+        const r = await post<{ now: string; rev?: unknown; rows: { events: [string, string, string, string, string][] }; next?: string }>(
+          'snapshot', { kinds, page: PAGE, ...(since ? { since } : {}), ...(after ? { after } : {}) }, { key });
+        if (!r.ok) return this.#fail(r.error);
+        head ??= r;
+        for (const [, , , type, data] of r.rows.events) {
+          try {
+            got.push({ type: type as FinType, d: JSON.parse(data) as Data });
+          } catch {
+            swallowed('fin.row.json'); // (a row not JSON: the ledger counts none)
+          }
         }
+        // (a page may come back empty with a `next`: keep paging till none)
+        if (!r.next) break;
+        after = r.next;
       }
-      // (a page may come back empty with a `next`: keep paging till none)
-      if (!r.next) break;
-      after = r.next;
     }
+    if (!head) return;
     // another epoch than the rows' (the record rebuilt): everything again
     if (!full && head.rev !== this.#rev) return this.#read(true);
     this.#rev = head.rev;
@@ -196,6 +217,21 @@ export class DeskStore {
     const key = this.key();
     if (!key) return { error: 'unauthorized' };
     return finlogPage(f, after, key);
+  }
+
+  /** Every fin_log row of a run (`finlog {run}`: the bank import's groups, `run-<ts>-<i>`), oldest first: Undo import's. */
+  async runRows(run: string): Promise<FinLogRow[] | { error: string }> {
+    const key = this.key();
+    if (!key) return { error: 'unauthorized' };
+    const out: FinLogRow[] = [];
+    let after: number | undefined;
+    for (;;) {
+      const r = await post<{ rows: FinLogRow[]; next?: number }>('finlog', { run, limit: 100, ...(after !== undefined ? { after } : {}) }, { key });
+      if (!r.ok) return { error: r.error };
+      out.push(...r.rows);
+      if (r.next === undefined) return out;
+      after = r.next;
+    }
   }
 
   /** A pairing code (from a member's phone) redeemed: kept for this tab (`session`) or on the device (pair.ts keepKey:

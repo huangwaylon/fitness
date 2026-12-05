@@ -254,19 +254,19 @@ test('export: the CSV, the copy for Sheets and the XLSX hold the rows in view, q
   await openDesk(page, context, { rows: SEEDED + 1, more: (rec) => void rec.event('A', 'fin_e', { id: 'e2e-odd', k: 'x', d: '2026-11-03', amt: 1200, payer: 'A', ps: 5000, desc: '＝1+1, "ok"', cat: 'Other' }) });
   await page.locator('[data-f="q"]').fill('"ok"');
   await expect(table(page)).toHaveAttribute('data-rows', '1');
-  const head = 'Date,Memo,Category,Paid by,Share A (%),Share B (%),Amount,Type,Status,Balance (A side),ID';
+  const head = 'Date,Memo,Category,Paid by,Share A (%),Share B (%),Amount,Type,Status,Balance (A side),ID,Bank line';
   await page.locator('[data-desk-export]').click();
   await expect(page.locator('[data-export="csv"]')).toHaveText('CSV (1 row)');
   const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('[data-export="csv"]').click()]);
   expect(csv.suggestedFilename()).toBe('okane-2026-11-04.csv');
   const lines = readFileSync((await csv.path())!, 'utf8').split('\r\n');
-  expect(lines).toEqual([`﻿${head}`, expect.stringMatching(/^2026-11-03,"'＝1\+1, ""ok""",Other,ウェイ,50,50,1200,Expense,,-?\d+,e2e-odd$/), '']);
+  expect(lines).toEqual([`﻿${head}`, expect.stringMatching(/^2026-11-03,"'＝1\+1, ""ok""",Other,ウェイ,50,50,1200,Expense,,-?\d+,e2e-odd,$/), '']);
 
   await page.locator('[data-desk-export]').click();
   await page.locator('[data-export="tsv"]').click();
   await expect(toast(page)).toContainText('Copied 1 row');
   const tsv = await page.evaluate(() => (window as unknown as { tsv: string }).tsv);
-  expect(tsv.split('\n')).toEqual([head.replaceAll(',', '\t'), expect.stringMatching(/^2026-11-03\t'＝1\+1, "ok"\tOther\tウェイ\t50\t50\t1200\tExpense\t\t-?\d+\te2e-odd$/)]);
+  expect(tsv.split('\n')).toEqual([head.replaceAll(',', '\t'), expect.stringMatching(/^2026-11-03\t'＝1\+1, "ok"\tOther\tウェイ\t50\t50\t1200\tExpense\t\t-?\d+\te2e-odd\t$/)]);
 
   // a month range names the file; the settlements only
   await page.locator('[data-f="q"]').fill('');

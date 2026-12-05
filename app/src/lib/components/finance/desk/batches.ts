@@ -130,6 +130,14 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
 export const stalePlan = (p: Pick<BulkPlan, 'batch'>, current: (type: FinType, id: string) => Data | null): boolean =>
   p.batch.ops.some((op) => !same(current(op.type, String(op.after.id)), op.before));
 
+/** A slot written first by `after`, undone: an entry deleted; a bank line back to its facts alone (pending: a line is
+ *  never removed, contract/finBank.ts). */
+export function undone(type: FinType, after: Data, now: number): Data {
+  if (type !== 'fin_b') return { ...after, del: now };
+  const { x: _x, v: _v, cat: _c, note: _n, ...facts } = after;
+  return facts;
+}
+
 /**
  * ⌘Z: the batch that puts back what `b` changed, over the record as it is now (`current`: a slot's data, or null).
  * A slot changed since by someone else is left alone (`skipped`): an undo never writes over another's later edit. A slot
@@ -144,7 +152,7 @@ export function inverseOf(b: Batch, current: (type: FinType, id: string) => Data
       skipped++;
       continue;
     }
-    const back = op.before ?? { ...op.after, del: now };
+    const back = op.before ?? undone(op.type, op.after, now);
     ops.push({ type: op.type, before: cur, after: back });
   }
   return { batch: { id, label: `Undo: ${b.label}`, ops }, skipped };

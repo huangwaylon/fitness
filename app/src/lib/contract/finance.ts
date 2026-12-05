@@ -284,8 +284,8 @@ export const FIN_LOG_WHO: readonly FinLogWho[] = ['A', 'B', 'imp'];
  */
 export type FinLogRow = [seq: number, at: string, who: FinLogWho, type: FinType, id: string, before: string | null, after: string, g: string | null];
 /** `finlog`'s request (members only): `id` one row's history, else the feed (refused `budget` over the day's read
- *  budget); filters `type`, `who`, `g`; `after` a reply's `next`; `desc` newest first; `limit` ≤ FINLOG_PAGE_MAX.
+ *  budget); filters `type`, `who`, `g`, `run` (a desk run's groups, `run-<ts>`); `after` a reply's `next`; `desc` newest first; `limit` ≤ FINLOG_PAGE_MAX.
  *  @public (the desk's 履歴) */
-export interface FinLogQuery { id?: string; type?: FinType; who?: FinLogWho; g?: string; after?: number; desc?: boolean; limit?: number }
+export interface FinLogQuery { id?: string; type?: FinType; who?: FinLogWho; g?: string; run?: string; after?: number; desc?: boolean; limit?: number }
 /** `finlog`'s rows a page at most (and by default). @public (relay/src/finance.ts) */
 export const FINLOG_PAGE_MAX = 100;

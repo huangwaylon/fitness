@@ -46,7 +46,7 @@
   $effect(() => {
     if (!filter.del && sort.key === 'del') sort = sortFor(filter, sort);
   });
-  const TABS = [['rec', 'Entries'], ['recur', 'Recurring'], ['imp', 'Import'], ['cfg', 'Settings'], ['log', 'History']] as const;
+  const TABS = [['rec', 'Entries'], ['recur', 'Recurring'], ['imp', 'Import'], ['mine', 'Personal'], ['cfg', 'Settings'], ['log', 'History']] as const;
   type Tab = (typeof TABS)[number][0];
   let tab = $state<Tab>(((t) => TABS.find(([k]) => k === t)?.[0] ?? 'rec')(new URLSearchParams(location.search).get('tab')));
   // (written once the typing pauses: deskParts debounced)
@@ -67,7 +67,7 @@
   const ledger = $derived(store.ledger);
   const entries = $derived(ledger.entries);
   const bal = $derived(runningBalances(entries));
-  const rows = $derived(viewRows(entries, filter, sort, bal));
+  const rows = $derived(viewRows(entries, filter, sort, bal, store.linked));
   const totals = $derived(totalsOf(rows));
   const balance = $derived(balanceOf(entries));
   const months = $derived([...new Set(entries.map((e) => e.d.slice(0, 7)))].sort().reverse());
@@ -75,6 +75,8 @@
   const pending = $derived(new Set(store.unsent.flatMap((b) => b.ops.map((o) => String(o.after.id)))));
   const me = $derived(store.me === 'B' ? 'B' : 'A');
 
+  /** The ID column (read only, last): shown on asking, this tab only. */
+  let showIds = $state(false);
   let selected = $state.raw(new Set<string>());
   // the selection keeps only rows still in view
   $effect(() => {
@@ -268,7 +270,7 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  const table = () => exportTable(rows, names, bal);
+  const table = () => exportTable(rows, names, bal, store.linked);
   function exportCsv(): void {
     download(exportName(filter.from, filter.to, today, 'csv'), new Blob([toCsv(table())], { type: 'text/csv;charset=utf-8' }));
   }
@@ -451,7 +453,8 @@
               <input type="search" bind:this={search} bind:value={filter.q} placeholder="Search (/)" data-f="q"
                 onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
             </label>
-            <label class="row"><input type="checkbox" bind:checked={filter.bank} data-f="bank" /> Imported from bank</label>
+            <label class="row"><input type="checkbox" bind:checked={filter.bank} data-f="bank" /> Linked to bank</label>
+            <label class="row"><input type="checkbox" bind:checked={showIds} data-f="ids" /> Show IDs</label>
             <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> Show deleted</label>
             {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>Clear filters</button>{/if}
           </div>
@@ -478,7 +481,7 @@
           {#if store.status === 'loading'}
             <p class="soft loading">…</p>
           {:else}
-            <EntryTable {rows} all={entries} {bal} {totals} {names} {cats} config={ledger.config} {me} {today} {sort} {selected} {pending} showDel={filter.del} onsend={send} current={store.current}
+            <EntryTable {rows} all={entries} {bal} {totals} {names} {cats} config={ledger.config} {me} {today} {sort} {selected} {pending} showDel={filter.del} showId={showIds} linked={store.linked} onsend={send} current={store.current}
               pressed={() => pressed}
               onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
               editable={editMode} onlocked={locked} onselect={(s) => (selected = s)} onhistory={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
@@ -487,6 +490,10 @@
       {:else if tab === 'recur'}
         <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} {me} onsave={saveTemplate} onrecord={recordInstance}
           onhistory={(t) => openDrawer({ type: 'fin_t', id: t.id, title: t.desc })} />
+      {:else if tab === 'mine'}
+        <Lazy load={() => import('./PersonalPanel.svelte')}>{#snippet children(PersonalPanel)}
+          <PersonalPanel bank={store.bank} {ledger} {me} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
+        {/snippet}</Lazy>
       {:else if tab === 'cfg'}
         <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} />
       {:else if tab === 'log'}
@@ -498,11 +505,12 @@
       {#if importSeen}
         <div class="pane" style:display={tab === 'imp' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
-            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} saveRules={(rules) => saveConfig({ rules }, `Import rules (${rules.length})`)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
+            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} bank={store.bank} readRun={(run) => store.runRows(run)} current={store.current}
+              onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
           {/snippet}</Lazy>
         </div>
       {/if}
-      {#if drawer}<HistoryDrawer target={drawer} {names} read={(f, after) => store.feed(f, after)} onclose={closeDrawer} />{/if}
+      {#if drawer}<HistoryDrawer target={drawer} {names} read={(f, after) => store.feed(f, after)} onclose={closeDrawer} bankKey={drawer.type === 'fin_e' ? store.linked.get(drawer.id) : undefined} />{/if}
     </div>
 
     <!-- the bottom bar: the views as sheet tabs; the status at the right -->

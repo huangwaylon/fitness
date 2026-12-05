@@ -51,6 +51,8 @@ const CHECK_META = 'fin_check';
 const DIGEST_META = 'fin_digest';
 /** The drifted slots an admin's check returns at most (never logged). */
 const DRIFT_IDS_MAX = 50;
+/** A run of desk groups (`finlog {run}`): `run-` and a stamp, its groups `<run>-<i>-0`. */
+const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-[\w]{1,40}$/.test(v);
 /** A run id (`fin_import {run}`): the tools' `imp-…`. */
 const isRunId = (v: unknown): v is string => typeof v === 'string' && /^[\w.:-]{1,64}$/.test(v);
 /** A value as JSON with its objects' keys sorted (two payloads equal whatever their key order). */
@@ -126,14 +128,15 @@ export class FinCore {
    * `finlog {id?, type?, who?, g?, after?, desc?, limit?}` (a member's: the desktop's history): fin_log's rows `[seq,
    * at, who, type, id, before, after, g]` by `seq` (`desc`: newest first) past the cursor `after` (a reply's `next`),
    * `limit` (≤ FINLOG_PAGE_MAX, the default) a page. `id`: one row's history (by fin_log_id), always served; else the
-   * feed, refused `budget` over the day's read budget (readsShed). `g` one batch's rows (by fin_log_g); `who` and
+   * feed, refused `budget` over the day's read budget (readsShed). `g` one batch's rows (by fin_log_g), `run` every
+   * group of a run (`run-<ts>`: a range of fin_log_g); `who` and
    * `type` alone look through FINLOG_SCAN_MAX rows by seq at most, so a page may come short (even empty) with `next`.
    * FINLOG_PER_MINUTE a key. Reads a page and one row; a filtered look, its window's rows at most.
    */
   history(me: PersonId, body: Rec): Reply {
-    const { id, type, who, g, after, desc, limit = FINLOG_PAGE_MAX } = body;
+    const { id, type, who, g, run, after, desc, limit = FINLOG_PAGE_MAX } = body;
     const str = (v: unknown, max: number) => v === undefined || (typeof v === 'string' && v.length > 0 && v.length <= max);
-    if (!str(id, 64) || !str(g, 128) || (type !== undefined && !isFinType(type)) || (who !== undefined && !(FIN_LOG_WHO as readonly unknown[]).includes(who))
+    if (!str(id, 64) || !str(g, 128) || (run !== undefined && !isRunPrefix(run)) || (run !== undefined && g !== undefined) || (type !== undefined && !isFinType(type)) || (who !== undefined && !(FIN_LOG_WHO as readonly unknown[]).includes(who))
       || (after !== undefined && !(Number.isInteger(after) && (after as number) >= 0)) || (desc !== undefined && typeof desc !== 'boolean')
       || !(Number.isInteger(limit) && (limit as number) >= 1 && (limit as number) <= FINLOG_PAGE_MAX)) return fail('bad_request');
     const minute = Math.floor(this.b.io.now() / 60_000);
@@ -146,13 +149,15 @@ export class FinCore {
     // (an owner type's rows only the caller's own, its id `<me>:…`: FIN_AUDIENCE, never another member's bank lines)
     where.push(`(${typesIn(OWNER_TYPES).replace('type IN', 'type NOT IN')} OR substr(id, 1, 2) = ?)`), binds.push(...OWNER_TYPES, `${me}:`);
     for (const [col, v] of [['id', id], ['g', g], ['type', type], ['who', who]] as const) if (v !== undefined) where.push(`${col} = ?`), binds.push(v as string);
+    // a run's groups (`run-<ts>`: the desk's import, its groups `run-<ts>-<i>-0`): a range of fin_log_g
+    if (run !== undefined) where.push('g >= ? AND g < ?'), binds.push(`${run as string}-`, `${run as string}.`);
     const page = (got: LogCols[], read?: number): Reply => {
       const rows = got.slice(0, n).map(logRow);
       const next = got.length > n ? rows[rows.length - 1][0] : read;
       return { ok: true, rows, ...(next !== undefined ? { next } : {}) };
     };
-    if (id !== undefined || g !== undefined || (type === undefined && who === undefined)) {
-      const by = id !== undefined ? ' INDEXED BY fin_log_id' : g !== undefined ? ' INDEXED BY fin_log_g' : '';
+    if (id !== undefined || g !== undefined || run !== undefined || (type === undefined && who === undefined)) {
+      const by = id !== undefined ? ' INDEXED BY fin_log_id' : g !== undefined || run !== undefined ? ' INDEXED BY fin_log_g' : '';
       return page(sql.exec<LogCols>(`SELECT ${LOG_COLS} FROM fin_log${by} WHERE ${where.join(' AND ')} ORDER BY seq ${dir} LIMIT ?`, ...binds, n + 1).toArray());
     }
     // `who` / `type` alone (no index of theirs: an index row each fin_log row written, docs/finance.md "Budgets"): a

@@ -49,9 +49,6 @@ export function ruleOutcome(r: FinRule | undefined, payer: PersonId, share: (p: 
   }
 }
 
-/** A rule's mode in words (the rules' list, a row's reason). */
-export const RULE_MODE: Record<FinRule['m'], string> = { own: 'Own (100%)', share: 'Shared', settle: 'Settlement', skip: 'Skip' };
-
 /** A rule with `patch` applied as the rules' form keeps it: an unset field, or a blank one but the pattern, dropped;
  *  `ps` on a shared rule only. */
 export function ruleWith(r: FinRule, patch: Partial<FinRule>): FinRule {

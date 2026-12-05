@@ -1,0 +1,82 @@
+/* 取り込み's look (ImportPanel.svelte, BankImport.svelte): bars of 28px controls on 1px lines, the staging grid drawn as a
+ sheet (1px gridlines, the --bg head), square; an included row in the accent's wash, words carry each group, never a
+ pill. Scoped by .imp, the panel's root. */
+.imp { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+.imp .soft { color: var(--ink-2); }
+.imp .small { font-size: 13px; margin: 0; }
+.imp .err { color: var(--danger); font-weight: 600; }
+.imp .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.imp .src { margin: 24px auto; width: min(760px, calc(100% - 32px)); display: grid; gap: 12px; padding: 20px; background: var(--f-surface); border: 1px dashed var(--edge); }
+.imp .src.drag { background: var(--accent-wash); border-color: var(--accent); border-style: solid; }
+.imp .src h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.imp .src p { margin: 0; }
+.imp .src textarea { font-family: ui-monospace, Menlo, monospace; font-size: var(--fs-input); min-height: 160px; resize: vertical; }
+.imp .file { position: relative; display: inline-flex; align-items: center; min-height: 28px; box-sizing: border-box; font-size: 13px; font-weight: 500; border: 1px solid var(--edge); border-radius: 4px; padding: 0 10px; background: var(--f-surface); cursor: pointer; }
+@media (hover: hover) { .imp .file:hover { background: var(--sunken); } }
+.imp .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.imp .file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.imp .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: none; font-size: 13px; color: var(--ink-2); padding: 6px 16px; border-bottom: 1px solid var(--line); }
+.imp .bar strong { color: var(--ink); font-weight: 600; }
+.imp .bar label { display: inline-flex; align-items: center; gap: 6px; }
+.imp .map { background: var(--f-surface); }
+.imp .pct { width: 64px; }
+.imp .chips .acts { margin-left: auto; display: inline-flex; gap: 6px; }
+.imp .chips .warn { color: var(--danger); }
+.imp .work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.imp .sheet { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.imp .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 16px; background: var(--accent-wash); border-bottom: 1px solid var(--line); font-size: 13px; }
+.imp .bulk strong { font-weight: 600; }
+.imp .grp { display: inline-flex; align-items: center; gap: 4px; }
+.imp .catin { width: 120px; }
+.imp .grid {
+  /* Include, Date, Memo (a look-alike's marker in it), Amount, Paid by, Split (three presets, another, the other's
+     yen), Category, Note: no sideways scroll at 1024 */
+  --cols: 56px 96px minmax(160px, 2fr) 80px 84px 284px minmax(104px, 1fr) minmax(90px, 1.4fr);
+  flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; background: var(--f-surface);
+}
+.imp .tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; min-height: 28px; min-width: min-content; }
+.imp .head { background: var(--bg); box-shadow: 0 1px 2px var(--line); position: sticky; top: 0; z-index: 1; }
+.imp .th, .imp .td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); box-sizing: border-box; }
+.imp .th { padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; display: flex; align-items: center; }
+.imp .num { text-align: right; justify-content: flex-end; }
+.imp .space { box-sizing: border-box; }
+.imp .tbody .tr { height: var(--row-h); box-sizing: border-box; cursor: default; user-select: none; }
+.imp .tbody .tr:focus { outline: none; }
+.imp .tbody .tr.cur:focus-visible, .imp .tbody .tr.cur:focus-within { box-shadow: inset 2px 0 0 var(--accent); }
+@media (hover: hover) { .imp .tbody .tr:hover { background: var(--sunken); } }
+.imp .tbody .tr.inc { background: var(--accent-wash); }
+/* rows that can't be included read quiet */
+.imp .tr:is(.g-dup, .g-credit, .g-bad, .g-decided, .g-missing) .td { color: var(--ink-3); }
+.imp .td { padding: 0 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.imp .td .v { overflow: hidden; text-overflow: ellipsis; }
+.imp .cell { all: unset; cursor: text; display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
+.imp .cell:focus-visible { outline: 2px solid var(--accent); }
+.imp .td:first-child { justify-content: center; }
+/* a cell's own control fills its width (the desk's plain 1px select); the editor square in the accent */
+.imp .td input:not([type='checkbox']), .imp .td select { width: 100%; height: 26px; min-height: 0; box-sizing: border-box; padding: 0 4px; border-radius: 0; }
+.imp .td input[data-imp-edit] { border: 2px solid var(--accent); border-radius: 0; background: var(--f-surface); font-size: var(--fs-input); }
+.imp .split { gap: 2px; }
+.imp .split .mini { padding: 0 5px; }
+.imp .split .otheryen { flex: none; margin-left: 4px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.imp .mini[aria-pressed='true'] { background: var(--f-surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
+.imp .why { color: var(--ink-2); }
+.imp .like { flex: none; margin-left: auto; color: var(--danger); }
+.imp .miss { color: var(--danger); font-weight: 600; }
+/* one line, an ellipsis, the whole note in its title */
+.imp .why .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp .g-bad .why { color: var(--danger); }
+.imp .mini { height: 22px; min-height: 0; padding: 0 6px; font-size: 13px; flex: none; }
+.imp .empty { margin: 32px auto; text-align: center; color: var(--ink-3); }
+.imp input[type='checkbox'] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.imp .sum { flex: none; display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: var(--bg); border-top: 1px solid var(--line); font-size: 13px; }
+.imp .lines { flex: 1; display: grid; gap: 4px; }
+.imp .lines p { margin: 0; }
+.imp .lines strong { font-weight: 600; }
+.imp .stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+.imp .lines .stats button.link { font-size: 13px; color: var(--danger); font-weight: 600; }
+.imp .big { min-height: 32px; font-size: 14px; padding: 0 16px; }
+.imp .pv { display: grid; gap: 10px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }
+.imp .pv p { margin: 0; }
+.imp .bigp { font-size: 16px; }
+.imp .bigp strong { font-weight: 600; }
+.imp .balrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 8px 12px; border-radius: 4px; background: var(--sunken); }

@@ -28,6 +28,8 @@ vi.mock('#lib/sync/transport.ts', () => ({
     if (own) return own;
     if (action === 'pairredeem') return h.redeem;
     if (action === 'whoami') return { ok: true, me: o.key === 'KB' ? 'B' : o.key === 'KG' ? 'G' : 'A' };
+    // (the member's bank lines: none, at once; `snapshots` counts the reads, one `fin` each)
+    if (body.kinds === 'bank') return { ok: true, now: '2026-11-29T00:00:00.000Z', rows: { events: [] } };
     h.snapshots++;
     if (h.pending === null) await new Promise<void>((ok) => (h.pending = ok));
     return { ok: true, now: '2026-11-29T00:00:00.000Z', rows: { events: [] } };
@@ -59,7 +61,7 @@ const snap = (events: unknown[], next?: string): Reply => ({ ok: true, now: '202
 const edit = (before: FinEntry, after: FinEntry, id = 'dke1'): Batch => ({ id, label: '編集', ops: [{ type: 'fin_e', before: before as never, after: after as never }] });
 /** The record: a snapshot of `rows`, and `events` answered by `events` (default: all taken). */
 function relay(rows: () => unknown[], events: (c: Call) => Reply = (c) => ({ ok: true, results: (c.body.events as unknown[]).map(() => ({ ok: true })) })) {
-  h.relay = (c) => (c.action === 'snapshot' ? snap(rows()) : c.action === 'events' ? events(c) : undefined);
+  h.relay = (c) => (c.action === 'snapshot' ? snap(c.body.kinds === 'bank' ? [] : rows()) : c.action === 'events' ? events(c) : undefined);
 }
 
 describe('お金の管理 (desk): the load', () => {
@@ -100,10 +102,11 @@ describe('お金の管理 (desk): the load', () => {
       p1: snap([], 'p2'),
       p2: snap([row(e('b')), row(e('a', { amt: 2500 }))])
     };
-    h.relay = (c) => (c.action === 'snapshot' ? pages[String(c.body.after ?? '')] : undefined);
+    h.relay = (c) => (c.action === 'snapshot' && c.body.kinds === 'fin' ? pages[String(c.body.after ?? '')] : undefined);
     const s = await signedIn();
     await s.load();
-    expect(h.calls.filter((c) => c.action === 'snapshot').map((c) => [c.body.after, c.body.kinds])).toEqual([[undefined, 'fin'], ['p1', 'fin'], ['p2', 'fin']]);
+    // (then the member's own bank lines, `kinds: 'bank'`)
+    expect(h.calls.filter((c) => c.action === 'snapshot').map((c) => [c.body.after, c.body.kinds])).toEqual([[undefined, 'fin'], ['p1', 'fin'], ['p2', 'fin'], [undefined, 'bank']]);
     expect(s.status).toBe('ready');
     expect(s.ledger.entries.map((x) => [x.id, x.amt]).sort()).toEqual([['a', 2500], ['b', 1000]]);
     expect(s.ledger.config.cats).toEqual(['Rent']);
@@ -225,6 +228,14 @@ describe('お金の管理 (desk): a batch sent', () => {
     expect(s.current('fin_e', 'a')?.amt).toBe(2);
   });
 
+  it('bank lines (kinds bank): kept apart from the ledger, by key; the entries they link', async () => {
+    const line = { id: 'A:k1', acct: 'sony', d: '2026-11-01', yen: -1000, bal: 5000, memo: 'shop', x: 'a' };
+    h.relay = (c) => (c.action === 'snapshot' ? snap(c.body.kinds === 'bank' ? [row(line as never, 'fin_b')] : [row(e('a'))]) : undefined);
+    const s = await signedIn();
+    await s.load();
+    expect([s.ledger.bad, s.ledger.entries.length, [...s.bank.keys()], [...s.linked]]).toEqual([0, 1, ['A:k1'], [['a', 'A:k1']]]);
+  });
+
   it('再送 refused: dropped and the record read again whole', async () => {
     let refuse = false;
     relay(() => [row(e('a'))], () => (refuse ? { ok: false, error: 'bad_request' } : { ok: false, error: 'offline' }));
@@ -235,7 +246,7 @@ describe('お金の管理 (desk): a batch sent', () => {
     const reads = h.calls.filter((c) => c.action === 'snapshot').length;
     expect(await s.resend()).toBe(true);
     expect(s.unsent).toEqual([]);
-    expect(h.calls.filter((c) => c.action === 'snapshot').length).toBe(reads + 1);
+    expect(h.calls.filter((c) => c.action === 'snapshot').length).toBe(reads + 2);
     expect(s.current('fin_e', 'a')?.amt).toBe(1000);
   });
 });

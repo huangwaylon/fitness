@@ -12,8 +12,10 @@
     /** A page of the history (deskStore feed), filtered to the slot. */
     read: (f: LogFilter, after?: number) => ReturnType<LogRead>;
     onclose: () => void;
+    /** The bank line an entry is linked to (its key), when one is. */
+    bankKey?: string;
   }
-  let { target, names, read, onclose }: Props = $props();
+  let { target, names, read, onclose, bankKey }: Props = $props();
 
   const pager = new FeedPager();
   $effect(() => {
@@ -32,6 +34,7 @@
     <h2>History <small>{target.title}</small></h2>
     <button type="button" onclick={onclose} data-desk-drawer-close>Close</button>
   </header>
+  <p class="ids"><span>ID <code data-desk-drawer-id>{target.id}</code></span>{#if bankKey}<span>Bank line <code data-desk-drawer-bank>{bankKey}</code></span>{/if}</p>
   {#if pager.error && !changes.length}
     <p class="soft">Couldn’t load the history</p>
   {:else if !changes.length && pager.busy}
@@ -64,6 +67,8 @@
 </aside>
 
 <style>
+  .ids { display: grid; gap: 2px; margin: 8px 16px 0; font-size: 13px; color: var(--ink-2); }
+  .ids code { font: 13px ui-monospace, Menlo, monospace; user-select: all; overflow-wrap: anywhere; }
   .drawer {
     position: absolute; top: 0; right: 0; bottom: 0; width: 380px; z-index: 6; display: flex; flex-direction: column; background: var(--f-surface);
     border-left: 1px solid var(--line); box-shadow: var(--shadow-overlay); overflow: hidden;

@@ -8,7 +8,7 @@ import type { PersonId } from '#lib/types.ts';
 export type Cell = string | number;
 
 /** The export's columns, the table's order. */
-const HEAD = ['Date', 'Memo', 'Category', 'Paid by', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance (A side)', 'ID'];
+const HEAD = ['Date', 'Memo', 'Category', 'Paid by', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance (A side)', 'ID', 'Bank line'];
 
 /** What a spreadsheet would run as a formula when a text starts with it (the full-width ＝＋－＠ too: a Japanese IME
  *  types them, and a spreadsheet may convert them to the ASCII ones). */
@@ -19,13 +19,14 @@ export const defuse = (s: string, ints = false): string => (FORMULA.test(s) && !
 /** A text defused (`'` first) read back as it was (a paste, an import of an export). */
 export const undefuse = (s: string): string => (s.startsWith("'") && FORMULA.test(s.slice(1)) ? s.slice(1) : s);
 
-/** The rows in view as a table: the header, then one row an entry (numbers as numbers). */
-export function exportTable(rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>): Cell[][] {
+/** The rows in view as a table: the header, then one row an entry (numbers as numbers); `linked` an entry's bank line
+ *  key (the member's own lines). */
+export function exportTable(rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>, linked: ReadonlyMap<string, string> = new Map()): Cell[][] {
   return [
     HEAD,
     ...rows.map((e) => {
       const a = shareFor(e, 'A');
-      return [e.d, e.desc, e.cat, names[e.payer], a / 100, (FIN_BP - a) / 100, e.amt, e.k === 's' ? 'Settlement' : 'Expense', e.del !== undefined ? 'Deleted' : '', bal.get(e.id) ?? '', e.id];
+      return [e.d, e.desc, e.cat, names[e.payer], a / 100, (FIN_BP - a) / 100, e.amt, e.k === 's' ? 'Settlement' : 'Expense', e.del !== undefined ? 'Deleted' : '', bal.get(e.id) ?? '', e.id, linked.get(e.id) ?? ''];
     })
   ];
 }

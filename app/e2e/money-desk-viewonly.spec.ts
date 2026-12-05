@@ -145,7 +145,7 @@ test('view only still imports, adds through the dialog, and ⌘Z undoes the impo
   await page.locator('[data-tab="imp"]').click();
   await page.locator('[data-imp-paste]').fill(['入出金明細', ['2026年10月1日', 'ミドリ商店', 'JPY', '', '1500', '98500'].join('\t')].join('\n'));
   await page.locator('[data-imp-load]').click();
-  await page.locator('[data-imp-row="0"] [data-col="desc"]').click();
+  await page.locator('[data-imp-line]').first().locator('[data-col="d"]').click();
   await page.locator('[data-imp-commit]').click();
   await page.locator('[data-imp-yes]').click();
   await page.locator('[data-tab="rec"]').click();
@@ -156,5 +156,6 @@ test('view only still imports, adds through the dialog, and ⌘Z undoes the impo
   await page.keyboard.press(UNDO);
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 1));
   await expect(hint(page)).toHaveCount(0);
-  await expect.poll(() => rec.sent.filter((s) => s.ok).map((s) => s.data.desc ?? s.data.amt)).toEqual(['Dialog', 'ミドリ商店', 'ミドリ商店']);
+  // (the import's entry and its bank line, one group; ⌘Z: the entry deleted, the line back to pending)
+  await expect.poll(() => rec.sent.filter((s) => s.ok).map((s) => [s.type, s.data.desc ?? null])).toEqual([['fin_e', 'Dialog'], ['fin_e', 'ミドリ商店'], ['fin_b', null], ['fin_e', 'ミドリ商店'], ['fin_b', null]]);
 });

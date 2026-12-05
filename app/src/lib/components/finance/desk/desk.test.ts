@@ -37,11 +37,11 @@ describe('CSV', () => {
       { id: 'e1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'B', ps: 7000, desc: 'カフェ, 2人', cat: 'Dining' },
       { id: 'e2', k: 's', d: '2026-11-02', amt: 300, payer: 'A', ps: 0, desc: '', cat: '', del: 5 }
     ];
-    const t = exportTable(rows, names, new Map([['e1', -300]]));
-    expect(t[0]).toEqual(['Date', 'Memo', 'Category', 'Paid by', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance (A side)', 'ID']);
-    expect(t[1]).toEqual(['2026-11-01', 'カフェ, 2人', 'Dining', 'うめ', 30, 70, 1000, 'Expense', '', -300, 'e1']);
-    expect(t[2]).toEqual(['2026-11-02', '', '', 'ウェイ', 0, 100, 300, 'Settlement', 'Deleted', '', 'e2']);
-    expect(toCsv(t).split('\r\n')[1]).toBe('2026-11-01,"カフェ, 2人",Dining,うめ,30,70,1000,Expense,,-300,e1');
+    const t = exportTable(rows, names, new Map([['e1', -300]]), new Map([['e1', 'A:k1']]));
+    expect(t[0]).toEqual(['Date', 'Memo', 'Category', 'Paid by', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance (A side)', 'ID', 'Bank line']);
+    expect(t[1]).toEqual(['2026-11-01', 'カフェ, 2人', 'Dining', 'うめ', 30, 70, 1000, 'Expense', '', -300, 'e1', 'A:k1']);
+    expect(t[2]).toEqual(['2026-11-02', '', '', 'ウェイ', 0, 100, 300, 'Settlement', 'Deleted', '', 'e2', '']);
+    expect(toCsv(t).split('\r\n')[1]).toBe('2026-11-01,"カフェ, 2人",Dining,うめ,30,70,1000,Expense,,-300,e1,A:k1');
   });
   it('names the file by the view’s months', () => {
     expect(exportName(null, null, '2026-11-28', 'csv')).toBe('okane-2026-11-28.csv');
@@ -62,8 +62,8 @@ describe('CSV', () => {
   });
   it('a row B paid: B’s share and A’s from the payer’s, a deleted row marked, no balance', () => {
     const t = exportTable([{ id: 'e3', k: 'x', d: '2026-11-03', amt: 999, payer: 'B', ps: 2500, desc: '=1+1', cat: '', del: 9 }], names, new Map());
-    expect(t[1]).toEqual(['2026-11-03', '=1+1', '', 'うめ', 75, 25, 999, 'Expense', 'Deleted', '', 'e3']);
-    expect(toCsv(t).split('\r\n')[1]).toBe("2026-11-03,'=1+1,,うめ,75,25,999,Expense,Deleted,,e3");
+    expect(t[1]).toEqual(['2026-11-03', '=1+1', '', 'うめ', 75, 25, 999, 'Expense', 'Deleted', '', 'e3', '']);
+    expect(toCsv(t).split('\r\n')[1]).toBe("2026-11-03,'=1+1,,うめ,75,25,999,Expense,Deleted,,e3,");
   });
 });
 

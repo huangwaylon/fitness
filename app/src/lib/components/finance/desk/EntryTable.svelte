@@ -10,7 +10,7 @@
   import { entryTitle, fieldLabel, splitText } from './labels.ts';
   import Icon from '../../ui/Icon.svelte';
   import type { PersonId } from '#lib/types.ts';
-  import { isBankId, type DeskSort, type SortKey, type Totals } from './filters.ts';
+  import type { DeskSort, SortKey, Totals } from './filters.ts';
   import { opBatch, same, stalePlan, type Batch } from './batches.ts';
   import { CLEARABLE, cellText, gridCols, cellWrite, inRange, isExport, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
@@ -34,6 +34,10 @@
     selected: Set<string>;
     /** Deleted rows shown (the 状態 column with them). */
     showDel: boolean;
+    /** The id column shown (read only, last). */
+    showId?: boolean;
+    /** The entries linked to a bank line (their Bank tag). */
+    linked?: ReadonlyMap<string, string>;
     pending: ReadonlySet<string>;
     onsort: (key: SortKey) => void;
     onselect: (next: Set<string>) => void;
@@ -49,10 +53,10 @@
     /** An edit tried in view only (a key, a double-click, a paste): DeskApp's hint. */
     onlocked: () => void;
   }
-  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, showDel, pending, onsort, onselect, onsend, current, onhistory, pressed, editable, onlocked }: Props = $props();
+  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, showDel, showId = false, linked = new Map(), pending, onsort, onselect, onsend, current, onhistory, pressed, editable, onlocked }: Props = $props();
 
   /** The columns shown (状態 with the deleted rows). */
-  const COLS = $derived(gridCols(showDel));
+  const COLS = $derived(gridCols(showDel, showId));
   const NC = $derived(COLS.length);
   const NUM: readonly GridCol[] = ['ps', 'amt', 'bal'];
   /** The header: the checkbox, then a title a column (sorting by it). */
@@ -110,7 +114,7 @@
   // ---- column widths (a header's grip; kept on this computer) ----
   const WKEY = 'island.money.desk.cols';
   // (fits 1024px wide with no sideways scroll: the memo and the category give way)
-  const DEF: Record<string, string> = { d: '100px', desc: 'minmax(140px, 1fr)', cat: '150px', payer: '96px', ps: '88px', amt: '104px', del: '80px', bal: '112px' };
+  const DEF: Record<string, string> = { d: '100px', desc: 'minmax(140px, 1fr)', cat: '150px', payer: '96px', ps: '88px', amt: '104px', del: '80px', bal: '112px', id: '280px' };
   let widths = $state<Record<string, number>>(readJson<Record<string, number>>(localKV(), WKEY) ?? {});
   const cols = $derived(['72px', ...COLS.map((c) => (widths[c] ? `${widths[c]}px` : DEF[c]))].join(' '));
   function resize(ev: PointerEvent, col: GridCol): void {
@@ -604,12 +608,13 @@
 
 {#snippet value(e: FinEntry, col: GridCol, b: number | undefined)}
   {#if col === 'd'}<span class="v">{e.d}</span>
-  {:else if col === 'desc'}<span class="v">{e.desc}</span>{#if e.k === 's'}<span class="kindtag" data-desk-settle-tag>Settlement</span>{/if}{#if isBankId(e.id)}<span class="kindtag" title="Imported from a bank statement" data-desk-bank-tag>Bank</span>{/if}{#if pending.has(e.id)}<span class="saving">Saving…</span>{/if}
+  {:else if col === 'desc'}<span class="v">{e.desc}</span>{#if e.k === 's'}<span class="kindtag" data-desk-settle-tag>Settlement</span>{/if}{#if linked.has(e.id)}<span class="kindtag" title="Linked to a bank line" data-desk-bank-tag>Bank</span>{/if}{#if pending.has(e.id)}<span class="saving">Saving…</span>{/if}
   {:else if col === 'cat'}<span class="v">{e.cat}</span>
   {:else if col === 'payer'}<span class="v who-{e.payer}">{names[e.payer]}</span>
   {:else if col === 'ps'}<span class="v">{e.k === 's' ? '—' : splitText(e.ps)}</span>
   {:else if col === 'amt'}<span class="v">{formatYen(e.amt)}</span>
   {:else if col === 'del'}{#if e.del !== undefined}<span class="v tag">Deleted</span>{/if}
+  {:else if col === 'id'}<span class="v mono" data-desk-id>{e.id}</span>
   {:else}<span class="v">{b === undefined ? '' : signed(b)}</span>
   {/if}
 {/snippet}
@@ -706,7 +711,7 @@
               {:else if on}{@render editor(newRow, col, editing!.typed)}
               {:else if col === 'desc' && !fresh}<span class="v hint">New row (type to add)</span>
               {:else if col === 'amt' && !newRow.amt}<span class="v hint">Amount</span>
-              {:else if col === 'del' || col === 'bal'}{''}
+              {:else if col === 'del' || col === 'bal' || col === 'id'}{''}
               {:else}<span class="v soft">{@render value(newRow, col, undefined)}</span>
               {/if}
             </div>

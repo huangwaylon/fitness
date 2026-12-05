@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FinEntry } from '#lib/contract/finance.ts';
 import { finNet } from '#lib/contract/finance.ts';
-import { isBankId, NO_FILTER, matches, runningBalances, sortFor, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort } from './filters.ts';
+import { NO_FILTER, matches, runningBalances, sortFor, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort } from './filters.ts';
 
 const e = (id: string, d: string, amt: number, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d, amt, payer: 'A', ps: 5000, desc: '', cat: 'Groceries', ...over });
 const F = (o: Partial<DeskFilter> = {}): DeskFilter => ({ ...NO_FILTER, ...o });
@@ -31,8 +31,8 @@ describe('the URL', () => {
 describe('matches', () => {
   it('Imported from bank: a bank row\'s id (the import\'s UUID v5), never a phone\'s or the desk\'s random one', () => {
     const bankId = '886313e1-3b8a-5372-9b90-0c9aee199e5d';
-    expect([bankId, '0b9f7a52-3c1e-4d8a-9f00-1a2b3c4d5e6f', '0b9f7a523c1e4d8a9f001a2b3c4d5e6f', 'e2e-00', 'rent#2026-11'].map(isBankId)).toEqual([true, false, false, false, false]);
-    expect([e(bankId, '2026-11-03', 100), e('a', '2026-11-03', 100)].map((x) => matches(x, F({ bank: true })))).toEqual([true, false]);
+    // (linked to a bank line: the member's own lines say which)
+    expect([e(bankId, '2026-11-03', 100), e('a', '2026-11-03', 100)].map((x) => matches(x, F({ bank: true }), new Map([['a', 'A:k1']])))).toEqual([false, true]);
   });
   it('hides the deleted unless asked', () => {
     expect(list.filter((x) => matches(x, F())).map((x) => x.id)).toEqual(['a', 'b', 'c', 'e']);
@@ -142,7 +142,7 @@ describe('the sort, column by column', () => {
     const b = runningBalances(many);
     const keyOf: Record<DeskSort['key'], (x: FinEntry) => string | number> = {
       d: (x) => x.d, desc: (x) => x.desc, cat: (x) => x.cat, payer: (x) => x.payer, ps: (x) => x.ps, amt: (x) => x.amt,
-      del: (x) => x.del ?? 0, bal: (x) => b.get(x.id) ?? -Infinity
+      del: (x) => x.del ?? 0, bal: (x) => b.get(x.id) ?? -Infinity, id: (x) => x.id
     };
     for (const key of Object.keys(keyOf) as DeskSort['key'][])
       for (const dir of [1, -1] as const) {

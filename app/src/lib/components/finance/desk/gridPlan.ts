@@ -42,7 +42,7 @@ export interface GridPlan {
 
 const LABEL: Record<GridKind, string> = { paste: 'Paste', fill: 'Fill down', multi: 'Fill range', clear: 'Clear' };
 /** The order a row's writes apply in: the payer before the share, the share last. */
-const ORDER: Record<GridCol, number> = { payer: 1, d: 2, desc: 3, cat: 4, amt: 5, ps: 6, del: 7, bal: 8 };
+const ORDER: Record<GridCol, number> = { payer: 1, d: 2, desc: 3, cat: 4, amt: 5, ps: 6, del: 7, bal: 8, id: 9 };
 
 /**
  * Writes planned over `all` (every entry, the balance's), each entry's own in ORDER: the batch (only the rows that

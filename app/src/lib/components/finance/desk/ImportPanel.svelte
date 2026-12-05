@@ -5,22 +5,23 @@
   // on this device) or a preset (keys 1-3 include the row too); the commit sends the included as entries, as undoable
   // batches of ≤ 256. Rows imported (their entry live) are set apart.
   import { tick, untrack } from 'svelte';
-  import { FIN_CAT, FIN_RULE_P, FIN_RULES_MAX, finSplit, isBp, type FinEntry, type FinRule } from '#lib/contract/finance.ts';
-  import { cleanLine } from '#lib/contract/text.ts';
+  import { finSplit, isBp, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
   import type { Batch } from './batches.ts';
-  import { decodeBytes, parseTable, readDate, readYen } from '#lib/contract/statement.ts';
+  import { bankLines, decodeBytes, parseTable, readDate, readYen } from '#lib/contract/statement.ts';
+  import type { FinBank } from '#lib/contract/finBank.ts';
+  import BankImport from './BankImport.svelte';
   import { detectFormat, FORMAT_NAME, guessMapping, MAP_FIELDS, MAP_NAME, mapKey, srcRows, type ImportFormat, type Mapping } from './importFormats.ts';
-  import { RULE_MODE, ruleWith, rulesOk as rulesValid } from './importRules.ts';
   import { IMPORT_SPLIT, importBatches, includable, included, inView, reconcile, SPLIT_PRESETS, stage, type Edit, type Staged, type View } from './importStage.ts';
   import { balanceLine, entryTitle, splitText } from './labels.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { newId } from '../source.ts';
   import { shareText } from '../entryDraft.ts';
+  import './import.css';
 
   interface Props {
     ledger: Ledger;
@@ -28,13 +29,15 @@
     me: PersonId;
     /** A batch sent through the desk's store (on the ⌘Z stack). */
     send: (b: Batch) => Promise<{ ok: boolean; error?: string }>;
-    /** The rules saved on the config (one undoable op). */
-    saveRules: (rules: FinRule[]) => void;
     /** An entry's History opened (a look-alike's, an imported row's). */
     onshow: (e: FinEntry) => void;
     say: (t: string) => void;
+    /** This member's bank lines (a bank statement's import: BankImport.svelte). */
+    bank: ReadonlyMap<string, FinBank>;
+    readRun: (run: string) => Promise<FinLogRow[] | { error: string }>;
+    current: (type: 'fin_e' | 'fin_b', id: string) => Record<string, unknown> | null;
   }
-  let { ledger, names, me, send, saveRules, onshow, say }: Props = $props();
+  let { ledger, names, me, send, onshow, say, bank, readRun, current }: Props = $props();
 
   const MAPS_KEY = 'island.money.importMaps';
   const MAPS_MAX = 20;
@@ -111,44 +114,10 @@
     edits = new Map();
   }
 
-  // ---- the rules (a draft over the config's; saved as one op) ----
-  // (as text: every read of the record makes a new config object, and a draft reset on each one would drop a person's
-  // unsaved rules whenever the window came back into focus or any change was sent)
-  const savedJson = $derived(JSON.stringify(ledger.config.rules ?? []));
-  const savedRules = (): FinRule[] => JSON.parse(savedJson) as FinRule[];
-  let rules = $state<FinRule[]>([]);
-  let rulesOpen = $state(false);
-  $effect(() => {
-    void savedJson;
-    untrack(() => (rules = savedRules()));
-  });
-  const rulesDirty = $derived(JSON.stringify(rules) !== savedJson);
-  const useRules = $derived(format === 'bank' || (format === 'generic' && map.cat < 0));
-  function setRule(i: number, patch: Partial<FinRule>): void {
-    rules = rules.map((x, j) => (j === i ? ruleWith(x, patch) : x));
-  }
-  function moveRule(i: number, by: number): void {
-    const j = i + by;
-    if (j < 0 || j >= rules.length) return;
-    const next = [...rules];
-    [next[i], next[j]] = [next[j], next[i]];
-    rules = next;
-  }
-  function addRule(p = ''): void {
-    if (rules.length >= FIN_RULES_MAX) return say(`At most ${FIN_RULES_MAX} rules`);
-    rules = [...rules, { p: cleanLine(p, FIN_RULE_P), m: 'share' }];
-    rulesOpen = true;
-  }
-  const rulesOk = $derived(rulesValid(rules));
-  const yenOrNone = (v: string): number | undefined => {
-    const y = readYen(v);
-    return y && !('error' in y) && y.yen >= 1 ? y.yen : undefined;
-  };
-
   // ---- staging ----
   let edits = $state.raw(new Map<number, Edit>());
   const src = $derived(source ? srcRows(format, table, { names, map, header }) : { rows: [], other: 0 });
-  const rows: Staged[] = $derived(stage(src.rows, { format, payer, share: split, rules, useRules }, edits, ledger.all));
+  const rows: Staged[] = $derived(stage(src.rows, { format, payer, share: split, rules: [], useRules: false }, edits, ledger.all));
   const byI = $derived(new Map(rows.map((r) => [r.i, r])));
   const recon = $derived(reconcile(rows, ledger.entries, me));
   const isPreset = (bp: number): boolean => (SPLIT_PRESETS as readonly number[]).includes(bp);
@@ -167,7 +136,7 @@
   }
   const visible = $derived(rows.filter((r) => inView(r, view) || keep.has(r.i)));
   /** The views (New and Included always shown, the groups apart only when they hold a row). */
-  const VIEWS: [View, string][] = [['new', 'New'], ['in', 'Included'], ['before', 'Excluded before'], ['dup', 'Imported'], ['credit', 'Money in'], ['bad', 'Needs review']];
+  const VIEWS: [View, string][] = [['new', 'New'], ['in', 'Included'], ['dup', 'Imported'], ['credit', 'Money in'], ['bad', 'Needs review']];
   const counts = $derived(Object.fromEntries(VIEWS.map(([v]) => [v, rows.filter((r) => inView(r, v)).length])) as Record<View, number>);
   // the list drawn a window at a time, as the table (window.ts)
   let top = $state(0);
@@ -175,7 +144,7 @@
   let grid = $state<HTMLElement | null>(null);
   const { first, last } = $derived(rowWindow(top, height, visible.length, ROW_H));
   const shown = $derived(visible.slice(first, last));
-  const cats = $derived([...new Set([...ledger.config.cats, ...rules.map((r) => r.cat ?? '').filter(Boolean)])]);
+  const cats = $derived(ledger.config.cats);
 
   /** Each row of `ids` given its patch (a row's own edits kept under it). */
   function patch(ids: Iterable<number>, of: (i: number) => Edit): void {
@@ -316,19 +285,18 @@
 
   const equation = $derived(
     `Money out, ${nRows(recon.debits.n)}: ${yen(recon.debits.yen)} = including ${yen(recon.inc.yen)} (${recon.inc.n}) + left out ${yen(recon.out.yen)} (${recon.out.n})` +
-      ` + excluded before ${yen(recon.before.yen)} (${recon.before.n}) + imported ${yen(recon.dup.yen)} (${recon.dup.n})${recon.balanced ? ', to the yen' : ''}` +
+      ` + imported ${yen(recon.dup.yen)} (${recon.dup.n})${recon.balanced ? ', to the yen' : ''}` +
       `${recon.credits.n ? `; money in, ${nRows(recon.credits.n)} ${yen(recon.credits.yen)}, not imported` : ''}`
   );
 
   // ---- the commit ----
   let asking = $state(false);
   let sending = $state(false);
-  const reopened = $derived(includedRows.filter((r) => r.group === 'before').length);
   const plan = $derived(asking ? importBatches(rows, () => newId('dki')) : []);
   /** Where the sums miss the statement ('' they match): the yen off, the rows of no amount. */
   const mismatch = $derived.by(() => {
     if (recon.balanced) return '';
-    const off = recon.debits.yen - recon.inc.yen - recon.out.yen - recon.before.yen - recon.dup.yen, u = recon.debits.unknown;
+    const off = recon.debits.yen - recon.inc.yen - recon.out.yen - recon.dup.yen, u = recon.debits.unknown;
     return [off ? `${yen(Math.abs(off))} off` : '', u ? `${nRows(u)} without an amount` : ''].filter(Boolean).join(', ') || `${nRows(recon.bad.n)} to review`;
   });
   async function commit(): Promise<void> {
@@ -373,9 +341,9 @@
       <label>Format
         <select bind:value={format} data-imp-format>{#each Object.entries(FORMAT_NAME) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select>
       </label>
-      <label>Paid by
+      {#if format !== 'bank'}<label>Paid by
         <select bind:value={payer} data-imp-payer><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
-      </label>
+      </label>{/if}
       <span class="grp" role="group" aria-label="Default split (payer : other)" title="Each row’s split unless set: payer : other (kept on this computer)">Split
         {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" aria-pressed={split === bp} onclick={() => setSplit(bp)} data-imp-split={bp}>{splitText(bp)}</button>{/each}
         <input class="pct" inputmode="decimal" bind:value={splitInput} placeholder={isPreset(split) ? '%' : `${shareText(split)}%`} aria-label="Default split (the payer’s %)"
@@ -397,6 +365,9 @@
       </div>
     {/if}
 
+    {#if format === 'bank'}
+      <BankImport lines={bankLines(table).lines} {ledger} {bank} {names} {me} share={split} {send} {readRun} {current} {onshow} {say} />
+    {:else}
     <div class="work">
       <div class="sheet">
         <div class="bar chips" role="group" aria-label="Rows to show">
@@ -482,7 +453,6 @@
                 <span class="td why" role="gridcell" title={r.why} data-imp-why>
                   <span class="txt">{r.why}</span>
                   {#if own}<button type="button" class="mini" title="Open its History" onclick={() => onshow(own)} data-imp-own={r.e.id}>Show</button>{/if}
-                  {#if r.rule === -1 && can}<button type="button" class="mini" onclick={() => addRule(src.rows[r.i]?.text.split(' ')[0] ?? '')} data-imp-addrule>Add rule</button>{/if}
                 </span>
               </div>
             {/each}
@@ -492,47 +462,6 @@
         </div>
       </div>
 
-      {#if useRules}
-        <details class="rules" bind:open={rulesOpen} data-imp-rules={rules.length}>
-          <summary>Import rules ({rules.length})</summary>
-          <p class="soft small">Checked from the top by text in the memo; only the first match counts. A rule includes its rows at its split and category (or skips them); a row can still be changed. Rules are saved only in Money’s record.</p>
-          <ol>
-            {#each rules as rule, i (i)}
-              <li data-rule={i}>
-                <input class="input pat" value={rule.p} maxlength={FIN_RULE_P} placeholder="Contains" aria-label="Contains" aria-invalid={!cleanLine(rule.p, FIN_RULE_P) || undefined}
-                  oninput={(e) => setRule(i, { p: e.currentTarget.value })} data-rule-p />
-                <select value={rule.m} aria-label="Treat as" onchange={(e) => setRule(i, { m: e.currentTarget.value as FinRule['m'] })} data-rule-m>
-                  {#each Object.entries(RULE_MODE) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-                </select>
-                {#if rule.m === 'own' || rule.m === 'share'}
-                  <input class="input catin" list="imp-cats" value={rule.cat ?? ''} placeholder="Category" aria-label="Category" onchange={(e) => setRule(i, { cat: cleanLine(e.currentTarget.value, FIN_CAT) || undefined })} data-rule-cat />
-                {/if}
-                {#if rule.m === 'share'}
-                  <input class="input pct" value={rule.ps === undefined ? '' : shareText(rule.ps)} placeholder="%" aria-label="The payer’s share %"
-                    onchange={(e) => setRule(i, { ps: percentBp(e.currentTarget.value) ?? undefined })} data-rule-ps />
-                {/if}
-                <select value={rule.payer ?? ''} aria-label="Paid by" onchange={(e) => setRule(i, { payer: (e.currentTarget.value || undefined) as PersonId | undefined })}>
-                  <option value="">Default payer</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
-                </select>
-                <span class="range">
-                  <input class="input yen" value={rule.min ?? ''} placeholder="¥ min" aria-label="Lowest amount" onchange={(e) => setRule(i, { min: yenOrNone(e.currentTarget.value) })} />–
-                  <input class="input yen" value={rule.max ?? ''} placeholder="¥ max" aria-label="Highest amount" onchange={(e) => setRule(i, { max: yenOrNone(e.currentTarget.value) })} />
-                </span>
-                <span class="ctl">
-                  <button type="button" class="mini" aria-label="Move up" disabled={i === 0} onclick={() => moveRule(i, -1)}>↑</button>
-                  <button type="button" class="mini" aria-label="Move down" disabled={i === rules.length - 1} onclick={() => moveRule(i, 1)}>↓</button>
-                  <button type="button" class="mini" aria-label="Remove" onclick={() => (rules = rules.filter((_, j) => j !== i))}>✕</button>
-                </span>
-              </li>
-            {/each}
-          </ol>
-          <div class="row">
-            <button type="button" onclick={() => addRule()} data-imp-rule-add>Add a rule</button>
-            <button type="button" disabled={!rulesDirty} onclick={() => (rules = savedRules())}>Revert</button>
-            <button type="button" class="primary" disabled={!rulesDirty || !rulesOk} onclick={() => saveRules($state.snapshot(rules) as FinRule[])} data-imp-rules-save>Save rules</button>
-          </div>
-        </details>
-      {/if}
     </div>
 
     <footer class="sum" data-imp-recon data-balanced={recon.balanced}>
@@ -549,6 +478,7 @@
       </div>
       <button type="button" class="primary big" disabled={!recon.inc.n || sending} onclick={() => (asking = true)} data-imp-commit>{sending ? 'Sending…' : `Import ${recon.inc.n}`}</button>
     </footer>
+    {/if}
   {/if}
   <datalist id="imp-cats">{#each cats as c (c)}<option value={c}></option>{/each}</datalist>
 </div>
@@ -558,106 +488,8 @@
   <div class="pv" data-imp-preview data-count={recon.inc.n} data-batches={plan.length}>
     <p class="bigp"><strong>Import {recon.inc.n}</strong></p>
     <p>{yen(recon.inc.yen)} · yours {yen(recon.mine)} / {names[partner]}’s {yen(recon.theirs)}</p>
-    {#if reopened}<p class="soft">{reopened} excluded before {reopened === 1 ? 'is' : 'are'} included now.</p>{/if}
     <div class="balrow"><span class="soft">Balance</span> <span>{balanceLine(recon.netNow, names)}</span> <span aria-hidden="true">→</span> <strong>{balanceLine(recon.netAfter, names)}</strong></div>
     {#if plan.length > 1}<p class="soft">Sent in {plan.length} parts of up to 256; ⌘Z undoes one part at a time.</p>
     {:else}<p class="soft">⌘Z undoes it all at once.</p>{/if}
   </div>
 </Sheet>
-
-<style>
-  /* 取り込み in the plain look: bars of 28px controls on 1px lines, the staging grid drawn as a sheet (1px gridlines,
-     the --bg head), square; an included row in the accent's wash, words carry each group, never a pill */
-  .imp { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
-  .soft { color: var(--ink-2); }
-  .small { font-size: 13px; margin: 0; }
-  .err { color: var(--danger); font-weight: 600; }
-  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .src { margin: 24px auto; width: min(760px, calc(100% - 32px)); display: grid; gap: 12px; padding: 20px; background: var(--f-surface); border: 1px dashed var(--edge); }
-  .src.drag { background: var(--accent-wash); border-color: var(--accent); border-style: solid; }
-  .src h2 { margin: 0; font-size: 15px; font-weight: 600; }
-  .src p { margin: 0; }
-  .src textarea { font-family: ui-monospace, Menlo, monospace; font-size: var(--fs-input); min-height: 160px; resize: vertical; }
-  .file { position: relative; display: inline-flex; align-items: center; min-height: 28px; box-sizing: border-box; font-size: 13px; font-weight: 500; border: 1px solid var(--edge); border-radius: 4px; padding: 0 10px; background: var(--f-surface); cursor: pointer; }
-  @media (hover: hover) { .file:hover { background: var(--sunken); } }
-  .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: none; font-size: 13px; color: var(--ink-2); padding: 6px 16px; border-bottom: 1px solid var(--line); }
-  .bar strong { color: var(--ink); font-weight: 600; }
-  .bar label { display: inline-flex; align-items: center; gap: 6px; }
-  .map { background: var(--f-surface); }
-  .pct { width: 64px; }
-  .chips .acts { margin-left: auto; display: inline-flex; gap: 6px; }
-  .chips .warn { color: var(--danger); }
-  .work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-  .sheet { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-  .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 16px; background: var(--accent-wash); border-bottom: 1px solid var(--line); font-size: 13px; }
-  .bulk strong { font-weight: 600; }
-  .grp { display: inline-flex; align-items: center; gap: 4px; }
-  .catin { width: 120px; }
-  .grid {
-    /* Include, Date, Memo (a look-alike's marker in it), Amount, Paid by, Split (three presets, another, the other's
-       yen), Category, Note: no sideways scroll at 1024 */
-    --cols: 56px 96px minmax(160px, 2fr) 80px 84px 284px minmax(104px, 1fr) minmax(90px, 1.4fr);
-    flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; background: var(--f-surface);
-  }
-  .tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; min-height: 28px; min-width: min-content; }
-  .head { background: var(--bg); box-shadow: 0 1px 2px var(--line); position: sticky; top: 0; z-index: 1; }
-  .th, .td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); box-sizing: border-box; }
-  .th { padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; display: flex; align-items: center; }
-  .num { text-align: right; justify-content: flex-end; }
-  .space { box-sizing: border-box; }
-  .tbody .tr { height: var(--row-h); box-sizing: border-box; cursor: default; user-select: none; }
-  .tbody .tr:focus { outline: none; }
-  .tbody .tr.cur:focus-visible, .tbody .tr.cur:focus-within { box-shadow: inset 2px 0 0 var(--accent); }
-  @media (hover: hover) { .tbody .tr:hover { background: var(--sunken); } }
-  .tbody .tr.inc { background: var(--accent-wash); }
-  /* rows that can't be included read quiet */
-  .tr:is(.g-dup, .g-credit, .g-bad) .td { color: var(--ink-3); }
-  .td { padding: 0 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .td .v { overflow: hidden; text-overflow: ellipsis; }
-  .imp .cell { all: unset; cursor: text; display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
-  .imp .cell:focus-visible { outline: 2px solid var(--accent); }
-  .td:first-child { justify-content: center; }
-  /* a cell's own control fills its width (the desk's plain 1px select); the editor square in the accent */
-  .td input:not([type='checkbox']), .td select { width: 100%; height: 26px; min-height: 0; box-sizing: border-box; padding: 0 4px; border-radius: 0; }
-  .td input[data-imp-edit] { border: 2px solid var(--accent); border-radius: 0; background: var(--f-surface); font-size: var(--fs-input); }
-  .split { gap: 2px; }
-  .split .mini { padding: 0 5px; }
-  .split .otheryen { flex: none; margin-left: 4px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
-  .imp .mini[aria-pressed='true'] { background: var(--f-surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
-  .why { color: var(--ink-2); }
-  .like { flex: none; margin-left: auto; color: var(--danger); }
-  .miss { color: var(--danger); font-weight: 600; }
-  /* one line, an ellipsis, the whole note in its title; Add rule under a mouse (or the keyboard) */
-  .why .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  @media (hover: hover) {
-    .why [data-imp-addrule] { opacity: 0; }
-    .tr:hover [data-imp-addrule], .why [data-imp-addrule]:focus-visible { opacity: 1; }
-  }
-  .g-bad .why { color: var(--danger); }
-  .imp .mini { height: 22px; min-height: 0; padding: 0 6px; font-size: 13px; flex: none; }
-  .empty { margin: 32px auto; text-align: center; color: var(--ink-3); }
-  input[type='checkbox'] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
-  .rules { min-height: 0; max-height: 40vh; overflow-y: auto; background: var(--f-surface); border-top: 1px solid var(--line); padding: 8px 16px; display: block; }
-  .rules summary { font-weight: 600; cursor: pointer; font-size: 13px; }
-  .rules ol { list-style: none; margin: 8px 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
-  .rules li { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
-  .rules .input { min-height: 28px; padding: 0 6px; }
-  .pat { flex: 0 1 220px; min-width: 0; }
-  .yen { width: 72px; }
-  .range { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; }
-  .ctl { display: inline-flex; gap: 2px; margin-left: auto; }
-  .sum { flex: none; display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: var(--bg); border-top: 1px solid var(--line); font-size: 13px; }
-  .lines { flex: 1; display: grid; gap: 4px; }
-  .lines p { margin: 0; }
-  .lines strong { font-weight: 600; }
-  .stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
-  .lines .stats button.link { font-size: 13px; color: var(--danger); font-weight: 600; }
-  .imp .big { min-height: 32px; font-size: 14px; padding: 0 16px; }
-  .pv { display: grid; gap: 10px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }
-  .pv p { margin: 0; }
-  .bigp { font-size: 16px; }
-  .bigp strong { font-weight: 600; }
-  .balrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 8px 12px; border-radius: 4px; background: var(--sunken); }
-</style>

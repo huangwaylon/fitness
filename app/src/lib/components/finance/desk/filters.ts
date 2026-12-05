@@ -16,15 +16,11 @@ export interface DeskFilter {
   q: string;
   /** Deleted entries shown too. */
   del: boolean;
-  /** Only the entries imported from a bank statement (isBankId). */
+  /** Only the entries a bank line is linked to (the desk's bank lines: deskStore linked). */
   bank: boolean;
 }
 
-/** Whether an entry's id is a bank row's (the import's UUID v5, importFormats.ts; the old bank script's alike): an
- *  entry made on a phone or the desk has a plain random id. */
-export const isBankId = (id: string): boolean => /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
-
-export type SortKey = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'del' | 'bal';
+export type SortKey = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'del' | 'bal' | 'id';
 export interface DeskSort {
   key: SortKey;
   dir: 1 | -1;
@@ -93,19 +89,23 @@ function hayOf(e: FinEntry): string {
   return h;
 }
 
+/** The entries a bank line links (deskStore linked: entry → line key). */
+type Linked = ReadonlyMap<string, string>;
+const NONE: Linked = new Map();
+
 /** Whether an entry is in the view (`words`: the query's, wordsOf). */
-function inView(e: FinEntry, f: DeskFilter, words: readonly string[]): boolean {
+function inView(e: FinEntry, f: DeskFilter, words: readonly string[], linked: Linked): boolean {
   if (!f.del && e.del !== undefined) return false;
   const m = e.d.slice(0, 7);
   if ((f.from && m < f.from) || (f.to && m > f.to)) return false;
-  if ((f.payer && e.payer !== f.payer) || (f.kind && e.k !== f.kind) || (f.cat !== null && e.cat !== f.cat) || (f.bank && !isBankId(e.id))) return false;
+  if ((f.payer && e.payer !== f.payer) || (f.kind && e.k !== f.kind) || (f.cat !== null && e.cat !== f.cat) || (f.bank && !linked.has(e.id))) return false;
   if (!words.length) return true;
   const hay = hayOf(e);
   return words.every((w) => hay.includes(w));
 }
 
 /** Whether an entry is in the view. */
-export const matches = (e: FinEntry, f: DeskFilter): boolean => inView(e, f, wordsOf(f.q));
+export const matches = (e: FinEntry, f: DeskFilter, linked: Linked = NONE): boolean => inView(e, f, wordsOf(f.q), linked);
 
 /** What an entry moves the balance by, from A's side (positive: B owes A more); 0 when deleted. */
 const netOf = (e: Pick<FinEntry, 'amt' | 'ps' | 'payer' | 'del'>): number => (e.del !== undefined ? 0 : e.payer === 'A' ? finOwed(e) : -finOwed(e));
@@ -131,7 +131,7 @@ export function runningBalances(entries: readonly FinEntry[]): Map<string, numbe
 export const sortFor = (f: Pick<DeskFilter, 'del'>, s: DeskSort): DeskSort => (s.key === 'del' && !f.del ? { ...DEFAULT_SORT } : s);
 
 /** The rows in view, sorted (ties by date then id, newest first, whatever the key). */
-export function viewRows(entries: readonly FinEntry[], f: DeskFilter, sort: DeskSort, bal: ReadonlyMap<string, number>): FinEntry[] {
+export function viewRows(entries: readonly FinEntry[], f: DeskFilter, sort: DeskSort, bal: ReadonlyMap<string, number>, linked: Linked = NONE): FinEntry[] {
   const s = sortFor(f, sort);
   const key = (e: FinEntry): string | number => {
     switch (s.key) {
@@ -144,11 +144,12 @@ export function viewRows(entries: readonly FinEntry[], f: DeskFilter, sort: Desk
       case 'amt': return e.amt;
       case 'del': return e.del ?? 0;
       case 'bal': return bal.get(e.id) ?? Number.NEGATIVE_INFINITY;
+      case 'id': return e.id;
     }
   };
   const words = wordsOf(f.q);
   return entries
-    .filter((e) => inView(e, f, words))
+    .filter((e) => inView(e, f, words, linked))
     .map((e) => ({ e, k: key(e) }))
     .sort((a, b) => {
       const c = typeof a.k === 'number' && typeof b.k === 'number' ? a.k - b.k : cmp(String(a.k), String(b.k));

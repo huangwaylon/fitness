@@ -100,8 +100,8 @@ export function changeOf(r: FinLogRow): Change | null {
 
 /** A ⌘Z's batch id (desk/DeskApp undo: newId('dku')). */
 const UNDO_ID = /^dku/;
-/** The desk's 取り込み's batch ids (desk/importStage.ts importBatches: newId('dki')). */
-const IMPORT_ID = /^dki/;
+/** The desk's 取り込み's batch ids (importStage.ts importBatches: newId('dki'); a bank import's run, bankStage.ts: `run-<ts>-<i>`). */
+const IMPORT_ID = /^(?:dki|run-)/;
 /** The desk table's cleared ranges (desk/EntryTable Delete: newId('dkx')). */
 const CLEAR_ID = /^dkx/;
 

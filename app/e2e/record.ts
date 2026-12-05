@@ -106,6 +106,11 @@ export function newRecord() {
       const group = `e2eg${++events}`;
       return store.handle({ key: KEY_OF[who], action: 'events', events: list.map((e, i) => ({ id: `${group}-${i}`, group, ...e })) }, 100);
     },
+    /** A snapshot as `who`'s device asks for one (`body`: kinds, since, page): the types of the rows it gets. */
+    snapshotTypes(who: Who, body: Record<string, unknown> = {}): string[] {
+      const r = store.handle({ key: KEY_OF[who], action: 'snapshot', ...body }, 100) as { rows?: { events: unknown[][] } };
+      return (r.rows?.events ?? []).map((e) => String(e[3]));
+    },
     /** The admin's import (scripts/record.ts fin-import: `fin_import {rows, run?}`), `run` its fin_log group: the record's reply. */
     finImport(rows: { type: string; data: Record<string, unknown> }[], run?: string) {
       const { fin } = store;
