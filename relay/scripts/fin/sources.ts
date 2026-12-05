@@ -8,7 +8,7 @@ import { ACCOUNTS, keyLines, type AcctId } from '../../../app/src/lib/contract/b
 import { memoParts } from '../../../app/src/lib/contract/bankMemo.ts';
 import { SOURCES, type SourceLine } from '../../../app/src/lib/contract/sources/index.ts';
 import { decodeBytes, parseTable } from '../../../app/src/lib/contract/table.ts';
-import type { PersonId } from '../../../app/src/lib/types.ts';
+import type { PersonId } from '../../../app/src/lib/contract/api.ts';
 
 /** A statement's line with its key and owner. */
 export interface KeyedLine extends SourceLine { key: string; owner: PersonId; acct: AcctId }
