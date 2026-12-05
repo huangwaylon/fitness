@@ -91,7 +91,7 @@ describe('a cell as text and back', () => {
       expect(w(col, v), `${col} ${v}`).toHaveProperty('error');
   });
   it('every accepted write is an entry the record reads', () => {
-    for (const [col, v] of [['d', '2026-12-31'], ['desc', ' 夕飯 '], ['cat', 'Rent'], ['payer', 'B'], ['amt', '1.234,5'], ['ps', '33']] as const)
+    for (const [col, v] of [['d', '2026-12-31'], ['desc', ' 夕飯 '], ['cat', 'Rent'], ['payer', 'B'], ['amt', '1,234'], ['amt', '1480.000000'], ['ps', '33']] as const)
       expect(finEntryOf(w(col, v) as unknown as Record<string, unknown>), `${col} ${v}`).not.toBeNull();
   });
   it('an expense’s amount takes a sign (a refund, negative), its edits and pastes kept; a settlement’s never', () => {
@@ -102,6 +102,9 @@ describe('a cell as text and back', () => {
     expect(cellWrite(refund, 'amt', '900', names)).toMatchObject({ amt: 900 });
     expect(cellWrite(refund, 'cat', 'Rent', names)).toMatchObject({ amt: -1200, cat: 'Rent' });
     expect(w('amt', '-500')).toMatchObject({ amt: -500 });
+    // (contract/table.ts readYen: a statement's negatives too; a fraction of a yen refused)
+    expect(['△500', '(500)', '1,200円'].map((t) => (w('amt', t) as FinEntry).amt)).toEqual([-500, -500, 1200]);
+    expect(w('amt', '12.50')).toEqual(bad('Amount: ¥1 to ¥100,000,000'));
     expect([' - ¥1,200 ', '+500', '￥-300'].map((t) => (w('amt', t) as FinEntry).amt)).toEqual([-1200, 500, -300]);
     for (const v of ['-', '--5', '-1,23,4']) expect(w('amt', v), v).toHaveProperty('error');
     expect(w('amt', '-100,000,001')).toEqual(bad('Amount: ¥1 to ¥100,000,000'));

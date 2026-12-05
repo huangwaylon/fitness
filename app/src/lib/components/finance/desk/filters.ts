@@ -2,6 +2,7 @@
 // the URL keeps them (a reload or a shared tab opens the same view), each row's running balance (all time, from A's
 // side, as of that entry: the filters never change it) and the filtered set's totals. Pure.
 import { finOwed, isMonthKey, type FinEntry } from '#lib/contract/finance.ts';
+import { fold } from '#lib/contract/fold.ts';
 import type { PersonId } from '#lib/types.ts';
 
 export interface DeskFilter {
@@ -69,23 +70,14 @@ export function viewToParams(f: DeskFilter, s: DeskSort, base = new URLSearchPar
   return p;
 }
 
-/** Width, case and kana folded (katakana as hiragana), commas and the yen sign dropped: what the search compares. */
-function searchFold(s: string): string {
-  return s
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
-    .replace(/[,¥￥]/g, '');
-}
-
 /** A query's words, folded (once a view, not once an entry: 4.4 ms a keystroke at 5k entries). */
-const wordsOf = (q: string): string[] => searchFold(q).split(/[\s　]+/).filter(Boolean);
+const wordsOf = (q: string): string[] => fold(q).split(/[\s　]+/).filter(Boolean);
 /** Each entry's folded text (an entry object is never changed: a ledger's new data is a new object), made at the first
  *  search that needs it. */
 const hays = new WeakMap<FinEntry, string>();
 function hayOf(e: FinEntry): string {
   let h = hays.get(e);
-  if (h === undefined) hays.set(e, (h = searchFold(`${e.desc} ${e.cat} ${e.d} ${e.amt}`)));
+  if (h === undefined) hays.set(e, (h = fold(`${e.desc} ${e.cat} ${e.d} ${e.amt}`)));
   return h;
 }
 

@@ -1,8 +1,8 @@
 // The desk table's spreadsheet parts (EntryTable.svelte, docs/finance.md "The desktop"): columns, ranges, a cell as
 // text and a typed or pasted text written into an entry, and the TSV / CSV a spreadsheet copies. Pure.
 import { finEntryOf, type FinEntry } from '#lib/contract/finance.ts';
-import { isLocalDate } from '#lib/contract/api.ts';
-import { parseYen, percentBp } from '#lib/finance/money.ts';
+import { parseTable, readDate, readYen } from '#lib/contract/table.ts';
+import { percentBp } from '#lib/finance/money.ts';
 import { defuse, undefuse } from './exportRows.ts';
 import { splitText } from './labels.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -69,23 +69,6 @@ export function moveBy(key: string, meta: boolean, p: Pos, rows: number, cols: n
 
 // ---- a cell as text, and back ----
 
-/** The grid's one date reader: a day as a person or a spreadsheet writes it (2026-11-03, 2026/11/3, 2026.11.03,
- *  2026年11月3日, full-width) as `YYYY-MM-DD`, or null (not a date, or not on the calendar: 2026-02-30). */
-function readDay(text: string): string | null {
-  const m = /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$/.exec(text.normalize('NFKC').trim());
-  const d = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null;
-  return d && isLocalDate(d) ? d : null;
-}
-
-/** The grid's one yen reader: money.ts parseYen's reading, with a sign for an expense (a refund: `-1,200`, `−1200`;
- *  `+` or none positive); null for junk. */
-function readYen(text: string, signed: boolean): number | null {
-  const t = text.normalize('NFKC').replace(/[\s\p{Sc}]/gu, '');
-  const neg = signed && (t[0] === '-' || t[0] === '\u2212');
-  const y = parseYen(neg ? t.slice(1) : t);
-  return y === null ? null : neg ? -y : y;
-}
-
 /** A cell as the copy writes it (and the paste reads back): the date YYYY-MM-DD, the payer's name, the split as the
  *  desk shows it (labels.ts splitText: `60 : 40`, exact: `33.33 : 66.67`; a settlement's none), the amount a plain
  *  integer (a refund's negative), Deleted or nothing, the balance signed. */
@@ -106,7 +89,7 @@ export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, stri
 /**
  * A typed or pasted text written into `e`'s column: the entry after it, the reason the record would refuse it (said at
  * the cell), or `skip` (a read-only column: a paste leaves it). Reads what a spreadsheet or a Japanese keyboard writes:
- * full-width digits, ¥ and commas, a `'`-guarded formula, a share as money.ts percentBp reads it (`60`, `60%`, `60 : 40`),
+ * full-width digits, ¥ and commas (contract/table.ts readDate, readYen), a `'`-guarded formula, a share as money.ts percentBp reads it (`60`, `60%`, `60 : 40`),
  * Uncategorized (or 未分類) as none, an expense's amount signed (a refund: `-1,200`; contract/finance.ts finEntryOf the
  * judge). A share typed into a settlement leaves it as it is (an entry's type never changes).
  */
@@ -118,7 +101,7 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
     case 'bal':
     case 'id': return { skip: true };
     case 'd': {
-      const d = readDay(t);
+      const d = readDate(t);
       return d ? { ...e, d } : { error: 'Date as YYYY-MM-DD' };
     }
     case 'desc': return { ...e, desc: t };
@@ -135,9 +118,10 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
       return e.k === 's' ? e : { ...e, ps: bp };
     }
     case 'amt': {
-      // (a settlement's amount a magnitude; an expense's signed, a refund negative)
-      const y = readYen(t, e.k === 'x');
-      const next = y === null ? null : { ...e, amt: y };
+      // (contract/table.ts readYen, the one yen reader: a settlement's amount a magnitude; an expense's signed, a
+      // refund negative)
+      const y = readYen(t);
+      const next = !y || 'error' in y || (y.neg && e.k === 's') ? null : { ...e, amt: y.neg ? -y.yen : y.yen };
       // (the new-row line's entry has no id yet: judged as it will be sent)
       return next && finEntryOf({ ...next, id: next.id || 'new' }) ? next : { error: 'Amount: ¥1 to ¥100,000,000' };
     }
@@ -146,54 +130,10 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
 
 // ---- TSV / CSV ----
 
-/** A pasted block's cells: TSV (what Google Sheets, Excel and this table copy) or, with no tab in it, CSV. A quoted
- *  cell may hold the delimiter, line breaks and doubled quotes; CRLF or LF; the last line break and a trailing empty
- *  line dropped; rows padded to the widest. */
-export function parseBlock(text: string): string[][] {
-  const src = text.replace(/^﻿/, '');
-  const delim = src.includes('\t') ? '\t' : ',';
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let i = 0;
-  let quoted = false;
-  let atStart = true;
-  while (i < src.length) {
-    const ch = src[i];
-    if (quoted) {
-      if (ch === '"') {
-        if (src[i + 1] === '"') (cell += '"', i += 2);
-        else (quoted = false, i++);
-      } else (cell += ch, i++);
-      continue;
-    }
-    if (ch === '"' && atStart) {
-      quoted = true;
-      atStart = false;
-      i++;
-    } else if (ch === delim) {
-      row.push(cell);
-      cell = '';
-      atStart = true;
-      i++;
-    } else if (ch === '\r' || ch === '\n') {
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-      atStart = true;
-      i += ch === '\r' && src[i + 1] === '\n' ? 2 : 1;
-    } else {
-      cell += ch;
-      atStart = false;
-      i++;
-    }
-  }
-  if (cell !== '' || row.length || !atStart) (row.push(cell), rows.push(row));
-  while (rows.length && rows.at(-1)!.every((c) => c === '')) rows.pop();
-  const w = Math.max(0, ...rows.map((r) => r.length));
-  return rows.map((r) => (r.length < w ? [...r, ...Array<string>(w - r.length).fill('')] : r));
-}
+/** A pasted block's cells (contract/table.ts parseTable, the one table reader): TSV (what Google Sheets, Excel and
+ *  this table copy) or, with no tab in it, CSV; cells kept as typed, a row left empty on purpose kept (trailing ones
+ *  dropped), rows padded to the widest. */
+export const parseBlock = (text: string): string[][] => parseTable(text, { delim: text.includes('\t') ? '\t' : ',', trim: false, blank: 'keep', pad: true });
 
 /** One TSV cell as Google Sheets writes it: quoted (quotes doubled) when it holds a tab, a line break or a quote. A text
  *  a spreadsheet would run as a formula gets exportRows' leading `'` (read back off: cellWrite). */
