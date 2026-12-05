@@ -13,7 +13,7 @@
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
   import type { Batch } from './batches.ts';
-  import { decodeBytes, parseTable, readDate, readYen } from './importParse.ts';
+  import { decodeBytes, parseTable, readDate, readYen } from '#lib/contract/statement.ts';
   import { detectFormat, FORMAT_NAME, guessMapping, MAP_FIELDS, MAP_NAME, mapKey, srcRows, type ImportFormat, type Mapping } from './importFormats.ts';
   import { RULE_MODE, ruleWith, rulesOk as rulesValid } from './importRules.ts';
   import { IMPORT_SPLIT, importBatches, includable, included, inView, reconcile, SPLIT_PRESETS, stage, type Edit, type Staged, type View } from './importStage.ts';

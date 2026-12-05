@@ -55,6 +55,22 @@ export function uuid5(name: string, ns: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** A statement's line as read (statement.ts): `n` its row in the file (1 = the first), `yen` signed (money out < 0), `bal` the
+ *  balance after (null: none), `memo` the 摘要 as kept (splitMemo), `apv` the Visa approval number, `note`
+ *  the text after the balance, `cur` the currency code, `bad` what can't be read. */
+export interface BankLine {
+  n: number;
+  d: string | null;
+  rawD: string;
+  yen: number | null;
+  bal: number | null;
+  memo: string;
+  apv: string | null;
+  note: string;
+  cur: string;
+  bad: string[];
+}
+
 /** A line's key: `<P>:` + uuid5(NS_V2, `acct|d|yen|n`). */
 export const bankKey = (owner: PersonId, acct: AcctId, d: string, yen: number, n: number): string => `${owner}:${uuid5(`${acct}|${d}|${yen}|${n}`, NS_V2)}`;
 

@@ -5,7 +5,7 @@ import { FIN_BP } from '#lib/contract/finance.ts';
 import { isFinId } from '#lib/contract/finSlot.ts';
 import { parseShare } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
-import { readDate, readYen } from './importParse.ts';
+import { BANK_DATE, CURRENCY, bankLine, readDate, readYen } from '#lib/contract/statement.ts';
 import { undefuse } from './exportRows.ts';
 import { psFromA } from './labels.ts';
 
@@ -51,8 +51,6 @@ const EXPORT_HEADS = [['date', 'memo', 'amount', 'id'], ['日付', 'メモ', '�
 /** The export's columns by name, English then Japanese (exportRows.ts HEAD, and its older Japanese). */
 const EXPORT_COL = { d: ['date', '日付'], desc: ['memo', 'メモ'], cat: ['category', 'カテゴリー'], payer: ['paid by', '支払った人'], ps: ['share a (%)', '分担a(%)'],
   amt: ['amount', '金額'], k: ['type', '種別'], del: ['status', '状態'], id: ['id'] } as const;
-const CURRENCY = /^[A-Z]{3}$/;
-const BANK_DATE = /^\d{4}年\d{1,2}月\d{1,2}日$/;
 
 /** Whether a row is the export's header. */
 const isExportHead = (r: readonly string[]) => EXPORT_HEADS.some((names) => names.every((h) => head(r).includes(h)));
@@ -160,38 +158,20 @@ function yenInto(r: Pick<SrcRow, 'bad'>, cell: string): { yen: number | null; ne
 
 const blank = (n: number): SrcRow => ({ n, d: null, rawD: '', desc: '', text: '', amt: null, credit: false, cat: null, payer: null, ps: null, k: null, del: false, id: '', bad: [] });
 
-const VISA_PREFIX = /^Visa\s*デビット\s*\d+\s*\d*\s*/;
-
-/** A bank export's line (the old script's parse_line): null when it isn't a transaction (no 年月日 date first). */
+/** A bank export's line (contract/statement.ts bankLine) as a row to stage: null when it isn't a transaction. */
 function bankRow(cells: readonly string[], n: number, ids: ReturnType<typeof idMaker>): SrcRow | null {
-  const first = cells[0]?.normalize('NFKC').trim() ?? '';
-  if (!BANK_DATE.test(first)) return null;
+  const l = bankLine(cells, n);
+  if (!l) return null;
   const r = blank(n);
-  r.rawD = first;
-  r.d = readDate(first);
-  if (!r.d) r.bad.push(`Date unreadable (${first})`);
-  // the currency: a three-letter code followed by money cells (a shop named ATM is no currency), else the first code
-  const money = (c: string | undefined) => /^[\d,.()\s¥円+\-−△▲]*$/u.test((c ?? '').normalize('NFKC'));
-  let at = cells.findIndex((c, i) => i > 0 && CURRENCY.test(c) && [1, 2, 3].every((k) => money(cells[i + k])));
-  if (at < 0) at = cells.findIndex((c, i) => i > 0 && CURRENCY.test(c));
-  if (at < 0) {
-    r.bad.push('No currency column');
-    at = cells.length;
-  }
-  const description = cells.slice(1, at).filter(Boolean).join(' ').normalize('NFKC').replace(VISA_PREFIX, '').trim();
-  // (after the balance: a note; a column of money there, a sheet's own running balance, never joins the memo)
-  const note = cells.slice(at + 4).filter((c) => c.trim() && !money(c)).join(' ').trim();
-  r.desc = note && !description.includes(note) ? `${description} · ${note}` : description;
-  r.text = `${description} ${note}`;
-  const cur = cells[at] ?? '';
-  if (cur && cur !== 'JPY') r.bad.push(`Amount in ${cur}, not yen (only yen statements import)`);
-  const credit = yenInto(r, cells[at + 1] ?? ''), debit = yenInto(r, cells[at + 2] ?? ''), bal = yenInto(r, cells[at + 3] ?? '');
-  if (credit.yen && debit.yen) r.bad.push('Amount: money in and out on one row');
-  else if (!credit.yen && !debit.yen && !r.bad.length) r.bad.push('Amount missing');
-  r.credit = !!credit.yen && !debit.yen;
-  r.amt = r.credit ? credit.yen : debit.yen;
+  r.rawD = l.rawD;
+  r.d = l.d;
+  r.bad = l.bad;
+  r.desc = l.note && !l.memo.includes(l.note) ? `${l.memo} · ${l.note}` : l.memo;
+  r.text = `${l.memo} ${l.note}`;
+  r.credit = l.yen !== null && l.yen > 0;
+  r.amt = l.yen === null ? null : Math.abs(l.yen);
   // (the old script's seed: its description, the debit as a Python int, the balance or None)
-  r.id = ids(r.d ?? first, description, r.credit ? null : debit.yen ?? 0, bal.yen);
+  r.id = ids(r.d ?? l.rawD, l.memo, r.credit ? null : -(l.yen ?? 0), l.bal);
   return r;
 }
 
@@ -209,7 +189,7 @@ export interface SrcOptions {
   header?: boolean;
 }
 
-/** A table's rows to stage, in the format given: `rows` from importParse parseTable; a bank's non-transaction lines
+/** A table's rows to stage, in the format given: `rows` from contract/statement.ts parseTable; a bank's non-transaction lines
  *  (its headings, totals) left out and counted. */
 export function srcRows(format: ImportFormat, rows: readonly string[][], o: SrcOptions): { rows: SrcRow[]; other: number } {
   const ids = idMaker();

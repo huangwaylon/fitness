@@ -5,7 +5,7 @@
 // its rows new again, an overlapping one only its new rows, excluded-before kept across a reload and included later;
 // rules pre-setting rows; an お金 export's CSV dropped; a Shift_JIS bank CSV chosen; the Bank marker and filter in
 // Entries; at 1024 a look-alike's marker in view, no sideways scroll. Synthetic shops and amounts only. The parsing,
-// staging and ids in detail: desk/importParse.test.ts, importStage.test.ts.
+// staging and ids in detail: desk/importFormats.test.ts, importStage.test.ts.
 import { expect, test, type Page } from './fixtures.ts';
 import { DESK, editMode, openDesk, row, SEEDED, seeded, shot, table, UNDO } from './moneyDesk.ts';
 

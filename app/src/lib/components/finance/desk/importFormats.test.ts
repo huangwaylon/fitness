@@ -1,9 +1,9 @@
-// The desk's 取り込み, reading (importParse.ts, importFormats.ts, importRules.ts): bytes to text (UTF-8, Shift_JIS, or
+// The desk's 取り込み, reading (contract/statement.ts, importFormats.ts, importRules.ts): bytes to text (UTF-8, Shift_JIS, or
 // refused), CSV and TSV cells, dates and yen as statements print them, the formats told apart, a generic table's
 // mapping guessed, each format's rows, the ids (the old bank script's UUID v5: the same row, the same id), the rules'
 // folding and order. Synthetic rows only: made-up shops and amounts.
 import { describe, expect, it } from 'vitest';
-import { decodeBytes, delimOf, parseTable, readDate, readYen } from './importParse.ts';
+import { decodeBytes, delimOf, parseTable, readDate, readYen } from '#lib/contract/statement.ts';
 import { detectFormat, guessMapping, mapKey, srcRows, uuid5 } from './importFormats.ts';
 import { loose, matchRule, ruleOutcome, rulesOk, ruleWith } from './importRules.ts';
 import { exportTable, toCsv } from './exportRows.ts';

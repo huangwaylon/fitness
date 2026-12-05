@@ -1,7 +1,11 @@
-// The desk's 取り込み, its first step (docs/finance.md "The desk's import"): bytes decoded (UTF-8, else Shift_JIS), the
-// text split into rows of cells (CSV, TSV, the bank export's four-space columns), a cell read as a date or whole yen
-// as a statement prints them (a real fraction refused: another currency or the wrong column). Pure.
-import { isLocalDate } from '#lib/contract/api.ts';
+// A statement file read (docs/finance.md "The desk's import"): bytes decoded (UTF-8, else Shift_JIS), the text split
+// into rows of cells (CSV, TSV, the bank export's four-space columns), a cell read as a date or whole yen as a
+// statement prints them (a real fraction refused: another currency or the wrong column), and a bank's rows as its lines
+// (the Sony format: `年月日` first, the 摘要 (and 参考情報) up to a currency column, then money in, money out, the
+// balance; columns after it a note, money there ignored). Shared by the desk's 取り込み and the rebuild
+// (relay/scripts/fin-rebuild.ts); identity and the memo's rules are bankKey.ts's. Pure.
+import { isLocalDate } from './api.ts';
+import { splitMemo, type BankLine } from './bankKey.ts';
 
 export type Decoded = { text: string; enc: 'utf-8' | 'shift_jis' } | { error: string };
 
@@ -9,11 +13,11 @@ export type Decoded = { text: string; enc: 'utf-8' | 'shift_jis' } | { error: st
  *  else what's wrong. Never a guess with replacement characters: a name the rules can't match reads as "no rule yet". */
 export function decodeBytes(bytes: Uint8Array): Decoded {
   try {
-    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), enc: 'utf-8' };
+    return { text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes), enc: 'utf-8' };
   } catch { /* not UTF-8: Shift_JIS next */ }
   let sjis: TextDecoder;
   try {
-    sjis = new TextDecoder('shift_jis', { fatal: true });
+    sjis = new TextDecoder('shift_jis', { fatal: true, ignoreBOM: false });
   } catch {
     return { error: 'This file isn’t UTF-8, and this browser can’t read Shift_JIS. Save it as UTF-8, then import it.' };
   }
@@ -111,4 +115,54 @@ export function readYen(cell: string): Yen {
   if (/[1-9]/.test(frac)) return { error: `Amount has a fraction of a yen (${raw}): another currency, or the wrong column?` };
   const yen = Number(whole);
   return Number.isSafeInteger(yen) ? { yen, neg } : { error: `Amount too large (${raw})` };
+}
+
+export const CURRENCY = /^[A-Z]{3}$/;
+export const BANK_DATE = /^\d{4}年\d{1,2}月\d{1,2}日$/;
+
+/** A cell's whole yen into a line (its error said), signed (a balance may print a minus). */
+function yenOf(bad: string[], cell: string): number | null {
+  const y = readYen(cell);
+  if (y === null) return null;
+  if ('error' in y) return bad.push(y.error), null;
+  return y.neg ? -y.yen : y.yen;
+}
+
+/** A statement's row as a line, or null when it isn't a transaction (no 年月日 date first). */
+export function bankLine(cells: readonly string[], n: number): BankLine | null {
+  const first = cells[0]?.normalize('NFKC').trim() ?? '';
+  if (!BANK_DATE.test(first)) return null;
+  const bad: string[] = [];
+  const d = readDate(first);
+  if (!d) bad.push(`Date unreadable (${first})`);
+  // the currency: a three-letter code followed by money cells (a shop named ATM is no currency), else the first code
+  const money = (c: string | undefined) => /^[\d,.()\s¥円+\-−△▲]*$/u.test((c ?? '').normalize('NFKC'));
+  let at = cells.findIndex((c, i) => i > 0 && CURRENCY.test(c) && [1, 2, 3].every((k) => money(cells[i + k])));
+  if (at < 0) at = cells.findIndex((c, i) => i > 0 && CURRENCY.test(c));
+  if (at < 0) {
+    bad.push('No currency column');
+    at = cells.length;
+  }
+  const { memo, apv } = splitMemo(cells.slice(1, at).filter(Boolean).join(' '));
+  const note = cells.slice(at + 4).filter((c) => c.trim() && !money(c)).join(' ').trim();
+  const cur = cells[at] ?? '';
+  if (cur && cur !== 'JPY') bad.push(`Amount in ${cur}, not yen (only yen statements import)`);
+  const abs = (v: number | null) => (v === null ? null : Math.abs(v));
+  const credit = abs(yenOf(bad, cells[at + 1] ?? '')), debit = abs(yenOf(bad, cells[at + 2] ?? '')), bal = yenOf(bad, cells[at + 3] ?? '');
+  if (credit && debit) bad.push('Amount: money in and out on one row');
+  else if (!credit && !debit && !bad.length) bad.push('Amount missing');
+  const yen = credit && !debit ? credit : debit ? -debit : null;
+  return { n, d, rawD: first, yen, bal, memo, apv, note, cur, bad };
+}
+
+/** A table's statement lines in its order; its other rows (headings, totals) counted. @public (relay/scripts/fin-rebuild.ts) */
+export function bankLines(rows: readonly string[][]): { lines: BankLine[]; other: number } {
+  const lines: BankLine[] = [];
+  let other = 0;
+  rows.forEach((cells, i) => {
+    const l = bankLine(cells, i + 1);
+    if (l) lines.push(l);
+    else other++;
+  });
+  return { lines, other };
 }

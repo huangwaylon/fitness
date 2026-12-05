@@ -186,7 +186,7 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
 Keys: Sheets', ⌥Enter the row's History, ⌘⇧S sort by it, ⌘E Edit; `?` lists them (✎: Edit only).
 
 ## The desk's import
-取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV dropped
+取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importFormats`, `importRules`, `importStage`; reading `contract/statement.ts`): a CSV / TSV dropped
 or pasted, read in the browser only (never uploaded), UTF-8 or Shift_JIS. Formats (guessed, changeable): the bank's CSV (Sony's `FutsuRireki.csv`: 年月日 first, a JPY column then in, out, balance;
 columns after: a note, money there ignored), お金's export, or a table mapped by hand (kept per header on this device).
 - **Review:** money-out rows get **Include**, on/off, off by default: a row click or Space toggles, ↑/↓
@@ -248,43 +248,40 @@ the slot or the log is fixed). `verify-dump` checks a backup's money offline: fi
 longer than the live one, and its SHA-256 up to the dump's `finHead.seq` that head's.
 
 ## Import
-`node scripts/record.ts fin-import [dry] <file.json>` (from `relay/`, the admin's keys): a JSON array of `{type, data}`,
-each a contract payload (no `imp`: the relay adds it).
-```json
-[{"type": "fin_c", "data": {"id": "cfg", "cats": ["食費"], "split": {"A": 8000, "B": 5000}, "notes": []}},
- {"type": "fin_e", "data": {"id": "…", "k": "x", "d": "2026-11-01", "amt": 1200, "payer": "A", "ps": 8000, "desc": "", "cat": "食費"}}]
-```
-- Checked locally first: one bad row and nothing is sent. Sent 200 rows a signed `fin_import` (optional: shed by the
-  budget guards; refused `budget` past 50 % of the day's rows written: run it early in the UTC day).
-- Idempotent by id (event id `fin-imp-<slot>`, which no phone may send): a re-run is all duplicates, and a slot a phone
-  wrote is never written over. A slot twice in the file: the first kept, the rest duplicates (never sent). Prints
-  counts and the file's balance per person (of the rows kept); the log keeps counts.
+`node scripts/record.ts fin-import [dry] <file.json>` (from `relay/`, the admin's keys; the old app's rows): a JSON
+array of `{type, data}`, each a members' contract payload (`fin_e` · `fin_t` · `fin_c`; never `imp` or `fin_b`).
+- Checked locally first: one bad row and nothing is sent. Sent 200 rows a signed `fin_import` (refused `budget` past
+  50 % of the day's rows written: run it early in the UTC day).
+- Idempotent by id (event id `fin-imp-<slot>`, which no phone may send): a re-run is all duplicates, a slot a phone
+  wrote never written over. Prints counts and the file's balance per person; the log keeps counts.
+
+## The rebuild
+`node scripts/fin-rebuild.ts dry|run <statement.csv> <confirm.json>` (from `relay/`, A's key; plan:
+`scripts/finRebuild.ts`): reads the money as A, plans entries without `imp`, the config without `rules`, a `fin_b`
+each line linked by (1) the old desk import's seed id, (2) the one entry of that date and yen, (3) confirm.json's
+`pairs`; its `cash` entries unlinked; up to `cutoff` an unlinked debit personal, a Visa refund of a shared debit held,
+a credit from B (`fromB`) blocking, other credits not spending; later pending. Parity blocks the run (balance, months
+to the yen, every A-paid entry linked once or cash, links' yen / sign / payer, templates). Sent as ordinary groups
+`run-rebuild-<stamp>-<i>`; unchanged slots send nothing (a run again is empty); then `record.ts fincheck`.
 
 ## Budgets
-- **Rows:** steady use ~30 written a day; a 3,000-row import ~33k of the account's 100k (`fin_log_g` a row each).
-  `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000: no index, a row per op each); the nightly check
-  reads them twice.
-- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 147 KB gz, CSS
-  ≤ 21, a fresh container ≤ 300 KB; the island's first load carries none of お金 (`contract/finance.ts` and
-  `contract/logRelay.ts` stay off it: `deps.test.ts`). CI's Node 24 gzips ~0.4 % larger than a Mac's: check a cap with `npx node@24 scripts/load-budget.ts`.
+- **Rows:** steady use ~30 written a day; an op ~8 rows (the rebuild ~1,400 ops ≈ 11k of the account's 100k).
+  `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000); the nightly check reads them twice.
+- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 147 KB gz, CSS ≤ 21, a fresh container ≤ 300 KB;
+  the island's first load carries none of お金 (`deps.test.ts`); bank lines' code stays in the desk's chunk. CI's
+  Node 24 gzips ~0.4 % larger: check with `npx node@24 scripts/load-budget.ts`.
 
 ## Tests
-- Contract and logic: `contract/finance.test.ts`, `contract/guest.test.ts`, `contract/cleanOrder.test.ts` (a text
-  cleaned twice is unchanged), `lib/finance/*.test.ts` (split, balance, recurring, ledger, fold, money: incl. what a
-  Japanese keyboard types), `store/demo/fin.test.ts` (the made-up ledger never after `now`).
-- UI logic: `components/finance/view.test.ts`, `history.test.ts`, `source.test.ts`, `standalone.svelte.test.ts`;
-  `desk/*.test.ts` (filters, batches and inverses, the grid and TSV, CSV / XLSX, the store, the import's parsing and
-  staging); `service-worker/money.test.ts`.
-- Relay: `relay/test/finance.test.ts` (gate, membersOnly, fin_log, pairing, check, import, `sync` refused),
-  `relay/test/finlog.test.ts` (one row per write path, `g`, paging, the guest, the read guards on a 50k log, drifts,
-  clashes), `metrics-kept.test.ts` (FIN_LOG_TOUCH),
-  `relay/scripts/smoke.ts` (a member's entry and snapshot on the test relay).
-- e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts` (/money, pairing), `money-sw.spec.ts` (its worker
-  offline); the desk at 1440×900 on a seeded record of made-up money (`e2e/moneyDesk.ts`: the seed, the locators,
-  `backLater`): `money-desk.spec.ts` (the table, filters, keys, export, the guest), `money-desk-grid.spec.ts` (the
-  spreadsheet), `money-desk-viewonly.spec.ts`, `money-desk-bulk.spec.ts` (bulk changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期,
-  設定, the key, pairing), `money-history.spec.ts` (変更履歴, desk and phone), `money-desk-import.spec.ts` (取り込み);
-  WebKit for the sheets.
+- Contract and logic: `contract/finance.test.ts`, `finBank.test.ts`, `bankKey.test.ts`, `guest.test.ts`,
+  `cleanOrder.test.ts`, `lib/finance/*.test.ts`, `store/demo/fin.test.ts`.
+- UI logic: `components/finance/*.test.ts`, `desk/*.test.ts` (filters, batches, the grid, export, the store, the
+  import's parsing and staging), `service-worker/money.test.ts`.
+- Relay: `relay/test/finance.test.ts` (gate, audience, write rules, fin_log, pairing, check, import),
+  `finlog.test.ts` (each write path, `g`, paging, read guards, drifts), `finRebuild.test.ts`, `metrics-kept.test.ts`,
+  `relay/scripts/smoke.ts`.
+- e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts`, `money-sw.spec.ts`; the desk at 1440×900 on a
+  seeded record of made-up money (`e2e/moneyDesk.ts`): `money-desk*.spec.ts`, `money-history.spec.ts`; WebKit for
+  the sheets.
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
 
 ## Limits and follow-ups

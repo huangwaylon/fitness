@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FinEntry, FinRule } from '#lib/contract/finance.ts';
 import { ledgerOf } from '#lib/finance/ledger.ts';
-import { parseTable } from './importParse.ts';
+import { parseTable } from '#lib/contract/statement.ts';
 import { srcRows } from './importFormats.ts';
 import { entryOfStaged, fingerprint, IMPORT_SPLIT, importBatches, importOps, inView, LIKE_DAYS, reconcile, SPLIT_PRESETS, stage, type Edit, type Staged, type StageOptions, type View } from './importStage.ts';
 import { BATCH_MAX, type Batch } from './batches.ts';
