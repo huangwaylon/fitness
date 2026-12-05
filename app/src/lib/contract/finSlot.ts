@@ -1,13 +1,36 @@
-// The shared money's event types and slots (contract/finance.ts: the rest of its rules), apart so the record's slot
-// rule (contract/record.ts eventSlot, in the island's first load) doesn't carry the money's validators. Pure.
+// The shared money's event types, who each is for, and slots (contract/finance.ts: the rest of its rules), apart so the
+// record's slot rule (contract/record.ts eventSlot, in the island's first load) doesn't carry the money's validators.
+// Pure.
 
 type Rec = Record<string, unknown>;
 
-/** The four event types (`fin_x`: a bank row the desk's import left out, contract/finance.ts FinMark). @public (relay/src/store.ts) */
-export const FIN_TYPES = ['fin_e', 'fin_t', 'fin_c', 'fin_x'] as const;
+/** The four event types (docs/finance.md "The record"): entries, recurring costs, the config, a member's bank lines
+ *  (contract/finBank.ts). @public (relay/src/store.ts) */
+export const FIN_TYPES = ['fin_e', 'fin_t', 'fin_c', 'fin_b'] as const;
 export type FinType = (typeof FIN_TYPES)[number];
 /** @public (relay/src/store.ts) */
 export const isFinType = (t: unknown): t is FinType => (FIN_TYPES as readonly unknown[]).includes(t);
+
+/**
+ * Who a type's rows are for: THE table every read and write rule follows (contract/guest.ts rowsFor, relay/src/store.ts
+ * keep / snapshot / hiddenFrom / notices, relay/src/finance.ts history, relay/src/storeRoute.ts finGate). `members`: A
+ * and B; `owner`: the member the row is kept under (its id `<P>:…`, events.person P), no one else. Every `fin_*` type
+ * is refused the guest (guest.ts membersOnly). @public (relay/)
+ */
+export const FIN_AUDIENCE: Readonly<Record<FinType, 'members' | 'owner'>> = Object.freeze({ fin_e: 'members', fin_t: 'members', fin_c: 'members', fin_b: 'owner' });
+/** Whether a type's rows are their owner's alone (FIN_AUDIENCE). @public (relay/) */
+export const isOwnerType = (t: unknown): boolean => isFinType(t) && FIN_AUDIENCE[t] === 'owner';
+/** A snapshot's `kinds` (relay/src/store.ts): which rows travel, by FIN_AUDIENCE: `fin` the members' (the phones and
+ *  the desk), `bank` the caller's own owner rows (the desk). The island's snapshot (no `kinds`) never carries an owner
+ *  row. @public (relay/) */
+export const SNAPSHOT_KINDS: Readonly<Record<'fin' | 'bank', readonly FinType[]>> = Object.freeze({
+  fin: FIN_TYPES.filter((t) => FIN_AUDIENCE[t] === 'members'),
+  bank: FIN_TYPES.filter((t) => FIN_AUDIENCE[t] === 'owner')
+});
+/** @public (relay/src/store.ts) */
+export type SnapshotKind = keyof typeof SNAPSHOT_KINDS;
+/** An owner row's id: `<P>:…`, P the member it is kept under. @public (relay/src/store.ts) */
+export const ownerOfId = (id: unknown): 'A' | 'B' | null => (typeof id === 'string' && /^[AB]:/.test(id) ? (id[0] as 'A' | 'B') : null);
 
 /** An id's characters at most. */
 const FIN_ID = 64;

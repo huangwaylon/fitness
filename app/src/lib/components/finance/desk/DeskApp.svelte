@@ -167,7 +167,6 @@
   let planFrom: HTMLElement | null = null;
   let bulkCat = $state('');
   let bulkPayer = $state<'' | 'A' | 'B'>('');
-  let bulkType = $state<'' | 'x' | 's'>('');
   let bulkShare = $state('');
   let shareError = $state<string | null>(null);
   /** A bulk change previewed (a select applies on its change, Split % on Enter; the selects back to their prompts). */
@@ -176,7 +175,6 @@
     plan = planBulk(chosen, entries, c, Date.now(), newId('dkb'));
     bulkCat = '';
     bulkPayer = '';
-    bulkType = '';
     keyed = false;
   }
   /** Whether the keys, not the pointer, last worked a bulk select (a typed letter or an arrow picks an option at once:
@@ -423,7 +421,6 @@
         {#if editMode && selected.size}
           {@const catC = () => (bulkCat ? { kind: 'cat' as const, cat: bulkCat } : null)}
           {@const payerC = () => (bulkPayer ? { kind: 'payer' as const, payer: bulkPayer } : null)}
-          {@const typeC = () => (bulkType ? { kind: 'type' as const, k: bulkType, config: ledger.config } : null)}
           <div class="bulk" data-desk-bulk={selected.size}>
             <strong>{selected.size} selected</strong>
             <select bind:value={bulkCat} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, catC())} onchange={(e) => pick(e, catC())} aria-label="Change category" data-bulk-cat>
@@ -435,9 +432,6 @@
             <input class="pct" inputmode="decimal" bind:value={bulkShare} onkeydown={bulkSplit} oninput={() => (shareError = null)} placeholder="Split %" title="The payer’s share (Enter to preview)"
               aria-label="Split, the payer’s % (Enter to preview)" aria-invalid={shareError ? 'true' : undefined} aria-describedby={shareError ? 'desk-bulk-share-e' : undefined} data-bulk-share />
             {#if shareError}<span class="err small" id="desk-bulk-share-e" role="alert" data-bulk-share-error>{shareError}</span>{/if}
-            <select bind:value={bulkType} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, typeC())} onchange={(e) => pick(e, typeC())} aria-label="Change type" data-bulk-type>
-              <option value="">Type…</option><option value="x">Mark as expense</option><option value="s">Mark as settlement</option>
-            </select>
             <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>Delete</button>
             {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>Restore</button>{/if}
             <button type="button" onclick={() => (selected = new Set())} data-bulk-clear>Clear selection</button>

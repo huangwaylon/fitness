@@ -2,7 +2,7 @@
 // Durable Object, the island room, which relays each person's intents to the other. The room uses the WebSocket
 // Hibernation API, so an idle connection costs nothing; a phone connects only while the app is on screen.
 import { DurableObject } from 'cloudflare:workers';
-import { HB_PING, HB_PONG, LIVE_V, LIVE_VS, type Notice, type RecordMark, type Gone } from '../../app/src/lib/contract/live-protocol.ts';
+import { HB_PING, HB_PONG, LIVE_V, LIVE_VS, type Notice, type RecordMark, type Gone, type Who } from '../../app/src/lib/contract/live-protocol.ts';
 import { admission, originAllowed, roleOfKey, subprotocolOf, TICKET_HEADER } from './auth.ts';
 import { HELLO_MS, RoomCore, SILENT_MS, type Acked, type DayIndex, type Held, type Kept, type Meta, type Music, type Pres, type SgRow } from './room.ts';
 import { IslandStore } from './storeObject.ts';
@@ -274,8 +274,8 @@ export class IslandRoom extends DurableObject<Env> {
   }
 
   /** RPC from the record: pass the change to the connected phones. */
-  notify(n: Notice, guest?: boolean): number {
-    return this.core.notify(n, guest);
+  notify(n: Notice, guest?: boolean, to?: Who): number {
+    return this.core.notify(n, guest, to);
   }
 
   /**

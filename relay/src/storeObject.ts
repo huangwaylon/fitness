@@ -81,7 +81,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       keys: { KEY_A: env.KEY_A, KEY_B: env.KEY_B, KEY_C: env.KEY_C, PLACES_KEY: env.PLACES_KEY },
       build: env.COMMIT,
       now: () => Date.now(),
-      notify: (n, guest) => this.tellRoom(n, guest),
+      notify: (n, guest, to) => this.tellRoom(n, guest, to),
       // a stored row that isn't JSON, skipped by a fold: a warning in the log (storeBase.ts rowRec)
       corrupt: (where) => this.log([{ e: 'store.corrupt', l: 2, d: { where } }]),
       // the stored ledger's (storeShop.ts ledgerReady, ledgerCheck): a seed is news (info), a drift the admin's to settle (warn)
@@ -154,8 +154,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
 
   /** The record changed: the room passes `changed` to the open phones (after the commit, off the reply's path; once
    *  more, on a fresh stub, if the first call fails: a phone's push is otherwise only caught up by its next poll). */
-  private tellRoom(n: Notice, guest?: boolean): void {
-    this.ctx.waitUntil(twice(() => Promise.resolve(room(this.env).notify(n, guest))).then(() => undefined, (e) => this.warn('notify', e)));
+  private tellRoom(n: Notice, guest?: boolean, to?: Who): void {
+    this.ctx.waitUntil(twice(() => Promise.resolve(room(this.env).notify(n, guest, to))).then(() => undefined, (e) => this.warn('notify', e)));
   }
 
   /** RPC from the room's alarm after a restore (index.ts restoring): this is the restored record's first session, so
@@ -464,7 +464,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    * - `backup`: the daily backup now (archive.ts), whether or not today's is up (it replaces it); its outcome;
    * - `wx {refresh?, s?, fx?}`: the room's real weather (index.ts wxAdmin): fetch it now, put a fixture timeline in, or
    *   say how it is;
-   * - `fin_import {rows, dry?, run?}`: the shared money's rows (finance.ts importRows: `imp: 1`, idempotent by id), refused
+   * - `fin_import {rows, dry?, run?}`: the shared money's rows (finance.ts importRows: idempotent by id), refused
    *   past FIN_IMPORT_WRITES_PCT of the day's rows written; `fincheck {ack?}`: the nightly check now (its balance the
    *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check).
    */

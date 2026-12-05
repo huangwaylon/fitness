@@ -20,18 +20,29 @@ stay as they are. The phone's copy is `i18n/money.*.json`; the desk's is English
 show (`desk/labels.ts` field names and values, `history.ts` lines) speak the app's language (`finance/lang.ts jaEn`).
 
 ## The record
-Four event types, a slot per id, the latest op kept as any slot:
+Four event types, a slot per id, the latest op kept as any slot. Who reads each is ONE table
+(`contract/finSlot.ts FIN_AUDIENCE`), every rule follows it (below):
 
-| type | data | slot |
+| type | data | audience |
 |---|---|---|
-| `fin_e` | an entry `{id, k: 'x'·'s', d, amt, payer, ps, desc, cat, del?, imp?}` | `fin_e\|<id>` |
-| `fin_t` | a recurring cost `{id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?}` | `fin_t\|<id>` |
-| `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes, rules?}` | `fin_c\|cfg` |
-| `fin_x` | a bank row the import left out `{id, d, amt, del?}` (never money) | `fin_x\|<id>` |
+| `fin_e` | an entry `{id, k: 'x'·'s', d, amt, payer, ps, desc, cat, del?}`: `k` fixed; an expense ±1…1億, never 0 (negative: a refund), a settlement 1…1億; ids a UUID, `<tpl>#YYYY-MM`, or carried over (opaque) | A, B |
+| `fin_t` | a recurring cost `{id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?}` | A, B |
+| `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes}` | A, B |
+| `fin_b` | a bank line (`contract/finBank.ts`): facts `{id: '<P>:'+key, acct, d, yen, bal, memo, gone?}`, then its owner's decision: `x` (the entry it is), or `v` `'p'` personal (`cat?`) / `'n'` not spending; neither: pending; `note?` | its owner |
 
-- **Money:** integer yen, 1…1億. A share `ps` is the payer's own, integer basis points (10,000 = 100 %), so the other
-  owes the rest; a settlement (`k` 's') is share 0 and no special case. `finSplit` rounds
-  `Math.round(amt × ps / 10000)` on the double, the other the rest; never changed, so every row keeps its yen. The
+- **Relations:** a line's `x` names a live entry whose sign and payer agree (`finBank.ts linkAgrees`: out → the
+  owner's expense or settlement paid; in → the owner's refund or the other's settlement); what it means (shared,
+  refund, settlement) is read from that entry, never stored. An entry is linked by at most one live line (the desk
+  before a commit; drift: nightly fincheck). Keys and statement rules: `contract/bankKey.ts` ([import](#the-desks-import)).
+- **Audience applied:** `rowsFor` and `hiddenFrom` for everyone (a member never gets another's line); snapshots:
+  none an owner row, but `kinds: 'bank'` (the caller's, read by person); `finlog` shows owner types only `<me>:…`;
+  an owner-only write tells only that person's devices (`room.notify` `to`).
+- **Write rules** (`store.ts finRefusal`, in keep's transaction): a line's id prefix is the sender; `acct`, `d`, `yen`
+  never change (memo, bal, gone may); `x` checked as above; `fin_e.k` never changes. An old phone's `fin_x` is
+  `bad_request` (dropped from its queue). Rows of an older import may still carry `imp` (read, never taken).
+- **Money:** integer yen; `ps` the payer's own share, basis points (10,000 = 100 %), the other the rest; a
+  settlement is share 0, no special case. `finSplit` is
+  `sign · Math.round(|amt| × ps / 10000)` on the double, the other the rest (a refund cancels its expense to the yen). The
   balance (`finNet`) is all time, from A's side, every live entry incl. settlements; spend figures are expenses only.
 - **Soft delete:** `del` (ms) set by an edit, cleared by the next; never a removal, so `contract/tomb.ts` neither prunes
   a `fin_*` row nor drops a late op on one. Rows are kept for good.
@@ -41,9 +52,7 @@ Four event types, a slot per id, the latest op kept as any slot:
 - **Config:** categories, each person's default share as the payer (independent: only the payer's is read), note
   presets; forward only: a change never rewrites a past entry. Before any write: `FIN_CFG_DEFAULT` (even; 食費 · 外食 ·
   日用品 · 家賃 · 光熱費 · 交通 · 旅行 · その他).
-- **`imp`:** the import's mark, set only by the relay's `fin_import`; a phone's op carrying it is `bad_request`, a
-  phone's edit of an imported entry keeps it. Texts are cleaned (`finClean`) then checked (`finValid`, called from
-  `contract/shopCheck.ts validEvent`, the relay's whole check) as any op.
+- Texts are cleaned (`finClean`) then checked (`finValid`, `finBankOf`, from `contract/shopCheck.ts validEvent`).
 - **`fin_log`:** append-only `(seq, at, who, type, id, before, after, g)`, a row per op that changes its slot (`who`
   the sender or `imp`); `g` a desk group's first event id or an import's run (`fin_import {run}`), else null.
   Never changed (`FIN_LOG_TOUCH`). Dumped; `load` by `seq` (a clash skipped: `fin_clash`). Indexes `fin_log_id`,
@@ -51,9 +60,8 @@ Four event types, a slot per id, the latest op kept as any slot:
 
 ## Members only
 The guest (`KEY_C`) never reads, writes or hears of the money, at two layers:
-1. **The gate** (`relay/src/storeRoute.ts finGate`): a guest's body naming a `fin_*` type, `kinds: 'fin'`, `finlog`
-   or `paircode` is refused `forbidden` (`members only`) in the Worker before the record parses it; JSON escapes
-   match too.
+1. **The gate** (`relay/src/storeRoute.ts finGate`): a guest's body naming a `fin_*` type, any `kinds`, `finlog`
+   or `paircode` is refused `forbidden` (`members only`) in the Worker before the record parses it, escapes too.
 2. **The record** (`contract/guest.ts membersOnly`, every type named `fin_*`): `guestMayWrite` false, `rowsFor` drops
    the rows from the guest's snapshots and deltas, a money-only write tells the room `guest: false` (no `changed`),
    no share kind reads them; the guest's op is refused before its id is looked up, and its snapshot pages skip the
@@ -94,27 +102,16 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   code only) and この端末を外す); 定期の支出; a cost's form (名前, 金額 任意, カテゴリー, 支払う人, 毎月の日付, 分担;
   months and from / to ride along, said only on a cost that has months). A form with typed input asks
   「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
-- **Deletes** ask first (the old app's confirmation) and are restored from 削除ずみ (元に戻す scrolls to the row and
-  focuses it), never a 取り消す snackbar. Each write is a toast (a refusal
-  保存できませんでした), over the footer; one still up when a sheet opens goes (定期の支出, opened
-  by a cost's write, keeps it). A cost's edit, stop or restart over one another device deleted is refused, said.
-- Left out of the old app's 設定: あなたは, 言語, its link, compaction.
+- **Deletes** ask first and are restored from 削除ずみ (元に戻す scrolls to the row), never a snackbar. Each write is
+  a toast (a refusal 保存できませんでした) over the footer. A cost's edit over one another device deleted is refused, said.
 - Logic: `components/finance/view.ts`, `entryDraft.ts` (one entry as typed, the phone's form and the desk's dialog
   alike: defaults, the payer's share, what a save refuses, the fin_e), `source.ts` (the one way the money is written,
   from the row as it is at the write); state `lib/finance/fold.ts`
   (rows, then this phone's queue, folded by `ledger.ts`).
 
-| The old app's token | お金 (`fin-palette.css`: `.fin`, fin.css, and the desk's `.fin-palette`) |
-|---|---|
-| `--bg` (page, band) / `--surface` (cards, rows, sheets) / `--sunken` | the old app's: `#f7f5f2` / `#ffffff` (`--f-surface`) / `#efeae3` |
-| `--line` / `--line-input` | `#e4ded6` (also the row stitch's colour) / `#9a9186` |
-| `--ink` / `--ink-2` / `--ink-3` / `--ink-4` | `#1c1a17` / `#57514a` / `#756c62` / `#8e8478` |
-| `--accent` / `-hover` / `-wash`, `--accent-text` | the preset's (indigo `#3d4e8b` / `#313f73` / `#edeef7`), white text |
-| `--danger` / `-hover`, `--danger-text` | `#a33a2e` / `#8d3025`, white text |
-| `--series-1…6` | the old app's six, in its order: `#2a78d6` `#eb6834` `#1baf7a` `#eda100` `#e87ba4` `#008300` |
-| spacing | fitness's: `--side`, 48px title bar, `--r-row` cards padded 12 / 14, rows 44–52 with the dashed stitch, 14px between blocks, small buttons with a 44px hit |
-| fonts, sizes, weights, controls | the old app's |
-
+Tokens: the old app's palette, values in `fin-palette.css` (`.fin`, fin.css, the desk's `.fin-palette`): `--bg` ·
+`--surface` · `--sunken`, `--line` · `--line-input`, `--ink`…`--ink-4`, `--accent` (a preset's) · `--danger`,
+`--series-1…6` in its order; fitness's spacing (`--side`, 48px title bar, rows 44–52 with the dashed stitch).
 Every text on its ground holds 4.5:1 and every control edge or accent glyph 3:1, for each preset
 (`components/finance/fin.test.ts`), on the phone and on the desk.
 
@@ -155,7 +152,7 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
 - **English** while wide (`routes/money`), the device's language when narrow.
 - **Layout (Sheets'):** one top bar (Money and the balance, the biggest words; on Entries Undo, Add expense,
   Settle up, Export, Edit; This computer at the right), on Entries a second line of filters (ticked rows' bulk controls in
-  their place: Category, Paid by, Split %, Type (Mark as expense / settlement); a select previews on a click, by
+  their place: Category, Paid by, Split % (never the type: `k` is fixed); a select previews on a click, by
   keys on Enter); the formula bar; the grid; the views as sheet tabs.
 - **記録** (`EntryTable.svelte`): windowed (`GRID_ROW_H` 28, the import's too), sortable, running
   balances (A's side: the Balance title says the sign), totals; filters in the URL (`filters.ts`). No Type or History
@@ -196,19 +193,17 @@ columns after: a note, money there ignored), お金's export, or a table mapped 
   move, Shift-click a range, Include all shown / Clear. Paid by the viewer; split 80 : 20, the presets 80 : 20 ·
   100 : 0 · 50 : 50 (keys 1-3 or a click: the row included too) or a %, the other's yen beside (left out: —); the
   default split kept per device (`island.money.importSplit`).
-- **Views:** New, Included, Excluded before (a `fin_x`, includable), Imported (its entry live; Show: its History),
-  Money in, Needs review. An entry deleted since (⌘Z, Entries): new again, included over it. A look-alike (a live
+- **Views:** New, Included, Imported (its entry live; Show: its History), Money in, Needs review. An entry deleted
+  since (⌘Z, Entries): new again, included over it. A look-alike (a live
   entry of the same date, yen and folded memo, or a hand-typed one of the same yen ±3 days): a marker and Show in
   Memo, never pre-set.
-- **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`; the balance makes overlapping exports
-  collide, so a statement again is 0 new. Entries reads the v5 ids as **Bank** (filter Imported from bank).
+- **Ids:** the file's, else a UUID v5 of `date|description|debit|balance|n`, so a statement again is 0 new.
 - **Rules** (bank, or a table without a category column): ordered, first match; the text contains the pattern
   (folded), yen within `min`…`max` → `own`, `share`, `settle` (pre-included) or `skip`, a category, a payer. On the
   config (`fin_c.rules`, ≤ 200, never in the repo).
 - **Footer:** Including n · ¥ · yours / the other's, the balance before → after; "Doesn't match the statement" when
-  the debits ≠ included + left out + excluded before + imported (the equation in its title).
-- **Commit:** a preview, then batches of ≤ 256 ops (`dki…`, each on ⌘Z): the included as entries (an excluded-before
-  one's mark `del`), every other new row as `fin_x`. History: Import n · m excluded.
+  the debits ≠ included + left out + imported (the equation in its title).
+- **Commit:** a preview, then batches of ≤ 256 ops (`dki…`, each on ⌘Z): the included as entries.
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
@@ -224,8 +219,8 @@ On `/api` (members; the guest `forbidden`):
 
 | `action` | Request | Reply |
 |---|---|---|
-| `event` / `events` | `fin_e` · `fin_t` · `fin_c` ops | as any op |
-| `snapshot` | `kinds: 'fin'`, `since?`, `page?`, `after?` | `{ok, me, now, rev, rows: {metrics: [], events}, next?}`: the money's rows only |
+| `event` / `events` | `fin_e` · `fin_t` · `fin_c` · `fin_b` ops | as any op |
+| `snapshot` | `kinds: 'fin'` · `'bank'`, `since?`, `page?`, `after?` | `{ok, me, now, rev, rows: {metrics: [], events}, next?}`: that kind's rows only |
 | `finlog` | `id?`, `type?`, `who?` (`'A'`·`'B'`·`'imp'`), `g?`, `after?` (a `seq`), `desc?`, `limit?` (≤ 100, 100) | `{ok, rows: [[seq, at, who, type, id, before, after, g]], next?}` |
 | `paircode` | | `{ok, code: 'ABCD-EFGH', exp}`; `busy` with 3 live |
 | `pairredeem` | `code` (no key) | `{ok, me, key}`, or `forbidden` `code` (wrong, used, expired), `busy` |
@@ -293,9 +288,6 @@ each a contract payload (no `imp`: the relay adds it).
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
 
 ## Limits and follow-ups
-- **Cutover** done: the record is the only copy of the money (the last sync's state carried forward); the old app
-  and its Sheet are left as they are, never written. Owner-only, outside the repo: delete
-  `~/.config/island-fund/sf-app-key`; rotate the old app's key when retiring it.
-- **Bank import** (phase 2) done: [the desk's import](#the-desks-import); the old local Python bank script is retired.
-- **Keys:** per person, so a lost device costs that member's key rotation (all their devices re-pair).
+- The record is the money's only copy; the old app stays running (reconciled with the read-only diff
+  tools, outside the repo). **Keys** per person: a lost device costs that member's key rotation.
 - The balance's two wordings (Words, above) share one arithmetic (`lib/finance/balance.ts`).

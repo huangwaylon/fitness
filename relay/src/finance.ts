@@ -3,7 +3,7 @@
 // snapshot, pairing codes, the nightly check, finlog reads and the admin's import. Counts only in the log.
 // Free of the Workers runtime (test/finance.test.ts).
 import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finEntryOf, finImportOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
-import { FIN_TYPES, isFinType, type FinType } from '../../app/src/lib/contract/finSlot.ts';
+import { FIN_TYPES, isFinType, isOwnerType, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { eventRow, lateRows, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
 import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
@@ -72,7 +72,10 @@ const LOG_COLS = 'seq, at, who, type, id, before, after, g';
 /** A fin_log row as the dump and `finlog` carry it: `[seq, at, who, type, id, before, after, g]`. */
 const logRow = (r: LogCols): FinLogRow => [Number(r.seq), r.at, r.who as FinLogWho, r.type as FinType, r.id, r.before ?? null, r.after, r.g ?? null];
 /** The rows of the money's types (a fixed list, bound as parameters). */
-const TYPES_IN = `type IN (${FIN_TYPES.map(() => '?').join(', ')})`;
+const typesIn = (types: readonly string[]): string => `type IN (${types.map(() => '?').join(', ')})`;
+const TYPES_IN = typesIn(FIN_TYPES);
+/** The owner types (contract/finSlot.ts FIN_AUDIENCE): a member's history holds only their own rows of them. */
+const OWNER_TYPES = FIN_TYPES.filter(isOwnerType);
 const SEQ_MAX = 9e15;
 
 /** A code as typed: upper case, its separators gone. */
@@ -140,6 +143,8 @@ export class FinCore {
     const sql = this.b.io.sql, n = limit as number, dir = desc ? 'DESC' : 'ASC';
     const cur = (after as number | undefined) ?? (desc ? SEQ_MAX : 0);
     const where: string[] = [`seq ${desc ? '<' : '>'} ?`], binds: Bind[] = [cur];
+    // (an owner type's rows only the caller's own, its id `<me>:…`: FIN_AUDIENCE, never another member's bank lines)
+    where.push(`(${typesIn(OWNER_TYPES).replace('type IN', 'type NOT IN')} OR substr(id, 1, 2) = ?)`), binds.push(...OWNER_TYPES, `${me}:`);
     for (const [col, v] of [['id', id], ['g', g], ['type', type], ['who', who]] as const) if (v !== undefined) where.push(`${col} = ?`), binds.push(v as string);
     const page = (got: LogCols[], read?: number): Reply => {
       const rows = got.slice(0, n).map(logRow);
@@ -186,27 +191,29 @@ export class FinCore {
   // ---------------------------------------------------------------- the snapshot of the money alone
 
   /**
-   * The money's rows after `since` ('' = all), a page at a time as storeRows.ts rowsPage pages the whole (`after` the
-   * last page's `next`, `limit` null: all at once), the late rows on the first page of a poll. A full fetch reads them
-   * by `events_type_person` (the money's rows only, sorted: each page reads them all, so its pages are fullPageMin rows
-   * at least, and counted as requests, not as pages: store.ts underRateLimit), a poll by `events_at` (the rows since): no
-   * index of its own.
+   * The money's rows of `types` (a snapshot kind's: contract/finSlot.ts SNAPSHOT_KINDS) after `since` ('' = all), kept
+   * under `person` when given (the `bank` kind: the caller's own), a page at a time as storeRows.ts rowsPage pages the
+   * whole (`after` the last page's `next`, `limit` null: all at once), the late rows on the first page of a poll. A full
+   * fetch reads them by `events_type_person` (those rows only, sorted: each page reads them all, so its pages are
+   * fullPageMin rows at least, and counted as requests, not as pages: store.ts underRateLimit), a poll by `events_at`
+   * (the rows since): no index of its own.
    */
-  rows(since: string, after: Cursor | null, limit0: number | null): { events: EventRow[]; next: string | null } {
+  rows(since: string, after: Cursor | null, limit0: number | null, types: readonly FinType[] = FIN_TYPES, person: PersonId | null = null): { events: EventRow[]; next: string | null } {
     const sql = this.b.io.sql;
     // (a full fetch's page reads every money row, whatever its size: fullPageMin at least, so the pages stay few)
     const limit = limit0 !== null && !since ? Math.max(limit0, this.fullPageMin) : limit0;
     const c = after ?? { at: since, t: 'e' as const, seq: SEQ_MAX };
     const by = since ? 'events_at' : 'events_type_person';
+    const where = person ? `${typesIn(types)} AND person = ?` : typesIn(types), binds: Bind[] = person ? [...types, person] : [...types];
     const got = sql.exec<EventCols & { seq: number }>(
-      `SELECT seq, ${EVENT_COLS} FROM events INDEXED BY ${by} WHERE ${TYPES_IN} AND at >= ? AND (at > ? OR seq > ?) ORDER BY at, seq LIMIT ?`,
-      ...FIN_TYPES, c.at, c.at, c.seq, limit === null ? -1 : limit + 1
+      `SELECT seq, ${EVENT_COLS} FROM events INDEXED BY ${by} WHERE ${where} AND at >= ? AND (at > ? OR seq > ?) ORDER BY at, seq LIMIT ?`,
+      ...binds, c.at, c.at, c.seq, limit === null ? -1 : limit + 1
     ).toArray();
     const more = limit !== null && got.length > limit;
     const page = more ? got.slice(0, limit) : got;
     const last = page[page.length - 1];
     if (!after && since) {
-      const late = lateRows<EventCols>(sql, 'events', EVENT_COLS, since, { where: TYPES_IN, binds: FIN_TYPES });
+      const late = lateRows<EventCols>(sql, 'events', EVENT_COLS, since, { where, binds });
       if (late.length) page.push(...late), page.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.seq - y.seq));
     }
     return { events: page.map(eventRow), next: more && last ? `${last.at}|e|${last.seq}` : null };
@@ -327,8 +334,8 @@ export class FinCore {
 
   /**
    * The admin's `fin_import {rows: [{type, data}], dry?}` (record.ts fin-import; docs/finance.md "Import"): each row a
-   * contract payload of a `fin_*` type, cleaned and checked as a phone's op is (contract/finance.ts finImportOf: an entry
-   * marked `imp: 1`, which no phone may send), kept under event id `fin-imp-<slot>` with its fin_log row (`who` imp).
+   * contract payload of a members' `fin_*` type (never a bank line), cleaned and checked as a phone's op is
+   * (contract/finance.ts finImportOf), kept under event id `fin-imp-<slot>` with its fin_log row (`who` imp).
    * Idempotent: a row whose slot holds a row already (the import's, or a phone's since) is a duplicate, never written
    * over (no phone may send a `fin-imp-` id: store.ts keep; an id taken by an older row of another type, the row gets
    * `fin-imp-<slot>|<at>`). One transaction; `dry`: counted, nothing written. Counts only (the per-person balance is the
@@ -361,7 +368,7 @@ export class FinCore {
         c.added++;
         if (dry) continue;
         const id = `${FIN_IMPORT_ID}${slot}`, json = JSON.stringify(d), at = (last = this.b.nextAt());
-        this.b.put(this.b.known(id) ? `${id}|${at}` : id, at, type === 'fin_c' || type === 'fin_x' ? 'A' : (d.payer as PersonId), type, json, slot, null);
+        this.b.put(this.b.known(id) ? `${id}|${at}` : id, at, type === 'fin_c' ? 'A' : (d.payer as PersonId), type, json, slot, null);
         this.note(at, 'imp', type, String(d.id), null, json, (run ??= `imp-${at}`));
       }
       return c;

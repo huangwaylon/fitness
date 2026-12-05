@@ -3,7 +3,7 @@
 // money's.
 import { describe, expect, it } from 'vitest';
 import { EVENT_TYPES, type EventRow, type MetricRow, type SnapshotRows } from './api.ts';
-import { guestMayWrite, guestSees, membersOnly, rowsFor } from './guest.ts';
+import { audienceSees, guestMayWrite, guestSees, membersOnly, rowsFor } from './guest.ts';
 import { FIN_TYPES } from './finSlot.ts';
 import { isShareKind, SHARE_KINDS } from './share.ts';
 
@@ -119,7 +119,16 @@ describe('the shared money: members only (2026-11-28)', () => {
     const g = rowsFor('G', rows);
     expect(g.events.map((r) => r[3])).toEqual(['pref']);
     expect(g.events.some((r) => membersOnly(r[3]))).toBe(false);
-    for (const me of ['A', 'B'] as const) expect(rowsFor(me, rows).events).toEqual(events);
+    // (a member every row but another member's bank line: contract/finSlot.ts FIN_AUDIENCE)
+    for (const me of ['A', 'B'] as const) expect(rowsFor(me, rows).events).toEqual(events.filter((r) => r[3] !== 'fin_b' || r[1] === me));
+  });
+
+  it('a bank line (fin_b, owner only) reaches its owner alone: never the other member, never the guest', () => {
+    const line: EventRow = [at, 'A', 'b1', 'fin_b', JSON.stringify({ id: 'A:k1', acct: 'sony', d: '2026-11-03', yen: -700, bal: 1000, memo: 'shop' })];
+    const rows: SnapshotRows = { metrics: [], events: [line] };
+    expect([rowsFor('A', rows).events, rowsFor('B', rows).events, rowsFor('G', rows).events]).toEqual([[line], [], []]);
+    expect([audienceSees('A', 'fin_b', 'A'), audienceSees('B', 'fin_b', 'A'), audienceSees('G', 'fin_b', 'G'), audienceSees('B', 'fin_e', 'A'), audienceSees('G', 'fin_e', 'A'), audienceSees('G', 'find', 'A')])
+      .toEqual([true, false, false, true, false, true]);
   });
 
   it('no share link carries them: no share kind is the money’s, none reads a fin_* table', () => {

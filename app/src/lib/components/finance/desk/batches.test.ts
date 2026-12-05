@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
-import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, opBatch, planBulk, same, stalePlan, withKind, type Batch } from './batches.ts';
+import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, opBatch, planBulk, same, stalePlan, type Batch } from './batches.ts';
 import { wire } from '../finWire.ts';
 
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'x', cat: 'Dining', ...over });
@@ -24,25 +24,6 @@ describe('changed', () => {
   it('every change is an entry the record reads', () => {
     for (const c of [{ kind: 'cat', cat: '' }, { kind: 'payer', payer: 'B' }, { kind: 'share', bp: 0 }, { kind: 'del' }] as const)
       expect(finEntryOf(changed(e('a'), c, 1_795_000_000_000) as unknown as Data)).not.toBeNull();
-  });
-});
-
-describe('the type (the toolbar’s Mark as)', () => {
-  const config = { split: { A: 8000, B: 5000 } };
-  it('a settlement’s share 0; an expense’s the payer’s default; already so: no change', () => {
-    expect(withKind(e('a'), 's', config)).toMatchObject({ k: 's', ps: 0 });
-    expect(withKind(e('s', { k: 's', ps: 0, payer: 'B' }), 'x', config)).toMatchObject({ k: 'x', ps: 5000 });
-    expect(withKind(e('s', { k: 's', ps: 0 }), 'x', config)).toMatchObject({ k: 'x', ps: 8000 });
-    expect(changed(e('a'), { kind: 'type', k: 'x', config }, 9)).toBeNull();
-    expect(finEntryOf(changed(e('a'), { kind: 'type', k: 's', config }, 9) as unknown as Data)).not.toBeNull();
-  });
-  it('previewed by its words, the balance moved', () => {
-    const rows = [e('a', { amt: 1000 }), e('s', { k: 's', ps: 0, payer: 'B', amt: 500 })];
-    const p = planBulk(rows, rows, { kind: 'type', k: 's', config }, 9, 'T1');
-    expect(p.batch.label).toBe('Mark as settlement (1)');
-    expect(p.unchanged).toBe(1);
-    expect(p.netAfter - p.netBefore).toBe(500);
-    expect(planBulk(rows, rows, { kind: 'type', k: 'x', config }, 9, 'T2').batch.label).toBe('Mark as expense (1)');
   });
 });
 

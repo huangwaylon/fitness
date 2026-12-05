@@ -10,12 +10,18 @@ import { isRec } from './guards.ts';
 import type { Who } from '../types.ts';
 import { goalKeysOf } from './goals.ts';
 import { listenSeen, listenSummaryJson } from './listen.ts';
+import { isOwnerType } from './finSlot.ts';
 
 type Rec = Record<string, unknown>;
 
 /** The からだ goals (`pref goalWeight`, `goalBodyFat`, `goalBmi`, `goalLean`, …: contract/goals.ts group `body`) and the
  *  weight goal's start (`goalWeightFrom`): body data, never the guest's to read or write. */
 const BODY_GOAL_KEYS: readonly unknown[] = [...goalKeysOf('body'), GOAL_FROM_KEY];
+
+/** Whether `me` may read an event row by its type's audience (contract/finSlot.ts FIN_AUDIENCE, the one table): an
+ *  owner type's row only its owner (the person it's kept under), the members' types never the guest. @public (relay/) */
+export const audienceSees = (me: Who, type: unknown, person: unknown): boolean =>
+  isOwnerType(type) ? me !== 'G' && person === me : !(me === 'G' && membersOnly(type));
 
 /** Whether an event type is the members' alone (never read or written by the guest): the shared money's, every type
  *  named `fin_*` (by its prefix, so a type added later is covered before anyone lists it: guest.test.ts enumerates
@@ -74,7 +80,8 @@ function listenFor(me: Who, r: EventRow): EventRow | null {
 /**
  * The rows `me`'s phone gets (every `snapshot` and delta, relay/src/store.ts): everything, the others' English Study rows
  * as their summaries (listenFor); the guest's without the body data (only the activity metrics: steps, Move, Exercise,
- * Stand; no InBody sheet, no からだ goal) and without the shared money (membersOnly). @public (relay/src/store.ts)
+ * Stand; no InBody sheet, no からだ goal); anyone's without what its type's audience keeps from them (audienceSees: the
+ * guest no money, a member no one else's bank line). @public (relay/src/store.ts)
  */
 export function rowsFor(me: Who, rows: SnapshotRows): SnapshotRows {
   const guest = me === 'G';
@@ -82,7 +89,7 @@ export function rowsFor(me: Who, rows: SnapshotRows): SnapshotRows {
   const events: EventRow[] = [];
   for (const r of rows.events) {
     const d = prefData(r);
-    const out = (d === null || d === false || profileSeen(r, d)) && !(guest && (bodyEvent(r, d) || membersOnly(r[3]))) ? listenFor(me, r) : null;
+    const out = (d === null || d === false || profileSeen(r, d)) && audienceSees(me, r[3], r[1]) && !(guest && bodyEvent(r, d)) ? listenFor(me, r) : null;
     if (out !== r) changed = true;
     if (out) events.push(out);
   }

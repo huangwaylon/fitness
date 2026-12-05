@@ -74,13 +74,14 @@ function keyGate(text: string, keys: Keys): { ok: boolean; seen?: string; who?: 
 
 /** A literal as JSON may spell it: each letter or `_` itself or its `\u00XX` escape (any case), for finGate. */
 const jsonLit = (s: string): string => [...s].map((c) => `(?:${c}|\\\\u00${c.charCodeAt(0).toString(16)})`).join('');
-/** The shared money in a body (contract/guest.ts membersOnly): an op of a `fin_*` type, the money's snapshot (`kinds`
- *  fin), its history (`finlog`), a pairing code asked for. */
-const FIN_GATE = new RegExp(`"${jsonLit('type')}"\\s*:\\s*"${jsonLit('fin_')}|"${jsonLit('kinds')}"\\s*:\\s*"${jsonLit('fin')}|"${jsonLit('action')}"\\s*:\\s*"(?:${jsonLit('paircode')}|${jsonLit('finlog')})"`, 'i');
+/** The money in a body (contract/finSlot.ts FIN_AUDIENCE: every `fin_*` type the members' or an owner's): an op of a
+ *  `fin_*` type, a snapshot of any `kinds` (each is the money's: SNAPSHOT_KINDS `fin`, `bank`), its history (`finlog`),
+ *  a pairing code asked for. */
+const FIN_GATE = new RegExp(`"${jsonLit('type')}"\\s*:\\s*"${jsonLit('fin_')}|"${jsonLit('kinds')}"\\s*:|"${jsonLit('action')}"\\s*:\\s*"(?:${jsonLit('paircode')}|${jsonLit('finlog')})"`, 'i');
 
 /**
- * Whether a body asks for the shared money (finGate's first layer: the guest's key is refused it here, before the
- * record parses the batch; the record's own rule, contract/guest.ts, is the second). A scan of the text, escapes too, so
+ * Whether a body asks for the money (finGate's first layer: the guest's key is refused it here, before the record
+ * parses the batch; the record's own rule, contract/guest.ts audienceSees / membersOnly, is the second). A scan of the text, escapes too, so
  * no spelling of `fin_` slips by; a member's body is never scanned. @public (test/finance.test.ts)
  */
 export const finGate = (text: string): boolean => FIN_GATE.test(text);

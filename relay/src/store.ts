@@ -43,8 +43,9 @@ import { errName } from './log.ts';
 import { isLogId, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { roleOfKey } from './auth.ts';
 import { guestMayWrite, guestSees, rowsFor } from '../../app/src/lib/contract/guest.ts';
-import { FIN_CFG_CHARS, finClean } from '../../app/src/lib/contract/finance.ts';
-import { isFinType } from '../../app/src/lib/contract/finSlot.ts';
+import { FIN_CFG_CHARS, finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
+import { BANK_FIXED, finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
+import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
 import { FIN_IMPORT_ID } from './finImport.ts';
 import { saveName } from '../../app/src/lib/contract/roomSave.ts';
@@ -91,10 +92,17 @@ const utf8 = new TextEncoder();
 const groupOf = (e: unknown): string | null => (isRec(e) && isId(e.group) ? e.group : null);
 /** An island day's row as sent (contract/island.ts isIslandDay, its shape) for a day before yesterday (Tokyo). */
 const islandDayPast = (d: Rec, now: number): boolean => isIslandDay(d) && d.date < prevDay(localDateAt(now));
-/** The rows `me` never gets (contract/guest.ts rowsFor leaves them out), for rowsPage to skip as it reads. */
+/** The island's snapshot (no `kinds`) as `me` gets it: rowsFor's rows (contract/guest.ts: its audience rule, everyone's),
+ *  never an owner row (contract/finSlot.ts SNAPSHOT_KINDS: only the desk's `bank` carries one, its owner's). */
+function islandRows(me: Who, rows: SnapshotRows): SnapshotRows {
+  const r = rowsFor(me, rows);
+  return r.events.some((e) => isOwnerType(e[3])) ? { ...r, events: r.events.filter((e) => !isOwnerType(e[3])) } : r;
+}
+/** The rows the island's snapshot never sends `me` (islandRows leaves them out), for rowsPage to skip as it reads:
+ *  everyone's owner rows; the guest's metrics and events rowsFor drops (a member's metrics all theirs). */
 const hiddenFrom = (me: Who): Hide => ({
-  m: (r) => rowsFor(me, { metrics: [r], events: [] }).metrics.length === 0,
-  e: (r) => rowsFor(me, { metrics: [], events: [r] }).events.length === 0
+  m: (r) => me === 'G' && rowsFor(me, { metrics: [r], events: [] }).metrics.length === 0,
+  e: (r) => isOwnerType(r[3]) || rowsFor(me, { metrics: [], events: [r] }).events.length === 0
 });
 /** Thrown to roll a group's transaction back (store.ts group). */
 class GroupRefused extends Error {}
@@ -268,7 +276,7 @@ export class StoreCore {
     if (!this.underRateLimit(me, body.action === 'snapshot' && body.page !== undefined && body.after !== undefined && body.kinds === undefined)) return fail('busy');
     // the guest (docs/backend.md#the-guest): no Health data in, no audit to read (the uploads hold the members' bodies)
     if (me === 'G' && (body.action === 'ingest' || body.action === 'uploads')) return fail('forbidden');
-    // the shared money is the members' (contract/guest.ts membersOnly): no pairing code for the guest, no money's snapshot
+    // the money is the members' (contract/finSlot.ts FIN_AUDIENCE): no pairing code for the guest, no money's snapshot
     if (me === 'G' && (body.action === 'paircode' || body.action === 'finlog' || (body.action === 'snapshot' && body.kinds !== undefined))) return fail('forbidden');
     if (isShareAction(body.action)) return this.shareAct(me, body.action, body);
     switch (body.action) {
@@ -315,8 +323,9 @@ export class StoreCore {
     // the stored field's `seq` the phone holds (0: none; absent: an app from before 2026-11-25, by `since` alone)
     if (body.fseq !== undefined && !(Number.isInteger(body.fseq) && (body.fseq as number) >= 0)) return fail('bad_request');
     const fseq = body.fseq as number | undefined;
-    // the shared money's rows alone (`kinds: 'fin'`: the /money app; members only, route): no metrics, wallets or ledgers
-    if (body.kinds !== undefined && body.kinds !== 'fin') return fail('bad_request');
+    // the money's rows alone (`kinds`: `fin` the members' types, `bank` the caller's own bank lines: contract/finSlot.ts
+    // SNAPSHOT_KINDS; members only, route): no metrics, wallets or ledgers. A kind picks the rows; rowsFor still decides each
+    if (body.kinds !== undefined && !(typeof body.kinds === 'string' && Object.hasOwn(SNAPSHOT_KINDS, body.kinds))) return fail('bad_request');
     // every row but, for the guest, the body data (contract/guest.ts rowsFor)
     // (and the かいがら: the relay's wallets, the phones' number since 2026-11-18, walletsFor; with a first fetch or
     // rows only, as a wallet moves only with a row kept, so a poll with nothing new still reads nothing; read before
@@ -335,20 +344,21 @@ export class StoreCore {
     // everything (an older build too: it starts over on any rev but its cache's)
     const cut = this.base.meta(TOMB_META);
     if (since && cut && since < cut) return { ...head(), rev: `${this.base.rev()}${TOMB_REV}`, rows: { metrics: [], events: [] } };
-    if (body.kinds === 'fin') {
-      const f = this.fin.rows(since, page?.after ?? null, page ? page.limit : null);
-      return { ...head(), rows: { metrics: [], events: f.events }, ...(f.next ? { next: f.next } : {}) };
+    if (body.kinds !== undefined) {
+      const kind = body.kinds as SnapshotKind;
+      // (`bank`: read by person, the caller's own: never another's row read, then dropped)
+      const f = this.fin.rows(since, page?.after ?? null, page ? page.limit : null, SNAPSHOT_KINDS[kind], kind === 'bank' ? (me as PersonId) : null);
+      return { ...head(), rows: rowsFor(me, { metrics: [], events: f.events }), ...(f.next ? { next: f.next } : {}) };
     }
     if (!page) {
       // (its wallets by the rows it is sent: the guest's poll never learns when a member wrote a row it doesn't get)
-      const rows = rowsFor(me, rowsSince(this.io.sql, since)), w = wallets(rows);
+      const rows = islandRows(me, rowsSince(this.io.sql, since)), w = wallets(rows);
       return { ...head(), rows, ...w, ...ledgers() };
     }
-    // (the guest's page skips the rows it never gets in the read, so its `next` is the last row it was sent: never a
-    // hidden row's place, storeRows.ts rowsPage `hide`; and its wallets go only with rows it sees)
-    const hide = me === 'G' ? hiddenFrom(me) : undefined;
-    const p = rowsPage(this.io.sql, since, page.after, page.limit, hide), w = wallets(p.rows);
-    return { ...head(), rows: rowsFor(me, p.rows), ...(p.next ? { next: p.next } : {}), ...w, ...(p.next ? {} : ledgers()) };
+    // (a page skips the rows it never sends in the read, so its `next` is the last row it was sent: never a hidden
+    // row's place, storeRows.ts rowsPage `hide`; and the guest's wallets go only with rows it sees)
+    const p = rowsPage(this.io.sql, since, page.after, page.limit, hiddenFrom(me)), w = wallets(p.rows);
+    return { ...head(), rows: islandRows(me, p.rows), ...(p.next ? { next: p.next } : {}), ...w, ...(p.next ? {} : ledgers()) };
   }
 
   private uploads(me: Who): Reply {
@@ -462,7 +472,8 @@ export class StoreCore {
     this.ledger.written.clear();
     const r = this.keep(me, body);
     // (the guest never hears of a row it doesn't get, the money's or a からだ goal: room.ts guestNotice)
-    if (r.ok && r.at) this.io.notify({ what: 'event', who: me, at: r.at, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calmType(body.type) ? { calm: true } : {}) }, guestSees(String(body.type), isRec(body.data) ? body.data : {}) ? undefined : false);
+    // (an owner row's write only its owner's devices: room.ts notify `to`)
+    if (r.ok && r.at) this.io.notify({ what: 'event', who: me, at: r.at, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calmType(body.type) ? { calm: true } : {}) }, guestSees(String(body.type), isRec(body.data) ? body.data : {}) ? undefined : false, isOwnerType(body.type) ? me : undefined);
     const { at: _at, ...reply } = r;
     const touched = walletsTouched(me, [body]);
     return { ...reply, ...(touched.size ? { wallets: this.shop.walletsFor(me, touched) } : {}), ...this.shop.ledgersMoved(touched, body.type === 'farm') };
@@ -480,7 +491,7 @@ export class StoreCore {
     const oneGroup = Array.isArray(list) && list.length <= GROUP_MAX && !!groupOf(list[0]) && list.every((e) => groupOf(e) === groupOf(list[0]));
     if (!Array.isArray(list) || !list.length || (list.length > EVENTS_MAX && !oneGroup)) return fail('bad_request');
     this.ledger.written.clear();
-    let last: string | null = null, calm = true, forG = false;
+    let last: string | null = null, calm = true, forG = false, ownerOnly = true;
     const results: (Reply & { id: string | null })[] = [];
     for (let i = 0; i < list.length; ) {
       const g = groupOf(list[i]);
@@ -490,13 +501,14 @@ export class StoreCore {
       const rs = g ? this.group(me, part) : [this.keepOne(me, part[0])];
       for (const [k, r] of rs.entries()) {
         const e = part[k];
-        if (r.ok && r.at) (last = r.at), (calm &&= isRec(e) && calmType(e.type)), (forG ||= isRec(e) && guestSees(String(e.type), isRec(e.data) ? e.data : {}));
+        if (r.ok && r.at) (last = r.at), (calm &&= isRec(e) && calmType(e.type)), (forG ||= isRec(e) && guestSees(String(e.type), isRec(e.data) ? e.data : {})), (ownerOnly &&= isRec(e) && isOwnerType(e.type));
         const { at, ...rest } = r;
         results.push({ id: isRec(e) && typeof e.id === 'string' ? e.id : null, ...rest, ...(at ? { at } : {}) });
       }
       i = j;
     }
-    if (last) this.io.notify({ what: 'event', who: me, at: last, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calm ? { calm: true } : {}) }, forG ? undefined : false);
+    // (owner rows alone, a member's bank lines: only that member's devices hear of it, room.ts notify `to`)
+    if (last) this.io.notify({ what: 'event', who: me, at: last, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calm ? { calm: true } : {}) }, forG ? undefined : false, ownerOnly ? me : undefined);
     // (the wallets the batch may have moved, kept or refused: a phone keeps each one's highest `seq`)
     const touched = walletsTouched(me, list);
     return { ok: true, results, ...(touched.size ? { wallets: this.shop.walletsFor(me, touched) } : {}), ...this.shop.ledgersMoved(touched, list.some((e) => isRec(e) && e.type === 'farm')) };
@@ -704,8 +716,9 @@ export class StoreCore {
       const was = (type === 'tally' || type === 'tally_back') && slot ? this.books.slotTally(slot) : null;
       // the money's log (finance.ts note): the slot's data before this op
       const finWas = isFinType(type) && slot ? this.base.slotRow(slot)?.data ?? null : null;
-      // an imported entry stays marked through a phone's edit (`imp`: the import's alone, never a phone's to set or drop)
-      if (type === 'fin_e' && finWas !== null && this.base.rowRec(finWas, 'fin')?.imp === 1) kept = JSON.stringify({ ...data, imp: 1 });
+      // the money's write rules, from the slot as it is (in this transaction: a group's earlier op seen)
+      const finWhy = isFinType(type) ? this.finRefusal(me, type, data, finWas) : null;
+      if (finWhy) return fail(finWhy === 'not yours' ? 'forbidden' : 'bad_request', finWhy);
       // (each ledger it moves seeded first, before this row is in: ledgerReady)
       const ledgers = type === 'tally' || type === 'tally_back' || type === 'farm' || isShopEvent(type) ? [me] : rewardTo;
       for (const who of ledgers) this.shop.ledgerReady(who);
@@ -717,6 +730,27 @@ export class StoreCore {
       if (type === 'todo') this.io.onTodo?.();
       return { ok: true, at };
     });
+  }
+
+  /**
+   * Why the record refuses a money op its contract takes (docs/finance.md "The record"), or null: an entry's `k` never
+   * changes; a bank line is its owner's alone (its id `<P>:…`, P the sender), its facts (BANK_FIXED) never change once
+   * kept, and its `x` names a live entry whose sign and payer agree (contract/finBank.ts linkAgrees). `was` the slot's
+   * data before. From keep, in its transaction.
+   */
+  private finRefusal(me: Who, type: string, data: Rec, was: string | null): string | null {
+    const held = was === null ? null : this.base.rowRec(was, 'fin');
+    if (type === 'fin_e') return held && held.k !== data.k ? 'kind fixed' : null;
+    if (type !== 'fin_b') return null;
+    if (ownerOfId(data.id) !== me) return 'not yours';
+    if (held && BANK_FIXED.some((k) => held[k] !== data[k])) return 'facts fixed';
+    if (data.x === undefined) return null;
+    const row = this.base.slotRow(`fin_e|${String(data.x)}`);
+    const rec = row ? this.base.rowRec(row.data, 'fin') : null;
+    const e = rec ? finEntryOf(rec, { imp: true }) : null;
+    const line = finBankOf(data);
+    if (!e || e.del !== undefined) return 'no such entry';
+    return line && linkAgrees(me as 'A' | 'B', line.yen, e) ? null : 'link disagrees';
   }
 
   /** The admin's `inbody {id, who, date, muscle_kg, smm_kg}`: a member's InBody sheet (contract/bodyEst.ts inbodyOf),

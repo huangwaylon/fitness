@@ -26,9 +26,8 @@ describe('ledgerOf', () => {
     expect(balanceOf(l.entries).net).toBe(1500 + 500);
   });
 
-  it('keeps the desk import’s left-out bank rows (fin_x) apart: never an entry, never in the balance', () => {
-    const l = ledgerOf([e('a'), { type: 'fin_x', d: { id: 'x1', d: '2026-11-03', amt: 700 } }, { type: 'fin_x', d: { id: 'x2', d: '2026-11-03', amt: 700 } }, { type: 'fin_x', d: { id: 'x2', d: '2026-11-03', amt: 700, del: T } }, { type: 'fin_x', d: { id: 'x3' } }]);
-    expect([...l.marks.values()]).toEqual([{ id: 'x1', d: '2026-11-03', amt: 700 }, { id: 'x2', d: '2026-11-03', amt: 700, del: T }]);
+  it('never folds a bank line (fin_b: the desk’s alone): not an entry, not in the balance, counted unread', () => {
+    const l = ledgerOf([e('a'), { type: 'fin_b', d: { id: 'A:x1', acct: 'sony', d: '2026-11-03', yen: -700, bal: 1000, memo: 'shop' } }]);
     expect([l.entries.length, balanceOf(l.entries).net, l.bad]).toEqual([1, 500, 1]);
   });
 

@@ -281,7 +281,7 @@ test('a row picked by its box shows ticked, as highlighted; picked again, both g
   await expect(table(page).locator('[data-r="0"]')).toHaveAttribute('aria-selected', 'false');
 });
 
-test('a bulk select with the keys: a typed letter previews nothing, Enter does; Mark as settlement and back', async ({ page, context }) => {
+test('a bulk select with the keys: a typed letter previews nothing, Enter does; no Type control (an entry\'s kind never changes)', async ({ page, context }) => {
   const rec = await openDesk(page, context, { edit: true });
   await cafes(page);
   // (a letter picks an option at once: no preview mid-typing)
@@ -296,25 +296,5 @@ test('a bulk select with the keys: a typed letter previews nothing, Enter does; 
   await expect(preview(page)).toHaveCount(0);
   expect(rec.sent).toEqual([]);
 
-  // the type: e2e-01 marked as a settlement (its share 0, the balance moved as previewed), then an expense again
-  await page.locator('[data-bulk-clear]').click();
-  await page.locator('[data-f="q"]').fill('');
-  await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
-  await row(page, 'e2e-01').locator('[data-desk-check]').click();
-  await page.locator('[data-bulk-type]').selectOption('s');
-  await expect(preview(page)).toContainText('Mark as settlement');
-  await expect(preview(page)).toHaveAttribute('data-count', '1');
-  const delta = Number(await preview(page).getAttribute('data-delta')), before = await balance(page);
-  await yes(page).click();
-  await expect(cell(page, 'e2e-01', 'desc')).toContainText('Settlement');
-  await expect(cell(page, 'e2e-01', 'ps')).toHaveText('—');
-  await expect.poll(() => balance(page)).toBe(before + delta);
-  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-01' && s.ok).map((s) => [s.data.k, s.data.ps])).toEqual([['s', 0]]);
-  await row(page, 'e2e-01').locator('[data-desk-check]').click();
-  await page.locator('[data-bulk-type]').selectOption('x');
-  await expect(preview(page)).toContainText('Mark as expense');
-  await yes(page).click();
-  // (an expense again: the payer's default split, the config's 50 : 50)
-  await expect(cell(page, 'e2e-01', 'ps')).toHaveText('50 : 50');
-  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-01' && s.ok).map((s) => [s.data.k, s.data.ps])).toEqual([['s', 0], ['x', 5000]]);
+  await expect(page.locator('[data-bulk-type]')).toHaveCount(0);
 });

@@ -2,9 +2,8 @@
   // 取り込み on the desk (DeskApp.svelte, its own chunk; docs/finance.md "The desk's import"): a CSV / TSV pasted or dropped,
   // read in the browser only, staged row by row (a window drawn at a time). A person goes through the new rows and
   // ticks Include (off by default; a rule may pre-set it), each at the import's split (80 : 20 unless kept otherwise
-  // on this device) or a preset (keys 1-3 include the row too); the commit sends the included as entries and remembers
-  // every other new row as left out (`fin_x`), as undoable batches of ≤ 256. Rows imported (their entry live) or left
-  // out before are set apart.
+  // on this device) or a preset (keys 1-3 include the row too); the commit sends the included as entries, as undoable
+  // batches of ≤ 256. Rows imported (their entry live) are set apart.
   import { tick, untrack } from 'svelte';
   import { FIN_CAT, FIN_RULE_P, FIN_RULES_MAX, finSplit, isBp, type FinEntry, type FinRule } from '#lib/contract/finance.ts';
   import { cleanLine } from '#lib/contract/text.ts';
@@ -149,7 +148,7 @@
   // ---- staging ----
   let edits = $state.raw(new Map<number, Edit>());
   const src = $derived(source ? srcRows(format, table, { names, map, header }) : { rows: [], other: 0 });
-  const rows: Staged[] = $derived(stage(src.rows, { format, payer, share: split, rules, useRules, marks: ledger.marks }, edits, ledger.all));
+  const rows: Staged[] = $derived(stage(src.rows, { format, payer, share: split, rules, useRules }, edits, ledger.all));
   const byI = $derived(new Map(rows.map((r) => [r.i, r])));
   const recon = $derived(reconcile(rows, ledger.entries, me));
   const isPreset = (bp: number): boolean => (SPLIT_PRESETS as readonly number[]).includes(bp);
@@ -325,7 +324,7 @@
   let asking = $state(false);
   let sending = $state(false);
   const reopened = $derived(includedRows.filter((r) => r.group === 'before').length);
-  const plan = $derived(asking ? importBatches(rows, () => newId('dki'), Date.now()) : []);
+  const plan = $derived(asking ? importBatches(rows, () => newId('dki')) : []);
   /** Where the sums miss the statement ('' they match): the yen off, the rows of no amount. */
   const mismatch = $derived.by(() => {
     if (recon.balanced) return '';
@@ -548,7 +547,7 @@
         </p>
         <p><span class="soft">Balance</span> {balanceLine(recon.netNow, names)} → <strong data-imp-net-after={recon.netAfter}>{balanceLine(recon.netAfter, names)}</strong></p>
       </div>
-      <button type="button" class="primary big" disabled={(!recon.inc.n && !recon.out.n) || sending} onclick={() => (asking = true)} data-imp-commit>{sending ? 'Sending…' : `Import ${recon.inc.n}`}</button>
+      <button type="button" class="primary big" disabled={!recon.inc.n || sending} onclick={() => (asking = true)} data-imp-commit>{sending ? 'Sending…' : `Import ${recon.inc.n}`}</button>
     </footer>
   {/if}
   <datalist id="imp-cats">{#each cats as c (c)}<option value={c}></option>{/each}</datalist>
@@ -556,8 +555,8 @@
 
 <Sheet name="money.desk.import" bind:open={asking} title="Confirm the import" onclose={() => (asking = false)}
   confirm={{ verb: `Import ${recon.inc.n}`, disabled: !plan.length, yes: 'imp-yes', no: 'imp-no', onyes: () => void commit() }}>
-  <div class="pv" data-imp-preview data-count={recon.inc.n} data-batches={plan.length} data-marks={recon.out.n}>
-    <p class="bigp"><strong>Import {recon.inc.n}</strong>{recon.out.n ? ` · ${recon.out.n} ${recon.out.n === 1 ? 'other' : 'others'} remembered as not shared (Excluded before)` : ''}</p>
+  <div class="pv" data-imp-preview data-count={recon.inc.n} data-batches={plan.length}>
+    <p class="bigp"><strong>Import {recon.inc.n}</strong></p>
     <p>{yen(recon.inc.yen)} · yours {yen(recon.mine)} / {names[partner]}’s {yen(recon.theirs)}</p>
     {#if reopened}<p class="soft">{reopened} excluded before {reopened === 1 ? 'is' : 'are'} included now.</p>{/if}
     <div class="balrow"><span class="soft">Balance</span> <span>{balanceLine(recon.netNow, names)}</span> <span aria-hidden="true">→</span> <strong>{balanceLine(recon.netAfter, names)}</strong></div>

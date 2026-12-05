@@ -10,6 +10,7 @@ import { roleOfKey } from '../src/auth.ts';
 import { PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS } from '../src/finance.ts';
 import { FIN_IMPORT_MAX, finImportPlan, sha256Hex } from '../src/finImport.ts';
 import { finNet } from '../../app/src/lib/contract/finance.ts';
+import { FIN_AUDIENCE, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { EVENT_TYPES } from '../../app/src/lib/contract/api.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
@@ -25,12 +26,13 @@ const FIN = EVENT_TYPES.filter((t) => t.startsWith('fin_'));
 const entry = (id: string, o: object = {}) => ({ id, k: 'x', d: '2026-11-28', amt: 1000, payer: 'A', ps: 5000, desc: 'lunch', cat: 'Dining', ...o });
 const tpl = { id: 'rent', desc: 'rent', cat: 'Rent', payer: 'B', amt: 90000, ps: 5000, months: [], day: 27, from: '2026-01', to: null };
 const cfg = { id: 'cfg', cats: ['Dining', 'Rent'], split: { A: 8000, B: 5000 }, notes: [] };
-const mark = { id: '886313e1-3b8a-5372-9b90-0c9aee199e5d', d: '2026-11-28', amt: 700 };
-const sample: Record<string, object> = { fin_e: entry('s1'), fin_t: tpl, fin_c: cfg, fin_x: mark };
+/** A bank line of A's (contract/finBank.ts: owner only). */
+const line = (o: object = {}) => ({ id: 'A:886313e1-3b8a-5372-9b90-0c9aee199e5d', acct: 'sony', d: '2026-11-28', yen: -1000, bal: 99_000, memo: 'OK STORE', ...o });
+const sample: Record<string, object> = { fin_e: entry('s1'), fin_t: tpl, fin_c: cfg, fin_b: line() };
 
 let now: number;
 let store: StoreCore;
-let notices: [Notice, boolean | undefined][];
+let notices: [Notice, boolean | undefined, string | undefined][];
 let db: ReturnType<typeof memSql>;
 let logged: [string, Record<string, unknown>][];
 beforeEach(() => {
@@ -38,7 +40,7 @@ beforeEach(() => {
   notices = [];
   logged = [];
   db = memSql();
-  store = new StoreCore({ sql: db.sql, tx: db.tx, keys: KEYS, now: () => now, notify: (n, g) => notices.push([n, g]), log: (e, d) => logged.push([e, d]) });
+  store = new StoreCore({ sql: db.sql, tx: db.tx, keys: KEYS, now: () => now, notify: (n, g, to) => notices.push([n, g, to]), log: (e, d) => logged.push([e, d]) });
 });
 const call = (key: string | undefined, action: string, extra: object = {}) => store.handle({ ...(key ? { key } : {}), action, ...extra }, 100) as Record<string, any>;
 const a = (action: string, extra: object = {}) => call(KEY_A, action, extra);
@@ -95,15 +97,16 @@ describe('the gate (the Worker, before the record parses a byte)', () => {
 describe('the record: members only (the second layer, behind the gate)', () => {
   it('every fin_* type × every path (enumerated from EVENT_TYPES): the guest refused or shown nothing, a member served', () => {
     const forbidden = { ok: false, error: 'forbidden' };
-    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] }, fin_x: { ...mark, del: T0 } };
+    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] }, fin_b: line({ memo: 'オーケー' }) };
     a('event', ev('f0', 'find', { kind: 'fish', id: 'koi' }));
     now += 1000;
     const since = new Date(now - 1).toISOString();
     for (const t of FIN) {
-      // a member's write of each, and its edit: kept, logged, the room told `guest: false`
+      // a member's write of each, and its edit (an owner type's: its owner's): kept, logged, the room told `guest: false`
+      const owner = FIN_AUDIENCE[t as FinType] === 'owner', edit2 = owner ? a : b;
       expect(a('event', ev(`m-${t}`, t, sample[t])), t).toEqual({ ok: true });
-      expect(b('events', { events: [ev(`m2-${t}`, t, edit[t])] }).results, t).toMatchObject([{ ok: true }]);
-      expect(notices.slice(-2).map(([, guest]) => guest), t).toEqual([false, false]);
+      expect(edit2('events', { events: [ev(`m2-${t}`, t, edit[t])] }).results, t).toMatchObject([{ ok: true }]);
+      expect(notices.slice(-2).map(([, guest, to]) => [guest, to]), t).toEqual(owner ? [[false, 'A'], [false, 'A']] : [[false, undefined], [false, undefined]]);
       // the guest: a write alone, in a batch, in a group beside its own find (all or none), refused before the id is read
       expect(g('event', ev(`g-${t}`, t, sample[t])), t).toEqual(forbidden);
       expect(g('event', ev(`m-${t}`, t, sample[t])), t).toEqual(forbidden);
@@ -122,20 +125,13 @@ describe('the record: members only (the second layer, behind the gate)', () => {
     for (const page of [1, 2, 7]) expect(ids(g('snapshot', { page })), String(page)).toEqual(['f0']);
     expect(ids(g('snapshot', { since }))).toEqual([]);
     expect(ids(g('snapshot', { since, page: 1 }))).toEqual([]);
-    // a member's: every money row; nothing of the guest's in the record or its log
-    expect(a('snapshot', { kinds: 'fin' }).rows.events.map((x: unknown[]) => x[3]).sort()).toEqual([...FIN].sort());
-    expect(finLog().map((r) => r.who).sort()).toEqual([...FIN.map(() => 'A'), ...FIN.map(() => 'B')].sort());
+    // a member's: every members' row by `fin`, its own bank lines by `bank`; nothing of the guest's in the record or its log
+    const MEMBERS = FIN.filter((t) => FIN_AUDIENCE[t as FinType] === 'members');
+    expect(a('snapshot', { kinds: 'fin' }).rows.events.map((x: unknown[]) => x[3]).sort()).toEqual([...MEMBERS].sort());
+    expect(a('snapshot', { kinds: 'bank' }).rows.events.map((x: unknown[]) => x[3])).toEqual(['fin_b']);
+    expect(b('snapshot', { kinds: 'bank' }).rows.events).toEqual([]);
+    expect(finLog().map((r) => r.who).sort()).toEqual([...FIN.map(() => 'A'), ...MEMBERS.map(() => 'B'), 'A'].sort());
     expect(JSON.stringify(a('snapshot').rows.events)).not.toMatch(/"G"/);
-  });
-
-  it('a left-out bank row\'s mark (fin_x, the desk\'s import): a member\'s kept and logged, its delete too; a malformed one refused; never in the balance', () => {
-    expect(a('events', { events: [{ ...ev('x1', 'fin_e', entry('e1')), group: 'dki1' }, { ...ev('x2', 'fin_x', mark), group: 'dki1' }] }).results).toMatchObject([{ ok: true }, { ok: true }]);
-    for (const bad of [{ ...mark, amt: 0 }, { ...mark, desc: 'shop' }, { ...mark, id: 'a b' }, { id: mark.id, d: mark.d }]) expect(a('event', ev(`xb-${JSON.stringify(bad).length}-${Object.keys(bad).length}`, 'fin_x', bad)).ok).toBe(false);
-    now += 1000;
-    expect(b('event', ev('x3', 'fin_x', { ...mark, del: T0 }))).toEqual({ ok: true });
-    expect(finLog().filter((r) => r.type === 'fin_x').map((r) => [r.who, r.id, r.before === null])).toEqual([['A', mark.id, true], ['B', mark.id, false]]);
-    expect(store.fin.check()).toMatchObject({ n: 1, drift: false, bad: 0 });
-    expect(g('event', ev('gx', 'fin_x', mark))).toMatchObject({ ok: false, error: 'forbidden' });
   });
 
   it('the guest never hears of a write of the money alone; a batch with anything else, as before', () => {
@@ -146,12 +142,32 @@ describe('the record: members only (the second layer, behind the gate)', () => {
     expect(notices.map(([, guest]) => guest)).toEqual([false, false, undefined, undefined]);
   });
 
-  it('a phone never sets `imp` (the import’s alone), and its edit of an imported entry carries it on', () => {
+  it('a phone never sets `imp`; an edit of a carried-over entry marked `imp` drops it (the rebuild rewrites them so)', () => {
     expect(a('event', ev('a1', 'fin_e', { ...entry('e1'), imp: 1 }))).toEqual({ ok: false, error: 'bad_request' });
-    expect(store.fin.importRows({ rows: [{ type: 'fin_e', data: entry('old1') }] })).toMatchObject({ ok: true, added: 1 });
+    // (a row the older import marked, as the record still holds some)
+    db.sql.exec("INSERT INTO events (id, at, person, type, data, slot) VALUES ('old', '2026-11-01T00:00:00.000Z', 'A', 'fin_e', ?, 'fin_e|old1')", JSON.stringify({ ...entry('old1'), imp: 1 }));
+    expect(a('snapshot', { kinds: 'fin' }).rows.events.map((r: unknown[]) => JSON.parse(r[4] as string).imp)).toEqual([1]);
     expect(b('event', ev('b1', 'fin_e', entry('old1', { amt: 2000 })))).toMatchObject({ ok: true });
     const row = a('snapshot').rows.events.find((r: unknown[]) => r[2] === 'b1');
-    expect(JSON.parse(row[4])).toEqual({ ...entry('old1', { amt: 2000 }), imp: 1 });
+    expect(JSON.parse(row[4])).toEqual(entry('old1', { amt: 2000 }));
+  });
+
+  it('a refund: an expense\'s negative amount kept, in the balance symmetric (it cancels its expense to the yen)', () => {
+    expect(a('event', ev('r0', 'fin_e', entry('x0', { amt: 4567, ps: 7000 })))).toEqual({ ok: true });
+    expect(a('event', ev('r1', 'fin_e', entry('x1', { amt: -4567, ps: 7000 })))).toEqual({ ok: true });
+    expect(store.fin.check()).toMatchObject({ n: 2, net: 0, drift: false });
+    expect(a('event', ev('r2', 'fin_e', entry('x2', { k: 's', ps: 0, amt: -5 })))).toEqual({ ok: false, error: 'bad_request' });
+  });
+
+  it('an entry\'s kind never changes (an expense stays one, a settlement too)', () => {
+    expect(a('event', ev('k1', 'fin_e', entry('e1')))).toEqual({ ok: true });
+    expect(a('event', ev('k2', 'fin_e', entry('e1', { k: 's', ps: 0 })))).toEqual({ ok: false, error: 'bad_request', detail: 'kind fixed' });
+    expect(a('event', ev('k3', 'fin_e', entry('e1', { del: T0 })))).toEqual({ ok: true });
+  });
+
+  it('an old phone\'s fin_x (the retired left-out mark) is answered bad_request: its queue drops it, the rest of the batch goes on', () => {
+    const r = a('events', { events: [ev('x1', 'fin_x', { id: 'k', d: '2026-11-28', amt: 700 }), ev('x2', 'fin_e', entry('e1'))] });
+    expect(r.results.map((x: Record<string, unknown>) => [x.ok, x.error])).toEqual([[false, 'bad_request'], [true, undefined]]);
   });
 
   it('cleans the texts as the phone keeps them (one line each) and refuses what the contract doesn’t take', () => {
@@ -188,6 +204,72 @@ describe('the import rules on the config (the desk\'s 取り込み: members only
     expect(finGate(JSON.stringify({ action: 'event', type: 'fin_c', data: { ...cfg, rules: [rule(0)] } }))).toBe(true);
     expect(g('event', ev('g1', 'fin_c', { ...cfg, rules: [rule(0)] }))).toMatchObject({ ok: false, error: 'forbidden' });
     expect(finLog()).toEqual([]);
+  });
+});
+
+describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record")', () => {
+  const L2 = 'A:0b9f7a52-3c1e-5d8a-9f00-1a2b3c4d5e6f';
+  it('the write rules: its owner alone, facts fixed (memo, bal, gone may change), x a live entry of agreeing sign and payer', () => {
+    // its owner's id prefix is the sender's
+    expect(b('event', ev('b1', 'fin_b', line()))).toEqual({ ok: false, error: 'forbidden', detail: 'not yours' });
+    expect(b('event', ev('b2', 'fin_b', line({ id: 'B:886313e1-3b8a-5372-9b90-0c9aee199e5d' })))).toEqual({ ok: true });
+    expect(a('event', ev('a1', 'fin_b', line()))).toEqual({ ok: true });
+    // facts: acct, d, yen never change; memo, bal, gone may
+    for (const [i, o] of [{ d: '2026-11-27' }, { yen: -999 }].entries()) expect(a('event', ev(`a2-${i}`, 'fin_b', line(o))), JSON.stringify(o)).toEqual({ ok: false, error: 'bad_request', detail: 'facts fixed' });
+    expect(a('event', ev('a3', 'fin_b', line({ memo: 'オーケー 戸越店', bal: 98_000, gone: T0 })))).toEqual({ ok: true });
+    // a link: a live entry, its sign and payer agreeing
+    expect(a('event', ev('a4', 'fin_b', line({ x: 'nope' })))).toEqual({ ok: false, error: 'bad_request', detail: 'no such entry' });
+    a('event', ev('e1', 'fin_e', entry('e1', { amt: 1000 })));
+    a('event', ev('e2', 'fin_e', entry('e2', { payer: 'B' })));
+    a('event', ev('e3', 'fin_e', entry('e3', { del: T0 })));
+    expect(a('event', ev('a5', 'fin_b', line({ x: 'e2' })))).toEqual({ ok: false, error: 'bad_request', detail: 'link disagrees' });
+    expect(a('event', ev('a6', 'fin_b', line({ x: 'e3' })))).toEqual({ ok: false, error: 'bad_request', detail: 'no such entry' });
+    expect(a('event', ev('a7', 'fin_b', line({ x: 'e1' })))).toEqual({ ok: true });
+    // money in: a refund (an expense < 0) of the owner's, a settlement the other paid
+    a('event', ev('e4', 'fin_e', entry('e4', { amt: -300 })));
+    a('event', ev('e5', 'fin_e', entry('e5', { k: 's', ps: 0, payer: 'B', amt: 5000, cat: '' })));
+    expect(a('event', ev('a8', 'fin_b', line({ id: L2, yen: 300, x: 'e4' })))).toEqual({ ok: true });
+    expect(a('event', ev('a9', 'fin_b', line({ id: L2, yen: 300, x: 'e5' })))).toEqual({ ok: true });
+    // a group: the entry first, then the line naming it, all or none
+    const grp = (id: string, o: object) => [{ ...ev(`${id}-e`, 'fin_e', entry(id, { amt: 700 })), group: id }, { ...ev(`${id}-b`, 'fin_b', line({ id: `A:${id}`, yen: -700, x: id, ...o })), group: id }];
+    expect(a('events', { events: grp('run-1-0', {}) }).results.map((r: Record<string, unknown>) => r.ok)).toEqual([true, true]);
+    expect(a('events', { events: grp('run-1-1', { x: 'e2' }) }).results.map((r: Record<string, unknown>) => r.detail)).toEqual(['group', 'link disagrees']);
+    expect(a('snapshot', { kinds: 'fin' }).rows.events.map((r: unknown[]) => r[2])).not.toContain('run-1-1-e');
+    expect(store.fin.check()).toMatchObject({ drift: false, bad: 0 });
+  });
+
+  it('never the other member\'s nor the guest\'s: snapshot (whole, paged, polled, either kind), history, notices; never in an island snapshot', () => {
+    a('event', ev('f0', 'find', { kind: 'fish', id: 'koi' }));
+    now += 1000;
+    const since = new Date(now - 1).toISOString();
+    expect(a('events', { events: [{ ...ev('g1', 'fin_b', line()), group: 'g1' }] }).results).toMatchObject([{ ok: true }]);
+    expect(notices.at(-1)?.slice(1)).toEqual([false, 'A']);
+    a('event', ev('e1', 'fin_e', entry('e1')));
+    expect(notices.at(-1)?.slice(1)).toEqual([false, undefined]);
+    const types = (r: Record<string, any>) => r.rows.events.map((x: unknown[]) => x[3]);
+    for (const who of [a, b, g]) {
+      // the island's snapshot: whole, paged at every size, polled: never a bank line, the owner's neither
+      for (const extra of [{}, { page: 1 }, { page: 3 }, { since }, { since, page: 1 }]) expect(types(who('snapshot', extra)), JSON.stringify(extra)).not.toContain('fin_b');
+    }
+    for (const extra of [{}, { page: 1 }, { since }, { since, page: 1 }]) {
+      expect(types(a('snapshot', { kinds: 'bank', ...extra })), JSON.stringify(extra)).toEqual(['fin_b']);
+      expect(types(b('snapshot', { kinds: 'bank', ...extra })), JSON.stringify(extra)).toEqual([]);
+      expect(types(b('snapshot', { kinds: 'fin', ...extra })), JSON.stringify(extra)).not.toContain('fin_b');
+      expect(g('snapshot', { kinds: 'bank', ...extra })).toEqual({ ok: false, error: 'forbidden' });
+    }
+    // history: the feed, by type, by id, by group: the owner's own lines only
+    const hist = (who: typeof a, q: object) => who('finlog', q).rows.map((r: unknown[]) => r[3]);
+    for (const q of [{}, { type: 'fin_b' }, { id: line().id }, { g: 'g1' }, { desc: true }, { who: 'A' }]) {
+      expect(hist(b, q), JSON.stringify(q)).not.toContain('fin_b');
+      expect(g('finlog', q)).toEqual({ ok: false, error: 'forbidden' });
+    }
+    expect(hist(a, { type: 'fin_b' })).toEqual(['fin_b']);
+    expect(hist(a, { id: line().id })).toEqual(['fin_b']);
+  });
+
+  it('the gate refuses the guest a `bank` snapshot before the record', () => {
+    expect(finGate(JSON.stringify({ action: 'snapshot', kinds: 'bank' }))).toBe(true);
+    expect(finGate('{"action":"snapshot","\\u006binds" : "bank"}')).toBe(true);
   });
 });
 
@@ -351,17 +433,17 @@ describe('the admin’s import (fin_import)', () => {
     { type: 'fin_e', data: entry('i2', { payer: 'B', ps: 8000 }) },
     { type: 'fin_t', data: tpl },
     { type: 'fin_c', data: cfg },
-    { type: 'fin_e', data: entry('bad', { amt: -1 }) },
+    { type: 'fin_e', data: entry('bad', { amt: 0 }) },
     { type: 'food', data: {} }
   ];
-  it('marks entries imp: 1, writes fin_log (who imp), counts; a re-run is all duplicates; dry writes nothing', () => {
+  it('keeps entries as sent (never marked imp), writes fin_log (who imp), counts; a re-run is all duplicates; dry writes nothing', () => {
     expect(store.fin.importRows({ rows, dry: true })).toEqual({ ok: true, dry: true, added: 4, dup: 0, bad: 2 });
     expect(a('snapshot').rows.events).toEqual([]);
     expect(store.fin.importRows({ rows })).toEqual({ ok: true, dry: false, added: 4, dup: 0, bad: 2 });
     expect(store.fin.importRows({ rows })).toEqual({ ok: true, dry: false, added: 0, dup: 4, bad: 2 });
     const evs = a('snapshot').rows.events;
     expect(evs.map((r: unknown[]) => [r[1], r[2], r[3]])).toEqual([['A', 'fin-imp-fin_e|i1', 'fin_e'], ['B', 'fin-imp-fin_e|i2', 'fin_e'], ['B', 'fin-imp-fin_t|rent', 'fin_t'], ['A', 'fin-imp-fin_c|cfg', 'fin_c']]);
-    expect(JSON.parse(evs[0][4])).toEqual({ ...entry('i1'), imp: 1 });
+    expect(JSON.parse(evs[0][4])).toEqual(entry('i1'));
     expect(finLog().map((r) => r.who)).toEqual(['imp', 'imp', 'imp', 'imp']);
     expect(notices.at(-1)?.[1]).toBe(false);
     // a slot a phone has written since is never written over
@@ -373,11 +455,9 @@ describe('the admin’s import (fin_import)', () => {
     ]);
   });
 
-  it('a left-out mark (fin_x, no payer) is kept under A, as the config is; a re-run a duplicate', () => {
-    expect(store.fin.importRows({ rows: [{ type: 'fin_x', data: mark }] })).toEqual({ ok: true, dry: false, added: 1, dup: 0, bad: 0 });
-    expect(store.fin.importRows({ rows: [{ type: 'fin_x', data: mark }] })).toMatchObject({ added: 0, dup: 1 });
-    expect(a('snapshot').rows.events.map((r: unknown[]) => [r[1], r[2], r[3]])).toEqual([['A', `fin-imp-fin_x|${mark.id}`, 'fin_x']]);
-    expect(store.fin.check()).toMatchObject({ drift: false, n: 0 });
+  it('never a bank line (an owner\'s, sent by its owner alone) nor an entry marked imp', () => {
+    expect(store.fin.importRows({ rows: [{ type: 'fin_b', data: line() }, { type: 'fin_e', data: { ...entry('m1'), imp: 1 } }] })).toEqual({ ok: true, dry: false, added: 0, dup: 0, bad: 2 });
+    expect(a('snapshot', { kinds: 'bank' }).rows.events).toEqual([]);
   });
 
   it('refuses a chunk past FIN_IMPORT_MAX rows', () => {
@@ -701,7 +781,7 @@ describe('the import: the edges', () => {
       { type: 'fin_e', data: entry('e1', { amt: 9000 }) }, { type: 'fin_c', data: cfg }, { type: 'fin_t', data: tpl }
     ];
     const p = finImportPlan(rows);
-    expect({ ...p, entries: p.entries.length }).toEqual({ send: [rows[0], rows[1], rows[2], rows[5]], refused: [], repeats: 2, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_x: 0 }, entries: 2 });
+    expect({ ...p, entries: p.entries.length }).toEqual({ send: [rows[0], rows[1], rows[2], rows[5]], refused: [], repeats: 2, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 0 }, entries: 2 });
     expect(finNet(p.entries)).toBe(700);
     // sent in chunks of 2 (each its own request: the relay's `seen` per request), dry then for real: the same counts
     for (const dry of [true, false]) {

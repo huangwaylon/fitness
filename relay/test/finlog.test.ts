@@ -65,9 +65,9 @@ describe('completeness: every write path, exactly one row (none for a no-op, a d
       act: () => a('events', { events: ['e1', 'e2'].map((id, i) => ev(`dk4-${i}`, 'fin_e', entry(id), 'dk4')) }),
       rows: ['e1', 'e2'].map((id) => ({ who: 'A', type: 'fin_e', id, before: entry(id, { del: T0 }), after: entry(id) })), g: 'dk4-0'
     },
-    { name: 'import', act: () => imp([{ type: 'fin_e', data: entry('i1') }, { type: 'fin_t', data: tpl() }], { run: 'imp-20261129' }), rows: [{ who: 'imp', type: 'fin_e', id: 'i1', before: null, after: entry('i1', { imp: 1 }) }, { who: 'imp', type: 'fin_t', id: 'rent', before: null, after: tpl() }], g: 'imp-20261129' },
+    { name: 'import', act: () => imp([{ type: 'fin_e', data: entry('i1') }, { type: 'fin_t', data: tpl() }], { run: 'imp-20261129' }), rows: [{ who: 'imp', type: 'fin_e', id: 'i1', before: null, after: entry('i1') }, { who: 'imp', type: 'fin_t', id: 'rent', before: null, after: tpl() }], g: 'imp-20261129' },
     // the 11-28 carry-over's shape (the retired sync's run, the live record's fin_log holds it): a plain import's rows
-    { name: 'import under a sync- run', act: () => imp([{ type: 'fin_e', data: entry('s1') }], { run: 'sync-20261128' }), rows: [{ who: 'imp', type: 'fin_e', id: 's1', before: null, after: entry('s1', { imp: 1 }) }], g: 'sync-20261128' },
+    { name: 'import under a sync- run', act: () => imp([{ type: 'fin_e', data: entry('s1') }], { run: 'sync-20261128' }), rows: [{ who: 'imp', type: 'fin_e', id: 's1', before: null, after: entry('s1') }], g: 'sync-20261128' },
     // none: the same data again (a new id; its keys in another order too), a retry, an import's duplicate, a refusal,
     // a retired sync, the guest
     { name: 'no-op', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => b('event', ev('p2', 'fin_e', entry('e1'))), rows: [] },

@@ -1,10 +1,9 @@
 // The desk's 取り込み, its staging (ImportPanel.svelte; docs/finance.md "The desk's import"): each file row put in a
-// group (new, excluded before, imported, money in, needs review) with its Include (off by default: a rule may pre-set
-// it), the reconciliation to the yen, the balance before → after, and the commit as batches of at most BATCH_MAX (ids
-// `dki…`: History's Import n): the included rows as entries, every other new row as a left-out mark (`fin_x`), so the
-// next statement overlapping this one asks only about its new rows. A row counts as imported only while its entry is
-// live: one deleted since (⌘Z, or a delete in Entries) is new again. Pure.
-import { FIN_DESC, FIN_CAT, finEntryOf, finNet, finSplit, isFinYen, type FinEntry, type FinMark, type FinRule } from '#lib/contract/finance.ts';
+// group (new, imported, money in, needs review) with its Include (off by default: a rule may pre-set it), the
+// reconciliation to the yen, the balance before → after, and the commit as batches of at most BATCH_MAX (ids `dki…`:
+// History's Import n): the included rows as entries. A row counts as imported only while its entry is live: one
+// deleted since (⌘Z, or a delete in Entries) is new again. Pure.
+import { FIN_DESC, FIN_CAT, finEntryOf, finNet, finSplit, isFinYen, type FinEntry, type FinRule } from '#lib/contract/finance.ts';
 import { cleanLine } from '#lib/contract/text.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
 import { dayNum } from '#lib/contract/tokyo.ts';
@@ -14,7 +13,7 @@ import { isBankId } from './filters.ts';
 import type { ImportFormat, SrcRow } from './importFormats.ts';
 import { loose, matchRule, ruleOutcome } from './importRules.ts';
 
-/** A row's group: `new` to review; `before` left out by an earlier import (fin_x); `dup` already imported (its entry
+/** A row's group: `new` to review; `before` (unused till the bank lines' rewrite); `dup` already imported (its entry
  *  live) or twice in the file; `credit` money in, never imported; `bad` needs fixing first. */
 type Group = 'new' | 'before' | 'dup' | 'credit' | 'bad';
 
@@ -47,8 +46,6 @@ export interface Staged {
   like: string | null;
   /** This row's own entry, deleted since (a `new` or `before` row): including it writes over it. */
   prev: FinEntry | null;
-  /** The row's left-out mark in the record (`before`: live), so including it clears it. */
-  mark: FinMark | null;
 }
 
 export interface StageOptions {
@@ -60,8 +57,6 @@ export interface StageOptions {
   rules: readonly FinRule[];
   /** Rules decide kind, payer, share and category (a bank statement; a generic table without a category column). */
   useRules: boolean;
-  /** The left-out bank rows (the ledger's marks, by id). */
-  marks: ReadonlyMap<string, FinMark>;
 }
 
 /** A fingerprint: the same day, yen and memo (folded: a re-typed memo's spaces or width don't hide it). */
@@ -116,9 +111,7 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
   const folded = o.useRules ? o.rules.map((r) => loose(r.p)) : [];
   const seen = new Set<string>();
   return src.map((r, i): Staged => {
-    // (a row left out before whose date the file can't say: the date it was marked with, as an edit would)
-    const mark = o.marks.get(r.id) ?? null, live = !!mark && mark.del === undefined;
-    const ed: Edit = { ...(live && r.d === null ? { d: mark.d } : {}), ...edits.get(i) };
+    const ed: Edit = { ...edits.get(i) };
     let k: 'x' | 's' = r.k ?? 'x', payer: PersonId = r.payer ?? o.payer, ps: number, cat: string, rule: number | null = null, why = '';
     /** What a rule pre-sets Include to. */
     let preset = false;
@@ -141,7 +134,7 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
       id: r.id, k, d: ed.d ?? r.d ?? '', amt: ed.amt !== undefined ? ed.amt : r.amt, payer,
       ps: k === 's' ? 0 : ps, desc: cleanLine(ed.desc ?? r.desc, FIN_DESC), cat: k === 's' ? '' : cleanLine(cat, FIN_CAT)
     };
-    const base = { i, n: r.n, e, rule, credit: r.credit, srcAmt: r.amt, like: null, mark: null, prev: null, inc: false };
+    const base = { i, n: r.n, e, rule, credit: r.credit, srcAmt: r.amt, like: null, prev: null, inc: false };
     if (r.credit) return { ...base, group: 'credit', why: 'Money in (not imported)' };
     // (imported only while its entry is live: one deleted since, by ⌘Z or in Entries, is to review again)
     const held = all.get(r.id) ?? null;
@@ -157,11 +150,10 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
     if (!bad.length && !finEntryOf(e as unknown as Record<string, unknown>)) bad.push('A value the record won’t take');
     if (bad.length) return { ...base, group: 'bad', why: bad.join(' / ') };
     const prev = held;
-    if (live) return { ...base, group: 'before', mark, prev, inc: ed.inc ?? false, why: 'Excluded before' };
     const like = likeOf(prints, e.d, e.amt!, e.desc);
     if (prev) why = 'Imported before, deleted since';
     // (a look-alike or a row deleted since is never pre-set: a person says)
-    return { ...base, group: 'new', mark, prev, like, inc: ed.inc ?? (like || prev ? false : preset), why };
+    return { ...base, group: 'new', prev, like, inc: ed.inc ?? (like || prev ? false : preset), why };
   });
 }
 
@@ -232,26 +224,17 @@ export function reconcile(rows: readonly Staged[], record: readonly FinEntry[], 
   };
 }
 
-/** What a commit writes: the included rows' entries (over their own deleted since; their earlier marks cleared), and
- *  every other new row marked left out. */
-export function importOps(rows: readonly Staged[], now: number): Batch['ops'] {
+/** What a commit writes: the included rows' entries (over their own deleted since). */
+export function importOps(rows: readonly Staged[]): Batch['ops'] {
   const ops: Batch['ops'] = [];
-  for (const s of rows) {
-    if (included(s)) {
-      ops.push({ type: 'fin_e', before: s.prev ? { ...s.prev } : null, after: entryOfStaged(s) as unknown as Record<string, unknown> });
-      if (s.mark && s.mark.del === undefined) ops.push({ type: 'fin_x', before: { ...s.mark }, after: { ...s.mark, del: now } });
-    } else if (s.group === 'new') {
-      const mark: FinMark = { id: s.e.id, d: s.e.d, amt: s.e.amt! };
-      ops.push({ type: 'fin_x', before: s.mark ? { ...s.mark } : null, after: mark as unknown as Record<string, unknown> });
-    }
-  }
+  for (const s of rows) if (included(s)) ops.push({ type: 'fin_e', before: s.prev ? { ...s.prev } : null, after: entryOfStaged(s) as unknown as Record<string, unknown> });
   return ops;
 }
 
 /** The commit as batches of at most BATCH_MAX ops (one undoable group each, ids `dki…`); a larger one splits into
  *  consecutive batches whose labels say which part (Import 2/3 (200)). */
-export function importBatches(rows: readonly Staged[], newId: () => string, now: number): Batch[] {
-  const ops = importOps(rows, now);
+export function importBatches(rows: readonly Staged[], newId: () => string): Batch[] {
+  const ops = importOps(rows);
   const parts = Math.ceil(ops.length / BATCH_MAX);
   return Array.from({ length: parts }, (_, p) => {
     const chunk = ops.slice(p * BATCH_MAX, (p + 1) * BATCH_MAX);

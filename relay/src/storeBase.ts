@@ -20,7 +20,8 @@ export interface StoreIO {
   now(): number;
   /** Tell the open phones the record changed (the room's `changed`); best effort, after the commit. `guest`: whether
    *  the guest may hear of it (an ingest that brought activity rows; room.ts guestNotice). */
-  notify(n: Notice, guest?: boolean): void;
+  /** `to`: only that person's devices (a write of owner rows alone: contract/finSlot.ts FIN_AUDIENCE). */
+  notify(n: Notice, guest?: boolean, to?: Who): void;
   /** A stored row that isn't JSON (or not an object) was skipped, at `where` (a fold's name): the log's warning
    *  (`store.corrupt`), once a request per place. */
   corrupt?(where: string): void;

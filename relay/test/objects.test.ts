@@ -198,7 +198,7 @@ describe('IslandStore', () => {
     expect(JSON.parse(body)).toEqual({ ok: true, metrics: 1 });
     expect(meta).toMatchObject({ action: 'ingest', st: 'ok', role: 'B' });
     await settle();
-    expect(calls['ROOM.notify']).toEqual([[expect.objectContaining({ what: 'ingest', who: 'B' }), true]]);
+    expect(calls['ROOM.notify']).toEqual([[expect.objectContaining({ what: 'ingest', who: 'B' }), true, undefined]]);
   });
 
   it('the rows no request carries (the admin’s, the cron’s) are told the log’s counts: a write at once, reads in a lump or at the tick', async () => {

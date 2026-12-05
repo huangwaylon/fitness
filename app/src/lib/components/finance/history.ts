@@ -138,8 +138,8 @@ export function whenText(at: string, full = false): string {
 /** What a change is about: an entry's memo (else its category, else （メモなし）), a cost's name, 設定 (in English on the desk). */
 export function subjectOf(c: Pick<Change, 'type' | 'after'>): string {
   if (c.type === 'fin_c') return jaEn('設定', 'Settings');
-  if (c.type === 'fin_x') return jaEn('取り込まない明細', 'Excluded bank row');
   const s = (k: string) => (typeof c.after[k] === 'string' ? (c.after[k] as string) : '');
+  if (c.type === 'fin_b') return s('memo') || jaEn('銀行の明細', 'Bank line');
   return c.type === 'fin_t' ? s('desc') || jaEn('定期の支出', 'Recurring cost') : s('desc') || s('cat') || jaEn('（メモなし）', '(no memo)');
 }
 
@@ -169,9 +169,9 @@ export function groupLine(grp: Group, names: Names): string {
     case 'clear': return jaEn(`消去 ${n}件`, `Cleared (${n})`);
     case 'moved': return jaEn(`${n}件`, `${n} ${n === 1 ? 'entry' : 'entries'}`);
     case 'import': {
-      // (an import's entries; the bank rows it left out (`fin_x`) said apart)
-      const x = grp.rows.filter((c) => c.type === 'fin_x').length, e = n - x;
-      return jaEn(`取り込み ${e}件${x ? `・除外 ${x}件` : ''}`, `Import ${e}${x ? ` · ${x} excluded` : ''}`);
+      // (an import's entries; its bank lines said apart)
+      const x = grp.rows.filter((c) => c.type === 'fin_b').length, e = n - x;
+      return jaEn(`取り込み ${e}件${x ? `・明細 ${x}件` : ''}`, `Import ${e}${x ? ` · ${x} bank lines` : ''}`);
     }
     case 'undo': return n === 1 ? `${jaEn('取り消し', 'Undo')}: ${changeLine(grp.rows[0], names)}` : jaEn(`取り消し ${n}件`, `Undo (${n})`);
     case 'single': return changeLine(grp.rows[0], names);
@@ -225,7 +225,7 @@ export function monthWindow(month: string): { since: string; until: string } {
 // ---------------------------------------------------------------- the export
 
 const HEAD = ['When', 'Who', 'Batch', 'Kind', 'ID', 'Subject', 'Change', 'Balance effect (A side)', 'Group'];
-const TYPE_WORD: Record<FinType, string> = { fin_e: 'Entry', fin_t: 'Recurring', fin_c: 'Settings', fin_x: 'Excluded bank row' };
+const TYPE_WORD: Record<FinType, string> = { fin_e: 'Entry', fin_t: 'Recurring', fin_c: 'Settings', fin_b: 'Bank line' };
 
 /** Desk only (English, as it is): the history as a table (exportRows.ts toCsv makes it CSV, formula-safe), one row a
  *  change, newest first. */

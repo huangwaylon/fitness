@@ -15,7 +15,7 @@ export const FIN_IMPORT_ID = 'fin-imp-';
  *  duplicate here, never sent, so neither a dry run across chunks nor the file's balance counts it twice), with the
  *  counts per type and the entries kept. */
 export function finImportPlan(rows: readonly unknown[]): { send: unknown[]; refused: number[]; repeats: number; types: Record<FinType, number>; entries: FinEntry[] } {
-  const types: Record<FinType, number> = { fin_e: 0, fin_t: 0, fin_c: 0, fin_x: 0 };
+  const types: Record<FinType, number> = { fin_e: 0, fin_t: 0, fin_c: 0, fin_b: 0 };
   const send: unknown[] = [], refused: number[] = [], entries: FinEntry[] = [], slots = new Set<string>();
   let repeats = 0;
   for (const [i, r] of rows.entries()) {

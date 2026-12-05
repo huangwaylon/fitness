@@ -549,7 +549,15 @@ export class RoomCore<S extends Sock> {
 
   /** The record changed (its RPC after a write): every connected phone hears it, the writer's own
    *  too, but the guest only what it may see of (guestNotice; `guest`: the record's word on it). Returns how many. */
-  notify(n: Notice, guest?: boolean): number {
+  notify(n: Notice, guest?: boolean, only?: Who): number {
+    // (an owner's write alone, `only`: told only that person's sockets; the welcomes' marks stay, so no other phone's
+    // catch-up learns when it happened)
+    if (only) {
+      const to = this.authed(only);
+      const m: ServerMsg = { v: LIVE_V, kind: 'changed', what: n.what, who: n.who, at: n.at, rev: n.rev, ...(n.sid ? { sid: n.sid } : {}), ...(n.calm ? { calm: true } : {}), t: this.io.now() };
+      for (const s of to) this.send(s, m);
+      return to.length;
+    }
     const forG = this.guestNotice(n, guest);
     let moved = false;
     if (!this.rec || n.at > this.rec.at || n.rev !== this.rec.rev) {

@@ -758,7 +758,7 @@ const ON_EVENT: Record<Exclude<EventType, RawEvent>, OnEvent> = {
   fin_e() {},
   fin_t() {},
   fin_c() {},
-  fin_x() {}
+  fin_b() {}
 };
 
 /**

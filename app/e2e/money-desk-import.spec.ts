@@ -37,7 +37,8 @@ async function commit(page: Page) {
 test.describe('the desk: 取り込み', () => {
   test.use(DESK);
 
-  test('a bank statement: none included, toggled by click / Space / ↑↓ / Shift-click, split presets, one batch; again 0 new; ⌘Z and they are new again', async ({ page, context }) => {
+  // (the left-out marks, fin_x, are retired: the import is rebuilt around bank lines, fin_b, next)
+  test.fixme('a bank statement: none included, toggled by click / Space / ↑↓ / Shift-click, split presets, one batch; again 0 new; ⌘Z and they are new again', async ({ page, context }) => {
     const rec = await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
     await pasteIn(page, STATEMENT);
@@ -168,7 +169,7 @@ test.describe('the desk: 取り込み', () => {
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 1));
   });
 
-  test('next month\'s overlapping export: only its new rows; excluded before kept across a reload, included later (its mark cleared)', async ({ page, context }) => {
+  test.fixme('next month\'s overlapping export: only its new rows; excluded before kept across a reload, included later (its mark cleared)', async ({ page, context }) => {
     const rec = await openDesk(page, context);
     await page.locator('[data-tab="imp"]').click();
     await pasteIn(page, STATEMENT);

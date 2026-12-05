@@ -3,7 +3,7 @@
 // the all-time balance.
 import { describe, expect, it } from 'vitest';
 import {
-  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, FIN_RULES_MAX, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finMarkOf, finNet, finSplit, finTemplateOf, finValid, type FinEntry
+  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, FIN_RULES_MAX, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finNet, finSplit, finTemplateOf, finValid, type FinEntry
 } from './finance.ts';
 import { finSlot, isFinType } from './finSlot.ts';
 import { mulberry32 } from '../random.ts';
@@ -16,26 +16,8 @@ const cfg = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
 
 describe('the types', () => {
   it('knows its four types', () => {
-    expect(['fin_e', 'fin_t', 'fin_c', 'fin_x'].every(isFinType)).toBe(true);
-    for (const t of ['fin', 'fin_y', 'todo', 1, null]) expect(isFinType(t)).toBe(false);
-  });
-});
-
-describe('a left-out bank row\'s mark (fin_x)', () => {
-  const mark = (extra: Record<string, unknown> = {}) => ({ id: UUID, d: '2026-11-03', amt: 1200, ...extra });
-  it('its id, the statement\'s date and yen, a delete (included since); known keys only', () => {
-    expect(finMarkOf(mark())).toEqual(mark());
-    expect(finMarkOf(mark({ del: T }))).toEqual(mark({ del: T }));
-    expect(finValid('fin_x', mark())).toBe(true);
-    for (const bad of [mark({ id: 'a b' }), mark({ d: '2026-11-31' }), mark({ amt: 0 }), mark({ amt: 1.5 }), mark({ del: -1 }), mark({ desc: 'shop' }), mark({ imp: 1 }), { id: UUID, d: '2026-11-03' }]) {
-      expect(finMarkOf(bad), JSON.stringify(bad)).toBeNull();
-      expect(finValid('fin_x', bad)).toBe(false);
-    }
-    expect(finSlot('fin_x', mark())).toBe(`fin_x|${UUID}`);
-    expect(finImportOf({ type: 'fin_x', data: mark() })).toMatchObject({ type: 'fin_x', slot: `fin_x|${UUID}`, entry: null });
-    // (never money: an entry's shape isn't a mark, nor a mark an entry)
-    expect(finValid('fin_x', entry())).toBe(false);
-    expect(finValid('fin_e', mark())).toBe(false);
+    expect(['fin_e', 'fin_t', 'fin_c', 'fin_b'].every(isFinType)).toBe(true);
+    for (const t of ['fin', 'fin_y', 'fin_x', 'todo', 1, null]) expect(isFinType(t)).toBe(false);
   });
 });
 
@@ -49,13 +31,17 @@ describe('an entry', () => {
     expect(finEntryOf(entry({ imp: 1 }))).toBeNull();
     expect(finEntryOf(entry({ imp: 1 }), { imp: true })).toMatchObject({ imp: 1 });
     expect(finEntryOf(entry({ imp: true }), { imp: true })).toBeNull();
+    // a refund: an expense's negative amount (never a settlement's, never 0)
+    expect(finEntryOf(entry({ amt: -800 }))).toMatchObject({ amt: -800 });
+    expect(finEntryOf(entry({ amt: -FIN_AMT_MAX }))).not.toBeNull();
+    for (const bad of [entry({ amt: -FIN_AMT_MAX - 1 }), entry({ k: 's', ps: 0, amt: -5 }), entry({ amt: -0.5 })]) expect(finEntryOf(bad), JSON.stringify(bad)).toBeNull();
   });
 
   it('refuses anything malformed', () => {
     for (const extra of [
       { id: '' }, { id: 'x'.repeat(65) }, { id: 'a b' }, { id: 'a/b' }, { id: 7 },
       { k: 'e' }, { d: '2026-02-30' }, { d: '2026-11-3' },
-      { amt: 0 }, { amt: -5 }, { amt: 12.5 }, { amt: FIN_AMT_MAX + 1 }, { amt: '1200' },
+      { amt: 0 }, { amt: 12.5 }, { amt: FIN_AMT_MAX + 1 }, { amt: '1200' },
       { payer: 'G' }, { payer: 'a' },
       { ps: -1 }, { ps: 10001 }, { ps: 0.5 }, { ps: '5000' }, { ps: null },
       { k: 's', ps: 5000 },
@@ -227,10 +213,13 @@ describe('cleaning: whatever is typed, the record keeps what it cleaned (a prope
 });
 
 describe('an import\'s row (finImportOf: the relay\'s and record.ts\'s one parse)', () => {
-  it('cleans, marks an entry imp, checks it as its type\'s op, names its slot', () => {
+  it('cleans, checks it as its type\'s op (never marked imp any more), names its slot; never a bank line', () => {
     expect(finImportOf({ type: 'fin_e', data: entry({ desc: ' lunch ' }) })).toEqual({
-      type: 'fin_e', d: entry({ imp: 1 }), slot: `fin_e|${UUID}`, entry: finEntryOf(entry({ imp: 1 }), { imp: true })
+      type: 'fin_e', d: entry(), slot: `fin_e|${UUID}`, entry: finEntryOf(entry())
     });
+    expect(finImportOf({ type: 'fin_e', data: entry({ imp: 1 }) })).toBeNull();
+    expect([finValid('fin_e', entry()), finValid('fin_e', entry({ imp: 1 })), finValid('fin_b', entry())]).toEqual([true, false, false]);
+    expect(finImportOf({ type: 'fin_b', data: { id: 'A:x', acct: 'sony', d: '2026-11-03', yen: -700, bal: 10, memo: 'm' } })).toBeNull();
     expect(finImportOf({ type: 'fin_t', data: tpl() })).toEqual({ type: 'fin_t', d: tpl(), slot: 'fin_t|rent-1', entry: null });
     expect(finImportOf({ type: 'fin_c', data: cfg() })).toMatchObject({ slot: 'fin_c|cfg', entry: null });
     // (a template or the config never marked)
@@ -269,7 +258,7 @@ describe('the split', () => {
   });
 
   it('throws on anything but integer yen and basis points', () => {
-    for (const [a, p] of [[1.5, 5000], [-1, 5000], [NaN, 5000], [FIN_AMT_MAX + 1, 5000], [100, 0.5], [100, -1], [100, 10001], [100, NaN]] as const) {
+    for (const [a, p] of [[1.5, 5000], [-FIN_AMT_MAX - 1, 5000], [NaN, 5000], [FIN_AMT_MAX + 1, 5000], [100, 0.5], [100, -1], [100, 10001], [100, NaN]] as const) {
       expect(() => finSplit(a, p), `${a} ${p}`).toThrow(TypeError);
     }
   });
@@ -299,6 +288,27 @@ describe('the split never loses or invents a yen', () => {
     for (let pct = 0; pct <= 100; pct++) {
       const fraction = pct === 100 ? 1 : Number(`0.${String(pct).padStart(2, '0')}`);
       for (let amt = 1; amt <= 20000; amt++) if (finSplit(amt, pct * 100).payerYen !== Math.round(amt * fraction)) throw new Error(`${amt} ${pct}%`);
+    }
+  });
+});
+
+describe('the split is symmetric around zero (a refund cancels its expense to the yen)', () => {
+  it('finSplit(−amt) is −finSplit(amt), over many random amounts and shares; never −0', () => {
+    const r = mulberry32(20261205);
+    for (let i = 0; i < 20000; i++) {
+      const amt = 1 + Math.floor(r() * (i % 3 ? 1000 : FIN_AMT_MAX)), ps = Math.floor(r() * (FIN_BP + 1));
+      const pos = finSplit(amt, ps), neg = finSplit(-amt, ps);
+      expect([neg.payerYen, neg.otherYen]).toEqual([-pos.payerYen || 0, -pos.otherYen || 0]);
+      expect(neg.payerYen + neg.otherYen).toBe(-amt);
+    }
+    expect(Object.is(finSplit(-1, 0).payerYen, 0)).toBe(true);
+    expect(finSplit(-45, 7000)).toEqual({ payerYen: -31, otherYen: -14 });
+  });
+
+  it('an expense and its full refund net to 0, whatever the split', () => {
+    for (const ps of [0, 3333, 5000, 7000, 8000, FIN_BP]) {
+      const x = { amt: 4567, ps, payer: 'A' as const }, r = { ...x, amt: -4567 };
+      expect(finNet([x, r]), String(ps)).toBe(0);
     }
   });
 });
