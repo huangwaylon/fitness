@@ -163,3 +163,28 @@ describe('the next statement', () => {
     expect(inv.ops.filter((o) => o.type === 'fin_b').every((o) => o.after.x === undefined && o.after.v === undefined && finBankOf(o.after) !== null)).toBe(true);
   });
 });
+
+describe('a large statement (12,000 lines: years of a busy account)', () => {
+  it('stages in well under a second: merchants and approval numbers indexed, each memo keyed once', () => {
+    const shops = Array.from({ length: 300 }, (_, i) => `SHOP ${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
+    const lines: BankLine[] = [];
+    let b = 10_000_000;
+    for (let i = 0; i < 12_000; i++) {
+      const d = new Date(Date.UTC(2024, 0, 1) + Math.floor(i / 12) * 86_400_000).toISOString().slice(0, 10);
+      const yen = i % 10 === 9 ? 100 + (i % 7) * 10 : -(300 + (i % 40) * 50);
+      b += yen;
+      lines.push({ n: i + 2, d, rawD: d, yen, bal: b, memo: i % 20 === 19 ? '利息' : shops[i % 299], apv: i % 3 ? String(100_000 + (i % 500)) : null, note: '', cur: 'JPY', bad: [] });
+    }
+    // 6,000 entries of repeating amounts; 3,000 stored lines decided (a third linked)
+    const all = Array.from({ length: 6000 }, (_, i) => e(`x${i}`, { d: lines[i * 2].d!, amt: 300 + (i % 40) * 50 }));
+    const bank = lines.slice(0, 3000).map((l, i) => ({ id: bankKey('A', 'sony', l.d!, l.yen!, 0), acct: 'sony' as const, d: l.d!, yen: l.yen!, bal: l.bal, memo: l.memo, ...(i % 3 === 0 && l.yen! < 0 ? { x: `x${i}` } : { v: 'p' as const }) }));
+    const ctx = ctxOf(all, bank, []);
+    stageLines(lines.slice(0, 500), ctx, new Map());
+    const t0 = performance.now();
+    const ls = stageLines(lines, ctx, new Map());
+    const ms = performance.now() - t0;
+    expect(ls).toHaveLength(12_000);
+    expect(ls.some((l) => l.why.startsWith('Refund of'))).toBe(true);
+    expect(ms).toBeLessThan(500);
+  });
+});

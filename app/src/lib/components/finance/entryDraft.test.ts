@@ -33,6 +33,15 @@ describe('the entry form (the phone’s outputs, unchanged)', () => {
     const d = draftOf(e({ k: 's', ps: 0, desc: '', cat: '' }), cfg);
     expect(entryOf(d, 'e1', cfg)).toMatchObject({ k: 's', ps: 0, cat: '' });
   });
+  it('a refund (the desk\'s negative expense): its size in the box, marked refund; saved negative, edits and all; an expense never marked', () => {
+    const d = draftOf(e({ amt: -1200, ps: 7000 }), cfg);
+    expect(d).toMatchObject({ amt: '1200', refund: true, held: { ps: 7000 } });
+    expect(draftProblems(d)).toEqual([]);
+    expect(entryOf(d, 'e1', cfg)).toEqual({ id: 'e1', k: 'x', d: '2026-11-03', amt: -1200, payer: 'A', ps: 7000, desc: 'スーパー', cat: '食費' });
+    expect(entryOf({ ...d, amt: '900', payer: 'B' }, 'e1', cfg)).toMatchObject({ amt: -900, payer: 'B' });
+    expect(entryOf({ ...d, amt: '-900' }, 'e1', cfg)).toBeNull();
+    expect('refund' in draftOf(e(), cfg)).toBe(false);
+  });
   it('a recurring month opens empty when variable, following the default when blank', () => {
     const d = draftOfRecurring({ id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '光熱費' }, cfg);
     expect(d).toMatchObject({ amt: '', desc: '電気代', cat: '光熱費', held: null });

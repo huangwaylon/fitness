@@ -94,12 +94,16 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
   const taken = new Set<string>();
   for (const e of edits.values()) if (e.act?.k === 'link') taken.add(e.act.id);
   const free = new Map<number, FinEntry[]>();
-  for (const e of ctx.all.values()) if (e.del === undefined && !linked.has(e.id)) free.set(Math.abs(e.amt), [...(free.get(Math.abs(e.amt)) ?? []), e]);
+  for (const e of ctx.all.values()) if (e.del === undefined && !linked.has(e.id)) (free.get(Math.abs(e.amt)) ?? free.set(Math.abs(e.amt), []).get(Math.abs(e.amt))!).push(e);
+  // (each free entry's day number read once: a line looks through every free entry of its yen)
+  const eDay = new Map<FinEntry, number>();
   const nearest = (d: string, yen: number, max: number, ok2: (e: FinEntry) => boolean): FinEntry | null => {
-    let best: FinEntry | null = null;
+    let best: FinEntry | null = null, bestN = Infinity;
+    const at = dayNum(d);
     for (const e of free.get(Math.abs(yen)) ?? []) {
-      if (taken.has(e.id) || Math.abs(e.amt) !== Math.abs(yen) || !linkAgrees(ctx.me, yen, e) || !ok2(e) || days(e.d, d) > max) continue;
-      if (!best || days(e.d, d) < days(best.d, d) || (days(e.d, d) === days(best.d, d) && e.id < best.id)) best = e;
+      const n = Math.abs((eDay.get(e) ?? eDay.set(e, dayNum(e.d)).get(e)!) - at);
+      if (n > max || n > bestN || taken.has(e.id) || !linkAgrees(ctx.me, yen, e) || !ok2(e)) continue;
+      if (n < bestN || e.id < best!.id) (best = e), (bestN = n);
     }
     return best;
   };
@@ -110,13 +114,21 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
     if (e?.k === 's') fromOther.add(merchantKey(b.memo));
   }
   const otherName = fold(ctx.names[other(ctx.me)]);
-  const isTransfer = (memo: string): boolean => fromOther.has(merchantKey(memo)) || (!!otherName && fold(memo).includes(otherName));
-  // the latest decided line of each merchant and sign (the suggestion from past decisions)
-  const past = new Map<string, FinBank>();
-  for (const b of [...ctx.bank.values()].sort((a, b) => (a.d < b.d ? -1 : 1))) if (b.x || b.v) past.set(`${merchantKey(b.memo)}|${Math.sign(b.yen)}`, b);
+  const isTransfer = (memo: string, mk: string): boolean => fromOther.has(mk) || (!!otherName && fold(memo).includes(otherName));
+  // the latest decided line of each merchant and sign (the suggestion from past decisions); the stored debits by
+  // merchant, newest first (a refund's)
+  const past = new Map<string, FinBank>(), storedDebits = new Map<string, FinBank[]>();
+  for (const b of [...ctx.bank.values()].sort((a, b) => (a.d < b.d ? -1 : 1))) {
+    const mk = merchantKey(b.memo);
+    if (b.x || b.v) past.set(`${mk}|${Math.sign(b.yen)}`, b);
+    if (b.yen < 0) (storedDebits.get(mk) ?? storedDebits.set(mk, []).get(mk)!).unshift(b);
+  }
 
   const out: StagedLine[] = [];
-  const debits: StagedLine[] = [];
+  // this file's debits so far, by Visa approval number and by merchant key (a refund's), each with its place
+  const debitsByApv = new Map<string, [number, StagedLine][]>(), debitsByMerchant = new Map<string, [number, StagedLine][]>();
+  const mkOf = new Map<StagedLine, string>();
+  let nDebits = 0;
   for (const l of lines) {
     const base = { n: l.n, memo: clean(l.memo, FIN_DESC), apv: l.apv, suggested: false };
     if (!good.has(l)) {
@@ -134,6 +146,7 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
     }
     if (broken) (state = 'bad'), (why = `The balance doesn’t follow on from the line before (row ${brokenFrom!.n}): a line missing or changed. Nothing from here is imported.`);
     const line: StagedLine = { ...base, key, d, yen, bal: l.bal, held, state, inc: false, act: { k: 'new' }, e: { desc: base.memo, cat: '', ps: ctx.share }, off: yen < 0 ? 'p' : 'n', why };
+    mkOf.set(line, merchantKey(line.memo));
     // (a line whose act a person chose takes no suggestion: nor does it hold one back from another line)
     if (reviewable(state) && !edits.get(key)?.act) suggest(line);
     const ed = edits.get(key);
@@ -145,7 +158,12 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
       if (ed.desc !== undefined) line.e = { ...line.e, desc: clean(ed.desc, FIN_DESC) };
     }
     if (line.inc && line.act.k === 'link') taken.add(line.act.id);
-    if (yen < 0) debits.push(line);
+    if (yen < 0) {
+      const at: [number, StagedLine] = [nDebits++, line];
+      if (line.apv) (debitsByApv.get(line.apv) ?? debitsByApv.set(line.apv, []).get(line.apv)!).push(at);
+      const mk = mkOf.get(line)!;
+      (debitsByMerchant.get(mk) ?? debitsByMerchant.set(mk, []).get(mk)!).push(at);
+    }
     out.push(line);
   }
   // the stored lines strictly inside the file's dates that it doesn't have: gone
@@ -156,13 +174,14 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
    *  record), a look-alike, a refund of an earlier debit, the merchant's last decision. */
   function suggest(line: StagedLine): void {
     const { d, yen, apv } = line;
+    const mk = mkOf.get(line)!;
     const set = (act: Act, inc: boolean, why: string, e?: Partial<StagedLine['e']>) => {
       Object.assign(line, { act, inc, why: line.why ? `${line.why} · ${why}` : why, suggested: true, e: { ...line.e, ...e } });
       if (act.k === 'link') taken.add(act.id);
     };
     const s = nearest(d, yen, SETTLE_DAYS, (e) => e.k === 's');
     if (s) return set({ k: 'link', id: s.id }, true, `Settlement ${s.d}`);
-    if (yen > 0 && isTransfer(line.memo)) return set({ k: 'settle' }, true, `Record settlement from ${ctx.names[other(ctx.me)]}`);
+    if (yen > 0 && isTransfer(line.memo, mk)) return set({ k: 'settle' }, true, `Record settlement from ${ctx.names[other(ctx.me)]}`);
     if (yen < 0) {
       const r = nearest(d, yen, RECUR_DAYS, (e) => e.id.includes('#') && e.payer === ctx.me);
       if (r) return set({ k: 'link', id: r.id }, true, `Recurring ${r.id.split('#')[1]}: ${r.desc}`);
@@ -177,9 +196,15 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
     const look = nearest(d, yen, SETTLE_DAYS, (e) => e.k === 'x' && e.payer === ctx.me);
     if (look) return set({ k: 'link', id: look.id }, true, `Looks like ${look.d} ${look.desc || '(no memo)'}`);
     if (yen > 0) {
-      const mk = merchantKey(line.memo);
-      const ofDebit = [...debits].reverse().find((x) => -x.yen >= yen && dayNum(d) - dayNum(x.d) <= REFUND_DAYS && dayNum(d) >= dayNum(x.d) && ((apv && x.apv === apv) || merchantKey(x.memo) === mk));
-      const storedDebit = ofDebit ? null : [...ctx.bank.values()].filter((b) => b.yen < 0 && -b.yen >= yen && dayNum(d) >= dayNum(b.d) && dayNum(d) - dayNum(b.d) <= REFUND_DAYS && merchantKey(b.memo) === mk).sort((a, b) => (a.d < b.d ? 1 : -1))[0];
+      const refundOf = (x: { yen: number; d: string }) => -x.yen >= yen && dayNum(d) >= dayNum(x.d) && dayNum(d) - dayNum(x.d) <= REFUND_DAYS;
+      // (the latest debit of this file before it, of its approval number or its merchant)
+      const lastOf = (xs: [number, StagedLine][] | undefined) => {
+        for (let k = (xs?.length ?? 0) - 1; k >= 0; k--) if (refundOf(xs![k][1])) return xs![k];
+        return undefined;
+      };
+      const [byApv, byMk] = [apv ? lastOf(debitsByApv.get(apv)) : undefined, lastOf(debitsByMerchant.get(mk))];
+      const ofDebit = (byApv && byMk ? (byApv[0] > byMk[0] ? byApv : byMk) : byApv ?? byMk)?.[1];
+      const storedDebit = ofDebit ? null : storedDebits.get(mk)?.find(refundOf);
       const shared = ofDebit ? (ofDebit.inc && ofDebit.act.k !== 'settle' ? (ofDebit.act.k === 'link' ? ctx.all.get(ofDebit.act.id) : { ...ofDebit.e }) : null) : storedDebit?.x ? ctx.all.get(storedDebit.x) : null;
       if (ofDebit || storedDebit) {
         const was = ofDebit?.d ?? storedDebit!.d;
@@ -187,7 +212,7 @@ export function stageLines(lines: readonly BankLine[], ctx: StageCtx, edits: Rea
         return Object.assign(line, { off: 'p', why: `Refund of ${was} (personal)`, suggested: true }), undefined;
       }
     }
-    const p0 = past.get(`${merchantKey(line.memo)}|${Math.sign(yen)}`), p = p0?.id === line.key ? undefined : p0;
+    const p0 = past.get(`${mk}|${Math.sign(yen)}`), p = p0?.id === line.key ? undefined : p0;
     if (p?.v) return Object.assign(line, { off: p.v, why: `Like ${p.d}`, suggested: true, e: { ...line.e, cat: p.cat ?? '' } }), undefined;
     const pe = p?.x ? ctx.all.get(p.x) : undefined;
     if (pe && pe.k === 'x' && pe.payer === ctx.me) set({ k: 'new' }, true, `Like ${p!.d}`, { desc: pe.desc, cat: pe.cat, ps: pe.ps });

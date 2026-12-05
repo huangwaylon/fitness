@@ -95,6 +95,7 @@
   "fin.form.editSettlementTitle": "Edit settlement",
   "fin.form.amount": "Amount",
   "fin.form.amountError": "Enter an amount, like {example}.",
+  "fin.form.refund": "Refund",
   "fin.form.settlementHint": "Records that {payer} paid {other} back.",
   "fin.form.date": "Date",
   "fin.form.category": "Category",

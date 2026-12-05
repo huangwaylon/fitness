@@ -378,7 +378,7 @@ describe('integrity: the nightly check', () => {
     const r = store.fin.check();
     expect(r).toMatchObject({ drift: false, digest: true, slots: 0, ids: [] });
     const line = logged.filter(([e]) => e === 'fin.check').at(-1)![1];
-    expect(line).toEqual({ n: 3, drift: false, logN: 3, slots: 0, digest: true, head: r.head.h, ms: expect.any(Number) });
+    expect(line).toEqual({ n: 3, drift: false, logN: 3, slots: 0, digest: true, multi: 0, disagree: 0, head: r.head.h, ms: expect.any(Number) });
     expect(r.head.h).toMatch(/^[0-9a-f]{8}$/);
     // drifted: still no id or amount in the log
     setSlot('fin_e|e3', entry('e3', { amt: 778 }));

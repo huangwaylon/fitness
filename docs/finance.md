@@ -95,24 +95,23 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **The donut** (`donutSlices`): past 6 categories the smallest fold into その他 (one so named joins it, never twice).
 - **Sheets** (one at a time, each its own chunk, the old app's frame `FinSheet` on ui/Sheet's paper, one ✕ each): the
   entry form (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担: 半分ずつ · カスタム, a 5 % slider and the yen
-  breakdown; segmented options 44 px); a delete's confirmation; 設定 (定期の支出 N件を管理,
+  breakdown; segmented options 44 px; a refund the desk made: its size, 返金 by 金額, saved negative); a delete's confirmation; 設定 (定期の支出 N件を管理,
   変更履歴, the categories, default shares (あなた for the viewer) and presets as read-only text: edited on the desk;
   in the island ホームに追加; in the /money app ほかの端末をつなぐ (the
   code only) and この端末を外す); 定期の支出; a cost's form (名前, 金額 任意, カテゴリー, 支払う人, 毎月の日付, 分担;
   months and from / to ride along, said only on a cost that has months). A form with typed input asks
   「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
 - **Deletes** ask first and are restored from 削除ずみ (元に戻す scrolls to the row), never a snackbar. Each write is
-  a toast (a refusal 保存できませんでした) over the footer. A cost's edit over one another device deleted is refused, said.
+  a toast (a refusal 保存できませんでした) over the footer. A cost's edit after another device deleted it is refused.
 - **Speed:** 支出を追加 focuses a hidden field in the tap, then 金額 (iOS raises the keyboard only for a focus in a
   tap). Rows keep their objects across folds (`entryKeeper`): one row redrawn a save.
-- Logic: `view.ts`, `entryDraft.ts` (one entry as typed, phone form and desk dialog alike), `source.ts` (the one way
-  money is written, from the row as it is at the write); state `lib/finance/fold.ts` (rows, then this phone's queue).
+- Logic: `view.ts`, `entryDraft.ts` (one entry as typed, phone and desk alike), `source.ts` (the one way money is
+  written, from the row as it is); state `lib/finance/fold.ts` (rows, then this phone's queue).
 
 Tokens: the old app's palette, values in `fin-palette.css` (`.fin`, fin.css, the desk's `.fin-palette`): `--bg` ·
 `--surface` · `--sunken`, `--line` · `--line-input`, `--ink`…`--ink-4`, `--accent` (a preset's) · `--danger`,
 `--series-1…6` in its order; fitness's spacing (`--side`, 48px title bar, rows 44–52 with the dashed stitch).
-Every text on its ground holds 4.5:1 and every control edge or accent glyph 3:1, for each preset
-(`components/finance/fin.test.ts`), on the phone and on the desk.
+Text holds 4.5:1, control edges and accent glyphs 3:1, each preset, phone and desk (`components/finance/fin.test.ts`).
 
 ### In the island
 A member's menu tile お金 (ほか: 結婚式 · ボット · お金, a がま口 line icon; `ui-state/menuGrid.ts`) opens
@@ -123,8 +122,8 @@ island's queue (`island.svelte.ts`). ホームに追加 explains the three Safar
 ## The /money app
 `/money/` (`routes/money`, `components/finance/MoneyApp.svelte`): bare like /gym (no app shell, island or three.js),
 its own shell (build-pages/money/index.html, `scripts/headers.ts`), manifest (`static/money/manifest.webmanifest`:
-scope and start_url `/money/`, name お金; the old app's white ¥ on blue, 180 as apple-touch-icon, 192 · 512 any and
-maskable; theme and background `#f7f5f2`, the old app's ground, as is the page's theme-color) and service worker.
+scope and start_url `/money/`, name お金; the old app's white ¥ on blue, 180 · 192 · 512 any and
+maskable; theme, background and the page's theme-color `#f7f5f2`) and service worker.
 System fonts only. Wider than 900 px it is [the desktop](#the-desktop). Its shell paints a static band and 支出を追加
 (`skeleton.ts`, no layout shift) first; a first launch says it's loading till its first read.
 - **Worker** (`service-worker/money.ts`, `service-worker.js?entry=money`, scope `/money/`, cache `island-money-<version>`):
@@ -200,12 +199,12 @@ or a table mapped by hand (kept per header on this device); the last two stage r
 - **Review** (to review = new, pending, differs): **Include** on is shared, off personal (money in: not spending); a
   click or Space toggles, ↑/↓, Shift-click a range, presets 80 : 20 · 100 : 0 · 50 : 50 (keys 1-3, the line included),
   the default split kept per device (`island.money.importSplit`).
-- **Suggestions**, never sent till Import: a settlement of the same yen ±3 days (B's transfer with none: Record
-  settlement from うめ); a recurring month ±5 days (unrecorded: Record <cost> for <month>, its instance id); a look-alike
+- **Suggestions**, never sent till Import: a settlement of the same yen ±3 days (none: Record settlement from
+  うめ); a recurring month ±5 days (unrecorded: Record <cost> for <month>, its instance id); a look-alike
   (an entry of mine, no line, same yen ±3 days); a refund (approval number or merchant, ≤ the debit, ≤ 60 days: a
   negative entry at its split); else the merchant's last decision (`merchantKey`). New entry overrides a link.
 - **Commit:** one run, groups `run-<ts>-<i>` of ≤ 256 ops, a line's entry and line never split; the confirm counts
-  shared, personal, not spending, updated, gone. **Undo import** reads `finlog {run}` and puts every slot back that
+  each kind. **Undo import** reads `finlog {run}` and puts every slot back that
   still holds the run's (entries deleted, lines pending).
 
 ## History
@@ -243,7 +242,8 @@ key or none), then 30 code-shaped tries a minute in all in the record (a redeem 
 order), and a SHA-256 of fin_log in `seq` order (each row's JSON + `\n`) up to the last check's stored head (meta
 `fin_digest`): a past row changed, deleted or rolled back drifts, an append doesn't; while it holds, the new head is
 stored, its 8 hex in `fin.check` and the dump's `finHead`. A drift logs `fin.check` as an error (counts only) and sets
-`/health/log`'s `finDrift` (slots drifted; 1 for the digest alone): the `alert` issue (health.yml); their names only in
+`/health/log`'s `finDrift` (slots drifted; else 1: the digest, or links: an entry linked twice, sign / payer
+disagreeing): the `alert` issue (health.yml); their names only in
 `record.ts fincheck`. A digest drift is sticky: the head stays where it was, so every night drifts (the alert stays
 open) until the log is put back or, once looked into (`npm run logs`, a dump's `verify-dump`), the admin's
 `record.ts fincheck ack` takes the log as it is (the new head stored; a slot's drift is never acked, it clears when
@@ -259,19 +259,19 @@ array of `{type, data}`, each a members' contract payload (`fin_e` · `fin_t` ·
   wrote never written over. Prints counts and the file's balance per person; the log keeps counts.
 
 ## The rebuild
-`node scripts/fin-rebuild.ts dry|run <statement.csv> <confirm.json>` (from `relay/`, A's key; plan:
-`scripts/finRebuild.ts`): reads the money as A, plans entries without `imp`, the config without `rules`, a `fin_b`
-each line linked by (1) the old desk import's seed id, (2) the one entry of that date and yen, (3) confirm.json's
-`pairs`; its `cash` entries unlinked; up to `cutoff` an unlinked debit personal, a Visa refund of a shared debit held,
-a credit from B (`fromB`) blocking, other credits not spending; later pending. Parity blocks the run (balance, months
-to the yen, every A-paid entry linked once or cash, links' yen / sign / payer, templates). Sent as ordinary groups
-`run-rebuild-<stamp>-<i>`; unchanged slots send nothing (a run again is empty); then `record.ts fincheck`.
+`node scripts/fin-rebuild.ts dry|run <statement.csv> <confirm.json>` (from `relay/`, A's key; plan and `Confirm`
+schema: `scripts/finRebuild.ts`): entries without `imp`, the config without `rules`, a `fin_b` a line linked by (1)
+the old import's seed id, (2) the one entry of its date and yen, (3) `pairs`; `cash` unlinked; an entry linked once
+(other stored lines counted). Up to `cutoff`, unlinked: `pending` undecided, `notSpending` not spending, a
+`toB` debit / `fromB` credit blocks, a debit personal, a shared debit's refund (approval no., or merchant ≤ 60 days)
+held, a credit not spending; later pending. A key missing (`[]`: none) or unknown blocks, as does parity (`net`,
+months to the yen, A-paid entries linked once or cash, links' yen / sign / payer). Groups `run-rebuild-<stamp>-<i>`
+(seconds + random); a group refused or `duplicate`, or a plan again not empty: exit 1. Then `record.ts fincheck`.
 
 ## Budgets
 - **Rows:** steady use ~30 written a day; an op ~8 rows (the rebuild ~1,400 ops ≈ 11k of the account's 100k).
   `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000); the nightly check reads them twice.
-- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 107 KB gz (104.5 on 12-05; 146 with the island's
-  figures, log, copy), CSS ≤ 21, a fresh container ≤ 300 KB;
+- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 107 KB gz (104.3 on 12-05), CSS ≤ 21, a fresh container ≤ 300 KB;
   the island's first load carries none of お金 (`deps.test.ts`); bank lines' code stays in the desk's chunk. CI's
   Node 24 gzips ~0.4 % larger: check with `npx node@24 scripts/load-budget.ts`.
 
@@ -281,8 +281,7 @@ to the yen, every A-paid entry linked once or cash, links' yen / sign / payer, t
 - UI logic: `components/finance/*.test.ts`, `desk/*.test.ts` (filters, batches, the grid, export, the store, the
   import's parsing and staging), `service-worker/money.test.ts`.
 - Relay: `relay/test/finance.test.ts` (gate, audience, write rules, fin_log, pairing, check, import),
-  `finlog.test.ts` (each write path, `g`, paging, read guards, drifts), `finRebuild.test.ts`, `metrics-kept.test.ts`,
-  `relay/scripts/smoke.ts`.
+  `finlog.test.ts` (each write path, `g`, paging, read guards, drifts), `finRebuild.test.ts`, `metrics-kept.test.ts`.
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts`, `money-sw.spec.ts`; the desk at 1440×900 on a
   seeded record of made-up money (`e2e/moneyDesk.ts`): `money-desk*.spec.ts`, `money-history.spec.ts`; WebKit for
   the sheets.

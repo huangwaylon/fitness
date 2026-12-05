@@ -70,7 +70,7 @@
 <FinSheet {title} name="money.form" {onclose} {footer} {dirty} focusField={!editing} full={!settlement}>
   <form id="{uid}-f" class="stack" data-fin-form={settlement ? 'settle' : 'expense'} onsubmit={submit} novalidate>
     <div class="field">
-      <label class="field__label" for="{uid}-amt">{t('fin.form.amount')}</label>
+      <label class="field__label" for="{uid}-amt">{t('fin.form.amount')}{#if d.refund}{' '}<span class="field__hint" data-fin-refund>{t('fin.form.refund')}</span>{/if}</label>
       <div class="amount-input">
         <span class="amount-input__symbol" aria-hidden="true">¥</span>
         <input id="{uid}-amt" bind:this={amountInput} class="finput input--amount tnum" type="text" inputmode="numeric" autocomplete="off" placeholder="0"
@@ -113,7 +113,7 @@
     </div>
 
     {#if !settlement}
-      <SplitField {split} {people} payer={d.payer} {configured} amountYen={yen} onset={(s) => (d.held = s)} />
+      <SplitField {split} {people} payer={d.payer} {configured} amountYen={yen !== null && d.refund ? -yen : yen} onset={(s) => (d.held = s)} />
     {/if}
 
     {#if editing && onhistory}

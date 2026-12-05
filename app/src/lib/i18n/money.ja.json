@@ -95,6 +95,7 @@
   "fin.form.editSettlementTitle": "精算を編集",
   "fin.form.amount": "金額",
   "fin.form.amountError": "{example}のように金額を入力してください。",
+  "fin.form.refund": "返金",
   "fin.form.settlementHint": "{payer}が{other}に返したことを記録します。",
   "fin.form.date": "日付",
   "fin.form.category": "カテゴリー",

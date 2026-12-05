@@ -341,6 +341,28 @@ test('two phones recording one month’s cost are one entry (its instance id): t
   await ctx.close();
 });
 
+test('a refund the desk recorded (a negative expense): the phone shows it, opens it marked 返金 at its size, and an edit keeps it negative', async ({ browser }) => {
+  const record = newRecord();
+  expect(record.event('A', 'fin_e', { id: 'e-buy', k: 'x', d: '2026-11-10', amt: 3_000, payer: 'A', ps: 5000, desc: 'みどり', cat: '食費' })).toMatchObject({ ok: true });
+  expect(record.event('A', 'fin_e', { id: 'e-ref', k: 'x', d: '2026-11-12', amt: -1_200, payer: 'A', ps: 5000, desc: 'みどり 返品', cat: '食費' })).toMatchObject({ ok: true });
+  const { ctx, page } = await phone(browser, record, 'A');
+  await page.goto('money/');
+  await ready(page);
+  const row = page.locator('[data-fin-entry="e-ref"]');
+  await expect(row).toContainText(/-[¥￥]1,200/);
+  // half of ¥3,000 less half of the ¥1,200 refund
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥]900$/);
+  await press(row.locator('[data-fin-edit]'));
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('1200');
+  await expect(page.locator('[data-fin-refund]')).toHaveText('返金');
+  await page.locator('[data-fin-field="amt"]').fill('1,000');
+  await press(page.locator('[data-fin-save]'));
+  await expect(row).toContainText(/-[¥￥]1,000/);
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥]1,000$/);
+  await expect.poll(() => record.rowsOf('fin_e').find(([, d]) => d.id === 'e-ref')?.[1].amt).toBe(-1000);
+  await ctx.close();
+});
+
 test('long text and the largest amounts fit at 320 and 393 px: nothing runs off the screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(`money/?demo&date=${DATE}`);

@@ -259,7 +259,7 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
     const grp = (id: string, eid: string, key: string) => [{ ...ev(`${id}-0`, 'fin_e', entry(eid, { amt: 700 })), group: id }, { ...ev(`${id}-1`, 'fin_b', line({ id: key, yen: -700, x: eid })), group: id }];
     for (const [id, eid, key] of [['run-k1-0', 'n1', 'A:k1'], ['run-k1-1', 'n2', 'A:k2'], ['run-k10-0', 'n3', 'A:k3']]) expect(a('events', { events: grp(id, eid, key) }).results.every((r: { ok: boolean }) => r.ok)).toBe(true);
     expect(a('finlog', { run: 'run-k1' }).rows.map((r: unknown[]) => [r[4], r[7]])).toEqual([['n1', 'run-k1-0-0'], ['A:k1', 'run-k1-0-0'], ['n2', 'run-k1-1-0'], ['A:k2', 'run-k1-1-0']]);
-    for (const bad of [{ run: 'k1' }, { run: 'run-' }, { run: 'run-a/b' }, { run: 'run-k1', g: 'x' }]) expect(a('finlog', bad), JSON.stringify(bad)).toEqual({ ok: false, error: 'bad_request' });
+    for (const bad of [{ run: 'k1' }, { run: 'run-' }, { run: 'run-a/b' }, { run: 'run-k1', g: 'x' }, { run: 'run-rebuild-' }, { run: 'run-other-k1' }]) expect(a('finlog', bad), JSON.stringify(bad)).toEqual({ ok: false, error: 'bad_request' });
     // (B's history of A's run: the entries, never A's lines)
     expect(b('finlog', { run: 'run-k1' }).rows.map((r: unknown[]) => r[3])).toEqual(['fin_e', 'fin_e']);
   });
@@ -267,6 +267,22 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
   it('the gate refuses the guest a `bank` snapshot before the record', () => {
     expect(finGate(JSON.stringify({ action: 'snapshot', kinds: 'bank' }))).toBe(true);
     expect(finGate('{"action":"snapshot","\\u006binds" : "bank"}')).toBe(true);
+  });
+
+  it('fincheck: an entry linked by two live lines, a link whose sign or payer disagrees: each a drift, counts only', () => {
+    a('event', ev('e1', 'fin_e', entry('e1')));
+    a('event', ev('l1', 'fin_b', line({ x: 'e1' })));
+    expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0 } });
+    expect(a('event', ev('l2', 'fin_b', line({ id: L2, x: 'e1' })))).toEqual({ ok: true });
+    expect(store.fin.check()).toMatchObject({ drift: true, slots: 0, links: { multi: 1, disagree: 0 } });
+    // (a line gone isn't live)
+    a('event', ev('l3', 'fin_b', line({ id: L2, x: 'e1', gone: T0 })));
+    expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0 } });
+    // the entry edited to B's after the link: its payer disagrees
+    expect(a('event', ev('e1b', 'fin_e', entry('e1', { payer: 'B' })))).toEqual({ ok: true });
+    expect(store.fin.check()).toMatchObject({ drift: true, links: { multi: 0, disagree: 1 } });
+    expect(logged.at(-1)).toEqual(['fin.check', expect.objectContaining({ drift: true, multi: 0, disagree: 1 })]);
+    expect(Object.values(logged.at(-1)![1]).every((v) => typeof v !== 'object')).toBe(true);
   });
 });
 

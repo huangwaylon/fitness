@@ -47,10 +47,12 @@ export function draftYen(amt: string): number | null {
 }
 
 /** The entry form as typed: `held` the split control's own state, null while an entry
- *  follows the payer's default. */
+ *  follows the payer's default; `refund` an expense's negative amount (a refund the desk recorded from the bank): the
+ *  amount typed is its size, the sign kept. */
 export interface Draft {
   k: 'x' | 's';
   amt: string;
+  refund?: true;
   desc: string;
   cat: string;
   payer: PersonId;
@@ -67,9 +69,9 @@ export const newDraft = (me: PersonId, day: string, config: Pick<FinConfig, 'cat
 export const settleDraft = (settle: { payer: PersonId; amt: number } | null, me: PersonId, day: string, desc: string): Draft =>
   ({ k: 's', amt: settle ? String(settle.amt) : '', desc, cat: '', payer: settle?.payer ?? me, d: day, held: null });
 
-/** An entry's draft (編集): its share as stored, pinned. */
+/** An entry's draft (編集): its share as stored, pinned; a refund's amount its size (`refund` keeps the sign). */
 export const draftOf = (e: FinEntry, config: Pick<FinConfig, 'cats'>): Draft =>
-  ({ k: e.k, amt: String(e.amt), desc: e.desc, cat: e.cat || (e.k === 's' ? '' : config.cats[0] ?? ''), payer: e.payer, d: e.d, held: e.k === 's' ? null : toSplit(e.ps) });
+  ({ k: e.k, amt: String(Math.abs(e.amt)), ...(e.amt < 0 && { refund: true as const }), desc: e.desc, cat: e.cat || (e.k === 's' ? '' : config.cats[0] ?? ''), payer: e.payer, d: e.d, held: e.k === 's' ? null : toSplit(e.ps) });
 
 /** A recurring month as an ADD (a variable amount opens empty; a blank share follows the payer's default). */
 export const draftOfRecurring = (r: FinDraft, config: Pick<FinConfig, 'cats'>): Draft =>
@@ -100,9 +102,10 @@ export function draftProblems(d: Pick<Draft, 'amt' | 'd'>): ('amt' | 'd')[] {
 }
 
 /** The entry a draft saves under `id` (null: refused, draftProblems). An edit clears a delete and never carries the
- *  import's mark; a settlement keeps its note as it is and no category. */
+ *  import's mark; a settlement keeps its note as it is and no category; a refund's amount stays negative. */
 export function entryOf(d: Draft, id: string, config: Pick<FinConfig, 'split'>): FinEntry | null {
-  const amt = draftYen(d.amt);
-  if (amt === null || !isLocalDate(d.d)) return null;
+  const yen = draftYen(d.amt);
+  if (yen === null || !isLocalDate(d.d)) return null;
+  const amt = d.refund && d.k === 'x' ? -yen : yen;
   return { id, k: d.k, d: d.d, amt, payer: d.payer, ps: draftShare(d, config), desc: d.k === 's' ? d.desc : d.desc.trim(), cat: d.k === 's' ? '' : d.cat };
 }

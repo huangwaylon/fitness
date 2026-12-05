@@ -3,7 +3,8 @@
 // snapshot, pairing codes, the nightly check, finlog reads and the admin's import. Counts only in the log.
 // Free of the Workers runtime (test/finance.test.ts).
 import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finEntryOf, finImportOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
-import { FIN_TYPES, isFinType, isOwnerType, type FinType } from '../../app/src/lib/contract/finSlot.ts';
+import { FIN_TYPES, isFinType, isOwnerType, ownerOfId, type FinType } from '../../app/src/lib/contract/finSlot.ts';
+import { finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
 import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { eventRow, lateRows, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
 import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
@@ -51,8 +52,8 @@ const CHECK_META = 'fin_check';
 const DIGEST_META = 'fin_digest';
 /** The drifted slots an admin's check returns at most (never logged). */
 const DRIFT_IDS_MAX = 50;
-/** A run of desk groups (`finlog {run}`): `run-` and a stamp, its groups `<run>-<i>-0`. */
-const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-[\w]{1,40}$/.test(v);
+/** A run of groups (`finlog {run}`): `run-` and a stamp (the desk's import), or `run-rebuild-` and one (scripts/fin-rebuild.ts), its groups `<run>-<i>-0`. */
+const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-(rebuild-)?\w{1,40}$/.test(v);
 /** A run id (`fin_import {run}`): the tools' `imp-…`. */
 const isRunId = (v: unknown): v is string => typeof v === 'string' && /^[\w.:-]{1,64}$/.test(v);
 /** A value as JSON with its objects' keys sorted (two payloads equal whatever their key order). */
@@ -280,11 +281,13 @@ export class FinCore {
    * alert stays open) till the admin's `fincheck {ack: true}` takes the log as it is (`ack`: the new head stored, the
    * digest's drift not raised; the slots' still are). With them, the live entries' count and the all-time balance
    * (contract/finance.ts finNet, from A's side) from the slots and from the log's last `after`s, for the operator;
-   * `bad` the entry slots that don't read. Two reads of the money's rows (the slots by events_type_person, the log
+   * `bad` the entry slots that don't read. And the links: `links.multi` the entries linked by more than one live bank
+   * line, `links.disagree` the links whose sign or payer disagrees with their entry (finBank.ts linkAgrees), each a
+   * drift (counts only). Two reads of the money's rows (the slots by events_type_person, the log
    * whole), once a night. Its outcome in meta (finDrift: /health/log) and the log (`fin.check`, counts and the head's
    * first 8 hex; an error on a drift); the drifted slots' names (≤ DRIFT_IDS_MAX) only in the reply (the admin's).
    */
-  check(ack = false): { n: number; logN: number; net: number; logNet: number; drift: boolean; bad: number; slots: number; ids: string[]; digest: boolean; head: { seq: number; h: string } } {
+  check(ack = false): { n: number; logN: number; net: number; logNet: number; drift: boolean; bad: number; links: { multi: number; disagree: number }; slots: number; ids: string[]; digest: boolean; head: { seq: number; h: string } } {
     const t0 = this.b.io.now();
     const entry = (json: string): FinEntry | null => {
       const x = this.b.rowRec(json, 'fin');
@@ -315,12 +318,27 @@ export class FinCore {
     for (const [slot, data] of held) if (slot.startsWith('fin_e|')) { const e = entry(data); if (e) slots.push(e); else bad++; }
     for (const [slot, after] of last) if (slot.startsWith('fin_e|')) { const e = entry(after); if (e) logged.push(e); }
     const live = (l: FinEntry[]) => l.filter((e) => e.del === undefined).length;
-    const out = { n: live(slots), logN: live(logged), net: finNet(slots), logNet: finNet(logged), bad };
-    const drift = drifted.length > 0 || (!digest && !ack);
+    // the links (an invariant the desk keeps, no index holds): an entry linked by one live line at most, each link's
+    // sign and payer agreeing with its entry (finBank.ts linkAgrees; an entry gone is the desk's `differs`, not drift)
+    const byId = new Map(slots.map((e) => [e.id, e]));
+    const linkN = new Map<string, number>();
+    let disagree = 0;
+    for (const [slot, data] of held) {
+      if (!slot.startsWith('fin_b|')) continue;
+      const x = this.b.rowRec(data, 'fin');
+      const b = x ? finBankOf(x) : null;
+      if (!b?.x || b.gone !== undefined) continue;
+      linkN.set(b.x, (linkN.get(b.x) ?? 0) + 1);
+      const e = byId.get(b.x);
+      if (e && !linkAgrees(ownerOfId(b.id)!, b.yen, e)) disagree++;
+    }
+    const links = { multi: [...linkN.values()].filter((n) => n > 1).length, disagree };
+    const out = { n: live(slots), logN: live(logged), net: finNet(slots), logNet: finNet(logged), bad, links };
+    const drift = drifted.length > 0 || (!digest && !ack) || links.multi > 0 || links.disagree > 0;
     const head = { seq, h: hash.hex() };
     if (digest || ack) this.b.setMeta(DIGEST_META, JSON.stringify(head));
     this.b.setMeta(CHECK_META, JSON.stringify({ at: this.b.io.now(), n: out.n, drift, slots: drifted.length, digest }));
-    this.b.io.log?.('fin.check', { n: out.n, drift, logN: out.logN, slots: drifted.length, digest, head: head.h.slice(0, 8), ms: this.b.io.now() - t0 });
+    this.b.io.log?.('fin.check', { n: out.n, drift, logN: out.logN, slots: drifted.length, digest, multi: links.multi, disagree: links.disagree, head: head.h.slice(0, 8), ms: this.b.io.now() - t0 });
     return { ...out, drift, slots: drifted.length, ids: drifted.slice(0, DRIFT_IDS_MAX), digest, head: { seq, h: head.h.slice(0, 8) } };
   }
 
