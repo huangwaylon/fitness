@@ -8,6 +8,7 @@
   import FinIcon from './FinIcon.svelte';
   import { changeLine, groupLine, whenText, whoName, type HistoryTarget } from './history.ts';
   import { FeedPager, finlogPage } from './history.svelte.ts';
+  import { isOwnerType } from '#lib/contract/finSlot.ts';
   import type { Names } from './view.ts';
 
   interface Props {
@@ -19,7 +20,9 @@
   }
   let { names, offline, target = null, onclose }: Props = $props();
 
-  const pager = new FeedPager((after) => finlogPage(target ? { id: target.id, type: target.type } : {}, after));
+  // (a member's own bank lines are the desk's alone: never on a phone, its history neither: contract/finSlot.ts)
+  const pager = new FeedPager((after) => finlogPage(target ? { id: target.id, type: target.type } : {}, after)
+    .then((r) => ('rows' in r ? { ...r, rows: r.rows.filter((x) => !isOwnerType(x[3])) } : r)));
   // (once on, and again when the phone is back online)
   $effect(() => {
     if (!offline) untrack(() => void pager.fill());

@@ -9,8 +9,8 @@
 //   template's and the month's, so a second tap is a no-op. Retiring sets `to` (inclusive), never a delete, as the
 //   instance ids are the only link between a template and the months it has posted.
 // - `fin_c` the config, one slot (id 'cfg'): the categories, each person's default share as the payer (independent:
-//   they need not sum to 100 %, only the payer's is read), the note presets and, optional, the desk's import rules
-//   (FinRule: members-only data, never in the repo; an older client's config without them still reads).
+//   they need not sum to 100 %, only the payer's is read) and the note presets; an older config's import `rules`
+//   (retired with the bank lines) still read, never kept in the config read out, till the rebuild rewrites it.
 // - `fin_b` a member's bank line (contract/finBank.ts): its owner's alone (finSlot.ts FIN_AUDIENCE), never a phone's,
 //   never money: no balance reads it.
 // Money is integer yen; a share is integer basis points (FIN_BP = 100 %), the payer's own share, so the other person
@@ -91,14 +91,12 @@ export interface FinRule {
   min?: number;
   max?: number;
 }
-const RULE_MODES: readonly unknown[] = ['own', 'share', 'settle', 'skip'];
 
-/** The config. `rules` only when set (the desk's import; the phone never reads them). */
+/** The config. */
 export interface FinConfig {
   cats: string[];
   split: Record<PersonId, number>;
   notes: string[];
-  rules?: FinRule[];
 }
 
 /** The config before anyone writes one: an even default split. */
@@ -140,14 +138,6 @@ export function finClean(type: FinType, d: Rec): Rec {
     const list = (v: unknown, max: number): unknown => (Array.isArray(v) ? [...new Set(v.map((s) => (typeof s === 'string' ? cleanLine(s, max) : s)).filter((s) => s !== ''))] : v);
     out.cats = list(d.cats, FIN_CAT);
     out.notes = list(d.notes, FIN_DESC);
-    // a rule's texts one clean line each (a rule not an object, or its keys, left for finConfigOf to refuse)
-    if (Array.isArray(d.rules)) out.rules = d.rules.map((r: unknown) => {
-      if (typeof r !== 'object' || r === null || Array.isArray(r)) return r;
-      const o = { ...(r as Rec) };
-      if (typeof o.p === 'string') o.p = cleanLine(o.p, FIN_RULE_P);
-      if (typeof o.cat === 'string') o.cat = cleanLine(o.cat, FIN_CAT);
-      return o;
-    });
   }
   return out;
 }
@@ -186,23 +176,9 @@ export function finTemplateOf(d: Rec): FinTemplate | null {
   };
 }
 
-/** An import rule from a config's list, its known keys only, each well-formed (texts already clean), or null. */
-function finRuleOf(r: unknown): FinRule | null {
-  if (typeof r !== 'object' || r === null || Array.isArray(r)) return null;
-  const o = r as Rec;
-  if (!only(o, ['p', 'm', 'cat', 'payer', 'ps', 'min', 'max']) || !isClean(o.p, FIN_RULE_P, false) || !RULE_MODES.includes(o.m)) return null;
-  if (o.cat !== undefined && !isClean(o.cat, FIN_CAT, true)) return null;
-  if ((o.payer !== undefined && !isPayer(o.payer)) || (o.ps !== undefined && (o.m !== 'share' || !isBp(o.ps)))) return null;
-  if ((o.min !== undefined && !isFinYen(o.min)) || (o.max !== undefined && !isFinYen(o.max)) || (o.min !== undefined && o.max !== undefined && (o.min as number) > (o.max as number))) return null;
-  return {
-    p: o.p, m: o.m as FinRule['m'],
-    ...(o.cat !== undefined && { cat: o.cat }), ...(o.payer !== undefined && { payer: o.payer }), ...(o.ps !== undefined && { ps: o.ps as number }),
-    ...(o.min !== undefined && { min: o.min as number }), ...(o.max !== undefined && { max: o.max as number })
-  };
-}
-
 /** The config from an op's data (`{id: 'cfg', cats, split: {A, B}, notes, rules?}`, every key but `rules`), or null.
- *  Categories and presets: distinct clean lines, at least one category; rules ≤ FIN_RULES_MAX, each finRuleOf. */
+ *  Categories and presets: distinct clean lines, at least one category; an older config's `rules` (≤ FIN_RULES_MAX)
+ *  read past, never in the config read out (the import rules are retired; the rebuild drops them). */
 export function finConfigOf(d: Rec): FinConfig | null {
   if (!only(d, ['id', 'cats', 'split', 'notes', 'rules']) || d.id !== FIN_CFG_ID) return null;
   if (!isCleanList(d.cats, FIN_CAT, FIN_CATS_MAX) || d.cats.length === 0 || !isCleanList(d.notes, FIN_DESC, FIN_NOTES_MAX)) return null;
@@ -210,17 +186,8 @@ export function finConfigOf(d: Rec): FinConfig | null {
   if (typeof s !== 'object' || s === null || Array.isArray(s) || !only(s as Rec, ['A', 'B'])) return null;
   const { A, B } = s as Rec;
   if (!isBp(A) || !isBp(B)) return null;
-  let rules: FinRule[] | undefined;
-  if (d.rules !== undefined) {
-    if (!Array.isArray(d.rules) || d.rules.length > FIN_RULES_MAX) return null;
-    rules = [];
-    for (const r of d.rules) {
-      const rule = finRuleOf(r);
-      if (!rule) return null;
-      rules.push(rule);
-    }
-  }
-  return { cats: [...d.cats], split: { A, B }, notes: [...d.notes], ...(rules && { rules }) };
+  if (d.rules !== undefined && !(Array.isArray(d.rules) && d.rules.length <= FIN_RULES_MAX)) return null;
+  return { cats: [...d.cats], split: { A, B }, notes: [...d.notes] };
 }
 
 /** Whether the record keeps a members' `fin_*` op (its texts already clean, finClean): an entry (never `imp`), a

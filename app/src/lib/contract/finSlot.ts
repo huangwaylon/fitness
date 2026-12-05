@@ -23,7 +23,7 @@ export const isOwnerType = (t: unknown): boolean => isFinType(t) && FIN_AUDIENCE
 /** A snapshot's `kinds` (relay/src/store.ts): which rows travel, by FIN_AUDIENCE: `fin` the members' (the phones and
  *  the desk), `bank` the caller's own owner rows (the desk). The island's snapshot (no `kinds`) never carries an owner
  *  row. @public (relay/) */
-export const SNAPSHOT_KINDS: Readonly<Record<'fin' | 'bank', readonly FinType[]>> = Object.freeze({
+export const SNAPSHOT_KINDS: Readonly<Record<'fin' | 'bank', readonly FinType[]>> = /* @__PURE__ */ Object.freeze({
   fin: FIN_TYPES.filter((t) => FIN_AUDIENCE[t] === 'members'),
   bank: FIN_TYPES.filter((t) => FIN_AUDIENCE[t] === 'owner')
 });

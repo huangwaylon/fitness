@@ -96,31 +96,11 @@ describe('the config', () => {
   });
 });
 
-describe('the config\'s import rules (optional: an older config without them reads as before)', () => {
-  const rule = (o: Record<string, unknown> = {}) => ({ p: 'マーケット', m: 'share', ...o });
-  it('reads each rule\'s known keys; absent keys stay absent', () => {
-    expect(finConfigOf(cfg({ rules: [rule({ cat: 'Food', payer: 'B', ps: 7000, min: 100, max: 5000 }), { p: 'ATM', m: 'skip' }] }))).toEqual({
-      cats: ['Food', 'Home'], split: { A: 8000, B: 2000 }, notes: ['weekly shop'],
-      rules: [{ p: 'マーケット', m: 'share', cat: 'Food', payer: 'B', ps: 7000, min: 100, max: 5000 }, { p: 'ATM', m: 'skip' }]
-    });
-    expect(finConfigOf(cfg({ rules: [] }))).toMatchObject({ rules: [] });
-    expect(finConfigOf(cfg())).not.toHaveProperty('rules');
-  });
-  it('the bounds: 200 rules, a pattern 1…60 characters of one clean line, the modes, a share only on a shared rule, min ≤ max', () => {
-    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ p: `p${i}`, m: 'own' }));
-    const cases: [unknown, boolean][] = [
-      [many(FIN_RULES_MAX), true], [many(FIN_RULES_MAX + 1), false], [[rule({ p: 'お'.repeat(60) })], true], [[rule({ p: 'お'.repeat(61) })], false],
-      [[rule({ p: '' })], false], [[rule({ p: ' a' })], false], [[rule({ p: 'a\u200bb' })], false], [[rule({ m: 'settle' })], true], [[rule({ m: 'x' })], false],
-      [[rule({ ps: 0 })], true], [[rule({ ps: FIN_BP + 1 })], false], [[rule({ m: 'own', ps: 5000 })], false], [[rule({ cat: '' })], true],
-      [[rule({ cat: 'カ'.repeat(41) })], false], [[rule({ payer: 'G' })], false], [[rule({ min: 5, max: 5 })], true], [[rule({ min: 6, max: 5 })], false],
-      [[rule({ min: 0 })], false], [[rule({ max: FIN_AMT_MAX + 1 })], false], [[rule({ re: 'x' })], false], [['x'], false], [[null], false], [{}, false]
-    ];
-    for (const [rules, want] of cases) expect(finConfigOf(cfg({ rules })) !== null, JSON.stringify(rules).slice(0, 80)).toBe(want);
-  });
-  it('cleans a rule\'s texts as the record keeps them, idempotent, leaving what it can\'t read for the check', () => {
-    const c = finClean('fin_c', cfg({ rules: [rule({ p: '  マー\nケット ', cat: ' Food ' }), 7] }));
-    expect(c.rules).toEqual([rule({ p: 'マー ケット', cat: 'Food' }), 7]);
-    expect(finClean('fin_c', c)).toEqual(c);
+describe('the config\'s import rules (retired with the bank lines): an older config with them still reads, never with them', () => {
+  it('rules (≤ FIN_RULES_MAX, whatever they hold) read past, the config read out without them; more, or not a list, refused', () => {
+    expect(finConfigOf(cfg({ rules: [{ p: 'マーケット', m: 'share' }, 7] }))).toEqual({ cats: ['Food', 'Home'], split: { A: 8000, B: 2000 }, notes: ['weekly shop'] });
+    expect(finConfigOf(cfg({ rules: Array.from({ length: FIN_RULES_MAX }, () => ({})) }))).not.toBeNull();
+    for (const rules of [Array.from({ length: FIN_RULES_MAX + 1 }, () => ({})), {}, 'x']) expect(finConfigOf(cfg({ rules })), JSON.stringify(rules).slice(0, 40)).toBeNull();
   });
 });
 
