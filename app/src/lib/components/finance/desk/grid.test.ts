@@ -158,7 +158,7 @@ describe('a title row', () => {
     expect(withoutTitles([['メモ'], ['x']])).toEqual([['メモ'], ['x']]);
     expect(withoutTitles([])).toEqual([]);
   });
-  it('the export’s block is told apart (its A-side share: brought back through Import, never pasted)', () => {
+  it('the export’s block is told apart (its columns aren’t the grid’s: never pasted)', () => {
     const exp = parseBlock(toTsv(exportTable([e('a', { payer: 'B' })], names, new Map())));
     expect(isExport(exp)).toBe(true);
     expect(isExport([['日付', 'メモ', '分担A(%)'], ['2026-11-01', 'x', '40']])).toBe(true);

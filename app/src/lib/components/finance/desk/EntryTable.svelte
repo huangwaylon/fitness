@@ -368,7 +368,7 @@
   function paste(text: string): void {
     const cells = parseBlock(text);
     // (the export's columns aren't the grid's: its rows would land in the wrong cells)
-    if (isExport(cells)) return say('That’s an export: bring it back through Import');
+    if (isExport(cells)) return say('That’s an export: its columns aren’t the grid’s, so it can’t be pasted here');
     const block = withoutTitles(cells);
     if (!block.length) return;
     if (range.r0 >= NEW) return say('Can’t paste into the new row (type into it instead)');

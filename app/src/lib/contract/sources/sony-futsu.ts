@@ -5,10 +5,8 @@ import { bankMemo } from '../bankMemo.ts';
 import { readDate, readYen } from '../table.ts';
 import type { Source, SourceLine } from './source.ts';
 
-/** @public (contract/statement.ts) */
-export const CURRENCY = /^[A-Z]{3}$/;
-/** @public (contract/statement.ts) */
-export const BANK_DATE = /^\d{4}年\d{1,2}月\d{1,2}日$/;
+const CURRENCY = /^[A-Z]{3}$/;
+const BANK_DATE = /^\d{4}年\d{1,2}月\d{1,2}日$/;
 /** A cell of money (or blank). */
 const money = (c: string | undefined): boolean => /^[\d,.()\s¥円+\-−△▲]*$/u.test((c ?? '').normalize('NFKC'));
 const dateCell = (cells: readonly string[]): string => cells[0]?.normalize('NFKC').trim() ?? '';

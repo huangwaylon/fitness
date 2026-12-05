@@ -463,7 +463,7 @@ test('an exact split edited unchanged writes nothing; the export pasted is refus
   // the export's TSV (Export → Copy for a spreadsheet) pasted into the grid: refused, nothing previewed
   await ps.click();
   await paste(page, 'Date\tMemo\tCategory\tPaid by\tShare A (%)\tShare B (%)\tAmount\tType\tStatus\tBalance (A side)\tID\n2026-11-30\t三等分\tDining\tウェイ\t33.33\t66.67\t3000\tExpense\t\t0\te2e-third');
-  await expect(live(page)).toHaveText('That’s an export: bring it back through Import');
+  await expect(live(page)).toHaveText('That’s an export: its columns aren’t the grid’s, so it can’t be pasted here');
   await expect(preview(page)).toHaveCount(0);
 
   // ⌥Enter: the cursor row's History (the cursor on its memo, as a row's clock button does)
