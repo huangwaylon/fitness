@@ -6,8 +6,12 @@ import { addDays } from '#lib/time/dates.ts';
 import { setWeddingSource, WEDDING, weddingDate } from '#lib/time/holidays.ts';
 import { eventMusicAt } from '#lib/sound/events.ts';
 import { heldFine } from './weather.ts';
-import jaMain from '#lib/i18n/ja.json';
-import enMain from '#lib/i18n/en.json';
+import jaMainCore from '#lib/i18n/ja.json';
+import jaMainIsland from '#lib/i18n/island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
+import enMainCore from '#lib/i18n/en.json';
+import enMainIsland from '#lib/i18n/island.en.json';
+const enMain = { ...enMainCore, ...enMainIsland };
 import jaVisitors from '#lib/i18n/visitors.ja.json';
 import enVisitors from '#lib/i18n/visitors.en.json';
 

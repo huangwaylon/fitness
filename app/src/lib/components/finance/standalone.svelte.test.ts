@@ -76,6 +76,17 @@ describe('お金 (/money): opening', () => {
     await off.start();
     expect(off.state).toBe('pair');
   });
+  it('no copy kept: loading while the first read is on its way (not 「まだありません」), done as it lands', async () => {
+    let land!: (r: object) => void;
+    h.replies = [new Promise<object>((ok) => (land = ok))];
+    const m = await fresh(kv(paired()));
+    await m.start();
+    expect([m.state, m.loading]).toEqual(['ready', true]);
+    land(reply('2026-11-04T03:00:00.000Z', [row('2026-11-03T01:00:00.000Z', 'fin_e', ent('e1'))]));
+    await settle();
+    await settle();
+    expect([m.loading, m.ledger.entries.length]).toEqual([false, 1]);
+  });
 });
 
 describe('お金 (/money): reads', () => {

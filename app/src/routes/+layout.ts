@@ -44,6 +44,8 @@ export const load: LayoutLoad = async ({ url, untrack }) => {
     void import('#lib/components/world3d/groundTex.ts').then(({ primeGround }) => primeGround(), () => {});
   }, () => {});
   if (deviceLocale() !== 'en') return;
+  // (the island's strings first (the shell imports them too: the same chunk), so their English is in the catalog's load)
+  if (!isBare(routeOf(untrack(() => url.pathname)))) await quiet(import('#lib/i18n/island.ts'), 'i18n.island');
   await quiet(loadEnglish(), 'i18n.en');
   setLocale('en');
 };

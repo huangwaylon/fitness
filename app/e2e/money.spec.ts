@@ -76,6 +76,17 @@ test('an add: a refused amount said at its field first; then it moves the balanc
   await expect(day).toContainText(new RegExp(`${Y}1,000`));
 });
 
+test('支出を追加 raises the keyboard: a field holds the focus by the tap’s end (iOS raises it only for a focus in the tap), then 金額', async ({ page }) => {
+  await openMoney(page);
+  await page.evaluate(() => addEventListener('click', () => ((window as unknown as { atTap: string }).atTap = document.activeElement?.tagName ?? ''), { once: true }));
+  await press(page.locator('[data-fin-add]'));
+  expect(await page.evaluate(() => (window as unknown as { atTap: string }).atTap)).toBe('INPUT');
+  await expect(page.locator('[data-fin-field="amt"]')).toBeFocused();
+  // closed, the focus back on 支出を追加, never the primer (a focus there would raise the keyboard again)
+  await press(page.locator('[data-fin-cancel]'));
+  await expect(page.locator('[data-fin-add]')).toBeFocused();
+});
+
 test('the split: presets, the slider and a payer switch move the live breakdown; the share saved is the one shown', async ({ page }) => {
   await openMoney(page);
   const before = await net(page);

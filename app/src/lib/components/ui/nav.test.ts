@@ -70,7 +70,8 @@ describe('navigation', () => {
     expect(bad).toEqual([]);
   });
   it('a confirm answers with its verb, never はい / いいえ', () => {
-    const ja = JSON.parse(readFileSync(join(SRC, 'lib/i18n/ja.json'), 'utf8')) as Record<string, string>;
+    const read = (f: string) => JSON.parse(readFileSync(join(SRC, 'lib/i18n', f), 'utf8')) as Record<string, string>;
+    const ja = { ...read('ja.json'), ...read('island.ja.json') };
     expect(Object.entries(ja).filter(([, v]) => v === 'はい' || v === 'いいえ').map(([k]) => k)).toEqual([]);
   });
 });

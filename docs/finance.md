@@ -92,8 +92,7 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   meter, 支払い toggled per device; カテゴリー別, a donut of ≤ 6 slices), 定期の支出 (the month's unrecorded costs, 未記録
   with a tick: one tap, or the form when the amount varies; then the recorded), then a section a day. A row: title, 🐼 / 🐻 · category · the viewer's share when uneven, its 🗑; a queued row says 保存中… and offers
   neither. Then 削除ずみ・N件 (closed; 元に戻す).
-- **The donut** (`view.ts donutSlices`): past 6 categories the smallest fold into one その他; a category itself named
-  その他 joins that fold, so the legend never lists the name twice.
+- **The donut** (`donutSlices`): past 6 categories the smallest fold into その他 (one so named joins it, never twice).
 - **Sheets** (one at a time, each its own chunk, the old app's frame `FinSheet` on ui/Sheet's paper, one ✕ each): the
   entry form (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担: 半分ずつ · カスタム, a 5 % slider and the yen
   breakdown; segmented options 44 px); a delete's confirmation; 設定 (定期の支出 N件を管理,
@@ -104,10 +103,10 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
 - **Deletes** ask first and are restored from 削除ずみ (元に戻す scrolls to the row), never a snackbar. Each write is
   a toast (a refusal 保存できませんでした) over the footer. A cost's edit over one another device deleted is refused, said.
-- Logic: `components/finance/view.ts`, `entryDraft.ts` (one entry as typed, the phone's form and the desk's dialog
-  alike: defaults, the payer's share, what a save refuses, the fin_e), `source.ts` (the one way the money is written,
-  from the row as it is at the write); state `lib/finance/fold.ts`
-  (rows, then this phone's queue, folded by `ledger.ts`).
+- **Speed:** 支出を追加 focuses a hidden field in the tap, then 金額 (iOS raises the keyboard only for a focus in a
+  tap). Rows keep their objects across folds (`entryKeeper`): one row redrawn a save.
+- Logic: `view.ts`, `entryDraft.ts` (one entry as typed, phone form and desk dialog alike), `source.ts` (the one way
+  money is written, from the row as it is at the write); state `lib/finance/fold.ts` (rows, then this phone's queue).
 
 Tokens: the old app's palette, values in `fin-palette.css` (`.fin`, fin.css, the desk's `.fin-palette`): `--bg` ·
 `--surface` · `--sunken`, `--line` · `--line-input`, `--ink`…`--ink-4`, `--accent` (a preset's) · `--danger`,
@@ -126,7 +125,8 @@ island's queue (`island.svelte.ts`). ホームに追加 explains the three Safar
 its own shell (build-pages/money/index.html, `scripts/headers.ts`), manifest (`static/money/manifest.webmanifest`:
 scope and start_url `/money/`, name お金; the old app's white ¥ on blue, 180 as apple-touch-icon, 192 · 512 any and
 maskable; theme and background `#f7f5f2`, the old app's ground, as is the page's theme-color) and service worker.
-System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
+System fonts only. Wider than 900 px it is [the desktop](#the-desktop). Its shell paints a static band and 支出を追加
+(`skeleton.ts`, no layout shift) first; a first launch says it's loading till its first read.
 - **Worker** (`service-worker/money.ts`, `service-worker.js?entry=money`, scope `/money/`, cache `island-money-<version>`):
   precaches money/precache.json alone, never `/api`. A launch is this version's cached shell at once; its update
   check installs a deploy in the background (unchanged hashed files copied); activate keeps the old cache while a
@@ -270,7 +270,8 @@ to the yen, every A-paid entry linked once or cash, links' yen / sign / payer, t
 ## Budgets
 - **Rows:** steady use ~30 written a day; an op ~8 rows (the rebuild ~1,400 ops ≈ 11k of the account's 100k).
   `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000); the nightly check reads them twice.
-- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 147 KB gz, CSS ≤ 21, a fresh container ≤ 300 KB;
+- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 107 KB gz (104.5 on 12-05; 146 with the island's
+  figures, log, copy), CSS ≤ 21, a fresh container ≤ 300 KB;
   the island's first load carries none of お金 (`deps.test.ts`); bank lines' code stays in the desk's chunk. CI's
   Node 24 gzips ~0.4 % larger: check with `npx node@24 scripts/load-budget.ts`.
 

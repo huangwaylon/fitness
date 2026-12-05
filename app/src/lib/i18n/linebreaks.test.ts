@@ -5,7 +5,9 @@
 // forms) and the leaf menu's pills (since 2026-11-08: easier to read) is normal Japanese with kanji under `word-break: normal` (theme.css): it breaks between any two Japanese
 // characters, so only a run of Latin letters or digits can't break there.
 import { describe, expect, it } from 'vitest';
-import jaMain from './ja.json';
+import jaMainCore from './ja.json';
+import jaMainIsland from './island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
 import jaTab from './kenkou.ja.json';
 import jaSheets from './sheets.ja.json';
 import jaFood from './food.ja.json';

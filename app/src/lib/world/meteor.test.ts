@@ -3,8 +3,12 @@ import { SHOWER_GAP, nextStarMs, showerAt, showerNight } from './meteor.ts';
 import { fragmentsOn, zodiacOf } from './beach.ts';
 import { visitorAt } from './visitors.ts';
 import { addDays, weekKeyOf } from '#lib/time/dates.ts';
-import jaMain from '#lib/i18n/ja.json';
-import enMain from '#lib/i18n/en.json';
+import jaMainCore from '#lib/i18n/ja.json';
+import jaMainIsland from '#lib/i18n/island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
+import enMainCore from '#lib/i18n/en.json';
+import enMainIsland from '#lib/i18n/island.en.json';
+const enMain = { ...enMainCore, ...enMainIsland };
 import jaVisitors from '#lib/i18n/visitors.ja.json';
 import enVisitors from '#lib/i18n/visitors.en.json';
 

@@ -44,6 +44,29 @@ test("/money/ loads bare: お金's manifest, its ledger, never an island chunk n
   expect(js.length).toBeGreaterThan(5);
 });
 
+test('支出を追加 raises the keyboard: a field holds the focus by the tap’s end (iOS raises it only for a focus in the tap), then 金額', async ({ page }) => {
+  await page.goto(`money/?demo&date=${DATE}`);
+  await ready(page);
+  await page.evaluate(() => addEventListener('click', () => ((window as unknown as { atTap: string }).atTap = document.activeElement?.tagName ?? ''), { once: true }));
+  await press(page.locator('[data-fin-add]'));
+  expect(await page.evaluate(() => (window as unknown as { atTap: string }).atTap)).toBe('INPUT');
+  await expect(page.locator('[data-fin-field="amt"]')).toBeFocused();
+});
+
+test('the shell’s first frame (before any script): the band and 支出を追加 where the app draws them; gone once the app is in', async ({ page }) => {
+  const box = (sel: string) => page.locator(sel).first().evaluate((el) => (({ x, y, width, height }) => [x, y, width, height].map(Math.round))(el.getBoundingClientRect()));
+  // the scripts held back: the skeleton alone
+  await page.route('**/*.js', (r) => r.abort());
+  await page.goto(`money/?demo&date=${DATE}`);
+  await expect(page.locator('[data-money-skel]')).toBeVisible();
+  const skel = { band: await box('[data-money-skel] .h'), add: await box('[data-money-skel] .add') };
+  await page.unroute('**/*.js');
+  await page.goto(`money/?demo&date=${DATE}`);
+  await ready(page);
+  await expect(page.locator('[data-money-skel]')).toHaveCount(0);
+  expect(skel).toEqual({ band: await box('.app__header'), add: await box('[data-fin-add]') });
+});
+
 test('/money without its slash ends on /money/ (the manifest scope)', async ({ page }) => {
   await page.goto(`money?demo&date=${DATE}`);
   await expect(page.locator('[data-money]')).toBeVisible();

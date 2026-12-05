@@ -7,14 +7,16 @@
   // island (review 11-24 T8); a real wait (the first launch's fetch, a slow phone) still gets her.
   //   <NookScreen><h1>…</h1><button class="btn">…</button></NookScreen>
   import type { Snippet } from 'svelte';
-  import OfficialArt from '../characters/OfficialArt.svelte';
-  import Host from '../characters/Host.svelte';
+  // (Tom Nook and しずえ: islandKit's, the shell's on the island, loaded with the screen on a bare page)
+  import { islandKit, wantIslandKit } from './islandKit.svelte.ts';
 
   /** A busy screen's figure and line only after this long (ms): a shorter wait is the sea, then the island. */
   const BUSY_AFTER_MS = 1500;
 
   let { busy = false, children }: { busy?: boolean; children: Snippet } = $props();
   let late = $state(false);
+  wantIslandKit();
+  const kit = $derived(islandKit.current);
   $effect(() => {
     if (!busy) return;
     const id = setTimeout(() => (late = true), BUSY_AFTER_MS);
@@ -26,11 +28,11 @@
   {#if busy && !late}
     <!-- (nothing yet: the sea under it) -->
   {:else if busy}
-    <span class="bob"><Host size={96} animate={false} eager /></span>
+    <span class="bob">{#if kit}<kit.Host size={96} animate={false} eager />{/if}</span>
   {:else}
-    <span class="nook"><OfficialArt key="host/tom-nook" alt="" size="var(--nook-h)" eager>
-      {#snippet fallback()}<Host pose="stand" size={96} />{/snippet}
-    </OfficialArt></span>
+    <span class="nook">{#if kit}<kit.OfficialArt key="host/tom-nook" alt="" size="var(--nook-h)" eager>
+      {#snippet fallback()}<kit.Host pose="stand" size={96} />{/snippet}
+    </kit.OfficialArt>{/if}</span>
   {/if}
   {#if !busy || late}{@render children()}{/if}
 </main>
@@ -42,7 +44,7 @@
     min-height: var(--vh-page); display: grid; place-content: center stretch; justify-items: center; gap: 16px; text-align: center;
     padding: calc(var(--ui-top) + 24px) calc(var(--side) + var(--safe-right) + 6px) calc(var(--pad-bottom) + 24px) calc(var(--side) + var(--safe-left) + 6px);
   }
-  .nook { line-height: 0; }
+  .nook { min-height: var(--nook-h); line-height: 0; }
   .nook-screen :global(.talk), .nook-screen :global(.btn) { width: 100%; }
   .nook-screen :global(h1) { display: grid; gap: 4px; text-wrap: balance; }
   .nook-screen :global(h1 small) { font-size: var(--fs-body); color: var(--text-soft); }

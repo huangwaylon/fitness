@@ -7,7 +7,7 @@ import { LIVE, getKey, localKV, readJson, remove, writeJson, writeRaw, type KV }
 import { lastOkAt, post, type ApiError } from './transport.ts';
 import { newestLedgers, newestWallets } from './wallets.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
-import { count, log } from './log.ts';
+import { count, log } from './logLite.ts';
 import { swallowed } from '#lib/quiet.ts';
 
 export interface QueuedEvent {

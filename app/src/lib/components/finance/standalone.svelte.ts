@@ -35,6 +35,8 @@ class StandaloneMoney implements MoneySource {
   offline = $state(typeof navigator !== 'undefined' && navigator.onLine === false);
   /** The last read failed (the copy shown). */
   failed = $state(false);
+  /** No copy kept and the first read on its way (MoneySource.loading). */
+  loading = $state(false);
   #me = $state<PersonId>('A');
   #rows = $state.raw<EventRow[]>([]);
   /** Bumped as the queue changes (it lives in localStorage, unseen by the signals). */
@@ -117,7 +119,13 @@ class StandaloneMoney implements MoneySource {
     this.#cache = c && c.me !== 'G' ? c : null;
     this.#rows = this.#cache?.rows ?? [];
     this.state = 'ready';
-    void this.sync();
+    this.#firstRead();
+  }
+
+  /** A read, said as loading while there's no copy to show (a first launch, another person's pairing). */
+  #firstRead(): void {
+    this.loading = !this.#cache;
+    void this.sync().finally(() => (this.loading = false));
   }
 
   send(type: FinType, data: Record<string, unknown>): boolean {
@@ -244,7 +252,7 @@ class StandaloneMoney implements MoneySource {
     }
     this.#me = me;
     this.state = 'ready';
-    void this.sync();
+    this.#firstRead();
     return 'ok';
   }
 

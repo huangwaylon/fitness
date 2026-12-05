@@ -3,9 +3,9 @@
   // and in the island its ✕, hidden while a sheet is up.
   import Phrases from '../ui/Phrases.svelte';
   import type { Balance } from '#lib/finance/balance.ts';
+  import type { Snippet } from 'svelte';
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
-  import NavButton from '../ui/NavButton.svelte';
   import FinIcon from './FinIcon.svelte';
   import { formatYen } from '#lib/finance/money.ts';
   import type { Names } from './view.ts';
@@ -17,12 +17,12 @@
     busy: boolean;
     onrefresh: () => void;
     onsettings: () => void;
-    /** The island's ✕ (the /money app has none). */
-    onclose?: (() => void) | null;
+    /** The island's ✕ (MoneySheet's: the kit's NavButton never in the /money app's first load; the app has none). */
+    close?: Snippet | null;
     /** A sheet of the page is up (its own ✕ closes it): the island's ✕ hidden and inert, its place kept. */
     covered?: boolean;
   }
-  let { balance, names, me, busy, onrefresh, onsettings, onclose = null, covered = false }: Props = $props();
+  let { balance, names, me, busy, onrefresh, onsettings, close = null, covered = false }: Props = $props();
 
   const yen = new Intl.NumberFormat('ja', { style: 'currency', currency: 'JPY', minimumFractionDigits: 0, maximumFractionDigits: 0 });
   const owe = $derived(balance.debtor === me);
@@ -47,7 +47,7 @@
       {#if busy}<span class="spin" aria-hidden="true"></span>{:else}<FinIcon name="refresh" />{/if}
     </button>
     <button type="button" class="fbtn fbtn--icon" aria-label={t('fin.settings')} aria-haspopup="dialog" data-fin-settings data-sfx="open" onclick={onsettings}><FinIcon name="gear" /></button>
-    {#if onclose}<span class="island-close" class:covered inert={covered}><NavButton kind="close" onclick={onclose} data-fin-close /></span>{/if}
+    {#if close}<span class="island-close" class:covered inert={covered}>{@render close()}</span>{/if}
   </div>
 </header>
 

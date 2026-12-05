@@ -4,8 +4,12 @@ import {
   fragmentsOn, shellOdds, shellsAt, zodiacOf
 } from './beach.ts';
 import { addDays } from '#lib/time/dates.ts';
-import jaMain from '#lib/i18n/ja.json';
-import enMain from '#lib/i18n/en.json';
+import jaMainCore from '#lib/i18n/ja.json';
+import jaMainIsland from '#lib/i18n/island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
+import enMainCore from '#lib/i18n/en.json';
+import enMainIsland from '#lib/i18n/island.en.json';
+const enMain = { ...enMainCore, ...enMainIsland };
 import jaNames from '#lib/i18n/catch.ja.json';
 import enNames from '#lib/i18n/catch.en.json';
 

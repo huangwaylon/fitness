@@ -11,6 +11,10 @@
   import ToastHost, { hostBanner } from '#lib/components/ui/ToastHost.svelte';
   import { toastPersonFace } from '#lib/components/ui/Toast.svelte';
   import PersonFace from '#lib/components/characters/PersonFace.svelte';
+  import Host from '#lib/components/characters/Host.svelte';
+  import OfficialArt from '#lib/components/characters/OfficialArt.svelte';
+  import NavButton from '#lib/components/ui/NavButton.svelte';
+  import { bindIslandKit } from '#lib/components/ui/islandKit.svelte.ts';
   import { bindHostVillagers } from '#lib/components/characters/hostWho.ts';
   // (a room's chrome hidden for a screenshot: the toasts too)
   import { shot } from '#lib/components/rooms/shot.svelte.ts';
@@ -41,6 +45,8 @@
   import { queued } from '#lib/sync/queue.ts';
   import { version } from '$app/env';
   import { t } from '#lib/i18n/index.ts';
+  // (the island's own strings: a bare page's first load has only the main catalog's few)
+  import '#lib/i18n/island.ts';
 
   let { children }: { children: Snippet } = $props();
 
@@ -130,6 +136,8 @@
   void import('#lib/sugoroku/components/InviteBanner.svelte').then((m) => hostBanner(m.default), () => {});
   // a person's toast: their look or villager (bound here, so the bare pages' toasts load neither)
   toastPersonFace(PersonFace);
+  // the toasts' and the state screens' しずえ, Tom Nook, reactions and ✕ (bound here, so a bare page's first load has none)
+  bindIslandKit({ Host, OfficialArt, NavButton });
   // the island's host follows the players' villagers (characters/hostWho.ts: bound here, so <Host> needs no store)
   bindHostVillagers(() => {
     const people = week.view?.people;

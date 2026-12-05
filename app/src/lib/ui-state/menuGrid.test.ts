@@ -2,8 +2,12 @@
 // お金 only a member's, 設定 a tile on a row of its own (no label).
 import { describe, expect, it } from 'vitest';
 import { GROUP_LABEL, MENU_LABEL, menuGrid } from './menuGrid.ts';
-import ja from '#lib/i18n/ja.json';
-import en from '#lib/i18n/en.json';
+import jaCore from '#lib/i18n/ja.json';
+import jaIsland from '#lib/i18n/island.ja.json';
+const ja = { ...jaCore, ...jaIsland };
+import enCore from '#lib/i18n/en.json';
+import enIsland from '#lib/i18n/island.en.json';
+const en = { ...enCore, ...enIsland };
 
 describe('menuGrid', () => {
   it("three rows of three on a member's phone with a bot, then 設定 alone on a row with no label", () => {

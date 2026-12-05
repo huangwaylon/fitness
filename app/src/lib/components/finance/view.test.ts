@@ -1,10 +1,10 @@
 // お金's screens' pure logic (components/finance/view.ts): the people as the old app named them, a row's title and
 // meta, the labels, the split control's transitions and what it saves, the template drafts in and out, the
-// donut's slices.
+// donut's slices, and the entries' identity kept across folds.
 import { describe, expect, it } from 'vitest';
 import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import {
-  dayLabel, donutSlices, metaOf, monthLabel, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
+  dayLabel, donutSlices, entryKeeper, metaOf, monthLabel, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
 } from './view.ts';
 import { draftYen, nextSplit, savedShare, shownSplit, splitAtPercent, toSplit } from './entryDraft.ts';
 
@@ -104,5 +104,22 @@ describe('the donut', () => {
     expect(s.reduce((n, x) => n + x.amt, 0)).toBe(cats.reduce((n, x) => n + x.amt, 0));
     // six or fewer: その他 is a category like any
     expect(donutSlices(cats.slice(0, 6), 'その他', '未分類').map((x) => x.key)).toContain('その他');
+  });
+});
+
+describe('entryKeeper', () => {
+  it('keeps each unchanged entry’s object across folds; a changed, new or gone one as the fold has it', () => {
+    const keep = entryKeeper();
+    const first = keep([e({ id: 'a' }), e({ id: 'b' }), e({ id: 'c' })]);
+    // the next fold: every object new, b edited, c gone, d added
+    const next = keep([e({ id: 'a' }), e({ id: 'b', amt: 2000 }), e({ id: 'd' })]);
+    expect(next[0]).toBe(first[0]);
+    expect(next[1]).not.toBe(first[1]);
+    expect(next[1].amt).toBe(2000);
+    expect(next.map((x) => x.id)).toEqual(['a', 'b', 'd']);
+    // a field gained (deleted) or lost is a change; back as it was, the kept object is the latest one
+    const del = keep([e({ id: 'a', del: 5 }), next[1], next[2]]);
+    expect(del[0]).not.toBe(first[0]);
+    expect(keep([e({ id: 'a' }), next[1], next[2]])[0]).not.toBe(first[0]);
   });
 });

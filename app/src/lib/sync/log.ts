@@ -19,6 +19,7 @@ import {
   type LogBatch, type LogData, type LogEventIn, type LogEventName, type LogLevel, type LogSheet
 } from '#lib/contract/log.ts';
 import { getKey, LIVE } from './storage.ts';
+import { attachLog, isLeaving, logId, renewSession, sessionId } from './logLite.ts';
 import { quietSink } from '#lib/quiet.ts';
 import { keyedSink } from '#lib/keyed.ts';
 
@@ -63,16 +64,11 @@ const env: Env = {
   key: getKey
 };
 
-/** A short random id (session, request, batch): 10 of [0-9a-z]. */
-export function logId(): string {
-  const a = new Uint8Array(10);
-  typeof globalThis.crypto?.getRandomValues === 'function' ? crypto.getRandomValues(a) : a.forEach((_, i) => (a[i] = Math.floor(env.rand() * 256)));
-  return Array.from(a, (x) => (x % 36).toString(36)).join('');
-}
+// (the ids and the page's going: logLite.ts's, the first load's; the session's id the log's batches carry)
+export { leavingNow, logId, markLeaving, sessionId } from './logLite.ts';
 
 const st = {
   on: false,
-  sid: logId(),
   q: 0,
   build: 'dev',
   os: 'other',
@@ -104,8 +100,6 @@ const st = {
   dirty: false
 };
 
-/** This app session's id (sent with each `/api` request as `sid`). */
-export const sessionId = (): string => st.sid;
 /** Whether the log is on (started, not the demo or automation). */
 export const logOn = (): boolean => st.on;
 
@@ -113,19 +107,12 @@ export const logOn = (): boolean => st.on;
 const today = () => new Date(env.now()).toISOString().slice(0, 10);
 
 /** Tests: the environment, and a fresh state. */
-/** The page is going: a pagehide, or the app's own reload (ui-state/reload.ts safeReload). Imports in flight are cut
- *  off by the navigation (13:52 on 11-11: 4 chunk.fail and a js.error 256 ms after an update's reload): no chunk.fail
- *  then, and an error is a warning `leaving`. */
-const isLeaving = { now: false };
-export const markLeaving = (): void => void (isLeaving.now = true);
-/** Whether the page is going (markLeaving, a pagehide): nothing more is asked of the network (ui-state/reload.ts). */
-export const leavingNow = (): boolean => isLeaving.now;
-
 export function configureLog(o: Partial<Env> & { reset?: boolean; on?: boolean }): void {
   const { reset, on, ...rest } = o;
   Object.assign(env, rest);
   if (reset) {
-    Object.assign(st, { sid: logId(), q: 0, ring: [], pending: [], counters: new Map(), n: 0, errors: 0, dropped: { cap: 0, full: 0, day: 0, pending: 0 }, day: { d: '', n: 0 }, folded: new Map(), fps: new Map(), chunk: null, chunkAt: 0, closedUntil: 0, tries: 0, nextTry: 0, sending: false, leavingSend: false, due: 0, dirty: false });
+    renewSession();
+    Object.assign(st, { q: 0, ring: [], pending: [], counters: new Map(), n: 0, errors: 0, dropped: { cap: 0, full: 0, day: 0, pending: 0 }, day: { d: '', n: 0 }, folded: new Map(), fps: new Map(), chunk: null, chunkAt: 0, closedUntil: 0, tries: 0, nextTry: 0, sending: false, leavingSend: false, due: 0, dirty: false });
     sheets.length = 0;
     if (st.timer) clearTimeout(st.timer);
     if (st.idle) clearTimeout(st.idle);
@@ -285,7 +272,7 @@ export function persistLog(): void {
     return [...loud, ...quiet].sort((a, b) => a.q - b.q);
   };
   let ring = keep(st.ring);
-  const save = (r: Ev[]): string => JSON.stringify({ v: 1, s: st.sid, build: st.build, os: st.os, ring: r, pending: st.pending, day: st.day } satisfies Saved);
+  const save = (r: Ev[]): string => JSON.stringify({ v: 1, s: sessionId(), build: st.build, os: st.os, ring: r, pending: st.pending, day: st.day } satisfies Saved);
   let text = save(ring);
   while (text.length > PERSIST_MAX && ring.length) {
     ring = ring.slice(Math.ceil(ring.length / 4));
@@ -380,7 +367,7 @@ function cut(): void {
   // trade: if the relay did take the old id (its ack lost), that batch's events land twice. Rare (3 unacked: offline)
   // and accepted.
   const last = st.pending.length >= PENDING_MAX ? st.pending.at(-1)! : null;
-  if (last && (last.s !== st.sid || last.build !== st.build || last.os !== st.os)) return;
+  if (last && (last.s !== sessionId() || last.build !== st.build || last.os !== st.os)) return;
   const es: LogEventIn[] = last ? [...last.es] : [];
   let size = es.reduce((n, e) => n + JSON.stringify(e).length + 1, 200);
   const had = es.length;
@@ -394,7 +381,7 @@ function cut(): void {
   }
   if (es.length === had) return;
   if (last) st.pending[st.pending.length - 1] = { ...last, b: logId(), es };
-  else st.pending.push({ b: logId(), s: st.sid, build: st.build, os: st.os, es });
+  else st.pending.push({ b: logId(), s: sessionId(), build: st.build, os: st.os, es });
   st.dirty = true;
 }
 
@@ -726,3 +713,6 @@ export function startLog(o: LogStart): () => void {
     removeEventListener('online', online);
   };
 }
+
+// (the calls the first load made before this module loaded, and every one from now: logLite.ts)
+attachLog({ log, count, routeError, persistLog, clearLog });

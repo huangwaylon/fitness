@@ -23,7 +23,8 @@
 // - gym.html runs ジム's two reads inline, before any module (lib/gym/early.ts), its hash in the CSP (every page's: one
 //   _headers policy for all).
 // - money/index.html is お金's own app's shell (routes/money, docs/finance.md): bare as gym.html, its own manifest, name
-//   and icon, and money/precache.json the list its own worker precaches (service-worker/money.ts).
+//   and icon, its static first frame (components/finance/skeleton.ts: the band and 支出を追加 before any script), and
+//   money/precache.json the list its own worker precaches (service-worker/money.ts).
 // - index.html carries the chunks' import map (vite.config.ts chunkImportMap: a chunk imports another by a stable key),
 //   inline before any module, its hash added to the CSP's script-src.
 // - The models (`*.glb`, ~1,800 files, 51 MB) and the room and player packs go as application/x-protobuf: Cloudflare
@@ -35,6 +36,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { BOOT_WATCH_JS } from '../src/lib/ui-state/bootWatch.ts';
 import { GYM_ORIGIN, gymEarlyJs } from '../src/lib/gym/early.ts';
+import { MONEY_SKELETON } from '../src/lib/components/finance/skeleton.ts';
 
 const root = join(import.meta.dirname, '..', 'build-pages');
 const base = (process.env.BASE_PATH ?? '').replace(/\/$/, '');
@@ -164,7 +166,9 @@ if (GYM_EARLY) {
   const links = preloadsOf('money/+page.svelte', noMap);
   const shell = withPreloads(bare, "data-money-preload: お金's own app's chunks", links)
     .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, `<link rel="manifest" href="${base}/money/manifest.webmanifest" />`)
-    .replace('</head>', `\t<title>お金</title>\n\t\t<meta name="apple-mobile-web-app-title" content="お金" />\n\t\t<link rel="apple-touch-icon" href="${base}/money/icon-180.png" />\n\t</head>`);
+    .replace('</head>', `\t<title>お金</title>\n\t\t<meta name="apple-mobile-web-app-title" content="お金" />\n\t\t<link rel="apple-touch-icon" href="${base}/money/icon-180.png" />\n\t\t${MONEY_SKELETON.style}\n\t</head>`)
+    .replace(/<body[^>]*>/, (m) => `${m}\n\t\t${MONEY_SKELETON.body}`);
+  if (!shell.includes('data-money-skel aria-hidden')) throw new Error("headers: no <body> in build-pages/index.html for お金's skeleton");
   if (!shell.includes('/money/manifest.webmanifest')) throw new Error("headers: no <link rel=\"manifest\"> in build-pages/index.html to point at お金's");
   mkdirSync(join(root, 'money'), { recursive: true });
   writeFileSync(join(root, 'money', 'index.html'), shell);

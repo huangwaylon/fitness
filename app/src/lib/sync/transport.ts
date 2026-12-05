@@ -5,7 +5,7 @@ import type { Who } from '#lib/types.ts';
 import type { WhoamiReply } from '#lib/contract/api.ts';
 import { getKey } from './storage.ts';
 import { LIVE_URL } from './liveUrl.ts';
-import { logId, sessionId } from './log.ts';
+import { logId, sessionId } from './logLite.ts';
 
 export type ApiError = 'offline' | 'unauthorized' | 'forbidden' | 'busy' | 'unavailable' | 'bad_request' | 'too_large';
 /** `served`: the relay itself answered the failure (its JSON `unavailable`, or an HTTP 5xx: a Worker or record that

@@ -39,6 +39,7 @@
   "fin.date.yesterday": "昨日",
   "fin.list.emptyTitle": "今月の記録はまだありません",
   "fin.list.emptyText": "買い物やふたりで食べた食事を追加しましょう。",
+  "fin.list.loading": "記録を読み込んでいます…",
   "fin.list.recurring": "定期の支出",
   "fin.entry.expense": "支出",
   "fin.entry.settled": "精算",

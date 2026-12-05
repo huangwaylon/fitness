@@ -3,7 +3,7 @@
 import type { Who } from '#lib/types.ts';
 import { LIVE, getStoredMe, localKV, remove, storeMe, writeRaw } from './storage.ts';
 import { clearQueue } from './queue.ts';
-import { clearLog } from './log.ts';
+import { clearLog } from './logLite.ts';
 
 /** The key for `me`. A different person than before drops that person's unsent queue, log and outbox. */
 export function storeKey(key: string, me: Who): void {

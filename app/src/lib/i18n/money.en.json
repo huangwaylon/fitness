@@ -39,6 +39,7 @@
   "fin.date.yesterday": "Yesterday",
   "fin.list.emptyTitle": "Nothing logged this month",
   "fin.list.emptyText": "Add a grocery run or a meal you split.",
+  "fin.list.loading": "Loading your entries…",
   "fin.list.recurring": "Recurring costs",
   "fin.entry.expense": "Expense",
   "fin.entry.settled": "Settled up",

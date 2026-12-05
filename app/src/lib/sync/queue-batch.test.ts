@@ -7,7 +7,7 @@ import { enqueue, enqueueAll, flush, queued, ackedEvents, lastSentAt, nextRetryA
 import { setKey } from './pairing.ts';
 
 const logged = vi.hoisted(() => [] as [string, Record<string, unknown>, number | undefined][]);
-vi.mock('./log.ts', async (orig) => ({ ...(await orig<typeof import('./log.ts')>()), log: (e: string, d: Record<string, unknown>, l?: number) => void logged.push([e, d, l]) }));
+vi.mock('./logLite.ts', async (orig) => ({ ...(await orig<typeof import('./logLite.ts')>()), log: (e: string, d: Record<string, unknown>, l?: number) => void logged.push([e, d, l]) }));
 
 class Mem implements KV {
   m = new Map<string, string>();

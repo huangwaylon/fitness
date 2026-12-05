@@ -13,10 +13,15 @@
   import { resolve } from '$app/paths';
   import { PEOPLE } from '#lib/config/people.ts';
   import { finAccent } from './accent.svelte.ts';
+  import { MONEY_SKELETON_ID } from './skeleton.ts';
 
   onMount(() => {
     void money.start();
     void registerMoneySw();
+  });
+  // the shell's static first frame (skeleton.ts) goes as this screen's own is in, in the same frame
+  $effect(() => {
+    if (money.state !== 'loading') document.getElementById(MONEY_SKELETON_ID)?.remove();
   });
 </script>
 

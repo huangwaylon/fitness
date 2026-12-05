@@ -8,7 +8,7 @@
 // The send queue and the key live in storage, so a reload loses nothing but an open sheet.
 
 import { version } from '$app/env';
-import { leavingNow, log, markLeaving, persistLog } from '#lib/sync/log.ts';
+import { leavingNow, log, markLeaving, persistLog } from '#lib/sync/logLite.ts';
 import { quiet } from '#lib/quiet.ts';
 
 const KEY = 'island.reloadAt';

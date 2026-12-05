@@ -1,6 +1,8 @@
 // A plant's model on the island (island/farm.ts plantModel): its stage, its yield once ripe, a ripe pumpkin's colour
 // seeded by its plot and ripe time (pumpkinColour: the same on every phone, anew each regrow); the scene's plots.
 import { describe, expect, it } from 'vitest';
+// (the farm's words: the island's catalog, merged in by its shell)
+import '#lib/i18n/island.ts';
 import { FARM, type Plot } from '#lib/contract/farm.ts';
 import { farmScene, plantModel, pumpkinColour, withLive } from './farm.ts';
 import { aboutLine } from './farmUi.svelte.ts';

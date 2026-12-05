@@ -93,16 +93,19 @@ export function startMoney(self: Worker, version: string): void {
   const shell = new URL(MONEY_SHELL, root).href;
   const held = new URL(HELD_KEY, root).href;
   const name = moneyCacheName(version);
+  /** This build's cache, opened once a worker's life (each fetch's own open cost a launch's every file a lookup more). */
+  let opened: Promise<Cache> | null = null;
+  const own = (): Promise<Cache> => (opened ??= caches.open(name));
   /** The listed files (read back from the cache's keys on a worker started later; HELD_KEY isn't one). */
   let files: Promise<Set<string>> | null = null;
   const listed = (): Promise<Set<string>> =>
-    (files ??= caches.open(name).then(async (c) => new Set((await c.keys()).map((r) => r.url).filter((u) => u !== held).map((u) => new URL(u)).map((u) => u.origin + u.pathname))));
+    (files ??= own().then(async (c) => new Set((await c.keys()).map((r) => r.url).filter((u) => u !== held).map((u) => new URL(u)).map((u) => u.origin + u.pathname))));
   const olderCaches = async (): Promise<Cache[]> => Promise.all(staleMoneyCaches(await caches.keys(), name).map((k) => caches.open(k)));
   const openPages = async (): Promise<string[]> => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).map((c) => c.id);
 
   /** The older cache kept for the pages open at activate, gone once none of them is. */
   async function dropHeld(): Promise<void> {
-    const c = await caches.open(name);
+    const c = await own();
     const h = (await (await c.match(held))?.json().catch(() => null)) as Held | null | undefined;
     if (!h || !heldDone(h, await openPages())) return;
     await caches.delete(h.cache);
@@ -114,7 +117,7 @@ export function startMoney(self: Worker, version: string): void {
       const res = await fetch(new URL(MONEY_LIST, root), { cache: 'no-cache' });
       const list = moneyFiles(res.ok ? await res.json() : null, root);
       if (!list) throw new Error(`${MONEY_LIST}: not a list`);
-      await installMoney(list, await caches.open(name), await olderCaches(), root);
+      await installMoney(list, await own(), await olderCaches(), root);
       files = Promise.resolve(new Set(list.map((u) => new URL(u)).map((x) => x.origin + x.pathname)));
       await self.skipWaiting();
     })());
@@ -126,7 +129,7 @@ export function startMoney(self: Worker, version: string): void {
       // (the pages open now run the build before: their lazy views come from its cache till they're gone)
       const open = older.length ? await openPages() : [];
       for (const k of open.length ? older.slice(1) : older) await caches.delete(k);
-      if (open.length) await (await caches.open(name)).put(held, new Response(JSON.stringify({ cache: older[0], clients: open } satisfies Held)));
+      if (open.length) await (await own()).put(held, new Response(JSON.stringify({ cache: older[0], clients: open } satisfies Held)));
       await self.clients.claim();
     })());
   });
@@ -137,11 +140,11 @@ export function startMoney(self: Worker, version: string): void {
     const route = moneyRoute(req, scope, new Set());
     if (route === 'nav') {
       event.respondWith((async () => {
-        const cache = await caches.open(name);
-        const own = await moneyShell(cache, shell, version);
+        const cache = await own();
+        const ownShell = await moneyShell(cache, shell, version);
         const online = self.navigator.onLine !== false;
         event.waitUntil(dropHeld().catch(() => {}));
-        if (own && moneyNav({ own: true, desk: await caches.has(MONEY_DESK), online }) === 'shell') return own;
+        if (ownShell && moneyNav({ own: true, desk: await caches.has(MONEY_DESK), online }) === 'shell') return ownShell;
         // the desk online, or no shell of this version (a worker installed before it was cached): the network, else
         // whatever is cached
         const net = fetch(req).then((r) => (r.ok ? r : null), () => null);
@@ -152,12 +155,13 @@ export function startMoney(self: Worker, version: string): void {
     if (route === 'pass' && (req.method !== 'GET' || new URL(req.url).origin !== new URL(scope).origin)) return;
     event.respondWith((async () => {
       if (moneyRoute(req, scope, await listed()) === 'file') {
-        const hit = await (await caches.open(name)).match(req, { ignoreSearch: true });
+        // (a hashed file is its own URL, no query to ignore: an exact lookup, the cheaper one)
+        const hit = await (await own()).match(req, { ignoreSearch: !hashed(req.url) });
         if (hit) return hit;
       } else if (hashed(req.url)) {
         // an open page of the build before: its own files from its cache (kept while it's open: HELD_KEY)
         for (const c of await olderCaches()) {
-          const hit = await c.match(req, { ignoreSearch: true });
+          const hit = await c.match(req);
           if (hit) return hit;
         }
       }

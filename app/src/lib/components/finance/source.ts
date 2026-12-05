@@ -19,6 +19,8 @@ export interface MoneySource {
   readonly pending: ReadonlySet<string>;
   /** The phone is offline (adds still go: they wait in the queue). */
   readonly offline: boolean;
+  /** No copy kept yet and the first read on its way (a first launch): the list says so, not 「まだありません」. */
+  readonly loading?: boolean;
   /** Write one op (queued, retried until acked); false when it can't be (no key, the guest). */
   send(type: FinType, data: Record<string, unknown>): boolean;
   /** Read the record again (the header's ↻). */

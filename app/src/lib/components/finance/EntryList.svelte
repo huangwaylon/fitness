@@ -19,11 +19,13 @@
     me: PersonId;
     people: People;
     pending: ReadonlySet<string>;
+    /** The first read on its way with nothing kept (MoneySource.loading): said instead of the empty card. */
+    loading?: boolean;
     onedit: (e: FinEntry) => void;
     ondelete: (e: FinEntry) => void;
     onrecord: (d: FinDraft) => void;
   }
-  let { groups, recurring, today, me, people, pending, onedit, ondelete, onrecord }: Props = $props();
+  let { groups, recurring, today, me, people, pending, loading = false, onedit, ondelete, onrecord }: Props = $props();
   const labels = $derived({ today: t('fin.date.today'), yesterday: t('fin.date.yesterday') });
 </script>
 
@@ -67,7 +69,12 @@
   </section>
 {/snippet}
 
-{#if !groups.length && !recurring}
+{#if !groups.length && !recurring && loading}
+  <div class="fcard empty" role="status" aria-busy="true" data-fin-loading>
+    <span class="empty__icon"><span class="spin" aria-hidden="true"></span></span>
+    <p class="empty__text"><Phrases text={t('fin.list.loading')} /></p>
+  </div>
+{:else if !groups.length && !recurring}
   <div class="fcard empty" data-fin-empty>
     <span class="empty__icon"><FinIcon name="wallet" size={28} /></span>
     <p class="empty__title"><Phrases text={t('fin.list.emptyTitle')} /></p>
@@ -79,3 +86,8 @@
     {#each groups as g (g.d)}{@render section(dayLabel(g.d, today, labels, i18n.locale), g.total, g.entries, { 'data-fin-day': g.d }, false, [])}{/each}
   </div>
 {/if}
+
+<style>
+  .spin { width: 1.25rem; height: 1.25rem; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+</style>

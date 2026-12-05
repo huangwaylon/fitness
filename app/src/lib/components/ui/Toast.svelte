@@ -12,11 +12,11 @@
   // inert. Slides down below the status row, holds (the store decides how long), slides up: the store
   // sets `leaving` for the slide-out and then drops it, so it never depends on a Svelte outro.
   // Left: a 36px icon on a pebble (partner's villager for partner events, a visitor's head for their words, しずえ for system ones). Right: one official reaction icon. Tap or swipe up to dismiss.
-  import Host from '../characters/Host.svelte';
-  import OfficialArt from '../characters/OfficialArt.svelte';
+  // (しずえ, the reaction and the ✕: islandKit's, bound by the island's shell, loaded on a bare page by the first toast
+  // that draws one: a plain toast's first frame is its text, the figure in a moment after)
+  import { islandKit, wantIslandKit } from './islandKit.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import Phrases from './Phrases.svelte';
-  import NavButton from './NavButton.svelte';
   import { staticUrl } from '#lib/staticUrl.ts';
 
   /** What the snackbar stands over (`over`): mark a control docked at the screen's foot `data-toast-floor`. */
@@ -49,6 +49,11 @@
   /** The snackbar (an undo, a retry, a low confirmation): small, at the bottom over the floor; else the notice, high. */
   const snack = $derived((!!action || low) && !onclose);
   const face = $derived(snack ? 24 : 36);
+  const kit = $derived(islandKit.current);
+  // (a person's face is the shell's, a visitor's an image: しずえ, a reaction or the ✕ need the kit)
+  $effect(() => {
+    if ((!person && !npc) || (reaction && !snack) || onclose) wantIslandKit();
+  });
 
   let gone = $state(false);
   let startY = 0;
@@ -119,12 +124,12 @@
     <span class="pebble" aria-hidden="true">
       {#if person}{#if personFace}{@const Face = personFace}<Face {person} size={face} />{/if}
       {:else if npc}<img src={staticUrl(`room/npc/${npc}.webp`)} alt="" width={face} height={face} decoding="async" />
-      {:else}<Host head size={face} animate={false} eager />{/if}
+      {:else if kit}<kit.Host head size={face} animate={false} eager />{/if}
     </span>
     <span class="txt"><Phrases {text} /></span>
     {#if action}<button type="button" class="{snack ? 'snack-act' : 'btn small'} act" data-sfx={action.sfx ?? 'undo'} data-toast-act onclick={() => { action.run(); dismiss(); }}>{action.label}</button>
-    {:else if reaction && !snack}<span class="re" aria-hidden="true"><OfficialArt key="reactions/{reaction}" size={28} eager /></span>{/if}
-    {#if onclose}<NavButton kind="close" data-toast-close onclick={() => { onclose(); dismiss(); }} />{/if}
+    {:else if reaction && !snack}<span class="re" aria-hidden="true">{#if kit}<kit.OfficialArt key="reactions/{reaction}" size={28} eager />{/if}</span>{/if}
+    {#if onclose && kit}{@const Close = kit.NavButton}<Close kind="close" data-toast-close onclick={() => { onclose(); dismiss(); }} />{/if}
   </div>
 {/if}
 

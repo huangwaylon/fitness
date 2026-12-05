@@ -169,13 +169,18 @@
           kept = true;
           keepSheet(id, () => (kept = false), () => !!dlg?.open);
         });
+      // a form's first field takes the focus in showModal itself (autofocus), never a control on the way: from a field
+      // focused in the tap (MoneyView's keyboard primer), iOS keeps its keyboard up only while the focus goes field to
+      // field; a later focus() outside a tap raises none
+      const field = focusField ? dlg.querySelector<HTMLInputElement>('input, textarea, select') : null;
+      if (field) field.autofocus = true;
       dlg.showModal();
       if (variant !== 'paper') untrack(() => (settle(d), whenUp(d)));
-      // the sheet itself, not the first control (no stray focus ring); showModal's own focus on that control may have
-      // scrolled it (the undo banner's とりけす comes first), so start at the top
-      dlg.focus({ preventScroll: true });
+      // else the sheet itself, not the first control (no stray focus ring); showModal's own focus on that control may
+      // have scrolled it (the undo banner's とりけす comes first), so start at the top
+      if (!field) dlg.focus({ preventScroll: true });
+      else if (document.activeElement !== field) field.focus({ preventScroll: true });
       dlg.scrollTop = 0;
-      if (focusField) queueMicrotask(() => dlg?.querySelector<HTMLElement>('input, textarea, select')?.focus());
     } else if (!open && dlg.open) dlg.close();
   });
 

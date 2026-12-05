@@ -18,7 +18,10 @@ const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
  *  (Gzipped by the Node that runs it: CI's (its bundled zlib, 1.3) comes out ~0.4 % larger than a Mac's Homebrew
  *  Node on the system's zlib 1.2.12, ~1.5 KB of the first load: check a cap against CI's number, or
  *  `npx node@24 scripts/load-budget.ts` after a build.) */
-const FIRST_JS = 355 * 1024;
+// (360: 2026-12-05 the bare pages' first loads lost the island's figures, log and copy (お金 146 → 104.5 KB); the island
+// keeps every byte of them, but Rolldown splits the modules now shared by fewer pages into more, smaller chunks: ~5 KB
+// of chunk overhead, no new code)
+const FIRST_JS = 360 * 1024;
 const FIRST_CSS = 70 * 1024;
 const PRECACHE = 3.6 * 1024 * 1024;
 /** English Study's sheet chunk with the library's index. */
@@ -36,8 +39,10 @@ const GYM_FONTS = 170 * 1024;
  *  manifest: service-worker/money.ts's list, money/precache.json, and the worker's script, on the wire), never
  *  the island's precache. The JS: the bare root layout alone (Kit, Svelte, the app's i18n and toasts) was 116.5 KB of
  *  it on 2026-11-28 with a placeholder page (/gym's is ~153); お金's whole UI with its queue and copy came to 145.3 (the
- *  kit's Sheet, Lazy and bars ~8, its own ~21: the form and the pairing are chunks of their own, precached), so 147. */
-const MONEY_FIRST_JS = 147 * 1024;
+ *  kit's Sheet, Lazy and bars ~8, its own ~21: the form and the pairing are chunks of their own, precached), so 147.
+ *  2026-12-05: 104.5 (CI's Node ~105), so 107: the toasts' and the error page's figures (ui/islandKit.svelte.ts), the log
+ *  (sync/logLite.ts) and the island's copy (i18n/island.ts) out of every bare page's first load. */
+const MONEY_FIRST_JS = 107 * 1024;
 const MONEY_FIRST_CSS = 21 * 1024;
 const MONEY_FRESH = 300 * 1024;
 /** フレーズ's deck files (lib/english/catalog.ts SHARDS), each gzipped at most. */

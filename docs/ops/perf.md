@@ -27,6 +27,12 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   moment. Compare a deploy's first launches (`shell` new) with and without one (report): 7 days to 11-29, 1.5 / 2.8 s
   beside one vs 1.9 / 4.7 s without; the 1.6 / 7.3 s vs 1.4 / 5.0 s of all warm launches was the mix (relaunches within
   FRESH_MS, `skip`, run warm; a p95 of 20 launches is the slowest).
+- **お金 (/money) on the phone** (12-05): first-load JS 146 → 104.5 KB gz: the toasts' and error page's figures
+  (`ui/islandKit.svelte.ts`: the shell binds them, a bare page loads them with its first figure), the log
+  (`sync/logLite.ts` holds early calls till `sync/log.ts` loads) and the island's copy (`i18n/island.ts`) are off every
+  bare page; the island keeps them (+5 KB of Rolldown's chunk splitting). A static skeleton (CLS 0) paints first:
+  warm FCP 320 → 150 ms at Chromium 4×, 115 → 42 WebKit; the button live as before (~235 / ~80 ms). Content-visibility
+  on day sections broke WebKit taps (scrollIntoView into skipped content): not used.
 - **The model**: `npm run bench`, year 3 compacted ≤ 15 ms.
 - **The island's length**: a band (8 tile rows) is 4 draws and a ~2 MB bake target, ≤ 12 baked (terrain.ts
   `BAND_BUDGET`); draws per frame don't grow with length.

@@ -82,6 +82,7 @@ const NONE: Record<string, string> = {
   'lib/components/wedding/Settings.svelte': 'the names, day, venue, time zone and category fields: the system keyboard clicks (the zone a native dropdown)',
   'lib/components/wedding/TaskForm.svelte': 'a task\'s fields (its title, dates, checklist items): the system keyboard and pickers',
   'lib/components/finance/EntryForm.svelte': 'an entry\'s fields (its amount, note, date): the system keyboard and pickers',
+  'lib/components/finance/MoneyView.svelte': 'the keyboard\'s primer: never tapped (out of sight, focused by 支出を追加\'s tap, which sounds)',
   'lib/components/finance/SplitField.svelte': 'the split\'s slider (a drag, no tap)',
   'lib/components/finance/TemplateForm.svelte': 'a recurring cost\'s fields (its name, amount, category, day): the system keyboard and pickers',
   'lib/components/finance/MoneyPair.svelte': 'the code field: the system keyboard clicks',

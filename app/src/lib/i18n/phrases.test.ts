@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { nameParts, phrases } from './phrases.ts';
-import ja from './ja.json';
+import jaCore from './ja.json';
+import jaIsland from './island.ja.json';
+const ja = { ...jaCore, ...jaIsland };
 import jaRooms from './rooms.ja.json';
 
 const lines = (t: string) => phrases(t).map((p) => p.join(''));
