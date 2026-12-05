@@ -4,7 +4,7 @@
 // one, only add.
 import { newId } from '../source.ts';
 
-/** Each kind's id prefix. */
+/** Each kind's id prefix. @internal (exported for the tests) */
 export const KIND = Object.freeze({
   /** A cell typed (EntryTable). */
   edit: 'dke',

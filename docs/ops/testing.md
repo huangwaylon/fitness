@@ -59,8 +59,9 @@ E2E_RENDER=none npm run e2e -- --project=chromium      # the logic tier
 WebGL after a test with sound: one worker per test.
 
 ## Before you push
-1. `npm run verify` (`-- --quick`, `-- --build`): lockfile, `check`, `knip`, vitest, quarantine owners, docs-check
-   (rename a heading and its citations together). `.githooks/pre-push` runs it planned by `scripts/verifyPlan.ts`
+1. `npm run verify` (`-- --quick`, `-- --build`): lockfile, `check`, `knip` (then `scripts/knip-prod.ts`: production
+   mode over the money's folders, a test-only export red unless `@internal (exported for the tests)` or `@public (who)`),
+   vitest, quarantine owners, docs-check (rename a heading and its citations together). `.githooks/pre-push` runs it planned by `scripts/verifyPlan.ts`
    (nothing for a verified tree; >50 MB of new blobs needs `BIG_PUSH=1`).
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
 3. `npm run push`: rebase, push, again if main moved. Then `gh run watch`, then the full tier.

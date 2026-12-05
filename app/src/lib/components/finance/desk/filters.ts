@@ -96,7 +96,7 @@ function entryInView(e: FinEntry, f: DeskFilter, words: readonly string[], linke
   return words.every((w) => hay.includes(w));
 }
 
-/** Whether an entry is in the view. */
+/** Whether an entry is in the view. @internal (exported for the tests) */
 export const matches = (e: FinEntry, f: DeskFilter, linked: Linked = NONE): boolean => entryInView(e, f, wordsOf(f.q), linked);
 
 /** What an entry moves the balance by, from A's side (positive: B owes A more); 0 when deleted. */

@@ -24,7 +24,8 @@ export function instanceOf(id: string): { tpl: string; month: string } | null {
 /** A template's due date in a month: its day, clamped to the month's last (dates.ts dayInMonth). @public (desk/bankStage.ts) */
 export const dueDate = (t: Pick<FinTemplate, 'day'>, month: string): string => dayInMonth(month, t.day);
 
-/** Whether an amount is what a template costs: any for a variable cost (`amt` null), else exactly its own. */
+/** Whether an amount is what a template costs: any for a variable cost (`amt` null), else exactly its own.
+ *  @public (recurringNear.ts) */
 export const fitsAmount = (t: Pick<FinTemplate, 'amt'>, yen: number): boolean => t.amt === null || t.amt === yen;
 
 /** The entry a template would post for a month. */

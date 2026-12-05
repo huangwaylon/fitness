@@ -12,7 +12,7 @@ import { GRID_KINDS, kindOf } from './batchKind.ts';
 
 type Data = Record<string, unknown>;
 
-/** One slot's change: its data before (null: the slot was empty) and after. */
+/** One slot's change: its data before (null: the slot was empty) and after. @public (desk/bankStage.ts) */
 export interface Op {
   type: FinType;
   before: Data | null;
@@ -59,7 +59,8 @@ export type BulkChange =
   | { kind: 'del' }
   | { kind: 'restore' };
 
-/** The entry after a change, or null when it changes nothing (already so, or not for it: a settlement's share). */
+/** The entry after a change, or null when it changes nothing (already so, or not for it: a settlement's share).
+ *  @internal (exported for the tests) */
 export function changed(e: FinEntry, c: BulkChange, now: number): FinEntry | null {
   const { del: _d, ...live } = e;
   let next: FinEntry;

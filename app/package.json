@@ -36,7 +36,7 @@
     "bench": "node scripts/bench-model.ts",
     "leak": "node scripts/leak-probe.ts",
     "perf:start": "node scripts/perf-start.ts",
-    "knip": "knip",
+    "knip": "knip && node scripts/knip-prod.ts",
     "verify": "node scripts/verify.ts",
     "push": "node scripts/push.ts",
     "english:hashes": "node scripts/english-hashes.ts",

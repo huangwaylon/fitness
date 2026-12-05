@@ -7,6 +7,7 @@
 /** The presets, in swatch order; indigo (藍) is the default. */
 export const ACCENTS = ['indigo', 'pine', 'teal', 'plum', 'sepia'] as const;
 export type Accent = (typeof ACCENTS)[number];
+/** @internal (exported for the tests) */
 export const DEFAULT_ACCENT: Accent = 'indigo';
 const ACCENT_KEY = 'island.money.accent';
 

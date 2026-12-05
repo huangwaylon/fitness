@@ -15,7 +15,7 @@ const css = `#${MONEY_SKELETON_ID}{position:fixed;inset:0;z-index:10;background:
 #${MONEY_SKELETON_ID} .add{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:3.5rem;margin:14px calc(12px + env(safe-area-inset-right,0px)) 0 calc(12px + env(safe-area-inset-left,0px));border-radius:16px;background:#efeae3;color:#756c62}
 @media (min-width:900px){#${MONEY_SKELETON_ID}{display:none}}`;
 
-/** The skeleton's style (into the head) and markup (first in the body). */
+/** The skeleton's style (into the head) and markup (first in the body). @public (scripts/headers.ts) */
 export const MONEY_SKELETON = {
   style: `<style data-money-skel-style>${css}</style>`,
   body: `<div id="${MONEY_SKELETON_ID}" data-money-skel aria-hidden="true"><div class="h"><div class="b"><i></i><i></i></div><div class="a"><i></i><i></i></div></div><div class="add">支出を追加</div></div>`

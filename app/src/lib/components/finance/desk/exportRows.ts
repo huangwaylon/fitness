@@ -31,7 +31,8 @@ export function exportTable(rows: readonly FinEntry[], names: Record<PersonId, s
   ];
 }
 
-/** One CSV cell: quoted when it holds a comma, a quote, a line break or edge spaces (quotes doubled). */
+/** One CSV cell: quoted when it holds a comma, a quote, a line break or edge spaces (quotes doubled).
+ *  @internal (exported for the tests) */
 export function csvCell(v: Cell): string {
   if (typeof v === 'number') return String(v);
   const s = defuse(v);

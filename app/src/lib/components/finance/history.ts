@@ -89,7 +89,7 @@ export function diffFields(before: Data | null, after: Data, skip: readonly stri
 }
 
 /** A finlog row as a change; null for a no-op (nothing but a delete's time or an older import's mark moved) or a row not
- *  readable. */
+ *  readable. @internal (exported for the tests) */
 export function changeOf(r: FinLogRow): Change | null {
   const [seq, at, who, type, id, b, a, g] = r;
   const before = parse(b), after = parse(a);
@@ -114,7 +114,8 @@ function kindOfGroup(grp: Pick<Group, 'g' | 'who' | 'rows'>): GroupKind {
   return grp.rows.length < 2 ? 'single' : h;
 }
 
-/** Changes (newest first) grouped: the consecutive ones of one batch (`g`) one group; a change of none its own. */
+/** Changes (newest first) grouped: the consecutive ones of one batch (`g`) one group; a change of none its own.
+ *  @internal (exported for the tests) */
 export function groupsOf(changes: readonly Change[]): Group[] {
   const out: Group[] = [];
   for (const c of changes) {

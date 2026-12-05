@@ -48,7 +48,7 @@ export const rangeRows = (g: Range): number => g.r1 - g.r0 + 1;
 export const rangeCols = (g: Range): number => g.c1 - g.c0 + 1;
 /** More than the one cell. */
 export const isMulti = (g: Range): boolean => g.r1 > g.r0 || g.c1 > g.c0;
-/** A position kept inside `rows` × `cols` (rows ≥ 1). */
+/** A position kept inside `rows` × `cols` (rows ≥ 1). @internal (exported for the tests) */
 export const clampPos = (p: Pos, rows: number, cols: number): Pos => ({ r: Math.max(0, Math.min(rows - 1, p.r)), c: Math.max(0, Math.min(cols - 1, p.c)) });
 
 /** Where a key moves the cursor (null: not a move). `page`: rows a PageUp / PageDown moves; `rows` the last row + 1. */
@@ -136,7 +136,8 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
 export const parseBlock = (text: string): string[][] => parseTable(text, { delim: text.includes('\t') ? '\t' : ',', trim: false, blank: 'keep', pad: true });
 
 /** One TSV cell as Google Sheets writes it: quoted (quotes doubled) when it holds a tab, a line break or a quote. A text
- *  a spreadsheet would run as a formula gets exportRows' leading `'` (read back off: cellWrite). */
+ *  a spreadsheet would run as a formula gets exportRows' leading `'` (read back off: cellWrite).
+ *  @internal (exported for the tests) */
 export function tsvCell(s: string): string {
   const v = defuse(s, true);
   return /[\t\r\n"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
