@@ -24,8 +24,8 @@ describe('the entry form (the phone’s outputs, unchanged)', () => {
     expect(entryOf({ ...newDraft('A', '2026-11-20', cfg), amt: '5', desc: '  ランチ ' }, 'x', cfg)?.desc).toBe('ランチ');
     expect(newDraft('A', '2026-11-20', { cats: [] }).cat).toBe('');
   });
-  it('an edit keeps its share pinned (a payer switch keeps it) and drops the import mark and a delete', () => {
-    const d = draftOf(e({ ps: 7000, imp: 1, del: 5 }), cfg);
+  it('an edit keeps its share pinned (a payer switch keeps it) and drops a delete', () => {
+    const d = draftOf(e({ ps: 7000, del: 5 }), cfg);
     expect(d.held).toEqual({ mode: 'custom', pct: 70, ps: 7000 });
     expect(entryOf({ ...d, payer: 'B' }, 'e1', cfg)).toEqual({ id: 'e1', k: 'x', d: '2026-11-03', amt: 1000, payer: 'B', ps: 7000, desc: 'スーパー', cat: '食費' });
   });

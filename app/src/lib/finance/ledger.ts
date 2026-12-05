@@ -37,8 +37,7 @@ export interface LedgerFold {
 export function ledgerFold(rows: Iterable<FinRow>, into: LedgerFold = { all: new Map(), tpls: new Map(), config: null, bad: 0 }): LedgerFold {
   for (const { type, d } of rows) {
     if (type === 'fin_e') {
-      // the import's mark is the record's to set, so a row from the record may carry it
-      const e = finEntryOf(d, { imp: true });
+      const e = finEntryOf(d);
       if (e) into.all.set(e.id, e);
       else into.bad++;
     } else if (type === 'fin_t') {

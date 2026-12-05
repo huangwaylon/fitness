@@ -1,9 +1,9 @@
-// The money contract (contract/finance.ts): the four ops read (known keys only, integer yen and basis points, the id
-// shapes, the import's mark), the texts cleaned as the record keeps them, the slots, the split's exact arithmetic and
+// The money contract (contract/finance.ts): the ops read (known keys only, integer yen and basis points, the id
+// shapes), the texts cleaned as the record keeps them, the slots, the split's exact arithmetic and
 // the all-time balance.
 import { describe, expect, it } from 'vitest';
 import {
-  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, FIN_RULES_MAX, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finNet, finSplit, finTemplateOf, finValid, type FinEntry
+  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finNet, finSplit, finTemplateOf, finValid, type FinEntry
 } from './finance.ts';
 import { finSlot, isFinType } from './finSlot.ts';
 import { mulberry32 } from '../random.ts';
@@ -22,15 +22,13 @@ describe('the types', () => {
 });
 
 describe('an entry', () => {
-  it('reads an expense, a settlement, a deleted one and an imported one (the import only)', () => {
+  it('reads an expense, a settlement, a deleted one; never one marked imp (the older import\'s)', () => {
     expect(finEntryOf(entry())).toEqual(entry());
     expect(finEntryOf(entry({ k: 's', ps: 0, cat: '' }))).toMatchObject({ k: 's', ps: 0 });
     expect(finEntryOf(entry({ del: T }))).toMatchObject({ del: T });
     expect(finEntryOf(entry({ id: 'rent-1#2026-02' }))).toMatchObject({ id: 'rent-1#2026-02' });
     expect(finEntryOf(entry({ desc: '' }))).toMatchObject({ desc: '' });
     expect(finEntryOf(entry({ imp: 1 }))).toBeNull();
-    expect(finEntryOf(entry({ imp: 1 }), { imp: true })).toMatchObject({ imp: 1 });
-    expect(finEntryOf(entry({ imp: true }), { imp: true })).toBeNull();
     // a refund: an expense's negative amount (never a settlement's, never 0)
     expect(finEntryOf(entry({ amt: -800 }))).toMatchObject({ amt: -800 });
     expect(finEntryOf(entry({ amt: -FIN_AMT_MAX }))).not.toBeNull();
@@ -96,11 +94,10 @@ describe('the config', () => {
   });
 });
 
-describe('the config\'s import rules (retired with the bank lines): an older config with them still reads, never with them', () => {
-  it('rules (≤ FIN_RULES_MAX, whatever they hold) read past, the config read out without them; more, or not a list, refused', () => {
-    expect(finConfigOf(cfg({ rules: [{ p: 'マーケット', m: 'share' }, 7] }))).toEqual({ cats: ['Food', 'Home'], split: { A: 8000, B: 2000 }, notes: ['weekly shop'] });
-    expect(finConfigOf(cfg({ rules: Array.from({ length: FIN_RULES_MAX }, () => ({})) }))).not.toBeNull();
-    for (const rules of [Array.from({ length: FIN_RULES_MAX + 1 }, () => ({})), {}, 'x']) expect(finConfigOf(cfg({ rules })), JSON.stringify(rules).slice(0, 40)).toBeNull();
+describe('the config: never import rules (retired with the bank lines)', () => {
+  it('a config with rules is refused (the rebuild wrote it without)', () => {
+    expect(finConfigOf(cfg({ rules: [] }))).toBeNull();
+    expect(finConfigOf(cfg())).not.toBeNull();
   });
 });
 

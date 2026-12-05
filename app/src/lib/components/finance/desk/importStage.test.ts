@@ -1,26 +1,30 @@
-// The desk's 取り込み, staging (importStage.ts): each row's group (new / excluded before / imported / money in / needs
-// review) and Include (off by default; a rule pre-sets it; a look-alike never), the split presets, the reconciliation
-// to the yen with the split of what's included, and the commit: the included as entries, ≤ BATCH_MAX ops a batch
-// (`dki…`). A re-import is 0 new.
+// The desk's 取り込み of a table, staging (importStage.ts; a bank statement's is bankStage.test.ts): each row's group
+// (new / imported / money in / needs review) and Include (off by default), the split presets, the reconciliation to the
+// yen with the split of what's included, and the commit: the included as entries, ≤ BATCH_MAX ops a batch (`dki…`).
+// A re-import of the file's ids is 0 new.
 // Synthetic rows.
 import { describe, expect, it } from 'vitest';
-import type { FinEntry, FinRule } from '#lib/contract/finance.ts';
+import type { FinEntry } from '#lib/contract/finance.ts';
 import { ledgerOf } from '#lib/finance/ledger.ts';
 import { parseTable } from '#lib/contract/statement.ts';
-import { srcRows } from './importFormats.ts';
-import { entryOfStaged, fingerprint, IMPORT_SPLIT, importBatches, importOps, inView, LIKE_DAYS, reconcile, SPLIT_PRESETS, stage, type Edit, type Staged, type StageOptions, type View } from './importStage.ts';
+import { guessMapping, srcRows } from './importFormats.ts';
+import { entryOfStaged, IMPORT_SPLIT, importBatches, importOps, inView, LIKE_DAYS, reconcile, SPLIT_PRESETS, stage, type Edit, type Staged, type StageOptions, type View } from './importStage.ts';
 import { BATCH_MAX, type Batch } from './batches.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
-const bank = (d: string, shop: string, out: string | number, bal: number, inn: string | number = '') => [d, shop, 'JPY', String(inn), String(out), String(bal)].join('\t');
-const RULES: FinRule[] = [{ p: 'ドラッグ', m: 'own', cat: 'Household' }, { p: '振込 ハナコ', m: 'settle' }, { p: 'ATM', m: 'skip' }];
-const OPTS: StageOptions = { format: 'bank', payer: 'A', share: IMPORT_SPLIT, rules: [], useRules: true };
+/** A table's row (mapped by hand: date, memo, money out, money in, the row's id). */
+const row = (d: string, shop: string, out: string | number, inn: string | number = '', id = '') => [d, shop, String(out), String(inn), id].join(',');
+const OPTS: StageOptions = { format: 'generic', payer: 'A', share: IMPORT_SPLIT };
 const LINES = [
-  bank('2026年9月1日', 'ミドリ商店', 1500, 98500), bank('2026年9月2日', 'ドラッグ アオバ', 800, 97700), bank('2026年9月3日', '振込 ハナコ', 20000, 77700),
-  bank('2026年9月4日', 'ATM', 10000, 67700), bank('2026年9月5日', 'サクラ食堂', 1200, 66500), bank('2026年9月31日', 'ミドリ商店', 300, 66200),
-  bank('2026年9月6日', '給与', '', 266200, 200000)
+  row('2026/9/1', 'ミドリ商店', 1500, '', 'r1'), row('2026/9/2', 'ドラッグ アオバ', 800, '', 'r2'), row('2026/9/3', '振込 ハナコ', 20000, '', 'r3'),
+  row('2026/9/4', 'ATM', 10000, '', 'r4'), row('2026/9/5', 'サクラ食堂', 1200, '', 'r5'), row('2026/9/31', 'ミドリ商店', 300, '', 'r6'), row('2026/9/6', '給与', '', 200000, 'r7')
 ];
-const src = (lines = LINES) => srcRows('bank', parseTable(lines.join('\n')), { names }).rows;
+const HEAD = '日付,メモ,出金,入金,ID';
+function src(lines = LINES) {
+  const t = parseTable([HEAD, ...lines].join('\n'));
+  let k = 0;
+  return srcRows('generic', t, { names, ...guessMapping(t), newId: () => `n${k++}` }).rows;
+}
 const none = new Map<string, FinEntry>();
 const groups = (s: Staged[]) => s.map((r) => [r.group, r.inc]);
 /** The record after a commit's batches (entries and marks), over `before`. */
@@ -36,15 +40,6 @@ describe('staging a bank statement', () => {
     expect(s[5].why).toMatch(/Date unreadable/);
     expect(s[6].why).toMatch(/Money in/);
     expect(SPLIT_PRESETS).toEqual([8000, 10000, 5000]);
-  });
-
-  it('a rule pre-sets a row (included at its split and category, or excluded), and stays overridable', () => {
-    const s = stage(src(), { ...OPTS, rules: RULES }, new Map(), none);
-    expect(s.slice(0, 5).map((r) => [r.inc, r.e.k, r.e.ps, r.e.cat, r.why])).toEqual([
-      [false, 'x', 8000, '', ''], [true, 'x', 10000, 'Household', 'Rule “ドラッグ”'], [true, 's', 0, '', 'Rule “振込 ハナコ”'], [false, 'x', 8000, '', 'Rule “ATM”: skip'], [false, 'x', 8000, '', '']
-    ]);
-    const o = stage(src(), { ...OPTS, rules: RULES }, new Map<number, Edit>([[1, { inc: false }], [3, { inc: true }]]), none);
-    expect([o[1].inc, o[3].inc]).toEqual([false, true]);
   });
 
   it('edits: Include, a preset, the payer, a category; the date fixed leaves review; money in never includable', () => {
@@ -63,24 +58,20 @@ describe('staging a bank statement', () => {
     expect((['new', 'in', 'dup', 'credit', 'bad'] as View[]).map(n)).toEqual([5, 1, 0, 1, 1]);
   });
 
-  it('a look-alike (same day, yen and memo, folded) flagged with its entry, never pre-set; the same row twice in a file', () => {
-    const typed: FinEntry = { id: 'phone-1', k: 'x', d: '2026-09-05', amt: 1200, payer: 'B', ps: 5000, desc: 'さくら食堂', cat: '' };
-    expect(fingerprint('2026-09-05', 1200, 'サクラ 食堂')).toBe(fingerprint(typed.d, typed.amt, typed.desc));
-    const s = stage(src(), { ...OPTS, rules: [{ p: 'サクラ', m: 'share' }] }, new Map(), new Map([['phone-1', typed]]));
-    expect(s[4]).toMatchObject({ group: 'new', inc: false, like: 'phone-1', why: 'Rule “サクラ”' });
-    const twice = srcRows('export', parseTable('日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID\n2026-09-01,a,F,ウェイ,100,0,1,支出,,0,x\n2026-09-02,b,F,ウェイ,100,0,2,支出,,0,x'), { names }).rows;
-    expect(stage(twice, { ...OPTS, format: 'export', useRules: false }, new Map(), none).map((r) => [r.group, r.why])).toEqual([['new', ''], ['dup', 'The same row twice in the file']]);
+  it('the same row twice in a file: the second a duplicate; a row without an id gets a new one', () => {
+    const twice = srcRows('export', parseTable('日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID\n2026-09-01,a,F,ウェイ,100,0,1,支出,,0,x\n2026-09-02,b,F,ウェイ,100,0,2,支出,,0,x\n2026-09-03,c,F,ウェイ,100,0,3,支出,,0,'), { names, newId: () => 'new1' }).rows;
+    expect(stage(twice, { ...OPTS, format: 'export' }, new Map(), none).map((r) => [r.e.id, r.group, r.why])).toEqual([['x', 'new', ''], ['x', 'dup', 'The same row twice in the file'], ['new1', 'new', '']]);
   });
 
   it('a look-alike: the same yen within LIKE_DAYS, any memo (the nearest); never a deleted one or another yen', () => {
     const hand = (id: string, d: string, amt = 1200, o: Partial<FinEntry> = {}): [string, FinEntry] => [id, { id, k: 'x', d, amt, payer: 'B', ps: 5000, desc: 'lunch', cat: '', ...o }];
-    const like = (...es: [string, FinEntry][]) => stage(src(), { ...OPTS, rules: [{ p: 'サクラ', m: 'share' }] }, new Map(), new Map(es))[4];
+    const like = (...es: [string, FinEntry][]) => stage(src(), OPTS, new Map(), new Map(es))[4];
     expect(LIKE_DAYS).toBe(3);
     // (サクラ食堂 ¥1,200 on 2026-09-05)
     expect(like(hand('far', '2026-09-01'), hand('near', '2026-09-07'), hand('nearer', '2026-09-04'))).toMatchObject({ like: 'nearer', inc: false });
     expect(like(hand('edge', '2026-09-08')).like).toBe('edge');
     expect(like(hand('late', '2026-09-09'), hand('yen', '2026-09-05', 1201), hand('gone', '2026-09-05', 1200, { del: 1 })))
-      .toMatchObject({ like: null, inc: true });
+      .toMatchObject({ like: null, inc: false });
     expect(like(hand('next-month', '2026-10-05')).like).toBeNull();
   });
 });
@@ -100,7 +91,7 @@ describe('the reconciliation', () => {
     // an amount edited off the statement's: no longer balanced
     expect(reconcile(stage(src(), OPTS, new Map([[5, { d: '2026-09-30' }], [0, { amt: 1600 }]]), none), [], 'A').balanced).toBe(false);
     // an amount unread (a fraction) and fixed by hand: the statement's debit is the one typed
-    const frac = srcRows('bank', parseTable(bank('2026年9月1日', 'ミドリ商店', '1500.5', 1)), { names }).rows;
+    const frac = src([row('2026/9/1', 'ミドリ商店', '1500.5')]);
     const f = stage(frac, OPTS, new Map(), none);
     expect([f[0].group, reconcile(f, [], 'A').debits.unknown]).toEqual(['bad', 1]);
     const ff = stage(frac, OPTS, new Map([[0, { amt: 1500 }]]), none);
@@ -120,8 +111,7 @@ describe('the commit and the next statement', () => {
   });
 
   it('≤ BATCH_MAX ops a batch, `dki…` ids, labels naming the part and the entries', () => {
-    const lines = Array.from({ length: BATCH_MAX + 4 }, (_, i) => bank('2026年9月1日', `ミドリ商店${i}`, 100 + i, 10_000 - i));
-    const rows = srcRows('bank', parseTable(lines.join('\n')), { names }).rows;
+    const rows = src(Array.from({ length: BATCH_MAX + 4 }, (_, i) => row('2026/9/1', `ミドリ商店${i}`, 100 + i)));
     const s = stage(rows, OPTS, new Map(rows.map((_, i) => [i, { inc: i !== 0 }])), none);
     let k = 0;
     const b = importBatches(s, () => `dki${k++}`);

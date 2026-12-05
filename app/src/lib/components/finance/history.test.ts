@@ -39,6 +39,11 @@ describe('a row as a change', () => {
     const back = ch(row(e({ del: 5 }), e()));
     expect([back.kind, back.net, changeLine(back, names)]).toEqual(['restore', 1600, 'スーパー 元に戻す']);
   });
+  it('an old row marked by the older import (`imp`, before the rebuild) still moves the balance: never read as ¥0', () => {
+    expect(ch(row(null, { ...e(), imp: 1 })).net).toBe(1600);
+    expect(ch(row({ ...e(), imp: 1 }, e({ amt: 3400 }))).net).toBe(100);
+    expect(ch(row({ ...e(), imp: 1 }, { ...e({ del: 5 }), imp: 1 })).net).toBe(-1600);
+  });
   it('a no-op is never a change: the same data, a delete again (only its time moved), only the import\'s mark', () => {
     expect(changeOf(row(e(), e()))).toBeNull();
     expect(changeOf(row(e({ del: 5 }), e({ del: 9 })))).toBeNull();

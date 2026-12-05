@@ -51,10 +51,10 @@ describe('a phone’s money writes', () => {
 
 describe('each action’s op and its toast', () => {
   const tpl: FinTemplate = { id: 't1', desc: '家賃', cat: '住居', payer: 'B', amt: 120000, ps: null, months: [], day: 27, from: '2026-01', to: null };
-  it('an add or an edit: the entry live (a delete cleared), never the import’s mark; 追加しました / 保存しました', () => {
+  it('an add or an edit: the entry live (a delete cleared); 追加しました / 保存しました', () => {
     const src = fakeSource();
     saveEntry(src, e(), false);
-    saveEntry(src, e({ imp: 1, del: 5, amt: 2000 }), true);
+    saveEntry(src, e({ del: 5, amt: 2000 }), true);
     expect(src.sent).toEqual([{ type: 'fin_e', data: e() }, { type: 'fin_e', data: e({ amt: 2000 }) }]);
     expect(h.toasts).toEqual(['追加しました', '保存しました']);
   });
@@ -62,8 +62,8 @@ describe('each action’s op and its toast', () => {
     vi.useFakeTimers({ now: Date.parse('2026-11-28T03:00:00Z') });
     try {
       const src = fakeSource();
-      removeEntry(src, e({ imp: 1 }));
-      restoreEntry(src, e({ del: 123, imp: 1 }));
+      removeEntry(src, e());
+      restoreEntry(src, e({ del: 123 }));
       expect(src.sent.map((s) => s.data)).toEqual([{ ...e(), del: Date.parse('2026-11-28T03:00:00Z') }, e()]);
       expect(h.toasts).toEqual(['削除しました', '元に戻しました']);
     } finally {

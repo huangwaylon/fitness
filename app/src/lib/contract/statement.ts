@@ -129,7 +129,7 @@ function yenOf(bad: string[], cell: string): number | null {
 }
 
 /** A statement's row as a line, or null when it isn't a transaction (no 年月日 date first). */
-export function bankLine(cells: readonly string[], n: number): BankLine | null {
+function bankLine(cells: readonly string[], n: number): BankLine | null {
   const first = cells[0]?.normalize('NFKC').trim() ?? '';
   if (!BANK_DATE.test(first)) return null;
   const bad: string[] = [];

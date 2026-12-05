@@ -43,7 +43,7 @@ import { errName } from './log.ts';
 import { isLogId, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { roleOfKey } from './auth.ts';
 import { guestMayWrite, guestSees, rowsFor } from '../../app/src/lib/contract/guest.ts';
-import { FIN_CFG_CHARS, finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
+import { finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
 import { BANK_FIXED, finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
 import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
@@ -602,7 +602,7 @@ export class StoreCore {
     const json = JSON.stringify(data);
     // (the wedding note its own cap: a document, contract/wedding.ts; a hike's track its own: contract/hikeTrack.ts; the
     // money's config with its import rules: contract/finance.ts)
-    const cap = body.type === 'wnote' ? WNOTE_DATA_CHARS : body.type === 'hike_trk' ? HIKE_TRK_CHARS : body.type === 'fin_c' ? FIN_CFG_CHARS : MAX_EVENT_DATA_CHARS;
+    const cap = body.type === 'wnote' ? WNOTE_DATA_CHARS : body.type === 'hike_trk' ? HIKE_TRK_CHARS : MAX_EVENT_DATA_CHARS;
     if (json.length > cap) return fail('too_large');
     const subject = eventSubject(body.type, data, me);
     // an island day before yesterday (a phone back after days away sends the row it queued then): that day is over, so
@@ -747,7 +747,7 @@ export class StoreCore {
     if (data.x === undefined) return null;
     const row = this.base.slotRow(`fin_e|${String(data.x)}`);
     const rec = row ? this.base.rowRec(row.data, 'fin') : null;
-    const e = rec ? finEntryOf(rec, { imp: true }) : null;
+    const e = rec ? finEntryOf(rec) : null;
     const line = finBankOf(data);
     if (!e || e.del !== undefined) return 'no such entry';
     return line && linkAgrees(me as 'A' | 'B', line.yen, e) ? null : 'link disagrees';

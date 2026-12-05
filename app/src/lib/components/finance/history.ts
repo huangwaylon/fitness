@@ -46,7 +46,8 @@ export interface Change {
   kind: ChangeKind;
   before: Data | null;
   after: Data;
-  /** The fields that changed (never `id` or the import's mark; `del` only when it flips, never a delete's new time). */
+  /** The fields that changed (never `id`, nor an older import's `imp`, still in old fin_log rows; `del` only when it
+   *  flips, never a delete's new time). */
   fields: [string, unknown, unknown][];
   /** What it moved the all-time balance by (A's side, yen; 0 but for entries). */
   net: number;
@@ -65,9 +66,10 @@ const parse = (s: string | null): Data | null => {
   }
 };
 const deleted = (d: Data | null): boolean => d?.del !== undefined && d?.del !== null;
-/** The balance an entry's data adds (A's side): 0 for a deleted or unreadable one. */
+/** The balance an entry's data adds (A's side): 0 for a deleted or unreadable one. An old row's `imp` (the older
+ *  import's mark, before the rebuild) is dropped first: the contract no longer reads an entry carrying it. */
 const netOf = (d: Data | null): number => {
-  const e = d && finEntryOf(d, { imp: true });
+  const e = d && finEntryOf(Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'imp')));
   return e ? finNet([e]) : 0;
 };
 const SKIP = ['id', 'imp', 'del'];
@@ -84,7 +86,7 @@ export function diffFields(before: Data | null, after: Data, skip: readonly stri
     .map((k) => [k, before?.[k] ?? null, after[k] ?? null]);
 }
 
-/** A finlog row as a change; null for a no-op (nothing but a delete's time or the import's mark moved) or a row not
+/** A finlog row as a change; null for a no-op (nothing but a delete's time or an older import's mark moved) or a row not
  *  readable. */
 export function changeOf(r: FinLogRow): Change | null {
   const [seq, at, who, type, id, b, a, g] = r;

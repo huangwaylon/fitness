@@ -179,18 +179,10 @@ describe('the record: members only (the second layer, behind the gate)', () => {
   });
 });
 
-describe('the import rules on the config (retired with the bank lines; an older config\'s still read till the rebuild)', () => {
-  it('a config with rules is still kept (the rebuild rewrites it without), up to 200, read out without them', () => {
-    const rules = Array.from({ length: 200 }, (_, i) => ({ p: `店${i}`.padEnd(60, 'x'), m: 'share', cat: 'カ'.repeat(40) }));
-    expect(JSON.stringify({ ...cfg, rules }).length).toBeGreaterThan(20_000);
-    expect(a('event', ev('r1', 'fin_c', { ...cfg, rules }))).toMatchObject({ ok: true });
-    expect(a('event', ev('r2', 'fin_c', { ...cfg, rules: [...rules, rules[0]] }))).toEqual({ ok: false, error: 'bad_request' });
-    expect(b('event', ev('r3', 'fin_c', cfg))).toMatchObject({ ok: true });
-  });
-  it('the guest\'s config with rules refused at the gate and by the record', async () => {
-    expect(finGate(JSON.stringify({ action: 'event', type: 'fin_c', data: { ...cfg, rules: [] } }))).toBe(true);
-    expect(g('event', ev('g1', 'fin_c', { ...cfg, rules: [] }))).toMatchObject({ ok: false, error: 'forbidden' });
-    expect(finLog()).toEqual([]);
+describe('the config never holds import rules (retired with the bank lines)', () => {
+  it('a config with rules is refused; one without kept', () => {
+    expect(a('event', ev('r1', 'fin_c', { ...cfg, rules: [] }))).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('event', ev('r2', 'fin_c', cfg))).toEqual({ ok: true });
   });
 });
 

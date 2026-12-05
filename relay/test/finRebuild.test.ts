@@ -200,7 +200,8 @@ describe('the run\'s sending (sendPlan)', () => {
 
 describe('the run (as A, ordinary groups)', () => {
   it('takes the record to v2: entries without imp, the config without rules, a line each; a plan again empty; fincheck clean; the balance kept; B and the guest see none', () => {
-    const netBefore = store.fin.check().net;
+    // (the balance of the entries as read, their older mark aside)
+    const netBefore = finNet(read().filter((r) => r.type === 'fin_e').map((r) => ({ ...r.d, imp: undefined }) as never));
     const p = planRebuild(lines, read(), CONFIRM, '202612060300');
     for (const grp of p.groups) expect(a('events', { events: grp.events }).results.every((r: { ok: boolean }) => r.ok)).toBe(true);
     const again = planRebuild(lines, read(), CONFIRM, '202612060301');

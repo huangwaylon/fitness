@@ -101,8 +101,8 @@ export function draftProblems(d: Pick<Draft, 'amt' | 'd'>): ('amt' | 'd')[] {
   return out;
 }
 
-/** The entry a draft saves under `id` (null: refused, draftProblems). An edit clears a delete and never carries the
- *  import's mark; a settlement keeps its note as it is and no category; a refund's amount stays negative. */
+/** The entry a draft saves under `id` (null: refused, draftProblems). An edit clears a delete; a settlement keeps its
+ *  note as it is and no category; a refund's amount stays negative. */
 export function entryOf(d: Draft, id: string, config: Pick<FinConfig, 'split'>): FinEntry | null {
   const yen = draftYen(d.amt);
   if (yen === null || !isLocalDate(d.d)) return null;

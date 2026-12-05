@@ -6,7 +6,6 @@ import type { PersonId } from '#lib/types.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
 import type { Names } from './view.ts';
-import { wire } from './finWire.ts';
 
 export interface MoneySource {
   /** The member looking (the guest never gets here). */
@@ -51,15 +50,15 @@ const tplNow = (src: MoneySource, t: FinTemplate): FinTemplate => src.ledger.tem
 
 /** An add or an edit: the entry live. */
 export function saveEntry(src: MoneySource, e: FinEntry, edit: boolean): void {
-  say(send(src, 'fin_e', wire(live(e))), edit ? 'fin.toast.saved' : 'fin.toast.added');
+  say(send(src, 'fin_e', { ...live(e) }), edit ? 'fin.toast.saved' : 'fin.toast.added');
 }
 /** Deleted (`del`): it moves to the month's deleted list. */
 export function removeEntry(src: MoneySource, e: FinEntry): void {
-  say(send(src, 'fin_e', { ...wire(live(entryNow(src, e))), del: Date.now() }), 'fin.toast.deleted');
+  say(send(src, 'fin_e', { ...live(entryNow(src, e)), del: Date.now() }), 'fin.toast.deleted');
 }
 /** Back from the deleted list: `del` cleared. */
 export function restoreEntry(src: MoneySource, e: FinEntry): void {
-  say(send(src, 'fin_e', wire(live(entryNow(src, e)))), 'fin.toast.restored');
+  say(send(src, 'fin_e', { ...live(entryNow(src, e)) }), 'fin.toast.restored');
 }
 /** A recurring cost written (an add, an edit, a stop, a restart), said by `key`; with `opened` (the cost as its form
  *  opened), only the fields `tpl` changes from it, over the cost as it is now; refused when it was deleted since. */

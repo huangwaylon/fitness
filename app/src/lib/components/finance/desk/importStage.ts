@@ -1,16 +1,16 @@
-// The desk's 取り込み, its staging (ImportPanel.svelte; docs/finance.md "The desk's import"): each file row put in a
-// group (new, imported, money in, needs review) with its Include (off by default: a rule may pre-set it), the
+// The desk's 取り込み of a table (an お金 export, one mapped by hand: ImportPanel.svelte; a bank statement is
+// bankStage.ts's; docs/finance.md "The desk's import"): each file row put in a group (new, imported, money in, needs
+// review) with its Include (off by default), the
 // reconciliation to the yen, the balance before → after, and the commit as batches of at most BATCH_MAX (ids `dki…`:
 // History's Import n): the included rows as entries. A row counts as imported only while its entry is live: one
 // deleted since (⌘Z, or a delete in Entries) is new again. Pure.
-import { FIN_DESC, FIN_CAT, finEntryOf, finNet, finSplit, isFinYen, type FinEntry, type FinRule } from '#lib/contract/finance.ts';
+import { FIN_DESC, FIN_CAT, finEntryOf, finNet, finSplit, isFinYen, type FinEntry } from '#lib/contract/finance.ts';
 import { cleanLine } from '#lib/contract/text.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
 import { dayNum } from '#lib/contract/tokyo.ts';
 import type { PersonId } from '#lib/types.ts';
 import { BATCH_MAX, type Batch } from './batches.ts';
 import type { ImportFormat, SrcRow } from './importFormats.ts';
-import { loose, matchRule, ruleOutcome } from './importRules.ts';
 
 /** A row's group: `new` to review; `dup` already imported (its entry
  *  live) or twice in the file; `credit` money in, never imported; `bad` needs fixing first. */
@@ -35,13 +35,10 @@ export interface Staged {
   inc: boolean;
   /** What to say beside it ('' none): Imported, why it needs review. */
   why: string;
-  /** The rule that decided it (its index), -1 none matched, null rules not used. */
-  rule: number | null;
   credit: boolean;
   /** The file's amount (the statement's, for the reconciliation), null unreadable. */
   srcAmt: number | null;
-  /** A live entry this row looks like (the same date, yen and folded memo; or one typed by hand, the same yen within
-   *  LIKE_DAYS): its id. A hint only: never pre-set. */
+  /** A live entry this row looks like (the same yen within LIKE_DAYS): its id. A hint only: never pre-set. */
   like: string | null;
   /** This row's own entry, deleted since (a `new` row): including it writes over it. */
   prev: FinEntry | null;
@@ -53,51 +50,27 @@ export interface StageOptions {
   payer: PersonId;
   /** The import's default split: the payer's share (basis points), whoever paid. */
   share: number;
-  rules: readonly FinRule[];
-  /** Rules decide kind, payer, share and category (a bank statement; a generic table without a category column). */
-  useRules: boolean;
 }
 
-/** A fingerprint: the same day, yen and memo (folded: a re-typed memo's spaces or width don't hide it). */
-export const fingerprint = (d: string, amt: number | null, desc: string): string => `${d}|${amt ?? ''}|${loose(desc)}`;
-
-/** A hand-typed entry (a phone's or the desk's, never a bank row's) of the same yen this many days either side of a
- *  row's date looks like it. */
+/** A live entry of the same yen this many days either side of a row's date looks like it. */
 export const LIKE_DAYS = 3;
 
-interface Prints {
-  /** Live fingerprints → an entry's id. */
-  print: Map<string, string>;
-  /** Live hand-typed entries by yen: their day numbers and ids. */
-  typed: Map<number, [number, string][]>;
-}
-/** The record's look-alike indexes, made once per record read (a staging runs on every edit). */
-const PRINTS = new WeakMap<ReadonlyMap<string, FinEntry>, Prints>();
-function printsOf(all: ReadonlyMap<string, FinEntry>): Prints {
-  let p = PRINTS.get(all);
-  if (!p) {
-    p = { print: new Map(), typed: new Map() };
-    for (const e of all.values()) {
-      if (e.del !== undefined) continue;
-      p.print.set(fingerprint(e.d, e.amt, e.desc), e.id);
-      if (isLocalDate(e.d)) {
-        const at = p.typed.get(e.amt) ?? [];
-        at.push([dayNum(e.d), e.id]);
-        p.typed.set(e.amt, at);
-      }
-    }
-    PRINTS.set(all, p);
+/** The live entries by yen (their day numbers and ids), made once per record read (a staging runs on every edit). */
+const BY_YEN = new WeakMap<ReadonlyMap<string, FinEntry>, Map<number, [number, string][]>>();
+function byYen(all: ReadonlyMap<string, FinEntry>): Map<number, [number, string][]> {
+  let m = BY_YEN.get(all);
+  if (!m) {
+    m = new Map();
+    for (const e of all.values()) if (e.del === undefined && isLocalDate(e.d)) m.set(e.amt, [...(m.get(e.amt) ?? []), [dayNum(e.d), e.id]]);
+    BY_YEN.set(all, m);
   }
-  return p;
+  return m;
 }
-/** The live entry a row looks like: its fingerprint's, else the nearest hand-typed one of the same yen within
- *  LIKE_DAYS (the smaller id on a tie). */
-function likeOf(p: Prints, d: string, amt: number, desc: string): string | null {
-  const exact = p.print.get(fingerprint(d, amt, desc));
-  if (exact) return exact;
+/** The live entry a row looks like: the nearest of the same yen within LIKE_DAYS (the smaller id on a tie). */
+function likeOf(m: Map<number, [number, string][]>, d: string, amt: number): string | null {
   const day = dayNum(d);
   let best: [number, string] | null = null;
-  for (const [n, id] of p.typed.get(amt) ?? []) {
+  for (const [n, id] of m.get(amt) ?? []) {
     const off = Math.abs(n - day);
     if (off <= LIKE_DAYS && (!best || off < best[0] || (off === best[0] && id < best[1]))) best = [off, id];
   }
@@ -106,26 +79,13 @@ function likeOf(p: Prints, d: string, amt: number, desc: string): string | null 
 
 /** Every row staged against the record (`all`: every entry by id, deleted too). */
 export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMap<number, Edit>, all: ReadonlyMap<string, FinEntry>): Staged[] {
-  const prints = printsOf(all);
-  const folded = o.useRules ? o.rules.map((r) => loose(r.p)) : [];
+  const yen = byYen(all);
   const seen = new Set<string>();
   return src.map((r, i): Staged => {
     const ed: Edit = { ...edits.get(i) };
-    let k: 'x' | 's' = r.k ?? 'x', payer: PersonId = r.payer ?? o.payer, ps: number, cat: string, rule: number | null = null, why = '';
-    /** What a rule pre-sets Include to. */
-    let preset = false;
-    if (o.useRules && !r.credit) {
-      rule = matchRule(o.rules, r.text, r.amt, folded);
-      const out = ruleOutcome(o.rules[rule], payer, () => o.share);
-      ({ payer, ps } = out);
-      k = out.kind === 's' ? 's' : 'x';
-      cat = r.cat ?? out.cat;
-      if (rule >= 0) (why = `Rule “${o.rules[rule].p}”${out.kind === 'skip' ? ': skip' : ''}`), (preset = out.kind !== 'skip');
-    } else {
-      ps = r.ps ?? (k === 's' ? 0 : o.share);
-      cat = r.cat ?? '';
-    }
-    if (r.del) (why = 'Deleted in the file'), (preset = false);
+    const k: 'x' | 's' = r.k ?? 'x';
+    let payer: PersonId = r.payer ?? o.payer, ps = r.ps ?? (k === 's' ? 0 : o.share), cat = r.cat ?? '', why = '';
+    if (r.del) why = 'Deleted in the file';
     if (ed.payer) payer = ed.payer;
     if (ed.ps !== undefined && k === 'x') ps = ed.ps;
     if (ed.cat !== undefined) cat = ed.cat;
@@ -133,7 +93,7 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
       id: r.id, k, d: ed.d ?? r.d ?? '', amt: ed.amt !== undefined ? ed.amt : r.amt, payer,
       ps: k === 's' ? 0 : ps, desc: cleanLine(ed.desc ?? r.desc, FIN_DESC), cat: k === 's' ? '' : cleanLine(cat, FIN_CAT)
     };
-    const base = { i, n: r.n, e, rule, credit: r.credit, srcAmt: r.amt, like: null, prev: null, inc: false };
+    const base = { i, n: r.n, e, credit: r.credit, srcAmt: r.amt, like: null, prev: null, inc: false };
     if (r.credit) return { ...base, group: 'credit', why: 'Money in (not imported)' };
     // (imported only while its entry is live: one deleted since, by ⌘Z or in Entries, is to review again)
     const held = all.get(r.id) ?? null;
@@ -149,10 +109,9 @@ export function stage(src: readonly SrcRow[], o: StageOptions, edits: ReadonlyMa
     if (!bad.length && !finEntryOf(e as unknown as Record<string, unknown>)) bad.push('A value the record won’t take');
     if (bad.length) return { ...base, group: 'bad', why: bad.join(' / ') };
     const prev = held;
-    const like = likeOf(prints, e.d, e.amt!, e.desc);
+    const like = likeOf(yen, e.d, e.amt!);
     if (prev) why = 'Imported before, deleted since';
-    // (a look-alike or a row deleted since is never pre-set: a person says)
-    return { ...base, group: 'new', prev, like, inc: ed.inc ?? (like || prev ? false : preset), why };
+    return { ...base, group: 'new', prev, like, inc: ed.inc ?? false, why };
   });
 }
 

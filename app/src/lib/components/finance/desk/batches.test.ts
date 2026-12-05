@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
 import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, opBatch, planBulk, same, stalePlan, type Batch } from './batches.ts';
-import { wire } from '../finWire.ts';
 
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'x', cat: 'Dining', ...over });
 type Data = Record<string, unknown>;
@@ -53,16 +52,13 @@ describe('planBulk', () => {
 });
 
 describe('the events and the undo', () => {
-  it('sends one group, ids the batch’s, never the import’s mark', () => {
-    const b: Batch = { id: 'dkb1', label: 'x', ops: [{ type: 'fin_e', before: null, after: { ...e('a'), imp: 1 } }, { type: 'fin_e', before: null, after: e('b') as unknown as Data }] };
+  it('sends one group, ids the batch’s', () => {
+    const b: Batch = { id: 'dkb1', label: 'x', ops: [{ type: 'fin_e', before: null, after: e('a') as unknown as Data }, { type: 'fin_e', before: null, after: e('b') as unknown as Data }] };
     const ev = eventsOf(b);
     expect(ev.map((x) => [x.id, x.group])).toEqual([['dkb1-0', 'dkb1'], ['dkb1-1', 'dkb1']]);
-    expect('imp' in ev[0].data).toBe(false);
-    expect(wire({ a: 1, imp: 1 })).toEqual({ a: 1 });
   });
-  it('compares slot data whatever the key order, the import’s mark aside', () => {
+  it('compares slot data whatever the key order', () => {
     expect(same({ a: 1, b: [1] }, { b: [1], a: 1 })).toBe(true);
-    expect(same({ a: 1, imp: 1 }, { a: 1 })).toBe(true);
     expect(same({ a: 1 }, { a: 2 })).toBe(false);
     expect(same(null, null)).toBe(true);
     expect(same(null, { a: 1 })).toBe(false);

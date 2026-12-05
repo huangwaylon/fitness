@@ -19,7 +19,7 @@
   import { IMPORT_SPLIT, importBatches, includable, included, inView, reconcile, SPLIT_PRESETS, stage, type Edit, type Staged, type View } from './importStage.ts';
   import { balanceLine, entryTitle, splitText } from './labels.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
-  import { newId } from '../source.ts';
+  import { newEntryId, newId } from '../source.ts';
   import { shareText } from '../entryDraft.ts';
   import './import.css';
 
@@ -116,8 +116,8 @@
 
   // ---- staging ----
   let edits = $state.raw(new Map<number, Edit>());
-  const src = $derived(source ? srcRows(format, table, { names, map, header }) : { rows: [], other: 0 });
-  const rows: Staged[] = $derived(stage(src.rows, { format, payer, share: split, rules: [], useRules: false }, edits, ledger.all));
+  const src = $derived(source && format !== 'bank' ? srcRows(format, table, { names, map, header, newId: newEntryId }) : { rows: [], other: 0 });
+  const rows: Staged[] = $derived(stage(src.rows, { format, payer, share: split }, edits, ledger.all));
   const byI = $derived(new Map(rows.map((r) => [r.i, r])));
   const recon = $derived(reconcile(rows, ledger.entries, me));
   const isPreset = (bp: number): boolean => (SPLIT_PRESETS as readonly number[]).includes(bp);

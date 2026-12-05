@@ -74,7 +74,7 @@ export function planWrites(kind: GridKind, writes: readonly Write[], all: readon
         else next = clean;
       }
     }
-    if (next !== e && finEntryOf(next as unknown as Data, { imp: true }) === null) issues.push({ ...ws[0], error: 'This row would get a value that can’t be saved' });
+    if (next !== e && finEntryOf(next as unknown as Data) === null) issues.push({ ...ws[0], error: 'This row would get a value that can’t be saved' });
     else if (next !== e && !same(e, next)) after.set(rid, next);
   }
   const ops = [...after].map(([rid, n]) => ({ type: 'fin_e' as FinType, before: byId.get(rid) as unknown as Data, after: n as unknown as Data }));

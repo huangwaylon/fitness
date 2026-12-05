@@ -127,14 +127,17 @@ export function planRebuild(lines: readonly BankLine[], rows: readonly { type: s
   const { c, problems } = readConfirm(confirm);
   if (problems.length) return emptyPlan(problems);
   const blocks: string[] = [];
-  const entries = new Map<string, FinEntry>(), held = new Map<string, FinBank>();
+  const entries = new Map<string, FinEntry>(), held = new Map<string, FinBank>(), marked = new Set<string>();
   let config: Rec | null = null;
   const tplIds: string[] = [];
   for (const { type, d } of rows) {
     if (type === 'fin_e') {
-      const e = finEntryOf(d, { imp: true });
+      // (an older import's mark, `imp`: stripped, the entry rewritten without it)
+      const { imp, ...rest } = d;
+      const e = finEntryOf(rest);
       if (e) entries.set(e.id, e);
       else blocks.push(`an entry the contract doesn't read (${String(d.id)})`);
+      if (e && imp !== undefined) marked.add(e.id);
     } else if (type === 'fin_t') {
       const t = finTemplateOf(d);
       if (t) tplIds.push(t.id);
@@ -243,9 +246,8 @@ export function planRebuild(lines: readonly BankLine[], rows: readonly { type: s
   for (const p of planned) if (p.data.x && !agree(p.i, entries.get(p.data.x))) blocks.push(`statement row ${ls[p.i].n}: its link's yen, sign or payer disagrees`);
   const aPaid = [...entries.values()].filter((e) => e.del === undefined && e.payer === 'A' && e.d <= c.cutoff);
   for (const e of aPaid) if (!linkedBy.has(e.id) && !cash.has(e.id)) blocks.push(`entry ${e.id} (${e.d}): A paid, up to the cutoff, not linked and not cash`);
-  const before = [...entries.values()], after = before.map(({ imp: _imp, ...e }) => e as FinEntry);
-  if (finNet(after) !== finNet(before)) blocks.push('the balance moved');
-  if (finNet(after) !== c.net) blocks.push(`the balance is ${finNet(after)}, not confirm.net ${c.net}`);
+  const before = [...entries.values()];
+  if (finNet(before) !== c.net) blocks.push(`the balance is ${finNet(before)}, not confirm.net ${c.net}`);
 
   // per month, up to the cutoff: debits = linked + personal + not spending + held (confirm.pending), none pending;
   // credits likewise (refunds and confirm.pending held)
@@ -289,8 +291,8 @@ export function planRebuild(lines: readonly BankLine[], rows: readonly { type: s
   }
 
   // the ops: entries without `imp`, the config without `rules`, then the lines that changed
-  const rewrite = before.filter((e) => e.imp !== undefined).map(({ imp: _imp, ...e }) => e);
-  const cfg = config && (config as Rec).rules !== undefined ? finConfigOf(config) : null;
+  const rewrite = before.filter((e) => marked.has(e.id));
+  const cfg = config && (config as Rec).rules !== undefined ? finConfigOf(Object.fromEntries(Object.entries(config).filter(([k]) => k !== 'rules'))) : null;
   const ops: Omit<Ev, 'id' | 'group'>[] = [
     ...(cfg ? [{ type: 'fin_c' as const, data: { id: 'cfg', cats: cfg.cats, split: cfg.split, notes: cfg.notes } }] : []),
     ...rewrite.map((e) => ({ type: 'fin_e' as const, data: e as unknown as Rec })),

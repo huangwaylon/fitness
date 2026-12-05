@@ -31,8 +31,8 @@ describe('ledgerOf', () => {
     expect([l.entries.length, balanceOf(l.entries).net, l.bad]).toEqual([1, 500, 1]);
   });
 
-  it('reads the import’s mark from the record', () => {
-    expect(ledgerOf([e('a', { imp: 1 })]).entries[0].imp).toBe(1);
+  it('an entry still marked by the older import (imp) is unread: the rebuild rewrote them all', () => {
+    expect([ledgerOf([e('a', { imp: 1 } as never)]).entries.length, ledgerOf([e('a', { imp: 1 } as never)]).bad]).toEqual([0, 1]);
   });
 
   it('lists the templates not deleted, by day then name; a deleted instance still records its month', () => {

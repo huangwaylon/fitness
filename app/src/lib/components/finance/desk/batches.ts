@@ -5,7 +5,6 @@
 import { finClean, finNet, type FinEntry, type FinType } from '#lib/contract/finance.ts';
 import { GROUP_MAX } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
-import { wire } from '../finWire.ts';
 
 type Data = Record<string, unknown>;
 
@@ -34,10 +33,10 @@ export const gridBatch = (b: Pick<Batch, 'id'>): boolean => /^dk[eglxb]/.test(b.
 /** The most rows a batch may change: one group alone is all or none up to the record's GROUP_MAX. */
 export const BATCH_MAX = GROUP_MAX;
 
-/** Whether two slot datas are the same (keys in any order; the import's mark ignored). */
+/** Whether two slot datas are the same (keys in any order). */
 export function same(a: object | null, b: object | null): boolean {
   if (a === null || b === null) return a === b;
-  const x = wire(a), y = wire(b);
+  const x = a as Data, y = b as Data;
   const ka = Object.keys(x).sort(), kb = Object.keys(y).sort();
   return ka.length === kb.length && ka.every((k, i) => k === kb[i] && JSON.stringify(x[k]) === JSON.stringify(y[k]));
 }
@@ -49,7 +48,7 @@ export const cleanBatch = (b: Batch): Batch => ({ ...b, ops: b.ops.map((op) => (
 
 /** A batch's events for `events`: one group, each event's id the batch's and its index. */
 export function eventsOf(b: Batch): { id: string; type: FinType; data: Data; group: string }[] {
-  return b.ops.map((op, i) => ({ id: `${b.id}-${i}`, type: op.type, data: wire(op.after), group: b.id }));
+  return b.ops.map((op, i) => ({ id: `${b.id}-${i}`, type: op.type, data: op.after, group: b.id }));
 }
 
 /** A bulk change of the selected entries. */

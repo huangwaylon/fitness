@@ -39,7 +39,8 @@ Four event types, a slot per id, the latest op kept as any slot. Who reads each 
   an owner-only write tells only that person's devices (`room.notify` `to`).
 - **Write rules** (`store.ts finRefusal`, in keep's transaction): a line's id prefix is the sender; `acct`, `d`, `yen`
   never change (memo, bal, gone may); `x` checked as above; `fin_e.k` never changes. An old phone's `fin_x` is
-  `bad_request` (dropped from its queue). Rows of an older import may still carry `imp` (read, never taken).
+  `bad_request` (dropped from its queue). An entry with `imp` or a config with `rules` (retired by the rebuild)
+  doesn't read.
 - **Money:** integer yen; `ps` the payer's own share, basis points (10,000 = 100 %), the other the rest; a
   settlement is share 0, no special case. `finSplit` is
   `sign · Math.round(|amt| × ps / 10000)` on the double, the other the rest (a refund cancels its expense to the yen). The
@@ -209,7 +210,7 @@ or a table mapped by hand (kept per header on this device); the last two stage r
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
-(一括変更 n件, 消去 n件 (a range's Delete), 取り消し `dku…` (⌘Z; 元に戻す: a delete undone, the old app's word), 移行 n件 (who `imp`: the admin's import and the carried-over rows, `sync-…`), 取り込み n件・除外 m件); 30 lines a page, a batch never cut.
+(一括変更 n件, 消去 n件 (a range's Delete), 取り消し `dku…` (⌘Z; 元に戻す: a delete undone), 移行 n件 (who `imp`: the admin's import, `sync-…`), 取り込み n件・明細 m件); 30 lines a page, a batch never cut.
 - One pager (`history.svelte.ts FeedPager`, `finlogPage`) for the three views; a batch opens (▸ / ▾).
 - **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved (Balance: うめ owes ウェイ ¥200), ISO times; filters `who`, `type`, month;
   CSV (toCsv), waiting out `busy`.
@@ -223,7 +224,7 @@ On `/api` (members; the guest `forbidden`):
 |---|---|---|
 | `event` / `events` | `fin_e` · `fin_t` · `fin_c` · `fin_b` ops | as any op |
 | `snapshot` | `kinds: 'fin'` · `'bank'`, `since?`, `page?`, `after?` | `{ok, me, now, rev, rows: {metrics: [], events}, next?}`: that kind's rows only |
-| `finlog` | `id?`, `type?`, `who?` (`'A'`·`'B'`·`'imp'`), `g?`, `after?` (a `seq`), `desc?`, `limit?` (≤ 100, 100) | `{ok, rows: [[seq, at, who, type, id, before, after, g]], next?}` |
+| `finlog` | `id?`, `type?`, `who?` (`'A'`·`'B'`·`'imp'`), `g?` or `run?` (a run's groups), `after?` (a `seq`), `desc?`, `limit?` (≤ 100, 100) | `{ok, rows: [[seq, at, who, type, id, before, after, g]], next?}` |
 | `paircode` | | `{ok, code: 'ABCD-EFGH', exp}`; `busy` with 3 live |
 | `pairredeem` | `code` (no key) | `{ok, me, key}`, or `forbidden` `code` (wrong, used, expired), `busy` |
 | `/admin` `fin_import` | `rows`, `dry?`, `run?` ([Import](#import); a `sync` is `bad_request`) | counts |

@@ -291,7 +291,7 @@ export class FinCore {
     const t0 = this.b.io.now();
     const entry = (json: string): FinEntry | null => {
       const x = this.b.rowRec(json, 'fin');
-      return x ? finEntryOf(x, { imp: true }) : null;
+      return x ? finEntryOf(x) : null;
     };
     const held = new Map<string, string>();
     for (const r of this.b.io.sql.exec<{ slot: string | null; data: string }>(`SELECT slot, data FROM events WHERE ${TYPES_IN}`, ...FIN_TYPES).toArray()) held.set(r.slot ?? '', r.data);
