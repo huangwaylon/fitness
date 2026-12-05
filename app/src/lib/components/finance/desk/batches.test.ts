@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
-import { BATCH_MAX, changed, cleanBatch, eventsOf, inverseOf, opBatch, planBulk, same, stalePlan, withKind, type Batch } from './batches.ts';
+import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, opBatch, planBulk, same, stalePlan, withKind, type Batch } from './batches.ts';
 import { wire } from '../finWire.ts';
 
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'x', cat: 'Dining', ...over });
@@ -172,5 +172,12 @@ describe('what the desk sends', () => {
     const { skipped, batch } = inverseOf(b, () => ({ ...b.ops[0].after }), 9, 'U');
     expect(skipped).toBe(0);
     expect(batch.ops[0].after).toEqual(e('a'));
+  });
+});
+
+describe('gridBatch', () => {
+  it('is a grid’s or a bulk change, never an import’s, a dialog’s, 定期’s or 設定’s', () => {
+    for (const id of ['dke1', 'dkl1', 'dkg1', 'dkx1', 'dkb1']) expect(gridBatch({ id })).toBe(true);
+    for (const id of ['dki1', 'dkn1', 'dkt1', 'dkr1', 'dkc1', 'dku1']) expect(gridBatch({ id })).toBe(false);
   });
 });

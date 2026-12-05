@@ -1526,5 +1526,9 @@
  "money-desk-import.spec.ts › the desk: 取り込み at 1024 › a look-alike typed on a phone (the same yen 2 days off): its marker and Show in the Memo cell, in view; no sideways scroll": 1300,
  "money-desk-import.spec.ts › the desk: 取り込み, the mapping kept › a headerless table's mapping is never kept under its first row (money); a header's is, by its names": 1004,
  "money-desk-import.spec.ts › the desk: 取り込み, the mapping kept › the import's default split kept on this computer (50 : 50 for the next file); the config's default share untouched": 1166,
- "money-desk-import.spec.ts › the desk: 取り込み, a big file › 1,000 rows pasted: a window of rows drawn, every row reachable, a cell edited at the end": 1788
+ "money-desk-import.spec.ts › the desk: 取り込み, a big file › 1,000 rows pasted: a window of rows drawn, every row reachable, a cell edited at the end": 1788,
+ "money-desk-viewonly.spec.ts › view only by default: typing, a double-click, Delete, a paste and ⌘D change nothing and say so; the cursor, a range and ⌘C still work": 2400,
+ "money-desk-viewonly.spec.ts › Edit opens the grid to changes, Done editing closes it (an open cell saved); ⌘E toggles; a reload starts in view only": 2600,
+ "money-desk-viewonly.spec.ts › 10 minutes with no key or press in Edit: back to view only (the tab hidden that long too)": 1800,
+ "money-desk-viewonly.spec.ts › view only still imports, adds through the dialog, and ⌘Z undoes the import": 3000
 }

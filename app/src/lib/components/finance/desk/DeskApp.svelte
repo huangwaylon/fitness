@@ -15,7 +15,7 @@
   import { newEntryId, newId } from '../source.ts';
   import { debounced, monthsEnding } from './deskParts.ts';
   import { NO_FILTER, runningBalances, sortFor, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
-  import { opBatch, planBulk, same, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
+  import { gridBatch, opBatch, planBulk, same, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
   import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
   import { balanceLine, entryTitle } from './labels.ts';
   import EntryTable from './EntryTable.svelte';
@@ -107,9 +107,40 @@
     else say(r.error === 'offline' ? `Not sent: ${b.label} (you can retry)` : `Couldn’t send: ${b.label} (${r.error ?? ''})`);
   }
   async function undo(): Promise<void> {
+    // (view only: an import's, a dialog's, 定期's or 設定's batch undone; a grid's change made in Edit waits for Edit)
+    const top = store.undoStack.at(-1);
+    if (!editMode && top && gridBatch(top)) return locked();
     const r = await store.undo();
     if (!r) return say('Nothing to undo');
     say(`Undone: ${r.label}${r.skipped ? ` (${r.skipped} left as they are: changed elsewhere since)` : ''}`);
+  }
+
+  // ---- Edit: off on every load (never saved), on by the toolbar's Edit or ⌘E; off again by Done editing, ⌘E or 10
+  // minutes with no key or press (a tab hidden that long included) ----
+  const IDLE_MS = 10 * 60_000;
+  let editMode = $state(false);
+  let lastActive = Date.now();
+  let hint = $state(false);
+  let hintTimer: ReturnType<typeof setTimeout> | undefined;
+  /** An edit tried in view only: one calm line beside Edit. */
+  function locked(): void {
+    hint = true;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => (hint = false), 3200);
+  }
+  function toggleEdit(): void {
+    editMode = !editMode;
+    hint = false;
+    lastActive = Date.now();
+  }
+  const idle = (): void => void (editMode && Date.now() - lastActive >= IDLE_MS && (editMode = false));
+  /** ⌘E (before a cell's editor keeps its keys), and every key the desk's activity. */
+  function captureKeys(ev: KeyboardEvent): void {
+    lastActive = Date.now();
+    if (!(ev.metaKey || ev.ctrlKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'e' || tab !== 'rec' || ev.isComposing) return;
+    if (document.querySelector('dialog[open]')) return;
+    ev.preventDefault();
+    toggleEdit();
   }
 
   // ---- the focus a dialog or the drawer gives back ----
@@ -128,7 +159,8 @@
     });
   }
   /** The table's cursor cell, else Add. */
-  const BACK = '[data-desk-table] [data-c][tabindex="0"], [data-desk-add]';
+  const CURSOR = '[data-desk-table] [data-c][tabindex="0"]';
+  const BACK = `${CURSOR}, [data-desk-add]`;
 
   // ---- bulk ----
   let plan = $state<BulkPlan | null>(null);
@@ -270,6 +302,7 @@
   });
   /** A press: kept as the opener (WebKit), and outside the open menu it closes it. */
   function outside(ev: PointerEvent): void {
+    lastActive = Date.now();
     pressed = ev.target instanceof Element ? ev.target.closest<HTMLElement>('button, summary, input, select, [tabindex]') : null;
     if (!(ev.target instanceof Node) || ![exportMenu, keyMenu].some((m) => m?.open && m.contains(ev.target as Node))) closeMenus();
   }
@@ -298,8 +331,8 @@
     void store.load();
     const stopAccent = followAccent();
     const on = () => (online = navigator.onLine);
-    const back = () => document.visibilityState === 'visible' && (newDay(), store.status === 'ready') && void store.refreshBack();
-    const minute = setInterval(newDay, 60_000);
+    const back = () => document.visibilityState === 'visible' && (newDay(), idle(), store.status === 'ready') && void store.refreshBack();
+    const minute = setInterval(() => (newDay(), idle()), 60_000);
     const hide = () => document.visibilityState === 'hidden' && url.flush();
     addEventListener('online', on);
     addEventListener('offline', on);
@@ -313,6 +346,7 @@
       document.removeEventListener('visibilitychange', hide);
       removeEventListener('focus', back);
       clearInterval(minute);
+      clearTimeout(hintTimer);
       stopAccent();
       url.flush();
     };
@@ -335,7 +369,7 @@
   const filtered = $derived(JSON.stringify(filter) !== JSON.stringify({ ...NO_FILTER }));
 </script>
 
-<svelte:window onkeydown={keys} onpointerdown={outside} />
+<svelte:window onkeydown={keys} onkeydowncapture={captureKeys} onpointerdown={outside} />
 <svelte:head>
   <meta name="robots" content="noindex,nofollow" />
   <title>Money</title>
@@ -382,7 +416,11 @@
             <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void copyTsv())} data-export="tsv">Copy for a spreadsheet</button>
           </div>
         </details>
-        {#if selected.size}
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" aria-pressed={editMode} onclick={() => (toggleEdit(), refocus(document.querySelector(CURSOR), BACK))} title="{editMode ? 'Back to view only' : 'Allow changes in the grid'} (⌘E)" data-desk-editmode>
+          <Icon name="edit" size={14} stroke={2} />{editMode ? 'Done editing' : 'Edit'}</button>
+        {#if hint}<span class="locked" role="status" data-desk-locked>View only — press Edit to make changes</span>{/if}
+        {#if editMode && selected.size}
           {@const catC = () => (bulkCat ? { kind: 'cat' as const, cat: bulkCat } : null)}
           {@const payerC = () => (bulkPayer ? { kind: 'payer' as const, payer: bulkPayer } : null)}
           {@const typeC = () => (bulkType ? { kind: 'type' as const, k: bulkType, config: ledger.config } : null)}
@@ -449,7 +487,7 @@
             <EntryTable {rows} all={entries} {bal} {totals} {names} {cats} config={ledger.config} {me} {today} {sort} {selected} {pending} showDel={filter.del} onsend={send} current={store.current}
               pressed={() => pressed}
               onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
-              onselect={(s) => (selected = s)} onhistory={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
+              editable={editMode} onlocked={locked} onselect={(s) => (selected = s)} onhistory={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
           {/if}
         </main>
       {:else if tab === 'recur'}
@@ -607,6 +645,7 @@
   .pct { width: 80px; }
   .pct[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
   .err.small { font-size: 13px; }
+  .locked { color: var(--ink-2); white-space: nowrap; }
 
   .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface); }
   .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }

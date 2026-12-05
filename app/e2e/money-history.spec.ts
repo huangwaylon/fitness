@@ -28,7 +28,7 @@ test.describe('the desk: 変更履歴', () => {
   const groups = (page: Page) => page.locator('[data-desk-log] [data-log-group]');
 
   test('a bulk change is one group of n that opens to its rows; ⌘Z reads 取り消し; the partner\'s edit in words; filters by person, type and month; もっと見る', async ({ page, context }) => {
-    const rec = await openDesk(page, context);
+    const rec = await openDesk(page, context, { edit: true });
     // the カフェ rows to Rent in bulk, then undone
     await page.locator('[data-f="q"]').fill('カフェ');
     await expect(table(page)).toHaveAttribute('data-rows', '5');
@@ -112,7 +112,7 @@ test.describe('the desk: 変更履歴', () => {
   });
 
   test('履歴 drawers: a recurring cost\'s, the config\'s, an entry\'s ⌘Z read 取り消し; a feed read refused for the budget is said calmly, a row\'s own still read', async ({ page, context }) => {
-    await openDesk(page, context);
+    await openDesk(page, context, { edit: true });
     // an amount edited in its cell, then ⌘Z
     await row(page, 'e2e-34').locator('[data-col="amt"]').dblclick();
     await page.locator('[data-desk-edit]').fill('4321');

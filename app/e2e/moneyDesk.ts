@@ -32,15 +32,23 @@ function seed(rec: Rec): void {
 }
 
 /** The desk open as `who` on a seeded record (`more`: rows added first, `rows` the table's count then; `query` the
- *  URL's). */
-export async function openDesk(page: Page, context: BrowserContext, o: { who?: Who; more?: (rec: Rec) => void; rows?: number; query?: string } = {}) {
+ *  URL's; `edit`: Edit pressed, the grid open to changes). */
+export async function openDesk(page: Page, context: BrowserContext, o: { who?: Who; more?: (rec: Rec) => void; rows?: number; query?: string; edit?: boolean } = {}) {
   const rec = newRecord();
   seed(rec);
   o.more?.(rec);
   await rec.pair(context, o.who ?? 'A');
   await page.goto(`money/${o.query ?? ''}`);
   if (o.who !== 'G') await expect(table(page)).toHaveAttribute('data-rows', String(o.rows ?? SEEDED));
+  if (o.edit) await editMode(page);
   return rec;
+}
+
+/** Edit pressed (the grid's view only by default: docs/finance.md "The desktop"), the keys back on the cursor cell. */
+export async function editMode(page: Page): Promise<void> {
+  await page.locator('[data-desk-editmode]').click();
+  await expect(table(page)).toHaveAttribute('data-editable', 'true');
+  await expect(page.locator('[data-desk-table] [data-c][tabindex="0"]')).toBeFocused();
 }
 
 export const table = (page: Page) => page.locator('[data-desk-table]');

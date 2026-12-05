@@ -40,7 +40,7 @@ function batches(page: Page): string[][] {
 }
 
 test('the arrows and typing: a key replaces the value, Enter saves and goes down, Delete empties a memo, a read-only cell stays', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const [id0, id1] = [await idAt(page, 0), await idAt(page, 1)];
   await at(page, 0, 'd').click();
   await page.keyboard.press('ArrowRight');
@@ -103,7 +103,7 @@ test('the arrows and typing: a key replaces the value, Enter saves and goes down
 });
 
 test('Delete over a range of rows: previewed first (消去), nothing sent till 消去する, then ONE batch', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const got = batches(page);
   const [id0, id1] = [await idAt(page, 0), await idAt(page, 1)];
   await at(page, 0, 'desc').click();
@@ -127,7 +127,7 @@ test('a range copied as TSV and pasted elsewhere: previewed, ONE batch; ⌘Z put
   await context.addInitScript(() => {
     addEventListener('copy', (e) => void ((window as unknown as { copied: string }).copied = e.clipboardData!.getData('text/plain')));
   });
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const groups = batches(page);
   // rows 0–1, カテゴリー and 支払った人: a drag
   await at(page, 0, 'cat').hover();
@@ -176,7 +176,7 @@ test('a range copied as TSV and pasted elsewhere: previewed, ONE batch; ⌘Z put
 });
 
 test('a Sheets block with a bad cell: the preview names it and why, nothing sent; fixed in the preview, it goes as one batch', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const groups = batches(page);
   const [id2, id3] = [await idAt(page, 2), await idAt(page, 3)];
   await at(page, 2, 'cat').click();
@@ -206,7 +206,7 @@ test('a Sheets block with a bad cell: the preview names it and why, nothing sent
 });
 
 test('the new-row line: typing makes a draft, kept till it has an amount; Enter sends it as a new 支出 with the defaults; Esc drops one', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const line = table(page).locator('[data-desk-new]');
   await line.locator('[data-col="desc"]').click();
   await page.keyboard.type('Snack');
@@ -245,7 +245,7 @@ test('the new-row line: typing makes a draft, kept till it has an amount; Enter 
 });
 
 test('⌘D fills the top row down the range, ⌘Enter writes one value into the column: each previewed, one batch, undoable', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const groups = batches(page);
   const ids = await Promise.all([0, 1, 2, 3].map((r) => idAt(page, r)));
   const top = await at(page, 0, 'cat').textContent();
@@ -279,7 +279,7 @@ test('⌘D fills the top row down the range, ⌘Enter writes one value into the 
 });
 
 test('an IME\'s Return and Esc (Safari: isComposing false, keyCode 229) neither save nor drop the cell; a plain Return saves', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const id0 = await idAt(page, 0);
   await at(page, 0, 'desc').click();
   await page.keyboard.type('Kaimono');
@@ -298,7 +298,7 @@ const bar = (page: Page) => page.locator('[data-desk-bar] input');
 const ref = (page: Page) => page.locator('[data-desk-ref]');
 
 test('the formula bar: the name box names the cell or range, the bar shows the cell as a copy writes it, Enter saves from it; Sum over amounts', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const [id0, id1] = await Promise.all([0, 1].map((r) => idAt(page, r)));
   await at(page, 0, 'amt').click();
   await expect(ref(page)).toHaveText('F1');
@@ -356,7 +356,7 @@ test('the formula bar: the name box names the cell or range, the bar shows the c
 });
 
 test('the fill handle: dragged down from the cursor, the range grows and the fill down (⌘D) is previewed', async ({ page, context }) => {
-  await openDesk(page, context);
+  await openDesk(page, context, { edit: true });
   await at(page, 0, 'cat').click();
   const handle = table(page).locator('[data-desk-fill]');
   await expect(handle).toHaveCount(1);
@@ -376,7 +376,7 @@ test('the fill handle: dragged down from the cursor, the range grows and the fil
 });
 
 test('a refused value in the bar stays till Esc (a click elsewhere moves nothing); a row’s History; rows ticked hide the cursor', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   // the cursor cell has the keys from the start
   await expect(at(page, 0, 'd')).toBeFocused();
   await at(page, 0, 'amt').click();
@@ -420,7 +420,7 @@ test('a refused value in the bar stays till Esc (a click elsewhere moves nothing
 });
 
 test('an exact split edited unchanged writes nothing; the export pasted is refused; ⌥Enter opens History; ⌘⇧S sorts by the column', async ({ page, context }) => {
-  const rec = await openDesk(page, context, {
+  const rec = await openDesk(page, context, { edit: true,
     rows: SEEDED + 1,
     more: (r) => void r.event('A', 'fin_e', { id: 'e2e-third', k: 'x', d: '2026-11-30', amt: 3000, payer: 'A', ps: 3333, desc: '三等分', cat: 'Dining' })
   });

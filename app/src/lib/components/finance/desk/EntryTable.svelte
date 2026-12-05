@@ -44,8 +44,12 @@
     onhistory: (e: FinEntry) => void;
     /** The control last pressed (DeskApp's: WebKit focuses no clicked button, so a blur can't say where the focus went). */
     pressed: () => HTMLElement | null;
+    /** Edit on (DeskApp's toggle); off, view only: the cursor, ranges, ⌘C, sort and History, nothing written. */
+    editable: boolean;
+    /** An edit tried in view only (a key, a double-click, a paste): DeskApp's hint. */
+    onlocked: () => void;
   }
-  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, showDel, pending, onsort, onselect, onsend, current, onhistory, pressed }: Props = $props();
+  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, showDel, pending, onsort, onselect, onsend, current, onhistory, pressed, editable, onlocked }: Props = $props();
 
   /** The columns shown (状態 with the deleted rows). */
   const COLS = $derived(gridCols(showDel));
@@ -64,8 +68,10 @@
   let clip = $state<HTMLTextAreaElement>();
   let top = $state(0);
   let height = $state(600);
-  /** The new-row line's index (one past the last row). */
+  /** The new-row line's index (one past the last row; in view only no such line). */
   const NEW = $derived(rows.length);
+  /** The rows the cursor moves over (the new-row line's only in Edit). */
+  const NR = $derived(editable ? NEW + 1 : rows.length);
   const { first, last } = $derived(rowWindow(top, height, rows.length, ROW_H));
   const shown = $derived(rows.slice(first, last));
   const page = $derived(Math.max(1, Math.floor(height / ROW_H) - 1));
@@ -129,23 +135,16 @@
     writeJson(localKV(), WKEY, widths);
   }
 
-  // the cursor stays inside as the rows change; on the new-row line it stays there (a row added above moves it down)
+  // the cursor stays inside as the rows change; on the new-row line it stays there (a row added above moves it down);
+  // in view only, on the last row
   let lastLen = untrack(() => rows.length);
   $effect.pre(() => {
-    const n = rows.length;
+    const n = rows.length, max = editable ? n : Math.max(0, n - 1);
     untrack(() => {
-      if (cursor.r === lastLen && n !== lastLen) cursor = anchor = { r: n, c: cursor.c };
-      else if (cursor.r > n) cursor = anchor = { r: n, c: cursor.c };
-      if (anchor.r > n) anchor = cursor;
+      if (editable && cursor.r === lastLen && n !== lastLen) cursor = anchor = { r: n, c: cursor.c };
+      else if (cursor.r > max) cursor = anchor = { r: max, c: cursor.c };
+      if (anchor.r > max) anchor = cursor;
       lastLen = n;
-    });
-  });
-  // (and inside the columns as 状態 comes and goes)
-  $effect.pre(() => {
-    const n = NC;
-    untrack(() => {
-      if (cursor.c >= n) cursor = { ...cursor, c: n - 1 };
-      if (anchor.c >= n) anchor = { ...anchor, c: n - 1 };
     });
   });
   // the cursor cell has the keys once the table is shown (opened, or back on Entries), unless something else took them
@@ -157,7 +156,7 @@
   });
 
   const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '') + formatYen(Math.abs(n));
-  const entryAt = (r: number): FinEntry | undefined => (r === NEW ? newRow : rows[r]);
+  const entryAt = (r: number): FinEntry | undefined => (r === NEW ? (editable ? newRow : undefined) : rows[r]);
 
   /** A cell's value as its editor starts with it (and cellWrite reads it back). */
   function valueOf(e: FinEntry, col: CellCol): string {
@@ -197,6 +196,7 @@
     const e = entryAt(r);
     const col = COLS[c];
     if (!e) return;
+    if (!editable) return onlocked();
     if (!writable(e, col)) return say(`${fieldLabel(col)} is read-only`);
     cursor = { r, c };
     reveal(r);
@@ -258,7 +258,7 @@
     const e: FinEntry = { ...fresh, id: newEntryId() };
     fresh = null;
     psSet = false;
-    void onsend(opBatch(newId('dkn'), `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, e));
+    void onsend(opBatch(newId('dkl'), `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, e));
     say(`Added: ${e.d} ${e.desc} ${formatYen(e.amt)}`);
   }
 
@@ -280,7 +280,7 @@
     const k = ev.key;
     const { r, c } = cursor;
     const done = () => (ev.preventDefault(), ev.stopPropagation());
-    const to = moveBy(k, meta, cursor, NEW + 1, NC, page);
+    const to = moveBy(k, meta, cursor, NR, NC, page);
     if (to) return (done(), setCursor(to, ev.shiftKey));
     // ⌘⇧S: sorted by the cursor's column (again: the other way)
     if (meta && ev.shiftKey && !ev.altKey && k.toLowerCase() === 's') {
@@ -292,6 +292,9 @@
     if (meta && !ev.shiftKey && !ev.altKey) {
       const key = k.toLowerCase();
       if (key === 'c') return (done(), copy());
+      // (view only: a paste, a fill and the ticks refused; ⌘Z is the desk's, its own rule)
+      if (!editable && (key === 'v' || key === 'd')) return (done(), onlocked());
+      if (!editable && key === 'a') return done();
       if (key === 'v') return armPaste();
       if (key === 'd') return (done(), fill());
       if (key === 'a') return (done(), onselect(new Set(rows.map((x) => x.id))));
@@ -310,10 +313,11 @@
     }
     if (k === 'Enter' || k === 'F2') {
       done();
+      if (!editable) return onlocked();
       if (r === NEW && k === 'Enter' && fresh && isFinYen(fresh.amt)) return (addFresh(), setCursor({ r: NEW, c }));
       return startEdit(r, c);
     }
-    if (k === 'Delete' || k === 'Backspace') return (done(), clear());
+    if (k === 'Delete' || k === 'Backspace') return (done(), editable ? clear() : onlocked());
     if (k === 'Escape') {
       if (help) return void (done(), showHelp(false));
       if (multi) return (done(), setCursor(cursor));
@@ -321,9 +325,9 @@
       return;
     }
     if (k === '?') return void (done(), showHelp(!help));
-    if (k === ' ' && rows[r]) return (done(), toggle(r, ev.shiftKey));
+    if (k === ' ' && rows[r]) return (done(), editable ? toggle(r, ev.shiftKey) : onlocked());
     // typing: the cell's value replaced ("/" stays the search's); an IME's first key opens the editor and composes there
-    if (k === 'Process' || ev.keyCode === 229) return startEdit(r, c, '');
+    if (k === 'Process' || ev.keyCode === 229) return editable ? startEdit(r, c, '') : onlocked();
     if (k.length === 1 && k !== '/' && !ev.altKey) return (done(), startEdit(r, c, k));
   }
 
@@ -385,6 +389,7 @@
     ev.preventDefault();
     ev.stopPropagation();
     setCursor(cursor, true);
+    if (!editable) return onlocked();
     paste(text);
   }
   function paste(text: string): void {
@@ -486,7 +491,7 @@
     if (cursor.r === NEW) return curCol === 'del' || curCol === 'bal' || (curCol === 'amt' && !e.amt) ? '' : cellText(e, curCol, names);
     return cellText(e, curCol, names, bal.get(e.id));
   });
-  const barWritable = $derived(!ticking && !!curEntry && writable(curEntry, curCol));
+  const barWritable = $derived(editable && !ticking && !!curEntry && writable(curEntry, curCol));
   /** The bar focused on a writable cell: its edit opens (the draft the cell's text, as a copy writes it); a cell's
    *  refused value open, that editor stays. */
   function barFocus(): void {
@@ -518,6 +523,29 @@
     return n;
   });
 
+  // Edit turned off (Done editing, ⌘E, idle): an open cell saved as leaving it saves (refused: dropped), the new-row
+  // line's valid entry sent, a preview and the ticks gone
+  $effect.pre(() => {
+    if (editable) return;
+    untrack(() => {
+      if (editing) commit(null, true);
+      editing = null;
+      refused = null;
+      if (fresh && isFinYen(fresh.amt)) addFresh();
+      fresh = null;
+      psSet = false;
+      plan = null;
+      if (selected.size) onselect(new Set());
+    });
+  });
+  // (and inside the columns as 状態 comes and goes)
+  $effect.pre(() => {
+    const n = NC;
+    untrack(() => {
+      if (cursor.c >= n) cursor = { ...cursor, c: n - 1 };
+      if (anchor.c >= n) anchor = { ...anchor, c: n - 1 };
+    });
+  });
   // ---- the fill handle: dragged down, the range grows down (to the rows in sight); let go, the block repeated into the
   // rows below it, previewed ----
   // (the window's listeners, not pointer capture: rows scrolled away unmount)
@@ -593,18 +621,19 @@
 
 <div class="wrap" bind:this={wrap} style:--cols={cols} style:--row-h="{ROW_H}px">
   <!-- the formula bar: the name box, the cursor cell's text (edited here as in the cell), the shortcuts' ? -->
-  <div class="fbar" data-desk-bar>
+  <div class="fbar" class:editing={editable} data-desk-bar>
     <span class="ref"><span class="vh">Selected cells </span><span data-desk-ref>{refText}</span></span>
     <input class="fx" tabindex="-1" value={editing?.bar ? draft : barText} readonly={!barWritable} aria-label="{fieldLabel(curCol)}, row {cursor.r + 1}"
       aria-invalid={editing?.bar && cellError ? 'true' : undefined} aria-describedby={editing?.bar && cellError ? 'desk-cell-error' : undefined}
       autocomplete="off" spellcheck="false" onfocus={barFocus} onblur={barBlur} oninput={(e) => editing?.bar && (draft = e.currentTarget.value)}
-      onkeydown={(e) => editing?.bar && editKeys(e)} data-desk-edit={editing?.bar || undefined} />
+      onkeydown={(e) => (editing?.bar ? editKeys(e) : !editable && e.key.length === 1 && !e.metaKey && !e.ctrlKey && onlocked())} data-desk-edit={editing?.bar || undefined} />
     {#if editing?.bar && cellError}<span class="cellerr barerr" id="desk-cell-error" role="alert" data-desk-cell-error>{cellError}</span>{/if}
+    <span class="mode" class:on={editable} data-desk-mode={editable ? 'edit' : 'view'}>{editable ? 'Editing' : 'View only'}</span>
     <button type="button" class="helpbtn" tabindex="-1" bind:this={helpBtn} aria-label="Keyboard shortcuts" aria-expanded={help} onclick={() => showHelp(!help)} data-desk-help>?</button>
   </div>
 
-  <div class="table" role="grid" aria-rowcount={rows.length + 3} aria-colcount={HEADS.length} aria-multiselectable="true" aria-label="Entries (arrows move, type to edit, ? for shortcuts)"
-    data-desk-table data-rows={rows.length}>
+  <div class="table" role="grid" aria-rowcount={rows.length + 3} aria-colcount={HEADS.length} aria-multiselectable="true" aria-label={editable ? 'Entries (arrows move, type to edit, ? for shortcuts)' : 'Entries, view only (arrows move, Edit to make changes, ? for shortcuts)'}
+    aria-readonly={!editable} data-desk-table data-rows={rows.length} data-editable={editable}>
     <div class="head">
       <!-- the column letters (the name box's), the cursor's lit -->
       <div class="row letters" aria-hidden="true">
@@ -616,7 +645,7 @@
           <div class="th" class:num={h.num} role="columnheader" aria-colindex={i + 1} aria-sort={h.key && sort.key === h.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
             title={h.key === 'bal' ? `Running balance up to that row: + means ${names.B} owes ${names.A}, − means ${names.A} owes ${names.B}` : h.key === 'ps' ? 'payer : other' : undefined}>
             {#if i === 0}
-              <input type="checkbox" tabindex="-1" aria-label="Select all shown" checked={allOn} onchange={() => onselect(allOn ? new Set() : new Set(rows.map((e) => e.id)))} data-desk-all />
+              {#if editable}<input type="checkbox" tabindex="-1" aria-label="Select all shown" checked={allOn} onchange={() => onselect(allOn ? new Set() : new Set(rows.map((e) => e.id)))} data-desk-all />{/if}
             {:else if h.key}
               <button type="button" class="sort" tabindex="-1" onclick={() => onsort(h.key!)} data-sort={h.key}>
                 {h.label}{#if sort.key === h.key}<span class="arrow" aria-hidden="true">{sort.dir === 1 ? '▲' : '▼'}</span>{/if}
@@ -632,15 +661,15 @@
 
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="body" class:ranging={multi} bind:this={scroller} bind:clientHeight={height} onscroll={() => (top = scroller!.scrollTop)} onkeydown={gridKeys} {onpaste} role="rowgroup">
-      <div class="space" style:height="{(rows.length + 1) * ROW_H}px">
+      <div class="space" style:height="{NR * ROW_H}px">
         {#each shown as e, i (e.id)}
           {@const r = first + i}
           {@const b = bal.get(e.id)}
           <div class="row" role="row" aria-rowindex={r + 2} aria-selected={selected.has(e.id)} style:top="{r * ROW_H}px"
             class:sel={selected.has(e.id)} class:here={cursor.r === r} class:tail={r === range.r1} class:editing={editing?.r === r} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
             <div class="td gut" role="gridcell" aria-colindex="1">
-              <input type="checkbox" tabindex="-1" aria-label="Select {entryTitle(e)}" checked={selected.has(e.id)}
-                onclick={(ev) => toggle(r, ev.shiftKey)} data-desk-check />
+              {#if editable}<input type="checkbox" tabindex="-1" aria-label="Select {entryTitle(e)}" checked={selected.has(e.id)}
+                onclick={(ev) => toggle(r, ev.shiftKey)} data-desk-check />{/if}
               <button type="button" class="hist" tabindex="-1" aria-label="History of {entryTitle(e)}" title="History" onclick={() => history(r, e)} data-desk-history><Icon name="clock" size={13} stroke={2} /></button>
               <span class="rn" aria-hidden="true">{r + 1}</span>
             </div>
@@ -650,17 +679,18 @@
               {@const cur = !ticking && cursor.r === r && cursor.c === c}
               <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the grid's keys: gridKeys) -->
               <div class="td c-{col}" class:num={NUM.includes(col)} class:open={on && !editing?.bar}
-                class:ro={!writable(e, col)} class:bad={on && !!cellError} class:cur class:inr class:hcell={!editing && !ticking && r === range.r1 && c === range.c1}
+                class:ro={!writable(e, col)} class:bad={on && !!cellError} class:cur class:inr class:hcell={editable && !editing && !ticking && r === range.r1 && c === range.c1}
                 class:et={inr && r === range.r0} class:eb={inr && r === range.r1} class:el={inr && c === range.c0} class:er={inr && c === range.c1}
                 role="gridcell" aria-colindex={c + 2} aria-selected={inr || undefined} tabindex={cursor.r === r && cursor.c === c ? 0 : -1}
                 data-c={c} data-col={col} onpointerdown={(ev) => down(ev, r, c)} onpointerenter={() => over(r, c)} ondblclick={() => startEdit(r, c)} aria-readonly={!writable(e, col)}>
                 {#if on && editing?.bar}<span class="v">{draft}</span>
                 {:else if on && writable(e, col)}{@render editor(e, col, editing!.typed)}
-                {:else}{@render value(e, col, b)}{/if}{#if !editing && !ticking && r === range.r1 && c === range.c1}{@render handle()}{/if}
+                {:else}{@render value(e, col, b)}{/if}{#if editable && !editing && !ticking && r === range.r1 && c === range.c1}{@render handle()}{/if}
               </div>
             {/each}
           </div>
         {/each}
+        {#if editable}
         <!-- the new-row line: typing here makes a new 支出 (today, paid by me, my default share, the first category: newDraft's), sent once it has an
              amount and Enter is pressed or the cursor leaves the line; Esc drops it -->
         <div class="row new" class:drafting={!!fresh} class:here={cursor.r === NEW} class:editing={editing?.r === NEW} role="row" aria-rowindex={NEW + 2} style:top="{NEW * ROW_H}px" data-r={NEW} data-desk-new>
@@ -682,6 +712,7 @@
             </div>
           {/each}
         </div>
+        {/if}
       </div>
       {#if !rows.length}<p class="empty" data-desk-empty>No entries match</p>{/if}
     </div>
@@ -711,20 +742,23 @@
     <div class="help" role="dialog" aria-label="Keyboard shortcuts" tabindex="-1" data-desk-shortcuts
       onkeydown={(ev) => ev.key === 'Escape' && (ev.preventDefault(), ev.stopPropagation(), showHelp(false))}>
       <div class="helphead"><strong>Keyboard shortcuts</strong><button type="button" class="x" aria-label="Close" onclick={() => showHelp(false)}>Close</button></div>
+      <p class="needs">Marked ✎: only with Edit on (⌘E).</p>
       <dl>
+        <dt>⌘E</dt><dd>Edit on / off (off again after 10 minutes idle)</dd>
         <dt>↑ ↓ ← →</dt><dd>Move (⌘ to the edge, Home / End to the row’s ends, PageUp / PageDown)</dd>
         <dt>Shift + arrows / drag</dt><dd>Select a range (or Shift + click)</dd>
-        <dt>Type</dt><dd>Edit, replacing the value</dd>
-        <dt>Enter / F2</dt><dd>Edit, keeping the value (or double-click, or the bar above)</dd>
-        <dt>Enter / Shift + Enter</dt><dd>Save and move down / up</dd>
+        <dt>Type ✎</dt><dd>Edit, replacing the value</dd>
+        <dt>Enter / F2 ✎</dt><dd>Edit, keeping the value (or double-click, or the bar above)</dd>
+        <dt>Enter / Shift + Enter ✎</dt><dd>Save and move down / up</dd>
         <dt>Tab / Shift + Tab</dt><dd>Save and move right / left</dd>
         <dt>Esc</dt><dd>Stop editing, clear the range</dd>
-        <dt>Delete</dt><dd>Clear memos and categories (rows stay)</dd>
-        <dt>⌘C / ⌘V</dt><dd>Copy / paste the range (works with spreadsheets; previewed first)</dd>
-        <dt>⌘D</dt><dd>Fill down · drag the corner to repeat the block down</dd>
-        <dt>⌘Enter</dt><dd>Put the typed value in the whole column of the range</dd>
-        <dt>⌘Z</dt><dd>Undo (a paste all at once)</dd>
-        <dt>Space / ⌘A</dt><dd>Select the row / all shown</dd>
+        <dt>Delete ✎</dt><dd>Clear memos and categories (rows stay)</dd>
+        <dt>⌘C</dt><dd>Copy the range (works with spreadsheets)</dd>
+        <dt>⌘V ✎</dt><dd>Paste a block (previewed first)</dd>
+        <dt>⌘D ✎</dt><dd>Fill down · drag the corner to repeat the block down</dd>
+        <dt>⌘Enter ✎</dt><dd>Put the typed value in the whole column of the range</dd>
+        <dt>⌘Z</dt><dd>Undo (a paste all at once; a grid change only with Edit on)</dd>
+        <dt>Space / ⌘A ✎</dt><dd>Select the row / all shown</dd>
         <dt>⌥Enter</dt><dd>The row’s History</dd>
         <dt>⌘⇧S</dt><dd>Sort by the column (again: the other way)</dd>
         <dt>/</dt><dd>Search</dd>
@@ -752,6 +786,10 @@
   .fx[readonly] { color: var(--ink-2); }
   .fx[readonly]:focus { box-shadow: inset 0 0 0 1px var(--edge); }
   .fx[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--danger); }
+  /* Edit on: a 3px accent line over the bar and its word in the accent; off, View only in the soft ink */
+  .fbar.editing { box-shadow: inset 0 3px 0 var(--accent); }
+  .mode { flex: none; margin-left: 8px; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+  .mode.on { color: var(--accent); font-weight: 600; }
   .helpbtn {
     flex: none; width: 24px; height: 24px; margin: 0 8px; padding: 0; justify-content: center; border-radius: 50%; font-weight: 600;
   }
@@ -863,4 +901,7 @@
   .help dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
   .help dt { font-weight: 600; white-space: nowrap; }
   .help dd { margin: 0; color: var(--ink-2); }
+  .needs { margin: 0 0 8px; color: var(--ink-2); }
+  /* view only: the bar's text plain, no caret */
+  .fx[readonly] { caret-color: transparent; }
 </style>

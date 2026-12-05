@@ -12,7 +12,7 @@ import { KEY_OF } from './relay.ts';
 test.use(DESK);
 
 test('a cell edited in place: Enter saves it to the record, Tab saves and moves right, Esc drops an edit, the totals follow', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   await shot(page, 'desk-table');
   // one count of rows, the table's (the status line never a second one beside it)
@@ -62,7 +62,7 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and moves 
 });
 
 test('a refused cell value keeps its editor: the text as typed, aria-invalid, the reason at the cell; Esc reverts', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const amt = cell(page, 'e2e-35', 'amt');
   const was = await amt.textContent();
   await amt.dblclick();
@@ -147,7 +147,7 @@ test('the filters and the sort: each narrows the table, all kept in the URL; a r
 });
 
 test('the keys: "/" searches, Esc clears then leaves it; the arrows and Enter edit; ⌘A selects the view, Esc lets go', async ({ page, context }) => {
-  await openDesk(page, context);
+  await openDesk(page, context, { edit: true });
   await page.locator('body').press('/');
   await expect(page.locator('[data-f="q"]')).toBeFocused();
   await page.keyboard.type('映画');

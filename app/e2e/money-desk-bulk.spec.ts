@@ -20,7 +20,7 @@ const preview = (page: Page) => page.locator('[data-desk-preview]');
 const yes = (page: Page) => page.locator('[data-desk-bulk-yes]');
 
 test('a bulk change: previewed with its count and balance change, sent as one batch, undone with ⌘Z', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   await cafes(page);
   // (the URL written once the typing pauses: deskParts debounced)
   await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('カフェ');
@@ -53,7 +53,7 @@ test('a bulk change: previewed with its count and balance change, sent as one ba
 });
 
 test('a category and a share in bulk: a category moves no balance; a share leaves the settlement as it is, and moves it as previewed', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   await cafes(page);
   await page.locator('[data-bulk-cat]').selectOption('Rent');
   await expect(preview(page)).toHaveAttribute('data-count', '5');
@@ -101,7 +101,7 @@ test('a category and a share in bulk: a category moves no balance; a share leave
 });
 
 test('a delete asks for 「削除」 typed first; 履歴 lists who changed what; 元に戻す brings it back', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const before = await balance(page);
   await row(page, 'e2e-30').locator('[data-desk-check]').click();
   await page.locator('[data-bulk-del]').click();
@@ -146,7 +146,7 @@ test('a delete asks for 「削除」 typed first; 履歴 lists who changed what;
 
 test('the cap: 257 rows changed at once are refused (narrow it); 256 go as one group, all taken', async ({ page, context }) => {
   const many = 257;
-  const rec = await openDesk(page, context, {
+  const rec = await openDesk(page, context, { edit: true,
     rows: SEEDED + many,
     more: (r) => {
       // (as groups: the record takes 120 requests a minute from a key)
@@ -176,7 +176,7 @@ test('the cap: 257 rows changed at once are refused (narrow it); 256 go as one g
 });
 
 test('another device’s edit during a preview: planned again and shown again, its edit kept, never written over', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   await cafes(page);
   await page.locator('[data-bulk-cat]').selectOption('Rent');
   await expect(preview(page)).toHaveAttribute('data-count', '5');
@@ -194,7 +194,7 @@ test('another device’s edit during a preview: planned again and shown again, i
 });
 
 test('⌘Z after another device changed one of the rows: the rest put back, that row left as they made it', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   await cafes(page);
   await page.locator('[data-bulk-cat]').selectOption('Rent');
   await yes(page).click();
@@ -212,7 +212,7 @@ test('⌘Z after another device changed one of the rows: the rest put back, that
 
 test('履歴 a page at a time: もっと見る reads the older changes, then is gone', async ({ page, context }) => {
   // e2e-35 (on screen: the newest) changed 40 times since its making: 41 rows of fin_log, 30 shown then the 11 older
-  await openDesk(page, context, { more: (rec) => { for (let n = 1; n <= 40; n++) rec.event('A', 'fin_e', { ...seeded(35), amt: 1000 + n }); } });
+  await openDesk(page, context, { edit: true, more: (rec) => { for (let n = 1; n <= 40; n++) rec.event('A', 'fin_e', { ...seeded(35), amt: 1000 + n }); } });
   const finlogs: unknown[] = [];
   page.on('request', (r) => {
     const body = r.postDataJSON?.() as { action?: string } | null;
@@ -231,7 +231,7 @@ test('履歴 a page at a time: もっと見る reads the older changes, then is 
 });
 
 test('the record out of reach: 未送信 with 再送 (the same change, taken once); the record refusing: the row put back', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   rec.offline(true);
   await cell(page, 'e2e-35', 'amt').dblclick();
   await editor(page).fill('4500');
@@ -268,7 +268,7 @@ test('the record out of reach: 未送信 with 再送 (the same change, taken onc
 });
 
 test('a row picked by its box shows ticked, as highlighted; picked again, both go; a shift-click ticks the range', async ({ page, context }) => {
-  await openDesk(page, context);
+  await openDesk(page, context, { edit: true });
   const box = (r: number) => table(page).locator(`[data-r="${r}"] [data-desk-check]`);
   await box(0).click();
   await expect(box(0)).toBeChecked();
@@ -282,7 +282,7 @@ test('a row picked by its box shows ticked, as highlighted; picked again, both g
 });
 
 test('a bulk select with the keys: a typed letter previews nothing, Enter does; Mark as settlement and back', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   await cafes(page);
   // (a letter picks an option at once: no preview mid-typing)
   const cat = page.locator('[data-bulk-cat]');

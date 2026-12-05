@@ -7,7 +7,7 @@
 // Entries; at 1024 a look-alike's marker in view, no sideways scroll. Synthetic shops and amounts only. The parsing,
 // staging and ids in detail: desk/importParse.test.ts, importStage.test.ts.
 import { expect, test, type Page } from './fixtures.ts';
-import { DESK, openDesk, row, SEEDED, seeded, shot, table, UNDO } from './moneyDesk.ts';
+import { DESK, editMode, openDesk, row, SEEDED, seeded, shot, table, UNDO } from './moneyDesk.ts';
 
 const bank = (d: string, shop: string, out: string | number, bal: number, inn: string | number = '') => [d, shop, 'JPY', String(inn), String(out), String(bal)].join('\t');
 const LINES = [bank('2026年10月1日', 'ミドリ商店', 1500, 98500), bank('2026年10月2日', 'ATM', 10000, 88500), bank('2026年10月3日', 'サクラ食堂', 1200, 87300),
@@ -227,6 +227,7 @@ test.describe('the desk: 取り込み', () => {
     await expect(imp(page, 1)).toHaveAttribute('data-inc', 'true');
     // the unsaved rules survive the record changing under them (a cell edited on Entries: a new config object read)
     await page.locator('[data-tab="rec"]').click();
+    await editMode(page);
     await table(page).locator('[data-r="0"] [data-col="desc"]').dblclick();
     await page.locator('[data-desk-edit]').fill('Edited');
     await page.locator('[data-desk-edit]').press('Enter');

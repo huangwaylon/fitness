@@ -28,6 +28,10 @@ export interface Batch {
 export const opBatch = (id: string, label: string, type: FinType, before: object | null, after: object): Batch =>
   ({ id, label, ops: [{ type, before: before as Data | null, after: after as Data }] });
 
+/** A grid's change (EntryTable: a cell `dke`, the new-row line `dkl`, a paste or fill `dkg`, a clear `dkx`; DeskApp's
+ *  bulk `dkb`): made only in Edit, so in view only ⌘Z never undoes one (an import's, a dialog's, 定期's or 設定's does). */
+export const gridBatch = (b: Pick<Batch, 'id'>): boolean => /^dk[eglxb]/.test(b.id);
+
 /** The most rows a batch may change: one group alone is all or none up to the record's GROUP_MAX. */
 export const BATCH_MAX = GROUP_MAX;
 

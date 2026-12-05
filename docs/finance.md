@@ -70,14 +70,14 @@ per-device tokens; a lost device means rotating that member's key ([runbook §3]
 ## The phone
 One screen in two places (`components/finance/MoneyView.svelte`): the old app's (`LedgerScreen` and its sheets),
 screen for screen: its layout, wording (`i18n/money.ja.json`), system font stack, sizes and glyphs (`FinIcon.svelte`)
-and its 🐼 / 🐻 marks for A / B, in its own colours (the owner's call), with fitness's spacing and chrome (the
+and its 🐼 / 🐻 marks for A / B, in its own colours, with fitness's spacing and chrome (the
 island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **The band** (sticky, `Header.svelte`): the balance from the viewer's side (「うめに払う分」 / 「うめからもらう分」,
   or 精算ずみ; the heading's `aria-label` the sentence), ↻, ⚙ (お金's 設定), in the island its ✕ (hidden while a
   sheet is up: one ✕ on screen). No settle button, as in the old app: a settlement is recorded on the desk (精算,
   or 取り込み's 精算 kind); a recorded one opens as 精算を編集.
 - **アクセントカラー** (設定's first field, the old app's swatches, order and names: 藍 (default) · 松葉 · 青緑 · 紫根 ·
-  焦茶; hint 「この端末だけの設定です。」, its 「言語と同じく、」 dropped with the language): applied at once, kept per device
+  焦茶; hint 「この端末だけの設定です。」): applied at once, kept per device
   in localStorage `island.money.accent` (`accent.svelte.ts`; the island's sheet and a /money tab share it, the home-screen
   app has its own), set as `data-fin-accent` on each `.fin` root and the desk's. It restyles お金 only (phone and desk).
 - **The page:** 支出を追加, the offline notice, ‹ month › (› stops at this month), the summary (支出; ひとりあたり as a
@@ -87,16 +87,16 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **The donut** (`view.ts donutSlices`): past 6 categories the smallest fold into one その他; a category itself named
   その他 joins that fold, so the legend never lists the name twice.
 - **Sheets** (one at a time, each its own chunk, the old app's frame `FinSheet` on ui/Sheet's paper, one ✕ each): the
-  entry form (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担: 半分ずつ · カスタム, a 5 % slider with 「あなたが全額 ·
-  半分 · うめが全額」 and the yen breakdown; segmented options 44 px); a delete's confirmation; 設定 (定期の支出 N件を管理,
+  entry form (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担: 半分ずつ · カスタム, a 5 % slider and the yen
+  breakdown; segmented options 44 px); a delete's confirmation; 設定 (定期の支出 N件を管理,
   変更履歴, the categories, default shares (あなた for the viewer) and presets as read-only text: edited on the desk;
-  in the island ホームに追加 (the Safari steps, the link, a ペアリングコード); in the /money app ほかの端末をつなぐ (the
+  in the island ホームに追加; in the /money app ほかの端末をつなぐ (the
   code only) and この端末を外す); 定期の支出; a cost's form (名前, 金額 任意, カテゴリー, 支払う人, 毎月の日付, 分担;
   months and from / to ride along, said only on a cost that has months). A form with typed input asks
   「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
 - **Deletes** ask first (the old app's confirmation) and are restored from 削除ずみ (元に戻す scrolls to the row and
-  focuses it), never a 取り消す snackbar. Each write is a toast (追加しました, 保存しました, 削除しました, 元に戻しました,
-  停止しました; a refusal 保存できませんでした), over the footer; one still up when a sheet opens goes (定期の支出, opened
+  focuses it), never a 取り消す snackbar. Each write is a toast (a refusal
+  保存できませんでした), over the footer; one still up when a sheet opens goes (定期の支出, opened
   by a cost's write, keeps it). A cost's edit, stop or restart over one another device deleted is refused, said.
 - Left out of the old app's 設定: あなたは, 言語, its link, compaction.
 - Logic: `components/finance/view.ts`, `entryDraft.ts` (one entry as typed, the phone's form and the desk's dialog
@@ -153,22 +153,26 @@ System fonts only. Wider than 900 px it is [the desktop](#the-desktop).
 お金の管理, titled Money (`components/finance/desk/`, its own chunk; `DeskApp.svelte`, `deskStore.svelte.ts`): members,
 mouse and keyboard, online only (Not sent with Retry: the same event ids).
 - **English** while wide (`routes/money`), the device's language when narrow.
-- **Layout (Sheets'):** one top bar (Money and the balance, the biggest words; on Entries Undo (icon), Add expense,
-  Settle up, Export; This computer at the right), on Entries a second line of filters (ticked rows' bulk controls in
+- **Layout (Sheets'):** one top bar (Money and the balance, the biggest words; on Entries Undo, Add expense,
+  Settle up, Export, Edit; This computer at the right), on Entries a second line of filters (ticked rows' bulk controls in
   their place: Category, Paid by, Split %, Type (Mark as expense / settlement); a select previews on a click, by
   keys on Enter); the formula bar; the grid; the views as sheet tabs.
-- **記録** (`EntryTable.svelte`): windowed (`GRID_ROW_H` 28, `--row-h`, the import's too), sortable, running
+- **記録** (`EntryTable.svelte`): windowed (`GRID_ROW_H` 28, the import's too), sortable, running
   balances (A's side: the Balance title says the sign), totals; filters in the URL (`filters.ts`). No Type or History
   column (a settlement tagged in Memo; Status only with Show deleted: `gridCols`); fits 1024. A frozen head (letters
   over titles; edges resize), a gutter (tick, row number, ⏲ History on hover / the cursor's row). The cursor cell
   focused on mount; ticked rows hide it.
+- **View only** (the default, per tab, never saved): Edit / ⌘E (an accent line, Editing) opens cells to changes;
+  Done editing, ⌘E or 10 min idle ends it (an open cell saved). In view a key, double-click, paste, Delete or ⌘D only
+  hints; no new-row line, ticks or fill handle. Import, dialogs, 定期, 設定 write either way; ⌘Z undoes all but a
+  grid's batch (`gridBatch`).
 - **Formula bar:** the name box (`F12`, `B3:F12`) and the cell's `cellText`, edited through the same `cellWrite` /
   commit (a refused value keeps it); a toolbar, tab or top-row press drops the draft (WebKit: `pressed`).
   **Fill handle:** dragged down, the block repeated below, previewed. `Sum ¥n` skips deleted rows.
 - **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a value reads as typed (full-width, `2026/1/3`); refused, the
   editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix). Read
   only: 状態, 残高, a settlement's split. Copies: YYYY-MM-DD, plain yen, the payer's exact `33.33%` (shown
-  `payer : other`, `splitText`; sorted so). A paste adds no rows (the export's block refused: Import it); the new-row
+  `payer : other`; sorted so). A paste adds no rows (the export's block refused: Import it); the new-row
   line is sent with an amount, on Enter or leaving.
 - **Batches** (`batches.ts`): slot ops as ONE `events` group, all or none; a bulk change previews count and balance;
   a delete needs "delete" typed; a row changed since is planned again. ⌘Z (50 deep): the inverse, changed slots
@@ -178,12 +182,11 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
   **定期:** every field, a 12-month grid (a due amount records in a click); **設定:** categories, default split,
   frequent memos (forward only), アクセントカラー. Export: CSV, TSV, XLSX.
 - **The key:** [the /money app's](#the-money-app). The badge: Live only while the record is reached.
-- **Look:** the phone's plain look: `--f-sans` 13–14px (`inputs.test.ts` exempts the desk), tabular figures, 1px
+- **Look:** the phone's plain look: `--f-sans` 13–14px, tabular figures, 1px
   lines, flat 28px controls (fields `--input-h` 32), 4px corners, one filled button; the kit via tokens on `.desk`. Colours `fin-palette.css`, tokens only
   (`fin.test.ts`): text 4.5:1, edges `--ink-4` 3:1; money's direction never a hue.
 
-Keys: Sheets' (arrows, Shift ranges, type / Enter / F2 to edit, ⌘C ⌘V ⌘D ⌘Enter, Delete), ⌥Enter the row's History,
-⌘⇧S sort by the column; `?` lists them.
+Keys: Sheets', ⌥Enter the row's History, ⌘⇧S sort by it, ⌘E Edit; `?` lists them (✎: Edit only).
 
 ## The desk's import
 取り込み (`components/finance/desk/ImportPanel.svelte`, lazy; logic its `importParse`, `importFormats`, `importRules`, `importStage`): a CSV / TSV dropped
@@ -284,7 +287,7 @@ each a contract payload (no `imp`: the relay adds it).
 - e2e: `e2e/money.spec.ts` (the island sheet), `money-app.spec.ts` (/money, pairing), `money-sw.spec.ts` (its worker
   offline); the desk at 1440×900 on a seeded record of made-up money (`e2e/moneyDesk.ts`: the seed, the locators,
   `backLater`): `money-desk.spec.ts` (the table, filters, keys, export, the guest), `money-desk-grid.spec.ts` (the
-  spreadsheet), `money-desk-bulk.spec.ts` (bulk changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期,
+  spreadsheet), `money-desk-viewonly.spec.ts`, `money-desk-bulk.spec.ts` (bulk changes, ⌘Z, 履歴, 未送信 / 再送), `money-desk-panels.spec.ts` (定期,
   設定, the key, pairing), `money-history.spec.ts` (変更履歴, desk and phone), `money-desk-import.spec.ts` (取り込み);
   WebKit for the sheets.
 - Needs the real iPhone: Add to Home Screen taking お金's manifest and icon, the app staying in its scope.
