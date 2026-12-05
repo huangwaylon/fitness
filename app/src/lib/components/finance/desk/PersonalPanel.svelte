@@ -12,7 +12,8 @@
   import type { Batch } from './batches.ts';
   import { personalMonths, toPersonal, toShared, withCat } from './personal.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
-  import { newEntryId, newId } from '../source.ts';
+  import { newEntryId } from '../source.ts';
+  import { idFor } from './batchKind.ts';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -38,7 +39,7 @@
   const shown = $derived(lines.slice(first, last));
 
   async function go(label: string, ops: Batch['ops']): Promise<void> {
-    await send({ id: newId('dkp'), label, ops });
+    await send({ id: idFor('personal'), label, ops });
   }
   const makeShared = (b: FinBank) => go('Made shared', toShared(b, me, ledger.config, newEntryId()));
   const makePersonal = (b: FinBank, e: FinEntry) => go('Made personal', toPersonal(b, e, Date.now()));

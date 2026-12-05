@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
-import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, opBatch, planBulk, same, stalePlan, type Batch } from './batches.ts';
+import { sameData } from '#lib/finance/sameData.ts';
+import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, inverseOps, logOps, opBatch, planBulk, stalePlan, type Batch } from './batches.ts';
 
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'x', cat: 'Dining', ...over });
 type Data = Record<string, unknown>;
@@ -58,10 +59,16 @@ describe('the events and the undo', () => {
     expect(ev.map((x) => [x.id, x.group])).toEqual([['dkb1-0', 'dkb1'], ['dkb1-1', 'dkb1']]);
   });
   it('compares slot data whatever the key order', () => {
-    expect(same({ a: 1, b: [1] }, { b: [1], a: 1 })).toBe(true);
-    expect(same({ a: 1 }, { a: 2 })).toBe(false);
-    expect(same(null, null)).toBe(true);
-    expect(same(null, { a: 1 })).toBe(false);
+    expect(sameData({ a: 1, b: [1] }, { b: [1], a: 1 })).toBe(true);
+    expect(sameData({ a: 1 }, { a: 2 })).toBe(false);
+    expect(sameData(null, null)).toBe(true);
+    expect(sameData(null, { a: 1 })).toBe(false);
+    // (as JSON keeps it: a key holding undefined is none; arrays in order)
+    expect(sameData({ a: 1, gone: undefined }, { a: 1 })).toBe(true);
+    expect(sameData({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
+    expect(sameData({ a: { b: 1, c: 2 } }, { a: { c: 2, b: 1 } })).toBe(true);
+    expect(sameData([], {})).toBe(false);
+    expect(sameData(undefined, null)).toBe(false);
   });
   it('inverts a bulk change over the record as it is: each row back, one edited since left alone', () => {
     const all = [e('a'), e('b'), e('c')];
@@ -84,6 +91,28 @@ describe('the events and the undo', () => {
     const r = planBulk([e('d', { del: 5 })], [], { kind: 'restore' }, 9, 'R');
     const back = inverseOf(r.batch, () => r.batch.ops[0].after, 50, 'U').batch;
     expect(back.ops[0].after.del).toBe(5);
+  });
+  it('one inverse over ops: a slot changed twice put back as before the first, only while it holds what the last wrote', () => {
+    const a1 = e('a', { cat: 'X' }), a2 = e('a', { cat: 'Y' });
+    const ops: Batch['ops'] = [{ type: 'fin_e', before: e('a') as unknown as Data, after: a1 as unknown as Data }, { type: 'fin_e', before: a1 as unknown as Data, after: a2 as unknown as Data }];
+    expect(inverseOps(ops, () => a2 as unknown as Data, 1)).toEqual({ ops: [{ type: 'fin_e', before: a2, after: e('a') }], skipped: 0 });
+    expect(inverseOps(ops, () => a1 as unknown as Data, 1)).toEqual({ ops: [], skipped: 1 });
+    // (a bank line it made: back to its facts, pending; never removed)
+    const line = { id: 'A:sony:2026-11-03:-500:0', acct: 'sony', d: '2026-11-03', yen: -500, bal: 100, memo: 'M', x: 'e1' };
+    expect(inverseOps([{ type: 'fin_b', before: null, after: line }], () => ({ ...line }), 1).ops[0].after).toEqual({ id: line.id, acct: 'sony', d: '2026-11-03', yen: -500, bal: 100, memo: 'M' });
+  });
+  it('a run’s fin_log rows as ops, oldest first (Undo import’s), a row not JSON or of no money type left out', () => {
+    const J = (v: unknown) => JSON.stringify(v);
+    const rows = [
+      { type: 'fin_e', before: J(e('a')), after: J(e('a', { cat: 'Y' })), seq: 9 },
+      { type: 'fin_e', before: null, after: J(e('a')), seq: 3 },
+      { type: 'fin_e', before: null, after: '{', seq: 4 },
+      { type: 'todo', before: null, after: J({ id: 'x' }), seq: 5 }
+    ];
+    const ops = logOps(rows);
+    expect(ops.map((o) => [o.before?.cat ?? null, o.after.cat])).toEqual([[null, 'Dining'], ['Dining', 'Y']]);
+    // (made, then edited, in one run: undone means deleted, as it is now)
+    expect(inverseOps(ops, () => e('a', { cat: 'Y' }) as unknown as Data, 7).ops[0].after).toEqual({ ...e('a', { cat: 'Y' }), del: 7 });
   });
   it('a one-slot batch: its op the slot before (null: empty) and after', () => {
     expect(opBatch('E', '編集', 'fin_e', e('a'), e('a', { amt: 2 }))).toEqual({ id: 'E', label: '編集', ops: [{ type: 'fin_e', before: e('a'), after: e('a', { amt: 2 }) }] });

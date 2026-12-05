@@ -107,16 +107,11 @@ export function parseShare(value: unknown): number | null {
   return Math.min(1, Math.max(0, percent || raw > 1 ? raw / 100 : raw));
 }
 
-/** A whole percent typed (the desk's share boxes: A's part, `30` or `30%`), 0…100, or null. */
-export function parsePercent(text: string): number | null {
-  const m = /^(\d{1,3})%?$/.exec(typed(text).trim());
-  return m && Number(m[1]) <= 100 ? Number(m[1]) : null;
-}
-
-/** A percent typed or pasted (a share: `60`, `60%`, or to two decimals, `33.33`: the old app's thirds, which the grid
- *  copies exactly so a paste or ⌘D never rounds a share) as basis points 0…FIN_BP, or null. */
+/** THE share a person types or pastes, the payer's: a percent (`60`, `60%`, or to two decimals, `33.33`: the old app's
+ *  thirds, which the grid copies exactly so a paste or ⌘D never rounds a share), or the desk's split as it shows it
+ *  (desk/labels.ts splitText: `60 : 40`, the payer's part read), as basis points 0…FIN_BP, or null. */
 export function percentBp(text: string): number | null {
-  const m = /^(\d{1,3})(?:\.(\d{1,2}))?%?$/.exec(typed(text).trim());
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?%?(?:\s*:\s*\d{1,3}(?:\.\d{1,2})?%?)?$/.exec(typed(text).trim());
   if (!m) return null;
   const bp = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
   return bp <= FIN_BP ? bp : null;

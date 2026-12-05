@@ -7,7 +7,8 @@
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
   import FinSegmented from './FinSegmented.svelte';
-  import { otherOf, type People } from './view.ts';
+  import type { People } from './view.ts';
+  import { otherOf } from '#lib/finance/split.ts';
   import { nextSplit, savedShare, splitAtPercent, type Split } from './entryDraft.ts';
 
   interface Props {

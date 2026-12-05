@@ -70,11 +70,11 @@ export const settleDraft = (settle: { payer: PersonId; amt: number } | null, me:
   ({ k: 's', amt: settle ? String(settle.amt) : '', desc, cat: '', payer: settle?.payer ?? me, d: day, held: null });
 
 /** An entry's draft (編集): its share as stored, pinned; a refund's amount its size (`refund` keeps the sign). */
-export const draftOf = (e: FinEntry, config: Pick<FinConfig, 'cats'>): Draft =>
+export const draftFromEntry = (e: FinEntry, config: Pick<FinConfig, 'cats'>): Draft =>
   ({ k: e.k, amt: String(Math.abs(e.amt)), ...(e.amt < 0 && { refund: true as const }), desc: e.desc, cat: e.cat || (e.k === 's' ? '' : config.cats[0] ?? ''), payer: e.payer, d: e.d, held: e.k === 's' ? null : toSplit(e.ps) });
 
 /** A recurring month as an ADD (a variable amount opens empty; a blank share follows the payer's default). */
-export const draftOfRecurring = (r: FinDraft, config: Pick<FinConfig, 'cats'>): Draft =>
+export const draftFromInstance = (r: FinDraft, config: Pick<FinConfig, 'cats'>): Draft =>
   ({ k: 'x', amt: r.amt ? String(r.amt) : '', desc: r.desc, cat: r.cat || (config.cats[0] ?? ''), payer: r.payer, d: r.d, held: r.ps === null ? null : toSplit(r.ps) });
 
 /** The share the draft saves (the payer's, basis points): a settlement's 0, else what's set, else the payer's default. */
@@ -103,7 +103,7 @@ export function draftProblems(d: Pick<Draft, 'amt' | 'd'>): ('amt' | 'd')[] {
 
 /** The entry a draft saves under `id` (null: refused, draftProblems). An edit clears a delete; a settlement keeps its
  *  note as it is and no category; a refund's amount stays negative. */
-export function entryOf(d: Draft, id: string, config: Pick<FinConfig, 'split'>): FinEntry | null {
+export function entryFromDraft(d: Draft, id: string, config: Pick<FinConfig, 'split'>): FinEntry | null {
   const yen = draftYen(d.amt);
   if (yen === null || !isLocalDate(d.d)) return null;
   const amt = d.refund && d.k === 'x' ? -yen : yen;

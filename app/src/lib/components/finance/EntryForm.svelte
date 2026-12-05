@@ -3,7 +3,7 @@
   // last. A refused amount is said at its field. The footer: an edit's trash, キャンセル, 追加 / 保存.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
-  import { defaultSplitFor } from '#lib/finance/split.ts';
+  import { defaultSplitFor, otherOf } from '#lib/finance/split.ts';
   import { FIN_DESC, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -11,8 +11,8 @@
   import FinSegmented from './FinSegmented.svelte';
   import FinIcon from './FinIcon.svelte';
   import SplitField from './SplitField.svelte';
-  import { otherOf, PEOPLE_AB, PERSON_MARK, type People } from './view.ts';
-  import { draftYen, entryOf, shownSplit, type Draft } from './entryDraft.ts';
+  import { PEOPLE_AB, PERSON_MARK, type People } from './view.ts';
+  import { draftYen, entryFromDraft, shownSplit, type Draft } from './entryDraft.ts';
 
   interface Props {
     draft: Draft;
@@ -49,7 +49,7 @@
 
   function submit(e?: SubmitEvent) {
     e?.preventDefault();
-    const out = entryOf(d, id, config);
+    const out = entryFromDraft(d, id, config);
     if (!out) {
       rejected = d.amt;
       amountInput?.focus();

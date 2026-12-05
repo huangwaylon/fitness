@@ -22,7 +22,7 @@
   import { deleteTemplate, newEntryId, newTemplateId, removeEntry, restoreEntry, saveEntry, saveTemplate, type MoneySource } from './source.ts';
   import type { HistoryTarget } from './history.ts';
   import { entryKeeper, newTemplate, peopleOf, titleOf, tplDraftOf, type TplDraft } from './view.ts';
-  import { draftOf, draftOfRecurring, newDraft, type Draft } from './entryDraft.ts';
+  import { draftFromEntry, draftFromInstance, newDraft, type Draft } from './entryDraft.ts';
 
   /** `closer`: the island's ✕ (MoneySheet's), in the header's band. */
   let { src, closer = null, onunpair = null }: { src: MoneySource; closer?: Snippet | null; onunpair?: (() => void) | null } = $props();
@@ -111,12 +111,12 @@
     const day = month === thisMonth ? src.today : `${month}-01`;
     overlay = { kind: 'entry', draft: newDraft(src.me, day, ledger.config), id: newEntryId(), editing: null };
   }
-  const openEdit = (e: FinEntry) => (overlay = { kind: 'entry', draft: draftOf(e, ledger.config), id: e.id, editing: e });
+  const openEdit = (e: FinEntry) => (overlay = { kind: 'entry', draft: draftFromEntry(e, ledger.config), id: e.id, editing: e });
   /** A cost the month is missing: one tap when nothing needs typing, else the form as an ADD (recordableEntry). */
   function record(d: FinDraft) {
     const e = recordableEntry(d, ledger.config);
     if (e) saveEntry(src, e, false);
-    else (primeKeyboard(), (overlay = { kind: 'entry', draft: draftOfRecurring(d, ledger.config), id: d.id, editing: null }));
+    else (primeKeyboard(), (overlay = { kind: 'entry', draft: draftFromInstance(d, ledger.config), id: d.id, editing: null }));
   }
   async function refresh() {
     refreshing = true;

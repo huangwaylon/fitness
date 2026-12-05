@@ -1,9 +1,10 @@
 // The desk table's spreadsheet parts (EntryTable.svelte, docs/finance.md "The desktop"): columns, ranges, a cell as
 // text and a typed or pasted text written into an entry, and the TSV / CSV a spreadsheet copies. Pure.
-import { isFinYen, type FinEntry } from '#lib/contract/finance.ts';
+import { finEntryOf, type FinEntry } from '#lib/contract/finance.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
-import { defuse, undefuse } from './exportRows.ts';
 import { parseYen, percentBp } from '#lib/finance/money.ts';
+import { defuse, undefuse } from './exportRows.ts';
+import { splitText } from './labels.ts';
 import type { PersonId } from '#lib/types.ts';
 
 /** A column a cell edit, a paste or a fill writes. */
@@ -68,16 +69,33 @@ export function moveBy(key: string, meta: boolean, p: Pos, rows: number, cols: n
 
 // ---- a cell as text, and back ----
 
-/** A cell as the copy writes it (and the paste reads back): the date YYYY-MM-DD, the payer's name, the payer's share as `60%`
- *  (exact: `33.33%`; a settlement's none), the amount a plain integer, Deleted or nothing,
- *  the balance signed. */
+/** The grid's one date reader: a day as a person or a spreadsheet writes it (2026-11-03, 2026/11/3, 2026.11.03,
+ *  2026年11月3日, full-width) as `YYYY-MM-DD`, or null (not a date, or not on the calendar: 2026-02-30). */
+function readDay(text: string): string | null {
+  const m = /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$/.exec(text.normalize('NFKC').trim());
+  const d = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null;
+  return d && isLocalDate(d) ? d : null;
+}
+
+/** The grid's one yen reader: money.ts parseYen's reading, with a sign for an expense (a refund: `-1,200`, `−1200`;
+ *  `+` or none positive); null for junk. */
+function readYen(text: string, signed: boolean): number | null {
+  const t = text.normalize('NFKC').replace(/[\s\p{Sc}]/gu, '');
+  const neg = signed && (t[0] === '-' || t[0] === '\u2212');
+  const y = parseYen(neg ? t.slice(1) : t);
+  return y === null ? null : neg ? -y : y;
+}
+
+/** A cell as the copy writes it (and the paste reads back): the date YYYY-MM-DD, the payer's name, the split as the
+ *  desk shows it (labels.ts splitText: `60 : 40`, exact: `33.33 : 66.67`; a settlement's none), the amount a plain
+ *  integer (a refund's negative), Deleted or nothing, the balance signed. */
 export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, string>, bal?: number): string {
   switch (col) {
     case 'd': return e.d;
     case 'desc': return e.desc;
     case 'cat': return e.cat;
     case 'payer': return names[e.payer];
-    case 'ps': return e.k === 's' ? '' : `${e.ps / 100}%`;
+    case 'ps': return e.k === 's' ? '' : splitText(e.ps);
     case 'amt': return String(e.amt);
     case 'del': return e.del !== undefined ? 'Deleted' : '';
     case 'bal': return bal === undefined ? '' : String(bal);
@@ -85,18 +103,12 @@ export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, stri
   }
 }
 
-/** A date as a spreadsheet may print it (2026-11-03, 2026/11/3, 2026.11.03, 2026年11月3日, full-width) as YYYY-MM-DD,
- *  or null (the calendar unchecked). */
-export function readDate(text: string): string | null {
-  const m = /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$/.exec(text.normalize('NFKC').trim());
-  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null;
-}
-
 /**
  * A typed or pasted text written into `e`'s column: the entry after it, the reason the record would refuse it (said at
  * the cell), or `skip` (a read-only column: a paste leaves it). Reads what a spreadsheet or a Japanese keyboard writes:
- * full-width digits, ¥ and commas, a `'`-guarded formula, `60%` / `60 : 40` (the payer's share first, the desk's split), Uncategorized (or 未分類)
- * as none. A share typed into a settlement leaves it as it is (an entry's type never changes).
+ * full-width digits, ¥ and commas, a `'`-guarded formula, a share as money.ts percentBp reads it (`60`, `60%`, `60 : 40`),
+ * Uncategorized (or 未分類) as none, an expense's amount signed (a refund: `-1,200`; contract/finance.ts finEntryOf the
+ * judge). A share typed into a settlement leaves it as it is (an entry's type never changes).
  */
 export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record<PersonId, string>): FinEntry | { error: string } | { skip: true } {
   const t = undefuse(text.replace(/[\t\r\n]+/g, ' ').trim());
@@ -106,8 +118,8 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
     case 'bal':
     case 'id': return { skip: true };
     case 'd': {
-      const d = readDate(t);
-      return d && isLocalDate(d) ? { ...e, d } : { error: 'Date as YYYY-MM-DD' };
+      const d = readDay(t);
+      return d ? { ...e, d } : { error: 'Date as YYYY-MM-DD' };
     }
     case 'desc': return { ...e, desc: t };
     case 'cat': return { ...e, cat: t === '未分類' || n.toLowerCase() === 'uncategorized' ? '' : t };
@@ -118,13 +130,16 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
       return { error: `Paid by: ${names.A} or ${names.B}` };
     }
     case 'ps': {
-      const bp = percentBp(n.replace(/\s*[:：]\s*\d{1,3}(?:\.\d{1,2})?\s*$/, ''));
+      const bp = percentBp(n);
       if (bp === null) return { error: 'Split: the payer’s share, 0 to 100' };
       return e.k === 's' ? e : { ...e, ps: bp };
     }
     case 'amt': {
-      const y = parseYen(t);
-      return isFinYen(y) ? { ...e, amt: y } : { error: 'Amount: ¥1 to ¥100,000,000' };
+      // (a settlement's amount a magnitude; an expense's signed, a refund negative)
+      const y = readYen(t, e.k === 'x');
+      const next = y === null ? null : { ...e, amt: y };
+      // (the new-row line's entry has no id yet: judged as it will be sent)
+      return next && finEntryOf({ ...next, id: next.id || 'new' }) ? next : { error: 'Amount: ¥1 to ¥100,000,000' };
     }
   }
 }

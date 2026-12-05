@@ -64,11 +64,11 @@ let base: Base | null = null;
 /** The last answer and what it was of (the base, this phone's money events and their acks, `settled`). */
 let last: { base: Base; events: readonly FinQueued[]; acks: (number | undefined)[]; settled: boolean; out: Folded } | null = null;
 
-const same = <T>(a: readonly T[], b: readonly T[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+const sameRefs = <T>(a: readonly T[], b: readonly T[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 function baseOf(rows: readonly EventRow[]): Base {
   const fin = rows.filter((r) => isFinType(r[3]));
-  if (base && same(base.fin, fin)) return base;
+  if (base && sameRefs(base.fin, fin)) return base;
   const fold = ledgerFold(finRowsOf(fin));
   const b: Base = { fin, fold, ledger: ledgerFrom(fold) };
   base = b;
@@ -82,7 +82,7 @@ export function finFold(rows: readonly EventRow[], events: readonly FinQueued[],
   const b = baseOf(rows);
   const mine = events.filter((ev) => isFinType(ev.type));
   const acks = mine.map((ev) => ev.ackedAt);
-  if (last && last.base === b && last.settled === settled && same(last.events, mine) && same(last.acks, acks)) return last.out;
+  if (last && last.base === b && last.settled === settled && sameRefs(last.events, mine) && sameRefs(last.acks, acks)) return last.out;
   const pending = new Set<string>();
   for (const ev of mine) if (!settled && ev.ackedAt === undefined && ev.type === 'fin_e' && typeof ev.data.id === 'string') pending.add(ev.data.id);
   const ledger = mine.length ? ledgerFrom(ledgerFold(mine.map((ev) => ({ type: ev.type, d: ev.data })), copyFold(b.fold))) : b.ledger;

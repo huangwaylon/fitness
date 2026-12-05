@@ -4,6 +4,7 @@
   import { untrack } from 'svelte';
   import { FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
   import { percentBp } from '#lib/finance/money.ts';
+  import { sameData } from '#lib/finance/sameData.ts';
   import { shareText } from '../entryDraft.ts';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
@@ -39,10 +40,9 @@
   });
   const bp = $derived({ A: percentBp(split.A), B: percentBp(split.B) });
   const ok = $derived(cats.length > 0 && bp.A !== null && bp.B !== null);
-  const same = (x: string[], y: string[]) => JSON.stringify(x) === JSON.stringify(y);
   const changed = $derived<Partial<FinConfig>>({
-    ...(same(cats, config.cats) ? {} : { cats }),
-    ...(same(notes, config.notes) ? {} : { notes }),
+    ...(sameData(cats, config.cats) ? {} : { cats }),
+    ...(sameData(notes, config.notes) ? {} : { notes }),
     ...(bp.A === config.split.A && bp.B === config.split.B ? {} : { split: { A: bp.A!, B: bp.B! } })
   });
   const dirty = $derived(Object.keys(changed).length > 0);

@@ -2,7 +2,7 @@
 // whole yen, a share as a fraction and as basis points (exact or reported), yen shown and summed (the split itself:
 // contract/finance.test.ts).
 import { describe, expect, it } from 'vitest';
-import { formatYen, parseDay, parsePercent, parseShare, parseYen, sumYen } from './money.ts';
+import { formatYen, parseDay, parseShare, parseYen, percentBp, sumYen } from './money.ts';
 
 describe('parseYen: what a person actually types', () => {
   it('reads plain integers', () => {
@@ -61,9 +61,9 @@ describe('what a Japanese keyboard types (its default: full-width digits, ￥, �
     expect([parseShare('８０'), parseShare('８０％'), parseShare('０．５'), parseShare('３０％')]).toEqual([0.8, 0.8, 0.5, 0.3]);
     expect(parseShare('０，５')).toBeNull();
   });
-  it('a whole percent 0–100 (the desk’s boxes) and a day of the month 1–31', () => {
-    expect([parsePercent('３０'), parsePercent(' 30 '), parsePercent('30%'), parsePercent('３０％'), parsePercent('0'), parsePercent('100')]).toEqual([30, 30, 30, 30, 0, 100]);
-    for (const bad of ['', '101', '-1', '50.5', '1e2', 'x', '0x10', '1000', '%']) expect(parsePercent(bad), bad).toBeNull();
+  it('a share typed (percentBp: a percent to two decimals, or the split as the desk shows it) and a day of the month 1–31', () => {
+    expect(['３０', ' 30 ', '30%', '３０％', '0', '100', '33.33', '60 : 40', '６０：４０', '33.33 : 66.67', '60%:40%'].map(percentBp)).toEqual([3000, 3000, 3000, 3000, 0, 10_000, 3333, 6000, 6000, 3333, 6000]);
+    for (const bad of ['', '101', '-1', '50.555', '1e2', 'x', '0x10', '1000', '%', '60 :', ': 40', '60 : x', '100.01']) expect(percentBp(bad), bad).toBeNull();
     expect([parseDay('１'), parseDay('31'), parseDay(' ２７ ')]).toEqual([1, 31, 27]);
     for (const bad of ['', '0', '32', '1.5', '１日', '-1', '001']) expect(parseDay(bad), bad).toBeNull();
   });
@@ -106,3 +106,4 @@ describe('sumYen', () => {
     expect(() => sumYen([Number.MAX_SAFE_INTEGER, 1])).toThrow(RangeError);
   });
 });
+

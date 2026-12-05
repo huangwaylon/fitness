@@ -10,6 +10,9 @@ export function defaultSplitFor(config: Pick<FinConfig, 'split'> | null | undefi
   return isBp(v) ? v : FIN_CFG_DEFAULT.split[payer];
 }
 
+/** The other member. */
+export const otherOf = (p: PersonId): PersonId => (p === 'A' ? 'B' : 'A');
+
 /** The share of an entry `person` bears, whoever paid (basis points): the payer's own, or the rest. A list states
  *  every split from the viewer's side, so one row reads 80 % on one phone and 20 % on the other. */
 export const shareFor = (e: Pick<FinEntry, 'payer' | 'ps'>, person: PersonId): number => (person === e.payer ? e.ps : FIN_BP - e.ps);

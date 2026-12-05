@@ -6,6 +6,7 @@
 import { finNet, finSplit, type FinEntry } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
 import { sumYen } from './money.ts';
+import { otherOf } from './split.ts';
 import { isRecurringInstance, type FinDraft } from './recurring.ts';
 
 /** Newest first, for keys that sort as they date: the one comparator. */
@@ -57,7 +58,7 @@ export function shareByPerson(entries: readonly FinEntry[]): Record<PersonId, nu
   for (const e of expenses(entries)) {
     const { payerYen, otherYen } = finSplit(e.amt, e.ps);
     out[e.payer] += payerYen;
-    out[e.payer === 'A' ? 'B' : 'A'] += otherYen;
+    out[otherOf(e.payer)] += otherYen;
   }
   return out;
 }

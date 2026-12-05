@@ -3,15 +3,14 @@
 // (sync/queue.ts). Its key: /money's (pair.ts), from a one-time code or pasted (whoami), the device's (the queue sends
 // with it); the guest's refused (メンバー専用).
 // `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
-import type { EventRow, Who } from '#lib/contract/api.ts';
-import { SNAPSHOT_PAGE } from '#lib/contract/api.ts';
+import type { EventRow } from '#lib/contract/api.ts';
 import type { FinType } from '#lib/contract/finance.ts';
 import { localDateAt } from '#lib/contract/tokyo.ts';
 import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import { getKey, getStoredMe, storeMe } from '#lib/sync/storage.ts';
 import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued } from '#lib/sync/queue.ts';
-import { post, whoami } from '#lib/sync/transport.ts';
+import { whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -19,13 +18,13 @@ import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
 import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
 import type { MoneySource } from './source.ts';
+import { readFin } from './readFin.ts';
 import { keepKey, letGo, moneyKey, redeemCode, type Confirm } from './pair.ts';
 
 /** A pairing's answer, as the page says it: kept and ready; the code or key refused; the relay busy or its reply
  *  unreadable; the relay unreachable; the guest's key (メンバー専用); another person's island key kept (not replaced). */
 type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest' | 'kept';
 
-type Reply = { ok: true; me: Who; now: string; rev: string; rows: { events: EventRow[] }; next?: string };
 /** A background read's floor (a phone shown again, back online). */
 const READ_FLOOR_MS = 30_000;
 
@@ -177,24 +176,16 @@ class StandaloneMoney implements MoneySource {
     const started = Date.now(), gen = this.#gen;
     let since = this.#cache?.since ?? null;
     for (let again = 0; again < 2; again++) {
-      const got: EventRow[] = [];
-      let after: string | undefined, head: Reply | null = null;
-      for (;;) {
-        const r = await post<Omit<Reply, 'ok'>>('snapshot', { kinds: 'fin', page: SNAPSHOT_PAGE, ...(since ? { since } : {}), ...(after ? { after } : {}) });
-        if (gen !== this.#gen) return;
-        if (!r.ok) {
-          this.failed = r.error !== 'offline';
-          if (r.error === 'offline') this.offline = true;
-          // the guest's key (pasted before this app refused it, or rotated): never the money
-          if (r.error === 'forbidden') this.state = 'guest';
-          return;
-        }
-        head ??= r as Reply;
-        got.push(...(r.rows?.events ?? []));
-        // (a page may come back empty with a `next`: keep going)
-        if (!r.next) break;
-        after = r.next;
+      const head = await readFin(['fin'], since, { stop: () => gen !== this.#gen });
+      if (!head) return;
+      if ('error' in head) {
+        this.failed = head.error !== 'offline';
+        if (head.error === 'offline') this.offline = true;
+        // the guest's key (pasted before this app refused it, or rotated): never the money
+        if (head.error === 'forbidden') this.state = 'guest';
+        return;
       }
+      const got = head.rows;
       // another epoch than the copy's (the record rebuilt): everything again
       if (since && this.#cache && head.rev !== this.#cache.rev) {
         since = null;

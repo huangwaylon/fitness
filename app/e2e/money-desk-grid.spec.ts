@@ -205,6 +205,33 @@ test('a Sheets block with a bad cell: the preview names it and why, nothing sent
   expect(groups).toHaveLength(1);
 });
 
+test('a refund (an expense of negative yen): its amount edited in place and pasted, kept negative, as the record takes it', async ({ page, context }) => {
+  const refund = { id: 'e2e-refund', k: 'x', d: '2026-11-29', amt: -1200, payer: 'A', ps: 7000, desc: '返品', cat: 'Groceries' } as const;
+  const rec = await openDesk(page, context, { edit: true, rows: SEEDED + 1, more: (r) => void r.event('A', 'fin_e', { ...refund }) });
+  const amt = cell(page, refund.id, 'amt');
+  await expect(amt).toHaveText('-¥1,200');
+  // the editor opens on its signed value; a new one typed with a sign (the full-width minus too)
+  await amt.dblclick();
+  await expect(editor(page)).toHaveValue('-1200');
+  await editor(page).fill('−９００');
+  await editor(page).press('Enter');
+  await expect(amt).toHaveText('-¥900');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveCount(0);
+  // another cell of it edited: the amount kept
+  await cell(page, refund.id, 'cat').click();
+  await page.keyboard.type('Rent');
+  await page.keyboard.press('Enter');
+  await expect(cell(page, refund.id, 'cat')).toHaveText('Rent');
+  // a paste of a signed amount: previewed, sent, kept negative
+  await amt.click();
+  await paste(page, '-450');
+  await expect(preview(page)).toHaveAttribute('data-issues', '0');
+  await expect(preview(page)).toHaveAttribute('data-count', '1');
+  await yes(page).click();
+  await expect(amt).toHaveText('-¥450');
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === refund.id).map((s) => [s.data.amt, s.data.cat, s.ok])).toEqual([[-900, 'Groceries', true], [-900, 'Rent', true], [-450, 'Rent', true]]);
+});
+
 test('the new-row line: typing makes a draft, kept till it has an amount; Enter sends it as a new 支出 with the defaults; Esc drops one', async ({ page, context }) => {
   const rec = await openDesk(page, context, { edit: true });
   const line = table(page).locator('[data-desk-new]');

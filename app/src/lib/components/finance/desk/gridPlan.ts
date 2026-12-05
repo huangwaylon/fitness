@@ -5,7 +5,8 @@
 // plan with any issue sends nothing (never part of a paste). Pure.
 import { finClean, finEntryOf, finNet, type FinEntry, type FinType } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
-import { BATCH_MAX, same, type Batch } from './batches.ts';
+import { sameData } from '#lib/finance/sameData.ts';
+import { BATCH_MAX, type Batch } from './batches.ts';
 import { CLEARABLE, FILLABLE, GRID_COLS, cellText, cellWrite, writable, type GridCol, type Range } from './grid.ts';
 
 type Data = Record<string, unknown>;
@@ -70,12 +71,12 @@ export function planWrites(kind: GridKind, writes: readonly Write[], all: readon
       else {
         // (cleaned as the record keeps texts, so a value the same once cleaned is no change: batches.ts cleanBatch)
         const clean = finClean('fin_e', out as unknown as Data) as unknown as FinEntry;
-        if (same(next, clean)) skipped++;
+        if (sameData(next, clean)) skipped++;
         else next = clean;
       }
     }
     if (next !== e && finEntryOf(next as unknown as Data) === null) issues.push({ ...ws[0], error: 'This row would get a value that can’t be saved' });
-    else if (next !== e && !same(e, next)) after.set(rid, next);
+    else if (next !== e && !sameData(e, next)) after.set(rid, next);
   }
   const ops = [...after].map(([rid, n]) => ({ type: 'fin_e' as FinType, before: byId.get(rid) as unknown as Data, after: n as unknown as Data }));
   return {

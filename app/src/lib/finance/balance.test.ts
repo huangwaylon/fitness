@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
 import { balanceOf, deletedIn, groupByDate, initialMonth, inMonth, monthFigures, monthSections, monthsPresent, shareByPerson, spendByCategory, spendByPerson, totalSpend } from './balance.ts';
-import { draftOf } from './recurring.ts';
+import { instanceDraft } from './recurring.ts';
 import { mulberry32 } from '#lib/random.ts';
 
 const T = Date.parse('2026-03-20T00:00:00Z');
@@ -143,7 +143,7 @@ describe('the days and the month’s sections', () => {
 
   it('null with no recurring row; the drafts carried apart, in no total', () => {
     expect(monthSections([expense('x', 1)]).recurring).toBeNull();
-    const draft = draftOf({ id: 'gas', desc: 'Gas', cat: 'Home', payer: 'B', amt: null, ps: null, months: [], day: 10, from: '2026-01', to: null }, '2026-03');
+    const draft = instanceDraft({ id: 'gas', desc: 'Gas', cat: 'Home', payer: 'B', amt: null, ps: null, months: [], day: 10, from: '2026-01', to: null }, '2026-03');
     const s = monthSections([expense('x', 1)], [draft]);
     expect(s.recurring).toEqual({ entries: [], unpaid: [draft], total: 0 });
     expect(s.groups).toHaveLength(1);

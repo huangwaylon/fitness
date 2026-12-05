@@ -3,7 +3,7 @@
   // range, a cell edited in place, many-cell changes previewed (gridPlan.ts, GridPreview.svelte) and sent as ONE batch.
   // docs/finance.md "The desktop"; the keys are listed in the shortcuts popover below.
   import { flushSync, onMount, tick, untrack } from 'svelte';
-  import { isFinYen, type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
+  import { type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import { defaultSplitFor } from '#lib/finance/split.ts';
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
@@ -11,11 +11,13 @@
   import Icon from '../../ui/Icon.svelte';
   import type { PersonId } from '#lib/types.ts';
   import type { DeskSort, SortKey, Totals } from './filters.ts';
-  import { opBatch, same, stalePlan, type Batch } from './batches.ts';
+  import { opBatch, stalePlan, type Batch } from './batches.ts';
+  import { sameData } from '#lib/finance/sameData.ts';
   import { CLEARABLE, cellText, gridCols, cellWrite, inRange, isExport, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { clearWrites, columnWrites, extendWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
-  import { newEntryId, newId } from '../source.ts';
+  import { newEntryId } from '../source.ts';
+  import { idFor } from './batchKind.ts';
   import { newDraft } from '../entryDraft.ts';
   import GridPreview from './GridPreview.svelte';
 
@@ -98,6 +100,8 @@
   // newDraft's defaults, as the 追加 dialog and the phone open (the old app's form: the first category, only a guess)
   const blank = (): FinEntry => ({ id: '', k: 'x', d: today, amt: 0, payer: me, ps: defaultSplitFor(config, me), desc: '', cat: newDraft(me, today, config).cat });
   const newRow = $derived(fresh ?? blank());
+  /** The new-row line's entry has an amount (cellWrite took it: an expense's, a refund's negative too), so it can go. */
+  const hasAmount = (e: FinEntry | null): e is FinEntry => !!e && e.amt !== 0;
   /** The last row checked (shift-click ranges from it). */
   let checkAnchor = -1;
   let dragging = false;
@@ -180,7 +184,7 @@
   /** The cursor to `p` (`extend`: the range's anchor kept), scrolled to and focused. Leaving the new-row line with a
    *  valid entry sends it. */
   function setCursor(p: Pos, extend = false): void {
-    if (cursor.r === NEW && p.r !== NEW && fresh && isFinYen(fresh.amt)) addFresh();
+    if (cursor.r === NEW && p.r !== NEW && hasAmount(fresh)) addFresh();
     cursor = p;
     if (!extend) anchor = p;
     reveal(p.r);
@@ -242,11 +246,11 @@
       if (col === 'payer' && !psSet && next.k === 'x') next.ps = defaultSplitFor(config, next.payer);
       fresh = next;
       if (dir === 'ArrowDown') {
-        if (isFinYen(next.amt)) return (addFresh(), setCursor({ r: NEW, c: cursor.c }));
+        if (hasAmount(next)) return (addFresh(), setCursor({ r: NEW, c: cursor.c }));
         say('Enter an amount to add it');
         return setCursor({ r, c: cursor.c });
       }
-    } else if (!same(e, out)) void onsend(opBatch(newId('dke'), `Edited: ${entryTitle(e)}`, 'fin_e', e, out));
+    } else if (!sameData(e, out)) void onsend(opBatch(idFor('edit'), `Edited: ${entryTitle(e)}`, 'fin_e', e, out));
     if (blur) return;
     setCursor((dir && moveBy(dir, false, { r, c: cursor.c }, NEW + 1, NC, page)) || { r, c: cursor.c });
   }
@@ -258,11 +262,11 @@
 
   /** The new-row line's entry sent as a new 支出 (or 精算), the line empty again. */
   function addFresh(): void {
-    if (!fresh || !isFinYen(fresh.amt)) return;
+    if (!hasAmount(fresh)) return;
     const e: FinEntry = { ...fresh, id: newEntryId() };
     fresh = null;
     psSet = false;
-    void onsend(opBatch(newId('dkl'), `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, e));
+    void onsend(opBatch(idFor('line'), `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, e));
     say(`Added: ${e.d} ${e.desc} ${formatYen(e.amt)}`);
   }
 
@@ -318,7 +322,7 @@
     if (k === 'Enter' || k === 'F2') {
       done();
       if (!editable) return onlocked();
-      if (r === NEW && k === 'Enter' && fresh && isFinYen(fresh.amt)) return (addFresh(), setCursor({ r: NEW, c }));
+      if (r === NEW && k === 'Enter' && hasAmount(fresh)) return (addFresh(), setCursor({ r: NEW, c }));
       return startEdit(r, c);
     }
     if (k === 'Delete' || k === 'Backspace') return (done(), editable ? clear() : onlocked());
@@ -411,7 +415,7 @@
   let plan = $state<GridPlan | null>(null);
   let fixes = $state<Write[]>([]);
   function openPlan(kind: GridKind, writes: Write[], beyond = { rows: 0, cols: 0 }): void {
-    const p = planWrites(kind, writes, all, names, newId(kind === 'clear' ? 'dkx' : 'dkg'), beyond);
+    const p = planWrites(kind, writes, all, names, idFor(kind === 'clear' ? 'clear' : 'grid'), beyond);
     fixes = p.issues.map(({ error: _e, ...w }) => w);
     plan = p;
     say(`${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row changes' : 'rows change'}${p.issues.length ? `; ${p.issues.length} ${p.issues.length === 1 ? 'cell can’t' : 'cells can’t'} be read` : ''}`);
@@ -424,7 +428,7 @@
   async function sendPlan(p: GridPlan): Promise<void> {
     // (a row changed since, by another device: planned again over it and shown again, never written over it)
     if (stalePlan(p, current)) {
-      plan = planWrites(p.kind, p.writes, all, names, newId(p.kind === 'clear' ? 'dkx' : 'dkg'), p.beyond);
+      plan = planWrites(p.kind, p.writes, all, names, idFor(p.kind === 'clear' ? 'clear' : 'grid'), p.beyond);
       return say('Changed elsewhere, so the preview was updated');
     }
     plan = null;
@@ -445,7 +449,7 @@
     }
     const writes = clearWrites(range, rows, COLS);
     if (!writes.length) return say('Only memos and categories can be cleared');
-    const p = planWrites('clear', writes, all, names, newId('dkx'));
+    const p = planWrites('clear', writes, all, names, idFor('clear'));
     if (!sendable(p)) return say('Nothing to clear');
     if (p.batch.ops.length > 1) return openPlan('clear', writes);
     void onsend(p.batch);
@@ -535,7 +539,7 @@
       if (editing) commit(null, true);
       editing = null;
       refused = null;
-      if (fresh && isFinYen(fresh.amt)) addFresh();
+      if (hasAmount(fresh)) addFresh();
       fresh = null;
       psSet = false;
       plan = null;

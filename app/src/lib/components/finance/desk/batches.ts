@@ -2,14 +2,18 @@
 // config) is a list of ops, each a slot's data before and after, sent as ONE `events` group (all or none: the record's
 // `group`, relay/src/store.ts) under a batch id, so ⌘Z can send the inverse as another. A bulk change is previewed
 // first: its row count and what it moves the balance by. Pure.
-import { finClean, finNet, type FinEntry, type FinType } from '#lib/contract/finance.ts';
+import { finClean, finNet, type FinEntry } from '#lib/contract/finance.ts';
+import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
 import { GROUP_MAX } from '#lib/contract/api.ts';
+import { sameData } from '#lib/finance/sameData.ts';
+import { swallowed } from '#lib/quiet.ts';
 import type { PersonId } from '#lib/types.ts';
+import { GRID_KINDS, kindOf } from './batchKind.ts';
 
 type Data = Record<string, unknown>;
 
 /** One slot's change: its data before (null: the slot was empty) and after. */
-interface Op {
+export interface Op {
   type: FinType;
   before: Data | null;
   after: Data;
@@ -17,7 +21,7 @@ interface Op {
 
 export interface Batch {
   id: string;
-  /** What the status line and ⌘Z name (kanji). */
+  /** What the status line and ⌘Z name (in English, the desk's). */
   label: string;
   ops: Op[];
 }
@@ -26,23 +30,18 @@ export interface Batch {
 export const opBatch = (id: string, label: string, type: FinType, before: object | null, after: object): Batch =>
   ({ id, label, ops: [{ type, before: before as Data | null, after: after as Data }] });
 
-/** A grid's change (EntryTable: a cell `dke`, the new-row line `dkl`, a paste or fill `dkg`, a clear `dkx`; DeskApp's
- *  bulk `dkb`): made only in Edit, so in view only ⌘Z never undoes one (an import's, a dialog's, 定期's or 設定's does). */
-export const gridBatch = (b: Pick<Batch, 'id'>): boolean => /^dk[eglxb]/.test(b.id);
+/** A grid's change (batchKind.ts GRID_KINDS: a cell, the new-row line, a paste or fill, a clear, a bulk change): made
+ *  only in Edit, so in view only ⌘Z never undoes one (an import's, a dialog's, Recurring's or Settings' does). */
+export const gridBatch = (b: Pick<Batch, 'id'>): boolean => {
+  const k = kindOf(b.id);
+  return k !== null && GRID_KINDS.has(k);
+};
 
 /** The most rows a batch may change: one group alone is all or none up to the record's GROUP_MAX. */
 export const BATCH_MAX = GROUP_MAX;
 
-/** Whether two slot datas are the same (keys in any order). */
-export function same(a: object | null, b: object | null): boolean {
-  if (a === null || b === null) return a === b;
-  const x = a as Data, y = b as Data;
-  const ka = Object.keys(x).sort(), kb = Object.keys(y).sort();
-  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && JSON.stringify(x[k]) === JSON.stringify(y[k]));
-}
-
 /** A batch with each op's data cleaned as the record keeps it (contract/finance.ts finClean: one clean line a text),
- *  so what the desk shows, sends and later compares for ⌘Z (same) is what the record holds: a note typed with a double
+ *  so what the desk shows, sends and later compares for ⌘Z (sameData) is what the record holds: a note typed with a double
  *  space otherwise reads as changed by someone else, and its undo is skipped. */
 export const cleanBatch = (b: Batch): Batch => ({ ...b, ops: b.ops.map((op) => ({ ...op, after: finClean(op.type, op.after) })) });
 
@@ -80,7 +79,7 @@ export function changed(e: FinEntry, c: BulkChange, now: number): FinEntry | nul
       next = live;
       break;
   }
-  return same(e, next) ? null : next;
+  return sameData(e, next) ? null : next;
 }
 
 export interface BulkPlan {
@@ -127,7 +126,7 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
 /** Whether a previewed plan was made over rows that have changed since (another device's edit, read in meanwhile): its
  *  ops' `after` would write the old values of the other fields back over that edit, so it's planned again first. */
 export const stalePlan = (p: Pick<BulkPlan, 'batch'>, current: (type: FinType, id: string) => Data | null): boolean =>
-  p.batch.ops.some((op) => !same(current(op.type, String(op.after.id)), op.before));
+  p.batch.ops.some((op) => !sameData(current(op.type, String(op.after.id)), op.before));
 
 /** A slot written first by `after`, undone: an entry deleted; a bank line back to its facts alone (pending: a line is
  *  never removed, contract/finBank.ts). */
@@ -137,22 +136,55 @@ export function undone(type: FinType, after: Data, now: number): Data {
   return facts;
 }
 
+/** A slot read now (its data, or null: empty). */
+export type Current = (type: FinType, id: string) => Data | null;
+
 /**
- * ⌘Z: the batch that puts back what `b` changed, over the record as it is now (`current`: a slot's data, or null).
- * A slot changed since by someone else is left alone (`skipped`): an undo never writes over another's later edit. A slot
- * `b` filled from empty (a new entry or template) is deleted (`del`), never removed: the record keeps its rows.
+ * THE inverse of changes (⌘Z of a batch, Undo import of a run's fin_log rows: logOps): each slot `ops` changed, in
+ * their order, put back as it was before the first of them, over the record as it is now (`current`). A slot changed
+ * since by someone else (not what the last of them wrote) is left alone (`skipped`): an undo never writes over another's
+ * later edit. A slot filled from empty (a new entry, template or line) is undone (`undone`), never removed: the record
+ * keeps its rows. @public (desk/bankStage.ts runInverse)
  */
-export function inverseOf(b: Batch, current: (type: FinType, id: string) => Data | null, now: number, id: string): { batch: Batch; skipped: number } {
-  const ops: Op[] = [];
+export function inverseOps(ops: readonly Op[], current: Current, now: number): { ops: Op[]; skipped: number } {
+  const slots = new Map<string, { type: FinType; id: string; before: Data | null; after: Data }>();
+  for (const op of ops) {
+    const id = String(op.after.id), key = `${op.type}|${id}`;
+    const s = slots.get(key);
+    if (s) s.after = op.after;
+    else slots.set(key, { type: op.type, id, before: op.before, after: op.after });
+  }
+  const out: Op[] = [];
   let skipped = 0;
-  for (const op of b.ops) {
-    const cur = current(op.type, String(op.after.id));
-    if (!same(cur, op.after)) {
+  for (const s of slots.values()) {
+    const cur = current(s.type, s.id);
+    if (!sameData(cur, s.after)) {
       skipped++;
       continue;
     }
-    const back = op.before ?? undone(op.type, op.after, now);
-    ops.push({ type: op.type, before: cur, after: back });
+    out.push({ type: s.type, before: cur, after: s.before ?? undone(s.type, s.after, now) });
   }
+  return { ops: out, skipped };
+}
+
+/** ⌘Z: the batch that puts back what `b` changed (inverseOps), under the id `id`. */
+export function inverseOf(b: Batch, current: Current, now: number, id: string): { batch: Batch; skipped: number } {
+  const { ops, skipped } = inverseOps(b.ops, current, now);
   return { batch: { id, label: `Undo: ${b.label}`, ops }, skipped };
+}
+
+/** A run's fin_log rows (`finlog {run}`, any order) as its ops, oldest first, for inverseOps (Undo import); a row
+ *  whose data isn't JSON, or of no money type, left out. @public (desk/bankStage.ts runInverse) */
+export function logOps(rows: readonly { type: string; before: string | null; after: string; seq: number }[]): Op[] {
+  const out: Op[] = [];
+  for (const r of [...rows].sort((a, b) => a.seq - b.seq)) {
+    if (!isFinType(r.type)) continue;
+    try {
+      const before = r.before === null ? null : (JSON.parse(r.before) as Data), after = JSON.parse(r.after) as Data;
+      if (after && typeof after === 'object') out.push({ type: r.type, before, after });
+    } catch {
+      swallowed('fin.log.json'); // (a row not JSON: nothing to put back)
+    }
+  }
+  return out;
 }

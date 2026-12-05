@@ -2,8 +2,9 @@
 // draft, what a month says about each template (scheduled, recorded deleted or not, the draft), the one-tap record
 // with the payer's default, retiring through `to`.
 import { describe, expect, it } from 'vitest';
+import { daysBetween, recurringNear } from './recurringNear.ts';
 import { finTemplateOf, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
-import { draftOf, isRecurringInstance, isRetired, recordableEntry, recurringRows, restoredTemplate, retiredTemplate, unpaidRecurring } from './recurring.ts';
+import { dueDate, fitsAmount, instanceDraft, instanceOf, isRecurringInstance, scheduledIn, isRetired, recordableEntry, recurringRows, restoredTemplate, retiredTemplate, unpaidRecurring } from './recurring.ts';
 
 const tpl = (extra: Partial<FinTemplate> = {}): FinTemplate => ({ id: 'rent', desc: 'Rent', cat: 'Home', payer: 'A', amt: 90000, ps: null, months: [], day: 27, from: '2026-01', to: null, ...extra });
 const entry = (id: string, extra: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-09-27', amt: 90000, payer: 'A', ps: 5000, desc: '', cat: 'Home', ...extra });
@@ -11,13 +12,13 @@ const T = Date.parse('2026-09-28T00:00:00Z');
 
 describe('the instance', () => {
   it('takes its id from the template and the month, never from what a person edits', () => {
-    expect(draftOf(tpl({ desc: 'Rent (Aug)' }), '2026-09').id).toBe('rent#2026-09');
+    expect(instanceDraft(tpl({ desc: 'Rent (Aug)' }), '2026-09').id).toBe('rent#2026-09');
   });
 
   it('is the shape the form opens on, its day clamped to the month, a variable amount empty', () => {
-    expect(draftOf(tpl({ ps: 8000 }), '2026-09')).toEqual({ id: 'rent#2026-09', k: 'x', d: '2026-09-27', amt: 90000, payer: 'A', ps: 8000, desc: 'Rent', cat: 'Home' });
-    expect(draftOf(tpl({ day: 31 }), '2026-02').d).toBe('2026-02-28');
-    expect(draftOf(tpl({ amt: null }), '2026-09').amt).toBe(0);
+    expect(instanceDraft(tpl({ ps: 8000 }), '2026-09')).toEqual({ id: 'rent#2026-09', k: 'x', d: '2026-09-27', amt: 90000, payer: 'A', ps: 8000, desc: 'Rent', cat: 'Home' });
+    expect(instanceDraft(tpl({ day: 31 }), '2026-02').d).toBe('2026-02-28');
+    expect(instanceDraft(tpl({ amt: null }), '2026-09').amt).toBe(0);
   });
 
   it('is told apart by its id alone, the last # deciding', () => {
@@ -44,7 +45,7 @@ describe('recurringRows', () => {
     expect(draftIds([], '2026-09')).toEqual(['rent#2026-09', 'gym#2026-09']);
     const [rent] = recurringRows(templates, new Set(), '2026-09');
     expect(rent).toMatchObject({ scheduled: true, recorded: false });
-    expect(rent.draft).toEqual(draftOf(templates[0], '2026-09'));
+    expect(rent.draft).toEqual(instanceDraft(templates[0], '2026-09'));
     expect(draftIds([], '2099-10')).toEqual(['rent#2099-10', 'gym#2099-10']);
   });
 
@@ -74,16 +75,16 @@ describe('recordableEntry', () => {
   const config = { split: { A: 8000, B: 2000 } };
 
   it('takes a blank share from the PAYER’s default, keeps a pinned one (0 too)', () => {
-    expect(recordableEntry(draftOf(tpl(), '2026-09'), config)?.ps).toBe(8000);
-    expect(recordableEntry(draftOf(tpl({ payer: 'B' }), '2026-09'), config)?.ps).toBe(2000);
-    expect(recordableEntry(draftOf(tpl({ ps: 0 }), '2026-09'), config)?.ps).toBe(0);
-    expect(recordableEntry(draftOf(tpl(), '2026-09'), config)).toMatchObject({ id: 'rent#2026-09', d: '2026-09-27' });
+    expect(recordableEntry(instanceDraft(tpl(), '2026-09'), config)?.ps).toBe(8000);
+    expect(recordableEntry(instanceDraft(tpl({ payer: 'B' }), '2026-09'), config)?.ps).toBe(2000);
+    expect(recordableEntry(instanceDraft(tpl({ ps: 0 }), '2026-09'), config)?.ps).toBe(0);
+    expect(recordableEntry(instanceDraft(tpl(), '2026-09'), config)).toMatchObject({ id: 'rent#2026-09', d: '2026-09-27' });
   });
 
   it('refuses a variable cost (to the form), no category, a month that isn’t one', () => {
-    expect(recordableEntry(draftOf(tpl({ amt: null }), '2026-09'), config)).toBeNull();
-    expect(recordableEntry(draftOf(tpl({ cat: '' }), '2026-09'), config)).toBeNull();
-    expect(recordableEntry(draftOf(tpl(), '2026-13'), config)).toBeNull();
+    expect(recordableEntry(instanceDraft(tpl({ amt: null }), '2026-09'), config)).toBeNull();
+    expect(recordableEntry(instanceDraft(tpl({ cat: '' }), '2026-09'), config)).toBeNull();
+    expect(recordableEntry(instanceDraft(tpl(), '2026-13'), config)).toBeNull();
   });
 });
 
@@ -117,5 +118,28 @@ describe('retiring and restoring', () => {
     expect(restoredTemplate(r)).toEqual(t);
     expect(isRetired(t)).toBe(false);
     expect(t.to).toBeNull();
+  });
+});
+
+describe('for the bank import’s suggestions', () => {
+  it('an instance id read back; a due date clamped; a variable cost fits any amount', () => {
+    expect(instanceOf('rent#2026-09')).toEqual({ tpl: 'rent', month: '2026-09' });
+    expect(instanceOf('a#b#2026-09')).toEqual({ tpl: 'a#b', month: '2026-09' });
+    for (const id of ['rent', '#2026-09', 'rent#2026-13', 'rent#202609']) expect(instanceOf(id), id).toBeNull();
+    expect([dueDate(tpl({ day: 31 }), '2026-02'), dueDate(tpl({ day: 31 }), '2028-02'), dueDate(tpl(), '2026-09')]).toEqual(['2026-02-28', '2028-02-29', '2026-09-27']);
+    expect([fitsAmount(tpl(), 90000), fitsAmount(tpl(), 90001), fitsAmount(tpl({ amt: null }), 1234)]).toEqual([true, false, true]);
+    expect([scheduledIn(tpl({ from: '2026-10' }), '2026-09'), scheduledIn(tpl({ months: [3, 9] }), '2026-09'), scheduledIn(tpl({ to: '2026-08' }), '2026-09')]).toEqual([false, true, false]);
+  });
+  it('the months still to record near a day, nearest first: either side of a month’s turn, recorded or out of schedule none', () => {
+    const rent = tpl(), gas = tpl({ id: 'gas', desc: 'Gas', amt: null, day: 1 }), q = tpl({ id: 'q', day: 28, months: [3, 6, 9, 12] });
+    const near = recurringNear([rent, gas, q], new Set<string>(), '2026-09-29', 5);
+    expect(near.map((r) => [r.draft.id, r.due, r.off])).toEqual([['q#2026-09', '2026-09-28', 1], ['rent#2026-09', '2026-09-27', 2], ['gas#2026-10', '2026-10-01', 2]]);
+    // (recorded: never again; an amount given: only the costs it fits)
+    expect(recurringNear([rent, gas], new Set(['rent#2026-09']), '2026-09-29', 5).map((r) => r.draft.id)).toEqual(['gas#2026-10']);
+    expect(recurringNear([rent, gas, q], new Set<string>(), '2026-09-29', 5, 1234).map((r) => r.draft.id)).toEqual(['gas#2026-10']);
+    // (a charge early in the month finds last month's 31st)
+    expect(recurringNear([tpl({ day: 31 })], new Set<string>(), '2026-11-02', 5).map((r) => r.month)).toEqual(['2026-10']);
+    expect(recurringNear([rent], new Set<string>(), 'nope', 5)).toEqual([]);
+    expect([daysBetween('2026-09-27', '2026-10-01'), daysBetween('2026-10-01', '2026-09-27'), daysBetween('2028-02-28', '2028-03-01')]).toEqual([4, -4, 2]);
   });
 });

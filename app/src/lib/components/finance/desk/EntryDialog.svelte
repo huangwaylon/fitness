@@ -9,10 +9,11 @@
   import Sheet from '../../ui/Sheet.svelte';
   import { FIN_DESC, finSplit, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
+  import { otherOf } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
-  import { draftProblems, draftShare, draftYen, entryOf, newDraft, settleDraft, shareText, withShareText, type Draft } from '../entryDraft.ts';
+  import { draftProblems, draftShare, draftYen, entryFromDraft, newDraft, settleDraft, shareText, withShareText, type Draft } from '../entryDraft.ts';
 
   interface Props {
     /** The kind to make (null: closed); `settle` the prefill. */
@@ -52,7 +53,7 @@
   const typed = $derived(typedShare === null || d.k === 's' ? d : withShareText(d, typedShare));
   const yen = $derived(draftYen(d.amt));
   const parts = $derived(yen !== null && typed ? finSplit(yen, draftShare(typed, config)) : null);
-  const other = $derived<PersonId>(d.payer === 'A' ? 'B' : 'A');
+  const other = $derived(otherOf(d.payer));
   const problems = $derived(draftProblems(d));
   const amtError = $derived(refused && refused.amt === d.amt && problems.includes('amt') ? t('fin.form.amountError', { example: '1250' }) : null);
   const dateError = $derived(refused && refused.d === d.d && problems.includes('d') ? t('fin.form.dateError') : null);
@@ -61,7 +62,7 @@
 
   function save(): void {
     if (!kind) return;
-    const e = typed && entryOf(typed, '', config);
+    const e = typed && entryFromDraft(typed, '', config);
     if (!e) {
       refused = { amt: d.amt, d: d.d, share: shareBox };
       queueMicrotask(() => form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());

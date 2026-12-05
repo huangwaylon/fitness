@@ -12,10 +12,12 @@
   import { percentBp } from '#lib/finance/money.ts';
   import { PEOPLE } from '#lib/config/people.ts';
   import { DeskStore } from './deskStore.svelte.ts';
-  import { newEntryId, newId } from '../source.ts';
+  import { newEntryId } from '../source.ts';
+  import { idFor } from './batchKind.ts';
   import { debounced, monthsEnding } from './deskParts.ts';
   import { NO_FILTER, runningBalances, sortFor, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
-  import { gridBatch, opBatch, planBulk, same, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
+  import { sameData } from '#lib/finance/sameData.ts';
+  import { gridBatch, opBatch, planBulk, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
   import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
   import { balanceLine, entryTitle } from './labels.ts';
   import EntryTable from './EntryTable.svelte';
@@ -174,7 +176,7 @@
   /** A bulk change previewed (a select applies on its change, Split % on Enter; the selects back to their prompts). */
   function preview(c: BulkChange): void {
     planFrom = opener();
-    plan = planBulk(chosen, entries, c, Date.now(), newId('dkb'));
+    plan = planBulk(chosen, entries, c, Date.now(), idFor('bulk'));
     bulkCat = '';
     bulkPayer = '';
     keyed = false;
@@ -206,7 +208,7 @@
     // (a row changed since the preview, by another device: planned again over it and shown again, never written over it)
     if (stalePlan(p, store.current)) {
       const ids = new Set(p.batch.ops.map((op) => String(op.after.id)));
-      plan = planBulk(entries.filter((e) => ids.has(e.id)), entries, p.change, Date.now(), newId('dkb'));
+      plan = planBulk(entries.filter((e) => ids.has(e.id)), entries, p.change, Date.now(), idFor('bulk'));
       return say('Changed elsewhere, so the preview was updated');
     }
     plan = null;
@@ -239,27 +241,27 @@
     refocus(document.querySelector(was === 's' ? '[data-desk-settle]' : '[data-desk-add]'), '[data-desk-add]');
   }
   function saveNew(e: FinEntry): void {
-    void send(opBatch(newId('dkn'), e.k === 's' ? 'Settlement' : `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, { ...e, id: newEntryId() }));
+    void send(opBatch(idFor('add'), e.k === 's' ? 'Settlement' : `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, { ...e, id: newEntryId() }));
   }
   /** A recurring cost saved over the one the form opened (`before`); false, nothing sent, when it changed elsewhere
    *  since (a phone's edit read in meanwhile: never written over). */
   function saveTemplate(t: FinTemplate, before: FinTemplate | null): boolean {
     const cur = before && store.current('fin_t', before.id);
-    if (before && !same(cur, before)) {
+    if (before && !sameData(cur, before)) {
       say('Changed elsewhere, so it was reloaded');
       return false;
     }
-    void send(opBatch(newId('dkt'), `Recurring: ${t.desc}`, 'fin_t', cur, t));
+    void send(opBatch(idFor('tpl'), `Recurring: ${t.desc}`, 'fin_t', cur, t));
     return true;
   }
   /** A due month recorded (its instance id: a phone's tap of the same month is the same entry, `before` as the desk
    *  has it, so ⌘Z never deletes a phone's). */
   function recordInstance(e: FinEntry): void {
-    void send(opBatch(newId('dkr'), `Recorded: ${e.desc} ${e.d.slice(0, 7)}`, 'fin_e', store.current('fin_e', e.id), e));
+    void send(opBatch(idFor('recur'), `Recorded: ${e.desc} ${e.d.slice(0, 7)}`, 'fin_e', store.current('fin_e', e.id), e));
   }
-  /** The config saved (設定's fields, or 取り込み's rules): what it doesn't name kept (設定 never drops the rules). */
+  /** The config saved (Settings' fields): what it doesn't name kept. */
   function saveConfig(c: Partial<FinConfig>, label = 'Settings'): void {
-    void send(opBatch(newId('dkc'), label, 'fin_c', store.current('fin_c', 'cfg'), { id: 'cfg', ...ledger.config, ...c }));
+    void send(opBatch(idFor('cfg'), label, 'fin_c', store.current('fin_c', 'cfg'), { id: 'cfg', ...ledger.config, ...c }));
   }
 
   // ---- export ----
@@ -366,7 +368,7 @@
     keyMenu?.removeAttribute('open');
     void store.forget();
   }
-  const filtered = $derived(JSON.stringify(filter) !== JSON.stringify({ ...NO_FILTER }));
+  const filtered = $derived(!sameData(filter, NO_FILTER));
 </script>
 
 <svelte:window onkeydown={keys} onkeydowncapture={captureKeys} onpointerdown={outside} />

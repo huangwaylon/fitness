@@ -70,7 +70,7 @@ export function viewToParams(f: DeskFilter, s: DeskSort, base = new URLSearchPar
 }
 
 /** Width, case and kana folded (katakana as hiragana), commas and the yen sign dropped: what the search compares. */
-function fold(s: string): string {
+function searchFold(s: string): string {
   return s
     .normalize('NFKC')
     .toLowerCase()
@@ -79,13 +79,13 @@ function fold(s: string): string {
 }
 
 /** A query's words, folded (once a view, not once an entry: 4.4 ms a keystroke at 5k entries). */
-const wordsOf = (q: string): string[] => fold(q).split(/[\s　]+/).filter(Boolean);
+const wordsOf = (q: string): string[] => searchFold(q).split(/[\s　]+/).filter(Boolean);
 /** Each entry's folded text (an entry object is never changed: a ledger's new data is a new object), made at the first
  *  search that needs it. */
 const hays = new WeakMap<FinEntry, string>();
 function hayOf(e: FinEntry): string {
   let h = hays.get(e);
-  if (h === undefined) hays.set(e, (h = fold(`${e.desc} ${e.cat} ${e.d} ${e.amt}`)));
+  if (h === undefined) hays.set(e, (h = searchFold(`${e.desc} ${e.cat} ${e.d} ${e.amt}`)));
   return h;
 }
 
@@ -94,7 +94,7 @@ type Linked = ReadonlyMap<string, string>;
 const NONE: Linked = new Map();
 
 /** Whether an entry is in the view (`words`: the query's, wordsOf). */
-function inView(e: FinEntry, f: DeskFilter, words: readonly string[], linked: Linked): boolean {
+function entryInView(e: FinEntry, f: DeskFilter, words: readonly string[], linked: Linked): boolean {
   if (!f.del && e.del !== undefined) return false;
   const m = e.d.slice(0, 7);
   if ((f.from && m < f.from) || (f.to && m > f.to)) return false;
@@ -105,7 +105,7 @@ function inView(e: FinEntry, f: DeskFilter, words: readonly string[], linked: Li
 }
 
 /** Whether an entry is in the view. */
-export const matches = (e: FinEntry, f: DeskFilter, linked: Linked = NONE): boolean => inView(e, f, wordsOf(f.q), linked);
+export const matches = (e: FinEntry, f: DeskFilter, linked: Linked = NONE): boolean => entryInView(e, f, wordsOf(f.q), linked);
 
 /** What an entry moves the balance by, from A's side (positive: B owes A more); 0 when deleted. */
 const netOf = (e: Pick<FinEntry, 'amt' | 'ps' | 'payer' | 'del'>): number => (e.del !== undefined ? 0 : e.payer === 'A' ? finOwed(e) : -finOwed(e));
@@ -149,7 +149,7 @@ export function viewRows(entries: readonly FinEntry[], f: DeskFilter, sort: Desk
   };
   const words = wordsOf(f.q);
   return entries
-    .filter((e) => inView(e, f, words, linked))
+    .filter((e) => entryInView(e, f, words, linked))
     .map((e) => ({ e, k: key(e) }))
     .sort((a, b) => {
       const c = typeof a.k === 'number' && typeof b.k === 'number' ? a.k - b.k : cmp(String(a.k), String(b.k));

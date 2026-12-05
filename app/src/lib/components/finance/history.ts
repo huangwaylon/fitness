@@ -4,9 +4,11 @@ import { finEntryOf, finNet, FINLOG_PAGE_MAX, type FinLogQuery, type FinLogRow }
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
 import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
 import { formatYen } from '#lib/finance/money.ts';
+import { sameData } from '#lib/finance/sameData.ts';
 import type { PersonId } from '#lib/types.ts';
 import { fieldLabel, fieldValue } from './desk/labels.ts';
 import { jaEn } from './lang.ts';
+import { HISTORY_KIND, kindOf } from './desk/batchKind.ts';
 import type { Cell } from './desk/exportRows.ts';
 
 type Data = Record<string, unknown>;
@@ -82,7 +84,7 @@ const rank = (k: string): number => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDE
 export function diffFields(before: Data | null, after: Data, skip: readonly string[] = ['id']): [string, unknown, unknown][] {
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])];
   return keys
-    .filter((k) => !skip.includes(k) && JSON.stringify(before?.[k] ?? null) !== JSON.stringify(after[k] ?? null))
+    .filter((k) => !skip.includes(k) && !sameData(before?.[k] ?? null, after[k] ?? null))
     .map((k) => [k, before?.[k] ?? null, after[k] ?? null]);
 }
 
@@ -100,12 +102,17 @@ export function changeOf(r: FinLogRow): Change | null {
   return { seq, at, who, type, id, g: g ?? null, kind, before, after, fields, net: type === 'fin_e' ? netOf(after) - netOf(before) : 0 };
 }
 
-/** A ⌘Z's batch id (desk/DeskApp undo: newId('dku')). */
-const UNDO_ID = /^dku/;
-/** The desk's 取り込み's batch ids (importStage.ts importBatches: newId('dki'); a bank import's run, bankStage.ts: `run-<ts>-<i>`). */
-const IMPORT_ID = /^(?:dki|run-)/;
-/** The desk table's cleared ranges (desk/EntryTable Delete: newId('dkx')). */
-const CLEAR_ID = /^dkx/;
+/** A group's kind by its batch id (desk/batchKind.ts: a ⌘Z, an import or a run, a clear, else a bulk change; one row
+ *  alone a single change unless an undo or an import). */
+function kindOfGroup(grp: Pick<Group, 'g' | 'who' | 'rows'>): GroupKind {
+  // (who `imp`: the admin's import, whatever its g: 移行)
+  if (grp.who === 'imp') return 'moved';
+  if (!grp.g) return 'single';
+  const k = kindOf(grp.g);
+  const h = k ? HISTORY_KIND[k] : 'bulk';
+  if (h === 'undo' || h === 'import') return h;
+  return grp.rows.length < 2 ? 'single' : h;
+}
 
 /** Changes (newest first) grouped: the consecutive ones of one batch (`g`) one group; a change of none its own. */
 export function groupsOf(changes: readonly Change[]): Group[] {
@@ -119,10 +126,7 @@ export function groupsOf(changes: readonly Change[]): Group[] {
     }
     out.push({ key: `k${c.seq}`, g: c.g, who: c.who, at: c.at, kind: 'single', rows: [c], net: c.net });
   }
-  // (who `imp`: the admin's import, whatever its g: 移行)
-  for (const grp of out) {
-    grp.kind = grp.who === 'imp' ? 'moved' : !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : IMPORT_ID.test(grp.g) ? 'import' : grp.rows.length < 2 ? 'single' : CLEAR_ID.test(grp.g) ? 'clear' : 'bulk';
-  }
+  for (const grp of out) grp.kind = kindOfGroup(grp);
   return out;
 }
 

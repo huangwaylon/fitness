@@ -4,7 +4,7 @@
   // phone's tap, is the same entry). Retired by 終了, never deleted (the instance ids link it to its months).
   import { FIN_DESC, finInstanceId, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
   import { formatYen, parseDay, percentBp } from '#lib/finance/money.ts';
-  import { draftOf, recordableEntry } from '#lib/finance/recurring.ts';
+  import { instanceDraft, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
   import { newTemplate, templateProblem } from '../view.ts';
   import { draftYen, shareText } from '../entryDraft.ts';
@@ -65,7 +65,7 @@
     f.months = f.months.includes(m) ? f.months.filter((x) => x !== m) : [...f.months, m];
   }
   function record(t: FinTemplate, m: string): void {
-    const e = recordableEntry(draftOf(t, m), config);
+    const e = recordableEntry(instanceDraft(t, m), config);
     if (e) onrecord(e);
   }
   /** A month's heading: "Apr", January with its year ("Jan 2027": where the grid turns a year). */

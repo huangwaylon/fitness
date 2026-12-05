@@ -12,19 +12,29 @@ export type FinDraft = Omit<FinEntry, 'amt' | 'ps'> & { amt: number; ps: number 
 
 /** Whether an entry is some month's instance of a recurring cost: its id `<template id>#YYYY-MM`. The id, not the
  *  templates (a deleted template's instances are still fixed costs). */
-export function isRecurringInstance(e: Pick<FinEntry, 'id'>): boolean {
-  const j = e.id.lastIndexOf('#');
-  return j > 0 && isMonthKey(e.id.slice(j + 1));
+export const isRecurringInstance = (e: Pick<FinEntry, 'id'>): boolean => instanceOf(e.id) !== null;
+
+/** An instance id's template and month (`<template id>#YYYY-MM`), or null for an id that isn't one. @public (the bank
+ *  import's suggestions, desk/bankStage.ts) */
+export function instanceOf(id: string): { tpl: string; month: string } | null {
+  const j = id.lastIndexOf('#');
+  return j > 0 && isMonthKey(id.slice(j + 1)) ? { tpl: id.slice(0, j), month: id.slice(j + 1) } : null;
 }
 
+/** A template's due date in a month: its day, clamped to the month's last (dates.ts dayInMonth). @public (desk/bankStage.ts) */
+export const dueDate = (t: Pick<FinTemplate, 'day'>, month: string): string => dayInMonth(month, t.day);
+
+/** Whether an amount is what a template costs: any for a variable cost (`amt` null), else exactly its own. */
+export const fitsAmount = (t: Pick<FinTemplate, 'amt'>, yen: number): boolean => t.amt === null || t.amt === yen;
+
 /** The entry a template would post for a month. */
-export function draftOf(t: FinTemplate, month: string): FinDraft {
-  return { id: finInstanceId(t.id, month), k: 'x', d: dayInMonth(month, t.day), amt: t.amt ?? 0, payer: t.payer, ps: t.ps, desc: t.desc, cat: t.cat };
+export function instanceDraft(t: FinTemplate, month: string): FinDraft {
+  return { id: finInstanceId(t.id, month), k: 'x', d: dueDate(t, month), amt: t.amt ?? 0, payer: t.payer, ps: t.ps, desc: t.desc, cat: t.cat };
 }
 
 /** Whether a template applies to a month: within `from`…`to` (inclusive; months compare as strings), then its months
- *  ([] every month). A deleted template applies to none. */
-function scheduledIn(t: FinTemplate, month: string): boolean {
+ *  ([] every month). A deleted template applies to none. @public (desk/bankStage.ts) */
+export function scheduledIn(t: FinTemplate, month: string): boolean {
   if (t.del !== undefined || !isMonthKey(month) || month < t.from || (t.to !== null && month > t.to)) return false;
   return t.months.length === 0 || t.months.includes(monthNumber(month)!);
 }
@@ -39,7 +49,7 @@ export interface RecurringRow {
 }
 
 /** The entry ids the ledger holds: a Set, or the ledger's map itself (ledger.ts Ledger `all`). */
-type Ids = { has(id: string): boolean };
+export type Ids = { has(id: string): boolean };
 
 /**
  * Every template with what the month says about it, in the templates' order: the one derivation of what a month has
@@ -51,7 +61,7 @@ export function recurringRows(templates: readonly FinTemplate[], ids: Ids, month
   return templates.map((template) => {
     const scheduled = scheduledIn(template, month);
     const recorded = isMonthKey(month) && ids.has(finInstanceId(template.id, month));
-    return { template, scheduled, recorded, draft: scheduled && !recorded ? draftOf(template, month) : null };
+    return { template, scheduled, recorded, draft: scheduled && !recorded ? instanceDraft(template, month) : null };
   });
 }
 

@@ -9,7 +9,6 @@ import type { PersonId } from '#lib/types.ts';
 /** The two people's names (their villagers'). */
 export type Names = Record<PersonId, string>;
 export const PEOPLE_AB: readonly PersonId[] = ['A', 'B'];
-export const otherOf = (p: PersonId): PersonId => (p === 'A' ? 'B' : 'A');
 /** Each person's mark, by slot (A's the panda, on both phones). */
 export const PERSON_MARK: Record<PersonId, string> = { A: '🐼', B: '🐻' };
 

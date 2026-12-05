@@ -168,8 +168,8 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
   **Fill handle:** dragged down, the block repeated below, previewed. `Sum ¥n` skips deleted rows.
 - **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a value reads as typed (full-width, `2026/1/3`); refused, the
   editor stays with why. Many cells: ONE batch, previewed (rows, balance, each bad cell with a box to fix). Read
-  only: 状態, 残高, a settlement's split. Copies: YYYY-MM-DD, plain yen, the payer's exact `33.33%` (shown
-  `payer : other`; sorted so). A paste adds no rows (the export's block refused: Import it); the new-row
+  only: 状態, 残高, a settlement's split. Copies as shown: YYYY-MM-DD, plain yen (a refund −), the exact split
+  `33.33 : 66.67`. A paste adds no rows (the export's block refused: Import it); the new-row
   line is sent with an amount, on Enter or leaving.
 - **Batches** (`batches.ts`): slot ops as ONE `events` group, all or none; a bulk change previews count and balance;
   a delete needs "delete" typed; a row changed since is planned again. ⌘Z (50 deep): the inverse, changed slots

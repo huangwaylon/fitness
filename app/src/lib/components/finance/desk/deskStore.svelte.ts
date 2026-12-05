@@ -1,19 +1,21 @@
-// The desk's money (DeskApp.svelte): the record's `fin_*` rows read whole (`snapshot {kinds: 'fin'}` and the
-// member's own bank lines, `{kinds: 'bank'}`, paged), the
+// The desk's money (DeskApp.svelte): the record's `fin_*` rows read whole (../readFin.ts: `snapshot {kinds: 'fin'}`
+// and the member's own bank lines, `{kinds: 'bank'}`, paged), the
 // changes sent as batches (batches.ts: one `events` group each, all or none) and kept on an undo stack, a row's
 // history (`finlog`). Online only, unlike the phones' queue: a desk change is a deliberate act, previewed, and either
 // the record took it or the badge says 未送信 with 再送 (the same event ids: a resend the record took is a duplicate).
 // The key: /money's (../pair.ts moneyKey, the phone view's too); members only, the guest told so before anything.
 import type { FinLogRow, FinType } from '#lib/contract/finance.ts';
 import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
+import { finSlot, isFinType } from '#lib/contract/finSlot.ts';
+import { finRowsOf } from '#lib/finance/fold.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, type ApiError } from '#lib/sync/transport.ts';
-import { newId } from '../source.ts';
+import { idFor } from './batchKind.ts';
 import { getKey } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
-import { swallowed } from '#lib/quiet.ts';
 import type { LogFilter, LogPage } from '../history.ts';
 import { finlogPage } from '../history.svelte.ts';
+import { readFin } from '../readFin.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
 import { keepKey, letGo, moneyKey, redeemCode, tabOnly, type Confirm } from '../pair.ts';
 
@@ -26,6 +28,14 @@ const UNDO_MAX = 50;
 /** A read on the window's return at most this often (ms): focus and visibilitychange both fire, and a desk
  *  switched to and from often read everything since each time. */
 const BACK_GAP_MS = 30_000;
+
+/** A slot's key (contract/finSlot.ts finSlot: `type|id`; null for a malformed id). */
+const slotKey = (type: string, d: Data): string | null => (isFinType(type) ? finSlot(type, d) : null);
+/** An op's data over its slot (one the record would refuse for its id: left out, the record's answer says so). */
+function setOp(slots: Map<string, FinRow>, op: Batch['ops'][number]): void {
+  const k = slotKey(op.type, op.after);
+  if (k) slots.set(k, { type: op.type, d: op.after });
+}
 
 /** The bank lines among the slots, by key (a line the contract doesn't read left out). */
 function bankOf(rows: Iterable<FinRow>): Map<string, FinBank> {
@@ -102,30 +112,11 @@ export class DeskStore {
   async #read(full: boolean): Promise<void> {
     const key = this.key();
     if (!key || this.me === 'G' || !this.me) return;
-    const since = full ? '' : this.#since;
-    const got: { type: FinType; d: Data }[] = [];
-    let head: { now: string; rev?: unknown } | null = null;
     // (the members' rows, then this member's bank lines: the first reply's time the next read's `since`)
-    for (const kinds of ['fin', 'bank'] as const) {
-      let after: string | undefined;
-      for (;;) {
-        const r = await post<{ now: string; rev?: unknown; rows: { events: [string, string, string, string, string][] }; next?: string }>(
-          'snapshot', { kinds, page: PAGE, ...(since ? { since } : {}), ...(after ? { after } : {}) }, { key });
-        if (!r.ok) return this.#fail(r.error);
-        head ??= r;
-        for (const [, , , type, data] of r.rows.events) {
-          try {
-            got.push({ type: type as FinType, d: JSON.parse(data) as Data });
-          } catch {
-            swallowed('fin.row.json'); // (a row not JSON: the ledger counts none)
-          }
-        }
-        // (a page may come back empty with a `next`: keep paging till none)
-        if (!r.next) break;
-        after = r.next;
-      }
-    }
+    const head = await readFin(['fin', 'bank'], full ? null : this.#since, { key, page: PAGE });
     if (!head) return;
+    if ('error' in head) return this.#fail(head.error);
+    const got = finRowsOf(head.rows);
     // another epoch than the rows' (the record rebuilt): everything again
     if (!full && head.rev !== this.#rev) return this.#read(true);
     this.#rev = head.rev;
@@ -137,9 +128,13 @@ export class DeskStore {
     // nothing new (most reads on the window's return): the rows kept as they are, nothing rebuilt
     if (!full && !got.length) return;
     const slots = full ? new Map<string, FinRow>() : new Map(this.#slots);
-    for (const { type, d } of got) slots.set(`${type}|${String(d.id)}`, { type, d });
+    // (a row without a readable slot left out, as the phones' copy does: fold.ts mergeFinRows)
+    for (const row of got) {
+      const k = slotKey(row.type, row.d);
+      if (k) slots.set(k, row);
+    }
     // what this desk sent and the record hasn't taken stays over the record's
-    for (const b of this.unsent) for (const op of b.ops) slots.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after });
+    for (const b of this.unsent) for (const op of b.ops) setOp(slots, op);
     this.#slots = slots;
   }
 
@@ -151,11 +146,14 @@ export class DeskStore {
   }
 
   /** A slot's data now (null: empty). */
-  current = (type: FinType, id: string): Data | null => this.#slots.get(`${type}|${id}`)?.d ?? null;
+  current = (type: FinType, id: string): Data | null => {
+    const k = slotKey(type, { id });
+    return k ? (this.#slots.get(k)?.d ?? null) : null;
+  };
 
   #apply(b: Batch): void {
     const s = new Map(this.#slots);
-    for (const op of b.ops) s.set(`${op.type}|${String(op.after.id)}`, { type: op.type, d: op.after });
+    for (const op of b.ops) setOp(s, op);
     this.#slots = s;
   }
 
@@ -206,7 +204,7 @@ export class DeskStore {
     const last = this.undoStack.at(-1);
     if (!last) return null;
     this.undoStack = this.undoStack.slice(0, -1);
-    const { batch, skipped } = inverseOf(last, this.current, Date.now(), newId('dku'));
+    const { batch, skipped } = inverseOf(last, this.current, Date.now(), idFor('undo'));
     const r = await this.send(batch, false);
     return { label: last.label, skipped, ok: r.ok };
   }
