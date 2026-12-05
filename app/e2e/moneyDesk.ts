@@ -74,3 +74,46 @@ export async function shot(page: Page, name: string): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png` });
 }
+
+/** A statement line: `[YYYY-MM-DD, memo, signed yen (out < 0), balance after]`. */
+export type BankLine = readonly [string, string, number, number];
+
+/** A made-up Sony statement in FutsuRireki.csv's columns. */
+export function sonyCsv(lines: readonly BankLine[]): string {
+  const day = (d: string) => `${+d.slice(0, 4)}年${+d.slice(5, 7)}月${+d.slice(8, 10)}日`;
+  const row = (cells: readonly (string | number)[]) => cells.map((c) => `"${c}"`).join(',');
+  const head = row(['取引日', '摘要', '参考情報', '通貨', '預入額', '引出額', '差引残高']);
+  return [head, ...lines.map(([d, memo, yen, bal]) => row([day(d), memo, '', 'JPY', yen > 0 ? `${yen}.0` : '', yen < 0 ? `${-yen}.0` : '', `${bal}.0`]))].join('\r\n') + '\r\n';
+}
+
+let SJIS: Map<string, number[]> | null = null;
+/** A text in Shift_JIS, as the bank's export is (the table read back from the decoder: Node ships no encoder). */
+export function sjis(text: string): Buffer {
+  if (!SJIS) {
+    const map = new Map<string, number[]>(), dec = new TextDecoder('shift_jis');
+    for (let b = 0xa1; b <= 0xdf; b++) map.set(dec.decode(new Uint8Array([b])), [b]);
+    for (let a = 0x81; a <= 0xfc; a++) {
+      if (a > 0x9f && a < 0xe0) continue;
+      for (let b = 0x40; b <= 0xfc; b++) {
+        const c = dec.decode(new Uint8Array([a, b]));
+        if (b !== 0x7f && [...c].length === 1 && c !== '�' && !map.has(c)) map.set(c, [a, b]);
+      }
+    }
+    SJIS = map;
+  }
+  const out: number[] = [];
+  for (const c of text) {
+    const bytes = c.charCodeAt(0) < 0x80 ? [c.charCodeAt(0)] : SJIS.get(c);
+    if (!bytes) throw new Error(`not in Shift_JIS: ${c}`);
+    out.push(...bytes);
+  }
+  return Buffer.from(out);
+}
+
+/** A Sony statement chosen on the import as its Shift_JIS file (Start over first when one is open). */
+export async function dropStatement(page: Page, lines: readonly BankLine[], name = 'FutsuRireki.csv'): Promise<void> {
+  if (await page.locator('[data-imp-reset]').isVisible()) await page.locator('[data-imp-reset]').click();
+  await page.locator('[data-imp-file]').setInputFiles({ name, mimeType: 'text/csv', buffer: sjis(sonyCsv(lines)) });
+  await expect(page.locator('[data-imp-enc]')).toHaveAttribute('data-imp-enc', 'converted from Shift_JIS');
+  await expect(page.locator('[data-imp-acct]')).toHaveValue('sony');
+}

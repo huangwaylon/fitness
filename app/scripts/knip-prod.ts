@@ -6,12 +6,10 @@
 //   npm run knip (after knip itself), or node scripts/knip-prod.ts
 import { spawnSync } from 'node:child_process';
 
-/** The folders this holds to it (prefixes of app-relative paths), and the files in them owned elsewhere for now. */
+/** The folders this holds to it (prefixes of app-relative paths). */
 const SCOPE = ['src/lib/components/finance/', 'src/lib/finance/'];
-/** The desk's import (stream 3b of お金 v3 rewrites it): its own report till then. */
-const SKIP = /\/desk\/(BankImport\.svelte|ImportPanel\.svelte|bankStage\.ts|import[A-Za-z]*\.ts)$/;
 /** Files made for a caller still to come (each with who): drop one from here as its caller lands. */
-const PENDING: Record<string, string> = { 'src/lib/finance/recurringNear.ts': "the bank import's recurring suggestion (desk/bankStage.ts)" };
+const PENDING: Record<string, string> = {};
 
 type Item = { name: string; line?: number; col?: number };
 type Issue = { file: string } & Record<string, Item[] | unknown>;
@@ -25,7 +23,7 @@ if (r.status !== 0 && !r.stdout) {
 const report = JSON.parse(r.stdout) as { issues: Issue[] };
 const found: string[] = [];
 for (const it of report.issues) {
-  if (!SCOPE.some((p) => it.file.startsWith(p)) || SKIP.test(it.file) || it.file in PENDING) continue;
+  if (!SCOPE.some((p) => it.file.startsWith(p)) || it.file in PENDING) continue;
   for (const k of KINDS) {
     const list = it[k];
     if (!Array.isArray(list)) continue;

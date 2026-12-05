@@ -2,7 +2,6 @@
 // ../lang.ts): the balance as a sentence, a field's name and value as the 履歴 and the bulk preview show them. Pure.
 import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
 import { formatYen } from '#lib/finance/money.ts';
-import { shareFor } from '#lib/finance/split.ts';
 import type { PersonId } from '#lib/types.ts';
 import { jaEn } from '../lang.ts';
 
@@ -57,5 +56,3 @@ export const entryTitle = (e: Pick<FinEntry, 'd' | 'desc'>): string => `${e.d} $
 /** A payer's share (basis points) as the desk writes every split, `payer : other`: `70 : 30`, exact (`33.33 : 66.67`). */
 export const splitText = (ps: number): string => `${ps / 100} : ${(FIN_BP - ps) / 100}`;
 
-/** The payer's share (basis points) for A's share `aBp` (an import file's A-side column).  */
-export const psFromA = (payer: PersonId, aBp: number): number => shareFor({ payer: 'A', ps: aBp }, payer);

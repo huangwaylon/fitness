@@ -192,24 +192,25 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
 Keys: Sheets', ⌥Enter the row's History, ⌘⇧S sort by it, ⌘E Edit; `?` lists them (✎: Edit only).
 
 ## The desk's import
-取り込み (`desk/ImportPanel.svelte`, lazy; reading `contract/statement.ts`): a CSV / TSV dropped or pasted, read in the
-browser only, UTF-8 or Shift_JIS. Formats (guessed): the bank's statement (Sony's `FutsuRireki.csv`), お金's export,
-or a table mapped by hand (kept per header on this device); the last two stage rows as entries (`importStage.ts`).
-- **A statement** (`BankImport.svelte`, `bankStage.ts`; rows by `contract/table.ts`, lines by `contract/sources/`):
-  each line keyed (`contract/bankKey.ts`), the balances chained (a break: nothing from that line on; no balance column: a
-  note), then a state: **decided** (sends nothing; a memo or balance the bank changed: the line alone), **new**,
-  **pending**, **differs** (its entry deleted or of other yen), **missing** (stored inside the file's dates, not in it:
-  gone on commit), **can't import**.
-- **Review** (to review = new, pending, differs): **Include** on is shared, off personal (money in: not spending); a
-  click or Space toggles, ↑/↓, Shift-click a range, presets 80 : 20 · 100 : 0 · 50 : 50 (keys 1-3, the line included),
-  the default split kept per device (`island.money.importSplit`).
-- **Suggestions**, never sent till Import: a settlement of the same yen ±3 days (none: Record settlement from
-  うめ); a recurring month ±5 days (unrecorded: Record <cost> for <month>, its instance id); a look-alike
-  (an entry of mine, no line, same yen ±3 days); a refund (approval number or merchant, ≤ the debit, ≤ 60 days: a
-  negative entry at its split); else the merchant's last decision (`merchantKey`). New entry overrides a link.
-- **Commit:** one run, groups `run-<ts>-<i>` of ≤ 256 ops, a line's entry and line never split; the confirm counts
-  each kind. **Undo import** reads `finlog {run}` and puts every slot back that
-  still holds the run's (entries deleted, lines pending).
+取り込み (`desk/ImportPanel.svelte`, lazy): a statement dropped, chosen or pasted, read in the browser only (UTF-8 or
+Shift_JIS), its format told (`contract/sources/`; none: "Can't read this file" names the formats), its account
+picked from the format's (`acctsOf`). The only import: no お金 export, no mapped tables.
+- **Staging** (`BankImport.svelte`, `bankStage.ts`): `prepare` once per file and record read, `apply` per edit. Keys
+  `bankKey(owner, acct, …)`, memos as printed (`bankMemo`; shop, ref, merchant from `memoParts`). States:
+  **decided** (a moved memo or balance: the line alone), **new**, **pending**, **differs** (entry deleted or of
+  other yen; a balance moved in a same day-and-yen group), **missing**, **can't import**.
+- **Chain:** onto the stored line before (no day cap), into the one after. A break: nothing from it on; any break
+  (`tail` too): none missing. **Missing:** stored lines of the file's days (both ends for whole-day formats); never
+  for an account not `complete`.
+- **Differs** keeps its entry linked; a new entry waits on **Relink** or **Delete it**: never counted twice.
+- **Review:** Include on is shared, off personal (money in: not spending); click / Space, ↑/↓, Shift-click, presets
+  80 : 20 · 100 : 0 · 50 : 50 (keys 1-3); default split per device (`island.money.importSplit`). The bar: counts by
+  state, the account's months.
+- **Suggestions:** a settlement ±3 days; a transfer naming the other (Record settlement from / to うめ); a recurring
+  month ±5 days of its due day (`recurringNear`, variable costs too); a look-alike ±3 days; a refund (ref or
+  merchant, ≤ 60 days, a running total per debit); else the merchant's last decision.
+- **Commit:** one run (`batchKind` `run`), groups of ≤ 256 ops, a line never split. **Undo import**: `finlog {run}`
+  through `inverseOps(logOps(…))`.
 
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line

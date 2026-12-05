@@ -3,7 +3,7 @@ import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import { csvCell, exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
 import { colName, crc32, toXlsx } from './xlsx.ts';
 import { debounced, monthsEnding, recurGrid } from './deskParts.ts';
-import { balanceLine, fieldValue, psFromA, splitText } from './labels.ts';
+import { balanceLine, fieldValue, splitText } from './labels.ts';
 import { diffFields } from '../history.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
@@ -170,11 +170,9 @@ describe('履歴 and words', () => {
     expect(diffFields({ id: 'a', amt: 1, cat: 'x' }, { id: 'a', amt: 2, cat: 'x', del: 9 })).toEqual([['amt', 1, 2], ['del', null, 9]]);
     expect(diffFields(null, { id: 'a', amt: 2 })).toEqual([['amt', null, 2]]);
   });
-  it('a split as payer : other; an import file\'s A share as the payer\'s', () => {
+  it('a split as payer : other', () => {
     expect(splitText(6000)).toBe('60 : 40');
     expect(splitText(3333)).toBe('33.33 : 66.67');
-    expect(psFromA('A', 3000)).toBe(3000);
-    expect(psFromA('B', 3000)).toBe(7000);
   });
   it('the balance as a sentence; a field’s value', () => {
     expect(balanceLine(1200, names)).toBe('うめ owes ウェイ ¥1,200');

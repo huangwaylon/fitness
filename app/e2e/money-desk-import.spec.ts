@@ -1,74 +1,47 @@
 // お金の管理's 取り込み (docs/finance.md "The desk's import"; desk/ImportPanel.svelte): at 1440×900 on the e2e record
-// (e2e/record.ts: the relay's real code) seeded with made-up money (moneyDesk.ts). An お金 export's CSV dropped; a
-// Shift_JIS table chosen; a mapping kept by its header; at 1024 a bank statement's look-alike in view, no sideways
-// scroll; the default split kept on this computer; 1,000 statement lines drawn a window at a time. The bank import's
-// flow: money-desk-bank.spec.ts. Synthetic shops and amounts only; parsing and staging in detail:
-// desk/importFormats.test.ts, importStage.test.ts, bankStage.test.ts.
+// (e2e/record.ts: the relay's real code) seeded with made-up money (moneyDesk.ts). A made-up statement dropped as its
+// Shift_JIS file: converted, its format told, its account picked; a table that isn't a statement refused, the
+// formats read named; at 1024 a look-alike in view, no sideways scroll; the default split kept on this computer;
+// 1,000 statement lines drawn a window at a time. The bank import's flow: money-desk-bank.spec.ts; staging in
+// detail: desk/bankStage.test.ts.
 import { expect, test, type Page } from './fixtures.ts';
-import { DESK, openDesk, row, seeded, shot } from './moneyDesk.ts';
+import { DESK, openDesk, seeded, shot, sjis, sonyCsv } from './moneyDesk.ts';
 
 const bank = (d: string, shop: string, out: string | number, bal: number, inn: string | number = '') => [d, shop, 'JPY', String(inn), String(out), String(bal)].join('\t');
 const LINES = [bank('2026年10月1日', 'ミドリ商店', 1500, 98500), bank('2026年10月2日', 'ATM', 10000, 88500), bank('2026年10月3日', 'サクラ食堂', 1200, 87300),
   bank('2026年10月4日', 'アオバ薬局', 800, 86500), bank('2026年10月5日', '給与', '', 286500, 200000)];
 const STATEMENT = ['入出金明細', ...LINES].join('\n');
-/** 「取引日,摘要,お支払金額,お預り金額,残高 / 2026/10/05,ミドリ商店,"1,500",,98500 / 2026/10/06,ﾍﾝｷﾝ,,500,99000」 in Shift_JIS. */
-const SJIS_CSV = 'juaI+JP6LJNFl3YsgqiOeJWli+CKeiyCqJdhguiL4Ip6LI5jjYINCjIwMjYvMTAvMDUsg36DaIOKj6STWCwiMSw1MDAiLCw5ODUwMA0KMjAyNi8xMC8wNizN3bfdLCw1MDAsOTkwMDANCg==';
 
-const rows = (page: Page, group?: string) => page.locator(`[data-imp-row]${group ? `[data-group="${group}"]` : ''}`);
-const imp = (page: Page, i: number) => page.locator(`[data-imp-row="${i}"]`);
-const show = (page: Page, view: string) => page.locator(`[data-imp-show="${view}"]`).click();
 async function pasteIn(page: Page, text: string) {
   await page.locator('[data-imp-paste]').fill(text);
   await page.locator('[data-imp-load]').click();
-}
-async function commit(page: Page) {
-  await page.locator('[data-imp-commit]').click();
-  await page.locator('[data-imp-yes]').click();
+  await expect(page.locator('[data-imp-acct]')).toHaveValue('sony');
 }
 
 test.describe('the desk: 取り込み', () => {
   test.use(DESK);
 
-  test('an お金 export\'s CSV dropped: its payers and shares, the file\'s ids (one already in the record), a deleted row excluded', async ({ page, context }) => {
-    const rec = await openDesk(page, context);
-    await page.locator('[data-tab="import"]').click();
-    const csv = '\ufeff日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID\r\n2026-10-10,パン,Groceries,B,20,80,"1,200",支出,,0,ex-1\r\n'
-      + '2026-10-11,米,Groceries,A,50,50,2000,支出,,0,ex-2\r\n2026-10-12,x,Other,A,100,0,10,支出,削除,0,ex-3\r\n2026-09-01,スーパー,Groceries,A,50,50,300,支出,,0,e2e-00\r\n';
-    await page.locator('[data-imp-drop]').evaluate((el, text) => {
-      const dt = new DataTransfer();
-      dt.items.add(new File([text], 'okane-2026-10.csv', { type: 'text/csv' }));
-      el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-    }, csv);
-    await expect(page.locator('[data-imp-format]')).toHaveValue('export');
-    await expect(rows(page, 'new')).toHaveCount(3);
-    await expect(imp(page, 2)).toHaveAttribute('data-inc', 'false');
-    await expect(imp(page, 2).locator('[data-imp-why]')).toHaveText('Deleted in the file');
-    await expect(page.locator('[data-imp-show="dup"]')).toHaveText('Imported 1');
-    for (const i of [0, 1]) await imp(page, i).locator('[data-col="desc"]').click();
-    await expect(page.locator('[data-imp-commit]')).toHaveText('Import 2');
-    await commit(page);
-    await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.payer, s.data.ps, s.data.amt])).toEqual([['ex-1', 'B', 8000, 1200], ['ex-2', 'A', 5000, 2000]]);
-    await page.locator('[data-tab="entries"]').click();
-    await expect(row(page, 'ex-1')).toBeVisible();
-  });
-
-  test('a Shift_JIS bank CSV chosen: converted, its columns mapped, money in never includable', async ({ page, context }) => {
+  test('a Shift_JIS statement dropped: converted, its format told and its account picked; a table that isn\'t one refused, naming the formats read', async ({ page, context }) => {
     await openDesk(page, context);
     await page.locator('[data-tab="import"]').click();
-    await page.locator('[data-imp-file]').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: Buffer.from(SJIS_CSV, 'base64') });
+    // (a table of another kind first: an older app's export)
+    await page.locator('[data-imp-file]').setInputFiles({ name: 'okane.csv', mimeType: 'text/csv', buffer: sjis('日付,メモ,金額\r\n2026-10-10,パン,1200\r\n') });
+    await expect(page.locator('[data-imp-error]')).toHaveText('Can’t read this file: not a statement this app reads (Sony Bank 普通預金 (FutsuRireki.csv))');
+    const csv = sjis(sonyCsv([['2026-10-05', 'Visaデビット 12 345678 ミドリ商店', -1500, 98_500], ['2026-10-06', '振込 ﾍﾝｷﾝ', 500, 99_000]]));
+    await page.locator('[data-imp-drop]').evaluate((el, bytes) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(bytes)], 'FutsuRireki.csv', { type: 'text/csv' }));
+      el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, [...csv]);
     await expect(page.locator('[data-imp-enc]')).toHaveAttribute('data-imp-enc', 'converted from Shift_JIS');
-    await expect(page.locator('[data-imp-format]')).toHaveValue('generic');
-    await expect(page.locator('[data-map="amt"]')).toHaveValue('2');
-    await expect(rows(page)).toHaveCount(1);
-    await expect(imp(page, 0).locator('[data-col="desc"]')).toHaveText('ミドリ商店');
-    await expect(imp(page, 0).locator('[data-col="amt"]')).toHaveText('¥1,500');
-    await show(page, 'credit');
-    await expect(imp(page, 1).locator('[data-imp-why]')).toContainText('Money in');
-    await expect(imp(page, 1).locator('[data-imp-inc]')).toBeDisabled();
-    await imp(page, 1).locator('[data-col="desc"]').click();
-    await expect(imp(page, 1)).toHaveAttribute('data-inc', 'false');
-    await expect(page.locator('[data-imp-include-all]')).toBeDisabled();
-    await expect(page.locator('[data-imp-commit]')).toHaveText('Import 0');
+    await expect(page.locator('[data-imp-source]')).toHaveAttribute('data-imp-fmt', 'sony-futsu');
+    await expect(page.locator('[data-imp-acct]')).toHaveValue('sony');
+    await expect(page.locator('[data-imp-line]')).toHaveCount(2);
+    // the memo as printed (NFKC: the half-width kana full), the shop for the entry
+    await expect(page.locator('[data-imp-line]').nth(0).locator('[data-col="desc"]')).toHaveText('Visaデビット 12 345678 ミドリ商店');
+    await expect(page.locator('[data-imp-line]').nth(1).locator('[data-col="desc"]')).toHaveText('振込 ヘンキン');
+    await expect(page.locator('[data-imp-line]').nth(0).locator('[data-col="amt"]')).toHaveText('-¥1,500');
+    await expect(page.locator('[data-imp-line]').nth(1).locator('[data-col="amt"]')).toHaveText('+¥500');
   });
 });
 
@@ -98,25 +71,8 @@ test.describe('the desk: 取り込み at 1024', () => {
   });
 });
 
-test.describe('the desk: 取り込み, the mapping kept', () => {
+test.describe('the desk: 取り込み, the split kept', () => {
   test.use(DESK);
-
-  test('a headerless table\'s mapping is never kept under its first row (money); a header\'s is, by its names', async ({ page, context }) => {
-    await openDesk(page, context);
-    // (an older copy's mapping kept under a row of money: dropped as the kept ones are read)
-    await page.evaluate(() => localStorage.setItem('island.money.importMaps', JSON.stringify({ '2026-10-01\u001fパン\u001f300': { map: { d: 0, amt: 2, credit: -1, desc: 1, cat: -1, payer: -1, ps: -1, id: -1, bal: -1 }, header: false } })));
-    await page.locator('[data-tab="import"]').click();
-    await page.locator('[data-imp-paste]').fill('2026-11-01,スーパー,3200,メモ\n2026-11-02,カフェ,800,');
-    await page.locator('[data-imp-load]').click();
-    await page.locator('[data-map="cat"]').selectOption('3');
-    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('island.money.importMaps') ?? '{}') as Record<string, unknown>);
-    expect(await kept()).toEqual({});
-    await page.locator('[data-imp-reset]').click();
-    await page.locator('[data-imp-paste]').fill('日付,店,金額\n2026-11-01,スーパー,3200');
-    await page.locator('[data-imp-load]').click();
-    await page.locator('[data-map="desc"]').selectOption('1');
-    expect(Object.keys(await kept())).toEqual(['日付\u001f店\u001f金額']);
-  });
 
   test('the import\'s default split kept on this computer (50 : 50 for the next file); the config\'s default share untouched', async ({ page, context }) => {
     const rec = await openDesk(page, context);

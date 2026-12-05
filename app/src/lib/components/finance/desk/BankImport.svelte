@@ -1,26 +1,27 @@
 <script lang="ts">
-  // 取り込み of a bank statement (ImportPanel.svelte's, format Bank statement; docs/finance.md "The desk's import"): the
-  // member's own lines keyed, chained and staged against their stored lines (bankStage.ts). A person goes through the
-  // lines to review (new, pending, differs): Include on is shared (a new entry, a refund for money in, or the entry a
-  // suggestion links: a settlement, a recurring month, a look-alike), off is personal (not spending for money in); a
-  // click or Space toggles, ↑/↓ move, Shift-click a range, keys 1-3 a split preset (the line included too). Lines
-  // decided before and unchanged send nothing; the commit is one run (`run-<ts>`), a line never split, and Undo import
-  // puts the whole run back.
+  // 取り込み of a bank statement (ImportPanel.svelte's: its lines, format and account; docs/finance.md "The desk's
+  // import"): the member's own lines keyed, chained and staged against their stored lines (bankStage.ts: prepared once
+  // per file and record read, each edit applied over it). A person goes through the lines to review (new, pending,
+  // differs): Include on is shared (a new entry, a refund for money in, or the entry a suggestion links: a settlement,
+  // a recurring month, a look-alike), off is personal (not spending for money in); a click or Space toggles, ↑/↓ move,
+  // Shift-click a range, keys 1-3 a split preset (the line included too). Lines decided before and unchanged send
+  // nothing; the commit is one run (batchKind.ts `run`), a line never split, and Undo import puts the whole run back.
   import { tick } from 'svelte';
   import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
-  import { acctsOf } from '#lib/contract/bankKey.ts';
-  import { sonyFutsu, type SourceLine } from '#lib/contract/sources/index.ts';
+  import type { AcctId } from '#lib/contract/bankKey.ts';
+  import type { Source, SourceLine } from '#lib/contract/sources/index.ts';
   import type { FinBank } from '#lib/contract/finBank.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
+  import { otherOf } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
-  import { BATCH_MAX, type Batch } from './batches.ts';
-  import { importRun, inLineView, isIncluded, isReviewable, lineSums, runInverse, stageLines, type LineEdit, type LineView, type StagedLine } from './bankStage.ts';
-  import { SPLIT_PRESETS } from './importStage.ts';
+  import { BATCH_MAX, inverseOps, logOps, type Batch } from './batches.ts';
+  import { idFor } from './batchKind.ts';
+  import { ACCT_NAME, apply, importRun, inLineView, isIncluded, isReviewable, prepared, SPLIT_PRESETS, type LineEdit, type LineView, type StagedLine } from './bankStage.ts';
   import { balanceLine, splitText } from './labels.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
-  import { newEntryId, newId } from '../source.ts';
+  import { newEntryId } from '../source.ts';
   import { shareText } from '../entryDraft.ts';
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import type { FinLogRow } from '#lib/contract/finance.ts';
@@ -28,6 +29,12 @@
 
   interface Props {
     lines: SourceLine[];
+    /** The file's format (its traits: order, balances, whole days). */
+    source: Pick<Source, 'order' | 'balance' | 'wholeDays'>;
+    /** The account picked (ImportPanel: those of the file's format). */
+    acct: AcctId;
+    /** Whether its statements list every line (ACCOUNTS `complete`): else nothing is marked missing. */
+    complete: boolean;
     ledger: Ledger;
     bank: ReadonlyMap<string, FinBank>;
     names: Record<PersonId, string>;
@@ -41,18 +48,27 @@
     onshow: (e: FinEntry) => void;
     say: (t: string) => void;
   }
-  let { lines, ledger, bank, names, me, share, send, readRun, current, onshow, say }: Props = $props();
+  let { lines, source, acct, complete, ledger, bank, names, me, share, send, readRun, current, onshow, say }: Props = $props();
 
   /** The last run sent from this computer (Undo import, after a reload too). */
   const RUN_KEY = 'island.money.lastRun';
-  // (the one format ImportPanel reads today: its account; the v3 import detects the file's)
-  const acct = acctsOf(sonyFutsu.fmt)[0];
-  const other = $derived<PersonId>(me === 'A' ? 'B' : 'A');
+  const other = $derived(otherOf(me));
   let edits = $state.raw(new Map<string, LineEdit>());
-  const staged = $derived(stageLines(lines, { me, acct, names, share, bank, all: ledger.all, templates: ledger.templates, config: ledger.config }, edits));
+  // (prepared once per file and record read: an edit only applies)
+  const prep = $derived(prepared(ledger, lines, { me, acct, names, share, bank, all: ledger.all, templates: ledger.templates, config: ledger.config, src: source, complete }));
+  const res = $derived(apply(prep, edits, ledger.entries));
+  const staged = $derived(res.lines);
+  const sums = $derived(res.sums);
   const byKey = $derived(new Map(staged.map((l) => [l.key, l])));
-  const sums = $derived(lineSums(staged, ledger.entries, acct, me));
-  const chain = $derived(lines.every((l) => l.bal === null) ? 'none' : staged.some((l) => l.state === 'bad' && l.why.startsWith('The balance')) ? 'broken' : 'ok');
+  const chain = $derived(prep.chain);
+  const stateN = $derived(staged.reduce((m, l) => m.set(l.state, (m.get(l.state) ?? 0) + 1), new Map<string, number>()));
+  const summary = $derived(
+    [['new', 'new'], ['pending', 'pending'], ['differs', 'differ'], ['decided', 'decided'], ['missing', 'missing'], ['bad', 'can’t import']]
+      .filter(([k]) => stateN.get(k)).map(([k, w]) => `${stateN.get(k)} ${w}`).join(' · ')
+  );
+  /** A month's coverage: in this file with new lines, in it and all stored, stored only, or none (a gap). */
+  const cover = (c: { file: number; fresh: number; stored: number }): string => (c.fresh ? 'new' : c.file ? 'file' : c.stored ? 'kept' : 'gap');
+  const COVER_WORDS: Record<string, string> = { new: 'lines new in this file', file: 'in this file, all stored', kept: 'stored, not in this file', gap: 'no lines anywhere' };
 
   let view = $state<LineView>('new');
   let keep = $state.raw(new Set<string>());
@@ -90,6 +106,9 @@
   }
   /** A new entry instead of the suggested link (or back to it). */
   const asNew = (l: StagedLine): void => patch([l.key], () => ({ act: { k: 'new' }, inc: true }));
+  /** A differs line's old entry: linked again (its new act dropped), or deleted on commit (or kept after all). */
+  const relink = (l: StagedLine): void => void (l.old && patch([l.key], () => ({ act: { k: 'link', id: l.old!.id }, inc: true, old: undefined })));
+  const delOld = (l: StagedLine, on: boolean): void => patch([l.key], () => ({ old: on ? 'del' : undefined }));
   const included = $derived(staged.filter(isIncluded));
 
   // ---- the review: a click or Space toggles, ↑/↓ move, Shift-click a range ----
@@ -167,10 +186,10 @@
   let asking = $state(false);
   let sending = $state(false);
   let lastRun = $state(readJson<string>(localKV(), RUN_KEY));
-  const plan = $derived(asking ? importRun(staged, acct, me, Date.now(), newEntryId, `run-${Date.now().toString(36)}`) : []);
+  const plan = $derived(asking ? importRun(staged, acct, me, Date.now(), newEntryId, idFor('run')) : []);
   const ops = $derived(plan.reduce((n, b) => n + b.ops.length, 0));
-  /** Whether anything would be sent (a re-drop of a statement decided: nothing). */
-  const toSend = $derived(importRun(staged, acct, me, 0, () => 'x', 'run-x').length > 0);
+  /** Whether anything would be sent (a re-drop of a statement decided: nothing), none waiting on an old entry. */
+  const toSend = $derived(sums.writes > 0 && !sums.unresolved);
   async function commit(): Promise<void> {
     const batches = plan;
     asking = false;
@@ -195,9 +214,9 @@
     if (!lastRun) return;
     const rows = await readRun(lastRun);
     if ('error' in rows) return say(`Couldn’t read the import (${rows.error})`);
-    const inv = runInverse(rows.map((r) => ({ seq: r[0], type: r[3], id: r[4], before: r[5], after: r[6] })), (t, id) => current(t as 'fin_e' | 'fin_b', id), Date.now());
+    const inv = inverseOps(logOps(rows.map((r) => ({ seq: r[0], type: r[3], before: r[5], after: r[6] }))), (t, id) => (t === 'fin_e' || t === 'fin_b' ? current(t, id) : null), Date.now());
     for (let i = 0; i < inv.ops.length; i += BATCH_MAX) {
-      const r = await send({ id: newId('dku'), label: 'Undo import', ops: inv.ops.slice(i, i + BATCH_MAX) });
+      const r = await send({ id: idFor('undo'), label: 'Undo import', ops: inv.ops.slice(i, i + BATCH_MAX) });
       if (!r.ok) return say(`Couldn’t undo the import (${r.error ?? ''})`);
     }
     say(`Import undone${inv.skipped ? ` (${inv.skipped} left as they are: changed since)` : ''}`);
@@ -210,13 +229,20 @@
 
 <div class="bankimp" data-imp-bank>
   <div class="bar" data-imp-chain={chain}>
-    <strong>Sony Bank</strong>
-    <span>{lines.length} {lines.length === 1 ? 'line' : 'lines'}</span>
-    {#if chain === 'ok'}<span class="soft">Balances checked line by line</span>
+    <strong>{ACCT_NAME[acct]}</strong>
+    <span data-imp-summary>{prep.count} {prep.count === 1 ? 'line' : 'lines'}{prep.lo ? `, ${prep.lo} – ${prep.hi}` : ''}{summary ? `: ${summary}` : ''}</span>
+    {#if chain === 'ok'}<span class="soft">Balances checked line by line{complete ? '' : ' · this account’s statements may leave lines out: none marked missing'}</span>
     {:else if chain === 'none'}<span class="soft">No balance column: lines can’t be checked against each other</span>
-    {:else}<span class="miss">The balances break: lines from the break on aren’t imported (Can’t import)</span>{/if}
+    {:else}<span class="miss" title={prep.chainWhy} data-imp-break>{chain === 'tail' ? 'The last balance doesn’t lead into the lines stored after: nothing marked missing' : 'The balances break: lines from the break on aren’t imported (Can’t import), nothing marked missing'}</span>{/if}
     {#if lastRun}<button type="button" class="link" onclick={() => void undoRun()} data-imp-undo-run={lastRun}>Undo import</button>{/if}
   </div>
+  {#if prep.months.length > 1}
+    <div class="months" role="list" aria-label="Months of this account" data-imp-months>
+      {#each prep.months as c (c.m)}
+        <span role="listitem" class="mo {cover(c)}" title="{c.m}: {COVER_WORDS[cover(c)]} ({c.file} in the file, {c.stored} stored)" data-month={c.m} data-cover={cover(c)}>{c.m.slice(2)}</span>
+      {/each}
+    </div>
+  {/if}
   <div class="bar chips" role="group" aria-label="Lines to show">
     {#each VIEWS as [k, label] (k)}
       {#if k === 'new' || k === 'in' || counts[k] || view === k}<button type="button" class:warn={k === 'bad' || k === 'missing'} aria-pressed={view === k} onclick={() => setView(k)} data-imp-show={k}>{label} {counts[k]}</button>{/if}
@@ -282,6 +308,13 @@
             </span>
             <span class="td why" role="gridcell" title={l.why} data-imp-why>
               <span class="txt">{l.why}</span>
+              {#if l.unresolved && l.old}
+                <span class="miss">Its old entry stays:</span>
+                <button type="button" class="mini" onclick={() => relink(l)} data-imp-relink>Relink</button>
+                <button type="button" class="mini" onclick={() => delOld(l, true)} data-imp-delold>Delete it</button>
+              {:else if l.delOld}
+                <span class="soft">Old entry deleted</span><button type="button" class="mini" onclick={() => delOld(l, false)} data-imp-keepold>Keep it</button>
+              {/if}
               {#if can && l.inc && l.act.k === 'link' && linked?.k === 'x'}<button type="button" class="mini" onclick={() => asNew(l)} data-imp-asnew>New entry</button>{/if}
               {#if linked}<button type="button" class="mini" title="Open its History" onclick={() => onshow(linked)} data-imp-own={linked.id}>Show</button>{/if}
             </span>
@@ -300,6 +333,7 @@
         {#if sums.notSpend.n}<span>Not spending {sums.notSpend.n} · {yen(sums.notSpend.yen)}</span>{/if}
         {#if sums.updated}<span data-imp-updated={sums.updated}>Updated {sums.updated}</span>{/if}
         {#if sums.gone}<span class="miss" data-imp-gone={sums.gone}>Gone {sums.gone}</span>{/if}
+        {#if sums.unresolved}<span class="miss" data-imp-unresolved={sums.unresolved}>{sums.unresolved} to resolve: relink or delete the old entry</span>{/if}
       </p>
       <p><span class="soft">Balance</span> {balanceLine(sums.netNow, names)} → <strong data-imp-net-after={sums.netAfter}>{balanceLine(sums.netAfter, names)}</strong></p>
     </div>
@@ -321,4 +355,10 @@
 <style>
   .bankimp { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .bankimp .grid { --cols: 56px 96px minmax(180px, 2fr) 96px 284px minmax(104px, 1fr) minmax(140px, 1.6fr); }
+  /* the account's months: a strip of squares, the file's new ones in the accent's wash, a gap dashed in the danger ink */
+  .months { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .mo { padding: 1px 4px; border: 1px solid var(--line); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .mo.new { background: var(--accent-wash); border-color: var(--accent); color: var(--ink); }
+  .mo.file { background: var(--sunken); }
+  .mo.gap { border-style: dashed; border-color: var(--danger); color: var(--danger); }
 </style>

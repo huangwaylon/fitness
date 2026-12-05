@@ -131,7 +131,7 @@ export const stalePlan = (p: Pick<BulkPlan, 'batch'>, current: (type: FinType, i
 
 /** A slot written first by `after`, undone: an entry deleted; a bank line back to its facts alone (pending: a line is
  *  never removed, contract/finBank.ts). */
-export function undone(type: FinType, after: Data, now: number): Data {
+function undone(type: FinType, after: Data, now: number): Data {
   if (type !== 'fin_b') return { ...after, del: now };
   const { x: _x, v: _v, cat: _c, note: _n, ...facts } = after;
   return facts;
