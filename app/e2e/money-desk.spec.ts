@@ -340,3 +340,18 @@ test('精算: prefilled with who owes whom and how much, one save brings the bal
   await expect(page.locator('[data-desk-settle]')).toBeDisabled();
   await expect.poll(() => rec.sent.filter((s) => s.data.k === 's').map((s) => [s.data.amt, s.data.payer, s.data.ps, s.ok])).toEqual([[net, 'B', 0, true]]);
 });
+
+test('the column lines run straight down with an always-shown scrollbar: head, rows and totals share each edge', async ({ page, context }) => {
+  await openDesk(page, context);
+  await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  // a classic (space-taking) scrollbar, as Brave / Chrome show with a mouse or "always show scrollbars"
+  await page.addStyleTag({ content: '.body::-webkit-scrollbar { width: 15px; } .body::-webkit-scrollbar-thumb { background: #999; }' });
+  const edges = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+  const head = await edges('.head .row:not(.letters) > *');
+  const body = await edges('.body .row[aria-rowindex="2"] > *');
+  const letters = await edges('.head .letters > *');
+  expect(head.length).toBeGreaterThan(5);
+  expect(body).toEqual(head);
+  expect(letters).toEqual(head);
+  expect((await edges('.foot > *')).at(-1)).toBe(head.at(-1));
+});

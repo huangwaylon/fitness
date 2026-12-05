@@ -104,7 +104,7 @@
   // ---- column widths (a header's grip; kept on this computer) ----
   const WKEY = 'island.money.desk.cols';
   // (fits 1024px wide with no sideways scroll: the memo and the category give way)
-  const DEF: Record<string, string> = { d: '100px', desc: 'minmax(140px, 1fr)', cat: 'minmax(110px, 0.6fr)', payer: '96px', ps: '88px', amt: '104px', del: '80px', bal: '112px' };
+  const DEF: Record<string, string> = { d: '100px', desc: 'minmax(140px, 1fr)', cat: '150px', payer: '96px', ps: '88px', amt: '104px', del: '80px', bal: '112px' };
   let widths = $state<Record<string, number>>(readJson<Record<string, number>>(localKV(), WKEY) ?? {});
   const cols = $derived(['72px', ...COLS.map((c) => (widths[c] ? `${widths[c]}px` : DEF[c]))].join(' '));
   function resize(ev: PointerEvent, col: GridCol): void {
@@ -758,6 +758,10 @@
   .table { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--f-surface); }
   .row { display: grid; grid-template-columns: var(--cols); align-items: stretch; height: var(--row-h); box-sizing: border-box; }
   .head { flex: none; position: relative; z-index: 3; background: var(--bg); box-shadow: 0 2px 4px -2px var(--scrim); }
+  /* the body's scrollbar (always-shown ones: a mouse, Brave/Chrome's setting) narrows only the body: the head and the foot
+     keep the same gutter so every column line runs straight down */
+  .head, .body, .foot { scrollbar-gutter: stable; }
+  .head, .foot { overflow-y: hidden; }
   .letters { height: 20px; }
   .letters > span {
     display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; color: var(--ink-3); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
