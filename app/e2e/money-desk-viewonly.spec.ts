@@ -142,13 +142,13 @@ test('view only still imports, adds through the dialog, and ⌘Z undoes the impo
   await page.locator('[data-f-save]').click();
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 1));
   // Import: one row included, imported
-  await page.locator('[data-tab="imp"]').click();
+  await page.locator('[data-tab="import"]').click();
   await page.locator('[data-imp-paste]').fill(['入出金明細', ['2026年10月1日', 'ミドリ商店', 'JPY', '', '1500', '98500'].join('\t')].join('\n'));
   await page.locator('[data-imp-load]').click();
   await page.locator('[data-imp-line]').first().locator('[data-col="d"]').click();
   await page.locator('[data-imp-commit]').click();
   await page.locator('[data-imp-yes]').click();
-  await page.locator('[data-tab="rec"]').click();
+  await page.locator('[data-tab="entries"]').click();
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 2));
   await expect(table(page)).toHaveAttribute('data-editable', 'false');
   // ⌘Z: the import undone in view only

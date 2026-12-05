@@ -17,8 +17,8 @@ const list = [
 describe('the URL', () => {
   it('round-trips every filter and the sort, leaving other params alone', () => {
     const f = F({ from: '2026-09', to: '2026-10', payer: 'B', cat: '', kind: 's', q: 'カフェ', del: true, bank: true });
-    const p = viewToParams(f, { key: 'amt', dir: 1 }, new URLSearchParams('tab=recur'));
-    expect(p.get('tab')).toBe('recur');
+    const p = viewToParams(f, { key: 'amt', dir: 1 }, new URLSearchParams('tab=recurring'));
+    expect(p.get('tab')).toBe('recurring');
     expect(viewFromParams(p)).toEqual({ filter: f, sort: { key: 'amt', dir: 1 } });
   });
   it('leaves the defaults out and ignores junk', () => {

@@ -240,10 +240,10 @@ test('the desk’s words are the phone’s, and one yen sign throughout', async 
   await expect(page.locator('[data-sort="desc"]')).toHaveText('Memo');
   await expect(cell(page, 'e2e-35', 'amt')).toHaveText(/^¥[\d,]+$/);
   await expect(page.locator('[data-desk-totals] .bal')).toHaveText(/^[+−]?¥[\d,]+$/);
-  await page.locator('[data-tab="recur"]').click();
+  await page.locator('[data-tab="recurring"]').click();
   await expect(page.locator('[data-recur-new]')).toHaveText('+ Add a recurring cost');
   await expect(page.locator('[data-desk-recur]')).toContainText('✓ recorded');
-  await page.locator('[data-tab="cfg"]').click();
+  await page.locator('[data-tab="settings"]').click();
   await expect(page.locator('[data-desk-config] h2')).toHaveText(['Categories', /^Default split/, 'Frequent memos', /^Accent/]);
 });
 

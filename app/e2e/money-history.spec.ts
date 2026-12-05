@@ -43,7 +43,7 @@ test.describe('the desk: 変更履歴', () => {
     expect(rec.event('B', 'fin_e', { ...seeded(2), amt: 3400 })).toMatchObject({ ok: true });
     expect(rec.event('B', 'fin_t', { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 95000, ps: null, months: [], day: 27, from: '2026-09', to: null })).toMatchObject({ ok: true });
 
-    await page.locator('[data-tab="log"]').click();
+    await page.locator('[data-tab="history"]').click();
     await expect(groups(page).first()).toContainText('家賃 ¥90,000 → ¥95,000');
     await expect(groups(page).nth(1).locator('.who')).toHaveText('うめ');
     await expect(groups(page).nth(1).locator('.when')).toHaveText(/^2026-11-04 12:\d\d$/);
@@ -90,7 +90,7 @@ test.describe('the desk: 変更履歴', () => {
       { type: 'fin_e', data: { id: 's1', k: 'x', d: '2026-11-02', amt: 1200, payer: 'A', ps: 5000, desc: '=1+1', cat: 'Other' } },
       { type: 'fin_e', data: { id: 's2', k: 'x', d: '2026-11-03', amt: 800, payer: 'B', ps: 5000, desc: 'パン', cat: 'Other' } }
     ], 'sync-20261128')).toMatchObject({ ok: true, added: 2 });
-    await page.locator('[data-tab="log"]').click();
+    await page.locator('[data-tab="history"]').click();
     const moved = groups(page).first();
     await expect(moved).toHaveAttribute('data-log-group', 'moved');
     await expect(moved.locator('.who')).toHaveText('Migration');
@@ -129,20 +129,20 @@ test.describe('the desk: 変更履歴', () => {
     await expect(drawer.locator('[data-log-seq]').nth(1).locator('[data-log-field="amt"] .now')).toHaveText('¥4,321');
     await page.keyboard.press('Escape');
 
-    await page.locator('[data-tab="recur"]').click();
+    await page.locator('[data-tab="recurring"]').click();
     await page.locator('[data-recur-item="rent"]').click();
     await page.locator('[data-r-history]').click();
     await expect(page.locator('[data-desk-drawer="rent"][data-desk-drawer-type="fin_t"] [data-log-seq] .tag')).toHaveText('Added');
     await page.locator('[data-desk-drawer-close]').click();
-    await page.locator('[data-tab="cfg"]').click();
+    await page.locator('[data-tab="settings"]').click();
     await page.locator('[data-cfg-history]').click();
     await expect(page.locator('[data-desk-drawer="cfg"] [data-log-field="cats"]')).toContainText('Groceries');
     await page.locator('[data-desk-drawer-close]').click();
 
     await budgetTight(page);
-    await page.locator('[data-tab="log"]').click();
+    await page.locator('[data-tab="history"]').click();
     await expect(page.locator('[data-log-error="budget"]')).toHaveText(CALM);
-    await page.locator('[data-tab="rec"]').click();
+    await page.locator('[data-tab="entries"]').click();
     await row(page, 'e2e-35').locator('[data-desk-history]').click();
     await expect(page.locator('[data-desk-drawer="e2e-35"] [data-log-seq]')).toHaveCount(1);
   });
@@ -169,7 +169,7 @@ test.describe('the desk: 変更履歴', () => {
     page.on('request', (r) => void (r.url().startsWith(RELAY) && asked.push(r.postData() ?? '')));
     await openDesk(page, context, { who: 'G' });
     await expect(page.locator('[data-desk-guest]')).toBeVisible();
-    await expect(page.locator('[data-tab="log"], [data-desk-log], [data-desk-history]')).toHaveCount(0);
+    await expect(page.locator('[data-tab="history"], [data-desk-log], [data-desk-history]')).toHaveCount(0);
     expect(asked.filter((b) => b.includes('finlog'))).toEqual([]);
   });
 });

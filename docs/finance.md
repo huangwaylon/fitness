@@ -157,7 +157,7 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
   Settle up, Export, Edit; This computer at the right), on Entries a second line of filters (ticked rows' bulk controls in
   their place: Category, Paid by, Split % (never the type: `k` is fixed); a select previews on a click, by
   keys on Enter); the formula bar; the grid; the views as sheet tabs.
-- **記録** (`EntryTable.svelte`): windowed (`GRID_ROW_H` 28, the import's too), sortable, running
+- **Entries** (`EntriesTab`, `EntryTable`, keys `gridNav.ts`): windowed (`GRID_ROW_H`), sortable, running
   balances (A's side: the Balance title says the sign), totals; filters in the URL (`filters.ts`). No Type or History
   column (a settlement tagged in Memo; Status only with Show deleted: `gridCols`); fits 1024. A frozen head (letters
   over titles; edges resize), a gutter (tick, row number, ⏲ History on hover / the cursor's row). The cursor cell

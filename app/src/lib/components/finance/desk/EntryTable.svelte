@@ -15,6 +15,8 @@
   import { sameData } from '#lib/finance/sameData.ts';
   import { CLEARABLE, cellText, gridCols, cellWrite, inRange, isExport, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
+  import { fillNav, fillRowAt, gridKey, navInCols, navInRows } from './gridNav.ts';
+  import { colResize } from './colResize.ts';
   import { clearWrites, columnWrites, extendWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
   import { newEntryId } from '../source.ts';
   import { idFor } from './batchKind.ts';
@@ -121,22 +123,8 @@
   const DEF: Record<string, string> = { d: '100px', desc: 'minmax(140px, 1fr)', cat: '150px', payer: '96px', ps: '88px', amt: '104px', del: '80px', bal: '112px', id: '280px' };
   let widths = $state<Record<string, number>>(readJson<Record<string, number>>(localKV(), WKEY) ?? {});
   const cols = $derived(['72px', ...COLS.map((c) => (widths[c] ? `${widths[c]}px` : DEF[c]))].join(' '));
-  function resize(ev: PointerEvent, col: GridCol): void {
-    ev.preventDefault();
-    ev.stopPropagation();
-    const th = (ev.currentTarget as HTMLElement).parentElement!;
-    const start = th.getBoundingClientRect().width, x0 = ev.clientX;
-    const grip = ev.currentTarget as HTMLElement;
-    grip.setPointerCapture(ev.pointerId);
-    const move = (e: PointerEvent) => (widths = { ...widths, [col]: Math.max(48, Math.round(start + e.clientX - x0)) });
-    const up = () => {
-      grip.removeEventListener('pointermove', move);
-      grip.removeEventListener('pointerup', up);
-      writeJson(localKV(), WKEY, widths);
-    };
-    grip.addEventListener('pointermove', move);
-    grip.addEventListener('pointerup', up);
-  }
+  /** A header grip's drag (colResize): the column's width as it goes, kept once let go. */
+  const resizing = (col: GridCol) => ({ onwidth: (px: number) => (widths = { ...widths, [col]: px }), ondone: () => writeJson(localKV(), WKEY, widths) });
   function resetWidth(col: GridCol): void {
     const { [col]: _gone, ...rest } = widths;
     widths = rest;
@@ -146,12 +134,15 @@
   // the cursor stays inside as the rows change; on the new-row line it stays there (a row added above moves it down);
   // in view only, on the last row
   let lastLen = untrack(() => rows.length);
+  /** The cursor and anchor as gridNav.ts keeps them (navInRows, navInCols): set only when they moved. */
+  function keepNav(next: { cursor: Pos; anchor: Pos }): void {
+    if (next.cursor !== cursor) cursor = next.cursor;
+    if (next.anchor !== anchor) anchor = next.anchor;
+  }
   $effect.pre(() => {
-    const n = rows.length, max = editable ? n : Math.max(0, n - 1);
+    const n = rows.length;
     untrack(() => {
-      if (editable && cursor.r === lastLen && n !== lastLen) cursor = anchor = { r: n, c: cursor.c };
-      else if (cursor.r > max) cursor = anchor = { r: max, c: cursor.c };
-      if (anchor.r > max) anchor = cursor;
+      keepNav(navInRows({ cursor, anchor }, n, lastLen, editable));
       lastLen = n;
     });
   });
@@ -280,63 +271,37 @@
     else if (ev.key === 'Tab') (ev.preventDefault(), commit(ev.shiftKey ? 'ArrowLeft' : 'ArrowRight'));
   }
 
-  // ---- the grid's keys ----
+  // ---- the grid's keys (gridNav.ts gridKey: what each does) ----
   function gridKeys(ev: KeyboardEvent): void {
     // (a row's checkbox and 履歴 button keep their own keys)
     if (editing || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLButtonElement || ev.target instanceof HTMLSelectElement) return;
-    const meta = ev.metaKey || ev.ctrlKey;
-    const k = ev.key;
+    const a = gridKey({ key: ev.key, meta: ev.metaKey || ev.ctrlKey, shift: ev.shiftKey, alt: ev.altKey, ime: ev.keyCode === 229 },
+      { cursor, rows: NR, cols: NC, page, newRow: NEW, editable, multi, help, fresh: !!fresh, ready: hasAmount(fresh) });
+    if (!a) return;
+    if (!('keep' in a && a.keep)) (ev.preventDefault(), ev.stopPropagation());
     const { r, c } = cursor;
-    const done = () => (ev.preventDefault(), ev.stopPropagation());
-    const to = moveBy(k, meta, cursor, NR, NC, page);
-    if (to) return (done(), setCursor(to, ev.shiftKey));
-    // ⌘⇧S: sorted by the cursor's column (again: the other way)
-    if (meta && ev.shiftKey && !ev.altKey && k.toLowerCase() === 's') {
-      done();
-      onsort(COLS[c]);
-      // (the rows redrawn in their new order: the keys kept on the cursor cell)
-      return void tick().then(() => setCursor(cursor));
+    switch (a.do) {
+      case 'move': return setCursor(a.to, a.extend);
+      case 'sort':
+        onsort(COLS[c]);
+        // (the rows redrawn in their new order: the keys kept on the cursor cell)
+        return void tick().then(() => setCursor(cursor));
+      case 'copy': return copy();
+      case 'paste': return armPaste();
+      case 'fill': return fill();
+      case 'all': return onselect(new Set(rows.map((x) => x.id)));
+      case 'locked': return onlocked();
+      case 'none': return;
+      case 'history': return void (rows[r] && history(r, rows[r]));
+      case 'edit': return startEdit(r, c);
+      case 'add': return (addFresh(), setCursor({ r: NEW, c }));
+      case 'clear': return clear();
+      case 'help': return showHelp(a.on);
+      case 'collapse': return setCursor(cursor);
+      case 'drop': return void ((fresh = null), (psSet = false), say('New row discarded'));
+      case 'toggle': return toggle(r, a.shift);
+      case 'type': return startEdit(r, c, a.text);
     }
-    if (meta && !ev.shiftKey && !ev.altKey) {
-      const key = k.toLowerCase();
-      if (key === 'c') return (done(), copy());
-      // (view only: a paste, a fill and the ticks refused; ⌘Z is the desk's, its own rule)
-      if (!editable && (key === 'v' || key === 'd')) return (done(), onlocked());
-      if (!editable && key === 'a') return done();
-      if (key === 'v') return armPaste();
-      if (key === 'd') return (done(), fill());
-      if (key === 'a') return (done(), onselect(new Set(rows.map((x) => x.id))));
-      return;
-    }
-    if (k === 'Tab' && !ev.altKey) {
-      const nc = c + (ev.shiftKey ? -1 : 1);
-      if (nc >= 0 && nc < NC) (done(), setCursor({ r, c: nc }));
-      return;
-    }
-    // ⌥Enter: the cursor row's History
-    if (k === 'Enter' && ev.altKey) {
-      done();
-      if (rows[r]) history(r, rows[r]);
-      return;
-    }
-    if (k === 'Enter' || k === 'F2') {
-      done();
-      if (!editable) return onlocked();
-      if (r === NEW && k === 'Enter' && hasAmount(fresh)) return (addFresh(), setCursor({ r: NEW, c }));
-      return startEdit(r, c);
-    }
-    if (k === 'Delete' || k === 'Backspace') return (done(), editable ? clear() : onlocked());
-    if (k === 'Escape') {
-      if (help) return void (done(), showHelp(false));
-      if (multi) return (done(), setCursor(cursor));
-      if (r === NEW && fresh) return void (done(), (fresh = null), (psSet = false), say('New row discarded'));
-      return;
-    }
-    if (k === '?') return void (done(), showHelp(!help));
-    if (k === ' ' && rows[r]) return (done(), editable ? toggle(r, ev.shiftKey) : onlocked());
-    // typing: the cell's value replaced ("/" stays the search's); an IME's first key opens the editor and composes there
-    if (k === 'Process' || ev.keyCode === 229) return editable ? startEdit(r, c, '') : onlocked();
-    if (k.length === 1 && k !== '/' && !ev.altKey) return (done(), startEdit(r, c, k));
   }
 
   // ---- the mouse: a click the cursor, a drag or shift-click a range ----
@@ -549,10 +514,7 @@
   // (and inside the columns as 状態 comes and goes)
   $effect.pre(() => {
     const n = NC;
-    untrack(() => {
-      if (cursor.c >= n) cursor = { ...cursor, c: n - 1 };
-      if (anchor.c >= n) anchor = { ...anchor, c: n - 1 };
-    });
+    untrack(() => keepNav(navInCols({ cursor, anchor }, n)));
   });
   // ---- the fill handle: dragged down, the range grows down (to the rows in sight); let go, the block repeated into the
   // rows below it, previewed ----
@@ -563,17 +525,17 @@
     ev.stopPropagation();
     const g0 = range;
     const c = cursor.c;
-    const other = c === g0.c0 ? g0.c1 : g0.c0;
     let last = g0.r1;
     const move = (e: PointerEvent) => {
       if (!scroller) return;
       const box = scroller.getBoundingClientRect();
       const y = Math.min(Math.max(e.clientY, box.top), box.top + scroller.clientHeight - 1) - box.top + scroller.scrollTop;
-      const r = Math.max(g0.r0, Math.min(rows.length - 1, Math.floor(y / ROW_H)));
+      const r = fillRowAt(y, g0, rows.length, ROW_H);
       if (r === last) return;
       last = r;
-      cursor = { r: g0.r0, c };
-      anchor = { r, c: other };
+      const n = fillNav(g0, c, r);
+      cursor = n.cursor;
+      anchor = n.anchor;
     };
     const up = () => {
       removeEventListener('pointermove', move);
@@ -660,7 +622,7 @@
                 {h.label}{#if sort.key === h.key}<span class="arrow" aria-hidden="true">{sort.dir === 1 ? '▲' : '▼'}</span>{/if}
               </button>
               <!-- svelte-ignore a11y_no_static_element_interactions (a mouse's grip; the widths have defaults) -->
-              <span class="grip" title="Drag to resize (double-click to reset)" onpointerdown={(ev) => resize(ev, COLS[i - 1])} ondblclick={() => resetWidth(COLS[i - 1])}
+              <span class="grip" title="Drag to resize (double-click to reset)" use:colResize={resizing(COLS[i - 1])} ondblclick={() => resetWidth(COLS[i - 1])}
                 data-grip={COLS[i - 1]}></span>
             {/if}
           </div>

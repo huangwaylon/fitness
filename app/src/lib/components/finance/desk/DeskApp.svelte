@@ -1,34 +1,30 @@
 <script lang="ts">
-  // お金の管理: the desk view of /money/ on a wide screen, members only (docs/finance.md "The desktop"): the tabs, the
-  // status line, bulk changes, ⌘Z, the dialogs and the pairing screen; the data is deskStore.svelte.ts's. In English
-  // (the route sets the language while wide; its own copy written here in English). Colours: お金's
-  // (../fin-palette.css) in this device's アクセントカラー.
+  // お金の管理: the desk view of /money/ on a wide screen, members only (docs/finance.md "The desktop"): the shell (the
+  // tabs and the URL's tab, the top bar, the status line and its badge, Edit's lock, ⌘Z, the History drawer, the
+  // pairing screen) around the tabs: Entries (EntriesTab.svelte), Recurring, Import, Personal, Settings, History. The
+  // data is deskStore.svelte.ts's. In English (the route sets the language while wide; its own copy written here in
+  // English). Colours: お金's (../fin-palette.css) in this device's アクセントカラー.
+  import type { Snippet } from 'svelte';
   import { onMount, untrack } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
   import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import { localDateAt } from '#lib/contract/tokyo.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
-  import { percentBp } from '#lib/finance/money.ts';
+  import { sameData } from '#lib/finance/sameData.ts';
   import { PEOPLE } from '#lib/config/people.ts';
   import { DeskStore } from './deskStore.svelte.ts';
-  import { newEntryId } from '../source.ts';
   import { idFor } from './batchKind.ts';
   import { debounced, monthsEnding } from './deskParts.ts';
-  import { NO_FILTER, runningBalances, sortFor, totalsOf, viewFromParams, viewRows, viewToParams, type DeskFilter, type DeskSort, type SortKey } from './filters.ts';
-  import { sameData } from '#lib/finance/sameData.ts';
-  import { gridBatch, opBatch, planBulk, stalePlan, type Batch, type BulkChange, type BulkPlan } from './batches.ts';
-  import { exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
+  import { gridBatch, opBatch, type Batch } from './batches.ts';
   import { balanceLine, entryTitle } from './labels.ts';
-  import EntryTable from './EntryTable.svelte';
-  import BulkPreview from './BulkPreview.svelte';
+  import { BACK, closeMenus, closeMenusOutside, download, opener, press, refocus } from './deskDom.ts';
+  import EntriesTab from './EntriesTab.svelte';
   import HistoryDrawer from './HistoryDrawer.svelte';
   import type { HistoryTarget } from '../history.ts';
   import Lazy from '../../ui/Lazy.svelte';
-  import EntryDialog from './EntryDialog.svelte';
   import RecurPanel from './RecurPanel.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
-  import Icon from '../../ui/Icon.svelte';
   import { finAccent, followAccent } from '../accent.svelte.ts';
   import '../fin-palette.css';
 
@@ -40,59 +36,42 @@
   const month = $derived(today.slice(0, 7));
   const newDay = (): void => void (localDateAt(Date.now()) !== today && (today = localDateAt(Date.now())));
 
-  // ---- the view, as the URL keeps it ----
-  const first = viewFromParams(new URLSearchParams(location.search));
-  let filter = $state<DeskFilter>(first.filter);
-  let sort = $state<DeskSort>(first.sort);
-  // (状態's sort goes with its column: Show deleted unticked, back to the default)
-  $effect(() => {
-    if (!filter.del && sort.key === 'del') sort = sortFor(filter, sort);
-  });
-  const TABS = [['rec', 'Entries'], ['recur', 'Recurring'], ['imp', 'Import'], ['mine', 'Personal'], ['cfg', 'Settings'], ['log', 'History']] as const;
-  type Tab = (typeof TABS)[number][0];
-  let tab = $state<Tab>(((t) => TABS.find(([k]) => k === t)?.[0] ?? 'rec')(new URLSearchParams(location.search).get('tab')));
+  // ---- the tabs: each key its label (`?tab=` in the URL; the older keys still read) ----
+  const TABS = ['Entries', 'Recurring', 'Import', 'Personal', 'Settings', 'History'] as const;
+  type Tab = Lowercase<(typeof TABS)[number]>;
+  const keyOf = (label: (typeof TABS)[number]): Tab => label.toLowerCase() as Tab;
+  const OLD_KEYS: Record<string, Tab> = { rec: 'entries', recur: 'recurring', imp: 'import', mine: 'personal', cfg: 'settings', log: 'history' };
+  const tabOf = (q: string | null): Tab => (q && (TABS.map(keyOf) as string[]).includes(q) ? (q as Tab) : (q && OLD_KEYS[q]) || 'entries');
+  let tab = $state<Tab>(tabOf(new URLSearchParams(location.search).get('tab')));
+  /** Entries' view as its query (EntriesTab: the filters and the sort). */
+  let query = $state(location.search.slice(1));
   // (written once the typing pauses: deskParts debounced)
   const url = debounced((q) => q !== location.search.slice(1) && history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash}`));
   $effect(() => {
-    const p = viewToParams(filter, sort, new URLSearchParams(location.search));
-    if (tab === 'rec') p.delete('tab');
+    const p = new URLSearchParams(query);
+    if (tab === 'entries') p.delete('tab');
     else p.set('tab', tab);
     url.set(p.toString());
   });
 
-  // (取り込み mounted once opened, then kept)
-  let importSeen = $state(untrack(() => tab) === 'imp');
-  function show(t: Tab): void {
-    tab = t;
-    if (t === 'imp') importSeen = true;
+  // (Import mounted once opened, then kept)
+  let importSeen = $state(untrack(() => tab) === 'import');
+  function show(next: Tab): void {
+    tab = next;
+    if (next === 'import') importSeen = true;
   }
   const ledger = $derived(store.ledger);
-  const entries = $derived(ledger.entries);
-  const bal = $derived(runningBalances(entries));
-  const rows = $derived(viewRows(entries, filter, sort, bal, store.linked));
-  const totals = $derived(totalsOf(rows));
-  const balance = $derived(balanceOf(entries));
-  const months = $derived([...new Set(entries.map((e) => e.d.slice(0, 7)))].sort().reverse());
-  const cats = $derived([...new Set([...ledger.config.cats, ...entries.map((e) => e.cat).filter(Boolean)])]);
-  const pending = $derived(new Set(store.unsent.flatMap((b) => b.ops.map((o) => String(o.after.id)))));
+  const balance = $derived(balanceOf(ledger.entries));
   const me = $derived(store.me === 'B' ? 'B' : 'A');
-
-  /** The ID column (read only, last): shown on asking, this tab only. */
-  let showIds = $state(false);
-  let selected = $state.raw(new Set<string>());
-  // the selection keeps only rows still in view
-  $effect(() => {
-    const ids = new Set(rows.map((e) => e.id));
-    const s = untrack(() => selected);
-    if ([...s].some((id) => !ids.has(id))) selected = new Set([...s].filter((id) => ids.has(id)));
-  });
-  const chosen = $derived(rows.filter((e) => selected.has(e.id)));
+  let entriesTab = $state<EntriesTab>();
+  /** Entries' toolbar, drawn in the top bar (EntriesTab's, while its tab is shown). */
+  let tools = $state<Snippet | null>(null);
 
   // ---- the status line ----
   let toast = $state<string | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  function say(t: string): void {
-    toast = t;
+  function say(text: string): void {
+    toast = text;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (toast = null), 3200);
   }
@@ -111,7 +90,7 @@
     else say(r.error === 'offline' ? `Not sent: ${b.label} (you can retry)` : `Couldn’t send: ${b.label} (${r.error ?? ''})`);
   }
   async function undo(): Promise<void> {
-    // (view only: an import's, a dialog's, 定期's or 設定's batch undone; a grid's change made in Edit waits for Edit)
+    // (view only: an import's, a dialog's, Recurring's or Settings' batch undone; a grid's change made in Edit waits for Edit)
     const top = store.undoStack.at(-1);
     if (!editMode && top && gridBatch(top)) return locked();
     const r = await store.undo();
@@ -141,117 +120,42 @@
   /** ⌘E (before a cell's editor keeps its keys), and every key the desk's activity. */
   function captureKeys(ev: KeyboardEvent): void {
     lastActive = Date.now();
-    if (!(ev.metaKey || ev.ctrlKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'e' || tab !== 'rec' || ev.isComposing) return;
+    if (!(ev.metaKey || ev.ctrlKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'e' || tab !== 'entries' || ev.isComposing) return;
     if (document.querySelector('dialog[open]')) return;
     ev.preventDefault();
     toggleEdit();
   }
 
-  // ---- the focus a dialog or the drawer gives back ----
-  /** The last control pressed (WebKit focuses no clicked button, so the focused element alone can't say). */
-  let pressed: HTMLElement | null = null;
-  /** The control a dialog opens from: the focused one, else the one just pressed. */
-  function opener(): HTMLElement | null {
-    const a = document.activeElement;
-    return a instanceof HTMLElement && a !== document.body ? a : pressed;
-  }
-  /** The focus back on `el` once a dialog has gone (`el` gone or disabled: the first of `fallback` there is). */
-  function refocus(el: HTMLElement | null, fallback: string): void {
-    requestAnimationFrame(() => {
-      const ok = el?.isConnected && !(el as HTMLButtonElement).disabled;
-      (ok ? el : document.querySelector<HTMLElement>(fallback))?.focus();
-    });
-  }
-  /** The table's cursor cell, else Add. */
-  const CURSOR = '[data-desk-table] [data-c][tabindex="0"]';
-  const BACK = `${CURSOR}, [data-desk-add]`;
-
-  // ---- bulk ----
-  let plan = $state<BulkPlan | null>(null);
-  let planFrom: HTMLElement | null = null;
-  let bulkCat = $state('');
-  let bulkPayer = $state<'' | 'A' | 'B'>('');
-  let bulkShare = $state('');
-  let shareError = $state<string | null>(null);
-  /** A bulk change previewed (a select applies on its change, Split % on Enter; the selects back to their prompts). */
-  function preview(c: BulkChange): void {
-    planFrom = opener();
-    plan = planBulk(chosen, entries, c, Date.now(), idFor('bulk'));
-    bulkCat = '';
-    bulkPayer = '';
-    keyed = false;
-  }
-  /** Whether the keys, not the pointer, last worked a bulk select (a typed letter or an arrow picks an option at once:
-   *  previewed only on Enter, never mid-typing). */
-  let keyed = false;
-  /** A bulk select's event: picked with the pointer, its change previewed; with the keys, its Enter. */
-  function pick(ev: Event, c: BulkChange | null): void {
-    if (ev instanceof KeyboardEvent) {
-      keyed = true;
-      if (ev.key !== 'Enter' || ev.isComposing || !c) return;
-      ev.preventDefault();
-    } else if (keyed) return;
-    if (c) preview(c);
-  }
-  /** Split % (the payer's share, 33.33 kept as typed) previewed on Enter; a bad value said at the field. */
-  function bulkSplit(ev: KeyboardEvent): void {
-    if (ev.key !== 'Enter' || ev.isComposing) return;
-    const bp = percentBp(bulkShare);
-    shareError = bp === null ? 'Split: the payer’s share, 0 to 100' : null;
-    if (bp !== null) preview({ kind: 'share', bp });
-  }
-  function closePlan(): void {
-    plan = null;
-    refocus(planFrom, BACK);
-  }
-  async function sendPlan(p: BulkPlan): Promise<void> {
-    // (a row changed since the preview, by another device: planned again over it and shown again, never written over it)
-    if (stalePlan(p, store.current)) {
-      const ids = new Set(p.batch.ops.map((op) => String(op.after.id)));
-      plan = planBulk(entries.filter((e) => ids.has(e.id)), entries, p.change, Date.now(), idFor('bulk'));
-      return say('Changed elsewhere, so the preview was updated');
-    }
-    plan = null;
-    await send(p.batch);
-    selected = new Set();
-  }
-
-  // ---- 履歴, the dialogs ----
+  // ---- the History drawer (a row's, a cost's, the config's) ----
   let drawer = $state<HistoryTarget | null>(null);
   let drawerFrom: HTMLElement | null = null;
-  /** The 履歴 drawer opened on `t`, the focus on its ✕. */
-  function openDrawer(t: HistoryTarget): void {
+  /** The drawer opened on `target`, the focus on its ✕. */
+  function openDrawer(target: HistoryTarget): void {
     drawerFrom = opener();
-    drawer = t;
+    drawer = target;
     requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-desk-drawer-close]')?.focus());
   }
   function closeDrawer(): void {
     drawer = null;
     refocus(drawerFrom, BACK);
   }
+  // (the drawer opening closes a menu: never one left open under it)
+  $effect(() => {
+    if (drawer) untrack(() => closeMenus());
+  });
   /** 変更履歴's months: this one and the 23 before. */
   const logMonths = $derived(monthsEnding(month, 24).reverse());
-  let adding = $state<'x' | 's' | null>(null);
-  const settle = $derived(balance.debtor ? { payer: balance.debtor, amt: balance.amt } : null);
-  /** The dialog closed: its button has the focus back (the dialog's unmounted, so the browser's own return is lost);
-   *  Settle up disabled by the settlement just saved: Add. */
-  function closeAdding(): void {
-    const was = adding;
-    adding = null;
-    refocus(document.querySelector(was === 's' ? '[data-desk-settle]' : '[data-desk-add]'), '[data-desk-add]');
-  }
-  function saveNew(e: FinEntry): void {
-    void send(opBatch(idFor('add'), e.k === 's' ? 'Settlement' : `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, { ...e, id: newEntryId() }));
-  }
+
+  // ---- the other tabs' writes ----
   /** A recurring cost saved over the one the form opened (`before`); false, nothing sent, when it changed elsewhere
    *  since (a phone's edit read in meanwhile: never written over). */
-  function saveTemplate(t: FinTemplate, before: FinTemplate | null): boolean {
+  function saveTemplate(tpl: FinTemplate, before: FinTemplate | null): boolean {
     const cur = before && store.current('fin_t', before.id);
     if (before && !sameData(cur, before)) {
       say('Changed elsewhere, so it was reloaded');
       return false;
     }
-    void send(opBatch(idFor('tpl'), `Recurring: ${t.desc}`, 'fin_t', cur, t));
+    void send(opBatch(idFor('tpl'), `Recurring: ${tpl.desc}`, 'fin_t', cur, tpl));
     return true;
   }
   /** A due month recorded (its instance id: a phone's tap of the same month is the same entry, `before` as the desk
@@ -264,68 +168,28 @@
     void send(opBatch(idFor('cfg'), label, 'fin_c', store.current('fin_c', 'cfg'), { id: 'cfg', ...ledger.config, ...c }));
   }
 
-  // ---- export ----
-  function download(name: string, blob: Blob): void {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-  const table = () => exportTable(rows, names, bal, store.linked);
-  function exportCsv(): void {
-    download(exportName(filter.from, filter.to, today, 'csv'), new Blob([toCsv(table())], { type: 'text/csv;charset=utf-8' }));
-  }
-  async function exportXlsx(): Promise<void> {
-    const { toXlsx } = await import('./xlsx.ts');
-    download(exportName(filter.from, filter.to, today, 'xlsx'), new Blob([toXlsx(table()) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  }
-  async function copyTsv(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(toTsv(table()));
-      say(`Copied ${rows.length} ${rows.length === 1 ? 'row' : 'rows'} (paste into a spreadsheet)`);
-    } catch {
-      say('Couldn’t copy');
-    }
-  }
-  let exportMenu = $state<HTMLDetailsElement>();
-  let keyMenu = $state<HTMLDetailsElement>();
-  /** The open menu (書き出す, この端末) closed; `focus`: its button focused (Esc). */
-  function closeMenus(focus = false): boolean {
-    const open = [exportMenu, keyMenu].find((m) => m?.open);
-    if (!open) return false;
-    open.removeAttribute('open');
-    if (focus) open.querySelector('summary')?.focus();
-    return true;
-  }
-  // a dialog opening closes them (never a menu left open under it)
-  $effect(() => {
-    if (adding || plan || drawer) untrack(() => closeMenus());
-  });
   /** A press: kept as the opener (WebKit), and outside the open menu it closes it. */
   function outside(ev: PointerEvent): void {
     lastActive = Date.now();
-    pressed = ev.target instanceof Element ? ev.target.closest<HTMLElement>('button, summary, input, select, [tabindex]') : null;
-    if (!(ev.target instanceof Node) || ![exportMenu, keyMenu].some((m) => m?.open && m.contains(ev.target as Node))) closeMenus();
+    press(ev.target);
+    closeMenusOutside(ev.target);
   }
 
   // ---- keys ----
-  let search = $state<HTMLInputElement>();
   function keys(ev: KeyboardEvent): void {
     // (a ticked box isn't typing: ⌘Z and Esc stay the desk's)
     const typing = (ev.target instanceof HTMLInputElement && ev.target.type !== 'checkbox') || ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLSelectElement;
     if (ev.key === 'Escape' && closeMenus(true)) return ev.preventDefault();
     if (document.querySelector('dialog[open]')) return;
-    if (ev.key === '/' && !typing && tab === 'rec') {
+    if (ev.key === '/' && !typing && tab === 'entries') {
       ev.preventDefault();
-      search?.focus();
-      search?.select();
+      entriesTab?.focusSearch();
     } else if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) {
       ev.preventDefault();
       void undo();
     } else if (ev.key === 'Escape' && !typing) {
       if (drawer) closeDrawer();
-      else if (selected.size) selected = new Set();
+      else entriesTab?.clearSelection();
     }
   }
 
@@ -365,10 +229,9 @@
   }
   function forget(): void {
     if (!confirm('This removes the Money key and saved data from this computer. To use it again you’ll need a pairing code. The island in this browser stays signed in.')) return;
-    keyMenu?.removeAttribute('open');
+    closeMenus();
     void store.forget();
   }
-  const filtered = $derived(!sameData(filter, NO_FILTER));
 </script>
 
 <svelte:window onkeydown={keys} onkeydowncapture={captureKeys} onpointerdown={outside} />
@@ -404,66 +267,8 @@
     <header class="top" data-desk-top>
       <h1>Money</h1>
       <p class="balance" aria-live="polite" title="Balance" data-desk-balance={balance.net}>{balanceLine(balance.net, names)}</p>
-      {#if tab === 'rec'}
-      <div class="tools" data-desk-tools>
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" class="icon" onclick={() => void undo()} disabled={!store.undoStack.length} aria-label="Undo" title="Undo (⌘Z)" data-desk-undo><Icon name="undo" size={14} stroke={2} /></button>
-        <button type="button" class="primary" onclick={() => (adding = 'x')} data-desk-add><Icon name="plus" size={14} stroke={2.4} />Add expense</button>
-        <button type="button" onclick={() => (adding = 's')} disabled={!settle} data-desk-settle>Settle up</button>
-        <details class="menu" bind:this={exportMenu}>
-          <summary data-desk-export><Icon name="download" size={14} stroke={2} />Export</summary>
-          <div class="pop" role="menu">
-            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), exportCsv())} data-export="csv">CSV ({rows.length} {rows.length === 1 ? 'row' : 'rows'})</button>
-            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void exportXlsx())} data-export="xlsx">Excel (.xlsx)</button>
-            <button type="button" role="menuitem" onclick={() => (exportMenu?.removeAttribute('open'), void copyTsv())} data-export="tsv">Copy for a spreadsheet</button>
-          </div>
-        </details>
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" aria-pressed={editMode} onclick={() => (toggleEdit(), refocus(document.querySelector(CURSOR), BACK))} title="{editMode ? 'Back to view only' : 'Allow changes in the grid'} (⌘E)" data-desk-editmode>
-          <Icon name="edit" size={14} stroke={2} />{editMode ? 'Done editing' : 'Edit'}</button>
-        {#if hint}<span class="locked" role="status" data-desk-locked>View only — press Edit to make changes</span>{/if}
-        {#if editMode && selected.size}
-          {@const catC = () => (bulkCat ? { kind: 'cat' as const, cat: bulkCat } : null)}
-          {@const payerC = () => (bulkPayer ? { kind: 'payer' as const, payer: bulkPayer } : null)}
-          <div class="bulk" data-desk-bulk={selected.size}>
-            <strong>{selected.size} selected</strong>
-            <select bind:value={bulkCat} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, catC())} onchange={(e) => pick(e, catC())} aria-label="Change category" data-bulk-cat>
-              <option value="">Category…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
-            </select>
-            <select bind:value={bulkPayer} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, payerC())} onchange={(e) => pick(e, payerC())} aria-label="Change who paid" data-bulk-payer>
-              <option value="">Paid by…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
-            </select>
-            <input class="pct" inputmode="decimal" bind:value={bulkShare} onkeydown={bulkSplit} oninput={() => (shareError = null)} placeholder="Split %" title="The payer’s share (Enter to preview)"
-              aria-label="Split, the payer’s % (Enter to preview)" aria-invalid={shareError ? 'true' : undefined} aria-describedby={shareError ? 'desk-bulk-share-e' : undefined} data-bulk-share />
-            {#if shareError}<span class="err small" id="desk-bulk-share-e" role="alert" data-bulk-share-error>{shareError}</span>{/if}
-            <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>Delete</button>
-            {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>Restore</button>{/if}
-            <button type="button" onclick={() => (selected = new Set())} data-bulk-clear>Clear selection</button>
-          </div>
-        {:else}
-          <div class="filters" role="search" data-desk-filters>
-            <label>From
-              <select bind:value={filter.from} data-f="from"><option value={null}>The start</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
-            </label>
-            <label>to
-              <select bind:value={filter.to} data-f="to"><option value={null}>Now</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>
-            </label>
-            <select bind:value={filter.payer} aria-label="Paid by" data-f="payer"><option value={null}>Anyone paid</option><option value="A">Paid by {names.A}</option><option value="B">Paid by {names.B}</option></select>
-            <select bind:value={filter.cat} aria-label="Category" data-f="cat"><option value={null}>All categories</option><option value="">Uncategorized</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}</select>
-            <select bind:value={filter.kind} aria-label="Type" data-f="kind"><option value={null}>All types</option><option value="x">Expenses</option><option value="s">Settlements</option></select>
-            <label class="q"><span class="vh">Search</span>
-              <input type="search" bind:this={search} bind:value={filter.q} placeholder="Search (/)" data-f="q"
-                onkeydown={(e) => e.key === 'Escape' && (filter.q ? (filter.q = '') : search?.blur())} />
-            </label>
-            <label class="row"><input type="checkbox" bind:checked={filter.bank} data-f="bank" /> Linked to bank</label>
-            <label class="row"><input type="checkbox" bind:checked={showIds} data-f="ids" /> Show IDs</label>
-            <label class="row"><input type="checkbox" bind:checked={filter.del} data-f="del" /> Show deleted</label>
-            {#if filtered}<button type="button" class="link" onclick={() => (filter = { ...NO_FILTER })} data-f-clear>Clear filters</button>{/if}
-          </div>
-        {/if}
-      </div>
-      {/if}
-      <details class="menu key" bind:this={keyMenu}>
+      {#if tab === 'entries' && tools}{@render tools()}{/if}
+      <details class="menu key" data-desk-menu>
         <summary data-desk-key>This computer</summary>
         <div class="pop right">
           <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
@@ -478,34 +283,25 @@
     </header>
 
     <div class="body">
-      {#if tab === 'rec'}
-        <main class="main">
-          {#if store.status === 'loading'}
-            <p class="soft loading">…</p>
-          {:else}
-            <EntryTable {rows} all={entries} {bal} {totals} {names} {cats} config={ledger.config} {me} {today} {sort} {selected} {pending} showDel={filter.del} showId={showIds} linked={store.linked} onsend={send} current={store.current}
-              pressed={() => pressed}
-              onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
-              editable={editMode} onlocked={locked} onselect={(s) => (selected = s)} onhistory={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
-          {/if}
-        </main>
-      {:else if tab === 'recur'}
+      <EntriesTab bind:this={entriesTab} bind:query {store} {names} {me} {today} {balance} active={tab === 'entries'} {editMode} {hint} ontoggleEdit={toggleEdit} onlocked={locked}
+        {send} onundo={() => void undo()} {say} onhistory={openDrawer} ontools={(s) => (tools = s)} />
+      {#if tab === 'recurring'}
         <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} {me} onsave={saveTemplate} onrecord={recordInstance}
           onhistory={(t) => openDrawer({ type: 'fin_t', id: t.id, title: t.desc })} />
-      {:else if tab === 'mine'}
+      {:else if tab === 'personal'}
         <Lazy load={() => import('./PersonalPanel.svelte')}>{#snippet children(PersonalPanel)}
           <PersonalPanel bank={store.bank} {ledger} {me} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
         {/snippet}</Lazy>
-      {:else if tab === 'cfg'}
+      {:else if tab === 'settings'}
         <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} />
-      {:else if tab === 'log'}
+      {:else if tab === 'history'}
         <Lazy load={() => import('./HistoryPanel.svelte')}>{#snippet children(HistoryPanel)}
           <HistoryPanel {names} months={logMonths} {today} read={(f, after) => store.feed(f, after)} save={download} />
         {/snippet}</Lazy>
       {/if}
-      <!-- (取り込み stays mounted once opened: a staged file survives a look at 記録 or 変更履歴) -->
+      <!-- (Import stays mounted once opened: a staged file survives a look at Entries or History) -->
       {#if importSeen}
-        <div class="pane" style:display={tab === 'imp' ? null : 'none'}>
+        <div class="pane" style:display={tab === 'import' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
             <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} bank={store.bank} readRun={(run) => store.runRows(run)} current={store.current}
               onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
@@ -518,7 +314,7 @@
     <!-- the bottom bar: the views as sheet tabs; the status at the right -->
     <footer class="status">
       <nav class="tabs" aria-label="Views">
-        {#each TABS as [k, label] (k)}<button type="button" class="tab" aria-pressed={tab === k} onclick={() => show(k)} data-tab={k}>{label}</button>{/each}
+        {#each TABS as label (label)}{@const k = keyOf(label)}<button type="button" class="tab" aria-pressed={tab === k} onclick={() => show(k)} data-tab={k}>{label}</button>{/each}
       </nav>
       <span class="state">
         {#if toast}<span class="toast" role="status" data-desk-toast>{toast}</span>{/if}
@@ -528,8 +324,6 @@
       </span>
     </footer>
 
-    <BulkPreview {plan} {names} onsend={(p) => void sendPlan(p)} onclose={closePlan} />
-    <EntryDialog kind={adding} {settle} config={ledger.config} {names} {me} {today} onsave={saveNew} onclose={closeAdding} />
   {/if}
 </div>
 
@@ -637,24 +431,8 @@
   .pop small { grid-column: 2; color: var(--ink-3); font-size: 13px; }
   .pop .danger { border-color: var(--danger); justify-content: center; margin-top: 4px; }
 
-  /* the toolbar (the filters', or the selection's in their place), its fields 13px */
-  .tools { display: contents; }
-  .tools :is(select, input[type='search'], input.pct) { font-size: 13px; }
-  .tools .icon { width: 28px; padding: 0; justify-content: center; }
-  .sep { width: 1px; height: 20px; background: var(--line); }
-  .filters, .bulk { order: 1; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 30px; }
-  .filters label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
-  .filters .q input { width: 150px; }
-  .bulk strong { font-weight: 600; }
-  .pct { width: 80px; }
-  .pct[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
-  .err.small { font-size: 13px; }
-  .locked { color: var(--ink-2); white-space: nowrap; }
-
   .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--f-surface); }
   .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .loading { margin: 40px auto; }
 
   /* the bottom bar: the views as sheet tabs at the left (the shown one white, its words and a 3px underline the accent);
      the status at the right */

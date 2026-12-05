@@ -12,8 +12,8 @@ test.use(DESK);
 
 test('定期: the month grid shows what is recorded, a click records a due month; the editor: every field, then 停止', async ({ page, context }) => {
   const rec = await openDesk(page, context);
-  await page.locator('[data-tab="recur"]').click();
-  await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('recur');
+  await page.locator('[data-tab="recurring"]').click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('recurring');
   const rent = page.locator('[data-grid-row="rent"]');
   await expect(rent.locator('[data-cell="2026-08"]')).toHaveAttribute('data-state', 'off');
   await expect(rent.locator('[data-cell="2026-11"]')).toHaveAttribute('data-state', 'due');
@@ -22,6 +22,10 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await expect.poll(() => rec.sent.filter((s) => s.data.id === 'rent#2026-11').map((s) => [s.data.amt, s.data.ps, s.ok])).toEqual([[90000, 5000, true]]);
   await expect(rent.locator('[data-cell="2026-11"] button')).toHaveCount(0);
   await shot(page, 'desk-recur');
+  // (a link with an older tab key opens the same tab)
+  await page.goto('money/?tab=recur');
+  await expect(page.locator('[data-tab="recurring"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rent.locator('[data-cell="2026-11"]')).toHaveAttribute('data-state', 'rec');
 
   // a new one (the phone's defaults: the one at the desk pays, the first category): うめ pays, the amount varies,
   // うめ's part 70 % (the payer's, as the phone's form and 追加), April and October, the 31st, from April
@@ -75,7 +79,7 @@ test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 
       r.event('A', 'fin_t', { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 90000, ps: 3333, months: [], day: 27, from: '2026-09', to: null });
     }
   });
-  await page.locator('[data-tab="recur"]').click();
+  await page.locator('[data-tab="recurring"]').click();
   await expect(page.locator('[data-desk-recur] h2 small')).toHaveText('✓ recorded · • not recorded (click to record)');
   // (the 12 months to 2026-11: January carries its year)
   await expect(page.locator('.gh [role="columnheader"]').nth(2)).toHaveText('Jan 2026');
@@ -89,7 +93,7 @@ test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 
   await page.locator('[data-r-save]').click();
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t').map((s) => [s.data.day, s.data.ps, s.ok])).toEqual([[25, 3333, true]]);
 
-  await page.locator('[data-tab="cfg"]').click();
+  await page.locator('[data-tab="settings"]').click();
   await expect(page.locator('[data-cfg-a]')).toHaveValue('33.33');
   await expect(page.locator('[data-desk-config]')).toContainText('ウェイ pays');
   await page.locator('[data-cfg-cat]').fill('ペット');
@@ -104,7 +108,7 @@ test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 
 
 test('定期: a cost changed on a phone since the form opened is never written over: the save refused, the form shows it as it is now', async ({ page, context }) => {
   const rec = await openDesk(page, context);
-  await page.locator('[data-tab="recur"]').click();
+  await page.locator('[data-tab="recurring"]').click();
   await page.locator('[data-recur-item="rent"]').click();
   await expect(page.locator('[data-r-amt]')).toHaveValue('90000');
   rec.event('B', 'fin_t', { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 95000, ps: null, months: [], day: 27, from: '2026-09', to: null });
@@ -124,7 +128,7 @@ test('定期: a cost changed on a phone since the form opened is never written o
 
 test('設定: unsaved edits survive a read of the record (the window back, another device\'s change read in)', async ({ page, context }) => {
   const rec = await openDesk(page, context);
-  await page.locator('[data-tab="cfg"]').click();
+  await page.locator('[data-tab="settings"]').click();
   await page.locator('[data-cfg-cat]').fill('ペット');
   await page.locator('[data-cfg-cat]').press('Enter');
   await page.locator('[data-cfg-a]').fill('70');
@@ -140,7 +144,7 @@ test('設定: unsaved edits survive a read of the record (the window back, anoth
 
 test('設定: categories, default shares and note presets saved as one; forward only: past rows kept, a new entry takes the new default', async ({ page, context }) => {
   const rec = await openDesk(page, context);
-  await page.locator('[data-tab="cfg"]').click();
+  await page.locator('[data-tab="settings"]').click();
   const cfg = page.locator('[data-desk-config]');
   await expect(cfg.locator('.cats li')).toHaveCount(6);
   await shot(page, 'desk-settings');
@@ -171,7 +175,7 @@ test('設定: categories, default shares and note presets saved as one; forward 
   await expect(save).toBeDisabled();
 
   // no past row rewritten: a Travel entry keeps its category; Travel still a filter (an entry has it)
-  await page.locator('[data-tab="rec"]').click();
+  await page.locator('[data-tab="entries"]').click();
   await expect(cell(page, 'e2e-33', 'cat')).toHaveText(seeded(33).cat);
   await expect(page.locator('[data-f="cat"] option[value="Travel"]')).toHaveCount(1);
   // a new expense: ウェイ's new default share; a full-width amount (a Japanese keyboard's) read as its digits

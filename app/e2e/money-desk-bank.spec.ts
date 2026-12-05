@@ -40,7 +40,7 @@ test.describe('the desk: a bank statement', () => {
 
   test('first drop: suggestions, a click and a key include, one run; the same statement again sends nothing and shows 0 to review', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await paste(page, STATEMENT);
     await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 6');
     await expect(page.locator('[data-imp-chain]')).toHaveAttribute('data-imp-chain', 'ok');
@@ -64,11 +64,11 @@ test.describe('the desk: a bank statement', () => {
     await expect.poll(() => rec.sent.filter((s) => s.ok).length).toBe(8);
     expect(sentOf(rec, 'fin_e').map((s) => [s.data.id === 'rent#2026-10' ? 'rent' : 'new', s.data.amt, s.data.ps])).toEqual([['new', 1200, 5000], ['rent', 90_000, 5000]]);
     expect(sentOf(rec, 'fin_b').map((s) => s.data.x ?? s.data.v)).toEqual(['e2e-01', 'p', expect.any(String), 'rent#2026-10', 'e2e-settle', 'n']);
-    await page.locator('[data-tab="rec"]').click();
+    await page.locator('[data-tab="entries"]').click();
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 2));
     await expect(row(page, 'e2e-01').locator('[data-desk-bank-tag]')).toBeVisible();
     // the same statement again: every line decided, nothing to send
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     const before = rec.sent.length;
     await paste(page, STATEMENT);
     await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 0');
@@ -85,7 +85,7 @@ test.describe('the desk: a bank statement', () => {
 
   test('an overlapping export: its old lines decided, its new ones to review (a past decision suggested); a correction mid-file: the line gone, balances moved', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await paste(page, STATEMENT);
     await commit(page);
     await expect.poll(() => rec.sent.filter((s) => s.ok).length).toBe(7);
@@ -109,7 +109,7 @@ test.describe('the desk: a bank statement', () => {
 
   test('Undo import puts the whole run back: its entries deleted, its lines pending (to review again)', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await paste(page, STATEMENT);
     await at(page, 2).locator('[data-col="d"]').click();
     await commit(page);
@@ -122,17 +122,17 @@ test.describe('the desk: a bank statement', () => {
     expect(rec.sent.slice(8).filter((s) => s.type === 'fin_b').every((s) => s.data.x === undefined && s.data.v === undefined)).toBe(true);
     await paste(page, STATEMENT);
     await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 6');
-    await page.locator('[data-tab="rec"]').click();
+    await page.locator('[data-tab="entries"]').click();
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   });
 
   test('the Personal tab: the month\'s personal by category beside my share of shared; a category in Edit; Make shared; All lines', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await paste(page, STATEMENT);
     await commit(page);
     await expect.poll(() => rec.sent.filter((s) => s.ok).length).toBe(7);
-    await page.locator('[data-tab="mine"]').click();
+    await page.locator('[data-tab="personal"]').click();
     await expect(page.locator('[data-personal-line]')).toHaveCount(2);
     await page.locator('[data-personal-month]').selectOption('2026-10');
     await expect(page.locator('[data-personal-total]')).toHaveAttribute('data-personal-total', '11200');
@@ -156,7 +156,7 @@ test.describe('the desk: a bank statement', () => {
     await expect(page.locator('[data-personal-line][data-what="shared"]')).toHaveCount(3);
     await expect(page.locator('[data-personal-line][data-what="personal"] [data-personal-what]')).toHaveText('Personal');
     // its History: the entry's id and the line's key
-    await page.locator('[data-tab="rec"]').click();
+    await page.locator('[data-tab="entries"]').click();
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 2));
   });
 
@@ -165,7 +165,7 @@ test.describe('the desk: a bank statement', () => {
       who: 'B',
       more: (r) => void r.events('A', [{ type: 'fin_b', data: { id: 'A:sony:2026-10-02:-10000:0', acct: 'sony', d: '2026-10-02', yen: -10_000, bal: 1000, memo: 'ATM', v: 'p' } }])
     });
-    await page.locator('[data-tab="mine"]').click();
+    await page.locator('[data-tab="personal"]').click();
     await expect(page.locator('[data-desk-personal]')).toContainText('No personal lines');
     await page.locator('[data-personal-all]').check();
     await expect(page.locator('[data-personal-line]')).toHaveCount(0);
@@ -176,11 +176,11 @@ test.describe('the desk: a bank statement', () => {
 
   test('IDs: the History drawer shows an entry\'s id and its bank line; Show IDs adds the column; the export carries the bank key', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await paste(page, STATEMENT);
     await commit(page);
     await expect.poll(() => rec.sent.filter((s) => s.ok).length).toBe(7);
-    await page.locator('[data-tab="rec"]').click();
+    await page.locator('[data-tab="entries"]').click();
     const key = String(sentOf(rec, 'fin_b')[0].data.id);
     await row(page, 'e2e-01').locator('[data-col="desc"]').click();
     await page.keyboard.press('Alt+Enter');

@@ -31,7 +31,7 @@ test.describe('the desk: 取り込み', () => {
 
   test('an お金 export\'s CSV dropped: its payers and shares, the file\'s ids (one already in the record), a deleted row excluded', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     const csv = '\ufeff日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID\r\n2026-10-10,パン,Groceries,B,20,80,"1,200",支出,,0,ex-1\r\n'
       + '2026-10-11,米,Groceries,A,50,50,2000,支出,,0,ex-2\r\n2026-10-12,x,Other,A,100,0,10,支出,削除,0,ex-3\r\n2026-09-01,スーパー,Groceries,A,50,50,300,支出,,0,e2e-00\r\n';
     await page.locator('[data-imp-drop]').evaluate((el, text) => {
@@ -48,13 +48,13 @@ test.describe('the desk: 取り込み', () => {
     await expect(page.locator('[data-imp-commit]')).toHaveText('Import 2');
     await commit(page);
     await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.payer, s.data.ps, s.data.amt])).toEqual([['ex-1', 'B', 8000, 1200], ['ex-2', 'A', 5000, 2000]]);
-    await page.locator('[data-tab="rec"]').click();
+    await page.locator('[data-tab="entries"]').click();
     await expect(row(page, 'ex-1')).toBeVisible();
   });
 
   test('a Shift_JIS bank CSV chosen: converted, its columns mapped, money in never includable', async ({ page, context }) => {
     await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await page.locator('[data-imp-file]').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: Buffer.from(SJIS_CSV, 'base64') });
     await expect(page.locator('[data-imp-enc]')).toHaveAttribute('data-imp-enc', 'converted from Shift_JIS');
     await expect(page.locator('[data-imp-format]')).toHaveValue('generic');
@@ -77,7 +77,7 @@ test.describe('the desk: 取り込み at 1024', () => {
 
   test('a bank statement at 1024: a look-alike of a phone\'s entry linked, Show in view; no sideways scroll; the other\'s yen whole', async ({ page, context }) => {
     await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     // (the seed's e2e-20: ¥700 on 2026-10-01)
     expect([seeded(20).d, seeded(20).amt]).toEqual(['2026-10-01', 700]);
     await pasteIn(page, ['入出金明細', ...LINES.slice(0, 2), bank('2026年10月3日', 'コンビニ カエデ', 700, 87800), bank('2026年10月4日', 'サクラ食堂', 1200, 86600)].join('\n'));
@@ -105,7 +105,7 @@ test.describe('the desk: 取り込み, the mapping kept', () => {
     await openDesk(page, context);
     // (an older copy's mapping kept under a row of money: dropped as the kept ones are read)
     await page.evaluate(() => localStorage.setItem('island.money.importMaps', JSON.stringify({ '2026-10-01\u001fパン\u001f300': { map: { d: 0, amt: 2, credit: -1, desc: 1, cat: -1, payer: -1, ps: -1, id: -1, bal: -1 }, header: false } })));
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await page.locator('[data-imp-paste]').fill('2026-11-01,スーパー,3200,メモ\n2026-11-02,カフェ,800,');
     await page.locator('[data-imp-load]').click();
     await page.locator('[data-map="cat"]').selectOption('3');
@@ -120,14 +120,14 @@ test.describe('the desk: 取り込み, the mapping kept', () => {
 
   test('the import\'s default split kept on this computer (50 : 50 for the next file); the config\'s default share untouched', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await pasteIn(page, STATEMENT);
     await page.locator('[data-imp-split="5000"]').click();
     const first = () => page.locator('[data-imp-line]').first();
     await first().locator('[data-col="d"]').click();
     await expect(first().locator('[data-imp-preset="5000"]')).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     await pasteIn(page, STATEMENT);
     await expect(page.locator('[data-imp-split="5000"]')).toHaveAttribute('aria-pressed', 'true');
     await first().locator('[data-col="d"]').click();
@@ -143,7 +143,7 @@ test.describe('the desk: 取り込み, a big file', () => {
   // toggling rows and switching the filter stay quick; the last row reached by the keyboard, edited in place.
   test('1,000 lines pasted: a window of lines drawn, every line reachable, a memo edited at the end', async ({ page, context }) => {
     await openDesk(page, context);
-    await page.locator('[data-tab="imp"]').click();
+    await page.locator('[data-tab="import"]').click();
     const N = 1000;
     let bal = 9_000_000;
     const lines = ['入出金明細', ...Array.from({ length: N }, (_, i) => bank(`2026年${1 + (i % 12)}月${1 + (i % 28)}日`, `ミセ${i}`, 100 + (i % 900), (bal -= 100 + (i % 900))))];
