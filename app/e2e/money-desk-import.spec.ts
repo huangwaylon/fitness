@@ -37,8 +37,9 @@ test.describe('the desk: 取り込み', () => {
     await expect(page.locator('[data-imp-source]')).toHaveAttribute('data-imp-fmt', 'sony-futsu');
     await expect(page.locator('[data-imp-acct]')).toHaveValue('sony');
     await expect(page.locator('[data-imp-line]')).toHaveCount(2);
-    // the memo as printed (NFKC: the half-width kana full), the shop for the entry
-    await expect(page.locator('[data-imp-line]').nth(0).locator('[data-col="desc"]')).toHaveText('Visaデビット 12 345678 ミドリ商店');
+    // the memo shown clean (the shop; NFKC: the half-width kana full), as printed in its title
+    await expect(page.locator('[data-imp-line]').nth(0).locator('[data-col="desc"]')).toHaveText('ミドリ商店');
+    await expect(page.locator('[data-imp-line]').nth(0).locator('[data-col="desc"]')).toHaveAttribute('title', 'Visaデビット 12 345678 ミドリ商店');
     await expect(page.locator('[data-imp-line]').nth(1).locator('[data-col="desc"]')).toHaveText('振込 ヘンキン');
     await expect(page.locator('[data-imp-line]').nth(0).locator('[data-col="amt"]')).toHaveText('-¥1,500');
     await expect(page.locator('[data-imp-line]').nth(1).locator('[data-col="amt"]')).toHaveText('+¥500');
@@ -48,15 +49,17 @@ test.describe('the desk: 取り込み', () => {
 test.describe('the desk: 取り込み at 1024', () => {
   test.use({ ...DESK, viewport: { width: 1024, height: 768 } });
 
-  test('a bank statement at 1024: a look-alike of a phone\'s entry linked, Show in view; no sideways scroll; the other\'s yen whole', async ({ page, context }) => {
+  test('a bank statement at 1024: a look-alike of a phone\'s entry offered (unticked), Show and Accept in view; no sideways scroll; the other\'s yen whole', async ({ page, context }) => {
     await openDesk(page, context);
     await page.locator('[data-tab="import"]').click();
     // (the seed's e2e-20: ¥700 on 2026-10-01)
     expect([seeded(20).d, seeded(20).amt]).toEqual(['2026-10-01', 700]);
     await pasteIn(page, ['入出金明細', ...LINES.slice(0, 2), bank('2026年10月3日', 'コンビニ カエデ', 700, 87800), bank('2026年10月4日', 'サクラ食堂', 1200, 86600)].join('\n'));
     const like = page.locator('[data-imp-line]').nth(2);
-    await expect(like).toHaveAttribute('data-inc', 'true');
+    await expect(like).toHaveAttribute('data-inc', 'false');
+    await expect(like).toHaveAttribute('data-offer', 'link');
     await expect(like.locator('[data-imp-why]')).toContainText('Looks like 2026-10-01');
+    await expect(like.locator('[data-imp-accept]')).toBeInViewport();
     await expect(like.locator('[data-imp-own="e2e-20"]')).toBeInViewport();
     for (const i of [0, 1, 3]) await page.locator('[data-imp-line]').nth(i).locator('[data-col="d"]').click();
     const grid = page.locator('[data-imp-grid]');

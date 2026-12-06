@@ -16,13 +16,13 @@ const CSV = [
 const bank = (d: string, shop: string, out: string | number, bal: string | number, note = '', inn: string | number = '') => [d, shop, 'JPY', String(inn), String(out), String(bal), note].join('\t');
 
 describe('a Sony statement', () => {
-  it('signed yen (out < 0), the balance after, the memo as printed (Visa prefix and all); the header counted as other', () => {
+  it('signed yen (out < 0), the balance after, the memo as printed (Visa prefix and all; the 参考情報 after a middle dot); the header counted as other', () => {
     const { lines, other } = sonyFutsu.read(parseTable(CSV));
     expect(other).toBe(1);
     expect(lines.slice(0, 3).map((l) => [l.row, l.d, l.yen, l.bal, l.memo, l.bad])).toEqual([
       [2, '2026-09-01', 100_000, 100_000, '給与 カブシキガイシャレイ', []],
       [3, '2026-09-02', -1000, 99_000, 'Visaデビット 12 345678 OK STORE', []],
-      [4, '2026-09-03', 5000, 104_000, '振込 ヤマダ メモ', []]
+      [4, '2026-09-03', 5000, 104_000, '振込 ヤマダ · メモ', []]
     ]);
     // (another currency, a fraction of a yen: said, never read as yen)
     expect(lines[3].bad.length).toBeGreaterThan(0);
@@ -46,7 +46,7 @@ describe('a Sony statement', () => {
   it('the same rows pasted from a sheet with notes and a balance after: the same lines, never a note or a sheet\'s balance in them', () => {
     const csv = [HEAD, '"2026年9月1日","Visa デビット 1234 ミドリ商店","ﾐﾄﾞﾘ","JPY","","1,500","98,500"', '"2026年9月2日","利息","","JPY","12","","98,512"'].join('\r\n');
     const a = sonyFutsu.read(parseTable(csv));
-    expect(a.lines.map((r) => [r.d, r.memo, r.yen, r.bal, r.bad.length])).toEqual([['2026-09-01', 'Visa デビット 1234 ミドリ商店 ミドリ', -1500, 98500, 0], ['2026-09-02', '利息', 12, 98512, 0]]);
+    expect(a.lines.map((r) => [r.d, r.memo, r.yen, r.bal, r.bad.length])).toEqual([['2026-09-01', 'Visa デビット 1234 ミドリ商店 · ミドリ', -1500, 98500, 0], ['2026-09-02', '利息', 12, 98512, 0]]);
     const sheet = [`${HEAD},"Notes","Balance"`, '"2026年9月1日","Visa デビット 1234 ミドリ商店","ﾐﾄﾞﾘ","JPY","","1,500","98,500","groceries","-300"', '"2026年9月2日","利息","","JPY","12","","98,512","","-300"'].join('\n');
     expect(sonyFutsu.read(parseTable(sheet)).lines).toEqual(a.lines);
   });

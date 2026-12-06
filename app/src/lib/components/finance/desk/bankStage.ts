@@ -2,10 +2,13 @@
 // `prepare` (once per file and record read: each line keyed (contract/bankKey.ts), chained, put in a state against
 // the member's stored lines, its suggestions' candidates found) and `apply` (each edit: the suggestions taken in the
 // file's order, a person's edits over them, the sums). Include on: shared or linked; off: personal (not spending for
-// money in). `importRun` turns the staging into the commit's groups: per line its fin_b (and the entries it writes),
+// money in). Nothing is included unless a person includes it: a suggestion (a settlement, a recurring month, a
+// look-alike, a refund, a past decision) only readies the line's act, one click or key away. A decided line whose
+// entry still bears the bank's old wording of its shop (romanized, then rewritten) offers the new (`rename`).
+// `importRun` turns the staging into the commit's groups: per line its fin_b (and the entries it writes),
 // never split, at most BATCH_MAX ops a group, ids `<run>-<i>`. A line decided and unchanged sends nothing. Pure.
 import { keyLines, parseBankKey, type Account, type AcctId } from '#lib/contract/bankKey.ts';
-import { memoParts } from '#lib/contract/bankMemo.ts';
+import { memoDesc, memoParts } from '#lib/contract/bankMemo.ts';
 import { fold } from '#lib/contract/fold.ts';
 import type { Source, SourceLine } from '#lib/contract/sources/source.ts';
 import { linkAgrees, type FinBank } from '#lib/contract/finBank.ts';
@@ -19,12 +22,12 @@ import { sameData } from '#lib/finance/sameData.ts';
 import { defaultSplitFor, otherOf } from '#lib/finance/split.ts';
 import type { PersonId } from '#lib/types.ts';
 import { BATCH_MAX, type Batch, type Op } from './batches.ts';
+import { splitText } from './labels.ts';
 
 type Data = Record<string, unknown>;
 
-/** The import's default split (the payer's share) and the presets (keys 1-3). */
+/** The import's default split (the payer's share; the presets labels.ts SPLIT_PRESETS, keys 1-3). */
 export const IMPORT_SPLIT = 8000;
-export const SPLIT_PRESETS = [8000, 10000, 5000] as const;
 /** The accounts' and formats' names (the desk's words). */
 export const ACCT_NAME: Readonly<Record<AcctId, string>> = { sony: 'Sony Bank' };
 export const FORMAT_NAME: Readonly<Record<Account['fmt'], string>> = { 'sony-futsu': 'Sony Bank 普通預金 (FutsuRireki.csv)' };
@@ -38,7 +41,7 @@ type LineState = 'decided' | 'new' | 'pending' | 'differs' | 'missing' | 'bad';
  *  the other member for money in, to them for money out), a recurring cost's month recorded (each with the link). */
 type Act = { k: 'new' } | { k: 'link'; id: string } | { k: 'settle' } | { k: 'recur'; tpl: string; month: string };
 /** A person's changes to a line (`old: 'del'`: a differs line's old entry deleted, its new act writing another). */
-export interface LineEdit { inc?: boolean; act?: Act; ps?: number; cat?: string; desc?: string; old?: 'del' }
+export interface LineEdit { inc?: boolean; act?: Act; ps?: number; cat?: string; desc?: string; old?: 'del'; rename?: boolean }
 
 export interface StagedLine {
   /** Its key (the record's id): edits are kept under it. */
@@ -48,8 +51,9 @@ export interface StagedLine {
   d: string;
   yen: number;
   bal: number | null;
-  /** As stored (contract/bankMemo.ts bankMemo). */
+  /** As stored (contract/bankMemo.ts bankMemo), and as shown (memoDesc: the shop, its 参考情報). */
   memo: string;
+  label: string;
   /** The Visa approval number (memoParts; never stored). */
   apv: string | null;
   held: FinBank | null;
@@ -63,8 +67,14 @@ export interface StagedLine {
   off: 'p' | 'n';
   /** What to say: the state's or the suggestion's words. */
   why: string;
-  /** Whether a suggestion set this line's defaults. */
+  /** Whether a suggestion set this line's defaults; `offer` whether it readies an include (a link, a settlement, a
+   *  recurring month, a new entry like a past one): the line stays off till a person includes it. */
   suggested: boolean;
+  offer: boolean;
+  /** A decided line's entry still named by the bank's old wording (its desc the shop of the memo stored): the new
+   *  wording, and whether it's taken (on unless a person keeps the old). */
+  rename: { e: FinEntry; desc: string } | null;
+  renameOn: boolean;
   /** A differs line's entry, still live: an act writing another has it relinked or deleted (never both counted). */
   old: FinEntry | null;
   /** Its old entry deleted on commit. */
@@ -225,7 +235,7 @@ export function prepare(lines: readonly SourceLine[], ctx: StageCtx): Prep {
   const out: PLine[] = [];
   for (const l of file) {
     const parts = memoParts(l.memo), memo = clean(l.memo, FIN_DESC);
-    const base = { n: l.row, memo, apv: parts.ref, suggested: false, inc: false, act: { k: 'new' } as Act, old: null, delOld: false, unresolved: false };
+    const base = { n: l.row, memo, label: memoDesc(memo), apv: parts.ref, suggested: false, offer: false, rename: null, renameOn: false, inc: false, act: { k: 'new' } as Act, old: null, delOld: false, unresolved: false };
     if (!good.has(l)) {
       out.push({ base: { ...base, key: `bad-${l.row}`, d: l.d ?? '', yen: l.yen ?? 0, bal: l.bal, held: null, state: 'bad', e: { desc: '', cat: '', ps: ctx.share }, off: 'p', why: l.bad.join(' / ') || 'Unreadable' }, settle: [], recE: [], recT: [], look: [], transfer: false, refund: null, past: null, same: false });
       continue;
@@ -239,7 +249,12 @@ export function prepare(lines: readonly SourceLine[], ctx: StageCtx): Prep {
     else if (held && held.bal !== null && l.bal !== null && held.bal !== l.bal && Math.max(groupN.get(`${d}|${yen}`)!, storedN.get(`${d}|${yen}`) ?? 0) > 1)
       (state = 'differs'), (why = 'Another line has the same day and yen, and this one’s balance moved: check which is which'), (old = was ?? null);
     if (brokenAt.has(l)) (state = 'bad'), (why = chainWhy);
-    const line: StagedLine = { ...base, key, d, yen, bal: l.bal, held, state, e: { desc: clean(parts.shop, FIN_DESC), cat: '', ps: ctx.share }, off: yen < 0 ? 'p' : 'n', why, old };
+    const line: StagedLine = { ...base, key, d, yen, bal: l.bal, held, state, e: { desc: base.label, cat: '', ps: ctx.share }, off: yen < 0 ? 'p' : 'n', why, old };
+    // (the bank renamed the shop, and the entry still bears the old name: never a desc a person wrote)
+    if (state === 'decided' && held?.x && was && was.del === undefined && held.memo !== memo) {
+      const from = memoDesc(held.memo);
+      if (from !== base.label && was.desc === from) Object.assign(line, { rename: { e: was, desc: base.label }, renameOn: true, why: `Renamed by the bank: ${from} → ${base.label}` });
+    }
     // (a differs line keeps its decision till a person changes it: its entry relinked, or personal as it was)
     if (state === 'differs' && old) Object.assign(line, { act: { k: 'link', id: old.id }, inc: true });
     else if (state === 'differs' && held?.v) Object.assign(line, { off: held.v, e: { ...line.e, cat: held.cat ?? '' } });
@@ -280,7 +295,7 @@ export function prepare(lines: readonly SourceLine[], ctx: StageCtx): Prep {
   if (ctx.complete && (chain === 'ok' || chain === 'none') && ok.length)
     for (const b of stored) {
       if (!parseBankKey(b.id) || !(ctx.src.wholeDays ? b.d >= lo && b.d <= hi : b.d > lo && b.d < hi)) continue;
-      out.push({ base: { key: b.id, n: null, d: b.d, yen: b.yen, bal: b.bal, memo: b.memo, apv: null, held: b, state: 'missing', inc: false, act: { k: 'new' }, e: { desc: b.memo, cat: '', ps: ctx.share }, off: 'p', why: 'Not in this statement any more: marked gone', suggested: false, old: null, delOld: false, unresolved: false }, settle: [], recE: [], recT: [], look: [], transfer: false, refund: null, past: null, same: false });
+      out.push({ base: { key: b.id, n: null, d: b.d, yen: b.yen, bal: b.bal, memo: b.memo, label: memoDesc(b.memo), apv: null, held: b, state: 'missing', inc: false, act: { k: 'new' }, e: { desc: memoDesc(b.memo), cat: '', ps: ctx.share }, off: 'p', why: 'Not in this statement any more: marked gone', suggested: false, offer: false, rename: null, renameOn: false, old: null, delOld: false, unresolved: false }, settle: [], recE: [], recT: [], look: [], transfer: false, refund: null, past: null, same: false });
     }
   return { ctx, lines: out, chain, chainWhy, count: lines.length, lo, hi, months: monthsOf(ok, mine, keyOf, ctx.bank) };
 }
@@ -331,6 +346,8 @@ export interface LineSums {
    *  lines that can't go in (bad), included lines waiting on their old entry (relink or delete). */
   inc: { n: number; yen: number }; personal: { n: number; yen: number }; notSpend: { n: number; yen: number };
   updated: number; gone: number; bad: number; unresolved: number;
+  /** Decided lines whose entry takes the bank's new name of the shop. */
+  renamed: number;
   /** The lines the commit writes (0: nothing to import). */
   writes: number;
   /** The new entries' split: `me`'s part and the other's. */
@@ -356,12 +373,13 @@ export function apply(prep: Prep, edits: ReadonlyMap<string, LineEdit>, record: 
   else if (e.act?.k === 'recur') taken.add(`${e.act.tpl}#${e.act.month}`);
   const byKey = new Map<string, StagedLine>();
   const t = () => ({ n: 0, yen: 0 });
-  const r = { inc: t(), personal: t(), notSpend: t(), updated: 0, gone: 0, bad: 0, unresolved: 0, writes: 0, mine: 0, theirs: 0 };
+  const r = { inc: t(), personal: t(), notSpend: t(), updated: 0, gone: 0, bad: 0, unresolved: 0, renamed: 0, writes: 0, mine: 0, theirs: 0 };
   const add: FinEntry[] = [], dropped: FinEntry[] = [];
   const lines = prep.lines.map((p) => {
     const l: StagedLine = { ...p.base };
     byKey.set(l.key, l);
     const ed = edits.get(l.key);
+    if (l.rename && ed?.rename !== undefined) l.renameOn = ed.rename;
     if (reviewable(l.state)) {
       if (!ed?.act && !l.old && !(l.state === 'differs' && l.held?.v)) suggest(l, p);
       if (ed) {
@@ -387,6 +405,7 @@ export function apply(prep: Prep, edits: ReadonlyMap<string, LineEdit>, record: 
     if (l.state === 'missing') return void (r.gone++, r.writes++);
     if (l.state === 'decided') {
       if (!p.same) r.updated++, r.writes++;
+      if (l.rename && l.renameOn) r.renamed++;
       return;
     }
     const b = l.inc ? r.inc : l.off === 'p' ? r.personal : r.notSpend;
@@ -408,24 +427,25 @@ export function apply(prep: Prep, edits: ReadonlyMap<string, LineEdit>, record: 
    *  record), a look-alike, a refund of an earlier debit, the merchant's last decision. */
   function suggest(line: StagedLine, p: PLine): void {
     const { yen } = line;
-    const set = (act: Act, inc: boolean, why: string, e?: Partial<StagedLine['e']>) => {
-      Object.assign(line, { act, inc, why: line.why ? `${line.why} · ${why}` : why, suggested: true, e: { ...line.e, ...e } });
+    // (an include readied, never ticked: nothing goes in shared unless a person includes it)
+    const set = (act: Act, why: string, e?: Partial<StagedLine['e']>) => {
+      Object.assign(line, { act, why: line.why ? `${line.why} · ${why}` : why, suggested: true, offer: true, e: { ...line.e, ...e } });
       if (act.k === 'link') taken.add(act.id);
       if (act.k === 'recur') taken.add(`${act.tpl}#${act.month}`);
     };
     const freeOf = (xs: FinEntry[]) => xs.find((e) => !taken.has(e.id));
     const s = freeOf(p.settle);
-    if (s) return set({ k: 'link', id: s.id }, true, `Settlement ${s.d}`);
+    if (s) return set({ k: 'link', id: s.id }, `Settlement ${s.d}`);
     const other = ctx.names[otherOf(me)];
-    if (p.transfer) return set({ k: 'settle' }, true, yen > 0 ? `Record settlement from ${other}` : `Record settlement to ${other}`);
+    if (p.transfer) return set({ k: 'settle' }, yen > 0 ? `Record settlement from ${other}` : `Record settlement to ${other}`);
     if (yen < 0) {
       const re = freeOf(p.recE);
-      if (re) return set({ k: 'link', id: re.id }, true, `Recurring ${instanceOf(re.id)!.month}: ${re.desc}`);
+      if (re) return set({ k: 'link', id: re.id }, `Recurring ${instanceOf(re.id)!.month}: ${re.desc}`);
       const rt = p.recT.find((x) => !taken.has(x.draft.id));
-      if (rt) return set({ k: 'recur', tpl: rt.template.id, month: rt.month }, true, `Record ${rt.template.desc} for ${rt.month}`, { desc: rt.template.desc, cat: rt.template.cat, ps: rt.template.ps ?? defaultSplitFor(ctx.config, me) });
+      if (rt) return set({ k: 'recur', tpl: rt.template.id, month: rt.month }, `Record ${rt.template.desc} for ${rt.month}`, { desc: rt.template.desc, cat: rt.template.cat, ps: rt.template.ps ?? defaultSplitFor(ctx.config, me) });
     }
     const look = freeOf(p.look);
-    if (look) return set({ k: 'link', id: look.id }, true, `Looks like ${look.d} ${look.desc || '(no memo)'}`);
+    if (look) return set({ k: 'link', id: look.id }, `Looks like ${look.d} ${look.desc || '(no memo)'}`);
     if (p.refund) {
       let shared: FinEntry | { desc: string; cat: string; ps: number } | null | undefined, was: string;
       if ('key' in p.refund) {
@@ -436,13 +456,13 @@ export function apply(prep: Prep, edits: ReadonlyMap<string, LineEdit>, record: 
           : deb.held?.x ? ctx.all.get(deb.held.x) : null;
       } else (was = p.refund.held.d), (shared = p.refund.held.x ? ctx.all.get(p.refund.held.x) : null);
       if (shared && 'k' in shared && (shared.k !== 'x' || shared.del !== undefined)) shared = null;
-      if (shared) return set({ k: 'new' }, true, `Refund of ${was}`, { desc: shared.desc, cat: shared.cat, ps: shared.ps });
+      if (shared) return set({ k: 'new' }, `Refund of ${was}`, { desc: shared.desc, cat: shared.cat, ps: shared.ps });
       return void Object.assign(line, { off: 'p', why: `Refund of ${was} (personal)`, suggested: true });
     }
     const pb = p.past;
-    if (pb?.v) return void Object.assign(line, { off: pb.v, why: `Like ${pb.d}`, suggested: true, e: { ...line.e, cat: pb.cat ?? '' } });
+    if (pb?.v) return void Object.assign(line, { off: pb.v, why: `Like ${pb.d} · ${pb.v === 'p' ? 'personal' : 'not spending'}`, suggested: true, e: { ...line.e, cat: pb.cat ?? '' } });
     const pe = pb?.x ? ctx.all.get(pb.x) : undefined;
-    if (pe && pe.k === 'x' && pe.payer === me && pe.del === undefined) set({ k: 'new' }, true, `Like ${pb!.d}`, { desc: pe.desc, cat: pe.cat, ps: pe.ps });
+    if (pe && pe.k === 'x' && pe.payer === me && pe.del === undefined) set({ k: 'new' }, `Like ${pb!.d} · shared ${splitText(pe.ps)}`, { desc: pe.desc, cat: pe.cat, ps: pe.ps });
   }
 }
 
@@ -458,7 +478,10 @@ export function lineOps(l: StagedLine, acct: AcctId, me: PersonId, now: number, 
   if (l.state === 'missing') {
     if (!h || h.gone !== undefined) return [];
     after = { ...h, gone: now };
-  } else if (l.state === 'decided') after = { ...h!, memo: l.memo, bal: l.bal, gone: undefined };
+  } else if (l.state === 'decided') {
+    after = { ...h!, memo: l.memo, bal: l.bal, gone: undefined };
+    if (l.rename && l.renameOn) ops.push({ type: 'fin_e', before: { ...l.rename.e }, after: { ...l.rename.e, desc: l.rename.desc } });
+  }
   else if (!l.inc) after = { ...facts, v: l.off, ...(l.off === 'p' && l.e.cat ? { cat: l.e.cat } : {}) };
   else {
     if (l.delOld && l.old) ops.push({ type: 'fin_e', before: { ...l.old }, after: { ...l.old, del: now } });
@@ -485,14 +508,15 @@ export function importRun(lines: readonly StagedLine[], acct: AcctId, me: Person
   return parts.map((ops, i) => ({ id: `${run}-${i}`, label: parts.length > 1 ? `Import ${i + 1}/${parts.length}` : 'Import', ops }));
 }
 
-/** The lines' views: to review, included, off, decided, missing, can't go in. */
-export type LineView = 'new' | 'in' | 'off' | 'done' | 'missing' | 'bad';
+/** The lines' views: to review, included, off, decided, renamed by the bank, missing, can't go in. */
+export type LineView = 'new' | 'in' | 'off' | 'done' | 'renamed' | 'missing' | 'bad';
 export function inLineView(l: StagedLine, v: LineView): boolean {
   switch (v) {
     case 'new': return reviewable(l.state);
     case 'in': return isIncluded(l);
     case 'off': return reviewable(l.state) && !l.inc;
     case 'done': return l.state === 'decided';
+    case 'renamed': return l.rename !== null;
     case 'missing': return l.state === 'missing';
     case 'bad': return l.state === 'bad';
   }

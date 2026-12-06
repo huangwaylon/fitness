@@ -33,7 +33,8 @@ function lineOf(cells: readonly string[], row: number): SourceLine | null {
     bad.push('No currency column');
     at = cells.length;
   }
-  const memo = bankMemo(cells.slice(1, at).filter(Boolean).join(' '));
+  // (the 摘要, then the 参考情報: any cells before the currency)
+  const memo = at > 1 ? bankMemo(cells[1], cells.slice(2, at).filter(Boolean).join(' ')) : '';
   const cur = cells[at] ?? '';
   if (cur && cur !== 'JPY') bad.push(`Amount in ${cur}, not yen (only yen statements import)`);
   const abs = (v: number | null) => (v === null ? null : Math.abs(v));

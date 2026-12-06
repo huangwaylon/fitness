@@ -55,4 +55,6 @@ export const entryTitle = (e: Pick<FinEntry, 'd' | 'desc'>): string => `${e.d} $
 
 /** A payer's share (basis points) as the desk writes every split, `payer : other`: `70 : 30`, exact (`33.33 : 66.67`). */
 export const splitText = (ps: number): string => `${ps / 100} : ${(FIN_BP - ps) / 100}`;
+/** The bank lines' split presets, the payer's share (the import's keys 1-3, the Bank tab's). */
+export const SPLIT_PRESETS = [8000, 10000, 5000] as const;
 

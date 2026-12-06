@@ -3,9 +3,12 @@
   // import"): the member's own lines keyed, chained and staged against their stored lines (bankStage.ts: prepared once
   // per file and record read, each edit applied over it). A person goes through the lines to review (new, pending,
   // differs): Include on is shared (a new entry, a refund for money in, or the entry a suggestion links: a settlement,
-  // a recurring month, a look-alike), off is personal (not spending for money in); a click or Space toggles, ↑/↓ move,
-  // Shift-click a range, keys 1-3 a split preset (the line included too). Lines decided before and unchanged send
-  // nothing; the commit is one run (batchKind.ts `run`), a line never split, and Undo import puts the whole run back.
+  // a recurring month, a look-alike), off is personal (not spending for money in); nothing is on till a person turns it
+  // on (a suggestion readies the line: its tick, or Accept, takes it). A click or Space toggles, ↑/↓ move, Shift-click
+  // a range, keys 1-3 a split preset (the line included too). A decided line whose entry bears the bank's old name of
+  // the shop takes the new (ticked; unticked keeps it). Lines decided before and unchanged send nothing; the commit is
+  // one run (batchKind.ts `run`), a line never split, and Undo import puts the whole run back. After it, its lines
+  // excluded open in the Bank tab (`onexcluded`).
   import { tick } from 'svelte';
   import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
   import type { AcctId } from '#lib/contract/bankKey.ts';
@@ -18,8 +21,8 @@
   import Sheet from '../../ui/Sheet.svelte';
   import { BATCH_MAX, inverseOps, logOps, type Batch } from './batches.ts';
   import { idFor } from './batchKind.ts';
-  import { ACCT_NAME, apply, importRun, inLineView, isIncluded, isReviewable, prepared, SPLIT_PRESETS, type LineEdit, type LineView, type StagedLine } from './bankStage.ts';
-  import { balanceLine, splitText } from './labels.ts';
+  import { ACCT_NAME, apply, importRun, inLineView, isIncluded, isReviewable, prepared, type LineEdit, type LineView, type StagedLine } from './bankStage.ts';
+  import { balanceLine, splitText, SPLIT_PRESETS } from './labels.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { newEntryId } from '../source.ts';
   import { shareText } from '../entryDraft.ts';
@@ -47,8 +50,10 @@
     current: (type: 'fin_e' | 'fin_b', id: string) => Record<string, unknown> | null;
     onshow: (e: FinEntry) => void;
     say: (t: string) => void;
+    /** The lines a commit left out (personal, not spending): shown in the Bank tab. */
+    onexcluded: (keys: string[]) => void;
   }
-  let { lines, source, acct, complete, ledger, bank, names, me, share, send, readRun, current, onshow, say }: Props = $props();
+  let { lines, source, acct, complete, ledger, bank, names, me, share, send, readRun, current, onshow, say, onexcluded }: Props = $props();
 
   /** The last run sent from this computer (Undo import, after a reload too). */
   const RUN_KEY = 'island.money.lastRun';
@@ -72,7 +77,7 @@
 
   let view = $state<LineView>('new');
   let keep = $state.raw(new Set<string>());
-  const VIEWS: [LineView, string][] = [['new', 'To review'], ['in', 'Included'], ['off', 'Personal'], ['done', 'Decided'], ['missing', 'Missing'], ['bad', 'Can’t import']];
+  const VIEWS: [LineView, string][] = [['new', 'To review'], ['in', 'Included'], ['off', 'Personal'], ['done', 'Decided'], ['renamed', 'Renamed by the bank'], ['missing', 'Missing'], ['bad', 'Can’t import']];
   const counts = $derived(Object.fromEntries(VIEWS.map(([v]) => [v, staged.filter((l) => inLineView(l, v)).length])) as Record<LineView, number>);
   const visible = $derived(staged.filter((l) => inLineView(l, view) || keep.has(l.key)));
   function setView(v: LineView): void {
@@ -110,6 +115,8 @@
   const relink = (l: StagedLine): void => void (l.old && patch([l.key], () => ({ act: { k: 'link', id: l.old!.id }, inc: true, old: undefined })));
   const delOld = (l: StagedLine, on: boolean): void => patch([l.key], () => ({ old: on ? 'del' : undefined }));
   const included = $derived(staged.filter(isIncluded));
+  /** A decided line's entry renamed as the bank now names the shop (or kept as it was). */
+  const setRename = (l: StagedLine, on: boolean): void => patch([l.key], () => ({ rename: on }));
 
   // ---- the review: a click or Space toggles, ↑/↓ move, Shift-click a range ----
   let cursor = $state(0);
@@ -186,6 +193,8 @@
   let asking = $state(false);
   let sending = $state(false);
   let lastRun = $state(readJson<string>(localKV(), RUN_KEY));
+  /** The last commit's lines left out (personal, not spending), for the Bank tab. */
+  let excluded = $state.raw<string[]>([]);
   const plan = $derived(asking ? importRun(staged, acct, me, Date.now(), newEntryId, idFor('run')) : []);
   const ops = $derived(plan.reduce((n, b) => n + b.ops.length, 0));
   /** Whether anything would be sent (a re-drop of a statement decided: nothing), none waiting on an old entry. */
@@ -204,6 +213,7 @@
       }
     }
     sending = false;
+    excluded = batches.flatMap((b) => b.ops.filter((o) => o.type === 'fin_b' && o.after.v !== undefined).map((o) => String(o.after.id)));
     edits = new Map();
     keep = new Set();
     lastRun = run;
@@ -236,6 +246,12 @@
     {:else}<span class="miss" title={prep.chainWhy} data-imp-break>{chain === 'tail' ? 'The last balance doesn’t lead into the lines stored after: nothing marked missing' : 'The balances break: lines from the break on aren’t imported (Can’t import), nothing marked missing'}</span>{/if}
     {#if lastRun}<button type="button" class="link" onclick={() => void undoRun()} data-imp-undo-run={lastRun}>Undo import</button>{/if}
   </div>
+  {#if excluded.length}
+    <div class="bar done" data-imp-done>
+      <span>Imported. {excluded.length} {excluded.length === 1 ? 'line' : 'lines'} left out (personal or not spending): include any of them later in Bank.</span>
+      <button type="button" class="link" onclick={() => onexcluded(excluded)} data-imp-see-excluded={excluded.length}>See them in Bank</button>
+    </div>
+  {/if}
   {#if prep.months.length > 1}
     <div class="months" role="list" aria-label="Months of this account" data-imp-months>
       {#each prep.months as c (c.m)}
@@ -278,13 +294,13 @@
           {@const writes = can && l.inc && l.act.k !== 'link'}
           <!-- svelte-ignore a11y_click_events_have_key_events (the grid's keys: Space, ↑/↓) -->
           <div class="tr g-{l.state}" class:inc={can && l.inc} class:cur={pos === cursor} role="row" tabindex={pos === cursor ? 0 : -1} aria-selected={can && l.inc}
-            onclick={(e) => rowClick(e, pos)} onfocus={() => (cursor = pos)} data-imp-line={l.key} data-imp-pos={pos} data-state={l.state} data-inc={String(can && l.inc)}>
+            onclick={(e) => rowClick(e, pos)} onfocus={() => (cursor = pos)} data-imp-line={l.key} data-imp-pos={pos} data-state={l.state} data-inc={String(can && l.inc)} data-offer={can && l.offer ? l.act.k : null}>
             <span class="td" role="gridcell"><input type="checkbox" checked={can && l.inc} disabled={!can} tabindex="-1" aria-label="Include row {l.n ?? ''}" data-imp-inc /></span>
             <span class="td" role="gridcell" data-col="d"><span class="v">{l.d}</span></span>
-            <span class="td" role="gridcell" data-col="desc" title={l.memo}>
+            <span class="td" role="gridcell" data-col="desc" title={l.memo} data-memo={l.memo}>
               {#if editing?.key === l.key && editing.col === 'desc'}
                 <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="Memo" data-imp-edit />
-              {:else}<span class="v">{writes && l.e.desc !== l.memo ? l.e.desc : l.memo || '(no memo)'}</span>{/if}
+              {:else}<span class="v">{writes ? l.e.desc || l.label : l.label || '(no memo)'}</span>{/if}
             </span>
             <span class="td num" role="gridcell" data-col="amt"><span class="v">{signed(l.yen)}</span></span>
             <span class="td split" role="gridcell" data-col="ps">
@@ -315,6 +331,8 @@
               {:else if l.delOld}
                 <span class="soft">Old entry deleted</span><button type="button" class="mini" onclick={() => delOld(l, false)} data-imp-keepold>Keep it</button>
               {/if}
+              {#if can && l.offer && !l.inc}<button type="button" class="mini" title="Include it as suggested (or its tick, or Space)" onclick={() => setInc([l.key], true)} data-imp-accept>Accept</button>{/if}
+              {#if l.rename}<label class="row ren"><input type="checkbox" checked={l.renameOn} onchange={(ev) => setRename(l, ev.currentTarget.checked)} aria-label="Update its entry's memo" data-imp-rename />Update memo</label>{/if}
               {#if can && l.inc && l.act.k === 'link' && linked?.k === 'x'}<button type="button" class="mini" onclick={() => asNew(l)} data-imp-asnew>New entry</button>{/if}
               {#if linked}<button type="button" class="mini" title="Open its History" onclick={() => onshow(linked)} data-imp-own={linked.id}>Show</button>{/if}
             </span>
@@ -332,6 +350,7 @@
         <span>Personal <span data-imp-personal={sums.personal.n}>{sums.personal.n}</span> · {yen(sums.personal.yen)}</span>
         {#if sums.notSpend.n}<span>Not spending {sums.notSpend.n} · {yen(sums.notSpend.yen)}</span>{/if}
         {#if sums.updated}<span data-imp-updated={sums.updated}>Updated {sums.updated}</span>{/if}
+        {#if sums.renamed}<span data-imp-renamed={sums.renamed}>{sums.renamed} {sums.renamed === 1 ? 'memo' : 'memos'} renamed by the bank</span>{/if}
         {#if sums.gone}<span class="miss" data-imp-gone={sums.gone}>Gone {sums.gone}</span>{/if}
         {#if sums.unresolved}<span class="miss" data-imp-unresolved={sums.unresolved}>{sums.unresolved} to resolve: relink or delete the old entry</span>{/if}
       </p>
@@ -345,7 +364,7 @@
 <Sheet name="money.desk.bankimport" bind:open={asking} title="Confirm the import" onclose={() => (asking = false)}
   confirm={{ verb: 'Import', disabled: !plan.length, yes: 'imp-yes', no: 'imp-no', onyes: () => void commit() }}>
   <div class="pv" data-imp-preview data-ops={ops} data-batches={plan.length}>
-    <p class="bigp"><strong>{sums.inc.n} shared</strong> · {sums.personal.n} personal{sums.notSpend.n ? ` · ${sums.notSpend.n} not spending` : ''}{sums.updated ? ` · ${sums.updated} updated` : ''}{sums.gone ? ` · ${sums.gone} gone` : ''}</p>
+    <p class="bigp"><strong>{sums.inc.n} shared</strong> · {sums.personal.n} personal{sums.notSpend.n ? ` · ${sums.notSpend.n} not spending` : ''}{sums.updated ? ` · ${sums.updated} updated` : ''}{sums.gone ? ` · ${sums.gone} gone` : ''}{sums.renamed ? ` · ${sums.renamed} renamed by the bank` : ''}</p>
     <p>{yen(sums.inc.yen)} · yours {yen(sums.mine)} / {names[other]}’s {yen(sums.theirs)}</p>
     <div class="balrow"><span class="soft">Balance</span> <span>{balanceLine(sums.netNow, names)}</span> <span aria-hidden="true">→</span> <strong>{balanceLine(sums.netAfter, names)}</strong></div>
     <p class="soft">{plan.length > 1 ? `Sent in ${plan.length} parts of up to ${BATCH_MAX}. ` : ''}Undo import puts all of it back.</p>
@@ -361,4 +380,6 @@
   .mo.new { background: var(--accent-wash); border-color: var(--accent); color: var(--ink); }
   .mo.file { background: var(--sunken); }
   .mo.gap { border-style: dashed; border-color: var(--danger); color: var(--danger); }
+  .done { background: var(--accent-wash); color: var(--ink); }
+  .ren { flex: none; gap: 4px; }
 </style>

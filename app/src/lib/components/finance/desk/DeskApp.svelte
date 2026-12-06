@@ -1,7 +1,7 @@
 <script lang="ts">
   // お金の管理: the desk view of /money/ on a wide screen, members only (docs/finance.md "The desktop"): the shell (the
   // tabs and the URL's tab, the top bar, the status line and its badge, Edit's lock, ⌘Z, the History drawer, the
-  // pairing screen) around the tabs: Entries (EntriesTab.svelte), Recurring, Import, Personal, Settings, History. The
+  // pairing screen) around the tabs: Entries (EntriesTab.svelte), Recurring, Import, Bank, Settings, History. The
   // data is deskStore.svelte.ts's. In English (the route sets the language while wide; its own copy written here in
   // English). Colours: お金's (../fin-palette.css) in this device's アクセントカラー.
   import type { Snippet } from 'svelte';
@@ -37,10 +37,10 @@
   const newDay = (): void => void (localDateAt(Date.now()) !== today && (today = localDateAt(Date.now())));
 
   // ---- the tabs: each key its label (`?tab=` in the URL; the older keys still read) ----
-  const TABS = ['Entries', 'Recurring', 'Import', 'Personal', 'Settings', 'History'] as const;
+  const TABS = ['Entries', 'Recurring', 'Import', 'Bank', 'Settings', 'History'] as const;
   type Tab = Lowercase<(typeof TABS)[number]>;
   const keyOf = (label: (typeof TABS)[number]): Tab => label.toLowerCase() as Tab;
-  const OLD_KEYS: Record<string, Tab> = { rec: 'entries', recur: 'recurring', imp: 'import', mine: 'personal', cfg: 'settings', log: 'history' };
+  const OLD_KEYS: Record<string, Tab> = { rec: 'entries', recur: 'recurring', imp: 'import', mine: 'bank', personal: 'bank', cfg: 'settings', log: 'history' };
   const tabOf = (q: string | null): Tab => (q && (TABS.map(keyOf) as string[]).includes(q) ? (q as Tab) : (q && OLD_KEYS[q]) || 'entries');
   let tab = $state<Tab>(tabOf(new URLSearchParams(location.search).get('tab')));
   /** Entries' view as its query (EntriesTab: the filters and the sort). */
@@ -59,6 +59,12 @@
   function show(next: Tab): void {
     tab = next;
     if (next === 'import') importSeen = true;
+  }
+  /** An import's lines left out, opened in the Bank tab ("Excluded in this import"). */
+  let bankFocus = $state<{ keys: readonly string[]; at: number } | null>(null);
+  function showExcluded(keys: string[]): void {
+    bankFocus = { keys, at: (bankFocus?.at ?? 0) + 1 };
+    show('bank');
   }
   const ledger = $derived(store.ledger);
   const balance = $derived(balanceOf(ledger.entries));
@@ -288,9 +294,9 @@
       {#if tab === 'recurring'}
         <RecurPanel templates={ledger.templates} all={ledger.all} config={ledger.config} {names} {month} {me} onsave={saveTemplate} onrecord={recordInstance}
           onhistory={(t) => openDrawer({ type: 'fin_t', id: t.id, title: t.desc })} />
-      {:else if tab === 'personal'}
-        <Lazy load={() => import('./PersonalPanel.svelte')}>{#snippet children(PersonalPanel)}
-          <PersonalPanel bank={store.bank} {ledger} {me} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
+      {:else if tab === 'bank'}
+        <Lazy load={() => import('./BankPanel.svelte')}>{#snippet children(BankPanel)}
+          <BankPanel bank={store.bank} {ledger} {me} {say} focus={bankFocus} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
         {/snippet}</Lazy>
       {:else if tab === 'settings'}
         <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} />
@@ -303,7 +309,7 @@
       {#if importSeen}
         <div class="pane" style:display={tab === 'import' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
-            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} bank={store.bank} readRun={(run) => store.runRows(run)} current={store.current}
+            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} bank={store.bank} readRun={(run) => store.runRows(run)} current={store.current} onexcluded={showExcluded}
               onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
           {/snippet}</Lazy>
         </div>

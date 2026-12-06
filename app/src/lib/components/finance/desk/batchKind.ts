@@ -24,7 +24,7 @@ export const KIND = Object.freeze({
   recur: 'dkr',
   /** Settings saved (ConfigPanel). */
   cfg: 'dkc',
-  /** Make shared / Make personal (PersonalPanel). */
+  /** A bank line's decision changed (BankPanel: shared, personal, not spending, pending). */
   personal: 'dkp',
   /** ⌘Z, Undo import (deskStore undo, BankImport). */
   undo: 'dku',

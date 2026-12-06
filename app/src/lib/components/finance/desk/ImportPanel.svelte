@@ -14,8 +14,8 @@
   import type { PersonId } from '#lib/types.ts';
   import type { Batch } from './batches.ts';
   import BankImport from './BankImport.svelte';
-  import { ACCT_NAME, FORMAT_NAME, IMPORT_SPLIT, SPLIT_PRESETS } from './bankStage.ts';
-  import { splitText } from './labels.ts';
+  import { ACCT_NAME, FORMAT_NAME, IMPORT_SPLIT } from './bankStage.ts';
+  import { splitText, SPLIT_PRESETS } from './labels.ts';
   import { shareText } from '../entryDraft.ts';
   import './import.css';
 
@@ -32,8 +32,10 @@
     bank: ReadonlyMap<string, FinBank>;
     readRun: (run: string) => Promise<FinLogRow[] | { error: string }>;
     current: (type: 'fin_e' | 'fin_b', id: string) => Record<string, unknown> | null;
+    /** A commit's lines left out, shown in the Bank tab. */
+    onexcluded: (keys: string[]) => void;
   }
-  let { ledger, names, me, send, onshow, say, bank, readRun, current }: Props = $props();
+  let { ledger, names, me, send, onshow, say, bank, readRun, current, onexcluded }: Props = $props();
 
   /** The import's default split on this device (the payer's share, basis points). */
   const SPLIT_KEY = 'island.money.importSplit';
@@ -116,7 +118,7 @@
     </div>
     {#if acct}
       {#key acct}
-        <BankImport lines={read.lines} {source} {acct} complete={ACCOUNTS[acct].complete} {ledger} {bank} {names} {me} share={split} {send} {readRun} {current} {onshow} {say} />
+        <BankImport lines={read.lines} {source} {acct} complete={ACCOUNTS[acct].complete} {ledger} {bank} {names} {me} share={split} {send} {readRun} {current} {onshow} {say} {onexcluded} />
       {/key}
     {:else}<p class="err" role="alert" data-imp-error>No account reads this format</p>{/if}
   {/if}

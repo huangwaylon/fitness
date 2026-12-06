@@ -5,7 +5,6 @@
 // --wipe at the cutover. Pure (node:crypto's SHA-1).
 import { createHash } from 'node:crypto';
 import { ACCOUNTS, keyLines, type AcctId } from '../../../app/src/lib/contract/bankKey.ts';
-import { memoParts } from '../../../app/src/lib/contract/bankMemo.ts';
 import { SOURCES, type SourceLine } from '../../../app/src/lib/contract/sources/index.ts';
 import { decodeBytes, parseTable } from '../../../app/src/lib/contract/table.ts';
 import type { PersonId } from '../../../app/src/lib/contract/api.ts';
@@ -53,11 +52,18 @@ export const legacyId = (owner: PersonId, acct: string, d: string, yen: number, 
 /** The retired desk import's id namespace and seed (its idMaker, over the memo without its Visa prefix): an entry it
  *  made has the id of its line's seed (link rule 1). */
 const OLD_NS = '6f9d1a2e-4b3c-5d6e-8f70-112233445566';
+/** The memo as that import read it (its own rule, frozen: bankMemo.ts memoParts has moved on): the 摘要 and 参考情報
+ *  one space apart, the Visa prefix and any digits after it dropped. */
+const OLD_VISA = /^Visa\s*デビット\s*(\d+)\s*(\d*)\s*/i;
+function oldShop(memo: string): string {
+  const s = memo.normalize('NFKC').replace(' · ', ' ').trim(), m = OLD_VISA.exec(s);
+  return m ? s.slice(m[0].length).trim() : s;
+}
 export function oldSeedIds(lines: readonly SourceLine[]): string[] {
   const seen = new Map<string, number>();
   return lines.map((l) => {
     const debit = l.yen !== null && l.yen > 0 ? '' : String(-(l.yen ?? 0) || 0);
-    const seed = `${l.d ?? ''}|${memoParts(l.memo).shop}|${debit}|${l.bal === null ? 'None' : Math.abs(l.bal)}`;
+    const seed = `${l.d ?? ''}|${oldShop(l.memo)}|${debit}|${l.bal === null ? 'None' : Math.abs(l.bal)}`;
     const n = (seen.get(seed) ?? 0) + 1;
     seen.set(seed, n);
     return uuid5(`${seed}|${n}`, OLD_NS);

@@ -75,15 +75,15 @@ export async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png` });
 }
 
-/** A statement line: `[YYYY-MM-DD, memo, signed yen (out < 0), balance after]`. */
-export type BankLine = readonly [string, string, number, number];
+/** A statement line: `[YYYY-MM-DD, memo (the 摘要), signed yen (out < 0), balance after, 参考情報?]`. */
+export type BankLine = readonly [string, string, number, number, string?];
 
 /** A made-up Sony statement in FutsuRireki.csv's columns. */
 export function sonyCsv(lines: readonly BankLine[]): string {
   const day = (d: string) => `${+d.slice(0, 4)}年${+d.slice(5, 7)}月${+d.slice(8, 10)}日`;
   const row = (cells: readonly (string | number)[]) => cells.map((c) => `"${c}"`).join(',');
   const head = row(['取引日', '摘要', '参考情報', '通貨', '預入額', '引出額', '差引残高']);
-  return [head, ...lines.map(([d, memo, yen, bal]) => row([day(d), memo, '', 'JPY', yen > 0 ? `${yen}.0` : '', yen < 0 ? `${-yen}.0` : '', `${bal}.0`]))].join('\r\n') + '\r\n';
+  return [head, ...lines.map(([d, memo, yen, bal, info = '']) => row([day(d), memo, info, 'JPY', yen > 0 ? `${yen}.0` : '', yen < 0 ? `${-yen}.0` : '', `${bal}.0`]))].join('\r\n') + '\r\n';
 }
 
 let SJIS: Map<string, number[]> | null = null;
