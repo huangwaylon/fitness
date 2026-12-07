@@ -84,6 +84,17 @@ describe('a batch to the record', () => {
     expect(queued()).toEqual([]);
   });
 
+  it('a hike’s track goes in a request of its own: a track that fails never holds back its hike (2026-12-07: the lock made them share one)', async () => {
+    const hike = enqueue('hike', { id: 'u-1', name: 'x' }, T);
+    const trk = enqueue('hike_trk', { id: 'u-1', pts: [] }, T);
+    const pref = enqueue('pref', { key: 'moveGoal', value: 450 }, T);
+    // the track's request fails (no network for it alone): the hike before it has landed anyway
+    answer = (b) => b.events.some((e: { type: string }) => e.type === 'hike_trk') ? { ok: false, error: 'unavailable' } : { ok: true, results: b.events.map((e: { id: string }, i: number) => ({ id: e.id, ok: true, at: `2026-11-02T00:00:0${i}.000Z` })) };
+    await flush(() => T);
+    expect(bodies.map((b) => b.body.events.map((e: { id: string }) => e.id))).toEqual([[hike.id], [trk.id]]);
+    expect(ackedEvents().map((e) => e.id)).toEqual([hike.id]);
+    expect(queued().map((e) => e.id)).toEqual([trk.id, pref.id]);
+  });
   it('a tally_back never passes a held tally (the record takes one only while the day’s tally covers it)', async () => {
     const tally = enqueue('tally', { date: '2026-11-18', counts: { 'fish:koi': 1 } }, T, 60_000);
     const back = enqueue('tally_back', { date: '2026-11-18', counts: { 'fish:koi': 1 } }, T);

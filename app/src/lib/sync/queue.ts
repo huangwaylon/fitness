@@ -259,6 +259,10 @@ export interface FlushResult { sent: number; acked: QueuedEvent[]; stored: { ev:
 
 /** At most this many events in one request to the record. */
 const BATCH_MAX = EVENTS_MAX;
+/** Types sent in a request of their own: a hike's track (large, and only the hike's detail) never shares a request
+ *  with the hike or anything else, so a track that fails or crawls on a weak signal can't hold back the rest
+ *  (hikes.svelte.ts: the hike at once, then its track). */
+const ALONE: ReadonlySet<EventType> = new Set<EventType>(['hike_trk']);
 /** At most this many characters of events in one request, under the record's body cap (the envelope's room left), and
  *  one event may be 20k (a wedding note 140k). */
 const BATCH_CHARS = MAX_BODY_CHARS - 100_000;
@@ -465,6 +469,8 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
           full = true;
           break;
         }
+        // (one that goes alone: after what is in the batch, and nothing after it in the same request)
+        if (batch.length && (ALONE.has(ev.type) || ALONE.has(batch[0].type))) break;
         tried.add(ev.id);
         batch.push(ev);
         chars += n;
