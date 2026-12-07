@@ -17,15 +17,13 @@
 // the new and pending lines counted by where their default comes from (link, rule, past, default), each rule's lines
 // (pending, decided, decided otherwise), the pending lines a proposed file changes, and the pending lines NO rule names
 // by merchant, most first: the next rules to add. It prints shop names (the owner's own terminal), never amounts.
-// TRANSITION: the record's rules of the shape before ids (with `credit`) read as this one (contract/finRules.ts
-// finRulesRead); any write, or `export` then `import`, rewrites them.
 import { randomBytes } from 'node:crypto';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { asMember } from './admin.ts';
 import { isAcct } from '../../app/src/lib/contract/bankKey.ts';
 import { finBankOf, type FinBank } from '../../app/src/lib/contract/finBank.ts';
-import { describeRule, finRulesRead, rulesDiff, rulesId, rulesWith, type FinRules, type RulesChange } from '../../app/src/lib/contract/finRules.ts';
+import { describeRule, finRulesOf, rulesDiff, rulesId, rulesWith, type FinRules, type RulesChange } from '../../app/src/lib/contract/finRules.ts';
 import { FIN_CFG_DEFAULT, finConfigOf, finEntryOf, finTemplateOf, type FinEntry, type FinTemplate } from '../../app/src/lib/contract/finance.ts';
 import type { PersonId } from '../../app/src/lib/contract/api.ts';
 import { readStatement } from '../../app/src/lib/contract/statement.ts';
@@ -66,7 +64,7 @@ async function read(fin = false): Promise<{ rules: FinRules | null; ctx: Preview
       for (const e of (r.rows as { events: unknown[][] }).events) {
         const data = typeof e[4] === 'string' ? (JSON.parse(e[4]) as Record<string, unknown>) : null;
         if (!data) continue;
-        if (e[3] === 'fin_r' && data.id === rulesId(owner)) rules = finRulesRead(data);
+        if (e[3] === 'fin_r' && data.id === rulesId(owner)) rules = finRulesOf(data);
         else if (e[3] === 'fin_b') {
           const b = finBankOf(data);
           if (b) bank.set(b.id, b);

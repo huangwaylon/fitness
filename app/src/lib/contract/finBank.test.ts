@@ -22,10 +22,9 @@ describe('a bank line', () => {
     expect(finValid('fin_b', line())).toBe(false);
   });
 
-  it('a key names its own account, date and yen; a line kept before the readable keys (a UUID) still reads; the memo NFKC', () => {
+  it('a key names its own account, date and yen, and nothing else is one (the UUID keys of before 2026-12-06 too); the memo NFKC', () => {
     expect(finBankOf(line({ id: 'A:sony:2026-11-03:-700:3' }))).toMatchObject({ id: 'A:sony:2026-11-03:-700:3' });
-    for (const id of ['A:sony:2026-11-04:-700:0', 'A:sony:2026-11-03:700:0', 'B:sony:2026-11-03:-700:0x']) expect(finBankOf(line({ id })), id).toEqual(id.endsWith('x') ? line({ id }) : null);
-    expect(finBankOf(line({ id: 'A:0b9f7a52-3c1e-5d8a-9f00-1a2b3c4d5e6f' }))).toMatchObject({ id: 'A:0b9f7a52-3c1e-5d8a-9f00-1a2b3c4d5e6f' });
+    for (const id of ['A:sony:2026-11-04:-700:0', 'A:sony:2026-11-03:700:0', 'B:sony:2026-11-03:-700:0x', 'A:0b9f7a52-3c1e-5d8a-9f00-1a2b3c4d5e6f']) expect(finBankOf(line({ id })), id).toBeNull();
     expect(finBankOf(line({ memo: 'Visaデビット 12 345678 OK STORE' }))).not.toBeNull();
     expect(finBankOf(line({ memo: 'ＯＫ ＳＴＯＲＥ' }))).toBeNull();
   });

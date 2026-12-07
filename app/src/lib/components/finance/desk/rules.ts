@@ -3,7 +3,7 @@
 // back; and the draft a staged line makes (Make a rule). Everything else about rules (the shape, making one, matching,
 // words, changes) is contract/finRules.ts's; and History's rows of a change to them, rule by rule. Pure.
 import { memoParts } from '#lib/contract/bankMemo.ts';
-import { finRulesRead, ruleOf, rulesDiff, RULE_PATTERN_MAX, type RuleBody } from '#lib/contract/finRules.ts';
+import { finRulesOf, ruleOf, rulesDiff, RULE_PATTERN_MAX, type RuleBody } from '#lib/contract/finRules.ts';
 import { isIncluded } from '#lib/finance/import/apply.ts';
 import type { StagedLine } from '#lib/finance/import/types.ts';
 import { percentBp } from '#lib/finance/money.ts';
@@ -16,7 +16,7 @@ import { fieldDiffs, type Change, type FieldDiff } from '../history.ts';
  *  not in history.ts: the phones' History never loads the rules. */
 export function changeRows(c: Change, names: Record<PersonId, string>): FieldDiff[] {
   if (c.type !== 'fin_r') return fieldDiffs(c, names);
-  const lines = rulesDiff(c.before && finRulesRead(c.before), finRulesRead(c.after));
+  const lines = rulesDiff(c.before && finRulesOf(c.before), finRulesOf(c.after));
   return lines.map((l, i) => ({ k: `rule${i}`, label: l[0] === '+' ? 'Added' : l[0] === '-' ? 'Removed' : 'Changed', was: null, now: l.slice(2) }));
 }
 

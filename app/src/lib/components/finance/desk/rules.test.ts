@@ -9,8 +9,8 @@ import { changeRows, draftFromLine, draftOf, ruleOfDraft } from './rules.ts';
 
 describe('History of the rules (changeRows)', () => {
   const c = (before: object | null, after: object) => ({ seq: 1, at: '', who: 'A', type: 'fin_r' as const, id: 'A:rules', g: null, kind: 'edit' as const, before: before as Record<string, unknown> | null, after: after as Record<string, unknown>, fields: [], net: 0 });
-  it('rule by rule (the old shape read as the new): added, changed', () => {
-    const old = { id: 'A:rules', rules: [{ match: ['WEBSHOP'], set: { v: 'p' } }], credit: 'p' };
+  it('rule by rule: added, changed', () => {
+    const old = { id: 'A:rules', rules: [{ id: 'r1', match: ['WEBSHOP'], set: { v: 'p' } }, { id: 'r2', match: [], dir: 'in', set: { v: 'p' } }] };
     const now = { id: 'A:rules', rules: [{ id: 'r3', match: ['給与振込'], dir: 'in', set: { v: 'n' } }, { id: 'r1', match: ['WEBSHOP'], set: { v: 'p' }, cat: '買い物' }, { id: 'r2', match: [], dir: 'in', set: { v: 'p' } }] };
     expect(changeRows(c(old, now), { A: 'ウェイ', B: 'うめ' }).map((r) => [r.label, r.now])).toEqual([
       ['Added', '[1] Money in: 給与振込 → Not spending'], ['Changed', '[2] WEBSHOP → Personal → WEBSHOP → Personal · 買い物']

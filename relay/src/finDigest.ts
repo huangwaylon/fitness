@@ -1,11 +1,8 @@
-// The money's parts the relay's tools share with the record (scripts/record.ts verify-dump, scripts/fin-sources.ts;
+// The money's parts the relay's tools share with the record (scripts/record.ts verify-dump;
 // src/finance.ts): dependency-free but the pure contract, as Node runs the tools by stripping types (no parameter
 // properties anywhere they import).
 import { isFinType } from '../../app/src/lib/contract/finSlot.ts';
 import type { FinLogRow } from '../../app/src/lib/contract/finance.ts';
-
-/** `fin_reset`'s confirm token (finance.ts reset): the body must carry it (it deletes the money). */
-export const FIN_RESET_CONFIRM = 'reset-the-money-pre-go-live';
 
 /** A fin_log row as the digest reads it (the nightly check's, finance.ts check; a dump's, finDumpCheck). */
 export const finLogRowText = (r: FinLogRow): string => `${JSON.stringify(r)}\n`;

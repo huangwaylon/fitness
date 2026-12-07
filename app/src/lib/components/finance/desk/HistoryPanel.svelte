@@ -77,7 +77,7 @@
 <section class="hist" data-desk-log>
   <div class="filters" role="search">
     <label>Who
-      <select bind:value={who} data-lf="who"><option value="">Anyone</option><option value="A">{names.A}</option><option value="B">{names.B}</option><option value="imp">Migration</option></select>
+      <select bind:value={who} data-lf="who"><option value="">Anyone</option><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
     </label>
     <label>Month
       <select bind:value={month} data-lf="month"><option value="">All</option>{#each months as m (m)}<option value={m}>{m}</option>{/each}</select>

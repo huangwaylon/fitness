@@ -5,7 +5,7 @@
 // again, each change one group (the entries it creates, deletes or relinks with the lines). The owner's alone: the
 // record never sends another's lines (contract/finSlot.ts FIN_AUDIENCE). Pure.
 import { memoDesc } from '#lib/contract/bankMemo.ts';
-import { bankMeaning, linkAgrees, type BankMeaning, type FinBank } from '#lib/contract/finBank.ts';
+import { bankMeaning, linkAgrees, pendingOf, type BankMeaning, type FinBank } from '#lib/contract/finBank.ts';
 import { FIN_CAT, finSplit, splitText, type FinEntry } from '#lib/contract/finance.ts';
 import { fold } from '#lib/contract/fold.ts';
 import { cleanLine } from '#lib/contract/text.ts';
@@ -188,11 +188,6 @@ export function pick(r: BankRow, v: string): BankSet | 'custom' | null {
   return v === 'p' ? { k: 'personal' } : v === 'n' ? { k: 'notspend' } : v === 'pending' ? { k: 'pending' } : null;
 }
 
-/** A line's facts (its decision and the rule that made it gone: a person decides now). */
-const facts = (b: FinBank): FinBank => {
-  const { x: _x, v: _v, cat: _c, r: _r, ...f } = b;
-  return f;
-};
 const del = (e: FinEntry, now: number): Op => opOf('fin_e', e, { ...e, del: now });
 const line = (b: FinBank, after: FinBank): Op => opOf('fin_b', b, after);
 
@@ -208,20 +203,20 @@ export function lineSet(r: BankRow, to: BankSet, me: PersonId, now: number, newI
     const ops: Op[] = e ? [del(e, now)] : [];
     if (to.relink && r.past && !e) {
       const { del: _d, ...back } = r.past;
-      return [opOf('fin_e', r.past, back), line(b, { ...facts(b), x: r.past.id })];
+      return [opOf('fin_e', r.past, back), line(b, { ...pendingOf(b), x: r.past.id })];
     }
     const id = newId();
     const n: FinEntry = { id, k: 'x', d: b.d, amt: -b.yen, payer: me, ps: to.ps, desc: r.label, cat: r.cat };
-    return [...ops, opOf('fin_e', null, n), line(b, { ...facts(b), x: id })];
+    return [...ops, opOf('fin_e', null, n), line(b, { ...pendingOf(b), x: id })];
   }
   const ops: Op[] = e ? [del(e, now)] : [];
   if (to.k === 'personal') {
     const cat = cleanLine(to.cat ?? r.cat, FIN_CAT);
     if (b.v === 'p' && (b.cat ?? '') === cat) return [];
-    return [...ops, line(b, { ...facts(b), v: 'p', ...(cat ? { cat } : {}) })];
+    return [...ops, line(b, { ...pendingOf(b), v: 'p', ...(cat ? { cat } : {}) })];
   }
-  if (to.k === 'notspend') return b.v === 'n' ? [] : [...ops, line(b, { ...facts(b), v: 'n' })];
-  return !b.x && !b.v ? [] : [...ops, line(b, facts(b))];
+  if (to.k === 'notspend') return b.v === 'n' ? [] : [...ops, line(b, { ...pendingOf(b), v: 'n' })];
+  return !b.x && !b.v ? [] : [...ops, line(b, pendingOf(b))];
 }
 
 /** Many lines' change as batches (`id()` each a batch id): a line's ops never split, at most BATCH_MAX a batch. */

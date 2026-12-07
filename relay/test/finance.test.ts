@@ -7,7 +7,7 @@ import { keepMetrics, RATE_PER_MINUTE, StoreCore } from '../src/store.ts';
 import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
-import { FIN_RESET_CONFIRM, PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS } from '../src/finance.ts';
+import { PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS } from '../src/finance.ts';
 import { sha256Hex } from '../src/finDigest.ts';
 import { FIN_AUDIENCE, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { EVENT_TYPES } from '../../app/src/lib/contract/api.ts';
@@ -30,8 +30,6 @@ const line = (o: Record<string, unknown> = {}) => {
   const f = { acct: 'sony', d: '2026-11-28', yen: -1000, ...o };
   return { id: `A:sony:${String(f.d)}:${String(f.yen)}:0`, bal: 99_000, memo: 'OK STORE', ...f };
 };
-/** A line kept before the readable keys (a UUID one), put in the record as it was. */
-const LEGACY = 'A:886313e1-3b8a-5372-9b90-0c9aee199e5d';
 const putRow = (id: string, type: string, data: object, person = 'A') =>
   db.sql.exec('INSERT INTO events (id, at, person, type, data, slot) VALUES (?, ?, ?, ?, ?, ?)', id, new Date(now).toISOString(), person, type, JSON.stringify(data), `${type}|${String((data as { id: string }).id)}`);
 /** A member's import rules (contract/finRules.ts: owner only; made-up shops). */
@@ -252,9 +250,9 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
     expect(b('event', ev('b1', 'fin_b', line()))).toEqual({ ok: false, error: 'forbidden', detail: 'not yours' });
     expect(b('event', ev('b2', 'fin_b', line({ id: 'B:sony:2026-11-28:-1000:0' })))).toEqual({ ok: true });
     expect(a('event', ev('a1', 'fin_b', line()))).toEqual({ ok: true });
-    // a key names its facts (a fact changed is another key: another line); a new line never takes a key of another shape
+    // a key names its facts (a fact changed is another key: another line); a line never takes a key of another shape
     expect(a('event', ev('a2', 'fin_b', line({ id: 'A:sony:2026-11-28:-999:0' })))).toEqual({ ok: false, error: 'bad_request' });
-    expect(a('event', ev('a2b', 'fin_b', line({ id: LEGACY })))).toEqual({ ok: false, error: 'bad_request', detail: 'not a line key' });
+    expect(a('event', ev('a2b', 'fin_b', line({ id: 'A:886313e1-3b8a-5372-9b90-0c9aee199e5d' })))).toEqual({ ok: false, error: 'bad_request' });
     expect(a('event', ev('a3', 'fin_b', line({ memo: 'オーケー 戸越店', bal: 98_000, gone: T0 })))).toEqual({ ok: true });
     // a link: a live entry, its sign and payer agreeing
     expect(a('event', ev('a4', 'fin_b', line({ x: 'nope' })))).toEqual({ ok: false, error: 'bad_request', detail: 'no such entry' });
@@ -275,14 +273,6 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
     expect(a('events', { events: grp('run-1-1', { x: 'e2' }) }).results.map((r: Record<string, unknown>) => r.detail)).toEqual(['group', 'link disagrees']);
     expect(a('snapshot', { kinds: 'fin' }).rows.events.map((r: unknown[]) => r[2])).not.toContain('run-1-1-e');
     expect(store.fin.check()).toMatchObject({ drift: false, bad: 0 });
-  });
-
-  it('a line kept under an old key still reads and changes (memo, bal, gone, its decision), its facts never', () => {
-    putRow('old-1', 'fin_b', line({ id: LEGACY, memo: 'OK STORE' }));
-    expect(a('event', ev('o1', 'fin_b', line({ id: LEGACY, memo: 'オーケー', v: 'p' })))).toEqual({ ok: true });
-    for (const [i, o] of [{ d: '2026-11-27' }, { yen: -999 }].entries()) expect(a('event', ev(`o2-${i}`, 'fin_b', line({ id: LEGACY, ...o }))), JSON.stringify(o)).toEqual({ ok: false, error: 'bad_request', detail: 'facts fixed' });
-    expect(a('snapshot', { kinds: 'bank' }).rows.events.map((r: string[]) => JSON.parse(r[4]).memo)).toEqual(['オーケー']);
-    expect(store.fin.check()).toMatchObject({ drift: false, links: { legacy: 1 } });
   });
 
   it('an entry linked by one live line of an owner at most (each member one: a settlement both lines name); a line gone frees it', () => {
@@ -308,7 +298,7 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
     a('event', ev('l1', 'fin_b', line({ x: 'e1' })));
     for (const [i, o] of [{ payer: 'B' }, { amt: -1000 }].entries()) expect(a('event', ev(`x${i}`, 'fin_e', entry('e1', o))), JSON.stringify(o)).toEqual({ ok: false, error: 'bad_request', detail: 'link disagrees' });
     expect(a('event', ev('x2', 'fin_e', entry('e1', { amt: 1200, desc: 'lunch for two' })))).toEqual({ ok: true });
-    expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0, amt: 1, legacy: 0 } });
+    expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0, amt: 1 } });
     expect(a('event', ev('x3', 'fin_e', entry('e1', { amt: 1200, del: T0 })))).toEqual({ ok: true });
     expect(a('event', ev('x3b', 'fin_e', entry('e1', { amt: 1200 })))).toEqual({ ok: true });
     // the line gone: the entry is free to change
@@ -363,7 +353,7 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
   it('fincheck: an entry one owner links by two live lines, a link whose sign or payer disagrees: each a drift (a record of before the write rules), counts only', () => {
     a('event', ev('e1', 'fin_e', entry('e1')));
     a('event', ev('l1', 'fin_b', line({ x: 'e1' })));
-    expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0, amt: 0, legacy: 0 } });
+    expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0, amt: 0 } });
     const second = line({ d: '2026-11-27', x: 'e1' });
     putRow('old-2', 'fin_b', second);
     db.sql.exec('INSERT INTO fin_log (at, who, type, id, before, after) VALUES (?, ?, ?, ?, ?, ?)', new Date(now).toISOString(), 'A', 'fin_b', second.id, null, JSON.stringify(second));
@@ -375,7 +365,7 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
     db.sql.exec('UPDATE events SET data = ? WHERE slot = ?', JSON.stringify(entry('e1', { payer: 'B' })), 'fin_e|e1');
     db.sql.exec('INSERT INTO fin_log (at, who, type, id, before, after) VALUES (?, ?, ?, ?, ?, ?)', new Date(now).toISOString(), 'A', 'fin_e', 'e1', null, JSON.stringify(entry('e1', { payer: 'B' })));
     expect(store.fin.check()).toMatchObject({ drift: true, slots: 0, links: { multi: 0, disagree: 1 } });
-    expect(logged.at(-1)).toEqual(['fin.check', expect.objectContaining({ drift: true, multi: 0, disagree: 1, amt: 0, legacy: 0 })]);
+    expect(logged.at(-1)).toEqual(['fin.check', expect.objectContaining({ drift: true, multi: 0, disagree: 1, amt: 0 })]);
     expect(Object.values(logged.at(-1)![1]).every((v) => typeof v !== 'object')).toBe(true);
   });
 });
@@ -847,63 +837,20 @@ describe('the nightly check: each kind of drift', () => {
   });
 });
 
-describe('fin_reset: the money made empty before its go-live (the admin\'s alone)', () => {
-  const fill = () => {
-    a('event', ev('r0', 'find', { kind: 'fish', id: 'koi' }));
+describe('no reset since the go-live (2026-12-07): the money is never made empty', () => {
+  it('no member, guest or op deletes it; fin_log refuses a delete', () => {
     a('event', ev('r1', 'fin_e', entry('e1')));
-    a('event', ev('r2', 'fin_t', tpl));
-    a('event', ev('r3', 'fin_c', cfg));
-    a('event', ev('r4', 'fin_b', line({ x: 'e1' })));
-    b('event', ev('r5', 'fin_e', entry('e2', { payer: 'B' })));
-    store.fin.check();
-  };
-  const counts = () => Object.fromEntries(['fin_e', 'fin_t', 'fin_c', 'fin_b', 'find'].map((t) => [t, Number(db.sql.exec<{ n: number }>('SELECT count(*) AS n FROM events WHERE type = ?', t).toArray()[0].n)]));
-  const meta = (k: string) => db.sql.exec<{ v: string }>('SELECT v FROM meta WHERE k = ?', k).toArray()[0]?.v ?? null;
-
-  it('refused the members and the guest (no such action on /api); refused without its confirm token', () => {
-    fill();
-    for (const who of [a, b, g]) for (const action of ['fin_reset', 'reset']) expect(who(action, { confirm: FIN_RESET_CONFIRM }).ok, action).toBe(false);
-    expect(a('events', { events: [ev('x', 'fin_reset', { confirm: FIN_RESET_CONFIRM })] }).results[0].ok).toBe(false);
-    expect(store.fin.reset({})).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(store.fin.reset({ confirm: 'yes' })).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(counts()).toEqual({ fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, find: 1 });
-  });
-
-  it('dry: the counts alone; then every fin_* row and fin_log gone in one go, the check\'s meta cleared, a new epoch; the rest kept; fincheck clean after', () => {
-    fill();
-    const rev = a('snapshot').rev;
-    expect(store.fin.reset({ confirm: FIN_RESET_CONFIRM, dry: true })).toEqual({ ok: true, dry: true, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_r: 0 }, fin_log: 5 });
-    expect(finLog()).toHaveLength(5);
-    notices = [];
-    const r = store.fin.reset({ confirm: FIN_RESET_CONFIRM });
-    expect(r).toMatchObject({ ok: true, dry: false, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_r: 0 }, fin_log: 5 });
-    expect(r.rev).not.toBe(rev);
-    expect(counts()).toEqual({ fin_e: 0, fin_t: 0, fin_c: 0, fin_b: 0, find: 1 });
-    expect([finLog(), meta('fin_digest'), meta('fin_check')]).toEqual([[], null, null]);
-    expect(a('snapshot').rev).toBe(r.rev);
-    expect(notices.map((n) => n[0].rev)).toEqual([r.rev]);
-    expect(logged.filter(([e]) => e === 'fin.reset').map(([, d]) => d)).toEqual([{ dry: true, fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_r: 0, fin_log: 5 }, { dry: false, fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_r: 0, fin_log: 5 }]);
-    expect(store.fin.check()).toMatchObject({ n: 0, logN: 0, net: 0, drift: false, digest: true, slots: 0, links: { multi: 0, disagree: 0, amt: 0, legacy: 0 } });
-    // the money written again from nothing: kept, logged, checked clean (an op sent before is a duplicate)
-    expect(a('event', ev('r1', 'fin_e', entry('e1')))).toEqual({ ok: true, duplicate: true });
-    expect(a('event', ev('n1', 'fin_e', entry('e1')))).toEqual({ ok: true });
-    expect(a('event', ev('n2', 'fin_b', line({ x: 'e1' })))).toEqual({ ok: true });
-    expect(store.fin.check()).toMatchObject({ n: 1, drift: false, digest: true, slots: 0 });
-    // (fin_log stays append-only for everything else)
+    for (const who of [a, b, g]) for (const action of ['fin_reset', 'reset']) expect(who(action, { confirm: 'reset-the-money-pre-go-live' }).ok, action).toBe(false);
+    expect(a('events', { events: [ev('x', 'fin_reset', { confirm: 'reset-the-money-pre-go-live' })] }).results[0].ok).toBe(false);
+    expect('reset' in store.fin).toBe(false);
+    expect(Number(db.sql.exec<{ n: number }>("SELECT count(*) AS n FROM events WHERE type = 'fin_e'").toArray()[0].n)).toBe(1);
     expect(() => keepMetrics(db.sql).exec('DELETE FROM fin_log')).toThrow(/never/);
-  });
-
-  it('closed once the money is live', () => {
-    fill();
-    store.fin.resetOpen = false;
-    expect(store.fin.reset({ confirm: FIN_RESET_CONFIRM })).toMatchObject({ ok: false, error: 'forbidden' });
-    expect(counts().fin_e).toBe(2);
   });
 });
 
-describe('a v2 record (dump-shaped: UUID-keyed lines, memos without the Visa prefix) under the readable keys', () => {
+describe('a record at schema 16 (dump-shaped lines, memos without the Visa prefix)', () => {
   it('migrates (the links\' index over its lines), loads from its dump, checks clean; its lines read, change and hold their entries', () => {
-    // the record as v2 left it: schema 16, the lines under UUID keys (written then by the rules of then)
+    // the record at schema 16, its lines (written then by the rules of then)
     const old = memSql();
     const s0 = new StoreCore({ sql: old.sql, tx: old.tx, keys: KEYS, now: () => now, notify: () => {} });
     const put = (id: string, type: string, data: Record<string, unknown>, who = 'A') => {
@@ -915,31 +862,31 @@ describe('a v2 record (dump-shaped: UUID-keyed lines, memos without the Visa pre
     put('v1', 'fin_e', entry('e1', { amt: 1200 }));
     put('v2', 'fin_e', entry('e2', { amt: 97_161, d: '2026-11-03' }));
     put('v3', 'fin_e', entry('s1', { k: 's', ps: 0, cat: '', amt: 5000, payer: 'B' }), 'B');
-    const uuid = (n: number) => `A:0b9f7a52-3c1e-5d8a-9f00-1a2b3c4d5e${String(n).padStart(2, '0')}`;
-    put('v4', 'fin_b', { id: uuid(1), acct: 'sony', d: '2026-11-28', yen: -1200, bal: 98_800, memo: 'OK STORE', x: 'e1' });
-    put('v5', 'fin_b', { id: uuid(2), acct: 'sony', d: '2026-11-03', yen: -97_161, bal: 1639, memo: '口座振替 家賃', x: 'e2' });
-    put('v6', 'fin_b', { id: uuid(3), acct: 'sony', d: '2026-11-12', yen: 5000, bal: 6639, memo: '振込 ウメダ', x: 's1' });
-    put('v7', 'fin_b', { id: uuid(4), acct: 'sony', d: '2026-11-13', yen: -800, bal: 5839, memo: 'カフェ', v: 'p', cat: '外食' });
+    const ids = ['A:sony:2026-11-28:-1200:1', 'A:sony:2026-11-03:-97161:0', 'A:sony:2026-11-12:5000:0', 'A:sony:2026-11-13:-800:0'], idOf = (n: number) => ids[n - 1];
+    put('v4', 'fin_b', { id: idOf(1), acct: 'sony', d: '2026-11-28', yen: -1200, bal: 98_800, memo: 'OK STORE', x: 'e1' });
+    put('v5', 'fin_b', { id: idOf(2), acct: 'sony', d: '2026-11-03', yen: -97_161, bal: 1639, memo: '口座振替 家賃', x: 'e2' });
+    put('v6', 'fin_b', { id: idOf(3), acct: 'sony', d: '2026-11-12', yen: 5000, bal: 6639, memo: '振込 ウメダ', x: 's1' });
+    put('v7', 'fin_b', { id: idOf(4), acct: 'sony', d: '2026-11-13', yen: -800, bal: 5839, memo: 'カフェ', v: 'p', cat: '外食' });
     old.sql.exec('DROP INDEX events_fin_x');
     old.sql.exec("UPDATE meta SET v = '16' WHERE k = 'schema_v'");
     expect(s0.schemaV()).toBe(16);
-    // deployed: migration 17 builds the index over the lines there; the nightly check clean, the old keys counted
+    // deployed: migration 17 builds the index over the lines there; the nightly check clean
     const s1 = new StoreCore({ sql: old.sql, tx: old.tx, keys: KEYS, now: () => now, notify: () => {} });
     expect(s1.schemaV()).toBe(17);
-    expect(s1.fin.linksTo('e1').map((l) => l.line.id)).toEqual([uuid(1)]);
-    expect(s1.fin.check()).toMatchObject({ n: 3, drift: false, digest: true, slots: 0, bad: 0, links: { multi: 0, disagree: 0, amt: 0, legacy: 4 } });
+    expect(s1.fin.linksTo('e1').map((l) => l.line.id)).toEqual([idOf(1)]);
+    expect(s1.fin.check()).toMatchObject({ n: 3, drift: false, digest: true, slots: 0, bad: 0, links: { multi: 0, disagree: 0, amt: 0 } });
     // its dump into an empty record (a restore): the same, clean
     const dump = s1.dumpPage({ all: true }) as { rows: Record<string, unknown> };
     store.load({ rows: dump.rows });
-    expect(store.fin.check()).toMatchObject({ n: 3, drift: false, digest: true, slots: 0, links: { multi: 0, disagree: 0, amt: 0, legacy: 4 } });
+    expect(store.fin.check()).toMatchObject({ n: 3, drift: false, digest: true, slots: 0, links: { multi: 0, disagree: 0, amt: 0 } });
     // the desk on it: a line's memo and decision change; its entry held (no readable line links it again; its payer kept)
-    const line1 = { id: uuid(1), acct: 'sony', d: '2026-11-28', yen: -1200, bal: 98_800, memo: 'Visaデビット 12 345678 OK STORE', x: 'e1' };
+    const line1 = { id: idOf(1), acct: 'sony', d: '2026-11-28', yen: -1200, bal: 98_800, memo: 'Visaデビット 12 345678 OK STORE', x: 'e1' };
     expect(a('event', ev('d1', 'fin_b', line1))).toEqual({ ok: true });
     expect(a('event', ev('d2', 'fin_b', line({ yen: -1200, x: 'e1' })))).toEqual({ ok: false, error: 'bad_request', detail: 'entry linked' });
     expect(a('event', ev('d3', 'fin_e', entry('e1', { amt: 1200, payer: 'B' })))).toEqual({ ok: false, error: 'bad_request', detail: 'link disagrees' });
     expect(a('event', ev('d4', 'fin_b', { ...line1, gone: now }))).toEqual({ ok: true });
     expect(a('event', ev('d5', 'fin_b', line({ yen: -1200, x: 'e1' })))).toEqual({ ok: true });
-    expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0, legacy: 4 } });
+    expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0 } });
     // B's settlement: A's credit line holds it, and B's phone still edits the entry's memo
     expect(b('event', ev('d6', 'fin_e', entry('s1', { k: 's', ps: 0, cat: '', amt: 5000, payer: 'B', desc: 'Nov' })))).toEqual({ ok: true });
   });

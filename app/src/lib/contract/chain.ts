@@ -1,7 +1,7 @@
 // THE balance chain of a bank statement (docs/finance.md "The desk's import"): each line's balance is the one before
 // plus its yen, the file's first line follows on from the stored line just before it (no day cap: a quiet fortnight
-// is no break) and its last leads into the stored line just after (`tail`). The desk's import (lib/finance/import/)
-// and the sources tool (relay/scripts/fin/plan.ts) alike. Pure.
+// is no break) and its last leads into the stored line just after (`tail`). The desk's import (lib/finance/import/),
+// the owner's rules CLI through it. Pure.
 
 /** `ok` (each balance follows, onto the stored line before and into the one after), `none` (no balances), `broken` (a
  *  line doesn't follow: nothing from it on), `tail` (the file's last balance doesn't lead into the next stored line:

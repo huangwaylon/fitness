@@ -55,7 +55,7 @@ export interface Change {
   net: number;
 }
 
-type GroupKind = 'bulk' | 'clear' | 'undo' | 'moved' | 'import' | 'single';
+type GroupKind = 'bulk' | 'clear' | 'undo' | 'import' | 'single';
 export interface Group { key: string; g: string | null; who: string; at: string; kind: GroupKind; rows: Change[]; net: number }
 
 const parse = (s: string | null): Data | null => {
@@ -105,8 +105,6 @@ export function changeOf(r: FinLogRow): Change | null {
 /** A group's kind by its batch id (desk/batchKind.ts: a ⌘Z, an import or a run, a clear, else a bulk change; one row
  *  alone a single change unless an undo or an import). */
 function kindOfGroup(grp: Pick<Group, 'g' | 'who' | 'rows'>): GroupKind {
-  // (who `imp`: the admin's import, whatever its g: 移行)
-  if (grp.who === 'imp') return 'moved';
   if (!grp.g) return 'single';
   const k = kindOf(grp.g);
   const h = k ? HISTORY_KIND[k] : 'bulk';
@@ -131,8 +129,8 @@ export function groupsOf(changes: readonly Change[]): Group[] {
   return out;
 }
 
-/** Who made it, in words: the member's name, 移行 for the admin's import (`imp`). */
-export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who === 'imp' ? jaEn('移行', 'Migration') : who);
+/** Who made it, in words: the member's name. */
+export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who);
 
 /** When (Tokyo): `11/28 21:04` (the phone's); `full` (the desk's, ISO): `2026-11-28 21:04`. */
 export function whenText(at: string, full = false): string {
@@ -168,14 +166,13 @@ export function changeLine(c: Change, names: Names): string {
   return [subject, kindWord(c.kind), parts.join(jaEn('、', ', '))].filter(Boolean).join(' ');
 }
 
-/** A group's 何を: 一括変更 n件, 消去 n件 (a range's memos and categories emptied), 取り消し (a ⌘Z: its line when one), n件 (the admin's import, by 移行), 取り込み n件 (the
+/** A group's 何を: 一括変更 n件, 消去 n件 (a range's memos and categories emptied), 取り消し (a ⌘Z: its line when one), 取り込み n件 (the
  *  desk's), or the one change's line. */
 export function groupLine(grp: Group, names: Names): string {
   const n = grp.rows.length;
   switch (grp.kind) {
     case 'bulk': return jaEn(`一括変更 ${n}件`, `Bulk change (${n})`);
     case 'clear': return jaEn(`消去 ${n}件`, `Cleared (${n})`);
-    case 'moved': return jaEn(`${n}件`, `${n} ${n === 1 ? 'entry' : 'entries'}`);
     case 'import': {
       // (an import's entries; its bank lines said apart)
       const x = grp.rows.filter((c) => c.type === 'fin_b').length, e = n - x;

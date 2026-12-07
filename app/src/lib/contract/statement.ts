@@ -1,7 +1,7 @@
 // THE statement reader (docs/finance.md "The desk's import"): a file's bytes or text decoded (UTF-8 or Shift_JIS:
 // table.ts), its format told (sources/), its lines read, put oldest first, and the READABLE ones keyed under their
 // account (keyStatement: a line that can't be read takes no n, so it never shifts the keys of the lines after it). The
-// desk's import (ImportPanel.svelte, lib/finance/import/) and the relay's tools (scripts/fin-sources.ts, fin-rules.ts)
+// desk's import (ImportPanel.svelte, lib/finance/import/) and the relay's tools (scripts/fin-rules.ts)
 // alike. Never on a phone (lib/deps.test.ts). Pure.
 import type { PersonId } from '../types.ts';
 import { acctsOf, ACCOUNTS, bankKey, type AcctId } from './bankKey.ts';

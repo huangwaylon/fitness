@@ -6,7 +6,7 @@
 import { memoParts } from '../../../app/src/lib/contract/bankMemo.ts';
 import type { AcctId } from '../../../app/src/lib/contract/bankKey.ts';
 import { isAcct } from '../../../app/src/lib/contract/bankKey.ts';
-import { describeRule, finRulesRead, ruleFor, ruleOf, rulesId, type FinRules, type RuleSet, type RulesChange } from '../../../app/src/lib/contract/finRules.ts';
+import { describeRule, finRulesOf, ruleFor, ruleOf, rulesId, type FinRules, type RuleSet, type RulesChange } from '../../../app/src/lib/contract/finRules.ts';
 import type { PersonId } from '../../../app/src/lib/contract/api.ts';
 import { fold } from '../../../app/src/lib/contract/fold.ts';
 import { isRec } from '../../../app/src/lib/contract/guards.ts';
@@ -16,12 +16,12 @@ import { prepare } from '../../../app/src/lib/finance/import/prepare.ts';
 import { fromOf, stepOf } from '../../../app/src/lib/finance/import/suggest.ts';
 import type { From, StageCtx, StagedLine, StepName } from '../../../app/src/lib/finance/import/types.ts';
 
-/** A rules file (`export`'s: `{rules}`, its id optional and always the owner's; the shape before ids too, read as
- *  contract/finRules.ts finRulesRead reads it) as the record would keep it, or why not. */
+/** A rules file (`export`'s: `{rules}`, its id optional and always the owner's) as the record would keep it, or why
+ *  not. */
 export function rulesFile(v: unknown, owner: PersonId): FinRules | { error: string } {
   if (!isRec(v)) return { error: 'not a JSON object' };
   const { id: _id, ...rest } = v;
-  return finRulesRead({ id: rulesId(owner), rules: [], ...rest }) ?? { error: 'not rules the record takes (contract/finRules.ts finRulesOf: the shape, ids, ≤ 200 rules, ≤ 10 patterns of ≤ 40 characters, none only with --in / --out)' };
+  return finRulesOf({ id: rulesId(owner), rules: [], ...rest }) ?? { error: 'not rules the record takes (contract/finRules.ts finRulesOf: the shape, ids, ≤ 200 rules, ≤ 10 patterns of ≤ 40 characters, none only with --in / --out)' };
 }
 
 /** `add` / `remove`'s flags. */

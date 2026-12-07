@@ -37,7 +37,7 @@ describe('fin_log is never deleted or changed', () => {
   it('no statement in relay/src or relay/scripts touches a fin_log row', () => {
     const hits = [...ts(`${import.meta.dirname}/../src`), ...ts(`${import.meta.dirname}/../scripts`)]
       .flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const))
-      .filter(([, , l]) => FIN_LOG_TOUCH.test(l) && !l.includes('FIN_LOG_TOUCH =') && !l.includes('FIN_LOG_WIPE ='))
+      .filter(([, , l]) => FIN_LOG_TOUCH.test(l) && !l.includes('FIN_LOG_TOUCH ='))
       .map(([f, n]) => `${f.split('/relay/').pop()}:${n}`);
     expect(hits).toEqual([]);
   });

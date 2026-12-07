@@ -135,7 +135,6 @@ describe('paging over 1,001 rows: no gap, no repeat; each filter', () => {
     const gid = l.find((r) => r.g)!.g!;
     for (const [q, f] of [
       [{ who: 'B' }, (r: Row) => r.who === 'B'],
-      [{ who: 'imp' }, (r: Row) => r.who === 'imp'],
       [{ type: 'fin_t' }, (r: Row) => r.type === 'fin_t'],
       [{ type: 'fin_e', who: 'A' }, (r: Row) => r.type === 'fin_e' && r.who === 'A'],
       [{ id: 'e5' }, (r: Row) => r.id === 'e5'],
@@ -154,7 +153,7 @@ describe('paging over 1,001 rows: no gap, no repeat; each filter', () => {
 });
 
 describe('members only: the guest refused every new param, at the Worker and in the record', () => {
-  const bodies = [{}, { id: 'e1' }, { type: 'fin_e' }, { who: 'A' }, { who: 'imp' }, { g: 'dk1-0' }, { after: 3 }, { desc: true }, { limit: 5 }, { id: 'e1', who: 'B', g: 'x', type: 'fin_t', after: 1, desc: false, limit: 100 }];
+  const bodies = [{}, { id: 'e1' }, { type: 'fin_e' }, { who: 'A' }, { who: 'B' }, { g: 'dk1-0' }, { after: 3 }, { desc: true }, { limit: 5 }, { id: 'e1', who: 'B', g: 'x', type: 'fin_t', after: 1, desc: false, limit: 100 }];
   it('the record', () => {
     for (const q of bodies) expect(call(KEY_C, 'finlog', q), JSON.stringify(q)).toEqual({ ok: false, error: 'forbidden' });
   });
@@ -167,7 +166,9 @@ describe('members only: the guest refused every new param, at the Worker and in 
     expect(reached).toEqual([]);
     expect(metas.every((m) => m.role === 'G' && m.st === 'forbidden')).toBe(true);
     // a member's goes through
-    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }))).toEqual({ ok: true, rows: [] });
+    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'B' }))).toMatchObject({ ok: true });
+    // (`imp`, the admin's import's, retired at the go-live: no such writer)
+    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }))).toEqual({ ok: false, error: 'bad_request' });
   });
 });
 
@@ -353,7 +354,7 @@ describe('integrity: the nightly check', () => {
     const r = store.fin.check();
     expect(r).toMatchObject({ drift: false, digest: true, slots: 0, ids: [] });
     const line = logged.filter(([e]) => e === 'fin.check').at(-1)![1];
-    expect(line).toEqual({ n: 3, drift: false, logN: 3, slots: 0, digest: true, multi: 0, disagree: 0, amt: 0, legacy: 0, uncat: 0, head: r.head.h, ms: expect.any(Number) });
+    expect(line).toEqual({ n: 3, drift: false, logN: 3, slots: 0, digest: true, multi: 0, disagree: 0, amt: 0, uncat: 0, head: r.head.h, ms: expect.any(Number) });
     expect(r.head.h).toMatch(/^[0-9a-f]{8}$/);
     // drifted: still no id or amount in the log
     setSlot('fin_e|e3', entry('e3', { amt: 778 }));

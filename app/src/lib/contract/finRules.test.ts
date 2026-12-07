@@ -3,7 +3,7 @@
 // match, a direction's default), the changes and their diff rule by rule. Made-up shops only.
 import { describe, expect, it } from 'vitest';
 import { memoParts } from './bankMemo.ts';
-import { actionText, describeRule, finRulesOf, finRulesRead, newRuleId, patternsOf, ruleFor, ruleOf, rulesDiff, rulesWith, RULE_PATTERN_MAX, RULE_PATTERNS_MAX, RULES_MAX, type FinRules } from './finRules.ts';
+import { actionText, describeRule, finRulesOf, newRuleId, patternsOf, ruleFor, ruleOf, rulesDiff, rulesWith, RULE_PATTERN_MAX, RULE_PATTERNS_MAX, RULES_MAX, type FinRules } from './finRules.ts';
 import { validEvent } from './shopCheck.ts';
 
 const rules = (o: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -46,13 +46,9 @@ describe('finRulesOf', () => {
     expect(finRulesOf(rules({ rules: Array.from({ length: RULES_MAX }, (_, i) => ({ id: `r${i}`, match: [`S${i}`], set: { v: 'p' } })) }))).not.toBeNull();
   });
 
-  it('finRulesRead: this shape as it is; the old one (credit, no ids) as this one: ids r1…, credit a last money-in rule, a not-spending category dropped', () => {
-    expect(finRulesRead(rules())).toEqual(rules());
-    const old = { id: 'A:rules', rules: [{ match: ['FRESHMART'], set: { share: 8000 }, cat: '食費' }, { match: ['ATM'], set: { v: 'n' }, cat: 'x' }], credit: 'p' };
-    expect(finRulesRead(old)).toEqual({ id: 'A:rules', rules: [{ id: 'r1', match: ['FRESHMART'], set: { share: 8000 }, cat: '食費' }, { id: 'r2', match: ['ATM'], set: { v: 'n' } }, { id: 'r3', match: [], dir: 'in', set: { v: 'p' } }] });
-    expect(finRulesRead({ id: 'A:rules', rules: [] , credit: 'n' })!.rules).toEqual([{ id: 'r1', match: [], dir: 'in', set: { v: 'n' } }]);
-    expect(finRulesOf(finRulesRead(old)! as unknown as Record<string, unknown>)).not.toBeNull();
-    for (const d of [{ ...old, credit: 'x' }, { ...old, id: 'G:rules' }, { id: 'A:rules', rules: [{ match: [], set: { v: 'p' } }] }]) expect(finRulesRead(d), JSON.stringify(d)).toBeNull();
+  it('only this shape reads: the one before ids (credit, no ids) never', () => {
+    const old = { id: 'A:rules', rules: [{ match: ['FRESHMART'], set: { share: 8000 }, cat: '食費' }], credit: 'p' };
+    for (const d of [old, { ...old, credit: undefined }, { id: 'A:rules', rules: [{ match: ['ATM'], set: { v: 'n' } }] }]) expect(finRulesOf(d), JSON.stringify(d)).toBeNull();
   });
 });
 

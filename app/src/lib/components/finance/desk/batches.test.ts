@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, finNet, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
 import { sameData } from '#lib/contract/sameData.ts';
+import { finBankOf, pendingOf } from '#lib/contract/finBank.ts';
 import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, inverseOps, logOps, opBatch, planBulk, stalePlan, undoRun, type Batch } from './batches.ts';
 
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'x', cat: 'Dining', ...over });
@@ -123,6 +124,46 @@ describe('the events and the undo', () => {
     const out = undoRun(rows, (t, id) => (t === 'fin_e' && id !== 'r0' ? (e(id) as unknown as Data) : null), 7, () => `dku${k++}`);
     expect([out.batches.map((b) => [b.id, b.label, b.ops.length]), out.skipped]).toEqual([[['dku0', 'Undo import', BATCH_MAX], ['dku1', 'Undo import', 1]], 2]);
     expect(out.batches[0].ops[0].after).toEqual({ ...e('r1'), del: 7 });
+  });
+  it('Undo import of lines a rule decided: each line back to pending, a line the record reads (no `r` without a decision)', () => {
+    const J = (v: unknown) => JSON.stringify(v);
+    const fact = (n: number) => ({ id: `A:sony:2026-11-0${n}:-500:0`, acct: 'sony', d: `2026-11-0${n}`, yen: -500, bal: 100, memo: 'OK STORE' });
+    const after = [{ ...fact(1), v: 'p', cat: 'Dining', r: 'r1' }, { ...fact(2), v: 'n', r: 'out-atm' }, { ...fact(3), x: 'e3', r: 'r2' }];
+    const rows: FinLogRow[] = [
+      [1, '2026-11-03T01:00:00.000Z', 'A', 'fin_b', after[0].id, null, J(after[0]), 'run-x-0'],
+      [2, '2026-11-03T01:00:00.000Z', 'A', 'fin_b', after[1].id, null, J(after[1]), 'run-x-0'],
+      [3, '2026-11-03T01:00:00.000Z', 'A', 'fin_e', 'e3', null, J(e('e3', { amt: 500 })), 'run-x-0'],
+      [4, '2026-11-03T01:00:00.000Z', 'A', 'fin_b', after[2].id, null, J(after[2]), 'run-x-0']
+    ];
+    const now = new Map<string, Data>([...after.map((b): [string, Data] => [b.id, b]), ['e3', e('e3', { amt: 500 }) as unknown as Data]]);
+    const out = undoRun(rows, (_t, id) => now.get(id) ?? null, 7, () => 'dku0');
+    const lines = out.batches.flatMap((b) => b.ops).filter((o) => o.type === 'fin_b');
+    expect(lines.map((o) => o.after)).toEqual([fact(1), fact(2), fact(3)]);
+    for (const o of lines) expect(finBankOf(o.after), String(o.after.id)).not.toBeNull();
+    // (as the Bank tab's pending: the same one function)
+    expect(pendingOf({ ...fact(1), v: 'p', cat: 'Dining', r: 'r1', note: 'ask' })).toEqual({ ...fact(1), note: 'ask' });
+  });
+  it('Undo import in batches: a line\'s unlink and its entry\'s delete always in one group, never past BATCH_MAX', () => {
+    const J = (v: unknown) => JSON.stringify(v);
+    const rows: FinLogRow[] = [], now = new Map<string, Data>();
+    let seq = 0;
+    const put = (type: 'fin_e' | 'fin_b', id: string, data: Data) => (rows.push([++seq, '2026-11-03T01:00:00.000Z', 'A', type, id, null, J(data), 'run-x-0']), now.set(id, data));
+    // a lone entry first (no line names it), so slicing the ops by BATCH_MAX alone would cut a line from its entry
+    put('fin_e', 'lone', e('lone') as unknown as Data);
+    for (let i = 0; i < BATCH_MAX; i++) {
+      const d = `2026-11-${String(1 + (i % 28)).padStart(2, '0')}`, n = Math.floor(i / 28), id = `A:sony:${d}:-500:${n}`;
+      put('fin_e', `x${i}`, e(`x${i}`, { amt: 500 }) as unknown as Data);
+      put('fin_b', id, { id, acct: 'sony', d, yen: -500, bal: 100, memo: 'M', x: `x${i}` });
+    }
+    let k = 0;
+    const out = undoRun(rows, (_t, id) => now.get(id) ?? null, 7, () => `dku${k++}`);
+    expect(out.batches.flatMap((b) => b.ops)).toHaveLength(1 + 2 * BATCH_MAX);
+    expect(out.batches.length).toBeGreaterThan(2);
+    for (const b of out.batches) {
+      expect(b.ops.length).toBeLessThanOrEqual(BATCH_MAX);
+      const entries = new Set(b.ops.filter((o) => o.type === 'fin_e').map((o) => String(o.after.id)));
+      for (const o of b.ops.filter((x) => x.type === 'fin_b')) expect(entries.has(String(o.before!.x)), String(o.after.id)).toBe(true);
+    }
   });
   it('a one-slot batch: its op the slot before (null: empty) and after', () => {
     expect(opBatch('E', '編集', 'fin_e', e('a'), e('a', { amt: 2 }))).toEqual({ id: 'E', label: '編集', ops: [{ type: 'fin_e', before: e('a'), after: e('a', { amt: 2 }) }] });

@@ -229,11 +229,11 @@ describe('お金の管理 (desk): a batch sent', () => {
   });
 
   it('bank lines (kinds bank): kept apart from the ledger, by key; the entries they link', async () => {
-    const line = { id: 'A:k1', acct: 'sony', d: '2026-11-01', yen: -1000, bal: 5000, memo: 'shop', x: 'a' };
+    const line = { id: 'A:sony:2026-11-01:-1000:0', acct: 'sony', d: '2026-11-01', yen: -1000, bal: 5000, memo: 'shop', x: 'a' };
     h.relay = (c) => (c.action === 'snapshot' ? snap(c.body.kinds === 'bank' ? [row(line as never, 'fin_b')] : [row(e('a'))]) : undefined);
     const s = await signedIn();
     await s.load();
-    expect([s.ledger.bad, s.ledger.entries.length, [...s.bank.keys()], [...s.linked]]).toEqual([0, 1, ['A:k1'], [['a', 'A:k1']]]);
+    expect([s.ledger.bad, s.ledger.entries.length, [...s.bank.keys()], [...s.linked]]).toEqual([0, 1, ['A:sony:2026-11-01:-1000:0'], [['a', 'A:sony:2026-11-01:-1000:0']]]);
   });
 
   it('再送 refused: dropped and the record read again whole', async () => {

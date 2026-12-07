@@ -1,7 +1,7 @@
 // The import's stage, its shapes (docs/finance.md "The desk's import"): a statement's lines staged against the member's
 // stored lines (prepare.ts), each new or pending line's defaults set by the precedence (suggest.ts PRECEDENCE), a
 // person's edits over them (apply.ts), and the commit's ops (commit.ts). Shared by the desk (BankImport.svelte) and the
-// relay's tools (scripts/fin-rules.ts preview, scripts/fin/plan.ts): relative imports only. Types and constants only.
+// relay's tools (scripts/fin-rules.ts preview): relative imports only. Types and constants only.
 import type { AcctId } from '../../contract/bankKey.ts';
 import type { Chain } from '../../contract/chain.ts';
 import type { FinBank } from '../../contract/finBank.ts';

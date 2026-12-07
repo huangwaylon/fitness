@@ -1,4 +1,4 @@
-// The owner's import-rules tool's pure parts (scripts/fin/rules.ts): a rules file read (the old shape too), add /
+// The owner's import-rules tool's pure parts (scripts/fin/rules.ts): a rules file read, add /
 // remove from the command line, the preview: a statement staged as the desk stages it, counted by where each line's
 // default comes from, each rule's lines, the defaults a proposed file changes, the pending lines no rule names by
 // merchant. Made-up rules and shops only.
@@ -16,11 +16,10 @@ const R: FinRules = {
 };
 
 describe('a rules file', () => {
-  it('reads the export\'s shape (no id, or another\'s: the owner\'s always) as the record keeps it; the old shape (credit) as this one; refuses the rest', () => {
+  it('reads the export\'s shape (no id, or another\'s: the owner\'s always) as the record keeps it; refuses the rest (the shape before ids too)', () => {
     expect(rulesFile({ rules: R.rules }, 'A')).toEqual(R);
     expect(rulesFile({ id: 'B:rules', rules: [] }, 'A')).toEqual({ id: 'A:rules', rules: [] });
-    expect(rulesFile({ rules: [{ match: ['FRESHMART', 'フレッシュマート'], set: { share: 8000 }, cat: '食費' }, { match: ['WEBSHOP'], set: { v: 'p' } }], credit: 'p' }, 'A')).toEqual(R);
-    for (const v of [[], 'x', { rules: [{ id: 'a', match: [], set: { v: 'p' } }] }, { rules: R.rules, extra: 1 }]) expect(rulesFile(v, 'A'), JSON.stringify(v)).toHaveProperty('error');
+    for (const v of [[], 'x', { rules: [{ match: ['FRESHMART', 'フレッシュマート'], set: { share: 8000 }, cat: '食費' }], credit: 'p' }, { rules: [{ id: 'a', match: [], set: { v: 'p' } }] }, { rules: R.rules, extra: 1 }]) expect(rulesFile(v, 'A'), JSON.stringify(v)).toHaveProperty('error');
   });
 });
 

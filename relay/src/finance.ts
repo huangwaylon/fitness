@@ -1,21 +1,19 @@
 // The shared money on the relay (docs/finance.md "The record"; contract app/src/lib/contract/finance.ts): members only.
 // The `fin_*` rows are ordinary `events` rows; this file adds fin_log (append-only, an op's before/after), the money
-// snapshot, pairing codes, the nightly check, finlog reads and the admin's reset. Counts only in the log.
+// snapshot, pairing codes, the nightly check, finlog reads. Counts only in the log.
 // Free of the Workers runtime (test/finance.test.ts).
 import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finConfigOf, finEntryOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
 import { FIN_TYPES, isFinType, isOwnerType, ownerOfId, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { finBankOf, linkAgrees, type FinBank } from '../../app/src/lib/contract/finBank.ts';
-import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
 import { sameData } from '../../app/src/lib/contract/sameData.ts';
 import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { eventRow, lateRows, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
 import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
-import { FIN_RESET_CONFIRM, finLogRowText, Sha256, sha256Hex } from './finDigest.ts';
+import { finLogRowText, Sha256, sha256Hex } from './finDigest.ts';
 import type { Bind, Sql } from './storeSchema.ts';
 
 export const FIN_TABLES = [
-  // (`who`: the sender, or `imp` (the admin's import, retired 2026-12-06: its rows read as they are); `before` null for a
-  // slot's first op)
+  // (`who`: the sender; `before` null for a slot's first op)
   'CREATE TABLE IF NOT EXISTS fin_log (seq INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, type TEXT NOT NULL, id TEXT NOT NULL, before TEXT, after TEXT NOT NULL)',
   // (one row's history, `finlog {id}`: a row of its own an op, on fin_log, never on `events`)
   'CREATE INDEX IF NOT EXISTS fin_log_id ON fin_log (id, seq)',
@@ -58,14 +56,10 @@ export const FINLOG_SCAN_MAX = 2_000;
 const CHECK_META = 'fin_check';
 /** The meta row of fin_log's digest at the last check: `{seq, h}` (SHA-256 over its rows up to `seq`, rowText). */
 const DIGEST_META = 'fin_digest';
-export { FIN_RESET_CONFIRM };
-/** Whether the money is before its go-live (the record rebuilt from its sources: docs/finance.md "The nightly check"):
- *  `fin_reset` is refused once this is false. Set false at the cutover, with the sources tool's --wipe gone. */
-const FIN_PRE_LIVE = true;
 /** The drifted slots an admin's check returns at most (never logged). */
 const DRIFT_IDS_MAX = 50;
-/** A run of groups (`finlog {run}`): `run-` and a stamp (the desk's import), or `run-src-` and one (scripts/fin-sources.ts;
- *  v2's `run-rebuild-`), its groups `<run>-<i>`. */
+/** A run of groups (`finlog {run}`): `run-` and a stamp (the desk's import), its groups `<run>-<i>`; `run-src-` and
+ *  `run-rebuild-` the pre-go-live rebuilds' (2026-12-05/06), their rows read as they are. */
 const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-((rebuild|src)-)?\w{1,40}$/.test(v);
 /** Whether two JSON texts say the same (contract/sameData.ts: keys in any order); a text that isn't JSON only itself. */
 const sameText = (a: string, b: string): boolean => {
@@ -103,8 +97,6 @@ export class FinCore {
   readsShed = false;
   /** A full fetch's page at least this many rows (FIN_FULL_PAGE_MIN; rows). */
   fullPageMin = FIN_FULL_PAGE_MIN;
-  /** `fin_reset` allowed (FIN_PRE_LIVE; a test closes it). */
-  resetOpen = FIN_PRE_LIVE;
 
   constructor(private readonly b: StoreBase) {}
 
@@ -312,14 +304,13 @@ export class FinCore {
    * (contract/finance.ts finNet, from A's side) from the slots and from the log's last `after`s, for the operator;
    * `bad` the entry slots that don't read. And the links: `links.multi` the entries one owner links by more than one
    * live bank line, `links.disagree` the links whose sign or payer disagrees with their entry (finBank.ts linkAgrees),
-   * each a drift; `links.amt` the links whose |yen| isn't their live entry's |amt| (the desk's `differs`) and
-   * `links.legacy` the lines kept under a key of before the readable ones (contract/bankKey.ts parseBankKey): these
-   * two counted, never a drift; `uncat` the entries whose category isn't one of Settings' (contract/finCats.ts: kept
+   * each a drift; `links.amt` the links whose |yen| isn't their live entry's |amt| (the desk's `differs`), counted,
+   * never a drift; `uncat` the entries whose category isn't one of Settings' (contract/finCats.ts: kept
    * as they are, Settings' move puts them right), counted, never a drift. Two reads of the money's rows (the slots by events_type_person, the log
    * whole), once a night. Its outcome in meta (finDrift: /health/log) and the log (`fin.check`, counts and the head's
    * first 8 hex; an error on a drift); the drifted slots' names (≤ DRIFT_IDS_MAX) only in the reply (the admin's).
    */
-  check(ack = false): { n: number; logN: number; net: number; logNet: number; drift: boolean; bad: number; uncat: number; links: { multi: number; disagree: number; amt: number; legacy: number }; slots: number; ids: string[]; digest: boolean; head: { seq: number; h: string } } {
+  check(ack = false): { n: number; logN: number; net: number; logNet: number; drift: boolean; bad: number; uncat: number; links: { multi: number; disagree: number; amt: number }; slots: number; ids: string[]; digest: boolean; head: { seq: number; h: string } } {
     const t0 = this.b.io.now();
     const entry = (json: string): FinEntry | null => {
       const x = this.b.rowRec(json, 'fin');
@@ -355,12 +346,11 @@ export class FinCore {
     // desk's `differs`, not drift)
     const byId = new Map(slots.map((e) => [e.id, e]));
     const linkN = new Map<string, number>();
-    let disagree = 0, amt = 0, legacy = 0;
+    let disagree = 0, amt = 0;
     for (const [slot, data] of held) {
       if (!slot.startsWith('fin_b|')) continue;
       const x = this.b.rowRec(data, 'fin');
       const b = x ? finBankOf(x) : null;
-      if (b && !parseBankKey(b.id)) legacy++;
       if (!b?.x || b.gone !== undefined) continue;
       const owner = ownerOfId(b.id)!, k = `${owner}|${b.x}`;
       linkN.set(k, (linkN.get(k) ?? 0) + 1);
@@ -368,7 +358,7 @@ export class FinCore {
       if (e && !linkAgrees(owner, b.yen, e)) disagree++;
       if (e && e.del === undefined && Math.abs(e.amt) !== Math.abs(b.yen)) amt++;
     }
-    const links = { multi: [...linkN.values()].filter((n) => n > 1).length, disagree, amt, legacy };
+    const links = { multi: [...linkN.values()].filter((n) => n > 1).length, disagree, amt };
     const cfg = held.get('fin_c|cfg'), cfgRec = cfg === undefined ? null : this.b.rowRec(cfg, 'fin');
     const cats = cfgRec ? finConfigOf(cfgRec)?.cats : undefined;
     const uncat = cats ? slots.filter((e) => e.cat !== '' && !cats.includes(e.cat)).length : 0;
@@ -377,35 +367,8 @@ export class FinCore {
     const head = { seq, h: hash.hex() };
     if (digest || ack) this.b.setMeta(DIGEST_META, JSON.stringify(head));
     this.b.setMeta(CHECK_META, JSON.stringify({ at: this.b.io.now(), n: out.n, drift, slots: drifted.length, digest }));
-    this.b.io.log?.('fin.check', { n: out.n, drift, logN: out.logN, slots: drifted.length, digest, multi: links.multi, disagree: links.disagree, amt: links.amt, legacy: links.legacy, uncat, head: head.h.slice(0, 8), ms: this.b.io.now() - t0 });
+    this.b.io.log?.('fin.check', { n: out.n, drift, logN: out.logN, slots: drifted.length, digest, multi: links.multi, disagree: links.disagree, amt: links.amt, uncat, head: head.h.slice(0, 8), ms: this.b.io.now() - t0 });
     return { ...out, drift, slots: drifted.length, ids: drifted.slice(0, DRIFT_IDS_MAX), digest, head: { seq, h: head.h.slice(0, 8) } };
-  }
-
-  /**
-   * The admin's `fin_reset {confirm, dry?}` (before the go-live alone: FIN_PRE_LIVE; docs/finance.md "The nightly check"): the
-   * money made empty, so the sources tool can replay it: in one transaction every `fin_*` row deleted, fin_log's rows
-   * (StoreBase.wipeFinLog: the one statement that deletes them), the nightly check's meta (its digest's head and its
-   * outcome: the next check starts the log afresh) and a new epoch (every phone drops its copy and fetches again).
-   * The rows' event ids stay known (an op sent before is a duplicate, never kept again). Refused without
-   * FIN_RESET_CONFIRM; `dry`: the counts alone. Counts only (in the log too). Dump first: the tool requires it.
-   */
-  reset(o: Rec): Reply {
-    if (!this.resetOpen) return fail('forbidden', 'the money is live: no reset');
-    if (o.confirm !== FIN_RESET_CONFIRM) return fail('bad_request', `it deletes the money: pass confirm: '${FIN_RESET_CONFIRM}' (dump first)`);
-    const dry = o.dry === true, sql = this.b.io.sql;
-    const r = this.b.io.tx(() => {
-      const types: Record<string, number> = Object.fromEntries(FIN_TYPES.map((t) => [t, 0]));
-      for (const x of sql.exec<{ type: string; n: number }>(`SELECT type, count(*) AS n FROM events WHERE ${TYPES_IN} GROUP BY type`, ...FIN_TYPES).toArray()) types[x.type] = Number(x.n);
-      const log = Number(sql.exec<{ n: number }>('SELECT count(*) AS n FROM fin_log').toArray()[0]?.n ?? 0);
-      if (dry) return { types, fin_log: log };
-      sql.exec(`DELETE FROM events WHERE ${TYPES_IN}`, ...FIN_TYPES);
-      this.b.wipeFinLog();
-      sql.exec('DELETE FROM meta WHERE k IN (?, ?)', DIGEST_META, CHECK_META);
-      return { types, fin_log: log, rev: this.b.bumpRev(false) };
-    });
-    this.b.io.log?.('fin.reset', { dry, ...r.types, fin_log: r.fin_log });
-    if (!dry) this.b.tellAll();
-    return { ok: true, dry, ...r };
   }
 
   /** The last nightly check's drift (/health/log's `finDrift`): 0 none, else the drifted slots (at least 1: the

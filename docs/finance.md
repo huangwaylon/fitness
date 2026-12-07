@@ -127,8 +127,8 @@ keyboard, online only (Not sent with Retry re-sends the same event ids). English
 ## The desk's import
 取り込み (`desk/ImportPanel.svelte`, lazy): a statement dropped, chosen or pasted, read in the browser only (UTF-8 or
 Shift_JIS), its format told (`contract/sources/`), its account picked from the format's (`acctsOf`).
-- **Staging** (`lib/finance/import/`: `types`, `prepare`, `suggest`, `apply`, `commit`; the desk's, the CLI's and the
-  sources plan's one core): `prepare` once per file and record read, `apply` per edit. A line's state: **decided**
+- **Staging** (`lib/finance/import/`: `types`, `prepare`, `suggest`, `apply`, `commit`; the desk's and the CLI's one
+  core): `prepare` once per file and record read, `apply` per edit. A line's state: **decided**
   (stored, unchanged in meaning; a moved memo or balance updates the line alone), **new**, **pending**, **differs**
   (its entry deleted or of other yen; a balance moved in a group of the same day and yen), **missing** (stored, absent
   from the file's days), **can't import**.
@@ -153,7 +153,7 @@ Shift_JIS), its format told (`contract/sources/`), its account picked from the f
   sets an entry's memo: it is the line's shop (`memoDesc`), and `note` stays the person's own. With no step's
   category, the merchant's last (same sign, `hint`) pre-fills it; only Settings' (`config.cats`).
 - **Commit:** one run (`batchKind` `run`), groups of at most `BATCH_MAX` ops, a line never split; the same file again
-  sends nothing. **Undo import** puts the whole run back (`finlog {run}`); its left-out lines open in Bank.
+  sends nothing. **Undo import** puts the whole run back (`finlog {run}`; a line never split from its entries); its left-out lines open in Bank.
 
 ## Import rules
 A member's own `fin_r`, on the record, never in the repo: ONE module, `contract/finRules.ts` (`finRulesOf`, `ruleFor`,
@@ -162,8 +162,7 @@ A member's own `fin_r`, on the record, never in the repo: ONE module, `contract/
   patterns (an alias is another pattern), empty only with `dir` (`'in'`·`'out'`: a default for that direction, e.g.
   money in); `acct` narrows it to an account; `set` a share (`{share}`) or personal / not spending (`{v}`); `cat`
   never on a not-spending rule. At most `RULES_MAX` rules of `RULE_PATTERNS_MAX` patterns of `RULE_PATTERN_MAX`
-  chars. Rules of the shape before ids (with `credit`) still read (`finRulesRead`) till the owner's are rewritten;
-  the desk and the CLI write only this one.
+  chars; `finRulesOf` is the one reader and check (no other shape reads).
 - **Where in the precedence:** step **rule**, after every specific link and before the past decision. The Bank tab's
   **Apply rules to pending** applies them to the pending lines, previewed, one group.
 - **Amended** on the desk (Settings → Import rules, view only till Edit; an import row's **Make a rule**, prefilled,
@@ -193,15 +192,14 @@ refusal a minute.
 ## The nightly check
 `fincheck` (`relay/src/nightly.ts`) holds two invariants: every `fin_*` slot is exactly its last fin_log `after`, and
 fin_log up to the last check's head (`fin_digest`) hashes the same, so a past row changed, deleted or rolled back
-drifts while an append doesn't; links are checked too (an entry linked twice, sign or payer disagreeing); `uncat` counts entries of a category
-Settings lacks. A drift logs
-`fin.check` as an error (counts only) and sets `/health/log`'s `finDrift` (the `alert` issue). A digest drift is sticky
-till it's looked into; a slot's clears when fixed. `fin_reset` exists only before the go-live (`FIN_PRE_LIVE`). What to
-do: [runbooks](finance-runbooks.md#nightly-check-and-reset).
+drifts while an append doesn't; links are checked too (an entry linked twice, sign or payer disagreeing); `uncat`
+counts entries of a category Settings lacks. A drift logs `fin.check` as an error (counts only) and sets
+`/health/log`'s `finDrift` (the `alert` issue). A digest drift is sticky till it's looked into; a slot's clears when
+fixed. Nothing deletes the money (no reset). What to do: [runbooks](finance-runbooks.md#nightly-check).
 
-## Sources
-Till the go-live the record is rebuilt from the old app's sheet, each account's statements and the pinned decisions by
-`relay/scripts/fin-sources.ts`; the plan must reproduce the old balance (parity) before it writes ([runbooks](finance-runbooks.md#sources)).
+## Went live 2026-12-07
+The record is the money's only copy, never rebuilt (the sources tool, the old sheet and the reset retired). Bank
+data comes in by the desk's import alone; rules, the check, backups and restore: [runbooks](finance-runbooks.md).
 
 ## Budgets
 - **Rows:** a few dozen written a day; `finlog` and the nightly check read within the record's budget

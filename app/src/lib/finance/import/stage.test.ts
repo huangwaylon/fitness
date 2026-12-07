@@ -451,9 +451,9 @@ describe('the memo and the import rules (the precedence: suggest.ts PRECEDENCE)'
     expect(ops(ls).filter((x) => x.type === 'fin_b').map((x) => x.after.r ?? null).slice(0, 3)).toEqual([null, null, 'web']);
   });
 
-  it('a person’s own note stays (a rule never writes one); v3’s “Rule: …” note dropped as the line is written again', () => {
+  it('a person’s own note stays (a rule never writes one)', () => {
     const lines = f();
-    const ctx = ctxOf([], [kept(lines[0], { v: undefined, note: 'ask うめ' }), kept(lines[2], { v: undefined, note: 'Rule: WEBSHOP' })], [], { rules: rules() });
+    const ctx = ctxOf([], [kept(lines[0], { v: undefined, note: 'ask うめ' }), kept(lines[2], { v: undefined })], [], { rules: rules() });
     const o = ops(staged(lines, ctx)).filter((x) => x.type === 'fin_b');
     expect(o.slice(0, 3).map((x) => [x.after.note ?? null, x.after.r ?? null])).toEqual([['ask うめ', 'fm'], [null, 'fm'], [null, 'web']]);
   });

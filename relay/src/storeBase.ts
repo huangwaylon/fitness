@@ -8,8 +8,6 @@ import { keepMetrics, MIGRATIONS, SCHEMA, type Bind, type Sql } from './storeSch
 export type Rec = Record<string, unknown>;
 /** A store reply. */
 export type Reply = Rec & { ok: boolean };
-/** The one statement deleting fin_log's rows (wipeFinLog; test/metrics-kept.test.ts allows it alone). */
-const FIN_LOG_WIPE = 'DELETE FROM fin_log';
 
 export const fail = (error: ApiError, detail?: string): Fail => (detail ? { ok: false, error, detail } : { ok: false, error });
 
@@ -28,8 +26,8 @@ export interface StoreIO {
   /** A stored row that isn't JSON (or not an object) was skipped, at `where` (a fold's name): the log's warning
    *  (`store.corrupt`), once a request per place. */
   corrupt?(where: string): void;
-  /** Events to the log: the stored ledger's (ledgerReady's `ledger.seed`, ledgerCheck's `ledger.drift`, farmKept's `farm.refused`), todoMigrate's `todo.migrate`, the money's (finance.ts: `fin.check`, `fin.import`, `fin.pair`, `fin.reset`). */
-  log?(e: 'ledger.seed' | 'ledger.drift' | 'farm.refused' | 'share' | 'todo.migrate' | 'fin.check' | 'fin.import' | 'fin.pair' | 'fin.reset', d: Record<string, string | number | boolean>): void;
+  /** Events to the log: the stored ledger's (ledgerReady's `ledger.seed`, ledgerCheck's `ledger.drift`, farmKept's `farm.refused`), todoMigrate's `todo.migrate`, the money's (finance.ts: `fin.check`, `fin.import`, `fin.pair`). */
+  log?(e: 'ledger.seed' | 'ledger.drift' | 'farm.refused' | 'share' | 'todo.migrate' | 'fin.check' | 'fin.import' | 'fin.pair', d: Record<string, string | number | boolean>): void;
   /** A `todo` row was kept (やること's reminders: the object re-arms its alarm, pusher.ts). */
   onTodo?(): void;
 }
@@ -45,11 +43,8 @@ export class StoreBase {
   /** The places a corrupt row was skipped this request (each told once). */
   readonly told = new Set<string>();
   readonly io: StoreIO;
-  /** The SQL unguarded (keepMetrics): wipeFinLog's alone. */
-  private readonly raw: Sql;
 
   constructor(io: StoreIO) {
-    this.raw = io.sql;
     this.io = { ...io, sql: keepMetrics(io.sql) };
     for (const s of SCHEMA) this.io.sql.exec(s);
     this.migrate();
@@ -108,12 +103,6 @@ export class StoreBase {
     this.setMeta('rev', `e${n}`);
     if (tell) this.tellAll();
     return `e${n}`;
-  }
-
-  /** Every fin_log row deleted: the money's pre-go-live reset alone (finance.ts FinCore.reset, in its transaction).
-   *  fin_log is append-only otherwise: the one statement that deletes its rows, past keepMetrics (FIN_LOG_WIPE). */
-  wipeFinLog(): void {
-    this.raw.exec(FIN_LOG_WIPE);
   }
 
   /** The admin's change (a new epoch, a load) to the open phones: `changed` at the newest `at` (`ingest`, never

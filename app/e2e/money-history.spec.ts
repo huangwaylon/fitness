@@ -83,31 +83,32 @@ test.describe('the desk: 変更履歴', () => {
     await expect(groups(page)).toHaveCount(30);
   });
 
-  test('the 11-28 carry-over (who imp, a sync- run) reads 移行 n件 by 移行; the CSV holds the filtered history, formula-like text kept as text', async ({ page, context }) => {
+  test('a member\'s group of several reads Bulk change (2) by its member; the CSV holds the filtered history, formula-like text kept as text', async ({ page, context }) => {
     const rec = await openDesk(page, context);
-    // (the live record's shape: the 11-28 sync's run, who imp)
-    rec.legacyImport([
-      { type: 'fin_e', data: { id: 's1', k: 'x', d: '2026-11-02', amt: 1200, payer: 'A', ps: 5000, desc: '=1+1', cat: 'Other' } },
-      { type: 'fin_e', data: { id: 's2', k: 'x', d: '2026-11-03', amt: 800, payer: 'B', ps: 5000, desc: 'パン', cat: 'Other' } }
-    ], 'sync-20261128');
+    expect(rec.events('A', [
+      { type: 'fin_e', data: { id: 's1', k: 'x', d: '2026-11-02', amt: 1200, payer: 'A', ps: 5000, desc: '=1+1', cat: '' } },
+      { type: 'fin_e', data: { id: 's2', k: 'x', d: '2026-11-03', amt: 800, payer: 'B', ps: 5000, desc: 'パン', cat: '' } }
+    ])).toMatchObject({ ok: true });
     await page.locator('[data-tab="history"]').click();
-    const moved = groups(page).first();
-    await expect(moved).toHaveAttribute('data-log-group', 'moved');
-    await expect(moved.locator('.who')).toHaveText('Migration');
-    await expect(moved.locator('.what')).toHaveText('2 entries');
-    await moved.locator('button[aria-expanded]').click();
-    await expect(moved.locator('[data-log-row]')).toHaveCount(2);
+    const bulk = groups(page).first();
+    await expect(bulk).toHaveAttribute('data-log-group', 'bulk');
+    await expect(bulk.locator('.what')).toHaveText('Bulk change (2)');
+    await bulk.locator('button[aria-expanded]').click();
+    await expect(bulk.locator('[data-log-row]')).toHaveCount(2);
+    const who = (await bulk.locator('.who').textContent())!.trim();
 
-    await page.locator('[data-lf="who"]').selectOption('imp');
-    await expect(groups(page)).toHaveCount(1);
+    await page.locator('[data-lf="who"]').selectOption('A');
+    await expect(groups(page).first()).toHaveAttribute('data-log-group', 'bulk');
     const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('[data-log-export]').click()]);
     expect(csv.suggestedFilename()).toBe('okane-history-2026-11-04.csv');
     const lines = readFileSync((await csv.path())!, 'utf8').split('\r\n');
     expect(lines[0]).toBe('﻿When,Who,Batch,Kind,ID,Subject,Change,Balance effect (A side),Group');
-    expect(lines.slice(1, -1)).toEqual([
-      expect.stringMatching(/^2026-11-04 12:\d\d,Migration,2 entries,Entry,s2,パン,added \/ Amount: ¥800 \/ .*,-400,\S+$/),
-      expect.stringMatching(/^2026-11-04 12:\d\d,Migration,2 entries,Entry,s1,'=1\+1,"added \/ Amount: ¥1,200 \/ .*",600,\S+$/)
+    // (newest first: the group's two rows, then the seed's own by A, every one A's)
+    expect(lines.slice(1, 3)).toEqual([
+      expect.stringMatching(/^2026-11-04 12:\d\d,[^,]+,Bulk change \(2\),Entry,s2,パン,added \/ Amount: ¥800 \/ .*,-400,\S+$/),
+      expect.stringMatching(/^2026-11-04 12:\d\d,[^,]+,Bulk change \(2\),Entry,s1,'=1\+1,"added \/ Amount: ¥1,200 \/ .*",600,\S+$/)
     ]);
+    expect(lines.slice(1, -1).every((l) => l.split(',')[1] === who)).toBe(true);
     expect(lines.at(-1)).toBe('');
   });
 
@@ -218,22 +219,22 @@ test.describe('the phone: 変更履歴', () => {
     await ctx.close();
   });
 
-  test('a batch of several (the retired admin import\'s): 2件 by 移行, a ▸ that opens to its rows', async ({ browser }) => {
+  test('a batch of several (a member\'s group): 一括変更 2件, a ▸ that opens to its rows', async ({ browser }) => {
     const record = newRecord();
-    record.legacyImport([{ type: 'fin_e', data: SUPER }, { type: 'fin_e', data: { ...SUPER, id: 'e-2', desc: 'パン' } }], 'sync-20261128');
+    expect(record.events('B', [{ type: 'fin_e', data: SUPER }, { type: 'fin_e', data: { ...SUPER, id: 'e-2', desc: 'パン' } }])).toMatchObject({ ok: true });
     const { ctx, page } = await phone(browser, record);
     await press(page.locator('[data-fin-settings]'));
     await press(page.locator('[data-fin-open-history]'));
-    const moved = page.locator('[data-fin-history="all"] [data-fin-change="moved"]');
-    const caret = () => moved.locator('.hist__caret').evaluate((el) => getComputedStyle(el, '::before').content);
-    await expect(moved.locator('.entry__desc')).toHaveText('2件');
+    const several = page.locator('[data-fin-history="all"] [data-fin-change="bulk"]');
+    const caret = () => several.locator('.hist__caret').evaluate((el) => getComputedStyle(el, '::before').content);
+    await expect(several.locator('.entry__desc')).toHaveText('一括変更 2件');
     expect(await caret()).toBe('"▸"');
-    await expect(moved.locator('.entry__meta')).toHaveText(/^移行 · 11\/4 12:\d\d$/);
-    await expect(moved.locator('[data-fin-change-row]').first()).toBeHidden();
-    await press(moved.locator('summary'));
+    await expect(several.locator('.entry__meta')).toHaveText(/^うめ · 11\/4 12:\d\d$/);
+    await expect(several.locator('[data-fin-change-row]').first()).toBeHidden();
+    await press(several.locator('summary'));
     await expect.poll(caret).toBe('"▾"');
-    await expect(moved.locator('[data-fin-change-row]')).toHaveCount(2);
-    await expect(moved.locator('[data-fin-change-row]').first()).toBeVisible();
+    await expect(several.locator('[data-fin-change-row]')).toHaveCount(2);
+    await expect(several.locator('[data-fin-change-row]').first()).toBeVisible();
     await ctx.close();
   });
 

@@ -3,7 +3,6 @@
 // state, the balance chain (contract/chain.ts), the missing lines, and each step's candidates (suggest.ts PRECEDENCE:
 // the entries a settlement, a recurring month or a look-alike may be, a transfer, the debit a refund is of, the rule,
 // the merchant's past and its last category). The work is here; apply.ts is cheap per edit. Pure.
-import { parseBankKey } from '../../contract/bankKey.ts';
 import { memoDesc, memoParts, type MemoParts } from '../../contract/bankMemo.ts';
 import { chainOf } from '../../contract/chain.ts';
 import { linkAgrees, type FinBank } from '../../contract/finBank.ts';
@@ -160,10 +159,10 @@ export function prepare(lines: readonly StatementLine[], ctx: StageCtx): Prep {
     out.push(pl);
   }
   // the stored lines of the file's days (both ends when the format holds whole days) that it doesn't have: gone. None
-  // for an account whose statements aren't complete, nor across a break; a line kept before the keys never.
+  // for an account whose statements aren't complete, nor across a break.
   if (ctx.complete && (chain === 'ok' || chain === 'none') && ok.length)
     for (const b of stored) {
-      if (!parseBankKey(b.id) || !(ctx.src.wholeDays ? b.d >= lo && b.d <= hi : b.d > lo && b.d < hi)) continue;
+      if (!(ctx.src.wholeDays ? b.d >= lo && b.d <= hi : b.d > lo && b.d < hi)) continue;
       const label = memoDesc(b.memo);
       out.push(none(blank({ key: b.id, row: null, d: b.d, yen: b.yen, bal: b.bal, memo: b.memo, label, approval: null, held: b, state: 'missing', entry: { desc: label, cat: '', ps: ctx.share }, offAs: 'p', why: 'Not in this statement any more: marked gone' })));
     }

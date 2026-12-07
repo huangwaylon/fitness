@@ -3,8 +3,9 @@
 // `group`, relay/src/store.ts) under a batch id, so ⌘Z can send the inverse as another. A bulk change is previewed
 // first: its row count and what it moves the balance by. Pure.
 import { finClean, finNet, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
+import { pendingOf } from '#lib/contract/finBank.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
-import { BATCH_MAX, opOf, type Batch, type Op } from '#lib/finance/ops.ts';
+import { BATCH_MAX, opOf, packOps, type Batch, type Op } from '#lib/finance/ops.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import { swallowed } from '#lib/quiet.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -114,13 +115,9 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
 export const stalePlan = (p: Pick<BulkPlan, 'batch'>, current: (type: FinType, id: string) => Data | null): boolean =>
   p.batch.ops.some((op) => !sameData(current(op.type, String(op.after.id)), op.before));
 
-/** A slot written first by `after`, undone: an entry deleted; a bank line back to its facts alone (pending: a line is
- *  never removed, contract/finBank.ts). */
-function undone(type: FinType, after: Data, now: number): Data {
-  if (type !== 'fin_b') return { ...after, del: now };
-  const { x: _x, v: _v, cat: _c, note: _n, ...facts } = after;
-  return facts;
-}
+/** A slot written first by `after`, undone: an entry deleted; a bank line back to pending (contract/finBank.ts
+ *  pendingOf: its decision and the rule that made it gone; a line is never removed). */
+const undone = (type: FinType, after: Data, now: number): Data => (type === 'fin_b' ? pendingOf(after) : { ...after, del: now });
 
 /** A slot read now (its data, or null: empty). */
 export type Current = (type: FinType, id: string) => Data | null;
@@ -175,12 +172,25 @@ export function logOps(rows: readonly { type: string; before: string | null; aft
   return out;
 }
 
+/** The inverse's ops by line: each bank line's op with the entries it names before or after (its link's entry, a
+ *  differs line's old one), in their order; an entry no line names its own unit. */
+function byLine(ops: readonly Op[]): Op[][] {
+  const lineOf = new Map<string, string>();
+  for (const op of ops)
+    if (op.type === 'fin_b') for (const x of [op.before?.x, op.after.x]) if (typeof x === 'string') lineOf.set(x, String(op.after.id));
+  const units = new Map<string, Op[]>();
+  for (const op of ops) {
+    const id = String(op.after.id), k = op.type === 'fin_b' ? `b|${id}` : lineOf.has(id) ? `b|${lineOf.get(id)!}` : `e|${id}`;
+    (units.get(k) ?? units.set(k, []).get(k)!).push(op);
+  }
+  return [...units.values()];
+}
+
 /** Undo import: a run's fin_log rows (`finlog {run}`) put back (inverseOps over logOps; only entries and lines: what a
- *  run writes), as batches of at most BATCH_MAX ops (`id()` each one's id), and how many were left as they are
- *  (changed since). */
+ *  run writes), as batches of at most BATCH_MAX ops (`id()` each one's id), a line never split from its entries (an
+ *  entry's delete and its line's unlink in one group: byLine, packOps), and how many were left as they are (changed
+ *  since). */
 export function undoRun(rows: readonly FinLogRow[], current: (type: 'fin_e' | 'fin_b', id: string) => Data | null, now: number, id: () => string): { batches: Batch[]; skipped: number } {
   const inv = inverseOps(logOps(rows.map((r) => ({ seq: r[0], type: r[3], before: r[5], after: r[6] }))), (t, k) => (t === 'fin_e' || t === 'fin_b' ? current(t, k) : null), now);
-  const batches: Batch[] = [];
-  for (let i = 0; i < inv.ops.length; i += BATCH_MAX) batches.push({ id: id(), label: 'Undo import', ops: inv.ops.slice(i, i + BATCH_MAX) });
-  return { batches, skipped: inv.skipped };
+  return { batches: packOps(byLine(inv.ops), (ops) => ({ id: id(), label: 'Undo import', ops })), skipped: inv.skipped };
 }

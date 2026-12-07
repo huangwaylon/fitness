@@ -20,7 +20,6 @@ import { IslandRoom, type Env } from '../src/index.ts';
 import { SILENT_MS } from '../src/room.ts';
 import { LIVE_V } from '../../app/src/lib/contract/live-protocol.ts';
 import { IslandStore, twice } from '../src/storeObject.ts';
-import { FIN_RESET_CONFIRM } from '../src/finance.ts';
 import { IslandLog } from '../src/logObject.ts';
 import { CAPS_SAVE_MS, LogCore, type RelayEvent } from '../src/log.ts';
 import { adminSecret, adminSig, PLACES_OPS, placesSecret } from '../src/sign.ts';
@@ -186,7 +185,7 @@ describe('IslandStore', () => {
     const n = asked;
     expect(JSON.parse((s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' })) as { body: string }).body)).toMatchObject({ ok: true });
     expect(asked).toBe(n);
-    const { meta } = await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }));
+    const { meta } = await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'B' }));
     expect(meta).toMatchObject({ action: 'finlog', st: 'ok' });
   });
 
@@ -227,11 +226,12 @@ describe('IslandStore', () => {
     expect(added()).toContainEqual({ e: 'do.error', l: 2, d: { where: 'notify', name: 'Error', msg: 'reset' } });
   });
 
-  it('fin_import: retired (2026-12-06: scripts/fin-sources.ts sends ordinary ops), refused and nothing written', async () => {
+  it('fin_import (retired 2026-12-06) and fin_reset (retired at the go-live, 2026-12-07): refused, nothing written or deleted', async () => {
     const s = make();
     const rows = [{ type: 'fin_e', data: { id: 'i1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: '', cat: '' } }];
     log.writes = () => Promise.resolve({ pct: 0 });
     expect(await admin(s, { op: 'fin_import', rows })).toEqual({ status: 200, body: { ok: false, error: 'bad_request' } });
+    expect(await admin(s, { op: 'fin_reset', confirm: 'reset-the-money-pre-go-live' })).toEqual({ status: 200, body: { ok: false, error: 'bad_request' } });
     expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fincheck' })))).body)).toMatchObject({ ok: true, n: 0 });
   });
 
@@ -459,16 +459,6 @@ describe('IslandStore', () => {
     expect(await s.adminSigned(...(await sign({ op: 'rev' })))).toMatchObject({ status: 200 });
     const again = await sign({ op: 'rev' });
     expect(await s.adminSigned(...again)).toEqual({ status: 409, body: 'replayed' });
-  });
-
-  it('fin_reset: the admin\'s signed op, its confirm required, each signature once', async () => {
-    const s = make();
-    expect((await admin(s, { op: 'fin_reset' })).body).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fin_reset', confirm: FIN_RESET_CONFIRM, dry: true }, String(NOW - 1))))).body)).toEqual({ ok: true, dry: true, types: { fin_e: 0, fin_t: 0, fin_c: 0, fin_b: 0, fin_r: 0 }, fin_log: 0 });
-    const once = await sign({ op: 'fin_reset', confirm: FIN_RESET_CONFIRM }, String(NOW - 2));
-    const r = await s.adminSigned(...once);
-    expect([r.status, JSON.parse(r.body)]).toMatchObject([200, { ok: true, dry: false, rev: 'e2' }]);
-    expect(await s.adminSigned(...once)).toEqual({ status: 409, body: 'replayed' });
   });
 
   it('PLACES_KEY signs the places ops only, each signature once; off without it', async () => {

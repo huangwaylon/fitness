@@ -47,7 +47,6 @@ import { finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
 import { BANK_FIXED, finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
 import { FIN_RULES_CHARS } from '../../app/src/lib/contract/finRules.ts';
 import { unknownCat } from '../../app/src/lib/contract/finCats.ts';
-import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
 import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
 import { saveName } from '../../app/src/lib/contract/roomSave.ts';
@@ -85,7 +84,7 @@ const UPLOADS_KEEP_MS = 60 * 86_400_000;
  *  `at` its look through the removals has reached (its cursor). */
 const TOMB_META = 'tomb_cut', TOMB_REV = '~t', TOMB_SCAN = 'tomb_scan';
 /** The admin ops taken once per signature (a replay within the window would restore, start an epoch or purge again). */
-const ADMIN_ONCE = ['restore', 'rev', 'logpurge', 'fin_reset'];
+const ADMIN_ONCE = ['restore', 'rev', 'logpurge'];
 /** How long their signatures are remembered: past the signature's own window (±5 minutes) on both sides. */
 const ADMIN_SEEN_MS = 10 * 60_000;
 const utf8 = new TextEncoder();
@@ -761,7 +760,6 @@ export class StoreCore {
       return broken ? 'link disagrees' : null;
     }
     if (type !== 'fin_b') return null;
-    if (!held && !parseBankKey(data.id)) return 'not a line key';
     if (held && BANK_FIXED.some((k) => held[k] !== data[k])) return 'facts fixed';
     if (data.x === undefined) return null;
     const row = this.base.slotRow(`fin_e|${String(data.x)}`);

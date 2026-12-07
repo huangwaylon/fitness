@@ -43,13 +43,12 @@ const isText = (v: unknown, max: number): v is string => isClean(v, max, true);
 
 /** A line from an op's data, its known keys only, each well-formed (texts already clean, the memo NFKC), or null: its
  *  id `<P>:…`, a key (contract/bankKey.ts) naming its own account, date and yen; yen never 0, a decision `x` or `v`
- *  (never both), `cat` only on a personal line, `r` (a rule's id) only on a decided one. (An id of another shape is a line kept before the keys were readable,
- *  read as it is: the relay keeps no new one, relay/src/store.ts finRefusal.) */
+ *  (never both), `cat` only on a personal line, `r` (a rule's id) only on a decided one. */
 export function finBankOf(d: Rec): FinBank | null {
   if (!only(d, ['id', 'acct', 'd', 'yen', 'bal', 'memo', 'gone', 'x', 'v', 'cat', 'r', 'note'])) return null;
   if (!isFinId(d.id) || !ownerOfId(d.id) || !isAcct(d.acct) || !isLocalDate(d.d) || !isInt(d.yen, -FIN_AMT_MAX, FIN_AMT_MAX) || d.yen === 0) return null;
   const k = parseBankKey(d.id);
-  if (k && (k.acct !== d.acct || k.d !== d.d || k.yen !== d.yen)) return null;
+  if (!k || k.acct !== d.acct || k.d !== d.d || k.yen !== d.yen) return null;
   if ((d.bal !== null && !isInt(d.bal, -BAL_MAX, BAL_MAX)) || !isText(d.memo, FIN_DESC) || d.memo.normalize('NFKC') !== d.memo) return null;
   if (d.gone !== undefined && !isMs(d.gone)) return null;
   if (d.x !== undefined && (!isFinId(d.x) || d.v !== undefined)) return null;
@@ -63,6 +62,14 @@ export function finBankOf(d: Rec): FinBank | null {
     ...(d.v !== undefined && { v: d.v as 'p' | 'n' }), ...(d.cat !== undefined && { cat: d.cat as string }),
     ...(d.r !== undefined && { r: d.r as string }), ...(d.note !== undefined && { note: d.note as string })
   };
+}
+
+/** A line back to pending: its facts and its person's `note`, the decision (`x`, `v`, `cat`) and the rule that made it
+ *  (`r`) gone, so it reads (finBankOf: no `r` without a decision). The Bank tab's change, Undo import's line written
+ *  first by the run. @public (the desk) */
+export function pendingOf<T extends { x?: unknown; v?: unknown; cat?: unknown; r?: unknown }>(b: T): Omit<T, 'x' | 'v' | 'cat' | 'r'> {
+  const { x: _x, v: _v, cat: _c, r: _r, ...rest } = b;
+  return rest;
 }
 
 /**

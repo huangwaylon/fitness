@@ -25,7 +25,7 @@ export const bankKey = (owner: PersonId, acct: AcctId, d: string, yen: number, n
 /** A key's fields; its shape only (the date's calendar and the account are the line's: finBank.ts). */
 const KEY = /^([AB]):([a-z][a-z0-9]{0,15}):(\d{4}-\d{2}-\d{2}):(-?[1-9]\d{0,8}):(0|[1-9]\d{0,3})$/;
 export interface KeyParts { owner: PersonId; acct: string; d: string; yen: number; n: number }
-/** A key's parts, or null: not a key (a line kept before 2026-12-06 has a UUID one: legacy). @public (relay/) */
+/** A key's parts, or null: not a key. */
 export function parseBankKey(id: unknown): KeyParts | null {
   const m = typeof id === 'string' ? KEY.exec(id) : null;
   return m ? { owner: m[1] as PersonId, acct: m[2], d: m[3], yen: Number(m[4]), n: Number(m[5]) } : null;

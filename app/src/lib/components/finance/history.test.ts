@@ -77,22 +77,18 @@ describe('batches', () => {
     const cleared = groupsOf([row(e({ id: 'a' }), e({ id: 'a', desc: '' }), { g: 'dkx1' }), row(e({ id: 'b' }), e({ id: 'b', desc: '' }), { g: 'dkx1' })].map(ch));
     expect(groupLine(cleared[0], names)).toBe('消去 2件');
   });
-  it('a ⌘Z reads 取り消し (its line when one row); the admin\'s import (who imp, a sync- run or an imp- one) n件, by 移行', () => {
+  it('a ⌘Z reads 取り消し (its line when one row); the desk\'s import 取り込み n件', () => {
     const undo1 = groupsOf([ch(row(e({ amt: 3400 }), e(), { g: 'dkuX', who: 'A' }))]);
     expect([undo1[0].kind, groupLine(undo1[0], names)]).toEqual(['undo', '取り消し: スーパー ¥3,400 → ¥3,200']);
     const undo2 = groupsOf([ch(row(e({ id: 'a', del: 1 }), e({ id: 'a' }), { g: 'dkuY' })), ch(row(e({ id: 'b', del: 1 }), e({ id: 'b' }), { g: 'dkuY' }))]);
     expect(groupLine(undo2[0], names)).toBe('取り消し 2件');
-    const sync = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'sync-1', who: 'imp' })), ch(row(null, e({ id: 'b' }), { g: 'sync-1', who: 'imp' }))]);
-    expect([sync[0].kind, groupLine(sync[0], names), whoName(sync[0].who, names)]).toEqual(['moved', '2件', '移行']);
-    const imp = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'imp-2026', who: 'imp' }))]);
-    expect([imp[0].kind, groupLine(imp[0], names), whoName(imp[0].who, names)]).toEqual(['moved', '1件', '移行']);
     // the desk's 取り込み: a member's batch `dki…` (its first event id the group), 取り込み n件 by that member
     const desk = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiX-0', who: 'B' })), ch(row(null, e({ id: 'b' }), { g: 'dkiX-0', who: 'B' }))]);
     expect([desk[0].kind, groupLine(desk[0], names), whoName(desk[0].who, names)]).toEqual(['import', '取り込み 2件', 'うめ']);
     // (the desk's English: the same groups)
     applyLocale('en');
-    expect([groupLine(undo1[0], names), groupLine(undo2[0], names), groupLine(sync[0], names), whoName(sync[0].who, names), groupLine(desk[0], names)])
-      .toEqual(['Undo: スーパー ¥3,400 → ¥3,200', 'Undo (2)', '2 entries', 'Migration', 'Import 2']);
+    expect([groupLine(undo1[0], names), groupLine(undo2[0], names), groupLine(desk[0], names)])
+      .toEqual(['Undo: スーパー ¥3,400 → ¥3,200', 'Undo (2)', 'Import 2']);
     // an import's bank lines (`fin_b`) said apart from its entries, their subject the memo
     const mixed = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiY-0', who: 'A' })), ch(row(null, { id: 'A:x1', acct: 'sony', d: '2026-11-03', yen: -500, bal: 1000, memo: 'OK STORE' }, { g: 'dkiY-0', who: 'A', type: 'fin_b' }))]);
     expect(groupLine(mixed[0], names)).toBe('Import 1 · 1 bank lines');

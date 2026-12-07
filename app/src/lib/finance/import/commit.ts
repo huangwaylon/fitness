@@ -12,18 +12,13 @@ import { apply, lineEntry } from './apply.ts';
 import { prepare } from './prepare.ts';
 import type { StageCtx, StagedLine } from './types.ts';
 
-/** TRANSITION (v3, 2026-12-07): the note a rule's decision wrote then, dropped when the line is written again (a note
- *  is its person's own now; the rule is `r`). */
-const RULE_NOTE = /^Rule: /;
-
 /** A line's ops: a differs line's old entry deleted (when asked), its new entry (if its act writes one), then its
  *  fin_b (a rule's decision with its id, `r`); none for a line unchanged (a decided line's memo or balance moved: the
  *  line alone, its decision kept). `now` a missing line's `gone`, an old entry's `del`. @internal (exported for the tests) */
 export function lineOps(l: StagedLine, acct: AcctId, me: PersonId, now: number, newId: () => string): Op[] {
   if (l.state === 'bad' || l.unresolved) return [];
   const h = l.held;
-  const note = h?.note !== undefined && !RULE_NOTE.test(h.note) ? h.note : undefined;
-  const facts: FinBank = { id: l.key, acct, d: l.d, yen: l.yen, bal: l.bal, memo: l.memo, note, r: l.rule?.id };
+  const facts: FinBank = { id: l.key, acct, d: l.d, yen: l.yen, bal: l.bal, memo: l.memo, note: h?.note, r: l.rule?.id };
   let after: FinBank;
   const ops: Op[] = [];
   if (l.state === 'missing') {

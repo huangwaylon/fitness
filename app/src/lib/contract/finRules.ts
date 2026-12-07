@@ -1,5 +1,5 @@
 // A member's import rules (`fin_r`, docs/finance.md "Import rules"): THE one module for them. The shape the record keeps
-// (finRulesOf, the relay's check through contract/shopCheck.ts; finRulesRead for reading, the old shape too), a rule made
+// (finRulesOf, the relay's check through contract/shopCheck.ts, and every reader's), a rule made
 // from typed parts (ruleOf), matching (ruleFor), the words for one (describeRule), a change to the list (rulesWith) and
 // the change two lists make, rule by rule (rulesDiff: History, the CLI). The desk (lib/finance/import/, RulesPanel.svelte,
 // RuleForm.svelte), the owner's CLI (relay/scripts/fin-rules.ts) and the tests all go through here. Its owner's alone
@@ -55,56 +55,33 @@ export const rulesId = (me: 'A' | 'B'): string => `${me}:rules`;
 export const FIN_RULES_CHARS = 120_000;
 
 const RULE_KEYS = ['id', 'match', 'dir', 'acct', 'set', 'cat'] as const;
-function readRule(r: unknown, legacy: boolean): FinRule | null {
-  if (!isRec(r) || !only(r, legacy ? ['match', 'set', 'cat'] : RULE_KEYS)) return null;
-  const { id, match, dir, acct, set } = r;
-  let { cat } = r;
-  if (!legacy && (typeof id !== 'string' || !RULE_ID.test(id))) return null;
+function readRule(r: unknown): FinRule | null {
+  if (!isRec(r) || !only(r, RULE_KEYS)) return null;
+  const { id, match, dir, acct, set, cat } = r;
+  if (typeof id !== 'string' || !RULE_ID.test(id)) return null;
   if (dir !== undefined && dir !== 'in' && dir !== 'out') return null;
   if (acct !== undefined && !isAcct(acct)) return null;
-  if (!Array.isArray(match) || match.length > RULE_PATTERNS_MAX || (!match.length && (legacy || dir === undefined))) return null;
+  if (!Array.isArray(match) || match.length > RULE_PATTERNS_MAX || (!match.length && dir === undefined)) return null;
   if (!match.every((p) => isClean(p, RULE_PATTERN_MAX) && foldKey(p) !== '') || new Set(match).size !== match.length) return null;
   if (!isRec(set)) return null;
   const s: RuleSet | null = only(set, ['share']) && isBp(set.share) ? { share: set.share } : only(set, ['v']) && (set.v === 'p' || set.v === 'n') ? { v: set.v } : null;
-  if (!s || (cat !== undefined && !isClean(cat, FIN_CAT))) return null;
-  // (a category on not spending: refused; an old rule's dropped as it's read)
-  if (cat !== undefined && 'v' in s && s.v === 'n') {
-    if (!legacy) return null;
-    cat = undefined;
-  }
+  if (!s || (cat !== undefined && (!isClean(cat, FIN_CAT) || ('v' in s && s.v === 'n')))) return null;
   return {
-    id: legacy ? '' : (id as string), match: [...(match as string[])], ...(dir !== undefined && { dir }), ...(acct !== undefined && { acct }),
+    id, match: [...(match as string[])], ...(dir !== undefined && { dir }), ...(acct !== undefined && { acct }),
     set: s, ...(cat !== undefined && { cat: cat as string })
   };
 }
 
 /** A member's rules from an op's data (`{id: '<P>:rules', rules}`, texts clean), or null: at most RULES_MAX rules of
  *  distinct ids, each 0…RULE_PATTERNS_MAX distinct patterns of RULE_PATTERN_MAX characters (none folding to nothing; none
- *  only with a `dir`), no category on not spending. THE record's check (only this shape is written). */
+ *  only with a `dir`), no category on not spending. THE record's check and every reader's (the desk, the relay's tools).
+ *  @public (the relay's tools) */
 export function finRulesOf(d: Record<string, unknown>): FinRules | null {
   if (!only(d, ['id', 'rules']) || typeof d.id !== 'string' || !/^[AB]:rules$/.test(d.id)) return null;
   if (!Array.isArray(d.rules) || d.rules.length > RULES_MAX) return null;
-  const rules = d.rules.map((r) => readRule(r, false));
+  const rules = d.rules.map(readRule);
   if (rules.some((r) => r === null) || new Set(rules.map((r) => r!.id)).size !== rules.length) return null;
   return { id: d.id, rules: rules as FinRule[] };
-}
-
-/**
- * A member's rules as the record holds them, for reading: this shape (finRulesOf), or the one before 2026-12-07 (its
- * rules without ids, `credit` money in's default), read as this one: ids `r1`… in order, and `credit` a last rule
- * `{match: [], dir: 'in'}` (a category on a not-spending rule dropped). Only finRulesOf's shape is ever written: the
- * owner's rules are rewritten once (`fin-rules import`), then the old shape reads no more (TRANSITION: delete after).
- * @public (the desk, the relay's tools)
- */
-export function finRulesRead(d: Record<string, unknown>): FinRules | null {
-  const now = finRulesOf(d);
-  if (now || !only(d, ['id', 'rules', 'credit']) || typeof d.id !== 'string' || !/^[AB]:rules$/.test(d.id)) return now;
-  if (!Array.isArray(d.rules) || d.rules.length > RULES_MAX || (d.credit !== undefined && d.credit !== 'p' && d.credit !== 'n')) return null;
-  const rules = d.rules.map((r) => readRule(r, true));
-  if (rules.some((r) => r === null)) return null;
-  const out = (rules as FinRule[]).map((r, i) => ({ ...r, id: `r${i + 1}` }));
-  if (d.credit !== undefined) out.push({ id: `r${out.length + 1}`, match: [], dir: 'in', set: { v: d.credit as 'p' | 'n' } });
-  return out.length > RULES_MAX ? null : { id: d.id, rules: out };
 }
 
 /** What a rule decides for a line: the rule (its id and index), the set, its category ('' none) and its words for the

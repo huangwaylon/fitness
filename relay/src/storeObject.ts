@@ -462,8 +462,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    * - `wx {refresh?, s?, fx?}`: the room's real weather (index.ts wxAdmin): fetch it now, put a fixture timeline in, or
    *   say how it is;
    * - the shared money: `fincheck {ack?}`: the nightly check now (its balance the
-   *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check); `fin_reset {confirm,
-   *   dry?}`: before the go-live, every money row and fin_log's deleted, a new epoch (finance.ts reset).
+   *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check).
    */
   private async admin(o: Record<string, unknown>): Promise<Record<string, unknown>> {
     const storage = this.ctx.storage;
@@ -570,9 +569,6 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       // the shared money (finance.ts)
       case 'fincheck':
         return { ok: true, ...this.core.fin.check(o.ack === true) };
-      // the money made empty before its go-live, for the sources tool's replay (finance.ts reset: its confirm; `dry`)
-      case 'fin_reset':
-        return this.core.fin.reset(o);
       case 'load': {
         const r = this.core.load(o);
         await this.arm();
