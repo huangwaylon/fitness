@@ -95,6 +95,8 @@ promoted ([runbook §9](ops/runbook.md#9-the-record)). All-zero activity = no Wa
 batch. An event failing `PARK_AFTER` times is parked (`queue.poison`, counted on the sync pill, never dropped); held
 events (`holdMs`, undo) wait; `bad_request` / `too_large` drop with a message; `unauthorized` → pairing; others back
 off. `store/view.ts composeModel` shows queued events at once; かいがら is the cached [ledger](#the-ledger) plus unsent rows.
+Its server-clock `now` is never before a row the phone holds: an acked event's row (`addOwnRows`, the record's `at`,
+`since` unmoved) would otherwise read as not yet made (the harvest's 受け取る undone until the minute tick, 2026-12-07).
 
 <a id="live-sync"></a>
 ### When it syncs

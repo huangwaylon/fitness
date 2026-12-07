@@ -123,3 +123,23 @@ describe('the wallet in the composed model', () => {
     expect(composeModel({ ...base, wallets: undefined }, q, NOW).state.wallets).toBeUndefined();
   });
 });
+
+// The Sunday harvest froze on its end card (the user, 2026-12-07): the ack put my 受け取る into the cache at the
+// record's `at`, a few ms past the phone's server-clock `now` (the skew trails the server by the reply's latency) and
+// past `since` (unmoved by own rows), so the model dropped it as a future row: 島へ戻る found the week still waiting on
+// me and kept the overlay up until the minute tick.
+describe('my own stored rows are never in the future', () => {
+  const SUN = Date.parse('2026-12-06T11:00:00.000Z'); // Sun 20:00 JST: the week's harvest open
+  const week = (): SnapshotRows => ({
+    metrics: (['A', 'B'] as const).map((p): SnapshotRows['metrics'][number] => ['2026-12-01T12:00:00.000Z', p, '2026-12-01', 'steps', 12000]),
+    events: []
+  });
+  const cache = applySnapshot(null, { me: 'A', rev: 'r1', now: new Date(SUN).toISOString(), rows: week() }, SUN);
+
+  it('the harvest the record just stored counts for me at once, though its `at` is past the phone’s now', () => {
+    expect(composeView(cache, [], SUN).harvest?.confirmedBy).toEqual([]);
+    const stored = { ...cache, rows: mergeRows(cache.rows, { events: [[new Date(SUN + 40).toISOString(), 'A', 'h1', 'harvest', JSON.stringify({ week: '2026-11-30' })]] }) };
+    expect(composeView(stored, [], SUN).harvest?.confirmedBy).toEqual(['A']);
+    expect(composeModel(stored, [], SUN).now).toBe(SUN + 40);
+  });
+});

@@ -2,7 +2,7 @@
 import type { EventRow } from '#lib/contract/api.ts';
 import type { Who } from '#lib/types.ts';
 import { foldEvents, lastLockAt, reduce, type State } from '#lib/model/state.ts';
-import { eventIds } from '#lib/model/snapshot.ts';
+import { eventIds, newestEventAt } from '#lib/model/snapshot.ts';
 import type { QueuedEvent } from '#lib/sync/queue.ts';
 import type { SnapshotCache } from '#lib/sync/cache.ts';
 
@@ -18,7 +18,8 @@ export interface ComposedModel {
 
 /**
  * Queued events become rows stamped just after the newest server row (in queue order) on the server's clock, so
- * read-time rules (the wallet balance, the harvest week) judge them as the server will.
+ * read-time rules (the wallet balance, the harvest week) judge them as the server will; `now` is never before a row
+ * the cache or the queue holds.
  * `prev`: the last result; its state is reused when the rows and the queued rows are the same (reduce is the
  * expensive part). Live rows pass their `rev` so locked weeks' earnings are reused across
  * States, unless a queued row is stamped before the latest lock (an old offline tap): the server will stamp it
@@ -27,8 +28,11 @@ export interface ComposedModel {
 export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[], clientNow: number, prev?: ComposedModel | null): ComposedModel {
   const known = eventIds(cache.rows);
   const seen = new Set<string>();
+  // (never before a row the phone holds: my own stored rows come in at the record's `at`, `since` unmoved, and the
+  // skew trails the server by a reply's latency; a row past `now` would read as not yet made, the harvest's 受け取る
+  // undone until the minute tick, 2026-12-07)
   const lastAt = cache.since ? Date.parse(cache.since) : 0;
-  let floor = Number.isNaN(lastAt) ? 0 : lastAt;
+  let floor = Math.max(Number.isNaN(lastAt) ? 0 : lastAt, newestEventAt(cache.rows));
   const extra: EventRow[] = [];
   // (the ones the record hasn't acknowledged: its wallets don't hold them yet, model/shop.ts)
   const unsent = new Set<string>();
