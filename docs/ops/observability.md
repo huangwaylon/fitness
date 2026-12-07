@@ -86,8 +86,10 @@ record, smokes against the test copy (same quota: keep it to a few rows).
   limits (Cloudflare)** (the relay with `CF_ANALYTICS_TOKEN`, 10 min cached; amber 60 %, red 85 %: [bots.md](../bots.md)).
 
 ### The rows-written budget (the account's 100k a day)
-An `events` row writes ~8 rows (row, index entries, `ids`, a replaced slot); **a new index writes a row per existing
-row** (budget a migration); an editor session ~6k an hour; places-details ~3.5k a run.
+A slot op writes ~11-12 rows: the new row and its 4 index entries (`id`, `slot`, `events_at`, `events_type_person`;
+`events_late` too when late), its `ids` row, and the replaced row with its 4 entries deleted (the clock is in memory,
+no meta row: storeBase.ts `nextAt`). **A new index writes a row per existing row** (budget a migration:
+[decisions](../decisions.md)); an editor session ~6k an hour; places-details ~3.5k a run.
 - **The guard** (log.ts `writes`, `WRITE_SHED_PCT` 80; test copy `WRITES_SHED_PCT` 20): past it (the account's count
   from Cloudflare every 10 min, else the log's own) the log keeps only errors and optional writing admin ops get **429
   `budget`**; `/health/log` says `wshed`. Phones' writes go on.
@@ -102,12 +104,12 @@ GB-s (hibernated free), 5M rows read, 100k written, 5 GB. A generous day for thr
 | Liveness (auto-answered heartbeat) | 0 | ≤ 36 | ~60 | | |
 | Intents (~2,000) and nudges | 0 | 100 | ~100 | | ~2,000 |
 | Snapshots (~300) | 300 | 300 | ~30 | ~3,000 | |
-| `events` writes (~100 batches) | 100 | 200 | ~10 | ~1,000 | ~1,000 |
+| `events` writes (~100 batches, ~11-12 rows a slot op) | 100 | 200 | ~10 | ~1,000 | ~1,200 |
 | Shortcut ingests (~50) | 50 | 100 | ~5 | ~15,000 | ~1,500 |
 | Weather tick (48) | 0 | ~96 | ~10 | | ~48 |
 | The log (~150 batches, a `req` per `/api`) | ~150 | ~790 | ~10 | ~2,000 | ~2,500 |
 | 英語すごろく online (an hour) | 0 | ~30 | ~250 | ~50 | ~260 |
-| **Total** | **~720 (0.7 %)** | **~1,770 (1.8 %)** | **~630 (4.8 %)** | **~22,050 (0.4 %)** | **~7,310 (7 %)** |
+| **Total** | **~720 (0.7 %)** | **~1,770 (1.8 %)** | **~630 (4.8 %)** | **~22,050 (0.4 %)** | **~7,510 (7.5 %)** |
 
 ### Account-wide
 Shared by relay, relay-test, gym-bot and its-bot; 5 cron triggers, 4 used. A day: gym-bot ~110 Worker req, ~120 DO

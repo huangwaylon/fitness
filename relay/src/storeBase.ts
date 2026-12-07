@@ -38,7 +38,8 @@ export interface HeldRow { person: string; date: string; metric: string; value: 
 
 /** The record's shared state and writes (store.ts StoreCore holds one; its parts, storeBooks/storeShop/storeDump, share it). */
 export class StoreBase {
-  /** The record's clock (meta `last_at`): the last `at` handed out. */
+  /** The record's clock: the last `at` handed out, kept in memory (a write a row cheaper than meta's). At start the
+   *  newest `at` stored (events, metrics, uploads; meta `last_at`, written before 2026-12-08, as a floor). */
   lastAt: number;
   /** The places a corrupt row was skipped this request (each told once). */
   readonly told = new Set<string>();
@@ -48,8 +49,21 @@ export class StoreBase {
     this.io = { ...io, sql: keepMetrics(io.sql) };
     for (const s of SCHEMA) this.io.sql.exec(s);
     this.migrate();
-    this.lastAt = Number(this.meta('last_at') ?? 0);
+    this.lastAt = this.storedLastAt();
     if (this.meta('rev') === null) this.setMeta('rev', 'e1');
+  }
+
+  /** The newest `at` the record holds, in ms (each table's max read by its `at` index: a row each). */
+  private storedLastAt(): number {
+    const r = this.io.sql.exec<{ e: string | null; m: string | null; u: string | null }>(
+      'SELECT (SELECT max(at) FROM events) AS e, (SELECT max(at) FROM metrics) AS m, (SELECT max(at) FROM uploads) AS u'
+    ).toArray()[0];
+    let ms = Number(this.meta('last_at') ?? 0) || 0;
+    for (const at of [r?.e, r?.m, r?.u]) {
+      const t = at ? Date.parse(at) : NaN;
+      if (t > ms) ms = t;
+    }
+    return ms;
   }
 
   /** The migrations not run yet, in order (meta `schema_v`), each with its mark in one transaction. */
@@ -114,7 +128,6 @@ export class StoreBase {
   /** The next `at`: strictly after every one handed out before. */
   nextAt(): string {
     this.lastAt = Math.max(this.io.now(), this.lastAt + 1);
-    this.setMeta('last_at', String(this.lastAt));
     return new Date(this.lastAt).toISOString();
   }
 
@@ -123,7 +136,6 @@ export class StoreBase {
     const ms = Date.parse(at);
     if (ms > this.lastAt) {
       this.lastAt = ms;
-      this.setMeta('last_at', String(ms));
       return false;
     }
     return ms < this.lastAt;

@@ -462,6 +462,40 @@ describe('events', () => {
   });
 });
 
+describe('the clock (an `at` strictly after every one before)', () => {
+  const ev = (id: string, value: number) => ({ id, type: 'pref', data: { key: 'moveGoal', value } });
+  const atOf = (id: string) => db.db.prepare('SELECT at FROM events WHERE id = ?').get(id)?.at;
+
+  it('kept in memory: an event writes no meta row; a restart resumes after the newest stored `at`', () => {
+    // 2026-12-08 cost review: nextAt rewrote meta `last_at` on every event (a row written each)
+    const writes: string[] = [];
+    const inner = db.sql;
+    db.sql = { exec: (q: string, ...b: never[]) => (/meta/.test(q) && /^\s*(INSERT|UPDATE)/i.test(q) && writes.push(q), inner.exec(q, ...b)) } as typeof inner;
+    store = make();
+    for (let i = 0; i < 3; i++) expect(a('event', ev(`p${i}`, 500 + i)).ok).toBe(true); // same ms: +1 each
+    expect(writes).toEqual([]);
+    expect(db.db.prepare("SELECT v FROM meta WHERE k = 'last_at'").get()).toBeUndefined();
+    expect(atOf('p2')).toBe('2026-11-02T03:00:00.002Z');
+    now = T0 - 60_000; // the clock behind the record (a restart on a host whose clock is slow)
+    store = make();
+    expect(a('event', ev('p3', 600)).ok).toBe(true);
+    // (p0..p2 share one slot: the newest kept; the next after it)
+    expect(atOf('p3')).toBe('2026-11-02T03:00:00.003Z');
+  });
+
+  it('a record from before keeps its meta `last_at` as a floor, and the metrics’ newest counts too', () => {
+    db.db.exec("INSERT INTO meta (k, v) VALUES ('last_at', '" + String(T0 + 5000) + "')");
+    db.db.exec("INSERT INTO metrics (at, person, date, metric, value) VALUES ('2026-11-02T03:00:09.000Z', 'A', '2026-11-02', 'steps', 1)");
+    store = make();
+    expect(a('event', ev('p1', 500)).ok).toBe(true);
+    expect(atOf('p1')).toBe('2026-11-02T03:00:09.001Z');
+    db.db.exec("DELETE FROM metrics; DELETE FROM events");
+    store = make();
+    expect(a('event', ev('p2', 501)).ok).toBe(true);
+    expect(atOf('p2')).toBe('2026-11-02T03:00:05.001Z');
+  });
+});
+
 describe('events (a batch)', () => {
   it('keeps them in order, each as `event` would, with each stored row’s `at`; one notice for the lot', () => {
     a('event', { id: 's1', type: 'spend', data: { spendId: 'sp1', item: 'snack', bells: 40 } });
