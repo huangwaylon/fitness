@@ -5,6 +5,7 @@ import { configureStorage, type KV } from './storage.ts';
 import { configureTransport } from './transport.ts';
 import { enqueue, enqueueAll, flush, queued, ackedEvents, lastSentAt, nextRetryAt, PARK_AFTER, releaseHeld, STUCK_MS, unpark, unsentStuck } from './queue.ts';
 import { setKey } from './pairing.ts';
+import { localDateAt } from '#lib/contract/tokyo.ts';
 
 const logged = vi.hoisted(() => [] as [string, Record<string, unknown>, number | undefined][]);
 vi.mock('./logLite.ts', async (orig) => ({ ...(await orig<typeof import('./logLite.ts')>()), log: (e: string, d: Record<string, unknown>, l?: number) => void logged.push([e, d, l]) }));
@@ -243,7 +244,7 @@ describe('a queue that never wedges (health A3: sync #1, #18, #19)', () => {
     answer = (b) => ({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: false, error: 'unavailable' })) });
     let t = T;
     for (let i = 0; i < 2 * PARK_AFTER + 2; i++) await flush(() => (t += 400_000));
-    expect(queued()).toEqual([expect.objectContaining({ id: bad.id, parked: true, autoDay: new Date().toDateString() })]);
+    expect(queued()).toEqual([expect.objectContaining({ id: bad.id, parked: true, autoDay: localDateAt(t) })]);
     const n = bodies.length;
     await flush(() => (t += 400_000));
     expect(bodies.length).toBe(n);

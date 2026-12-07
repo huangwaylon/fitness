@@ -208,7 +208,7 @@ describe('live: connecting', () => {
     expect(FakeWS.all).toHaveLength(2);
   });
 
-  it('reconnects with doubling backoff after a drop, reset by a welcome', () => {
+  it('reconnects with doubling backoff after a drop, reset by a socket that lived 30 s past its welcome', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5); // no jitter
     live.start();
     last().drop();
@@ -221,10 +221,27 @@ describe('live: connecting', () => {
     expect(FakeWS.all).toHaveLength(2);
     vi.advanceTimersByTime(1);
     expect(FakeWS.all).toHaveLength(3);
+    last().pongs = true;
     last().welcome();
+    vi.advanceTimersByTime(30_000);
     last().drop();
     vi.advanceTimersByTime(1000);
     expect(FakeWS.all).toHaveLength(4);
+  });
+
+  it('a relay that welcomes and then drops each socket: the backoff still grows (no reconnect a second for ever)', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // no jitter
+    live.start();
+    const gaps: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const n = FakeWS.all.length;
+      last().welcome();
+      last().drop(1006);
+      let ms = 0;
+      while (FakeWS.all.length === n && ms < 60_000) (vi.advanceTimersByTime(100), (ms += 100));
+      gaps.push(ms);
+    }
+    expect(gaps).toEqual([1000, 2000, 4000, 8000, 15_000]);
   });
 
   it('stays parked after a refused key, a replacement or a version change, until shown again', () => {
@@ -470,11 +487,14 @@ describe('live: messages', () => {
 describe('live: days open (nothing piles up)', () => {
   it('a hundred reconnects leave the timers of one socket (pings, the reconnect)', () => {
     live.start();
+    last().pongs = true;
     last().welcome();
     const timers = vi.getTimerCount();
     for (let i = 0; i < 100; i++) {
+      vi.advanceTimersByTime(30_000); // a socket that lived: the backoff starts over
       last().drop();
       vi.advanceTimersByTime(5000); // past the backoff (1 s ± 25 %): a new socket
+      last().pongs = true;
       last().welcome();
     }
     expect(FakeWS.all).toHaveLength(101);
@@ -830,7 +850,7 @@ describe('live: the outbox kept across a kill', () => {
 
   it('a すごろく move made before Tokyo midnight goes again after a welcome past it (its game the room keeps 2 days); a world one is told dropped', async () => {
     const d = tokyoDayNum(Date.now()) - 1;
-    const sg = { v: 3, c: 7, kind: 'sg', g: 'abcdefghij', i: 3, a: 'roll' };
+    const sg = { v: 3, c: 7, kind: 'sg', g: 'abcdefghij', i: 3, a: 'roll' } as KeptOut['m'];
     disk = { [KEY]: [{ c: 5, d, m: { v: 3, c: 5, kind: 'world', op: 'watered', id: 'fl:1:1' } }, { c: 7, d, m: sg }] };
     const a = boot(), dropped: unknown[] = [];
     a.onDrop!((i) => dropped.push(i));
@@ -859,6 +879,27 @@ describe('live: the outbox kept across a kill', () => {
     key = 'cd'.repeat(32);
     expect(make().metrics!().pending).toBe(0);
     configureStorage({ local: null });
+  });
+
+  it('in localStorage: only messages the relay would read come back (another build’s, garbled or not an intent: left out)', () => {
+    const m = new Map<string, string>();
+    configureStorage({ local: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) } });
+    online = false;
+    make().send({ kind: 'world', op: 'watered', id: 'fl:1:2' });
+    return Promise.resolve().then(() => {
+      const o = JSON.parse(m.get('island.liveOutbox')!) as { k: string; es: KeptOut[] };
+      const d = tokyoDayNum(Date.now()), good = o.es[0];
+      const bad = [{ c: 2, d, m: { v: 3, c: 2, kind: 'world', op: 'boom' } }, { c: 3, d, m: { v: 99, c: 3, kind: 'world', op: 'watered', id: 'fl:1:2' } }, { c: 4, d, m: { v: 3, kind: 'hello', key: KEY } }, { c: 5, d, m: 'junk' }, { c: 'x', d, m: good.m }, null];
+      m.set('island.liveOutbox', JSON.stringify({ k: o.k, es: [good, ...bad] }));
+      const b = make();
+      expect(b.metrics!().pending).toBe(1);
+      online = true;
+      b.start();
+      last().welcome();
+      expect(last().sent.filter((x) => x.kind !== 'hello' && x.kind !== 'ping')).toEqual([good.m]);
+      b.stop();
+      configureStorage({ local: null });
+    });
   });
 });
 
@@ -1152,6 +1193,39 @@ describe('live: the room’s admission ticket', () => {
     await vi.advanceTimersByTimeAsync(2600);
     await made(1);
     expect(last().protocols).toHaveLength(2);
+    a.stop();
+  });
+
+  it('paired again while a ticket is being made: the socket goes with the new key’s ticket and hello, never the old person’s', async () => {
+    const a = ticketed();
+    a.start();
+    // (the ticket is on its way: the pairing page stops and starts the socket under the new key)
+    const NEW = 'cd'.repeat(32);
+    key = NEW;
+    a.stop();
+    a.start();
+    await made(1);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(FakeWS.all).toHaveLength(1);
+    expect(await ticketOwner(last().protocols![1], { KEY_A: NEW }, Date.now())).toBe('A');
+    last().open();
+    expect(last().sent[0]).toMatchObject({ kind: 'hello', key: NEW });
+    a.stop();
+  });
+
+  it('the key changed between the ticket and the open: that socket goes, and one for the new key comes', async () => {
+    const a = ticketed();
+    a.start();
+    await made(1);
+    const NEW = 'cd'.repeat(32);
+    key = NEW;
+    last().open();
+    expect(last().sent.some((m) => m.kind === 'hello')).toBe(false);
+    expect(FakeWS.all[0].closed).not.toBeNull();
+    await made(2);
+    expect(await ticketOwner(last().protocols![1], { KEY_A: NEW }, Date.now())).toBe('A');
+    last().open();
+    expect(last().sent[0]).toMatchObject({ kind: 'hello', key: NEW });
     a.stop();
   });
 

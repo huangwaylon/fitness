@@ -411,7 +411,32 @@ export class LiveBackend implements Backend {
     }, wait);
   }
 
-  async #flush(reconcile: boolean): Promise<void> {
+  /** The flush under way (its outcome shown too: #flushed), and the one trailing flush asked for meanwhile (whatever
+   *  came since goes in it; every caller meanwhile waits for it), with whether any of them reconciles. Overlapping
+   *  callers each ran #flushed on the one shared result: its toasts, wallets and rows twice. */
+  #flushing: Promise<void> | null = null;
+  #trailing: Promise<void> | null = null;
+  #trailReconcile = false;
+
+  #flush(reconcile: boolean): Promise<void> {
+    if (!this.#flushing) {
+      const p = this.#flushOnce(reconcile).finally(() => {
+        if (this.#flushing === p) this.#flushing = null;
+      });
+      this.#flushing = p;
+      return p;
+    }
+    this.#trailReconcile ||= reconcile;
+    const next = () => {
+      this.#trailing = null;
+      const r = this.#trailReconcile;
+      this.#trailReconcile = false;
+      return this.#flush(r);
+    };
+    return (this.#trailing ??= this.#flushing.then(next, next));
+  }
+
+  async #flushOnce(reconcile: boolean): Promise<void> {
     if (this.#retryTimer) clearTimeout(this.#retryTimer);
     this.#retryTimer = null;
     // (only a flush with something to send paces: a refresh's over an empty queue sends nothing)

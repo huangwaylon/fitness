@@ -9,7 +9,7 @@ import { localDateAt } from '#lib/contract/tokyo.ts';
 import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import { getKey, getStoredMe, storeMe } from '#lib/sync/storage.ts';
-import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued } from '#lib/sync/queue.ts';
+import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued, type FlushOnly } from '#lib/sync/queue.ts';
 import { whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
@@ -27,6 +27,9 @@ type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest' | 'kept';
 
 /** A background read's floor (a phone shown again, back online). */
 const READ_FLOOR_MS = 30_000;
+/** What this app sends of the queue it shares with the island's page (a tab of it open beside): お金's own ops only, the
+ *  island's left to it (its flush shows their acks: wallets, rows). */
+const isFin: FlushOnly = (e) => e.type.startsWith('fin_');
 
 class StandaloneMoney implements MoneySource {
   /** `pair`: no key yet; `guest`: the guest's key (メンバー専用). */
@@ -150,18 +153,18 @@ class StandaloneMoney implements MoneySource {
   }
 
   async #flush(): Promise<void> {
-    if (!queued().length) return;
-    const r = await flush();
+    if (!queued().some(isFin)) return;
+    const r = await flush(Date.now, { only: isFin });
     this.#tick++;
     if (r.error === 'offline') this.offline = true;
     else if (r.sent) this.offline = false;
     // an op the record refused (left the queue: it would be refused every time) is said, as the island's are
     // (store/live.ts state.saveFailed): its 追加しました was only the queue's
-    if (r.dropped.some((e) => e.type.startsWith('fin_'))) toasts.show(t('fin.toast.failed'), 4000);
+    if (r.dropped.some(isFin)) toasts.show(t('fin.toast.failed'), 4000);
     if (r.sent) void this.#read();
     // the next try when the queue says (a backoff), never a loop of our own
     if (this.#retry) clearTimeout(this.#retry);
-    const at = nextRetryAt();
+    const at = nextRetryAt(Date.now(), isFin);
     if (at !== null) this.#retry = setTimeout(() => void this.#flush(), Math.max(1000, at - Date.now()));
   }
 

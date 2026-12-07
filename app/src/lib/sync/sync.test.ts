@@ -246,6 +246,51 @@ describe('write queue', () => {
     expect(x).toBe(y);
     expect(calls).toHaveLength(1);
   });
+  it('`only`: /money sends its own fin_* events, the island’s left queued for the island’s page (its acks are its own)', async () => {
+    const fin = (e: { type: string }) => e.type.startsWith('fin_');
+    const island = enqueue('harvest', { week: '2026-10-26' });
+    const money = enqueue('fin_e', { id: 'e1' });
+    const r = await flush(Date.now, { only: fin });
+    expect(calls.map((c) => c.id)).toEqual([money.id]);
+    expect(r.acked.map((e) => e.id)).toEqual([money.id]);
+    expect(r.remaining).toBe(0);
+    expect(queued().map((e) => e.id)).toEqual([island.id]);
+    expect(ackedEvents().map((e) => e.id)).toEqual([money.id]);
+    expect(nextRetryAt(Date.now(), fin)).toBeNull();
+    // (and the island's flush meanwhile is another one, not the money's shared)
+    await flush();
+    expect(calls.map((c) => c.id)).toEqual([money.id, island.id]);
+  });
+  it('two tabs: one flush at a time under the queue’s Web Lock, the second sending only what the first left', async () => {
+    enqueue('harvest', { week: '2026-10-26' });
+    // (another tab holds the lock: this tab's flush waits for it, then finds the queue as that tab left it)
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let got!: () => void;
+    const taken = new Promise<void>((r) => (got = r));
+    void navigator.locks.request('island.queue', () => (got(), held));
+    await taken;
+    const p = flush();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls).toHaveLength(0);
+    // (the other tab sent it meanwhile: acked there, gone from the shared queue)
+    localKV()!.setItem(LIVE.queue, '[]');
+    release();
+    const r = await p;
+    expect(r.sent).toBe(0);
+    expect(calls).toHaveLength(0);
+  });
+  it('without Web Locks (an older browser): the flush still goes', async () => {
+    const was = Object.getOwnPropertyDescriptor(globalThis.navigator, 'locks');
+    Object.defineProperty(globalThis.navigator, 'locks', { value: undefined, configurable: true });
+    try {
+      enqueue('harvest', { week: '2026-10-26' });
+      expect((await flush()).sent).toBe(1);
+    } finally {
+      if (was) Object.defineProperty(globalThis.navigator, 'locks', was);
+      else delete (globalThis.navigator as { locks?: unknown }).locks;
+    }
+  });
   it('backoff grows and caps', () => {
     const mid = () => 0.5;
     expect(backoffMs(1, mid)).toBe(1000);

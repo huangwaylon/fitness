@@ -33,7 +33,7 @@ export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[]
   // undone until the minute tick, 2026-12-07)
   const lastAt = cache.since ? Date.parse(cache.since) : 0;
   let floor = Math.max(Number.isNaN(lastAt) ? 0 : lastAt, newestEventAt(cache.rows));
-  const extra: EventRow[] = [];
+  const rowsOf: { ev: QueuedEvent; at: number }[] = [];
   // (the ones the record hasn't acknowledged: its wallets don't hold them yet, model/shop.ts)
   const unsent = new Set<string>();
   for (const ev of queue) {
@@ -42,13 +42,15 @@ export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[]
     if (ev.ackedAt === undefined) unsent.add(ev.id);
     const at = Math.max(ev.queuedAt + cache.skewMs, floor + 1);
     floor = at;
-    // Only the demo's shared event list names another sender; live events are always mine.
-    extra.push([new Date(at).toISOString(), (cache.demo && ev.person) || cache.me, ev.id, ev.type, JSON.stringify(ev.data)]);
+    rowsOf.push({ ev, at });
   }
   const now = Math.max(clientNow + cache.skewMs, floor);
   const baseRev = cache.demo || !cache.rev ? null : `${cache.rev}@${cache.rowsAt}`;
-  const rev = baseRev === null || (extra.length && Date.parse(extra[0][0]) <= lastLockAt(now)) ? null : baseRev;
-  const from = { rows: cache.rows, demo: cache.demo, extra: JSON.stringify(extra), unsent: [...unsent].join(), rev, wallets: cache.wallets, ledgers: cache.ledgers, field: cache.field };
+  const rev = baseRev === null || (rowsOf.length && rowsOf[0].at <= lastLockAt(now)) ? null : baseRev;
+  // (the queued rows' identity, never their text: each row's id, stamp, sender and data object (a held one's data
+  // replaced is a new object: queue.ts replaceHeld); stringifying every queued event at each recompute was the cost)
+  const extraKey = rowsOf.map(({ ev, at }) => `${ev.id}|${at}|${ev.person ?? ''}|${tagOf(ev.data)}`).join();
+  const from = { rows: cache.rows, demo: cache.demo, extra: extraKey, unsent: [...unsent].join(), rev, wallets: cache.wallets, ledgers: cache.ledgers, field: cache.field };
   const p = prev?.from;
   if (prev && p && p.rows === from.rows && p.demo === from.demo && p.extra === from.extra && p.unsent === from.unsent && p.rev === from.rev && p.wallets === from.wallets && p.ledgers === from.ledgers && p.field === from.field && prev.me === cache.me) {
     return { state: prev.state, me: cache.me, now, from };
@@ -56,11 +58,22 @@ export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[]
   // The cached rows' state is reduced once per row set; the queued rows are folded over a copy of it (a tap
   // re-reduces nothing).
   const base = reduceRows(cache.rows, baseRev);
+  // Only the demo's shared event list names another sender; live events are always mine.
+  const extra = rowsOf.map(({ ev, at }): EventRow => [new Date(at).toISOString(), (cache.demo && ev.person) || cache.me, ev.id, ev.type, JSON.stringify(ev.data)]);
   const folded = extra.length ? (foldEvents(base, extra, rev, unsent) ?? reduce({ ...cache.rows, events: [...cache.rows.events, ...extra] }, rev, new Set(extra.map((e) => e[2])), unsent)) : base;
   // (the relay's かいがら wallets, stored ledgers and field beside the rows: a copy, never the reduced State itself; the same
   // copy while none changes, as bells.ts caches per State)
   const state = cache.wallets || cache.ledgers ? withRelay(folded, cache.wallets, cache.ledgers, cache.field) : folded;
   return { state, me: cache.me, now, from };
+}
+
+/** A number per data object (the queue's lists keep theirs until that event changes: queue.ts readList). */
+const tags = new WeakMap<object, number>();
+let tagN = 0;
+function tagOf(o: object): number {
+  let n = tags.get(o);
+  if (n === undefined) tags.set(o, (n = ++tagN));
+  return n;
 }
 
 type Relay = Pick<SnapshotCache, 'wallets' | 'ledgers' | 'field'>;

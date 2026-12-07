@@ -242,21 +242,32 @@ function plan(rows: readonly unknown[], old: Segments, tab: Tab): { segs: Segmen
 async function put(c: SnapshotCache): Promise<boolean> {
   const { v: _v, rows, demo: _demo, ...rest } = c;
   const known = disk;
-  const plans = TABS.map((t) => plan(rows[t], known?.[t] ?? [], t));
-  const segs = { metrics: plans[0].segs, events: plans[1].segs };
-  const meta: Meta = { ...rest, v: 3, segs: { metrics: segs.metrics.map((x) => x.key), events: segs.events.map((x) => x.key) } };
+  const metaOf = (segs: Record<Tab, Segments>): Meta => ({ ...rest, v: 3, segs: { metrics: segs.metrics.map((x) => x.key), events: segs.events.map((x) => x.key) } });
+  /** The segments on disk once it commits. */
+  const out: { segs?: Record<Tab, Segments> } = {};
   try {
     await tx('readwrite', (s) => {
-      if (!known) s.clear(); // what is on disk is unknown, or an older layout: replace it all
-      else {
-        const live = new Set([...meta.segs.metrics, ...meta.segs.events]);
-        for (const t of TABS) for (const x of known[t]) if (!live.has(x.key)) s.delete(x.key);
-        for (const k of orphans) s.delete(k);
-      }
-      for (const p of plans) for (const x of p.write) s.put(x.rows, x.key);
-      s.put(meta, META);
+      // the meta read inside this transaction: another tab of the app may have saved since this one last did (its meta
+      // listing its own segments, mine deleted), so what this tab knows of the disk holds only while the meta is as it
+      // left it; else every segment is written anew (a save keeping segments gone was a cache read as none)
+      const r = s.get(META);
+      r.onsuccess = () => {
+        const same = !!known && validMeta(r.result) && TABS.every((t) => sameKeys(r.result.segs[t], known[t]));
+        const plans = TABS.map((t) => plan(rows[t], same ? known![t] : [], t));
+        const segs = (out.segs = { metrics: plans[0].segs, events: plans[1].segs });
+        const meta = metaOf(segs);
+        if (!same) s.clear(); // what is on disk is unknown, another tab's, or an older layout: replace it all
+        else {
+          const live = new Set([...meta.segs.metrics, ...meta.segs.events]);
+          for (const t of TABS) for (const x of known![t]) if (!live.has(x.key)) s.delete(x.key);
+          for (const k of orphans) s.delete(k);
+        }
+        for (const p of plans) for (const x of p.write) s.put(x.rows, x.key);
+        s.put(meta, META);
+      };
     });
-    disk = segs;
+    if (!out.segs) return false;
+    disk = out.segs;
     orphans = [];
     return true;
   } catch (e) {
@@ -264,6 +275,9 @@ async function put(c: SnapshotCache): Promise<boolean> {
     return false;
   }
 }
+
+/** Whether a meta's segment list is the one known (the same keys in order). */
+const sameKeys = (keys: readonly string[], segs: Segments): boolean => keys.length === segs.length && segs.every((x, i) => x.key === keys[i]);
 
 /**
  * Keep `c` (in memory at once; on disk in order). Only the meta is written unless the rows changed, and then only

@@ -78,7 +78,8 @@ wait with `islandUp`.
 Tests only, never a product feature.
 
 ## URL params
-Read by `world/devHooks.ts`; dev or test mode only, except `?date`, `?theme`, `?season`.
+Read by `world/devHooks.ts`; dev or test mode only, except `?theme`, `?season`. `?date` (and `e2e.date`) moves the clock only
+where test mode may switch on (`time/clock.ts`): on the live site a moved clock would stamp writes with another day.
 
 | Param | Effect |
 |---|---|

@@ -217,6 +217,24 @@ describe('IndexedDB cache', () => {
     expect(await raw()).not.toHaveProperty('seg:events:stray');
   });
 
+  it('another tab saved since (its meta, its segments, mine deleted): my next save writes every segment anew, never a meta listing gone ones', async () => {
+    const all = Array.from({ length: SEG_ROWS + 1 }, (_, i) => ev(i));
+    reply = () => ({ ok: true, me: 'A', now: '2026-11-02T05:00:00.000Z', rev: 'r1', rows: { metrics: [], events: all } });
+    await refreshSnapshot();
+    await cacheWritten();
+    const mine = await loadCache();
+    // (the other tab: the same rows under its own segments, mine gone)
+    const disk = await raw();
+    const meta = disk.meta as { segs: { metrics: string[]; events: string[] } };
+    const theirs = ['seg:events:B0', 'seg:events:B1'];
+    await raw({ ...Object.fromEntries(meta.segs.events.map((k) => [k, undefined])), [theirs[0]]: all.slice(0, SEG_ROWS), [theirs[1]]: all.slice(SEG_ROWS), meta: { ...meta, segs: { ...meta.segs, events: theirs } } });
+    const more = { ...mine!, rows: { ...mine!.rows, events: [...all, ev(SEG_ROWS + 1)] } };
+    expect(await saveCache(more)).toBe(true);
+    await reload();
+    expect((await loadCache())?.rows).toEqual(more.rows);
+    expect(Object.keys(await raw()).filter((k) => theirs.includes(k))).toEqual([]);
+  });
+
   it('a missing segment reads as no cache (everything fetched again), never as part of the rows', async () => {
     reply = () => ({ ok: true, me: 'A', now: '2026-11-02T05:00:00.000Z', rev: 'r1', rows: { metrics: [], events: Array.from({ length: SEG_ROWS + 1 }, (_, i) => ev(i)) } });
     await refreshSnapshot();

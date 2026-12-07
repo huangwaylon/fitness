@@ -97,12 +97,19 @@ events (`holdMs`, undo) wait; `bad_request` / `too_large` drop with a message; `
 off. `store/view.ts composeModel` shows queued events at once; かいがら is the cached [ledger](#the-ledger) plus unsent rows.
 Its server-clock `now` is never before a row the phone holds: an acked event's row (`addOwnRows`, the record's `at`,
 `since` unmoved) would otherwise read as not yet made (the harvest's 受け取る undone until the minute tick, 2026-12-07).
+Two tabs share the queue: a flush holds the `island.queue` Web Lock (none where the browser lacks it; a hide's
+keepalive takes none), and /money's flushes only its `fin_*` events (`flush({only})`), the island's acks left to the
+island's page. Callers overlapping a flush in `store/live.ts` wait for it and one trailing flush (its outcome shown once).
 
 <a id="live-sync"></a>
 ### When it syncs
 Launch, show (≤ every 30 s), a sync tap, `online`, and the relay's `changed` ([Push](#push)): flush, then fetch (a
 `welcome` whose `rec` is cached only flushes). Failed fetches retry (`FAIL_RETRY_MS`); a request caught by a hide is
-resent on return (`AGAIN_ON_RESUME`). One socket per device and tab (4002 replaces it).
+resent on return (`AGAIN_ON_RESUME`). One socket per device and tab (4002 replaces it). The socket's backoff starts over
+only after one lived 30 s past its welcome (`STABLE_MS`: a relay that welcomes and drops can't draw a reconnect a
+second); a ticket made across a re-pairing is made again under the new key. The kept outbox is read back through
+`parseClient`, and a second tab's snapshot-cache save (its meta read in the write's transaction) makes the next save
+write every segment anew.
 
 <a id="the-record"></a>
 ## The record

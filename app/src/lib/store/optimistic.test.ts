@@ -1,7 +1,7 @@
 // An action must show at once, in live mode (queued events through the model)
 // (the demo runs the same model on generated rows: store/demo/rows.test.ts), and must not snap back between the server's ack and the next fetch.
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { SnapshotRows } from '#lib/contract/api.ts';
+import type { EventRow, SnapshotRows } from '#lib/contract/api.ts';
 import { configureStorage, type KV } from '#lib/sync/storage.ts';
 import { configureTransport } from '#lib/sync/transport.ts';
 import { enqueue, flush, queued, unqueue, type QueuedEvent } from '#lib/sync/queue.ts';
@@ -94,12 +94,28 @@ describe('live optimistic view', () => {
     expect(JSON.stringify(plain.state, (_k, v) => (v instanceof Map ? [...v] : v))).toBe(snap);
     expect(folded.state.metrics).toBe(plain.state.metrics);
     // …and the fold is exactly what reducing everything at once gives
-    const whole = { state: reduce({ ...base.rows, events: [...base.rows.events, ...JSON.parse(folded.from!.extra)] }, folded.from!.rev) };
+    // (the queued rows as the fold stamped them: `from.extra` keys each by its id and stamp)
+    const extra = folded.from!.extra.split(',').map((k): EventRow => {
+      const [id, at] = k.split('|'), e = q.find((x) => x.id === id)!;
+      return [new Date(Number(at)).toISOString(), 'A', id, e.type, JSON.stringify(e.data)];
+    });
+    const whole = { state: reduce({ ...base.rows, events: [...base.rows.events, ...extra] }, folded.from!.rev) };
     const norm = (s: unknown) => JSON.stringify(s, (_k, v) => (v instanceof Map ? [...v] : v));
     expect(norm(folded.state)).toBe(norm(whole.state));
     expect(folded.state.prefs.A.villagerName).toBe('うめ');
     expect(folded.state.spendVoids.map((x) => x.spendId)).toEqual(['sp0']);
     expect(plain.state.spendVoids).toEqual([]);
+  });
+
+  it('the recompute’s key is the queued rows’ identity: the same queue reuses the State, a held one’s data replaced (same id and stamp) folds again', () => {
+    const base = applySnapshot(null, { me: 'A', rev: 'r1', now: '2026-11-17T12:00:00.000Z', rows: { metrics: [], events: [] } }, NOW);
+    const g = ev('n1', 'pref', { key: 'villagerName', value: 'うめ' });
+    const a = composeModel(base, [g], NOW);
+    expect(a.from!.extra).not.toContain('villagerName');
+    expect(composeModel(base, [g], NOW + 60_000, a).state).toBe(a.state);
+    const b = composeModel(base, [{ ...g, data: { key: 'villagerName', value: 'もも' } }], NOW, a);
+    expect(b.state).not.toBe(a.state);
+    expect(b.state.prefs.A.villagerName).toBe('もも');
   });
 });
 

@@ -33,6 +33,8 @@ const relay = vi.hoisted(() => {
 });
 vi.mock('#lib/sync/live.ts', () => ({ LIVE_URL: 'wss://relay.example/room', liveRelay: () => relay.live }));
 vi.mock('./world.svelte.ts', () => ({ world: { attach() {} } }));
+const toast = vi.hoisted(() => ({ show: vi.fn() }));
+vi.mock('#lib/ui-state/toast.svelte.ts', () => ({ toasts: toast }));
 const { LiveBackend } = await import('./live.ts');
 
 class Mem implements KV {
@@ -45,6 +47,8 @@ const host = (): Host => ({ status: 'loading', syncing: false, offline: false, l
 
 let kv: Mem;
 let sends = 0;
+/** The events the record was sent, each request's in order. */
+let sentEvents: string[] = [];
 let keepalive: boolean[] = [];
 /** The record's limit, as relay/src/store.ts RATE_PER_MINUTE: a person's requests in the last minute. */
 let starts: number[] = [];
@@ -65,6 +69,7 @@ beforeEach(() => {
   configureStorage({ local: kv });
   setKey('ab'.repeat(32), 'A');
   sends = 0;
+  sentEvents = [];
   starts = [];
   busy = 0;
   relay.clear();
@@ -75,6 +80,7 @@ beforeEach(() => {
       const b = JSON.parse(String(init?.body));
       if (b.action === 'events') {
         sends++;
+        sentEvents.push(...b.events.map((e: { data: { key: string } }) => e.data.key));
         keepalive.push(!!init?.keepalive);
         const now = Date.now();
         starts = [...starts.filter((t) => now - t < 60_000), now];
@@ -85,7 +91,8 @@ beforeEach(() => {
           return new Response(JSON.stringify({ ok: false, error: 'busy' }));
         }
         // (each with its row's `at`: no re-read after the ack, whose own retryNow would hide the test's)
-        return new Response(JSON.stringify({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: true, at: '2026-11-05T03:00:01.000Z' })) }));
+        // (a pref of key `bad`: refused, as the record does one it can't read)
+        return new Response(JSON.stringify({ ok: true, results: b.events.map((e: { id: string; data: { key?: string } }) => (e.data.key === 'bad' ? { id: e.id, ok: false, error: 'bad_request' } : { id: e.id, ok: true, at: '2026-11-05T03:00:01.000Z' })) }));
       }
       return new Response(JSON.stringify({ ok: true, me: 'A', now: '2026-11-05T03:00:00.000Z', rev: 'r1', rows: { metrics: [], events: [] } }));
     }) as typeof fetch
@@ -107,6 +114,22 @@ const open = async () => {
 };
 
 describe('the write queue paced', () => {
+  it('callers overlapping a flush (a send, a refresh, a kick) share it and one trailing flush: its outcome shown once', async () => {
+    const b = await open();
+    toast.show.mockClear();
+    b.send('pref', { key: 'bad', value: 1 }, {});
+    // (the request is out: a refresh and a sync tap meanwhile)
+    await vi.advanceTimersByTimeAsync(10);
+    const r1 = b.refresh({ fresh: true }), r2 = b.refresh({ fresh: true });
+    b.send('pref', { key: 'look', value: { kind: 'villager' } }, {});
+    await vi.advanceTimersByTimeAsync(5000);
+    await Promise.all([r1, r2]);
+    expect(queued()).toEqual([]);
+    expect(sentEvents).toEqual(['bad', 'look']);
+    // the refusal said once (each overlapping caller ran the outcome again: twice, three times)
+    expect(toast.show.mock.calls.filter((c) => c[2]?.code === 'save-failed')).toHaveLength(1);
+  });
+
   it('an editor burst of 125 ops in a minute: no more than one request per SEND_PACE_MS, none refused busy', async () => {
     const b = await open();
     for (let i = 0; i < 125; i++) {
@@ -150,13 +173,15 @@ describe('the write queue paced', () => {
     expect(sends).toBe(3);
   });
 
-  it('two sends in one tick (a villager look: its villager, then the look): both reach the record, the second trailing', async () => {
+  it('two sends in one tick (a villager look: its villager, then the look): both reach the record, in order', async () => {
     const b = await open();
     b.send('pref', { key: 'villager', value: 'raymond' }, {});
     b.send('pref', { key: 'look', value: { kind: 'villager' } }, {});
     await vi.advanceTimersByTimeAsync(5000);
     expect(queued()).toEqual([]);
-    expect(sends).toBe(2);
+    // (one request: the flush reads the queue once it holds the queue's lock, a microtask on; or the second trailing)
+    expect(sentEvents).toEqual(['villager', 'look']);
+    expect(sends).toBeLessThanOrEqual(2);
   });
 
   it('hidden while a send waits for the trailing flush (a look changed, the phone locked at once): it goes now, keepalive', async () => {

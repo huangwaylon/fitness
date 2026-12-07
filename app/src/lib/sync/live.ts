@@ -9,7 +9,7 @@ import { isLogId } from '../contract/log.ts';
 import { takeWx } from './wx.ts';
 import { LIVE_URL } from './liveUrl.ts';
 import { ROOM_PROTOCOL, TICKET_TTL_MS, makeTicket } from '../contract/ticket.ts';
-import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt, type Who } from '../contract/live-protocol.ts';
+import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type LiveV, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt, type Who } from '../contract/live-protocol.ts';
 
 /** This build (`2026-11-22.ab12cd3`: vite.config.ts appVersion) and its seat tables' version (a hash of
  *  villager3d/seats3d.json and tent/seats-more.json), said in the hello: a partner on a newer one is told to update
@@ -85,7 +85,7 @@ interface LiveOptions {
  *  its ack went overdue on a socket that was alive (`n`, absent: never). */
 export interface KeptOut {
   c: number;
-  m: object;
+  m: Sent;
   d: number;
   n?: number;
 }
@@ -121,7 +121,11 @@ const storedOutbox: OutboxStore = {
   get(key) {
     const o = readJson<{ k?: unknown; es?: unknown }>(localKV(), LIVE.outbox);
     if (!o || !key || o.k !== keyTag(key) || !Array.isArray(o.es)) return [];
-    return (o.es as Partial<KeptOut>[]).filter((e): e is KeptOut => typeof e?.c === 'number' && typeof e.d === 'number' && !!e.m && typeof e.m === 'object');
+    // (each message as the relay would read it, parseClient: storage is another tab's, an older build's, or garbled)
+    return (o.es as Partial<Record<keyof KeptOut, unknown>>[]).flatMap((e) => {
+      const m = typeof e?.c === 'number' && typeof e.d === 'number' && sentOf(e.m);
+      return m ? [{ ...e, m } as KeptOut] : [];
+    });
   },
   set(key, es) {
     if (!es.length) remove(localKV(), LIVE.outbox);
@@ -134,6 +138,12 @@ const storedOutbox: OutboxStore = {
     return () => window.removeEventListener('storage', on);
   }
 };
+/** A numbered intent as sent (the outbox's), or null for anything else. */
+type Sent = { v: LiveV; c?: number } & Intent;
+function sentOf(m: unknown): Sent | null {
+  const p = parseClient(JSON.stringify(m ?? 0));
+  return p && p.kind !== 'hello' && p.kind !== 'ping' && p.kind !== 'got' ? p : null;
+}
 /** A person key's tag (never the key itself in storage twice): its FNV-1a hash. */
 const keyTag = (key: string): string => fnv1a(key.toLowerCase()).toString(36);
 
@@ -217,6 +227,9 @@ export interface Live {
 /** Reconnect delays: 1 s doubling to 15 s, ±25 % jitter. Only while the app is on screen and online (a hidden one has
  *  no socket), so the cap is how long a game waits, at worst, for a link that came back: a try costs a handshake. */
 const BACKOFF = { base: 1000, max: 15_000 } as const;
+/** A socket that lived this long past its welcome starts the backoff over when it ends; one that ends sooner keeps it
+ *  growing (a relay that welcomes and then drops every socket: one reconnect a second per phone, for ever). */
+const STABLE_MS = 30_000;
 /** Pings: right after the welcome, again 2 s later (the clock), then whenever the socket was quiet this long: a socket
  *  that died without closing (a half-open TCP after a sleep, a train's tunnel) is found out within PING_EVERY_MS +
  *  PONG_WAIT_MS. */
@@ -433,7 +446,7 @@ export function createLive(o: LiveOptions): Live {
   const giveUp = (c: number) => {
     const o = outbox.get(c);
     forget(c);
-    if (o) for (const f of dropSubs) safe(() => f(o.m as Intent));
+    if (o) for (const f of dropSubs) safe(() => f(o.m));
   };
   let resend: ReturnType<typeof setTimeout>[] = [];
   /** When the socket last heard anything (liveness), the pong's wait after a probe, the acks' look. */
@@ -537,10 +550,13 @@ export function createLive(o: LiveOptions): Live {
    *  welcome sends the outbox again. */
   const stale = () => {
     mx.closed = STALE;
+    // (at once: a probe's verdict takes 10 s or more; the backoff starts over only for one that lived STABLE_MS)
+    if (stable()) fails = 0;
     drop(STALE, 'stale');
-    fails = 0;
     connect();
   };
+  /** The socket lived STABLE_MS past its welcome. */
+  const stable = () => welcomedAt > 0 && Date.now() - welcomedAt >= STABLE_MS;
 
   /** Look at the outbox when its next ack is due (connected only; what never went on the wire has none). */
   const armAcks = () => {
@@ -572,7 +588,7 @@ export function createLive(o: LiveOptions): Live {
       else if (++o.tries >= TRIES_MAX) {
         giveUp(c);
         mx.unacked++;
-        log('ws.unacked', { kind: (o.m as Intent).kind, tries: o.tries }, 2);
+        log('ws.unacked', { kind: o.m.kind, tries: o.tries }, 2);
         save();
         continue;
       }
@@ -630,8 +646,10 @@ export function createLive(o: LiveOptions): Live {
     armAcks();
   };
 
-  /** Close the socket here (`why`: the log's, its reason too; `visS`: the hide's, ws.close says it). */
+  /** Close the socket here (`why`: the log's, its reason too; `visS`: the hide's, ws.close says it); a ticket being
+   *  made for the next one is made again (`gen`). */
   const drop = (code = 1000, why: CloseWhy = 'stop', visS?: number) => {
+    gen++;
     clearTimers();
     const s = ws;
     ws = null;
@@ -684,8 +702,10 @@ export function createLive(o: LiveOptions): Live {
   /** The `dev` this socket's hello said (ws.close's `dv`). */
   let helloDev: string | undefined;
 
-  /** A ticket being made for the next socket (Web Crypto: a tick or two). */
+  /** A ticket being made for the next socket (Web Crypto: a tick or two), and the drops so far: one made across a
+   *  drop (a stop and start: paired again) or a key change is made again under the key as it is now. */
   let ticketing = false;
+  let gen = 0;
 
   /** A socket, with an admission ticket made fresh for it under the key (on the relay's clock). The relay refuses one
    *  without (since 2026-11-10), so none opens before the phone knows whose key it holds (an install from before
@@ -695,8 +715,9 @@ export function createLive(o: LiveOptions): Live {
   function connect() {
     if (ws || ticketing || !wanted()) return;
     rekey();
-    if (!o.me) return open(null);
-    const key = o.key(), who = o.me();
+    const key = o.key();
+    if (!o.me) return open(null, key);
+    const who = o.me(), g = gen;
     if (!key || !who) return schedule();
     ticketing = true;
     makeTicket(key, who, Date.now() + offset + TICKET_TTL_MS).then(
@@ -705,12 +726,14 @@ export function createLive(o: LiveOptions): Live {
     ).then((t) => {
       ticketing = false;
       if (ws || !wanted()) return;
-      if (t) open(t);
+      if (g !== gen || o.key() !== key || o.me?.() !== who) return connect();
+      if (t) open(t, key);
       else schedule();
     });
   }
 
-  function open(ticket: string | null) {
+  /** A socket for `key` (its ticket's): its hello says that key, or (paired again meanwhile) it goes for another. */
+  function open(ticket: string | null, key: string | null) {
     let s: WebSocket;
     try {
       s = ticket ? new WS!(url, [ROOM_PROTOCOL, ticket]) : new WS!(url);
@@ -731,8 +754,10 @@ export function createLive(o: LiveOptions): Live {
       schedule();
     }, Math.min(3, 1 + fails) * WELCOME_MS);
     s.onopen = () => {
-      const key = o.key();
-      if (!key) return drop(1000, 'rekey');
+      if (!key || o.key() !== key) {
+        drop(1000, 'rekey');
+        return connect();
+      }
       // a new Tokyo day since the page loaded: that day's whole world
       lastWorld = Math.max(lastWorld, dayStart(tokyoDayNum(Date.now() + offset)));
       // `beat`: this phone sends something at least every PING_EVERY_MS (quiet), so the room may take one it hears
@@ -764,9 +789,9 @@ export function createLive(o: LiveOptions): Live {
           if (welcomeTimer) clearTimeout(welcomeTimer);
           welcomeTimer = null;
           // (a first try's welcome is said on its ws.close: one event a socket)
+          // (the backoff starts over only once the socket lived STABLE_MS: onclose)
           openRetries = fails;
           if (fails) log('ws.open', { ms: welcomedAt - madeAt, retries: fails });
-          fails = 0;
           // the welcome left the relay at m.t: the offset is between `guess` (no time on the way) and guess + this
           // socket's age. The pings' measure from before (an earlier socket's) holds while it's within that, so a
           // reconnect never moves the clock a game runs on; none, or outside it (the device's clock moved since): the
@@ -787,7 +812,7 @@ export function createLive(o: LiveOptions): Live {
           // what never got its ack goes again (the relay acks a repeat without relaying it twice); another day's is
           // that day's, gone (but a すごろく move: its game's, which the room keeps 2 days)
           const today = tokyoDayNum(m.t);
-          for (const [k, o] of outbox) if (o.d !== today && (o.m as Intent).kind !== 'sg') (giveUp(k), save());
+          for (const [k, o] of outbox) if (o.d !== today && o.m.kind !== 'sg') (giveUp(k), save());
           for (const o of outbox.values()) o.off = false;
           [...outbox].forEach(([c, o], i) => {
             const go = () => {
@@ -809,7 +834,7 @@ export function createLive(o: LiveOptions): Live {
           if (o.at) mx.ackMs = [...mx.ackMs, Date.now() - o.at].slice(-ACKS_KEPT);
           armAcks();
           // (refused: a claim already made, a race lost whose winner this phone never heard, the room's ring past it)
-          for (const f of ackSubs) safe(() => f(o.m as Intent, m.ok, m.t));
+          for (const f of ackSubs) safe(() => f(o.m, m.ok, m.t));
           return;
         }
         case 'replay':
@@ -880,6 +905,7 @@ export function createLive(o: LiveOptions): Live {
     };
     s.onclose = (e: CloseEvent) => {
       if (ws !== s) return;
+      if (stable()) fails = 0;
       mx.closed = e.code;
       ws = null;
       clearTimers();
@@ -978,12 +1004,12 @@ export function createLive(o: LiveOptions): Live {
       const sk = kindKey('s', i.kind);
       if (sk) sx[sk]++;
       const c = kept ? nextSeq() : undefined;
-      const m = { v: LIVE_V, ...(c !== undefined ? { c } : {}), ...i };
+      const m: Sent = { v: LIVE_V, ...(c !== undefined ? { c } : {}), ...i };
       const s = JSON.stringify(m);
       if (s.length > MAX_BYTES || !parseClient(s)) return false;
       const now = Date.now();
       if (c === undefined) return st.connected && raw(m);
-      if (i.kind === 'walk') for (const [k, o] of outbox) if ((o.m as Intent).kind === 'walk') forget(k);
+      if (i.kind === 'walk') for (const [k, o] of outbox) if (o.m.kind === 'walk') forget(k);
       const e: Out = { m, d: tokyoDayNum(now + offset), at: 0, due: Infinity, n: 0, tries: 0, off: false, busy: false };
       outbox.set(c, e);
       const went = st.connected && put(e, now, ACK_MS);
@@ -1028,7 +1054,7 @@ export function createLive(o: LiveOptions): Live {
 
   /** The outbox's first to go when it's full: its oldest layout op, else its oldest. */
   function oldest(): number {
-    for (const [c, o] of outbox) if (isLayoutIntent(o.m as Intent)) return c;
+    for (const [c, o] of outbox) if (isLayoutIntent(o.m)) return c;
     return outbox.keys().next().value!;
   }
 }
@@ -1041,7 +1067,7 @@ type CloseWhy = 'hidden' | 'offline' | 'stale' | 'late' | 'stuck' | 'rekey' | 's
 /** A kept intent waiting for its ack (the outbox's): `at` when it last went (0: not yet), `due` when its ack is
  *  overdue, `n` how often it went again on this socket. */
 interface Out {
-  m: object;
+  m: Sent;
   /** The Tokyo day it was made on (the relay's clock): another day's is that day's, gone. */
   d: number;
   at: number;
