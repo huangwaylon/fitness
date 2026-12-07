@@ -444,7 +444,13 @@ export class LogCore {
     const good = Number(this.sql.exec<{ id: number }>("SELECT id FROM log INDEXED BY log_ev WHERE ev = 'cron.backup' AND d LIKE '%\"ok\":true%' ORDER BY id DESC LIMIT 1").toArray()[0]?.id ?? 0);
     const last = this.sql.exec<{ d: string }>("SELECT d FROM log INDEXED BY log_ev WHERE ev = 'cron.backup' ORDER BY id DESC LIMIT 1").toArray()[0];
     if (!last) return null;
-    this.setBackup({ good, st: String((JSON.parse(last.d) as { st?: unknown }).st ?? '') });
+    let st: unknown;
+    try {
+      st = (JSON.parse(last.d) as { st?: unknown } | null)?.st;
+    } catch {
+      /* a row that isn't JSON: no status */
+    }
+    this.setBackup({ good, st: String(st ?? '') });
     return this.backupMeta;
   }
 

@@ -261,3 +261,38 @@ describe('the stored ledger', () => {
     expect(t.store.shopCheck()).toEqual({ ok: true, farm: 'kept' });
   });
 });
+
+describe('a stored value that isn’t JSON (2026-12-08 review)', () => {
+  const make = (throwOn?: RegExp) => {
+    const db = memSql(), told: string[] = [];
+    let armed = false;
+    const sql = { exec: (q: string, ...b: never[]) => { if (armed && throwOn?.test(q)) throw new Error('SQLITE_CORRUPT'); return db.sql.exec(q, ...b); } } as typeof db.sql;
+    const store = new StoreCore({ sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => T0, notify: () => {}, corrupt: (w) => void told.push(w) });
+    let n = 0;
+    const send = (who: W, type: string, data: object) => store.handle({ key: keyOf[who], action: 'event', id: `c${++n}`, type, data }, 100) as Record<string, any>;
+    return { db, store, told, send, arm: () => (armed = true) };
+  };
+
+  it('a person’s stored かいがら damaged: the wallets carry their fold, told to the log, never a throw', () => {
+    const t = make();
+    expect(t.send('B', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 2 } }).ok).toBe(true);
+    t.db.db.exec("UPDATE ledger SET v = 'not json' WHERE who = 'B' AND part = 'hp'");
+    const s = t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>;
+    expect(s.ok).toBe(true);
+    expect(s.wallets.B.h).toBe(0); // (a tally adds nothing till it is sold: the fold's)
+    expect(t.told).toEqual(['shop']);
+  });
+
+  it('the wallets read after the commit throwing: the op still ok (kept), the reply without them', () => {
+    const t = make(/^SELECT seq, v FROM ledger WHERE who = \? AND part = 'hp'$/); // (walletsFor's read alone)
+    expect(t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 1 } }).ok).toBe(true);
+    t.arm();
+    const r = t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 3 } });
+    expect([r.ok, r.error, r.wallets]).toEqual([true, undefined, undefined]);
+    expect(t.told).toEqual(['shop']);
+    const b = t.store.handle({ key: KEY_A, action: 'events', events: [{ id: 'c9', type: 'tally', data: { date: '2026-11-04', counts: { 'fish:koi': 4 } } }] }, 100) as Record<string, any>;
+    expect([b.ok, b.results[0].ok, b.wallets]).toEqual([true, true, undefined]);
+    // (kept: the day's tally slot holds the last one)
+    expect(t.db.db.prepare("SELECT id FROM events WHERE type = 'tally'").all()).toEqual([{ id: 'c9' }]);
+  });
+});

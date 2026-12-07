@@ -117,7 +117,9 @@ export class StoreBooks {
     const before = wx && was && isWho(was.person) ? this.decorFamily(wx, was.person, reset) : null;
     const delta = (now?.live ? 1 : 0) - (before?.live ? 1 : 0);
     if (!delta || !now) return;
-    const n = JSON.parse(raw) as Record<string, number>;
+    // (a kept count that isn't one: let go, counted again at the next op, as after a reset)
+    const n = this.b.rowRec(raw, 'decor') as Record<string, number> | null;
+    if (!n) return void this.b.io.sql.exec("DELETE FROM meta WHERE k = 'decor_live'");
     n[now.fam] = (n[now.fam] ?? 0) + delta;
     this.b.setMeta('decor_live', JSON.stringify(n));
   }

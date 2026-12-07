@@ -53,7 +53,9 @@ export class StoreShop {
     for (const w of who) {
       // (one not seeded yet: its rows' fold, read only; a read never writes)
       const r = this.b.io.sql.exec<{ seq: number; v: string }>("SELECT seq, v FROM ledger WHERE who = ? AND part = 'hp'", w).toArray()[0];
-      out[w] = { h: r ? (JSON.parse(r.v) as { h: number }).h : Math.max(0, this.shopFold(w).l.shells), seq: WALLET_SEQ_FROM + (r?.seq ?? 0) };
+      // (a stored value that isn't one, damage: the fold's, told to the log once, rowRec)
+      const h = r ? this.storedH(r.v) : null;
+      out[w] = { h: h ?? Math.max(0, this.shopFold(w).l.shells), seq: WALLET_SEQ_FROM + (r?.seq ?? 0) };
     }
     return out;
   }
@@ -74,8 +76,14 @@ export class StoreShop {
    *  of their rows beside it (`fold`, while the rows are kept). */
   wallets(): Record<string, unknown> {
     const out: Record<string, unknown> = { ok: true };
-    for (const r of this.ledger.rows()) if (r[1] === 'hp') out[r[0]] = { h: (JSON.parse(r[4]) as { h: number }).h, seq: r[2], at: r[3], ...(this.ledgerOnly() ? {} : { fold: this.shopFold(r[0] as Who).l.shells }) };
+    for (const r of this.ledger.rows()) if (r[1] === 'hp') out[r[0]] = { h: this.storedH(r[4]), seq: r[2], at: r[3], ...(this.ledgerOnly() ? {} : { fold: this.shopFold(r[0] as Who).l.shells }) };
     return out;
+  }
+
+  /** A stored `hp` part's かいがら, or null when it isn't a number (a corrupt row: told, never thrown). */
+  private storedH(v: string): number | null {
+    const h = this.b.rowRec(v, 'shop')?.h;
+    return typeof h === 'number' && Number.isFinite(h) ? h : null;
   }
 
   /** The admin's `adjust {id, who, v, note}`: a `shop_adjust` row of `who`'s (contract/shop.ts adjustOf: `v` かいがら

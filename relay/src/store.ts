@@ -476,8 +476,19 @@ export class StoreCore {
     // (an owner row's write only its owner's devices: room.ts notify `to`)
     if (r.ok && r.at) this.io.notify({ what: 'event', who: me, at: r.at, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calmType(body.type) ? { calm: true } : {}) }, guestSees(String(body.type), isRec(body.data) ? body.data : {}) ? undefined : false, isOwnerType(body.type) ? me : undefined);
     const { at: _at, ...reply } = r;
-    const touched = walletsTouched(me, [body]);
-    return { ...reply, ...(touched.size ? { wallets: this.shop.walletsFor(me, touched) } : {}), ...this.shop.ledgersMoved(touched, body.type === 'farm') };
+    return { ...reply, ...this.moved(me, walletsTouched(me, [body]), body.type === 'farm') };
+  }
+
+  /** The wallets and stored ledger parts a reply carries, read after the commit: one that throws (a damaged row) is
+   *  left out, told to the log (store.corrupt `shop`), never turning what was kept into `unavailable` (the phone
+   *  refetches them with its next snapshot). */
+  private moved(me: Who, touched: ReadonlySet<Who>, farm: boolean): Rec {
+    try {
+      return { ...(touched.size ? { wallets: this.shop.walletsFor(me, touched) } : {}), ...this.shop.ledgersMoved(touched, farm) };
+    } catch {
+      this.io.corrupt?.('shop');
+      return {};
+    }
   }
 
   /**
@@ -511,8 +522,7 @@ export class StoreCore {
     // (owner rows alone, a member's bank lines: only that member's devices hear of it, room.ts notify `to`)
     if (last) this.io.notify({ what: 'event', who: me, at: last, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calm ? { calm: true } : {}) }, forG ? undefined : false, ownerOnly ? me : undefined);
     // (the wallets the batch may have moved, kept or refused: a phone keeps each one's highest `seq`)
-    const touched = walletsTouched(me, list);
-    return { ok: true, results, ...(touched.size ? { wallets: this.shop.walletsFor(me, touched) } : {}), ...this.shop.ledgersMoved(touched, list.some((e) => isRec(e) && e.type === 'farm')) };
+    return { ok: true, results, ...this.moved(me, walletsTouched(me, list), list.some((e) => isRec(e) && e.type === 'farm')) };
   }
 
   /** One event of a batch kept as `keep` would; a write that throws is `unavailable` (its transaction rolled back, its

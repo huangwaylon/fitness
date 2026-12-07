@@ -39,7 +39,14 @@ export class LedgerStore {
     const out: Ledgers = {};
     for (const [who, part, seq, at, v] of this.rows(since)) {
       if ((keys && !keys.has(`${who}|${part}`)) || !isPart(part)) continue;
-      ((out[who as Who] ??= {}) as Record<string, unknown>)[part] = { seq, at, v: JSON.parse(v) as unknown };
+      // (a part that can't be read is left out, as read() leaves it empty: the daily check shows it)
+      let x: unknown;
+      try {
+        x = JSON.parse(v);
+      } catch {
+        continue;
+      }
+      ((out[who as Who] ??= {}) as Record<string, unknown>)[part] = { seq, at, v: x };
     }
     return out;
   }
