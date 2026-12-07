@@ -23,7 +23,7 @@ import { vapidOf } from '../../its/worker/src/push.ts';
 import { dropToken, ghAuth, type TokenStore } from '../../its/worker/src/ghApp.ts';
 import { cronLog, ingestOp, placesLog, placesTick, type ListGot, type TickOut } from './places.ts';
 import type { PlacesStatus } from '../../app/src/lib/contract/places.ts';
-import { JobsKeeper } from './jobsKeeper.ts';
+import { JobsKeeper, type KeeperDeps } from './jobsKeeper.ts';
 
 /** A call, and once more if it fails (a reset between two objects: the room's `changed`); the second's error if both do. */
 export async function twice<T>(f: () => Promise<T>): Promise<T> {
@@ -88,7 +88,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       onTodo: () => this.ctx.waitUntil(this.arm())
     });
     this.pusher = new Pusher({
-      sql: ctx.storage.sql as unknown as Sql,
+      // (the counted sql: its rows the log's, as the record's are)
+      sql: counted.sql,
       now: () => Date.now(),
       vapid: vapidOf(env.VAPID_PUBLIC, env.VAPID_PRIVATE),
       deps: () => this.pushDeps,
@@ -97,7 +98,12 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     });
     // ボット → 定期処理 (jobsKeeper.ts): the rings and the GitHub / gym copy, in this object's storage
     this.jobs = new JobsKeeper({
-      storage: ctx.storage, now: Date.now, fetch: (u, i) => fetch(u, i),
+      // (its storage counted too: each key read or written a row, the next meter's)
+      storage: {
+        get: <T>(k: string) => (this.bg.rr++, ctx.storage.get<T>(k)),
+        put: <T>(k: string, v: T) => (this.bg.rw++, ctx.storage.put(k, v))
+      } as KeeperDeps['storage'],
+      now: Date.now, fetch: (u, i) => fetch(u, i),
       app: { appId: env.GH_APP_ID, installationId: env.GH_APP_INSTALLATION_ID, key: env.GH_APP_KEY_RELAY },
       ...(env.GYM_BOT ? { gym: () => env.GYM_BOT!.fetch('https://gym-bot/status') } : {}),
       nightlyAges: () => this.core.nightlyStatus().nightly, syncedAt: () => this.core.places.status().syncedAt,
@@ -123,8 +129,9 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   }
 
   /** RPC from the cron's :15/:45 tick (index.ts): its outcomes kept (jobsKeeper.ts tick). */
-  jobsTick(o: Parameters<JobsKeeper['tick']>[0]): Promise<void> {
-    return this.jobs.tick(o);
+  async jobsTick(o: Parameters<JobsKeeper['tick']>[0]): Promise<void> {
+    await this.jobs.tick(o);
+    this.meter(null);
   }
 
   /** The record's own events to the log (objects.ts sinkOf: best effort, off the reply's path). */

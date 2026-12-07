@@ -217,6 +217,24 @@ describe('IslandStore', () => {
     expect(calls['LOG.meter']).toEqual([[{ rw: 0, rr: expect.any(Number) }]]);
   });
 
+  it('the push subscriptions’ rows and the jobs’ keys are counted too: the log’s meter hears of them (2026-12-08 review)', async () => {
+    const vapid = await vapidPair();
+    const s = new IslandStore(fakeState().state, envOf({ VAPID_PUBLIC: vapid.publicKey, VAPID_PRIVATE: vapid.privateKey }));
+    await admin(s, { op: 'counts' }); // (the schema's first rows told)
+    await settle();
+    calls = {};
+    const k = await phoneKeys();
+    expect((await s.pushOp('subscribe', 'A', { endpoint: 'https://web.push.apple.com/3/device/a', keys: { p256dh: k.p256dh, auth: k.auth }, lang: 'ja' })).ok).toBe(true);
+    await settle();
+    // (pusher.ts's INSERT into pushsub: on the raw sql it was never counted)
+    expect(calls['LOG.meter']).toEqual([[{ rw: 1, rr: expect.any(Number) }]]);
+    calls = {};
+    await s.jobsTick({ t: NOW, ms: 5, wx: null, places: null });
+    await settle();
+    // (jobs|since and jobs|tick: a row each)
+    expect(calls['LOG.meter']).toEqual([[{ rw: 2, rr: expect.any(Number) }]]);
+  });
+
   it('a room that fails twice is only a warning', async () => {
     room.notify = () => Promise.reject(new Error('reset'));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
