@@ -7,7 +7,7 @@ CI's runners have no GPU, so the gate runs the game without drawing (logic mode)
 Simulator and the phones. **Unit** (vitest, `src/**/*.test.ts`): every rule and simulation, with a seed and a date.
 **Logic-mode e2e** (Playwright, the real app, gameplay and 3D tap areas live, nothing drawn): the wiring; the gate runs
 a selection, the full tier all after each deploy. **Drawn smoke** (`@render`, `@smoke`): advisory. The World steps
-itself every 33 ms when no frame drew (`simTick`).
+itself every 90 ms when no frame drew (`simTick`; over the resting 12 fps frame, so at rest the frames step it).
 
 - **The test API.** Specs act and query by id through hooks (`__world3d`, `__world`, `__villagers3`, `__tent`,
   `__fish`; wrapped by e2e/island.ts), never pixels: `__world3d.pick(cx, cy)`, `box(kind, id)`, the rest in

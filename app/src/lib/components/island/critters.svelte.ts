@@ -43,7 +43,7 @@ import { caught } from '#lib/sync/world-day.ts';
 import type { How, Who } from '#lib/contract/live-protocol.ts';
 import { GLIDE_U, STILL, bubblesAt, bugAt, bugPath, fishPath, groundOk, inWater, legAt, type BugOpts, type Leg } from './critterPath.ts';
 import { tellPartner } from './partnerNews.ts';
-import { inMotion, livePos } from '../motion/director.svelte.ts';
+import { actors, inMotion, livePos } from '../motion/director.svelte.ts';
 import type { DiveItem } from '#lib/world/sea.ts';
 import type { World } from './camera.svelte.ts';
 import { things3 } from '../world3d/things3.ts';
@@ -500,12 +500,13 @@ export function useCritters(w: World, o: {
       }, ms);
       wake();
     }
-    /** A bug's move drawn at the full rate (pace.ts moveFast: a startled flight, one with no 3D spot yet, or one at least
-     *  SLOW_PX a second on screen, a dart's and a hop's alike). */
+    /** A bug's move drawn at the full rate (pace.ts moveFast: a startled flight on screen, or one at least SLOW_PX a
+     *  second on screen, a dart's and a hop's alike, from its model's spot, or with no model yet its itinerary's). */
     function bugFast(b: Bug): boolean {
       const m = mos.get(bugId(b));
       if (!pace.slow) return true;
-      return moveFast(b.ms, !!b.fled, m ? w.screenAt(m.xyz[0], m.xyz[1], m.xyz[2]) : null, w.screenAt(b.x, b.z, b.lift), w.view);
+      const p = m?.g.started ? { x: m.xyz[0], z: m.xyz[1], lift: m.xyz[2] } : b.legs && b.start && b.t0 !== undefined ? bugAt(b.flight, b.legs, b.start, shared.now() - b.t0) : null;
+      return moveFast(b.ms, !!b.fled, p ? w.screenAt(p.x, p.z, p.lift) : null, w.screenAt(b.x, b.z, b.lift), w.view);
     }
     /** A fish's dart off drawn at the full rate: as a bug's move, on screen and fast there (a startled shadow anywhere on
      *  the island held all of it at 30 frames a second for ~0.85 s, review 2026-11-13). */
@@ -727,16 +728,22 @@ export function useCritters(w: World, o: {
     }
 
     // my villager running at a flier, a percher or a hopper sends it off (on both phones), as in NH; walked up to slowly
-    // or netted from where it stands, it stays (critters.ts fleesFrom). Looked at 5 times a second while one is about.
+    // or netted from where it stands, it stays (critters.ts fleesFrom). Looked at 5 times a second while one is about
+    // and my villager moves (a walk, or its last segment sliding to its end after a stop): standing still, no timer (it
+    // was 5 wake-ups a second at rest, perf review 12-07).
     $effect(() => {
       const list = bugs.filter((b) => !b.gone && !b.held && fleesFrom(b.flight, 0, Infinity));
-      if (!list.length) return;
+      if (!list.length || !(actors.mine.walking || untrack(() => inMotion('mine')))) return;
       let last = livePos('mine'), lt = performance.now();
       const id = setInterval(() => {
         const p = livePos('mine'), t = performance.now();
         const ups = (Math.hypot(p[0] - last[0], p[1] - last[1]) / Math.max(1, t - lt)) * 1000;
         [last, lt] = [p, t];
-        if (!inMotion('mine')) return;
+        if (!inMotion('mine')) {
+          // (stopped: the next walk's `walking` starts it again)
+          if (!untrack(() => actors.mine.walking)) clearInterval(id);
+          return;
+        }
         for (const b of list) {
           if (!isBug(b) || b.gone || b.held || theirs(b.cid)) continue;
           const m = mos.get(bugId(b)), qx = m?.g.started ? m.xyz[0] : b.x, qz = m?.g.started ? m.xyz[1] : b.z;

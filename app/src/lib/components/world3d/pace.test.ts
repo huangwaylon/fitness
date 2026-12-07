@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRIT_CALM_MS, critWant, moveFast, pacer, SLOW_PX, type PaceClock } from './pace.ts';
+import { CRIT_CALM_MS, critWant, moveFast, pace, pacer, SLOW_PX, walkFast, type PaceClock } from './pace.ts';
 
 /** A page's clock, simulated: timers fire on time (+ `late` ms), and a rAF asked for at `t` runs on the display's next
  *  vsync (60 Hz), or at once (`atOnce`: WebKit with nothing else drawing, its first rAF after an idle spell). */
@@ -185,12 +185,22 @@ describe('moveFast (a critter move at the full rate or the ambience)', () => {
     expect(moveFast(1000, false, at(100), at(140), view)).toBe(false);
     expect(moveFast(1000, false, at(100), at(100 + SLOW_PX), view)).toBe(true);
   });
-  it('a startled flight or one with no time is at the full rate; one with no model yet only if it ends on screen', () => {
+  it('a startled flight on screen is at the full rate; one with no time or no start to judge it by, the ambience', () => {
     expect(moveFast(1000, true, at(100), at(101), view)).toBe(true);
-    expect(moveFast(1000, false, null, at(101), view)).toBe(true);
-    expect(moveFast(1000, false, null, at(-300), view)).toBe(false);
-    expect(moveFast(1000, false, null, at(100, 300, false), view)).toBe(false);
-    expect(moveFast(0, false, at(100), at(101), view)).toBe(true);
+    expect(moveFast(800, true, null, at(101), view)).toBe(true);
+    expect(moveFast(800, true, at(-300), at(-200), view)).toBe(false);
+    // (a spawn's placing, a jump: the frame it's drawn in, not 200 ms of the full rate; perf review 12-07)
+    expect(moveFast(0, false, at(100), at(101), view)).toBe(false);
+    expect(moveFast(0, false, null, at(101), view)).toBe(false);
+    // (no model yet: judged from where its itinerary starts, the caller's; with none, the ambience)
+    expect(moveFast(1000, false, null, at(101), view)).toBe(false);
+  });
+  it('a distant walker slow on screen is ambience; at SLOW_PX or more, or not judged (a software renderer), the full rate', () => {
+    expect(walkFast(SLOW_PX - 1)).toBe(false);
+    expect(walkFast(SLOW_PX)).toBe(true);
+    pace.slow = false;
+    expect(walkFast(1)).toBe(true);
+    pace.slow = true;
   });
   it('a fast move off screen (both ends past the margin, or behind the camera) is ambience', () => {
     expect(moveFast(100, false, at(-200), at(-100), view)).toBe(false);

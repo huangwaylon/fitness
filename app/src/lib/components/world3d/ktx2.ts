@@ -30,8 +30,10 @@ const PIPE = `${TEX_V}.${ENC}.${meta.wasm}.`;
 const CAPS: Partial<Record<string, number>> = meta.caps;
 /** `path` under the site. */
 const site = (path: string) => new URL(path, new URL(document.baseURI)).href;
-/** The transcoder's worker is let go of this long after its last answer (ms): its wasm's memory back. */
-const IDLE_MS = 10_000;
+/** The transcoder's worker is let go of as the page hides, or this long after its last answer (ms): its wasm's memory
+ *  back. It was 10 s: a critter's texture each minute or so made the worker and fetched its 527 KB wasm again each time
+ *  (perf review 12-07). */
+const IDLE_MS = 300_000;
 
 const FORMATS: Record<Target, [PixelFormat | CompressedPixelFormat, PixelFormat | CompressedPixelFormat]> = {
   etc: [RGB_ETC2_Format, RGBA_ETC2_EAC_Format],
@@ -62,8 +64,12 @@ export function ktx2Default(r: Pick<WebGLRenderer, 'extensions'>): void {
   if (!said) ktx2Target(r);
 }
 
-// ---- the transcoder's worker: made on the first miss (or ahead, on a first launch), let go of when idle ----
+// ---- the transcoder's worker: made on the first miss (or ahead, on a first launch), let go of hidden or long idle ----
 let worker: Worker | null = null, idle: ReturnType<typeof setTimeout> | 0 = 0, stall: ReturnType<typeof setTimeout> | 0 = 0, seq = 0;
+/** The page's hide stops the worker (listened for from its first making), once nothing's asked of it (a texture asked
+ *  for as it hid still has its answer: the worker stops after it). */
+let hideStops = false;
+const offHidden = () => document.hidden && !asks.size && stop();
 /** The worker failed (an error, or silent past STALL_MS): misses draw their WebPs from then on. */
 let broken = false;
 const asks = new Map<number, (t: Transcoded | null) => void>();
@@ -83,9 +89,11 @@ function post(buf?: ArrayBuffer, t?: Target, ok?: (t: Transcoded | null) => void
       asks.delete(data.id);
       clearTimeout(stall);
       if (asks.size) stall = setTimeout(fail, STALL_MS);
+      else if (document.hidden) stop();
       else idle = setTimeout(stop, IDLE_MS);
     };
     worker.onerror = fail;
+    hideStops ||= (addEventListener('pagehide', offHidden), document.addEventListener('visibilitychange', offHidden), true);
   }
   clearTimeout(idle);
   const wasm = site(`room/basis/basis_transcoder.wasm?v=${meta.wasm}`);

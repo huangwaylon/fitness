@@ -91,7 +91,9 @@
   /** The snackbar's one place: bottom centre, 8 px over the floor, the highest of what is docked at the foot of the
    *  screen it shows on (FLOOR: a sheet level's actions, theme.css .level-acts, wherever a short level holds them; the
    *  island's say button, catch plates and partner face; the shop's bars and card). Its own sheet's when it's in one
-   *  (ToastHost), else the page's. Measured while it shows: plates come and go under it (it glides, `bottom`'s transition). */
+   *  (ToastHost), else the page's. Measured while it shows: plates come and go under it (it glides, `bottom`'s transition):
+   *  every 150 ms its first second (what came with it settling), then every 500 ms and at a resize (each check a wake-up:
+   *  ~7 a second the whole time it showed, perf review 12-07). */
   let over = $state<number | null>(null);
   $effect(() => {
     if (!foot || !el) return;
@@ -107,8 +109,10 @@
     };
     place();
     const f = requestAnimationFrame(place); // the level under it may be rendered in the same update
-    const tick = setInterval(place, 150);
-    return () => { cancelAnimationFrame(f); clearInterval(tick); };
+    let tick = setInterval(place, 150);
+    const calm = setTimeout(() => (clearInterval(tick), (tick = setInterval(place, 500))), 1000);
+    addEventListener('resize', place);
+    return () => { cancelAnimationFrame(f); clearInterval(tick); clearTimeout(calm); removeEventListener('resize', place); };
   });
   const hold = (on: boolean) => () => onhold?.(on);
   /** Focus leaving the banner altogether (not moving between its two buttons). */

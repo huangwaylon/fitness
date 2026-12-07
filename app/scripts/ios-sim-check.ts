@@ -235,6 +235,12 @@ async function measures() {
     await sleep(1500);
   };
   report.islandIdle = await quiet();
+  // the island at rest as the phones' perf.rest has it (a few seconds after a touch, here the scroll): its frames a
+  // second, those at the full rate and what asked for them (the engine's fullWhy), over 12 s
+  report.rest = await runAsync(`const done = arguments[0]; const w = window.__world3d, a = w.stats(), why0 = { ...a.fullWhy }, t0 = performance.now();
+    setTimeout(() => { const b = w.stats(), s = (performance.now() - t0) / 1000, why = {};
+      for (const [k, v] of Object.entries(b.fullWhy)) if (v > (why0[k] || 0)) why[k] = v - (why0[k] || 0);
+      done({ fps: +((b.frames - a.frames) / s).toFixed(1), full: +((b.full - a.full) / s).toFixed(1), why }); }, 12000);`);
   const sheets: Record<string, unknown> = {};
   await run(`document.querySelector('.hud-health').click();`);
   await waitFor('dialog[open] [data-health-sheet] .health .mc');
@@ -272,6 +278,7 @@ const md = [
   idle ? `- idle: ${idle.fps} fps (frame p50 ${idle.p50} ms, p95 ${idle.p95} ms), ${idle.long} long frames in 5 s` : '',
   scroll ? `- scrolling: ${scroll.fps} fps (p95 ${scroll.p95} ms), ${scroll.long} long frames` : '',
   report.islandIdle ? `- the island idle: ${(report.islandIdle as { drawn: number }).drawn} frames/s drawn, ${(report.islandIdle as { anims: number }).anims} CSS animations running` : '',
+  report.rest ? `- the island at rest, 12 s: ${(report.rest as { fps: number }).fps} frames/s, ${(report.rest as { full: number }).full} a second at the full rate (${JSON.stringify((report.rest as { why: unknown }).why)})` : '',
   ...Object.entries((report.sheets ?? {}) as Record<string, { idle: { drawn: number; anims: number }; scroll: { fps: number; p95: number; long: number } }>).map(([k, s]) =>
     `- ${k}: the island draws ${s.idle.drawn} frames/s under it, ${s.idle.anims} CSS animations running; its scroll ${s.scroll.fps} fps (p95 ${s.scroll.p95} ms), ${s.scroll.long} long frames`),
   report.money ? `- お金 (/money): ${JSON.stringify(report.money)}\n- お金 (the island's sheet): ${JSON.stringify(report.islandMoney)}` : '',

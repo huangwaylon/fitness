@@ -30,8 +30,10 @@ interface NodeSpec {
   /** Set --inv = 1 / scale on the node (a caption drawn at its true size). */
   inv?: boolean;
 }
-/** The 3D island's game clock: the World steps itself at least this often (ms) while anything moves, drawn or not. */
-const SIM_MS = 33;
+/** The 3D island's game clock: the World steps itself at least this often (ms) while anything moves, drawn or not.
+ *  Over the resting island's frame (12 a second: 83 ms), so its frames always step it first: at 33 ms the clock woke
+ *  the page two or three times a frame at rest, for steps a frame would have done (perf review 12-07). */
+const SIM_MS = 90;
 
 /** The island's log (world3d/bend.ts): its radius (u), engine.ts's (not imported there: the 3D chunk would split this
  *  module off the first load's; camera.svelte.test checks they agree). */
@@ -316,14 +318,17 @@ export class World {
     }
     const going = more === true || this.moving.length > 0;
     this.going = more === true ? 'walk' : this.moving.length ? `nodes:${this.moving.at(-1)}` : null;
-    // (someone walking off screen: the ambience's frames, the game clock stepping it between them, its tap area and
-    // its walking into view)
+    // (someone walking off screen: the ambience's frames, the game clock stepping it between them when they're further
+    // apart than SIM_MS (a software renderer's few), its tap area and its walking into view)
     this.simWants = going || more === 'ambient';
+    // (put off afresh at each step: it fires only once no frame has stepped the World for SIM_MS)
+    if (this.simTimer) clearTimeout(this.simTimer);
+    this.simTimer = 0;
     if (this.simWants) this.simLater();
     return going || (more === 'ambient' && 'ambient');
   }
 
-  /** The game clock's next step, SIM_MS on (it waits while the engine's frames step it). */
+  /** The game clock's next step, SIM_MS on (put off by each step the engine's frames make). */
   private simLater(): void {
     if (this.simTimer || !this.three) return;
     this.simTimer = setTimeout(this.simTick, SIM_MS);

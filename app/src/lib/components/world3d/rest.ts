@@ -5,16 +5,18 @@
 // rates a second, the full rate's share and top three reasons, and the scene as it stands (draw calls and triangles a
 // frame, the pixel ratio, the camera's z). It used to wait for
 // 15 s untouched and sample 10 s once a load: the phones never rest that long (time since the last touch at a hide:
-// p90 15 s, max 19.8 s), so it fired twice in a week. A 1 s timer, no frames of its own (a rAF loop would be the
-// wake-ups it counts), none while hidden. No three.js.
+// p90 15 s, max 19.8 s), so it fired twice in a week. Sampled in the island's own frames, a second apart at least,
+// with a 5 s timer for an island drawing none (no frames of its own: a rAF loop would be the wake-ups it counts; a 1 s
+// timer was one more a second, perf review 12-07), none while hidden. No three.js.
 import { log } from '#lib/sync/log.ts';
 import { LOG_FULL_WHY } from '#lib/contract/log.ts';
 import { wakes } from './pace.ts';
 
 /** The engine's rest (engine.ts REST_MS: no finger for this long, its ambience at 12 fps). */
 export const REST_MS = 2000;
-/** A second at a time; a hide with less than MIN_S of rest logs nothing. */
-const TICK_MS = 1000, MIN_S = 3;
+/** A second at a time at least, in the island's frames; IDLE_TICK_MS with none drawn; a hide with less than MIN_S of
+ *  rest logs nothing. */
+const TICK_MS = 1000, IDLE_TICK_MS = 5000, MIN_S = 3;
 
 interface Stats {
   frames: number;
@@ -32,6 +34,8 @@ interface RestSource {
   stats(): Stats;
   /** Up and in front: loaded, the page shown, the island not paused under a sheet. */
   ok(): boolean;
+  /** `fn` after each frame the island draws (the engine's onDrawn); the stop. */
+  onFrame(fn: () => void): () => void;
 }
 
 /** What it runs on (the page's; a test's own clock and hides). */
@@ -72,8 +76,17 @@ export function watchRest(o: RestSource, clock: RestClock = PAGE): () => void {
       add(fx, s.fxWhy, prev.fxWhy);
     }
     prev = o.ok() ? { ...s, fullWhy: { ...s.fullWhy }, fxWhy: { ...s.fxWhy }, t, w } : null;
-    timer = clock.setTimeout(tick, TICK_MS);
+    // (drawing none: the next at the rest's start, if it's still to come, else IDLE_TICK_MS on)
+    const toRest = s.input + REST_MS - t;
+    clock.clearTimeout(timer);
+    timer = clock.setTimeout(tick, toRest > 0 ? Math.min(IDLE_TICK_MS, toRest) : IDLE_TICK_MS);
   };
+  let on = true;
+  // (a second gone, or the rest's start just passed: the window starts there, not up to a second later)
+  const offFrame = o.onFrame(() => {
+    const t = clock.now();
+    if (on && (!prev || t - prev.t >= TICK_MS || (prev.t - prev.input < REST_MS && t - prev.input >= REST_MS))) tick();
+  });
   const flush = () => {
     const s = ms / 1000;
     if (s >= MIN_S) {
@@ -87,16 +100,23 @@ export function watchRest(o: RestSource, clock: RestClock = PAGE): () => void {
   };
   const pause = () => {
     clock.clearTimeout(timer);
+    timer = 0;
     prev = null;
   };
+  // (at a hide and the stop, the part second since the last sample counted too)
   const offHide = clock.onHide((hidden) => {
+    if (hidden && on && prev) tick();
     pause();
+    on = !hidden;
     if (hidden) flush();
     else tick();
   });
   tick();
   return () => {
+    if (on && prev) tick();
     offHide();
+    offFrame();
+    on = false;
     pause();
     flush();
   };

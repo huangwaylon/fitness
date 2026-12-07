@@ -39,6 +39,15 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
 - **Frames**: ≤ 30 fps ([design](../design.md#frame-rate)), 12 at rest (`calm`), critters calm after 15 s
   (`CRIT_CALM_MS`), a float bobs at the rest rate but for a bite (`floatWants`), a villager's mark (♪ ♥ zzz) too. Nothing runs per frame in the log,
   sync, clouds or sheets. `perf.rest`'s `why1`-`why3`, `fx1`, `nd1` name what kept the island awake.
+- **Idle wake-ups** (perf review 12-07; Playwright WebKit iPhone 15, 12 s untouched after 20 s): 41.6 → 33.4 a second
+  (timers 24.7 → 20.7, intervals 4.8 → 0.75). The critters' flee check runs only while my villager moves; the game
+  clock (camera.svelte.ts `SIM_MS` 90) is put off by each frame's step; perf.rest samples in the island's frames (5 s
+  timer with none); a snackbar's placement every 150 ms its first second, then 500 ms. A bug's spawn (`ms` 0) or a
+  move with no start to judge is the ambience, not the full rate (pace.ts moveFast), and a walker other than mine slow
+  on screen (under `SLOW_PX`, a distant one) too (`walkFast`): the Simulator's rest after a scroll 12.6 → 12.0 fps,
+  full-rate frames 1 → 0 a second. The KTX2 worker stays till the page hides (or 5 min idle), not 10 s: one wasm fetch
+  a page, not one per late texture. The fields' record (fieldsCache.ts) is kept packed, bit for bit: 13.2 → 11.1 MB.
+  A room left clears the resource timings (swLate.ts `roomLeft`, after the launch's 31 s).
 - **The museum**: ~100–230 draw calls a room; every texture and program warmed up, so a room change compiles nothing;
   0 fps at rest.
 

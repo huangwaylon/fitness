@@ -76,6 +76,9 @@ export interface VSpec {
   /** On screen or near it (Island3D's view test, with a margin for the log's bend): off it, it's hidden and not
    *  posed (undefined: on). */
   seen?: boolean;
+  /** Its walk asks for the full rate (pace.ts walkFast: fast on screen; undefined: yes); false, a distant walker slow
+   *  on screen, it's the ambience (12 a second at rest), as a slow critter is. */
+  fast?: boolean;
 }
 
 /** A frame's outcome (one object, written over each frame): the slots drawn as cards, whether one moves (the full
@@ -581,8 +584,11 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       // (in place, a turn or a small moment: the ambient rate, 12 a second at rest, the user's call 2026-11-11; a walk
       // or a big moment, a hop, the full rate)
       const inPlace = !walks && (!acting || w.small) && !aiming;
+      // (a distant walk, slow on screen, the ambient rate too: walkFast; perf review 12-07, `vil` 38-53 % of the phones'
+      // resting frames)
+      const slowWalk = walks && s.fast === false && !acting && !aiming;
       if (busy && inView) {
-        if (inPlace) ambient = true;
+        if (inPlace || slowWalk) ambient = true;
         else moving = true;
       }
       // posed (its breathing, its moment, its walk) while anything moves; still, it holds its pose and only its face
@@ -596,7 +602,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
         w.posing = active || busy || going;
         // (a gym piece's loop alone is the island's ambience: its ambient rate, the frames it draws anyway while a
         // villager shows, not the full one)
-        if (going && !v.looping() && !(inPlace && w.small && !active)) moving = true;
+        if (going && !v.looping() && !(inPlace && w.small && !active) && !(slowWalk && !active)) moving = true;
         else if (going) ambient = true;
         if (!going && !acting) w.small = true;
       } else {

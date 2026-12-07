@@ -10,18 +10,23 @@ export const SLOW_PX = 60;
 
 /** A point on screen (px from the scene's top-left) and whether it's in front of the camera. */
 interface OnScreen { sx: number; sy: number; visible: boolean }
-/** Whether a move is drawn at the full rate: one with no time, or that fled (a startled bug), else one with an end on
- *  screen (an 80 px margin) going at least SLOW_PX a second there (`from`: where its model is now, `to`: where it goes,
- *  in `ms`); with no model to start from yet, one that ends on screen (one spawned off screen held the whole island at
- *  the full rate till its model was in, review 2026-11-13). A dart or a hop is judged by its speed too: these never
- *  pause, and forced to the full rate they held the resting island at 30 frames a second, not 12-20, while most crossed
- *  under 60 px a second. */
+/** Whether a move is drawn at the full rate: a fled one (a startled bug) with an end on screen; else one with an end on
+ *  screen (an 80 px margin) going at least SLOW_PX a second there (`from`: where its model is now, or with no model yet
+ *  where its move starts, `to`: where it goes, in `ms`). One with no time (a spawn's placing, a jump) is the frame it's
+ *  drawn in, never the full rate's 200 ms; one with no start to judge it by, the ambience (a bug spawned asked for the
+ *  full rate till its model was in: perf review 12-07, the phones' resting island at 14-18 frames a second, crit-bug
+ *  20-60 % of them). A dart or a hop is judged by its speed too: these never pause, and forced to the full rate they
+ *  held the resting island at 30 frames a second, not 12-20, while most crossed under 60 px a second. */
 export function moveFast(ms: number, fled: boolean, from: OnScreen | null, to: OnScreen, view: { vw: number; vh: number }): boolean {
-  if (ms <= 0 || fled) return true;
   const on = (s: OnScreen) => s.visible && s.sx > -80 && s.sx < view.vw + 80 && s.sy > -80 && s.sy < view.vh + 80;
-  if (!from) return on(to);
+  if (fled) return on(to) || (!!from && on(from));
+  if (ms <= 0 || !from) return false;
   return (on(from) || on(to)) && (Math.hypot(from.sx - to.sx, from.sy - to.sy) / ms) * 1000 >= SLOW_PX;
 }
+/** Whether a walk is drawn at the full rate, by its speed on screen (`pxPerS`, its feet's): at least SLOW_PX a second,
+ *  or not judged (`pace.slow` false: a software renderer's few ambient frames). A distant walker, small and slow on
+ *  screen, is ambience (the ambient rate: 12 a second at rest), as a slow critter is. */
+export const walkFast = (pxPerS: number): boolean => !pace.slow || pxPerS >= SLOW_PX;
 
 /** No finger for this long (ms), a critter's dart or move asks for the ambient rate only (12 fps at rest), not the full
  *  one; the next touch brings the full rate back (the user, 2026-11-14: perf.rest had the critters at ~24% of the
