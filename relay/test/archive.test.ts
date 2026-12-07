@@ -11,6 +11,7 @@ import {
 } from '../src/archive.ts';
 import { StoreCore } from '../src/store.ts';
 import { LogCore } from '../src/log.ts';
+import { dumpVia } from '../scripts/record/io.ts';
 import { memSql } from './sqlite.ts';
 import { idOf, jpeg } from './imgfix.ts';
 import { fakeGitHub, TOKEN } from './github.ts';
@@ -101,21 +102,13 @@ describe('the dump', () => {
     // (a money row and a check: the dump carries the log's digest head, record.ts too)
     store.handle({ key: KEY_A, action: 'event', id: 'f1', type: 'fin_e', data: { id: 'e1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: '', cat: '' } }, 0);
     const head = store.fin.check().head;
-    // record.ts dump(): the pages put together, then the pictures' pages
-    const rows = { metrics: [] as unknown[], events: [] as unknown[], uploads: [] as unknown[], held: [] as unknown[], share: [] as unknown[], share_visit: [] as unknown[], places: [] as unknown[], img: [] as unknown[], ledger: [] as unknown[], ledger_log: [] as unknown[], fin_log: [] as unknown[] };
-    let after: unknown, rev: unknown, finHead: unknown = null;
-    do {
-      const r = { rev: store.rev(), ...store.dumpPage({ limit: 7, ...(after ? { after } : {}) }) } as unknown as { rev: string; next?: string; rows: typeof rows; finHead?: unknown };
-      rev = r.rev;
-      if (!after) finHead = r.finHead ?? null;
-      for (const k of ['metrics', 'events', 'uploads', 'held', 'share', 'share_visit', 'places', 'ledger', 'ledger_log', 'fin_log'] as const) rows[k].push(...(r.rows[k] ?? []));
-      after = r.next;
-    } while (after);
-    do {
-      const r = store.imgDump(after ? { after } : {}) as { next?: string; img: unknown[] };
-      rows.img.push(...r.img);
-      after = r.next;
-    } while (after);
+    // record.ts dump (scripts/record/io.ts dumpVia): the pages put together, then the pictures' pages
+    const call = async (o: object) => {
+      const q = o as Record<string, unknown>;
+      return JSON.parse(JSON.stringify(q.op === 'dump' ? { rev: store.rev(), ...store.dumpPage(q) } : store.imgDump(q))) as Record<string, unknown>;
+    };
+    const d = (await dumpVia(call, () => {}, 7)) as { rev: string; finHead?: unknown; rows: Record<string, unknown[]> };
+    const { rows, rev } = d, finHead = d.finHead ?? null;
     expect(rows.img).toHaveLength(25);
     expect(finHead).toEqual({ seq: 1, h: head.h });
     expect(head.h).toMatch(/^[0-9a-f]{8}$/);

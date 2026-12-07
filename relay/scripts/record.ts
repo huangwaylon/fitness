@@ -63,13 +63,10 @@ import { signed, TEST } from './admin.ts';
 import { openDump } from '../src/archive.ts';
 import { DET_BATCH, getList, PLACES_ALL, PLACES_POLL } from '../src/places.ts';
 import { finDumpCheck } from '../src/finDigest.ts';
+import { dumpCounts, dumpVia, ledgerOnlyOf, loadVia } from './record/io.ts';
 
 const args = process.argv.slice(2).filter((a: string) => a !== '--test' && a !== '--dry-run');
 
-const CHUNK = 400;
-/** A load request's rows at most this many chars (the relay's ADMIN_MAX_CHARS is 4,000,000). */
-const LOAD_CHARS = 2_000_000;
-const IMG_CHUNK = 20;
 
 /** The age identity (`AGE-SECRET-KEY-1…`) for a backup's file: read only when one is opened, never printed. */
 function ageIdentity(): string {
@@ -82,89 +79,6 @@ function ageIdentity(): string {
 /** A dump file's `{rows}` in memory, whatever its kind (archive.ts openDump). */
 const readDump = async (bytes: Uint8Array): Promise<{ rev?: string; finHead?: unknown; rows: Record<string, unknown[][]> }> =>
   JSON.parse(await openDump(bytes, new TextDecoder().decode(bytes.slice(0, 21)) === 'age-encryption.org/v1' ? ageIdentity() : undefined)) as { rev?: string; finHead?: unknown; rows: Record<string, unknown[][]> };
-/** Rows a dump page (the record's SNAPSHOT_PAGE_MAX at most). */
-const DUMP_PAGE = 5000;
-
-/** The dump, a page at a time, as one `{ok, rev, rows}` (what `load` takes); started again if the epoch changes under it. */
-async function dump(): Promise<Record<string, unknown>> {
-  for (let tries = 0; tries < 3; tries++) {
-    const rows = { metrics: [] as unknown[], events: [] as unknown[], uploads: [] as unknown[], held: [] as unknown[], share: [] as unknown[], share_visit: [] as unknown[], places: [] as unknown[] };
-    // (the stored ledger, src/ledger.ts: whole on the first page)
-    const ledger = { ledger: [] as unknown[], ledger_log: [] as unknown[], fin_log: [] as unknown[] };
-    let after: unknown, rev: unknown = null, pages = 0, finHead: unknown = null;
-    do {
-      const r = (await signed({ op: 'dump', limit: DUMP_PAGE, ...(after ? { after } : {}) })) as { ok: boolean; rev: string; next?: string; rows: typeof rows; finHead?: unknown };
-      if (!r.ok) throw new Error(`dump: ${JSON.stringify(r)}`);
-      if (rev !== null && r.rev !== rev) break;
-      rev = r.rev;
-      if (!after) finHead = r.finHead ?? null;
-      for (const k of ['metrics', 'events', 'uploads', 'held', 'share', 'share_visit', 'places'] as const) rows[k].push(...(r.rows[k] ?? []));
-      for (const k of ['ledger', 'ledger_log', 'fin_log'] as const) ledger[k].push(...((r.rows as Record<string, unknown[] | undefined>)[k] ?? []));
-      after = r.next;
-      pages++;
-    } while (after);
-    // the custom foods' pictures, a few a page (src/img.ts)
-    const img: unknown[] = [];
-    let at: unknown;
-    if (!after) {
-      do {
-        const r = (await signed({ op: 'imgdump', ...(at ? { after: at } : {}) })) as { ok: boolean; rev: string; next?: string; img: unknown[] };
-        if (!r.ok) throw new Error(`imgdump: ${JSON.stringify(r)}`);
-        if (r.rev !== rev) after = 'epoch';
-        img.push(...r.img);
-        at = r.next;
-      } while (at && !after);
-    }
-    if (!after) {
-      console.error(`dump: ${pages} pages, ${rows.metrics.length} metrics, ${rows.events.length} events, ${rows.uploads.length} uploads, ${rows.held.length} held, ${rows.share.length} links, ${rows.share_visit.length} visits, ${rows.places.length} places, ${img.length} pictures, rev ${String(rev)}`);
-      return { ok: true, rev, ...(finHead ? { finHead } : {}), rows: { ...rows, img, ...ledger } };
-    }
-    console.error('dump: a new epoch under it, again');
-  }
-  throw new Error('dump: the epoch kept changing');
-}
-
-/** Rows into the record in `at` order, CHUNK at a time (the object's CPU per request stays small). */
-async function load(rows: { metrics?: unknown[][]; events?: unknown[][]; uploads?: unknown[][]; held?: unknown[][]; img?: unknown[][]; share?: unknown[][]; share_visit?: unknown[][]; places?: unknown[][]; fin_log?: unknown[][] }): Promise<void> {
-  // the pictures first (an op naming one shows it at once), IMG_CHUNK a request (~87 kB each as base64)
-  for (let i = 0; i < (rows.img ?? []).length; i += IMG_CHUNK) {
-    const r = (await signed({ op: 'imgload', img: rows.img!.slice(i, i + IMG_CHUNK) })) as { ok: boolean; added: number; had: number; skipped: number };
-    if (!r.ok) throw new Error(`imgload: ${JSON.stringify(r)}`);
-    console.log('pictures', JSON.stringify({ added: r.added, had: r.had, skipped: r.skipped }));
-  }
-  const all = (['metrics', 'events', 'uploads', 'held'] as const).flatMap((tab) => (rows[tab] ?? []).map((r) => ({ tab, r })));
-  all.sort((x, y) => String(x.r[0]).localeCompare(String(y.r[0])));
-  let sum = { metrics: 0, events: 0, uploads: 0, skipped: 0 };
-  let last: unknown = null;
-  // CHUNK rows a request, fewer when they're big (a hike_trk row is up to 60 KB; the admin body's cap is 4 M chars)
-  for (let i = 0; i < all.length;) {
-    const part: Record<string, unknown[][]> = { metrics: [], events: [], uploads: [], held: [] };
-    let chars = 0;
-    for (const start = i; i < all.length && i - start < CHUNK; i++) {
-      const size = JSON.stringify(all[i].r).length;
-      if (i > start && chars + size > LOAD_CHARS) break;
-      chars += size;
-      part[all[i].tab].push(all[i].r);
-    }
-    const r = (await signed({ op: 'load', rows: part })) as typeof sum & { counts: unknown; ok: boolean };
-    if (!r.ok) throw new Error(`load: ${JSON.stringify(r)}`);
-    sum = { metrics: sum.metrics + r.metrics, events: sum.events + r.events, uploads: sum.uploads + r.uploads, skipped: sum.skipped + r.skipped };
-    last = r.counts;
-  }
-  // 共有リンク's links, then their visits (by id: idempotent; a restore to before a revocation revives it: runbook §6);
-  // 行きたい場所's places (by id; the next tick syncs the list again); the shared money's log (by seq)
-  for (const tab of ['share', 'share_visit', 'places', 'fin_log'] as const) {
-    for (let i = 0; i < (rows[tab] ?? []).length; i += CHUNK) {
-      const r = (await signed({ op: 'load', rows: { [tab]: rows[tab]!.slice(i, i + CHUNK) } })) as { ok: boolean; share?: number; share_visit?: number; places?: number; fin_log?: number; fin_clash?: number; skipped: number; counts: unknown };
-      if (!r.ok) throw new Error(`load ${tab}: ${JSON.stringify(r)}`);
-      // (a fin_log seq the record holds with other content: never written over, said here)
-      console.log(tab, JSON.stringify({ added: r[tab] ?? 0, skipped: r.skipped, ...(r.fin_clash ? { clash: r.fin_clash } : {}) }));
-      last = r.counts;
-    }
-  }
-  console.log('loaded', JSON.stringify(sum), 'record now', JSON.stringify(last));
-}
-
 /** 行きたい場所's list fetched here and handed to the relay (admin places_ingest: read, checked, diffed, categorised),
  *  its only reader (places-pull.yml, on GitHub's runners: Google /sorry-blocks Cloudflare). One Google request a run
  *  (a runner's IP is shared: each extra one risks /sorry): the whole (`4i5000`) when none in 20 h, else the newest 50
@@ -201,8 +115,7 @@ async function verifyDump(day?: string): Promise<void> {
   if (!name) throw new Error(`no dump${day ? ` of ${day}` : ''} in ${ARCHIVE_TAG}`);
   const bytes = gh('release', 'download', ARCHIVE_TAG, '-p', name, '-O', '-');
   const d = await readDump(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length));
-  const n = (k: string) => d.rows[k]?.length ?? 0;
-  const dump = { metrics: n('metrics'), events: n('events'), uploads: n('uploads'), held: n('held'), img: n('img'), share: n('share'), share_visit: n('share_visit'), places: n('places'), fin_log: n('fin_log') };
+  const dump = dumpCounts(d.rows);
   const live = (await signed({ op: 'counts' })) as { counts: Record<string, number>; rev: string };
   console.log(`${name} (${Math.round(bytes.length / 1024)} kB): rev ${d.rev}, ${JSON.stringify(dump)}`);
   console.log(`the live record: rev ${live.rev}, ${JSON.stringify(live.counts)}`);
@@ -211,6 +124,11 @@ async function verifyDump(day?: string): Promise<void> {
   const ok = (['metrics', 'events', 'uploads'] as const).every((k) => dump[k] <= (live.counts[k] ?? 0)) && dump.metrics > 0 && dump.events > 0;
   console.log(ok ? 'restorable: every table read, none above the record\'s' : 'CHECK: a table empty or above the live record\'s');
   if (!ok) process.exitCode = 1;
+  // the stored ledger (the かいがら, pockets, pieces, the field: the record's only copy since the shop rows' retirement)
+  const lo = ledgerOnlyOf(d.rows);
+  const ledgerOk = dump.ledger > 0 && (live.counts.ledger === undefined || dump.ledger <= live.counts.ledger);
+  console.log(`${ledgerOk ? 'the ledger' : 'CHECK: the ledger'}: ${dump.ledger} rows, ${dump.ledger_log} log rows (live ${live.counts.ledger ?? '?'}, ${live.counts.ledger_log ?? '?'}), ledger_only ${lo.length ? (d.rows.ledger_only ? 'marked' : 'inferred') : 'no'}`);
+  if (!ledgerOk) process.exitCode = 1;
   const fin = finDumpCheck(d, live.counts.fin_log);
   console.log(fin.why.length ? `CHECK: the money: ${fin.why.join('; ')}` : `the money: fin_log ${fin.log} rows beside ${fin.money} money rows, its digest finHead's`);
   if (fin.why.length) process.exitCode = 1;
@@ -293,7 +211,7 @@ switch (cmd) {
     console.log(JSON.stringify(await signed({ op: 'restore', bookmark: arg })));
     break;
   case 'dump':
-    process.stdout.write(`${JSON.stringify(await dump())}\n`);
+    process.stdout.write(`${JSON.stringify(await dumpVia(signed, (x) => console.error(x)))}\n`);
     break;
   case 'held':
     console.log(JSON.stringify(await signed({ op: 'held', ...(arg ? { person: arg } : {}) })));
@@ -355,7 +273,7 @@ switch (cmd) {
     await verifyDump(arg);
     break;
   case 'load':
-    await load((await readDump(readFileSync(arg))).rows);
+    await loadVia(signed, (await readDump(readFileSync(arg))).rows, (x) => console.log(x));
     break;
   // (the balance on this terminal only: never logged)
   case 'fincheck':

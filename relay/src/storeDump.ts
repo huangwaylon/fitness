@@ -37,6 +37,9 @@ export interface ImportRows {
   /** The stored ledger's rows and its log (ledger.ts). */
   ledger?: unknown[][];
   ledger_log?: unknown[][];
+  /** The record's `ledger_only` mark (storeShop.ts ledgerOnly: the stored ledger the record's alone, no shop rows to
+   *  fold): `[[at]]` when set, `[]` when not; absent in a dump from before 2026-12-07 (record.ts load infers it). */
+  ledger_only?: unknown[][];
   /** The shared money's log (finance.ts dumpRows: `[seq, at, who, type, id, before, after, g]`; `g` absent before 2026-11-29). */
   fin_log?: unknown[][];
 }
@@ -84,6 +87,10 @@ export class StoreDump {
       // (a load into an empty record: its wallets seeded from the loaded rows, shopForget)
       const empty = this.b.io.sql.exec('SELECT 1 AS x FROM events LIMIT 1').toArray().length === 0;
       this.refused = { prefKey: 0, profileLocked: 0 };
+      // (the ledger the record's alone, as the dump's was: first, so neither the field's refold nor a clear below
+      // rebuilds it from the shop rows a ledger-only record no longer keeps; never unset by a load)
+      const lo = rows.ledger_only?.[0]?.[0];
+      if (typeof lo === 'string' && ISO_AT.test(lo) && !this.shop.ledgerOnly()) this.b.setMeta('ledger_only', lo);
       for (const { tab, r } of all) {
         const v = !Array.isArray(r) ? 'skipped' : tab === 'metrics' ? this.importMetric(r, arrived) : tab === 'events' ? this.importEvent(r, arrived) : tab === 'held' ? this.importHeld(r) : this.importUpload(r);
         if (v === 'added') out[tab] = (out[tab] ?? 0) + 1;
@@ -116,7 +123,8 @@ export class StoreDump {
       // (rows the running shop ledgers and the caps' counts never saw: folded again at the next op)
       if (out.events) {
         this.pruneLoaded();
-        if (empty && !rows.ledger) this.ledger.clear();
+        // (a record that keeps only the stored ledger has no rows to seed it from: never let go, 2026-12-07)
+        if (empty && !rows.ledger && !this.shop.ledgerOnly()) this.ledger.clear();
         this.shop.shopForget();
         this.b.io.sql.exec("DELETE FROM meta WHERE k = 'decor_live'");
       }
@@ -275,12 +283,18 @@ export class StoreDump {
   /** Row counts per table (the import's check, the runbook). */
   counts(): Record<string, number> {
     const n = (t: string) => Number(this.b.io.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM ${t}`).toArray()[0]?.n ?? 0);
-    return { metrics: n('metrics'), events: n('events'), ids: n('ids'), uploads: n('uploads'), img: n('food_img'), share: n('share'), share_visit: n('share_visit'), places: n('places'), fin_log: n('fin_log') };
+    return { metrics: n('metrics'), events: n('events'), ids: n('ids'), uploads: n('uploads'), img: n('food_img'), share: n('share'), share_visit: n('share_visit'), places: n('places'), ledger: n('ledger'), ledger_log: n('ledger_log'), fin_log: n('fin_log') };
   }
 
   /** Every row, as `load` takes them (the backup, docs/ops/runbook.md#6-backups): the load of a dump is the record. */
   dump(): { rows: DumpRows } {
-    return { rows: { ...rowsSince(this.b.io.sql, ''), uploads: this.b.uploadRows(), ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), fin_log: this.fin.dumpRows() } };
+    return { rows: { ...rowsSince(this.b.io.sql, ''), uploads: this.b.uploadRows(), ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ...this.ledgerDump(), fin_log: this.fin.dumpRows() } };
+  }
+
+  /** The stored ledger as the dump carries it: its rows, its log and the `ledger_only` mark. */
+  ledgerDump(): { ledger: unknown[][]; ledger_log: unknown[][]; ledger_only: unknown[][] } {
+    const lo = this.b.meta('ledger_only');
+    return { ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), ledger_only: lo ? [[lo]] : [] };
   }
 
   /**
@@ -328,7 +342,8 @@ export class StoreDump {
       if (rs.length < IMG_DUMP_PAGE) break;
       after = String(rs[rs.length - 1][2]);
     }
-    yield `],"ledger":${JSON.stringify(this.ledger.rows())},"ledger_log":${JSON.stringify(this.ledger.logRows())},"fin_log":${JSON.stringify(this.fin.dumpRows())}}}\n`;
+    const lg = this.ledgerDump();
+    yield `],"ledger":${JSON.stringify(lg.ledger)},"ledger_log":${JSON.stringify(lg.ledger_log)},"ledger_only":${JSON.stringify(lg.ledger_only)},"fin_log":${JSON.stringify(this.fin.dumpRows())}}}\n`;
     if (this.b.rev() !== rev) throw Object.assign(new Error('a new epoch under the dump'), { name: 'epoch' });
   }
 
@@ -350,6 +365,6 @@ export class StoreDump {
     const limit = o.limit === undefined ? SNAPSHOT_PAGE_MAX : o.limit;
     if (after === undefined || !isPageSize(limit)) return fail('bad_request');
     const p = rowsPage(this.b.io.sql, '', after, limit);
-    return { ok: true, ...(after ? {} : finHead), rows: { ...p.rows, uploads: after ? [] : this.b.uploadRows(), ...(after ? { share: [], share_visit: [], places: [], ledger: [], ledger_log: [], fin_log: [] } : { ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), fin_log: this.fin.dumpRows() }) }, ...(p.next ? { next: p.next } : {}) };
+    return { ok: true, ...(after ? {} : finHead), rows: { ...p.rows, uploads: after ? [] : this.b.uploadRows(), ...(after ? { share: [], share_visit: [], places: [], ledger: [], ledger_log: [], ledger_only: [], fin_log: [] } : { ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ...this.ledgerDump(), fin_log: this.fin.dumpRows() }) }, ...(p.next ? { next: p.next } : {}) };
   }
 }
