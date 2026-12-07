@@ -26,6 +26,8 @@
   "host.farm_hint": "はたけを タップで うえられますよ！",
   "host.nook": "たぬきち",
   "common.loadFailed": "読み込めませんでした",
+  "common.loadFailedCause": "読み込めませんでした（{cause}）",
+  "common.offline": "オフライン",
   "common.undo": "取り消す",
   "error.title": "開けませんでした",
   "error.hint": "もう一度お試しください",

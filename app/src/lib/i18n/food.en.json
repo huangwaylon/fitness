@@ -99,7 +99,6 @@
   "food.loading": "Loading…",
   "food.pending": "Loading products and shop menus…",
   "food.pendingMore": "Loading more matches…",
-  "food.loadFail": "Couldn’t load the data (offline?)",
   "food.noneMake": "Nothing found for “{q}”. Make it yourself and save it",
   "food.none": "Nothing found for “{q}”",
   "food.near": "Close matches",

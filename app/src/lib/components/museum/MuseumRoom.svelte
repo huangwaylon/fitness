@@ -286,8 +286,13 @@
     const him = curator;
     if (!him) return;
     him.talk([...line].length);
-    talk?.say(t('museum.curator'), line, curatorSpeaker, { colour: CURATOR_TAG, ondone: () => him.quiet(), ...o });
+    talk?.say(t('museum.curator'), line, curatorSpeaker, { colour: CURATOR_TAG, ...o, ondone: () => (him.quiet(), (hostHold = false)) });
   }
+  /** The two-finger hint (PanHint) held while his welcome is up: from the room's start till his line closes (any of his
+   *  lines), HOST_HOLD_MS at most (a welcome that never came: him out of view). */
+  let hostHold = $state(true);
+  let hostTimer: ReturnType<typeof setTimeout> | undefined;
+  const HOST_HOLD_MS = 5000;
   /** His welcome, once a visit, untapped: the first frame on the way in with him drawn and on screen (its first line
    *  only, ~2 s, kept off the plaques: where one's eye goes to pick a wing); a tap then has his other lines. */
   let greeted = false;
@@ -549,6 +554,7 @@
         }, fail);
         if (!e) return;
         eng = e;
+        hostTimer = setTimeout(() => (hostHold = false), HOST_HOLD_MS);
         timing.engine(e, () => e.stats().loading);
         // the others already in here where their last word has them (heard on the island, or before the engine was up;
         // their phones say it again as mine comes in), and mine said at once (they answer it)
@@ -570,6 +576,7 @@
     return () => {
       alive = false;
       clearTimeout(wings);
+      clearTimeout(hostTimer);
       music.stop();
       setPlace(null);
       send({ kind: 'tent', in: false });
@@ -683,7 +690,7 @@
 
 <RoomShell room="museum" title={t('museum.title')} label={t('museum.room')} failText="はくぶつかんを ひらけませんでした" {failed} mark="data-museum-room" bind:canvas bind:top bind:el={scene}
   finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} back={t('tent.back')} onback={leave}
-  reset={turned && !fpv} onreset={resetView} hint={!!eng && !fpv && !card} onresize={() => eng?.resize(insets())} {under}
+  reset={turned && !fpv} onreset={resetView} hint={!!eng && !fpv && !card && !hostHold} onresize={() => eng?.resize(insets())} {under}
   style="background: #1d1712" data-museum>
   {#if eng && !fpv}<RoomChip name={chipName(roomId)} found={chipTally?.found} total={chipTally?.total} fresh={freshIn(roomId, fresh)} />{/if}
   {#if card && counts}

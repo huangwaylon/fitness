@@ -355,6 +355,8 @@
     return { t: (L === 'ja' ? SHORT : SHORT_EN)[tone], tone };
   }
   /** The sub line's head, Google's kind (else the sub, else the top), and its tail 「 · 渋谷 · 320 m」. */
+  /** The first load failed (offline, an error, refused): LoadError in the head. */
+  const loadFailed = $derived(!places.rows && (places.net === 'offline' || places.net === 'failed' || places.net === 'refused'));
   const kindOf = (e: (typeof visible)[number]['e']) => e.kind || e.sub || e.cat;
   const tailOf = (e: (typeof visible)[number]['e'], i: number) =>
     [e.area.label, result?.shown && Number.isFinite(result.dist[i]) ? fmtDist(result.dist[i]) : ''].filter(Boolean).map((x) => ` · ${x}`).join('');
@@ -453,7 +455,7 @@
       </div></div>{/key}
     {:else}
       <div class="head" bind:this={headEl} role="presentation" {...sheet.handle}>
-        <label class="search">
+        <label class="search input-box">
           <Icon name="search" size={18} />
           <input bind:this={field} bind:value={text} type="search" class="q" data-places-q data-sfx="none" enterkeyhint="search" autocomplete="off" spellcheck="false"
             placeholder={pick(S.search, L)} aria-label={pick(S.search, L)} oninput={() => read()} onkeydown={onkey}
@@ -461,6 +463,8 @@
             onfocus={() => ((asked = true), sheet.set('full'), void ix?.vocab)} onblur={() => read(true)} />
           {#if text}<button type="button" class="clear hit44" data-sfx="tick" aria-label={pick(S.clearText, L)} onclick={() => ((text = ''), field?.focus())}><Icon name="close" size={14} stroke={2.6} /></button>{/if}
         </label>
+        <!-- (a first load that failed: said in the head, seen at the sheet's peek too, never a blank map) -->
+        {#if loadFailed}<LoadError offline={places.net === 'offline'} onretry={() => places.load(true)} busy={places.busy} data-places-error={places.net} />{/if}
         {#if places.rows?.length}<ChipRow label={pick(S.filters, L)}>
           <span class="pin">
             <button type="button" class="chip s" aria-haspopup="dialog" aria-label="{pick(SF.title, L)}: {pick(SORT_LABEL[sort], L)}" data-sort={sort} data-sfx="tick" onclick={() => (filtering = true)}>
@@ -485,11 +489,7 @@
       <div class="list sheet-scroll" class:peek={sheet.state === 'peek'} bind:this={listEl} bind:clientHeight={listH} onscroll={() => ((scrollTop = listEl!.scrollTop), scrollTop <= 0 && unhold())}
         {...sheet.list} {@attach sheet.pull} data-places-list role="region" aria-label={pick(S.list, L)}>
         {#if !places.rows}
-          {#if places.net === 'offline'}
-            <LoadError text={pick(S.firstOffline, L)} onretry={() => places.load(true)} busy={places.busy} data-places-error="offline" />
-          {:else if places.net === 'failed' || places.net === 'refused'}
-            <LoadError text={pick(S.failed, L)} onretry={() => places.load(true)} busy={places.busy} data-places-error={places.net} />
-          {:else}
+          {#if !loadFailed}
             <p class="state" data-places-loading role="status"><Phrases text={pick(S.loading, L)} /></p>
             {#each [0, 1, 2, 3] as k (k)}<div class="row skel" aria-hidden="true"><span class="sk-i"></span><span class="sk-t"><span></span><span></span></span></div>{/each}
           {/if}
@@ -564,7 +564,6 @@
     display: flex; align-items: center; gap: 8px; margin: 0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)); min-height: 44px; padding: 0 6px 0 12px;
     border-radius: var(--r-pill); background: var(--ctl); box-shadow: inset 0 0 0 2px var(--edge); color: var(--text-soft);
   }
-  .search:focus-within { box-shadow: inset 0 0 0 3px var(--leaf-text); }
   .q { flex: 1; min-width: 0; border: 0; margin: 0; padding: 0; background: none; outline: none; -webkit-appearance: none; appearance: none; font: 400 var(--fs-input)/1.3 var(--font-body); color: var(--text); }
   .q::placeholder { color: color-mix(in srgb, var(--text-soft) 70%, transparent); }
   .q::-webkit-search-cancel-button { display: none; }

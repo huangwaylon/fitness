@@ -107,13 +107,10 @@
 }
 .fin .fbtn--block { width: 100%; }
 .fin .fbtn--sm { min-height: var(--tap-target-sm); padding: 0 var(--space-3); border-radius: var(--radius-sm); font-size: var(--fs-caption); }
-/* the small buttons keep their look, their hit a full tap target past it (an 8px row gap between chips: the hits meet) */
-.fin .fbtn--sm,
-.fin .entry__delete,
-.fin .entry__record { position: relative; }
-.fin .fbtn--sm::before,
-.fin .entry__delete::before,
-.fin .entry__record::before {
+/* the small buttons (支払い, a row's ✓ and trash at 36px) keep their look, their hit a full tap target past it (an 8px
+   row gap between chips: the hits meet) */
+.fin :is(.fbtn--sm, .fbtn--icon) { position: relative; }
+.fin :is(.fbtn--sm, .fbtn--icon)::before {
   content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, var(--tap-target)); height: max(100%, var(--tap-target)); transform: translate(-50%, -50%);
 }
 
@@ -264,9 +261,6 @@
 .fin .entry:first-child { border-start-start-radius: var(--r-row); border-start-end-radius: var(--r-row); }
 .fin .entry:last-child { border-end-start-radius: var(--r-row); border-end-end-radius: var(--r-row); }
 .fin .entry--pending .entry__amount { color: var(--ink-3); }
-.fin .entry--unpaid::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; border-inline-start: 2px dashed var(--line-input); }
-.fin .entry--unpaid:first-child::after { inset-block-start: var(--r-row); }
-.fin .entry--unpaid:last-child::after { inset-block-end: var(--r-row); }
 .fin .entry--unpaid .entry__amount { color: var(--ink-3); font-weight: 500; }
 .fin .entry__main { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: var(--tap-target); padding: 2px 0; text-align: left; }
 .fin button.entry__main,

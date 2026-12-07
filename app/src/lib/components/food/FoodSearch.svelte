@@ -36,6 +36,7 @@
   import FoodThumb from './FoodThumb.svelte';
   import ShopMark from './ShopMark.svelte';
   import Phrases from '../ui/Phrases.svelte';
+  import LoadError from '../ui/LoadError.svelte';
   import FoodOpen, { type Set } from './FoodOpen.svelte';
   import NavButton from '../ui/NavButton.svelte';
   import Chip from '../ui/Chip.svelte';
@@ -408,7 +409,7 @@
 <svelte:window onkeydown={onEsc} />
 
 <div class="search">
-  <form class="box" bind:this={box} role="search" onsubmit={(e) => { e.preventDefault(); input?.blur(); }}>
+  <form class="box input-box" bind:this={box} role="search" onsubmit={(e) => { e.preventDefault(); input?.blur(); }}>
     <svg class="glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15 L20 20" /></svg>
     <input bind:this={input} bind:value={text} type="search" data-sfx="none" data-food-q enterkeyhint="search" autocomplete="off"
       autocapitalize="off" spellcheck="false" aria-label={t('food.search')} placeholder={t('food.searchHint')}
@@ -542,10 +543,7 @@
 
 {#snippet catalog()}
   {#if failed}
-    <div class="fail">
-      <p class="note" role="status"><Phrases text={t('food.loadFail')} /></p>
-      <button type="button" class="btn paper small" data-sfx="tick" data-food-retry onclick={() => tries++}>{t('state.retry')}</button>
-    </div>
+    <LoadError offline={!navigator.onLine} onretry={() => tries++} data-food-fail />
     {@render recentRows()}
   {:else if !db}
     <p class="note" role="status"><Phrases text={t('food.loading')} /></p>
@@ -587,7 +585,6 @@
     position: sticky; top: -6px; z-index: 2; display: flex; align-items: center; gap: 6px; margin: 0; min-height: var(--hit);
     padding: 0 6px 0 12px; border-radius: var(--r-pill); background: var(--ctl); box-shadow: var(--sh-ctl);
   }
-  .box:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
   .glass { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--text-soft); stroke-width: 2.6; stroke-linecap: round; }
   input {
     flex: 1; min-width: 0; height: var(--hit); border: 0; padding: 0; background: transparent; color: var(--text);
@@ -632,8 +629,6 @@
   .meta:has(.gl) { display: flex; min-width: 0; white-space: pre; }
   .gl, .meta:has(.gl) .br { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta:has(.gl) > :not(.gl, .br) { flex: none; }
-  .fail { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .fail .btn { margin: 0; }
   .kc { grid-area: kc; display: grid; justify-items: end; gap: 3px; font-size: var(--fs-body); white-space: nowrap; }
   .kc small { font-size: var(--fs-xs); font-weight: 700; color: var(--text-soft); max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
   /* 最近's heading and the つくる chips on one line (theme.css .chip: 36 px drawn, 44 px to tap) */

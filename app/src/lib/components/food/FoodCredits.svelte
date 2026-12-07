@@ -4,6 +4,7 @@
   // does) and lists credits(db). `open`: Food's, closed again at each opening (the sheet kept mounted).
   import { credits, type Credit } from '#lib/food/index.ts';
   import { t } from '#lib/i18n/index.ts';
+  import LoadError from '../ui/LoadError.svelte';
   import { foodDb } from './dbHold.svelte.ts';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -37,7 +38,7 @@
         {/each}
       </ul>
     {:else}
-      <p role="status">{t(failed ? 'food.loadFail' : 'food.loading')}</p>
+      {#if failed}<LoadError offline={!navigator.onLine} />{:else}<p role="status">{t('food.loading')}</p>{/if}
     {/if}
   {/if}
 </section>

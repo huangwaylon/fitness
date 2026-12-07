@@ -413,8 +413,8 @@ test('offline: a first run offline says so, もう一度 loads; the copy on this
   const how = howOf(info.project.name);
   const { relay } = await phone(page, context, 'A', { down: true });
   await openPlaces(page, how);
-  await expect(view(page).locator('[data-places-error="offline"]')).toContainText('オフラインのため読み込めませんでした');
-  // the row sits in the list's margins, as the search field over it (it ran 8px past the right one)
+  await expect(view(page).locator('[data-places-error="offline"]')).toContainText('読み込めませんでした（オフライン）');
+  // the row sits in the list's margins, as the search field over it (it ran 8px past the right one), in the head: seen at the peek too
   const [err, list] = await Promise.all([view(page).locator('[data-places-error]').boundingBox(), view(page).locator('[data-places-list]').boundingBox()]);
   expect(Math.round(list!.x + list!.width - (err!.x + err!.width))).toBe(Math.round(err!.x - list!.x));
   relay.down(false);

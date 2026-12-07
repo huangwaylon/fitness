@@ -1,6 +1,6 @@
 <script lang="ts">
   // Add or edit one entry: 金額, メモ, カテゴリー, 支払った人, 日付, 分担 (a settlement: 金額, 支払った人, 日付); an edit's 履歴
-  // last. A refused amount is said at its field. The footer: an edit's trash, キャンセル, 追加 / 保存.
+  // last. A refused amount is said at its field. The footer: an edit's trash, 追加 / 保存 (✕ closes: the island's one close).
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor, otherOf } from '#lib/finance/split.ts';
@@ -35,7 +35,7 @@
   // (the form's own copy: what's typed; `draft` is only where it starts)
   let d = $state<Draft>(untrack(() => ({ ...draft })));
   let rejected = $state<string | null>(null);
-  /** Typed and not saved: every close but キャンセル asks first (ui/discard.svelte.ts's question). */
+  /** Typed and not saved: every close asks first (ui/discard.svelte.ts's question). */
   const dirty = () => JSON.stringify($state.snapshot(d)) !== JSON.stringify(base ?? draft);
   const uid = $props.id();
   const settlement = $derived(d.k === 's');
@@ -63,7 +63,6 @@
   {#if editing}
     <button type="button" class="fbtn fbtn--icon push-end" aria-label={t('fin.form.deleteEntry')} data-fin-remove data-sfx="tick" onclick={() => ondelete(editing, $state.snapshot(d))}><FinIcon name="trash" /></button>
   {/if}
-  <button type="button" class="fbtn fbtn--ghost" data-fin-cancel data-sfx="back" onclick={onclose}>{t('fin.cancel')}</button>
   <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
 {/snippet}
 

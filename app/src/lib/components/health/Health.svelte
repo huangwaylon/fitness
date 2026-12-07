@@ -182,7 +182,7 @@
     </RangeNav>
     {#snippet periodEnd()}<span class="per">{@render periodPick()}</span>{/snippet}
 
-    {#if pace}<PaceCard {pace} p={who} {today} {period} line={wline ?? []} onsave={saver('weight')} />{/if}
+    {#if pace}<PaceCard {pace} p={who} {today} {period} line={wline ?? []} />{/if}
     {#each CARDS[group] as k (k)}
       {#if k === 'steps' || k === 'move' || k === 'exercise' || k === 'stand'}
         <BarCard id={k} ds={metricSeries(hs, who, k)} {range} {today} p={who} name={names[who]} title={goalName(k)} empty={!hs.any} now={nowGoal(k)} onsave={saver(k)}

@@ -31,7 +31,7 @@ test('the pill opens the list: 旅 (coming first, then これまで), and 設定
   // the island paused under it
   await expect(page.locator('[data-covered][data-sheet]')).toHaveCount(1);
   // two tabs (a tablist, its panel labelled by the tab), 旅 shown
-  await expect(sheet(page).locator('[data-travel-tab]')).toHaveText(['旅', '設定']);
+  await expect(sheet(page).locator('[data-travel-tab]')).toHaveText(['旅行', '設定']);
   await expect(listTab(page, 'trips')).toHaveAttribute('aria-selected', 'true');
   await expect(sheet(page).locator('#travel-panel')).toHaveAttribute('aria-labelledby', 'travel-tab-trips');
   // Zao (Jan 2027) and NZ (Feb 2027) coming, NZ's 99 days counted at home; then the past, newest first, each stamped

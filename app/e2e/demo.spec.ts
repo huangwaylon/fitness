@@ -13,7 +13,7 @@ const islandReady = islandUp;
 async function openPanel(page: Page) {
   await openRewards(page);
   await expect(sheet(page).locator('.panel-body')).toBeVisible();
-  await expect(sheet(page).locator('.navbar')).toContainText('ごほうび');
+  await expect(sheet(page).locator('.navbar')).toContainText('ベル');
   await expect(sheet(page).locator('.tabs, [data-tab]')).toHaveCount(0);
 }
 /** The panel's ベル ledger (under the shop), scrolled to. */
@@ -794,10 +794,10 @@ test('the ベル ledger opens light: the newest three weeks of ベル; 「まえ
   await expect.poll(() => weeks.count()).toBeGreaterThan(3);
 });
 
-test('the panel: titled ごほうび, no tabs, and it reaches the screen’s bottom', async ({ page }) => {
+test('the panel: titled ベル (the menu tile’s word), no tabs, and it reaches the screen’s bottom', async ({ page }) => {
   await page.goto('?demo');
   await openPanel(page);
-  await expect(sheet(page).locator('.navbar h2')).toHaveText('ごほうび');
+  await expect(sheet(page).locator('.navbar h2')).toHaveText('ベル');
   await expect(sheet(page).getByText('しまの てちょう')).toHaveCount(0);
   await settled(page); // its slide down
   const gap = await sheet(page).evaluate((d) => innerHeight - d.getBoundingClientRect().bottom);
@@ -907,7 +907,7 @@ test('the menu\'s 「ベル」 tile shows ごほうび\'s balance, follows a buy
   const flashes = () => page.evaluate(() => (window as unknown as { flashes: string[] }).flashes);
   await expect.poll(async () => (await flashes()).at(-1)).toBe(`+${today}`);
   await expect(page.locator('[data-bells-flash]')).toHaveCount(0, { timeout: 4000 });
-  await expect(row).toHaveAttribute('aria-label', new RegExp(`^ごほうび · ベル ${bells.toLocaleString('en-US')}\\sベル · 今日 ${today}\\sベル$`));
+  await expect(row).toHaveAttribute('aria-label', new RegExp(`^ベル · ${bells.toLocaleString('en-US')}\\sベル · 今日 ${today}\\sベル$`));
   // unfolded: ベル's tile, its number under its name, the same as ごほうび's (a drawn bag, no sprite)
   await hudMenu(page).click();
   await expect(row).toBeVisible();

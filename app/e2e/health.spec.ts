@@ -191,14 +191,15 @@ test('体重: one stat line, the latest (its day, unless the period’s last) an
   expect(last).toBe(0);
 });
 
-test('体重のペース: 体’s first card as of today, the 体重 goal’s chip, 推移 ⓘ unfolds how; 体重 draws its line and, today, the projection; never the guest’s', async ({ page }, info) => {
+test('体重のペース: 体’s first card as of today, no goal chip (体重’s sets it), 推移 ⓘ unfolds how; 体重 draws its line and, today, the projection; never the guest’s', async ({ page }, info) => {
   const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
   await openHealth(page);
   await sheet(page).locator('[data-group=body]')[how]();
   const card = sheet(page).locator('.health section.card').first();
   await expect(card).toHaveAttribute('data-metric', 'pace');
   await expect(card.locator('h3')).toHaveText('体重のペース');
-  await expect(card.locator('button[data-goal=pace-goal]')).toHaveText(/66\.0\skg\s前後/); // the demo's 体重 goal, the same chip
+  await expect(card.locator('button[data-goal]')).toHaveCount(0); // one chip per goal: 体重's
+  await expect(sheet(page).locator('.bc[data-metric=weight] button[data-goal]')).toHaveText(/66\.0\skg\s前後/); // the demo's 体重 goal
   await expect(card.locator('.pc .h')).not.toBeEmpty();
   const state = await card.locator('[data-pace]').getAttribute('data-pace');
   await expect(card.locator('[data-pace-rate]')).toHaveText(/^[+−±]\d\.\d kg\/週$/);
@@ -562,8 +563,8 @@ test('every chart has its goal: a chip at the card’s upper right with its dire
   await expect(ex.locator('svg[role=img]')).toHaveAttribute('aria-label', /目標 30分\s以上/);
   // からだ: each its own, its direction (weight and BMI near a value, body fat at most, lean mass at least)
   await sheet(page).locator('[data-group=body]').click();
-  // (the pace card's chip is 体重's)
-  await expect(chips).toHaveText(['目標 66.0 kg 前後', '目標 66.0 kg 前後', /^目標(なし| [\d.]+%\s以下)$/, '目標なし', '目標なし', '目標なし', '目標なし']);
+  // (the pace card has none: 体重's is the one)
+  await expect(chips).toHaveText(['目標 66.0 kg 前後', /^目標(なし| [\d.]+%\s以下)$/, '目標なし', '目標なし', '目標なし', '目標なし']);
   // (基礎代謝量 follows 除脂肪体重: no goal of its own)
   expect(await sheet(page).locator('.health section.card').evaluateAll((cs) => cs.map((c) => c.getAttribute('data-goal-dir')))).toEqual(['target', 'target', 'atMost', 'target', 'atLeast', 'atLeast', 'atLeast', null]);
   const bmi = sheet(page).locator('.bc[data-metric=bmi]');

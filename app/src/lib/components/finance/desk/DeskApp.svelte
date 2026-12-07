@@ -283,7 +283,7 @@
   {:else if store.status === 'error'}
     <div class="msg"><h1>Couldn’t load</h1><p>{store.error === 'offline' ? 'You’re offline.' : 'Try again in a little while.'}</p><button type="button" onclick={() => void store.load()}>Try again</button></div>
   {:else}
-    <!-- the top bar: Money and the balance | on Entries Undo, Add, Settle up, Export | This computer at the right; on
+    <!-- the top bar: Money and the balance | on Entries Undo, Add, Settle up, Export | Key on this computer at the right; on
          Entries a second line of the filters (the bulk controls in their place while rows are ticked: the grid never
          moves) -->
     <header class="top" data-desk-top>
@@ -291,7 +291,7 @@
       <p class="balance" aria-live="polite" title="Balance" data-desk-balance={balance.net}>{balanceLine(balance.net, names)}</p>
       {#if tab === 'entries' && tools}{@render tools()}{/if}
       <details class="menu key" data-desk-menu>
-        <summary data-desk-key>This computer</summary>
+        <summary data-desk-key>Key on this computer</summary>
         <div class="pop right">
           <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
             const box = e.currentTarget;
@@ -434,7 +434,7 @@
     .desk :global(dialog .disc:hover::before) { background: var(--sunken); }
   }
 
-  /* the top bar: Money and the balance (the biggest words), the toolbar's 28px controls, This computer at the right */
+  /* the top bar: Money and the balance (the biggest words), the toolbar's 28px controls, Key on this computer at the right */
   .top {
     flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; padding: 5px 12px; box-sizing: border-box;
     background: var(--f-surface); border-bottom: 1px solid var(--line); font-size: 13px;

@@ -55,7 +55,7 @@
   "health.pace.drift": "範囲内、少し{dir}向き",
   "health.pace.dir.up": "上",
   "health.pace.dir.down": "下",
-  "health.pace.eta": "このペースなら{when}ごろ目標の範囲（{edge} kg）に",
+  "health.pace.eta": "このペースなら{when}ごろ目標の範囲に",
   "health.pace.etaFar": "このペースだと到達は1年以上先",
   "health.pace.calcOnly": "計算上は{r} kg/週（体重の記録がそろうまで）",
   "health.pace.progress": "開始から {d} kg · あと {left} kg",

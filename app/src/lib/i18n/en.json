@@ -26,6 +26,8 @@
   "host.farm_hint": "Tap a field to plant your starts!",
   "host.nook": "Tom Nook",
   "common.loadFailed": "Couldn't load",
+  "common.loadFailedCause": "Couldn't load ({cause})",
+  "common.offline": "offline",
   "common.undo": "Undo",
   "error.title": "That didn't open",
   "error.hint": "Please try again.",

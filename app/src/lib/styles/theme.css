@@ -196,7 +196,8 @@ button.disc:active:not(:disabled, [aria-disabled='true'])::before { transform: t
 .disc.pill::before { inset: 6px 0; border-radius: var(--r-pill); }
 
 /* ---------- .input, a text field (one look: docs/design.md "Forms and confirms"): the control's cream with the edge, 16px (no
-   iOS zoom); focused, the edge turns green and thickens (no ring over it); invalid, coral. `.num`: a number, right-aligned
+   iOS zoom); focused, the one ring (3px --focus, 2px out; a field drawn as a box round its input, `.input-box`: on the
+   box); invalid, the edge coral. `.num`: a number, right-aligned
    in the number font (its unit sits beside it as text, never in the placeholder too). In the info sheets (.kit) user text
    is the body font. ---------- */
 .input {
@@ -207,9 +208,8 @@ button.disc:active:not(:disabled, [aria-disabled='true'])::before { transform: t
 :where(.kit) .input { font: 400 var(--fs-input)/1.3 var(--font-body); }
 .input.num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .input::placeholder { color: color-mix(in srgb, var(--text-soft) 55%, transparent); }
-.input:focus { outline: none; box-shadow: inset 0 0 0 3px var(--leaf-text); }
+:is(.input:focus, .input-box:focus-within) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--c-coral); }
-.input[aria-invalid='true']:focus { box-shadow: inset 0 0 0 3px var(--c-coral); }
 
 /* a full-height sheet's one scroller (under its NavBar, over its foot): it takes the room left and scrolls, its
    overscroll kept in */

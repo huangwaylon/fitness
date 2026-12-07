@@ -181,7 +181,6 @@
   "fin.hist.link": "History",
   "fin.hist.offline": "The change history is available when online.",
   "fin.hist.budget": "Can’t load right now. Please wait a little and try again.",
-  "fin.hist.failed": "Couldn’t load.",
   "fin.hist.empty": "No changes yet.",
   "fin.hist.loading": "Loading…",
   "fin.hist.more": "Show more"

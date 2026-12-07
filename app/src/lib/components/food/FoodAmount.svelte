@@ -40,6 +40,7 @@
   import FoodPhoto from './FoodPhoto.svelte';
   import FoodPortion from './FoodPortion.svelte';
   import Phrases from '../ui/Phrases.svelte';
+  import Icon from '../ui/Icon.svelte';
   import { AmountPick } from './amount.svelte.ts';
   import { fibreAt, glossOf, isBroth, kaloriPage, kaloriTrust } from './foodUi.ts';
   import { held, wantImages } from './dbHold.svelte.ts';
@@ -176,7 +177,7 @@
     {/if}
     <div class="per-row">
       <button type="button" class="per-t" data-food-per aria-expanded={perOpen} aria-controls="food-per" data-sfx="tick" onclick={() => (perOpen = !perOpen)}>
-        {serving ? t('food.perOneNut', { u: a.ps[0].label }) : t('food.per100Head', { u: a.unit })}<span class="caret" aria-hidden="true">▾</span>
+        {serving ? t('food.perOneNut', { u: a.ps[0].label }) : t('food.per100Head', { u: a.unit })}<span class="caret"><Icon name="chevron-down" size={16} /></span>
       </button>
       {#if page}<a class="kl" href={page} target="_blank" rel="noopener noreferrer" data-sfx="open" data-food-kalori>{t('food.kal.see')}<span aria-hidden="true"> ›</span></a>{/if}
     </div>
@@ -253,7 +254,7 @@
     display: inline-flex; align-items: center; gap: 4px; font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft);
   }
   .per-t:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: var(--r-chip); }
-  .caret { transition: transform 160ms; }
+  .caret { display: inline-flex; margin-left: 2px; vertical-align: -3px; transition: transform 160ms; }
   .per-t[aria-expanded='true'] .caret { transform: rotate(180deg); }
   .per { margin: -4px 0 0; font-size: var(--fs-s); color: var(--text-soft); line-height: 1.4; }
   .nut { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0;

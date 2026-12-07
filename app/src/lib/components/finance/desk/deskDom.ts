@@ -29,7 +29,7 @@ export function refocus(el: HTMLElement | null, fallback: string): void {
 export const CURSOR = '[data-desk-table] [data-c][tabindex="0"]';
 export const BACK = `${CURSOR}, [data-desk-add]`;
 
-/** The desk's menus (Export, This computer: `<details data-desk-menu>`). */
+/** The desk's menus (Export, Key on this computer: `<details data-desk-menu>`). */
 const MENUS = 'details[data-desk-menu][open]';
 
 /** The open menu closed; `focus`: its button focused (Esc). False when none was open. */

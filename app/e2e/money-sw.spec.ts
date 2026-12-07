@@ -55,12 +55,12 @@ test('offline, a launch is the cached shell with its copy, and every sheet opens
   // the form, 設定, 定期の支出, a cost's form, a delete's confirmation: each its own chunk, from the worker's cache
   await page.locator('[data-fin-add]').click();
   await expect(page.locator('[data-fin-form="expense"]')).toBeVisible();
-  await page.locator('[data-fin-cancel]').click();
+  await page.locator('[data-fin-sheet="money.form"] [data-fin-sheet-close]').click();
   await page.locator('[data-fin-settings]').click();
   await page.locator('[data-fin-open-recurring]').click();
   await page.locator('[data-fin-tpl-add]').click();
   await expect(page.locator('[data-fin-tpl-form]')).toBeVisible();
-  await page.locator('[data-fin-cancel]').click();
+  await page.locator('[data-fin-sheet="money.template"] [data-fin-sheet-close]').click();
   await page.locator('[data-fin-sheet="money.recurring"] [data-fin-sheet-close]').click();
   await page.locator('[data-fin-delete="e-b"]').click();
   await expect(page.locator('[data-fin-confirm]')).toBeVisible();

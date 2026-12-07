@@ -213,7 +213,7 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   await expect(menu).not.toHaveAttribute('open', '');
   // この端末's the same; its 忘れる asks in the glossary's words (キー, この端末), the island's sign-in said to stay
   const key = page.locator('details.menu:has([data-desk-key])');
-  await expect(page.locator('[data-desk-key]')).toHaveText('This computer');
+  await expect(page.locator('[data-desk-key]')).toHaveText('Key on this computer');
   await page.locator('[data-desk-key]').click();
   await expect(key).toHaveAttribute('open', '');
   const asked: string[] = [];
@@ -368,8 +368,10 @@ test('精算: prefilled with who owes whom and how much, one save brings the bal
 test('the column lines run straight down with an always-shown scrollbar: head, rows and totals share each edge', async ({ page, context }) => {
   await openDesk(page, context);
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
-  // a classic (space-taking) scrollbar, as Brave / Chrome show with a mouse or "always show scrollbars"
-  await page.addStyleTag({ content: '.body::-webkit-scrollbar { width: 15px; } .body::-webkit-scrollbar-thumb { background: #999; }' });
+  // a classic (space-taking) scrollbar, as Brave / Chrome show with a mouse or "always show scrollbars": the browser's
+  // setting gives every scroller the same width (the head's and foot's reserved gutter too), so it's set on all three;
+  // headless Chrome now draws overlay scrollbars by default (12-07: only .body given 15px broke this test, not the grid)
+  await page.addStyleTag({ content: ':is(.head, .body, .foot)::-webkit-scrollbar { width: 15px; } .body::-webkit-scrollbar-thumb { background: #999; }' });
   const edges = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
   const head = await edges('.head .row:not(.letters) > *');
   const body = await edges('.body .row[aria-rowindex="2"] > *');

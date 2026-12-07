@@ -48,8 +48,8 @@ scrolls まえ → おく, two pinch-zoom, a tap on empty ground walks my villag
 
 ### Wallet
 
-<a id="panel"></a>ごほうび (`panel/IslandPanel.svelte`, `wallet/Wallet.svelte`, `wallet/Shop.svelte`; `/jar` redirects
-to `?panel=rewards`): both wallets as jars (`Jar.svelte`, `walletFill`) with today's ベル; the two [rewards](#rewards),
+<a id="panel"></a>**ベル**, the menu tile's word (`panel/IslandPanel.svelte`, `wallet/Wallet.svelte`, `wallet/Shop.svelte`
+ごほうび, the rewards; `/jar` redirects to `?panel=rewards`): both wallets as jars (`Jar.svelte`, `walletFill`) with today's ベル; the two [rewards](#rewards),
 bought from my wallet after a confirm, sent after its 取り消す; 貯めたベル ([Kiroku](#kiroku)); 買い物の記録
 (`wallet/Purchases.svelte`), where anyone voids any buy.
 
@@ -68,7 +68,7 @@ Watch-worn days (≥ 7, `activityOn`), else × 1.4, within 1.2–2.2 × resting;
 
 ### Kiroku
 
-The ベル ledger (`model/bells.ts` bellsLedger, `components/kiroku/*`), read-only in [ごほうび](#wallet): weeks newest
+The ベル ledger (`model/bells.ts` bellsLedger, `components/kiroku/*`), read-only in [ベル](#wallet): weeks newest
 first, each person's ベル beside their four fruits; a day shows each goal, +1 and がんばり.
 
 ### Kenkou
@@ -135,13 +135,18 @@ rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
 
 - **Type:** `--font-ui` 700 (Zen Maru Gothic), `--font-num` 600 (Fredoka), `--font-body`; 18 · 15 · 13 · 11.
 - **Components** (ui/, on `/dev/kit`): `Sheet`, `NavBar`, `NavButton`, `TabBar`, `Chip`/`ChipRow`, `Segmented`,
-  `Tick`, `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `LoadError`. **Controls:** `Segmented` one of ≤ 6,
+  `Tick`, `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `LoadError` (a failed load's one string
+  「読み込めませんでした」, its cause in brackets: （オフライン）). **A text field focused:** the one 3px `--focus` ring
+  (`.input`, `.input-box` round a search's input); お金 its accent inside `.fin`. **Controls:** `Segmented` one of ≤ 6,
   `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu.
 - <a id="rows"></a>**Rows** (theme.css, two looks only): **information** is a row in a dense card (`.card.dense > .row`:
   cream, soft lip, no edge, 44px+, stitched; a topic's rows share one card; a `button.row` / `summary.row` acts in place,
   a `.btn` may end one); **a control** is its own `.prow` (cream, the brown edge, 52px, label then a switch, slider,
   select or chevron; on = yuzu). A control row that can't act keeps its look: label soft, control faded (never sunk).
-- **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named.
+- **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named. **The
+  one exception:** the health sheet's page and group switches (`KenkouSwitch` 💪 健康 · 🍙 ごはん, `Segmented` 👟 活動 · 🧸 体,
+  ごはん's 📝 記録 · 📊 グラフ) carry an emoji before the name, drawn by CSS from `data-emoji` (no part of the text or the
+  name): the dumbbell sheet's playful doorway, kept (review 12-07); nowhere else.
 
 ## Economy
 

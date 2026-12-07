@@ -56,11 +56,11 @@ test('a catch is in my pocket; sold, かいがら rise; a piece bought from the 
   await expect(page.locator('[data-shop]')).toBeVisible();
   expect(await shells(page)).toBe(0);
   // the room's wallet says the word (its cowrie is a 貝 for sale too)
-  await expect(page.locator('[data-shop-wallet]')).toHaveText('0かいがら');
+  await expect(page.locator('[data-shop-wallet]')).toHaveText('0 かいがら');
   await openList(page, 'sell');
   // (one wallet on screen: the list's title bar's while it's open)
   await expect(page.locator('[data-shop-wallet]')).toHaveCount(0);
-  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('0かいがら');
+  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('0 かいがら');
   // the pocket by its sections (むし, さかな, …, かいがら), each dearest first
   const pocket = page.locator('[data-shop-pocket] [data-shop-catch]');
   await expect(pocket).toHaveCount(3);
@@ -321,7 +321,7 @@ test('全部買う: covered, every piece at once (one 取り消す), then 「す
   // the title and the go say what it does; the prices their unit
   await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(`${want.length}点を買う`);
   await expect(page.locator('[data-shop-confirm-go]')).toHaveText(`${want.length}点を買う`);
-  await expect(page.locator('[data-shop-confirm-row] .cv').first()).toHaveText(/^\d[\d,]*かいがら$/);
+  await expect(page.locator('[data-shop-confirm-row] .cv').first()).toHaveText(/^\d[\d,]* かいがら$/);
   await expect(page.locator('[data-shop-confirm-after]')).toHaveAttribute('data-shop-confirm-after', String(1000 - total));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/shop-buy-all-part.png`, animations: 'disabled' });
   await page.locator('[data-shop-confirm-go]').click();
@@ -581,12 +581,12 @@ test('a tap on the twins opens the list on its last tab (an empty pocket’s か
   // the list at once, on うる (something to sell), titled, my かいがら on its bar
   await expect(page.locator('[data-shop-panel]')).toHaveAttribute('data-shop-panel', 'sell');
   await expect(page.locator('[data-shop-panel] h2').first()).toHaveText('タヌキ商店');
-  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('0かいがら');
+  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('0 かいがら');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/shop3d-twins.png`, animations: 'disabled' });
   await page.locator('[data-shop-catch="fish:whale-shark"]').click();
   await page.locator('[data-shop-sell]').click();
   await expect.poll(() => shells(page)).toBe(6500);
-  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('6,500かいがら');
+  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('6,500 かいがら');
   // the last tab kept: かう, closed, the twins again: かう (and the pocket empty now: かう anyway)
   await page.locator('[data-shop-tab="buy"]').click();
   await page.locator('[data-shop-close]').click();

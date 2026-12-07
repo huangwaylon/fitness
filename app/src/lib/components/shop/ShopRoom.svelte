@@ -64,8 +64,9 @@
   let { view }: { view: WeekView } = $props();
 
   /** The room's default view: nearer than the whole room (too wide for a phone held upright), its middle following my
-   *  villager from the stage's left to the counter. */
-  const FOLLOW = { k: 0.64, x: [-28, 26] as [number, number], z: [-2.5, -2.5] as [number, number] };
+   *  villager from the stage's left to the counter; far enough that the walk-in's frame holds the door and the counter
+   *  corner whole (0.64 had the twins' plant on a 393 phone's edge; 0.72 left the room too little to pan). */
+  const FOLLOW = { k: 0.68, x: [-28, 26] as [number, number], z: [-2.5, -2.5] as [number, number] };
   /** The counter's tab last shown (the next open's, but an empty pocket's: かう). */
   let tab = $state<Tab>('sell');
   /** The counter's list open over the room (null: the room alone). */

@@ -38,7 +38,9 @@
   let { e, dist, now, onback, onnear }: Props = $props();
   const L = $derived(i18n.locale);
   const p = $derived(e.p);
-  const sub = $derived([p.sub || p.cat, e.area.label, Number.isFinite(dist) ? fmtDist(dist) : ''].filter(Boolean).join(' · '));
+  /** The meta line 「ラーメン屋 · 渋谷 · 320 m」: the kind cut first (ellipsis), the area and distance kept whole (the list's rows'). */
+  const kind = $derived(p.sub || p.cat);
+  const tail = $derived([e.area.label, Number.isFinite(dist) ? fmtDist(dist) : ''].filter(Boolean).map((x) => ` · ${x}`).join(''));
   let more = $state(false);
 
   // Google's details: the row's own (the relay's); the photos' links asked when the card opens (pics.ts), keyed by the
@@ -101,7 +103,7 @@
     {:else if bandHeld}
       <div class="band-hold" aria-hidden="true"></div>
     {/if}
-    <div class="sub"><Badge cat={p.cat} /><span class="st">{sub}</span>{#if detail?.r && detail?.rn}<span class="rate" data-place-rating>{ratingText(detail.r, detail.rn, L)}</span>{/if}{#if isNew(p, now)}<span class="tag new">{pick(S.isNew, L)}</span>{/if}</div>
+    <div class="sub"><Badge cat={p.cat} /><span class="st"><span class="sk">{kind}</span><span class="sr">{tail}</span></span>{#if detail?.r && detail?.rn}<span class="rate" data-place-rating>{ratingText(detail.r, detail.rn, L)}</span>{/if}{#if isNew(p, now)}<span class="tag new">{pick(S.isNew, L)}</span>{/if}</div>
     {#if detail?.desc}<p class="desc" data-place-desc><Phrases text={detail.desc} /></p>{/if}
     <HoursLine hours={e.hours ?? detail?.hours ?? null} tz={p.tz} {now} closed={!!detail?.shut} />
     {#if p.note}
@@ -133,7 +135,9 @@
   .name { margin: 0; font: 700 15px/1.3 var(--font-ui); color: var(--text); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .body { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; }
   .sub { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
-  .st { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st { min-width: 0; display: flex; white-space: nowrap; }
+  .sk { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sr { flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
   .sub .tag { flex: none; }
   /* Google's sections, faded in */
   .rate { flex: none; color: var(--text); animation: vd-in 0.25s var(--ease-soft); }

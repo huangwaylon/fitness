@@ -1,7 +1,7 @@
 <script lang="ts">
   // Add or edit one recurring cost: 名前, 金額 (blank: a variable bill), カテゴリー, 支払う人, 毎月の日付, 分担. Its months
   // and from / to ride along untouched (the desk edits them). Each refusal at its own field. The footer: stop / start
-  // again, キャンセル, 追加 / 保存; delete sits last behind its prose (the confirmation).
+  // again, 追加 / 保存 (✕ closes); delete sits last behind its prose (the confirmation).
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor } from '#lib/finance/split.ts';
@@ -33,7 +33,7 @@
 
   let d = $state<TplDraft>(untrack(() => ({ ...draft })));
   let rejected = $state<Pick<TplDraft, 'desc' | 'amt' | 'day'> | null>(null);
-  /** Typed and not saved: every close but キャンセル asks first (ui/discard.svelte.ts's question). */
+  /** Typed and not saved: every close asks first (ui/discard.svelte.ts's question). */
   const dirty = () => JSON.stringify($state.snapshot(d)) !== JSON.stringify(base ?? draft);
   const uid = $props.id();
   const refused = $derived(rejected && templateProblem(rejected));
@@ -64,7 +64,6 @@
     <button type="button" class="fbtn fbtn--icon push-end" aria-label={retired ? t('fin.rec.restore') : t('fin.rec.retire')} data-fin-tpl-retire data-sfx="tick"
       onclick={() => run(retired ? onrestart : onretire)}><FinIcon name="retire" /></button>
   {/if}
-  <button type="button" class="fbtn fbtn--ghost" data-fin-cancel data-sfx="back" onclick={onclose}>{t('fin.cancel')}</button>
   <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-tpl-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
 {/snippet}
 

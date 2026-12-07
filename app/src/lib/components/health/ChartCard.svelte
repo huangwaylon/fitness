@@ -43,9 +43,11 @@
     empty: boolean;
     /** The card's hook for tests (`data-metric` / `data-food-chart`) and its look (`mc` bars, `bc` dots). */
     kind: 'metric' | 'food';
+    /** Its goal's chip (false: the pace card, whose goal's chip is 体重's; one chip per goal). */
+    chip?: boolean;
     children: Snippet;
   }
-  let { id, title, name = id, p, goal, now, start = null, onsave = null, warn = null, tone, empty, kind, children }: Props = $props();
+  let { id, title, name = id, p, goal, now, start = null, onsave = null, warn = null, tone, empty, kind, chip = true, children }: Props = $props();
 
   const art = $derived(id in NUTRIENT_ART ? NUTRIENT_ART[id as keyof typeof NUTRIENT_ART] : id in BODY_ART ? BODY_ART[id as keyof typeof BODY_ART] : fruitArt(METRIC_FRUIT[id as Metric]));
   const cur = $derived(now === undefined ? goal : now);
@@ -58,7 +60,7 @@
   <header>
     <span class="ic">{#if PICS[id]}<img class="pic" src={PICS[id]} alt="" width="24" height="24" data-nutrient-pic={id} />{:else}<OfficialArt key={art} size={24} />{/if}</span>
     <h3 id={hid}>{title}</h3>
-    {#if spec}<GoalEdit id="{name}-goal" {spec} label={goalLabel(spec.id, goal)} value={cur} {onsave} {start} {warn} {tone} />{/if}
+    {#if spec && chip}<GoalEdit id="{name}-goal" {spec} label={goalLabel(spec.id, goal)} value={cur} {onsave} {start} {warn} {tone} />{/if}
   </header>
   {#if empty}
     <p class="none" data-health-empty={kind === 'metric' ? '' : undefined} data-food-empty={kind === 'food' ? '' : undefined}><Phrases text={t('kiroku.empty')} /></p>

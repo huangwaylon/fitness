@@ -29,7 +29,7 @@
   });
   const groups = $derived(pager.groups);
   const error = $derived(pager.error);
-  const note = $derived(offline ? t('fin.hist.offline') : error === 'budget' || error === 'busy' ? t('fin.hist.budget') : error ? t('fin.hist.failed') : null);
+  const note = $derived(offline ? t('fin.hist.offline') : error === 'budget' || error === 'busy' ? t('fin.hist.budget') : error ? t('common.loadFailed') : null);
 </script>
 
 <FinSheet title={target ? t('fin.hist.entryTitle', { name: target.title }) : t('fin.hist.title')} name="money.history" {onclose} full>

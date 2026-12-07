@@ -115,7 +115,7 @@ test('folded by default; the leaf drops the grid (3 labelled rows and 設定’s
   await expect(hudBells(page)).toHaveAttribute('aria-expanded', 'false');
   await hudBells(page).click();
   await expect(page.locator('dialog[open] [data-wallet]')).toBeVisible();
-  await expect(page.locator('dialog[open] .navbar h2')).toHaveText('ごほうび');
+  await expect(page.locator('dialog[open] .navbar h2')).toHaveText('ベル');
   await expect(page.locator('dialog[open] [data-tab]')).toHaveCount(0);
   await expect(hudBells(page)).toHaveAttribute('aria-expanded', 'true');
   await folded(page);

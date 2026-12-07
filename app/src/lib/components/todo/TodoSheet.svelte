@@ -276,6 +276,12 @@
   .addf { flex-direction: column; align-items: stretch; gap: 4px; }
   .addrow { display: flex; align-items: center; gap: 8px; }
   .addrow .input { flex: 1; min-width: 0; }
+  /* 追加 with nothing typed: the leaf action faded, not the sunk "can't" look (it read as a cream button that never
+     turned on); the tap still answers with the boop (aria-disabled) */
+  .addrow .btn[aria-disabled='true'] {
+    --fill: var(--c-leaf); --lip-c: var(--c-leaf-edge); color: var(--c-ink); opacity: .45; transform: none;
+    box-shadow: inset 0 0 0 2px var(--lip-c), 0 var(--lip-h) 0 var(--lip-c);
+  }
   .quick { margin: 0 -12px; }
   .date { position: relative; }
   .date.on { background: var(--ctl-sel); color: var(--c-ink); }

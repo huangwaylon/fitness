@@ -55,7 +55,7 @@
   "health.pace.drift": "Within range, edging {dir}",
   "health.pace.dir.up": "up",
   "health.pace.dir.down": "down",
-  "health.pace.eta": "At this pace, in the goal range ({edge} kg) around {when}",
+  "health.pace.eta": "At this pace, in the goal range around {when}",
   "health.pace.etaFar": "At this pace, over a year to the goal",
   "health.pace.calcOnly": "By the numbers, {r} kg a week (until there are enough weigh-ins)",
   "health.pace.progress": "{d} kg since the start · {left} kg to go",

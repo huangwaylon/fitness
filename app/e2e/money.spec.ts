@@ -83,7 +83,7 @@ test('支出を追加 raises the keyboard: a field holds the focus by the tap’
   expect(await page.evaluate(() => (window as unknown as { atTap: string }).atTap)).toBe('INPUT');
   await expect(page.locator('[data-fin-field="amt"]')).toBeFocused();
   // closed, the focus back on 支出を追加, never the primer (a focus there would raise the keyboard again)
-  await press(page.locator('[data-fin-cancel]'));
+  await press(page.locator('[data-fin-sheet="money.form"] [data-fin-sheet-close]'));
   await expect(page.locator('[data-fin-add]')).toBeFocused();
 });
 
@@ -269,7 +269,7 @@ test('‹ the month ›: › stops at this month; last month’s entries, record
   // an add from a past month is dated its 1st
   await press(page.locator('[data-fin-add]'));
   await expect(page.locator('[data-fin-field="date"]')).toHaveValue('2026-10-01');
-  await press(page.locator('[data-fin-cancel]'));
+  await press(page.locator('[data-fin-sheet="money.form"] [data-fin-sheet-close]'));
   // September: no entry, but its costs unrecorded (a past month can still be recorded); back up to this month
   await press(page.locator('[data-fin-prev]'));
   await expect(page.locator('[data-fin-unpaid="tdemo-rent#2026-09"]')).toBeVisible();
@@ -373,7 +373,7 @@ test('a delete from the form: the focus on 支出を追加 (its row gone), never
   await press(page.locator('[data-fin-add]'));
   await expect(page.locator('[data-fin-form]')).toBeVisible();
   await expect(page.locator('.banner[role="status"]')).toHaveCount(0);
-  await press(page.locator('[data-fin-cancel]'));
+  await press(page.locator('[data-fin-sheet="money.form"] [data-fin-sheet-close]'));
   await expect(page.locator('[data-fin-form]')).toHaveCount(0);
 });
 

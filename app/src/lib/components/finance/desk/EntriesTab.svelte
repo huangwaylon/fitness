@@ -287,9 +287,12 @@
   .tools :is(select, input[type='search'], input.pct) { font-size: 13px; }
   .tools .icon { width: 28px; padding: 0; justify-content: center; }
   .sep { width: 1px; height: 20px; background: var(--line); }
-  .filters, .bulk { order: 1; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 30px; }
+  .filters, .bulk { order: 1; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 30px; }
   .filters label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
-  .filters .q input { width: 150px; }
+  /* the search takes the row's room left (≤ 280px) and gives it back first (down to its placeholder): at 1024 Show
+     deleted stays on the row */
+  .filters .q { flex: 1 1 0; min-width: 72px; max-width: 280px; }
+  .filters .q input { width: 100%; }
   .bulk strong { font-weight: 600; }
   .pct { width: 80px; }
   .pct[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }

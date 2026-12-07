@@ -13,8 +13,6 @@ export const S = {
   loading: { ja: '読み込み中…', en: 'Loading…' },
   mapOffline: { ja: '地図はオフラインです（場所のみ表示）', en: 'Map offline (places only)' },
   offline: { ja: 'オフライン', en: 'Offline' },
-  firstOffline: { ja: 'オフラインのため読み込めませんでした', en: "Couldn't load: you're offline" },
-  failed: { ja: '読み込めませんでした', en: "Couldn't load" },
   none: { ja: '見つかりませんでした', en: 'Nothing found' },
   inView: { ja: 'この範囲', en: 'In view' },
   noneInView: { ja: 'この範囲に保存した場所はありません', en: 'No saved places in this area' },
