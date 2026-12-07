@@ -15,8 +15,8 @@ test('a write set aside shows on the island and in 設定; a tap sends it', asyn
     if (sessionStorage.getItem('e2e.seeded')) return;
     sessionStorage.setItem('e2e.seeded', '1');
     const t = Date.now() - 10 * 60_000;
-    // (already sent again by itself today, `autoDay`: it waits for the tap; else the record up sends it at once)
-    localStorage.setItem('island.queue', JSON.stringify([{ id: 'e2e-parked-1', type: 'pref', data: { key: 'villagerName', value: 'まち' }, queuedAt: t, tries: 30, nextAt: t, parked: true, autoDay: new Date().toDateString() }]));
+    // (already sent again by itself today, `autoDay`, the Tokyo day: it waits for the tap; else the record up sends it at once)
+    localStorage.setItem('island.queue', JSON.stringify([{ id: 'e2e-parked-1', type: 'pref', data: { key: 'villagerName', value: 'まち' }, queuedAt: t, tries: 30, nextAt: t, parked: true, autoDay: new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) }]));
   });
   await page.goto('?x=1');
   await up(page);
