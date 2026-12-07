@@ -9,23 +9,29 @@ Till the go-live, the record's money is rebuilt from its sources (the old app's 
 decisions.json) by `scripts/fin-sources.ts` (logic `scripts/fin/`):
 1. `node scripts/record.ts dump > <dump.json>`; `node scripts/fin-sources.ts sheet <sheet.json>`.
 2. `node scripts/fin-sources.ts export <decisions.json> --sheet-file <sheet.json>`: the decisions the record holds.
-3. `node scripts/fin-sources.ts plan --csv sony=<csv> --decisions <f> --rules <rules.json> [--pairs <pairs.json>] --sheet-file <f> [--wipe]`
-   (`scripts/fin/plan.ts`: links, classes, parity with the old balance). A block exits 1: read its file, fix the input.
+3. `node scripts/fin-sources.ts plan --csv sony=<csv> --decisions <f> --cutoff YYYY-MM-DD [--pairs <pairs.json>] --sheet-file <f> [--wipe]`
+   (`scripts/fin/plan.ts`: the pinned decisions, then the shared staging core with the owner's `fin_r` rules, then
+   parity with the old balance). A block exits 1: read its file, fix the input.
 4. `node scripts/fin-sources.ts apply <the plan's flags> [--wipe --dump <dump.json>]`: the dump checked, `fin_reset`,
    then the target written as each row's person in groups `run-src-<stamp>-<i>` (the record's `fin_r` kept). A refusal,
    or a plan run again that isn't empty, exits 1.
 5. `node scripts/record.ts fincheck`: no drift.
 
-The plan's flags follow the tool's usage line; `--rules` is the migration's own patterns file (migration only).
+The plan's flags follow the tool's usage line. The migration's patterns are the owner's `fin_r` rules (below), no
+file of their own.
 
 ## Import rules CLI
 `scripts/fin-rules.ts`, the owner's terminal over the same module as the desk (`contract/finRules.ts`); a write is one
 `fin_r` op, the desk's.
-- `preview --csv sony=<f>`: the file staged as the desk would, and the pending lines no rule matches, by merchant:
-  what to write a rule for.
-- `add --match "A, B" --personal` (or `--shared <bp>`, `--not-spending`; `--cat <c>`), then `preview` again.
-- `list`; `remove <n|pattern>`; `credit personal|not-spending|none` (money in's default); `export <f>` /
-  `import <f> [--yes]` (0600, outside the repo; the diff shown first, `--yes` writes).
+- `preview --csv sony=<f> [--rules <proposed.json>]` (read only): the file staged through the shared core
+  (`lib/finance/import/`), the new and pending lines counted by where their default comes from (link, rule, past,
+  default) and by step, each rule's lines, what a proposed file would change, and the pending lines no rule names, by
+  merchant: what to write a rule for.
+- `add --match "A, B" --personal` (or `--shared <bp>`, `--not-spending`; `--in` / `--out`, `--acct sony`, `--cat <c>`,
+  `--first`); without `--match`, a default for every line of `--in` / `--out` (money in's: add it last). Then
+  `preview` again.
+- `list`; `remove <n|id|pattern>`; `export <f>` / `import <f> [--yes]` (0600, outside the repo; the diff shown first,
+  `--yes` writes). Any write, or `export` then `import`, rewrites rules of the old shape.
 
 ## Nightly check and reset
 The check runs at 03:00 (`relay/src/nightly.ts`; what it holds: [finance](finance.md#the-nightly-check)).

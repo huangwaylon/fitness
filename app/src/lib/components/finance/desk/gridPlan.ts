@@ -3,13 +3,13 @@
 // ONE batch (batches.ts: one `events` group, all or none, ⌘Z its inverse) through the same reading a typed cell takes
 // (grid.ts cellWrite). A value the record would refuse is an issue with its reason, and a
 // plan with any issue sends nothing (never part of a paste). Pure.
-import { finClean, finEntryOf, finNet, type FinEntry, type FinType } from '#lib/contract/finance.ts';
+import { finClean, finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
 import { sameData } from '#lib/finance/sameData.ts';
 import { BATCH_MAX, type Batch } from './batches.ts';
+import { opOf } from '#lib/finance/ops.ts';
 import { CLEARABLE, FILLABLE, GRID_COLS, cellText, cellWrite, writable, type GridCol, type Range } from './grid.ts';
 
-type Data = Record<string, unknown>;
 
 /** One cell to write: the entry's id, the column, the text as typed or pasted. */
 export interface Write {
@@ -70,15 +70,15 @@ export function planWrites(kind: GridKind, writes: readonly Write[], all: readon
       else if ('error' in out) issues.push({ ...w, error: out.error });
       else {
         // (cleaned as the record keeps texts, so a value the same once cleaned is no change: batches.ts cleanBatch)
-        const clean = finClean('fin_e', out as unknown as Data) as unknown as FinEntry;
+        const clean = finClean('fin_e', { ...out }) as unknown as FinEntry;
         if (sameData(next, clean)) skipped++;
         else next = clean;
       }
     }
-    if (next !== e && finEntryOf(next as unknown as Data) === null) issues.push({ ...ws[0], error: 'This row would get a value that can’t be saved' });
+    if (next !== e && finEntryOf({ ...next }) === null) issues.push({ ...ws[0], error: 'This row would get a value that can’t be saved' });
     else if (next !== e && !sameData(e, next)) after.set(rid, next);
   }
-  const ops = [...after].map(([rid, n]) => ({ type: 'fin_e' as FinType, before: byId.get(rid) as unknown as Data, after: n as unknown as Data }));
+  const ops = [...after].map(([rid, n]) => opOf('fin_e', byId.get(rid) ?? null, n));
   return {
     kind,
     writes: [...writes],

@@ -2,7 +2,7 @@
 // config) is a list of ops, each a slot's data before and after, sent as ONE `events` group (all or none: the record's
 // `group`, relay/src/store.ts) under a batch id, so ⌘Z can send the inverse as another. A bulk change is previewed
 // first: its row count and what it moves the balance by. Pure.
-import { finClean, finNet, type FinEntry } from '#lib/contract/finance.ts';
+import { finClean, finNet, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
 import { BATCH_MAX, opOf, type Batch, type Op } from '#lib/finance/ops.ts';
 import { sameData } from '#lib/contract/sameData.ts';
@@ -12,7 +12,7 @@ import { GRID_KINDS, kindOf } from './batchKind.ts';
 
 type Data = Record<string, unknown>;
 
-export { BATCH_MAX, type Batch, type Op } from '#lib/finance/ops.ts';
+export { BATCH_MAX, type Batch } from '#lib/finance/ops.ts';
 
 /** A batch of one slot's change (an entry, a recurring cost or the config: `before` null when the slot was empty). */
 export const opBatch = (id: string, label: string, type: FinType, before: object | null, after: object): Batch =>
@@ -173,4 +173,14 @@ export function logOps(rows: readonly { type: string; before: string | null; aft
     }
   }
   return out;
+}
+
+/** Undo import: a run's fin_log rows (`finlog {run}`) put back (inverseOps over logOps; only entries and lines: what a
+ *  run writes), as batches of at most BATCH_MAX ops (`id()` each one's id), and how many were left as they are
+ *  (changed since). */
+export function undoRun(rows: readonly FinLogRow[], current: (type: 'fin_e' | 'fin_b', id: string) => Data | null, now: number, id: () => string): { batches: Batch[]; skipped: number } {
+  const inv = inverseOps(logOps(rows.map((r) => ({ seq: r[0], type: r[3], before: r[5], after: r[6] }))), (t, k) => (t === 'fin_e' || t === 'fin_b' ? current(t, k) : null), now);
+  const batches: Batch[] = [];
+  for (let i = 0; i < inv.ops.length; i += BATCH_MAX) batches.push({ id: id(), label: 'Undo import', ops: inv.ops.slice(i, i + BATCH_MAX) });
+  return { batches, skipped: inv.skipped };
 }

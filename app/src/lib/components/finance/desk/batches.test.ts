@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
+import { finEntryOf, finNet, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
 import { sameData } from '#lib/contract/sameData.ts';
-import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, inverseOps, logOps, opBatch, planBulk, stalePlan, type Batch } from './batches.ts';
+import { BATCH_MAX, changed, cleanBatch, eventsOf, gridBatch, inverseOf, inverseOps, logOps, opBatch, planBulk, stalePlan, undoRun, type Batch } from './batches.ts';
 
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: 'x', cat: 'Dining', ...over });
 type Data = Record<string, unknown>;
@@ -113,6 +113,16 @@ describe('the events and the undo', () => {
     expect(ops.map((o) => [o.before?.cat ?? null, o.after.cat])).toEqual([[null, 'Dining'], ['Dining', 'Y']]);
     // (made, then edited, in one run: undone means deleted, as it is now)
     expect(inverseOps(ops, () => e('a', { cat: 'Y' }) as unknown as Data, 7).ops[0].after).toEqual({ ...e('a', { cat: 'Y' }), del: 7 });
+  });
+  it('Undo import: a run\'s rows put back in batches of at most BATCH_MAX, a slot changed since left as it is', () => {
+    const J = (v: unknown) => JSON.stringify(v);
+    const n = BATCH_MAX + 2;
+    const rows = Array.from({ length: n }, (_, i): FinLogRow => [i + 1, '2026-11-03T01:00:00.000Z', 'A', 'fin_e', `r${i}`, null, J(e(`r${i}`)), 'run-x-0']);
+    rows.push([n + 1, '2026-11-03T01:00:00.000Z', 'A', 'fin_t', 't', null, J({ id: 't' }), 'run-x-0']);
+    let k = 0;
+    const out = undoRun(rows, (t, id) => (t === 'fin_e' && id !== 'r0' ? (e(id) as unknown as Data) : null), 7, () => `dku${k++}`);
+    expect([out.batches.map((b) => [b.id, b.label, b.ops.length]), out.skipped]).toEqual([[['dku0', 'Undo import', BATCH_MAX], ['dku1', 'Undo import', 1]], 2]);
+    expect(out.batches[0].ops[0].after).toEqual({ ...e('r1'), del: 7 });
   });
   it('a one-slot batch: its op the slot before (null: empty) and after', () => {
     expect(opBatch('E', '編集', 'fin_e', e('a'), e('a', { amt: 2 }))).toEqual({ id: 'E', label: '編集', ops: [{ type: 'fin_e', before: e('a'), after: e('a', { amt: 2 }) }] });

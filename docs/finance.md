@@ -22,7 +22,7 @@ Five event types, a slot per id, the latest op kept as any slot. Who reads each 
 | `fin_e` | an entry `{id, k: 'x'·'s', d, amt, payer, ps, desc, cat, del?}`: an expense (negative: a refund) or a settlement | A, B |
 | `fin_t` | a recurring cost `{id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?}` | A, B |
 | `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes}` | A, B |
-| `fin_b` | a bank line: facts `{id, acct, d, yen, bal, memo, gone?}`, then its owner's decision: `x` (the entry it is) or `v` `'p'` personal (`cat?`) / `'n'` not spending; neither: pending; `note?` | its owner |
+| `fin_b` | a bank line: facts `{id, acct, d, yen, bal, memo, gone?}`, then its owner's decision: `x` (the entry it is) or `v` `'p'` personal (`cat?`) / `'n'` not spending; neither: pending; `r?` the rule that decided it (cleared when a person changes the decision); `note?` the person's own | its owner |
 | `fin_r` | a member's [import rules](#import-rules), id `<P>:rules` | its owner |
 
 - **Money:** integer yen; `ps` the payer's own share in basis points, the other the rest (a settlement is share 0, no
@@ -116,7 +116,7 @@ keyboard, online only (Not sent with Retry re-sends the same event ids). English
   TSV, XLSX.
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`; the owner's lines): each line's status (shared with its split, personal,
   not spending, pending), filtered (Excluded by default), a month's totals by status and category beside my share of
-  the shared. In Edit a line or the ticked ones are made shared (a deleted entry relinked, or a new one), personal, not
+  the shared ("Personal (net of refunds)"). In Edit a line or the ticked ones are made shared (a deleted entry relinked, or a new one), personal, not
   spending or pending: one group each.
 - **Look:** the phone's plain look: 13–14 px, tabular figures, 1 px lines, flat controls, one filled button; money's
   direction never a hue. Keys: Sheets'; `?` lists them.
@@ -124,7 +124,8 @@ keyboard, online only (Not sent with Retry re-sends the same event ids). English
 ## The desk's import
 取り込み (`desk/ImportPanel.svelte`, lazy): a statement dropped, chosen or pasted, read in the browser only (UTF-8 or
 Shift_JIS), its format told (`contract/sources/`), its account picked from the format's (`acctsOf`).
-- **Staging** (`bankStage.ts`): `prepare` once per file and record read, `apply` per edit. A line's state: **decided**
+- **Staging** (`lib/finance/import/`: `types`, `prepare`, `suggest`, `apply`, `commit`; the desk's, the CLI's and the
+  sources plan's one core): `prepare` once per file and record read, `apply` per edit. A line's state: **decided**
   (stored, unchanged in meaning; a moved memo or balance updates the line alone), **new**, **pending**, **differs**
   (its entry deleted or of other yen; a balance moved in a group of the same day and yen), **missing** (stored, absent
   from the file's days), **can't import**.
@@ -133,27 +134,34 @@ Shift_JIS), its format told (`contract/sources/`), its account picked from the f
 - **Differs** keeps its decision; a new entry instead waits till the old one is relinked or deleted: never counted twice.
 - **Review:** Include on is shared, off personal (money in: not spending); presets `SPLIT_PRESETS`, the default split
   per device (`IMPORT_SPLIT` first). A suggestion is never ticked: a click accepts it.
-- **Precedence** for a new or pending line (a decided one never changes), by step, the first that applies:
-  1. **settle**: a settlement of that yen within the settle window: linked;
+- **Precedence** (`suggest.ts PRECEDENCE`, its windows `WINDOWS`) for a new or pending line (a decided one never
+  changes), the first step that applies:
+  1. **settle**: a settlement of that yen within `WINDOWS.settle`: linked;
   2. **transfer**: money to or from the other member: Record settlement;
-  3. **recurring link**: a recorded month of a recurring cost near the day: linked;
-  4. **recurring record**: a recurring cost's month not yet recorded (`recurringNear`): Record it;
-  5. **look-alike**: an expense of that yen within the look-alike window: linked;
+  3. **recurLink**: money out: a recorded recurring month of that yen within `WINDOWS.recur`: linked;
+  4. **recurRecord**: money out: a recurring month not yet recorded that it fits: Record it;
+  5. **lookAlike**: an expense of that yen within `WINDOWS.lookAlike`: linked;
   6. **refund**: money in after a debit of the same approval number or shop, the latest with yen left to refund
-     (a running total), within the refund window: at that debit's split (personal when the debit is);
-  7. **rule**: the member's first matching [rule](#import-rules): applied (ticked at its split, or left out);
-  8. **past**: the shop's last decision: suggested.
-  Steps 1-6 and 8 suggest; only a rule decides. Nothing sets an entry's memo: it is the line's shop (`memoDesc`).
+     (a running total), within `WINDOWS.refund`: at that debit's split when the debit is shared, else personal;
+  7. **rule**: the member's first matching [rule](#import-rules): applied (ticked at its split, or left out), the
+     line keeping its id (`r`);
+  8. **past**: the shop's last decision of the same sign: suggested.
+  None: left out, personal for money out, not spending for money in. Steps other than **rule** only suggest. No step
+  sets an entry's memo: it is the line's shop (`memoDesc`), and `note` stays the person's own.
 - **Commit:** one run (`batchKind` `run`), groups of at most `BATCH_MAX` ops, a line never split; the same file again
   sends nothing. **Undo import** puts the whole run back (`finlog {run}`); its left-out lines open in Bank.
 
 ## Import rules
 A member's own `fin_r`, on the record, never in the repo: ONE module, `contract/finRules.ts` (`finRulesOf`, `ruleFor`,
 `describeRule`), for the desk, the CLI and the tests.
-- **Shape:** rules of folded shop patterns (an alias is another pattern), each setting a share or personal / not
-  spending, and a category; at most `RULES_MAX` rules of `RULE_PATTERNS_MAX` patterns of `RULE_PATTERN_MAX` chars. A
-  money-in default for lines no rule names.
-- **Where in the precedence:** step **rule**, after every specific link and before the past decision.
+- **Shape:** `{id, rules: [{id, match, dir?, acct?, set, cat?}]}`: a stable `id` each (`RULE_ID`); `match` folded shop
+  patterns (an alias is another pattern), empty only with `dir` (`'in'`·`'out'`: a default for that direction, e.g.
+  money in); `acct` narrows it to an account; `set` a share (`{share}`) or personal / not spending (`{v}`); `cat`
+  never on a not-spending rule. At most `RULES_MAX` rules of `RULE_PATTERNS_MAX` patterns of `RULE_PATTERN_MAX`
+  chars. Rules of the shape before ids (with `credit`) still read (`finRulesRead`) till the owner's are rewritten;
+  the desk and the CLI write only this one.
+- **Where in the precedence:** step **rule**, after every specific link and before the past decision. The Bank tab's
+  **Apply rules to pending** applies them to the pending lines, previewed, one group.
 - **Amended** on the desk (Settings → Import rules, view only till Edit; an import row's **Make a rule**, prefilled,
   put first) or by the owner's CLI ([runbooks](finance-runbooks.md#import-rules-cli)). Either is one `fin_r` op.
 

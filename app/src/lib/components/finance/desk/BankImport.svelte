@@ -26,7 +26,7 @@
   import { otherOf } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
-  import { BATCH_MAX, inverseOps, logOps, type Batch } from './batches.ts';
+  import { BATCH_MAX, undoRun, type Batch } from './batches.ts';
   import { idFor } from './batchKind.ts';
   import { apply, importRun, inLineView, isIncluded, isOffer, isReviewable, prepared, type LineEdit, type LineView, type StagedLine } from './bankStage.ts';
   import { balanceLine, splitText, SPLIT_PRESETS } from './labels.ts';
@@ -231,13 +231,13 @@
     writeJson(localKV(), RUN_KEY, run);
     say('Imported (Undo import puts it all back)');
   }
-  async function undoRun(): Promise<void> {
+  async function undoImport(): Promise<void> {
     if (!lastRun) return;
     const rows = await readRun(lastRun);
     if ('error' in rows) return say(`Couldn’t read the import (${rows.error})`);
-    const inv = inverseOps(logOps(rows.map((r) => ({ seq: r[0], type: r[3], before: r[5], after: r[6] }))), (t, id) => (t === 'fin_e' || t === 'fin_b' ? current(t, id) : null), Date.now());
-    for (let i = 0; i < inv.ops.length; i += BATCH_MAX) {
-      const r = await send({ id: idFor('undo'), label: 'Undo import', ops: inv.ops.slice(i, i + BATCH_MAX) });
+    const inv = undoRun(rows, current, Date.now(), () => idFor('undo'));
+    for (const b of inv.batches) {
+      const r = await send(b);
       if (!r.ok) return say(`Couldn’t undo the import (${r.error ?? ''})`);
     }
     say(`Import undone${inv.skipped ? ` (${inv.skipped} left as they are: changed since)` : ''}`);
@@ -266,7 +266,7 @@
     {#if chain === 'ok'}<span class="soft">Balances checked line by line{complete ? '' : ' · this account’s statements may leave lines out: none marked missing'}</span>
     {:else if chain === 'none'}<span class="soft">No balance column: lines can’t be checked against each other</span>
     {:else}<span class="miss" title={prep.chainWhy} data-imp-break>{chain === 'tail' ? 'The last balance doesn’t lead into the lines stored after: nothing marked missing' : 'The balances break: lines from the break on aren’t imported (Can’t import), nothing marked missing'}</span>{/if}
-    {#if lastRun}<button type="button" class="link" onclick={() => void undoRun()} data-imp-undo-run={lastRun}>Undo import</button>{/if}
+    {#if lastRun}<button type="button" class="link" onclick={() => void undoImport()} data-imp-undo-run={lastRun}>Undo import</button>{/if}
   </div>
   {#if excluded.length}
     <div class="bar done" data-imp-done>
