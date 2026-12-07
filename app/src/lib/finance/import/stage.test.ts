@@ -484,6 +484,42 @@ describe('the memo and the import rules (the precedence: suggest.ts PRECEDENCE)'
   });
 });
 
+describe('the category hint (suggest.ts: the merchant’s last category when no step sets one)', () => {
+  bal = 70_000;
+  const old1 = L(2, '2026-10-20', -900, 'CAFE MOMO'), old2 = L(3, '2026-10-25', -1100, 'CAFE MOMO'), oldIn = L(4, '2026-10-26', 500, 'CAFE MOMO');
+  const now = () => [L(2, '2026-11-20', -950, 'CAFE MOMO'), L(3, '2026-11-21', 300, 'CAFE MOMO')];
+  const CATS = ['Groceries', 'Dining', 'Other'];
+  /** The stored lines: an older shared expense (Groceries), then a personal one with no category, the newest personal
+   *  of Dining; money in of the merchant personal with Other. (A format of no balances: no chain to follow.) */
+  const base = () => ctxOf([e('m1', { d: '2026-10-20', amt: 900, cat: 'Groceries' })],
+    [kept(old1, { v: undefined, x: 'm1' }), kept(old2, { cat: 'Dining' }), kept(oldIn, { cat: 'Other' })], [], { config: { split: { A: 5000, B: 5000 }, cats: CATS }, src: { balance: false, wholeDays: false } });
+
+  it('pre-fills the merchant’s last category of the same sign, the line left out; a person’s edit over it', () => {
+    const [out, inn] = staged(now(), base());
+    expect([out.included, out.offAs, out.entry.cat]).toEqual([false, 'p', 'Dining']);
+    expect([inn.included, inn.entry.cat]).toEqual([false, 'Other']);
+    expect(ops([out]).find((o) => o.type === 'fin_b')?.after).toMatchObject({ v: 'p', cat: 'Dining' });
+    expect(staged(now(), base(), new Map([[out.key, { cat: 'Groceries' }]]))[0].entry.cat).toBe('Groceries');
+    // (the last with a category: a later decision with none leaves it)
+    bal = 0;
+    const later = kept(L(5, '2026-10-28', -700, 'CAFE MOMO'), { cat: undefined });
+    const ctx = base();
+    expect(staged(now(), { ...ctx, bank: new Map([...ctx.bank, [later.id, later]]) })[0].entry.cat).toBe('Dining');
+  });
+
+  it('rules > past: a rule’s category wins; a rule of none takes the hint; never a category Settings lacks', () => {
+    const rule = (cat?: string): FinRules => ({ id: 'A:rules', rules: [{ id: 'cm', match: ['CAFE MOMO'], dir: 'out', set: { share: 5000 }, ...(cat ? { cat } : {}) }] });
+    expect(staged(now(), { ...base(), rules: rule('Groceries') })[0].entry.cat).toBe('Groceries');
+    expect(staged(now(), { ...base(), rules: rule() })[0]).toMatchObject({ included: true, entry: { cat: 'Dining' } });
+    // (Settings without Dining: no hint, and a rule's old category none)
+    const narrow = { ...base(), config: { split: { A: 5000, B: 5000 }, cats: ['Groceries'] } };
+    expect(staged(now(), narrow)[0].entry.cat).toBe('');
+    expect(staged(now(), { ...narrow, rules: rule('Shopping') })[0].entry.cat).toBe('');
+    // (no Settings named: the CLI's, any)
+    expect(staged(now(), { ...base(), config: { split: { A: 5000, B: 5000 } }, rules: rule('Shopping') })[0].entry.cat).toBe('Shopping');
+  });
+});
+
 describe('Apply rules to pending (the Bank tab: rulesToPending)', () => {
   it('the pending lines a rule decides, as the import commits them (an entry at its split, personal, not spending; `r`), one group; a link found first, a decided line, no rules: none', () => {
     bal = 50_000;

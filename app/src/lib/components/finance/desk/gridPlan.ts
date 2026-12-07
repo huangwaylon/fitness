@@ -49,7 +49,7 @@ const ORDER: Record<GridCol, number> = { payer: 1, d: 2, desc: 3, cat: 4, amt: 5
  * Writes planned over `all` (every entry, the balance's), each entry's own in ORDER: the batch (only the rows that
  * change), the issues (any: nothing to send), the cells skipped and the balance before → after.
  */
-export function planWrites(kind: GridKind, writes: readonly Write[], all: readonly FinEntry[], names: Record<PersonId, string>, id: string,
+export function planWrites(kind: GridKind, writes: readonly Write[], all: readonly FinEntry[], names: Record<PersonId, string>, cats: readonly string[], id: string,
   beyond = { rows: 0, cols: 0 }): GridPlan {
   const byId = new Map(all.map((e) => [e.id, e]));
   const perRow = new Map<string, Write[]>();
@@ -65,7 +65,7 @@ export function planWrites(kind: GridKind, writes: readonly Write[], all: readon
     }
     let next = e;
     for (const w of [...ws].sort((a, b) => ORDER[a.col] - ORDER[b.col])) {
-      const out = writable(next, w.col) ? cellWrite(next, w.col, w.text, names) : { skip: true as const };
+      const out = writable(next, w.col) ? cellWrite(next, w.col, w.text, names, cats) : { skip: true as const };
       if ('skip' in out) skipped++;
       else if ('error' in out) issues.push({ ...w, error: out.error });
       else {

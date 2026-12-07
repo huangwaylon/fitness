@@ -26,6 +26,7 @@
   import { idFor } from './batchKind.ts';
   import { newDraft } from '../entryDraft.ts';
   import GridPreview from './GridPreview.svelte';
+  import CatPicker from './CatPicker.svelte';
 
   interface Props {
     rows: FinEntry[];
@@ -34,7 +35,8 @@
     bal: ReadonlyMap<string, number>;
     totals: Totals;
     names: Record<PersonId, string>;
-    cats: string[];
+    /** Settings' categories (the only ones a cell takes, a row's own unchanged aside: catPick.ts). */
+    cats: readonly string[];
     config: FinConfig;
     me: PersonId;
     today: string;
@@ -225,7 +227,7 @@
     // (from every entry: a row another device's change moved out of the view still takes the edit)
     const e = r === NEW ? newRow : all.find((x) => x.id === id);
     if (!e) return void (editing = null);
-    const out = cellWrite(e, col, draft, names);
+    const out = cellWrite(e, col, draft, names, cats);
     if ('skip' in out) return void (editing = null);
     if ('error' in out) {
       refused = { value: draft, error: out.error };
@@ -367,7 +369,7 @@
   let plan = $state<GridPlan | null>(null);
   let fixes = $state<Write[]>([]);
   function openPlan(kind: GridKind, writes: Write[], beyond = { rows: 0, cols: 0 }): void {
-    const p = planWrites(kind, writes, all, names, idFor(kind === 'clear' ? 'clear' : 'grid'), beyond);
+    const p = planWrites(kind, writes, all, names, cats, idFor(kind === 'clear' ? 'clear' : 'grid'), beyond);
     fixes = p.issues.map(({ error: _e, ...w }) => w);
     plan = p;
     say(`${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row changes' : 'rows change'}${p.issues.length ? `; ${p.issues.length} ${p.issues.length === 1 ? 'cell can’t' : 'cells can’t'} be read` : ''}`);
@@ -375,12 +377,12 @@
   function fix(w: Write, text: string): void {
     if (!plan) return;
     const writes = plan.writes.map((x) => (x.id === w.id && x.col === w.col ? { ...x, text } : x));
-    plan = planWrites(plan.kind, writes, all, names, plan.batch.id, plan.beyond);
+    plan = planWrites(plan.kind, writes, all, names, cats, plan.batch.id, plan.beyond);
   }
   async function sendPlan(p: GridPlan): Promise<void> {
     // (a row changed since, by another device: planned again over it and shown again, never written over it)
     if (stalePlan(p, current)) {
-      plan = planWrites(p.kind, p.writes, all, names, idFor(p.kind === 'clear' ? 'clear' : 'grid'), p.beyond);
+      plan = planWrites(p.kind, p.writes, all, names, cats, idFor(p.kind === 'clear' ? 'clear' : 'grid'), p.beyond);
       return say('Changed elsewhere, so the preview was updated');
     }
     plan = null;
@@ -401,7 +403,7 @@
     }
     const writes = clearWrites(range, rows, COLS);
     if (!writes.length) return say('Only memos and categories can be cleared');
-    const p = planWrites('clear', writes, all, names, idFor('clear'));
+    const p = planWrites('clear', writes, all, names, cats, idFor('clear'));
     if (!sendable(p)) return say('Nothing to clear');
     if (p.batch.ops.length > 1) return openPlan('clear', writes);
     void onsend(p.batch);
@@ -518,15 +520,14 @@
 <svelte:window onpointerup={() => (dragging = false)} />
 
 {#snippet editor(e: FinEntry, col: CellCol, typed: boolean)}
-  {#if typed || col === 'desc' || col === 'amt' || col === 'ps' || col === 'd'}
+  {#if col === 'cat'}
+    <!-- (Settings' categories only, or the row's own: catPick.ts; the marked one taken before the grid's Enter or Tab) -->
+    <CatPicker {cats} bind:value={draft} keep={e.cat} label={fieldLabel(col)} use={grab} onkeys={editKeys} onpick={() => commit(null)} onblur={() => commit(null, true)}
+      error={cellError} errorId="desk-cell-error" data-desk-edit />
+  {:else if typed || col === 'desc' || col === 'amt' || col === 'ps' || col === 'd'}
     <input type={col === 'd' && !typed ? 'date' : 'text'} inputmode={col === 'amt' || col === 'ps' ? 'numeric' : undefined} bind:value={draft} use:grab
-      list={col === 'cat' ? 'desk-cats' : undefined} onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)}
+      onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)}
       aria-invalid={cellError ? 'true' : undefined} aria-describedby={cellError ? 'desk-cell-error' : undefined} autocomplete="off" spellcheck="false" data-desk-edit />
-  {:else if col === 'cat'}
-    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
-      <option value="">Uncategorized</option>
-      {#each [...new Set([...cats, e.cat].filter(Boolean))] as x (x)}<option value={x}>{x}</option>{/each}
-    </select>
   {:else}
     <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
       <option value="A">{names.A}</option><option value="B">{names.B}</option>
@@ -641,7 +642,6 @@
       </div>
       {#if !rows.length}<p class="empty" data-desk-empty>No entries match</p>{/if}
     </div>
-    <datalist id="desk-cats">{#each cats as x (x)}<option value={x}></option>{/each}</datalist>
     <!-- the browser's own copy and paste land here (a cell isn't a text box: Safari copies and pastes only in one) -->
     <textarea class="clip" bind:this={clip} tabindex="-1" aria-hidden="true" {onpaste} onkeyup={() => setCursor(cursor, true)} data-desk-clip></textarea>
 

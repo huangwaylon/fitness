@@ -196,6 +196,56 @@ describe('the config never holds import rules (retired with the bank lines)', ()
   });
 });
 
+describe('categories come from Settings alone (contract/finCats.ts, store.ts finRefusal)', () => {
+  const not = { ok: false, error: 'bad_request', detail: 'not a category' };
+  it('before any config, any category; then a new row or a change to one Settings lacks is refused, an unchanged one kept', () => {
+    expect(a('event', ev('c0', 'fin_e', entry('e0', { cat: 'Shopping' })))).toEqual({ ok: true });
+    expect(a('event', ev('c1', 'fin_c', cfg))).toEqual({ ok: true });
+    // a new row: Settings' categories or none
+    expect(a('event', ev('c2', 'fin_e', entry('e1', { cat: 'Shopping' })))).toEqual(not);
+    expect(a('event', ev('c3', 'fin_e', entry('e1', { cat: 'Dining' })))).toEqual({ ok: true });
+    expect(a('event', ev('c4', 'fin_e', entry('e2', { cat: '' })))).toEqual({ ok: true });
+    // a change to an unknown one refused; the row's own unchanged, kept with any other change (still editable)
+    expect(a('event', ev('c5', 'fin_e', entry('e1', { cat: 'Transport' })))).toEqual(not);
+    expect(a('event', ev('c6', 'fin_e', entry('e0', { cat: 'Shopping', amt: 1500, desc: 'shoes' })))).toEqual({ ok: true });
+    expect(a('event', ev('c7', 'fin_e', entry('e0', { cat: 'Rent' })))).toEqual({ ok: true });
+    expect(a('event', ev('c8', 'fin_e', entry('e0', { cat: 'Shopping' })))).toEqual(not);
+    // a recurring cost, a personal bank line, a rule alike
+    expect(a('event', ev('t1', 'fin_t', { ...tpl, cat: 'Gym' }))).toEqual(not);
+    expect(a('event', ev('t2', 'fin_t', tpl))).toEqual({ ok: true });
+    expect(a('event', ev('b1', 'fin_b', line({ v: 'p', cat: 'Gym' })))).toEqual(not);
+    expect(a('event', ev('b2', 'fin_b', line({ v: 'p', cat: 'Dining' })))).toEqual({ ok: true });
+    expect(a('event', ev('r1', 'fin_r', rules({ rules: [{ id: 'r1', match: ['GYMX'], set: { v: 'p' }, cat: 'Gym' }] })))).toEqual(not);
+    expect(a('event', ev('r2', 'fin_r', rules()))).toEqual({ ok: true });
+    // the other's row: not yours first
+    expect(b('event', ev('b3', 'fin_b', line({ v: 'p', cat: 'Gym' })))).toEqual({ ok: false, error: 'forbidden', detail: 'not yours' });
+  });
+
+  it('Settings dropping a category keeps its rows editable; a group renaming it (the config first) moves them', () => {
+    a('event', ev('c1', 'fin_c', { ...cfg, cats: ['Dining', 'Rent', 'Food'] }));
+    a('event', ev('e1', 'fin_e', entry('e1', { cat: 'Food' })));
+    a('event', ev('b1', 'fin_b', line({ v: 'p', cat: 'Food' })));
+    a('event', ev('r1', 'fin_r', rules({ rules: [{ id: 'r1', match: ['FRESHMART'], set: { share: 8000 }, cat: 'Food' }] })));
+    // the config renames Food to Groceries, then each row moves: one group, all or none
+    const cfg2 = { ...cfg, cats: ['Dining', 'Rent', 'Groceries'] };
+    const grp = (g: string, c: object) => [
+      { ...ev(`${g}-c`, 'fin_c', c), group: g },
+      { ...ev(`${g}-e`, 'fin_e', entry('e1', { cat: 'Groceries' })), group: g },
+      { ...ev(`${g}-b`, 'fin_b', line({ v: 'p', cat: 'Groceries' })), group: g },
+      { ...ev(`${g}-r`, 'fin_r', rules({ rules: [{ id: 'r1', match: ['FRESHMART'], set: { share: 8000 }, cat: 'Groceries' }] })), group: g }
+    ];
+    // (a config without Groceries: the moves name a category Settings lacks, and none of the group goes in)
+    expect(a('events', { events: grp('g0', cfg) }).results.map((r: Record<string, unknown>) => r.detail)).toEqual(['group', 'not a category', 'group', 'group']);
+    expect(a('events', { events: grp('g1', cfg2) }).results.map((r: Record<string, unknown>) => r.ok)).toEqual([true, true, true, true]);
+    expect(store.fin.check()).toMatchObject({ drift: false, uncat: 0 });
+    // a category dropped from Settings: its rows still edit, unchanged; the nightly check counts them (never a drift)
+    a('event', ev('c3', 'fin_c', { ...cfg2, cats: ['Dining', 'Rent'] }));
+    expect(a('event', ev('e2', 'fin_e', entry('e1', { cat: 'Groceries', amt: 1300 })))).toEqual({ ok: true });
+    expect(store.fin.check()).toMatchObject({ drift: false, uncat: 1 });
+    expect(logged.findLast(([e]) => e === 'fin.check')?.[1]).toMatchObject({ uncat: 1 });
+  });
+});
+
 describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record")', () => {
   it('the write rules: its owner alone, keyed by its facts, x a live entry of agreeing sign and payer', () => {
     // its owner's id prefix is the sender's

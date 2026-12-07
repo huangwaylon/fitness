@@ -69,6 +69,7 @@
   const rows = $derived(viewRows(entries, filter, sort, bal, store.linked));
   const totals = $derived(totalsOf(rows));
   const months = $derived([...new Set(entries.map((e) => e.d.slice(0, 7)))].sort().reverse());
+  /** The filter's categories: Settings', then any a row still has (Settings may have dropped one). */
   const cats = $derived([...new Set([...ledger.config.cats, ...entries.map((e) => e.cat).filter(Boolean)])]);
   const pending = $derived(new Set(store.unsent.flatMap((b) => b.ops.map((o) => String(o.after.id)))));
   const filtered = $derived(!sameData(filter, NO_FILTER));
@@ -215,7 +216,7 @@
       <div class="bulk" data-desk-bulk={selected.size}>
         <strong>{selected.size} selected</strong>
         <select bind:value={bulkCat} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, catC())} onchange={(e) => pick(e, catC())} aria-label="Change category" data-bulk-cat>
-          <option value="">Category…</option>{#each cats as c (c)}<option value={c}>{c}</option>{/each}
+          <option value="">Category…</option>{#each ledger.config.cats as c (c)}<option value={c}>{c}</option>{/each}
         </select>
         <select bind:value={bulkPayer} onpointerdown={() => (keyed = false)} onkeydown={(e) => pick(e, payerC())} onchange={(e) => pick(e, payerC())} aria-label="Change who paid" data-bulk-payer>
           <option value="">Paid by…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
@@ -256,7 +257,7 @@
     {#if store.status === 'loading'}
       <p class="soft loading">…</p>
     {:else}
-      <EntryTable {rows} all={entries} {bal} {totals} {names} cats={cats} config={ledger.config} {me} {today} {sort} {selected} {pending} showDel={filter.del} showId={showIds} linked={store.linked} onsend={send} current={store.current}
+      <EntryTable {rows} all={entries} {bal} {totals} {names} cats={ledger.config.cats} config={ledger.config} {me} {today} {sort} {selected} {pending} showDel={filter.del} showId={showIds} linked={store.linked} onsend={send} current={store.current}
         pressed={lastPressed}
         onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
         editable={editMode} {onlocked} onselect={(s) => (selected = s)} onhistory={(e) => onhistory({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />

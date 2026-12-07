@@ -5,6 +5,7 @@ import { parseTable, readDate, readYen } from '#lib/contract/table.ts';
 import { percentBp } from '#lib/finance/money.ts';
 import { defuse, undefuse } from './exportRows.ts';
 import { splitText } from './labels.ts';
+import { catOf, notACat } from './catPick.ts';
 import type { PersonId } from '#lib/types.ts';
 
 /** A column a cell edit, a paste or a fill writes. */
@@ -105,10 +106,11 @@ export function cellText(e: FinEntry, col: GridCol, names: Record<PersonId, stri
  * A typed or pasted text written into `e`'s column: the entry after it, the reason the record would refuse it (said at
  * the cell), or `skip` (a read-only column: a paste leaves it). Reads what a spreadsheet or a Japanese keyboard writes:
  * full-width digits, ¥ and commas (contract/table.ts readDate, readYen), a `'`-guarded formula, a share as money.ts percentBp reads it (`60`, `60%`, `60 : 40`),
- * Uncategorized (or 未分類) as none, an expense's amount signed (a refund: `-1,200`; contract/finance.ts finEntryOf the
+ * a category one of Settings' (`cats`; catPick.ts catOf: the row's own unchanged too, Uncategorized or 未分類 none, any
+ * other refused), an expense's amount signed (a refund: `-1,200`; contract/finance.ts finEntryOf the
  * judge). A share typed into a settlement leaves it as it is (an entry's type never changes).
  */
-export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record<PersonId, string>): FinEntry | { error: string } | { skip: true } {
+export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record<PersonId, string>, cats: readonly string[]): FinEntry | { error: string } | { skip: true } {
   const t = undefuse(text.replace(/[\t\r\n]+/g, ' ').trim());
   const n = t.normalize('NFKC').trim();
   switch (col) {
@@ -120,7 +122,10 @@ export function cellWrite(e: FinEntry, col: GridCol, text: string, names: Record
       return d ? { ...e, d } : { error: 'Date as YYYY-MM-DD' };
     }
     case 'desc': return { ...e, desc: t };
-    case 'cat': return { ...e, cat: t === '未分類' || n.toLowerCase() === 'uncategorized' ? '' : t };
+    case 'cat': {
+      const cat = catOf(t, cats, e.cat);
+      return cat === null ? { error: notACat(t) } : { ...e, cat };
+    }
     case 'payer': {
       const low = n.toLowerCase();
       if (low === 'a' || n === names.A.normalize('NFKC')) return { ...e, payer: 'A' };

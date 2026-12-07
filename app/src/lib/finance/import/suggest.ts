@@ -13,7 +13,9 @@
 //                   left out personal / not spending; the line keeps the rule's id (`r`)
 //   8. past         the merchant's last decision of the same sign: personal / not spending, or a new entry at that
 //                   entry's split (suggested)
-// None: left out, personal for money out, not spending for money in. A suggestion only readies the line's act (one
+// None: left out, personal for money out, not spending for money in. The category: the step's (a rule's first), else
+// the merchant's last (Prepared.hint, a hint even when the line stays left out), only ever one of Settings' when the
+// context names them (StageCtx.config.cats: a step's other category none). A suggestion only readies the line's act (one
 // click or key); nothing is ever ticked but by a rule or a person. A decided line never changes; no step ever sets an
 // entry's memo (the line's own, memoDesc). Each link candidate is taken once, in the file's order. Pure.
 import type { RuleHit } from '../../contract/finRules.ts';
@@ -84,9 +86,19 @@ export const PRECEDENCE: readonly Step[] = Object.freeze([
   }
 ] satisfies Step[]);
 
-/** A reviewable line's default from the first step that has one (the line changed in place); the entry it links or
+/** A reviewable line's default from the first step that has one (the line changed in place), its category hinted
+ *  when no step set one (`hint`: the merchant's last; never past a rule's: rules > past); the entry it links or
  *  records returned, to be taken. */
 export function suggest(line: StagedLine, p: Prepared, s: StepIn): string | null {
+  const took = firstStep(line, p, s), cats = s.ctx.config.cats;
+  if (line.act.k === 'settle') return took;
+  const ok = (c: string) => !cats || cats.includes(c);
+  if (line.entry.cat && !ok(line.entry.cat)) line.entry = { ...line.entry, cat: '' };
+  if (!line.entry.cat && p.hint && ok(p.hint)) line.entry = { ...line.entry, cat: p.hint };
+  return took;
+}
+
+function firstStep(line: StagedLine, p: Prepared, s: StepIn): string | null {
   for (const step of PRECEDENCE) {
     const o = step.run(p, s);
     if (!o) continue;

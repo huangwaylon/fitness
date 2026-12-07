@@ -126,6 +126,34 @@ test('定期: a cost changed on a phone since the form opened is never written o
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t').map((s) => [s.data.amt, s.data.day, s.ok])).toEqual([[95000, 25, true]]);
 });
 
+test('設定: a category renamed moves its rows (entries, the recurring cost, my bank lines and rules) with Settings, previewed with counts, one group', async ({ page, context }) => {
+  const rec = await openDesk(page, context, {
+    more: (r) => {
+      r.event('A', 'fin_b', { id: 'A:sony:2026-11-02:-700:0', acct: 'sony', d: '2026-11-02', yen: -700, bal: 10_000, memo: 'RENTALS', v: 'p', cat: 'Rent' });
+      r.event('A', 'fin_r', { id: 'A:rules', rules: [{ id: 'r1', match: ['RENTALS'], set: { v: 'p' }, cat: 'Rent' }] });
+    }
+  });
+  await page.locator('[data-tab="settings"]').click();
+  const cfg = page.locator('[data-desk-config]');
+  await cfg.locator('[data-cfg-rename="Rent"]').click();
+  await cfg.locator('[data-cfg-rename-input]').fill('Housing');
+  await cfg.locator('[data-cfg-rename-input]').press('Enter');
+  await expect(cfg.locator('.cats li > span')).toHaveText(['Groceries', 'Dining', 'Household', 'Travel', 'Housing', 'Other']);
+  await page.locator('[data-cfg-save]').click();
+  // (the seed's 36 entries: every sixth Rent; the rent cost; A's one line and one rule)
+  await expect(cfg.locator('[data-cfg-move="Rent"]')).toContainText('Rent (6 entries, 1 recurring, 1 bank line, 1 rule) → Housing');
+  const n = rec.sent.length;
+  await cfg.locator('[data-cfg-move-yes]').click();
+  await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok])).toEqual([['fin_c', true], ...Array(6).fill(['fin_e', true]), ['fin_t', true], ['fin_b', true], ['fin_r', true]]);
+  const sent = rec.sent.slice(n);
+  expect(new Set(sent.map((s) => s.group)).size).toBe(1);
+  expect(sent[0].data.cats).toEqual(['Groceries', 'Dining', 'Household', 'Travel', 'Housing', 'Other']);
+  expect(sent.slice(1).map((s) => (s.type === 'fin_r' ? (s.data.rules as { cat?: string }[])[0].cat : s.data.cat))).toEqual(Array(9).fill('Housing'));
+  await page.locator('[data-tab="entries"]').click();
+  await expect(cell(page, 'e2e-04', 'cat')).toHaveText('Housing');
+  await expect(page.locator('[data-f="cat"] option[value="Rent"]')).toHaveCount(0);
+});
+
 test('設定: unsaved edits survive a read of the record (the window back, another device\'s change read in)', async ({ page, context }) => {
   const rec = await openDesk(page, context, { clock: true });
   await page.locator('[data-tab="settings"]').click();
@@ -169,7 +197,10 @@ test('設定: categories, default shares and note presets saved as one; forward 
     await note.press('Enter');
   }
   await page.getByRole('button', { name: 'Remove コンビニ' }).click();
+  // Travel's rows offered a move (counted); kept as they are here
   await save.click();
+  await expect(cfg.locator('[data-cfg-move="Travel"]')).toContainText('Travel (6 entries)');
+  await cfg.locator('[data-cfg-move-skip]').click();
   await expect.poll(() => rec.sent.map((s) => [s.type, s.ok])).toEqual([['fin_c', true]]);
   expect(rec.sent[0].data).toEqual({ id: 'cfg', cats: ['Groceries', 'Dining', 'Household', 'Other', 'Rent', 'ペット'], split: { A: 6000, B: 5000 }, notes: ['ランチ', 'カフェ'] });
   await expect(save).toBeDisabled();

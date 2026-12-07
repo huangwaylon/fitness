@@ -8,8 +8,8 @@ import { shareRoute } from '../../relay/src/share.ts';
 import { memSql } from '../../relay/test/sqlite.ts';
 import { KEYS, KEY_OF, RELAY, type Who } from './relay.ts';
 
-/** One event the record answered: who sent it, its type and data, and the record's reply. */
-interface Sent { who: Who; type: string; data: Record<string, unknown>; ok: boolean; error?: string }
+/** One event the record answered: who sent it, its type and data, its group (an `events` group's), and the record's reply. */
+interface Sent { who: Who; type: string; data: Record<string, unknown>; ok: boolean; error?: string; group?: string }
 
 export function newRecord() {
   const db = memSql();
@@ -71,7 +71,7 @@ export function newRecord() {
         try {
           const body = JSON.parse(text), r = JSON.parse(reply);
           if (body.action === 'events' && Array.isArray(body.events))
-            body.events.forEach((e: { type: string; data: Record<string, unknown> }, i: number) => sent.push({ who, type: e.type, data: e.data, ok: !!r.results?.[i]?.ok, error: r.results?.[i]?.error }));
+            body.events.forEach((e: { type: string; data: Record<string, unknown>; group?: string }, i: number) => sent.push({ who, type: e.type, data: e.data, ok: !!r.results?.[i]?.ok, error: r.results?.[i]?.error, group: e.group }));
         } catch { /* not JSON */ }
         return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: reply });
       });

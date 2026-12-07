@@ -26,6 +26,7 @@
   import Lazy from '../../ui/Lazy.svelte';
   import RecurPanel from './RecurPanel.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
+  import { movePlan, type CatMove, type MoveRows } from './catMove.ts';
   import { finAccent, followAccent } from '../accent.svelte.ts';
   import '../fin-palette.css';
 
@@ -174,9 +175,19 @@
   function saveRules(next: FinRules, label = 'Import rules'): void {
     void send(opBatch(idFor('rules'), label, 'fin_r', store.current('fin_r', next.id), next));
   }
-  /** The config saved (Settings' fields): what it doesn't name kept. */
-  function saveConfig(c: Partial<FinConfig>, label = 'Settings'): void {
-    void send(opBatch(idFor('cfg'), label, 'fin_c', store.current('fin_c', 'cfg'), { id: 'cfg', ...ledger.config, ...c }));
+  /** The rows a category's move takes (catMove.ts): every entry, the recurring costs, this member's lines and rules. */
+  const moveRows = $derived<MoveRows>({ entries: ledger.entries, templates: ledger.templates, bank: [...store.bank.values()], rules: store.rules });
+  /** The config saved (Settings' fields): what it doesn't name kept; a renamed or removed category's rows moved with it
+   *  (the config first, in groups of at most BATCH_MAX: catMove.ts movePlan), each group sent after the one before. */
+  async function saveConfig(c: Partial<FinConfig>, moves: CatMove[] = [], label = 'Settings'): Promise<void> {
+    const before = store.current('fin_c', 'cfg') as (FinConfig & { id: 'cfg' }) | null, after = { id: 'cfg' as const, ...ledger.config, ...c };
+    if (!moves.length) return send(opBatch(idFor('cfg'), label, 'fin_c', before, after));
+    const text = moves.map((m) => `${m.from} → ${m.to || 'Uncategorized'}`).join(', ');
+    for (const b of movePlan(before, after, moves, moveRows, () => idFor('cfg'), `Settings: ${text}`)) {
+      const r = await store.send(b);
+      if (!r.ok) return say(r.error === 'offline' ? `Not sent: ${b.label} (you can retry)` : `Couldn’t send: ${b.label} (${r.error ?? ''})`);
+      say(b.label);
+    }
   }
 
   /** A press: kept as the opener (WebKit), and outside the open menu it closes it. */
@@ -304,7 +315,7 @@
           <BankPanel bank={store.bank} {ledger} {me} {names} rules={store.rules} {say} focus={bankFocus} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
         {/snippet}</Lazy>
       {:else if tab === 'settings'}
-        <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} {me} rules={store.rules} onrules={saveRules} />
+        <ConfigPanel config={ledger.config} {names} rows={moveRows} onsave={(c, moves) => void saveConfig(c, moves)} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} {me} rules={store.rules} onrules={saveRules} />
       {:else if tab === 'history'}
         <Lazy load={() => import('./HistoryPanel.svelte')}>{#snippet children(HistoryPanel)}
           <HistoryPanel {names} months={logMonths} {today} read={(f, after) => store.feed(f, after)} save={download} />

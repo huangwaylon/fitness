@@ -21,6 +21,8 @@
   import type { FinRules } from '#lib/contract/finRules.ts';
   import { rulesToPending } from '#lib/finance/import/commit.ts';
   import { IMPORT_SPLIT } from '#lib/finance/import/types.ts';
+  import CatPicker from './CatPicker.svelte';
+  import { catOf, notACat } from './catPick.ts';
 
   interface Props {
     bank: ReadonlyMap<string, FinBank>;
@@ -130,7 +132,13 @@
     custom = null;
     void change([r], { k: 'shared', ps }, DONE.shared);
   }
-  const setCat = (r: BankRow, cat: string) => (cat.trim() === r.cat ? undefined : change([r], { k: 'personal', cat }, 'Category'));
+  const setCat = (r: BankRow, cat: string) => (cat === r.cat ? undefined : change([r], { k: 'personal', cat }, 'Category'));
+  /** The ticked made personal, with the bulk bar's category (Settings' only: catPick.ts). */
+  function bulkPersonal(): void {
+    const cat = catOf(bulkCat, ledger.config.cats);
+    if (cat === null) return say(notACat(bulkCat.trim()));
+    bulk({ k: 'personal', ...(cat ? { cat } : {}) });
+  }
 
   const signed = (y: number): string => (y > 0 ? `+${yen(y)}` : yen(y));
   const empty = $derived(!rows.length ? 'No bank lines yet: import a statement' : status === 'excluded' ? 'No excluded lines' : 'No lines here');
@@ -164,8 +172,8 @@
         <input class="pct" inputmode="decimal" bind:value={bulkPct} placeholder="%" aria-label="Another split (the payer’s %)"
           onkeydown={(e) => { const ps = percentBp(bulkPct); if (e.key === 'Enter' && ps !== null) bulk({ k: 'shared', ps, relink }); }} data-bank-bulk-pct />
         {#if canRelink}<label class="row"><input type="checkbox" bind:checked={relink} data-bank-relink /> Relink deleted entries</label>{/if}</span>
-      <span class="grp"><button type="button" class="mini" disabled={busy} onclick={() => bulk({ k: 'personal', ...(bulkCat.trim() ? { cat: bulkCat } : {}) })} data-bank-bulk-personal>Personal</button>
-        <input class="catin" list="bank-cats" bind:value={bulkCat} placeholder="Category" aria-label="Category" data-bank-bulk-cat /></span>
+      <span class="grp"><button type="button" class="mini" disabled={busy} onclick={bulkPersonal} data-bank-bulk-personal>Personal</button>
+        <CatPicker class="catin" cats={ledger.config.cats} bind:value={bulkCat} label="Category for Personal" placeholder="Category…" data-bank-bulk-cat /></span>
       <button type="button" class="mini" disabled={busy} onclick={() => bulk({ k: 'notspend' })} data-bank-bulk-notspend>Not spending</button>
       <button type="button" class="mini" disabled={busy} onclick={() => bulk({ k: 'pending' })} data-bank-bulk-pending>Back to pending</button>
     </div>
@@ -187,7 +195,7 @@
             <span class="td" role="gridcell" title={r.b.note} data-bank-what>{statusText(r)}{#if r.b.note}<span class="soft" data-bank-note> · {r.b.note}</span>{/if}</span>
             <span class="td" role="gridcell">
               {#if r.status === 'personal' && editMode}
-                <input class="catin" list="bank-cats" value={r.cat} aria-label="Category" onchange={(ev) => void setCat(r, ev.currentTarget.value)} data-bank-cat />
+                <CatPicker class="catin" cats={ledger.config.cats} value={r.cat} keep={r.cat} label="Category" onpick={(cat) => void setCat(r, cat)} data-bank-cat />
               {:else}<span class:soft={!r.cat}>{r.cat || (r.status === 'personal' ? 'Uncategorized' : '')}</span>{/if}
             </span>
             <span class="td acts" role="gridcell">
@@ -233,7 +241,6 @@
       {:else}<p class="soft">Nothing yet.</p>{/if}
     </aside>
   </div>
-  <datalist id="bank-cats">{#each ledger.config.cats as c (c)}<option value={c}></option>{/each}</datalist>
 </div>
 
 <style>
@@ -257,8 +264,8 @@
   .th, .td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0 6px; display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .th { font-weight: 600; color: var(--ink-2); }
   .num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
-  .catin { width: 100%; height: 24px; }
-  .bulk .catin { width: 120px; }
+  .td :global(input.catin) { width: 100%; height: 24px; }
+  .bulk :global(input.catin) { width: 120px; }
   .acts select { height: 24px; min-height: 0; flex: 1; min-width: 0; }
   .mini { height: 22px; padding: 0 6px; font-size: 13px; flex: none; }
   .empty { margin: 32px auto; text-align: center; color: var(--ink-3); }

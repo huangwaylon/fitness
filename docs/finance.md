@@ -48,7 +48,8 @@ Five event types, a slot per id, the latest op kept as any slot. Who reads each 
   own lines), deltas, `finlog`, and an owner-only write's notice (`room.notify` `to`). A member never gets another's line.
 - **Write rules** (`store.ts finRefusal`, in the write's transaction): an owner row's id prefix is its sender; a new
   line is keyed by its facts; `acct`, `d`, `yen` never change; a link agrees and is the only live line of its owner
-  naming that entry (`events_fin_x`); `fin_e.k` never changes, nor payer or sign under a live link.
+  naming that entry (`events_fin_x`); `fin_e.k` never changes, nor payer or sign under a live link; a category set is
+  one of `cats` (`not a category`, `finCats.ts`), a row's own unchanged kept.
 - **Texts** are cleaned (`finClean`) then checked (`finValid`, `finBankOf`, `finRulesOf`) by `contract/shopCheck.ts
   validEvent`, the one check the phone, the desk and the record share.
 - **Nothing real in the repo** (it's public): demo rows are made up (`store/demo/fin.ts`), statements stay on the
@@ -104,7 +105,8 @@ keyboard, online only (Not sent with Retry re-sends the same event ids). English
 - **Entries** (`EntryTable.svelte`; `grid.ts`, `gridNav.ts`, `gridPlan.ts`, `gridClip.ts`, `fillDrag.ts`,
   `FormulaBar.svelte`): rows drawn a window at a time (`window.ts`), sortable, running balances; a settlement is tagged
   in Memo, a bank-linked entry Bank. Cells read what a spreadsheet or a Japanese keyboard writes (`cellWrite`); a
-  refused value keeps its editor with why. Copy writes what's shown; paste and fill add no rows. The formula bar edits
+  refused value keeps its editor with why. A category is Settings' alone, picked (`CatPicker.svelte`, as in the
+  import, Bank and rules); any other refused (`catPick.ts`). Copy writes what's shown; paste and fill add no rows. The formula bar edits
   through the same commit; Sum skips deleted rows (`rangeSum`).
 - **View only** is the default (per tab, never saved): Edit / ⌘E opens cells; Done, ⌘E or `IDLE_MS` idle ends it, an
   open cell saved. Import, dialogs, 定期 and 設定 write either way; ⌘Z in view never undoes a grid batch (`gridBatch`).
@@ -112,12 +114,12 @@ keyboard, online only (Not sent with Retry re-sends the same event ids). English
   `BATCH_MAX` ops, previewed with the balance; a row changed since is planned again, never written over. ⌘Z sends the
   inverse, changed slots skipped. Each producer's id says its kind (`batchKind.ts`; the prefixes are stored).
 - **履歴** (a row's, a cost's, the config's) in a drawer; **Add / Settle up** (`EntryDialog`); **定期** with a 12-month
-  grid; **設定:** categories, default split, memos, アクセントカラー, import rules (`RulesPanel.svelte`). Export: CSV,
-  TSV, XLSX.
+  grid; **設定:** categories, default split, memos, アクセントカラー, import rules (`RulesPanel.svelte`). A category
+  renamed or removed offers to move its rows (`catMove.ts`: entries, costs, my lines and rules), counted, one group
+  with the config first. Export: CSV, TSV, XLSX.
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`; the owner's lines): each line's status (shared with its split, personal,
   not spending, pending), filtered (Excluded by default), a month's totals by status and category beside my share of
-  the shared ("Personal (net of refunds)"). In Edit a line or the ticked ones are made shared (a deleted entry relinked, or a new one), personal, not
-  spending or pending: one group each.
+  the shared. In Edit lines are made shared, personal, not spending or pending: one group each.
 - **Look:** the phone's plain look: 13–14 px, tabular figures, 1 px lines, flat controls, one filled button; money's
   direction never a hue. Keys: Sheets'; `?` lists them.
 
@@ -147,7 +149,8 @@ Shift_JIS), its format told (`contract/sources/`), its account picked from the f
      line keeping its id (`r`);
   8. **past**: the shop's last decision of the same sign: suggested.
   None: left out, personal for money out, not spending for money in. Steps other than **rule** only suggest. No step
-  sets an entry's memo: it is the line's shop (`memoDesc`), and `note` stays the person's own.
+  sets an entry's memo: it is the line's shop (`memoDesc`), and `note` stays the person's own. With no step's
+  category, the merchant's last (same sign, `hint`) pre-fills it; only Settings' (`config.cats`).
 - **Commit:** one run (`batchKind` `run`), groups of at most `BATCH_MAX` ops, a line never split; the same file again
   sends nothing. **Undo import** puts the whole run back (`finlog {run}`); its left-out lines open in Bank.
 
@@ -189,7 +192,8 @@ refusal a minute.
 ## The nightly check
 `fincheck` (`relay/src/nightly.ts`) holds two invariants: every `fin_*` slot is exactly its last fin_log `after`, and
 fin_log up to the last check's head (`fin_digest`) hashes the same, so a past row changed, deleted or rolled back
-drifts while an append doesn't; links are checked too (an entry linked twice, sign or payer disagreeing). A drift logs
+drifts while an append doesn't; links are checked too (an entry linked twice, sign or payer disagreeing); `uncat` counts entries of a category
+Settings lacks. A drift logs
 `fin.check` as an error (counts only) and sets `/health/log`'s `finDrift` (the `alert` issue). A digest drift is sticky
 till it's looked into; a slot's clears when fixed. `fin_reset` exists only before the go-live (`FIN_PRE_LIVE`). What to
 do: [runbooks](finance-runbooks.md#nightly-check-and-reset).

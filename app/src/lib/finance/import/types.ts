@@ -86,8 +86,9 @@ export interface StageCtx {
   /** Every entry by id, deleted too. */
   all: ReadonlyMap<string, FinEntry>;
   templates: readonly FinTemplate[];
-  /** The config's default shares (a recurring month's when its cost has none). */
-  config: Pick<FinConfig, 'split'>;
+  /** The config's default shares (a recurring month's when its cost has none) and, when given, Settings' categories
+   *  (the only ones a staged entry or line takes: suggest.ts). */
+  config: Pick<FinConfig, 'split'> & Partial<Pick<FinConfig, 'cats'>>;
   /** The file's format's traits (contract/sources/). */
   src: Pick<Source, 'balance' | 'wholeDays'>;
   /** Whether the account's statements list every line (bankKey.ts ACCOUNTS `complete`): else nothing is missing. */
@@ -112,6 +113,8 @@ export interface Prepared {
   refund: { key: string; d: string } | { held: FinBank } | null;
   /** The merchant's last decision (of the same sign). */
   past: FinBank | null;
+  /** The merchant's last category (of the same sign; '' none): a line's hint when no step sets one (suggest.ts). */
+  hint: string;
   /** The member's rule for it (a new or pending line's alone). */
   rule: RuleHit | null;
   /** A stored line's facts as the file has them (memo, balance, not gone). */

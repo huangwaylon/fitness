@@ -6,7 +6,8 @@ import { cellText, cellWrite, clampPos, GRID_COLS, gridCols, inRange, isMulti, m
 const names = { A: 'ウェイ', B: 'うめ' };
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 6000, desc: 'カフェ', cat: 'Dining', ...over });
 /** `text` written into a cell of e('a') (`over` on it). */
-const w = (col: GridCol, text: string, over: Partial<FinEntry> = {}) => cellWrite(e('a', over), col, text, names);
+const CATS = ['Groceries', 'Dining', 'Rent', 'Travel'];
+const w = (col: GridCol, text: string, over: Partial<FinEntry> = {}) => cellWrite(e('a', over), col, text, names, CATS);
 const bad = (error: string) => ({ error });
 const SPLIT = 'Split: the payer’s share, 0 to 100';
 
@@ -64,7 +65,7 @@ describe('a cell as text and back', () => {
   it('copies what reads back: YYYY-MM-DD, the name, the split as shown (payer : other), a plain integer', () => {
     const x = e('a', { payer: 'B', ps: 7000, amt: 12345 });
     expect(gridCols(true).map((c) => cellText(x, c, names, -1200))).toEqual(['2026-11-01', 'カフェ', 'Dining', 'うめ', '70 : 30', '12345', '', '-1200']);
-    for (const c of ['d', 'desc', 'cat', 'payer', 'ps', 'amt'] as const) expect(cellWrite(x, c, cellText(x, c, names), names), c).toEqual(x);
+    for (const c of ['d', 'desc', 'cat', 'payer', 'ps', 'amt'] as const) expect(cellWrite(x, c, cellText(x, c, names), names, CATS), c).toEqual(x);
     expect(cellText(e('s', { k: 's', ps: 0, del: 5 }), 'ps', names)).toBe('');
     expect(cellText(e('s', { k: 's', ps: 0, del: 5 }), 'del', names)).toBe('Deleted');
   });
@@ -92,6 +93,11 @@ describe('a cell as text and back', () => {
     expect(w('payer', 'たろう')).toEqual(bad('Paid by: ウェイ or うめ'));
     expect(w('cat', '未分類')).toMatchObject({ cat: '' });
     expect(w('cat', 'Uncategorized')).toMatchObject({ cat: '' });
+    // a category: Settings' only (as Settings spells it), the row's own unchanged too; any other refused
+    expect(w('cat', 'groceries')).toMatchObject({ cat: 'Groceries' });
+    expect(w('cat', 'Shopping')).toEqual(bad('Not a category in Settings: Shopping'));
+    expect(w('cat', 'Shopping', { cat: 'Shopping' })).toMatchObject({ cat: 'Shopping' });
+    expect(w('cat', 'Rent', { cat: 'Shopping' })).toMatchObject({ cat: 'Rent' });
     expect(w('desc', "'＝1+1")).toMatchObject({ desc: '＝1+1' });
     expect(w('desc', 'a\nb')).toMatchObject({ desc: 'a b' });
     expect(w('desc', '  夕飯  ')).toMatchObject({ desc: '夕飯' });
@@ -115,10 +121,10 @@ describe('a cell as text and back', () => {
   it('an expense’s amount takes a sign (a refund, negative), its edits and pastes kept; a settlement’s never', () => {
     const refund = e('r', { amt: -1200, ps: 7000 });
     // (the editor opens on the cell's text, which reads back as it was)
-    expect(cellWrite(refund, 'amt', cellText(refund, 'amt', names), names)).toEqual(refund);
-    expect(cellWrite(refund, 'amt', '−９００', names)).toMatchObject({ amt: -900 });
-    expect(cellWrite(refund, 'amt', '900', names)).toMatchObject({ amt: 900 });
-    expect(cellWrite(refund, 'cat', 'Rent', names)).toMatchObject({ amt: -1200, cat: 'Rent' });
+    expect(cellWrite(refund, 'amt', cellText(refund, 'amt', names), names, CATS)).toEqual(refund);
+    expect(cellWrite(refund, 'amt', '−９００', names, CATS)).toMatchObject({ amt: -900 });
+    expect(cellWrite(refund, 'amt', '900', names, CATS)).toMatchObject({ amt: 900 });
+    expect(cellWrite(refund, 'cat', 'Rent', names, CATS)).toMatchObject({ amt: -1200, cat: 'Rent' });
     expect(w('amt', '-500')).toMatchObject({ amt: -500 });
     // (contract/table.ts readYen: a statement's negatives too; a fraction of a yen refused)
     expect(['△500', '(500)', '1,200円'].map((t) => (w('amt', t) as FinEntry).amt)).toEqual([-500, -500, 1200]);
@@ -126,14 +132,14 @@ describe('a cell as text and back', () => {
     expect([' - ¥1,200 ', '+500', '￥-300'].map((t) => (w('amt', t) as FinEntry).amt)).toEqual([-1200, 500, -300]);
     for (const v of ['-', '--5', '-1,23,4']) expect(w('amt', v), v).toHaveProperty('error');
     expect(w('amt', '-100,000,001')).toEqual(bad('Amount: ¥1 to ¥100,000,000'));
-    expect(cellWrite(e('s', { k: 's', ps: 0 }), 'amt', '-500', names)).toEqual(bad('Amount: ¥1 to ¥100,000,000'));
+    expect(cellWrite(e('s', { k: 's', ps: 0 }), 'amt', '-500', names, CATS)).toEqual(bad('Amount: ¥1 to ¥100,000,000'));
     // (the new-row line's entry, no id yet, takes one too)
-    expect(cellWrite(e('', { amt: 0 }), 'amt', '-300', names)).toMatchObject({ amt: -300 });
+    expect(cellWrite(e('', { amt: 0 }), 'amt', '-300', names, CATS)).toMatchObject({ amt: -300 });
     for (const v of ['-1', '-100,000,000']) expect(finEntryOf(w('amt', v) as unknown as Record<string, unknown>), v).not.toBeNull();
   });
   it('a share into a settlement changes nothing; a payer switched keeps the share', () => {
     const s = e('s', { k: 's', ps: 0 });
-    expect(cellWrite(s, 'ps', '40', names)).toBe(s);
+    expect(cellWrite(s, 'ps', '40', names, CATS)).toBe(s);
     expect(w('payer', 'うめ', { ps: 7000 })).toMatchObject({ payer: 'B', ps: 7000 });
   });
 });

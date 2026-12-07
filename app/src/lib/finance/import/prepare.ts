@@ -2,7 +2,7 @@
 // first, the readable ones keyed) put against the member's stored lines once per file and record read: each line's
 // state, the balance chain (contract/chain.ts), the missing lines, and each step's candidates (suggest.ts PRECEDENCE:
 // the entries a settlement, a recurring month or a look-alike may be, a transfer, the debit a refund is of, the rule,
-// the merchant's past). The work is here; apply.ts is cheap per edit. Pure.
+// the merchant's past and its last category). The work is here; apply.ts is cheap per edit. Pure.
 import { parseBankKey } from '../../contract/bankKey.ts';
 import { memoDesc, memoParts, type MemoParts } from '../../contract/bankMemo.ts';
 import { chainOf } from '../../contract/chain.ts';
@@ -64,7 +64,7 @@ function refundMatcher(stored: readonly FinBank[]) {
 
 const blank = (o: Pick<StagedLine, 'key' | 'row' | 'd' | 'yen' | 'bal' | 'memo' | 'label' | 'approval' | 'held' | 'state' | 'entry' | 'offAs' | 'why'>): StagedLine =>
   ({ ...o, included: false, act: { k: 'new' }, suggestion: null, rule: null, rename: null, renameOn: false, old: null, delOld: false, unresolved: false });
-const none = (base: StagedLine): Prepared => ({ base, settle: [], recurLink: [], recurRecord: [], lookAlike: [], transfer: false, refund: null, past: null, rule: null, same: false });
+const none = (base: StagedLine): Prepared => ({ base, settle: [], recurLink: [], recurRecord: [], lookAlike: [], transfer: false, refund: null, past: null, hint: '', rule: null, same: false });
 
 /**
  * Every line of the file (oldest first, keyed: contract/statement.ts) and every missing one staged against the record,
@@ -103,9 +103,15 @@ export function prepare(lines: readonly StatementLine[], ctx: StageCtx): Prep {
   const settledVia = new Set<string>();
   for (const b of mine) if (b.x && ctx.all.get(b.x)?.k === 's') settledVia.add(`${Math.sign(b.yen)}|${partsOf(b).merchant}`);
   const otherName = fold(ctx.names[otherOf(me)]);
-  // the latest decided line of each merchant and sign
-  const past = new Map<string, FinBank>();
-  for (const b of [...mine].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) if (b.x || b.v) past.set(`${partsOf(b).merchant}|${Math.sign(b.yen)}`, b);
+  // the latest decided line of each merchant and sign, and its latest category (a personal line's, a linked expense's)
+  const past = new Map<string, FinBank>(), lastCat = new Map<string, string>();
+  for (const b of [...mine].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) {
+    if (!b.x && !b.v) continue;
+    const k = `${partsOf(b).merchant}|${Math.sign(b.yen)}`, e = b.x ? ctx.all.get(b.x) : undefined;
+    past.set(k, b);
+    const cat = b.v === 'p' ? b.cat : e?.k === 'x' && e.del === undefined ? e.cat : undefined;
+    if (cat) lastCat.set(k, cat);
+  }
   const refunds = refundMatcher(stored);
 
   const out: Prepared[] = [];
@@ -136,7 +142,7 @@ export function prepare(lines: readonly StatementLine[], ctx: StageCtx): Prep {
     else if (state === 'differs' && held?.v) Object.assign(line, { offAs: held.v, entry: { ...line.entry, cat: held.cat ?? '' } });
     const p = past.get(`${mk}|${Math.sign(yen)}`);
     const pl: Prepared = {
-      ...none(line), past: p && p.id !== key ? p : null,
+      ...none(line), past: p && p.id !== key ? p : null, hint: lastCat.get(`${mk}|${Math.sign(yen)}`) ?? '',
       rule: state === 'new' || state === 'pending' ? ruleFor(ctx.rules, { shop: parts.shop, yen, acct }) : null,
       transfer: settledVia.has(`${Math.sign(yen)}|${mk}`) || (!!otherName && fold(l.memo).includes(otherName)),
       same: !!held && held.gone === undefined && held.memo === memo && held.bal === l.bal

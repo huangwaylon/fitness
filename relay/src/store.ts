@@ -46,6 +46,7 @@ import { guestMayWrite, guestSees, rowsFor } from '../../app/src/lib/contract/gu
 import { finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
 import { BANK_FIXED, finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
 import { FIN_RULES_CHARS } from '../../app/src/lib/contract/finRules.ts';
+import { unknownCat } from '../../app/src/lib/contract/finCats.ts';
 import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
 import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
@@ -737,11 +738,17 @@ export class StoreCore {
    * `differs`). A bank line is its owner's alone (its id `<P>:…`, P the sender), a new one keyed by its facts
    * (contract/bankKey.ts: a line kept before the readable keys may still change, never a new one so); its facts
    * (BANK_FIXED) never change once kept; its `x` names a live entry whose sign and payer agree (contract/finBank.ts
-   * linkAgrees) and no other live line of its owner links (FinCore.linksTo, by events_fin_x). `was` the slot's data
+   * linkAgrees) and no other live line of its owner links (FinCore.linksTo, by events_fin_x). A category set is one of
+   * Settings' (`not a category`; a row's own, unchanged, kept: contract/finCats.ts unknownCat). `was` the slot's data
    * before. From keep, in its transaction (a group's earlier op seen).
    */
   private finRefusal(me: Who, type: string, data: Rec, was: string | null): string | null {
     const held = was === null ? null : this.base.rowRec(was, 'fin');
+    // (an owner row: its id's prefix the sender, FIN_AUDIENCE)
+    if (isOwnerType(type) && ownerOfId(data.id) !== me) return 'not yours';
+    // a category from Settings, or the row's own unchanged (contract/finCats.ts; before any config is written, any)
+    const cats = this.fin.cats();
+    if (cats && unknownCat(type, data, held, cats)) return 'not a category';
     if (type === 'fin_e') {
       if (!held) return null;
       if (held.k !== data.k) return 'kind fixed';
@@ -753,8 +760,6 @@ export class StoreCore {
       });
       return broken ? 'link disagrees' : null;
     }
-    // (an owner row: its id's prefix the sender, FIN_AUDIENCE)
-    if (isOwnerType(type) && ownerOfId(data.id) !== me) return 'not yours';
     if (type !== 'fin_b') return null;
     if (!held && !parseBankKey(data.id)) return 'not a line key';
     if (held && BANK_FIXED.some((k) => held[k] !== data[k])) return 'facts fixed';

@@ -6,7 +6,7 @@
 // Shots under SHOTS=<dir>.
 import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures.ts';
-import { balance, cell, DESK, editor, openDesk, row, SEEDED, seeded, shot, table, toast } from './moneyDesk.ts';
+import { balance, CATS, cell, DESK, editor, openDesk, row, SEEDED, seeded, shot, table, toast } from './moneyDesk.ts';
 import { KEY_OF } from './relay.ts';
 
 test.use(DESK);
@@ -27,18 +27,42 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and moves 
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.data.id === 'e2e-35').map((s) => [s.data.amt, s.ok])).toEqual([[4500, true]]);
   await expect(page.locator('[data-total-spend]')).toHaveAttribute('data-total-spend', String(before - seeded(35).amt + 4500));
 
-  // Tab: the memo saved, the cursor on the category (as Sheets); Enter opens its select, Enter saves it (未分類 among
-  // its options)
+  // Tab: the memo saved, the cursor on the category (as Sheets); Enter opens its picker (Settings' categories, 未分類
+  // first), ↓ moves (past the last, back to the first), Enter takes the marked one
   await cell(page, 'e2e-35', 'desc').dblclick();
   await editor(page).fill('  夕飯  ');
   await editor(page).press('Tab');
   await expect(cell(page, 'e2e-35', 'cat')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(cell(page, 'e2e-35', 'cat').locator('select[data-desk-edit]')).toBeFocused();
-  await editor(page).selectOption({ label: 'Uncategorized' });
-  await editor(page).press('Enter');
+  const picker = cell(page, 'e2e-35', 'cat').locator('input[role="combobox"][data-desk-edit]');
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveAttribute('aria-expanded', 'true');
+  const options = page.locator('[data-cat-list]:visible [role="option"]');
+  await expect(options).toHaveText(['Uncategorized', ...CATS]);
+  await expect(page.locator('[data-cat-list]:visible [aria-selected="true"]')).toHaveText('Other');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-cat-list]:visible [aria-selected="true"]')).toHaveText('Uncategorized');
+  await page.keyboard.press('Enter');
   await expect(editor(page)).toHaveCount(0);
   await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.desc, s.data.cat, s.ok]).slice(1)).toEqual([['夕飯', 'Other', true], ['夕飯', '', true]]);
+  // typed: the list filtered as it's typed, Enter the first; a category Settings lacks refused, said at the cell, Esc
+  // drops it (nothing sent)
+  await cell(page, 'e2e-35', 'cat').click();
+  await page.keyboard.type('din');
+  await expect(options).toHaveText(['Dining']);
+  await page.keyboard.press('Enter');
+  await expect(cell(page, 'e2e-35', 'cat')).toHaveText('Dining');
+  const sentN = rec.sent.length;
+  await cell(page, 'e2e-35', 'cat').click();
+  await page.keyboard.type('Shopping');
+  await expect(options).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('Not a category in Settings: Shopping');
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toHaveCount(0);
+  await expect(cell(page, 'e2e-35', 'cat')).toHaveText('Dining');
+  expect(rec.sent.slice(sentN)).toEqual([]);
 
   // the payer's select; a full-width share (a Japanese keyboard's) read as its digits
   await cell(page, 'e2e-35', 'payer').dblclick();
@@ -49,7 +73,7 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and moves 
   await editor(page).fill('２５');
   await editor(page).press('Enter');
   await expect(cell(page, 'e2e-35', 'ps')).toHaveText('25 : 75');
-  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.payer, s.data.ps, s.ok]).slice(3)).toEqual([['B', 7000, true], ['B', 2500, true]]); // (payer : other: 25 the new payer's own)
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.payer, s.data.ps, s.ok]).slice(4)).toEqual([['B', 7000, true], ['B', 2500, true]]); // (payer : other: 25 the new payer's own)
 
   // Esc: nothing sent
   const n = rec.sent.length;

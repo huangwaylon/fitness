@@ -2,7 +2,7 @@
 // The `fin_*` rows are ordinary `events` rows; this file adds fin_log (append-only, an op's before/after), the money
 // snapshot, pairing codes, the nightly check, finlog reads and the admin's reset. Counts only in the log.
 // Free of the Workers runtime (test/finance.test.ts).
-import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finEntryOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
+import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finConfigOf, finEntryOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
 import { FIN_TYPES, isFinType, isOwnerType, ownerOfId, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { finBankOf, linkAgrees, type FinBank } from '../../app/src/lib/contract/finBank.ts';
 import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
@@ -216,6 +216,13 @@ export class FinCore {
     return out;
   }
 
+  /** Settings' categories (the config's slot), or null before a config is written (store.ts finRefusal: any then). */
+  cats(): string[] | null {
+    const row = this.b.slotRow('fin_c|cfg');
+    const d = row ? this.b.rowRec(row.data, 'fin') : null;
+    return d ? (finConfigOf(d)?.cats ?? null) : null;
+  }
+
   // ---------------------------------------------------------------- the snapshot of the money alone
 
   /**
@@ -307,11 +314,12 @@ export class FinCore {
    * live bank line, `links.disagree` the links whose sign or payer disagrees with their entry (finBank.ts linkAgrees),
    * each a drift; `links.amt` the links whose |yen| isn't their live entry's |amt| (the desk's `differs`) and
    * `links.legacy` the lines kept under a key of before the readable ones (contract/bankKey.ts parseBankKey): these
-   * two counted, never a drift. Two reads of the money's rows (the slots by events_type_person, the log
+   * two counted, never a drift; `uncat` the entries whose category isn't one of Settings' (contract/finCats.ts: kept
+   * as they are, Settings' move puts them right), counted, never a drift. Two reads of the money's rows (the slots by events_type_person, the log
    * whole), once a night. Its outcome in meta (finDrift: /health/log) and the log (`fin.check`, counts and the head's
    * first 8 hex; an error on a drift); the drifted slots' names (≤ DRIFT_IDS_MAX) only in the reply (the admin's).
    */
-  check(ack = false): { n: number; logN: number; net: number; logNet: number; drift: boolean; bad: number; links: { multi: number; disagree: number; amt: number; legacy: number }; slots: number; ids: string[]; digest: boolean; head: { seq: number; h: string } } {
+  check(ack = false): { n: number; logN: number; net: number; logNet: number; drift: boolean; bad: number; uncat: number; links: { multi: number; disagree: number; amt: number; legacy: number }; slots: number; ids: string[]; digest: boolean; head: { seq: number; h: string } } {
     const t0 = this.b.io.now();
     const entry = (json: string): FinEntry | null => {
       const x = this.b.rowRec(json, 'fin');
@@ -361,12 +369,15 @@ export class FinCore {
       if (e && e.del === undefined && Math.abs(e.amt) !== Math.abs(b.yen)) amt++;
     }
     const links = { multi: [...linkN.values()].filter((n) => n > 1).length, disagree, amt, legacy };
-    const out = { n: live(slots), logN: live(logged), net: finNet(slots), logNet: finNet(logged), bad, links };
+    const cfg = held.get('fin_c|cfg'), cfgRec = cfg === undefined ? null : this.b.rowRec(cfg, 'fin');
+    const cats = cfgRec ? finConfigOf(cfgRec)?.cats : undefined;
+    const uncat = cats ? slots.filter((e) => e.cat !== '' && !cats.includes(e.cat)).length : 0;
+    const out = { n: live(slots), logN: live(logged), net: finNet(slots), logNet: finNet(logged), bad, uncat, links };
     const drift = drifted.length > 0 || (!digest && !ack) || links.multi > 0 || links.disagree > 0;
     const head = { seq, h: hash.hex() };
     if (digest || ack) this.b.setMeta(DIGEST_META, JSON.stringify(head));
     this.b.setMeta(CHECK_META, JSON.stringify({ at: this.b.io.now(), n: out.n, drift, slots: drifted.length, digest }));
-    this.b.io.log?.('fin.check', { n: out.n, drift, logN: out.logN, slots: drifted.length, digest, multi: links.multi, disagree: links.disagree, amt: links.amt, legacy: links.legacy, head: head.h.slice(0, 8), ms: this.b.io.now() - t0 });
+    this.b.io.log?.('fin.check', { n: out.n, drift, logN: out.logN, slots: drifted.length, digest, multi: links.multi, disagree: links.disagree, amt: links.amt, legacy: links.legacy, uncat, head: head.h.slice(0, 8), ms: this.b.io.now() - t0 });
     return { ...out, drift, slots: drifted.length, ids: drifted.slice(0, DRIFT_IDS_MAX), digest, head: { seq, h: head.h.slice(0, 8) } };
   }
 

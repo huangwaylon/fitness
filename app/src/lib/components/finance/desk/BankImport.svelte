@@ -20,6 +20,8 @@
   import { memoParts } from '#lib/contract/bankMemo.ts';
   import { describeRule, rulesWith, type FinRules, type RuleBody } from '#lib/contract/finRules.ts';
   import RuleForm from './RuleForm.svelte';
+  import CatPicker from './CatPicker.svelte';
+  import { catOf } from './catPick.ts';
   import { draftFromLine, type RuleDraft } from './rules.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
@@ -296,8 +298,7 @@
       <span class="grp" role="group" aria-label="Split (payer : other)">Split
         {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" onclick={() => bulk({ ps: bp })} data-imp-bulk-preset={bp}>{splitText(bp)}</button>{/each}
         <input class="pct" inputmode="decimal" bind:value={bulkShare} placeholder="%" aria-label="Split (the payer’s %)" onkeydown={(e) => { const ps = percentBp(bulkShare); if (e.key === 'Enter' && ps !== null) bulk({ ps }); }} data-imp-bulk-share /></span>
-      <span class="grp"><input class="catin" list="bimp-cats" bind:value={bulkCat} placeholder="Category" aria-label="Category" onkeydown={(e) => e.key === 'Enter' && bulk({ cat: bulkCat })} data-imp-bulk-cat />
-        <button type="button" class="mini" onclick={() => bulk({ cat: bulkCat })}>Set</button></span>
+      <span class="grp"><CatPicker class="catin" {cats} bind:value={bulkCat} label="Category for the included" placeholder="Category…" onpick={(cat) => ((bulkCat = ''), bulk({ cat }))} data-imp-bulk-cat /></span>
     </div>
   {/if}
   <div class="grid" role="grid" aria-label="Statement lines" tabindex="-1" aria-rowcount={visible.length} style:--row-h="{ROW_H}px" bind:this={grid} bind:clientHeight={height}
@@ -339,7 +340,8 @@
             </span>
             <span class="td" role="gridcell" data-col="cat">
               {#if editing?.key === l.key && editing.col === 'cat'}
-                <input list="bimp-cats" bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="Category" data-imp-edit />
+                <CatPicker {cats} bind:value={editing.value} keep={l.entry.cat} label="Category" onpick={commitEdit} oncancel={() => ((editing = null), void focusRow(cursor))}
+                  onblur={() => editing && catOf(editing.value, cats, l.entry.cat) !== null && commitEdit()} {@attach focus} data-imp-edit />
               {:else if can && (writes || (!l.included && l.offAs === 'p'))}
                 <button type="button" class="cell" class:soft={!l.entry.cat} onclick={() => startEdit(l, 'cat')}>{l.entry.cat || 'Uncategorized'}</button>
               {:else if linked}<span class="v soft">{linked.cat}</span>{/if}
@@ -381,7 +383,6 @@
     </div>
     <button type="button" class="primary big" disabled={!toSend || sending} onclick={() => (asking = true)} data-imp-commit>{sending ? 'Sending…' : toSend ? 'Import' : 'Nothing to import'}</button>
   </footer>
-  <datalist id="bimp-cats">{#each cats as c (c)}<option value={c}></option>{/each}</datalist>
 </div>
 
 {#if ruleDraft}
