@@ -1,6 +1,6 @@
 // The money's words: the desk's (English) and the 履歴's fields, which both views show (the phone's in Japanese:
 // ../lang.ts): the balance as a sentence, a field's name and value as the 履歴 and the bulk preview show them. Pure.
-import { FIN_BP, type FinEntry } from '#lib/contract/finance.ts';
+import { splitText, type FinEntry } from '#lib/contract/finance.ts';
 import { formatYen } from '#lib/finance/money.ts';
 import type { PersonId } from '#lib/types.ts';
 import { jaEn } from '../lang.ts';
@@ -54,8 +54,8 @@ export function fieldValue(k: string, v: unknown, names: Record<PersonId, string
 /** An entry's words in the desk's lists and status line: its date and memo. */
 export const entryTitle = (e: Pick<FinEntry, 'd' | 'desc'>): string => `${e.d} ${e.desc || '(no memo)'}`;
 
-/** A payer's share (basis points) as the desk writes every split, `payer : other`: `70 : 30`, exact (`33.33 : 66.67`). */
-export const splitText = (ps: number): string => `${ps / 100} : ${(FIN_BP - ps) / 100}`;
+/** A split as the desk writes it (contract/finance.ts: the import rules' words share it). */
+export { splitText };
 /** The bank lines' split presets, the payer's share (the import's keys 1-3, the Bank tab's). */
 export const SPLIT_PRESETS = [8000, 10000, 5000] as const;
 

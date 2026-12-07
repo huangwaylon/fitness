@@ -17,9 +17,9 @@
   import type { Source, SourceLine } from '#lib/contract/sources/index.ts';
   import type { FinBank } from '#lib/contract/finBank.ts';
   import { memoParts } from '#lib/contract/bankMemo.ts';
-  import type { FinRule, FinRules } from '#lib/contract/finRules.ts';
+  import { rulesWith, type FinRule, type FinRules } from '#lib/contract/finRules.ts';
   import RuleForm from './RuleForm.svelte';
-  import { rulesWith, type RuleDraft } from './rules.ts';
+  import type { RuleDraft } from './rules.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
   import { otherOf } from '#lib/finance/split.ts';

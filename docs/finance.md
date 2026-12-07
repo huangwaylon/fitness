@@ -28,7 +28,7 @@ Five event types, a slot per id, the latest op kept as any slot. Who reads each 
 | `fin_t` | a recurring cost `{id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?}` | A, B |
 | `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes}` | A, B |
 | `fin_b` | a bank line (`contract/finBank.ts`): facts `{id, acct, d, yen, bal, memo, gone?}`, then its owner's decision: `x` (the entry it is), or `v` `'p'` personal (`cat?`) / `'n'` not spending; neither: pending; `note?` | its owner |
-| `fin_r` | import rules (`contract/finRules.ts`), id `<P>:rules`: `{id, rules: [{match: string[], set: {share: bp} \| {v: 'p'·'n'}, cat?}], credit?: 'p'·'n'}`; ≤ 200 rules, ≤ 10 patterns each, ≤ 40 chars | its owner |
+| `fin_r` | a member's [import rules](#import-rules), id `<P>:rules` | its owner |
 
 - **Relations:** a line's `x` names a live entry whose sign and payer agree (`finBank.ts linkAgrees`: out → the
   owner's expense or settlement paid; in → the owner's refund or the other's settlement); what it means (shared,
@@ -84,9 +84,8 @@ per-device tokens; a lost device means rotating that member's key ([runbook §3]
 One screen in two places (`components/finance/MoneyView.svelte`): the old app's, screen for screen (layout, wording
 `i18n/money.ja.json`, system fonts, glyphs `FinIcon.svelte`, 🐼 / 🐻 for A / B), with fitness's spacing and chrome
 (the island's ✕, toasts). Stylesheet `components/finance/fin.css`.
-- **The band** (sticky, `Header.svelte`): the balance from the viewer's side (「うめに払う分」 / 「うめからもらう分」,
-  or 精算ずみ; the heading's `aria-label` the sentence), ↻, ⚙ (お金's 設定), in the island its ✕ (hidden while a
-  sheet is up: one ✕ on screen). No settle button, as in the old app: a settlement is recorded on the desk (精算,
+- **The band** (sticky, `Header.svelte`): the balance from the viewer's side (or 精算ずみ; the heading's `aria-label`
+  the sentence), ↻, ⚙ (設定), in the island its ✕ (hidden while a sheet is up). No settle button, as in the old app: a settlement is recorded on the desk (精算,
   or 取り込み's 精算 kind); a recorded one opens as 精算を編集.
 - **アクセントカラー** (設定's first field, the old app's swatches: 藍 (default) · 松葉 · 青緑 · 紫根 · 焦茶): applied at
   once, kept per device (`island.money.accent`, `accent.svelte.ts`; the home-screen app its own), `data-fin-accent` on
@@ -124,28 +123,26 @@ island's queue (`island.svelte.ts`). ホームに追加 explains the three Safar
 ## The /money app
 `/money/` (`routes/money`, `components/finance/MoneyApp.svelte`): bare like /gym (no app shell, island or three.js),
 its own shell (build-pages/money/index.html, `scripts/headers.ts`), manifest (`static/money/manifest.webmanifest`:
-scope and start_url `/money/`, name お金; the old app's white ¥ on blue, 180 · 192 · 512 any and
-maskable; theme, background and the page's theme-color `#f7f5f2`) and service worker.
+scope `/money/`, name お金, the old app's ¥ icon, theme `#f7f5f2`) and service worker.
 System fonts only. Wider than 900 px it is [the desktop](#the-desktop). Its shell paints a static band and 支出を追加
 (`skeleton.ts`, no layout shift) first; a first launch says it's loading till its first read.
 - **Worker** (`service-worker/money.ts`, `service-worker.js?entry=money`, scope `/money/`, cache `island-money-<version>`):
   precaches money/precache.json alone, never `/api`. A launch is this version's cached shell at once; its update
-  check installs a deploy in the background (unchanged hashed files copied); activate keeps the old cache while a
-  page open then is (`HELD_KEY`). The desk online (`island-money-desk`) gets the network's page: a reload is the
+  check installs a deploy in the background; activate keeps the old cache while a page open then is (`HELD_KEY`). The desk online (`island-money-desk`) gets the network's page: a reload is the
   deployed build (`moneyNav`).
 - **Pairing** (`MoneyPair.svelte`): the 8-letter ペアリングコード from a paired phone's お金 → 設定 (`pairredeem`), or
-  the key pasted (`whoami`); the guest's: メンバー専用 (who may use it, 島に戻る). A paired app mints codes for another device (ほかの端末をつなぐ).
+  the key pasted (`whoami`); the guest's: メンバー専用. A paired app mints codes for another device.
 - **Data** (`standalone.svelte.ts`): `snapshot {kinds: 'fin'}` paged, then polled `since` (≥ 30 s apart on return),
   kept in IndexedDB `island-money` (`moneyCache.ts`; a poll with nothing new writes only its cursor); writes through
   `sync/queue.ts`, so an offline add waits (保存中…) and goes when back; a refused one is said.
 - **The key** (`pair.ts`, one model for the phone and desk views): `moneyKey()` is this tab's (sessionStorage, the
   desk's このセッションだけ), else the device's unless /money let go of it (`island.moneyOff`). `keepKey` stores a
-  redeemed key through `sync/storeKey.ts` (setKey's drop set); another person's island key in a browser tab is
-  replaced only on a confirm (`fin.pair.replaceAsk`), refused: nothing kept (`kept`), on both views.
+  redeemed key through `sync/storeKey.ts`; another person's island key in a browser tab is replaced only on a
+  confirm (`fin.pair.replaceAsk`), refused: nothing kept.
 - **この端末を外す** / the desk's 忘れる (`letGo`): drops the queued and acked `fin_*` ops, the copy and the tab's key.
   In the home-screen app (its own storage) the key, `me`, live outbox and any island snapshot go too; in a browser tab
   those stay (the island stays signed in) and /money lets go (`moneyOff`). The worker's cache stays (public files only).
-- `?demo` (test mode only): made-up rows (`store/demo/fin.ts`), `&as=G` the refusal.
+- `?demo` (test mode only): made-up rows (`store/demo/fin.ts`), `&as=G` the guest.
 
 ## The desktop
 お金の管理, titled Money (`components/finance/desk/`, its own chunk; `DeskApp.svelte`, `deskStore.svelte.ts`): members,
@@ -156,14 +153,13 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
   their place: Category, Paid by, Split %); the formula bar; the grid; the views as sheet tabs.
 - **Entries** (`EntriesTab`, `EntryTable`, keys `gridNav.ts`): windowed (`GRID_ROW_H`), sortable, running
   balances (A's side: the Balance title says the sign), totals; filters in the URL (`filters.ts`). No Type or History
-  column (a settlement tagged in Memo; Status only with Show deleted: `gridCols`); fits 1024. A frozen head (letters
-  over titles; edges resize), a gutter (tick, row number, ⏲ History on hover / the cursor's row). The cursor cell
-  focused on mount; ticked rows hide it.
+  column (a settlement tagged in Memo; Status only with Show deleted); fits 1024. A frozen head (edges resize), a
+  gutter (tick, row number, ⏲ History). The cursor cell focused on mount; ticked rows hide it.
 - **View only** (the default, per tab, never saved): Edit / ⌘E (an accent line, Editing) opens cells to changes;
   Done editing, ⌘E or 10 min idle ends it (an open cell saved). In view a key, double-click, paste, Delete or ⌘D only
   hints; no new-row line, ticks or fill handle. Import, dialogs, 定期, 設定 write either way; ⌘Z undoes all but a
   grid's batch (`gridBatch`).
-- **Formula bar:** the name box (`F12`, `B3:F12`) and the cell's `cellText`, edited through the same `cellWrite` /
+- **Formula bar:** the name box and the cell's `cellText`, edited through the same `cellWrite` /
   commit (a refused value keeps it); a toolbar, tab or top-row press drops the draft (WebKit: `pressed`).
   **Fill handle:** dragged down, the block repeated below, previewed. `Sum ¥n` skips deleted rows.
 - **Spreadsheet** (`grid*.ts`, `GridPreview.svelte`): a value reads as typed (full-width, `2026/1/3`); refused, the
@@ -177,8 +173,7 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
 - **履歴:** a row's (the cursor on its memo first), cost's or the config's `finlog` in a drawer, ISO times.
   **Add / Settle up** (`EntryDialog`): Amount ¥ | Memo, Date | Paid by (From → To), Category | Split, Cancel | Save.
   **定期:** every field, a 12-month grid (a due amount records in a click); **設定:** categories, default split,
-  frequent memos (forward only), アクセントカラー; the member's Import rules (`RulesPanel.svelte`, view only till Edit: add,
-  edit, move, delete; money in's default), each change one op. Export: CSV, TSV, XLSX.
+  frequent memos (forward only), アクセントカラー; Import rules (`RulesPanel.svelte`). Export: CSV, TSV, XLSX.
 - **The key:** [the /money app's](#the-money-app). The badge: Live only while the record is reached.
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`; the owner's lines): each with its status (shared and its split,
   personal, not spending, pending); Status (Excluded by default), months, search; a month's totals by status and
@@ -204,23 +199,32 @@ picked from the format's (`acctsOf`).
 - **Review:** Include on is shared, off personal (money in: not spending); click / Space, ↑/↓, Shift-click, presets
   80 : 20 · 100 : 0 · 50 : 50 (keys 1-3); default split per device (`island.money.importSplit`). The bar: counts by
   state, the account's months.
-- **Defaults** (new or pending lines), in order: (1) suggestions, never ticked (the tick or Accept takes one): a
-  settlement ±3 days; a transfer naming the other (Record settlement from / to うめ); a recurring month ±5 days of its
-  due day (`recurringNear`); a look-alike ±3 days; a refund (ref or merchant, ≤ 60 days, a running total per debit);
-  (2) the member's **rule** (`ruleFor`: the first with a folded pattern in the shop; money in: else `credit`): `share`
-  ticked at it, `p` / `n` left out, its category; Note and `note` "Rule: <pattern>" unless a person decides otherwise;
-  (3) the merchant's last decision, unticked. None sets the memo (`memoDesc`, editable). **Make a rule**
-  on a row: its shop and choice prefilled, put first.
+- **Defaults** ([Import rules](#import-rules)): suggestions, never ticked (a settlement ±3 days; a transfer naming the
+  other: Record settlement from / to うめ; a recurring month ±5 days, `recurringNear`; a look-alike ±3 days; a refund,
+  ref or merchant, ≤ 60 days, a running total per debit), then the rule, then the merchant's last decision.
 - **Commit:** one run (`batchKind` `run`), groups of ≤ 256 ops, a line never split. **Undo import**: `finlog {run}`
   through `inverseOps(logOps(…))`. Its lines left out open in Bank.
 
+## Import rules
+A member's own `fin_r`, data on the record, never in the repo: ONE module, `contract/finRules.ts` (shape `finRulesOf`,
+`ruleOf`, matching `ruleFor`, `describeRule`, `rulesWith`), for the desk, the CLI and the tests.
+- **Shape:** `{id, rules: [{match: string[], set: {share: bp} | {v: 'p'·'n'}, cat?}], credit?: 'p'·'n'}`, ≤ 200 rules
+  of ≤ 10 patterns of ≤ 40 chars. A pattern: a folded substring of the shop (an alias, another pattern).
+- **Precedence** (new or pending lines; a decided one never changes): the specific links (suggested) → the first rule
+  matching, else `credit` for money in (a default: ticked at its split, or left out; Note and `note` "Rule:
+  <pattern>") → the merchant's last decision (suggested). Nothing sets an entry's memo (`memoDesc`).
+- **Amend:** desk Settings → Import rules (view only till Edit), or a row's **Make a rule** (prefilled, put first);
+  or from `relay/`: `node scripts/fin-rules.ts preview --csv sony=<f>` (the pending lines no rule matches, by
+  merchant) → `add --match "A, B" --personal` (`--shared 8000`, `--not-spending`; `--cat`) → `preview` again.
+  Also `list`, `remove <n|pattern>`, `credit personal|not-spending|none`, `export` / `import <f> [--yes]` (0600,
+  outside the repo; the diff first); `--owner B`, `--test`. A write: one `fin_r` op, the desk's.
+
 ## History
 `components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a batch (`g`) one line
-(一括変更 n件, 消去 n件 (a range's Delete), 取り消し `dku…` (⌘Z; 元に戻す: a delete undone), 移行 n件 (who `imp`: the admin's import, `sync-…`), 取り込み n件・明細 m件); 30 lines a page, a batch never cut.
-- One pager (`history.svelte.ts FeedPager`, `finlogPage`) for the three views; a batch opens (▸ / ▾).
-- **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved (Balance: うめ owes ウェイ ¥200), ISO times; filters `who`, `type`, month;
-  CSV (toCsv), waiting out `busy`.
-- **Phone** 設定 → 変更履歴, an entry's 履歴 (`HistorySheet.svelte`): online only, no badges.
+(一括変更 n件, 消去 n件, 取り消し `dku…` (⌘Z), 移行 n件 (who `imp`), 取り込み n件・明細 m件); 30 lines a page, a batch never cut.
+- One pager (`history.svelte.ts FeedPager`) for the three views; a batch opens (▸ / ▾).
+- **Desk** 変更履歴 (`desk/HistoryPanel.svelte`, lazy): the balance moved, ISO times; filters `who`, `type`, month; CSV.
+- **Phone** 設定 → 変更履歴, an entry's 履歴 (`HistorySheet.svelte`): online only.
 - `budget`: a calm note; a row's own 履歴 still reads.
 
 ## API
@@ -235,7 +239,7 @@ On `/api` (members; the guest `forbidden`):
 | `pairredeem` | `code` (no key) | `{ok, me, key}`, or `forbidden` `code` (wrong, used, expired), `busy` |
 
 A full money snapshot reads by `events_type_person`, a poll by `events_at`. **`finlog`** (`finance.ts history`): by
-`seq` past `after`, `g` the 8th element; read on while `next`. `id` always served; else `budget` past the read budget;
+`seq` past `after`; read on while `next`. `id` always served; else `budget` past the read budget;
 30 a minute a key. `who` / `type` (no index) look through 2,000 `seq`s a request: a page may be short, with `next`.
 **Pairing:** 8 letters of 32 (no 0 O 1 I),
 5 minutes, once, bound to its member, ≤ 3 live each; kept only as a SHA-256 keyed with the members' keys (`fin_pair`,
@@ -258,9 +262,8 @@ backup's money offline: fin_log beside money rows, no longer than the live one, 
 fin_log, clears `fin_digest`/`fin_check`, a new epoch (the sources tool's `--wipe`; ids stay known).
 
 ## Sources
-Till the go-live `relay/scripts/fin-sources.ts` (logic `scripts/fin/`; code only) rebuilds the money from the old
-sheet (read as the old app reads it), each account's whole statement and decisions.json (line decisions by key,
-v2-made entries). Counts on the terminal, details in a 0600 file under `~/.config/island-fund/`. From `relay/`:
+Till the go-live `relay/scripts/fin-sources.ts` (logic `scripts/fin/`) rebuilds the money from the old sheet, each
+account's statement and decisions.json. Counts on the terminal, details 0600 under `~/.config/island-fund/`. From `relay/`:
 1. `node scripts/record.ts dump > <dump.json>`; `node scripts/fin-sources.ts sheet <sheet.json>`.
 2. `… export <decisions.json> --sheet-file <sheet.json>`.
 3. `… plan --csv sony=<csv> --decisions <f> --rules <rules.json> [--pairs <pairs.json>] --sheet-file <f> [--wipe]`

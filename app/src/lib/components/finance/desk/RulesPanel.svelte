@@ -2,10 +2,10 @@
   // Settings' Import rules (ConfigPanel.svelte; docs/finance.md "The desk's import"): the member's own (contract/
   // finRules.ts, their `fin_r` alone: the other member never reads them), first match first, and money in's default.
   // View only till Edit: then a rule is added, edited, moved or deleted, and the default set, each one op (⌘Z undoes it).
-  import type { FinRule, FinRules } from '#lib/contract/finRules.ts';
+  import { actionText, rulesWith, type FinRule, type FinRules, type RulesChange } from '#lib/contract/finRules.ts';
   import type { PersonId } from '#lib/types.ts';
   import RuleForm from './RuleForm.svelte';
-  import { actText, draftOf, rulesWith, type RuleDraft } from './rules.ts';
+  import { draftOf, type RuleDraft } from './rules.ts';
 
   interface Props {
     rules: FinRules | null;
@@ -25,7 +25,7 @@
   let draft = $state<RuleDraft>({ pats: '', act: 'share', pct: '80', cat: '' });
   const blank = (): RuleDraft => ({ pats: '', act: 'share', pct: '80', cat: '' });
 
-  function change(ch: Parameters<typeof rulesWith>[2]): void {
+  function change(ch: RulesChange): void {
     const next = rulesWith(rules, me, ch);
     full = !next;
     if (next) onsave(next);
@@ -51,7 +51,7 @@
           <tr><td colspan="4"><RuleForm bind:draft {cats} verb="Save" onsave={saved} oncancel={() => (open = null)} /></td></tr>
         {:else}
           <tr data-rule={i}>
-            <td data-rule-match>{r.match.join(', ')}</td><td data-rule-does>{actText(r)}</td><td class:soft={!r.cat}>{r.cat || '—'}</td>
+            <td data-rule-match>{r.match.join(', ')}</td><td data-rule-does>{actionText(r.set)}</td><td class:soft={!r.cat}>{r.cat || '—'}</td>
             {#if editMode}<td class="acts">
               <button type="button" aria-label="Move up" disabled={i === 0} onclick={() => change({ move: [i, i - 1] })}>↑</button>
               <button type="button" aria-label="Move down" disabled={i === list.length - 1} onclick={() => change({ move: [i, i + 1] })}>↓</button>

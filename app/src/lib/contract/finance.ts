@@ -184,6 +184,9 @@ export function finSplit(amt: number, ps: number): { payerYen: number; otherYen:
   return { payerYen, otherYen: amt - payerYen };
 }
 
+/** A payer's share (basis points) as the desk writes every split, `payer : other`: `70 : 30`, exact (`33.33 : 66.67`). */
+export const splitText = (ps: number): string => `${ps / 100} : ${(FIN_BP - ps) / 100}`;
+
 /** What the other person owes the payer for an entry (yen). @public (lib/finance/) */
 export const finOwed = (e: Pick<FinEntry, 'amt' | 'ps'>): number => finSplit(e.amt, e.ps).otherYen;
 
