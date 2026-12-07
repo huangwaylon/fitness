@@ -8,12 +8,18 @@
   // a range, keys 1-3 a split preset (the line included too). A decided line whose entry bears the bank's old name of
   // the shop takes the new (ticked; unticked keeps it). Lines decided before and unchanged send nothing; the commit is
   // one run (batchKind.ts `run`), a line never split, and Undo import puts the whole run back. After it, its lines
-  // excluded open in the Bank tab (`onexcluded`).
+  // excluded open in the Bank tab (`onexcluded`). The member's rules (contract/finRules.ts) set a line's default after
+  // the specific links (ticked at a split, or left out); a row's Make a rule adds one from it (RuleForm.svelte), first.
+  // Nothing ever sets a new entry's memo but a person: it is the line's (memoDesc).
   import { tick } from 'svelte';
   import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
   import type { AcctId } from '#lib/contract/bankKey.ts';
   import type { Source, SourceLine } from '#lib/contract/sources/index.ts';
   import type { FinBank } from '#lib/contract/finBank.ts';
+  import { memoParts } from '#lib/contract/bankMemo.ts';
+  import type { FinRule, FinRules } from '#lib/contract/finRules.ts';
+  import RuleForm from './RuleForm.svelte';
+  import { rulesWith, type RuleDraft } from './rules.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
   import { otherOf } from '#lib/finance/split.ts';
@@ -52,15 +58,18 @@
     say: (t: string) => void;
     /** The lines a commit left out (personal, not spending): shown in the Bank tab. */
     onexcluded: (keys: string[]) => void;
+    /** This member's import rules (each a line's default: bankStage.ts), and a change to them (Make a rule). */
+    rules: FinRules | null;
+    onrules: (next: FinRules, label?: string) => void;
   }
-  let { lines, source, acct, complete, ledger, bank, names, me, share, send, readRun, current, onshow, say, onexcluded }: Props = $props();
+  let { lines, source, acct, complete, ledger, bank, names, me, share, send, readRun, current, onshow, say, onexcluded, rules, onrules }: Props = $props();
 
   /** The last run sent from this computer (Undo import, after a reload too). */
   const RUN_KEY = 'island.money.lastRun';
   const other = $derived(otherOf(me));
   let edits = $state.raw(new Map<string, LineEdit>());
   // (prepared once per file and record read: an edit only applies)
-  const prep = $derived(prepared(ledger, lines, { me, acct, names, share, bank, all: ledger.all, templates: ledger.templates, config: ledger.config, src: source, complete }));
+  const prep = $derived(prepared(ledger, lines, { me, acct, names, share, bank, all: ledger.all, templates: ledger.templates, config: ledger.config, src: source, complete, rules }));
   const res = $derived(apply(prep, edits, ledger.entries));
   const staged = $derived(res.lines);
   const sums = $derived(res.sums);
@@ -233,6 +242,21 @@
     lastRun = null;
     writeJson(localKV(), RUN_KEY, null);
   }
+  // ---- Make a rule: from a line, its shop and its choice now (put first: it wins over the rules before it) ----
+  let ruleDraft = $state<RuleDraft | null>(null);
+  function makeRule(l: StagedLine): void {
+    const shop = memoParts(l.memo).shop.slice(0, 40);
+    const on = isIncluded(l) && l.act.k === 'new';
+    ruleDraft = { pats: shop, act: on ? 'share' : l.off, pct: shareText(on ? l.e.ps : share), cat: l.e.cat };
+  }
+  function ruleSaved(r: FinRule): void {
+    const next = rulesWith(rules, me, { rule: r, first: true });
+    if (!next) return say('Rules are 200 at most');
+    ruleDraft = null;
+    onrules(next, `Rule: ${r.match[0]}`);
+    say(`Rule made: ${r.match[0]}`);
+  }
+
   const signed = (y: number): string => (y > 0 ? `+${yen(y)}` : yen(y));
   const entryOfAct = (l: StagedLine): FinEntry | undefined => (l.act.k === 'link' ? ledger.all.get(l.act.id) : l.held?.x ? ledger.all.get(l.held.x) : undefined);
 </script>
@@ -335,6 +359,7 @@
               {#if l.rename}<label class="row ren"><input type="checkbox" checked={l.renameOn} onchange={(ev) => setRename(l, ev.currentTarget.checked)} aria-label="Update its entry's memo" data-imp-rename />Update memo</label>{/if}
               {#if can && l.inc && l.act.k === 'link' && linked?.k === 'x'}<button type="button" class="mini" onclick={() => asNew(l)} data-imp-asnew>New entry</button>{/if}
               {#if linked}<button type="button" class="mini" title="Open its History" onclick={() => onshow(linked)} data-imp-own={linked.id}>Show</button>{/if}
+              {#if can && l.act.k !== 'link' && l.act.k !== 'settle' && memoParts(l.memo).shop}<button type="button" class="mini" title="A rule for this shop: new lines of it start out as this one is now" onclick={() => makeRule(l)} data-imp-make-rule>Make a rule</button>{/if}
             </span>
           </div>
         {/each}
@@ -360,6 +385,13 @@
   </footer>
   <datalist id="bimp-cats">{#each cats as c (c)}<option value={c}></option>{/each}</datalist>
 </div>
+
+{#if ruleDraft}
+  <Sheet name="money.desk.makerule" open={true} title="Make a rule" onclose={() => (ruleDraft = null)}>
+    <p class="soft">New and pending lines whose shop contains a pattern start out this way (a settlement, a recurring month, a look-alike or a refund found first). Yours alone; edit them in Settings.</p>
+    <RuleForm bind:draft={ruleDraft} {cats} verb="Make the rule" onsave={ruleSaved} oncancel={() => (ruleDraft = null)} />
+  </Sheet>
+{/if}
 
 <Sheet name="money.desk.bankimport" bind:open={asking} title="Confirm the import" onclose={() => (asking = false)}
   confirm={{ verb: 'Import', disabled: !plan.length, yes: 'imp-yes', no: 'imp-no', onyes: () => void commit() }}>

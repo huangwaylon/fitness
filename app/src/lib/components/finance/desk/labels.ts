@@ -14,10 +14,10 @@ export function balanceLine(net: number, names: Record<PersonId, string>): strin
 /** Each field's name (`imp`, `rules`: retired fields, named for the history's rows from before the rebuild). */
 const LABEL_JA: Record<string, string> = { d: '日付', desc: 'メモ', cat: 'カテゴリー', payer: '支払った人', ps: '分担', amt: '金額', k: '種別', del: '状態', bal: '残高', imp: '取り込み', id: 'ID',
   yen: '金額', memo: '摘要', x: '記録', v: '区分', gone: '明細から消えた', note: 'ノート', acct: '口座',
-  months: '月', day: '日', from: '開始', to: '終了', cats: 'カテゴリー', split: '既定の分担', notes: 'よく使うメモ', rules: '取り込みルール' };
+  months: '月', day: '日', from: '開始', to: '終了', cats: 'カテゴリー', split: '既定の分担', notes: 'よく使うメモ', rules: '取り込みルール', credit: '入金' };
 const LABEL_EN: Record<string, string> = { d: 'Date', desc: 'Memo', cat: 'Category', payer: 'Paid by', ps: 'Split', amt: 'Amount', k: 'Type', del: 'Status', bal: 'Balance', imp: 'Import', id: 'ID',
   yen: 'Amount', memo: 'Memo', x: 'Entry', v: 'Kept as', gone: 'Gone from the statement', note: 'Note', acct: 'Account',
-  months: 'Months', day: 'Day', from: 'Starts', to: 'Ends', cats: 'Categories', split: 'Default split', notes: 'Frequent memos', rules: 'Import rules' };
+  months: 'Months', day: 'Day', from: 'Starts', to: 'Ends', cats: 'Categories', split: 'Default split', notes: 'Frequent memos', rules: 'Import rules', credit: 'Money in' };
 export const fieldLabel = (k: string): string => jaEn(LABEL_JA, LABEL_EN)[k] ?? k;
 
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -34,12 +34,13 @@ export function fieldValue(k: string, v: unknown, names: Record<PersonId, string
     case 'yen':
     case 'bal': return typeof v === 'number' ? formatYen(v) : String(v);
     // (a bank line's decision: personal, not spending)
-    case 'v': return v === 'p' ? jaEn('個人', 'Personal') : jaEn('支出でない', 'Not spending');
+    case 'v':
+    case 'credit': return v === 'p' ? jaEn('個人', 'Personal') : jaEn('支出でない', 'Not spending');
     case 'gone': return jaEn('消えた', 'Gone');
     case 'ps': return typeof v === 'number' ? jaEn(`支払った人 ${v / 100}%`, splitText(v)) : String(v);
     case 'k': return v === 's' ? jaEn('精算', 'Settlement') : jaEn('支出', 'Expense');
     case 'del': return jaEn('削除', 'Deleted');
-    // (the retired import rules, still in the config's fin_log rows before the rebuild: how many, never their patterns)
+    // (import rules: how many, never their patterns; the config's retired ones, in its fin_log rows before the rebuild, too)
     case 'rules': return Array.isArray(v) ? jaEn(`${v.length}件`, `${v.length}`) : String(v);
     case 'months': return Array.isArray(v) && v.length ? v.map((m) => monthWord(Number(m))).join(jaEn('・', ' · ')) : jaEn('毎月', 'Every month');
     case 'split': {

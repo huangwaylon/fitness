@@ -8,6 +8,7 @@ import { FARM } from './farm.ts';
 import { TALLY_PAST_DAYS, validEventData } from './record.ts';
 import { finValid } from './finance.ts';
 import { finBankOf } from './finBank.ts';
+import { finRulesOf } from './finRules.ts';
 import { isFinType } from './finSlot.ts';
 import { addDays, localDateAt, nextDay } from './tokyo.ts';
 import type { LocalDate } from '../types.ts';
@@ -38,4 +39,4 @@ export function shopPriced(type: 'sell' | 'buy' | 'buy_starts', d: Record<string
  *  shop event's prices, and the shared money's ops (contract/finance.ts finValid, a bank line contract/finBank.ts finBankOf: here, not in record.ts, which the
  *  phones' first load holds). @public (relay/src/store.ts) */
 export const validEvent = (type: string, d: Record<string, unknown>, now: number): boolean =>
-  isFinType(type) ? (type === 'fin_b' ? finBankOf(d) !== null : finValid(type, d)) : validEventData(type, d, now) && (!isShopEvent(type) || shopPriced(type, d, localDateAt(now)));
+  isFinType(type) ? (type === 'fin_b' ? finBankOf(d) !== null : type === 'fin_r' ? finRulesOf(d) !== null : finValid(type, d)) : validEventData(type, d, now) && (!isShopEvent(type) || shopPriced(type, d, localDateAt(now)));

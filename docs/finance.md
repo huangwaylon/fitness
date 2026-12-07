@@ -19,7 +19,7 @@ stay as they are. The phone's copy is `i18n/money.*.json`; the desk's is English
 show (`desk/labels.ts` field names and values, `history.ts` lines) speak the app's language (`finance/lang.ts jaEn`).
 
 ## The record
-Four event types, a slot per id, the latest op kept as any slot. Who reads each is ONE table
+Five event types, a slot per id, the latest op kept as any slot. Who reads each is ONE table
 (`contract/finSlot.ts FIN_AUDIENCE`), every rule follows it (below):
 
 | type | data | audience |
@@ -28,6 +28,7 @@ Four event types, a slot per id, the latest op kept as any slot. Who reads each 
 | `fin_t` | a recurring cost `{id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?}` | A, B |
 | `fin_c` | the config `{id: 'cfg', cats, split: {A, B}, notes}` | A, B |
 | `fin_b` | a bank line (`contract/finBank.ts`): facts `{id, acct, d, yen, bal, memo, gone?}`, then its owner's decision: `x` (the entry it is), or `v` `'p'` personal (`cat?`) / `'n'` not spending; neither: pending; `note?` | its owner |
+| `fin_r` | import rules (`contract/finRules.ts`), id `<P>:rules`: `{id, rules: [{match: string[], set: {share: bp} \| {v: 'p'·'n'}, cat?}], credit?: 'p'·'n'}`; ≤ 200 rules, ≤ 10 patterns each, ≤ 40 chars | its owner |
 
 - **Relations:** a line's `x` names a live entry whose sign and payer agree (`finBank.ts linkAgrees`: out → the
   owner's expense or settlement paid; in → the owner's refund or the other's settlement); what it means (shared,
@@ -39,7 +40,7 @@ Four event types, a slot per id, the latest op kept as any slot. Who reads each 
 - **Audience applied:** `rowsFor` and `hiddenFrom` for everyone (a member never gets another's line); snapshots:
   none an owner row, but `kinds: 'bank'` (the caller's, read by person); `finlog` shows owner types only `<me>:…`;
   an owner-only write tells only that person's devices (`room.notify` `to`).
-- **Write rules** (`store.ts finRefusal`, in keep's transaction): a line's id prefix is the sender, a new one keyed
+- **Write rules** (`store.ts finRefusal`, in keep's transaction): an owner row's id prefix is the sender; a new line keyed
   by its facts; `acct`, `d`, `yen` never change (memo, bal, gone may); `x` checked as above, and no other live line of
   the owner links it (`events_fin_x`, partial on `fin_b`); `fin_e.k` never changes, nor payer or sign under a live
   link that agrees (the amount may: `differs`). An old phone's `fin_x` is `bad_request`; `imp` and `rules`
@@ -80,24 +81,22 @@ are made up (`store/demo/fin.ts`), import files stay on the owner's Mac, figures
 per-device tokens; a lost device means rotating that member's key ([runbook §3](ops/runbook.md#3-rotate-a-key)).
 
 ## The phone
-One screen in two places (`components/finance/MoneyView.svelte`): the old app's (`LedgerScreen` and its sheets),
-screen for screen: its layout, wording (`i18n/money.ja.json`), system font stack, sizes and glyphs (`FinIcon.svelte`)
-and its 🐼 / 🐻 marks for A / B, in its own colours, with fitness's spacing and chrome (the
-island's ✕, toasts). Stylesheet `components/finance/fin.css`.
+One screen in two places (`components/finance/MoneyView.svelte`): the old app's, screen for screen (layout, wording
+`i18n/money.ja.json`, system fonts, glyphs `FinIcon.svelte`, 🐼 / 🐻 for A / B), with fitness's spacing and chrome
+(the island's ✕, toasts). Stylesheet `components/finance/fin.css`.
 - **The band** (sticky, `Header.svelte`): the balance from the viewer's side (「うめに払う分」 / 「うめからもらう分」,
   or 精算ずみ; the heading's `aria-label` the sentence), ↻, ⚙ (お金's 設定), in the island its ✕ (hidden while a
   sheet is up: one ✕ on screen). No settle button, as in the old app: a settlement is recorded on the desk (精算,
   or 取り込み's 精算 kind); a recorded one opens as 精算を編集.
-- **アクセントカラー** (設定's first field, the old app's swatches, order and names: 藍 (default) · 松葉 · 青緑 · 紫根 ·
-  焦茶; hint 「この端末だけの設定です。」): applied at once, kept per device
-  in localStorage `island.money.accent` (`accent.svelte.ts`; the island's sheet and a /money tab share it, the home-screen
-  app has its own), set as `data-fin-accent` on each `.fin` root and the desk's. It restyles お金 only (phone and desk).
+- **アクセントカラー** (設定's first field, the old app's swatches: 藍 (default) · 松葉 · 青緑 · 紫根 · 焦茶): applied at
+  once, kept per device (`island.money.accent`, `accent.svelte.ts`; the home-screen app its own), `data-fin-accent` on
+  each `.fin` root and the desk's; お金 only.
 - **The page:** 支出を追加, the offline notice, ‹ month › (› stops at this month), the summary (支出; ひとりあたり as a
   meter, 支払い toggled per device; カテゴリー別, a donut of ≤ 6 slices), 定期の支出 (the month's unrecorded costs, 未記録
   with a tick: one tap, or the form when the amount varies; then the recorded), then a section a day. A row: title, 🐼 / 🐻 · category · the viewer's share when uneven, its 🗑; a queued row says 保存中… and offers
   neither. Then 削除ずみ・N件 (closed; 元に戻す).
-- **The donut** (`donutSlices`): past 6 categories the smallest fold into その他 (one so named joins it, never twice).
-- **Sheets** (one at a time, each its own chunk, the old app's frame `FinSheet` on ui/Sheet's paper, one ✕ each): the
+- **The donut** (`donutSlices`): past 6 categories the smallest fold into その他 (one so named joins it).
+- **Sheets** (one at a time, each its own chunk, `FinSheet` on ui/Sheet's paper, one ✕ each): the
   entry form (金額 → メモ → カテゴリー → 支払った人 → 日付 → 分担: 半分ずつ · カスタム, a 5 % slider and the yen
   breakdown; segmented options 44 px; a refund the desk made: its size, 返金 by 金額, saved negative); a delete's confirmation; 設定 (定期の支出 N件を管理,
   変更履歴, the categories, default shares (あなた for the viewer) and presets as read-only text: edited on the desk;
@@ -105,16 +104,15 @@ island's ✕, toasts). Stylesheet `components/finance/fin.css`.
   code only) and この端末を外す); 定期の支出; a cost's form (名前, 金額 任意, カテゴリー, 支払う人, 毎月の日付, 分担;
   months and from / to ride along, said only on a cost that has months). A form with typed input asks
   「入力した内容を破棄しますか？」 before ✕, Esc or the backdrop drops it; a closed sheet returns focus.
-- **Deletes** ask first and are restored from 削除ずみ (元に戻す scrolls to the row), never a snackbar. Each write is
-  a toast (a refusal 保存できませんでした) over the footer. A cost's edit after another device deleted it is refused.
-- **Speed:** 支出を追加 focuses a hidden field in the tap, then 金額 (iOS raises the keyboard only for a focus in a
-  tap). Rows keep their objects across folds (`entryKeeper`).
+- **Deletes** ask first, restored from 削除ずみ (元に戻す scrolls to the row), never a snackbar. Each write a toast
+  (a refusal 保存できませんでした) over the footer. A cost's edit after another device deleted it is refused.
+- **Speed:** 支出を追加 focuses a hidden field in the tap, then 金額 (iOS's keyboard needs a focus in a tap); rows
+  keep their objects across folds (`entryKeeper`).
 - Logic: `view.ts`, `entryDraft.ts` (one entry as typed, phone and desk alike), `source.ts` (the one way money is
   written, from the row as it is); state `lib/finance/fold.ts` (rows, then this phone's queue).
 
-Tokens: the old app's palette, values in `fin-palette.css` (`.fin`, fin.css, the desk's `.fin-palette`): `--bg` ·
-`--surface` · `--sunken`, `--line` · `--line-input`, `--ink`…`--ink-4`, `--accent` (a preset's) · `--danger`,
-`--series-1…6` in its order; fitness's spacing (`--side`, 48px title bar, rows 44–52 with the dashed stitch).
+Tokens: the old app's palette in `fin-palette.css` (`.fin`, the desk's `.fin-palette`; `--accent` a preset's); fitness's
+spacing (`--side`, 48px title bar, rows 44–52 with the dashed stitch).
 Text holds 4.5:1, control edges and accent glyphs 3:1, each preset, phone and desk (`components/finance/fin.test.ts`).
 
 ### In the island
@@ -154,9 +152,8 @@ System fonts only. Wider than 900 px it is [the desktop](#the-desktop). Its shel
 mouse and keyboard, online only (Not sent with Retry: the same event ids).
 - **English** while wide (`routes/money`), the device's language when narrow.
 - **Layout (Sheets'):** one top bar (Money and the balance, the biggest words; on Entries Undo, Add expense,
-  Settle up, Export, Edit; This computer at the right), on Entries a second line of filters (ticked rows' bulk controls in
-  their place: Category, Paid by, Split % (never the type: `k` is fixed); a select previews on a click, by
-  keys on Enter); the formula bar; the grid; the views as sheet tabs.
+  Settle up, Export, Edit; This computer at the right), on Entries a line of filters (ticked rows' bulk controls in
+  their place: Category, Paid by, Split %); the formula bar; the grid; the views as sheet tabs.
 - **Entries** (`EntriesTab`, `EntryTable`, keys `gridNav.ts`): windowed (`GRID_ROW_H`), sortable, running
   balances (A's side: the Balance title says the sign), totals; filters in the URL (`filters.ts`). No Type or History
   column (a settlement tagged in Memo; Status only with Show deleted: `gridCols`); fits 1024. A frozen head (letters
@@ -180,14 +177,15 @@ mouse and keyboard, online only (Not sent with Retry: the same event ids).
 - **履歴:** a row's (the cursor on its memo first), cost's or the config's `finlog` in a drawer, ISO times.
   **Add / Settle up** (`EntryDialog`): Amount ¥ | Memo, Date | Paid by (From → To), Category | Split, Cancel | Save.
   **定期:** every field, a 12-month grid (a due amount records in a click); **設定:** categories, default split,
-  frequent memos (forward only), アクセントカラー. Export: CSV, TSV, XLSX.
+  frequent memos (forward only), アクセントカラー; the member's Import rules (`RulesPanel.svelte`, view only till Edit: add,
+  edit, move, delete; money in's default), each change one op. Export: CSV, TSV, XLSX.
 - **The key:** [the /money app's](#the-money-app). The badge: Live only while the record is reached.
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`; the owner's lines): each with its status (shared and its split,
   personal, not spending, pending); Status (Excluded by default), months, search; a month's totals by status and
   category, my share of shared. Edit: a line or the ticked made shared (a deleted entry relinked, or new), personal,
   not spending or pending; one group. **IDs:** History shows an entry's id and bank line; Show IDs a column; export Bank line.
-- **Look:** the phone's plain look: `--f-sans` 13–14px, tabular figures, 1px
-  lines, flat 28px controls (fields `--input-h` 32), 4px corners, one filled button; the kit via tokens on `.desk`; money's direction never a hue.
+- **Look:** the phone's plain look: 13–14px, tabular figures, 1px lines, flat 28px controls, 4px corners, one filled
+  button; money's direction never a hue.
 
 Keys: Sheets', ⌥Enter the row's History, ⌘⇧S sort by it, ⌘E Edit; `?` lists them (✎: Edit only).
 
@@ -206,9 +204,13 @@ picked from the format's (`acctsOf`).
 - **Review:** Include on is shared, off personal (money in: not spending); click / Space, ↑/↓, Shift-click, presets
   80 : 20 · 100 : 0 · 50 : 50 (keys 1-3); default split per device (`island.money.importSplit`). The bar: counts by
   state, the account's months.
-- **Suggestions** (never ticked: the tick or Accept takes one): a settlement ±3 days; a transfer naming the other (Record settlement from / to うめ); a recurring
-  month ±5 days of its due day (`recurringNear`, variable costs too); a look-alike ±3 days; a refund (ref or
-  merchant, ≤ 60 days, a running total per debit); else the merchant's last decision.
+- **Defaults** (new or pending lines), in order: (1) suggestions, never ticked (the tick or Accept takes one): a
+  settlement ±3 days; a transfer naming the other (Record settlement from / to うめ); a recurring month ±5 days of its
+  due day (`recurringNear`); a look-alike ±3 days; a refund (ref or merchant, ≤ 60 days, a running total per debit);
+  (2) the member's **rule** (`ruleFor`: the first with a folded pattern in the shop; money in: else `credit`): `share`
+  ticked at it, `p` / `n` left out, its category; Note and `note` "Rule: <pattern>" unless a person decides otherwise;
+  (3) the merchant's last decision, unticked. None sets the memo (`memoDesc`, editable). **Make a rule**
+  on a row: its shop and choice prefilled, put first.
 - **Commit:** one run (`batchKind` `run`), groups of ≤ 256 ops, a line never split. **Undo import**: `finlog {run}`
   through `inverseOps(logOps(…))`. Its lines left out open in Bank.
 
@@ -226,7 +228,7 @@ On `/api` (members; the guest `forbidden`):
 
 | `action` | Request | Reply |
 |---|---|---|
-| `event` / `events` | `fin_e` · `fin_t` · `fin_c` · `fin_b` ops | as any op |
+| `event` / `events` | `fin_e` · `fin_t` · `fin_c` · `fin_b` · `fin_r` ops | as any op |
 | `snapshot` | `kinds: 'fin'` · `'bank'`, `since?`, `page?`, `after?` | `{ok, me, now, rev, rows: {metrics: [], events}, next?}`: that kind's rows only |
 | `finlog` | `id?`, `type?`, `who?` (`'A'`·`'B'`·`'imp'`), `g?` or `run?` (a run's groups), `after?` (a `seq`), `desc?`, `limit?` (≤ 100, 100) | `{ok, rows: [[seq, at, who, type, id, before, after, g]], next?}` |
 | `paircode` | | `{ok, code: 'ABCD-EFGH', exp}`; `busy` with 3 live |
@@ -248,10 +250,9 @@ order), and a SHA-256 of fin_log in `seq` order (each row's JSON + `\n`) up to t
 stored, its 8 hex in `fin.check` and the dump's `finHead`. A drift logs `fin.check` as an error (counts only) and sets
 `/health/log`'s `finDrift` (slots drifted; else 1: the digest, or links: an entry linked twice by an owner, sign /
 payer disagreeing; `amt` |yen|≠|amt| and `legacy` keys counted, never drift): the `alert` issue (health.yml); their names only in
-`record.ts fincheck`. A digest drift is sticky: the head stays where it was, so every night drifts until the log is put back or, once looked into (`npm run logs`, a dump's `verify-dump`), the admin's
-`record.ts fincheck ack` takes the log as it is (the new head stored; a slot's drift is never acked, it clears when
-the slot or the log is fixed). `verify-dump` checks a backup's money offline: fin_log present beside money rows, no
-longer than the live one, and its SHA-256 up to the dump's `finHead.seq` that head's.
+`record.ts fincheck`. A digest drift is sticky (the head kept) till the log is put back or, looked into, the admin's
+`record.ts fincheck ack` takes it (a slot's drift is never acked: it clears when fixed). `verify-dump` checks a
+backup's money offline: fin_log beside money rows, no longer than the live one, its SHA-256 to `finHead.seq` that head's.
 
 **`fin_reset {confirm, dry?}`** (admin; pre-go-live, `FIN_PRE_LIVE`): one transaction deletes every `fin_*` row and
 fin_log, clears `fin_digest`/`fin_check`, a new epoch (the sources tool's `--wipe`; ids stay known).
@@ -264,8 +265,8 @@ v2-made entries). Counts on the terminal, details in a 0600 file under `~/.confi
 2. `… export <decisions.json> --sheet-file <sheet.json>`.
 3. `… plan --csv sony=<csv> --decisions <f> --rules <rules.json> [--pairs <pairs.json>] --sheet-file <f> [--wipe]`
    (`relay/scripts/fin/plan.ts`: links, classes, parity); a block: exit 1.
-4. `… apply <plan's flags> [--wipe --dump <dump.json>]`: the dump checked, `fin_reset`, the target as each row's
-   person in groups `run-src-<stamp>-<i>`; a refusal or a plan again not empty: exit 1.
+4. `… apply <plan's flags> [--wipe --dump <dump.json>]`: the dump checked, `fin_reset`, the target (the record's
+   `fin_r` kept) as each row's person in groups `run-src-<stamp>-<i>`; a refusal or a plan again not empty: exit 1.
 5. `node scripts/record.ts fincheck`: no drift.
 
 **Cutover:** a last run; the old app retired; `oldSheet.ts`, the old seed, legacy ids, `--wipe` deleted; `FIN_PRE_LIVE` false.
@@ -273,7 +274,7 @@ v2-made entries). Counts on the terminal, details in a 0600 file under `~/.confi
 ## Budgets
 - **Rows:** steady use ~30 written a day; an op ~8 rows.
   `finlog` reads ≤ 101 rows (a `who` / `type` look ≤ 2,000); the nightly check reads them twice.
-- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 107 KB gz (104.3 on 12-05), CSS ≤ 21, a fresh container ≤ 300 KB;
+- **Load** (`app/scripts/load-budget.ts`): /money's first-load JS ≤ 107 KB gz (104.3 on 12-07), CSS ≤ 21, a fresh container ≤ 300 KB;
   the island's first load carries none of お金 (`deps.test.ts`); bank lines' code is the desk's chunk. CI's
   Node 24 gzips ~0.4 % larger: check with `npx node@24 scripts/load-budget.ts`.
 

@@ -95,7 +95,7 @@ const RELAY_EVENTS = {
   "fin.import": { src: 'r', f: { dry: 'b', added: 'n', dup: 'n', bad: 'n', ms: 'n' } },
   "fin.pair": { src: 'r', f: { op: ['mint', 'redeem'], ok: 'b', why: ['code', 'busy', 'many'] } },
   // the admin's pre-go-live fin_reset: the rows deleted by type and fin_log's (dry: counted only)
-  "fin.reset": { src: 'r', f: { dry: 'b', fin_e: 'n', fin_t: 'n', fin_c: 'n', fin_b: 'n', fin_log: 'n' } },
+  "fin.reset": { src: 'r', f: { dry: 'b', fin_e: 'n', fin_t: 'n', fin_c: 'n', fin_b: 'n', fin_r: 'n', fin_log: 'n' } },
   // やること's reminders and the phones' subscriptions (relay/src/pusher.ts): a push's outcome, a subscription kept,
   // forgotten or dropped (its push service's 404/410), a reminder missed by more than 10 min; `ep` 6 hex of the
   // endpoint's SHA-256, never the endpoint or the item's text

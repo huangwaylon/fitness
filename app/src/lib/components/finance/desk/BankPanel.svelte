@@ -165,7 +165,7 @@
             <span class="td" role="gridcell">{r.b.d}</span>
             <span class="td" role="gridcell" title={r.b.memo} data-bank-memo>{r.label || '(no memo)'}</span>
             <span class="td num" role="gridcell">{signed(r.b.yen)}</span>
-            <span class="td" role="gridcell" data-bank-what>{statusText(r)}</span>
+            <span class="td" role="gridcell" title={r.b.note} data-bank-what>{statusText(r)}{#if r.b.note}<span class="soft" data-bank-note> · {r.b.note}</span>{/if}</span>
             <span class="td" role="gridcell">
               {#if r.status === 'personal' && editMode}
                 <input class="catin" list="bank-cats" value={r.cat} aria-label="Category" onchange={(ev) => void setCat(r, ev.currentTarget.value)} data-bank-cat />

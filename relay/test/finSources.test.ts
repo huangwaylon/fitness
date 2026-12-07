@@ -284,6 +284,16 @@ describe('the plan (plan.ts) and apply', () => {
     expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0, amt: 1 } });
   });
 
+  it('the members\' import rules (the desk\'s, no source holds them): kept as they are, never blocked; through a --wipe, sent again as their owner', async () => {
+    expect((await sendPlan(planOf(), send, async () => planOf())).ok).toBe(true);
+    const rules = { id: 'A:rules', rules: [{ match: ['FRESHMART'], set: { share: 8000 } }], credit: 'p' };
+    expect(api('A', 'event', { id: 'r1', type: 'fin_r', data: rules })).toEqual({ ok: true });
+    const p = planOf();
+    expect([p.blocks, p.ops, p.counts['record import rules kept']]).toEqual([[], [], 1]);
+    const w = planOf({ wipe: true });
+    expect(w.ops.filter((o) => o.type === 'fin_r').map((o) => [o.sender, o.data])).toEqual([['A', rules]]);
+  });
+
   it('the gate: each lost or contradicting thing blocks, said by kind (details carry the ids)', () => {
     seedV2();
     const decisions = exported();

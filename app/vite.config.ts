@@ -365,9 +365,9 @@ const FEATURE_CHUNK: [RegExp, (m: RegExpExecArray) => string][] = [
   [/\/src\/lib\/sugoroku\/(?:words\.txt|accept\.txt|everyday\.json|sentences\.json|mini\/data\/[\w-]+\.json)$/, () => 'sg'],
   // お金 (docs/finance.md): the sheet's and the /money app's own code and strings, kept in the island's shell once used,
   // never its precache (the /money app's own worker precaches its own: service-worker/money.ts); the bank lines' contract
-  // (statement files read, the source adapters, keys, memos, the fold, the line's checks: the desk's alone among the
+  // (statement files read, the source adapters, keys, memos, the fold, the line's checks, the import rules: the desk's alone among the
   // app's code)
-  [/\/src\/lib\/(?:components\/finance|finance)\/|\/src\/lib\/contract\/(?:(?:table|bankKey|bankMemo|fold|finBank)\.ts$|sources\/)|\/src\/lib\/i18n\/money\.(?:ts|ja\.json)$|\/src\/routes\/money\//, () => 'fin'],
+  [/\/src\/lib\/(?:components\/finance|finance)\/|\/src\/lib\/contract\/(?:(?:table|bankKey|bankMemo|fold|finBank|finRules)\.ts$|sources\/)|\/src\/lib\/i18n\/money\.(?:ts|ja\.json)$|\/src\/routes\/money\//, () => 'fin'],
   // はくぶつかん's inside (routes/museum loads MuseumRoom lazily): drawn only with its models, which are the room cache's
   // on first use (caches.ts isRoomAsset), never precached, so its code is kept once used too (~85 KB on the wire)
   // (but artIds.ts: the island's catalog and finds name its pictures)

@@ -45,6 +45,7 @@ import { roleOfKey } from './auth.ts';
 import { guestMayWrite, guestSees, rowsFor } from '../../app/src/lib/contract/guest.ts';
 import { finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
 import { BANK_FIXED, finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
+import { FIN_RULES_CHARS } from '../../app/src/lib/contract/finRules.ts';
 import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
 import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
@@ -599,8 +600,8 @@ export class StoreCore {
     if (body.type === 'decor' && !scopeMayWrite(me, data)) return fail('forbidden');
     const json = JSON.stringify(data);
     // (the wedding note its own cap: a document, contract/wedding.ts; a hike's track its own: contract/hikeTrack.ts; the
-    // money's config with its import rules: contract/finance.ts)
-    const cap = body.type === 'wnote' ? WNOTE_DATA_CHARS : body.type === 'hike_trk' ? HIKE_TRK_CHARS : MAX_EVENT_DATA_CHARS;
+    // member's import rules: contract/finRules.ts)
+    const cap = body.type === 'wnote' ? WNOTE_DATA_CHARS : body.type === 'hike_trk' ? HIKE_TRK_CHARS : body.type === 'fin_r' ? FIN_RULES_CHARS : MAX_EVENT_DATA_CHARS;
     if (json.length > cap) return fail('too_large');
     const subject = eventSubject(body.type, data, me);
     // an island day before yesterday (a phone back after days away sends the row it queued then): that day is over, so
@@ -752,8 +753,9 @@ export class StoreCore {
       });
       return broken ? 'link disagrees' : null;
     }
+    // (an owner row: its id's prefix the sender, FIN_AUDIENCE)
+    if (isOwnerType(type) && ownerOfId(data.id) !== me) return 'not yours';
     if (type !== 'fin_b') return null;
-    if (ownerOfId(data.id) !== me) return 'not yours';
     if (!held && !parseBankKey(data.id)) return 'not a line key';
     if (held && BANK_FIXED.some((k) => held[k] !== data[k])) return 'facts fixed';
     if (data.x === undefined) return null;

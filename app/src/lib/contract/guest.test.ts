@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { EVENT_TYPES, type EventRow, type MetricRow, type SnapshotRows } from './api.ts';
 import { audienceSees, guestMayWrite, guestSees, membersOnly, rowsFor } from './guest.ts';
-import { FIN_TYPES } from './finSlot.ts';
+import { FIN_TYPES, isOwnerType } from './finSlot.ts';
 import { isShareKind, SHARE_KINDS } from './share.ts';
 
 /** Every finance type the record accepts, read off EVENT_TYPES itself (not FIN_TYPES): a type added later is checked
@@ -119,8 +119,8 @@ describe('the shared money: members only (2026-11-28)', () => {
     const g = rowsFor('G', rows);
     expect(g.events.map((r) => r[3])).toEqual(['pref']);
     expect(g.events.some((r) => membersOnly(r[3]))).toBe(false);
-    // (a member every row but another member's bank line: contract/finSlot.ts FIN_AUDIENCE)
-    for (const me of ['A', 'B'] as const) expect(rowsFor(me, rows).events).toEqual(events.filter((r) => r[3] !== 'fin_b' || r[1] === me));
+    // (a member every row but another member's owner rows, bank lines and import rules: contract/finSlot.ts FIN_AUDIENCE)
+    for (const me of ['A', 'B'] as const) expect(rowsFor(me, rows).events).toEqual(events.filter((r) => !isOwnerType(r[3]) || r[1] === me));
   });
 
   it('a bank line (fin_b, owner only) reaches its owner alone: never the other member, never the guest', () => {

@@ -34,7 +34,9 @@ const line = (o: Record<string, unknown> = {}) => {
 const LEGACY = 'A:886313e1-3b8a-5372-9b90-0c9aee199e5d';
 const putRow = (id: string, type: string, data: object, person = 'A') =>
   db.sql.exec('INSERT INTO events (id, at, person, type, data, slot) VALUES (?, ?, ?, ?, ?, ?)', id, new Date(now).toISOString(), person, type, JSON.stringify(data), `${type}|${String((data as { id: string }).id)}`);
-const sample: Record<string, object> = { fin_e: entry('s1'), fin_t: tpl, fin_c: cfg, fin_b: line() };
+/** A member's import rules (contract/finRules.ts: owner only; made-up shops). */
+const rules = (o: Record<string, unknown> = {}) => ({ id: 'A:rules', rules: [{ match: ['FRESHMART', 'フレッシュマート'], set: { share: 8000 }, cat: 'Dining' }, { match: ['WEBSHOP'], set: { v: 'p' } }], credit: 'p', ...o });
+const sample: Record<string, object> = { fin_e: entry('s1'), fin_t: tpl, fin_c: cfg, fin_b: line(), fin_r: rules() };
 
 let now: number;
 let store: StoreCore;
@@ -103,7 +105,7 @@ describe('the gate (the Worker, before the record parses a byte)', () => {
 describe('the record: members only (the second layer, behind the gate)', () => {
   it('every fin_* type × every path (enumerated from EVENT_TYPES): the guest refused or shown nothing, a member served', () => {
     const forbidden = { ok: false, error: 'forbidden' };
-    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] }, fin_b: line({ memo: 'オーケー' }) };
+    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] }, fin_b: line({ memo: 'オーケー' }), fin_r: rules({ credit: 'n' }) };
     a('event', ev('f0', 'find', { kind: 'fish', id: 'koi' }));
     now += 1000;
     const since = new Date(now - 1).toISOString();
@@ -134,9 +136,9 @@ describe('the record: members only (the second layer, behind the gate)', () => {
     // a member's: every members' row by `fin`, its own bank lines by `bank`; nothing of the guest's in the record or its log
     const MEMBERS = FIN.filter((t) => FIN_AUDIENCE[t as FinType] === 'members');
     expect(a('snapshot', { kinds: 'fin' }).rows.events.map((x: unknown[]) => x[3]).sort()).toEqual([...MEMBERS].sort());
-    expect(a('snapshot', { kinds: 'bank' }).rows.events.map((x: unknown[]) => x[3])).toEqual(['fin_b']);
+    expect(a('snapshot', { kinds: 'bank' }).rows.events.map((x: unknown[]) => x[3]).sort()).toEqual(['fin_b', 'fin_r']);
     expect(b('snapshot', { kinds: 'bank' }).rows.events).toEqual([]);
-    expect(finLog().map((r) => r.who).sort()).toEqual([...FIN.map(() => 'A'), ...MEMBERS.map(() => 'B'), 'A'].sort());
+    expect(finLog().map((r) => r.who).sort()).toEqual([...FIN.map(() => 'A'), ...MEMBERS.map(() => 'B'), ...FIN.filter((t) => !MEMBERS.includes(t)).map(() => 'A')].sort());
     expect(JSON.stringify(a('snapshot').rows.events)).not.toMatch(/"G"/);
   });
 
@@ -323,6 +325,44 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
     expect(store.fin.check()).toMatchObject({ drift: true, slots: 0, links: { multi: 0, disagree: 1 } });
     expect(logged.at(-1)).toEqual(['fin.check', expect.objectContaining({ drift: true, multi: 0, disagree: 1, amt: 0, legacy: 0 })]);
     expect(Object.values(logged.at(-1)![1]).every((v) => typeof v !== 'object')).toBe(true);
+  });
+});
+
+describe('a member\'s import rules (fin_r: owner only, one slot each)', () => {
+  it('the write rules: its owner alone (`<P>:rules`), the contract\'s shape, a cap of its own; the guest refused', () => {
+    expect(a('event', ev('r1', 'fin_r', rules()))).toEqual({ ok: true });
+    expect(b('event', ev('r2', 'fin_r', rules({ credit: 'n' })))).toEqual({ ok: false, error: 'forbidden', detail: 'not yours' });
+    expect(b('event', ev('r3', 'fin_r', rules({ id: 'B:rules' })))).toEqual({ ok: true });
+    expect(g('event', ev('r4', 'fin_r', rules({ id: 'B:rules' })))).toEqual({ ok: false, error: 'forbidden' });
+    for (const [i, d] of [rules({ id: 'A:other' }), rules({ credit: 'x' }), rules({ rules: [{ match: [], set: { v: 'p' } }] })].entries()) expect(a('event', ev(`rb${i}`, 'fin_r', d)), String(i)).toEqual({ ok: false, error: 'bad_request' });
+    // (200 rules of 10 patterns of 40: over the 20,000 characters of any other row, under its own cap)
+    const big = rules({ rules: Array.from({ length: 200 }, (_, i) => ({ match: Array.from({ length: 10 }, (_, j) => `${String(i).padStart(3, '0')}${j}`.padEnd(40, 'x')), set: { share: 8000 }, cat: 'Dining' })) });
+    expect(JSON.stringify(big).length).toBeGreaterThan(20_000);
+    expect(a('event', ev('r5', 'fin_r', big))).toEqual({ ok: true });
+    expect(db.sql.exec<{ data: string }>("SELECT data FROM events WHERE slot = 'fin_r|A:rules'").toArray().map((r) => JSON.parse(r.data).rules.length)).toEqual([200]);
+    expect(finLog().map((r) => [r.who, r.type, r.id])).toEqual([['A', 'fin_r', 'A:rules'], ['B', 'fin_r', 'B:rules'], ['A', 'fin_r', 'A:rules']]);
+  });
+
+  it('never the other member\'s nor the guest\'s: snapshots (either kind, the island\'s), history, notices', () => {
+    a('event', ev('r1', 'fin_r', rules()));
+    expect(notices.at(-1)?.slice(1)).toEqual([false, 'A']);
+    const types = (r: Record<string, any>) => r.rows.events.map((x: unknown[]) => x[3]);
+    for (const who of [a, b, g]) for (const extra of [{}, { page: 1 }]) expect(types(who('snapshot', extra)), JSON.stringify(extra)).not.toContain('fin_r');
+    expect(types(a('snapshot', { kinds: 'bank' }))).toEqual(['fin_r']);
+    expect(types(b('snapshot', { kinds: 'bank' }))).toEqual([]);
+    expect(types(b('snapshot', { kinds: 'fin' }))).not.toContain('fin_r');
+    expect(g('snapshot', { kinds: 'bank' })).toEqual({ ok: false, error: 'forbidden' });
+    const hist = (who: typeof a, q: object) => who('finlog', q).rows.map((r: unknown[]) => r[3]);
+    for (const q of [{}, { type: 'fin_r' }, { id: 'A:rules' }, { who: 'A' }, { desc: true }]) {
+      expect(hist(b, q), JSON.stringify(q)).not.toContain('fin_r');
+      expect(g('finlog', q)).toEqual({ ok: false, error: 'forbidden' });
+    }
+    expect(hist(a, { type: 'fin_r' })).toEqual(['fin_r']);
+    expect(hist(a, { id: 'A:rules' })).toEqual(['fin_r']);
+    // (the nightly check: its slot and log as any money row's; one behind the log's back drifts)
+    expect(store.fin.check()).toMatchObject({ drift: false, slots: 0 });
+    db.sql.exec("UPDATE events SET data = ? WHERE slot = 'fin_r|A:rules'", JSON.stringify(rules({ credit: 'n' })));
+    expect(store.fin.check()).toMatchObject({ drift: true, slots: 1 });
   });
 });
 
@@ -780,17 +820,17 @@ describe('fin_reset: the money made empty before its go-live (the admin\'s alone
   it('dry: the counts alone; then every fin_* row and fin_log gone in one go, the check\'s meta cleared, a new epoch; the rest kept; fincheck clean after', () => {
     fill();
     const rev = a('snapshot').rev;
-    expect(store.fin.reset({ confirm: FIN_RESET_CONFIRM, dry: true })).toEqual({ ok: true, dry: true, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1 }, fin_log: 5 });
+    expect(store.fin.reset({ confirm: FIN_RESET_CONFIRM, dry: true })).toEqual({ ok: true, dry: true, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_r: 0 }, fin_log: 5 });
     expect(finLog()).toHaveLength(5);
     notices = [];
     const r = store.fin.reset({ confirm: FIN_RESET_CONFIRM });
-    expect(r).toMatchObject({ ok: true, dry: false, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1 }, fin_log: 5 });
+    expect(r).toMatchObject({ ok: true, dry: false, types: { fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_r: 0 }, fin_log: 5 });
     expect(r.rev).not.toBe(rev);
     expect(counts()).toEqual({ fin_e: 0, fin_t: 0, fin_c: 0, fin_b: 0, find: 1 });
     expect([finLog(), meta('fin_digest'), meta('fin_check')]).toEqual([[], null, null]);
     expect(a('snapshot').rev).toBe(r.rev);
     expect(notices.map((n) => n[0].rev)).toEqual([r.rev]);
-    expect(logged.filter(([e]) => e === 'fin.reset').map(([, d]) => d)).toEqual([{ dry: true, fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_log: 5 }, { dry: false, fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_log: 5 }]);
+    expect(logged.filter(([e]) => e === 'fin.reset').map(([, d]) => d)).toEqual([{ dry: true, fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_r: 0, fin_log: 5 }, { dry: false, fin_e: 2, fin_t: 1, fin_c: 1, fin_b: 1, fin_r: 0, fin_log: 5 }]);
     expect(store.fin.check()).toMatchObject({ n: 0, logN: 0, net: 0, drift: false, digest: true, slots: 0, links: { multi: 0, disagree: 0, amt: 0, legacy: 0 } });
     // the money written again from nothing: kept, logged, checked clean (an op sent before is a duplicate)
     expect(a('event', ev('r1', 'fin_e', entry('e1')))).toEqual({ ok: true, duplicate: true });

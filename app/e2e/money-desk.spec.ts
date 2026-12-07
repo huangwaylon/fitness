@@ -244,7 +244,7 @@ test('the desk’s words are the phone’s, and one yen sign throughout', async 
   await expect(page.locator('[data-recur-new]')).toHaveText('+ Add a recurring cost');
   await expect(page.locator('[data-desk-recur]')).toContainText('✓ recorded');
   await page.locator('[data-tab="settings"]').click();
-  await expect(page.locator('[data-desk-config] h2')).toHaveText(['Categories', /^Default split/, 'Frequent memos', /^Accent/]);
+  await expect(page.locator('[data-desk-config] h2')).toHaveText(['Categories', /^Default split/, 'Frequent memos', /^Accent/, /^Import rules/]);
 });
 
 test('export: the CSV, the copy for Sheets and the XLSX hold the rows in view, quotes, commas and formulas kept as text', async ({ page, context }) => {

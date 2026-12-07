@@ -6,7 +6,8 @@
 // The key: /money's (../pair.ts moneyKey, the phone view's too); members only, the guest told so before anything.
 import type { FinLogRow, FinType } from '#lib/contract/finance.ts';
 import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
-import { finSlot, isFinType } from '#lib/contract/finSlot.ts';
+import { finSlot, isFinType, isOwnerType } from '#lib/contract/finSlot.ts';
+import { finRulesOf, rulesId, type FinRules } from '#lib/contract/finRules.ts';
 import { finRowsOf } from '#lib/finance/fold.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, type ApiError } from '#lib/sync/transport.ts';
@@ -48,15 +49,25 @@ function bankOf(rows: Iterable<FinRow>): Map<string, FinBank> {
   return out;
 }
 
+/** The rules of a slot's row, read again only when the row is another (the import's preparation keeps by them). */
+const rulesKept = new WeakMap<FinRow, FinRules | null>();
+function rulesOf(r: FinRow | undefined): FinRules | null {
+  if (!r) return null;
+  if (!rulesKept.has(r)) rulesKept.set(r, finRulesOf(r.d));
+  return rulesKept.get(r)!;
+}
+
 export class DeskStore {
   status = $state<'loading' | 'ready' | 'nokey' | 'guest' | 'error'>('loading');
   me = $state<Who | null>(null);
   error = $state<ApiError | null>(null);
   /** The slots' latest data (`type|id` → row), the record's and this desk's sent over it. */
   #slots = $state.raw(new Map<string, FinRow>());
-  ledger: Ledger = $derived(ledgerOf([...this.#slots.values()].filter((r) => r.type !== 'fin_b')));
+  ledger: Ledger = $derived(ledgerOf([...this.#slots.values()].filter((r) => !isOwnerType(r.type))));
   /** This member's bank lines by key (contract/finBank.ts: theirs alone, the record never sends another's). */
   bank: ReadonlyMap<string, FinBank> = $derived(bankOf(this.#slots.values()));
+  /** This member's import rules (contract/finRules.ts; null: none written, or unreadable). */
+  rules: FinRules | null = $derived(rulesOf(this.me === 'A' || this.me === 'B' ? this.#slots.get(`fin_r|${rulesId(this.me)}`) : undefined));
   /** Each entry linked by a live line, to that line's key (an entry linked twice: the nightly check's drift). */
   linked: ReadonlyMap<string, string> = $derived(new Map([...this.bank.values()].filter((b) => b.x && b.gone === undefined).map((b) => [b.x!, b.id])));
   /** The slots as they are: replaced (the ledger rebuilt) only when a read or a send changed them. */

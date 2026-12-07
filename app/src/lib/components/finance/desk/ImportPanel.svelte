@@ -6,6 +6,7 @@
   import { acctsOf, ACCOUNTS, type AcctId } from '#lib/contract/bankKey.ts';
   import { isBp, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
   import type { FinBank } from '#lib/contract/finBank.ts';
+  import type { FinRules } from '#lib/contract/finRules.ts';
   import { detectSource, SOURCES } from '#lib/contract/sources/index.ts';
   import { decodeBytes, parseTable } from '#lib/contract/table.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
@@ -34,8 +35,11 @@
     current: (type: 'fin_e' | 'fin_b', id: string) => Record<string, unknown> | null;
     /** A commit's lines left out, shown in the Bank tab. */
     onexcluded: (keys: string[]) => void;
+    /** This member's import rules, and a change to them (a row's Make a rule). */
+    rules: FinRules | null;
+    onrules: (next: FinRules, label?: string) => void;
   }
-  let { ledger, names, me, send, onshow, say, bank, readRun, current, onexcluded }: Props = $props();
+  let { ledger, names, me, send, onshow, say, bank, readRun, current, onexcluded, rules, onrules }: Props = $props();
 
   /** The import's default split on this device (the payer's share, basis points). */
   const SPLIT_KEY = 'island.money.importSplit';
@@ -118,7 +122,7 @@
     </div>
     {#if acct}
       {#key acct}
-        <BankImport lines={read.lines} {source} {acct} complete={ACCOUNTS[acct].complete} {ledger} {bank} {names} {me} share={split} {send} {readRun} {current} {onshow} {say} {onexcluded} />
+        <BankImport lines={read.lines} {source} {acct} complete={ACCOUNTS[acct].complete} {ledger} {bank} {names} {me} share={split} {send} {readRun} {current} {onshow} {say} {onexcluded} {rules} {onrules} />
       {/key}
     {:else}<p class="err" role="alert" data-imp-error>No account reads this format</p>{/if}
   {/if}

@@ -24,6 +24,8 @@ export const KIND = Object.freeze({
   recur: 'dkr',
   /** Settings saved (ConfigPanel). */
   cfg: 'dkc',
+  /** The import rules saved (RulesPanel, BankImport's Make a rule). */
+  rules: 'dkq',
   /** A bank line's decision changed (BankPanel: shared, personal, not spending, pending). */
   personal: 'dkp',
   /** ⌘Z, Undo import (deskStore undo, BankImport). */
@@ -49,6 +51,6 @@ export const GRID_KINDS: ReadonlySet<BatchKind> = new Set<BatchKind>(['edit', 'l
 /** How the history names a group of each kind (../history.ts groupsOf: a group of one row is a `single` unless it is
  *  an undo or an import). */
 export const HISTORY_KIND: Readonly<Record<BatchKind, 'undo' | 'import' | 'clear' | 'bulk'>> = Object.freeze({
-  edit: 'bulk', line: 'bulk', grid: 'bulk', clear: 'clear', bulk: 'bulk', add: 'bulk', tpl: 'bulk', recur: 'bulk', cfg: 'bulk', personal: 'bulk',
+  edit: 'bulk', line: 'bulk', grid: 'bulk', clear: 'clear', bulk: 'bulk', add: 'bulk', tpl: 'bulk', recur: 'bulk', cfg: 'bulk', rules: 'bulk', personal: 'bulk',
   undo: 'undo', import: 'import', run: 'import'
 });

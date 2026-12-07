@@ -28,6 +28,7 @@ import { memoParts, merchantKey } from '../../../app/src/lib/contract/bankMemo.t
 import { finBankOf, linkAgrees, type FinBank } from '../../../app/src/lib/contract/finBank.ts';
 import { finConfigOf, finEntryOf, finNet, finSplit, type FinEntry, type FinType } from '../../../app/src/lib/contract/finance.ts';
 import { finSlot, isFinType } from '../../../app/src/lib/contract/finSlot.ts';
+import { finRulesOf } from '../../../app/src/lib/contract/finRules.ts';
 import { foldKey } from '../../../app/src/lib/contract/fold.ts';
 import { dayNum } from '../../../app/src/lib/contract/tokyo.ts';
 import { PATTERNS, sameData, type Decision, type Decisions, type Pairs, type PatternKey, type RecRow, type Rules } from './inputs.ts';
@@ -72,9 +73,9 @@ export interface Plan {
   details: Rec;
 }
 
-const PHASE = { unlink: 0, fin_c: 1, fin_t: 2, fin_e: 3, fin_b: 4 } as const;
+const PHASE = { unlink: 0, fin_c: 1, fin_r: 1, fin_t: 2, fin_e: 3, fin_b: 4 } as const;
 const other = (p: PersonId): PersonId => (p === 'A' ? 'B' : 'A');
-const senderOf = (type: FinType, d: Rec): PersonId => (type === 'fin_b' ? (String(d.id)[0] as PersonId) : type === 'fin_c' ? 'A' : (d.payer as PersonId));
+const senderOf = (type: FinType, d: Rec): PersonId => (type === 'fin_b' || type === 'fin_r' ? (String(d.id)[0] as PersonId) : type === 'fin_c' ? 'A' : (d.payer as PersonId));
 
 /** A run's stamp: the time to the second and a random suffix (`YYYYMMDDhhmmss_<suffix>`, word characters only: finlog
  *  {run} reads `run-src-<stamp>`), so two runs' group and event ids never meet. */
@@ -120,6 +121,8 @@ export function plan(p: PlanIn): Plan {
     if (cfg) put('fin_c', { id: 'cfg', cats: cfg.cats, split: cfg.split, notes: cfg.notes });
     for (const n of p.mapped.config) block('config', n);
   } else for (const n of p.mapped.config) count(`config: ${n}`);
+  // (the members' import rules: the desk's, no source holds them; the record's kept as they are, through a --wipe too)
+  for (const [slot, r] of recSlots) if (r.type === 'fin_r' && finRulesOf(r.data)) (target.set(slot, { type: 'fin_r', data: r.data }), count('record import rules kept'));
   const entries = new Map<string, FinEntry>();
   for (const { type, data } of target.values()) if (type === 'fin_e') entries.set(String(data.id), finEntryOf(data)!);
 

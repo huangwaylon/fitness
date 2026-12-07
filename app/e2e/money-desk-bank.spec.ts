@@ -129,7 +129,7 @@ test.describe('the desk: a bank statement', () => {
     await dropStatement(page, NEXT);
     await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 2');
     await expect(page.locator('[data-imp-show="done"]')).toHaveText('Decided 2');
-    await expect(at(page, 1).locator('[data-imp-why]')).toHaveText('Like 2026-10-02 · personal');
+    await expect(at(page, 1).locator('[data-imp-why] .txt')).toHaveText('Like 2026-10-02 · personal');
     const n = rec.sent.length;
     await commit(page);
     await expect.poll(() => rec.sent.length).toBe(n + 2);

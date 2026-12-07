@@ -464,7 +464,7 @@ describe('IslandStore', () => {
   it('fin_reset: the admin\'s signed op, its confirm required, each signature once', async () => {
     const s = make();
     expect((await admin(s, { op: 'fin_reset' })).body).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fin_reset', confirm: FIN_RESET_CONFIRM, dry: true }, String(NOW - 1))))).body)).toEqual({ ok: true, dry: true, types: { fin_e: 0, fin_t: 0, fin_c: 0, fin_b: 0 }, fin_log: 0 });
+    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fin_reset', confirm: FIN_RESET_CONFIRM, dry: true }, String(NOW - 1))))).body)).toEqual({ ok: true, dry: true, types: { fin_e: 0, fin_t: 0, fin_c: 0, fin_b: 0, fin_r: 0 }, fin_log: 0 });
     const once = await sign({ op: 'fin_reset', confirm: FIN_RESET_CONFIRM }, String(NOW - 2));
     const r = await s.adminSigned(...once);
     expect([r.status, JSON.parse(r.body)]).toMatchObject([200, { ok: true, dry: false, rev: 'e2' }]);

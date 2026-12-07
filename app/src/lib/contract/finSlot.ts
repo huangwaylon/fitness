@@ -4,9 +4,9 @@
 
 type Rec = Record<string, unknown>;
 
-/** The four event types (docs/finance.md "The record"): entries, recurring costs, the config, a member's bank lines
- *  (contract/finBank.ts). @public (relay/src/store.ts) */
-export const FIN_TYPES = ['fin_e', 'fin_t', 'fin_c', 'fin_b'] as const;
+/** The event types (docs/finance.md "The record"): entries, recurring costs, the config, a member's bank lines
+ *  (contract/finBank.ts) and import rules (contract/finRules.ts). @public (relay/src/store.ts) */
+export const FIN_TYPES = ['fin_e', 'fin_t', 'fin_c', 'fin_b', 'fin_r'] as const;
 export type FinType = (typeof FIN_TYPES)[number];
 /** @public (relay/src/store.ts) */
 export const isFinType = (t: unknown): t is FinType => (FIN_TYPES as readonly unknown[]).includes(t);
@@ -17,7 +17,7 @@ export const isFinType = (t: unknown): t is FinType => (FIN_TYPES as readonly un
  * and B; `owner`: the member the row is kept under (its id `<P>:…`, events.person P), no one else. Every `fin_*` type
  * is refused the guest (guest.ts membersOnly). @public (relay/)
  */
-export const FIN_AUDIENCE: Readonly<Record<FinType, 'members' | 'owner'>> = Object.freeze({ fin_e: 'members', fin_t: 'members', fin_c: 'members', fin_b: 'owner' });
+export const FIN_AUDIENCE: Readonly<Record<FinType, 'members' | 'owner'>> = Object.freeze({ fin_e: 'members', fin_t: 'members', fin_c: 'members', fin_b: 'owner', fin_r: 'owner' });
 /** Whether a type's rows are their owner's alone (FIN_AUDIENCE). @public (relay/) */
 export const isOwnerType = (t: unknown): boolean => isFinType(t) && FIN_AUDIENCE[t] === 'owner';
 /** A snapshot's `kinds` (relay/src/store.ts): which rows travel, by FIN_AUDIENCE: `fin` the members' (the phones and

@@ -9,6 +9,7 @@
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
   import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
+  import type { FinRules } from '#lib/contract/finRules.ts';
   import { localDateAt } from '#lib/contract/tokyo.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
   import { sameData } from '#lib/finance/sameData.ts';
@@ -169,6 +170,10 @@
   function recordInstance(e: FinEntry): void {
     void send(opBatch(idFor('recur'), `Recorded: ${e.desc} ${e.d.slice(0, 7)}`, 'fin_e', store.current('fin_e', e.id), e));
   }
+  /** The member's import rules saved (Settings, the import's Make a rule): one op over the slot as it is. */
+  function saveRules(next: FinRules, label = 'Import rules'): void {
+    void send(opBatch(idFor('rules'), label, 'fin_r', store.current('fin_r', next.id), next));
+  }
   /** The config saved (Settings' fields): what it doesn't name kept. */
   function saveConfig(c: Partial<FinConfig>, label = 'Settings'): void {
     void send(opBatch(idFor('cfg'), label, 'fin_c', store.current('fin_c', 'cfg'), { id: 'cfg', ...ledger.config, ...c }));
@@ -299,7 +304,7 @@
           <BankPanel bank={store.bank} {ledger} {me} {say} focus={bankFocus} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
         {/snippet}</Lazy>
       {:else if tab === 'settings'}
-        <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} />
+        <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} {me} rules={store.rules} onrules={saveRules} />
       {:else if tab === 'history'}
         <Lazy load={() => import('./HistoryPanel.svelte')}>{#snippet children(HistoryPanel)}
           <HistoryPanel {names} months={logMonths} {today} read={(f, after) => store.feed(f, after)} save={download} />
@@ -309,7 +314,7 @@
       {#if importSeen}
         <div class="pane" style:display={tab === 'import' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
-            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} bank={store.bank} readRun={(run) => store.runRows(run)} current={store.current} onexcluded={showExcluded}
+            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} bank={store.bank} readRun={(run) => store.runRows(run)} current={store.current} onexcluded={showExcluded} rules={store.rules} onrules={saveRules}
               onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
           {/snippet}</Lazy>
         </div>

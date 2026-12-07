@@ -1,6 +1,7 @@
 <script lang="ts">
   // 設定 on the desk (DeskApp.svelte): categories, each person's default split as the payer, メモ presets; forward only
   // (no past entry rewritten), only the changed fields saved, one op (⌘Z undoes it). アクセントカラー: this device's only.
+  // The member's own import rules below (RulesPanel.svelte: saved apart, their fin_r).
   import { untrack } from 'svelte';
   import { FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
   import { percentBp } from '#lib/finance/money.ts';
@@ -10,6 +11,8 @@
   import '#lib/i18n/money.ts';
   import type { PersonId } from '#lib/types.ts';
   import { ACCENTS, finAccent, setAccent } from '../accent.svelte.ts';
+  import type { FinRules } from '#lib/contract/finRules.ts';
+  import RulesPanel from './RulesPanel.svelte';
 
   interface Props {
     config: FinConfig;
@@ -18,8 +21,12 @@
     onsave: (c: Partial<FinConfig>) => void;
     /** The config's 履歴 (the desk's drawer). */
     onhistory: () => void;
+    /** This member's import rules (their own: RulesPanel.svelte), saved as one op. */
+    me: PersonId;
+    rules: FinRules | null;
+    onrules: (next: FinRules) => void;
   }
-  let { config, names, onsave, onhistory }: Props = $props();
+  let { config, names, onsave, onhistory, me, rules, onrules }: Props = $props();
 
   let cats = $state<string[]>([]);
   let notes = $state<string[]>([]);
@@ -112,6 +119,8 @@
       {/each}
     </div>
   </section>
+
+  <RulesPanel {rules} {me} cats={config.cats} onsave={onrules} />
 
   <footer>
     <p class="soft">Changes apply to new entries only. Past entries keep their categories and splits.</p>

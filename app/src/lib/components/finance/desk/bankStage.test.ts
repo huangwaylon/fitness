@@ -9,6 +9,7 @@ import { bankKey } from '#lib/contract/bankKey.ts';
 import { sonyFutsu, type SourceLine } from '#lib/contract/sources/index.ts';
 import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
 import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
+import type { FinRules } from '#lib/contract/finRules.ts';
 import { apply, importRun, inLineView, lineOps, prepare, prepared, type LineEdit, type StageCtx, type StagedLine } from './bankStage.ts';
 import { BATCH_MAX, inverseOps, logOps, type Batch } from './batches.ts';
 
@@ -35,7 +36,7 @@ const tpl: FinTemplate = { id: 'rent', desc: '家賃', cat: '家賃', payer: 'A'
 const SONY = { order: sonyFutsu.order, balance: sonyFutsu.balance, wholeDays: sonyFutsu.wholeDays };
 const ctxOf = (all: FinEntry[] = [], bank: FinBank[] = [], templates: FinTemplate[] = [tpl], o: Partial<StageCtx> = {}): StageCtx => ({
   me: 'A', acct: 'sony', names, share: 8000, bank: new Map(bank.map((b) => [b.id, b])), all: new Map(all.map((x) => [x.id, x])), templates, config: { split: { A: 5000, B: 5000 } },
-  src: SONY, complete: true, ...o
+  src: SONY, complete: true, rules: null, ...o
 });
 /** The staging under edits (prepare, then apply). */
 const stage = (lines: SourceLine[], ctx: StageCtx, edits: ReadonlyMap<string, LineEdit> = new Map()) => apply(prepare(lines, ctx), edits, [...ctx.all.values()]);
@@ -70,7 +71,7 @@ describe('the first statement', () => {
     expect(by(ls, 2).key).toBe(bankKey('A', 'sony', '2026-11-01', -1200, 0));
     expect([by(ls, 2).memo, by(ls, 2).label, by(ls, 2).apv, by(ls, 2).e.desc]).toEqual(['Visaデビット 12 111111 OK STORE', 'OK STORE', '111111', 'OK STORE']);
     expect([by(ls, 6).act, by(ls, 6).inc, by(ls, 6).why]).toEqual([{ k: 'link', id: 'mm' }, false, 'Looks like 2026-11-05 みどり']);
-    expect([by(ls, 3).act, by(ls, 3).e]).toEqual([{ k: 'recur', tpl: 'rent', month: '2026-11' }, { desc: '家賃', cat: '家賃', ps: 8000 }]);
+    expect([by(ls, 3).act, by(ls, 3).e]).toEqual([{ k: 'recur', tpl: 'rent', month: '2026-11' }, { desc: '口座振替 家賃', cat: '家賃', ps: 8000 }]);
     expect([by(ls, 4).act, by(ls, 4).why]).toEqual([{ k: 'settle' }, 'Record settlement from うめ']);
     expect([by(ls, 5).inc, by(ls, 5).off, by(ls, 5).act]).toEqual([false, 'p', { k: 'new' }]);
     const inc = staged(file(), ctx, new Map<string, LineEdit>([[by(ls, 2).key, { inc: true, ps: 5000, cat: '日用品' }]]));
@@ -138,7 +139,7 @@ describe('the suggestions', () => {
     const phone: FinTemplate = { id: 'phone', desc: '携帯', cat: '通信', payer: 'A', amt: null, ps: null, months: [], day: 31, from: '2026-01', to: null };
     const f = [L(2, '2026-12-02', -4321, 'ケータイ')];
     const ls = accepted(f, ctxOf([], [], [phone]));
-    expect([ls[0].act, ls[0].why, ls[0].e]).toEqual([{ k: 'recur', tpl: 'phone', month: '2026-11' }, 'Record 携帯 for 2026-11', { desc: '携帯', cat: '通信', ps: 5000 }]);
+    expect([ls[0].act, ls[0].why, ls[0].e]).toEqual([{ k: 'recur', tpl: 'phone', month: '2026-11' }, 'Record 携帯 for 2026-11', { desc: 'ケータイ', cat: '通信', ps: 5000 }]);
     expect(ops(ls)[0].after).toMatchObject({ id: 'phone#2026-11', amt: 4321, d: '2026-12-02' });
     // (B's cost never A's line; a month recorded already never again)
     expect(staged(f, ctxOf([], [], [{ ...phone, payer: 'B' }]))[0].act).toEqual({ k: 'new' });
@@ -339,6 +340,89 @@ describe('prepared once', () => {
     expect(prepared(owner, f, { ...ctx })).toBe(p);
     expect(prepared(owner, f, { ...ctx, bank: new Map() })).not.toBe(p);
     expect(prepared({}, f, ctx)).not.toBe(p);
+  });
+});
+
+describe('the memo and the import rules', () => {
+  const rules = (o: Partial<FinRules> = {}): FinRules => ({
+    id: 'A:rules',
+    rules: [
+      { match: ['FRESHMART', 'フレッシュマート'], set: { share: 8000 }, cat: '食費' },
+      { match: ['WEBSHOP'], set: { v: 'p' }, cat: '買い物' },
+      { match: ['MART'], set: { share: 5000 } }
+    ],
+    ...o
+  });
+  const f = () => {
+    bal = 50_000;
+    return [
+      L(2, '2026-11-10', -2480, 'FRESHMART TOGOSHI', '222222'),
+      L(3, '2026-11-11', -1980, 'フレッシュマート戸越店'),
+      L(4, '2026-11-12', -3200, 'WEBSHOP.CO.JP', '333333'),
+      L(5, '2026-11-13', 900, '振込 タナカ'),
+      L(6, '2026-11-14', -640, 'CITY MART'),
+      L(7, '2026-11-15', -700, 'カフェ')
+    ];
+  };
+
+  it('a past decision readies the split and category, never the memo: ticked, a new entry’s memo is the 摘要’s shop (the regression)', () => {
+    bal = 60_000;
+    const old = L(2, '2026-10-29', -1500, 'FRESHMART TOGOSHI', '111111');
+    const ctx = ctxOf([e('p1', { d: '2026-10-29', amt: 1500, desc: 'FRESHMART · groceries', cat: '食費', ps: 8000 })], [kept(old, { v: undefined, x: 'p1' })]);
+    const line = L(2, '2026-11-10', -2480, 'FRESHMART TOGOSHI', '222222');
+    const [l] = staged([line], ctx);
+    expect([l.why, l.inc, l.e]).toEqual(['Like 2026-10-29 · shared 80 : 20', false, { desc: 'FRESHMART TOGOSHI', cat: '食費', ps: 8000 }]);
+    const [on] = staged([line], ctx, new Map([[l.key, { inc: true }]]));
+    expect(on.e.desc).toBe('FRESHMART TOGOSHI');
+    expect(ops([on])[0].after).toMatchObject({ desc: 'FRESHMART TOGOSHI', ps: 8000, cat: '食費' });
+    // (a person's edit is theirs)
+    const ed = staged([line], ctx, new Map([[l.key, { inc: true, desc: 'Dinner' }]]));
+    expect(ed[0].e.desc).toBe('Dinner');
+  });
+
+  it('a rule IS the default: shared at its split (ticked, its category), personal, money in’s default; romanized and Japanese aliases; the first match', () => {
+    const ls = staged(f(), ctxOf([], [], [], { rules: rules({ credit: 'p' }) }));
+    expect(ls.map((l) => [l.inc, l.inc ? l.e.ps : l.off, l.e.cat, l.why, l.offer])).toEqual([
+      [true, 8000, '食費', 'Rule: FRESHMART', false],
+      [true, 8000, '食費', 'Rule: FRESHMART', false],
+      [false, 'p', '買い物', 'Rule: WEBSHOP', false],
+      [false, 'p', '', 'Rule: money in', false],
+      [true, 5000, '', 'Rule: MART', false],
+      [false, 'p', '', '', false]
+    ]);
+    // (the memo the 摘要's shop; the rule kept as the line's note)
+    expect(ls.slice(0, 2).map((l) => l.e.desc)).toEqual(['FRESHMART TOGOSHI', 'フレッシュマート戸越店']);
+    const o = ops(ls);
+    expect(o.filter((x) => x.type === 'fin_e').map((x) => [x.after.desc, x.after.ps])).toEqual([['FRESHMART TOGOSHI', 8000], ['フレッシュマート戸越店', 8000], ['CITY MART', 5000]]);
+    expect(o.filter((x) => x.type === 'fin_b').map((x) => [x.after.v ?? 'x', x.after.note ?? null])).toEqual([
+      ['x', 'Rule: FRESHMART'], ['x', 'Rule: FRESHMART'], ['p', 'Rule: WEBSHOP'], ['p', 'Rule: money in'], ['x', 'Rule: MART'], ['p', null]
+    ]);
+    expect(stage(f(), ctxOf([], [], [], { rules: rules() })).sums.inc.n).toBe(3);
+  });
+
+  it('a person’s choice over a rule’s: unticked, another split; the note only while the rule’s decision stands (a category edit keeps it)', () => {
+    const ctx = ctxOf([], [], [], { rules: rules() });
+    const [a, b, c] = staged(f(), ctx);
+    const ls = staged(f(), ctx, new Map<string, LineEdit>([[a.key, { inc: false }], [b.key, { ps: 5000 }], [c.key, { cat: '日用品' }]]));
+    expect([ls[0].inc, ls[0].rule, ls[1].e.ps, ls[1].rule, ls[2].e.cat, ls[2].rule]).toEqual([false, null, 5000, null, '日用品', 'Rule: WEBSHOP']);
+  });
+
+  it('the specific links first (a look-alike, a settlement), the past decision after; a rule never overrides a decided line, a pending one’s it does', () => {
+    const lines = f();
+    const ctx = ctxOf([e('look', { d: '2026-11-09', amt: 2480, desc: 'Lunch' })], [kept(lines[2]), kept(lines[1], { v: undefined })], [], { rules: rules() });
+    const ls = staged(lines, ctx);
+    expect([ls[0].act, ls[0].inc, ls[0].offer, ls[0].rule]).toEqual([{ k: 'link', id: 'look' }, false, true, null]);
+    expect([ls[1].state, ls[1].inc, ls[1].why]).toEqual(['pending', true, 'Rule: FRESHMART']);
+    expect([ls[2].state, ls[2].why]).toEqual(['decided', '']);
+    // (a rule before the merchant's past decision: a shop once personal now shared by its rule)
+    bal = 60_000;
+    const old = L(2, '2026-10-29', -1500, 'CITY MART');
+    const [m] = staged([L(2, '2026-11-14', -640, 'CITY MART')], ctxOf([], [kept(old)], [], { rules: rules() }));
+    expect([m.inc, m.why]).toEqual([true, 'Rule: MART']);
+    // (money from the other member: a settlement to record, never the credit default)
+    bal = 60_000;
+    const [s] = staged([L(2, '2026-11-03', 20_000, '振込 ウメ')], ctxOf([], [], [], { rules: rules({ credit: 'p' }) }));
+    expect([s.act, s.why, s.rule]).toEqual([{ k: 'settle' }, 'Record settlement from うめ', null]);
   });
 });
 
