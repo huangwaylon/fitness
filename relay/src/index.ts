@@ -210,10 +210,11 @@ export class IslandRoom extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client, ...(proto ? { headers: { 'Sec-WebSocket-Protocol': proto } } : {}) });
   }
 
-  /** The alarm at `at` at the latest (one alarm: the hello sweep's and a restore's share it). */
+  /** The alarm at `at` at the latest (one alarm: the hello sweep's and a restore's share it; one already past is the
+   *  one firing, so none). */
   private async alarmBy(at: number): Promise<void> {
     const cur = await this.ctx.storage.getAlarm();
-    if (cur === null || at < cur) await this.ctx.storage.setAlarm(at);
+    if (cur === null || at < cur || cur <= Date.now()) await this.ctx.storage.setAlarm(at);
   }
 
   /** RPC from the record: it is restoring a bookmark. A few seconds on, the alarm tells the restored record to start
@@ -350,12 +351,16 @@ export class IslandRoom extends DurableObject<Env> {
           // (the last try an error: the phones never told of the new epoch, the runbook's `rev` by hand)
           this.warn('restored', e, due === null ? 3 : 2);
         }
-        if (due === null) await this.ctx.storage.delete(RESTORE);
+        // (a restore begun during the call (restoring, another bookmark) is its own: kept, and its due is the alarm's)
+        const held = await this.ctx.storage.get<{ due: number; tries: number }>(RESTORE);
+        if (held?.due !== r.due || held.tries !== r.tries) due = held ? held.due : null;
+        else if (due === null) await this.ctx.storage.delete(RESTORE);
         else await this.put(RESTORE, { due, tries: r.tries + 1 });
       }
       if (due !== null) next = next === null ? due : Math.min(next, due);
     }
-    if (next !== null) await this.ctx.storage.setAlarm(next);
+    // (never later than one set meanwhile: a hello's, a restore's)
+    if (next !== null) await this.alarmBy(next);
   }
 }
 

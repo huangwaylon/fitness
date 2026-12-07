@@ -809,6 +809,31 @@ describe('IslandRoom', () => {
     expect([calls['STORE.restored'], st.kv.has('restore')]).toEqual([[[]], false]);
   });
 
+  it('a restore begun while the alarm told the record of the last one is kept, and the alarm never put later', async () => {
+    // 2026-12-08 review: the alarm deleted RESTORE after its await (a new restore's entry lost) and setAlarm(next)
+    // moved a sooner alarm set meanwhile later
+    const { r, st } = await make();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await st.storage.put('restore', { due: NOW, tries: 0 });
+    store.restored = async () => {
+      vi.setSystemTime(NOW + 1_000);
+      await r.restoring(); // another bookmark, during the call: due NOW + 6 s
+      await st.storage.setAlarm(NOW + 2_000); // a hello's sweep, sooner
+      return { ok: true, rev: 'e2' };
+    };
+    await r.alarm();
+    expect(st.kv.get('restore')).toEqual({ due: NOW + 6_000, tries: 0 });
+    expect(st.alarm()).toBe(NOW + 2_000);
+    // that alarm (nothing to sweep): on to the restore's due
+    vi.setSystemTime(NOW + 2_000);
+    await r.alarm();
+    expect(st.alarm()).toBe(NOW + 6_000);
+    store.restored = () => (rec('STORE.restored'), Promise.resolve({ ok: true, rev: 'e3' }));
+    vi.setSystemTime(NOW + 6_000);
+    await r.alarm();
+    expect([calls['STORE.restored'], st.kv.has('restore')]).toEqual([[[]], false]);
+  });
+
   it('a restore that fails is retried 30 s on, up to its tenth try', async () => {
     const { r, st } = await make();
     store.restored = () => Promise.reject(new Error('reset'));
