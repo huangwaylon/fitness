@@ -5,7 +5,7 @@
 // much → the link asks; a day's entries → its one 「この日の記録を最新の値にする（n件）」 (a portion's weight changed: its
 // grams now), 取り消す; a マイ食品 edited → 以前の記録にも反映する on its 保存; a recipe's ingredient of no known weight
 // asks for its weight (the dish by the serving till then).
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, test, type APIResponse, type Page, type Route } from './fixtures.ts';
 import { openFood, openKenkou } from './hud.ts';
 
 const dlg = (page: Page) => page.locator('dialog[open]');
@@ -14,22 +14,32 @@ const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-fo
 const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
 
 
+/** A shipped file served edited. A reload while it's in flight disposes of its response (the flake hunt, 12-05:
+ *  "apiResponse.json: Response has been disposed"): that request is gone, the reloaded page asks again; any other
+ *  error fails the test. */
+async function edited(route: Route, edit: (res: APIResponse) => Promise<unknown>) {
+  try {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: await edit(res) });
+  } catch (e) {
+    if (!/disposed|closed/i.test(String(e))) throw e;
+  }
+}
+
 /** dishes.json served with `fix` applied to one dish's row (by column: scripts/food-data.ts, ids without the prefix),
  *  and index.json saying the data shipped at `at` (ms; null: an older index, without one). */
 async function fixDish(page: Page, id: string, fix: (cols: Record<string, unknown[]>, at: number) => void, at: number | null = Date.parse('2026-11-01T00:00:00Z')) {
-  await page.route('**/food/index.json*', async (route) => {
-    const res = await route.fetch();
+  await page.route('**/food/index.json*', (route) => edited(route, async (res) => {
     const { at: _at, ...index } = (await res.json()) as Record<string, unknown>;
-    await route.fulfill({ response: res, json: at === null ? index : { ...index, at } });
-  });
-  await page.route('**/food/dishes.json*', async (route) => {
-    const res = await route.fetch();
+    return at === null ? index : { ...index, at };
+  }));
+  await page.route('**/food/dishes.json*', (route) => edited(route, async (res) => {
     const d = (await res.json()) as { cols: Record<string, unknown[]> };
     const i = d.cols.id.indexOf(id);
     expect(i).toBeGreaterThanOrEqual(0);
     fix(d.cols, i);
-    await route.fulfill({ response: res, json: d });
-  });
+    return d;
+  }));
 }
 
 test('いつもの takes a newer small fix by itself from today, says so once; yesterday as it was', async ({ page }) => {
