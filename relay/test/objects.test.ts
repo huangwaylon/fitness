@@ -164,7 +164,13 @@ describe('IslandStore', () => {
     expect((await s.adminSigned(...(await sign({ op: 'places_ingest' })))).status).not.toBe(429);
     // the log down: optional ops refused
     log.reads = () => Promise.reject(new Error('Exceeded allowed rows read'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    calls = {};
     expect((await s.adminSigned(...(await sign({ op: 'dump' })))).status).toBe(429);
+    await settle();
+    // (said, never silently: the console and a warn do.error)
+    expect(warn).toHaveBeenCalledWith('budget', 'Error');
+    expect(added().filter((e) => e.e === 'do.error')).toEqual([{ e: 'do.error', l: 2, d: { where: 'budget', name: 'Error', msg: 'Exceeded allowed rows read' } }]);
   });
 
   it('the money\'s history feed asks the read budget: over it `budget`, one row\'s history still served, the log down counts as over; other bodies never ask', async () => {
@@ -586,9 +592,10 @@ describe('IslandStore', () => {
 
   it('an op that throws is `unavailable` (a restore that failed thaws the record)', async () => {
     const st = fakeState();
-    st.storage.onNextSessionRestoreBookmark = () => Promise.reject(new Error('no such bookmark'));
+    // (its detail the class and the scrubbed message: never a URL, an id or a number it quotes)
+    st.storage.onNextSessionRestoreBookmark = () => Promise.reject(new Error('no such bookmark 0000018f2a3b4c5d6e7f at https://x.example/a?k=1 (row 42)'));
     const s = new IslandStore(st.state, envOf());
-    expect((await admin(s, { op: 'restore', bookmark: 'bm-1' })).body).toEqual({ ok: false, error: 'unavailable', detail: 'Error: no such bookmark' });
+    expect((await admin(s, { op: 'restore', bookmark: 'bm-1' })).body).toEqual({ ok: false, error: 'unavailable', detail: 'Error: no such bookmark <id> at <url> (row #)' });
     expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toMatchObject({ ok: true, me: 'A' });
     log.stats = () => Promise.reject(new TypeError('reset'));
     expect((await admin(s, { op: 'logstats' })).body).toMatchObject({ ok: false, error: 'unavailable' });

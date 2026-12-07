@@ -12,7 +12,7 @@ import type { Env } from './index.ts';
 import { apiWithMeta, countingSql, type ReqMeta } from './reqMeta.ts';
 import { roleOfKey } from './auth.ts';
 import { logDo, room, sinkOf } from './objects.ts';
-import { isToken } from '../../app/src/lib/contract/log.ts';
+import { isToken, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { errData, errName } from './log.ts';
 import type { ShareReadIn } from './share.ts';
 import type { ShareReadReply } from '../../app/src/lib/contract/share.ts';
@@ -118,7 +118,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   private async budget(): Promise<{ shed: boolean; rshed?: boolean; logsShed: boolean; pct: number }> {
     try {
       return await logDo(this.env).reads();
-    } catch {
+    } catch (e) {
+      this.warn('budget', e);
       return { shed: true, rshed: true, logsShed: true, pct: -1 };
     }
   }
@@ -435,7 +436,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       return this.meter({ status: r.error === 'budget' ? 429 : 200, body: JSON.stringify(r) });
     } catch (e) {
       audit('unavailable');
-      return this.meter({ status: 200, body: JSON.stringify({ ok: false, error: 'unavailable', detail: String(e) }) });
+      // (its class and scrubbed message: a thrown message can quote a row or a body, docs/ops/observability.md)
+      return this.meter({ status: 200, body: JSON.stringify({ ok: false, error: 'unavailable', detail: `${errName(e)}: ${scrubMsg(e instanceof Error ? e.message : '')}` }) });
     }
   }
 
