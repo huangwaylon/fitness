@@ -1,16 +1,18 @@
 // お金の管理's bank import (docs/finance.md "The desk's import"; desk/ImportPanel.svelte, BankImport.svelte, bankStage.ts)
 // and the Bank tab (BankPanel.svelte, bankTab.ts), at 1440×900 on the e2e record (e2e/record.ts: the relay's real code)
 // seeded with made-up money (moneyDesk.ts). MADE-UP statements chosen as Shift_JIS files (FutsuRireki.csv's
-// columns): every memo shape shown clean; the suggestions (a look-alike, a recurring month to record, B's
-// settlement) never ticked, each accepted by a click; a click and a key including, one run committed; the same statement again sends nothing and shows 0 to review; an overlapping one only
-// its new lines; a correction mid-file (a line gone, balances moved); a quiet fortnight no break; a tail that doesn't
-// lead into the lines stored after; a same-day shift (differs; a new entry waits on the old one); partial refunds; a
-// settlement to うめ; an account whose statements leave lines out (none missing); Undo import; the Bank tab (an
-// import's excluded lines, one included later, one made personal again and relinked, a bulk change, the month's
-// totals); the bank's renames of a shop offered only for an entry's memo nobody edited; B never sees A's lines; no
-// phone snapshot carries one. Staging in detail: desk/bankStage.test.ts.
+// columns). One path a feature, checking the wiring (a drop, the views' counts, a click, what's sent): the first drop
+// (suggestions never ticked, each a click away; a click and a key including; one run; the same file again sends
+// nothing), an overlap and a correction, a tail that doesn't lead in, a same-day shift (a new entry waits on the old),
+// a refund, a settlement to うめ, Undo import, every memo shape shown clean, the Bank tab, the bank's renames, B never
+// seeing A's lines, IDs. What staging decides (the chain, the precedence, refunds' running totals, renames, an account
+// that leaves lines out) is desk/bankStage.test.ts's; the Bank tab's logic bankTab.test.ts's.
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { bankKey } from '../src/lib/contract/bankKey.ts';
 import { balance, DESK, dropStatement, openDesk, row, SEEDED, shot, table, type BankLine, type Rec } from './moneyDesk.ts';
+
+/** A's Sony line's key (contract/bankKey.ts): its day, signed yen and order among the same day and yen. */
+const key = (d: string, yen: number, n = 0) => bankKey('A', 'sony', d, yen, n);
 
 /** A made-up statement (the balance from ¥300,000): a look-alike of e2e-01 (¥1,670, Sep 8), ATM, a café, the rent (the
  *  template, no month recorded), B's transfer (e2e-settle, Oct 31), a salary. */
@@ -20,10 +22,10 @@ const L: BankLine[] = [
 ];
 /** Next export: its first two lines the last two above, then two new. */
 const NEXT: BankLine[] = [...L.slice(4), ['2026-11-02', 'カエデ書店', -2000, 400_130], ['2026-11-03', 'ATM', -3000, 397_130]];
-/** The same months after the bank took the café back: that line gone, the balances after it ¥1,200 more. */
-const CORRECTED: BankLine[] = [L[0], L[1], ['2026-10-27', '口座振替 家賃', -90_000, 198_330], ['2026-10-31', '振込 ウメ', 5000, 203_330], ['2026-11-01', '給与', 200_000, 403_330]];
-/** The same after NEXT too: its lines' balances moved as well (else the file's last wouldn't lead into them). */
-const CORRECTED_ALL: BankLine[] = [...CORRECTED, ['2026-11-02', 'カエデ書店', -2000, 401_330], ['2026-11-03', 'ATM', -3000, 398_330]];
+/** The same months after the bank took the café back: that line gone, the balances after it ¥1,200 more (NEXT's
+ *  too, else the file's last wouldn't lead into them). */
+const CORRECTED_ALL: BankLine[] = [L[0], L[1], ['2026-10-27', '口座振替 家賃', -90_000, 198_330], ['2026-10-31', '振込 ウメ', 5000, 203_330], ['2026-11-01', '給与', 200_000, 403_330],
+  ['2026-11-02', 'カエデ書店', -2000, 401_330], ['2026-11-03', 'ATM', -3000, 398_330]];
 
 /** Every memo shape of the bank's (bankMemo.ts), made-up shops: U+3000 in the Visa prefix, a padded one with no approval
  *  number, a digit-led shop, contactless, Rakuten Pay, a romanized name; a 参考情報 on the salary. */
@@ -100,7 +102,7 @@ test.describe('the desk: a bank statement', () => {
     expect(sentOf(rec, 'fin_e').map((s) => [s.data.id === 'rent#2026-10' ? 'rent' : 'new', s.data.amt, s.data.ps])).toEqual([['new', 1200, 5000], ['rent', 90_000, 5000]]);
     expect(sentOf(rec, 'fin_b').map((s) => s.data.x ?? s.data.v)).toEqual(['e2e-01', 'p', expect.any(String), 'rent#2026-10', 'e2e-settle', 'n']);
     // (the lines' keys readable, their memos as printed)
-    expect(sentOf(rec, 'fin_b').map((s) => [s.data.id, s.data.memo]).slice(0, 2)).toEqual([['A:sony:2026-09-09:-1670:0', 'OK STORE'], ['A:sony:2026-10-02:-10000:0', 'ATM']]);
+    expect(sentOf(rec, 'fin_b').map((s) => [s.data.id, s.data.memo]).slice(0, 2)).toEqual([[key('2026-09-09', -1670), 'OK STORE'], [key('2026-10-02', -10_000), 'ATM']]);
     await page.locator('[data-tab="entries"]').click();
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED + 2));
     await expect(row(page, 'e2e-01').locator('[data-desk-bank-tag]')).toBeVisible();
@@ -121,7 +123,7 @@ test.describe('the desk: a bank statement', () => {
     expect(rec.snapshotTypes('B', { kinds: 'bank' })).toEqual([]);
   });
 
-  test('an overlapping export: its old lines decided, its new ones to review (a past decision suggested); a correction mid-file: the line gone, balances moved', async ({ page, context }) => {
+  test('an overlapping export: only its new lines sent; a correction mid-file: the line gone, the balances moved', async ({ page, context }) => {
     const rec = await importTab(page, context);
     await dropStatement(page, L);
     await commit(page);
@@ -129,42 +131,32 @@ test.describe('the desk: a bank statement', () => {
     await dropStatement(page, NEXT);
     await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 2');
     await expect(page.locator('[data-imp-show="done"]')).toHaveText('Decided 2');
-    await expect(at(page, 1).locator('[data-imp-why] .txt')).toHaveText('Like 2026-10-02 · personal');
     const n = rec.sent.length;
     await commit(page);
     await expect.poll(() => rec.sent.length).toBe(n + 2);
     // the bank took the café back: one line gone, five balances moved, nothing new
     await dropStatement(page, CORRECTED_ALL);
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 0');
     await expect(page.locator('[data-imp-show="missing"]')).toHaveText('Missing 1');
     await expect(page.locator('[data-imp-updated]')).toHaveAttribute('data-imp-updated', '5');
     const m = rec.sent.length;
     await commit(page);
     await expect.poll(() => rec.sent.length).toBe(m + 6);
-    expect(rec.sent.slice(m).map((s) => [s.data.d, s.data.gone !== undefined])).toEqual([['2026-10-27', false], ['2026-10-31', false], ['2026-11-01', false], ['2026-11-02', false], ['2026-11-03', false], ['2026-10-03', true]]);
+    expect(rec.sent.slice(m).filter((s) => s.data.gone !== undefined).map((s) => s.data.id)).toEqual([key('2026-10-03', -1200)]);
   });
 
-  test('the chain: a quiet fortnight after the last stored line is no break; a file that doesn\'t lead into the lines stored after it: its lines in, none marked missing', async ({ page, context }) => {
+  test('the chain: a file that doesn\'t lead into the lines stored after it is shown as a break, its lines still go in', async ({ page, context }) => {
     const rec = await importTab(page, context);
     await dropStatement(page, L);
     await commit(page);
     await expect.poll(() => okN(rec)).toBe(6);
-    // 11 days without a line, then two: the balance follows on from Nov 1's
-    await dropStatement(page, [['2026-11-12', 'カエデ書店', -2000, 400_130], ['2026-11-13', 'ATM', -3000, 397_130]]);
-    await expect(page.locator('[data-imp-chain]')).toHaveAttribute('data-imp-chain', 'ok');
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 2');
-    await expect(page.locator('[data-imp-show="bad"]')).toHaveCount(0);
     // an older export (August) whose last balance doesn't lead into Sep 9's (a line between never imported)
     await dropStatement(page, [['2026-08-20', 'パン', -500, 300_500], ['2026-08-25', 'パン', -500, 300_000], ['2026-09-01', 'パン', -500, 299_500]]);
     await expect(page.locator('[data-imp-chain]')).toHaveAttribute('data-imp-chain', 'tail');
     await expect(page.locator('[data-imp-break]')).toBeVisible();
     await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 3');
-    await expect(page.locator('[data-imp-show="missing"]')).toHaveCount(0);
-    await expect(page.locator('[data-month="2026-08"]')).toHaveAttribute('data-cover', 'new');
     const n = rec.sent.length;
     await commit(page);
     await expect.poll(() => rec.sent.length).toBe(n + 3);
-    expect(rec.sent.slice(n).map((s) => [s.type, s.data.d, s.data.gone])).toEqual([['fin_b', '2026-08-20', undefined], ['fin_b', '2026-08-25', undefined], ['fin_b', '2026-09-01', undefined]]);
   });
 
   test('a same-day shift: the balance moved in a group of the same day and yen differs; a new entry waits till its old one is relinked or deleted', async ({ page, context }) => {
@@ -177,10 +169,8 @@ test.describe('the desk: a bank statement', () => {
     // the bank lists the ¥300 first now: the first ¥500's balance moved
     await dropStatement(page, [['2026-11-10', 'ツバキ', -300, 99_700], ['2026-11-10', 'アオバ', -500, 99_200], ['2026-11-10', 'カエデ', -500, 98_700]]);
     await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 1');
-    const shifted = page.locator('[data-imp-line="A:sony:2026-11-10:-500:0"]');
+    const shifted = page.locator(`[data-imp-line="${key('2026-11-10', -500)}"]`);
     await expect(shifted).toHaveAttribute('data-state', 'differs');
-    await expect(shifted.locator('[data-col="ps"]')).toHaveText('Linked');
-    await expect(shifted.locator('[data-imp-why]')).toContainText('balance moved');
     // a new entry instead: Import waits on the old one
     await shifted.locator('[data-imp-asnew]').click();
     await expect(page.locator('[data-imp-unresolved]')).toHaveAttribute('data-imp-unresolved', '1');
@@ -192,35 +182,26 @@ test.describe('the desk: a bank statement', () => {
     // the ¥300's balance (a correction), then the old entry deleted, the new one, the line linked to it
     await expect.poll(() => rec.sent.length).toBe(n + 4);
     const s = rec.sent.slice(n);
-    expect(s.map((x) => [x.type, x.ok])).toEqual([['fin_b', true], ['fin_e', true], ['fin_e', true], ['fin_b', true]]);
-    expect([s[1].data.id, s[1].data.del !== undefined, s[3].data.x]).toEqual([old, true, s[2].data.id]);
+    expect([s.every((x) => x.ok), s[1].data.id, s[1].data.del !== undefined, s[3].data.x]).toEqual([true, old, true, s[2].data.id]);
   });
 
-  test('partial refunds: two refunds of a debit included at its split, a third past what\'s left not', async ({ page, context }) => {
+  test('a refund of a debit included: suggested, accepted at the debit\'s split', async ({ page, context }) => {
     await importTab(page, context);
     const shop = 'Visaデビット 12 222222 カエデ雑貨';
-    await dropStatement(page, [['2026-11-01', shop, -3100, 96_900], ['2026-11-03', shop, 1100, 98_000], ['2026-11-04', shop, 1500, 99_500], ['2026-11-05', shop, 700, 100_200]]);
+    await dropStatement(page, [['2026-11-01', shop, -3100, 96_900], ['2026-11-03', shop, 1100, 98_000]]);
     await at(page, 0).locator('[data-col="d"]').click();
     await page.keyboard.press('3');
-    for (const i of [1, 2]) {
-      await expect(at(page, i).locator('[data-imp-why] .txt')).toHaveText('Refund of 2026-11-01');
-      await expect(at(page, i)).toHaveAttribute('data-inc', 'false');
-      await accept(page, i);
-      await expect(at(page, i).locator('[data-imp-preset="5000"]')).toHaveAttribute('aria-pressed', 'true');
-    }
-    await expect(at(page, 3).locator('[data-imp-why]')).not.toContainText('Refund');
-    await expect(at(page, 3)).toHaveAttribute('data-inc', 'false');
+    await expect(at(page, 1).locator('[data-imp-why] .txt')).toHaveText('Refund of 2026-11-01');
+    await accept(page, 1);
+    await expect(at(page, 1).locator('[data-imp-preset="5000"]')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a debit to うめ with no entry: Record settlement to うめ (A\'s settlement and the link, one run); the balance moves by it', async ({ page, context }) => {
     const rec = await importTab(page, context);
     await dropStatement(page, [['2026-11-10', '振込 ウメ', -8000, 92_000]]);
-    await expect(at(page, 0).locator('[data-imp-why] .txt')).toHaveText('Record settlement to うめ');
     await expect(at(page, 0)).toHaveAttribute('data-offer', 'settle');
     const was = await balance(page);
-    await expect(page.locator('[data-imp-net-after]')).toHaveAttribute('data-imp-net-after', String(was));
     await accept(page, 0);
-    await expect(at(page, 0).locator('[data-col="ps"]')).toHaveText('Settlement');
     await expect(page.locator('[data-imp-net-after]')).toHaveAttribute('data-imp-net-after', String(was + 8000));
     await commit(page);
     await expect.poll(() => okN(rec)).toBe(2);
@@ -240,10 +221,6 @@ test.describe('the desk: a bank statement', () => {
     await expect(page.locator('[data-desk-toast]')).toHaveText('Import undone');
     // 2 entries deleted, 6 lines back to their facts
     await expect.poll(() => okN(rec)).toBe(16);
-    expect(rec.sent.slice(8).filter((s) => s.type === 'fin_e').every((s) => s.data.del !== undefined)).toBe(true);
-    expect(rec.sent.slice(8).filter((s) => s.type === 'fin_b').every((s) => s.data.x === undefined && s.data.v === undefined)).toBe(true);
-    await dropStatement(page, L);
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 6');
     await page.locator('[data-tab="entries"]').click();
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   });
@@ -285,7 +262,7 @@ test.describe('the desk: a bank statement', () => {
     await shot(page, 'bank-tab');
     await page.locator('[data-bank-q]').fill('ミドリ');
     await expect(page.locator('[data-bank-line]')).toHaveCount(1);
-    const midori = page.locator('[data-bank-line="A:sony:2026-11-01:-1200:0"]');
+    const midori = page.locator(`[data-bank-line="${key('2026-11-01', -1200)}"]`);
     let n = rec.sent.length;
     await midori.locator('[data-bank-set]').selectOption('s:8000');
     await expect.poll(() => rec.sent.slice(n).map((x) => [x.type, x.ok])).toEqual([['fin_e', true], ['fin_b', true]]);
@@ -310,8 +287,8 @@ test.describe('the desk: a bank statement', () => {
     expect([rec.sent[n].data.id, rec.sent[n].data.del, rec.sent[n + 1].data.x]).toEqual([made.id, undefined, made.id]);
     // a bulk split: the two contactless lines
     await page.locator('[data-bank-q]').fill('');
-    await page.locator('[data-bank-line="A:sony:2026-11-01:-2400:0"] [data-bank-tick]').check();
-    await page.locator('[data-bank-line="A:sony:2026-11-02:-480:0"] [data-bank-tick]').check();
+    await page.locator(`[data-bank-line="${key('2026-11-01', -2400)}"] [data-bank-tick]`).check();
+    await page.locator(`[data-bank-line="${key('2026-11-02', -480)}"] [data-bank-tick]`).check();
     await expect(page.locator('[data-bank-bulk]')).toHaveAttribute('data-bank-bulk', '2');
     n = rec.sent.length;
     await page.locator('[data-bank-bulk-preset="5000"]').click();
@@ -323,7 +300,7 @@ test.describe('the desk: a bank statement', () => {
 
   test('a re-import with the shops renamed by the bank: the entry\'s memo updated only where nobody edited it', async ({ page, context }) => {
     // stored: two lines linked to entries, their memos romanized; one entry's memo the shop's (the import's default), one a person wrote
-    const line = (memo: string, x: string, d: string, yen: number, bal: number) => ({ type: 'fin_b', data: { id: `A:sony:${d}:${yen}:0`, acct: 'sony', d, yen, bal, memo, x } });
+    const line = (memo: string, x: string, d: string, yen: number, bal: number) => ({ type: 'fin_b', data: { id: key(d, yen), acct: 'sony', d, yen, bal, memo, x } });
     const rec = await importTab(page, context, (r) => {
       r.events('A', [
         { type: 'fin_e', data: { id: 'r1', k: 'x', d: '2026-11-02', amt: 3300, payer: 'A', ps: 8000, desc: 'EXAMPLE.CO.JP', cat: '' } },
@@ -336,21 +313,18 @@ test.describe('the desk: a bank statement', () => {
     await expect(page.locator('[data-imp-renamed]')).toHaveText('1 memo renamed by the bank');
     await page.locator('[data-imp-show="renamed"]').click();
     await expect(lines(page)).toHaveCount(1);
-    await expect(at(page, 0).locator('[data-imp-why]')).toContainText('Renamed by the bank: EXAMPLE.CO.JP → サンプル通販');
     await expect(at(page, 0).locator('[data-imp-rename]')).toBeChecked();
     await shot(page, 'bank-renamed');
     const n = rec.sent.length;
     await commit(page);
     await expect.poll(() => rec.sent.length).toBe(n + 3);
-    expect(rec.sent.slice(n).map((x) => [x.type, x.ok, x.data.id, x.data.desc ?? x.data.memo])).toEqual([
-      ['fin_e', true, 'r1', 'サンプル通販'], ['fin_b', true, 'A:sony:2026-11-02:-3300:0', 'Visaデビット 01 551020 サンプル通販'], ['fin_b', true, 'A:sony:2026-11-03:-480:0', 'Visaデビット 01 551021 カエデカフェ/NFC']
-    ]);
+    expect(rec.sent.slice(n).filter((x) => x.type === 'fin_e').map((x) => [x.ok, x.data.id, x.data.desc])).toEqual([[true, 'r1', 'サンプル通販']]);
   });
 
   test('B never sees A\'s lines: B\'s Bank tab is empty, B\'s bank snapshot none', async ({ page, context }) => {
     const rec = await openDesk(page, context, {
       who: 'B',
-      more: (r) => void r.events('A', [{ type: 'fin_b', data: { id: 'A:sony:2026-10-02:-10000:0', acct: 'sony', d: '2026-10-02', yen: -10_000, bal: 1000, memo: 'ATM', v: 'p' } }])
+      more: (r) => void r.events('A', [{ type: 'fin_b', data: { id: key('2026-10-02', -10_000), acct: 'sony', d: '2026-10-02', yen: -10_000, bal: 1000, memo: 'ATM', v: 'p' } }])
     });
     await page.locator('[data-tab="bank"]').click();
     await expect(page.locator('[data-bank-empty]')).toHaveText('No bank lines yet: import a statement');
@@ -377,28 +351,5 @@ test.describe('the desk: a bank statement', () => {
     await page.locator('[data-desk-drawer-close]').click();
     await page.locator('[data-f="ids"]').check();
     await expect(row(page, 'e2e-01').locator('[data-desk-id]')).toHaveText('e2e-01');
-  });
-});
-
-test.describe('the desk: an account whose statements leave lines out', () => {
-  test.use(DESK);
-
-  // (a test-only account: the build's ACCOUNTS served with `complete` off, as a card's would be; the app itself unchanged)
-  test('a line stored inside the file\'s days but not in it is never marked missing', async ({ page, context }) => {
-    await context.route(/\/_app\/immutable\/chunks\/.*\.js$/, async (route) => {
-      const res = await route.fetch();
-      const body = await res.text();
-      await route.fulfill({ response: res, body: body.replace('cur:`JPY`,complete:!0', 'cur:`JPY`,complete:!1') });
-    });
-    const rec = await importTab(page, context);
-    await dropStatement(page, L);
-    await expect(page.locator('[data-imp-chain]')).toContainText('may leave lines out');
-    await commit(page);
-    await expect.poll(() => okN(rec)).toBe(6);
-    await dropStatement(page, CORRECTED);
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 0');
-    await expect(page.locator('[data-imp-show="missing"]')).toHaveCount(0);
-    await expect(page.locator('[data-imp-gone]')).toHaveCount(0);
-    await expect(page.locator('[data-imp-updated]')).toHaveAttribute('data-imp-updated', '3');
   });
 });

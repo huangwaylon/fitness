@@ -1,12 +1,12 @@
 // お金の管理's import rules (docs/finance.md "The desk's import"; contract/finRules.ts, desk/bankStage.ts, RulesPanel.svelte,
 // RuleForm.svelte), at 1440×900 on the e2e record (e2e/record.ts: the relay's real code) seeded with made-up money
-// (moneyDesk.ts) and MADE-UP shops: a member's rules make a shop's lines ticked at its split (its romanized and Japanese
-// names alike) and another's personal, money in personal by default, each Note saying the rule; a past decision's
-// suggestion, ticked, keeps the line's own memo (the 摘要's shop, never the old entry's memo); Settings' rules editor
-// (view only till Edit: add, delete, the money-in default); Make a rule from an import row, which the other lines of
-// that shop then follow. Staging in detail: desk/bankStage.test.ts.
+// (moneyDesk.ts) and MADE-UP shops, checking the wiring: a member's rules ready the import's lines (one shared, one
+// personal, the row saying which rule); Settings' rules editor (view only till Edit: add, delete, the money-in
+// default); Make a rule from an import row, which the other lines of that shop then follow. What a rule decides (both
+// names of a shop, money in, its place among the suggestions, the memo never an old entry's): desk/bankStage.test.ts.
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
-import { DESK, dropStatement, openDesk, type BankLine, type Rec } from './moneyDesk.ts';
+import { bankKey } from '../src/lib/contract/bankKey.ts';
+import { DESK, dropStatement, openDesk, SEEDED, type BankLine, type Rec } from './moneyDesk.ts';
 
 const W = '　';
 /** A's rules (made-up shops): FRESHMART by both its names shared 80 : 20 as Groceries, WEBSHOP personal; money in personal. */
@@ -19,7 +19,7 @@ const RULES = {
  *  ¥300,000 after it. */
 function stored(rec: Rec): void {
   expect(rec.event('A', 'fin_e', { id: 'kb-1', k: 'x', d: '2026-10-01', amt: 1500, payer: 'A', ps: 5000, desc: 'Kaede · books', cat: 'Other' }).ok).toBe(true);
-  expect(rec.event('A', 'fin_b', { id: 'A:sony:2026-10-01:-1500:0', acct: 'sony', d: '2026-10-01', yen: -1500, bal: 300_000, memo: `Visaデビット 01 111111 KAEDE BOOKS`, x: 'kb-1' }).ok).toBe(true);
+  expect(rec.event('A', 'fin_b', { id: bankKey('A', 'sony', '2026-10-01', -1500, 0), acct: 'sony', d: '2026-10-01', yen: -1500, bal: 300_000, memo: `Visaデビット 01 111111 KAEDE BOOKS`, x: 'kb-1' }).ok).toBe(true);
 }
 /** The statement after it. */
 const FILE: BankLine[] = [
@@ -35,7 +35,7 @@ const FILE: BankLine[] = [
 const at = (page: Page, i: number) => page.locator('[data-imp-line]').nth(i);
 const memo = (page: Page, i: number) => at(page, i).locator('[data-col="desc"] .v');
 async function importTab(page: Page, context: BrowserContext, more: (rec: Rec) => void) {
-  const rec = await openDesk(page, context, { more, rows: 38 });
+  const rec = await openDesk(page, context, { more, rows: SEEDED + 1 });
   await page.locator('[data-tab="import"]').click();
   await dropStatement(page, FILE);
   await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 7');
@@ -45,45 +45,20 @@ async function importTab(page: Page, context: BrowserContext, more: (rec: Rec) =
 test.describe('the desk: import rules', () => {
   test.use(DESK);
 
-  test('the rules are the default: a shop by either name ticked at 80 : 20, another personal, money in personal, each Note the rule; a past decision ticked keeps the 摘要’s memo', async ({ page, context }) => {
+  test('the member\'s rules ready the lines: a shop\'s ticked at its split and category, another\'s personal, each saying its rule; the commit sends them', async ({ page, context }) => {
     const rec = await importTab(page, context, (r) => (stored(r), r.event('A', 'fin_r', RULES)));
-    await expect(page.locator('[data-imp-line]')).toHaveCount(7);
-    for (const i of [0, 1]) {
-      await expect(at(page, i)).toHaveAttribute('data-inc', 'true');
-      await expect(at(page, i).locator('[data-imp-preset="8000"]')).toHaveAttribute('aria-pressed', 'true');
-      await expect(at(page, i).locator('[data-col="cat"]')).toHaveText('Groceries');
-      await expect(at(page, i).locator('[data-imp-why] .txt')).toHaveText('Rule: FRESHMART');
-    }
+    await expect(at(page, 0)).toHaveAttribute('data-inc', 'true');
+    await expect(at(page, 0).locator('[data-imp-preset="8000"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(at(page, 0).locator('[data-col="cat"]')).toHaveText('Groceries');
+    await expect(at(page, 0).locator('[data-imp-why] .txt')).toHaveText('Rule: FRESHMART');
     await expect(memo(page, 0)).toHaveText('FRESHMART TOGOSHI');
-    await expect(memo(page, 1)).toHaveText('フレッシュマート戸越店');
-    await expect(at(page, 2)).toHaveAttribute('data-inc', 'false');
     await expect(at(page, 2).locator('[data-col="ps"]')).toHaveText('Personal');
     await expect(at(page, 2).locator('[data-imp-why] .txt')).toHaveText('Rule: WEBSHOP');
-    await expect(at(page, 3).locator('[data-col="ps"]')).toHaveText('Personal');
-    await expect(at(page, 3).locator('[data-imp-why] .txt')).toHaveText('Rule: money in');
-    // the past decision: suggested, never ticked; ticked, its memo the line's (KAEDE BOOKS), never the old entry's
-    await expect(at(page, 4)).toHaveAttribute('data-inc', 'false');
-    await expect(at(page, 4).locator('[data-imp-why] .txt')).toHaveText('Like 2026-10-01 · shared 50 : 50');
-    await at(page, 4).locator('[data-imp-inc]').click();
-    await expect(at(page, 4)).toHaveAttribute('data-inc', 'true');
-    await expect(memo(page, 4)).toHaveText('KAEDE BOOKS');
-    await expect(at(page, 4).locator('[data-imp-preset="5000"]')).toHaveAttribute('aria-pressed', 'true');
-    // the commit: the entries' memos the lines', the rule kept as each line's note
     const n = rec.sent.length;
     await page.locator('[data-imp-commit]').click();
     await page.locator('[data-imp-yes]').click();
-    await expect.poll(() => rec.sent.length).toBe(n + 10);
-    const sent = rec.sent.slice(n).filter((s) => s.ok);
-    expect(sent.filter((s) => s.type === 'fin_e').map((s) => [s.data.desc, s.data.ps, s.data.cat])).toEqual([
-      ['FRESHMART TOGOSHI', 8000, 'Groceries'], ['フレッシュマート戸越店', 8000, 'Groceries'], ['KAEDE BOOKS', 5000, 'Other']
-    ]);
-    expect(sent.filter((s) => s.type === 'fin_b').map((s) => [s.data.v ?? 'x', s.data.note ?? null]).slice(0, 4)).toEqual([
-      ['x', 'Rule: FRESHMART'], ['x', 'Rule: FRESHMART'], ['p', 'Rule: WEBSHOP'], ['p', 'Rule: money in']
-    ]);
-    // the Bank tab's Note says the rule
-    await page.locator('[data-tab="bank"]').click();
-    await page.locator('[data-bank-status]').selectOption('all');
-    await expect(page.locator('[data-bank-line="A:sony:2026-11-12:-3200:0"] [data-bank-note]')).toHaveText('· Rule: WEBSHOP');
+    await expect.poll(() => rec.sent.slice(n).filter((s) => s.ok && s.type === 'fin_b').length).toBe(FILE.length);
+    expect(rec.sent.slice(n).filter((s) => s.ok && s.type === 'fin_e').map((s) => [s.data.desc, s.data.ps])).toEqual([['FRESHMART TOGOSHI', 8000], ['フレッシュマート戸越店', 8000]]);
   });
 
   test('Settings: the rules view only till Edit; a rule added, one deleted, the money-in default set (each one op, the member’s own)', async ({ page, context }) => {

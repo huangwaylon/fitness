@@ -1,6 +1,7 @@
 <script lang="ts">
   // The desk's table (DeskApp.svelte), spreadsheet style: rows drawn a window at a time (window.ts), a grid cursor and
-  // range, a cell edited in place, many-cell changes previewed (gridPlan.ts, GridPreview.svelte) and sent as ONE batch.
+  // range, a cell edited in place, many-cell changes previewed (gridPlan.ts, GridPreview.svelte) and sent as ONE batch;
+  // the formula bar FormulaBar.svelte, the clipboard gridClip.ts, the fill handle fillDrag.ts.
   // docs/finance.md "The desktop"; the keys are listed in the shortcuts popover below.
   import { flushSync, onMount, tick, untrack } from 'svelte';
   import { type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
@@ -13,11 +14,14 @@
   import type { DeskSort, SortKey, Totals } from './filters.ts';
   import { opBatch, stalePlan, type Batch } from './batches.ts';
   import { sameData } from '#lib/finance/sameData.ts';
-  import { CLEARABLE, cellText, gridCols, cellWrite, inRange, isExport, isMulti, moveBy, parseBlock, rangeCols, rangeOf, rangeRows, rangeText, toBlock, withoutTitles, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
+  import { CLEARABLE, COL_LETTERS as LETTERS, cellText, gridCols, cellWrite, inRange, isMulti, moveBy, nameBox, rangeCols, rangeOf, rangeRows, rangeSum, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
-  import { fillNav, fillRowAt, gridKey, navInCols, navInRows } from './gridNav.ts';
+  import { gridKey, navInCols, navInRows } from './gridNav.ts';
   import { colResize } from './colResize.ts';
-  import { clearWrites, columnWrites, extendWrites, fillWrites, pasteWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
+  import { clearWrites, columnWrites, extendWrites, fillWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
+  import { copyBlock, pastePlan, writeClip } from './gridClip.ts';
+  import { fillDrag } from './fillDrag.ts';
+  import FormulaBar from './FormulaBar.svelte';
   import { newEntryId } from '../source.ts';
   import { idFor } from './batchKind.ts';
   import { newDraft } from '../entryDraft.ts';
@@ -330,26 +334,13 @@
   }
   const allOn = $derived(rows.length > 0 && rows.every((e) => selected.has(e.id)));
 
-  // ---- the clipboard: ⌘C a range as TSV, ⌘V a block (the hidden box takes the browser's own paste) ----
+  // ---- the clipboard (gridClip.ts): ⌘C a range as TSV, ⌘V a block (the hidden box takes the browser's own paste) ----
   function copy(): void {
-    const cells = rangeText(range, rows, names, bal, COLS);
-    if (!cells.length) return;
-    const text = toBlock(cells);
-    const set = (e: ClipboardEvent) => (e.clipboardData?.setData('text/plain', text), e.preventDefault());
-    document.addEventListener('copy', set, { capture: true });
-    let ok = false;
-    if (clip) {
-      clip.value = text;
-      clip.focus({ preventScroll: true });
-      clip.select();
-      try {
-        ok = document.execCommand('copy');
-      } catch { /* the clipboard API below */ }
-    }
-    document.removeEventListener('copy', set, { capture: true });
-    if (!ok) void navigator.clipboard?.writeText(text).catch(() => {});
+    const block = copyBlock(range, rows, names, bal, COLS);
+    if (!block) return;
+    writeClip(block.text, clip);
     setCursor(cursor, true);
-    say(`Copied ${cells.length} × ${cells[0].length} cells`);
+    say(`Copied ${block.rows} × ${block.cols} cells`);
   }
   function armPaste(): void {
     if (!clip) return;
@@ -366,14 +357,10 @@
     paste(text);
   }
   function paste(text: string): void {
-    const cells = parseBlock(text);
-    // (the export's columns aren't the grid's: its rows would land in the wrong cells)
-    if (isExport(cells)) return say('That’s an export: its columns aren’t the grid’s, so it can’t be pasted here');
-    const block = withoutTitles(cells);
-    if (!block.length) return;
-    if (range.r0 >= NEW) return say('Can’t paste into the new row (type into it instead)');
-    const { writes, beyond } = pasteWrites(block, { r: range.r0, c: range.c0 }, rows, COLS);
-    openPlan('paste', writes, beyond);
+    const p = pastePlan(text, range, NEW, rows, COLS);
+    if (!p) return;
+    if ('say' in p) return say(p.say);
+    openPlan('paste', p.writes, p.beyond);
   }
 
   // ---- many cells at once: previewed (a clear sent at once: memos and categories move no balance) ----
@@ -451,11 +438,8 @@
     onhistory(e);
   }
 
-  // ---- the formula bar: the name box (F12, B3:F12) and the cursor cell's text, edited there through commit ----
-  /** The column letters, one a column shown (8 at most). */
-  const LETTERS = 'ABCDEFGHI';
-  const ref = (r: number, c: number) => `${LETTERS[c]}${r + 1}`;
-  const refText = $derived(ticking ? '' : multi ? `${ref(range.r0, range.c0)}:${ref(range.r1, range.c1)}` : ref(cursor.r, cursor.c));
+  // ---- the formula bar (FormulaBar.svelte): the name box and the cursor cell's text, edited there through commit ----
+  const refText = $derived(ticking ? '' : nameBox(range));
   const curEntry = $derived(entryAt(cursor.r));
   const curCol = $derived(COLS[cursor.c]);
   const barText = $derived.by(() => {
@@ -487,14 +471,8 @@
     commit(null, true);
   }
 
-  // ---- Sum of the range's amounts (deleted rows none) ----
-  const AMT = $derived(COLS.indexOf('amt'));
-  const sum = $derived.by(() => {
-    if (!multi || range.c0 > AMT || range.c1 < AMT) return null;
-    let n = 0;
-    for (let r = range.r0; r <= Math.min(range.r1, rows.length - 1); r++) if (rows[r].del === undefined) n += rows[r].amt;
-    return n;
-  });
+  // ---- Sum of the range's amounts (grid.ts rangeSum) ----
+  const sum = $derived(rangeSum(range, rows, COLS.indexOf('amt')));
 
   // Edit turned off (Done editing, ⌘E, idle): an open cell saved as leaving it saves (refused: dropped), the new-row
   // line's valid entry sent, a preview and the ticks gone
@@ -516,39 +494,24 @@
     const n = NC;
     untrack(() => keepNav(navInCols({ cursor, anchor }, n)));
   });
-  // ---- the fill handle: dragged down, the range grows down (to the rows in sight); let go, the block repeated into the
-  // rows below it, previewed ----
-  // (the window's listeners, not pointer capture: rows scrolled away unmount)
+  // ---- the fill handle (fillDrag.ts): dragged down, the range grows down; let go, the block repeated into the rows
+  // below it, previewed ----
   function fillStart(ev: PointerEvent): void {
     if (ev.button !== 0) return;
     ev.preventDefault();
     ev.stopPropagation();
     const g0 = range;
-    const c = cursor.c;
-    let last = g0.r1;
-    const move = (e: PointerEvent) => {
-      if (!scroller) return;
-      const box = scroller.getBoundingClientRect();
-      const y = Math.min(Math.max(e.clientY, box.top), box.top + scroller.clientHeight - 1) - box.top + scroller.scrollTop;
-      const r = fillRowAt(y, g0, rows.length, ROW_H);
-      if (r === last) return;
-      last = r;
-      const n = fillNav(g0, c, r);
-      cursor = n.cursor;
-      anchor = n.anchor;
-    };
-    const up = () => {
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', up);
-      removeEventListener('pointercancel', up);
-      const writes = last > g0.r1 ? extendWrites(g0, last, rows, names, COLS) : [];
-      if (writes.length) openPlan('fill', writes);
-      else if (last > g0.r1) say('Nothing to fill down');
-      else setCursor(cursor, true);
-    };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', up);
-    addEventListener('pointercancel', up);
+    fillDrag({
+      g0, c: cursor.c, n: rows.length, rowH: ROW_H,
+      body: () => (scroller ? { top: scroller.getBoundingClientRect().top, height: scroller.clientHeight, scrollTop: scroller.scrollTop } : null),
+      onmove: (n) => ((cursor = n.cursor), (anchor = n.anchor)),
+      onend: (last) => {
+        const writes = last > g0.r1 ? extendWrites(g0, last, rows, names, COLS) : [];
+        if (writes.length) openPlan('fill', writes);
+        else if (last > g0.r1) say('Nothing to fill down');
+        else setCursor(cursor, true);
+      }
+    });
   }
 </script>
 
@@ -574,7 +537,7 @@
 
 {#snippet value(e: FinEntry, col: GridCol, b: number | undefined)}
   {#if col === 'd'}<span class="v">{e.d}</span>
-  {:else if col === 'desc'}<span class="v">{e.desc}</span>{#if e.k === 's'}<span class="kindtag" data-desk-settle-tag>Settlement</span>{/if}{#if linked.has(e.id)}<span class="kindtag" title="Linked to a bank line" data-desk-bank-tag>Bank</span>{/if}{#if pending.has(e.id)}<span class="saving">Saving…</span>{/if}
+  {:else if col === 'desc'}<span class="v">{e.desc}</span>{#if e.k === 's'}<span class="kindtag" data-desk-settle-tag>Settlement</span>{/if}{#if linked.has(e.id)}<span class="kindtag" title="Linked to a bank line" data-desk-bank-tag>Bank</span>{/if}{#if pending.has(e.id)}<span class="saving" data-desk-saving>Saving…</span>{/if}
   {:else if col === 'cat'}<span class="v">{e.cat}</span>
   {:else if col === 'payer'}<span class="v who-{e.payer}">{names[e.payer]}</span>
   {:else if col === 'ps'}<span class="v">{e.k === 's' ? '—' : splitText(e.ps)}</span>
@@ -591,17 +554,8 @@
 {/snippet}
 
 <div class="wrap" bind:this={wrap} style:--cols={cols} style:--row-h="{ROW_H}px">
-  <!-- the formula bar: the name box, the cursor cell's text (edited here as in the cell), the shortcuts' ? -->
-  <div class="fbar" class:editing={editable} data-desk-bar>
-    <span class="ref"><span class="vh">Selected cells </span><span data-desk-ref>{refText}</span></span>
-    <input class="fx" tabindex="-1" value={editing?.bar ? draft : barText} readonly={!barWritable} aria-label="{fieldLabel(curCol)}, row {cursor.r + 1}"
-      aria-invalid={editing?.bar && cellError ? 'true' : undefined} aria-describedby={editing?.bar && cellError ? 'desk-cell-error' : undefined}
-      autocomplete="off" spellcheck="false" onfocus={barFocus} onblur={barBlur} oninput={(e) => editing?.bar && (draft = e.currentTarget.value)}
-      onkeydown={(e) => (editing?.bar ? editKeys(e) : !editable && e.key.length === 1 && !e.metaKey && !e.ctrlKey && onlocked())} data-desk-edit={editing?.bar || undefined} />
-    {#if editing?.bar && cellError}<span class="cellerr barerr" id="desk-cell-error" role="alert" data-desk-cell-error>{cellError}</span>{/if}
-    <span class="mode" class:on={editable} data-desk-mode={editable ? 'edit' : 'view'}>{editable ? 'Editing' : 'View only'}</span>
-    <button type="button" class="helpbtn" tabindex="-1" bind:this={helpBtn} aria-label="Keyboard shortcuts" aria-expanded={help} onclick={() => showHelp(!help)} data-desk-help>?</button>
-  </div>
+  <FormulaBar ref={refText} text={barText} writable={barWritable} open={!!editing?.bar} bind:draft error={cellError} label="{fieldLabel(curCol)}, row {cursor.r + 1}"
+    {editable} {help} bind:helpBtn onfocus={barFocus} onblur={barBlur} onkeys={editKeys} {onlocked} onhelp={() => showHelp(!help)} />
 
   <div class="table" role="grid" aria-rowcount={rows.length + 3} aria-colcount={HEADS.length} aria-multiselectable="true" aria-label={editable ? 'Entries (arrows move, type to edit, ? for shortcuts)' : 'Entries, view only (arrows move, Edit to make changes, ? for shortcuts)'}
     aria-readonly={!editable} data-desk-table data-rows={rows.length} data-editable={editable}>
@@ -747,23 +701,6 @@
      accent with its fill handle, a range the accent's wash in a 1px edge; no row hover; money's direction never in a hue
      (the old app's rule) */
   .wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .fbar { flex: none; display: flex; align-items: center; height: 32px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--f-surface); position: relative; }
-  .ref {
-    flex: none; width: 80px; box-sizing: border-box; height: 100%; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid var(--line);
-    font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden;
-  }
-  .fx { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; border: 0; border-radius: 0; padding: 0 10px; font-family: inherit; font-size: var(--fs-input); color: var(--ink); background: transparent; }
-  .fx:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
-  .fx[readonly] { color: var(--ink-2); }
-  .fx[readonly]:focus { box-shadow: inset 0 0 0 1px var(--edge); }
-  .fx[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--danger); }
-  /* Edit on: a 3px accent line over the bar and its word in the accent; off, View only in the soft ink */
-  .fbar.editing { box-shadow: inset 0 3px 0 var(--accent); }
-  .mode { flex: none; margin-left: 8px; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
-  .mode.on { color: var(--accent); font-weight: 600; }
-  .helpbtn {
-    flex: none; width: 24px; height: 24px; margin: 0 8px; padding: 0; justify-content: center; border-radius: 50%; font-weight: 600;
-  }
   .table { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--f-surface); }
   .row { display: grid; grid-template-columns: var(--cols); align-items: stretch; height: var(--row-h); box-sizing: border-box; }
   .head { flex: none; position: relative; z-index: 3; background: var(--bg); box-shadow: 0 2px 4px -2px var(--scrim); }
@@ -840,7 +777,6 @@
     position: absolute; top: 100%; left: 0; z-index: 4; padding: 3px 8px; white-space: nowrap;
     font-size: 13px; font-weight: 600; background: var(--f-surface); color: var(--danger); border: 1px solid var(--danger);
   }
-  .barerr { left: 80px; }
   input[type='checkbox'] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
   .kindtag { flex: none; font-size: 13px; color: var(--ink-3); }
   .tag { color: var(--danger); }
@@ -873,6 +809,4 @@
   .help dt { font-weight: 600; white-space: nowrap; }
   .help dd { margin: 0; color: var(--ink-2); }
   .needs { margin: 0 0 8px; color: var(--ink-2); }
-  /* view only: the bar's text plain, no caret */
-  .fx[readonly] { caret-color: transparent; }
 </style>

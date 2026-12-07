@@ -48,7 +48,7 @@ and `harvest` touch ベル.
 | `todo` | `todo.ts` | [todo.md](todo.md) |
 | `hike`, `hike_trk`, `hike_start` | `hike.ts`, `hikeStart.ts` | [hiking.md](hiking.md) |
 | `check` | `checks.ts` | [daily checks](design.md#daily-checks) |
-| `fin_e`, `fin_t`, `fin_c`, `fin_b` | `finance.ts` | [finance.md](finance.md): members only (`fin_b` its owner only: `FIN_AUDIENCE`), soft delete by `del`, `fin_log` |
+| `fin_e`, `fin_t`, `fin_c`, `fin_b`, `fin_r` | `finance.ts` | [finance.md](finance.md#the-record): members only (`fin_b`, `fin_r` their owner only: `FIN_AUDIENCE`), soft delete by `del`, `fin_log` |
 
 <a id="pref"></a>**`pref`** `{key, value, person?}` (`PREF_KEYS`): cosmetic (`locale`, `villager*`, `look`, `menu*`,
 `tentFavs`); goals (`goals.ts` GOALS; each person's own, else `forbidden`); the profile (`sex`, `birth`,

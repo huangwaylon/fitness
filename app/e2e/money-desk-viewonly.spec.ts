@@ -123,13 +123,10 @@ test('Edit opens the grid to changes, Done editing closes it (an open cell saved
 });
 
 test('10 minutes with no key or press in Edit: back to view only (the tab hidden that long too)', async ({ page, context }) => {
-  await openDesk(page, context, { edit: true });
+  await openDesk(page, context, { edit: true, clock: true });
   // (the device clock moved on 11 minutes, the window's return checked: not waited for)
-  await page.evaluate(() => {
-    const now = Date.now;
-    Date.now = () => now() + 11 * 60_000;
-    window.dispatchEvent(new Event('focus'));
-  });
+  await page.clock.fastForward(11 * 60_000);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(table(page)).toHaveAttribute('data-editable', 'false');
 });
 

@@ -8,9 +8,6 @@ import type { Who } from './relay.ts';
 export const DESK = { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 } as const;
 export const CATS = ['Groceries', 'Dining', 'Household', 'Travel', 'Rent', 'Other'];
 const DESCS = ['スーパー', 'カフェ', 'ドラッグストア', '電車', '家賃', '日用品', 'パン屋', '映画'];
-/** The live rows the seed shows (36 entries and a settlement; one deleted hidden). */
-export const SEEDED = 37;
-
 /** The seed's entry `i` (0…35): Sep–Nov 2026, B paid every third. */
 export function seeded(i: number) {
   const m = 9 + Math.floor(i / 12), day = 1 + ((i * 7) % 28);
@@ -22,21 +19,31 @@ export function seeded(i: number) {
 
 export type Rec = ReturnType<typeof newRecord>;
 
-/** Made-up money: the 36 entries, a settlement and one deleted row, a template and the config. */
+/** The seed's entries: the 36, a settlement and one deleted row (each sent by its payer). */
+const ENTRIES: readonly (Record<string, unknown> & { payer: Who; del?: number })[] = [
+  ...Array.from({ length: 36 }, (_, i) => seeded(i)),
+  { id: 'e2e-settle', k: 's', d: '2026-10-31', amt: 5000, payer: 'B', ps: 0, desc: '精算', cat: '' },
+  { id: 'e2e-gone', k: 'x', d: '2026-10-05', amt: 999, payer: 'A', ps: 5000, desc: '二重', cat: 'Other', del: Date.parse('2026-10-06T00:00:00Z') }
+];
+/** The live rows the seed shows (its entries but the deleted one). */
+export const SEEDED = ENTRIES.filter((e) => e.del === undefined).length;
+
+/** Made-up money: the entries, a template and the config. */
 function seed(rec: Rec): void {
   rec.event('A', 'fin_c', { id: 'cfg', cats: CATS, split: { A: 5000, B: 5000 }, notes: ['ランチ', 'コンビニ'] });
-  for (let i = 0; i < 36; i++) expect(rec.event(seeded(i).payer, 'fin_e', { ...seeded(i) }).ok).toBe(true);
-  rec.event('B', 'fin_e', { id: 'e2e-settle', k: 's', d: '2026-10-31', amt: 5000, payer: 'B', ps: 0, desc: '精算', cat: '' });
-  rec.event('A', 'fin_e', { id: 'e2e-gone', k: 'x', d: '2026-10-05', amt: 999, payer: 'A', ps: 5000, desc: '二重', cat: 'Other', del: Date.parse('2026-10-06T00:00:00Z') });
+  for (const e of ENTRIES) expect(rec.event(e.payer, 'fin_e', { ...e }).ok).toBe(true);
   rec.event('A', 'fin_t', { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 90000, ps: null, months: [], day: 27, from: '2026-09', to: null });
 }
 
 /** The desk open as `who` on a seeded record (`more`: rows added first, `rows` the table's count then; `query` the
- *  URL's; `edit`: Edit pressed, the grid open to changes). */
-export async function openDesk(page: Page, context: BrowserContext, o: { who?: Who; more?: (rec: Rec) => void; rows?: number; query?: string; edit?: boolean } = {}) {
+ *  URL's; `edit`: Edit pressed, the grid open to changes; `clock`: the device clock Playwright's, running, so a test
+ *  moves it on (backLater)). */
+export async function openDesk(page: Page, context: BrowserContext, o: { who?: Who; more?: (rec: Rec) => void; rows?: number; query?: string; edit?: boolean; clock?: boolean } = {}) {
   const rec = newRecord();
   seed(rec);
   o.more?.(rec);
+  // (before the pairing's device clock, which takes the Date it finds: Playwright's then)
+  if (o.clock) await page.clock.install();
   await rec.pair(context, o.who ?? 'A');
   await page.goto(`money/${o.query ?? ''}`);
   if (o.who !== 'G') await expect(table(page)).toHaveAttribute('data-rows', String(o.rows ?? SEEDED));
@@ -60,13 +67,12 @@ export const balance = async (page: Page) => Number(await page.locator('[data-de
 export const UNDO = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
 
 /** The window back after 31 s away (focus): the desk reads what changed since (deskStore refreshBack: none within
- *  30 s). The device clock moved on, not waited for. */
+ *  30 s). The device clock (openDesk's `clock`) moved on, not waited for; the table's sends answered first (the jump
+ *  fires due timers: a send's own timeout would cut one still in flight). */
 export async function backLater(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const now = Date.now;
-    Date.now = () => now() + 31_000;
-    window.dispatchEvent(new Event('focus'));
-  });
+  await expect(page.locator('[data-desk-saving]')).toHaveCount(0);
+  await page.clock.fastForward(31_000);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 }
 
 export async function shot(page: Page, name: string): Promise<void> {

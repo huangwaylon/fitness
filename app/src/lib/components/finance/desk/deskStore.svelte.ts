@@ -38,12 +38,15 @@ function setOp(slots: Map<string, FinRow>, op: Batch['ops'][number]): void {
   if (k) slots.set(k, { type: op.type, d: op.after });
 }
 
+/** A slot's bank line, read again only when the row is another (the Bank tab keeps each line's memo text by it). */
+const linesKept = new WeakMap<FinRow, FinBank | null>();
 /** The bank lines among the slots, by key (a line the contract doesn't read left out). */
 function bankOf(rows: Iterable<FinRow>): Map<string, FinBank> {
   const out = new Map<string, FinBank>();
   for (const r of rows) {
     if (r.type !== 'fin_b') continue;
-    const b = finBankOf(r.d);
+    let b = linesKept.get(r);
+    if (b === undefined) linesKept.set(r, (b = finBankOf(r.d)));
     if (b) out.set(b.id, b);
   }
   return out;

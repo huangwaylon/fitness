@@ -6,7 +6,7 @@
 // record never sends another's lines (contract/finSlot.ts FIN_AUDIENCE). Pure.
 import { memoDesc } from '#lib/contract/bankMemo.ts';
 import { bankMeaning, linkAgrees, type BankMeaning, type FinBank } from '#lib/contract/finBank.ts';
-import { FIN_CAT, finSplit, type FinEntry } from '#lib/contract/finance.ts';
+import { FIN_CAT, finSplit, splitText, type FinEntry } from '#lib/contract/finance.ts';
 import { fold } from '#lib/contract/fold.ts';
 import { cleanLine } from '#lib/contract/text.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -55,9 +55,38 @@ export function bankRows(bank: Iterable<FinBank>, all: ReadonlyMap<string, FinEn
       const gone = !!b.x && !e;
       const m = bankMeaning(gone ? {} : b, e);
       const past = !e ? (gone && x ? x : (deleted.get(`${b.d}|${Math.abs(b.yen)}`)?.find((d) => linkAgrees(me, b.yen, d)) ?? null)) : null;
-      const label = memoDesc(b.memo), cat = b.v === 'p' ? (b.cat ?? '') : (e?.cat ?? '');
-      return { b, e, status: statusOf(m), what: gone ? 'deleted' : m, label, hay: fold(`${label} ${b.memo} ${cat} ${e?.desc ?? ''} ${b.d} ${Math.abs(b.yen)}`), cat, past };
+      const { label, hay } = lineText(b), cat = b.v === 'p' ? (b.cat ?? '') : (e?.cat ?? '');
+      return { b, e, status: statusOf(m), what: gone ? 'deleted' : m, label, hay: e ? `${hay} ${entryHay(e)}` : hay, cat, past };
     });
+}
+
+// (a line's memo as shown and its folded words kept per line, by the line's object: a ledger change redraws the tab with
+// the lines the same objects (deskStore bankOf keeps them by their rows, replaced, never changed in place), so 12k
+// lines aren't parsed and folded again; an entry's words by their text, the ledger's entries being new each time)
+const lineTexts = new WeakMap<FinBank, { label: string; hay: string }>();
+const entryHays = new Map<string, string>();
+/** The entries' words kept at most (a desk open for months: dropped and folded again). */
+const ENTRY_HAYS_MAX = 50_000;
+/** A line's memo as shown (bankMemo.ts memoDesc) and its own words folded for the search (with a personal line's
+ *  category). @internal (exported for the tests) */
+export function lineText(b: FinBank): { label: string; hay: string } {
+  let t = lineTexts.get(b);
+  if (!t) {
+    const label = memoDesc(b.memo);
+    t = { label, hay: fold(`${label} ${b.memo} ${b.v === 'p' ? (b.cat ?? '') : ''} ${b.d} ${Math.abs(b.yen)}`) };
+    lineTexts.set(b, t);
+  }
+  return t;
+}
+/** A linked entry's words folded (its category and memo). */
+function entryHay(e: FinEntry): string {
+  const k = `${e.cat} ${e.desc}`;
+  let h = entryHays.get(k);
+  if (h === undefined) {
+    if (entryHays.size >= ENTRY_HAYS_MAX) entryHays.clear();
+    entryHays.set(k, (h = fold(k)));
+  }
+  return h;
 }
 
 /** Lines newest first: by day, and within a day by the balances' chain (the last line the one no other follows on
@@ -134,6 +163,32 @@ export function bankMonths(rows: readonly BankRow[], entries: readonly FinEntry[
 /** What a line becomes: shared at a split (a new entry, or its entry's split changed), its deleted entry back
  *  (`relink`), personal (a category, or the one it has), not spending, or pending. */
 export type BankSet = { k: 'shared'; ps: number; relink?: boolean } | { k: 'personal'; cat?: string } | { k: 'notspend' } | { k: 'pending' };
+
+/** Each status as the tab names it. */
+export const STATUS_WORD: Readonly<Record<BankStatus, string>> = { shared: 'Shared', personal: 'Personal', notspend: 'Not spending', pending: 'Pending' };
+/** A change's label (its group's in the history and ⌘Z's). */
+export const DONE: Readonly<Record<BankSet['k'], string>> = { shared: 'Included as shared', personal: 'Made personal', notspend: 'Made not spending', pending: 'Made pending' };
+
+/** A line's Status cell: a settlement; shared (or a refund) with its entry's split; a line whose entry was deleted;
+ *  else its status's word. */
+export function statusText(r: BankRow): string {
+  if (r.what === 'settle') return 'Settlement';
+  if (r.status === 'shared') return `${r.what === 'refund' ? 'Refund' : 'Shared'} ${r.e ? splitText(r.e.ps) : ''}`;
+  return r.what === 'deleted' ? 'Pending (entry deleted)' : STATUS_WORD[r.status];
+}
+
+/** A line's Change to… choice as the change it makes: `relink` (its past entry back, at that entry's split), `s:<bp>`
+ *  shared at a split, `p` personal, `n` not spending, `pending`; `custom` asks for another split; anything else (a
+ *  relink with no past entry) nothing. */
+export function pick(r: BankRow, v: string): BankSet | 'custom' | null {
+  if (v === 'custom') return 'custom';
+  if (v === 'relink') return r.past ? { k: 'shared', ps: r.past.ps, relink: true } : null;
+  if (v.startsWith('s:')) {
+    const ps = Number(v.slice(2));
+    return Number.isInteger(ps) ? { k: 'shared', ps } : null;
+  }
+  return v === 'p' ? { k: 'personal' } : v === 'n' ? { k: 'notspend' } : v === 'pending' ? { k: 'pending' } : null;
+}
 
 const facts = (b: FinBank): Data => {
   const { x: _x, v: _v, cat: _c, ...f } = b;

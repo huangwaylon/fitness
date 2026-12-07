@@ -176,7 +176,7 @@ test('the cap: 257 rows changed at once are refused (narrow it); 256 go as one g
 });
 
 test('another device’s edit during a preview: planned again and shown again, its edit kept, never written over', async ({ page, context }) => {
-  const rec = await openDesk(page, context, { edit: true });
+  const rec = await openDesk(page, context, { edit: true, clock: true });
   await cafes(page);
   await page.locator('[data-bulk-cat]').selectOption('Rent');
   await expect(preview(page)).toHaveAttribute('data-count', '5');
@@ -194,7 +194,7 @@ test('another device’s edit during a preview: planned again and shown again, i
 });
 
 test('⌘Z after another device changed one of the rows: the rest put back, that row left as they made it', async ({ page, context }) => {
-  const rec = await openDesk(page, context, { edit: true });
+  const rec = await openDesk(page, context, { edit: true, clock: true });
   await cafes(page);
   await page.locator('[data-bulk-cat]').selectOption('Rent');
   await yes(page).click();

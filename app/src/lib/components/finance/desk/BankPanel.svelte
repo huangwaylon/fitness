@@ -12,7 +12,7 @@
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
   import type { Batch } from './batches.ts';
-  import { bankMonths, bankRows, filterRows, linesSet, type BankRow, type BankSet, type BankStatus, type StatusFilter } from './bankTab.ts';
+  import { bankMonths, bankRows, DONE, filterRows, linesSet, pick as pickSet, STATUS_WORD as WORD, statusText, type BankRow, type BankSet, type StatusFilter } from './bankTab.ts';
   import { splitText, SPLIT_PRESETS } from './labels.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { newEntryId } from '../source.ts';
@@ -32,8 +32,6 @@
   let { bank, ledger, me, send, onshow, say, focus }: Props = $props();
 
   const STATUS: [StatusFilter, string][] = [['excluded', 'Excluded'], ['all', 'All lines'], ['shared', 'Shared'], ['personal', 'Personal'], ['notspend', 'Not spending'], ['pending', 'Pending']];
-  const WORD: Record<BankStatus, string> = { shared: 'Shared', personal: 'Personal', notspend: 'Not spending', pending: 'Pending' };
-  const DONE: Record<BankSet['k'], string> = { shared: 'Included as shared', personal: 'Made personal', notspend: 'Made not spending', pending: 'Made pending' };
   let status = $state<StatusFilter>('excluded');
   let from = $state('');
   let to = $state('');
@@ -79,7 +77,7 @@
   let busy = $state(false);
   async function change(rs: readonly BankRow[], set: BankSet, label: string): Promise<void> {
     if (busy) return;
-    const batches = linesSet(rs, set, me, Date.now(), newEntryId, () => idFor('personal'), label);
+    const batches = linesSet(rs, set, me, Date.now(), newEntryId, () => idFor('bank'), label);
     if (!batches.length) return say('Nothing to change');
     busy = true;
     for (const b of batches) {
@@ -96,12 +94,9 @@
   // ---- a line's Change to… (and another split, typed) ----
   let custom = $state<{ id: string; value: string } | null>(null);
   function pick(r: BankRow, v: string): void {
-    if (v === 'custom') return void (custom = { id: r.b.id, value: '' });
-    const set: BankSet | null =
-      v === 'relink' && r.past ? { k: 'shared', ps: r.past.ps, relink: true }
-      : v.startsWith('s:') ? { k: 'shared', ps: Number(v.slice(2)) }
-      : v === 'p' ? { k: 'personal' } : v === 'n' ? { k: 'notspend' } : v === 'pending' ? { k: 'pending' } : null;
-    if (set) void change([r], set, DONE[set.k]);
+    const set = pickSet(r, v);
+    if (set === 'custom') custom = { id: r.b.id, value: '' };
+    else if (set) void change([r], set, DONE[set.k]);
   }
   function bulk(set: BankSet): void {
     void change(tickedRows, set, DONE[set.k]);
@@ -117,11 +112,6 @@
   const setCat = (r: BankRow, cat: string) => (cat.trim() === r.cat ? undefined : change([r], { k: 'personal', cat }, 'Category'));
 
   const signed = (y: number): string => (y > 0 ? `+${yen(y)}` : yen(y));
-  function statusText(r: BankRow): string {
-    if (r.what === 'settle') return 'Settlement';
-    if (r.status === 'shared') return `${r.what === 'refund' ? 'Refund' : 'Shared'} ${r.e ? splitText(r.e.ps) : ''}`;
-    return r.what === 'deleted' ? 'Pending (entry deleted)' : WORD[r.status];
-  }
   const empty = $derived(!rows.length ? 'No bank lines yet: import a statement' : status === 'excluded' ? 'No excluded lines' : 'No lines here');
 </script>
 

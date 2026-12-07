@@ -1,11 +1,18 @@
 // The Bank tab's logic (bankTab.ts): every line with its status, the filters (Excluded by default), each month's
 // totals by status and category beside my share of the shared, and a past decision changed in one group (shared at
 // a split, its deleted entry relinked, personal, not spending, pending). Made-up lines only.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { memoDesc } from '#lib/contract/bankMemo.ts';
 import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
 import { finEntryOf, type FinEntry } from '#lib/contract/finance.ts';
 import { BATCH_MAX } from './batches.ts';
-import { bankMonths, bankRows, filterRows, lineSet, linesSet, type BankRow } from './bankTab.ts';
+import { bankMonths, bankRows, DONE, filterRows, lineSet, linesSet, lineText, pick, statusText, type BankRow } from './bankTab.ts';
+
+// (memoDesc counted: the bench's lines parsed once, not on every ledger change)
+vi.mock('#lib/contract/bankMemo.ts', async (orig) => {
+  const m = await orig<typeof import('#lib/contract/bankMemo.ts')>();
+  return { ...m, memoDesc: vi.fn(m.memoDesc) };
+});
 
 const b = (id: string, o: Partial<FinBank> = {}): FinBank => ({ id: `A:sony:${o.d ?? '2026-11-03'}:${o.yen ?? -1000}:${id}`, acct: 'sony', d: '2026-11-03', yen: -1000, bal: 5000, memo: 'Visaデビット 01 123456 ミドリ食堂/NFC', ...o });
 const e = (id: string, o: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-04', amt: 3000, payer: 'A', ps: 8000, desc: 'x', cat: '食費', ...o });
@@ -103,5 +110,50 @@ describe('the Bank tab', () => {
     let k = 0;
     const out = linesSet(rows(many, []), { k: 'shared', ps: 8000 }, 'A', 1, ids, () => `dkp${k++}`, 'Shared');
     expect(out.map((x) => [x.id, x.ops.length])).toEqual([['dkp0', BATCH_MAX], ['dkp1', BATCH_MAX]]);
+  });
+
+  it('a line\'s Status cell: a settlement, shared or a refund with its entry\'s split, a deleted entry\'s, a status\'s word', () => {
+    const rs = rows([...lines, b('s1', { x: 's', d: '2026-11-02' }), b('r1', { x: 'r', yen: 500, d: '2026-11-02' })], [...entries, e('r', { amt: -500, ps: 5000 })]);
+    const at = (id: string) => statusText(rs.find((r) => r.b.id.endsWith(`:${id}`))!);
+    expect(['7', 's1', 'r1', '9', '8', '1', '5'].map(at)).toEqual(['Shared 80 : 20', 'Settlement', 'Refund 50 : 50', 'Pending (entry deleted)', 'Pending', 'Personal', 'Not spending']);
+  });
+
+  it('a line\'s Change to…: each choice the change it makes, a relink only with a past entry', () => {
+    const past = row(lines, entries, '9'), none = row(lines, entries, '8');
+    expect(pick(past, 'relink')).toEqual({ k: 'shared', ps: 8000, relink: true });
+    expect(pick(none, 'relink')).toBeNull();
+    expect([pick(none, 's:5000'), pick(none, 'p'), pick(none, 'n'), pick(none, 'pending'), pick(none, 'custom')])
+      .toEqual([{ k: 'shared', ps: 5000 }, { k: 'personal' }, { k: 'notspend' }, { k: 'pending' }, 'custom']);
+    expect([pick(none, ''), pick(none, 's:x'), pick(none, 'other')]).toEqual([null, null, null]);
+    expect(Object.keys(DONE).sort()).toEqual(['notspend', 'pending', 'personal', 'shared']);
+  });
+
+  it('bench, 12k lines: the memos parsed and folded once a line; a ledger change rebuilds from the kept text (BENCH=1 prints the times)', () => {
+    const N = 12_000, shops = ['ミドリ食堂', 'AMAZON.CO.JP', 'セブン-イレブン', 'ラクテンペイ ローソン', '振込 カ)レイ'];
+    const many = Array.from({ length: N }, (_, i) => b(String(i), { d: `2026-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, yen: -(i + 1), bal: null,
+      memo: `Visaデビット 01 ${String(100000 + i)} ${shops[i % shops.length]}/NFC`, ...(i % 3 === 0 ? { x: `e${i}` } : i % 3 === 1 ? { v: 'p' as const, cat: '外食' } : {}) }));
+    const ents = new Map(many.filter((l) => l.x).map((l) => [l.x!, e(l.x!, { d: l.d, amt: -l.yen })]));
+    const parse = vi.mocked(memoDesc);
+    parse.mockClear();
+    const t0 = performance.now();
+    const first = bankRows(many, ents, 'A');
+    const t1 = performance.now();
+    expect([first.length, parse.mock.calls.length]).toEqual([N, N]);
+    // (a ledger change: every entry a new object (ledgerOf), one changed; the lines the same objects (deskStore bankOf))
+    const next = new Map([...ents].map(([k, x]) => [k, { ...x }])).set('e0', e('e0', { desc: 'ほかの' }));
+    const again = bankRows(many, next, 'A');
+    const t2 = performance.now();
+    const shown = filterRows(again, { status: 'all', from: '', to: '', q: 'みどり' });
+    const t3 = performance.now();
+    const months = bankMonths(again, [...next.values()], 'A');
+    const t4 = performance.now();
+    expect(months).toHaveLength(12);
+    expect(parse.mock.calls.length).toBe(N);
+    expect(again.map((r) => r.label)).toEqual(first.map((r) => r.label));
+    expect(lineText(many[5])).toBe(lineText(many[5]));
+    expect(shown.length).toBe(N / shops.length);
+    expect(filterRows(again, { status: 'all', from: '', to: '', q: 'ほかの' }).map((r) => r.b.id)).toEqual([many[0].id]);
+    // (timings printed on demand, never asserted: CI's machines vary)
+    if (process.env.BENCH) console.info(`bankRows 12k: first ${(t1 - t0).toFixed(1)} ms, again ${(t2 - t1).toFixed(1)} ms, search ${(t3 - t2).toFixed(1)} ms, months ${(t4 - t3).toFixed(1)} ms`);
   });
 });

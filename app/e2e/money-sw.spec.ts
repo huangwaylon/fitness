@@ -25,12 +25,14 @@ test("a launch on lie-fi is お金's cached shell at once, with its copy (never 
   let release = () => {};
   const gate = new Promise<void>((r) => (release = r));
   await page.route(/relay|\/api/, async (route) => (await gate, await route.abort('timedout').catch(() => {})));
-  const t0 = Date.now();
+  // (the worker's own requests for the page: the network-first navigation asked the server and waited NET_FALLBACK_MS
+  // before the cached shell; the shell first asks nothing, so no clock is needed to tell them apart)
+  const asked: string[] = [];
+  ctx.on('request', (r) => void (r.serviceWorker() && r.url().includes('e2eSlow') && asked.push(r.url())));
   const again = await page.goto('money/?e2eSlow=5000', { waitUntil: 'commit' });
   expect(again?.fromServiceWorker()).toBe(true);
   await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
-  // well under the 3 s the network-first navigation waited (NET_FALLBACK_MS) before the cached shell (3,078 ms then)
-  expect(Date.now() - t0).toBeLessThan(2_500);
+  expect(asked).toEqual([]);
   release();
   await ctx.close();
 });

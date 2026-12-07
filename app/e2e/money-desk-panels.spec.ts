@@ -107,7 +107,7 @@ test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 
 });
 
 test('定期: a cost changed on a phone since the form opened is never written over: the save refused, the form shows it as it is now', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { clock: true });
   await page.locator('[data-tab="recurring"]').click();
   await page.locator('[data-recur-item="rent"]').click();
   await expect(page.locator('[data-r-amt]')).toHaveValue('90000');
@@ -127,7 +127,7 @@ test('定期: a cost changed on a phone since the form opened is never written o
 });
 
 test('設定: unsaved edits survive a read of the record (the window back, another device\'s change read in)', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { clock: true });
   await page.locator('[data-tab="settings"]').click();
   await page.locator('[data-cfg-cat]').fill('ペット');
   await page.locator('[data-cfg-cat]').press('Enter');

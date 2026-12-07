@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { finEntryOf, type FinEntry } from '#lib/contract/finance.ts';
 import { exportTable, toTsv } from './exportRows.ts';
-import { cellText, cellWrite, clampPos, GRID_COLS, gridCols, inRange, isMulti, moveBy, parseBlock, rangeOf, rangeText, toBlock, tsvCell, withoutTitles, isExport, writable, type GridCol } from './grid.ts';
+import { cellText, cellWrite, clampPos, GRID_COLS, gridCols, inRange, isMulti, moveBy, nameBox, parseBlock, rangeOf, rangeSum, rangeText, toBlock, tsvCell, withoutTitles, isExport, writable, type GridCol } from './grid.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
 const e = (id: string, over: Partial<FinEntry> = {}): FinEntry => ({ id, k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 6000, desc: 'カフェ', cat: 'Dining', ...over });
@@ -39,6 +39,24 @@ describe('ranges and moves', () => {
     // (状態 a column only while deleted rows are shown; the kind never one)
     expect([GRID_COLS, gridCols(true)]).toEqual([['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'bal'], ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'del', 'bal']]);
     expect(writable(e('s', { k: 's', ps: 0 }), 'ps')).toBe(false);
+  });
+});
+
+describe('the name box and the Sum', () => {
+  it('the name box: the cursor cell, or a range’s corners', () => {
+    expect(nameBox(rangeOf({ r: 11, c: 5 }, { r: 11, c: 5 }))).toBe('F12');
+    expect(nameBox(rangeOf({ r: 11, c: 5 }, { r: 2, c: 1 }))).toBe('B3:F12');
+    expect(nameBox(rangeOf({ r: 0, c: 8 }, { r: 0, c: 8 }))).toBe('I1');
+  });
+  it('the Sum: a range over the amounts, deleted rows none, the new-row line out; one cell or a range beside the amounts none', () => {
+    const rows = [e('a', { amt: 1000 }), e('b', { amt: -300 }), e('c', { amt: 5000, del: 9 }), e('d', { amt: 250 })];
+    const AMT = GRID_COLS.indexOf('amt');
+    expect(rangeSum(rangeOf({ r: 0, c: AMT }, { r: 3, c: AMT }), rows, AMT)).toBe(950);
+    expect(rangeSum(rangeOf({ r: 1, c: 0 }, { r: 9, c: AMT + 1 }), rows, AMT)).toBe(-50);
+    expect(rangeSum(rangeOf({ r: 2, c: AMT }, { r: 2, c: AMT + 1 }), rows, AMT)).toBe(0);
+    expect(rangeSum(rangeOf({ r: 0, c: AMT }, { r: 0, c: AMT }), rows, AMT)).toBeNull();
+    expect(rangeSum(rangeOf({ r: 0, c: 0 }, { r: 3, c: AMT - 1 }), rows, AMT)).toBeNull();
+    expect(rangeSum(rangeOf({ r: 0, c: AMT + 1 }, { r: 3, c: AMT + 1 }), rows, AMT)).toBeNull();
   });
 });
 

@@ -48,6 +48,21 @@ export const rangeRows = (g: Range): number => g.r1 - g.r0 + 1;
 export const rangeCols = (g: Range): number => g.c1 - g.c0 + 1;
 /** More than the one cell. */
 export const isMulti = (g: Range): boolean => g.r1 > g.r0 || g.c1 > g.c0;
+/** The column letters the head and the name box show, one a column shown (9 at most: gridCols). */
+export const COL_LETTERS = 'ABCDEFGHI';
+/** The name box: the cursor's cell (`F12`), or a range's corners (`B3:F12`). */
+export const nameBox = (g: Range): string => {
+  const ref = (r: number, c: number) => `${COL_LETTERS[c]}${r + 1}`;
+  return isMulti(g) ? `${ref(g.r0, g.c0)}:${ref(g.r1, g.c1)}` : ref(g.r0, g.c0);
+};
+/** The footer's Sum: a range over the amount column `amt` (more than one cell), its rows' amounts added (deleted rows
+ *  none, the new-row line left out); else none. */
+export function rangeSum(g: Range, rows: readonly Pick<FinEntry, 'amt' | 'del'>[], amt: number): number | null {
+  if (!isMulti(g) || amt < 0 || g.c0 > amt || g.c1 < amt) return null;
+  let n = 0;
+  for (let r = g.r0; r <= Math.min(g.r1, rows.length - 1); r++) if (rows[r].del === undefined) n += rows[r].amt;
+  return n;
+}
 /** A position kept inside `rows` × `cols` (rows ≥ 1). @internal (exported for the tests) */
 export const clampPos = (p: Pos, rows: number, cols: number): Pos => ({ r: Math.max(0, Math.min(rows - 1, p.r)), c: Math.max(0, Math.min(cols - 1, p.c)) });
 
