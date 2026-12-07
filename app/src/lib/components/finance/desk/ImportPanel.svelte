@@ -1,13 +1,15 @@
 <script lang="ts">
   // 取り込み on the desk (DeskApp.svelte, its own chunk; docs/finance.md "The desk's import"): a bank's statement
   // dropped, chosen or pasted, read in the browser only (contract/table.ts decodeBytes, parseTable), its format told
-  // (contract/sources/ detectSource) and its account picked (those of its format: bankKey.ts acctsOf), then staged
-  // line by line (BankImport.svelte). The default split is kept on this device.
+  // (contract/sources/ detectSource) and its account picked (those of its format: bankKey.ts acctsOf), read as that
+  // account's statement (contract/statement.ts readStatement: oldest first, keyed), then staged line by line
+  // (BankImport.svelte). The default split is kept on this device.
   import { acctsOf, ACCOUNTS, type AcctId } from '#lib/contract/bankKey.ts';
   import { isBp, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
   import type { FinBank } from '#lib/contract/finBank.ts';
   import type { FinRules } from '#lib/contract/finRules.ts';
-  import { detectSource, SOURCES } from '#lib/contract/sources/index.ts';
+  import { detectSource } from '#lib/contract/sources/index.ts';
+  import { FORMAT_NAMES, readStatement } from '#lib/contract/statement.ts';
   import { decodeBytes, parseTable } from '#lib/contract/table.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { percentBp } from '#lib/finance/money.ts';
@@ -15,7 +17,7 @@
   import type { PersonId } from '#lib/types.ts';
   import type { Batch } from './batches.ts';
   import BankImport from './BankImport.svelte';
-  import { ACCT_NAME, FORMAT_NAME, IMPORT_SPLIT } from './bankStage.ts';
+  import { IMPORT_SPLIT } from './bankStage.ts';
   import { splitText, SPLIT_PRESETS } from './labels.ts';
   import { shareText } from '../entryDraft.ts';
   import './import.css';
@@ -45,7 +47,7 @@
   const SPLIT_KEY = 'island.money.importSplit';
   /** A file at most (bytes): years of a bank's lines are far under. */
   const FILE_MAX = 5_000_000;
-  const FORMATS = Object.values(SOURCES).map((s) => FORMAT_NAME[s.fmt as keyof typeof FORMAT_NAME] ?? s.fmt).join(', ');
+  const FORMATS = FORMAT_NAMES;
 
   let paste = $state('');
   let file = $state.raw<{ name: string; enc: string; text: string } | null>(null);
@@ -53,9 +55,12 @@
   let dragging = $state(false);
   const table = $derived(file ? parseTable(file.text) : []);
   const source = $derived(detectSource(table));
-  const read = $derived(source ? source.read(table) : { lines: [], other: 0 });
   const accts = $derived(source ? acctsOf(source.fmt) : []);
   let acct = $state<AcctId | null>(null);
+  const read = $derived.by(() => {
+    const st = file && acct ? readStatement(file.text, me, acct) : null;
+    return st && !('error' in st) ? st : { lines: [], other: 0 };
+  });
   let split = $state(((v) => (isBp(v) ? v : IMPORT_SPLIT))(readJson<number>(localKV(), SPLIT_KEY)));
   let splitInput = $state('');
   function setSplit(bp: number): void {
@@ -112,7 +117,7 @@
       <button type="button" class="link" onclick={reset} data-imp-reset>Start over</button>
       <span class="soft" data-imp-enc={file.enc}>{read.lines.length} {read.lines.length === 1 ? 'line' : 'lines'}{file.enc ? ` · ${file.enc}` : ''}{read.other ? ` · ${read.other} other ${read.other === 1 ? 'row' : 'rows'}` : ''}</span>
       <label>Account
-        <select bind:value={acct} data-imp-acct>{#each accts as a (a)}<option value={a}>{ACCT_NAME[a]}</option>{/each}</select>
+        <select bind:value={acct} data-imp-acct>{#each accts as a (a)}<option value={a}>{ACCOUNTS[a].name}</option>{/each}</select>
       </label>
       <span class="grp" role="group" aria-label="Default split (payer : other)" title="Each line’s split unless set: payer : other (kept on this computer)">Split
         {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" aria-pressed={split === bp} onclick={() => setSplit(bp)} data-imp-split={bp}>{splitText(bp)}</button>{/each}

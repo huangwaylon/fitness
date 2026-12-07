@@ -5,7 +5,8 @@
 type Rec = Record<string, unknown>;
 
 /** The event types (docs/finance.md "The record"): entries, recurring costs, the config, a member's bank lines
- *  (contract/finBank.ts) and import rules (contract/finRules.ts). @public (relay/src/store.ts) */
+ *  (contract/finBank.ts) and import rules (contract/finRules.ts). Each type's check is contract/shopCheck.ts FIN_CHECK
+ *  (kept off the first load; a type without one doesn't compile). @public (relay/src/store.ts) */
 export const FIN_TYPES = ['fin_e', 'fin_t', 'fin_c', 'fin_b', 'fin_r'] as const;
 export type FinType = (typeof FIN_TYPES)[number];
 /** @public (relay/src/store.ts) */

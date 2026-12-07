@@ -1,9 +1,9 @@
-// お金の管理's import rules (docs/finance.md "The desk's import"; contract/finRules.ts, desk/bankStage.ts, RulesPanel.svelte,
+// お金の管理's import rules (docs/finance.md "The desk's import"; contract/finRules.ts, lib/finance/import/, RulesPanel.svelte,
 // RuleForm.svelte), at 1440×900 on the e2e record (e2e/record.ts: the relay's real code) seeded with made-up money
 // (moneyDesk.ts) and MADE-UP shops, checking the wiring: a member's rules ready the import's lines (one shared, one
-// personal, the row saying which rule); Settings' rules editor (view only till Edit: add, delete, the money-in
-// default); Make a rule from an import row, which the other lines of that shop then follow. What a rule decides (both
-// names of a shop, money in, its place among the suggestions, the memo never an old entry's): desk/bankStage.test.ts.
+// personal, the row saying which rule, the line keeping its id `r`); Settings' rules editor (view only till Edit: add, delete, a money-in
+// rule); Make a rule from an import row, which the other lines of that shop then follow. What a rule decides (both
+// names of a shop, money in, its place among the steps, the memo never an old entry's): lib/finance/import/stage.test.ts.
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { bankKey } from '../src/lib/contract/bankKey.ts';
 import { DESK, dropStatement, openDesk, SEEDED, type BankLine, type Rec } from './moneyDesk.ts';
@@ -12,8 +12,7 @@ const W = '　';
 /** A's rules (made-up shops): FRESHMART by both its names shared 80 : 20 as Groceries, WEBSHOP personal; money in personal. */
 const RULES = {
   id: 'A:rules',
-  rules: [{ match: ['FRESHMART', 'フレッシュマート'], set: { share: 8000 }, cat: 'Groceries' }, { match: ['WEBSHOP'], set: { v: 'p' }, cat: 'Other' }],
-  credit: 'p'
+  rules: [{ id: 'r1', match: ['FRESHMART', 'フレッシュマート'], set: { share: 8000 }, cat: 'Groceries' }, { id: 'r2', match: ['WEBSHOP'], set: { v: 'p' }, cat: 'Other' }, { id: 'r3', match: [], dir: 'in', set: { v: 'p' } }]
 };
 /** A stored line of A's (Oct 1, KAEDE BOOKS, shared 50 : 50 as the entry `kb-1`, its memo "Kaede · books"): the balance
  *  ¥300,000 after it. */
@@ -59,17 +58,19 @@ test.describe('the desk: import rules', () => {
     await page.locator('[data-imp-yes]').click();
     await expect.poll(() => rec.sent.slice(n).filter((s) => s.ok && s.type === 'fin_b').length).toBe(FILE.length);
     expect(rec.sent.slice(n).filter((s) => s.ok && s.type === 'fin_e').map((s) => [s.data.desc, s.data.ps])).toEqual([['FRESHMART TOGOSHI', 8000], ['フレッシュマート戸越店', 8000]]);
+    // (each rule's line keeps the rule's id, never a note)
+    expect(rec.sent.slice(n).filter((s) => s.ok && s.type === 'fin_b').slice(0, 3).map((s) => [s.data.r ?? null, s.data.note ?? null])).toEqual([['r1', null], ['r1', null], ['r2', null]]);
   });
 
-  test('Settings: the rules view only till Edit; a rule added, one deleted, the money-in default set (each one op, the member’s own)', async ({ page, context }) => {
+  test('Settings: the rules view only till Edit; a rule added, one deleted, a money-in rule (each one op, the member’s own)', async ({ page, context }) => {
     const rec = await openDesk(page, context, { more: (r) => void r.event('A', 'fin_r', RULES) });
     await page.locator('[data-tab="settings"]').click();
     const box = page.locator('[data-cfg-rules]');
-    await expect(box.locator('[data-rule]')).toHaveCount(2);
+    await expect(box.locator('[data-rule]')).toHaveCount(3);
+    await expect(box.locator('[data-rule="2"] [data-rule-match]')).toHaveText('Any money in');
     await expect(box.locator('[data-rule="0"] [data-rule-match]')).toHaveText('FRESHMART, フレッシュマート');
     await expect(box.locator('[data-rule="0"] [data-rule-does]')).toHaveText('Shared 80 : 20');
     await expect(box.locator('[data-rule-del], [data-rules-add]')).toHaveCount(0);
-    await expect(box.locator('[data-rules-credit]')).toBeDisabled();
     await box.locator('[data-rules-edit]').click();
     await box.locator('[data-rules-add]').click();
     await box.locator('[data-rule-pats]').fill('MIDORI MART, ミドリマート');
@@ -78,8 +79,8 @@ test.describe('the desk: import rules', () => {
     let n = rec.sent.length;
     await box.locator('[data-rule-save]').click();
     await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok])).toEqual([['fin_r', true]]);
-    expect(rec.sent[n].data.rules).toEqual([...RULES.rules, { match: ['MIDORI MART', 'ミドリマート'], set: { share: 5000 }, cat: 'Groceries' }]);
-    await expect(box.locator('[data-rule]')).toHaveCount(3);
+    expect(rec.sent[n].data.rules).toEqual([...RULES.rules, { id: 'r4', match: ['MIDORI MART', 'ミドリマート'], set: { share: 5000 }, cat: 'Groceries' }]);
+    await expect(box.locator('[data-rule]')).toHaveCount(4);
     // a pattern too short to match anything refused, said beside the form
     await box.locator('[data-rules-add]').click();
     await box.locator('[data-rule-pats]').fill('・');
@@ -89,10 +90,17 @@ test.describe('the desk: import rules', () => {
     n = rec.sent.length;
     await box.locator('[data-rule="1"] [data-rule-del]').click();
     await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok])).toEqual([['fin_r', true]]);
-    expect((rec.sent[n].data.rules as { match: string[] }[]).map((r) => r.match[0])).toEqual(['FRESHMART', 'MIDORI MART']);
+    expect((rec.sent[n].data.rules as { id: string }[]).map((r) => r.id)).toEqual(['r1', 'r3', 'r4']);
+    // money in from a shop: a direction, not spending (no category offered)
+    await box.locator('[data-rules-add]').click();
+    await box.locator('[data-rule-pats]').fill('給与振込');
+    await box.locator('[data-rule-dir]').selectOption('in');
+    await box.locator('[data-rule-act]').selectOption('n');
+    await expect(box.locator('[data-rule-cat]')).toHaveCount(0);
     n = rec.sent.length;
-    await box.locator('[data-rules-credit]').selectOption('n');
-    await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok, s.data.credit])).toEqual([['fin_r', true, 'n']]);
+    await box.locator('[data-rule-save]').click();
+    await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok])).toEqual([['fin_r', true]]);
+    expect((rec.sent[n].data.rules as unknown[]).at(-1)).toEqual({ id: 'r5', match: ['給与振込'], dir: 'in', set: { v: 'n' } });
   });
 
   test('Make a rule from a row: its shop and its choice now prefilled; the other lines of that shop follow it', async ({ page, context }) => {
@@ -110,7 +118,7 @@ test.describe('the desk: import rules', () => {
     const n = rec.sent.length;
     await form.locator('[data-rule-save]').click();
     await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok])).toEqual([['fin_r', true]]);
-    expect(rec.sent[n].data).toEqual({ id: 'A:rules', rules: [{ match: ['CITY MART'], set: { share: 5000 } }] });
+    expect(rec.sent[n].data).toEqual({ id: 'A:rules', rules: [{ id: 'r1', match: ['CITY MART'], set: { share: 5000 } }] });
     await expect(form).toHaveCount(0);
     // the other CITY MART line now the rule's: ticked at 50 : 50
     await expect(at(page, 6)).toHaveAttribute('data-inc', 'true');

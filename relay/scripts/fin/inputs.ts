@@ -1,6 +1,7 @@
-// The sources tool's inputs besides the sources (docs/finance.md "Sources"): decisions.json (what the record holds
-// that the sources don't: each bank line's decision, the entries made in v2), rules.json (the classification of the
-// undecided lines) and pairs.json (links neither link rule finds, the entries paid in cash). Files outside the repo
+// The sources tool's inputs besides the sources (docs/finance.md "Sources"; MIGRATION: deleted at the cutover):
+// decisions.json (what the record holds that the sources don't: each bank line's decision, the entries made in v2) and
+// pairs.json (links neither link rule finds, the entries paid in cash). The undecided lines are the member's import
+// rules' (fin_r, on the record) through the import's stage (fin/plan.ts). Files outside the repo
 // (they name real entries and shops). Each read here checked: anything missing, malformed or unknown is a problem,
 // and a problem blocks. Pure.
 import { isLocalDate } from '../../../app/src/lib/contract/api.ts';
@@ -8,22 +9,18 @@ import { bankKey, isAcct, parseBankKey } from '../../../app/src/lib/contract/ban
 import { finBankOf, type FinBank } from '../../../app/src/lib/contract/finBank.ts';
 import { finClean, finEntryOf, finTemplateOf } from '../../../app/src/lib/contract/finance.ts';
 import { isFinId } from '../../../app/src/lib/contract/finSlot.ts';
-import { foldKey } from '../../../app/src/lib/contract/fold.ts';
+import { isRec } from '../../../app/src/lib/contract/guards.ts';
+import { sameData } from '../../../app/src/lib/contract/sameData.ts';
 import { legacyN } from './sources.ts';
 
 type Rec = Record<string, unknown>;
-/** A JSON value with its objects' keys sorted (a key holding undefined dropped, as JSON drops it). */
-const canon = (v: unknown): string =>
-  Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).filter((k) => (v as Rec)[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon((v as Rec)[k])}`).join(',')}}` : (JSON.stringify(v) ?? 'null');
-/** Whether two slot datas say the same, whatever their keys' order (the relay's own comparison: finance.ts canon). */
-export const sameData = (a: unknown, b: unknown): boolean => canon(a) === canon(b);
-const isObj = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v);
+const isObj = isRec;
 const unknownKeys = (file: string, o: Rec, keys: readonly string[], problems: string[], at = '') => {
   for (const k of Object.keys(o)) if (!keys.includes(k)) problems.push(`${file}: unknown key ${JSON.stringify(k)}${at}`);
 };
 
 /** A line's decision: `x` the entry it is, or `v` personal ('p', `cat?`) / not spending ('n'); `note` anyone's. A
- *  decision with neither x nor v (a note alone) leaves the line to the rules. */
+ *  decision with neither x nor v (a note alone) leaves the line to the stage (the import rules). */
 export interface Decision { x?: string; v?: 'p' | 'n'; cat?: string; note?: string }
 const DECISION_KEYS = ['x', 'v', 'cat', 'note'] as const;
 
@@ -115,44 +112,6 @@ export function exportDecisions(rows: readonly RecRow[], sheetIds: { entries: Se
   entries.sort((p, q) => (p.type + p.data.id < q.type + q.data.id ? -1 : 1));
   const counts = { lines: Object.keys(lines).length, legacy, entries: entries.filter((e) => e.type === 'fin_e').length, templates: entries.filter((e) => e.type === 'fin_t').length };
   return { d: { v: 1, at, lines, entries }, problems, counts };
-}
-
-/** The classification of the lines no decision and no link decides (the v2 rebuild's confirm.json, its patterns): a
- *  pattern is folded (fold.ts foldKey) and matches a line whose folded memo contains it. */
-export interface Rules {
-  /** The last date decided now (YYYY-MM-DD): undecided lines after it stay pending. */
-  cutoff: string;
-  /** Lines left pending (the desk decides them). */
-  pending: string[];
-  /** Lines not spending (v 'n'): money moved between my own accounts, say. */
-  notSpending: string[];
-  /** A transfer to the other member: such a debit unlinked blocks (record its settlement), unless `pending` names it. */
-  toB: string[];
-  /** A transfer from the other member: such a credit unlinked blocks likewise. */
-  fromB: string[];
-}
-export const PATTERNS = ['pending', 'notSpending', 'toB', 'fromB'] as const;
-export type PatternKey = (typeof PATTERNS)[number];
-
-/** rules.json checked: `cutoff`, `toB` and `fromB` required ([] says none), `pending` and `notSpending` optional. */
-export function readRules(v: unknown): { r: Rules; problems: string[] } {
-  const problems: string[] = [];
-  const o = isObj(v) ? v : {};
-  if (!isObj(v)) problems.push('rules.json: not an object');
-  unknownKeys('rules.json', o, ['cutoff', ...PATTERNS], problems);
-  if (!isLocalDate(o.cutoff)) problems.push('rules.json: cutoff missing or not a date (YYYY-MM-DD)');
-  const strings = (k: PatternKey): string[] => {
-    const a = o[k];
-    if (a === undefined && (k === 'pending' || k === 'notSpending')) return [];
-    if (Array.isArray(a) && a.every((x) => typeof x === 'string')) {
-      if (a.some((p) => !foldKey(p))) problems.push(`rules.json: ${k} has an empty pattern (it would match every line)`);
-      return a as string[];
-    }
-    problems.push(`rules.json: ${k} ${a === undefined ? 'missing (required: [] for none)' : 'not a list of strings'}`);
-    return [];
-  };
-  const pats = Object.fromEntries(PATTERNS.map((k) => [k, strings(k)])) as Record<PatternKey, string[]>;
-  return { r: { cutoff: String(o.cutoff), ...pats }, problems };
 }
 
 /** pairs.json: links neither rule finds (a date a day or two off: the line's date and signed yen, the entry's id), and

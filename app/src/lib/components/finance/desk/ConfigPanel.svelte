@@ -5,7 +5,7 @@
   import { untrack } from 'svelte';
   import { FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
   import { percentBp } from '#lib/finance/money.ts';
-  import { sameData } from '#lib/finance/sameData.ts';
+  import { sameData } from '#lib/contract/sameData.ts';
   import { shareText } from '../entryDraft.ts';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';

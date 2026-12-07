@@ -1,7 +1,7 @@
 // How much of an expense the payer covers: the payer's own share (basis points, contract/finance.ts), so the other owes
 // the rest and a settlement (share 0) needs no case of its own. Ported from the shared-expense app's split.js. Pure.
-import { FIN_BP, FIN_CFG_DEFAULT, isBp, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
-import type { PersonId } from '#lib/types.ts';
+import { FIN_BP, FIN_CFG_DEFAULT, isBp, type FinConfig, type FinEntry } from '../contract/finance.ts';
+import type { PersonId } from '../types.ts';
 
 /** The share `payer` covers by default on an expense they paid: their own key, never mirrored from the other's (A
  *  80 % and B 80 % is coherent: each bears 80 % of what they pay). A malformed one is the even split. */

@@ -1,6 +1,6 @@
 // The recurring months a bank line may be (desk/bankStage.ts's suggestion): recurring.ts's months, near a day. Apart
 // from recurring.ts so the phones' first load (which carries that module whole) never carries this. Pure.
-import { isMonthKey, type FinTemplate } from '#lib/contract/finance.ts';
+import { isMonthKey, type FinTemplate } from '../contract/finance.ts';
 import { shiftMonth } from './dates.ts';
 import { fitsAmount, recurringRows, type FinDraft, type Ids } from './recurring.ts';
 

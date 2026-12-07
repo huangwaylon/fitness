@@ -15,9 +15,14 @@ export interface SourceLine {
   bad: string[];
 }
 
+/** The formats read (each a file of this folder: sources/index.ts SOURCES). */
+export type FormatId = 'sony-futsu';
+
 export interface Source {
   /** The format's id (ACCOUNTS' `fmt`). */
-  fmt: string;
+  fmt: FormatId;
+  /** Its name, the desk's words: the bank, the account, the file. */
+  name: string;
   /** Whether a table is this format's (its first rows looked at). */
   detect(rows: readonly (readonly string[])[]): boolean;
   /** The table's lines, in the file's order; its other rows (headings, totals) counted. */

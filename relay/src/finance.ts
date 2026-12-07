@@ -6,6 +6,7 @@ import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finEntryOf, finNet, type FinEntry, type F
 import { FIN_TYPES, isFinType, isOwnerType, ownerOfId, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { finBankOf, linkAgrees, type FinBank } from '../../app/src/lib/contract/finBank.ts';
 import { parseBankKey } from '../../app/src/lib/contract/bankKey.ts';
+import { sameData } from '../../app/src/lib/contract/sameData.ts';
 import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { eventRow, lateRows, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
 import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
@@ -66,18 +67,13 @@ const DRIFT_IDS_MAX = 50;
 /** A run of groups (`finlog {run}`): `run-` and a stamp (the desk's import), or `run-src-` and one (scripts/fin-sources.ts;
  *  v2's `run-rebuild-`), its groups `<run>-<i>`. */
 const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-((rebuild|src)-)?\w{1,40}$/.test(v);
-/** A value as JSON with its objects' keys sorted (two payloads equal whatever their key order). */
-function canon(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
-  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon((v as Record<string, unknown>)[k])}`).join(',')}}`;
-  return JSON.stringify(v) ?? 'null';
-}
-/** A JSON text's canonical form (keys sorted), or the text marked when it isn't JSON. */
-const canonText = (t: string): string => {
+/** Whether two JSON texts say the same (contract/sameData.ts: keys in any order); a text that isn't JSON only itself. */
+const sameText = (a: string, b: string): boolean => {
+  if (a === b) return true;
   try {
-    return canon(JSON.parse(t));
+    return sameData(JSON.parse(a), JSON.parse(b));
   } catch {
-    return `!${t}`;
+    return false;
   }
 };
 type LogCols = { seq: number; at: string; who: string; type: string; id: string; before: string | null; after: string; g: string | null };
@@ -117,7 +113,7 @@ export class FinCore {
   /** An op kept (store.ts keep): its row of fin_log, in the op's transaction; none when it changes nothing
    *  (`after` the data `before` was, whatever its keys' order). `g`: its batch (FIN_LOG_G). */
   note(at: string, who: Who, type: FinType, id: string, before: string | null, after: string, g: string | null = null): void {
-    if (before !== null && (before === after || canonText(before) === canonText(after))) return;
+    if (before !== null && sameText(before, after)) return;
     this.b.io.sql.exec('INSERT INTO fin_log (at, who, type, id, before, after, g) VALUES (?, ?, ?, ?, ?, ?, ?)', at, who, type, id, before, after, g);
   }
 
@@ -338,7 +334,7 @@ export class FinCore {
     const drifted: string[] = [];
     for (const [slot, data] of held) {
       const after = last.get(slot);
-      if (after === undefined || (after !== data && canonText(after) !== canonText(data))) drifted.push(slot);
+      if (after === undefined || !sameText(after, data)) drifted.push(slot);
     }
     for (const slot of last.keys()) if (!held.has(slot)) drifted.push(slot);
     const slots: FinEntry[] = [], logged: FinEntry[] = [];

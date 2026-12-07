@@ -2,14 +2,17 @@
 // read by the relay's check (contract/shopCheck.ts validEvent, relay/src/store.ts keep) and the desk; never a phone's.
 // A line holds the statement's FACTS (id, acct, d, yen, bal, memo, gone) and its owner's DECISION: `x` the entry it
 // is (a shared expense, a refund or a settlement: told by that entry's `k` and sign), `v` personal or not spending;
-// neither: pending. Among the facts only memo, bal and gone ever change (the relay refuses the rest). Pure.
+// neither: pending; `r` the import rule that decided it (provenance: cleared when a person changes the decision; the
+// line's `note` is its person's own, never a rule's words). Among the facts only memo, bal and gone ever change (the
+// relay refuses the rest). Pure.
 import type { PersonId } from '../types.ts';
 import { isLocalDate } from './api.ts';
-import { cleanLine } from './text.ts';
+import { isClean } from './text.ts';
 import { isInt, isMs, only } from './ops.ts';
 import { isAcct, parseBankKey, type AcctId } from './bankKey.ts';
 import { FIN_AMT_MAX, FIN_CAT, FIN_DESC, type FinEntry } from './finance.ts';
 import { isFinId, ownerOfId } from './finSlot.ts';
+import { RULE_ID } from './finRules.ts';
 
 type Rec = Record<string, unknown>;
 
@@ -26,6 +29,8 @@ export interface FinBank {
   x?: string;
   v?: 'p' | 'n';
   cat?: string;
+  /** The import rule (contract/finRules.ts, its id) that decided it, till a person decides otherwise. */
+  r?: string;
   note?: string;
 }
 
@@ -34,28 +39,29 @@ const BAL_MAX = 100_000_000_000;
 /** The facts that never change once a line is kept (the relay refuses an op that changes one). @public (relay/src/store.ts) */
 export const BANK_FIXED = ['acct', 'd', 'yen'] as const;
 
-const isClean = (v: unknown, max: number): v is string => typeof v === 'string' && cleanLine(v, max) === v;
+const isText = (v: unknown, max: number): v is string => isClean(v, max, true);
 
 /** A line from an op's data, its known keys only, each well-formed (texts already clean, the memo NFKC), or null: its
  *  id `<P>:…`, a key (contract/bankKey.ts) naming its own account, date and yen; yen never 0, a decision `x` or `v`
- *  (never both), `cat` only on a personal line. (An id of another shape is a line kept before the keys were readable,
+ *  (never both), `cat` only on a personal line, `r` (a rule's id) only on a decided one. (An id of another shape is a line kept before the keys were readable,
  *  read as it is: the relay keeps no new one, relay/src/store.ts finRefusal.) */
 export function finBankOf(d: Rec): FinBank | null {
-  if (!only(d, ['id', 'acct', 'd', 'yen', 'bal', 'memo', 'gone', 'x', 'v', 'cat', 'note'])) return null;
+  if (!only(d, ['id', 'acct', 'd', 'yen', 'bal', 'memo', 'gone', 'x', 'v', 'cat', 'r', 'note'])) return null;
   if (!isFinId(d.id) || !ownerOfId(d.id) || !isAcct(d.acct) || !isLocalDate(d.d) || !isInt(d.yen, -FIN_AMT_MAX, FIN_AMT_MAX) || d.yen === 0) return null;
   const k = parseBankKey(d.id);
   if (k && (k.acct !== d.acct || k.d !== d.d || k.yen !== d.yen)) return null;
-  if ((d.bal !== null && !isInt(d.bal, -BAL_MAX, BAL_MAX)) || !isClean(d.memo, FIN_DESC) || d.memo.normalize('NFKC') !== d.memo) return null;
+  if ((d.bal !== null && !isInt(d.bal, -BAL_MAX, BAL_MAX)) || !isText(d.memo, FIN_DESC) || d.memo.normalize('NFKC') !== d.memo) return null;
   if (d.gone !== undefined && !isMs(d.gone)) return null;
   if (d.x !== undefined && (!isFinId(d.x) || d.v !== undefined)) return null;
   if (d.v !== undefined && d.v !== 'p' && d.v !== 'n') return null;
-  if (d.cat !== undefined && (d.v !== 'p' || !isClean(d.cat, FIN_CAT))) return null;
-  if (d.note !== undefined && !isClean(d.note, FIN_DESC)) return null;
+  if (d.cat !== undefined && (d.v !== 'p' || !isText(d.cat, FIN_CAT))) return null;
+  if (d.r !== undefined && (typeof d.r !== 'string' || !RULE_ID.test(d.r) || (d.x === undefined && d.v === undefined))) return null;
+  if (d.note !== undefined && !isText(d.note, FIN_DESC)) return null;
   return {
     id: d.id, acct: d.acct, d: d.d, yen: d.yen, bal: d.bal as number | null, memo: d.memo,
     ...(d.gone !== undefined && { gone: d.gone as number }), ...(d.x !== undefined && { x: d.x as string }),
     ...(d.v !== undefined && { v: d.v as 'p' | 'n' }), ...(d.cat !== undefined && { cat: d.cat as string }),
-    ...(d.note !== undefined && { note: d.note as string })
+    ...(d.r !== undefined && { r: d.r as string }), ...(d.note !== undefined && { note: d.note as string })
   };
 }
 

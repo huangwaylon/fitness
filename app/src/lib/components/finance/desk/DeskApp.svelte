@@ -12,7 +12,7 @@
   import type { FinRules } from '#lib/contract/finRules.ts';
   import { localDateAt } from '#lib/contract/tokyo.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
-  import { sameData } from '#lib/finance/sameData.ts';
+  import { sameData } from '#lib/contract/sameData.ts';
   import { PEOPLE } from '#lib/config/people.ts';
   import { DeskStore } from './deskStore.svelte.ts';
   import { idFor } from './batchKind.ts';
@@ -301,7 +301,7 @@
           onhistory={(t) => openDrawer({ type: 'fin_t', id: t.id, title: t.desc })} />
       {:else if tab === 'bank'}
         <Lazy load={() => import('./BankPanel.svelte')}>{#snippet children(BankPanel)}
-          <BankPanel bank={store.bank} {ledger} {me} {say} focus={bankFocus} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
+          <BankPanel bank={store.bank} {ledger} {me} {names} rules={store.rules} {say} focus={bankFocus} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
         {/snippet}</Lazy>
       {:else if tab === 'settings'}
         <ConfigPanel config={ledger.config} {names} onsave={saveConfig} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} {me} rules={store.rules} onrules={saveRules} />

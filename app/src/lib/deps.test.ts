@@ -252,7 +252,7 @@ describe('English Study’s banks', () => {
 });
 
 describe('the relay boundary', () => {
-  it('relay/ (its code, tests and scripts) imports from the app only contract/, and contract/ reaches only itself, types.ts and random.ts', () => {
+  it('relay/src (the Worker) imports from the app only contract/; its tools (scripts, tests) contract/, the money\'s stage (lib/finance/) and the names (config/people.ts); contract/ reaches only itself, types.ts and random.ts', () => {
     const RELAY = resolve(LIB, '../../../relay');
     const APP = resolve(LIB, '../..');
     const walk = (d: string): string[] => readdirSync(d).flatMap((f) => {
@@ -261,20 +261,23 @@ describe('the relay boundary', () => {
     });
     const seen: string[] = [];
     const bad: string[] = [];
-    for (const f of ['src', 'test', 'scripts'].flatMap((d) => walk(join(RELAY, d))))
-      for (const [, spec] of readFileSync(f, 'utf8').matchAll(/(?<![\w'".-])(?:from|import)\s*\(?\s*['"]([^'"\s,]+)['"]/g)) {
-        if (!spec.startsWith('.')) continue;
-        const target = fileOf(resolve(dirname(f), spec));
-        if (!target.startsWith(`${APP}/`)) continue;
-        seen.push(target);
-        if (!target.startsWith(join(LIB, 'contract/'))) bad.push(`${relative(RELAY, f)} → ${relative(APP, target)}`);
-      }
+    const contract = (f: string) => f.startsWith(join(LIB, 'contract/')) || f === join(LIB, 'types.ts') || f === join(LIB, 'random.ts');
+    const tool = (f: string) => contract(f) || f.startsWith(join(LIB, 'finance/')) || f === join(LIB, 'config/people.ts');
+    for (const dir of ['src', 'test', 'scripts'])
+      for (const f of walk(join(RELAY, dir)))
+        for (const [, spec] of readFileSync(f, 'utf8').matchAll(/(?<![\w'".-])(?:from|import)\s*\(?\s*['"]([^'"\s,]+)['"]/g)) {
+          if (!spec.startsWith('.')) continue;
+          const target = fileOf(resolve(dirname(f), spec));
+          if (!target.startsWith(`${APP}/`)) continue;
+          seen.push(target);
+          const ok = dir === 'src' ? contract : tool;
+          // (what it reaches in turn too: the Worker the contract alone, the tools the stage)
+          for (const r of [target, ...reachable(target)]) if (!ok(r)) bad.push(`${relative(RELAY, f)} → ${relative(APP, r)}`);
+        }
     expect(seen.length).toBeGreaterThan(10); // the scan found the relay's imports
-    expect(bad).toEqual([]);
-    // what the relay bundles through the contract
-    const ok = (f: string) => f.startsWith(join(LIB, 'contract/')) || f === join(LIB, 'types.ts') || f === join(LIB, 'random.ts');
-    const reached = new Set(seen.flatMap((f) => [f, ...reachable(f)]));
-    expect([...reached].filter((f) => !ok(f)).map((f) => relative(APP, f))).toEqual([]);
+    expect([...new Set(bad)]).toEqual([]);
+    const fromContract = [...graph.keys()].filter((f) => f.startsWith(join(LIB, 'contract/')) && !/\.test\.ts$/.test(f)).flatMap((f) => [...reachable(f)]);
+    expect([...new Set(fromContract)].filter((f) => !contract(f)).map((f) => relative(APP, f))).toEqual([]);
   });
 });
 
@@ -363,12 +366,33 @@ describe('the statement readers stay with the desk', () => {
   it('only the desk and the readers themselves import contract/table.ts, bankMemo.ts and sources/; no phone ever reaches them', () => {
     const readers = [join(LIB, 'contract/table.ts'), join(LIB, 'contract/bankMemo.ts'), ...readdirSync(join(LIB, 'contract/sources')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'contract/sources', f))];
     for (const f of readers) expect(existsSync(f), f).toBe(true);
-    const own = (f: string) => readers.includes(f) || relative(LIB, f).startsWith('components/finance/desk/');
+    const own = (f: string) => readers.includes(f) || relative(LIB, f).startsWith('components/finance/desk/') || relative(LIB, f).startsWith('finance/import/') || f === join(LIB, 'contract/statement.ts') || f === join(LIB, 'contract/bankKey.ts'); // (bankKey: the formats' ids, a type)
     expect([...graph].filter(([f, to]) => !own(f) && to.some((t) => readers.includes(t))).map(([f]) => relative(LIB, f))).toEqual([]);
     // (every import followed, the lazy ones too: /money's phone page and the island's お金 sheet; the desk is the route's own chunk)
     for (const r of ['components/finance/MoneyApp.svelte', 'components/finance/MoneySheet.svelte']) expect(readers.filter((f) => reachable(join(LIB, r)).has(f)).map((f) => relative(LIB, f)), r).toEqual([]);
     // the check can see them: the desk's import reaches the adapters
     expect(reachable(join(LIB, 'components/finance/desk/BankImport.svelte')).has(join(LIB, 'contract/sources/sony-futsu.ts'))).toBe(true);
+  });
+});
+
+describe('the desk\'s code stays off the phones\' and the island\'s loads', () => {
+  it('the rules (contract/finRules.ts), the record\'s check (shopCheck.ts), the desk (components/finance/desk/) and the import\'s stage (lib/finance/import/): never reached from the island, the お金 sheet or the /money phone app, lazy imports too (but the desk\'s own chunk)', () => {
+    const banned = (f: string) => {
+      const r = relative(LIB, f);
+      // (the desk's words and batch kinds the phones' History shares: labels.ts, batchKind.ts, exportRows.ts' Cell)
+      return r === 'contract/finRules.ts' || r === 'contract/shopCheck.ts' || r.startsWith('finance/import/') || (r.startsWith('components/finance/desk/') && !/desk\/(labels|batchKind|exportRows)\.ts$/.test(r));
+    };
+    for (const f of ['contract/finRules.ts', 'contract/shopCheck.ts', 'finance/import/prepare.ts', 'components/finance/desk/DeskApp.svelte']) expect(existsSync(join(LIB, f)), f).toBe(true);
+    // (the /money app opens the desk by a lazy import of DeskApp: its own chunk, load-budget.ts keeps it off the first load)
+    const phone = (start: string) => {
+      const seen = new Set<string>(), todo = [start];
+      while (todo.length) for (const g of graph.get(todo.pop()!) ?? []) if (!seen.has(g) && !g.endsWith('desk/DeskApp.svelte')) (seen.add(g), todo.push(g));
+      return seen;
+    };
+    for (const r of ['components/finance/MoneyApp.svelte', 'components/finance/MoneySheet.svelte', 'components/finance/MoneyView.svelte', 'model/state.ts'])
+      expect([...phone(join(LIB, r))].filter(banned).map((f) => relative(LIB, f)), r).toEqual([]);
+    // the check can see them: the desk reaches the stage
+    expect(reachable(join(LIB, 'components/finance/desk/DeskApp.svelte')).has(join(LIB, 'finance/import/prepare.ts'))).toBe(true);
   });
 });
 

@@ -37,3 +37,7 @@ export function cleanLine(raw: unknown, max: number): string {
   return out;
 }
 const lines = new Map<number, Map<string, string>>();
+
+/** Whether a value is a text as the record keeps it: one clean line (cleanLine) of at most `max` characters, '' only
+ *  when `empty`. THE check of the contract's texts (the money's, the board's, the wedding's, the lists'). */
+export const isClean = (v: unknown, max: number, empty = false): v is string => typeof v === 'string' && (v === '' ? empty : cleanLine(v, max) === v);

@@ -6,9 +6,9 @@ name: Relay checks
 on:
   push:
     branches: [main]
-    paths: ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', '.github/workflows/relay.yml']
+    paths: ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/finance/**', 'app/src/lib/config/people.ts', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', '.github/workflows/relay.yml']
   pull_request:
-    paths: ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', '.github/workflows/relay.yml']
+    paths: ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/finance/**', 'app/src/lib/config/people.ts', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', '.github/workflows/relay.yml']
   workflow_dispatch:
 
 permissions:

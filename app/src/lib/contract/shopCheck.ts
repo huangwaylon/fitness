@@ -9,7 +9,7 @@ import { TALLY_PAST_DAYS, validEventData } from './record.ts';
 import { finValid } from './finance.ts';
 import { finBankOf } from './finBank.ts';
 import { finRulesOf } from './finRules.ts';
-import { isFinType } from './finSlot.ts';
+import { isFinType, type FinType } from './finSlot.ts';
 import { addDays, localDateAt, nextDay } from './tokyo.ts';
 import type { LocalDate } from '../types.ts';
 
@@ -35,8 +35,18 @@ export function shopPriced(type: 'sell' | 'buy' | 'buy_starts', d: Record<string
   return row.data.price === buyPrice(row.data.item) && row.data.d >= addDays(today, -TALLY_PAST_DAYS) && row.data.d <= nextDay(today);
 }
 
+/** The money's check, a type each (contract/finSlot.ts FIN_TYPES: a new type without one doesn't compile): an entry, a
+ *  recurring cost, the config (contract/finance.ts), a bank line (finBank.ts), import rules (finRules.ts: the shape
+ *  written now alone). Here, not in record.ts, which the phones' first load holds. */
+const FIN_CHECK: { readonly [T in FinType]: (d: Record<string, unknown>) => boolean } = {
+  fin_e: (d) => finValid('fin_e', d),
+  fin_t: (d) => finValid('fin_t', d),
+  fin_c: (d) => finValid('fin_c', d),
+  fin_b: (d) => finBankOf(d) !== null,
+  fin_r: (d) => finRulesOf(d) !== null
+};
+
 /** The record's whole check of an event's data (`now`: the server's clock): contract/record.ts validEventData's, a
- *  shop event's prices, and the shared money's ops (contract/finance.ts finValid, a bank line contract/finBank.ts finBankOf: here, not in record.ts, which the
- *  phones' first load holds). @public (relay/src/store.ts) */
+ *  shop event's prices, and the shared money's ops (FIN_CHECK). @public (relay/src/store.ts) */
 export const validEvent = (type: string, d: Record<string, unknown>, now: number): boolean =>
-  isFinType(type) ? (type === 'fin_b' ? finBankOf(d) !== null : type === 'fin_r' ? finRulesOf(d) !== null : finValid(type, d)) : validEventData(type, d, now) && (!isShopEvent(type) || shopPriced(type, d, localDateAt(now)));
+  isFinType(type) ? FIN_CHECK[type](d) : validEventData(type, d, now) && (!isShopEvent(type) || shopPriced(type, d, localDateAt(now)));

@@ -1,9 +1,10 @@
 <script lang="ts">
   // A row's 履歴 (DeskApp.svelte): one entry's, recurring cost's or the config's changes, newest first, each field
   // before → after. A drawer at the right; ✕ or Esc (DeskApp's keys) closes it.
+  import { changeRows } from './rules.ts';
   import { untrack } from 'svelte';
   import type { PersonId } from '#lib/types.ts';
-  import { fieldDiffs, whenText, whoName, type HistoryTarget, type LogFilter, type LogRead } from '../history.ts';
+  import { whenText, whoName, type HistoryTarget, type LogFilter, type LogRead } from '../history.ts';
   import { FeedPager } from '../history.svelte.ts';
 
   interface Props {
@@ -50,7 +51,7 @@
             {#if undo}<span class="tag">Undo</span>{:else if c.kind === 'add'}<span class="tag">Added</span>{/if}
           </div>
           <ul class="chg">
-            {#each fieldDiffs(c, names) as f (f.k)}
+            {#each changeRows(c, names) as f (f.k)}
               <li data-log-field={f.k}><span class="k">{f.label}</span> {#if f.was !== null}<span class="was">{f.was}</span>{' → '}{/if}<span class="now">{f.now}</span></li>
             {/each}
           </ul>

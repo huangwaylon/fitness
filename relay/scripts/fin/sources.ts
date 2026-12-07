@@ -1,30 +1,26 @@
 // The sources tool's bank statements (docs/finance.md "Sources"): a file of an account (contract/bankKey.ts ACCOUNTS)
-// read by its format's adapter (contract/sources/), each line keyed as the desk keys it. With them, the two older
-// keys the tool alone still knows: v2's UUID line ids (the record's lines before the readable keys: export maps their
+// read by THE statement reader (contract/statement.ts), each line keyed as the desk keys it. With them (MIGRATION:
+// deleted at the cutover), the two older keys the tool alone still knows: v2's UUID line ids (the record's lines before the readable keys: export maps their
 // decisions to the new keys) and the retired desk import's entry seed (a link rule for undecided lines). Both go with
 // --wipe at the cutover. Pure (node:crypto's SHA-1).
 import { createHash } from 'node:crypto';
-import { ACCOUNTS, keyLines, type AcctId } from '../../../app/src/lib/contract/bankKey.ts';
-import { SOURCES, type SourceLine } from '../../../app/src/lib/contract/sources/index.ts';
-import { decodeBytes, parseTable } from '../../../app/src/lib/contract/table.ts';
+import type { AcctId } from '../../../app/src/lib/contract/bankKey.ts';
+import { readStatement as read, type StatementLine } from '../../../app/src/lib/contract/statement.ts';
+import type { SourceLine } from '../../../app/src/lib/contract/sources/index.ts';
 import type { PersonId } from '../../../app/src/lib/contract/api.ts';
 
-/** A statement's line with its key and owner. */
-export interface KeyedLine extends SourceLine { key: string; owner: PersonId; acct: AcctId }
-/** One account's statement read: its lines in the file's order, keyed; `other` its rows that aren't lines. */
+/** A statement's line (contract/statement.ts: its key, null when it can't be read) with its owner and account. */
+export interface KeyedLine extends StatementLine { owner: PersonId; acct: AcctId }
+/** One account's statement read: its lines oldest first, keyed; `other` its rows that aren't lines; `seeds` the
+ *  retired import's entry ids (MIGRATION: deleted at the cutover). */
 export interface Statement { acct: AcctId; owner: PersonId; lines: KeyedLine[]; other: number; seeds: string[] }
 
-/** A statement's bytes (UTF-8 or Shift_JIS) as its account's lines, or an error (said without a value). */
+/** A statement's bytes (UTF-8 or Shift_JIS) as its account's lines (THE reader: contract/statement.ts), or an error
+ *  (said without a value). */
 export function readStatement(acct: AcctId, owner: PersonId, bytes: Uint8Array): Statement | { error: string } {
-  const decoded = decodeBytes(bytes);
-  if ('error' in decoded) return { error: decoded.error };
-  const src = SOURCES[ACCOUNTS[acct].fmt];
-  const rows = parseTable(decoded.text);
-  if (!src.detect(rows)) return { error: `not a ${src.fmt} statement` };
-  const { lines, other } = src.read(rows);
-  const ordered = src.order === 'asc' ? lines : [...lines].reverse();
-  const keys = keyLines(owner, acct, ordered.map((l) => ({ d: l.d ?? '', yen: l.yen ?? 0 })));
-  return { acct, owner, other, lines: ordered.map((l, i) => ({ ...l, key: keys[i], owner, acct })), seeds: oldSeedIds(ordered) };
+  const st = read(bytes, owner, acct);
+  if ('error' in st) return st;
+  return { acct, owner, other: st.other, lines: st.lines.map((l) => ({ ...l, owner, acct })), seeds: oldSeedIds(st.lines) };
 }
 
 /** A UUID v5 (RFC 4122: SHA-1 of the namespace's bytes and the name's UTF-8), as Python's uuid.uuid5 makes it. */

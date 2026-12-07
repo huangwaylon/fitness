@@ -12,7 +12,7 @@
 // Shared by the record (relay/src/store.ts), the model (model/state.ts) and the sheet's store
 // (components/todo/todo.svelte.ts); pure and dependency-free (the plain text rules: contract/text.ts).
 import type { Who } from '../types.ts';
-import { BREAKS, cleanLine, STRIP } from './text.ts';
+import { BREAKS, cleanLine, isClean, STRIP } from './text.ts';
 import { AHEAD_MS, isMs, newOpId, only } from './ops.ts';
 import { beats, Book, foldOnce, type Queued, type Verdict } from './book.ts';
 import { dueOf, remFits, type Rem } from './todoDue.ts';
@@ -62,7 +62,6 @@ export function todoClean(d: Rec): Rec {
   return out;
 }
 
-const isClean = (v: unknown, max: number): v is string => typeof v === 'string' && v !== '' && cleanLine(v, max) === v;
 const isOrd = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= ORD_MAX;
 /** A reminder's people: 1–3 distinct of A, B, G. */
 const isTo = (v: unknown): v is Who[] => Array.isArray(v) && v.length >= 1 && v.length <= 3 && new Set(v).size === v.length && v.every((x) => x === 'A' || x === 'B' || x === 'G');

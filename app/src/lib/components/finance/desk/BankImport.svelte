@@ -13,13 +13,14 @@
   // Nothing ever sets a new entry's memo but a person: it is the line's (memoDesc).
   import { tick } from 'svelte';
   import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
-  import type { AcctId } from '#lib/contract/bankKey.ts';
-  import type { Source, SourceLine } from '#lib/contract/sources/index.ts';
+  import { ACCOUNTS, type AcctId } from '#lib/contract/bankKey.ts';
+  import type { Source } from '#lib/contract/sources/index.ts';
+  import type { StatementLine } from '#lib/contract/statement.ts';
   import type { FinBank } from '#lib/contract/finBank.ts';
   import { memoParts } from '#lib/contract/bankMemo.ts';
-  import { rulesWith, type FinRule, type FinRules } from '#lib/contract/finRules.ts';
+  import { describeRule, rulesWith, type FinRules, type RuleBody } from '#lib/contract/finRules.ts';
   import RuleForm from './RuleForm.svelte';
-  import type { RuleDraft } from './rules.ts';
+  import { draftFromLine, type RuleDraft } from './rules.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
   import { otherOf } from '#lib/finance/split.ts';
@@ -27,7 +28,7 @@
   import Sheet from '../../ui/Sheet.svelte';
   import { BATCH_MAX, inverseOps, logOps, type Batch } from './batches.ts';
   import { idFor } from './batchKind.ts';
-  import { ACCT_NAME, apply, importRun, inLineView, isIncluded, isReviewable, prepared, type LineEdit, type LineView, type StagedLine } from './bankStage.ts';
+  import { apply, importRun, inLineView, isIncluded, isOffer, isReviewable, prepared, type LineEdit, type LineView, type StagedLine } from './bankStage.ts';
   import { balanceLine, splitText, SPLIT_PRESETS } from './labels.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { newEntryId } from '../source.ts';
@@ -37,9 +38,10 @@
   import './import.css';
 
   interface Props {
-    lines: SourceLine[];
+    /** The statement's lines, oldest first and keyed (contract/statement.ts). */
+    lines: StatementLine[];
     /** The file's format (its traits: order, balances, whole days). */
-    source: Pick<Source, 'order' | 'balance' | 'wholeDays'>;
+    source: Pick<Source, 'balance' | 'wholeDays'>;
     /** The account picked (ImportPanel: those of the file's format). */
     acct: AcctId;
     /** Whether its statements list every line (ACCOUNTS `complete`): else nothing is marked missing. */
@@ -110,18 +112,18 @@
   function setInc(keys: readonly string[], on: boolean): void {
     const ok = keys.filter((k) => { const l = byKey.get(k); return l && isReviewable(l); });
     if (!ok.length) return;
-    patch(ok, () => ({ inc: on }));
+    patch(ok, () => ({ included: on }));
     keep = new Set([...keep, ...ok]);
   }
   function preset(l: StagedLine, ps: number): void {
     if (!isReviewable(l)) return;
-    patch([l.key], () => ({ ps, inc: true, ...(l.act.k === 'link' ? { act: { k: 'new' as const } } : {}) }));
+    patch([l.key], () => ({ ps, included: true, ...(l.act.k === 'link' ? { act: { k: 'new' as const } } : {}) }));
     keep = new Set([...keep, l.key]);
   }
   /** A new entry instead of the suggested link (or back to it). */
-  const asNew = (l: StagedLine): void => patch([l.key], () => ({ act: { k: 'new' }, inc: true }));
+  const asNew = (l: StagedLine): void => patch([l.key], () => ({ act: { k: 'new' }, included: true }));
   /** A differs line's old entry: linked again (its new act dropped), or deleted on commit (or kept after all). */
-  const relink = (l: StagedLine): void => void (l.old && patch([l.key], () => ({ act: { k: 'link', id: l.old!.id }, inc: true, old: undefined })));
+  const relink = (l: StagedLine): void => void (l.old && patch([l.key], () => ({ act: { k: 'link', id: l.old!.id }, included: true, old: undefined })));
   const delOld = (l: StagedLine, on: boolean): void => patch([l.key], () => ({ old: on ? 'del' : undefined }));
   const included = $derived(staged.filter(isIncluded));
   /** A decided line's entry renamed as the bank now names the shop (or kept as it was). */
@@ -133,7 +135,7 @@
   function toggle(pos: number, range = false): void {
     const l = visible[pos];
     if (!l || !isReviewable(l)) return;
-    const on = !l.inc;
+    const on = !l.included;
     if (range && anchor !== null) {
       const [a, b] = anchor < pos ? [anchor, pos] : [pos, anchor];
       setInc(visible.slice(a, b + 1).map((x) => x.key), on);
@@ -174,7 +176,7 @@
   type Col = 'desc' | 'ps' | 'cat';
   let editing = $state<{ key: string; col: Col; value: string } | null>(null);
   function startEdit(l: StagedLine, col: Col): void {
-    editing = { key: l.key, col, value: col === 'ps' ? shareText(l.e.ps) : l.e[col] };
+    editing = { key: l.key, col, value: col === 'ps' ? shareText(l.entry.ps) : l.entry[col] };
   }
   function commitEdit(): void {
     if (!editing) return;
@@ -244,17 +246,13 @@
   }
   // ---- Make a rule: from a line, its shop and its choice now (put first: it wins over the rules before it) ----
   let ruleDraft = $state<RuleDraft | null>(null);
-  function makeRule(l: StagedLine): void {
-    const shop = memoParts(l.memo).shop.slice(0, 40);
-    const on = isIncluded(l) && l.act.k === 'new';
-    ruleDraft = { pats: shop, act: on ? 'share' : l.off, pct: shareText(on ? l.e.ps : share), cat: l.e.cat };
-  }
-  function ruleSaved(r: FinRule): void {
+  const makeRule = (l: StagedLine): void => void (ruleDraft = draftFromLine(l, share));
+  function ruleSaved(r: RuleBody): void {
     const next = rulesWith(rules, me, { rule: r, first: true });
     if (!next) return say('Rules are 200 at most');
     ruleDraft = null;
-    onrules(next, `Rule: ${r.match[0]}`);
-    say(`Rule made: ${r.match[0]}`);
+    onrules(next, `Rule: ${describeRule(r)}`);
+    say(`Rule made: ${describeRule(r)}`);
   }
 
   const signed = (y: number): string => (y > 0 ? `+${yen(y)}` : yen(y));
@@ -263,7 +261,7 @@
 
 <div class="bankimp" data-imp-bank>
   <div class="bar" data-imp-chain={chain}>
-    <strong>{ACCT_NAME[acct]}</strong>
+    <strong>{ACCOUNTS[acct].name}</strong>
     <span data-imp-summary>{prep.count} {prep.count === 1 ? 'line' : 'lines'}{prep.lo ? `, ${prep.lo} – ${prep.hi}` : ''}{summary ? `: ${summary}` : ''}</span>
     {#if chain === 'ok'}<span class="soft">Balances checked line by line{complete ? '' : ' · this account’s statements may leave lines out: none marked missing'}</span>
     {:else if chain === 'none'}<span class="soft">No balance column: lines can’t be checked against each other</span>
@@ -288,7 +286,7 @@
       {#if k === 'new' || k === 'in' || counts[k] || view === k}<button type="button" class:warn={k === 'bad' || k === 'missing'} aria-pressed={view === k} onclick={() => setView(k)} data-imp-show={k}>{label} {counts[k]}</button>{/if}
     {/each}
     <span class="acts">
-      <button type="button" disabled={!visible.some((l) => isReviewable(l) && !l.inc)} onclick={() => setInc(visible.map((l) => l.key), true)} data-imp-include-all>Include all shown</button>
+      <button type="button" disabled={!visible.some((l) => isReviewable(l) && !l.included)} onclick={() => setInc(visible.map((l) => l.key), true)} data-imp-include-all>Include all shown</button>
       <button type="button" disabled={!visible.some(isIncluded)} onclick={() => setInc(visible.filter(isIncluded).map((l) => l.key), false)} data-imp-clear>Clear</button>
     </span>
   </div>
@@ -315,35 +313,35 @@
           {@const pos = first + k}
           {@const can = isReviewable(l)}
           {@const linked = entryOfAct(l)}
-          {@const writes = can && l.inc && l.act.k !== 'link'}
+          {@const writes = can && l.included && l.act.k !== 'link'}
           <!-- svelte-ignore a11y_click_events_have_key_events (the grid's keys: Space, ↑/↓) -->
-          <div class="tr g-{l.state}" class:inc={can && l.inc} class:cur={pos === cursor} role="row" tabindex={pos === cursor ? 0 : -1} aria-selected={can && l.inc}
-            onclick={(e) => rowClick(e, pos)} onfocus={() => (cursor = pos)} data-imp-line={l.key} data-imp-pos={pos} data-state={l.state} data-inc={String(can && l.inc)} data-offer={can && l.offer ? l.act.k : null}>
-            <span class="td" role="gridcell"><input type="checkbox" checked={can && l.inc} disabled={!can} tabindex="-1" aria-label="Include row {l.n ?? ''}" data-imp-inc /></span>
+          <div class="tr g-{l.state}" class:inc={can && l.included} class:cur={pos === cursor} role="row" tabindex={pos === cursor ? 0 : -1} aria-selected={can && l.included}
+            onclick={(e) => rowClick(e, pos)} onfocus={() => (cursor = pos)} data-imp-line={l.key} data-imp-pos={pos} data-state={l.state} data-inc={String(can && l.included)} data-offer={can && isOffer(l) ? l.act.k : null}>
+            <span class="td" role="gridcell"><input type="checkbox" checked={can && l.included} disabled={!can} tabindex="-1" aria-label="Include row {l.row ?? ''}" data-imp-inc /></span>
             <span class="td" role="gridcell" data-col="d"><span class="v">{l.d}</span></span>
             <span class="td" role="gridcell" data-col="desc" title={l.memo} data-memo={l.memo}>
               {#if editing?.key === l.key && editing.col === 'desc'}
                 <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="Memo" data-imp-edit />
-              {:else}<span class="v">{writes ? l.e.desc || l.label : l.label || '(no memo)'}</span>{/if}
+              {:else}<span class="v">{writes ? l.entry.desc || l.label : l.label || '(no memo)'}</span>{/if}
             </span>
             <span class="td num" role="gridcell" data-col="amt"><span class="v">{signed(l.yen)}</span></span>
             <span class="td split" role="gridcell" data-col="ps">
-              {#if !can || !l.inc}<span class="soft">{can ? (l.off === 'p' ? 'Personal' : 'Not spending') : '—'}</span>
+              {#if !can || !l.included}<span class="soft">{can ? (l.offAs === 'p' ? 'Personal' : 'Not spending') : '—'}</span>
               {:else if l.act.k === 'link'}<span class="soft">Linked</span>
               {:else if l.act.k === 'settle'}<span class="soft">Settlement</span>
               {:else if editing?.key === l.key && editing.col === 'ps'}
                 <input bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="Split (the payer’s %)" data-imp-edit />
               {:else}
-                {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" aria-pressed={l.e.ps === bp} title={splitText(bp)} onclick={() => preset(l, bp)} data-imp-preset={bp}>{splitText(bp).replaceAll(' ', '')}</button>{/each}
-                <button type="button" class="mini custom" aria-pressed={!(SPLIT_PRESETS as readonly number[]).includes(l.e.ps)} title="Another split: the payer’s %" onclick={() => startEdit(l, 'ps')} data-imp-custom>%</button>
-                <span class="otheryen" data-imp-other={finSplit(-l.yen, l.e.ps).otherYen}>{names[other]} {yen(finSplit(-l.yen, l.e.ps).otherYen)}</span>
+                {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" aria-pressed={l.entry.ps === bp} title={splitText(bp)} onclick={() => preset(l, bp)} data-imp-preset={bp}>{splitText(bp).replaceAll(' ', '')}</button>{/each}
+                <button type="button" class="mini custom" aria-pressed={!(SPLIT_PRESETS as readonly number[]).includes(l.entry.ps)} title="Another split: the payer’s %" onclick={() => startEdit(l, 'ps')} data-imp-custom>%</button>
+                <span class="otheryen" data-imp-other={finSplit(-l.yen, l.entry.ps).otherYen}>{names[other]} {yen(finSplit(-l.yen, l.entry.ps).otherYen)}</span>
               {/if}
             </span>
             <span class="td" role="gridcell" data-col="cat">
               {#if editing?.key === l.key && editing.col === 'cat'}
                 <input list="bimp-cats" bind:value={editing.value} onkeydown={editKeys} onblur={commitEdit} {@attach focus} aria-label="Category" data-imp-edit />
-              {:else if can && (writes || (!l.inc && l.off === 'p'))}
-                <button type="button" class="cell" class:soft={!l.e.cat} onclick={() => startEdit(l, 'cat')}>{l.e.cat || 'Uncategorized'}</button>
+              {:else if can && (writes || (!l.included && l.offAs === 'p'))}
+                <button type="button" class="cell" class:soft={!l.entry.cat} onclick={() => startEdit(l, 'cat')}>{l.entry.cat || 'Uncategorized'}</button>
               {:else if linked}<span class="v soft">{linked.cat}</span>{/if}
             </span>
             <span class="td why" role="gridcell" title={l.why} data-imp-why>
@@ -355,9 +353,9 @@
               {:else if l.delOld}
                 <span class="soft">Old entry deleted</span><button type="button" class="mini" onclick={() => delOld(l, false)} data-imp-keepold>Keep it</button>
               {/if}
-              {#if can && l.offer && !l.inc}<button type="button" class="mini" title="Include it as suggested (or its tick, or Space)" onclick={() => setInc([l.key], true)} data-imp-accept>Accept</button>{/if}
+              {#if can && isOffer(l) && !l.included}<button type="button" class="mini" title="Include it as suggested (or its tick, or Space)" onclick={() => setInc([l.key], true)} data-imp-accept>Accept</button>{/if}
               {#if l.rename}<label class="row ren"><input type="checkbox" checked={l.renameOn} onchange={(ev) => setRename(l, ev.currentTarget.checked)} aria-label="Update its entry's memo" data-imp-rename />Update memo</label>{/if}
-              {#if can && l.inc && l.act.k === 'link' && linked?.k === 'x'}<button type="button" class="mini" onclick={() => asNew(l)} data-imp-asnew>New entry</button>{/if}
+              {#if can && l.included && l.act.k === 'link' && linked?.k === 'x'}<button type="button" class="mini" onclick={() => asNew(l)} data-imp-asnew>New entry</button>{/if}
               {#if linked}<button type="button" class="mini" title="Open its History" onclick={() => onshow(linked)} data-imp-own={linked.id}>Show</button>{/if}
               {#if can && l.act.k !== 'link' && l.act.k !== 'settle' && memoParts(l.memo).shop}<button type="button" class="mini" title="A rule for this shop: new lines of it start out as this one is now" onclick={() => makeRule(l)} data-imp-make-rule>Make a rule</button>{/if}
             </span>

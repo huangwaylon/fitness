@@ -1,14 +1,14 @@
-// The sources tool's plan (docs/finance.md "Sources"): the money the record should hold, made from its sources alone
-// (the old sheet, the bank statements, decisions.json, rules.json, pairs.json), the ops that carry the record there,
-// and the parity table that gates them. Pure (test/finSources.test.ts).
+// The sources tool's plan (docs/finance.md "Sources"; MIGRATION: deleted at the cutover): the money the record should
+// hold, made from its sources alone (the old sheet, the bank statements, decisions.json, pairs.json; the members' import
+// rules on the record), the ops that carry the record there, and the parity table that gates them. Pure
+// (test/finSources.test.ts).
 // - Target: the sheet's entries, recurring costs and config (oldSheet.ts mapSheet), decisions.json's entries (made in
-//   v2), and every statement line a fin_b under its readable key. A line carries its decision from decisions.json;
-//   an undecided one is linked by (1) the retired desk import's seed (sources.ts oldSeedIds), (2) the one live entry of
-//   the same date and |yen| (unique both ways), (3) pairs.json; else classified by rules.json (the v2 rebuild's
-//   order): after the cutoff pending; `pending` pending; `notSpending` v 'n'; a debit `toB` / a credit `fromB`
-//   blocks (a transfer with no settlement to link); a debit personal (v 'p'); a credit held pending as a refund when
-//   its Visa approval number is on a linked shared debit, or its merchant is (≤ its yen, ≤ REFUND_DAYS after); any
-//   other credit v 'n'.
+//   v2), and every statement line a fin_b under its readable key. A line is PINNED by decisions.json, or linked by (1)
+//   the retired desk import's seed (sources.ts oldSeedIds), (2) the one live entry of the same date and |yen| (unique
+//   both ways), (3) pairs.json; every other line is STAGED as the desk's import stages it (lib/finance/import/: THE
+//   precedence, suggest.ts, with the owner's fin_r) and takes what the import would commit untouched, but: after the
+//   `cutoff` pending; a transfer to or from the other member blocks (no settlement to link); a link, a recording or a
+//   refund of a shared debit offered, or a share (a rule's, the past's) with no entry, held pending for the desk.
 // - Diff against the record (`wipe`: against an empty one, every target slot sent). What the record holds and the
 //   target doesn't blocks: an entry or template not in the sheet nor decisions.json (export again), a line no
 //   statement holds; a v2 (UUID) line blocks unless `wipe`.
@@ -18,34 +18,40 @@
 //   apply is empty.
 // - Parity (each failure blocks): the balance of the sheet's entries = the old app's own sum; each month's spend per
 //   person (paid, share) = the sheet's; per account and month, debits = linked + personal + not spending + pending
-//   (none pending up to the cutoff but `pending` and held refunds), credits likewise; per owner one live link an entry
+//   (none pending up to the cutoff but those held), credits likewise; per owner one live link an entry
 //   at most; every link's entry live and agreeing (sign, payer); every live entry an owner paid up to the cutoff linked
 //   or cash.
 // Counts for the terminal (`counts`, `parity`, block kinds); the rest (`details`: ids, dates, yen) for a 0600 file.
 import { GROUP_MAX, type PersonId } from '../../../app/src/lib/contract/api.ts';
-import { chainBreak, parseBankKey } from '../../../app/src/lib/contract/bankKey.ts';
-import { memoParts, merchantKey } from '../../../app/src/lib/contract/bankMemo.ts';
+import { parseBankKey, type AcctId } from '../../../app/src/lib/contract/bankKey.ts';
+import { ACCOUNTS } from '../../../app/src/lib/contract/bankKey.ts';
+import { chainOf } from '../../../app/src/lib/contract/chain.ts';
+import { merchantKey } from '../../../app/src/lib/contract/bankMemo.ts';
 import { finBankOf, linkAgrees, type FinBank } from '../../../app/src/lib/contract/finBank.ts';
-import { finConfigOf, finEntryOf, finNet, finSplit, type FinEntry, type FinType } from '../../../app/src/lib/contract/finance.ts';
+import { FIN_CFG_DEFAULT, finConfigOf, finEntryOf, finNet, finSplit, finTemplateOf, type FinEntry, type FinTemplate, type FinType } from '../../../app/src/lib/contract/finance.ts';
 import { finSlot, isFinType } from '../../../app/src/lib/contract/finSlot.ts';
-import { finRulesOf } from '../../../app/src/lib/contract/finRules.ts';
-import { foldKey } from '../../../app/src/lib/contract/fold.ts';
-import { dayNum } from '../../../app/src/lib/contract/tokyo.ts';
-import { PATTERNS, sameData, type Decision, type Decisions, type Pairs, type PatternKey, type RecRow, type Rules } from './inputs.ts';
+import { finRulesRead, rulesId } from '../../../app/src/lib/contract/finRules.ts';
+import { sameData } from '../../../app/src/lib/contract/sameData.ts';
+import { SOURCES } from '../../../app/src/lib/contract/sources/index.ts';
+import { PEOPLE } from '../../../app/src/lib/config/people.ts';
+import { apply } from '../../../app/src/lib/finance/import/apply.ts';
+import { prepare } from '../../../app/src/lib/finance/import/prepare.ts';
+import type { StagedLine } from '../../../app/src/lib/finance/import/types.ts';
+import type { Decision, Decisions, Pairs, RecRow } from './inputs.ts';
 import { sheetMonthSpend, sheetNet, splitYen, type Mapped, type PersonSpend, type SheetRead } from './oldSheet.ts';
 import type { KeyedLine, Statement } from './sources.ts';
 
 type Rec = Record<string, unknown>;
-
-/** A refund of a shared debit comes at most this many days after it (the desk's suggestion's window too). */
-const REFUND_DAYS = 60;
 
 export interface PlanIn {
   sheet: SheetRead;
   mapped: Mapped;
   decisions: Decisions;
   statements: readonly Statement[];
-  rules: Rules;
+  /** The last date decided now (YYYY-MM-DD): staged lines after it stay pending. */
+  cutoff: string;
+  /** The members' names (a transfer names the other: the stage's step 2); the app's (config/people.ts) by default. */
+  names?: Record<PersonId, string>;
   pairs: Pairs;
   /** The record's money: the members' rows and each member's own lines, a slot each. */
   record: readonly RecRow[];
@@ -55,8 +61,9 @@ export interface PlanIn {
   stamp: string;
 }
 
-/** How a line got its decision: decisions.json, a link rule, or a rules.json class. */
-type How = 'decided' | 'seed' | 'exact' | 'pair' | 'after' | PatternKey | 'personal' | 'refundApv' | 'refundMerchant' | 'credit';
+/** How a line got its decision: decisions.json, a link rule, after the cutoff, or the stage (its step: suggest.ts; a
+ *  share or an offer with no entry held, a transfer blocked; `personal` / `notSpending` no step's: the import's own). */
+type How = 'decided' | 'seed' | 'exact' | 'pair' | 'after' | 'rule' | 'ruleShared' | 'transfer' | 'refund' | 'refundPersonal' | 'linkOffered' | 'past' | 'pastShared' | 'personal' | 'notSpending';
 interface Op { type: FinType; data: Rec; sender: PersonId; phase: number }
 export interface Ev { id: string; type: FinType; data: Rec; group: string }
 interface Group { id: string; sender: PersonId; events: Ev[] }
@@ -82,6 +89,8 @@ const senderOf = (type: FinType, d: Rec): PersonId => (type === 'fin_b' || type 
 export const runStamp = (at: Date, suffix: string): string => `${at.toISOString().slice(0, 19).replace(/\D/g, '')}_${suffix.replace(/\W/g, '')}`;
 
 export function plan(p: PlanIn): Plan {
+  /** A line's key (the statements' lines are all readable past their check: an unreadable one blocks). */
+  const K = (l: KeyedLine) => l.key!;
   const blocks: Block[] = [];
   const block = (kind: string, detail: string) => blocks.push({ kind, detail });
   const counts: Record<string, number> = {};
@@ -122,7 +131,12 @@ export function plan(p: PlanIn): Plan {
     for (const n of p.mapped.config) block('config', n);
   } else for (const n of p.mapped.config) count(`config: ${n}`);
   // (the members' import rules: the desk's, no source holds them; the record's kept as they are, through a --wipe too)
-  for (const [slot, r] of recSlots) if (r.type === 'fin_r' && finRulesOf(r.data)) (target.set(slot, { type: 'fin_r', data: r.data }), count('record import rules kept'));
+  // (TRANSITION: rules of the shape before ids are kept as they are, but sent after a --wipe as this shape: the relay
+  // writes no other)
+  for (const [slot, r] of recSlots) {
+    const rules = r.type === 'fin_r' ? finRulesRead(r.data) : null;
+    if (rules) (target.set(slot, { type: 'fin_r', data: p.wipe ? (rules as unknown as Rec) : r.data }), count('record import rules kept'));
+  }
   const entries = new Map<string, FinEntry>();
   for (const { type, data } of target.values()) if (type === 'fin_e') entries.set(String(data.id), finEntryOf(data)!);
 
@@ -137,15 +151,15 @@ export function plan(p: PlanIn): Plan {
     }
     seen.add(`${s.owner}|${s.acct}`);
     owners.add(s.owner);
-    const bad = s.lines.filter((l) => l.bad.length || l.d === null || l.yen === null || l.yen === 0);
+    const bad = s.lines.filter((l) => l.key === null);
     for (const l of bad) block('statement row unreadable', `${s.acct} row ${l.row}: ${l.bad.join('; ') || 'unreadable'}`);
     if (bad.length) continue;
-    const brk = chainBreak(s.lines.map((l) => ({ d: l.d!, yen: l.yen!, bal: l.bal })));
-    if (brk >= 0) block('balance chain', `${s.acct}: the balance chain breaks at row ${s.lines[brk].row}`);
-    s.lines.forEach((l, i) => (lines.push(l), seedOf.set(l.key, s.seeds[i])));
+    const src = SOURCES[ACCOUNTS[s.acct].fmt], ch = chainOf(s.lines.map((l) => ({ d: l.d!, yen: l.yen!, bal: l.bal, row: l.row })), [], src);
+    if (ch.chain === 'broken') block('balance chain', `${s.acct}: the balance chain breaks at row ${s.lines[ch.at].row}`);
+    s.lines.forEach((l, i) => (lines.push(l), seedOf.set(K(l), s.seeds[i])));
     count(`lines ${s.owner}:${s.acct}`, s.lines.length);
   }
-  const lineKeys = new Set(lines.map((l) => l.key));
+  const lineKeys = new Set(lines.map((l) => l.key!));
   for (const key of Object.keys(p.decisions.lines)) if (!lineKeys.has(key)) block('decision without a line', `${key}: no statement holds it (a statement short of the whole history?)`);
   const D = (l: KeyedLine) => l.d!, Y = (l: KeyedLine) => l.yen!;
 
@@ -154,22 +168,22 @@ export function plan(p: PlanIn): Plan {
   const used = new Map<PersonId, Map<string, string>>([['A', new Map()], ['B', new Map()]]);
   const agree = (l: KeyedLine, e: FinEntry | undefined, sameYen: boolean): e is FinEntry =>
     !!e && e.del === undefined && linkAgrees(l.owner, Y(l), e) && (!sameYen || Math.abs(e.amt) === Math.abs(Y(l)));
-  const take = (l: KeyedLine, e: string, how: How) => (link.set(l.key, { e, how }), used.get(l.owner)!.set(e, l.key));
-  const dec = (l: KeyedLine): Decision | undefined => p.decisions.lines[l.key];
+  const take = (l: KeyedLine, e: string, how: How) => (link.set(K(l), { e, how }), used.get(l.owner)!.set(e, K(l)));
+  const dec = (l: KeyedLine): Decision | undefined => p.decisions.lines[K(l)];
   const decided = (l: KeyedLine) => !!(dec(l)?.x || dec(l)?.v);
   for (const l of lines) {
     const x = dec(l)?.x;
     if (!x) continue;
     const e = entries.get(x);
-    if (!e) block('decision links no entry', `${l.key} → ${x}: the target has no such entry`);
-    else if (e.del !== undefined) block('decision links a deleted entry', `${l.key} → ${x}: decide it again on the desk, then export`);
-    else if (!linkAgrees(l.owner, Y(l), e)) block('decision link disagrees', `${l.key} → ${x}: sign or payer`);
-    else if (used.get(l.owner)!.has(x)) block('entry linked twice', `${x}: ${used.get(l.owner)!.get(x)} and ${l.key}`);
+    if (!e) block('decision links no entry', `${K(l)} → ${x}: the target has no such entry`);
+    else if (e.del !== undefined) block('decision links a deleted entry', `${K(l)} → ${x}: decide it again on the desk, then export`);
+    else if (!linkAgrees(l.owner, Y(l), e)) block('decision link disagrees', `${K(l)} → ${x}: sign or payer`);
+    else if (used.get(l.owner)!.has(x)) block('entry linked twice', `${x}: ${used.get(l.owner)!.get(x)} and ${K(l)}`);
     else take(l, x, 'decided');
   }
-  const open = (l: KeyedLine) => !link.has(l.key) && !decided(l);
+  const open = (l: KeyedLine) => !link.has(K(l)) && !decided(l);
   for (const l of lines) {
-    const e = entries.get(seedOf.get(l.key)!);
+    const e = entries.get(seedOf.get(K(l))!);
     if (open(l) && agree(l, e, true) && !used.get(l.owner)!.has(e.id)) take(l, e.id, 'seed');
   }
   const freeByDay = new Map<string, FinEntry[]>();
@@ -187,8 +201,8 @@ export function plan(p: PlanIn): Plan {
     if (at.length !== 1) { block('pair', `${pr.entry}: ${at.length} lines of ${pr.d} ${pr.yen}`); continue; }
     const l = at[0];
     if (decided(l)) { count('pairs decided already (decisions.json kept)'); continue; }
-    if (link.get(l.key)?.e === pr.entry) continue;
-    if (link.has(l.key) || used.get(l.owner)!.has(pr.entry)) block('pair', `${pr.entry}: the line or the entry is linked already`);
+    if (link.get(K(l))?.e === pr.entry) continue;
+    if (link.has(K(l)) || used.get(l.owner)!.has(pr.entry)) block('pair', `${pr.entry}: the line or the entry is linked already`);
     else if (!agree(l, entries.get(pr.entry), false)) block('pair', `${pr.entry}: no live entry of that sign and payer`);
     else take(l, pr.entry, 'pair');
   }
@@ -199,39 +213,45 @@ export function plan(p: PlanIn): Plan {
     else if (used.get(e.payer)!.has(id)) block('cash', `${id}: linked to a line`);
   }
 
-  // ---------------------------------------------------------------- decisions: decided, linked, classified
-  const sharedApv = new Set<string>(), sharedByMerchant = new Map<string, { day: number; yen: number }[]>();
-  for (const l of lines) {
-    const lk = link.get(l.key);
-    if (!lk || Y(l) >= 0 || entries.get(lk.e)?.k !== 'x') continue;
-    const { ref, merchant } = memoParts(l.memo);
-    if (ref) sharedApv.add(ref);
-    if (merchant) (sharedByMerchant.get(merchant) ?? sharedByMerchant.set(merchant, []).get(merchant)!).push({ day: dayNum(D(l)), yen: -Y(l) });
+  // ---------------------------------------------------------------- decisions: pinned, linked, staged
+  const accepted = new Set(lines);
+  const tpls: FinTemplate[] = [...target.values()].flatMap((t) => (t.type === 'fin_t' ? [finTemplateOf(t.data)!] : []));
+  const cfg = target.get('fin_c|cfg') ? finConfigOf(target.get('fin_c|cfg')!.data) : null;
+  const pinned = (l: KeyedLine): FinBank | null => {
+    const d = dec(l) ?? {}, lk = link.get(K(l)), base: FinBank = { id: K(l), acct: l.acct, d: D(l), yen: Y(l), bal: l.bal, memo: l.memo };
+    return lk ? { ...base, x: lk.e } : d.v ? { ...base, v: d.v, ...(d.cat !== undefined ? { cat: d.cat } : {}) } : null;
+  };
+  const staged = new Map<string, StagedLine>();
+  for (const s of p.statements) {
+    const mine = s.lines.filter((l) => accepted.has(l));
+    if (!mine.length) continue;
+    const held = new Map(mine.flatMap((l) => { const b = pinned(l); return b ? [[b.id, b] as const] : []; }));
+    const rd = recSlots.get(`fin_r|${rulesId(s.owner)}`)?.data;
+    const ctx = {
+      me: s.owner, acct: s.acct as AcctId, names: p.names ?? { A: PEOPLE.A.villager, B: PEOPLE.B.villager }, share: 8000, bank: held, all: entries, templates: tpls,
+      config: cfg ?? { split: FIN_CFG_DEFAULT.split }, src: SOURCES[ACCOUNTS[s.acct].fmt], complete: false, rules: rd ? finRulesRead(rd) : null
+    };
+    for (const l of apply(prepare(mine, ctx), new Map()).lines) staged.set(l.key, l);
   }
-  const pats = Object.fromEntries(PATTERNS.map((k) => [k, p.rules[k].map((x) => [x, foldKey(x)] as const)])) as Record<PatternKey, (readonly [string, string])[]>;
   const planned = lines.map((l) => {
-    const d = dec(l) ?? {}, lk = link.get(l.key);
-    const base: FinBank = { id: l.key, acct: l.acct, d: D(l), yen: Y(l), bal: l.bal, memo: l.memo };
-    const folded = foldKey(l.memo), { ref, merchant } = memoParts(l.memo);
-    let pat: string | null = null;
-    const by = (k: PatternKey) => (pat = pats[k].find(([, f]) => folded.includes(f))?.[0] ?? null) !== null;
-    let data: FinBank = base, hold: 'refund' | 'pending' | null = null, how: How;
+    const d = dec(l) ?? {}, lk = link.get(K(l));
+    const base: FinBank = { id: K(l), acct: l.acct, d: D(l), yen: Y(l), bal: l.bal, memo: l.memo };
+    let data: FinBank = base, hold: 'refund' | 'pending' | null = null, how: How, rule: string | null = null;
+    const st = staged.get(K(l)), off = (h: How) => ((data = { ...base, v: st!.offAs, ...(st!.offAs === 'p' && st!.entry.cat ? { cat: st!.entry.cat } : {}), ...(st!.rule ? { r: st!.rule.id } : {}) }), (how = h));
     if (lk) (data = { ...base, x: lk.e }), (how = lk.how);
     else if (d.v) (data = { ...base, v: d.v, ...(d.cat !== undefined ? { cat: d.cat } : {}) }), (how = 'decided');
-    else if (D(l) > p.rules.cutoff) how = 'after';
-    else if (by('pending')) (hold = 'pending'), (how = 'pending');
-    else if (by('notSpending')) (data = { ...base, v: 'n' }), (how = 'notSpending');
-    else if (Y(l) < 0 && by('toB')) (block('transfer to the other member', `${l.key} (toB ${JSON.stringify(pat)}): no settlement entry to link`), (how = 'toB'));
-    else if (Y(l) > 0 && by('fromB')) (block('transfer from the other member', `${l.key} (fromB ${JSON.stringify(pat)}): no settlement entry to link`), (how = 'fromB'));
-    else if (Y(l) < 0) (data = { ...base, v: 'p' }), (how = 'personal');
-    else if (ref && sharedApv.has(ref)) (hold = 'refund'), (how = 'refundApv');
-    else if (merchant && sharedByMerchant.get(merchant)?.some((x) => Y(l) <= x.yen && dayNum(D(l)) - x.day >= 0 && dayNum(D(l)) - x.day <= REFUND_DAYS)) (hold = 'refund'), (how = 'refundMerchant');
-    else (data = { ...base, v: 'n' }), (how = 'credit');
+    else if (D(l) > p.cutoff || !st) how = 'after';
+    else if (st.rule) (rule = st.rule.id), st.included ? ((hold = 'pending'), (how = 'ruleShared')) : off('rule');
+    else if (st.suggestion?.kind === 'transfer') (block(`transfer ${Y(l) < 0 ? 'to' : 'from'} the other member`, `${K(l)}: no settlement entry to link`), (how = 'transfer'));
+    else if (st.suggestion?.kind === 'refund') st.suggestion.act ? ((hold = 'refund'), (how = 'refund')) : off('refundPersonal');
+    else if (st.suggestion?.kind === 'past') st.suggestion.act ? ((hold = 'pending'), (how = 'pastShared')) : off('past');
+    else if (st.suggestion) (hold = 'pending'), (how = 'linkOffered');
+    else off(Y(l) < 0 ? 'personal' : 'notSpending');
     if (d.note !== undefined) data = { ...data, note: d.note };
-    if (!finBankOf(data as unknown as Rec)) block('line the contract refuses', l.key);
+    if (!finBankOf(data as unknown as Rec)) block('line the contract refuses', K(l));
     put('fin_b', data as unknown as Rec);
-    count(`lines: ${how}`);
-    return { l, data, how, hold, pat };
+    count(`lines: ${how!}`);
+    return { l, data, how: how!, hold, rule };
   });
 
   // ---------------------------------------------------------------- parity
@@ -276,7 +296,7 @@ export function plan(p: PlanIn): Plan {
     const v = q.data.x ? 'linked' : q.data.v === 'p' ? 'personal' : q.data.v === 'n' ? 'notSpend' : 'pending';
     if (Y(q.l) < 0) add(r.debits), add(r[v]);
     else add(r.credits), add(v === 'linked' ? r.creditsLinked : v === 'pending' ? r.creditsPending : r.creditsNot);
-    if (v === 'pending' && D(q.l) <= p.rules.cutoff && !q.hold) pendingEarly.push(q.l.key);
+    if (v === 'pending' && D(q.l) <= p.cutoff && !q.hold) pendingEarly.push(K(q.l));
   }
   const bankOff: string[] = [];
   for (const [k, r] of bank) {
@@ -284,23 +304,23 @@ export function plan(p: PlanIn): Plan {
     if (r.credits[1] !== r.creditsLinked[1] + r.creditsNot[1] + r.creditsPending[1]) bankOff.push(`${k}: credits don't add up`);
   }
   check('debits = linked + personal + not spending + pending', bankOff, bank.size);
-  check('none pending up to the cutoff (but rules.pending, refunds held)', pendingEarly, planned.length);
+  check('none pending up to the cutoff (but those held for the desk)', pendingEarly, planned.length);
   const linkN = new Map<string, string[]>();
-  for (const q of planned) if (q.data.x) (linkN.get(`${q.l.owner}|${q.data.x}`) ?? linkN.set(`${q.l.owner}|${q.data.x}`, []).get(`${q.l.owner}|${q.data.x}`)!).push(q.l.key);
+  for (const q of planned) if (q.data.x) (linkN.get(`${q.l.owner}|${q.data.x}`) ?? linkN.set(`${q.l.owner}|${q.data.x}`, []).get(`${q.l.owner}|${q.data.x}`)!).push(K(q.l));
   check('one live link an entry per owner', [...linkN].filter(([, ks]) => ks.length > 1).map(([k, ks]) => `${k}: ${ks.join(', ')}`), linkN.size);
   const disagree: string[] = [];
   let amtDiffers = 0;
   for (const q of planned) {
     if (!q.data.x) continue;
     const e = entries.get(q.data.x);
-    if (!e || e.del !== undefined || !linkAgrees(q.l.owner, Y(q.l), e)) disagree.push(`${q.l.key} → ${q.data.x}`);
+    if (!e || e.del !== undefined || !linkAgrees(q.l.owner, Y(q.l), e)) disagree.push(`${K(q.l)} → ${q.data.x}`);
     else if (Math.abs(e.amt) !== Math.abs(Y(q.l))) amtDiffers++;
   }
   check('links agree (a live entry, its sign and payer)', disagree, linkN.size);
   count('links whose |yen| isn\'t the entry\'s (the desk\'s differs)', amtDiffers);
   const unlinked: string[] = [];
-  for (const e of entries.values()) if (owners.has(e.payer) && e.del === undefined && e.d <= p.rules.cutoff && !used.get(e.payer)!.has(e.id) && !cash.has(e.id)) unlinked.push(`${e.id} (${e.payer}, ${e.d})`);
-  check('every live entry an owner paid up to the cutoff linked or cash', unlinked, [...entries.values()].filter((e) => owners.has(e.payer) && e.del === undefined && e.d <= p.rules.cutoff).length);
+  for (const e of entries.values()) if (owners.has(e.payer) && e.del === undefined && e.d <= p.cutoff && !used.get(e.payer)!.has(e.id) && !cash.has(e.id)) unlinked.push(`${e.id} (${e.payer}, ${e.d})`);
+  check('every live entry an owner paid up to the cutoff linked or cash', unlinked, [...entries.values()].filter((e) => owners.has(e.payer) && e.del === undefined && e.d <= p.cutoff).length);
 
   // ---------------------------------------------------------------- the diff and the ops
   let legacy = 0;
@@ -342,7 +362,7 @@ export function plan(p: PlanIn): Plan {
 
   const details: Rec = {
     net, months: monthRows, bank: Object.fromEntries(bank),
-    lines: planned.map((q) => ({ key: q.l.key, row: q.l.row, how: q.how, pat: q.pat, hold: q.hold, x: q.data.x, v: q.data.v })),
+    lines: planned.map((q) => ({ key: K(q.l), row: q.l.row, how: q.how, rule: q.rule, hold: q.hold, x: q.data.x, v: q.data.v })),
     notSpendingCredits: Object.entries(planned.filter((q) => Y(q.l) > 0 && q.data.v === 'n').reduce((m: Record<string, [number, number]>, q) => {
       const t = (m[merchantKey(q.l.memo)] ??= [0, 0]);
       t[0]++, (t[1] += Y(q.l));

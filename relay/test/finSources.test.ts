@@ -1,7 +1,7 @@
 // お金's sources tool (scripts/fin-sources.ts; its logic scripts/fin/): the old sheet read as the old app reads it and
 // mapped to the record (oldSheet.ts), bank statements keyed (sources.ts), decisions.json made from a v2-shaped record
-// (its UUID lines mapped to the readable keys), rules and pairs checked (inputs.ts), and the plan (plan.ts): the
-// target, its links in their order, the classification, the parity gate's blocks, the diff; then a wipe and the
+// (its UUID lines mapped to the readable keys), pairs checked (inputs.ts), and the plan (plan.ts): the target, its
+// links in their order, the rest staged as the desk stages it (the owner's fin_r), the parity gate's blocks, the diff; then a wipe and the
 // whole target sent as each row's person, a plan again empty, fincheck clean. MADE-UP rows only: no real entry, shop,
 // statement or person.
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ import { memSql } from './sqlite.ts';
 import { finNet } from '../../app/src/lib/contract/finance.ts';
 import { getSheet, mapSheet, mintToken, readSheet, sheetFileOf, sheetMonthSpend, sheetNet, type SheetFile } from '../scripts/fin/oldSheet.ts';
 import { legacyId, legacyN, oldSeedIds, readStatement, uuid5, type Statement } from '../scripts/fin/sources.ts';
-import { dumpProblems, exportDecisions, readDecisions, readPairs, readRules, recRowOf, type Decisions, type RecRow } from '../scripts/fin/inputs.ts';
+import { dumpProblems, exportDecisions, readDecisions, readPairs, recRowOf, type Decisions, type RecRow } from '../scripts/fin/inputs.ts';
 import { plan, runStamp, sendPlan, type Ev, type Plan, type PlanIn } from '../scripts/fin/plan.ts';
 
 const KEYS = { KEY_A: 'a'.repeat(64), KEY_B: 'b'.repeat(64), KEY_C: 'c'.repeat(64) };
@@ -42,7 +42,7 @@ const statement = (rows = ROWS): Statement => {
   return s;
 };
 const ST = statement();
-const K = ST.lines.map((l) => l.key);
+const K = ST.lines.map((l) => l.key!);
 /** The retired desk import's id for line 2 (the old seed): an entry of the sheet carries it. */
 const SEED = oldSeedIds(ST.lines)[1];
 
@@ -66,7 +66,8 @@ const sheetFile = (o: { p1?: unknown[][]; p2?: unknown[][]; s?: unknown[][]; r?:
   valueRanges: [{ values: o.p1 ?? P1 }, { values: o.p2 ?? P2 }, { values: o.s ?? SETTLE }, { values: o.r ?? RECUR }, { values: o.c ?? CONFIG }], configMissing: false
 });
 
-const RULES = { cutoff: '2026-10-31', notSpending: ['給与', 'ATM'], toB: ['振込 ヤマダ'], fromB: ['振込 ヤマダ'] };
+/** The cutoff, and the other member's name as the statements print it (a transfer: the stage's step 2). */
+const CUTOFF = '2026-10-31', NAMES = { A: 'ウェイ', B: 'ヤマダ' };
 const PAIRS = { pairs: [{ d: '2026-09-05', yen: -97_161, entry: 'rent#2026-09' }], cash: ['e-cash'] };
 const NO_DECISIONS: Decisions = { v: 1, at: '', lines: {}, entries: [] };
 
@@ -84,7 +85,7 @@ const put = (type: string, data: Record<string, unknown>, person = 'A', id = `v2
   db.sql.exec('INSERT INTO events (id, at, person, type, data, slot) VALUES (?, ?, ?, ?, ?, ?)', id, `2026-12-0${(seq % 5) + 1}T00:00:00.000Z`, person, type, JSON.stringify(data), `${type}|${String(data.id)}`);
 const line = (i: number, o: object = {}) => {
   const l = ST.lines[i];
-  return { id: legacyId('A', 'sony', l.d!, l.yen!, Number(l.key.split(':').at(-1))), acct: 'sony', d: l.d, yen: l.yen, bal: l.bal, memo: l.memo, ...o };
+  return { id: legacyId('A', 'sony', l.d!, l.yen!, Number(l.key!.split(':').at(-1))), acct: 'sony', d: l.d, yen: l.yen, bal: l.bal, memo: l.memo, ...o };
 };
 /** v2's record: the sheet's rows (two marked imp), a desk entry, the config with its rules, UUID lines with decisions. */
 function seedV2(): void {
@@ -104,7 +105,7 @@ const exported = (): Decisions => {
 let runs = 0;
 const planOf = (o: Partial<PlanIn> & { file?: SheetFile } = {}): Plan => {
   const sheet = readSheet(o.file ?? sheetFile());
-  return plan({ sheet, mapped: mapSheet(sheet), decisions: NO_DECISIONS, statements: [ST], rules: readRules(RULES).r, pairs: readPairs(PAIRS).p, record: readRecord(), wipe: false, stamp: `T_${++runs}`, ...o });
+  return plan({ sheet, mapped: mapSheet(sheet), decisions: NO_DECISIONS, statements: [ST], cutoff: CUTOFF, names: NAMES, pairs: readPairs(PAIRS).p, record: readRecord(), wipe: false, stamp: `T_${++runs}`, ...o });
 };
 const kinds = (p: Plan) => [...new Set(p.blocks.map((b) => b.kind))];
 
@@ -172,8 +173,8 @@ describe('statements (sources.ts)', () => {
     expect(K.slice(0, 4)).toEqual(['A:sony:2026-09-01:100000:0', 'A:sony:2026-09-02:-1000:0', 'A:sony:2026-09-03:-2500:0', 'A:sony:2026-09-03:-700:0']);
     expect(ST.lines[1].memo).toBe('Visaデビット 12 111111 OK STORE');
     const twice = statement([ROWS[0], ['2026年9月2日', 'A', '', '10.0', '99990.0'], ['2026年9月2日', 'B', '', '10.0', '99980.0']]);
-    expect(twice.lines.map((l) => l.key.split(':').at(-1))).toEqual(['0', '0', '1']);
-    expect(readStatement('sony', 'A', new TextEncoder().encode('a,b\n1,2'))).toEqual({ error: 'not a sony-futsu statement' });
+    expect(twice.lines.map((l) => l.key!.split(':').at(-1))).toEqual(['0', '0', '1']);
+    expect(readStatement('sony', 'A', new TextEncoder().encode('a,b\n1,2'))).toHaveProperty('error', expect.stringMatching(/^Can’t read this file/));
   });
 
   it('a v2 line id recomputes to its n; the old seed is the retired import\'s UUID v5', () => {
@@ -184,14 +185,10 @@ describe('statements (sources.ts)', () => {
 });
 
 describe('the inputs (inputs.ts): anything missing, malformed or unknown is a problem', () => {
-  it('decisions.json, rules.json, pairs.json', () => {
+  it('decisions.json, pairs.json', () => {
     expect(readDecisions({ v: 1, at: 'x', lines: { [K[1]]: { x: 'e1', note: 'n' }, [K[2]]: { v: 'p', cat: 'Food' } }, entries: [{ type: 'fin_e', data: { id: 'e1', k: 'x', d: '2026-09-02', amt: 1, payer: 'A', ps: 0, desc: '', cat: '', imp: 1 } }] }))
       .toEqual({ d: { v: 1, at: 'x', lines: { [K[1]]: { x: 'e1', note: 'n' }, [K[2]]: { v: 'p', cat: 'Food' } }, entries: [{ type: 'fin_e', data: { id: 'e1', k: 'x', d: '2026-09-02', amt: 1, payer: 'A', ps: 0, desc: '', cat: '' } }] }, problems: [] });
     expect(readDecisions({ v: 2, lines: { 'A:uuid': {}, [K[1]]: { x: 'e1', v: 'p' }, [K[2]]: { v: 'n', cat: 'x' }, [K[3]]: { y: 1 } }, entries: [{ type: 'fin_b', data: {} }], extra: 1 }).problems).toHaveLength(8);
-    expect(readRules(RULES).problems).toEqual([]);
-    expect(readRules({ cutoff: '2026-13-01', toB: [''], typo: [] }).problems).toEqual([
-      'rules.json: unknown key "typo"', 'rules.json: cutoff missing or not a date (YYYY-MM-DD)', 'rules.json: toB has an empty pattern (it would match every line)', 'rules.json: fromB missing (required: [] for none)'
-    ]);
     expect(readPairs({}).problems).toEqual([]);
     expect(readPairs({ pairs: [{ d: '2026-09-05', yen: 0, entry: 'x' }], cash: [1] }).problems).toHaveLength(2);
   });
@@ -231,7 +228,7 @@ describe('the plan (plan.ts) and apply', () => {
     expect(p.blocks).toEqual([]);
     expect(p.parity.every((r) => r.ok)).toBe(true);
     const how = Object.fromEntries((p.details.lines as { key: string; how: string }[]).map((l) => [l.key, l.how]));
-    expect(K.map((k) => how[k])).toEqual(['notSpending', 'seed', 'exact', 'decided', 'pair', 'refundApv', 'exact', 'exact', 'decided', 'decided', 'exact', 'after']);
+    expect(K.map((k) => how[k])).toEqual(['notSpending', 'seed', 'exact', 'decided', 'pair', 'refund', 'exact', 'exact', 'decided', 'decided', 'exact', 'after']);
     expect(p.counts).toMatchObject({ 'v2 entries': 1, 'record v2 lines': 4, 'ops fin_b new': 12, 'ops fin_e new': 11, 'ops fin_t new': 1, 'ops fin_c new': 1, ops: 25 });
     // (each group one person's: the config, cost and A's entries as A; B's entries as B; the lines as their owner)
     expect(p.groups.map((g) => [g.sender, g.events.length])).toEqual([['A', 10], ['B', 3], ['A', 12]]);
@@ -284,14 +281,26 @@ describe('the plan (plan.ts) and apply', () => {
     expect(store.fin.check()).toMatchObject({ drift: false, links: { multi: 0, disagree: 0, amt: 1 } });
   });
 
-  it('the members\' import rules (the desk\'s, no source holds them): kept as they are, never blocked; through a --wipe, sent again as their owner', async () => {
+  it('the members\' import rules (the desk\'s, no source holds them): kept as they are, never blocked; through a --wipe, sent again as their owner (the old shape as this one)', async () => {
     expect((await sendPlan(planOf(), send, async () => planOf())).ok).toBe(true);
-    const rules = { id: 'A:rules', rules: [{ match: ['FRESHMART'], set: { share: 8000 } }], credit: 'p' };
+    const old = { id: 'A:rules', rules: [{ match: ['FRESHMART'], set: { share: 8000 } }], credit: 'p' };
+    put('fin_r', old);
+    const p = planOf();
+    // (and read: its money-in default now decides the salary line, personal)
+    expect([p.blocks, p.ops.map((o) => [o.type, o.data.id, o.data.v, o.data.r]), p.counts['record import rules kept']]).toEqual([[], [['fin_b', K[0], 'p', 'r2']], 1]);
+    const w = planOf({ wipe: true });
+    expect(w.ops.filter((o) => o.type === 'fin_r').map((o) => [o.sender, o.data])).toEqual([['A', { id: 'A:rules', rules: [{ id: 'r1', match: ['FRESHMART'], set: { share: 8000 } }, { id: 'r2', match: [], dir: 'in', set: { v: 'p' } }] }]]);
+  });
+
+  it('the undecided lines are staged with the owner\'s rules: a rule decides (its id kept as `r`), a share with no entry held for the desk', async () => {
+    const rules = { id: 'A:rules', rules: [{ id: 'atm', match: ['ATM'], set: { v: 'n' } }, { id: 'book', match: ['本屋'], set: { share: 8000 } }, { id: 'in', match: [], dir: 'in', set: { v: 'p' } }] };
     expect(api('A', 'event', { id: 'r1', type: 'fin_r', data: rules })).toEqual({ ok: true });
     const p = planOf();
-    expect([p.blocks, p.ops, p.counts['record import rules kept']]).toEqual([[], [], 1]);
-    const w = planOf({ wipe: true });
-    expect(w.ops.filter((o) => o.type === 'fin_r').map((o) => [o.sender, o.data])).toEqual([['A', rules]]);
+    const by = Object.fromEntries((p.details.lines as { key: string; how: string; rule: string | null; v?: string; hold: string | null }[]).map((l) => [l.key, l]));
+    expect([by[K[8]].how, by[K[8]].rule, by[K[8]].v]).toEqual(['rule', 'atm', 'n']);
+    expect([by[K[9]].how, by[K[9]].hold]).toEqual(['ruleShared', 'pending']);
+    expect([by[K[0]].how, by[K[0]].v]).toEqual(['rule', 'p']);
+    expect(p.ops.find((o) => o.type === 'fin_b' && o.data.id === K[8])?.data).toMatchObject({ v: 'n', r: 'atm' });
   });
 
   it('the gate: each lost or contradicting thing blocks, said by kind (details carry the ids)', () => {
@@ -307,7 +316,7 @@ describe('the plan (plan.ts) and apply', () => {
     expect(kindsOf({ decisions: { ...decisions, lines: { ...decisions.lines, 'A:sony:2026-01-01:-5:0': { v: 'p' } } } })).toEqual(['decision without a line']);
     // a transfer to B with no settlement entry; an A-paid entry neither linked nor cash; a pair against a rule's link
     expect(kindsOf({ file: sheetFile({ s: [SETTLE[1]] }), pairs: { pairs: [...PAIRS.pairs, { d: '2026-09-03', yen: -2500, entry: SEED }], cash: [] } }))
-      .toEqual(['pair', 'transfer to the other member', 'parity: none pending up to the cutoff (but rules.pending, refunds held)', 'parity: every live entry an owner paid up to the cutoff linked or cash', 'record row the target lacks (export again?)']);
+      .toEqual(['pair', 'transfer to the other member', 'parity: none pending up to the cutoff (but those held for the desk)', 'parity: every live entry an owner paid up to the cutoff linked or cash', 'record row the target lacks (export again?)']);
     // a sheet row the contract refuses; two statements of one account; a broken balance chain
     expect(kindsOf({ file: sheetFile({ p2: [...P2, exp('2026-09-10', 'x', '1', '0.5', '', 'bad id')] }) })).toEqual(['sheet row refused', 'parity: month spend per person = the sheet\'s']);
     expect(kindsOf({ statements: [ST, ST] })).toEqual(['statement']);

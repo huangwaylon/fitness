@@ -8,7 +8,7 @@
   import type { FinEntry } from '#lib/contract/finance.ts';
   import type { Balance } from '#lib/finance/balance.ts';
   import { percentBp } from '#lib/finance/money.ts';
-  import { sameData } from '#lib/finance/sameData.ts';
+  import { sameData } from '#lib/contract/sameData.ts';
   import type { PersonId } from '#lib/types.ts';
   import type { DeskStore } from './deskStore.svelte.ts';
   import { newEntryId } from '../source.ts';

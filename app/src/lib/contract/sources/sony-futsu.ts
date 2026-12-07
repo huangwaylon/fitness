@@ -47,6 +47,7 @@ function lineOf(cells: readonly string[], row: number): SourceLine | null {
 
 export const sonyFutsu: Source = {
   fmt: 'sony-futsu',
+  name: 'Sony Bank 普通預金 (FutsuRireki.csv)',
   detect: (rows) => rows.slice(0, 40).some((r) => BANK_DATE.test(dateCell(r)) && r.slice(1).some((c) => CURRENCY.test(c))),
   read(rows) {
     const lines: SourceLine[] = [];

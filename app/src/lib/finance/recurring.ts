@@ -2,7 +2,7 @@
 // schedule anything runs: every instance is an entry someone records, its id the template's and the month's
 // (finInstanceId), so a second tap is a no-op and a month stays recorded once its instance exists, deleted or not.
 // Ported from the shared-expense app's recurring.js. Pure.
-import { finInstanceId, isFinYen, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+import { finInstanceId, isFinYen, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '../contract/finance.ts';
 import { dayInMonth, monthNumber, shiftMonth } from './dates.ts';
 import { defaultSplitFor } from './split.ts';
 

@@ -1,10 +1,11 @@
 <script lang="ts">
   // 変更履歴 on the desk (DeskApp.svelte, its own chunk): every change, newest first, a line a batch opened to its rows;
   // filters by person, type and month; the filtered history as CSV.
+  import { changeRows } from './rules.ts';
   import { untrack } from 'svelte';
   import type { FinType } from '#lib/contract/finSlot.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { FEED_START, feedGroups, fieldDiffs, groupLine, historyTable, monthWindow, netText, readFeed, subjectOf, whenText, whoName, type Feed, type LogFilter, type LogRead } from '../history.ts';
+  import { FEED_START, feedGroups, groupLine, historyTable, monthWindow, netText, readFeed, subjectOf, whenText, whoName, type Feed, type LogFilter, type LogRead } from '../history.ts';
   import { FeedPager } from '../history.svelte.ts';
   import { toCsv } from './exportRows.ts';
 
@@ -112,7 +113,7 @@
                   <li data-log-row={c.id}>
                     <span class="subj">{c.type === 'fin_e' && typeof c.after.d === 'string' ? `${c.after.d} ` : ''}{subjectOf(c)}{#if c.kind === 'add'} <em>added</em>{/if}</span>
                     <ul class="chg">
-                      {#each fieldDiffs(c, names) as f (f.k)}
+                      {#each changeRows(c, names) as f (f.k)}
                         <li data-log-field={f.k}><span class="k">{f.label}</span> {#if f.was !== null}<span class="was">{f.was}</span>{' → '}{/if}<span class="now">{f.now}</span></li>
                       {/each}
                     </ul>

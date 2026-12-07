@@ -5,7 +5,7 @@
 //
 //   node scripts/fin-sources.ts sheet <sheet.json>                 the old sheet saved (read only, 0600)
 //   node scripts/fin-sources.ts export <decisions.json> [--sheet-file <sheet.json>]
-//   node scripts/fin-sources.ts plan  --csv <acct>=<file> [--csv …] --decisions <f> --rules <f> [--pairs <f>]
+//   node scripts/fin-sources.ts plan  --csv <acct>=<file> [--csv …] --decisions <f> --cutoff <YYYY-MM-DD> [--pairs <f>]
 //                                     [--sheet-file <sheet.json>] [--owner A|B] [--wipe] [--details <f>]
 //   node scripts/fin-sources.ts apply …plan's flags… [--wipe --dump <island-record.json>]
 //
@@ -14,7 +14,8 @@
 //   printed, nor the token).
 // - `--csv <acct>=<file>`: an account of contract/bankKey.ts ACCOUNTS and its whole statement; its lines `--owner`'s (A).
 // - export: decisions.json (fin/inputs.ts Decisions) from the record, read as each member.
-// - plan: the target, its diff against the record and the parity table (fin/plan.ts); exit 1 on a block.
+// - plan: the target (decisions.json pinned, the rest staged as the desk stages it with the owner's fin_r; `--cutoff`
+//   the last date decided now), its diff against the record and the parity table (fin/plan.ts); exit 1 on a block.
 // - apply: the plan's ops as each row's person, groups `run-src-<stamp>-<i>`, fresh event ids; --wipe first checks the
 //   dump holds the record's money as it is now, then the admin's fin_reset, then the whole target. A refusal, a
 //   duplicate or a plan again not empty: exit 1. Then `node scripts/record.ts fincheck`.
@@ -25,8 +26,8 @@ import { homedir } from 'node:os';
 import { asMember, signed } from './admin.ts';
 import { openDump } from '../src/archive.ts';
 import { isAcct, type AcctId } from '../../app/src/lib/contract/bankKey.ts';
-import type { PersonId } from '../../app/src/lib/contract/api.ts';
-import { dumpProblems, exportDecisions, readDecisions, readPairs, readRules, recRowOf, type RecRow } from './fin/inputs.ts';
+import { isLocalDate, type PersonId } from '../../app/src/lib/contract/api.ts';
+import { dumpProblems, exportDecisions, readDecisions, readPairs, recRowOf, type RecRow } from './fin/inputs.ts';
 import { getSheet, mapSheet, mintToken, readSheet, sheetFileOf, type SheetFile } from './fin/oldSheet.ts';
 import { plan, runStamp, sendPlan, type Plan, type PlanIn } from './fin/plan.ts';
 import { readStatement, type Statement } from './fin/sources.ts';
@@ -37,7 +38,7 @@ const cmd = argv[0];
 const values = (name: string): string[] => argv.flatMap((a: string, i: number) => (a === name && argv[i + 1] !== undefined ? [argv[i + 1]] : []));
 const value = (name: string): string | undefined => values(name).at(-1);
 const has = (name: string): boolean => argv.includes(name);
-const USAGE = 'usage: node scripts/fin-sources.ts sheet <out.json> | export <decisions.json> [--sheet-file f] | plan|apply --csv <acct>=<file> … --decisions f --rules f [--pairs f] [--sheet-file f] [--owner A|B] [--wipe [--dump f]] [--details f]   [--test]';
+const USAGE = 'usage: node scripts/fin-sources.ts sheet <out.json> | export <decisions.json> [--sheet-file f] | plan|apply --csv <acct>=<file> … --decisions f --cutoff YYYY-MM-DD [--pairs f] [--sheet-file f] [--owner A|B] [--wipe [--dump f]] [--details f]   [--test]';
 function fail(msg: string): never {
   console.error(msg);
   process.exit(1);
@@ -133,7 +134,8 @@ async function planInputs(): Promise<Omit<PlanIn, 'record' | 'wipe' | 'stamp'>> 
     else statements.push(s);
   }
   const { d: decisions, problems: dp } = readDecisions(readJson(value('--decisions'), '--decisions'));
-  const { r: rules, problems: rp } = readRules(readJson(value('--rules'), '--rules'));
+  const cutoff = value('--cutoff') ?? '';
+  const rp = isLocalDate(cutoff) ? [] : ['--cutoff: the last date decided now (YYYY-MM-DD): staged lines after it stay pending'];
   const { p: pairs, problems: pp } = value('--pairs') ? readPairs(readJson(value('--pairs'), '--pairs')) : { p: { pairs: [], cash: [] }, problems: [] };
   problems.push(...dp, ...rp, ...pp);
   if (problems.length) {
@@ -141,7 +143,7 @@ async function planInputs(): Promise<Omit<PlanIn, 'record' | 'wipe' | 'stamp'>> 
     fail(`${problems.length} problems in the inputs: ${path}`);
   }
   const sheet = readSheet(await loadSheet());
-  return { sheet, mapped: mapSheet(sheet, 'A'), decisions, statements, rules, pairs };
+  return { sheet, mapped: mapSheet(sheet, 'A'), decisions, statements, cutoff, pairs };
 }
 
 /** Sends a group as its person; `busy` (the rate limit) waited out a minute, three times at most. */

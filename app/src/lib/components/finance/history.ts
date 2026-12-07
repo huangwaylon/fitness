@@ -4,7 +4,7 @@ import { finEntryOf, finNet, FINLOG_PAGE_MAX, type FinLogQuery, type FinLogRow }
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
 import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
 import { formatYen } from '#lib/finance/money.ts';
-import { sameData } from '#lib/finance/sameData.ts';
+import { sameData } from '#lib/contract/sameData.ts';
 import type { PersonId } from '#lib/types.ts';
 import { fieldLabel, fieldValue } from './desk/labels.ts';
 import { jaEn } from './lang.ts';

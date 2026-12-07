@@ -10,9 +10,7 @@ import { FIN_CAT, finSplit, splitText, type FinEntry } from '#lib/contract/finan
 import { fold } from '#lib/contract/fold.ts';
 import { cleanLine } from '#lib/contract/text.ts';
 import type { PersonId } from '#lib/types.ts';
-import { BATCH_MAX, type Batch, type Op } from './batches.ts';
-
-type Data = Record<string, unknown>;
+import { opOf, packOps, type Batch, type Op } from '#lib/finance/ops.ts';
 
 /** A line's status: linked to a live entry (shared, a refund or a settlement), personal, not spending, or none. */
 export type BankStatus = 'shared' | 'personal' | 'notspend' | 'pending';
@@ -190,12 +188,13 @@ export function pick(r: BankRow, v: string): BankSet | 'custom' | null {
   return v === 'p' ? { k: 'personal' } : v === 'n' ? { k: 'notspend' } : v === 'pending' ? { k: 'pending' } : null;
 }
 
-const facts = (b: FinBank): Data => {
-  const { x: _x, v: _v, cat: _c, ...f } = b;
+/** A line's facts (its decision and the rule that made it gone: a person decides now). */
+const facts = (b: FinBank): FinBank => {
+  const { x: _x, v: _v, cat: _c, r: _r, ...f } = b;
   return f;
 };
-const del = (e: FinEntry, now: number): Op => ({ type: 'fin_e', before: { ...e }, after: { ...e, del: now } as unknown as Data });
-const line = (b: FinBank, after: Data): Op => ({ type: 'fin_b', before: { ...b }, after });
+const del = (e: FinEntry, now: number): Op => opOf('fin_e', e, { ...e, del: now });
+const line = (b: FinBank, after: FinBank): Op => opOf('fin_b', b, after);
 
 /** One line's ops for a change (none when it is so already). Shared: its own live expense's split changed; else its
  *  entry gone (a settlement's deleted) and a new expense (a refund for money in) of the shop's name linked, or with
@@ -205,15 +204,15 @@ export function lineSet(r: BankRow, to: BankSet, me: PersonId, now: number, newI
   const { b, e } = r;
   const mine = e && e.k === 'x' && e.payer === me;
   if (to.k === 'shared') {
-    if (mine) return e.ps === to.ps ? [] : [{ type: 'fin_e', before: { ...e }, after: { ...e, ps: to.ps } as unknown as Data }];
+    if (mine) return e.ps === to.ps ? [] : [opOf('fin_e', e, { ...e, ps: to.ps })];
     const ops: Op[] = e ? [del(e, now)] : [];
     if (to.relink && r.past && !e) {
       const { del: _d, ...back } = r.past;
-      return [{ type: 'fin_e', before: { ...r.past }, after: back as unknown as Data }, line(b, { ...facts(b), x: r.past.id })];
+      return [opOf('fin_e', r.past, back), line(b, { ...facts(b), x: r.past.id })];
     }
     const id = newId();
     const n: FinEntry = { id, k: 'x', d: b.d, amt: -b.yen, payer: me, ps: to.ps, desc: r.label, cat: r.cat };
-    return [...ops, { type: 'fin_e', before: null, after: n as unknown as Data }, line(b, { ...facts(b), x: id })];
+    return [...ops, opOf('fin_e', null, n), line(b, { ...facts(b), x: id })];
   }
   const ops: Op[] = e ? [del(e, now)] : [];
   if (to.k === 'personal') {
@@ -227,12 +226,5 @@ export function lineSet(r: BankRow, to: BankSet, me: PersonId, now: number, newI
 
 /** Many lines' change as batches (`id()` each a batch id): a line's ops never split, at most BATCH_MAX a batch. */
 export function linesSet(rows: readonly BankRow[], to: BankSet, me: PersonId, now: number, newId: () => string, id: () => string, label: string): Batch[] {
-  const groups: Op[][] = [[]];
-  for (const r of rows) {
-    const ops = lineSet(r, to, me, now, newId);
-    if (!ops.length) continue;
-    if (groups.at(-1)!.length + ops.length > BATCH_MAX) groups.push([]);
-    groups.at(-1)!.push(...ops);
-  }
-  return groups.filter((g) => g.length).map((ops) => ({ id: id(), label, ops }));
+  return packOps(rows.map((r) => lineSet(r, to, me, now, newId)), (ops) => ({ id: id(), label, ops }));
 }

@@ -35,7 +35,9 @@ const LEGACY = 'A:886313e1-3b8a-5372-9b90-0c9aee199e5d';
 const putRow = (id: string, type: string, data: object, person = 'A') =>
   db.sql.exec('INSERT INTO events (id, at, person, type, data, slot) VALUES (?, ?, ?, ?, ?, ?)', id, new Date(now).toISOString(), person, type, JSON.stringify(data), `${type}|${String((data as { id: string }).id)}`);
 /** A member's import rules (contract/finRules.ts: owner only; made-up shops). */
-const rules = (o: Record<string, unknown> = {}) => ({ id: 'A:rules', rules: [{ match: ['FRESHMART', 'フレッシュマート'], set: { share: 8000 }, cat: 'Dining' }, { match: ['WEBSHOP'], set: { v: 'p' } }], credit: 'p', ...o });
+const rules = (o: Record<string, unknown> = {}) => ({ id: 'A:rules', rules: [{ id: 'r1', match: ['FRESHMART', 'フレッシュマート'], set: { share: 8000 }, cat: 'Dining' }, { id: 'r2', match: ['WEBSHOP'], set: { v: 'p' } }, { id: 'r3', match: [], dir: 'in', set: { v: 'p' } }], ...o });
+/** A second version of the rules (an edit). */
+const rules2 = (o: Record<string, unknown> = {}) => rules({ rules: [{ id: 'r1', match: ['FRESHMART'], set: { share: 5000 } }], ...o });
 const sample: Record<string, object> = { fin_e: entry('s1'), fin_t: tpl, fin_c: cfg, fin_b: line(), fin_r: rules() };
 
 let now: number;
@@ -105,7 +107,7 @@ describe('the gate (the Worker, before the record parses a byte)', () => {
 describe('the record: members only (the second layer, behind the gate)', () => {
   it('every fin_* type × every path (enumerated from EVENT_TYPES): the guest refused or shown nothing, a member served', () => {
     const forbidden = { ok: false, error: 'forbidden' };
-    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] }, fin_b: line({ memo: 'オーケー' }), fin_r: rules({ credit: 'n' }) };
+    const edit: Record<string, object> = { fin_e: entry('s1', { amt: 1001 }), fin_t: { ...tpl, amt: 90001 }, fin_c: { ...cfg, notes: ['x'] }, fin_b: line({ memo: 'オーケー' }), fin_r: rules2() };
     a('event', ev('f0', 'find', { kind: 'fish', id: 'koi' }));
     now += 1000;
     const since = new Date(now - 1).toISOString();
@@ -331,12 +333,12 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
 describe('a member\'s import rules (fin_r: owner only, one slot each)', () => {
   it('the write rules: its owner alone (`<P>:rules`), the contract\'s shape, a cap of its own; the guest refused', () => {
     expect(a('event', ev('r1', 'fin_r', rules()))).toEqual({ ok: true });
-    expect(b('event', ev('r2', 'fin_r', rules({ credit: 'n' })))).toEqual({ ok: false, error: 'forbidden', detail: 'not yours' });
+    expect(b('event', ev('r2', 'fin_r', rules2()))).toEqual({ ok: false, error: 'forbidden', detail: 'not yours' });
     expect(b('event', ev('r3', 'fin_r', rules({ id: 'B:rules' })))).toEqual({ ok: true });
     expect(g('event', ev('r4', 'fin_r', rules({ id: 'B:rules' })))).toEqual({ ok: false, error: 'forbidden' });
-    for (const [i, d] of [rules({ id: 'A:other' }), rules({ credit: 'x' }), rules({ rules: [{ match: [], set: { v: 'p' } }] })].entries()) expect(a('event', ev(`rb${i}`, 'fin_r', d)), String(i)).toEqual({ ok: false, error: 'bad_request' });
+    for (const [i, d] of [rules({ id: 'A:other' }), rules({ credit: 'p' }), rules({ rules: [{ id: 'r1', match: [], set: { v: 'p' } }] }), rules({ rules: [{ match: ['A'], set: { v: 'p' } }] })].entries()) expect(a('event', ev(`rb${i}`, 'fin_r', d)), String(i)).toEqual({ ok: false, error: 'bad_request' });
     // (200 rules of 10 patterns of 40: over the 20,000 characters of any other row, under its own cap)
-    const big = rules({ rules: Array.from({ length: 200 }, (_, i) => ({ match: Array.from({ length: 10 }, (_, j) => `${String(i).padStart(3, '0')}${j}`.padEnd(40, 'x')), set: { share: 8000 }, cat: 'Dining' })) });
+    const big = rules({ rules: Array.from({ length: 200 }, (_, i) => ({ id: `r${i}`, match: Array.from({ length: 10 }, (_, j) => `${String(i).padStart(3, '0')}${j}`.padEnd(40, 'x')), set: { share: 8000 }, cat: 'Dining' })) });
     expect(JSON.stringify(big).length).toBeGreaterThan(20_000);
     expect(a('event', ev('r5', 'fin_r', big))).toEqual({ ok: true });
     expect(db.sql.exec<{ data: string }>("SELECT data FROM events WHERE slot = 'fin_r|A:rules'").toArray().map((r) => JSON.parse(r.data).rules.length)).toEqual([200]);
@@ -361,7 +363,7 @@ describe('a member\'s import rules (fin_r: owner only, one slot each)', () => {
     expect(hist(a, { id: 'A:rules' })).toEqual(['fin_r']);
     // (the nightly check: its slot and log as any money row's; one behind the log's back drifts)
     expect(store.fin.check()).toMatchObject({ drift: false, slots: 0 });
-    db.sql.exec("UPDATE events SET data = ? WHERE slot = 'fin_r|A:rules'", JSON.stringify(rules({ credit: 'n' })));
+    db.sql.exec("UPDATE events SET data = ? WHERE slot = 'fin_r|A:rules'", JSON.stringify(rules2()));
     expect(store.fin.check()).toMatchObject({ drift: true, slots: 1 });
   });
 });

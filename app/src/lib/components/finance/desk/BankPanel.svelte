@@ -18,6 +18,9 @@
   import { newEntryId } from '../source.ts';
   import { idFor } from './batchKind.ts';
   import Icon from '../../ui/Icon.svelte';
+  import type { FinRules } from '#lib/contract/finRules.ts';
+  import { rulesToPending } from '#lib/finance/import/commit.ts';
+  import { IMPORT_SPLIT } from '#lib/finance/import/types.ts';
 
   interface Props {
     bank: ReadonlyMap<string, FinBank>;
@@ -28,8 +31,11 @@
     say: (t: string) => void;
     /** An import's lines left out (BankImport's "See them in Bank"): shown as "Excluded in this import" when `at` moves. */
     focus: { keys: readonly string[]; at: number } | null;
+    /** This member's import rules (Apply rules to pending) and the members' names (the stage's transfers). */
+    rules: FinRules | null;
+    names: Record<PersonId, string>;
   }
-  let { bank, ledger, me, send, onshow, say, focus }: Props = $props();
+  let { bank, ledger, me, send, onshow, say, focus, rules, names }: Props = $props();
 
   const STATUS: [StatusFilter, string][] = [['excluded', 'Excluded'], ['all', 'All lines'], ['shared', 'Shared'], ['personal', 'Personal'], ['notspend', 'Not spending'], ['pending', 'Pending']];
   let status = $state<StatusFilter>('excluded');
@@ -91,6 +97,21 @@
     ticked = new Set();
   }
 
+  // ---- Apply rules to pending: the pending lines a rule decides, previewed, one group (lib/finance/import/commit.ts) ----
+  let askRules = $state(false);
+  const ruleCtx = $derived({ me, names, share: IMPORT_SPLIT, bank, all: ledger.all, templates: ledger.templates, config: ledger.config, rules });
+  const rulePlan = $derived(editMode && rules ? rulesToPending(ruleCtx, Date.now(), newEntryId, 'preview') : null);
+  const ruleN = $derived(rulePlan ? rulePlan.shared + rulePlan.personal + rulePlan.notSpend : 0);
+  async function applyRules(): Promise<void> {
+    askRules = false;
+    const plan = rulesToPending(ruleCtx, Date.now(), newEntryId, idFor('bank'));
+    if (!plan.batch || busy) return say('Nothing to change');
+    busy = true;
+    const r = await send(plan.batch);
+    busy = false;
+    say(r.ok ? `Rules applied to ${plan.shared + plan.personal + plan.notSpend} pending lines` : `Couldn’t apply the rules (${r.error ?? ''})`);
+  }
+
   // ---- a line's Change to… (and another split, typed) ----
   let custom = $state<{ id: string; value: string } | null>(null);
   function pick(r: BankRow, v: string): void {
@@ -125,8 +146,16 @@
     <label>To <select bind:value={to} data-bank-to><option value="">last</option>{#each monthList as m (m)}<option value={m}>{m}</option>{/each}</select></label>
     <input class="q" type="search" bind:value={q} placeholder="Search memos" aria-label="Search memos" data-bank-q />
     <span class="soft" data-bank-count={lines.length}>{lines.length} {lines.length === 1 ? 'line' : 'lines'} · {yen(linesYen)}</span>
+    {#if ruleN}<button type="button" disabled={busy} onclick={() => (askRules = true)} data-bank-apply-rules={ruleN}>Apply rules to pending ({ruleN})</button>{/if}
     <button type="button" class="edit" aria-pressed={editMode} onclick={toggleEdit} data-bank-edit><Icon name="edit" size={14} stroke={2} />{editMode ? 'Done editing' : 'Edit'}</button>
   </div>
+  {#if askRules && rulePlan && ruleN}
+    <div class="bar" data-bank-rules-preview>
+      <span>{rulePlan.shared} shared · {rulePlan.personal} personal · {rulePlan.notSpend} not spending{rulePlan.over ? ` · ${rulePlan.over} left for another time` : ''}: one change, ⌘Z undoes it</span>
+      <button type="button" class="primary" onclick={() => void applyRules()} data-bank-rules-yes>Apply</button>
+      <button type="button" onclick={() => (askRules = false)} data-bank-rules-no>Cancel</button>
+    </div>
+  {/if}
   {#if editMode && tickedRows.length}
     <div class="bulk" data-bank-bulk={tickedRows.length}>
       <strong>{tickedRows.length} ticked:</strong>
@@ -193,7 +222,7 @@
         </dl>
         <h3>My spending</h3>
         <dl>
-          <dt>Personal</dt><dd data-bank-personal={shownMonth.personal}>{yen(shownMonth.personal)}</dd>
+          <dt>Personal (net of refunds)</dt><dd data-bank-personal={shownMonth.personal}>{yen(shownMonth.personal)}</dd>
           <dt>My share of shared</dt><dd data-bank-shared={shownMonth.shared}>{yen(shownMonth.shared)}</dd>
           <dt>Together</dt><dd>{yen(shownMonth.personal + shownMonth.shared)}</dd>
         </dl>

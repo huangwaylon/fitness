@@ -137,6 +137,8 @@ if (money.js > MONEY_FIRST_JS) fail.push(`/money's first load's JS is ${kb(money
 if (money.css > MONEY_FIRST_CSS) fail.push(`/money's first load's CSS is ${kb(money.css)} gzipped (≤ ${kb(MONEY_FIRST_CSS)})`);
 // (by its JS: Kit's root stylesheet is a shared CSS chunk Vite names Island3D.*.css, in every page's first load, /gym's too)
 for (const f of moneyFirst) if (/\/(maplibre|three\.module|AppShell|Island3D)\.[\w-]+\.js$/.test(f)) fail.push(`${f} is in /money's first load`);
+// (the desk, its import and rules: a chunk of its own, loaded on a wide window; never the phone's or the island's)
+for (const f of [...moneyFirst, ...first]) if (/\/DeskApp\.[\w-]+\.js$/.test(f)) fail.push(`${f} (the desk's chunk) is in a first load`);
 if (!moneyHtml.includes('/money/manifest.webmanifest') || moneyHtml.includes('href="/manifest.webmanifest"')) fail.push("money/index.html doesn't link お金's own manifest alone");
 // a fresh container: everything its worker's list names (its first load must be in it), on the wire
 const moneyList = JSON.parse(readFileSync(join(BUILD, 'money', 'precache.json'), 'utf8')) as string[];

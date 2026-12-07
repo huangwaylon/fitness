@@ -7,7 +7,7 @@
 import type { FinLogRow, FinType } from '#lib/contract/finance.ts';
 import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
 import { finSlot, isFinType, isOwnerType } from '#lib/contract/finSlot.ts';
-import { finRulesOf, rulesId, type FinRules } from '#lib/contract/finRules.ts';
+import { finRulesRead, rulesId, type FinRules } from '#lib/contract/finRules.ts';
 import { finRowsOf } from '#lib/finance/fold.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
 import { post, type ApiError } from '#lib/sync/transport.ts';
@@ -56,7 +56,7 @@ function bankOf(rows: Iterable<FinRow>): Map<string, FinBank> {
 const rulesKept = new WeakMap<FinRow, FinRules | null>();
 function rulesOf(r: FinRow | undefined): FinRules | null {
   if (!r) return null;
-  if (!rulesKept.has(r)) rulesKept.set(r, finRulesOf(r.d));
+  if (!rulesKept.has(r)) rulesKept.set(r, finRulesRead(r.d));
   return rulesKept.get(r)!;
 }
 

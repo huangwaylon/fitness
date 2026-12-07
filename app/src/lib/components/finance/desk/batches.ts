@@ -4,27 +4,15 @@
 // first: its row count and what it moves the balance by. Pure.
 import { finClean, finNet, type FinEntry } from '#lib/contract/finance.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
-import { GROUP_MAX } from '#lib/contract/api.ts';
-import { sameData } from '#lib/finance/sameData.ts';
+import { BATCH_MAX, opOf, type Batch, type Op } from '#lib/finance/ops.ts';
+import { sameData } from '#lib/contract/sameData.ts';
 import { swallowed } from '#lib/quiet.ts';
 import type { PersonId } from '#lib/types.ts';
 import { GRID_KINDS, kindOf } from './batchKind.ts';
 
 type Data = Record<string, unknown>;
 
-/** One slot's change: its data before (null: the slot was empty) and after. @public (desk/bankStage.ts) */
-export interface Op {
-  type: FinType;
-  before: Data | null;
-  after: Data;
-}
-
-export interface Batch {
-  id: string;
-  /** What the status line and ⌘Z name (in English, the desk's). */
-  label: string;
-  ops: Op[];
-}
+export { BATCH_MAX, type Batch, type Op } from '#lib/finance/ops.ts';
 
 /** A batch of one slot's change (an entry, a recurring cost or the config: `before` null when the slot was empty). */
 export const opBatch = (id: string, label: string, type: FinType, before: object | null, after: object): Batch =>
@@ -36,9 +24,6 @@ export const gridBatch = (b: Pick<Batch, 'id'>): boolean => {
   const k = kindOf(b.id);
   return k !== null && GRID_KINDS.has(k);
 };
-
-/** The most rows a batch may change: one group alone is all or none up to the record's GROUP_MAX. */
-export const BATCH_MAX = GROUP_MAX;
 
 /** A batch with each op's data cleaned as the record keeps it (contract/finance.ts finClean: one clean line a text),
  *  so what the desk shows, sends and later compares for ⌘Z (sameData) is what the record holds: a note typed with a double
@@ -108,7 +93,7 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
   for (const e of selected) {
     const n = changed(e, c, now);
     if (!n) continue;
-    ops.push({ type: 'fin_e', before: e as unknown as Data, after: n as unknown as Data });
+    ops.push(opOf('fin_e', e, n));
     after.set(e.id, n);
   }
   const netBefore = finNet(all);

@@ -19,7 +19,7 @@
 // and dependency-free (the plain text rules: contract/text.ts).
 import type { PersonId } from '../types.ts';
 import { isLocalDate } from './api.ts';
-import { cleanLine } from './text.ts';
+import { cleanLine, isClean } from './text.ts';
 import { isInt, isMs, only } from './ops.ts';
 import { FIN_CFG_ID, isFinId, isTplId, type FinType } from './finSlot.ts';
 export type { FinType };
@@ -91,7 +91,6 @@ export const isMonthKey = (v: unknown): v is string => typeof v === 'string' && 
 const isPayer = (v: unknown): v is PersonId => v === 'A' || v === 'B';
 /** A text as the record keeps it: one clean line (contract/text.ts cleanLine) of at most `max` characters; '' allowed
  *  when `empty`. */
-const isClean = (v: unknown, max: number, empty: boolean): v is string => typeof v === 'string' && (v === '' ? empty : cleanLine(v, max) === v);
 const isCleanList = (v: unknown, max: number, n: number): v is string[] =>
   Array.isArray(v) && v.length <= n && v.every((s) => isClean(s, max, false)) && new Set(v).size === v.length;
 /** The months a template runs in: 1…12, sorted, distinct ([] every month). */
