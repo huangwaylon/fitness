@@ -57,7 +57,7 @@
 </svelte:head>
 
 {#if onShare}
-  <Sprites />
+  {#if !money}<Sprites />{/if}
   <div class="page" data-page={route === '/gym' ? 'gym' : money ? 'money' : 'share'}>{@render children()}</div>
   <!-- Inside the open sheet when there is one (Sheet.svelte): outside a modal dialog it would be inert. -->
   {#if !ui.sheets.length && !shot.bare}<ToastHost />{/if}
@@ -67,4 +67,7 @@
 
 <style>
   .page { min-height: var(--vh-page); background: var(--bg); }
+  /* お金's ground under everything (its band's colour: what iOS's top-edge tint is made from, an overscroll's edge),
+     never the island's paper; money/index.html's first frame has the same (finance/skeleton.ts) */
+  :global(:is(html, body):has(.page[data-page='money'])), .page[data-page='money'] { background: #f7f5f2; }
 </style>

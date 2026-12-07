@@ -30,6 +30,7 @@
   "error.title": "That didn't open",
   "error.hint": "Please try again.",
   "error.home": "Back to island",
+  "error.money": "Back to Money",
   "error.notFound": "We couldn't find that page",
   "kiroku.range": "{a}–{b}",
   "fmt.day": "{wd} {md}",

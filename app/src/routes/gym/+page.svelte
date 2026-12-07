@@ -14,6 +14,10 @@
   import GymPage from '#lib/components/bots/GymPage.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
+  import { islandKitLoader } from '#lib/components/ui/islandKit.svelte.ts';
+
+  // its toasts' figures, fetched when one is drawn (as routes/s: never in the root layout, out of お金's first load)
+  islandKitLoader(() => import('#lib/components/ui/islandKitParts.ts'));
 
   /** `old`: the Worker refused the link's key (rotated: an old card's 📱), the cure said. */
   let shown = $state<'wait' | 'page' | 'none' | 'old'>('wait');

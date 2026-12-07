@@ -10,6 +10,7 @@
   import { balanceOf, deletedIn, initialMonth, inMonth, monthFigures, monthSections } from '#lib/finance/balance.ts';
   import { recordableEntry, restoredTemplate, retiredTemplate, unpaidRecurring, type FinDraft } from '#lib/finance/recurring.ts';
   import { formatYen } from '#lib/finance/money.ts';
+  import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import Lazy from '../ui/Lazy.svelte';
   import Header from './Header.svelte';
@@ -97,7 +98,9 @@
   const loadForm = () => import('./EntryForm.svelte');
   onMount(() => {
     const timer = setTimeout(() => void quiet(loadForm(), 'fin.form.chunk'), 1200);
-    return () => clearTimeout(timer);
+    // its banners plain while it shows (the island's お金 sheet too): no しずえ, no reaction, お金's type
+    const plain = toasts.plainScope();
+    return () => (clearTimeout(timer), plain());
   });
 
   /** iOS raises the keyboard only for a focus made in the tap itself, and the form mounts later (its chunk, the sheet's
@@ -146,6 +149,9 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (watches which control opened a sheet) -->
 <div class="fin mv" data-money data-fin-accent={finAccent.current} bind:this={root} onclickcapture={(e) => (pressed = e.target instanceof Element ? e.target.closest<HTMLElement>('button, summary, [tabindex]') : null)}>
+  <!-- The status bar's band (--fin-top: the safe area, the island's --ui-top): solid お金's ground over whatever
+       scrolls, so iOS 27's top-edge blur of a Home Screen app has an opaque bar to stop at (WebKit bug 329103) -->
+  <div class="topband" aria-hidden="true"></div>
   <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onsettings={() => (overlay = { kind: 'settings' })} close={closer} covered={overlay !== null} />
 
   <main class="layout">
@@ -207,6 +213,8 @@
 
 <style>
   .mv { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; background: var(--bg); }
+  /* over the balance band's top padding (the same ground), above it and the rows; nothing under the status bar shows */
+  .topband { position: fixed; top: 0; left: 0; right: 0; z-index: 4; height: var(--fin-top, 0px); background: var(--bg); pointer-events: none; }
   /* in the viewport (iOS focuses nothing off it or hidden), unseen; 16px, so iOS never zooms to it */
   .kb-primer { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; pointer-events: none; }
 </style>

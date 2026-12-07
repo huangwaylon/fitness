@@ -14,6 +14,8 @@
   // Left: a 36px icon on a pebble (partner's villager for partner events, a visitor's head for their words, しずえ for system ones). Right: one official reaction icon. Tap or swipe up to dismiss.
   // (しずえ, the reaction and the ✕: islandKit's, bound by the island's shell, loaded on a bare page by the first toast
   // that draws one: a plain toast's first frame is its text, the figure in a moment after)
+  // `plain` (toasts.plain: お金's screens): no figure, no reaction, no kit asked for; お金's colours (fin-palette.css on
+  // the banner) and the system font; at the foot as the snackbar is (docs/finance.md "Toasts").
   import { islandKit, wantIslandKit } from './islandKit.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import Phrases from './Phrases.svelte';
@@ -44,15 +46,19 @@
     ondismiss?: () => void;
     /** Sliding out (the store drops it right after). */
     leaving?: boolean;
+    /** お金's plain banner (toasts.plain). */
+    plain?: boolean;
   }
-  let { text, person, npc, reaction, action, onclose, below = false, low = false, onhold, ondismiss, leaving = false, ...rest }: Props & Record<`data-${string}`, unknown> = $props();
+  let { text, person, npc, reaction, action, onclose, below = false, low = false, onhold, ondismiss, leaving = false, plain = false, ...rest }: Props & Record<`data-${string}`, unknown> = $props();
   /** The snackbar (an undo, a retry, a low confirmation): small, at the bottom over the floor; else the notice, high. */
   const snack = $derived((!!action || low) && !onclose);
+  /** At the foot, over the floor: the snackbar, and every plain banner. */
+  const foot = $derived(snack || plain);
   const face = $derived(snack ? 24 : 36);
   const kit = $derived(islandKit.current);
   // (a person's face is the shell's, a visitor's an image: しずえ, a reaction or the ✕ need the kit)
   $effect(() => {
-    if ((!person && !npc) || (reaction && !snack) || onclose) wantIslandKit();
+    if (!plain && ((!person && !npc) || (reaction && !snack) || onclose)) wantIslandKit();
   });
 
   let gone = $state(false);
@@ -88,7 +94,7 @@
    *  (ToastHost), else the page's. Measured while it shows: plates come and go under it (it glides, `bottom`'s transition). */
   let over = $state<number | null>(null);
   $effect(() => {
-    if (!snack || !el) return;
+    if (!foot || !el) return;
     const scope: ParentNode = el.closest('dialog') ?? document;
     const place = () => {
       let top = innerHeight;
@@ -97,7 +103,7 @@
         const r = f.getBoundingClientRect();
         if (r.width > 0 && r.height > 0 && r.top > 0 && r.top < top) top = r.top;
       }
-      over = top >= innerHeight ? null : innerHeight - top + 8;
+      over = top >= innerHeight ? null : innerHeight - top + (plain ? 12 : 8);
     };
     place();
     const f = requestAnimationFrame(place); // the level under it may be rendered in the same update
@@ -112,7 +118,7 @@
 </script>
 
 {#if !gone}
-  <div bind:this={el} class="banner" class:snack class:lasting={!!onclose} class:below class:leaving style:bottom={over === null ? undefined : `max(var(--snack-bottom), ${over}px)`} role="status" popover="manual" use:topLayer
+  <div bind:this={el} class="banner" class:snack class:plain class:fin-palette={plain} class:lasting={!!onclose} class:below class:leaving style:bottom={over === null ? undefined : `max(var(--snack-bottom), ${over}px)`} role="status" popover="manual" use:topLayer
     onpointerenter={hold(true)} onpointerleave={hold(false)} onfocusin={hold(true)} onfocusout={blur} {...rest}>
     <!-- With a button, a tap only holds the banner (so it can be read and undone: a near miss on 取り消す never sends it);
          a swipe down (toward where the snackbar sits) ends it. A swipe: a move while pressed, never a mouse passing
@@ -120,16 +126,16 @@
          reader or the keyboard): 取り消す is the one control, and the banner ends by itself. -->
     {#if !onclose}<button type="button" class="hit" data-sfx={action ? 'none' : 'back'} aria-label={action ? undefined : t('common.close')} aria-hidden={action ? true : undefined}
       tabindex={action ? -1 : undefined} onclick={() => !action && dismiss()}
-      onpointerdown={(e) => (startY = e.clientY)} onpointermove={(e) => e.buttons > 0 && (snack ? e.clientY - startY > 12 : e.clientY - startY < -12) && dismiss()}></button>{/if}
-    <span class="pebble" aria-hidden="true">
+      onpointerdown={(e) => (startY = e.clientY)} onpointermove={(e) => e.buttons > 0 && (foot ? e.clientY - startY > 12 : e.clientY - startY < -12) && dismiss()}></button>{/if}
+    {#if !plain}<span class="pebble" aria-hidden="true">
       {#if person}{#if personFace}{@const Face = personFace}<Face {person} size={face} />{/if}
       {:else if npc}<img src={staticUrl(`room/npc/${npc}.webp`)} alt="" width={face} height={face} decoding="async" />
       {:else if kit}<kit.Host head size={face} animate={false} eager />{/if}
-    </span>
+    </span>{/if}
     <span class="txt"><Phrases {text} /></span>
-    {#if action}<button type="button" class="{snack ? 'snack-act' : 'btn small'} act" data-sfx={action.sfx ?? 'undo'} data-toast-act onclick={() => { action.run(); dismiss(); }}>{action.label}</button>
-    {:else if reaction && !snack}<span class="re" aria-hidden="true">{#if kit}<kit.OfficialArt key="reactions/{reaction}" size={28} eager />{/if}</span>{/if}
-    {#if onclose && kit}{@const Close = kit.NavButton}<Close kind="close" data-toast-close onclick={() => { onclose(); dismiss(); }} />{/if}
+    {#if action}<button type="button" class="{plain ? 'plain-act' : snack ? 'snack-act' : 'btn small'} act" data-sfx={action.sfx ?? 'undo'} data-toast-act onclick={() => { action.run(); dismiss(); }}>{action.label}</button>
+    {:else if reaction && !foot}<span class="re" aria-hidden="true">{#if kit}<kit.OfficialArt key="reactions/{reaction}" size={28} eager />{/if}</span>{/if}
+    {#if onclose && kit && !plain}{@const Close = kit.NavButton}<Close kind="close" data-toast-close onclick={() => { onclose(); dismiss(); }} />{/if}
   </div>
 {/if}
 
@@ -144,9 +150,9 @@
   }
   .banner:popover-open { inset: auto 0; top: calc(var(--ui-top) + 56px); }
   /* 島: below the HUD row, so a banner never covers the dumbbell, the bowl or the leaf menu. */
-  :global(:root:has(.island)) .banner:not(.snack) { top: calc(var(--hud-top) + var(--hit) + var(--lip-h) + 12px); }
+  :global(:root:has(.island)) .banner:not(.snack, .plain) { top: calc(var(--hud-top) + var(--hit) + var(--lip-h) + 12px); }
   /* the sync chip sits under the HUD row (Hud.svelte), so the banner goes under it */
-  :global(:root:has(.island .chip)) .banner:not(.snack) { top: calc(var(--hud-top) + var(--hit) + var(--lip-h) + 56px); }
+  :global(:root:has(.island .chip)) .banner:not(.snack, .plain) { top: calc(var(--hud-top) + var(--hit) + var(--lip-h) + 56px); }
   .hit { position: absolute; inset: 0; z-index: 1; appearance: none; border: 0; padding: 0; background: none; cursor: pointer; touch-action: none; border-radius: inherit; }
   .pebble {
     width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
@@ -183,8 +189,27 @@
   /* a lasting banner: its ✕ after the action */
   .lasting { gap: 8px; padding-right: 4px; }
   .lasting .act { margin-right: 0; }
+  /* お金's (`plain`): its palette and the system font, no figure; at the foot, 16px in from each side past the safe
+     areas, ≤ 480px wide, 16px over the home indicator's area or 12px over a floor (a sheet's footer, the desk's tab bar) */
+  .banner.plain, .banner.plain:popover-open {
+    --snack-bottom: calc(var(--safe-bottom) + 16px);
+    top: auto; bottom: var(--snack-bottom); inset-inline: calc(16px + var(--safe-left)) calc(16px + var(--safe-right));
+    width: fit-content; max-width: 480px; margin-inline: auto; min-height: 48px; gap: 12px; padding: 12px 16px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--f-surface); color: var(--ink); box-shadow: var(--shadow-overlay);
+    font: 500 15px/1.4 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+    animation: up-in 200ms var(--ease-soft) both; transition: bottom 200ms var(--ease-soft);
+  }
+  .plain .txt { overflow-wrap: anywhere; }
+  .plain:has(.act) { padding-block: 6px; padding-right: 6px; }
+  .plain-act {
+    appearance: none; border: 0; cursor: pointer; min-height: 36px; padding: 0 12px; border-radius: 8px; background: none;
+    color: var(--accent); font: inherit; font-weight: 600; white-space: nowrap;
+  }
+  .plain-act:active { background: var(--sunken); }
+  .act.plain-act { margin: 0; }
   .banner.below { translate: 0 68px; }
   .banner.leaving { pointer-events: none; animation: out 220ms var(--ease-soft) both; }
+  .banner.plain.leaving { animation: down-out 160ms var(--ease-soft) both; }
   .banner.snack.leaving { animation: down-out 160ms var(--ease-soft) both; }
   @keyframes out { to { transform: translateY(-120%); opacity: 0; } }
   @keyframes down-out { to { transform: translateY(8px); opacity: 0; } }

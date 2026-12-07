@@ -38,6 +38,10 @@
   --tap-target-sm: 36px;
   --header-height: 4.625rem;
   --transition-fast: 120ms ease;
+  /* the kit inside (ui/Sheet's discard question, ui/LoadError's row): お金's type and surfaces, never the island's
+     rounded face or paper (the desk does the same: desk/DeskApp.svelte) */
+  --font-ui: var(--f-sans); --font-num: var(--f-sans); --font-body: var(--f-sans);
+  --surface: var(--f-surface); --card: var(--f-surface); --text: var(--ink); --text-soft: var(--ink-2); --focus: var(--accent);
 
   color: var(--ink);
   font-family: var(--f-sans);
@@ -331,3 +335,24 @@
 .fin .home-link { overflow-wrap: anywhere; color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-tight); -webkit-user-select: text; user-select: text; }
 .fin .home-code { color: var(--ink); font-size: var(--fs-xl); font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
 .fin :is(.stack, .fsheet__body) > :is(.field__hint, .confirm__text) { padding-inline: 4px; }
+
+/* ---- the kit inside: the discard question's flat buttons and solid title bar (no fade), a failed load's row ---- */
+.fin dialog > .inner > .bar { background: var(--surface); }
+.fin .btn {
+  --fill: var(--accent); --lip-c: var(--accent); min-height: var(--tap-target); margin: 0; padding: 0 var(--space-5);
+  border-radius: var(--radius-md); box-shadow: none; transform: none; transition: background-color var(--transition-fast);
+  color: var(--accent-text); font: 600 var(--fs-label)/1 var(--f-sans);
+}
+.fin .btn:active:not(:disabled, [aria-disabled='true']) { transform: none; box-shadow: none; }
+.fin .btn.paper { --fill: var(--f-surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-input); }
+.fin .btn.danger { --fill: var(--danger); color: var(--danger-text); }
+/* (any of お金's: the phone's .fin, the desk's and the /money page's .fin-palette) */
+:is(.fin, .fin-palette) .card.load-error {
+  padding: 0; background: var(--sunken); border: 0; border-left: 3px solid var(--danger); border-radius: var(--radius-sm, 0.5rem); box-shadow: none;
+  color: var(--ink-2); font: 400 0.875rem/1.5 var(--f-sans, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, sans-serif);
+}
+:is(.fin, .fin-palette) .card.load-error .row { padding: 12px 16px; gap: 12px; }
+:is(.fin, .fin-palette) .card.load-error .btn {
+  --fill: var(--f-surface); min-height: 36px; margin: 0; padding: 0 12px; border-radius: 8px; transform: none; transition: none;
+  box-shadow: inset 0 0 0 1px var(--line-input); color: var(--ink); font-family: inherit; font-size: 0.875rem; font-weight: 600; line-height: 1;
+}

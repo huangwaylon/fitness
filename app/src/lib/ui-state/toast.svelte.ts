@@ -1,5 +1,5 @@
-// The one banner (an NH-style notification): its text, icon, optional undo, and its life. ToastHost renders `toasts.current`
-// (in the layout, or inside the topmost open sheet).
+// The one banner (an NH-style notification, or お金's plain one): its text, icon, optional undo, and its life. ToastHost
+// renders `toasts.current` (in the layout, or inside the topmost open sheet).
 import { untrack } from 'svelte';
 import type { Who } from '#lib/types.ts';
 
@@ -39,6 +39,18 @@ let seq = 0;
 
 export class Toasts {
   current = $state<Toast | null>(null);
+  /** お金's screens up (`plainScope`, each its own count): every banner plain, no figure, no reaction, its type and
+   *  colours お金's, at the foot (ui/Toast.svelte `plain`). */
+  #plain = $state(0);
+  get plain(): boolean {
+    return this.#plain > 0;
+  }
+  /** While お金 shows (MoneyView, the /money page): call on mount, the returned function on unmount. */
+  plainScope(): () => void {
+    this.#plain++;
+    let done = false;
+    return () => void (done || ((done = true), this.#plain--));
+  }
   #timer: ReturnType<typeof setTimeout> | null = null;
   #paused = false;
   #endsAt = 0;

@@ -14,6 +14,9 @@
 //   --then    a JS file run in the page once the island is up, before the measures (put my villager on a piece)
 //   --boots   N warm launches instead of the measures: each launch's own clock (world3d/boot.ts), and their medians
 //             (with a URL whose query has checks=0: npm run ios:check -- --boots 8 --url 'http://127.0.0.1:PORT/?demo&checks=0')
+//   --money   お金's pages instead (the demo's ledger, by touch): the /money app's top and an add's banner, then the
+//             island's お金 sheet's (money-*.png, their measures in the report); --url the site's root, a local build
+//             (node scripts/serve-build.ts PORT): npm run ios:check -- --money --url http://127.0.0.1:PORT/
 // Once per Mac: nothing (the script turns on Safari's Remote Automation in the simulator); safaridriver ships with
 // macOS. On demand only (no Mac runs it on a schedule).
 import { execFileSync, spawn } from 'node:child_process';
@@ -92,6 +95,8 @@ try {
   await run(`localStorage.setItem('e2e.testMode', '1');`);
   const seed = opt('--seed', '');
   if (seed) await run(`for (const [k, v] of Object.entries(arguments[0])) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));`, JSON.parse(readFileSync(seed, 'utf8')));
+  if (args.includes('--money')) await moneyShots();
+  else {
   const t0 = Date.now();
   await wd('POST', `/session/${sid}/url`, { url: URL_ });
   // the page's errors from here on (the load's own are in its console: the 3D island's loaded() says it came up)
@@ -106,6 +111,7 @@ try {
   const boots = Number(opt('--boots', '0'));
   if (loaded && boots > 0) await bootRuns(boots);
   else await measures();
+  }
 } catch (e) {
   report.failure = String(e);
 } finally {
@@ -142,6 +148,64 @@ async function bootRuns(n: number) {
   };
   report.boots = rows;
   report.bootMedian = rows.length ? Object.fromEntries(Object.keys(rows[0]).map((k) => [k, med(k)])) : null;
+}
+
+/** A finger's tap at an element's centre (W3C actions, pointerType touch: WebDriver's element click does nothing on
+ *  the app's buttons in the Simulator's Safari). */
+async function tap(sel: string) {
+  const at = await run<[number, number] | null>(`const e = document.querySelector(arguments[0]); if (!e) return null; e.scrollIntoView({ block: 'nearest' });
+    const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];`, sel);
+  if (!at) throw new Error(`no ${sel} to tap`);
+  await wd('POST', `/session/${sid}/actions`, { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
+    { type: 'pointerMove', duration: 0, origin: 'viewport', x: at[0], y: at[1] }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 80 }, { type: 'pointerUp', button: 0 }] }] });
+  await wd('DELETE', `/session/${sid}/actions`).catch(() => {});
+}
+async function until(sel: string, ms = 20000) {
+  for (let t = 0; t < ms; t += 250) {
+    if (await run<boolean>(`return !!document.querySelector(${JSON.stringify(sel)});`).catch(() => false)) return;
+    await sleep(250);
+  }
+  throw new Error(`${sel} never showed`);
+}
+
+/** `--money`: お金's pages by touch (the demo's ledger at a pinned day): each one's top, then an add of ¥500 and the
+ *  banner it leaves (what it draws, its box, its padding, its type), the status bar's band and the page's ground. */
+async function moneyShots() {
+  const day = 'date=2026-11-20T12:00';
+  const measure = `const b = document.querySelector('.banner[role=status]'), band = document.querySelector('[data-money] .topband'), s = b && getComputedStyle(b), r = b && b.getBoundingClientRect();
+    return { banner: b && { text: b.textContent.trim(), cls: b.className, figures: b.querySelectorAll('img, svg, .pebble').length, font: s.fontFamily, padding: s.padding,
+      left: Math.round(r.left), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), width: Math.round(r.width) },
+      band: band && getComputedStyle(band).height, safeTop: getComputedStyle(document.documentElement).getPropertyValue('--safe-top'),
+      html: getComputedStyle(document.documentElement).backgroundColor, viewport: [innerWidth, innerHeight] };`;
+  const addOne = async (name: string) => {
+    await tap('[data-money] [data-fin-add]');
+    await until('[data-fin-field="amt"]');
+    await sleep(600);
+    await run(`const i = document.querySelector('[data-fin-field="amt"]'); i.value = '500'; i.dispatchEvent(new Event('input', { bubbles: true }));`);
+    await tap('[data-fin-save]');
+    await until('.banner[role=status]');
+    await sleep(500);
+    await run(`document.activeElement && document.activeElement.blur();`);
+    await shot(`${name}-toast`);
+    return run(measure);
+  };
+  await wd('POST', `/session/${sid}/url`, { url: new URL(`money/?demo&${day}`, URL_).href });
+  await until('[data-money-app="ready"] [data-money]');
+  await sleep(1500);
+  await shot('money-top');
+  report.money = { top: await run(measure), toast: await addOne('money') };
+  await wd('POST', `/session/${sid}/url`, { url: new URL(`?demo&${day}`, URL_).href });
+  await until('[data-hud-menu]', 60000);
+  await sleep(2500);
+  if ((await run<string | null>(`return document.querySelector('[data-hud-menu]').getAttribute('aria-expanded');`)) !== 'true') await tap('[data-hud-menu]');
+  await sleep(800);
+  await tap('[data-hud-money]');
+  await until('dialog[open] [data-money]');
+  await sleep(1500);
+  await shot('island-money-top');
+  report.islandMoney = { top: await run(measure), toast: await addOne('island-money') };
+  report.errors = await run('return window.__iosErrs || [];').catch(() => []);
+  report.island3d = true; // (its island not measured: the run's success is the shots')
 }
 
 async function measures() {
@@ -204,16 +268,18 @@ const md = [
   `${dev.name}, iOS ${ios}, Safari; ${URL_}`,
   '',
   report.bootMedian ? `- warm launches (median of ${(report.boots as unknown[]).length}): ${JSON.stringify(report.bootMedian)}` : '',
-  `- the 3D island: ${report.island3d ? `up in ${report.loadMs} ms` : 'did not come up'}`,
+  report.money ? '' : `- the 3D island: ${report.island3d ? `up in ${report.loadMs} ms` : 'did not come up'}`,
   idle ? `- idle: ${idle.fps} fps (frame p50 ${idle.p50} ms, p95 ${idle.p95} ms), ${idle.long} long frames in 5 s` : '',
   scroll ? `- scrolling: ${scroll.fps} fps (p95 ${scroll.p95} ms), ${scroll.long} long frames` : '',
   report.islandIdle ? `- the island idle: ${(report.islandIdle as { drawn: number }).drawn} frames/s drawn, ${(report.islandIdle as { anims: number }).anims} CSS animations running` : '',
   ...Object.entries((report.sheets ?? {}) as Record<string, { idle: { drawn: number; anims: number }; scroll: { fps: number; p95: number; long: number } }>).map(([k, s]) =>
     `- ${k}: the island draws ${s.idle.drawn} frames/s under it, ${s.idle.anims} CSS animations running; its scroll ${s.scroll.fps} fps (p95 ${s.scroll.p95} ms), ${s.scroll.long} long frames`),
+  report.money ? `- お金 (/money): ${JSON.stringify(report.money)}\n- お金 (the island's sheet): ${JSON.stringify(report.islandMoney)}` : '',
   `- errors: ${(report.errors as string[] | undefined)?.length ? (report.errors as string[]).join('; ') : 'none'}`,
   report.failure ? `- FAILED: ${report.failure}` : '',
   '',
-  '![island](island.png) ![scrolled](scrolled.png)'
+  report.money ? '![money-top](money-top.png) ![money-toast](money-toast.png) ![island-money-top](island-money-top.png) ![island-money-toast](island-money-toast.png)'
+    : '![island](island.png) ![scrolled](scrolled.png)'
 ].filter((l) => l !== '').join('\n');
 writeFileSync(join(OUT, 'report.md'), md + '\n');
 console.log(md);

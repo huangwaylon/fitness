@@ -30,6 +30,7 @@
   "error.title": "開けませんでした",
   "error.hint": "もう一度お試しください",
   "error.home": "島へ戻る",
+  "error.money": "お金へ戻る",
   "error.notFound": "このページは見つかりませんでした",
   "kiroku.range": "{a}〜{b}",
   "fmt.day": "{md}（{wd}）",

@@ -334,7 +334,7 @@
     </div>
 
     <!-- the bottom bar: the views as sheet tabs; the status at the right -->
-    <footer class="status">
+    <footer class="status" data-toast-floor>
       <nav class="tabs" aria-label="Views">
         {#each TABS as label (label)}{@const k = keyOf(label)}<button type="button" class="tab" aria-pressed={tab === k} onclick={() => show(k)} data-tab={k}>{label}</button>{/each}
       </nav>
@@ -425,6 +425,8 @@
   .desk :global(.two-cta) { display: flex; justify-content: flex-end; gap: 8px; }
   .desk :global(dialog) { border: 1px solid var(--line); box-shadow: var(--shadow-overlay); font-family: var(--f-sans); }
   .desk :global(dialog .ttl) { font: 600 16px/1.3 var(--f-sans); text-align: left; }
+  /* (its title bar solid: no fade over the rows under it) */
+  .desk :global(dialog > .inner > .bar) { background: var(--surface); }
   .desk :global(dialog .navbar:not(.led)) { grid-template-columns: 0 minmax(0, 1fr) var(--hit); margin-inline: 0 -6px; }
   .desk :global(dialog .navbar:not(.led) > .side:first-child) { width: 0; }
   .desk :global(dialog .disc::before) { inset: 8px; border-radius: 4px; }

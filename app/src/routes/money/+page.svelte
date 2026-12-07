@@ -13,7 +13,10 @@
   import { applyLocale } from '#lib/i18n/state.svelte.ts';
   import { swallowed } from '#lib/quiet.ts';
   import { deviceLocale } from '#lib/sync/storage.ts';
+  import { toasts } from '#lib/ui-state/toast.svelte.ts';
 
+  // every banner on these pages plain, お金's (ui/Toast.svelte `plain`): no island figure, no reaction, no rounded face
+  onMount(() => toasts.plainScope());
   const wideQuery = matchMedia('(min-width: 900px)');
   // (a computer's mouse or trackpad: a wide iPad held sideways still launches the phone's cached shell)
   const fineQuery = matchMedia('(hover: hover) and (pointer: fine)');
@@ -47,8 +50,11 @@
   const desk = () => import('#lib/components/finance/desk/DeskApp.svelte').then(async (m) => (await loadEnglish().catch(() => swallowed('i18n.en')), m));
 </script>
 
-{#if wide}
-  <Lazy load={desk}>{#snippet children(Desk)}<Desk />{/snippet}</Lazy>
-{:else}
-  <MoneyApp />
-{/if}
+<!-- (お金's colours round both: a failed chunk's row, ui/LoadError, in them too; no box of its own) -->
+<div class="fin-palette" style:display="contents">
+  {#if wide}
+    <Lazy load={desk}>{#snippet children(Desk)}<Desk />{/snippet}</Lazy>
+  {:else}
+    <MoneyApp />
+  {/if}
+</div>

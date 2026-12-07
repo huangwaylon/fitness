@@ -396,6 +396,35 @@ describe('the desk\'s code stays off the phones\' and the island\'s loads', () =
   });
 });
 
+describe('お金 has no island in it', () => {
+  /** What a file can load (its imports, lazy ones too, but not a type's: `import type`, `typeof import()` load nothing). */
+  function loads(start: string): Set<string> {
+    const seen = new Set<string>(), todo = [start];
+    while (todo.length) {
+      const f = todo.pop()!;
+      if (!/\.(ts|svelte)$/.test(f) || !existsSync(f)) continue;
+      const src = readFileSync(f, 'utf8').replace(/import\s+type\s[^;]*?from\s*['"][^'"]+['"]|typeof\s+import\s*\(\s*['"][^'"]+['"]\s*\)/g, '');
+      for (const [, spec] of src.matchAll(/(?<![\w'".-])(?:from|import)\s*\(?\s*['"]([^'"\s,]+)['"]/g)) {
+        const to = /^[#$]lib\//.test(spec) ? join(LIB, spec.slice(5)) : spec.startsWith('.') ? resolve(dirname(f), spec) : null;
+        const g = to && fileOf(to);
+        if (g && !seen.has(g)) (seen.add(g), todo.push(g));
+      }
+    }
+    return seen;
+  }
+  it('its screens (the /money app, its desk, the island\'s お金 sheet) never load the island\'s figures, art, looks, world or fonts, lazy imports too', () => {
+    const island = (f: string) => {
+      const r = relative(LIB, f);
+      return /^(components\/(characters|island|world3d|rooms)\/|artPack\/|villagers\/|world\/)/.test(r)
+        || ['art.ts', 'components/ui/islandKitParts.ts', 'components/ui/NookScreen.svelte', 'components/ui/Sprites.svelte', 'styles/fonts.css', 'styles/fredoka.css'].includes(r);
+    };
+    // (the check can see them: the toasts' figures do load them)
+    expect([...loads(join(LIB, 'components/ui/islandKitParts.ts'))].some(island)).toBe(true);
+    for (const r of ['components/finance/MoneyApp.svelte', 'components/finance/MoneySheet.svelte', 'components/finance/desk/DeskApp.svelte'])
+      expect([...loads(join(LIB, r))].filter(island).map((f) => relative(LIB, f)), r).toEqual([]);
+  });
+});
+
 describe('meals are never rewarded', () => {
   it('model/bells.ts and scoring/* never import the food catalog (lib/food/) or the model’s meal log, even indirectly', () => {
     const roots = [join(LIB, 'model/bells.ts'), ...readdirSync(join(LIB, 'scoring')).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => join(LIB, 'scoring', f))];

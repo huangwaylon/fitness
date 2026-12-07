@@ -60,14 +60,14 @@ The guest (`KEY_C`) never reads, writes or hears of the money, at two layers:
 1. **The gate** (`relay/src/storeRoute.ts finGate`): a guest's body naming a `fin_*` type, any `kinds`, `finlog` or
    `paircode` is refused `forbidden` in the Worker before the record parses it.
 2. **The record** (`contract/guest.ts membersOnly`, every `fin_*` type): the guest's op is refused, its snapshots and
-   deltas drop the rows, a money-only write tells the room `guest: false`. `contract/guest.test.ts` enumerates the types.
+   deltas drop the rows, a money-only write tells the room `guest: false`.
 
 The UI follows: no お金 tile for the guest; /money and the desk say 「メンバー専用」. **Keys are per person:** a pairing
 code returns that member's own key; a lost device means rotating that key ([runbook §3](ops/runbook.md#3-rotate-a-key)).
 
 ## The phone
 One screen in two places (`MoneyView.svelte`): the old shared-expense app's, screen for screen (layout, wording
-`i18n/money.ja.json`, system fonts, 🐼 / 🐻 for A / B), with fitness's spacing and chrome.
+`i18n/money.ja.json`, system fonts, 🐼 / 🐻 for A / B), no island chrome.
 - **The band:** the balance from the viewer's side (or 精算ずみ), ↻, ⚙. No settle button: settlements are the desk's
   (or its import's); a recorded one opens as 精算を編集.
 - **The page:** 支出を追加, ‹ month ›, the summary (支出, ひとりあたり, a donut of the top categories: `donutSlices`),
@@ -82,20 +82,21 @@ One screen in two places (`MoneyView.svelte`): the old shared-expense app's, scr
   contrast held for each preset (`components/finance/fin.test.ts`).
 - **In the island:** a member's tile お金 opens `MoneySheet.svelte` (a lazy chunk), reading the week store's snapshot and
   writing through the island's queue; ホームに追加 mints a `paircode`.
+- **Toasts:** plain while お金 shows (`toasts.plainScope`): no figure, at the foot, 12px 16px, 16px past the safe
+  areas, ≤ 480px. A solid `--bg` band covers the status bar (iOS 27's blur).
 
 ## The /money app
 `/money/` (`routes/money`, `MoneyApp.svelte`): bare like /gym, its own shell, manifest and service worker. Wider than
 900 px it is [the desktop](#the-desktop).
-- **Worker** (`service-worker/money.ts`): precaches its own list, never `/api`. A launch is this version's cached shell
-  at once, a deploy installed in the background; the desk online gets the network's page, so a reload is the deployed
-  build (`moneyNav`).
+- **Worker** (`service-worker/money.ts`): precaches its own list, never `/api`. A launch is the cached shell, a deploy
+  installed in the background; the desk online gets the network's page (`moneyNav`).
 - **Pairing** (`MoneyPair.svelte`): a paired phone's ペアリングコード (`pairredeem`) or the key pasted (`whoami`).
 - **Data** (`standalone.svelte.ts`): `snapshot {kinds: 'fin'}` paged, then polled `since`; kept in IndexedDB
   (`moneyCache.ts`); writes through `sync/queue.ts`, so an offline add waits and goes when back.
 - **The key** (`pair.ts`, phone and desk alike): this tab's (このセッションだけ), else the device's unless /money let go
   of it; another person's island key is replaced only on a confirm. この端末を外す / 忘れる (`letGo`) drops the money's
   ops, copy and the tab's key; in a browser tab the island stays signed in.
-- `?demo` (test mode only): made-up rows, `&as=G` the guest.
+- `?demo` (test mode): made-up rows, `&as=G` the guest.
 
 ## The desktop
 お金の管理 (`components/finance/desk/`, its own chunk; `DeskApp.svelte`, `deskStore.svelte.ts`): members, mouse and
@@ -120,7 +121,7 @@ keyboard, online only (Not sent with Retry re-sends the same event ids). English
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`; the owner's lines): each line's status (shared with its split, personal,
   not spending, pending), filtered (Excluded by default), a month's totals by status and category beside my share of
   the shared. In Edit lines are made shared, personal, not spending or pending: one group each.
-- **Look:** the phone's plain look: 13–14 px, tabular figures, 1 px lines, flat controls, one filled button; money's
+- **Look:** the phone's plain one at 13–14 px: tabular figures, 1 px lines, flat controls, one filled button; money's
   direction never a hue. Keys: Sheets'; `?` lists them.
 
 ## The desk's import
@@ -136,8 +137,8 @@ Shift_JIS), its format told (`contract/sources/`), its account picked from the f
 - **Differs** keeps its decision; a new entry instead waits till the old one is relinked or deleted: never counted twice.
 - **Review:** Include on is shared, off personal (money in: not spending); presets `SPLIT_PRESETS`, the default split
   per device (`IMPORT_SPLIT` first). A suggestion is never ticked: a click accepts it.
-- **Precedence** (`suggest.ts PRECEDENCE`, its windows `WINDOWS`) for a new or pending line (a decided one never
-  changes), the first step that applies:
+- **Precedence** (`suggest.ts PRECEDENCE`, its windows `WINDOWS`) for a new or pending line, the first step that
+  applies:
   1. **settle**: a settlement of that yen within `WINDOWS.settle`: linked;
   2. **transfer**: money to or from the other member: Record settlement;
   3. **recurLink**: money out: a recorded recurring month of that yen within `WINDOWS.recur`: linked;
@@ -169,7 +170,7 @@ A member's own `fin_r`, on the record, never in the repo: ONE module, `contract/
   put first) or by the owner's CLI ([runbooks](finance-runbooks.md#import-rules-cli)). Either is one `fin_r` op.
 
 ## History
-`components/finance/history.ts` (pure): a change a row, fields before → after, no-ops hidden; a group (`g`) one line,
+`components/finance/history.ts`: a change a row, fields before → after, no-ops hidden; a group (`g`) one line,
 named by its kind (`batchKind.ts HISTORY_KIND`), never cut across pages. One pager (`history.svelte.ts`) for the desk's
 変更履歴 (filters, CSV), the phone's 設定 → 変更履歴 and a row's own 履歴 (online only).
 
@@ -200,14 +201,13 @@ do: [runbooks](finance-runbooks.md#nightly-check-and-reset).
 
 ## Sources
 Till the go-live the record is rebuilt from the old app's sheet, each account's statements and the pinned decisions by
-`relay/scripts/fin-sources.ts`; the plan must reproduce the old balance (parity) before it writes. Migration-only code
-is deleted at the cutover. Steps: [runbooks](finance-runbooks.md#sources).
+`relay/scripts/fin-sources.ts`; the plan must reproduce the old balance (parity) before it writes ([runbooks](finance-runbooks.md#sources)).
 
 ## Budgets
 - **Rows:** a few dozen written a day; `finlog` and the nightly check read within the record's budget
   ([DO rows](ops/runbook.md#9-the-record)).
 - **Load** (`app/scripts/load-budget.ts` `MONEY_FIRST_JS`, `MONEY_FIRST_CSS`): /money's first load; the island's first
-  load carries none of お金, and the statement readers stay with the desk (`deps.test.ts`).
+  load carries none of お金 nor お金 any island, the statement readers stay with the desk (`deps.test.ts`).
 
 ## Tests
 Logic is unit-tested beside its module (the contract, `lib/finance/`, `desk/*.test.ts`, the relay's `test/`), with

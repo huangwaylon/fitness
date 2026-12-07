@@ -43,3 +43,17 @@ describe('the banner from an effect', () => {
     stop();
   });
 });
+
+describe('お金’s plain banners (plainScope)', () => {
+  it('plain while any of its screens shows (each its own count); a release twice counts once', () => {
+    const t = new Toasts();
+    expect(t.plain).toBe(false);
+    const sheet = t.plainScope(), page = t.plainScope();
+    expect(t.plain).toBe(true);
+    sheet();
+    sheet();
+    expect(t.plain).toBe(true);
+    page();
+    expect(t.plain).toBe(false);
+  });
+});

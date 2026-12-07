@@ -17,7 +17,7 @@
     busy: boolean;
     onrefresh: () => void;
     onsettings: () => void;
-    /** The island's ✕ (MoneySheet's: the kit's NavButton never in the /money app's first load; the app has none). */
+    /** The island's ✕ (MoneySheet's own icon button; the /money app has none). */
     close?: Snippet | null;
     /** A sheet of the page is up (its own ✕ closes it): the island's ✕ hidden and inert, its place kept. */
     covered?: boolean;
