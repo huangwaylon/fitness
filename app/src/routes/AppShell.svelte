@@ -29,7 +29,7 @@
   import { claimed } from '#lib/ui-state/claims.ts';
   import { DEVICE, localKV } from '#lib/sync/storage.ts';
   import { replaceState } from '$app/navigation';
-  import { afterLaunch, registerLate, releaseWorker } from '#lib/ui-state/swLate.ts';
+  import { afterLaunch, isRoom, registerLate, releaseWorker, roomLeft } from '#lib/ui-state/swLate.ts';
   import { opensIsland } from '#lib/ui-state/boot.ts';
   import { musicNow, startSound } from '#lib/sound/sound.svelte.ts';
   import { acked, bindStage, hear, hush, request, stage } from '#lib/sound/stage.svelte.ts';
@@ -53,6 +53,13 @@
   const route = $derived(routeOf(page.url.pathname));
   const onPair = $derived(route.startsWith('/pair'));
   const pageKind = $derived(route.startsWith('/tent') ? 'tent' : 'island');
+  // (a room left: its files' resource timings let go)
+  let roomWas = false;
+  $effect(() => {
+    const room = isRoom(route);
+    if (roomWas && !room) roomLeft();
+    roomWas = room;
+  });
 
   let laterFor = $state<string | null>(null);
   /** The harvest being finished: kept through the end card even after confirming drops it from the view. */

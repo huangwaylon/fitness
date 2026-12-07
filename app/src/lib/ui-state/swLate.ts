@@ -86,6 +86,15 @@ const trimTimings = () => {
   performance.setResourceTimingBufferSize?.(250);
 };
 
+/** A room left (the tent, the shop, the museum: AppShell): its files' resource timings let go, ~250 entries a page's
+ *  life kept them otherwise (perf review 12-07: 172 in a heap after the rooms); never before the launch's own are read
+ *  (perf.boot, a first launch's `warm`: TIMINGS_KEEP_MS). */
+export function roomLeft(): void {
+  if (performance.now() >= TIMINGS_KEEP_MS) performance.clearResourceTimings?.();
+}
+/** The rooms whose leaving lets their timings go (roomLeft). */
+export const isRoom = (route: string): boolean => /^\/(tent|shop|museum)(\/|$)/.test(route);
+
 /** The worker claims the page (`controllerchange`), or CLAIM_WAIT_MS passed (a claim that never comes: told anyway). */
 const CLAIM_WAIT_MS = 10_000;
 const claimed = (sw: ServiceWorkerContainer): Promise<void> =>
