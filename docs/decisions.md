@@ -26,6 +26,11 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Weather only on the relay,** never in the record.
 - **Budget guards:** past 60 % of the day's DO rows read or 80 % written (account-wide), optional work is refused, never
   a phone's write ([observability](ops/observability.md)). Why: one runaway scan once stopped every object for hours.
+- <a id="the-events-schema-is-frozen"></a>**The `events` schema is frozen:** no new non-partial `CREATE INDEX … ON
+  events`, no rebuild of the table (a copy, drop, rename or dropped column); a new read gets a side table or a partial
+  index whose rows start empty, and each migration's comment estimates the rows it writes (schema.test refuses the
+  rest after `EVENTS_FROZEN_V`). Why: an index writes a row per existing event, and every new event pays it for good
+  against the 100k a day ([observability](ops/observability.md#the-rows-written-budget-the-accounts-100k-a-day)).
 - **Shortcut health sync:** one built-in Shortcut per iPhone posts daily totals; latest wins; health rows never
   compacted or pruned ([shortcut](ops/shortcut-health-sync.md)). Why: no third-party app; Health is the truth.
 - **No manual health input:** every からだ value from Apple Health; meals and the tree popup's HIIT / Core checks are the

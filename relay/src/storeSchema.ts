@@ -151,3 +151,8 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   (sql) => void sql.exec(FIN_X_INDEX)
 ];
 export const SCHEMA_V = MIGRATIONS.length;
+
+/** The migrations from here on keep `events` as it is (docs/decisions.md#the-events-schema-is-frozen): no non-partial
+ *  index on it, no rebuild; a side table or a partial index instead, the rows a step writes estimated in its comment.
+ *  test/schema.test.ts refuses the rest. */
+export const EVENTS_FROZEN_V = 17;

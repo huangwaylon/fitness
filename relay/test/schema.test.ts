@@ -2,6 +2,7 @@
 // (each day's latest value, an ingest's comparison: never the history).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SCHEMA_V, StoreCore } from '../src/store.ts';
+import { EVENTS_FROZEN_V, MIGRATIONS, SCHEMA } from '../src/storeSchema.ts';
 import { memSql } from './sqlite.ts';
 
 const KEY_A = 'a'.repeat(64);
@@ -127,5 +128,42 @@ describe('the InBody sheets (migration 5, store.ts inbody)', () => {
       expect(store.inbody({ id: 'ib-3', who: 'A', date: '2026-11-01', muscle_kg: 40, smm_kg: 24, ...bad })).toEqual({ ok: false, error: 'bad_request' });
     for (const [type, data] of [['inbody', { date: '2026-11-01', muscle_kg: 40, smm_kg: 24 }], ['body_in', { date: '2026-11-01', m: 'muscle_kg', v: 40 }]] as const)
       expect(a('event', { id: `p-${type}`, type, data })).toEqual({ ok: false, error: 'bad_request' });
+  });
+});
+
+describe('the events schema is frozen (docs/decisions.md#the-events-schema-is-frozen)', () => {
+  /** What a step may not do to `events`: a non-partial index (a row written per existing event, and per event for
+   *  good), or a rebuild (a drop, a rename, a dropped column: every row rewritten). */
+  const refused = (q: string): string | null => {
+    const s = q.replace(/\s+/g, ' ');
+    const ix = /\bCREATE (?:UNIQUE )?INDEX\b.*?\bON ["`]?events["`]? ?\(/i.exec(s);
+    if (ix && !/\)\s*WHERE\b/i.test(s.slice(ix.index))) return 'a non-partial index on events';
+    if (/\b(?:DROP TABLE(?: IF EXISTS)?|ALTER TABLE) ["`]?events["`]?(?!\w)(?! ADD\b)/i.test(s)) return 'a rebuild of events';
+    return null;
+  };
+
+  it('the checker: refuses an index on events without a WHERE, and a rebuild; lets a partial index or a side table by', () => {
+    expect(refused('CREATE INDEX IF NOT EXISTS events_x ON events (type, at)')).toBe('a non-partial index on events');
+    expect(refused('CREATE UNIQUE INDEX e ON\n events(id, at)')).toBe('a non-partial index on events');
+    expect(refused('DROP TABLE IF EXISTS events')).toBe('a rebuild of events');
+    expect(refused('ALTER TABLE events RENAME TO events_old')).toBe('a rebuild of events');
+    expect(refused('ALTER TABLE events DROP COLUMN late')).toBe('a rebuild of events');
+    expect(refused("CREATE INDEX IF NOT EXISTS events_fin ON events (at) WHERE type = 'fin'")).toBeNull();
+    expect(refused('ALTER TABLE events ADD COLUMN g TEXT')).toBeNull();
+    expect(refused('CREATE INDEX IF NOT EXISTS fin_log_g ON fin_log (g) WHERE g IS NOT NULL')).toBeNull();
+    expect(refused('CREATE TABLE IF NOT EXISTS events_side (id TEXT PRIMARY KEY)')).toBeNull();
+    expect(refused('CREATE INDEX IF NOT EXISTS events_side_x ON events_side (id)')).toBeNull();
+  });
+
+  it(`no migration after ${EVENTS_FROZEN_V} indexes events without a WHERE or rebuilds it`, () => {
+    expect(EVENTS_FROZEN_V).toBeLessThanOrEqual(MIGRATIONS.length);
+    // the record as it is at the frozen version, then each later step run on it, its statements read
+    const d = memSql();
+    for (const s of SCHEMA) d.sql.exec(s);
+    for (let i = 0; i < EVENTS_FROZEN_V; i++) MIGRATIONS[i](d.sql);
+    const seen: string[] = [];
+    const rec = { exec: (q: string, ...b: never[]) => (seen.push(q), d.sql.exec(q, ...b)) } as typeof d.sql;
+    for (let i = EVENTS_FROZEN_V; i < MIGRATIONS.length; i++) MIGRATIONS[i](rec);
+    expect(seen.map((q) => [q, refused(q)]).filter(([, r]) => r)).toEqual([]);
   });
 });
