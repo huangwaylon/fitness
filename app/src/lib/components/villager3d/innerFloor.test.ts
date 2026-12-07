@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { innerFloorOf, rayFloor } from '../../../../scripts/inner-floor.ts';
 import type { Sample } from '../../../../scripts/room-surfaces.ts';
 import { anchorsOf, shapeOf } from './seats3d.ts';
-import { seatsOf, usable } from '../tent/seats.ts';
+import { seatShape, seatsOf, usable } from '../tent/seats.ts';
 import { ITEMS } from '../tent/items.ts';
 
 /** A tub's rays: a `w` × `d` tiles box, its rim `rim` high round the edge (`wall` thick), its basin's floor `floor` up, the
@@ -48,9 +48,9 @@ describe('a bath\'s inner floor (scripts/inner-floor.ts) and its soak', () => {
     expect(low.z).toBeLessThan(-0.5);
   });
 
-  it('every bath\'s soak (seats3d.json): its hips on the floor well under the rim, inside the tub, got into from in front', () => {
+  it('every bath\'s soak (tent/seats-own.json): its hips on the floor well under the rim, inside the tub, got into from in front', () => {
     for (const code of ['f1757', 'f4080', 'f7153', 'f13203', 'f14483', 'f4008', 'f3819', 'f5961', 'f14554', 'f1840', 'f1111', 'f4393']) {
-      const sh = shapeOf('tent', code)!, m = ITEMS[code];
+      const sh = seatShape(code)!, m = ITEMS[code];
       expect(sh, code).toMatchObject({ k: 'u', use: 'soak' });
       if (sh.k !== 'u') continue;
       expect(sh.y, code).toBeGreaterThan(0);
@@ -66,7 +66,7 @@ describe('a bath\'s inner floor (scripts/inner-floor.ts) and its soak', () => {
   });
 });
 
-describe('the rooms\' pieces used in place (seats3d.json `u`; seats.ts)', () => {
+describe('the rooms\' pieces used in place (tent/seats-own.json `u`; seats.ts)', () => {
   const USES: Record<string, string> = {
     f290: 'run', f287: 'pedal', f1598: 'bounce', f4013: 'punch', f7653: 'speed', f7845: 'pullup', f1217: 'urinal', f2775: 'squat', f1452: 'press', f4078: 'curl', f7535: 'swing', f13293: 'ring',
     f4006: 'climb', f13683: 'yoga', f14577: 'yoga', f12386: 'yoga', f12387: 'yoga', f12388: 'yoga', f12389: 'yoga', f1235: 'stall', f1234: 'stall'
@@ -81,14 +81,14 @@ describe('the rooms\' pieces used in place (seats3d.json `u`; seats.ts)', () => 
     }
   });
   it('stood on (the lifts, the mats, the wall) or sat on (a bath, the stall); the climbing wall\'s feet go up 18 in a room, 10 on the island; the pull-up bar\'s grips; the oil barrel upright', () => {
-    const [climb] = anchorsOf(shapeOf('tent', 'f4006'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 });
+    const [climb] = anchorsOf(seatShape('f4006'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 });
     expect(climb).toMatchObject({ stand: true, top: 18 });
-    expect(anchorsOf(shapeOf('tent', 'f7845'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0]).toMatchObject({ stand: true, grip: 23.6, bar: [4, -3.1] });
-    expect(anchorsOf(shapeOf('tent', 'f3819'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0]).toMatchObject({ stand: false, upright: true, x: 0, z: 0 });
+    expect(anchorsOf(seatShape('f7845'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0]).toMatchObject({ stand: true, grip: 23.6, bar: [4, -3.1] });
+    expect(anchorsOf(seatShape('f3819'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0]).toMatchObject({ stand: false, upright: true, x: 0, z: 0 });
     // facing the wall's holds (its front, +z): back to us
     expect(Math.cos(climb.yaw)).toBeCloseTo(-1);
     expect(anchorsOf(shapeOf('island', 'climbing-wall'), { x: 0, z: 0, y: 0, yaw: 0, s: 3 })[0].top).toBeCloseTo(30);
-    expect(anchorsOf(shapeOf('tent', 'f1757'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0]).toMatchObject({ stand: false, rim: 7.97 });
-    expect(anchorsOf(shapeOf('tent', 'f4078'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0].stand).toBe(true);
+    expect(anchorsOf(seatShape('f1757'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0]).toMatchObject({ stand: false, rim: 7.97 });
+    expect(anchorsOf(seatShape('f4078'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0].stand).toBe(true);
   });
 });

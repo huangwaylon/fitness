@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import O from './outdoor.json' with { type: 'json' };
 import ITEMS_JSON from '../components/tent/items.json' with { type: 'json' };
 import MORE from '../components/tent/more.json' with { type: 'json' };
-import SEATS from '../components/villager3d/seats3d.json' with { type: 'json' };
+import SEATS from '../components/tent/seats-own.json' with { type: 'json' };
 import SEATS_MORE from '../components/tent/seats-more.json' with { type: 'json' };
 import JA from '../i18n/tent.ja.json' with { type: 'json' };
 import EN from '../i18n/tent.en.json' with { type: 'json' };

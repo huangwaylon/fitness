@@ -18,10 +18,11 @@ const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
  *  (Gzipped by the Node that runs it: CI's (its bundled zlib, 1.3) comes out ~0.4 % larger than a Mac's Homebrew
  *  Node on the system's zlib 1.2.12, ~1.5 KB of the first load: check a cap against CI's number, or
  *  `npx node@24 scripts/load-budget.ts` after a build.) */
-// (360: 2026-12-05 the bare pages' first loads lost the island's figures, log and copy (お金 146 → 104.5 KB); the island
-// keeps every byte of them, but Rolldown splits the modules now shared by fewer pages into more, smaller chunks: ~5 KB
-// of chunk overhead, no new code)
-const FIRST_JS = 360 * 1024;
+// (360 on 2026-12-05: the bare pages' first loads lost the island's figures, log and copy (お金 146 → 104.5 KB), and
+// Rolldown split the modules then shared by fewer pages into more, smaller chunks, ~5 KB of chunk overhead. 355 again
+// on 12-07: the rooms' seat shapes out of the first load (tent/seats-own.json, ~3 KB) and homes.json slimmed:
+// 355.6 → 351.9 KB)
+const FIRST_JS = 355 * 1024;
 const FIRST_CSS = 70 * 1024;
 const PRECACHE = 3.6 * 1024 * 1024;
 /** English Study's sheet chunk with the library's index. */

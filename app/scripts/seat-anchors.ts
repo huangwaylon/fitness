@@ -3,8 +3,8 @@
 // scripts/room-surfaces-page.js, the rules in scripts/room-surfaces.ts seatOf / bedOf), plus OVERRIDES for the odd
 // ones. The tent's and the homes' furniture (tent/items.json: `u` s or l, by n) and the island's seats (the park bench,
 // the log bench, the log stools, the hammock, the iron garden chair, the beach chair: world3d/assets.json). Writes
-// src/lib/components/villager3d/seats3d.json, and the packed pieces' (tent/more.json) into tent/seats-more.json (the
-// room's chunk alone loads that: seats3d.json is in the first load).
+// src/lib/components/villager3d/seats3d.json (the island's: its first load), the rooms' into tent/seats-own.json and the
+// packed pieces' (tent/more.json) into tent/seats-more.json (the room's chunk alone loads those two).
 //   npm run seat-anchors [-- --only=f4039,park-bench]
 // Needs Google Chrome (Playwright's channel 'chrome'); reads only the repo's own converted GLBs (static/room/; a packed
 // piece's from .cache/room/models: npm run room-packs -- --unpack puts them there).
@@ -22,6 +22,7 @@ import type { GymUse } from '../src/lib/components/villager3d/poses.ts';
 const APP = join(import.meta.dirname, '..');
 const ROOM = join(APP, 'static', 'room');
 const OUT = join(APP, 'src', 'lib', 'components', 'villager3d', 'seats3d.json');
+const OUT_OWN = join(APP, 'src', 'lib', 'components', 'tent', 'seats-own.json');
 const OUT_MORE = join(APP, 'src', 'lib', 'components', 'tent', 'seats-more.json');
 const WORK = join(APP, '.cache', 'room');
 type Item = { w: number; d: number; h: number; u?: 's' | 'l'; n?: number; pk?: unknown };
@@ -168,9 +169,10 @@ async function shape(url: string, w: number, d: number, h: number, u: 's' | 'l',
   return u === 's' ? seatOf(s, w, d, STEP, n, low, fit) : bedOf(s, w, d, STEP, n, h, low, fit);
 }
 
-const prev = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as { tent: Record<string, Shape>; island: Record<string, Shape> }) : { tent: {}, island: {} };
-const prevMore = existsSync(OUT_MORE) ? (JSON.parse(readFileSync(OUT_MORE, 'utf8')) as { tent: Record<string, Shape> }).tent : {};
-const out = { tent: { ...prev.tent, ...prevMore }, island: { ...prev.island } };
+const read = <T>(f: string, none: T): T => (existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as T) : none);
+const prev = read<{ island: Record<string, Shape> }>(OUT, { island: {} });
+const prevOwn = read<{ tent: Record<string, Shape> }>(OUT_OWN, { tent: {} }).tent, prevMore = read<{ tent: Record<string, Shape> }>(OUT_MORE, { tent: {} }).tent;
+const out = { tent: { ...prevOwn, ...prevMore }, island: { ...prev.island } };
 const want = (k: string) => !only.length || only.includes(k);
 for (const [code, m] of Object.entries(ITEMS)) {
   if (!m.u || !want(code)) continue;
@@ -209,7 +211,9 @@ for (const [model, code] of Object.entries(ISLAND_BATHS)) if (want(model)) {
 }
 await browser.close();
 const sorted = (o: Record<string, Shape>) => Object.keys(o).sort().map((k) => `    ${JSON.stringify(k)}: ${JSON.stringify(o[k])}`).join(',\n');
-// (a piece used in place stays in the first file, packed or not: the island's outdoor pieces and the rooms read it there)
+// (a piece used in place stays in the rooms' own file, packed or not)
 const pick = (packed: boolean) => Object.fromEntries(Object.entries(out.tent).filter(([c, sh]) => ITEMS[c] && (sh.k === 'u' ? !packed : !!ITEMS[c].pk === packed)));
-writeFileSync(OUT, `{\n  "_": "scripts/seat-anchors.ts (npm run seat-anchors): each seat's and bed's shape in its model's own frame (model units, +z its front)",\n  "tent": {\n${sorted(pick(false))}\n  },\n  "island": {\n${sorted(out.island)}\n  }\n}\n`);
+// (the island's alone in its first load; the rooms' in the room's chunk: tent/seats.ts)
+writeFileSync(OUT, `{\n  "_": "scripts/seat-anchors.ts (npm run seat-anchors): each island piece's seat, bed or use in its model's own frame (model units, +z its front)",\n  "island": {\n${sorted(out.island)}\n  }\n}\n`);
+writeFileSync(OUT_OWN, `{\n  "_": "scripts/seat-anchors.ts: the rooms' pieces' seats and beds (tent/items.json) and every piece used in place, packed or not, as villager3d/seats3d.json's island",\n  "tent": {\n${sorted(pick(false))}\n  }\n}\n`);
 writeFileSync(OUT_MORE, `{\n  "_": "scripts/seat-anchors.ts: the packed pieces' seats and beds (tent/more.json), as villager3d/seats3d.json's tent",\n  "tent": {\n${sorted(pick(true))}\n  }\n}\n`);

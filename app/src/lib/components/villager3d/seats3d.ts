@@ -1,5 +1,6 @@
-// Where a villager sits or lies on a piece (scripts/seat-anchors.ts: seats3d.json, each seat's and bed's shape from its
-// model's geometry), as the villager3d API takes it (villager3d.ts sitAt): an Anchor in the space the villager's group
+// Where a villager sits or lies on a piece (scripts/seat-anchors.ts: each seat's and bed's shape from its model's
+// geometry: the island's in seats3d.json, in its first load; the rooms' in tent/seats-own.json and seats-more.json, the
+// room's chunk's alone: tent/seats.ts seatShape), as the villager3d API takes it (villager3d.ts sitAt): an Anchor in the space the villager's group
 // stands in, the piece put there by its middle, its turn (yaw: three's, about y; 0 its front toward +z) and its scale
 // (that space's units a model unit). Pure: unit-tested.
 import DATA from './seats3d.json' with { type: 'json' };
@@ -25,7 +26,7 @@ export const standUses = (): readonly Use[] => [...STAND];
 const standsOn = (u: Use): boolean => STAND.has(u);
 
 /** A seat's or a bed's shape in its model's frame (model units, +z its front, its middle at 0; seats3d.json
- *  `tent[code]` / `island[model]`, docs/world3d-assets.md "Seats and beds"): a seat `s` its top `y`, each seat's middle
+ *  `island[model]`, tent/seats-own.json `tent[code]`, docs/world3d-assets.md "Seats and beds"): a seat `s` its top `y`, each seat's middle
  *  across `x` (a sofa's two), its back and front edges `z0`/`z1`, the back's height over it (0 a stool); a bed `l` the
  *  mattress's top, its long axis `a`, the pillow's end `head` (−1/+1 along it), the mattress's extent `s`, each
  *  sleeper's line across `c`, the pillow's rise `py`; `sway: 1` rocks (a hammock rolls, a seat pitches: a rocking chair,
@@ -41,7 +42,8 @@ type Shape =
   | { k: 's'; y: number; x: number[]; z0: number; z1: number; back: number; sway?: 1; yaw?: number; use?: Use }
   | { k: 'l'; y: number; a: 'x' | 'z'; head: -1 | 1; s: [number, number]; c: number[]; py: number; sway?: 1; use?: Use }
   | { k: 'u'; use: Use; x: number; y: number; z: number; yaw: number; fx: number; fz: number; top?: number; rim?: number; upright?: 1; grip?: number; bar?: [number, number] };
-const D = DATA as unknown as { tent: Record<string, Shape>; island: Record<string, Shape> };
+const D = DATA as unknown as { island: Record<string, Shape> };
+export type { Shape };
 /** A piece used in place (`u`): scripts/seat-anchors.ts and its registries' (scripts/uses-stand.ts, uses-ride.ts). */
 export type UseShape = Extract<Shape, { k: 'u' }>;
 
@@ -102,9 +104,9 @@ export const useOf = (key: string): Use | null => shapeOf('island', key)?.use ??
  *  island's (world3d/villagers.ts). */
 export const STALL_DOOR = { open: 280, hold: 520, shut: 380, swing: 1.45 } as const;
 export const STALL_HIDE_MS = STALL_DOOR.open + STALL_DOOR.hold + STALL_DOOR.shut;
-/** The shape of a piece: the tent's by item code, the island's by model name (an outdoor catalogue piece's, its kind
- *  `nh-<code>`: its room piece's, layout/outdoor.ts). */
-export const shapeOf = (where: 'tent' | 'island', key: string): Shape | null => D[where][key] ?? (where === 'island' ? (outdoorSeat(key) as Shape | null) : null);
+/** The shape of an island piece by its model name (an outdoor catalogue piece's, its kind `nh-<code>`: its room
+ *  piece's, layout/outdoor.ts); a room's piece's: tent/seats.ts seatShape. */
+export const shapeOf = (_where: 'island', key: string): Shape | null => D.island[key] ?? (outdoorSeat(key) as Shape | null);
 
 /** A piece's anchors (one a seat or a sleeper), or [] when it has no shape. */
 export function anchorsOf(sh: Shape | null, p: Place): Anchor[] {

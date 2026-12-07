@@ -2,7 +2,7 @@
 // put outdoors (the ACNH spreadsheet's `outdoor`, 415 housewares and miscellaneous pieces) and the 36 gyroids, but those
 // the editor already has as kinds of its own (IN_EDITOR, by NH's model file), sorted into the editor's tabs by NH's
 // `tag` (TAB_OF). Each piece is the room's own conversion (tent/items.json, more.json: its model, loose or packed, its
-// footprint, height, surface, emitter; its seat, villager3d/seats3d.json or tent/seats-more.json; its names, i18n/tent.*
+// footprint, height, surface, emitter; its seat, tent/seats-own.json or seats-more.json; its names, i18n/tent.*
 // .json, NH's own): nothing is converted again, so a piece is the same indoors and out. Writes
 // src/lib/layout/outdoor.json (loaded by layout/outdoor.ts only when the island has one of them or the editor opens).
 // Reads the spreadsheet's JSON as scripts/room-models.ts caches it (the OS temp dir; fetched when missing).
@@ -83,7 +83,7 @@ type Item = Record<string, unknown> & { w: number; d: number; h: number; pa?: un
 const json = (f: string) => JSON.parse(readFileSync(f, 'utf8'));
 const items: Record<string, Item> = { ...json(join(TENT, 'items.json')).items, ...json(join(TENT, 'more.json')).items };
 const packedIcons = json(join(TENT, 'more.json')).icons as Record<string, unknown>;
-const seats: Record<string, unknown> = { ...json(join(APP, 'src', 'lib', 'components', 'villager3d', 'seats3d.json')).tent, ...json(join(TENT, 'seats-more.json')).tent };
+const seats: Record<string, unknown> = { ...json(join(TENT, 'seats-own.json')).tent, ...json(join(TENT, 'seats-more.json')).tent };
 const ja = json(join(APP, 'src', 'lib', 'i18n', 'tent.ja.json')) as Record<string, string>;
 const en = json(join(APP, 'src', 'lib', 'i18n', 'tent.en.json')) as Record<string, string>;
 

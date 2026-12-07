@@ -1,18 +1,19 @@
 // Sitting and lying in the tent (docs/design.md "The tent": NH's chairs, sofas and beds), pure: a piece's seats (NH's
 // interaction from the ACNH spreadsheet: a Chair is sat on, a Bed lain on; a sofa seats one a tile across, a double bed
-// two), each its model's own pose (villager3d/seats3d.json: the seat's or the mattress's top, a bed's long axis and
-// pillow end, from its geometry; a packed piece's in seats-more.json, the room's chunk's alone) turned and placed with
+// two), each its model's own pose (seats-own.json: the seat's or the mattress's top, a bed's long axis and pillow end,
+// from its geometry; a packed piece's in seats-more.json; the room's chunk's alone, not the island's first load) turned and placed with
 // the piece, and the free side one gets on and off it from.
 import { ITEMS } from './items.ts';
 import { TILE, centreOf, toRoom, type Facing, type Pt } from './grid.ts';
-import { anchorsOf, shapeOf, type Anchor } from '../villager3d/seats3d.ts';
+import { anchorsOf, type Anchor, type Shape } from '../villager3d/seats3d.ts';
 import { REACH, isStandUse } from '../villager3d/poses-stand.ts';
 import { playSpot } from './toggles.ts';
+import ownSeats from './seats-own.json';
 import more from './seats-more.json';
 
-const MORE = more.tent as unknown as Record<string, ReturnType<typeof shapeOf>>;
-/** A piece's seat or bed: its model's own (villager3d/seats3d.json, or seats-more.json for a packed piece). */
-export const seatShape = (item: string): ReturnType<typeof shapeOf> => shapeOf('tent', item) ?? MORE[item] ?? null;
+const OWN = ownSeats.tent as unknown as Record<string, Shape>, MORE = more.tent as unknown as Record<string, Shape>;
+/** A piece's seat or bed: its model's own (seats-own.json, or seats-more.json for a packed piece). */
+export const seatShape = (item: string): Shape | null => OWN[item] ?? MORE[item] ?? null;
 /** How a piece is got onto: sat or lain on (NH's), or used in place (its use's spot, seats3d.ts `u`: the gym's, a bath, a
  *  stall), or not (undefined). */
 const howOf = (item: string): 's' | 'l' | undefined => ITEMS[item]?.u ?? (seatShape(item)?.k === 'u' ? 's' : undefined);

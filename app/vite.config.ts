@@ -31,7 +31,7 @@ function appVersion(): string {
 const VERSION = appVersion();
 /** The seat tables' version (the live hello's `sv`, sync/live.ts): a hash of what a seated villager's pose is read from,
  *  so a phone whose tables differ from its partner's is told to update (ui-state/peerVer.ts). */
-const SEATS_V = fnv(['src/lib/components/villager3d/seats3d.json', 'src/lib/components/tent/seats-more.json'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'));
+const SEATS_V = fnv(['src/lib/components/villager3d/seats3d.json', 'src/lib/components/tent/seats-own.json', 'src/lib/components/tent/seats-more.json'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'));
 
 /** The art manifest is bundled into the main chunk (lib/art.ts): ship only each key's size, packed per folder (a
  *  file is `<key>.webp`, so the path is implied, but for a key sharing another's picture: `same`, key → that key,
@@ -142,9 +142,10 @@ const packedKeys: Plugin = {
 };
 
 /** The model tables the first load carries ship without what only the scripts and the tests read: each file's KB
- *  and triangles (`kb`, `tris`: the budgets' checks) and the readme (`_`) of world3d/assets.json, tent/items.json and
- *  player3d/parts.json (~2 KB of gzip). In the build only: the tests read the tables whole. */
-const SLIM_TABLES = /\/src\/lib\/components\/(world3d\/assets|tent\/items|player3d\/parts)\.json$/;
+ *  and triangles (`kb`, `tris`: the budgets' checks) and the readme (`_`) of world3d/assets.json, tent/items.json,
+ *  player3d/parts.json (~2 KB of gzip), layout/homes.json (0.6 KB) and layout/structures.json (the 3D island's). In the
+ *  build only: the tests read the tables whole. */
+const SLIM_TABLES = /\/src\/lib\/(components\/(world3d\/assets|tent\/items|player3d\/parts)|layout\/(homes|structures))\.json$/;
 const slimModelTables: Plugin = {
   name: 'slim-model-tables',
   apply: 'build',
@@ -373,8 +374,9 @@ const FEATURE_CHUNK: [RegExp, (m: RegExpExecArray) => string][] = [
   // (but artIds.ts: the island's catalog and finds name its pictures)
   [/\/src\/lib\/components\/museum\/(?!artIds\.ts$)/, () => 'museum'],
   // しまの エディター (routes/editor loads its page lazily: a big screen's or the phone's preview, online with the relay)
-  // and what only it imports (layout/resize.ts, riverPath.ts); but liveBadge.ts: お金's desk shows it too
-  [/\/src\/lib\/(?:components\/(?:editor\/(?!liveBadge\.ts$)|layoutEdit\/)|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor']
+  // and what only it imports (layout/resize.ts, riverPath.ts) (liveBadge.ts too: お金's desk had it till 12-04, which
+  // kept the editor's whole page, ~41 KB on the wire, in the precache)
+  [/\/src\/lib\/(?:components\/(?:editor|layoutEdit)\/|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor']
 ];
 /** A chunk's feature: all its modules one feature's (or a package's only it uses: svelte/transition with the board). */
 const featureOf = (ids: readonly string[]): string | null => {
@@ -391,13 +393,21 @@ const featureNames: Plugin = {
   name: 'feature-names',
   applyToEnvironment: (env) => env.name === 'client',
   outputOptions(o) {
-    const chunk = o.chunkFileNames;
-    if (typeof chunk !== 'function') throw new Error("vite.config.ts feature-names: Kit's client chunk names changed; recheck the features' names");
+    const chunk = o.chunkFileNames, asset = o.assetFileNames;
+    if (typeof chunk !== 'function' || typeof asset !== 'function') throw new Error("vite.config.ts feature-names: Kit's client file names changed; recheck the features' names");
     return {
       ...o,
       chunkFileNames: (c) => {
         const name = featureOf(c.moduleIds);
         return name ? chunk(c).replace('[hash]', `${name}.[hash]`) : chunk(c);
+      },
+      // a feature's component's stylesheet by its name too (`assets/<name>.<hash>.css`, told by the component it's
+      // from: a chunk's CSS has no module ids), carried with its chunks: the desk's, the editor's and the wedding
+      // sheet's were ~20 KB of the precache (the bundle's check below: only the feature's chunks load one)
+      assetFileNames: (a) => {
+        const name = a.names.some((n) => n.endsWith('.css')) && a.originalFileNames.length ? featureOf(a.originalFileNames.map((f) => `/${f}`)) : null;
+        const f = asset(a);
+        return name ? f.replace('[name]', name) : f;
       }
     };
   },
@@ -408,9 +418,13 @@ const featureNames: Plugin = {
     for (const want of ['en', 'wedding', 'scan', 'sg', 'fin', 'museum', 'editor']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
     // (the /money app's own route: its entry's first load is お金's, precached by its own worker)
     const moneyRoute = (c: { moduleIds: readonly string[] }) => c.moduleIds.some((id) => id.includes('/src/routes/money/'));
+    // (a feature's stylesheet: `assets/<name>.<hash>.css`)
+    const cssGroupOf = (f: string) => /(?:^|\/)assets\/(en|wedding|scan|sg|fin|museum|editor)(?:-[\w-]+)?\.[\w-]+\.css$/.exec(f)?.[1] ?? null;
     for (const c of chunks) {
       const bad = c.imports.find((f) => groupOf(f) && groupOf(f) !== groupOf(c.fileName) && !(groupOf(f) === 'fin' && moneyRoute(c)));
       if (bad) throw new Error(`vite.config.ts feature-names: ${c.fileName} imports ${bad} statically (offline before it's used, it wouldn't load); load the feature lazily`);
+      const css = [...(c.viteMetadata?.importedCss ?? [])].find((f) => cssGroupOf(f) && cssGroupOf(f) !== groupOf(c.fileName) && !(cssGroupOf(f) === 'fin' && moneyRoute(c)));
+      if (css) throw new Error(`vite.config.ts feature-names: ${c.fileName} (precached) loads ${css}, a feature's stylesheet (carried: offline before it's used, the import would fail); recheck FEATURE_CHUNK`);
     }
   }
 };
@@ -421,6 +435,15 @@ const featureNames: Plugin = {
 const basisModule: Plugin = {
   name: 'basis-module',
   transform: (code, id) => (id.endsWith('/three/examples/jsm/libs/basis/basis_transcoder.js') ? { code: basisModuleCode(code), map: null } : null)
+};
+
+/** The workers never load the outdoor catalogue (layout/outdoor.ts loadOutdoor: the island's and the editor's, on the
+ *  page): the fields' worker reaches outdoor.ts through the layout's code, so its lazy import of outdoor.json was a
+ *  second copy of the table in the workers' chunks, precached (~18 KB on the wire) and never fetched. An empty one in
+ *  its place. */
+const workerNoOutdoor: Plugin = {
+  name: 'worker-no-outdoor',
+  load: (id) => (id.split('?')[0].endsWith('/src/lib/layout/outdoor.json') ? '{"pieces":{}}' : null)
 };
 
 // A static SPA (GitHub Pages). The backend is the relay: the record at its /api (lib/sync/transport.ts), the room at /room.
@@ -486,7 +509,7 @@ export default defineConfig({
   // (the page's build and seat tables in its live hello: sync/live.ts APP_BUILD, SEATS_V)
   define: { __APP_BUILD__: JSON.stringify(VERSION), __SEATS_V__: JSON.stringify(SEATS_V) },
   environments: { client: { build: { chunkImportMap: true } } },
-  worker: { format: 'es', plugins: () => [basisModule] },
+  worker: { format: 'es', plugins: () => [basisModule, workerNoOutdoor] },
   build: {
     // The two phones it's for: an iPhone 15 and an iPhone 16 (shipped with iOS 17 and 18), on Safari.
     target: ['safari17', 'ios17'],

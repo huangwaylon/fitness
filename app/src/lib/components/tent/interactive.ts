@@ -1,6 +1,6 @@
 // The pieces that do something when tapped in a room (docs/design.md "The tent": Things that do something), worked out
 // from the tables the room's tap reads, so a piece given an interaction joins on its own: the stood-at and the one-offs
-// (world3d/heldProps.ts), the seats, beds and uses (seats3d.json, seats-more.json, items' `u`), the toggles' families
+// (world3d/heldProps.ts), the seats, beds and uses (seats-own.json, seats-more.json, items' `u`), the toggles' families
 // (toggles.ts), the music players (stereo.ts) and the lamps (`lt`). Each in one of もようがえ's 遊べる sub-filters, by
 // what the tap does first (TentRoom.svelte's order). All of them ours from the start (the user, 2026-11-23), as ALWAYS.
 import { ITEMS } from './items.ts';

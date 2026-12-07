@@ -54,7 +54,8 @@ arches).
 
 ## Seats and beds
 `npm run seat-anchors` (`scripts/seat-anchors.ts`, `scripts/room-surfaces.ts` seatOf, bedOf, OVERRIDES) →
-`villager3d/seats3d.json` (seats3d.ts `Shape`); `anchorsOf(shape, place)`, `v.sitAt(anchor)`; `tent/seats.test.ts`
+`villager3d/seats3d.json` (the island's, its first load) and `tent/seats-own.json` + `seats-more.json` (the rooms'; tent/seats.ts
+`seatShape`) (seats3d.ts `Shape`); `anchorsOf(shape, place)`, `v.sitAt(anchor)`; `tent/seats.test.ts`
 checks 4 facings. Lids and moving parts: `tent/lid.ts`, `tent/uses.ts`; bath floors `scripts/inner-floor.ts`.
 
 ## Villagers and visitors

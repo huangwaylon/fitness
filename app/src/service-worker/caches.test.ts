@@ -139,6 +139,14 @@ describe('precache', () => {
       .toEqual({ copy: ['_app/immutable/chunks/fin.B2.js'], fetch: ['_app/immutable/chunks/fin.N1.js'] });
     for (const p of ['_app/immutable/chunks/finance.Ab1.js', '_app/immutable/chunks/finx.Ab1.js']) expect(carried(p)).toBe(false);
   });
+  it("a feature's stylesheets (vite.config.ts feature-names: assets/<name>.<hash>.css) left out and carried with its chunks", () => {
+    const css = ['_app/immutable/assets/fin.CNRbjdgx.css', '/fitness/_app/immutable/assets/editor.B-jgMNaZ.css', '_app/immutable/assets/wedding.dT2Fhi38.css', '_app/immutable/assets/museum.C6.css'];
+    for (const p of css) expect([precachable(p), carried(p)]).toEqual([false, true]);
+    expect(css.map(carriedNameOf)).toEqual(['fin', 'editor', 'wedding', 'museum']);
+    expect(carryPlan(['_app/immutable/chunks/fin.N1.js', '_app/immutable/assets/fin.N2.css'], ['https://x.test/_app/immutable/chunks/fin.O1.js']).fetch).toEqual(['_app/immutable/chunks/fin.N1.js', '_app/immutable/assets/fin.N2.css']);
+    // a plain stylesheet, one merely named like one, a feature's name on a CSS file outside assets/
+    for (const p of ['_app/immutable/assets/DeskApp.x1.css', '_app/immutable/assets/finance.Ab1.css', '_app/immutable/assets/editors.Ab1.css']) expect([precachable(p), carried(p)]).toEqual([true, false]);
+  });
   it('an install fetches a changed feature chunk by its name (the board: all of its chunks), the rest at first use', () => {
     const files = ['_app/immutable/chunks/en.N1.js', '_app/immutable/chunks/en-food.N2.js', '_app/immutable/chunks/en-tent.N5.js', '_app/immutable/chunks/wedding.N3.js', '_app/immutable/chunks/wedding.N4.js'];
     const old = (p: string) => `https://x.test/_app/immutable/chunks/${p}`;
