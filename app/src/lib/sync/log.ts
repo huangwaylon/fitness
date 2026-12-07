@@ -5,11 +5,12 @@
 //   the PIN events before each error (the trail that explains it). Caps: SESSION_MAX a session (SESSION_ERRORS errors,
 //   one message folded into `n`), DAY_MAX a UTC day on this phone (under the relay's 1,000 a phone, so the phone's
 //   drops are counted, not the relay's silent ones); what is dropped is counted (`log.drop`).
-// - Persisted to localStorage (`island.log`, ≤ PERSIST_MAX characters: the errors and warnings first) when idle, and at
+// - Persisted to localStorage (`island.log`: the ring ≤ PERSIST_MAX characters, the errors and warnings first, beside the
+//   unacked batches, ≤ KEEPALIVE_MAX, the newest kept and the oldest counted as `log.drop pending`) when idle, and at
 //   once when the page is hidden, left or reloaded by the app; read back on the next load, so a killed page loses
 //   nothing it had. A quota error drops the log, never the user's data (no storage banner for it).
 // - Flushed FLUSH_ERROR_MS after an error, FLUSH_MS after a warning, FLUSH_INFO_MS after only info (it waits for the
-//   hide's batch), at FLUSH_AT events, and when hidden (with `keepalive`: the unacked batches at once, ≤ KEEPALIVE_MAX in
+//   hide's batch), at FLUSH_AT events, a restored backlog FLUSH_ERROR_MS after the load, and when hidden (with `keepalive`: the unacked batches at once, ≤ KEEPALIVE_MAX in
 //   flight, a batch in flight sent again with them); never at once on a show. A batch stays stored until the relay acks its id; a re-sent one is
 //   dropped there (`dup`). Failure: backoff 5 s → 5 min; offline: wait for `online`. A capped day (`closed`): only
 //   errors until it reopens.
@@ -304,15 +305,22 @@ export function restoreLog(): void {
   for (let i = 0; i < saved.ring.length; i += LOG_BATCH_MAX) {
     all.push({ b: logId(), s: saved.s, build: saved.build, os: saved.os, es: saved.ring.slice(i, i + LOG_BATCH_MAX).map(({ pin: _p, ...e }) => e) });
   }
-  // all sent again, the newest kept within KEEPALIVE_MAX (what one leave sends): a batch a page sent as it left, its
-  // ack never saved, is a re-send the relay drops by id (`dup`), not a loss; past it the oldest go, their events
-  // counted (log.drop pending: lost)
-  let size = 0, keep = all.length;
-  while (keep > 0 && (size += JSON.stringify(all[keep - 1]).length) <= KEEPALIVE_MAX) keep--;
-  for (const x of all.slice(0, keep)) st.dropped.pending += x.es.length;
-  st.pending = all.slice(keep);
+  st.pending = all;
+  keepNewest();
   if (saved.day?.d === today()) st.day = saved.day;
   st.dirty = true;
+  // (a backlog goes in the foreground, 5 s in: a hide's send is often cut off with the app, its reply never seen)
+  if (st.pending.length) schedule(FLUSH_ERROR_MS);
+}
+
+/** The unacked batches within KEEPALIVE_MAX (what one leave sends), the newest kept: past it the oldest go, their
+ *  events counted (log.drop pending; often already on the relay, a re-send it would have dropped by id). */
+function keepNewest(): void {
+  let size = 0, keep = st.pending.length;
+  while (keep > 0 && (size += JSON.stringify(st.pending[keep - 1]).length) <= KEEPALIVE_MAX) keep--;
+  if (!keep) return;
+  for (const x of st.pending.slice(0, keep)) st.dropped.pending += x.es.length;
+  st.pending = st.pending.slice(keep);
 }
 
 /** Paired as someone else: the old person's events are not the new one's to send. */
@@ -362,12 +370,12 @@ function cut(): void {
   if (!st.ring.length) return;
   // a capped day: only errors until it opens
   if (st.closedUntil > env.now()) st.ring = st.ring.filter((e) => e.l === 3);
-  // PENDING_MAX unacked (offline, or replies lost): the newest takes more when it's this session's, a new id (the relay
-  // may have taken it); else the ring waits, persisted with the page (dropping the oldest lost ~10 batches a day). The
-  // trade: if the relay did take the old id (its ack lost), that batch's events land twice. Rare (3 unacked: offline)
-  // and accepted.
-  const last = st.pending.length >= PENDING_MAX ? st.pending.at(-1)! : null;
-  if (last && (last.s !== sessionId() || last.build !== st.build || last.os !== st.os)) return;
+  // PENDING_MAX unacked (offline, or replies lost): this session's newest takes more (a new id: the relay may have
+  // taken the old one; if it did, its events land twice: rare and accepted). Another session's never: this one gets a
+  // batch of its own, the oldest past KEEPALIVE_MAX going (keepNewest): a phone iOS kills before its hides' replies
+  // land kept re-sending three old batches, and every later session waited behind them till it was lost (2026-12-07)
+  const own = (p: Pending) => p.s === sessionId() && p.build === st.build && p.os === st.os;
+  const last = st.pending.length >= PENDING_MAX && own(st.pending.at(-1)!) ? st.pending.at(-1)! : null;
   const es: LogEventIn[] = last ? [...last.es] : [];
   let size = es.reduce((n, e) => n + JSON.stringify(e).length + 1, 200);
   const had = es.length;
@@ -382,6 +390,7 @@ function cut(): void {
   if (es.length === had) return;
   if (last) st.pending[st.pending.length - 1] = { ...last, b: logId(), es };
   else st.pending.push({ b: logId(), s: sessionId(), build: st.build, os: st.os, es });
+  keepNewest();
   st.dirty = true;
 }
 

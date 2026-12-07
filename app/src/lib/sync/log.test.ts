@@ -290,7 +290,7 @@ describe('sending', () => {
     expect(sent.length).toBe(3);
   });
 
-  it('offline, past three unacked batches the newest takes more (else the ring waits): none of their events dropped', async () => {
+  it('offline, past three unacked batches this session\'s newest takes more: none of their events dropped', async () => {
     reply = () => null;
     for (let i = 0; i < 6; i++) {
       log('app.show', { awayS: i });
@@ -303,6 +303,26 @@ describe('sending', () => {
     const shown = evs().filter((e) => e.e === 'app.show').map((e) => (e.d as { awayS: number }).awayS);
     expect(shown).toEqual([0, 1, 2, 3, 4, 5]);
     expect(evs().some((e) => e.e === 'log.drop')).toBe(false);
+  });
+
+  it('a cold-killed phone (its hides\' replies never land): each session still goes, past other sessions\' unacked batches (2026-12-07: ウェイ\'s phone lost 18 of 69 sessions in 10 days)', async () => {
+    reply = () => null; // the hide's keepalive reaches the relay, the app is killed before its reply
+    for (let i = 0; i < 6; i++) {
+      configureLog({ reset: true, on: true });
+      restoreLog();
+      log('app.show', { awayS: i });
+      leaving();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent.at(-1)!.body.es.map((e) => (e.d as { awayS?: number } | undefined)?.awayS)).toContain(i);
+      now += 3_600_000;
+    }
+    // the next launch with the relay answering: what is still unacked goes in the foreground, 5 s in
+    configureLog({ reset: true, on: true });
+    restoreLog();
+    reply = () => ({ ok: true });
+    sent = [];
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(new Set(evs().filter((e) => e.e === 'app.show').map((e) => (e.d as { awayS: number }).awayS))).toEqual(new Set([0, 1, 2, 3, 4, 5]));
   });
 
   it('the hide\'s batch goes with keepalive even while a send is in flight: that batch again with it (the relay drops the second by id)', async () => {

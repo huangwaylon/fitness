@@ -34,7 +34,9 @@ agents, the record's `detail` / `warnings`. `js.error` messages scrubbed (120 ch
 
 ## The phone
 `sync/log.ts`: a bounded ring persisted to `island.log`; caps per session and UTC day (`DAY_MAX` 900), drops counted
-(`log.drop`). Batches kept until acked: errors flush in 5 s, warnings 30 s, info at hide (`keepalive`). Errors carry
+(`log.drop`). Batches kept until acked: errors flush in 5 s, warnings 30 s, info at hide (`keepalive`), a restored backlog 5 s
+into the load (a hide's reply is often lost with the app). Each session gets its own batch; the unacked are kept
+within 60 KB, the newest first, the oldest counted (`log.drop` `pending`). Errors carry
 `sheet`. Off in the demo and under automation (unless `?log=on`). `/api` requests carry `rid` and `sid`.
 
 ## The relay
