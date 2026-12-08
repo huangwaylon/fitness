@@ -28,6 +28,7 @@
   import { itinerary, guideLocale } from '#lib/travel/itinerary.ts';
   import { untilDate } from '#lib/components/shares/until.ts';
   import Redacted from './Redacted.svelte';
+  import Phrases from '#lib/components/ui/Phrases.svelte';
 
   interface Props {
     trip: Trip;
@@ -91,8 +92,8 @@
 
 {#snippet foot()}
   <footer class="foot" data-share-foot>
-    {#if locked}<p data-share-private>{t('link.privateHint')}</p>{/if}
-    <p>{t('link.foot', { date: untilDate(exp, i18n.locale) })}</p>
+    {#if locked}<p data-share-private><Phrases text={t('link.privateHint')} /></p>{/if}
+    <p><Phrases text={t('link.foot', { date: untilDate(exp, i18n.locale) })} /></p>
   </footer>
 {/snippet}
 

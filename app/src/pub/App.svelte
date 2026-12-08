@@ -89,14 +89,14 @@
 <svelte:head><title>{title}</title></svelte:head>
 
 {#if view.k === 'trips'}
-  <main class="app sheet-copy" data-pub="trips"><view.Page data={view.data} exp={view.exp} {now} /></main>
+  <main class="app sheet-copy kit" data-pub="trips"><view.Page data={view.data} exp={view.exp} {now} /></main>
 {:else if view.k === 'trails'}
   <!-- (the list's bar is トレイル's own: the switch laid over its trailing end, empty here, and gone with the list) -->
   {#snippet over()}<div class="over"><LangSwitch /></div>{/snippet}
-  <main class="app" data-pub="trails">{#key view.source}<view.Page source={view.source} bind:slug bar={over} />{/key}</main>
+  <main class="app sheet-copy kit" data-pub="trails">{#key view.source}<view.Page source={view.source} bind:slug bar={over} />{/key}</main>
 {:else}
   {#snippet lang()}<LangSwitch />{/snippet}
-  <main class="app msg sheet-copy" data-pub={view.k}>
+  <main class="app msg sheet-copy kit" data-pub={view.k}>
     <NavBar pad trailing={lang} />
     <div class="state">
       {#if view.k === 'loading'}
@@ -119,7 +119,9 @@
 
 <style>
   :global(html), :global(body) { margin: 0; background: var(--bg); }
-  .app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
+  /* the info sheets' scope (ui/Sheet.svelte dialog.full: .kit's tags and fields, the body text; .sheet-copy's sizes and
+     Japanese breaking): the app's pages are drawn in one, and here no dialog is round them */
+  .app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--surface); font: 400 var(--fs-body)/1.45 var(--font-body); font-variant-numeric: tabular-nums; }
   .app[data-pub='trips'] { position: static; min-height: var(--vh-page); display: block; }
   .msg { background: var(--bg); }
   /* the title bar's trailing slot (NavBar pad: --ui-top above, 48px tall, 6px and the safe area inside) */
