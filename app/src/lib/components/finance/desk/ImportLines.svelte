@@ -155,7 +155,7 @@
               {@const custom = !(SPLIT_PRESETS as readonly number[]).includes(l.entry.ps)}
               {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" aria-pressed={l.entry.ps === bp} onclick={() => on.preset(l, bp)} data-imp-preset={bp}>{splitText(bp)}</button>{/each}
               <button type="button" class="mini custom" aria-pressed={custom} title="Another split: type the payer’s %" onclick={() => startEdit(l, 'ps')} data-imp-custom>{custom ? splitText(l.entry.ps) : 'Other'}</button>
-              <span class="otheryen" title="{names[other]}’s part" data-imp-other={finSplit(-l.yen, l.entry.ps).otherYen}>{yen(finSplit(-l.yen, l.entry.ps).otherYen)}</span>
+              <span class="otheryen" title="{names[other]}’s part" data-imp-other={finSplit(-l.yen, l.entry.ps).otherYen}>{names[other]} {yen(finSplit(-l.yen, l.entry.ps).otherYen)}</span>
             {/if}
           </span>
           <span class="td" role="gridcell" data-col="cat">
@@ -191,7 +191,7 @@
 <style>
   /* Include, Date, Memo, Amount, Split (three presets, another, the other's yen), Category, Note (its reason readable
      at 1024: a minimum width) */
-  :global(.imp) .grid { --cols: 56px 96px minmax(150px, 2fr) 96px 280px minmax(96px, 1fr) minmax(220px, 1.6fr); }
+  :global(.imp) .grid { --cols: 56px 96px minmax(140px, 2fr) 96px 300px minmax(96px, 1fr) minmax(200px, 1.6fr); }
   .ren { flex: none; gap: 4px; }
   /* Make a rule: only on the row under the mouse or the cursor's (kept in the layout, so nothing moves) */
   .tr:not(.cur):not(:hover) .rule { opacity: 0; }

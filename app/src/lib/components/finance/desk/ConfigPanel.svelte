@@ -118,8 +118,11 @@
   }
   function send(move: boolean): void {
     asking = false;
-    if (cfgDirty) onsave(changed, move ? moves.map(({ from, to }) => ({ from, to })) : []);
-    if (rulesDirty && ruleDraft) onrules(ruleDraft);
+    // (the rules first: a category's move then renames over them; read before either goes, the record's rows changing
+    // under the draft as the first is applied)
+    const rulesNext = rulesDirty ? ruleDraft : null, cfg = cfgDirty ? changed : null;
+    if (rulesNext) onrules(rulesNext);
+    if (cfg) onsave(cfg, move ? moves.map(({ from, to }) => ({ from, to })) : []);
   }
 </script>
 

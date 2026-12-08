@@ -225,6 +225,34 @@ test.describe('the desk: a bank statement', () => {
     await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   });
 
+  test('the review\'s words: the month chips whole, Not shared, this computer\'s split; a settlement\'s line only unlinked from the Bank tab, its entry kept; the totals named by month', async ({ page, context }) => {
+    const rec = await importTab(page, context);
+    await dropStatement(page, L);
+    await expect(page.locator('[data-month="2026-10"]')).toHaveText('2026-10');
+    await expect(page.locator('[data-imp-show="off"]')).toHaveAttribute('data-n', '6');
+    await expect(page.locator('[data-imp-split-label]')).toBeVisible();
+    await expect(page).toHaveTitle('お金の管理 · Money');
+    await accept(page, 4);
+    await commit(page);
+    await expect.poll(() => okN(rec)).toBe(6);
+    await page.locator('[data-tab="bank"]').click();
+    await page.locator('[data-bank-status]').selectOption('all');
+    const settle = page.locator(`[data-bank-line="${key('2026-10-31', 5000)}"]`);
+    await expect(settle).toHaveAttribute('data-what', 'settle');
+    await expect(settle).toHaveAttribute('data-unlinks', '');
+    await expect(page.locator('[data-bank-totals-month]')).toHaveAttribute('data-bank-totals-month', '2026-11');
+    await page.locator('[data-bank-edit]').click();
+    const n = rec.sent.length;
+    await settle.locator('[data-bank-set]').selectOption('p');
+    await expect.poll(() => rec.sent.slice(n).map((x) => [x.type, x.ok])).toEqual([['fin_b', true]]);
+    expect([rec.sent[n].data.v, rec.sent[n].data.x]).toEqual(['p', undefined]);
+    await expect(settle).toHaveAttribute('data-status', 'personal');
+    // (the settlement itself stays: still in Entries)
+    await page.locator('[data-tab="entries"]').click();
+    await expect(row(page, 'e2e-settle')).toHaveCount(1);
+    await expect(row(page, 'e2e-settle').locator('[data-desk-bank-tag]')).toHaveCount(0);
+  });
+
   test('every memo shape shown clean, stored as printed; committed with nothing included, its lines left out open in the Bank tab', async ({ page, context }) => {
     const rec = await importTab(page, context);
     await dropStatement(page, SHAPES);

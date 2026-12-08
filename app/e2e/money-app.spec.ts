@@ -191,7 +191,7 @@ test('one key for both widths: paired on the desk (on the device), narrowed it i
   await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   // (the desk in English, the phone's view back in Japanese once narrowed)
-  await expect(page.locator('[data-desk] h1')).toHaveText('Money');
+  await expect(page.locator('[data-desk] h1')).toHaveText('お金の管理 · Money');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.setViewportSize({ width: 393, height: 852 });
   await ready(page);

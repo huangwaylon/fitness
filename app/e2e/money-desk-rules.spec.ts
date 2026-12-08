@@ -62,7 +62,7 @@ test.describe('the desk: import rules', () => {
     expect(rec.sent.slice(n).filter((s) => s.ok && s.type === 'fin_b').slice(0, 3).map((s) => [s.data.r ?? null, s.data.note ?? null])).toEqual([['r1', null], ['r1', null], ['r2', null]]);
   });
 
-  test('Settings: the rules view only till Edit; a rule added, one deleted, a money-in rule (each one op, the member’s own)', async ({ page, context }) => {
+  test('Settings: the rules edited in place as the other cards, sent with the tab’s Save (one op, the member’s own; Revert drops them): a rule added, one deleted, a money-in rule', async ({ page, context }) => {
     const rec = await openDesk(page, context, { more: (r) => void r.event('A', 'fin_r', RULES) });
     await page.locator('[data-tab="settings"]').click();
     const box = page.locator('[data-cfg-rules]');
@@ -70,17 +70,31 @@ test.describe('the desk: import rules', () => {
     await expect(box.locator('[data-rule="2"] [data-rule-match]')).toHaveText('Any money in');
     await expect(box.locator('[data-rule="0"] [data-rule-match]')).toHaveText('FRESHMART, フレッシュマート');
     await expect(box.locator('[data-rule="0"] [data-rule-does]')).toHaveText('Shared 80 : 20');
-    await expect(box.locator('[data-rule-del], [data-rules-add]')).toHaveCount(0);
-    await box.locator('[data-rules-edit]').click();
+    // (no Edit of their own: Settings' one edit model, its Save and Revert)
+    await expect(box.locator('[data-rules-edit]')).toHaveCount(0);
+    const save = page.locator('[data-cfg-save]');
+    await expect(save).toBeDisabled();
     await box.locator('[data-rules-add]').click();
     await box.locator('[data-rule-pats]').fill('MIDORI MART, ミドリマート');
     await box.locator('[data-rule-pct]').fill('50');
     await box.locator('[data-rule-cat]').fill('Groceries');
     let n = rec.sent.length;
     await box.locator('[data-rule-save]').click();
+    await expect(box.locator('[data-rule]')).toHaveCount(4);
+    expect(rec.sent.length).toBe(n);
+    // Revert drops it; added again, the tab's Save sends it
+    await page.locator('[data-cfg-revert]').click();
+    await expect(box.locator('[data-rule]')).toHaveCount(3);
+    await box.locator('[data-rules-add]').click();
+    await box.locator('[data-rule-pats]').fill('MIDORI MART, ミドリマート');
+    await box.locator('[data-rule-pct]').fill('50');
+    await box.locator('[data-rule-cat]').fill('Groceries');
+    await box.locator('[data-rule-save]').click();
+    await save.click();
     await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok])).toEqual([['fin_r', true]]);
     expect(rec.sent[n].data.rules).toEqual([...RULES.rules, { id: 'r4', match: ['MIDORI MART', 'ミドリマート'], set: { share: 5000 }, cat: 'Groceries' }]);
     await expect(box.locator('[data-rule]')).toHaveCount(4);
+    await expect(save).toBeDisabled();
     // a pattern too short to match anything refused, said beside the form
     await box.locator('[data-rules-add]').click();
     await box.locator('[data-rule-pats]').fill('・');
@@ -89,6 +103,7 @@ test.describe('the desk: import rules', () => {
     await box.locator('[data-rule-cancel]').click();
     n = rec.sent.length;
     await box.locator('[data-rule="1"] [data-rule-del]').click();
+    await save.click();
     await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok])).toEqual([['fin_r', true]]);
     expect((rec.sent[n].data.rules as { id: string }[]).map((r) => r.id)).toEqual(['r1', 'r3', 'r4']);
     // money in from a shop: a direction, not spending (no category offered)
@@ -99,6 +114,7 @@ test.describe('the desk: import rules', () => {
     await expect(box.locator('[data-rule-cat]')).toHaveCount(0);
     n = rec.sent.length;
     await box.locator('[data-rule-save]').click();
+    await save.click();
     await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.ok])).toEqual([['fin_r', true]]);
     expect((rec.sent[n].data.rules as unknown[]).at(-1)).toEqual({ id: 'r5', match: ['給与振込'], dir: 'in', set: { v: 'n' } });
   });
@@ -113,6 +129,10 @@ test.describe('the desk: import rules', () => {
     await at(page, 5).locator('[data-imp-make-rule]').click();
     const form = page.locator('[data-rule-form]');
     await expect(form.locator('[data-rule-pats]')).toHaveValue('CITY MART');
+    // (laid out as every desk dialog: centred, its ✕ at the top-right corner, its buttons at the right)
+    const dlg = (await page.locator('dialog[open]').boundingBox())!, x = (await page.locator('dialog[open] .navbar button').last().boundingBox())!;
+    const save = (await form.locator('[data-rule-save]').boundingBox())!;
+    expect([Math.abs(dlg.x + dlg.width / 2 - 720) < 4, dlg.x + dlg.width - (x.x + x.width) < 24, x.y - dlg.y < 24, dlg.x + dlg.width - (save.x + save.width) < 40]).toEqual([true, true, true, true]);
     await expect(form.locator('[data-rule-act]')).toHaveValue('share');
     await expect(form.locator('[data-rule-pct]')).toHaveValue('50');
     const n = rec.sent.length;

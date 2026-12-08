@@ -68,6 +68,16 @@ test.describe('the desk: 取り込み at 1024', () => {
     const first = page.locator('[data-imp-line]').first();
     await expect(first.locator('[data-imp-other]')).toHaveText('うめ ¥300');
     expect(await first.locator('[data-imp-other]').evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.parentElement!.getBoundingClientRect().right)).toBe(true);
+    // (the presets as the desk writes a split, payer : other; the Note column wide enough to read its reason, all of it in
+    // its title; Make a rule only on the row under the mouse or the cursor's)
+    await expect(first.locator('[data-imp-preset]')).toHaveText(['80 : 20', '100 : 0', '50 : 50']);
+    expect(await like.locator('[data-imp-why]').evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(200);
+    await expect(like.locator('[data-imp-why]')).toHaveAttribute('title', /^Looks like 2026-10-01/);
+    const rule = first.locator('[data-imp-make-rule]');
+    await page.locator('[data-imp-summary]').hover();
+    await expect(rule).toHaveCSS('opacity', '0');
+    await first.locator('[data-col="amt"]').hover();
+    await expect(rule).toHaveCSS('opacity', '1');
     await shot(page, 'desk-import-1024');
     await like.locator('[data-imp-own="e2e-20"]').click();
     await expect(page.locator('[data-desk-drawer="e2e-20"]')).toBeVisible();
