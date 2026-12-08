@@ -67,7 +67,7 @@ import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
 import { StoreDump, HIMG_DUMP_PAGE, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
 /** A share's kind as the log names it. */
-const shareLogKind = (k: unknown): 'trip' | 'trips' | 'other' => (isShareKind(k) ? k : 'other');
+const shareLogKind = (k: unknown): string => (isShareKind(k) ? k : 'other');
 
 export { FIN_LOG_TOUCH, keepMetrics, METRICS_TOUCH, SCHEMA_V, type Sql } from './storeSchema.ts';
 import type { Sql } from './storeSchema.ts';

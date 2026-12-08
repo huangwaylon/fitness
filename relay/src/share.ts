@@ -9,6 +9,8 @@ import type { Sql } from './store.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { ISO_AT, isWho, type Fail, type Who } from '../../app/src/lib/contract/api.ts';
 import { localDateAt } from '../../app/src/lib/contract/tokyo.ts';
+import { hikeOpOf, hikeTrkOf } from '../../app/src/lib/contract/hike.ts';
+import { hikeCoverOf, hikePicOf } from '../../app/src/lib/contract/hikePic.ts';
 import {
   devOf, isBotUa, isShareId, isShareKind, isSharePreset, isShareRef, isShareToken, newShareId, newShareToken, shareExp, shareLabel, shareSnapshot, SHARE_KINDS, SHARE_MAKE_KINDS,
   SHARE_ENDED_KEEP_MS, SHARE_LABEL_MAX, SHARE_LIVE_MAX, SHARE_LIVE_PER_REF, SHARE_READ_MAX, SHARE_REPEAT_MS, SHARE_VISITS_KEPT, SHARE_VISITS_SHOWN,
@@ -82,8 +84,9 @@ export interface ShareIO {
   /** Random bytes (crypto.getRandomValues; the tests' own). */
   rand?: (b: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>;
   /** What a kind that reads the record reads (contract/share.ts ShareSource: the packing query, its four event types
-   *  only), and that data's version (a snapshot is built again only when it changed). */
-  source?: ShareSource;
+   *  only; the trails' reads are this file's, by slot: trailReads), and that data's version (a `trips` snapshot is
+   *  built again only when it changed). */
+  source?: Pick<ShareSource, 'pack'>;
   version?: () => string;
 }
 
@@ -104,6 +107,11 @@ export class ShareCore {
 
   constructor(private io: ShareIO) {}
 
+  /** The record as a kind's snapshot reads it: the packing query (the io's) and the trails' reads (trailReads). */
+  private get source(): ShareSource | null {
+    return this.io.source ? { ...trailReads(this.io.sql), pack: (t) => this.io.source!.pack(t) } : null;
+  }
+
   /** A kind's snapshot (contract/share.ts shareSnapshot), built again only when the record's data changed; one that
    *  can't be built is none (fail closed: never served). */
   snapshot(kind: ShareKind): Record<string, unknown> | null {
@@ -113,7 +121,8 @@ export class ShareCore {
     if (held && v && held.v === v) return held.data;
     let data: Record<string, unknown> | null;
     try {
-      data = this.io.source ? shareSnapshot(kind, this.io.source) : null;
+      const src = this.source;
+      data = src ? shareSnapshot(kind, src) : null;
     } catch {
       data = null;
     }
@@ -183,6 +192,8 @@ export class ShareCore {
 
   private make(me: Who, b: Rec): Rec & { ok: boolean } {
     if (!isShareKind(b.kind) || !SHARE_MAKE_KINDS.includes(b.kind) || !isShareRef(b.kind, b.ref) || !isSharePreset(b.days)) return fail('bad_request');
+    // (a static kind's secret and items: not kept yet)
+    if (SHARE_KINDS[b.kind].delivery !== 'live') return fail('bad_request', 'not yet');
     if (b.label !== undefined && (typeof b.label !== 'string' || b.label.length > SHARE_LABEL_MAX * 4)) return fail('bad_request');
     const now = this.io.now();
     if (!this.underCaps(b.kind, b.ref, now)) return fail('bad_request', 'cap');
@@ -248,7 +259,7 @@ export class ShareCore {
     const vk = await hash8(salt, ipNet(i.ip));
     if (this.overLimits(vk, now)) return { status: 429, reply: BUSY, why: 'busy' };
     const r = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE token = ?`, i.t).toArray()[0];
-    if (!r || !isShareKind(r.kind)) {
+    if (!r || !isShareKind(r.kind) || SHARE_KINDS[r.kind].delivery !== 'live') {
       this.misses.n.set(vk, (this.misses.n.get(vk) ?? 0) + 1);
       return { status: 200, reply: GONE, why: 'off' };
     }
@@ -346,6 +357,39 @@ export class ShareCore {
 }
 
 const DEVS = new Set<string>(['iphone', 'ipad', 'android', 'mac', 'windows', 'other']);
+
+/** The trails' reads (contract/share.ts ShareSource), each one row by its slot (the events' unique index): a hike
+ *  standing, its track, a photo standing, a trail's chosen cover. A row that isn't one is none. */
+function trailReads(sql: Sql): Omit<ShareSource, 'pack'> {
+  const data = (type: string, slot: string): Rec | null => {
+    const r = sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ? AND type = ?', slot, type).toArray()[0];
+    if (!r) return null;
+    try {
+      const x = JSON.parse(r.data) as unknown;
+      return isRec(x) ? x : null;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    hike: (id) => {
+      const d = data('hike', `hike|${id}`), op = d && hikeOpOf(d);
+      return op && !op.rm ? op : null;
+    },
+    track: (id) => {
+      const d = data('hike_trk', `hike_trk|${id}`), t = d && hikeTrkOf(d);
+      return t ? { v: t.v, len: t.len, pts: t.pts, wpts: t.wpts } : null;
+    },
+    pic: (id) => {
+      const d = data('hike_pic', `hike_pic|${id}`), op = d && hikePicOf(d);
+      return op && !op.rm ? { slug: op.slug, img: op.img, w: op.w, h: op.h } : null;
+    },
+    cover: (slug) => {
+      const d = data('hike_cover', `hike_cover|${slug}`);
+      return (d && hikeCoverOf(d)?.pic) ?? null;
+    }
+  };
+}
 
 // ---------------------------------------------------------------- the Worker's gate
 
