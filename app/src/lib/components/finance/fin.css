@@ -23,12 +23,14 @@
   --f-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Sans",
     "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic Medium", "Yu Gothic", YuGothic, "Yu Gothic UI", Meiryo,
     sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --fs-caption: 0.8125rem;
-  --fs-label: 0.875rem;
-  --f-fs-body: 1rem;
-  --fs-lg: 1.125rem;
-  --fs-xl: 1.5rem;
-  --f-fs-hero: 2rem;
+  /* the type scale in --rem: the page's rem, on an iPhone the reader's text size (Dynamic Type, below) */
+  --rem: 1rem;
+  --fs-caption: calc(0.8125 * var(--rem));
+  --fs-label: calc(0.875 * var(--rem));
+  --f-fs-body: var(--rem);
+  --fs-lg: calc(1.125 * var(--rem));
+  --fs-xl: calc(1.5 * var(--rem));
+  --f-fs-hero: calc(2 * var(--rem));
   --lh-flat: 1;
   --lh-tight: 1.5;
   --lh-body: 1.65;
@@ -55,16 +57,29 @@
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: normal;
 }
+/* Dynamic Type (お金's roots only, never the island): on an iPhone the body is the reader's text size
+   (-apple-system-body, 17px at the default), and --rem follows it, 16px at the default (the rem scale kept); a registered
+   length, so it's computed here and inherited as px. (iOS only: a Mac's -apple-system-body is 13px.) */
+@property --rem { syntax: '<length>'; inherits: true; initial-value: 16px; }
+@supports (-webkit-touch-callout: none) and (font: -apple-system-body) {
+  .fin { font: -apple-system-body; --rem: calc(1em * 16 / 17); font-family: var(--f-sans); font-size: var(--f-fs-body); line-height: var(--lh-body); }
+}
 @media (prefers-reduced-motion: reduce) {
   .fin { --transition-fast: 0.01ms linear; }
+  /* the busy ring breathes instead of turning */
+  .fin .spin { animation: fin-breathe 1.2s ease-in-out infinite alternate; border-top-color: currentColor; }
 }
+/* busy: a turning ring (the list's first read, ↻) */
+.fin .spin { display: block; width: 1.25rem; height: 1.25rem; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: fin-spin .7s linear infinite; }
+@keyframes fin-spin { to { transform: rotate(1turn); } }
+@keyframes fin-breathe { from { opacity: 0.8; } to { opacity: 0.3; } }
 .fin :where(h1, h2, h3, h4, p, ul, ol, li, figure) { margin: 0; padding: 0; }
 /* (over theme.css's h1–h3: the app's rounded title face) */
 .fin h1, .fin h2, .fin h3, .fin h4 { font-family: inherit; font-size: inherit; font-weight: 600; line-height: var(--lh-tight); text-wrap: balance; }
 .fin :where(ul, ol) { list-style: none; }
 .fin :where(button, input, select) { margin: 0; font: inherit; color: inherit; letter-spacing: 0; }
 .fin :where(input, select) { font-size: max(1rem, var(--f-fs-body)); }
-.fin :where(button) { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.fin :where(button:not(.btn)) { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .fin :where(button[disabled]) { cursor: default; }
 .fin svg { flex-shrink: 0; }
 .fin .tnum { font-variant-numeric: tabular-nums; }
@@ -98,11 +113,14 @@
 .fin .fbtn--icon { width: var(--tap-target); min-width: var(--tap-target); padding: 0; color: var(--ink-2); }
 .fin .fbtn--ghost:active:not([disabled]),
 .fin .fbtn--icon:active:not([disabled]) { background-color: var(--sunken); color: var(--ink); }
-.fin .fbtn--ghost[aria-pressed='true'] { background-color: var(--accent); border-color: transparent; color: var(--accent-text); }
+.fin .fbtn--ghost:is([aria-pressed='true'], :has(input:checked)) { background-color: var(--accent); border-color: transparent; color: var(--accent-text); }
+/* a chip that is a radio (CategoryField): its ring on the chip */
+.fin .chip { cursor: pointer; }
+.fin .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) {
   .fin .fbtn--primary:hover:not([disabled]) { background-color: var(--accent-hover); }
   .fin .fbtn--danger:hover:not([disabled]) { background-color: var(--danger-hover); }
-  .fin .fbtn--ghost:hover:not([disabled], [aria-pressed='true']),
+  .fin .fbtn--ghost:hover:not([disabled], [aria-pressed='true'], :has(input:checked)),
   .fin .fbtn--icon:hover:not([disabled]) { background-color: var(--sunken); color: var(--ink); }
 }
 .fin .fbtn--block { width: 100%; }
@@ -115,8 +133,15 @@
 }
 /* a form's verb in its title bar (FinSheet `action`: 追加 / 保存): the small pill, a little wider, its glyphs at the label's size */
 .fin .fbtn--bar { min-width: 3.5rem; padding: 0 var(--space-4); font-size: var(--fs-label); }
-/* an edit's last row: 履歴 on the left, the trash on the right */
-.fin .form-end__trash { margin-inline-start: auto; }
+/* a form's destructive verb (an edit's 削除, a cost's 完全に削除, この端末を外す): red words on a plain full-width row,
+   last; a filled red is only a confirmation's verb (ConfirmSheet) */
+.fin .danger-row {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--tap-target); padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line); border-radius: var(--r-row); background-color: var(--f-surface); color: var(--danger);
+  font-size: var(--f-fs-body); font-weight: 500; line-height: var(--lh-tight); text-align: center; transition: background-color var(--transition-fast);
+}
+.fin .danger-row:active { background-color: var(--sunken); }
+@media (hover: hover) { .fin .danger-row:hover { background-color: var(--sunken); } }
 
 /* ---- form controls ---- */
 .fin .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -155,6 +180,10 @@
 .fin .segmented__option:has(input:checked) { background-color: var(--f-surface); color: var(--ink); box-shadow: var(--shadow-raised); }
 .fin .segmented__option:active:not(:has(input:checked)) { background-color: var(--line); }
 .fin .segmented__option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* the small one (SummaryCard's 負担 | 支払い): a 36px pill, its options' hits a full tap target */
+.fin .segmented--sm { flex: none; gap: 2px; padding: 2px; border-radius: var(--radius-sm); }
+.fin .segmented--sm .segmented__option { flex: none; min-height: calc(var(--tap-target-sm) - 4px); padding: 0 var(--space-3); border-radius: calc(var(--radius-sm) - 2px); font-size: var(--fs-caption); }
+.fin .segmented--sm .segmented__option::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: var(--tap-target); transform: translateY(-50%); }
 
 /* ---- swatches: アクセントカラー (a 44px target round a 28px disc; the chosen one ringed in the ground, then ink) ---- */
 .fin .swatches { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-inline-start: calc((1.75rem - var(--tap-target)) / 2); }
@@ -197,15 +226,17 @@
 .fin .layout__aside,
 .fin .layout__main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .fin .add-action { min-height: 3.5rem; border-radius: var(--radius-lg); font-size: var(--f-fs-body); }
-.fin .notice { margin: 0; padding: 10px 12px; background-color: var(--sunken); border-left: 3px solid var(--danger); border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-caption); line-height: var(--lh-prose); }
+.fin .notice { margin: 0; padding: 10px 12px; background-color: var(--sunken); border-left: 3px solid var(--line-input); border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-caption); line-height: var(--lh-prose); }
 
 /* ---- recurring costs (the sheet) ---- */
 .fin .recurring__row { position: relative; }
 .fin .recurring__row + .recurring__row::before { content: ''; position: absolute; top: 0; left: 4px; right: 4px; border-top: 1.5px dashed var(--stitch); pointer-events: none; }
 .fin .recurring__main {
-  display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); width: 100%;
   min-height: 52px; padding: 6px 4px; border-radius: var(--radius-sm); text-align: left;
 }
+.fin .recurring__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fin .recurring__chevron { display: flex; color: var(--ink-4); }
 .fin .recurring__name { color: var(--ink); font-size: var(--fs-label); font-weight: 500; line-height: var(--lh-tight); overflow-wrap: anywhere; }
 .fin .recurring__meta { color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-tight); overflow-wrap: anywhere; }
 
@@ -214,7 +245,7 @@
 .fin .summary__total { margin: var(--space-1) 0 0; color: var(--ink); font-size: var(--fs-xl); font-weight: 600; line-height: var(--lh-tight); }
 .fin .summary__section { display: flex; flex-direction: column; gap: 10px; }
 .fin .summary__heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.fin .summary__heading .fbtn { margin-block: calc((var(--fs-label) * var(--lh-tight) - var(--tap-target-sm)) / 2); }
+.fin .summary__heading .segmented { margin-block: calc((var(--fs-label) * var(--lh-tight) - var(--tap-target-sm)) / 2); }
 .fin .summary__meter { display: flex; gap: 2px; height: 0.5rem; background-color: var(--sunken); border-radius: var(--radius-full); overflow: hidden; }
 .fin .summary__meter-fill { min-width: 2px; background-color: var(--accent); border-radius: var(--radius-full); }
 .fin .summary__meter-fill--other { background-color: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--line-input); }
@@ -260,8 +291,8 @@
   min-height: 52px; padding: 4px 4px 4px 12px;
   transition: background-color var(--transition-fast), opacity var(--transition-fast);
 }
-.fin .entry:not(:first-child)::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1.5px dashed var(--stitch); pointer-events: none; }
-.fin .entry--settlement { background-color: var(--accent-wash); }
+.fin .entry:not(:first-child)::before { content: ''; position: absolute; z-index: 2; top: 0; left: 12px; right: 12px; border-top: 1.5px dashed var(--stitch); pointer-events: none; }
+.fin .entry--settlement:not(.entry--swipe) { background-color: var(--accent-wash); }
 .fin .entry:first-child { border-start-start-radius: var(--r-row); border-start-end-radius: var(--r-row); }
 .fin .entry:last-child { border-end-start-radius: var(--r-row); border-end-end-radius: var(--r-row); }
 .fin .entry--pending .entry__amount { color: var(--ink-3); }
@@ -270,10 +301,10 @@
 .fin button.entry__main,
 .fin .recurring__main { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 @media (hover: hover) {
-  .fin .entry:has(> button.entry__main:hover),
+  .fin .entry__slide:has(> button.entry__main:hover),
   .fin .recurring__main:hover { background-color: var(--sunken); }
 }
-.fin .entry:has(> button.entry__main:active),
+.fin .entry__slide:has(> button.entry__main:active),
 .fin .recurring__main:active { background-color: var(--sunken); }
 .fin .entry__desc {
   display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
@@ -289,10 +320,23 @@
 .fin .entry__meta-share { flex-shrink: 0; }
 .fin .entry__amount { color: var(--ink); font-size: var(--fs-label); font-weight: 600; }
 .fin button.entry__main::after { content: ''; position: absolute; inset: 0; }
-.fin .entry__delete,
-.fin .entry__record { position: relative; width: var(--tap-target-sm); min-width: var(--tap-target-sm); height: var(--tap-target-sm); min-height: var(--tap-target-sm); }
-.fin .entry__delete { color: var(--ink-3); }
-.fin .entry__record { color: var(--accent); }
+.fin .entry__record { position: relative; width: var(--tap-target-sm); min-width: var(--tap-target-sm); height: var(--tap-target-sm); min-height: var(--tap-target-sm); color: var(--accent); }
+/* a row with a swipe (rowSwipe.ts): the row's face slides left over its trailing 削除 (the row's corners clip both) */
+.fin .entry--swipe { display: block; padding: 0; overflow: hidden; touch-action: pan-y; --action-w: 5.5rem; }
+.fin .entry__slide {
+  position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
+  min-height: 52px; padding: 4px 16px 4px 12px; background-color: var(--f-surface); transition: transform 200ms ease, background-color var(--transition-fast);
+}
+.fin .entry--settlement .entry__slide { background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--f-surface); }
+.fin .entry[data-swiped] .entry__slide { transform: translateX(calc(-1 * var(--action-w))); }
+.fin .entry__action {
+  position: absolute; inset-block: 0; inset-inline-end: 0; width: var(--action-w); display: flex; align-items: center; justify-content: center;
+  background-color: var(--danger); color: var(--danger-text); font-size: var(--fs-label); font-weight: 600;
+}
+.fin .entry__action:focus-visible { outline-offset: -4px; outline-color: var(--danger-text); }
+@media (prefers-reduced-motion: reduce) {
+  .fin .entry__slide { transition: none; }
+}
 
 /* ---- deleted entries ---- */
 .fin .deleted { margin-top: 14px; }

@@ -3,7 +3,7 @@
 // outputs as before; the desk's as its old dialog made them where the two agreed).
 import { describe, expect, it } from 'vitest';
 import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
-import { draftFromEntry, draftFromInstance, draftProblems, draftShare, draftYen, entryFromDraft, newDraft, settleDraft, shareText, withShareText } from './entryDraft.ts';
+import { amountProblem, bareAmount, draftFromEntry, draftFromInstance, draftProblems, draftShare, draftYen, entryFromDraft, groupedAmount, newDraft, sameTyped, settleDraft, shareText, withShareText } from './entryDraft.ts';
 
 const cfg = { cats: ['食費', '外食'], split: { A: 8000, B: 5000 }, notes: [] };
 const e = (o: Partial<FinEntry> = {}): FinEntry => ({ id: 'e1', k: 'x', d: '2026-11-03', amt: 1000, payer: 'A', ps: 5000, desc: 'スーパー', cat: '食費', ...o });
@@ -98,5 +98,20 @@ describe('what a save refuses', () => {
     expect(draftProblems({ ...d, amt: '5', d: '2026-02-30' })).toEqual(['d']);
     expect(entryFromDraft({ ...d, amt: '5', d: '' }, 'x', cfg)).toBeNull();
     expect(draftProblems({ ...d, amt: '5' })).toEqual([]);
+  });
+});
+
+describe('the amount box (both phone forms)', () => {
+  it('grouped off focus, bare digits while typed; anything not an amount as typed', () => {
+    expect(['7300', '７３００', '¥7,300', '100000000', '', 'abc', '100,000,001'].map(groupedAmount)).toEqual(['7,300', '7,300', '7,300', '100,000,000', '', 'abc', '100,000,001']);
+    expect(['7,300', '1,000,000', 'x1'].map(bareAmount)).toEqual(['7300', '1000000', 'x1']);
+  });
+  it('a refusal past 1億 is its own (the form says the bound), any other is bad', () => {
+    expect(['1,250', '100000000', '100000001', '100,000,002', 'abc', '0', ''].map(amountProblem)).toEqual([null, null, 'max', 'max', 'bad', 'bad', 'bad']);
+  });
+  it('the discard question’s measure: the grouping alone is no change', () => {
+    const d = newDraft('A', '2026-11-20', cfg);
+    expect(sameTyped({ ...d, amt: '7,300' }, { ...d, amt: '7300' })).toBe(true);
+    expect(sameTyped({ ...d, amt: '7,301' }, { ...d, amt: '7300' })).toBe(false);
   });
 });

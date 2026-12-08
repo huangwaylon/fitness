@@ -30,7 +30,7 @@ const e = (o: Partial<FinEntry> = {}): FinEntry => ({ id: 'e1', k: 'x', d: '2026
 describe('a phone’s money writes', () => {
   it('an entry with a doubled space, a tab or a line break in its note is sent clean and shows at once (offline too)', () => {
     const src = fakeSource();
-    saveEntry(src, e({ desc: 'ランチ  with\tうめ\nさん ' }), false);
+    saveEntry(src, e({ desc: 'ランチ  with\tうめ\nさん ' }));
     removeEntry(src, e({ id: 'e2', desc: 'a  b' }));
     const events = src.sent.map((s, i) => ({ id: `q${i}`, ...s }));
     const { ledger, pending } = finFold([], events);
@@ -53,8 +53,8 @@ describe('each action’s op and its toast', () => {
   const tpl: FinTemplate = { id: 't1', desc: '家賃', cat: '住居', payer: 'B', amt: 120000, ps: null, months: [], day: 27, from: '2026-01', to: null };
   it('an add or an edit: the entry live (a delete cleared); 追加しました / 保存しました', () => {
     const src = fakeSource();
-    saveEntry(src, e(), false);
-    saveEntry(src, e({ del: 5, amt: 2000 }), true);
+    saveEntry(src, e());
+    saveEntry(src, e({ del: 5, amt: 2000 }), e());
     expect(src.sent).toEqual([{ type: 'fin_e', data: e() }, { type: 'fin_e', data: e({ amt: 2000 }) }]);
     expect(h.toasts).toEqual(['追加しました', '保存しました']);
   });
@@ -81,7 +81,7 @@ describe('each action’s op and its toast', () => {
   });
   it('an op that can’t be queued (no key, the guest) says 保存できませんでした, never 追加しました', () => {
     const src = fakeSource(false);
-    saveEntry(src, e(), false);
+    saveEntry(src, e());
     deleteTemplate(src, tpl);
     expect(h.toasts).toEqual(['保存できませんでした。', '保存できませんでした。']);
   });
@@ -111,6 +111,18 @@ describe('a write from a form opened before another phone’s change', () => {
     const src = fakeSource(true, now);
     removeEntry(src, e());
     expect(src.sent[0].data).toMatchObject({ amt: 2000, desc: 'スーパー（うめ）', del: expect.any(Number) });
+  });
+  it('an entry edited: only the fields the form changed, over the entry as it is now (うめ’s amount and note stay)', () => {
+    const src = fakeSource(true, now);
+    saveEntry(src, e({ cat: '日用品' }), e());
+    expect(src.sent).toEqual([{ type: 'fin_e', data: e({ amt: 2000, desc: 'スーパー（うめ）', cat: '日用品' }) }]);
+    expect(h.toasts).toEqual(['保存しました']);
+  });
+  it('an edit of an entry another phone deleted since: nothing sent (never revived), said', () => {
+    const src = fakeSource(true, [{ type: 'fin_e', d: { ...e(), del: Date.parse('2026-11-20T00:00:00Z') } }]);
+    saveEntry(src, e({ amt: 3000 }), e());
+    expect(src.sent).toEqual([]);
+    expect(h.toasts).toEqual(['この記録はほかの端末で削除されています。']);
   });
   it('a cost stopped or started again: only what the form changed, over the cost as it is now', () => {
     const src = fakeSource(true, now);

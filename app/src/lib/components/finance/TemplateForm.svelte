@@ -1,8 +1,8 @@
 <script lang="ts">
   // Add or edit one recurring cost: 名前, 金額 (blank: a variable bill), カテゴリー, 支払う人, 毎月の日付, 分担. Its months
   // and from / to ride along untouched (the desk edits them). Each refusal at its own field. 追加 / 保存 is the title
-  // bar's (FinSheet `action`, as the entry form's), sunk while 名前 is blank; an edit's stop / start again, then delete
-  // behind its prose (the confirmation), sit last.
+  // bar's (FinSheet `action`, as the entry form's), sunk while 名前 is blank; an edit's stop / start again, then 完全に
+  // 削除 (red words on a row of their own, behind the confirmation), sit last. 金額 grouped off focus (¥7,300).
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor } from '#lib/finance/split.ts';
@@ -13,8 +13,9 @@
   import FinSegmented from './FinSegmented.svelte';
   import FinIcon from './FinIcon.svelte';
   import SplitField from './SplitField.svelte';
+  import CategoryField from './CategoryField.svelte';
   import { PEOPLE_AB, PERSON_MARK, templateOf, templateProblem, type People, type TplDraft } from './view.ts';
-  import { draftYen } from './entryDraft.ts';
+  import { amountProblem, bareAmount, draftYen, groupedAmount, sameTyped } from './entryDraft.ts';
 
   interface Props {
     template: FinTemplate;
@@ -32,10 +33,10 @@
   }
   let { template, draft, base, editing, config, people, onsave, onretire, onrestart, ondelete, onclose }: Props = $props();
 
-  let d = $state<TplDraft>(untrack(() => ({ ...draft })));
+  let d = $state<TplDraft>(untrack(() => ({ ...draft, amt: groupedAmount(draft.amt) })));
   let rejected = $state<Pick<TplDraft, 'desc' | 'amt' | 'day'> | null>(null);
   /** Typed and not saved: every close asks first (ui/discard.svelte.ts's question). */
-  const dirty = () => JSON.stringify($state.snapshot(d)) !== JSON.stringify(base ?? draft);
+  const dirty = () => !sameTyped($state.snapshot(d), base ?? draft);
   const uid = $props.id();
   const refused = $derived(rejected && templateProblem(rejected));
   const nameError = $derived(refused === 'desc' && rejected?.desc === d.desc);
@@ -78,18 +79,13 @@
       <div class="amount-input">
         <span class="amount-input__symbol" aria-hidden="true">¥</span>
         <input id="{uid}-a" bind:this={els.amt} class="finput input--amount input--word tnum" type="text" inputmode="numeric" autocomplete="off" placeholder={t('fin.rec.amountVaries')}
-          bind:value={d.amt} data-fin-field="tpl-amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} />
+          onfocus={() => (d.amt = bareAmount(d.amt))} onblur={() => (d.amt = groupedAmount(d.amt))} bind:value={d.amt} data-fin-field="tpl-amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} />
       </div>
-      {#if amountError}<p class="field__error" role="status" data-fin-error="tpl-amt"><Phrases text={t('fin.err.tplAmount')} /></p>{/if}
+      {#if amountError}<p class="field__error" role="status" data-fin-error="tpl-amt"><Phrases text={amountProblem(d.amt) === 'max' ? t('fin.form.amountMax') : t('fin.err.tplAmount')} /></p>{/if}
       <p class="field__hint"><Phrases text={t('fin.rec.amountHint')} /></p>
     </div>
 
-    <div class="field">
-      <label class="field__label" for="{uid}-c">{t('fin.form.category')}</label>
-      <select id="{uid}-c" class="fselect" bind:value={d.cat} data-fin-field="tpl-cat" data-sfx="none">
-        {#each cats as c (c)}<option value={c}>{c}</option>{/each}
-      </select>
-    </div>
+    <CategoryField label={t('fin.form.category')} value={d.cat} {cats} attr="tpl-cat" onpick={(c) => (d.cat = c)} />
 
     <FinSegmented name="tpl-payer" label={t('fin.whoPays')} value={d.payer} attr="fin-tpl-payer" onpick={(p) => (d.payer = p)}
       options={PEOPLE_AB.map((p) => ({ id: p, label: people.label(p), mark: PERSON_MARK[p] }))} />
@@ -114,10 +110,8 @@
       <div class="field">
         <span class="field__label">{t('fin.rec.deleteTitle')}</span>
         <p class="field__hint"><Phrases text={t('fin.rec.deleteHint')} /></p>
-        <div class="frow">
-          <button type="button" class="fbtn fbtn--danger fbtn--sm" aria-haspopup="dialog" data-fin-tpl-delete data-sfx="tick"
-            onclick={() => ondelete(template, $state.snapshot(d))}>{t('fin.rec.delete')}</button>
-        </div>
+        <button type="button" class="danger-row" aria-haspopup="dialog" data-fin-tpl-delete data-sfx="tick"
+          onclick={() => ondelete(template, $state.snapshot(d))}>{t('fin.rec.delete')}</button>
       </div>
     {/if}
   </form>

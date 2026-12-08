@@ -1,6 +1,8 @@
 <script lang="ts">
   // The month's entries in sections: 定期の支出 first (costs still to record, then recorded), then a section a day,
-  // newest first. A row is its edit's button and a trash; a row still in the queue says 保存中… and offers neither.
+  // newest first. A row is its edit's button (named with its amount) over a trailing 削除 a swipe left reveals
+  // (rowSwipe.ts, its own chunk; the edit form's delete is the way for the keyboard and VoiceOver); a row still in the
+  // queue says 保存中… and offers neither.
   import Phrases from '../ui/Phrases.svelte';
   import type { FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
@@ -26,6 +28,12 @@
     onrecord: (d: FinDraft) => void;
   }
   let { groups, recurring, today, me, people, pending, loading = false, onedit, ondelete, onrecord }: Props = $props();
+  /** The rows' swipe (rowSwipe.ts): its own chunk, fetched after the first paint (never the first load's weight). */
+  function rowSwipe(list: HTMLElement) {
+    let off: (() => void) | undefined, gone = false;
+    import('./rowSwipe.ts').then((m) => void (gone || (off = m.rowSwipe(list))), () => {});
+    return () => ((gone = true), off?.());
+  }
   const labels = $derived({ today: t('fin.date.today'), yesterday: t('fin.date.yesterday') });
 </script>
 
@@ -33,19 +41,26 @@
   {@const wait = pending.has(e.id)}
   {@const title = titleOf(e, t)}
   <!-- (tabindex -1: 元に戻す focuses a row still saving, which has no ✎) -->
-  <li class="entry" class:entry--settlement={e.k === 's'} class:entry--pending={wait} data-fin-entry={e.id} data-fin-pending={wait || undefined} tabindex="-1">
-    {#if wait}
-      <span class="entry__main"><span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span><span class="entry__meta">{t('fin.entry.saving')}</span></span>
-    {:else}
-      <button type="button" class="entry__main" aria-haspopup="dialog" data-fin-edit data-sfx="tick" onclick={() => onedit(e)}>
-        <span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span>
-        <span class="entry__meta"><EntryMeta entry={e} {me} {people} /></span>
-      </button>
+  <li class="entry entry--swipe" class:entry--settlement={e.k === 's'} class:entry--pending={wait} data-fin-entry={e.id} data-fin-pending={wait || undefined} tabindex="-1">
+    <div class="entry__slide">
+      {#if wait}
+        <span class="entry__main"><span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span><span class="entry__meta">{t('fin.entry.saving')}</span></span>
+        <span class="entry__amount tnum">{formatYen(e.amt)}</span>
+      {:else}
+        <button type="button" class="entry__main" aria-haspopup="dialog" data-fin-edit data-sfx="tick" onclick={() => onedit(e)}>
+          <span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span>
+          <span class="entry__meta"><EntryMeta entry={e} {me} {people} /></span>
+          <span class="sr-only">{formatYen(e.amt)}</span>
+        </button>
+        <span class="entry__amount tnum" aria-hidden="true">{formatYen(e.amt)}</span>
+      {/if}
+    </div>
+    {#if !wait}
+      <!-- (behind the row till a swipe shows it: out of the tab order and hidden from VoiceOver till then, rowSwipe.ts) -->
+      <button type="button" class="entry__action" tabindex="-1" aria-hidden="true" aria-haspopup="dialog" data-fin-delete={e.id} data-sfx="tick"
+        aria-label={e.k === 's' ? t('fin.entry.deleteSettlement', { amount: formatYen(e.amt) }) : t('fin.entry.delete', { description: title })}
+        onclick={() => ondelete(e)}>{t('fin.delete')}</button>
     {/if}
-    <span class="entry__amount tnum">{formatYen(e.amt)}</span>
-    <button type="button" class="fbtn fbtn--icon entry__delete" disabled={wait} aria-haspopup="dialog" data-fin-delete={e.id} data-sfx="tick"
-      aria-label={e.k === 's' ? t('fin.entry.deleteSettlement', { amount: formatYen(e.amt) }) : t('fin.entry.delete', { description: title })}
-      onclick={() => ondelete(e)}><FinIcon name="trash" size={18} /></button>
   </li>
 {/snippet}
 
@@ -81,13 +96,9 @@
     <p class="empty__text"><Phrases text={t('fin.list.emptyText')} /></p>
   </div>
 {:else}
-  <div data-fin-list>
+  <div data-fin-list {@attach rowSwipe}>
     {#if recurring}{@render section(t('fin.list.recurring'), recurring.total, recurring.entries, { 'data-fin-recurring': '' }, true, recurring.unpaid)}{/if}
     {#each groups as g (g.d)}{@render section(dayLabel(g.d, today, labels, i18n.locale), g.total, g.entries, { 'data-fin-day': g.d }, false, [])}{/each}
   </div>
 {/if}
 
-<style>
-  .spin { width: 1.25rem; height: 1.25rem; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
-  @keyframes spin { to { transform: rotate(1turn); } }
-</style>

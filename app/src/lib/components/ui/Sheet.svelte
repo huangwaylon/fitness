@@ -38,6 +38,9 @@
   // i18n key: a rename split the series).
   // A full-height sheet (top, pop, full) joins ui.up once its first frame is out: the island hides under it then; its
   // close ends the banner (an undo held by it goes out).
+  // `swipe` (opt-in, off by default: the island's sheets never): a half-height sheet with a grabber, dragged down from
+  // it or its content's `data-sheet-grip` (お金's title bars) to dismiss, as a backdrop tap does (ui/sheetSwipe.ts, its
+  // own chunk); the discard question still stops a form's.
   // A half-filled form in it (`dirty`, or one registered inside it: ui/discard.svelte.ts) makes every close ask first,
   // 「入力した内容を破棄しますか？」 [破棄する] [編集を続ける], in a paper sheet over it; a caller's own ✕ goes through `guard`.
   import { untrack, type Snippet } from 'svelte';
@@ -96,10 +99,12 @@
     bare?: boolean | 'full';
     /** A form with input not saved (a form that is the sheet itself; forms inside it register: guardForm). */
     dirty?: () => boolean;
+    /** A grabber, and a drag down from it (or a `data-sheet-grip`) dismisses (ui/sheetSwipe.ts). */
+    swipe?: boolean;
   }
   /** `timed`: its openings timed for the log, by this name; `name`: its usage counter's id (default: `timed`): one at least. */
   type Props = Base & ({ name: string; timed?: LogSheet } | { name?: string; timed: LogSheet });
-  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, ondismiss, children, footer, confirm = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty }: Props = $props();
+  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, ondismiss, children, footer, confirm = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty, swipe = false }: Props = $props();
 
   /** The forms inside it (guardForm), and the close waiting on 破棄する while the question is up. */
   const forms = new Set<() => boolean>();
@@ -243,16 +248,24 @@
   /** ‹: this closes, the parent (onback) reopens. */
   const backUp = () => guard(() => ((open = false), onback?.()));
 
+  /** `swipe`: the drag's module fetched as the sheet opens; let go past its mark, dismissed as by the backdrop. */
+  function swipeDown(d: HTMLDialogElement) {
+    let off: (() => void) | undefined, gone = false;
+    import('./sheetSwipe.ts').then((m) => void (gone || (off = m.sheetSwipe(d, () => (dismissed() ? ((open = false), true) : false)))), () => {});
+    return () => ((gone = true), off?.());
+  }
+
   /** A tap on the scrim (ui/scrim.ts). */
   function backdrop(e: MouseEvent) {
     if (onScrim(e, dlg) && dismissed()) open = false;
   }
 </script>
 
-<dialog bind:this={dlg} class={cls} class:cream class:bare={!!bare} class:whole={bare === 'full'} class:toasting={hosts && !!toasts.current?.action} tabindex="-1" aria-label={label}
-  onclose={closed} oncancel={dismissed} onclick={backdrop} data-sfx="self" {@attach open && withKeyboardInset}>
+<dialog bind:this={dlg} class={cls} class:cream class:bare={!!bare} class:whole={bare === 'full'} class:swipe class:toasting={hosts && !!toasts.current?.action} tabindex="-1" aria-label={label}
+  onclose={closed} oncancel={dismissed} onclick={backdrop} data-sfx="self" {@attach open && withKeyboardInset} {@attach open && swipe && swipeDown}>
   {#if open || kept}
     {#if hosts}<ToastHost />{/if}
+    {#if swipe}<div class="grab" data-sheet-grabber aria-hidden="true"></div>{/if}
     <div class="inner">
       {#if variant === 'paper' && !bare}<div class="bar"><NavBar {title} onback={onback ? backUp : null} onclose={confirm ? null : () => guard(() => (open = false))} /></div>{/if}
       {@render children()}
@@ -344,6 +357,10 @@
   dialog.full { font: 400 var(--fs-body)/1.45 var(--font-body); font-variant-numeric: tabular-nums; }
   dialog.full > .inner { padding: 0; }
   @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+  /* `swipe`: the grabber over the top edge, and the grips taken from the page's own panning */
+  .grab { position: absolute; z-index: 4; top: 0; left: 50%; width: 72px; height: 20px; margin-left: -36px; touch-action: none; }
+  .grab::before { content: ''; position: absolute; top: 6px; left: 18px; right: 18px; height: 5px; border-radius: 3px; background: var(--line-input, rgba(0, 0, 0, 0.18)); }
+  dialog.swipe :global([data-sheet-grip]) { touch-action: none; }
   /* the question before throwing input away (then 編集を続ける · 破棄する) */
   .ask { margin: 0; padding: 0 0 8px; text-align: center; font: 700 var(--fs-talk)/1.4 var(--font-ui); }
 </style>

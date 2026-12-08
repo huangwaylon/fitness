@@ -1,6 +1,8 @@
 // What お金's phone screens read and do (island.svelte.ts, standalone.svelte.ts), and the phone's writes, each said by
-// a toast. A delete, a restore and a cost's writes start from the row as the ledger has it at the write.
+// a toast. A delete, a restore, an edit and a cost's writes start from the row as the ledger has it at the write.
 import { finClean, type FinEntry, type FinTemplate, type FinType } from '#lib/contract/finance.ts';
+import { isFinType } from '#lib/contract/finSlot.ts';
+import { sameData } from '#lib/contract/sameData.ts';
 import type { Ledger } from '#lib/finance/ledger.ts';
 import type { PersonId } from '#lib/types.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
@@ -26,6 +28,9 @@ export interface MoneySource {
   refresh(): Promise<void>;
 }
 
+/** An op of the money's (fin_e, fin_t, …): what お金's queue, its copy and この端末を外す pick out. */
+export const isFinOp = (e: { type: string }): boolean => isFinType(e.type);
+
 /** 32 random characters: a UUID's hex (without crypto, base 36). */
 const random32 = (): string => globalThis.crypto?.randomUUID?.().replace(/-/g, '') ?? Array.from({ length: 32 }, () => ((Math.random() * 36) | 0).toString(36)).join('');
 /** A new id: `prefix` and `len` (≤ 32) random characters. */
@@ -48,9 +53,16 @@ const entryNow = (src: MoneySource, e: FinEntry): FinEntry => src.ledger.all.get
 /** The recurring cost as the ledger has it now (else as given). */
 const tplNow = (src: MoneySource, t: FinTemplate): FinTemplate => src.ledger.templates.find((x) => x.id === t.id) ?? t;
 
-/** An add or an edit: the entry live. */
-export function saveEntry(src: MoneySource, e: FinEntry, edit: boolean): void {
-  say(send(src, 'fin_e', { ...live(e) }), edit ? 'fin.toast.saved' : 'fin.toast.added');
+/** The fields `next` changes from `opened`, over `now`: another phone's change to a field this write leaves alone stays. */
+const merged = <T extends object>(now: T, opened: T, next: T): T =>
+  ({ ...now, ...Object.fromEntries(Object.entries(next).filter(([k, v]) => !sameData(v, opened[k as keyof T]))) });
+
+/** An add (the entry live), or an edit (`opened`: the entry as its form opened): only the fields it changes, over the
+ *  entry as the ledger has it now; refused, said, when it was deleted since (an edit never brings it back). */
+export function saveEntry(src: MoneySource, e: FinEntry, opened?: FinEntry): void {
+  const now = opened && src.ledger.all.get(e.id);
+  if (now?.del) return void toasts.show(t('fin.toast.entryGone'), 2600, { low: true });
+  say(send(src, 'fin_e', { ...live(now && opened ? merged(now, opened, e) : e) }), opened ? 'fin.toast.saved' : 'fin.toast.added');
 }
 /** Deleted (`del`): it moves to the month's deleted list. */
 export function removeEntry(src: MoneySource, e: FinEntry): void {
@@ -65,8 +77,7 @@ export function restoreEntry(src: MoneySource, e: FinEntry): void {
 export function saveTemplate(src: MoneySource, tpl: FinTemplate, key: string, opened?: FinTemplate): void {
   const now = opened && src.ledger.templates.find((x) => x.id === tpl.id);
   if (opened && !now) return void toasts.show(t('fin.toast.tplGone'), 2600, { low: true });
-  const changed = now && Object.entries(tpl).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(opened[k as keyof FinTemplate]));
-  const { del: _d, ...rest } = changed ? ({ ...now, ...Object.fromEntries(changed) } as FinTemplate) : tpl;
+  const { del: _d, ...rest } = now && opened ? merged(now, opened, tpl) : tpl;
   say(send(src, 'fin_t', rest), key);
 }
 /** A recurring cost deleted (`del`: gone from the list; its recorded months stay entries). */

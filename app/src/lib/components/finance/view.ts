@@ -2,6 +2,7 @@
 // form, the donut. The money itself is lib/finance/'s. i18n keys come back with their params. Pure.
 import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import { parseDay } from '#lib/finance/money.ts';
+import { sameData } from '#lib/contract/sameData.ts';
 import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
 import { draftYen, EVEN, savedShare, toSplit, type Split } from './entryDraft.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -102,11 +103,6 @@ export function donutSlices(byCat: readonly { cat: string; amt: number }[], othe
   return [...own.slice(0, max - 1), { key: '\u0000other', label: other, amt: tail.reduce((n, c) => n + c.amt, 0) }];
 }
 
-/** Two flat records the same, key by key (an entry: strings, numbers and flags). */
-const sameFlat = (a: object, b: object): boolean => {
-  const ka = Object.keys(a);
-  return ka.length === Object.keys(b).length && ka.every((k) => (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k]);
-};
 /** A keeper of entries' identity across folds: each call's entries, the previous call's object for each one unchanged
  *  (by id, field by field), so a keyed list re-renders only the rows that changed. */
 export function entryKeeper(): (list: readonly FinEntry[]) => FinEntry[] {
@@ -115,7 +111,7 @@ export function entryKeeper(): (list: readonly FinEntry[]) => FinEntry[] {
     const next = new Map<string, FinEntry>();
     const out = list.map((e) => {
       const was = last.get(e.id);
-      const kept = was && was !== e && sameFlat(was, e) ? was : e;
+      const kept = was && was !== e && sameData(was, e) ? was : e;
       next.set(e.id, kept);
       return kept;
     });

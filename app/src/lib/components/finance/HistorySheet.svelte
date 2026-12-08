@@ -1,6 +1,7 @@
 <script lang="ts">
   // 変更履歴 on the phone (設定's row; an entry's 履歴 from its form: `target`): newest first, a line a batch (何を over
-  // 誰が · いつ), a batch of several opening to its rows. Online only: offline or refused, a calm note.
+  // 誰が・いつ), a batch of several opening to its rows. Online only: offline, a calm note; a read refused, the note
+  // under a warning with 再読み込み.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -36,8 +37,10 @@
   <div class="stack" data-fin-history={target?.id ?? 'all'}>
     {#if note && !groups.length}
       <div class="empty" role="status" data-fin-history-note={offline ? 'offline' : error}>
-        <span class="empty__icon"><FinIcon name="repeat" size={28} /></span>
+        <span class="empty__icon"><FinIcon name="warning" size={28} /></span>
         <p class="empty__text"><Phrases text={note} /></p>
+        {#if !offline}<button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-disabled={pager.busy || undefined} data-fin-history-retry data-sfx="tick"
+          onclick={() => pager.busy || void pager.fill()}>{t('fin.hist.retry')}</button>{/if}
       </div>
     {:else if !groups.length}
       <div class="empty" data-fin-history-empty>
@@ -47,12 +50,12 @@
       <ul class="fsurface">
         {#each groups as g (g.key)}
           {@const line = groupLine(g, names)}
-          {@const meta = `${whoName(g.who, names)} · ${whenText(g.at)}`}
-          <li class="entry hist" data-fin-change={g.kind} data-fin-change-n={g.rows.length} aria-label="{meta} · {line}">
+          {@const meta = `${whoName(g.who, names)}${t('fin.sep')}${whenText(g.at)}`}
+          <li class="entry hist" data-fin-change={g.kind} data-fin-change-n={g.rows.length} aria-label="{meta}{t('fin.sep')}{line}">
             {#if g.rows.length > 1}
               <details class="hist__group">
                 <summary class="entry__main" data-sfx="tick">
-                  <span class="entry__desc"><span class="hist__caret" aria-hidden="true"></span>{line}</span>
+                  <span class="entry__desc"><span class="hist__caret"><FinIcon name="right" size={14} /></span>{line}</span>
                   <span class="entry__meta">{meta}</span>
                 </summary>
                 <ul class="hist__rows">
@@ -81,8 +84,8 @@
   .hist { grid-template-columns: minmax(0, 1fr); padding-inline-end: 12px; }
   .hist__group > summary { list-style: none; cursor: pointer; }
   .hist__group > summary::-webkit-details-marker { display: none; }
-  .hist__caret::before { content: '▸'; margin-inline-end: 4px; color: var(--ink-3); }
-  .hist__group[open] .hist__caret::before { content: '▾'; }
+  .hist__caret { display: inline-flex; margin-inline-end: 4px; color: var(--ink-3); vertical-align: -0.1em; transition: transform var(--transition-fast); }
+  .hist__group[open] .hist__caret { transform: rotate(90deg); }
   .hist__rows { margin: 0 0 8px; padding: 0 0 0 12px; display: grid; gap: 4px; border-inline-start: 2px solid var(--line); color: var(--ink-2); font-size: var(--fs-caption); line-height: var(--lh-tight); }
   .hist__rows > li { list-style: none; overflow-wrap: anywhere; }
 </style>

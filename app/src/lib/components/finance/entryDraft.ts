@@ -2,7 +2,7 @@
 // defaults on open, the share it follows (the payer's default until one is set; a set share is the PAYER's, basis
 // points, and stays across a payer switch), the amount / date / share read from what's typed, what a save refuses, and
 // the fin_e it saves. The split is the contract's (finSplit: payer's part = round(amt × ps / FIN_BP)). Pure.
-import { FIN_BP, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
+import { FIN_AMT_MAX, FIN_BP, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
 import { parseYen, percentBp } from '#lib/finance/money.ts';
 import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
@@ -45,6 +45,27 @@ export function draftYen(amt: string): number | null {
   const y = parseYen(amt);
   return y !== null && isFinYen(y) ? y : null;
 }
+
+const GROUPED = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 0 });
+/** An amount box off focus: a valid amount grouped (`7,300`), anything else as typed. */
+export const groupedAmount = (amt: string): string => {
+  const y = draftYen(amt);
+  return y === null ? amt : GROUPED.format(y);
+};
+/** An amount box being typed in: a valid amount's bare digits (`7300`: a digit added after `7,300`'s would read as
+ *  malformed grouping), anything else as typed. */
+export const bareAmount = (amt: string): string => {
+  const y = draftYen(amt);
+  return y === null ? amt : String(y);
+};
+/** Why an amount typed can't be saved: `max` past the bound (1億), `bad` anything else; null: it can. */
+export function amountProblem(amt: string): 'max' | 'bad' | null {
+  if (draftYen(amt) !== null) return null;
+  return (parseYen(amt) ?? 0) > FIN_AMT_MAX ? 'max' : 'bad';
+}
+/** Two forms' input the same, an amount's grouping aside (the discard question's measure). */
+export const sameTyped = <D extends { amt: string }>(a: D, b: D): boolean =>
+  JSON.stringify({ ...a, amt: bareAmount(a.amt) }) === JSON.stringify({ ...b, amt: bareAmount(b.amt) });
 
 /** The entry form as typed: `held` the split control's own state, null while an entry
  *  follows the payer's default; `refund` an expense's negative amount (a refund the desk recorded from the bank): the

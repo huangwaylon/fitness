@@ -4,11 +4,12 @@
 import { post } from '#lib/sync/transport.ts';
 import { LIVE, getKey, getStoredMe, localKV, remove, sessionKV, writeRaw, type KV } from '#lib/sync/storage.ts';
 import { storeKey } from '#lib/sync/storeKey.ts';
-import { dropEvents } from '#lib/sync/queue.ts';
+import { dropEvents, queued } from '#lib/sync/queue.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import { t } from '#lib/i18n/index.ts';
 import type { PersonId, Who } from '#lib/types.ts';
 import { dropMoney } from './moneyCache.ts';
+import { isFinOp } from './source.ts';
 
 /** A redeem refused, as a page says it: `wrong` the code (wrong, used, expired, malformed), `wait` the relay busy or
  *  its reply unreadable, `offline` the relay unreachable. */
@@ -71,11 +72,14 @@ export async function keepKey(key: string, me: PersonId, o: { tab?: boolean; hel
   return 'ok';
 }
 
+/** The money's ops still in this device's queue (保存中…): what この端末を外す would lose, its confirmation says. */
+export const unsentMoney = (): number => queued().filter(isFinOp).length;
+
 /** この端末を外す / 忘れる: this device's money gone (its queued and acked ops, its copy, the tab's key). The device's key
  *  goes only where the storage is /money's alone (ownStorage); in a browser tab the island stays signed in and /money
  *  asks for a code again (moneyOff). The storage is written before the first await. */
 export async function letGo(): Promise<void> {
-  dropEvents((e) => e.type.startsWith('fin_'));
+  dropEvents(isFinOp);
   remove(sessionKV(), TAB_KEY);
   if (!ownStorage()) {
     writeRaw(localKV(), LIVE.moneyOff, '1');

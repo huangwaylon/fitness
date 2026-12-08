@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The sticky band: the all-time balance from the viewer's side (or 精算ずみ), its aria-label the whole sentence; ↻, ⚙,
-  // and in the island its ✕, hidden while a sheet is up.
+  // The sticky band: the all-time balance from the viewer's side (or 精算ずみ), its aria-label the whole sentence; ＋
+  // (支出を追加, in reach however far the list scrolls: the big button stays the list's first thing), ↻, ⚙, and in the
+  // island its ✕, hidden while a sheet is up.
   import Phrases from '../ui/Phrases.svelte';
   import type { Balance } from '#lib/finance/balance.ts';
   import type { Snippet } from 'svelte';
@@ -16,13 +17,15 @@
     me: PersonId;
     busy: boolean;
     onrefresh: () => void;
+    /** ＋: 支出を追加 (MoneyView's openAdd: the keyboard primed in the tap, as the big button's). */
+    onadd: () => void;
     onsettings: () => void;
     /** The island's ✕ (MoneySheet's own icon button; the /money app has none). */
     close?: Snippet | null;
     /** A sheet of the page is up (its own ✕ closes it): the island's ✕ hidden and inert, its place kept. */
     covered?: boolean;
   }
-  let { balance, names, me, busy, onrefresh, onsettings, close = null, covered = false }: Props = $props();
+  let { balance, names, me, busy, onrefresh, onadd, onsettings, close = null, covered = false }: Props = $props();
 
   const yen = new Intl.NumberFormat('ja', { style: 'currency', currency: 'JPY', minimumFractionDigits: 0, maximumFractionDigits: 0 });
   const owe = $derived(balance.debtor === me);
@@ -43,6 +46,7 @@
     {/if}
   </div>
   <div class="header-actions">
+    <button type="button" class="fbtn fbtn--icon" aria-label={t('fin.addExpense')} aria-haspopup="dialog" data-fin-add-bar data-sfx="open" onclick={onadd}><FinIcon name="plus" /></button>
     <button type="button" class="fbtn fbtn--icon" disabled={busy} aria-label={t('fin.refresh')} data-fin-refresh data-sfx="tick" onclick={onrefresh}>
       {#if busy}<span class="spin" aria-hidden="true"></span>{:else}<FinIcon name="refresh" />{/if}
     </button>
@@ -52,8 +56,7 @@
 </header>
 
 <style>
-  .spin { width: 1rem; height: 1rem; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; opacity: .8; animation: spin .7s linear infinite; }
-  @keyframes spin { to { transform: rotate(1turn); } }
+  .fbtn .spin { width: 1rem; height: 1rem; }
   .island-close { display: contents; }
   .island-close.covered { visibility: hidden; }
 </style>

@@ -147,7 +147,7 @@
       <div class="field">
         <span class="field__label">{t('fin.unpairTitle')}</span>
         <p class="field__hint"><Phrases text={t('fin.unpairHint')} /></p>
-        <div class="frow"><button type="button" class="fbtn fbtn--danger fbtn--sm" aria-haspopup="dialog" data-fin-unpair data-sfx="tick" onclick={onunpair}>{t('fin.unpair')}</button></div>
+        <button type="button" class="danger-row" aria-haspopup="dialog" data-fin-unpair data-sfx="tick" onclick={onunpair}>{t('fin.unpair')}</button>
       </div>
     {/if}
   </div>

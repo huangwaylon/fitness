@@ -17,7 +17,7 @@ import type { PersonId } from '#lib/types.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
 import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
-import type { MoneySource } from './source.ts';
+import { isFinOp, type MoneySource } from './source.ts';
 import { readFin } from './readFin.ts';
 import { keepKey, letGo, moneyKey, redeemCode, type Confirm } from './pair.ts';
 
@@ -29,7 +29,7 @@ type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest' | 'kept';
 const READ_FLOOR_MS = 30_000;
 /** What this app sends of the queue it shares with the island's page (a tab of it open beside): お金's own ops only, the
  *  island's left to it (its flush shows their acks: wallets, rows). */
-const isFin: FlushOnly = (e) => e.type.startsWith('fin_');
+const isFin: FlushOnly = isFinOp;
 
 class StandaloneMoney implements MoneySource {
   /** `pair`: no key yet; `guest`: the guest's key (メンバー専用). */
@@ -57,7 +57,7 @@ class StandaloneMoney implements MoneySource {
 
   #folded = $derived.by(() => {
     void this.#tick;
-    const mine: FinQueued[] = this.#demo ? this.#demoEvents : [...ackedEvents(), ...queued()].filter((e) => e.type.startsWith('fin_'));
+    const mine: FinQueued[] = this.#demo ? this.#demoEvents : [...ackedEvents(), ...queued()].filter(isFinOp);
     return finFold(this.#rows, mine, this.#demo);
   });
 
@@ -201,7 +201,7 @@ class StandaloneMoney implements MoneySource {
         this.#readAt = Date.now();
         this.failed = false;
         this.offline = false;
-        const acked = ackedEvents(), kept = acked.filter((e) => !e.type.startsWith('fin_') || (e.ackedAt ?? 0) >= started);
+        const acked = ackedEvents(), kept = acked.filter((e) => !isFinOp(e) || (e.ackedAt ?? 0) >= started);
         if (kept.length !== acked.length) (keepAcked(kept), this.#tick++);
         await writeCursor(head.rev, head.now);
         return;
@@ -213,7 +213,7 @@ class StandaloneMoney implements MoneySource {
       this.failed = false;
       this.offline = false;
       // the acked events this read began after: their rows are in (an older ack's row came with an earlier read)
-      keepAcked(ackedEvents().filter((e) => !e.type.startsWith('fin_') || (e.ackedAt ?? 0) >= started));
+      keepAcked(ackedEvents().filter((e) => !isFinOp(e) || (e.ackedAt ?? 0) >= started));
       this.#tick++;
       await writeMoney(this.#cache);
       return;

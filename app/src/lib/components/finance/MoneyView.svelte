@@ -24,6 +24,7 @@
   import type { HistoryTarget } from './history.ts';
   import { entryKeeper, newTemplate, peopleOf, titleOf, tplDraftOf, type TplDraft } from './view.ts';
   import { draftFromEntry, draftFromInstance, newDraft, type Draft } from './entryDraft.ts';
+  import { unsentMoney } from './pair.ts';
 
   /** `closer`: the island's ✕ (MoneySheet's), in the header's band. */
   let { src, closer = null, onunpair = null }: { src: MoneySource; closer?: Snippet | null; onunpair?: (() => void) | null } = $props();
@@ -118,7 +119,7 @@
   /** A cost the month is missing: one tap when nothing needs typing, else the form as an ADD (recordableEntry). */
   function record(d: FinDraft) {
     const e = recordableEntry(d, ledger.config);
-    if (e) saveEntry(src, e, false);
+    if (e) saveEntry(src, e);
     else (primeKeyboard(), (overlay = { kind: 'entry', draft: draftFromInstance(d, ledger.config), id: d.id, editing: null }));
   }
   async function refresh() {
@@ -142,8 +143,10 @@
     overlay = { kind: 'confirm', title: t('fin.confirm.deleteTemplateTitle'), body: t('fin.confirm.deleteTemplateBody', { name }),
       verb: t('fin.rec.delete'), onyes: () => (deleteTemplate(src, tpl), toRecurring()), onno: () => (overlay = returnTo) };
   }
+  /** この端末を外す's question: what's still 保存中 goes with the rest, said with its count. */
   function confirmUnpair() {
-    overlay = { kind: 'confirm', title: t('fin.unpair'), body: t('fin.unpairAsk'), verb: t('fin.unpairVerb'), onyes: () => (close(), onunpair?.()), onno: () => (overlay = { kind: 'settings' }) };
+    const count = unsentMoney();
+    overlay = { kind: 'confirm', title: t('fin.unpair'), body: count ? t('fin.unpairAskQueued', { count }) : t('fin.unpairAsk'), verb: t('fin.unpairVerb'), onyes: () => (close(), onunpair?.()), onno: () => (overlay = { kind: 'settings' }) };
   }
 </script>
 
@@ -152,7 +155,7 @@
   <!-- The status bar's band (--fin-top: the safe area, the island's --ui-top): solid お金's ground over whatever
        scrolls, so iOS 27's top-edge blur of a Home Screen app has an opaque bar to stop at (WebKit bug 329103) -->
   <div class="topband" aria-hidden="true"></div>
-  <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onsettings={() => (overlay = { kind: 'settings' })} close={closer} covered={overlay !== null} />
+  <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onadd={openAdd} onsettings={() => (overlay = { kind: 'settings' })} close={closer} covered={overlay !== null} />
 
   <main class="layout">
     <div class="layout__aside">
@@ -174,7 +177,7 @@
     {@const o = overlay}
     <Lazy load={loadForm}>{#snippet children(EntryForm)}
       <EntryForm draft={o.draft} base={o.base} id={o.id} editing={o.editing} config={ledger.config} {people} onclose={close}
-        onsave={(e) => (saveEntry(src, e, !!o.editing), close())}
+        onsave={(e) => (saveEntry(src, e, o.editing ?? undefined), close())}
         ondelete={(e, typed) => confirmEntry(e, { ...o, draft: typed, base: o.base ?? o.draft })}
         onhistory={(e, typed) => (overlay = { kind: 'history', target: { type: 'fin_e', id: e.id, title: titleOf(e, t) }, back: { ...o, draft: typed, base: o.base ?? o.draft } })} />
     {/snippet}</Lazy>

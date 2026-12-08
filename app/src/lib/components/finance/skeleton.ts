@@ -22,5 +22,5 @@ const css = `html,body{background:${FIN_GROUND}}
 /** The skeleton's style (into the head) and markup (first in the body). @public (scripts/headers.ts) */
 export const MONEY_SKELETON = {
   style: `<style data-money-skel-style>${css}</style>`,
-  body: `<div id="${MONEY_SKELETON_ID}" data-money-skel aria-hidden="true"><div class="h"><div class="b"><i></i><i></i></div><div class="a"><i></i><i></i></div></div><div class="add">支出を追加</div></div>`
+  body: `<div id="${MONEY_SKELETON_ID}" data-money-skel aria-hidden="true"><div class="h"><div class="b"><i></i><i></i></div><div class="a"><i></i><i></i><i></i></div></div><div class="add">支出を追加</div></div>`
 };

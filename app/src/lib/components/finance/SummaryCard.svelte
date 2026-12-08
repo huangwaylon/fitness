@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The month's spending: 支出, ひとりあたり as a meter with each person's line (負担, or 支払い: a per-device toggle),
+  // The month's spending: 支出, ひとりあたり as a meter with each person's line (負担 | 支払い: a small segmented control,
+  // remembered on the device),
   // and カテゴリー別 as a donut (view.ts donutSlices) with its legend. Nothing when the month spent nothing.
   import Phrases from '../ui/Phrases.svelte';
   import { formatYen } from '#lib/finance/money.ts';
@@ -15,6 +16,7 @@
     people: People;
   }
   let { total, byCat, paid, share, people }: Props = $props();
+  const uid = $props.id();
 
   const KEY = 'island.money.summary';
   let showPaid = $state((() => {
@@ -24,8 +26,8 @@
       return false;
     }
   })());
-  function toggle() {
-    showPaid = !showPaid;
+  function pick(paid: boolean) {
+    showPaid = paid;
     try {
       localStorage.setItem(KEY, showPaid ? 'paid' : 'share');
     } catch {
@@ -58,8 +60,14 @@
 
     <div class="summary__section">
       <div class="summary__heading">
-        <h3 class="eyebrow">{t('fin.sum.perPerson')}</h3>
-        <button type="button" class="fbtn fbtn--sm fbtn--ghost" aria-pressed={showPaid} data-fin-paid-toggle data-sfx="tick" onclick={toggle}>{t('fin.sum.paidToggle')}</button>
+        <h3 class="eyebrow" id="{uid}-pp">{t('fin.sum.perPerson')}</h3>
+        <div class="segmented segmented--sm" role="radiogroup" aria-labelledby="{uid}-pp" data-fin-sum-view={showPaid ? 'paid' : 'share'}>
+          {#each [false, true] as paid (paid)}
+            <label class="segmented__option" data-fin-sum-option={paid ? 'paid' : 'share'}>
+              <input type="radio" name="{uid}-view" checked={showPaid === paid} data-sfx="tick" onchange={() => pick(paid)} />{t(paid ? 'fin.sum.paidToggle' : 'fin.sum.shareToggle')}
+            </label>
+          {/each}
+        </div>
       </div>
       {#if totals.A + totals.B > 0}
         <div class="summary__meter" role="img" aria-label={t('fin.sum.meterLabel', { name1: people.label('A'), amount1: formatYen(totals.A), name2: people.label('B'), amount2: formatYen(totals.B) })}>

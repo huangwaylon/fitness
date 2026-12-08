@@ -1,5 +1,6 @@
 <script lang="ts">
-  // 定期の支出, reached from 設定: every cost, a row each (a tap edits it), and what the month on screen says of it.
+  // 定期の支出, reached from 設定: every cost, a row each (its chevron: a tap edits it), and what the month on screen says
+  // of it.
   // It only declares; recording is the ledger's. Opened after a cost's write, so its toast stays (FinSheet keepToast).
   import Phrases from '../ui/Phrases.svelte';
   import type { FinTemplate } from '#lib/contract/finance.ts';
@@ -38,13 +39,14 @@
           {@const status = r.recorded ? 'recorded' : r.scheduled ? 'unpaid' : isRetired(r.template) ? 'stopped' : 'notThisMonth'}
           <li class="recurring__row" data-fin-tpl={r.template.id} data-state={status}>
             <button type="button" class="recurring__main" aria-haspopup="dialog" data-sfx="tick" onclick={() => onedit(r.template)}>
-              <span class="recurring__name">{r.template.desc || t('fin.entry.expense')}</span>
+              <span class="recurring__text"><span class="recurring__name">{r.template.desc || t('fin.entry.expense')}</span>
               <span class="recurring__meta">{[
                 r.template.amt === null ? t('fin.rec.amountVaries') : formatYen(r.template.amt),
                 t('fin.rec.schedule', { day: r.template.day }),
                 t('fin.paid', { name: people.label(r.template.payer) }),
                 t(STATUS[status])
-              ].join(t('fin.sep'))}</span>
+              ].join(t('fin.sep'))}</span></span>
+              <span class="recurring__chevron"><FinIcon name="right" size={16} /></span>
             </button>
           </li>
         {/each}
