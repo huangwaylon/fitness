@@ -4,6 +4,7 @@
 // The Washington eight are a flight to Seattle (SEA) and a hire car; their note gives the drive from Seattle.
 import type { L } from '#lib/travel/types.ts';
 
+/** @public (the trail sheet) */
 export type AccessMode = 'car' | 'shinkansen' | 'train' | 'flight';
 
 export interface Access {
