@@ -41,8 +41,10 @@ describe('navigation', () => {
     expect(tags.length).toBeGreaterThan(20);
     expect(tags.filter((x) => !/\b(name|timed)=/.test(x.tag)).map((x) => x.f)).toEqual([]);
   });
-  it('nothing draws a grabber (swipe-down is never advertised)', () => {
-    expect(files.filter((x) => /grabber/.test(x.src)).map((x) => x.f)).toEqual([]);
+  // (お金's half-height sheets alone opt in, the user's review of 2026-12-08: ui/Sheet `swipe` draws the grabber)
+  it('nothing draws a grabber (swipe-down is never advertised) but ui/Sheet’s opt-in `swipe`, and only お金’s sheets opt in', () => {
+    expect(files.filter((x) => /grabber/.test(x.src)).map((x) => x.f)).toEqual(['lib/components/ui/Sheet.svelte']);
+    expect(files.filter((x) => /<Sheet\b[^>]*\sswipe\b/.test(x.src)).map((x) => x.f)).toEqual(['lib/components/finance/FinSheet.svelte']);
   });
   it('back and close buttons are the shared NavButton (no ad-hoc ones): no ✕ / × typed into a button, no hand-drawn ✕ path, no button named 閉じる / 戻る but it', () => {
     const glyph = /<button\b[^>]*>\s*[✕×✖]\s*<\/button>/;

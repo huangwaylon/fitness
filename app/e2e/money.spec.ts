@@ -655,7 +655,7 @@ test('a larger text size (Dynamic Type’s, set by hand: Playwright’s WebKit h
   await page.setViewportSize({ width: 320, height: 640 });
   await openMoney(page);
   // (iOS's AX1-ish: 16px × 1.4; fin.css's --rem is what -apple-system-body sets on an iPhone)
-  await page.addStyleTag({ content: '.fin { --rem: 22.4px !important; }' });
+  await page.addStyleTag({ content: '[data-money], [data-fin-sheet] { --rem: 22.4px !important; }' });
   const off = (sel: string) => page.evaluate((s) => {
     const w = document.documentElement.clientWidth, out: string[] = [];
     for (const el of document.querySelectorAll(s)) {

@@ -1,7 +1,7 @@
 <script lang="ts">
   // One of お金's sheets (docs/finance.md "The phone"): iOS's bar, ✕ on the left and the title centred (`action`: a
   // form's one verb, 追加 / 保存, on the right, no footer under the fields: the keyboard's room), one scroller, a footer
-  // over a hairline; `full`: the whole screen, else half-height with a grabber, dragged down from it or the bar to
+  // over a hairline; `full`: the whole screen, else half-height with ui/Sheet's handle, dragged down from it or the bar to
   // dismiss (ui/Sheet `swipe`). ui/Sheet's `bare` frame gives the dialog, backdrop, Esc and the discard question (`dirty`,
   // which a swipe asks too).
   // A low toast from before it opened is dismissed (it would stand over the sheet's text); `keepToast`: a sheet opened
