@@ -140,9 +140,14 @@
   type Form = { id: string | null; text: string; note: string; open: boolean; due: string | null; rem: Rem | null; to: Who[]; atDue?: boolean };
   let form = $state<Form>({ id: null, text: '', note: '', open: false, due: null, rem: null, to: [] });
   const can = $derived(!!form.text.trim());
+  /** What 編集 opened with: a change to any field makes ✕, Esc and the backdrop ask first (Sheet `dirty`). */
+  let was = '';
+  const snap = (f: Form) => JSON.stringify([f.text, f.note, f.due, f.rem, f.to]);
+  const formDirty = () => form.open && snap(form) !== was;
   /** 編集 for an item; `atDue`: opened from its date chip, 期限 in view and no keyboard. */
   function openItem(it: TodoItemView, atDue = false) {
     form = { id: it.id, text: it.text, note: it.note ?? '', open: true, due: it.due ?? null, rem: it.rem ?? null, to: [...(it.to ?? [])], atDue };
+    was = snap(form);
     if (atDue) void tick().then(() => document.getElementById('todo-due-h')?.scrollIntoView({ block: 'start' }));
   }
   function submit(e: SubmitEvent) {
@@ -238,7 +243,7 @@
   </div>
 
   <ActionSheet name="todo.acts" bind:open={acting} title={target?.item.text ?? ''} groups={itemActs} onpick={pickItem} />
-  <Sheet name="todo.form" bind:open={form.open} title={t('todo.editItem')} focusField={!form.atDue}>
+  <Sheet name="todo.form" bind:open={form.open} title={t('todo.editItem')} focusField={!form.atDue} dirty={formDirty}>
     <form id="todo-form" onsubmit={submit}>
       <input class="input" type="text" bind:value={form.text} maxlength={TODO_TEXT} enterkeyhint="done" autocomplete="off" data-sfx="none" data-todo-form-field
         aria-label={t('todo.editItem')} placeholder={t('todo.addItem')} />

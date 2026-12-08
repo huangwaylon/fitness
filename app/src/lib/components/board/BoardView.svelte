@@ -15,6 +15,7 @@
   import { BOARD_S, FACE, inFront, type BoardProj } from './spot.ts';
   import { keyboardInset, onKeyboardInset } from '../ui/keyboardInset.svelte.ts';
   import NavButton from '../ui/NavButton.svelte';
+  import { undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
 
   interface Props {
     canvas: HTMLCanvasElement;
@@ -142,13 +143,11 @@
   function pick(p: Post) {
     if (swiped) return void (swiped = false);
     face.selected = face.selected === p.id ? null : p.id;
-    removing = false;
   }
 
   // ---- writing: a new note, or mine again ----
   let writing = $state<{ id: string | null; text: string } | null>(null);
   let field = $state<HTMLTextAreaElement>();
-  let removing = $state(false);
   const left = $derived(writing ? BOARD_CHARS - textLength(writing.text) : BOARD_CHARS);
   const can = $derived(!!writing && !!cleanText(writing.text));
   async function startWriting(p: Post | null) {
@@ -193,10 +192,11 @@
     field?.blur();
     void frame(250);
   }
+  /** 削除: at once, 取り消す on the banner (docs/design.md "Navigation": act now, no tap-twice confirm). */
   function remove(p: Post) {
-    if (!removing) return void (removing = true);
-    removing = false;
-    if (board.remove(p.id)) face.selected = null;
+    const r = board.removeHeld(p.id, UNDO_MS);
+    if (r.ok) face.selected = null;
+    undoBanner(t('board.removed'), r);
   }
   const label = (p: Post) => t('board.note', { name: board.author(p.who).name, text: p.t });
 </script>
@@ -243,13 +243,13 @@
     {:else if picked}
       <div class="read" data-board-read={picked.id}>
         <div class="who"><b>{board.author(picked.who).name}</b><span>{postDate(picked.p)}{picked.at > picked.p ? ` · ${t('board.edited')}` : ''}</span>
-          <NavButton kind="close" onclick={() => ((face.selected = null), (removing = false))} /></div>
+          <NavButton kind="close" onclick={() => (face.selected = null)} /></div>
         <p class="text">{picked.t}</p>
         {#if board.mayEdit(picked) || board.mayRemove(picked)}
         <div class="row">
           {#if board.mayEdit(picked)}<button type="button" class="btn small paper" data-sfx="open" data-board-edit onclick={() => startWriting(picked)}>{t('board.edit')}</button>{/if}
           {#if board.mayRemove(picked)}
-            <button type="button" class="btn small paper" data-sfx={removing ? 'confirm' : 'tick'} data-board-remove onclick={() => remove(picked)}>{removing ? t('board.removeSure') : t('board.remove')}</button>
+            <button type="button" class="btn small paper" data-sfx="tick" data-board-remove onclick={() => remove(picked)}>{t('board.remove')}</button>
           {/if}
         </div>{/if}
       </div>

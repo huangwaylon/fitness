@@ -105,13 +105,13 @@ test('a second phone sees the note at once; an author edits and takes down their
   await expect(view(b).getByRole('button', { name: '編集' })).toHaveCount(0);
   await write(b, 'うめの メモ');
   await note(b, 'つりたいかい 4じから').click();
+  // 削除: at once, 取り消す on the banner (no tap-twice ask)
   await view(b).getByRole('button', { name: '削除' }).click();
-  await view(b).getByRole('button', { name: '本当に削除しますか？' }).click();
   await expect(note(b, 'つりたいかい 4じから')).toHaveCount(0);
+  await expect(b.getByRole('button', { name: '取り消す' })).toBeVisible();
   // うめ takes down her own
   await note(b, 'うめの メモ').click();
   await view(b).getByRole('button', { name: '削除' }).click();
-  await view(b).getByRole('button', { name: '本当に削除しますか？' }).click();
   await expect(view(b).locator('[data-note]')).toHaveCount(0);
   await expect(view(b)).toHaveAttribute('data-board-view', '3d');
   await close(b);

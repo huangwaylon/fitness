@@ -3,11 +3,12 @@
 // name and head), what I may do with each, my changes (each one `board` event, sent at once: the record's notice brings
 // it to every open phone), and the 「！」: a post by someone else changed since I last opened the board.
 //   board.posts                 newest first (≤ BOARD_MAX)
-//   board.write(t) / edit(id, t) / remove(id)
+//   board.write(t) / edit(id, t) / remove(id) / removeHeld(id, ms)
 //   board.mayEdit(p) / mayRemove(p)
 //   board.unseen / board.seen() the 「！」, and clearing it
 import { boardFold, boardMayWrite, boardPosts, cleanText, newPostId, type BoardRow, type Post } from '#lib/contract/board.ts';
 import { foldOnce } from '#lib/contract/book.ts';
+import type { SendResult } from '#lib/store/backend.ts';
 import { week } from '#lib/store/week.svelte.ts';
 import { opClock } from '#lib/store/world.svelte.ts';
 import { DEMO, LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
@@ -78,11 +79,15 @@ class BoardPosts {
     return ok;
   }
 
-  /** Take a note down (final). */
+  /** Take a note down (final once sent). */
   remove(id: string): boolean {
+    return this.removeHeld(id, 0).ok;
+  }
+  /** Take a note down, held `holdMs` first (取り消す on the banner while held: store/actions.ts undoBanner). */
+  removeHeld(id: string, holdMs: number): SendResult {
     const p = this.posts.find((x) => x.id === id);
-    if (!p || !this.mayRemove(p)) return false;
-    return week.send('board', { id, at: this.#now(p.at), rm: true }).ok;
+    if (!p || !this.mayRemove(p)) return { ok: false };
+    return week.send('board', { id, at: this.#now(p.at), rm: true }, holdMs > 0 ? { holdMs } : {});
   }
 
   #key(): string {

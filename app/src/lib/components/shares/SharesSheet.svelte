@@ -181,7 +181,9 @@
   const whoOf = (by: string) => (week.view && (by === 'A' || by === 'B' || by === 'G') ? villagerNameOf(week.view, by) : by);
   const endedOf = (r: ShareRow) => (r.off ? t('share.endedOff', { date: slash(r.off) }) : t('share.endedExp', { date: slash(r.exp) }));
   const KIND_ICON = { trips: 'plane-takeoff', trails: 'mountain' } as const;
-  const close = () => (open = false);
+  /** ✕ from a level: through the sheet's guard (a half-filled 新しい共有 asks first: NewShare's guardForm). */
+  let sheet: { guard(run: () => void): void } | undefined = $state();
+  const close = () => (sheet ? sheet.guard(() => (open = false)) : (open = false));
 </script>
 
 {#snippet card(r: ShareRow, over: boolean)}
@@ -217,7 +219,7 @@
   </article>
 {/snippet}
 
-<Sheet bind:open tunes label={t('share.title')} variant="full" name="shares">
+<Sheet bind:this={sheet} bind:open tunes label={t('share.title')} variant="full" name="shares">
   <div class="sh" data-shares data-level={making ? 'new' : 'list'}>
     {#key making}
       <div class="lvl">

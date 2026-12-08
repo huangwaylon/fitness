@@ -92,6 +92,10 @@ test('a member adds, ticks and edits items (a note too); the partner’s open sh
   await expect(field).toHaveValue('卵');
   await field.fill('卵 10個');
   await top(a).locator('[data-todo-form-note]').fill('赤玉\nなければ白');
+  // a changed draft: Esc asks before it's thrown away (編集を続ける keeps it)
+  await a.keyboard.press('Escape');
+  await a.locator('dialog[open] [data-discard-keep]')[how]();
+  await expect(field).toHaveValue('卵 10個');
   await top(a).locator('[data-todo-save]')[how]();
   await expect(texts(b)).toHaveText(['牛乳', '卵 10個']);
   await expect(item(b, '卵 10個').locator('[data-todo-note]')).toHaveText('赤玉\nなければ白');

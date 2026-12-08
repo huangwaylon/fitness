@@ -340,7 +340,7 @@
   "board.edited": "edited",
   "board.edit": "Edit",
   "board.remove": "Take down",
-  "board.removeSure": "Really take it down?",
+  "board.removed": "Note taken down",
   "board.newer": "Newer",
   "board.older": "Older",
   "board.write": "Write",

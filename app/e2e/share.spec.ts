@@ -100,6 +100,10 @@ test('a member makes a 1年 link to the trips page; a fresh phone with no key re
   await expect(level(a).locator('[data-share-days="365"]')).toHaveAttribute('aria-pressed', 'true');
   await shots(a, 'owner-new', browserName);
   await level(a).locator('[data-share-label]').fill('両親へ');
+  // a name typed: ‹ asks before it's thrown away (編集を続ける keeps it)
+  await level(a).getByRole('button', { name: '戻る' })[how]();
+  await a.locator('dialog[open] [data-discard-keep]')[how]();
+  await expect(level(a).locator('[data-share-label]')).toHaveValue('両親へ');
   await level(a).locator('[data-share-make]')[how]();
   await expect(level(a)).toHaveAttribute('data-level', 'list');
   await expect(row(a).locator('[data-share-name]')).toHaveText('両親へ');

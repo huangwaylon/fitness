@@ -119,7 +119,7 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     only(bare, [
       'lib/components/bots/GymDayEditor.svelte', 'lib/components/editor/Editor.svelte', 'lib/components/editor/ResetConfirm.svelte', 'lib/components/finance/desk/BankImport.svelte',
       'lib/components/finance/desk/BulkPreview.svelte', 'lib/components/finance/desk/EntryDialog.svelte', 'lib/components/finance/desk/GridPreview.svelte', 'lib/components/look/LookPage.svelte',
-      'lib/components/places/PlacesFilter.svelte', 'lib/components/shares/SharesSheet.svelte', 'lib/components/tent/TentEdit.svelte', 'lib/components/todo/TodoSheet.svelte',
+      'lib/components/places/PlacesFilter.svelte', 'lib/components/shares/SharesSheet.svelte', 'lib/components/tent/TentEdit.svelte',
       'lib/components/travel/PackList.svelte', 'lib/english/components/FlagSheet.svelte'
     ]);
   });

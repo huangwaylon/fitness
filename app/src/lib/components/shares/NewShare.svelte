@@ -9,6 +9,7 @@
   import NavBar from '../ui/NavBar.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import Phrases from '../ui/Phrases.svelte';
+  import { askDiscard, guardForm } from '../ui/discard.svelte.ts';
   import { failText, kindName, makeShare, whatOf } from './api.ts';
 
   interface Props {
@@ -25,6 +26,11 @@
   let label = $state('');
   let days = $state<SharePreset>(SHARE_DEFAULT_DAYS);
   let busy = $state(false);
+  // a name typed and not made: ✕, Esc and ‹ ask before it goes (ui/discard.svelte.ts; the kind and expiry are picks)
+  const dirty = () => label.trim() !== '';
+  guardForm(dirty);
+  const ask = askDiscard();
+  const back = () => (dirty() ? ask(onback) : onback());
 
   const kinds = $derived(KINDS.map((k) => ({ id: k, label: kindName(k, t) })));
   const presets = $derived(SHARE_PRESETS.map((d) => ({ id: String(d), label: t(`share.days.${d}`) })));
@@ -40,7 +46,7 @@
   }
 </script>
 
-<div class="top"><NavBar pad title={t('share.new')} {onback} {onclose} /></div>
+<div class="top"><NavBar pad title={t('share.new')} onback={back} {onclose} /></div>
 <form class="scroll sheet-scroll" data-share-form data-share-make-kind={kind} onsubmit={submit}>
   <section class="sec" aria-labelledby="share-kind">
     <h3 id="share-kind" class="sec-label">{t('share.kindPick')}</h3>
