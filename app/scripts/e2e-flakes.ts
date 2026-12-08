@@ -24,6 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
+import { ghFetch, ghJson } from './ci.ts';
 import { fileOfKey, listLine } from './pwReport.ts';
 
 // (SHARDS: the most flaky-<n> any workflow uploads: the full logic tier's 6, the gate's 4)
@@ -127,15 +128,8 @@ function lastChange() {
 const gateSet = () => Object.keys((JSON.parse(readFileSync(join(import.meta.dirname, '..', 'e2e', 'gate.json'), 'utf8')) as { specs: Record<string, string> }).specs);
 
 async function read(): Promise<{ ledgers: Ledger[]; since: Date; until: Date; dropped: number }> {
-  const repo = process.env.GITHUB_REPOSITORY ?? execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'], { encoding: 'utf8' }).trim();
-  const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? execFileSync('gh', ['auth', 'token'], { encoding: 'utf8' }).trim();
   const signal = AbortSignal.timeout(10_000);
-  const api = async (path: string, o: { redirect?: RequestRedirect } = {}) => {
-    const r = await fetch(`https://api.github.com/repos/${repo}${path && `/${path}`}`, { signal, redirect: o.redirect, headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' } });
-    if (!r.ok && !(o.redirect === 'manual' && r.status === 302)) throw new Error(`${path.split('?')[0] || 'the repo'}: ${r.status}`);
-    return r;
-  };
-  const json = async <T>(path: string) => (await (await api(path)).json()) as T;
+  const json = <T>(path: string) => ghJson<T>(path, { signal });
   // (the cache: a file a key, dropped after a week unread; never a reason to fail)
   const dir = process.env.FLAKY_CACHE ?? '';
   if (dir) {
@@ -188,7 +182,7 @@ async function read(): Promise<{ ledgers: Ledger[]; since: Date; until: Date; dr
   const zip = async (id: number) => {
     for (let n = 0; ; n++) {
       try {
-        const to = (await api(`actions/artifacts/${id}/zip`, { redirect: 'manual' })).headers.get('location');
+        const to = (await ghFetch(`actions/artifacts/${id}/zip`, { signal, redirect: 'manual' })).headers.get('location');
         const r = to ? await fetch(to, { signal }) : null;
         if (r?.ok) return Buffer.from(await r.arrayBuffer());
         if (n === 2) throw new Error(`actions/artifacts/${id}/zip: ${r ? r.status : 'no redirect'}`);

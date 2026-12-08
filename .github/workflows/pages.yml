@@ -230,6 +230,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           sparse-checkout: |
+            app/scripts/ci.ts
             app/scripts/deploy-gate.ts
             app/scripts/deploy-order.ts
             app/scripts/deploy-quiet.ts

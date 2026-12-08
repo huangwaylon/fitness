@@ -20,6 +20,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ghJson } from './ci.ts';
 import { fileOfKey } from './pwReport.ts';
 
 const CAP_MS = 1_550_000, MAX_CHANGED = 8, MAX_IMPORTERS = 10, UNTIMED_MS = 60_000, MAX_FILES = 500;
@@ -141,13 +142,7 @@ const forkPoint = (rev: string) => (isAncestor(rev) ? git('rev-parse', rev) : tr
 /** the commit live on the site: the cloudflare-pages environment's newest successful deployment; else (that API down)
  *  the newest green Deploy UI run's on main (a push or a dispatch from this repo, not this run) */
 async function deployed(): Promise<{ sha: string; from: string }> {
-  const repo = process.env.GITHUB_REPOSITORY ?? execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'], { encoding: 'utf8' }).trim();
-  const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? execFileSync('gh', ['auth', 'token'], { encoding: 'utf8' }).trim();
-  const api = async <T>(path: string) => {
-    const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, { signal: AbortSignal.timeout(6000), headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' } });
-    if (!r.ok) throw new Error(`${path.split('?')[0]}: ${r.status}`);
-    return (await r.json()) as T;
-  };
+  const api = <T>(path: string) => ghJson<T>(path, { signal: AbortSignal.timeout(6000) });
   const why: string[] = [];
   try {
     for (const d of await api<{ id: number; sha: string }[]>('deployments?environment=cloudflare-pages&per_page=10')) {

@@ -7,6 +7,7 @@
 // read waits nothing (the deploy as before this window).
 //   node scripts/deploy-quiet.ts   (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, PAGES_PROJECT, GITHUB_SHA[, URGENT])
 import { execFileSync } from 'node:child_process';
+import { pagesLive } from './ci.ts';
 
 export const QUIET_MS = 20 * 60_000;
 
@@ -21,29 +22,22 @@ export function waitMs(o: { now: number; liveAt: number | null; urgent: boolean;
 export const urgentIn = (messages: string): boolean => /^urgent:/im.test(messages);
 
 if (import.meta.main) {
-  const env = (k: string) => process.env[k] ?? '';
-  let liveAt: number | null = null, live = '';
+  const sha = process.env.GITHUB_SHA ?? '';
+  let liveAt: number | null = null, live: string | null = null;
   try {
-    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env('CLOUDFLARE_ACCOUNT_ID')}/pages/projects/${env('PAGES_PROJECT')}`, {
-      headers: { Authorization: `Bearer ${env('CLOUDFLARE_API_TOKEN')}`, Accept: 'application/json' },
-      signal: AbortSignal.timeout(20_000)
-    });
-    const d = (await res.json()) as { result?: { canonical_deployment?: { created_on?: string; deployment_trigger?: { metadata?: { commit_hash?: string } } } } };
-    const c = d.result?.canonical_deployment;
-    liveAt = c?.created_on ? Date.parse(c.created_on) : null;
-    live = c?.deployment_trigger?.metadata?.commit_hash ?? '';
+    ({ at: liveAt, commit: live } = await pagesLive());
   } catch (e) {
     console.log(`::warning::the quiet window: no live deployment read (${e instanceof Error ? e.message : String(e)}): no wait`);
   }
   let messages = '';
-  if (/^[0-9a-f]{7,40}$/.test(live)) {
+  if (live) {
     try {
-      messages = execFileSync('git', ['log', '--format=%B', `${live}..${env('GITHUB_SHA')}`], { encoding: 'utf8', maxBuffer: 64 << 20 });
+      messages = execFileSync('git', ['log', '--format=%B', `${live}..${sha}`], { encoding: 'utf8', maxBuffer: 64 << 20 });
     } catch {
       /* the live commit not in this history (a force push): no trailer seen */
     }
   }
-  const urgent = env('URGENT') === 'true' || urgentIn(messages);
+  const urgent = process.env.URGENT === 'true' || urgentIn(messages);
   const ms = waitMs({ now: Date.now(), liveAt, urgent });
   const since = liveAt === null ? 'unknown' : `${Math.round((Date.now() - liveAt) / 60_000)} min ago`;
   console.log(urgent ? `urgent: deploying now (live ${since})` : ms ? `the live deployment is from ${since}: deploying in ${Math.ceil(ms / 60_000)} min (QUIET_MS ${QUIET_MS / 60_000} min; an Urgent: trailer or a dispatch with urgent skips it)` : `the live deployment is from ${since}: deploying now`);
@@ -54,7 +48,7 @@ if (import.meta.main) {
     await new Promise((ok) => setTimeout(ok, Math.min(30_000, until - Date.now())));
     try {
       execFileSync('git', ['fetch', '-q', '--filter=blob:none', 'origin', 'main'], { stdio: 'ignore', timeout: 20_000 });
-      if (urgentIn(execFileSync('git', ['log', '--format=%B', `${env('GITHUB_SHA')}..FETCH_HEAD`], { encoding: 'utf8', maxBuffer: 64 << 20 }))) {
+      if (urgentIn(execFileSync('git', ['log', '--format=%B', `${sha}..FETCH_HEAD`], { encoding: 'utf8', maxBuffer: 64 << 20 }))) {
         console.log('an urgent commit is queued behind this run: deploying now');
         break;
       }

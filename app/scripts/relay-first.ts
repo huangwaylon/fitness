@@ -6,20 +6,18 @@
 // again every 30 s for up to WAIT_MS (relay.yml's `deploy` puts the relay live after its checks: ~3 min), then fails:
 // nothing deployed. RELAY_FIRST_ONCE=1 (relay.yml's `deploy`: is a deploy needed?) asks once: exit 0 if it has it, else 1.
 import { execFileSync } from 'node:child_process';
+import { env, ghCompare, type Order } from './ci.ts';
 
 /** What the relay's Worker bundles of the repo (relay/src's imports), as git pathspecs from the repo's root. */
 export const RELAY_PATHS = ['relay/src', 'relay/wrangler.toml', 'app/src/lib/contract', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src', ':(exclude)*.test.ts'];
 const WAIT_MS = 15 * 60_000, EVERY_MS = 30_000;
-
-/** compare/{need}...{live}: `ahead` or `identical` = the live commit has it. */
-type Order = 'identical' | 'ahead' | 'behind' | 'diverged';
 
 export type Facts = {
   /** the last commit touching RELAY_PATHS (this run's history) */
   need: string;
   /** /health's sha: null when unreachable or unstamped */
   live: string | null;
-  /** compare/need...live, when live is a commit */
+  /** compare/need...live, when live is a commit: `ahead` or `identical` = the live commit has it */
   order?: Order;
 };
 
@@ -31,11 +29,6 @@ export function decide(f: Facts): { ok: true } | { wait: string } {
 }
 
 if (import.meta.main) {
-  const env = (k: string) => {
-    const v = process.env[k];
-    if (!v) throw new Error(`no ${k}`);
-    return v;
-  };
   const need = execFileSync('git', ['log', '-1', '--format=%H', 'HEAD', '--', ...RELAY_PATHS], { cwd: new URL('../..', import.meta.url), encoding: 'utf8' }).trim();
   const facts = async (): Promise<Facts> => {
     const live = await fetch(env('RELAY_HEALTH'), { signal: AbortSignal.timeout(20_000) })
@@ -43,12 +36,7 @@ if (import.meta.main) {
       .then((j: { sha?: unknown } | null) => (typeof j?.sha === 'string' ? j.sha : null))
       .catch(() => null);
     if (!live || !/^[0-9a-f]{7,40}$/.test(live)) return { need, live };
-    const res = await fetch(`https://api.github.com/repos/${env('GITHUB_REPOSITORY')}/compare/${need}...${live}?per_page=1`, {
-      headers: { Authorization: `Bearer ${env('GH_TOKEN')}`, Accept: 'application/json', 'User-Agent': 'island-fund-deploy' },
-      signal: AbortSignal.timeout(20_000)
-    }).catch(() => null);
-    const order = res?.ok ? ((await res.json()) as { status?: Order }).status : undefined;
-    return { need, live, order };
+    return { need, live, order: await ghCompare(need, live).catch(() => undefined) };
   };
   if (!need) {
     console.log('::error::relay-first: no commit touches the relay paths (a shallow checkout?)');
