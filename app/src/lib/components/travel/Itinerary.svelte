@@ -198,7 +198,8 @@
 </div>
 
 <style>
-  .itin { padding: 6px 0 32px; }
+  /* (its end the page's: the scroll's own bottom padding, TripView's and the viewer's) */
+  .itin { padding-top: 6px; }
   .span { margin: 0 0 2px; font: 600 var(--fs-s)/1.4 var(--font-num); color: var(--text-soft); text-align: center; }
 
   /* a day: the pass's own side room (8px) and its lip's (below) inside the section, so a lazy section's paint

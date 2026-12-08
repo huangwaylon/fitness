@@ -9,8 +9,8 @@
   // user; 地図で見る and 日程で見る hand a stop over as TripView's do), 準備 (the logistics cards and a trip's
   // campsites), 持ち物 (PackShare, from the relay's snapshot of the trip, `shared`: read-only, never the packing store) and the
   // note's free values in 準備's メモ card (redacted: Redacted's 🔒). `note` is null, so every {p:} value is 🔒
-  // (src/pub/i18n/link.ts: 非公開) and a private link a locked chip. ‹ back to the list; the language switch on its own row under the title bar. The foot: whose guide
-  // it is and until when the link works.
+  // (src/pub/i18n/link.ts: 非公開) and a private link a locked chip. ‹ back to the list (the language is the list's).
+  // The foot: whose guide it is and until when the link works.
   import { tick, untrack } from 'svelte';
   import type { Trip } from '#lib/travel/types.ts';
   import type { SharedTrip } from '#lib/contract/share.ts';
@@ -26,7 +26,6 @@
   import { pick } from '#lib/components/travel/text.ts';
   import { todayDay } from '#lib/components/travel/when.ts';
   import { itinerary, guideLocale } from '#lib/travel/itinerary.ts';
-  import LangSwitch from '../LangSwitch.svelte';
   import { untilDate } from '#lib/components/shares/until.ts';
   import Redacted from './Redacted.svelte';
 
@@ -92,17 +91,13 @@
 
 {#snippet foot()}
   <footer class="foot" data-share-foot>
-    {#if locked}<p data-share-private><Icon name="lock" size={14} /> {t('link.privateHint')}</p>{/if}
+    {#if locked}<p data-share-private>{t('link.privateHint')}</p>{/if}
     <p>{t('link.foot', { date: untilDate(exp, i18n.locale) })}</p>
   </footer>
 {/snippet}
 
 <div class="trip" data-share-trip={trip.id} data-pane-tab={tab}>
-  <div class="hd">
-    <!-- (the switch on its own row: beside the title it pushed it off centre, as in the friends' viewer) -->
-    <NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {onback} />
-    <div class="lang"><LangSwitch /></div>
-  </div>
+  <div class="hd"><NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {onback} /></div>
 
   <div class="mid">
     <div class="scroll sheet-scroll" class:map={tab === 'map'} bind:this={scroller}>
@@ -144,7 +139,6 @@
 <style>
   .trip { height: var(--vh-fill); display: flex; flex-direction: column; position: relative; background: var(--surface); }
   .hd { flex: none; position: relative; z-index: 6; background: var(--surface); box-shadow: 0 var(--lip-s) 0 var(--lip); }
-  .lang { display: flex; justify-content: flex-end; padding: 0 calc(12px + var(--safe-right)) 6px 12px; }
   .scroll { padding-bottom: 24px; }
   .scroll.map { padding-bottom: 0; }
   .pane { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -156,7 +150,7 @@
   .sh { margin: 18px 4px 8px; font: 700 var(--fs-body)/1.3 var(--font-ui); }
   .tfoot { margin: 14px 4px 0; font-size: var(--fs-s); color: var(--text-soft); }
   .foot { margin: 18px 4px 0; font-size: var(--fs-s); color: var(--text-soft); text-align: center; }
-  .foot p { margin: 4px 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .foot p { margin: 4px 0; }
   .trip :global(.guide) { word-break: keep-all; line-break: strict; overflow-wrap: anywhere; text-wrap: pretty; }
   /* 地図's host: kept once made, hidden (never display: none: the map keeps its size) on the other pages */
   .mid { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }

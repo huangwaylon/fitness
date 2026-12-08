@@ -2,8 +2,8 @@
 // nothing stored) opens `/#<token>`: the relay's `/share` read once (the token alone in a text/plain
 // body, never a key); the trips list as the app groups it, a trip's guide from the bundle with every private value
 // 🔒, its 持ち物 and notes from the snapshot, ‹ back; 地図 without オフライン用に保存; the gone states (expired with its
-// date, turned off and unknown alike), busy (503 and 429) and offline with もう一度; English by the switch, kept this
-// session. The relay is mocked (hermetic: any other host fails the test); the maps' tiles by e2e/mapTiles.ts.
+// date, turned off and unknown alike), busy (503 and 429) and offline with もう一度; English by the switch (日本 | EN in
+// the list's title bar, none in a trip's), kept this session. The relay is mocked (hermetic: any other host fails the test); the maps' tiles by e2e/mapTiles.ts.
 import { expect, test as base, type Page } from '@playwright/test';
 import { serveMapTiles } from '../e2e/mapTiles.ts';
 
@@ -39,7 +39,7 @@ const test = base.extend<{ relay: { seen: Seen; set: (a: Answer) => void } }>({
 });
 test.use({ viewport: { width: 393, height: 659 } });
 
-/** How far the title bar's title is off the screen's centre (px): the language switch sits on its own row. */
+/** How far the title bar's title is off the screen's centre (px): the list's language switch takes ✕'s place. */
 const offCentre = (page: Page) => page.locator('.navbar .ttl').first().evaluate((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); });
 const open = (page: Page, q = '') => page.goto(`./${q}#${TOKEN}`);
 
@@ -56,14 +56,20 @@ test('a stranger opens the link: the list, a trip with 🔒 for every private va
   expect(relay.seen.map((s) => s.body)).toEqual([{ t: TOKEN }]);
   expect(relay.seen[0].type).toMatch(/^text\/plain/);
   expect(await offCentre(page)).toBeLessThan(1.5);
+  // the switch: in the title bar, never a row of its own (the list starts right under the bar)
+  await expect(page.locator('.navbar [data-share-lang]')).toHaveCount(2);
+  const bar = await page.locator('.navbar').first().boundingBox();
+  const sw = await page.locator('[data-share-lang="en"]').boundingBox();
+  expect(sw!.y + sw!.height).toBeLessThanOrEqual(bar!.y + bar!.height);
 
   await list.locator('[data-trip="nz"]').tap();
   const nz = page.locator('[data-share-trip="nz"]');
   await expect(nz).toBeVisible();
   expect(await offCentre(page)).toBeLessThan(1.5);
   await expect(nz.locator('[data-trip-tab]')).toHaveText(['日程', '地図', '準備', '持ち物']);
+  await expect(page.locator('[data-share-lang]')).toHaveCount(0);
   await expect(page.locator('[data-itinerary="nz"] section[data-day]')).toHaveCount(6);
-  await expect(page.locator('[data-share-private]')).toBeVisible();
+  await expect(page.locator('[data-share-private]')).toHaveText('🔒 は非公開の情報です');
   await expect(page.locator('[data-share-foot]')).toContainText('Island Fund の旅のしおり · 2027/11/20まで有効');
   // 準備: the note's free values (one redacted), the guide's private values locked
   await nz.locator('[data-trip-tab="prep"]').tap();
@@ -173,8 +179,9 @@ test('a guide chunk that stalls gives up after 10 s: もう一度 shows the trip
 test('English: the switch (kept this session)', async ({ page, relay }) => {
   void relay;
   await open(page);
-  await page.locator('[data-trip="nz"]').tap();
   await page.locator('[data-share-lang="en"]').tap();
+  await expect(page.locator('[data-share-trips] .navbar .ttl')).toHaveText('Trips');
+  await page.locator('[data-trip="nz"]').tap();
   await expect(page.locator('[data-share-foot]')).toContainText('An Island Fund travel guide · valid until Nov 20, 2027');
   await expect(page.locator('[data-trip-tab="days"]')).toContainText('Plan');
   await page.reload();

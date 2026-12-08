@@ -5,7 +5,8 @@
   // list, each trip's guide from the bundle with the snapshot's 持ち物 and notes); `trails`, トレイル's own screens on the
   // share's read-only source (components/hiking/Trails.svelte, shareSource.ts: リスト · 地図, a trail's view). Its
   // states, one paper card each: expired (with the date), unusable (no token, a turned-off link and an unknown one
-  // alike: no oracle), busy, offline (もう一度). 日本語 / English (LangSwitch).
+  // alike: no oracle), busy, offline (もう一度). 日本 | EN (LangSwitch) in each top level's title bar: the trips list's
+  // (TripsShare), the trails list's (laid over its bar's right end, where the app's ✕ is), a message's.
   import { onMount } from 'svelte';
   import './i18n/link.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
@@ -18,6 +19,7 @@
   import type { TrailSource } from '#lib/components/hiking/source.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
+  import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import LangSwitch, { startLang } from './LangSwitch.svelte';
   import { shareRead } from './shareRead.ts';
@@ -89,12 +91,13 @@
 {#if view.k === 'trips'}
   <main class="app sheet-copy" data-pub="trips"><view.Page data={view.data} exp={view.exp} {now} /></main>
 {:else if view.k === 'trails'}
-  <!-- (the language switch on its own row under the list's title bar: beside the title it pushed it off centre) -->
-  {#snippet lang()}<div class="lang ok"><LangSwitch /></div>{/snippet}
-  <main class="app" data-pub="trails">{#key view.source}<view.Page source={view.source} bind:slug bar={lang} />{/key}</main>
+  <!-- (the list's bar is トレイル's own: the switch laid over its trailing end, empty here, and gone with the list) -->
+  {#snippet over()}<div class="over"><LangSwitch /></div>{/snippet}
+  <main class="app" data-pub="trails">{#key view.source}<view.Page source={view.source} bind:slug bar={over} />{/key}</main>
 {:else}
+  {#snippet lang()}<LangSwitch />{/snippet}
   <main class="app msg sheet-copy" data-pub={view.k}>
-    <div class="lang"><LangSwitch /></div>
+    <NavBar pad trailing={lang} />
     <div class="state">
       {#if view.k === 'loading'}
         <p class="soft" aria-busy="true"><Phrases text={t('link.loading')} /></p>
@@ -119,8 +122,8 @@
   .app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
   .app[data-pub='trips'] { position: static; min-height: var(--vh-page); display: block; }
   .msg { background: var(--bg); }
-  .lang { display: flex; justify-content: flex-end; padding: calc(var(--ui-top) + 8px) calc(12px + var(--safe-right)) 0 12px; }
-  .lang.ok { padding-top: 0; padding-bottom: 6px; }
+  /* the title bar's trailing slot (NavBar pad: --ui-top above, 48px tall, 6px and the safe area inside) */
+  .over { position: absolute; z-index: 1; top: var(--ui-top); right: calc(6px + var(--safe-right)); height: 48px; display: flex; align-items: center; }
   .state { flex: 1; display: grid; place-items: center; padding: 16px calc(16px + var(--safe-right)) calc(var(--safe-bottom) + 48px) calc(16px + var(--safe-left)); }
   .gone { width: min(360px, 100%); display: grid; justify-items: center; gap: 8px; text-align: center; padding: 22px 18px; }
   .gone h1 { margin: 0; font-size: var(--fs-talk); }

@@ -1,7 +1,9 @@
 <script lang="ts">
   // りょこう's first level (docs/design.md §Trips): a boarding pass per trip (Pass.svelte) under これからの旅 (on now
   // and coming, soonest first) and これまで (the past, newest first, each stamped), on the list's 旅 tab (TravelSheet; km | mi on its 設定
-  // tab). From the trips' meta only (trips/meta.ts): no guide loads for the list.
+  // tab). From the trips' meta only (trips/meta.ts): no guide loads for the list. `foot`: a line at the list's end, in
+  // its scroll (the friends' viewer's: until when the link works).
+  import type { Snippet } from 'svelte';
   import type { TripId } from '#lib/travel/types.ts';
   import type { TripMeta } from '#lib/travel/trips/meta.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -12,8 +14,9 @@
     trips: readonly TripMeta[];
     now: number;
     onopen: (id: TripId) => void;
+    foot?: Snippet;
   }
-  let { trips, now, onopen }: Props = $props();
+  let { trips, now, onopen, foot }: Props = $props();
   const sorted = $derived(sortTrips(trips, now));
 </script>
 
@@ -26,6 +29,7 @@
     <h3 class="sec-label head" data-memories>{t('travel.memories')}</h3>
     <div class="passes">{#each sorted.past as m (m.id)}<Pass trip={m} phase={phaseOf(m, now)} onopen={() => onopen(m.id)} />{/each}</div>
   {/if}
+  {@render foot?.()}
 </div>
 
 <style>

@@ -145,8 +145,17 @@ test('the maps draw MapLibre on the local tiles: MapLibre only once a map shows'
 test('English', async ({ page, seen }) => {
   void seen;
   await open(page, TOKEN);
+  // 日本 | EN over the list's title bar's right end (where the app's ✕ is), clear of the title; gone with the list
+  const bar = (await page.locator('[data-trail-list] .navbar').boundingBox())!;
+  const sw = (await page.locator('[data-share-lang="en"]').boundingBox())!;
+  const ttl = (await page.locator('[data-trail-list] .navbar .ttl').boundingBox())!;
+  expect(sw.y + sw.height).toBeLessThanOrEqual(bar.y + bar.height);
+  expect(sw.x).toBeGreaterThan(ttl.x + ttl.width);
   await page.locator('[data-share-lang="en"]').click();
   await expect(page.locator('[data-hike-tab="map"]')).toContainText('Map');
+  await row(page, 'utsukushigahara').click();
+  await expect(page.locator('[data-share-lang="en"]')).toBeHidden();
+  await page.getByRole('button', { name: 'Back' }).first().click();
   await expect(row(page, 'utsukushigahara')).toContainText(/Utsukushigahara/);
   await open(page, null);
   await expect(page.locator('[data-pub-gone="off"]')).toContainText("This link can't be used");

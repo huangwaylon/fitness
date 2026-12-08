@@ -54,7 +54,10 @@ for the app's; a module reaching `static/` beyond `travel`, `hiking` (the umeway
 kind: **trips** the app's trips pages read-only (`src/pub/trips/`), **trails** トレイル's screens read-only
 (`components/hiking/Trails.svelte` on `shareSource.ts`), each kind's pages a chunk loaded with its reply (first load
 ~50 KB gz). Its states a card each: expired with its date, unusable (no token, off and
-unknown alike), busy, offline (もう一度). JA/EN. CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`,
+unknown alike), busy, offline (もう一度). JA/EN: a small 日本 | EN in the top level's title bar where the app has ✕
+(the trips list, the trails list, a message; none in a trip), the browser's language first, kept this session. A trip's
+pages have the app's tab bar (日程 · 地図 · 準備 · 持ち物, 準備 only with something in it); the list none (its other tab,
+設定, is the phone's own). CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`,
 `npm run e2e:pub`. **The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml),
 [README](ops/umeway-README.md)): nightly and by hand, no secrets, builds the fitness commit live on
 island-fund.pages.dev (`robots.txt`: `Disallow: /`).
