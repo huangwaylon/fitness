@@ -1,6 +1,6 @@
 // The shared money on the relay (docs/finance.md "The record"; contract app/src/lib/contract/finance.ts): members only.
 // The `fin_*` rows are ordinary `events` rows; this file adds fin_log (append-only, an op's before/after), the money
-// snapshot, pairing codes, the nightly check, finlog reads. Counts only in the log.
+// snapshot, the nightly check, finlog reads; pairing codes in finPair.ts. Counts only in the log.
 // Free of the Workers runtime (test/finance.test.ts).
 import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finConfigOf, finEntryOf, finNet, type FinEntry, type FinLogRow, type FinLogWho } from '../../app/src/lib/contract/finance.ts';
 import { FIN_TYPES, isFinType, isOwnerType, ownerOfId, type FinType } from '../../app/src/lib/contract/finSlot.ts';
@@ -9,7 +9,10 @@ import { sameData } from '../../app/src/lib/contract/sameData.ts';
 import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { eventRow, lateRows, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
 import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
-import { finLogRowText, Sha256, sha256Hex } from './finDigest.ts';
+import { finLogRowText, Sha256 } from './finDigest.ts';
+import { FinPair } from './finPair.ts';
+/** (storeRoute.ts's keyless body cap) */
+export { PAIR_BODY_MAX } from './finPair.ts';
 import type { Bind, Sql } from './storeSchema.ts';
 
 export const FIN_TABLES = [
@@ -34,19 +37,6 @@ export function addFinLogG(sql: Sql): void {
   sql.exec('CREATE INDEX IF NOT EXISTS fin_log_g ON fin_log (g, seq) WHERE g IS NOT NULL');
 }
 
-/** A pairing code lives this long (ms), and a member holds this many live at most. */
-export const PAIR_TTL_MS = 5 * 60_000;
-const PAIR_LIVE_MAX = 3;
-/** Code-shaped redeems a minute, everyone's together (a redeem has no key to count by; each address's are capped first
- *  in the Worker, storeRoute.ts PAIR_IP_PER_MINUTE): 40 bits of code past this rate is never guessed (≤ 150 tries in a
- *  code's 5 minutes). */
-export const PAIR_TRIES_PER_MINUTE = 30;
-/** A redeem's body at most (bytes; `{action, code}` is ~45): every one this small is counted by its address in the
- *  Worker, key or none (storeRoute.ts), so a larger one is refused here before the shared count above. */
-export const PAIR_BODY_MAX = 512;
-/** The code's letters (no 0 O 1 I: read aloud or typed from another screen), 32 so a byte's low five bits pick one evenly. */
-const PAIR_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-const PAIR_LEN = 8;
 /** `finlog` requests a minute per key (in memory: an eviction forgives a minute): the desk's drawer reads a page or two. */
 export const FINLOG_PER_MINUTE = 30;
 /** A filtered feed's look (`who` or `type`, no `id` or `g`: no index of their own) reads this many rows of fin_log at
@@ -58,9 +48,9 @@ const CHECK_META = 'fin_check';
 const DIGEST_META = 'fin_digest';
 /** The drifted slots an admin's check returns at most (never logged). */
 const DRIFT_IDS_MAX = 50;
-/** A run of groups (`finlog {run}`): `run-` and a stamp (the desk's import), its groups `<run>-<i>`; `run-src-` and
- *  `run-rebuild-` the pre-go-live rebuilds' (2026-12-05/06), their rows read as they are. */
-const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-((rebuild|src)-)?\w{1,40}$/.test(v);
+/** A run of groups (`finlog {run}`): `run-` and a stamp (the desk's import), its groups `<run>-<i>`. (The pre-go-live
+ *  rebuild's `run-src-…` groups are read by `g` or in the feed.) */
+const isRunPrefix = (v: unknown): v is string => typeof v === 'string' && /^run-\w{1,40}$/.test(v);
 /** Whether two JSON texts say the same (contract/sameData.ts: keys in any order); a text that isn't JSON only itself. */
 const sameText = (a: string, b: string): boolean => {
   if (a === b) return true;
@@ -81,16 +71,13 @@ const TYPES_IN = typesIn(FIN_TYPES);
 const OWNER_TYPES = FIN_TYPES.filter(isOwnerType);
 const SEQ_MAX = 9e15;
 
-/** A code as typed: upper case, its separators gone. */
-const codeNorm = (v: string): string => v.toUpperCase().replace(/[^0-9A-Z]/g, '');
-
 /** A full money fetch's page at least (rows): each reads every money row (FinCore rows), so a small page size (a bug, a
  *  loop) would read them all again a page (review 11-29: a page of 1 over ~3,000 rows, the day's reads in minutes). */
 const FIN_FULL_PAGE_MIN = 1000;
 
 export class FinCore {
-  /** The redeems of the current minute (in memory: an eviction only forgives a minute). */
-  private tries = { minute: 0, n: 0 };
+  /** The pairing codes (finPair.ts). */
+  private readonly pair: FinPair;
   /** The `finlog` requests of the current minute, per key. */
   private logRate = { minute: 0, A: 0, B: 0 };
   /** Set by the object before a `finlog` (storeObject.ts apiMeta: log.ts reads().rshed): the feed is refused `budget`. */
@@ -98,7 +85,9 @@ export class FinCore {
   /** A full fetch's page at least this many rows (FIN_FULL_PAGE_MIN; rows). */
   fullPageMin = FIN_FULL_PAGE_MIN;
 
-  constructor(private readonly b: StoreBase) {}
+  constructor(private readonly b: StoreBase) {
+    this.pair = new FinPair(b);
+  }
 
   // ---------------------------------------------------------------- the log
 
@@ -137,9 +126,12 @@ export class FinCore {
   history(me: PersonId, body: Rec): Reply {
     const { id, type, who, g, run, after, desc, limit = FINLOG_PAGE_MAX } = body;
     const str = (v: unknown, max: number) => v === undefined || (typeof v === 'string' && v.length > 0 && v.length <= max);
-    if (!str(id, 64) || !str(g, 128) || (run !== undefined && !isRunPrefix(run)) || (run !== undefined && g !== undefined) || (type !== undefined && !isFinType(type)) || (who !== undefined && !(FIN_LOG_WHO as readonly unknown[]).includes(who))
-      || (after !== undefined && !(Number.isInteger(after) && (after as number) >= 0)) || (desc !== undefined && typeof desc !== 'boolean')
-      || !(Number.isInteger(limit) && (limit as number) >= 1 && (limit as number) <= FINLOG_PAGE_MAX)) return fail('bad_request');
+    // (the first field that fails, its name alone in `detail`: the `req` log's why, reqMeta.ts)
+    const bad = !str(id, 64) ? 'id' : !str(g, 128) ? 'g' : (run !== undefined && !isRunPrefix(run)) || (run !== undefined && g !== undefined) ? 'run'
+      : type !== undefined && !isFinType(type) ? 'type' : who !== undefined && !(FIN_LOG_WHO as readonly unknown[]).includes(who) ? 'who'
+      : after !== undefined && !(Number.isInteger(after) && (after as number) >= 0) ? 'after' : desc !== undefined && typeof desc !== 'boolean' ? 'desc'
+      : !(Number.isInteger(limit) && (limit as number) >= 1 && (limit as number) <= FINLOG_PAGE_MAX) ? 'limit' : null;
+    if (bad) return fail('bad_request', bad);
     const minute = Math.floor(this.b.io.now() / 60_000);
     if (this.logRate.minute !== minute) this.logRate = { minute, A: 0, B: 0 };
     if (++this.logRate[me] > FINLOG_PER_MINUTE) return fail('busy');
@@ -246,56 +238,22 @@ export class FinCore {
     return { events: page.map(eventRow), next: more && last ? `${last.at}|e|${last.seq}` : null };
   }
 
-  // ---------------------------------------------------------------- pairing
+  // ---------------------------------------------------------------- pairing (finPair.ts)
 
-  /** A code's hash as kept: keyed with the members' keys, so a copy of the table (never dumped) can't be searched. */
-  private pairHash(code: string): string {
-    const k = this.b.io.keys;
-    return sha256Hex(`pair|${k.KEY_A}|${k.KEY_B}|${codeNorm(code)}`);
-  }
-
-  /** `paircode` (a member: never the guest, store.ts route): a new code for `who`, PAIR_TTL_MS, once; the expired let go. */
+  /** `paircode` (a member's). */
   mint(who: PersonId): Reply {
-    const now = this.b.io.now();
-    const r = this.b.io.tx((): Reply => {
-      this.b.io.sql.exec('DELETE FROM fin_pair WHERE exp <= ?', now);
-      const live = Number(this.b.io.sql.exec<{ n: number }>('SELECT count(*) AS n FROM fin_pair WHERE who = ?', who).toArray()[0]?.n ?? 0);
-      if (live >= PAIR_LIVE_MAX) return fail('busy', 'too many codes');
-      const bytes = crypto.getRandomValues(new Uint8Array(PAIR_LEN));
-      const raw = Array.from(bytes, (x) => PAIR_ABC[x & 31]).join('');
-      const exp = now + PAIR_TTL_MS;
-      this.b.io.sql.exec('INSERT OR REPLACE INTO fin_pair (h, who, exp) VALUES (?, ?, ?)', this.pairHash(raw), who, exp);
-      return { ok: true, code: `${raw.slice(0, 4)}-${raw.slice(4)}`, exp };
-    });
-    this.b.io.log?.('fin.pair', { op: 'mint', ok: r.ok, ...(r.ok ? {} : { why: 'many' }) });
-    return r;
+    return this.pair.mint(who);
   }
 
-  /** `pairredeem {code}` (no key: a new device's): the code's member and key, the code gone. A code-shaped try counts
-   *  towards PAIR_TRIES_PER_MINUTE in all (each address's few are shed before, in the Worker: storeRoute.ts
-   *  pairLimiter); the minute's first refusal past it is logged, the rest not. A body with a key (redeeming needs none)
-   *  or past PAIR_BODY_MAX `bytes` is refused uncounted: no key-holder spends the members' shared count. */
+  /** `pairredeem {code}` (no key). */
   redeem(body: Rec, bytes: number): Reply {
-    if (body.key !== undefined || bytes > PAIR_BODY_MAX) return fail('bad_request');
-    if (typeof body.code !== 'string' || body.code.length > 32 || codeNorm(body.code).length !== PAIR_LEN) return fail('bad_request');
-    const minute = Math.floor(this.b.io.now() / 60_000);
-    if (this.tries.minute !== minute) this.tries = { minute, n: 0 };
-    if (++this.tries.n > PAIR_TRIES_PER_MINUTE) {
-      if (this.tries.n === PAIR_TRIES_PER_MINUTE + 1) this.b.io.log?.('fin.pair', { op: 'redeem', ok: false, why: 'busy' });
-      return fail('busy');
-    }
-    const h = this.pairHash(body.code), now = this.b.io.now();
-    const who = this.b.io.tx(() => this.b.io.sql.exec<{ who: string; exp: number }>('DELETE FROM fin_pair WHERE h = ? RETURNING who, exp', h).toArray()
-      .find((r) => Number(r.exp) > now)?.who);
-    const key = who === 'A' ? this.b.io.keys.KEY_A : who === 'B' ? this.b.io.keys.KEY_B : undefined;
-    this.b.io.log?.('fin.pair', { op: 'redeem', ok: !!key, ...(key ? {} : { why: 'code' }) });
-    return key ? { ok: true, me: who as PersonId, key } : fail('forbidden', 'code');
+    return this.pair.redeem(body, bytes);
   }
 
   // ---------------------------------------------------------------- the nightly check
 
   /**
-   * Every money slot (fin_e, fin_t, fin_c) exactly as its last fin_log `after` (the same data, whatever its keys'
+   * Every money slot (FIN_TYPES: fin_e, fin_t, fin_c, fin_b, fin_r) exactly as its last fin_log `after` (the same data, whatever its keys'
    * order), no slot without a log row nor a log row without its slot; and fin_log's digest (SHA-256 over its rows,
    * finLogRowText, in seq order) up to the head the last check stored, so a past row deleted, changed or rolled back
    * drifts. The new head is stored only while the digest holds: a drifted digest stays drifted night after night (the

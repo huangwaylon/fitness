@@ -36,8 +36,6 @@ export interface FinBank {
 
 /** A balance at most, either sign (yen). */
 const BAL_MAX = 100_000_000_000;
-/** The facts that never change once a line is kept (the relay refuses an op that changes one). @public (relay/src/store.ts) */
-export const BANK_FIXED = ['acct', 'd', 'yen'] as const;
 
 const isText = (v: unknown, max: number): v is string => isClean(v, max, true);
 

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { sellPrice } from '../../app/src/lib/contract/shop.ts';
 import { FARM } from '../../app/src/lib/contract/farm.ts';
-import { dumpCounts, dumpVia, ledgerOnlyOf, loadVia, type DumpRows } from '../scripts/record/io.ts';
+import { dumpBeside, dumpCounts, dumpVia, ledgerOnlyOf, loadVia, type DumpRows } from '../scripts/record/io.ts';
 import { memSql } from './sqlite.ts';
 
 const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
@@ -89,5 +89,19 @@ describe('a dump by the record tool loads back with its stored ledger', () => {
     const u = record();
     await loadVia(u.call, d.rows, () => {}, 2);
     expect(state(u.store)).toEqual(want);
+  });
+});
+
+describe('verify-dump: the dump beside the live record', () => {
+  const dump = { metrics: 900, events: 5000, uploads: 40, img: 12, ledger_log: 300, fin_log: 2306 };
+  it('events, uploads, pictures and ledger_log fewer now (pruned after the 03:00 backup): information, never a CHECK', () => {
+    const r = dumpBeside(dump, { metrics: 905, events: 4200, uploads: 10, img: 9, ledger_log: 250, fin_log: 2310 });
+    expect(r).toEqual({ ok: true, over: [], info: { events: [5000, 4200], uploads: [40, 10], img: [12, 9], ledger_log: [300, 250] } });
+  });
+  it('a never-deleted table above the live record, or metrics empty, is', () => {
+    expect(dumpBeside(dump, { metrics: 899, events: 5000, fin_log: 2306 })).toMatchObject({ ok: false, over: ['metrics'] });
+    expect(dumpBeside(dump, { metrics: 900, events: 5000, fin_log: 2305 })).toMatchObject({ ok: false, over: ['fin_log'] });
+    expect(dumpBeside({ ...dump, metrics: 0 }, { metrics: 0, fin_log: 2306 })).toMatchObject({ ok: false, over: ['metrics'] });
+    expect(dumpBeside({ ...dump, events: 0 }, { metrics: 900, fin_log: 2306 }).ok).toBe(false);
   });
 });

@@ -44,7 +44,7 @@ import { isLogId, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { roleOfKey } from './auth.ts';
 import { guestMayWrite, guestSees, rowsFor } from '../../app/src/lib/contract/guest.ts';
 import { finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
-import { BANK_FIXED, finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
+import { finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
 import { FIN_RULES_CHARS } from '../../app/src/lib/contract/finRules.ts';
 import { unknownCat } from '../../app/src/lib/contract/finCats.ts';
 import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
@@ -765,9 +765,9 @@ export class StoreCore {
   /**
    * Why the record refuses a money op its contract takes (docs/finance.md "The record"), or null. An entry's `k` never
    * changes, nor its payer or sign while a live bank line links it as they agree (an amount may: the desk's
-   * `differs`). A bank line is its owner's alone (its id `<P>:…`, P the sender), a new one keyed by its facts
-   * (contract/bankKey.ts: a line kept before the readable keys may still change, never a new one so); its facts
-   * (BANK_FIXED) never change once kept; its `x` names a live entry whose sign and payer agree (contract/finBank.ts
+   * `differs`). A bank line is its owner's alone (its id `<P>:…`, P the sender), keyed by its facts (contract/bankKey.ts:
+   * finBankOf takes no line whose key isn't its own acct, d and yen, so a kept line's facts never change); its `x` names
+   * a live entry whose sign and payer agree (contract/finBank.ts
    * linkAgrees) and no other live line of its owner links (FinCore.linksTo, by events_fin_x). A category set is one of
    * Settings' (`not a category`; a row's own, unchanged, kept: contract/finCats.ts unknownCat). `was` the slot's data
    * before. From keep, in its transaction (a group's earlier op seen).
@@ -791,7 +791,6 @@ export class StoreCore {
       return broken ? 'link disagrees' : null;
     }
     if (type !== 'fin_b') return null;
-    if (held && BANK_FIXED.some((k) => held[k] !== data[k])) return 'facts fixed';
     if (data.x === undefined) return null;
     const row = this.base.slotRow(`fin_e|${String(data.x)}`);
     const rec = row ? this.base.rowRec(row.data, 'fin') : null;

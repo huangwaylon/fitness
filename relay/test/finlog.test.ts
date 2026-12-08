@@ -167,8 +167,11 @@ describe('members only: the guest refused every new param, at the Worker and in 
     expect(metas.every((m) => m.role === 'G' && m.st === 'forbidden')).toBe(true);
     // a member's goes through
     expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'B' }))).toMatchObject({ ok: true });
-    // (`imp`, the admin's import's, retired at the go-live: no such writer)
-    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }))).toEqual({ ok: false, error: 'bad_request' });
+    // a refusal names the field that failed (its name only, never its value), in the reply and the `req` log's why
+    metas.length = 0;
+    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }))).toEqual({ ok: false, error: 'bad_request', detail: 'who' });
+    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', limit: 0 }))).toEqual({ ok: false, error: 'bad_request', detail: 'limit' });
+    expect(metas.map((m) => [m.st, m.why])).toEqual([['bad_request', 'finlog.who'], ['bad_request', 'finlog.limit']]);
   });
 });
 
@@ -186,7 +189,7 @@ describe('the read guards', () => {
   it('a key\'s requests capped a minute (each key its own); malformed ones refused first, uncounted', () => {
     for (let i = 0; i < FINLOG_PER_MINUTE; i++) expect(a('finlog', { id: 'e1' }).ok).toBe(true);
     expect(a('finlog', { id: 'e1' })).toEqual({ ok: false, error: 'busy' });
-    expect(a('finlog', { limit: 101 })).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('finlog', { limit: 101 })).toEqual({ ok: false, error: 'bad_request', detail: 'limit' });
     expect(b('finlog').ok).toBe(true);
     now += 60_000;
     expect(a('finlog').ok).toBe(true);
@@ -195,8 +198,8 @@ describe('the read guards', () => {
   it('a page at most FINLOG_PAGE_MAX (the default), more refused', () => {
     expect(FINLOG_PAGE_MAX).toBe(100);
     expect(a('finlog', { limit: 100 }).ok).toBe(true);
-    expect(a('finlog', { limit: 101 })).toEqual({ ok: false, error: 'bad_request' });
-    for (const q of [{ who: 'G' }, { who: 'a' }, { g: '' }, { g: 'x'.repeat(129) }, { g: 5 }]) expect(a('finlog', q), JSON.stringify(q)).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('finlog', { limit: 101 })).toEqual({ ok: false, error: 'bad_request', detail: 'limit' });
+    for (const q of [{ who: 'G' }, { who: 'a' }, { g: '' }, { g: 'x'.repeat(129) }, { g: 5 }]) expect(a('finlog', q), JSON.stringify(q)).toMatchObject({ ok: false, error: 'bad_request', detail: 'who' in q ? 'who' : 'g' });
   });
 
   it('a filtered look reads FINLOG_SCAN_MAX rows at most: short pages with `next`, all found walking on', () => {

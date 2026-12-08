@@ -7,7 +7,7 @@ import { keepMetrics, RATE_PER_MINUTE, SCHEMA_V, StoreCore } from '../src/store.
 import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
-import { PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS } from '../src/finance.ts';
+import { PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS } from '../src/finPair.ts';
 import { sha256Hex } from '../src/finDigest.ts';
 import { FIN_AUDIENCE, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { EVENT_TYPES } from '../../app/src/lib/contract/api.ts';
@@ -148,16 +148,6 @@ describe('the record: members only (the second layer, behind the gate)', () => {
     a('events', { events: [ev('a4', 'fin_e', entry('e3')), ev('a5', 'find', { kind: 'fish', id: 'koi' })] });
     a('event', ev('a6', 'find', { kind: 'bug', id: 'ant' }));
     expect(notices.map(([, guest]) => guest)).toEqual([false, false, undefined, undefined]);
-  });
-
-  it('a phone never sets `imp`; an edit of a carried-over entry marked `imp` drops it (the rebuild rewrites them so)', () => {
-    expect(a('event', ev('a1', 'fin_e', { ...entry('e1'), imp: 1 }))).toEqual({ ok: false, error: 'bad_request' });
-    // (a row the older import marked, as the record still holds some)
-    db.sql.exec("INSERT INTO events (id, at, person, type, data, slot) VALUES ('old', '2026-11-01T00:00:00.000Z', 'A', 'fin_e', ?, 'fin_e|old1')", JSON.stringify({ ...entry('old1'), imp: 1 }));
-    expect(a('snapshot', { kinds: 'fin' }).rows.events.map((r: unknown[]) => JSON.parse(r[4] as string).imp)).toEqual([1]);
-    expect(b('event', ev('b1', 'fin_e', entry('old1', { amt: 2000 })))).toMatchObject({ ok: true });
-    const row = a('snapshot').rows.events.find((r: unknown[]) => r[2] === 'b1');
-    expect(JSON.parse(row[4])).toEqual(entry('old1', { amt: 2000 }));
   });
 
   it('a refund: an expense\'s negative amount kept, in the balance symmetric (it cancels its expense to the yen)', () => {
@@ -340,7 +330,7 @@ describe('a member\'s bank lines (fin_b: owner only, docs/finance.md "The record
     const grp = (id: string, eid: string, key: string) => [{ ...ev(`${id}-0`, 'fin_e', entry(eid, { amt: 700 })), group: id }, { ...ev(`${id}-1`, 'fin_b', line({ id: key, yen: -700, x: eid })), group: id }];
     for (const [id, eid, key] of [['run-k1-0', 'n1', 'A:sony:2026-11-28:-700:1'], ['run-k1-1', 'n2', 'A:sony:2026-11-28:-700:2'], ['run-k10-0', 'n3', 'A:sony:2026-11-28:-700:3']]) expect(a('events', { events: grp(id, eid, key) }).results.every((r: { ok: boolean }) => r.ok)).toBe(true);
     expect(a('finlog', { run: 'run-k1' }).rows.map((r: unknown[]) => [r[4], r[7]])).toEqual([['n1', 'run-k1-0-0'], ['A:sony:2026-11-28:-700:1', 'run-k1-0-0'], ['n2', 'run-k1-1-0'], ['A:sony:2026-11-28:-700:2', 'run-k1-1-0']]);
-    for (const bad of [{ run: 'k1' }, { run: 'run-' }, { run: 'run-a/b' }, { run: 'run-k1', g: 'x' }, { run: 'run-rebuild-' }, { run: 'run-other-k1' }]) expect(a('finlog', bad), JSON.stringify(bad)).toEqual({ ok: false, error: 'bad_request' });
+    for (const bad of [{ run: 'k1' }, { run: 'run-' }, { run: 'run-a/b' }, { run: 'run-k1', g: 'x' }, { run: 'run-rebuild-' }, { run: 'run-src-k1' }, { run: 'run-other-k1' }]) expect(a('finlog', bad), JSON.stringify(bad)).toEqual({ ok: false, error: 'bad_request', detail: 'run' });
     // (B's history of A's run: the entries, never A's lines)
     expect(b('finlog', { run: 'run-k1' }).rows.map((r: unknown[]) => r[3])).toEqual(['fin_e', 'fin_e']);
   });
@@ -579,8 +569,8 @@ describe('the history (finlog: the desktop’s)', () => {
     expect(b('finlog', { limit: 2, after: 2 })).toEqual({ ok: true, rows: expect.any(Array) });
     expect(a('finlog', { id: 'e1', desc: true }).rows.map((r: unknown[]) => [r[0], r[2], JSON.parse(r[6] as string).amt])).toEqual([[3, 'A', 1002], [2, 'A', 1001], [1, 'A', 1000]]);
     expect(a('finlog', { id: 'e1', desc: true, limit: 1, after: 3 }).rows.map((r: unknown[]) => r[0])).toEqual([2]);
-    expect(a('finlog', { limit: 501 })).toEqual({ ok: false, error: 'bad_request' });
-    expect(a('finlog', { type: 'food' })).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('finlog', { limit: 501 })).toEqual({ ok: false, error: 'bad_request', detail: 'limit' });
+    expect(a('finlog', { type: 'food' })).toEqual({ ok: false, error: 'bad_request', detail: 'type' });
   });
 });
 
@@ -774,7 +764,7 @@ describe('the history (finlog): what it refuses, its default page', () => {
     expect(a('finlog', { id: 'none' })).toEqual({ ok: true, rows: [] });
     expect(a('finlog', { type: 'fin_t' })).toEqual({ ok: true, rows: [] });
     for (const body of [{ id: '' }, { id: 'x'.repeat(65) }, { id: 7 }, { type: 'fin_y' }, { after: -1 }, { after: 1.5 }, { after: '3' }, { desc: 1 }, { limit: 0 }, { limit: 1.5 }, { limit: '10' }])
-      expect(a('finlog', body), JSON.stringify(body)).toEqual({ ok: false, error: 'bad_request' });
+      expect(a('finlog', body), JSON.stringify(body)).toMatchObject({ ok: false, error: 'bad_request' });
   });
 });
 

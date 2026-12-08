@@ -1,7 +1,7 @@
 // Whether two slot datas (or any JSON values) say the same: THE comparison of the money's records, as the record
 // keeps them (JSON): objects' keys in any order, a key holding `undefined` the same as none (JSON drops it), arrays
 // in order. The desk's ⌘Z and stale previews (desk/batches.ts), the bank import's "unchanged" (lib/finance/import/), the
-// history's fields (history.ts), the relay's log and check (relay/src/finance.ts), the sources tool. Pure.
+// history's fields (history.ts), the relay's log and check (relay/src/finance.ts). Pure.
 
 export function sameData(a: unknown, b: unknown): boolean {
   if (a === b) return true;

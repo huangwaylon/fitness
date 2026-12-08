@@ -1,5 +1,5 @@
 // The owner's import-rules tool's pure parts (scripts/fin-rules.ts; docs/finance.md "Import rules"): a rules file read
-// (the export's shape, or the record's; the old shape read too, written as this one), a change from the command line
+// (the export's shape, or the record's), a change from the command line
 // (`add` / `remove`), and the preview: a statement staged as the desk stages it (lib/finance/import/: THE precedence,
 // suggest.ts), counted by where each line's default comes from. Everything about a rule is the contract's
 // (contract/finRules.ts: the shape, matching, the diff).

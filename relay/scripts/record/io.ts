@@ -129,6 +129,21 @@ export async function loadVia(call: Call, rows: DumpRows, say: (s: string) => vo
   return last;
 }
 
+/** The tables whose rows are never deleted (Health's metrics: never pruned; fin_log: append-only, FIN_LOG_TOUCH), so a
+ *  dump of them is never above the live record. Every other table loses rows after the 03:00 backup (the island's
+ *  prune of events, the uploads' 30 days, ledger_log's days, the pictures' sweep): information only. (The money's slots
+ *  are `events` rows, each with its fin_log rows: finDigest.ts finDumpCheck.) */
+export const NEVER_DELETED = ['metrics', 'fin_log'] as const;
+
+/** verify-dump's comparison: `over` the never-deleted tables a dump holds more of than the live record (or that are
+ *  empty in it: metrics), `info` every other table's dump and live counts. */
+export function dumpBeside(dump: Record<string, number>, live: Record<string, number>): { ok: boolean; over: string[]; info: Record<string, [number, number | null]> } {
+  const over = NEVER_DELETED.filter((k) => (dump[k] ?? 0) > (live[k] ?? 0));
+  if (!(dump.metrics > 0)) over.push('metrics');
+  const info = Object.fromEntries(Object.keys(dump).filter((k) => !(NEVER_DELETED as readonly string[]).includes(k)).map((k) => [k, [dump[k], live[k] ?? null] as [number, number | null]]));
+  return { ok: over.length === 0 && dump.events > 0, over, info };
+}
+
 /** A dump's rows per table (verify-dump's), the stored ledger's too. */
 export function dumpCounts(rows: DumpRows): Record<string, number> {
   const n = (k: string) => rows[k]?.length ?? 0;

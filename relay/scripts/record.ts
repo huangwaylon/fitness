@@ -20,7 +20,8 @@
 //                       that person's custom food as its owner would (`--ig`: an illustration, the イメージ badge)
 //   verify-dump [date]  the restore drill, writing nothing: the newest backup (or that day's) from the archive's release
 //                       (gh), decrypted and read in memory, its rows per table next to the live record's `counts`
-//                       (only counts printed: never a row, never the key), then the newest its-/gym- files' counts
+//                       (only counts printed: never a row, never the key; only metrics and fin_log, never deleted, must
+//                       not be above the live record's, the rest information), then the newest its-/gym- files' counts
 //                       (its: settings present, dates, bookings, events, seen; gym: the version, days, interval);
 //                       the money (src/finDigest.ts finDumpCheck): fin_log there beside money rows, no longer than the
 //                       live one, its digest up to the dump's finHead that head's
@@ -65,7 +66,7 @@ import { signed, TEST } from './admin.ts';
 import { openDump } from '../src/archive.ts';
 import { DET_BATCH, getList, PLACES_ALL, PLACES_POLL } from '../src/places.ts';
 import { finDumpCheck } from '../src/finDigest.ts';
-import { dumpCounts, dumpVia, ledgerOnlyOf, loadPhotosVia, loadVia } from './record/io.ts';
+import { dumpBeside, dumpCounts, dumpVia, ledgerOnlyOf, loadPhotosVia, loadVia, NEVER_DELETED } from './record/io.ts';
 import { hphRows } from '../src/hikeBak.ts';
 
 const args = process.argv.slice(2).filter((a: string) => a !== '--test' && a !== '--dry-run');
@@ -122,11 +123,12 @@ async function verifyDump(day?: string): Promise<void> {
   const live = (await signed({ op: 'counts' })) as { counts: Record<string, number>; rev: string };
   console.log(`${name} (${Math.round(bytes.length / 1024)} kB): rev ${d.rev}, ${JSON.stringify(dump)}`);
   console.log(`the live record: rev ${live.rev}, ${JSON.stringify(live.counts)}`);
-  // a dump is the record of its day: no table more than the record's now (Health rows are never deleted)
-  // (the pictures may be fewer now: the 03:00 sweep drops the ones no custom food names)
-  const ok = (['metrics', 'events', 'uploads'] as const).every((k) => dump[k] <= (live.counts[k] ?? 0)) && dump.metrics > 0 && dump.events > 0;
-  console.log(ok ? 'restorable: every table read, none above the record\'s' : 'CHECK: a table empty or above the live record\'s');
-  if (!ok) process.exitCode = 1;
+  // a dump is the record of its day: no never-deleted table (record/io.ts NEVER_DELETED) above the record's now; the
+  // others (events: the island's rows pruned after the 03:00 backup; uploads, the pictures) information only
+  const cmp = dumpBeside(dump, live.counts);
+  console.log(cmp.ok ? `restorable: every table read, none of ${NEVER_DELETED.join(', ')} above the record's` : `CHECK: ${cmp.over.join(', ') || 'events'} empty or above the live record's`);
+  console.log(`(information, dump / live: ${Object.entries(cmp.info).map(([k, [d, l]]) => `${k} ${d}/${l ?? '?'}`).join(', ')})`);
+  if (!cmp.ok) process.exitCode = 1;
   // the stored ledger (the かいがら, pockets, pieces, the field: the record's only copy since the shop rows' retirement)
   const lo = ledgerOnlyOf(d.rows);
   const ledgerOk = dump.ledger > 0 && (live.counts.ledger === undefined || dump.ledger <= live.counts.ledger);

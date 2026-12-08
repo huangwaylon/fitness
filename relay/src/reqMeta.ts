@@ -98,6 +98,8 @@ export function apiWithMeta(core: StoreCore, text: string, roleOf: (key: unknown
     meta.st = (LOG_STATUS as readonly unknown[]).includes(r.error) ? String(r.error) : 'unavailable';
     if (action === 'event') meta.why = ruleOf(b.type, r);
     if (action === 'ingest' && r.error === 'bad_request') meta.why = 'ingest.parse';
+    // (finlog's refused field: its name only, finance.ts history)
+    if (action === 'finlog' && r.error === 'bad_request') meta.why = `finlog.${typeof r.detail === 'string' && /^[a-z]{1,8}$/.test(r.detail) ? r.detail : 'body'}`;
     const exc = core.lastError();
     if (meta.st === 'unavailable' && exc) meta.exc = exc;
   } else if (action === 'events' && Array.isArray(r.results)) {

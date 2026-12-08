@@ -11,7 +11,7 @@
 //   ラクテンペイ <shop>                   paid through Rakuten Pay
 //   anything else (振込 …, 給与振込 …, ATM, interest) kept as printed.
 // The shop's name is the card network's (romanized, AMAZON.CO.JP) for the first days, then Sony's rewrite (Japanese):
-// a re-import's renames (BankImport.svelte, bankStage.ts `rename`).
+// a re-import's renames (BankImport.svelte, lib/finance/import/prepare.ts `rename`).
 import { FIN_DESC } from './finance.ts';
 import { foldKey } from './fold.ts';
 import { cleanLine } from './text.ts';

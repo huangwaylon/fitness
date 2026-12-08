@@ -1,4 +1,4 @@
-// The couple's shared money (the /money app; ported from the shared-expense app's money rules): four event types,
+// The couple's shared money (the /money app; ported from the shared-expense app's money rules): five event types,
 // each one slot per id, the record keeping the latest op of each (contract/record.ts).
 // - `fin_e` an entry: an expense (`k` 'x'; a negative amount a refund) or a settlement (`k` 's': the payer covers none
 //   of it, never spend); `k` never changes. Its id a UUID, a recurring instance `<template id>#YYYY-MM`
@@ -12,6 +12,7 @@
 //   they need not sum to 100 %, only the payer's is read) and the note presets.
 // - `fin_b` a member's bank line (contract/finBank.ts): its owner's alone (finSlot.ts FIN_AUDIENCE), never a phone's,
 //   never money: no balance reads it.
+// - `fin_r` a member's import rules (contract/finRules.ts), one slot each, theirs alone.
 // Money is integer yen; a share is integer basis points (FIN_BP = 100 %), the payer's own share, so the other person
 // owes the rest and a settlement (share 0) needs no special case in the arithmetic (finSplit, finNet).
 // Members only: never the guest's to read or write (contract/guest.ts). Shared by the record (relay/src/store.ts: it
