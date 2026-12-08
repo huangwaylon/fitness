@@ -450,7 +450,11 @@ if (PLACES_KEY) {
   const t = String(Date.now()), text = JSON.stringify({ op: 'places_status' });
   const headers = { [TIME_HEADER]: t, [SIG_HEADER]: createHmac('sha256', ps).update(`${t}.${text}`).digest('hex') };
   const post = (body: string, h = headers) => fetch(new URL('/admin', http), { method: 'POST', headers: h, body });
-  check((await post(text)).status === 200, "PLACES_KEY's places_status answers");
+  // (over the test copy's read share, wrangler.toml READS_SHED_PCT, a read op is refused `budget` once its signature
+  // passed: the key still checked)
+  const st = await post(text), sj = (await st.json()) as Record<string, unknown>;
+  if (st.status === 429 && sj.error === 'budget') console.log(`  (the test copy is over its read share today: ${String(sj.pct)} % of the day's reads; places_status refused \`budget\`, its signature taken)`);
+  else check(st.status === 200, "PLACES_KEY's places_status answers");
   check((await post(text)).status === 409, "PLACES_KEY's replay is refused");
   const ct = String(Date.now() + 1), counts = JSON.stringify({ op: 'counts' });
   check((await post(counts, { [TIME_HEADER]: ct, [SIG_HEADER]: createHmac('sha256', ps).update(`${ct}.${counts}`).digest('hex') })).status === 403, 'PLACES_KEY may not read the counts');
@@ -470,12 +474,17 @@ if (PLACES_KEY) {
   check((await post({ ...batch, key: 'c3'.repeat(32), b: id() })).error === 'unauthorized', '/log refuses a stranger');
   await fetch(new URL('/api', http), { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'text/plain' }, body: JSON.stringify({ key: KEY_A, action: 'whoami', rid, sid }) });
   await pause(1500); // (the relay's req event goes in the background)
-  const got = (await admin({ op: 'logs', since, sid })) as { ok?: boolean; rows?: { ev: string; role: string; rid: string | null; d: Record<string, unknown> }[] };
-  const err = got.rows?.find((r) => r.ev === 'js.error'), req = got.rows?.find((r) => r.ev === 'req' && r.rid === rid);
-  check(err?.role === 'A' && err.d.msg === 'smoke: forced error # <id>' && err.d.stack === 'smoke@smoke.js:1:2', `the forced error is in the log, scrubbed (${JSON.stringify(err?.d)})`);
   const stats = await admin({ op: 'logstats' });
-  // (over the write guard the log keeps only errors: log.ts WRITE_SHED_PCT)
-  if (stats.wshed === true) console.log(`  (the log keeps only errors today: ${String(stats.rowsPct)} % of the day's rows written; the request's line not checked)`);
-  else check(req?.d.action === 'whoami' && req.d.st === 'ok' && typeof req.d.ms === 'number', `the /api request is in the log by its id (${req?.d.ms} ms)`);
-  check(stats.ok === true && typeof stats.e1h === 'number', `the log's stats (${stats.e1h} errors this hour, ${stats.budgetPct} % of the day's cap)`);
+  // (over the test copy's read share, wrangler.toml READS_SHED_PCT, the log's queries are refused `budget` till 00:00
+  // UTC: a busy day's deploys reach it, 2026-12-08; the log's lines not read back)
+  if (stats.error === 'budget') console.log(`  (the test copy is over its read share today: ${String(stats.pct)} % of the day's reads; the log's lines not read back)`);
+  else {
+    const got = (await admin({ op: 'logs', since, sid })) as { ok?: boolean; rows?: { ev: string; role: string; rid: string | null; d: Record<string, unknown> }[] };
+    const err = got.rows?.find((r) => r.ev === 'js.error'), req = got.rows?.find((r) => r.ev === 'req' && r.rid === rid);
+    check(err?.role === 'A' && err.d.msg === 'smoke: forced error # <id>' && err.d.stack === 'smoke@smoke.js:1:2', `the forced error is in the log, scrubbed (${JSON.stringify(err?.d)})`);
+    // (over the write guard the log keeps only errors: log.ts WRITE_SHED_PCT)
+    if (stats.wshed === true) console.log(`  (the log keeps only errors today: ${String(stats.rowsPct)} % of the day's rows written; the request's line not checked)`);
+    else check(req?.d.action === 'whoami' && req.d.st === 'ok' && typeof req.d.ms === 'number', `the /api request is in the log by its id (${req?.d.ms} ms)`);
+    check(stats.ok === true && typeof stats.e1h === 'number', `the log's stats (${stats.e1h} errors this hour, ${stats.budgetPct} % of the day's cap)`);
+  }
 }
