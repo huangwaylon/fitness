@@ -80,6 +80,5 @@
   "panel.sheetOffline": "You're offline",
   "shop.buyRefused": "Not enough shells: that wasn't bought",
   "world.farm.changed": "The field had changed! Have a look at it now",
-  "world.farm.seedGone": "No start was left to plant!",
-  "common.done": "Done"
+  "world.farm.seedGone": "No start was left to plant!"
 }

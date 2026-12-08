@@ -7,7 +7,7 @@ import { HIMG_TABLE, IMG_COUNT_TABLE, IMG_TABLE } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
 import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
-import { addShareStatic, SHARE_TABLES } from './share.ts';
+import { purgeShares, SHARE_TABLES } from './share.ts';
 
 type Rec = Record<string, unknown>;
 export type Bind = string | number | null | ArrayBuffer | Uint8Array;
@@ -152,16 +152,20 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   // 18 (2026-12-08): トレイル's photos (img.ts HIKE: `hike_pic` `img`, `th`), a row each picture, its bytes a BLOB; a side
   // table, empty (nothing written but its schema)
   (sql) => void sql.exec(HIMG_TABLE),
-  // 19 (2026-12-08): a static share's secret and items (share.ts addShareStatic: two columns on `share`, null on every
-  // row there; no row rewritten, nothing written but the schema; not `events`)
-  (sql) => addShareStatic(sql),
+  // 19 (2026-12-08): a static share's secret and the picked trails' items, two columns on `share` (gone with the
+  // table's rebuild, step 21: a record that never had them needs nothing here)
+  () => {},
   // 20 (2026-12-08): each person's pictures counted (img.ts IMG_COUNT_TABLE), so an upload's cap check reads one row,
   // not the whole table; a side table, filled once from food_img and hike_img (both read once, ≤ 6 rows written; not
   // `events`)
   (sql) => {
     sql.exec(IMG_COUNT_TABLE);
     for (const t of ['food_img', 'hike_img']) sql.exec(`INSERT OR REPLACE INTO img_count (tbl, who, n) SELECT '${t}', who, count(*) FROM ${t} GROUP BY who`);
-  }
+  },
+  // 21 (2026-12-08): every share deleted, its visits and the day's hashes too, the user's call (none was ever really
+  // shared: a share is now a kind, nothing picked); `share` rebuilt empty without `secret` and `items` (share.ts
+  // purgeShares; rows deleted ≤ the few links and their visits; not `events`)
+  (sql) => purgeShares(sql)
 ];
 /** (relay/src/schemaV.ts: a literal, MIGRATIONS.length, held equal by test/schema.test.ts) */
 export { SCHEMA_V } from './schemaV.ts';

@@ -10,8 +10,10 @@ import { TRAILS } from '#lib/hiking/trails.ts';
 import { diffOf, gainOf, guideTime, routeOf } from '#lib/hiking/user.ts';
 import type { L, TrackFile, Trail } from '#lib/hiking/types.ts';
 
-/** A guide trail's fields a friend sees: the contract's, its Wikimedia credit apart (guidePhoto). */
-const GUIDE_FIELDS = SHARE_GUIDE_FIELDS.filter((k) => k !== 'photo') as Exclude<(typeof SHARE_GUIDE_FIELDS)[number], 'photo'>[];
+/** A guide trail's fields this viewer draws: the contract's, its Wikimedia credit apart (guidePhoto), not yet its plan
+ *  or walk (the app's own screens will: components/hiking/shareSource.ts). */
+type GuideField = Exclude<(typeof SHARE_GUIDE_FIELDS)[number], 'photo' | 'plan' | 'walked'>;
+const GUIDE_FIELDS = SHARE_GUIDE_FIELDS.filter((k): k is GuideField => k !== 'photo' && k !== 'plan' && k !== 'walked');
 
 /** The guide's tracks and the four YAMAP trails' Wikimedia pictures (their square and band), files of this build. */
 const TRACKS = import.meta.glob<string>('../../static/hiking/tracks/*.json', { query: '?url', import: 'default', eager: true });

@@ -42,11 +42,10 @@
   async function read() {
     if (!token) return void (view = { k: 'gone', why: 'off' });
     busy = true;
-    const r = await shareRead(token, ['trips', 'trails']);
+    const r = await shareRead(token);
     busy = false;
     if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp };
-    else if (r.ok && r.kind === 'trails') view = { k: 'trails', share: trailsShare(token, r.data) };
-    else if (r.ok) view = { k: 'gone', why: 'off' };
+    else if (r.ok) view = { k: 'trails', share: trailsShare(token, r.data) };
     else if (r.error === 'gone') view = { k: 'gone', why: r.why, ...(r.exp ? { exp: r.exp } : {}) };
     else view = { k: r.error };
   }

@@ -2,36 +2,22 @@
 // listed and changed while connected), every kind's shares in one list, a share's link, and share / copy
 // (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
-import type { ShareItems, ShareKind, SharePreset, ShareRow, ShareToday, ShareVisit } from '#lib/contract/share.ts';
-import { TRIP_META } from '#lib/travel/trips/meta.ts';
-import type { Locale } from '#lib/i18n/index.ts';
-import { pick } from '../travel/text.ts';
+import { shareUrl, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';
 
-/** `items`: a `trails` share's picks (required there, never sent for another kind). */
-export const makeShare = (kind: ShareKind, ref: string, days: SharePreset, label: string, items?: ShareItems): Promise<ApiResult<{ row: ShareRow }>> =>
-  post('share_make', { kind, ref, days, ...(label.trim() ? { label: label.trim() } : {}), ...(items && kind === 'trails' ? { items } : {}) });
-export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean; items?: ShareItems }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
+/** A share is its kind, nothing picked. */
+export const makeShare = (kind: ShareKind, days: SharePreset, label: string): Promise<ApiResult<{ row: ShareRow }>> =>
+  post('share_make', { kind, days, ...(label.trim() ? { label: label.trim() } : {}) });
+export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
-/** The friends' site's page for a `trails` share (docs/sharing.md: `umeway/umeway.github.io`, reading the relay live). */
-const TRAILS_PAGE = 'https://umeway.github.io/trails/';
-
 /** A share's link: the token in the fragment (never sent to a server, never in a Referer) of its page: a `trails`
- *  share's the friends' site's, any other's the app's `/s` (`page`, absolute). */
-export const linkOf = (r: Pick<ShareRow, 'kind' | 'token'>, page: string): string => `${r.kind === 'trails' ? TRAILS_PAGE : page}#${r.token}`;
+ *  share's the friends' viewer's (contract/share.ts shareUrl), any other's the app's `/s` (`page`, absolute). */
+export const linkOf = (r: Pick<ShareRow, 'kind' | 'token'>, page: string): string => (r.kind === 'trails' ? shareUrl(r.token) : `${page}#${r.token}`);
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
-/** A kind's name (旅行 · トレイル; a v1 `trip` link's is 旅行's). */
-export const kindName = (kind: ShareKind, t: T): string => t(`share.kind.${kind === 'trip' ? 'trips' : kind}`);
-/** A v1 `trip` link's trip by name (TRIP_META's title), '' for any other. */
-const tripOf = (r: { kind: ShareKind; ref?: string }, locale: Locale): string => (r.kind === 'trip' ? pick(TRIP_META.find((m) => m.id === r.ref)?.title, locale) : '');
-/** A share's kind as its card says it: a v1 `trip` link's with its trip (旅行 · 沖縄). */
-export const kindLabel = (r: { kind: ShareKind; ref?: string }, t: T, locale: Locale): string => [kindName(r.kind, t), tripOf(r, locale)].filter(Boolean).join(' · ');
-/** What a share shows: the trips page, a v1 link's one trip, or a `trails` share's trails (with their photos). */
-export function whatOf(r: { kind: ShareKind; ref?: string; items?: ShareItems }, t: T, locale: Locale): string {
-  if (r.kind === 'trails') return t('share.what.trails', { n: r.items?.length ?? 0 });
-  const trip = tripOf(r, locale);
-  return trip ? t('share.what.trip', { trip }) : t('share.what.trips');
-}
+/** A kind's name (旅行 · トレイル). */
+export const kindName = (kind: ShareKind, t: T): string => t(`share.kind.${kind}`);
+/** What a share shows: the trips page, or every trail with its photos. */
+export const whatOf = (r: { kind: ShareKind }, t: T): string => t(`share.what.${r.kind}`);
 
 /** An action refused, in words: the cap, offline, else もう一度. */
 export const failText = (e: { error: string; detail?: string }, t: T): string => t(e.detail === 'cap' ? 'share.cap' : e.error === 'offline' ? 'share.offline' : 'share.saveFailed');

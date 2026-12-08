@@ -2,7 +2,7 @@
 // (the token in the fragment), and share / copy: the system sheet, a cancel never a failure, else the clipboard.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
-import { copyUrl, failText, kindLabel, linkOf, listAll, makeShare, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+import { copyUrl, failText, kindName, linkOf, listAll, makeShare, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 import type { ShareRow } from '#lib/contract/share.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));
@@ -15,13 +15,13 @@ describe('the actions', () => {
   it('post share_make / share_set / share_visits with the member’s key in the body', async () => {
     const bodies: Record<string, unknown>[] = [];
     configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true,"rows":[]}'))) as typeof fetch });
-    await makeShare('trips', 'all', 365, '  両親へ ');
-    await makeShare('trips', 'all', 7, '  ');
+    await makeShare('trips', 365, '  両親へ ');
+    await makeShare('trails', 7, '  ');
     await setShare('0123456789abcdef', { off: true });
     await shareVisits('0123456789abcdef');
     expect(bodies.map(({ rid: _r, sid: _s, ...b }) => b)).toEqual([
-      { kind: 'trips', ref: 'all', days: 365, label: '両親へ', key: 'a'.repeat(64), action: 'share_make' },
-      { kind: 'trips', ref: 'all', days: 7, key: 'a'.repeat(64), action: 'share_make' },
+      { kind: 'trips', days: 365, label: '両親へ', key: 'a'.repeat(64), action: 'share_make' },
+      { kind: 'trails', days: 7, key: 'a'.repeat(64), action: 'share_make' },
       { id: '0123456789abcdef', off: true, key: 'a'.repeat(64), action: 'share_set' },
       { id: '0123456789abcdef', key: 'a'.repeat(64), action: 'share_visits' }
     ]);
@@ -30,17 +30,9 @@ describe('the actions', () => {
     const row = { id: '0123456789abcdef', token: 'A'.repeat(22), kind: 'trips', ref: 'all' } as ShareRow;
     expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(URL_);
   });
-  it('a trails link: the friends’ site’s page, the token in its fragment', () => {
+  it('a trails link: the friends’ viewer, the token in its fragment', () => {
     const row = { kind: 'trails', token: 'A'.repeat(22) } as ShareRow;
-    expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(`https://umeway.github.io/trails/#${'A'.repeat(22)}`);
-  });
-  it('a trails share’s items go with share_make, another kind’s never', async () => {
-    const bodies: Record<string, unknown>[] = [];
-    configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true}'))) as typeof fetch });
-    const items = [{ slug: 'lake-22' }];
-    await makeShare('trails', 'all', 30, '', items);
-    await makeShare('trips', 'all', 30, '', items);
-    expect(bodies.map((b) => b.items)).toEqual([items, undefined]);
+    expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(`https://umeway.github.io/#${'A'.repeat(22)}`);
   });
   it('the 共有 page’s list: every share of every kind, one share_list with no kind or ref', async () => {
     const bodies: Record<string, unknown>[] = [];
@@ -80,14 +72,9 @@ describe('share or copy', () => {
 
 describe('a card’s words', () => {
   const t = (k: string, v?: Record<string, string | number>) => `${k}${v ? JSON.stringify(v) : ''}`;
-  it('a v1 `trip` link by its trip (旅行 · 沖縄), never as the whole trips page; a trails share by its trails', () => {
-    expect(kindLabel({ kind: 'trip', ref: 'okinawa' }, t, 'ja')).toBe('share.kind.trips · 沖縄');
-    expect(kindLabel({ kind: 'trip', ref: 'seattle' }, t, 'ja')).toBe('share.kind.trips · Seattle');
-    expect(kindLabel({ kind: 'trips', ref: 'all' }, t, 'ja')).toBe('share.kind.trips');
-    expect(whatOf({ kind: 'trip', ref: 'nz' }, t, 'en')).toBe('share.what.trip{"trip":"New Zealand"}');
-    expect(whatOf({ kind: 'trips', ref: 'all' }, t, 'ja')).toBe('share.what.trips');
-    // (an unknown trip: the kind alone)
-    expect(kindLabel({ kind: 'trip', ref: 'mars' }, t, 'ja')).toBe('share.kind.trips');
-    expect(whatOf({ kind: 'trails', items: [{ slug: 'ono-yama' }, { slug: 'lake-22' }] }, t, 'ja')).toBe('share.what.trails{"n":2}');
+  it('a share by its kind: the trips page, or every trail with its photos', () => {
+    expect(kindName('trips', t)).toBe('share.kind.trips');
+    expect(whatOf({ kind: 'trips' }, t)).toBe('share.what.trips');
+    expect(whatOf({ kind: 'trails' }, t)).toBe('share.what.trails');
   });
 });

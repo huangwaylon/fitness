@@ -49,7 +49,7 @@ const envOf = (extra: Partial<Env> = {}): Env => ({
   STORE: ns('STORE', () => store),
   LOG: ns('LOG', () => log),
   ALLOWED_ORIGINS: ALLOWED,
-  SHARE_ORIGINS: `${ALLOWED},${FRIENDS}`,
+  SHARE_ORIGINS: FRIENDS,
   KEY_A,
   KEY_B,
   ...extra
@@ -174,8 +174,8 @@ describe('/api', () => {
 
 describe('the other routes', () => {
   it('/share: the visitor’s read reaches the record past the gate; junk never does', async () => {
-    store.shareRead = (i: never) => (rec('STORE.shareRead', i), Promise.resolve({ status: 200, reply: { ok: true, kind: 'trip', ref: 'nz', exp: 'x', data: {} } }));
-    const init = (body: string) => ({ method: 'POST', headers: { Origin: ALLOWED, 'User-Agent': 'UA', 'CF-Connecting-IP': '203.0.113.7' }, body });
+    store.shareRead = (i: never) => (rec('STORE.shareRead', i), Promise.resolve({ status: 200, reply: { ok: true, kind: 'trips', ref: 'all', exp: 'x', data: {} } }));
+    const init = (body: string) => ({ method: 'POST', headers: { Origin: FRIENDS, 'User-Agent': 'UA', 'CF-Connecting-IP': '203.0.113.7' }, body });
     expect(await (await call('/share', init('{"t":"bad"}'))).json()).toEqual({ ok: false, error: 'gone', why: 'off' });
     expect(calls['STORE.shareRead']).toBeUndefined();
     const res = await call('/share', init(JSON.stringify({ t: 'a'.repeat(22) })));
@@ -190,12 +190,12 @@ describe('the other routes', () => {
     const r = await share(FRIENDS);
     expect([r.status, r.headers.get('Access-Control-Allow-Origin')]).toEqual([200, FRIENDS]);
     expect((await share(FRIENDS, envOf({ SHARE_ORIGINS: undefined }))).status).toBe(403);
-    expect((await share(ALLOWED, envOf({ SHARE_ORIGINS: FRIENDS }))).status).toBe(403);
+    expect((await share(ALLOWED)).status).toBe(403);
     const p = await call(`/share/p/${'a'.repeat(22)}/ono-yama/0?s=th`, { headers: { Origin: FRIENDS } });
     expect([p.status, p.headers.get('Cache-Control'), p.headers.get('Access-Control-Allow-Origin')]).toEqual([200, 'private, max-age=86400', FRIENDS]);
     expect(calls['STORE.sharePic']).toEqual([[{ t: 'a'.repeat(22), key: 'ono-yama', n: 0, s: 'th' }]]);
     expect((await call(`/share/p/${'a'.repeat(22)}/ono-yama/0?s=th`, { headers: { Origin: 'https://evil.example' } })).status).toBe(403);
-    expect((await call(`/share/p/${'a'.repeat(22)}/ono-yama/0?s=th`, { headers: { Origin: ALLOWED } }, envOf({ SHARE_ORIGINS: FRIENDS }))).status).toBe(403);
+    expect((await call(`/share/p/${'a'.repeat(22)}/ono-yama/0?s=th`, { headers: { Origin: ALLOWED } })).status).toBe(403);
     // the island's own routes: ALLOWED_ORIGINS, never the friends'
     expect((await call('/api', { method: 'POST', headers: { Origin: FRIENDS }, body: JSON.stringify({ key: KEY_A, action: 'whoami' }) })).status).toBe(403);
   });
@@ -222,10 +222,10 @@ describe('the other routes', () => {
     store.shareRead = (i: never) => (rec('STORE.shareRead', i), Promise.resolve({ status: 200, reply: { ok: false, error: 'gone', why: 'off' } }));
     store.himgGet = (id: never) => (rec('STORE.himgGet', id), Promise.resolve(null));
     store.imgGet = (id: never) => (rec('STORE.imgGet', id), Promise.resolve(null));
-    const init = () => ({ method: 'POST', headers: { Origin: ALLOWED, 'User-Agent': 'UA', 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify({ t: 'a'.repeat(22) }) });
+    const init = () => ({ method: 'POST', headers: { Origin: FRIENDS, 'User-Agent': 'UA', 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify({ t: 'a'.repeat(22) }) });
     for (let i = 0; i < GATE_PER_MINUTE.share; i++) expect((await call('/share', init())).status).toBe(200);
     const busy = await call('/share', init());
-    expect([busy.status, await busy.json(), busy.headers.get('Access-Control-Allow-Origin')]).toEqual([429, { ok: false, error: 'busy' }, ALLOWED]);
+    expect([busy.status, await busy.json(), busy.headers.get('Access-Control-Allow-Origin')]).toEqual([429, { ok: false, error: 'busy' }, FRIENDS]);
     expect(calls['STORE.shareRead']).toHaveLength(GATE_PER_MINUTE.share);
     const img = (p: string, ip = '198.51.100.4') => call(p, { headers: { 'CF-Connecting-IP': ip } });
     expect((await img(`/himg/${'a'.repeat(32)}`)).status).toBe(404);

@@ -46,8 +46,8 @@ export interface Env {
   HEALTH_TOKEN?: string;
   /** Comma-separated page origins allowed to connect (localhost is always allowed). */
   ALLOWED_ORIGINS: string;
-  /** The friends' routes' origins (`POST /share`, `GET /share/p/…` only; docs/sharing.md): the app's /s and the
-   *  friends' site, comma-separated (localhost is always allowed). Never ALLOWED_ORIGINS'. */
+  /** The friends' routes' origins (`POST /share`, `GET /share/p/…` only; docs/sharing.md): the friends' viewer
+   *  (umeway.github.io), comma-separated (localhost is always allowed). Never ALLOWED_ORIGINS'. */
   SHARE_ORIGINS?: string;
   /** The friends' reads a Tokyo day, every share's together (share.ts; default SHARE_DAY_MAX 5,000). */
   SHARE_DAY_MAX?: string;

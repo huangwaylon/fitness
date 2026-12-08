@@ -23,7 +23,7 @@ const SNAPSHOT = {
   trails: [
     { key: 'utsukushigahara', guide: 'utsukushigahara', pics: pics(4), cover: 1 },
     { key: 'snow-lake', guide: 'snow-lake', pics: [], cover: null },
-    { key: 'u1', hike: { name: '奥多摩の散歩', area: '東京都', km: 6.2, gainM: 410, downM: 330, time: '3:05', track: TRACK }, pics: pics(1), cover: null }
+    { key: 'u1', hike: { name: '奥多摩の散歩', area: '東京都', km: 6.2, gainM: 410, downM: 330, time: '3:05', status: 'done', track: TRACK }, pics: pics(1), cover: null }
   ]
 };
 

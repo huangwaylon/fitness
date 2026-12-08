@@ -449,5 +449,6 @@
   "zukan.kind.cast": "なかま",
   "cast.count": "{n}人",
   "panel.shares": "共有",
-  "panel.sharesOpen": "旅行やトレイルの共有を管理"
+  "panel.sharesOpen": "旅行やトレイルの共有を管理",
+  "common.done": "完了"
 }

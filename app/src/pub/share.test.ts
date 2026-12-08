@@ -12,7 +12,7 @@ const SNAP = {
   trails: [
     { key: wiki.slug, guide: wiki.slug, pics: pics(3), cover: 2 },
     { key: allTrails.slug, guide: allTrails.slug, pics: [], cover: null },
-    { key: 'u1', hike: { name: 'Our walk', area: 'Okutama', km: 9.5, gainM: 600, downM: 580, time: '4:10', track: TRACK }, pics: pics(1), cover: null }
+    { key: 'u1', hike: { name: 'Our walk', area: 'Okutama', km: 9.5, gainM: 600, downM: 580, time: '4:10', status: 'done', track: TRACK }, pics: pics(1), cover: null }
   ]
 };
 
@@ -36,7 +36,7 @@ describe('the viewer’s share', () => {
     expect(a.cover).toBeUndefined();
     expect(u).toMatchObject({ key: 'u1', own: { downM: 580 }, hasTrack: true, trail: { name: { ja: 'Our walk' }, lengthKm: 9.5, time: '4 h 10 min', tiles: 'jp' } });
     expect(viewTrails({ trails: [{ key: 'nope', guide: 'nope', pics: [], cover: null }] })).toEqual([]);
-    expect(hikeTrail('u2', { name: 'N', area: '', track: null })).toMatchObject({ slug: 'u2', route: 'out', lengthKm: 0 });
+    expect(hikeTrail('u2', { name: 'N', area: '', status: 'want', track: null })).toMatchObject({ slug: 'u2', route: 'out', lengthKm: 0 });
   });
 
   it('a trails share: its trails, photo routes by the token, tracks (the snapshot\'s, the build\'s)', async () => {

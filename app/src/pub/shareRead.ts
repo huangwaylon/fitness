@@ -1,15 +1,14 @@
 // The viewer's read of a share (docs/sharing.md "The viewer"): `POST <relay>/share` with the token as text/plain JSON
-// (a simple request: no preflight; the token never in a URL) and `k` the kinds the viewer shows (another kind's link
-// answers gone, uncounted, no snapshot). No key: the viewer is another origin, never paired. Never throws: the reply
-// (contract/share.ts readReplyOf) or `offline`.
-import { readReplyOf, type ShareKind, type ShareReadReply } from '#lib/contract/share.ts';
+// (a simple request: no preflight; the token never in a URL). No key: the viewer is another origin, never paired.
+// Never throws: the reply (contract/share.ts readReplyOf) or `offline`.
+import { readReplyOf, type ShareReadReply } from '#lib/contract/share.ts';
 import { relayUrl } from '#lib/sync/transport.ts';
 
 const TIMEOUT_MS = 15_000;
 
 export type ShareRead = ShareReadReply | { ok: false; error: 'offline' };
 
-export async function shareRead(token: string, k?: ShareKind[], fetcher: typeof fetch = (...a) => fetch(...a), url = relayUrl('/share')): Promise<ShareRead> {
+export async function shareRead(token: string, fetcher: typeof fetch = (...a) => fetch(...a), url = relayUrl('/share')): Promise<ShareRead> {
   if (!url) return { ok: false, error: 'offline' };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -17,7 +16,7 @@ export async function shareRead(token: string, k?: ShareKind[], fetcher: typeof 
     const res = await fetcher(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ t: token, ...(k ? { k } : {}) }),
+      body: JSON.stringify({ t: token }),
       cache: 'no-store',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
