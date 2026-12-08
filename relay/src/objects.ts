@@ -5,7 +5,7 @@ import type { RelayEvent } from './log.ts';
 
 /** The record (storeObject.ts). */
 export const record = (env: Pick<Env, 'STORE'>) => env.STORE.get(env.STORE.idFromName('record'));
-/** The island room (index.ts IslandRoom). */
+/** The island room (roomObject.ts IslandRoom). */
 export const room = (env: Pick<Env, 'ROOM'>) => env.ROOM.get(env.ROOM.idFromName('island'));
 /** The log (logObject.ts). */
 export const logDo = (env: Pick<Env, 'LOG'>) => env.LOG.get(env.LOG.idFromName('log'));

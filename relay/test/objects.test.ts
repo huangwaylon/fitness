@@ -1,4 +1,4 @@
-// The Durable Objects' shells (src/storeObject.ts IslandStore, src/logObject.ts IslandLog, src/index.ts IslandRoom)
+// The Durable Objects' shells (src/storeObject.ts IslandStore, src/logObject.ts IslandLog, src/roomObject.ts IslandRoom)
 // over a fake state: node:sqlite for their SQL (test/sqlite.ts), an in-memory key-value storage and alarm, `waitUntil`
 // collecting its promises, the other objects as stubs. What each adds to its core: the RPC surface, the log events, the
 // signed admin ops' dispatch, the alarms.
@@ -76,7 +76,8 @@ function fakeState(o: { sockets?: () => unknown[] } = {}) {
   const storage = {
     sql: db.sql,
     transactionSync: db.tx,
-    get: (k: string) => Promise.resolve(kv.get(k)),
+    // (as Durable Objects': an array of keys answers a Map of those it has)
+    get: (k: string | string[]) => Promise.resolve(Array.isArray(k) ? new Map(k.filter((x) => kv.has(x)).map((x) => [x, kv.get(x)])) : kv.get(k)),
     put: (k: string, v: unknown) => (kv.set(k, structuredClone(v)), Promise.resolve()),
     delete: (k: string | string[]) => Promise.resolve(Array.isArray(k) ? k.filter((x) => kv.delete(x)).length : kv.delete(k)),
     list: ({ prefix }: { prefix: string }) => Promise.resolve(new Map([...kv].filter(([k]) => k.startsWith(prefix)))),

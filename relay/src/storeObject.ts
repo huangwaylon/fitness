@@ -179,7 +179,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     this.ctx.waitUntil(twice(() => Promise.resolve(room(this.env).notify(n, guest, to))).then(() => undefined, (e) => this.warn('notify', e)));
   }
 
-  /** RPC from the room's alarm after a restore (index.ts restoring): this is the restored record's first session, so
+  /** RPC from the room's alarm after a restore (roomObject.ts restoring): this is the restored record's first session, so
    *  a new epoch (every phone drops its cache and refetches; bumpRev tells the open ones). */
   restored(): { ok: true; rev: string } {
     this.ctx.waitUntil(this.arm());
@@ -574,13 +574,13 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    *   `imggc`: the 03:00 sweep now;
    * - `himgload {img}` (record.ts photos-load), `himggc`: the same for トレイル's photos (img.ts HIKE; their backup: hikeBak.ts);
    * - `backup`: the daily backup now (archive.ts), whether or not today's is up (it replaces it); its outcome;
-   * - `wx {refresh?, s?, fx?}`: the room's real weather (index.ts wxAdmin): fetch it now, put a fixture timeline in, or
+   * - `wx {refresh?, s?, fx?}`: the room's real weather (roomObject.ts wxAdmin): fetch it now, put a fixture timeline in, or
    *   say how it is;
    * - the shared money: `fincheck {ack?}`: the nightly check now (its balance the
    *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check).
    */
   private readonly ops: Record<string, AdminOp> = {
-    // the real weather, the room's (index.ts wxAdmin): a fetch now, a fixture timeline, or how it is
+    // the real weather, the room's (roomObject.ts wxAdmin): a fetch now, a fixture timeline, or how it is
     wx: { gate: 'essential', run: (o) => room(this.env).wxAdmin(o) },
     backup: {
       gate: 'essential', run: async () => {

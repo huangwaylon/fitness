@@ -251,7 +251,7 @@ describe('the island room', () => {
     expect(ring).toHaveLength(RING_MAX);
     expect(ring[0].id).toBe('w10');
     // a hibernation wake rebuilds the room from storage
-    room = new RoomCore(io(), saved.at(-1) as never);
+    room = new RoomCore(io(), { ring: saved.at(-1) as never });
     const b = join(KEY_B, 0);
     expect(b.sent.filter((m) => m.kind === 'world')).toHaveLength(RING_MAX);
     // Tokyo midnight: a new day's world starts empty (1970-01-01 15:00 UTC)
@@ -369,7 +369,7 @@ describe('the island room', () => {
     expect(a2.sent[0]).toMatchObject({ kind: 'welcome', here: [], gone: { A: left + 60_000, B: left } });
     expect(gone.at(-1)).toEqual({ B: left });
     // the Durable Object woke again: the same
-    room = new RoomCore(io(), [], null, {}, gone.at(-1) as never);
+    room = new RoomCore(io(), { gone: gone.at(-1) as never });
     socks = [];
     const b2 = join(KEY_B);
     expect(b2.sent[0]).toMatchObject({ kind: 'welcome', gone: { B: left } });
@@ -465,7 +465,7 @@ describe('the island room', () => {
     // one write a notify, both marks in it
     expect(marks).toEqual([[{ at: '2026-11-01T01:02:03.456Z', rev: 'e1' }, null], [{ at: '2026-11-01T01:02:03.456Z', rev: 'e1' }, { at: '2026-11-01T01:00:00.000Z', rev: 'e1' }]]);
     expect(join(KEY_B).sent[0]).toEqual({ v: 3, kind: 'welcome', me: 'B', peer: true, t: now, rec: { at: '2026-11-01T01:02:03.456Z', rev: 'e1' }, here: ['A'], hb: true });
-    room = new RoomCore(io(), [], { at: '2026-11-01T01:02:03.456Z', rev: 'e1' });
+    room = new RoomCore(io(), { rec: { at: '2026-11-01T01:02:03.456Z', rev: 'e1' } });
     socks = [];
     expect(join(KEY_A).sent[0]).toMatchObject({ kind: 'welcome', rec: { at: '2026-11-01T01:02:03.456Z', rev: 'e1' } });
   });
@@ -898,7 +898,7 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     say(b, { kind: 'shake', tree: 'oak-k1', drop: 'nest' }); // the hour is up
     expect(a.sent.filter((m) => m.kind === 'shake').map((m) => (m as { tree: string }).tree)).toEqual(['cedar-k1', 'oak-k1']);
     // the rule survives a restart
-    room = new RoomCore(io(), saved.at(-1) as never);
+    room = new RoomCore(io(), { ring: saved.at(-1) as never });
     const a2 = join(KEY_A);
     const b2 = join(KEY_B);
     a2.sent = [];
@@ -927,7 +927,7 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     expect(walks.map((m) => [m.who, m.to]).sort()).toEqual([['A', [120, 520]], ['B', [300, 700]]]);
     expect(walks.every((m) => m.t >= now)).toBe(true);
     // days later, after a restart, still there (and a walk of today's replaces it as ever)
-    room = new RoomCore(io(), saved.at(-1) as never);
+    room = new RoomCore(io(), { ring: saved.at(-1) as never });
     now += 3 * 86_400_000;
     const a2 = join(KEY_A, now - 1);
     expect(a2.sent.filter((m) => m.kind === 'walk' && (m as { who: string }).who === 'B').map((m) => (m as { to: unknown }).to)).toEqual([[300, 700]]);
@@ -966,7 +966,7 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     }
     // the hibernation wake: the ring as saved, and the day's claims and nests
     socks = [];
-    room = new RoomCore({ ...io(), saveDay: (d) => void (day = structuredClone(d)) }, saved.at(-1) as never, null, {}, {}, null, day as never);
+    room = new RoomCore({ ...io(), saveDay: (d) => void (day = structuredClone(d)) }, { ring: saved.at(-1) as never, day: day as never });
     const b = join(KEY_B, 0);
     b.sent = [];
     say(b, { kind: 'pick', id: 's4560', what: 'shell:conch', at: [150, 40], c: 9 });
@@ -1078,10 +1078,10 @@ describe('high-fives (the relay only, never the record)', () => {
     const a = join(KEY_A, 0);
     say(a, { kind: 'highfive', at: now });
     expect(held['A>B']?.at).toBe(now);
-    room = new RoomCore(io(), [], null, held); // the Durable Object woke again
+    room = new RoomCore(io(), { held }); // the Durable Object woke again
     expect(fives(join(KEY_B, 0))).toHaveLength(1);
     socks = [];
-    room = new RoomCore(io(), [], null, held);
+    room = new RoomCore(io(), { held });
     now += 24 * 3600_000 + 1;
     expect(fives(join(KEY_B, 0))).toEqual([]);
     expect(held).toEqual({});
@@ -1113,7 +1113,7 @@ describe('high-fives (the relay only, never the record)', () => {
     const t = now;
     // the room wakes from hibernation: a new object with what it saved
     now += 2000;
-    room = new RoomCore(io(), [], null, {}, {}, null, null, null, kept as never);
+    room = new RoomCore(io(), { acked: kept as never });
     socks = [];
     const b2 = join(KEY_B, 0), a2 = join(KEY_A, 0);
     say(a2, { kind: 'highfive', at: t - 20, c: 7 });
@@ -1136,7 +1136,7 @@ describe('the real weather (wx)', () => {
 
   it('goes after the welcome, then to every phone when it changes', () => {
     now = at + 5 * 60_000;
-    room = new RoomCore(io(), [], null, {}, {}, wx);
+    room = new RoomCore(io(), { wx });
     const a = join(KEY_A);
     expect(a.kinds().slice(0, 2)).toEqual(['welcome', 'wx']);
     expect(a.sent[1]).toEqual({ v: 3, kind: 'wx', ...wx, t: now });
@@ -1165,11 +1165,11 @@ describe('the real weather (wx)', () => {
   });
 
   it('a timeline that no longer covers the hour, or 36 hours old, is never sent', () => {
-    room = new RoomCore(io(), [], null, {}, {}, wx);
+    room = new RoomCore(io(), { wx });
     now = at + 6 * H; // past its six hours
     expect(join(KEY_A).kinds()).toEqual(['welcome']);
     expect(room.setWx(wx, true)).toBe(0);
-    room = new RoomCore(io(), [], null, {}, {}, { ...wx, s: 'c'.repeat(36), at: at - 37 * H, h0: at / H - 37 });
+    room = new RoomCore(io(), { wx: { ...wx, s: 'c'.repeat(36), at: at - 37 * H, h0: at / H - 37 } });
     now = at;
     expect(join(KEY_B).kinds()).toEqual(['welcome']);
   });
@@ -1178,7 +1178,7 @@ describe('the real weather (wx)', () => {
 describe('the music stages (docs/sound-sync.md)', () => {
   const tunes = (s: FakeSock) => s.sent.filter((m) => m.kind === 'music');
   let kept: Record<string, Record<string, unknown>>;
-  const mk = () => new RoomCore({ ...io(), saveMusic: (m) => void (kept = structuredClone(m) as never) }, [], null, {}, {}, null, null, null, [], kept as never);
+  const mk = () => new RoomCore({ ...io(), saveMusic: (m) => void (kept = structuredClone(m) as never) }, { music: kept as never });
   beforeEach(() => {
     now = Date.UTC(2026, 10, 6, 3);
     kept = {};
@@ -1343,7 +1343,7 @@ describe('英語すごろく’s games, kept apart from the day’s ring', () =>
     }
     // folded every 32 moves: one row for the first 224, the last 26 their own
     expect(rows.size).toBe(1 + 26);
-    room = new RoomCore(sgIo(), saved.at(-1) as never, null, {}, {}, null, null, null, [], {}, [...rows.values()].reverse() as never);
+    room = new RoomCore(sgIo(), { ring: saved.at(-1) as never, sg: [...rows.values()].reverse() as never });
     const b = join(KEY_B, 0);
     expect(b.sent.filter((m) => m.kind === 'sg')).toHaveLength(250);
     expect(b.sent.filter((m) => m.kind === 'world')).toHaveLength(RING_MAX);
@@ -1392,7 +1392,7 @@ describe('英語すごろく’s games, kept apart from the day’s ring', () =>
     say(b, { kind: 'sg', g: G, i: 41, a: 'end', c: 1 });
     expect([...rows.keys()]).toEqual([`sg:${G}`]);
     // a wake (the rows in no order): the game as it was
-    room = new RoomCore(sgIo(), [], null, {}, {}, null, null, null, [], {}, [...rows.values()] as never);
+    room = new RoomCore(sgIo(), { sg: [...rows.values()] as never });
     const b2 = join(KEY_B, 0);
     expect(moves(b2)).toHaveLength(42);
     expect(moves(b2).at(-1)).toBe('41endB');
@@ -1410,7 +1410,7 @@ describe('英語すごろく’s games, kept apart from the day’s ring', () =>
     const a = join(KEY_A);
     say(a, { ...start, c: 1 });
     for (let i = 1; i < 40; i++) (now += 100), say(a, { kind: 'sg', g: G, i, a: 'roll', c: 1 + i });
-    room = new RoomCore(sgIo(), [], null, {}, {}, null, null, null, [], {}, [...rows.values()].reverse() as never);
+    room = new RoomCore(sgIo(), { sg: [...rows.values()].reverse() as never });
     const a2 = join(KEY_A, 0);
     for (let i = 40; i < 64; i++) (now += 100), say(a2, { kind: 'sg', g: G, i, a: 'roll', c: 100 + i });
     expect([...rows.keys()]).toEqual([`sg:${G}`]);
@@ -1524,9 +1524,9 @@ describe('rejoins (2026-11-22: a page back while the room held its old socket ne
     join(KEY_A);
     say(b, seated);
     expect(pres).toMatchObject({ B: { tent: { kind: 'tent', seat: 'dmh1sofa01', who: 'B' } } });
-    room = new RoomCore(io(), [], null, {}, {}, null, null, null, [], {}, undefined, pres as never);
+    room = new RoomCore(io(), { pres: pres as never });
     expect(join(KEY_C).sent.filter((m) => m.kind === 'tent')).toMatchObject([{ who: 'B', seat: 'dmh1sofa01' }]);
-    room = new RoomCore({ ...io(), savePres: (p) => void (pres = structuredClone(p)) }, [], null, {}, {}, null, null, null, [], {}, undefined, pres as never);
+    room = new RoomCore({ ...io(), savePres: (p) => void (pres = structuredClone(p)) }, { pres: pres as never });
     bye(b);
     expect(pres).toEqual({});
   });

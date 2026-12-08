@@ -1,5 +1,5 @@
 // The island room's logic, free of the Workers runtime so it is unit-testable: sockets, their attachments, the clock
-// and storage come in through RoomIO. The Durable Object (index.ts) is a thin adapter over this.
+// and storage come in through RoomIO. The Durable Object (roomObject.ts) is a thin adapter over this.
 import { CLOSE, HB_PING, HB_PONG, HIGHFIVE_HOLD_MS, LIVE_V, LIVE_VS, MAX_BYTES, NEST_GAP_MS, REPLAY_BYTES, claimOf, musicAt, pickMaySend, musicBeats, musicLive, isStored, scopeMaySend, otherVersion, parseClient, tokyoDayNum, type ClientMsg, type Gone, type LiveV, type MusicRec, type MusicSrc, type Notice, type PageVer, type RecordMark, type Relayed, type ServerMsg, type SgAt, type SgIntent, type SgView, type Who, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
 import type { RelayEvent } from './log.ts';
 import { AHEAD_MS } from '../../app/src/lib/contract/ops.ts';
@@ -88,7 +88,7 @@ export type Held = Partial<Record<string, { from: Who; to: Who; at: number; t: n
 export type Music = Partial<Record<MusicSrc, MusicRec>>;
 
 /** What the room acked but doesn't keep, as its storage holds it: `[<who>:<c>, {same, t}]`, oldest first. */
-export type Acked = [string, { same: string; t: number }][];
+type Acked = [string, { same: string; t: number }][];
 
 /** The day's claims (who made each, its stamp and sequence number: a resend of it is acked again) and each tree's
  *  last nest, kept apart from the ring so that trimming the ring, and a restart after it, never lets a claim be made
@@ -183,6 +183,21 @@ const SAY_GAP_MS = 1000;
  *  resend, never a phone's clock a little off. */
 const WALK_SKEW_MS = 5000;
 
+/** What the room keeps in its object's storage, a key each (roomObject.ts; the すごろく rows read when first needed). */
+export interface RoomSaved {
+  ring: Kept[];
+  rec: RecordMark | null;
+  recG: RecordMark | null;
+  held: Held;
+  gone: Gone;
+  wx: Wx | null;
+  day: DayIndex | null;
+  acked: Acked;
+  music: Music;
+  sg: SgRow[];
+  pres: Pres;
+}
+
 export class RoomCore<S extends Sock> {
   private readonly buckets = new WeakMap<S, Bucket>();
   private lastT = 0;
@@ -212,7 +227,21 @@ export class RoomCore<S extends Sock> {
   /** Per socket: when its last room.drop went to the log, and the drops since. */
   private readonly drops = new WeakMap<S, { at: number; n: number }>();
 
-  constructor(private readonly io: RoomIO<S>, private ring: Kept[] = [], private rec: RecordMark | null = null, private held: Held = {}, gone: Gone = {}, wx: Wx | null = null, private kept: DayIndex | null = null, private recG: RecordMark | null = null, acked: Acked = [], private music: Music = {}, sg?: SgRow[], pres: Pres = {}) {
+  private ring: Kept[];
+  /** The record's last change (welcome `rec`), and the last the guest heard of (guestNotice). */
+  private rec: RecordMark | null;
+  private recG: RecordMark | null;
+  private held: Held;
+  private kept: DayIndex | null;
+  private music: Music;
+
+  /** `saved`: what the object's storage kept (roomObject.ts), read back on a wake. */
+  constructor(private readonly io: RoomIO<S>, saved: Partial<RoomSaved> = {}) {
+    const { ring = [], rec = null, held = {}, gone = {}, wx = null, day = null, recG = null, acked = [], music = {}, sg, pres = {} } = saved;
+    this.ring = ring;
+    this.rec = rec;
+    this.recG = recG;
+    this.kept = day;
     this.music = { ...music };
     this.pres = { ...pres };
     if (sg) this.loadSg(sg);
@@ -297,7 +326,7 @@ export class RoomCore<S extends Sock> {
   }
 
   message(s: S, raw: unknown): void {
-    // the heartbeat: answered as the runtime's auto-response answers it (index.ts), before anything else (a room
+    // the heartbeat: answered as the runtime's auto-response answers it (roomObject.ts), before anything else (a room
     // awake, or a test's): any socket, no bucket
     if (raw === HB_PING) {
       try {
@@ -744,7 +773,7 @@ export class RoomCore<S extends Sock> {
   }
 
   /** The games as kept (rows in no order: the folds first, then each game's own rows in its order, up to a gap), those
-   *  past SG_KEEP_MS let go. The room's storage reads them when a message needs them (index.ts: a hello, a move, a
+   *  past SG_KEEP_MS let go. The room's storage reads them when a message needs them (roomObject.ts: a hello, a move, a
    *  view), never on every wake. */
   loadSg(rows: readonly SgRow[]): void {
     const folds = rows.filter((r): r is SgFold => 'moves' in r);
