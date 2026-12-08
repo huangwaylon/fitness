@@ -15,9 +15,10 @@
 @media (hover: hover) { .imp .file:hover { background: var(--sunken); } }
 .imp .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .imp .file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
-.imp .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: none; font-size: 13px; color: var(--ink-2); padding: 6px 16px; border-bottom: 1px solid var(--line); }
-.imp .bar strong { color: var(--ink); font-weight: 600; }
-.imp .bar label { display: inline-flex; align-items: center; gap: 6px; }
+/* (a bar of the panel's, never a dialog's title bar: ui/Sheet's .inner > .bar) */
+.imp .bar:not(.inner > .bar) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: none; font-size: 13px; color: var(--ink-2); padding: 6px 16px; border-bottom: 1px solid var(--line); }
+.imp .bar:not(.inner > .bar) strong { color: var(--ink); font-weight: 600; }
+.imp .bar:not(.inner > .bar) label { display: inline-flex; align-items: center; gap: 6px; }
 .imp .map { background: var(--f-surface); }
 .imp .pct { width: 64px; }
 .imp .chips .acts { margin-left: auto; display: inline-flex; gap: 6px; }
