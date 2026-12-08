@@ -12,7 +12,7 @@ import { ledgerOf, type FinRow } from './ledger.ts';
 const BUDGET = process.env.FIN_BENCH === '1';
 const N = 20_000;
 const entry = (i: number, amt = 1000 + (i % 900)): FinEntry => ({ id: `e${i}`, k: 'x', d: `2026-${String((i % 12) + 1).padStart(2, '0')}-01`, amt, payer: i % 2 ? 'A' : 'B', ps: 5000, desc: `shop ${i % 300}`, cat: 'Food' });
-const ev = (e: FinEntry, n: number): EventRow => [`ev${n}`, '2026-11-01T00:00:00Z', 'A', 'fin_e', JSON.stringify(e)] as EventRow;
+const ev = (e: FinEntry, n: number): EventRow => ['2026-11-01T00:00:00Z', 'A', `ev${n}`, 'fin_e', JSON.stringify(e)];
 const time = (f: () => void, n: number): number => {
   const t = performance.now();
   for (let i = 0; i < n; i++) f();

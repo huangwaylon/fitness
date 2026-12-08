@@ -259,7 +259,7 @@
 <svelte:window onkeydown={keys} onkeydowncapture={captureKeys} onpointerdown={outside} />
 <svelte:head>
   <meta name="robots" content="noindex,nofollow" />
-  <title>Money</title>
+  <title>お金の管理 · Money</title>
 </svelte:head>
 
 <div class="desk fin-palette" data-fin-accent={finAccent.current} data-desk={store.status} data-me={store.me ?? ''}>
@@ -287,7 +287,7 @@
          Entries a second line of the filters (the bulk controls in their place while rows are ticked: the grid never
          moves) -->
     <header class="top" data-desk-top>
-      <h1>Money</h1>
+      <h1>お金の管理 · Money</h1>
       <p class="balance" aria-live="polite" title="Balance" data-desk-balance={balance.net}>{balanceLine(balance.net, names)}</p>
       {#if tab === 'entries' && tools}{@render tools()}{/if}
       <details class="menu key" data-desk-menu>
@@ -485,8 +485,9 @@
   .pair .input { font-size: 18px; text-align: center; letter-spacing: 0.1em; width: 220px; }
   .pair .row { font-size: 13px; color: var(--ink-2); }
   .err { color: var(--danger); font-weight: 600; }
-  /* the desk's dialogs (追加 / 精算, まとめて変更, a paste's preview): centred in the window, never the phone's bottom sheet */
-  :global(dialog:has(> .inner > :is([data-desk-form], [data-desk-preview], [data-desk-grid-preview]))) {
+  /* the desk's dialogs (追加 / 精算, まとめて変更, a paste's preview, Make a rule, the import's confirm): centred in the
+     window, never the phone's bottom sheet; each the same: its ✕ at the top-right corner, its buttons at the right */
+  :global(dialog:has(> .inner > :is([data-desk-form], [data-desk-preview], [data-desk-grid-preview], [data-desk-dialog]))) {
     margin: auto; max-width: 480px; width: calc(100% - 64px); max-height: calc(100dvh - 64px); border-radius: var(--r-sheet);
   }
 </style>

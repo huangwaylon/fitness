@@ -1,18 +1,20 @@
 <script lang="ts">
   // The Bank tab (DeskApp.svelte, its own chunk; docs/finance.md "The desktop"): the member's own statement, every line
-  // kept with its status (shared with its entry's split, personal, not spending, pending), filtered by status (Excluded,
-  // personal and not spending, by default; or the lines an import just left out), months and words; each month's
-  // totals by status and category beside my share of the shared. View only, as Entries is: in Edit a line (its
+  // kept with its status (shared with its entry's split, personal, not spending, pending), filtered by status (Not
+  // shared, personal and not spending, by default; or the lines an import just left out), months and words; a month's
+  // totals by status and category beside my share of the shared (its own month picker, named so). View only, as Entries
+  // is: in Edit a line (its
   // Change to…) or the ticked lines are included as shared (80 : 20 · 100 : 0 · 50 : 50 or another split; a line a past
   // entry was deleted from may have it back), made personal, not spending or pending again: one group each (bankTab.ts),
-  // on ⌘Z's stack. The owner's alone: the record never sends another's lines (contract/finSlot.ts FIN_AUDIENCE).
+  // on ⌘Z's stack. A line linked to a settlement or to the other's entry is only unlinked (bankTab.ts ownsEntry). The
+  // owner's alone: the record never sends another's lines (contract/finSlot.ts FIN_AUDIENCE).
   import type { FinBank } from '#lib/contract/finBank.ts';
   import type { FinEntry } from '#lib/contract/finance.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
   import type { Batch } from './batches.ts';
-  import { bankMonths, bankRows, DONE, filterRows, linesSet, pick as pickSet, STATUS_WORD as WORD, statusText, type BankRow, type BankSet, type StatusFilter } from './bankTab.ts';
+  import { bankMonths, bankRows, DONE, filterRows, linesSet, ownsEntry, pick as pickSet, STATUS_WORD as WORD, statusText, type BankRow, type BankSet, type StatusFilter } from './bankTab.ts';
   import { splitText, SPLIT_PRESETS } from './labels.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { newEntryId } from '../source.ts';
@@ -31,7 +33,7 @@
     send: (b: Batch) => Promise<{ ok: boolean; error?: string }>;
     onshow: (e: FinEntry) => void;
     say: (t: string) => void;
-    /** An import's lines left out (BankImport's "See them in Bank"): shown as "Excluded in this import" when `at` moves. */
+    /** An import's lines left out (BankImport's "See them in Bank"): shown as "Not shared in this import" when `at` moves. */
     focus: { keys: readonly string[]; at: number } | null;
     /** This member's import rules (Apply rules to pending) and the members' names (the stage's transfers). */
     rules: FinRules | null;
@@ -39,7 +41,7 @@
   }
   let { bank, ledger, me, send, onshow, say, focus, rules, names }: Props = $props();
 
-  const STATUS: [StatusFilter, string][] = [['excluded', 'Excluded'], ['all', 'All lines'], ['shared', 'Shared'], ['personal', 'Personal'], ['notspend', 'Not spending'], ['pending', 'Pending']];
+  const STATUS: [StatusFilter, string][] = [['excluded', 'Not shared'], ['all', 'All lines'], ['shared', 'Shared'], ['personal', 'Personal'], ['notspend', 'Not spending'], ['pending', 'Pending']];
   let status = $state<StatusFilter>('excluded');
   let from = $state('');
   let to = $state('');
@@ -141,17 +143,22 @@
   }
 
   const signed = (y: number): string => (y > 0 ? `+${yen(y)}` : yen(y));
-  const empty = $derived(!rows.length ? 'No bank lines yet: import a statement' : status === 'excluded' ? 'No excluded lines' : 'No lines here');
+  const empty = $derived(!rows.length ? 'No bank lines yet: import a statement' : status === 'excluded' ? 'No lines not shared' : 'No lines here');
+  const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  /** A month as the totals' heading names it: "November 2026". */
+  const monthName = (m: string): string => `${MONTH_LONG[Number(m.slice(5)) - 1] ?? m} ${m.slice(0, 4)}`;
+  /** Why a line's change only unlinks it (its entry a settlement or the other's: never deleted from here). */
+  const unlinkWhy = (r: BankRow): string | undefined => (r.e && !ownsEntry(r.e, me) ? `Its ${r.e.k === 's' ? 'settlement' : `${names[r.e.payer]}’s entry`} stays as it is: a change only unlinks this line` : undefined);
 </script>
 
 <div class="bank" data-desk-bank>
   <div class="bar">
     <label>Status <select bind:value={status} data-bank-status>
       {#each STATUS as [k, w] (k)}<option value={k}>{w}</option>{/each}
-      {#if runKeys.size}<option value="run">Excluded in this import</option>{/if}
+      {#if runKeys.size}<option value="run">Not shared in this import</option>{/if}
     </select></label>
-    <label>From <select bind:value={from} data-bank-from><option value="">first</option>{#each [...monthList].reverse() as m (m)}<option value={m}>{m}</option>{/each}</select></label>
-    <label>To <select bind:value={to} data-bank-to><option value="">last</option>{#each monthList as m (m)}<option value={m}>{m}</option>{/each}</select></label>
+    <label>From <select bind:value={from} data-bank-from><option value="">Earliest</option>{#each [...monthList].reverse() as m (m)}<option value={m}>{m}</option>{/each}</select></label>
+    <label>To <select bind:value={to} data-bank-to><option value="">Latest</option>{#each monthList as m (m)}<option value={m}>{m}</option>{/each}</select></label>
     <input class="q" type="search" bind:value={q} placeholder="Search memos" aria-label="Search memos" data-bank-q />
     <span class="soft" data-bank-count={lines.length}>{lines.length} {lines.length === 1 ? 'line' : 'lines'} · {yen(linesYen)}</span>
     {#if ruleN}<button type="button" disabled={busy} onclick={() => (askRules = true)} data-bank-apply-rules={ruleN}>Apply rules to pending ({ruleN})</button>{/if}
@@ -187,7 +194,7 @@
       </div>
       <div class="space" style:height="{lines.length * ROW_H}px" style:padding-top="{first * ROW_H}px">
         {#each shown as r (r.b.id)}
-          <div class="tr" class:on={ticked.has(r.b.id)} role="row" data-bank-line={r.b.id} data-status={r.status} data-what={r.what}>
+          <div class="tr" class:on={ticked.has(r.b.id)} role="row" data-bank-line={r.b.id} data-status={r.status} data-what={r.what} data-unlinks={unlinkWhy(r) ? '' : null}>
             {#if editMode}<span class="td" role="gridcell"><input type="checkbox" checked={ticked.has(r.b.id)} aria-label="Tick {r.b.d} {r.label}" onchange={(e) => tick(r.b.id, e.currentTarget.checked)} data-bank-tick /></span>{/if}
             <span class="td" role="gridcell">{r.b.d}</span>
             <span class="td" role="gridcell" title={r.b.memo} data-bank-memo>{r.label || '(no memo)'}</span>
@@ -202,7 +209,7 @@
               {#if editMode && custom?.id === r.b.id}
                 <input class="pct" inputmode="decimal" bind:value={custom.value} placeholder="payer %" aria-label="Split (the payer’s %)" onkeydown={(ev) => customKeys(ev, r)} onblur={() => (custom = null)} {@attach (el: HTMLInputElement) => el.focus()} data-bank-pct />
               {:else if editMode}
-                <select value="" aria-label="Change {r.b.d} {r.label} to" disabled={busy} onchange={(ev) => { const v = ev.currentTarget.value; ev.currentTarget.value = ''; pick(r, v); }} data-bank-set>
+                <select value="" aria-label="Change {r.b.d} {r.label} to" title={unlinkWhy(r)} disabled={busy} onchange={(ev) => { const v = ev.currentTarget.value; ev.currentTarget.value = ''; pick(r, v); }} data-bank-set>
                   <option value="" disabled>Change to…</option>
                   {#if r.past && r.status !== 'shared'}<option value="relink">Shared: relink its deleted entry ({splitText(r.past.ps)})</option>{/if}
                   {#each SPLIT_PRESETS as bp (bp)}<option value="s:{bp}" disabled={r.e?.k === 'x' && r.e.ps === bp}>Shared {splitText(bp)}{r.past && r.status !== 'shared' ? ', a new entry' : ''}</option>{/each}
@@ -221,6 +228,7 @@
     </div>
     <aside class="totals" data-bank-totals>
       {#if shownMonth}
+        <h2 data-bank-totals-month={shownMonth.month}>{monthName(shownMonth.month)} totals</h2>
         <label>Month <select value={shownMonth.month} onchange={(e) => (month = e.currentTarget.value)} data-bank-month>{#each months as m (m.month)}<option value={m.month}>{m.month}</option>{/each}</select></label>
         <h3>Lines by status</h3>
         <dl>
@@ -274,6 +282,7 @@
   .totals dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; }
   .totals dt { color: var(--ink-2); }
   .totals dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .totals h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
   .totals h3 { margin: 4px 0 0; font-size: 13px; font-weight: 600; }
   .totals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .totals li { display: flex; justify-content: space-between; gap: 8px; }

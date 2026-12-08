@@ -2,9 +2,10 @@
   // 設定 on the desk (DeskApp.svelte): categories, each person's default split as the payer, メモ presets; only the
   // changed fields saved, one op (⌘Z undoes it). A category renamed or removed that rows use: its rows offered a move
   // to another with the save (catMove.ts, previewed with counts); else forward only. アクセントカラー: this device's only.
-  // The member's own import rules below (RulesPanel.svelte: saved apart, their fin_r).
+  // The member's own import rules below (RulesPanel.svelte: their fin_r), edited in place as the rest: ONE edit model,
+  // the tab's Save sending what changed (the config's op, the rules' op), Revert dropping both.
   import { untrack } from 'svelte';
-  import { FIN_CAT, FIN_DESC, type FinConfig } from '#lib/contract/finance.ts';
+  import { FIN_CAT, FIN_DESC, splitText, type FinConfig } from '#lib/contract/finance.ts';
   import { percentBp } from '#lib/finance/money.ts';
   import { sameData } from '#lib/contract/sameData.ts';
   import { shareText } from '../entryDraft.ts';
@@ -25,7 +26,7 @@
     rows: MoveRows;
     /** The config's 履歴 (the desk's drawer). */
     onhistory: () => void;
-    /** This member's import rules (their own: RulesPanel.svelte), saved as one op. */
+    /** This member's import rules (their own: RulesPanel.svelte), saved as one op with the tab's Save. */
     me: PersonId;
     rules: FinRules | null;
     onrules: (next: FinRules) => void;
@@ -49,6 +50,7 @@
   /** The save's moves asked about (the preview shown). */
   let asking = $state(false);
   function reset(): void {
+    ruleDraft = rules;
     renamed = new Map();
     renaming = null;
     target = {};
@@ -68,7 +70,16 @@
     ...(sameData(notes, config.notes) ? {} : { notes }),
     ...(bp.A === config.split.A && bp.B === config.split.B ? {} : { split: { A: bp.A!, B: bp.B! } })
   });
-  const dirty = $derived(Object.keys(changed).length > 0);
+  /** The rules as edited (Settings' draft: the record's till a change), reset when the record's change by value. */
+  let ruleDraft = $state.raw<FinRules | null>(null);
+  const rulesJson = $derived(JSON.stringify(rules?.rules ?? []));
+  $effect(() => {
+    void rulesJson;
+    untrack(() => (ruleDraft = rules));
+  });
+  const rulesDirty = $derived(!sameData(ruleDraft?.rules ?? [], rules?.rules ?? []));
+  const cfgDirty = $derived(Object.keys(changed).length > 0);
+  const dirty = $derived(cfgDirty || rulesDirty);
 
   function add(list: string[], v: string, max: number): string[] {
     const s = v.trim().slice(0, max);
@@ -107,7 +118,8 @@
   }
   function send(move: boolean): void {
     asking = false;
-    onsave(changed, move ? moves.map(({ from, to }) => ({ from, to })) : []);
+    if (cfgDirty) onsave(changed, move ? moves.map(({ from, to }) => ({ from, to })) : []);
+    if (rulesDirty && ruleDraft) onrules(ruleDraft);
   }
 </script>
 
@@ -136,9 +148,11 @@
   </section>
 
   <section>
-    <h2>Default split <small>the payer’s share</small></h2>
-    <label><span>{names.A} pays</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.A} aria-label="Default split when {names.A} pays, {names.A}’s %" data-cfg-a />%</span></label>
-    <label><span>{names.B} pays</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.B} aria-label="Default split when {names.B} pays, {names.B}’s %" data-cfg-b />%</span></label>
+    <h2>Default split <small>payer : other</small></h2>
+    <label><span>{names.A} pays</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.A} aria-label="Default split when {names.A} pays, {names.A}’s %" data-cfg-a />%
+      {#if bp.A !== null}<span class="ratio" title="payer : other" data-cfg-ratio="A">{splitText(bp.A)}</span>{/if}</span></label>
+    <label><span>{names.B} pays</span><span class="pct"><input class="input" inputmode="decimal" bind:value={split.B} aria-label="Default split when {names.B} pays, {names.B}’s %" data-cfg-b />%
+      {#if bp.B !== null}<span class="ratio" title="payer : other" data-cfg-ratio="B">{splitText(bp.B)}</span>{/if}</span></label>
   </section>
 
   <section>
@@ -166,7 +180,7 @@
     </div>
   </section>
 
-  <RulesPanel {rules} {me} cats={config.cats} onsave={onrules} />
+  <RulesPanel rules={ruleDraft} {me} cats={config.cats} onchange={(next) => (ruleDraft = next)} />
 
   {#if asking && moves.length}
     <section class="moves" aria-label="Move the rows of the categories changed" data-cfg-moves>
@@ -192,10 +206,10 @@
   {/if}
 
   <footer>
-    <p class="soft">Changes apply to new entries only; a category renamed or removed offers to move its rows.</p>
+    <p class="soft">Save sends every card’s changes, the import rules too (⌘Z undoes them). They apply to new entries only; a category renamed or removed offers to move its rows.</p>
     <button type="button" onclick={onhistory} data-cfg-history>History</button>
-    <button type="button" disabled={!dirty} onclick={reset}>Revert</button>
-    <button type="button" class="primary" disabled={!ok || !dirty} onclick={save} data-cfg-save>Save</button>
+    <button type="button" disabled={!dirty} onclick={reset} data-cfg-revert>Revert</button>
+    <button type="button" class="primary" disabled={!ok || !dirty} onclick={save} data-cfg-save data-dirty={dirty || null}>Save</button>
   </footer>
 </div>
 
@@ -217,6 +231,7 @@
   label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
   .pct { display: flex; align-items: center; gap: 4px; color: var(--ink); }
   .pct input { width: 80px; }
+  .ratio { margin-left: 8px; font-variant-numeric: tabular-nums; }
   .moves { grid-column: 1 / -1; }
   .moves ul { border-top: 0; }
   .moves li { border-bottom: 0; }

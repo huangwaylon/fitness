@@ -1,32 +1,29 @@
 <script lang="ts">
   // The desk's table (DeskApp.svelte), spreadsheet style: rows drawn a window at a time (window.ts), a grid cursor and
-  // range, a cell edited in place, many-cell changes previewed (gridPlan.ts, GridPreview.svelte) and sent as ONE batch;
-  // the formula bar FormulaBar.svelte, the clipboard gridClip.ts, the fill handle fillDrag.ts.
-  // docs/finance.md "The desktop"; the keys are listed in the shortcuts popover below.
+  // range, the keys (gridNav.ts) and the mouse. What they do is the controllers': one cell edited in place
+  // (cellEdit.svelte.ts), the range's ticks, clipboard and many-cell changes previewed and sent as ONE batch
+  // (gridOps.svelte.ts, gridPlan.ts, GridPreview.svelte); the formula bar FormulaBar.svelte, the shortcuts
+  // GridShortcuts.svelte. docs/finance.md "The desktop".
   import { flushSync, onMount, tick, untrack } from 'svelte';
   import { type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { defaultSplitFor } from '#lib/finance/split.ts';
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import { entryTitle, fieldLabel, splitText } from './labels.ts';
   import Icon from '../../ui/Icon.svelte';
   import type { PersonId } from '#lib/types.ts';
   import type { DeskSort, SortKey, Totals } from './filters.ts';
-  import { opBatch, stalePlan, type Batch } from './batches.ts';
-  import { sameData } from '#lib/contract/sameData.ts';
-  import { CLEARABLE, COL_LETTERS as LETTERS, cellText, gridCols, cellWrite, inRange, isMulti, moveBy, nameBox, rangeCols, rangeOf, rangeRows, rangeSum, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
+  import type { Batch } from './batches.ts';
+  import { COL_LETTERS as LETTERS, cellText, gridCols, inRange, isMulti, nameBox, rangeCols, rangeOf, rangeRows, rangeSum, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { gridKey, navInCols, navInRows } from './gridNav.ts';
   import { colResize } from './colResize.ts';
-  import { clearWrites, columnWrites, extendWrites, fillWrites, planWrites, sendable, type GridKind, type GridPlan, type Write } from './gridPlan.ts';
-  import { copyBlock, pastePlan, writeClip } from './gridClip.ts';
-  import { fillDrag } from './fillDrag.ts';
   import FormulaBar from './FormulaBar.svelte';
-  import { newEntryId } from '../source.ts';
-  import { idFor } from './batchKind.ts';
-  import { newDraft } from '../entryDraft.ts';
   import GridPreview from './GridPreview.svelte';
+  import GridShortcuts from './GridShortcuts.svelte';
   import CatPicker from './CatPicker.svelte';
+  import { CellEdit, hasAmount } from './cellEdit.svelte.ts';
+  import { GridOps } from './gridOps.svelte.ts';
+  import type { GridHost } from './gridHost.ts';
 
   interface Props {
     rows: FinEntry[];
@@ -95,23 +92,6 @@
   let anchor = $state<Pos>({ r: 0, c: 0 });
   const range = $derived(rangeOf(anchor, cursor));
   const multi = $derived(isMulti(range));
-  /** The open editor: its row (NEW: the new-row line), column, whether typing opened it (a text box replacing the
-   *  value, any column), and whether it's the formula bar's (the cell then shows the draft as text). */
-  let editing = $state<{ r: number; id: string | null; col: CellCol; typed: boolean; bar?: boolean } | null>(null);
-  let draft = $state('');
-  let refused = $state<{ value: string; error: string } | null>(null);
-  const cellError = $derived(refused && refused.value === draft ? refused.error : null);
-  /** The new-row line's entry as typed so far (kept till it's valid and sent, or Esc); `psSet`: its share typed (else
-   *  the payer's default follows the payer). */
-  let fresh = $state<FinEntry | null>(null);
-  let psSet = false;
-  // newDraft's defaults, as the 追加 dialog and the phone open (the old app's form: the first category, only a guess)
-  const blank = (): FinEntry => ({ id: '', k: 'x', d: today, amt: 0, payer: me, ps: defaultSplitFor(config, me), desc: '', cat: newDraft(me, today, config).cat });
-  const newRow = $derived(fresh ?? blank());
-  /** The new-row line's entry has an amount (cellWrite took it: an expense's, a refund's negative too), so it can go. */
-  const hasAmount = (e: FinEntry | null): e is FinEntry => !!e && e.amt !== 0;
-  /** The last row checked (shift-click ranges from it). */
-  let checkAnchor = -1;
   let dragging = false;
   let help = $state(false);
   let helpBtn = $state<HTMLButtonElement>();
@@ -122,6 +102,21 @@
   const say = (t: string): void => {
     live = live === t ? `${t}​` : t;
   };
+
+  // ---- the controllers: one cell's edit, the range's ticks, clipboard and plans ----
+  const host: GridHost = {
+    get rows() { return rows; }, get all() { return all; }, get bal() { return bal; }, get names() { return names; }, get cats() { return cats; },
+    get config() { return config; }, get me() { return me; }, get today() { return today; }, get selected() { return selected; }, get editable() { return editable; },
+    get cols() { return COLS; }, get NEW() { return NEW; }, get page() { return page; },
+    get cursor() { return cursor; }, set cursor(p) { cursor = p; }, get anchor() { return anchor; }, set anchor(p) { anchor = p; },
+    get range() { return range; }, get multi() { return multi; },
+    setCursor: (p, extend) => setCursor(p, extend), reveal: (r) => reveal(r), say, onsend: (b) => onsend(b), onselect: (n) => onselect(n), onlocked: () => onlocked(),
+    current: (t, id) => current(t, id), pressed: () => pressed(),
+    get wrap() { return wrap; }, get scroller() { return scroller; }, get clip() { return clip; }
+  };
+  const edit = new CellEdit(host);
+  const ops = new GridOps(host, edit.clearFresh);
+  edit.ops = ops;
 
   // ---- column widths (a header's grip; kept on this computer) ----
   const WKEY = 'island.money.desk.cols';
@@ -161,27 +156,13 @@
   });
 
   const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '') + formatYen(Math.abs(n));
-  const entryAt = (r: number): FinEntry | undefined => (r === NEW ? (editable ? newRow : undefined) : rows[r]);
-
-  /** A cell's value as its editor starts with it (and cellWrite reads it back). */
-  function valueOf(e: FinEntry, col: CellCol): string {
-    switch (col) {
-      case 'd': return e.d;
-      case 'desc': return e.desc;
-      case 'cat': return e.cat;
-      case 'payer': return e.payer;
-      // (exact: 33.33 kept, so an edit left unchanged writes nothing back)
-      case 'ps': return String(e.ps / 100);
-      case 'amt': return e.amt ? String(e.amt) : '';
-    }
-  }
 
   // ---- the cursor ----
   const cellEl = (r: number, c: number) => scroller?.querySelector<HTMLElement>(`[data-r="${r}"] [data-c="${c}"]`);
   /** The cursor to `p` (`extend`: the range's anchor kept), scrolled to and focused. Leaving the new-row line with a
    *  valid entry sends it. */
   function setCursor(p: Pos, extend = false): void {
-    if (cursor.r === NEW && p.r !== NEW && hasAmount(fresh)) addFresh();
+    if (cursor.r === NEW && p.r !== NEW && hasAmount(edit.fresh)) edit.addFresh();
     cursor = p;
     if (!extend) anchor = p;
     reveal(p.r);
@@ -196,93 +177,12 @@
     top = scroller.scrollTop;
   }
 
-  // ---- one cell's edit ----
-  function startEdit(r: number, c: number, typed?: string): void {
-    const e = entryAt(r);
-    const col = COLS[c];
-    if (!e) return;
-    if (!editable) return onlocked();
-    if (!writable(e, col)) return say(`${fieldLabel(col)} is read-only`);
-    cursor = { r, c };
-    reveal(r);
-    editing = { r, id: r === NEW ? null : e.id, col, typed: typed !== undefined };
-    draft = typed ?? valueOf(e, col);
-    refused = null;
-    // (focused at once, inside the key's own event: an IME's first key then composes in the editor)
-    flushSync();
-    const el = scroller?.querySelector<HTMLInputElement | HTMLSelectElement>('[data-desk-edit]');
-    el?.focus();
-    if (el instanceof HTMLInputElement && el.type === 'text') {
-      if (typed === undefined) el.select();
-      else el.setSelectionRange(el.value.length, el.value.length);
-    }
-  }
-
-  /** The edit saved (when changed), then the cursor moved by `dir` (an arrow key's name). `every` (⌘Enter, a range):
-   *  the value into every selected cell of the column, previewed. A refused value keeps the editor (focused again
-   *  unless the focus left it: `blur`). */
-  function commit(dir: string | null = null, blur = false, every = false): void {
-    if (!editing) return;
-    const { r, id, col } = editing;
-    // (from every entry: a row another device's change moved out of the view still takes the edit)
-    const e = r === NEW ? newRow : all.find((x) => x.id === id);
-    if (!e) return void (editing = null);
-    const out = cellWrite(e, col, draft, names, cats);
-    if ('skip' in out) return void (editing = null);
-    if ('error' in out) {
-      refused = { value: draft, error: out.error };
-      if (!blur) void tick().then(() => wrap?.querySelector<HTMLElement>('[data-desk-edit]')?.focus());
-      return;
-    }
-    editing = null;
-    refused = null;
-    if (every && multi && r !== NEW) return openPlan('multi', columnWrites(range, cursor.c, draft, rows, COLS));
-    if (r === NEW) {
-      const next = { ...out };
-      if (col === 'ps') psSet = true;
-      if (col === 'payer' && !psSet && next.k === 'x') next.ps = defaultSplitFor(config, next.payer);
-      fresh = next;
-      if (dir === 'ArrowDown') {
-        if (hasAmount(next)) return (addFresh(), setCursor({ r: NEW, c: cursor.c }));
-        say('Enter an amount to add it');
-        return setCursor({ r, c: cursor.c });
-      }
-    } else if (!sameData(e, out)) void onsend(opBatch(idFor('edit'), `Edited: ${entryTitle(e)}`, 'fin_e', e, out));
-    if (blur) return;
-    setCursor((dir && moveBy(dir, false, { r, c: cursor.c }, NEW + 1, NC, page)) || { r, c: cursor.c });
-  }
-  function cancel(): void {
-    editing = null;
-    refused = null;
-    setCursor(cursor, true);
-  }
-
-  /** The new-row line's entry sent as a new 支出 (or 精算), the line empty again. */
-  function addFresh(): void {
-    if (!hasAmount(fresh)) return;
-    const e: FinEntry = { ...fresh, id: newEntryId() };
-    fresh = null;
-    psSet = false;
-    void onsend(opBatch(idFor('line'), `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, e));
-    say(`Added: ${e.d} ${e.desc} ${formatYen(e.amt)}`);
-  }
-
-  function editKeys(ev: KeyboardEvent): void {
-    ev.stopPropagation();
-    // (an IME's key: Safari ends the composition before the Return that picks a candidate, isComposing false, keyCode 229;
-    // its Esc too: neither saves nor drops the cell)
-    if (ev.isComposing || ev.keyCode === 229) return;
-    if (ev.key === 'Enter') (ev.preventDefault(), commit(ev.shiftKey ? 'ArrowUp' : 'ArrowDown', false, ev.metaKey || ev.ctrlKey));
-    else if (ev.key === 'Escape') (ev.preventDefault(), cancel());
-    else if (ev.key === 'Tab') (ev.preventDefault(), commit(ev.shiftKey ? 'ArrowLeft' : 'ArrowRight'));
-  }
-
   // ---- the grid's keys (gridNav.ts gridKey: what each does) ----
   function gridKeys(ev: KeyboardEvent): void {
     // (a row's checkbox and 履歴 button keep their own keys)
-    if (editing || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLButtonElement || ev.target instanceof HTMLSelectElement) return;
+    if (edit.editing || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLButtonElement || ev.target instanceof HTMLSelectElement) return;
     const a = gridKey({ key: ev.key, meta: ev.metaKey || ev.ctrlKey, shift: ev.shiftKey, alt: ev.altKey, ime: ev.keyCode === 229 },
-      { cursor, rows: NR, cols: NC, page, newRow: NEW, editable, multi, help, fresh: !!fresh, ready: hasAmount(fresh) });
+      { cursor, rows: NR, cols: NC, page, newRow: NEW, editable, multi, help, fresh: !!edit.fresh, ready: hasAmount(edit.fresh) });
     if (!a) return;
     if (!('keep' in a && a.keep)) (ev.preventDefault(), ev.stopPropagation());
     const { r, c } = cursor;
@@ -292,31 +192,32 @@
         onsort(COLS[c]);
         // (the rows redrawn in their new order: the keys kept on the cursor cell)
         return void tick().then(() => setCursor(cursor));
-      case 'copy': return copy();
-      case 'paste': return armPaste();
-      case 'fill': return fill();
+      case 'copy': return ops.copy();
+      case 'paste': return ops.armPaste();
+      case 'fill': return ops.fill();
       case 'all': return onselect(new Set(rows.map((x) => x.id)));
       case 'locked': return onlocked();
       case 'none': return;
       case 'history': return void (rows[r] && history(r, rows[r]));
-      case 'edit': return startEdit(r, c);
-      case 'add': return (addFresh(), setCursor({ r: NEW, c }));
-      case 'clear': return clear();
+      case 'edit': return edit.start(r, c);
+      case 'add': return (edit.addFresh(), setCursor({ r: NEW, c }));
+      case 'clear': return ops.clear();
       case 'help': return showHelp(a.on);
       case 'collapse': return setCursor(cursor);
-      case 'drop': return void ((fresh = null), (psSet = false), say('New row discarded'));
-      case 'toggle': return toggle(r, a.shift);
-      case 'type': return startEdit(r, c, a.text);
+      case 'drop': return void (edit.drop(), say('New row discarded'));
+      case 'toggle': return ops.toggle(r, a.shift);
+      case 'type': return edit.start(r, c, a.text);
     }
   }
 
   // ---- the mouse: a click the cursor, a drag or shift-click a range ----
   function down(ev: PointerEvent, r: number, c: number): void {
-    if (ev.button !== 0 || (editing && editing.r === r && COLS[c] === editing.col)) return;
-    if (editing) {
-      commit(null, true);
+    const open = edit.editing;
+    if (ev.button !== 0 || (open && open.r === r && COLS[c] === open.col)) return;
+    if (open) {
+      edit.commit(null, true);
       // (refused: the editor kept, with the keys, till it's fixed or Esc drops it; never a cursor moved under it)
-      if (editing) return (ev.preventDefault(), void wrap?.querySelector<HTMLElement>('[data-desk-edit]')?.focus());
+      if (edit.editing) return (ev.preventDefault(), void wrap?.querySelector<HTMLElement>('[data-desk-edit]')?.focus());
     }
     dragging = true;
     setCursor({ r, c }, ev.shiftKey);
@@ -324,95 +225,9 @@
   function over(r: number, c: number): void {
     if (dragging && (cursor.r !== r || cursor.c !== c)) cursor = { r, c };
   }
-
-  function toggle(r: number, shift: boolean): void {
-    const next = new Set(selected);
-    const id = rows[r].id;
-    const on = !next.has(id);
-    if (shift && checkAnchor >= 0) for (let i = Math.min(checkAnchor, r); i <= Math.max(checkAnchor, r); i++) on ? next.add(rows[i].id) : next.delete(rows[i].id);
-    else on ? next.add(id) : next.delete(id);
-    checkAnchor = r;
-    onselect(next);
-  }
   const allOn = $derived(rows.length > 0 && rows.every((e) => selected.has(e.id)));
+  const onpaste = (ev: ClipboardEvent): void => ops.onpaste(ev, !!edit.editing);
 
-  // ---- the clipboard (gridClip.ts): ⌘C a range as TSV, ⌘V a block (the hidden box takes the browser's own paste) ----
-  function copy(): void {
-    const block = copyBlock(range, rows, names, bal, COLS);
-    if (!block) return;
-    writeClip(block.text, clip);
-    setCursor(cursor, true);
-    say(`Copied ${block.rows} × ${block.cols} cells`);
-  }
-  function armPaste(): void {
-    if (!clip) return;
-    clip.value = '';
-    clip.focus({ preventScroll: true });
-  }
-  function onpaste(ev: ClipboardEvent): void {
-    if (editing) return;
-    const text = ev.clipboardData?.getData('text/plain') ?? '';
-    ev.preventDefault();
-    ev.stopPropagation();
-    setCursor(cursor, true);
-    if (!editable) return onlocked();
-    paste(text);
-  }
-  function paste(text: string): void {
-    const p = pastePlan(text, range, NEW, rows, COLS);
-    if (!p) return;
-    if ('say' in p) return say(p.say);
-    openPlan('paste', p.writes, p.beyond);
-  }
-
-  // ---- many cells at once: previewed (a clear sent at once: memos and categories move no balance) ----
-  let plan = $state<GridPlan | null>(null);
-  let fixes = $state<Write[]>([]);
-  function openPlan(kind: GridKind, writes: Write[], beyond = { rows: 0, cols: 0 }): void {
-    const p = planWrites(kind, writes, all, names, cats, idFor(kind === 'clear' ? 'clear' : 'grid'), beyond);
-    fixes = p.issues.map(({ error: _e, ...w }) => w);
-    plan = p;
-    say(`${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row changes' : 'rows change'}${p.issues.length ? `; ${p.issues.length} ${p.issues.length === 1 ? 'cell can’t' : 'cells can’t'} be read` : ''}`);
-  }
-  function fix(w: Write, text: string): void {
-    if (!plan) return;
-    const writes = plan.writes.map((x) => (x.id === w.id && x.col === w.col ? { ...x, text } : x));
-    plan = planWrites(plan.kind, writes, all, names, cats, plan.batch.id, plan.beyond);
-  }
-  async function sendPlan(p: GridPlan): Promise<void> {
-    // (a row changed since, by another device: planned again over it and shown again, never written over it)
-    if (stalePlan(p, current)) {
-      plan = planWrites(p.kind, p.writes, all, names, cats, idFor(p.kind === 'clear' ? 'clear' : 'grid'), p.beyond);
-      return say('Changed elsewhere, so the preview was updated');
-    }
-    plan = null;
-    await onsend(p.batch);
-    say(p.batch.label);
-  }
-  function fill(): void {
-    const writes = fillWrites(range, rows, names, COLS);
-    if (!writes.length) return say('Nothing to fill down');
-    openPlan('fill', writes);
-  }
-  /** Delete: one row's memo / category emptied at once, more rows' previewed first. */
-  function clear(): void {
-    if (cursor.r === NEW && !multi) {
-      const col = COLS[cursor.c];
-      if (fresh && CLEARABLE.includes(col)) fresh = { ...fresh, [col]: '' };
-      return;
-    }
-    const writes = clearWrites(range, rows, COLS);
-    if (!writes.length) return say('Only memos and categories can be cleared');
-    const p = planWrites('clear', writes, all, names, cats, idFor('clear'));
-    if (!sendable(p)) return say('Nothing to clear');
-    if (p.batch.ops.length > 1) return openPlan('clear', writes);
-    void onsend(p.batch);
-    say(`Cleared memos and categories in ${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row' : 'rows'}`);
-  }
-  const rowLabel = (id: string): string => {
-    const e = rows.find((x) => x.id === id);
-    return e ? entryTitle(e) : id;
-  };
   /** The shortcuts shown or hidden; shown, the focus on their ✕; hidden, back where it was. */
   function showHelp(on: boolean): void {
     if (on === help) return;
@@ -424,14 +239,6 @@
     } else (helpFrom?.isConnected ? helpFrom : helpBtn)?.focus();
   }
 
-  /** An editing control focused and its text chosen as it appears (a typed start keeps the caret at the end). */
-  function grab(el: HTMLInputElement | HTMLSelectElement): void {
-    queueMicrotask(() => {
-      if (document.activeElement === el) return;
-      el.focus();
-      if (el instanceof HTMLInputElement && el.type === 'text' && !editing?.typed) el.select();
-    });
-  }
   /** A row's 履歴: the cursor on its memo (the gutter lit, the focus there to come back to), then the drawer. */
   function history(r: number, e: FinEntry): void {
     cursor = anchor = { r, c: COLS.indexOf('desc') };
@@ -442,7 +249,7 @@
 
   // ---- the formula bar (FormulaBar.svelte): the name box and the cursor cell's text, edited there through commit ----
   const refText = $derived(ticking ? '' : nameBox(range));
-  const curEntry = $derived(entryAt(cursor.r));
+  const curEntry = $derived(edit.entryAt(cursor.r));
   const curCol = $derived(COLS[cursor.c]);
   const barText = $derived.by(() => {
     const e = curEntry;
@@ -451,27 +258,6 @@
     return cellText(e, curCol, names, bal.get(e.id));
   });
   const barWritable = $derived(editable && !ticking && !!curEntry && writable(curEntry, curCol));
-  /** The bar focused on a writable cell: its edit opens (the draft the cell's text, as a copy writes it); a cell's
-   *  refused value open, that editor stays. */
-  function barFocus(): void {
-    if (!barWritable || editing?.bar) return;
-    if (editing) {
-      commit(null, true);
-      if (editing) return;
-    }
-    const e = entryAt(cursor.r)!;
-    editing = { r: cursor.r, id: cursor.r === NEW ? null : e.id, col: COLS[cursor.c] as CellCol, typed: false, bar: true };
-    draft = barText;
-    refused = null;
-  }
-  /** The bar left: saved, unless a toolbar control took the press (Undo, Add, a filter, a tab: the draft dropped, never
-   *  sent under it; WebKit focuses no clicked button, so the press says where). */
-  function barBlur(ev: FocusEvent): void {
-    if (!editing?.bar) return;
-    const to = (ev.relatedTarget as Element | null) ?? (document.activeElement === ev.currentTarget ? null : pressed());
-    if (to?.closest('[data-desk-tools], [data-desk-top], footer.status')) return void ((editing = null), (refused = null));
-    commit(null, true);
-  }
 
   // ---- Sum of the range's amounts (grid.ts rangeSum) ----
   const sum = $derived(rangeSum(range, rows, COLS.indexOf('amt')));
@@ -481,13 +267,8 @@
   $effect.pre(() => {
     if (editable) return;
     untrack(() => {
-      if (editing) commit(null, true);
-      editing = null;
-      refused = null;
-      if (hasAmount(fresh)) addFresh();
-      fresh = null;
-      psSet = false;
-      plan = null;
+      edit.close();
+      ops.plan = null;
       if (selected.size) onselect(new Set());
     });
   });
@@ -496,44 +277,26 @@
     const n = NC;
     untrack(() => keepNav(navInCols({ cursor, anchor }, n)));
   });
-  // ---- the fill handle (fillDrag.ts): dragged down, the range grows down; let go, the block repeated into the rows
-  // below it, previewed ----
-  function fillStart(ev: PointerEvent): void {
-    if (ev.button !== 0) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    const g0 = range;
-    fillDrag({
-      g0, c: cursor.c, n: rows.length, rowH: ROW_H,
-      body: () => (scroller ? { top: scroller.getBoundingClientRect().top, height: scroller.clientHeight, scrollTop: scroller.scrollTop } : null),
-      onmove: (n) => ((cursor = n.cursor), (anchor = n.anchor)),
-      onend: (last) => {
-        const writes = last > g0.r1 ? extendWrites(g0, last, rows, names, COLS) : [];
-        if (writes.length) openPlan('fill', writes);
-        else if (last > g0.r1) say('Nothing to fill down');
-        else setCursor(cursor, true);
-      }
-    });
-  }
 </script>
+
 
 <svelte:window onpointerup={() => (dragging = false)} />
 
 {#snippet editor(e: FinEntry, col: CellCol, typed: boolean)}
   {#if col === 'cat'}
     <!-- (Settings' categories only, or the row's own: catPick.ts; the marked one taken before the grid's Enter or Tab) -->
-    <CatPicker {cats} bind:value={draft} keep={e.cat} label={fieldLabel(col)} use={grab} onkeys={editKeys} onpick={() => commit(null)} onblur={() => commit(null, true)}
-      error={cellError} errorId="desk-cell-error" data-desk-edit />
+    <CatPicker {cats} bind:value={edit.draft} keep={e.cat} label={fieldLabel(col)} use={edit.grab} onkeys={edit.keys} onpick={() => edit.commit(null)} onblur={() => edit.commit(null, true)}
+      error={edit.cellError} errorId="desk-cell-error" data-desk-edit />
   {:else if typed || col === 'desc' || col === 'amt' || col === 'ps' || col === 'd'}
-    <input type={col === 'd' && !typed ? 'date' : 'text'} inputmode={col === 'amt' || col === 'ps' ? 'numeric' : undefined} bind:value={draft} use:grab
-      onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)}
-      aria-invalid={cellError ? 'true' : undefined} aria-describedby={cellError ? 'desk-cell-error' : undefined} autocomplete="off" spellcheck="false" data-desk-edit />
+    <input type={col === 'd' && !typed ? 'date' : 'text'} inputmode={col === 'amt' || col === 'ps' ? 'numeric' : undefined} bind:value={edit.draft} use:edit.grab
+      onkeydown={edit.keys} onblur={() => edit.commit(null, true)} aria-label={fieldLabel(col)}
+      aria-invalid={edit.cellError ? 'true' : undefined} aria-describedby={edit.cellError ? 'desk-cell-error' : undefined} autocomplete="off" spellcheck="false" data-desk-edit />
   {:else}
-    <select bind:value={draft} use:grab onkeydown={editKeys} onblur={() => commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
+    <select bind:value={edit.draft} use:edit.grab onkeydown={edit.keys} onblur={() => edit.commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
       <option value="A">{names.A}</option><option value="B">{names.B}</option>
     </select>
   {/if}
-  {#if cellError}<span class="cellerr" id="desk-cell-error" role="alert" data-desk-cell-error>{cellError}</span>{/if}
+  {#if edit.cellError}<span class="cellerr" id="desk-cell-error" role="alert" data-desk-cell-error>{edit.cellError}</span>{/if}
 {/snippet}
 
 {#snippet value(e: FinEntry, col: GridCol, b: number | undefined)}
@@ -551,12 +314,12 @@
 
 {#snippet handle()}
   <!-- svelte-ignore a11y_no_static_element_interactions (a mouse's handle; ⌘D is the key) -->
-  <span class="fill" title="Drag down to fill (⌘D)" aria-hidden="true" onpointerdown={fillStart} data-desk-fill></span>
+  <span class="fill" title="Drag down to fill (⌘D)" aria-hidden="true" onpointerdown={(ev) => ops.fillStart(ev)} data-desk-fill></span>
 {/snippet}
 
 <div class="wrap" bind:this={wrap} style:--cols={cols} style:--row-h="{ROW_H}px">
-  <FormulaBar ref={refText} text={barText} writable={barWritable} open={!!editing?.bar} bind:draft error={cellError} label="{fieldLabel(curCol)}, row {cursor.r + 1}"
-    {editable} {help} bind:helpBtn onfocus={barFocus} onblur={barBlur} onkeys={editKeys} {onlocked} onhelp={() => showHelp(!help)} />
+  <FormulaBar ref={refText} text={barText} writable={barWritable} open={!!edit.editing?.bar} bind:draft={edit.draft} error={edit.cellError} label="{fieldLabel(curCol)}, row {cursor.r + 1}"
+    {editable} {help} bind:helpBtn onfocus={() => edit.barFocus(barWritable, barText)} onblur={(ev) => edit.barBlur(ev)} onkeys={edit.keys} {onlocked} onhelp={() => showHelp(!help)} />
 
   <div class="table" role="grid" aria-rowcount={rows.length + 3} aria-colcount={HEADS.length} aria-multiselectable="true" aria-label={editable ? 'Entries (arrows move, type to edit, ? for shortcuts)' : 'Entries, view only (arrows move, Edit to make changes, ? for shortcuts)'}
     aria-readonly={!editable} data-desk-table data-rows={rows.length} data-editable={editable}>
@@ -592,26 +355,26 @@
           {@const r = first + i}
           {@const b = bal.get(e.id)}
           <div class="row" role="row" aria-rowindex={r + 2} aria-selected={selected.has(e.id)} style:top="{r * ROW_H}px"
-            class:sel={selected.has(e.id)} class:here={cursor.r === r} class:tail={r === range.r1} class:editing={editing?.r === r} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
+            class:sel={selected.has(e.id)} class:here={cursor.r === r} class:tail={r === range.r1} class:editing={edit.editing?.r === r} class:gone={e.del !== undefined} class:wait={pending.has(e.id)} data-r={r} data-id={e.id}>
             <div class="td gut" role="gridcell" aria-colindex="1">
               {#if editable}<input type="checkbox" tabindex="-1" aria-label="Select {entryTitle(e)}" checked={selected.has(e.id)}
-                onclick={(ev) => toggle(r, ev.shiftKey)} data-desk-check />{/if}
+                onclick={(ev) => ops.toggle(r, ev.shiftKey)} data-desk-check />{/if}
               <button type="button" class="hist" tabindex="-1" aria-label="History of {entryTitle(e)}" title="History" onclick={() => history(r, e)} data-desk-history><Icon name="clock" size={13} stroke={2} /></button>
               <span class="rn" aria-hidden="true">{r + 1}</span>
             </div>
             {#each COLS as col, c (col)}
-              {@const on = editing?.r === r && editing.col === col}
+              {@const on = edit.editing?.r === r && edit.editing.col === col}
               {@const inr = !ticking && multi && inRange(range, r, c)}
               {@const cur = !ticking && cursor.r === r && cursor.c === c}
               <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the grid's keys: gridKeys) -->
-              <div class="td c-{col}" class:num={NUM.includes(col)} class:open={on && !editing?.bar}
-                class:ro={!writable(e, col)} class:bad={on && !!cellError} class:cur class:inr class:hcell={editable && !editing && !ticking && r === range.r1 && c === range.c1}
+              <div class="td c-{col}" class:num={NUM.includes(col)} class:open={on && !edit.editing?.bar}
+                class:ro={!writable(e, col)} class:bad={on && !!edit.cellError} class:cur class:inr class:hcell={editable && !edit.editing && !ticking && r === range.r1 && c === range.c1}
                 class:et={inr && r === range.r0} class:eb={inr && r === range.r1} class:el={inr && c === range.c0} class:er={inr && c === range.c1}
                 role="gridcell" aria-colindex={c + 2} aria-selected={inr || undefined} tabindex={cursor.r === r && cursor.c === c ? 0 : -1}
-                data-c={c} data-col={col} onpointerdown={(ev) => down(ev, r, c)} onpointerenter={() => over(r, c)} ondblclick={() => startEdit(r, c)} aria-readonly={!writable(e, col)}>
-                {#if on && editing?.bar}<span class="v">{draft}</span>
-                {:else if on && writable(e, col)}{@render editor(e, col, editing!.typed)}
-                {:else}{@render value(e, col, b)}{/if}{#if editable && !editing && !ticking && r === range.r1 && c === range.c1}{@render handle()}{/if}
+                data-c={c} data-col={col} onpointerdown={(ev) => down(ev, r, c)} onpointerenter={() => over(r, c)} ondblclick={() => edit.start(r, c)} aria-readonly={!writable(e, col)}>
+                {#if on && edit.editing?.bar}<span class="v">{edit.draft}</span>
+                {:else if on && writable(e, col)}{@render editor(e, col, edit.editing!.typed)}
+                {:else}{@render value(e, col, b)}{/if}{#if editable && !edit.editing && !ticking && r === range.r1 && c === range.c1}{@render handle()}{/if}
               </div>
             {/each}
           </div>
@@ -619,21 +382,21 @@
         {#if editable}
         <!-- the new-row line: typing here makes a new 支出 (today, paid by me, my default share, the first category: newDraft's), sent once it has an
              amount and Enter is pressed or the cursor leaves the line; Esc drops it -->
-        <div class="row new" class:drafting={!!fresh} class:here={cursor.r === NEW} class:editing={editing?.r === NEW} role="row" aria-rowindex={NEW + 2} style:top="{NEW * ROW_H}px" data-r={NEW} data-desk-new>
+        <div class="row new" class:drafting={!!edit.fresh} class:here={cursor.r === NEW} class:editing={edit.editing?.r === NEW} role="row" aria-rowindex={NEW + 2} style:top="{NEW * ROW_H}px" data-r={NEW} data-desk-new>
           <div class="td gut plus" role="gridcell" aria-colindex="1" aria-hidden="true">＋</div>
           {#each COLS as col, c (col)}
-            {@const on = editing?.r === NEW && editing.col === col}
+            {@const on = edit.editing?.r === NEW && edit.editing.col === col}
             <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the grid's keys: gridKeys) -->
-            <div class="td c-{col}" class:num={col === 'ps' || col === 'amt'} class:open={on && !editing?.bar} class:ro={!writable(newRow, col)} class:bad={on && !!cellError}
+            <div class="td c-{col}" class:num={col === 'ps' || col === 'amt'} class:open={on && !edit.editing?.bar} class:ro={!writable(edit.newRow, col)} class:bad={on && !!edit.cellError}
               class:cur={!ticking && cursor.r === NEW && cursor.c === c}
               role="gridcell" aria-colindex={c + 2} tabindex={cursor.r === NEW && cursor.c === c ? 0 : -1} data-c={c} data-col={col}
-              onpointerdown={(ev) => down(ev, NEW, c)} ondblclick={() => startEdit(NEW, c)} aria-readonly={!writable(newRow, col)}>
-              {#if on && editing?.bar}<span class="v">{draft}</span>
-              {:else if on}{@render editor(newRow, col, editing!.typed)}
-              {:else if col === 'desc' && !fresh}<span class="v hint">New row (type to add)</span>
-              {:else if col === 'amt' && !newRow.amt}<span class="v hint">Amount</span>
+              onpointerdown={(ev) => down(ev, NEW, c)} ondblclick={() => edit.start(NEW, c)} aria-readonly={!writable(edit.newRow, col)}>
+              {#if on && edit.editing?.bar}<span class="v">{edit.draft}</span>
+              {:else if on}{@render editor(edit.newRow, col, edit.editing!.typed)}
+              {:else if col === 'desc' && !edit.fresh}<span class="v hint">New row (type to add)</span>
+              {:else if col === 'amt' && !edit.newRow.amt}<span class="v hint">Amount</span>
               {:else if col === 'del' || col === 'bal' || col === 'id'}{''}
-              {:else}<span class="v soft">{@render value(newRow, col, undefined)}</span>
+              {:else}<span class="v soft">{@render value(edit.newRow, col, undefined)}</span>
               {/if}
             </div>
           {/each}
@@ -662,38 +425,11 @@
     </div>
   </div>
 
-  {#if help}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc closes it) -->
-    <div class="help" role="dialog" aria-label="Keyboard shortcuts" tabindex="-1" data-desk-shortcuts
-      onkeydown={(ev) => ev.key === 'Escape' && (ev.preventDefault(), ev.stopPropagation(), showHelp(false))}>
-      <div class="helphead"><strong>Keyboard shortcuts</strong><button type="button" class="x" aria-label="Close" onclick={() => showHelp(false)}>Close</button></div>
-      <p class="needs">Marked ✎: only with Edit on (⌘E).</p>
-      <dl>
-        <dt>⌘E</dt><dd>Edit on / off (off again after 10 minutes idle)</dd>
-        <dt>↑ ↓ ← →</dt><dd>Move (⌘ to the edge, Home / End to the row’s ends, PageUp / PageDown)</dd>
-        <dt>Shift + arrows / drag</dt><dd>Select a range (or Shift + click)</dd>
-        <dt>Type ✎</dt><dd>Edit, replacing the value</dd>
-        <dt>Enter / F2 ✎</dt><dd>Edit, keeping the value (or double-click, or the bar above)</dd>
-        <dt>Enter / Shift + Enter ✎</dt><dd>Save and move down / up</dd>
-        <dt>Tab / Shift + Tab</dt><dd>Save and move right / left</dd>
-        <dt>Esc</dt><dd>Stop editing, clear the range</dd>
-        <dt>Delete ✎</dt><dd>Clear memos and categories (rows stay)</dd>
-        <dt>⌘C</dt><dd>Copy the range (works with spreadsheets)</dd>
-        <dt>⌘V ✎</dt><dd>Paste a block (previewed first)</dd>
-        <dt>⌘D ✎</dt><dd>Fill down · drag the corner to repeat the block down</dd>
-        <dt>⌘Enter ✎</dt><dd>Put the typed value in the whole column of the range</dd>
-        <dt>⌘Z</dt><dd>Undo (a paste all at once; a grid change only with Edit on)</dd>
-        <dt>Space / ⌘A ✎</dt><dd>Select the row / all shown</dd>
-        <dt>⌥Enter</dt><dd>The row’s History</dd>
-        <dt>⌘⇧S</dt><dd>Sort by the column (again: the other way)</dd>
-        <dt>/</dt><dd>Search</dd>
-      </dl>
-    </div>
-  {/if}
+  {#if help}<GridShortcuts onclose={() => showHelp(false)} />{/if}
   <div class="vh" aria-live="polite" data-grid-live>{live}</div>
 </div>
 
-<GridPreview {plan} {fixes} {names} {rowLabel} onfix={fix} onsend={(p) => void sendPlan(p)} onclose={() => ((plan = null), setCursor(cursor, true))} />
+<GridPreview plan={ops.plan} fixes={ops.fixes} {names} rowLabel={ops.rowLabel} onfix={(w, t) => ops.fix(w, t)} onsend={(p) => void ops.send(p)} onclose={() => ((ops.plan = null), setCursor(cursor, true))} />
 
 <style>
   /* (お金's palette, set on the desk: ../fin-palette.css) Sheets' grid in it: white cells, 1px --line gridlines on every
@@ -799,14 +535,4 @@
   .sel-info { display: inline-flex; gap: 14px; align-items: center; }
   .soft { color: var(--ink-2); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .help {
-    position: absolute; top: 36px; right: 8px; z-index: 6; width: 440px; max-height: calc(100% - 52px); overflow: auto; padding: 12px 14px; background: var(--f-surface);
-    border: 1px solid var(--line); border-radius: 4px; box-shadow: var(--shadow-overlay); font-size: 13px;
-  }
-  .helphead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .helphead strong { font-weight: 600; font-size: 14px; }
-  .help dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
-  .help dt { font-weight: 600; white-space: nowrap; }
-  .help dd { margin: 0; color: var(--ink-2); }
-  .needs { margin: 0 0 8px; color: var(--ink-2); }
 </style>

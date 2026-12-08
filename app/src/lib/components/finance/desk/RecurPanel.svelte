@@ -2,7 +2,7 @@
   // 定期 on the desk (DeskApp.svelte): every recurring cost with all its fields, and the last 12 months' grid (recorded,
   // due, not scheduled); a due month of a fixed amount recorded with a click (its instance id: a second click, or a
   // phone's tap, is the same entry). Retired by 終了, never deleted (the instance ids link it to its months).
-  import { FIN_DESC, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+  import { FIN_DESC, isMonthKey, splitText, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
   import { formatYen, parseDay, percentBp } from '#lib/finance/money.ts';
   import { instanceDraft, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
@@ -101,8 +101,8 @@
       <select class="input" bind:value={f.payer}><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
     </label>
     <label title="Blank if it varies"><span>Amount (optional)</span><input class="input" inputmode="numeric" bind:value={f.amt} data-r-amt /></label>
-    <label title="{names[f.payer]}’s share %; blank for the default split"><span>Split (optional)</span><input class="input" inputmode="decimal" bind:value={f.share}
-      placeholder="{shareText(defaultSplitFor(config, f.payer))}%" data-r-share /></label>
+    <label title="{names[f.payer]}’s share %; blank for the default split"><span>Split (optional) <span class="ratio" data-r-ratio>{splitText(shareV === null || Number.isNaN(shareV) ? defaultSplitFor(config, f.payer) : shareV)}</span></span>
+      <input class="input" inputmode="decimal" bind:value={f.share} placeholder="{shareText(defaultSplitFor(config, f.payer))} %" data-r-share /></label>
     <fieldset class="wide months">
       <legend>Months (none chosen: every month)</legend>
       {#each Array.from({ length: 12 }, (_, i) => i + 1) as m (m)}
@@ -150,6 +150,7 @@
   h2 { font-size: 15px; font-weight: 600; margin: 0; }
   h2 small { font-size: 13px; color: var(--ink-2); font-weight: 400; margin-left: 8px; }
   .soft { color: var(--ink-2); }
+  .ratio { color: var(--ink); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; }
   .list, .form, .grid { background: var(--f-surface); border: 1px solid var(--line); padding: 12px; }
   .list header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .list ul { list-style: none; margin: 0; padding: 0; display: grid; max-height: 360px; overflow-y: auto; border-top: 1px solid var(--line); }

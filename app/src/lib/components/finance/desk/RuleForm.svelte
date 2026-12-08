@@ -54,6 +54,6 @@
   label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
   .pats { flex: 1 1 240px; }
   .pct { width: 72px; }
-  .btns { display: flex; gap: 6px; }
+  .btns { display: flex; gap: 6px; margin-left: auto; }
   .err { flex-basis: 100%; margin: 0; color: var(--danger); font-size: 13px; }
 </style>

@@ -193,7 +193,7 @@ const line = (b: FinBank, after: FinBank): Op => opOf('fin_b', b, after);
 
 /** Whether a line's change deletes its entry: only the member's own expense (or refund). A settlement, or an entry the
  *  other member paid, is only unlinked: deleting it would move both balances from a line of one member's statement. */
-export const ownsEntry = (e: FinEntry | undefined, me: PersonId): e is FinEntry => !!e && e.k === 'x' && e.payer === me;
+export const ownsEntry = (e: FinEntry | undefined, me: PersonId): boolean => !!e && e.k === 'x' && e.payer === me;
 
 /** One line's ops for a change (none when it is so already). Shared: its own live expense's split changed; else a new
  *  expense (a refund for money in) of the shop's name linked, or with `relink` its past entry brought back. Personal,
@@ -201,9 +201,9 @@ export const ownsEntry = (e: FinEntry | undefined, me: PersonId): e is FinEntry 
  *  other's entry stays as it is, the line only unlinked from it (ownsEntry). @internal (exported for the tests) */
 export function lineSet(r: BankRow, to: BankSet, me: PersonId, now: number, newId: () => string): Op[] {
   const { b, e } = r;
-  const mine = ownsEntry(e, me);
+  const mine = e && ownsEntry(e, me) ? e : null;
   if (to.k === 'shared') {
-    if (mine) return e.ps === to.ps ? [] : [opOf('fin_e', e, { ...e, ps: to.ps })];
+    if (mine) return mine.ps === to.ps ? [] : [opOf('fin_e', mine, { ...mine, ps: to.ps })];
     if (to.relink && r.past && !e) {
       const { del: _d, ...back } = r.past;
       return [opOf('fin_e', r.past, back), line(b, { ...pendingOf(b), x: r.past.id })];
@@ -212,7 +212,7 @@ export function lineSet(r: BankRow, to: BankSet, me: PersonId, now: number, newI
     const n: FinEntry = { id, k: 'x', d: b.d, amt: -b.yen, payer: me, ps: to.ps, desc: r.label, cat: r.cat };
     return [opOf('fin_e', null, n), line(b, { ...pendingOf(b), x: id })];
   }
-  const ops: Op[] = mine ? [del(e, now)] : [];
+  const ops: Op[] = mine ? [del(mine, now)] : [];
   if (to.k === 'personal') {
     const cat = cleanLine(to.cat ?? r.cat, FIN_CAT);
     if (b.v === 'p' && (b.cat ?? '') === cat) return [];

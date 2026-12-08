@@ -3,7 +3,7 @@
   // dropped, chosen or pasted, read in the browser only (contract/table.ts decodeBytes, parseTable), its format told
   // (contract/sources/ detectSource) and its account picked (those of its format: bankKey.ts acctsOf), read as that
   // account's statement (contract/statement.ts readStatement: oldest first, keyed), then staged line by line
-  // (BankImport.svelte). The default split is kept on this device.
+  // (BankImport.svelte). Its split (this computer's import split) is kept on this device, apart from Settings' default.
   import { acctsOf, ACCOUNTS, type AcctId } from '#lib/contract/bankKey.ts';
   import { isBp, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
   import type { FinBank } from '#lib/contract/finBank.ts';
@@ -122,9 +122,9 @@
       <label>Account
         <select bind:value={acct} data-imp-acct>{#each accts as a (a)}<option value={a}>{ACCOUNTS[a].name}</option>{/each}</select>
       </label>
-      <span class="grp" role="group" aria-label="Default split (payer : other)" title="Each line’s split unless set: payer : other (kept on this computer)">Split
+      <span class="grp" role="group" aria-label="This computer’s import split (payer : other)" title="Each new line’s split unless a rule or a person sets one: payer : other. Kept on this computer, apart from Settings’ default split" data-imp-split-label>This computer’s import split
         {#each SPLIT_PRESETS as bp (bp)}<button type="button" class="mini" aria-pressed={split === bp} onclick={() => setSplit(bp)} data-imp-split={bp}>{splitText(bp)}</button>{/each}
-        <input class="pct" inputmode="decimal" bind:value={splitInput} placeholder={isPreset(split) ? '%' : `${shareText(split)}%`} aria-label="Default split (the payer’s %)"
+        <input class="pct" inputmode="decimal" bind:value={splitInput} placeholder={isPreset(split) ? '%' : `${shareText(split)}%`} aria-label="Import split (the payer’s %)"
           onkeydown={(e) => { const bp = percentBp(splitInput); if (e.key === 'Enter' && bp !== null) setSplit(bp); }} onblur={() => { const bp = percentBp(splitInput); if (bp !== null) setSplit(bp); }} data-imp-share />
       </span>
     </div>

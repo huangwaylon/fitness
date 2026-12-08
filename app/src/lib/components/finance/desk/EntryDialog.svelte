@@ -7,7 +7,7 @@
   // focused. Centred on the desk's window (DeskApp's desk dialogs).
   import { untrack } from 'svelte';
   import Sheet from '../../ui/Sheet.svelte';
-  import { FIN_DESC, finSplit, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
+  import { FIN_DESC, finSplit, splitText, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import { otherOf } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
@@ -115,7 +115,8 @@
         </label>
         <label><span>{t('fin.form.split')}</span>
           <span class="yen"><input class="input" inputmode="decimal" value={shareBox} oninput={(e) => (typedShare = e.currentTarget.value)} aria-invalid={shareError ? 'true' : undefined}
-            title="The payer’s share" aria-label="{t('fin.form.split')} ({t('fin.share', { owner: t('fin.namePossessive', { name: names[d.payer] }) })} %)" data-f-share /><span aria-hidden="true">%</span></span>
+            title="The payer’s share" aria-label="{t('fin.form.split')} ({t('fin.share', { owner: t('fin.namePossessive', { name: names[d.payer] }) })} %)" data-f-share /><span aria-hidden="true">%</span>
+            {#if typed}<span class="ratio" title="payer : other" data-f-ratio>{splitText(draftShare(typed, config))}</span>{/if}</span>
           {#if shareError}<small class="err" role="status" data-f-error="share">{shareError}</small>
           {:else if parts}<small class="soft" data-f-parts>{t('fin.form.breakdown', { payer: names[d.payer], payerAmount: formatYen(parts.payerYen), other: names[other], otherAmount: formatYen(parts.otherYen) })}</small>{/if}
         </label>
@@ -123,7 +124,7 @@
     {/if}
     <div class="acts">
       <button type="button" class="btn paper small" onclick={() => (open = false)} data-f-cancel>{t('fin.cancel')}</button>
-      <button type="submit" class="btn small" data-f-save>{kind === 's' ? t('fin.form.settleSave') : t('fin.save')}</button>
+      <button type="submit" class="btn small" data-f-save>{kind === 's' ? t('fin.form.settleSave') : t('fin.add')}</button>
     </div>
   </form>
 </Sheet>
@@ -144,6 +145,8 @@
   /* ¥ before the amount, % after the split, in the field's row */
   .yen { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; font-weight: 400; }
   .yen .input { flex: 1; min-width: 0; }
+  /* the split as the desk writes it everywhere: payer : other (% only in the box) */
+  .ratio { flex: none; color: var(--ink); font-variant-numeric: tabular-nums; }
   .fromto { display: flex; align-items: end; gap: 10px; }
   .fromto label { flex: 1; }
   .arrow { line-height: var(--input-h); color: var(--ink-2); }
