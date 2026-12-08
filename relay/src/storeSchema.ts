@@ -150,7 +150,8 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   // for the write rules' one-link-an-entry and the entry edits that would break a link (store.ts finRefusal)
   (sql) => void sql.exec(FIN_X_INDEX)
 ];
-export const SCHEMA_V = MIGRATIONS.length;
+/** (relay/src/schemaV.ts: a literal, MIGRATIONS.length, held equal by test/schema.test.ts) */
+export { SCHEMA_V } from './schemaV.ts';
 
 /** The migrations from here on keep `events` as it is (docs/decisions.md#the-events-schema-is-frozen): no non-partial
  *  index on it, no rebuild; a side table or a partial index instead, the rows a step writes estimated in its comment.

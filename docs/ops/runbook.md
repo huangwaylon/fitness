@@ -110,6 +110,10 @@ already has the last relay commit. Secrets: `CLOUDFLARE_*` (§1, plus *Workers S
 3. `npm run deploy` (`scripts/deploy.sh` refuses uncommitted changes or a commit not on `origin/main`: migrations are
    account-wide). Then §2.
 
+**Record check:** after the deploy, `/api` keyless `health`'s `schema_v` must equal `relay/src/schemaV.ts` (bump it with
+a migration; `schema.test.ts` holds it to `MIGRATIONS.length`); else `wrangler rollback` and the run is red. A
+migration that threw: `npm run logs -- --event do.error --since 1h`, fix forward.
+
 **Is live main's?** After `git fetch`:
 ```sh
 sha=$(curl -s https://island-fund-relay.island-fund-relay.workers.dev/health | jq -r .sha)

@@ -155,6 +155,10 @@ describe('the events schema is frozen (docs/decisions.md#the-events-schema-is-fr
     expect(refused('CREATE INDEX IF NOT EXISTS events_side_x ON events_side (id)')).toBeNull();
   });
 
+  it('schemaV.ts says the migrations\' count (relay.yml\'s post-deploy check reads it): bump it with a migration', () => {
+    expect(SCHEMA_V).toBe(MIGRATIONS.length);
+  });
+
   it(`no migration after ${EVENTS_FROZEN_V} indexes events without a WHERE or rebuilds it`, () => {
     expect(EVENTS_FROZEN_V).toBeLessThanOrEqual(MIGRATIONS.length);
     // the record as it is at the frozen version, then each later step run on it, its statements read

@@ -147,3 +147,19 @@ jobs:
             sleep 5
           done
           echo "::error title=Relay not live::/health answers '$got', not $want"; exit 1
+      # the record's migrations ran: /api's keyless health says schema_v (a read, no key: the smoke keys are the test
+      # copy's) equal to src/schemaV.ts; else the previous version back (wrangler rollback) and red
+      - if: steps.need.outputs.go == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          want=$(node -p "require('./src/schemaV.ts').SCHEMA_V")
+          for _ in $(seq 6); do
+            got=$(curl -sS --max-time 10 https://island-fund-relay.island-fund-relay.workers.dev/api --data '{"action":"health"}' | node -p "JSON.parse(require('fs').readFileSync(0)).schema_v" 2>/dev/null || true)
+            [ "$got" = "$want" ] && { echo "the record is at schema $want"; exit 0; }
+            sleep 5
+          done
+          echo "::error title=Record schema::/api health says schema_v '$got', not $want: rolling back"
+          npx wrangler rollback --yes --message "schema_v $got != $want after $(git rev-parse --short HEAD)" || echo "::error::rollback failed: docs/ops/runbook.md §8"
+          exit 1
