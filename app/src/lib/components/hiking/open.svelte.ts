@@ -13,6 +13,10 @@ export const hiking = lazySheet<string | null>(() => import('./HikingSheet.svelt
 
 export const openTrails = (): void => hiking.show(null);
 
+/** A hike day's トレイル button opens the trail here (the friends' viewer's stand-in for this module says false:
+ *  src/pub/hikingOpen.ts, no トレイル sheet there; the day's map link instead). */
+export const TRAIL_LINKS = true;
+
 /** りょこう's hike days: `openTrail(hikeSlugOf(day.hike.gpx))` (travel/DayCard.svelte). */
 export const openTrail = (slug: string): void => hiking.show(slug);
 

@@ -199,7 +199,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - <a id="the-trip-map"></a>**The trip map:** MapLibre on OpenFreeMap in our style; geolocation only on the locate
   button ([travel](travel.md)). Why: open maps, no keys.
 - **Offline:** what a phone showed stays, bounded; areas saved by hand, 150 MB total.
-- **Sharing:** expiring links (`/s#<token>`, 1 week to 1 year), revocable, visits counted without IP/UA/cookies, private
+- **Sharing:** expiring links (`https://umeway.github.io/#<token>`, the friends' viewer; 1 week to 1 year), revocable, visits counted without IP/UA/cookies, private
   values redacted on the relay; anyone manages any link ([travel](travel.md)).
 - **Hike mode navigates only;** position never leaves the phone. **Reference trails from OSM only;** registered hikes
   and YAMAP identity never in the repo ([hiking](hiking.md)).

@@ -23,7 +23,7 @@
   import { fmtM, pick } from './text.ts';
   import { fmtKm } from './units.ts';
   import { hikeSlugOf } from '#lib/hiking/slugs.ts';
-  import { openTrail } from '../hiking/open.svelte.ts';
+  import { openTrail, TRAIL_LINKS } from '../hiking/open.svelte.ts';
 
   interface Props {
     trip: Trip;
@@ -139,7 +139,7 @@
                 {@const trail = hikeSlugOf(d.hike.gpx)}
                 <p class="lv"><b class="sticker {LEVEL[d.hike.level]}">{tr(`travel.hike.${d.hike.level}`)}</b><Txt l={d.hike.where} {note} /></p>
                 <Stats stats={[{ k: tr('travel.hike.drive'), v: d.hike.drive }, { k: tr('travel.hike.route'), v: d.hike.route }, { k: tr('travel.hike.pass'), v: d.hike.pass }]} {note} />
-                {#if trail}
+                {#if trail && TRAIL_LINKS}
                   <button type="button" class="act" data-sfx="open" data-trail-open={trail} onclick={() => openTrail(trail)}><Icon name="mountain" size={15} />{tr('travel.hike.trail')}</button>
                 {:else if d.hike.gpx}
                   <Links links={[{ label: { [lang]: tr('travel.hike.map') }, href: d.hike.gpx }]} {note} />

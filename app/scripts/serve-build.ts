@@ -59,7 +59,7 @@ async function file(path: string): Promise<string | undefined> {
     if (s.isFile()) return path;
     if (s.isDirectory()) return file(join(path, 'index.html'));
   } catch {
-    // a page's own shell, as Pages serves it (`/s` → s.html: scripts/headers.ts)
+    // a page's own shell, as Pages serves it (`/gym` → gym.html: scripts/headers.ts)
     if (!/\.\w+$/.test(path) && existsSync(`${path}.html`)) return `${path}.html`;
   }
   return undefined;

@@ -1,12 +1,11 @@
-// The bare pages (ui-state/paths.ts isBare: ジム's /gym, 共有リンク's /s) on a stranger's phone: the root layout runs bare
+// The bare pages (ui-state/paths.ts isBare: ジム's /gym, お金's /money) on a stranger's phone: the root layout runs bare
 // (routes/+layout.svelte: no app shell, routes/AppShell.svelte, so no week, world, sound nor log), the page names itself
 // (LINE's browser shows the title), its theme-color is the paper's (the island's sky is the island's), and /gym draws
-// with its own Zen Maru Gothic subset (styles/fonts-gym.css), never the app's kana and 常用 files. The Worker and the
-// relay are routed (e2e/gymbot.ts, e2e/share.ts), never fetched.
+// with its own Zen Maru Gothic subset (styles/fonts-gym.css), never the app's kana and 常用 files. The Worker is
+// routed (e2e/gymbot.ts), never fetched.
 import { expect, test, type Page } from './fixtures.ts';
 import { pinnedClock } from './fixtures.ts';
 import { fakeGym, routeGym } from './gymbot.ts';
-import { routeShare, TOKEN } from './share.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -35,14 +34,4 @@ test('/gym: its own title and the paper\'s theme-color, its own font files, no a
   expect(files.filter((f) => /^AppShell\./.test(f) || f.endsWith('.glb'))).toEqual([]);
   // the page in its own family, the app's next (tokens.css --font-zmg)
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Zen Maru Gothic Gym"?, "?Zen Maru Gothic"?,/);
-});
-
-test('/s: its own title and the paper\'s theme-color, no app shell', async ({ page }) => {
-  await routeShare(page, () => ({ ok: true, kind: 'trip', ref: 'nz', exp: '2027-11-20T03:00:00.000Z', data: {} }));
-  const files = asked(page);
-  await page.goto(`s#${TOKEN}`);
-  await expect(page.locator('[data-share-trip="nz"]')).toBeVisible();
-  await expect(page).toHaveTitle(/ニュージーランド · 旅のしおり/);
-  await paper(page);
-  expect(files.filter((f) => /^AppShell\./.test(f))).toEqual([]);
 });

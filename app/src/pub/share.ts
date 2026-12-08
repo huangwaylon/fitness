@@ -3,9 +3,8 @@
 // sharedTrailsOf) as the pages draw it. A guide trail's content, track and Wikimedia photo come from this build
 // (lib/hiking/trails.ts: only SHARE_GUIDE_FIELDS, never its plan or YAMAP record; never the AllTrails pictures), a
 // registered hike's from the snapshot; the photos are the relay's share-scoped route (sharePicPath).
-//   const s = await openShare(location.hash); s.trails, await s.track(t), s.photo(t, 0, 'th')
-import { SHARE_GUIDE_FIELDS, sharePicPath, sharedTrailsOf, tokenFromHash, type SharedHike } from '#lib/contract/share.ts';
-import { shareRead } from '#lib/sync/shareRead.ts';
+//   const s = trailsShare(token, reply.data); s.trails, await s.track(t), s.photo(t, 0, 'th')
+import { SHARE_GUIDE_FIELDS, sharePicPath, sharedTrailsOf, type SharedHike } from '#lib/contract/share.ts';
 import { relayUrl } from '#lib/sync/transport.ts';
 import { TRAILS } from '#lib/hiking/trails.ts';
 import { diffOf, gainOf, guideTime, routeOf } from '#lib/hiking/user.ts';
@@ -98,16 +97,10 @@ export function viewTrails(data: unknown, guide: readonly Trail[] = TRAILS): Vie
   return out;
 }
 
-/** The share the link's fragment names, or why not: `bad` (no token, or not a trails share's), `gone` (off, expired or
- *  unknown alike), `busy`, `offline`. The viewer's one way in. */
-export async function openShare(hash: string): Promise<Share | 'bad' | 'gone' | 'busy' | 'offline'> {
-  const token = tokenFromHash(hash);
-  if (!token) return 'bad';
-  const r = await shareRead(token, false);
-  if (!r.ok) return r.error;
-  if (r.kind !== 'trails') return 'bad';
+/** A trails share's reply (App.svelte reads it: shareRead.ts) as the pages draw it, its photos by `token`. */
+export function trailsShare(token: string, data: unknown): Share {
   return {
-    trails: viewTrails(r.data),
+    trails: viewTrails(data),
     async track(t) {
       if (t.ownTrack) return t.ownTrack;
       const url = fileOf(TRACKS, 'tracks', t.trail.slug, 'json');

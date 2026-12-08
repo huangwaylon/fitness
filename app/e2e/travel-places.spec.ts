@@ -2,7 +2,7 @@
 // invented ones, e2e/places.ts) within 2 km of the focused day's stops and legs, nearest first, a far one left out; the
 // set follows the foot row's day; the layers panel's 保存した場所 row first (the phone's one switch, kept over a reload); a
 // square's floating card (name, category, hours, 経路, ✕) closed by ✕, an empty map's tap, Esc, a pin, another day;
-// offline, from the places' copy; /s (a shared trip) has no such row and never asks for /places nor loads the store.
+// offline, from the places' copy.
 // Okinawa (a past trip on the pinned day: it opens on day 1); the drawn test (@render) on the fixture tiles.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,6 @@ import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { routePlaces } from './places.ts';
 import { KEY_OF } from './relay.ts';
-import { routeShare, TOKEN } from './share.ts';
 import { shot } from './shots.ts';
 import { fixtureTiles, mapReady, mapSettled, mapsDrawn, mapState, openTrip } from './trips.ts';
 import type { Place } from '../src/lib/contract/places.ts';
@@ -191,28 +190,6 @@ test('offline: the squares from the places’ copy (the relay out of reach)', as
   await expect(map(page)).toHaveAttribute('data-places', '2');
   await pane(page).locator('[data-map-place="b"]')[how]();
   await expect(pane(page).locator('[data-place-float="b"] .nm')).toHaveText('てすと珈琲');
-});
-
-test('/s: a shared trip’s map has no 保存した場所, never asks for /places, never loads the store', async ({ page }, info) => {
-  const how = howOf(info.project.name);
-  // (a paired phone opening a link: it could ask, so it must not)
-  await page.addInitScript((key) => (localStorage.setItem('island.key', key), localStorage.setItem('e2e.render', 'none')), KEY_OF.A);
-  const relay = await routePlaces(page, PLACES);
-  const store: string[] = [];
-  page.on('response', (r) => void (/\.js(\?|$)/.test(r.url()) && r.text().then((t) => t.includes('island-places') && store.push(r.url()), () => {})));
-  await routeShare(page, () => ({ ok: true, kind: 'trip', ref: 'okinawa', exp: '2027-11-20T03:00:00.000Z', data: {} }));
-  await page.goto(`s?demo&date=2026-11-04T12:00#${TOKEN}`);
-  await page.locator('[data-trip-tab="map"]')[how]();
-  const m = page.locator('[data-travel-map]');
-  await expect(m).toHaveAttribute('data-mode', 'stub');
-  await m.locator('[data-map-day="2"]')[how]();
-  await m.locator('[data-map-layers]')[how]();
-  await expect(m.locator('[data-map-layer]')).toHaveText(['キャンプ場', '自然', '食べる']);
-  await expect(m.locator('[data-map-place]')).toHaveCount(0);
-  await expect(m).toHaveAttribute('data-places', '0');
-  await page.waitForLoadState('networkidle');
-  expect(relay.calls).toEqual([]);
-  expect(store).toEqual([]);
 });
 
 test('drawn: the squares near day 2 on the map, gone when toggled off', { tag: '@render' }, async ({ page }, info) => {

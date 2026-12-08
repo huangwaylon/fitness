@@ -1,15 +1,15 @@
 <script lang="ts">
-  // 持ち物 on the visitor's page (`trips` links, docs/travel.md "Sharing"): the trip's list read-only, the bundle's seed
+  // 持ち物 in the viewer's trips (docs/sharing.md "The viewer"): the trip's list read-only, the bundle's seed
   // with the shared ops over it (contract/share.ts sharedPackList), a card per category, a row per item (its text and
   // note, redacted by the relay), a category's guide icon (not the NH art: the page stays light). No ticks, no who, no
   // 編集: never the packing store (PackList is ours).
   import type { Trip } from '#lib/travel/types.ts';
   import { sharedPackList, type SharedTrip, type ShareTripRef } from '#lib/contract/share.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import Icon, { isIcon } from '../ui/Icon.svelte';
-  import { packView } from '../travel/packView.ts';
+  import Icon, { isIcon } from '#lib/components/ui/Icon.svelte';
+  import { packView } from '#lib/components/travel/packView.ts';
   import Redacted from './Redacted.svelte';
-  import Phrases from '../ui/Phrases.svelte';
+  import Phrases from '#lib/components/ui/Phrases.svelte';
 
   let { trip, shared }: { trip: Trip; shared: SharedTrip | undefined } = $props();
   const view = $derived(packView(sharedPackList(trip.id as ShareTripRef, trip.packing, shared), null, i18n.locale));

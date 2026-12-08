@@ -51,7 +51,7 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `/hiking` | Reads a YAMAP link (writes nothing) |
 | `/places`, `/places/pics`, `/places/status` | Saved places (read; the list and details arrive by `/admin` from Actions) |
 | `/jobs` | The scheduled jobs' status and the Cloudflare usage (ボット → Jobs) |
-| `/share`, `/share/p/<token>/<key>/<n>` | Public share links read live (`trips` for the app's /s, `trails` for umeway.github.io/trails/) and a trails share's photos: `SHARE_ORIGINS` only, the friends' day's budget, the public gate ([sharing](sharing.md#guardrails)) |
+| `/share`, `/share/p/<token>/<key>/<n>` | Public share links read live (`trips` and `trails`, for the friends' viewer at umeway.github.io) and a trails share's photos: `SHARE_ORIGINS` only, the friends' day's budget, the public gate ([sharing](sharing.md#guardrails)) |
 | `/api/push`, `/api/push/subscribe` … | Web Push for やること reminders (`contract/push.ts`) |
 | `/health`, `/health/log` | Liveness and the health workflow's check |
 | `/admin` | Signed admin ops (`relay/scripts/record.ts`) |
@@ -93,7 +93,7 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `app/src/lib/food/`, `kalori/`, `english/`, `sugoroku/`, `speech/`, `travel/`, `hiking/`, `places/`, `wedding/`, `finance/`, `gym/`, `its/`, `jobs/`, `push/` | Feature logic and data loading |
 | `app/src/lib/sound/`, `time/`, `i18n/`, `styles/`, `ui-state/` | Music and cues; clocks and holidays; ja/en strings; CSS tokens; UI state and test switches |
 | `app/src/service-worker/` | Precache, offline shell, update at a safe moment |
-| `app/src/routes/` | Pages: the island, `/tent`, `/museum`, `/shop`, `/editor`, `/pair`, `/s` (share), `/sugoroku`, `/speech`, `/gym` (LINE's link), `/money` (お金's own app), `/dev` (dev only) |
+| `app/src/routes/` | Pages: the island, `/tent`, `/museum`, `/shop`, `/editor`, `/pair`, `/sugoroku`, `/speech`, `/gym` (LINE's link), `/money` (お金's own app), `/dev` (dev only) |
 | `app/scripts/` | Asset pipelines, CI helpers, docs-check, benchmarks |
 | `app/e2e/` | Playwright specs ([testing](ops/testing.md)) |
 | `app/static/` | Art, models, audio, food data (`npm run unused` lists what nothing uses) |

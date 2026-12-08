@@ -2,9 +2,9 @@
 # "The viewer", docs/ops/runbook.md "14. The friends' site"). Kept in fitness (huangwaylon/fitness, docs/ops/) so its
 # changes are reviewed with the code it builds.
 #
-# Builds the friends' trail viewer (`npm run build:pub`) from the fitness commit live on island-fund.pages.dev and
-# deploys it at /trails/, beside this repo's own files at the root (/ume/, the calendar, is umeway/ume's own Pages site,
-# not this deploy's). The viewer holds no share:
+# Builds the friends' viewer (`npm run build:pub`: a trips or trails share, https://umeway.github.io/#<token>) from the
+# fitness commit live on island-fund.pages.dev and deploys it at the root, over this repo's own files (the viewer's win
+# a clash; /ume/, the calendar, is umeway/ume's own Pages site, not this deploy's). The viewer holds no share:
 # a visit reads the relay live (`POST /share`), so this needs no secret. Nightly (the viewer follows fitness's deploys
 # within a day) and by hand (Actions › Publish › Run workflow). This repo: Settings › Pages › Source: GitHub Actions.
 name: Publish
@@ -52,7 +52,7 @@ jobs:
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "GitHub's API: no commit for $short"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      - name: fitness at that commit (app/, without its big static files but the trails')
+      - name: fitness at that commit (app/, without its big static files but the trips' and trails')
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: huangwaylon/fitness
@@ -63,6 +63,7 @@ jobs:
             /app/*
             !/app/static/
             /app/static/hiking/
+            /app/static/travel/
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -75,14 +76,13 @@ jobs:
         working-directory: fitness/app
         run: npm ci --ignore-scripts --no-audit --no-fund && npm run build:pub
 
-      - name: The site (this repo's pages at the root, the viewer at /trails/)
+      - name: The site (the viewer at the root, over this repo's own files)
         run: |
           mkdir _site
           rsync -a --exclude .git --exclude .github --exclude README.md site/ _site/
-          rm -rf _site/trails
-          cp -R fitness/app/build-pub _site/trails
-          # (crawlers read only the root's robots.txt: /trails/ kept out of it, and the page says noindex too)
-          if ! grep -qs '^Disallow: /trails/' _site/robots.txt; then printf 'User-agent: *\nDisallow: /trails/\n' >> _site/robots.txt; fi
+          cp -R fitness/app/build-pub/. _site/
+          # (nothing here is for crawlers: the whole site kept out, and the page says noindex too)
+          printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

@@ -29,7 +29,7 @@
 
 <script lang="ts">
   import { i18n, t } from '#lib/i18n/index.ts';
-  import Segmented from '../ui/Segmented.svelte';
+  import Segmented from '#lib/components/ui/Segmented.svelte';
 
   const ITEMS = [{ id: 'ja', label: '日本語' }, { id: 'en', label: 'English' }] as const;
 </script>

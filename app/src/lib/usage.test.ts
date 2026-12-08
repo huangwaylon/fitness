@@ -21,8 +21,8 @@ import jaFood from '#lib/i18n/food.ja.json';
 import enFood from '#lib/i18n/food.en.json';
 import jaTravel from '#lib/i18n/travel.ja.json';
 import enTravel from '#lib/i18n/travel.en.json';
-import jaLink from '#lib/i18n/link.ja.json';
-import enLink from '#lib/i18n/link.en.json';
+import jaLink from '../pub/i18n/link.ja.json';
+import enLink from '../pub/i18n/link.en.json';
 import jaWed from '#lib/i18n/wedding.ja.json';
 import enWed from '#lib/i18n/wedding.en.json';
 import jaTodo from '#lib/i18n/todo.ja.json';
@@ -68,7 +68,7 @@ const LIB = import.meta.dirname;
 const SRC = join(LIB, '..');
 /** Code outside the UI that hands i18n keys to it (the model's host line, labels, …). */
 const EMITTER_DIRS = ['lib/model', 'lib/scoring', 'lib/config', 'lib/contract', 'lib/time'];
-const UI_DIRS = ['lib/components', 'lib/world', 'lib/gym', 'lib/its', 'lib/kalori', 'lib/jobs', 'lib/store', 'lib/sync', 'lib/ui-state', 'lib/i18n', 'lib/villagers', 'routes', 'lib/art.ts', 'lib/sound/sound.svelte.ts', 'lib/sound/player.svelte.ts'];
+const UI_DIRS = ['lib/components', 'lib/world', 'lib/gym', 'lib/its', 'lib/kalori', 'lib/jobs', 'lib/store', 'lib/sync', 'lib/ui-state', 'lib/i18n', 'lib/villagers', 'routes', 'lib/art.ts', 'lib/sound/sound.svelte.ts', 'lib/sound/player.svelte.ts', 'pub'];
 
 function files(p: string): string[] {
   try {

@@ -12,7 +12,7 @@ import jaTab from './kenkou.ja.json';
 import jaSheets from './sheets.ja.json';
 import jaFood from './food.ja.json';
 import jaTravel from './travel.ja.json';
-import jaLink from './link.ja.json';
+import jaLink from '../../pub/i18n/link.ja.json';
 import jaWed from './wedding.ja.json';
 import jaTodo from './todo.ja.json';
 import jaShare from './share.ja.json';
@@ -143,14 +143,14 @@ describe('ja copy: a sheet\'s lead, note and hint wrap by phrase', () => {
   const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.svelte') ? [join(d, e.name)] : []);
   it('no plain {t(…)} in a <p class="lead | note | hint | soft | foot | none">', () => {
     const plain = /<p class="(?:lead|note|hint|soft|foot|none)[^"]*"[^>]*>\{t\(/;
-    const bad = [...walk(join(SRC, 'lib/components')), ...walk(join(SRC, 'routes'))].filter((f) => !OUT.test(f) && plain.test(readFileSync(f, 'utf8')));
+    const bad = [...walk(join(SRC, 'lib/components')), ...walk(join(SRC, 'routes')), ...walk(join(SRC, 'pub'))].filter((f) => !OUT.test(f) && plain.test(readFileSync(f, 'utf8')));
     expect(bad.map((f) => f.slice(SRC.length + 1))).toEqual([]);
   });
   // any other <p> holding a plain {…} (the shop's 全部買う line broke 「かい / がら」, class all-line): each file's count
   // only goes down (a ratchet; a short label that never wraps may stay)
   it('no new plain {…} in any <p>: each file\'s count only goes down', () => {
     const now: Record<string, number> = {};
-    for (const f of [...walk(join(SRC, 'lib/components')), ...walk(join(SRC, 'routes'))]) {
+    for (const f of [...walk(join(SRC, 'lib/components')), ...walk(join(SRC, 'routes')), ...walk(join(SRC, 'pub'))]) {
       const n = OUT.test(f) ? 0 : (readFileSync(f, 'utf8').match(/<p\b[^>]*>\{(?![#@/:])/g)?.length ?? 0);
       if (n) now[f.slice(SRC.length + 1)] = n;
     }
@@ -187,12 +187,14 @@ const PLAIN_P: Record<string, number> = {
   'lib/components/panel/SeasonSection.svelte': 2,
   'lib/components/panel/SettingsSheet.svelte': 1,
   'lib/components/rooms/RoomShell.svelte': 1,
-  'lib/components/share/SharePage.svelte': 1,
-  'lib/components/share/TripShare.svelte': 1,
   'lib/components/shop/Counter.svelte': 3,
   'lib/components/shop/ShopRoom.svelte': 1,
   'lib/components/tent/StereoPicker.svelte': 1,
   'lib/components/tent/TentEdit.svelte': 5,
+  'pub/App.svelte': 1,
+  'pub/List.svelte': 1,
+  'pub/TrailPage.svelte': 3,
+  'pub/trips/TripShare.svelte': 1,
   'lib/components/tent/TentRoom.svelte': 1,
   'lib/components/travel/PackList.svelte': 2,
   'lib/components/travel/TravelSettings.svelte': 1,

@@ -25,7 +25,7 @@ export const islandKit = {
 /** The shell's own (routes/AppShell.svelte): at hand from the island's first frame. */
 export const bindIslandKit = (k: Kit): void => void (kit = k);
 
-/** Where a bare page's figures come from (routes/s, routes/gym: never お金's pages). */
+/** Where a bare page's figures come from (routes/gym: never お金's pages). */
 export const islandKitLoader = (load: () => Promise<Kit>): void => void (loader = load);
 
 /** A screen that draws one: loaded now unless bound, on its way, or the page has no loader (a failed load, offline, is

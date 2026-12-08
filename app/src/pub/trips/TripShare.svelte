@@ -3,54 +3,53 @@
 </script>
 
 <script lang="ts">
-  // A shared trip as its visitor sees it (`/s#<token>`, docs/travel.md "Sharing"): TripView's pages without what is
+  // A shared trip as a friend sees it (the viewer's trips, docs/sharing.md "The viewer"): TripView's pages without what is
   // ours alone. 日程 (Itinerary: every day, the line we're heading to lit by the trip's clock), 地図 (AllDaysMap, its own
   // chunk, MapLibre another, made the first time 地図 shows and kept: never the saved places, the visitor isn't our
   // user; 地図で見る and 日程で見る hand a stop over as TripView's do), 準備 (the logistics cards and a trip's
-  // campsites). A `trips` link's trip (`shared`: the relay's snapshot of it) adds 持ち物 (PackShare: read-only, never the
-  // packing store) and its note's free values in 準備's メモ card (redacted: Redacted's 🔒); a v1 `trip` link's (`shared`
-  // null) has neither. `note` is null either way, so every {p:} value is 🔒 (i18n/link.ts: 非公開) and a private link a
-  // locked chip. ‹ back to the list (a `trips` link's); the language switch on its own row under the title bar. The foot: whose guide
+  // campsites), 持ち物 (PackShare, from the relay's snapshot of the trip, `shared`: read-only, never the packing store) and the
+  // note's free values in 準備's メモ card (redacted: Redacted's 🔒). `note` is null, so every {p:} value is 🔒
+  // (src/pub/i18n/link.ts: 非公開) and a private link a locked chip. ‹ back to the list; the language switch on its own row under the title bar. The foot: whose guide
   // it is and until when the link works.
   import { tick, untrack } from 'svelte';
   import type { Trip } from '#lib/travel/types.ts';
   import type { SharedTrip } from '#lib/contract/share.ts';
   import { privateKeys } from '#lib/travel/tokens.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import NavBar from '../ui/NavBar.svelte';
-  import TabBar from '../ui/TabBar.svelte';
-  import Icon, { type IconName } from '../ui/Icon.svelte';
-  import Itinerary from '../travel/Itinerary.svelte';
-  import PrepCard from '../travel/PrepCard.svelte';
-  import Txt from '../travel/Txt.svelte';
-  import Lazy from '../ui/Lazy.svelte';
-  import { pick } from '../travel/text.ts';
-  import { todayDay } from '../travel/when.ts';
+  import NavBar from '#lib/components/ui/NavBar.svelte';
+  import TabBar from '#lib/components/ui/TabBar.svelte';
+  import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
+  import Itinerary from '#lib/components/travel/Itinerary.svelte';
+  import PrepCard from '#lib/components/travel/PrepCard.svelte';
+  import Txt from '#lib/components/travel/Txt.svelte';
+  import Lazy from '#lib/components/ui/Lazy.svelte';
+  import { pick } from '#lib/components/travel/text.ts';
+  import { todayDay } from '#lib/components/travel/when.ts';
   import { itinerary, guideLocale } from '#lib/travel/itinerary.ts';
-  import LangSwitch from './LangSwitch.svelte';
-  import { untilDate } from './until.ts';
+  import LangSwitch from '../LangSwitch.svelte';
+  import { untilDate } from '#lib/components/share/until.ts';
   import Redacted from './Redacted.svelte';
 
   interface Props {
     trip: Trip;
     now: number;
     exp: string;
-    /** A `trips` link's data for this trip (null: a v1 `trip` link, no 持ち物 or notes). */
-    shared?: SharedTrip | null;
-    onback?: (() => void) | null;
+    /** The share's data for this trip (its 持ち物 and notes). */
+    shared: SharedTrip;
+    onback: () => void;
   }
-  let { trip, now, exp, shared = null, onback = null }: Props = $props();
+  let { trip, now, exp, shared, onback }: Props = $props();
 
   const note = null;
   const locked = $derived(privateKeys(JSON.stringify(trip)).length > 0);
   const title = $derived(pick(trip.title, i18n.locale));
-  const notes = $derived(shared?.notes ?? []);
+  const notes = $derived(shared.notes);
   const hasPrep = $derived(trip.logistics.length > 0 || !!trip.camps?.length || !!trip.foot || notes.length > 0);
   const items = $derived<{ id: ShareTab; label: string; icon: IconName }[]>([
     { id: 'days', label: t('travel.tab.days'), icon: 'calendar' },
     { id: 'map', label: t('travel.tab.map'), icon: 'map' },
     ...(hasPrep ? [{ id: 'prep' as const, label: t('travel.prep'), icon: 'clipboard' as const }] : []),
-    ...(shared ? [{ id: 'pack' as const, label: t('travel.tab.pack'), icon: 'backpack' as const }] : [])
+    { id: 'pack', label: t('travel.tab.pack'), icon: 'backpack' }
   ]);
   let tab = $state<ShareTab>('days');
   const tabName = $derived(items.find((x) => x.id === tab)?.label ?? '');
@@ -123,19 +122,19 @@
           </div>
           {#if trip.camps?.length}
             <h2 class="sh">{t('travel.tab.camps')}</h2>
-            <Lazy load={() => import('../travel/CampList.svelte')}>{#snippet children(CampList)}<CampList {trip} {note} />{/snippet}</Lazy>
+            <Lazy load={() => import('#lib/components/travel/CampList.svelte')}>{#snippet children(CampList)}<CampList {trip} {note} />{/snippet}</Lazy>
           {/if}
           {#if trip.foot}<p class="tfoot guide"><Txt l={trip.foot} {note} /></p>{/if}
           {@render foot()}
         {:else if tab === 'pack'}
-          <Lazy load={() => import('./PackShare.svelte')}>{#snippet children(PackShare)}<PackShare {trip} shared={shared ?? undefined} />{/snippet}</Lazy>
+          <Lazy load={() => import('./PackShare.svelte')}>{#snippet children(PackShare)}<PackShare {trip} {shared} />{/snippet}</Lazy>
         {/if}
       </div>
     </div>
 
     {#if mapMade}
       <div class="whole" class:on={tab === 'map'}>
-        <Lazy load={() => import('../travel/whole/AllDaysMap.svelte')}>{#snippet children(AllDaysMap)}<AllDaysMap {trip} itinerary={itin} day={mapDay} stop={mapStop} active={tab === 'map'} locale={guideLocale(trip, i18n.locale)} onday={(d) => (mapDay = d)} onlist={(id) => void toList(id)} />{/snippet}</Lazy>
+        <Lazy load={() => import('#lib/components/travel/whole/AllDaysMap.svelte')}>{#snippet children(AllDaysMap)}<AllDaysMap {trip} itinerary={itin} day={mapDay} stop={mapStop} active={tab === 'map'} locale={guideLocale(trip, i18n.locale)} onday={(d) => (mapDay = d)} onlist={(id) => void toList(id)} />{/snippet}</Lazy>
       </div>
     {/if}
   </div>

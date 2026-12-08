@@ -2,12 +2,13 @@
 
 How we show parts of the app to people without a key: a **share** is a link only invited people have (a capability;
 never indexed). One share model on the relay, one management page in the app; every visit reads the relay **live**
-(as simple as possible). Trip links' own page: [travel](travel.md#sharing).
+(as simple as possible), in one viewer at `https://umeway.github.io/` ([The viewer](#the-viewer)). Trips' part:
+[travel](travel.md#sharing).
 
 ## The model
 `share` rows on the record (`relay/src/share.ts`; the contract `contract/share.ts`), a kind each (`SHARE_KINDS`: its
 refs, the record tables its snapshot may read, its whitelisted fields, its size at most):
-- `trips` (ref `all`): the whole trips page, served to the app's `/s` ([travel](travel.md#sharing)). A v1 `trip` link
+- `trips` (ref `all`): the whole trips page ([travel](travel.md#sharing)). A v1 `trip` link
   (one trip) is still read and managed, no longer made.
 - `trails` (ref `all`): the trails the owner picked (`items`, `ShareTrailItem[]`: `{slug}`, a guide trail's or a
   registered hike's `u-<id>`; at most `SHARE_TRAILS_MAX` 30), each with **every photo standing on it, anyone's**,
@@ -17,8 +18,7 @@ The `share` table's `secret` column (storeSchema step 19, `addShareStatic`) is u
 dropped on 2026-12-08, null on every row, kept rather than rewrite the table.
 
 A share has a 22-character token (16 random bytes), an expiry (1週間 · 1か月 · 3か月 · 1年), a label (the audience), and
-its visits. Links: `https://island-fund.pages.dev/s#<token>` (`trips`), `https://umeway.github.io/trails/#<token>`
-(`trails`). The token stays in the fragment: never sent to Pages, never in a Referer.
+its visits. Links: `https://umeway.github.io/#<token>`, either kind. The token stays in the fragment: never sent to Pages, never in a Referer.
 
 **API** (`/api`, any of the three keys): `share_list {}` (every share of every kind, the newest first, and `today:
 {n, max}`: the friends' reads today, [Guardrails](#guardrails)) or `{kind, ref}`; `share_make {kind, ref, days, label?,
@@ -27,7 +27,7 @@ items?}` (`items` a `trails` share's, required; never another kind's); `share_se
 
 ## The visitor's reads
 - **`POST /share`** `{t}` (text/plain JSON; `self: true` from a paired phone: not a visit; `k`: the kinds the page
-  shows, the app's `/s` sending `['trip', 'trips']`, so a `trails` token there is `gone`: no snapshot, not a visit) →
+  shows, the viewer's `['trips', 'trails']`; another kind's token is `gone`: no snapshot, not a visit) →
   `{ok: true, kind, ref, exp, data}`; `trails`' `data` is `{trails: SharedTrail[]}` (`sharedTrailsOf` reads it):
   `{key, guide, pics, cover}` (a guide trail: its slug; the viewer takes its public fields from the build,
   `SHARE_GUIDE_FIELDS`: never `plan` or `walked`, never the shipped AllTrails photos) or `{key, hike, pics, cover}` (a
@@ -52,16 +52,19 @@ kind, for トレイル the trails (`TrailPick`, a row each with its photos' coun
 有効期限 (1年 first). One spelling: 共有 for the thing; リンク only for the URL.
 
 ## The viewer
-`https://umeway.github.io/trails/#<token>`: `app/src/pub/`, its own build (`app/vite.pub.config.ts`, `npm run
-build:pub` → `app/build-pub/`, base `/trails/`; no SvelteKit, no service worker). `share.ts` `openShare` is its one
-way in: the token (in memory only), `POST /share`, `sharedTrailsOf`; a guide trail's `SHARE_GUIDE_FIELDS`, track and
-Wikimedia photo from the build (never AllTrails' pictures), a hike's from the snapshot, photos by `sharePicPath`. No
-token: 「リンクを確認してください」; gone: 「この共有は終了しました」; busy: 「混み合っています…」 and a retry. JA/EN.
-リスト · 地図 (TrailsMap, lazy with MapLibre) · a trail's page (the app's StatStrip, AccessBadges, ElevCard, PhotoPager).
-CSP `<meta>` (the relay's `/share` and `/share/p/`, the tiles), `no-referrer`, `noindex`; first load ~74 KB gz JS.
-Tests: `src/pub/share.test.ts`, `npm run e2e:pub` (the relay mocked; not in the gate). **The site:** umeway's
-`publish.yml` ([template](ops/umeway-publish.yml), [README](ops/umeway-README.md)): nightly and by hand; no secrets; builds from the fitness commit live on island-fund.pages.dev and deploys umeway's own files with
-the viewer at `/trails/` (root `robots.txt`: `Disallow: /trails/`).
+`https://umeway.github.io/#<token>`: `app/src/pub/`, its own build (`app/vite.pub.config.ts`, `npm run build:pub` →
+`app/build-pub/`, base `/`; no SvelteKit, no service worker; `$app/env`, `$app/paths`, the log and the app's トレイル
+sheet opener stood in for, `src/pub/shims.ts`, `hikingOpen.ts`; `static/travel` and `static/hiking` copied in). One
+read (`shareRead.ts`: `POST /share {t, k: ['trips', 'trails']}`, once the page is visible, the token in memory only),
+drawn by the kind: **trips** the app's trips pages read-only (`src/pub/trips/`: TripsShare's list, TripShare's 日程 ·
+地図 · 準備 · 持ち物, PackShare, Redacted; a hike day's map link, never the トレイル sheet), **trails** トレイル's
+リスト · 地図 and a trail's page. Its states one card each (`src/pub/i18n/link.ts`): expired with its date, unusable (no
+token, another kind, off and unknown alike), busy, offline (もう一度). JA/EN (LangSwitch, its own row under the
+title). CSP `<meta>` (the relay's `/share` and `/share/p/`, the maps' tiles), `no-referrer`, `noindex`. Tests:
+`src/pub/*.test.ts`, `npm run e2e:pub` (`trips.spec`, `trails.spec`; the relay mocked; the full tier's `e2e-pub`).
+**The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml), [README](ops/umeway-README.md)): nightly and
+by hand; no secrets; builds from the fitness commit live on island-fund.pages.dev and deploys the viewer at the root
+(`robots.txt`: `Disallow: /`); `/ume/` is umeway/ume's own Pages site.
 
 ## Guardrails
 All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):

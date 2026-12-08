@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The whole trips page as a `trips` link's visitor sees it (`/s#<token>`, docs/travel.md "Sharing"): the trips list
+  // The whole trips page as a `trips` share's friend sees it (the viewer, docs/sharing.md "The viewer"): the trips list
   // as the app groups it (TripList: これからの旅, これまで, from the small meta), a trip tapped → its pages (TripShare,
   // its guide loaded from the bundle, 持ち物 and the note's free values from the relay's snapshot), ‹ back to the list.
   // Read-only: no packing store, no sync.
@@ -8,13 +8,13 @@
   import { loadTrip } from '#lib/travel/trips/index.ts';
   import { TRIP_META } from '#lib/travel/trips/meta.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import NavBar from '../ui/NavBar.svelte';
-  import LoadError from '../ui/LoadError.svelte';
-  import Phrases from '../ui/Phrases.svelte';
-  import TripList from '../travel/TripList.svelte';
-  import LangSwitch from './LangSwitch.svelte';
+  import NavBar from '#lib/components/ui/NavBar.svelte';
+  import LoadError from '#lib/components/ui/LoadError.svelte';
+  import Phrases from '#lib/components/ui/Phrases.svelte';
+  import TripList from '#lib/components/travel/TripList.svelte';
+  import LangSwitch from '../LangSwitch.svelte';
   import TripShare from './TripShare.svelte';
-  import { untilDate } from './until.ts';
+  import { untilDate } from '#lib/components/share/until.ts';
 
   let { data, now, exp }: { data: SharedTrips; now: number; exp: string } = $props();
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRAILS } from '#lib/hiking/trails.ts';
-import { guideTrail, hikeTrail, openShare, viewTrails } from './share.ts';
+import { guideTrail, hikeTrail, trailsShare, viewTrails } from './share.ts';
 
 const TOKEN = 'AAAAAAAAAAAAAAAAAAAAAA';
 const TRACK = { v: 1, len: 2000, pts: [[139.1, 35.6, 100], [139.11, 35.61, 300], [139.12, 35.6, 120]], wpts: [] };
@@ -39,22 +39,9 @@ describe('the viewer’s share', () => {
     expect(hikeTrail('u2', { name: 'N', area: '', track: null })).toMatchObject({ slug: 'u2', route: 'out', lengthKm: 0 });
   });
 
-  it('reads the share live: gone when the relay says so, a trails share its trails and photo routes', async () => {
-    const posts: unknown[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/share')) {
-        const t = (JSON.parse(String(init?.body)) as { t: string }).t;
-        posts.push(JSON.parse(String(init?.body)));
-        return Response.json(t === TOKEN ? { ok: true, kind: 'trails', ref: 'all', exp: '2027-01-01T00:00:00Z', data: SNAP } : { ok: false, error: 'gone', why: 'off' });
-      }
-      return Response.json(TRACK);
-    }));
-    expect(await openShare('')).toBe('bad');
-    expect(await openShare('#BBBBBBBBBBBBBBBBBBBBBB')).toBe('gone');
-    const s = await openShare(`#${TOKEN}`);
-    if (typeof s === 'string') throw new Error(s);
-    // (the token sent once a read, never `self`: a friend's visit counts)
-    expect(posts.at(-1)).toEqual({ t: TOKEN });
+  it('a trails share: its trails, photo routes by the token, tracks (the snapshot\'s, the build\'s)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(TRACK)));
+    const s = trailsShare(TOKEN, SNAP);
     expect(s.trails.map((t) => t.key)).toEqual([wiki.slug, allTrails.slug, 'u1']);
     expect(s.photo(s.trails[0], 1, 'full')).toMatch(new RegExp(`/share/p/${TOKEN}/${wiki.slug}/1\\?s=full$`));
     expect(await s.track(s.trails[2])).toEqual(TRACK);

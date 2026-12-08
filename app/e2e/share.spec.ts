@@ -1,9 +1,9 @@
 // 共有 (docs/sharing.md "The 共有 page", docs/travel.md "Sharing"): the trips list → the share disc → the 共有 sheet over it, on a
 // phone paired with a record of its own (e2e/record.ts: the relay's real code, `POST /share` by its real gate). Made
-// (新しい共有, 旅行 picked) with the default 1年, コピー and 共有… (navigator.share and the clipboard stubbed), then a FRESH phone with no key opens the
-// link: the whole trips page (every trip, past and coming), a coming and a past trip opened with their 持ち物 and notes,
-// a planted booking ref 🔒, the {p:} values never sent (the guest's item as anyone's), no key in any request, no service worker;
-// the owner's list shows the visit; 無効にする → the visitor's page says the link can't be used; 期限を変更 brings it back.
+// (新しい共有, 旅行 picked) with the default 1年, コピー and 共有… (navigator.share and the clipboard stubbed), then a FRESH phone with no key reads
+// the link as the friends' viewer does (`POST /share {t, k}`: the viewer itself, another build, is e2e-pub's): every trip's
+// 持ち物 and notes, a planted booking ref 🔒, the {p:} values never sent (the guest's item as anyone's), no key in any
+// request; the owner's list shows the visit; 無効にする → the read is gone; 期限を変更 brings it back.
 // The guest's share disc as a member's (2026-11-24). Day and night shots at 393×659 (SHOTS=<dir>).
 import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
@@ -44,15 +44,19 @@ async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: b
 }
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
-/** A visitor's phone: never paired, no key; service workers allowed (none must be registered). */
+/** A friend's phone: never paired, no key; on one of the site's static files (a page of the origin, nothing of the app). */
 async function visitor(browser: Browser, rec: Rec, touch: boolean): Promise<{ context: BrowserContext; page: Page; posted: string[] }> {
   const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', hasTouch: touch });
   await rec.visitor(context);
   const page = await context.newPage();
   const posted: string[] = [];
   page.on('request', (r) => posted.push(`${r.url()} ${r.postData() ?? ''} ${JSON.stringify(r.headers())}`));
+  await page.goto('robots.txt');
   return { context, page, posted };
 }
+/** The friends' viewer's read of `link`'s token (src/pub/shareRead.ts's body): the relay's reply. */
+const friendRead = (v: { page: Page }, link: string): Promise<Record<string, any>> =>
+  v.page.evaluate(async ([url, t]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t, k: ['trips', 'trails'] }) })).json(), [`${RELAY}/share`, link.split('#')[1]]);
 
 /** Day and night pictures (SHOTS=<dir>): the theme's night set by hand for the second (the record's clock is noon). */
 async function shots(page: Page, name: string, project: string) {
@@ -111,46 +115,22 @@ test('a member makes a 1年 link to the trips page; a fresh phone with no key re
   expect(shared).toEqual([{ url: copied[0], title: '旅行' }]);
   await shots(a, 'owner-made', browserName);
 
-  // a fresh phone, no key: the whole trips page, read-only
+  // a fresh phone, no key, reads it as the friends' viewer does: every trip's 持ち物 and notes, the {p:} values never sent
   const v = await visitor(browser, rec, touch);
-  const link = new URL(copied[0]);
-  await v.page.goto(`${link.pathname}${link.hash}`);
-  const list = v.page.locator('[data-share-trips]');
-  await expect(list).toBeVisible();
-  for (const id of ['okinawa', 'seattle', 'nz', 'zao']) await expect(list.locator(`[data-trip="${id}"]`)).toBeVisible();
-  await expect(list.locator('[data-memories]')).toBeVisible();
-  await shots(v.page, 'visitor-list', browserName);
-
-  // a coming trip (NZ: opens on 準備): its notes' free value, its {p:} values 🔒; 持ち物 the seed and the guest's item
-  await list.locator('[data-trip="nz"]')[how]();
-  const nz = v.page.locator('[data-share-trip="nz"]');
-  await nz.locator('[data-trip-tab="prep"]')[how]();
-  await expect(nz.locator('[data-share-notes]')).toContainText('Taupō は天気次第');
-  await expect(nz.locator('[data-locked]').first()).toBeVisible();
-  await nz.locator('[data-trip-tab="pack"]')[how]();
-  await expect(nz.locator('[data-share-pack="nz"]')).toContainText('パスポート');
-  await expect(nz.locator('[data-share-pack="nz"]')).toContainText('GUESTITEM');
-  await shots(v.page, 'visitor-pack', browserName);
-  await nz.getByRole('button', { name: '戻る' })[how]();
-
-  // a past trip (Okinawa): 持ち物 with the member's item, its booking ref 🔒; 準備's notes with the ref 🔒
-  await list.locator('[data-trip="okinawa"]')[how]();
-  const ok = v.page.locator('[data-share-trip="okinawa"]');
-  await ok.locator('[data-trip-tab="pack"]')[how]();
-  const item = ok.locator('[data-pack-item="_e2eitem1"]');
-  await expect(item).toContainText('お土産リスト');
-  await expect(item.locator('[data-locked="redacted"]')).toBeVisible();
-  await ok.locator('[data-trip-tab="prep"]')[how]();
-  const notes = ok.locator('[data-share-notes]');
-  await expect(notes).toContainText('集合 那覇空港 9:00');
-  await expect(notes).toContainText('レンタカー 予約');
-  await expect(notes.locator('[data-locked="redacted"]')).toHaveCount(1);
-  await shots(v.page, 'visitor-notes', browserName);
-  const html = await v.page.content();
-  for (const x of SECRETS) expect(html).not.toContain(x);
-  // what came over the wire: none of it either
+  const r = await friendRead(v, copied[0]);
+  expect(r).toMatchObject({ ok: true, kind: 'trips' });
+  const trips = r.data.trips as Record<string, { pack: { id: string; name: { ja: string }; note?: { ja: string } }[]; notes: string[] }>;
+  // a coming trip (NZ): its notes' free value; 持ち物 the guest's item (the seed is the bundle's)
+  expect(trips.nz.notes).toContain('Taupō は天気次第');
+  expect(trips.nz.pack.map((p) => p.name.ja)).toContain('GUESTITEM');
+  // a past trip (Okinawa): the member's item, its booking ref 🔒; the notes with the ref 🔒
+  expect(trips.okinawa.pack.find((p) => p.id === '_e2eitem1')).toMatchObject({ name: { ja: 'お土産リスト' }, note: { ja: expect.stringContaining('🔒') } });
+  expect(trips.okinawa.notes).toContain('集合 那覇空港 9:00');
+  expect(trips.okinawa.notes.filter((n) => n.includes('🔒'))).toHaveLength(1);
+  // what came over the wire: none of it, and no key
+  const wire = JSON.stringify(r);
+  for (const x of SECRETS) expect(wire).not.toContain(x);
   expect(rec.shareReads.length).toBeGreaterThan(0);
-  expect(await v.page.evaluate(async () => (await navigator.serviceWorker?.getRegistrations())?.length ?? 0)).toBe(0);
   for (const key of Object.values(KEYS)) expect(v.posted.filter((p) => p.includes(key))).toEqual([]);
   expect(v.posted.filter((p) => /island\.key|"key"/.test(p))).toEqual([]);
 
@@ -172,9 +152,7 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await row(a).locator('[data-share-copy]')[how]();
   const copied = await a.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
   const v = await visitor(browser, rec, touch);
-  const link = new URL(copied[0]);
-  await v.page.goto(`${link.pathname}${link.hash}`);
-  await expect(v.page.locator('[data-share-trips]')).toBeVisible();
+  expect(await friendRead(v, copied[0])).toMatchObject({ ok: true, kind: 'trips' });
 
   // the owner's list (read again at the next opening): one view
   await level(a).getByRole('button', { name: '閉じる' })[how]();
@@ -186,16 +164,14 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await expect(row(a).locator('[data-share-visit]')).toContainText('JP');
   await shots(a, 'owner-visits', browserName);
 
-  // 無効にする: at once, 取り消す on the banner; the visitor's page says it can't be used
+  // 無効にする: at once, 取り消す on the banner; the friend's read is gone
   await row(a).locator('[data-share-more]')[how]();
   await a.locator('dialog[open] [data-share-act-off]')[how]();
   await expect(a.getByRole('button', { name: '取り消す' })).toBeVisible();
   await expect(level(a).locator('[data-share-state="live"]')).toHaveCount(0);
-  await v.page.reload();
-  await expect(v.page.locator('[data-share-gone="off"]')).toBeVisible();
-  await shots(v.page, 'visitor-off', browserName);
+  expect(await friendRead(v, copied[0])).toEqual({ ok: false, error: 'gone', why: 'off' });
 
-  // 期限を変更 on the ended link: live again, the visitor reads the trips page
+  // 期限を変更 on the ended link: live again, the friend reads the trips
   await level(a).locator('[data-share-ended]')[how]();
   await shots(a, 'owner-ended', browserName);
   await level(a).locator('[data-share-state="off"] [data-share-more]')[how]();
@@ -203,8 +179,7 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await a.locator('dialog[open] [data-share-renew-30]')[how]();
   await expect(level(a).locator('[data-share-state="live"]')).toHaveCount(1);
   await expect(row(a)).toContainText('2026/12/4まで');
-  await v.page.reload();
-  await expect(v.page.locator('[data-share-trips]')).toBeVisible();
+  expect(await friendRead(v, copied[0])).toMatchObject({ ok: true, kind: 'trips' });
   await v.context.close();
 });
 
@@ -283,16 +258,9 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await a.locator('dialog[open] [data-share-act-copy]')[how]();
   await expect.poll(() => a.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([copied[0], copied[0]]);
 
-  // the app's /s asks for its own kinds (k: trip, trips): a trails token there is gone, no snapshot, not a visit
+  // a friend's read as the viewer sends it: the trails live, photos as {n, w, h}; B's list (below) shows the visit
   const v = await visitor(browser, rec, touch);
-  const token = copied[0].split('#')[1];
-  const reply = v.page.waitForResponse((r) => r.url() === `${RELAY}/share` && r.request().method() === 'POST');
-  await v.page.goto(`s#${token}`);
-  expect(await (await reply).json()).toEqual({ ok: false, error: 'gone', why: 'off' });
-  await expect(v.page.locator('[data-share-gone="off"]')).toBeVisible();
-  // a friend's read as the viewer sends it ({t}): the trails live, photos as {n, w, h}; B's list (below) shows the
-  // visit
-  const friend = await v.page.evaluate(async ([url, t]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t }) })).json(), [`${RELAY}/share`, token]);
+  const friend = await friendRead(v, copied[0]);
   expect(friend).toMatchObject({ ok: true, kind: 'trails', data: { trails: [{ key: 'lake-22', guide: 'lake-22', pics: [{ n: 0, w: 1600, h: 1200 }, { n: 1, w: 1600, h: 1200 }] }, { key: 'ono-yama', pics: [] }] } });
   await v.context.close();
 
@@ -302,8 +270,8 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await expect(level(s)).toHaveAttribute('data-level', 'list');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('友だちへ');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-views]')).toHaveAttribute('data-share-views', '1');
-  // (the friends' day counts reads, /s's gone one too: 2; the visit is the friend's alone)
-  await expect(level(s).locator('[data-share-today]')).toHaveText('今日の閲覧 2 / 5000');
+  // (the friends' day counts reads: the friend's one)
+  await expect(level(s).locator('[data-share-today]')).toHaveText('今日の閲覧 1 / 5000');
   await shots(s, 'owner-from-settings', browserName);
 });
 

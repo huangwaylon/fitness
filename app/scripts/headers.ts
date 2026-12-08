@@ -146,13 +146,13 @@ if (GYM_EARLY) {
   }
 }
 {
-  // the bare pages (ui-state/paths.ts isBare): 共有リンク's (routes/s) and the LINE menu's ジム (routes/gym), each its own
-  // shell, so `/s` and `/gym` answer 200 (Pages serves s.html, gym.html) and a phone without the app's key loads the
-  // root layout's chunks and the page's, not the island's (scripts/load-budget.ts `/s`)
+  // the bare pages (ui-state/paths.ts isBare): the LINE menu's ジム (routes/gym), its own shell, so `/gym` answers 200
+  // (Pages serves gym.html) and a phone without the app's key loads the root layout's chunks and the page's, not the
+  // island's (scripts/load-budget.ts `/gym`)
   const bare = html.replace(ISLAND_PRELOADS, '');
   if (bare === html) throw new Error('headers: no island preloads to take out of the bare pages');
   const noMap = bare.replace(/<script type="importmap">.*?<\/script>/s, '');
-  for (const [page, mark] of [['s', "data-share-preload: the shared link page's chunks"], ['gym', "data-gym-preload: the LINE link's gym page's chunks"]]) {
+  for (const [page, mark] of [['gym', "data-gym-preload: the LINE link's gym page's chunks"]]) {
     const links = preloadsOf(`${page}/+page.svelte`, noMap);
     let shell = withPreloads(bare, mark, links);
     // ジム's: /status and /gym/config asked for right after the boot watchdog, before any module (lib/gym/early.ts)

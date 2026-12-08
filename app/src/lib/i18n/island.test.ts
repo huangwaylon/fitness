@@ -11,8 +11,9 @@ import jaIsland from './island.ja.json';
 import enIsland from './island.en.json';
 
 const SRC = join(import.meta.dirname, '..', '..');
-/** The bare pages and what every page loads before its own (the root layout, the error page, the client hooks). */
-const ENTRIES = ['routes/money/+page.svelte', 'routes/s/+page.svelte', 'routes/gym/+page.svelte', 'routes/+layout.svelte', 'routes/+layout.ts', 'routes/+error.svelte', 'hooks.client.ts'];
+/** The bare pages, the friends' viewer (src/pub: the main catalog without the island's) and what every page loads before
+ *  its own (the root layout, the error page, the client hooks). */
+const ENTRIES = ['routes/money/+page.svelte', 'routes/gym/+page.svelte', 'pub/main.ts', 'routes/+layout.svelte', 'routes/+layout.ts', 'routes/+error.svelte', 'hooks.client.ts'];
 /** Imported only on the island's routes (the layout's: its shell, and +layout.ts's and hooks.client's island-only chunks): static imports only. */
 const STATIC_ONLY = /^(routes\/\+layout\.(ts|svelte)|hooks\.client\.ts)$/;
 const STATIC = /^\s*import\s+(?!type\b)(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]/gm;

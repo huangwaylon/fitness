@@ -1,7 +1,6 @@
 // The friends' trail viewer (docs/sharing.md "The viewer") on its build (playwright.pub.config.ts), the relay mocked
 // (hermetic: `POST /share` and its photo route `/share/p/` answered here; the map's tiles by e2e/mapTiles.ts; any other
-// host refused, and a request to one fails the test). No token: 「リンクを確認してください」; one the relay calls gone:
-// 「この共有は終了しました」; busy: a retry; a live one: the list (the photos the relay's), the 地図 tab (MapLibre's chunk only then; a pin's card into
+// host refused, and a request to one fails the test). The messages are the trips share's (trips.spec.ts); a live one: the list (the photos the relay's), the 地図 tab (MapLibre's chunk only then; a pin's card into
 // the trail), a trail's page (the chart, the access badges, the Wikimedia credit, the photos full screen), English, and
 // nothing kept: no Cache Storage, no service worker, the token in no storage.
 import { readFileSync } from 'node:fs';
@@ -57,19 +56,13 @@ const test = base.extend<{ seen: { reads: string[]; photos: string[] } }>({
 
 const open = (page: Page, token: string | null) => page.goto(token ? `./#${token}` : './');
 
-test('no token: check the link; an unknown one: ended; busy: a retry', async ({ page, seen }) => {
-  await open(page, null);
-  await expect(page.locator('[data-pub-check]')).toHaveText('リンクを確認してください');
-  await open(page, 'short');
-  await expect(page.locator('[data-pub-check]')).toBeVisible();
-  expect(seen.reads).toEqual([]);
+test('a trails share opens as trails (the messages: trips.spec.ts)', async ({ page, seen }) => {
   await open(page, UNKNOWN);
-  await expect(page.locator('[data-pub-check="gone"]')).toHaveText('この共有は終了しました');
+  await expect(page.locator('[data-pub-gone="off"]')).toBeVisible();
   await expect(page.locator('[data-trail]')).toHaveCount(0);
-  expect(seen.reads).toEqual([UNKNOWN]);
-  await open(page, BUSY);
-  await expect(page.locator('[data-pub="busy"]')).toContainText('混み合っています');
-  await expect(page.locator('[data-pub-retry]')).toBeVisible();
+  await open(page, TOKEN);
+  await expect(page.locator('[data-pub="trails"] [data-trail]')).toHaveCount(3);
+  expect(seen.reads).toEqual([UNKNOWN, TOKEN]);
 });
 
 test('the list, a trail page, its photos full screen; nothing kept', async ({ page, seen }) => {
@@ -84,7 +77,7 @@ test('the list, a trail page, its photos full screen; nothing kept', async ({ pa
   await expect(page.locator('[data-trail="snow-lake"] [data-missing]')).toBeVisible();
   await expect(page.locator('[data-trail="utsukushigahara"] [data-access]')).toBeVisible();
   // the title centred on the screen (the language switch on its own row, never beside it)
-  const off = () => page.locator('[data-pub="ok"] .navbar .ttl').evaluate((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); });
+  const off = () => page.locator('[data-pub="trails"] .navbar .ttl').evaluate((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); });
   expect(await off()).toBeLessThan(1.5);
   await page.setViewportSize({ width: 375, height: 667 });
   expect(await off()).toBeLessThan(1.5);
@@ -144,5 +137,5 @@ test('English', async ({ page, seen }) => {
   await expect(page.locator('[data-pub-tab="map"]')).toContainText('Map');
   await expect(page.locator('[data-trail="utsukushigahara"] .name')).toHaveText(/Utsukushigahara/);
   await open(page, null);
-  await expect(page.locator('[data-pub-check]')).toHaveText('Please check the link');
+  await expect(page.locator('[data-pub-gone="off"]')).toContainText("This link can't be used");
 });

@@ -108,7 +108,7 @@ describe('cleanData', () => {
     expect([isLogId('k2j4h5g6f7'), isLogId(KEY), isLogId('abc')]).toEqual([true, false, false]);
     expect([logRoute('/tent/x?y'), logRoute(`/pair#key=${KEY}`), logRoute('/'), logRoute('/nope')]).toEqual(['/tent', '/pair', '/', 'other']);
     // (every page's crash says its route: すごろく, the speech test, ジム's page, a 共有リンク)
-    expect(['/sugoroku', '/speech/x', '/gym', `/s#${KEY}`, '/share'].map(logRoute)).toEqual(['/sugoroku', '/speech', '/gym', '/s', 'other']);
+    expect(['/sugoroku', '/speech/x', '/gym', `/s#${KEY}`, '/share'].map(logRoute)).toEqual(['/sugoroku', '/speech', '/gym', 'other', 'other']);
   });
 
   it('an untimed sheet by its name\'s first word when that is a log sheet; else none', () => {

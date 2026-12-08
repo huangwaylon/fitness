@@ -19,7 +19,7 @@ export const LOG_ACTIONS = ['health', 'ingest', 'event', 'events', 'snapshot', '
  *  answer). @public (relay/src/reqMeta.ts) */
 export const LOG_STATUS = ['ok', 'unauthorized', 'forbidden', 'bad_request', 'too_large', 'busy', 'unavailable', 'offline', 'http', 'json', 'timeout', 'resumed', 'hidden', 'none', 'budget'] as const;
 /** The app's routes (their first segment). */
-const LOG_ROUTES = ['/', '/pair', '/tent', '/shop', '/museum', '/jar', '/editor', '/dev', '/world3d', '/sugoroku', '/speech', '/gym', '/s', 'other'] as const;
+const LOG_ROUTES = ['/', '/pair', '/tent', '/shop', '/museum', '/jar', '/editor', '/dev', '/world3d', '/sugoroku', '/speech', '/gym', 'other'] as const;
 /** The island's sheets, as `perf.sheet` names them (ui-state/sheetTiming.ts), the `use` counters' `sheet:` and the
  *  error events' `sheet` (the topmost open one; an untimed sheet by its name's first word: logSheetOf). */
 const LOG_SHEETS = ['food', 'health', 'travel', 'wedding', 'hiking', 'places', 'english', 'panel', 'zukan', 'settings', 'bots', 'farm', 'todo', 'shop', 'tent', 'sugoroku', 'other'] as const;

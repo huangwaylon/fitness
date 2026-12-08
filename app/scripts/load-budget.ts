@@ -29,8 +29,6 @@ const FIRST_CSS = 70 * 1024;
 const PRECACHE = 3.6 * 1024 * 1024;
 /** English Study's sheet chunk with the library's index. */
 const ENGLISH_SHEET = 80 * 1024;
-/** A 共有リンク's page (/s, build-pages/s.html): its JS before the map (a stranger's phone; its CSS is the app's, FIRST_CSS). */
-const SHARE_FIRST = 250 * 1024;
 /** ジム's page (/gym, build-pages/gym.html: the LINE menu's link, LINE's browser, cold, no service worker, often on
  *  mobile data): its JS and CSS, and the fonts it draws with (its own Zen Maru Gothic, styles/fonts-gym.css, and
  *  Fredoka's two), on the wire. */
@@ -115,11 +113,6 @@ const first = firstOf(html);
 const { js, css } = sizes(first);
 if (js > FIRST_JS) fail.push(`the first load's JS is ${kb(js)} gzipped (≤ ${kb(FIRST_JS)})`);
 if (css > FIRST_CSS) fail.push(`the first load's CSS is ${kb(css)} gzipped (≤ ${kb(FIRST_CSS)})`);
-// a 共有リンク's page (build-pages/s.html: a stranger's phone, the root layout and the page, no island, no MapLibre)
-const shareFirst = firstOf(readFileSync(join(BUILD, 's.html'), 'utf8'));
-const share = sizes(shareFirst);
-if (share.js > SHARE_FIRST) fail.push(`/s's first load's JS is ${kb(share.js)} gzipped (≤ ${kb(SHARE_FIRST)})`);
-for (const f of shareFirst) if (/\/(maplibre|three\.module)\./.test(f)) fail.push(`${f} is in /s's first load`);
 // ジム's page (build-pages/gym.html): the root layout bare and the page, no app shell, no island
 const gymFirst = firstOf(readFileSync(join(BUILD, 'gym.html'), 'utf8'));
 const gym = sizes(gymFirst);
@@ -177,11 +170,6 @@ for (const f of first) if (/\/maplibre\./.test(f)) fail.push(`${f} (MapLibre) is
 for (const [what, mark] of [["the places' store", '/places/sync'], ["the basemap's style", 'tiles.openfreemap.org']]) {
   for (const f of first) if (f.endsWith('.js') && readFileSync(join(BUILD, f), 'utf8').includes(mark)) fail.push(`${f} (${what}) is in the first load`);
 }
-// /s's map (AllDaysMap, lazy) never holds the places' store (TripView hands it the saved places' layer; its fetch's
-// '/places/sync' the store's alone; a shared chunk: by its name)
-const pane = Object.values(manifest).find((x) => x.name === 'AllDaysMap' && x.file.endsWith('.js'));
-if (!pane) fail.push('no AllDaysMap chunk in the build');
-else for (const f of closure([...shareFirst, pane.file])) if (f.endsWith('.js') && readFileSync(join(BUILD, f), 'utf8').includes('/places/sync')) fail.push(`${f} (the places' store) is in /s's map`);
 
 // what a phone may never open (the English catalogs, the wedding board, ごはん's scanner, すごろく's word lists:
 // vite.config.ts feature-names): carried
@@ -224,7 +212,7 @@ for (const [name, cap] of [['places-kinds', PLACES_KINDS], ['places-gazetteer', 
 }
 
 // the precache: what the worker fetches at install (its index.html and its own script aside; the bare pages' shells,
-// s.html and gym.html, are no files of Kit's: never precached)
+// gym.html, is no file of Kit's: never precached)
 let pre = 0, preFiles = 0;
 const walk = (d: string) => {
   for (const e of readdirSync(d)) {
@@ -243,7 +231,7 @@ walk(BUILD);
 if (pre > PRECACHE) fail.push(`the precache is ${kb(pre)} on the wire (≤ ${kb(PRECACHE)})`);
 
 if (ZLIB_SCALE !== 1) console.log(`load-budget: zlib ${process.versions.zlib}, not CI's: sizes scaled ×${ZLIB_SCALE} (CI's exact: npx node@24 scripts/load-budget.ts)`);
-console.log(`first load (gzipped): JS ${kb(js)}, CSS ${kb(css)}, ${first.size} files, index.html ${kb(gzLen(html))} (its import map); /s JS ${kb(share.js)}, CSS ${kb(share.css)}; /gym JS ${kb(gym.js)}, CSS ${kb(gym.css)}, fonts ${kb(gymFontBytes)}; /money JS ${kb(money.js)}, CSS ${kb(money.css)}, a fresh container ${kb(moneyFresh)} (${moneyList.length} files); precache ${preFiles} files, ${(pre / 1048576).toFixed(2)} MB on the wire; English Study's sheet ${kb(englishGz)}, ${banks.length} banks, ${deck.length} deck files ≤ ${kb(deckGz)}`);
+console.log(`first load (gzipped): JS ${kb(js)}, CSS ${kb(css)}, ${first.size} files, index.html ${kb(gzLen(html))} (its import map); /gym JS ${kb(gym.js)}, CSS ${kb(gym.css)}, fonts ${kb(gymFontBytes)}; /money JS ${kb(money.js)}, CSS ${kb(money.css)}, a fresh container ${kb(moneyFresh)} (${moneyList.length} files); precache ${preFiles} files, ${(pre / 1048576).toFixed(2)} MB on the wire; English Study's sheet ${kb(englishGz)}, ${banks.length} banks, ${deck.length} deck files ≤ ${kb(deckGz)}`);
 if (fail.length) {
   console.error(`load-budget: ${fail.join('; ')}`);
   process.exit(1);
