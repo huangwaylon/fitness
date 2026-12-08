@@ -5,7 +5,8 @@
   // and the peek (the name, 距離 · 標高差 · 時間 · 難易度) at a height that shows the whole elevation chart (so it
   // scrubs without opening the sheet), dragged or tapped up to just under ‹ ✕ (their row and the safe area stay the map's:
   // the buttons never move or cover the sheet, a strip of the map above it as an iOS sheet's large detent); its body the chart, the plan card, 概要, コース紹介,
-  // the tips, the facts and the credits, each a dense card. The map's layers (保存した場所, 参考ルート) in the maps' one
+  // the tips, 東京から (lib/hiking/access.ts: the badges, the route, the catches), the facts and the credits, each a dense card.
+  // The map's layers (保存した場所, 参考ルート) in the maps' one
   // MapLayers disc under ✕; a saved place's square tapped, its floating card (places/PlaceFloat) over the discs. The in-hike map (docs/hiking.md "In-hike map", map/live.svelte.ts):
   // the location disc's loop (off → 追従 → off; the compass only draws the dot's cone, never turns the map; into 追従 the
   // map turns back to north) and the N disc (after a two-finger turn) bottom-right over the sheet (MapDiscs), 56px in a
@@ -32,6 +33,8 @@
   import ElevCard from './ElevCard.svelte';
   import PlanCard from './PlanCard.svelte';
   import PhotoStrip from './PhotoStrip.svelte';
+  import AccessBadges from './AccessBadges.svelte';
+  import { accessOf } from '#lib/hiking/access.ts';
   import StartChip from './StartChip.svelte';
   import { scheduleOf, userEnd } from '#lib/hiking/start.ts';
   import { hikeToday } from '#lib/hiking/list.ts';
@@ -236,6 +239,7 @@
     undoBanner(pick(S.removed, L), r);
     if (r.ok) onremoved?.();
   }
+  const access = $derived(trail.user ? null : accessOf(trail.slug));
   const STATUS = { done: S.secWalked, planned: S.secPlanned, want: S.secWant } as const;
 </script>
 
@@ -326,6 +330,14 @@
       <ul class="card dense tips">
         {#each trail.tips as tip, i (i)}<li class="row"><Icon name="check" size={16} />{pick(tip, L)}</li>{/each}
       </ul>
+      {#if access}
+      <h3 class="sec-label head">{pick(S.accessFrom, L)}</h3>
+      <div class="card dense access" data-access-card={trail.slug}>
+        <div class="row"><AccessBadges slug={trail.slug} time /></div>
+        <p class="row"><Phrases text={pick(access.route, L)} /></p>
+        {#if access.note}<p class="row note"><Phrases text={pick(access.note, L)} /></p>{/if}
+      </div>
+      {/if}
       {/if}
       {#if trail.user}
         {@const u = trail.user}
@@ -423,6 +435,9 @@
   .tips { list-style: none; margin: 0; }
   .tips .row { align-items: flex-start; font-size: var(--fs-s); line-height: 1.5; }
   .tips .row :global(svg) { flex: none; margin-top: 2px; color: var(--leaf-text); }
+  /* 東京から: the badges (an unchecked entry softer with its 「?」, as in the list), the route, the season's catches */
+  .access p { margin: 0; display: block; font-size: var(--fs-s); line-height: 1.5; }
+  .access .note { color: var(--text-soft); }
   .facts { margin: 0; }
   .facts dd { margin: 0; font-weight: 600; }
   .attrib { margin: 4px 4px 0; font-size: var(--fs-s); color: var(--text-soft); }

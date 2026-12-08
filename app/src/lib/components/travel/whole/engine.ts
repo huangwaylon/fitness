@@ -5,7 +5,7 @@
 // dots (Okinawa's layers), the saved places near the shown days (map/places/layer.ts: the app's, never /s's) and the
 // location dot. Hidden (another tab), it does no work: a focus or a size change waits for the tab to show again.
 // destroy() lets go of it all (its WebGL context, its font faces: map/gl.ts removeMap).
-import { labelLayout } from '../../map/basemap.ts';
+import { relabel as relabelBase } from '../../map/basemap.ts';
 import { FONT, fontFaces } from '../../map/fonts.ts';
 import { fitBox, locDot, makeMap, removeMap, revealAbove, setData, settledOf, styleLife, tapRouter, watchMode, type EngineMode } from '../../map/gl.ts';
 import { placesLayer, type MapPlace, type SavedState } from '../../map/places/layer.ts';
@@ -97,13 +97,7 @@ export function createWholeEngine(el: HTMLElement, input: WholeInput, on: On): W
   function relabel(i: WholeInput): void {
     if (i.locale === labelled || !loaded) return;
     labelled = i.locale;
-    const l = labelLayout(i.locale);
-    for (const layer of map.getStyle().layers) {
-      if (layer.type === 'symbol' && 'source' in layer && layer.source === WSRC.base) {
-        map.setLayoutProperty(layer.id, 'text-field', l['text-field']);
-        map.setLayoutProperty(layer.id, 'text-max-width', l['text-max-width']);
-      }
-    }
+    relabelBase(map, WSRC.base, i.locale);
   }
   function showFix(fly: boolean): void {
     drawLoc(fix, stale);

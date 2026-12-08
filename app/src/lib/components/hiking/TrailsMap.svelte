@@ -78,6 +78,10 @@
     const top = barH;
     engine?.setTop(top);
   });
+  $effect(() => {
+    const l = L;
+    engine?.setLocale(l);
+  });
 
   onMount(() => {
     const stop = map.start(mode === 'stub', '__trailsMap', {

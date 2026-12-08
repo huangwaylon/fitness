@@ -156,7 +156,7 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
 
 // The sheet's two tabs (docs/hiking.md "Screens"): リスト and 地図, the overview map (its stub here: a button a pin).
 // How each trail is reached from Tokyo (lib/hiking/access.ts) on its row and its pin's card, softer with a ? till checked.
-test('the tabs: リスト · 地図; every trail a pin, its card (the access from Tokyo) opens the trail; ‹ back on 地図; Esc, ✕ and empty map close the card', async ({ page }, info) => {
+test('the tabs: リスト · 地図; every trail a pin, its card (the access from Tokyo) opens the trail (東京から in its sheet); ‹ back on 地図; Esc, ✕ and empty map close the card', async ({ page }, info) => {
   const how = howOf(info.project.name);
   await openTrails(page);
   const lake = sheet(page).locator('[data-trail="lake-22"]');
@@ -202,6 +202,11 @@ test('the tabs: リスト · 地図; every trail a pin, its card (the access fro
   const view = sheet(page).locator('[data-trail-view="snow-lake"]');
   await expect(view).toBeVisible();
   await expect(sheet(page).locator('[data-hike-tab]')).toHaveCount(2);
+  // 東京から in the trail's sheet: the same badges (unchecked: the ?), the route, the catches
+  const acc = view.locator('[data-access-card="snow-lake"]');
+  await expect(acc.locator('[data-access]')).toHaveAttribute('data-confirmed', '0');
+  await expect(acc.locator('[data-access] .q')).toHaveText('?');
+  await expect(acc.locator('p')).toHaveText(['東京→シアトル（SEA）へ飛行機、そこから車で約1時間（I-90でアルペンタルへ）', 'ノースウエスト・フォレストパスが必要。週末は駐車場が早く埋まります。']);
   await expect(sheet(page).locator('.tabs')).toBeHidden();
   await view.locator('.nav.back')[how]();
   await expect(map).toBeVisible();
@@ -593,14 +598,14 @@ test('drawn, offline before the map ever drew: a note, no failed panel; back onl
   await expect(credit).toBeVisible();
 });
 
-type TrailsMapHook = { __trailsMap?: { state(): { mode: string; at: string | null; sel: string | null; pins?: number; ring?: number; xy?: Record<string, [number, number]>; settled?: boolean; attrib?: string } } };
+type TrailsMapHook = { __trailsMap?: { state(): { mode: string; at: string | null; sel: string | null; pins?: number; ring?: number; xy?: Record<string, [number, number]>; settled?: boolean; attrib?: string; labels?: string } } };
 const trailsMap = (page: Page) => page.evaluate(() => (window as unknown as TrailsMapHook).__trailsMap?.state() ?? null);
 /** (shots.ts shot waits on every image in the sheet: the hidden list's lazy ones, never loaded, never decode) */
 const mapShot = async (page: Page, name: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })));
 
 // The overview map drawn (OpenFreeMap from the fixtures: e2e/mapTiles.ts): opened on Japan's six, アメリカ's tap frames
 // Washington's eight; a pin's tap its card (the pin ringed), the card's tap the trail.
-test('drawn: the trails map opens on Japan, アメリカ frames Washington, a pin tapped shows its card and opens the trail', { tag: '@render' }, async ({ page }, info) => {
+test('drawn: the trails map opens on Japan, its labels follow 設定’s English, アメリカ frames Washington, a pin tapped shows its card and opens the trail', { tag: '@render' }, async ({ page }, info) => {
   const how = howOf(info.project.name);
   await page.addInitScript(() => localStorage.setItem('e2e.render', 'map'));
   await openTrails(page, true);
@@ -611,6 +616,14 @@ test('drawn: the trails map opens on Japan, アメリカ frames Washington, a pi
   await expect.poll(async () => (await trailsMap(page))?.settled, { timeout: 15_000 }).toBe(true);
   expect((await trailsMap(page))?.attrib).toContain('OpenStreetMap');
   await mapShot(page, 'shot-trails-map');
+  // 設定's English while the map stays mounted (the sheet's keep): the basemap's labels follow, no reload
+  await page.keyboard.press('Escape');
+  await fromMenu(page, 'settings');
+  await page.locator('dialog[open] select[data-pick="lang"]').selectOption('en');
+  await page.locator('dialog[open] .titlebar .close').click();
+  await fromMenu(page, 'hiking');
+  await expect(map).toBeVisible();
+  await expect.poll(async () => (await trailsMap(page))?.labels).toBe('en');
 
   await map.locator('[data-frame="us"]')[how]();
   await expect.poll(async () => ((s) => s && [s.at, s.pins])(await trailsMap(page)), { timeout: 15_000 }).toEqual(['us', 8]);
