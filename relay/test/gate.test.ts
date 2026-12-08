@@ -1,7 +1,8 @@
 // The keyless public routes' gate (src/gate.ts): the account's day past 60 % of its Worker or DO requests (a reading
 // of today only; none: open), a network's minute (an IPv6 /64 one network), the isolate's reading never awaited.
 import { describe, expect, it } from 'vitest';
-import { GATE_PER_MINUTE, gateOf, NetLimiter, overDay, usageNow } from '../src/gate.ts';
+import { GATE_PER_MINUTE, gateOf, netCounter, overDay, usageNow } from '../src/gate.ts';
+import { WindowCounter } from '../src/limit.ts';
 import { newUsageCache } from '../src/cfUsage.ts';
 import type { Usage, UsageKey } from '../../app/src/lib/contract/jobs.ts';
 
@@ -39,16 +40,25 @@ describe('the day', () => {
 
 describe('the network’s minute', () => {
   it('a network’s requests past the limit refused, the next minute again; an IPv6 /64 is one network', () => {
-    const l = new NetLimiter(3);
-    for (let i = 0; i < 3; i++) expect(l.over('2001:db8:1:2::1', NOW)).toBe(false);
-    expect(l.over('2001:db8:1:2:ffff::9', NOW)).toBe(true);
-    expect(l.over('203.0.113.7', NOW)).toBe(false);
-    expect(l.over('2001:db8:1:2::1', NOW + 60_000)).toBe(false);
+    const g = gateOf({ share: netCounter(), img: netCounter() }, () => null, () => t);
+    let t = NOW;
+    for (let i = 0; i < GATE_PER_MINUTE.share; i++) expect(g('share', i % 2 ? '2001:db8:1:2::1' : '2001:db8:1:2:ffff::9')).toBeNull();
+    expect(g('share', '2001:db8:1:2:abcd::5')).toBe(429);
+    expect(g('share', '203.0.113.7')).toBeNull();
+    t = NOW + 60_000;
+    expect(g('share', '2001:db8:1:2::1')).toBeNull();
+  });
+
+  it('WindowCounter: per key in its window, uncounted reads, a new window and too many keys start over', () => {
+    const c = new WindowCounter(60_000, 2);
+    expect([c.hit('a', NOW), c.hit('a', NOW), c.get('a', NOW), c.get('b', NOW)]).toEqual([1, 2, 2, 0]);
+    expect([c.hit('b', NOW), c.hit('c', NOW), c.get('a', NOW)]).toEqual([1, 1, 0]);
+    expect([c.get('c', NOW + 60_000), c.hit('c', NOW + 60_000)]).toEqual([0, 1]);
   });
 
   it('the gate: the day first (503), then the route’s own limit (429)', () => {
     let u: Usage | null = null;
-    const g = gateOf({ share: new NetLimiter(GATE_PER_MINUTE.share), img: new NetLimiter(GATE_PER_MINUTE.img) }, () => u, () => NOW);
+    const g = gateOf({ share: netCounter(), img: netCounter() }, () => u, () => NOW);
     const outs = Array.from({ length: GATE_PER_MINUTE.share + 1 }, () => g('share', '203.0.113.7'));
     expect(outs.slice(0, -1).every((x) => x === null)).toBe(true);
     expect(outs.at(-1)).toBe(429);

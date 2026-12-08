@@ -6,6 +6,7 @@ import type { PersonId } from '../../app/src/lib/contract/api.ts';
 import { type Reply, type StoreBase } from './storeBase.ts';
 import { sha256Hex } from './finDigest.ts';
 import { fail, type Rec } from './sql.ts';
+import { WindowCounter } from './limit.ts';
 
 /** A pairing code lives this long (ms), and a member holds this many live at most. */
 export const PAIR_TTL_MS = 5 * 60_000;
@@ -26,7 +27,7 @@ const codeNorm = (v: string): string => v.toUpperCase().replace(/[^0-9A-Z]/g, ''
 
 export class FinPair {
   /** The redeems of the current minute (in memory: an eviction only forgives a minute). */
-  private tries = { minute: 0, n: 0 };
+  private tries = new WindowCounter(60_000);
 
   constructor(private readonly b: StoreBase) {}
 
@@ -60,10 +61,9 @@ export class FinPair {
   redeem(body: Rec, bytes: number): Reply {
     if (body.key !== undefined || bytes > PAIR_BODY_MAX) return fail('bad_request');
     if (typeof body.code !== 'string' || body.code.length > 32 || codeNorm(body.code).length !== PAIR_LEN) return fail('bad_request');
-    const minute = Math.floor(this.b.io.now() / 60_000);
-    if (this.tries.minute !== minute) this.tries = { minute, n: 0 };
-    if (++this.tries.n > PAIR_TRIES_PER_MINUTE) {
-      if (this.tries.n === PAIR_TRIES_PER_MINUTE + 1) this.b.io.log?.('fin.pair', { op: 'redeem', ok: false, why: 'busy' });
+    const tries = this.tries.hit('', this.b.io.now());
+    if (tries > PAIR_TRIES_PER_MINUTE) {
+      if (tries === PAIR_TRIES_PER_MINUTE + 1) this.b.io.log?.('fin.pair', { op: 'redeem', ok: false, why: 'busy' });
       return fail('busy');
     }
     const h = this.pairHash(body.code), now = this.b.io.now();

@@ -21,7 +21,7 @@ import { sharePicRoute, shareRoute, ShareStop } from './share.ts';
 import { placesRoute } from './places.ts';
 import { jobsRoute } from './jobs.ts';
 import { cfUsage, USAGE_CACHE } from './cfUsage.ts';
-import { GATE_PER_MINUTE, gateOf, NetLimiter, usageNow, type GateRoute } from './gate.ts';
+import { gateOf, netCounter, usageNow, type GateRoute } from './gate.ts';
 import { errData, errName, type RelayEvent } from './log.ts';
 import type { ReqMeta } from './reqMeta.ts';
 import { TOKYO, WX_EMPTY, due, fetchTick, fixture, omUrl, wxHealth, type WxState } from './weather.ts';
@@ -515,7 +515,7 @@ const pairIp = pairLimiter();
 const CRON_BEAT_MS = 3_600_000;
 
 /** The public routes' limits a network a minute, and the gate (gate.ts), per isolate. */
-const netLimits = { share: new NetLimiter(GATE_PER_MINUTE.share), img: new NetLimiter(GATE_PER_MINUTE.img) };
+const netLimits = { share: netCounter(), img: netCounter() };
 function publicGate(env: Env, ctx: ExecutionContext, log: (evs: RelayEvent[]) => void) {
   return gateOf(netLimits, () => usageNow(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token: env.CF_ANALYTICS_TOKEN, log: (e) => log([e]) }, (p) => ctx.waitUntil(p)), Date.now);
 }
@@ -541,8 +541,8 @@ function refusal<T>(e: 'room.refused' | 'admin.refused' | 'gate.refused', why: s
 /** Tests: forget the counts (and the gate's, and the friends' stop). */
 export const resetRefused = (): void => {
   refused.clear();
-  netLimits.share = new NetLimiter(GATE_PER_MINUTE.share);
-  netLimits.img = new NetLimiter(GATE_PER_MINUTE.img);
+  netLimits.share = netCounter();
+  netLimits.img = netCounter();
   shareStop = new ShareStop();
 };
 

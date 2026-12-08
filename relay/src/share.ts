@@ -21,6 +21,8 @@ import {
   type ShareRow, type SharedTrailFiles, type ShareToday, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
 import { fail, type Rec, type Sql } from './sql.ts';
+import { WindowCounter } from './limit.ts';
+import { ipNet } from './gate.ts';
 
 /** The tables (storeSchema.ts MIGRATIONS step 7; `share` rebuilt by step 21, purgeShares). */
 export const SHARE_TABLES = [
@@ -78,15 +80,6 @@ export type SharePicOut = { status: 200; type: string; bytes: Uint8Array } | { s
 export const GONE: ShareReadReply = { ok: false, error: 'gone', why: 'off' };
 const BUSY: ShareReadReply = { ok: false, error: 'busy' };
 
-/** An address as the limits key it: an IPv4 one whole, an IPv6 one by its first 64 bits (one subscriber's network). */
-export function ipNet(ip: string): string {
-  if (!ip.includes(':')) return ip;
-  const [head, tail] = ip.toLowerCase().split('::') as [string, string | undefined];
-  const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
-  const full = tail === undefined ? h : [...h, ...Array<string>(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
-  return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
-}
-
 /** SHA-256 of the parts (joined by a newline), its first 8 bytes as hex. */
 const hash8 = (...parts: string[]): Promise<string> => digestHex(parts.join('\n'), 8);
 
@@ -133,11 +126,11 @@ export class ShareCore {
   /** The day's salt, as meta keeps it. */
   private salt: { day: string; s: string } | null = null;
   /** The reads' counts in memory (a restart forgets them: the limits keep the bill quiet, nothing more). */
-  private all = { minute: 0, n: 0 };
-  private visitors = { minute: 0, n: new Map<string, number>() };
-  private misses = { hour: 0, n: new Map<string, number>() };
+  private all = new WindowCounter(60_000);
+  private visitors = new WindowCounter(60_000);
+  private misses = new WindowCounter(3_600_000);
   /** Visits counted this hour per network and link (SHARE_COUNTED_PER_NET_HOUR). */
-  private counted = { hour: 0, n: new Map<string, number>() };
+  private counted = new WindowCounter(3_600_000);
   /** The last `trips` snapshot and the version of the record it was built from. */
   private built: { v: string; data: Record<string, unknown> | null } | null = null;
   /** The `trails` build held and the trail rows' generation it was built at. */
@@ -344,14 +337,8 @@ export class ShareCore {
   /** Whether this read is over a limit (and count it). A visitor's own limits first: a read they refuse never counts
    *  toward the reads in all, so one visitor can't use up everyone's minute. */
   private overLimits(vk: string, now: number): boolean {
-    const minute = Math.floor(now / 60_000), hour = Math.floor(now / 3_600_000);
-    if (this.all.minute !== minute) this.all = { minute, n: 0 };
-    if (this.visitors.minute !== minute) this.visitors = { minute, n: new Map() };
-    if (this.misses.hour !== hour) this.misses = { hour, n: new Map() };
-    const v = (this.visitors.n.get(vk) ?? 0) + 1;
-    this.visitors.n.set(vk, v);
-    if (v > SHARE_VISITOR_PER_MINUTE || (this.misses.n.get(vk) ?? 0) >= SHARE_MISSES_PER_HOUR) return true;
-    return ++this.all.n > SHARE_READS_PER_MINUTE;
+    if (this.visitors.hit(vk, now) > SHARE_VISITOR_PER_MINUTE || this.misses.get(vk, now) >= SHARE_MISSES_PER_HOUR) return true;
+    return this.all.hit('', now) > SHARE_READS_PER_MINUTE;
   }
 
   /** `POST /share` past the Worker's gate: the link's kind, ref, expiry and snapshot, or gone; a visit counted when it
@@ -369,7 +356,7 @@ export class ShareCore {
     if (this.overLimits(vk, now)) return { status: 429, reply: BUSY, why: 'busy' };
     const r = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE token = ?`, i.t).toArray()[0];
     if (!r || !isShareKind(r.kind)) {
-      this.misses.n.set(vk, (this.misses.n.get(vk) ?? 0) + 1);
+      this.misses.hit(vk, now);
       return { status: 200, reply: GONE, why: 'off' };
     }
     if (r.off_at !== null) return { status: 200, reply: GONE, why: 'off', kind: r.kind };
@@ -387,13 +374,12 @@ export class ShareCore {
    *  counted (`uniq`: the visitor's first today). */
   private async visit(r: ShareCols, salt: string, i: ShareReadIn, now: number, vk: string): Promise<'counted' | 'repeat'> {
     const h = await hash8(salt, i.ip, i.ua, r.id);
-    const hour = Math.floor(now / 3_600_000), nk = `${vk}|${r.id}`;
-    if (this.counted.hour !== hour) this.counted = { hour, n: new Map() };
-    if ((this.counted.n.get(nk) ?? 0) >= SHARE_COUNTED_PER_NET_HOUR) return 'repeat';
+    const nk = `${vk}|${r.id}`;
+    if (this.counted.get(nk, now) >= SHARE_COUNTED_PER_NET_HOUR) return 'repeat';
     return this.io.tx(() => {
       const seen = this.io.sql.exec<{ at: number }>('SELECT at FROM share_seen WHERE id = ? AND h = ?', r.id, h).toArray()[0];
       if (seen && now - Number(seen.at) < SHARE_REPEAT_MS) return 'repeat';
-      this.counted.n.set(nk, (this.counted.n.get(nk) ?? 0) + 1);
+      this.counted.hit(nk, now);
       // (a visit's `at` its own a link: two in the same millisecond a millisecond apart, so a load keeps both)
       const last = this.io.sql.exec<{ at: string | null }>('SELECT max(at) AS at FROM share_visit WHERE id = ?', r.id).toArray()[0]?.at;
       // (its time to the minute, the security review's (4): a small audience isn't timed to the millisecond; a later visit

@@ -3,11 +3,11 @@
 // - 503 when the account's day (cfUsage.ts, the isolate's copy: never awaited on a visitor's request, a stale or
 //   missing copy read again in the background) is past GATE_PCT of the Free plan's Worker requests or Durable Object
 //   requests. No reading (no token, Cloudflare failing, none yet today): open.
-// - 429 past a network's (share.ts ipNet: an IPv4 address, an IPv6 /64) requests a minute in this isolate (NetLimiter).
+// - 429 past a network's (ipNet: an IPv4 address, an IPv6 /64) requests a minute in this isolate (netCounter).
 // Free of the Workers runtime (test/gate.test.ts).
 import type { Usage } from '../../app/src/lib/contract/jobs.ts';
 import { cfUsage, type UsageCache, type UsageDeps } from './cfUsage.ts';
-import { ipNet } from './share.ts';
+import { WindowCounter } from './limit.ts';
 
 /** The share of the day's Worker or DO requests past which the public routes refuse. */
 const GATE_PCT = 60;
@@ -35,30 +35,24 @@ export function usageNow(c: UsageCache, d: UsageDeps, waitUntil: (p: Promise<unk
   return c.u ?? c.good;
 }
 
-/** A network's requests a minute (in memory: a new isolate forgets them). */
-export class NetLimiter {
-  private minute = -1;
-  private n = new Map<string, number>();
-  constructor(private readonly perMinute: number) {}
-  /** Count this request; whether it is over the limit. */
-  over(ip: string, now: number): boolean {
-    const m = Math.floor(now / 60_000);
-    if (m !== this.minute || this.n.size >= NETS_MAX) {
-      this.minute = m;
-      this.n = new Map();
-    }
-    const k = ipNet(ip), v = (this.n.get(k) ?? 0) + 1;
-    this.n.set(k, v);
-    return v > this.perMinute;
-  }
+/** An address as the limits key it: an IPv4 one whole, an IPv6 one by its first 64 bits (one subscriber's network). */
+export function ipNet(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.toLowerCase().split('::') as [string, string | undefined];
+  const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  const full = tail === undefined ? h : [...h, ...Array<string>(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
+
+/** A route's networks' requests a minute (in memory: a new isolate forgets them). */
+export const netCounter = (): WindowCounter => new WindowCounter(60_000, NETS_MAX);
 
 /** The gate's verdict for a request: null (through), 503 (the day), 429 (the network). */
 export type GateOut = null | 503 | 429;
-export function gateOf(limits: Record<GateRoute, NetLimiter>, usage: () => Usage | null, now: () => number) {
+export function gateOf(limits: Record<GateRoute, WindowCounter>, usage: () => Usage | null, now: () => number) {
   return (route: GateRoute, ip: string): GateOut => {
     const t = now();
     if (overDay(usage(), t)) return 503;
-    return limits[route].over(ip, t) ? 429 : null;
+    return limits[route].hit(ipNet(ip), t) > GATE_PER_MINUTE[route] ? 429 : null;
   };
 }

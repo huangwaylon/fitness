@@ -67,6 +67,7 @@ import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
 import { StoreDump, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
 import { type Bind, fail, type Rec, type Sql } from './sql.ts';
+import { WindowCounter } from './limit.ts';
 /** A share's kind as the log names it. */
 const shareLogKind = (k: unknown): string => (isShareKind(k) ? k : 'other');
 
@@ -115,8 +116,8 @@ class GroupRefused extends Error {}
  * field (storeShop.ts), the load and the dump (storeDump.ts).
  */
 export class StoreCore {
-  private rate = { minute: 0, A: 0, B: 0, G: 0 };
-  private pages = { minute: 0, A: 0, B: 0, G: 0 };
+  private rate = new WindowCounter<Who>(60_000);
+  private pages = new WindowCounter<Who>(60_000);
   private exc: string | null = null;
   /** The request's page session (its body's `sid`): an event's notice carries it, so that page alone skips it. */
   private sid: string | undefined;
@@ -184,10 +185,7 @@ export class StoreCore {
   /** Within the key's minute: RATE_PER_MINUTE requests, and apart from them PAGES_PER_MINUTE snapshot pages after
    *  the first (`page`: a later page's). */
   private underRateLimit(me: Who, page = false): boolean {
-    const minute = Math.floor(this.io.now() / 60_000);
-    const b = page ? this.pages : this.rate;
-    if (b.minute !== minute) Object.assign(b, { minute, A: 0, B: 0, G: 0 });
-    return ++b[me] <= (page ? PAGES_PER_MINUTE : RATE_PER_MINUTE);
+    return (page ? this.pages : this.rate).hit(me, this.io.now()) <= (page ? PAGES_PER_MINUTE : RATE_PER_MINUTE);
   }
 
   /** Set while a restore is under way (storeObject.ts restore): every request is `unavailable` (the phones retry) until

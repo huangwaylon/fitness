@@ -7,7 +7,8 @@
 // friends' day's budget and one share's; the isolate's stop; the origins (umeway's alone).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_V, StoreCore } from '../src/store.ts';
-import { GONE, ipNet, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, sharePicRoute, shareRoute, ShareStop, type SharePicAsk, type SharePicOut, type ShareReadIn } from '../src/share.ts';
+import { GONE, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, sharePicRoute, shareRoute, ShareStop, type SharePicAsk, type SharePicOut, type ShareReadIn } from '../src/share.ts';
+import { ipNet } from '../src/gate.ts';
 import { SHARE_GUIDE_SLUGS, SHARE_KINDS, SHARE_LIVE_PER_KIND, SHARE_VISITS_KEPT, type ShareRow, type SharedTrail } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';
 import type { Sql } from '../src/sql.ts';

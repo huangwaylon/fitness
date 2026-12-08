@@ -12,6 +12,7 @@ import { type Reply, type StoreBase } from './storeBase.ts';
 import { finLogRowText, Sha256 } from './finDigest.ts';
 import { FinPair } from './finPair.ts';
 import { type Bind, fail, type Rec, type Sql } from './sql.ts';
+import { WindowCounter } from './limit.ts';
 /** (storeRoute.ts's keyless body cap) */
 export { PAIR_BODY_MAX } from './finPair.ts';
 
@@ -79,7 +80,7 @@ export class FinCore {
   /** The pairing codes (finPair.ts). */
   private readonly pair: FinPair;
   /** The `finlog` requests of the current minute, per key. */
-  private logRate = { minute: 0, A: 0, B: 0 };
+  private logRate = new WindowCounter<PersonId>(60_000);
   /** Set by the object before a `finlog` (storeObject.ts apiMeta: log.ts reads().rshed): the feed is refused `budget`. */
   readsShed = false;
   /** A full fetch's page at least this many rows (FIN_FULL_PAGE_MIN; rows). */
@@ -132,9 +133,7 @@ export class FinCore {
       : after !== undefined && !(Number.isInteger(after) && (after as number) >= 0) ? 'after' : desc !== undefined && typeof desc !== 'boolean' ? 'desc'
       : !(Number.isInteger(limit) && (limit as number) >= 1 && (limit as number) <= FINLOG_PAGE_MAX) ? 'limit' : null;
     if (bad) return fail('bad_request', bad);
-    const minute = Math.floor(this.b.io.now() / 60_000);
-    if (this.logRate.minute !== minute) this.logRate = { minute, A: 0, B: 0 };
-    if (++this.logRate[me] > FINLOG_PER_MINUTE) return fail('busy');
+    if (this.logRate.hit(me, this.b.io.now()) > FINLOG_PER_MINUTE) return fail('busy');
     if (id === undefined && this.readsShed) return fail('budget');
     const sql = this.b.io.sql, n = limit as number, dir = desc ? 'DESC' : 'ASC';
     const cur = (after as number | undefined) ?? (desc ? SEQ_MAX : 0);

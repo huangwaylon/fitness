@@ -21,6 +21,7 @@ import { isLogId, LOG_ACTIONS } from '../../app/src/lib/contract/log.ts';
 import { errName } from './log.ts';
 import type { ReqMeta } from './reqMeta.ts';
 import { PAIR_BODY_MAX } from './finance.ts';
+import { WindowCounter } from './limit.ts';
 
 /** What the routes need from the store (the Durable Object's RPC methods). */
 export interface StoreRoom {
@@ -115,17 +116,11 @@ export type PairIp = (ip: string) => { ok: boolean; log: boolean };
 /** The Worker's per-address count of `pairredeem` (in the isolate's memory: an eviction or another isolate only forgives
  *  a minute; the record's global ceiling is the bound). @public (index.ts, test/finance.test.ts) */
 export function pairLimiter(now: () => number = Date.now): PairIp {
-  let minute = -1, told = false;
-  const n = new Map<string, number>();
+  const n = new WindowCounter(60_000, PAIR_IPS_MAX), refused = new WindowCounter(60_000);
   return (ip) => {
-    const m = Math.floor(now() / 60_000);
-    if (m !== minute || n.size >= PAIR_IPS_MAX) (minute = m), (told = false), n.clear();
-    const c = (n.get(ip) ?? 0) + 1;
-    n.set(ip, c);
-    if (c <= PAIR_IP_PER_MINUTE) return { ok: true, log: false };
-    const log = !told;
-    told = true;
-    return { ok: false, log };
+    const t = now();
+    if (n.hit(ip, t) <= PAIR_IP_PER_MINUTE) return { ok: true, log: false };
+    return { ok: false, log: refused.hit('', t) === 1 };
   };
 }
 
