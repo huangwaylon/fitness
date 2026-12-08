@@ -2,7 +2,7 @@
 // does, and returns the rows of a query; a write's cursor says the rows it changed (`rowsWritten`, as Durable Objects'
 // do for tables without an index), a query's the rows it returned (`rowsRead`).
 import { DatabaseSync } from 'node:sqlite';
-import type { Sql } from '../src/store.ts';
+import type { Sql } from '../src/sql.ts';
 
 export function memSql(): { sql: Sql; tx: <R>(fn: () => R) => R; db: DatabaseSync; reads: () => number } {
   const db = new DatabaseSync(':memory:');

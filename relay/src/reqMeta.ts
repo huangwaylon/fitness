@@ -8,6 +8,7 @@ import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { FARM_REFUSALS } from '../../app/src/lib/contract/farm.ts';
 import type { StoreCore } from './store.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
+import type { Bind } from './sql.ts';
 
 export interface ReqMeta {
   action: string;
@@ -34,7 +35,6 @@ export interface ReqMeta {
   rr?: number;
 }
 
-type Bind = string | number | null;
 interface Cursor { toArray(): unknown[]; rowsWritten?: number; rowsRead?: number }
 
 /** `sql` with the rows its statements wrote and read counted (Durable Objects' cursors say so: `rowsWritten`, final

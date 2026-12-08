@@ -59,18 +59,18 @@ import { PlacesCore } from './places.ts';
 import { LedgerStore } from './ledger.ts';
 import { isShareAction, isShareKind } from '../../app/src/lib/contract/share.ts';
 import { nightlyAges, PRUNE_BATCH, runNightly, type NightlyDeps } from './nightly.ts';
-import { HIKE, imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRows, unb64, type ImgErr } from './img.ts';
-import type { Bind } from './storeSchema.ts';
-import { StoreBase, fail, type HeldRow, type Rec, type Reply, type StoreIO } from './storeBase.ts';
+import { HIKE, imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRows, type ImgErr } from './img.ts';
+import { unb64 } from './bytes.ts';
+import { StoreBase, type HeldRow, type Reply, type StoreIO } from './storeBase.ts';
 import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
 import { StoreDump, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
+import { type Bind, fail, type Rec, type Sql } from './sql.ts';
 /** A share's kind as the log names it. */
 const shareLogKind = (k: unknown): string => (isShareKind(k) ? k : 'other');
 
-export { FIN_LOG_TOUCH, keepMetrics, METRICS_TOUCH, SCHEMA_V, type Sql } from './storeSchema.ts';
-import type { Sql } from './storeSchema.ts';
+export { FIN_LOG_TOUCH, keepMetrics, METRICS_TOUCH, SCHEMA_V } from './storeSchema.ts';
 export { LATE_MARGIN_MS } from './storeRows.ts';
 
 export const RATE_PER_MINUTE = 120;

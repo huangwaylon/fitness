@@ -6,9 +6,9 @@
 // Workers runtime (test/share.test.ts).
 import { corsOf, corsRoute, jsonReply, originAllowed } from './auth.ts';
 import { textCapped } from './body.ts';
-import type { Sql } from './store.ts';
+import { digestHex } from './bytes.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import { ISO_AT, isWho, type Fail, type Who } from '../../app/src/lib/contract/api.ts';
+import { ISO_AT, isWho, type Who } from '../../app/src/lib/contract/api.ts';
 import { localDateAt, ZONE_OFFSET_MS } from '../../app/src/lib/contract/tokyo.ts';
 import { hikeOpOf, hikeTrkOf } from '../../app/src/lib/contract/hike.ts';
 import { hikeCoverOf, hikePicOf } from '../../app/src/lib/contract/hikePic.ts';
@@ -19,8 +19,7 @@ import {
   sharedTrailsBuild, sharePicOf, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type SharePicIn, type SharePicSize, type ShareReadReply,
   type ShareRow, type SharedTrailFiles, type ShareToday, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
-
-type Rec = Record<string, unknown>;
+import { fail, type Rec, type Sql } from './sql.ts';
 
 /** The tables (storeSchema.ts MIGRATIONS step 7; `share` rebuilt by step 21, purgeShares). */
 export const SHARE_TABLES = [
@@ -59,7 +58,6 @@ const rowOf = (r: ShareCols): ShareRow => ({
   id: r.id, token: r.token, kind: r.kind as ShareKind, ref: r.ref, label: r.label, by: r.by, at: r.at, exp: r.exp, off: r.off_at,
   views: Number(r.views), uniq: Number(r.uniq), first: r.first_at, last: r.last_at
 });
-const fail = (error: Fail['error'], detail?: string): Fail => (detail ? { ok: false, error, detail } : { ok: false, error });
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 /** The visitor's read as the Worker hands it on: the token, `self` (a paired phone's), and what identifies the visitor
@@ -89,10 +87,7 @@ export function ipNet(ip: string): string {
 }
 
 /** SHA-256 of the parts (joined by a newline), its first 8 bytes as hex. */
-async function hash8(...parts: string[]): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('\n'))));
-  return Array.from(d.subarray(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
-}
+const hash8 = (...parts: string[]): Promise<string> => digestHex(parts.join('\n'), 8);
 
 export interface ShareIO {
   sql: Sql;

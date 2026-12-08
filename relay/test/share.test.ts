@@ -6,10 +6,11 @@
 // share, step 21); a `trails` share (every trail, anyone's hikes, the guest's too, with their photos) read live; the
 // friends' day's budget and one share's; the isolate's stop; the origins (umeway's alone).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SCHEMA_V, StoreCore, type Sql } from '../src/store.ts';
+import { SCHEMA_V, StoreCore } from '../src/store.ts';
 import { GONE, ipNet, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, sharePicRoute, shareRoute, ShareStop, type SharePicAsk, type SharePicOut, type ShareReadIn } from '../src/share.ts';
 import { SHARE_GUIDE_SLUGS, SHARE_KINDS, SHARE_LIVE_PER_KIND, SHARE_VISITS_KEPT, type ShareRow, type SharedTrail } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';
+import type { Sql } from '../src/sql.ts';
 
 const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
 const keys = { KEY_A, KEY_B, KEY_C };

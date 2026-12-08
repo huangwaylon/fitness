@@ -9,8 +9,8 @@ import { isTally } from '../../app/src/lib/contract/tally.ts';
 import { LedgerStore, WHO } from './ledger.ts';
 import { emptyLedger, ledgerRefusal, ledgerStep, pocketMoves, pruneGames, tallyStep, type FieldWire, type Ledger as Stored, type LedgerPart, type Ledgers } from '../../app/src/lib/contract/ledger.ts';
 import { PRUNE_BATCH } from './nightly.ts';
-import type { Bind } from './storeSchema.ts';
-import { StoreBase, type Rec } from './storeBase.ts';
+import { StoreBase } from './storeBase.ts';
+import type { Bind, Rec } from './sql.ts';
 
 /** The shop's and the field's event types whose rows the stored ledger made history (ledgerRetire, ledgerPrune), and how long the daily
  *  prune keeps a new one (a phone's ack shows it till its snapshot holds it). */

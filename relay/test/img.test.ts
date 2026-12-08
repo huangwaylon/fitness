@@ -3,7 +3,8 @@
 // cap), `GET /img/<id>` (no key, long private cache), and the record's side: an op naming it (the guest's own, another's
 // forbidden), the sweep, the dump and its load, the admin's img-set (as the owner, by foodAccept; a dry run first).
 import { beforeEach, describe, expect, it } from 'vitest';
-import { IMG_GC_MS, IMG_LIVE_MAX, IMG_MAX, imgCheck, imgGetRoute, imgPostRoute, imgRows, b64, type ImgEnv } from '../src/img.ts';
+import { IMG_GC_MS, IMG_LIVE_MAX, IMG_MAX, imgCheck, imgGetRoute, imgPostRoute, imgRows, type ImgEnv } from '../src/img.ts';
+import { b64 } from '../src/bytes.ts';
 import { StoreCore } from '../src/store.ts';
 import { keyOwner } from '../src/auth.ts';
 import { LogCore, type RelayEvent } from '../src/log.ts';

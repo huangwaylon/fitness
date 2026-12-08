@@ -10,6 +10,7 @@
 // - The recogniser is never given the sentence the user was asked to say (no `initial_prompt`).
 import { aiRoute, type AiEnv } from './aiRoute.ts';
 import { readCapped } from './body.ts';
+import { b64 } from './bytes.ts';
 import { errName } from './log.ts';
 
 /** 10 s of 16 kHz 16-bit mono and its header, with room. */
@@ -25,12 +26,6 @@ export interface SttAi {
 
 export type SttEnv = AiEnv<SttAi>;
 
-/** Base64 of bytes, in slices (a spread of 340 KB would overflow the stack). */
-function base64(b: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s);
-}
 
 const isWav = (b: Uint8Array): boolean => b.length > 44 && String.fromCharCode(...b.subarray(0, 4)) === 'RIFF' && String.fromCharCode(...b.subarray(8, 12)) === 'WAVE';
 
@@ -55,7 +50,7 @@ export function sttRoute(req: Request, env: SttEnv): Promise<Response> {
     if (!(await env.spend(role))) return log(429, bytes.length, 'capped');
     try {
       const a0 = env.now();
-      const out = heard(await ai.run(STT_MODEL, { audio: base64(bytes), language: 'en' }));
+      const out = heard(await ai.run(STT_MODEL, { audio: b64(bytes), language: 'en' }));
       if (!out) return log(502, bytes.length, 'ai');
       // (aiMs: the model's own time, so a phone can tell it from the network's)
       return log(200, bytes.length, undefined, { ok: true, ...out, aiMs: env.now() - a0 });

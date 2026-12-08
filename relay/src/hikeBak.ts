@@ -10,7 +10,7 @@
 // <file>…` after the dump's load. Never logged: a picture, its id, the token (counts and a status only).
 import { ArchiveError, encrypt, putOnce, type GitHub } from './archive.ts';
 import { HIKE, imgBatch, type ImgCursor } from './img.ts';
-import type { Sql } from './store.ts';
+import type { Sql } from './sql.ts';
 
 /** A bundle's pictures' bytes at most (one picture alone may pass it: a bundle has one at least), and a night's bundles. */
 export const HPH_BATCH_BYTES = 8 * 1024 * 1024;

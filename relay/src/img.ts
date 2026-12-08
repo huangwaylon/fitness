@@ -14,11 +14,12 @@
 // Free of the Workers runtime (test/img.test.ts, test/himg.test.ts).
 import { corsOf, keyedRoute, type KeyedEnv } from './auth.ts';
 import { readCapped } from './body.ts';
+import { b64, digestHex, unb64 } from './bytes.ts';
 import type { RelayEvent } from './log.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
-import type { Sql as ImgSql } from './store.ts';
 import { CUSTOM_IMG, foodCustomOp } from '../../app/src/lib/contract/food.ts';
 import { HPIC_FULL_PX, HPIC_MAX, hikePicImgs, HikePicBook, hikePicRowOf } from '../../app/src/lib/contract/hikePic.ts';
+import type { Sql as Sql } from './sql.ts';
 
 export const IMG_MAX = 65_536;
 const IMG_PX = 384;
@@ -103,7 +104,7 @@ export interface ImgKind {
   max: number;
   liveMax: number;
   dims(w: number, h: number): boolean;
-  named(sql: ImgSql): Set<string>;
+  named(sql: Sql): Set<string>;
 }
 
 /** Whether the bytes are a picture the record keeps: its type, or why not. */
@@ -118,10 +119,7 @@ export function imgCheck(b: Uint8Array, k: ImgKind = FOOD): { type: ImgType } | 
 }
 
 /** The picture's id: the first 128 bits of its SHA-256, as hex. */
-export async function imgId(b: Uint8Array): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', b as Uint8Array<ArrayBuffer>));
-  return Array.from(d.subarray(0, 16), (x) => x.toString(16).padStart(2, '0')).join('');
-}
+export const imgId = (b: Uint8Array): Promise<string> => digestHex(b, 16);
 
 const isImgId = (v: unknown): v is string => typeof v === 'string' && CUSTOM_IMG.test(v);
 
@@ -138,16 +136,16 @@ export const HIMG_TABLE = 'CREATE TABLE IF NOT EXISTS hike_img (id TEXT NOT NULL
 export const IMG_COUNT_TABLE = 'CREATE TABLE IF NOT EXISTS img_count (tbl TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (tbl, who)) WITHOUT ROWID';
 
 /** `who`'s rows in `k`'s table (img_count). */
-const liveOf = (sql: ImgSql, k: ImgKind, who: string): number => Number(sql.exec<{ n: number }>('SELECT n FROM img_count WHERE tbl = ? AND who = ?', k.table, who).toArray()[0]?.n ?? 0);
+const liveOf = (sql: Sql, k: ImgKind, who: string): number => Number(sql.exec<{ n: number }>('SELECT n FROM img_count WHERE tbl = ? AND who = ?', k.table, who).toArray()[0]?.n ?? 0);
 /** `who`'s count in `k`'s table moved by `d` (or set to `d`). */
-const countSet = (sql: ImgSql, k: ImgKind, who: string, d: number, set = false): void =>
+const countSet = (sql: Sql, k: ImgKind, who: string, d: number, set = false): void =>
   void sql.exec(`INSERT INTO img_count (tbl, who, n) VALUES (?, ?, ?) ON CONFLICT (tbl, who) DO UPDATE SET n = ${set ? 'excluded.n' : 'n + excluded.n'}`, k.table, who, d);
 
 /** The bytes as their own ArrayBuffer (what Durable Objects' SQLite binds as a BLOB). */
 const blob = (b: Uint8Array): ArrayBuffer => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 
 /** Keep `who`'s picture `id` (checked: its bytes, its hash, their cap): `dup` when held already. */
-export async function imgPut(sql: ImgSql, who: Who, id: string, b: Uint8Array, at: string, k: ImgKind = FOOD): Promise<{ ok: true; dup?: true } | { ok: false; error: ImgErr }> {
+export async function imgPut(sql: Sql, who: Who, id: string, b: Uint8Array, at: string, k: ImgKind = FOOD): Promise<{ ok: true; dup?: true } | { ok: false; error: ImgErr }> {
   const c = imgCheck(b, k);
   if ('err' in c) return { ok: false, error: c.err };
   if (!isImgId(id) || (await imgId(b)) !== id) return { ok: false, error: 'bad_id' };
@@ -159,13 +157,13 @@ export async function imgPut(sql: ImgSql, who: Who, id: string, b: Uint8Array, a
 }
 
 /** A picture's type and bytes, or null. */
-export function imgGet(sql: ImgSql, id: string, k: ImgKind = FOOD): { type: string; bytes: Uint8Array } | null {
+export function imgGet(sql: Sql, id: string, k: ImgKind = FOOD): { type: string; bytes: Uint8Array } | null {
   const r = sql.exec<{ type: string; bytes: ArrayBuffer | Uint8Array }>(`SELECT type, bytes FROM ${k.table} WHERE id = ?`, id).toArray()[0];
   return r ? { type: r.type, bytes: new Uint8Array(r.bytes) } : null;
 }
 
 /** The pictures the live custom foods name (each one's latest op: its slot's row). */
-function imgNamed(sql: ImgSql): Set<string> {
+function imgNamed(sql: Sql): Set<string> {
   const out = new Set<string>();
   for (const r of sql.exec<{ data: string }>("SELECT data FROM events WHERE type = 'food_custom'").toArray()) {
     let d: unknown;
@@ -177,7 +175,7 @@ function imgNamed(sql: ImgSql): Set<string> {
 }
 
 /** The pictures the standing trail photos name (each one's full picture and thumb: contract/hikePic.ts). */
-function hikeNamed(sql: ImgSql): Set<string> {
+function hikeNamed(sql: Sql): Set<string> {
   const b = new HikePicBook();
   for (const r of sql.exec<{ person: string; data: string }>("SELECT person, data FROM events WHERE type = 'hike_pic'").toArray()) {
     let d: unknown;
@@ -195,7 +193,7 @@ export const HIKE: ImgKind = { table: 'hike_img', max: HIMG_MAX, liveMax: HIMG_L
 
 /** The sweep: the rows nothing names that are older than IMG_GC_MS deleted; `dangling`: names with no row. Each person's
  *  img_count set from what is left (written only where it differs). */
-export function imgGc(sql: ImgSql, now: number, k: ImgKind = FOOD): { imgDel: number; imgLive: number; imgDangling: number } {
+export function imgGc(sql: Sql, now: number, k: ImgKind = FOOD): { imgDel: number; imgLive: number; imgDangling: number } {
   const named = k.named(sql), cut = new Date(now - IMG_GC_MS).toISOString();
   const rows = sql.exec<{ id: string; at: string; who: string }>(`SELECT id, at, who FROM ${k.table}`).toArray();
   const had = new Map(sql.exec<{ who: string; n: number }>('SELECT who, n FROM img_count WHERE tbl = ?', k.table).toArray().map((r) => [r.who, Number(r.n)]));
@@ -219,7 +217,7 @@ export type ImgCursor = { at: string; id: string };
 
 /** The rows after `cur` in (at, id) order as a dump carries them, as many as fit `maxBytes` (one at least, whatever its
  *  size), `limit` at most; `more`: rows are left after them. */
-export function imgBatch(sql: ImgSql, cur: ImgCursor | null, maxBytes: number, limit: number, k: ImgKind): { rows: unknown[][]; last: ImgCursor | null; bytes: number; more: boolean } {
+export function imgBatch(sql: Sql, cur: ImgCursor | null, maxBytes: number, limit: number, k: ImgKind): { rows: unknown[][]; last: ImgCursor | null; bytes: number; more: boolean } {
   const at = cur?.at ?? '', id = cur?.id ?? '';
   const heads = sql.exec<{ id: string; at: string; n: number }>(`SELECT id, at, length(bytes) AS n FROM ${k.table} WHERE at > ? OR (at = ? AND id > ?) ORDER BY at, id LIMIT ?`, at, at, id, limit + 1).toArray();
   const take: typeof heads = [];
@@ -235,22 +233,14 @@ export function imgBatch(sql: ImgSql, cur: ImgCursor | null, maxBytes: number, l
   return { rows, last: l ? { at: l.at, id: l.id } : null, bytes, more: heads.length > take.length };
 }
 
-/** Base64 of bytes, in slices. */
-export function b64(b: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-export const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
 /** マイ食品's rows as a dump carries them (`[at, who, id, type, base64]`), `limit` after `after` (by id). */
-export function imgRows(sql: ImgSql, after = '', limit = 1e9): unknown[][] {
+export function imgRows(sql: Sql, after = '', limit = 1e9): unknown[][] {
   return sql.exec<ImgRow>('SELECT id, who, at, type, bytes FROM food_img WHERE id > ? ORDER BY id LIMIT ?', after, limit).toArray()
     .map((r) => [r.at, r.who, r.id, r.type, b64(new Uint8Array(r.bytes))]);
 }
 
 /** A dump's row into the table (checked as an upload is, its owner's cap aside): `added`, `had` or `skipped`. */
-export async function imgLoad(sql: ImgSql, r: unknown[], isWho: (v: unknown) => v is Who, k: ImgKind = FOOD): Promise<'added' | 'had' | 'skipped'> {
+export async function imgLoad(sql: Sql, r: unknown[], isWho: (v: unknown) => v is Who, k: ImgKind = FOOD): Promise<'added' | 'had' | 'skipped'> {
   const [at, who, id, , data] = r;
   if (typeof at !== 'string' || !isWho(who) || !isImgId(id) || typeof data !== 'string') return 'skipped';
   if (sql.exec(`SELECT 1 AS x FROM ${k.table} WHERE id = ?`, id).toArray().length) return 'had';

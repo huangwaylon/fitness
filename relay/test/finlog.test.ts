@@ -5,7 +5,7 @@
 // counts a seq clash. Synthetic data only.
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { StoreCore, type Sql } from '../src/store.ts';
+import { StoreCore } from '../src/store.ts';
 import { apiRoute, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
@@ -13,6 +13,7 @@ import { FINLOG_PER_MINUTE, FINLOG_SCAN_MAX } from '../src/finance.ts';
 import { finDumpCheck, Sha256, sha256Hex } from '../src/finDigest.ts';
 import { FINLOG_PAGE_MAX } from '../../app/src/lib/contract/finance.ts';
 import { memSql } from './sqlite.ts';
+import type { Sql } from '../src/sql.ts';
 
 const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
 const KEYS = { KEY_A, KEY_B, KEY_C };

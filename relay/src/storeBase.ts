@@ -1,15 +1,14 @@
 // The record's primitives (store.ts): its clock, meta, revision, the rows' writes and reads every part shares.
-import type { ApiError, Fail, Who } from '../../app/src/lib/contract/api.ts';
+import type { Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import type { Keys } from './auth.ts';
-import { keepMetrics, MIGRATIONS, SCHEMA, type Bind, type Sql } from './storeSchema.ts';
+import { keepMetrics, MIGRATIONS, SCHEMA } from './storeSchema.ts';
+import type { Bind, Rec, Sql } from './sql.ts';
 
-export type Rec = Record<string, unknown>;
 /** A store reply. */
 export type Reply = Rec & { ok: boolean };
 
-export const fail = (error: ApiError, detail?: string): Fail => (detail ? { ok: false, error, detail } : { ok: false, error });
 
 export interface StoreIO {
   sql: Sql;

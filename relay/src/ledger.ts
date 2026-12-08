@@ -8,7 +8,7 @@
 import { emptyLedger, LEDGER_PARTS, partInto, partJson, type FieldWire, type Ledger, type LedgerPart, type Ledgers } from '../../app/src/lib/contract/ledger.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { fieldFromJson, fieldJson, type Farm } from '../../app/src/lib/contract/farm.ts';
-import type { Sql } from './store.ts';
+import type { Sql } from './sql.ts';
 
 export const LEDGER_TABLES = [
   'CREATE TABLE IF NOT EXISTS ledger (who TEXT NOT NULL, part TEXT NOT NULL, seq INTEGER NOT NULL, at TEXT NOT NULL, v TEXT NOT NULL, PRIMARY KEY (who, part)) WITHOUT ROWID',

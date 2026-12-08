@@ -8,12 +8,12 @@ import { finBankOf, linkAgrees, type FinBank } from '../../app/src/lib/contract/
 import { sameData } from '../../app/src/lib/contract/sameData.ts';
 import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { eventRow, lateRows, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
-import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
+import { type Reply, type StoreBase } from './storeBase.ts';
 import { finLogRowText, Sha256 } from './finDigest.ts';
 import { FinPair } from './finPair.ts';
+import { type Bind, fail, type Rec, type Sql } from './sql.ts';
 /** (storeRoute.ts's keyless body cap) */
 export { PAIR_BODY_MAX } from './finPair.ts';
-import type { Bind, Sql } from './storeSchema.ts';
 
 export const FIN_TABLES = [
   // (`who`: the sender; `before` null for a slot's first op)

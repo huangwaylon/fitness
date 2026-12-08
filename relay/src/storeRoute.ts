@@ -10,7 +10,8 @@
 // Each `/api` request is timed here (the wall time of the record's answer: in a Worker the clock moves only across
 // I/O, so this is the round trip to the object, its queue and its work) and handed to `onReq` with the record's meta
 // (reqMeta.ts): the relay's `req` event in the log (docs/ops/observability.md).
-import { corsRoute, keyOwner, type Keys } from './auth.ts';
+import { corsRoute, keyOwner, KEY_RE, type Keys } from './auth.ts';
+import { digestHex } from './bytes.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { SIG_HEADER, TIME_HEADER, VIA_HEADER, sigShaped, verifyAdmin } from './sign.ts';
 import { textCapped } from './body.ts';
@@ -36,7 +37,6 @@ const ADMIN_MAX_CHARS = 4_000_000;
  *  keyValue; a key is 32–128 hex characters, ≤ 768 escaped). Inside a JSON string a quote is escaped, so this never
  *  matches text in a value; a nested object's `key` (a pref's: a name, never hex) is matched but isn't a key's shape. */
 const KEY_FIELD = /"(?:k|\\u006[bB])(?:e|\\u0065)(?:y|\\u0079)"\s*:\s*"((?:[^"\\]|\\.){1,800})"/g;
-const KEY_SHAPE = /^[0-9a-fA-F]{32,128}$/;
 /** A `"key"` member's value as JSON.parse reads it, when it has a key's shape; else null. */
 function keyValue(raw: string): string | null {
   let v: unknown = raw;
@@ -47,7 +47,7 @@ function keyValue(raw: string): string | null {
       return null;
     }
   }
-  return typeof v === 'string' && KEY_SHAPE.test(v) ? v : null;
+  return typeof v === 'string' && KEY_RE.test(v) ? v : null;
 }
 /** A body without a key at all that still goes on to the record: keyless `health`, a `pairredeem` (so as large as the
  *  record takes one), or small junk it refuses. */
@@ -88,10 +88,7 @@ export const finGate = (text: string): boolean => FIN_GATE.test(text);
 
 /** A presented key's hash as the log keeps it (`kh`): the first 4 hex of its SHA-256 (lower case, as keys compare), never
  *  the key. */
-async function keyHash(key: string): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key.toLowerCase())));
-  return Array.from(d.slice(0, 2), (b) => b.toString(16).padStart(2, '0')).join('');
-}
+const keyHash = (key: string): Promise<string> => digestHex(key.toLowerCase(), 2);
 
 /** A refused body's action and ids for its `req` row (which caller a stale key is: a Shortcut's ingest, an old app),
  *  parsed only when small (the Worker's CPU: a refused body is a few hundred bytes). */

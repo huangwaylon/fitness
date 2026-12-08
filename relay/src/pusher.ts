@@ -11,8 +11,8 @@ import type { PushPresence, PushStatus, PushSubscribeInput, TodoPushPayload } fr
 import { endpointOk, epOf, keysOk, outcomeOf, reasonOf } from '../../its/worker/src/push.ts';
 import { pushRequest, type Vapid } from '../../its/worker/src/webpush.ts';
 import { inWindow, payloadOf, remindersOf, retryAt, testPayloadOf, type Reminder } from './remind.ts';
-import type { Sql } from './store.ts';
 import { errName } from './log.ts';
+import type { Sql } from './sql.ts';
 
 const SUBS_PER_WHO = 5;
 const SUB_KEEP_MS = 30 * 86_400_000;

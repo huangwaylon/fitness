@@ -17,11 +17,11 @@ import { PlacesCore } from './places.ts';
 import { LedgerStore } from './ledger.ts';
 import type { FinCore } from './finance.ts';
 import { imgRows } from './img.ts';
-import type { Bind } from './storeSchema.ts';
-import { StoreBase, fail, type Rec } from './storeBase.ts';
+import { StoreBase } from './storeBase.ts';
 import { cursorOf, isPageSize, rowsPage, rowsSince, METRIC_COLS, EVENT_COLS, metricRow, eventRow, type MetricCols, type EventCols } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop } from './storeShop.ts';
+import { type Bind, fail, type Rec } from './sql.ts';
 
 /** The rows a load brings (the admin `load`: a dump's), each with its `at`. */
 export interface ImportRows {

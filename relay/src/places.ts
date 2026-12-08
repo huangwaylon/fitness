@@ -5,7 +5,6 @@
 // /sorry-blocks Cloudflare); the cron's tick (storeObject.ts placesTick) only categorises. Hours, websites, photos:
 // Google's details on each place (DET_COLS, admin places_details from places-details.yml).
 // Free of the Workers runtime (test/places.test.ts). The list's contents are logged nowhere: counts and classes only.
-import type { Sql } from './store.ts';
 import { keyedRoute, type KeyedEnv } from './auth.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import type { RelayEvent } from './log.ts';
@@ -13,6 +12,7 @@ import { tzOf } from './tz.ts';
 import {
   isPlaceCat, isPlaceSub, picTokenOf, PICS_MAX, placeDetOf, placesPayload, PLACE_CATS, WEEK_MIN, type Period, type Place, type PlaceCat, type PlaceDet, type PlacesStatus
 } from '../../app/src/lib/contract/places.ts';
+import type { Sql } from './sql.ts';
 
 // ---------------------------------------------------------------- the list
 

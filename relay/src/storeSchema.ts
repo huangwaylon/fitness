@@ -8,14 +8,8 @@ import { LEDGER_TABLES } from './ledger.ts';
 import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
 import { purgeShares, SHARE_TABLES } from './share.ts';
+import type { Rec, Sql } from './sql.ts';
 
-type Rec = Record<string, unknown>;
-export type Bind = string | number | null | ArrayBuffer | Uint8Array;
-
-/** The SQL the store needs: Durable Objects' `ctx.storage.sql` (and node:sqlite in the tests). */
-export interface Sql {
-  exec<T extends Record<string, Bind> = Record<string, Bind>>(query: string, ...bindings: Bind[]): { toArray(): T[] };
-}
 
 /** A statement that deletes, changes or drops Apple Health's rows (the `metrics` table itself: never pruned or
  *  compacted, the user's standing rule); keepMetrics refuses it. test/metrics-kept.test.ts checks the source too. */

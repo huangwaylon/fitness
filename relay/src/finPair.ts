@@ -3,8 +3,9 @@
 // finance.ts FIN_TABLES; FinCore hands `paircode` / `pairredeem` here. Counts only in the log.
 // Free of the Workers runtime (test/finance.test.ts).
 import type { PersonId } from '../../app/src/lib/contract/api.ts';
-import { fail, type Rec, type Reply, type StoreBase } from './storeBase.ts';
+import { type Reply, type StoreBase } from './storeBase.ts';
 import { sha256Hex } from './finDigest.ts';
+import { fail, type Rec } from './sql.ts';
 
 /** A pairing code lives this long (ms), and a member holds this many live at most. */
 export const PAIR_TTL_MS = 5 * 60_000;

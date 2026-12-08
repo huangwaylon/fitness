@@ -1,7 +1,7 @@
 // The record's rows read in `at` order (store.ts): a snapshot's rows since a time, whole or a page at a time, with the
 // late rows a poll also gets; the cursor of a page.
 import { CURSOR_RE, SNAPSHOT_PAGE_MAX, type EventRow, type MetricRow, type PersonId, type SnapshotRows, type Who } from '../../app/src/lib/contract/api.ts';
-import type { Bind, Sql } from './storeSchema.ts';
+import type { Bind, Sql } from './sql.ts';
 
 /** A late row is returned to a poll whose `since` is at most this much after its arrival (the servers' clocks). */
 export const LATE_MARGIN_MS = 10_000;

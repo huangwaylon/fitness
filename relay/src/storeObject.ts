@@ -5,7 +5,7 @@
 // open phones.
 import { DurableObject } from 'cloudflare:workers';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
-import { StoreCore, type Sql } from './store.ts';
+import { StoreCore } from './store.ts';
 import { EVENTS_MAX, type Who } from '../../app/src/lib/contract/api.ts';
 import type { StoreRoom } from './storeRoute.ts';
 import type { Env } from './index.ts';
@@ -27,6 +27,7 @@ import { deadmanCheck, HEALTH_READ, NOTE_MS, type DeadmanOut } from './deadman.t
 import { cronLog, ingestOp, placesLog, placesTick, type ListGot, type TickOut } from './places.ts';
 import type { PlacesStatus } from '../../app/src/lib/contract/places.ts';
 import { JobsKeeper, type KeeperDeps } from './jobsKeeper.ts';
+import type { Sql } from './sql.ts';
 
 /** A call, and once more if it fails (a reset between two objects: the room's `changed`); the second's error if both do. */
 export async function twice<T>(f: () => Promise<T>): Promise<T> {

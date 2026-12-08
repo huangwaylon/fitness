@@ -14,7 +14,8 @@ import { WedBook, wedNeeds, wedRowOf, type WedVerdict } from '../../app/src/lib/
 import { foodAccept, foodCustomOp, foodOp, foodRecipeOp, foodRepeatOp, repeatAccept, sharedAccept, type RepeatOpBy } from '../../app/src/lib/contract/food.ts';
 import { isTally, mergeTally } from '../../app/src/lib/contract/tally.ts';
 import { isIslandDay, mergeIslandDay } from '../../app/src/lib/contract/island.ts';
-import { StoreBase, type Rec } from './storeBase.ts';
+import { StoreBase } from './storeBase.ts';
+import type { Rec } from './sql.ts';
 
 /** The meal log's events, each one's latest op per id kept by its owner's rule (contract/food.ts foodAccept; a recipe's
  *  and a custom food's by anyone, under its creator's name: sharedAccept). */

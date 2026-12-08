@@ -26,7 +26,7 @@ export function keyOwner(key: string, keys: Keys): Who | null {
 }
 
 /** A key's shape (32–128 hex, either case). */
-const KEY_RE = /^[0-9a-fA-F]{32,128}$/;
+export const KEY_RE = /^[0-9a-fA-F]{32,128}$/;
 /** Whose key a body's `key` is (a string of the key's shape), or null. */
 export const roleOfKey = (key: unknown, keys: Keys): Who | null => (typeof key === 'string' && KEY_RE.test(key) ? keyOwner(key, keys) : null);
 

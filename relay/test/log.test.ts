@@ -6,9 +6,10 @@ import { CAPS_SAVE_MS, LOG_CAPS, LOG_KEEP_DAYS, LOG_READS_MAX, LogCore, SHED_PCT
 import { logHealthRoute, logRoute, relaySink, resetLogRoute, type LogRoom } from '../src/logRoute.ts';
 import { apiWithMeta, countingSql } from '../src/reqMeta.ts';
 import { apiRoute, type StoreRoom } from '../src/storeRoute.ts';
-import { StoreCore, type Sql } from '../src/store.ts';
+import { StoreCore } from '../src/store.ts';
 import { keyOwner } from '../src/auth.ts';
 import { memSql } from './sqlite.ts';
+import type { Sql } from '../src/sql.ts';
 
 const KEY_A = '3f9a'.repeat(16), KEY_B = 'b2'.repeat(32), KEY_C = 'c3'.repeat(32);
 const keys = { KEY_A, KEY_B, KEY_C };

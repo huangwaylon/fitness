@@ -22,11 +22,11 @@
 //   capped day) and the optional work is refused as over the read budget (reads().shed): the phones' writes go on.
 // - Retention: 30 days (`prune`, the object's daily alarm, 5,000 rows a chunk).
 import { roleOfKey, type Keys } from './auth.ts';
-import type { Sql } from './store.ts';
 import { countingSql } from './reqMeta.ts';
 import { errName, isLogId, levelOf, LOG_BATCH_MAX, LOG_V, type LogData, type LogLevel } from '../../app/src/lib/contract/log.ts';
 import { cleanData, isLogEvent, LOG_EVENTS, type LogEventName } from '../../app/src/lib/contract/logRelay.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
+import type { Bind, Sql } from './sql.ts';
 
 export interface LogIO {
   sql: Sql;
@@ -132,7 +132,6 @@ export interface LogQuery {
 }
 
 type Bucket = string;
-type Bind = string | number | null;
 
 export class LogCore {
   private last = 0;

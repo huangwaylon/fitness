@@ -7,8 +7,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { cfUsage, USAGE_BG_TIMEOUT_MS, USAGE_CACHE, USAGE_TTL_MS } from './cfUsage.ts';
 import { DAY, LogCore, type LogQuery, type RelayEvent } from './log.ts';
-import type { Sql } from './store.ts';
 import type { Env } from './index.ts';
+import type { Sql } from './sql.ts';
 
 
 export class IslandLog extends DurableObject<Env> {
