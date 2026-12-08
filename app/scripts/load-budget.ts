@@ -15,9 +15,10 @@ const APP = join(import.meta.dirname, '..');
 const BUILD = join(APP, 'build-pages');
 const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
 /** The first load's caps (gzipped) and the install-time precache's. Why each is what it is: `git log -p` on this file.
- *  (Gzipped by the Node that runs it: CI's (its bundled zlib, 1.3) comes out ~0.4 % larger than a Mac's Homebrew
- *  Node on the system's zlib 1.2.12, ~1.5 KB of the first load: check a cap against CI's number, or
- *  `npx node@24 scripts/load-budget.ts` after a build.) */
+ *  (Gzipped as CI gzips: Node's own builds bundle Chromium's zlib (`1.3.x-motley`), which comes out ~0.4 % larger than
+ *  a Mac's Homebrew Node on the system's zlib 1.2.12, ~1.5 KB of the first load. On any other zlib each size is scaled
+ *  by ZLIB_SCALE, so a local run fails where CI would; `npx node@24 scripts/load-budget.ts` after a build gives CI's
+ *  numbers exactly.) */
 // (360 on 2026-12-05: the bare pages' first loads lost the island's figures, log and copy (お金 146 → 104.5 KB), and
 // Rolldown split the modules then shared by fewer pages into more, smaller chunks, ~5 KB of chunk overhead. 355 again
 // on 12-07: the rooms' seat shapes out of the first load (tent/seats-own.json, ~3 KB) and homes.json slimmed:
@@ -70,6 +71,10 @@ const LAZY_SOURCES = [
   'src/lib/components/finance/MoneySheet.svelte'
 ];
 
+/** 1 on CI's zlib (Node's bundled one); else a little over the ~0.4 % it gzips larger (see FIRST_JS). */
+const ZLIB_SCALE = /motley/.test(process.versions.zlib ?? '') ? 1 : 1.005;
+/** Bytes gzipped, as CI's zlib would size them. */
+const gzLen = (b: Buffer | string): number => Math.ceil(gzipSync(b).length * ZLIB_SCALE);
 const base = (process.env.BASE_PATH ?? '').replace(/\/$/, '');
 const html = readFileSync(join(BUILD, 'index.html'), 'utf8');
 const kb = (n: number) => `${(n / 1024).toFixed(1)} KB`;
@@ -100,7 +105,7 @@ function closure(queue: string[]): Set<string> {
 function sizes(files: Set<string>): { js: number; css: number } {
   let js = 0, css = 0;
   for (const f of files) {
-    const n = gzipSync(readFileSync(join(BUILD, f))).length;
+    const n = gzLen(readFileSync(join(BUILD, f)));
     if (f.endsWith('.css')) css += n;
     else js += n;
   }
@@ -148,7 +153,7 @@ for (const f of moneyFirst) if (!moneyList.includes(f)) fail.push(`${f} (/money'
 if (moneyList.some((f) => /zen-maru-gothic-[57]00-(kana|joyo|extra)\./.test(f))) fail.push("money/precache.json holds the app's six Zen Maru Gothic files");
 const wire = (f: string) => {
   const b = readFileSync(join(BUILD, f.endsWith('/') ? `${f}index.html` : f));
-  return /\.(js|css|json|html|svg|webmanifest)$|\/$/.test(f) ? gzipSync(b).length : b.length;
+  return /\.(js|css|json|html|svg|webmanifest)$|\/$/.test(f) ? gzLen(b) : b.length;
 };
 // (and the list itself, and the worker's script: the one service-worker.js, the island's code in it too)
 const moneyFresh = moneyList.reduce((n, f) => n + wire(f), 0) + wire('money/precache.json') + wire('service-worker.js');
@@ -193,13 +198,13 @@ const deck = readdirSync(join(BUILD, 'english/p'));
 if (deck.length !== SHARDS) fail.push(`build-pages/english/p/ has ${deck.length} deck files, not ${SHARDS}`);
 let deckGz = 0;
 for (const f of deck) {
-  const gz = gzipSync(readFileSync(join(BUILD, 'english/p', f))).length;
+  const gz = gzLen(readFileSync(join(BUILD, 'english/p', f)));
   deckGz = Math.max(deckGz, gz);
   if (precachable(`english/p/${f}`)) fail.push(`english/p/${f} (a フレーズ deck file) is precachable`);
   if (gz > ENGLISH_SHARD) fail.push(`english/p/${f} is ${kb(gz)} gzipped (≤ ${kb(ENGLISH_SHARD)}: raise catalog.ts SHARDS)`);
 }
 const englishSheet = manifest['src/lib/english/components/EnglishSheet.svelte'];
-const englishGz = englishSheet ? gzipSync(readFileSync(join(BUILD, englishSheet.file))).length : 0;
+const englishGz = englishSheet ? gzLen(readFileSync(join(BUILD, englishSheet.file))) : 0;
 if (!englishSheet) fail.push('no English Study sheet chunk in the build');
 else if (englishGz > ENGLISH_SHEET) fail.push(`English Study's sheet chunk is ${kb(englishGz)} gzipped (≤ ${kb(ENGLISH_SHEET)}: its banks bundled?)`);
 
@@ -213,7 +218,7 @@ for (const [name, cap] of [['places-kinds', PLACES_KINDS], ['places-gazetteer', 
     fail.push(`no ${name} asset in the build`);
     continue;
   }
-  const path = `_app/immutable/assets/${f}`, gz = gzipSync(readFileSync(join(assetDir, f))).length;
+  const path = `_app/immutable/assets/${f}`, gz = gzLen(readFileSync(join(assetDir, f)));
   if (gz > cap) fail.push(`${path} is ${kb(gz)} gzipped (≤ ${kb(cap)})`);
   if (first.has(path) || precachable(path)) fail.push(`${path} (the places' search ${name}) is in the first load or the precache`);
 }
@@ -229,7 +234,7 @@ const walk = (d: string) => {
       const r = relative(BUILD, p);
       if (/^(index|404|s|gym)\.html$|^money\/(index\.html|precache\.json)$|^_headers$|^service-worker\.js$/.test(r) || !precachable(r)) continue;
       const b = readFileSync(p);
-      pre += /\.(js|css|json|html|svg|webmanifest)$/.test(r) ? gzipSync(b).length : b.length;
+      pre += /\.(js|css|json|html|svg|webmanifest)$/.test(r) ? gzLen(b) : b.length;
       preFiles++;
     }
   }
@@ -237,7 +242,8 @@ const walk = (d: string) => {
 walk(BUILD);
 if (pre > PRECACHE) fail.push(`the precache is ${kb(pre)} on the wire (≤ ${kb(PRECACHE)})`);
 
-console.log(`first load (gzipped): JS ${kb(js)}, CSS ${kb(css)}, ${first.size} files, index.html ${kb(gzipSync(html).length)} (its import map); /s JS ${kb(share.js)}, CSS ${kb(share.css)}; /gym JS ${kb(gym.js)}, CSS ${kb(gym.css)}, fonts ${kb(gymFontBytes)}; /money JS ${kb(money.js)}, CSS ${kb(money.css)}, a fresh container ${kb(moneyFresh)} (${moneyList.length} files); precache ${preFiles} files, ${(pre / 1048576).toFixed(2)} MB on the wire; English Study's sheet ${kb(englishGz)}, ${banks.length} banks, ${deck.length} deck files ≤ ${kb(deckGz)}`);
+if (ZLIB_SCALE !== 1) console.log(`load-budget: zlib ${process.versions.zlib}, not CI's: sizes scaled ×${ZLIB_SCALE} (CI's exact: npx node@24 scripts/load-budget.ts)`);
+console.log(`first load (gzipped): JS ${kb(js)}, CSS ${kb(css)}, ${first.size} files, index.html ${kb(gzLen(html))} (its import map); /s JS ${kb(share.js)}, CSS ${kb(share.css)}; /gym JS ${kb(gym.js)}, CSS ${kb(gym.css)}, fonts ${kb(gymFontBytes)}; /money JS ${kb(money.js)}, CSS ${kb(money.css)}, a fresh container ${kb(moneyFresh)} (${moneyList.length} files); precache ${preFiles} files, ${(pre / 1048576).toFixed(2)} MB on the wire; English Study's sheet ${kb(englishGz)}, ${banks.length} banks, ${deck.length} deck files ≤ ${kb(deckGz)}`);
 if (fail.length) {
   console.error(`load-budget: ${fail.join('; ')}`);
   process.exit(1);

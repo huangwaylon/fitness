@@ -178,8 +178,8 @@ const preloadListenersOff: Plugin = {
 /** A lazy import's preload list (`__vite__mapDeps`: every chunk the imported one reaches, statically) leaves out the
  *  chunks its own chunk already imports statically: those have loaded before the import can run, so preloading them
  *  again did nothing. Vite lists them all, so each lazy sheet's opener carried most of the first load's file names:
- *  ~19 KB of the first load's JS gzipped was those lists (2026-12-08: the 共有 opener's 74 names, 0.7 KB, took it
- *  over its cap). The bundle is read as Vite's import analysis runs (its generateBundle, after this one's). */
+ *  ~5.5 KB of the first load's JS gzipped (CI 355.0 → 349.5 KB, 2026-12-08: the 共有 opener's 74 names took it over
+ *  its cap). Only a JS host's list is trimmed (CSS entries kept as they are). The bundle is read as Vite's import analysis runs (its generateBundle, after this one's). */
 const preloadSkipLoaded = (): Plugin => {
   let bundle: Record<string, { type: string; imports?: string[] }> = {};
   let mapping: Record<string, string> = {};
