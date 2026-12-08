@@ -15,6 +15,7 @@
   import Tick from '../ui/Tick.svelte';
   import Sheet from '../ui/Sheet.svelte';
   import ActionSheet, { type Action } from '../ui/ActionSheet.svelte';
+  import Phrases from '../ui/Phrases.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import { packing } from './packing.svelte.ts';
   import { catIcon, clip, myProgress, packView, type PackCatView } from './packView.ts';
@@ -56,11 +57,11 @@
     target
       ? [
           [
-            { id: 'rename', label: t('travel.pack.renameAct'), icon: 'edit' },
+            { id: 'rename', label: t('travel.pack.renameAct'), icon: 'edit', swap: true },
             { id: 'up', label: t('travel.pack.upAct'), icon: 'up', off: target.i === 0 },
             { id: 'down', label: t('travel.pack.downAct'), icon: 'down', off: target.i === target.n - 1 }
           ],
-          [{ id: 'del', label: t('travel.pack.delAct'), icon: 'trash', danger: true }]
+          [{ id: 'del', label: t('travel.pack.delAct'), icon: 'trash', danger: true, swap: target.kind === 'cat' }]
         ]
       : []
   );
@@ -91,8 +92,11 @@
     !form ? '' : form.kind === 'rename' ? t('travel.pack.renameAct') : form.kind === 'add' ? t('travel.pack.addItemIn', { cat: form.catName }) : t('travel.pack.addCat')
   );
   const can = $derived(!!form?.text.trim());
+  /** What was in the field when it opened (a rename's name): changed, a close asks first. */
+  let was = '';
   function openForm(f: Form) {
     form = f;
+    was = f.text;
     formOpen = true;
   }
   function save(): boolean {
@@ -103,8 +107,8 @@
     else return !!packing.addCat(trip.id, seed, f.text, locale);
     return true;
   }
-  function submit(e: SubmitEvent) {
-    e.preventDefault();
+  function submit(e?: SubmitEvent) {
+    e?.preventDefault();
     if (can && save()) formOpen = false;
   }
 
@@ -115,9 +119,10 @@
   const askNote = $derived(
     !ask ? undefined : ask.kind === 'cat' ? (ask.cat.total ? t('travel.pack.catAskItems', { n: ask.cat.total }) : undefined) : t('travel.pack.resetNote')
   );
-  function yes(a: string) {
+  function yes() {
     const x = ask;
-    if (a !== 'yes' || !x) return;
+    asking = false;
+    if (!x) return;
     if (x.kind === 'cat') remove(x.cat.id, x.cat.name);
     else undoBanner(t('travel.pack.resetDone'), packing.resetHeld(trip.id, UNDO_MS));
   }
@@ -209,18 +214,18 @@
 {/snippet}
 
 <ActionSheet name="pack.acts" bind:open={acting} title={targetName} groups={actions} onpick={picked} />
-<ActionSheet name="pack.ask" bind:open={asking} title={askTitle} note={askNote} label={ask?.kind === 'cat' ? t('travel.pack.catAsk', { name: ask.cat.name }) : t('travel.pack.reset')}
-  groups={[[{ id: 'yes', label: ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct'), icon: ask?.kind === 'reset' ? 'refresh' : 'trash', danger: true }]]} onpick={yes} />
-<Sheet bind:open={formOpen} title={formTitle} focusField name="pack.form">
+<Sheet name="pack.ask" bind:open={asking} title={askTitle}
+  confirm={{ verb: ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct'), danger: true, focusNo: true, onyes: yes }}>
+  {#if askNote}<p class="ask"><Phrases text={askNote} /></p>{/if}
+</Sheet>
+<Sheet bind:open={formOpen} title={formTitle} focusField name="pack.form" dirty={() => !!form && form.text !== was}
+  verb={{ label: t('common.save'), disabled: !can, hook: 'pack-save', onclick: () => submit() }}>
   {#if form}
     <form id="pack-form" onsubmit={submit}>
       <input class="input" type="text" data-sfx="none" data-pack-field maxlength={PACK_NAME} enterkeyhint="done" autocomplete="off" aria-label={formTitle}
         placeholder={form.kind === 'cat' ? t('travel.pack.addCat') : t('travel.pack.addItem')} bind:value={form.text} />
     </form>
   {/if}
-  {#snippet footer()}
-    <button type="submit" form="pack-form" class="btn" aria-disabled={can ? undefined : 'true'} data-pack-save data-sfx="confirm">{t('common.save')}</button>
-  {/snippet}
 </Sheet>
 
 <style>
@@ -273,4 +278,5 @@
   .reset { color: var(--text-soft); gap: 8px; }
   .none { margin: 0; font-size: var(--fs-s); color: var(--text-soft); }
   form { display: grid; padding-top: 4px; }
+  .ask { margin: 0; color: var(--text-soft); text-align: center; }
 </style>

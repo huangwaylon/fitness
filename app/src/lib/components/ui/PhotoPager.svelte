@@ -1,12 +1,13 @@
 <script lang="ts">
   // A set of photos full screen (places/PhotoViewer, hiking/PhotoViewer): a modal <dialog> (Esc closes), the light
-  // paper (no dark chrome), 「2 / 5」 and ✕ on top, the pages a full-width scroll-snap row opened at `start`, a swipe
-  // through them; `at` the one shown (bindable), `page(i)` draws each, `foot` sits under them; `onlook` hears each
-  // scroll (the places viewer's loading reach). Made again on each opening (`start` read once).
+  // paper (no dark chrome), the title bar with 「2 / 5」 in the title's place and ✕ (NavBar), the pages a full-width
+  // scroll-snap row opened at `start`, a swipe through them, a swipe down closes (as iOS's Photos); `at` the one shown
+  // (bindable), `page(i)` draws each, `foot` sits under them; `onlook` hears each scroll (the places viewer's loading
+  // reach). Made again on each opening (`start` read once).
   import { untrack, type Snippet } from 'svelte';
   import { shownOf } from '#lib/places/photoStrip.ts';
   import { lockScroll } from './scrollLock.ts';
-  import NavButton from './NavButton.svelte';
+  import NavBar from './NavBar.svelte';
 
   interface Props {
     n: number;
@@ -30,6 +31,14 @@
     pages.scrollLeft = s0 * pages.clientWidth;
     return lockScroll();
   });
+  /** A swipe down on the photos (mostly down, past 80 px): closed. */
+  let from: { x: number; y: number } | null = null;
+  const down = (e: TouchEvent) => (from = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null);
+  function up(e: TouchEvent) {
+    const t = e.changedTouches[0];
+    if (from && t && t.clientY - from.y > 80 && Math.abs(t.clientX - from.x) < (t.clientY - from.y) / 2) onclose();
+    from = null;
+  }
   function look() {
     const w = pages?.clientWidth;
     if (!pages || !w) return;
@@ -39,11 +48,9 @@
 </script>
 
 <dialog bind:this={dlg} class="viewer" aria-label={label} oncancel={(e) => (e.preventDefault(), onclose())} {...rest}>
-  <div class="bar">
-    <span class="count" aria-live="polite" data-photo-count>{Math.min(at, n - 1) + 1} / {n}</span>
-    <NavButton kind="close" onclick={onclose} data-photo-close />
-  </div>
-  <div class="pages" class:end={!foot} bind:this={pages} onscroll={look}>
+  {#snippet count()}<span class="count" aria-live="polite" data-photo-count>{Math.min(at, n - 1) + 1} / {n}</span>{/snippet}
+  <NavBar pad title={label} middle={count} {onclose} />
+  <div class="pages" class:end={!foot} bind:this={pages} onscroll={look} ontouchstart={down} ontouchend={up}>
     {#each { length: n } as _, i (i)}
       <div class="page" data-photo-page={i}>{@render page(i)}</div>
     {/each}
@@ -58,12 +65,7 @@
   }
   .viewer:not([open]) { display: none; }
   .viewer::backdrop { background: var(--c-paper); }
-  .bar {
-    flex: none; display: grid; grid-template-columns: var(--hit) 1fr var(--hit); align-items: center;
-    padding: var(--ui-top) calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left));
-  }
-  .count { grid-column: 2; text-align: center; font: 700 var(--fs-body)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text-soft); }
-  .bar :global(.nav) { grid-column: 3; }
+  .count { font: 700 var(--fs-body)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text-soft); }
   .pages {
     flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain;
   }

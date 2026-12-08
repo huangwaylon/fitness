@@ -117,10 +117,10 @@ test('編集: no buttons on the rows; ＋ 追加, 名前を変更, 削除 with �
   // a category: asked first; キャンセル keeps it, 削除 takes it with its items (とりけす too)
   await act(a, 'nz-1', 'del');
   await expect(a.locator('dialog[open] dialog[open] .navbar h2')).toContainText('「服装」を削除しますか？');
-  await a.locator('dialog[open] dialog[open] .close').click();
+  await a.locator('dialog[open] [data-confirm-no]').click();
   await expect(cat(a, 'nz-1')).toHaveCount(1);
   await act(a, 'nz-1', 'del');
-  await a.locator('dialog[open] [data-action="yes"]').click();
+  await a.locator('dialog[open] [data-confirm-yes]').click();
   await expect(cat(a, 'nz-1')).toHaveCount(0);
   await expect(mine(a)).toHaveAttribute('data-pack-total', String(TOTAL + 1 - nz.packing.cats[1].items.length));
   await banner(a).click();
@@ -154,7 +154,7 @@ test('リセット (inside 編集): only my ticks, asked first; とりけす bri
   const reset = async () => {
     await a.locator('[data-pack-reset]').click();
     await expect(a.locator('dialog[open] dialog[open] .navbar h2')).toContainText('自分のチェックを');
-    await a.locator('dialog[open] [data-action="yes"]').click();
+    await a.locator('dialog[open] [data-confirm-yes]').click();
     await expect(mine(a)).toHaveAttribute('data-pack-mine', '0');
   };
   await reset();

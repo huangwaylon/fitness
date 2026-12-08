@@ -155,7 +155,7 @@ test('写真を追加 → the strip → full screen → リストの写真 on th
   await viewer.locator('[data-photo-set-cover]').tap();
   await expect.poll(() => rec.sent.filter((x) => x.type === 'hike_cover').map((x) => [x.ok, x.data])).toEqual([[true, { slug, pic: ops[1].data.id }]]);
   await expect(viewer.locator('[data-photo-set-cover]')).toHaveAttribute('aria-pressed', 'true');
-  await viewer.locator('[data-photo-close]').tap();
+  await viewer.locator('[data-nav-close]').tap();
   await expect(viewer).toHaveCount(0);
   await expect(strip.locator(`[data-photo="${ops[1].data.id}"]`)).toHaveAttribute('data-photo-cover', 'true');
 
@@ -199,7 +199,7 @@ test('写真を追加 → the strip → full screen → リストの写真 on th
   await expect(viewer.locator('[data-photo-count]')).toHaveText('2 / 2');
   await viewer.locator('[data-photo-remove]').tap();
   await expect.poll(() => rec.sent.filter((x) => x.type === 'hike_pic' && x.data.rm).map((x) => [x.ok, x.data.id]), { timeout: 15_000 }).toEqual([[true, ops[1].data.id]]);
-  await viewer.locator('[data-photo-close]').tap();
+  await viewer.locator('[data-nav-close]').tap();
   await view.locator('.nav.back').tap();
   await expect(s.locator(`button.row.trail[data-trail="${slug}"] img.thumb`)).toHaveAttribute('src', shipped!);
   await context.close();

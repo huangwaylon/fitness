@@ -114,5 +114,6 @@
   "offline.mapFailed": "地図を読み込めませんでした",
   "offline.mapRoute": "地図はオフラインです（ルートのみ表示）",
   "offline.mapLoading": "地図を読み込み中…",
-  "offline.deleteAria": "{name}を削除"
+  "offline.deleteAria": "{name}を削除",
+  "offline.deleted": "{name}の地図を削除しました"
 }

@@ -197,7 +197,7 @@ test.describe('393×852', () => {
     }
     await expect(v.locator('[data-photo-page] img')).toHaveCount(10);
     expect(Math.max(...asked)).toBe(9);
-    await v.locator('[data-photo-close]')[how]();
+    await v.locator('[data-nav-close]')[how]();
     await expect(v).toHaveCount(0);
     // the card's strip where the viewer left off; the card still open
     await expect(band.locator('[data-photo-dots] .dot').nth(9)).toHaveClass(/on/);

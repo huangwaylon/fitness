@@ -114,5 +114,6 @@
   "offline.mapFailed": "The map didn't load",
   "offline.mapRoute": "Map offline: the route only",
   "offline.mapLoading": "Loading the map…",
-  "offline.deleteAria": "Delete {name}"
+  "offline.deleteAria": "Delete {name}",
+  "offline.deleted": "Deleted {name}'s map"
 }

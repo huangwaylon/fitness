@@ -53,6 +53,8 @@ class Areas {
   list = $state<Record<string, Entry>>(readJson(localKV(), DEVICE.offlineAreas) ?? {});
   /** Areas whose cache is gone (checked by refresh()). */
   gone = $state<Record<string, true>>({});
+  /** Areas deleted and held for their 取り消す (removeHeld): shown as gone, the tiles kept till the banner ends. */
+  held = $state<Record<string, true>>({});
   /** The save running. */
   job = $state<{ id: string; done: number; total: number; bytes: number } | null>(null);
   private abort: AbortController | null = null;
@@ -71,7 +73,7 @@ class Areas {
   state(id: string, now = Date.now()): AreaState {
     if (this.job?.id === id) return { k: 'saving', done: this.job.done, total: this.job.total, bytes: this.job.bytes };
     const e = this.list[id];
-    if (!e) return { k: 'none' };
+    if (!e || this.held[id]) return { k: 'none' };
     if (this.gone[id]) return { k: 'gone' };
     if (!e.done) return { k: 'partial', bytes: e.bytes };
     return { k: 'saved', bytes: e.bytes, at: e.at, stale: e.source === 'ofm' && now - e.at > STALE_MS };
@@ -80,7 +82,7 @@ class Areas {
   /** Bytes of every area kept (a gone one counts nothing). */
   total(): number {
     let n = 0;
-    for (const [id, e] of Object.entries(this.list)) if (!this.gone[id]) n += e.bytes;
+    for (const [id, e] of Object.entries(this.list)) if (!this.gone[id] && !this.held[id]) n += e.bytes;
     return n;
   }
 
@@ -160,6 +162,35 @@ class Areas {
 
   stop(): void {
     this.abort?.abort();
+  }
+
+  /** An area deleted at once to the eye, its tiles kept for `ms` (the banner's 取り消す: undo; hold, the banner held:
+   *  ui-state/toast.svelte.ts undoBanner), then removed. A save running for it stops first. */
+  removeHeld(id: string, ms: number): { ok: true; undo: () => boolean; hold: (ms: number | null) => number } {
+    if (this.job?.id === id) this.stop();
+    this.held = { ...this.held, [id]: true };
+    const unhold = () => {
+      const { [id]: _, ...rest } = this.held;
+      this.held = rest;
+    };
+    let done = false;
+    const go = () => {
+      done = true;
+      void this.remove(id).finally(unhold);
+    };
+    let tm = setTimeout(go, ms);
+    const HOLD_MAX = 60_000;
+    return {
+      ok: true,
+      undo: () => (done ? false : (clearTimeout(tm), unhold(), true)),
+      hold: (h) => {
+        if (done) return 0;
+        clearTimeout(tm);
+        const g = h === null ? HOLD_MAX : Math.min(h, HOLD_MAX);
+        tm = setTimeout(go, g);
+        return g;
+      }
+    };
   }
 
   /** An area deleted; mid-save, the save stopped first and waited for (its last manifest write or read after the

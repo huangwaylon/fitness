@@ -200,14 +200,16 @@ test.describe('a map area saved ahead', () => {
     expect(net.headers).toEqual([]);
     const manifest = await page.evaluate(async (n) => (await (await caches.open(n)).match('https://island-fund.invalid/__manifest'))!.json(), AREA);
     expect(manifest).toMatchObject({ id: 'trail-talapus-lake', source: 'usgs', tileVersion: null, tiles: 91, stored: 91, done: true });
-    // 削除 beside it: gone, the pill back to its save
+    // 削除 beside it: gone at once (取り消す on the banner), the pill back to its save
     const del = trail(page).locator('[data-offline-delete="trail-talapus-lake"]');
     await expect(del).toHaveAttribute('aria-label', /タラパス.*を削除/);
     await del.click();
     await expect(del).toHaveCount(0);
     await expect(trail(page).locator('[data-offline-save]')).toHaveAttribute('data-offline-save', 'none');
-    expect(await count(page, AREA)).toBe(-1);
-    expect(await page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
+    // (its tiles kept while 取り消す shows: freed as the banner ends)
+    expect(await count(page, AREA)).toBe(92);
+    await expect.poll(() => count(page, AREA), { timeout: 10_000 }).toBe(-1);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
   });
 
   test('drawn: offline, the saved area draws from its cache alone, with 「保存した範囲のみ」', { tag: ['@chromium', '@render'] }, async ({ page, context }) => {

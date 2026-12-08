@@ -72,18 +72,20 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
   await context.setOffline(false);
   await expect(tripsSheet(page).locator('[data-map-note="saved"]')).toHaveCount(0);
 
-  // the trash: キャンセル keeps it, 削除 frees it
+  // the trash: gone at once, 取り消す brings it back (its tiles kept); again, and once the banner ends it's freed
   await tripsSheet(page).locator('.nav.back')[how]();
   await tripsSheet(page).locator('[data-travel-tab="settings"]')[how]();
   await act(page, 'okinawa', 'delete')[how]();
-  await expect(page.getByRole('dialog', { name: '沖縄の地図を削除しますか？' })).toBeVisible();
-  await page.locator('[data-confirm-no]')[how]();
-  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved');
-  await act(page, 'okinawa', 'delete')[how]();
-  await page.locator('[data-confirm-yes]')[how]();
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
-  expect(await hasArea(page)).toBe(false);
-  expect(await page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
+  await expect(page.locator('[data-confirm-yes]')).toHaveCount(0);
+  await page.getByRole('button', { name: '取り消す' })[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved');
+  expect(await hasArea(page)).toBe(true);
+  await act(page, 'okinawa', 'delete')[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
+  // (UNDO_MS: the banner's 4 s, then the cache let go)
+  await expect.poll(() => hasArea(page), { timeout: 10_000 }).toBe(false);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
 });
 
 test('stopped: 一部のみ, もう一度 goes on; offline: says why; a gone area forgotten without asking', async ({ page, context }, info) => {

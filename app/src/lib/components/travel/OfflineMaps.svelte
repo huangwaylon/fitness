@@ -2,8 +2,8 @@
   // 旅行 › 設定's オフライン地図 (docs/travel.md "Offline"): a row per trip with a map, in the list's order, each its
   // area's save (lib/offline/areas.svelte.ts, as the trail's SaveButton): the size, then saving (% and 止める: what's in
   // kept), 保存済み with its date and size (更新 past 30 days), 一部のみ and 消えました with もう一度; a save that can't
-  // start says why for a few seconds; offline, the save is greyed and its line says so. The trash asks first (offline on the trip there is no getting it back), but a
-  // gone area's, which only forgets it. The guides load as the tab opens (their chunks, kept by the worker), the plans a
+  // start says why for a few seconds; offline, the save is greyed and its line says so. The trash deletes at once with 取り消す (the tiles kept till the banner ends); a
+  // gone area's only forgets it. The guides load as the tab opens (their chunks, kept by the worker), the plans a
   // frame later, one a frame; an area saved whose guide doesn't load is listed from the registry (its trash only).
   import { onMount } from 'svelte';
   import type { L, Trip, TripId } from '#lib/travel/types.ts';
@@ -18,7 +18,8 @@
   import Icon from '../ui/Icon.svelte';
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
-  import Sheet from '../ui/Sheet.svelte';
+  import { UNDO_MS, undoBanner } from '#lib/ui-state/toast.svelte.ts';
+  import '#lib/i18n/sheets.ts';
   import { pick } from './text.ts';
   import { sortTrips } from './when.ts';
 
@@ -31,13 +32,11 @@
   let loaded = $state(false);
   const rows = $derived(order.flatMap((m) => {
     const id = `trip-${m.id}`, plan = plans[m.id];
-    return plan || (plan === undefined && loaded && areas.list[id]) ? [{ id, name: m.title, plan: plan ?? null }] : [];
+    return plan || (plan === undefined && loaded && areas.list[id] && !areas.held[id]) ? [{ id, name: m.title, plan: plan ?? null }] : [];
   }));
 
   let why = $state<{ id: string; r: Refusal } | null>(null);
   let whyTimer: ReturnType<typeof setTimeout> | undefined;
-  let asking = $state<{ id: string; name: L } | null>(null);
-  let askOpen = $state(false);
 
   async function save(plan: Plan, name: L) {
     const r = await areas.save(plan, name);
@@ -46,10 +45,10 @@
     clearTimeout(whyTimer);
     whyTimer = setTimeout(() => (why = null), 4000);
   }
+  /** The trash: gone at once, 取り消す on the banner (the tiles kept till it ends); a gone area's only forgotten. */
   function del(id: string, name: L) {
     if (areas.state(id).k === 'gone') return void areas.remove(id);
-    asking = { id, name };
-    askOpen = true;
+    undoBanner(t('offline.deleted', { name: pick(name, i18n.locale) }), areas.removeHeld(id, UNDO_MS));
   }
   /** 保存済み's date (the phone's), as the app's m/d. */
   const day = (at: number) => `${new Date(at).getMonth() + 1}/${new Date(at).getDate()}`;
@@ -116,10 +115,6 @@
   </section>
 {/if}
 
-<Sheet name="travel.offline.delete" bind:open={askOpen} title={asking ? t('travel.offline.deleteTitle', { name: pick(asking.name, i18n.locale) }) : ''}
-  confirm={{ verb: t('travel.offline.delete'), danger: true, focusNo: true, sfx: 'tick', onyes: () => ((askOpen = false), asking && void areas.remove(asking.id)) }}>
-  <p class="note"><Phrases text={t('travel.offline.deleteNote')} /></p>
-</Sheet>
 
 <style>
   .sec { display: grid; gap: 8px; }
