@@ -123,8 +123,9 @@
     const x = ask;
     asking = false;
     if (!x) return;
-    if (x.kind === 'cat') remove(x.cat.id, x.cat.name);
-    else undoBanner(t('travel.pack.resetDone'), packing.resetHeld(trip.id, UNDO_MS));
+    // (bulk, asked first: sent at once, no 取り消す as well)
+    if (x.kind === 'cat') packing.removeHeld(trip.id, seed, x.cat.id, 0);
+    else packing.reset(trip.id);
   }
 </script>
 

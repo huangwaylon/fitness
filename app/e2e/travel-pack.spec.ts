@@ -111,10 +111,15 @@ test('編集: no buttons on the rows; ＋ 追加, 名前を変更, 削除 with �
   await act(a, 'nz-0-2', 'del');
   await expect(item(a, 'nz-0-2')).toHaveCount(0);
   await expect(a.getByText(/^「.*」を削除しました$/)).toBeVisible();
+  // the snackbar stands over the trip's tabs, never on them (Toast.svelte's floor)
+  await expect.poll(async () => {
+    const [b, tabs] = [await a.locator('.banner[role="status"]').boundingBox(), await a.locator('dialog[open] .tabbar').last().boundingBox()];
+    return !!b && !!tabs && b.y + b.height <= tabs.y;
+  }).toBe(true);
   await banner(a).click();
   await expect(item(a, 'nz-0-2')).toHaveCount(1);
 
-  // a category: asked first; キャンセル keeps it, 削除 takes it with its items (とりけす too)
+  // a category: asked first; キャンセル keeps it, 削除 takes it with its items (bulk: asked, so no とりけす)
   await act(a, 'nz-1', 'del');
   await expect(a.locator('dialog[open] dialog[open] .navbar h2')).toContainText('「服装」を削除しますか？');
   await a.locator('dialog[open] [data-confirm-no]').click();
@@ -123,13 +128,13 @@ test('編集: no buttons on the rows; ＋ 追加, 名前を変更, 削除 with �
   await a.locator('dialog[open] [data-confirm-yes]').click();
   await expect(cat(a, 'nz-1')).toHaveCount(0);
   await expect(mine(a)).toHaveAttribute('data-pack-total', String(TOTAL + 1 - nz.packing.cats[1].items.length));
-  await banner(a).click();
-  await expect(cat(a, 'nz-1')).toHaveCount(1);
+  await expect(a.getByRole('button', { name: '取り消す' })).toHaveCount(0);
 
   // 下へ moves a category below the next; 上へ on the first can't (it boops)
   await act(a, 'nz-0', 'down');
   await expect(a.locator('[data-pack-cat]').nth(1)).toHaveAttribute('data-pack-cat', 'nz-0');
-  await a.locator('[data-pack-acts="nz-1"]').click();
+  const first = await a.locator('[data-pack-cat]').first().getAttribute('data-pack-cat');
+  await a.locator(`[data-pack-acts="${first}"]`).click();
   await expect(a.locator('dialog[open] [data-action="up"]')).toHaveAttribute('aria-disabled', 'true');
   await a.keyboard.press('Escape');
 
@@ -146,35 +151,25 @@ test('編集: no buttons on the rows; ＋ 追加, 名前を変更, 削除 with �
   await expect(tick(a, 'nz-0-0')).toBeVisible();
 });
 
-test('リセット (inside 編集): only my ticks, asked first; とりけす brings them back', async ({ context }) => {
+test('リセット (inside 編集): only my ticks, asked first (bulk: no とりけす as well)', async ({ context }) => {
   const a = await open(context);
   await tick(a, 'nz-1-0').click();
   await expect(mine(a)).toHaveAttribute('data-pack-mine', '2');
   await edit(a);
-  const reset = async () => {
-    await a.locator('[data-pack-reset]').click();
-    await expect(a.locator('dialog[open] dialog[open] .navbar h2')).toContainText('自分のチェックを');
-    await a.locator('dialog[open] [data-confirm-yes]').click();
-    await expect(mine(a)).toHaveAttribute('data-pack-mine', '0');
-  };
-  await reset();
-  // the snackbar stands over the trip's tabs, never on them (Toast.svelte's floor)
-  await expect.poll(async () => {
-    const [b, tabs] = [await a.locator('.banner[role="status"]').boundingBox(), await a.locator('dialog[open] .tabbar').last().boundingBox()];
-    return !!b && !!tabs && b.y + b.height <= tabs.y;
-  }).toBe(true);
-  await shot(a, 'pack-A-undo-reset');
-  await banner(a).click();
+  await a.locator('[data-pack-reset]').click();
+  await expect(a.locator('dialog[open] dialog[open] .navbar h2')).toContainText('自分のチェックを');
+  // キャンセル keeps them
+  await a.locator('dialog[open] [data-confirm-no]').click();
   await expect(mine(a)).toHaveAttribute('data-pack-mine', '2');
-  await reset();
+  await a.locator('[data-pack-reset]').click();
+  await a.locator('dialog[open] [data-confirm-yes]').click();
+  await expect(mine(a)).toHaveAttribute('data-pack-mine', '0');
+  await expect(a.getByRole('button', { name: '取り消す' })).toHaveCount(0);
   await expect(a.locator('[data-pack-reset]')).toHaveCount(0);
   await edit(a);
   await expect(tick(a, 'nz-0-0')).toHaveAttribute('aria-checked', 'false');
-  // うめ's stay
+  // うめ's stay; sent at once, kept after a reload
   await expect(chip(a, 'nz-0-0', 'B')).toBeVisible();
-  // past the banner (the pointer off it: a hovered banner holds): sent, and kept after a reload
-  await a.mouse.move(200, 120);
-  await expect(banner(a)).toHaveCount(0, { timeout: 10_000 });
   await reopen(a);
   await expect(mine(a)).toHaveAttribute('data-pack-mine', '0');
 });

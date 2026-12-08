@@ -8,7 +8,7 @@
 //   packing.list(trip, seed)          categories (by ord), each with its items (by ord)
 //   packing.addItem / addCat / rename / move              the ✎ edits
 //   packing.removeHeld(trip, seed, id, ms)                a removal held for its とりけす
-//   packing.tick(trip, id, on) / resetHeld(trip, ms)      my own ticks
+//   packing.tick(trip, id, on) / reset(trip)              my own ticks (reset: asked first, never held)
 //   packing.note(trip)                the trip note's values by key (null: not on the record, or not loaded yet)
 import {
   newPackId, ordBetween, PACK_NAME, packBookOf, packList, tripNoteOf, type L, type PackBook, type PackCat,
@@ -158,16 +158,16 @@ class Packing {
     return week.send('pack_chk', { trip, id, at: this.#now(Math.max(held?.op.at ?? 0, reset?.op.at ?? 0)), v: on ? 1 : 0 }).ok;
   }
 
-  /** Untick all of mine (the others' ticks stay), held `holdMs` for its とりけす as removeHeld. */
-  resetHeld(trip: string, holdMs: number): SendResult {
+  /** Untick all of mine (the others' ticks stay): a bulk change, asked first (PackList's confirm), sent at once. */
+  reset(trip: string): boolean {
     const me = this.#me(trip);
-    if (!me) return { ok: false };
+    if (!me) return false;
     // after my last reset and every tick of mine it clears (one stamped ahead of this clock, by another phone of mine
     // or the demo's preview day, would outlive a reset stamped on it)
     let after = 0;
     for (const r of this.#book.rows.values())
       if ((r.type === 'pack_reset' || r.type === 'pack_chk') && r.who === me && r.op.trip === trip) after = Math.max(after, r.op.at);
-    return week.send('pack_reset', { trip, at: this.#now(after) }, holdMs > 0 ? { holdMs } : {});
+    return week.send('pack_reset', { trip, at: this.#now(after) }).ok;
   }
 }
 
