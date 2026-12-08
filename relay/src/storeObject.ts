@@ -52,7 +52,7 @@ const ALARM_LATE_MS = 5 * 60_000;
 const METER_ROWS = 1_000, METER_MS = 10 * 60_000;
 /** The signed ops that only read (no audit row when they succeed): the log's, the counts, and the places runners'
  *  (places-pull's status, places-details' ids: ~50 rows a day that said nothing). */
-const READ_OPS = new Set(['logs', 'logstats', 'counts', 'held', 'wallet', 'imgdump', 'himgdump', 'places_status', 'places_ids']);
+const READ_OPS = new Set(['logs', 'logstats', 'counts', 'held', 'wallet', 'imgdump', 'places_status', 'places_ids']);
 /** The ops refused only over the read budget, not the write guard's (log.ts writes): those that only read, and a places
  *  pull (a few rows a change; held back, its staleness would alert). */
 const READ_GATED: ReadonlySet<string> = new Set([...READ_OPS, 'places_ingest']);
@@ -602,7 +602,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    * - `imgdump {after?}`: the custom foods' pictures a page at a time; `imgload {img}`: a dump's into the record;
    *   `img-set {who, custom, data, ig?, dry?}`: a picture set on a custom food as `who` would (anyone's since 2026-11-20; store.ts imgSet);
    *   `imggc`: the 03:00 sweep now;
-   * - `himgdump {after?}`, `himgload {img}`, `himggc`: the same for トレイル's photos (img.ts HIKE; their backup: hikeBak.ts);
+   * - `himgload {img}` (record.ts photos-load), `himggc`: the same for トレイル's photos (img.ts HIKE; their backup: hikeBak.ts);
    * - `backup`: the daily backup now (archive.ts), whether or not today's is up (it replaces it); its outcome;
    * - `wx {refresh?, s?, fx?}`: the room's real weather (index.ts wxAdmin): fetch it now, put a fixture timeline in, or
    *   say how it is;
@@ -731,8 +731,6 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       case 'imggc':
         return { ok: true, ...this.core.imgGc() };
       // トレイル's photos (img.ts HIKE)
-      case 'himgdump':
-        return this.core.himgDump(o);
       case 'himgload':
         return this.core.himgLoad(o);
       case 'himggc':

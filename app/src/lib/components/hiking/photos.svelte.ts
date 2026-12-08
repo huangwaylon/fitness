@@ -1,8 +1,8 @@
 // トレイル's photos on this phone (docs/hiking.md "Photos"): the record's `hike_pic` rows folded by its rules
 // (contract/hikePic.ts hikePicBookOf: queued ones shown at once), by trail, the card's photo (`hike_cover`, else the
-// default: coverPic), and my changes, each an event sent at once (queued offline). A photo's two pictures (lib/hiking/
-// photo.ts) wait in HIKE_PHOTO_PENDING (offline too) till `POST /himg` takes them (drain: as a photo is added, as a
-// trail opens, back online), drawn from their bytes on this phone meanwhile (object URLs); everyone else reads the
+// default: coverPic), and my changes, each an event sent at once (queued offline). A photo's two pictures (photo.ts)
+// wait in HIKE_PHOTO_PENDING (offline too: sync/picQueue.ts) till `POST /himg` takes them (drainHikePhotos: as a photo
+// is added, as a trail opens, back online), drawn from their bytes on this phone meanwhile (object URLs); everyone else reads the
 // relay's `/himg/<id>` (a capability, a year's private cache). Only its sender removes a photo, held for 取り消す
 // (a removal is final on the record).
 //   photos.of(slug) / cover(slug, shipped) / chosen(slug)   a trail's photos (oldest first), its card's, its choice
@@ -14,10 +14,8 @@ import { makeHikePhoto } from './photo.ts';
 import type { SendResult } from '#lib/store/backend.ts';
 import { week } from '#lib/store/week.svelte.ts';
 import { opClock } from '#lib/store/world.svelte.ts';
-import { relayUrl } from '#lib/sync/transport.ts';
-import { getKey } from '#lib/sync/storage.ts';
+import { picQueue } from '#lib/sync/picQueue.ts';
 import { count } from '#lib/sync/log.ts';
-import { keyed } from '#lib/keyed.ts';
 import { HIKE_PHOTO_PENDING } from '../../../service-worker/caches.ts';
 
 const EMPTY: readonly HikePicEntry[] = [];
@@ -26,8 +24,9 @@ const NONE: readonly HikePicView[] = [];
 const bySlug = foldOnce((rows: readonly HikePicEntry[]) => hikePicsBySlug(hikePicBookOf(rows)));
 const coversOf = foldOnce(hikeCoversOf);
 
+const queue = picQueue({ cache: HIKE_PHOTO_PENDING, route: '/himg', fail: 'act:hike.photo.fail.upload', answerMs: 30_000 });
 /** A picture's URL on the relay ('' in a build with no relay). */
-const relayPic = (id: string): string => relayUrl(`/himg/${id}`);
+const relayPic = queue.url;
 
 /** Why an add stopped: not paired yet, a picture that wouldn't decode or encode, or the send refused. */
 type AddWhy = 'ready' | 'photo' | 'send';
@@ -81,8 +80,8 @@ class Photos {
         count('act:hike.photo.fail.make');
         return { added, why: 'photo' };
       }
-      await keep(ph.img, ph.full);
-      if (ph.thId !== ph.img) await keep(ph.thId, ph.th);
+      await queue.keep(ph.img, ph.full);
+      if (ph.thId !== ph.img) await queue.keep(ph.thId, ph.th);
       this.#show([[ph.img, ph.full], [ph.thId, ph.th]]);
       const at = this.#now();
       if (!week.send('hike_pic', { id: newPicId(at), at, slug, img: ph.img, th: ph.thId, w: ph.w, h: ph.h }).ok) return { added, why: 'send' };
@@ -109,14 +108,9 @@ class Photos {
   /** The pictures still waiting from an earlier visit, drawn from their bytes (once a page). */
   #seen = false;
   async restore(): Promise<void> {
-    if (this.#seen || typeof caches === 'undefined') return;
+    if (this.#seen) return;
     this.#seen = true;
-    const pending = await caches.open(HIKE_PHOTO_PENDING).catch(() => null);
-    const pairs: [string, Blob][] = [];
-    for (const req of (await pending?.keys()) ?? []) {
-      const id = idOf(req.url), res = id ? await pending!.match(req) : undefined;
-      if (id && res) pairs.push([id, await res.blob()]);
-    }
+    const pairs = await queue.waiting();
     if (pairs.length) this.#show(pairs);
   }
 }
@@ -124,36 +118,5 @@ class Photos {
 /** トレイル's photos: one per phone. */
 export const photos = new Photos();
 
-const idOf = (url: string): string | null => /\/himg\/([0-9a-f]{32})$/.exec(url)?.[1] ?? null;
-
-/** A picture kept till the relay has it. */
-async function keep(id: string, b: Blob): Promise<void> {
-  const url = relayPic(id);
-  if (!url || typeof caches === 'undefined') return;
-  await caches.open(HIKE_PHOTO_PENDING).then((c) => c.put(url, new Response(b, { headers: { 'content-type': b.type } }))).catch(() => {});
-}
-
-let draining: Promise<void> | null = null;
-/** The pictures waiting, each to `POST /himg` (taken or held already: let go here; refused: let go, counted; else kept
- *  for the next try). One run at a time. */
-export function drainHikePhotos(): Promise<void> {
-  return (draining ??= drain().finally(() => (draining = null)));
-}
-async function drain(): Promise<void> {
-  if (typeof caches === 'undefined') return;
-  const key = getKey();
-  if (!key) return;
-  const pending = await caches.open(HIKE_PHOTO_PENDING).catch(() => null);
-  for (const req of (await pending?.keys()) ?? []) {
-    const id = idOf(req.url);
-    const res = id ? await pending!.match(req) : undefined;
-    if (!id || !res) continue;
-    const b = await res.blob();
-    const r = await keyed(relayUrl(`/himg?id=${id}`), key, { method: 'POST', headers: { 'Content-Type': b.type }, body: await b.arrayBuffer() }, 30_000);
-    if (r.ok) await pending!.delete(req);
-    else if (r.res && r.res.status >= 400 && r.res.status < 500 && r.res.status !== 429) {
-      await pending!.delete(req);
-      count('act:hike.photo.fail.upload');
-    } else return; // (offline, the relay's trouble, the day's cap: next time)
-  }
-}
+/** The pictures waiting, each to `POST /himg` (sync/picQueue.ts). */
+export const drainHikePhotos = queue.drain;

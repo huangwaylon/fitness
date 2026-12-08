@@ -60,8 +60,6 @@ type DumpRows = Required<Omit<ImportRows, 'held'>> & Pick<ImportRows, 'held'>;
 const DUMP_TEXT_PAGE = 2000;
 /** Pictures a page of the dump text, and of the admin's `imgdump`. */
 export const IMG_DUMP_PAGE = 20;
-/** トレイル's photos' pictures a page of the admin's `himgdump` (up to 1 MB each: img.ts HIMG_MAX). */
-export const HIMG_DUMP_PAGE = 4;
 
 export class StoreDump {
   constructor(private readonly b: StoreBase, private readonly books: StoreBooks, private readonly shop: StoreShop, private readonly share: ShareCore, private readonly places: PlacesCore, private readonly ledger: LedgerStore, private readonly fin: FinCore) {}

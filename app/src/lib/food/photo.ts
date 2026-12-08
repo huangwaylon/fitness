@@ -42,6 +42,12 @@ export function stripJpeg(b: Uint8Array): Uint8Array {
   return out;
 }
 
+/** A canvas's encoder for encodeWith (hiking/photo.ts encodeFit too): its blob of `type` at `q`, a JPEG's APP1 and APP13 cut. */
+export const canvasEnc = (cv: HTMLCanvasElement) => async (type: string, q: number): Promise<Blob | null> => {
+  const b = await new Promise<Blob | null>((ok) => cv.toBlob(ok, type, q));
+  return b?.type === 'image/jpeg' ? new Blob([stripJpeg(new Uint8Array(await b.arrayBuffer())) as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }) : b;
+};
+
 /** The picture's id (CustomOp `img`). */
 export async function photoId(b: Blob): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()));
@@ -72,10 +78,7 @@ export async function makePhoto(im: CanvasImageSource, w: number, h: number, t: 
   g.imageSmoothingQuality = 'high';
   const { sx, sy, s } = cropOf(w, h, t);
   g.drawImage(im, sx, sy, s, s, 0, 0, PHOTO_PX, PHOTO_PX);
-  const blob = await encodeWith(async (type, q) => {
-    const b = await new Promise<Blob | null>((ok) => cv.toBlob(ok, type, q));
-    return b?.type === 'image/jpeg' ? new Blob([stripJpeg(new Uint8Array(await b.arrayBuffer())) as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }) : b;
-  });
+  const blob = await encodeWith(canvasEnc(cv));
   cv.width = cv.height = 0;
   return blob ? { blob, id: await photoId(blob) } : null;
 }

@@ -50,7 +50,7 @@ describe('hike_pic', () => {
       row('A', { id: 'p00000002', at: NOW + 6, rm: true })]);
     const m = hikePicsBySlug(b);
     expect(m.get('ono-yama')!.map((p) => [p.id, p.who])).toEqual([['p00000001', 'B']]);
-    expect(m.get('x')![0]).toMatchObject({ who: 'G', queued: true });
+    expect(m.get('x')![0]).toMatchObject({ who: 'G', slug: 'x' });
     expect([...hikePicImgs(b)].sort()).toEqual([IMG, TH, 'c'.repeat(32), 'd'.repeat(32)].sort());
   });
 });

@@ -38,7 +38,8 @@
     if (!files.length) return;
     busy = true;
     const r = await photos.add(trail.slug, files).finally(() => (busy = false));
-    if (r.why === 'photo') toasts.show(pick(S.photoFail, L));
+    const why = r.why === 'photo' ? S.photoFail : r.why === 'send' ? S.errSend : null;
+    if (why) toasts.show(pick(why, L));
   }
 
   let open = $state<number | null>(null);
@@ -78,7 +79,7 @@
   }
   .strip::-webkit-scrollbar { display: none; }
   .cell {
-    position: relative; flex: none; width: 104px; height: 104px; padding: 0; border: 0; border-radius: 14px; overflow: hidden;
+    position: relative; flex: none; width: 104px; height: 104px; padding: 0; border: 0; border-radius: var(--r-row); overflow: hidden;
     scroll-snap-align: start; background: var(--ctl-off); cursor: pointer;
   }
   .cell img { width: 100%; height: 100%; object-fit: cover; display: block; }

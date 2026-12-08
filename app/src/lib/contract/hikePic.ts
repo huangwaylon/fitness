@@ -86,15 +86,15 @@ const hikePicFold = (rows: Iterable<HikePicEntry>): HikePicBook => new HikePicBo
 /** A model's list folded, once per list. */
 export const hikePicBookOf = foldOnce(hikePicFold);
 
-/** A standing photo as the sheet shows it: its op, who added it, and whether it is not the record's yet. */
-export type HikePicView = PicSet & { who: Who; queued?: true };
+/** A standing photo as the sheet shows it: its op and who added it. */
+export type HikePicView = PicSet & { who: Who };
 
 /** The standing photos, by trail, each trail's oldest first. */
 export function hikePicsBySlug(book: HikePicBook): Map<string, HikePicView[]> {
   const out = new Map<string, HikePicView[]>();
   for (const r of book.rows.values()) {
     if (r.op.rm) continue;
-    const v: HikePicView = { ...r.op, who: r.who, ...((r as HikePicEntry).queued ? { queued: true as const } : {}) };
+    const v: HikePicView = { ...r.op, who: r.who };
     const l = out.get(v.slug);
     if (l) l.push(v);
     else out.set(v.slug, [v]);

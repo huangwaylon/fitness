@@ -1,10 +1,9 @@
 // トレイル's photos made on the phone (components/hiking/photo.ts): the sizes (long edge at most, never scaled up, aspect
-// kept) and the encoder's steps (WebP when it fits, else JPEG stepped down, nothing past the cap), and that a JPEG
-// leaves with no Exif / GPS segment (stripJpeg, the relay's own check: relay/src/img.ts).
+// kept) and the encoder's steps (WebP when it fits, else JPEG stepped down, nothing past the cap). A JPEG's Exif cut:
+// food/photo.test.ts stripJpeg; the uploads' bytes checked end to end: e2e/hiking-photos.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { encodeFit, fitSize, FULL_MAX, THUMB_MAX } from './photo.ts';
 import { HPIC_FULL_PX, HPIC_THUMB_PX } from '#lib/contract/hikePic.ts';
-import { stripJpeg } from '#lib/food/photo.ts';
 
 const blob = (type: string, n: number) => new Blob([new Uint8Array(n)], { type });
 
@@ -30,11 +29,5 @@ describe('encodeFit', () => {
     expect((await encodeFit(enc, FULL_MAX, 520_000))?.size).toBe(800_000);
     expect(asked).toEqual(['image/webp 0.82', 'image/jpeg 0.82', 'image/jpeg 0.7', 'image/jpeg 0.55']);
     expect(await encodeFit(async (t) => blob(t === 'image/webp' ? 'image/png' : t, THUMB_MAX + 1), THUMB_MAX, 90_000)).toBeNull();
-  });
-  it('a JPEG leaves without its Exif (APP1) segment: no location ever goes up', () => {
-    const app1 = [0xff, 0xe1, 0x00, 0x0a, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x47, 0x50];
-    const jpeg = Uint8Array.from([0xff, 0xd8, ...app1, 0xff, 0xdb, 0x00, 0x04, 1, 2, 0xff, 0xda, 0x00, 0x02, 9, 9, 0xff, 0xd9]);
-    const out = stripJpeg(jpeg);
-    expect([...out]).toEqual([0xff, 0xd8, 0xff, 0xdb, 0x00, 0x04, 1, 2, 0xff, 0xda, 0x00, 0x02, 9, 9, 0xff, 0xd9]);
   });
 });

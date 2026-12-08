@@ -136,7 +136,8 @@ rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
 - **Type:** `--font-ui` 700 (Zen Maru Gothic), `--font-num` 600 (Fredoka), `--font-body`; 18 · 15 · 13 · 11.
 - **Components** (ui/, on `/dev/kit`): `Sheet`, `NavBar`, `NavButton`, `TabBar`, `Chip`/`ChipRow`, `Segmented`,
   `Tick`, `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `LoadError` (a failed load's one string
-  「読み込めませんでした」, its cause in brackets: （オフライン）). **A text field focused:** the one 3px `--focus` ring
+  「読み込めませんでした」, its cause in brackets: （オフライン）), `PhotoPager`
+  (photos full screen: a place's, a trail's). **A text field focused:** the one 3px `--focus` ring
   (`.input`, `.input-box` round a search's input); お金 its accent inside `.fin`. **Controls:** `Segmented` one of ≤ 6,
   `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu.
 - <a id="rows"></a>**Rows** (theme.css, two looks only): **information** is a row in a dense card (`.card.dense > .row`:

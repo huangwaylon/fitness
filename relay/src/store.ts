@@ -65,7 +65,7 @@ import { StoreBase, fail, type HeldRow, type Rec, type Reply, type StoreIO } fro
 import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
-import { StoreDump, HIMG_DUMP_PAGE, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
+import { StoreDump, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
 /** A share's kind as the log names it. */
 const shareLogKind = (k: unknown): string => (isShareKind(k) ? k : 'other');
 
@@ -953,13 +953,6 @@ export class StoreCore {
   /** The record's SQL, for the trails' photos' backup (hikeBak.ts: img.ts imgBatch reads it). */
   get sql(): Sql {
     return this.io.sql;
-  }
-
-  /** The admin's `himgdump {after?}`: HIMG_DUMP_PAGE trail photos' pictures (`next` the `after` of the next page). */
-  himgDump(o: Rec): Record<string, unknown> {
-    const after = typeof o.after === 'string' ? o.after : '';
-    const img = imgRows(this.io.sql, after, HIMG_DUMP_PAGE, HIKE);
-    return { ok: true, rev: this.base.rev(), img, ...(img.length === HIMG_DUMP_PAGE ? { next: String(img[img.length - 1][2]) } : {}) };
   }
 
   /** The admin's `himgload {img}`: a photo backup's pictures (hikeBak.ts; each checked as an upload is). */

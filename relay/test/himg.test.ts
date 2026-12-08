@@ -1,11 +1,11 @@
 // トレイル's photos on the relay (src/img.ts HIKE, src/hikeBak.ts; docs/hiking.md "Photos"): the pictures' checks (any
 // shape up to 1600 px, at most 1 MB, no Exif), `POST /himg` and `GET /himg/<id>` (their own table and day's count), the
 // `hike_pic` ops (anyone's, the guest's too; removed by the sender alone; final; a person's cap), `hike_cover` (the
-// latest wins), the sweep (what a standing photo names kept), the admin's dump and load, and the nightly bundles
+// latest wins), the sweep (what a standing photo names kept), the dump (the ops, never the pictures), and the nightly bundles
 // (encrypted, once each, a cursor, a backlog over nights), loaded back by record/io.ts loadPhotosVia.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Decrypter, generateX25519Identity, identityToRecipient } from 'age-encryption';
-import { HIKE, HIMG_LIVE_MAX, HIMG_MAX, IMG_GC_MS, imgCheck, imgGetRoute, imgPostRoute, imgRows, type ImgCursor, type ImgEnv } from '../src/img.ts';
+import { HIKE, HIMG_LIVE_MAX, HIMG_MAX, IMG_GC_MS, imgBatch, imgCheck, imgGetRoute, imgPostRoute, type ImgCursor, type ImgEnv } from '../src/img.ts';
 import { hphRows, hphTag, runHikePhotos, HPH_BATCH_BYTES } from '../src/hikeBak.ts';
 import { StoreCore } from '../src/store.ts';
 import { keyOwner } from '../src/auth.ts';
@@ -33,6 +33,8 @@ const pic = async (who: 'A' | 'B' | 'G', id: string, o: { full?: Uint8Array; th?
   const full = o.full ?? jpeg({ w: 1600, h: 1200, seed: n + 1 }), th = o.th ?? jpeg({ w: 640, h: 480, seed: n + 2 });
   return { r: send(who, 'hike_pic', { id, at: (now += 1000), slug: o.slug ?? 'ono-yama', img: await idOf(full), th: await idOf(th), w: 1600, h: 1200 }), full, th };
 };
+/** Every picture held, as a bundle carries them. */
+const held = (sql = db.sql) => imgBatch(sql, null, Infinity, 1e9, HIKE).rows;
 const events = (type: string) => ((store.handle({ key: KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: string[][] } }).rows.events).filter((r) => r[3] === type).map((r) => [r[1], JSON.parse(r[4])]);
 
 describe('the pictures (imgCheck, HIKE)', () => {
@@ -75,12 +77,23 @@ describe('POST /himg and GET /himg/<id>', () => {
   });
 
   it('refuses past 1 MB, a wrong size, Exif, a role’s day past its count', async () => {
+    // (too large: refused before the day's count; a wrong size and Exif spend one each, of the test's 3)
     expect((await post(jpeg({ w: 1600, h: 1200, pad: HIMG_MAX + 10 }))).status).toBe(413);
     expect((await post(jpeg({ w: 2000, h: 1200 }))).status).toBe(400);
     expect(await (await post(jpeg({ w: 1600, h: 1200, app1: true }))).json()).toEqual({ ok: false, error: 'exif' });
-    for (let i = 0; i < 3 - 2; i++) expect((await post(jpeg({ w: 800, h: 600, seed: 50 + i }))).status).toBe(200);
+    expect((await post(jpeg({ w: 800, h: 600, seed: 50 }))).status).toBe(200);
     expect((await post(jpeg({ w: 800, h: 600, seed: 60 }))).status).toBe(429);
     expect((await post(jpeg({ w: 800, h: 600, seed: 61 }), KEY_B)).status).toBe(200);
+  });
+
+  it('no key or another’s: 401; an id that isn’t its bytes’ hash: bad_id, nothing kept', async () => {
+    const b = jpeg({ w: 800, h: 600, seed: 70 });
+    expect((await post(b, 'd'.repeat(64))).status).toBe(401);
+    const r = await imgPostRoute(new Request(`https://relay/himg?id=${'0'.repeat(32)}`, {
+      method: 'POST', body: b as Uint8Array<ArrayBuffer>, headers: { Origin: ORIGIN, Authorization: `Bearer ${KEY_A}`, 'Content-Type': 'image/jpeg' }
+    }), env());
+    expect([r.status, await r.json()]).toEqual([400, { ok: false, error: 'bad_id' }]);
+    expect(held()).toEqual([]);
   });
 
   it('a person’s rows at most HIMG_LIVE_MAX', async () => {
@@ -132,19 +145,20 @@ describe('hike_pic and hike_cover in the record', () => {
     expect(store.imgGc()).toMatchObject({ imgDel: 0, imgLive: 0 });
   });
 
-  it('a dump’s photo ops load by the book; the pictures stay out of the dump, in himgdump / himgload', async () => {
+  it('a dump’s photo ops load by the book; the pictures stay out of the dump (himgload takes them back)', async () => {
     const a = await pic('G', 'p00000001');
     await store.himgPut('G', await idOf(a.full), a.full);
     send('A', 'hike_cover', { slug: 'ono-yama', pic: 'p00000001' });
     const text = JSON.parse([...store.dumpText()].join('')) as { rows: { events: unknown[][]; img: unknown[][] } };
     expect(text.rows.img).toEqual([]);
-    const page = store.himgDump({});
-    expect((page.img as unknown[][]).map((r) => r[2])).toEqual([await idOf(a.full)]);
+    const img = held();
+    expect(img.map((r) => r[2])).toEqual([await idOf(a.full)]);
     const db2 = memSql();
     const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
     expect(fresh.load({ rows: { events: text.rows.events } } as never)).toMatchObject({ ok: true });
-    expect(await fresh.himgLoad({ img: page.img })).toMatchObject({ ok: true, added: 1 });
-    expect(imgRows(db2.sql, '', 1e9, HIKE)).toEqual(page.img);
+    expect(await fresh.himgLoad({ img: [...img, ['x']] })).toMatchObject({ ok: true, added: 1, skipped: 1 });
+    expect(await fresh.himgLoad({ img })).toMatchObject({ ok: true, added: 0, had: 1 });
+    expect(held(db2.sql)).toEqual(img);
     const snap = (fresh.handle({ key: KEY_B, action: 'snapshot' }, 100) as unknown as { rows: { events: string[][] } }).rows.events.map((r) => r[3]).sort();
     expect(snap).toEqual(['hike_cover', 'hike_pic']);
   });
@@ -177,7 +191,7 @@ describe('the nightly bundles (hikeBak.ts)', () => {
     const files = [...f.assets.values()].map((a) => a.body!);
     expect(new TextDecoder().decode(files[0].slice(0, 21))).toBe('age-encryption.org/v1');
     const rows = [...(await open(files[0], id)), ...(await open(files[1], id))];
-    expect(rows).toEqual(imgRows(db.sql, '', 1e9, HIKE).sort((x, y) => String(x[0]).localeCompare(String(y[0]))));
+    expect(rows).toEqual(held());
     // a restore: the bundles into a fresh record through the admin's himgload
     const db2 = memSql();
     const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });

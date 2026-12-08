@@ -4,7 +4,7 @@
 // changes (its id is its bytes' hash), so they are backed up once: after the record's dump and the bots' (archive.ts),
 // the rows added since the last run (in (at, id) order from a cursor in the object's storage) go up in bundles of at most
 // HPH_BATCH_BYTES, at most HPH_BATCHES a night (a backlog the next night), each `{v: 1, img: [[at, who, id, type,
-// base64]…]}` (imgRows' rows, so `himgload` takes them) encrypted with age to the same recipient, as
+// base64]…]}` (img.ts imgBatch's rows, so `himgload` takes them) encrypted with age to the same recipient, as
 // `hike-photos-<at>-<id8>-<n>.json.age` in the release `<tag>-photos` (its own: never counted against the dumps' 90, never
 // deleted). A row the sweep took before it was backed up was named by no photo. Restore: `record.ts photos-load
 // <file>…` after the dump's load. Never logged: a picture, its id, the token (counts and a status only).

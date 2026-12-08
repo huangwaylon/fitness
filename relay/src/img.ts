@@ -224,9 +224,9 @@ export function b64(b: Uint8Array): string {
 }
 export const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-/** The table's rows as a dump carries them (`[at, who, id, type, base64]`), `limit` after `after` (by id). */
-export function imgRows(sql: ImgSql, after = '', limit = 1e9, k: ImgKind = FOOD): unknown[][] {
-  return sql.exec<ImgRow>(`SELECT id, who, at, type, bytes FROM ${k.table} WHERE id > ? ORDER BY id LIMIT ?`, after, limit).toArray()
+/** マイ食品's rows as a dump carries them (`[at, who, id, type, base64]`), `limit` after `after` (by id). */
+export function imgRows(sql: ImgSql, after = '', limit = 1e9): unknown[][] {
+  return sql.exec<ImgRow>('SELECT id, who, at, type, bytes FROM food_img WHERE id > ? ORDER BY id LIMIT ?', after, limit).toArray()
     .map((r) => [r.at, r.who, r.id, r.type, b64(new Uint8Array(r.bytes))]);
 }
 

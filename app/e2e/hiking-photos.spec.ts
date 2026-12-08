@@ -1,5 +1,5 @@
 // トレイル's photos (docs/hiking.md "Photos": components/hiking/PhotoStrip.svelte, PhotoViewer.svelte, photos.svelte.ts,
-// lib/hiking/photo.ts) on a paired phone over a record of its own (e2e/record.ts: the relay's real StoreCore): 写真を追加
+// photo.ts) on a paired phone over a record of its own (e2e/record.ts: the relay's real StoreCore): 写真を追加
 // with two photos picked (setInputFiles: JPEGs drawn in the page, one carrying an Exif segment with a GPS position), the
 // pictures `POST /himg` gets (route-mocked; their bytes served back on `GET /himg/<id>`: never the relay) at most 1600 px
 // with no Exif or location, their `hike_pic` ops kept; a tap full screen, a swipe, リストの写真にする (`hike_cover`) and

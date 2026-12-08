@@ -3,10 +3,10 @@
 // canvases, the full picture (long edge at most HPIC_FULL_PX) and its thumb (HPIC_THUMB_PX), never scaled up, each
 // encoded WebP where the browser can (WebKit's canvas falls back to PNG: then JPEG, its quality stepped down to fit),
 // at most FULL_MAX and THUMB_MAX bytes. A canvas's output carries no location; WebKit's JPEG has an Exif segment of its
-// own (APP1: its resolution), cut with every APP1 and APP13 (food/photo.ts stripJpeg), as the relay refuses them. Each
+// own (APP1: its resolution), cut with every APP1 and APP13 (food/photo.ts canvasEnc), as the relay refuses them. Each
 // named by the first 128 bits of its SHA-256 (photoId), so the op and the pictures work offline.
 import { HPIC_FULL_PX, HPIC_THUMB_PX } from '#lib/contract/hikePic.ts';
-import { decodePhoto, photoId, stripJpeg } from '#lib/food/photo.ts';
+import { canvasEnc, decodePhoto, photoId } from '#lib/food/photo.ts';
 
 /** The pictures' bytes at most (the relay's HIMG_MAX is 1 MB), and where JPEG's quality steps down. */
 export const FULL_MAX = 900_000;
@@ -41,10 +41,7 @@ async function draw(im: CanvasImageSource, w: number, h: number, max: number, so
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.drawImage(im, 0, 0, w, h);
-  const blob = await encodeFit(async (type, q) => {
-    const b = await new Promise<Blob | null>((ok) => cv.toBlob(ok, type, q));
-    return b?.type === 'image/jpeg' ? new Blob([stripJpeg(new Uint8Array(await b.arrayBuffer())) as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }) : b;
-  }, max, soft);
+  const blob = await encodeFit(canvasEnc(cv), max, soft);
   cv.width = cv.height = 0;
   return blob;
 }

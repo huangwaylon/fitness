@@ -82,15 +82,16 @@ Anyone's photos on any trail (a guide trail or a registered hike), seen by all t
   a full picture (long edge ≤ 1600 px) and a thumb (≤ 640 px: the list's band and row, the sheet's strip), each ≤ 1 MB,
   made on the phone with no Exif or location; 80 uploads a role a UTC day. Backed up in bundles of their own
   ([runbook §6](ops/runbook.md#6-backups)).
-- **On the phone** (`components/hiking/photos.svelte.ts`, `photo.ts`): the picked image decoded by an
-  `<img>` (orientation applied), redrawn into canvases (WebP, WebKit's JPEG stepped down to fit; every APP1/APP13 cut);
-  the op queued at once, the pictures waiting in the Cache API's `island-hike-photo-pending-v1` till `POST /himg`
-  takes them (on add, a trail's opening, back online), drawn from their bytes here meanwhile. Others read `/himg/<id>`
-  (CSP `img-src`: that path only).
+- **On the phone** (`components/hiking/photos.svelte.ts`, `photo.ts`): the picked image decoded by an `<img>`
+  (orientation applied), redrawn into canvases (WebP, WebKit's JPEG stepped down to fit; every APP1/APP13 cut); the op
+  queued at once, the pictures waiting in the Cache API's `island-hike-photo-pending-v1` till `POST /himg` takes them
+  (`sync/picQueue.ts`, as マイ食品's: on add, a trail's opening, back online; one refused for itself dropped, the rest
+  kept), drawn from their bytes here meanwhile. Others read `/himg/<id>` (CSP `img-src`: that path only).
 - **The sheet:** 写真 after the plan (`PhotoStrip.svelte`): ＋ 写真を追加 (several at once), square thumbs, the list's
-  one marked; a tap full screen (`PhotoViewer.svelte`: a swipe through, リストの写真にする / もとの写真にもどす, 削除 on
-  one's own with 取り消す, the banner hosted in the viewer). **The list** (`TrailList.svelte`): a chosen photo's thumb
-  on the row and the 予定 band. e2e: `hiking-photos.spec.ts` (two phones on a record of their own, `/himg` routed).
+  one marked; a tap full screen (`PhotoViewer.svelte` on `ui/PhotoPager`: a swipe through, リストの写真にする /
+  もとの写真にもどす, 削除 on one's own with 取り消す, the banner hosted in the viewer). **The list** (`TrailList.svelte`):
+  a chosen photo's thumb on the row and the 予定 band. e2e: `hiking-photos.spec.ts` (two phones on a record of their
+  own, `/himg` routed).
 
 ## Open
 - On a real iPhone: the GPX picker's `accept=` in iOS Files; hike mode outdoors.
