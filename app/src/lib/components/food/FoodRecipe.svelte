@@ -32,6 +32,7 @@
   import { held, wantImages } from './dbHold.svelte.ts';
   import { weighHint } from './recipeFlow.svelte.ts';
   import PastSwitch from './PastSwitch.svelte';
+  import FoodFoot from './FoodFoot.svelte';
   import NutCells from './NutCells.svelte';
   import OwnerLine from './OwnerLine.svelte';
 
@@ -214,20 +215,18 @@
   </section>
 
   {#if past && !ro}<PastSwitch {...past} />{/if}
-  <div class="acts level-acts">
-    {#if ro}
+  {#if !ro && !clean && !ok && !cwBad}<p class="why" data-recipe-why>{t('food.rcp.why')}</p>{/if}
+  <FoodFoot>
+    {#if !ro && saved}
+      <button type="button" class="btn paper small" data-sfx="undo" data-recipe-remove onclick={() => onremove?.()}>{t('food.rcp.remove')}</button>
+    {:else if ro || owner}
       <button type="button" class="btn paper small" data-sfx="confirm" data-recipe-copy onclick={() => oncopy?.()}>{t('food.rcp.copy')}</button>
-      {#if onlog && !gone}<button type="button" class="btn small" data-sfx="page" data-recipe-log onclick={() => onlog()}>{t('food.rcp.log')}</button>{/if}
-    {:else}
-      {#if saved}
-        <button type="button" class="btn paper small" data-sfx="undo" data-recipe-remove onclick={() => onremove?.()}>{t('food.rcp.remove')}</button>
-      {:else if owner}
-        <button type="button" class="btn paper small" data-sfx="confirm" data-recipe-copy onclick={() => oncopy?.()}>{t('food.rcp.copy')}</button>
-      {/if}
-      {#if !clean && !ok && !cwBad}<p class="why" data-recipe-why>{t('food.rcp.why')}</p>{/if}
-      <button type="submit" class="btn small" data-sfx="confirm" data-recipe-save aria-disabled={!ok}>{t(andLog ? 'food.my.saveLog' : 'common.save')}</button>
     {/if}
-  </div>
+    {#snippet verb()}
+      {#if !ro}<button type="submit" class="btn small" data-sfx="confirm" data-recipe-save aria-disabled={!ok}>{t(andLog ? 'food.my.saveLog' : 'common.save')}</button>
+      {:else if onlog && !gone}<button type="button" class="btn small" data-sfx="page" data-recipe-log onclick={() => onlog()}>{t('food.rcp.log')}</button>{/if}
+    {/snippet}
+  </FoodFoot>
 </form>
 
 <style>
@@ -247,8 +246,8 @@
   .ih b { font-size: var(--fs-body); white-space: nowrap; }
   .ih .big { font-size: var(--fs-title); }
   ul { list-style: none; margin: 0; padding: 0; }
-  /* why 保存 waits (a name or an ingredient missing), a line of its own over it */
-  .why { flex: 1 1 100%; margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); text-align: center; }
+  /* why 保存 waits (a name or an ingredient missing): one quiet line over the foot */
+  .why { margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); text-align: center; }
   li + li { border-top: 1.5px dashed var(--stitch); }
   /* FoodMeal's rows */
   .row {

@@ -2,11 +2,12 @@
 // file that fails, the library 20 at a time and 場面で選ぶ. Helpers: e2e/english.ts.
 import { expect, test, type Page } from './fixtures.ts';
 import { fakeYoutube, ytCommands } from './youtube.ts';
-import { PLAN, cardAt, from, sheet, lesson, open, start, tabOf, deckCard, back, shownCard } from './english.ts';
+import { PLAN, cardAt, from, sheet, lesson, open, start, tabOf, deckCard, back, shownCard, recordSlides, slides } from './english.ts';
 import { CLIPS } from '../src/lib/english/clips/index.ts';
 import { shownOf } from '../src/lib/english/collections.ts';
 import { metaOf } from '../src/lib/english/catalog.ts';
 import { splitUse } from '../src/lib/english/phrases.ts';
+import { popped } from './nav.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
@@ -259,6 +260,7 @@ test('the library: すべて 20 at a time with もっと見る, one chip row of 
 
 test('場面で選ぶ on すべて (situations with 4+ clips, each once), each a level: its note, its clips in order, a lesson there goes back to it, ‹ the library', async ({ page }) => {
   await fakeYoutube(page);
+  await recordSlides(page);
   await open(page);
   const cols = shownOf(PLAN.map(metaOf));
   expect(cols.length).toBeGreaterThan(0);
@@ -286,9 +288,30 @@ test('場面で選ぶ on すべて (situations with 4+ clips, each once), each a
   expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-en-clip')))).toEqual(work.clips.slice(0, 20).map((m) => m.id));
   await rows.nth(1).click();
   await expect(lesson(page)).toHaveAttribute('data-en-lesson', work.clips[1].id);
-  await page.locator('dialog[open] [data-en-lesson] .navbar .back').click();
+  await expect.poll(() => slides(page)).toContain('lvl:in'); // the lesson slides in (its box the key block's own)
+  // ‹ says where it goes: the collection, not ライブラリ; back there, the focus on the row that opened the lesson
+  const chevron = page.locator('dialog[open] [data-en-lesson] [data-nav-back]');
+  await expect(chevron).toHaveAccessibleName('職場に戻る');
+  await chevron.click();
+  await expect.poll(() => slides(page)).toContain('lvl:out'); // and slides out over the collection
+  await popped(page);
   await expect(lib).toHaveAttribute('data-en-col', 'work');
+  await expect(rows.nth(1)).toBeFocused();
   await lib.locator('.navbar .back').click();
   await expect(lib).not.toHaveAttribute('data-en-col', /./);
   await expect(lib.locator('.navbar h2')).toHaveText('ライブラリ');
+});
+
+test('‹ from a level puts the focus back on what opened it: 始める, これまでの記録, 聞けたセリフ, すべて見る, a row of the library card', async ({ page }) => {
+  await fakeYoutube(page);
+  await open(page);
+  const chevron = page.locator('dialog[open] [data-nav-back]:visible');
+  for (const opener of ['[data-en-start]', '[data-en-hist-entry]', '[data-en-shelf-entry]', '[data-en-all]', '[data-en-lib] [data-en-clip]']) {
+    await sheet(page).locator(opener).first().click();
+    await expect(sheet(page)).not.toHaveAttribute('data-level', 'home');
+    await chevron.click();
+    await popped(page);
+    await expect(sheet(page)).toHaveAttribute('data-level', 'home');
+    await expect(sheet(page).locator(opener).first(), opener).toBeFocused();
+  }
 });

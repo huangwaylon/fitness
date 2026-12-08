@@ -17,6 +17,7 @@
   import { formatNum, t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';
   import CustomPhoto from './CustomPhoto.svelte';
+  import FoodFoot from './FoodFoot.svelte';
   import { CUSTOM_NUTS, customErrors, customOf, quickErrors, seasoningLike, servingText, type CustomDraft } from './drafts.ts';
   import PastSwitch from './PastSwitch.svelte';
   import NutCells from './NutCells.svelte';
@@ -128,19 +129,17 @@
   {/if}
 
   {#if past && !ro}<PastSwitch {...past} />{/if}
-  <div class="acts level-acts">
-    {#if ro}
+  <FoodFoot>
+    {#if !ro && saved}
+      <button type="button" class="btn paper small" data-sfx="undo" data-custom-remove onclick={() => onremove?.()}>{t('food.remove')}</button>
+    {:else if ro || owner}
       <button type="button" class="btn paper small" data-sfx="confirm" data-custom-copy onclick={() => oncopy?.()}>{t('food.rcp.copy')}</button>
-      {#if !gone}<button type="button" class="btn small" data-sfx="page" data-custom-log onclick={() => onlog?.()}>{t('food.rcp.log')}</button>{/if}
-    {:else}
-      {#if saved}
-        <button type="button" class="btn paper small" data-sfx="undo" data-custom-remove onclick={() => onremove?.()}>{t('food.remove')}</button>
-      {:else if owner}
-        <button type="button" class="btn paper small" data-sfx="confirm" data-custom-copy onclick={() => oncopy?.()}>{t('food.rcp.copy')}</button>
-      {/if}
-      <button type="submit" class="btn small" data-sfx="confirm" data-custom-save aria-disabled={!ok}>{t(quick ? 'food.addOk' : andLog ? 'food.my.saveLog' : 'common.save')}</button>
     {/if}
-  </div>
+    {#snippet verb()}
+      {#if !ro}<button type="submit" class="btn small" data-sfx="confirm" data-custom-save aria-disabled={!ok}>{t(quick ? 'food.addOk' : andLog ? 'food.my.saveLog' : 'common.save')}</button>
+      {:else if !gone}<button type="button" class="btn small" data-sfx="page" data-custom-log onclick={() => onlog?.()}>{t('food.rcp.log')}</button>{/if}
+    {/snippet}
+  </FoodFoot>
 </form>
 
 <style>

@@ -23,6 +23,7 @@
   import Shelf from './Shelf.svelte';
   import HistoryPlay from './HistoryPlay.svelte';
   import { metaById } from '../data.ts';
+  import type { Collection } from '../collections.ts';
   import { playsOf } from '../progress.ts';
   import { s } from '../i18n.ts';
   import { count as tally } from '#lib/sync/log.ts';
@@ -46,7 +47,9 @@
       const p = playsOf(week.model?.state.listen ?? [], week.model?.me ?? 'A').find((x) => x.key === l.key);
       return p ? formatDate(p.d) : s('history');
     }
-    return l.k === 'library' ? s('library') : l.k === 'history' ? s('history') : l.k === 'settings' ? s('settings') : l.k === 'shelf' ? s('shelfTitle') : s('tabPhrases');
+    // (the library with a collection open: its name, so a lesson's ‹ says where it goes: 「職場に戻る」)
+    if (l.k === 'library') return col ? s(`col.${col as Collection['id']}`) : s('library');
+    return l.k === 'history' ? s('history') : l.k === 'settings' ? s('settings') : l.k === 'shelf' ? s('shelfTitle') : s('tabPhrases');
   };
   const levels: NavLevels<Level> = new NavLevels<Level>({ scroller: (): Element | null | undefined => box(levels.depth)?.querySelector('.sheet-scroll'), root: () => el, title: titleOf });
   /** The library's chip, collection and rows shown, kept while one of its lessons is open. */
@@ -90,7 +93,10 @@
     q.set('m', m);
     void goto(`${resolve('/sugoroku')}?${q}`);
   };
+  /** `focus`: what opened the level (‹ puts the focus back on it: Safari never focuses a tapped button). */
   const go = (l: Level, focus: string | null = null) => levels.go(l, focus);
+  /** A clip's row (home's library card, the library's list). */
+  const clipRow = (id: string) => `[data-en-clip="${CSS.escape(id)}"]`;
   const back = () => levels.back();
   /** フレーズ's ホームへ: the home tab, no level. */
   const home = () => (levels.reset(), (tab.current = 'home'));
@@ -101,14 +107,18 @@
   <div class="en" lang={i18n.locale} data-english data-level={top?.k ?? tab.current} bind:this={el}>
     <div class="panel" id="en-panel" role={shownTab ? 'tabpanel' : undefined} aria-labelledby={shownTab ? `en-tab-${shownTab}` : undefined}>
       <!-- (keyed on its level: one pushed again while the last one still slides out is a new lesson, never that one back) -->
-      {#key lessonLvl}{#if clip && lessonLvl}
-        <div class="lvl" data-en-depth={lessonAt + 1} hidden={covered} inert={covered} in:levelMotion={levels} out:levelMotion={levels}>
-          {#key clip.id}<Lesson {clip} {covered} {...nav} backTo={titleOf(levels.stack[lessonAt - 1] ?? null)} onphrases={() => go({ k: 'phrases' })} onshelf={() => go({ k: 'shelf' })} />{/key}
+      <!-- (each box the key block's own child: a local transition plays only as its own block comes and goes, never
+           from an {#if} nested under the key; nothing to show, the box is an empty hidden one) -->
+      {#key lessonLvl}
+        <div class="lvl" data-en-depth={clip ? lessonAt + 1 : undefined} hidden={!clip || covered} inert={!clip || covered} in:levelMotion={levels} out:levelMotion={levels}>
+          {#if clip && lessonLvl}
+            {#key clip.id}<Lesson {clip} {covered} {...nav} backTo={titleOf(levels.stack[lessonAt - 1] ?? null)} onphrases={() => go({ k: 'phrases' })} onshelf={() => go({ k: 'shelf' })} />{/key}
+          {/if}
         </div>
-      {/if}{/key}
+      {/key}
       {#key top}
-        {#if top?.k !== 'lesson'}
-          <div class="lvl" data-en-depth={levels.depth} in:levelMotion={levels} out:levelMotion={levels}>
+        <div class="lvl" data-en-depth={top?.k === 'lesson' ? undefined : levels.depth} hidden={top?.k === 'lesson'} in:levelMotion={levels} out:levelMotion={levels}>
+          {#if top?.k !== 'lesson'}
             {#if top?.k === 'settings'}
               <Settings {...nav} />
             {:else if top?.k === 'shelf'}
@@ -119,7 +129,7 @@
               {@const key = top.key}
               <HistoryPlay {key} onagain={(id) => go({ k: 'lesson', id })} {...nav} />
             {:else if top?.k === 'library'}
-              <Library bind:filter bind:col bind:count onopen={(id) => go({ k: 'lesson', id })} {...nav} />
+              <Library bind:filter bind:col bind:count onopen={(id) => go({ k: 'lesson', id }, clipRow(id))} {...nav} />
             {:else if top?.k === 'phrases'}
               <Phrases title={s('tabPhrases')} onhome={home} {...nav} />
             {:else if tab.current === 'game'}
@@ -131,10 +141,10 @@
             {:else if tab.current === 'phrases'}
               <Phrases onhome={home} onclose={close} {closes} />
             {:else}
-              <Home {closes} onopen={(id) => go({ k: 'lesson', id })} onlibrary={() => go({ k: 'library' })} onhistory={() => (tally('act:english.history.open'), go({ k: 'history' }))} onshelf={() => (tally('act:english.shelf.open'), go({ k: 'shelf' }))} onsettings={() => go({ k: 'settings' }, '[data-en-gear]')} onclose={close} />
+              <Home {closes} onopen={(id) => go({ k: 'lesson', id }, `[data-en-today="${CSS.escape(id)}"] [data-en-start], ${clipRow(id)}`)} onlibrary={() => go({ k: 'library' }, '[data-en-all]')} onhistory={() => (tally('act:english.history.open'), go({ k: 'history' }, '[data-en-hist-entry]'))} onshelf={() => (tally('act:english.shelf.open'), go({ k: 'shelf' }, '[data-en-shelf-entry]'))} onsettings={() => go({ k: 'settings' }, '[data-en-gear]')} onclose={close} />
             {/if}
-          </div>
-        {/if}
+          {/if}
+        </div>
       {/key}
     </div>
     {#if shownTab}<TabBar items={TABS} value={shownTab} label={s('tabs')} attr="en-tab" panel="en-panel" scroller={() => box(0)?.querySelector('.sheet-scroll')} onpick={(k) => (tab.current = k)} />{/if}

@@ -6,6 +6,8 @@
 import { expect, test, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
+import { recordSlides, slides } from './english.ts';
+import { popped } from './nav.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
@@ -73,6 +75,25 @@ async function start(page: Page, seed: string) {
   await expect(sheet(page).locator('[data-sg-resume]')).toHaveCount(0);
   await sheet(page).locator('[data-sg-new]').tap();
 }
+
+test('遊び方 and だれが遊ぶ？ are levels over the menu: each slides in, ‹ slides it out and focuses the button that opened it', async ({ page }) => {
+  await recordSlides(page);
+  await page.goto('?demo');
+  await islandUp(page);
+  await openGame(page);
+  await expect(sheet(page)).toHaveAttribute('data-level', 'menu');
+  for (const [opener, level] of [['[data-sg-how]', 'how'], ['[data-sg-new]', 'setup']] as const) {
+    await slides(page);
+    await sheet(page).locator(opener).tap();
+    await expect(sheet(page)).toHaveAttribute('data-level', level);
+    await expect.poll(() => slides(page)).toContain('lvl:in');
+    await sheet(page).locator('[data-nav-back]:visible').tap();
+    await expect(sheet(page)).toHaveAttribute('data-level', 'menu');
+    await expect.poll(() => slides(page)).toContain('lvl:out');
+    await popped(page);
+    await expect(sheet(page).locator(opener)).toBeFocused();
+  }
+});
 
 test('a game for two at two levels: the board, turns, 終了, the results', async ({ page }) => {
   await start(page, 'e2e-8');

@@ -12,9 +12,9 @@
   // state with its kcal at the amount it would take (`onitem` swaps the food: a portion label the state also has stays
   // picked at its own grams, typed grams stay typed, else its default), one line why (パックの重さなら 生 / ゆでる前の
   // 重さなら 乾); its portions as chips (the first the default; 100 g last), −/＋ from ×0.5 by halves, whole portions past
-  // ×2 for the things you count (±10 g once grams are typed: nextMult), the grams field (ml for a drink). The foot
-  // (sticky, at the screen's foot for a short food): which meal (gone while the grams are typed: the keyboard's up),
-  // then 追加 with the kcal (a new entry) or 保存 / 削除 (my entry). For a recipe's ingredient (`pick`): no meal, the recipe's words.
+  // ×2 for the things you count (±10 g once grams are typed: nextMult), the grams field (ml for a drink). Which meal
+  // (a row of four, the screen's foot for a short food), then the foot (FoodFoot: the slim bar, sticky over the
+  // keyboard): 追加 with the kcal (a new entry) or 保存, 削除 small beside it (my entry). For a recipe's ingredient (`pick`): no meal, the recipe's words.
   // The item may be swapped while it is open (an entry opened from its snapshot, the catalog's portions arriving):
   // untouched, the amount starts again from the same grams; touched, the portion picked stays picked (by its label).
   // A packaged product whose amount holds what a label rarely says (food/portionCheck.ts: 50 g of protein in a cone)
@@ -29,6 +29,7 @@
   // A serving with no known weight (`serving`: a custom food's, マイ食品): its values per serving, its one portion stepped
   // by half servings, no grams field. A recipe's or custom food's: `open`, a button left of 追加 to open it.
   import { untrack } from 'svelte';
+  import FoodFoot from './FoodFoot.svelte';
   import type { Meal } from '#lib/contract/food.ts';
   import { MEALS } from '#lib/contract/food.ts';
   import { amountCheck, g1, itemById, portionCheck, verifyOf, type Item } from '#lib/food/index.ts';
@@ -204,28 +205,31 @@
     {/if}
   </section>
 
+  {#if !pick}
+    <!-- the meal it goes in: a row of the content over the foot (the foot holds the one verb) -->
+    <div class="seg" role="group" aria-label={t('food.whichMeal')}>
+      {#each MEALS as id (id)}
+        <button type="button" class="sb press" aria-pressed={m === id} data-pick-meal={id} data-sfx={m === id ? 'none' : 'tick'} onclick={() => (m = id)}>{t(`food.meal.${id}`)}</button>
+      {/each}
+    </div>
+  {/if}
   {#if once}<p class="once" data-once><Phrases text={t('food.rep.once')} /></p>{/if}
-  <div class="acts level-acts">
-    {#if !pick && !typing}
-      <div class="seg" role="group" aria-label={t('food.whichMeal')}>
-        {#each MEALS as id (id)}
-          <button type="button" class="sb press" aria-pressed={m === id} data-pick-meal={id} data-sfx={m === id ? 'none' : 'tick'} onclick={() => (m = id)}>{t(`food.meal.${id}`)}</button>
-        {/each}
-      </div>
-    {/if}
+  <FoodFoot>
     {#if open}<button type="button" class="btn paper small open" data-sfx="page" data-amount-open onclick={open.run}>{open.label}</button>{/if}
     {#if editing}<button type="button" class="btn paper small" data-sfx="undo" data-remove onclick={() => onremove?.()}>{t(pick ? 'food.rcp.itemRemove' : 'food.remove')}</button>{/if}
-    <button type="submit" class="btn small" data-sfx="confirm" data-done aria-disabled={!a.ok}>
-      {pick ? t(editing ? 'common.save' : 'food.rcp.itemAdd') : editing ? t('common.save') : t('food.addOk')}{#if typing || !editing}{' '}<small class="dk money" data-done-kcal>{formatNum(n.kcal)} kcal</small>{/if}
-    </button>
-  </div>
+    {#snippet verb()}
+      <button type="submit" class="btn small" data-sfx="confirm" data-done aria-disabled={!a.ok}>
+        {pick ? t(editing ? 'common.save' : 'food.rcp.itemAdd') : editing ? t('common.save') : t('food.addOk')}{#if typing || !editing}{' '}<small class="dk money" data-done-kcal>{formatNum(n.kcal)} kcal</small>{/if}
+      </button>
+    {/snippet}
+  </FoodFoot>
 </form>
 
 <style>
   /* a column: the head (the food and what this amount holds), the controls in the order decided, the foot (the meal,
      追加) at the level's end, the foot of the screen when the food is short (Food.svelte stretches the level) */
   .amt { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
-  .amt > .level-acts { margin-top: auto; }
+  .amt:not(:has(> .seg)) > :global([data-food-foot]) { margin-top: auto; }
   /* the subtitle: one quiet line, centred under the bar's title */
   .sub { margin: -6px 0 -4px; text-align: center; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .head { gap: 10px; }
@@ -284,8 +288,8 @@
     font: 700 var(--fs-body)/1 var(--font-ui); color: var(--text); background: var(--ctl); box-shadow: var(--sh-ctl);
   }
   .sb[aria-pressed='true'] { background: var(--ctl-sel); color: var(--c-ink); box-shadow: inset 0 0 0 2px var(--c-edge), 0 var(--lip-h) 0 var(--c-edge); }
-  /* the meal, a row of the foot over 追加 (theme.css .level-acts wraps): 44 px, never under the foot */
-  .seg { flex: 1 1 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  /* the meal: a row of four over the foot, at the level's end with it (the foot of the screen when the food is short) */
+  .seg { margin-top: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   /* (never a tap's target: it leaves on the blur that tap makes, and a press whose target went never clicks) */
   .dk { pointer-events: none; margin-left: 4px; font-size: var(--fs-s); opacity: .8; }
   .sb { padding: 0 2px; font-size: var(--fs-s); white-space: nowrap; margin-bottom: var(--lip-h); }

@@ -12,6 +12,7 @@
   import { amountText } from './portions.ts';
   import { entryKcal, itemsKcal } from '#lib/food/index.ts';
   import { guardForm } from '../ui/discard.svelte.ts';
+  import FoodFoot from './FoodFoot.svelte';
 
   interface Props {
     meal: Meal;
@@ -77,15 +78,14 @@
   {/if}
   <p class="note"><Phrases text={t('food.rep.hint')} /></p>
 
-  <div class="acts level-acts">
-    {#if live}
-      <!-- FoodAmount's order: the one that takes away first, the primary last -->
-      <button type="button" class="btn paper small" data-sfx="undo" data-rep-stop onclick={() => onstop?.()}>{t('food.rep.stop')}</button>
-      <button type="button" class="btn small" data-sfx="confirm" data-rep-save aria-disabled={w === w0} onclick={() => onsavedays?.(w)}>{t('food.rep.saveDays')}</button>
-    {:else}
-      <button type="button" class="btn small" data-sfx="confirm" data-rep-start onclick={() => onstart?.(w)}>{t('food.rep.start')}</button>
-    {/if}
-  </div>
+  <FoodFoot>
+    <!-- FoodAmount's order: the one that takes away first (the leading edge), the primary last -->
+    {#if live}<button type="button" class="btn paper small" data-sfx="undo" data-rep-stop onclick={() => onstop?.()}>{t('food.rep.stop')}</button>{/if}
+    {#snippet verb()}
+      {#if live}<button type="button" class="btn small" data-sfx="confirm" data-rep-save aria-disabled={w === w0} onclick={() => onsavedays?.(w)}>{t('food.rep.saveDays')}</button>
+      {:else}<button type="button" class="btn small" data-sfx="confirm" data-rep-start onclick={() => onstart?.(w)}>{t('food.rep.start')}</button>{/if}
+    {/snippet}
+  </FoodFoot>
 </div>
 
 <style>

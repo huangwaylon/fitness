@@ -25,6 +25,7 @@
   import { lookOf } from '#lib/store/look.ts';
   import { portraitOf } from '#lib/components/look/portraits.svelte.ts';
   import type { PlayerLook } from '#lib/contract/look.ts';
+  import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
 
   interface Props {
     /** The tab is shown (English Study open on it). */
@@ -40,13 +41,16 @@
     closes?: string;
   }
   let { active, onclose, ontop, onscreen, title, closes }: Props = $props();
-  let view = $state<'menu' | 'how' | 'setup'>('menu');
+  // 遊び方 and だれが遊ぶ？: levels over the menu (ui-state/levels: their motion, ‹ back to the button that opened them)
+  let el = $state<HTMLElement>();
+  const nav = new NavLevels<'how' | 'setup'>({ scroller: () => el?.querySelector('.sheet-scroll'), root: () => el });
+  const view = $derived(nav.top ?? 'menu');
   $effect(() => ontop?.(view === 'menu'));
   let saved = $state.raw(loadGame());
   $effect(() => {
     if (!active) return;
     listen();
-    untrack(() => ((saved = loadGame()), (view = 'menu')));
+    untrack(() => ((saved = loadGame()), nav.reset()));
   });
 
   // the online game held, while it runs (its card): its moves folded, the words and lines asked for only then
@@ -91,7 +95,7 @@
   let playMode = $state<'local' | 'online'>('local');
   function setup() {
     picked = people.slice(0, 2);
-    view = 'setup';
+    nav.go('setup', '[data-sg-new]');
   }
   function start() {
     const seats = seatsFor(picked, levels);
@@ -101,7 +105,8 @@
   }
 </script>
 
-<div class="sg" data-sugoroku data-level={view}>
+<div class="sg" data-sugoroku data-level={view} bind:this={el}>
+  {#key nav.key}<div class="lvl" in:levelMotion={nav} out:levelMotion={nav}>
   {#if view === 'menu'}
     <div class="top"><NavBar pad title={title ?? s('title')} {onclose} {closes} /></div>
     <div class="body sheet-scroll">
@@ -124,19 +129,22 @@
           <button type="button" class="btn" class:paper={card} data-sfx="open" data-sg-resume onclick={() => onscreen('local')}>{s('resume')}</button>
         {/if}
         <button type="button" class="btn" class:paper={!!saved || card} data-sfx="open" data-sg-new onclick={setup}>{s('newGame')}</button>
-        <button type="button" class="btn small paper" data-sfx="page" data-sg-how onclick={() => (view = 'how')}>{s('howTo')}</button>
+        <button type="button" class="btn small paper" data-sfx="page" data-sg-how onclick={() => nav.go('how', '[data-sg-how]')}>{s('howTo')}</button>
       </div>
     </div>
   {:else if view === 'how'}
-    <div class="top"><NavBar pad title={s('howTo')} onback={() => (view = 'menu')} backTo={title ?? s('title')} {onclose} {closes} /></div>
+    <div class="top"><NavBar pad title={s('howTo')} onback={() => nav.back()} backTo={title ?? s('title')} {onclose} {closes} /></div>
     <div class="body sheet-scroll"><div class="card pad"><HowTo /></div></div>
   {:else}
-    <Setup {people} {me} {nameOf} bind:picked bind:levels bind:length bind:playMode onstart={start} onback={() => (view = 'menu')} backTo={title ?? s('title')} {onclose} {closes} />
+    <Setup {people} {me} {nameOf} bind:picked bind:levels bind:length bind:playMode onstart={start} onback={() => nav.back()} backTo={title ?? s('title')} {onclose} {closes} />
   {/if}
+  </div>{/key}
 </div>
 
 <style>
   .sg { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
+  /* a level (the menu, 遊び方, だれが遊ぶ？): one leaving slides out over the one under it (levelMotion) */
+  .lvl { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
   .top { flex: none; background-color: var(--surface); }
   .body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px;
     padding: 4px calc(12px + var(--safe-right)) calc(var(--safe-bottom) + 24px) calc(12px + var(--safe-left)); scrollbar-width: none; }

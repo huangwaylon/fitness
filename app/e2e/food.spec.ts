@@ -56,6 +56,17 @@ const overflowOf = async (page: Page) => {
     return [...d.querySelectorAll('*')].filter((e) => out(e) && !clipped(e)).map((e) => e.className).slice(0, 3);
   });
 };
+/** A form level's foot (FoodFoot): the kit's slim one-line bar, its one verb (`verb`) a normal-size button at its
+ *  trailing edge, never the old full-width one. */
+async function expectSlimFoot(page: Page, verb = '[data-done]') {
+  await popped(page);
+  const foot = sheet(page).locator('[data-food-foot]');
+  await expect(foot).toHaveCount(1);
+  const f = (await foot.boundingBox())!, v = (await foot.locator(verb).boundingBox())!;
+  expect(f.height).toBeLessThanOrEqual(52);
+  expect(f.x + f.width - (v.x + v.width)).toBeLessThanOrEqual(24); // at the trailing edge (the content's)
+  expect(v.width).toBeLessThan(f.width * 0.6);
+}
 
 test('ごはん is けんこう’s second tab (no bowl in the HUD); search ごはん, add 茶碗1杯 to 朝ごはん, the day’s total goes up', async ({ page }) => {
   await page.goto(`?demo&date=${DATE}&critter=none&visitor=none`);
@@ -273,6 +284,7 @@ test('いつもの: a recurring 朝ごはん fills the next day; one day’s edi
   await lv.locator('[data-days=weekdays]').click();
   await expect(lv.locator('[data-day][aria-pressed=true]')).toHaveCount(5);
   await lv.locator('[data-days=all]').click();
+  await expectSlimFoot(page, '[data-rep-start]');
   await lv.locator('[data-rep-start]').click();
 
   // today looks the same, its items now the repeat's
@@ -607,6 +619,7 @@ test('マイレシピ: made from a meal’s search (2 ingredients, 2人前), lis
   // made from 昼ごはん's search: 保存して追加, one serving logged too
   await expect(lv.locator('[data-recipe-save]')).toHaveText('保存して追加');
   await expect(lv.locator('[data-recipe-why]')).toHaveCount(0); // a name and ingredients: nothing to say
+  await expectSlimFoot(page, '[data-recipe-save]');
   await lv.locator('[data-recipe-save]').click();
 
   // back in the search, the serving on this trip; the recipe listed first (the latest changed), a serving's kcal
@@ -728,7 +741,7 @@ test('マイレシピ: someone else’s recipe in the meal search opens in the e
   const banner = dlg(page).locator('.banner');
   await expect(banner).toBeVisible();
   await banner.evaluate((b) => Promise.all(b.getAnimations().map((a) => a.finished))); // slid in
-  const [bb, acts] = [(await banner.boundingBox())!, (await lv.locator('.level-acts').boundingBox())!];
+  const [bb, acts] = [(await banner.boundingBox())!, (await lv.locator('[data-food-foot]').boundingBox())!];
   expect(bb.y + bb.height).toBeLessThanOrEqual(acts.y);
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: the amount
   await expect(banner).toHaveCount(0);
@@ -1137,11 +1150,12 @@ test('the amount: 豚ロース fits on the screen, kcal（g） in the head, 100g
   await expect(sheet(page).locator('.head .per')).toHaveCount(0);
   await per.click();
   await expect(sheet(page).locator('.head .per')).toContainText('248 kcal');
-  const meals = sheet(page).locator('.level-acts [data-pick-meal]');
+  const meals = sheet(page).locator('[data-pick-meal]');
   await expect(meals).toHaveCount(4);
+  await expect(sheet(page).locator('[data-food-foot] [data-pick-meal]')).toHaveCount(0); // the meal in the content, the foot the verb's
   for (const b of await meals.all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expectSlimFoot(page);
   await sheet(page).locator('[data-grams]').focus();
-  await expect(meals).toHaveCount(0);
   await expect(sheet(page).locator('[data-done-kcal]')).toHaveText('298 kcal');
   await sheet(page).locator('[data-grams]').blur();
   await expect(meals).toHaveCount(4);
@@ -1387,6 +1401,7 @@ test('マイ食品: made from a search that finds nothing (no weight), logged at
   await expect(h2).toHaveText('新しいマイ食品');
   const lv = sheet(page).locator('[data-custom-level=edit]');
   const save = lv.locator('[data-custom-save]');
+  await expectSlimFoot(page, '[data-custom-save]');
   await expect(lv.locator('[data-custom-n]')).toHaveValue('会社の弁当');
   await expect(lv.locator('[data-custom-u]')).toHaveValue(''); // 1食 its placeholder: typing 1杯 gives 1杯, not 1食1杯
   await expect(lv.locator('[data-custom-u]')).toHaveAttribute('placeholder', '1食');
