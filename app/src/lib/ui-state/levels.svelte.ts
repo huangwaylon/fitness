@@ -1,0 +1,144 @@
+// A presentation's levels (docs/design.md "Navigation"; generalised from ごはん's food/levels.svelte.ts): the stack of
+// what was pushed over the top level, and the push / pop that keeps where the one under it was scrolled and what
+// opened it. NavBar reads it: ‹ shows only with a level below (`depth`), named after that one (`under`: 「〇〇に戻る」).
+// A push focuses the new level's heading (NavBar's h2, tabindex -1) unless a field is being typed in; a pop scrolls the
+// level below back to where it was and focuses what opened the one left (named by a selector: Safari never focuses a
+// tapped button), else its heading. `dir` is the last move (push · pop · none) for its motion: `levelMotion`, a
+// Svelte transition (push: in from --nav-shift + fade 240 ms; pop: the top level leaves the same way in 200 ms over the
+// one below, absolute in its box: the box `position: relative`; reduced motion a 120 ms crossfade). A level whose draft
+// is unsaved (`dirty`) asks before ‹ throws it away (`ask`: the sheet's, ui/discard.svelte.ts askDiscard).
+//   const levels = new NavLevels<Level>({ scroller: () => body, root: () => el, title: (l) => (l ? l.name : '旅行') });
+//   <NavBar title={levels.title} depth={levels.depth} backTo={levels.under} onback={() => levels.back()} onclose={…} />
+//   {#key levels.top}<div class="lvl" in:levelMotion={levels} out:levelMotion={levels}>…</div>{/key}
+import { tick } from 'svelte';
+import { cubicOut } from 'svelte/easing';
+import type { TransitionConfig } from 'svelte/transition';
+
+export type Motion = 'push' | 'pop' | 'none';
+
+interface Options<L> {
+  /** The scroller the levels share (each level's scroll kept for the way back). */
+  scroller: () => Element | null | undefined;
+  /** What the opener selectors and the headings are looked for in. */
+  root: () => HTMLElement | null | undefined;
+  /** A level's title (null: the top level's): the bar's title and ‹'s name for the one below. */
+  title?: (l: L | null) => string;
+  /** Any level left by hand (its banner goes with it). */
+  leave?: () => void;
+  /** The top level's draft unsaved: ‹ asks first (`ask`). */
+  dirty?: (l: L) => boolean;
+  /** Ask before `run` (the sheet's discard question). */
+  ask?: (run: () => void) => void;
+}
+
+/** Under each level: where the one below was scrolled, what opened it and how far down the scroller's view that was. */
+type Under = { top: number; focus: string | null; y: number | null };
+
+const visible = (el: Element) => (el as HTMLElement).checkVisibility?.() ?? (el as HTMLElement).offsetParent !== null;
+const typing = () => typeof document === 'undefined' || (document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, select, [contenteditable]'));
+
+/** @public (the area packages' level machines) */
+export class NavLevels<L> {
+  stack = $state<L[]>([]);
+  /** The last move, for its motion. */
+  dir = $state<Motion>('none');
+  readonly top = $derived(this.stack.at(-1) ?? null);
+  /** How many levels are over the top level (NavBar `depth`). */
+  readonly depth = $derived(this.stack.length);
+  #under: Under[] = [];
+  readonly #o: Options<L>;
+
+  constructor(o: Options<L>) {
+    this.#o = o;
+  }
+
+  /** The shown level's title. */
+  get title(): string {
+    return this.#o.title?.(this.top) ?? '';
+  }
+  /** The title of the level ‹ goes back to (undefined at the top level). */
+  get under(): string | undefined {
+    if (!this.stack.length) return undefined;
+    return this.#o.title?.(this.stack.at(-2) ?? null);
+  }
+
+  /** Push a level; `focus`: what opened it (a selector, found again once the level below is back). */
+  go(l: L, focus: string | null = null): void {
+    this.#o.leave?.();
+    const sc = this.#o.scroller(), el = focus ? this.#o.root()?.querySelector(focus) : null;
+    const y = sc && el ? el.getBoundingClientRect().top - sc.getBoundingClientRect().top : null;
+    this.#under = [...this.#under.slice(0, this.stack.length), { top: sc?.scrollTop ?? 0, focus, y }];
+    this.dir = 'push';
+    this.stack = [...this.stack, l];
+    void tick().then(() => {
+      this.#o.scroller()?.scrollTo({ top: 0 });
+      if (!typing()) this.#heading()?.focus({ preventScroll: true });
+    });
+  }
+  /** ‹: one level back (its unsaved draft asked about first). */
+  back(): void {
+    const top = this.top;
+    if (top === null) return;
+    const pop = () => (this.#o.leave?.(), this.backTo(this.stack.length - 1));
+    if (this.#o.dirty?.(top) && this.#o.ask) this.#o.ask(pop);
+    else pop();
+  }
+  /** Back to the level `n` deep (0: the top level), the focus on what opened the one left and that where it was on the
+   *  screen though what's over it changed meanwhile; else where it was scrolled (`refocus` false: the caller's own
+   *  focus, e.g. a search's field for the next food). */
+  backTo(n: number, refocus = true): void {
+    if (n >= this.stack.length) return;
+    const was = this.#under[n];
+    this.dir = 'pop';
+    this.stack = this.stack.slice(0, n);
+    this.#under = this.#under.slice(0, n);
+    if (!was) return;
+    void tick().then(() => {
+      const sc = this.#o.scroller(), el = refocus && was.focus ? this.#o.root()?.querySelector<HTMLElement>(was.focus) : null;
+      const at = sc && el && was.y !== null ? el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - was.y : null;
+      sc?.scrollTo({ top: at ?? was.top });
+      if (!refocus) return;
+      (el ?? this.#heading())?.focus({ preventScroll: true });
+    });
+  }
+  /** Swap the level on top for another (an editor for the amount it goes on to). */
+  swap(l: L): void {
+    this.dir = 'none';
+    this.stack = [...this.stack.slice(0, -1), l];
+    void tick().then(() => this.#o.scroller()?.scrollTo({ top: 0 }));
+  }
+  /** Back to just over the first level `is` matches (none: the top level). */
+  backOver(is: (l: L) => boolean): void {
+    this.backTo(this.stack.findIndex(is) + 1);
+  }
+  find(is: (l: L) => boolean): L | undefined {
+    return this.stack.find(is);
+  }
+  has(is: (l: L) => boolean): boolean {
+    return this.stack.some(is);
+  }
+  /** To the top level at once (a new opening). */
+  reset(): void {
+    this.dir = 'none';
+    this.stack = [];
+    this.#under = [];
+  }
+
+  /** The shown level's heading (its NavBar's h2). */
+  #heading(): HTMLElement | undefined {
+    const root = this.#o.root();
+    return root ? [...root.querySelectorAll<HTMLElement>('h2[tabindex="-1"]')].find(visible) : undefined;
+  }
+}
+
+/** A level's motion (a Svelte transition: `in:levelMotion={levels} out:levelMotion={levels}`): pushed, in from the right
+ *  with a fade; popped, the top one leaves to the right over the one below (absolute in its box); else at once. */
+export function levelMotion(_node: Element, l: { dir: Motion }, { direction }: { direction: 'in' | 'out' | 'both' }): TransitionConfig {
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shift = reduce ? 0 : 32;
+  if (direction !== 'out' && l.dir === 'push')
+    return { duration: reduce ? 120 : 240, easing: cubicOut, css: (t) => `transform: translateX(${(1 - t) * shift}px); opacity: ${t}` };
+  if (direction === 'out' && l.dir === 'pop')
+    return { duration: reduce ? 120 : 200, css: (t) => `position: absolute; inset: 0; z-index: 1; transform: translateX(${(1 - t) * shift}px); opacity: ${t}` };
+  return { duration: 0 };
+}

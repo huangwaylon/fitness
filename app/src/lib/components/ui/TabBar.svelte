@@ -8,6 +8,8 @@
   // (role tab, aria-selected, aria-controls; ← → Home End move the focus, Enter or Space picks), else a nav whose
   // shown tab is aria-current. While the on-screen keyboard is up it hides (its 70 px were a fifth of what's left above
   // the keyboard: 結婚式's, 旅行's and ボット's forms), back as the keyboard goes.
+  // A tap on the shown tab scrolls its page to the top (`scroller`, else the panel or the scroller above the bar in its
+  // column). Which tab shows is the owner's, remembered for the session: ui-state/tabs.svelte.ts rememberTab.
   //   <TabBar items={[{ id: 'days', label: '日程', icon: 'calendar' }, …]} value={tab} label="ページ" attr="trip-tab" onpick={…} />
   import type { Snippet } from 'svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -24,10 +26,40 @@
     onpick: (id: T) => void;
     /** The panel's id: the bar is its tablist. */
     panel?: string;
+    /** What a tap on the shown tab scrolls to the top (default: the panel, else the scroller above the bar). */
+    scroller?: () => Element | null | undefined;
   }
-  let { items, value, label, attr, onpick, panel, mark }: Props = $props();
+  let { items, value, label, attr, onpick, panel, mark, scroller }: Props = $props();
   let bar: HTMLElement | undefined = $state();
   const kb = $derived(keyboardInset.current.open);
+
+  const scrolls = (el: Element) => /^(auto|scroll)$/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight;
+  /** The shown tab's scroller: the caller's, the panel (or a scroller in it), else one above the bar in its column. */
+  function shownScroller(): Element | null {
+    if (scroller) return scroller() ?? null;
+    const near = (el: Element | null, deep = 3): Element | null => {
+      if (!el || el.tagName === 'DIALOG') return null;
+      if (scrolls(el)) return el;
+      if (!deep) return null;
+      for (const c of el.children) {
+        const f = near(c, deep - 1);
+        if (f) return f;
+      }
+      return null;
+    };
+    const p = panel ? document.getElementById(panel) : null;
+    if (p) return near(p);
+    for (let s = bar?.previousElementSibling ?? null; s; s = s.previousElementSibling) {
+      const f = near(s);
+      if (f) return f;
+    }
+    return null;
+  }
+  /** A tap: another tab picked, or the shown one's page back to its top. */
+  function tap(id: T) {
+    if (id !== value) return onpick(id);
+    shownScroller()?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
 
   /** A tab's id (the panel's aria-labelledby: `${attr}-${id}`). */
   const tid = (id: T) => `${attr}-${id}`;
@@ -55,16 +87,16 @@
   <div class="tabbar" data-toast-floor class:kb role="tablist" aria-label={label} bind:this={bar} tabindex="-1" onkeydown={key}>
     {#each items as it (it.id)}
       <button type="button" class="it" role="tab" id={tid(it.id)} aria-selected={value === it.id} aria-controls={panel} tabindex={value === it.id ? 0 : -1}
-        aria-label={it.name} {...it.attrs} {...{ [`data-${attr}`]: it.id }} data-sfx={value === it.id ? 'none' : 'tick'} onclick={() => onpick(it.id)}>
+        aria-label={it.name} {...it.attrs} {...{ [`data-${attr}`]: it.id }} data-sfx={value === it.id ? 'none' : 'tick'} onclick={() => tap(it.id)}>
         {@render face(it)}
       </button>
     {/each}
   </div>
 {:else}
-  <nav class="tabbar" data-toast-floor class:kb aria-label={label}>
+  <nav class="tabbar" data-toast-floor class:kb aria-label={label} bind:this={bar}>
     {#each items as it (it.id)}
       <button type="button" class="it" aria-current={value === it.id ? 'page' : undefined}
-        aria-label={it.name} {...it.attrs} {...{ [`data-${attr}`]: it.id }} data-sfx={value === it.id ? 'none' : 'tick'} onclick={() => onpick(it.id)}>
+        aria-label={it.name} {...it.attrs} {...{ [`data-${attr}`]: it.id }} data-sfx={value === it.id ? 'none' : 'tick'} onclick={() => tap(it.id)}>
         {@render face(it)}
       </button>
     {/each}

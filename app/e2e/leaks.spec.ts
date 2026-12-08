@@ -5,6 +5,7 @@
 // on the cached home models held the picker's renderer), one more an /editor visit (and a document keydown listener),
 // one more and ~700 DOM nodes a すがた visit (the page-wide white stand-in texture's listeners: world3d/stage.ts).
 import { expect, test } from './fixtures.ts';
+import { close } from './nav.ts';
 import { BASE, loaded3d, nav } from './island.ts';
 import { measure, watch, watched, type Probe } from './memory.ts';
 import { roomUp } from './rooms.ts';
@@ -190,7 +191,7 @@ test('the trip map in and out: no WebGL context or window listener left behind',
     await mapReady(page);
     made.push((await watched(page)).map);
     await page.locator('dialog[open] [data-map-day="2"]').click();
-    await page.keyboard.press('Escape');
+    await close(page, 'x'); // (✕: Esc on a trip is ‹)
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     await nav(page, `${BASE}/shop${Q}`);
     await expect(page.locator('[data-shop]')).toBeVisible();
@@ -219,7 +220,7 @@ test('the trip map made, 日程, the sheet closed: no map kept in the closed she
   await mapReady(page);
   await tripsSheet(page).locator('[data-trip-tab="days"]').click();
   await expect(tripsSheet(page).locator('[data-pane="days"]')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await close(page, 'x'); // (✕: Esc on the trip's page is ‹)
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('[data-travel-map], .maplibregl-canvas')).toHaveCount(0);
   if (browserName === 'chromium') expect((await measure(page)).map, 'map contexts alive after the close').toBe(0);

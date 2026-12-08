@@ -2,7 +2,7 @@
 // effect depend on the banner it sets (6ea052b56's wait-for-the-undo check read `current`, and an effect that showed a
 // notice looped to effect_update_depth_exceeded: Kit's error page on a phone). vitest compiles .svelte.ts files for the
 // server (no effects run), so the module is compiled for the client here, as hiking/map/feed.test.ts does.
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,5 +55,26 @@ describe('お金’s plain banners (plainScope)', () => {
     expect(t.plain).toBe(true);
     page();
     expect(t.plain).toBe(false);
+  });
+});
+
+describe('an undo held while it is focused (ToastHost: 取り消す focused or touched)', () => {
+  it('paused, it never ends nor sends; resumed, it has 2 s at least; dismissed while held, its act is sent at once', () => {
+    vi.useFakeTimers();
+    const t = new Toasts();
+    const hold = vi.fn((ms: number | null) => (ms === null ? 60_000 : ms));
+    t.show('消しました', 4000, { action: { label: '取り消す', run: () => {} }, hold });
+    vi.advanceTimersByTime(3900);
+    t.pause();
+    vi.advanceTimersByTime(30_000);
+    expect([t.current?.text, t.current?.leaving]).toEqual(['消しました', undefined]);
+    t.resume();
+    expect(hold).toHaveBeenLastCalledWith(2000);
+    vi.advanceTimersByTime(1900);
+    expect(t.current?.leaving).toBeUndefined();
+    t.pause();
+    t.dismiss();
+    expect([t.current, hold.mock.lastCall]).toEqual([null, [0]]);
+    vi.useRealTimers();
   });
 });

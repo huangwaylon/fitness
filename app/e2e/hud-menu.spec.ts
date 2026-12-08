@@ -202,6 +202,9 @@ test('ずかん opens the ずかん (its kinds, a kind\'s page with ‹), せっ
   await expect(dlg.locator('[data-zukan-head]')).toContainText('魚');
   await dlg.locator('.titlebar .back').click();
   await expect(dlg.locator('[data-zukan="fish"]')).toBeVisible();
+  // (Esc is ‹ where one shows: ずかん opened from 設定 goes back to 設定, then closes it)
+  await page.keyboard.press('Escape');
+  await expect(dlg.locator('[data-settings]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dlg).toHaveCount(0);
   // the next opening starts on the kinds

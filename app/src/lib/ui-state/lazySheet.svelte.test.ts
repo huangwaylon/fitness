@@ -70,4 +70,16 @@ describe('lazySheet', () => {
     await settle();
     expect([first?.arg, s.ask?.arg, s.ask !== first, s.open]).toEqual(['lake-22', 'lake-22', true, true]);
   });
+
+  it('take(): the ask once, then none (a sheet that reads it on each mount never reopens on a stale one)', async () => {
+    const s = lazySheet<string>(async () => ({ default: Sheet }));
+    phone(true);
+    expect(s.take()).toBeNull();
+    s.show('game');
+    await settle();
+    expect(s.take()?.arg).toBe('game');
+    expect([s.take(), s.ask]).toEqual([null, null]);
+    s.show();
+    expect(s.take()).toBeNull();
+  });
 });

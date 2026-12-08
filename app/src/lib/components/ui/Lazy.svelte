@@ -6,13 +6,16 @@
   // WebKit keeps a failed module import for the page's life). Nothing while it loads. Use: <Lazy load={() => import('./X.svelte')}>{#snippet children(X)}<X />{/snippet}</Lazy>
   // `floating`: a whole sheet's (the HUD's): its failure is lazySheet's, the island's toast with もう一度 (it goes by
   // itself), nothing left over the island.
+  // `bar` (a level or a tab of a full sheet in its own chunk: a trip's guide, すごろく's tab): while it loads and once it
+  // failed, the title bar it will have (the caller's NavBar: its title, ‹ and ✕), so the way back or out is there at
+  // once. (A snippet: this, on お金's first load, imports no NavBar.)
   import type { Snippet } from 'svelte';
   import { lazy, reloadOnRepeat } from '#lib/ui-state/reload.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import LoadError from './LoadError.svelte';
 
-  let { load, children, floating = false }: { load: () => Promise<{ default: C }>; children: Snippet<[C]>; floating?: boolean } = $props();
+  let { load, children, floating = false, bar }: { load: () => Promise<{ default: C }>; children: Snippet<[C]>; floating?: boolean; bar?: Snippet } = $props();
   const get = lazy(() => load());
   /** もう一度's taps: each asks again (lazy forgets a failed load). */
   let tries = $state(0);
@@ -38,12 +41,16 @@
 
 {#if got === 'failed'}
   {#if !floating}
-    <div class="failed"><LoadError text={t('common.loadFailed')} onretry={() => tries++} data-lazy-failed /></div>
+    {@render bar?.()}
+    <div class="failed" class:barred={!!bar}><LoadError text={t('common.loadFailed')} onretry={() => tries++} data-lazy-failed /></div>
   {/if}
 {:else if got}
   {@render children(got.C)}
+{:else if bar}
+  <div data-lazy-loading>{@render bar()}</div>
 {/if}
 
 <style>
   .failed { margin: 16px 0; }
+  .failed.barred { margin: 16px var(--side); }
 </style>

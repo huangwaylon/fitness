@@ -302,8 +302,12 @@ test('場面のあらすじ: one place, directly under the video, following the 
   await lesson(page).locator('[data-en-tools]').click();
   await page.locator('dialog[open] [data-en-tools-sheet] [data-en-tools-scenes]').click();
   await expect(rows).toHaveCount(scenes.length);
+  // (Esc is ‹: back to ツール, whose row opened it; Esc again closes ツール)
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open] [data-en-scenes]')).toHaveCount(0);
+  await expect(page.locator('dialog[open] [data-en-tools-sheet]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open] [data-en-tools-sheet]')).toHaveCount(0);
   while (!(await lesson(page).locator('[data-en-end]').count())) await lesson(page).locator('[data-en-next]').click();
   await expect(strip).toBeVisible();
   // あらすじ off (ツール): gone, and still off in the next lesson (this phone's)

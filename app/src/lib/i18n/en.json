@@ -2,6 +2,8 @@
   "app.name": "Island Fund",
   "common.close": "Close",
   "common.back": "Back",
+  "common.backTo": "Back to {name}",
+  "common.closeOf": "Close {name}",
   "common.cancel": "Cancel",
   "common.discard.q": "Discard what you entered?",
   "common.discard.yes": "Discard",

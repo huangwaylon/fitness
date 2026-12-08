@@ -1,20 +1,30 @@
-// One navigation model (docs/design.md "Navigation"): every modal has a visible ✕ (or a labelled
-// close) in the one title bar, every pushed level a ‹ back, one size of both, and nothing advertises swipe-down (no grabber).
+// One navigation model (docs/design.md "Navigation"): ‹ top-left only with a level below, ✕ top-right always, never the
+// same thing, one size of both; every other way out (Esc, the backdrop, a swipe down, the system's back) one of the two.
+// The rules under "the navigation v2 rules" each start with the files that still break them (the area packages' to
+// empty: a file fixed leaves its list, and the list may only shrink — a new offender fails).
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../../..');
-function svelteFiles(dir: string): string[] {
+function walk(dir: string, ext: RegExp): string[] {
   return readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
-    return statSync(p).isDirectory() ? svelteFiles(p) : n.endsWith('.svelte') ? [p] : [];
+    return statSync(p).isDirectory() ? walk(p, ext) : ext.test(n) && !/\.test\.ts$/.test(n) ? [p] : [];
   });
 }
-const files = [...svelteFiles(join(SRC, 'lib/components')), ...svelteFiles(join(SRC, 'routes'))]
-  .filter((f) => !f.includes('/dev/'))
-  .map((f) => ({ f: relative(SRC, f), src: readFileSync(f, 'utf8') }));
+const svelteFiles = (dir: string) => walk(dir, /\.svelte$/);
+const read = (fs: string[]) => fs.filter((f) => !f.includes('/dev/')).map((f) => ({ f: relative(SRC, f), src: readFileSync(f, 'utf8') }));
+const files = read([...svelteFiles(join(SRC, 'lib/components')), ...svelteFiles(join(SRC, 'routes'))]);
+/** Every component and module of the app and the viewer (the v2 rules'). */
+const app = read([...walk(join(SRC, 'lib'), /\.(svelte|ts)$/), ...walk(join(SRC, 'routes'), /\.(svelte|ts)$/), ...walk(join(SRC, 'pub'), /\.(svelte|ts)$/)]);
+/** (the kit's own two, whose comments show their tags) */
+const svelte = app.filter((x) => x.f.endsWith('.svelte') && !/ui\/Nav(Bar|Button)\.svelte$/.test(x.f));
 const uses = (src: string, name: string) => new RegExp(`import ${name} from '[^']*/${name}\\.svelte'`).test(src);
+/** A component's tags (`<NavBar …>`), braces and all. */
+const tags = (src: string, name: string) => [...src.matchAll(new RegExp(`<${name}\\b(?:[^>{]|\\{[^}]*\\})*>`, 'g'))].map((m) => m[0]);
+/** The offenders still listed: none fixed but left on the list (it only shrinks), none new. */
+const only = (found: string[], listed: string[]) => expect([...new Set(found)].sort()).toEqual([...listed].sort());
 
 describe('navigation', () => {
   it('every modal <dialog> carries the shared close (NavBar or NavButton); banners are not modals', () => {
@@ -75,5 +85,70 @@ describe('navigation', () => {
     const read = (f: string) => JSON.parse(readFileSync(join(SRC, 'lib/i18n', f), 'utf8')) as Record<string, string>;
     const ja = { ...read('ja.json'), ...read('island.ja.json') };
     expect(Object.entries(ja).filter(([, v]) => v === 'はい' || v === 'いいえ').map(([k]) => k)).toEqual([]);
+  });
+});
+
+describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
+  it('‹ and ✕ never do the same thing: no title bar with one handler for both', () => {
+    const same = svelte.filter((x) => tags(x.src, 'NavBar').some((t) => {
+      const back = t.match(/\sonback=\{([^}]*)\}/)?.[1].trim(), close = t.match(/\sonclose=\{([^}]*)\}/)?.[1].trim();
+      return !!back && back === close;
+    })).map((x) => x.f);
+    only(same, ['lib/components/look/DressSheet.svelte', 'lib/sugoroku/components/SugorokuPlay.svelte']);
+  });
+
+  it('✕ comes from a title bar’s end slot (NavBar onclose), or a floating map disc or map card (NavButton float / the cards)', () => {
+    const CARDS = ['lib/components/places/PlaceFloat.svelte', 'lib/components/hiking/TrailFloat.svelte'];
+    const loose = svelte.filter((x) => !CARDS.includes(x.f) && tags(x.src, 'NavButton').some((t) => /\skind="close"/.test(t) && !/\sfloat\b/.test(t))).map((x) => x.f);
+    only(loose, [
+      'lib/components/board/BoardView.svelte', 'lib/components/editor/Editor.svelte', 'lib/components/food/FoodPhoto.svelte',
+      'lib/components/food/FoodSearch.svelte', 'lib/components/island/FarmPicker.svelte', 'lib/components/island/FruitTree.svelte', 'lib/components/island/SayPicker.svelte', 'lib/components/museum/MuseumCard.svelte',
+      'lib/components/sheets/HarvestOverlay.svelte', 'lib/components/shop/Counter.svelte', 'lib/components/shop/ShopRoom.svelte', 'lib/components/tent/HhaLetter.svelte',
+      'lib/components/tent/StereoPicker.svelte', 'lib/components/ui/PhotoPager.svelte'
+    ]);
+    // never in ‹'s place
+    const leads = svelte.flatMap((x) => [...x.src.matchAll(/\blead=\{(?:[^}]*?\?\s*)?(\w+)/g)].map((m) => ({ f: x.f, body: x.src.match(new RegExp(`\\{#snippet ${m[1]}\\(\\)\\}([\\s\\S]*?)\\{/snippet\\}`))?.[1] ?? '' })));
+    expect(leads.filter((l) => /kind="close"/.test(l.body)).map((l) => l.f)).toEqual([]);
+    // お金's sheets frame themselves with the one title bar too
+    only(['lib/components/finance/FinSheet.svelte'].filter((f) => !uses(app.find((x) => x.f === f)!.src, 'NavBar')), ['lib/components/finance/FinSheet.svelte']);
+  });
+
+  it('every <Sheet with a text field says what a close does to its draft: dirty=, guardForm( or navNoDraft (none to lose)', () => {
+    const field = /<textarea\b|<select\b|<input\b(?![^>]*\stype="(?:checkbox|radio|range|file|button|submit|color)")/;
+    const bare = svelte.filter((x) => /<Sheet\b/.test(x.src) && field.test(x.src) && !/\sdirty=|guardForm\(|navNoDraft/.test(x.src)).map((x) => x.f);
+    only(bare, [
+      'lib/components/bots/GymDayEditor.svelte', 'lib/components/editor/Editor.svelte', 'lib/components/editor/ResetConfirm.svelte', 'lib/components/finance/desk/BankImport.svelte',
+      'lib/components/finance/desk/BulkPreview.svelte', 'lib/components/finance/desk/EntryDialog.svelte', 'lib/components/finance/desk/GridPreview.svelte', 'lib/components/look/LookPage.svelte',
+      'lib/components/places/PlacesFilter.svelte', 'lib/components/shares/SharesSheet.svelte', 'lib/components/tent/TentEdit.svelte', 'lib/components/todo/TodoSheet.svelte',
+      'lib/components/travel/PackList.svelte', 'lib/english/components/FlagSheet.svelte'
+    ]);
+  });
+
+  it('a confirm has one キャンセル (its own); an ActionSheet none (✕ is it); no native confirm( but the desk’s', () => {
+    const twice = svelte.filter((x) => tags(x.src, 'Sheet').some((t) => /\sconfirm=\{\{/.test(t)) && /t\('common\.cancel'\)/.test(x.src)).map((x) => x.f);
+    only(twice, ['lib/components/tent/TentEdit.svelte']);
+    const rows = svelte.filter((x) => uses(x.src, 'ActionSheet') && /label:\s*t\('common\.cancel'\)|id:\s*'cancel'/.test(x.src)).map((x) => x.f);
+    only(rows, []);
+    const native = app.filter((x) => !x.f.startsWith('lib/components/finance/desk/') && (/\bwindow\.confirm\(/.test(x.src) || (/(?<![\w.$])confirm\(/.test(x.src) && !/(?:const|let|function)\s+confirm\b/.test(x.src)))).map((x) => x.f);
+    only(native, []);
+  });
+
+  it('a route’s or a room’s way back is the labelled pill (NavButton kind="back" text=), never a title bar’s ‹ or ✕', () => {
+    const ROUTES = svelte.filter((x) => /^routes\/.+\+page\.svelte$/.test(x.f) || ['lib/components/rooms/RoomShell.svelte', 'lib/components/board/BoardView.svelte', 'lib/components/editor/EditorPage.svelte'].includes(x.f));
+    expect(ROUTES.length).toBeGreaterThan(8);
+    const bad = ROUTES.filter((x) => tags(x.src, 'NavBar').some((t) => /\son(back|close)\b|\{on(back|close)\}/.test(t)) || tags(x.src, 'NavButton').some((t) => /\skind="back"/.test(t) && !/\stext=/.test(t))).map((x) => x.f);
+    only(bad, ['routes/speech/+page.svelte']);
+  });
+
+  it('a room or a route leaves through ui-state/leave.ts (no goto(resolve(\'/\'))); Kit’s shallow history only there', () => {
+    const LEAVE = 'lib/ui-state/leave.ts';
+    const home = app.filter((x) => x.f !== LEAVE && /goto\(\s*(?:`\$\{)?resolve\('\/'\)/.test(x.src)).map((x) => x.f);
+    only(home, ['lib/components/rooms/roomLife.ts', 'routes/pair/+page.svelte', 'routes/speech/+page.svelte', 'routes/sugoroku/+page.svelte']);
+    const shallow = app.filter((x) => x.f !== LEAVE && (/import\s*\{[^}]*\b(pushState|replaceState)\b[^}]*\}\s*from\s*'\$app\/navigation'/.test(x.src) || /\b(shallow|replaceState):\s*true/.test(x.src))).map((x) => x.f);
+    only(shallow, ['lib/components/island/Hud.svelte', 'lib/store/live.ts', 'routes/pair/+page.svelte']);
+  });
+
+  it('a sheet’s close leaves its banner alone (an undo outlives it: ToastHost re-hosts it)', () => {
+    expect(app.find((x) => x.f === 'lib/components/ui/Sheet.svelte')!.src).not.toMatch(/toasts\.dismiss\(\)/);
   });
 });

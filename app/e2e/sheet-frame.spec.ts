@@ -28,6 +28,11 @@ test('every full-height sheet fills the screen, its corners square', async ({ pa
     await go();
     expect(await frame(page), name).toEqual({ top: 0, bottom: 0, left: 0, right: 0, radii: '0px 0px 0px 0px' });
     await page.keyboard.press('Escape');
+    // (Esc is ‹ where one shows: ずかん opened from 設定 goes back to it, then closes it)
+    if (name === 'zukan') {
+      await expect(page.locator('dialog[open] [data-settings]')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   }
 });

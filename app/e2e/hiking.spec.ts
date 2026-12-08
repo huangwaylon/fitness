@@ -142,7 +142,7 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
   await expect(map).toHaveAttribute('data-scrub', '');
   await expect(view.locator('[data-scrub-dot]')).toHaveCount(0);
 
-  // the grip: up to 90 %, the sections in reach; Esc folds it; Esc again closes the sheet
+  // the grip: up to 90 %, the sections in reach; Esc folds it; Esc again is ‹ (the list), then closes the sheet
   await view.locator('[data-sheet-grip]').click();
   await expect(view).toHaveAttribute('data-sheet', 'full');
   await expect(view.locator('[data-hike-start]')).toBeInViewport();
@@ -150,6 +150,8 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
   await expect(view.locator('.attrib')).toHaveText('コース情報・写真：AllTrails ／ 地図 © USGS National Map');
   await page.keyboard.press('Escape');
   await expect(view).toHaveAttribute('data-sheet', 'peek');
+  await page.keyboard.press('Escape');
+  await expect(sheet(page).locator('[data-trail="lake-22"]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });

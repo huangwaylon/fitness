@@ -3,6 +3,7 @@
 // sheets, the music, the shop, the museum, the tent, the editor and the trip map with no violation (every `securitypolicyviolation`
 // event and every console line of a refused load, the page's and its workers').
 import { expect, pinnedClock, test, type Page } from './fixtures.ts';
+import { close } from './nav.ts';
 import { fromMenu, openKenkou } from './hud.ts';
 import { is3d, nav } from './island.ts';
 import { roomUp } from './rooms.ts';
@@ -52,7 +53,7 @@ test('the menu’s sheets (ベル, ずかん, りょこう, 設定): no CSP viol
   const seen = await island(page);
   for (const which of ['bells', 'zukan', 'travel', 'settings'] as const) {
     await fromMenu(page, which);
-    await page.keyboard.press('Escape');
+    await close(page, 'x'); // (✕: Esc is ‹ where one shows, ずかん's from 設定)
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   }
   await none(page, seen);

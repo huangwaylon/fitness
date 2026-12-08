@@ -93,6 +93,11 @@ test('the places near the shown day, nearest first, the far one out; the day chi
 
 // One switch for every map on this phone (DECISIONS 9: DEVICE.mapPlaces, the trail map's old island.trailPlaces read
 // while it's unset): the old key's off is the trip map's too; turned on here, the trail's is on; off there, off here.
+/** Every sheet closed by its ✕ (Esc on a level is ‹: the trip's page is left as it was) */
+async function closeAll(page: Page, how: 'tap' | 'click') {
+  for (let k = 0; k < 4 && (await page.locator('dialog[open]').count()); k++) await page.locator('dialog[open] [data-nav-close]:visible').last()[how]();
+}
+
 test('the one switch for every map: the trail’s old key read, turned on here then off on the trail, off here too', async ({ page }, info) => {
   const how = howOf(info.project.name);
   const track = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx'), 'utf8'));
@@ -108,7 +113,7 @@ test('the one switch for every map: the trail’s old key read, turned on here t
   await row[how]();
   await expect(map(page)).toHaveAttribute('data-places', '2');
   // the trail's map: on too, its square in; off there
-  for (let k = 0; k < 4 && (await page.locator('dialog[open]').count()); k++) await page.keyboard.press('Escape');
+  await closeAll(page, how);
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await fromMenu(page, 'hiking', how);
   await page.locator('dialog[open] [data-trail="kinpu-odarumi"]')[how]();
@@ -119,7 +124,7 @@ test('the one switch for every map: the trail’s old key read, turned on here t
   await trail.locator('[data-map-layer="places"]')[how]();
   await expect(trail.locator('[data-trail-map]')).toHaveAttribute('data-places', '0');
   // the trip's map (reopened on its page as it was left): off again
-  for (let k = 0; k < 4 && (await page.locator('dialog[open]').count()); k++) await page.keyboard.press('Escape');
+  await closeAll(page, how);
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await fromMenu(page, 'travel', how);
   await pane(page).locator('[data-map-day="2"]')[how]();

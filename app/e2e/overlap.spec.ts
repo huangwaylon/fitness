@@ -5,6 +5,7 @@
 // WebKit. The maps (the stub tier): the trail's, the trip's (its layers panel, a saved place's card) and 保存した場所's;
 // the save pill on ‹'s row at its longest (消えました · もう一度保存 with its trash; English's オフライン用に保存).
 import { expect, test } from './fixtures.ts';
+import { close } from './nav.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, openKenkou, unfoldMenu } from './hud.ts';
 import { IPHONE, SAFARI_BAR, describe, insets, noOverlaps, overlaps, settle } from './overlap.ts';
@@ -120,7 +121,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
             await page.locator('dialog[open] [data-trail="kinpu-odarumi"]')[how]();
             await expect(page.locator('dialog[open] [data-trail-view] [data-offline-save]')).toHaveAttribute('data-offline-save', s === 'en trail' ? 'none' : 'gone');
             await clean();
-            await page.keyboard.press('Escape');
+            await close(page, 'x'); // (✕: Esc on a trail is ‹)
           } else if (s === 'gone trip') {
             // 旅行 › 設定's オフライン地図: Okinawa's area gone (its widest row: もう一度 + the trash), the others' sizes
             await expect(page.locator('dialog[open]')).toHaveCount(0);

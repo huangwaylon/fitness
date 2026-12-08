@@ -2,6 +2,8 @@
   "app.name": "しまの貯金箱",
   "common.close": "閉じる",
   "common.back": "戻る",
+  "common.backTo": "{name}に戻る",
+  "common.closeOf": "{name}を閉じる",
   "common.cancel": "キャンセル",
   "common.discard.q": "入力した内容を破棄しますか？",
   "common.discard.yes": "破棄する",

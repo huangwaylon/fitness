@@ -12,8 +12,9 @@ const health = (page: Page) => page.getByRole('button', { name: 'けんこう', 
 const loaded = (page: Page) => loaded3d(page);
 /** Tag what's in the open sheet under `sel`: a reopening built afresh has lost it. */
 const tag = (page: Page, sel: string) => sheet(page).locator(sel).first().evaluate((el) => el.setAttribute('data-kept-tag', ''));
+/** ✕ (Esc on a level is ‹: the sheets are left on one) */
 const closed = async (page: Page) => {
-  await page.keyboard.press('Escape');
+  await sheet(page).locator('[data-nav-close]:visible').first().click();
   await expect(sheet(page)).toHaveCount(0);
 };
 

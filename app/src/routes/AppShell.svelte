@@ -28,7 +28,7 @@
   import { deployedInfo, isChunkError, lazy, newWorker, safeReload } from '#lib/ui-state/reload.ts';
   import { claimed } from '#lib/ui-state/claims.ts';
   import { DEVICE, localKV } from '#lib/sync/storage.ts';
-  import { replaceState } from '$app/navigation';
+  import { replaceUrl, trackLeaves } from '#lib/ui-state/leave.ts';
   import { afterLaunch, isRoom, registerLate, releaseWorker, roomLeft } from '#lib/ui-state/swLate.ts';
   import { opensIsland } from '#lib/ui-state/boot.ts';
   import { musicNow, startSound } from '#lib/sound/sound.svelte.ts';
@@ -159,6 +159,8 @@
 
   // 島 ⇄ テント: NH's door, a black iris on the door we go through.
   doorTransition();
+  // which entry a room or a route leaves back to (ui-state/leave.ts)
+  trackLeaves();
 
   onMount(() => {
     registerLate(route === '/' && opensIsland());
@@ -198,7 +200,7 @@
     const rescued = new URLSearchParams(location.search).get('shell') === 'cache';
     if (rescued) {
       const q = location.search.replace(/([?&])shell=cache(&|$)/, (_, a: string, b: string) => (b ? a : '')).replace(/^\?$/, '');
-      replaceState(location.pathname + q + location.hash, page.state);
+      void replaceUrl(location.pathname + q + location.hash);
     }
     // Any other chunk that fails to load (Vite's preload helper reports it): a stale build, reload once (not as we leave).
     // Only a chunk not fetched: the helper reports every lazy import that rejects, a module that threw as it ran too
@@ -286,8 +288,9 @@
     onkeep={() => (kept = $state.snapshot(harvest))} ondone={() => (kept = null)} />
 {/if}
 
-<!-- Inside the open sheet when there is one (Sheet.svelte): outside a modal dialog it would be inert. -->
-{#if !showHarvest && !ui.sheets.length && !shot.bare}<ToastHost />{/if}
+<!-- The banner inside the open sheet when there is one (Sheet.svelte): outside a modal dialog it would be inert. This
+     host stays mounted (its live region there before any banner), drawing it while no sheet is up. -->
+{#if !shot.bare}<ToastHost active={!showHarvest && !ui.sheets.length} />{/if}
 
 <style>
   .page { min-height: var(--vh-page); background: var(--bg); }

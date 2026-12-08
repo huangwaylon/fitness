@@ -3,6 +3,7 @@
 // never seen shows the paper placeholder, not WebKit's "?"; the sync pill counts the taps waiting. The logic tier (maps are
 // stubs), but the drawn map offline (@render).
 import { expect, test, type Page } from './fixtures.ts';
+import { close } from './nav.ts';
 import { fromMenu } from './hud.ts';
 import { BASE } from './island.ts';
 import { readFileSync, existsSync } from 'node:fs';
@@ -51,7 +52,7 @@ test.describe('offline after a visit', () => {
     await pickTrip(page, 'seattle');
     await dayHead(page, 2).click();
     await loaded(dayPhoto(page, 2));
-    await page.keyboard.press('Escape');
+    await close(page, 'x'); // (✕: Esc on a trip is ‹)
     await expect(page.locator('dialog[open]')).toHaveCount(0);
 
     // トレイル: the list's photos never seen (the placeholder), a trail never opened: its track (precached), its chart

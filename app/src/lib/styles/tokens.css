@@ -103,6 +103,10 @@
   --ease-out:cubic-bezier(.2,.8,.2,1);   /* a sheet / level arriving (design.md "Motion"), a bar filling, a fold turning */
   --dur-tap:90ms; --dur-quick:140ms; --dur-base:260ms; --dur-pop:360ms; --dur-emote:2200ms;
   --dur-sheet:240ms;  /* a sheet up, a level pushed in (with --ease-out) */
+  /* a level popped (the top one leaves to the right, the one below shown) and a paper sheet sinking (docs/design.md
+     "Navigation": push 240 / pop 200, --nav-shift sideways; prefers-reduced-motion: a 120ms crossfade, below) */
+  --dur-pop-nav:200ms;
+  --nav-shift:32px;
 
   /* ---------- platform + layout ---------- */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -125,6 +129,11 @@
   /* The one tap-target floor. min-height (and min-width for icon-only controls) on anything
      tappable; a smaller visual can keep its size and grow an ::after hit area to --hit. */
   --hit: 44px;
+  /* The world's disc (the HUD's, a map screen's floating ‹ ✕, a room's 「‹ しま」: NavButton `float`): 44 drawn in a 48
+     hit, the object's edge; --chrome-x its inset from the screen's sides (past the safe area: calc(var(--chrome-x) +
+     var(--safe-left)) / --safe-right), its top var(--hud-top) */
+  --disc-world: 44px;
+  --chrome-x: 12px;
   /* The island's HUD row (Hud.svelte: the dumbbell, the meal bowl, the leaf menu): as high as the safe area lets it (under the status bar or the Dynamic Island in
      the Home Screen app, under Safari's top bar in the browser), all in the sky, well over the horizon (world.ts SKY,
      21% down). The island page sets --hud-bottom (its lip) from it; the banners on 島 go under it. */
@@ -192,8 +201,22 @@
 /* ---------- chrome keyframes (prefix if-; if-pop / if-hop live in the Builder A block) ---------- */
 /* letter reveal: each glyph */
 @keyframes if-letter { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
-/* a sheet's level pushed in from the right (the panel's day, 図鑑's kinds, ごはん's levels, りょこう's trip) */
-@keyframes if-lvl { from { opacity: 0; transform: translateX(24%); } to { opacity: 1; transform: none; } }
+/* a sheet's level pushed in from the right (the panel's day, 図鑑's kinds, ごはん's levels, りょこう's trip):
+   --dur-sheet --ease-out; popped, the top one leaves (if-lvl-out, --dur-pop-nav), the one below shown under it */
+@keyframes if-lvl { from { opacity: 0; transform: translateX(var(--nav-shift)); } to { opacity: 1; transform: none; } }
+@keyframes if-lvl-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(var(--nav-shift)); } }
+/* a paper sheet up (--dur-sheet --ease-out; its scrim fading in) and down (--dur-pop-nav: ui/sheetGhost.ts's picture) */
+@keyframes if-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes if-sheet-down { to { transform: translateY(100%); } }
+@keyframes if-fade-in { from { opacity: 0; } }
+/* Reduced motion (the one variant: docs/design.md "Navigation"): every push, pop, rise and sink a 120ms crossfade */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-sheet: 120ms; --dur-pop-nav: 120ms; --nav-shift: 0px; }
+  @keyframes if-lvl { from { opacity: 0; } }
+  @keyframes if-lvl-out { to { opacity: 0; } }
+  @keyframes if-sheet-up { from { opacity: 0; } }
+  @keyframes if-sheet-down { to { opacity: 0; } }
+}
 
 /* ======================================================================================
    Builder A: scene + fx + keyframes (design.md "Motion").

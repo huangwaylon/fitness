@@ -9,15 +9,19 @@
     off?: boolean;
     /** A `data-` attribute on its row (the e2e's hook), without the prefix. */
     hook?: string;
+    /** Its pick opens a follow-up sheet (a confirm, a form): that one replaces this in place (Sheet replaceSheet). */
+    swap?: boolean;
   }
 </script>
 
 <script lang="ts">
-  // An action sheet (docs/design.md "Unified kit"): the app's sheet (ui/Sheet: its title bar with ✕, the scrim and Esc
-  // close it) with the actions in dense cards, one a group; 削除 coral. A pick closes it, then calls `onpick`. `note`: a
-  // line under the title (what a confirmation's 削除 takes with it), wrapped by phrase (Phrases).
+  // An action sheet (docs/design.md "Unified kit"): the app's sheet (ui/Sheet: its title bar with ✕, the scrim, a swipe
+  // down and Esc close it) with the actions in dense cards, one a group; 削除 coral; no キャンセル row (✕ is it:
+  // nav.test). A pick closes it, then calls `onpick`; a pick that opens a follow-up (an action's `swap`, or `swap` for
+  // all) has that sheet replace this one in place, no sink and no rise. `note`: a line under the title (what a
+  // confirmation's 削除 takes with it), wrapped by phrase (Phrases).
   //   <ActionSheet bind:open name="cash" title="現金" groups={[[rename, up, down], [remove]]} onpick={(id) => …} />
-  import Sheet from './Sheet.svelte';
+  import Sheet, { replaceSheet } from './Sheet.svelte';
   import Icon from './Icon.svelte';
   import Phrases from './Phrases.svelte';
 
@@ -33,11 +37,14 @@
     label?: string;
     /** A line under the title. */
     note?: string;
+    /** Every pick opens a follow-up sheet in its place. */
+    swap?: boolean;
   }
-  let { open = $bindable(), title, groups, onpick, name, label, note }: Props = $props();
+  let { open = $bindable(), title, groups, onpick, name, label, note, swap = false }: Props = $props();
 
   function pick(a: Action) {
     if (a.off) return;
+    if (swap || a.swap) replaceSheet();
     open = false;
     onpick(a.id);
   }

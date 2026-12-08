@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page, type Route } from './fixtures.ts';
+import { close } from './nav.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -96,7 +97,7 @@ test('a trail relaunched, its topo tiles and the relay held: the route and the s
   await islandUp(page);
   await open();
   await expect(page.locator('dialog[open] [data-trail-map]')).toHaveAttribute('data-places', '3');
-  await page.keyboard.press('Escape');
+  await close(page, 'x'); // (✕: Esc on a trail is ‹)
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   const held = await Promise.all([hold(page, /\/places(\?|$)/), hold(page, /^https:\/\/(basemap\.nationalmap\.gov|cyberjapandata\.gsi\.go\.jp)\//)]);
   await page.reload();

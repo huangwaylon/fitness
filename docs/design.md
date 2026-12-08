@@ -14,7 +14,8 @@ person's wallet, spent on two treats. Japanese first, English per person.
   stand, weight, body fat %, BMI, lean mass) as `metrics` rows; a day's value is its latest row. No health number is
   typed. What the app sends: [backend.md "Events"](backend.md#events).
 - **Data out:** the static PWA fetches raw rows and computes every number on the phone (`lib/model/`, pure).
-- **Principles:** zero required taps a day; both see all data; only opt-in notifications; no reduced-motion variants.
+- **Principles:** zero required taps a day; both see all data; only opt-in notifications; one reduced-motion variant
+  (navigation's moves a 120 ms crossfade: [Navigation](#navigation)), none elsewhere.
 
 Code map: [architecture.md](architecture.md#code-layout) (`deps.test.ts` enforces import direction). Helpers: `lazy`
 (`ui-state/reload.ts`), `quiet()` (`lib/quiet.ts`), `lib/math.ts`, `staticUrl()`, last-writer-wins maps
@@ -120,15 +121,37 @@ both tap, the week's recap. **Pair** (`routes/pair`): paste the key or open a `#
 
 ### Navigation
 
-One rule app-wide (`ui/nav.test.ts`).
+One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking them, each to empty).
 
-- **The title bar** (`ui/NavBar`, 48px): ✕ top-right closes the whole sheet; ‹ top-left only on a level; backdrop and
-  Esc close. One button, `ui/NavButton` (`.disc`, 32 in 44; `.pill` over a photo or map); no words but the title.
-- **A half-filled form asks first** (`ui/discard.svelte.ts`).
-- **Forms and confirms:** a form is ✕ + one footer action; an inline edit キャンセル + its action. A confirm answers
-  with the verb, never はい / いいえ (`ActionSheet` or `Sheet confirm`); an undoable delete acts at once with 取り消す
-  (お金 excepted: the old app's confirm, [finance](finance.md#the-phone)).
-- Full-height sheets open at once; a form sheet or level slides 240 ms.
+- **‹ and ✕** (`ui/NavBar`, 48px, solid, no blur): ‹ top-left only with a level below (`depth`, `onback`), one step back
+  to exactly where you came from; ✕ top-right always, closing the whole presentation (a paper sheet: that sheet). Never
+  swapped, never the same handler, お金 too. Each level its own title: 18/700, centred, one line, ellipsized. Tools: a top
+  level ≤ 2 + ✕, a level ≤ 1 + ✕, more in ⋯; お金's band 3 (＋ ↻ ⚙). Scrolled, a dashed stitch under the bar.
+- **Every other way out is one of the two:** Esc = ‹ while one shows, else ✕ (what's open inside first: a popover's
+  `dismiss` stopEsc, `ondismiss`). Paper sheets only: the backdrop and a drag down from the title bar = ✕ (a confirm's:
+  キャンセル); no grabber drawn but お金's. Routes and rooms: the labelled pill (`NavButton kind="back" text=`, 「‹ しま」
+  「‹ 英語」), no ✕; out through `ui-state/leave.ts` (`history.back()` when entered from the island, else the island
+  replaces the entry, then `restore`): no stray history. No per-level history in the app (the viewer's levels excepted).
+- **VoiceOver:** ‹ 「〇〇に戻る」 "Back to …" (`backTo`, the level below's title); a page's ✕ 「〇〇を閉じる」 (`closes`), a
+  paper sheet's 閉じる. A push focuses the new level's heading, a pop what opened it (`ui-state/levels.svelte.ts`
+  NavLevels). Banners read from one live region per host, mounted before them (`ToastHost`).
+- **Buttons:** `ui/NavButton` (`.disc`, 32 in 44); over a map or the world `float` (`--disc-world` 44 in 48, the
+  object's edge, `--sh-float`; top `--hud-top`, sides `--chrome-x` past the safe area); no words but the title.
+- **Tabs:** `TabBar` for sibling sections, `Segmented` for views of the same content; the same bar tools on every tab;
+  the shown tab remembered for the session (`ui-state/tabs.svelte.ts` rememberTab), a lazySheet's ask read once
+  (`take()`); a tap on the shown tab scrolls it to the top.
+- **Forms and confirms:** a form is ✕ + one verb in the slim footer bar (Sheet `verb`: 48 with its padding, above the
+  keyboard, the verb at its end; no キャンセル, no big card). An inline edit: キャンセル + its verb. A changed draft asks
+  once on any way out (「入力した内容を破棄しますか？」 [編集を続ける] [破棄する]): Sheet `dirty`, `guardForm`
+  (`ui/discard.svelte.ts`), a level's `dirty`; every Sheet with a text field declares one or `navNoDraft`. A confirm is
+  a Sheet `confirm`, no ✕, [キャンセル][verb], titled with the question and its object; the verb, never
+  はい / いいえ. Only when irreversible, affecting someone else, bulk, or お金; else act at once with 取り消す (never
+  both, no tap-twice). `ActionSheet`: actions + ✕, no キャンセル row; a follow-up replaces it in place (`swap`).
+- **Undo outlives the sheet:** closing never ends the banner; it moves to the next host (the sheet under, else the
+  shell's) with its time; held while focused or touched.
+- **Motion:** full sheets from the island at once (open and close). A level pushed: in from `--nav-shift` (32px) + fade,
+  240 ms; popped: the top one leaves the same way in `--dur-pop-nav` (200 ms) over the one below. Paper rises 240 ms,
+  sinks 200 ms. `prefers-reduced-motion`: each a 120 ms crossfade (`styles/tokens.css`).
 
 ### Unified kit
 
@@ -136,7 +159,7 @@ One rule app-wide (`ui/nav.test.ts`).
 rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
 
 - **Type:** `--font-ui` 700 (Zen Maru Gothic), `--font-num` 600 (Fredoka), `--font-body`; 18 · 15 · 13 · 11.
-- **Components** (ui/, on `/dev/kit`): `Sheet`, `NavBar`, `NavButton`, `TabBar`, `Chip`/`ChipRow`, `Segmented`,
+- **Components** (ui/, on `/dev/kit`: the bar's states too): `Sheet` (`verb`: a form's slim footer), `NavBar`, `NavButton`, `TabBar`, `Chip`/`ChipRow`, `Segmented`,
   `Tick`, `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `LoadError` (a failed load's one string
   「読み込めませんでした」, its cause in brackets: （オフライン）), `PhotoPager`
   (photos full screen: a place's, a trail's). **A text field focused:** the one 3px `--focus` ring

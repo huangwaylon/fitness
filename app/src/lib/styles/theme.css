@@ -194,6 +194,13 @@ button.disc:active:not(:disabled, [aria-disabled='true'])::before { transform: t
 .disc:focus-visible::before { outline: 3px solid var(--focus); outline-offset: 2px; }
 .disc.pill { width: auto; display: inline-flex; align-items: center; border-radius: var(--r-pill); white-space: nowrap; }
 .disc.pill::before { inset: 6px 0; border-radius: var(--r-pill); }
+/* .float (NavButton `float`): the world's disc over a map or the world, the HUD's: 44 drawn in a 48 hit, the game
+   object's edge and lip, the float shadow (a floating layer) */
+.disc.float { width: calc(var(--disc-world) + 4px); height: calc(var(--disc-world) + 4px); color: var(--c-ink); }
+.disc.float::before { inset: 2px; background: var(--c-card); box-shadow: var(--sh-obj), var(--sh-float); }
+button.disc.float:active:not(:disabled, [aria-disabled='true'])::before { transform: translateY(3px); box-shadow: var(--sh-obj-press), var(--sh-float); }
+.disc.float.pill { width: auto; }
+.disc.float.pill::before { inset: 2px 0; }
 
 /* ---------- .input, a text field (one look: docs/design.md "Forms and confirms"): the control's cream with the edge, 16px (no
    iOS zoom); focused, the one ring (3px --focus, 2px out; a field drawn as a box round its input, `.input-box`: on the
