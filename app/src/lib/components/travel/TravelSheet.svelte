@@ -118,8 +118,10 @@
   }
   /** Bumped by an opening onto the trip on now: its level built afresh. */
   let fresh = $state(0);
-  /** The trip shown has made its map (TripView's onmapped): not kept at the close. */
-  let mapped = $state(false);
+  /** The trip views holding a made map (TripView's onmapped, counted: a popped trip's view still sliding out lets go of
+   *  its map after the next trip's view has come, so a flag set by the one and cleared by the other kept the sheet, and
+   *  that next trip's map with it, past its close): any, not kept at the close. */
+  let mapped = $state(0);
   const keep = $derived(!mapped && !trailSlug);
 
   function back() {
@@ -153,7 +155,7 @@
         {:else if trip}
           <!-- (its id held: a popped trip's view fading out still reads its page) -->
           {@const id = trip.id}
-          <TripView bind:this={view} {trip} {now} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail} bind:tab={() => tabs[id] ?? 'days', (v) => (tabs[id] = v)} onmapped={(on) => (mapped = on)} />
+          <TripView bind:this={view} {trip} {now} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail} bind:tab={() => tabs[id] ?? 'days', (v) => (tabs[id] = v)} onmapped={(on) => (mapped += on ? 1 : -1)} />
         {:else}
           <div class="top"><NavBar pad title={pick(meta?.title, i18n.locale)} depth={1} backTo={t('travel.title')} closes={t('travel.title')} onback={back} onclose={close} /></div>
           <div class="scroll sheet-scroll" data-trip-view={sel}>
