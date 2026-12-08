@@ -35,7 +35,7 @@ import { createPicking } from './picking.ts';
 import { createLoop } from './loop.ts';
 import type { Shell, Tent } from './types.ts';
 
-export type { Look, Pose, Shell, Tent, Who } from './types.ts';
+export type { Pose, Shell, Tent, Who } from './types.ts';
 
 export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {}): Tent {
   const sh = o.shell ?? null;
@@ -140,7 +140,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
       return l?.fx ? { on: l.fx.on, moving: pieces.animated().has(id), glow: l.fx.glow.length } : null;
     },
     put: walkers.put,
-    model: (who) => (villagers.get(who)?.v3 ? (villagers.get(who)!.look.person?.key ?? null) : null),
+    model: (who) => (villagers.get(who)?.v3 ? villagers.get(who)!.look.person.key : null),
     v3(who) {
       const w = villagers.get(who), v = w?.v3;
       if (!v) return null;

@@ -10,12 +10,13 @@ import { V3_SCALE, blobShadow, eyeFollow, hopping, loadTexture, modelHead, model
 import { softDisc } from '../world3d/cards.ts';
 import { decal } from './geometry.ts';
 import { ENTRANCE, OPENINGS, ROOMS, type Pt, type Rect } from './plan.ts';
-import type { Ctx, Look, Who } from './types.ts';
+import type { Ctx, Who } from './types.ts';
+import type { RoomLook } from '../rooms/roomCore.ts';
 
 const now = () => performance.now();
 
 export interface Walker {
-  look: Look;
+  look: RoomLook;
   v3: Villager3D | null;
   /** Its render standing on the floor, facing the camera (a villager with no model), or null. */
   card: Mesh<PlaneGeometry, MeshBasicMaterial> | null;
@@ -61,7 +62,7 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
   function card3(who: Who, w: Walker, on = true) {
     if (w.card) (scene.remove(w.card), w.card.material.map?.dispose(), w.card.material.dispose(), (w.card = null));
     const cd = w.look.card;
-    if (!on || !cd || w.look.has3d) return;
+    if (!on || !cd || w.look.person.has3d) return;
     const mat = new MeshBasicMaterial({ alphaTest: 0.5, side: DoubleSide, visible: false });
     const m = new Mesh(cardGeo, mat);
     m.scale.set(VILLAGER_H * cd.aspect, VILLAGER_H, 1);
@@ -82,8 +83,8 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
   }
   /** Its 3D model up (`look`), placed where the walker is, once loaded; over the one it had (another look: swapped in
    *  place, the walk and the seat going on with the new model). */
-  function model3(who: Who, w: Walker, look: Look) {
-    modelIn(hold, look.create(seedOf(who)), w, () => !alive() || villagers.get(who) !== w || w.look !== look, () => 0.32, (v) => {
+  function model3(who: Who, w: Walker, look: RoomLook) {
+    modelIn(hold, look.person.create(seedOf(who)), w, () => !alive() || villagers.get(who) !== w || w.look !== look, () => 0.32, (v) => {
       v.group.traverse((n) => (n.userData.who = who));
       // (where it stands first: one already seated sits down from its step, not from the middle of the floor)
       v.group.position.set(w.pos[0], 0, w.pos[1]);
@@ -94,13 +95,13 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
       invalidate();
     });
   }
-  function villager(who: Who, look: Look | null) {
+  function villager(who: Who, look: RoomLook | null) {
     const was = villagers.get(who);
-    if (was && look && was.look.key !== look.key) {
+    if (was && look && was.look.person.key !== look.person.key) {
       // another look (theirs or mine changed): the model swapped where it is
       was.look = look;
       // (to a villager with no model: its card in the model's place)
-      if (!look.has3d && was.v3) (scene.remove(was.v3.group), was.v3.dispose(), (was.v3 = null));
+      if (!look.person.has3d && was.v3) (scene.remove(was.v3.group), was.v3.dispose(), (was.v3 = null));
       card3(who, was);
       return model3(who, was, look);
     }

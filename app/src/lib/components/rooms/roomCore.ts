@@ -7,11 +7,23 @@ import { Mesh, TextureLoader, Vector3, type BufferGeometry, type Material, type 
 import { quiet } from '#lib/quiet.ts';
 import { turn } from '#lib/math.ts';
 import type { Villager3D } from '../villager3d/villager3d.ts';
+import type { Person3 } from '../person3d/person3d.ts';
 import { headLook } from './lookAt.ts';
 import { EYE_MARGIN, clampEye, headAnchor, type FirstPerson, type Rect } from './firstPerson.ts';
 import { COST_FRAMES, ENTRY_HOLD_MS, VILLAGER_H, along, type Insets, type Walk } from './view.ts';
 import type { Pt } from '#lib/contract/live-protocol.ts';
 import type { Who } from '#lib/types.ts';
+
+/** Who draws a person in a room (rooms/roomLife.ts roomLook): its person (person3d: its villager's model when NH has
+ *  one, or the human player's) and its villager's render (`card`: its URL, its aspect (width / height), whether it
+ *  looks toward the viewer's right as drawn, never to be mirrored (a logo on the outfit); null: none). The tent draws
+ *  the card till the model's in, then keeps it as the tap area (`cardless`: never drawn, a human player's, the shop's
+ *  twins'); the museum draws it only for a villager with no model. */
+export interface RoomLook {
+  person: Person3;
+  card: { url: string; aspect: number; looksRight: boolean; noMirror: boolean } | null;
+  cardless?: boolean;
+}
 
 /** What every room engine (tent/engine.ts Tent, museum/engine.ts Museum) answers alike: its canvas, the villagers'
  *  walks and places, the camera (the room's and my villager's eyes), the frames. `A`: who stands in it (the shop's

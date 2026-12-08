@@ -29,7 +29,7 @@
   import type { KKTrack } from '#lib/sound/kk.ts';
   import RoomSay from '../rooms/RoomSay.svelte';
   import RoomShell from '../rooms/RoomShell.svelte';
-  import { heardRoom, insetsOf, onPresence, roomDoor, roomExit, showOthers, startRoom, tentLook, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { heardRoom, insetsOf, onPresence, roomDoor, roomExit, roomLook, showOthers, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
   import { roomTiming } from '../rooms/roomTiming.ts';
   import { replayWalk, roomRelay } from '../rooms/roomRelay.ts';
   import { nightOf } from '../rooms/speaker.ts';
@@ -125,7 +125,7 @@
   /** The pieces where they stand in the room (a small thing on a table: on its top there). */
   const spots = (): Resolved[] => resolveRoom(inRoom());
 
-  const lookOf = (who: Who) => tentLook(who, view);
+  const lookOf = (who: Who) => roomLook(who, view);
   // a look changed (on leaving すがた, or the partner's phone): the model swapped where it is
   $effect(() => {
     for (const w of [me, ...others]) void wornOf(w);

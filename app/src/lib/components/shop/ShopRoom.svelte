@@ -23,7 +23,7 @@
   import OfficialArt from '../characters/OfficialArt.svelte';
   import EyeToggle from '../rooms/EyeToggle.svelte';
   import RoomShell from '../rooms/RoomShell.svelte';
-  import { ROOM_DIRS, heardRoom, insetsOf, onPresence, roomExit, showOthers, startRoom, tentLook, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { ROOM_DIRS, heardRoom, insetsOf, onPresence, roomExit, roomLook, showOthers, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
   import { roomTiming } from '../rooms/roomTiming.ts';
   import { replayWalk, roomRelay } from '../rooms/roomRelay.ts';
   import { gestures, roomCamera } from '../rooms/gesture.ts';
@@ -157,7 +157,7 @@
   let canvas = $state<HTMLCanvasElement>();
   let eng = $state<Tent | null>(null);
   let failed = $state(false);
-  const lookOf = (w: Who) => tentLook(w, view);
+  const lookOf = (w: Who) => roomLook(w, view);
   $effect(() => {
     for (const w of ['A', 'B', 'G'] as const) void wornOf(w);
     untrack(() => {

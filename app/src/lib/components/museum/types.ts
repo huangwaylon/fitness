@@ -3,9 +3,8 @@
 // screen's: MuseumRoom.svelte), and what its parts share (Ctx). Types only.
 import type { Group, Mesh, MeshLambertMaterial, Object3D, PerspectiveCamera, Scene, Sphere, Texture, WebGLRenderer } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { Person3 } from '../person3d/person3d.ts';
 import type { Anchor } from '../villager3d/seats3d.ts';
-import type { RoomEngine } from '../rooms/roomCore.ts';
+import type { RoomEngine, RoomLook } from '../rooms/roomCore.ts';
 import type { FirstPerson } from '../rooms/firstPerson.ts';
 import type { Nav, Pt, Rect, RoomId, Wing } from './plan.ts';
 import type { Look as Light } from './look.ts';
@@ -14,8 +13,6 @@ import type { CamTune } from './camera.ts';
 import type { Px } from './hud.ts';
 
 export type Who = 'A' | 'B' | 'G';
-/** Who draws a person: its model, and for a villager with none (villagers.json none) its render, drawn as a card. */
-export type Look = Person3 & { card?: { url: string; aspect: number } };
 export type Hit = { kind: 'villager'; who: Who } | { kind: 'visitor'; id: string } | { kind: 'creature'; id: string } | { kind: 'seat'; id: string } | { kind: 'door' } | { kind: 'floor'; x: number; z: number };
 
 /** One room's exhibits (aquarium.ts, garden.ts): its group, what stands on the floor (the walk keeps off it), its frame
@@ -85,7 +82,7 @@ export interface Kit {
 }
 
 export interface Museum extends RoomEngine {
-  villager(who: Who, look: Look | null): void;
+  villager(who: Who, look: RoomLook | null): void;
   /** Whether `who` is drawn as its card (a villager with no model: its render, standing), its picture in. */
   card(who: Who): boolean;
   put(who: Who, p: Pt, yaw?: number): void;

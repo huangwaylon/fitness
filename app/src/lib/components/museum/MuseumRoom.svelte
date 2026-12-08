@@ -19,7 +19,7 @@
   import Talk from '../island/Talk.svelte';
   import RoomSay from '../rooms/RoomSay.svelte';
   import RoomShell from '../rooms/RoomShell.svelte';
-  import { ROOM_DIRS, heardRoom, insetsOf, onPresence, roomExit, showOthers, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { heardRoom, insetsOf, onPresence, roomExit, showOthers, roomLook, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
   import { roomTiming } from '../rooms/roomTiming.ts';
   import { replayWalk, roomRelay } from '../rooms/roomRelay.ts';
   import { nightOf, speakerAt } from '../rooms/speaker.ts';
@@ -32,8 +32,6 @@
   import { DIP_FADE_MS, NEW_MS, cardDock, chipName, freshFinds, freshIn, freshWings, roomTally, tagsOf, unitOf } from './hud.ts';
   import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import { url3d } from '../villager3d/manifest.ts';
-  import { person3 } from '../person3d/person3d.ts';
-  import { art, artUrl, villagerArt } from '#lib/art.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
   import { lookOf as wornOf } from '#lib/store/look.ts';
   import type { WeekView } from '#lib/types.ts';
@@ -67,7 +65,7 @@
   import type { Crowd3D } from './crowd3d.ts';
   import type { Curator } from './curator.ts';
   import type { NewTags } from './newTags.ts';
-  import type { Hit, Look, Museum, Who } from './types.ts';
+  import type { Hit, Museum, Who } from './types.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
 
   let { view }: { view: WeekView } = $props();
@@ -176,15 +174,7 @@
 
   // ---- the others: each here only while they're in the museum (store/where.svelte.ts) ----
   const theirAt = new Map<Who, Pt>(others.map((w) => [w, [ENTRANCE[0] + sideX(w), ENTRANCE[1] - 10] as Pt]));
-  /** Who draws them (person3d: the look they wear, their villager or their human player; a villager with no model its
-   *  render, as a card). */
-  function lookOf(w: Who): Look {
-    const villager = w === 'G' ? view.guest.villager : view.people[w].villager;
-    const p = person3(w, wornOf(w), villager, ROOM_DIRS);
-    if (p.has3d) return p;
-    const key = villagerArt(p.villager), a = art(key), url = artUrl(key);
-    return a && url ? { ...p, card: { url, aspect: a.w / a.h } } : p;
-  }
+  const lookOf = (w: Who) => roomLook(w, view);
   // a look changed (on leaving すがた, or the partner's phone): the model swapped where it is
   $effect(() => {
     for (const w of [me, ...others]) void wornOf(w);

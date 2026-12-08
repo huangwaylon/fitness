@@ -17,8 +17,9 @@ import { VILLAGER_H, along, walkOf } from '../rooms/view.ts';
 import { V3_SCALE, blobShadow, hopNow, hopping, modelHead, modelIn, poseStep, seedOf, stateTo, stride, walkStep, type entryHold } from '../rooms/roomCore.ts';
 import { loadTexture } from './textures.ts';
 import { BLANK_PX } from './roomIcon.ts';
-import { now, type Ctx, type Walker } from './ctx.ts';
-import type { Actor, Look, Pose, Who } from './types.ts';
+import { now, type CardLook, type Ctx, type Walker } from './ctx.ts';
+import type { Actor, Pose, Who } from './types.ts';
+import type { RoomLook } from '../rooms/roomCore.ts';
 
 const HOP_MS = 420;
 /** Left (-1) or right (1) on screen for a heading (x, z) in the room, as the camera looks from heading `az` (0: neither,
@@ -41,8 +42,8 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
   const side = (dx: number, dz: number) => screenSide(c.az, dx, dz);
   /** Its 3D model up (`look`'s person), placed where the walker is, once loaded; over the one it had (another look:
    *  swapped in place, the walk, the seat and the first person going on with the new model). */
-  function model3(who: Actor, w: Walker, look: Look) {
-    modelIn(d.hold, look.person?.create(seedOf(who)), w, () => c.disposed || villagers.get(who) !== w || w.look !== look, d.v3Lift, (v, had) => {
+  function model3(who: Actor, w: Walker, look: CardLook) {
+    modelIn(d.hold, look.person.create(seedOf(who)), w, () => c.disposed || villagers.get(who) !== w || w.look !== look, d.v3Lift, (v, had) => {
       // (seated already, posed before its model came: the seat's way, as pose() set it)
       if (!had) w.yaw = w.pose ? w.heading : c.az + w.face * 0.5;
       scene.add(v.group);
@@ -54,14 +55,16 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
       c.invalidate();
     });
   }
-  function villager(who: Actor, look: Look | null) {
+  function villager(who: Actor, any: RoomLook | null) {
+    // (no render: nobody drawn, as it would have no tap area)
+    const look = any?.card ? (any as CardLook) : null;
     const was = villagers.get(who);
     // the same render, another model (a look changed: theirs or mine): swapped in place
-    if (was && look && was.look.url === look.url && (was.look.person?.key ?? null) !== (look.person?.key ?? null)) {
+    if (was && look && was.look.card.url === look.card.url && was.look.person.key !== look.person.key) {
       was.look = look;
       return model3(who, was, look);
     }
-    if (was && (!look || was.look.url !== look.url)) {
+    if (was && (!look || was.look.card.url !== look.card.url)) {
       scene.remove(was.card, was.shadow);
       was.v3?.dispose();
       was.mat.map?.dispose();
@@ -83,7 +86,7 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
     scene.add(card, shadow);
     model3(who, w, look);
     // (a render that fails to load: the card stays undrawn, its box the tap area; counted: textures.ts)
-    void loadTexture(look.url).then((t) => {
+    void loadTexture(look.card.url).then((t) => {
       if (!t) return;
       if (c.disposed || villagers.get(who) !== w) return t.dispose();
       t.colorSpace = SRGBColorSpace;
@@ -114,7 +117,7 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
     const key = `n:${id}` as const;
     if (!m) return villager(key, null);
     const person = { key, kind: 'villager' as const, villager: m.id, has3d: true, create: (seed: number) => createVillager(m.id, m.url, seed) };
-    villager(key, { url: BLANK_PX, aspect: 0.62, looksRight: false, noMirror: true, person, cardless: true });
+    villager(key, { person, card: { url: BLANK_PX, aspect: 0.62, looksRight: false, noMirror: true }, cardless: true });
     const w = villagers.get(key);
     if (w && at) {
       w.pos = [at[0], at[1]];
@@ -129,7 +132,7 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
     const P = w.pose;
     // seated, it faces the piece's front as the camera sees it
     if (P) w.face = side(P.front[0], P.front[1]) || w.face;
-    const flip = !w.look.noMirror && (w.face > 0) !== w.look.looksRight;
+    const flip = !w.look.card.noMirror && (w.face > 0) !== w.look.card.looksRight;
     if (w.v3) {
       placeCard(w, P, flip, bob, squash);
       const g = w.v3.group;
@@ -151,14 +154,14 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
       // shorter; lying, it lies back along the bed, its head toward the bed's back, facing up at the camera
       w.card.position.set(P.at[0], P.lie ? P.y + 0.3 : P.y - VILLAGER_H * 0.22, P.at[1]);
       w.card.rotation.set(P.lie ? -Math.PI / 2 + 0.35 : c.lean, c.az, 0);
-      w.card.scale.set(VILLAGER_H * w.look.aspect * (flip ? -1 : 1), VILLAGER_H * (P.lie ? 0.95 : 0.92), 1);
+      w.card.scale.set(VILLAGER_H * w.look.card.aspect * (flip ? -1 : 1), VILLAGER_H * (P.lie ? 0.95 : 0.92), 1);
       w.shadow.visible = false;
       return;
     }
     w.shadow.visible = true;
     w.card.position.set(w.pos[0], bob, w.pos[1]);
     w.card.rotation.set(c.lean, c.az, 0);
-    w.card.scale.set(VILLAGER_H * w.look.aspect * (flip ? -1 : 1) * (1 + squash), VILLAGER_H * (1 - squash), 1);
+    w.card.scale.set(VILLAGER_H * w.look.card.aspect * (flip ? -1 : 1) * (1 + squash), VILLAGER_H * (1 - squash), 1);
     w.shadow.position.set(w.pos[0], 0.1, w.pos[1]);
     const s = 1 - Math.min(0.3, bob / 8);
     w.shadow.scale.set(s, s, s);
@@ -167,7 +170,7 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
   function placeCard(w: Walker, P: Pose | null, flip: boolean, bob: number, squash: number) {
     w.card.position.set(P ? P.at[0] : w.pos[0], P ? P.y - VILLAGER_H * 0.22 : bob, P ? P.at[1] : w.pos[1]);
     w.card.rotation.set(c.lean, c.az, 0);
-    w.card.scale.set(VILLAGER_H * w.look.aspect * (flip ? -1 : 1) * (1 + squash), VILLAGER_H * (1 - squash), 1);
+    w.card.scale.set(VILLAGER_H * w.look.card.aspect * (flip ? -1 : 1) * (1 + squash), VILLAGER_H * (1 - squash), 1);
   }
   function pose(who: Who, p: Pose | null) {
     const w = villagers.get(who);

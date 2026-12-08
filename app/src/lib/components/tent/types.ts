@@ -1,14 +1,13 @@
 // The tent engine's public shapes (engine.ts createTent; its screens: TentRoom.svelte, TentEdit.svelte, the shop's
 // ShopRoom.svelte, rooms/roomLife.ts): what the room is asked to draw, and what it answers.
 import type { Bounds, Facing, Pt, Spot } from './grid.ts';
-import type { Person3 } from '../person3d/person3d.ts';
 import type { Anchor } from '../villager3d/seats3d.ts';
 import type { Act, Spark } from './toggles.ts';
 import type { Move } from './pieceFx.ts';
 import type { Once } from '../villager3d/poses-stand.ts';
 import type { Uses } from './uses.ts';
 import type { gazeOf } from '../rooms/lookAt.ts';
-import type { RoomEngine } from '../rooms/roomCore.ts';
+import type { RoomEngine, RoomLook } from '../rooms/roomCore.ts';
 import type { furniture } from './models.ts';
 
 /** Whose villager (the guest's too: docs/design.md "The guest"). */
@@ -33,18 +32,6 @@ export interface Shell {
   /** Too wide for a phone held upright at the whole room's framing: the default view this near (× the whole room's
    *  distance), its middle following the followed villager within these bounds (model units). */
   follow?: { k: number; x: [number, number]; z: [number, number] };
-}
-export interface Look {
-  /** The render's URL and its aspect (width / height). */
-  url: string;
-  aspect: number;
-  /** The render looks toward the viewer's right as drawn; never mirror it (a logo on the outfit). */
-  looksRight: boolean;
-  noMirror: boolean;
-  /** Its 3D model (person3d: the villager's, when NH has one, or the human player's): drawn instead of the render. */
-  person?: Person3;
-  /** Its render never drawn, only its tap area (a human player: not its villager's picture while its model loads). */
-  cardless?: boolean;
 }
 export type Hit = { kind: 'piece'; id: string } | { kind: 'villager'; who: Who } | { kind: 'npc'; id: string } | { kind: 'door' } | { kind: 'floor'; x: number; z: number };
 export interface Placed extends Spot {
@@ -144,7 +131,7 @@ export interface Tent extends RoomEngine<Actor> {
   /** Whose villager the camera follows in a building's inside (Shell `follow`), from where it is now (or from `at`:
    *  where it's about to walk to, the camera still till it walks). */
   follow(who: Actor | null, at?: readonly [number, number]): void;
-  villager(who: Who, look: Look | null): void;
+  villager(who: Who, look: RoomLook | null): void;
   /** The test hook's: a 3D villager's state, the box its skinned meshes fill now (bones applied) relative to its group's
    *  spot, that spot and its head bone (room units), or null (no model, or a card). */
   v3(who: Who): { gaze: ReturnType<typeof gazeOf>; state: string; box: [number[], number[]]; at: number[]; head: number[] | null; yaw: number } | null;

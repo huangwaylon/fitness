@@ -13,7 +13,8 @@ import type { Villager3D } from '../villager3d/villager3d.ts';
 import type { Insets, Walk } from '../rooms/view.ts';
 import type { FirstPerson } from '../rooms/firstPerson.ts';
 import { VILLAGER_H } from '../rooms/view.ts';
-import type { Actor, Look, Placed, Pose, Shell, Who } from './types.ts';
+import type { Actor, Placed, Pose, Shell, Who } from './types.ts';
+import type { RoomLook } from '../rooms/roomCore.ts';
 
 /** The walls' height (RoomMdlWall: 40 model units, four tiles). */
 export const WALL_H = 40;
@@ -46,9 +47,11 @@ export interface Live {
   moved: boolean;
 }
 
+/** A look with a render: the tent's walkers draw nobody without one (the card is the tap area). */
+export type CardLook = RoomLook & { card: NonNullable<RoomLook['card']> };
 /** A villager in the room: its render's card (or its 3D model), where it is and what it does. */
 export interface Walker {
-  look: Look;
+  look: CardLook;
   card: Mesh;
   mat: MeshBasicMaterial;
   shadow: Mesh;

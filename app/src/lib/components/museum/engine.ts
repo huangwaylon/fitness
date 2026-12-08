@@ -411,7 +411,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     },
     still: () => !easing && !gesturing && !pace.asked() && !fp.busy() && !pan.busy(),
     villager: walkers.villager,
-    model: (who) => (villagers.get(who)?.v3 ? villagers.get(who)!.look.key : null),
+    model: (who) => (villagers.get(who)?.v3 ? villagers.get(who)!.look.person.key : null),
     card: (who) => !!villagers.get(who)?.card?.material.map,
     at: (who) => (villagers.get(who) ? [villagers.get(who)!.pos[0], villagers.get(who)!.pos[1]] : null),
     put(who, p, yaw) {

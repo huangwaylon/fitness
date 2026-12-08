@@ -13,7 +13,7 @@ import { art, artUrl, villagerArt } from '#lib/art.ts';
 import { resolveLook } from '#lib/villagers/look.ts';
 import { lookOf as wornOf } from '#lib/store/look.ts';
 import type { WeekView, Who } from '#lib/types.ts';
-import type { Look } from '../tent/engine.ts';
+import type { RoomLook } from './roomCore.ts';
 import { person3, type Dirs } from '../person3d/person3d.ts';
 import { madeGL } from './madeGL.ts';
 import { thinWay } from './thinWay.ts';
@@ -22,14 +22,14 @@ import { hook } from '#lib/world/devHooks.ts';
 /** The villagers' GLBs and the players' parts (person3d). */
 export const ROOM_DIRS: Dirs = { villagers: staticUrl('room/villagers3d/'), player: staticUrl('room/player/') };
 
-/** Who draws `w` in the tent's engine (the tent, the homes, the shop: person3d, the look worn; its villager's render
- *  the card till the model is in). */
-export function tentLook(w: Who, view: WeekView): Look | null {
+/** Who draws `w` in a room (roomCore.ts RoomLook): person3d with the look worn, its villager's render, a human player
+ *  cardless. */
+export function roomLook(w: Who, view: WeekView): RoomLook {
   const villager = w === 'G' ? view.guest.villager : view.people[w].villager;
   const person = person3(w, wornOf(w), villager, ROOM_DIRS);
   const l = resolveLook({ villager: person.villager, person: w });
   const key = villagerArt(l.id), a = art(key), url = artUrl(key);
-  return a && url ? { url, aspect: a.w / a.h, looksRight: l.looksRight, noMirror: l.noMirror, person: person.has3d ? person : undefined, cardless: person.kind === 'player' } : null;
+  return { person, card: a && url ? { url, aspect: a.w / a.h, looksRight: l.looksRight, noMirror: l.noMirror } : null, cardless: person.kind === 'player' };
 }
 
 /** The engine made on its canvas (madeGL) and `setup` on it: null and `fail()` (the door opens on the stand-in) if
