@@ -7,7 +7,7 @@ import { HIMG_TABLE, IMG_TABLE } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
 import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
-import { SHARE_TABLES } from './share.ts';
+import { addShareStatic, SHARE_TABLES } from './share.ts';
 
 type Rec = Record<string, unknown>;
 export type Bind = string | number | null | ArrayBuffer | Uint8Array;
@@ -151,7 +151,10 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   (sql) => void sql.exec(FIN_X_INDEX),
   // 18 (2026-12-08): トレイル's photos (img.ts HIKE: `hike_pic` `img`, `th`), a row each picture, its bytes a BLOB; a side
   // table, empty (nothing written but its schema)
-  (sql) => void sql.exec(HIMG_TABLE)
+  (sql) => void sql.exec(HIMG_TABLE),
+  // 19 (2026-12-08): a static share's secret and items (share.ts addShareStatic: two columns on `share`, null on every
+  // row there; no row rewritten, nothing written but the schema; not `events`)
+  (sql) => addShareStatic(sql)
 ];
 /** (relay/src/schemaV.ts: a literal, MIGRATIONS.length, held equal by test/schema.test.ts) */
 export { SCHEMA_V } from './schemaV.ts';

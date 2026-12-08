@@ -423,3 +423,75 @@ describe('the migration', () => {
     expect((s.handle({ key: KEY_B, action: 'share_make', kind: 'trips', ref: 'all', days: 7 }, 0) as { ok: boolean }).ok).toBe(true);
   });
 });
+
+describe('a static share (`trails`)', () => {
+  const ITEMS = [{ slug: 'ono-yama', pics: ['pa000003'], cover: 'pa000003' }, { slug: 'u-hmiqx0001ab', pics: [] }];
+  const makeT = (key = KEY_A, b: Record<string, unknown> = {}) => api(key, 'share_make', { kind: 'trails', ref: 'all', days: 30, items: ITEMS, ...b });
+
+  it('made with its items and a 43-character secret (its link), listed with every other share; never served by POST /share', async () => {
+    const r = makeT(KEY_B, { label: '山の友だち' });
+    expect(r.ok).toBe(true);
+    expect(r.row).toMatchObject({ kind: 'trails', ref: 'all', label: '山の友だち', by: 'B', items: ITEMS, views: 0 });
+    expect(r.row.secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(r.row.secret).not.toBe(r.row.token);
+    const t = make();
+    expect(t.secret).toBeUndefined();
+    expect(t.items).toBeUndefined();
+    // (the 共有 page: every share of every kind, the newest first)
+    now += 1;
+    const l = make();
+    const ids = api(KEY_C, 'share_list').rows.map((x: ShareRow) => x.id);
+    expect([ids[0], ids.slice(1).sort()]).toEqual([l.id, [r.row.id, t.id].sort()]);
+    expect(api(KEY_A, 'share_list', { kind: 'trails', ref: 'all' }).rows).toEqual([r.row]);
+    // its token isn't a link: gone, as an unknown one
+    expect((await read(r.row.token)).reply).toEqual(GONE);
+    expect(JSON.stringify(logged)).not.toContain(r.row.secret);
+  });
+
+  it('refuses a static share without items or with bad ones, and items on a live kind', () => {
+    expect(api(KEY_A, 'share_make', { kind: 'trails', ref: 'all', days: 30 })).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(makeT(KEY_A, { items: [{ slug: 'mars', pics: [] }] })).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(makeT(KEY_A, { ref: 'nz' })).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(api(KEY_A, 'share_make', { kind: 'trips', ref: 'all', days: 30, items: [] })).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(makeT(KEY_A, { items: [] }).ok).toBe(true);
+  });
+
+  it('share_set changes its items (the secret stays), label, expiry, off; items on a live link refused', () => {
+    const r = makeT().row as ShareRow;
+    const next = [{ slug: 'lake-22', pics: [] }];
+    const s = api(KEY_B, 'share_set', { id: r.id, items: next, label: 'x' }).row as ShareRow;
+    expect([s.items, s.label, s.secret]).toEqual([next, 'x', r.secret]);
+    expect(api(KEY_B, 'share_set', { id: r.id, off: true }).row.items).toEqual(next);
+    expect(api(KEY_A, 'share_set', { id: r.id, items: [{ slug: 'nope', pics: [] }] })).toMatchObject({ ok: false, error: 'bad_request' });
+    const t = make();
+    expect(api(KEY_A, 'share_set', { id: t.id, items: next })).toMatchObject({ ok: false, error: 'bad_request' });
+  });
+
+  it('the dump carries its secret and items; a load keeps them; a static row without them, or a live one with them, skipped', () => {
+    const r = makeT().row as ShareRow;
+    const dump = store.dump().rows.share as unknown[][];
+    expect(dump[0].slice(-2)).toEqual([r.secret, JSON.stringify(ITEMS)]);
+    const db2 = memSql();
+    const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
+    expect(fresh.load({ rows: { share: dump } })).toMatchObject({ ok: true, share: 1, skipped: 0 });
+    expect((fresh.handle({ key: KEY_A, action: 'share_list' }, 0) as unknown as { rows: ShareRow[] }).rows).toEqual([r]);
+    const row = dump[0], other = (i: number) => ['1'.repeat(15) + i, String(i).repeat(22), ...row.slice(2)];
+    const bad = [[...other(1).slice(0, 13)], [...other(2).slice(0, 13), 'short', row[14]], [...other(3).slice(0, 13), row[13], '[{"slug":"mars","pics":[]}]'], ['4'.repeat(16), '4'.repeat(22), 'trips', 'all', ...row.slice(4, 13), row[13], row[14]]];
+    expect(fresh.load({ rows: { share: bad } })).toMatchObject({ ok: true, share: 0, skipped: 4 });
+    // (a dump from before: thirteen columns, a live link)
+    expect(fresh.load({ rows: { share: [['5'.repeat(16), '5'.repeat(22), 'trips', 'all', ...row.slice(4, 13)]] } })).toMatchObject({ share: 1, skipped: 0 });
+  });
+
+  it('the migration (step 19): a record at 18 with links gains the columns, its rows untouched (live, no secret)', () => {
+    const m = memSql();
+    const old = new StoreCore({ sql: m.sql, tx: m.tx, keys, now: () => now, notify: () => {} });
+    const t = (old.handle({ key: KEY_A, action: 'share_make', kind: 'trips', ref: 'all', days: 7 }, 0) as unknown as { row: ShareRow }).row;
+    m.db.exec('ALTER TABLE share DROP COLUMN secret');
+    m.db.exec('ALTER TABLE share DROP COLUMN items');
+    m.db.exec("UPDATE meta SET v = '18' WHERE k = 'schema_v'");
+    const s = new StoreCore({ sql: m.sql, tx: m.tx, keys, now: () => now, notify: () => {} });
+    expect(s.schemaV()).toBe(SCHEMA_V);
+    expect((s.handle({ key: KEY_A, action: 'share_list' }, 0) as unknown as { rows: ShareRow[] }).rows).toEqual([t]);
+    expect((s.handle({ key: KEY_A, action: 'share_make', kind: 'trails', ref: 'all', days: 7, items: [] }, 0) as { ok: boolean }).ok).toBe(true);
+  });
+});

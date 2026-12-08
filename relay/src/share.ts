@@ -14,12 +14,13 @@ import { hikeCoverOf, hikePicOf } from '../../app/src/lib/contract/hikePic.ts';
 import {
   devOf, isBotUa, isShareId, isShareKind, isSharePreset, isShareRef, isShareToken, newShareId, newShareToken, shareExp, shareLabel, shareSnapshot, SHARE_KINDS, SHARE_MAKE_KINDS,
   SHARE_ENDED_KEEP_MS, SHARE_LABEL_MAX, SHARE_LIVE_MAX, SHARE_LIVE_PER_REF, SHARE_READ_MAX, SHARE_REPEAT_MS, SHARE_VISITS_KEPT, SHARE_VISITS_SHOWN,
-  type ShareAction, type ShareDev, type ShareKind, type ShareSource, type ShareReadReply, type ShareRow, type ShareVisit
+  isShareSecret, newShareSecret, shareItemsOf, type ShareItems, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type ShareReadReply, type ShareRow, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
 
 type Rec = Record<string, unknown>;
 
-/** The tables (storeSchema.ts MIGRATIONS step 7). */
+/** The tables (storeSchema.ts MIGRATIONS step 7; a static share's `secret` and `items` columns: step 19,
+ *  addShareStatic). */
 export const SHARE_TABLES = [
   'CREATE TABLE IF NOT EXISTS share (id TEXT NOT NULL PRIMARY KEY, token TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, ref TEXT NOT NULL, label TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, exp TEXT NOT NULL, off_at TEXT, views INTEGER NOT NULL DEFAULT 0, uniq INTEGER NOT NULL DEFAULT 0, first_at TEXT, last_at TEXT)',
   'CREATE INDEX IF NOT EXISTS share_ref ON share (kind, ref)',
@@ -27,6 +28,15 @@ export const SHARE_TABLES = [
   'CREATE INDEX IF NOT EXISTS share_visit_id ON share_visit (id, at)',
   'CREATE TABLE IF NOT EXISTS share_seen (id TEXT NOT NULL, h TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, h)) WITHOUT ROWID'
 ];
+
+/** A static share's columns on `share` (2026-12-08, storeSchema.ts step 19): its `secret` and its `items` (JSON), both
+ *  null on a live share. Columns added: no row rewritten, nothing written but the schema; no index (GET /pub reads the
+ *  table whole: ≤ SHARE_LIVE_MAX live, the ended swept). Each only once (a record that has it keeps it). */
+export function addShareStatic(sql: Sql): void {
+  const cols = new Set(sql.exec<{ name: string }>('PRAGMA table_info(share)').toArray().map((r) => r.name));
+  if (!cols.has('secret')) sql.exec('ALTER TABLE share ADD COLUMN secret TEXT');
+  if (!cols.has('items')) sql.exec('ALTER TABLE share ADD COLUMN items TEXT');
+}
 
 /** `POST /share`: reads a minute in all, a visitor's a minute, a visitor's misses (an unknown token) an hour. */
 const SHARE_READS_PER_MINUTE = 600;
@@ -40,12 +50,23 @@ export const SHARE_COUNTED_PER_NET_HOUR = 6;
  *  the link's kept rows: once a visit, it cost ~SHARE_VISITS_KEPT reads each). */
 const SHARE_TRIM_EVERY = 50;
 
-const SHARE_COLS = 'id, token, kind, ref, label, by, at, exp, off_at, views, uniq, first_at, last_at';
-type ShareCols = { id: string; token: string; kind: string; ref: string; label: string; by: string; at: string; exp: string; off_at: string | null; views: number; uniq: number; first_at: string | null; last_at: string | null };
+const SHARE_COLS = 'id, token, kind, ref, label, by, at, exp, off_at, views, uniq, first_at, last_at, secret, items';
+type ShareCols = { id: string; token: string; kind: string; ref: string; label: string; by: string; at: string; exp: string; off_at: string | null; views: number; uniq: number; first_at: string | null; last_at: string | null; secret: string | null; items: string | null };
+/** A static share's items as stored, read back (its kind's check: one that fails, none). */
+const itemsOf = (r: ShareCols): ShareItems => {
+  if (!isShareKind(r.kind) || r.items === null) return [];
+  try {
+    return shareItemsOf(r.kind, JSON.parse(r.items)) ?? [];
+  } catch {
+    return [];
+  }
+};
 const rowOf = (r: ShareCols): ShareRow => ({
   id: r.id, token: r.token, kind: r.kind as ShareKind, ref: r.ref, label: r.label, by: r.by, at: r.at, exp: r.exp, off: r.off_at,
-  views: Number(r.views), uniq: Number(r.uniq), first: r.first_at, last: r.last_at
+  views: Number(r.views), uniq: Number(r.uniq), first: r.first_at, last: r.last_at,
+  ...(r.secret !== null ? { secret: r.secret, items: itemsOf(r) } : {})
 });
+const isStatic = (kind: ShareKind): boolean => SHARE_KINDS[kind].delivery === 'static';
 const fail = (error: Fail['error'], detail?: string): Fail => (detail ? { ok: false, error, detail } : { ok: false, error });
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -184,7 +205,9 @@ export class ShareCore {
     return l.ref < SHARE_LIVE_PER_REF && l.all < SHARE_LIVE_MAX;
   }
 
+  /** `share_list {kind, ref}`, or `{}`: every share of every kind (the 共有 page). */
   private list(b: Rec): Rec & { ok: boolean } {
+    if (b.kind === undefined && b.ref === undefined) return { ok: true, rows: this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share ORDER BY at DESC, id`).toArray().map(rowOf) };
     if (!isShareKind(b.kind) || !isShareRef(b.kind, b.ref)) return fail('bad_request');
     const rows = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE kind = ? AND ref = ? ORDER BY at DESC, id`, b.kind, b.ref).toArray().map(rowOf);
     return { ok: true, rows };
@@ -192,13 +215,16 @@ export class ShareCore {
 
   private make(me: Who, b: Rec): Rec & { ok: boolean } {
     if (!isShareKind(b.kind) || !SHARE_MAKE_KINDS.includes(b.kind) || !isShareRef(b.kind, b.ref) || !isSharePreset(b.days)) return fail('bad_request');
-    // (a static kind's secret and items: not kept yet)
-    if (SHARE_KINDS[b.kind].delivery !== 'live') return fail('bad_request', 'not yet');
     if (b.label !== undefined && (typeof b.label !== 'string' || b.label.length > SHARE_LABEL_MAX * 4)) return fail('bad_request');
+    // (a static kind's items required, a live kind's never)
+    const items = isStatic(b.kind) ? shareItemsOf(b.kind, b.items) : b.items === undefined ? null : undefined;
+    if (items === undefined || (isStatic(b.kind) && !items)) return fail('bad_request');
     const now = this.io.now();
     if (!this.underCaps(b.kind, b.ref, now)) return fail('bad_request', 'cap');
     const id = newShareId((x) => this.fill(x)), token = newShareToken((x) => this.fill(x));
-    this.io.sql.exec('INSERT INTO share (id, token, kind, ref, label, by, at, exp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, token, b.kind, b.ref, shareLabel(b.label), me, iso(now), shareExp(now, b.days));
+    // (a static share's secret: 32 bytes, its link's; the token stays its row's, never served)
+    const secret = items ? newShareSecret((x) => this.fill(x)) : null;
+    this.io.sql.exec('INSERT INTO share (id, token, kind, ref, label, by, at, exp, secret, items) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, token, b.kind, b.ref, shareLabel(b.label), me, iso(now), shareExp(now, b.days), secret, items ? JSON.stringify(items) : null);
     return { ok: true, row: rowOf(this.byId(id)!) };
   }
   private fill(b: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
@@ -206,8 +232,8 @@ export class ShareCore {
     return b;
   }
 
-  /** `share_set {id, days?, label?, off?}`: a new expiry from now, a name, off or back on (a link coming back live
-   *  must fit the caps). */
+  /** `share_set {id, days?, label?, off?, items?}`: a new expiry from now, a name, off or back on (a link coming back
+   *  live must fit the caps), a static share's items (its secret unchanged: the link stays). */
   private set(b: Rec): Rec & { ok: boolean } {
     if (!isShareId(b.id)) return fail('bad_request');
     if (b.days !== undefined && !isSharePreset(b.days)) return fail('bad_request');
@@ -215,12 +241,14 @@ export class ShareCore {
     if (b.off !== undefined && typeof b.off !== 'boolean') return fail('bad_request');
     const r = this.byId(b.id);
     if (!r) return fail('bad_request', 'no such link');
+    const items = b.items === undefined ? undefined : isShareKind(r.kind) && r.secret !== null ? shareItemsOf(r.kind, b.items) : null;
+    if (items === null) return fail('bad_request');
     const now = this.io.now();
     const exp = b.days !== undefined ? shareExp(now, b.days) : r.exp;
     const off = b.off === true ? (r.off_at ?? iso(now)) : b.off === false ? null : r.off_at;
     const wasLive = r.off_at === null && Date.parse(r.exp) > now, isLive = off === null && Date.parse(exp) > now;
     if (isLive && !wasLive && !this.underCaps(r.kind, r.ref, now)) return fail('bad_request', 'cap');
-    this.io.sql.exec('UPDATE share SET exp = ?, off_at = ?, label = ? WHERE id = ?', exp, off, b.label !== undefined ? shareLabel(b.label) : r.label, r.id);
+    this.io.sql.exec('UPDATE share SET exp = ?, off_at = ?, label = ?, items = ? WHERE id = ?', exp, off, b.label !== undefined ? shareLabel(b.label) : r.label, items ? JSON.stringify(items) : r.items, r.id);
     return { ok: true, row: rowOf(this.byId(r.id)!) };
   }
 
@@ -315,31 +343,43 @@ export class ShareCore {
     });
   }
 
-  /** The backup's rows (not `share_seen`, not the salt): `share` in its columns' order, `share_visit` `[id, at, dev, cc,
-   *  fresh]`. */
+  /** The backup's rows (not `share_seen`, not the salt): `share` in its columns' order (a static share's `secret` and
+   *  `items`, JSON, last; a live one's null), `share_visit` `[id, at, dev, cc, fresh]`. */
   dumpRows(): { share: unknown[][]; share_visit: unknown[][] } {
     const share = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share ORDER BY at, id`).toArray()
-      .map((r) => [r.id, r.token, r.kind, r.ref, r.label, r.by, r.at, r.exp, r.off_at, Number(r.views), Number(r.uniq), r.first_at, r.last_at]);
+      .map((r) => [r.id, r.token, r.kind, r.ref, r.label, r.by, r.at, r.exp, r.off_at, Number(r.views), Number(r.uniq), r.first_at, r.last_at, r.secret, r.items]);
     const share_visit = this.io.sql.exec<{ id: string; at: string; dev: string; cc: string; fresh: number }>('SELECT id, at, dev, cc, fresh FROM share_visit ORDER BY seq').toArray()
       .map((v) => [v.id, v.at, v.dev, v.cc, Number(v.fresh)]);
     return { share, share_visit };
   }
 
   /** A dump's rows into the record (inside the load's transaction): a link by its id once (one held is kept as it
-   *  is), a visit once (its link, time, device and country). */
+   *  is; a dump from before 2026-12-08 has no secret or items: a live link), a static one with its secret and items
+   *  well-formed, a visit once (its link, time, device and country). */
   load(rows: { share?: unknown[]; share_visit?: unknown[] }): { share: number; share_visit: number; skipped: number } {
     const out = { share: 0, share_visit: 0, skipped: 0 };
     const isAt = (v: unknown): v is string => typeof v === 'string' && ISO_AT.test(v);
     const atOrNull = (v: unknown) => v === null || isAt(v);
     const count = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
     for (const r of rows.share ?? []) {
-      const [id, token, kind, ref, label, by, at, exp, off, views, uniq, first, last] = Array.isArray(r) ? r : [];
+      const [id, token, kind, ref, label, by, at, exp, off, views, uniq, first, last, secret = null, itemsJson = null] = Array.isArray(r) ? r : [];
       if (!Array.isArray(r) || !isShareId(id) || !isShareToken(token) || !isShareKind(kind) || !isShareRef(kind, ref) || typeof label !== 'string' || !isWho(by) || !isAt(at) || !isAt(exp) || !atOrNull(off) || !count(views) || !count(uniq) || !atOrNull(first) || !atOrNull(last)) {
         out.skipped++;
         continue;
       }
-      const w = this.io.sql.exec('INSERT OR IGNORE INTO share (id, token, kind, ref, label, by, at, exp, off_at, views, uniq, first_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        id, token, kind, ref, shareLabel(label), by, at, exp, off as string | null, views as number, uniq as number, first as string | null, last as string | null) as { rowsWritten?: number };
+      // (a static kind's secret and items both, well-formed; a live kind's neither)
+      let items: ShareItems | null = null;
+      try {
+        items = typeof itemsJson === 'string' ? shareItemsOf(kind, JSON.parse(itemsJson)) : null;
+      } catch {
+        items = null;
+      }
+      if (isStatic(kind) ? !isShareSecret(secret) || !items : secret !== null || itemsJson !== null) {
+        out.skipped++;
+        continue;
+      }
+      const w = this.io.sql.exec('INSERT OR IGNORE INTO share (id, token, kind, ref, label, by, at, exp, off_at, views, uniq, first_at, last_at, secret, items) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id, token, kind, ref, shareLabel(label), by, at, exp, off as string | null, views as number, uniq as number, first as string | null, last as string | null, items ? (secret as string) : null, items ? JSON.stringify(items) : null) as { rowsWritten?: number };
       if (w.rowsWritten !== 0) out.share++;
     }
     const known = new Set(this.io.sql.exec<{ id: string }>('SELECT id FROM share').toArray().map((x) => x.id));
