@@ -20,7 +20,8 @@ import { after, backoff, BOTS as BOT_NAMES, due, nextSlotAt, NO_STATE, runArchiv
 import { Pusher, PUSH_HOSTS, type PushAnswer, type PushDeps } from './pusher.ts';
 import type { PushOp } from './pushRoute.ts';
 import { vapidOf } from '../../its/worker/src/push.ts';
-import { dropToken, ghAuth, type TokenStore } from '../../its/worker/src/ghApp.ts';
+import { appConfigured, dropToken, ghAuth, type TokenStore } from '../../its/worker/src/ghApp.ts';
+import { deadmanCheck, HEALTH_READ, NOTE_MS, type DeadmanOut } from './deadman.ts';
 import { cronLog, ingestOp, placesLog, placesTick, type ListGot, type TickOut } from './places.ts';
 import type { PlacesStatus } from '../../app/src/lib/contract/places.ts';
 import { JobsKeeper, type KeeperDeps } from './jobsKeeper.ts';
@@ -38,6 +39,8 @@ export async function twice<T>(f: () => Promise<T>): Promise<T> {
 const ARCHIVE = 'archive';
 /** The GitHub App's installation token for the backup (its/worker/src/ghApp.ts TokenStore): a key beside it. */
 const GH_TOKEN = 'gh_token';
+/** The App's token for the dead-man's switch's issue (deadman.ts: `issues: write`). */
+const GH_TOKEN_ALERT = 'gh_token_alert';
 /** An alarm this far past its time is lost, not late (armCheck: an alarm runs within seconds). */
 const ALARM_LATE_MS = 5 * 60_000;
 /** The record's rows outside a request are told the log (meter) once this many are read, any written, or this long
@@ -207,9 +210,41 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     return this.meter({ ok: true as const, ...r });
   }
 
-  /** RPC from `/health/log` (index.ts): hours since each nightly job last finished, `nightlyH` the oldest. */
-  nightlyStatus(): ReturnType<StoreCore['nightlyStatus']> {
+  /** RPC from `/health/log` (index.ts): hours since each nightly job last finished, `nightlyH` the oldest. The read's
+   *  time noted (deadman.ts: at most every NOTE_MS, a row each). */
+  async nightlyStatus(): Promise<ReturnType<StoreCore['nightlyStatus']>> {
+    const now = Date.now();
+    if (this.healthReadAt === null) (this.bg.rr++, (this.healthReadAt = (await this.ctx.storage.get<number>(HEALTH_READ)) ?? 0));
+    if (now - this.healthReadAt >= NOTE_MS) {
+      this.healthReadAt = now;
+      this.bg.rw++;
+      await this.ctx.storage.put(HEALTH_READ, now);
+    }
     return this.meter(this.core.nightlyStatus());
+  }
+  /** `/health/log`'s last read as noted (null: not read from storage yet in this instance). */
+  private healthReadAt: number | null = null;
+
+  /** RPC from the 03:00 cron (index.ts): the alerting's dead-man's switch (deadman.ts), its GitHub calls on the App's
+   *  token narrowed to `issues: write`. Not configured (the test copy: no HEALTH_TOKEN, or no App): nothing. */
+  async healthWatch(): Promise<DeadmanOut | 'off'> {
+    const app = { appId: this.env.GH_APP_ID, installationId: this.env.GH_APP_INSTALLATION_ID, key: this.env.GH_APP_KEY_RELAY };
+    if ((this.env.HEALTH_TOKEN?.trim().length ?? 0) < 32 || !appConfigured(app)) return 'off';
+    const storage = this.ctx.storage, now = Date.now();
+    const store: TokenStore = { get: () => storage.get(GH_TOKEN_ALERT), put: (v) => storage.put(GH_TOKEN_ALERT, v) };
+    let appErr = '';
+    const r = await deadmanCheck({
+      storage: {
+        get: <T>(k: string) => (this.bg.rr++, storage.get<T>(k)),
+        put: <T>(k: string, v: T) => (this.bg.rw++, storage.put(k, v)),
+        delete: (k: string) => (this.bg.rw++, storage.delete(k))
+      },
+      now, fetch: (u, i) => fetch(u, i),
+      token: async () => (await ghAuth(app, { repositories: ['fitness'], permissions: { issues: 'write' } }, { now, store, onFail: (e) => (appErr = e.code) }))?.token ?? null
+    });
+    if (r === 'no_token' || r.startsWith('gh_')) this.warn('deadman', new Error(appErr || r));
+    else if (r !== 'ok') console.log('deadman', r);
+    return this.meter(r);
   }
 
   /** RPC from each :15/:45 tick (index.ts): the alarm again if it is missing or past due (a lost やること reminder's

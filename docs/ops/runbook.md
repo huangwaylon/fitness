@@ -12,7 +12,7 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | Job | Cron (UTC) | Fired by (JST) | Does | Alert → label |
 |---|---|---|---|---|
 | relay tick [Server timer] | `15,45 * * * *` | Cloudflare | weather, wet days, place categories, catch-up | `relay_cron_stale` → `alert` |
-| relay nightly [Nightly cleanup, Backup] | `0 18 * * *` | Cloudflare, 03:00 | `relay/src/nightly.ts`; the backup (§6) | `nightlyH`, `backupH` > 30 h → `alert` |
+| relay nightly [Nightly cleanup, Backup] | `0 18 * * *` | Cloudflare, 03:00 | `relay/src/nightly.ts`; the backup (§6); the dead-man's switch (`deadman.ts`) | `nightlyH`, `backupH` > 30 h → `alert`; `/health/log` unread 3 h → `Ops: alerting:` (the relay's App token, `issues: write`; one at a time, closed by a fresh read) |
 | its-bot [Job trigger] | `*/5 * * * *` | Cloudflare | ITS watchdog; dispatches | `dispatch_stopped` → `alert`; `dispatch_failed` → `its-alert` |
 | gym-bot | `7 * * * *` | Cloudflare | re-arms its alarm | `verdict_*`, `checks_stale` → `gym-alert` |
 | health.yml [Server check] | `17 * * * *` | its-bot :15/:45 | §2; gym-bot's /status | `relay_down`, `site_down`, `log_down`, the log's → `alert` |

@@ -84,7 +84,8 @@ beforeEach(() => {
     nightly: (late: never) => (rec('STORE.nightly', late), Promise.resolve({ ok: true, ran: [], failed: [], left: [] })),
     jobsTick: (o: never) => (rec('STORE.jobsTick', o), Promise.resolve()),
     placesStatus: () => Promise.resolve({ ok: true, syncedAt: NOW - 2 * 3_600_000 }),
-    nightlyStatus: () => Promise.resolve({ nightlyH: 13.5, nightly: { ledgercheck: 13.5 } })
+    nightlyStatus: () => Promise.resolve({ nightlyH: 13.5, nightly: { ledgercheck: 13.5 } }),
+    healthWatch: () => (rec('STORE.healthWatch'), Promise.resolve('ok'))
   };
   log = {
     add: (evs: never) => (rec('LOG.add', evs), Promise.resolve({ ok: true, kept: 1 })),
@@ -301,12 +302,12 @@ describe('the cron', () => {
     expect(added()).toEqual([{ e: 'do.error', l: 3, d: { where: 'wet', name: 'RangeError', msg: 'cpu' } }]);
   });
 
-  it('at 03:00 Tokyo kicks the backup and runs the nightly jobs, nothing else; a failure logged as `do.error`', async () => {
+  it('at 03:00 Tokyo kicks the backup, runs the nightly jobs and the dead-man\'s switch, nothing else; a failure logged as `do.error`', async () => {
     const daily = (env = envOf()) => worker.scheduled({ scheduledTime: TICK, cron: '0 18 * * *', noRetry() {} } as ScheduledController, env, ctx());
     Object.assign(store, { archiveKick: () => (rec('STORE.archiveKick'), Promise.resolve({ due: 'run' })) });
     await daily();
     await settle();
-    expect([calls['STORE.archiveKick'], calls['STORE.nightly'], calls['STORE.armCheck'], calls['STORE.placesTick'], calls['ROOM.weatherTick']]).toEqual([[[]], [[false]], undefined, undefined, undefined]);
+    expect([calls['STORE.archiveKick'], calls['STORE.nightly'], calls['STORE.healthWatch'], calls['STORE.armCheck'], calls['STORE.placesTick'], calls['ROOM.weatherTick']]).toEqual([[[]], [[false]], [[]], undefined, undefined, undefined]);
     Object.assign(store, { nightly: () => Promise.reject(new RangeError('cpu')) });
     await daily();
     await settle();

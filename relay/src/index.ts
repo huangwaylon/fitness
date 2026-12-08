@@ -390,6 +390,8 @@ export default {
       const store = record(env);
       ctx.waitUntil(kick('backup', store.archiveKick()));
       ctx.waitUntil(kick('nightly', store.nightly(false)));
+      // (the alerting's dead-man's switch: /health/log unread for 3 h opens an issue, deadman.ts)
+      ctx.waitUntil(kick('deadman', store.healthWatch()));
       return;
     }
     // the record's alarm again if it was lost (やること's reminders), and from 04:15 the nightly jobs not done today

@@ -332,7 +332,32 @@ describe('IslandStore', () => {
     await settle();
     expect(calls['LOG.add']).toBeUndefined();
     vi.setSystemTime(NOW + 3 * 3_600_000);
-    expect(s.nightlyStatus()).toEqual({ nightlyH: 3, nightly: { ledgercheck: 3, fincheck: 3, sharesweep: 3, islandprune: 3, ledgerprune: 3, tombprune: 3 }, finDrift: 0 });
+    expect(await s.nightlyStatus()).toEqual({ nightlyH: 3, nightly: { ledgercheck: 3, fincheck: 3, sharesweep: 3, islandprune: 3, ledgerprune: 3, tombprune: 3 }, finDrift: 0 });
+  });
+
+  it('the dead-man\'s switch: /health/log\'s read noted (at most every 30 min); at 03:00 unread for 3 h one issue opened with the App\'s token; off without HEALTH_TOKEN', async () => {
+    const posted: string[] = [];
+    const app = await withApp(async (url, init) => {
+      posted.push(`${init.method ?? 'GET'} ${new URL(url).pathname}`);
+      return init.method === 'POST' ? Response.json({ number: 12 }, { status: 201 }) : Response.json([]);
+    });
+    forgetTokens();
+    vi.stubGlobal('fetch', app.fetch);
+    const f = fakeState();
+    expect(await new IslandStore(f.state, envOf(app.env)).healthWatch()).toBe('off');
+    const s = new IslandStore(f.state, envOf({ ...app.env, HEALTH_TOKEN: 'h'.repeat(32) }));
+    await s.nightlyStatus();
+    expect(f.kv.get('health|read')).toBe(NOW);
+    vi.setSystemTime(NOW + 10 * 60_000);
+    await s.nightlyStatus();
+    expect(f.kv.get('health|read')).toBe(NOW);
+    expect(await s.healthWatch()).toBe('ok');
+    vi.setSystemTime(NOW + 4 * 3_600_000);
+    expect(await s.healthWatch()).toBe('opened');
+    expect(posted).toEqual(['GET /repos/huangwaylon/fitness/issues', 'POST /repos/huangwaylon/fitness/issues']);
+    expect(f.kv.get('health|issue')).toBe(12);
+    vi.unstubAllGlobals();
+    forgetTokens();
   });
 
   it('the backup: the record’s dump up first, then the bots’ state; a bot failing is a warning of its own, never the record’s', async () => {

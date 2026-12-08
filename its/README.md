@@ -122,7 +122,7 @@ Rotate `ITS_RUNNER_TOKEN` as **停止 → both → 開始** (between them the ru
 
 its-bot's own GitHub identity, shared with the relay's backup; each Worker has its own key and narrows tokens
 (`GH_NARROW`: `actions: write` on `fitness`). A failed mint logs `gh-app mint failed` and sends nothing (the schedule starts runs). Setup: create
-the App (Actions and Contents read/write, webhook off), install on `fitness` and `fitness-archive`, convert the key with
+the App (Actions, Contents and Issues read/write, webhook off; Issues: the relay's dead-man's switch, relay/src/deadman.ts), install on `fitness` and `fitness-archive`, convert the key with
 `openssl pkcs8 -topk8 -nocrypt`, `secret put` the three. Check: `/health/its` `dispatches.*.by` is `app`.
 
 ## Develop and deploy

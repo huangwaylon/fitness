@@ -74,6 +74,10 @@ which build), then `--level warn`, `--sid`, `--rid`; live `npx wrangler tail`. O
 the Free plan's, the oldest event > 32 days, no backup or nightly in 30 h (`backupH`, `nightlyH`), the list unpulled
 3 h (`placesH`), the money check drifted (`finDrift`), or the relay, record or site down. A green run closes it. Token: `openssl rand -hex 32` → `npx
 wrangler secret put HEALTH_TOKEN` (and `--env test`), `gh secret set HEALTH_TOKEN`.
+**Who watches it:** the relay notes each `/health/log` read (`health|read`, ≤ every 30 min); its 03:00 cron opens
+`Ops: alerting: no health run in 3 h` when it's older (`relay/src/deadman.ts`, the App's token; one issue, commented on
+each night, closed by a fresh read). Its failures: `do.error` `where: deadman` (`no_token`, `mint_failed`, `gh_403`: the
+App lacks Issues).
 
 ## Costs
 ### The rows-read budget (the account's 5M a day)
