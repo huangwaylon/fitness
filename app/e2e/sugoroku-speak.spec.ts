@@ -161,14 +161,14 @@ test('skipped: 次へ at once, the picture’s stars only, nothing asked of the 
   expect([asked.length, stt.length]).toEqual([0, 0]);
 });
 
-test('left mid-take (the game’s ✕): the mic closed, nothing sent; a double tap asks the mic once', async ({ page }) => {
+test('left mid-take (the game’s 「‹ 英語」): the mic closed, nothing sent; a double tap asks the mic once', async ({ page }) => {
   const { s, asked, stt } = await phone(page);
   const asks0 = (await micAsks(page)).asks;
   await s.locator('[data-sg-say]').evaluate((b: HTMLElement) => (b.click(), b.click()));
   await heldFor(s.locator('[data-sg-stop]'));
   expect((await micAsks(page)).asks - asks0).toBe(1);
   expect(await liveTracks(page)).toBe(1);
-  await s.locator('.navbar button.close').tap();
+  await s.locator('[data-sg-leave]').tap();
   await expect(s).toHaveCount(0);
   await expect.poll(() => liveTracks(page)).toBe(0);
   expect([asked.length, stt.length]).toEqual([0, 0]);

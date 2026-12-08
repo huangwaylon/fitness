@@ -1,10 +1,9 @@
 <script lang="ts">
   // The speech test (docs/speech-test.md): read a sentence (or say anything), the relay's Whisper writes it down, and
-  // the page shows what was heard, each word matched, and each step's time. ‹ goes back to English Study (its ⚙ opens it).
+  // the page shows what was heard, each word matched, and each step's time. 「‹ 英語」 goes back to English Study's ⚙ (its
+  // row opens this page; ui-state/leave.ts: history.back() when entered from the island, no stray entry).
   import { onDestroy, onMount } from 'svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { english } from '#lib/english/open.svelte.ts';
   import { log } from '#lib/sync/log.ts';
   import { getKey } from '#lib/sync/storage.ts';
@@ -14,6 +13,9 @@
   import { missText, s as say } from '#lib/speech/i18n.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
+  import NavButton from '#lib/components/ui/NavButton.svelte';
+  import { leave } from '#lib/ui-state/leave.ts';
+  import { t } from '#lib/i18n/index.ts';
   import { audioState, micFocus } from '#lib/sound/sound.svelte.ts';
 
   type Done = { k: number; asked: string; heard: Extract<Heard, { ok: true }>; match: ReturnType<typeof matchOf> | null };
@@ -84,11 +86,11 @@
     log('speech.test', { ...times, ok: true, lvl, ...cap, ...(match ? { match: Math.round(match.score * 100) } : {}) });
   }
 
-  function leave() {
-    // (back to English Study's home: its ⚙ row opens this page, ?from=en)
+  function out() {
+    // (back to English Study's ⚙: its row opens this page, ?from=en)
     const q = new URLSearchParams(location.search);
     q.delete('from');
-    void goto(`${resolve('/')}${q.size ? `?${q}` : ''}`).then(() => english.show());
+    leave({ query: q.toString(), restore: () => english.show('settings') });
   }
   const step = (d: number) => {
     if (rec.phase !== 'idle') return;
@@ -98,7 +100,8 @@
 </script>
 
 <div class="screen kit" data-speech>
-  <div class="top"><NavBar pad title={say('title')} onback={leave} /></div>
+  <div class="top"><NavBar pad title={say('title')} lead={pill} /></div>
+  {#snippet pill()}<NavButton kind="back" text={t('panel.english')} to={t('panel.english')} data-speech-back onclick={out} />{/snippet}
 
   <main class="body">
     {#if !paired}

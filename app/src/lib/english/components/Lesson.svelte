@@ -41,7 +41,20 @@
   import type { Bank, Question } from '../types.ts';
   import type { LocalDate, Who } from '#lib/types.ts';
 
-  let { clip, onback, onclose, onphrases, onshelf }: { clip: ClipMeta; onback: () => void; onclose: () => void; onphrases?: () => void; onshelf?: () => void } = $props();
+  interface Props {
+    clip: ClipMeta;
+    onback: () => void;
+    onclose: () => void;
+    /** まとめ's 聞けたセリフを見る / offline's フレーズを練習する: a level pushed over this one (its ‹ back here). */
+    onphrases?: () => void;
+    onshelf?: () => void;
+    /** A level pushed over it: kept mounted unseen, the clip paused and the place kept (as leaving does). */
+    covered?: boolean;
+    /** The level below's title (‹'s name) and what ✕ closes, for VoiceOver. */
+    backTo?: string;
+    closes?: string;
+  }
+  let { clip, onback, onclose, onphrases, onshelf, covered = false, backTo, closes }: Props = $props();
 
   const who: Who = untrack(() => week.model?.me ?? 'A');
   /** This lesson's clip, as mounted ({#key id}: one clip per instance): what the leaving save and row are of, the
@@ -179,6 +192,10 @@
   const onHidden = () => document.visibilityState === 'hidden' && away();
   document.addEventListener('visibilitychange', onHidden);
   addEventListener('pagehide', away);
+  // covered by a level (聞けたセリフ, フレーズ): the clip paused, the place and the time so far kept, as leaving does
+  $effect(() => {
+    if (covered) untrack(() => (player?.pause(), leaving()));
+  });
   onDestroy(() => {
     videoFocus(false);
     clearInterval(timer);
@@ -332,8 +349,8 @@
 
 <section class="screen" role="presentation" data-en-lesson={clip.id} data-en-at={at} onpointerdown={input} onkeydown={input}>
   <div class="top">
-    {#if study}<NavBar pad title={study === 'lines' ? s('transcript') : s('phrases')} onback={studyBack} {onclose} />
-    {:else}<NavBar pad title={clip.title} {onback} {onclose} {trailing} />{/if}
+    {#if study}<NavBar pad title={study === 'lines' ? s('transcript') : s('phrases')} onback={studyBack} backTo={viaTools ? s('tools') : clip.title} {onclose} {closes} />
+    {:else}<NavBar pad title={clip.title} {onback} {backTo} {onclose} {closes} {trailing} />{/if}
   </div>
   {#snippet trailing()}
     <NavButton kind="tool" icon="list" label={s('tools')} sfx="open" popup data-en-tools onclick={() => (tools = true)} />

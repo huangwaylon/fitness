@@ -2,9 +2,8 @@
   // これまでの記録 (docs/english.md "Progress"), a level from home's これまでの記録 row and 今週's これまで N本 ›: the counts (clips, days, time; never a
   // rate), then my plays by month, the latest first, 20 at a time: each its day and time, the clip, 「k回目」 on a replay,
   // 「もう一度聞きたい場面 n」 when it has any, 途中まで quietly. Mine only (the guest's own: progress.ts playsOf). A play opens
-  // its page (HistoryPlay); a clip gone from the library is listed, not linked. The rows shown and the scroll are kept
-  // by the sheet while a page is open.
-  import { onMount } from 'svelte';
+  // its page (HistoryPlay); a clip gone from the library is listed, not linked. The rows shown are kept
+  // by the sheet while a page is open (the scroll and the row by its NavLevels).
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
@@ -17,7 +16,7 @@
   import type { Who } from '#lib/types.ts';
 
   const PAGE = 20;
-  let { count = $bindable(PAGE), scroll = $bindable(0), onopen, onback, onclose }: { count?: number; scroll?: number; onopen: (key: string) => void; onback: () => void; onclose: () => void } = $props();
+  let { count = $bindable(PAGE), onopen, onback, onclose, backTo, closes }: { count?: number; onopen: (key: string) => void; onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
 
   const me = $derived<Who>(week.model?.me ?? 'A');
   const rows = $derived(week.model?.state.listen ?? []);
@@ -39,13 +38,11 @@
     return m >= 60 ? s('histTime', { h: Math.floor(m / 60), m: m % 60 }) : s('histTimeMin', { m: Math.max(1, m) });
   });
 
-  let body: HTMLElement | undefined = $state();
-  onMount(() => body?.scrollTo({ top: scroll }));
 </script>
 
 <section class="screen" data-en-history>
-  <div class="top"><NavBar pad title={s('history')} {onback} {onclose} /></div>
-  <div class="body sheet-scroll" bind:this={body} onscroll={() => (scroll = body?.scrollTop ?? 0)}>
+  <div class="top"><NavBar pad title={s('history')} {onback} {backTo} {onclose} {closes} /></div>
+  <div class="body sheet-scroll">
     {#if plays.length}
       <p class="sum card pad" data-en-hist-sum>
         <b>{s('clips', { n: study.clips.size })}</b><span aria-hidden="true"> · </span><b>{s('histDays', { n: study.days.size })}</b>

@@ -115,8 +115,11 @@ test('a game for two at two levels: the board, turns, 終了, the results', asyn
   await expect(sheet(page).locator('[data-sg-hl]')).toHaveCount(2);
   // (ended in round 1: no かいがら yet, said so)
   await expect(sheet(page).locator('[data-sg-shells]')).toHaveAttribute('data-sg-shells', '0');
-  // ‹: back to the island, English Study on the tab; the finished game isn't offered again
-  await sheet(page).locator('.navbar button').first().tap();
+  // 「‹ 英語」 (no ✕: a page's way back), named for VoiceOver: back to the island, English Study on the tab; the
+  // finished game isn't offered again
+  await expect(sheet(page).locator('.navbar [data-nav-close]')).toHaveCount(0);
+  await expect(sheet(page).locator('[data-sg-leave]')).toHaveAccessibleName('英語に戻る');
+  await sheet(page).locator('[data-sg-leave]').tap();
   await expect(page.locator('dialog[open] [data-sugoroku]')).toHaveAttribute('data-level', 'menu');
   await expect(sheet(page).locator('[data-sg-resume]')).toHaveCount(0);
 });

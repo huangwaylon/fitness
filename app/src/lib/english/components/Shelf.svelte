@@ -16,7 +16,7 @@
   import type { YtPlayer } from '../player.svelte.ts';
   import type { Who } from '#lib/types.ts';
 
-  let { onback, onclose }: { onback: () => void; onclose: () => void } = $props();
+  let { onback, onclose, backTo, closes }: { onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
 
   const me = untrack(() => (week.model?.me ?? 'A') as Who);
   const shelf = shelfOf(me);
@@ -49,7 +49,7 @@
 </script>
 
 <section class="screen" data-en-shelf>
-  <div class="top"><NavBar pad title={s('shelfTitle')} {onback} {onclose} /></div>
+  <div class="top"><NavBar pad title={s('shelfTitle')} {onback} {backTo} {onclose} {closes} /></div>
   {#if cur}<div class="video"><Player video={cur.video} title={cur.title} bind:player /></div>{/if}
   <div class="body sheet-scroll">
     <article class="card pad hero">

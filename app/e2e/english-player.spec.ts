@@ -4,6 +4,7 @@
 import { expect, test } from './fixtures.ts';
 import { fakeYoutube, ytCommands } from './youtube.ts';
 import { cardAt, questionAt, since, from, sheet, lesson, open, start, toSheet } from './english.ts';
+import { back, expectLands } from './nav.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
 import waitressScenes from '../src/lib/english/scenes/lm2MpPpkGL8.json' with { type: 'json' };
 import waitressEn from '../src/lib/english/transcripts/lm2MpPpkGL8.en.json' with { type: 'json' };
@@ -33,7 +34,7 @@ test('the player offline: a note in its place, the embed once back online; today
   await expect(lesson(page).locator('[data-yt-state]')).toHaveAttribute('data-yt-state', 'ready');
 });
 
-test('offline, the watch card’s フレーズを練習する opens the フレーズ tab', async ({ page, context }) => {
+test('offline, the watch card’s フレーズを練習する pushes フレーズ over the lesson: ‹ back to it, its place kept', async ({ page, context }) => {
   await fakeYoutube(page);
   const ahead = page.waitForResponse(/\/english\/c\/waitress\.\w+\.json$/);
   await open(page);
@@ -42,6 +43,13 @@ test('offline, the watch card’s フレーズを練習する opens the フレ�
   await sheet(page).locator('[data-en-start]').click();
   await lesson(page).locator('[data-en-offline-phrases]').click();
   await expect(sheet(page)).toHaveAttribute('data-level', 'phrases');
+  // a level of its own: フレーズ, its ‹ named after the lesson; no tab bar
+  await expectLands(page, { title: 'フレーズ', canBack: true });
+  await expect(sheet(page).locator('[data-en-tab]')).toHaveCount(0);
+  await expect(page.locator('dialog[open] [data-nav-back]:visible')).toHaveAccessibleName(`${waitress.title}に戻る`);
+  await back(page, 'chevron');
+  await expect(sheet(page)).toHaveAttribute('data-level', 'lesson');
+  await expect(lesson(page).locator('[data-en-watch]')).toBeVisible();
 });
 
 test('a video that can’t be embedded: the note, YouTube’s link, もう一度読み込む', async ({ page }) => {

@@ -24,7 +24,7 @@
   const SHORT_S = 150;
   /** `filter`: a show ('' all); `col`: the collection open ('' none); `count`: the rows shown. All kept
    *  by the sheet while a lesson is open. */
-  let { filter = $bindable(''), col = $bindable(''), count = $bindable(PAGE), onopen, onback, onclose }: { filter?: string; col?: string; count?: number; onopen: (id: string) => void; onback: () => void; onclose: () => void } = $props();
+  let { filter = $bindable(''), col = $bindable(''), count = $bindable(PAGE), onopen, onback, onclose, backTo, closes }: { filter?: string; col?: string; count?: number; onopen: (id: string) => void; onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
 
   const me = $derived<Who>(week.model?.me ?? 'A');
   const mine = $derived(studyOf(week.model?.state.listen ?? [], me, me));
@@ -51,9 +51,9 @@
 <section class="screen" data-en-library data-en-col={open?.c.id}>
   <div class="top">
     {#if open}
-      <NavBar pad title={s(`col.${open.c.id}`)} onback={() => into('')} {onclose} />
+      <NavBar pad title={s(`col.${open.c.id}`)} onback={() => into('')} backTo={s('library')} {onclose} {closes} />
     {:else}
-      <NavBar pad title={s('library')} {onback} {onclose} />
+      <NavBar pad title={s('library')} {onback} {backTo} {onclose} {closes} />
       <ChipRow label={s('libFilter')}>
         <Chip label={s('libAll')} selected={!filter} data-en-chip="" onclick={() => pick('')} />
         <Chip label={s('libShort')} selected={filter === SHORT} data-en-chip="short" onclick={() => pick(SHORT)} />

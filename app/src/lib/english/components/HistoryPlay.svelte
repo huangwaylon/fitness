@@ -22,7 +22,7 @@
   import type { Bank, Question } from '../types.ts';
   import type { Who } from '#lib/types.ts';
 
-  let { key, onagain, onback, onclose }: { key: string; onagain: (id: string) => void; onback: () => void; onclose: () => void } = $props();
+  let { key, onagain, onback, onclose, backTo, closes }: { key: string; onagain: (id: string) => void; onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
 
   const me = $derived<Who>(week.model?.me ?? 'A');
   const play = $derived(playsOf(week.model?.state.listen ?? [], me).find((p) => p.key === key));
@@ -61,7 +61,7 @@
 
 <section class="screen" data-en-hist-play={key}>
   <div class="top">
-    <NavBar pad title={play ? formatDate(play.d) : s('history')} {onback} {onclose} />
+    <NavBar pad title={play ? formatDate(play.d) : s('history')} {onback} {backTo} {onclose} {closes} />
     {#if play && misses.size}
       <ChipRow label={s('histFilter')}>
         <Chip label={s('histMissChip')} count={misses.size} selected={!all} data-en-hist-chip="miss" onclick={() => (picked = false)} />

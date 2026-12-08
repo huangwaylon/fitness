@@ -1,8 +1,8 @@
 <script lang="ts">
   // 英語すごろく's own screen's game (docs/sugoroku.md "The 3D board", routes/sugoroku): the board full-bleed under a top
-  // overlay (‹ ⋯ ✕ with the team's stars and the players' pills) and the turn's bottom sheet (TurnPanel; it folds to a
+  // overlay (「‹ 英語」 and ⋯ with the team's stars and the players' pills: a page, no ✕) and the turn's bottom sheet (TurnPanel; it folds to a
   // bar to see the board, and the camera frames the part the two leave) → Results (もう一度遊ぶ: Setup here, the same
-  // table). Played on one phone passed round (saved after every step: save.ts, so ‹ or ✕ mid-game leaves it to 続きから), or on
+  // table). Played on one phone passed round (saved after every step: save.ts, so 「‹ 英語」 mid-game leaves it to 続きから), or on
   // each player's own phone (online.svelte.ts: every action a move to the relay, the game the moves folded; a phone whose
   // turn it isn't watches, the player's panel live and read-only: view.ts). One rules path: an action is a move (online.ts applyMove), applied here when passed round,
   // sent when online. No ベル. Started from the tab (SugorokuMenu).
@@ -35,6 +35,7 @@
   import { loadContent } from '../content.ts';
   import { clearGame, loadGame, saveGame } from '../save.ts';
   import { s } from '../i18n.ts';
+  import { t } from '#lib/i18n/index.ts';
   import type { Who } from '#lib/types.ts';
   import { applyMove, folder, lengthCode, seatsCode, type Move } from '../online.ts';
   import { dropMiniPlays, listen, nameOf, online, relayNow, sendMove, sendView, startOnline, updateNeeded } from '../online.svelte.ts';
@@ -50,16 +51,16 @@
   interface Props {
     /** This phone's game (from the save) or the online one. */
     screen: 'local' | 'online';
-    /** ‹ or ✕ (or no game to resume): back to the island, the tab open. */
-    onclose: () => void;
+    /** 「‹ 英語」 (or no game to resume): back to the island, English Study open on its tab. */
+    onleave: () => void;
   }
-  let { screen, onclose }: Props = $props();
+  let { screen, onleave }: Props = $props();
   let view = $state<'play' | 'results' | 'setup'>('play');
   // (raw: a Game is replaced whole on each step, never changed in place)
   let game = $state.raw<Game | null>(null);
   /** Which game is shown: this phone's (passed round) or the online one (the moves folded). */
   let mode = $state<'local' | 'online'>(untrack(() => screen));
-  const close = () => onclose();
+  const close = () => onleave();
 
   // the words and lines (their own chunks, content.ts: tried once more after 1 s, then LoadError's もう一度), asked for as the screen opens
   // (raw: never proxied, so a second assignment is no change; each asked for only while missing and not on its way:
@@ -362,9 +363,12 @@
   } else hookStart('online', !!untrack(() => online.cur.g));
 </script>
 
+<!-- the page's way out, in the bar's lead (in-sheet size: 32): 「‹ 英語」, back to English Study on its tab -->
+{#snippet lead()}<NavButton kind="back" text={t('panel.english')} to={t('panel.english')} data-sg-leave onclick={close} />{/snippet}
+
   <div class="sg" data-sugoroku data-level={view}>
     {#if view === 'setup'}
-      <Setup people={peopleFor(me)} {me} {nameOf} bind:picked bind:levels bind:length bind:playMode onstart={start} onback={() => (view = 'results')} onclose={close} />
+      <Setup people={peopleFor(me)} {me} {nameOf} bind:picked bind:levels bind:length bind:playMode onstart={start} onback={() => (view = 'results')} backTo={s('results')} />
     {:else if view === 'play' && g && cur && ph && board}
       <!-- the board full-bleed, never resized by a phase: the top overlay and the turn's sheet are its insets -->
       <div class="play" data-sg-turn={g.turn} data-sg-phase={ph.k} style:--hud="{hudH}px">
@@ -383,7 +387,7 @@
               <span class="round">{lastRound ? s('lastRound') : s('round', { n: g.round })}</span>
             </span>
           {/snippet}
-          <NavBar pad title={s('title')} onback={close} onclose={close} trailing={tools} middle={team} />
+          <NavBar pad title={s('title')} {lead} trailing={tools} middle={team} />
           <div class="scores">
             {#each g.players as p, i (i)}
               <span class="score" class:now={i === g.turn} aria-current={i === g.turn ? 'true' : undefined} data-sg-score={i}>
@@ -435,10 +439,10 @@
         <p class="note centre" data-sg-end-note><Phrases text={mode === 'online' ? s('endNoteOnline') : s('endNote')} /></p>
       </Sheet>
     {:else if view === 'results' && g}
-      <Results {g} {lastTotal} {shells} onback={close} onclose={close} onagain={() => again(g)} />
+      <Results {g} {lastTotal} {shells} {lead} onagain={() => again(g)} />
     {:else if view === 'play'}
       <!-- (no game to show yet: the online one's moves and the words on their way, or a game of another build's rules) -->
-      <div class="top"><NavBar pad title={s('title')} onback={close} onclose={close} /></div>
+      <div class="top"><NavBar pad title={s('title')} {lead} /></div>
       <div class="body sheet-scroll">
         {#if mode === 'online' && updateNeeded()}<p class="card pad note" data-sg-update>{s('updateApp')}</p>
         {:else if failed}<LoadError text={s('offline')} onretry={load} />

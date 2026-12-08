@@ -1,5 +1,5 @@
 <script lang="ts">
-  // フレーズ (docs/english.md "フレーズ"): English Study's second tab, the deck (deck.ts) one card at a time, SET a set.
+  // フレーズ (docs/english.md "フレーズ"): English Study's second tab (and a level over a lesson with nothing to play), the deck (deck.ts) one card at a time, SET a set.
   // The card is PhraseCard's: its head the clip's thumbnail with 1/5 and show · title; on its back a say-it hint, then
   // 次へ ›. After SET: 「5枚見たよ · これまで N」, もう5枚 / ホームへ. (Its ☆ 復習に入れる fed the self-rated
   // フレーズの復習, retired for 聞けたセリフ on 2026-11-28: shelf.ts.)
@@ -24,7 +24,8 @@
   import { online } from '#lib/ui-state/online.svelte.ts';
   import type { Who } from '#lib/types.ts';
 
-  let { onhome, onclose }: { onhome: () => void; onclose: () => void } = $props();
+  /** On its tab: the sheet's title, no ‹; pushed over a lesson with nothing to play: フレーズ, ‹ back to it. */
+  let { onhome, onclose, onback = null, title = s('title'), backTo, closes }: { onhome: () => void; onclose: () => void; onback?: (() => void) | null; title?: string; backTo?: string; closes?: string } = $props();
 
   const me = untrack(() => (week.model?.me ?? 'A') as Who);
   const today = untrack(() => localDateAt(week.model?.now ?? Date.now()));
@@ -103,7 +104,7 @@
 </script>
 
 <section class="screen" data-en-phrases-tab>
-  <div class="top"><NavBar pad title={s('title')} {onclose} /></div>
+  <div class="top"><NavBar pad {title} {onback} {backTo} {onclose} {closes} /></div>
   <div class="body sheet-scroll">
     {#if ended}
       <article class="card pad end" data-en-deck-end>

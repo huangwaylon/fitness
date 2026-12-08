@@ -10,14 +10,17 @@ import { heldFor, liveTracks, micAsks, standInMic } from './mic.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
-test('the speech test from English Study’s ⚙: 音声認識テスト opens it, its sentences, ‹ back to English Study’s home', async ({ page }) => {
+test('the speech test from English Study’s ⚙: 音声認識テスト opens it, its sentences, 「‹ 英語」 back to English Study’s ⚙ (history as it was)', async ({ page }) => {
   await page.goto('?demo');
   await islandUp(page);
   await fromMenu(page, 'english', 'tap');
+  const was = await page.evaluate(() => history.length);
   await page.locator('dialog[open] [data-en-gear]').tap();
   await page.locator('dialog[open] [data-en-speech]').tap();
   const sp = page.locator('[data-speech]');
   await expect(sp).toBeVisible();
+  // a page's way back: the labelled pill, no ✕
+  await expect(sp.locator('.navbar [data-nav-close], .navbar [data-nav-back]')).toHaveCount(0);
   await expect(page).toHaveURL(/\/speech\?demo=?&from=en$/);
   await expect(sp.locator('[data-speech-at]')).toHaveAttribute('data-speech-at', '0');
   await expect(sp.locator('[data-speech-mic]')).toHaveAttribute('aria-disabled', 'true');
@@ -25,9 +28,13 @@ test('the speech test from English Study’s ⚙: 音声認識テスト opens it
   await expect(sp.locator('[data-speech-at]')).toHaveAttribute('data-speech-at', 'free');
   await sp.getByRole('button', { name: '次の文' }).tap();
   await expect(sp.locator('[data-speech-at]')).toHaveAttribute('data-speech-at', '0');
-  await sp.getByRole('button', { name: '戻る' }).tap();
-  await expect(page.locator('dialog[open] [data-english] [data-en-home]')).toBeVisible();
+  await sp.getByRole('button', { name: '英語に戻る' }).tap();
+  await expect(page.locator('dialog[open] [data-english] [data-en-settings]')).toBeVisible();
   expect(new URL(page.url()).searchParams.has('from')).toBe(false);
+  // (history.back(): no stray entry; its ‹ back to home)
+  expect(await page.evaluate(() => history.length)).toBe(was + 1);
+  await page.locator('dialog[open] [data-en-settings] [data-nav-back]').tap();
+  await expect(page.locator('dialog[open] [data-english] [data-en-home]')).toBeVisible();
 });
 
 /** A paired phone with 効果音 on, on /speech, its /stt answering `text` (the first `drop` uploads never reaching it);

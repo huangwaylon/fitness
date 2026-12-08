@@ -14,7 +14,7 @@
   import { harderOn, setHarder } from '../prefs.ts';
   import { cue } from '#lib/sound/cues.ts';
 
-  let { onback, onclose }: { onback: () => void; onclose: () => void } = $props();
+  let { onback, onclose, backTo, closes }: { onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
   const flags = $derived(flagsOf(week.model?.state.eflag ?? []));
   const open = $derived(flags.filter((f) => !f.done).length);
   const when = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'short' });
@@ -38,7 +38,7 @@
 </script>
 
 <section class="screen" data-en-settings>
-  <div class="top"><NavBar pad title={s('settings')} {onback} {onclose} /></div>
+  <div class="top"><NavBar pad title={s('settings')} {onback} {backTo} {onclose} {closes} /></div>
   <div class="body sheet-scroll">
     <button type="button" class="prow" role="switch" aria-checked={hard} data-sfx="self" data-en-hard onclick={toggleHard}>
       <span class="prl">{s('hard')}<small class="lines">{s('hardNote')}</small></span>

@@ -66,6 +66,12 @@ test('聞き取りチャレンジ at まとめ: no text first, a tile out of ord
   await card.locator('[data-en-catch-shelf]').tap();
   await expect(sheet(page).locator('[data-en-shelf-heard]')).toHaveAttribute('data-en-shelf-heard', '0');
   await expect(sheet(page).locator(`[data-en-shelf-card="waitress/${LINE.q}"] [data-en-shelf-arc]`)).toHaveText(/11\/4 ×0\.75・ヒント1\s*11\/7にまた/);
+  // a level over the lesson: ‹ (named after it) back to its まとめ, as it was (the lesson kept under it)
+  const chevron = page.locator('dialog[open] [data-nav-back]:visible');
+  await expect(chevron).toHaveAccessibleName('Rachel Is a Bad Waitressに戻る');
+  await chevron.tap();
+  await expect(lesson(page).locator('[data-en-end]')).toBeVisible();
+  await expect(card).toHaveAttribute('data-state', 'done');
 });
 
 test('聞けたセリフ: back on home three days on, first thing; caught first try at full speed, 聞けた and counted; the shelf’s card before → now, ▶ its segment', async ({ page }) => {

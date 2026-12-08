@@ -1,6 +1,7 @@
 <script lang="ts">
   // 英語すごろく's 結果 (docs/sugoroku.md "Rules"): a team game, no ranking: the team's stars against its goal, the
   // かいがら, each one's good thing, ふりかえり (Review) and 今日のことば; もう一度遊ぶ back to the setup, the same table.
+  import type { Snippet } from 'svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
@@ -16,16 +17,16 @@
     lastTotal: number | null;
     /** The game's かいがら for each of us (0: not played enough). */
     shells: number;
-    onback: () => void;
-    onclose: () => void;
+    /** The bar's lead: the page's 「‹ 英語」 (no ✕: a page's way out is its pill). */
+    lead: Snippet;
     onagain: () => void;
   }
-  let { g, lastTotal, shells, onback, onclose, onagain }: Props = $props();
+  let { g, lastTotal, shells, lead, onagain }: Props = $props();
   const stars = $derived(teamStars(g)), goal = $derived(teamGoal(g));
   const pairs = $derived(pairsOf(g));
 </script>
 
-<div class="top"><NavBar pad title={s('results')} {onback} {onclose} /></div>
+<div class="top"><NavBar pad title={s('results')} {lead} /></div>
 <div class="body sheet-scroll" data-sg-results>
   <div class="card pad podium" data-sg-team-end>
     <p class="win">{s('endTitle')}</p>

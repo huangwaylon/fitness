@@ -121,10 +121,41 @@ test('5 island → tent → ‹ しま, twice: no entry added past the first vis
   await expect(page).not.toHaveURL(/\/tent/);
 });
 
-test.fixme('6 英語 すごろく → /sugoroku → ‹ 英語 → 英語 on すごろく; the next opening on the remembered tab, no stale ask (WP5)', async ({ page }) => {
+test('6 英語 すごろく → /sugoroku → ‹ 英語 → 英語 on すごろく; the next opening on the remembered tab, no stale ask (WP5)', async ({ page }) => {
   await island(page);
   await fromMenu(page, 'english');
-  await expectLands(page, { sheets: 1 });
+  await expectLands(page, { sheets: 1, title: 'English Study', canBack: false });
+  const en = page.locator('dialog[open] [data-english]');
+  await page.locator('dialog[open] [data-en-tab="game"]').click();
+  await expect(en).toHaveAttribute('data-level', 'game');
+  // a game on its own screen (one entry pushed from the island's)
+  const was = await page.evaluate(() => history.length);
+  await page.locator('dialog[open] [data-sg-new]').click();
+  await page.locator('dialog[open] [data-sg-start]').click();
+  await expect(page).toHaveURL(/\/sugoroku\?.*m=local/);
+  await expectLands(page, { sheets: 0, history: was + 1 });
+  // the page's way back: 「‹ 英語」 (英語に戻る), no ✕ and no ‹ of a title bar
+  const pill = page.locator('[data-sg-leave]');
+  await expect(pill).toHaveAccessibleName('英語に戻る');
+  await expect(page.locator('[data-sugoroku] .navbar [data-nav-close], [data-sugoroku] .navbar [data-nav-back]')).toHaveCount(0);
+  await pill.click();
+  // the island's own entry again (history.back(): nothing added), 英語 on すごろく
+  await expect(page).not.toHaveURL(/sugoroku/);
+  await expect(en).toHaveAttribute('data-level', 'game');
+  await expectLands(page, { sheets: 1, history: was + 1 });
+  // ✕, then the next opening: the tab it was left on, not an ask
+  await close(page, 'x');
+  await expectLands(page, { sheets: 0 });
+  await fromMenu(page, 'english');
+  await expect(en).toHaveAttribute('data-level', 'game');
+  // ホーム picked, ✕ (Esc on a top level), and the next opening is on ホーム: the game's ask was taken once
+  await page.locator('dialog[open] [data-en-tab="home"]').click();
+  await expect(en).toHaveAttribute('data-level', 'home');
+  await close(page, 'esc');
+  await expectLands(page, { sheets: 0 });
+  await fromMenu(page, 'english');
+  await expect(en).toHaveAttribute('data-level', 'home');
+  expect((await navState(page)).canBack).toBe(false);
 });
 
 test('7 an undo banner (姿) outlives ✕ (WP1)', async ({ page }) => {

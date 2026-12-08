@@ -1,11 +1,16 @@
 <script lang="ts">
   // English Study's sheet (docs/english.md "The page"), its own chunk: a full sheet on the unified kit, three tabs (ホーム,
-  // フレーズ, すごろく: the kit's TabBar, shown on them only) and the levels pushed over them: the library, 聞けたセリフ (home's row, a return's or まとめ's link), これまでの記録 (home's row, 今週's link) and a
-  // play's page, a clip's lesson (‹ back to where it was opened from) and ⚙. Each opening starts on home (a lesson left part-way resumes from its card:
-  // lib/english/session.ts; フレーズ at its card: deck.ts). The island is paused under it (+page's sheetOpen).
+  // フレーズ, すごろく: the kit's TabBar, shown on them only; the one left on remembered for the session: ui-state/tabs)
+  // and the levels pushed over them (ui-state/levels NavLevels: ‹ one back, named after the level below, ✕ the sheet):
+  // the library, 聞けたセリフ (home's row, a return's, or まとめ's link: then over the lesson), これまでの記録 (home's row,
+  // 今週's link) and a play's page, a clip's lesson, ⚙, and フレーズ over a lesson with nothing to play. A lesson under
+  // 聞けたセリフ or フレーズ stays mounted, unseen and paused (its まとめ and its player kept for ‹). Each opening starts
+  // on its remembered tab with no level, or what show(arg) asked for, taken once (lazySheet take(): never a stale one).
+  // The island is paused under it (+page's sheetOpen).
   import Sheet from '#lib/components/ui/Sheet.svelte';
   import TabBar from '#lib/components/ui/TabBar.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';
+  import NavBar from '#lib/components/ui/NavBar.svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { english } from '../open.svelte.ts';
@@ -18,40 +23,66 @@
   import Shelf from './Shelf.svelte';
   import HistoryPlay from './HistoryPlay.svelte';
   import { metaById } from '../data.ts';
+  import { playsOf } from '../progress.ts';
   import { s } from '../i18n.ts';
   import { count as tally } from '#lib/sync/log.ts';
-  import { i18n } from '#lib/i18n/index.ts';
+  import { i18n, t } from '#lib/i18n/index.ts';
+  import { formatDate } from '#lib/i18n/format.ts';
+  import { week } from '#lib/store/week.svelte.ts';
+  import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
+  import { rememberTab } from '#lib/ui-state/tabs.svelte.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
   type Tab = 'home' | 'phrases' | 'game';
-  /** A lesson's opener: home, the library, or a play's page in これまでの記録 (its key). */
-  type From = 'home' | 'library' | { play: string };
-  type Level = { k: Tab } | { k: 'library' } | { k: 'history' } | { k: 'play'; key: string } | { k: 'lesson'; id: string; from: From } | { k: 'settings' } | { k: 'shelf' };
-  let level = $state<Level>({ k: 'home' });
+  type Level = { k: 'library' } | { k: 'history' } | { k: 'play'; key: string } | { k: 'lesson'; id: string } | { k: 'settings' } | { k: 'shelf' } | { k: 'phrases' };
+  const tab = rememberTab<Tab>('english', 'home', ['home', 'phrases', 'game']);
+  let el = $state<HTMLElement>();
+  /** The shown level's box (its depth: the lesson kept under 聞けたセリフ has its own). */
+  const box = (d: number) => el?.querySelector<HTMLElement>(`[data-en-depth="${d}"]`);
+  const titleOf = (l: Level | null): string => {
+    if (!l) return s('title');
+    if (l.k === 'lesson') return metaById(l.id)?.title ?? s('title');
+    if (l.k === 'play') {
+      const p = playsOf(week.model?.state.listen ?? [], week.model?.me ?? 'A').find((x) => x.key === l.key);
+      return p ? formatDate(p.d) : s('history');
+    }
+    return l.k === 'library' ? s('library') : l.k === 'history' ? s('history') : l.k === 'settings' ? s('settings') : l.k === 'shelf' ? s('shelfTitle') : s('tabPhrases');
+  };
+  const levels: NavLevels<Level> = new NavLevels<Level>({ scroller: (): Element | null | undefined => box(levels.depth)?.querySelector('.sheet-scroll'), root: () => el, title: titleOf });
   /** The library's chip, collection and rows shown, kept while one of its lessons is open. */
   let filter = $state('');
   let col = $state('');
   let count = $state(20);
-  /** これまでの記録's rows shown and its scroll, kept while a play's page is open. */
+  /** これまでの記録's rows shown, kept while a play's page is open. */
   let histCount = $state(20);
-  let histScroll = $state(0);
-  /** すごろく's tab: its menu shown (the tab bar with it), and an invitation's 参加 (english.show('sugoroku')). */
+  /** すごろく's tab: its menu shown (the tab bar with it). */
   let gameTop = $state(true);
-  let askSeen: unknown = null;
-  // every opening on home: put back as the sheet closes, so a reopen never mounts the level it was left on (a lesson
-  // mounted only to be let go: its player made, then torn down); a fresh english.show('game') opens on すごろく's tab
+  // every opening at its tab's top: put back as the sheet closes (a reopen never mounts the level it was left on: a
+  // lesson mounted only to be let go, its player made, then torn down); an ask (show('game'), show('settings')) once
   $effect(() => {
-    if (!open) return void ((level = { k: 'home' }), (filter = ''), (col = ''), (count = 20), (histCount = 20), (histScroll = 0), (gameTop = true));
-    const ask = english.ask;
-    if (ask === askSeen) return;
-    askSeen = ask;
-    level = { k: ask?.arg === 'game' ? 'game' : 'home' };
+    if (!open) return void (levels.reset(), (filter = ''), (col = ''), (count = 20), (histCount = 20), (gameTop = true));
+    void english.ask;
+    const ask = english.take();
+    if (!ask) return;
+    levels.reset();
+    if (ask.arg === 'game') tab.current = 'game';
+    else ((tab.current = 'home'), (levels.stack = [{ k: 'settings' }]));
   });
-  const clip = $derived.by(() => { const l = level; return l.k === 'lesson' ? (metaById(l.id) ?? null) : null; });
-  const tab = $derived<Tab | null>(level.k === 'home' || level.k === 'phrases' || (level.k === 'game' && gameTop) ? level.k : null);
+  const top = $derived(levels.top);
+  /** The lesson on top, or under 聞けたセリフ / フレーズ pushed from it (kept, unseen). */
+  const lessonAt = $derived.by(() => {
+    const st = levels.stack, i = st.findLastIndex((l) => l.k === 'lesson');
+    return i >= 0 && i >= st.length - 2 ? i : -1;
+  });
+  const lessonLvl = $derived(lessonAt >= 0 ? (levels.stack[lessonAt] as { k: 'lesson'; id: string }) : null);
+  const clip = $derived(lessonLvl ? (metaById(lessonLvl.id) ?? null) : null);
+  const covered = $derived(lessonAt >= 0 && lessonAt < levels.depth - 1);
+  const shownTab = $derived<Tab | null>(!top && (tab.current !== 'game' || gameTop) ? tab.current : null);
   const TABS = [{ id: 'home', label: s('tabHome'), icon: 'play' }, { id: 'phrases', label: s('tabPhrases'), icon: 'quote' }, { id: 'game', label: s('tabGame'), icon: 'dice' }] as const;
   const close = () => (open = false);
-  /** すごろく's game on its own screen (the 3D board: /sugoroku), the sheet closed. */
+  /** What ✕ closes, for VoiceOver (「英語を閉じる」). */
+  const closes = t('panel.english');
+  /** すごろく's game on its own screen (the 3D board: /sugoroku), the sheet closed; its 「‹ 英語」 back on this tab. */
   const toBoard = (m: 'local' | 'online') => {
     open = false;
     // (the page's own query kept: ?demo and the e2e's hooks, as the rooms' doors do)
@@ -59,46 +90,59 @@
     q.set('m', m);
     void goto(`${resolve('/sugoroku')}?${q}`);
   };
-  const home = () => ((level = { k: 'home' }), (col = ''), (histCount = 20), (histScroll = 0));
-  const lessonFrom = (from: From) => (id: string) => (level = { k: 'lesson', id, from });
-  function back(): void {
-    const from = level.k === 'lesson' ? level.from : 'home';
-    level = from === 'library' ? { k: 'library' } : typeof from === 'object' ? { k: 'play', key: from.play } : { k: 'home' };
-  }
+  const go = (l: Level, focus: string | null = null) => levels.go(l, focus);
+  const back = () => levels.back();
+  /** フレーズ's ホームへ: the home tab, no level. */
+  const home = () => (levels.reset(), (tab.current = 'home'));
+  const nav = $derived({ onback: back, onclose: close, backTo: levels.under, closes });
 </script>
 
 <Sheet bind:open tunes label={s('title')} variant="full" timed="english" name="english">
-  <div class="en" lang={i18n.locale} data-english data-level={level.k}>
-    <div class="panel" id="en-panel" role={tab ? 'tabpanel' : undefined} aria-labelledby={tab ? `en-tab-${tab}` : undefined}>
-      {#if clip}
-        {#key clip.id}<Lesson {clip} onback={back} onclose={close} onphrases={() => (level = { k: 'phrases' })} onshelf={() => (level = { k: 'shelf' })} />{/key}
-      {:else if level.k === 'settings'}
-        <Settings onback={home} onclose={close} />
-      {:else if level.k === 'shelf'}
-        <Shelf onback={home} onclose={close} />
-      {:else if level.k === 'history'}
-        <History bind:count={histCount} bind:scroll={histScroll} onopen={(key) => (level = { k: 'play', key })} onback={home} onclose={close} />
-      {:else if level.k === 'play'}
-        {@const key = level.key}
-        <HistoryPlay {key} onagain={lessonFrom({ play: key })} onback={() => (level = { k: 'history' })} onclose={close} />
-      {:else if level.k === 'library'}
-        <Library bind:filter bind:col bind:count onopen={lessonFrom('library')} onback={home} onclose={close} />
-      {:else if level.k === 'game'}
-        <!-- 英語すごろく (lib/sugoroku): its own chunk -->
-        <Lazy load={() => import('#lib/sugoroku/components/SugorokuMenu.svelte')}>
-          {#snippet children(Game)}<Game active={open} title={s('title')} onclose={close} ontop={(t) => (gameTop = t)} onscreen={toBoard} />{/snippet}
-        </Lazy>
-      {:else if level.k === 'phrases'}
-        <Phrases onhome={home} onclose={close} />
-      {:else}
-        <Home onopen={lessonFrom('home')} onlibrary={() => (level = { k: 'library' })} onhistory={() => (tally('act:english.history.open'), (level = { k: 'history' }))} onshelf={() => (tally('act:english.shelf.open'), (level = { k: 'shelf' }))} onsettings={() => (level = { k: 'settings' })} onclose={close} />
+  <div class="en" lang={i18n.locale} data-english data-level={top?.k ?? tab.current} bind:this={el}>
+    <div class="panel" id="en-panel" role={shownTab ? 'tabpanel' : undefined} aria-labelledby={shownTab ? `en-tab-${shownTab}` : undefined}>
+      {#if clip && lessonLvl}
+        <div class="lvl" data-en-depth={lessonAt + 1} hidden={covered} inert={covered} in:levelMotion={levels} out:levelMotion={levels}>
+          {#key clip.id}<Lesson {clip} {covered} {...nav} backTo={titleOf(levels.stack[lessonAt - 1] ?? null)} onphrases={() => go({ k: 'phrases' })} onshelf={() => go({ k: 'shelf' })} />{/key}
+        </div>
       {/if}
+      {#key top}
+        {#if top?.k !== 'lesson'}
+          <div class="lvl" data-en-depth={levels.depth} in:levelMotion={levels} out:levelMotion={levels}>
+            {#if top?.k === 'settings'}
+              <Settings {...nav} />
+            {:else if top?.k === 'shelf'}
+              <Shelf {...nav} />
+            {:else if top?.k === 'history'}
+              <History bind:count={histCount} onopen={(key) => go({ k: 'play', key }, `[data-en-play="${key}"]`)} {...nav} />
+            {:else if top?.k === 'play'}
+              {@const key = top.key}
+              <HistoryPlay {key} onagain={(id) => go({ k: 'lesson', id })} {...nav} />
+            {:else if top?.k === 'library'}
+              <Library bind:filter bind:col bind:count onopen={(id) => go({ k: 'lesson', id })} {...nav} />
+            {:else if top?.k === 'phrases'}
+              <Phrases title={s('tabPhrases')} onhome={home} {...nav} />
+            {:else if tab.current === 'game'}
+              <!-- 英語すごろく (lib/sugoroku): its own chunk; its title bar while it loads or failed -->
+              <Lazy load={() => import('#lib/sugoroku/components/SugorokuMenu.svelte')}>
+                {#snippet children(Game)}<Game active={open} title={s('title')} {closes} onclose={close} ontop={(v) => (gameTop = v)} onscreen={toBoard} />{/snippet}
+                {#snippet bar()}<NavBar pad title={s('title')} {closes} onclose={close} />{/snippet}
+              </Lazy>
+            {:else if tab.current === 'phrases'}
+              <Phrases onhome={home} onclose={close} {closes} />
+            {:else}
+              <Home {closes} onopen={(id) => go({ k: 'lesson', id })} onlibrary={() => go({ k: 'library' })} onhistory={() => (tally('act:english.history.open'), go({ k: 'history' }))} onshelf={() => (tally('act:english.shelf.open'), go({ k: 'shelf' }))} onsettings={() => go({ k: 'settings' }, '[data-en-gear]')} onclose={close} />
+            {/if}
+          </div>
+        {/if}
+      {/key}
     </div>
-    {#if tab}<TabBar items={TABS} value={tab} label={s('tabs')} attr="en-tab" panel="en-panel" onpick={(k) => (level = { k })} />{/if}
+    {#if shownTab}<TabBar items={TABS} value={shownTab} label={s('tabs')} attr="en-tab" panel="en-panel" scroller={() => box(0)?.querySelector('.sheet-scroll')} onpick={(k) => (tab.current = k)} />{/if}
   </div>
 </Sheet>
 
 <style>
   .en { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
   .panel { position: relative; flex: 1; min-height: 0; }
+  .lvl { position: absolute; inset: 0; }
+  .lvl[hidden] { display: none; }
 </style>

@@ -31,7 +31,7 @@
   import type { ClipMeta as Clip } from '../catalog.ts';
   import type { Who } from '#lib/types.ts';
 
-  let { onopen, onlibrary, onhistory, onshelf, onsettings, onclose }: { onopen: (id: string) => void; onlibrary: () => void; onhistory: () => void; onshelf: () => void; onsettings: () => void; onclose: () => void } = $props();
+  let { onopen, onlibrary, onhistory, onshelf, onsettings, onclose, closes }: { onopen: (id: string) => void; onlibrary: () => void; onhistory: () => void; onshelf: () => void; onsettings: () => void; onclose: () => void; closes?: string } = $props();
 
   const m = $derived(week.model);
   const me = $derived<Who>(m?.me ?? 'A');
@@ -105,7 +105,7 @@
 
 <section class="screen" data-en-home>
   <div class="top">
-    <NavBar pad title={s('title')} {onclose}>
+    <NavBar pad title={s('title')} {onclose} {closes}>
       {#snippet trailing()}<NavButton kind="tool" icon="gear" label={s('settings')} sfx="open" data-en-gear onclick={onsettings} />{/snippet}
     </NavBar>
   </div>

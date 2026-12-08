@@ -517,9 +517,12 @@ test('⚑ 報告 on a question and on the clip, a kind and a note or neither; �
   const fs = page.locator('dialog[open] [data-en-flag-sheet="clip"]');
   await expect(fs).toContainText('この動画全体');
   await expect(fs.locator('[data-en-kind="other"]')).toHaveAttribute('aria-checked', 'true');
-  await fs.locator('[data-en-flag-send]').click();
-  await expect(page.locator('dialog[open] [data-en-flag-thanks]')).toBeVisible();
-  await page.locator('dialog[open] [data-en-flag-thanks] + .btn').click();
+  // 送る: the form's one verb, in the sheet's footer bar; sent, ✕ only (no ‹ back into it, no second 閉じる)
+  await page.locator('dialog[open] [data-en-flag-send]').click();
+  const thanks = page.locator('dialog[open]:has([data-en-flag-thanks])');
+  await expect(thanks.locator('[data-en-flag-thanks]')).toBeVisible();
+  await expect(thanks.locator('[data-en-flag-send], [data-nav-back], .fl .btn')).toHaveCount(0);
+  await thanks.locator('[data-nav-close]').click();
   await lesson(page).locator('[data-en-to-q]').click();
   // the question's: a quiet link at the card's foot, under its choices, a full hit
   const qf = lesson(page).locator('[data-en-flag="0"]');
@@ -533,8 +536,13 @@ test('⚑ 報告 on a question and on the clip, a kind and a note or neither; �
   await expect(fq).toContainText(`質問 1：${q0.stem}`);
   await fq.locator('[data-en-kind="answer"]').click();
   await fq.locator('[data-en-flag-note]').fill('salary の前が聞こえない');
-  await fq.locator('[data-en-flag-send]').click();
-  await page.locator('dialog[open] [data-en-flag-thanks] + .btn').click();
+  // a note typed: ✕ asks first (編集を続ける keeps it)
+  await page.locator('dialog[open]:has([data-en-flag-sheet="0"]) [data-nav-close]').click();
+  await expect(page.locator('dialog[open] [data-discard-ask]')).toBeVisible();
+  await page.locator('dialog[open] [data-discard-keep]').click();
+  await expect(fq.locator('[data-en-flag-note]')).toHaveValue('salary の前が聞こえない');
+  await page.locator('dialog[open] [data-en-flag-send]').click();
+  await page.locator('dialog[open]:has([data-en-flag-thanks]) [data-nav-close]').click();
   // ⚙ → 報告した内容: newest first, both 確認待ち
   await page.locator('dialog[open] [data-en-lesson] .navbar .back').click();
   await sheet(page).locator('[data-en-gear]').click();

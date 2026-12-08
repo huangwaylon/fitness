@@ -36,8 +36,10 @@
     onscreen: (mode: 'local' | 'online') => void;
     /** The tab's title: the sheet's own (English Study keeps one title across its tabs, as 旅行 does); else すごろく's. */
     title?: string;
+    /** What ✕ closes, for VoiceOver (「英語を閉じる」). */
+    closes?: string;
   }
-  let { active, onclose, ontop, onscreen, title }: Props = $props();
+  let { active, onclose, ontop, onscreen, title, closes }: Props = $props();
   let view = $state<'menu' | 'how' | 'setup'>('menu');
   $effect(() => ontop?.(view === 'menu'));
   let saved = $state.raw(loadGame());
@@ -101,7 +103,7 @@
 
 <div class="sg" data-sugoroku data-level={view}>
   {#if view === 'menu'}
-    <div class="top"><NavBar pad title={title ?? s('title')} {onclose} /></div>
+    <div class="top"><NavBar pad title={title ?? s('title')} {onclose} {closes} /></div>
     <div class="body sheet-scroll">
       {#if card && online.cur.log[0]}
         <!-- the online game running with me in it: its card first, 参加 back into its screen -->
@@ -126,10 +128,10 @@
       </div>
     </div>
   {:else if view === 'how'}
-    <div class="top"><NavBar pad title={s('howTo')} onback={() => (view = 'menu')} {onclose} /></div>
+    <div class="top"><NavBar pad title={s('howTo')} onback={() => (view = 'menu')} backTo={title ?? s('title')} {onclose} {closes} /></div>
     <div class="body sheet-scroll"><div class="card pad"><HowTo /></div></div>
   {:else}
-    <Setup {people} {me} {nameOf} bind:picked bind:levels bind:length bind:playMode onstart={start} onback={() => (view = 'menu')} {onclose} />
+    <Setup {people} {me} {nameOf} bind:picked bind:levels bind:length bind:playMode onstart={start} onback={() => (view = 'menu')} backTo={title ?? s('title')} {onclose} {closes} />
   {/if}
 </div>
 

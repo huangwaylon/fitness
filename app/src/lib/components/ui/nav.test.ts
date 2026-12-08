@@ -94,7 +94,7 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
       const back = t.match(/\sonback=\{([^}]*)\}/)?.[1].trim(), close = t.match(/\sonclose=\{([^}]*)\}/)?.[1].trim();
       return !!back && back === close;
     })).map((x) => x.f);
-    only(same, ['lib/sugoroku/components/SugorokuPlay.svelte']);
+    only(same, []);
   });
 
   it('✕ comes from a title bar’s end slot (NavBar onclose), or a floating map disc or map card (NavButton float / the cards)', () => {
@@ -123,8 +123,7 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     const bare = svelte.filter((x) => /<Sheet\b/.test(x.src) && field.test(x.src) && !/\sdirty=|guardForm\(|navNoDraft/.test(x.src)).map((x) => x.f);
     only(bare, [
       'lib/components/bots/GymDayEditor.svelte', 'lib/components/editor/Editor.svelte', 'lib/components/editor/ResetConfirm.svelte', 'lib/components/look/LookPage.svelte',
-      'lib/components/shares/SharesSheet.svelte', 'lib/components/tent/TentEdit.svelte',
-      'lib/english/components/FlagSheet.svelte'
+      'lib/components/shares/SharesSheet.svelte', 'lib/components/tent/TentEdit.svelte'
     ]);
   });
 
@@ -141,13 +140,13 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     const ROUTES = svelte.filter((x) => /^routes\/.+\+page\.svelte$/.test(x.f) || ['lib/components/rooms/RoomShell.svelte', 'lib/components/board/BoardView.svelte', 'lib/components/editor/EditorPage.svelte'].includes(x.f));
     expect(ROUTES.length).toBeGreaterThan(8);
     const bad = ROUTES.filter((x) => tags(x.src, 'NavBar').some((t) => /\son(back|close)\b|\{on(back|close)\}/.test(t)) || tags(x.src, 'NavButton').some((t) => /\skind="back"/.test(t) && !/\stext=/.test(t))).map((x) => x.f);
-    only(bad, ['routes/speech/+page.svelte']);
+    only(bad, []);
   });
 
   it('a room or a route leaves through ui-state/leave.ts (no goto(resolve(\'/\'))); Kit’s shallow history only there', () => {
     const LEAVE = 'lib/ui-state/leave.ts';
     const home = app.filter((x) => x.f !== LEAVE && /goto\(\s*(?:`\$\{)?resolve\('\/'\)/.test(x.src)).map((x) => x.f);
-    only(home, ['routes/speech/+page.svelte', 'routes/sugoroku/+page.svelte']);
+    only(home, []);
     const shallow = app.filter((x) => x.f !== LEAVE && (/import\s*\{[^}]*\b(pushState|replaceState)\b[^}]*\}\s*from\s*'\$app\/navigation'/.test(x.src) || /\b(shallow|replaceState):\s*true/.test(x.src))).map((x) => x.f);
     only(shallow, []);
   });

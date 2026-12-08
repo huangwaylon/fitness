@@ -32,8 +32,11 @@ added), fetched when its lesson opens; home prefetches today's, next, part-way a
 `island-english-v1`, never precached. `app/scripts/load-budget.ts`: the sheet's chunk ≤ 80 KB gzipped.
 
 ## The page
-Tabs **ホーム · フレーズ · すごろく** ([sugoroku.md](sugoroku.md)); levels pushed over them (library, lesson, これまでの記録,
-⚙ with [speech-test](speech-test.md) and 報告した内容). ‹ goes back one level, ✕ closes.
+Tabs **ホーム · フレーズ · すごろく** ([sugoroku.md](sugoroku.md)), the one left on kept for the session
+(`ui-state/tabs.svelte.ts`); levels pushed over them (`ui-state/levels.svelte.ts`: library, lesson, これまでの記録, ⚙ with
+[speech-test](speech-test.md) and 報告した内容; 聞けたセリフ, and フレーズ from a lesson with nothing to play, pushed over the
+lesson, which stays mounted and paused under them). ‹ goes back one level (named for VoiceOver after the one below), ✕
+closes. /sugoroku and /speech are pages: their 「‹ 英語」 goes back (`ui-state/leave.ts`) to the すごろく tab or ⚙.
 - **The pill's dot** (`due.ts englishDue`): while today has no まとめ and the week is under 3 days; no push.
 - **Home**: 今日の動画 (`progress.ts dailyOf`; 別の動画にする skips 14 days), 今週, これまでの記録, ライブラリ; もう一度 a
   finished clip with new questions at most weekly (`reviewOf`). A member sees the partner's line.
