@@ -24,55 +24,15 @@
 //             `xcrun simctl openurl` (test mode set by a same-origin page first) and click in the Simulator's window.
 // Once per Mac: nothing (the script turns on Safari's Remote Automation in the simulator); safaridriver ships with
 // macOS. On demand only (no Mac runs it on a schedule).
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { flag, opt, simulator, sleep, stamp } from './iosSim.ts';
 
-const args = process.argv.slice(2);
-const opt = (name: string, def: string) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : def;
-};
 const URL_ = opt('--url', 'https://island-fund.pages.dev/?demo');
-const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-const OUT = opt('--out', join(import.meta.dirname, '..', 'test-results', 'ios-sim', stamp));
-const PORT = 4730 + Math.floor(Math.random() * 50);
+const OUT = opt('--out', join(import.meta.dirname, '..', 'test-results', 'ios-sim', stamp()));
 mkdirSync(OUT, { recursive: true });
-
-// ---- the simulator ----
-type Dev = { udid: string; name: string; state: string; isAvailable: boolean };
-const list = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'available', '-j'], { encoding: 'utf8' })) as { devices: Record<string, Dev[]> };
-const runtimes = Object.keys(list.devices).filter((r) => r.includes('iOS')).sort((a, b) => {
-  const v = (r: string) => (r.match(/iOS-(\d+)-(\d+)/) ?? []).slice(1).map(Number);
-  const [a1, a2] = v(a), [b1, b2] = v(b);
-  return b1 - a1 || b2 - a2;
-});
-const wantName = opt('--device', '');
-let dev: Dev | undefined, runtime = '';
-for (const r of runtimes) {
-  dev = list.devices[r].find((d) => (wantName ? d.name === wantName : /^iPhone \d/.test(d.name)));
-  if (dev) {
-    runtime = r;
-    break;
-  }
-}
-if (!dev) throw new Error('no iPhone simulator available (Xcode → Settings → Platforms)');
-const ios = runtime.replace(/.*iOS-/, '').replace('-', '.');
-console.log(`simulator: ${dev.name}, iOS ${ios}`);
-if (dev.state !== 'Booted') execFileSync('xcrun', ['simctl', 'boot', dev.udid]);
-// ---- WebDriver ----
-const driver = spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
-const wd = async (method: string, path: string, body?: unknown) => {
-  const r = await fetch(`http://127.0.0.1:${PORT}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  const j = (await r.json()) as { value: unknown };
-  if (!r.ok) throw new Error(`${method} ${path}: ${JSON.stringify(j.value).slice(0, 300)}`);
-  return j.value;
-};
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-let sid = '';
-const run = async <T,>(script: string, ...a: unknown[]): Promise<T> => (await wd('POST', `/session/${sid}/execute/sync`, { script, args: a })) as T;
-const runAsync = async <T,>(script: string, ...a: unknown[]): Promise<T> => (await wd('POST', `/session/${sid}/execute/async`, { script, args: a })) as T;
-const shot = async (name: string) => writeFileSync(join(OUT, `${name}.png`), Buffer.from((await wd('GET', `/session/${sid}/screenshot`)) as string, 'base64'));
+const { dev, ios, wd, run, runAsync, shot, start, end } = simulator(OUT, 4730 + Math.floor(Math.random() * 50));
 
 /** The frames over `ms`: their count, the gaps' median and 95th, the long ones (> 50 ms). */
 const FRAMES = `const [ms, done] = arguments; const t = []; const end = performance.now() + ms;
@@ -82,25 +42,17 @@ const FRAMES = `const [ms, done] = arguments; const t = []; const end = performa
 
 const report: Record<string, unknown> = { when: new Date().toISOString(), device: dev.name, ios, url: URL_ };
 try {
-  for (let i = 0; i < 20 && !sid; i++) {
-    try {
-      const s = (await wd('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': dev.udid } } })) as { sessionId: string };
-      sid = s.sessionId;
-    } catch (e) {
-      if (i === 19) throw e;
-      await sleep(1000);
-    }
-  }
+  await start();
   // a page of the site that isn't the app first: test mode allowed (`?demo` works only with it, ui-state/testMode.ts),
   // the seed put in, then the page
-  await wd('POST', `/session/${sid}/url`, { url: new URL('manifest.webmanifest', URL_).href });
+  await wd('POST', `/url`, { url: new URL('manifest.webmanifest', URL_).href });
   await run(`localStorage.setItem('e2e.testMode', '1');`);
   const seed = opt('--seed', '');
   if (seed) await run(`for (const [k, v] of Object.entries(arguments[0])) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));`, JSON.parse(readFileSync(seed, 'utf8')));
-  if (args.includes('--money')) await moneyShots();
+  if (flag('--money')) await moneyShots();
   else {
   const t0 = Date.now();
-  await wd('POST', `/session/${sid}/url`, { url: URL_ });
+  await wd('POST', `/url`, { url: URL_ });
   // the page's errors from here on (the load's own are in its console: the 3D island's loaded() says it came up)
   await run(`window.__iosErrs = []; addEventListener('error', (e) => __iosErrs.push(String(e.message).slice(0, 200))); addEventListener('unhandledrejection', (e) => __iosErrs.push('rejection: ' + String(e.reason).slice(0, 200)));`);
   let loaded = false;
@@ -117,9 +69,7 @@ try {
 } catch (e) {
   report.failure = String(e);
 } finally {
-  if (sid) await wd('DELETE', `/session/${sid}`).catch(() => {});
-  driver.kill();
-  if (!args.includes('--keep')) execFileSync('xcrun', ['simctl', 'shutdown', dev.udid]);
+  await end();
 }
 
 /** `--boots N`: warm launches (the service worker controlling, its caches full: the first load registered it), each
@@ -127,13 +77,13 @@ try {
  *  URL with `checks=0` (no shader checks: docs/ops/perf.md "Measuring"). */
 async function bootRuns(n: number) {
   for (let i = 0; i < 60 && !(await run<boolean>('return !!navigator.serviceWorker && !!navigator.serviceWorker.controller;')); i++) {
-    if (i % 10 === 9) await wd('POST', `/session/${sid}/url`, { url: URL_ });
+    if (i % 10 === 9) await wd('POST', `/url`, { url: URL_ });
     await sleep(1000);
   }
   await sleep(3000);
   const rows: Record<string, number | string | boolean>[] = [];
   for (let i = 0; i < n; i++) {
-    await wd('POST', `/session/${sid}/url`, { url: `${URL_}${URL_.includes('?') ? '&' : '?'}boot=${i}` });
+    await wd('POST', `/url`, { url: `${URL_}${URL_.includes('?') ? '&' : '?'}boot=${i}` });
     let r: Record<string, number | string | boolean> | null = null;
     for (let k = 0; k < 60 && !r; k++) {
       r = await run<typeof r>('return window.__world3d && window.__world3d.boot ? window.__world3d.boot() : null;').catch(() => null);
@@ -158,9 +108,9 @@ async function tap(sel: string) {
   const at = await run<[number, number] | null>(`const e = document.querySelector(arguments[0]); if (!e) return null; e.scrollIntoView({ block: 'nearest' });
     const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];`, sel);
   if (!at) throw new Error(`no ${sel} to tap`);
-  await wd('POST', `/session/${sid}/actions`, { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
+  await wd('POST', `/actions`, { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
     { type: 'pointerMove', duration: 0, origin: 'viewport', x: at[0], y: at[1] }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 80 }, { type: 'pointerUp', button: 0 }] }] });
-  await wd('DELETE', `/session/${sid}/actions`).catch(() => {});
+  await wd('DELETE', `/actions`).catch(() => {});
 }
 async function until(sel: string, ms = 20000) {
   for (let t = 0; t < ms; t += 250) {
@@ -201,12 +151,12 @@ async function moneyShots() {
     await shot(`${name}-toast`);
     return run(measure);
   };
-  await wd('POST', `/session/${sid}/url`, { url: new URL(`money/?demo&${day}`, URL_).href });
+  await wd('POST', `/url`, { url: new URL(`money/?demo&${day}`, URL_).href });
   await until('[data-money-app="ready"] [data-money]');
   await sleep(1500);
   await shot('money-top');
   report.money = { top: await run(measure), toast: await addOne('money') };
-  await wd('POST', `/session/${sid}/url`, { url: new URL(`?demo&${day}`, URL_).href });
+  await wd('POST', `/url`, { url: new URL(`?demo&${day}`, URL_).href });
   await until('[data-hud-menu]', 60000);
   await sleep(2500);
   if ((await run<string | null>(`return document.querySelector('[data-hud-menu]').getAttribute('aria-expanded');`)) !== 'true') await tap('[data-hud-menu]');
