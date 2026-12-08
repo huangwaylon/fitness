@@ -475,7 +475,7 @@ describe('a `trails` share read live, and its photos (ShareCore.read, ShareCore.
     for (const c of 'abcdef12') pictures.set(IMG(c), `bytes ${c}`);
     store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, log: (e, d) => logged.push([e, d]) });
     // (the record's hike_img, here a map: the test of the table itself is himg.test's)
-    (store as unknown as { himgGet: (id: string) => unknown }).himgGet = (id: string) => (pictures.has(id) ? { type: 'image/jpeg', bytes: new TextEncoder().encode(pictures.get(id)) } : null);
+    (store as unknown as { imgGet: (k: string, id: string) => unknown }).imgGet = (_k: string, id: string) => (pictures.has(id) ? { type: 'image/jpeg', bytes: new TextEncoder().encode(pictures.get(id)) } : null);
   });
   const pic = (t: string, key: string, n: number, s: 'th' | 'full' = 'th') => store.share.pic({ t, key, n, s });
   const text = (r: ReturnType<typeof pic>) => (r.status === 200 ? new TextDecoder().decode(r.bytes) : r.status);

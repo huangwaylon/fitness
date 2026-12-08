@@ -3,7 +3,7 @@
 // cap), `GET /img/<id>` (no key, long private cache), and the record's side: an op naming it (the guest's own, another's
 // forbidden), the sweep, the dump and its load, the admin's img-set (as the owner, by foodAccept; a dry run first).
 import { beforeEach, describe, expect, it } from 'vitest';
-import { IMG_GC_MS, IMG_LIVE_MAX, IMG_MAX, imgCheck, imgGetRoute, imgPostRoute, imgRows, type ImgEnv } from '../src/img.ts';
+import { IMG_GC_MS, IMG_KINDS, IMG_LIVE_MAX, IMG_MAX, imgCheck, imgGetRoute, imgPostRoute, imgRows, imgTable, type ImgEnv } from '../src/img.ts';
 import { b64 } from '../src/bytes.ts';
 import { StoreCore } from '../src/store.ts';
 import { keyOwner } from '../src/auth.ts';
@@ -56,12 +56,12 @@ describe('POST /img and GET /img/<id>', () => {
   });
   const env = (o: Partial<ImgEnv> = {}): ImgEnv => ({
     allowed: ORIGIN, roleOf: (k) => keyOwner(k, keys), spend: async (r) => log.spend(`img:${r}`, 5),
-    put: (r, id, b) => store.imgPut(r, id, b), log: (evs) => logged.push(...evs), now: () => now, ...o
+    put: (r, id, b) => store.imgPut('food', r, id, b), log: (evs) => logged.push(...evs), now: () => now, kind: IMG_KINDS.food, ...o
   });
   const post = async (b: Uint8Array, o: { id?: string; key?: string; type?: string } = {}) => imgPostRoute(new Request(`https://relay/img?id=${o.id ?? (await idOf(b))}`, {
     method: 'POST', body: b as Uint8Array<ArrayBuffer>, headers: { Origin: ORIGIN, 'Content-Type': o.type ?? (b[0] === 0xff ? 'image/jpeg' : 'image/webp'), Authorization: `Bearer ${o.key ?? KEY_A}` }
   }), env());
-  const get = (id: string) => imgGetRoute(new Request(`https://relay/img/${id}`, { headers: { Origin: ORIGIN } }), id, { allowed: ORIGIN, get: async (i) => store.imgGet(i) });
+  const get = (id: string) => imgGetRoute(new Request(`https://relay/img/${id}`, { headers: { Origin: ORIGIN } }), id, { allowed: ORIGIN, get: async (i) => store.imgGet('food', i) });
 
   it('keeps a picture once (a member\'s or the guest\'s), serves it with no key, a year\'s private cache', async () => {
     const b = jpeg(), id = await idOf(b);
@@ -111,12 +111,17 @@ describe('POST /img and GET /img/<id>', () => {
     const r = await post(jpeg({ seed: 9 }));
     expect([r.status, await r.json()]).toEqual([429, { ok: false, error: 'cap' }]);
     expect((await post(jpeg({ seed: 9 }), { key: KEY_B })).status).toBe(200);
-    for (let i = 0; i < IMG_LIVE_MAX - 5; i++) expect(await store.imgPut('A', await idOf(jpeg({ seed: 100 + i })), jpeg({ seed: 100 + i }))).toEqual({ ok: true });
-    expect(await store.imgPut('A', await idOf(jpeg({ seed: 999 })), jpeg({ seed: 999 }))).toEqual({ ok: false, error: 'cap' });
+    for (let i = 0; i < IMG_LIVE_MAX - 5; i++) expect(await store.imgPut('food', 'A', await idOf(jpeg({ seed: 100 + i })), jpeg({ seed: 100 + i }))).toEqual({ ok: true });
+    expect(await store.imgPut('food', 'A', await idOf(jpeg({ seed: 999 })), jpeg({ seed: 999 }))).toEqual({ ok: false, error: 'cap' });
   });
 });
 
 describe('the record\'s pictures', () => {
+  it('the tables\' DDL is the migrations\' (steps 6 and 18) byte for byte', () => {
+    expect(imgTable(IMG_KINDS.food)).toBe('CREATE TABLE IF NOT EXISTS food_img (id TEXT NOT NULL PRIMARY KEY, who TEXT NOT NULL, at TEXT NOT NULL, type TEXT NOT NULL, bytes BLOB NOT NULL)');
+    expect(imgTable(IMG_KINDS.hike)).toBe('CREATE TABLE IF NOT EXISTS hike_img (id TEXT NOT NULL PRIMARY KEY, who TEXT NOT NULL, at TEXT NOT NULL, type TEXT NOT NULL, bytes BLOB NOT NULL)');
+  });
+
   let now: number, notices: Notice[], db: ReturnType<typeof memSql>, store: StoreCore;
   beforeEach(() => {
     now = T0;
@@ -144,25 +149,25 @@ describe('the record\'s pictures', () => {
 
   it('the sweep drops a picture nothing names once it is an hour old, keeps a named one, counts names with no row', async () => {
     const named = jpeg({ seed: 1 }), loose = jpeg({ seed: 2 }), young = jpeg({ seed: 3 });
-    await store.imgPut('A', await idOf(named), named);
-    await store.imgPut('A', await idOf(loose), loose);
+    await store.imgPut('food', 'A', await idOf(named), named);
+    await store.imgPut('food', 'A', await idOf(loose), loose);
     custom('A', 'mpic0003', { img: await idOf(named) });
     custom('A', 'mpic0004', { img: '0'.repeat(32) });
     now += IMG_GC_MS + 1;
-    await store.imgPut('B', await idOf(young), young);
-    expect(store.imgGc()).toEqual({ imgDel: 1, imgLive: 2, imgDangling: 1 });
-    expect(store.imgGet(await idOf(loose))).toBeNull();
-    expect(store.imgGet(await idOf(named))?.bytes).toEqual(named);
+    await store.imgPut('food', 'B', await idOf(young), young);
+    expect(store.imgGc('food')).toEqual({ imgDel: 1, imgLive: 2, imgDangling: 1 });
+    expect(store.imgGet('food', await idOf(loose))).toBeNull();
+    expect(store.imgGet('food', await idOf(named))?.bytes).toEqual(named);
     // a removed food lets its picture go
     store.handle({ key: KEY_A, action: 'event', id: `e${++n}`, type: 'food_custom', data: { id: 'mpic0003', at: (now += 1000), rm: true } }, 50);
     now += IMG_GC_MS + 1;
-    expect(store.imgGc()).toMatchObject({ imgDel: 2, imgLive: 0 });
+    expect(store.imgGc('food')).toMatchObject({ imgDel: 2, imgLive: 0 });
   });
 
   it('the dump carries them (base64), a load takes them back checked; the archive\'s text has them', async () => {
     const a = jpeg({ seed: 4 }), w = webp();
-    await store.imgPut('A', await idOf(a), a);
-    await store.imgPut('G', await idOf(w), w);
+    await store.imgPut('food', 'A', await idOf(a), a);
+    await store.imgPut('food', 'G', await idOf(w), w);
     const page = store.imgDump({});
     expect(page).toMatchObject({ ok: true, img: expect.any(Array) });
     expect((page.img as unknown[]).length).toBe(2);
@@ -172,10 +177,10 @@ describe('the record\'s pictures', () => {
     const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
     const bad = [...(page.img as unknown[][])[0]];
     bad[4] = b64(jpeg({ seed: 77 })); // (bytes that aren't its id's)
-    expect(await fresh.imgLoad({ img: [bad, ...(page.img as unknown[][]), 'x'] })).toMatchObject({ ok: true, added: 2, had: 0, skipped: 2 });
-    expect(await fresh.imgLoad({ img: page.img })).toMatchObject({ added: 0, had: 2 });
+    expect(await fresh.imgLoad('food', { img: [bad, ...(page.img as unknown[][]), 'x'] })).toMatchObject({ ok: true, added: 2, had: 0, skipped: 2 });
+    expect(await fresh.imgLoad('food', { img: page.img })).toMatchObject({ added: 0, had: 2 });
     expect(imgRows(db2.sql)).toEqual(page.img);
-    expect(fresh.imgGet(await idOf(w))?.type).toBe('image/webp');
+    expect(fresh.imgGet('food', await idOf(w))?.type).toBe('image/webp');
   });
 
   it('img-set: a picture on a custom food as `who` would (its values kept, `ig`; anyone\'s, kept under its creator), a dry run writes nothing', async () => {
@@ -191,7 +196,7 @@ describe('the record\'s pictures', () => {
     expect(await store.imgSet({ who: 'B', custom: 'mpic0005', data, ig: true })).toMatchObject({ ok: true, bytes: b.length });
     const c = customs().find((x) => x.id === 'mpic0005')!;
     expect(c).toMatchObject({ who: 'B', n: 'しおこんぶ', g: 2, jan: '4901234567894', img, ig: true });
-    expect(store.imgGet(img)?.bytes).toEqual(b);
+    expect(store.imgGet('food', img)?.bytes).toEqual(b);
     expect(notices).toEqual([expect.objectContaining({ what: 'event', who: 'B', calm: true })]);
     // the owner's next edit is the owner's as ever (an older app's, leaving it out, drops it)
     expect(custom('B', 'mpic0005')).toMatchObject({ ok: true });

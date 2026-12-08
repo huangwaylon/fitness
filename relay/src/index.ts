@@ -17,7 +17,7 @@ import { GRADE_DAY_MAX, gradeRoute } from './gradeRoute.ts';
 import type { AiModel } from './aiRoute.ts';
 import { HIKE_DAY_MAX, hikeRoute } from './hikeRoute.ts';
 import { isPushPath, pushRoute } from './pushRoute.ts';
-import { HIKE, HIMG_DAY_MAX, IMG_DAY_MAX, imgGetRoute, imgPostRoute } from './img.ts';
+import { IMG_KINDS, imgGetRoute, imgPostRoute } from './img.ts';
 import { sharePicRoute, shareRoute, ShareStop } from './share.ts';
 import { placesRoute } from './places.ts';
 import { jobsRoute } from './jobs.ts';
@@ -458,17 +458,17 @@ export default {
     if (url.pathname === '/api') return apiRoute(req, keyed.allowed, () => record(env), (m, ms) => (m.action === 'health' && m.st === 'ok') || log([reqEvent(m, ms)]), { KEY_A: env.KEY_A, KEY_B: env.KEY_B, KEY_C: env.KEY_C }, pairIp);
     if (url.pathname === '/log') return logRoute(req, { ...keyed, off: env.LOG_OFF === '1' }, logObj);
     if (url.pathname === '/stt') return sttRoute(req, { ...keyed, off: env.STT_OFF === '1', spend: cap('stt', Number(env.STT_DAY_MAX) || STT_DAY_MAX), ai: env.AI });
-    if (url.pathname === '/img') return imgPostRoute(req, { ...keyed, spend: cap('img', Number(env.IMG_DAY_MAX) || IMG_DAY_MAX), put: (r, id, b) => record(env).imgPut(r, id, b) });
     // the keyless public routes' gate (gate.ts): the account's day, then the network's minute, before any object
     const gated = (route: GateRoute, path: 'share' | 'sharep' | 'img' | 'himg') => (ip: string) => {
       const out = publicGate(env, ctx, log)(route, ip);
       if (out) refusal('gate.refused', out === 503 ? 'day' : 'net', log, undefined, path);
       return out;
     };
-    if (url.pathname.startsWith('/img/')) return imgGetRoute(req, url.pathname.slice(5), { allowed: keyed.allowed, get: (id) => record(env).imgGet(id), gate: (r) => gated('img', 'img')(ipOf(r)) });
-    // トレイル's photos (img.ts HIKE): their own table, caps and day's count
-    if (url.pathname === '/himg') return imgPostRoute(req, { ...keyed, spend: cap('himg', Number(env.HIMG_DAY_MAX) || HIMG_DAY_MAX), put: (r, id, b) => record(env).himgPut(r, id, b), kind: HIKE });
-    if (url.pathname.startsWith('/himg/')) return imgGetRoute(req, url.pathname.slice(6), { allowed: keyed.allowed, get: (id) => record(env).himgGet(id), gate: (r) => gated('img', 'himg')(ipOf(r)) });
+    // the pictures (img.ts IMG_KINDS): マイ食品's `/img`, トレイル's photos' `/himg`, each its own table, caps and day's count
+    for (const k of Object.values(IMG_KINDS)) {
+      if (url.pathname === `/${k.pre}`) return imgPostRoute(req, { ...keyed, spend: cap(k.pre, Number(env[k.dayVar]) || k.dayMax), put: (r, id, b) => record(env).imgPut(k.name, r, id, b), kind: k });
+      if (url.pathname.startsWith(`/${k.pre}/`)) return imgGetRoute(req, url.pathname.slice(k.pre.length + 2), { allowed: keyed.allowed, get: (id) => record(env).imgGet(k.name, id), gate: (r) => gated('img', k.pre)(ipOf(r)) });
+    }
     if (url.pathname === '/grade') return gradeRoute(req, { ...keyed, off: env.GRADE_OFF === '1', spend: cap('grade', Number(env.GRADE_DAY_MAX) || GRADE_DAY_MAX), ai: env.AI });
     if (url.pathname === '/hiking') return hikeRoute(req, { ...keyed, spend: cap('hike', HIKE_DAY_MAX), fetch: (u, i) => fetch(u, i) });
     if (isPushPath(url.pathname)) return pushRoute(req, url.pathname, { ...keyed, op: (op, who, b) => record(env).pushOp(op, who, b) });

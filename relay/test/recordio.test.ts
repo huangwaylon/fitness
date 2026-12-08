@@ -25,7 +25,7 @@ function record() {
   // the admin ops the tool calls, as storeObject.ts dispatches them; the reply through JSON (as over the wire)
   const call = async (body: object): Promise<Record<string, unknown>> => {
     const o = body as Record<string, unknown>;
-    const r = o.op === 'dump' ? { rev: store.rev(), ...store.dumpPage(o) } : o.op === 'imgdump' ? store.imgDump(o) : o.op === 'load' ? store.load(o) : o.op === 'imgload' ? await store.imgLoad(o) : { ok: false };
+    const r = o.op === 'dump' ? { rev: store.rev(), ...store.dumpPage(o) } : o.op === 'imgdump' ? store.imgDump(o) : o.op === 'load' ? store.load(o) : o.op === 'imgload' ? await store.imgLoad('food', o) : { ok: false };
     return JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
   };
   return { box, db, store, send, call };

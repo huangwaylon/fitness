@@ -3,7 +3,7 @@
 import { isPersonId } from '../../app/src/lib/contract/api.ts';
 import { inbodyOf } from '../../app/src/lib/contract/bodyEst.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import { HIMG_TABLE, IMG_COUNT_TABLE, IMG_TABLE } from './img.ts';
+import { IMG_COUNT_TABLE, IMG_KINDS, imgTable } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
 import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
@@ -98,7 +98,7 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
     sql.exec("DELETE FROM events WHERE type = 'body_in'");
   },
   // 6 (2026-11-20): the custom foods' pictures (img.ts: `food_custom` `img`), a row each, its bytes a BLOB
-  (sql) => void sql.exec(IMG_TABLE),
+  (sql) => void sql.exec(imgTable(IMG_KINDS.food)),
   // 7 (2026-11-20): 共有リンク (share.ts): the links, their visits, the day's visitor hashes
   (sql) => {
     for (const q of SHARE_TABLES) sql.exec(q);
@@ -145,7 +145,7 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   (sql) => void sql.exec(FIN_X_INDEX),
   // 18 (2026-12-08): トレイル's photos (img.ts HIKE: `hike_pic` `img`, `th`), a row each picture, its bytes a BLOB; a side
   // table, empty (nothing written but its schema)
-  (sql) => void sql.exec(HIMG_TABLE),
+  (sql) => void sql.exec(imgTable(IMG_KINDS.hike)),
   // 19 (2026-12-08): a static share's secret and the picked trails' items, two columns on `share` (gone with the
   // table's rebuild, step 21: a record that never had them needs nothing here)
   () => {},

@@ -25,7 +25,7 @@ export const IMG_MAX = 65_536;
 const IMG_PX = 384;
 /** A person's pictures kept at most (live or not yet swept), and uploads a role a UTC day (`IMG_DAY_MAX` overrides). */
 export const IMG_LIVE_MAX = 100;
-export const IMG_DAY_MAX = 30;
+const IMG_DAY_MAX = 30;
 /** An unnamed picture is swept only this old (one uploaded before its op synced is named a moment later). */
 export const IMG_GC_MS = 3_600_000;
 
@@ -35,7 +35,7 @@ export const IMG_GC_MS = 3_600_000;
 export const HIMG_MAX = 1_048_576;
 const HIMG_PX = HPIC_FULL_PX, HIMG_MIN_PX = 16;
 export const HIMG_LIVE_MAX = 2 * HPIC_MAX;
-export const HIMG_DAY_MAX = 80;
+const HIMG_DAY_MAX = 80;
 
 export type ImgType = 'image/jpeg' | 'image/webp';
 export type ImgErr = 'unauthorized' | 'bad_request' | 'too_large' | 'bad_type' | 'bad_dims' | 'exif' | 'bad_id' | 'cap' | 'unavailable';
@@ -98,8 +98,14 @@ function webpDims(b: Uint8Array): { w: number; h: number } | 'exif' | null {
   return frame && (canvas ?? frame);
 }
 
-/** A kind of picture: its table, its bytes at most, its size's rule, a person's rows at most, the ids its ops name. */
+/** A kind of picture: its name (the record's calls'), its routes' and counts' prefix (`/img`, the cap `img:<role>`, the
+ *  sweep's `imgDel`), the Worker var that overrides its day's cap and that cap, its table, its bytes at most, its size's
+ *  rule, a person's rows at most, the ids its ops name. */
 export interface ImgKind {
+  name: ImgKindName;
+  pre: 'img' | 'himg';
+  dayVar: 'IMG_DAY_MAX' | 'HIMG_DAY_MAX';
+  dayMax: number;
   table: 'food_img' | 'hike_img';
   max: number;
   liveMax: number;
@@ -127,8 +133,8 @@ const isImgId = (v: unknown): v is string => typeof v === 'string' && CUSTOM_IMG
 
 type ImgRow = { id: string; who: string; at: string; type: string; bytes: ArrayBuffer | Uint8Array };
 
-export const IMG_TABLE = 'CREATE TABLE IF NOT EXISTS food_img (id TEXT NOT NULL PRIMARY KEY, who TEXT NOT NULL, at TEXT NOT NULL, type TEXT NOT NULL, bytes BLOB NOT NULL)';
-export const HIMG_TABLE = 'CREATE TABLE IF NOT EXISTS hike_img (id TEXT NOT NULL PRIMARY KEY, who TEXT NOT NULL, at TEXT NOT NULL, type TEXT NOT NULL, bytes BLOB NOT NULL)';
+/** A kind's table (storeSchema.ts MIGRATIONS: food_img step 6, hike_img step 18). */
+export const imgTable = (k: ImgKind): string => `CREATE TABLE IF NOT EXISTS ${k.table} (id TEXT NOT NULL PRIMARY KEY, who TEXT NOT NULL, at TEXT NOT NULL, type TEXT NOT NULL, bytes BLOB NOT NULL)`;
 
 /** Each person's rows in each picture table, kept as the rows come and go (imgPut, imgLoad, imgGc; the sweep sets them
  *  from its own read too): the cap's check reads one row, not the person's every row (a count(*) over `who` read the whole
@@ -186,10 +192,12 @@ function hikeNamed(sql: Sql): Set<string> {
   return hikePicImgs(b);
 }
 
+export type ImgKindName = 'food' | 'hike';
 /** マイ食品's pictures: exactly IMG_PX square. */
-const FOOD: ImgKind = { table: 'food_img', max: IMG_MAX, liveMax: IMG_LIVE_MAX, dims: (w, h) => w === IMG_PX && h === IMG_PX, named: imgNamed };
+const FOOD: ImgKind = { name: 'food', pre: 'img', dayVar: 'IMG_DAY_MAX', dayMax: IMG_DAY_MAX, table: 'food_img', max: IMG_MAX, liveMax: IMG_LIVE_MAX, dims: (w, h) => w === IMG_PX && h === IMG_PX, named: imgNamed };
 /** トレイル's photos: any shape within HIMG_MIN_PX…HIMG_PX. */
-export const HIKE: ImgKind = { table: 'hike_img', max: HIMG_MAX, liveMax: HIMG_LIVE_MAX, dims: (w, h) => Math.max(w, h) <= HIMG_PX && Math.min(w, h) >= HIMG_MIN_PX, named: hikeNamed };
+export const HIKE: ImgKind = { name: 'hike', pre: 'himg', dayVar: 'HIMG_DAY_MAX', dayMax: HIMG_DAY_MAX, table: 'hike_img', max: HIMG_MAX, liveMax: HIMG_LIVE_MAX, dims: (w, h) => Math.max(w, h) <= HIMG_PX && Math.min(w, h) >= HIMG_MIN_PX, named: hikeNamed };
+export const IMG_KINDS: Record<ImgKindName, ImgKind> = { food: FOOD, hike: HIKE };
 
 /** The sweep: the rows nothing names that are older than IMG_GC_MS deleted; `dangling`: names with no row. Each person's
  *  img_count set from what is left (written only where it differs). */
@@ -261,8 +269,8 @@ export interface ImgEnv extends KeyedEnv {
   put(role: Who, id: string, b: Uint8Array): Promise<{ ok: true; dup?: true } | { ok: false; error: ImgErr }>;
   log(evs: RelayEvent[]): void;
   now(): number;
-  /** The kind (FOOD unless said): its bytes' cap, and the log line's `k`. */
-  kind?: ImgKind;
+  /** The kind: its bytes' cap, and the log line's `k` (`hike`). */
+  kind: ImgKind;
 }
 
 /** `POST /img?id=` (`/himg?id=`: HIKE): an upload (above). Logged: its size, time and outcome (never the id). */
@@ -271,7 +279,7 @@ export async function imgPostRoute(req: Request, env: ImgEnv): Promise<Response>
   if (key instanceof Response) return key;
   const t0 = env.now();
   const { role, json } = key;
-  const k = env.kind ?? FOOD, hike = k.table === 'hike_img';
+  const k = env.kind, hike = k === HIKE;
   const done = (status: number, inB: number, err?: ImgErr, dup?: boolean) => {
     env.log([{ e: 'img', l: err && err !== 'cap' ? 2 : 1, role, d: { ms: env.now() - t0, inB, ok: !err, ...(err ? { err } : {}), ...(dup ? { dup } : {}), ...(hike ? { k: 'hike' } : {}) } }]);
     return json(err ? { ok: false, error: err } : { ok: true, ...(dup ? { dup } : {}) }, status);

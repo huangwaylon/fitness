@@ -237,7 +237,7 @@ export class StoreBooks {
   }
 
   /** Each person's standing trail photos (HPIC_MAX's count): meta `hpic_live`, kept by each `hike_pic` op (hikePicNote),
-   *  counted from the rows when it isn't there (after a load, or the 03:00 sweep, which lets it go: store.ts himgGc). */
+   *  counted from the rows when it isn't there (after a load, or the 03:00 sweep, which lets it go: store.ts imgGc('hike')). */
   hikePicLive(): Partial<Record<Who, number>> {
     const raw = this.b.meta('hpic_live');
     const x = raw ? this.b.rowRec(raw, 'hpic_live') : null;

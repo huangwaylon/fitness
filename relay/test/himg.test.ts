@@ -58,12 +58,12 @@ describe('POST /himg and GET /himg/<id>', () => {
   });
   const env = (o: Partial<ImgEnv> = {}): ImgEnv => ({
     allowed: ORIGIN, roleOf: (k) => keyOwner(k, keys), spend: async (r) => log.spend(`himg:${r}`, 3),
-    put: (r, id, b) => store.himgPut(r, id, b), log: (evs) => logged.push(...evs), now: () => now, kind: HIKE, ...o
+    put: (r, id, b) => store.imgPut('hike', r, id, b), log: (evs) => logged.push(...evs), now: () => now, kind: HIKE, ...o
   });
   const post = async (b: Uint8Array, key = KEY_A) => imgPostRoute(new Request(`https://relay/himg?id=${await idOf(b)}`, {
     method: 'POST', body: b as Uint8Array<ArrayBuffer>, headers: { Origin: ORIGIN, Authorization: `Bearer ${key}`, 'Content-Type': 'image/jpeg' }
   }), env());
-  const get = (id: string) => imgGetRoute(new Request(`https://relay/himg/${id}`, { headers: { Origin: ORIGIN } }), id, { allowed: ORIGIN, get: async (i) => store.himgGet(i) });
+  const get = (id: string) => imgGetRoute(new Request(`https://relay/himg/${id}`, { headers: { Origin: ORIGIN } }), id, { allowed: ORIGIN, get: async (i) => store.imgGet('hike', i) });
 
   it('an upload (the guest’s too) kept in its own table, read back with no key; a food picture’s route never sees it', async () => {
     const b = jpeg({ w: 1600, h: 1200, pad: 300_000 }), id = await idOf(b);
@@ -71,7 +71,7 @@ describe('POST /himg and GET /himg/<id>', () => {
     expect(await (await post(b)).json()).toEqual({ ok: true, dup: true });
     const r = await get(id);
     expect([r.status, r.headers.get('Cache-Control'), new Uint8Array(await r.arrayBuffer()).length]).toEqual([200, 'private, max-age=31536000, immutable', b.length]);
-    expect(store.imgGet(id)).toBeNull();
+    expect(store.imgGet('food', id)).toBeNull();
     expect(logged[0]).toMatchObject({ e: 'img', role: 'G', d: { ok: true, k: 'hike', inB: b.length } });
     expect(JSON.stringify(logged)).not.toContain(id);
   });
@@ -99,11 +99,11 @@ describe('POST /himg and GET /himg/<id>', () => {
   it('a person’s rows at most HIMG_LIVE_MAX', async () => {
     for (let i = 0; i < HIMG_LIVE_MAX; i++) {
       const b = jpeg({ w: 64, h: 64, seed: i, pad: 40 + (i % 200) * 3 + Math.floor(i / 200) });
-      expect((await store.himgPut('A', await idOf(b), b)).ok, String(i)).toBe(true);
+      expect((await store.imgPut('hike', 'A', await idOf(b), b)).ok, String(i)).toBe(true);
     }
     const last = jpeg({ w: 64, h: 64, seed: 999, pad: 3001 });
-    expect(await store.himgPut('A', await idOf(last), last)).toEqual({ ok: false, error: 'cap' });
-    expect(await store.himgPut('B', await idOf(last), last)).toEqual({ ok: true });
+    expect(await store.imgPut('hike', 'A', await idOf(last), last)).toEqual({ ok: false, error: 'cap' });
+    expect(await store.imgPut('hike', 'B', await idOf(last), last)).toEqual({ ok: true });
   });
 });
 
@@ -133,21 +133,21 @@ describe('hike_pic and hike_cover in the record', () => {
 
   it('the sweep keeps what a standing photo names (its full picture and thumb), lets a removed one’s go', async () => {
     const a = await pic('A', 'p00000001'), b = await pic('B', 'p00000002');
-    for (const x of [a, b]) for (const bytes of [x.full, x.th]) await store.himgPut('A', await idOf(bytes), bytes);
+    for (const x of [a, b]) for (const bytes of [x.full, x.th]) await store.imgPut('hike', 'A', await idOf(bytes), bytes);
     const loose = jpeg({ w: 100, h: 100, seed: 77 });
-    await store.himgPut('A', await idOf(loose), loose);
+    await store.imgPut('hike', 'A', await idOf(loose), loose);
     send('B', 'hike_pic', { id: 'p00000002', at: (now += 1000), rm: true });
     now += IMG_GC_MS + 1;
-    expect(store.himgGc()).toEqual({ himgDel: 3, himgLive: 2, himgDangling: 0 });
-    expect(store.himgGet(await idOf(a.th))?.bytes).toEqual(a.th);
-    expect(store.himgGet(await idOf(b.full))).toBeNull();
+    expect(store.imgGc('hike')).toEqual({ himgDel: 3, himgLive: 2, himgDangling: 0 });
+    expect(store.imgGet('hike', await idOf(a.th))?.bytes).toEqual(a.th);
+    expect(store.imgGet('hike', await idOf(b.full))).toBeNull();
     // (the food pictures' sweep never touches them)
-    expect(store.imgGc()).toMatchObject({ imgDel: 0, imgLive: 0 });
+    expect(store.imgGc('food')).toMatchObject({ imgDel: 0, imgLive: 0 });
   });
 
   it('a dump’s photo ops load by the book; the pictures stay out of the dump (himgload takes them back)', async () => {
     const a = await pic('G', 'p00000001');
-    await store.himgPut('G', await idOf(a.full), a.full);
+    await store.imgPut('hike', 'G', await idOf(a.full), a.full);
     send('A', 'hike_cover', { slug: 'ono-yama', pic: 'p00000001' });
     const text = JSON.parse([...store.dumpText()].join('')) as { rows: { events: unknown[][]; img: unknown[][] } };
     expect(text.rows.img).toEqual([]);
@@ -156,8 +156,8 @@ describe('hike_pic and hike_cover in the record', () => {
     const db2 = memSql();
     const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
     expect(fresh.load({ rows: { events: text.rows.events } } as never)).toMatchObject({ ok: true });
-    expect(await fresh.himgLoad({ img: [...img, ['x']] })).toMatchObject({ ok: true, added: 1, skipped: 1 });
-    expect(await fresh.himgLoad({ img })).toMatchObject({ ok: true, added: 0, had: 1 });
+    expect(await fresh.imgLoad('hike', { img: [...img, ['x']] })).toMatchObject({ ok: true, added: 1, skipped: 1 });
+    expect(await fresh.imgLoad('hike', { img })).toMatchObject({ ok: true, added: 0, had: 1 });
     expect(held(db2.sql)).toEqual(img);
     const snap = (fresh.handle({ key: KEY_B, action: 'snapshot' }, 100) as unknown as { rows: { events: string[][] } }).rows.events.map((r) => r[3]).sort();
     expect(snap).toEqual(['hike_cover', 'hike_pic']);
@@ -179,12 +179,12 @@ describe('the nightly bundles (hikeBak.ts)', () => {
     const io = { sql: store.sql, cursor: { get: async () => cur, put: async (c: ImgCursor) => void (cur = c) }, gh: ghOf(f), recipient, now: () => now };
     expect(await runHikePhotos(io)).toMatchObject({ hph: 'none' });
     const pics = [jpeg({ w: 1600, h: 1200, seed: 1, pad: 5000 }), webp({ w: 640, h: 480 })];
-    for (const b of pics) (await store.himgPut('A', await idOf(b), b), (now += 10));
+    for (const b of pics) (await store.imgPut('hike', 'A', await idOf(b), b), (now += 10));
     expect(await runHikePhotos(io)).toMatchObject({ hph: 'ok', hphN: 2 });
     expect(f.release()?.tag).toBe(hphTag('dumps'));
     expect(await runHikePhotos(io)).toMatchObject({ hph: 'none' });
     const third = jpeg({ w: 800, h: 800, seed: 3 });
-    await store.himgPut('B', await idOf(third), third);
+    await store.imgPut('hike', 'B', await idOf(third), third);
     expect(await runHikePhotos(io)).toMatchObject({ hph: 'ok', hphN: 1 });
     expect(f.names()).toHaveLength(2);
     for (const n of f.names()) expect(n).toMatch(/^hike-photos-\d{8}T\d{9}Z-[0-9a-f]{8}-\d+\.json\.age$/);
@@ -195,7 +195,7 @@ describe('the nightly bundles (hikeBak.ts)', () => {
     // a restore: the bundles into a fresh record through the admin's himgload
     const db2 = memSql();
     const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
-    expect(await loadPhotosVia((b) => fresh.himgLoad(b as never), rows)).toEqual({ added: 3, had: 0, skipped: 0 });
+    expect(await loadPhotosVia((b) => fresh.imgLoad('hike', b as never), rows)).toEqual({ added: 3, had: 0, skipped: 0 });
   });
 
   it('a backlog: HPH_BATCH_BYTES a bundle, three a night, the rest the next; no token: nothing sent, the cursor kept', async () => {
@@ -203,7 +203,7 @@ describe('the nightly bundles (hikeBak.ts)', () => {
     const batchBytes = HPH_BATCH_BYTES / 4;
     for (let i = 0; i < 8; i++) {
       const b = jpeg({ w: 1600, h: 1200, seed: i, pad: batchBytes / 2 - 1000 });
-      await store.himgPut(i % 2 ? 'A' : 'B', await idOf(b), b).then((r) => expect(r.ok).toBe(true));
+      await store.imgPut('hike', i % 2 ? 'A' : 'B', await idOf(b), b).then((r) => expect(r.ok).toBe(true));
       now += 10;
     }
     let cur: ImgCursor | undefined;
@@ -219,7 +219,7 @@ describe('the nightly bundles (hikeBak.ts)', () => {
     expect(second.hphMore).toBeUndefined();
     const broken = fakeGitHub({ fail: { method: 'POST', status: 500 } });
     const p = jpeg({ w: 100, h: 100, seed: 99 });
-    await store.himgPut('A', await idOf(p), p);
+    await store.imgPut('hike', 'A', await idOf(p), p);
     const was = cur;
     expect(await runHikePhotos({ ...io, gh: ghOf(broken) })).toMatchObject({ hph: expect.stringMatching(/^github_(release|upload)_500$/) });
     expect(cur).toEqual(was);
@@ -254,12 +254,12 @@ describe('the cap’s check reads one row (img_count)', () => {
     store = new StoreCore({ sql, tx: db.tx, keys, now: () => now, notify: () => {} });
     read = 0;
     const b = jpeg({ w: 64, h: 64, seed: 5 });
-    expect(await store.himgPut('B', await idOf(b), b)).toEqual({ ok: false, error: 'cap' });
+    expect(await store.imgPut('hike', 'B', await idOf(b), b)).toEqual({ ok: false, error: 'cap' });
     expect(read).toBeLessThanOrEqual(2); // the id's lookup and B's count
     db.db.exec("DELETE FROM hike_img WHERE id = 'B0000000000000000000000000000000'");
     db.db.exec("UPDATE img_count SET n = n - 1 WHERE tbl = 'hike_img' AND who = 'B'");
     read = 0;
-    expect(await store.himgPut('B', await idOf(b), b)).toEqual({ ok: true });
+    expect(await store.imgPut('hike', 'B', await idOf(b), b)).toEqual({ ok: true });
     expect(read).toBeLessThanOrEqual(2);
   });
 
@@ -294,7 +294,7 @@ describe('the cap’s check reads one row (img_count)', () => {
     expect(send('B', 'hike_pic', setOf(502))).toMatchObject({ ok: false, detail: 'hike_pic full' });
     // a count gone wrong lasts until the sweep lets it go; the next op counts the rows again
     db.db.exec(`UPDATE meta SET v = '{"B":0}' WHERE k = 'hpic_live'`);
-    store.himgGc();
+    store.imgGc('hike');
     expect(live()).toBeNull();
     expect(send('B', 'hike_pic', setOf(503))).toMatchObject({ ok: false, detail: 'hike_pic full' });
     expect(live()).toEqual({ B: HPIC_MAX });
@@ -307,19 +307,19 @@ describe('the cap’s check reads one row (img_count)', () => {
 
   it('the counts follow every write: uploads, a dump’s load, the sweep (which also mends a count gone wrong)', async () => {
     const a = await pic('A', 'p00000001');
-    for (const x of [a.full, a.th]) await store.himgPut('A', await idOf(x), x);
+    for (const x of [a.full, a.th]) await store.imgPut('hike', 'A', await idOf(x), x);
     const loose = jpeg({ w: 100, h: 100, seed: 78 }), food = jpeg({ w: 384, h: 384, seed: 79 });
-    await store.himgPut('G', await idOf(loose), loose);
-    await store.imgPut('B', await idOf(food), food);
+    await store.imgPut('hike', 'G', await idOf(loose), loose);
+    await store.imgPut('food', 'B', await idOf(food), food);
     expect(counts()).toEqual([{ tbl: 'food_img', who: 'B', n: 1 }, { tbl: 'hike_img', who: 'A', n: 2 }, { tbl: 'hike_img', who: 'G', n: 1 }]);
     const dump = held();
     db.db.exec("DELETE FROM hike_img; DELETE FROM img_count WHERE tbl = 'hike_img'");
-    expect(await store.himgLoad({ img: dump })).toMatchObject({ added: 3 });
+    expect(await store.imgLoad('hike', { img: dump })).toMatchObject({ added: 3 });
     expect(counts()).toEqual(truth());
     db.db.exec("UPDATE img_count SET n = 40 WHERE who = 'A'");
     now += IMG_GC_MS + 1;
-    expect(store.himgGc()).toMatchObject({ himgDel: 1, himgLive: 2 });
-    expect(store.imgGc()).toMatchObject({ imgDel: 1, imgLive: 0 });
+    expect(store.imgGc('hike')).toMatchObject({ himgDel: 1, himgLive: 2 });
+    expect(store.imgGc('food')).toMatchObject({ imgDel: 1, imgLive: 0 });
     expect(counts()).toEqual([{ tbl: 'food_img', who: 'B', n: 0 }, { tbl: 'hike_img', who: 'A', n: 2 }, { tbl: 'hike_img', who: 'G', n: 0 }]);
   });
 });

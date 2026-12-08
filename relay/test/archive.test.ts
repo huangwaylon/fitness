@@ -96,7 +96,7 @@ describe('the dump', () => {
     // (25 pictures: more than one page of imgdump's and of the text's)
     for (let i = 0; i < 25; i++) {
       const b = jpeg({ seed: i, pad: 50 });
-      await store.imgPut('A', await idOf(b), b);
+      await store.imgPut('food', 'A', await idOf(b), b);
     }
     now += H;
     // (a money row and a check: the dump carries the log's digest head, record.ts too)

@@ -18,7 +18,7 @@ import type { ShareReadIn, SharePicAsk, SharePicOut } from './share.ts';
 import type { ShareReadReply, ShareToday } from '../../app/src/lib/contract/share.ts';
 import { after, backoff, BOTS as BOT_NAMES, due, nextSlotAt, NO_STATE, runArchive, runBots, slotOf, type ArchiveRun, type ArchiveState } from './archive.ts';
 import { HPH_CURSOR, runHikePhotos } from './hikeBak.ts';
-import type { ImgCursor } from './img.ts';
+import { IMG_KINDS, type ImgCursor, type ImgKindName } from './img.ts';
 import { Pusher, PUSH_HOSTS, type PushAnswer, type PushDeps } from './pusher.ts';
 import type { PushOp } from './pushRoute.ts';
 import { vapidOf } from '../../its/worker/src/push.ts';
@@ -328,17 +328,14 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   private async archiveRun(s: ArchiveState, force: boolean): Promise<ArchiveRun> {
     const t0 = Date.now();
     // the pictures no custom food names any more, swept first (img.ts imgGc: its counts on the backup's line)
-    let gc = {};
-    try {
-      gc = this.core.imgGc();
-    } catch (e) {
-      this.warn('imggc', e);
-    }
     // (and the trails' photos no standing `hike_pic` names: img.ts HIKE)
-    try {
-      gc = { ...gc, ...this.core.himgGc() };
-    } catch (e) {
-      this.warn('himggc', e);
+    let gc = {};
+    for (const k of ['food', 'hike'] as const) {
+      try {
+        gc = { ...gc, ...this.core.imgGc(k) };
+      } catch (e) {
+        this.warn(`${IMG_KINDS[k].pre}gc`, e);
+      }
     }
     this.meter(null);
     // (GitHub: the App's installation token narrowed to the archive repo's contents)
@@ -455,24 +452,14 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     return this.meter(this.core.places.status());
   }
 
-  /** RPC from `POST /img` (img.ts imgPostRoute): a picture kept, or why not. */
-  imgPut(who: Who, id: string, b: Uint8Array): ReturnType<StoreCore['imgPut']> {
-    return this.meter(this.core.imgPut(who, id, b));
+  /** RPC from `POST /img` and `/himg` (img.ts imgPostRoute): a picture kept, or why not. */
+  imgPut(kind: ImgKindName, who: Who, id: string, b: Uint8Array): ReturnType<StoreCore['imgPut']> {
+    return this.meter(this.core.imgPut(kind, who, id, b));
   }
 
-  /** RPC from `GET /img/<id>`: its type and bytes, or null. */
-  imgGet(id: string): ReturnType<StoreCore['imgGet']> {
-    return this.meter(this.core.imgGet(id));
-  }
-
-  /** RPC from `POST /himg` (a トレイル photo's picture: img.ts HIKE). */
-  himgPut(who: Who, id: string, b: Uint8Array): ReturnType<StoreCore['himgPut']> {
-    return this.meter(this.core.himgPut(who, id, b));
-  }
-
-  /** RPC from `GET /himg/<id>`. */
-  himgGet(id: string): ReturnType<StoreCore['himgGet']> {
-    return this.meter(this.core.himgGet(id));
+  /** RPC from `GET /img/<id>` and `/himg/<id>`: its type and bytes, or null. */
+  imgGet(kind: ImgKindName, id: string): ReturnType<StoreCore['imgGet']> {
+    return this.meter(this.core.imgGet(kind, id));
   }
 
   /** The same, with the request's meta for the log's `req` (reqMeta.ts; the Worker times it and sends it). A body that
@@ -692,16 +679,16 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       case 'imgdump':
         return this.core.imgDump(o);
       case 'imgload':
-        return this.core.imgLoad(o);
+        return this.core.imgLoad('food', o);
       case 'img-set':
         return this.core.imgSet(o);
       case 'imggc':
-        return { ok: true, ...this.core.imgGc() };
+        return { ok: true, ...this.core.imgGc('food') };
       // トレイル's photos (img.ts HIKE)
       case 'himgload':
-        return this.core.himgLoad(o);
+        return this.core.imgLoad('hike', o);
       case 'himggc':
-        return { ok: true, ...this.core.himgGc() };
+        return { ok: true, ...this.core.imgGc('hike') };
       // the log (docs/ops/observability.md): its own object's
       case 'logs':
         return { ok: true, ...(await logDo(this.env).query(o)) };

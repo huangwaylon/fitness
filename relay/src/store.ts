@@ -59,7 +59,7 @@ import { PlacesCore } from './places.ts';
 import { LedgerStore } from './ledger.ts';
 import { isShareAction, isShareKind } from '../../app/src/lib/contract/share.ts';
 import { nightlyAges, PRUNE_BATCH, runNightly, type NightlyDeps } from './nightly.ts';
-import { HIKE, imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRows, type ImgErr } from './img.ts';
+import { HIKE, IMG_KINDS, imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRows, type ImgErr, type ImgKindName } from './img.ts';
 import { unb64 } from './bytes.ts';
 import { StoreBase, type HeldRow, type Reply, type StoreIO } from './storeBase.ts';
 import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
@@ -151,7 +151,7 @@ export class StoreCore {
       sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v),
       // (a `trips` link's snapshot: the packing query alone, its four event types; built again when they change)
       source: { pack: (trip) => this.books.packBook(trip) },
-      himg: (id) => this.himgGet(id),
+      himg: (id) => this.imgGet('hike', id),
       kv: io.kv, dayMax: io.shareDayMax,
       log: (e, d) => io.log?.(e, d),
       version: () => {
@@ -920,39 +920,26 @@ export class StoreCore {
 
   // ---------------------------------------------------------------- pictures (img.ts)
 
-  /** `POST /img`'s upload (the Worker checked its key, size, magic and the day's cap): kept by imgPut's rules. */
-  imgPut(who: Who, id: string, b: Uint8Array): Promise<{ ok: true; dup?: true } | { ok: false; error: ImgErr }> {
-    return imgPut(this.io.sql, who, id, b, new Date(this.io.now()).toISOString());
+  /** `POST /img`'s upload (`/himg`: a トレイル photo's picture; the Worker checked its key, size, magic and the day's
+   *  cap): kept by imgPut's rules. */
+  imgPut(kind: ImgKindName, who: Who, id: string, b: Uint8Array): Promise<{ ok: true; dup?: true } | { ok: false; error: ImgErr }> {
+    return imgPut(this.io.sql, who, id, b, new Date(this.io.now()).toISOString(), IMG_KINDS[kind]);
   }
 
-  /** `GET /img/<id>`'s bytes, or null. */
-  imgGet(id: string): { type: string; bytes: Uint8Array } | null {
-    return imgGet(this.io.sql, id);
+  /** `GET /img/<id>`'s bytes (`/himg/<id>`'s), or null. */
+  imgGet(kind: ImgKindName, id: string): { type: string; bytes: Uint8Array } | null {
+    return imgGet(this.io.sql, id, IMG_KINDS[kind]);
   }
 
-  /** The 03:00 sweep (img.ts imgGc), in one transaction. */
-  imgGc(): { imgDel: number; imgLive: number; imgDangling: number } {
-    return this.io.tx(() => imgGc(this.io.sql, this.io.now()));
-  }
-
-  /** `POST /himg`'s upload (a トレイル photo's picture: img.ts HIKE). */
-  himgPut(who: Who, id: string, b: Uint8Array): Promise<{ ok: true; dup?: true } | { ok: false; error: ImgErr }> {
-    return imgPut(this.io.sql, who, id, b, new Date(this.io.now()).toISOString(), HIKE);
-  }
-
-  /** `GET /himg/<id>`'s bytes, or null. */
-  himgGet(id: string): { type: string; bytes: Uint8Array } | null {
-    return imgGet(this.io.sql, id, HIKE);
-  }
-
-  /** The 03:00 sweep of the trails' photos (img.ts imgGc on HIKE), in one transaction; its counts named `himg*`. */
-  himgGc(): { himgDel: number; himgLive: number; himgDangling: number } {
+  /** The 03:00 sweep (img.ts imgGc), in one transaction; its counts named by the kind (`imgDel`, `himgDel`, …). */
+  imgGc(kind: ImgKindName): Record<string, number> {
+    const k = IMG_KINDS[kind];
     const r = this.io.tx(() => {
       // (the photos' kept counts let go: counted from the rows again at the next op, so one gone wrong lasts a day)
-      this.io.sql.exec("DELETE FROM meta WHERE k = 'hpic_live'");
-      return imgGc(this.io.sql, this.io.now(), HIKE);
+      if (k === HIKE) this.io.sql.exec("DELETE FROM meta WHERE k = 'hpic_live'");
+      return imgGc(this.io.sql, this.io.now(), k);
     });
-    return { himgDel: r.imgDel, himgLive: r.imgLive, himgDangling: r.imgDangling };
+    return { [`${k.pre}Del`]: r.imgDel, [`${k.pre}Live`]: r.imgLive, [`${k.pre}Dangling`]: r.imgDangling };
   }
 
   /** The record's SQL, for the trails' photos' backup (hikeBak.ts: img.ts imgBatch reads it). */
@@ -960,13 +947,6 @@ export class StoreCore {
     return this.io.sql;
   }
 
-  /** The admin's `himgload {img}`: a photo backup's pictures (hikeBak.ts; each checked as an upload is). */
-  async himgLoad(o: Rec): Promise<Record<string, unknown>> {
-    if (!Array.isArray(o.img)) return { ok: false, error: 'bad_request' };
-    const out = { added: 0, had: 0, skipped: 0 };
-    for (const r of o.img as unknown[]) out[Array.isArray(r) ? await imgLoad(this.io.sql, r, isWho, HIKE) : 'skipped']++;
-    return { ok: true, ...out, counts: this.dumper.counts() };
-  }
 
   /** The admin's `imgdump {after?}`: IMG_DUMP_PAGE pictures (`next` the `after` of the next page). */
   imgDump(o: Rec): Record<string, unknown> {
@@ -975,11 +955,12 @@ export class StoreCore {
     return { ok: true, rev: this.base.rev(), img, ...(img.length === IMG_DUMP_PAGE ? { next: String(img[img.length - 1][2]) } : {}) };
   }
 
-  /** The admin's `imgload {img}`: a dump's pictures (each checked as an upload is: img.ts imgLoad). */
-  async imgLoad(o: Rec): Promise<Record<string, unknown>> {
+  /** The admin's `imgload {img}` (`himgload`: a photo backup's, hikeBak.ts): a dump's pictures (each checked as an
+   *  upload is: img.ts imgLoad). */
+  async imgLoad(kind: ImgKindName, o: Rec): Promise<Record<string, unknown>> {
     if (!Array.isArray(o.img)) return { ok: false, error: 'bad_request' };
     const out = { added: 0, had: 0, skipped: 0 };
-    for (const r of o.img as unknown[]) out[Array.isArray(r) ? await imgLoad(this.io.sql, r, isWho) : 'skipped']++;
+    for (const r of o.img as unknown[]) out[Array.isArray(r) ? await imgLoad(this.io.sql, r, isWho, IMG_KINDS[kind]) : 'skipped']++;
     return { ok: true, ...out, counts: this.dumper.counts() };
   }
 
@@ -1004,7 +985,7 @@ export class StoreCore {
     const op = foodCustomOp({ ...rest, at: Math.max(this.io.now(), (was.at as number) + 1), img, ...(o.ig ? { ig: true } : {}) });
     if (!op) return fail('bad_request', 'op');
     if (o.dry === true) return { ok: true, dry: true, bytes: b.length, type: c.type, op: { ...op, img: '…' } };
-    const put = await this.imgPut(who, img, b);
+    const put = await this.imgPut('food', who, img, b);
     if (!put.ok) return fail('bad_request', put.error);
     const at = this.io.tx(() => {
       const at = this.base.nextAt();

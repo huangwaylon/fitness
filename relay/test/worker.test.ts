@@ -220,8 +220,7 @@ describe('the other routes', () => {
 
   it('/share, /img/<id>, /himg/<id>: busy before the record past a network’s minute (429) or the account’s 60 % (503), told once a minute', async () => {
     store.shareRead = (i: never) => (rec('STORE.shareRead', i), Promise.resolve({ status: 200, reply: { ok: false, error: 'gone', why: 'off' } }));
-    store.himgGet = (id: never) => (rec('STORE.himgGet', id), Promise.resolve(null));
-    store.imgGet = (id: never) => (rec('STORE.imgGet', id), Promise.resolve(null));
+    store.imgGet = (k: never, id: never) => (rec(`STORE.${k === 'hike' ? 'himg' : 'img'}Get`, id), Promise.resolve(null));
     const init = () => ({ method: 'POST', headers: { Origin: FRIENDS, 'User-Agent': 'UA', 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify({ t: 'a'.repeat(22) }) });
     for (let i = 0; i < GATE_PER_MINUTE.share; i++) expect((await call('/share', init())).status).toBe(200);
     const busy = await call('/share', init());
