@@ -53,15 +53,15 @@ the guest too; online only (offline: オフラインです + もう一度). Read
 every kind, the newest first).
 - **List:** a lead, 新しい共有, the live shares (a card each: the kind (an old v1 `trip` link's with its trip: 旅行 ·
   沖縄), the name, what it shows, 作成 who · until when, then a live kind's 閲覧 n回 (tapped: its visits) or a static
-  kind's 次の公開で反映: the row carries no publish time yet, so 公開 <date> waits for the site's version file), the
-  ended ones under a fold. While a トレイル share is on, 公開する (`share_publish {}`: the publish now, at most one a
-  minute; 公開を始めました（数分で反映）).
+  kind's 数分で反映: the row carries no publish time yet, so 公開 <date> waits for the site's version file), the
+  ended ones under a fold. While a トレイル share is on, 公開する (`share_publish {}`: the publish now; 公開を始めました（数分で反映）,
+  `busy` 公開できませんでした…, `unavailable` 公開できません).
   ⋯: 共有… · コピー · 内容を変更 (トレイル: its trails picked again, `share_set {items}`; the link unchanged) · 期限を変更 ·
   名前を変更 · 無効にする; an ended one 期限を変更 (and 有効にする while unexpired).
   無効にする acts at once with 取り消す on the snackbar. Made, the card shows 共有… (iOS's share sheet, else the clipboard)
   and コピー.
 - **New share** (a pushed level, `NewShare`): 共有するもの (the kinds `SHARE_MAKE_KINDS`), what it shows (a static kind:
-  the nightly-publish note); for トレイル the trails in トレイル's order (`TrailPick`, its own chunk), a row each with its
+  the note: it reaches the site within minutes); for トレイル the trails in トレイル's order (`TrailPick`, its own chunk), a row each with its
   photos' count (写真 n枚), none picked by default, sent as `items` `{slug}` (the trail with all its photos; never
   the guide's shipped ones); then 名前（任意） (the audience) and 有効期限 (1週間 · 1か月 · 3か月 · 1年, 1年 first), 作成
   (a trail at least).

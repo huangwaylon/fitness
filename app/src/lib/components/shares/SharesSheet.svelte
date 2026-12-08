@@ -4,7 +4,7 @@
   // levels: the list (a lead, 新しい共有, the live shares a card each, the ended ones under a fold) and the new share
   // (NewShare: the kind, for トレイル the trails, the name, the expiry; or a トレイル share's 内容を変更: its trails
   // picked again). A card: the kind (a v1 trip link's with its trip), its name (the audience), what it shows, who made
-  // it and until when, then a live kind's views (tapped: its visits) or a static kind's 次の公開で反映; ⋯: 共有… ·
+  // it and until when, then a live kind's views (tapped: its visits) or a static kind's 数分で反映; ⋯: 共有… ·
   // コピー · 内容を変更 (トレイル) · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
   // and 有効にする while it hasn't expired). Made, a share's card shows 共有… (the system's share sheet, else the
   // clipboard) and コピー. 無効にする acts at once, 取り消す on the banner (the kit's delete rule). Online only (the relay's
@@ -52,7 +52,7 @@
   let visits = $state.raw<Record<string, ShareVisit[]>>({});
 
   const live = $derived((rows ?? []).filter((r) => shareState(r, now) === 'live'));
-  /** 公開する: shown while a static share is on (the publish otherwise runs nightly). */
+  /** 公開する: shown while a static share is on (a change reaches the site within ~5 min anyway; this, at once). */
   const publishable = $derived(live.some((r) => isStatic(r.kind)));
   let publishing = $state(false);
   async function publish() {
@@ -60,7 +60,7 @@
     publishing = true;
     const r = await publishNow();
     publishing = false;
-    toasts.show(r.ok ? t('share.published') : r.error === 'offline' ? t('share.offline') : t('share.publishFailed'));
+    toasts.show(t(r.ok ? 'share.published' : r.error === 'offline' ? 'share.offline' : r.error === 'unavailable' ? 'share.publishOff' : 'share.publishFailed'));
   }
   const ended = $derived((rows ?? []).filter((r) => shareState(r, now) !== 'live'));
   let endedOpen = $state(false);

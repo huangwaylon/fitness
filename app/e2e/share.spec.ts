@@ -252,7 +252,7 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await level(a).locator('[data-share-make]')[how]();
   const body = JSON.parse((await made).postData() ?? '{}') as Record<string, unknown>;
   expect(body).toMatchObject({ kind: 'trails', ref: 'all', days: 365, label: '友だちへ', items: [{ slug: 'lake-22' }] });
-  // made: its card on the list (what it shows, 次の公開で反映, no visits); コピー: the umeway site's link, the secret in
+  // made: its card on the list (what it shows, 数分で反映, no visits); コピー: the umeway site's link, the secret in
   // its fragment
   await expect(level(a)).toHaveAttribute('data-level', 'list');
   const card = level(a).locator('[data-share-kind="trails"]');
@@ -284,7 +284,8 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await a.locator('dialog[open] [data-share-act-copy]')[how]();
   await expect.poll(() => a.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([copied[0], copied[0]]);
 
-  // 公開する (a トレイル share is on): share_publish, 公開を始めました; refused (the minute's one): said so
+  // 公開する (a トレイル share is on): share_publish, 公開を始めました; busy (the minute's one): said so; the record's own
+  // answer without the relay's token: 公開できません
   let answer: Record<string, unknown> = { ok: true };
   rec.tamper((b, reply) => (b.action === 'share_publish' ? answer : reply));
   const pub = a.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('"share_publish"'));
@@ -295,6 +296,8 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await level(a).locator('[data-share-publish]')[how]();
   await expect(a.getByRole('status').last()).toContainText('公開できませんでした');
   rec.tamper(null);
+  await level(a).locator('[data-share-publish]')[how]();
+  await expect(a.getByRole('status').last()).toHaveText(/^\s*公開できません\s*$/);
 
   // 設定's row: the same sheet over 設定, every kind's shares (B sees A's)
   const s = await member(browser, rec, 'B', touch, 'settings');
