@@ -671,3 +671,23 @@ test('a larger text size (Dynamic Type’s, set by hand: Playwright’s WebKit h
   for (const sel of ['[data-fin-cat]', '[data-fin-note]', '[data-fin-payer]', '[data-fin-save]'])
     expect(await off(sel)).toEqual([]);
 });
+
+test('no island kit inside お金: the category chips are the memo chips’ look (the picked one the accent), the band’s ＋ a plain glyph', async ({ page }) => {
+  await openMoney(page);
+  const look = (l: Locator) => l.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { border: s.borderTopColor, radius: s.borderTopLeftRadius, shadow: s.boxShadow, bg: s.backgroundColor, font: s.fontFamily, height: s.height };
+  });
+  expect((await look(page.locator('[data-fin-add-bar]'))).shadow).toBe('none');
+  await press(page.locator('[data-fin-add]'));
+  const memo = await look(page.locator('[data-fin-note]').first());
+  const cat = page.locator('[data-fin-cat]:not([data-checked])').first();
+  expect(await look(cat)).toEqual(memo);
+  expect(memo.shadow).toBe('none');
+  // picked: the accent fill, as a pressed memo chip's
+  await press(page.locator('[data-fin-note]').first());
+  const picked = await look(page.locator('[data-fin-cat][data-checked]'));
+  // (after the fill's 120ms transition)
+  await expect.poll(async () => (await look(page.locator('[data-fin-note][aria-pressed="true"]'))).bg).toBe(picked.bg);
+  expect(picked.shadow).toBe('none');
+});
