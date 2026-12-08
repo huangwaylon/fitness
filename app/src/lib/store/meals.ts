@@ -220,6 +220,18 @@ export function stopRepeat(repeatId: string): SendResult {
   return endRepeat(r, now);
 }
 
+/** A stop taken back (its banner's 取り消す): repeat `was` (as it was before stopRepeat) again from tomorrow, or from its
+ *  own first day if that's later (a stop removed it), its weekdays, items, last day and skipped days as they were. The
+ *  new repeat's id; `{ok:false}` while another of mine fills its meal from then. */
+export function resumeRepeat(was: FoodRepeat): SendResult & { id?: string } {
+  const m = week.model;
+  const from = was.from > today() ? was.from : nextDay(today());
+  if (!m || (was.to !== undefined && was.to < from)) return { ok: false };
+  if (repeats(m.state, m.me).some((r) => r.m === was.m && (r.to === undefined || r.to >= from))) return { ok: false };
+  const op = repeatOf({ m: was.m, it: was.it, w: was.w, from, to: was.to, sk: was.sk?.filter((d) => d >= from) });
+  return op ? sendNewRepeat(op, from, []) : { ok: false };
+}
+
 // ---- My recipes (マイレシピ, docs/backend.md#events `food_recipe`): a recipe of mine is one op carrying its whole state.
 // Anyone's recipe is mine to log: an ordinary entry of mine whose food is the recipe per 100 g (contract/food.ts
 // recipeSnap), a snapshot, so a later edit of the recipe never changes a meal already logged.

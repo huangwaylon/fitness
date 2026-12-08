@@ -305,14 +305,19 @@ test('いつもの: a recurring 朝ごはん fills the next day; one day’s edi
   await expect(b.locator('[data-entry][data-rep]')).toHaveCount(items.length);
   expect(await amounts()).toEqual(before);
 
-  // やめる (asked twice): 11/5 keeps its breakfast; 11/6 has none
+  // やめる (at once, 取り消す in its banner: it comes back from tomorrow, as it was): 11/5 keeps its breakfast; 11/6 has none
   await b.locator('button[data-repeat]').click();
   await expect(lv.locator('[data-rep-fromday]')).toHaveCount(0); // 11/5 is the repeat's own
-  const stop = lv.locator('[data-rep-stop]');
-  await stop.click();
-  await expect(stop).toHaveText('本当にやめますか？');
-  await stop.click();
-  await expect(sheet(page).locator('.navbar h2')).toHaveText('ごはん');
+  const stopped = async () => {
+    await lv.locator('[data-rep-stop]').click();
+    await expect(sheet(page).locator('.navbar h2')).toHaveText('ごはん');
+    await expect(dlg(page).locator('.banner')).toContainText('朝ごはんのいつものをやめました');
+  };
+  await stopped();
+  await dlg(page).locator('.banner').getByRole('button', { name: '取り消す' }).click();
+  await expect(b.locator('button[data-repeat]')).toHaveText('毎日'); // mine again, managed
+  await b.locator('button[data-repeat]').click();
+  await stopped();
   await expect(b.locator('[data-entry][data-rep]')).toHaveCount(items.length);
   await expect(b.locator('[data-repeat]')).toHaveText('毎日'); // filling today still: shown, not managed
   await expect(b.locator('button[data-repeat], [data-repeat-new]')).toHaveCount(0);
@@ -603,7 +608,8 @@ test('マイレシピ: made from a meal’s search (2 ingredients, 2人前), lis
   await expect(row).toContainText('195 kcal');
   await expect(row).toContainText('2人前');
   await row.click();
-  await expect(h2).toHaveText('昼ごはん');
+  await expect(h2).toHaveText('レシピの量'); // its own title, the meal under it
+  await expect(sheet(page).locator('[data-amount-meal]')).toHaveText('昼ごはん');
   await expect(sheet(page).locator('.chip[aria-pressed=true]')).toContainText('1人前');
   await expect(sheet(page).locator('[data-pick-meal=l]')).toHaveAttribute('aria-pressed', 'true'); // the meal's own
   await expect(sheet(page).locator('[data-food-live] .k')).toContainText('195');
@@ -618,7 +624,7 @@ test('マイレシピ: made from a meal’s search (2 ingredients, 2人前), lis
   await expect(sheet(page).locator('section[data-meal=l] [data-entry]').last()).toContainText('テストごはん');
   await expect(sheet(page).locator('section[data-meal=l] [data-entry]').last()).toContainText('1人前×0.5（62.5g）');
 
-  // mine: its amount opens the editor, 保存 waits until something changes; 削除 asks twice, back to the search
+  // mine: its amount opens the editor, 保存 waits until something changes; 削除 at once (取り消す in its banner), back to the search
   await sheet(page).locator('[data-add=d]').click();
   await sheet(page).locator('[data-food-recipes] [data-recipe]', { hasText: 'テストごはん' }).click();
   await expect(sheet(page).locator('[data-amount-open]')).toHaveText('レシピを開く');
@@ -626,12 +632,12 @@ test('マイレシピ: made from a meal’s search (2 ingredients, 2人前), lis
   await expect(h2).toHaveText('レシピ');
   await expect(lv.locator('[data-recipe-n]')).toHaveValue('テストごはん');
   await expect(lv.locator('[data-recipe-save]')).toHaveAttribute('aria-disabled', 'true');
-  const rm = lv.locator('[data-recipe-remove]');
-  await rm.click();
-  await expect(rm).toHaveText('本当に削除しますか？');
-  await rm.click();
+  await lv.locator('[data-recipe-remove]').click();
   await expect(h2).toHaveText('夜ごはん');
-  await expect(sheet(page).locator('[data-food-recipes] [data-recipe]', { hasText: 'テストごはん' })).toHaveCount(0);
+  const recipe = sheet(page).locator('[data-food-recipes] [data-recipe]', { hasText: 'テストごはん' });
+  await expect(recipe).toHaveCount(0);
+  await dlg(page).locator('.banner').getByRole('button', { name: '取り消す' }).click(); // made again, as it was
+  await expect(recipe).toHaveCount(1);
 });
 
 // Everyone's recipes: うめ's phone finds ウェイ's おうちカレー in a meal's search; its amount opens it read-only, whose
@@ -690,7 +696,7 @@ test('マイレシピ: someone else’s recipe in the meal search opens in the e
   expect(await overflowOf(page)).toEqual([]);
 
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: its amount
-  await expect(h2).toHaveText('夜ごはん');
+  await expect(h2).toHaveText('レシピの量');
   await expect(sheet(page).locator('[data-pick-meal=d]')).toHaveAttribute('aria-pressed', 'true');
   await sheet(page).locator('[data-done]').click();
   await sheet(page).locator('[data-food-finish]').click(); // 完了: the day
@@ -716,7 +722,8 @@ test('マイレシピ: someone else’s recipe in the meal search opens in the e
   expect(bb.y + bb.height).toBeLessThanOrEqual(acts.y);
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: the amount
   await expect(banner).toHaveCount(0);
-  await expect(h2).toHaveText('おやつ');
+  await expect(h2).toHaveText('レシピの量');
+  await expect(sheet(page).locator('[data-amount-meal]')).toHaveText('おやつ');
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: the search
   await expect(curry).toHaveCount(2);
 
@@ -747,8 +754,7 @@ test('マイレシピ: someone else’s recipe deleted while open turns read-onl
   await sheet(his).locator('[data-add=d]').click();
   await curry(his).click();
   await sheet(his).locator('[data-amount-open]').click();
-  await sheet(his).locator('[data-recipe-level=edit] [data-recipe-remove]').click();
-  await sheet(his).locator('[data-recipe-level=edit] [data-recipe-remove]').click(); // 本当に削除しますか？
+  await sheet(his).locator('[data-recipe-level=edit] [data-recipe-remove]').click(); // at once (取り消す in its banner)
   await expect(curry(his)).toHaveCount(0);
 
   await page.bringToFront();
@@ -1318,8 +1324,9 @@ test('状態: 鶏もも 皮つき 生 → 焼き keeps 1/2枚 at 90 g, logs 焼�
   await sheet(page).locator('[data-state=乾]').click();
   await expect(sheet(page).locator('[data-state-why]')).toHaveText('ゆでる前の重さなら乾');
   expect(await overflowOf(page)).toEqual([]);
-  // キャベツ 生: no パックの重さ line (only meat's and fish's)
+  // キャベツ 生: no パックの重さ line (only meat's and fish's); the state changed, ‹ asks first
   await sheet(page).getByRole('button', { name: '戻る' }).click();
+  await page.locator('[data-discard-yes]').click();
   await sheet(page).locator('[data-food-q]').fill('キャベツ');
   await amountOf(page, sheet(page).locator('[data-food-results] [data-item="mext:06061"]'));
   await expect(sheet(page).locator('[data-state=生]')).toHaveAttribute('aria-pressed', 'true');
@@ -1425,7 +1432,7 @@ test('マイ食品: made from a search that finds nothing (no weight), logged at
   await expect(sheet(page).locator('[data-food-found]')).toHaveText('食品'); // the catalog's rows under their own heading, after マイ食品
   await expect(sheet(page).locator('[data-custom-make]')).toHaveCount(0); // something found: the ＋ under the field only
 
-  // its amount → my editor (保存 waits; 削除 asked twice), back to the search
+  // its amount → my editor (保存 waits; 削除 at once, 取り消す in its banner), back to the search
   await amountOf(page, mine);
   await expect(sheet(page).locator('[data-amount-open]')).toHaveText('マイ食品を開く');
   expect(await overflowOf(page)).toEqual([]);
@@ -1433,12 +1440,11 @@ test('マイ食品: made from a search that finds nothing (no weight), logged at
   await expect(h2).toHaveText('マイ食品');
   await expect(lv.locator('[data-custom-k]')).toHaveValue('650');
   await expect(save).toHaveAttribute('aria-disabled', 'true');
-  const rm = lv.locator('[data-custom-remove]');
-  await rm.click();
-  await expect(rm).toHaveText('本当に削除しますか？');
-  await rm.click();
+  await lv.locator('[data-custom-remove]').click();
   await expect(h2).toHaveText('夜ごはん');
   await expect(mine).toHaveCount(0);
+  await dlg(page).locator('.banner').getByRole('button', { name: '取り消す' }).click(); // made again, as it was
+  await expect(mine).toHaveCount(1);
   await sheet(page).getByRole('button', { name: '戻る' }).click();
   await expect.poll(() => kcalOf(page)).toBe(before + 325); // the meal logged stays
 });
@@ -1525,7 +1531,7 @@ test('マイ食品: someone else’s opens in the editor from its amount (no 削
   expect(await overflowOf(page)).toEqual([]);
 
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: its amount
-  await expect(h2).toHaveText('昼ごはん');
+  await expect(h2).toHaveText('量');
   await expect(sheet(page).locator('[data-grams]')).toHaveCount(0);
   await expect(sheet(page).locator('[data-pick-meal=l]')).toHaveAttribute('aria-pressed', 'true');
   await sheet(page).locator('[data-done]').click();

@@ -37,8 +37,8 @@ export class AmountPick {
   typed = $state('');
   /** A serving-only item's own weight from its name (servingGrams), or null: then grams of it are typed and shown. */
   readonly named = $derived.by(() => servingGrams(this.#p().item));
-  /** Anything changed by hand (then a swapped item keeps the pick). */
-  #touched = false;
+  /** Anything changed by hand (then a swapped item keeps the pick; leaving the amount asks first). */
+  touched = $state(false);
   /** The catalog (the food's states); in already, mostly: dbHold's, never a copy. */
   get db(): FoodDb | null {
     return held.db;
@@ -61,7 +61,7 @@ export class AmountPick {
       const now = this.ps;
       if (now === seen) return;
       seen = now;
-      if (this.#touched) return;
+      if (untrack(() => this.touched)) return;
       const { g0, u0 } = untrack(p);
       const s = startOf(now, g0, u0);
       this.pl = now[s.pi].label;
@@ -115,13 +115,13 @@ export class AmountPick {
   });
 
   portion(i: number) {
-    this.#touched = true;
+    this.touched = true;
     this.pl = this.ps[i].label;
     this.mult = 1;
     this.custom = false;
   }
   step(d: -1 | 1) {
-    this.#touched = true;
+    this.touched = true;
     if (this.custom) {
       this.typed = gramsText(Math.max(0, Math.min(FOOD_GRAMS.max, Math.round(this.shownG + d * 10))));
       return;
@@ -131,7 +131,7 @@ export class AmountPick {
     this.mult = nextMult(this.mult, d, this.serving ? (chain ? 'count' : 'half') : stepOf(this.ps[this.pi].label, this.item.name));
   }
   grams(v: string) {
-    this.#touched = true;
+    this.touched = true;
     this.typed = v;
     this.custom = true;
   }
@@ -147,7 +147,7 @@ export class AmountPick {
   pickState(v: Item) {
     if (v.id === this.item.id) return;
     const k = this.keepIn(v);
-    this.#touched = true;
+    this.touched = true;
     this.pl = k.label;
     this.mult = k.mult;
     if (!k.custom) this.custom = false;

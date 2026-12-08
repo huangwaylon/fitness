@@ -4,7 +4,7 @@
 // Helpers: e2e/nav.ts (navState, back, close, expectLands).
 import { expect, test } from './fixtures.ts';
 import { islandUp } from './island.ts';
-import { fromMenu } from './hud.ts';
+import { fromMenu, openFood } from './hud.ts';
 import { campDoor, camTo, geo } from './island.ts';
 import { roomUp, tapTent } from './rooms.ts';
 import { back, close, expectLands, navState } from './nav.ts';
@@ -62,12 +62,45 @@ test('2 旅行 a day → its trail → ‹ → the day (WP4)', async ({ page }) 
   await expectLands(page, { sheets: 0 });
 });
 
-test.fixme('3 ごはん search → amount → ‹ ‹ → the meal; a changed amount ✕ asks (WP2)', async ({ page }) => {
-  await island(page);
+test('3 ごはん search → amount → ‹ ‹ → the meal; a changed amount ✕ asks (WP2)', async ({ page }) => {
+  await openFood(page);
+  const top = page.locator('dialog[open]').first();
+  const amount = async () => {
+    await top.locator('[data-add=b]').click();
+    await expectLands(page, { title: '朝ごはん', canBack: true });
+    await expect(top.locator('[data-nav-back]')).toHaveAccessibleName('ごはんに戻る');
+    await top.locator('[data-food-q]').fill('ごはん');
+    const rice = top.locator('[data-food-results] [data-item="mext:01088"]').first();
+    await expect(rice).toBeVisible({ timeout: 15_000 });
+    await rice.click();
+    await top.locator('[data-food-open-more]').click();
+    // each level its own title (the meal under it), ‹ named after the one below
+    await expectLands(page, { title: '量', canBack: true });
+    await expect(top.locator('[data-food-q]')).toHaveCount(0); // (the search's open row folded away with it)
+    await expect(top.locator('[data-amount-meal]')).toHaveText('朝ごはん');
+    await expect(top.locator('[data-nav-back]')).toHaveAccessibleName('朝ごはんに戻る');
+  };
+  await amount();
   await back(page, 'chevron');
+  await expectLands(page, { title: '朝ごはん', canBack: true });
   await back(page, 'chevron');
+  await expectLands(page, { title: 'ごはん', canBack: false, sheets: 1 });
+  await expect(top.locator('[data-add=b]')).toBeFocused(); // back on what opened the search
+
+  // changed: ✕ asks (編集を続ける keeps it), Esc is ‹ and asks too; 破棄する closes the sheet
+  await amount();
+  await top.locator('[data-step="1"]').click();
   await close(page, 'x');
   await expect(page.locator('[data-discard-ask]')).toBeVisible();
+  await page.locator('[data-discard-keep]').click();
+  await expectLands(page, { title: '量', sheets: 1 });
+  await top.locator('[data-step="1"]').focus();
+  await back(page, 'esc');
+  await expect(page.locator('[data-discard-ask]')).toBeVisible();
+  await page.locator('[data-discard-keep]').click();
+  await close(page, 'x');
+  await page.locator('[data-discard-yes]').click();
+  await expectLands(page, { sheets: 0 });
 });
 
 test('4 お金 設定 → 定期の支出 → ‹ → 設定, ✕ on the right (WP3)', async ({ page }) => {

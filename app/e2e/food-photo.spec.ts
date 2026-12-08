@@ -65,7 +65,7 @@ test('a custom food\'s picture: its row, its amount (a photo: no イメージ; a
   const pic = s.locator('[data-food-pic]');
   await expect(pic.locator('[data-thumb]')).toHaveAttribute('data-thumb', 'img');
   await expect(pic.locator('.badge')).toHaveText('イメージ');
-  await dlg(page).getByRole('button', { name: '戻る', exact: true }).tap();
+  await dlg(page).locator('[data-nav-back]').tap();
   await slid(page);
   // the photo's: none, enlarged without the badge or the generated line
   await s.locator('[data-food-customs] [data-custom=mdemoa1]').tap();

@@ -3,7 +3,7 @@
   // typed in as one serving. Mine or a new one: its name, 1食の めやす (the serving's label, 「1食」 unless typed) and
   // its weight in g (may stay blank: then it is logged by the serving, never by grams), カロリー (needed) and
   // たんぱく質 · 脂質 · 炭水化物 · 塩分 · 食物繊維 · アルコール in g (each may stay blank), all for one serving; full-width digits welcome
-  // (drafts.ts parseAmount). Then けす (a saved one; tapped twice: ほんとうに けす？) and ほぞん (waiting until something
+  // (drafts.ts parseAmount). Then けす (a saved one; at once, its banner's 取り消す bringing it back) and ほぞん (waiting until something
   // changed). Anyone else's: the same editor (anyone edits any custom food, its picture too, since 2026-11-20:
   // contract/food.ts sharedAccept), with who made it over its name and 「コピーして編集」 in place of けす (its creator's
   // alone); deleted while open, read-only, 「削除されました」, its copy and 「ごはんに追加」 still offered. A new one
@@ -58,14 +58,9 @@
   const NUTS = CUSTOM_NUTS;
   /** Salty by the gram (its name) and 塩分 left blank: the gentle ask under the nutrients. */
   const askSalt = $derived(!quick && !draft.s.trim() && seasoningLike(draft.n));
-  let removing = $state(false);
 
   function save() {
     if (ok) onsave?.();
-  }
-  function remove() {
-    if (!removing) return void (removing = true);
-    onremove?.();
   }
   const shown = $derived(ro ? customOf(draft) : null);
 </script>
@@ -139,7 +134,7 @@
       {#if !gone}<button type="button" class="btn small" data-sfx="page" data-custom-log onclick={() => onlog?.()}>{t('food.rcp.log')}</button>{/if}
     {:else}
       {#if saved}
-        <button type="button" class="btn paper small" data-sfx={removing ? 'undo' : 'tick'} data-custom-remove onclick={remove}>{t(removing ? 'food.rcp.removeSure' : 'food.remove')}</button>
+        <button type="button" class="btn paper small" data-sfx="undo" data-custom-remove onclick={() => onremove?.()}>{t('food.remove')}</button>
       {:else if owner}
         <button type="button" class="btn paper small" data-sfx="confirm" data-custom-copy onclick={() => oncopy?.()}>{t('food.rcp.copy')}</button>
       {/if}

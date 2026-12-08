@@ -2,7 +2,7 @@
   // A recipe (マイレシピ; a level over a meal's search or a recipe's amount, docs/design.md "Gohan"). Mine or a new one: its name, how many
   // servings (−/＋, 1–20), its ingredients (each: its category's tile, the food, its amount and everyday name, its kcal; a tap → its amount to change or
   // take out), ＋ ざいりょうを ついか (→ the search → the amount), what it adds up to (a serving's kcal and P/F/C/salt, and
-  // the whole's), then けす (a saved one; tapped twice: the board's ほんとうに？) and ほぞん. Anyone else's: the same
+  // the whole's), then けす (a saved one; at once, its banner's 取り消す bringing it back) and ほぞん. Anyone else's: the same
   // editor (anyone edits any recipe since 2026-11-20: contract/food.ts sharedAccept), with who made it over its name and
   // 「コピーして編集」 (a copy of my own, opened here) in place of けす (its creator's alone). Deleted while open (by its
   // creator, from either phone): a read-only view, 「削除されました」, its copy still offered and, opened from its
@@ -89,7 +89,6 @@
     const all = !unweighed ? (w > 0 ? t('food.rcp.allOf', { k, g }) : t('food.rcp.all', { k })) : t(w > 0 ? 'food.rcp.allMixed' : 'food.rcp.allNone', { k, g, n: unweighed });
     return { all, per: draft.sv > 1 ? t('food.rcp.perOf', { n: draft.sv, k: formatNum(Math.round(tot.k / draft.sv)) }) : null };
   });
-  let removing = $state(false);
   /** The catalog (each ingredient's category tile and everyday name), in once it loads (as FoodMeal's), and the pictures. */
   const db = $derived(held.db), imgs = $derived(held.images);
   /** (a chain menu's picture, chainPic, read again as its id shard comes in: Food.svelte wantIds the recipes') */
@@ -113,10 +112,6 @@
 
   function servings(d: -1 | 1) {
     draft.sv = Math.max(RECIPE.servings.min, Math.min(RECIPE.servings.max, draft.sv + d));
-  }
-  function remove() {
-    if (!removing) return void (removing = true);
-    onremove?.();
   }
 </script>
 
@@ -225,7 +220,7 @@
       {#if onlog && !gone}<button type="button" class="btn small" data-sfx="page" data-recipe-log onclick={() => onlog()}>{t('food.rcp.log')}</button>{/if}
     {:else}
       {#if saved}
-        <button type="button" class="btn paper small" data-sfx={removing ? 'undo' : 'tick'} data-recipe-remove onclick={remove}>{t(removing ? 'food.rcp.removeSure' : 'food.rcp.remove')}</button>
+        <button type="button" class="btn paper small" data-sfx="undo" data-recipe-remove onclick={() => onremove?.()}>{t('food.rcp.remove')}</button>
       {:else if owner}
         <button type="button" class="btn paper small" data-sfx="confirm" data-recipe-copy onclick={() => oncopy?.()}>{t('food.rcp.copy')}</button>
       {/if}

@@ -108,7 +108,6 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     ];
     const loose = svelte.filter((x) => !CARDS.includes(x.f) && tags(x.src, 'NavButton').some((t) => /\skind="close"/.test(t) && !/\sfloat\b/.test(t))).map((x) => x.f);
     only(loose, [
-      'lib/components/food/FoodPhoto.svelte', 'lib/components/food/FoodSearch.svelte',
       'lib/components/shop/Counter.svelte'
     ]);
     // never in ‹'s place

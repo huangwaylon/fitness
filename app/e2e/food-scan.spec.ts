@@ -123,7 +123,8 @@ test('our product: read live, the camera off, its amount (1食分) in the scanne
   release();
   const amount = sheet(page).locator('.amt');
   await expect(amount.locator('h3')).toHaveText('きなこ豆', { timeout: 20_000 });
-  await expect(sheet(page).locator('.navbar h2')).toHaveText('朝ごはん');
+  await expect(sheet(page).locator('.navbar h2')).toHaveText('量');
+  await expect(amount.locator('[data-amount-meal]')).toHaveText('朝ごはん');
   await expect(amount.locator('[data-food-note]')).toHaveCount(0);
   expect(await live(page), 'the camera stopped on the read').toBe(0);
   const perf = await page.evaluate(() => {

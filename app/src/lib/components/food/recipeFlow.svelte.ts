@@ -1,6 +1,6 @@
 // マイレシピ's editing (Food.svelte's recipe level): the draft of mine it edits, kept here under the search and the
 // amount it opens; its ingredients' trip (each with an id of its own while it's in the draft); save, remove, copy, log.
-import { RECIPE, withHalf, type FoodSnap, type RepeatItem } from '#lib/contract/food.ts';
+import { RECIPE, withHalf, type FoodCustom, type FoodSnap, type RepeatItem } from '#lib/contract/food.ts';
 import { findFoods, portionsOf, type FoodDb, type Item } from '#lib/food/index.ts';
 import { t } from '#lib/i18n/index.ts';
 import type { Recipe } from '#lib/model/food.ts';
@@ -10,19 +10,25 @@ import type { LocalDate, Who } from '#lib/types.ts';
 import { itemOf, recipeItem, type RecipeDraft } from './foodUi.ts';
 import { servingOnly, weighItem } from './portions.ts';
 import { held } from './dbHold.svelte.ts';
-import { newKept, type LevelOf, type Levels, type Picked } from './levels.svelte.ts';
+import { isK, newKept, type FoodLevels, type LevelOf, type Picked } from './levels.ts';
 
 /** What the flows need of the meal log (Food.svelte). */
 export interface FoodFlowEnv {
-  levels: Levels;
+  levels: FoodLevels;
   me(): Who;
   /** The day shown. */
   date(): LocalDate;
   recipes(): readonly Recipe[];
+  /** A recipe as kept (its ingredients as last saved). */
+  kept(id: string): Recipe | undefined;
+  /** A custom food, anyone's. */
+  custom(id: string): FoodCustom | undefined;
   /** A recipe's ingredients as it logs now (Food.svelte: their foods fetched, then resolved: fresh.ts resolveItems). */
   resolveForLog(id: string): Promise<RepeatItem[] | undefined>;
   /** A confirmation inside the sheet (`sad`: no pleased reaction). */
   said(key: string, vars?: Record<string, string>, sad?: boolean): void;
+  /** A removal's banner, its 取り消す running `run`. */
+  undoable(key: string, vars: Record<string, string>, run: () => void): void;
   /** A new entry logged (`id`; none: it failed): back to the meal's search, else the day. */
   logged(id: string | undefined): void;
   /** The search's field focused in the tap. */
@@ -68,11 +74,11 @@ export class RecipeFlow {
   }
 
   get changed(): boolean {
-    return this.#e.levels.has('recipe') && JSON.stringify(this.draft) !== this.#started;
+    return this.#e.levels.has(isK('recipe')) && JSON.stringify(this.draft) !== this.#started;
   }
   /** Back to the recipe level (from its ingredient search or amount). */
   toRecipe(): void {
-    this.#e.levels.backOver('recipe');
+    this.#e.levels.backOver(isK('recipe'));
   }
 
   open(r: Recipe | null, focus = r ? '[data-amount-open]' : '[data-recipe-new]'): void {
@@ -166,7 +172,7 @@ export class RecipeFlow {
   }
   /** The meal a new recipe is being made from (its search under it), to log one serving into on 保存して追加. */
   madeFor(id: string | null): LevelOf<'search'>['meal'] | null {
-    return id ? null : (this.#e.levels.find('search')?.meal ?? null);
+    return id ? null : ((this.#e.levels.find(isK('search')) as LevelOf<'search'> | undefined)?.meal ?? null);
   }
   /** 保存; true: saved. */
   save(id: string | null): boolean {
@@ -177,7 +183,7 @@ export class RecipeFlow {
     e.said('food.rcp.saved', { name: d.n.trim() });
     const meal = this.madeFor(id);
     const r = meal && res.id ? e.recipes().find((x) => x.id === res.id) : undefined;
-    if (!meal || !r) return e.levels.backOver('search'), true;
+    if (!meal || !r) return e.levels.backOver(isK('search')), true;
     // 保存して追加: one serving (1人前) logged too, back to the meal's search
     const one = recipeItem(r).portions![0];
     const lr = logRecipe({ recipeId: r.id, d: e.date(), m: meal, g: one.g, u: one.label });
@@ -185,9 +191,15 @@ export class RecipeFlow {
     e.logged(lr.id);
     return true;
   }
+  /** けす, at once: its banner's 取り消す makes it again as it was kept (a new id: a removal is final; the meals logged
+   *  from it stay as they were). */
   remove(id: string): void {
-    if (removeRecipe(id).ok) this.#e.said('food.rcp.removed', { name: this.draft.n }, true);
-    this.#e.levels.backOver('search');
+    const r = this.#e.kept(id);
+    if (r && removeRecipe(id).ok) {
+      count('act:food.rcp.remove');
+      this.#e.undoable('food.rcp.removed', { name: r.n }, () => void saveRecipe({ n: r.n, sv: r.sv, it: r.it, cw: r.cw }));
+    }
+    this.#e.levels.backOver(isK('search'));
   }
   /** Someone else's (or one deleted) → a recipe of mine with its name, servings and ingredients, opened in the editor. */
   copy(): void {

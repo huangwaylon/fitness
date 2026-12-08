@@ -2,8 +2,8 @@
   // いつもの (a level over the day, for one meal of mine; docs/design.md "Gohan"): the weekdays it comes on (毎日 · 平日 ·
   // 週末, or each day on its own), then what it holds (each food, its amount and kcal; the sum). New: 「いつものに する」
   // (from the shown day, its items). A repeat: 「この日の内容を いつものに する」 (the shown day's items from tomorrow;
-  // only when that day's foods or amounts differ: sameItems), 「いつものを やめる」 (tapped twice: the board's
-  // ほんとうに？), 「曜日を ほぞん」. One name for it everywhere: いつもの (the title, the chip, the marks, the verbs).
+  // only when that day's foods or amounts differ: sameItems), 「いつものを やめる」 (at once, its banner's 取り消す
+  // bringing it back), 「曜日を ほぞん」. Weekdays changed: leaving asks first. One name for it everywhere: いつもの (the title, the chip, the marks, the verbs).
   import { untrack } from 'svelte';
   import { formatNum, t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';
@@ -11,6 +11,7 @@
   import { WEEKDAYS, type FoodSnap, type Meal } from '#lib/contract/food.ts';
   import { amountText } from './portions.ts';
   import { entryKcal, itemsKcal } from '#lib/food/index.ts';
+  import { guardForm } from '../ui/discard.svelte.ts';
 
   interface Props {
     meal: Meal;
@@ -26,11 +27,15 @@
     onsavedays?: (w: number) => void;
     onfromday?: () => void;
     onstop?: () => void;
+    /** Out: the weekdays changed (leaving asks first). */
+    changed?: boolean;
   }
-  let { meal, items, w0, live, fromDay = false, onstart, onsavedays, onfromday, onstop }: Props = $props();
+  let { meal, items, w0, live, fromDay = false, onstart, onsavedays, onfromday, onstop, changed = $bindable(false) }: Props = $props();
 
   let w = $state(untrack(() => w0));
-  let stopping = $state(false);
+  const edited = $derived(w !== w0);
+  $effect(() => void (changed = edited));
+  guardForm(() => edited);
   const kcal = entryKcal;
   const total = $derived(itemsKcal(items));
   const presets = Object.entries(WEEKDAYS) as [keyof typeof WEEKDAYS, number][];
@@ -39,10 +44,6 @@
   function toggle(i: number) {
     const next = w ^ (1 << i);
     if (next) w = next;
-  }
-  function stop() {
-    if (!stopping) return void (stopping = true);
-    onstop?.();
   }
 </script>
 
@@ -79,7 +80,7 @@
   <div class="acts level-acts">
     {#if live}
       <!-- FoodAmount's order: the one that takes away first, the primary last -->
-      <button type="button" class="btn paper small" data-sfx={stopping ? 'undo' : 'tick'} data-rep-stop onclick={stop}>{t(stopping ? 'food.rep.stopSure' : 'food.rep.stop')}</button>
+      <button type="button" class="btn paper small" data-sfx="undo" data-rep-stop onclick={() => onstop?.()}>{t('food.rep.stop')}</button>
       <button type="button" class="btn small" data-sfx="confirm" data-rep-save aria-disabled={w === w0} onclick={() => onsavedays?.(w)}>{t('food.rep.saveDays')}</button>
     {:else}
       <button type="button" class="btn small" data-sfx="confirm" data-rep-start onclick={() => onstart?.(w)}>{t('food.rep.start')}</button>

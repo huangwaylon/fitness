@@ -2,7 +2,8 @@
   // けんこう and ごはん in one sheet (docs/design.md "Kenkou", "Gohan"; the user, 2026-11-08): the HUD's dumbbell opens
   // it, full height, at once. Its title bar over the shown tab's scroller: whose (one pick for both tabs, the avatar
   // alone: whose.svelte.ts), the page switch 健康 | ごはん in the title's place (KenkouSwitch; the last one shown kept
-  // for the session: healthLast's `tab`), ✕; on ごはん's levels ‹, the level's title and ✕ (no switch). 健康 is Health.svelte and ごはん Food.svelte, both in this chunk; ごはん is mounted the
+  // for the session: ui-state/tabs.svelte.ts rememberTab), ✕; on ごはん's levels ‹ (「〇〇に戻る」: the level below's
+  // title), the level's title and ✕ (no switch). Esc on a level is its ‹ (Sheet). 健康 is Health.svelte and ごはん Food.svelte, both in this chunk; ごはん is mounted the
   // first time its tab shows and kept (hidden) after, so the food's pictures and catalogue never load for 健康 alone; 健康
   // likewise (an opening on ごはん builds ごはん alone in its frame).
   // ✕, the backdrop and Esc close it (ごはん's editor changed: they ask first; the switch is never shown over an editor); kept mounted between openings (Sheet's `keep`: a reopening shows it at once).
@@ -19,6 +20,7 @@
   import Food from '../food/Food.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { last, resetHealth, type KenkouTab } from './healthLast.ts';
+  import { rememberTab } from '#lib/ui-state/tabs.svelte.ts';
   import type { Metric } from '#lib/model/health.ts';
   import { closeGoalEdit } from './GoalEdit.svelte';
   import { week } from '#lib/store/week.svelte.ts';
@@ -26,18 +28,21 @@
   import { kenkou } from './open.svelte.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
-  let tab = $state<KenkouTab>(last.tab);
+  /** The tab shown (the last one, this session). */
+  const shown = rememberTab<KenkouTab>('kenkou', 'health', ['health', 'food']);
+  const tab = $derived(shown.current);
   /** ごはん has shown once (mounted from then on). */
-  let foodSeen = $state(last.tab === 'food');
+  let foodSeen = $state(shown.current === 'food');
   /** 健康 has shown once (mounted from then on): an opening on ごはん builds ごはん alone. */
-  let healthSeen = $state(last.tab === 'health');
+  let healthSeen = $state(shown.current === 'health');
   const food = $derived(open && tab === 'food');
 
   /** Whose data's pill (Health's), whose day's (Food's), left of the title. */
   let healthLead = $state<Snippet | null>(null);
   let foodLead = $state<Snippet | null>(null);
-  /** ごはん's open level's title and ‹ (set by Food: search, an amount, the goal). */
+  /** ごはん's open level's title, the one below's (‹'s name) and ‹ (set by Food: search, an amount, an editor). */
   let foodTitle = $state('');
+  let foodUnder = $state<string | undefined>();
   let back = $state<(() => void) | null>(null);
 
   const TABS = $derived([
@@ -50,7 +55,7 @@
   function pick(id: KenkouTab) {
     if (id === tab) return;
     closeGoalEdit();
-    tab = last.tab = id;
+    shown.current = id;
     if (id === 'food') foodSeen = true;
     else healthSeen = true;
   }
@@ -105,9 +110,9 @@
 <Sheet bind:this={sheet} bind:open tunes label={t('title.health')} variant="pop" onclose={closed} timed={tab === 'food' ? 'food' : 'health'} keep>
   <div class="titlebar">
     {#if tab === 'food' && back}
-      <NavBar title={foodTitle} onback={back} onclose={close} sfx="self" />
+      <NavBar title={foodTitle} onback={back} backTo={foodUnder} closes={t('title.health')} onclose={close} sfx="self" />
     {:else}
-      <NavBar title={tab === 'food' ? t('island.food') : t('title.health')} lead={tab === 'food' ? foodLead : healthLead} middle={pages} onclose={close} sfx="self" />
+      <NavBar title={tab === 'food' ? t('island.food') : t('title.health')} lead={tab === 'food' ? foodLead : healthLead} middle={pages} closes={t('title.health')} onclose={close} sfx="self" />
     {/if}
   </div>
   <div class="body sheet-scroll" data-health-sheet bind:this={healthBody} hidden={tab !== 'health'}>
@@ -118,7 +123,7 @@
   {#if foodSeen}
     <div class="body sheet-scroll" data-food-sheet bind:this={foodBody} hidden={tab !== 'food'}>
       {#if week.view}
-        <Food bind:title={foodTitle} bind:back bind:lead={foodLead} open={food} />
+        <Food bind:title={foodTitle} bind:under={foodUnder} bind:back bind:lead={foodLead} open={food} />
       {/if}
     </div>
   {/if}

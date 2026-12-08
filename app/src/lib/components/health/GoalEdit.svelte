@@ -15,7 +15,8 @@
   // 「今日から」), −/＋ by the spec's step around a 16px field with its keypad (nothing focused, so no keyboard until the
   // field is tapped), the range (coral after a refused 決定), then 目標を外す (a goal that may be cleared, once set),
   // キャンセル and 決定. No title: the card's heading and the open chip say whose goal it is. Esc, キャンセル or a tap
-  // anywhere else close it unchanged; the focus goes back to the chip. Read-only (a fixed goal, another's): the
+  // anywhere else close it unchanged; the focus goes back to the chip. Its value changed, a stray tap elsewhere keeps it
+  // open (only キャンセル or Esc throw it away), and the sheet's ✕ asks first. Read-only (a fixed goal, another's): the
   // label alone. A goal that may be unwise (`warn`: the kcal goal under the person's resting energy or the safe floor)
   // gets a gentle note under the range as it's typed, and still saves ("warn, allow"). One shared control for every goal, けんこう's and ごはん's (`goals.ts` GOAL_SPECS).
   // Placed in a card's `header` (display: flex; flex-wrap: wrap): the chip and the tray are its items.
@@ -24,6 +25,7 @@
   import '#lib/i18n/sheets.ts';
   import Glyph from '../kiroku/Glyph.svelte';
   import { goalField, nudge, type GoalSpec } from './goals.ts';
+  import { guardForm } from '../ui/discard.svelte.ts';
 
   interface Props {
     /** What it is and how it's typed (absent: read-only, as without `onsave`). */
@@ -48,7 +50,11 @@
   const me = nextId++;
   const open = $derived(openId === me && !!onsave && !!spec);
   let field = $state('');
+  /** The field as the tray opened (changed from it: an outside tap keeps the tray). */
+  let field0 = '';
   let tried = $state(false);
+  const changed = $derived(open && field !== field0);
+  guardForm(() => changed);
   const v = $derived(spec?.parse(field) ?? null);
   const bad = $derived(tried && v === null);
   const note = $derived(v !== null && warn ? warn(v) : null);
@@ -58,7 +64,7 @@
   async function show() {
     if (!spec) return;
     if (open) return close();
-    field = value === null ? '' : goalField(spec, value);
+    field = field0 = value === null ? '' : goalField(spec, value);
     tried = false;
     openId = me;
     await tick();
@@ -84,12 +90,13 @@
     onsave?.(null);
   }
   /** A tap anywhere but the chip or the tray closes it, unchanged (the tap goes on to what it hit: on its click, not its
-   *  pointerdown, so the tray folding away doesn't move what the finger is on before it lifts, another card's chip say). */
+   *  pointerdown, so the tray folding away doesn't move what the finger is on before it lifts, another card's chip say);
+   *  a changed value stays (a stray tap on the chart never loses what was typed). */
   $effect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => {
       const n = e.target as Node | null;
-      if (n && !chip?.contains(n) && !tray?.contains(n)) close(false);
+      if (n && !chip?.contains(n) && !tray?.contains(n) && !changed) close(false);
     };
     /** Esc closes the editor, not the sheet. */
     const esc = (e: KeyboardEvent) => {

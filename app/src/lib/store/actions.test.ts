@@ -677,6 +677,22 @@ describe('recurring meals (いつもの)', () => {
     const { repeats } = await import('#lib/model/food.ts');
     expect(repeats(week.model!.state, 'A').map((r) => [r.id, r.to])).toEqual([[id, '2026-11-18'], [lunch, '2026-11-18']]);
   });
+
+  it('resumeRepeat: a stop taken back starts it again tomorrow, as it was; refused while another fills the meal', async () => {
+    const { resumeRepeat, startRepeat, stopRepeat } = await import('./meals.ts');
+    const { repeats } = await import('#lib/model/food.ts');
+    await breakfast('2026-11-16');
+    const { id } = startRepeat({ meal: 'b', date: '2026-11-16', w: 31 });
+    await model();
+    const was = repeats(week.model!.state, 'A').find((r) => r.id === id)!;
+    expect(stopRepeat(id!).ok).toBe(true);
+    await model();
+    const back = resumeRepeat(was);
+    expect(back.ok).toBe(true);
+    expect(reps().at(-1)).toMatchObject({ id: back.id, from: '2026-11-19', w: 31, it: was.it });
+    await model();
+    expect(resumeRepeat(was).ok).toBe(false);
+  });
 });
 
 describe('my recipes (マイレシピ)', () => {

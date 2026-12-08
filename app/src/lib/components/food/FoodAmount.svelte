@@ -45,6 +45,7 @@
   import { fibreAt, glossOf, isBroth, kaloriPage, kaloriTrust } from './foodUi.ts';
   import { held, wantImages } from './dbHold.svelte.ts';
   import ShopMark from './ShopMark.svelte';
+  import { guardForm } from '../ui/discard.svelte.ts';
 
   interface Props {
     item: Item;
@@ -70,8 +71,10 @@
     onitem?: (it: Item) => void;
     /** 表示値を確認's 直す: this amount as a new custom food (its grams, its portion's label). */
     onfix?: (g: number, u: string | null) => void;
+    /** Out: anything changed by hand (the amount, the meal, スープ半分): leaving asks first. */
+    changed?: boolean;
   }
-  let { item, meal, g0, u0, editing = false, pick = false, serving = false, ondone, onremove, open = null, onitem, onfix, once = false, half0 = false }: Props = $props();
+  let { item, meal, g0, u0, editing = false, pick = false, serving = false, ondone, onremove, open = null, onitem, onfix, once = false, half0 = false, changed = $bindable(false) }: Props = $props();
 
   /** The picker (状態, 量, ×n, grams: amount.svelte.ts, its controls FoodPortion). */
   const a = new AmountPick(() => ({ item, g0, u0, serving, onitem }));
@@ -136,12 +139,20 @@
     onfix?.(a.g, a.u);
   }
 
+  /** Changed by hand since it opened: its ‹ (Food's NavLevels) and the sheet's ✕ ask before throwing it away. */
+  const start = untrack(() => ({ m: meal, half: half0 }));
+  const edited = $derived(a.touched || m !== start.m || half !== start.half);
+  $effect(() => void (changed = edited));
+  guardForm(() => edited);
+
   function done() {
     if (a.ok) ondone({ m, g: a.g, u: a.u, half: broth && half });
   }
 </script>
 
 <form class="amt" onsubmit={(e) => { e.preventDefault(); done(); }}>
+  <!-- the level's subtitle under its title 「量」: the meal it goes in (a recipe's ingredient: none) -->
+  {#if !pick}<p class="sub" data-amount-meal={m}><Phrases text={t(`food.meal.${m}`)} /></p>{/if}
   <section class="card form head" data-food-live>
     <div class="id">
       {#if pic || src}
@@ -215,6 +226,8 @@
      追加) at the level's end, the foot of the screen when the food is short (Food.svelte stretches the level) */
   .amt { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
   .amt > .level-acts { margin-top: auto; }
+  /* the subtitle: one quiet line, centred under the bar's title */
+  .sub { margin: -6px 0 -4px; text-align: center; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .head { gap: 10px; }
   /* the picture beside the name; none: the name the whole width */
   .id { display: flex; gap: 12px; align-items: flex-start; }

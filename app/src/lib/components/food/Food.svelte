@@ -7,7 +7,7 @@
   // (けす with とりけす in its banner; a いつもの's entry: the day leaves the repeat only then, detachDay, so ‹ changes
   // nothing); the kcal goal at the summary's upper right (GoalEdit, in place); a meal's 🔁 → いつもの (its repeat, or a new one from the day's entries). Those push a
   // level (HealthSheet's title bar: its ‹; back where it was scrolled, the focus on what opened it, as けんこう's).
-  // An editor's draft changed (マイレシピ, マイ食品, クイック): its ‹ and the sheet's ✕, backdrop and Esc ask first (ui/discard).
+  // A form changed (マイレシピ, マイ食品, クイック, an amount, いつもの's weekdays): its ‹ and the sheet's ✕ and Esc ask first (ui/discard).
   // A meal's search's バーコードで探す → the scanner (FoodScan, a level in its own chunk, fetched on the press; a code's
   // food → the amount in its place).
   // Anyone else's day is read-only. データの出典 at the foot. Whose day sits in the title bar (`lead`, HealthSheet's
@@ -22,8 +22,10 @@
   // Several foods a trip: a new entry logged from a meal's search (its amount's ついか, a row's own ＋, a recipe's or a
   // custom food's) comes back to that search, listed at its top (each with ✕), its field focused; おわり ends the trip.
   // クイック (見つかりませんでした's カロリーだけ記録, the query its name, or a kcal typed): kcal and what else is known as one entry (FoodCustom `quick`), no food saved.
-  // Here the levels' router; the stack in levels.svelte.ts, the recipe and custom food editors' drafts and buttons in
-  // recipeFlow / customFlow.svelte.ts.
+  // Here the levels' router; the stack is ui-state/levels.svelte.ts NavLevels (its push and pop motion, ‹ and Esc one
+  // level back, a changed form's ask, the scroll and focus kept), the levels' kinds levels.ts, the recipe and custom
+  // food editors' drafts and buttons recipeFlow / customFlow.svelte.ts. Each level its own title (search 「朝ごはん」,
+  // amount 「量」, a recipe's 「レシピの量」…), so ‹ says where it goes.
   // Kept mounted between openings (HealthSheet's ごはん tab, Sheet's `keep`): `open` false (closed, or 健康's tab shown) resets what an opening resets (reset()).
   import '#lib/i18n/food.ts'; // the meal log's strings, loaded with it
   import '#lib/i18n/kenkou.ts'; // けんこう's: the period dropdown
@@ -33,7 +35,7 @@
   import { copySources, customs, foodDay, foodEntries, foodGoals, pfcTintGoals, recipes, recipeView, repeatOn, repeats, uncounted, type CopySource } from '#lib/model/food.ts';
   import { lowKcal, mealProteinTarget } from '#lib/model/profile.ts';
   import {
-    copyMeal, detachDay, editFood, logCustom, logFood, refreshFood, refreshRepeat, removeFood, startRepeat, stopRepeat, updateRepeat
+    copyMeal, detachDay, editFood, logCustom, logFood, refreshFood, refreshRepeat, removeFood, resumeRepeat, startRepeat, stopRepeat, updateRepeat
   } from '#lib/store/meals.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
@@ -68,13 +70,14 @@
   import { portionLabel, servingOnly } from './portions.ts';
   import { byJan, customErrors, customItem, customOf, draftOf, janOf, quickDraft, quickSnap, type CustomDraft } from './drafts.ts';
   import { foodDb, foodDbSoon, held, holdFoodDb, letGoFoodDb } from './dbHold.svelte.ts';
-  import { Levels, newKept, type Level, type Picked } from './levels.svelte.ts';
+  import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
+  import { isK, newKept, type Level, type LevelOf, type Picked } from './levels.ts';
   import { addedTo, mealName, RecipeFlow, type FoodFlowEnv } from './recipeFlow.svelte.ts';
   import { CustomFlow } from './customFlow.svelte.ts';
   import { drainPhotos, setCustomPics } from './customPics.svelte.ts';
 
-  let { title = $bindable(''), back = $bindable(null), lead = $bindable(null), open = true }: {
-    title?: string; back?: (() => void) | null; lead?: Snippet | null; open?: boolean
+  let { title = $bindable(''), under = $bindable(), back = $bindable(null), lead = $bindable(null), open = true }: {
+    title?: string; under?: string; back?: (() => void) | null; lead?: Snippet | null; open?: boolean
   } = $props();
 
   const m = $derived(week.model);
@@ -146,40 +149,61 @@
 
   let root: HTMLElement | undefined = $state();
   let scroller: Element | null = null;
-  const levels = new Levels({ scroller: () => (scroller ??= root?.closest('[data-food-sheet]') ?? null), root: () => root, leave });
+  /** Each level's own title (the bar's; ‹'s name for the one below: 「朝ごはんに戻る」). */
+  function titleOf(l: Level | null): string {
+    if (!l) return t('island.food');
+    switch (l.k) {
+      case 'search': return mealName(l.meal);
+      case 'amount': return t('food.amt.title');
+      case 'rlog': return t('food.rlog.title');
+      case 'repeat': return t('food.rep.title', { meal: mealName(l.meal) });
+      case 'recipe': return t(l.id ? 'food.rcp.title' : 'food.rcp.new');
+      case 'rsearch': return t('food.rcp.addItem');
+      case 'ritem': return t('food.rcp.item');
+      case 'custom': return t(l.id ? 'food.my.head' : 'food.my.newTitle');
+      case 'quick': return t('food.quick.title');
+      case 'scan': return t('food.scan.title');
+    }
+  }
+  /** The shown amount's or いつもの's form changed (FoodAmount's, FoodRepeat's `changed`): its ‹ asks first. */
+  let formChanged = $state(false);
+  // (the sheet's title bar's ‹ and ✕ are outside this component: the opener selectors and the heading are the dialog's)
+  const levels: NavLevels<Level> = new NavLevels<Level>({
+    scroller: () => (scroller ??= root?.closest('[data-food-sheet]') ?? null), root: () => root?.closest('dialog') ?? root, leave, title: titleOf,
+    dirty: (l): boolean => (l.k === 'recipe' || l.k === 'custom' || l.k === 'quick' ? changed(l.k) : formChanged), ask: (run) => ask(run)
+  });
   $effect.pre(() => {
     const over = levels.stack.length > 0;
     untrack(() => (heldDay = over ? (heldDay ?? today) : null));
   });
   const top = $derived(levels.top);
+  // (a new level shown: its form, if any, says so as it mounts)
+  $effect.pre(() => {
+    void levels.top;
+    untrack(() => (formChanged = false));
+  });
+  const findK = <K extends Level['k']>(k: K) => levels.find(isK(k)) as LevelOf<K> | undefined;
   /** A meal's search's さいきん: that meal's foods first (recentOf). */
   const mealRecent = $derived(top?.k === 'search' ? recentOf(myEntries, 20, top.meal) : recent);
   $effect(() => {
-    title = !top ? '' : top.k === 'repeat' ? t('food.rep.title', { meal: t(`food.meal.${top.meal}`) })
-      : top.k === 'recipe' ? t(top.id ? 'food.rcp.title' : 'food.rcp.new') : top.k === 'rsearch' ? t('food.rcp.addItem')
-      : top.k === 'ritem' ? t('food.rcp.item')
-      : top.k === 'custom' ? t(top.id ? 'food.my.head' : 'food.my.newTitle') : top.k === 'quick' ? t('food.quick.title')
-      : top.k === 'scan' ? t('food.scan.title') : t(`food.meal.${top.meal}`);
+    title = top ? levels.title : '';
+    under = levels.under;
     back = top ? up : null;
     lead = !top ? whoPill : null;
   });
   // (unmounted, its sheet let go: HealthSheet's bound ‹ and lead let go of too, else they hold this component, its
   // catalog among it)
-  $effect(() => () => void ((back = null), (lead = null)));
+  $effect(() => () => void ((back = null), (lead = null), (under = undefined)));
   const go = (l: Level, focus: string | null = null) => levels.go(l, focus);
   /** A level left by hand: its banner goes with it (its とりけす would undo what is no longer on screen). One shown by
    *  what moved the level (追加しました, then back to the search) stays. */
   function leave() {
     if (toasts.current && !toasts.current.code) toasts.dismiss();
   }
+  /** ‹: one level back (a changed form asks first: NavLevels `dirty`). */
   function up() {
-    const pop = () => {
-      cue('back');
-      leave();
-      levels.backTo(levels.stack.length - 1);
-    };
-    if (top && (top.k === 'recipe' || top.k === 'custom' || top.k === 'quick') && changed(top.k)) ask(pop);
-    else pop();
+    cue('back');
+    levels.back();
   }
   const home = () => levels.backTo(0);
   /** データの出典 opened (closed at each opening). */
@@ -290,8 +314,8 @@
   /** The quick form as it opened; each editor's draft changed, leaving it (its ‹, the sheet's ✕, backdrop or Esc) asks
    *  first. */
   let qstarted = '';
-  const changed = (k: 'recipe' | 'custom' | 'quick') =>
-    k === 'recipe' ? rf.changed : k === 'custom' ? cf.changed : levels.has('quick') && JSON.stringify(qdraft) !== qstarted;
+  const changed = (k: 'recipe' | 'custom' | 'quick'): boolean =>
+    k === 'recipe' ? rf.changed : k === 'custom' ? cf.changed : levels.has(isK('quick')) && JSON.stringify(qdraft) !== qstarted;
   guardForm(() => changed('recipe') || changed('custom') || changed('quick'));
   const ask = askDiscard();
   /** The quick form, its kcal field focused in the tap (`k`: a kcal typed in the search; `name`: a query nothing
@@ -468,9 +492,18 @@
     if (updateRepeat(id, { itemsFromDate: date }).ok) said('food.rep.fromDaySaved');
     home();
   }
-  function repStop(id: string, meal: Meal) {
-    if (stopRepeat(id).ok) said('food.rep.stopped', { meal: mealName(meal) }, true);
+  /** いつものをやめる, at once: its banner's 取り消す starts it again from tomorrow, as it was (resumeRepeat). */
+  function repStop(r: Repeat) {
+    if (stopRepeat(r.id).ok) {
+      count('act:food.rep.stop');
+      undoable('food.rep.stopped', { meal: mealName(r.m) }, () => void resumeRepeat(r));
+    }
     home();
+  }
+  /** A removal's banner (low, as the sheet's others), its 取り消す running `run`. */
+  function undoable(key: string, vars: Record<string, string>, run: () => void) {
+    cue('undo');
+    toasts.show(t(key, vars), UNDO_MS, { low: true, action: { label: t('common.undo'), run } });
   }
 
   // ---- マイレシピ and マイ食品: each editor's draft and what its buttons do (recipeFlow, customFlow)
@@ -493,7 +526,8 @@
   const myJans = $derived(byJan(allCustoms, me));
   const ownerOf = (who: Who) => ({ who, name: names[who], villager: villagerOf(who) });
   const env: FoodFlowEnv = {
-    levels, me: () => me, date: () => date, recipes: () => allRecipes, resolveForLog, said: (k, v, sad) => void said(k, v, sad), logged, focusQ, snapOf, asItComes, openSnap
+    levels, me: () => me, date: () => date, recipes: () => allRecipes, kept: (id) => keptRecipes.find((r) => r.id === id), custom: (id) => allCustoms.find((c) => c.id === id),
+    resolveForLog, said: (k, v, sad) => void said(k, v, sad), undoable, logged, focusQ, snapOf, asItComes, openSnap
   };
   const rf = new RecipeFlow(env), cf = new CustomFlow(env);
 
@@ -610,7 +644,7 @@
   /** The editor (a saved one, anyone's; the entries it changes are mine alone) the switch is on for, `custom:<id>` / `recipe:<id>`; null: off. */
   let pastFor = $state<string | null>(null);
   const editing = $derived.by(() => {
-    const c = levels.find('custom'), r = levels.find('recipe');
+    const c = findK('custom'), r = findK('recipe');
     const l = c ?? r;
     return l?.id ? `${c ? 'custom' : 'recipe'}:${l.id}` : null;
   });
@@ -748,8 +782,9 @@
 
 <div class="food" bind:this={root}>
   {#if m && view && day}
-    <!-- a level slides in (けんこう's .lvl); the day comes back as it was -->
-    {#key levels.stack.length}<div class="lv" class:lvl={!!top}>
+    <!-- a pushed level slides in (NavLevels' levelMotion); a pop is at once (no out: the level left never lingers beside
+         the one below, its fields and rows twice in the sheet), the day back as it was -->
+    {#key levels.stack.length}<div class="lv" in:levelMotion={levels}>
     {#if top?.k === 'search'}
       {@const meal = top.meal}
       <FoodSearch recent={mealRecent} mine={myEntries} {since} onpick={(item, g, u, f) => add(item, meal, g, u, f)} recipes={allRecipes} {names} onrecipe={(r) => go({ k: 'rlog', r, meal })}
@@ -772,7 +807,7 @@
       {#key l}
         {@const c = !l.entry && l.cid ? allCustoms.find((x) => x.id === l.cid) : undefined}
         {@const r = l.entry && recipeOfEntry(recipeById, l.entry)}
-        <FoodAmount item={l.item} meal={l.meal} g0={l.g0} u0={l.u0} serving={!!l.sv} editing={!!l.entry} once={!!l.entry?.rep} half0={!!l.entry?.f.hs} ondone={(v) => done(l, v)} onremove={() => l.entry && remove(l.entry)}
+        <FoodAmount bind:changed={formChanged} item={l.item} meal={l.meal} g0={l.g0} u0={l.u0} serving={!!l.sv} editing={!!l.entry} once={!!l.entry?.rep} half0={!!l.entry?.f.hs} ondone={(v) => done(l, v)} onremove={() => l.entry && remove(l.entry)}
           onitem={l.cid || l.snap ? undefined : (it) => (l.item = it)} onfix={l.entry ? undefined : (g, u) => cf.openDraft(draftOf(l.item, g, u), { meal: l.meal }, '[data-food-fix]', janOf(l.item))}
           open={c ? { label: t('food.my.open'), run: () => cf.open(c, null, '[data-amount-open]') } : r ? { label: t('food.rcp.open'), run: () => rf.open(r) } : null} />
       {/key}
@@ -805,7 +840,7 @@
     {:else if top?.k === 'ritem'}
       {@const l = top}
       {#key l}
-        <FoodAmount item={l.item} meal="b" g0={l.g0} u0={l.u0} serving={!!l.sv} editing={l.i !== undefined} pick ondone={(v) => rf.itemDone(l, v)}
+        <FoodAmount bind:changed={formChanged} item={l.item} meal="b" g0={l.g0} u0={l.u0} serving={!!l.sv} editing={l.i !== undefined} pick ondone={(v) => rf.itemDone(l, v)}
           onitem={l.cid || l.snap ? undefined : (it) => (l.item = it)}
           onfix={l.i !== undefined ? undefined : (g, u) => cf.openDraft(draftOf(l.item, g, u), { ingredient: true }, '[data-food-fix]', janOf(l.item))}
           onremove={() => l.i !== undefined && rf.itemRemove(l.i)} />
@@ -815,7 +850,7 @@
       {#key l}
         {@const lr = recipeById.get(l.r.id) ?? l.r}
         {@const st = recipeStart(lr, myEntries)}
-        <FoodAmount item={recipeItem(lr)} meal={l.meal} serving={recipeServing(lr)} g0={st?.g0} u0={st?.u0} ondone={(v) => rf.log(l, v)}
+        <FoodAmount bind:changed={formChanged} item={recipeItem(lr)} meal={l.meal} serving={recipeServing(lr)} g0={st?.g0} u0={st?.u0} ondone={(v) => rf.log(l, v)}
           open={{ label: t('food.rcp.open'), run: () => rf.open(allRecipes.find((x) => x.id === l.r.id) ?? l.r) }} />
       {/key}
     {:else if top?.k === 'repeat'}
@@ -824,10 +859,10 @@
       {@const shown = byMeal(meal)}
       {#key r?.id}
         {#if r}
-          <FoodRepeat {meal} items={r.it} w0={r.w} live fromDay={shown.length > 0 && !sameItems(shown, r.it)}
-            onsavedays={(w) => repDays(r.id, w)} onfromday={() => repFromDay(r.id)} onstop={() => repStop(r.id, meal)} />
+          <FoodRepeat bind:changed={formChanged} {meal} items={r.it} w0={r.w} live fromDay={shown.length > 0 && !sameItems(shown, r.it)}
+            onsavedays={(w) => repDays(r.id, w)} onfromday={() => repFromDay(r.id)} onstop={() => repStop(r)} />
         {:else}
-          <FoodRepeat {meal} items={shown} w0={WEEKDAYS.all} live={false} onstart={(w) => repStart(meal, w)} />
+          <FoodRepeat bind:changed={formChanged} {meal} items={shown} w0={WEEKDAYS.all} live={false} onstart={(w) => repStart(meal, w)} />
         {/if}
       {/key}
     {:else}
@@ -870,8 +905,6 @@
   /* きろく · グラフ: the row as tall as 健康's (its period pill 44), so both tabs' range rows sit at one height */
   .sel { display: grid; align-items: center; min-height: var(--kk-row); }
   .lv:has(> :global(.amt)) { align-content: stretch; }
-  /* a level slides in from the right (design.md "Navigation": one push motion, 240ms; as けんこう's goal level) */
-  .lvl { animation: if-lvl 240ms cubic-bezier(.2, .8, .2, 1); }
   .rl { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-talk); white-space: nowrap; }
   /* この日の記録を最新の値にする: one quiet link under the summary (FoodMeal's いつものを更新's look), its 44px target inline */
   .dayfresh { margin: -4px 4px 0; font: 700 var(--fs-s)/1.6 var(--font-ui); }

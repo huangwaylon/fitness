@@ -39,6 +39,7 @@
   import LoadError from '../ui/LoadError.svelte';
   import FoodOpen, { type Set } from './FoodOpen.svelte';
   import NavButton from '../ui/NavButton.svelte';
+  import Icon from '../ui/Icon.svelte';
   import Chip from '../ui/Chip.svelte';
   import ChipRow from '../ui/ChipRow.svelte';
   import { catOf, keptRows, nothingFound, searchComing, recentShops, shopChips, stemName, glossOf, itemOf, snapGloss, plateOf, recipeOfEntry } from './foodUi.ts';
@@ -46,7 +47,7 @@
   import Pick from '../health/Pick.svelte';
   import { customItem, janOf, servingText, typedKcal } from './drafts.ts';
   import { foodDb, held as kept, wantImages } from './dbHold.svelte.ts';
-  import type { Kept } from './levels.svelte.ts';
+  import type { Kept } from './levels.ts';
   import { warmScanner } from './scanner.ts';
   import { count } from '#lib/sync/log.ts';
 
@@ -94,7 +95,7 @@
       add: (item: Item, f: FoodEntry['f'] | undefined, v: Set) => void;
       more: (item: Item, f: FoodEntry['f'] | undefined, v: Set) => void;
     };
-    /** The search's state on its level (levels.svelte.ts Kept): read as it mounts, written as it changes. */
+    /** The search's state on its level (levels.ts Kept): read as it mounts, written as it changes. */
     keep?: Kept;
     /** バーコードで探す (a meal's search: the scanner level, FoodScan); none: no button. */
     onscan?: () => void;
@@ -414,8 +415,9 @@
     <input bind:this={input} bind:value={text} type="search" data-sfx="none" data-food-q enterkeyhint="search" autocomplete="off"
       autocapitalize="off" spellcheck="false" aria-label={t('food.search')} placeholder={t('food.searchHint')}
       oninput={onInput} oncompositionend={() => setQ(text)} />
-    <!-- one slot: ✕ once typed, else the barcode (the scanner and its decoder fetched on the press, before the tap opens it) -->
-    {#if text}<span class="x"><NavButton kind="close" label={t('food.clear')} sfx="tick" onclick={clear} /></span>
+    <!-- one slot: the field's clear once typed (a small field button, never the bar's ✕ disc), else the barcode (the
+         scanner and its decoder fetched on the press, before the tap opens it) -->
+    {#if text}<span class="x"><button type="button" class="fb clr" aria-label={t('food.clear')} data-sfx="tick" data-food-clear onclick={clear}><Icon name="close" size={14} stroke={3} /></button></span>
     {:else if onscan}<span class="x" onpointerdown={warmScanner} role="presentation"><NavButton kind="tool" icon="barcode" label={t('food.scan.open')} sfx="open" data-food-scan onclick={onscan} /></span>{/if}
   </form>
 
@@ -452,7 +454,7 @@
               <small class="meta">{amountText(e)}</small>
             {/if}
             <b class="kc money">{kcalText(entryKcal(e))}</b>
-            <span class="un"><NavButton kind="close" label={t('food.unadd', { name: e.f.n })} sfx="undo" data-unadd={e.id} onclick={() => onunadd?.(e.id)} /></span>
+            <span class="un"><button type="button" class="fb" aria-label={t('food.unadd', { name: e.f.n })} data-sfx="undo" data-unadd={e.id} onclick={() => onunadd?.(e.id)}><Icon name="close" size={18} /></button></span>
           </li>
         {/each}
       </ul>
@@ -592,8 +594,8 @@
   }
   input::-webkit-search-cancel-button { display: none; }
   input::placeholder { color: color-mix(in srgb, var(--text-soft) 70%, transparent); font-weight: 500; }
-  /* ✕ or the barcode: the app's NavButton inside the pill's right end, its disc 4px clear of the field's outline (and
-     its focus ring) */
+  /* the field's clear or the barcode (the app's NavButton tool) inside the pill's right end, 4px clear of the field's
+     outline (and its focus ring) */
   .x { display: flex; margin-right: -2px; }
   /* the shop chips: ChipRow's line, its sides at the field's */
   .shops { margin: -6px -12px; min-width: 0; }
@@ -671,7 +673,16 @@
   .added .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* its amount a small dropdown (Pick's compact: 34 px drawn in the 44 px hit), at the line's start, iOS's own picker */
   .added .pk { display: flex; min-width: 0; margin: -4px 0 -6px -6px; color: var(--text); }
-  .un { grid-area: un; display: flex; margin-right: -6px; }
+  .un { grid-area: un; display: flex; margin-right: -10px; }
+  /* a field's own small button (clear the field, take one of this trip's back): the glyph alone in its 44px target,
+     soft ink; the field's clear a small soft disc, as iOS's (never the title bar's ✕ disc: that closes the sheet) */
+  .fb {
+    appearance: none; border: 0; background: none; cursor: pointer; width: var(--hit); height: var(--hit); flex: none;
+    display: grid; place-items: center; color: var(--text-soft); border-radius: var(--r-pill); -webkit-tap-highlight-color: transparent;
+  }
+  .fb:active { color: var(--text); }
+  .fb:focus-visible { outline: 3px solid var(--focus); outline-offset: -6px; }
+  .fb.clr :global(svg) { width: 22px; height: 22px; padding: 4px; box-sizing: border-box; border-radius: 50%; color: var(--surface); background: var(--text-soft); }
   .none { display: grid; gap: 8px; padding: 12px 14px; }
   .none .note { margin: 0 2px; }
   .more { height: 1px; }

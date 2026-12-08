@@ -4,7 +4,7 @@ import { customGrams, type FoodCustom } from '#lib/contract/food.ts';
 import { logCustom, removeCustom, saveCustom } from '#lib/store/meals.ts';
 import { count } from '#lib/sync/log.ts';
 import { customDraft, customItem, customOf, type CustomDraft } from './drafts.ts';
-import type { LevelOf, Picked, Then } from './levels.svelte.ts';
+import { isK, type LevelOf, type Picked, type Then } from './levels.ts';
 import { addedTo, type FoodFlowEnv } from './recipeFlow.svelte.ts';
 import { drainPhotos, keepPhoto } from './customPics.svelte.ts';
 
@@ -28,7 +28,7 @@ export class CustomFlow {
   }
 
   get changed(): boolean {
-    return this.#e.levels.has('custom') && this.#key() !== this.#started;
+    return this.#e.levels.has(isK('custom')) && this.#key() !== this.#started;
   }
 
   open(c: FoodCustom | null, then: Then, focus: string, name = ''): void {
@@ -80,7 +80,7 @@ export class CustomFlow {
       this.photo = { img: ph.img };
     }
     e.said('food.my.saved', { name: v.n });
-    if (!l.then) return e.levels.backOver('search'), true;
+    if (!l.then) return e.levels.backOver(isK('search')), true;
     const c: FoodCustom = { ...v, id: res.id, at: 0, who: e.me() };
     if ('meal' in l.then && !l.id) {
       // ほぞんして ついか: one serving logged too, back to the meal's search
@@ -92,9 +92,16 @@ export class CustomFlow {
     e.levels.swap('meal' in l.then ? { k: 'amount', meal: l.then.meal, ...p } : { k: 'ritem', ...p });
     return true;
   }
+  /** けす, at once: its banner's 取り消す makes it again as it was (a new id: a removal is final; its picture the same
+   *  bytes, nothing new to upload; the meals logged from it stay as they were). */
   remove(id: string): void {
-    if (removeCustom(id).ok) this.#e.said('food.my.removed', { name: this.draft.n }, true);
-    this.#e.levels.backOver('search');
+    const c = this.#e.custom(id);
+    if (c && removeCustom(id).ok) {
+      count('act:food.my.remove');
+      const { id: _id, at: _at, who: _who, ...v } = c;
+      this.#e.undoable('food.my.removed', { name: c.n }, () => void saveCustom(v));
+    }
+    this.#e.levels.backOver(isK('search'));
   }
   /** Someone else's (or one deleted) → a custom food of mine with the same values, opened in the editor. */
   copy(l: LevelOf<'custom'>): void {
