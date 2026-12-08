@@ -58,7 +58,15 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - e2e: `hiking.spec.ts` fakes geolocation, compass, wake lock, clock.
 
 ## Screens
-- **The list** (`TrailList.svelte`): sort, region and level chips; 予定, 行きたい, 歩いた.
+- **Tabs** (`HikingSheet.svelte`, ui/TabBar): リスト · 地図 at the list's level, hidden under a trail; 地図 made on its
+  first showing, then kept hidden.
+- **The list** (`TrailList.svelte`): sort, region and level chips; 予定, 行きたい, 歩いた. Each guide trail's access
+  from Tokyo (`AccessBadges.svelte` over `access.ts`): mode icons, softer with 「?」 while `confirmed: false`.
+- **地図** (`TrailsMap.svelte`, lazy `overview/engine.ts` + `style.ts` on the trip map's OpenFreeMap basemap): one pin a
+  trail (`lib/hiking/overview.ts pinsOf`: the fourteen, registered hikes with a track), coloured by section. Opens on
+  Japan (Tokyo and the six, `frameBox`); 日本 · アメリカ re-frames on a tap only (pressed: where the centre is,
+  `frameAt`). A pin → `TrailFloat` (level, name, area, km · m, access with minutes) → its trail; ✕, empty map, Esc
+  close it. Offline the pins still draw, MapStatus's note over them.
 - **A trail:** the map full screen under a drag-up sheet (chart, plan card, write-up, credits).
 - <a id="start-time"></a>**Start time** (anyone's): 「出発 7:00 ✎」 (`StartChip.svelte`) shifts every stop
   (`start.ts shiftPlan`); 日の入り後に下山 past sunset; the record's `hike_start` `{slug, hm}`, one a slug. Times are on

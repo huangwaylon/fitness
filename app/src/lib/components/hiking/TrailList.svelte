@@ -28,6 +28,7 @@
   import { hikes } from './hikes.svelte.ts';
   import type { HikeSrc } from '#lib/contract/hike.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
+  import AccessBadges from './AccessBadges.svelte';
 
   let { hidden = false, onopen, onclose, onadd }: { hidden?: boolean; onopen: (t: Trail) => void; onclose: () => void; onadd: (src: HikeSrc) => void } = $props();
 
@@ -104,6 +105,7 @@
               <PhotoBand src={band(t.slug)} height={120}>{@render foot()}</PhotoBand>
             {/if}
             <span class="sticker lvl {TONE[t.diff]}">{pick(DIFF[t.diff], L)}</span>
+            {#if !t.user}<span class="atag"><AccessBadges slug={t.slug} /></span>{/if}
             <StatStrip items={trailStats(t, L)} />
             <button type="button" class="hit" data-sfx="page" aria-label={pick(t.name, L)} onclick={() => onopen(t)}></button>
           </div>
@@ -121,6 +123,7 @@
                 <span class="name">{pick(t.name, L)}</span>
                 <span class="sub">{sec.status === 'walked' && dayOf(t) ? formatDate(dayOf(t)!, { year: true }) : pick(t.area, L)}</span>
                 <span class="fig">{line(t)}</span>
+                <AccessBadges slug={t.slug} />
               </span>
               <span class="sticker {TONE[t.diff]}">{pick(DIFF[t.diff], L)}</span>
             </button>
@@ -163,6 +166,9 @@
   /* (a card clips its photo: never shrunk to the scroller) */
   .card { flex: none; }
   .lvl { position: absolute; top: 9px; left: 10px; }
+  /* how it's reached from Tokyo (AccessBadges): top right on a 予定 card's photo, a row's fourth line */
+  .atag { position: absolute; top: 8px; right: 10px; padding: 3px 5px; border-radius: var(--r-pill); background: var(--c-cream); box-shadow: 0 2px 0 var(--c-edge); }
+  .txt > :global(.acc) { margin-top: 3px; }
   .card.trail .name { margin: 0; font: 700 var(--fs-talk)/1.2 var(--font-ui); }
   .area { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: var(--fs-s); }
   .when { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-variant-numeric: tabular-nums; }

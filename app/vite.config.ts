@@ -216,7 +216,7 @@ const globsUncached: Plugin = {
 /** The maps' MapLibre chunk and its CSS under a stable name (`_app/immutable/chunks/maplibre.<hash>.js`,
  *  `assets/maplibre.<hash>.css`; its worker is `workers/maplibre-gl-worker-<hash>.js` already), so the service worker
  *  leaves them out of its precache (caches.ts isMapLibre: kept once a map draws). So are the maps' engines (travel's,
- *  トレイル's and 保存した場所's map/engine.ts: their basemap, fonts and layers, ~40 KB gzipped) and any chunk of the
+ *  トレイル's (its trail's and its overview's) and 保存した場所's map/engine.ts: their basemap, fonts and layers, ~40 KB gzipped) and any chunk of the
  *  shared GL modules (MAP_CORE), which import MapLibre and run only with it; the bundle's check keeps any other chunk
  *  from importing MapLibre. Kit enforces its own file names in the client build; this wraps them. */
 /** English Study's data (docs/english.md "Data"): clips/'s files stay the source; `clips/index.ts?english-index` is
@@ -318,7 +318,7 @@ const englishData = (): Plugin => {
   };
 };
 
-const MAP_ENGINE = /\/src\/lib\/components\/(?:(travel|hiking|places)\/map|travel\/whole)\/engine\.ts$/;
+const MAP_ENGINE = /\/src\/lib\/components\/(?:(travel|hiking|places)\/map|travel\/whole|hiking\/overview)\/engine\.ts$/;
 /** The maps' shared GL modules (components/map/gl*.ts, map/places/layer.ts): only the engines import them, so a chunk
  *  holding one (shared by two engines but not the third: not MapLibre's own) is a map chunk too. */
 const MAP_CORE = /\/src\/lib\/components\/map\/(gl[^/]*|places\/layer)\.ts$/;

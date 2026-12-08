@@ -154,6 +154,51 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
+// The sheet's two tabs (docs/hiking.md "Screens"): リスト and 地図, the overview map (its stub here: a button a pin).
+// How each trail is reached from Tokyo (lib/hiking/access.ts) on its row and its pin's card, softer with a ? till checked.
+test('the tabs: リスト · 地図; every trail a pin, its card (the access from Tokyo) opens the trail; ‹ back on 地図; Esc closes the card', async ({ page }, info) => {
+  const how = howOf(info.project.name);
+  await openTrails(page);
+  const lake = sheet(page).locator('[data-trail="lake-22"]');
+  await expect(lake.locator('[data-access]')).toHaveAttribute('data-access', 'flight car');
+  await expect(lake.locator('[data-access]')).toHaveAttribute('data-confirmed', '0');
+  await expect(lake.locator('[data-access]')).toHaveAttribute('aria-label', '東京から: 飛行機・車（未確認）');
+  await expect(sheet(page).locator('[data-hike-tab="list"]')).toHaveAttribute('aria-current', 'page');
+  await shot(page, 'shot-trails-list');
+
+  await sheet(page).locator('[data-hike-tab="map"]')[how]();
+  const map = sheet(page).locator('[data-trails-map]');
+  await expect(map).toBeVisible();
+  await expect(sheet(page).locator('[data-trail-list]')).toBeHidden();
+  await expect(map.locator('[data-mode]')).toHaveAttribute('data-mode', 'stub');
+  await expect(map.locator('[data-trail-pin]')).toHaveCount(14);
+  await expect(map.locator('[data-at="jp"]')).toHaveCount(1);
+  await expect(map.locator('[data-frame="jp"][aria-pressed="true"]')).toBeVisible();
+
+  await map.locator('[data-trail-pin="kinpu-odarumi"]')[how]();
+  const card = map.locator('[data-trail-float="kinpu-odarumi"]');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.nm')).toHaveText('金峰山（大弛峠）');
+  await expect(card.locator('[data-access]')).toHaveAttribute('data-access', 'car train');
+  await expect(card.locator('[data-access] .t')).toHaveText('約3時間30分');
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('dialog[open] [data-hiking]')).toBeVisible();
+
+  await map.locator('[data-trail-pin="snow-lake"]')[how]();
+  await map.locator('[data-trail-float="snow-lake"] [data-trail-open]')[how]();
+  const view = sheet(page).locator('[data-trail-view="snow-lake"]');
+  await expect(view).toBeVisible();
+  await expect(sheet(page).locator('[data-hike-tab]')).toHaveCount(2);
+  await expect(sheet(page).locator('.tabs')).toBeHidden();
+  await view.locator('.nav.back')[how]();
+  await expect(map).toBeVisible();
+  await expect(sheet(page).locator('[data-hike-tab="map"]')).toHaveAttribute('aria-current', 'page');
+  await sheet(page).locator('[data-hike-tab="list"]')[how]();
+  await expect(sheet(page).locator('[data-trail-list]')).toBeVisible();
+  await expect(map).toBeHidden();
+});
+
 test('the chart from the keyboard and VoiceOver: a slider; ← → step along, its value the readout’s words; End, Home; Esc lets go', async ({ page }) => {
   await openTrails(page);
   await sheet(page).locator('[data-trail="lake-22"]').click();
@@ -534,6 +579,43 @@ test('drawn, offline before the map ever drew: a note, no failed panel; back onl
   await view.locator('[data-sheet-grip]')[how]();
   await expect(view).toHaveAttribute('data-sheet', 'peek');
   await expect(credit).toBeVisible();
+});
+
+type TrailsMapHook = { __trailsMap?: { state(): { mode: string; at: string | null; sel: string | null; pins?: number; ring?: number; xy?: Record<string, [number, number]>; settled?: boolean; attrib?: string } } };
+const trailsMap = (page: Page) => page.evaluate(() => (window as unknown as TrailsMapHook).__trailsMap?.state() ?? null);
+/** (shots.ts shot waits on every image in the sheet: the hidden list's lazy ones, never loaded, never decode) */
+const mapShot = async (page: Page, name: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })));
+
+// The overview map drawn (OpenFreeMap from the fixtures: e2e/mapTiles.ts): opened on Japan's six, アメリカ's tap frames
+// Washington's eight; a pin's tap its card (the pin ringed), the card's tap the trail.
+test('drawn: the trails map opens on Japan, アメリカ frames Washington, a pin tapped shows its card and opens the trail', { tag: '@render' }, async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const how = howOf(info.project.name);
+  await page.addInitScript(() => localStorage.setItem('e2e.render', 'map'));
+  await openTrails(page, true);
+  await sheet(page).locator('[data-hike-tab="map"]')[how]();
+  const map = sheet(page).locator('[data-trails-map]');
+  await expect(map.locator('[data-mode]')).toHaveAttribute('data-mode', 'ready', { timeout: 30_000 });
+  await expect.poll(async () => (await trailsMap(page))?.pins, { timeout: 15_000 }).toBe(6);
+  await expect.poll(async () => (await trailsMap(page))?.settled, { timeout: 15_000 }).toBe(true);
+  expect((await trailsMap(page))?.attrib).toContain('OpenStreetMap');
+  await mapShot(page, 'shot-trails-map');
+
+  await map.locator('[data-frame="us"]')[how]();
+  await expect.poll(async () => ((s) => s && [s.at, s.pins])(await trailsMap(page)), { timeout: 15_000 }).toEqual(['us', 8]);
+  await expect(map.locator('[data-frame="us"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await trailsMap(page))?.settled, { timeout: 15_000 }).toBe(true);
+
+  const box = (await map.locator('.gl').boundingBox())!;
+  const [x, y] = (await trailsMap(page))!.xy!['enchantments'];
+  if (how === 'tap') await page.touchscreen.tap(box.x + x, box.y + y);
+  else await page.mouse.click(box.x + x, box.y + y);
+  const card = map.locator('[data-trail-float="enchantments"]');
+  await expect(card).toBeVisible();
+  await expect.poll(async () => (await trailsMap(page))?.ring).toBe(1);
+  await mapShot(page, 'shot-trails-map-card');
+  await card.locator('[data-trail-open]')[how]();
+  await expect(sheet(page).locator('[data-trail-view="enchantments"]')).toBeVisible();
 });
 
 // ── the in-hike map (docs/hiking.md "In-hike map") ──

@@ -16,6 +16,20 @@ export const S = {
   sortTime: { ja: '時間が短い順', en: 'Quickest' },
   regionJp: { ja: '日本', en: 'Japan' },
   regionUs: { ja: 'ワシントン州', en: 'Washington' },
+  /** The sheet's tabs (HikingSheet): the list, the overview map (TrailsMap); its 日本 · アメリカ switch. */
+  tabs: { ja: 'トレイルの表示', en: 'Trail views' },
+  tabList: { ja: 'リスト', en: 'List' },
+  tabMap: { ja: '地図', en: 'Map' },
+  overviewAria: { ja: 'トレイルの地図', en: 'Map of the trails' },
+  frameBar: { ja: '地図の範囲', en: 'Map area' },
+  frameUs: { ja: 'アメリカ', en: 'USA' },
+  /** How a trail is reached from Tokyo (access.ts): its modes' names, an entry not yet checked. */
+  modeCar: { ja: '車', en: 'Car' },
+  modeShinkansen: { ja: '新幹線', en: 'Shinkansen' },
+  modeTrain: { ja: '電車', en: 'Train' },
+  modeFlight: { ja: '飛行機', en: 'Flight' },
+  accessFrom: { ja: '東京から', en: 'From Tokyo' },
+  accessUnsure: { ja: '未確認', en: 'unconfirmed' },
   /** The list's sections (list.ts STATUSES). */
   secPlanned: { ja: '予定', en: 'Planned' },
   secWant: { ja: '行きたい', en: 'Want to go' },
