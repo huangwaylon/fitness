@@ -78,7 +78,7 @@
 </script>
 
 <section class="screen" {hidden} data-trail-list>
-  {#snippet plus()}{#if week.view}<NavButton kind="tool" icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={() => openShares()} />{/if}<NavButton kind="tool" icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/snippet}
+  {#snippet plus()}{#if week.view}<NavButton kind="tool" icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={() => openShares('trails')} />{/if}<NavButton kind="tool" icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/snippet}
   <div class="top"><NavBar pad title={pick(S.title, L)} trailing={plus} {onclose} /></div>
   <ChipRow label={pick(S.filterBar, L)}>
     <button type="button" class="chip s" aria-haspopup="dialog" aria-pressed={sort !== 'auto'} data-sort={sort} data-sfx="tick" onclick={() => (sorting = true)}>

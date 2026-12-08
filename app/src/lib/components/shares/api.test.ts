@@ -35,11 +35,29 @@ describe('the actions', () => {
     const row = { id: '0123456789abcdef', token: 'A'.repeat(22), kind: 'trips', ref: 'all' } as ShareRow;
     expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(URL_);
   });
+  it('a static kind’s link: the published site’s, the secret in its fragment (never the token)', () => {
+    const row = { kind: 'trails', token: 'A'.repeat(22), secret: 'S'.repeat(43) } as ShareRow;
+    expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(`https://umeway.github.io/trails/#${'S'.repeat(43)}`);
+  });
+  it('a static kind’s items go with share_make, a live kind’s never', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true}'))) as typeof fetch });
+    const items = [{ slug: 'lake-22', pics: ['pabc1234'] }];
+    await makeShare('trails', 'all', 30, '', items);
+    await makeShare('trips', 'all', 30, '', items);
+    expect(bodies.map((b) => b.items)).toEqual([items, undefined]);
+  });
   it('every list in one, the newest first; a failed list fails it', async () => {
     const row = (id: string, at: string) => ({ id, at, kind: 'trips', ref: 'all' });
-    configureTransport({ url: 'https://relay/api', fetch: (async () => new Response(JSON.stringify({ ok: true, rows: [row('a', '2026-12-01T00:00:00.000Z'), row('b', '2026-12-05T00:00:00.000Z')] }))) as typeof fetch });
+    const kinds: unknown[] = [];
+    configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => {
+      const { kind } = JSON.parse(String(init.body)) as { kind: string };
+      kinds.push(kind);
+      return new Response(JSON.stringify({ ok: true, rows: kind === 'trips' ? [row('a', '2026-12-01T00:00:00.000Z'), row('c', '2026-12-07T00:00:00.000Z')] : [row('b', '2026-12-05T00:00:00.000Z')] }));
+    }) as typeof fetch });
     const r = await listAll();
-    expect(r.ok && r.rows.map((x) => x.id)).toEqual(['b', 'a']);
+    expect(kinds.sort()).toEqual(['trails', 'trips']);
+    expect(r.ok && r.rows.map((x) => x.id)).toEqual(['c', 'b', 'a']);
     configureTransport({ url: 'https://relay/api', fetch: (async () => new Response('{"ok":false,"error":"bad_request"}', { status: 400 })) as typeof fetch });
     expect((await listAll()).ok).toBe(false);
   });

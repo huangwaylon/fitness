@@ -31,7 +31,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { copyUrl, isStatic, linkOf, listAll, setShare, shareOrCopy, shareVisits } from './api.ts';
+  import { copyUrl, isStatic, kindName, linkOf, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -88,7 +88,7 @@
   const urlOf = (r: ShareRow) => linkOf(r, appPage());
 
   async function send(r: ShareRow) {
-    const how = await shareOrCopy(urlOf(r), t(`share.kind.${r.kind === 'trip' ? 'trips' : r.kind}`));
+    const how = await shareOrCopy(urlOf(r), kindName(r.kind, t));
     if (how === 'copied') toasts.show(t('share.copied'));
     else if (how === 'failed') toasts.show(t('share.copyFailed'));
   }
@@ -181,11 +181,6 @@
   const whoOf = (by: string) => (week.view && (by === 'A' || by === 'B' || by === 'G') ? villagerNameOf(week.view, by) : by);
   const endedOf = (r: ShareRow) => (r.off ? t('share.endedOff', { date: slash(r.off) }) : t('share.endedExp', { date: slash(r.exp) }));
   const KIND_ICON = { trips: 'plane-takeoff', trip: 'plane-takeoff', trails: 'mountain' } as const;
-  const kindOf = (r: ShareRow) => t(`share.kind.${r.kind === 'trip' ? 'trips' : r.kind}`);
-  /** What a share shows. */
-  const whatOf = (_r: ShareRow) => t('share.what.trips');
-  /** A static kind's publish: its last, or 次の公開で反映 while a change waits for the next. */
-  const pubOf = (_r: ShareRow) => t('share.pending');
   const close = () => (open = false);
 </script>
 
@@ -195,12 +190,12 @@
     <div class="hd">
       <span class="ki" aria-hidden="true"><Icon name={KIND_ICON[r.kind as keyof typeof KIND_ICON] ?? 'share'} size={18} /></span>
       <button type="button" class="main" aria-expanded={st ? undefined : shown === r.id} disabled={st} data-share-open data-sfx="tick" onclick={() => void toggle(r)}>
-        <span class="kd" data-share-kind-label>{kindOf(r)}</span>
+        <span class="kd" data-share-kind-label>{kindName(r.kind, t)}</span>
         <span class="nm" data-share-name>{nameOf(r)}</span>
-        <span class="what" data-share-what>{whatOf(r)}</span>
+        <span class="what" data-share-what>{whatOf(r, t)}</span>
         <span class="meta">{over ? endedOf(r) : t('share.meta', { who: whoOf(r.by), date: slash(r.exp) })}</span>
         {#if st}
-          <span class="views" data-share-pub>{pubOf(r)}</span>
+          <span class="views" data-share-pub>{t('share.pending')}</span>
         {:else}
           <span class="views" data-share-views={r.views}>{r.views ? `${t('share.views', { n: r.views, u: r.uniq })}${r.last ? ` · ${t('share.last', { date: dayOf(r.last) })}` : ''}` : t('share.noViews')}</span>
         {/if}

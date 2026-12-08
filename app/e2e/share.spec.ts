@@ -9,7 +9,8 @@ import { expect, test, type Browser, type BrowserContext, type Page } from './fi
 import { islandUp } from './island.ts';
 import { openTrips, tripsSheet } from './trips.ts';
 import { newRecord } from './record.ts';
-import { KEYS } from './relay.ts';
+import { KEYS, RELAY } from './relay.ts';
+import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
 
 test.use({ viewport: { width: 393, height: 659 } });
@@ -21,7 +22,7 @@ const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as
 
 /** A member's (or the guest's) phone on `rec`, the trips list open; navigator.share and the clipboard stubbed (what they were
  *  given in window.__shared / __copied). */
-async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: boolean): Promise<Page> {
+async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: boolean, to: 'trips' | 'hiking' | 'settings' = 'trips'): Promise<Page> {
   const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: touch });
   await context.addInitScript(() => {
     localStorage.setItem('e2e.render', 'none');
@@ -33,11 +34,15 @@ async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: b
   });
   await rec.pair(context, who);
   const page = await context.newPage();
+  // (the trail photos' pictures: a 1×1 PNG, never the relay)
+  await page.route(`${RELAY}/himg/**`, (r) => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }));
   await page.goto('');
   await islandUp(page);
-  await openTrips(page);
+  if (to === 'trips') await openTrips(page);
+  else await fromMenu(page, to, touch ? 'tap' : 'click');
   return page;
 }
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 /** A visitor's phone: never paired, no key; service workers allowed (none must be registered). */
 async function visitor(browser: Browser, rec: Rec, touch: boolean): Promise<{ context: BrowserContext; page: Page; posted: string[] }> {
@@ -218,4 +223,44 @@ test('the guest’s share disc opens the form as a member’s; a member’s leve
   rec.offline(false);
   await level(b).getByRole('button', { name: 'もう一度' })[how]();
   await expect(level(b).locator('[data-share-new]')).toBeVisible();
+});
+
+test("トレイル's share disc and 設定's row open 共有; a new トレイル share: trails picked, photos one by one (none by default)", async ({ browser, browserName }) => {
+  const how = howOf(browserName), touch = how === 'tap';
+  const rec = newRecord();
+  const at = rec.now();
+  const pics = ['pe2epic001', 'pe2epic002'];
+  pics.forEach((id, i) => expect(rec.event('A', 'hike_pic', { id, at: at - 1000 + i, slug: 'lake-22', img: `${i}`.repeat(32), th: `${i + 2}`.repeat(32), w: 1600, h: 1200 })).toMatchObject({ ok: true }));
+  const a = await member(browser, rec, 'A', touch, 'hiking');
+  await a.locator('dialog[open] [data-hiking] [data-trail-share]')[how]();
+  await expect(level(a)).toHaveAttribute('data-level', 'list');
+  await level(a).locator('[data-share-new]')[how]();
+  // the opener's kind first; nothing picked: 作成 says so
+  await expect(level(a).locator('[data-share-kind-pick="trails"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(level(a).locator('[data-share-need]')).toBeVisible();
+  const trail = level(a).locator('[data-share-trail="lake-22"]');
+  await expect(trail).toHaveAttribute('data-picked', 'false');
+  await expect(trail.locator('[data-share-pic]')).toHaveCount(0);
+  await trail.getByRole('checkbox')[how]();
+  await expect(trail).toHaveAttribute('data-picked', 'true');
+  await expect(trail.locator('[data-share-pic]')).toHaveCount(2);
+  await expect(trail.locator('[data-share-pic][aria-pressed="true"]')).toHaveCount(0);
+  await trail.locator(`[data-share-pic="${pics[1]}"]`)[how]();
+  await expect(trail.locator(`[data-share-pic="${pics[1]}"]`)).toHaveAttribute('aria-pressed', 'true');
+  await expect(trail).toContainText('写真 1/2');
+  await expect(level(a).locator('[data-share-what]')).toHaveText('トレイル1本 · 写真1枚');
+  await shots(a, 'owner-trails-new', browserName);
+  await level(a).locator('[data-share-label]').fill('友だちへ');
+  const made = a.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('"share_make"'));
+  await level(a).locator('[data-share-make]')[how]();
+  const body = JSON.parse((await made).postData() ?? '{}') as Record<string, unknown>;
+  expect(body).toMatchObject({ kind: 'trails', ref: 'all', days: 365, label: '友だちへ', items: [{ slug: 'lake-22', pics: [pics[1]] }] });
+  // (the relay keeps a static share's items from its storage push on: made, its card; before it, 準備中)
+  await expect(a.getByText('トレイルの共有はまだ作れません（準備中）').or(level(a).locator('[data-share-kind="trails"] [data-share-pub]'))).toBeVisible();
+
+  // 設定's row: the same sheet, over 設定
+  const s = await member(browser, rec, 'B', touch, 'settings');
+  await s.locator('dialog[open] [data-settings-shares]')[how]();
+  await expect(level(s)).toHaveAttribute('data-level', 'list');
+  await shots(s, 'owner-from-settings', browserName);
 });
