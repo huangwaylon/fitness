@@ -14,8 +14,6 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 /** SvelteKit's `$app/env`, `$app/paths` and the app's log (lib/sync/log.ts, by its resolved file: a relative import of
  *  it too) swapped for src/pub/shims.ts. */
 const SHIMS = here('src/pub/shims.ts');
-/** components/hiking/open.svelte.ts (the trips' day lines import the app's トレイル sheet opener) swapped for src/pub/hikingOpen.ts. */
-const HIKING_OPEN = here('src/pub/hikingOpen.ts');
 /** lib/sound/sound.svelte.ts (the kit's cues: Sheet, NavButton's sfx) swapped for src/pub/soundOff.ts: no sound here. */
 const SOUND_OFF = here('src/pub/soundOff.ts');
 /** The static files the viewer has (copied in: staticCopy; the umeway workflow's sparse checkout the same). */
@@ -23,7 +21,6 @@ const STATIC_DIRS = ['travel', 'hiking'];
 /** Each module stood in for, by its resolved file. */
 const STAND_INS: [RegExp, string][] = [
   [/\/src\/lib\/sync\/log\.ts$/, SHIMS],
-  [/\/src\/lib\/components\/hiking\/open\.svelte\.ts$/, HIKING_OPEN],
   [/\/src\/lib\/sound\/sound\.svelte\.ts$/, SOUND_OFF]
 ];
 const standIns: Plugin = {

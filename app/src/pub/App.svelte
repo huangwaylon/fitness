@@ -5,9 +5,11 @@
   // list, each trip's guide from the bundle with the snapshot's 持ち物 and notes); `trails`, トレイル's own screens on the
   // share's read-only source (components/hiking/Trails.svelte, shareSource.ts: リスト · 地図, a trail's view). Its
   // states, one paper card each: expired (with the date), unusable (no token, a turned-off link and an unknown one
-  // alike: no oracle), busy, offline (もう一度). 日本 | EN (LangSwitch) in each top level's title bar: the trips list's
-  // (TripsShare), the trails list's (laid over its bar's right end, where the app's ✕ is), a message's.
-  import { onMount } from 'svelte';
+  // alike: no oracle), busy, offline (もう一度). 日本 | EN (LangSwitch) in every screen's title bar, its trailing control
+  // (where the app has ✕): the trips list's and a trip's (TripsShare), トレイル's three (Trails `trailing`), a message's.
+  // A level (a trip, a trail) is a history entry of its own (`{lvl}` on this URL: the #token never rewritten), so the
+  // system's back (Safari's, a swipe) is ‹: back to the list, still on the viewer; a new link (hashchange) starts over.
+  import { onMount, untrack } from 'svelte';
   import './i18n/link.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { sharePicPath, sharedTrailsOf, sharedTripsOf, tokenFromHash, type SharedTrips } from '#lib/contract/share.ts';
@@ -15,8 +17,8 @@
   import { minuteNow } from '#lib/time/clock.ts';
   import { S } from '#lib/hiking/strings.ts';
   import { pick } from '#lib/components/travel/text.ts';
-  import type { Component } from 'svelte';
   import type { TrailSource } from '#lib/components/hiking/source.ts';
+  import type { TripId } from '#lib/travel/types.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
@@ -27,7 +29,7 @@
 
   type View =
     | { k: 'loading' }
-    | { k: 'trips'; data: SharedTrips; exp: string; Page: Component<{ data: SharedTrips; exp: string; now: number }> }
+    | { k: 'trips'; data: SharedTrips; exp: string; Page: typeof import('./trips/TripsShare.svelte').default }
     | { k: 'trails'; source: TrailSource; Page: typeof import('#lib/components/hiking/Trails.svelte').default }
     | { k: 'gone'; why: 'off' | 'expired'; exp?: string }
     | { k: 'busy' }
@@ -36,6 +38,10 @@
   let busy = $state(false);
   const now = $derived(minuteNow().getTime());
   const L = $derived(i18n.locale);
+
+  // a trails share: the trail shown (its slug), or null: the list; a trips share: the trip open
+  let slug = $state<string | null>(null);
+  let trip = $state<TripId | null>(null);
 
   let token: string | null = null;
   async function read() {
@@ -61,14 +67,37 @@
 
   function start() {
     token = tokenFromHash(location.hash);
-    ((slug = null), (view = { k: 'loading' }));
+    ((slug = null), (trip = null), (pushed = null), (view = { k: 'loading' }));
     void read();
+  }
+  // ---- a level's history entry: open, it's pushed (another in its place: replaced); closed by ‹, it's gone back
+  // over; the system's back (popstate) closes it, its forward reopens it
+  let pushed: string | null = null;
+  const level = $derived(view.k === 'trips' ? trip : view.k === 'trails' ? slug : null);
+  $effect(() => {
+    const l = level;
+    untrack(() => {
+      if (l === pushed) return;
+      if (l && pushed) history.replaceState({ lvl: l }, '');
+      else if (l) history.pushState({ lvl: l }, '');
+      else if ((history.state as { lvl?: string } | null)?.lvl) history.back();
+      pushed = l;
+    });
+  });
+  function popped(e: PopStateEvent) {
+    const l = (e.state as { lvl?: string } | null)?.lvl ?? null;
+    pushed = l;
+    if (view.k === 'trips') trip = l as TripId | null;
+    else if (view.k === 'trails') slug = l;
   }
   onMount(() => {
     startLang();
+    // (a reload on a level's entry: the viewer starts on its list, that entry the list's)
+    if ((history.state as { lvl?: string } | null)?.lvl) history.replaceState(null, '');
+    addEventListener('popstate', popped);
     // (another link pasted over this one)
     addEventListener('hashchange', start);
-    const off = () => removeEventListener('hashchange', start);
+    const off = () => (removeEventListener('hashchange', start), removeEventListener('popstate', popped));
     // (once visible: Safari's prerender and a tab opened in the background read nothing until they are shown)
     if (document.visibilityState === 'visible') return (start(), off);
     const shown = () => {
@@ -80,8 +109,6 @@
     return () => (off(), document.removeEventListener('visibilitychange', shown));
   });
 
-  // a trails share: the trail shown (its slug), or null: the list
-  let slug = $state<string | null>(null);
   const trailName = $derived(view.k === 'trails' && slug ? view.source.trail(slug)?.name : null);
   const title = $derived(view.k === 'trips' ? `${t('travel.title')} · ${t('link.title')}` : view.k === 'trails' ? (trailName ? `${pick(trailName, L)} · ${pick(S.title, L)}` : pick(S.title, L)) : t('link.title'));
 </script>
@@ -89,11 +116,10 @@
 <svelte:head><title>{title}</title></svelte:head>
 
 {#if view.k === 'trips'}
-  <main class="app sheet-copy kit" data-pub="trips"><view.Page data={view.data} exp={view.exp} {now} /></main>
+  <main class="app sheet-copy kit" data-pub="trips"><view.Page data={view.data} exp={view.exp} {now} bind:sel={trip} /></main>
 {:else if view.k === 'trails'}
-  <!-- (the list's bar is トレイル's own: the switch laid over its trailing end, empty here, and gone with the list) -->
-  {#snippet over()}<div class="over"><LangSwitch /></div>{/snippet}
-  <main class="app sheet-copy kit" data-pub="trails">{#key view.source}<view.Page source={view.source} bind:slug bar={over} />{/key}</main>
+  {#snippet trailing()}<LangSwitch />{/snippet}
+  <main class="app sheet-copy kit" data-pub="trails">{#key view.source}<view.Page source={view.source} bind:slug {trailing} />{/key}</main>
 {:else}
   {#snippet lang()}<LangSwitch />{/snippet}
   <main class="app msg sheet-copy kit" data-pub={view.k}>
@@ -124,8 +150,6 @@
   .app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--surface); font: 400 var(--fs-body)/1.45 var(--font-body); font-variant-numeric: tabular-nums; }
   .app[data-pub='trips'] { position: static; min-height: var(--vh-page); display: block; }
   .msg { background: var(--bg); }
-  /* the title bar's trailing slot (NavBar pad: --ui-top above, 48px tall, 6px and the safe area inside) */
-  .over { position: absolute; z-index: 1; top: var(--ui-top); right: calc(6px + var(--safe-right)); height: 48px; display: flex; align-items: center; }
   .state { flex: 1; display: grid; place-items: center; padding: 16px calc(16px + var(--safe-right)) calc(var(--safe-bottom) + 48px) calc(16px + var(--safe-left)); }
   .gone { width: min(360px, 100%); display: grid; justify-items: center; gap: 8px; text-align: center; padding: 22px 18px; }
   .gone h1 { margin: 0; font-size: var(--fs-talk); }

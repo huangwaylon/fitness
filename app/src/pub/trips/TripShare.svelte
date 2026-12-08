@@ -11,7 +11,7 @@
   // note's free values in 準備's メモ card (redacted: Redacted's 🔒). `note` is null, so every {p:} value is 🔒
   // (src/pub/i18n/link.ts: 非公開) and a private link a locked chip. ‹ back to the list (the language is the list's).
   // The foot: whose guide it is and until when the link works.
-  import { tick, untrack } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import type { Trip } from '#lib/travel/types.ts';
   import type { SharedTrip } from '#lib/contract/share.ts';
   import { privateKeys } from '#lib/travel/tokens.ts';
@@ -37,8 +37,10 @@
     /** The share's data for this trip (its 持ち物 and notes). */
     shared: SharedTrip;
     onback: () => void;
+    /** The language switch, its title bar's trailing control (TripsShare's, every level's). */
+    lang?: Snippet;
   }
-  let { trip, now, exp, shared, onback }: Props = $props();
+  let { trip, now, exp, shared, onback, lang }: Props = $props();
 
   const note = null;
   const locked = $derived(privateKeys(JSON.stringify(trip)).length > 0);
@@ -98,7 +100,7 @@
 {/snippet}
 
 <div class="trip" data-share-trip={trip.id} data-pane-tab={tab}>
-  <div class="hd"><NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {onback} /></div>
+  <div class="hd"><NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {onback} backTo={t('travel.title')} trailing={lang} /></div>
 
   <div class="mid">
     <div class="scroll sheet-scroll" class:map={tab === 'map'} bind:this={scroller}>

@@ -145,18 +145,33 @@ test('the maps draw MapLibre on the local tiles: MapLibre only once a map shows'
 test('English', async ({ page, seen }) => {
   void seen;
   await open(page, TOKEN);
-  // 日本 | EN over the list's title bar's right end (where the app's ✕ is), clear of the title; gone with the list
+  // 日本 | EN in the list's title bar's trailing slot (where the app's ✕ is), clear of the title; on a trail's too
   const bar = (await page.locator('[data-trail-list] .navbar').boundingBox())!;
-  const sw = (await page.locator('[data-share-lang="en"]').boundingBox())!;
+  const sw = (await page.locator('[data-trail-list] [data-share-lang="en"]').boundingBox())!;
   const ttl = (await page.locator('[data-trail-list] .navbar .ttl').boundingBox())!;
   expect(sw.y + sw.height).toBeLessThanOrEqual(bar.y + bar.height);
   expect(sw.x).toBeGreaterThan(ttl.x + ttl.width);
-  await page.locator('[data-share-lang="en"]').click();
+  await page.locator('[data-trail-list] [data-share-lang="en"]').click();
   await expect(page.locator('[data-hike-tab="map"]')).toContainText('Map');
   await row(page, 'utsukushigahara').click();
-  await expect(page.locator('[data-share-lang="en"]')).toBeHidden();
+  await expect(page.locator('[data-trail-view] [data-share-lang="en"]').first()).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Back' }).first().click();
   await expect(row(page, 'utsukushigahara')).toContainText(/Utsukushigahara/);
   await open(page, null);
   await expect(page.locator('[data-pub-gone="off"]')).toContainText("This link can't be used");
+});
+
+test('a trail is a history entry: the system\'s back is ‹, back on the list, still on the viewer (journey 8)', async ({ page, seen }) => {
+  void seen;
+  await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await open(page, TOKEN);
+  const url = page.url();
+  await row(page, 'utsukushigahara').click();
+  await expect(page.locator('[data-trail-view="utsukushigahara"]')).toBeVisible();
+  // the language on the trail's bar too (Trails' trailing slot)
+  await expect(page.locator('[data-trail-view="utsukushigahara"] [data-share-lang]').first()).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('[data-trail-view]')).toHaveCount(0);
+  await expect(list(page).locator('[data-trail]')).toHaveCount(3);
+  expect(page.url()).toBe(url);
 });

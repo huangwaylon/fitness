@@ -67,7 +67,8 @@ test('a stranger opens the link: the list, a trip with 🔒 for every private va
   await expect(nz).toBeVisible();
   expect(await offCentre(page)).toBeLessThan(1.5);
   await expect(nz.locator('[data-trip-tab]')).toHaveText(['日程', '地図', '準備', '持ち物']);
-  await expect(page.locator('[data-share-lang]')).toHaveCount(0);
+  // the language on the trip's bar too, its trailing control (the title still centred, above)
+  await expect(nz.locator('.navbar [data-share-lang="en"]')).toBeVisible();
   await expect(page.locator('[data-itinerary="nz"] section[data-day]')).toHaveCount(6);
   await expect(page.locator('[data-share-private]')).toHaveText('🔒 は非公開の情報です');
   await expect(page.locator('[data-share-foot]')).toContainText('Island Fund の旅のしおり · 2027/11/20まで有効');
@@ -197,4 +198,36 @@ test.describe('an English browser', () => {
     await open(page);
     await expect(page.locator('[data-pub-gone="off"]')).toContainText("This link can't be used");
   });
+});
+
+test('a trip is a history entry: the system\'s back is ‹ (the list, still on the viewer), forward reopens it, a reload starts on the list, a new link starts over (journey 8)', async ({ page, relay }) => {
+  void relay;
+  await open(page);
+  const list = page.locator('[data-share-trips]');
+  await expect(list.locator('[data-trip="nz"]')).toBeVisible();
+  const url = page.url();
+  await list.locator('[data-trip="nz"]').tap();
+  await expect(page.locator('[data-share-trip="nz"]')).toBeVisible();
+  // the language on the trip's own bar too
+  await expect(page.locator('[data-share-trip="nz"] .navbar [data-share-lang]').first()).toBeVisible();
+  expect(page.url()).toBe(url); // (the #token never rewritten)
+  await page.goBack();
+  await expect(list).toBeVisible();
+  expect(page.url()).toBe(url);
+  await expect(page.locator('[data-trip="nz"]')).toBeFocused();
+  await page.goForward();
+  await expect(page.locator('[data-share-trip="nz"]')).toBeVisible();
+  // ‹ goes back over the trip's entry: the system's back then leaves the viewer's list for what was before it
+  await page.locator('[data-share-trip="nz"] [data-nav-back]').tap();
+  await expect(list).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (history.state as { lvl?: string } | null)?.lvl ?? null)).toBeNull();
+  // a reload on a trip's entry: the list
+  await list.locator('[data-trip="okinawa"]').tap();
+  await expect(page.locator('[data-share-trip="okinawa"]')).toBeVisible();
+  await page.reload();
+  await expect(list).toBeVisible();
+  // another link pasted over this one: from the start
+  await list.locator('[data-trip="nz"]').tap();
+  await page.evaluate(() => (location.hash = '#Abc_def-GHIjklMNOpqrSX'));
+  await expect(list).toBeVisible();
 });

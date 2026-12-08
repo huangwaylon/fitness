@@ -49,13 +49,16 @@ nothing picked inside it), 名前（任意）, 有効期限 (1年 first), 作成
 
 ## The viewer
 `https://umeway.github.io/#<token>`: `app/src/pub/`, its own build (`app/vite.pub.config.ts`, `npm run build:pub` →
-`app/build-pub/`, base `/`; no SvelteKit, no service worker; `src/pub/shims.ts`, `hikingOpen.ts`, `soundOff.ts` stand in
+`app/build-pub/`, base `/`; no SvelteKit, no service worker; `src/pub/shims.ts`, `soundOff.ts` stand in
 for the app's; a module reaching `static/` beyond `travel`, `hiking` (the umeway checkout) fails the build). One read (`shareRead.ts`: `POST /share {t}` once the page is visible, the token in memory only), drawn by the
 kind: **trips** the app's trips pages read-only (`src/pub/trips/`), **trails** トレイル's screens read-only
 (`components/hiking/Trails.svelte` on `shareSource.ts`), each kind's pages a chunk loaded with its reply (first load
 ~50 KB gz). Its states a card each: expired with its date, unusable (no token, off and
-unknown alike), busy, offline (もう一度). JA/EN: a small 日本 | EN in the top level's title bar where the app has ✕
-(the trips list, the trails list, a message; none in a trip), the browser's language first, kept this session. A trip's
+unknown alike), busy, offline (もう一度). JA/EN: a small 日本 | EN in every title bar's trailing slot, where the app has ✕
+(the trips list and a trip, トレイル's list, 地図 and a trail, a message), the browser's language first, kept this
+session. A level (a trip, a trail) is a history entry (`history.state {lvl}` on the same URL, the `#token` never
+rewritten): the system's back (Safari's, a swipe) is ‹, back to the list on the viewer; forward reopens it; a reload
+starts on the list; another link (hashchange) starts over. A trip's
 pages have the app's tab bar (日程 · 地図 · 準備 · 持ち物, 準備 only with something in it); the list none (its other tab,
 設定, is the phone's own). CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`,
 `npm run e2e:pub`. **The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml),

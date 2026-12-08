@@ -205,7 +205,5 @@ test('7 an undo banner (姿) outlives ✕ (WP1)', async ({ page }) => {
   await expect(page.getByRole('button', { name: '取り消す' })).toBeVisible();
 });
 
-test.fixme('8 the viewer: a trip → goBack → the list, still on the viewer (WP6)', async ({ page }) => {
-  await page.goBack();
-  await expectLands(page, { canBack: false });
-});
+// 8 the viewer: a trip → goBack → the list, still on the viewer (WP6): the viewer's own build and suite,
+// e2e-pub/trips.spec.ts and trails.spec.ts ("… a history entry …", journey 8)
