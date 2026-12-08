@@ -130,11 +130,11 @@ export interface ShareIO {
 }
 
 /** The friends' day as kept (the object's kv, one key): its Tokyo date, the reads counted (`POST /share` and the
- *  photos alike), each share's (by id), whether `share.budget` was said. Written every SHARE_DAY_SAVE reads, at the
- *  day's turn and when the budget is reached (a restart loses at most that many). */
+ *  photos alike), each share's (by id), whether `share.budget` was said. Written on every friends' read: the object is
+ *  let go after a short idle, so a count kept in memory alone came back short (12-08: 2 of ~8). One row written a
+ *  read, at most the day's budget; a share's own count rides along with the next (a restart may lose its last one). */
 interface ShareDay { day: string; n: number; per: Record<string, number>; told: boolean }
 const DAY_KEY = 'share_day';
-const SHARE_DAY_SAVE = 50;
 /** A `trails` share's snapshot and its photos' pictures, held (a trail row kept, or this long: built again). At most
  *  TRAILS_HELD shares held (the oldest let go). */
 const TRAILS_HOLD_MS = 10 * 60_000;
@@ -247,8 +247,8 @@ export class ShareCore {
     if (d.n >= max && !d.told) {
       d.told = true;
       this.io.log?.('share.budget', { n: d.n, max });
-      this.io.kv?.put(DAY_KEY, d);
-    } else if (d.n % SHARE_DAY_SAVE === 0) this.io.kv?.put(DAY_KEY, d);
+    }
+    this.io.kv?.put(DAY_KEY, d);
     return true;
   }
   /** One share's read against its day's (SHARE_LINK_DAY_MAX): false past it (uncounted). */

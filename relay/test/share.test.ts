@@ -646,15 +646,20 @@ describe('the friends’ day (ShareCore: every share’s reads and photos togeth
     expect(api(KEY_A, 'share_list').today).toEqual({ n: 1, max: 10 });
   });
 
-  it('kept sparingly: every 50 reads, at the day’s turn and at the budget; a restart reads it back (default 5,000)', async () => {
+  it('kept on every read (the object is let go when idle): a restart after any read reads it back, an unknown token’s and a photo’s too (default 5,000)', async () => {
     mk();
-    const a = make();
-    await reads(a.token, 120, (i) => `198.51.${Math.floor(i / 25)}.${i % 25}`);
-    // (the day's first, then 50 and 100)
-    expect(puts).toBe(3);
-    expect(kv.get('share_day')).toMatchObject({ day: '2026-11-20', n: 100, told: false });
+    const a = make(), t = api(KEY_A, 'share_make', { kind: 'trails', ref: 'all', days: 30, items: [{ slug: 'ono-yama' }] }).row as ShareRow;
+    await reads(a.token, 3);
+    await read('A'.repeat(22), { ip: '192.0.2.5' });
+    store.share.pic({ t: t.token, key: 'ono-yama', n: 0, s: 'th' });
+    // (the day's first, then one a read)
+    expect(puts).toBe(6);
+    expect(kv.get('share_day')).toMatchObject({ day: '2026-11-20', n: 5, told: false });
     mk();
-    expect(api(KEY_A, 'share_list').today).toEqual({ n: 100, max: 5000 });
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 5, max: 5000 });
+    await read(t.token, { ip: '192.0.2.6' });
+    mk();
+    expect(api(KEY_A, 'share_list').today.n).toBe(6);
   });
 
   it('one share past 1,000 reads a day is busy 503 (not `spent`); the others go on', async () => {

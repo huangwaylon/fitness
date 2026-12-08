@@ -66,9 +66,9 @@ the viewer at `/trails/` (root `robots.txt`: `Disallow: /trails/`).
 ## Guardrails
 All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):
 - **The friends' day:** every `POST /share` and `GET /share/p` that reaches the record, every share's together, at
-  most **5,000 a Tokyo day** (`SHARE_DAY_MAX`, the var `SHARE_DAY_MAX`). Counted in the record's memory, kept in its
-  `storage.kv` (`share_day`) every 50 reads, at the day's turn and at the budget. Past it: 503 `{ok: false, error:
-  'busy'}`, and the Worker's isolate shuts both routes until Tokyo's next midnight (`ShareStop`: no object asked).
+  most **5,000 a Tokyo day** (`SHARE_DAY_MAX`, the var `SHARE_DAY_MAX`). Kept in the record's `storage.kv`
+  (`share_day`) on every read, one row written each (the object is let go when idle: a memory count came back short).
+  Past it: 503 `{ok: false, error: 'busy'}`, and the Worker's isolate shuts both routes until Tokyo's next midnight (`ShareStop`: no object asked).
   Reached: one warn `share.budget` and `/health/log`'s `shareFull` (health.yml opens the alert).
 - **A share's day:** 1,000 reads (`SHARE_LINK_DAY_MAX`), then busy (503) for that share alone.
 - **The gate** (before any object): 503 past 60 % of the account's day of Worker or DO requests, 429 past a
