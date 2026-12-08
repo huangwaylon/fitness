@@ -4,7 +4,7 @@
   // (TrailPick, its own chunk; nothing picked by default, a trail at least); then the name (the audience: 名前（任意）)
   // and the expiry (1週間 · 1か月 · 3か月 · 1年, 1年 first), 作成. Made, the list shows it with 共有… and コピー (`onmade`).
   import { untrack } from 'svelte';
-  import { SHARE_DEFAULT_DAYS, SHARE_LABEL_MAX, SHARE_MAKE_KINDS, SHARE_PRESETS, SHARE_KINDS, type ShareKind, type SharePreset, type ShareRow, type ShareTrailItem } from '#lib/contract/share.ts';
+  import { SHARE_DEFAULT_DAYS, SHARE_LABEL_MAX, SHARE_MAKE_KINDS, SHARE_PRESETS, SHARE_TRAILS_REF, SHARE_TRIPS_REF, type ShareKind, type SharePreset, type ShareRow, type ShareTrailItem } from '#lib/contract/share.ts';
   import { t } from '#lib/i18n/index.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import NavBar from '../ui/NavBar.svelte';
@@ -42,7 +42,7 @@
     if (busy) return;
     if (empty) return void toasts.show(t('share.trails.need'));
     busy = true;
-    const r = await makeShare(kind, SHARE_KINDS[kind].refs[0], days, label, items);
+    const r = await makeShare(kind, kind === 'trails' ? SHARE_TRAILS_REF : SHARE_TRIPS_REF, days, label, items);
     busy = false;
     if (!r.ok) return void toasts.show(r.detail === 'cap' ? t('share.cap') : r.detail === 'not yet' ? t('share.notYet') : r.error === 'offline' ? t('share.offline') : t('share.saveFailed'));
     onmade(r.row);

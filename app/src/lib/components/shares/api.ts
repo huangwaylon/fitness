@@ -2,7 +2,7 @@
 // listed and changed while connected), every kind's shares in one list, a share's link, and share / copy
 // (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
-import { SHARE_TRAILS_REF, SHARE_TRIPS_REF, shareDelivery, type ShareItems, type ShareKind, type SharePreset, type ShareRow, type ShareVisit } from '#lib/contract/share.ts';
+import { shareDelivery, type ShareItems, type ShareKind, type SharePreset, type ShareRow, type ShareVisit } from '#lib/contract/share.ts';
 
 /** The visitor's page for a token: `page` (the app's `/s`, absolute) and the token in the fragment (never sent to
  *  Pages, never in a Referer). */
@@ -26,10 +26,6 @@ export const isStatic = (kind: ShareKind): boolean => shareDelivery(kind) === 's
 export const linkOf = (r: Pick<ShareRow, 'kind' | 'token' | 'secret'>, page: string): string =>
   isStatic(r.kind) ? `${STATIC_SITE}/${r.kind}/#${r.secret ?? ''}` : shareUrl(page, r.token);
 
-/** The lists the page reads (share_list by kind and ref): the trips page's and the trails'. (The v1 `trip` links,
- *  one a trip, no longer made, aren't listed.) */
-const SHARE_LISTS: readonly (readonly [ShareKind, string])[] = [['trips', SHARE_TRIPS_REF], ['trails', SHARE_TRAILS_REF]];
-
 type T = (key: string, vars?: Record<string, string | number>) => string;
 /** A kind's name (旅行 · トレイル; a v1 `trip` link's is 旅行's). */
 export const kindName = (kind: ShareKind, t: T): string => t(`share.kind.${kind === 'trip' ? 'trips' : kind}`);
@@ -40,14 +36,8 @@ export function whatOf(r: { kind: ShareKind; items?: ShareItems }, t: T): string
   return t('share.what.trails', { n: items.length, p: items.reduce((n, x) => n + x.pics.length, 0) });
 }
 
-/** Every list's shares, the newest first; the first failure if any list failed. */
-export async function listAll(): Promise<ApiResult<{ rows: ShareRow[] }>> {
-  const got = await Promise.all(SHARE_LISTS.map(([k, r]) => listShares(k, r)));
-  const bad = got.find((g) => !g.ok);
-  if (bad && !bad.ok) return bad;
-  const rows = got.flatMap((g) => (g.ok ? g.rows : []));
-  return { ok: true, rows: rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1)) };
-}
+/** Every share of every kind (`share_list {}`), the newest first (the relay's order). */
+export const listAll = (): Promise<ApiResult<{ rows: ShareRow[] }>> => post('share_list', {});
 
 /** How a share went: the share sheet took it, it was copied instead, it was cancelled (never an error), or neither
  *  could be done. */

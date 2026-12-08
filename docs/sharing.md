@@ -47,8 +47,8 @@ in the dump as the row's last two):
 `components/shares/`: a lazySheet (`open.svelte.ts` `openShares(kind?)`, its own chunk and strings `i18n/share.*.json`),
 mounted by the HUD and opened **over** the sheet it came from: りょこう's list's share disc (a new share starts on 旅行),
 トレイル's list's share disc (on トレイル), 設定's 共有 row (the first kind). No menu tile (the fixed grid). Anyone paired,
-the guest too; online only (offline: オフラインです + もう一度). Read again at every opening (`share_list` per kind/ref,
-`api.ts` `SHARE_LISTS`: trips and trails, merged newest first; one `share_list {}` once the relay lists every kind).
+the guest too; online only (offline: オフラインです + もう一度). Read again at every opening (`share_list {}`: every share of
+every kind, the newest first).
 - **List:** a lead, 新しい共有, the live shares (a card each: the kind, the name, what it shows, 作成 who · until when, then
   a live kind's 閲覧 n回 (tapped: its visits) or a static kind's 次の公開で反映: the row carries no publish time yet, so
   公開 <date> waits for one), the ended ones under a fold.

@@ -253,18 +253,24 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await level(a).locator('[data-share-label]').fill('友だちへ');
   const made = a.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('"share_make"'));
   await level(a).locator('[data-share-make]')[how]();
-  const req = await made;
-  const body = JSON.parse(req.postData() ?? '{}') as Record<string, unknown>;
+  const body = JSON.parse((await made).postData() ?? '{}') as Record<string, unknown>;
   expect(body).toMatchObject({ kind: 'trails', ref: 'all', days: 365, label: '友だちへ', items: [{ slug: 'lake-22', pics: [pics[1]] }] });
-  // (the relay keeps a static share's items from its storage push on: made, its card on the list; before it, refused
-  // as 'not yet' and the form stays)
-  const res = (await (await req.response())!.json()) as { ok: boolean; detail?: string };
-  if (res.ok) await expect(level(a).locator('[data-share-kind="trails"] [data-share-pub]')).toBeVisible();
-  else (expect(res.detail).toBe('not yet'), await expect(level(a)).toHaveAttribute('data-level', 'new'));
+  // made: its card on the list (what it shows, 次の公開で反映, no visits); コピー: the umeway site's link, the secret in
+  // its fragment
+  await expect(level(a)).toHaveAttribute('data-level', 'list');
+  const card = level(a).locator('[data-share-kind="trails"]');
+  await expect(card.locator('[data-share-what]')).toHaveText('トレイル1本 · 写真1枚');
+  await expect(card.locator('[data-share-pub]')).toBeVisible();
+  await expect(card.locator('[data-share-views]')).toHaveCount(0);
+  await shots(a, 'owner-trails-made', browserName);
+  await card.locator('[data-share-copy]')[how]();
+  const copied = await a.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
+  expect(copied).toEqual([expect.stringMatching(/^https:\/\/umeway\.github\.io\/trails\/#[A-Za-z0-9_-]{43}$/)]);
 
-  // 設定's row: the same sheet, over 設定
+  // 設定's row: the same sheet over 設定, every kind's shares (B sees A's)
   const s = await member(browser, rec, 'B', touch, 'settings');
   await s.locator('dialog[open] [data-settings-shares]')[how]();
   await expect(level(s)).toHaveAttribute('data-level', 'list');
+  await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('友だちへ');
   await shots(s, 'owner-from-settings', browserName);
 });
