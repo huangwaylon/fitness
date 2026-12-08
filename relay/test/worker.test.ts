@@ -15,6 +15,8 @@ vi.mock('cloudflare:workers', () => ({
 
 import worker, { resetRefused, type Env } from '../src/index.ts';
 import { TICKET_HEADER } from '../src/auth.ts';
+import { newUsageCache, USAGE_CACHE } from '../src/cfUsage.ts';
+import { GATE_PER_MINUTE } from '../src/gate.ts';
 import { resetLogRoute } from '../src/logRoute.ts';
 import type { RelayEvent } from '../src/log.ts';
 import type { ReqMeta } from '../src/reqMeta.ts';
@@ -175,6 +177,37 @@ describe('the other routes', () => {
     const res = await call('/share', init(JSON.stringify({ t: 'a'.repeat(22) })));
     expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
     expect(calls['STORE.shareRead']).toEqual([[{ t: 'a'.repeat(22), self: false, ip: '203.0.113.7', ua: 'UA', cc: '' }]]);
+  });
+
+  it('/share, /img/<id>, /himg/<id>: busy before the record past a network’s minute (429) or the account’s 60 % (503), told once a minute', async () => {
+    store.shareRead = (i: never) => (rec('STORE.shareRead', i), Promise.resolve({ status: 200, reply: { ok: false, error: 'gone', why: 'off' } }));
+    store.himgGet = (id: never) => (rec('STORE.himgGet', id), Promise.resolve(null));
+    store.imgGet = (id: never) => (rec('STORE.imgGet', id), Promise.resolve(null));
+    const init = () => ({ method: 'POST', headers: { Origin: ALLOWED, 'User-Agent': 'UA', 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify({ t: 'a'.repeat(22) }) });
+    for (let i = 0; i < GATE_PER_MINUTE.share; i++) expect((await call('/share', init())).status).toBe(200);
+    const busy = await call('/share', init());
+    expect([busy.status, await busy.json(), busy.headers.get('Access-Control-Allow-Origin')]).toEqual([429, { ok: false, error: 'busy' }, ALLOWED]);
+    expect(calls['STORE.shareRead']).toHaveLength(GATE_PER_MINUTE.share);
+    const img = (p: string, ip = '198.51.100.4') => call(p, { headers: { 'CF-Connecting-IP': ip } });
+    expect((await img(`/himg/${'a'.repeat(32)}`)).status).toBe(404);
+    // the account's day: Cloudflare's reading in the isolate's copy
+    Object.assign(USAGE_CACHE, { u: { at: NOW, day: '2026-11-02', err: null, limits: [{ k: 'wReq', used: 61_000, max: 100_000, by: [] }] }, until: NOW + 60_000 });
+    try {
+      for (const p of [`/himg/${'a'.repeat(32)}`, `/img/${'b'.repeat(32)}`, `/himg/${'c'.repeat(32)}`]) {
+        const r = await img(p);
+        expect([r.status, r.headers.get('Retry-After')]).toEqual([503, '60']);
+      }
+      expect((await call('/share', { ...init(), headers: { ...init().headers, 'CF-Connecting-IP': '192.0.2.1' } })).status).toBe(503);
+    } finally {
+      Object.assign(USAGE_CACHE, newUsageCache());
+    }
+    expect(calls['STORE.himgGet']).toHaveLength(1);
+    expect(calls['STORE.imgGet']).toBeUndefined();
+    await settle();
+    expect(added().filter((e) => e.e === 'gate.refused')).toEqual([
+      { e: 'gate.refused', l: 2, d: { why: 'net', n: 1, route: 'share' } }, { e: 'gate.refused', l: 2, d: { why: 'day', n: 1, route: 'himg' } },
+      { e: 'gate.refused', l: 2, d: { why: 'day', n: 1, route: 'img' } }, { e: 'gate.refused', l: 2, d: { why: 'day', n: 1, route: 'share' } }
+    ]);
   });
 
   it('/admin refuses an unsigned request before the record, counted (admin.refused)', async () => {

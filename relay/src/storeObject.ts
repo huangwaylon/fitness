@@ -384,12 +384,13 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     };
   }
 
-  /** RPC from `POST /share` (share.ts shareRoute: the gate passed): the visitor's read, logged (`share`: the kind and
-   *  why it was or wasn't a visit; never the token, the IP or a hash). */
+  /** RPC from `POST /share` (share.ts shareRoute: the gate passed): the visitor's read; a counted visit logged (`share`:
+   *  the kind; never the token, the IP or a hash). The rest (a bot, a repeat, gone, busy) say nothing: a flood of
+   *  them would spend the log's rows (docs/sharing.md "Relay hardening"). */
   async shareRead(i: ShareReadIn): Promise<{ status: number; reply: ShareReadReply }> {
     const t0 = Date.now();
     const r = await this.core.share.read(i);
-    this.log([{ e: 'share', l: r.why === 'busy' ? 2 : 1, d: { op: 'read', kind: r.kind ?? 'other', ok: r.reply.ok, why: r.why, ms: Date.now() - t0 } }]);
+    if (r.why === 'counted') this.log([{ e: 'share', l: 1, d: { op: 'read', kind: r.kind ?? 'other', ok: r.reply.ok, why: r.why, ms: Date.now() - t0 } }]);
     return this.meter({ status: r.status, reply: r.reply });
   }
 

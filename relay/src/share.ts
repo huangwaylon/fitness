@@ -394,13 +394,16 @@ function trailReads(sql: Sql): Omit<ShareSource, 'pack'> {
 // ---------------------------------------------------------------- the Worker's gate
 
 /** `POST /share` (no key): refused off our origins (403; an Origin is required: a page's fetch always sends one), the
- *  preflight and other methods as corsRoute's; a body over SHARE_READ_MAX characters, not JSON, or without a token of
+ *  preflight and other methods as corsRoute's; busy (503, 429) when `gate` says so (gate.ts); a body over SHARE_READ_MAX characters, not JSON, or without a token of
  *  the token's shape is GONE here, with no request to the record. Else the record's answer (`read`), `no-store`. */
-export async function shareRoute(req: Request, allowed: string, read: (i: ShareReadIn) => Promise<{ status: number; reply: ShareReadReply }>): Promise<Response> {
+export async function shareRoute(req: Request, allowed: string, read: (i: ShareReadIn) => Promise<{ status: number; reply: ShareReadReply }>, gate?: (ip: string) => 503 | 429 | null): Promise<Response> {
   if (!req.headers.get('Origin') || !corsOf(req.headers.get('Origin'), allowed)) return new Response('forbidden', { status: 403 });
   const headers = corsRoute(req, allowed, 'Content-Type');
   if (headers instanceof Response) return headers;
   const json = (reply: ShareReadReply, status = 200) => new Response(JSON.stringify(reply), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
+  // (the account's day or this network past the gate's (gate.ts): busy, before the body and the record)
+  const shut = gate?.(req.headers.get('CF-Connecting-IP') ?? '');
+  if (shut) return json(BUSY, shut);
   // (read no further than the cap, a body without a Content-Length too)
   const bytes = await readCapped(req, SHARE_READ_MAX * 4);
   const text = bytes ? new TextDecoder().decode(bytes) : '';

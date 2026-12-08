@@ -25,6 +25,9 @@ const RELAY_EVENTS = {
   // (a signature of the wrong shape or time, too large, not the keys'); n: since the last line
   "room.refused": { src: 'r', f: { why: ['origin', 'upgrade', 'ticket'], n: 'n' } },
   "admin.refused": { src: 'r', f: { why: ['shape', 'size', 'sig'], n: 'n' } },
+  // (2026-12-08) the keyless public routes' gate (relay/src/gate.ts): refused before any object, the account's day
+  // past 60 % of its Worker or DO requests (day) or a network past its minute (net); route: which; n since the last line
+  "gate.refused": { src: 'r', f: { why: ['day', 'net'], route: ['share', 'img', 'himg'], n: 'n' } },
   // a hello welcomed: the page's build, protocol revision and seat tables (b pr sv), whether its person already had a
   // socket in (re: presence re), the room's sockets, the builds of the others here (bA bB bG)
   "ws.hello": { src: 'r', f: { b: 't', pr: 'n', sv: 't', re: 'b', socks: 'n', bA: 't', bB: 't', bG: 't', dv: 't' } },

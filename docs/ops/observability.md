@@ -43,7 +43,9 @@ within 60 KB, the newest first, the oldest counted (`log.drop` `pending`). Error
 - `POST /log`: origin, size and key checked before the object; a capped role answered by the Worker till midnight UTC.
   `LOG_OFF=1`: acked, nothing kept.
 - `/api` requests log as `req` (`reqMeta.ts`; not a keyless `health`); `admin` ops that change or export; refusals
-  `room.refused` / `admin.refused`, ≤ a line a minute.
+  `room.refused` / `admin.refused` / `gate.refused` (the keyless `/share`, `/img/<id>`, `/himg/<id>` shed before any
+  object: `day` past 60 % of the account's Worker or DO requests, `net` past a network's minute; `relay/src/gate.ts`), ≤
+  a line a minute. `share`: a link made or changed, a counted visit only (bots, repeats, gone and busy reads say nothing).
 - Recovered failures: warn `do.error`; a cron's or job's: error (a job's once a day), scrubbed `msg`; a lost alarm
   `do.alarm`. `cron.backup` carries the App's mint failure and the bots' counts. `dv` joins `ws.hello`, `room.*`,
   `ws.close`. `cron.places`: a pull's change or refusal. `cf.usage`: Jobs' usage read failing or well again.

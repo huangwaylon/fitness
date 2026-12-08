@@ -21,6 +21,7 @@ import { shareRoute } from './share.ts';
 import { placesRoute } from './places.ts';
 import { jobsRoute } from './jobs.ts';
 import { cfUsage, USAGE_CACHE } from './cfUsage.ts';
+import { GATE_PER_MINUTE, gateOf, NetLimiter, usageNow, type GateRoute } from './gate.ts';
 import { errData, errName, type RelayEvent } from './log.ts';
 import type { ReqMeta } from './reqMeta.ts';
 import { TOKYO, WX_EMPTY, due, fetchTick, fixture, omUrl, wxHealth, type WxState } from './weather.ts';
@@ -452,12 +453,18 @@ export default {
     if (url.pathname === '/img') {
       return imgPostRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`img:${r}`, Number(env.IMG_DAY_MAX) || IMG_DAY_MAX), put: (r, id, b) => record(env).imgPut(r, id, b), log, now: Date.now });
     }
-    if (url.pathname.startsWith('/img/')) return imgGetRoute(req, url.pathname.slice(5), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).imgGet(id) });
+    // the keyless public routes' gate (gate.ts): the account's day, then the network's minute, before any object
+    const gated = (route: GateRoute, path: 'share' | 'img' | 'himg') => (ip: string) => {
+      const out = publicGate(env, ctx, log)(route, ip);
+      if (out) refusal('gate.refused', out === 503 ? 'day' : 'net', log, undefined, path);
+      return out;
+    };
+    if (url.pathname.startsWith('/img/')) return imgGetRoute(req, url.pathname.slice(5), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).imgGet(id), gate: (r) => gated('img', 'img')(ipOf(r)) });
     // トレイル's photos (img.ts HIKE): their own table, caps and day's count
     if (url.pathname === '/himg') {
       return imgPostRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`himg:${r}`, Number(env.HIMG_DAY_MAX) || HIMG_DAY_MAX), put: (r, id, b) => record(env).himgPut(r, id, b), log, now: Date.now, kind: HIKE });
     }
-    if (url.pathname.startsWith('/himg/')) return imgGetRoute(req, url.pathname.slice(6), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).himgGet(id) });
+    if (url.pathname.startsWith('/himg/')) return imgGetRoute(req, url.pathname.slice(6), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).himgGet(id), gate: (r) => gated('img', 'himg')(ipOf(r)) });
     if (url.pathname === '/grade') return gradeRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', off: env.GRADE_OFF === '1', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`grade:${r}`, Number(env.GRADE_DAY_MAX) || 250), ai: env.AI, log, now: Date.now });
     if (url.pathname === '/hiking') return hikeRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`hike:${r}`, HIKE_DAY_MAX), fetch: (u, i) => fetch(u, i), log, now: Date.now });
     if (isPushPath(url.pathname)) return pushRoute(req, url.pathname, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), op: (op, who, b) => record(env).pushOp(op, who, b) });
@@ -474,7 +481,7 @@ export default {
         usage: () => cfUsage(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token: env.CF_ANALYTICS_TOKEN, log: (e) => log([e]) })
       });
     }
-    if (url.pathname === '/share') return shareRoute(req, env.ALLOWED_ORIGINS ?? '', (i) => record(env).shareRead(i));
+    if (url.pathname === '/share') return shareRoute(req, env.ALLOWED_ORIGINS ?? '', (i) => record(env).shareRead(i), gated('share', 'share'));
     // (with the saved places' list's age, hours: places-pull.yml is its only reader, its-bot's dispatch its only trigger
     // that runs; -1 never pulled)
     // (and the nightly jobs' ages, hours: nightlyH the oldest, -1 one never done; storeObject.ts nightlyStatus)
@@ -504,23 +511,34 @@ const pairIp = pairLimiter();
 /** The cron's heartbeat (`cronAt`) put this often at most when its tick fetched nothing. */
 const CRON_BEAT_MS = 3_600_000;
 
-/** The refusals the Worker answers itself, counted per isolate (event and why): the first said at once, the rest at
- *  most once a minute (the count since the last line), so a flood costs the log one row a minute, not one each. */
+/** The public routes' limits a network a minute, and the gate (gate.ts), per isolate. */
+const netLimits = { share: new NetLimiter(GATE_PER_MINUTE.share), img: new NetLimiter(GATE_PER_MINUTE.img) };
+function publicGate(env: Env, ctx: ExecutionContext, log: (evs: RelayEvent[]) => void) {
+  return gateOf(netLimits, () => usageNow(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token: env.CF_ANALYTICS_TOKEN, log: (e) => log([e]) }, (p) => ctx.waitUntil(p)), Date.now);
+}
+const ipOf = (req: Request): string => req.headers.get('CF-Connecting-IP') ?? '';
+
+/** The refusals the Worker answers itself, counted per isolate (event, why and route): the first said at once, the
+ *  rest at most once a minute (the count since the last line), so a flood costs the log one row a minute, not one each. */
 const refused = new Map<string, { n: number; at: number }>();
 const REFUSED_MS = 60_000;
-function refusal<T>(e: 'room.refused' | 'admin.refused', why: string, log: (evs: RelayEvent[]) => void, res?: T): T {
-  const k = `${e}|${why}`, now = Date.now(), c = refused.get(k) ?? { n: 0, at: 0 };
+function refusal<T>(e: 'room.refused' | 'admin.refused' | 'gate.refused', why: string, log: (evs: RelayEvent[]) => void, res?: T, route?: string): T {
+  const k = `${e}|${why}|${route ?? ''}`, now = Date.now(), c = refused.get(k) ?? { n: 0, at: 0 };
   c.n++;
   if (now - c.at >= REFUSED_MS) {
-    log([{ e, l: 2, d: { why, n: c.n } }]);
+    log([{ e, l: 2, d: { why, n: c.n, ...(route ? { route } : {}) } }]);
     c.n = 0;
     c.at = now;
   }
   refused.set(k, c);
   return res as T;
 }
-/** Tests: forget the counts. */
-export const resetRefused = (): void => refused.clear();
+/** Tests: forget the counts (and the gate's). */
+export const resetRefused = (): void => {
+  refused.clear();
+  netLimits.share = new NetLimiter(GATE_PER_MINUTE.share);
+  netLimits.img = new NetLimiter(GATE_PER_MINUTE.img);
+};
 
 /** An `/api` request as the log's `req` (reqMeta.ts): warn when refused, error when the record failed. */
 function reqEvent(m: ReqMeta, ms: number): RelayEvent {
