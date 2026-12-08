@@ -80,15 +80,15 @@ export const ACCESS: Record<string, Access> = {
     confirmed: false
   },
   utsukushigahara: {
-    modes: ['car', 'train', 'shinkansen'],
+    modes: ['train', 'shinkansen', 'car'],
     route: {
-      en: 'Chūō Expwy / Nagano Expwy to Matsumoto IC → Utsukushigahara Onsen → Takeishi Pass road to the Nature Conservation Center',
-      ja: '中央道・長野道 松本IC→美ヶ原温泉→武石峠経由で美ヶ原自然保護センター'
+      en: 'Shinjuku → Matsumoto (limited express Azusa, ≈2 h 40 min) → the Alpico bus to the Utsukushigahara Nature Conservation Center (reserve ahead)',
+      ja: '新宿→松本（特急あずさ 約2時間40分）→アルピコの美ヶ原自然保護センター行きバス（事前予約制）'
     },
-    minutes: 225,
+    minutes: 270,
     note: {
-      en: 'The plateau roads close in winter (about mid-Nov – late Apr). No car: Shinjuku → Matsumoto (limited express Azusa, ≈2 h 40 min), then the Alpico bus to the Nature Conservation Center (reservation; weekends Jun – Sep, daily mid-Jul – late Aug), ≈4 h 30 min in all. Or Hokuriku Shinkansen to Ueda and the seasonal sightseeing bus to the roadside station at the trail\'s other end.',
-      ja: '高原への道路は冬期閉鎖（おおむね11月中旬〜4月下旬）。車なしなら新宿→松本（特急あずさ約2時間40分）、アルピコの美ヶ原自然保護センター行きバス（予約制、6〜9月の土日祝・7月中旬〜8月下旬は毎日）で計約4時間30分。北陸新幹線で上田へ出て、コースの反対側の道の駅 美ヶ原高原へ行く季節運行の観光バスも。'
+      en: 'The bus runs only in season and must be reserved ahead. Or Hokuriku Shinkansen to Ueda and the seasonal bus to the roadside station at the trail\'s other end. By car: Nagano Expwy Matsumoto IC; the plateau roads close in winter.',
+      ja: 'バスは季節運行で、事前の予約が必要。北陸新幹線で上田へ出て、コースの反対側の道の駅 美ヶ原高原へ行く季節運行のバスも。車なら長野道 松本IC から（高原への道路は冬期閉鎖）。'
     },
     confirmed: false
   },

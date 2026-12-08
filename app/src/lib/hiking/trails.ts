@@ -199,8 +199,8 @@ export const TRAILS: readonly Trail[] = [
     // the GPX is the full round trip (up one trail, down the other): the length and route are its, the gain one climb's
     lengthKm: 16.7, gainM: 1433, diff: 'hard', route: 'loop', time: '8 – 10 h', season: 'Jul – Sep', dogs: 'no',
     permit: {
-      en: 'Climbing season only · Yoshida Trail reservation + ¥2,000 entry fee (2024–)',
-      ja: '登山シーズン限定 ／ 吉田ルートは事前予約＋通行料2,000円が必要（2024年〜）'
+      en: 'Climbing season only · Yoshida Trail reservation + ¥4,000 entry fee (2025–)',
+      ja: '登山シーズン限定 ／ 吉田ルートは事前予約＋通行料4,000円が必要（2025年〜）'
     },
     center: { lat: 35.38, lon: 138.7403 },
     tiles: 'jp',
@@ -218,8 +218,8 @@ export const TRAILS: readonly Trail[] = [
         ja: '登山シーズン（おおむね7月上旬〜9月上旬）限定。シーズン外は積雪があり山小屋も閉まる、本当に危険な道です。'
       },
       {
-        en: 'Since 2024 the Yoshida Trail requires an advance reservation and a ¥2,000 entry fee (daily cap ~4,000; the 5th-Station gate is closed roughly 2 pm–3 am except for hut guests).',
-        ja: '2024年から吉田ルートは事前予約と通行料2,000円が必要です（1日の上限約4,000人。五合目ゲートは宿泊者を除きおおむね14時〜翌3時は閉鎖）。'
+        en: 'Since 2024 the Yoshida Trail requires an advance reservation and an entry fee (¥4,000 from 2025) (daily cap ~4,000; the 5th-Station gate is closed roughly 2 pm–3 am except for hut guests).',
+        ja: '2024年から吉田ルートは事前予約と通行料（2025年から4,000円）が必要です（1日の上限約4,000人。五合目ゲートは宿泊者を除きおおむね14時〜翌3時は閉鎖）。'
       },
       {
         en: 'Altitude reaches ~3,710 m — climb slowly and watch for altitude sickness. An overnight hut stay helps you acclimatize.',
