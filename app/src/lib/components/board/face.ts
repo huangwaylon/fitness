@@ -5,6 +5,11 @@
 import type { Post } from '#lib/contract/board.ts';
 import type { Who } from '#lib/types.ts';
 import { fnv1a as hash } from '#lib/random.ts';
+import { md } from '#lib/i18n/format.ts';
+import { localDateAt } from '#lib/time/dates.ts';
+
+/** A post's date as its note shows it: NH's month/day (Tokyo's). */
+export const postDate = (ms: number): string => md(localDateAt(ms));
 
 /** The canvas (px): the face's 13.6 × 10 model units. */
 export const FACE_W = 1360;

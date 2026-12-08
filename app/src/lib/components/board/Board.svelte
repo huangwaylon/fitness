@@ -16,9 +16,8 @@
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { board } from './posts.svelte.ts';
   import { BOARD_H, BOARD_S, READ_AT, boardAt, inFront, type BoardProj } from './spot.ts';
-  import { DRAFT_ID, PER_PAGE, drawFace, fontReady } from './face.ts';
+  import { DRAFT_ID, PER_PAGE, drawFace, fontReady, postDate } from './face.ts';
   import type { Post } from '#lib/contract/board.ts';
-  import { postDate } from './date.ts';
   import type { Face3 } from './face3d.ts';
   import type { Season } from '#lib/ui-state/season.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';

@@ -27,8 +27,7 @@
     /** The finger on the canvas, and the camera's wheel and pinch guard (rooms/gesture.ts roomCamera). */
     finger: Record<'down' | 'move' | 'up' | 'cancel', (e: PointerEvent) => void>;
     camera: { wheel: (e: WheelEvent) => void; attach: (el: HTMLElement) => void };
-    /** ‹'s words, and whether it's shown (not in もようがえ). */
-    back: string;
+    /** Whether ‹ (back to the island, tent.back) is shown (not in もようがえ). */
     backShown?: boolean;
     onback: () => void;
     wide?: boolean;
@@ -45,7 +44,7 @@
     top?: HTMLElement;
     el?: HTMLElement;
   }
-  let { room, title, label, mark, failText, failed, finger, camera, back, backShown = true, onback, wide = false, end, reset, onreset, hint, untilPan = false,
+  let { room, title, label, mark, failText, failed, finger, camera, backShown = true, onback, wide = false, end, reset, onreset, hint, untilPan = false,
     onresize, under, children, canvas = $bindable(), top = $bindable(), el = $bindable(), ...rest }: Props = $props();
 
   // bare: one finger's tap (no other down meanwhile) brings the chrome back, the room told it was cancelled (no walk)
@@ -102,7 +101,7 @@
   {#if backHint}<div class="bare-hint" role="status" data-bare-hint>{t('room.bareBack')}</div>{/if}
   <div class="chrome">
   <div class="top" class:wide bind:this={top}>
-    {#if backShown}<NavButton kind="back" text={back} to={back} float onclick={onback} sfx="self" />{/if}
+    {#if backShown}<NavButton kind="back" text={t('tent.back')} to={t('tent.back')} float onclick={onback} sfx="self" />{/if}
     {@render end?.()}
   </div>
   {#if reset}

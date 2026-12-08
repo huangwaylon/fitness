@@ -1,9 +1,9 @@
 <script lang="ts">
   // タヌキ商店: the shop's inside (docs/design.md "The shop"), behind its door on the island. NH's built-up Nook's Cranny
   // in 3D (the rooms' engine, tent/engine.ts, with the shop's own model as its shell: shop/plan.ts), loaded in its own
-  // chunk once the screen opens; until its first frame the door's black covers it. まめきち and つぶきち behind the counter
-  // (NH's model, static/room/villagers3d/timmy.glb: one for the two), today's stock shown on the stage's tiers, the
-  // blue table, by the left wall and on the back wall (plan.ts display: the same on every phone).
+  // chunk once the screen opens (no door iris: ui-state/doorTransition.ts plays the tent's only). まめきち and つぶきち
+  // behind the counter (NH's model, static/room/villagers3d/timmy.glb: one for the two), today's stock shown on the
+  // stage's tiers, the blue table, by the left wall and on the back wall (plan.ts display: the same on every phone).
   // The finger is the rooms' (rooms/gesture.ts): a tap on the floor walks my villager there; a tap on a piece picks it
   // in place (my villager turns to it, a card with its name, price and 買う: stock.ts buyPiece); a tap on the twins (their
   // model, or their bodies and the counter's top: plan.ts TWINS_BOX, never the floor before it), on their balloon or on
@@ -15,8 +15,8 @@
   // かいがら are its own. Never ベル.
   // While I'm in here the others' islands show my villager nowhere, as in the museum and the rooms (the rooms' `tent`
   // presence with `sc: 's'`: store/where.svelte.ts); out of the door they see it there. The others in here are drawn,
-  // walking where they walk (the very walk, as the museum's: `tent` with `sc: 's'` and its points; a bare `in` first,
-  // an older app's, which drops a shop walk); out of the door, or gone quiet past the presence's grace, they're not.
+  // walking where they walk (the very walk, as the museum's: `tent` with `sc: 's'` and its points); out of the door, or
+  // gone quiet past the presence's grace, they're not.
   import { onMount, untrack } from 'svelte';
   import NavButton from '../ui/NavButton.svelte';
   import Sheet from '../ui/Sheet.svelte';
@@ -54,7 +54,7 @@
   import { formatNum, i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import '#lib/i18n/catch.ts';
-  import { loadTentNames } from '#lib/i18n/tent.ts';
+  import { pieceName } from '#lib/i18n/tent.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
   import { COUNTER_FRONT, DOOR, DOOR_IN, FRONT, RECT, SIGN, TWINS, TWINS_BOX, WALK_IN, WALL_H, atCounter, blocked, corners, display, inHull, side, standable, walkPath, type Shown } from './plan.ts';
   import M from './models.json' with { type: 'json' };
@@ -95,8 +95,7 @@
   /** Whether the twins said hello this visit (once I first reach the counter). */
   let greeted = false;
 
-  const viewer: Who = untrack(() => view.viewer);
-  const me = $derived(week.model?.me ?? viewer);
+  const me: Who = untrack(() => view.viewer);
   const shop = $derived(week.model ? shopView(week.model.state, me) : { pocket: new Map<string, number>(), shells: 0, owned: [] as readonly string[], games: new Set<string>(), ownedAt: new Map<string, number>() });
   // (as of the day's start: a find or a buy today leaves it as it was)
   const stock = $derived(week.model ? stockAt(week.model.state, week.model.now, me) : []);
@@ -104,13 +103,9 @@
   // ---- my presence (the phone's one socket; the demo's two tabs share a channel; ?relay=&key= a test relay) ----
   const demo = !!week.demo;
   // svelte-ignore state_referenced_locally
-  const { own, relay, now: relayNow } = roomRelay(demo, viewer);
-  const inside = (on: boolean) => relay?.send({ kind: 'tent', in: on, sc: 's' });
+  const { own, relay, now: relayNow } = roomRelay(demo, me);
+  const goOut = () => relay?.send({ kind: 'tent', in: false, sc: 's' });
 
-  /** The pieces' names (NH's, i18n/tent.ts: loaded with the screen, the language on screen). */
-  let names = $state(0);
-  $effect(() => void loadTentNames(i18n.locale).then(() => names++, () => {}));
-  const itemName = (code: string) => (void names, t(`tent.item.${code}`));
 
   // ---- かう's piece (the list's tile, the room's piece: its card)
   /** A piece picked in the room: the twins say its price, or why not. */
@@ -119,20 +114,20 @@
     cue('tick');
     const why = buyRefusal(code, stock);
     if (why === 'owned') speak('owned');
-    else if (why === 'wallet') speak('short', { name: itemName(code) });
-    else speak('price', { name: itemName(code), v: formatNum(buyPrice(code) ?? 0) });
+    else if (why === 'wallet') speak('short', { name: pieceName(code) });
+    else speak('price', { name: pieceName(code), v: formatNum(buyPrice(code) ?? 0) });
   }
   const why = $derived(pick ? (void shop, buyRefusal(pick, stock)) : null);
   function buyPicked() {
     if (!pick || why) {
-      if (pick) speak(why === 'owned' ? 'owned' : 'short', why === 'owned' ? undefined : { name: itemName(pick) });
+      if (pick) speak(why === 'owned' ? 'owned' : 'short', why === 'owned' ? undefined : { name: pieceName(pick) });
       return void cue('boop');
     }
     const r = buyPiece(pick, stock);
     if (!r.ok) return void cue('boop');
     cue('buy');
     // (the room's card: a world act, its banner kana with とりけす; the counter's list: a sheet's, kanji)
-    undoBanner(panel ? t('shop.bought', { name: itemName(pick) }) : t('world.shop.bought', { name: itemName(pick) }), r, { world: !panel });
+    undoBanner(panel ? t('shop.bought', { name: pieceName(pick) }) : t('world.shop.bought', { name: pieceName(pick) }), r, { world: !panel });
     const bought = pick;
     // (a piece bought in the room: its card stays, saying it's mine now)
     if (panel) pick = null;
@@ -145,7 +140,7 @@
   function twinsTalk() {
     cue('host-tap');
     eng?.hop('n:timmy');
-    eng?.face(viewer, TWINS.timmy);
+    eng?.face(me, TWINS.timmy);
     hush();
     pick = null;
     tab = shop.pocket.size ? tab : 'buy';
@@ -166,7 +161,7 @@
   $effect(() => {
     for (const w of ['A', 'B', 'G'] as const) void wornOf(w);
     untrack(() => {
-      if (eng?.at(viewer)) eng.villager(viewer, lookOf(viewer));
+      if (eng?.at(me)) eng.villager(me, lookOf(me));
       othersShown();
     });
   });
@@ -174,12 +169,12 @@
   // ---- my villager, told to the others (the very walk: where it set off, by way of, to, when, how long) ----
   let myWalk: MyWalk | null = null;
   function sayWhere() {
-    const at = eng?.at(viewer);
+    const at = eng?.at(me);
     if (at) relay?.send({ ...walkIntent(myWalk, at, relayNow(), 80), sc: 's' });
   }
 
   // ---- the others: each drawn only while they're in the shop (store/where.svelte.ts), walking as they walk ----
-  const others = (['A', 'B', 'G'] as const).filter((w) => w !== viewer);
+  const others = (['A', 'B', 'G'] as const).filter((w) => w !== me);
   /** Where each one comes in (a little apart: A left, B right, the guest in the middle), and last stood. */
   const sideX = (w: Who) => (w === 'A' ? -8 : w === 'B' ? 8 : 0);
   const theirAt = new Map<Who, Pt>(others.map((w) => [w, [DOOR_IN[0] + sideX(w), DOOR_IN[1] - 6] as Pt]));
@@ -213,11 +208,11 @@
   });
   function walkTo(to: readonly [number, number]) {
     if (!eng) return;
-    const at = eng.at(viewer);
+    const at = eng.at(me);
     if (!at) return;
     const pts = walkPath(walls, at, to);
     if (!pts.length) return;
-    const ms = eng.walk(viewer, pts);
+    const ms = eng.walk(me, pts);
     myWalk = { from: at, via: pts.slice(0, -1), to: pts[pts.length - 1], s: relayNow(), ms };
     sayWhere();
   }
@@ -232,7 +227,7 @@
   /** Each drawn frame (and when the balloon or the list comes or goes): the hello at the counter, and where the sign and
    *  the balloon stand, only while shown (the list over the room shows neither), written only when they move. */
   function placeSay() {
-    const at = eng?.at(viewer);
+    const at = eng?.at(me);
     if (!greeted && at && atCounter(at)) {
       greeted = true;
       speak('hello');
@@ -282,7 +277,7 @@
     const s = shown.shown.find((x) => x.item === code);
     if (s && eng) {
       eng.bump(s.id);
-      eng.face(viewer, s.at);
+      eng.face(me, s.at);
     }
     choose(code);
   }
@@ -313,14 +308,14 @@
   }
 
   // ---- out of the door: on the island just out of the shop's door, on every phone (island/doorOut.ts)
-  const leave = roomExit(() => (leaveBy('shop', me), inside(false)));
+  const leave = roomExit(() => (leaveBy('shop', me), goOut()));
 
   $effect(() => {
     const m = week.model;
     if (m) untrack(() => islandLayout.rows(m.state.layout));
   });
   $effect(() => eng?.night(nightOf(theme.tod)));
-  $effect(() => eng?.firstPerson(fpv ? viewer : null));
+  $effect(() => eng?.firstPerson(fpv ? me : null));
   $effect(() => eng?.lens(lens.fov));
   $effect(() => () => clearTimeout(sayTimer));
   // NH's タヌキ商店 music while in here (sound/places.ts; no hours or upgrade here, so never its closing or big shop's),
@@ -333,11 +328,10 @@
     own?.start();
     const offs: (() => void)[] = [];
     if (relay) {
-      inside(true);
       // said again to whoever arrives; what the others say of themselves is kept for the island (one place at a time)
       offs.push(
         onPresence(relay, others, (_, came) => {
-          if (came) (inside(true), sayWhere());
+          if (came) sayWhere();
           othersShown();
         }),
         relay.on((m) => m.who !== me && m.kind === 'tent' && heardTent(m))
@@ -350,16 +344,16 @@
       const e = await startRoom(() => createTent(canvas!, { shell: { url: `${staticUrl('room/shop/shell.glb')}?v=${M.models.shell.v}`, rect: RECT, h: WALL_H, front: FRONT, door: DOOR, side, follow: FOLLOW } }), () => alive && !!canvas, (e) => {
         e.resize(insets());
         e.night(nightOf(theme.tod));
-        e.villager(viewer, lookOf(viewer));
-        e.put(viewer, DOOR_IN, 1);
+        e.villager(me, lookOf(me));
+        e.put(me, DOOR_IN, 1);
         // (framed where the walk in ends: the door at the left, the counter and the twins at the right, on a short
         // phone too; the camera still till then)
-        e.follow(viewer, WALK_IN);
+        e.follow(me, WALK_IN);
         const twin = url3d('timmy', ROOM_DIRS.villagers);
         if (twin) for (const id of ['timmy', 'tommy'] as const) e.npc(id, { id: 'timmy', url: twin }, TWINS[id]);
         e.pieces(shown.shown);
         e.lens(lens.fov, true);
-        e.firstPerson(fpv ? viewer : null, true);
+        e.firstPerson(fpv ? me : null, true);
         e.onDrawn(placeSay);
       }, fail);
       if (!e) return;
@@ -381,7 +375,7 @@
     }, fail);
     return () => {
       alive = false;
-      inside(false);
+      goOut();
       for (const f of offs) f();
       own?.stop();
       timing.stop();
@@ -407,8 +401,8 @@
       stats: () => eng?.stats(),
       loading: () => eng?.loading() ?? 0,
       still: () => !!eng?.still(),
-      mine: () => eng?.at(viewer),
-      walking: () => eng?.walking(viewer),
+      mine: () => eng?.at(me),
+      walking: () => eng?.walking(me),
       /** Someone in here as drawn (null: not here): where, walking. */
       who: (w: Who) => {
         const at = eng?.at(w);
@@ -454,7 +448,7 @@
 {/snippet}
 
 <RoomShell room="shop" title={t('shop.title')} label={t('shop.room')} failText={t('shop.fail')} {failed} mark="data-shop-room" bind:canvas bind:top
-  finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} back={t('shop.out')} onback={leave} wide end={wallet}
+  finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} onback={leave} wide end={wallet}
   reset={turned && !fpv && !panel} onreset={resetView} hint={!!eng && !fpv && !panel} untilPan onresize={resized}
   style="color: var(--c-ink)" data-shop data-shells={shop.shells} data-panel={panel ?? undefined}>
 
@@ -472,15 +466,15 @@
     </div>
     {#if pick}
       <!-- a piece picked in the room: its name and price, and 買う (or mine already) -->
-      <section class="card sheet-copy" data-toast-floor data-shop-card={pick} aria-label={itemName(pick)}>
+      <section class="card sheet-copy" data-toast-floor data-shop-card={pick} aria-label={pieceName(pick)}>
         <img class="ic" src={iconUrl(pick)} alt="" width="48" height="48" decoding="async" />
         <div class="what">
-          {@render nm(itemName(pick))}
+          {@render nm(pieceName(pick))}
           {#if cardOwned}<span class="price owned-tag">{t('world.shop.owned')}</span>
           {:else}<span class="price"><span class="mini" aria-hidden="true"><OfficialArt key={findArt('cowrie')} size={16} /></span>{formatNum(buyPrice(pick) ?? 0)}</span>{/if}
         </div>
         <button type="button" class="btn small" data-shop-card-buy data-sfx="self" aria-disabled={!!why} onclick={buyPicked}>{t('world.shop.buy')}</button>
-        <NavButton kind="close" to={itemName(pick)} data-shop-card-close onclick={() => ((pick = null), hush())} />
+        <NavButton kind="close" to={pieceName(pick)} data-shop-card-close onclick={() => ((pick = null), hush())} />
       </section>
     {/if}
     <div class="foot" data-toast-floor bind:this={foot}>
@@ -489,7 +483,7 @@
   {:else}
     <!-- a real paper sheet over the room (modal: ‹ しま and the room inert under it; ✕, Esc, the backdrop close it) -->
     <Sheet open bare cream name="shop.counter" label={t('shop.title')} onclose={closePanel}>
-      <Counter {shop} {stock} bind:tab bind:pick {why} buy={buyPicked} {itemName} onclose={closePanel} />
+      <Counter {shop} {stock} bind:tab bind:pick {why} buy={buyPicked} onclose={closePanel} />
     </Sheet>
   {/if}
 </RoomShell>

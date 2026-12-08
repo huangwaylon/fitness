@@ -14,15 +14,12 @@
   import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { localDateAt, ZONE_OFFSET_MS, dateMs } from '#lib/time/dates.ts';
   import { cue } from '#lib/sound/cues.ts';
-  import { formatNum, i18n, t } from '#lib/i18n/index.ts';
+  import { formatNum, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
-  import { loadTentNames } from '#lib/i18n/tent.ts';
+  import { pieceName } from '#lib/i18n/tent.ts';
 
   let { open = $bindable(), id, pool, name }: { open: boolean; id: SpecialId; pool: 'dear' | 'any'; name: string } = $props();
 
-  let names = $state(0);
-  $effect(() => void loadTentNames(i18n.locale).then(() => names++, () => {}));
-  const itemName = (code: string) => (void names, t(`tent.item.${code}`));
   const m = $derived(week.model);
   const mine = $derived(m ? shopView(m.state, m.me) : null);
   const offer = $derived.by(() => {
@@ -42,7 +39,7 @@
     const r = buyPiece(pick, offer);
     if (!r.ok) return void cue('boop');
     cue('buy');
-    undoBanner(t('shop.bought', { name: itemName(pick) }), r);
+    undoBanner(t('shop.bought', { name: pieceName(pick) }), r);
     pick = null;
   }
 </script>
@@ -53,8 +50,8 @@
     <ul class="grid">
       {#each offer as code (code)}
         {@const owned = !!mine?.owned.includes(code)}
-        <PieceTile name={itemName(code)} price={buyPrice(code) ?? 0} on={pick === code} {owned} short={owned ? 0 : shortBy(buyPrice(code) ?? 0, mine?.shells ?? 0)} data-visitor-item={code} data-price={buyPrice(code)} data-owned={owned}
-          aria-pressed={pick === code} aria-label={t(owned ? 'shop.itemOwned' : 'shop.itemLabel', { name: itemName(code), v: formatNum(buyPrice(code) ?? 0) })}
+        <PieceTile name={pieceName(code)} price={buyPrice(code) ?? 0} on={pick === code} {owned} short={owned ? 0 : shortBy(buyPrice(code) ?? 0, mine?.shells ?? 0)} data-visitor-item={code} data-price={buyPrice(code)} data-owned={owned}
+          aria-pressed={pick === code} aria-label={t(owned ? 'shop.itemOwned' : 'shop.itemLabel', { name: pieceName(code), v: formatNum(buyPrice(code) ?? 0) })}
           onclick={() => choose(code)}>
           {#snippet icon()}<img src={iconUrl(code)} alt="" width="46" height="46" loading="lazy" decoding="async" />{/snippet}
         </PieceTile>
@@ -62,7 +59,7 @@
     </ul>
     <div class="bar">
       <!-- as the shop's かう: what's picked or how many かいがら short, its price on the button -->
-      <p class="sum">{!pick ? t('shop.buyHint') : why === 'wallet' ? t('shop.short', { n: formatNum(shortBy(pickPrice, mine?.shells ?? 0)) }) : itemName(pick)}</p>
+      <p class="sum">{!pick ? t('shop.buyHint') : why === 'wallet' ? t('shop.short', { n: formatNum(shortBy(pickPrice, mine?.shells ?? 0)) }) : pieceName(pick)}</p>
       <button type="button" class="btn small" data-visitor-buy data-sfx="self" aria-disabled={!pick || !!why} onclick={buy}>
         {pick && why !== 'owned' ? t('shop.buyFor', { v: formatNum(pickPrice) }) : t('shop.buy')}</button>
     </div>

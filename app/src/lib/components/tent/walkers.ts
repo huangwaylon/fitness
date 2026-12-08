@@ -15,7 +15,8 @@ import { actPose, onceMs } from '../villager3d/poses-stand.ts';
 import { softDisc } from '../world3d/cards.ts';
 import { VILLAGER_H, along, walkOf } from '../rooms/view.ts';
 import { V3_SCALE, blobShadow, hopNow, hopping, modelHead, modelIn, poseStep, seedOf, stateTo, stride, walkStep, type entryHold } from '../rooms/roomCore.ts';
-import { BLANK_PX, loadTexture } from './textures.ts';
+import { loadTexture } from './textures.ts';
+import { BLANK_PX } from './roomIcon.ts';
 import { now, type Ctx, type Walker } from './ctx.ts';
 import type { Actor, Look, Pose, Who } from './types.ts';
 

@@ -98,10 +98,9 @@ export type Intent =
   | { kind: 'drag'; id: string; x: number; z: number; f: number; it?: string; end?: true; sc?: 'u' | 'v' | 'o' }
   /** My villager in a home (presence only, like a drag; `sc` which: none the tent, ウェイ's, `u` うめ's, `v` the
    *  guest's; `m` the museum, routes/museum, its points within MUSEUM_U; `s` the shop, its points within SHOP_U, no
-   *  seats (points since 2026-11-10: an older app drops a shop walk, so the shop says a bare `in` too, which it reads):
-   *  `in` whether it's inside; a walk there (`from` → `via` → `to`,
-   *  model units of the room, set off at `s` on the relay's clock, `ms` long), or where it stands (`to` alone); sitting
-   *  or lying on a piece (`seat`: its id, `n`: which of its seats, `lie`), since `s`. */
+   *  seats): `in` whether it's inside; a walk there (`from` → `via` → `to`, model units of the room, set off at `s` on
+   *  the relay's clock, `ms` long), or where it stands (`to` alone); sitting or lying on a piece (`seat`: its id, `n`:
+   *  which of its seats, `lie`), since `s`. */
   | { kind: 'tent'; in: boolean; to?: Pt; from?: Pt; via?: Pt[]; s?: number; ms?: number; seat?: string; n?: number; lie?: true; sc?: TentScope }
   /** A phrase my villager says (docs/design.md "Villager taps"): its speech balloon over it on both phones for a
    *  few seconds. Presence only: never kept, never replayed, never in the sheet. `text` as cleanSay leaves it. `sc`

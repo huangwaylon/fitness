@@ -21,7 +21,7 @@
     MIRROR_MS, channelOf, dressesAt, playFrom, familyOf, gadgetOf, insideOf, isGadget, isInstrument, isSwitched, nextOf, onOf, playSpot, toyMove,
     type Act, type Gadget, type Switched
   } from './toggles.ts';
-  import { timeLine } from './says.ts';
+  import { dressLine, peekLine, timeLine, tossLine } from './says.ts';
   import { HELD_PLAY } from './heldPlay.ts';
   import { SAY_MS } from '#lib/world/say.ts';
   import { wantMusic } from '#lib/sound/sound.svelte.ts';
@@ -37,7 +37,7 @@
   import { firstPerson } from '#lib/store/firstPerson.svelte.ts';
   import { lens } from '../rooms/lens.svelte.ts';
   import { shot } from '../rooms/shot.svelte.ts';
-  import { loadHha, rate, type HhaRating } from './hha.ts';
+  import { HANIWA_PATH, loadHha, rate, type HhaRating } from './hha.ts';
   import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import type { WeekView } from '#lib/types.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
@@ -59,7 +59,7 @@
   import { SAVE_SLOTS, type RoomSaveOp } from '#lib/contract/roomSave.ts';
   import { TENT_FAVS_MAX, type RoomSize } from '#lib/contract/tent.ts';
   import { tokyoDayNum, type Intent, type SayScope, type Relayed } from '#lib/contract/live-protocol.ts';
-  import { DEFAULT_FLOOR, DEFAULT_WALL, ITEMS, STARTER, codeOfCatch, codeOfFind } from './items.ts';
+  import { DEFAULT_FLOOR, DEFAULT_WALL, ITEMS, STARTER, codeOfFindRow } from './items.ts';
   import { DOOR_IN, HALF, TILE, boundsOf, centreOf, clampIn, isWallItem, nearestFree, onFloor, outside, rectOf, resolve as resolveRoom, standable, wallMid, wallSpan, wallSteps, wallWhy, walkPath, type Facing, type Pt, type Resolved, type Spot } from './grid.ts';
   import { DragLink } from './dragLink.ts';
   import { seatsOf, usable, type Seat } from './seats.ts';
@@ -136,29 +136,20 @@
     });
   });
 
-  /** What the balloons brought that NH has a model of (either of us found it), newest first, the starters left out. */
-  const finds = $derived.by(() => {
-    const fs = week.model?.state.finds ?? [];
-    const out: string[] = [];
+  /** The ずかん rows' pieces (items.ts codeOfFindRow), newest first, once each: the balloons' finds (`items`; the
+   *  starters left out) or the catches' tanks. */
+  function newest(items: boolean): string[] {
+    const fs = week.model?.state.finds ?? [], out: string[] = [];
     for (let i = fs.length - 1; i >= 0; i--) {
-      const f = fs[i];
-      const c = f.kind === 'item' ? codeOfFind(f.id) : null;
-      if (c && !ITEMS[c].starter && !out.includes(c)) out.push(c);
+      const c = (fs[i].kind === 'item') === items ? codeOfFindRow(fs[i]) : null;
+      if (c && !(items && ITEMS[c].starter) && !out.includes(c)) out.push(c);
     }
     return out;
-  });
-
-  /** The critters' tanks of the ずかん's catches (anyone's first: NH's caught critter put down indoors), newest first. */
-  const catches = $derived.by(() => {
-    const fs = week.model?.state.finds ?? [];
-    const out: string[] = [];
-    for (let i = fs.length - 1; i >= 0; i--) {
-      const f = fs[i];
-      const c = f.kind === 'fish' || f.kind === 'bug' || f.kind === 'sea' ? codeOfCatch(`${f.kind}:${f.id}`) : null;
-      if (c && !out.includes(c)) out.push(c);
-    }
-    return out;
-  });
+  }
+  /** What the balloons brought that NH has a model of (either of us found it). */
+  const finds = $derived(newest(true));
+  /** The critters' tanks of the ずかん's catches (anyone's first: NH's caught critter put down indoors). */
+  const catches = $derived(newest(false));
 
   /** What I bought at the shop (model/shop.ts: mine, the guest's its own), newest first: mine to place in any room I
    *  arrange. */
@@ -167,7 +158,7 @@
   const got = $derived.by(() => {
     const m = new Map<string, number>();
     const at = (c: string | null, t: number) => c && t > (m.get(c) ?? 0) && m.set(c, t);
-    for (const f of week.model?.state.finds ?? []) at(f.kind === 'item' ? codeOfFind(f.id) : f.kind === 'fish' || f.kind === 'bug' || f.kind === 'sea' ? codeOfCatch(`${f.kind}:${f.id}`) : null, f.at);
+    for (const f of week.model?.state.finds ?? []) at(codeOfFindRow(f), f.at);
     if (week.model) for (const [c, t] of shopView(week.model.state, me).ownedAt) at(c, t);
     return m;
   });
@@ -471,7 +462,7 @@
   function peek(id: string, item: string) {
     eng?.react(id, 'door');
     cue('room-door');
-    roomSay?.say(me, t(`tent.peek.${insideOf(item)}.${peeks++ % 3}`));
+    roomSay?.say(me, peekLine(insideOf(item), peeks++));
   }
   /** A clock: my villager says the Tokyo time (the scene clock: `?date` too), the clock ticking. */
   function sayTime(id: string) {
@@ -506,9 +497,9 @@
       eng?.face(me, held && p ? [p[0], p[1] + 100] : c);
       eng?.play(me, act, id);
       sound();
-      if (act === 'toss') roomSay?.say(me, t(`tent.toss.${lines++ % 3}`));
+      if (act === 'toss') roomSay?.say(me, tossLine(lines++));
       if (act !== 'mirror') return;
-      roomSay?.say(me, t(`tent.dress.${lines++ % 3}`));
+      roomSay?.say(me, dressLine(lines++));
       // (すがた once the look's over, unless a walk or another tap put it down first)
       clearTimeout(dressAt);
       dressAt = setTimeout(() => eng?.playing(me) === 'mirror' && dress(), MIRROR_MS - 150);
@@ -637,6 +628,7 @@
     for (const w of others) void where.inTent[w];
     untrack(() => partnerShown());
   });
+  // (the pieces' names in before the tray opens: i18n/tent.ts pieceName)
   $effect(() => void loadTentNames(i18n.locale).catch(() => {}));
 
   // ---- the Happy Home Academy (tent/hha.ts) ----
@@ -944,7 +936,7 @@
 
 <!-- (the edit mode's plates: the island's cream at every hour, NH's game objects) -->
 <RoomShell room="tent" title={t('tent.title')} label={t('tent.room')} failText={t('tent.failed')} {failed} mark="data-room" bind:canvas bind:top bind:el={scene}
-  finger={{ down: onDown, move: onMove, up: onUp, cancel: onCancel }} {camera} back={t('tent.back')} backShown={!editing} onback={leave}
+  finger={{ down: onDown, move: onMove, up: onUp, cancel: onCancel }} {camera} backShown={!editing} onback={leave}
   reset={turned && !fpv} onreset={resetView} hint={!!eng && !fpv && !editing && !picking} onresize={() => eng?.resize(insets())}
   style="--plate: var(--c-cream); --plate-lip: var(--c-lip); --plate-ink: var(--c-ink)" data-tent data-room-home={home} data-editing={editing || undefined}>
   {#if home !== 'A'}<p class="whose" data-guard data-home={home}>{t('tent.whose', { name: nameOf(home) })}</p>{/if}
@@ -959,7 +951,7 @@
   {#if !editing}
     <!-- ハニワくん's letter again: the room's rating as it is now -->
     <button type="button" class="hha" data-tent-hha data-sfx="open" aria-label={t('tent.hha.open')} onclick={() => void openLetter()}>
-      <svg viewBox="0 0 64 80" aria-hidden="true"><path d="M14 70c0-12 2-20 4-28-6-2-10-7-10-11 4 0 8 3 11 6 1-10 6-27 13-27s12 17 13 27c3-3 7-6 11-6 0 4-4 9-10 11 2 8 4 16 4 28Z" /><ellipse cx="25" cy="24" rx="3.2" ry="4.2" /><ellipse cx="39" cy="24" rx="3.2" ry="4.2" /><ellipse cx="32" cy="37" rx="4" ry="5" /></svg>
+      <svg viewBox="0 0 64 80" aria-hidden="true"><path d={HANIWA_PATH} /><ellipse cx="25" cy="24" rx="3.2" ry="4.2" /><ellipse cx="39" cy="24" rx="3.2" ry="4.2" /><ellipse cx="32" cy="37" rx="4" ry="5" /></svg>
     </button>
   {/if}
   <div class="foot" bind:this={foot}>

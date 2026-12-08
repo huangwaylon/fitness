@@ -6,7 +6,7 @@ import catalog from '../island/catalog.json';
 import ja from '#lib/i18n/tent.ja.json';
 import en from '#lib/i18n/tent.en.json';
 import more from './more.json';
-import { ALWAYS, CAMP, DEFAULT_FLOOR, DEFAULT_WALL, FLOORS, GIFTS, GYM, ITEMS, RUGS, STARTER, WALLS, codeOfCatch, codeOfFind, iconPacked, iconUrl } from './items.ts';
+import { ALWAYS, CAMP, DEFAULT_FLOOR, DEFAULT_WALL, FLOORS, GIFTS, GYM, ITEMS, RUGS, STARTER, WALLS, codeOfFind, codeOfFindRow, iconPacked, iconUrl } from './items.ts';
 import { entries } from '../world3d/ktx2Pack.ts';
 import { emitterOf, toRoom } from './grid.ts';
 import { PATTERN_PART, patternless } from '../../../../scripts/room-pattern.ts';
@@ -184,9 +184,11 @@ describe('the tent’s catalogue (scripts/room-models.ts)', () => {
     // each of the island's catches has its tank (NH's critter put down indoors), bar a few the island doesn't have yet
     const tanks = Object.keys(ITEMS).filter((c) => ITEMS[c].cr);
     expect(tanks.length).toBeGreaterThan(170);
-    for (const c of tanks) expect(codeOfCatch(ITEMS[c].cr!), c).toBe(c);
-    expect(codeOfCatch('fish:koi')).toBe('f2220');
-    expect(codeOfCatch('fish:no-such')).toBeNull();
+    const row = (cr: string) => ({ kind: cr.split(':')[0], id: cr.split(':')[1] });
+    for (const c of tanks) expect(codeOfFindRow(row(ITEMS[c].cr!)), c).toBe(c);
+    expect(codeOfFindRow({ kind: 'fish', id: 'koi' })).toBe('f2220');
+    expect(codeOfFindRow({ kind: 'fish', id: 'no-such' })).toBeNull();
+    expect(codeOfFindRow({ kind: 'fossil', id: 'koi' })).toBeNull();
   });
 
   it('every pack is whole: its head names its files, each place in more.json its cut, none past its bound', () => {

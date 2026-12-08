@@ -3,7 +3,8 @@
 // floors') is cut from its pack once the img nears the view, so a tab's grid fetches the packs it shows, not all.
 import { iconPacked, iconSrc, iconUrl } from './items.ts';
 
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+/** A clear pixel: an icon not cut from its pack yet, a villager's card with no render (walkers.ts: its model only). */
+export const BLANK_PX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 export function roomIcon(img: HTMLImageElement, code: string): { update(code: string): void; destroy(): void } {
   let want = code, seen = false;
@@ -11,7 +12,7 @@ export function roomIcon(img: HTMLImageElement, code: string): { update(code: st
   const show = () => {
     const c = want;
     if (!iconPacked(c)) return void (img.src = iconUrl(c));
-    if (!seen) return void (img.src = BLANK);
+    if (!seen) return void (img.src = BLANK_PX);
     void iconSrc(c).then((u) => {
       if (u && want === c) img.src = u;
     });

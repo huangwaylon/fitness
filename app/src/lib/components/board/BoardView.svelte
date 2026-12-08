@@ -10,8 +10,7 @@
   import { t } from '#lib/i18n/index.ts';
   import { BOARD_CHARS, BOARD_LINES, cleanText, textLength, type Post } from '#lib/contract/board.ts';
   import { board } from './posts.svelte.ts';
-  import { DRAFT_ID, FACE_H, FACE_W, PER_PAGE, noteRect } from './face.ts';
-  import { postDate } from './date.ts';
+  import { DRAFT_ID, FACE_H, FACE_W, PER_PAGE, noteRect, postDate } from './face.ts';
   import { BOARD_S, FACE, inFront, type BoardProj } from './spot.ts';
   import { keyboardInset, onKeyboardInset } from '../ui/keyboardInset.svelte.ts';
   import NavButton from '../ui/NavButton.svelte';

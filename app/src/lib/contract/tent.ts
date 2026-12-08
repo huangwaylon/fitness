@@ -14,6 +14,8 @@ import type { Who } from '../types.ts';
 
 /** At most this many pieces in a room, shared (the rugs count; the wallpaper and the floor don't): 60 till 2026-11-22. */
 export const TENT_MAX = 120;
+/** A new piece's id: `d`, when it was put down (base 36), three random characters (the room's pieces' ids). */
+export const newPieceId = (at: number): string => `d${at.toString(36)}${Math.floor(Math.random() * 36 ** 3).toString(36).padStart(3, '0')}`;
 /** The wallpaper's and the floor's ids: one op each, the latest wins. */
 export const TENT_WALL = 'dtentwall';
 export const TENT_FLOOR = 'dtentfloor';

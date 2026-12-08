@@ -2,10 +2,10 @@
      silver or gold), what counted, and one remark. Opened by the tent the first time someone goes in after a day's
      decorating, or by its ハニワ button. ✕ (top-right, as every dialog's) or the scrim closes it. -->
 <script lang="ts">
-  import { t } from '#lib/i18n/index.ts';
+  import { formatNum, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import NavButton from '../ui/NavButton.svelte';
-  import { BADGES, type HhaBadge, type HhaRating } from './hha.ts';
+  import { BADGES, HANIWA_PATH, type HhaBadge, type HhaRating } from './hha.ts';
 
   let { rating, onclose }: { rating: HhaRating; onclose: () => void } = $props();
 
@@ -21,7 +21,6 @@
     : rating.note.k === 'colour' ? t('tent.hha.note.colour', { v: t(`tent.colour.${rating.note.v}`) })
     : t(`tent.hha.note.${rating.note.k}`)
   );
-  const fmt = (n: number) => n.toLocaleString('ja-JP');
 </script>
 
 <div class="scrim" data-tent-letter={rating.total} data-badge={rating.badge ?? 'none'} role="presentation"
@@ -34,7 +33,7 @@
       <!-- ハニワくん: NH's gyroid, as a little statue -->
       <svg viewBox="0 0 64 80" aria-hidden="true">
         <ellipse cx="32" cy="74" rx="20" ry="4" fill="rgba(0,0,0,.15)" />
-        <path d="M14 70c0-12 2-20 4-28-6-2-10-7-10-11 4 0 8 3 11 6 1-10 6-27 13-27s12 17 13 27c3-3 7-6 11-6 0 4-4 9-10 11 2 8 4 16 4 28Z"
+        <path d={HANIWA_PATH}
           fill={tint[0]} stroke={tint[1]} stroke-width="2" stroke-linejoin="round" stroke-dasharray={rating.badge ? undefined : '4 3'} />
         <ellipse cx="25" cy="24" rx="3.2" ry="4.2" fill={tint[1]} /><ellipse cx="39" cy="24" rx="3.2" ry="4.2" fill={tint[1]} />
         <ellipse cx="32" cy="37" rx="4" ry="5" fill={tint[1]} />
@@ -42,14 +41,14 @@
       </svg>
       <span class="name">{badgeName(rating.badge)}</span>
     </div>
-    <p class="total" data-hha-total><b>{fmt(rating.total)}</b> {t('tent.hha.unit')}</p>
+    <p class="total" data-hha-total><b>{formatNum(rating.total)}</b> {t('tent.hha.unit')}</p>
     <ul class="parts">
       {#each rating.parts.filter((p) => p.pts > 0) as p (p.k)}
-        <li data-hha-part={p.k}><span>{t(`tent.hha.part.${p.k}`)}</span><span class="pts">+{fmt(p.pts)}</span></li>
+        <li data-hha-part={p.k}><span>{t(`tent.hha.part.${p.k}`)}</span><span class="pts">+{formatNum(p.pts)}</span></li>
       {/each}
     </ul>
     <p class="note" data-hha-note={rating.note.k}>{note}</p>
-    <p class="next">{rating.next !== null && up ? t('tent.hha.next', { n: fmt(rating.next), badge: badgeName(up) }) : t('tent.hha.top')}</p>
+    <p class="next">{rating.next !== null && up ? t('tent.hha.next', { n: formatNum(rating.next), badge: badgeName(up) }) : t('tent.hha.top')}</p>
   </div>
 </div>
 

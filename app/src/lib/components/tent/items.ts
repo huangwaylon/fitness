@@ -90,11 +90,14 @@ export const STARTER: readonly string[] = Object.keys(ITEMS).filter((c) => ITEMS
 export const RUGS: readonly string[] = [...STARTER.filter((c) => ITEMS[c].rug), ...Object.keys(ITEMS).filter((c) => ITEMS[c].rug && !ITEMS[c].starter)];
 const BY_CRITTER = new Map(Object.entries(ITEMS).flatMap(([c, m]) => (m.cr ? [[m.cr, c] as const] : [])));
 /** A ずかん catch (`kind:id`: fish, bug, sea) → its tank's code, NH's critter put down indoors. */
-export const codeOfCatch = (key: string): string | null => BY_CRITTER.get(key) ?? null;
+const codeOfCatch = (key: string): string | null => BY_CRITTER.get(key) ?? null;
 
 const BY_CAT = new Map(Object.entries(ITEMS).flatMap(([c, m]) => (m.cat ? [[m.cat, c] as const] : [])));
 /** A ずかん catalogue id → the tent's code, when NH has a model of it. */
 export const codeOfFind = (cat: string): string | null => BY_CAT.get(cat) ?? null;
+/** A ずかん row's piece: a balloon find's (codeOfFind), a catch's tank (codeOfCatch); null: neither. */
+export const codeOfFindRow = (f: { kind: string; id: string }): string | null =>
+  f.kind === 'item' ? codeOfFind(f.id) : f.kind === 'fish' || f.kind === 'bug' || f.kind === 'sea' ? codeOfCatch(`${f.kind}:${f.id}`) : null;
 /** Every gym piece NH has (the user, 2026-11-22: all of them ours from the start): its fitness theme's (the bike, the
  *  treadmill, the bench, the bags, the barbell, the kettlebell, the Ring-Con, the mats…), the gym's water, scale,
  *  locker, mirror and shower, and the boxing ring's corners and bell. もようがえ's ジム tab and filter. */

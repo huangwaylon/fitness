@@ -12,8 +12,8 @@
   import { layout } from '#lib/store/layout.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { sendDecors } from '#lib/store/actions.ts';
-  import { LIVE_URL, liveRelay, type Live } from '#lib/sync/live.ts';
-  import { createLocalLive } from '#lib/sync/live-local.ts';
+  import type { Live } from '#lib/sync/live.ts';
+  import { roomRelay } from '../rooms/roomRelay.ts';
 
   const q = new URLSearchParams(location.search);
   const phone = q.get('view') === 'phone';
@@ -33,8 +33,8 @@
       $effect(() => {
         const who = me;
         if (!who || relay) return;
-        own = week.demo ? createLocalLive(who) : null;
-        relay = own ?? (LIVE_URL ? liveRelay() : null);
+        // (the rooms' way: the demo's own, a test relay named in the URL's hooks too, else the live app's)
+        ({ own, relay } = roomRelay(!!week.demo, who));
         layout.attach(relay, who, !!week.demo);
         own?.start();
         layout.sink = (ops) => sendDecors(ops);

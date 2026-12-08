@@ -1,7 +1,7 @@
 <script lang="ts">
   // はくぶつかん: the museum's inside (docs/design.md "The museum"), behind its door on the island. The museum (engine.ts,
-  // three.js) comes in its own chunk once the screen opens; until its first frame the door's black covers it
-  // (ui-state/doorTransition.ts). Only the room my villager is in is drawn; through a doorway the screen dips to the next
+  // three.js) comes in its own chunk once the screen opens (no door iris: ui-state/doorTransition.ts plays the tent's
+  // only). Only the room my villager is in is drawn; through a doorway the screen dips to the next
   // room's colour and the room changes inside the dip (engine.ts showRoom, onDip). A tap on the floor walks my villager
   // there (through the hall's openings into a wing);
   // a tap on an exhibit (a fish, a bug, a sea creature, a fossil, an artwork) shows its card (MuseumCard: its names, who
@@ -22,7 +22,7 @@
   import { ROOM_DIRS, heardRoom, insetsOf, onPresence, roomExit, showOthers, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
   import { roomTiming } from '../rooms/roomTiming.ts';
   import { replayWalk, roomRelay } from '../rooms/roomRelay.ts';
-  import { nightOf } from '../rooms/speaker.ts';
+  import { nightOf, speakerAt } from '../rooms/speaker.ts';
   import { gestures, roomCamera } from '../rooms/gesture.ts';
   import { firstPerson } from '#lib/store/firstPerson.svelte.ts';
   import { lens } from '../rooms/lens.svelte.ts';
@@ -31,7 +31,6 @@
   import RoomChip from './RoomChip.svelte';
   import { DIP_FADE_MS, NEW_MS, cardDock, chipName, freshFinds, freshIn, freshWings, roomTally, tagsOf, unitOf } from './hud.ts';
   import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
-  import type { SaySpeaker } from '#lib/world/say.ts';
   import { url3d } from '../villager3d/manifest.ts';
   import { person3 } from '../person3d/person3d.ts';
   import { art, artUrl, villagerArt } from '#lib/art.ts';
@@ -252,18 +251,7 @@
   let curatorSaid: string | undefined;
   /** NH's name tag colour for him (his brown). */
   const CURATOR_TAG = '#A0784A';
-  const curatorSpeaker: SaySpeaker = {
-    get isConnected() {
-      return !!eng && !!curator;
-    },
-    getBoundingClientRect() {
-      const p = curator?.where(CURATOR);
-      if (!eng || !p) return new DOMRect();
-      const [hx, hy] = eng.client(p[0], p[1], p[2]), [, fy] = eng.client(p[0], p[1] * 0.45, p[2]);
-      const tall = Math.max(12, fy - hy), wide = tall * 0.9;
-      return new DOMRect(hx - wide / 2, hy, wide, tall);
-    }
-  };
+  const curatorSpeaker = speakerAt(() => eng, () => curator?.where(CURATOR));
   function curatorTalk() {
     if (!eng || !curator) return;
     cue('host-tap');
@@ -363,18 +351,7 @@
     }
     return held;
   }
-  const visitorSpeaker = (id: string): SaySpeaker => ({
-    get isConnected() {
-      return !!eng && !!crowd3?.where(id);
-    },
-    getBoundingClientRect() {
-      const p = crowd3?.where(id);
-      if (!eng || !p) return new DOMRect();
-      const [hx, hy] = eng.client(p[0], p[1], p[2]), [, fy] = eng.client(p[0], p[1] * 0.45, p[2]);
-      const tall = Math.max(12, fy - hy), wide = tall * 0.9;
-      return new DOMRect(hx - wide / 2, hy, wide, tall);
-    }
-  });
+  const visitorSpeaker = (id: string) => speakerAt(() => eng, () => crowd3?.where(id));
   /** A tap on a visitor: it stops where it is, turns to my villager with a hop and says its line (nobody walks). */
   function visitorTalk(id: string) {
     if (!eng || !crowd) return;
@@ -688,8 +665,8 @@
   <div class="dip" class:on={!!dip} style:background={dipColor} style:--dip-in="{DIP_FADE_MS}ms" aria-hidden="true" data-museum-dip={dip ? 'on' : 'off'}></div>
 {/snippet}
 
-<RoomShell room="museum" title={t('museum.title')} label={t('museum.room')} failText="はくぶつかんを ひらけませんでした" {failed} mark="data-museum-room" bind:canvas bind:top bind:el={scene}
-  finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} back={t('tent.back')} onback={leave}
+<RoomShell room="museum" title={t('museum.title')} label={t('museum.room')} failText={t('tent.museumFailed')} {failed} mark="data-museum-room" bind:canvas bind:top bind:el={scene}
+  finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} onback={leave}
   reset={turned && !fpv} onreset={resetView} hint={!!eng && !fpv && !card && !hostHold} onresize={() => eng?.resize(insets())} {under}
   style="background: #1d1712" data-museum>
   {#if eng && !fpv}<RoomChip name={chipName(roomId)} found={chipTally?.found} total={chipTally?.total} fresh={freshIn(roomId, fresh)} />{/if}

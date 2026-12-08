@@ -45,6 +45,7 @@
   import { CROPS, FARM, cropKey, isFarmCrop, startKey, type Crop } from '#lib/contract/farm.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
+  import { pieceName } from '#lib/i18n/tent.ts';
 
   export type Tab = 'sell' | 'buy';
   interface Props {
@@ -57,10 +58,9 @@
     why: string | null;
     /** 買う for `pick`. */
     buy: () => void;
-    itemName: (code: string) => string;
     onclose: () => void;
   }
-  let { shop, stock, tab = $bindable(), pick = $bindable(), why, buy, itemName, onclose }: Props = $props();
+  let { shop, stock, tab = $bindable(), pick = $bindable(), why, buy, onclose }: Props = $props();
 
   /** A tally key's name (the pocket's table: the ずかん's names; a start's the list's own kanji, 「トマトの苗」). */
   const speciesName = (k: string) => {
@@ -352,8 +352,8 @@
             {#each stock as code (code)}
               {@const owned = shop.owned.includes(code)}
               {@const price = buyPrice(code) ?? 0}
-              <PieceTile name={itemName(code)} {price} on={pick === code} {owned} short={owned ? 0 : shortBy(price, shop.shells)} data-shop-item={code} data-price={buyPrice(code)}
-                data-owned={owned} aria-pressed={pick === code} aria-label={t(owned ? 'shop.itemOwned' : 'shop.itemLabel', { name: itemName(code), v: formatNum(price) })}
+              <PieceTile name={pieceName(code)} {price} on={pick === code} {owned} short={owned ? 0 : shortBy(price, shop.shells)} data-shop-item={code} data-price={buyPrice(code)}
+                data-owned={owned} aria-pressed={pick === code} aria-label={t(owned ? 'shop.itemOwned' : 'shop.itemLabel', { name: pieceName(code), v: formatNum(price) })}
                 onclick={() => pickPiece(code)}>
                 {#snippet icon()}<img src={iconUrl(code)} alt="" width="46" height="46" loading="lazy" decoding="async" />{/snippet}
               </PieceTile>
@@ -370,7 +370,7 @@
       <p class="sum" data-shop-pick={pick ?? ''} data-shop-starts-offer={startsN ? startsV : null}><Phrases text={startsN && startsV > shop.shells ? t('shop.short', { n: formatNum(shortBy(startsV, shop.shells)) })
           : startsN ? (startsOne ? t('shop.startsOne', { name: startName(startsOne), n: String(startsN) }) : t('shop.startsMany', { n: String(startsN) }))
           : pick && why === 'wallet' ? t('shop.short', { n: formatNum(shortBy(pickPrice, shop.shells)) })
-          : pick ? itemName(pick)
+          : pick ? pieceName(pick)
           : t('shop.buyHint')} /></p>
       <button type="button" class="btn small" data-shop-buy data-sfx="self" aria-disabled={startsN ? startsV > shop.shells : !pick || !!why}
         onclick={buyPicked}>{startsN ? t('shop.buyFor', { v: formatNum(startsV) }) : pick && why !== 'owned' ? t('shop.buyFor', { v: formatNum(pickPrice) }) : t('shop.buy')}</button>
@@ -415,7 +415,7 @@
         <p class="after" data-shop-confirm-after={shop.shells - p.total}>{t('shop.afterBuy', { v: formatNum(shop.shells - p.total) })}</p>
         <ul class="clist" data-shop-confirm-list>
           {#each p.items as c (c)}
-            <li data-shop-confirm-row={c}><span class="cn">{itemName(c)}</span><span class="cv">{t('shop.wallet', { v: formatNum(buyPrice(c) ?? 0) })}</span></li>
+            <li data-shop-confirm-row={c}><span class="cn">{pieceName(c)}</span><span class="cv">{t('shop.wallet', { v: formatNum(buyPrice(c) ?? 0) })}</span></li>
           {/each}
         </ul>
       {/if}

@@ -52,6 +52,9 @@ export interface HhaRating {
   next: number | null;
 }
 
+/** ハニワくん's body (NH's gyroid as a little statue, a 64 × 80 viewBox): the letter's badge, the room's button. */
+export const HANIWA_PATH = 'M14 70c0-12 2-20 4-28-6-2-10-7-10-11 4 0 8 3 11 6 1-10 6-27 13-27s12 17 13 27c3-3 7-6 11-6 0 4-4 9-10 11 2 8 4 16 4 28Z';
+
 /** The ハニワ's thresholds (a cosy room of starter things earns bronze; a whole room in one series, lit, silver;
  *  gold wants a theme, a colour and the room's space too). */
 export const BADGES: readonly [Exclude<HhaBadge, null>, number][] = [['gold', 10000], ['silver', 6000], ['bronze', 3000]];

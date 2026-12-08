@@ -35,13 +35,14 @@
   import { SAVE_NAME_CHARS, saveName, type RoomSaveOp } from '#lib/contract/roomSave.ts';
   import { clearStep, plan, restoreStep, savedPieces, type Snap } from './steps.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
+  import { pieceKey, pieceName } from '#lib/i18n/tent.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import { formatSyncTime } from '#lib/i18n/format.ts';
   import type { rooms } from '#lib/store/tent.svelte.ts';
   import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
   import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import { cue } from '#lib/sound/cues.ts';
-  import { ROOM_SIZES, TENT_MAX, type RoomSize } from '#lib/contract/tent.ts';
+  import { ROOM_SIZES, TENT_MAX, newPieceId, type RoomSize } from '#lib/contract/tent.ts';
   import { SAVE_SLOTS } from '#lib/contract/roomSave.ts';
   import { ALWAYS, DEFAULT_FLOOR, DEFAULT_WALL, FLOORS, GIFTS, ITEMS, RUGS, STARTER, WALLS, footprint } from './items.ts';
   import { FRESH_MS, GROUPS, SWATCH, KINDS, NEW_MS, SORTS, facets, filterCount, haystack, kindCounts, kindOf, queryOf, shelve, sizeLabel, type Entry, type Group, type Kind, type Sort, type Source } from './shelf.ts';
@@ -160,16 +161,14 @@
   let hha = $state.raw<HhaTable | undefined>();
   let otherNames = $state.raw<Record<string, string> | null>(null);
   const label = (k: string) => ((v) => (v === k ? '' : v))(t(k));
-  const keyOf = (code: string) => (code[0] === 'w' ? `tent.wall.${code}` : code[0] === 'g' ? `tent.floor.${code}` : `tent.item.${code}`);
   const hay = $derived.by(() => {
     const m = new Map<string, string>(), h = hha, other = otherNames;
     void i18n.locale;
-    return (c: string) => m.get(c) ?? (m.set(c, haystack(c, [nameOf(c), other?.[keyOf(c)]], label, h)), m.get(c)!);
+    return (c: string) => m.get(c) ?? (m.set(c, haystack(c, [pieceName(c), other?.[pieceKey(c)]], label, h)), m.get(c)!);
   });
   const collator = new Intl.Collator('ja');
   /** How many of each piece stand in the room (the icons' counts). */
   const counts = $derived(room.pieces.reduce((m, p) => m.set(p.item, (m.get(p.item) ?? 0) + 1), new Map<string, number>()));
-  const nameOf = (code: string) => t(keyOf(code));
   /** What the tab (or the search) lists, filtered and sorted. */
   const pool = $derived.by((): Entry[] => {
     const of = (codes: readonly string[]) => codes.flatMap((c) => byCode.get(c) ?? []);
@@ -177,7 +176,7 @@
     return tab === 'fav' ? of(favView) : tab === 'fresh' ? entries.filter((e) => e.got > openedAt - FRESH_MS) : tab === 'recent' ? of(recent) : tab === 'size' ? [] : tab === 'play' ? entries.filter((e) => INTERACTIVE.has(e.code)) : tab in GROUPS ? entries.filter((e) => GROUPS[tab as Group].has(e.code)) : entries.filter((e) => kindOf(e.code) === tab);
   });
   const list = $derived(
-    shelve(pool, { kind: null, query: searching ? query : [], filters, sort, ordered: tab === 'fav' || tab === 'recent' }, { hha, counts, hay, name: nameOf, collator }).map((e) => e.code)
+    shelve(pool, { kind: null, query: searching ? query : [], filters, sort, ordered: tab === 'fav' || tab === 'recent' }, { hha, counts, hay, name: pieceName, collator }).map((e) => e.code)
   );
   const nFilters = $derived(filterCount(filters));
   /** 遊べる's chip row shows its own sub-filter: the line under the tabs counts the others. */
@@ -319,7 +318,6 @@
     return true;
   }
 
-  const newId = (t0: number) => `d${t0.toString(36)}${Math.floor(Math.random() * 36 ** 3).toString(36).padStart(3, '0')}`;
 
   function pickNew(code: string) {
     if (sel) cancel(false);
@@ -341,7 +339,7 @@
       const ok = tries.find(([wall, x, z]) => !wallWhy(others(), { item: code, x, z, f: wall as Facing }, bounds));
       [f, spot] = ok ? [ok[0] as Facing, [ok[1], ok[2]]] : [0, [Math.max(0, midOf(0)), 0]];
     }
-    sel = { id: newId(Date.now()), fresh: true, item: code, f };
+    sel = { id: newPieceId(Date.now()), fresh: true, item: code, f };
     at = spot;
     check();
     show();
@@ -630,7 +628,7 @@
     cue('undo');
     // a removal is final: its undo puts a new one down where it stood
     const key = remember({ add: [snapOf(p)] });
-    toasts.show(t('tent.removed', { name: t(`tent.item.${p.item}`) }), UNDO_MS, { action: { label: t('common.undo'), run: () => void takeBack(key) } });
+    toasts.show(t('tent.removed', { name: pieceName(p.item) }), UNDO_MS, { action: { label: t('common.undo'), run: () => void takeBack(key) } });
   }
 
   // ---- 取り消す, 全部片付ける, the saved arrangements (steps.ts: each a batch, one undo) ----
@@ -641,7 +639,7 @@
   const roomNow = () => ({ pieces: room.pieces, wall: room.wall, floor: room.floor, size: room.size });
   /** A step done as one batch: its undo, or null (nothing to do, or past the room's cap). */
   function run(step: Step): Step | null {
-    const r = plan(roomNow(), step, { sc: room.sc, at: (after) => room.clock(after), newId: () => newId(Date.now()), defaults: { wall: DEFAULT_WALL, floor: DEFAULT_FLOOR } });
+    const r = plan(roomNow(), step, { sc: room.sc, at: (after) => room.clock(after), newId: () => newPieceId(Date.now()), defaults: { wall: DEFAULT_WALL, floor: DEFAULT_FLOOR } });
     if (!r || !room.batch(r.ops)) return null;
     return r.undo;
   }
@@ -734,7 +732,7 @@
   const has = (item: string): boolean => !!ITEMS[item] && (room.pieces.some((p) => p.item === item) || STARTER.includes(item) || ALWAYS.includes(item) || INTERACTIVE.has(item) || GIFTS.some(([c]) => c === item) || !!ITEMS[item].rug || finds.includes(item) || bought.includes(item) || catches.includes(item) || ownerHas(item));
   const missingOf = (n: number) => (saves[n - 1] ? restoreStep(roomNow(), saves[n - 1]!, has).missing : []);
   const listOf = (items: readonly string[]) => {
-    const names = [...new Set(items)].map((c) => nameOf(c));
+    const names = [...new Set(items)].map((c) => pieceName(c));
     return names.length > 3 ? t('tent.missingMore', { list: names.slice(0, 3).join('、'), n: names.length - 3 }) : names.join('、');
   };
   function doSave(n: number) {
@@ -832,8 +830,8 @@
 
 <div class="te edit-tray sheet-copy" data-tent-edit {@attach withKeyboardInset}>
   {#if sel}
-    <div class="bar" data-toast-floor role="toolbar" aria-label={nameOf(sel.item)}>
-      <span class="say" class:bad={!!why || (!!note && note.k !== 'fav')} data-why={why ?? ''} data-note={note?.k ?? ''} aria-live="polite">{note ? note.text : why ? t(`tent.why.${why}`) : nameOf(sel.item)}</span>
+    <div class="bar" data-toast-floor role="toolbar" aria-label={pieceName(sel.item)}>
+      <span class="say" class:bad={!!why || (!!note && note.k !== 'fav')} data-why={why ?? ''} data-note={note?.k ?? ''} aria-live="polite">{note ? note.text : why ? t(`tent.why.${why}`) : pieceName(sel.item)}</span>
       <button type="button" class="act fav" data-act="fav" data-sfx="self" aria-label={t('tent.fav')} aria-pressed={favSet.has(sel.item)} onclick={() => sel && toggleFav(sel.item)}>
         <Icon name="star" />
       </button>
@@ -856,7 +854,7 @@
     </div>
   {:else}
     <div class="bar" data-toast-floor>
-      <span class="say hint" class:bad={!!note} data-tent-hint data-note={note?.k ?? ''}><Phrases text={note ? note.text : peek ? nameOf(peek) : t(tab === 'size' ? 'tent.sizeHint' : room.pieces.length ? 'tent.hintMove' : house ? 'tent.hintHouse' : 'tent.hint')} /></span>
+      <span class="say hint" class:bad={!!note} data-tent-hint data-note={note?.k ?? ''}><Phrases text={note ? note.text : peek ? pieceName(peek) : t(tab === 'size' ? 'tent.sizeHint' : room.pieces.length ? 'tent.hintMove' : house ? 'tent.hintHouse' : 'tent.hint')} /></span>
       <button type="button" class="act" data-tent-undo data-sfx="self" aria-label={t('common.undo')} aria-disabled={!undoN} onclick={() => (undoN ? takeBack() : cue('boop'))}>
         <Icon name="undo" />
       </button>
@@ -943,7 +941,7 @@
           {@const n = counts.get(code) ?? 0}
           {@const cur = currentOf(code)}
           {@const k = searching ? kindOf(code) : null}
-          <button type="button" class="it" data-tent-item={code} data-sfx="self" aria-label={n ? `${nameOf(code)} ×${n}` : nameOf(code)}
+          <button type="button" class="it" data-tent-item={code} data-sfx="self" aria-label={n ? `${pieceName(code)} ×${n}` : pieceName(code)}
             aria-pressed={cur ? cur === code : !!sel?.fresh && sel.item === code} class:full={!cur && room.room <= 0}
             onpointerdown={() => peekAt(code)}
             onclick={() => (cur ? surface(code[0] === 'w' ? 'wall' : 'floor', code) : pickNew(code))}>
