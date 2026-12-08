@@ -9,7 +9,7 @@
   <span class="field__label" id="{uid}-l">{label}</span>
   <div class="frow" role="radiogroup" aria-labelledby="{uid}-l" data-fin-field={attr}>
     {#each cats as c (c)}
-      <label class="fbtn fbtn--sm fbtn--ghost chip" data-fin-cat={c} data-checked={value === c || undefined}>
+      <label class="fbtn fbtn--sm fbtn--ghost fchip" data-fin-cat={c} data-checked={value === c || undefined}>
         <input class="sr-only" type="radio" name="{uid}-cat" value={c} checked={value === c} data-sfx="tick" onchange={() => onpick(c)} />{c}
       </label>
     {/each}

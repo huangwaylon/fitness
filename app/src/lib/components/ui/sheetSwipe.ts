@@ -6,17 +6,21 @@
 
 /** How far down before it's a drag, not a tap (px). */
 const SLOP = 4;
-/** A flick: this fast (px/ms) dismisses however short. */
-const FLICK = 0.6;
+/** A flick: this fast (px/ms) past FLICK_MIN dismisses, short of the quarter. */
+const FLICK = 0.6, FLICK_MIN = 48;
 
 export function sheetSwipe(dlg: HTMLElement, dismiss: () => boolean): () => void {
   let drag: { id: number; y: number; at: number; t: number; v: number; claimed: boolean } | null = null;
+  /** The click a drag ends on (a mouse's) goes nowhere; a new gesture clears it. */
+  let eat = false;
+  const eaten = (e: Event) => void (eat && ((eat = false), e.stopPropagation(), e.preventDefault()));
 
   const set = (dy: number, animate: boolean) => {
     dlg.style.transition = animate ? 'transform 200ms ease-out' : 'none';
     dlg.style.transform = dy ? `translateY(${dy}px)` : '';
   };
   function down(e: PointerEvent) {
+    eat = false;
     if (!e.isPrimary || e.button > 0 || !(e.target instanceof Element)) return;
     const grip = e.target.closest('[data-sheet-grip], [data-sheet-grabber]');
     if (!grip || !dlg.contains(grip) || e.target.closest('button, a, input, select, textarea, label')) return;
@@ -46,11 +50,8 @@ export function sheetSwipe(dlg: HTMLElement, dismiss: () => boolean): () => void
     const d = drag;
     drag = null;
     if (!d.claimed) return;
-    // (the click a drag ends on, a mouse's, goes nowhere)
-    const stop = (c: Event) => (c.stopPropagation(), c.preventDefault());
-    dlg.addEventListener('click', stop, { capture: true, once: true });
-    setTimeout(() => dlg.removeEventListener('click', stop, { capture: true }), 400);
-    const far = d.at > dlg.getBoundingClientRect().height / 4 || d.v > FLICK;
+    eat = true;
+    const far = d.at > dlg.getBoundingClientRect().height / 4 || (d.at > FLICK_MIN && d.v > FLICK);
     if (e.type === 'pointerup' && far && dismiss()) set(0, false);
     else set(0, true);
   }
@@ -59,7 +60,9 @@ export function sheetSwipe(dlg: HTMLElement, dismiss: () => boolean): () => void
   dlg.addEventListener('pointermove', move, { passive: false });
   dlg.addEventListener('pointerup', up);
   dlg.addEventListener('pointercancel', up);
+  dlg.addEventListener('click', eaten, true);
   return () => {
+    dlg.removeEventListener('click', eaten, true);
     dlg.removeEventListener('pointerdown', down);
     dlg.removeEventListener('pointermove', move);
     dlg.removeEventListener('pointerup', up);

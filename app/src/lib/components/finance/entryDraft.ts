@@ -52,12 +52,18 @@ export const groupedAmount = (amt: string): string => {
   const y = draftYen(amt);
   return y === null ? amt : GROUPED.format(y);
 };
-/** An amount box being typed in: a valid amount's bare digits (`7300`: a digit added after `7,300`'s would read as
- *  malformed grouping), anything else as typed. */
-export const bareAmount = (amt: string): string => {
+/** A valid amount's bare digits (`7,300` → `7300`), anything else as given. */
+const bareAmount = (amt: string): string => {
   const y = draftYen(amt);
   return y === null ? amt : String(y);
 };
+/** An amount box as typed in: a grouped amount typed on (`7,3001`: no longer thousands, and parseYen would read its
+ *  comma as a decimal point, ¥7) loses its commas (`73001`); anything else as typed. */
+export function typedAmount(amt: string): string {
+  if (!/[,，]/.test(amt) || /^[¥￥]?\s*\d{1,3}(,\d{3})+$/.test(amt.trim())) return amt;
+  const bare = amt.replace(/[,，]/g, '');
+  return draftYen(bare) === null ? amt : bare;
+}
 /** Why an amount typed can't be saved: `max` past the bound (1億), `bad` anything else; null: it can. */
 export function amountProblem(amt: string): 'max' | 'bad' | null {
   if (draftYen(amt) !== null) return null;

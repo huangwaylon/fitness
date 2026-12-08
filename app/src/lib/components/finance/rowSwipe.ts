@@ -19,21 +19,20 @@ function setOpen(li: HTMLElement, open: boolean): void {
 
 export function rowSwipe(list: HTMLElement): () => void {
   let open: HTMLElement | null = null;
+  /** The next click goes nowhere: the one a drag (a mouse's) or a closing tap ends on; a new gesture clears it. */
+  let eat = false;
   let drag: { li: HTMLElement; slide: HTMLElement; id: number; x: number; y: number; from: number; width: number; at: number; claimed: boolean } | null = null;
 
   const close = () => {
     if (open) setOpen(open, false);
     open = null;
   };
-  /** The click after a drag (a mouse's, or a tap closing the open row) goes nowhere. */
-  const swallow = () => {
-    const stop = (e: Event) => (e.stopPropagation(), e.preventDefault());
-    list.addEventListener('click', stop, { capture: true, once: true });
-    setTimeout(() => list.removeEventListener('click', stop, { capture: true }), 400);
-  };
+  const swallow = () => void (eat = true);
+  const eaten = (e: Event) => void (eat && ((eat = false), e.stopPropagation(), e.preventDefault()));
 
   function down(e: PointerEvent) {
     if (!e.isPrimary || e.button > 0) return;
+    eat = false;
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest('.entry__action')) return;
     const li = target?.closest<HTMLElement>('li.entry--swipe');
@@ -89,19 +88,24 @@ export function rowSwipe(list: HTMLElement): () => void {
   /** The action used (its confirmation opens): the row closes behind it. */
   const acted = (e: Event) => void (e.target instanceof Element && e.target.closest('.entry__action') && queueMicrotask(close));
 
+  // (said on the list: the swipe is in, its chunk arrived)
+  list.setAttribute('data-fin-swipe', '');
   list.addEventListener('pointerdown', down);
   list.addEventListener('pointermove', move, { passive: false });
   list.addEventListener('pointerup', up);
   list.addEventListener('pointercancel', up);
   list.addEventListener('keydown', key);
+  list.addEventListener('click', eaten, true);
   list.addEventListener('click', acted);
   document.addEventListener('pointerdown', outside, true);
   return () => {
+    list.removeAttribute('data-fin-swipe');
     list.removeEventListener('pointerdown', down);
     list.removeEventListener('pointermove', move);
     list.removeEventListener('pointerup', up);
     list.removeEventListener('pointercancel', up);
     list.removeEventListener('keydown', key);
+    list.removeEventListener('click', eaten, true);
     list.removeEventListener('click', acted);
     document.removeEventListener('pointerdown', outside, true);
   };

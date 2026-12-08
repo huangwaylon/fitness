@@ -14,7 +14,7 @@
   import CategoryField from './CategoryField.svelte';
   import SplitField from './SplitField.svelte';
   import { PEOPLE_AB, PERSON_MARK, type People } from './view.ts';
-  import { amountProblem, bareAmount, draftYen, entryFromDraft, groupedAmount, sameTyped, shownSplit, type Draft } from './entryDraft.ts';
+  import { amountProblem, draftYen, entryFromDraft, groupedAmount, sameTyped, typedAmount, shownSplit, type Draft } from './entryDraft.ts';
 
   interface Props {
     draft: Draft;
@@ -82,7 +82,7 @@
       <div class="amount-input">
         <span class="amount-input__symbol" aria-hidden="true">¥</span>
         <input id="{uid}-amt" bind:this={amountInput} class="finput input--amount tnum" type="text" inputmode="numeric" autocomplete="off" placeholder="0"
-          onkeydown={amountKey} onfocus={() => (d.amt = bareAmount(d.amt))} onblur={() => (d.amt = groupedAmount(d.amt))} bind:value={d.amt} data-fin-field="amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? `${uid}-ae` : undefined} />
+          onkeydown={amountKey} onblur={() => (d.amt = groupedAmount(d.amt))} value={d.amt} oninput={(e) => (d.amt = typedAmount(e.currentTarget.value))} data-fin-field="amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? `${uid}-ae` : undefined} />
       </div>
       {#if amountError}<p class="field__error" id="{uid}-ae" role="status" data-fin-error="amt"><Phrases text={amountError} /></p>{/if}
     </div>

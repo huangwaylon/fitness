@@ -22,7 +22,8 @@ export async function formOpensAtItsTop(page: Page, press: (l: Locator) => Promi
   expect(hit).toBeGreaterThanOrEqual(44);
   // the attributes iOS reads, and Return in 金額 on to メモ
   await expect(amt).toHaveAttribute('inputmode', 'numeric');
-  await expect(amt).toHaveAttribute('enterkeyhint', 'next');
+  // (the number pad has no Return key: no enterkeyhint promised)
+  await expect(amt).not.toHaveAttribute('enterkeyhint');
   await expect(amt).toHaveAttribute('autocomplete', 'off');
   await amt.pressSequentially('1200');
   await expect(add).toBeEnabled();

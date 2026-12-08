@@ -52,7 +52,8 @@ test('offline, a launch is the cached shell with its copy, and every sheet opens
   await page.reload();
   await expect(page.locator('[data-money-app="ready"] [data-fin-entry="e-b"]')).toBeVisible();
   await expect(page.locator('[data-fin-offline]')).toBeVisible();
-  // the form, 設定, 定期の支出, a cost's form, a delete's confirmation: each its own chunk, from the worker's cache
+  // the form, 設定, 定期の支出, a cost's form, a delete's confirmation (the edit form's): each its own chunk, from the
+  // worker's cache
   await page.locator('[data-fin-add]').click();
   await expect(page.locator('[data-fin-form="expense"]')).toBeVisible();
   await page.locator('[data-fin-sheet="money.form"] [data-fin-sheet-close]').click();
@@ -62,7 +63,8 @@ test('offline, a launch is the cached shell with its copy, and every sheet opens
   await expect(page.locator('[data-fin-tpl-form]')).toBeVisible();
   await page.locator('[data-fin-sheet="money.template"] [data-fin-sheet-close]').click();
   await page.locator('[data-fin-sheet="money.recurring"] [data-fin-sheet-close]').click();
-  await page.locator('[data-fin-delete="e-b"]').click();
+  await page.locator('[data-fin-entry="e-b"] [data-fin-edit]').click();
+  await page.locator('[data-fin-remove]').click();
   await expect(page.locator('[data-fin-confirm]')).toBeVisible();
   await ctx.close();
 });

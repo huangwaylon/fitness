@@ -41,6 +41,24 @@ async function toRecurring(page: Page) {
 }
 /** A cost's row in 定期の支出, by its id: its status (data-state) and its line. */
 const tplRow = (page: Page, id: string) => page.locator(`[data-fin-tpl="${id}"]`);
+/** A finger's drag on `l` by (dx, dy), from its right end's middle (else `at`): pointer events, a touch's (WebKit's
+ *  tap can't drag, and the rows' and sheets' swipes are pointer events). */
+async function drag(l: Locator, dx: number, dy: number, at?: { x: number; y: number }) {
+  const b = (await l.boundingBox())!;
+  const x = at?.x ?? b.x + b.width - 24, y = at?.y ?? b.y + b.height / 2;
+  const ev = { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1 };
+  await l.dispatchEvent('pointerdown', { ...ev, clientX: x, clientY: y });
+  for (let i = 1; i <= 6; i++) await l.dispatchEvent('pointermove', { ...ev, clientX: x + (dx * i) / 6, clientY: y + (dy * i) / 6 });
+  await l.dispatchEvent('pointerup', { ...ev, buttons: 0, clientX: x + dx, clientY: y + dy });
+}
+/** A row swiped open: its trailing 削除 shown. */
+async function swipeOpen(page: Page, id: string) {
+  const row = page.locator(`[data-fin-entry="${id}"]`);
+  await expect(page.locator('[data-fin-list][data-fin-swipe]')).toHaveCount(1);
+  await row.scrollIntoViewIfNeeded();
+  await drag(row.locator('.entry__slide'), -120, 0);
+  await expect(row).toHaveAttribute('data-swiped', '');
+}
 
 test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
 
@@ -56,16 +74,23 @@ test('an add: a refused amount said at its field first; then it moves the balanc
   await expect(page.locator('[data-fin-save]')).toBeDisabled();
   await amt.fill('100,000,001');
   await press(page.locator('[data-fin-save]'));
-  await expect(err).toHaveText('1250のように金額を入力してください。');
+  await expect(err).toHaveText('1億円以下で入力してください。');
   await expect(amt).toHaveAttribute('aria-invalid', 'true');
   await amt.fill('100,000,002');
   await expect(err).toHaveCount(0);
   await press(page.locator('[data-fin-save]'));
   await expect(err).toBeVisible();
+  await amt.fill('abc');
+  await press(page.locator('[data-fin-save]'));
+  await expect(err).toHaveText('1250のように金額を入力してください。');
   await amt.fill('1,000');
   await expect(err).toHaveCount(0);
   await press(page.locator('[data-fin-note="コンビニ"]'));
-  await page.locator('[data-fin-field="cat"]').selectOption('食費');
+  // カテゴリー: chips (radios), one checked
+  await press(page.locator('[data-fin-cat="外食"]'));
+  await press(page.locator('[data-fin-cat="食費"]'));
+  await expect(page.locator('[data-fin-field="cat"] input:checked')).toHaveCount(1);
+  await expect(page.locator('[data-fin-cat="食費"] input')).toBeChecked();
   // the payer's default (the demo's even split), its breakdown in yen
   await expect(page.locator('[data-fin-split="even"]')).toHaveAttribute('data-checked', 'true');
   await expect(page.locator('[data-fin-parts]')).toHaveText(new RegExp(`あなた：${Y}500・うめ：${Y}500`));
@@ -141,7 +166,7 @@ test('an edit: the form’s trash asks, キャンセル hands back what was type
   const row = page.locator('[data-fin-entry="edemo-2026-11-18"]');
   await expect(row).toContainText('電車');
   await press(row.locator('[data-fin-edit]'));
-  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('2400');
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('2,400');
   await page.locator('[data-fin-field="amt"]').fill('3,000');
   await press(page.locator('[data-fin-remove]'));
   await expect(page.locator('[data-fin-confirm]')).toHaveText(new RegExp(`^電車・${Y}2,400は下の「削除ずみ」に移ります。`));
@@ -163,6 +188,7 @@ test('a delete asks first (no earlier toast over its sentence), goes to 削除�
   await page.locator('[data-fin-field="amt"]').fill('500');
   await save(page);
   await expect(page.locator('.banner[role="status"]')).toContainText('追加しました');
+  await swipeOpen(page, 'edemo-2026-11-18');
   await press(page.locator('[data-fin-delete="edemo-2026-11-18"]'));
   await expect(page.locator('[data-fin-confirm]')).toHaveText(new RegExp(`^電車・${Y}2,400は下の「削除ずみ」に移ります。`));
   await expect(page.locator('.banner[role="status"]')).toHaveCount(0);
@@ -197,7 +223,7 @@ test('定期の支出: a fixed cost is one tick (its month’s instance); a vari
   const form = page.locator('[data-fin-form="expense"]');
   await expect(form.locator('[data-fin-field="amt"]')).toHaveValue('');
   await expect(form.locator('[data-fin-field="desc"]')).toHaveValue('電気代');
-  await expect(form.locator('[data-fin-field="cat"]')).toHaveValue('光熱費');
+  await expect(form.locator('[data-fin-cat="光熱費"] input')).toBeChecked();
   await expect(form.locator('[data-fin-payer="B"]')).toHaveAttribute('data-checked', 'true');
   await expect(form.locator('[data-fin-field="date"]')).toHaveValue('2026-11-15');
   await form.locator('[data-fin-field="amt"]').fill('6,000');
@@ -241,7 +267,7 @@ test('a cost edited, stopped, started again and deleted: the list and the ledger
   const video = tplRow(page, 'tdemo-video'), edit = video.locator('button');
   // edit: the amount; the month's unrecorded row says the new one
   await press(edit);
-  await expect(page.locator('[data-fin-field="tpl-amt"]')).toHaveValue('1490');
+  await expect(page.locator('[data-fin-field="tpl-amt"]')).toHaveValue('1,490');
   await page.locator('[data-fin-field="tpl-amt"]').fill('1,990');
   await press(page.locator('[data-fin-tpl-save]'));
   await expect(video).toContainText(`¥1,990・毎月5日・うめの支払い・未記録`);
@@ -285,8 +311,10 @@ test('‹ the month ›: › stops at this month; last month’s entries, record
   const sum = () => page.locator('[data-fin-person] .summary__person-amount').evaluateAll((els) => els.reduce((n, el) => n + Number(el.textContent!.replace(/\D/g, '')), 0));
   const spend = Number(await page.locator('[data-fin-spend]').getAttribute('data-fin-spend'));
   expect(await sum()).toBe(spend);
-  await press(page.locator('[data-fin-paid-toggle]'));
-  await expect(page.locator('[data-fin-paid-toggle]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-fin-sum-view]')).toHaveAttribute('data-fin-sum-view', 'share');
+  await press(page.locator('[data-fin-sum-option="paid"]'));
+  await expect(page.locator('[data-fin-sum-view]')).toHaveAttribute('data-fin-sum-view', 'paid');
+  await expect(page.locator('[data-fin-sum-option="paid"] input')).toBeChecked();
   await expect(page.locator('[data-fin-person="A"]')).toContainText('あなたの支払い');
   expect(await sum()).toBe(spend);
   // an add from a past month is dated its 1st
@@ -345,7 +373,7 @@ test('a typed form asks before ✕ throws it away (破棄する / 編集を続�
   await press(page.locator('[data-fin-sheet-close]'));
   await expect(page.locator('[data-discard-ask]')).toHaveText('入力した内容を破棄しますか？');
   await press(page.locator('[data-discard-keep]'));
-  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('1200');
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue(/^1,?200$/);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-discard-ask]')).toBeVisible();
   await press(page.locator('[data-discard-yes]'));
@@ -408,11 +436,11 @@ test('every small control has a full tap target (44px) under its look', async ({
     const r = el.getBoundingClientRect(), b = getComputedStyle(el, '::before');
     return Math.min(Math.max(r.width, parseFloat(b.width) || 0), Math.max(r.height, parseFloat(b.height) || 0));
   });
-  for (const l of [page.locator('[data-fin-delete]').first(), page.locator('[data-fin-record]').first(), page.locator('[data-fin-paid-toggle]')])
+  for (const l of [page.locator('[data-fin-record]').first(), page.locator('[data-fin-sum-option="paid"]'), page.locator('[data-fin-add-bar]')])
     expect(await hit(l)).toBeGreaterThanOrEqual(TAP);
   await press(page.locator('[data-fin-add]'));
   expect(await hit(page.locator('[data-fin-note]').first())).toBeGreaterThanOrEqual(TAP);
-  expect((await page.locator('[data-fin-field="cat"]').boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
+  expect(await hit(page.locator('[data-fin-cat]').first())).toBeGreaterThanOrEqual(TAP);
   // a segmented option (支払った人, 分担) is a whole tap target itself
   expect((await page.locator('[data-fin-payer="A"]').boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
   expect((await page.locator('[data-fin-split="even"]').boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
@@ -430,4 +458,216 @@ test('the guest has no お金 tile: ほか is 結婚式 (its ボット, none in 
   await unfoldMenu(page, how);
   await expect(page.locator('[data-menu-tile="money"]')).toHaveCount(0);
   await expect(page.locator('[data-menu-group="other"] [data-menu-tile]')).toHaveCount(1);
+});
+
+// ---- the phone review's fixes (2026-12-08) ----
+
+/** An element's computed background, and whether it's see-through. */
+const fill = (l: Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/;
+
+test('破棄する and a failed load’s retry are filled buttons, never white on white (fin.css’s button reset spares the kit’s .btn)', async ({ page }) => {
+  await openMoney(page);
+  await press(page.locator('[data-fin-add]'));
+  await page.locator('[data-fin-field="amt"]').fill('500');
+  await press(page.locator('[data-fin-sheet-close]'));
+  const yes = page.locator('[data-discard-yes]');
+  await expect(yes).toBeVisible();
+  expect(await fill(yes)).not.toMatch(CLEAR);
+  expect(await fill(yes)).not.toBe(await fill(page.locator('[data-discard-ask]').locator('xpath=ancestor::dialog[1]')));
+  await press(yes);
+  // ui/LoadError's row inside お金: its retry the surface on the card's sunken ground
+  const probe = await page.locator('[data-money]').evaluate((host) => {
+    host.insertAdjacentHTML('beforeend', '<div class="card load-error" data-probe><div class="row"><button class="btn">retry</button></div></div>');
+    const card = host.querySelector('[data-probe]')!, btn = card.querySelector('button')!;
+    const out = [getComputedStyle(btn).backgroundColor, getComputedStyle(card).backgroundColor];
+    card.remove();
+    return out;
+  });
+  expect(probe[0]).not.toMatch(CLEAR);
+  expect(probe[0]).not.toBe(probe[1]);
+});
+
+test('a row: its button names the amount (VoiceOver); a swipe left shows 削除, hidden from the tab order and VoiceOver till then; it asks first', async ({ page }) => {
+  await openMoney(page);
+  const row = page.locator('[data-fin-entry="edemo-2026-11-18"]'), del = row.locator('[data-fin-delete]');
+  await expect(row.locator('[data-fin-edit]')).toHaveAccessibleName(/電車.*2,400/);
+  await expect(del).toHaveAttribute('aria-hidden', 'true');
+  await expect(del).toHaveAttribute('tabindex', '-1');
+  // a vertical drag is the list's scroll, a right one nothing
+  await expect(page.locator('[data-fin-list][data-fin-swipe]')).toHaveCount(1);
+  await row.scrollIntoViewIfNeeded();
+  await drag(row.locator('.entry__slide'), 0, 60);
+  await drag(row.locator('.entry__slide'), 80, 0);
+  await expect(row).not.toHaveAttribute('data-swiped');
+  await swipeOpen(page, 'edemo-2026-11-18');
+  await expect(del).not.toHaveAttribute('aria-hidden');
+  await expect(del).toHaveAttribute('tabindex', '0');
+  await expect(del).toBeInViewport({ ratio: 1 });
+  // a tap elsewhere closes it, opening nothing
+  await press(page.locator('[data-fin-spend]'));
+  await expect(row).not.toHaveAttribute('data-swiped');
+  await expect(page.locator('dialog [data-fin-sheet]')).toHaveCount(0);
+  await swipeOpen(page, 'edemo-2026-11-18');
+  await press(del);
+  await expect(page.locator('[data-fin-confirm]')).toBeVisible();
+  await press(page.locator('[data-confirm-no]'));
+  await expect(row).toBeVisible();
+  await expect(row).not.toHaveAttribute('data-swiped');
+});
+
+test('the band’s ＋ stays in reach however far the list scrolls, and opens the add form with the keyboard', async ({ page }) => {
+  await openMoney(page);
+  await expect(page.locator('[data-fin-add-bar]')).toHaveAccessibleName('支出を追加');
+  await page.locator('[data-money]').evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(page.locator('[data-fin-add]')).not.toBeInViewport();
+  await expect(page.locator('[data-fin-add-bar]')).toBeInViewport({ ratio: 1 });
+  await press(page.locator('[data-fin-add-bar]'));
+  await expect(page.locator('[data-fin-form="expense"]')).toBeVisible();
+  await expect(page.locator('[data-fin-field="amt"]')).toBeFocused();
+  // the number pad has no Return key: no enterkeyhint promised
+  await expect(page.locator('[data-fin-field="amt"]')).not.toHaveAttribute('enterkeyhint');
+});
+
+test('half-height sheets (設定, a delete’s question) have a grabber and go with a drag down; the forms none; a typed settlement still asks', async ({ page }) => {
+  await openMoney(page);
+  await press(page.locator('[data-fin-settings]'));
+  const settings = page.locator('[data-fin-sheet="money.settings"]');
+  const grabber = page.locator('dialog[open]:has([data-fin-sheet="money.settings"]) > [data-sheet-grabber]');
+  await expect(grabber).toBeVisible();
+  // a short drag springs back; a long one dismisses
+  await drag(settings.locator('.fsheet__title'), 0, 30);
+  await expect(settings).toBeVisible();
+  await drag(settings.locator('.fsheet__title'), 0, 320);
+  await expect(settings).toHaveCount(0);
+  // the delete's question (from a row's swipe)
+  await swipeOpen(page, 'edemo-2026-11-18');
+  await press(page.locator('[data-fin-delete="edemo-2026-11-18"]'));
+  await drag(page.locator('[data-fin-sheet="money.confirm"] .fsheet__title'), 0, 200);
+  await expect(page.locator('[data-fin-confirm]')).toHaveCount(0);
+  await expect(page.locator('[data-fin-entry="edemo-2026-11-18"]')).toBeVisible();
+  // a full-height form: no grabber
+  await press(page.locator('[data-fin-add]'));
+  await expect(page.locator('[data-fin-form]')).toBeVisible();
+  await expect(page.locator('dialog[open] [data-sheet-grabber]')).toHaveCount(0);
+  await press(page.locator('[data-fin-sheet-close]'));
+  // last month's settlement, its form half-height: typed, a drag down asks first
+  await press(page.locator('[data-fin-prev]'));
+  await press(page.locator('[data-fin-entry="edemo-settle"] [data-fin-edit]'));
+  await expect(page.locator('[data-fin-form="settle"]')).toBeVisible();
+  await page.locator('[data-fin-field="amt"]').fill('31000');
+  await drag(page.locator('[data-fin-sheet="money.form"] .fsheet__title'), 0, 320);
+  await expect(page.locator('[data-discard-ask]')).toBeVisible();
+  await press(page.locator('[data-discard-keep]'));
+  await expect(page.locator('[data-fin-form="settle"]')).toBeVisible();
+});
+
+test('every sheet’s bar: ✕ on the left, the title centred; a form’s verb on the right', async ({ page }) => {
+  await openMoney(page);
+  const centred = async (sheet: string) => {
+    const bar = page.locator(`[data-fin-sheet="${sheet}"] .fsheet__header`);
+    const [b, x, h] = await Promise.all([bar.boundingBox(), bar.locator('[data-fin-sheet-close]').boundingBox(), bar.locator('.fsheet__title').boundingBox()]);
+    expect(x!.x + x!.width).toBeLessThanOrEqual(h!.x);
+    expect(Math.abs(h!.x + h!.width / 2 - (b!.x + b!.width / 2))).toBeLessThan(2);
+    return h!;
+  };
+  await press(page.locator('[data-fin-settings]'));
+  await centred('money.settings');
+  await press(page.locator('[data-fin-open-history]'));
+  await centred('money.history');
+  await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
+  await press(page.locator('[data-fin-sheet="money.settings"] [data-fin-sheet-close]'));
+  await press(page.locator('[data-fin-add]'));
+  const title = await centred('money.form');
+  expect((await page.locator('[data-fin-save]').boundingBox())!.x).toBeGreaterThanOrEqual(title.x + title.width);
+});
+
+test('amounts: grouped off focus (¥7,300), a digit typed on still an amount; the cost form likewise', async ({ page }) => {
+  await openMoney(page);
+  await press(page.locator('[data-fin-add]'));
+  const amt = page.locator('[data-fin-field="amt"]');
+  await amt.fill('7300');
+  await page.locator('[data-fin-field="desc"]').focus();
+  await expect(amt).toHaveValue('7,300');
+  // a digit typed on after the grouping: the commas go as it's typed (never malformed grouping), back off focus
+  await amt.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.type('1');
+  await expect(amt).toHaveValue('73001');
+  await page.locator('[data-fin-field="desc"]').focus();
+  await expect(amt).toHaveValue('73,001');
+  // the grouping alone is no change: an edit opened and left closes at once
+  await save(page);
+  await press(page.locator('[data-fin-entry="edemo-2026-11-18"] [data-fin-edit]'));
+  await expect(amt).toHaveValue('2,400');
+  await amt.focus();
+  await page.locator('[data-fin-field="desc"]').focus();
+  await press(page.locator('[data-fin-sheet-close]'));
+  await expect(page.locator('[data-fin-form]')).toHaveCount(0);
+  await toRecurring(page);
+  await press(page.locator('[data-fin-tpl-add]'));
+  await page.locator('[data-fin-field="tpl-amt"]').fill('12000');
+  await page.locator('[data-fin-field="tpl-name"]').focus();
+  await expect(page.locator('[data-fin-field="tpl-amt"]')).toHaveValue('12,000');
+  await page.locator('[data-fin-field="tpl-amt"]').fill('200000000');
+  await page.locator('[data-fin-field="tpl-name"]').fill('ジム');
+  await press(page.locator('[data-fin-tpl-save]'));
+  await expect(page.locator('[data-fin-error="tpl-amt"]')).toHaveText('1億円以下で入力してください。');
+});
+
+test('destructive verbs: red words on a plain row, last in their form; only a confirmation’s verb is filled red', async ({ page }) => {
+  await openMoney(page);
+  await press(page.locator('[data-fin-entry="edemo-2026-11-18"] [data-fin-edit]'));
+  const remove = page.locator('[data-fin-remove]');
+  await expect(page.locator('[data-fin-form] > :last-child')).toHaveAttribute('data-fin-remove', '');
+  await expect(remove).toHaveClass(/\bdanger-row\b/);
+  const red = await remove.evaluate((el) => getComputedStyle(el).color);
+  expect(await fill(remove)).not.toBe(red);
+  await press(remove);
+  expect(await fill(page.locator('[data-confirm-yes]'))).toBe(red);
+  await press(page.locator('[data-confirm-no]'));
+  await press(page.locator('[data-fin-sheet-close]'));
+  await toRecurring(page);
+  await press(tplRow(page, 'tdemo-video').locator('button'));
+  await expect(page.locator('[data-fin-tpl-delete]')).toHaveClass(/\bdanger-row\b/);
+});
+
+test('copy and states: 定期の支出 rows each with a chevron and no 「タップ」 hint; the busy ring breathes under reduced motion', async ({ page }) => {
+  await openMoney(page);
+  await toRecurring(page);
+  const rows = page.locator('[data-fin-tpl]');
+  await expect(rows.locator('.recurring__chevron svg')).toHaveCount(await rows.count());
+  await expect(page.locator('[data-fin-recur]')).not.toContainText('タップ');
+  await page.keyboard.press('Escape');
+  const spin = () => page.locator('[data-money]').evaluate((host) => {
+    const s = host.appendChild(document.createElement('span'));
+    s.className = 'spin';
+    const name = getComputedStyle(s).animationName;
+    s.remove();
+    return name;
+  });
+  expect(await spin()).toBe('fin-spin');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await spin()).toBe('fin-breathe');
+});
+
+test('a larger text size (Dynamic Type’s, set by hand: Playwright’s WebKit has no iOS text size): the band, the rows and the form fit at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openMoney(page);
+  // (iOS's AX1-ish: 16px × 1.4; fin.css's --rem is what -apple-system-body sets on an iPhone)
+  await page.addStyleTag({ content: '.fin { --rem: 22.4px !important; }' });
+  const off = (sel: string) => page.evaluate((s) => {
+    const w = document.documentElement.clientWidth, out: string[] = [];
+    for (const el of document.querySelectorAll(s)) {
+      const r = el.getBoundingClientRect();
+      if (r.width && (r.right > w + 0.5 || r.left < -0.5)) out.push(`${s} ${Math.round(r.left)}…${Math.round(r.right)}`);
+    }
+    return out;
+  }, sel);
+  expect(await page.locator('.entry__desc').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(19);
+  for (const sel of ['.header-actions .fbtn', '[data-fin-say]', '[data-fin-entry] .entry__amount', '[data-fin-entry] .entry__main', '[data-fin-person]', '.chart__item'])
+    expect(await off(sel)).toEqual([]);
+  await press(page.locator('[data-fin-add]'));
+  for (const sel of ['[data-fin-cat]', '[data-fin-note]', '[data-fin-payer]', '[data-fin-save]'])
+    expect(await off(sel)).toEqual([]);
 });

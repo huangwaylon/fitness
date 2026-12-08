@@ -3,7 +3,7 @@
 // outputs as before; the desk's as its old dialog made them where the two agreed).
 import { describe, expect, it } from 'vitest';
 import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
-import { amountProblem, bareAmount, draftFromEntry, draftFromInstance, draftProblems, draftShare, draftYen, entryFromDraft, groupedAmount, newDraft, sameTyped, settleDraft, shareText, withShareText } from './entryDraft.ts';
+import { amountProblem, typedAmount, draftFromEntry, draftFromInstance, draftProblems, draftShare, draftYen, entryFromDraft, groupedAmount, newDraft, sameTyped, settleDraft, shareText, withShareText } from './entryDraft.ts';
 
 const cfg = { cats: ['食費', '外食'], split: { A: 8000, B: 5000 }, notes: [] };
 const e = (o: Partial<FinEntry> = {}): FinEntry => ({ id: 'e1', k: 'x', d: '2026-11-03', amt: 1000, payer: 'A', ps: 5000, desc: 'スーパー', cat: '食費', ...o });
@@ -102,9 +102,10 @@ describe('what a save refuses', () => {
 });
 
 describe('the amount box (both phone forms)', () => {
-  it('grouped off focus, bare digits while typed; anything not an amount as typed', () => {
+  it('grouped off focus; anything not an amount as typed', () => {
     expect(['7300', '７３００', '¥7,300', '100000000', '', 'abc', '100,000,001'].map(groupedAmount)).toEqual(['7,300', '7,300', '7,300', '100,000,000', '', 'abc', '100,000,001']);
-    expect(['7,300', '1,000,000', 'x1'].map(bareAmount)).toEqual(['7300', '1000000', 'x1']);
+    // typed on after the grouping: never a comma read as a decimal point (`7,3001` is ¥7 to parseYen)
+    expect(['7,3001', '7,300', '¥12,000', '73001', '1,2', 'a,b'].map(typedAmount)).toEqual(['73001', '7,300', '¥12,000', '73001', '12', 'a,b']);
   });
   it('a refusal past 1億 is its own (the form says the bound), any other is bad', () => {
     expect(['1,250', '100000000', '100000001', '100,000,002', 'abc', '0', ''].map(amountProblem)).toEqual([null, null, 'max', 'max', 'bad', 'bad', 'bad']);

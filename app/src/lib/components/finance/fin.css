@@ -64,15 +64,15 @@
 @supports (-webkit-touch-callout: none) and (font: -apple-system-body) {
   .fin { font: -apple-system-body; --rem: calc(1em * 16 / 17); font-family: var(--f-sans); font-size: var(--f-fs-body); line-height: var(--lh-body); }
 }
+/* busy: a turning ring (the list's first read, ↻) */
+.fin .spin { display: block; width: 1.25rem; height: 1.25rem; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: fin-spin .7s linear infinite; }
+@keyframes fin-spin { to { transform: rotate(1turn); } }
+@keyframes fin-breathe { from { opacity: 0.8; } to { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) {
   .fin { --transition-fast: 0.01ms linear; }
   /* the busy ring breathes instead of turning */
   .fin .spin { animation: fin-breathe 1.2s ease-in-out infinite alternate; border-top-color: currentColor; }
 }
-/* busy: a turning ring (the list's first read, ↻) */
-.fin .spin { display: block; width: 1.25rem; height: 1.25rem; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: fin-spin .7s linear infinite; }
-@keyframes fin-spin { to { transform: rotate(1turn); } }
-@keyframes fin-breathe { from { opacity: 0.8; } to { opacity: 0.3; } }
 .fin :where(h1, h2, h3, h4, p, ul, ol, li, figure) { margin: 0; padding: 0; }
 /* (over theme.css's h1–h3: the app's rounded title face) */
 .fin h1, .fin h2, .fin h3, .fin h4 { font-family: inherit; font-size: inherit; font-weight: 600; line-height: var(--lh-tight); text-wrap: balance; }
@@ -114,9 +114,9 @@
 .fin .fbtn--ghost:active:not([disabled]),
 .fin .fbtn--icon:active:not([disabled]) { background-color: var(--sunken); color: var(--ink); }
 .fin .fbtn--ghost:is([aria-pressed='true'], :has(input:checked)) { background-color: var(--accent); border-color: transparent; color: var(--accent-text); }
-/* a chip that is a radio (CategoryField): its ring on the chip */
-.fin .chip { cursor: pointer; }
-.fin .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* a chip that is a radio (CategoryField; `fchip`: theme.css owns .chip): its ring on the chip */
+.fin .fchip { cursor: pointer; }
+.fin .fchip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) {
   .fin .fbtn--primary:hover:not([disabled]) { background-color: var(--accent-hover); }
   .fin .fbtn--danger:hover:not([disabled]) { background-color: var(--danger-hover); }

@@ -36,9 +36,9 @@
 <FinSheet title={target ? t('fin.hist.entryTitle', { name: target.title }) : t('fin.hist.title')} name="money.history" {onclose} full>
   <div class="stack" data-fin-history={target?.id ?? 'all'}>
     {#if note && !groups.length}
-      <div class="empty" role="status" data-fin-history-note={offline ? 'offline' : error}>
+      <div class="empty">
         <span class="empty__icon"><FinIcon name="warning" size={28} /></span>
-        <p class="empty__text"><Phrases text={note} /></p>
+        <p class="empty__text" role="status" data-fin-history-note={offline ? 'offline' : error}><Phrases text={note} /></p>
         {#if !offline}<button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-disabled={pager.busy || undefined} data-fin-history-retry data-sfx="tick"
           onclick={() => pager.busy || void pager.fill()}>{t('fin.hist.retry')}</button>{/if}
       </div>

@@ -114,7 +114,7 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   record.offline(true);
   await press(page.locator('[data-fin-add]'));
   await page.locator('[data-fin-field="amt"]').fill('777');
-  await page.locator('[data-fin-field="cat"]').selectOption('食費');
+  await press(page.locator('[data-fin-cat="食費"]'));
   await press(page.locator('[data-fin-save]'));
   const saving = page.locator('[data-fin-entry][data-fin-pending]');
   await expect(saving).toHaveCount(1);
@@ -122,8 +122,15 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   await expect(row).toContainText(/[¥￥]777/);
   await expect(row).toContainText('保存中…');
   await expect(row.locator('[data-fin-edit]')).toHaveCount(0);
-  await expect(row.locator('[data-fin-delete]')).toBeDisabled();
+  await expect(row.locator('[data-fin-delete]')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').filter((e: { type: string }) => e.type === 'fin_e').length)).toBe(1);
+  // この端末を外す now would lose it: its question says how many are still 保存中; キャンセル keeps everything
+  await press(page.locator('[data-fin-settings]'));
+  await press(page.locator('[data-fin-unpair]'));
+  await expect(page.locator('[data-fin-confirm]')).toContainText('1件');
+  await press(page.locator('[data-confirm-no]'));
+  await press(page.locator('[data-fin-sheet="money.settings"] [data-fin-sheet-close]'));
+  await expect(page.locator('[data-fin-settings-sheet]')).toHaveCount(0);
   // back: it goes (the phone's online event sends the queue), the record keeps it, the row settles
   record.offline(false);
   await page.evaluate(() => dispatchEvent(new Event('online')));
@@ -325,6 +332,14 @@ test('a paired launch: nothing yet is 精算ずみ and the empty card; ↻ bring
   await ready(page);
   await expect(page.locator('[data-fin-entry="e-oct"]')).toBeVisible();
   await expect(page.locator('[data-fin-offline]')).toBeVisible();
+  // a calm note, not an error: its edge never the danger colour
+  expect(await page.locator('[data-fin-offline]').evaluate((el) => {
+    const probe = el.appendChild(document.createElement('i'));
+    probe.style.color = 'var(--danger)';
+    const danger = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(el).borderLeftColor === danger;
+  })).toBe(false);
   await ctx.close();
 });
 
@@ -361,7 +376,7 @@ test('a refund the desk recorded (a negative expense): the phone shows it, opens
   // half of ¥3,000 less half of the ¥1,200 refund
   await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥]900$/);
   await press(row.locator('[data-fin-edit]'));
-  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('1200');
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('1,200');
   await expect(page.locator('[data-fin-refund]')).toHaveText('返金');
   await page.locator('[data-fin-field="amt"]').fill('1,000');
   await press(page.locator('[data-fin-save]'));
@@ -387,7 +402,7 @@ test('long text and the largest amounts fit at 320 and 393 px: nothing runs off 
     const off = await page.evaluate(() => {
       const w = document.documentElement.clientWidth, out: string[] = [];
       if (document.documentElement.scrollWidth > w) out.push(`page ${document.documentElement.scrollWidth} > ${w}`);
-      for (const sel of ['[data-fin-say]', '[data-fin-spend]', '[data-fin-entry] .entry__amount', '[data-fin-entry] .entry__delete', '[data-fin-person] .summary__person-amount'])
+      for (const sel of ['[data-fin-say]', '[data-fin-spend]', '[data-fin-entry] .entry__amount', '[data-fin-entry] .entry__action', '[data-fin-person] .summary__person-amount'])
         for (const el of document.querySelectorAll(sel)) {
           const r = el.getBoundingClientRect();
           if (r.right > w + 0.5 || r.left < -0.5) out.push(`${sel} ${Math.round(r.left)}…${Math.round(r.right)}`);

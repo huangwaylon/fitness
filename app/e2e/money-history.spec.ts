@@ -200,8 +200,8 @@ test.describe('the phone: 変更履歴', () => {
     const list = page.locator('[data-fin-history="all"] [data-fin-change]');
     await expect(list).toHaveCount(2);
     await expect(list.first()).toContainText('スーパー ¥3,200 → ¥3,400');
-    await expect(list.first()).toContainText(/うめ · 11\/4 12:\d\d/);
-    await expect(list.first()).toHaveAttribute('aria-label', /^うめ · 11\/4 12:\d\d · スーパー ¥3,200 → ¥3,400$/);
+    await expect(list.first()).toContainText(/うめ・11\/4 12:\d\d/);
+    await expect(list.first()).toHaveAttribute('aria-label', /^うめ・11\/4 12:\d\d・スーパー ¥3,200 → ¥3,400$/);
     await expect(list.nth(1)).toContainText('スーパー 追加 ¥3,200');
     await expect(page.locator('[data-fin-history] [data-fin-history-more]')).toHaveCount(0);
     await shot(page, 'phone-history');
@@ -219,26 +219,27 @@ test.describe('the phone: 変更履歴', () => {
     await ctx.close();
   });
 
-  test('a batch of several (a member\'s group): 一括変更 2件, a ▸ that opens to its rows', async ({ browser }) => {
+  test('a batch of several (a member\'s group): 一括変更 2件, a chevron that opens to its rows', async ({ browser }) => {
     const record = newRecord();
     expect(record.events('B', [{ type: 'fin_e', data: SUPER }, { type: 'fin_e', data: { ...SUPER, id: 'e-2', desc: 'パン' } }])).toMatchObject({ ok: true });
     const { ctx, page } = await phone(browser, record);
     await press(page.locator('[data-fin-settings]'));
     await press(page.locator('[data-fin-open-history]'));
     const several = page.locator('[data-fin-history="all"] [data-fin-change="bulk"]');
-    const caret = () => several.locator('.hist__caret').evaluate((el) => getComputedStyle(el, '::before').content);
+    // (the chevron turned a quarter when open: its transform's matrix, b = sin 90°)
+    const caret = () => several.locator('.hist__caret').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).b);
     await expect(several.locator('.entry__desc')).toHaveText('一括変更 2件');
-    expect(await caret()).toBe('"▸"');
-    await expect(several.locator('.entry__meta')).toHaveText(/^うめ · 11\/4 12:\d\d$/);
+    expect(await caret()).toBe(0);
+    await expect(several.locator('.entry__meta')).toHaveText(/^うめ・11\/4 12:\d\d$/);
     await expect(several.locator('[data-fin-change-row]').first()).toBeHidden();
     await press(several.locator('summary'));
-    await expect.poll(caret).toBe('"▾"');
+    await expect.poll(caret).toBe(1);
     await expect(several.locator('[data-fin-change-row]')).toHaveCount(2);
     await expect(several.locator('[data-fin-change-row]').first()).toBeVisible();
     await ctx.close();
   });
 
-  test('offline: a calm note and no read; a feed read refused for the budget: a calm note', async ({ browser }) => {
+  test('offline: a calm note and no read; a feed read refused for the budget: a calm note under a warning, and 再読み込み reads again', async ({ browser }) => {
     const record = newRecord();
     expect(record.event('B', 'fin_e', SUPER)).toMatchObject({ ok: true });
     const { ctx, page } = await phone(browser, record);
@@ -246,6 +247,12 @@ test.describe('the phone: 変更履歴', () => {
     await press(page.locator('[data-fin-settings]'));
     await press(page.locator('[data-fin-open-history]'));
     await expect(page.locator('[data-fin-history-note="budget"]')).toHaveText(CALM_JA);
+    // the budget back: 再読み込み reads it
+    await page.unroute(`${RELAY}/**`);
+    await press(page.locator('[data-fin-history-retry]'));
+    await expect(page.locator('[data-fin-history="all"] [data-fin-change]')).toHaveCount(1);
+    await expect(page.locator('[data-fin-history-note]')).toHaveCount(0);
+    await budgetTight(page);
     await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
     const asked: string[] = [];
     page.on('request', (r) => void asked.push(r.postData() ?? ''));
