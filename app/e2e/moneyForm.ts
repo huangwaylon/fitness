@@ -15,9 +15,11 @@ export async function formOpensAtItsTop(page: Page, press: (l: Locator) => Promi
   await expect(add).toBeDisabled();
   expect(await bar.evaluate((el) => [...el.children].map((c) => (c as HTMLElement).dataset.finSheetClose !== undefined ? 'close' : c.tagName === 'H2' ? 'title' : c.querySelector('[data-fin-save]') ? 'save' : '?'))).toEqual(['close', 'title', 'save']);
   await expect(form.locator('.fsheet__footer')).toHaveCount(0);
-  const box = await add.boundingBox(), hit = await add.evaluate((el) => (({ width, height }) => [width, height])(getComputedStyle(el, '::before')));
-  expect(box!.y + box!.height).toBeLessThan((await amt.boundingBox())!.y);
-  expect(hit.map(parseFloat).every((n) => n >= 44)).toBe(true);
+  // (in one frame: the sheet may still be sliding up) the bar over 金額, its verb's hit a full 44px
+  const [above, hit] = await add.evaluate((el, a) => [el.getBoundingClientRect().bottom < a!.getBoundingClientRect().top,
+    (({ width, height }) => Math.min(parseFloat(width), parseFloat(height)))(getComputedStyle(el, '::before'))] as const, await amt.elementHandle());
+  expect(above).toBe(true);
+  expect(hit).toBeGreaterThanOrEqual(44);
   // the attributes iOS reads, and Return in 金額 on to メモ
   await expect(amt).toHaveAttribute('inputmode', 'numeric');
   await expect(amt).toHaveAttribute('enterkeyhint', 'next');

@@ -115,8 +115,8 @@
 }
 /* a form's verb in its title bar (FinSheet `action`: 追加 / 保存): the small pill, a little wider, its glyphs at the label's size */
 .fin .fbtn--bar { min-width: 3.5rem; padding: 0 var(--space-4); font-size: var(--fs-label); }
-/* an edit's last row: 履歴 on the left, the trash on the sides' edge on the right (its 44px hit past it) */
-.fin .form-end__trash { margin-inline: auto -12px; }
+/* an edit's last row: 履歴 on the left, the trash on the right */
+.fin .form-end__trash { margin-inline-start: auto; }
 
 /* ---- form controls ---- */
 .fin .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
