@@ -9,6 +9,7 @@
   // opening starts at its top.
   import Icon from '../ui/Icon.svelte';
   import Sheet from '../ui/Sheet.svelte';
+  import { cue } from '#lib/sound/cues.ts';
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
   import type { ZukanKind } from '../kiroku/zukan.ts';
   import NavBar from '../ui/NavBar.svelte';
@@ -79,7 +80,7 @@
 </script>
 
 <Sheet bind:open tunes label={t('title.settings')} variant="pop" onclose={closed} timed="settings">
-  <div class="titlebar"><NavBar title={levels.title} depth={levels.depth} backTo={levels.under} onback={() => levels.back()} closes={t('title.settings')} onclose={() => (open = false)} sfx="self" /></div>
+  <div class="titlebar"><NavBar title={levels.title} depth={levels.depth} backTo={levels.under} onback={() => (cue('back'), levels.back())} closes={t('title.settings')} onclose={() => (open = false)} sfx="self" /></div>
   <div class="panel-body" class:fill={push === 'look' || (!!zukanKind(push) && push !== 'z:cast')} data-settings data-level={push ?? 'list'} bind:this={body}>
     <div class="lvls" bind:this={root}>
     {#key push}

@@ -233,10 +233,10 @@ test('the tap walk: each tap plays its one cue', async ({ page }) => {
   await step('島', 'menu (unfold) again', () => leaf.tap(), ['toggle-on']);
   await step('島', 'せってい (→ the sheet) for ずかん', () => page.locator('[data-hud-settings]').tap(), ['jar-tap', 'panel-open']);
   await dlg.locator('[data-settings-zukan]').scrollIntoViewIfNeeded();
-  await step('せってい', 'ずかん (→ its sheet)', () => dlg.locator('[data-settings-zukan]').tap(), ['tick', 'panel-close', 'panel-open']);
+  await step('せってい', 'ずかん (→ its level)', () => dlg.locator('[data-settings-zukan]').tap(), ['page']);
   await step('ずかん', 'a kind', () => dlg.locator('[data-zukan="shell"]').tap(), ['page']);
-  await step('ずかん', 'back (‹)', () => dlg.locator('.titlebar .back').tap(), ['back']);
-  await step('ずかん', 'close (×)', () => dlg.locator('.titlebar .close').tap(), ['panel-close']);
+  await step('ずかん', 'back (‹)', () => dlg.locator('.titlebar [data-nav-back]').tap(), ['back']);
+  await step('ずかん', 'close (×)', () => dlg.locator('.titlebar [data-nav-close]').tap(), ['panel-close']);
   await expect(dlg).toHaveCount(0);
   await page.waitForTimeout(400);
   await step('島', 'menu (unfold)', () => leaf.tap(), ['toggle-on']);

@@ -95,8 +95,9 @@ test('a goal not set: grams only, nothing to go (うめ); the guest sees what th
 test('a tap inside the popup never closes it nor reaches what’s under it; a tap outside closes it', async ({ page }) => {
   await open(page);
   const p = pop(page), r = await box(p);
-  // its padding (left edge, mid-height), its top-right corner, every goal's mark (a box of its own: nothing happens)
-  const points: [number, number][] = [[r.x + 3, r.y + r.height / 2], [r.x + r.width - 4, r.y + 6]];
+  // its padding (left edge, mid-height; right edge, mid-height: its top-right corner is its ✕), every goal's mark (a
+  // box of its own: nothing happens)
+  const points: [number, number][] = [[r.x + 3, r.y + r.height / 2], [r.x + r.width - 4, r.y + r.height / 2]];
   for (const f of ['apple', 'pear', 'peach', 'cherry']) {
     const ck = await box(p.locator(`[data-row=${f}] .ck`));
     points.push([ck.x + ck.width / 2, ck.y + ck.height / 2]);
@@ -114,6 +115,10 @@ test('a tap inside the popup never closes it nor reaches what’s under it; a ta
   const lawn = await lawnTap(page, g.x, g.z);
   await page.touchscreen.tap(lawn.x, lawn.y);
   await expect(p).toHaveCount(0);
+  // its ✕ closes it too
+  await open(page);
+  await pop(page).locator('[data-tree-close] button').tap();
+  await expect(pop(page)).toHaveCount(0);
 });
 
 test('the goals a 2 × 2 (🍎 🍐 / 🍑 🍒), roomy; each control a ≥ 44px box, 8px or more from the next; a mark and its value apart', async ({ page }) => {

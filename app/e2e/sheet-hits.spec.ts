@@ -72,7 +72,8 @@ test('設定’s rows: information and control rows, each ≥ 44px, none overlap
   await expect(dlg.getByRole('slider', { name: '音量' })).toBeDisabled();
   await expect(dlg.getByRole('combobox', { name: '言語' })).toHaveValue('ja');
   await expect(dlg.locator('[data-preview-toggle]')).toHaveAttribute('aria-expanded', 'false');
-  await expect(dlg.locator('[data-settings-zukan]')).toHaveAttribute('aria-haspopup', 'dialog');
+  // (図鑑 pushes a level of 設定, no dialog: its row claims no popup)
+  await expect(dlg.locator('[data-settings-zukan]')).not.toHaveAttribute('aria-haspopup');
   for (const size of [{ width: 393, height: 852 }, { width: 375, height: 667 }]) {
     await page.setViewportSize(size);
     await rowsLaidOut(dlg.locator('[data-settings] :is(.prow, .card.dense > .row, .season)'));
