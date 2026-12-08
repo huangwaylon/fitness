@@ -4,7 +4,7 @@
 // the lifted sections and the months, ticking (a ticked row stays put), a row opened in place (its checklist ticked,
 // who finished it, the old Sheet's tick in a soft line, 完了), 編集 and ＋ in a form sheet (every missing field said
 // at once, the checklist renamed and grown, 削除 with とりけす), the letter (rendered safely, written with the format
-// tools, キャンセル and 保存 over a keyboard; the draft kept through ✕; an unchanged save sends nothing; two phones' crossed saves:
+// tools, キャンセル and 保存 over a keyboard; a changed draft's キャンセル and ✕ ask first; an unchanged save sends nothing; two phones' crossed saves:
 // both versions, mine marked, これにする with とりけす, ふたつを合わせる), 設定, the third tab (names, プラン right after typing, categories
 // with とりけす, the deleted list, 完全に削除 after its ask) and the guest's board, a member's (`?demo&as=G`). Logic tier:
 // nothing here is drawn 3D. Pictures under SHOTS=<dir>.
@@ -367,15 +367,24 @@ test('メモ: the note as a letter, links safe; 編集 with the format tools, �
   await expect(banner(page)).toContainText('保存しました');
 });
 
-test('メモ being written: キャンセル and 保存 with the tools, ✕ keeps the draft, 保存 in reach over a keyboard', async ({ page }) => {
+test('メモ being written: キャンセル and 保存 with the tools, a changed draft’s ✕ and キャンセル ask, 保存 in reach over a keyboard', async ({ page }) => {
   await board(page);
   await root(page).locator('[data-wed-tab="notes"]').click();
   await sheet(page).locator('[data-wed-note-edit]').click();
   await expect(sheet(page).locator('[data-wed-note-cancel]')).toBeVisible();
   await sheet(page).locator('[data-wed-note-field]').fill('まだ とちゅう');
+  // ✕ asks: 編集を続ける keeps the draft; 破棄する closes, the next opening on メモ (the tab left), the letter as it was
   await bar(page).locator('.close').click();
-  await fromMenu(page, 'wedding');
+  await page.locator('[data-discard-keep]').click();
   await expect(sheet(page).locator('[data-wed-note-field]')).toHaveValue('まだ とちゅう');
+  await bar(page).locator('.close').click();
+  await page.locator('[data-discard-yes]').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await fromMenu(page, 'wedding');
+  await expect(root(page).locator('[data-wed-tab="notes"]')).toHaveAttribute('aria-current', 'page');
+  await expect(sheet(page).locator('[data-wed-note-field]')).toHaveCount(0);
+  await sheet(page).locator('[data-wed-note-edit]').click();
+  await sheet(page).locator('[data-wed-note-field]').fill('まだ とちゅう');
   // a keyboard's worth less screen: 保存 still on it
   await page.setViewportSize({ width: 393, height: 420 });
   await sheet(page).locator('[data-wed-note-field]').focus();
@@ -383,10 +392,15 @@ test('メモ being written: キャンセル and 保存 with the tools, ✕ keeps
   await shot(page, 'e2e-note-keyboard');
   await sheet(page).locator('[data-wed-note-save]').click();
   await expect(sheet(page).locator('[data-wed-letter]')).toContainText('まだ とちゅう');
-  // キャンセル: the note as it was
+  // キャンセル: unchanged, at once; written in, asked first (破棄する: the note as it was)
+  await sheet(page).locator('[data-wed-note-edit]').click();
+  await sheet(page).locator('[data-wed-note-cancel]').click();
+  await expect(page.locator('[data-discard-ask]')).toHaveCount(0);
   await sheet(page).locator('[data-wed-note-edit]').click();
   await sheet(page).locator('[data-wed-note-field]').fill('やめる ぶん');
+  await expect(banner(page)).toHaveCount(0); // (保存しました gone: over the short screen's ask it covered 破棄する)
   await sheet(page).locator('[data-wed-note-cancel]').click();
+  await page.locator('[data-discard-yes]').click();
   await expect(sheet(page).locator('[data-wed-letter]')).toContainText('まだ とちゅう');
 });
 

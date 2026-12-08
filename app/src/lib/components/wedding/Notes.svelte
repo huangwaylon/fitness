@@ -4,14 +4,16 @@
   // rendered from its small markdown (Markdown.svelte), 「ふたりのメモ」 over it and who saved it last
   // (「11月4日にはなこが更新」; the old Sheet's note says so instead). A member's 編集 (on the letter) opens the field
   // with the format tools at its foot, over the keyboard (見出し, 太字, リスト, リンク: lib/wedding/markdown.ts' toggles, the
-  // selection kept), キャンセル and 保存; the draft and its save are notepad.svelte.ts'. When the store flags a conflict (two saves
+  // selection kept), キャンセル and 保存; the draft and its save are notepad.svelte.ts'. Written in, キャンセル and the
+  // sheet's ✕ (Esc, its backdrop) ask before throwing it away (「入力した内容を破棄しますか？」). When the store flags a conflict (two saves
   // crossed) both versions show instead, each a small letter under its writer (mine marked), with これにする (とりけす
   // on its banner) and ふたつを合わせる (the editor with both). Read-only until the week's view is in.
   import { tick } from 'svelte';
   import Markdown from './Markdown.svelte';
   import Icon, { type IconName } from '../ui/Icon.svelte';
   import { board } from './board.svelte.ts';
-  import { cancel, merge, pad, pick, save, write } from './notepad.svelte.ts';
+  import { cancel, changed, merge, pad, pick, save, write } from './notepad.svelte.ts';
+  import { askDiscard, guardForm } from '../ui/discard.svelte.ts';
   import { toggleBold, toggleBullets, toggleHeading, type Edit } from '#lib/wedding/markdown.ts';
   import { formatDate } from '#lib/i18n/format.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -22,6 +24,10 @@
 
   let { names }: { names: Record<Who, string> } = $props();
   let area: HTMLTextAreaElement | undefined = $state();
+  guardForm(changed);
+  const ask = askDiscard();
+  /** キャンセル: at once, or asked first once written in. */
+  const drop = () => (changed() ? ask(cancel) : cancel());
   const note = $derived(board.note);
   const md = $derived(pad.picked ?? note?.md ?? '');
   /** The crossed versions worth choosing between (a blank one never is). */
@@ -63,7 +69,7 @@
         <button type="button" class="tool" aria-label={t(`wed.note.${tl.k}`)} data-wed-fmt={tl.k} data-sfx="tick"
           onpointerdown={(e) => e.preventDefault()} onclick={() => fmt(tl.fn)}><Icon name={tl.icon} size={20} /></button>
       {/each}
-      <button type="button" class="btn small paper done" data-wed-note-cancel data-sfx="back" onclick={cancel}>{t('common.cancel')}</button>
+      <button type="button" class="btn small paper done" data-wed-note-cancel data-sfx="back" onclick={drop}>{t('common.cancel')}</button>
       <button type="button" class="btn small" data-wed-note-save data-sfx="confirm" onclick={save}>{t('common.save')}</button>
     </div>
   </div>

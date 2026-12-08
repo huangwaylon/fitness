@@ -4,7 +4,8 @@
   // title bar (NavBar: 結婚式, ✕), one scroller, the bottom tab bar (プラン / メモ / 設定). プラン: the banner (Head),
   // the filters and the months (Plan); a row opens in place, its 編集 and the title bar's ＋ (before ✕, on プラン) open the form
   // (TaskForm, a form sheet). メモ: the letter (Notes, its 編集 inside it); writing it, the title bar says so and the format
-  // tools (with キャンセル and 保存) take the tab bar's place. 設定: the names, the day, the categories, the deleted (Settings). The
+  // tools (with キャンセル and 保存) take the tab bar's place; written in, キャンセル and ✕ ask first. The tab left last is
+  // the next opening's (rememberTab; 設定's: the plan). 設定: the names, the day, the categories, the deleted (Settings). The
   // week's view not in yet (board.canEdit false), it reads it all: no tick, 編集, ＋ or 設定. Kept mounted between openings (Sheet's
   // `keep`): a reopening shows it at once, closed() and the open effect resetting what an opening resets.
   import { tick } from 'svelte';
@@ -20,7 +21,8 @@
   import TaskForm from './TaskForm.svelte';
   import Settings from './Settings.svelte';
   import { board } from './board.svelte.ts';
-  import { flush, pad } from './notepad.svelte.ts';
+  import { cancel, flush, pad } from './notepad.svelte.ts';
+  import { rememberTab } from '#lib/ui-state/tabs.svelte.ts';
   import type { Filter } from './view.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';
@@ -32,7 +34,9 @@
   let { open = $bindable() }: { open: boolean } = $props();
 
   type Tab = 'plan' | 'notes' | 'settings';
-  let tab = $state<Tab>('plan');
+  /** The tab shown: the one left last, this session (ui-state/tabs.svelte.ts). */
+  const shown = rememberTab<Tab>('wedding', 'plan', ['plan', 'notes', 'settings']);
+  const tab = $derived(shown.current);
   let filter = $state<Filter>('all');
   let held = $state(new Set<string>());
   let expanded = $state<string | null>(null);
@@ -60,16 +64,18 @@
     if (open) queueMicrotask(() => body?.scrollTo({ top: 0 }));
   });
 
-  /** Closed: the next opening is on its tab (設定: the plan), すべて, the plan's top (a note being written stays: back in its editor). */
+  /** Closed: the next opening is on its tab (設定: the plan), すべて, the plan's top; a note being written ends (✕ asked
+   *  first had it changed: Notes' guardForm). */
   function closed() {
     flush();
-    if (tab === 'settings') tab = 'plan';
+    cancel();
+    if (tab === 'settings') shown.current = 'plan';
     expanded = null;
     form.open = false;
     setFilter('all');
   }
   function pickTab(id: Tab) {
-    tab = id;
+    shown.current = id;
     body?.scrollTo({ top: 0 });
   }
   function setFilter(f: Filter) {
@@ -111,7 +117,7 @@
 {#snippet add()}<NavButton kind="tool" icon="plus" popup sfx="open" label={t('wed.add')} data-wed-add onclick={() => edit(null)} />{/snippet}
 <Sheet bind:open tunes label={t('wed.title')} variant="full" onclose={closed} timed="wedding" keep>
   <div class="wd">
-    <NavBar {title} trailing={tab === 'plan' && canEdit ? add : null} onclose={() => (open = false)} />
+    <NavBar {title} closes={t('wed.title')} trailing={tab === 'plan' && canEdit ? add : null} onclose={() => (open = false)} />
     <div class="wd-body sheet-scroll" class:writing bind:this={body} data-wedding data-tab={tab} data-readonly={!canEdit || undefined}>
       {#if tab === 'settings' && canEdit}
         <Settings />

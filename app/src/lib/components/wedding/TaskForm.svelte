@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A task's form (結婚式's ＋ and 編集), the kit's form sheet (ui/Sheet: ✕ in its title bar, 保存 at its foot;
+  // A task's form (結婚式's ＋ and 編集), the kit's form sheet (ui/Sheet: ✕ in its title bar, 保存 its slim footer's verb;
   // Enter in a field saves, the checklist's adds an item): the title, the category (the board's
   // list as chips; one no longer in it stays a chip while it's this task's; a tap on the picked one clears it), the
   // start day (optional, クリア) and the due day (必須), the checklist (renamed, removed and added here, all applied on
@@ -94,11 +94,8 @@
   }
 </script>
 
-{#snippet footer()}
-  <button type="submit" form="{uid}-f" class="btn" data-wed-save data-sfx="confirm">{t('common.save')}</button>
-{/snippet}
-
-<Sheet bind:open title={task ? t('wed.editTask') : t('wed.newTask')} focusField {footer} dirty={unsaved} name="wed.task">
+<Sheet bind:open title={task ? t('wed.editTask') : t('wed.newTask')} focusField verb={{ label: t('common.save'), hook: 'wed-save', onclick: () => void (save() && (open = false)) }}
+  dirty={unsaved} name="wed.task">
   <form class="form" id="{uid}-f" data-wed-form onsubmit={submit}>
     <label class="f">
       <span class="fl">{t('wed.field.title')}<b class="req">{t('wed.field.required')}</b></span>
