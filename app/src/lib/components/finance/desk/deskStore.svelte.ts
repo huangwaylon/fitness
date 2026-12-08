@@ -4,6 +4,7 @@
 // history (`finlog`). Online only, unlike the phones' queue: a desk change is a deliberate act, previewed, and either
 // the record took it or the badge says 未送信 with 再送 (the same event ids: a resend the record took is a duplicate).
 // The key: /money's (../pair.ts moneyKey, the phone view's too); members only, the guest told so before anything.
+import type { RowsToday } from '#lib/contract/api.ts';
 import type { FinLogRow, FinType } from '#lib/contract/finance.ts';
 import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
 import { finSlot, isFinType, isOwnerType } from '#lib/contract/finSlot.ts';
@@ -221,6 +222,14 @@ export class DeskStore {
     const { batch, skipped } = inverseOf(last, this.current, Date.now(), idFor('undo'));
     const r = await this.send(batch, false);
     return { label: last.label, skipped, ok: r.ok };
+  }
+
+  /** Today's rows written against the bulk guard (a keyed `health`, contract/api.ts RowsToday); null: not known. */
+  async rowsToday(): Promise<RowsToday | null> {
+    const key = this.key();
+    if (!key) return null;
+    const r = await post<{ rows?: RowsToday }>('health', {}, { key });
+    return r.ok ? (r.rows ?? null) : null;
   }
 
   /** A page of the history (変更履歴, a row's 履歴), newest first, past `after`; `id` / `who` / `type` the record's filters. The

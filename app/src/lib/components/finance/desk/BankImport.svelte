@@ -37,6 +37,7 @@
   import { shareText } from '../entryDraft.ts';
   import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import type { FinLogRow } from '#lib/contract/finance.ts';
+  import { bulkOver, EVENTS_MAX, type RowsToday } from '#lib/contract/api.ts';
   import './import.css';
 
   interface Props {
@@ -65,8 +66,10 @@
     /** This member's import rules (each a line's default: bankStage.ts), and a change to them (Make a rule). */
     rules: FinRules | null;
     onrules: (next: FinRules, label?: string) => void;
+    /** Today's rows written (deskStore.svelte.ts rowsToday): the confirm warns near the bulk guard. */
+    rowsToday?: () => Promise<RowsToday | null>;
   }
-  let { lines, source, acct, complete, ledger, bank, names, me, share, send, readRun, current, onshow, say, onexcluded, rules, onrules }: Props = $props();
+  let { lines, source, acct, complete, ledger, bank, names, me, share, send, readRun, current, onshow, say, onexcluded, rules, onrules, rowsToday }: Props = $props();
 
   /** The last run sent from this computer (Undo import, after a reload too). */
   const RUN_KEY = 'island.money.lastRun';
@@ -210,6 +213,11 @@
   let excluded = $state.raw<string[]>([]);
   const plan = $derived(asking ? importRun(staged, acct, me, Date.now(), newEntryId, idFor('run')) : []);
   const ops = $derived(plan.reduce((n, b) => n + b.ops.length, 0));
+  /** Today's rows written, asked as the confirm opens (contract/api.ts bulkOver: the estimate, ROWS_PER_OP an op). */
+  let rowsNow = $state.raw<RowsToday | null>(null);
+  $effect(() => {
+    if (asking && rowsToday) void rowsToday().then((r) => (rowsNow = r), () => (rowsNow = null));
+  });
   /** Whether anything would be sent (a re-drop of a statement decided: nothing), none waiting on an old entry. */
   const toSend = $derived(sums.writes > 0 && !sums.unresolved);
   async function commit(): Promise<void> {
@@ -398,6 +406,7 @@
     <p class="bigp"><strong>{sums.inc.n} shared</strong> · {sums.personal.n} personal{sums.notSpend.n ? ` · ${sums.notSpend.n} not spending` : ''}{sums.updated ? ` · ${sums.updated} updated` : ''}{sums.gone ? ` · ${sums.gone} gone` : ''}{sums.renamed ? ` · ${sums.renamed} renamed by the bank` : ''}</p>
     <p>{yen(sums.inc.yen)} · yours {yen(sums.mine)} / {names[other]}’s {yen(sums.theirs)}</p>
     <div class="balrow"><span class="soft">Balance</span> <span>{balanceLine(sums.netNow, names)}</span> <span aria-hidden="true">→</span> <strong>{balanceLine(sums.netAfter, names)}</strong></div>
+    {#if plan.some((b) => b.ops.length > EVENTS_MAX) && bulkOver(rowsNow, ops)}<p class="warn" data-imp-rows>Today’s database writes are near the free daily limit, so the server may refuse this import. If it does, try again after 09:00, when the limit resets.</p>{/if}
     <p class="soft">{plan.length > 1 ? `Sent in ${plan.length} parts of up to ${BATCH_MAX}. ` : ''}Undo import puts all of it back.</p>
   </div>
 </Sheet>
@@ -413,4 +422,5 @@
   .mo.gap { border-style: dashed; border-color: var(--danger); color: var(--danger); }
   .done { background: var(--accent-wash); color: var(--ink); }
   .ren { flex: none; gap: 4px; }
+  .pv .warn { color: var(--danger); }
 </style>

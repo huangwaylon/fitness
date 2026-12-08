@@ -25,6 +25,7 @@ import { CAPS_SAVE_MS, LogCore, type RelayEvent } from '../src/log.ts';
 import { adminSecret, adminSig, PLACES_OPS, placesSecret } from '../src/sign.ts';
 import { resetLogRoute } from '../src/logRoute.ts';
 import { memSql } from './sqlite.ts';
+import { SCHEMA_V } from '../src/store.ts';
 import { slotOf } from '../src/archive.ts';
 import { fakeGitHub, TOKEN, withApp } from './github.ts';
 import { testKey } from '../../its/worker/test/ghKey.ts';
@@ -195,11 +196,35 @@ describe('IslandStore', () => {
     expect(meta).toMatchObject({ action: 'finlog', st: 'ok' });
   });
 
+  it('a bulk write (an events group past EVENTS_MAX) asks the write guard: past it `budget`, the log down too; a phone\'s batch of 50 never asks; a keyed health says the rows, a keyless one the schema alone', async () => {
+    const s = make();
+    let writes: { n: number; pct: number; shed: boolean } | Error = { n: 40_000, pct: 40, shed: false }, asked = 0;
+    log.writes = () => (asked++, writes instanceof Error ? Promise.reject(writes) : Promise.resolve(writes));
+    const ev = (i: number, group?: string) => ({ id: `bulk${i}`, type: 'todo', data: { t: 'x' }, ...(group ? { group } : {}) });
+    const api = async (o: object) => JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, ...o }))).body) as Record<string, unknown>;
+    const bulk = { action: 'events', events: Array.from({ length: 60 }, (_, i) => ev(i, 'g1')) };
+    expect(await api(bulk)).not.toMatchObject({ error: 'budget' });
+    expect(asked).toBe(1);
+    writes = { n: 81_000, pct: 81, shed: true };
+    expect(await api(bulk)).toEqual({ ok: false, error: 'budget' });
+    expect(await api({ action: 'health' })).toMatchObject({ ok: true, schema_v: SCHEMA_V, rows: { n: 81_000, cap: 100_000, shedPct: 80 } });
+    // (a phone's batch: EVENTS_MAX, the guard never asked, kept)
+    const n = asked;
+    expect(await api({ action: 'events', events: Array.from({ length: 50 }, (_, i) => ev(100 + i)) })).toMatchObject({ ok: true });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'dev', schema_v: SCHEMA_V });
+    expect(asked).toBe(n);
+    // the log down: a bulk write refused, the health without rows
+    writes = new Error('down');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await api(bulk)).toEqual({ ok: false, error: 'budget' });
+    expect(await api({ action: 'health' })).not.toHaveProperty('rows');
+  });
+
   it('answers /api as its core does, with the meta for the log, and tells the room of a write', async () => {
     const s = make({ COMMIT: 'abc1234' });
     // `build`: the deployed commit
     expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toEqual({ ok: true, me: 'A', build: 'abc1234' });
-    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'abc1234' });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'abc1234', schema_v: SCHEMA_V });
     const { body, meta } = (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     expect(JSON.parse(body)).toEqual({ ok: true, metrics: 1 });
     expect(meta).toMatchObject({ action: 'ingest', st: 'ok', role: 'B' });

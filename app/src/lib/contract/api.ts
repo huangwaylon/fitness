@@ -206,3 +206,11 @@ export const GROUP_MAX = 256;
 /** `build`: the deployed relay's commit (relay/scripts/deploy.sh COMMIT; `dev` unstamped), as `/health`'s `sha`. `me`: `G` for the
  *  guest's key. */
 export type WhoamiReply = { ok: true; me: Who; build: string } | Fail;
+
+/** The account's rows written today (UTC) against the Free plan's `cap`; past `shedPct` of it a bulk write (an `events`
+ *  batch of more than EVENTS_MAX: one group) is refused `budget` (relay/src/store.ts). A keyed `health` says it. */
+export interface RowsToday { n: number; cap: number; shedPct: number }
+/** The rows one op of a bulk write costs at most (the event, its indexes, the ledger and fin_log rows): an estimate. */
+const ROWS_PER_OP = 12;
+/** Whether `ops` more would take the day past the bulk guard (null: not known, never a warning). */
+export const bulkOver = (r: RowsToday | null | undefined, ops: number): boolean => !!r && r.n + ops * ROWS_PER_OP >= (r.cap * r.shedPct) / 100;

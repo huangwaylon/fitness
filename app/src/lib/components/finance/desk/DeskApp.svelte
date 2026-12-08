@@ -325,7 +325,7 @@
       {#if importSeen}
         <div class="pane" style:display={tab === 'import' ? null : 'none'}>
           <Lazy load={() => import('./ImportPanel.svelte')}>{#snippet children(ImportPanel)}
-            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} bank={store.bank} readRun={(run) => store.runRows(run)} current={store.current} onexcluded={showExcluded} rules={store.rules} onrules={saveRules}
+            <ImportPanel {ledger} {names} {me} {say} send={(b) => store.send(b)} bank={store.bank} readRun={(run) => store.runRows(run)} current={store.current} onexcluded={showExcluded} rules={store.rules} onrules={saveRules} rowsToday={() => store.rowsToday()}
               onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
           {/snippet}</Lazy>
         </div>

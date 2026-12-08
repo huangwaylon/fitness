@@ -23,7 +23,7 @@ import { parseShortcut } from './parse.ts';
 import { auditNotes, auditRow } from './audit.ts';
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
 import { validEvent } from '../../app/src/lib/contract/shopCheck.ts';
-import { eventSubject, EVENTS_MAX, EVENT_TYPES, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
+import { eventSubject, EVENTS_MAX, EVENT_TYPES, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
 import { isRoomScope, scopeMayWrite } from '../../app/src/lib/contract/layout.ts';
@@ -133,6 +133,11 @@ export class StoreCore {
   readonly ledger: LedgerStore;
   /** The shared money (finance.ts): its log, its snapshot, pairing, the nightly check, the import. */
   readonly fin: FinCore;
+  /** Today's rows written as the log says them (storeObject.ts apiMeta, before a keyed `health` or a bulk `events`;
+   *  null: not asked, or the log not answering), and whether they are past the write guard's share (log.ts writes; the
+   *  log not answering: true, as for the optional work): a bulk write is refused then. */
+  rowsToday: RowsToday | null = null;
+  writesShed = false;
 
   constructor(io0: StoreIO) {
     const base = (this.base = new StoreBase(io0));
@@ -268,7 +273,8 @@ export class StoreCore {
 
   private route(body: unknown, bytes: number): Reply {
     if (!isRec(body)) return fail('bad_request');
-    if (body.action === 'health' && body.key === undefined) return { ok: true, build: this.io.build ?? 'dev' };
+    // (`schema_v`: the migrations run, relay.yml's post-deploy check against schemaV.ts)
+    if (body.action === 'health' && body.key === undefined) return { ok: true, build: this.io.build ?? 'dev', schema_v: this.schemaV() };
     // a pairing code redeemed by a device that has no key yet (finance.ts redeem: its own rate, its own refusals)
     if (body.action === 'pairredeem') return this.fin.redeem(body, bytes);
     const me = roleOfKey(body.key, this.io.keys);
@@ -287,6 +293,11 @@ export class StoreCore {
       case 'snapshot': return this.snapshot(me, body);
       case 'uploads': return this.uploads(me);
       case 'whoami': return { ok: true, me, build: this.io.build ?? 'dev' };
+      // a member's or the guest's: the record's and today's rows written (the bulk tools' estimate, contract/api.ts bulkOver)
+      case 'health': {
+        const r = this.rowsToday;
+        return { ok: true, build: this.io.build ?? 'dev', schema_v: this.schemaV(), ...(r ? { rows: { n: r.n, cap: r.cap, shedPct: r.shedPct } } : {}) };
+      }
       case 'paircode': return this.fin.mint(me as PersonId);
       case 'finlog': return this.fin.history(me as PersonId, body);
       default: return fail('bad_request');
@@ -502,6 +513,9 @@ export class StoreCore {
     // (one group alone may be up to GROUP_MAX: a room's whole change, all or none)
     const oneGroup = Array.isArray(list) && list.length <= GROUP_MAX && !!groupOf(list[0]) && list.every((e) => groupOf(e) === groupOf(list[0]));
     if (!Array.isArray(list) || !list.length || (list.length > EVENTS_MAX && !oneGroup)) return fail('bad_request');
+    // a bulk write (a group past EVENTS_MAX: the desk's import, a tool's) waits past the write guard's share; a
+    // phone's batches (EVENTS_MAX at most) never do
+    if (list.length > EVENTS_MAX && this.writesShed) return fail('budget');
     this.ledger.written.clear();
     let last: string | null = null, calm = true, forG = false, ownerOnly = true;
     const results: (Reply & { id: string | null })[] = [];

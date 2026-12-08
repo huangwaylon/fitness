@@ -25,7 +25,7 @@ import { isAcct } from '../../app/src/lib/contract/bankKey.ts';
 import { finBankOf, type FinBank } from '../../app/src/lib/contract/finBank.ts';
 import { describeRule, finRulesOf, rulesDiff, rulesId, rulesWith, type FinRules, type RulesChange } from '../../app/src/lib/contract/finRules.ts';
 import { FIN_CFG_DEFAULT, finConfigOf, finEntryOf, finTemplateOf, type FinEntry, type FinTemplate } from '../../app/src/lib/contract/finance.ts';
-import type { PersonId } from '../../app/src/lib/contract/api.ts';
+import { bulkOver, type PersonId, type RowsToday } from '../../app/src/lib/contract/api.ts';
 import { readStatement } from '../../app/src/lib/contract/statement.ts';
 import { PEOPLE } from '../../app/src/lib/config/people.ts';
 import { changeOf, preview, rulesFile, type PreviewCtx } from './fin/rules.ts';
@@ -93,6 +93,10 @@ async function write(cur: FinRules | null, next: FinRules): Promise<void> {
   const diff = rulesDiff(cur, next);
   if (!diff.length) return void console.log('no change');
   for (const l of diff) console.log(l);
+  // (today's rows written: one op is never refused, but a day near the write guard is worth saying; contract/api.ts)
+  const h = await asMember({ action: 'health' }, owner).catch(() => null);
+  const rows = h?.rows as RowsToday | undefined;
+  if (bulkOver(rows, 1)) console.warn(`note: ${rows!.n} of the day's ${rows!.cap} rows written (the write guard at ${rows!.shedPct} %): bulk writes wait till 09:00 JST`);
   const r = await asMember({ action: 'event', id: `cli-rules-${randomBytes(6).toString('hex')}`, type: 'fin_r', data: next }, owner);
   if (r.ok !== true) fail(`not written: ${String(r.error)}${r.detail ? ` (${String(r.detail)})` : ''}`);
   console.log(`written: ${next.rules.length} rules`);

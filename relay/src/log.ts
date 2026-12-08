@@ -60,7 +60,8 @@ const PRUNE_CHUNK = 5_000, PRUNE_CHUNKS = 4;
  *  one write of them. */
 export const CAPS_SAVE_MS = 10_000;
 /** The Free plan's rows written and read a day, the account's (every Durable Object's). */
-const ROWS_DAY = 100_000, READS_DAY = 5_000_000;
+export const ROWS_DAY = 100_000;
+const READS_DAY = 5_000_000;
 /** Past this share of READS_DAY (the log's and the record's, today UTC) the optional reads are refused (`budget`): the
  *  logs and their report, dumps, the places' upkeep, the health stats' scan. The phones' /api, ingest and the room never
  *  are. 2026-11-25: the account hit the Free plan's 5M at 04:00 JST and every Durable Object threw till 09:00 (agents'

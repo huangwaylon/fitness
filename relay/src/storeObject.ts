@@ -6,14 +6,14 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { StoreCore, type Sql } from './store.ts';
-import type { Who } from '../../app/src/lib/contract/api.ts';
+import { EVENTS_MAX, type Who } from '../../app/src/lib/contract/api.ts';
 import type { StoreRoom } from './storeRoute.ts';
 import type { Env } from './index.ts';
 import { apiWithMeta, countingSql, type ReqMeta } from './reqMeta.ts';
 import { roleOfKey } from './auth.ts';
 import { logDo, room, sinkOf } from './objects.ts';
 import { isToken, scrubMsg } from '../../app/src/lib/contract/log.ts';
-import { errData, errName } from './log.ts';
+import { errData, errName, ROWS_DAY, WRITE_SHED_PCT } from './log.ts';
 import type { ShareReadIn } from './share.ts';
 import type { ShareReadReply } from '../../app/src/lib/contract/share.ts';
 import { after, backoff, BOTS as BOT_NAMES, due, nextSlotAt, NO_STATE, runArchive, runBots, slotOf, type ArchiveRun, type ArchiveState } from './archive.ts';
@@ -55,6 +55,13 @@ const QUIET_OK = new Set(['places_ingest']);
 /** Admin ops served over the day's read budget (the rest refused `budget`, log.ts SHED_PCT): a restore and its
  *  bookmark, an epoch, a load, the corrections, the counts, a backup by hand, the weather, a purge. */
 const ESSENTIAL_OPS: ReadonlySet<string> = new Set(['restore', 'bookmark', 'rev', 'load', 'adjust', 'walletset', 'inbody', 'promote', 'counts', 'backup', 'wx', 'logpurge']);
+
+/** How often `needle` occurs in `text`. */
+const countOf = (text: string, needle: string): number => {
+  let n = 0;
+  for (let i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + needle.length)) n++;
+  return n;
+};
 
 export class IslandStore extends DurableObject<Env> implements StoreRoom {
   private core: StoreCore;
@@ -407,7 +414,31 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       this.core.fin.readsShed = shed;
       return apiWithMeta(this.core, text, (k) => roleOfKey(k, keys), this.rows);
     };
-    return text.includes('finlog') || text.includes('\\u') ? this.budget().then((b) => answer(b.rshed !== false)) : answer(false);
+    const escaped = text.includes('\\u');
+    // (a keyed `health`, or a body that may be a bulk `events` (more than EVENTS_MAX `"type"`s): today's rows written
+    // first, store.ts rowsToday; a phone's batches of EVENTS_MAX never ask)
+    const rows = escaped || (text.includes('"health"') && text.includes('"key"')) || (text.includes('"events"') && countOf(text, '"type"') > EVENTS_MAX);
+    if (!rows) return text.includes('finlog') ? this.budget().then((b) => answer(b.rshed !== false)) : answer(false);
+    return Promise.all([escaped || text.includes('finlog') ? this.budget() : null, this.writes()]).then(([b, w]) => {
+      this.core.rowsToday = w && { n: w.n, cap: ROWS_DAY, shedPct: this.writeShedPct };
+      this.core.writesShed = w?.shed !== false;
+      return answer(b ? b.rshed !== false : false);
+    });
+  }
+
+  /** Today's rows written (log.ts writes: in memory, no SQL); null: the log not answering (told, as budget). */
+  private async writes(): Promise<{ n: number; shed: boolean } | null> {
+    try {
+      return await logDo(this.env).writes();
+    } catch (e) {
+      this.warn('budget', e);
+      return null;
+    }
+  }
+
+  /** The write guard's share (log.ts WRITE_SHED_PCT; the test copy's lower, as the log's). */
+  private get writeShedPct(): number {
+    return Number(this.env.WRITES_SHED_PCT) || WRITE_SHED_PCT;
   }
 
   /** A signed `/admin` body (storeRoute.ts): `{op, ...}` → its status and JSON reply; `via` the tool's label. */

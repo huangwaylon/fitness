@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isLocalDate } from './api.ts';
+import { bulkOver, isLocalDate } from './api.ts';
+
+describe('bulkOver', () => {
+  it('warns when ops × ROWS_PER_OP would take the day past the guard\'s share; never when not known', () => {
+    const r = { n: 70_000, cap: 100_000, shedPct: 80 };
+    expect(bulkOver(r, 800)).toBe(false); // 79,600
+    expect(bulkOver(r, 900)).toBe(true); // 80,800
+    expect(bulkOver(null, 10_000)).toBe(false);
+  });
+});
 
 describe('isLocalDate', () => {
   it('takes exactly the real calendar dates, as Date reads them (leap years, month ends, years 0000–9999)', () => {

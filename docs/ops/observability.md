@@ -93,6 +93,9 @@ no meta row: storeBase.ts `nextAt`). **A new index writes a row per existing row
 - **The guard** (log.ts `writes`, `WRITE_SHED_PCT` 80; test copy `WRITES_SHED_PCT` 20): past it (the account's count
   from Cloudflare every 10 min, else the log's own) the log keeps only errors and optional writing admin ops get **429
   `budget`**; `/health/log` says `wshed`. Phones' writes go on.
+- **Bulk writes** (an `events` group past `EVENTS_MAX` 50: the desk's import, a tool's): refused **`budget`** past the
+  guard too (the log not answering: refused); a phone's batch of 50 never asks. A keyed `{"action":"health"}` says
+  `rows {n, cap, shedPct}`: the desk's import confirm and `fin-rules.ts` warn when ops × 12 (`ROWS_PER_OP`) would pass it.
 
 ### Request budget
 Free plan, daily: 100k Worker requests; 100k DO requests (a WebSocket connect is one, incoming messages 20:1), 13,000
