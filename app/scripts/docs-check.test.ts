@@ -1,6 +1,6 @@
 // The docs' pointer check (scripts/docs-check.ts, verify's `docs` step): links, anchors, backticked paths, code citations.
 import { describe, expect, it } from 'vitest';
-import { LONG, checkCode, checkCrons, checkDoc, cronsOf, isPath, lint, names, outline, slug } from '../../scripts/docs-check.ts';
+import { LONG, checkCode, checkCrons, checkDoc, cronsOf, isPath, lint, names, outline, slug } from './docs-check.ts';
 
 const files: Record<string, string> = {
   'docs/a.md': '# A\n\n## The guest\n\n### 2.4 Scoring\n\n## Same\n\n## Same\n\n<a id="kept"></a>\n**Mic modes.** text\n\n```\n## Not a heading\n```\n',

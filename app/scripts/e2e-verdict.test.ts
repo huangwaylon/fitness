@@ -1,6 +1,6 @@
 // scripts/e2e-verdict.ts: which failed e2e tests the flake hunt's verdict counts as the environment.
 import { describe, expect, it } from 'vitest';
-import { isEnv } from '../../scripts/e2e-verdict.ts';
+import { isEnv } from './e2e-verdict.ts';
 
 const crash = 'Error: Protocol error (Target.x): Cannot find parent object browser@1a2b';
 const closed = 'Error: page.click: Target page, context or browser has been closed';

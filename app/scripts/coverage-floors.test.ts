@@ -1,6 +1,6 @@
 // The unit tests' coverage floors (scripts/coverage-floors.ts).
 import { describe, expect, it } from 'vitest';
-import { FLOOR, RATCHET, floors } from '../../scripts/coverage-floors.ts';
+import { FLOOR, RATCHET, floors } from './coverage-floors.ts';
 
 const at = (pct: number, total = 10) => ({ lines: { pct, total } });
 describe('coverage floors', () => {

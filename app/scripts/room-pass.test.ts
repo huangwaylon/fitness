@@ -1,10 +1,10 @@
 // The pieces one walks through (#lib/pass.ts; scripts/room-pass.ts finds them from each model): an arch's way through is
 // the half tiles between its posts, found from its geometry at a villager's height, turned with its facing.
 import { describe, expect, it } from 'vitest';
-import { cellsOf } from './pass.ts';
-import { cellsOf as seen, passOf } from '../../scripts/room-pass.ts';
-import ITEMS_JSON from './components/tent/items.json' with { type: 'json' };
-import MORE from './components/tent/more.json' with { type: 'json' };
+import { cellsOf } from '../src/lib/pass.ts';
+import { cellsOf as seen, passOf } from './room-pass.ts';
+import ITEMS_JSON from '../src/lib/components/tent/items.json' with { type: 'json' };
+import MORE from '../src/lib/components/tent/more.json' with { type: 'json' };
 
 type V3 = [number, number, number];
 type Tri = [V3, V3, V3];

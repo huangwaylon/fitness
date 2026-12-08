@@ -1,6 +1,6 @@
 // The deploy's order guard (scripts/deploy-order.ts): never older code over newer, red when not sure.
 import { describe, expect, it } from 'vitest';
-import { decide, type Facts } from '../../scripts/deploy-order.ts';
+import { decide, type Facts } from './deploy-order.ts';
 
 const f = (o: Partial<Facts>): Facts => ({ mine: 'm', live: 'l', liveFromMine: 'behind', mainFromMine: 'identical', dispatch: false, ...o });
 

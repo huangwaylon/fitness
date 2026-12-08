@@ -1,5 +1,5 @@
 // Which failed e2e tests failed for the environment, not the test (scripts/e2e-report.ts's VERDICT and summary). Pure,
-// for src/lib/e2e-report.test.ts.
+// for scripts/e2e-verdict.test.ts.
 /** The browser, or Playwright's link to it, failing (the flake hunt's macOS WebKit: "Cannot find parent object browser@…"). */
 export const CRASH = /Cannot find parent object browser@|Browser closed|browser has disconnected/;
 /** What the other tests of that browser end with when it goes: their page or context closed under them, or their

@@ -1,6 +1,6 @@
 // The deploy's gate (scripts/deploy-gate.ts): green only with every gate job there once and `success`.
 import { describe, expect, it } from 'vitest';
-import { jobsOfNeeds, verdict, type Job } from '../../scripts/deploy-gate.ts';
+import { jobsOfNeeds, verdict, type Job } from './deploy-gate.ts';
 
 const gate = ['build', 'checks', 'e2e-gate (1)', 'e2e-gate (2)'];
 const ok = (name: string): Job => ({ name, status: 'completed', conclusion: 'success' });

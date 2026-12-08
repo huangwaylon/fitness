@@ -1,7 +1,7 @@
 // Pages' caps after the build (scripts/pages-files.ts): a file over 20 MiB, or the files with the kept chunks past 20,000.
 import { describe, expect, it } from 'vitest';
-import { pagesOver } from '../../scripts/pages-files.ts';
-import { MAX_KEPT, PAGES_FILE_MAX, PAGES_MAX_FILES } from './static-budget.ts';
+import { pagesOver } from './pages-files.ts';
+import { MAX_KEPT, PAGES_FILE_MAX, PAGES_MAX_FILES } from '../src/lib/static-budget.ts';
 
 describe('pagesOver', () => {
   it('names a file over PAGES_FILE_MAX; one at it passes', () => {

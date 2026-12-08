@@ -1,7 +1,7 @@
 // The pre-push plan (scripts/verifyPlan.ts): a push verified once, not twice; a rebased push re-checked only where the
 // commits it was rebased onto touched it.
 import { describe, expect, it } from 'vitest';
-import { buildReads, pushPlan, type Stamp } from '../../scripts/verifyPlan.ts';
+import { buildReads, pushPlan, type Stamp } from './verifyPlan.ts';
 
 const stamp = (o: Partial<Stamp> = {}): Stamp => ({ commit: 'c0', tree: 't0', build: true, ...o });
 

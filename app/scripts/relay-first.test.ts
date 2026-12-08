@@ -1,7 +1,7 @@
 // The deploy's relay guard (scripts/relay-first.ts): the app waits for a live relay that has the last relay commit.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decide, RELAY_PATHS } from '../../scripts/relay-first.ts';
+import { decide, RELAY_PATHS } from './relay-first.ts';
 
 describe('relay first', () => {
   it('passes once the live relay has the last relay commit', () => {
@@ -16,7 +16,7 @@ describe('relay first', () => {
   });
 
   it("covers relay.yml's shared paths (what the Worker bundles of the app and its/)", () => {
-    const yml = readFileSync(new URL('../../../.github/workflows/relay.yml', import.meta.url), 'utf8');
+    const yml = readFileSync(new URL('../../.github/workflows/relay.yml', import.meta.url), 'utf8');
     for (const p of RELAY_PATHS.filter((x) => !x.startsWith(':') && !x.startsWith('relay/'))) expect(yml).toContain(`'${p}${p.endsWith('.ts') ? '' : '/**'}'`);
   });
 });
