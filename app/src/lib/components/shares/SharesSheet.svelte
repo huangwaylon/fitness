@@ -189,7 +189,7 @@
       <button type="button" class="main" aria-expanded={shown === r.id} data-share-open data-sfx="tick" onclick={() => void toggle(r)}>
         <span class="kd" data-share-kind-label>{kindName(r.kind, t)}</span>
         <span class="nm" data-share-name>{nameOf(r)}</span>
-        <span class="what" data-share-what>{whatOf(r.kind, t)}</span>
+        <span class="what" data-share-what><Phrases text={whatOf(r.kind, t)} /></span>
         <span class="meta">{over ? endedOf(r) : t('share.meta', { who: whoOf(r.by), date: slash(r.exp) })}</span>
         <span class="views" data-share-views={r.views}>{r.views ? `${t('share.views', { n: r.views, u: r.uniq })}${r.last ? ` · ${t('share.last', { date: dayOf(r.last) })}` : ''}` : t('share.noViews')}</span>
       </button>
