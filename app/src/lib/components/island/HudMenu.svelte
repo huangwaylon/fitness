@@ -26,6 +26,7 @@
   import { placesSheet } from '../places/open.svelte.ts';
   import { botTabs, botsSheet } from '../bots/open.svelte.ts';
   import { moneySheet } from '../finance/open.svelte.ts';
+  import { openShares } from '../shares/open.svelte.ts';
   import { refresh, worstOf } from '../bots/summary.svelte.ts';
   import StatusDot from '../bots/StatusDot.svelte';
   import { week } from '#lib/store/week.svelte.ts';
@@ -120,9 +121,9 @@
   /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's; 設定's is the page's own, no chunk). */
   const OPEN: Record<MenuItem, () => void> = {
     todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => trips.show(), places: () => placesSheet.show(),
-    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), settings: () => onsettings?.()
+    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), shares: () => openShares(), settings: () => onsettings?.()
   };
-  const CHUNK: Partial<Record<MenuItem, SheetChunk>> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money' };
+  const CHUNK: Partial<Record<MenuItem, SheetChunk>> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money', shares: 'shares' };
 
   /** A tile touched down: its sheet's chunk on its way before the tap lands. */
   const ahead = (k: SheetChunk) => void prefetchSheet(k);
@@ -190,6 +191,9 @@
     {:else if id === 'money'}
       <!-- a がま口 purse: the frame's two clasps, the bag -->
       <path d="M5 10.5h14l-1 8.2A2.5 2.5 0 0 1 15.5 21h-7A2.5 2.5 0 0 1 6 18.7Z" /><path d="M7.5 10.5a4.5 4.5 0 0 1 9 0" /><circle cx="10.6" cy="5.2" r="1.3" /><circle cx="13.4" cy="5.2" r="1.3" /><path d="M10 15.5h4" />
+    {:else if id === 'shares'}
+      <!-- the share discs' mark (ui/Icon share): a box, an arrow out of it -->
+      <path d="M12 3v12" /><path d="m8 7 4-4 4 4" /><path d="M8 11H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2" />
     {:else if id === 'settings'}
       <!-- a gear: eight teeth round a ring -->
       <path d="M10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9L6 13.9V12l-1.8-1.6 1.7-2.9 2.3.8 1.6-.9Z" /><circle cx="12" cy="12" r="2.8" />

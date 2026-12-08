@@ -22,7 +22,7 @@ const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as
 
 /** A member's (or the guest's) phone on `rec`, the trips list open; navigator.share and the clipboard stubbed (what they were
  *  given in window.__shared / __copied). */
-async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: boolean, to: 'trips' | 'hiking' | 'settings' = 'trips'): Promise<Page> {
+async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: boolean, to: 'trips' | 'hiking' | 'shares' = 'trips'): Promise<Page> {
   const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: touch });
   await context.addInitScript(() => {
     localStorage.setItem('e2e.render', 'none');
@@ -202,7 +202,7 @@ test('the guest’s share disc opens the form as a member’s; a member’s leve
 });
 
 // (sharing redesign 2026-12-08: a share is a kind, nothing picked, no 内容を変更; the 共有 page's sibling rewrites this)
-test("トレイル's share disc and 設定's row open 共有; a new トレイル share (no picking): every trail, each with every photo on it (anyone's)", async ({ browser, browserName }) => {
+test("トレイル's share disc and the menu's 共有 tile open 共有; a new トレイル share (no picking): every trail, each with every photo on it (anyone's)", async ({ browser, browserName }) => {
   const how = howOf(browserName), touch = how === 'tap';
   const rec = newRecord();
   const at = rec.now();
@@ -249,13 +249,12 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   expect(trails.map((x) => x.key)).toContain('ono-yama');
   await v.context.close();
 
-  // 設定's row: the same sheet over 設定, every kind's shares (B sees A's)
-  const s = await member(browser, rec, 'B', touch, 'settings');
-  await s.locator('dialog[open] [data-settings-shares]')[how]();
+  // the menu's 共有 tile: the same sheet, every kind's shares (B sees A's)
+  const s = await member(browser, rec, 'B', touch, 'shares');
   await expect(level(s)).toHaveAttribute('data-level', 'list');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('友だちへ');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-views]')).toHaveAttribute('data-share-views', '1');
   // (the friends' day counts reads: the friend's one)
   await expect(level(s).locator('[data-share-today]')).toHaveText('今日の閲覧 1 / 5000');
-  await shots(s, 'owner-from-settings', browserName);
+  await shots(s, 'owner-from-menu', browserName);
 });

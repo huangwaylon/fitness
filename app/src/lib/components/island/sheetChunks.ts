@@ -10,6 +10,7 @@ import { chunksServed } from '#lib/ui-state/swLate.ts';
 import { trips } from '../travel/open.svelte.ts';
 import { weddingSheet } from '../wedding/open.svelte.ts';
 import { moneySheet } from '../finance/open.svelte.ts';
+import { sharesSheet } from '../shares/open.svelte.ts';
 import { todoSheet } from '../todo/open.svelte.ts';
 import { hiking } from '../hiking/open.svelte.ts';
 import { placesSheet } from '../places/open.svelte.ts';
@@ -39,7 +40,8 @@ const CHUNKS = {
   money: () => (week.guest ? Promise.resolve() : moneySheet.prefetch()),
   // (and the list's copy read in: the first open's rows at once, no fetch till then)
   places: () => Promise.all([placesSheet.prefetch(), import('#lib/places/store.svelte.ts').then((m) => m.places.prime())]),
-  zukan: () => loadZukan(true)
+  zukan: () => loadZukan(true),
+  shares: () => sharesSheet.prefetch()
 } satisfies Record<string, () => Promise<unknown>>;
 export type SheetChunk = keyof typeof CHUNKS;
 
@@ -49,7 +51,7 @@ export type SheetChunk = keyof typeof CHUNKS;
 export function prefetchSheet(k: SheetChunk): Promise<unknown> {
   if (typeof navigator !== 'undefined' && !navigator.onLine && (chunkUnreachable() || k === 'wedding')) return Promise.resolve();
   // (お金's under 'other': a log sheet's name is the relay's list, contract/log.ts)
-  return CHUNKS[k]().catch((e: unknown) => void (isChunkError(e) && chunkSheet(k === 'money' ? 'other' : k)));
+  return CHUNKS[k]().catch((e: unknown) => void (isChunkError(e) && chunkSheet(k === 'money' || k === 'shares' ? 'other' : k)));
 }
 
 /** A quiet moment: an idle callback, or (Safari has none) just after a frame. */

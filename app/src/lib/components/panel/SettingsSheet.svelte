@@ -2,9 +2,8 @@
   // 設定 (docs/design.md "Settings"): the HUD's menu's ⚙ (the card's header) opens it, full height like the island panel,
   // at once (Sheet's `pop`). One scroller: プロフィール (read-only, a row a person: ProfileSection), 姿 (the look's
   // portrait, the よびな; 変更 → the 姿 level: the closet and the villagers, one dresser), サウンド, 言語 (one dropdown), 季節 (the whole island's look: SeasonSection),
-  // 共有 (one row: the 共有 sheet over this, every share of every kind: components/shares),
-  // and 図鑑 (one row: this closes, the ずかん's sheet in its place; its ‹ reopens this where it was). ボット is the menu's
-  // own tile (components/bots). The island is arranged in /editor, not here. 姿 pushes a level with ‹ (its edits are
+  // and 図鑑 (one row: this closes, the ずかん's sheet in its place; its ‹ reopens this where it was). ボット and 共有 are the menu's
+  // own tiles (components/bots, components/shares). The island is arranged in /editor, not here. 姿 pushes a level with ‹ (its edits are
   // sent as it's left, with a 取り消す banner here); ✕, the backdrop and Esc close it, and the next opening starts at its top.
   import Icon from '../ui/Icon.svelte';
   import { tick, untrack } from 'svelte';
@@ -14,7 +13,6 @@
   import LookPortrait from '../look/LookPortrait.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import { prefetchSheet } from '../island/sheetChunks.ts';
-  import { openShares, sharesSheet } from '../shares/open.svelte.ts';
   import SoundSection from './SoundSection.svelte';
   import LangSection from './LangSection.svelte';
   import SeasonSection from './SeasonSection.svelte';
@@ -127,14 +125,6 @@
       <section class="sec" aria-labelledby="sec-sound"><h3 id="sec-sound" class="sec-label">{t('panel.sound')}</h3><SoundSection /></section>
       <section class="sec" aria-labelledby="sec-lang"><h3 id="sec-lang" class="sec-label">{t('panel.lang')}</h3><LangSection /></section>
       <section class="sec" aria-labelledby="sec-season"><h3 id="sec-season" class="sec-label">{t('panel.season')}</h3><SeasonSection {view} /></section>
-      <section class="sec" aria-labelledby="sec-shares">
-        <h3 id="sec-shares" class="sec-label">{t('panel.shares')}</h3>
-        <button type="button" class="prow go" data-settings-shares aria-haspopup="dialog" data-sfx="tick" onpointerdown={() => void sharesSheet.prefetch()} onclick={() => openShares()}>
-          <span class="ic"><Icon name="share" size={22} /></span>
-          <span class="prl">{t('panel.sharesOpen')}</span>
-          <span class="chev"><Icon name="chevron-right" size={22} stroke={2.6} /></span>
-        </button>
-      </section>
       <section class="sec" aria-labelledby="sec-zukan">
         <h3 id="sec-zukan" class="sec-label">{t('title.zukan')}</h3>
         <button type="button" class="prow go" data-settings-zukan aria-haspopup="dialog" data-sfx="tick" onpointerdown={() => void prefetchSheet('zukan')}
