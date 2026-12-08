@@ -283,13 +283,17 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await a.locator('dialog[open] [data-share-act-copy]')[how]();
   await expect.poll(() => a.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([copied[0], copied[0]]);
 
-  // a friend's read (`POST /share` by the relay's own code; here from the app's /s, which isn't a trails share's
-  // page: it says so): the trails live, photos as {n, w, h}; B's list (below) shows the visit and 今日の閲覧 1
+  // the app's /s asks for its own kinds (k: trip, trips): a trails token there is gone, no snapshot, not a visit
   const v = await visitor(browser, rec, touch);
+  const token = copied[0].split('#')[1];
   const reply = v.page.waitForResponse((r) => r.url() === `${RELAY}/share` && r.request().method() === 'POST');
-  await v.page.goto(`s#${copied[0].split('#')[1]}`);
-  expect(await (await reply).json()).toMatchObject({ ok: true, kind: 'trails', data: { trails: [{ key: 'lake-22', guide: 'lake-22', pics: [{ n: 0, w: 1600, h: 1200 }, { n: 1, w: 1600, h: 1200 }] }, { key: 'ono-yama', pics: [] }] } });
+  await v.page.goto(`s#${token}`);
+  expect(await (await reply).json()).toEqual({ ok: false, error: 'gone', why: 'off' });
   await expect(v.page.locator('[data-share-gone="off"]')).toBeVisible();
+  // a friend's read as the viewer sends it ({t}): the trails live, photos as {n, w, h}; B's list (below) shows the
+  // visit
+  const friend = await v.page.evaluate(async ([url, t]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t }) })).json(), [`${RELAY}/share`, token]);
+  expect(friend).toMatchObject({ ok: true, kind: 'trails', data: { trails: [{ key: 'lake-22', guide: 'lake-22', pics: [{ n: 0, w: 1600, h: 1200 }, { n: 1, w: 1600, h: 1200 }] }, { key: 'ono-yama', pics: [] }] } });
   await v.context.close();
 
   // 設定's row: the same sheet over 設定, every kind's shares (B sees A's)
@@ -298,7 +302,8 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await expect(level(s)).toHaveAttribute('data-level', 'list');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('友だちへ');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-views]')).toHaveAttribute('data-share-views', '1');
-  await expect(level(s).locator('[data-share-today]')).toHaveText('今日の閲覧 1 / 5000');
+  // (the friends' day counts reads, /s's gone one too: 2; the visit is the friend's alone)
+  await expect(level(s).locator('[data-share-today]')).toHaveText('今日の閲覧 2 / 5000');
   await shots(s, 'owner-from-settings', browserName);
 });
 

@@ -35,7 +35,7 @@ test('a stranger opens the link: the trip, 🔒 for every private value, no 持�
   const trip = page.locator('[data-share-trip="nz"]');
   await expect(trip).toBeVisible();
   // one read, the token alone (not paired: no `self`), as text/plain
-  expect(seen.map((s) => s.body)).toEqual([{ t: TOKEN }]);
+  expect(seen.map((s) => s.body)).toEqual([{ t: TOKEN, k: ['trip', 'trips'] }]);
   expect(seen[0].headers['content-type']).toMatch(/^text\/plain/);
   // the pages: 日程 地図 準備, never 持ち物
   await expect(page.locator('[data-trip-tab]')).toHaveText(['日程', '地図', '準備']);
@@ -62,7 +62,7 @@ test('a member’s own phone says `self` (not a visit), and never sends its key'
   await page.addInitScript(() => localStorage.setItem('island.key', 'a1'.repeat(32)));
   const seen = await open(page, () => OK('okinawa'));
   await expect(page.locator('[data-share-trip="okinawa"]')).toBeVisible();
-  expect(seen.map((s) => s.body)).toEqual([{ t: TOKEN, self: true }]);
+  expect(seen.map((s) => s.body)).toEqual([{ t: TOKEN, self: true, k: ['trip', 'trips'] }]);
 });
 
 test('a trips link: the list (これから, これまで), a trip with its 持ち物 and notes (🔒 chips), ‹ back; v1 `trip` links have no 持ち物', async ({ page }) => {
