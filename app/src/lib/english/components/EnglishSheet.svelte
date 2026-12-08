@@ -100,11 +100,12 @@
 <Sheet bind:open tunes label={s('title')} variant="full" timed="english" name="english">
   <div class="en" lang={i18n.locale} data-english data-level={top?.k ?? tab.current} bind:this={el}>
     <div class="panel" id="en-panel" role={shownTab ? 'tabpanel' : undefined} aria-labelledby={shownTab ? `en-tab-${shownTab}` : undefined}>
-      {#if clip && lessonLvl}
+      <!-- (keyed on its level: one pushed again while the last one still slides out is a new lesson, never that one back) -->
+      {#key lessonLvl}{#if clip && lessonLvl}
         <div class="lvl" data-en-depth={lessonAt + 1} hidden={covered} inert={covered} in:levelMotion={levels} out:levelMotion={levels}>
           {#key clip.id}<Lesson {clip} {covered} {...nav} backTo={titleOf(levels.stack[lessonAt - 1] ?? null)} onphrases={() => go({ k: 'phrases' })} onshelf={() => go({ k: 'shelf' })} />{/key}
         </div>
-      {/if}
+      {/if}{/key}
       {#key top}
         {#if top?.k !== 'lesson'}
           <div class="lvl" data-en-depth={levels.depth} in:levelMotion={levels} out:levelMotion={levels}>

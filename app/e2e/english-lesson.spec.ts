@@ -31,8 +31,8 @@ test('home: today’s clip, the week, the library; the lesson never locks: 質�
   await expect(frame).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/lm2MpPpkGL8\?enablejsapi=1&playsinline=1&.*origin=http/);
   await expect(frame).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
   // edge to edge, 16:9: the frame's size is what picks YouTube's quality (it can't be set)
-  const box = (await frame.boundingBox())!;
-  expect([box.x, Math.round(box.width), Math.round(box.height)]).toEqual([0, 393, Math.round((393 * 9) / 16)]);
+  // (polled: the lesson slides in as a level, 240 ms)
+  await expect.poll(async () => { const box = (await frame.boundingBox())!; return [box.x, Math.round(box.width), Math.round(box.height)]; }).toEqual([0, 393, Math.round((393 * 9) / 16)]);
   expect((await ytCommands(page)).some((c) => c[0] === 'setPlaybackQuality')).toBe(false);
   await expect(lesson(page).locator('[data-en-watch]')).toBeVisible();
   await expect(lesson(page).locator('[data-en-to-q]')).toBeEnabled();
@@ -519,7 +519,7 @@ test('⚑ 報告 on a question and on the clip, a kind and a note or neither; �
   await expect(fs.locator('[data-en-kind="other"]')).toHaveAttribute('aria-checked', 'true');
   // 送る: the form's one verb, in the sheet's footer bar; sent, ✕ only (no ‹ back into it, no second 閉じる)
   await page.locator('dialog[open] [data-en-flag-send]').click();
-  const thanks = page.locator('dialog[open]:has([data-en-flag-thanks])');
+  const thanks = page.locator('dialog[open]:has([data-en-flag-thanks])').last();
   await expect(thanks.locator('[data-en-flag-thanks]')).toBeVisible();
   await expect(thanks.locator('[data-en-flag-send], [data-nav-back], .fl .btn')).toHaveCount(0);
   await thanks.locator('[data-nav-close]').click();
@@ -537,12 +537,12 @@ test('⚑ 報告 on a question and on the clip, a kind and a note or neither; �
   await fq.locator('[data-en-kind="answer"]').click();
   await fq.locator('[data-en-flag-note]').fill('salary の前が聞こえない');
   // a note typed: ✕ asks first (編集を続ける keeps it)
-  await page.locator('dialog[open]:has([data-en-flag-sheet="0"]) [data-nav-close]').click();
+  await page.locator('dialog[open]:has([data-en-flag-sheet="0"])').last().locator('[data-nav-close]').click();
   await expect(page.locator('dialog[open] [data-discard-ask]')).toBeVisible();
   await page.locator('dialog[open] [data-discard-keep]').click();
   await expect(fq.locator('[data-en-flag-note]')).toHaveValue('salary の前が聞こえない');
   await page.locator('dialog[open] [data-en-flag-send]').click();
-  await page.locator('dialog[open]:has([data-en-flag-thanks]) [data-nav-close]').click();
+  await page.locator('dialog[open]:has([data-en-flag-thanks])').last().locator('[data-nav-close]').click();
   // ⚙ → 報告した内容: newest first, both 確認待ち
   await page.locator('dialog[open] [data-en-lesson] .navbar .back').click();
   await sheet(page).locator('[data-en-gear]').click();
