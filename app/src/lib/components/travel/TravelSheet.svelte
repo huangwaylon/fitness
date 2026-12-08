@@ -5,7 +5,7 @@
   // chunk; offline before it is cached, 読み込めませんでした and もう一度).
   // The list's own tabs (a tablist, as ボット's): 旅 (TripList: これから and これまで) and 設定 (TravelSettings: km | mi).
   // It opens on the tab last shown this app session (DEVICE.travelTab, sessionStorage), else 旅.
-  // The list has a share disc (NavBar) → 共有リンク (ShareLinks: links to the whole trips page).
+  // The list has a share disc (NavBar) → 共有 (shares/: every share's page, over this sheet; a new one starts on 旅行).
   // An opening goes straight into the trip on now, else back where it was left (the trip and its page, while the app
   // runs). The island is paused under it (open.svelte.ts → the page's `paused`). Kept mounted between openings (Sheet's
   // `keep`: a reopening at once, where it was left, its scroll too), but for a trip on now (built again: today's day,
@@ -21,7 +21,7 @@
   import TravelSettings from './TravelSettings.svelte';
   import TripView, { type Tab } from './TripView.svelte';
   import NavButton from '../ui/NavButton.svelte';
-  import ShareLinks from './ShareLinks.svelte';
+  import { openShares } from '../shares/open.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import type { Trip, TripId } from '#lib/travel/types.ts';
   import { loadTrip } from '#lib/travel/trips/index.ts';
@@ -43,8 +43,6 @@
   /** The guides loaded so far, and the one that failed (offline before its chunk was cached). */
   let guides = $state.raw<Partial<Record<TripId, Trip>>>({});
   let failed = $state<TripId | null>(null);
-  /** The list's 共有リンク level open (the list under it). */
-  let sharing = $state(false);
   /** The trip shown (Esc: its map's place card first). */
   let view: { escape(): boolean } | undefined = $state();
   const trip = $derived(sel ? (guides[sel] ?? null) : null);
@@ -79,7 +77,6 @@
   }
   function show(id: TripId) {
     sel = id;
-    sharing = false;
     load(id);
   }
 
@@ -99,10 +96,6 @@
 
   function back() {
     cue('back');
-    if (sharing) {
-      sharing = false;
-      return void Promise.resolve().then(() => document.querySelector<HTMLElement>('[data-share-disc]')?.focus({ preventScroll: true }));
-    }
     const from = sel;
     sel = null;
     failed = null;
@@ -116,15 +109,13 @@
   });
 </script>
 
-{#snippet shareDisc()}<NavButton kind="tool" icon="share" label={t('travel.share.title')} sfx="open" data-share-disc onclick={() => (sharing = true)} />{/snippet}
+{#snippet shareDisc()}<NavButton kind="tool" icon="share" label={t('travel.shareOpen')} sfx="open" data-share-disc onclick={() => openShares('trips')} />{/snippet}
 
 <Sheet bind:open tunes label={t('travel.title')} variant="full" timed="travel" {keep} ondismiss={() => !view?.escape()}>
-  <div class="tv" data-travel data-level={sel ? 'trip' : sharing ? 'share' : 'list'}>
-    {#key `${sel}|${fresh}|${sharing}`}
+  <div class="tv" data-travel data-level={sel ? 'trip' : 'list'}>
+    {#key `${sel}|${fresh}`}
       <div class="lvl">
-        {#if !sel && sharing}
-          <ShareLinks {now} onback={back} onclose={close} />
-        {:else if !sel}
+        {#if !sel}
           <div class="top"><NavBar pad title={t('travel.title')} onclose={close} trailing={week.view ? shareDisc : null} /></div>
           <div class="panel" id="travel-panel" role="tabpanel" aria-labelledby="travel-tab-{ltab}" data-travel-panel={ltab}>
             {#if ltab === 'settings'}

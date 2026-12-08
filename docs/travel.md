@@ -56,8 +56,9 @@ failed, lost. Locate: permission on the first tap; over 50 km from every stop th
 `static/travel/<trip>/`: WebP ≤ 720 px, lazy; a failed one is the paper placeholder (`ui/photoFallback.ts`).
 
 ## Sharing
-共有リンク `/s#<token>` shows the **whole trips page** read-only without a key until it expires (1週間–1年, renewable) or
-is turned off ([decisions](decisions.md#trips-and-offline)); kinds in `contract/share.ts`. Shown: guides, packing (no
+A 共有 link `/s#<token>` shows the **whole trips page** read-only without a key until it expires (1週間–1年, renewable) or
+is turned off ([decisions](decisions.md#trips-and-offline)); kinds in `contract/share.ts`. Made and managed on the one
+共有 page (the list's share disc, [sharing](sharing.md#ui-the-共有-page)). Shown: guides, packing (no
 ticks), non-private note values; never `{p:}` values or who packed what. The relay builds it (`sharedTrips`, ≤ 200 KB,
 `redactPrivate`, fail closed). `/s` is its own noindex shell without a service worker or key.
 

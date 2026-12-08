@@ -1,6 +1,6 @@
-// 共有リンク (docs/travel.md "Sharing", docs/design.md §Trips): the trips list → the share disc → the 共有リンク level, on a
-// phone paired with a record of its own (e2e/record.ts: the relay's real code, `POST /share` by its real gate). Made with
-// the default 1年, コピー and 共有… (navigator.share and the clipboard stubbed), then a FRESH phone with no key opens the
+// 共有 (docs/sharing.md "UI", docs/travel.md "Sharing"): the trips list → the share disc → the 共有 sheet over it, on a
+// phone paired with a record of its own (e2e/record.ts: the relay's real code, `POST /share` by its real gate). Made
+// (新しい共有, 旅行 picked) with the default 1年, コピー and 共有… (navigator.share and the clipboard stubbed), then a FRESH phone with no key opens the
 // link: the whole trips page (every trip, past and coming), a coming and a past trip opened with their 持ち物 and notes,
 // a planted booking ref 🔒, the {p:} values never sent (the guest's item as anyone's), no key in any request, no service worker;
 // the owner's list shows the visit; 無効にする → the visitor's page says the link can't be used; 期限を変更 brings it back.
@@ -59,7 +59,7 @@ async function shots(page: Page, name: string, project: string) {
   await page.evaluate((t) => (document.documentElement.dataset.tod = t), was ?? 'day');
 }
 
-const level = (page: Page) => tripsSheet(page).locator('[data-share-level]');
+const level = (page: Page) => page.locator('dialog[open] [data-shares]');
 const row = (page: Page) => level(page).locator('[data-share-row]').first();
 
 /** What the record holds besides the guides: notes with private values and free text, a member's packing item with a
@@ -81,13 +81,19 @@ test('a member makes a 1年 link to the trips page; a fresh phone with no key re
   plant(rec);
   const a = await member(browser, rec, 'A', touch);
   await tripsSheet(a).locator('[data-share-disc]')[how]();
-  await expect(level(a)).toBeVisible();
-  await expect(tripsSheet(a)).toHaveAttribute('data-level', 'share');
-  await expect(level(a).locator('[data-share-days="365"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(level(a)).toHaveAttribute('data-level', 'list');
+  await expect(level(a).locator('[data-share-new]')).toBeVisible();
   await shots(a, 'owner-empty', browserName);
+  await level(a).locator('[data-share-new]')[how]();
+  await expect(level(a)).toHaveAttribute('data-level', 'new');
+  await expect(level(a).locator('[data-share-kind-pick="trips"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(level(a).locator('[data-share-days="365"]')).toHaveAttribute('aria-pressed', 'true');
+  await shots(a, 'owner-new', browserName);
   await level(a).locator('[data-share-label]').fill('両親へ');
   await level(a).locator('[data-share-make]')[how]();
+  await expect(level(a)).toHaveAttribute('data-level', 'list');
   await expect(row(a).locator('[data-share-name]')).toHaveText('両親へ');
+  await expect(row(a).locator('[data-share-kind-label]')).toHaveText('旅行');
   await expect(row(a)).toContainText('2027/11/4まで');
   await row(a).locator('[data-share-copy]')[how]();
   await row(a).locator('[data-share-send]')[how]();
@@ -155,6 +161,7 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await expect(tripsSheet(a).locator('[data-share-disc]')).toHaveCount(0);
   await tripsSheet(a).getByRole('button', { name: '戻る' }).first()[how]();
   await tripsSheet(a).locator('[data-share-disc]')[how]();
+  await level(a).locator('[data-share-new]')[how]();
   await level(a).locator('[data-share-make]')[how]();
   await expect(row(a)).toContainText('2027/11/4まで');
   await row(a).locator('[data-share-copy]')[how]();
@@ -164,8 +171,9 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await v.page.goto(`${link.pathname}${link.hash}`);
   await expect(v.page.locator('[data-share-trips]')).toBeVisible();
 
-  // the owner's list: one view
-  await tripsSheet(a).getByRole('button', { name: '戻る' })[how]();
+  // the owner's list (read again at the next opening): one view
+  await level(a).getByRole('button', { name: '閉じる' })[how]();
+  await expect(level(a)).toHaveCount(0);
   await tripsSheet(a).locator('[data-share-disc]')[how]();
   await expect(row(a).locator('[data-share-views]')).toHaveText(/閲覧 1回（約1人）/);
   await row(a).locator('[data-share-open]')[how]();
@@ -201,6 +209,7 @@ test('the guest’s share disc opens the form as a member’s; a member’s leve
   const g = await member(browser, rec, 'G', touch);
   await expect(tripsSheet(g).locator('[data-trip-list]')).toBeVisible();
   await tripsSheet(g).locator('[data-share-disc]')[how]();
+  await level(g).locator('[data-share-new]')[how]();
   await expect(level(g).locator('[data-share-form]')).toBeVisible();
   const b = await member(browser, rec, 'B', touch);
   rec.offline(true);
@@ -208,5 +217,5 @@ test('the guest’s share disc opens the form as a member’s; a member’s leve
   await expect(level(b).locator('[data-share-offline]')).toBeVisible();
   rec.offline(false);
   await level(b).getByRole('button', { name: 'もう一度' })[how]();
-  await expect(level(b).locator('[data-share-form]')).toBeVisible();
+  await expect(level(b).locator('[data-share-new]')).toBeVisible();
 });

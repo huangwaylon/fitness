@@ -15,6 +15,7 @@ import jaTravel from './travel.ja.json';
 import jaLink from './link.ja.json';
 import jaWed from './wedding.ja.json';
 import jaTodo from './todo.ja.json';
+import jaShare from './share.ja.json';
 import jaMoney from './money.ja.json';
 import jaNames from './catch.ja.json';
 import jaGym from './gym.ja.json';
@@ -35,7 +36,7 @@ const keyed = (prefix: string, table: Record<string, string>) => Object.fromEntr
 const jaEnglish = keyed('english', jaEnglishTable());
 const jaSugoroku = { ...keyed('sugoroku', jaSugorokuTable()), ...keyed('sugoroku.speak', jaSpeakTable()), ...keyed('speech', jaSpeechTable()) };
 
-const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaTravel, ...jaLink, ...jaWed, ...jaTodo, ...jaMoney, ...jaGym, ...jaIts, ...jaBots, ...jaRooms, ...jaVisitors, ...jaEnglish, ...jaSugoroku };
+const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaTravel, ...jaLink, ...jaWed, ...jaTodo, ...jaShare, ...jaMoney, ...jaGym, ...jaIts, ...jaBots, ...jaRooms, ...jaVisitors, ...jaEnglish, ...jaSugoroku };
 
 /** The world's keys: shown on the island or in a room (a line, a bubble, a sign, a notice, the HUD), or
  *  an official name (NH's names, as the game writes them). Every other key is a sheet's. */
@@ -123,10 +124,10 @@ describe('ja copy: one spelling per term, every sheet', () => {
     expect(bad(/くわしく|並べかえ|ならべかえ/)).toEqual([]);
     expect(bad(/すべて(選|売|買|削除|片付)|^全部$/)).toEqual([]);
   });
-  it('共有リンク\'s terms: 共有リンク, 作成, 有効期限, 無効にする, 取り消す, コピー, 閲覧 (never in kana or another word)', () => {
+  it('共有\'s terms: 共有, 作成, 有効期限, 無効にする, 取り消す, コピー, 閲覧 (never in kana or another word)', () => {
     expect(bad(/きょうゆう|シェアリンク|さくせい|ゆうこう|むこうに|えつらん|コピペ|ふくせい/)).toEqual([]);
-    const share = sheets.filter(([k]) => k.startsWith('travel.share.')).map(([, v]) => v).join(' ');
-    for (const term of ['共有リンク', '作成', '有効期限', '無効にする', '取り消す', 'コピー', '閲覧']) expect(share).toContain(term);
+    const share = sheets.filter(([k]) => k.startsWith('share.')).map(([, v]) => v).join(' ');
+    for (const term of ['共有', '作成', '有効期限', '無効にする', '取り消す', 'コピー', '閲覧']) expect(share).toContain(term);
   });
   it('food data\'s sources are 資料, counted 件', () => {
     expect(bad(/件のデータ|\d*つの資料|\}つの資料/)).toEqual([]);
@@ -194,7 +195,6 @@ const PLAIN_P: Record<string, number> = {
   'lib/components/tent/TentEdit.svelte': 5,
   'lib/components/tent/TentRoom.svelte': 1,
   'lib/components/travel/PackList.svelte': 2,
-  'lib/components/travel/ShareLinks.svelte': 2,
   'lib/components/travel/TravelSettings.svelte': 1,
   'lib/components/travel/TravelSheet.svelte': 1,
   'lib/components/map/MapStatus.svelte': 2,

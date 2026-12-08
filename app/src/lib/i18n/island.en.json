@@ -448,5 +448,7 @@
   "cast.role.roster": "Can be your villager",
   "cast.role.none": "Doesn't come to the island",
   "zukan.kind.cast": "Characters",
-  "cast.count": "{n}"
+  "cast.count": "{n}",
+  "panel.shares": "Sharing",
+  "panel.sharesOpen": "Manage what you share"
 }

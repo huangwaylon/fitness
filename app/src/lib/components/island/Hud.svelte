@@ -25,6 +25,7 @@
   import { placesSheet } from '../places/open.svelte.ts';
   import { english } from '#lib/english/open.svelte.ts';
   import { kenkou } from '../health/open.svelte.ts';
+  import { sharesSheet } from '../shares/open.svelte.ts';
   import { botsSheet, listenOpen, openIts, openTodo } from '../bots/open.svelte.ts';
   import { loadPanel, loadSettings, loadZukan, prefetchSheets } from './sheetChunks.ts';
 
@@ -124,6 +125,8 @@
 {#if botsSheet.Sheet}<botsSheet.Sheet bind:open={botsSheet.open} />{/if}
 <!-- けんこう and ごはん's, opened by the dumbbell or a tree's ごはん -->
 {#if kenkou.Sheet}<kenkou.Sheet bind:open={kenkou.open} />{/if}
+<!-- 共有's, opened over the sheet it came from (りょこう's and トレイル's share discs, 設定's row) -->
+{#if sharesSheet.Sheet}<sharesSheet.Sheet bind:open={sharesSheet.open} />{/if}
 
 <style>
   /* across the column (left/right 0 inside the centred .island), at --hud-top (tokens.css: 10px under the safe area,

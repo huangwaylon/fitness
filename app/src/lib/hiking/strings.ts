@@ -143,6 +143,8 @@ export const S = {
   attribOsm: { ja: '参考ルート：© OpenStreetMap contributors', en: 'Other trails: © OpenStreetMap contributors' },
   trackFailed: { ja: 'このコースの地図データを読み込めませんでした。', en: "Couldn't load this trail's map data." },
   locked: { ja: 'オンラインで開くと表示されます', en: 'Shows when opened online' },
+  /** The list's share disc → 共有 (components/shares: a new share starts on トレイル). */
+  share: { ja: '共有', en: 'Sharing' },
   /** A registered hike (user.ts; the form HikeForm.svelte): ＋'s sheet, the form, its errors, a hike's card. */
   add: { ja: 'コースを追加', en: 'Add a trail' },
   edit: { ja: 'コースを編集', en: 'Edit trail' },

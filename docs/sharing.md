@@ -43,6 +43,23 @@ in the dump as the row's last two):
   one ref's; `share_make {kind: 'trails', ref: 'all', days, label?, items}`; `share_set {id, items?, label?, days?,
   off?}`. A static share has no visits (they never reach the relay): `views` 0, `first`/`last` null.
 
+## UI (the 共有 page)
+`components/shares/`: a lazySheet (`open.svelte.ts` `openShares(kind?)`, its own chunk and strings `i18n/share.*.json`),
+mounted by the HUD and opened **over** the sheet it came from: りょこう's list's share disc (a new share starts on 旅行),
+トレイル's list's share disc (on トレイル), 設定's 共有 row (the first kind). No menu tile (the fixed grid). Anyone paired,
+the guest too; online only (offline: オフラインです + もう一度). Read again at every opening (`share_list` per kind/ref,
+`api.ts` `SHARE_LISTS`, merged newest first).
+- **List:** a lead, 新しい共有, the live shares (a card each: the kind, the name, what it shows, 作成 who · until when, then
+  a live kind's 閲覧 n回 (tapped: its visits) or a static kind's 次の公開で反映 / 公開 <date>), the ended ones under a fold.
+  ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする; an ended one 期限を変更 (and 有効にする while unexpired).
+  無効にする acts at once with 取り消す on the snackbar. Made, the card shows 共有… (iOS's share sheet, else the clipboard)
+  and コピー.
+- **New share** (a pushed level): 共有するもの (the kinds `SHARE_MAKE_KINDS`), what it shows; for トレイル the trails, and
+  per trail its photos one by one (nothing picked by default; only our record's photos, never the guide's), then
+  名前（任意） (the audience) and 有効期限 (1週間 · 1か月 · 3か月 · 1年, 1年 first), 作成.
+- **Links:** live `island-fund.pages.dev/s#<token>`; static `https://umeway.github.io/<kind>/#<secret>` (`linkOf`).
+- One spelling: 共有 (never 共有リンク) for the thing; リンク only for the URL itself.
+
 ## Publish (static kinds)
 1. **Relay** `GET /pub` (Bearer `PUB_KEY`: its own Worker secret, constant-time like `HEALTH_TOKEN`, never a person's
    role; anything else 404; the read budget asked first: `503 {error: 'budget'}`): `PubReply` `{v: 1, shares:

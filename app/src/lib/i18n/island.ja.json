@@ -448,5 +448,7 @@
   "cast.role.roster": "住民に選べる",
   "cast.role.none": "島には来ない",
   "zukan.kind.cast": "なかま",
-  "cast.count": "{n}人"
+  "cast.count": "{n}人",
+  "panel.shares": "共有",
+  "panel.sharesOpen": "旅行やトレイルの共有を管理"
 }

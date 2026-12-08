@@ -1,8 +1,8 @@
-// 共有リンク's member side (docs/travel.md "Sharing"): the relay's share actions (online only, never queued: a link is
-// made, listed and changed while connected), the link's URL, and share / copy (navigator.share where there is one, a
-// cancel no failure; else the clipboard). Plain TS, unit-tested.
+// 共有's member side (docs/sharing.md "UI"): the relay's share actions (online only, never queued: a share is made,
+// listed and changed while connected), every kind's shares in one list, a share's link, and share / copy
+// (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
-import type { ShareKind, SharePreset, ShareRow, ShareVisit } from '#lib/contract/share.ts';
+import { SHARE_KINDS, SHARE_TRIPS_REF, type ShareKind, type SharePreset, type ShareRow, type ShareVisit } from '#lib/contract/share.ts';
 
 /** The visitor's page for a token: `page` (the app's `/s`, absolute) and the token in the fragment (never sent to
  *  Pages, never in a Referer). */
@@ -13,6 +13,29 @@ export const makeShare = (kind: ShareKind, ref: string, days: SharePreset, label
   post('share_make', { kind, ref, days, ...(label.trim() ? { label: label.trim() } : {}) });
 export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
+
+/** The site the static kinds are published to (docs/sharing.md: `umeway/umeway.github.io`), a path a kind. */
+export const STATIC_SITE = 'https://umeway.github.io';
+
+/** Whether a kind's shares are published (encrypted, at the next publish) rather than served by the relay per visit. */
+export const isStatic = (kind: ShareKind): boolean => (SHARE_KINDS[kind] as { delivery?: string }).delivery === 'static';
+
+/** A share's link: a live kind's the app's `/s` (`page`) with the token, a static kind's the published site's with
+ *  the secret (the fragment: never sent to a server). */
+export const linkOf = (r: ShareRow & { secret?: string }, page: string): string =>
+  isStatic(r.kind) ? `${STATIC_SITE}/${r.kind}/#${r.secret ?? ''}` : shareUrl(page, r.token);
+
+/** The lists the page reads (share_list is by kind and ref): the trips page's. */
+export const SHARE_LISTS: readonly (readonly [ShareKind, string])[] = [['trips', SHARE_TRIPS_REF]];
+
+/** Every list's shares, the newest first; the first failure if any list failed. */
+export async function listAll(): Promise<ApiResult<{ rows: ShareRow[] }>> {
+  const got = await Promise.all(SHARE_LISTS.map(([k, r]) => listShares(k, r)));
+  const bad = got.find((g) => !g.ok);
+  if (bad && !bad.ok) return bad;
+  const rows = got.flatMap((g) => (g.ok ? g.rows : []));
+  return { ok: true, rows: rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1)) };
+}
 
 /** How a share went: the share sheet took it, it was copied instead, it was cancelled (never an error), or neither
  *  could be done. */

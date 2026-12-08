@@ -1,8 +1,9 @@
-// 共有リンク's member side (shares.ts): the actions' bodies (no key of a link's in a URL, online only), the link's URL
+// 共有's member side (api.ts): the actions' bodies (no key of a link's in a URL, online only), the link's URL
 // (the token in the fragment), and share / copy: the system sheet, a cancel never a failure, else the clipboard.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
-import { copyUrl, listShares, makeShare, setShare, shareOrCopy, shareUrl, shareVisits } from './shares.ts';
+import { copyUrl, linkOf, listAll, listShares, makeShare, setShare, shareOrCopy, shareUrl, shareVisits } from './api.ts';
+import type { ShareRow } from '#lib/contract/share.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));
 
@@ -29,6 +30,18 @@ describe('the actions', () => {
   });
   it('the URL: the page and the token in its fragment', () => {
     expect(shareUrl('https://island-fund.pages.dev/s', 'A'.repeat(22))).toBe(URL_);
+  });
+  it('a live kind’s link: the app’s /s with the token', () => {
+    const row = { id: '0123456789abcdef', token: 'A'.repeat(22), kind: 'trips', ref: 'all' } as ShareRow;
+    expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(URL_);
+  });
+  it('every list in one, the newest first; a failed list fails it', async () => {
+    const row = (id: string, at: string) => ({ id, at, kind: 'trips', ref: 'all' });
+    configureTransport({ url: 'https://relay/api', fetch: (async () => new Response(JSON.stringify({ ok: true, rows: [row('a', '2026-12-01T00:00:00.000Z'), row('b', '2026-12-05T00:00:00.000Z')] }))) as typeof fetch });
+    const r = await listAll();
+    expect(r.ok && r.rows.map((x) => x.id)).toEqual(['b', 'a']);
+    configureTransport({ url: 'https://relay/api', fetch: (async () => new Response('{"ok":false,"error":"bad_request"}', { status: 400 })) as typeof fetch });
+    expect((await listAll()).ok).toBe(false);
   });
 });
 
