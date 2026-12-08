@@ -16,10 +16,10 @@ import { corsOf, keyedRoute, type KeyedEnv } from './auth.ts';
 import { readCapped } from './body.ts';
 import { b64, digestHex, unb64 } from './bytes.ts';
 import type { RelayEvent } from './log.ts';
-import type { Who } from '../../app/src/lib/contract/api.ts';
+import { isWho, type Who } from '../../app/src/lib/contract/api.ts';
 import { CUSTOM_IMG, foodCustomOp } from '../../app/src/lib/contract/food.ts';
 import { HPIC_FULL_PX, HPIC_MAX, hikePicImgs, HikePicBook, hikePicRowOf } from '../../app/src/lib/contract/hikePic.ts';
-import type { Sql } from './sql.ts';
+import type { RowRec, Sql } from './sql.ts';
 
 export const IMG_MAX = 65_536;
 const IMG_PX = 384;
@@ -110,7 +110,7 @@ export interface ImgKind {
   max: number;
   liveMax: number;
   dims(w: number, h: number): boolean;
-  named(sql: Sql): Set<string>;
+  named(sql: Sql, rec: RowRec): Set<string>;
 }
 
 /** Whether the bytes are a picture the record keeps: its type, or why not. */
@@ -169,28 +169,31 @@ export function imgGet(sql: Sql, id: string, k: ImgKind = FOOD): { type: string;
 }
 
 /** The pictures the live custom foods name (each one's latest op: its slot's row). */
-function imgNamed(sql: Sql): Set<string> {
+function imgNamed(sql: Sql, rec: RowRec): Set<string> {
   const out = new Set<string>();
   for (const r of sql.exec<{ data: string }>("SELECT data FROM events WHERE type = 'food_custom'").toArray()) {
-    let d: unknown;
-    try { d = JSON.parse(r.data); } catch { continue; }
-    const op = foodCustomOp(d);
+    const d = rec(r.data, 'food');
+    const op = d && foodCustomOp(d);
     if (op && !op.rm && op.img) out.add(op.img);
   }
   return out;
 }
 
-/** The pictures the standing trail photos name (each one's full picture and thumb: contract/hikePic.ts). */
-function hikeNamed(sql: Sql): Set<string> {
+/** Every trail photo the record holds: its `hike_pic` rows folded (contract/hikePic.ts HikePicBook; a removed one's
+ *  row is its removal). The trails' photos' sweep, the count of each person's (storeBooks.ts hikePicLive) and a share's
+ *  photos (share.ts) read it. */
+export function hikePicBook(sql: Sql, rec: RowRec): HikePicBook {
   const b = new HikePicBook();
   for (const r of sql.exec<{ person: string; data: string }>("SELECT person, data FROM events WHERE type = 'hike_pic'").toArray()) {
-    let d: unknown;
-    try { d = JSON.parse(r.data); } catch { continue; }
-    const row = d && typeof d === 'object' && (r.person === 'A' || r.person === 'B' || r.person === 'G') ? hikePicRowOf('hike_pic', d as Record<string, unknown>, r.person) : null;
+    const d = rec(r.data, 'hike_pic');
+    const row = d && isWho(r.person) ? hikePicRowOf('hike_pic', d, r.person) : null;
     if (row) b.merge(row);
   }
-  return hikePicImgs(b);
+  return b;
 }
+
+/** The pictures the standing trail photos name (each one's full picture and thumb: contract/hikePic.ts). */
+const hikeNamed = (sql: Sql, rec: RowRec): Set<string> => hikePicImgs(hikePicBook(sql, rec));
 
 export type ImgKindName = 'food' | 'hike';
 /** マイ食品's pictures: exactly IMG_PX square. */
@@ -201,8 +204,8 @@ export const IMG_KINDS: Record<ImgKindName, ImgKind> = { food: FOOD, hike: HIKE 
 
 /** The sweep: the rows nothing names that are older than IMG_GC_MS deleted; `dangling`: names with no row. Each person's
  *  img_count set from what is left (written only where it differs). */
-export function imgGc(sql: Sql, now: number, k: ImgKind = FOOD): { imgDel: number; imgLive: number; imgDangling: number } {
-  const named = k.named(sql), cut = new Date(now - IMG_GC_MS).toISOString();
+export function imgGc(sql: Sql, now: number, k: ImgKind, rec: RowRec): { imgDel: number; imgLive: number; imgDangling: number } {
+  const named = k.named(sql, rec), cut = new Date(now - IMG_GC_MS).toISOString();
   const rows = sql.exec<{ id: string; at: string; who: string }>(`SELECT id, at, who FROM ${k.table}`).toArray();
   const had = new Map(sql.exec<{ who: string; n: number }>('SELECT who, n FROM img_count WHERE tbl = ?', k.table).toArray().map((r) => [r.who, Number(r.n)]));
   const left = new Map([...had.keys()].map((w) => [w, 0]));

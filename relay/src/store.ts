@@ -148,7 +148,7 @@ export class StoreCore {
     this.ledger = new LedgerStore(io.sql);
     this.places = new PlacesCore({ sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v) });
     this.share = new ShareCore({
-      sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v),
+      sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v), rec: (d, w) => base.rowRec(d, w),
       // (a `trips` link's snapshot: the packing query alone, its four event types; built again when they change)
       source: { pack: (trip) => this.books.packBook(trip) },
       himg: (id) => this.imgGet('hike', id),
@@ -734,7 +734,7 @@ export class StoreCore {
       // tally holds (contract/tally.ts backCovered)
       if (type === 'tally_back') {
         kept = this.books.tallyKept(me, data, 'tally_back');
-        if (!backCovered(this.books.heldTally(me, String(data.date)), (JSON.parse(kept) as { counts: Record<string, number> }).counts)) return fail('bad_request', 'tally short');
+        if (!backCovered(this.books.slotTally(`tally|${me}|${String(data.date)}`), (JSON.parse(kept) as { counts: Record<string, number> }).counts)) return fail('bad_request', 'tally short');
       }
       // (a farm row's `at` the one it was judged at: farmKept)
       const at = farm?.at ?? this.base.nextAt();
@@ -742,7 +742,7 @@ export class StoreCore {
       for (const sl of bookDrop) this.io.sql.exec('DELETE FROM events WHERE slot = ?', sl);
       if (type === 'decor' && data.sc === 'r' && typeof data.at === 'number') this.books.dropVoided(data.at);
       const slot = eventSlot(type, me, subject, data, Date.parse(at));
-      const wasDecor = type === 'decor' && slot ? this.io.sql.exec<{ person: string; data: string }>('SELECT person, data FROM events WHERE slot = ?', slot).toArray()[0] ?? null : null;
+      const wasDecor = type === 'decor' && slot ? this.base.slotRow(slot) : null;
       // the stored ledger (ledgerNote): a tally's or a give-back's growth is the kept row less the one it replaces
       const was = (type === 'tally' || type === 'tally_back') && slot ? this.books.slotTally(slot) : null;
       // the money's log (finance.ts note): the slot's data before this op
@@ -936,8 +936,8 @@ export class StoreCore {
     const k = IMG_KINDS[kind];
     const r = this.io.tx(() => {
       // (the photos' kept counts let go: counted from the rows again at the next op, so one gone wrong lasts a day)
-      if (k === HIKE) this.io.sql.exec("DELETE FROM meta WHERE k = 'hpic_live'");
-      return imgGc(this.io.sql, this.io.now(), k);
+      if (k === HIKE) this.base.dropMeta('hpic_live');
+      return imgGc(this.io.sql, this.io.now(), k, (d, w) => this.base.rowRec(d, w));
     });
     return { [`${k.pre}Del`]: r.imgDel, [`${k.pre}Live`]: r.imgLive, [`${k.pre}Dangling`]: r.imgDangling };
   }

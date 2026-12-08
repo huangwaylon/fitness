@@ -5,14 +5,14 @@
 // share's), the day's salt for the visitors' hashes, the 03:00 sweep of ended links, and the backup's rows. Free of the
 // Workers runtime (test/share.test.ts).
 import { corsOf, corsRoute, jsonReply, originAllowed } from './auth.ts';
-import { picRoute } from './img.ts';
+import { hikePicBook, picRoute } from './img.ts';
 import { textCapped } from './body.ts';
 import { digestHex } from './bytes.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { ISO_AT, isWho, type Who } from '../../app/src/lib/contract/api.ts';
 import { localDateAt, ZONE_OFFSET_MS } from '../../app/src/lib/contract/tokyo.ts';
 import { hikeOpOf, hikeTrkOf } from '../../app/src/lib/contract/hike.ts';
-import { hikeCoverOf, hikePicOf } from '../../app/src/lib/contract/hikePic.ts';
+import { hikeCoverOf, hikePicsBySlug } from '../../app/src/lib/contract/hikePic.ts';
 import { hikeStartOf } from '../../app/src/lib/contract/hikeStart.ts';
 import {
   devOf, isBotUa, isShareId, isShareKind, isSharePreset, isShareToken, newShareId, newShareToken, shareExp, shareLabel, shareSnapshot, SHARE_REF,
@@ -20,7 +20,7 @@ import {
   sharedTrailsBuild, sharePicOf, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type SharePicIn, type SharePicSize, type ShareReadReply,
   type ShareRow, type SharedTrailFiles, type ShareToday, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
-import { fail, type Rec, type Sql } from './sql.ts';
+import { fail, type Rec, type RowRec, type Sql } from './sql.ts';
 import { WindowCounter } from './limit.ts';
 import { ipNet } from './gate.ts';
 
@@ -96,6 +96,8 @@ export interface ShareIO {
    *  built again only when it changed). */
   source?: Pick<ShareSource, 'pack'>;
   version?: () => string;
+  /** A stored row's data as an object (StoreBase rowRec: a corrupt one told). */
+  rec: RowRec;
   /** A trail photo's picture (img.ts HIKE's `hike_img`), or null. */
   himg?(id: string): { type: string; bytes: Uint8Array } | null;
   /** The object's own small storage (storage.kv): the friends' day (ShareDay), one key. None: memory only. */
@@ -143,7 +145,7 @@ export class ShareCore {
 
   /** The record as a kind's snapshot reads it: the packing query (the io's) and the trails' reads (trailReads). */
   private get source(): ShareSource | null {
-    return this.io.source ? { ...trailReads(this.io.sql), pack: (t) => this.io.source!.pack(t) } : null;
+    return this.io.source ? { ...trailReads(this.io.sql, this.io.rec), pack: (t) => this.io.source!.pack(t) } : null;
   }
 
   /** The `trips` snapshot (contract/share.ts shareSnapshot), built again only when the record's data changed; one that
@@ -471,53 +473,27 @@ export class ShareCore {
 
 const DEVS = new Set<string>(['iphone', 'ipad', 'android', 'mac', 'windows', 'other']);
 
-/** Every trail photo standing (each slot's row: a removed one's is its removal), by trail, oldest first: one read of
- *  the `hike_pic` rows (events_type_person), made once a source (a share's build). */
-function standingPics(sql: Sql): Map<string, SharePicIn[]> {
-  const out = new Map<string, (SharePicIn & { at: number })[]>();
-  for (const r of sql.exec<{ data: string }>("SELECT data FROM events WHERE type = 'hike_pic' AND slot IS NOT NULL").toArray()) {
-    let op: ReturnType<typeof hikePicOf> = null;
-    try {
-      const x = JSON.parse(r.data) as unknown;
-      op = isRec(x) ? hikePicOf(x) : null;
-    } catch {
-      op = null;
-    }
-    if (!op || op.rm) continue;
-    const l = out.get(op.slug) ?? [];
-    l.push({ id: op.id, at: op.at, slug: op.slug, img: op.img, th: op.th, w: op.w, h: op.h });
-    out.set(op.slug, l);
-  }
-  for (const l of out.values()) l.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
-  return out;
+/** Every trail photo standing (img.ts hikePicBook), by trail, oldest first: one read of the `hike_pic` rows
+ *  (events_type_person), made once a source (a share's build). */
+function standingPics(sql: Sql, rec: RowRec): Map<string, SharePicIn[]> {
+  const by = hikePicsBySlug(hikePicBook(sql, rec));
+  return new Map([...by].map(([slug, l]) => [slug, l.map((p) => ({ id: p.id, at: p.at, slug: p.slug, img: p.img, th: p.th, w: p.w, h: p.h }))]));
 }
 
 /** The trails' reads (contract/share.ts ShareSource): the hikes standing (one read of the `hike` rows,
  *  events_type_person), a trail's photos (standingPics); each other one row by its slot (the events' unique index): a
  *  hike's track, a trail's chosen cover, its start time. A row that isn't one is none. */
-function trailReads(sql: Sql): Omit<ShareSource, 'pack'> {
+function trailReads(sql: Sql, rec: RowRec): Omit<ShareSource, 'pack'> {
   let bySlug: Map<string, SharePicIn[]> | undefined;
   const data = (type: string, slot: string): Rec | null => {
     const r = sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ? AND type = ?', slot, type).toArray()[0];
-    if (!r) return null;
-    try {
-      const x = JSON.parse(r.data) as unknown;
-      return isRec(x) ? x : null;
-    } catch {
-      return null;
-    }
+    return r ? rec(r.data, type) : null;
   };
   return {
     hikes: () => {
       const out: (Rec & { id: string; name: string; area: string })[] = [];
       for (const r of sql.exec<{ data: string }>("SELECT data FROM events WHERE type = 'hike' AND slot IS NOT NULL").toArray()) {
-        let op: ReturnType<typeof hikeOpOf> = null;
-        try {
-          const x = JSON.parse(r.data) as unknown;
-          op = isRec(x) ? hikeOpOf(x) : null;
-        } catch {
-          op = null;
-        }
+        const x = rec(r.data, 'hike'), op = x && hikeOpOf(x);
         if (op && !op.rm) out.push(op);
       }
       return out;
@@ -526,7 +502,7 @@ function trailReads(sql: Sql): Omit<ShareSource, 'pack'> {
       const d = data('hike_trk', `hike_trk|${id}`), t = d && hikeTrkOf(d);
       return t ? { v: t.v, len: t.len, pts: t.pts, wpts: t.wpts } : null;
     },
-    trailPics: (slug) => (bySlug ??= standingPics(sql)).get(slug) ?? [],
+    trailPics: (slug) => (bySlug ??= standingPics(sql, rec)).get(slug) ?? [],
     cover: (slug) => {
       const d = data('hike_cover', `hike_cover|${slug}`);
       return (d && hikeCoverOf(d)?.pic) ?? null;

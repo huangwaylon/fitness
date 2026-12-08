@@ -1,5 +1,5 @@
 // The record's primitives (store.ts): its clock, meta, revision, the rows' writes and reads every part shares.
-import type { Who } from '../../app/src/lib/contract/api.ts';
+import { isWho, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import type { Keys } from './auth.ts';
@@ -107,6 +107,18 @@ export class StoreBase {
   setMeta(k: string, v: string): void {
     this.io.sql.exec('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', k, v);
   }
+  /** A meta key's JSON object (a kept count), or null: none, or not one (rowRec: told as the key). */
+  metaJson<T extends object = Rec>(k: string): T | null {
+    const raw = this.meta(k);
+    return raw ? (this.rowRec(raw, k) as T | null) : null;
+  }
+  setMetaJson(k: string, v: object): void {
+    this.setMeta(k, JSON.stringify(v));
+  }
+  /** Meta keys let go (a kept count: counted again from the rows when next asked). */
+  dropMeta(...ks: string[]): void {
+    this.io.sql.exec(`DELETE FROM meta WHERE k IN (${ks.map(() => '?').join(', ')})`, ...ks);
+  }
 
   /** The data revision (docs/backend.md#revision): an epoch, changed only when the record is rebuilt (an import over it, a restore). */
   rev(): string {
@@ -184,8 +196,13 @@ export class StoreBase {
 
   /** An op beaten by the one held (a board's, a book's, a food's, a decoration's): only its id kept, acknowledged. */
   stale(id: string): Reply {
-    this.io.sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+    this.markId(id);
     return { ok: true, duplicate: true };
+  }
+
+  /** An op's id known without its row (beaten, or its row kept already): a resend is a duplicate. */
+  markId(id: string): void {
+    this.io.sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
   }
 
   known(id: string): boolean {
@@ -203,6 +220,25 @@ export class StoreBase {
   /** A slot's row (its sender, type and data), or null. */
   slotRow(slot: string): { person: string; type: string; data: string } | null {
     return this.io.sql.exec<{ person: string; type: string; data: string }>('SELECT person, type, data FROM events WHERE slot = ?', slot).toArray()[0] ?? null;
+  }
+
+  /** A slot's row with its data as an object (rowRec: a corrupt one skipped, told as `tag`), or null. */
+  slotRec(slot: string, tag: string): { person: string; type: string; d: Rec } | null {
+    const r = this.slotRow(slot);
+    const d = r ? this.rowRec(r.data, tag) : null;
+    return d && r ? { person: r.person, type: r.type, d } : null;
+  }
+
+  /** The `events` rows `where` matches (`b` its binds) that a person sent, each one's data as an object (rowRec: a
+   *  corrupt one skipped, told as `tag`), as `parse` makes it (null: left out). */
+  rows<T>(tag: string, where: string, b: Bind[], parse: (d: Rec, r: { seq: number; person: Who; type: string }) => T | null | undefined): T[] {
+    const out: T[] = [];
+    for (const r of this.io.sql.exec<{ seq: number; person: string; type: string; data: string }>(`SELECT seq, person, type, data FROM events WHERE ${where}`, ...b).toArray()) {
+      const d = this.rowRec(r.data, tag);
+      const v = d && isWho(r.person) ? parse(d, { seq: Number(r.seq), person: r.person, type: r.type }) : null;
+      if (v != null) out.push(v);
+    }
+    return out;
   }
 
   /** At most `max` of the `events` rows `where` matches deleted (their seqs read first: a bounded write), and whether

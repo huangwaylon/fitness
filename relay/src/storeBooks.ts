@@ -1,7 +1,6 @@
 // The record's per-feature rules (store.ts keep): each op judged against the rows its slots hold (decor, board,
 // packing, wedding, やること, hikes, food, tallies, island days), and the caps' counts.
 import { isWho, type Who } from '../../app/src/lib/contract/api.ts';
-import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { decorAccept, decorOpOf, type DecorEntry } from '../../app/src/lib/contract/decor.ts';
 import { isTentPiece, tentAccept, tentOpOf, type TentEntry } from '../../app/src/lib/contract/tent.ts';
 import { isRoomScope, isStanding, layoutAccept, layoutOpOf, type LayoutEntry } from '../../app/src/lib/contract/layout.ts';
@@ -15,6 +14,7 @@ import { foodAccept, foodCustomOp, foodOp, foodRecipeOp, foodRepeatOp, repeatAcc
 import { isTally, mergeTally } from '../../app/src/lib/contract/tally.ts';
 import { isIslandDay, mergeIslandDay } from '../../app/src/lib/contract/island.ts';
 import { StoreBase } from './storeBase.ts';
+import { hikePicBook } from './img.ts';
 import type { Rec } from './sql.ts';
 
 /** The meal log's events, each one's latest op per id kept by its owner's rule (contract/food.ts foodAccept; a recipe's
@@ -51,12 +51,10 @@ export class StoreBooks {
     const e = { ...parse(d)!, who: me };
     const sc = typeof d.sc === 'string' ? d.sc : '';
     const slots = kind === 'room' ? [`decor|${sc}|${String(d.id)}`, `decor|${sc}|${String(d.id)}|l`] : kind === 'layout' ? [`decor|${sc}|${String(d.id)}`, 'decor|r|reset'] : [`decor||${String(d.id)}`];
-    const held: (DecorEntry | TentEntry | LayoutEntry)[] = [];
-    for (const r of this.b.io.sql.exec<{ person: string; data: string }>(`SELECT person, data FROM events WHERE slot IN (${slots.map(() => '?').join(', ')})`, ...slots).toArray()) {
-      const x = this.b.rowRec(r.data, 'decor');
-      const op = x && isWho(r.person) ? parse(x) : null;
-      if (op) held.push({ ...op, who: r.person } as DecorEntry | TentEntry | LayoutEntry);
-    }
+    const held = this.b.rows('decor', `slot IN (${slots.map(() => '?').join(', ')})`, slots, (x, r) => {
+      const op = parse(x);
+      return op && ({ ...op, who: r.person } as DecorEntry | TentEntry | LayoutEntry);
+    });
     const fam = kind === 'island' ? '' : kind === 'room' ? sc : sc === 'o' ? 'o' : null;
     const live = fam === null ? undefined : this.decorLive()[fam] ?? 0;
     if (kind === 'room') return tentAccept(held as TentEntry[], e as TentEntry, live);
@@ -68,28 +66,22 @@ export class StoreBooks {
    *  outdoors' pieces standing): meta `decor_live`, kept by each decor op (decorNote), counted from the rows when it
    *  isn't there (after a load or a reset). */
   decorLive(): Record<string, number> {
-    const raw = this.b.meta('decor_live');
-    if (raw) {
-      try {
-        const x = JSON.parse(raw) as unknown;
-        if (isRec(x)) return x as Record<string, number>;
-      } catch { /* counted again */ }
-    }
+    const kept = this.b.metaJson<Record<string, number>>('decor_live');
+    if (kept) return kept;
     const n: Record<string, number> = { '': 0, t: 0, u: 0, v: 0, o: 0 };
     const reset = this.layoutReset();
     for (const r of this.decorRows()) {
       const f = this.decorFamily(r.d, r.person, reset);
       if (f?.live) n[f.fam]++;
     }
-    this.b.setMeta('decor_live', JSON.stringify(n));
+    this.b.setMetaJson('decor_live', n);
     return n;
   }
 
   /** The layout's reset in force (its `at`; 0: none). */
   layoutReset(): number {
-    const r = this.b.io.sql.exec<{ data: string }>("SELECT data FROM events WHERE slot = 'decor|r|reset'").toArray()[0];
-    const x = r ? this.b.rowRec(r.data, 'decor') : null;
-    const op = x ? layoutOpOf(x) : null;
+    const r = this.b.slotRec('decor|r|reset', 'decor');
+    const op = r ? layoutOpOf(r.d) : null;
     return op?.sc === 'r' ? op.at : 0;
   }
 
@@ -110,26 +102,23 @@ export class StoreBooks {
   /** A kept decor op into the caps' counts (`was`: the row its slot held before): its family's count moves by what it
    *  stands for less what that row did. A reset lets the counts go (counted again, once, at the next op). */
   decorNote(me: Who, d: Rec, was: { person: string; data: string } | null): void {
-    if (d.sc === 'r') return void this.b.io.sql.exec("DELETE FROM meta WHERE k = 'decor_live'");
-    const raw = this.b.meta('decor_live');
-    if (!raw) return;
+    // (a reset, or a kept count that isn't one: let go, counted again at the next op)
+    const n = d.sc === 'r' ? null : this.b.metaJson<Record<string, number>>('decor_live');
+    if (!n) return this.b.dropMeta('decor_live');
     const reset = d.sc === 'o' ? this.layoutReset() : 0;
     const now = this.decorFamily(d, me, reset);
     const wx = was ? this.b.rowRec(was.data, 'decor') : null;
     const before = wx && was && isWho(was.person) ? this.decorFamily(wx, was.person, reset) : null;
     const delta = (now?.live ? 1 : 0) - (before?.live ? 1 : 0);
     if (!delta || !now) return;
-    // (a kept count that isn't one: let go, counted again at the next op, as after a reset)
-    const n = this.b.rowRec(raw, 'decor') as Record<string, number> | null;
-    if (!n) return void this.b.io.sql.exec("DELETE FROM meta WHERE k = 'decor_live'");
     n[now.fam] = (n[now.fam] ?? 0) + delta;
-    this.b.setMeta('decor_live', JSON.stringify(n));
+    this.b.setMetaJson('decor_live', n);
   }
 
   /** The admin's `decorcheck`: the caps' kept counts against the rows' (`fix`: the rows' taken). */
   decorCheck(o: Rec = {}): Record<string, unknown> {
     const kept = this.b.meta('decor_live');
-    this.b.io.sql.exec("DELETE FROM meta WHERE k = 'decor_live'");
+    this.b.dropMeta('decor_live');
     const counted = this.decorLive();
     if (kept && o.fix !== true) this.b.setMeta('decor_live', kept);
     return { ok: true, kept: kept ? JSON.parse(kept) : null, counted };
@@ -137,13 +126,10 @@ export class StoreBooks {
 
   /** Every board row's op (each post's latest), with who sent it. */
   boardRows(): (BoardEntry & { seq: number })[] {
-    const out: (BoardEntry & { seq: number })[] = [];
-    for (const r of this.b.io.sql.exec<{ seq: number; person: string; data: string }>("SELECT seq, person, data FROM events WHERE type = 'board'").toArray()) {
-      const x = this.b.rowRec(r.data, 'board');
-      const op = x ? boardOpOf(x) : null;
-      if (op && isWho(r.person)) out.push({ ...op, who: r.person, seq: r.seq });
-    }
-    return out;
+    return this.b.rows('board', "type = 'board'", [], (x, r) => {
+      const op = boardOpOf(x);
+      return op && { ...op, who: r.person, seq: r.seq };
+    });
   }
 
   /** A board op against the posts the record holds (contract/board.ts boardAccept): who may, and the cap. */
@@ -155,15 +141,9 @@ export class StoreBooks {
   packBook(trip: string): PackBook {
     const b = new PackBook();
     // (a trip id is [a-z0-9-]: nothing GLOB reads as a pattern)
-    const rows = this.b.io.sql.exec<{ person: string; type: string; data: string }>(
-      `SELECT person, type, data FROM events WHERE type IN (${PACK_TYPES.map(() => '?').join(', ')}) AND (slot GLOB ? OR slot GLOB ? OR slot GLOB ? OR slot = ?)`,
-      ...PACK_TYPES, `pack|${trip}|*`, `pack_chk|${trip}|*`, `pack_reset|${trip}|*`, `trip_note|${trip}`
-    ).toArray();
-    for (const r of rows) {
-      const x = this.b.rowRec(r.data, 'pack');
-      const row = x && isWho(r.person) ? packRowOf(r.type, x, r.person) : null;
-      if (row) b.put(row);
-    }
+    const rows = this.b.rows('pack', `type IN (${PACK_TYPES.map(() => '?').join(', ')}) AND (slot GLOB ? OR slot GLOB ? OR slot GLOB ? OR slot = ?)`,
+      [...PACK_TYPES, `pack|${trip}|*`, `pack_chk|${trip}|*`, `pack_reset|${trip}|*`, `trip_note|${trip}`], (x, r) => packRowOf(r.type, x, r.person));
+    for (const row of rows) b.put(row);
     return b;
   }
 
@@ -180,11 +160,7 @@ export class StoreBooks {
     if (!row) return { v: 'stale' };
     const b = new WedBook();
     const slots = wedNeeds(type, d);
-    for (const r of this.b.io.sql.exec<{ person: string; type: string; data: string }>(`SELECT person, type, data FROM events WHERE slot IN (${slots.map(() => '?').join(', ')})`, ...slots).toArray()) {
-      const x = this.b.rowRec(r.data, 'wedding');
-      const held = x && isWho(r.person) ? wedRowOf(r.type, x, r.person) : null;
-      if (held) b.put(held);
-    }
+    for (const held of this.b.rows('wedding', `slot IN (${slots.map(() => '?').join(', ')})`, slots, (x, r) => wedRowOf(r.type, x, r.person))) b.put(held);
     const isNew = row.type === 'wtask' && !b.rows.has(slots[0]);
     const tasks = isNew ? Number(this.b.io.sql.exec<{ n: number }>("SELECT count(*) AS n FROM events WHERE type = 'wtask'").toArray()[0]?.n ?? 0) : 0;
     return b.accept(row, tasks);
@@ -202,11 +178,7 @@ export class StoreBooks {
   }
   todoBook(): TodoBook {
     const b = new TodoBook();
-    for (const r of this.b.io.sql.exec<{ person: string; data: string }>("SELECT person, data FROM events WHERE type = 'todo'").toArray()) {
-      const x = this.b.rowRec(r.data, 'todo');
-      const row = x && isWho(r.person) ? todoRowOf('todo', x, r.person) : null;
-      if (row) b.put(row);
-    }
+    for (const row of this.b.rows('todo', "type = 'todo'", [], (x, r) => todoRowOf('todo', x, r.person))) b.put(row);
     return b;
   }
 
@@ -216,11 +188,7 @@ export class StoreBooks {
     const row = hikeRowOf('hike', d, me);
     if (!row) return { v: 'stale' };
     const b = new HikeBook();
-    for (const r of this.b.io.sql.exec<{ person: string; data: string }>("SELECT person, data FROM events WHERE type = 'hike'").toArray()) {
-      const x = this.b.rowRec(r.data, 'hike');
-      const held = x && isWho(r.person) ? hikeRowOf('hike', x, r.person) : null;
-      if (held) b.put(held);
-    }
+    for (const held of this.b.rows('hike', "type = 'hike'", [], (x, r) => hikeRowOf('hike', x, r.person))) b.put(held);
     return b.accept(row);
   }
   /** A `hike_pic` op against its slot's row and its sender's count (contract/hikePic.ts HikePicBook; hikePicLive): two
@@ -229,9 +197,8 @@ export class StoreBooks {
     const row = hikePicRowOf('hike_pic', d, me);
     if (!row) return { v: 'stale' };
     const b = new HikePicBook();
-    const h = this.b.slotRow(`hike_pic|${row.op.id}`);
-    const hx = h && isWho(h.person) ? this.b.rowRec(h.data, 'hike_pic') : null;
-    const held = hx ? hikePicRowOf('hike_pic', hx, h!.person as Who) : null;
+    const h = this.b.slotRec(`hike_pic|${row.op.id}`, 'hike_pic');
+    const held = h && isWho(h.person) ? hikePicRowOf('hike_pic', h.d, h.person) : null;
     if (held) b.put(held);
     return b.accept(row, this.hikePicLive()[me] ?? 0);
   }
@@ -239,35 +206,26 @@ export class StoreBooks {
   /** Each person's standing trail photos (HPIC_MAX's count): meta `hpic_live`, kept by each `hike_pic` op (hikePicNote),
    *  counted from the rows when it isn't there (after a load, or the 03:00 sweep, which lets it go: store.ts imgGc('hike')). */
   hikePicLive(): Partial<Record<Who, number>> {
-    const raw = this.b.meta('hpic_live');
-    const x = raw ? this.b.rowRec(raw, 'hpic_live') : null;
-    if (x) return x as Partial<Record<Who, number>>;
-    const b = new HikePicBook();
-    for (const r of this.b.io.sql.exec<{ person: string; data: string }>("SELECT person, data FROM events WHERE type = 'hike_pic'").toArray()) {
-      const rx = this.b.rowRec(r.data, 'hike_pic');
-      const row = rx && isWho(r.person) ? hikePicRowOf('hike_pic', rx, r.person) : null;
-      if (row) b.put(row);
-    }
+    const kept = this.b.metaJson<Partial<Record<Who, number>>>('hpic_live');
+    if (kept) return kept;
     const n: Partial<Record<Who, number>> = {};
-    for (const r of b.rows.values()) if (!r.op.rm) n[r.who] = (n[r.who] ?? 0) + 1;
-    this.b.setMeta('hpic_live', JSON.stringify(n));
+    for (const r of hikePicBook(this.b.io.sql, (d, w) => this.b.rowRec(d, w)).rows.values()) if (!r.op.rm) n[r.who] = (n[r.who] ?? 0) + 1;
+    this.b.setMetaJson('hpic_live', n);
     return n;
   }
 
   /** A `hike_pic` op kept: its sender's count moved (a photo set +1, its removal −1: only its sender removes it). */
   hikePicNote(me: Who, d: Rec): void {
-    const raw = this.b.meta('hpic_live');
-    const n = raw ? (this.b.rowRec(raw, 'hpic_live') as Partial<Record<Who, number>> | null) : null;
-    if (!n) return void this.b.io.sql.exec("DELETE FROM meta WHERE k = 'hpic_live'");
+    const n = this.b.metaJson<Partial<Record<Who, number>>>('hpic_live');
+    if (!n) return this.b.dropMeta('hpic_live');
     n[me] = Math.max(0, (Number(n[me]) || 0) + (d.rm === true ? -1 : 1));
-    this.b.setMeta('hpic_live', JSON.stringify(n));
+    this.b.setMetaJson('hpic_live', n);
   }
   /** A `hike_trk` against its hike's row and any track held (contract/hike.ts hikeTrkAccept). */
   hikeTrkTarget(d: Rec): 'append' | 'stale' {
-    const h = this.b.slotRow(`hike|${String(d.id)}`);
-    const hx = h && isWho(h.person) ? this.b.rowRec(h.data, 'hike') : null;
+    const h = this.b.slotRec(`hike|${String(d.id)}`, 'hike');
     const had = this.b.io.sql.exec('SELECT 1 AS x FROM events WHERE slot = ?', `hike_trk|${String(d.id)}`).toArray().length > 0;
-    return hikeTrkAccept(hx ? hikeRowOf('hike', hx, h!.person as Who) : null, had);
+    return hikeTrkAccept(h && isWho(h.person) ? hikeRowOf('hike', h.d, h.person) : null, had);
   }
 
   /** A meal, a repeat, a recipe or a custom food op against the entry's (the repeat's, the recipe's) latest op the record holds (its
@@ -292,17 +250,15 @@ export class StoreBooks {
 
   /** The op a meal's, a repeat's, a recipe's or a custom food's slot holds, with who sent it, or null. */
   foodHeld(type: FoodType, id: string): (NonNullable<ReturnType<(typeof FOOD_PARSE)[FoodType]>> & { who: Who }) | null {
-    const r = this.b.io.sql.exec<{ person: string; data: string }>('SELECT person, data FROM events WHERE slot = ?', `${type}|${id}`).toArray()[0];
-    if (!r || !isWho(r.person)) return null;
-    const op = FOOD_PARSE[type](this.b.rowRec(r.data, 'food'));
-    return op ? { ...op, who: r.person } : null;
+    const r = this.b.slotRec(`${type}|${id}`, 'food');
+    const op = r && isWho(r.person) ? FOOD_PARSE[type](r.d) : null;
+    return op ? { ...op, who: r!.person as Who } : null;
   }
 
   /** A `tally` (or a `tally_back`) of `who`'s as its slot keeps it (JSON): merged with the day's row held
    *  (contract/tally.ts mergeTally). */
   tallyKept(who: Who, d: Rec, type: 'tally' | 'tally_back' = 'tally'): string {
-    const held = this.b.io.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', `${type}|${who}|${String(d.date)}`).toArray()[0];
-    const h = held ? this.b.rowRec(held.data, 'tally') : null;
+    const h = this.b.slotRec(`${type}|${who}|${String(d.date)}`, 'tally')?.d;
     if (!h || !isTally(h) || !isTally(d)) return JSON.stringify(d);
     return JSON.stringify({ date: d.date, counts: mergeTally(h.counts, d.counts) });
   }
@@ -310,34 +266,20 @@ export class StoreBooks {
   /** An island day as kept over the row of the same person and day it replaces (contract/island.ts mergeIslandDay:
    *  what only grows, merged). */
   islandKept(who: Who, d: Rec): string {
-    const held = this.b.io.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', `island|${who}|${String(d.date)}`).toArray()[0];
-    const h = held ? this.b.rowRec(held.data, 'island') : null;
+    const h = this.b.slotRec(`island|${who}|${String(d.date)}`, 'island')?.d;
     if (!h || !isIslandDay(h) || !isIslandDay(d)) return JSON.stringify(d);
     return JSON.stringify(mergeIslandDay(h, d));
   }
 
-  /** `who`'s tally of `date` the record holds (its counts; none: empty). */
-  heldTally(who: Who, date: string): Record<string, number> {
-    const held = this.b.io.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', `tally|${who}|${date}`).toArray()[0];
-    const h = held ? this.b.rowRec(held.data, 'tally') : null;
-    return h && isTally(h) ? h.counts : {};
-  }
-
   /** A tally slot's counts as held (none: empty). */
   slotTally(slot: string): Record<string, number> {
-    const held = this.b.io.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', slot).toArray()[0];
-    const h = held ? this.b.rowRec(held.data, 'tally') : null;
+    const h = this.b.slotRec(slot, 'tally')?.d;
     return h && isTally(h) ? h.counts : {};
   }
 
   /** Every decor row (its seq, sender and data). */
   decorRows(): { seq: number; person: Who; d: Rec }[] {
-    const out: { seq: number; person: Who; d: Rec }[] = [];
-    for (const r of this.b.io.sql.exec<{ seq: number; person: string; data: string }>("SELECT seq, person, data FROM events WHERE type = 'decor'").toArray()) {
-      const x = this.b.rowRec(r.data, 'decor');
-      if (x && isWho(r.person)) out.push({ seq: r.seq, person: r.person, d: x });
-    }
-    return out;
+    return this.b.rows('decor', "type = 'decor'", [], (d, r) => ({ seq: r.seq, person: r.person, d }));
   }
 
   /** A layout reset's rows: the objects' and the chunks' ops it voids are dropped (their ids stay known): by their

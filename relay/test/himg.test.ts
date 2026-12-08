@@ -145,6 +145,15 @@ describe('hike_pic and hike_cover in the record', () => {
     expect(store.imgGc('food')).toMatchObject({ imgDel: 0, imgLive: 0 });
   });
 
+  it('the sweeps tell a stored row that isn’t JSON (rowRec), never skip it silently', () => {
+    const told: string[] = [];
+    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, corrupt: (w) => void told.push(w) });
+    db.sql.exec("INSERT INTO events (id, at, person, type, data, slot) VALUES ('x1', '2026-12-08T00:00:00.000Z', 'A', 'hike_pic', '{nope', 'hike_pic|p1'), ('x2', '2026-12-08T00:00:00.000Z', 'A', 'food_custom', 'nope', 'food_custom|c1')");
+    store.imgGc('hike');
+    store.imgGc('food');
+    expect(told).toEqual(['hike_pic', 'food']);
+  });
+
   it('a dump’s photo ops load by the book; the pictures stay out of the dump (himgload takes them back)', async () => {
     const a = await pic('G', 'p00000001');
     await store.imgPut('hike', 'G', await idOf(a.full), a.full);

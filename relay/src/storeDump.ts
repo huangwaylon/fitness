@@ -127,7 +127,7 @@ export class StoreDump {
         // (a record that keeps only the stored ledger has no rows to seed it from: never let go, 2026-12-07)
         if (empty && !rows.ledger && !this.shop.ledgerOnly()) this.ledger.clear();
         this.shop.shopForget();
-        this.b.io.sql.exec("DELETE FROM meta WHERE k IN ('decor_live', 'hpic_live')");
+        this.b.dropMeta('decor_live', 'hpic_live');
       }
       return out;
     });
@@ -174,11 +174,10 @@ export class StoreDump {
     if (type === 'board') {
       const op = boardOpOf(d);
       if (!op) return 'skipped';
-      const h = this.b.slotRow(`board|${op.id}`);
-      const hx = h && isWho(h.person) ? this.b.rowRec(h.data, 'board') : null;
-      const held = hx ? boardOpOf(hx) : null;
+      const h = this.b.slotRec(`board|${op.id}`, 'board');
+      const held = h && isWho(h.person) ? boardOpOf(h.d) : null;
       if (held && !boardBeats({ ...op, who: person }, { ...held, who: h!.person as Who })) {
-        sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+        this.b.markId(id);
         return 'had';
       }
     }
@@ -187,7 +186,7 @@ export class StoreDump {
     if (type === 'todo' && todoLegacy(d)) {
       const slot = todoSlot(d);
       if (!slot || this.b.slotRow(slot)) {
-        sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+        this.b.markId(id);
         return 'had';
       }
       this.b.put(id, at, person, type, raw || '{}', slot, null);
@@ -200,7 +199,7 @@ export class StoreDump {
         : isWedType(type) ? this.loadBeats(wedSlot(type, d), 'wedding', new WedBook(), wedRowOf, wedRowOf(type, d, person))
         : type === 'todo' ? this.loadBeats(todoSlot(d), 'todo', new TodoBook(), todoRowOf, todoRowOf(type, d, person))
         : this.loadBeats(hikeSlot(d), 'hike', new HikeBook(), hikeRowOf, hikeRowOf(type, d, person));
-      if (v === 'had') sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+      if (v === 'had') this.b.markId(id);
       if (v !== 'beats') return v;
     }
     let json = raw || '{}';
@@ -209,22 +208,22 @@ export class StoreDump {
       if (!FOOD_PARSE[type](d)) return 'skipped';
       const v = this.books.foodTarget(type, person, d);
       if (typeof v === 'string') {
-        sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+        this.b.markId(id);
         return 'had';
       }
       if (type === 'food_repeat') json = JSON.stringify(v.op); // with the skipped days of the one it replaces
       by = v.who; // (a recipe's or a custom food's edit: under its creator's name)
     }
     if (type === 'decor' && (decorOpOf(d) || tentOpOf(d) || layoutOpOf(d)) && this.books.decorTarget(person, d) !== 'append') {
-      sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id); // beaten (or past the cap): only its id is kept
+      this.b.markId(id); // beaten (or past the cap): only its id is kept
       return 'had';
     }
     const slot = eventSlot(type, person, subject, d, Date.parse(at));
-    const wasDecor = type === 'decor' && slot ? sql.exec<{ person: string; data: string }>('SELECT person, data FROM events WHERE slot = ?', slot).toArray()[0] ?? null : null;
+    const wasDecor = type === 'decor' && slot ? this.b.slotRow(slot) : null;
     if (slot && type !== 'decor' && type !== 'board' && !isFoodType(type) && !isPackType(type) && !isWedType(type) && type !== 'todo' && type !== 'hike' && type !== 'hike_pic') {
       const held = sql.exec<{ at: string }>('SELECT at FROM events WHERE slot = ?', slot).toArray()[0];
       if (held && held.at >= at) {
-        sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id); // a later one of the slot is there already
+        this.b.markId(id); // a later one of the slot is there already
         return 'had';
       }
       if (type === 'tally' || type === 'tally_back') json = this.books.tallyKept(person, d, type); // with the larger counts of the row it replaces
@@ -239,9 +238,8 @@ export class StoreDump {
    *  WedBook): `beats` it (or there's none), `had` (the held one beats it) or `skipped` (unreadable). */
   loadBeats<R>(slot: string | null, kind: string, book: { rows: Map<string, R>; put(r: R): void; merge(r: R): unknown }, rowOf: (type: string, d: Rec, who: Who) => R | null, row: R | null): 'beats' | 'had' | 'skipped' {
     if (!row || !slot) return 'skipped';
-    const h = this.b.slotRow(slot);
-    const hx = h && isWho(h.person) ? this.b.rowRec(h.data, kind) : null;
-    const held = hx ? rowOf(h!.type, hx, h!.person as Who) : null;
+    const h = this.b.slotRec(slot, kind);
+    const held = h && isWho(h.person) ? rowOf(h.type, h.d, h.person) : null;
     if (held) book.put(held);
     book.merge(row);
     return book.rows.get(slot) === row ? 'beats' : 'had';

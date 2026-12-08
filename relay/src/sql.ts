@@ -10,6 +10,8 @@ export interface Sql {
 }
 
 export type Rec = Record<string, unknown>;
+/** A stored row's data as an object, or null: a corrupt row, skipped and told as `where` (StoreBase rowRec). */
+export type RowRec = (data: string, where: string) => Rec | null;
 
 /** A refusal reply (`detail` when said). */
 export const fail = (error: ApiError, detail?: string): Fail => (detail ? { ok: false, error, detail } : { ok: false, error });
