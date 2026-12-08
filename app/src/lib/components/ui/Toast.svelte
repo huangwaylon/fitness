@@ -176,7 +176,7 @@
   }
   /* (with its :popover-open twin: the open banner's own rule above is one class stronger, and kept the 4px, the text's
      last character against the pill's edge) */
-  .banner.snack:not(:has(.act)), .banner.snack:not(:has(.act)):popover-open { padding-right: 14px; }
+  .banner.snack:not(.plain, :has(.act)), .banner.snack:not(.plain, :has(.act)):popover-open { padding-right: 14px; }
   .snack .pebble { width: 28px; height: 28px; background: none; }
   .snack .txt { overflow-wrap: anywhere; }
   /* its button: a leaf-tinted pill, 36 tall, its hit the bar's whole 44 */
