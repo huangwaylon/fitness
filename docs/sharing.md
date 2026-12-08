@@ -20,21 +20,45 @@ app, two ways to deliver. Decided 2026-12-08 (user + architecture/security/perf 
     `ALLOWED_ORIGINS`) and share-scoped photo routes.
 - **Calendar:** on hold (stays at umeway.github.io/ume/, textdb). `/cal/` reserved.
 
+## Status (2026-12-08)
+Relay and contract done: the kinds' `delivery`, the `trails` kind, its storage, `GET /pub`, the hardening. To come: the
+共有 page, the viewer and the publish scripts/workflow.
+
 ## The model
 The relay's `share` table and kind registry (`contract/share.ts` `SHARE_KINDS`, `relay/src/share.ts`) for every kind.
-A kind adds `delivery: 'live' | 'static'`. A static share also has:
-- `items`: what it shows, chosen by the owner (`trails`: trail slugs — guide or registered `u-<id>` — and per trail the
-  photo ids picked one by one). Nothing is in a share unless picked.
-- `secret`: 32 random bytes (base64url, 43 chars), made by the relay at `share_make`, shown only to members (the link).
-  Keys derive from it (HKDF-SHA-256): `k_enc` (AES-GCM-256), `k_name` (HMAC-SHA-256 for file names).
-- Link: `https://umeway.github.io/trails/#<secret>`. The fragment never reaches a server; the page never stores it.
+Each kind has `delivery: 'live' | 'static'` (`trip`, `trips` live; `trails` static, its one ref `all`;
+`SHARE_STATIC_KINDS`, `shareDelivery`). A static share also has (columns `secret`, `items` on `share`, schema step 19;
+in the dump as the row's last two):
+- `items` (`ShareTrailItem[]`: `{slug, pics, cover?}`, `shareTrailItemsOf`): trail slugs (`SHARE_GUIDE_SLUGS` or a
+  registered `u-<hike id>`), per trail the `hike_pic` ids picked one by one, optionally the card's photo. At most
+  `SHARE_TRAILS_MAX` 30 trails, `SHARE_TRAIL_PICS_MAX` 60 a trail, `SHARE_PICS_MAX` 300 in all; a photo once.
+  Nothing is in a share unless picked.
+- `secret`: 32 random bytes (base64url, 43 chars: `newShareSecret`, `isShareSecret`), made by the relay at `share_make`,
+  shown only to members (`ShareRow.secret`, the link; unchanged by `share_set`). Keys derive from it (HKDF-SHA-256):
+  `k_enc` (AES-GCM-256), `k_name` (HMAC-SHA-256 for file names). Its row's `token` is never served: `POST /share`
+  answers `gone` for a static kind.
+- Link: `https://umeway.github.io/trails/#<secret>` (`secretFromHash`). The fragment never reaches a server; the page
+  never stores it.
+- API (`/api`, any of the three keys): `share_list {}` lists every share of every kind (the 共有 page), `{kind, ref}`
+  one ref's; `share_make {kind: 'trails', ref: 'all', days, label?, items}`; `share_set {id, items?, label?, days?,
+  off?}`. A static share has no visits (they never reach the relay): `views` 0, `first`/`last` null.
 
 ## Publish (static kinds)
-1. **Relay** `GET /pub` (Bearer `PUB_KEY`: its own Worker secret, its own check like `HEALTH_TOKEN`, never a person's
-   role; read budget asked first): the live static shares (not off, not expired), each `{id, kind, secret, version,
-   snapshot}`; the snapshot built by the kind's whitelist (fail closed over `max`). `trails`: the guide trails' public
-   fields, a registered hike's (name, area, figures, track; never notes, `ref`, who, start times, dates), the picked
-   photos' ids and sizes, the chosen cover. Contract `pub.ts` in contract/ (to come), `v: 1`, additive changes only.
+1. **Relay** `GET /pub` (Bearer `PUB_KEY`: its own Worker secret, constant-time like `HEALTH_TOKEN`, never a person's
+   role; anything else 404; the read budget asked first: `503 {error: 'budget'}`): `PubReply` `{v: 1, shares:
+   [{id, kind, secret, version, snapshot}]}` (`contract/pub.ts`, `pubReplyOf`; additive changes only), the live static
+   shares (not off, not expired), oldest first. `version`: 16 hex of SHA-256 over the kind and snapshot (`pubVersion`:
+   unchanged content, unchanged version). The snapshot is the kind's whitelist (`shareSnapshot`; one over `max` 2 M
+   chars or unbuildable is left out, logged `pub` `skipped`: fail closed). `trails` (`{trails: SharedTrail[]}`,
+   `sharedTrails`; read back with `sharedTrailsOf`): per picked trail still standing, `{key, guide, pics, cover}` for
+   a guide trail (its slug only: the publish takes its public fields from the build, `PUB_GUIDE_FIELDS`: never `plan`
+   or `walked`; the shipped AllTrails photos never) or `{key, hike, pics, cover}` for a registered hike (`hike`: name,
+   area, `km`, `gainM`, `downM`, `time`, `diff`, `track`; never notes, `ref`, `src`, status, who, start times, dates;
+   `key` `u1`, `u2`… in the share's order, never the hike's id, which carries its time). `pics`: each picked photo still
+   standing on that trail, `{img, w, h}` (`img` the `/himg/<img>` id; never the `hike_pic` id); `cover`: the share's
+   pick, else the trail's chosen cover if picked, else null. The publish's `/himg/<id>` reads with the same Bearer skip
+   the network's minute (not the day's gate). `PUB_KEY`: ~/.config/island-fund/keys, the same on the live and test
+   copies.
 2. **Workflow** in umeway (`schedule` nightly + `workflow_dispatch` without inputs; no `pull_request`): checkout fitness at
    `fitness.lock`, `npm ci`, fetch `/pub` (`::add-mask::` every secret; never print names), fetch each picked photo once
    (`/himg`), re-encode (thumb 640 px, full 1600 px), encrypt every file per share (random 96-bit IV, AAD = share id
@@ -53,9 +77,11 @@ at once, blob URLs freed off screen, nothing decrypted kept in Cache Storage. CS
 tile hosts), `referrer no-referrer`. First load ≤ 150 KB gz JS.
 
 ## Relay hardening (also for today's links)
-`POST /share` and `GET /himg|/img/<id>` answer before any Durable Object call when the account's day is past 60 % of
-the Worker or DO requests (`cfUsage.ts`, isolate-cached), and limit one network per isolate. Only counted visits log a
-`share` line.
+`POST /share` and `GET /himg|/img/<id>` answer before any Durable Object call (`relay/src/gate.ts`): 503 when the
+account's day is past 60 % of the Worker or DO requests (`cfUsage.ts`'s isolate copy, never awaited: read again in the
+background when stale; no reading, open), 429 past a network's minute in the isolate (`ipNet`; `POST /share` 30, the
+pictures 120: a member's phone opens many photos at once). `/share` answers `{ok: false, error: 'busy'}` with CORS.
+Logged `gate.refused` (`day` / `net`, the route) at most a line a minute. Only counted visits log a `share` line.
 
 ## Not shared, ever
 Health, money, guest-only data, `{p:}` values, who did what, YAMAP identity, other AllTrails users' photos (the bundled

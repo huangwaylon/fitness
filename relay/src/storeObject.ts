@@ -16,6 +16,7 @@ import { isToken, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { errData, errName, ROWS_DAY, WRITE_SHED_PCT } from './log.ts';
 import type { ShareReadIn } from './share.ts';
 import type { ShareReadReply } from '../../app/src/lib/contract/share.ts';
+import type { PubReply } from '../../app/src/lib/contract/pub.ts';
 import { after, backoff, BOTS as BOT_NAMES, due, nextSlotAt, NO_STATE, runArchive, runBots, slotOf, type ArchiveRun, type ArchiveState } from './archive.ts';
 import { HPH_CURSOR, runHikePhotos } from './hikeBak.ts';
 import type { ImgCursor } from './img.ts';
@@ -392,6 +393,22 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     const r = await this.core.share.read(i);
     if (r.why === 'counted') this.log([{ e: 'share', l: 1, d: { op: 'read', kind: r.kind ?? 'other', ok: r.reply.ok, why: r.why, ms: Date.now() - t0 } }]);
     return this.meter({ status: r.status, reply: r.reply });
+  }
+
+  /** RPC from `GET /pub` (index.ts: its key checked): the live static shares (share.ts pub), the read budget asked first
+   *  (log.ts reads: past its shed share, `budget`; the log not answering counts as over). Logged `pub` (counts only:
+   *  never an id, a secret or a snapshot). */
+  async pubRead(): Promise<{ status: number; body: string }> {
+    const t0 = Date.now();
+    if ((await this.budget()).rshed !== false) {
+      this.log([{ e: 'pub', l: 2, d: { ok: false, why: 'budget', ms: Date.now() - t0 } }]);
+      return { status: 503, body: JSON.stringify({ ok: false, error: 'budget' }) };
+    }
+    const r = await this.core.share.pub();
+    const reply: PubReply = { v: 1, shares: r.shares };
+    const body = JSON.stringify(reply);
+    this.log([{ e: 'pub', l: r.skipped ? 2 : 1, d: { ok: true, n: r.shares.length, skipped: r.skipped, kB: Math.round(body.length / 1024), ms: Date.now() - t0 } }]);
+    return this.meter({ status: 200, body });
   }
 
   /** The places tick under way (one at a time: a slow one never overlaps the next). */

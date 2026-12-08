@@ -56,9 +56,10 @@ export class NetLimiter {
 /** The gate's verdict for a request: null (through), 503 (the day), 429 (the network). */
 export type GateOut = null | 503 | 429;
 export function gateOf(limits: Record<GateRoute, NetLimiter>, usage: () => Usage | null, now: () => number) {
-  return (route: GateRoute, ip: string): GateOut => {
+  /** `net` false: the network's minute skipped (the publish workflow's picture reads, PUB_KEY's). */
+  return (route: GateRoute, ip: string, net = true): GateOut => {
     const t = now();
     if (overDay(usage(), t)) return 503;
-    return limits[route].over(ip, t) ? 429 : null;
+    return net && limits[route].over(ip, t) ? 429 : null;
   };
 }

@@ -74,6 +74,7 @@ relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look`
 | `events` | `events: [{id, type, data, group?}]` (≤ `EVENTS_MAX`, group ≤ `GROUP_MAX`) | `{ok, results, wallets?, ledgers?, field?}` |
 | `snapshot` | `since?`, `fseq?`, `page?` (≤ `SNAPSHOT_PAGE_MAX`), `after?` | `{ok, me, now, rev, rows, next?, wallets?, ledgers?, field?}` |
 | `uploads` / `whoami` / `health` | (`health`: no key) | last 20 audit rows / `{me, build}` / `{build}` |
+| `share_list` / `share_make` / `share_set` / `share_visits` | 共有 ([sharing](sharing.md#the-model), `contract/share.ts`): `share_list {kind?, ref?}` (neither: every share), `share_make {kind, ref, days, label?, items?}` (a static kind's `items` required: it gets a `secret`), `share_set {id, days?, label?, off?, items?}`, `share_visits {id}` | `{ok, rows}` / `{ok, row}` (`row.secret`, `row.items` on a static share) / `{ok, row, visits}` |
 | `paircode` / `pairredeem` / `finlog` | the money's ([finance](finance.md#api)): a code redeems for the member's own key; `snapshot` `kinds: 'fin'` its rows alone | |
 
 <a id="groups"></a>A **group** (the shop's 全部, a room's change) commits all or none (`detail: 'group'`). **Keys:**

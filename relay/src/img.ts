@@ -288,13 +288,13 @@ export async function imgPostRoute(req: Request, env: ImgEnv): Promise<Response>
 }
 
 /** `GET /img/<id>` (`/himg/<id>`): the bytes (no key), cached a year by the browser alone; 404 when gone. Unlogged. */
-export async function imgGetRoute(req: Request, id: string, env: { allowed: string; get(id: string): Promise<{ type: string; bytes: Uint8Array } | null>; gate?: (req: Request) => 503 | 429 | null }): Promise<Response> {
+export async function imgGetRoute(req: Request, id: string, env: { allowed: string; get(id: string): Promise<{ type: string; bytes: Uint8Array } | null>; gate?: (req: Request) => 503 | 429 | null | Promise<503 | 429 | null> }): Promise<Response> {
   const cors = corsOf(req.headers.get('Origin'), env.allowed) ?? {};
   const base = { ...cors, Vary: 'Origin', 'X-Content-Type-Options': 'nosniff' };
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method not allowed', { status: 405, headers: { ...base, Allow: 'GET' } });
   if (!isImgId(id)) return new Response('not found', { status: 404, headers: base });
   // (the account's day or this network past the gate's, gate.ts: before the record)
-  const shut = env.gate?.(req);
+  const shut = await env.gate?.(req);
   if (shut) return new Response('busy', { status: shut, headers: { ...base, 'Cache-Control': 'no-store', 'Retry-After': '60' } });
   const r = await env.get(id).catch(() => undefined);
   if (r === undefined) return new Response('unavailable', { status: 503, headers: { ...base, 'Cache-Control': 'no-store' } });

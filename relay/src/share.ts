@@ -11,10 +11,11 @@ import { ISO_AT, isWho, type Fail, type Who } from '../../app/src/lib/contract/a
 import { localDateAt } from '../../app/src/lib/contract/tokyo.ts';
 import { hikeOpOf, hikeTrkOf } from '../../app/src/lib/contract/hike.ts';
 import { hikeCoverOf, hikePicOf } from '../../app/src/lib/contract/hikePic.ts';
+import { pubVersion, type PubShare } from '../../app/src/lib/contract/pub.ts';
 import {
   devOf, isBotUa, isShareId, isShareKind, isSharePreset, isShareRef, isShareToken, newShareId, newShareToken, shareExp, shareLabel, shareSnapshot, SHARE_KINDS, SHARE_MAKE_KINDS,
   SHARE_ENDED_KEEP_MS, SHARE_LABEL_MAX, SHARE_LIVE_MAX, SHARE_LIVE_PER_REF, SHARE_READ_MAX, SHARE_REPEAT_MS, SHARE_VISITS_KEPT, SHARE_VISITS_SHOWN,
-  isShareSecret, newShareSecret, shareItemsOf, type ShareItems, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type ShareReadReply, type ShareRow, type ShareVisit
+  isShareSecret, newShareSecret, shareItemsOf, SHARE_STATIC_KINDS, type ShareItems, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type ShareReadReply, type ShareRow, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
 
 type Rec = Record<string, unknown>;
@@ -323,6 +324,34 @@ export class ShareCore {
       if ((Number(r.views) + 1) % SHARE_TRIM_EVERY === 0) this.io.sql.exec('DELETE FROM share_visit WHERE id = ? AND seq NOT IN (SELECT seq FROM share_visit WHERE id = ? ORDER BY at DESC, seq DESC LIMIT ?)', r.id, r.id, SHARE_VISITS_KEPT);
       return 'counted';
     });
+  }
+
+  // ---------------------------------------------------------------- GET /pub
+
+  /** `GET /pub`'s shares (contract/pub.ts): every static share live now (not off, not expired), its snapshot built
+   *  from its items through the kind's whitelist (contract/share.ts shareSnapshot); one that can't be built or is over
+   *  the kind's `max` left out (fail closed: the publish then takes it down), counted in `skipped`. Reads the share
+   *  table, and per share only the rows its items name (by slot). */
+  async pub(): Promise<{ shares: PubShare[]; skipped: number }> {
+    const now = this.io.now(), src = this.source;
+    const rows = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE secret IS NOT NULL AND off_at IS NULL AND exp > ? AND kind IN (${SHARE_STATIC_KINDS.map(() => '?').join(', ')}) ORDER BY at, id`, iso(now), ...SHARE_STATIC_KINDS).toArray();
+    const shares: PubShare[] = [];
+    let skipped = 0;
+    for (const r of rows) {
+      let snapshot: Record<string, unknown> | null = null;
+      try {
+        snapshot = src && isShareKind(r.kind) && isShareSecret(r.secret) ? shareSnapshot(r.kind, src, itemsOf(r)) : null;
+      } catch {
+        snapshot = null;
+      }
+      if (!snapshot) {
+        skipped++;
+        continue;
+      }
+      const kind = r.kind as ShareKind;
+      shares.push({ id: r.id, kind, secret: r.secret!, version: await pubVersion(kind, snapshot), snapshot });
+    }
+    return { shares, skipped };
   }
 
   // ---------------------------------------------------------------- the sweep and the backup

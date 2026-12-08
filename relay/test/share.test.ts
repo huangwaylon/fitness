@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_V, StoreCore, type Sql } from '../src/store.ts';
 import { GONE, ipNet, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, shareRoute, type ShareReadIn } from '../src/share.ts';
-import { SHARE_LIVE_PER_REF, SHARE_VISITS_KEPT, type ShareRow } from '../../app/src/lib/contract/share.ts';
+import { SHARE_KINDS, SHARE_LIVE_PER_REF, SHARE_VISITS_KEPT, type ShareRow } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';
 
 const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
@@ -493,5 +493,62 @@ describe('a static share (`trails`)', () => {
     expect(s.schemaV()).toBe(SCHEMA_V);
     expect((s.handle({ key: KEY_A, action: 'share_list' }, 0) as unknown as { rows: ShareRow[] }).rows).toEqual([t]);
     expect((s.handle({ key: KEY_A, action: 'share_make', kind: 'trails', ref: 'all', days: 7, items: [] }, 0) as { ok: boolean }).ok).toBe(true);
+  });
+});
+
+describe('GET /pub (ShareCore.pub)', () => {
+  const T = T0 - 60_000;
+  const ev = (key: string, id: string, type: string, data: Record<string, unknown>) => expect(api(key, 'event', { id, type, data }).ok, `${type} ${id}`).toBe(true);
+  const IMG = (c: string) => c.repeat(32);
+  const seed = () => {
+    ev(KEY_A, 'e1', 'hike', { id: 'hmwoe44dcabcd', at: T, name: '御岳山', area: '奥多摩', status: 'done', date: '2026-11-01', src: 'yamap', ref: 'a12345', km: 9.5, gainM: 800, notes: 'ume と 7:10 駐車' });
+    ev(KEY_A, 'e2', 'hike_trk', { id: 'hmwoe44dcabcd', v: 1, len: 5000, pts: [[139.1, 35.6, 400], [139.2, 35.7, 900]], wpts: [] });
+    ev(KEY_B, 'e3', 'hike_pic', { id: 'pa000001', at: T, slug: 'u-hmwoe44dcabcd', img: IMG('a'), th: IMG('b'), w: 1600, h: 1200 });
+    ev(KEY_C, 'e4', 'hike_pic', { id: 'pa000002', at: T, slug: 'ono-yama', img: IMG('c'), th: IMG('d'), w: 1600, h: 900 });
+    ev(KEY_A, 'e5', 'hike_cover', { slug: 'ono-yama', pic: 'pa000002' });
+  };
+  const trails = (items: unknown[], o: Record<string, unknown> = {}) => api(KEY_A, 'share_make', { kind: 'trails', ref: 'all', days: 30, items, ...o }).row as ShareRow;
+
+  it('the live static shares, each with its secret, version and whitelisted snapshot; never an off, expired or live-kind link', async () => {
+    seed();
+    const a = trails([{ slug: 'u-hmwoe44dcabcd', pics: ['pa000001'] }, { slug: 'ono-yama', pics: ['pa000002'] }]);
+    const off = trails([]), soon = trails([], { days: 7 });
+    api(KEY_A, 'share_set', { id: off.id, off: true });
+    make();
+    now += 8 * DAY;
+    const r = await store.share.pub();
+    expect(r.skipped).toBe(0);
+    expect(r.shares.map((s) => s.id)).toEqual([a.id]);
+    expect(soon.id).not.toBe(a.id);
+    const [s] = r.shares;
+    expect(s).toEqual({
+      id: a.id, kind: 'trails', secret: a.secret, version: expect.stringMatching(/^[0-9a-f]{16}$/),
+      snapshot: {
+        trails: [
+          { key: 'u1', hike: { name: '御岳山', area: '奥多摩', km: 9.5, gainM: 800, track: { v: 1, len: 5000, pts: [[139.1, 35.6, 400], [139.2, 35.7, 900]], wpts: [] } }, pics: [{ img: IMG('a'), w: 1600, h: 1200 }], cover: null },
+          { key: 'ono-yama', guide: 'ono-yama', pics: [{ img: IMG('c'), w: 1600, h: 900 }], cover: IMG('c') }
+        ]
+      }
+    });
+    for (const never of ['ume', '2026-11-01', 'a12345', 'hmwoe44dcabcd', 'pa00000', IMG('b')]) expect(JSON.stringify(s.snapshot), never).not.toContain(never);
+    // the same content, the same version; a change (a photo removed), another
+    expect((await store.share.pub()).shares[0].version).toBe(s.version);
+    ev(KEY_B, 'e6', 'hike_pic', { id: 'pa000001', at: T + 1, rm: true });
+    const v2 = (await store.share.pub()).shares[0];
+    expect(v2.version).not.toBe(s.version);
+    expect((v2.snapshot.trails as { pics: unknown[] }[])[0].pics).toEqual([]);
+  });
+
+  it('a snapshot over its kind’s max is left out (fail closed), counted', async () => {
+    trails([{ slug: 'ono-yama', pics: [] }]);
+    const def = SHARE_KINDS.trails as unknown as { max: number };
+    const max = def.max;
+    def.max = 10;
+    try {
+      expect(await store.share.pub()).toEqual({ shares: [], skipped: 1 });
+    } finally {
+      def.max = max;
+    }
+    expect((await store.share.pub()).shares).toHaveLength(1);
   });
 });

@@ -3,7 +3,7 @@
 // Hibernation API, so an idle connection costs nothing; a phone connects only while the app is on screen.
 import { DurableObject } from 'cloudflare:workers';
 import { HB_PING, HB_PONG, LIVE_V, LIVE_VS, type Notice, type RecordMark, type Gone, type Who } from '../../app/src/lib/contract/live-protocol.ts';
-import { admission, originAllowed, roleOfKey, subprotocolOf, TICKET_HEADER } from './auth.ts';
+import { admission, bearerOf, originAllowed, roleOfKey, subprotocolOf, TICKET_HEADER, tokenOk } from './auth.ts';
 import { HELLO_MS, RoomCore, SILENT_MS, type Acked, type DayIndex, type Held, type Kept, type Meta, type Music, type Pres, type SgRow } from './room.ts';
 import { IslandStore } from './storeObject.ts';
 import { ARCHIVE_CRON } from './archive.ts';
@@ -44,6 +44,10 @@ export interface Env {
   WRITES_SHED_PCT?: string;
   /** The health workflow's token for `/health/log` (a secret: counts only). Unset: no `/health/log`. */
   HEALTH_TOKEN?: string;
+  /** The publish workflow's token for `GET /pub` (docs/sharing.md "Publish": the static shares' secrets and snapshots;
+   *  a secret of its own, never a person's key; its `/himg/<id>` reads skip the network's minute). Unset or under 32
+   *  characters: no `/pub`. */
+  PUB_KEY?: string;
   /** Comma-separated page origins allowed to connect (localhost is always allowed). */
   ALLOWED_ORIGINS: string;
   /** The person keys (secrets). Unset = nobody gets in. */
@@ -454,8 +458,8 @@ export default {
       return imgPostRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`img:${r}`, Number(env.IMG_DAY_MAX) || IMG_DAY_MAX), put: (r, id, b) => record(env).imgPut(r, id, b), log, now: Date.now });
     }
     // the keyless public routes' gate (gate.ts): the account's day, then the network's minute, before any object
-    const gated = (route: GateRoute, path: 'share' | 'img' | 'himg') => (ip: string) => {
-      const out = publicGate(env, ctx, log)(route, ip);
+    const gated = (route: GateRoute, path: 'share' | 'img' | 'himg', net = true) => (ip: string) => {
+      const out = publicGate(env, ctx, log)(route, ip, net);
       if (out) refusal('gate.refused', out === 503 ? 'day' : 'net', log, undefined, path);
       return out;
     };
@@ -464,7 +468,7 @@ export default {
     if (url.pathname === '/himg') {
       return imgPostRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`himg:${r}`, Number(env.HIMG_DAY_MAX) || HIMG_DAY_MAX), put: (r, id, b) => record(env).himgPut(r, id, b), log, now: Date.now, kind: HIKE });
     }
-    if (url.pathname.startsWith('/himg/')) return imgGetRoute(req, url.pathname.slice(6), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).himgGet(id), gate: (r) => gated('img', 'himg')(ipOf(r)) });
+    if (url.pathname.startsWith('/himg/')) return imgGetRoute(req, url.pathname.slice(6), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).himgGet(id), gate: async (r) => gated('img', 'himg', !(await pubKeyOk(r, env)))(ipOf(r)) });
     if (url.pathname === '/grade') return gradeRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', off: env.GRADE_OFF === '1', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`grade:${r}`, Number(env.GRADE_DAY_MAX) || 250), ai: env.AI, log, now: Date.now });
     if (url.pathname === '/hiking') return hikeRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`hike:${r}`, HIKE_DAY_MAX), fetch: (u, i) => fetch(u, i), log, now: Date.now });
     if (isPushPath(url.pathname)) return pushRoute(req, url.pathname, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), op: (op, who, b) => record(env).pushOp(op, who, b) });
@@ -480,6 +484,13 @@ export default {
         allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), read: () => record(env).jobsRead(),
         usage: () => cfUsage(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token: env.CF_ANALYTICS_TOKEN, log: (e) => log([e]) })
       });
+    }
+    // the publish workflow's read of the static shares (docs/sharing.md "Publish"): its own key, else not found
+    if (url.pathname === '/pub') {
+      if (req.method !== 'GET') return new Response('method not allowed', { status: 405, headers: { Allow: 'GET' } });
+      if (!(await pubKeyOk(req, env))) return new Response('not found', { status: 404 });
+      const r = await record(env).pubRead().catch(() => null);
+      return new Response(r ? r.body : JSON.stringify({ ok: false, error: 'unavailable' }), { status: r ? r.status : 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
     if (url.pathname === '/share') return shareRoute(req, env.ALLOWED_ORIGINS ?? '', (i) => record(env).shareRead(i), gated('share', 'share'));
     // (with the saved places' list's age, hours: places-pull.yml is its only reader, its-bot's dispatch its only trigger
@@ -517,6 +528,8 @@ function publicGate(env: Env, ctx: ExecutionContext, log: (evs: RelayEvent[]) =>
   return gateOf(netLimits, () => usageNow(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token: env.CF_ANALYTICS_TOKEN, log: (e) => log([e]) }, (p) => ctx.waitUntil(p)), Date.now);
 }
 const ipOf = (req: Request): string => req.headers.get('CF-Connecting-IP') ?? '';
+/** Whether a request carries PUB_KEY (constant time, auth.ts tokenOk; one under 32 characters is none). */
+const pubKeyOk = async (req: Request, env: Env): Promise<boolean> => (env.PUB_KEY?.trim().length ?? 0) >= 32 && (await tokenOk(bearerOf(req), env.PUB_KEY));
 
 /** The refusals the Worker answers itself, counted per isolate (event, why and route): the first said at once, the
  *  rest at most once a minute (the count since the last line), so a flood costs the log one row a minute, not one each. */

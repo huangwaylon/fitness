@@ -47,11 +47,12 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `/room` | The live WebSocket; admitted by a ticket the phone signs with its key (`contract/ticket.ts`) |
 | `/log` | The app's log lines |
 | `/stt`, `/grade` | Speech-to-text and speaking grades (Workers AI, daily caps) |
-| `/img`, `/img/<id>` | Custom food photos |
+| `/img`, `/img/<id>`, `/himg`, `/himg/<id>` | Custom food photos, トレイル's photos (the `<id>` reads keyless, behind the public gate) |
 | `/hiking` | Reads a YAMAP link (writes nothing) |
 | `/places`, `/places/pics`, `/places/status` | Saved places (read; the list and details arrive by `/admin` from Actions) |
 | `/jobs` | The scheduled jobs' status and the Cloudflare usage (ボット → Jobs) |
-| `/share` | Public share links |
+| `/share` | Public share links (live kinds: `trips`), behind the public gate ([sharing](sharing.md#relay-hardening-also-for-todays-links)) |
+| `GET /pub` | The publish workflow's read of the static shares (`trails`): Bearer `PUB_KEY` ([sharing](sharing.md#publish-static-kinds)) |
 | `/api/push`, `/api/push/subscribe` … | Web Push for やること reminders (`contract/push.ts`) |
 | `/health`, `/health/log` | Liveness and the health workflow's check |
 | `/admin` | Signed admin ops (`relay/scripts/record.ts`) |

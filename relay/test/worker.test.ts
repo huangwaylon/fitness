@@ -179,6 +179,28 @@ describe('the other routes', () => {
     expect(calls['STORE.shareRead']).toEqual([[{ t: 'a'.repeat(22), self: false, ip: '203.0.113.7', ua: 'UA', cc: '' }]]);
   });
 
+  it('/pub: 404 without its own key (none set, a short one, a wrong one, a person’s); with it, the record’s answer, no-store; 503 when the record fails', async () => {
+    const PUB = 'f0'.repeat(32);
+    store.pubRead = () => (rec('STORE.pubRead'), Promise.resolve({ status: 200, body: '{"v":1,"shares":[]}' }));
+    const get = (token: string, env = envOf({ PUB_KEY: PUB })) => call('/pub', { headers: { Authorization: `Bearer ${token}` } }, env);
+    expect((await get(PUB, envOf())).status).toBe(404);
+    expect((await get('short', envOf({ PUB_KEY: 'short' }))).status).toBe(404);
+    expect((await get('f1'.repeat(32))).status).toBe(404);
+    expect((await get(KEY_A)).status).toBe(404);
+    expect(calls['STORE.pubRead']).toBeUndefined();
+    const res = await get(PUB);
+    expect([res.status, await res.text(), res.headers.get('Cache-Control')]).toEqual([200, '{"v":1,"shares":[]}', 'no-store']);
+    expect((await call('/pub', { method: 'POST', headers: { Authorization: `Bearer ${PUB}` } }, envOf({ PUB_KEY: PUB }))).status).toBe(405);
+    store.pubRead = () => Promise.reject(new Error('reset'));
+    expect((await get(PUB)).status).toBe(503);
+    // the publish's picture reads skip the network's minute (never the day's)
+    store.himgGet = () => Promise.resolve(null);
+    const himg = (auth: string) => call(`/himg/${'a'.repeat(32)}`, { headers: { 'CF-Connecting-IP': '192.0.2.77', Authorization: `Bearer ${auth}` } }, envOf({ PUB_KEY: PUB }));
+    for (let i = 0; i < GATE_PER_MINUTE.img; i++) expect((await himg('nope')).status).toBe(404);
+    expect((await himg('nope')).status).toBe(429);
+    expect((await himg(PUB)).status).toBe(404);
+  });
+
   it('/share, /img/<id>, /himg/<id>: busy before the record past a network’s minute (429) or the account’s 60 % (503), told once a minute', async () => {
     store.shareRead = (i: never) => (rec('STORE.shareRead', i), Promise.resolve({ status: 200, reply: { ok: false, error: 'gone', why: 'off' } }));
     store.himgGet = (id: never) => (rec('STORE.himgGet', id), Promise.resolve(null));

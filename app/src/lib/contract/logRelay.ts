@@ -28,6 +28,10 @@ const RELAY_EVENTS = {
   // (2026-12-08) the keyless public routes' gate (relay/src/gate.ts): refused before any object, the account's day
   // past 60 % of its Worker or DO requests (day) or a network past its minute (net); route: which; n since the last line
   "gate.refused": { src: 'r', f: { why: ['day', 'net'], route: ['share', 'img', 'himg'], n: 'n' } },
+  // (2026-12-08) `GET /pub` (relay/src/share.ts pub, docs/sharing.md "Publish"): the publish workflow's read, the live
+  // static shares (n), those left out (skipped: a snapshot not built or over its max), the reply's size (kB), or refused
+  // over the read budget (why: budget); never an id, a secret or a snapshot
+  pub: { src: 'r', f: { ok: 'b', why: ['budget'], n: 'n', skipped: 'n', kB: 'n', ms: 'n' } },
   // a hello welcomed: the page's build, protocol revision and seat tables (b pr sv), whether its person already had a
   // socket in (re: presence re), the room's sockets, the builds of the others here (bA bB bG)
   "ws.hello": { src: 'r', f: { b: 't', pr: 'n', sv: 't', re: 'b', socks: 'n', bA: 't', bB: 't', bG: 't', dv: 't' } },
