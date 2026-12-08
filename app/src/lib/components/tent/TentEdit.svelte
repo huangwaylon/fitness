@@ -702,10 +702,22 @@
     toasts.show(t('tent.cleared', { n }), UNDO_MS, { action: { label: t('common.undo'), run: () => void takeBack(key) } });
   }
 
-  /** The saved arrangements' sheet: the slots, or one slot's 保存 (its name), 呼び出す or 削除 asked. */
+  /** The saved arrangements' sheet: the slots, then a slot's step in the same paper (‹ back to the slots, ✕ closes, one
+   *  verb: no キャンセル): 保存 (its name: a changed one asks before ‹ or ✕ throws it away), 呼び出す or 削除 asked. */
   let savesOpen = $state(false);
   let saving = $state<{ k: 'list' } | { k: 'save' | 'load' | 'del'; n: number }>({ k: 'list' });
   let saveDraft = $state('');
+  let saveWas = '';
+  let savesSheet: { guard(run: () => void): void } | undefined = $state();
+  const saveDirty = () => savesOpen && saving.k === 'save' && saveDraft !== saveWas;
+  const savesTitle = $derived(saving.k === 'save' ? t('tent.saveTitle') : saving.k === 'load' ? t('tent.load') : saving.k === 'del' ? t('tent.saveDelete') : t('tent.saves'));
+  const savesStep = $derived(saving.k === 'list' ? null : { to: t('tent.saves'), back: () => savesSheet?.guard(() => (saving = { k: 'list' })) });
+  const savesVerb = $derived.by(() => {
+    if (saving.k === 'list') return undefined;
+    const { k, n } = saving;
+    if (k === 'save') return { label: t('common.save'), hook: 'tent-save-ok', sfx: 'none', onclick: (): void => void doSave(n) };
+    return { label: t(k === 'load' ? 'tent.load' : 'tent.saveDelete'), danger: k === 'del', hook: 'tent-ask-ok', sfx: 'none', onclick: (): void => void (k === 'load' ? doLoad(n) : doDelete(n)) };
+  });
   const slotName = (n: number) => saves[n - 1]?.name ?? t('tent.saveDefault', { n });
   function openSaves() {
     if (sel) cancel(false);
@@ -715,6 +727,7 @@
   function ask(k: 'save' | 'load' | 'del', n: number) {
     if (k !== 'save' && !saves[n - 1]) return void cue('boop');
     saveDraft = slotName(n);
+    saveWas = saveDraft;
     saving = { k, n };
   }
   /** A piece a saved arrangement may put down: one standing here, one in my tray, one the room's owner has. */
@@ -834,7 +847,7 @@
           <Icon name="trash" />
         </button>
       {/if}
-      <button type="button" class="act" data-act="cancel" data-sfx="self" aria-label={t('common.cancel')} onclick={() => cancel()}>
+      <button type="button" class="act" data-act="cancel" data-sfx="self" aria-label={t('tent.unpick')} onclick={() => cancel()}>
         <Icon name="close" />
       </button>
       <button type="button" class="act ok" data-act="place" data-sfx="self" aria-label={t('decor.place')} aria-disabled={!!why} onclick={place}>
@@ -1009,7 +1022,7 @@
   <p class="clear-note">{t('tent.clearNote', { n: room.pieces.length })}</p>
 </Sheet>
 
-<Sheet bind:open={savesOpen} name="tent.saves" label={t('tent.saves')} title={saving.k === 'save' ? t('tent.saveTitle') : t('tent.saves')}>
+<Sheet bind:this={savesSheet} bind:open={savesOpen} name="tent.saves" label={t('tent.saves')} title={savesTitle} stepBack={savesStep} dirty={saveDirty} verb={savesVerb}>
   {#if saving.k === 'list'}
     <!-- one dense card, a row a slot: the name (or 空き) and its date, the buttons on the right -->
     <div class="slots card dense" data-tent-slots>
@@ -1045,19 +1058,6 @@
       {#if miss.length}<p class="miss" data-tent-missing={miss.length}>{t('tent.missingAsk', { n: miss.length, list: listOf(miss) })}</p>{/if}
     </div>
   {/if}
-  {#snippet footer()}
-    {#if saving.k === 'save'}
-      {@const n = saving.n}
-      <button type="button" class="btn" data-tent-save-ok data-sfx="none" onclick={() => doSave(n)}>{t('common.save')}</button>
-    {:else if saving.k !== 'list'}
-      {@const n = saving.n}
-      {@const k = saving.k}
-      <div class="two-cta">
-        <button type="button" class="btn paper" data-sfx="back" onclick={() => (saving = { k: 'list' })}>{t('common.cancel')}</button>
-        <button type="button" class="btn" class:danger={k === 'del'} data-tent-ask-ok data-sfx="none" onclick={() => (k === 'load' ? doLoad(n) : doDelete(n))}>{t(k === 'load' ? 'tent.load' : 'tent.saveDelete')}</button>
-      </div>
-    {/if}
-  {/snippet}
 </Sheet>
 
 <style>

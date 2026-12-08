@@ -108,6 +108,9 @@
     onclose?: () => void;
     /** ‹ (a paper sheet opened in place of its parent's row: ツール's): it closes, then this reopens the parent. */
     onback?: (() => void) | null;
+    /** A paper sheet's sub-step (its second screen: a form from its list): ‹ back to the step under it, in this sheet
+     *  (`to`: that step's title, ‹'s name). */
+    stepBack?: { back: () => void; to: string } | null;
     /** A backdrop tap or Esc: false keeps the sheet open (トレイル's: a level inside goes back first). */
     ondismiss?: () => boolean;
     children: Snippet;
@@ -133,7 +136,7 @@
   }
   /** `timed`: its openings timed for the log, by this name; `name`: its usage counter's id (default: `timed`): one at least. */
   type Props = Base & ({ name: string; timed?: LogSheet } | { name?: string; timed: LogSheet });
-  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, ondismiss, children, footer, confirm = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty, swipe = false, verb }: Props = $props();
+  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, stepBack = null, ondismiss, children, footer, confirm = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty, swipe = false, verb }: Props = $props();
 
   /** The forms inside it (guardForm), and the close waiting on 破棄する while the question is up. */
   const forms = new Set<() => boolean>();
@@ -331,18 +334,20 @@
   }
 
   /** A tap on the scrim (ui/scrim.ts). */
+  /** The press began on the scrim (a finger slid off a control inside and lifted outside the box is no tap on it). */
+  let pressedOut = false;
   function backdrop(e: MouseEvent) {
-    if (onScrim(e, dlg) && dismissed()) open = false;
+    if (pressedOut && onScrim(e, dlg) && dismissed()) open = false;
   }
 </script>
 
 <dialog bind:this={dlg} class={cls} class:cream class:bare={!!bare} class:whole={bare === 'full'} class:swipe={swipes} class:toasting={hosts && !!toasts.current?.action} tabindex="-1" aria-label={label}
-  onclose={closed} oncancel={cancelled} onkeydown={keyed} onclick={backdrop} data-sfx="self" {@attach open && withKeyboardInset} {@attach open && swipes && swipeDown}>
+  onclose={closed} oncancel={cancelled} onkeydown={keyed} onpointerdown={(e) => (pressedOut = onScrim(e, dlg))} onclick={backdrop} data-sfx="self" {@attach open && withKeyboardInset} {@attach open && swipes && swipeDown}>
   {#if open || kept}
     {#if open}<ToastHost active={hosts} />{/if}
     {#if swipe}<div class="grab" data-sheet-grabber aria-hidden="true"></div>{/if}
     <div class="inner">
-      {#if paper && !bare}<div class="bar" data-sheet-grip><NavBar {title} onback={onback ? backUp : null} onclose={confirm ? null : () => guard(() => (open = false))} /></div>{/if}
+      {#if paper && !bare}<div class="bar" data-sheet-grip><NavBar {title} onback={stepBack ? stepBack.back : onback ? backUp : null} backTo={stepBack?.to} onclose={confirm ? null : () => guard(() => (open = false))} /></div>{/if}
       {@render children()}
     </div>
     {#if ask}

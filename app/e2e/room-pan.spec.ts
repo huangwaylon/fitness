@@ -172,7 +172,7 @@ for (const room of ROOMS) {
       await page.evaluate(() => (window as unknown as { __shop: { talk(): void } }).__shop.talk());
       await expect(page.locator('[data-shop-panel]')).toBeVisible();
       await expect(hint).toHaveCount(0);
-      await page.locator('[data-shop-close]').click();
+      await page.locator('[data-shop-panel] [data-nav-close]').click();
       await expect(page.locator('[data-shop-panel]')).toHaveCount(0);
       await expect(hint).toHaveCount(0);
       await open(page);

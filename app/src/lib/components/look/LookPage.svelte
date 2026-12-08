@@ -170,8 +170,12 @@
   let cardOpen = $state(false);
   let cardName = $state('');
   const nameOk = $derived(card === 'nick' ? cardName.trim().length > 0 : lookName(cardName) !== null);
+  /** The name the card opened with: a changed one makes ✕, Esc and the backdrop ask first (Sheet `dirty`). */
+  let cardWas = '';
+  const cardDirty = () => cardOpen && card !== 'confirm' && cardName !== cardWas;
   function openCard(mode: 'save' | 'rename' | 'confirm' | 'nick') {
     card = mode;
+    cardWas = cardName;
     cardOpen = true;
   }
   function closeCard() {
@@ -444,8 +448,9 @@
   </div>
 </div>
 
-<Sheet bind:open={cardOpen} title={cardTitle} onclose={() => (card = null)} name="look.card"
-  confirm={card === 'confirm' && { verb: t('look.delete'), danger: true, yes: 'look-confirm', onyes: doDelete }}>
+<Sheet bind:open={cardOpen} title={cardTitle} onclose={() => (card = null)} name="look.card" dirty={cardDirty}
+  confirm={card === 'confirm' && { verb: t('look.delete'), danger: true, yes: 'look-confirm', onyes: doDelete }}
+  verb={card && card !== 'confirm' ? { label: t('common.save'), onclick: submitCard, disabled: !nameOk, hook: 'look-ok' } : undefined}>
   {#if card === 'confirm' && pickedSaved}
     <div class="ask" data-look-card="confirm">
       <LookPortrait {who} look={{ kind: 'player', ...pickedSaved.look }} size={72} />
@@ -461,11 +466,6 @@
       </label>
     </form>
   {/if}
-  {#snippet footer()}
-    {#if card && card !== 'confirm'}
-      <button type="button" class="btn" data-look-ok aria-disabled={!nameOk} data-sfx={nameOk ? 'confirm' : 'none'} onclick={submitCard}>{t('common.save')}</button>
-    {/if}
-  {/snippet}
 </Sheet>
 
 <style>

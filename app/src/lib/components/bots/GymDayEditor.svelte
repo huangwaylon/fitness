@@ -7,7 +7,8 @@
   // fromTimes: the times the bot would refuse disabled, never sent; a saved ⏳ moves with its day); ふだんに戻す / リセット
   // when there is something to clear, naming the announced times that go with it. `note`: the last act's refusal or
   // failure (the bot's words, coral) with もう一度. `viewOnly` (the guest's phone): the same sheet, its controls
-  // aria-disabled (a tap boops: sound/taps.ts), bots.viewOnly said under what it is now.
+  // aria-disabled (a tap boops: sound/taps.ts), bots.viewOnly said under what it is now. Every choice is sent as it's
+  // made (its selects too): navNoDraft, nothing for a close to lose.
   import Sheet from '../ui/Sheet.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import LoadError from '../ui/LoadError.svelte';

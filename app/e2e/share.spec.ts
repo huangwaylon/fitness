@@ -243,6 +243,15 @@ test("トレイル's share disc and the menu's 共有 tile open 共有; a new �
   await expect(a.locator('dialog[open] [data-share-act-edit]')).toHaveCount(0);
   await a.locator('dialog[open] [data-share-act-copy]')[how]();
   await expect.poll(() => a.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([copied[0], copied[0]]);
+  // 名前を変更: a form (✕ + 保存) that replaces the actions; a changed name asks before ✕ throws it away
+  await card.locator('[data-share-more]')[how]();
+  await a.locator('dialog[open] [data-share-act-rename]')[how]();
+  await expect(a.locator('dialog[open] [data-share-act-copy]')).toHaveCount(0); // the actions replaced by the form
+  await a.locator('dialog[open] [data-share-rename]').fill('山の友だちへ');
+  await a.locator('dialog[open] [data-nav-close]').last()[how]();
+  await a.locator('dialog[open] [data-discard-keep]')[how]();
+  await a.locator('dialog[open] [data-share-rename-save]')[how]();
+  await expect(card.locator('[data-share-name]')).toHaveText('山の友だちへ');
 
   // a friend's read as the viewer sends it: every trail, lake-22 with both photos as {n, w, h}; B's list (below) shows the visit
   const v = await visitor(browser, rec, touch);
@@ -256,7 +265,7 @@ test("トレイル's share disc and the menu's 共有 tile open 共有; a new �
   // the menu's 共有 tile: the same sheet, every kind's shares (B sees A's)
   const s = await member(browser, rec, 'B', touch, 'shares');
   await expect(level(s)).toHaveAttribute('data-level', 'list');
-  await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('友だちへ');
+  await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('山の友だちへ');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-views]')).toHaveAttribute('data-share-views', '1');
   // (the friends' day counts reads: the friend's one)
   await expect(level(s).locator('[data-share-today]')).toHaveText('今日の閲覧 1 / 5000');

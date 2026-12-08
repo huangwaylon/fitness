@@ -19,6 +19,7 @@
   // an older app's, which drops a shop walk); out of the door, or gone quiet past the presence's grace, they're not.
   import { onMount, untrack } from 'svelte';
   import NavButton from '../ui/NavButton.svelte';
+  import Sheet from '../ui/Sheet.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import EyeToggle from '../rooms/EyeToggle.svelte';
   import RoomShell from '../rooms/RoomShell.svelte';
@@ -148,7 +149,9 @@
     hush();
     pick = null;
     tab = shop.pocket.size ? tab : 'buy';
-    panel = tab;
+    // (after the tap's own click: a tap on the twins in the room ends in a click that would land on the counter's
+    // backdrop, the sheet opened under the finger, and close it)
+    setTimeout(() => (panel = tab), 0);
   }
   function closePanel() {
     panel = null;
@@ -484,7 +487,10 @@
       <EyeToggle />
     </div>
   {:else}
-    <Counter {shop} {stock} bind:tab bind:pick {why} buy={buyPicked} {itemName} onclose={closePanel} />
+    <!-- a real paper sheet over the room (modal: ‹ しま and the room inert under it; ✕, Esc, the backdrop close it) -->
+    <Sheet open bare cream name="shop.counter" label={t('shop.title')} onclose={closePanel}>
+      <Counter {shop} {stock} bind:tab bind:pick {why} buy={buyPicked} {itemName} onclose={closePanel} />
+    </Sheet>
   {/if}
 </RoomShell>
 

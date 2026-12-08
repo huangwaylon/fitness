@@ -86,6 +86,10 @@ test('a saved arrangement: 保存 in the tent, the room rearranged, 呼び出す
   await editing(a);
   // 呼び出す, confirmed: the saved room on both phones, the wallpaper too
   await a.locator('[data-tent-saves]').click();
+  // a slot's step in the same paper: ‹ back to the slots (no キャンセル), then again
+  await a.locator('[data-tent-slot="1"] [data-slot-act="load"]').click();
+  await a.locator('dialog[open] [data-nav-back]').click();
+  await expect(a.locator('[data-tent-slot]')).toHaveCount(3);
   await a.locator('[data-tent-slot="1"] [data-slot-act="load"]').click();
   await expect(a.locator('[data-tent-ask="load"]')).toContainText('今の部屋を「いつもの」に置き換えますか？');
   await a.locator('[data-tent-ask-ok]').click();

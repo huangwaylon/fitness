@@ -319,7 +319,7 @@ test('全部買う: covered, every piece at once (one 取り消す), then 「す
   await expect(page.locator('[data-shop-confirm-row]')).toHaveCount(want.length);
   expect(await page.locator('[data-shop-confirm-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-shop-confirm-row')))).toEqual(want);
   // the title and the go say what it does; the prices their unit
-  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(`${want.length}点を買う`);
+  await expect(page.locator('dialog[open]').last().getByRole('heading')).toHaveText(`${want.length}点を買う`);
   await expect(page.locator('[data-shop-confirm-go]')).toHaveText(`${want.length}点を買う`);
   await expect(page.locator('[data-shop-confirm-row] .cv').first()).toHaveText(/^\d[\d,]* かいがら$/);
   await expect(page.locator('[data-shop-confirm-after]')).toHaveAttribute('data-shop-confirm-after', String(1000 - total));
@@ -589,7 +589,7 @@ test('a tap on the twins opens the list on its last tab (an empty pocket’s か
   await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('6,500 かいがら');
   // the last tab kept: かう, closed, the twins again: かう (and the pocket empty now: かう anyway)
   await page.locator('[data-shop-tab="buy"]').click();
-  await page.locator('[data-shop-close]').click();
+  await page.locator('[data-shop-panel] [data-nav-close]').click();
   await expect(page.locator('[data-shop-panel]')).toHaveCount(0);
   await roomIn(page);
   const again = (await hooks(page, (s) => s.twin('timmy')))!;
@@ -643,7 +643,7 @@ test('the sign by the door opens the list; at the counter a tap on its top does,
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/shop-sign.png`, animations: 'disabled' });
   await sign.click();
   await expect(page.locator('[data-shop-panel]')).toHaveAttribute('data-shop-panel', 'buy');
-  await page.locator('[data-shop-close]').click();
+  await page.locator('[data-shop-panel] [data-nav-close]').click();
   // at the counter: its top (between the twins and me) talks, my villager stays
   const counter = await page.evaluate(() => (window as unknown as { __shop: { counter(): [number, number] } }).__shop.counter());
   await page.evaluate(([x, z]) => (window as unknown as { __shop: { walkTo(x: number, z: number): void } }).__shop.walkTo(x, z), counter);
@@ -651,7 +651,7 @@ test('the sign by the door opens the list; at the counter a tap on its top does,
   const top = (await page.evaluate(() => (window as unknown as { __shop: { px(x: number, z: number, y?: number): [number, number] } }).__shop.px(50, 30, 10)))!;
   await page.mouse.click(top[0], top[1]);
   await expect(page.locator('[data-shop-panel]')).toBeVisible();
-  await page.locator('[data-shop-close]').click();
+  await page.locator('[data-shop-panel] [data-nav-close]').click();
   // the floor in front of the counter: a walk there
   const floor = (await page.evaluate(() => (window as unknown as { __shop: { px(x: number, z: number): [number, number] } }).__shop.px(40, 40)))!;
   await page.mouse.click(floor[0], floor[1]);

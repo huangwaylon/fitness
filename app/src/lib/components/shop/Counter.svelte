@@ -17,7 +17,6 @@
   // cue, one banner with 取り消す for the lot. The guest's the same, with its own pocket and かいがら.
   import { untrack } from 'svelte';
   import NavBar from '../ui/NavBar.svelte';
-  import NavButton from '../ui/NavButton.svelte';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import Segmented from '../ui/Segmented.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
@@ -287,7 +286,7 @@
 <section class="menu sheet-copy" data-shop-panel={tab}>
   <!-- the title bar (タヌキ商店, my かいがら, ✕) and the tabs stay put; the list scrolls under them, the bar at the foot -->
   <header class="pin">
-    <NavBar title={t('shop.title')} lead={wallet} {trailing} />
+    <NavBar title={t('shop.title')} lead={wallet} closes={t('shop.title')} {onclose} />
     <Segmented items={[{ id: 'sell', label: t('shop.tab.sell') }, { id: 'buy', label: t('shop.tab.buy') }]} value={tab} label={t('shop.title')} attr="shop-tab" onpick={switchTab} />
   </header>
 
@@ -472,18 +471,15 @@
 
 <!-- (my かいがら on the left, ✕ alone on the right: the two sides alike, the title centred and clear of both) -->
 {#snippet wallet()}<span class="wallet" data-shop-wallet-chip>{t('shop.wallet', { v: formatNum(shop.shells) })}</span>{/snippet}
-{#snippet trailing()}<NavButton kind="close" data-shop-close onclick={onclose} />{/snippet}
 
 <style>
   /* the sheet: one height on both tabs and after a sale (no jump), its head and tabs pinned at the top and the bar at the foot, only the list between them scrolls (its own
      scroller, so iOS Safari's rubber band never drags the head off); fixed cream, ink text (a game object, as the HUD's) */
+  /* the counter's paper sheet (ShopRoom: Sheet bare cream): 80 % of the screen, its own frame */
   .menu {
-    position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 80%; display: flex; flex-direction: column;
-    background: var(--c-cream); border-radius: var(--r-card) var(--r-card) 0 0; box-shadow: 0 -4px 0 var(--c-lip); overflow: hidden;
+    height: calc(var(--vh-fill) * .8); display: flex; flex-direction: column; overflow: hidden;
     --focus: var(--c-ink);
-    animation: sheet-in .2s ease-out;
   }
-  @keyframes sheet-in { from { translate: 0 24px; opacity: 0; } }
   .pin {
     flex: none; position: relative; z-index: 3; display: grid; gap: 6px; padding: 4px calc(var(--side) + var(--safe-right)) 10px calc(var(--side) + var(--safe-left));
     box-shadow: 0 2px 0 var(--c-lip);

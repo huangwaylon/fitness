@@ -131,14 +131,16 @@
   let renewOpen = $state(false);
   let renameOpen = $state(false);
   let renameText = $state('');
+  /** 名前を変更: a name typed and not saved makes ✕, Esc and the backdrop ask first. */
+  const renameDirty = () => renameOpen && renameText !== (acting?.label ?? '');
   const actsFor = (r: ShareRow): Action[][] => {
     const st = shareState(r, now);
     if (st !== 'live') return [[
       ...(st === 'off' ? [{ id: 'on', label: t('share.on'), icon: 'check' as const, hook: 'share-act-on' }] : []),
-      { id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew' }
+      { id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew', swap: true }
     ]];
     return [[{ id: 'send', label: t('share.send'), icon: 'share', hook: 'share-act-send' }, { id: 'copy', label: t('share.copy'), icon: 'link', hook: 'share-act-copy' }],
-      [{ id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew' }, { id: 'rename', label: t('share.rename'), icon: 'edit', hook: 'share-act-rename' }],
+      [{ id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew', swap: true }, { id: 'rename', label: t('share.rename'), icon: 'edit', hook: 'share-act-rename', swap: true }],
       [{ id: 'off', label: t('share.off'), icon: 'close', danger: true, hook: 'share-act-off' }]];
   };
   function more(r: ShareRow) {
@@ -260,7 +262,8 @@
 
 <ActionSheet bind:open={actsOpen} name="share.acts" title={acting ? nameOf(acting) : ''} groups={acting ? actsFor(acting) : []} onpick={act} />
 <ActionSheet bind:open={renewOpen} name="share.renew" title={t('share.renew')} note={t('share.renewNote')} groups={renewActs} onpick={renew} />
-<Sheet bind:open={renameOpen} title={t('share.rename')} focusField name="share.rename" confirm={{ verb: t('share.save'), onyes: () => void rename() }}>
+<!-- a form: ✕ and its one verb (docs/design.md "Forms"), the draft guarded -->
+<Sheet bind:open={renameOpen} title={t('share.rename')} focusField name="share.rename" dirty={renameDirty} verb={{ label: t('share.save'), onclick: () => void rename(), hook: 'share-rename-save' }}>
   <label class="fld rename">
     <span class="fl">{t('share.label')}</span>
     <input class="input" type="text" enterkeyhint="done" maxlength={SHARE_LABEL_MAX} placeholder={t('share.labelHint')} bind:value={renameText} data-share-rename data-sfx="none" />

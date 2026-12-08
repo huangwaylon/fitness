@@ -34,7 +34,7 @@ test('the rooms and the home picker, in and out: no WebGL context or window list
     await page.waitForFunction(() => !!(window as unknown as { __shop?: object }).__shop);
     await page.evaluate(() => (window as unknown as { __shop: { talk(): void } }).__shop.talk());
     await page.locator('[data-shop-tab="buy"]').click();
-    await page.locator('[data-shop-close]').click();
+    await page.locator('[data-shop-panel] [data-nav-close]').click();
     await back();
     await nav(page, `${BASE}/museum${Q}`);
     await roomUp(page, 'museum', { frames: 1 });

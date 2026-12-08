@@ -108,7 +108,6 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     ];
     const loose = svelte.filter((x) => !CARDS.includes(x.f) && tags(x.src, 'NavButton').some((t) => /\skind="close"/.test(t) && !/\sfloat\b/.test(t))).map((x) => x.f);
     only(loose, [
-      'lib/components/shop/Counter.svelte'
     ]);
     // never in ‹'s place
     const leads = svelte.flatMap((x) => [...x.src.matchAll(/\blead=\{(?:[^}]*?\?\s*)?(\w+)/g)].map((m) => ({ f: x.f, body: x.src.match(new RegExp(`\\{#snippet ${m[1]}\\(\\)\\}([\\s\\S]*?)\\{/snippet\\}`))?.[1] ?? '' })));
@@ -121,14 +120,12 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     const field = /<textarea\b|<select\b|<input\b(?![^>]*\stype="(?:checkbox|radio|range|file|button|submit|color)")/;
     const bare = svelte.filter((x) => /<Sheet\b/.test(x.src) && field.test(x.src) && !/\sdirty=|guardForm\(|navNoDraft/.test(x.src)).map((x) => x.f);
     only(bare, [
-      'lib/components/bots/GymDayEditor.svelte', 'lib/components/look/LookPage.svelte',
-      'lib/components/shares/SharesSheet.svelte', 'lib/components/tent/TentEdit.svelte'
     ]);
   });
 
   it('a confirm has one キャンセル (its own); an ActionSheet none (✕ is it); no native confirm( but the desk’s', () => {
     const twice = svelte.filter((x) => tags(x.src, 'Sheet').some((t) => /\sconfirm=\{\{/.test(t)) && /t\('common\.cancel'\)/.test(x.src)).map((x) => x.f);
-    only(twice, ['lib/components/tent/TentEdit.svelte']);
+    only(twice, []);
     const rows = svelte.filter((x) => uses(x.src, 'ActionSheet') && /label:\s*t\('common\.cancel'\)|id:\s*'cancel'/.test(x.src)).map((x) => x.f);
     only(rows, []);
     const native = app.filter((x) => !x.f.startsWith('lib/components/finance/desk/') && (/\bwindow\.confirm\(/.test(x.src) || (/(?<![\w.$])confirm\(/.test(x.src) && !/(?:const|let|function)\s+confirm\b/.test(x.src)))).map((x) => x.f);
