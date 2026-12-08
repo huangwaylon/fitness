@@ -13,7 +13,7 @@ record tables its snapshot may read, its whitelisted fields, its size at most), 
 
 A share has a 22-character token (16 random bytes), an expiry (1週間 · 1か月 · 3か月 · 1年), a label (the audience) and
 its visits; at most 20 live a kind. Its link is `shareUrl(token)`, the token in the fragment: never sent to Pages,
-never in a Referer. Every share there was before 2026-12-08 was deleted (storeSchema step 21, the user's call: none
+never in a Referer. Every share there was before 2026-12-08 was deleted (storeSchema step 21: none
 was ever really shared).
 
 **API** (`/api`, any of the three keys): `share_list {}` (every share, the newest first, and `today: {n, max}`, the
