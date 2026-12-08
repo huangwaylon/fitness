@@ -31,7 +31,7 @@
   import type { ClipMeta as Clip } from '../catalog.ts';
   import type { Who } from '#lib/types.ts';
 
-  let { onopen, onlibrary, onhistory, onshelf, onsettings, onclose, closes }: { onopen: (id: string) => void; onlibrary: () => void; onhistory: () => void; onshelf: () => void; onsettings: () => void; onclose: () => void; closes?: string } = $props();
+  let { onopen, onlibrary, onhistory, onshelf, onsettings, onclose, closes }: { onopen: (id: string) => void; onlibrary: () => void; onhistory: (opener: string) => void; onshelf: () => void; onsettings: () => void; onclose: () => void; closes?: string } = $props();
 
   const m = $derived(week.model);
   const me = $derived<Who>(m?.me ?? 'A');
@@ -123,9 +123,9 @@
       {#if !online.current}<p class="meta off" data-en-offline><Phrases text={s('offlineHome')} /></p>{/if}
       {#if CLIPS.length > 1}<button type="button" class="quiet" data-sfx="tick" data-en-other onclick={another}>{s('other')}</button>{/if}
     </article>
-    <WeekProgress {view} {onhistory} />
+    <WeekProgress {view} onhistory={() => onhistory('[data-en-clips]')} />
     <div class="card dense hist">
-      <button type="button" class="row go" data-sfx="page" data-en-hist-entry onclick={onhistory}>
+      <button type="button" class="row go" data-sfx="page" data-en-hist-entry onclick={() => onhistory('[data-en-hist-entry]')}>
         <span class="txt"><span class="name">{s('history')}</span><span class="sub">{s('historySub')}</span></span>
         <Icon name="chevron-right" size={22} stroke={2.6} />
       </button>

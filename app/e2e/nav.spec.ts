@@ -73,6 +73,9 @@ test('3 ごはん search → amount → ‹ ‹ → the meal; a changed amount �
     const rice = top.locator('[data-food-results] [data-item="mext:01088"]').first();
     await expect(rice).toBeVisible({ timeout: 15_000 });
     await rice.click();
+    // (its in-place open's 150 ms height first: くわしく moves down meanwhile, and a tap then went down on it and up on
+    // the values above it, a click on neither: under load in WebKit, the amount level never opened)
+    await top.locator('[data-food-open]').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await top.locator('[data-food-open-more]').click();
     // each level its own title (the meal under it), ‹ named after the one below
     await expectLands(page, { title: '量', canBack: true });

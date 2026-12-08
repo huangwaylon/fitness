@@ -5,6 +5,7 @@ import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { fromMenu, unfoldMenu } from './hud.ts';
 import { fakeYoutube, ytCommands } from './youtube.ts';
 import { hideAndShow } from './memory.ts';
+import { popped } from './nav.ts';
 import { PLAN, AFTER, cardAt, questionAt, from, sheet, lesson, at, open, start, toSheet } from './english.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
 import { CLIPS } from '../src/lib/english/clips/index.ts';
@@ -504,6 +505,8 @@ test('これまでの記録: まとめ’s count of scenes to hear again is the 
   await expect(hist).toBeVisible();
   await page.locator('dialog[open] [data-en-history] .navbar .back').click();
   await expect(sheet(page).locator('[data-en-home]')).toBeVisible();
+  await popped(page);
+  await expect(sheet(page).locator('[data-en-clips]')).toBeFocused(); // on what opened the list: 今週's link, not the これまでの記録 row
 });
 
 test('⚑ 報告 on a question and on the clip, a kind and a note or neither; 報告した内容 lists them', async ({ page }) => {

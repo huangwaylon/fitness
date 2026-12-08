@@ -40,12 +40,14 @@ async function amountOf(page: Page, row: Locator) {
 const overflowOf = async (page: Page) => {
   await popped(page); // (a level sliding out sticks out, translated)
   return dlg(page).evaluate(async (d) => {
-    // (till none plays: a level's slide-in starts a frame after its stand-in animation, so one wait can miss it)
+    // (till none plays, a frame on: a level's slide-in starts at its stand-in's finish event, and that stand-in (Svelte's
+    // 0 ms one, holding the level 32 px right) reads finished at once, so a check before that frame saw none and measured
+    // the level shifted: a frame first, each time)
     for (let i = 0; i < 5; i++) {
+      await new Promise(requestAnimationFrame);
       const on = d.getAnimations({ subtree: true }).filter((a) => a.playState !== 'finished');
       if (!on.length) break;
       await Promise.all(on.map((a) => a.finished.catch(() => {}))); // (one cancelled: done too)
-      await new Promise(requestAnimationFrame);
     }
     const right = d.getBoundingClientRect().right;
     const out = (e: Element) => e.getBoundingClientRect().right > right + 0.5;

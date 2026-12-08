@@ -141,7 +141,7 @@
             {:else if tab.current === 'phrases'}
               <Phrases onhome={home} onclose={close} {closes} />
             {:else}
-              <Home {closes} onopen={(id) => go({ k: 'lesson', id }, `[data-en-today="${CSS.escape(id)}"] [data-en-start], ${clipRow(id)}`)} onlibrary={() => go({ k: 'library' }, '[data-en-all]')} onhistory={() => (tally('act:english.history.open'), go({ k: 'history' }, '[data-en-hist-entry]'))} onshelf={() => (tally('act:english.shelf.open'), go({ k: 'shelf' }, '[data-en-shelf-entry]'))} onsettings={() => go({ k: 'settings' }, '[data-en-gear]')} onclose={close} />
+              <Home {closes} onopen={(id) => go({ k: 'lesson', id }, `[data-en-today="${CSS.escape(id)}"] [data-en-start], ${clipRow(id)}`)} onlibrary={() => go({ k: 'library' }, '[data-en-all]')} onhistory={(opener) => (tally('act:english.history.open'), go({ k: 'history' }, opener))} onshelf={() => (tally('act:english.shelf.open'), go({ k: 'shelf' }, '[data-en-shelf-entry]'))} onsettings={() => go({ k: 'settings' }, '[data-en-gear]')} onclose={close} />
             {/if}
           {/if}
         </div>
