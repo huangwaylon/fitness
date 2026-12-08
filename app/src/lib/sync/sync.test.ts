@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { SNAPSHOT_PAGE, type EventRow, type SnapshotRows } from '#lib/contract/api.ts';
 import { LIVE, configureStorage, getKey, getStoredMe, localKV, type KV } from './storage.ts';
 import { configureTransport, post } from './transport.ts';
-import { ackedEvents, backoffMs, enqueue, flush, holdEvent, nextRetryAt, queued, replaceHeld, retryNow, unqueue } from './queue.ts';
+import { ackedEvents, enqueue, flush, holdEvent, nextRetryAt, queued, replaceHeld, retryNow, unqueue } from './queue.ts';
 import { applySnapshot, configureCache, loadCache, refreshSnapshot } from './cache.ts';
 import { keyFromHash, setKey } from './pairing.ts';
 import { asRecord } from './fake-record.ts';
@@ -290,12 +290,6 @@ describe('write queue', () => {
       if (was) Object.defineProperty(globalThis.navigator, 'locks', was);
       else delete (globalThis.navigator as { locks?: unknown }).locks;
     }
-  });
-  it('backoff grows and caps', () => {
-    const mid = () => 0.5;
-    expect(backoffMs(1, mid)).toBe(1000);
-    expect(backoffMs(3, mid)).toBe(4000);
-    expect(backoffMs(30, mid)).toBe(300_000);
   });
   it('retryNow: back online (or a sync tap), an event backed off for minutes goes at once; held ones keep their time', async () => {
     const t = 1_000_000;

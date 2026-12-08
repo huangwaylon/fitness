@@ -34,8 +34,6 @@ import {
   type ActivityMetric, type BodyMetric, type EventRow, type EventType, type FindKind, type MetricRow, type SeasonLook, type SnapshotRows, type Wallets, type WeatherMode
 } from '#lib/contract/api.ts';
 
-export const partnerOf = (p: PersonId): PersonId => (p === 'A' ? 'B' : 'A');
-
 // ---------- time ----------
 
 const cutoffMemo = (fn: (wk: WeekKey) => number) => {

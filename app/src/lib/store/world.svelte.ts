@@ -13,7 +13,8 @@
 //   world.onRejoin(fn)           someone here said hello again (their page has nothing of mine: tell it again)
 //   world.day                    today's WorldDay (reactive through `world.rev`)
 import { emptyDay, apply, applyRow, rowOf, type Applied, type Claim, type DayEvent, type DayRow, type WorldDay } from '#lib/sync/world-day.ts';
-import { claimOf, tokyoDayNum, type Intent, type Relayed, type Who } from '#lib/contract/live-protocol.ts';
+import { partnerOf, type Who } from '#lib/types.ts';
+import { claimOf, tokyoDayNum, type Intent, type Relayed } from '#lib/contract/live-protocol.ts';
 import type { Live } from '#lib/sync/live.ts';
 import { DEMO, LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { dayKey, now } from '#lib/time/clock.ts';
@@ -397,7 +398,7 @@ class SharedWorld {
     if (!me || !k) return;
     const d = this.#today(), mine = d.claims[k];
     if (!mine || mine.who !== me) return; // its winner heard already (the race's `beat`)
-    const who: Who = me === 'A' ? 'B' : 'A';
+    const who = partnerOf(me);
     const { v: _v, c: _c, ...rest } = i as Intent & { v?: number; c?: number };
     const e = { ...rest, who, t: mine.t } as DayEvent;
     apply(d, e, me);

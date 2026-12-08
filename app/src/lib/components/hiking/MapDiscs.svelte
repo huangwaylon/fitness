@@ -8,7 +8,7 @@
   import type { Live } from './map/live.svelte.ts';
   import { S } from '#lib/hiking/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import LocateDisc from '../map/LocateDisc.svelte';
 
   let { live, bottom, full, onlocate, onnorth, h = $bindable(0) }: { live: Live; bottom: number; full: boolean; onlocate: () => void; onnorth: () => void; h?: number } = $props();

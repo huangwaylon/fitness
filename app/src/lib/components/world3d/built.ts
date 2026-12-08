@@ -6,7 +6,7 @@
 // changes, the old one drawn till the new one's in.
 import type { Group, Object3D } from 'three';
 import type { Layout } from '#lib/layout/model.ts';
-import type { Who } from '#lib/layout/homes.ts';
+import type { Who } from '#lib/types.ts';
 import { pondPlaces } from '#lib/layout/ponds.ts';
 import { homePlaces } from './objects.ts';
 import { buildHome, releaseHome } from './home.ts';

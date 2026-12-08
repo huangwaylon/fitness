@@ -1,7 +1,7 @@
 // The maps' GeoJSON in a few words (docs/design.md "Maps"), pure: a collection, a point, a line, and the box round a
 // set of points. (No @types/geojson dependency: GeoJSONSource.setData takes these as they are.)
+import type { LL } from '#lib/contract/geo.ts';
 
-export type LL = [lng: number, lat: number];
 type Props = Record<string, unknown>;
 export interface PointFeature<P extends Props = Props> { type: 'Feature'; properties: P; geometry: { type: 'Point'; coordinates: LL } }
 export interface LineFeature<P extends Props = Props> { type: 'Feature'; properties: P; geometry: { type: 'LineString'; coordinates: LL[] } }

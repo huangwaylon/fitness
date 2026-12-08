@@ -7,6 +7,7 @@
 // stop; the map's 日程で見る opens 日程 scrolled to it; 地図 opens on the day being read (or today). A day of it:
 // `Itinerary['days'][number]`.
 import type { DayRow, L, Leg, Trip } from './types.ts';
+import { pick } from '#lib/i18n/pair.ts';
 
 /** The reader's language (i18n's Locale: a text pair's sides). */
 type Locale = keyof L;
@@ -84,7 +85,6 @@ const DAY_FALLBACK = '#2F86BD';
 /** Day d's colour (types.ts Trip.dayColors: one per day). */
 export const colourOf = (trip: Pick<Trip, 'dayColors'>, d: number): string => trip.dayColors[d - 1] ?? DAY_FALLBACK;
 
-const side = (l: { ja?: string; en?: string } | undefined, locale: Locale) => (l ? (l[locale] ?? l[locale === 'ja' ? 'en' : 'ja'] ?? '') : '');
 /** The dash between a text's name and its gloss (no space needed after a bracket: 「市場（名護市）— 買い出し」). */
 export const DASH = /\s*[—–]\s*/;
 /** A text's name part: before 「 — 」 (the gloss after it, 「キングタコス金武町 — タコライス」). Tokens left as written. */
@@ -107,7 +107,7 @@ export function itinerary(trip: Trip, reader: Locale): Itinerary {
         const kind: StopKind | null = r.kind === 'stop' || r.kind === 'stay' || r.kind === 'flight' ? r.kind : r.place ? 'start' : null;
         if (!kind) return;
         const p = r.place ? places.get(r.place) : undefined;
-        stops.push({ id: stopId(d.n, r, i), time: r.t, name: namePart(side(p && kind === 'start' ? p.name : r.text, locale)), ...(p ? { lat: p.lat, lng: p.lon } : {}), kind, row: i });
+        stops.push({ id: stopId(d.n, r, i), time: r.t, name: namePart(pick(p && kind === 'start' ? p.name : r.text, locale)), ...(p ? { lat: p.lat, lng: p.lon } : {}), kind, row: i });
       });
       const legs: ItinLeg[] = trip.legs
         .filter((l) => l.day === d.n)
@@ -117,11 +117,11 @@ export function itinerary(trip: Trip, reader: Locale): Itinerary {
       return {
         i: d.n,
         date: d.date,
-        title: side(d.title, locale),
+        title: pick(d.title, locale),
         colour: colourOf(trip, d.n),
         stops,
         legs,
-        ...(sr ? { stay: { id: stopId(d.n, sr, si), name: namePart(side(sr.text, locale)), booked: sr.booked !== false } } : {})
+        ...(sr ? { stay: { id: stopId(d.n, sr, si), name: namePart(pick(sr.text, locale)), booked: sr.booked !== false } } : {})
       };
     })
   };

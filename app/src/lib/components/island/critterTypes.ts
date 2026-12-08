@@ -1,6 +1,6 @@
 // The island's critters' shapes (critters.svelte.ts): a fish shadow, a bug, another's line, and where a shadow swims
 // (a pool). Pure.
-import type { Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
 import type { Leg, P3 } from './critterPath.ts';
 import type { BugId, BugPlace, FishId, Flight, JunkId, StalkState, Swim } from '#lib/world/critters.ts';
 import type { Water } from '#lib/world/critterBits.ts';

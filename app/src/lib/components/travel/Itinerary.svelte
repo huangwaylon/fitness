@@ -20,7 +20,7 @@
   import Photo from './Photo.svelte';
   import { ledger, nowMark, type How, type Line, type Mark } from './ledger.ts';
   import { dateOn, headDate, listSpan } from './dates.ts';
-  import { pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { fmtKm, fmtM } from '#lib/units.ts';
   import { hikeSlugOf } from '#lib/hiking/slugs.ts';
 

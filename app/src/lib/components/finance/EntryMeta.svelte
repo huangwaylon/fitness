@@ -5,12 +5,12 @@
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
   import { metaOf, PERSON_MARK, type People } from './view.ts';
-  import { otherOf } from '#lib/finance/split.ts';
+  import { partnerOf } from '#lib/types.ts';
 
   let { entry, me, people, date = null }: { entry: Pick<FinEntry, 'k' | 'desc' | 'cat' | 'payer' | 'ps'>; me: PersonId; people: People; date?: string | null } = $props();
   const m = $derived(metaOf(entry, me));
   const sep = $derived(t('fin.sep'));
-  const other = $derived(otherOf(entry.payer));
+  const other = $derived(partnerOf(entry.payer));
   const heard = $derived(
     m.settlement
       ? t('fin.entry.settlementMeta', { payer: people.label(entry.payer), other: people.label(other) })

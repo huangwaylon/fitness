@@ -8,7 +8,8 @@
   import type { TripMeta } from '#lib/travel/trips/meta.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { listSpan } from './dates.ts';
-  import { otherLang, phaseLabel, pick } from './text.ts';
+  import { otherLang, pick } from '#lib/i18n/pair.ts';
+  import { phaseLabel } from './text.ts';
   import type { Phase } from './when.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
 

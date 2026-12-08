@@ -21,7 +21,8 @@
 import type { RuleHit } from '../../contract/finRules.ts';
 import { finInstanceId, splitText, type FinEntry } from '../../contract/finance.ts';
 import { instanceOf } from '../recurring.ts';
-import { defaultSplitFor, otherOf } from '../split.ts';
+import { partnerOf } from '#lib/types.ts';
+import { defaultSplitFor } from '../split.ts';
 import type { Act, From, NewEntry, Prepared, StageCtx, StagedLine, StepName, Suggestion } from './types.ts';
 
 /** The days either side each step looks (a refund: after its debit). */
@@ -44,7 +45,7 @@ export const PRECEDENCE: readonly Step[] = Object.freeze([
     name: 'transfer',
     run: (p, s) => {
       if (!p.transfer) return null;
-      const other = s.ctx.names[otherOf(s.ctx.me)];
+      const other = s.ctx.names[partnerOf(s.ctx.me)];
       return { act: { k: 'settle' }, why: p.base.yen > 0 ? `Record settlement from ${other}` : `Record settlement to ${other}` };
     }
   },

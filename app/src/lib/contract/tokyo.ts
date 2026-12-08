@@ -3,7 +3,8 @@
 import type { LocalDate } from '../types.ts';
 
 export const ZONE_OFFSET_MS = 9 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** A day in ms (Tokyo's has no DST: every one this long). */
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A UTC date's `YYYY-MM-DD`. */
 export function ymd(d: Date): LocalDate {
@@ -22,15 +23,26 @@ export function localDateAt(ms: number): LocalDate {
   return d;
 }
 
-/** Epoch ms → the clock in Asia/Tokyo, `HH:MM`. */
-export const clockAt = (ms: number): string => new Date(ms + ZONE_OFFSET_MS).toISOString().slice(11, 16);
+/** The first Tokyo midnight after `ms` (epoch ms): when the day holding it ends. */
+export const tokyoMidnightAfter = (ms: number): number => (Math.floor((ms + ZONE_OFFSET_MS) / DAY_MS) + 1) * DAY_MS - ZONE_OFFSET_MS;
+
+/** Epoch ms → the clock in Asia/Tokyo, `02:41`; `pad: false` `2:41`. */
+export function clockAt(ms: number, { pad = true }: { pad?: boolean } = {}): string {
+  const s = new Date(ms + ZONE_OFFSET_MS).toISOString().slice(11, 16);
+  return pad || s[0] !== '0' ? s : s.slice(1);
+}
 
 /** A `YYYY-MM-DD`'s day number (days since 1970-01-01): calendar arithmetic without Date's zone. */
 export const dayNum = (d: string): number => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / DAY_MS);
 /** dayNum's inverse. */
 export const dateOfDayNum = (n: number): LocalDate => new Date(n * DAY_MS).toISOString().slice(0, 10);
-/** The calendar day `n` days after `date` (n < 0: before). */
-export const addDays = (date: string, n: number): LocalDate => dateOfDayNum(dayNum(date) + n);
+/** The calendar day `n` days after `date` (n < 0: before); a date not `YYYY-MM-DD` throws. */
+export function addDays(date: string, n: number): LocalDate {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Invalid LocalDate: ${date}`);
+  return dateOfDayNum(dayNum(date) + n);
+}
+/** ISO weekday of a `YYYY-MM-DD`: 1 = Monday … 7 = Sunday (1970-01-01, day 0, a Thursday). */
+export const isoWeekday = (date: string): number => ((((dayNum(date) + 3) % 7) + 7) % 7) + 1;
 /** The calendar day after `date`. */
 export const nextDay = (date: string): LocalDate => addDays(date, 1);
 /** The calendar day before `date`. */

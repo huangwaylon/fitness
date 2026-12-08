@@ -6,7 +6,7 @@
 // ends on a particle; a category or an area waits for a space or 検索 (Enter), so a name that starts like one
 // (パン屋まるき) isn't cut. The chip the map sets (この地点の周辺, a long press) isn't typed. Pure.
 import type { PlaceCat } from '../contract/places.ts';
-import type { LL } from './geo.ts';
+import type { LL } from '#lib/contract/geo.ts';
 import { placeKey } from './text.ts';
 import { catLabel, catTerms, FEATURES } from './cats.ts';
 

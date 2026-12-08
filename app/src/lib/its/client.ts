@@ -12,7 +12,7 @@ import {
   type Reason, type RunInput, type ScanMinute, type Verdict
 } from './contract.ts';
 import { errCode, memberCall } from '#lib/bots/memberCall.ts';
-import { isNum, isRec } from '#lib/contract/guards.ts';
+import { isRec, numOrNull, strOrNull, strs } from '#lib/contract/guards.ts';
 import { log } from '#lib/sync/log.ts';
 
 /** The Worker's origin (the CSP's connect-src names it: vite.config.ts). */
@@ -20,9 +20,6 @@ const ITS_ORIGIN = 'https://its-bot.island-fund-relay.workers.dev';
 /** The Worker's origin; VITE_ITS_URL overrides it (empty = ボット's 保養所 tab hidden), as GYM_URL does. */
 export const ITS_URL: string = (import.meta.env?.VITE_ITS_URL as string | undefined) ?? ITS_ORIGIN;
 
-const num = (x: unknown): number | null => (isNum(x) ? x : null);
-const str = (x: unknown): string | null => (typeof x === 'string' ? x : null);
-const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
 const member = (x: unknown): Member | null => (x === 'A' || x === 'B' ? x : null);
 /** The names the contract allows (isName: no control or bidi character, ≤ max), the rest left out. */
 const names = (x: unknown, max: number): string[] => (Array.isArray(x) ? x.filter((s): s is string => isName(s, max)) : []);
@@ -32,70 +29,70 @@ function parseSettings(x: unknown): ItsSettings | null {
   if (!Number.isInteger(x.guests) || !Array.isArray(x.dates) || !x.dates.every(isDate)) return null;
   return {
     v: 1, paused: x.paused, intervalSec: x.intervalSec as IntervalSec, dates: [...x.dates as string[]], guests: x.guests as number,
-    skip: names(x.skip, MAX_SITE_NAME), priority: names(x.priority, MAX_NAME), autoConfirm: x.autoConfirm, updatedAt: num(x.updatedAt), updatedBy: member(x.updatedBy),
+    skip: names(x.skip, MAX_SITE_NAME), priority: names(x.priority, MAX_NAME), autoConfirm: x.autoConfirm, updatedAt: numOrNull(x.updatedAt), updatedBy: member(x.updatedBy),
     // the allow-list, from a Worker that keeps one (absent: every facility not skipped is searched)
     ...(Array.isArray(x.search) ? { search: names(x.search, MAX_SITE_NAME) } : {})
   };
 }
 
 function parseBooking(x: unknown): BookingEntry | null {
-  if (!isRec(x) || !BOOKING_KINDS.includes(x.kind as BookingEntry['kind']) || !isDate(x.date) || !isName(x.hotel, MAX_SITE_NAME) || num(x.at) === null) return null;
-  return { id: str(x.id) ?? '', kind: x.kind as BookingEntry['kind'], date: x.date, hotel: x.hotel, ...(typeof x.number === 'string' ? { number: x.number } : {}), at: x.at as number, runId: str(x.runId) ?? '' };
+  if (!isRec(x) || !BOOKING_KINDS.includes(x.kind as BookingEntry['kind']) || !isDate(x.date) || !isName(x.hotel, MAX_SITE_NAME) || numOrNull(x.at) === null) return null;
+  return { id: strOrNull(x.id) ?? '', kind: x.kind as BookingEntry['kind'], date: x.date, hotel: x.hotel, ...(typeof x.number === 'string' ? { number: x.number } : {}), at: x.at as number, runId: strOrNull(x.runId) ?? '' };
 }
 
 function parseEvent(x: unknown): ItsEvent | null {
-  if (!isRec(x) || !EVENT_KINDS.includes(x.kind as ItsEvent['kind']) || num(x.t) === null) return null;
+  if (!isRec(x) || !EVENT_KINDS.includes(x.kind as ItsEvent['kind']) || numOrNull(x.t) === null) return null;
   return {
-    runId: str(x.runId) ?? '', seq: num(x.seq) ?? 0, t: x.t as number, kind: x.kind as ItsEvent['kind'],
+    runId: strOrNull(x.runId) ?? '', seq: numOrNull(x.seq) ?? 0, t: x.t as number, kind: x.kind as ItsEvent['kind'],
     ...(isDate(x.date) ? { date: x.date } : {}), ...(typeof x.hotel === 'string' ? { hotel: x.hotel } : {}), ...(typeof x.detail === 'string' ? { detail: x.detail } : {})
   };
 }
 
 function parseRunner(x: unknown): ItsStatus['runner'] {
-  if (!isRec(x) || num(x.lastSeen) === null || num(x.startedAt) === null) return null;
+  if (!isRec(x) || numOrNull(x.lastSeen) === null || numOrNull(x.startedAt) === null) return null;
   const sv = isRec(x.solves) ? x.solves : {};
-  const err = isRec(x.lastError) && num(x.lastError.at) !== null ? x.lastError : null;
+  const err = isRec(x.lastError) && numOrNull(x.lastError.at) !== null ? x.lastError : null;
   const fails: Record<string, number> = {};
-  if (isRec(x.failuresByStep)) for (const [k, v] of Object.entries(x.failuresByStep)) if (num(v) !== null) fails[k] = v as number;
+  if (isRec(x.failuresByStep)) for (const [k, v] of Object.entries(x.failuresByStep)) if (numOrNull(v) !== null) fails[k] = v as number;
   return {
-    runId: str(x.runId) ?? '', runUrl: str(x.runUrl), sha: str(x.sha), host: x.host === 'local' ? 'local' : 'actions',
-    startedAt: x.startedAt as number, deadline: num(x.deadline),
+    runId: strOrNull(x.runId) ?? '', runUrl: strOrNull(x.runUrl), sha: strOrNull(x.sha), host: x.host === 'local' ? 'local' : 'actions',
+    startedAt: x.startedAt as number, deadline: numOrNull(x.deadline),
     phase: PHASES.find((p) => p === x.phase) ?? 'starting',
-    scans: num(x.scans) ?? 0, scanFailures: num(x.scanFailures) ?? 0, lastScanAt: num(x.lastScanAt), lastOkAt: num(x.lastOkAt),
-    solves: { ok: num(sv.ok) ?? 0, failed: num(sv.failed) ?? 0, lastOkAt: num(sv.lastOkAt), lastSecs: num(sv.lastSecs), lastSpot: sv.lastSpot === 'centre' || sv.lastSpot === 'left' ? sv.lastSpot : null },
+    scans: numOrNull(x.scans) ?? 0, scanFailures: numOrNull(x.scanFailures) ?? 0, lastScanAt: numOrNull(x.lastScanAt), lastOkAt: numOrNull(x.lastOkAt),
+    solves: { ok: numOrNull(sv.ok) ?? 0, failed: numOrNull(sv.failed) ?? 0, lastOkAt: numOrNull(sv.lastOkAt), lastSecs: numOrNull(sv.lastSecs), lastSpot: sv.lastSpot === 'centre' || sv.lastSpot === 'left' ? sv.lastSpot : null },
     failuresByStep: fails,
-    lastError: err && { at: err.at as number, step: str(err.step) ?? '?', status: num(err.status), cls: str(err.cls) ?? '?' },
-    unsynced: num(x.unsynced) ?? 0, lastSeen: x.lastSeen as number,
-    settingsAt: num(x.settingsAt), mailOk: typeof x.mailOk === 'boolean' ? x.mailOk : null
+    lastError: err && { at: err.at as number, step: strOrNull(err.step) ?? '?', status: numOrNull(err.status), cls: strOrNull(err.cls) ?? '?' },
+    unsynced: numOrNull(x.unsynced) ?? 0, lastSeen: x.lastSeen as number,
+    settingsAt: numOrNull(x.settingsAt), mailOk: typeof x.mailOk === 'boolean' ? x.mailOk : null
   };
 }
 
 /** One minute of the last hour's reads (`recentMinutes`), or null when garbled. */
 function parseMinute(x: unknown): ScanMinute | null {
-  if (!isRec(x) || num(x.minute) === null || num(x.n) === null) return null;
+  if (!isRec(x) || numOrNull(x.minute) === null || numOrNull(x.n) === null) return null;
   const codes: Record<string, number> = {};
-  if (isRec(x.codes)) for (const [k, v] of Object.entries(x.codes)) if (isId(k) && num(v) !== null) codes[k] = v as number;
-  return { minute: x.minute as number, n: x.n as number, ok: num(x.ok) ?? 0, fail: num(x.fail) ?? 0, avail: num(x.avail) ?? 0, ...(Object.keys(codes).length ? { codes } : {}) };
+  if (isRec(x.codes)) for (const [k, v] of Object.entries(x.codes)) if (isId(k) && numOrNull(v) !== null) codes[k] = v as number;
+  return { minute: x.minute as number, n: x.n as number, ok: numOrNull(x.ok) ?? 0, fail: numOrNull(x.fail) ?? 0, avail: numOrNull(x.avail) ?? 0, ...(Object.keys(codes).length ? { codes } : {}) };
 }
 
 /** A GET /its/status answer as the page reads it, or null when it isn't one. The verdict, the time and the settings
  *  must be there; a garbled booking, event or reason is left out. */
 export function parseStatus(x: unknown): ItsStatus | null {
-  if (!isRec(x) || x.v !== 1 || num(x.now) === null || !VERDICTS.includes(x.verdict as Verdict)) return null;
+  if (!isRec(x) || x.v !== 1 || numOrNull(x.now) === null || !VERDICTS.includes(x.verdict as Verdict)) return null;
   const settings = parseSettings(x.settings);
   if (!settings) return null;
-  const lease = isRec(x.lease) && num(x.lease.until) !== null ? { holder: str(x.lease.holder) ?? '', host: x.lease.host === 'local' ? 'local' as const : 'actions' as const, until: x.lease.until as number } : null;
-  const dispatch = isRec(x.dispatch) && num(x.dispatch.at) !== null ? { at: x.dispatch.at as number, ok: x.dispatch.ok === true, status: num(x.dispatch.status) } : null;
+  const lease = isRec(x.lease) && numOrNull(x.lease.until) !== null ? { holder: strOrNull(x.lease.holder) ?? '', host: x.lease.host === 'local' ? 'local' as const : 'actions' as const, until: x.lease.until as number } : null;
+  const dispatch = isRec(x.dispatch) && numOrNull(x.dispatch.at) !== null ? { at: x.dispatch.at as number, ok: x.dispatch.ok === true, status: numOrNull(x.dispatch.status) } : null;
   const c = x.control;
-  const control = isRec(c) && (c.action === 'start' || c.action === 'stop') && member(c.by) && num(c.at) !== null ? { action: c.action as RunInput['action'], by: member(c.by)!, at: c.at as number } : null;
+  const control = isRec(c) && (c.action === 'start' || c.action === 'stop') && member(c.by) && numOrNull(c.at) !== null ? { action: c.action as RunInput['action'], by: member(c.by)!, at: c.at as number } : null;
   return {
-    v: 1, now: x.now as number, mode: x.mode === 'on' ? 'on' : 'off', sha: str(x.sha), verdict: x.verdict as Verdict,
+    v: 1, now: x.now as number, mode: x.mode === 'on' ? 'on' : 'off', sha: strOrNull(x.sha), verdict: x.verdict as Verdict,
     reasons: strs(x.reasons).filter((r): r is Reason => REASONS.includes(r as Reason)),
     settings, runner: parseRunner(x.runner), lease, dispatch, control,
     bookings: Array.isArray(x.bookings) ? x.bookings.map(parseBooking).filter((b): b is BookingEntry => b !== null) : [],
     events: Array.isArray(x.events) ? x.events.map(parseEvent).filter((e): e is ItsEvent => e !== null) : [],
     seen: names(x.seen, MAX_SITE_NAME),
-    lastPreflight: num(x.lastPreflight),
+    lastPreflight: numOrNull(x.lastPreflight),
     recentMinutes: Array.isArray(x.recentMinutes) ? x.recentMinutes.map(parseMinute).filter((e) => e !== null) : [],
     // garbled: as push off (no key: 通知's 準備中)
     push: parsePush(x.push) ?? { A: 0, B: 0, G: 0, vapidPublic: null, lastSentAt: null, lastOutcome: null }
@@ -104,14 +101,14 @@ export function parseStatus(x: unknown): ItsStatus | null {
 
 /** A push status (`ItsStatus.push`, a push route's `push`), or null when garbled. */
 function parsePush(x: unknown): ItsPushStatus | null {
-  if (!isRec(x) || num(x.A) === null || num(x.B) === null) return null;
-  const o = isRec(x.lastOutcome) && num(x.lastOutcome.at) !== null ? x.lastOutcome : null;
+  if (!isRec(x) || numOrNull(x.A) === null || numOrNull(x.B) === null) return null;
+  const o = isRec(x.lastOutcome) && numOrNull(x.lastOutcome.at) !== null ? x.lastOutcome : null;
   return {
-    A: x.A as number, B: x.B as number, G: num(x.G) ?? 0, vapidPublic: typeof x.vapidPublic === 'string' && /^[A-Za-z0-9_-]{80,100}$/.test(x.vapidPublic) ? x.vapidPublic : null,
-    lastSentAt: num(x.lastSentAt),
+    A: x.A as number, B: x.B as number, G: numOrNull(x.G) ?? 0, vapidPublic: typeof x.vapidPublic === 'string' && /^[A-Za-z0-9_-]{80,100}$/.test(x.vapidPublic) ? x.vapidPublic : null,
+    lastSentAt: numOrNull(x.lastSentAt),
     lastOutcome: o && {
       // (codes as the Worker sent them: the page shows none of it yet)
-      at: o.at as number, kind: str(o.kind) as PushKind, code: str(o.code) as PushOutcome, status: num(o.status) ?? 0, ...(typeof o.reason === 'string' ? { reason: o.reason } : {})
+      at: o.at as number, kind: strOrNull(o.kind) as PushKind, code: strOrNull(o.code) as PushOutcome, status: numOrNull(o.status) ?? 0, ...(typeof o.reason === 'string' ? { reason: o.reason } : {})
     }
   };
 }

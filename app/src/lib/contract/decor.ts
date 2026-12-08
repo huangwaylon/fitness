@@ -6,6 +6,7 @@
 // reach the same layout whatever order the ops arrive in; the record keeps only each id's latest op. Shared by the
 // record (relay/src/store.ts), the model, the relay protocol and the island; pure and dependency-free.
 import { isInt, isMs } from './ops.ts';
+import type { Who } from '../types.ts';
 
 /** The ten items (world/decor.ts has their art and footprints). */
 export const DECOR_ITEMS = [
@@ -20,8 +21,6 @@ const DECOR_Z = [-30, 1040] as const;
 /** Facings: 0 toward the camera, 1 to the right, 2 away, 3 to the left (a quarter turn each). */
 type Facing = 0 | 1 | 2 | 3;
 
-/** Who set it (the guest's tent pieces too): the merge's tie-break is a fixed order, A < B < G. */
-type Who = 'A' | 'B' | 'G';
 /** An item set at a spot (placed or moved) or removed. `p`: when it was first placed (the cap keeps the oldest). */
 export type DecorOp =
   | { id: string; at: number; item: DecorItemId; x: number; z: number; f: Facing; p: number; rm?: undefined }

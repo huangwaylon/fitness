@@ -1,7 +1,7 @@
 // A map's long press (docs/places.md "Map": 保存した場所 drops a pin): the finger down and still for HOLD_MS (moved
 // SLOP px: a pan, not a press), or a mouse's right click; the point under it. DOM only; no MapLibre value imported.
 import type { Map as GLMap } from 'maplibre-gl';
-import type { LL } from './geojson.ts';
+import type { LL } from '#lib/contract/geo.ts';
 
 const HOLD_MS = 500, SLOP = 10;
 

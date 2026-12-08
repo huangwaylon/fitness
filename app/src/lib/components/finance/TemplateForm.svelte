@@ -81,7 +81,7 @@
       <input id="{uid}-a" bind:this={els.amt} class="finput input--amount input--word tnum" type="text" inputmode="numeric" autocomplete="off" placeholder={t('fin.rec.amountVaries')}
         onblur={() => (d.amt = groupedAmount(d.amt))} value={d.amt} oninput={(e) => (d.amt = typedAmount(e.currentTarget.value))} data-fin-field="tpl-amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} />
     </div>
-    {#if amountError}<p class="field__error" role="status" data-fin-error="tpl-amt"><Phrases text={amountMessage(d.amt, t('fin.err.tplAmount'))} /></p>{/if}
+    {#if amountError}<p class="field__error" role="status" data-fin-error="tpl-amt"><Phrases text={amountMessage(d.amt, true)} /></p>{/if}
     <p class="field__hint"><Phrases text={t('fin.rec.amountHint')} /></p>
   </div>
 

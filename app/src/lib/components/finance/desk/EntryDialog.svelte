@@ -10,7 +10,7 @@
   import Sheet from '../../ui/Sheet.svelte';
   import { FIN_DESC, finSplit, splitText, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { otherOf } from '#lib/finance/split.ts';
+  import { partnerOf } from '#lib/types.ts';
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
@@ -58,9 +58,9 @@
   const typed = $derived(typedShare === null || d.k === 's' ? d : withShareText(d, typedShare));
   const yen = $derived(draftYen(d.amt));
   const parts = $derived(yen !== null && typed ? finSplit(yen, draftShare(typed, config)) : null);
-  const other = $derived(otherOf(d.payer));
+  const other = $derived(partnerOf(d.payer));
   const problems = $derived(draftProblems(d));
-  const amtError = $derived(refused && refused.amt === d.amt && problems.includes('amt') ? amountMessage(d.amt, t('fin.form.amountError', { example: '1250' })) : null);
+  const amtError = $derived(refused && refused.amt === d.amt && problems.includes('amt') ? amountMessage(d.amt) : null);
   const dateError = $derived(refused && refused.d === d.d && problems.includes('d') ? t('fin.form.dateError') : null);
   const shareError = $derived(refused && refused.share === shareBox && !typed ? t('fin.form.shareError') : null);
   let form = $state<HTMLFormElement>();

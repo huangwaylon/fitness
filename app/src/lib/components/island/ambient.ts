@@ -6,7 +6,7 @@
 // bite, a line read), and so does where on a screen a critter shows (each camera sees its own part of the world).
 // idleLife.svelte.ts plays the villagers' and the visitor's slots, critters.svelte.ts the critters'. Engine-proof:
 // integer world points, squared distances (never Math.hypot), plain string order, mulberry32.
-import { ZONE_OFFSET_MS } from '#lib/time/dates.ts';
+import { DAY_MS, ZONE_OFFSET_MS } from '#lib/time/dates.ts';
 import type { LocalDate } from '#lib/types.ts';
 import type { PersonId as Who, Who as Islander } from '#lib/types.ts';
 import { mulberry32, pickOne } from '#lib/random.ts';
@@ -20,7 +20,6 @@ import type { FreshWhere, Pt } from '#lib/world/world.ts';
 
 /** One slot: every decision belongs to one, and every walk starts on a boundary. */
 export const SLOT_MS = 10_000;
-const DAY_MS = 86_400_000;
 export const SLOTS_PER_DAY = DAY_MS / SLOT_MS;
 /** The critters' stays are chained within blocks of this many slots (10 min; a block never spans an hour or a day), so
  *  a slot's critters are a function of its block alone. */

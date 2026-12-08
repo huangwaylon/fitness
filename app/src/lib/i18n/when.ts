@@ -3,14 +3,11 @@
 // pages), Tokyo's clock: today `11:54`, another day `11/4（水）2:41` (a key row's cell may break after the day), a future
 // one with ごろ (the caller's words); `4時間12分`, `12分`, `40秒`. The times need bots.* (bots.ts: each bot's lib loads it).
 import { t } from './index.ts';
-import { ZONE_OFFSET_MS, localDateAt } from '../time/dates.ts';
+import { ZONE_OFFSET_MS, clockAt, localDateAt } from '../time/dates.ts';
 
 const tokyo = (ms: number): Date => new Date(ms + ZONE_OFFSET_MS);
 /** `2:41`. */
-function clockOf(ms: number): string {
-  const d = tokyo(ms);
-  return `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-}
+const clockOf = (ms: number): string => clockAt(ms, { pad: false });
 /** `11/4`. */
 export const mdOf = (ms: number): string => `${tokyo(ms).getUTCMonth() + 1}/${tokyo(ms).getUTCDate()}`;
 /** `11/4（水）` / `Wed 11/4`. */

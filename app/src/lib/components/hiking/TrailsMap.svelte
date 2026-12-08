@@ -28,7 +28,7 @@
   import { i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/sheets.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   let { trails, onopen, onclose, bar = true, tools = null }: { trails: readonly Trail[]; onopen: (t: Trail) => void; onclose?: () => void; bar?: boolean; tools?: Snippet | null } = $props();
   const L = $derived(i18n.locale);

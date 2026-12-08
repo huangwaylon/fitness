@@ -23,11 +23,22 @@ export const smoothstep = (a: number, b: number, v: number): number => (a === b 
 export const cubicOut = (k: number): number => 1 - (1 - k) ** 3;
 
 /** Turned from `a` toward `b` the short way round, a `k`-per-second ease over `dt` ms (never past it). */
-export function turn(a: number, b: number, dt: number, k: number): number {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return a + d * Math.min(1, (k * dt) / 1000);
+export const turn = (a: number, b: number, dt: number, k: number): number => a + wrapAngle(b - a) * Math.min(1, (k * dt) / 1000);
+
+/** The straight-line distance between two points (their first two coordinates). */
+export const dist = (a: readonly number[], b: readonly number[]): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+/** The middle value (of an even count, the mean of the middle two); NaN for none. */
+export function median(xs: readonly number[]): number {
+  const v = [...xs].sort((a, b) => a - b), m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+
+/** A retry's wait after the `n`-th failure (n ≥ 0): `base` × 2ⁿ, at most `max`; `jitter` spreads it ± that share
+ *  (rounded to whole ms), `r` the draw in [0, 1). */
+export function backoffMs(n: number, { base, max, jitter = 0 }: { base: number; max: number; jitter?: number }, r?: number): number {
+  const d = Math.min(max, base * 2 ** Math.max(0, n));
+  return jitter ? Math.round(d * (1 - jitter + 2 * jitter * (r ?? Math.random()))) : d;
 }
 
 /** Ease in and out, cubic (k in [0, 1]). */

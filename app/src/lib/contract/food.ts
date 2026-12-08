@@ -12,13 +12,13 @@
 // alone to remove (`sharedAccept`). Shared by the record (relay/src/store.ts), the model
 // and the food sheet; pure and dependency-free.
 import { isLocalDate } from './api.ts';
+import type { Who } from '../types.ts';
 import { isRec } from './guards.ts';
 import { cleanLine } from './text.ts';
 import { GOALS } from './goals.ts';
 import { isMs, newOpId } from './ops.ts';
+import { isoWeekday } from './tokyo.ts';
 
-/** Who logged it: the owner, the only one who edits or removes it. */
-type Who = 'A' | 'B' | 'G';
 
 /** The meal: `b` 朝 · `l` 昼 · `d` 夕 · `s` 間食 (the order a day shows them). */
 export type Meal = 'b' | 'l' | 'd' | 's';
@@ -178,7 +178,7 @@ function itemsOf(v: unknown, max: number): RepeatItem[] | null {
 }
 
 /** The weekday bit of a local date: bit 0 Monday … bit 6 Sunday. */
-export const weekdayBit = (date: string): number => 1 << ((new Date(Date.parse(`${date}T00:00:00Z`)).getUTCDay() + 6) % 7);
+export const weekdayBit = (date: string): number => 1 << (isoWeekday(date) - 1);
 
 /** A `food_repeat` op's data, its known keys only, each well-formed (each item as a `food` op's; `to` null read as
  *  absent; `sk` sorted, once each, within its days; an empty `sk` dropped), or null. The record keeps it as returned

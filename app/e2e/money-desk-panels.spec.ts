@@ -120,6 +120,12 @@ test('定期: a cost changed on a phone since the form opened is never written o
   await expect(page.locator('[data-r-amt]')).toHaveValue('95000');
   await expect(page.locator('[data-r-day]')).toHaveValue('27');
   expect(rec.sent.filter((s) => s.type === 'fin_t')).toEqual([]);
+  // an amount past ¥100,000,000 says the bound (as every form), Save off till it's fixed
+  await page.locator('[data-r-amt]').fill('200000000');
+  await expect(page.locator('[data-r-error="amt"]')).toHaveText('Enter an amount up to ¥100,000,000.');
+  await expect(page.locator('[data-r-save]')).toBeDisabled();
+  await page.locator('[data-r-amt]').fill('95000');
+  await expect(page.locator('[data-r-error="amt"]')).toHaveCount(0);
   // saved again over what it is now: taken
   await page.locator('[data-r-day]').fill('25');
   await page.locator('[data-r-save]').click();

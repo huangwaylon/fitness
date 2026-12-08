@@ -2,9 +2,10 @@
 // days' legs and stop dots, the other days faded), the stop a tap names and its card. No MapLibre: the tab and the
 // tests use it without the map's chunk.
 import type { Locale } from '#lib/i18n/index.ts';
+import { pick } from '#lib/i18n/pair.ts';
 import type { Place } from '#lib/travel/types.ts';
-import { distM } from '#lib/places/geo.ts';
-import { bboxOf, fc, ln, pt, type Collection, type LineFeature, type LL, type PointFeature } from '../../map/geojson.ts';
+import { distM, type LL } from '#lib/contract/geo.ts';
+import { bboxOf, fc, ln, pt, type Collection, type LineFeature, type PointFeature } from '../../map/geojson.ts';
 import type { Fix } from '../../map/types.ts';
 import type { Layer, Layers, MapDay, MapStop } from './types.ts';
 
@@ -57,7 +58,7 @@ export function findStop(days: readonly MapDay[], id: string | null | undefined)
 
 /** A name for the reader (a plain string, or a pair in the reader's language, else the other). */
 export const nameOf = (n: MapStop['name'] | undefined, locale: Locale): string =>
-  !n ? '' : typeof n === 'string' ? n : (n[locale] ?? n[locale === 'ja' ? 'en' : 'ja'] ?? '');
+  typeof n === 'string' ? n : pick(n, locale);
 
 /** The foot row's cell: the day of the month ('2026-11-13' → '13'). */
 export const dom = (date: string): string => String(Number(date.slice(8, 10)));

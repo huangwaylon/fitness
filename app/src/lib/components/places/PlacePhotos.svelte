@@ -10,7 +10,7 @@
   import { S, photoOf } from '#lib/places/strings.ts';
   import { reachOf, shownOf } from '#lib/places/photoStrip.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import PhotoViewer from './PhotoViewer.svelte';
 
   interface Props {

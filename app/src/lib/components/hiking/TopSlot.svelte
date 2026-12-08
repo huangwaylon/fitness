@@ -10,7 +10,7 @@
   import type { Dir, Junction } from './map/junction.ts';
   import { S } from '#lib/hiking/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { MS } from '../map/strings.ts';
 
   let { live, full, top, h = $bindable(0) }: { live: Live; full: boolean; top: number; h?: number } = $props();

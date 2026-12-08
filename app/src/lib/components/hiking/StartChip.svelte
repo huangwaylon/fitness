@@ -8,7 +8,7 @@
   import { S } from '#lib/hiking/strings.ts';
   import { fmtHm, inputHm, toMin } from '#lib/hiking/start.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { useSource } from './source.ts';
 
   let { slug, from, end = null }: { slug: string; from: string | null; end?: string | null } = $props();

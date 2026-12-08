@@ -9,9 +9,8 @@
 //   h  a home's look `{id: 'hA' | 'hB' | 'hG', at, m, w?, r?, d?, f?}` (f its facing 0–3): its owner's alone
 //   t, u, v  the interiors of ウェイ's, うめ's and the guest's homes (contract/tent.ts's ops): anyone's (2026-11-10)
 import { isInt, isMs, only } from './ops.ts';
+import type { Who } from '../types.ts';
 
-/** Who sent it: the merge's tie-break is a fixed order, A < B < G. */
-type Who = 'A' | 'B' | 'G';
 type Facing = 0 | 1 | 2 | 3;
 
 /** Each home's interior scope by its owner (ウェイ's is the tent's room, `t`, as it always was). */

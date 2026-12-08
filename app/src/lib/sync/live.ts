@@ -9,7 +9,9 @@ import { isLogId } from '../contract/log.ts';
 import { takeWx } from './wx.ts';
 import { LIVE_URL } from './liveUrl.ts';
 import { ROOM_PROTOCOL, TICKET_TTL_MS, makeTicket } from '../contract/ticket.ts';
-import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type LiveV, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt, type Who } from '../contract/live-protocol.ts';
+import { partnerOf, type Who } from '#lib/types.ts';
+import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type LiveV, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt } from '../contract/live-protocol.ts';
+import { backoffMs } from '../math.ts';
 
 /** This build (`2026-11-22.ab12cd3`: vite.config.ts appVersion) and its seat tables' version (a hash of
  *  villager3d/seats3d.json and tent/seats-more.json), said in the hello: a partner on a newer one is told to update
@@ -226,7 +228,7 @@ export interface Live {
 
 /** Reconnect delays: 1 s doubling to 15 s, ±25 % jitter. Only while the app is on screen and online (a hidden one has
  *  no socket), so the cap is how long a game waits, at worst, for a link that came back: a try costs a handshake. */
-const BACKOFF = { base: 1000, max: 15_000 } as const;
+const BACKOFF = { base: 1000, max: 15_000, jitter: 0.25 } as const;
 /** A socket that lived this long past its welcome starts the backoff over when it ends; one that ends sooner keeps it
  *  growing (a relay that welcomes and then drops every socket: one reconnect a second per phone, for ever). */
 const STABLE_MS = 30_000;
@@ -289,11 +291,8 @@ function keptOffset(): { off: number; at: number } {
   return ok ? { off: o.off as number, at: o.at as number } : { off: 0, at: 0 };
 }
 
-/** Retry delay after `n` consecutive failures (n ≥ 0); `r` in [0, 1). */
-export function backoff(n: number, r = Math.random()): number {
-  const d = Math.min(BACKOFF.max, BACKOFF.base * 2 ** n);
-  return Math.round(d * (0.75 + 0.5 * r));
-}
+/** Retry delay after `n` consecutive failures (n ≥ 0), ±25 %; `r` in [0, 1). */
+export const backoff = (n: number, r?: number): number => backoffMs(n, BACKOFF, r);
 
 /** The best clock offset from (rtt, offset) samples: the shortest round trip's. */
 export function bestOffset(samples: readonly { rtt: number; off: number }[]): number {
@@ -602,7 +601,7 @@ export function createLive(o: LiveOptions): Live {
   /** Send a kept intent again on this socket, its next wait doubled. */
   const again = (o: Out, now: number) => {
     o.n++;
-    if (put(o, now, Math.min(ACK_MAX_MS, ACK_MS * 2 ** o.n))) (mx.resent++, sx.resent++);
+    if (put(o, now, backoffMs(o.n, { base: ACK_MS, max: ACK_MAX_MS }))) (mx.resent++, sx.resent++);
   };
   /** Put a kept intent on the wire, its ack due in `wait`: false when the socket's buffer turned it away (over
    *  MAX_BUFFERED: an editor's big save in one go), and then it waits (`off`: no ack due, never stale) and goes as the
@@ -1085,8 +1084,6 @@ interface Out {
 const sameGone = (a: Gone | undefined, b: Gone | undefined): boolean =>
   a === b || (!!a && !!b && (['A', 'B', 'G'] as const).every((w) => a[w] === b[w]));
 
-/** A member's partner (the guest's phone: none, it sees both). */
-const partnerOf = (me: Who): Who => (me === 'A' ? 'B' : 'A');
 /** Whether `me`'s partner is among `here`: a member's the other member (never the guest), the guest's either member. */
 export function peerOf(me: Who | null, here: readonly Who[]): boolean {
   return me === 'G' ? here.some((w) => w !== 'G') : here.includes(me === 'A' ? 'B' : 'A');

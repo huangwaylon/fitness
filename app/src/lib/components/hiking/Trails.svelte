@@ -15,7 +15,7 @@
   import type { HikeSrc } from '#lib/contract/hike.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { S } from '#lib/hiking/strings.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { provideSource, type TrailSource } from './source.ts';
 
   interface Props {

@@ -1,17 +1,7 @@
-// 保存した場所's distances (docs/places.md): metres between two points (haversine), and the
-// places near a trail's track (the trail map's layer: docs/hiking.md "Saved places"). Pure. (A distance as a row says
+// 保存した場所's distances (docs/places.md): a list's home, and the places near a trail's track (the trail map's layer: docs/hiking.md "Saved places"). Pure. (A distance as a row says
 // it: lib/units.ts fmtDist.)
 
-export type LL = [lng: number, lat: number];
-
-const R = 6_371_008.8;
-const RAD = Math.PI / 180;
-
-export function distM(a: LL, b: LL): number {
-  const dLat = (b[1] - a[1]) * RAD, dLng = (b[0] - a[0]) * RAD;
-  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * RAD) * Math.cos(b[1] * RAD) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
-}
+import { distM, M_LAT, mLon as mLonAt, type LL } from '#lib/contract/geo.ts';
 
 /** A list's home's reach (m: homeOf). */
 const HOME_M = 300_000;
@@ -40,7 +30,7 @@ export function nearTrack<T extends { lat: number; lng: number }>(items: readonl
   if (!track.length) return [];
   let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
   for (const [lon, lat] of track) ((w = Math.min(w, lon)), (e = Math.max(e, lon)), (s = Math.min(s, lat)), (n = Math.max(n, lat)));
-  const mLat = R * RAD, mLon = mLat * Math.cos(((s + n) / 2) * RAD);
+  const mLat = M_LAT, mLon = mLonAt((s + n) / 2);
   const gLat = maxM / mLat, gLon = maxM / mLon;
   const xs = track.map((p) => p[0] * mLon), ys = track.map((p) => p[1] * mLat);
   const cell = (v: number) => Math.floor(v / maxM);

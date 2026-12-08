@@ -13,7 +13,7 @@
   import { SF, SORT_LABEL, weekday } from '#lib/places/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { formatNum } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   interface Props {
     open: boolean;

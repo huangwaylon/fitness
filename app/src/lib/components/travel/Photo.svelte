@@ -5,7 +5,7 @@
   import { photoFallback } from '../ui/photoFallback.ts';
   import type { Photo } from '#lib/travel/types.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
 
   let { photo }: { photo: Photo } = $props();

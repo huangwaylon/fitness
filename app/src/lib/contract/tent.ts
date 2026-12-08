@@ -10,6 +10,7 @@
 // keeps each id's latest op. Shared by the record (relay/src/store.ts), the model, the relay protocol and the tent; pure and
 // dependency-free (the items themselves are the app's: components/tent/items.json).
 import { isInt, isMs } from './ops.ts';
+import type { Who } from '../types.ts';
 
 /** At most this many pieces in a room, shared (the rugs count; the wallpaper and the floor don't): 60 till 2026-11-22. */
 export const TENT_MAX = 120;
@@ -43,8 +44,6 @@ const CODE = /^[fwg]\d{1,6}$/;
 export const tentFavsOk = (v: unknown): v is string[] | null =>
   v === null || (Array.isArray(v) && v.length <= TENT_FAVS_MAX && v.every((c) => typeof c === 'string' && CODE.test(c)) && new Set(v).size === v.length);
 
-/** Who set it (the guest's tent pieces too): the merge's tie-break is a fixed order, A < B < G. */
-type Who = 'A' | 'B' | 'G';
 type Facing = 0 | 1 | 2 | 3;
 /** The rooms (contract/layout.ts ROOM_SCOPE): `t` ウェイ's home (the tent's room, as it always was), `u` うめ's, `v` the
  *  guest's. Each its own room: its own ids, its own cap, the same ops. */

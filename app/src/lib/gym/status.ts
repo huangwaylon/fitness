@@ -2,7 +2,7 @@
 // as it is (the verdict is decided there; checked with contract/guards.ts), a failed read logged as gym.fail (public:
 // no key, so not lib/keyed.ts), with the page's view helpers so GymPage stays thin (the strip: lib/strip.ts).
 import { t } from '#lib/i18n/index.ts';
-import { isNum, isRec } from '#lib/contract/guards.ts';
+import { isRec, numOrNull } from '#lib/contract/guards.ts';
 import { chain, stripTicks, type CardStrip, type CellState, type StripCell } from '#lib/strip.ts';
 import { fetchPublic, type PublicReply } from '#lib/bots/fetchPublic.ts';
 import { GYM_ORIGIN, takeEarly } from './early.ts';
@@ -19,33 +19,32 @@ export const GYM_URL: string = (import.meta.env?.VITE_GYM_URL as string | undefi
 
 const PROGRAMS = ['training', 'pilates'] as const;
 
-const num = (x: unknown): number | null => (isNum(x) ? x : null);
 /** At most this many checks read (the Worker keeps 150). */
 const CHECKS_MAX = 200;
 
 function parseCheck(x: unknown): Check | null {
-  if (!isRec(x) || num(x.t) === null || (x.by !== 'alarm' && x.by !== 'tap')) return null;
+  if (!isRec(x) || numOrNull(x.t) === null || (x.by !== 'alarm' && x.by !== 'tap')) return null;
   const r = isRec(x.r) && PROGRAMS.every((p) => OUTCOMES.includes((x.r as Record<string, Outcome>)[p])) ? (x.r as Check['r']) : undefined;
   if (x.idle !== true && !r) return null;
   const push = (['none', 'ok', 'held', 'failed'] as const).find((p) => p === x.push) ?? 'none';
-  return { t: x.t as number, by: x.by, ms: num(x.ms) ?? 0, ...(x.idle === true ? { idle: true } : { r }), open: num(x.open) ?? 0, fresh: num(x.fresh) ?? 0, push };
+  return { t: x.t as number, by: x.by, ms: numOrNull(x.ms) ?? 0, ...(x.idle === true ? { idle: true } : { r }), open: numOrNull(x.open) ?? 0, fresh: numOrNull(x.fresh) ?? 0, push };
 }
 
 /** A /status answer as the page reads it, or null when it isn't one (another version, a proxy's page, garbage). The
  *  verdict and the times must be there; a malformed check or an unknown reason is left out. */
 export function parseStatus(x: unknown): GymStatus | null {
-  if (!isRec(x) || x.v !== 1 || num(x.now) === null || !VERDICTS.includes(x.verdict as Verdict)) return null;
+  if (!isRec(x) || x.v !== 1 || numOrNull(x.now) === null || !VERDICTS.includes(x.verdict as Verdict)) return null;
   const line = isRec(x.line) ? x.line : {};
-  const err = isRec(x.lastError) && num(x.lastError.t) !== null && typeof x.lastError.code === 'string' ? (x.lastError as GymStatus['lastError']) : null;
+  const err = isRec(x.lastError) && numOrNull(x.lastError.t) !== null && typeof x.lastError.code === 'string' ? (x.lastError as GymStatus['lastError']) : null;
   return {
     v: 1, now: x.now as number, mode: x.mode === 'off' ? 'off' : 'bot', sha: typeof x.sha === 'string' ? x.sha : null,
     verdict: x.verdict as Verdict,
     reasons: Array.isArray(x.reasons) ? x.reasons.filter((r): r is Reason => REASONS.includes(r as Reason)) : [],
-    intervalMin: num(x.intervalMin) ?? 0, paused: x.paused === true,
-    nextCheck: num(x.nextCheck), lastCheck: num(x.lastCheck), lastOk: num(x.lastOk), lastError: err,
-    failures: num(x.failures) ?? 0, siteDownSent: x.siteDownSent === true, retryPending: x.retryPending === true,
+    intervalMin: numOrNull(x.intervalMin) ?? 0, paused: x.paused === true,
+    nextCheck: numOrNull(x.nextCheck), lastCheck: numOrNull(x.lastCheck), lastOk: numOrNull(x.lastOk), lastError: err,
+    failures: numOrNull(x.failures) ?? 0, siteDownSent: x.siteDownSent === true, retryPending: x.retryPending === true,
     checks: Array.isArray(x.checks) ? x.checks.slice(0, CHECKS_MAX).map(parseCheck).filter((c): c is Check => c !== null) : [],
-    line: { used: num(line.used), limit: num(line.limit), webhookOk: typeof line.webhookOk === 'boolean' ? line.webhookOk : null, asOf: num(line.asOf) }
+    line: { used: numOrNull(line.used), limit: numOrNull(line.limit), webhookOk: typeof line.webhookOk === 'boolean' ? line.webhookOk : null, asOf: numOrNull(line.asOf) }
   };
 }
 

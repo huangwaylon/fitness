@@ -5,9 +5,9 @@ import type { GoalId } from '#lib/contract/goals.ts';
 import type { Range } from '#lib/model/health.ts';
 import type { Ahead } from '#lib/model/pace.ts';
 import type { WeighIn } from '#lib/model/weight.ts';
-import { daysBetween } from '#lib/time/dates.ts';
+import { daysBetween, isoWeekday } from '#lib/time/dates.ts';
 import { formatNum, t } from '#lib/i18n/index.ts';
-import { formatDate, isoWeekday, md, monthLabel, weekdayOf } from '#lib/i18n/format.ts';
+import { formatDate, md, monthLabel, weekdayOf } from '#lib/i18n/format.ts';
 import { valueText } from './goals.ts';
 
 /** An axis number: `600`, `8,000`, `2.5` (a step under 1: ごはん's salt); every number of an axis whose `top` reaches

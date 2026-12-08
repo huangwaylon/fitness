@@ -3,7 +3,8 @@
 // no news. Kept per Tokyo day in localStorage (sync/storage.ts SCENE.highFivesGot), by the tap's time on the relay's
 // clock (its identity). Plain TS: the storage comes in.
 import { SCENE, localKV, readJson, writeJson, type KV } from '#lib/sync/storage.ts';
-import { tokyoDayNum, type Who } from '#lib/contract/live-protocol.ts';
+import { partnerOf, type Who } from '#lib/types.ts';
+import { tokyoDayNum } from '#lib/contract/live-protocol.ts';
 
 /** A high-five heard within this long of its tap (ms) plays as the moment (the two face each other, the sparkle, the
  *  hearts); older (held while this phone was closed) it's the banner and the hearts only. */
@@ -23,5 +24,3 @@ export function heardHighFive(me: Who, at: number, kv: KV | null = localKV(), fr
   writeJson(kv, key, { day, ats: [...ats, id].slice(-KEPT) });
   return true;
 }
-/** A member's partner (the guest's phone: A, by convention). */
-const partnerOf = (me: Who): Who => (me === 'B' ? 'A' : me === 'A' ? 'B' : 'A');

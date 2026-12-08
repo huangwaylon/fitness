@@ -36,7 +36,7 @@
   import { useLocate } from '../../map/locate.svelte.ts';
   import { MS } from '../../map/strings.ts';
   import type { PlacesLayer } from '../../map/places/layer.svelte.ts';
-  import { pick } from '../text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { candidatesOf, dom, farFrom, findStop, mapDays, nameOf, openOn, pathOf } from './logic.ts';
   import type { WholeEngine } from './engine.ts';
   import { KIND_COLOR, LAYERS, type Layer, type Layers, type MapDay, type MapState } from './types.ts';

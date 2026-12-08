@@ -17,7 +17,8 @@ import { loadOutdoor, outdoorReady, wantsOutdoor } from '#lib/layout/outdoor.ts'
 import { swallowed } from '#lib/quiet.ts';
 import type { Placed } from '#lib/contract/decor.ts';
 import type { HomeStyle } from '#lib/layout/homes.ts';
-import type { Relayed, Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import type { Relayed } from '#lib/contract/live-protocol.ts';
 import { DEMO, LIVE, localKV, writeRaw } from '#lib/sync/storage.ts';
 import { Synced } from './synced.svelte.ts';
 import { world } from './world.svelte.ts';

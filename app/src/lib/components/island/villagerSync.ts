@@ -10,10 +10,11 @@
 // on every phone, for as long as it's gone (the relay keeps each person's last walk, across days). Plain TS: the relay
 // and the clock come in through `VillagerLink`.
 import { actors, along, isRemote, livePos, onOwnMove, onWake, place, remoteWalking, setRemote, wake, walkTo, type Facing, type Move } from '../motion/director.svelte.ts';
-import type { Face, Intent, Pt, Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import type { Face, Intent, Pt } from '#lib/contract/live-protocol.ts';
 import { thinWay } from '../rooms/thinWay.ts';
 import { actorOfFor, setWoke, wakeMs, whoOfFor, type VillagerActor } from '#lib/ui-state/cast.ts';
-import { dist } from '#lib/layout/nav.ts';
+import { dist } from '#lib/math.ts';
 import { SPEED } from '#lib/world/speed.ts';
 
 type Walk = Extract<Intent, { kind: 'walk' }>;

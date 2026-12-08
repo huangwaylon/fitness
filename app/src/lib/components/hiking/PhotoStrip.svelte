@@ -12,7 +12,7 @@
   import { useSource } from './source.ts';
   import { S } from '#lib/hiking/strings.ts';
   import type { Trail } from '#lib/hiking/types.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
 

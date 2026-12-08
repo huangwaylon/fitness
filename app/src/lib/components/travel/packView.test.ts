@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { packFold, packList, type PackEntry, type PackSeed } from '#lib/contract/pack.ts';
 import { catIcon, clip, myProgress, packView } from './packView.ts';
-import { pick } from './text.ts';
+import { pick } from '#lib/i18n/pair.ts';
 
 const STATIC = join(import.meta.dirname, '../../../../static');
 const T = Date.parse('2026-11-06T03:00:00.000Z');

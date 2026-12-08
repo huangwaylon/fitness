@@ -32,9 +32,6 @@ export const pickIndex = (cells: readonly StripCell[], start: number | null): nu
   return i < 0 ? null : i;
 };
 
-/** its/view.ts's name for contract/tokyo.ts clockAt (kept until that file's rewrite folds it). */
-export const hhmm = clockAt;
-
 /** `count` slots of `width` ms on the clock's grid, the last the one holding `now`: their starts, oldest first. */
 export function gridStarts(now: number, width: number, count: number): number[] {
   const last = Math.floor(now / width) * width;

@@ -5,7 +5,7 @@ import type { EventRow, SnapshotRows } from '#lib/contract/api.ts';
 import { compactKeep } from './compactKeep.ts';
 import { rowAt } from './snapshot.ts';
 import { foldedAway } from './food.ts';
-import { addDays, localDateAt, prevDay } from '#lib/contract/tokyo.ts';
+import { addDays, localDateAt, prevDay } from '#lib/time/dates.ts';
 import { eventSlot } from '#lib/contract/record.ts';
 import { isExpiringRemoval, tombCut } from '#lib/contract/tomb.ts';
 

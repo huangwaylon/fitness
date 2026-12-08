@@ -13,6 +13,7 @@ import { doorOf, facingVec, footOf, objMid, originOf, type Layout, type Obj } fr
 import { goesIn, kindDef } from './catalog.ts';
 import { outdoorPiece, outdoorSeatOn } from './outdoor.ts';
 import { cellsOf as passCells } from '#lib/pass.ts';
+import { dist } from '#lib/math.ts';
 
 type Pt = readonly [number, number];
 /** A box (u; y is z, as world/geom.ts's). */
@@ -67,7 +68,6 @@ const cellMid = (i: number, j: number): Pt => [GRID.x0 + (i + 0.5) * CELL, GRID.
 const inCells = (i: number, j: number) => i >= 0 && j >= 0 && i < COLS && j < ROWS;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 /** The distance between two points (u). */
-export const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /** An object's block box (u, unpadded): its kind's trunk or its whole footprint. */
 export function blockBox(layout: Layout, o: Obj): Box | null {

@@ -5,7 +5,8 @@
 // The seat tables (villager3d/seats3d.json, tent/seats-own.json, tent/seats-more.json: the hello's `sv`) are versioned, not a COMPAT bump:
 // a seat a phone's tables lack shows its sitter standing at it (tent/seats.ts seatsOf gives none), this banner says
 // why, and no page reloads under its player for it (they changed three times on 11-22 alone).
-import type { PageVer, Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import type { PageVer } from '#lib/contract/live-protocol.ts';
 
 /** Whether `theirs` is a newer app than `mine`: a later protocol revision, or other seat tables on a later build (a
  *  seat my tables don't have shows its sitter standing). Builds compare as their dates (`2026-11-22.ab12cd3`). */

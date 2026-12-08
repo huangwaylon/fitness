@@ -1,19 +1,12 @@
 // The guides' text on screen (docs/travel.md "Data shape"): a pair shown in the reader's locale, else the other side
-// (Seattle's guide is English only; a text-only side like 'SNA 021' is the guide's own), and its inline tokens as
-// parts: `{km:}` in the phone's units (lib/units.ts), `{m:}` / `{c:}` metric or imperial with it, `{p:key}` the trip
+// (i18n/pair.ts pick: Seattle's guide is English only; a text-only side like 'SNA 021' is the guide's own), and its
+// inline tokens as parts: `{km:}` in the phone's units (lib/units.ts), `{m:}` / `{c:}` metric or imperial with it, `{p:key}` the trip
 // note's value, or locked while the note isn't in; its Japanese cut where a line may break (between words, never
 // inside one: ニュープリマス, 予約番号); and where a trip stands, in words.
 import { parseTokens } from '#lib/travel/tokens.ts';
-import type { L } from '#lib/travel/types.ts';
-import { t, type Locale } from '#lib/i18n/index.ts';
+import { t } from '#lib/i18n/index.ts';
 import { fmtKm, fmtM, units } from '#lib/units.ts';
 import type { Phase } from './when.ts';
-
-/** The reader's side of a pair, else the other ('' for none). */
-export const pick = (l: L | undefined | null, locale: Locale): string => (l ? (l[locale] ?? l[locale === 'ja' ? 'en' : 'ja'] ?? '') : '');
-
-/** Whether a pair is shown in the other language than the reader's (no side of its own: lang="…" on it). */
-export const otherLang = (l: L | undefined | null, locale: Locale): Locale | null => (l && !l[locale] && l[locale === 'ja' ? 'en' : 'ja'] ? (locale === 'ja' ? 'en' : 'ja') : null);
 
 export type Part = { k: 'text'; s: string } | { k: 'lock'; key: string };
 

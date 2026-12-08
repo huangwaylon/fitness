@@ -11,7 +11,8 @@ import { D10, D4, ROSTER, SEASONS, fiscalYear, type Region, type RosterHotel } f
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/its.ts';
 import '#lib/i18n/bots.ts';
-import { gridStarts, hhmm, stripTicks, type CardStrip, type CellState, type StripCell } from '#lib/strip.ts';
+import { clockAt } from '#lib/contract/tokyo.ts';
+import { gridStarts, stripTicks, type CardStrip, type CellState, type StripCell } from '#lib/strip.ts';
 import type { BotTone, BotWord, Fact, VerdictView } from '#lib/bots/types.ts';
 import { shortDay, durationOf, timeOf } from '#lib/i18n/when.ts';
 import { addDays, dayNum, monthWeeks, type MonthDay } from '#lib/contract/tokyo.ts';
@@ -633,10 +634,10 @@ const STRIP_MIN = 60;
 function cell(start: number, n: number, fails: number, dates: number, codes: readonly string[]): ScanCell {
   const avail = dates > 0 ? 1 : 0;
   const state: CellState = !n ? 'none' : fails >= n ? 'fail' : fails ? 'warn' : avail ? 'avail' : 'ok';
-  const parts = [hhmm(start), n ? t('its.scan.n', { n }) : t('its.scan.none')];
+  const parts = [clockAt(start), n ? t('its.scan.n', { n }) : t('its.scan.none')];
   if (fails) parts.push(codes.length ? t('its.scan.failsWhy', { n: fails, why: codes.join('・') }) : t('its.scan.fails', { n: fails }));
   if (avail) parts.push(t('its.scan.availDates', { n: dates }));
-  return { t: start, time: hhmm(start), n, fails, avail, state, text: parts.join(' · ') };
+  return { t: start, time: clockAt(start), n, fails, avail, state, text: parts.join(' · ') };
 }
 
 /** The last STRIP_MIN Tokyo minutes up to `now`'s, oldest first, from the Worker's per-minute aggregate

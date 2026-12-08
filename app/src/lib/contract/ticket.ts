@@ -6,7 +6,7 @@
 // The relay answers with ROOM_PROTOCOL (a browser drops a socket whose answer names none it offered). Shared by the
 // relay (relay/src/auth.ts admission) and the phones; Web Crypto only.
 
-type Who = 'A' | 'B' | 'G';
+import type { Who } from '../types.ts';
 
 /** The subprotocol a ticketed phone offers beside its ticket, and the relay answers with. @public (relay/src/auth.ts) */
 export const ROOM_PROTOCOL = 'island-v1';

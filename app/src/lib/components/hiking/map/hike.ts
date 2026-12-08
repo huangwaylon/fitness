@@ -3,7 +3,7 @@
 // nothing here is recorded; the fixes stay on the phone.
 import { pointAt, segAt, type Prepared } from '#lib/hiking/track.ts';
 import type { Trail } from '#lib/hiking/types.ts';
-import { M_LAT, flatM, mLon } from '#lib/hiking/flat.ts';
+import { M_LAT, flatM, mLon } from '#lib/contract/geo.ts';
 
 type P = { lon: number; lat: number };
 
@@ -94,7 +94,7 @@ export class Matcher {
   match(q: P & { t: number }, g: Match = nearest(this.pr, q)): Match {
     const last = this.last;
     let m: Match | null = null;
-    const far = !last || q.t - last.t > MATCH.gapMs || !(flatM(last.lon, last.lat, q.lon, q.lat) <= MATCH.jumpM);
+    const far = !last || q.t - last.t > MATCH.gapMs || !(flatM([last.lon, last.lat], [q.lon, q.lat]) <= MATCH.jumpM);
     if (!far) m = this.window(q, last!.d);
     // the window lost it (off-route far, or a short cut across): the whole route if it is clearly nearer there (unsure:
     // as soon as another pass is 20 m nearer)

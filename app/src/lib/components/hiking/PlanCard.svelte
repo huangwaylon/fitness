@@ -10,7 +10,8 @@
   import { shiftPlan } from '#lib/hiking/start.ts';
   import type { Plan } from '#lib/hiking/types.ts';
   import { S, fmtDur, fmtParty, span } from '#lib/hiking/strings.ts';
-  import { hrefOf, pick, render } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { hrefOf, render } from '../travel/text.ts';
   import { fmtKm, fmtM } from '#lib/units.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { formatDate } from '#lib/i18n/format.ts';

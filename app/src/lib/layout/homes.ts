@@ -11,8 +11,8 @@
 // A style's footprint (tiles) and its porch follow its shape, and its door is the middle of its front edge
 // (model.ts doorOf), so a home's way in stays valid whatever its owner picks; every interior is the same 8 × 8 room.
 import HOMES_JSON from './homes.json' with { type: 'json' };
+import type { Who } from '#lib/types.ts';
 
-export type Who = 'A' | 'B' | 'G';
 export const HOME_IDS: Record<Who, string> = { A: 'home-A', B: 'home-B', G: 'home-G' };
 export const WHO_OF_HOME: Record<string, Who> = { 'home-A': 'A', 'home-B': 'B', 'home-G': 'G' };
 

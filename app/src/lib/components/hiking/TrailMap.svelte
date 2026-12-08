@@ -18,7 +18,7 @@
   import { S } from '#lib/hiking/strings.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/sheets.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { C } from './map/style.ts';
   import type { Fix, Heading, Highlight, Loc } from './map/engine.ts';
   import type { MapPlace } from '../map/places/layer.ts';

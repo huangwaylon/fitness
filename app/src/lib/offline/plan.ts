@@ -5,6 +5,7 @@
 // 1 km of its places. A trail (USGS or GSI raster): z12–13 within 3 km of its track, z14–16 within 1 km, and a Japan
 // trail's reference trails (hiking/net.ts: never precached, so saved with its area). The zooms are the tiles' own (a
 // 256 px raster tile at z shows at the map's z − 1).
+import { flatM } from '#lib/contract/geo.ts';
 import { netPath } from '#lib/hiking/net.ts';
 import { TRAIL_SLUGS } from '#lib/hiking/slugs.ts';
 
@@ -69,18 +70,12 @@ export const tileY = (lat: number, z: number) => {
 const lonOf = (x: number, z: number) => (x / n2(z)) * 360 - 180;
 const latOf = (y: number, z: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n2(z)))) * 180) / Math.PI;
 
-/** Metres between two points (equirectangular: the distances here are a few km). */
-function metres(a: LonLat, b: LonLat): number {
-  const k = Math.cos(rad((a[1] + b[1]) / 2));
-  return R * Math.hypot(rad(b[0] - a[0]) * k, rad(b[1] - a[1]));
-}
-
 /** The points along a line, at most `step` m apart (a lone point: itself). */
 function along(line: readonly LonLat[], step: number): LonLat[] {
   const out: LonLat[] = line.length ? [line[0]] : [];
   for (let i = 1; i < line.length; i++) {
     const a = line[i - 1], b = line[i];
-    const n = Math.ceil(metres(a, b) / step);
+    const n = Math.ceil(flatM(a, b) / step);
     for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
   }
   return out;
@@ -94,7 +89,7 @@ function near(p: LonLat, m: number, z: number, into: Set<string>): void {
     for (let y = y0; y <= y1; y++) {
       const w = lonOf(x, z), e = lonOf(x + 1, z), n = latOf(y, z), s = latOf(y + 1, z);
       const q: LonLat = [Math.min(e, Math.max(w, p[0])), Math.min(n, Math.max(s, p[1]))];
-      if (metres(p, q) <= m) into.add(`${z}/${x}/${y}`);
+      if (flatM(p, q) <= m) into.add(`${z}/${x}/${y}`);
     }
   }
 }

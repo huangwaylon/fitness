@@ -14,7 +14,7 @@ import { log } from '#lib/sync/log.ts';
 import { DEVICE, localKV, readJson, writeJson, type KV } from '#lib/sync/storage.ts';
 import { S } from '#lib/hiking/strings.ts';
 import type { Locale } from '#lib/i18n/index.ts';
-import { pick } from '../../travel/text.ts';
+import { pick } from '#lib/i18n/pair.ts';
 
 /** The one tag (a second hike replaces the first). */
 export const HIKE_TAG = 'hike';

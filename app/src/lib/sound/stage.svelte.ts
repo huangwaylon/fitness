@@ -9,7 +9,8 @@
 //   hear(record)  ·  acked(intent, t)      the room's records (mine too, at hello) and my own's ack (its clamp)
 //   enterStage('t', plays?)  → leave       where I am (the island page, a home's room; `plays`: a room's stereo stands)
 //   live('isl') · heardHere()              what plays there now (reactive through `stage.on`) · what sounds here
-import { MUSIC_MS_MAX, musicAt, musicBeats, musicEnd, musicLive, type Intent, type MusicRec, type MusicSrc, type Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import { MUSIC_MS_MAX, musicAt, musicBeats, musicEnd, musicLive, type Intent, type MusicRec, type MusicSrc } from '#lib/contract/live-protocol.ts';
 import { kkLoaded, kkTrack, loadKK } from './kk.ts';
 import type { EventMusicId } from './events.ts';
 

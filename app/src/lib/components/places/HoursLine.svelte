@@ -8,7 +8,7 @@
   import { dayIn, hoursNow, weekRows } from '#lib/places/hours.ts';
   import { S, hoursLine, weekday } from '#lib/places/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   const SHUT = { ja: '休業中かも · 営業日の表示なし', en: 'Maybe closed · no open days listed' };
   const GONE = { ja: '閉業 · Google の表示', en: 'Permanently closed (Google)' };

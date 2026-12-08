@@ -4,7 +4,7 @@
 import type { Box } from './geom.ts';
 import type { Pt } from './world.ts';
 import * as onGrid from '#lib/layout/nav.ts';
-import { dist } from '#lib/layout/nav.ts';
+import { dist } from '#lib/math.ts';
 import { walkNav } from './nav.ts';
 
 export type { Pt };

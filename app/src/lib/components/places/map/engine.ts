@@ -10,7 +10,7 @@ import type { GeoJSONSource } from 'maplibre-gl';
 import numFont from '@fontsource/fredoka/files/fredoka-latin-700-normal.woff2?url';
 import { PLACE_CAT_KEYS, type PlaceCat } from '#lib/contract/places.ts';
 import type { Locale } from '#lib/i18n/index.ts';
-import type { LL } from '#lib/places/geo.ts';
+import { M_LAT, type LL } from '#lib/contract/geo.ts';
 import { fontFaces } from '../../map/fonts.ts';
 import { attribOf, fitBox, fromUser, locDot, makeMap, removeMap, setData, settledOf, styleLife, tapRouter, watchMode, type EngineMode } from '../../map/gl.ts';
 import { lazyImages } from '../../map/gl-images.ts';
@@ -157,7 +157,7 @@ export function createEngine(
       const midY = pad.top + Math.max(1, h - pad.top - pad.bottom) / 2;
       const c = map.unproject([w / 2, midY]);
       const edge = map.unproject([w / 2, Math.max(pad.top, midY - Math.min(w / 2, (h - pad.top - pad.bottom) / 2))]);
-      const r = Math.max(300, Math.abs(edge.lat - c.lat) * 111_320);
+      const r = Math.max(300, Math.abs(edge.lat - c.lat) * M_LAT);
       return { center: [c.lng, c.lat], r };
     },
     bounds(bottom, top) {

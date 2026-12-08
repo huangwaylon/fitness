@@ -12,6 +12,7 @@ import { HPIC_MAX } from './hikePic.ts';
 import type { TrackFile } from './hikeTrack.ts';
 import { packList, packOpOf, PackBook, tripNoteOf, PACK_NAME, type L, type PackCat, type PackSeed } from './pack.ts';
 import { cleanLine } from './text.ts';
+import { DAY_MS } from './tokyo.ts';
 import { idLikeRuns, LOCK, redactPrivate } from './private.ts';
 
 /** The trips the trips page shows (travel/types.ts TripId: trips.test pins them equal). */
@@ -378,7 +379,6 @@ export type SharePreset = (typeof SHARE_PRESETS)[number];
 export const SHARE_DEFAULT_DAYS: SharePreset = 365;
 /** @public (relay/src/share.ts) */
 export const isSharePreset = (v: unknown): v is SharePreset => (SHARE_PRESETS as readonly unknown[]).includes(v);
-const DAY_MS = 86_400_000;
 /** A link's expiry `days` from `now` (a preset: at most a year from now, whenever it is set). */
 export const shareExp = (now: number, days: SharePreset): string => new Date(now + days * DAY_MS).toISOString();
 

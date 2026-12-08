@@ -9,7 +9,8 @@
   import Sheet from '../ui/Sheet.svelte';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import PICK from '#lib/layout/homes-picker.json' with { type: 'json' };
-  import { HOME_IDS, SHAPES, catalogue, doorPartOf, partOf, type HomeStyle, type Who } from '#lib/layout/homes.ts';
+  import type { Who } from '#lib/types.ts';
+  import { HOME_IDS, SHAPES, catalogue, doorPartOf, partOf, type HomeStyle } from '#lib/layout/homes.ts';
   import { withChanges } from '#lib/layout/model.ts';
   import { validate } from '#lib/layout/validate.ts';
   import { cue } from '#lib/sound/cues.ts';

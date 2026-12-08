@@ -23,7 +23,7 @@
   import PrepCard from '#lib/components/travel/PrepCard.svelte';
   import Txt from '#lib/components/travel/Txt.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';
-  import { pick } from '#lib/components/travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { todayDay } from '#lib/components/travel/when.ts';
   import { itinerary, guideLocale } from '#lib/travel/itinerary.ts';
   import { untilDate } from '#lib/components/shares/until.ts';

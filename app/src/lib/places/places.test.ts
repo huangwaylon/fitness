@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Period, Place, PlaceCat } from '../contract/places.ts';
 import { areaOf, areasOf } from './area.ts';
-import { distM, homeOf, nearTrack } from './geo.ts';
+import { homeOf, nearTrack } from './geo.ts';
+import { distM, M_LAT } from '#lib/contract/geo.ts';
 import { setUnits, fmtDist } from '#lib/units.ts';
 import { hoursNow, opensOn, weekRows } from './hours.ts';
 import { chipKey, chipLabel, continues, parse, vocab, withChips, type Chip } from './query.ts';
@@ -785,7 +786,7 @@ describe('near the trail', () => {
     let r = 7;
     const rnd = () => ((r = (r * 16_807) % 2_147_483_647) / 2_147_483_647);
     const items = Array.from({ length: 600 }, (_, i) => ({ id: i, lat: 35.5 + rnd() * 0.4, lng: 139.4 + rnd() * 0.6 }));
-    const mLat = 6_371_008.8 * (Math.PI / 180);
+    const mLat = M_LAT;
     const brute = (t: number[][], maxM: number) => {
       const mLon = mLat * Math.cos(((Math.min(...t.map((p) => p[1])) + Math.max(...t.map((p) => p[1]))) / 2) * (Math.PI / 180));
       return items.flatMap((it) => {

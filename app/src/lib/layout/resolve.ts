@@ -6,7 +6,7 @@
 // contract/layout.ts's order), so only one of them moves, and its new tile is clear on the island as merged then:
 // nothing ping-pongs. Pure.
 import type { LayoutEntry } from '#lib/contract/layout.ts';
-import type { Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
 import { kindDef } from './catalog.ts';
 import { doorOf, objTiles, withChanges, type Layout, type Obj } from './model.ts';
 import { objIssues, overlap, validate, type Issue } from './validate.ts';

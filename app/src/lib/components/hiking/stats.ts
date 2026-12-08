@@ -4,7 +4,7 @@ import type { IconName } from '../ui/Icon.svelte';
 import type { Locale } from '#lib/i18n/index.ts';
 import type { Trail } from '#lib/hiking/types.ts';
 import { DIFF, S, fmtTime } from '#lib/hiking/strings.ts';
-import { pick } from '../travel/text.ts';
+import { pick } from '#lib/i18n/pair.ts';
 import { fmtKm, fmtM } from '#lib/units.ts';
 
 type Cell = { icon?: IconName; value: string; unit?: string; label: string };

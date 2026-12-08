@@ -11,7 +11,7 @@
   import type { LineEdit, StagedLine } from '#lib/finance/import/types.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
-  import { otherOf } from '#lib/finance/split.ts';
+  import { partnerOf } from '#lib/types.ts';
   import type { PersonId } from '#lib/types.ts';
   import { shareText } from '../entryDraft.ts';
   import CatPicker from './CatPicker.svelte';
@@ -39,7 +39,7 @@
   }
   let { visible, ledger, names, me, on }: Props = $props();
 
-  const other = $derived(otherOf(me));
+  const other = $derived(partnerOf(me));
   const cats = $derived(ledger.config.cats);
   let top = $state(0);
   let height = $state(600);

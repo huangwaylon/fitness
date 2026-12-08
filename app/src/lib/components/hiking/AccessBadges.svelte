@@ -6,7 +6,7 @@
   import { accessOf, type AccessMode } from '#lib/hiking/access.ts';
   import { S, fmtTime } from '#lib/hiking/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   let { slug, time = false }: { slug: string; time?: boolean } = $props();
   const L = $derived(i18n.locale);

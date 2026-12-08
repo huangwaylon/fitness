@@ -5,7 +5,8 @@ import { GUEST, PEOPLE, RING_FRUITS, RULES } from '#lib/config/rules.ts';
 import { noneMet, ringBells, type WeekEarning } from '#lib/scoring/bells.ts';
 import { ownDayBells, walletAt, weekBells, weekSum, type WeekBells } from './bells.ts';
 import { addDays, localDateAt, weekKeyOf } from '#lib/time/dates.ts';
-import { firstWeek, moveGoalOn, partnerOf, provisionalMs, stepsGoalOn, type State } from './state.ts';
+import { partnerOf } from '#lib/types.ts';
+import { firstWeek, moveGoalOn, provisionalMs, stepsGoalOn, type State } from './state.ts';
 
 /** Which week's harvest is open at t, given the confirmations so far (Sunday 19:30 until both members tapped: the
  *  guest's tap is its own recap seen, never the week's close). */

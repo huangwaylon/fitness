@@ -3,7 +3,7 @@
 // clock times. The Worker (gym/src) owns the rules and imports this file; the app reads it. No DOM, no Worker types: it
 // imports only contract/guards.ts and contract/tokyo.ts.
 import { isRec } from '../contract/guards.ts';
-import { addDays, clockAt, localDateAt } from '../contract/tokyo.ts';
+import { addDays, clockAt, isoWeekday, localDateAt } from '../contract/tokyo.ts';
 
 // ---- Tokyo days and clock times: a day is 'YYYY-MM-DD', a clock time 'HH:MM' (both compare as text) ----
 
@@ -17,7 +17,7 @@ export { addDays, clockAt, localDateAt };
 /** The instant of a Tokyo day and clock time. */
 export const at = (day: Day, clock: Clock): number => Date.parse(`${day}T${clock}:00+09:00`);
 /** 0 = Monday … 6 = Sunday. */
-export const weekday = (day: Day): number => (new Date(day).getUTCDay() + 6) % 7;
+export const weekday = (day: Day): number => isoWeekday(day) - 1;
 /** Saturday or Sunday: オフ (🔕) unless set. @public (gym/src) */
 export const isWeekend = (day: Day): boolean => weekday(day) >= 5;
 export const minutesOf = (clock: Clock): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));

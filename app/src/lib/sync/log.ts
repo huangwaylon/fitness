@@ -440,7 +440,7 @@ export async function flushLog(o: { keepalive?: boolean } = {}): Promise<boolean
         continue;
       }
       st.tries++;
-      st.nextTry = env.now() + Math.min(BACKOFF_MAX, BACKOFF_MIN * 2 ** (st.tries - 1));
+      st.nextTry = env.now() + Math.min(BACKOFF_MAX, BACKOFF_MIN * 2 ** (st.tries - 1)); // (math.ts backoffMs's, inline: the gym page's font subset holds no math.ts)
       return false;
     }
   } finally {

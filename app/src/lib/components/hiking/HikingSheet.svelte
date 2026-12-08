@@ -16,7 +16,7 @@
   import { hiking } from './open.svelte.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { S } from '#lib/hiking/strings.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
   /** Each ask (the menu's pill, a hike card) picks the level it opens on; ‹ and a row move it. */

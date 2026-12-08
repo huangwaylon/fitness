@@ -72,8 +72,10 @@ function amountProblem(amt: string): 'max' | 'bad' | null {
   if (draftYen(amt) !== null) return null;
   return (parseYen(amt) ?? 0) > FIN_AMT_MAX ? 'max' : 'bad';
 }
-/** What an amount box that can't be saved says: past the bound (1億) its own line, else `bad` (each form's wording). */
-export const amountMessage = (amt: string, bad: string): string => (amountProblem(amt) === 'max' ? t('fin.form.amountMax') : bad);
+/** What an amount box that can't be saved says (every form's, phone and desk): past the bound (1億) the bound, else an
+ *  example; `optional` a template's (blank: the amount varies). */
+export const amountMessage = (amt: string, optional = false): string =>
+  amountProblem(amt) === 'max' ? t('fin.form.amountMax') : optional ? t('fin.err.tplAmount') : t('fin.form.amountError', { example: '1250' });
 /** Two forms' input the same, an amount's grouping aside (the discard question's measure). */
 export const sameTyped = <D extends { amt: string }>(a: D, b: D): boolean =>
   JSON.stringify({ ...a, amt: bareAmount(a.amt) }) === JSON.stringify({ ...b, amt: bareAmount(b.amt) });

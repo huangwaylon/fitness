@@ -6,6 +6,7 @@
 // and as rich as the others. A layout that breaks a rule (a stone too close, one in the river, a route out of the band)
 // is tried again with the next sub-seed; `problems` is the rules (the tests run it over many seeds).
 import { seeded } from '#lib/random.ts';
+import { dist } from '#lib/math.ts';
 import { RIVER_HALF, W, predecessors, riverY, routeDist, routesFrom, segDist, signsOf, stoneKind, type AreaId, type Board, type Space, type StoneKind } from './board.ts';
 
 import { GEN, familyOf, layoutKey, type Family } from './family.ts';
@@ -59,7 +60,6 @@ export function generate(seed: string, key = layoutKey(seed)): Board {
 // ---- lines on the plan ----
 
 type P = [number, number];
-const dist = (a: P, b: P) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const clampX = (x: number) => Math.min(X[1] - 6, Math.max(X[0] + 6, x));
 

@@ -12,7 +12,7 @@
   import Icon from '../ui/Icon.svelte';
   import { S } from '#lib/hiking/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { units } from '#lib/units.ts';
   import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
 

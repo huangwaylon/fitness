@@ -11,12 +11,12 @@ describe('gridStarts', () => {
   it('the last slots on the clock up to now’s, oldest first', () => {
     const now = at('12:00') + 30_000;
     const starts = gridStarts(now, MIN, 3);
-    expect(starts.map(clockAt)).toEqual(['11:58', '11:59', '12:00']);
+    expect(starts.map((s) => clockAt(s))).toEqual(['11:58', '11:59', '12:00']);
   });
 });
 
 describe('chain', () => {
-  const slots = (ts: number[], now = at('12:00'), n = 6) => chain(ts, (t) => t, now, 15 * MIN, n).map((s) => s.items.map(clockAt));
+  const slots = (ts: number[], now = at('12:00'), n = 6) => chain(ts, (t) => t, now, 15 * MIN, n).map((s) => s.items.map((t) => clockAt(t)));
   it('each check the slot before the next one’s, whatever its jitter: no false gap, no double', () => {
     // 11:58, then 17 and 13 minutes apart (a grid on the clock would leave 11:30 empty and double 11:45)
     expect(slots([at('11:58'), at('11:41'), at('11:28'), at('11:14')])).toEqual([[], [], ['11:14'], ['11:28'], ['11:41'], ['11:58']]);

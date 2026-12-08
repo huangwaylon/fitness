@@ -31,6 +31,7 @@ import { i18n, t } from '#lib/i18n/index.ts';
 import { jst, minuteNow } from '#lib/time/clock.ts';
 import { islandDay } from './ambientClock.ts';
 import { addDays } from '#lib/time/dates.ts';
+import { partnerOf } from '#lib/types.ts';
 import { recordFind, recordGoods } from '#lib/store/actions.ts';
 import { hitWorld, sceneSfx } from './sceneTaps.ts';
 import { loadNames } from './catchLine.ts';
@@ -108,7 +109,7 @@ export function useFinds(w: World, o: {
     /** Both people's wishes for a morning (stars.ts: one fragment each): mine and the partner's. */
     const allWishes = () => {
       const all = { ...wishes() };
-      const them = shared.me === 'A' ? 'B' : 'A';
+      const them = partnerOf(shared.me);
       for (const d of [date, addDays(date, 1)]) {
         const n = shared.wishesOf(them, d);
         if (n) all[d] = (all[d] ?? 0) + n;

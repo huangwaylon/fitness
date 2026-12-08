@@ -5,7 +5,7 @@
 import { FIN_CAT, FIN_DESC, finInstanceId, finNet, finSplit, type FinEntry } from '../../contract/finance.ts';
 import { cleanLine } from '../../contract/text.ts';
 import type { PersonId } from '../../types.ts';
-import { otherOf } from '../split.ts';
+import { partnerOf } from '#lib/types.ts';
 import { reviewable } from './prepare.ts';
 import { suggest, type StepIn } from './suggest.ts';
 import type { LineEdit, LineSums, LineView, Prep, Prepared, StagedLine } from './types.ts';
@@ -19,7 +19,7 @@ export const isOffer = (l: Pick<StagedLine, 'suggestion'>): boolean => !!l.sugge
 /** The entry a line's act writes (null: it links one, or it's off). `newId` an entry id for a new one. @internal */
 export function lineEntry(l: StagedLine, me: PersonId, newId: () => string): FinEntry | null {
   if (!isIncluded(l) || l.act.k === 'link') return null;
-  if (l.act.k === 'settle') return { id: newId(), k: 's', d: l.d, amt: Math.abs(l.yen), payer: l.yen > 0 ? otherOf(me) : me, ps: 0, desc: l.entry.desc, cat: '' };
+  if (l.act.k === 'settle') return { id: newId(), k: 's', d: l.d, amt: Math.abs(l.yen), payer: l.yen > 0 ? partnerOf(me) : me, ps: 0, desc: l.entry.desc, cat: '' };
   const id = l.act.k === 'recur' ? finInstanceId(l.act.tpl, l.act.month) : newId();
   return { id, k: 'x', d: l.d, amt: -l.yen, payer: me, ps: l.entry.ps, desc: l.entry.desc, cat: l.entry.cat };
 }

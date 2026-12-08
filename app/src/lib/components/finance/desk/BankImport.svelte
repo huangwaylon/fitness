@@ -24,7 +24,7 @@
   import type { LineEdit, LineView } from '#lib/finance/import/types.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { formatYen as yen, percentBp } from '#lib/finance/money.ts';
-  import { otherOf } from '#lib/finance/split.ts';
+  import { partnerOf } from '#lib/types.ts';
   import type { PersonId } from '#lib/types.ts';
   import Sheet from '../../ui/Sheet.svelte';
   import { newEntryId } from '../source.ts';
@@ -69,7 +69,7 @@
   }
   let { lines, source, acct, complete, ledger, bank, names, me, share, send, readRun, current, onshow, say, onexcluded, rules, onrules, rowsToday }: Props = $props();
 
-  const other = $derived(otherOf(me));
+  const other = $derived(partnerOf(me));
   let edits = $state.raw(new Map<string, LineEdit>());
   // (prepared once per file and record read: an edit only applies)
   const prep = $derived(prepared(ledger, lines, { me, acct, names, share, bank, all: ledger.all, templates: ledger.templates, config: ledger.config, src: source, complete, rules }));

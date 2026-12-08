@@ -29,7 +29,7 @@
   import { clock, s } from '../i18n.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
   import type { ClipMeta as Clip } from '../catalog.ts';
-  import type { Who } from '#lib/types.ts';
+  import { partnerOf, type Who } from '#lib/types.ts';
 
   let { onopen, onlibrary, onhistory, onshelf, onsettings, onclose, closes }: { onopen: (id: string) => void; onlibrary: () => void; onhistory: (opener: string) => void; onshelf: () => void; onsettings: () => void; onclose: () => void; closes?: string } = $props();
 
@@ -40,7 +40,7 @@
   const mine = $derived(studyOf(rows, me, me));
   const partnerName = $derived.by(() => {
     const v = week.view;
-    return v && me !== 'G' ? v.people[me === 'A' ? 'B' : 'A'].villagerName : '';
+    return v && me !== 'G' ? v.people[partnerOf(me)].villagerName : '';
   });
   const view = $derived(weekView(rows, me, today, partnerName, mine));
 

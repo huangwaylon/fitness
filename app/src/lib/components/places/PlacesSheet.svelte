@@ -7,7 +7,7 @@
   import PlacesView from './PlacesView.svelte';
   import { S } from '#lib/places/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
   let view: { escape(): boolean } | undefined = $state();

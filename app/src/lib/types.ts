@@ -7,6 +7,9 @@ export type PersonId = 'A' | 'B';
  * けんこう stay strictly A + B; presence, the finds, the ずかん's counts, cosmetic prefs and the tent's decor take a Who.
  */
 export type Who = PersonId | 'G';
+
+/** The other member: A's B, B's A (the guest's, or no one's: A, the first member). */
+export const partnerOf = (p: Who | null): PersonId => (p === 'A' ? 'B' : 'A');
 /** Local calendar date in the person's zone (Asia/Tokyo), `YYYY-MM-DD`. */
 export type LocalDate = string;
 /** Monday of the Mon–Sun week, `YYYY-MM-DD`. */

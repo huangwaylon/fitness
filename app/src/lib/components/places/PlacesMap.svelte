@@ -13,9 +13,9 @@
   import { online } from '#lib/ui-state/online.svelte.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { S } from '#lib/places/strings.ts';
-  import type { LL } from '#lib/places/geo.ts';
+  import type { LL } from '#lib/contract/geo.ts';
   import { CAT_STYLE } from '#lib/places/cats.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { mapLoader } from '../map/cached.ts';
   import MapStatus from '../map/MapStatus.svelte';
   import type { Fix, MapMode } from '../map/types.ts';

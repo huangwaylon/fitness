@@ -5,11 +5,11 @@ import { listenOf } from '#lib/contract/listen.ts';
 import { listensOf } from './listens.ts';
 import type { EventRow } from '#lib/contract/api.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
+import { addDays, isoWeekday } from '#lib/time/dates.ts';
 
 /** Whether `me` has English Study to do today: no まとめ today and under 3 days this week (weeks start on Monday). */
 export function englishDue(rows: readonly EventRow[], me: Who, today: LocalDate): boolean {
-  const t = Date.parse(`${today}T00:00:00Z`);
-  const monday = new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+  const monday = addDays(today, 1 - isoWeekday(today));
   const days = new Set<string>();
   for (const row of listensOf(rows, me, listenOf)) if (row.f === 1 && row.d >= monday && row.d <= today) days.add(row.d);
   return !days.has(today) && days.size < 3;

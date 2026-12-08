@@ -233,6 +233,10 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   await page.locator('[data-f-save]').click();
   await expect(page.locator('[data-f-error="amt"]')).toHaveText('Enter an amount, like 1250.');
   await expect(page.locator('[data-f-amt]')).toBeFocused();
+  // past ¥100,000,000: the bound, not the example
+  await page.locator('[data-f-amt]').fill('200000000');
+  await page.locator('[data-f-save]').click();
+  await expect(page.locator('[data-f-error="amt"]')).toHaveText('Enter an amount up to ¥100,000,000.');
   await page.locator('[data-f-amt]').fill('1200');
   await expect(page.locator('[data-f-error="amt"]')).toHaveCount(0);
   await page.locator('[data-f-date]').fill('');

@@ -7,9 +7,9 @@
 // the compass; a word (右 / 左 / まっすぐ) only when the route's branch stands more than 45° from every other way out
 // and no other way out would get the same word, else the names alone and the map's highlighted branch.
 import type { NetFile, NetFork } from '#lib/hiking/net.ts';
-import { flatM } from '#lib/hiking/flat.ts';
+import { flatM } from '#lib/contract/geo.ts';
 import { turn } from './compass.ts';
-import type { LL } from '../../map/geojson.ts';
+import type { LL } from '#lib/contract/geo.ts';
 
 const JUNCTION = { ahead: 150, behind: 15, apart: 45, straight: 30, arrive: 60, foot: ['path', 'track', 'steps', 'footway'] } as const;
 
@@ -87,15 +87,14 @@ export function nextJunction(net: NetFile, d: number, dir: 1 | -1 = 1): Junction
   return best ? junctionAt(net, best.fi, best.pi, d, dir < 0) : null;
 }
 
-const dist = (a: LL, b: LL) => flatM(a[0], a[1], b[0], b[1]);
 
 /** A line's first `len` metres from its end nearer `p` (the fork's other ways, greyed). */
 export function headOf(c: LL[], p: LL, len = 80): LL[] {
-  const pts = dist(c[0], p) <= dist(c.at(-1)!, p) ? c : [...c].reverse();
+  const pts = flatM(c[0], p) <= flatM(c.at(-1)!, p) ? c : [...c].reverse();
   const out: LL[] = [pts[0]];
   let run = 0;
   for (let i = 1; i < pts.length; i++) {
-    const s = dist(pts[i - 1], pts[i]);
+    const s = flatM(pts[i - 1], pts[i]);
     if (run + s >= len) {
       const f = (len - run) / s;
       out.push([pts[i - 1][0] + f * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + f * (pts[i][1] - pts[i - 1][1])]);

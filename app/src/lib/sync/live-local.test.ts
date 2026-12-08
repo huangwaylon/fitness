@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLocalLive } from './live-local.ts';
 import type { Live } from './live.ts';
-import type { Relayed, Who } from '../contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import type { Relayed } from '../contract/live-protocol.ts';
 
 /** Until `ok()` holds (the BroadcastChannel's messages are a task apart). */
 async function until(ok: () => boolean): Promise<void> {

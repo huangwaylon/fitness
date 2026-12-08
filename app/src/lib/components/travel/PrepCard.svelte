@@ -10,7 +10,7 @@
   import Stats from './Stats.svelte';
   import Rows from './Rows.svelte';
   import Links from './Links.svelte';
-  import { pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
 
   let { card, note }: { card: Card; note: Record<string, string> | null } = $props();

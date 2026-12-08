@@ -15,7 +15,7 @@ import { areaAliases, areaGroup } from './romaji.ts';
 import { openIn, opensOn, weekMin } from './hours.ts';
 import { NEAR_M, SOFT_KEYS, STOP, vocab, type Chip, type Meal, type Vocab } from './query.ts';
 import { placeKey, subseq } from './text.ts';
-import { distM, type LL } from './geo.ts';
+import { distM, type LL } from '#lib/contract/geo.ts';
 
 export type Sort = 'near' | 'rate' | 'new';
 export const SORTS: readonly Sort[] = ['near', 'rate', 'new'];

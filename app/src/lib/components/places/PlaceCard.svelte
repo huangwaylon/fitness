@@ -16,7 +16,7 @@
   import type { Entry } from '#lib/places/search.ts';
   import { isNew } from '#lib/places/search.ts';
   import { fmtDist } from '#lib/units.ts';
-  import type { LL } from '#lib/places/geo.ts';
+  import type { LL } from '#lib/contract/geo.ts';
   import { copyText, mapsUrl, routeUrl } from '#lib/places/links.ts';
   import { S, ratingText, telLabel } from '#lib/places/strings.ts';
   import { loadPics } from '#lib/places/pics.ts';
@@ -25,7 +25,7 @@
   import { localDateAt } from '#lib/time/dates.ts';
   import { formatDate } from '#lib/i18n/format.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   interface Props {
     e: Entry;

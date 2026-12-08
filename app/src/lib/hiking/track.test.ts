@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hav, pointAt, prepare, profilePaths, profileY, PROF, scrubDistance } from './track.ts';
+import { distM } from '#lib/contract/geo.ts';
+import { pointAt, prepare, profilePaths, profileY, PROF, scrubDistance } from './track.ts';
 import { parseGpx, simplify, smooth, toTrack } from '#lib/contract/hikeTrack.ts';
 
 const tiny = readFileSync(join(import.meta.dirname, '../../../e2e/fixtures/hiking/tiny.gpx'), 'utf8');
@@ -90,6 +91,6 @@ describe('prepare and the scrub', () => {
   });
 });
 
-describe('hav', () => {
-  it('a degree of latitude is ~111 km', () => expect(hav(0, 0, 1, 0)).toBeCloseTo(111195, -1));
+describe('distM (contract/geo.ts)', () => {
+  it('a degree of latitude is ~111 km', () => expect(distM([0, 0], [0, 1])).toBeCloseTo(111195, -1));
 });

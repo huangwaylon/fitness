@@ -8,10 +8,9 @@
 // drawn as text. Shared by the record (relay/src/store.ts), the model and the board; pure and dependency-free (the plain text
 // rules: contract/text.ts).
 import { BREAKS, STRIP } from './text.ts';
+import type { Who } from '../types.ts';
 import { isMs, newOpId } from './ops.ts';
 
-/** Who wrote it: the merge's tie-break is a fixed order, A < B < G. */
-type Who = 'A' | 'B' | 'G';
 
 /** A post's length at most (characters: code points, so an emoji is one) and its lines at most. NH's board takes
  *  longer notes; on a phone's zoomed board four short lines read at a glance. */

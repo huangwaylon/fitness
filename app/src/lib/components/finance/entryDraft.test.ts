@@ -109,8 +109,9 @@ describe('the amount box (both phone forms)', () => {
     expect(['7,3001', '7,300', '¥12,000', '73001', '1,2', 'a,b'].map(typedAmount)).toEqual(['73001', '7,300', '¥12,000', '73001', '12', 'a,b']);
   });
   it('a refusal past 1億 is its own (the form says the bound), any other is bad', () => {
-    const max = t('fin.form.amountMax');
-    expect(['1,250', '100000000', '100000001', '100,000,002', 'abc', '0', ''].map((a) => amountMessage(a, 'bad'))).toEqual(['bad', 'bad', max, max, 'bad', 'bad', 'bad']);
+    const max = t('fin.form.amountMax'), bad = t('fin.form.amountError', { example: '1250' });
+    expect(['100000001', '100,000,002', 'abc', '0', ''].map((a) => amountMessage(a))).toEqual([max, max, bad, bad, bad]);
+    expect([amountMessage('100000001', true), amountMessage('abc', true)]).toEqual([max, t('fin.err.tplAmount')]);
   });
   it('the discard question’s measure: the grouping alone is no change', () => {
     const d = newDraft('A', '2026-11-20', cfg);

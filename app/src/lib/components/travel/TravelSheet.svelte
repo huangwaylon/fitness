@@ -36,7 +36,7 @@
   import { i18n, t } from '#lib/i18n/index.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
-  import { pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { phaseOf } from './when.ts';
   import { DEVICE, sessionKV } from '#lib/sync/storage.ts';
 

@@ -2,7 +2,8 @@
 // (scripts/hiking-tracks.ts: the baked trails), the relay's YAMAP import (relay/src/hikeRoute.ts) and the phone's GPX
 // import (a user-registered hike's `hike_trk`, contract/hike.ts): the only converter (lib/hiking/track.ts's, which it
 // replaced, is gone). The elevation smoothed over the raw points (a 15-point centred mean: GPS noise), then the
-// line simplified (Douglas–Peucker, 5 m), coordinates to 5 decimals, elevations to 1. Pure and dependency-free.
+// line simplified (Douglas–Peucker, 5 m), coordinates to 5 decimals, elevations to 1. Pure (distances: geo.ts).
+import { distM } from './geo.ts';
 
 /** A track file: the baked trails' (static/hiking/tracks/<slug>.json) and a `hike_trk`'s body. */
 export interface TrackFile {
@@ -26,14 +27,6 @@ export const HIKE_TRK_CHARS = 60_000;
 const FIT_TOLS = [5, 10, 20, 40, 80] as const;
 /** Room left in HIKE_TRK_CHARS for the event's own keys (`id`). */
 const FIT_ROOM = 64;
-
-/** Metres between two points (haversine). */
-function hav(la1: number, lo1: number, la2: number, lo2: number): number {
-  const R = 6371000, r = Math.PI / 180;
-  const dp = (la2 - la1) * r, dl = (lo2 - lo1) * r;
-  const a = Math.sin(dp / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dl / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
 
 /** An attribute's number, double- or single-quoted (NaN: none). */
 const attr = (tag: string, k: string): number => {
@@ -113,7 +106,7 @@ export function trackOf(pts: readonly TrackPt[], wpts: readonly TrackWpt[], tol 
   if (pts.length < 2) throw new Error('trackOf: fewer than two track points');
   const se = smooth(pts.map((p) => p.ele));
   let len = 0;
-  for (let i = 1; i < pts.length; i++) if (!pts[i].brk) len += hav(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+  for (let i = 1; i < pts.length; i++) if (!pts[i].brk) len += distM([pts[i - 1].lon, pts[i - 1].lat], [pts[i].lon, pts[i].lat]);
   return {
     v: 1,
     len: Math.round(len),

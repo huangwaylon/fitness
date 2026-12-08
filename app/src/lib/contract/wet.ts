@@ -5,7 +5,7 @@
 // island's seed and the week's meteor shower (a shower's night is always fine), since the record needs them. Pure.
 import { seeded } from '../random.ts';
 import type { Wx } from './live-protocol.ts';
-import { addDays, dayNum, localDateAt } from './tokyo.ts';
+import { addDays, isoWeekday, localDateAt } from './tokyo.ts';
 import type { LocalDate } from '../types.ts';
 
 /** The island's own seed (`?seed=` in the demo varies it: world/devHooks.ts). */
@@ -14,8 +14,8 @@ export const ISLAND_SEED = 'island-fund';
 /** A seeded PRNG for one stream of one day. */
 export const dayRand = (date: string, stream: string, seed = ISLAND_SEED): (() => number) => seeded(`${seed}|${date}|${stream}`);
 
-/** Monday of `date`'s week (1970-01-01 was a Thursday). */
-const mondayOf = (date: string): LocalDate => addDays(date, -((dayNum(date) + 3) % 7));
+/** Monday of `date`'s week. */
+const mondayOf = (date: string): LocalDate => addDays(date, 1 - isoWeekday(date));
 
 /** About one night in ten (NH: Celeste at most once a week): a week has a shower with this chance, on one of its seven
  *  nights (7 × 1/10). */
@@ -35,7 +35,7 @@ const WINTER_WET_ODDS = 1 / 4;
 /** Days that are always fine: NH's fireworks (August Sundays, New Year's Eve and Day) and meteor showers. */
 function alwaysFine(date: string, seed: string): boolean {
   const m = Number(date.slice(5, 7)), d = Number(date.slice(8, 10));
-  const sunday = (dayNum(date) + 4) % 7 === 0;
+  const sunday = isoWeekday(date) === 7;
   return (m === 8 && sunday) || (m === 12 && d === 31) || (m === 1 && d === 1) || showerNight(date, seed);
 }
 

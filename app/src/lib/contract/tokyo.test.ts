@@ -1,6 +1,6 @@
 // contract/tokyo.ts's calendar arithmetic: day numbers across months, years and a leap day; a month's weeks.
 import { expect, test } from 'vitest';
-import { dayNum, dateOfDayNum, monthWeeks, nextDay, prevDay, twoMonths } from './tokyo.ts';
+import { DAY_MS, addDays, clockAt, dayNum, dateOfDayNum, isoWeekday, monthWeeks, nextDay, prevDay, tokyoMidnightAfter, twoMonths } from './tokyo.ts';
 
 test('dayNum and dateOfDayNum round-trip; next and previous days cross months, years and 29 February', () => {
   expect([dayNum('1970-01-01'), dayNum('2026-11-09')]).toEqual([0, 20766]);
@@ -18,4 +18,13 @@ test('monthWeeks: a month’s whole weeks, Monday first, the lead and tail marke
   expect([leap.length, leap[4][1], leap[4][2].inMonth]).toEqual([5, { date: '2028-02-29', d: 29, inMonth: true }, false]);
   expect(monthWeeks('2026-12').at(-1)![6].date).toBe('2027-01-03');
   expect([twoMonths('2026-11-14'), twoMonths('2026-12-31')]).toEqual([['2026-11', '2026-12'], ['2026-12', '2027-01']]);
+});
+
+test('isoWeekday (Monday 1 … Sunday 7), addDays refuses a malformed date, Tokyo midnight after an instant, clockAt padded or not', () => {
+  expect(['2026-11-09', '2026-11-14', '2026-11-15', '1970-01-01', '1969-12-29'].map(isoWeekday)).toEqual([1, 6, 7, 4, 1]);
+  expect(() => addDays('2026-11-9', 1)).toThrow();
+  const noon = Date.parse('2026-11-09T12:00:00+09:00'), midnight = Date.parse('2026-11-10T00:00:00+09:00');
+  expect([tokyoMidnightAfter(noon), tokyoMidnightAfter(midnight)]).toEqual([midnight, midnight + DAY_MS]);
+  const early = Date.parse('2026-11-09T02:41:00+09:00');
+  expect([clockAt(early), clockAt(early, { pad: false }), clockAt(noon, { pad: false })]).toEqual(['02:41', '2:41', '12:00']);
 });

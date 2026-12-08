@@ -15,7 +15,7 @@ import { dayNum } from '../../contract/tokyo.ts';
 import { shiftMonth } from '../dates.ts';
 import { instanceOf } from '../recurring.ts';
 import { recurringNear } from '../recurringNear.ts';
-import { otherOf } from '../split.ts';
+import { partnerOf } from '#lib/types.ts';
 import { WINDOWS } from './suggest.ts';
 import type { Act, LineState, MonthCover, Prep, Prepared, StageCtx, StagedLine } from './types.ts';
 
@@ -109,7 +109,7 @@ export function prepare(lines: readonly StatementLine[], ctx: StageCtx): Prep {
   // the other member's transfers: a memo naming them, or a merchant a stored line of that sign was settled through
   const settledVia = new Set<string>();
   for (const b of mine) if (b.x && ctx.all.get(b.x)?.k === 's') settledVia.add(`${Math.sign(b.yen)}|${partsOf(b).merchant}`);
-  const otherName = fold(ctx.names[otherOf(me)]);
+  const otherName = fold(ctx.names[partnerOf(me)]);
   // the latest decided line of each merchant and sign, and its latest category (a personal line's, a linked expense's)
   const past = new Map<string, FinBank>(), lastCat = new Map<string, string>();
   for (const b of [...mine].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) {

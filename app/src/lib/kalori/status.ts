@@ -5,7 +5,8 @@
 // scheduled run is a day overdue with no newer run (the workflows can't write a file when they never start).
 import { t } from '#lib/i18n/index.ts';
 import { formatNum } from '#lib/i18n/index.ts';
-import { isNum, isRec, isText } from '#lib/contract/guards.ts';
+import { isNum, isRec, isText, numOrNull } from '#lib/contract/guards.ts';
+import { DAY_MS } from '#lib/contract/tokyo.ts';
 import type { CardStrip, CellState, StripCell } from '#lib/strip.ts';
 import { fetchPublic, type PublicReply } from '#lib/bots/fetchPublic.ts';
 import type { BotTone, BotWord, Fact, VerdictView } from '#lib/bots/types.ts';
@@ -71,7 +72,6 @@ export const REASONS = [
 ] as const;
 const HISTORY_MAX = 12;
 
-const num = (x: unknown): number | null => (isNum(x) ? x : null);
 /** A short text (a tag, a sha, a code), at most `max` characters. */
 const str = (x: unknown, max = 80): string | null => (isText(x, max) ? x : null);
 /** The repo's own pages only (a run, a release, a PR): another host, a scheme, a long string is dropped. */
@@ -84,10 +84,10 @@ const ts = (x: unknown, now: number): number | null => (isNum(x) && x >= T_MIN &
 const pick = <T extends string>(x: unknown, list: readonly T[]): T | null => (list.includes(x as T) ? (x as T) : null);
 
 function parseRun(x: unknown, now: number): Run | null {
-  if (!isRec(x) || num(x.id) === null || ts(x.startedAt, now) === null) return null;
+  if (!isRec(x) || numOrNull(x.id) === null || ts(x.startedAt, now) === null) return null;
   return {
-    id: x.id as number, url: link(x.url), event: str(x.event), round: num(x.round) ?? 1, result: pick(x.result, RESULTS) ?? 'failed',
-    startedAt: x.startedAt as number, endedAt: ts(x.endedAt, now), shardsDone: num(x.shardsDone) ?? 0, shardsTotal: num(x.shardsTotal) ?? 20
+    id: x.id as number, url: link(x.url), event: str(x.event), round: numOrNull(x.round) ?? 1, result: pick(x.result, RESULTS) ?? 'failed',
+    startedAt: x.startedAt as number, endedAt: ts(x.endedAt, now), shardsDone: numOrNull(x.shardsDone) ?? 0, shardsTotal: numOrNull(x.shardsTotal) ?? 20
   };
 }
 
@@ -95,7 +95,7 @@ const BAND_KEYS = ['added', 'gone', 'values', 'est', 'ended', 'renamed', 'items'
 function parseTripped(x: unknown): Tripped[] | null {
   if (!Array.isArray(x)) return null;
   return x.flatMap((r): Tripped[] => isRec(r) && typeof r.code === 'string' && (REASONS as readonly string[]).includes(r.code) && BAND_KEYS.includes(r.key as string)
-    ? [{ code: r.code, key: r.key as string, share: num(r.share), limit: num(r.limit) }] : []);
+    ? [{ code: r.code, key: r.key as string, share: numOrNull(r.share), limit: numOrNull(r.limit) }] : []);
 }
 
 function parseShares(x: unknown): Partial<Record<ShareKey, number>> {
@@ -107,8 +107,8 @@ function parseShares(x: unknown): Partial<Record<ShareKey, number>> {
 function parseWeek(x: unknown, now: number): Week | null {
   if (!isRec(x) || ts(x.t, now) === null) return null;
   return {
-    t: x.t as number, result: pick(x.result, WEEK_RESULTS) ?? 'none', tag: str(x.tag), added: num(x.added) ?? 0, gone: num(x.gone) ?? 0,
-    valuesChanged: num(x.valuesChanged) ?? 0, endedChanged: num(x.endedChanged) ?? 0, ms: num(x.ms), runUrl: link(x.runUrl)
+    t: x.t as number, result: pick(x.result, WEEK_RESULTS) ?? 'none', tag: str(x.tag), added: numOrNull(x.added) ?? 0, gone: numOrNull(x.gone) ?? 0,
+    valuesChanged: numOrNull(x.valuesChanged) ?? 0, endedChanged: numOrNull(x.endedChanged) ?? 0, ms: numOrNull(x.ms), runUrl: link(x.runUrl)
   };
 }
 
@@ -123,16 +123,16 @@ export function parseStatus(x: unknown, now = Date.now()): KaloriStatus | null {
     reasons: Array.isArray(x.reasons) ? [...new Set(x.reasons.filter((r): r is string => (REASONS as readonly string[]).includes(r as string)))] : [],
     run: parseRun(x.run, now),
     next: ts(x.next, now),
-    dataset: isRec(d) && str(d.tag) ? { tag: d.tag as string, date: typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : null, url: link(d.url), items: num(d.items), shops: num(d.shops), ended: num(d.ended) } : null,
+    dataset: isRec(d) && str(d.tag) ? { tag: d.tag as string, date: typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : null, url: link(d.url), items: numOrNull(d.items), shops: numOrNull(d.shops), ended: numOrNull(d.ended) } : null,
     diff: isRec(f)
       ? {
-          added: num(f.added) ?? 0, gone: num(f.gone) ?? 0, renamed: num(f.renamed) ?? 0, valuesChanged: num(f.valuesChanged) ?? 0, estChanged: num(f.estChanged) ?? 0,
-          endedChanged: num(f.endedChanged) ?? 0, itemsDelta: num(f.itemsDelta) ?? 0, shares: parseShares(f.shares), limits: parseShares(f.limits),
+          added: numOrNull(f.added) ?? 0, gone: numOrNull(f.gone) ?? 0, renamed: numOrNull(f.renamed) ?? 0, valuesChanged: numOrNull(f.valuesChanged) ?? 0, estChanged: numOrNull(f.estChanged) ?? 0,
+          endedChanged: numOrNull(f.endedChanged) ?? 0, itemsDelta: numOrNull(f.itemsDelta) ?? 0, shares: parseShares(f.shares), limits: parseShares(f.limits),
           tripped: parseTripped(f.tripped)
         }
       : null,
     coverage: isRec(c)
-      ? { complete: c.complete === true, fetched: num(c.fetched), discovered: num(c.discovered), shopsTracked: num(c.shopsTracked), noNutrition: num(c.noNutrition), failed: num(c.failed) }
+      ? { complete: c.complete === true, fetched: numOrNull(c.fetched), discovered: numOrNull(c.discovered), shopsTracked: numOrNull(c.shopsTracked), noNutrition: numOrNull(c.noNutrition), failed: numOrNull(c.failed) }
       : null,
     merge: isRec(m) ? { sha: str(m.sha), deploy: pick(m.deploy, DEPLOYS), pr: link(m.pr) } : null,
     alert: isRec(a) && str(a.text, 300) ? { text: a.text as string, since: ts(a.since, now), runUrl: link(a.runUrl), prUrl: link(a.prUrl) } : null,
@@ -149,7 +149,6 @@ export const fetchStatus = (signal?: AbortSignal, url = KALORI_STATUS_URL): Prom
   fetchPublic(url, 'kalori.fail', (x) => parseStatus(x), { signal, cache: 'no-cache' });
 
 // ---- Time, Tokyo's ----
-const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 /** 遅れ: the scheduled run this long overdue with no newer one. */
 const LATE_MS = DAY_MS;

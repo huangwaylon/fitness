@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { hrefOf, otherLang, phaseLabel, pick, pieces, render } from './text.ts';
+import { otherLang, pick } from '#lib/i18n/pair.ts';
+import { hrefOf, phaseLabel, pieces, render } from './text.ts';
 import '#lib/i18n/travel.ts';
 import { fmtKm, setUnits } from '#lib/units.ts';
 import { configureStorage } from '#lib/sync/storage.ts';

@@ -10,7 +10,7 @@ import { hooksOn } from '#lib/world/devHooks.ts';
 import { drawn3 } from './hitbox.ts';
 import { theirs } from './critterShare.ts';
 import type { Line as MyLine } from '#lib/world/fishing.ts';
-import type { Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
 import type { World } from './camera.svelte.ts';
 import type { Bug, Fish, Line } from './critterTypes.ts';
 

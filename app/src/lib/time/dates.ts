@@ -1,12 +1,10 @@
 // Calendar helpers. Asia/Tokyo is UTC+9 with no DST, so a fixed offset is exact.
 import type { LocalDate, WeekKey } from '#lib/types.ts';
 import { DATE_RE } from '../contract/api.ts';
-import { ZONE_OFFSET_MS, localDateAt, ymd } from '../contract/tokyo.ts';
+import { DAY_MS, ZONE_OFFSET_MS, addDays, localDateAt, ymd } from '../contract/tokyo.ts';
 
-// (the Tokyo day of an instant is the contract's: the record checks dates with it)
-export { ZONE_OFFSET_MS, localDateAt };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+// (the Tokyo day of an instant and the calendar's steps are the contract's: the record checks dates with them)
+export { DAY_MS, ZONE_OFFSET_MS, addDays, clockAt, isoWeekday, localDateAt, nextDay, prevDay } from '../contract/tokyo.ts';
 
 /**
  * Parse an ISO instant or a compact-offset timestamp (`2026-11-02 07:15:00 +0900`) to epoch ms. Without an offset
@@ -87,10 +85,6 @@ export function dateMs(date: LocalDate): number {
 /** ISO timestamp (with offset) → local date in Asia/Tokyo. */
 export function toLocalDate(iso: string): LocalDate {
   return localDateAt(parseInstant(iso));
-}
-
-export function addDays(date: LocalDate, n: number): LocalDate {
-  return ymd(new Date(dateMs(date) + n * DAY_MS));
 }
 
 /** Monday of the week containing `date`. */

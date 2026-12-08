@@ -16,7 +16,7 @@
   import { relayUrl } from '#lib/sync/transport.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { S } from '#lib/hiking/strings.ts';
-  import { pick } from '#lib/components/travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import type { TrailSource } from '#lib/components/hiking/source.ts';
   import type { TripId } from '#lib/travel/types.ts';
   import Icon from '#lib/components/ui/Icon.svelte';

@@ -13,12 +13,12 @@
 import { AHEAD_MS } from './ops.ts';
 import { isRoomScope } from './layout.ts';
 import { isNewId } from './pack.ts';
+import { DAY_MS } from './tokyo.ts';
 
 type Rec = Record<string, unknown>;
 
 /** A removal's row is kept this many days after its stored `at`. */
 const TOMB_KEEP_DAYS = 60;
-const DAY_MS = 86_400_000;
 /** An op on an empty slot whose item is older than this is too late (TOMB_KEEP_DAYS less AHEAD_MS). */
 const LATE_MS = TOMB_KEEP_DAYS * DAY_MS - AHEAD_MS;
 /** The types whose removals expire. Never the shared money's (`fin_*`, contract/finance.ts): its delete is the

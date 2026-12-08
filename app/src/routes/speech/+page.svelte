@@ -17,6 +17,7 @@
   import { leave } from '#lib/ui-state/leave.ts';
   import { t } from '#lib/i18n/index.ts';
   import { audioState, micFocus } from '#lib/sound/sound.svelte.ts';
+  import { median } from '#lib/math.ts';
 
   type Done = { k: number; asked: string; heard: Extract<Heard, { ok: true }>; match: ReturnType<typeof matchOf> | null };
   let k = $state(0);
@@ -50,10 +51,9 @@
     }
   };
   const env = () => ({ pwa, md: !!navigator.mediaDevices, ...opened, sessNow: nav.audioSession?.type ?? 'none' });
-  const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0);
   const summary = $derived.by(() => {
     const read = takes.filter((t) => t.match);
-    return { n: takes.length, tot: median(takes.map((t) => t.heard.totMs)), match: median(read.map((t) => t.match!.score)) };
+    return { n: takes.length, tot: median(takes.map((t) => t.heard.totMs)) || 0, match: median(read.map((t) => t.match!.score)) || 0 };
   });
 
   async function tap() {

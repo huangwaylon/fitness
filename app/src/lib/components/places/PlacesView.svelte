@@ -29,7 +29,8 @@
   import { placeKey } from '#lib/places/text.ts';
   import { hoursNow } from '#lib/places/hours.ts';
   import { fmtDist } from '#lib/units.ts';
-  import { homeOf, type LL } from '#lib/places/geo.ts';
+  import { homeOf } from '#lib/places/geo.ts';
+  import type { LL } from '#lib/contract/geo.ts';
   import { S, SF, SORT_LABEL, ago } from '#lib/places/strings.ts';
   import { useLocate } from '../map/locate.svelte.ts';
   import MapSheet from '../map/MapSheet.svelte';
@@ -42,7 +43,7 @@
   import { mapStub, testHooks } from '#lib/ui-state/testMode.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
   import { loadPics } from '#lib/places/pics.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import type { Cam } from './map/engine.ts';
 
   let { onclose }: { onclose: () => void } = $props();

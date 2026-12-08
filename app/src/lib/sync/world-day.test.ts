@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RoomCore, type Meta } from '../../../../relay/src/room.ts';
-import { dayStart, parseServer, tokyoDayNum, type Intent, type Relayed, type Who } from '../contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import { dayStart, parseServer, tokyoDayNum, type Intent, type Relayed } from '../contract/live-protocol.ts';
 import { apply, applyRow, canonical, emptyDay, hash, lying, lyingAt, rowOf, taken, takenIds, caught, type DayEvent, type WorldDay } from './world-day.ts';
 
 const KEY_A = 'a1'.repeat(16);

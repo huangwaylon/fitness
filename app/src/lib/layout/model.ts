@@ -6,7 +6,8 @@ import DEFAULT from './default.json' with { type: 'json' };
 import { CHUNKS_X, CHUNKS_Z, GRID, SEA, TILE, chunkId, chunkIndex, chunkString, idx, kindOf, onGrid, tierOf, tileX, tileZ, writeChunk, type Kind, type Tile } from './grid.ts';
 import { footprintOf, kindDef } from './catalog.ts';
 import { fieldOf } from './field.ts';
-import { DEFAULT_HOMES, WHO_OF_HOME, homeFoot, type HomeStyle, type Who } from './homes.ts';
+import type { Who } from '#lib/types.ts';
+import { DEFAULT_HOMES, WHO_OF_HOME, homeFoot, type HomeStyle } from './homes.ts';
 import { isVoid, mergeLayout, resetAt, type LayoutEntry, type LayoutOp } from '#lib/contract/layout.ts';
 
 type Facing = 0 | 1 | 2 | 3;

@@ -4,7 +4,7 @@
 // relaunch; notify.ts's notification, asked by 歩きはじめる's tap). Navigation only: nothing recorded, the position never leaves the phone (the counters say what was used,
 // never where). Call in a component's init; `visible` from its visibilitychange, `stop` at its end.
 import { LocWatch } from '../../map/geo.ts';
-import type { LL } from '../../map/geojson.ts';
+import type { LL } from '#lib/contract/geo.ts';
 import { NOTE_MS } from '../../map/locate.svelte.ts';
 import type { Prepared } from '#lib/hiking/track.ts';
 import { pointAt } from '#lib/hiking/track.ts';

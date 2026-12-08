@@ -1,11 +1,10 @@
 // 保存した場所's chrome strings and formats (docs/places.md): pairs beside the data like トレイル's (its own chunk, not
 // the island's catalogs), normal Japanese with kanji as every sheet. The hours line and the sync's age said here.
 import type { Locale } from '#lib/i18n/index.ts';
+import type { Pair } from '#lib/i18n/pair.ts';
 import type { HoursNow } from './hours.ts';
 import { hm } from './hours.ts';
 import type { Sort } from './search.ts';
-
-type L = { ja: string; en: string };
 
 export const S = {
   title: { ja: '保存した場所', en: 'Saved places' },
@@ -46,9 +45,9 @@ export const S = {
   dayOff: { ja: '定休日', en: 'Closed' },
   layer: { ja: '保存した場所', en: 'Saved places' },
   close: { ja: '閉じる', en: 'Close' }
-} as const satisfies Record<string, L>;
+} as const satisfies Record<string, Pair>;
 
-export const SORT_LABEL: Record<Sort, L> = {
+export const SORT_LABEL: Record<Sort, Pair> = {
   near: { ja: '近い順', en: 'Nearest' },
   new: { ja: '保存が新しい順', en: 'Newest saved' },
   rate: { ja: '評価順', en: 'Top rated' }
@@ -83,7 +82,7 @@ export const SF = {
   note: { ja: 'メモ：', en: 'Note: ' },
   desc: { ja: '説明：', en: 'About: ' },
   rating: { ja: '評価{r}、{n}件', en: 'Rated {r}, {n} reviews' }
-} as const satisfies Record<string, L>;
+} as const satisfies Record<string, Pair>;
 
 const WD_JA = '日月火水木金土', WD_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const weekday = (d: number, L: Locale): string => (L === 'ja' ? `${WD_JA[d]}曜` : WD_EN[d]);

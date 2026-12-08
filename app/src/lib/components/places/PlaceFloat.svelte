@@ -13,7 +13,7 @@
   import { i18n } from '#lib/i18n/index.ts';
   import { onMount } from 'svelte';
   import { minuteTimer, now as clockNow } from '#lib/time/clock.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   let { p, bottom, onclose, h = $bindable(0) }: { p: Place; bottom: number; onclose: () => void; h?: number } = $props();
   const L = $derived(i18n.locale);

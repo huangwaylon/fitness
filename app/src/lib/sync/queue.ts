@@ -10,6 +10,7 @@ import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
 import { count, log } from './logLite.ts';
 import { swallowed } from '#lib/quiet.ts';
 import { localDateAt } from '#lib/contract/tokyo.ts';
+import { backoffMs } from '../math.ts';
 
 export interface QueuedEvent {
   id: string;
@@ -243,11 +244,8 @@ export function lastSentAt(): number | null {
   return v && typeof v.at === 'number' ? v.at : null;
 }
 
-/** 1 s, 2 s, 4 s … capped at 5 min, ±20 % jitter. */
-export function backoffMs(tries: number, rand = Math.random): number {
-  const base = Math.min(300_000, 1000 * 2 ** Math.max(0, tries - 1));
-  return Math.round(base * (0.8 + 0.4 * rand()));
-}
+/** An event's retry wait after `tries` failures: 1 s, 2 s, 4 s … capped at 5 min, ±20 % jitter. */
+const RETRY = { base: 1000, max: 300_000, jitter: 0.2 } as const;
 
 /**
  * `acked`: the events the server confirmed in this flush (not merely ones that left the queue, e.g. by undo);
@@ -418,7 +416,7 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       const tries = ev.tries + 1;
       // the first and every fifth (offline, it retries for as long as it takes)
       if (tries === 1 || tries % 5 === 0) log('queue.retry', { type: ev.type, err: error, tries, n: queued().length }, 2);
-      changed.set(ev.id, { tries, nextAt: now() + backoffMs(tries), ...(n ? { served: n } : {}) });
+      changed.set(ev.id, { tries, nextAt: now() + backoffMs(tries - 1, RETRY), ...(n ? { served: n } : {}) });
       commit();
       return false;
     };

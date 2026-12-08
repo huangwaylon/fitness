@@ -3,7 +3,8 @@
 // the live or the demo record's key; the relay in use and who I am (attach); my ops' clock (opClock: after the op each
 // replaces); the partner's news told to subscribers. Each store brings its op's check and merge and what it builds
 // from the map.
-import type { Relayed, Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import type { Relayed } from '#lib/contract/live-protocol.ts';
 import type { Live } from '#lib/sync/live.ts';
 import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { opClock } from './world.svelte.ts';

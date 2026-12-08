@@ -7,7 +7,7 @@
   import { instanceDraft, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
   import { newTemplate, templateProblem } from '../view.ts';
-  import { draftYen, shareText } from '../entryDraft.ts';
+  import { amountMessage, draftYen, shareText } from '../entryDraft.ts';
   import { defaultSplitFor } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
   import { monthsEnding, recurGrid } from './deskParts.ts';
@@ -50,6 +50,7 @@
     f = t ? formOf(t) : blank();
   }
   const shareV = $derived(f.share.trim() === '' ? null : (percentBp(f.share) ?? NaN));
+  const amtBad = $derived(f.amt.trim() !== '' && draftYen(f.amt) === null);
   const ok = $derived(!templateProblem(f) && !Number.isNaN(shareV) && isMonthKey(f.from) && (f.to === '' || isMonthKey(f.to)));
 
   function save(): void {
@@ -100,7 +101,8 @@
     <label><span>Paid by</span>
       <select class="input" bind:value={f.payer}><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
     </label>
-    <label title="Blank if it varies"><span>Amount (optional)</span><input class="input" inputmode="numeric" bind:value={f.amt} data-r-amt /></label>
+    <label title="Blank if it varies"><span>Amount (optional)</span><input class="input" inputmode="numeric" bind:value={f.amt} aria-invalid={amtBad || undefined} data-r-amt />
+      {#if amtBad}<small class="err" role="status" data-r-error="amt">{amountMessage(f.amt, true)}</small>{/if}</label>
     <label title="{names[f.payer]}’s share %; blank for the default split"><span>Split (optional) <span class="ratio" data-r-ratio>{splitText(shareV === null || Number.isNaN(shareV) ? defaultSplitFor(config, f.payer) : shareV)}</span></span>
       <input class="input" inputmode="decimal" bind:value={f.share} placeholder="{shareText(defaultSplitFor(config, f.payer))} %" data-r-share /></label>
     <fieldset class="wide months">
@@ -170,6 +172,7 @@
   .months legend { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-bottom: 4px; padding: 0; }
   .recur .m { min-width: 48px; justify-content: center; }
   .recur .m[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .err { color: var(--danger); font-size: 13px; font-weight: 600; }
   .acts { display: flex; justify-content: flex-end; gap: 8px; }
   .acts .left { margin-right: auto; }
   .gt { display: grid; margin-top: 10px; overflow-x: auto; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }

@@ -14,7 +14,7 @@ import PlaceFloat from '../places/PlaceFloat.svelte';
 import { PlacesLayer } from '../map/places/layer.svelte.ts';
 import { openShares } from '../shares/open.svelte.ts';
 import { packing } from '../travel/packing.svelte.ts';
-import { pick } from '../travel/text.ts';
+import { pick } from '#lib/i18n/pair.ts';
 import { hikes } from './hikes.svelte.ts';
 import { drainHikePhotos, photos } from './photos.svelte.ts';
 import type { AppParts, TrailPic, TrailSource } from './source.ts';

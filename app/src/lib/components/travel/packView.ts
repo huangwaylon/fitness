@@ -5,7 +5,7 @@ import { type PackCat, type PackItem } from '#lib/contract/pack.ts';
 import type { Locale } from '#lib/i18n/index.ts';
 import type { Who } from '#lib/types.ts';
 import { isIcon } from '../ui/Icon.svelte';
-import { pick } from './text.ts';
+import { pick } from '#lib/i18n/pair.ts';
 
 interface PackRowView { id: string; text: string; note: string; mine: boolean; editable: boolean; item: PackItem }
 export interface PackCatView { id: string; name: string; icon: string; mine: number; total: number; editable: boolean; rows: PackRowView[]; cat: PackCat }

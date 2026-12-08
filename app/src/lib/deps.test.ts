@@ -45,7 +45,7 @@ const ALLOW: Record<string, string[]> = {
   // the couple's money (/money): pure figures over the contract's ops (contract/finance.ts)
   finance: ['types', 'contract'],
   // the island's layout (docs/island-layout.md): pure, over the contract's ops
-  layout: ['contract', 'random'],
+  layout: ['types', 'contract', 'random'],
   // the meal log's food catalog (lib/food/index.ts): pure but for its loader, over the contract's snapshot
   food: ['contract'],
   // ごはん's barcode scan (lib/scan: the code's keys, the camera, the decoder, Open Food Facts' answer as a food item,
@@ -65,17 +65,17 @@ const ALLOW: Record<string, string[]> = {
   artPack: ['art'],
   villagers: ['art'],
   // (contract: the music stages' records and their rule, sound/stage.svelte.ts)
-  sound: ['contract', 'time', 'sync', 'i18n', 'random'],
+  sound: ['types', 'contract', 'time', 'sync', 'i18n', 'random'],
   // りょこう (docs/travel.md): the guides' data and its tokens, pure; the packing seed is the relay contract's type
   // (contract/pack.ts PackSeed)
-  travel: ['contract'],
+  travel: ['contract', 'i18n'],
   // トレイル (docs/hiking.md): the trails' data and their tracks, pure; a text pair is the guides' (travel), a locale i18n's, a registered hike the contract's
   hiking: ['types', 'contract', 'travel', 'i18n'],
   // 保存した場所 (docs/places.md): the list's search, hours and store, pure but for the copy and the fetch; the food
   // search's key (food/text.ts), the payload's contract, a locale's type, the phone's key and the relay's URL (sync)
   places: ['contract', 'food', 'i18n', 'sync'],
   // (hiking: a trail's net file saved with its area, plan.ts planTrail)
-  offline: ['travel', 'sync', 'hiking'],
+  offline: ['contract', 'travel', 'sync', 'hiking'],
   // ボット's ジム (docs/bots.md): the gym bot's /status, read and worded for its page, and its
   // /gym/config with the member key (the guards: contract/guards.ts)
   gym: ['i18n', 'sync', 'contract', 'bots'],

@@ -6,7 +6,8 @@ import { codeOf, idx, isWater, kindOf, onGrid, tierOf, TIERS, CHUNKS_X, CHUNKS_Z
 import { footprintOf, kindDef } from '#lib/layout/catalog.ts';
 import { footOf, newObjId, originOf, withChanges, type Layout, type Obj } from '#lib/layout/model.ts';
 import { diffLayouts } from '#lib/layout/diff.ts';
-import { HOME_IDS, WHO_OF_HOME, type HomeStyle, type Who } from '#lib/layout/homes.ts';
+import type { Who } from '#lib/types.ts';
+import { HOME_IDS, WHO_OF_HOME, type HomeStyle } from '#lib/layout/homes.ts';
 import { placeErrors, validate, type Issue } from '#lib/layout/validate.ts';
 import { isSmallKind, seat } from '#lib/layout/tops.ts';
 import { moveInside, resizeEdge, withTiles, type Blocker, type Edge } from '#lib/layout/resize.ts';

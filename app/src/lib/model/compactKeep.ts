@@ -9,8 +9,8 @@
 // stays too (the model's `lastSync`).
 import { DATE_RE, isActivityMetric, type MetricRow } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
+import { DAY_MS, isoWeekday } from '#lib/time/dates.ts';
 
-const DAY_MS = 86_400_000;
 /** Wednesday 04:00 JST, as days and ms after the week's Monday 00:00 UTC (model/state.ts finalMs: CUTOFFS.final). */
 const LOCK_AFTER_MONDAY_MS = 9 * DAY_MS + (4 - 9) * 3600_000;
 
@@ -25,7 +25,7 @@ export function weekLockMs(date: string): number {
     if (!DATE_RE.test(date)) return NaN;
     const [y, m, d] = date.split('-').map(Number);
     const day = Date.UTC(y, m - 1, d);
-    const sinceMonday = (new Date(day).getUTCDay() + 6) % 7;
+    const sinceMonday = isoWeekday(date) - 1;
     ms = day - sinceMonday * DAY_MS + LOCK_AFTER_MONDAY_MS;
     if (LOCKS.size > 4096) LOCKS.clear();
     LOCKS.set(date, ms);

@@ -19,7 +19,7 @@
   import Icon from '../ui/Icon.svelte';
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
-  import { pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { sortTrips } from './when.ts';
 
   const order = (() => {

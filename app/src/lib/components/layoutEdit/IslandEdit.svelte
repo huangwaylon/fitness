@@ -33,7 +33,8 @@
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import type { Live } from '#lib/sync/live.ts';
   import { objectAt } from '../editor/edits.ts';
-  import { WHO_OF_HOME, type Who } from '#lib/layout/homes.ts';
+  import type { Who } from '#lib/types.ts';
+  import { WHO_OF_HOME } from '#lib/layout/homes.ts';
   import { carryTops, isSmallKind, isSurfaceKind, kidsOf, surfaceAt, topSpot, topWhy } from '#lib/layout/tops.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
 

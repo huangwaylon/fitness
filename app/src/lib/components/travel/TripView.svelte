@@ -26,7 +26,7 @@
   import PackList from './PackList.svelte';
   import CampList from './CampList.svelte';
   import Txt from './Txt.svelte';
-  import { pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { todayDay } from './when.ts';
   import { packing } from './packing.svelte.ts';
 

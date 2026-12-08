@@ -6,7 +6,7 @@ import { i18n, t } from '#lib/i18n/index.ts';
 import '#lib/i18n/sheets.ts';
 import { areas } from '#lib/offline/areas.svelte.ts';
 import { UNDO_MS, undoBanner } from '#lib/ui-state/toast.svelte.ts';
-import { pick } from '../travel/text.ts';
+import { pick } from '#lib/i18n/pair.ts';
 
 export function forgetArea(id: string, name: L): void {
   if (areas.state(id).k === 'gone') return void areas.remove(id);

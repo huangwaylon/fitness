@@ -8,7 +8,8 @@
   import Phrases from '../ui/Phrases.svelte';
   import Lazy from '../ui/Lazy.svelte';
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
-  import { defaultSplitFor, otherOf } from '#lib/finance/split.ts';
+  import { partnerOf } from '#lib/types.ts';
+  import { defaultSplitFor } from '#lib/finance/split.ts';
   import { FIN_DESC, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -49,7 +50,7 @@
   const yen = $derived(draftYen(d.amt));
   const cats = $derived(config.cats.includes(d.cat) || !d.cat ? config.cats : [d.cat, ...config.cats]);
   const amountError = $derived(rejected !== null && d.amt === rejected
-    ? amountMessage(d.amt, t('fin.form.amountError', { example: '1250' })) : null);
+    ? amountMessage(d.amt) : null);
   const title = $derived(settlement ? t('fin.form.editSettlementTitle') : editing ? t('fin.form.editTitle') : t('fin.form.addTitle'));
   let amountInput: HTMLInputElement | undefined = $state();
   let noteInput: HTMLInputElement | undefined = $state();
@@ -124,7 +125,7 @@
 
     <FinSegmented name="payer" label={t('fin.whoPaid')} value={d.payer} attr="fin-payer" onpick={(p: PersonId) => (d.payer = p)}
       options={PEOPLE_AB.map((p) => ({ id: p, label: people.label(p), mark: PERSON_MARK[p] }))}
-      hint={settlement ? t('fin.form.settlementHint', { payer: people.label(d.payer), other: people.label(otherOf(d.payer)) }) : null} />
+      hint={settlement ? t('fin.form.settlementHint', { payer: people.label(d.payer), other: people.label(partnerOf(d.payer)) }) : null} />
 
     <div class="field">
       <label class="field__label" for="{uid}-date">{t('fin.form.date')}</label>
