@@ -88,7 +88,7 @@ App lacks Issues).
 Past 5M every Durable Object throws until midnight UTC (the phones go offline). Heavy readers: long log scans, the
 record, smokes against the test copy (same quota: keep it to a few rows).
 - **The guard** (log.ts `reads`, `SHED_PCT` 60; test copy `READS_SHED_PCT` 55): past it the optional admin ops get
-  **429 `budget`** (all but storeObject.ts `ESSENTIAL_OPS`), the places tick waits, `/health/log` skips its scan
+  **429 `budget`** (all but storeObject.ts ops with the `essential` gate), the places tick waits, `/health/log` skips its scan
   (`shed`). `logs` also stops past `LOG_READS_MAX` (1M). Phones' `/api`, ingest and the room are never refused.
 - Per object: GraphQL `durableObjectsPeriodicGroups` (never print the token). At a glance: ボット → Jobs → **Daily
   limits (Cloudflare)** (the relay with `CF_ANALYTICS_TOKEN`, 10 min cached; amber 60 %, red 85 %: [bots.md](../bots.md)).

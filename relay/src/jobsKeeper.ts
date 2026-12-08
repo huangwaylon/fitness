@@ -10,7 +10,7 @@ import { errName } from './log.ts';
 const GH_TOKEN = 'gh_token_jobs';
 
 export interface KeeperDeps {
-  storage: Pick<DurableObjectStorage, 'get' | 'put'>;
+  storage: { get<T>(k: string): Promise<T | undefined>; put<T>(k: string, v: T): Promise<void> };
   now(): number;
   /** The App's secrets (unset: no GitHub rows, `no_token`). */
   app: { appId?: string; installationId?: string; key?: string };

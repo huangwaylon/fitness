@@ -26,7 +26,7 @@ import { appConfigured, dropToken, ghAuth, type TokenStore } from '../../its/wor
 import { deadmanCheck, HEALTH_READ, NOTE_MS, type DeadmanOut } from './deadman.ts';
 import { cronLog, ingestOp, placesLog, placesTick, type ListGot, type TickOut } from './places.ts';
 import type { PlacesStatus } from '../../app/src/lib/contract/places.ts';
-import { JobsKeeper, type KeeperDeps } from './jobsKeeper.ts';
+import { JobsKeeper } from './jobsKeeper.ts';
 import type { Sql } from './sql.ts';
 
 /** A call, and once more if it fails (a reset between two objects: the room's `changed`); the second's error if both do. */
@@ -49,18 +49,21 @@ const ALARM_LATE_MS = 5 * 60_000;
 /** The record's rows outside a request are told the log (meter) once this many are read, any written, or this long
  *  after the last time: a gauge (an instance gone first loses its few). */
 const METER_ROWS = 1_000, METER_MS = 10 * 60_000;
-/** The signed ops that only read (no audit row when they succeed): the log's, the counts, and the places runners'
- *  (places-pull's status, places-details' ids: ~50 rows a day that said nothing). */
-const READ_OPS = new Set(['logs', 'logstats', 'counts', 'held', 'wallet', 'imgdump', 'places_status', 'places_ids']);
-/** The ops refused only over the read budget, not the write guard's (log.ts writes): those that only read, and a places
- *  pull (a few rows a change; held back, its staleness would alert). */
-const READ_GATED: ReadonlySet<string> = new Set([...READ_OPS, 'places_ingest']);
-/** Ops whose success another line says already: places_ingest (cron.places on a change, /health/log's placesH). */
-const QUIET_OK = new Set(['places_ingest']);
-
-/** Admin ops served over the day's read budget (the rest refused `budget`, log.ts SHED_PCT): a restore and its
- *  bookmark, an epoch, a load, the corrections, the counts, a backup by hand, the weather, a purge. */
-const ESSENTIAL_OPS: ReadonlySet<string> = new Set(['restore', 'bookmark', 'rev', 'load', 'adjust', 'walletset', 'inbody', 'promote', 'counts', 'backup', 'wx', 'logpurge']);
+/** A signed admin op (IslandStore ops): its work, and `gate`, what refuses it (429 `budget`):
+ *  - `essential`: never (served over the day's budgets: a restore and its bookmark, an epoch, a load, the corrections,
+ *    the counts, a backup by hand, the weather, a purge);
+ *  - `read`: the read budget alone (log.ts reads `rshed`; not the write guard's): those that only read, and a places
+ *    pull (a few rows a change; held back, its staleness would alert);
+ *  - `logs`: the log's own reads' budget (`logsShed`);
+ *  - `write`: the day's budget (`shed`, log.ts SHED_PCT and the write guard).
+ *  `quiet`: no audit row when it succeeds: it only reads (the log's, the counts, the places runners' status and ids:
+ *  ~50 rows a day that said nothing), or another line says it already (places_ingest: cron.places on a change,
+ *  /health/log's placesH). */
+interface AdminOp {
+  gate: 'essential' | 'read' | 'logs' | 'write';
+  quiet?: true;
+  run(o: Record<string, unknown>): Promise<Record<string, unknown>> | Record<string, unknown>;
+}
 
 /** How often `needle` occurs in `text`. */
 const countOf = (text: string, needle: string): number => {
@@ -115,12 +118,9 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     // ボット → 定期処理 (jobsKeeper.ts): the rings and the GitHub / gym copy, in this object's storage
     this.jobs = new JobsKeeper({
       // (its storage counted too: each key read or written a row, the next meter's)
-      storage: {
-        get: <T>(k: string) => (this.bg.rr++, ctx.storage.get<T>(k)),
-        put: <T>(k: string, v: T) => (this.bg.rw++, ctx.storage.put(k, v))
-      } as KeeperDeps['storage'],
+      storage: this.countedStorage,
       now: Date.now, fetch: (u, i) => fetch(u, i),
-      app: { appId: env.GH_APP_ID, installationId: env.GH_APP_INSTALLATION_ID, key: env.GH_APP_KEY_RELAY },
+      app: this.ghApp,
       ...(env.GYM_BOT ? { gym: () => env.GYM_BOT!.fetch('https://gym-bot/status') } : {}),
       nightlyAges: () => this.core.nightlyStatus().nightly, syncedAt: () => this.core.places.status().syncedAt,
       waitUntil: (p) => ctx.waitUntil(p)
@@ -202,7 +202,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     // or the read budget, log.ts reads(): each deletes up to PRUNE_BATCH rows a tick, a backlog's catch-up thousands
     // a tick, code review 2026-11-27. Till then they're left, and nightlyH shows it)
     const t0 = Date.now();
-    const s = (await this.ctx.storage.get<ArchiveState>(ARCHIVE)) ?? NO_STATE;
+    const s = await this.archiveState();
     const prune = s.ok === slotOf(Date.now()) && !(await this.budget()).shed;
     const r = this.core.nightly(late, prune, {
       // (once a job a Tokyo day while it keeps failing: nightly.ts failDay; nightlyH carries it on)
@@ -234,17 +234,13 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   /** RPC from the 03:00 cron (index.ts): the alerting's dead-man's switch (deadman.ts), its GitHub calls on the App's
    *  token narrowed to `issues: write`. Not configured (the test copy: no HEALTH_TOKEN, or no App): nothing. */
   async healthWatch(): Promise<DeadmanOut | 'off'> {
-    const app = { appId: this.env.GH_APP_ID, installationId: this.env.GH_APP_INSTALLATION_ID, key: this.env.GH_APP_KEY_RELAY };
+    const app = this.ghApp;
     if ((this.env.HEALTH_TOKEN?.trim().length ?? 0) < 32 || !appConfigured(app)) return 'off';
     const storage = this.ctx.storage, now = Date.now();
     const store: TokenStore = { get: () => storage.get(GH_TOKEN_ALERT), put: (v) => storage.put(GH_TOKEN_ALERT, v) };
     let appErr = '';
     const r = await deadmanCheck({
-      storage: {
-        get: <T>(k: string) => (this.bg.rr++, storage.get<T>(k)),
-        put: <T>(k: string, v: T) => (this.bg.rw++, storage.put(k, v)),
-        delete: (k: string) => (this.bg.rw++, storage.delete(k))
-      },
+      storage: this.countedStorage,
       now, fetch: (u, i) => fetch(u, i),
       token: async () => (await ghAuth(app, { repositories: ['fitness'], permissions: { issues: 'write' } }, { now, store, onFail: (e) => (appErr = e.code) }))?.token ?? null
     });
@@ -267,7 +263,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   /** RPC from the Worker's cron at 03:00 Tokyo (index.ts): the backup is due, so the alarm runs it (on the object's
    *  CPU budget, not the cron's); a failure's retry is the alarm's own. */
   async archiveKick(): Promise<{ due: string }> {
-    const s = (await this.ctx.storage.get<ArchiveState>(ARCHIVE)) ?? NO_STATE;
+    const s = await this.archiveState();
     const d = due(s, Date.now());
     await this.arm();
     return { due: d };
@@ -278,7 +274,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    *  missing alarm is always a lost one: armCheck). Each write that moves either calls it. */
   private async arm(): Promise<void> {
     const now = Date.now(), auto = this.auto;
-    const s = (await this.ctx.storage.get<ArchiveState>(ARCHIVE)) ?? NO_STATE;
+    const s = await this.archiveState();
     const d = auto ? due(s, now) : 'done';
     const backup = d === 'run' ? now : d === 'wait' ? s.lastAt + backoff(s.fails) : null;
     let remind: number | null = null;
@@ -294,6 +290,26 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     } else if (at !== t) await this.ctx.storage.setAlarm(t);
   }
 
+  /** The backups' state (archive.ts), none yet: NO_STATE. */
+  private async archiveState(): Promise<ArchiveState> {
+    return (await this.ctx.storage.get<ArchiveState>(ARCHIVE)) ?? NO_STATE;
+  }
+
+  /** The GitHub App (its/worker/src/ghApp.ts): the backup's, the dead-man's switch's, the jobs' token. */
+  private get ghApp() {
+    return { appId: this.env.GH_APP_ID, installationId: this.env.GH_APP_INSTALLATION_ID, key: this.env.GH_APP_KEY_RELAY };
+  }
+
+  /** The object's storage, each key read or written a row of the next meter's (the jobs' rings, the dead-man's switch). */
+  private get countedStorage() {
+    const s = this.ctx.storage;
+    return {
+      get: <T>(k: string) => (this.bg.rr++, s.get<T>(k)),
+      put: <T>(k: string, v: T) => (this.bg.rw++, s.put(k, v)),
+      delete: (k: string) => (this.bg.rw++, s.delete(k))
+    };
+  }
+
   /** The daily backup on its own (ARCHIVE_AUTO not "0"): else only the admin `backup` runs one (the test copy). */
   private get auto(): boolean {
     return this.env.ARCHIVE_AUTO?.trim() !== '0';
@@ -304,7 +320,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    *  then the alarm again. */
   async alarm(): Promise<void> {
     await this.pusher.tick(Date.now());
-    const s = (await this.ctx.storage.get<ArchiveState>(ARCHIVE)) ?? NO_STATE;
+    const s = await this.archiveState();
     if (this.auto && due(s, Date.now()) === 'run') await this.archive(s);
     await this.arm();
     this.meter(null);
@@ -340,7 +356,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     this.meter(null);
     // (GitHub: the App's installation token narrowed to the archive repo's contents)
     const repo = this.env.ARCHIVE_REPO ?? '', storage = this.ctx.storage;
-    const app = { appId: this.env.GH_APP_ID, installationId: this.env.GH_APP_INSTALLATION_ID, key: this.env.GH_APP_KEY_RELAY };
+    const app = this.ghApp;
     const narrow = { repositories: [repo.split('/').pop() ?? ''], permissions: { contents: 'write' as const } };
     const store: TokenStore = { get: () => storage.get(GH_TOKEN), put: (v) => storage.put(GH_TOKEN, v) };
     let appErr: { appErr: string; appHttp: number } | null = null;
@@ -507,7 +523,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     // wrote and read, its time, the tool); a read (the log's own, the counts, a check without `fix`) only when it
     // fails: reading the log wrote to it (~40 rows a day)
     const op = String(v.op.op);
-    const quiet = READ_OPS.has(op) || QUIET_OK.has(op) || (/check$/.test(op) && v.op.fix !== true);
+    const quiet = !!this.opOf(op)?.quiet || (/check$/.test(op) && v.op.fix !== true);
     this.meter(null);
     const t0 = Date.now();
     const audit = (st: string, r?: Record<string, unknown>) => {
@@ -563,35 +579,30 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    * - the shared money: `fincheck {ack?}`: the nightly check now (its balance the
    *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check).
    */
-  private async admin(o: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const storage = this.ctx.storage;
-    // (over the day's read budget, or the write guard's for an op that writes: an optional op refused, 429 `budget`;
-    // the repairs and a restore never are)
-    if (!ESSENTIAL_OPS.has(String(o.op))) {
-      const b = await this.budget();
-      if (o.op === 'logs' || o.op === 'logstats' ? b.logsShed : READ_GATED.has(String(o.op)) ? b.rshed : b.shed) return { ok: false, error: 'budget', pct: b.pct };
-    }
-    switch (o.op) {
-      // the real weather, the room's (index.ts wxAdmin): a fetch now, a fixture timeline, or how it is
-      case 'wx':
-        return room(this.env).wxAdmin(o);
-      case 'backup': {
-        const r = await this.archive((await storage.get<ArchiveState>(ARCHIVE)) ?? NO_STATE, true);
-        return { ...r, ok: r.ok, state: await storage.get<ArchiveState>(ARCHIVE) };
+  private readonly ops: Record<string, AdminOp> = {
+    // the real weather, the room's (index.ts wxAdmin): a fetch now, a fixture timeline, or how it is
+    wx: { gate: 'essential', run: (o) => room(this.env).wxAdmin(o) },
+    backup: {
+      gate: 'essential', run: async () => {
+        const r = await this.archive(await this.archiveState(), true);
+        return { ...r, ok: r.ok, state: await this.ctx.storage.get<ArchiveState>(ARCHIVE) };
       }
-      case 'counts':
-        return { ok: true, counts: this.core.counts(), rev: this.core.rev(), newest: this.core.newestAt(), schema_v: this.core.schemaV() };
-      case 'bookmark': {
-        const ms = typeof o.ms === 'number' ? o.ms : 3600_000;
+    },
+    counts: { gate: 'essential', quiet: true, run: () => ({ ok: true, counts: this.core.counts(), rev: this.core.rev(), newest: this.core.newestAt(), schema_v: this.core.schemaV() }) },
+    bookmark: {
+      gate: 'essential', run: async (o) => {
+        const ms = typeof o.ms === 'number' ? o.ms : 3600_000, storage = this.ctx.storage;
         return { ok: true, now: await storage.getCurrentBookmark(), ago: await storage.getBookmarkForTime(Date.now() - ms) };
       }
-      case 'restore': {
+    },
+    restore: {
+      gate: 'essential', run: async (o) => {
         if (typeof o.bookmark !== 'string') return { ok: false, error: 'bad_request' };
         // from here every request is `unavailable` (retried), never acknowledged: a write kept between this and the
         // restart would be acked and then dropped by the bookmark (relay review O4)
         this.core.freeze();
         try {
-          await storage.onNextSessionRestoreBookmark(o.bookmark);
+          await this.ctx.storage.onNextSessionRestoreBookmark(o.bookmark);
         } catch (e) {
           this.core.thaw();
           throw e;
@@ -602,102 +613,81 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
         setTimeout(() => this.ctx.abort('restoring a bookmark'), 200); // after the reply
         return { ok: true, restoring: o.bookmark, note: told ? 'a new epoch follows by itself in a few seconds (counts shows the rev)' : 'the room was not told: after it restarts, run {op:"rev"} so the phones refetch' };
       }
-      case 'rev':
-        return { ok: true, rev: this.core.bumpRev() };
-      // 行きたい場所's categories now (the cron's tick; the test copy has no cron): its outcome and the status
-      case 'places': {
-        const r = await this.placesTick();
-        return { ok: true, tick: r, status: this.core.places.status() };
-      }
-      // places-pull.yml's fetch of the list (record.ts places-pull: Google refuses the relay's), and the status
-      case 'places_ingest':
-        return { ...(await ingestOp(o, (full, got) => this.placesTick(full, got))), status: this.core.places.status() };
-      case 'places_status':
-        return { ...this.core.places.status() };
-      // places-details.yml's ids (record.ts places-ids): the live places with a Google page, ids and coordinates only
-      case 'places_ids':
-        return { ok: true, ids: this.core.places.ids() };
-      // the daily scrape's details (record.ts places-details; the seed's): counts answered
-      case 'places_details':
-        return this.core.places.setDetails(o);
-      // one-offs, idempotent (`dry`: counted only): the zones again from the coordinates (src/tz.ts), the categories again
-      // with Google's kind (placeCat)
-      case 'places_retz':
-        return this.core.places.retz(o.dry === true);
-      case 'places_recat_kind':
-        return this.core.places.recatAll(o.dry === true);
-      // the values an ingest held back (a past day's 0: store.ts metrics_held), and one made a row of the history
-      case 'held':
-        return { ok: true, rows: this.core.heldRows(typeof o.person === 'string' ? o.person : undefined) };
-      case 'promote':
-        return this.core.promoteHeld(o);
-      // the stored field against the fold of the farm rows (`fix`: the fold's taken)
-      case 'shopcheck':
-        return this.core.shopCheck(o);
-      // a correction of someone's かいがら (store.ts adjust; undone by another of −v)
-      case 'adjust':
-        return this.core.adjust(o);
-      // an InBody sheet (store.ts inbody)
-      case 'inbody':
-        return this.core.inbody(o);
-      // the かいがら as the stored ledgers keep them, the fold beside them (store.ts), and one set (walletset)
-      case 'wallet':
-        return this.core.wallets();
-      // the island days before yesterday and the old farm_water rows deleted (`dry`: counted only; store.ts islandPrune)
-      case 'island_prune':
-        return { ok: true, ...this.core.islandPrune(o.dry === true) };
-      // the removals past their keep deleted (`dry`: counted, their ids; store.ts tombPrune)
-      case 'tomb_prune':
-        return { ok: true, ...this.core.tombPrune(o.dry === true) };
-      // やること's lists made one list's items, once (store.ts todoMigrate; `dry`: counted only)
-      case 'todo_migrate':
-        return this.core.todoMigrate(o);
-      case 'walletset':
-        return this.core.walletSet(o);
-      // the stored ledgers (ledger.ts): read (`log: who`, its ops), and the daily check by hand
-      case 'ledger':
-        return this.core.ledgerRead(o);
-      case 'ledgercheck':
-        return this.core.ledgerCheck();
-      // the shop's history let go, the stored ledger the record's alone (store.ts ledgerRetire: its confirm; `dry`)
-      case 'ledger_retire':
-        return this.core.ledgerRetire(o);
-      // the decor caps' kept counts against the rows' (`fix`: the rows' taken)
-      case 'decorcheck':
-        return this.core.decorCheck(o);
-      // the shared money (finance.ts)
-      case 'fincheck':
-        return { ok: true, ...this.core.fin.check(o.ack === true) };
-      case 'load': {
+    },
+    rev: { gate: 'essential', run: () => ({ ok: true, rev: this.core.bumpRev() }) },
+    // 行きたい場所's categories now (the cron's tick; the test copy has no cron): its outcome and the status
+    places: { gate: 'write', run: async () => ({ ok: true, tick: await this.placesTick(), status: this.core.places.status() }) },
+    // places-pull.yml's fetch of the list (record.ts places-pull: Google refuses the relay's), and the status
+    places_ingest: { gate: 'read', quiet: true, run: async (o) => ({ ...(await ingestOp(o, (full, got) => this.placesTick(full, got))), status: this.core.places.status() }) },
+    places_status: { gate: 'read', quiet: true, run: () => ({ ...this.core.places.status() }) },
+    // places-details.yml's ids (record.ts places-ids): the live places with a Google page, ids and coordinates only
+    places_ids: { gate: 'read', quiet: true, run: () => ({ ok: true, ids: this.core.places.ids() }) },
+    // the daily scrape's details (record.ts places-details; the seed's): counts answered
+    places_details: { gate: 'write', run: (o) => this.core.places.setDetails(o) },
+    // one-offs, idempotent (`dry`: counted only): the zones again from the coordinates (src/tz.ts), the categories again
+    // with Google's kind (placeCat)
+    places_retz: { gate: 'write', run: (o) => this.core.places.retz(o.dry === true) },
+    places_recat_kind: { gate: 'write', run: (o) => this.core.places.recatAll(o.dry === true) },
+    // the values an ingest held back (a past day's 0: store.ts metrics_held), and one made a row of the history
+    held: { gate: 'read', quiet: true, run: (o) => ({ ok: true, rows: this.core.heldRows(typeof o.person === 'string' ? o.person : undefined) }) },
+    promote: { gate: 'essential', run: (o) => this.core.promoteHeld(o) },
+    // the stored field against the fold of the farm rows (`fix`: the fold's taken)
+    shopcheck: { gate: 'write', run: (o) => this.core.shopCheck(o) },
+    // a correction of someone's かいがら (store.ts adjust; undone by another of −v)
+    adjust: { gate: 'essential', run: (o) => this.core.adjust(o) },
+    // an InBody sheet (store.ts inbody)
+    inbody: { gate: 'essential', run: (o) => this.core.inbody(o) },
+    // the かいがら as the stored ledgers keep them, the fold beside them (store.ts), and one set (walletset)
+    wallet: { gate: 'read', quiet: true, run: () => this.core.wallets() },
+    walletset: { gate: 'essential', run: (o) => this.core.walletSet(o) },
+    // the island days before yesterday and the old farm_water rows deleted (`dry`: counted only; store.ts islandPrune)
+    island_prune: { gate: 'write', run: (o) => ({ ok: true, ...this.core.islandPrune(o.dry === true) }) },
+    // the removals past their keep deleted (`dry`: counted, their ids; store.ts tombPrune)
+    tomb_prune: { gate: 'write', run: (o) => ({ ok: true, ...this.core.tombPrune(o.dry === true) }) },
+    // やること's lists made one list's items, once (store.ts todoMigrate; `dry`: counted only)
+    todo_migrate: { gate: 'write', run: (o) => this.core.todoMigrate(o) },
+    // the stored ledgers (ledger.ts): read (`log: who`, its ops), and the daily check by hand
+    ledger: { gate: 'write', run: (o) => this.core.ledgerRead(o) },
+    ledgercheck: { gate: 'write', run: () => this.core.ledgerCheck() },
+    // the shop's history let go, the stored ledger the record's alone (store.ts ledgerRetire: its confirm; `dry`)
+    ledger_retire: { gate: 'write', run: (o) => this.core.ledgerRetire(o) },
+    // the decor caps' kept counts against the rows' (`fix`: the rows' taken)
+    decorcheck: { gate: 'write', run: (o) => this.core.decorCheck(o) },
+    // the shared money (finance.ts)
+    fincheck: { gate: 'write', run: (o) => ({ ok: true, ...this.core.fin.check(o.ack === true) }) },
+    load: {
+      gate: 'essential', run: async (o) => {
         const r = this.core.load(o);
         await this.arm();
         return r;
       }
-      case 'dump':
-        return { rev: this.core.rev(), ...this.core.dumpPage(o) };
-      // the custom foods' pictures (img.ts)
-      case 'imgdump':
-        return this.core.imgDump(o);
-      case 'imgload':
-        return this.core.imgLoad('food', o);
-      case 'img-set':
-        return this.core.imgSet(o);
-      case 'imggc':
-        return { ok: true, ...this.core.imgGc('food') };
-      // トレイル's photos (img.ts HIKE)
-      case 'himgload':
-        return this.core.imgLoad('hike', o);
-      case 'himggc':
-        return { ok: true, ...this.core.imgGc('hike') };
-      // the log (docs/ops/observability.md): its own object's
-      case 'logs':
-        return { ok: true, ...(await logDo(this.env).query(o)) };
-      case 'logstats':
-        return { ...(await logDo(this.env).stats()) };
-      case 'logpurge':
-        return { ...(await logDo(this.env).purge(o)) };
-      default:
-        return { ok: false, error: 'bad_request' };
+    },
+    dump: { gate: 'write', run: (o) => ({ rev: this.core.rev(), ...this.core.dumpPage(o) }) },
+    // the custom foods' pictures (img.ts), トレイル's photos' (img.ts HIKE)
+    imgdump: { gate: 'read', quiet: true, run: (o) => this.core.imgDump(o) },
+    imgload: { gate: 'write', run: (o) => this.core.imgLoad('food', o) },
+    'img-set': { gate: 'write', run: (o) => this.core.imgSet(o) },
+    imggc: { gate: 'write', run: () => ({ ok: true, ...this.core.imgGc('food') }) },
+    himgload: { gate: 'write', run: (o) => this.core.imgLoad('hike', o) },
+    himggc: { gate: 'write', run: () => ({ ok: true, ...this.core.imgGc('hike') }) },
+    // the log (docs/ops/observability.md): its own object's
+    logs: { gate: 'logs', quiet: true, run: async (o) => ({ ok: true, ...(await logDo(this.env).query(o)) }) },
+    logstats: { gate: 'logs', quiet: true, run: async () => ({ ...(await logDo(this.env).stats()) }) },
+    logpurge: { gate: 'essential', run: async (o) => ({ ...(await logDo(this.env).purge(o)) }) }
+  };
+
+  /** A signed op run: refused 429 `budget` past what its gate reads (AdminOp), `bad_request` when it is none. */
+  private async admin(o: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const op = this.opOf(o.op);
+    if (!op) return { ok: false, error: 'bad_request' };
+    if (op.gate !== 'essential') {
+      const b = await this.budget();
+      if (op.gate === 'logs' ? b.logsShed : op.gate === 'read' ? b.rshed : b.shed) return { ok: false, error: 'budget', pct: b.pct };
     }
+    return op.run(o);
+  }
+
+  private opOf(name: unknown): AdminOp | null {
+    return typeof name === 'string' && Object.hasOwn(this.ops, name) ? this.ops[name] : null;
   }
 }
