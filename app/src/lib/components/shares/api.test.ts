@@ -2,12 +2,11 @@
 // (the token in the fragment), and share / copy: the system sheet, a cancel never a failure, else the clipboard.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
-import { copyUrl, failText, kindName, linkOf, listAll, makeShare, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
-import type { ShareRow } from '#lib/contract/share.ts';
+import { copyUrl, failText, kindName, listAll, makeShare, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));
 
-const URL_ = 'https://island-fund.pages.dev/s#AAAAAAAAAAAAAAAAAAAAAA';
+const URL_ = 'https://umeway.github.io/#AAAAAAAAAAAAAAAAAAAAAA';
 const abort = () => Object.assign(new Error('cancelled'), { name: 'AbortError' });
 
 describe('the actions', () => {
@@ -25,14 +24,6 @@ describe('the actions', () => {
       { id: '0123456789abcdef', off: true, key: 'a'.repeat(64), action: 'share_set' },
       { id: '0123456789abcdef', key: 'a'.repeat(64), action: 'share_visits' }
     ]);
-  });
-  it('a trips link: the app’s /s with the token', () => {
-    const row = { id: '0123456789abcdef', token: 'A'.repeat(22), kind: 'trips', ref: 'all' } as ShareRow;
-    expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(URL_);
-  });
-  it('a trails link: the friends’ viewer, the token in its fragment', () => {
-    const row = { kind: 'trails', token: 'A'.repeat(22) } as ShareRow;
-    expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(`https://umeway.github.io/#${'A'.repeat(22)}`);
   });
   it('the 共有 page’s list: every share of every kind, one share_list with no kind or ref', async () => {
     const bodies: Record<string, unknown>[] = [];
@@ -71,10 +62,9 @@ describe('share or copy', () => {
 });
 
 describe('a card’s words', () => {
-  const t = (k: string, v?: Record<string, string | number>) => `${k}${v ? JSON.stringify(v) : ''}`;
-  it('a share by its kind: the trips page, or every trail with its photos', () => {
-    expect(kindName('trips', t)).toBe('share.kind.trips');
-    expect(whatOf({ kind: 'trips' }, t)).toBe('share.what.trips');
-    expect(whatOf({ kind: 'trails' }, t)).toBe('share.what.trails');
+  const t = (k: string) => k;
+  it('a kind’s name and what it shows, a line a kind', () => {
+    expect([kindName('trips', t), kindName('trails', t)]).toEqual(['share.kind.trips', 'share.kind.trails']);
+    expect([whatOf('trips', t), whatOf('trails', t)]).toEqual(['share.what.trips', 'share.what.trails']);
   });
 });

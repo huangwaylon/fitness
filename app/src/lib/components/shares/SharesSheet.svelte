@@ -3,18 +3,17 @@
   // over the sheet it came from (りょこう's disc, トレイル's, 設定's row; shares/open.svelte.ts), never a menu tile. Two
   // levels: the list (a lead, 新しい共有, the live shares a card each, the ended ones under a fold) and the new share
   // (NewShare: the kind, the name, the expiry). At the top, small: the friends' reads today against the day's budget
-  // (今日の閲覧 n / 5000). A card: the kind, its name (the audience), what it shows, who made it and until when,
-  // then its views (tapped: its visits); ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
+  // (今日の閲覧 n / 5000). A card: the kind, its name (the audience), what it shows, who made it and until when, then its
+  // views (tapped: its visits); ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
   // and 有効にする while it hasn't expired). Made, a share's card shows 共有… (the system's share sheet, else the
   // clipboard) and コピー. 無効にする acts at once, 取り消す on the banner (the kit's delete rule). Online only (the relay's
   // actions, never queued): offline says so, with もう一度. Anyone paired, the guest too (docs/decisions.md). Read again
   // at each opening (not kept: a closed sheet holds nothing).
   import { untrack } from 'svelte';
-  import { resolve } from '$app/paths';
   import '#lib/i18n/share.ts';
-  import { SHARE_LABEL_MAX, SHARE_PRESETS, shareState, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';
+  import { SHARE_LABEL_MAX, SHARE_PRESETS, shareState, shareUrl, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';
   import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
-  import { untilDate } from '../share/until.ts';
+  import { untilDate } from './until.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { md, weekdayOf } from '#lib/i18n/format.ts';
   import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
@@ -31,7 +30,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { copyUrl, failText, kindName, linkOf, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+  import { copyUrl, failText, kindName, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -86,16 +85,13 @@
     void Promise.resolve().then(() => document.querySelector<HTMLElement>('[data-share-new]')?.focus({ preventScroll: true }));
   }
 
-  const appPage = () => location.origin + resolve('/').replace(/\/?$/, '/s');
-  const urlOf = (r: ShareRow) => linkOf(r, appPage());
-
   async function send(r: ShareRow) {
-    const how = await shareOrCopy(urlOf(r), kindName(r.kind, t));
+    const how = await shareOrCopy(shareUrl(r.token), kindName(r.kind, t));
     if (how === 'copied') toasts.show(t('share.copied'));
     else if (how === 'failed') toasts.show(t('share.copyFailed'));
   }
   async function copy(r: ShareRow) {
-    toasts.show(t((await copyUrl(urlOf(r))) ? 'share.copied' : 'share.copyFailed'));
+    toasts.show(t((await copyUrl(shareUrl(r.token))) ? 'share.copied' : 'share.copyFailed'));
   }
 
   async function change(r: ShareRow, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<boolean> {
@@ -140,9 +136,7 @@
       { id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew' }
     ]];
     return [[{ id: 'send', label: t('share.send'), icon: 'share', hook: 'share-act-send' }, { id: 'copy', label: t('share.copy'), icon: 'link', hook: 'share-act-copy' }],
-      [
-        { id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew' }, { id: 'rename', label: t('share.rename'), icon: 'edit', hook: 'share-act-rename' }
-      ],
+      [{ id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew' }, { id: 'rename', label: t('share.rename'), icon: 'edit', hook: 'share-act-rename' }],
       [{ id: 'off', label: t('share.off'), icon: 'close', danger: true, hook: 'share-act-off' }]];
   };
   function more(r: ShareRow) {
@@ -184,7 +178,7 @@
   const nameOf = (r: ShareRow) => r.label || t('share.unnamed', { date: slash(r.at) });
   const whoOf = (by: string) => (week.view && (by === 'A' || by === 'B' || by === 'G') ? villagerNameOf(week.view, by) : by);
   const endedOf = (r: ShareRow) => (r.off ? t('share.endedOff', { date: slash(r.off) }) : t('share.endedExp', { date: slash(r.exp) }));
-  const KIND_ICON = { trips: 'plane-takeoff', trip: 'plane-takeoff', trails: 'mountain' } as const;
+  const KIND_ICON = { trips: 'plane-takeoff', trails: 'mountain' } as const;
   const close = () => (open = false);
 </script>
 
@@ -195,7 +189,7 @@
       <button type="button" class="main" aria-expanded={shown === r.id} data-share-open data-sfx="tick" onclick={() => void toggle(r)}>
         <span class="kd" data-share-kind-label>{kindName(r.kind, t)}</span>
         <span class="nm" data-share-name>{nameOf(r)}</span>
-        <span class="what" data-share-what>{whatOf(r, t)}</span>
+        <span class="what" data-share-what>{whatOf(r.kind, t)}</span>
         <span class="meta">{over ? endedOf(r) : t('share.meta', { who: whoOf(r.by), date: slash(r.exp) })}</span>
         <span class="views" data-share-views={r.views}>{r.views ? `${t('share.views', { n: r.views, u: r.uniq })}${r.last ? ` · ${t('share.last', { date: dayOf(r.last) })}` : ''}` : t('share.noViews')}</span>
       </button>

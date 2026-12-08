@@ -1,23 +1,19 @@
 // 共有's member side (docs/sharing.md "The 共有 page"): the relay's share actions (online only, never queued: a share is made,
-// listed and changed while connected), every kind's shares in one list, a share's link, and share / copy
+// listed and changed while connected), every kind's shares in one list, and share / copy
 // (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
-import { shareUrl, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';
+import type { ShareKind, SharePreset, ShareRow, ShareToday, ShareVisit } from '#lib/contract/share.ts';
 
-/** A share is its kind, nothing picked. */
 export const makeShare = (kind: ShareKind, days: SharePreset, label: string): Promise<ApiResult<{ row: ShareRow }>> =>
   post('share_make', { kind, days, ...(label.trim() ? { label: label.trim() } : {}) });
 export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
-/** A share's link: the token in the fragment (never sent to a server, never in a Referer) of its page: a `trails`
- *  share's the friends' viewer's (contract/share.ts shareUrl), any other's the app's `/s` (`page`, absolute). */
-export const linkOf = (r: Pick<ShareRow, 'kind' | 'token'>, page: string): string => (r.kind === 'trails' ? shareUrl(r.token) : `${page}#${r.token}`);
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 /** A kind's name (旅行 · トレイル). */
 export const kindName = (kind: ShareKind, t: T): string => t(`share.kind.${kind}`);
-/** What a share shows: the trips page, or every trail with its photos. */
-export const whatOf = (r: { kind: ShareKind }, t: T): string => t(`share.what.${r.kind}`);
+/** What a share shows, a line a kind: the whole trips page, or every trail with every photo. */
+export const whatOf = (kind: ShareKind, t: T): string => t(`share.what.${kind}`);
 
 /** An action refused, in words: the cap, offline, else もう一度. */
 export const failText = (e: { error: string; detail?: string }, t: T): string => t(e.detail === 'cap' ? 'share.cap' : e.error === 'offline' ? 'share.offline' : 'share.saveFailed');

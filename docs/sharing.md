@@ -41,10 +41,11 @@ off?}`; `share_visits {id}`.
 
 ## The 共有 page
 `components/shares/`: a lazySheet (`openShares(kind?)`, its own chunk and strings `i18n/share.*.json`), opened over
-りょこう's or トレイル's list (their share disc) and from 設定's 共有 row. Anyone paired, the guest too; online only.
-At the top, small: 今日の閲覧 n / 5000. A card a share (kind, name, what it shows, who and until when, 閲覧 n回), the
-ended ones under a fold. ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする (取り消す on the snackbar). 新しい共有:
-the kind, 名前（任意）, 有効期限 (1年 first). One spelling: 共有 for the thing; リンク only for the URL.
+りょこう's or トレイル's list (their share disc) and from 設定's 共有 row; no menu tile. Anyone paired, the guest too;
+online only. At the top, small: 今日の閲覧 n / 5000. The live shares a card each (kind, name, what it shows in one
+line, who and until when, 閲覧 n回), the ended ones under a fold. ⋯: 共有… · コピー (the link `https://umeway.github.io/#<token>`,
+every kind's) · 期限を変更 · 名前を変更 · 無効にする (取り消す on the snackbar). 新しい共有: the kind (旅行 · トレイル,
+nothing picked inside it), 名前（任意）, 有効期限 (1年 first), 作成. One spelling: 共有 for the thing; リンク only for the URL.
 
 ## The viewer
 `https://umeway.github.io/#<token>`: `app/src/pub/`, its own build (`app/vite.pub.config.ts`, `npm run build:pub` →

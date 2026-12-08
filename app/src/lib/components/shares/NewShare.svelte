@@ -1,9 +1,9 @@
 <script lang="ts">
-  // 共有's new share (docs/sharing.md "The 共有 page"), the sheet's second level: what to share (a kind, nothing picked:
-  // 旅行 · トレイル) and what that shows; then the name (the audience: 名前（任意）) and the expiry (1週間 · 1か月 · 3か月 ·
-  // 1年, 1年 first), 作成. Made, the list shows it with 共有… and コピー (`onmade`).
+  // 共有's new share (docs/sharing.md "The 共有 page"), the sheet's second level: what to share (旅行 · トレイル;
+  // nothing to pick inside a kind) and what that shows, then the name (the audience: 名前（任意）) and
+  // the expiry (1週間 · 1か月 · 3か月 · 1年, 1年 first), 作成. Made, the list shows it with 共有… and コピー (`onmade`).
   import { untrack } from 'svelte';
-  import { SHARE_DEFAULT_DAYS, SHARE_KINDS, SHARE_LABEL_MAX, SHARE_PRESETS, type ShareKind, type SharePreset, type ShareRow } from '#lib/contract/share.ts';
+  import { SHARE_DEFAULT_DAYS, SHARE_LABEL_MAX, SHARE_PRESETS, type ShareKind, type SharePreset, type ShareRow } from '#lib/contract/share.ts';
   import { t } from '#lib/i18n/index.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import NavBar from '../ui/NavBar.svelte';
@@ -20,7 +20,7 @@
   }
   let { kind: start, onmade, onback, onclose }: Props = $props();
 
-  const KINDS = Object.keys(SHARE_KINDS) as ShareKind[];
+  const KINDS: readonly ShareKind[] = ['trips', 'trails'];
   let kind = $state<ShareKind>(untrack(() => (start && KINDS.includes(start) ? start : KINDS[0])));
   let label = $state('');
   let days = $state<SharePreset>(SHARE_DEFAULT_DAYS);
@@ -46,7 +46,7 @@
     <h3 id="share-kind" class="sec-label">{t('share.kindPick')}</h3>
     <div class="card form">
       <Segmented items={kinds} value={kind} label={t('share.kindPick')} attr="share-kind-pick" onpick={(k) => (kind = k)} />
-      <p class="what" data-share-what><Phrases text={whatOf({ kind }, t)} /></p>
+      <p class="what" data-share-what><Phrases text={whatOf(kind, t)} /></p>
     </div>
   </section>
   <div class="card form">
