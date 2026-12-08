@@ -47,7 +47,7 @@
     busy = true;
     const r = row ? await setShare(row.id, { items }) : await makeShare(kind, kind === 'trails' ? SHARE_TRAILS_REF : SHARE_TRIPS_REF, days, label, items);
     busy = false;
-    if (!r.ok) return void toasts.show(r.detail === 'cap' ? t('share.cap') : r.detail === 'not yet' ? t('share.notYet') : r.error === 'offline' ? t('share.offline') : t('share.saveFailed'));
+    if (!r.ok) return void toasts.show(r.detail === 'cap' ? t('share.cap') : r.error === 'offline' ? t('share.offline') : t('share.saveFailed'));
     if (row) toasts.show(t('share.editDone'));
     onmade(r.row);
   }

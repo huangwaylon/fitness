@@ -32,7 +32,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { copyUrl, isStatic, kindLabel, linkOf, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+  import { copyUrl, isStatic, kindLabel, linkOf, listAll, publishNow, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -52,6 +52,16 @@
   let visits = $state.raw<Record<string, ShareVisit[]>>({});
 
   const live = $derived((rows ?? []).filter((r) => shareState(r, now) === 'live'));
+  /** 公開する: shown while a static share is on (the publish otherwise runs nightly). */
+  const publishable = $derived(live.some((r) => isStatic(r.kind)));
+  let publishing = $state(false);
+  async function publish() {
+    if (publishing) return;
+    publishing = true;
+    const r = await publishNow();
+    publishing = false;
+    toasts.show(r.ok ? t('share.published') : r.error === 'offline' ? t('share.offline') : t('share.publishFailed'));
+  }
   const ended = $derived((rows ?? []).filter((r) => shareState(r, now) !== 'live'));
   let endedOpen = $state(false);
 
@@ -254,6 +264,7 @@
               <section class="sec" aria-labelledby="share-live">
                 <h3 id="share-live" class="sec-label head">{t('share.live')}<span class="n">{live.length}</span></h3>
                 {#each live as r (r.id)}{@render card(r, false)}{:else}<p class="none"><Phrases text={t('share.none')} /></p>{/each}
+                {#if publishable}<button type="button" class="btn small paper pub" aria-disabled={publishing} data-share-publish data-sfx="confirm" onclick={() => void publish()}>{t('share.publish')}</button>{/if}
               </section>
               {#if ended.length}
                 <section class="sec">
@@ -316,5 +327,6 @@
   .n { font-family: var(--font-num); font-weight: 600; margin-left: 6px; }
   .ended { display: grid; gap: 8px; }
   .over { opacity: .85; }
+  .pub { margin: 0; justify-self: start; }
   .rename { padding: 4px 16px 12px; }
 </style>

@@ -54,7 +54,8 @@ every kind, the newest first).
 - **List:** a lead, 新しい共有, the live shares (a card each: the kind (an old v1 `trip` link's with its trip: 旅行 ·
   沖縄), the name, what it shows, 作成 who · until when, then a live kind's 閲覧 n回 (tapped: its visits) or a static
   kind's 次の公開で反映: the row carries no publish time yet, so 公開 <date> waits for the site's version file), the
-  ended ones under a fold.
+  ended ones under a fold. While a トレイル share is on, 公開する (`share_publish {}`: the publish now, at most one a
+  minute; 公開を始めました（数分で反映）).
   ⋯: 共有… · コピー · 内容を変更 (トレイル: its trails picked again, `share_set {items}`; the link unchanged) · 期限を変更 ·
   名前を変更 · 無効にする; an ended one 期限を変更 (and 有効にする while unexpired).
   無効にする acts at once with 取り消す on the snackbar. Made, the card shows 共有… (iOS's share sheet, else the clipboard)

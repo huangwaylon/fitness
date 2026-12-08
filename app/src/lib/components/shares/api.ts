@@ -17,6 +17,8 @@ export const makeShare = (kind: ShareKind, ref: string, days: SharePreset, label
   post('share_make', { kind, ref, days, ...(label.trim() ? { label: label.trim() } : {}), ...(items && isStatic(kind) ? { items } : {}) });
 export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean; items?: ShareItems }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
+/** 公開する: the static kinds' publish started now (the relay's `share_publish`, at most one a minute). */
+export const publishNow = (): Promise<ApiResult<object>> => post('share_publish');
 
 /** The site the static kinds are published to (docs/sharing.md: `umeway/umeway.github.io`), a path a kind. */
 const STATIC_SITE = 'https://umeway.github.io';

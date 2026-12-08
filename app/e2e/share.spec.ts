@@ -284,6 +284,18 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await a.locator('dialog[open] [data-share-act-copy]')[how]();
   await expect.poll(() => a.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([copied[0], copied[0]]);
 
+  // 公開する (a トレイル share is on): share_publish, 公開を始めました; refused (the minute's one): said so
+  let answer: Record<string, unknown> = { ok: true };
+  rec.tamper((b, reply) => (b.action === 'share_publish' ? answer : reply));
+  const pub = a.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('"share_publish"'));
+  await level(a).locator('[data-share-publish]')[how]();
+  await pub;
+  await expect(a.getByRole('status').last()).toContainText('公開を始めました（数分で反映）');
+  answer = { ok: false, error: 'busy' };
+  await level(a).locator('[data-share-publish]')[how]();
+  await expect(a.getByRole('status').last()).toContainText('公開できませんでした');
+  rec.tamper(null);
+
   // 設定's row: the same sheet over 設定, every kind's shares (B sees A's)
   const s = await member(browser, rec, 'B', touch, 'settings');
   await s.locator('dialog[open] [data-settings-shares]')[how]();
@@ -304,6 +316,8 @@ test('an old single-trip link (v1 `trip`) is labelled by its trip, never as the 
   await expect(card.locator('[data-share-kind-label]')).toHaveText('旅行 · 沖縄');
   await expect(card.locator('[data-share-what]')).toContainText('沖縄の旅行ページ');
   await expect(card.locator('[data-share-what]')).not.toContainText('全体');
+  // (no トレイル share on: no 公開する)
+  await expect(level(a).locator('[data-share-publish]')).toHaveCount(0);
   await card.locator('[data-share-more]')[how]();
   await expect(a.locator('dialog[open] [data-share-act-copy]')).toBeVisible();
   await expect(a.locator('dialog[open] [data-share-act-edit]')).toHaveCount(0);
