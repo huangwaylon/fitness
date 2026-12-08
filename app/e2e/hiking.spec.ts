@@ -589,7 +589,6 @@ const mapShot = async (page: Page, name: string) => void (process.env.SHOTS && (
 // The overview map drawn (OpenFreeMap from the fixtures: e2e/mapTiles.ts): opened on Japan's six, アメリカ's tap frames
 // Washington's eight; a pin's tap its card (the pin ringed), the card's tap the trail.
 test('drawn: the trails map opens on Japan, アメリカ frames Washington, a pin tapped shows its card and opens the trail', { tag: '@render' }, async ({ page }, info) => {
-  test.setTimeout(90_000);
   const how = howOf(info.project.name);
   await page.addInitScript(() => localStorage.setItem('e2e.render', 'map'));
   await openTrails(page, true);

@@ -33,5 +33,5 @@
   /* not yet checked: lighter, and a 「?」 */
   .unsure { color: var(--text-soft); }
   .unsure .m { opacity: .7; box-shadow: inset 0 0 0 1.5px var(--edge); }
-  .q { font: 700 var(--fs-xs)/1 var(--font-ui); color: var(--text-soft); }
+  .q { font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
 </style>
