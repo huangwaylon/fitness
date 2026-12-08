@@ -9,7 +9,6 @@
   import Phrases from '../ui/Phrases.svelte';
   import { photoFallback } from '../ui/photoFallback.ts';
   import PhotoViewer from './PhotoViewer.svelte';
-  import { drainHikePhotos, photos } from './photos.svelte.ts';
   import { useSource } from './source.ts';
   import { S } from '#lib/hiking/strings.ts';
   import type { Trail } from '#lib/hiking/types.ts';
@@ -20,14 +19,14 @@
   let { trail }: { trail: Trail } = $props();
   const L = $derived(i18n.locale);
   const src = useSource();
+  const app = src.app;
   const list = $derived(src.pics(trail.slug));
   const cover = $derived(src.cover(trail));
 
   onMount(() => {
-    if (src.ro) return;
-    void photos.restore();
-    void drainHikePhotos();
-    const on = () => void drainHikePhotos();
+    if (!app) return;
+    app.photos.resume();
+    const on = () => app.photos.resume();
     window.addEventListener('online', on);
     return () => window.removeEventListener('online', on);
   });
@@ -39,7 +38,8 @@
     if (input) input.value = '';
     if (!files.length) return;
     busy = true;
-    const r = await photos.add(trail.slug, files).finally(() => (busy = false));
+    if (!app) return;
+    const r = await app.photos.add(trail.slug, files).finally(() => (busy = false));
     const why = r.why === 'photo' ? S.photoFail : r.why === 'send' ? S.errSend : null;
     if (why) toasts.show(pick(why, L));
   }
@@ -48,11 +48,11 @@
 </script>
 
 <!-- (a share's trail with none: no section) -->
-{#if !src.ro || list.length}
+{#if app || list.length}
 <h3 class="sec-label head" data-photo-head>{pick(S.secPhotos, L)}{#if list.length}<span class="n">{list.length}</span>{/if}</h3>
 <div class="card dense strip-card" data-photo-strip>
   <div class="strip">
-    {#if !src.ro}
+    {#if app}
       <button type="button" class="cell add" data-sfx="page" data-photo-add aria-busy={busy} disabled={busy} onclick={() => input?.click()}>
         <Icon name="camera" size={26} />
         <span>{pick(busy ? S.photoAdding : S.photoAdd, L)}</span>
@@ -67,7 +67,7 @@
     {/each}
   </div>
   {#if !list.length}<p class="none"><Phrases text={pick(S.photoNone, L)} /></p>{/if}
-  {#if !src.ro}<input bind:this={input} type="file" accept="image/*" multiple hidden data-sfx="none" data-photo-input onchange={picked} />{/if}
+  {#if app}<input bind:this={input} type="file" accept="image/*" multiple hidden data-sfx="none" data-photo-input onchange={picked} />{/if}
 </div>
 {/if}
 

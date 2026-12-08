@@ -11,19 +11,18 @@ const SHARED = [
   { key: 'lake-22', guide: 'lake-22', pics: [{ n: 0, w: 1600, h: 1200 }, { n: 1, w: 1200, h: 1600 }], cover: null },
   { key: 'utsukushigahara', guide: 'utsukushigahara', pics: [], cover: null, start: '7:30' },
   { key: 'u1', hike: { name: '高尾山', area: '東京都', km: 8.5, gainM: 500, time: '3:30', status: 'planned', date: '2026-12-20', track: TRACK }, pics: [{ n: 0, w: 800, h: 600 }], cover: null },
-  { key: 'u2', hike: { name: '陣馬山', area: '', track: null }, pics: [{ n: 0, w: 800, h: 600 }, { n: 1, w: 800, h: 600 }], cover: 1 }
-] as unknown as SharedTrail[];
+  { key: 'u2', hike: { name: '陣馬山', area: '', status: 'want', track: null }, pics: [{ n: 0, w: 800, h: 600 }, { n: 1, w: 800, h: 600 }], cover: 1 }
+] satisfies SharedTrail[];
 
 describe('shareTrailSource', () => {
   const src = shareTrailSource(SHARED, url);
   it('is read-only and lists the guide’s trails from the bundle and the hikes as trails, in order', () => {
-    expect(src.ro).toBe(true);
+    expect(src.app).toBeUndefined();
     expect(src.trails.map((t) => t.slug)).toEqual(['lake-22', 'utsukushigahara', 'u-u1', 'u-u2']);
     expect(src.trail('lake-22')?.name.ja).toBeTruthy();
     expect(src.trail('nope')).toBeNull();
     const u1 = src.trail('u-u1')!;
     expect([u1.name.ja, u1.lengthKm, u1.gainM, u1.user?.status, u1.user?.date, u1.user?.track]).toEqual(['高尾山', 8.5, 500, 'planned', '2026-12-20', true]);
-    // (no status shared: 行きたい)
     expect(src.trail('u-u2')!.user?.status).toBe('want');
   });
   it('a hike’s own track from the snapshot; a guide trail’s is its static file', () => {

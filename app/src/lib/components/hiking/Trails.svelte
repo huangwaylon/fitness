@@ -43,7 +43,7 @@
   export const escape = (): boolean => !!(sel ? view?.escape() : tab === 'map' && overview?.escape());
 </script>
 
-<div class="hk" lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={source.ro || undefined}>
+<div class="hk" lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={!source.app || undefined}>
   <div class="pane">
     <TrailList hidden={!!sel || tab !== 'list'} onopen={(t) => (slug = t.slug)} {onclose} {onadd} {bar} />
     {#if mapMade}

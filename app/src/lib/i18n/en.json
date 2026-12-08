@@ -75,7 +75,6 @@
   "tree.syncedYesterday": "Yesterday {time}",
   "tree.syncedOn": "Updated {when}",
   "tree.neverSynced": "Not synced yet",
-  "world.partner.first": "{who} got there first",
   "world.undo": "Undo",
   "panel.sheetOffline": "You're offline",
   "shop.buyRefused": "Not enough shells: that wasn't bought",

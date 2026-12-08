@@ -3,26 +3,20 @@
 // the static file; a registered hike its snapshot's figures and track (user.ts hikeTrail); the photos by the share's
 // route (`picUrl`: the relay's sharePicPath). A guide trail's card shows the build's own picture as in the app (the
 // user's call 12-08: the same UI; those files are public on the app's site already).
-import type { HikeStatus } from '#lib/contract/hike.ts';
 import type { SharedHike, SharedTrail, SharedTrailPic, SharePicSize } from '#lib/contract/share.ts';
 import { trailOf } from '#lib/hiking/trails.ts';
 import { hikeTrail } from '#lib/hiking/user.ts';
 import type { Trail } from '#lib/hiking/types.ts';
 import type { TrailPic, TrailSource } from './source.ts';
 
-/** (the snapshot's newer fields, read when present: a hike's status and date, a trail's start) */
-type HikeIn = SharedHike & { status?: HikeStatus; date?: string };
-type TrailIn = SharedTrail & { start?: string };
-
 export function shareTrailSource(shared: readonly SharedTrail[], picUrl: (key: string, n: number, s: SharePicSize) => string): TrailSource {
-  const rows = (shared as readonly TrailIn[]).flatMap((s) => {
+  const rows = shared.flatMap((s) => {
     const trail = 'guide' in s ? trailOf(s.guide) : hikeOf(s.key, s.hike);
     return trail ? [{ s, trail, pics: s.pics.map((p) => picOf(s.key, p, picUrl)) }] : [];
   });
   const bySlug = new Map(rows.map((r) => [r.trail.slug, r]));
   const trails = rows.map((r) => r.trail);
   return {
-    ro: true,
     trails,
     trail: (slug) => (slug ? (bySlug.get(slug)?.trail ?? null) : null),
     ownTrack: (t) => {
@@ -44,9 +38,9 @@ export function shareTrailSource(shared: readonly SharedTrail[], picUrl: (key: s
 const picOf = (key: string, p: SharedTrailPic, url: (key: string, n: number, s: SharePicSize) => string): TrailPic =>
   ({ id: `${key}/${p.n}`, w: p.w, h: p.h, thumb: url(key, p.n, 'th'), full: url(key, p.n, 'full') });
 
-/** A shared hike as a trail (its key the id: `u-u1`); its status `want` till the snapshot says. */
-function hikeOf(key: string, h: HikeIn): Trail {
-  return hikeTrail({ id: key, at: 0, name: h.name, area: h.area, status: h.status ?? 'want', src: 'manual', who: 'A',
+/** A shared hike as a trail (its key the id: `u-u1`). */
+function hikeOf(key: string, h: SharedHike): Trail {
+  return hikeTrail({ id: key, at: 0, name: h.name, area: h.area, status: h.status, src: 'manual', who: 'A',
     ...(h.date ? { date: h.date } : {}), ...(h.km !== undefined ? { km: h.km } : {}), ...(h.gainM !== undefined ? { gainM: h.gainM } : {}),
     ...(h.downM !== undefined ? { downM: h.downM } : {}), ...(h.time ? { time: h.time } : {}), ...(h.diff ? { diff: h.diff } : {}) }, h.track);
 }

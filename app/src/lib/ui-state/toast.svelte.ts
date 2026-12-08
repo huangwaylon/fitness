@@ -2,6 +2,7 @@
 // renders `toasts.current` (in the layout, or inside the topmost open sheet).
 import { untrack } from 'svelte';
 import type { Who } from '#lib/types.ts';
+import { t } from '#lib/i18n/index.ts';
 
 export interface Toast {
   text: string;
@@ -132,3 +133,20 @@ export class Toasts {
 }
 
 export const toasts = new Toasts();
+
+/**
+ * The banner for an action held UNDO_MS: it names what was done and carries 取り消す (`world`: an act in the world, the
+ * world's 「とりけす」: docs/design.md "Copy"); hovering, touching or focusing it holds both the banner and the send. A
+ * refused action shows nothing here.
+ */
+/** (a send's result as the banner reads it: store/backend.ts SendResult's) */
+type Held = { ok: boolean; undo?: () => boolean; hold?: (ms: number | null) => number };
+export function undoBanner(text: string, r: Held, opts: { reaction?: string; world?: boolean } = {}): void {
+  if (!r.ok) return;
+  const undo = r.undo;
+  toasts.show(text, UNDO_MS, {
+    reaction: opts.reaction ?? 'pleased',
+    hold: r.hold,
+    ...(undo ? { action: { label: t(opts.world ? 'world.undo' : 'common.undo'), run: () => undo() } } : {})
+  });
+}

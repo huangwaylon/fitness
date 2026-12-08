@@ -24,20 +24,8 @@ import { DEMO, LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 
 export { UNDO_MS };
 
-/**
- * The banner for an action held UNDO_MS: it names what was done and carries 取り消す (`world`: an act in the world, the
- * world's 「とりけす」: docs/design.md "Copy"); hovering, touching or focusing it holds both the banner and the send. A
- * refused action shows nothing here.
- */
-export function undoBanner(text: string, r: SendResult, opts: { reaction?: string; world?: boolean } = {}): void {
-  if (!r.ok) return;
-  const undo = r.undo;
-  toasts.show(text, UNDO_MS, {
-    reaction: opts.reaction ?? 'pleased',
-    hold: r.hold,
-    ...(undo ? { action: { label: t(opts.world ? 'world.undo' : 'common.undo'), run: () => undo() } } : {})
-  });
-}
+// (undoBanner lives with the banner: ui-state/toast.svelte.ts, store-free for the friends' viewer)
+export { undoBanner } from '#lib/ui-state/toast.svelte.ts';
 
 export function confirmHarvest(): SendResult {
   const wk = week.view?.harvest?.weekKey;

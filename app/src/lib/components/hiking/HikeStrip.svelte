@@ -14,7 +14,7 @@
   import { i18n } from '#lib/i18n/index.ts';
   import { pick } from '../travel/text.ts';
   import { units } from '../travel/units.ts';
-  import { undoBanner } from '#lib/store/actions.ts';
+  import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
 
   let { live, prep, sched = null }: { live: Live; prep: Prepared | null; sched?: Schedule | null } = $props();
   const L = $derived(i18n.locale);

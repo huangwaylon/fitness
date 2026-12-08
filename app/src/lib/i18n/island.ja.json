@@ -81,6 +81,7 @@
   "critter.junk.boot": "つれた！ …と おもったら、 ながぐつだった",
   "critter.junk.old-tire": "つれた！ …と おもったら、 タイヤだった",
   "critter.junk.empty-can": "つれた！ …と おもったら、 あきかんだった",
+  "world.partner.first": "{who}が さきに とったよ",
   "world.partner.caught": "{who}が {name}を つかまえた！",
   "world.partner.fished": "{who}が {name}を つりあげた！",
   "world.partner.dived": "{who}が {name}を とったよ！",

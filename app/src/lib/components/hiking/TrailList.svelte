@@ -30,12 +30,11 @@
   import type { Snippet } from 'svelte';
   import { staticUrl } from '#lib/staticUrl.ts';
   import AccessBadges from './AccessBadges.svelte';
-  import { openShares } from '../shares/open.svelte.ts';
-  import { week } from '#lib/store/week.svelte.ts';
 
   interface Props { hidden?: boolean; onopen: (t: Trail) => void; onclose?: () => void; onadd?: (src: HikeSrc) => void; bar?: Snippet }
   let { hidden = false, onopen, onclose, onadd, bar }: Props = $props();
   const src = useSource();
+  const app = src.app;
 
   let region = $state<Region | null>(null);
   let diffs = $state<ReadonlySet<Diff>>(new Set());
@@ -78,8 +77,8 @@
 </script>
 
 <section class="screen" {hidden} data-trail-list>
-  {#snippet plus()}{#if week.view}<NavButton kind="tool" icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={() => openShares('trails')} />{/if}<NavButton kind="tool" icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/snippet}
-  <div class="top"><NavBar pad title={pick(S.title, L)} trailing={src.ro ? null : plus} {onclose} />{@render bar?.()}</div>
+  {#snippet plus()}{#if app?.share}<NavButton kind="tool" icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={app.share} />{/if}<NavButton kind="tool" icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/snippet}
+  <div class="top"><NavBar pad title={pick(S.title, L)} trailing={app ? plus : null} {onclose} />{@render bar?.()}</div>
   <ChipRow label={pick(S.filterBar, L)}>
     <button type="button" class="chip s" aria-haspopup="dialog" aria-pressed={sort !== 'auto'} data-sort={sort} data-sfx="tick" onclick={() => (sorting = true)}>
       <Icon name="sort" size={16} /><span>{pick(S[SORT_LABEL[sort]], L)}</span>

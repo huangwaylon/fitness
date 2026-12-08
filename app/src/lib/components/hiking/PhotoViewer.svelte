@@ -13,18 +13,17 @@
   import PhotoPager from '../ui/PhotoPager.svelte';
   import Icon from '../ui/Icon.svelte';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
-  import { photos } from './photos.svelte.ts';
   import { useSource } from './source.ts';
   import { S } from '#lib/hiking/strings.ts';
   import type { Trail } from '#lib/hiking/types.ts';
   import { pick } from '../travel/text.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
 
   let { trail, start, onclose }: { trail: Trail; start: number; onclose: () => void } = $props();
   const L = $derived(i18n.locale);
   const src = useSource();
+  const app = src.app;
   const list = $derived(src.pics(trail.slug));
   const n = $derived(list.length);
   const shipped = $derived(src.shipped(trail));
@@ -32,7 +31,7 @@
   let at = $state(untrack(() => start));
   const cur = $derived(list[Math.min(at, n - 1)] ?? null);
   const onList = $derived(!!cur && src.cover(trail)?.id === cur.id);
-  const mine = $derived(!!cur && !!cur.who && cur.who === photos.me);
+  const mine = $derived(!!cur && !!cur.who && cur.who === app?.photos.me);
 
   /** Its place among the open sheets (a Sheet's are positive). */
   const id = -++viewers;
@@ -48,12 +47,11 @@
   function setCover() {
     if (!cur) return;
     // (on the list already: back to the default where the trail ships a photo)
-    if (photos.setCover(trail.slug, onList ? null : cur.id)) toasts.show(pick(S.photoCoverSet, L));
+    if (app?.photos.setCover(trail.slug, onList ? null : cur.id)) toasts.show(pick(S.photoCoverSet, L));
   }
   function remove() {
     if (!cur) return;
-    const p = photos.of(trail.slug).find((x) => x.id === cur.id);
-    if (p) undoBanner(pick(S.photoRemoved, L), photos.removeHeld(p, UNDO_MS));
+    app?.photos.remove(trail.slug, cur.id);
   }
 </script>
 
@@ -65,7 +63,7 @@
     {/if}
   {/snippet}
   {#snippet foot()}
-    {#if cur && !src.ro}
+    {#if cur && app}
       <div class="acts">
         {#if !onList || shipped}
           <button type="button" class="btn paper small" data-sfx="tick" data-photo-set-cover aria-pressed={onList} onclick={setCover}>
