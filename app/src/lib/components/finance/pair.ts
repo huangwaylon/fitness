@@ -9,7 +9,7 @@ import { PEOPLE } from '#lib/config/people.ts';
 import { t } from '#lib/i18n/index.ts';
 import type { PersonId, Who } from '#lib/types.ts';
 import { dropMoney } from './moneyCache.ts';
-import { isFinOp } from './source.ts';
+import { isFinOp, isLocalePref } from './source.ts';
 
 /** A redeem refused, as a page says it: `wrong` the code (wrong, used, expired, malformed), `wait` the relay busy or
  *  its reply unreadable, `offline` the relay unreachable. */
@@ -85,6 +85,8 @@ export async function letGo(): Promise<void> {
     writeRaw(localKV(), LIVE.moneyOff, '1');
     return dropMoney();
   }
+  // (a 言語 pref still queued goes with the key: never sent as whoever pairs next)
+  dropEvents(isLocalePref);
   remove(localKV(), LIVE.key);
   remove(localKV(), LIVE.me);
   remove(localKV(), LIVE.outbox);

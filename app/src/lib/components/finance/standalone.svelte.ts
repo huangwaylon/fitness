@@ -8,16 +8,16 @@ import type { FinType } from '#lib/contract/finance.ts';
 import { localDateAt } from '#lib/contract/tokyo.ts';
 import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
 import { PEOPLE } from '#lib/config/people.ts';
-import { getKey, getStoredMe, storeMe } from '#lib/sync/storage.ts';
+import { DEVICE, getKey, getStoredMe, localKV, storeMe, writeJson } from '#lib/sync/storage.ts';
 import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued, type FlushOnly } from '#lib/sync/queue.ts';
 import { whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
-import { t } from '#lib/i18n/index.ts';
+import { setLocale, t, type Locale } from '#lib/i18n/index.ts';
 import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
-import { isFinOp, type MoneySource } from './source.ts';
+import { isFinOp, isLocalePref, type MoneySource } from './source.ts';
 import { readFin } from './readFin.ts';
 import { keepKey, letGo, moneyKey, redeemCode, type Confirm } from './pair.ts';
 
@@ -27,9 +27,9 @@ type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest' | 'kept';
 
 /** A background read's floor (a phone shown again, back online). */
 const READ_FLOOR_MS = 30_000;
-/** What this app sends of the queue it shares with the island's page (a tab of it open beside): お金's own ops only, the
- *  island's left to it (its flush shows their acks: wallets, rows). */
-const isFin: FlushOnly = isFinOp;
+/** What this app sends of the queue it shares with the island's page (a tab of it open beside): お金's own ops and its
+ *  設定 → 言語's pref, the island's left to it (its flush shows their acks: wallets, rows). */
+const ours: FlushOnly = (ev) => isFinOp(ev) || isLocalePref(ev);
 
 class StandaloneMoney implements MoneySource {
   /** `pair`: no key yet; `guest`: the guest's key (メンバー専用). */
@@ -139,6 +139,16 @@ class StandaloneMoney implements MoneySource {
     return true;
   }
 
+  /** 設定 → 言語: the strings now, this device's language (DEVICE.locale: the next launch's first paint, routes/
+   *  +layout.ts), and the member's `locale` pref, the island's 言語, sent with お金's own ops (the demo sends nothing). */
+  setLanguage(locale: Locale): void {
+    setLocale(locale);
+    writeJson(localKV(), DEVICE.locale, locale);
+    if (this.#demo || this.state !== 'ready') return;
+    enqueue('pref', { key: 'locale', value: locale });
+    void this.#flush();
+  }
+
   /** The header's ↻: the queue sent, then the rows read on. */
   refresh(): Promise<void> {
     return this.sync();
@@ -153,18 +163,18 @@ class StandaloneMoney implements MoneySource {
   }
 
   async #flush(): Promise<void> {
-    if (!queued().some(isFin)) return;
-    const r = await flush(Date.now, { only: isFin });
+    if (!queued().some(ours)) return;
+    const r = await flush(Date.now, { only: ours });
     this.#tick++;
     if (r.error === 'offline') this.offline = true;
     else if (r.sent) this.offline = false;
     // an op the record refused (left the queue: it would be refused every time) is said, as the island's are
     // (store/live.ts state.saveFailed): its 追加しました was only the queue's
-    if (r.dropped.some(isFin)) toasts.show(t('fin.toast.failed'), 4000);
+    if (r.dropped.some(ours)) toasts.show(t('fin.toast.failed'), 4000);
     if (r.sent) void this.#read();
     // the next try when the queue says (a backoff), never a loop of our own
     if (this.#retry) clearTimeout(this.#retry);
-    const at = nextRetryAt(Date.now(), isFin);
+    const at = nextRetryAt(Date.now(), ours);
     if (at !== null) this.#retry = setTimeout(() => void this.#flush(), Math.max(1000, at - Date.now()));
   }
 

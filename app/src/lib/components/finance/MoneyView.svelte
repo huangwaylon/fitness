@@ -140,7 +140,7 @@
   <!-- The status bar's band (--fin-top: the safe area, the island's --ui-top): solid お金's ground over whatever
        scrolls, so iOS 27's top-edge blur of a Home Screen app has an opaque bar to stop at (WebKit bug 329103) -->
   <div class="topband" aria-hidden="true"></div>
-  <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onadd={openAdd} onsettings={() => (overlay = { kind: 'settings' })} close={closer} covered={overlay !== null || ask !== null} />
+  <Header {balance} names={src.names} me={src.me} busy={refreshing} onrefresh={refresh} onsettings={() => (overlay = { kind: 'settings' })} close={closer} covered={overlay !== null || ask !== null} />
 
   <main class="layout">
     <div class="layout__aside">

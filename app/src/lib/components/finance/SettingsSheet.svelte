@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 設定: アクセントカラー (this phone's), 定期の支出, 変更履歴, the config read-only (edited on the desk), a pairing code
+  // 設定: アクセントカラー (this phone's), 言語 (the island's own: MoneySource setLanguage), 定期の支出, 変更履歴, the config read-only (edited on the desk), a pairing code
   // for another device (in the island also the home-screen steps and link), and in the /money app この端末を外す.
   // 定期の支出 (and a cost's form over it) and 変更履歴 are levels inside it (ui-state/levels.svelte.ts: ‹ back one, to
   // where it was scrolled and the row that opened it; ✕ closes 設定 from any of them, a cost's form as typed asking
@@ -13,8 +13,9 @@
   import { restoredTemplate, retiredTemplate } from '#lib/finance/recurring.ts';
   import { post } from '#lib/sync/transport.ts';
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { i18n, t, type Locale } from '#lib/i18n/index.ts';
   import FinSheet from './FinSheet.svelte';
+  import FinSegmented from './FinSegmented.svelte';
   import FinIcon from './FinIcon.svelte';
   import RecurringSheet from './RecurringSheet.svelte';
   import { ACCENTS, finAccent, setAccent } from './accent.svelte.ts';
@@ -34,6 +35,8 @@
   }
   let { src, people, month, thisMonth, onconfirm, onunpair = null, onclose }: Props = $props();
   const config = $derived(src.ledger.config);
+  /** 言語's two, each in its own language (as the island's 設定 → 言語). */
+  const LANGS: readonly { id: Locale; label: string }[] = [{ id: 'ja', label: '日本語' }, { id: 'en', label: 'English' }];
 
   type Level = { k: 'recurring' } | { k: 'history' } | { k: 'template'; template: FinTemplate; draft: TplDraft; editing: boolean };
   const NAMES = { recurring: 'money.recurring', history: 'money.history', template: 'money.template' } as const;
@@ -126,6 +129,9 @@
       </div>
       <p class="field__hint"><Phrases text={t('fin.set.accentHint')} /></p>
     </div>
+
+    <FinSegmented name="lang" label={t('fin.set.lang')} value={i18n.locale} options={LANGS} attr="fin-lang"
+      onpick={(l) => l !== i18n.locale && src.setLanguage(l)} />
 
     <div class="field">
       <span class="field__label">{t('fin.rec.title')}</span>

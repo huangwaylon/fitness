@@ -130,8 +130,8 @@ A member's own `fin_r`, never in the repo. One module, `contract/finRules.ts`, f
 ## The phone
 One screen in two places (`MoneyView.svelte`): the island's お金 sheet (`MoneySheet.svelte`, a lazy chunk) and the
 /money app. The old app's look: system fonts, 🐼 / 🐻 for A / B, no island chrome or assets.
-- **The band** (`Header.svelte`, sticky): the balance from the viewer's side (or 精算ずみ), ＋ (支出を追加), ↻, ⚙. No
-  settle button; a recorded settlement opens as 精算を編集.
+- **The band** (`Header.svelte`, sticky): the balance from the viewer's side (or 精算ずみ), ↻, ⚙ (no ＋, no settle
+  button); a recorded settlement opens as 精算を編集.
 - **The page:** ‹ month ›, the summary (支出, ひとりあたり, a donut), the month's unrecorded recurring costs (one tap, or
   the form when the amount varies), a section per day, then 削除ずみ (元に戻す).
 - **The add/edit form** (`EntryForm.svelte`, `entryDraft.ts`): the one title bar (`ui/NavBar` in お金's skin: title,
@@ -149,6 +149,8 @@ One screen in two places (`MoneyView.svelte`): the island's お金 sheet (`Money
   flushes only its own `fin_*` events (`flush({only})`).
 - **Toasts:** plain while お金 shows (`toasts.plainScope`): no figure, no reaction, at the foot.
 - **アクセントカラー:** the old app's presets, per device (`accent.svelte.ts`).
+- **言語:** 設定's 日本語 | English (`MoneySource.setLanguage`): the island's 言語 (the member's `locale`
+  pref, /money's too) and `DEVICE.locale`. The desk stays English.
 
 ## The /money app
 `/money/` (`routes/money`, `MoneyApp.svelte`) is bare: its own manifest and service worker

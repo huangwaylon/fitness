@@ -8,6 +8,8 @@
 // WebKit taps, Chromium clicks.
 import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
 import { newRecord } from './record.ts';
+import { islandUp } from './island.ts';
+import { fromMenu } from './hud.ts';
 import { KEY_OF } from './relay.ts';
 import { DESK, cell, openDesk } from './moneyDesk.ts';
 import { editSaysSave, formOpensAtItsTop } from './moneyForm.ts';
@@ -260,6 +262,62 @@ test("設定's pairing code: none while the relay is out of reach; after its 5 m
   await press(page.locator('[data-fin-mint]'));
   await expect(page.locator('[data-fin-code]')).toBeVisible();
   await expect(page.locator('[data-fin-code-expired]')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('設定 → 言語 in the home-screen app: English at once and after a reload, sent as the member’s language (the island’s 設定 reads English); the island’s 日本語 back in /money', async ({ browser }) => {
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  // (the island's world unrendered: only its 設定 is read)
+  await ctx.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await record.pair(ctx, 'A');
+  const page = await ctx.newPage();
+  /** A screenshot (SHOTS set): the sheet settled, `show` centred in it. */
+  async function shot(name: string, show?: Locator) {
+    if (!process.env.SHOTS) return;
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+    await show?.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png` });
+  }
+  await page.goto('money/');
+  await ready(page);
+  // the band: the balance, ↻ and ⚙ (no ＋: the page's 支出を追加 adds)
+  await expect(page.locator('.app__header button')).toHaveCount(2);
+  await shot('band');
+  await press(page.locator('[data-fin-settings]'));
+  const sheet = page.locator('[data-fin-sheet="money.settings"]');
+  const lang = (id: string) => sheet.locator(`[data-fin-lang="${id}"]`);
+  await expect(sheet.getByRole('radiogroup', { name: '言語' })).toBeVisible();
+  await expect(lang('ja').locator('input')).toBeChecked();
+  await shot('settings-ja', sheet.getByRole('radiogroup', { name: '言語' }));
+  await press(lang('en'));
+  await expect(sheet.locator('.navbar h2')).toHaveText('Settings');
+  await expect(sheet.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
+  await expect(lang('en').locator('input')).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await shot('settings-en', sheet.getByRole('radiogroup', { name: 'Language' }));
+  // the member's language pref on the record, and this device's
+  await expect.poll(() => record.sent.filter((s) => s.type === 'pref' && s.data.key === 'locale' && s.data.value === 'en' && s.ok).length).toBe(1);
+  expect(await page.evaluate(() => localStorage.getItem('island.locale'))).toBe('"en"');
+  // kept: a launch opens in English
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-fin-settings]')).toHaveAccessibleName('Settings');
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await press(page.locator('[data-fin-settings]'));
+  await expect(lang('en').locator('input')).toBeChecked();
+  // the island's 設定 → 言語 reads the same; set back to 日本語 there, /money opens in Japanese
+  await page.goto('');
+  await islandUp(page);
+  await fromMenu(page, 'settings', how);
+  const select = page.locator('dialog[open] select[data-pick="lang"]');
+  await expect(select).toHaveValue('en');
+  await select.selectOption('ja');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('island.locale'))).toBe('"ja"');
+  await page.goto('money/');
+  await ready(page);
+  await expect(page.locator('[data-fin-settings]')).toHaveAccessibleName('設定');
   await ctx.close();
 });
 

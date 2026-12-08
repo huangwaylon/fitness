@@ -449,7 +449,7 @@ test('every small control has a full tap target (44px) under its look', async ({
     const r = el.getBoundingClientRect(), b = getComputedStyle(el, '::before');
     return Math.min(Math.max(r.width, parseFloat(b.width) || 0), Math.max(r.height, parseFloat(b.height) || 0));
   });
-  for (const l of [page.locator('[data-fin-record]').first(), page.locator('[data-fin-sum-option="paid"]'), page.locator('[data-fin-add-bar]')])
+  for (const l of [page.locator('[data-fin-record]').first(), page.locator('[data-fin-sum-option="paid"]'), page.locator('[data-fin-refresh]')])
     expect(await hit(l)).toBeGreaterThanOrEqual(TAP);
   await press(page.locator('[data-fin-add]'));
   expect(await hit(page.locator('[data-fin-note]').first())).toBeGreaterThanOrEqual(TAP);
@@ -529,13 +529,10 @@ test('a row: its button names the amount (VoiceOver); a swipe left shows 削除,
   await expect(row).not.toHaveAttribute('data-swiped');
 });
 
-test('the band’s ＋ stays in reach however far the list scrolls, and opens the add form with the keyboard', async ({ page }) => {
+test('the band has no ＋ (↻ and ⚙ only): the page’s big 支出を追加 opens the add form with the keyboard', async ({ page }) => {
   await openMoney(page);
-  await expect(page.locator('[data-fin-add-bar]')).toHaveAccessibleName('支出を追加');
-  await page.locator('[data-money]').evaluate((el) => (el.scrollTop = el.scrollHeight));
-  await expect(page.locator('[data-fin-add]')).not.toBeInViewport();
-  await expect(page.locator('[data-fin-add-bar]')).toBeInViewport({ ratio: 1 });
-  await press(page.locator('[data-fin-add-bar]'));
+  await expect(page.locator('.app__header').getByRole('button', { name: '支出を追加' })).toHaveCount(0);
+  await press(page.locator('[data-fin-add]'));
   await expect(page.locator('[data-fin-form="expense"]')).toBeVisible();
   await expect(page.locator('[data-fin-field="amt"]')).toBeFocused();
   // the number pad has no Return key: no enterkeyhint promised
@@ -749,13 +746,13 @@ test('a larger text size (Dynamic Type’s, set by hand: Playwright’s WebKit h
     expect(await off(sel)).toEqual([]);
 });
 
-test('no island kit inside お金: the category chips are the memo chips’ look (the picked one the accent), the band’s ＋ a plain glyph', async ({ page }) => {
+test('no island kit inside お金: the category chips are the memo chips’ look (the picked one the accent), the band’s ↻ a plain glyph', async ({ page }) => {
   await openMoney(page);
   const look = (l: Locator) => l.evaluate((el) => {
     const s = getComputedStyle(el);
     return { border: s.borderTopColor, radius: s.borderTopLeftRadius, shadow: s.boxShadow, bg: s.backgroundColor, font: s.fontFamily, height: s.height };
   });
-  expect((await look(page.locator('[data-fin-add-bar]'))).shadow).toBe('none');
+  expect((await look(page.locator('[data-fin-refresh]'))).shadow).toBe('none');
   await press(page.locator('[data-fin-add]'));
   const memo = await look(page.locator('[data-fin-note]').first());
   const cat = page.locator('[data-fin-cat]:not([data-checked])').first();

@@ -21,7 +21,8 @@ function fakeSource(ok = true, rows: FinRow[] = []): MoneySource & { sent: { typ
       sent.push({ type, data });
       return true;
     },
-    refresh: () => Promise.resolve()
+    refresh: () => Promise.resolve(),
+    setLanguage: () => {}
   };
 }
 
