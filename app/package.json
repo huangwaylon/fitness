@@ -69,7 +69,7 @@
     "unused:probe": "node scripts/unused-probe.ts"
   },
   "devDependencies": {
-    "@maplibre/maplibre-gl-style-spec": "^27.0.0",
+    "@maplibre/maplibre-gl-style-spec": "^27.1.0",
     "@playwright/test": "^1.65.2",
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.5.0",
