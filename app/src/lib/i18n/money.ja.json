@@ -9,7 +9,6 @@
   "fin.add": "追加",
   "fin.addExpense": "支出を追加",
   "fin.delete": "削除",
-  "fin.close": "閉じる",
   "fin.optional": "任意",
   "fin.paid": "{name}の支払い",
   "fin.share": "{owner}負担",

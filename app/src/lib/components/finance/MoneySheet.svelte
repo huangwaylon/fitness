@@ -18,7 +18,7 @@
   });
 </script>
 
-{#snippet closer()}<button type="button" class="fbtn fbtn--icon" aria-label={t('fin.close')} data-fin-close data-sfx="back" onclick={() => (open = false)}><FinIcon name="close" /></button>{/snippet}
+{#snippet closer()}<button type="button" class="fbtn fbtn--icon" aria-label={t('common.closeOf', { name: t('fin.title') })} data-fin-close data-sfx="back" onclick={() => (open = false)}><FinIcon name="close" /></button>{/snippet}
 
 <Sheet bind:open tunes label={t('fin.title')} variant="full" name="money">
   <div class="ms">

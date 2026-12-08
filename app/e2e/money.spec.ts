@@ -403,6 +403,8 @@ test('one ✕ on screen: the page’s hidden while its sheet is up; closing 設�
   await openMoney(page);
   const close = page.locator('[data-fin-close]');
   await expect(close).toBeVisible();
+  // (a page's ✕ says what it closes: docs/design.md "Navigation")
+  await expect(close).toHaveAccessibleName('お金を閉じる');
   const gear = page.locator('[data-fin-settings]');
   await gear.focus();
   await page.keyboard.press('Enter');

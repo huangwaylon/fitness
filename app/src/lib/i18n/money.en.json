@@ -9,7 +9,6 @@
   "fin.add": "Add",
   "fin.addExpense": "Add an expense",
   "fin.delete": "Delete",
-  "fin.close": "Close",
   "fin.optional": "optional",
   "fin.paid": "{name} paid",
   "fin.share": "{owner} share",
