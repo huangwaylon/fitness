@@ -35,10 +35,10 @@ describe('ledgerOf', () => {
     expect([ledgerOf([e('a', { imp: 1 } as never)]).entries.length, ledgerOf([e('a', { imp: 1 } as never)]).bad]).toEqual([0, 1]);
   });
 
-  it('lists the templates not deleted, by day then name; a deleted instance still records its month', () => {
-    const l = ledgerOf([t('water', { day: 20 }), t('rent', { day: 27 }), t('gas', { day: 20 }), t('old', { del: T }), e('rent#2026-11', { del: T })]);
+  it('lists the templates not deleted, by day then name; a live instance records its month, a deleted one (an import undone) leaves it to record again', () => {
+    const l = ledgerOf([t('water', { day: 20 }), t('rent', { day: 27 }), t('gas', { day: 20 }), t('old', { del: T }), e('rent#2026-11', { del: T }), e('gas#2026-11')]);
     expect(l.templates.map((x) => x.id)).toEqual(['gas', 'water', 'rent']);
-    expect(unpaidRecurring(l.templates, l.all, '2026-11').map((d) => d.id)).toEqual(['gas#2026-11', 'water#2026-11']);
+    expect(unpaidRecurring(l.templates, l.all, '2026-11').map((d) => d.id)).toEqual(['water#2026-11', 'rent#2026-11']);
   });
 
   it('takes the config’s latest op', () => {

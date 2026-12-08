@@ -14,45 +14,67 @@ export interface FinQueued {
   ackedAt?: number;
 }
 
+/** Each of the record's rows as the money reads it (its FinRow, `d` {} when not a JSON object; its slot, null when
+ *  unreadable; null: not the money's), kept by the row's object: a poll's merge and fold read only the rows it
+ *  brings (ledger.ts keeps each FinRow's contract check the same way). */
+type RowRead = { row: FinRow; slot: string | null } | null;
+const rowsKept = new WeakMap<EventRow, RowRead>();
+function readOf(r: EventRow): RowRead {
+  let x = rowsKept.get(r);
+  if (x === undefined) {
+    if (!isFinType(r[3])) x = null;
+    else {
+      let d: unknown;
+      try {
+        d = JSON.parse(r[4]);
+      } catch {
+        d = null;
+      }
+      const ok = !!d && typeof d === 'object' && !Array.isArray(d);
+      const data = ok ? (d as Record<string, unknown>) : {};
+      x = { row: { type: r[3], d: data }, slot: ok ? finSlot(r[3], data) : null };
+    }
+    rowsKept.set(r, x);
+  }
+  return x;
+}
+
 /** The record's rows of the money, in their order (the others skipped; one whose data isn't JSON is a bad row). */
 export function finRowsOf(rows: readonly EventRow[]): FinRow[] {
   const out: FinRow[] = [];
   for (const r of rows) {
-    if (!isFinType(r[3])) continue;
-    let d: unknown;
-    try {
-      d = JSON.parse(r[4]);
-    } catch {
-      d = null;
-    }
-    out.push({ type: r[3], d: d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, unknown>) : {} });
+    const x = readOf(r);
+    if (x) out.push(x.row);
   }
   return out;
 }
 
-/** A row's slot (contract/finSlot.ts: the record keeps one row a slot), or null for one not the money's or unreadable. */
-function slotOf(r: EventRow): string | null {
-  if (!isFinType(r[3])) return null;
-  try {
-    const d = JSON.parse(r[4]) as unknown;
-    return d && typeof d === 'object' && !Array.isArray(d) ? finSlot(r[3], d as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
+/** The last merge's answer and its rows by slot: the next merge over that answer starts from a copy of the map. */
+let merged: { out: readonly EventRow[]; by: Map<string, EventRow> } | null = null;
 
 /** `prev` with `add` over it, a row a slot (a slot's newer row replacing its older): the /money app's
- *  copy after a read since its last (the money's rows only; a row without a readable slot dropped). */
+ *  copy after a read since its last (the money's rows only; a row without a readable slot dropped). Over the last
+ *  merge's answer, only `add` is read. */
 export function mergeFinRows(prev: readonly EventRow[], add: readonly EventRow[]): EventRow[] {
-  const by = new Map<string, EventRow>();
-  for (const r of [...prev, ...add]) {
-    const s = slotOf(r);
+  let by: Map<string, EventRow>;
+  if (merged && merged.out === prev) by = new Map(merged.by);
+  else {
+    by = new Map();
+    put(by, prev);
+  }
+  put(by, add);
+  const out = [...by.values()];
+  merged = { out, by };
+  return out;
+}
+function put(by: Map<string, EventRow>, rows: readonly EventRow[]): void {
+  for (const r of rows) {
+    const s = readOf(r)?.slot;
     if (s) {
       by.delete(s);
       by.set(s, r);
     }
   }
-  return [...by.values()];
 }
 
 /** The record's money rows last folded (the very rows: `fin`, in order), their fold and ledger: a recompute whose money

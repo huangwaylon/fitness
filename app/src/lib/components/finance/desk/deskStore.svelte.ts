@@ -67,6 +67,7 @@ export class DeskStore {
   error = $state<ApiError | null>(null);
   /** The slots' latest data (`type|id` → row), the record's and this desk's sent over it. */
   #slots = $state.raw(new Map<string, FinRow>());
+  /** The ledger (each slot's row read by the contract once: ledger.ts readRow keeps it by the row). */
   ledger: Ledger = $derived(ledgerOf([...this.#slots.values()].filter((r) => !isOwnerType(r.type))));
   /** This member's bank lines by key (contract/finBank.ts: theirs alone, the record never sends another's). */
   bank: ReadonlyMap<string, FinBank> = $derived(bankOf(this.#slots.values()));
@@ -214,14 +215,31 @@ export class DeskStore {
     return true;
   }
 
-  /** ⌘Z: the last batch put back (what's changed since by someone else left alone). */
+  /** ⌘Z: the last batch put back (what's changed since by someone else left alone). One the record never took (unsent:
+   *  offline) is dropped instead: taken off the unsent list and its slots put back as they were here, nothing sent (an
+   *  inverse sent first would write its `before` over slots the record never changed, then 再送 the original over it). */
   async undo(): Promise<{ label: string; skipped: number; ok: boolean } | null> {
     const last = this.undoStack.at(-1);
     if (!last) return null;
     this.undoStack = this.undoStack.slice(0, -1);
+    if (this.unsent.includes(last)) return this.#drop(last), { label: last.label, skipped: 0, ok: true };
     const { batch, skipped } = inverseOf(last, this.current, Date.now(), idFor('undo'));
     const r = await this.send(batch, false);
     return { label: last.label, skipped, ok: r.ok };
+  }
+
+  /** An unsent batch dropped: its slots back to their `before` (a slot it filled emptied), the other unsent over them. */
+  #drop(b: Batch): void {
+    this.unsent = this.unsent.filter((x) => x !== b);
+    const s = new Map(this.#slots);
+    for (const op of [...b.ops].reverse()) {
+      const k = slotKey(op.type, op.after);
+      if (!k) continue;
+      if (op.before) s.set(k, { type: op.type, d: op.before });
+      else s.delete(k);
+    }
+    for (const u of this.unsent) for (const op of u.ops) setOp(s, op);
+    this.#slots = s;
   }
 
   /** Today's rows written against the bulk guard (a keyed `health`, contract/api.ts RowsToday); null: not known. */

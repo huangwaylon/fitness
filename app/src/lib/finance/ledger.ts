@@ -11,7 +11,7 @@ export interface FinRow {
 }
 
 export interface Ledger {
-  /** Every entry by id, deleted ones too (recurringRows reads its ids: a deleted instance still records its month). */
+  /** Every entry by id, deleted ones too (the restore list; recurringRows: a deleted instance is the slot recorded over). */
   all: Map<string, FinEntry>;
   /** The same, as a list (the folds of balance.ts skip the deleted). */
   entries: FinEntry[];
@@ -32,23 +32,31 @@ export interface LedgerFold {
   bad: number;
 }
 
-/** `rows` read (each checked by the contract) into `into` (changed), or into a new fold; a copy of one (`copyFold`)
- *  takes more rows over a fold kept (lib/finance/fold.ts: the phone's ops over the record's, never checked again). */
+/** Each row as the contract read it (null: unread), kept by the row's object: a fold over rows it has read before (a
+ *  desk edit's slots, a phone's poll's copy: lib/finance/fold.ts) checks only the new ones. Rows are never changed in
+ *  place (a slot's new data is a new row). */
+type Read = { t: 'fin_e'; v: FinEntry } | { t: 'fin_t'; v: FinTemplate } | { t: 'fin_c'; v: FinConfig } | null;
+const readKept = new WeakMap<FinRow, Read>();
+function readRow(r: FinRow): Read {
+  let x = readKept.get(r);
+  if (x === undefined) {
+    const { type, d } = r;
+    const v = type === 'fin_e' ? finEntryOf(d) : type === 'fin_t' ? finTemplateOf(d) : type === 'fin_c' ? finConfigOf(d) : null;
+    x = v ? ({ t: type, v } as Read) : null;
+    readKept.set(r, x);
+  }
+  return x;
+}
+
+/** `rows` read (each checked by the contract, once a row: readRow) into `into` (changed), or into a new fold; a copy of
+ *  one (`copyFold`) takes more rows over a fold kept (lib/finance/fold.ts: the phone's ops over the record's). */
 export function ledgerFold(rows: Iterable<FinRow>, into: LedgerFold = { all: new Map(), tpls: new Map(), config: null, bad: 0 }): LedgerFold {
-  for (const { type, d } of rows) {
-    if (type === 'fin_e') {
-      const e = finEntryOf(d);
-      if (e) into.all.set(e.id, e);
-      else into.bad++;
-    } else if (type === 'fin_t') {
-      const t = finTemplateOf(d);
-      if (t) into.tpls.set(t.id, t);
-      else into.bad++;
-    } else if (type === 'fin_c') {
-      const c = finConfigOf(d);
-      if (c) into.config = c;
-      else into.bad++;
-    } else into.bad++;
+  for (const r of rows) {
+    const x = readRow(r);
+    if (!x) into.bad++;
+    else if (x.t === 'fin_e') into.all.set(x.v.id, x.v);
+    else if (x.t === 'fin_t') into.tpls.set(x.v.id, x.v);
+    else into.config = x.v;
   }
   return into;
 }

@@ -82,4 +82,14 @@ describe('mergeFinRows', () => {
     const merged = mergeFinRows([a1, b], [a2, t, row('2026-11-03T00:00:00.000Z', 'tally', {}), row('2026-11-03T00:00:00.000Z', 'fin_e', 'x')]);
     expect(merged).toEqual([b, a2, t]);
   });
+  it('over the last answer (a poll since): the same as merging everything at once; another copy than the last read whole', () => {
+    const r = (i: number, id: string, o = {}) => row(`2026-11-0${i}T00:00:00.000Z`, 'fin_e', ent(id, o));
+    const first = mergeFinRows([], [r(1, 'a'), r(1, 'b'), r(2, 'c')]);
+    const next = mergeFinRows(first, [r(3, 'b', { amt: 2 }), r(3, 'd')]);
+    expect(next).toEqual(mergeFinRows([], [r(1, 'a'), r(1, 'b'), r(2, 'c'), r(3, 'b', { amt: 2 }), r(3, 'd')]));
+    expect(next.map((x) => JSON.parse(x[4]).id)).toEqual(['a', 'c', 'b', 'd']);
+    // (the first answer itself unchanged, and merged over again from it: the map copied, never shared)
+    expect(first.map((x) => JSON.parse(x[4]).id)).toEqual(['a', 'b', 'c']);
+    expect(mergeFinRows(first, [r(4, 'e')]).map((x) => JSON.parse(x[4]).id)).toEqual(['a', 'b', 'c', 'e']);
+  });
 });

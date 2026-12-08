@@ -283,6 +283,22 @@ describe('お金の管理 (desk): ⌘Z', () => {
     expect(s.undoStack.length).toBe(50);
     expect(s.undoStack[0].id).toBe('b2');
   });
+
+  it('a batch the record never took (offline): dropped from 未送信, its slots back as they were, nothing sent; 再送 sends nothing of it', async () => {
+    let down = true;
+    relay(() => [row(e('a'))], (c) => (down ? { ok: false, error: 'offline' } : { ok: true, results: (c.body.events as unknown[]).map(() => ({ ok: true })) }));
+    const s = await signedIn();
+    await s.load();
+    await s.send({ id: 'dkb9', label: 'x', ops: [edit(e('a'), e('a', { amt: 2 })).ops[0], { type: 'fin_e', before: null, after: e('n') as never }] });
+    expect([s.unsent.length, s.current('fin_e', 'a')?.amt, s.current('fin_e', 'n')?.id]).toEqual([1, 2, 'n']);
+    const posts = () => h.calls.filter((c) => c.action === 'events').length;
+    const before = posts();
+    expect(await s.undo()).toEqual({ label: 'x', skipped: 0, ok: true });
+    expect([s.unsent, s.undoStack, s.current('fin_e', 'a')?.amt, s.current('fin_e', 'n'), s.ledger.entries.map((x) => x.id)]).toEqual([[], [], 1000, null, ['a']]);
+    down = false;
+    expect(await s.resend()).toBe(true);
+    expect(posts()).toBe(before);
+  });
 });
 
 describe('お金の管理 (desk): 履歴 and 忘れる', () => {
