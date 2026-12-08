@@ -253,10 +253,14 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await level(a).locator('[data-share-label]').fill('友だちへ');
   const made = a.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('"share_make"'));
   await level(a).locator('[data-share-make]')[how]();
-  const body = JSON.parse((await made).postData() ?? '{}') as Record<string, unknown>;
+  const req = await made;
+  const body = JSON.parse(req.postData() ?? '{}') as Record<string, unknown>;
   expect(body).toMatchObject({ kind: 'trails', ref: 'all', days: 365, label: '友だちへ', items: [{ slug: 'lake-22', pics: [pics[1]] }] });
-  // (the relay keeps a static share's items from its storage push on: made, its card; before it, 準備中)
-  await expect(a.getByText('トレイルの共有はまだ作れません（準備中）').or(level(a).locator('[data-share-kind="trails"] [data-share-pub]'))).toBeVisible();
+  // (the relay keeps a static share's items from its storage push on: made, its card on the list; before it, refused
+  // as 'not yet' and the form stays)
+  const res = (await (await req.response())!.json()) as { ok: boolean; detail?: string };
+  if (res.ok) await expect(level(a).locator('[data-share-kind="trails"] [data-share-pub]')).toBeVisible();
+  else (expect(res.detail).toBe('not yet'), await expect(level(a)).toHaveAttribute('data-level', 'new'));
 
   // 設定's row: the same sheet, over 設定
   const s = await member(browser, rec, 'B', touch, 'settings');

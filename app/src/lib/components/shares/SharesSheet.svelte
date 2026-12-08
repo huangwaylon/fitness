@@ -288,7 +288,7 @@
   }
   .main { appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; flex: 1; min-width: 0; min-height: var(--hit); display: grid; gap: 3px; text-align: start; color: var(--text); font: inherit; }
   .main:disabled { cursor: default; opacity: 1; }
-  .kd { font: 700 var(--fs-xs, 12px)/1.2 var(--font-ui); color: var(--text-soft); }
+  .kd { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
   .nm { font: 700 var(--fs-body)/1.3 var(--font-ui); overflow-wrap: anywhere; }
   .what, .meta, .views { font: 600 var(--fs-s)/1.35 var(--font-ui); color: var(--text-soft); }
   .views { color: var(--text); font-variant-numeric: tabular-nums; }

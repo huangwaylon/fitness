@@ -46,6 +46,8 @@
     ["src/routes/s/**", ["share-page", "csp"]],
     ["src/routes/gym/**", ["gymbot-link"]],
     ["src/lib/components/share/**", ["share-page", "share"]],
+    ["src/lib/components/shares/**", ["share", "share-page"]],
+    ["src/lib/i18n/share*", ["share", "share-page"]],
     ["src/lib/sync/shareRead*", ["share-page"]],
     ["src/lib/i18n/link*", ["share-page"]],
     ["src/lib/components/travel/whole/**", ["travel*", "share-page", "csp", "offline", "leaks*", "maps-context"]],
