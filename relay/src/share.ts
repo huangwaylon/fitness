@@ -15,7 +15,7 @@ import { pubVersion, type PubShare } from '../../app/src/lib/contract/pub.ts';
 import {
   devOf, isBotUa, isShareId, isShareKind, isSharePreset, isShareRef, isShareToken, newShareId, newShareToken, shareExp, shareLabel, shareSnapshot, SHARE_KINDS, SHARE_MAKE_KINDS,
   SHARE_ENDED_KEEP_MS, SHARE_LABEL_MAX, SHARE_LIVE_MAX, SHARE_LIVE_PER_REF, SHARE_READ_MAX, SHARE_REPEAT_MS, SHARE_VISITS_KEPT, SHARE_VISITS_SHOWN,
-  isShareSecret, newShareSecret, shareItemsOf, SHARE_STATIC_KINDS, type ShareItems, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type ShareReadReply, type ShareRow, type ShareVisit
+  isShareSecret, newShareSecret, shareItemsOf, SHARE_STATIC_KINDS, type ShareItems, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type SharePicIn, type ShareReadReply, type ShareRow, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
 
 type Rec = Record<string, unknown>;
@@ -331,7 +331,7 @@ export class ShareCore {
   /** `GET /pub`'s shares (contract/pub.ts): every static share live now (not off, not expired), its snapshot built
    *  from its items through the kind's whitelist (contract/share.ts shareSnapshot); one that can't be built or is over
    *  the kind's `max` left out (fail closed: the publish then takes it down), counted in `skipped`. Reads the share
-   *  table, and per share only the rows its items name (by slot). */
+   *  table, per share the rows its items name (by slot), and the photos' rows once when an item takes a trail's all. */
   async pub(): Promise<{ shares: PubShare[]; skipped: number }> {
     const now = this.io.now(), src = this.source;
     const rows = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE secret IS NOT NULL AND off_at IS NULL AND exp > ? AND kind IN (${SHARE_STATIC_KINDS.map(() => '?').join(', ')}) ORDER BY at, id`, iso(now), ...SHARE_STATIC_KINDS).toArray();
@@ -427,9 +427,32 @@ export class ShareCore {
 
 const DEVS = new Set<string>(['iphone', 'ipad', 'android', 'mac', 'windows', 'other']);
 
+/** Every trail photo standing (each slot's row: a removed one's is its removal), by trail, oldest first: one read of
+ *  the `hike_pic` rows (events_type_person), made once a source (a publish). */
+function standingPics(sql: Sql): Map<string, SharePicIn[]> {
+  const out = new Map<string, (SharePicIn & { at: number })[]>();
+  for (const r of sql.exec<{ data: string }>("SELECT data FROM events WHERE type = 'hike_pic' AND slot IS NOT NULL").toArray()) {
+    let op: ReturnType<typeof hikePicOf> = null;
+    try {
+      const x = JSON.parse(r.data) as unknown;
+      op = isRec(x) ? hikePicOf(x) : null;
+    } catch {
+      op = null;
+    }
+    if (!op || op.rm) continue;
+    const l = out.get(op.slug) ?? [];
+    l.push({ id: op.id, at: op.at, slug: op.slug, img: op.img, w: op.w, h: op.h });
+    out.set(op.slug, l);
+  }
+  for (const l of out.values()) l.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+  return out;
+}
+
 /** The trails' reads (contract/share.ts ShareSource), each one row by its slot (the events' unique index): a hike
- *  standing, its track, a photo standing, a trail's chosen cover. A row that isn't one is none. */
+ *  standing, its track, a photo standing, a trail's chosen cover; a trail's photos (standingPics). A row that isn't one
+ *  is none. */
 function trailReads(sql: Sql): Omit<ShareSource, 'pack'> {
+  let bySlug: Map<string, SharePicIn[]> | undefined;
   const data = (type: string, slot: string): Rec | null => {
     const r = sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ? AND type = ?', slot, type).toArray()[0];
     if (!r) return null;
@@ -453,6 +476,7 @@ function trailReads(sql: Sql): Omit<ShareSource, 'pack'> {
       const d = data('hike_pic', `hike_pic|${id}`), op = d && hikePicOf(d);
       return op && !op.rm ? { slug: op.slug, img: op.img, w: op.w, h: op.h } : null;
     },
+    trailPics: (slug) => (bySlug ??= standingPics(sql)).get(slug) ?? [],
     cover: (slug) => {
       const d = data('hike_cover', `hike_cover|${slug}`);
       return (d && hikeCoverOf(d)?.pic) ?? null;

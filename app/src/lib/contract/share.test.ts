@@ -16,7 +16,7 @@ import type { Who } from '../types.ts';
 
 const NOW = Date.parse('2026-11-20T03:00:00.000Z');
 /** A source's trail reads that find nothing. */
-const NO_HIKES = { hike: () => null, track: () => null, pic: () => null, cover: () => null };
+const NO_HIKES = { hike: () => null, track: () => null, pic: () => null, trailPics: () => [], cover: () => null };
 
 describe('the token and the id', () => {
   it('16 bytes of crypto.getRandomValues as base64url: 22 characters of the URL-safe alphabet', () => {
@@ -238,6 +238,7 @@ describe('the trails kind (static)', () => {
     hike: (id) => (id === HIKE.id ? HIKE : null),
     track: (id) => (id === HIKE.id ? TRACK : null),
     pic: (id) => PICS[id] ?? null,
+    trailPics: (slug) => Object.entries(PICS).filter(([, p]) => p.slug === slug).map(([id, p]) => ({ ...p, id })),
     cover: (slug) => (slug === 'ono-yama' ? 'pa000004' : null),
     ...o
   });
@@ -255,11 +256,11 @@ describe('the trails kind (static)', () => {
   });
 
   it('items: slugs once (a guide’s or u-<hike id>), photos once in the share, a cover among its picks, the caps; else refused whole', () => {
-    const ok = [{ slug: 'ono-yama', pics: ['pa000003'], cover: 'pa000003' }, { slug: 'u-hmiqx0001ab', pics: [] }];
+    const ok = [{ slug: 'ono-yama', pics: ['pa000003'], cover: 'pa000003' }, { slug: 'u-hmiqx0001ab', pics: [] }, { slug: 'lake-22' }];
     expect(shareTrailItemsOf(ok)).toEqual(ok);
     expect(shareItemsOf('trails', [])).toEqual([]);
     for (const bad of [
-      null, {}, [{ slug: 'mars', pics: [] }], [{ slug: 'u-x', pics: [] }], [{ slug: 'ono-yama' }], [{ slug: 'ono-yama', pics: ['nope'] }],
+      null, {}, [{ slug: 'mars', pics: [] }], [{ slug: 'u-x', pics: [] }], [{ slug: 'ono-yama', cover: 'pa000003' }], [{ slug: 'ono-yama', pics: null }], [{ slug: 'ono-yama', pics: ['nope'] }],
       [{ slug: 'ono-yama', pics: [], cover: 'pa000003' }], [{ slug: 'ono-yama', pics: [], who: 'A' }],
       [{ slug: 'ono-yama', pics: [] }, { slug: 'ono-yama', pics: [] }],
       [{ slug: 'ono-yama', pics: ['pa000003'] }, { slug: 'lake-22', pics: ['pa000003'] }],
@@ -292,6 +293,21 @@ describe('the trails kind (static)', () => {
     // (a track that isn't one: none)
     const t = sharedTrails(src({ track: () => ({ ...TRACK, pts: [[1, 2]] }) as unknown as typeof TRACK }), [{ slug: 'u-hmiqx0001ab', pics: [] }]);
     expect(t[0]).toMatchObject({ key: 'u1', hike: { track: null } });
+  });
+
+  it('a trail without `pics`: every photo standing on it, anyone’s, oldest first; the chosen cover among them; the caps by time', () => {
+    expect(sharedTrails(src(), [{ slug: 'ono-yama' }, { slug: 'lake-22' }])).toEqual([
+      { key: 'ono-yama', guide: 'ono-yama', pics: [{ img: IMG('c'), w: 1600, h: 900 }, { img: IMG('d'), w: 1600, h: 900 }], cover: IMG('d') },
+      { key: 'lake-22', guide: 'lake-22', pics: [], cover: null }
+    ]);
+    // (a bad row from the source left out)
+    expect(sharedTrails(src({ trailPics: () => [{ id: 'pa000009', slug: 'ono-yama', img: 'x', w: 1, h: 1 }] }), [{ slug: 'ono-yama' }])[0].pics).toEqual([]);
+    // 61 on one trail: the first 60; six such trails: 300 in all, the sixth's none
+    const many = (slug: string) => Array.from({ length: SHARE_TRAIL_PICS_MAX + 1 }, (_, i) => ({ id: `p${String(i).padStart(7, '0')}`, slug, img: IMG(String(i % 10)), w: 10, h: 10 }));
+    const slugs = Array.from({ length: 6 }, (_, i) => `u-h${String(i).padStart(7, '0')}`);
+    const t = sharedTrails(src({ hike: () => HIKE, track: () => null, trailPics: many }), slugs.map((slug) => ({ slug })));
+    expect(t.map((x) => x.pics.length)).toEqual([60, 60, 60, 60, 60, 0]);
+    expect(SHARE_PICS_MAX).toBe(300);
   });
 
   it('fails closed past its max; never built without a source', () => {

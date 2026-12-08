@@ -539,6 +539,21 @@ describe('GET /pub (ShareCore.pub)', () => {
     expect((v2.snapshot.trails as { pics: unknown[] }[])[0].pics).toEqual([]);
   });
 
+  it('a trail without `pics`: every photo standing on it, anyone’s, oldest first; a removed one gone', async () => {
+    seed();
+    ev(KEY_A, 'e7', 'hike_pic', { id: 'pa000003', at: T - 5, slug: 'ono-yama', img: IMG('e'), th: IMG('f'), w: 800, h: 600 });
+    ev(KEY_B, 'e8', 'hike_pic', { id: 'pa000004', at: T + 5, slug: 'ono-yama', img: IMG('1'), th: IMG('2'), w: 800, h: 600 });
+    const a = trails([{ slug: 'ono-yama' }, { slug: 'u-hmwoe44dcabcd' }]);
+    expect(a.items).toEqual([{ slug: 'ono-yama' }, { slug: 'u-hmwoe44dcabcd' }]);
+    const pics = async () => ((await store.share.pub()).shares[0].snapshot.trails as { pics: { img: string }[] }[]).map((t) => t.pics.map((p) => p.img));
+    expect(await pics()).toEqual([[IMG('e'), IMG('c'), IMG('1')], [IMG('a')]]);
+    ev(KEY_B, 'e9', 'hike_pic', { id: 'pa000004', at: T + 6, rm: true });
+    expect(await pics()).toEqual([[IMG('e'), IMG('c')], [IMG('a')]]);
+    // 内容を変更: share_set {items}, the secret kept
+    const b = api(KEY_A, 'share_set', { id: a.id, items: [{ slug: 'u-hmwoe44dcabcd' }] }).row as ShareRow;
+    expect([b.secret, b.items]).toEqual([a.secret, [{ slug: 'u-hmwoe44dcabcd' }]]);
+  });
+
   it('a snapshot over its kind’s max is left out (fail closed), counted', async () => {
     trails([{ slug: 'ono-yama', pics: [] }]);
     const def = SHARE_KINDS.trails as unknown as { max: number };

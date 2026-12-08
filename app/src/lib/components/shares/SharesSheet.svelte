@@ -2,9 +2,10 @@
   // 共有's sheet (docs/sharing.md "UI"), its own chunk with its strings: one page for every share of every kind, opened
   // over the sheet it came from (りょこう's disc, トレイル's, 設定's row; shares/open.svelte.ts), never a menu tile. Two
   // levels: the list (a lead, 新しい共有, the live shares a card each, the ended ones under a fold) and the new share
-  // (NewShare: the kind, for トレイル the trails and their photos, the name, the expiry). A card: the kind, its name
-  // (the audience), what it shows, who made it and until when, then a live kind's views (tapped: its visits) or a static
-  // kind's 次の公開で反映 / last publish; ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
+  // (NewShare: the kind, for トレイル the trails, the name, the expiry; or a トレイル share's 内容を変更: its trails
+  // picked again). A card: the kind (a v1 trip link's with its trip), its name (the audience), what it shows, who made
+  // it and until when, then a live kind's views (tapped: its visits) or a static kind's 次の公開で反映; ⋯: 共有… ·
+  // コピー · 内容を変更 (トレイル) · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
   // and 有効にする while it hasn't expired). Made, a share's card shows 共有… (the system's share sheet, else the
   // clipboard) and コピー. 無効にする acts at once, 取り消す on the banner (the kit's delete rule). Online only (the relay's
   // actions, never queued): offline says so, with もう一度. Anyone paired, the guest too (docs/decisions.md). Read again
@@ -31,7 +32,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { copyUrl, isStatic, kindName, linkOf, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+  import { copyUrl, isStatic, kindLabel, linkOf, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -41,8 +42,9 @@
 
   let rows = $state.raw<ShareRow[] | null>(null);
   let status = $state<'loading' | 'ok' | 'offline' | 'failed'>('loading');
-  /** The new share's level up. */
+  /** The new share's level up (its contents changed: `editing`, a トレイル share's 内容を変更). */
   let making = $state(false);
+  let editing = $state.raw<ShareRow | null>(null);
   /** The share just made: its card offers 共有… and コピー. */
   let fresh = $state<string | null>(null);
   /** The share whose visits are shown, and the visits fetched. */
@@ -65,7 +67,7 @@
   // Each opening: the list read again, the list's level (an ask while open: the list too).
   $effect(() => {
     void sharesSheet.ask;
-    if (open) untrack(() => ((making = false), (fresh = null), (shown = null), void load()));
+    if (open) untrack(() => ((making = false), (editing = null), (fresh = null), (shown = null), void load()));
   });
 
   /** A row as it now is (an answer's), in its place. */
@@ -74,21 +76,25 @@
 
   function made(row: ShareRow) {
     put(row);
-    fresh = row.id;
+    const edited = !!editing;
+    if (!edited) fresh = row.id;
     making = false;
-    void Promise.resolve().then(() => document.querySelector<HTMLElement>(`[data-share-row="${row.id}"] [data-share-send]`)?.focus({ preventScroll: true }));
+    editing = null;
+    void Promise.resolve().then(() => document.querySelector<HTMLElement>(`[data-share-row="${row.id}"] ${edited ? '[data-share-more]' : '[data-share-send]'}`)?.focus({ preventScroll: true }));
   }
   function back() {
     cue('back');
+    const was = editing;
     making = false;
-    void Promise.resolve().then(() => document.querySelector<HTMLElement>('[data-share-new]')?.focus({ preventScroll: true }));
+    editing = null;
+    void Promise.resolve().then(() => document.querySelector<HTMLElement>(was ? `[data-share-row="${was.id}"] [data-share-more]` : '[data-share-new]')?.focus({ preventScroll: true }));
   }
 
   const appPage = () => location.origin + resolve('/').replace(/\/?$/, '/s');
   const urlOf = (r: ShareRow) => linkOf(r, appPage());
 
   async function send(r: ShareRow) {
-    const how = await shareOrCopy(urlOf(r), kindName(r.kind, t));
+    const how = await shareOrCopy(urlOf(r), kindLabel(r, t, i18n.locale));
     if (how === 'copied') toasts.show(t('share.copied'));
     else if (how === 'failed') toasts.show(t('share.copyFailed'));
   }
@@ -138,7 +144,10 @@
       { id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew' }
     ]];
     return [[{ id: 'send', label: t('share.send'), icon: 'share', hook: 'share-act-send' }, { id: 'copy', label: t('share.copy'), icon: 'link', hook: 'share-act-copy' }],
-      [{ id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew' }, { id: 'rename', label: t('share.rename'), icon: 'edit', hook: 'share-act-rename' }],
+      [
+        ...(r.kind === 'trails' ? [{ id: 'edit', label: t('share.edit'), icon: 'mountain' as const, hook: 'share-act-edit' }] : []),
+        { id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew' }, { id: 'rename', label: t('share.rename'), icon: 'edit', hook: 'share-act-rename' }
+      ],
       [{ id: 'off', label: t('share.off'), icon: 'close', danger: true, hook: 'share-act-off' }]];
   };
   function more(r: ShareRow) {
@@ -153,6 +162,10 @@
     else if (id === 'off') void turnOff(r);
     else if (id === 'on') void change(r, { off: false });
     else if (id === 'renew') renewOpen = true;
+    else if (id === 'edit') {
+      editing = r;
+      making = true;
+    }
     else if (id === 'rename') {
       renameText = r.label;
       renameOpen = true;
@@ -190,9 +203,9 @@
     <div class="hd">
       <span class="ki" aria-hidden="true"><Icon name={KIND_ICON[r.kind as keyof typeof KIND_ICON] ?? 'share'} size={18} /></span>
       <button type="button" class="main" aria-expanded={st ? undefined : shown === r.id} disabled={st} data-share-open data-sfx="tick" onclick={() => void toggle(r)}>
-        <span class="kd" data-share-kind-label>{kindName(r.kind, t)}</span>
+        <span class="kd" data-share-kind-label>{kindLabel(r, t, i18n.locale)}</span>
         <span class="nm" data-share-name>{nameOf(r)}</span>
-        <span class="what" data-share-what>{whatOf(r, t)}</span>
+        <span class="what" data-share-what>{whatOf(r, t, i18n.locale)}</span>
         <span class="meta">{over ? endedOf(r) : t('share.meta', { who: whoOf(r.by), date: slash(r.exp) })}</span>
         {#if st}
           <span class="views" data-share-pub>{t('share.pending')}</span>
@@ -223,11 +236,11 @@
 {/snippet}
 
 <Sheet bind:open tunes label={t('share.title')} variant="full" name="shares">
-  <div class="sh" data-shares data-level={making ? 'new' : 'list'}>
+  <div class="sh" data-shares data-level={editing ? 'edit' : making ? 'new' : 'list'}>
     {#key making}
       <div class="lvl">
         {#if making}
-          <NewShare kind={startKind} onmade={made} onback={back} onclose={close} />
+          <NewShare kind={startKind} row={editing} onmade={made} onback={back} onclose={close} />
         {:else}
           <div class="top"><NavBar pad title={t('share.title')} onclose={close} /></div>
           <div class="scroll sheet-scroll">

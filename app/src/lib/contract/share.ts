@@ -45,9 +45,13 @@ export interface ShareSource {
   track(id: string): TrackFile | null;
   /** A trail photo standing (its `hike_pic` op: slug, picture, size), or null (none, removed). */
   pic(id: string): { slug: string; img: string; w: number; h: number } | null;
+  /** Every photo standing on a trail (anyone's), oldest first. */
+  trailPics(slug: string): SharePicIn[];
   /** A trail's chosen cover (`hike_cover`'s `pic`: a `hike_pic` id), or null (the default). */
   cover(slug: string): string | null;
 }
+/** A trail photo as the source hands it: its `hike_pic` id, trail, picture and size. @public (relay/src/share.ts) */
+export interface SharePicIn { id: string; slug: string; img: string; w: number; h: number }
 /** A registered hike as the source hands it (contract/hike.ts HikeOp's set: the builder takes what it may). */
 interface ShareHikeIn { name: string; area: string; km?: number; gainM?: number; downM?: number; time?: string; diff?: HikeDiff; [k: string]: unknown }
 
@@ -68,30 +72,38 @@ interface ShareKindDef {
   items?: (v: unknown) => ShareItems | null;
 }
 
+/** The kinds' delivery and refs alone: what a visitor's page checks a reply by (readReplyOf), apart from the builders
+ *  (SHARE_KINDS: the relay's and the publish's), so /s never loads the snapshot code. */
+const SHARE_KIND_RULES = {
+  trip: { delivery: 'live', refs: SHARE_TRIP_REFS },
+  trips: { delivery: 'live', refs: [SHARE_TRIPS_REF] },
+  trails: { delivery: 'static', refs: [SHARE_TRAILS_REF] }
+} as const satisfies Record<string, Pick<ShareKindDef, 'delivery' | 'refs'>>;
+
 /** The kinds. `trip` (one trip, v1: still read, no longer made): its guide is in the app's bundle, its snapshot empty,
  *  never the note or the packing list. `trips` (the whole trips page, 2026-11-20): every trip's guide from the bundle,
  *  and from the record its packing list and its note's free values, redacted (sharedTrips). `trails` (2026-12-08,
  *  static): the trails the owner picked, each with the photos picked (sharedTrails). */
 export const SHARE_KINDS = {
-  trip: { delivery: 'live', refs: SHARE_TRIP_REFS, reads: [], fields: [], max: 20_000, snapshot: () => ({}) },
-  trips: { delivery: 'live', refs: [SHARE_TRIPS_REF], reads: ['pack', 'trip_note'], fields: ['trips'], max: 200_000, snapshot: (src: ShareSource) => ({ trips: sharedTrips(src) }) },
+  trip: { ...SHARE_KIND_RULES.trip, reads: [], fields: [], max: 20_000, snapshot: () => ({}) },
+  trips: { ...SHARE_KIND_RULES.trips, reads: ['pack', 'trip_note'], fields: ['trips'], max: 200_000, snapshot: (src: ShareSource) => ({ trips: sharedTrips(src) }) },
   trails: {
-    delivery: 'static', refs: [SHARE_TRAILS_REF], reads: ['hike', 'hike_trk', 'hike_pic', 'hike_cover'], fields: ['trails'], max: 2_000_000,
+    ...SHARE_KIND_RULES.trails, reads: ['hike', 'hike_trk', 'hike_pic', 'hike_cover'], fields: ['trails'], max: 2_000_000,
     snapshot: (src: ShareSource, items: ShareItems) => ({ trails: sharedTrails(src, items) }), items: (v: unknown) => shareTrailItemsOf(v)
   }
-} as const satisfies Record<string, ShareKindDef>;
-export type ShareKind = keyof typeof SHARE_KINDS;
+} as const satisfies Record<keyof typeof SHARE_KIND_RULES, ShareKindDef>;
+export type ShareKind = keyof typeof SHARE_KIND_RULES;
 /** The kinds a member can make now (share_make): a `trip` link is only read and managed. @public (relay/src/share.ts) */
 export const SHARE_MAKE_KINDS: readonly ShareKind[] = ['trips', 'trails'];
 
 /** @public (relay/src/share.ts) */
-export const isShareKind = (v: unknown): v is ShareKind => typeof v === 'string' && Object.hasOwn(SHARE_KINDS, v);
+export const isShareKind = (v: unknown): v is ShareKind => typeof v === 'string' && Object.hasOwn(SHARE_KIND_RULES, v);
 /** Whether `ref` is one `kind` may name. */
-export const isShareRef = (kind: ShareKind, ref: unknown): ref is string => typeof ref === 'string' && (SHARE_KINDS[kind].refs as readonly string[]).includes(ref);
+export const isShareRef = (kind: ShareKind, ref: unknown): ref is string => typeof ref === 'string' && (SHARE_KIND_RULES[kind].refs as readonly string[]).includes(ref);
 /** A kind's delivery. */
-export const shareDelivery = (kind: ShareKind): ShareDelivery => SHARE_KINDS[kind].delivery;
+export const shareDelivery = (kind: ShareKind): ShareDelivery => SHARE_KIND_RULES[kind].delivery;
 /** The kinds published from `GET /pub`. */
-export const SHARE_STATIC_KINDS = (Object.keys(SHARE_KINDS) as ShareKind[]).filter((k) => SHARE_KINDS[k].delivery === 'static');
+export const SHARE_STATIC_KINDS = /* @__PURE__ */ (Object.keys(SHARE_KIND_RULES) as ShareKind[]).filter((k) => SHARE_KIND_RULES[k].delivery === 'static');
 /** A static kind's items as kept (its own check: anything else, or a live kind, null). @public (relay/src/share.ts) */
 export function shareItemsOf(kind: ShareKind, v: unknown): ShareItems | null {
   const def: ShareKindDef = SHARE_KINDS[kind];
@@ -102,7 +114,7 @@ export function shareItemsOf(kind: ShareKind, v: unknown): ShareItems | null {
 const none = (): never => {
   throw new Error('this kind reads nothing');
 };
-const NO_SOURCE: ShareSource = { pack: none, hike: none, track: none, pic: none, cover: none };
+const NO_SOURCE: ShareSource = { pack: none, hike: none, track: none, pic: none, trailPics: none, cover: none };
 
 /** A kind's snapshot: the builder's (a static kind's from its share's `items`), its whitelisted fields only; null when
  *  past the kind's `max` (never served, never published). */
@@ -241,14 +253,15 @@ export const SHARE_TRAIL_PICS_MAX = 60;
 /** @public (the 共有 page) */
 export const SHARE_PICS_MAX = 300;
 
-/** A trail the owner picked: its slug (a guide trail's, or a registered hike's `u-<id>`), the photos picked one by one
- *  (`hike_pic` ids, in the order shown; none: no photos), and the one its card shows (one of `pics`; none: the trail's
- *  chosen cover if picked, else the default). */
-export interface ShareTrailItem { slug: string; pics: string[]; cover?: string }
+/** A trail the owner picked: its slug (a guide trail's, or a registered hike's `u-<id>`) and, from the first version
+ *  (2026-12-08, still read), the photos picked one by one (`hike_pic` ids, in the order shown; empty: no photos) with
+ *  the one its card shows (one of `pics`). Without `pics` (the 共有 page's since 2026-12-08's second look): every photo
+ *  standing on the trail, anyone's, at publish (sharedTrails). */
+export interface ShareTrailItem { slug: string; pics?: string[]; cover?: string }
 /** A static share's items (`trails`': its trails, in the order shown). */
 export type ShareItems = ShareTrailItem[];
 
-/** A `trails` share's items as kept: an array of at most SHARE_TRAILS_MAX trails, each `{slug, pics, cover?}` only, a
+/** A `trails` share's items as kept: an array of at most SHARE_TRAILS_MAX trails, each `{slug, pics?, cover?}` only, a
  *  slug once, a photo once in the share, at most SHARE_TRAIL_PICS_MAX a trail and SHARE_PICS_MAX in all, the cover one
  *  of its trail's picks; else null (refused whole). An empty list is a share of nothing (yet). */
 export function shareTrailItemsOf(v: unknown): ShareTrailItem[] | null {
@@ -258,13 +271,18 @@ export function shareTrailItemsOf(v: unknown): ShareTrailItem[] | null {
     if (!isRec(x) || Object.keys(x).some((k) => k !== 'slug' && k !== 'pics' && k !== 'cover')) return null;
     const { slug, pics: ps, cover } = x;
     if (typeof slug !== 'string' || !(isGuideSlug(slug) || USER_SLUG.test(slug)) || slugs.has(slug)) return null;
+    slugs.add(slug);
+    if (ps === undefined) {
+      if (cover !== undefined) return null;
+      out.push({ slug });
+      continue;
+    }
     if (!Array.isArray(ps) || ps.length > SHARE_TRAIL_PICS_MAX) return null;
     for (const p of ps as unknown[]) {
       if (typeof p !== 'string' || !PIC_ID.test(p) || pics.has(p)) return null;
       pics.add(p);
     }
     if (cover !== undefined && !(ps as unknown[]).includes(cover)) return null;
-    slugs.add(slug);
     out.push({ slug, pics: [...(ps as string[])], ...(cover !== undefined ? { cover: cover as string } : {}) });
   }
   return pics.size <= SHARE_PICS_MAX ? out : null;
@@ -313,19 +331,26 @@ function trackOf(v: unknown): TrackFile | null {
 }
 
 /** The `trails` snapshot from the record: each picked trail still there (a registered hike removed: left out), field by
- *  field (never an op spread); each picked photo still standing on that trail (else left out); the cover the share's
- *  pick, else the trail's chosen cover when it was picked, else none. */
+ *  field (never an op spread); its photos: an item's `pics` each still standing on that trail (else left out), or
+ *  without `pics` every photo standing on it, oldest first, the first SHARE_TRAIL_PICS_MAX while the share's
+ *  SHARE_PICS_MAX lasts; the cover the share's pick, else the trail's chosen cover when it is among them, else none. */
 export function sharedTrails(src: ShareSource, items: ShareItems): SharedTrail[] {
   const out: SharedTrail[] = [];
-  let u = 0;
+  let u = 0, total = 0;
   for (const it of items) {
     const pics: SharedTrailPic[] = [], imgOf = new Map<string, string>();
-    for (const id of it.pics) {
-      const p = src.pic(id);
-      if (!p || p.slug !== it.slug || !IMG_ID.test(p.img) || !isDim(p.w) || !isDim(p.h)) continue;
+    const cands: SharePicIn[] = it.pics
+      ? it.pics.flatMap((id) => {
+        const p = src.pic(id);
+        return p ? [{ ...p, id }] : [];
+      })
+      : src.trailPics(it.slug).slice(0, Math.max(0, Math.min(SHARE_TRAIL_PICS_MAX, SHARE_PICS_MAX - total)));
+    for (const p of cands) {
+      if (p.slug !== it.slug || !IMG_ID.test(p.img) || !isDim(p.w) || !isDim(p.h)) continue;
       pics.push({ img: p.img, w: p.w, h: p.h });
-      imgOf.set(id, p.img);
+      imgOf.set(p.id, p.img);
     }
+    total += pics.length;
     const chosen = src.cover(it.slug);
     const cover = (it.cover ? imgOf.get(it.cover) : undefined) ?? (chosen ? imgOf.get(chosen) : undefined) ?? null;
     if (isGuideSlug(it.slug)) {
@@ -508,7 +533,7 @@ export type ShareReadReply =
 export function readReplyOf(x: unknown): ShareReadReply | null {
   if (!isRec(x)) return null;
   if (x.ok === true) {
-    if (!isShareKind(x.kind) || SHARE_KINDS[x.kind].delivery !== 'live' || !isShareRef(x.kind, x.ref) || typeof x.exp !== 'string' || !isRec(x.data)) return null;
+    if (!isShareKind(x.kind) || shareDelivery(x.kind) !== 'live' || !isShareRef(x.kind, x.ref) || typeof x.exp !== 'string' || !isRec(x.data)) return null;
     return { ok: true, kind: x.kind, ref: x.ref, exp: x.exp, data: x.data };
   }
   if (x.error === 'busy') return { ok: false, error: 'busy' };

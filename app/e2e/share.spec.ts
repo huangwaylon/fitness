@@ -225,41 +225,38 @@ test('the guest’s share disc opens the form as a member’s; a member’s leve
   await expect(level(b).locator('[data-share-new]')).toBeVisible();
 });
 
-test("トレイル's share disc and 設定's row open 共有; a new トレイル share: trails picked, photos one by one (none by default)", async ({ browser, browserName }) => {
+test("トレイル's share disc and 設定's row open 共有; a new トレイル share: trails picked, each with every photo on it (anyone's); 内容を変更 picks again, the link kept", async ({ browser, browserName }) => {
   const how = howOf(browserName), touch = how === 'tap';
   const rec = newRecord();
   const at = rec.now();
-  const pics = ['pe2epic001', 'pe2epic002'];
-  pics.forEach((id, i) => expect(rec.event('A', 'hike_pic', { id, at: at - 1000 + i, slug: 'lake-22', img: `${i}`.repeat(32), th: `${i + 2}`.repeat(32), w: 1600, h: 1200 })).toMatchObject({ ok: true }));
+  // (lake-22's photos: B's and the guest's; A shares them)
+  (['B', 'G'] as const).forEach((who, i) => expect(rec.event(who, 'hike_pic', { id: `pe2epic00${i}`, at: at - 1000 + i, slug: 'lake-22', img: `${i}`.repeat(32), th: `${i + 2}`.repeat(32), w: 1600, h: 1200 })).toMatchObject({ ok: true }));
   const a = await member(browser, rec, 'A', touch, 'hiking');
   await a.locator('dialog[open] [data-hiking] [data-trail-share]')[how]();
   await expect(level(a)).toHaveAttribute('data-level', 'list');
   await level(a).locator('[data-share-new]')[how]();
-  // the opener's kind first; nothing picked: 作成 says so
+  // the opener's kind first; nothing picked: 作成 says so; a row each with its photos' count, no photo step
   await expect(level(a).locator('[data-share-kind-pick="trails"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(level(a).locator('[data-share-need]')).toBeVisible();
   const trail = level(a).locator('[data-share-trail="lake-22"]');
   await expect(trail).toHaveAttribute('data-picked', 'false');
-  await expect(trail.locator('[data-share-pic]')).toHaveCount(0);
+  await expect(trail.locator('[data-share-trail-pics]')).toContainText('写真 2枚');
+  await expect(level(a).locator('[data-share-trail="ono-yama"] [data-share-trail-pics]')).toContainText('写真 0枚');
   await trail.getByRole('checkbox')[how]();
   await expect(trail).toHaveAttribute('data-picked', 'true');
-  await expect(trail.locator('[data-share-pic]')).toHaveCount(2);
-  await expect(trail.locator('[data-share-pic][aria-pressed="true"]')).toHaveCount(0);
-  await trail.locator(`[data-share-pic="${pics[1]}"]`)[how]();
-  await expect(trail.locator(`[data-share-pic="${pics[1]}"]`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(trail).toContainText('写真 1/2');
-  await expect(level(a).locator('[data-share-what]')).toHaveText('トレイル1本 · 写真1枚');
+  await expect(level(a).locator('[data-share-pic]')).toHaveCount(0);
+  await expect(level(a).locator('[data-share-what]')).toHaveText('トレイル1本と、その写真');
   await shots(a, 'owner-trails-new', browserName);
   await level(a).locator('[data-share-label]').fill('友だちへ');
   const made = a.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('"share_make"'));
   await level(a).locator('[data-share-make]')[how]();
   const body = JSON.parse((await made).postData() ?? '{}') as Record<string, unknown>;
-  expect(body).toMatchObject({ kind: 'trails', ref: 'all', days: 365, label: '友だちへ', items: [{ slug: 'lake-22', pics: [pics[1]] }] });
+  expect(body).toMatchObject({ kind: 'trails', ref: 'all', days: 365, label: '友だちへ', items: [{ slug: 'lake-22' }] });
   // made: its card on the list (what it shows, 次の公開で反映, no visits); コピー: the umeway site's link, the secret in
   // its fragment
   await expect(level(a)).toHaveAttribute('data-level', 'list');
   const card = level(a).locator('[data-share-kind="trails"]');
-  await expect(card.locator('[data-share-what]')).toHaveText('トレイル1本 · 写真1枚');
+  await expect(card.locator('[data-share-what]')).toHaveText('トレイル1本と、その写真');
   await expect(card.locator('[data-share-pub]')).toBeVisible();
   await expect(card.locator('[data-share-views]')).toHaveCount(0);
   await shots(a, 'owner-trails-made', browserName);
@@ -267,10 +264,48 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   const copied = await a.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
   expect(copied).toEqual([expect.stringMatching(/^https:\/\/umeway\.github\.io\/trails\/#[A-Za-z0-9_-]{43}$/)]);
 
+  // ⋯ 内容を変更: the trails picked again (lake-22 ticked), ono-yama added, 保存 (share_set {items}); the link unchanged
+  await card.locator('[data-share-more]')[how]();
+  await a.locator('dialog[open] [data-share-act-edit]')[how]();
+  await expect(level(a)).toHaveAttribute('data-level', 'edit');
+  await expect(level(a).locator('[data-share-label]')).toHaveCount(0);
+  await expect(level(a).locator('[data-share-trail="lake-22"]')).toHaveAttribute('data-picked', 'true');
+  await level(a).locator('[data-share-trail="ono-yama"]').getByRole('checkbox')[how]();
+  await shots(a, 'owner-trails-edit', browserName);
+  const set = a.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('"share_set"'));
+  await level(a).locator('[data-share-make]')[how]();
+  const setBody = JSON.parse((await set).postData() ?? '{}') as Record<string, unknown>;
+  expect(Object.keys(setBody).filter((k) => !['key', 'action', 'rid', 'sid'].includes(k)).sort()).toEqual(['id', 'items']);
+  expect(setBody.items).toEqual([{ slug: 'lake-22' }, { slug: 'ono-yama' }]);
+  await expect(level(a)).toHaveAttribute('data-level', 'list');
+  await expect(card.locator('[data-share-what]')).toHaveText('トレイル2本と、その写真');
+  await expect(card.locator('[data-share-name]')).toHaveText('友だちへ');
+  await card.locator('[data-share-more]')[how]();
+  await a.locator('dialog[open] [data-share-act-copy]')[how]();
+  await expect.poll(() => a.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([copied[0], copied[0]]);
+
   // 設定's row: the same sheet over 設定, every kind's shares (B sees A's)
   const s = await member(browser, rec, 'B', touch, 'settings');
   await s.locator('dialog[open] [data-settings-shares]')[how]();
   await expect(level(s)).toHaveAttribute('data-level', 'list');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('友だちへ');
   await shots(s, 'owner-from-settings', browserName);
+});
+
+test('an old single-trip link (v1 `trip`) is labelled by its trip, never as the whole trips page; no 内容を変更 on a live kind', async ({ browser, browserName }) => {
+  const how = howOf(browserName), touch = how === 'tap';
+  const rec = newRecord();
+  const exp = new Date(rec.now() + 30 * 86_400_000).toISOString();
+  const TRIP = { id: '0123456789abcdef', token: 'A'.repeat(22), kind: 'trip', ref: 'okinawa', label: '', by: 'A', at: new Date(rec.now() - 86_400_000).toISOString(), exp, off: null, views: 0, uniq: 0, first: null, last: null };
+  rec.tamper((body, reply) => (body.action === 'share_list' && Array.isArray(reply.rows) ? { ...reply, rows: [...reply.rows, TRIP] } : reply));
+  const a = await member(browser, rec, 'A', touch);
+  await tripsSheet(a).locator('[data-share-disc]')[how]();
+  const card = level(a).locator('[data-share-kind="trip"]');
+  await expect(card.locator('[data-share-kind-label]')).toHaveText('旅行 · 沖縄');
+  await expect(card.locator('[data-share-what]')).toContainText('沖縄の旅行ページ');
+  await expect(card.locator('[data-share-what]')).not.toContainText('全体');
+  await card.locator('[data-share-more]')[how]();
+  await expect(a.locator('dialog[open] [data-share-act-copy]')).toBeVisible();
+  await expect(a.locator('dialog[open] [data-share-act-edit]')).toHaveCount(0);
+  await shots(a, 'owner-trip-v1', browserName);
 });

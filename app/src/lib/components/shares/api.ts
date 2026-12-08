@@ -3,6 +3,9 @@
 // (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
 import { shareDelivery, type ShareItems, type ShareKind, type SharePreset, type ShareRow, type ShareVisit } from '#lib/contract/share.ts';
+import { TRIP_META } from '#lib/travel/trips/meta.ts';
+import type { Locale } from '#lib/i18n/index.ts';
+import { pick } from '../travel/text.ts';
 
 /** The visitor's page for a token: `page` (the app's `/s`, absolute) and the token in the fragment (never sent to
  *  Pages, never in a Referer). */
@@ -12,7 +15,7 @@ export const listShares = (kind: ShareKind, ref: string): Promise<ApiResult<{ ro
 /** `items`: a static kind's picks (required there, never sent for a live kind). */
 export const makeShare = (kind: ShareKind, ref: string, days: SharePreset, label: string, items?: ShareItems): Promise<ApiResult<{ row: ShareRow }>> =>
   post('share_make', { kind, ref, days, ...(label.trim() ? { label: label.trim() } : {}), ...(items && isStatic(kind) ? { items } : {}) });
-export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
+export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean; items?: ShareItems }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
 
 /** The site the static kinds are published to (docs/sharing.md: `umeway/umeway.github.io`), a path a kind. */
@@ -29,11 +32,15 @@ export const linkOf = (r: Pick<ShareRow, 'kind' | 'token' | 'secret'>, page: str
 type T = (key: string, vars?: Record<string, string | number>) => string;
 /** A kind's name (旅行 · トレイル; a v1 `trip` link's is 旅行's). */
 export const kindName = (kind: ShareKind, t: T): string => t(`share.kind.${kind === 'trip' ? 'trips' : kind}`);
-/** What a share shows: the trips page, or a `trails` share's picks (trails, photos). */
-export function whatOf(r: { kind: ShareKind; items?: ShareItems }, t: T): string {
-  if (r.kind !== 'trails') return t('share.what.trips');
-  const items = r.items ?? [];
-  return t('share.what.trails', { n: items.length, p: items.reduce((n, x) => n + x.pics.length, 0) });
+/** A v1 `trip` link's trip by name (TRIP_META's title), '' for any other. */
+const tripOf = (r: { kind: ShareKind; ref?: string }, locale: Locale): string => (r.kind === 'trip' ? pick(TRIP_META.find((m) => m.id === r.ref)?.title, locale) : '');
+/** A share's kind as its card says it: a v1 `trip` link's with its trip (旅行 · 沖縄). */
+export const kindLabel = (r: { kind: ShareKind; ref?: string }, t: T, locale: Locale): string => [kindName(r.kind, t), tripOf(r, locale)].filter(Boolean).join(' · ');
+/** What a share shows: the trips page, a v1 link's one trip, or a `trails` share's trails (with their photos). */
+export function whatOf(r: { kind: ShareKind; ref?: string; items?: ShareItems }, t: T, locale: Locale): string {
+  if (r.kind === 'trails') return t('share.what.trails', { n: r.items?.length ?? 0 });
+  const trip = tripOf(r, locale);
+  return trip ? t('share.what.trip', { trip }) : t('share.what.trips');
 }
 
 /** Every share of every kind (`share_list {}`), the newest first (the relay's order). */

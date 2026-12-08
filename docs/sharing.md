@@ -29,10 +29,12 @@ The relay's `share` table and kind registry (`contract/share.ts` `SHARE_KINDS`, 
 Each kind has `delivery: 'live' | 'static'` (`trip`, `trips` live; `trails` static, its one ref `all`;
 `SHARE_STATIC_KINDS`, `shareDelivery`). A static share also has (columns `secret`, `items` on `share`, schema step 19;
 in the dump as the row's last two):
-- `items` (`ShareTrailItem[]`: `{slug, pics, cover?}`, `shareTrailItemsOf`): trail slugs (`SHARE_GUIDE_SLUGS` or a
-  registered `u-<hike id>`), per trail the `hike_pic` ids picked one by one, optionally the card's photo. At most
-  `SHARE_TRAILS_MAX` 30 trails, `SHARE_TRAIL_PICS_MAX` 60 a trail, `SHARE_PICS_MAX` 300 in all; a photo once.
-  Nothing is in a share unless picked.
+- `items` (`ShareTrailItem[]`: `{slug, pics?, cover?}`, `shareTrailItemsOf`): trail slugs (`SHARE_GUIDE_SLUGS` or a
+  registered `u-<hike id>`). The 共有 page sends `{slug}` alone: the trail with **every photo standing on it,
+  anyone's** (A, B or the guest: decided 2026-12-08), oldest first, at most `SHARE_TRAIL_PICS_MAX` 60 a trail and
+  `SHARE_PICS_MAX` 300 in all (`ShareSource.trailPics`, one read of the `hike_pic` rows a publish). The first
+  version's `pics` (the `hike_pic` ids picked one by one, optionally the card's `cover`) is still read. At most
+  `SHARE_TRAILS_MAX` 30 trails. Nothing is in a share unless its trail is picked.
 - `secret`: 32 random bytes (base64url, 43 chars: `newShareSecret`, `isShareSecret`), made by the relay at `share_make`,
   shown only to members (`ShareRow.secret`, the link; unchanged by `share_set`). Keys derive from it (HKDF-SHA-256):
   `k_enc` (AES-GCM-256), `k_name` (HMAC-SHA-256 for file names). Its row's `token` is never served: `POST /share`
@@ -49,17 +51,21 @@ mounted by the HUD and opened **over** the sheet it came from: りょこう's li
 トレイル's list's share disc (on トレイル), 設定's 共有 row (the first kind). No menu tile (the fixed grid). Anyone paired,
 the guest too; online only (offline: オフラインです + もう一度). Read again at every opening (`share_list {}`: every share of
 every kind, the newest first).
-- **List:** a lead, 新しい共有, the live shares (a card each: the kind, the name, what it shows, 作成 who · until when, then
-  a live kind's 閲覧 n回 (tapped: its visits) or a static kind's 次の公開で反映: the row carries no publish time yet, so
-  公開 <date> waits for one), the ended ones under a fold.
-  ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする; an ended one 期限を変更 (and 有効にする while unexpired).
+- **List:** a lead, 新しい共有, the live shares (a card each: the kind (an old v1 `trip` link's with its trip: 旅行 ·
+  沖縄), the name, what it shows, 作成 who · until when, then a live kind's 閲覧 n回 (tapped: its visits) or a static
+  kind's 次の公開で反映: the row carries no publish time yet, so 公開 <date> waits for the site's version file), the
+  ended ones under a fold.
+  ⋯: 共有… · コピー · 内容を変更 (トレイル: its trails picked again, `share_set {items}`; the link unchanged) · 期限を変更 ·
+  名前を変更 · 無効にする; an ended one 期限を変更 (and 有効にする while unexpired).
   無効にする acts at once with 取り消す on the snackbar. Made, the card shows 共有… (iOS's share sheet, else the clipboard)
   and コピー.
 - **New share** (a pushed level, `NewShare`): 共有するもの (the kinds `SHARE_MAKE_KINDS`), what it shows (a static kind:
-  the nightly-publish note); for トレイル the trails in トレイル's order (`TrailPick`, its own chunk) and per picked trail
-  its photos one by one (nothing picked by default; only our record's `hike_pic`s, never the guide's; the contract's caps
-  30 / 60 / 300), sent as `items` (`ShareTrailItem[]`); then 名前（任意） (the audience) and 有効期限 (1週間 · 1か月 ·
-  3か月 · 1年, 1年 first), 作成 (a trail at least).
+  the nightly-publish note); for トレイル the trails in トレイル's order (`TrailPick`, its own chunk), a row each with its
+  photos' count (写真 n枚), none picked by default, sent as `items` `{slug}` (the trail with all its photos; never
+  the guide's shipped ones); then 名前（任意） (the audience) and 有効期限 (1週間 · 1か月 · 3か月 · 1年, 1年 first), 作成
+  (a trail at least).
+- /s (a live link's visitor page) never loads the snapshot builders: `readReplyOf` checks by the kinds' delivery and
+  refs alone (`SHARE_KIND_RULES`), the builders stay in `SHARE_KINDS` (113.6 KB first load, back from 116.1).
 - **Links:** live `island-fund.pages.dev/s#<token>`; static `https://umeway.github.io/<kind>/#<secret>` (`linkOf`).
 - One spelling: 共有 (never 共有リンク) for the thing; リンク only for the URL itself.
 
@@ -74,9 +80,9 @@ every kind, the newest first).
    a guide trail (its slug only: the publish takes its public fields from the build, `PUB_GUIDE_FIELDS`: never `plan`
    or `walked`; the shipped AllTrails photos never) or `{key, hike, pics, cover}` for a registered hike (`hike`: name,
    area, `km`, `gainM`, `downM`, `time`, `diff`, `track`; never notes, `ref`, `src`, status, who, start times, dates;
-   `key` `u1`, `u2`… in the share's order, never the hike's id, which carries its time). `pics`: each picked photo still
-   standing on that trail, `{img, w, h}` (`img` the `/himg/<img>` id; never the `hike_pic` id); `cover`: the share's
-   pick, else the trail's chosen cover if picked, else null. The publish's `/himg/<id>` reads with the same Bearer skip
+   `key` `u1`, `u2`… in the share's order, never the hike's id, which carries its time). `pics`: the trail's photos
+   standing (an old item's: its picks still standing), `{img, w, h}` (`img` the `/himg/<img>` id; never the `hike_pic` id); `cover`: the share's
+   pick, else the trail's chosen cover if among them, else null. The publish's `/himg/<id>` reads with the same Bearer skip
    the network's minute (not the day's gate). `PUB_KEY`: ~/.config/island-fund/keys, the same on the live and test
    copies.
 2. **Workflow** in umeway (`schedule` nightly + `workflow_dispatch` without inputs; no `pull_request`): checkout fitness at

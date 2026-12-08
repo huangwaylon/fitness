@@ -2,7 +2,7 @@
 // (the token in the fragment), and share / copy: the system sheet, a cancel never a failure, else the clipboard.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
-import { copyUrl, linkOf, listAll, listShares, makeShare, setShare, shareOrCopy, shareUrl, shareVisits } from './api.ts';
+import { copyUrl, kindLabel, linkOf, listAll, listShares, makeShare, setShare, shareOrCopy, shareUrl, shareVisits, whatOf } from './api.ts';
 import type { ShareRow } from '#lib/contract/share.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));
@@ -74,5 +74,19 @@ describe('share or copy', () => {
     expect(writeText).toHaveBeenCalledTimes(2);
     expect(await shareOrCopy(URL_, 'x', {})).toBe('failed');
     expect(await copyUrl(URL_, { clipboard: { writeText: async () => { throw new Error('denied'); } } as never })).toBe(false);
+  });
+});
+
+describe('a card’s words', () => {
+  const t = (k: string, v?: Record<string, string | number>) => `${k}${v ? JSON.stringify(v) : ''}`;
+  it('a v1 `trip` link by its trip (旅行 · 沖縄), never as the whole trips page; a trails share by its trails', () => {
+    expect(kindLabel({ kind: 'trip', ref: 'okinawa' }, t, 'ja')).toBe('share.kind.trips · 沖縄');
+    expect(kindLabel({ kind: 'trip', ref: 'seattle' }, t, 'ja')).toBe('share.kind.trips · Seattle');
+    expect(kindLabel({ kind: 'trips', ref: 'all' }, t, 'ja')).toBe('share.kind.trips');
+    expect(whatOf({ kind: 'trip', ref: 'nz' }, t, 'en')).toBe('share.what.trip{"trip":"New Zealand"}');
+    expect(whatOf({ kind: 'trips', ref: 'all' }, t, 'ja')).toBe('share.what.trips');
+    // (an unknown trip: the kind alone)
+    expect(kindLabel({ kind: 'trip', ref: 'mars' }, t, 'ja')).toBe('share.kind.trips');
+    expect(whatOf({ kind: 'trails', items: [{ slug: 'ono-yama' }, { slug: 'lake-22', pics: [] }] }, t, 'ja')).toBe('share.what.trails{"n":2}');
   });
 });
