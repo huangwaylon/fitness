@@ -435,7 +435,7 @@
     oncontextmenu={(e) => e.preventDefault()}
   ></canvas>
   <header class="head">
-    <button type="button" data-river-cancel onclick={onclose} title="Esc">✕ やめる</button>
+    <button type="button" class="quit" data-river-cancel onclick={onclose} title="Esc">やめる</button>
     <h2>川の道</h2>
     <button type="button" class="chip" class:red={reds.length} class:amber={!reds.length && ambers.length} data-river-chip aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}>{chip}</button>
     <button type="button" class="ok" data-river-save disabled={!!reds.length || !changed} onclick={save} title="Enter">✓ 決定</button>
@@ -475,6 +475,8 @@
   .head .chip { background: var(--c-leaf); color: #fff; border-color: transparent; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head .chip.amber { background: #d7a323; color: #2c2218; }
   .head .chip.red { background: #e2553d; }
+  /* やめる: a text button (no ✕ glyph: ✕ is a title bar's close) */
+  .head .quit { background: none; border-color: transparent; box-shadow: none; font-weight: 700; color: var(--c-ink); }
   .ok:not(:disabled) { background: var(--c-yuzu); }
   /* (the editor's buttons, compact: the bar stays one row over the plan on a desktop) */
   .head :global(button), .bar :global(button) { padding: 3px 9px; }

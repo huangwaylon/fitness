@@ -108,7 +108,7 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     ];
     const loose = svelte.filter((x) => !CARDS.includes(x.f) && tags(x.src, 'NavButton').some((t) => /\skind="close"/.test(t) && !/\sfloat\b/.test(t))).map((x) => x.f);
     only(loose, [
-      'lib/components/editor/Editor.svelte', 'lib/components/food/FoodPhoto.svelte', 'lib/components/food/FoodSearch.svelte',
+      'lib/components/food/FoodPhoto.svelte', 'lib/components/food/FoodSearch.svelte',
       'lib/components/shop/Counter.svelte'
     ]);
     // never in ‹'s place
@@ -122,7 +122,7 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     const field = /<textarea\b|<select\b|<input\b(?![^>]*\stype="(?:checkbox|radio|range|file|button|submit|color)")/;
     const bare = svelte.filter((x) => /<Sheet\b/.test(x.src) && field.test(x.src) && !/\sdirty=|guardForm\(|navNoDraft/.test(x.src)).map((x) => x.f);
     only(bare, [
-      'lib/components/bots/GymDayEditor.svelte', 'lib/components/editor/Editor.svelte', 'lib/components/editor/ResetConfirm.svelte', 'lib/components/look/LookPage.svelte',
+      'lib/components/bots/GymDayEditor.svelte', 'lib/components/look/LookPage.svelte',
       'lib/components/shares/SharesSheet.svelte', 'lib/components/tent/TentEdit.svelte'
     ]);
   });

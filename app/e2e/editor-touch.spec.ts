@@ -40,7 +40,7 @@ test('the phone layout: the plan full-bleed, the bar, the dock, every control a 
   // the palette and 島 as sheets over the plan; ✕ closes
   await page.locator('[data-dock="place"]').tap();
   await expect(page.locator('[data-sheet="palette"] [data-kind="oak"]')).toBeVisible();
-  await page.locator('[data-sheet-close]').tap();
+  await page.locator('[data-sheet] [data-nav-close]').tap();
   await page.locator('[data-dock="island"]').tap();
   await expect(page.locator('[data-sheet="island"] [data-issues]')).toBeVisible();
   await expect(page.locator('[data-sheet="island"] [data-island-size]')).toBeVisible();
@@ -51,6 +51,18 @@ test('the phone layout: the plan full-bleed, the bar, the dock, every control a 
   expect([rc.width, rc.height]).toEqual([44, 44]);
   await page.locator('[data-show3d]').tap();
   await expect(page.locator('[data-preview-full]')).toHaveCount(0);
+  // 「‹ しま」: the world pill under the bar, a finger wide; opened by URL, the island in this page's place (no entry added)
+  const home = page.locator('[data-editor-home]');
+  await expect(home).toHaveAccessibleName('しまに戻る');
+  const hb = (await home.boundingBox())!;
+  expect(hb.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(hb.height).toBeGreaterThanOrEqual(44);
+  const len = await page.evaluate(() => history.length);
+  await home.tap();
+  await expect(page.locator('[data-editor]')).toHaveCount(0);
+  expect(new URL(page.url()).pathname).not.toContain('editor');
+  expect(new URL(page.url()).searchParams.has('demo')).toBe(true);
+  expect(await page.evaluate(() => history.length)).toBe(len);
 });
 
 test('a tap selects, a finger drags it, 回す, 複製, 削除, 取り消す; the move kept after a reload', async ({ page }) => {
@@ -90,6 +102,8 @@ test('置く: picked from the sheet, a tap puts it down; 塗る: one finger pain
   await page.locator('[data-kind="oak"]').tap();
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
   await expect(page.locator('[data-card] [data-placing="oak"]')).toBeVisible();
+  // (its ✕ the card's title bar's: 置くのをやめる)
+  await expect(page.locator('[data-card] [data-placing="oak"] [data-nav-close]')).toBeVisible();
   const n = await count(page);
   await page.touchscreen.tap(...(await at(page, 12, 20)));
   await expect.poll(() => count(page)).toBe(n + 1);
@@ -121,7 +135,7 @@ test('置く: picked from the sheet, a tap puts it down; 塗る: one finger pain
   expect(await row()).toEqual(was);
 });
 
-test('川: a tap on a knot picks it and 点を消す takes it away; a finger drags a knot a tile at a time; ✕ leaves the river as it was', async ({ page }) => {
+test('川: a tap on a knot picks it and 点を消す takes it away; a finger drags a knot a tile at a time; やめる leaves the river as it was', async ({ page }) => {
   await open(page);
   await page.locator('[data-dock="river"]').tap();
   await expect(page.locator('[data-river-tool]')).toBeVisible();

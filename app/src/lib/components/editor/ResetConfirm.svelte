@@ -1,8 +1,9 @@
 <script lang="ts">
   // The editor's reset, asked first (the user, 2026-11-09: anyone may reset, the guest too, once 「リセット」 is typed):
-  // the app's paper sheet (ui/Sheet: focus kept inside, Esc and the backdrop close it) saying what goes, a field that
-  // turns リセットする on only at 「リセット」, and やめる focused, the default. Resetti (リセットさん, NH's own head icon:
-  // visitorRoles.ts CAST) asks first, in his balloon.
+  // a Sheet confirm (docs/design.md "Forms and confirms": the question its title, no ✕, キャンセル + the verb; Esc and
+  // the backdrop cancel) saying what goes, a field that turns リセットする on only at 「リセット」, and キャンセル focused,
+  // the default. Resetti (リセットさん, NH's own head icon: visitorRoles.ts CAST) asks first, in his balloon. The word
+  // typed is nothing to lose (navNoDraft: a close never asks about it).
   import Sheet from '../ui/Sheet.svelte';
   import { staticUrl } from '#lib/staticUrl.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -29,8 +30,8 @@
   }
 </script>
 
-<Sheet name="editor.reset" bind:open label="島のリセット" title="島のリセット"
-  confirm={{ verb: 'リセットする', danger: true, disabled: !ok, cancel: 'やめる', focusNo: true, sfx: 'tick', yes: 'confirm-reset', no: 'reset-cancel', onyes: reset }}>
+<Sheet name="editor.reset" bind:open title="島を最初の状態に戻しますか？"
+  confirm={{ verb: 'リセットする', danger: true, disabled: !ok, focusNo: true, sfx: 'tick', yes: 'confirm-reset', no: 'reset-cancel', onyes: reset }}>
   <form class="ask" data-reset-ask onsubmit={(e) => (e.preventDefault(), reset())}>
     <div class="resetti" data-resetti>
       <img src={staticUrl('room/npc/resetti.webp')} alt={t('cast.name.resetti')} width="56" height="56" />

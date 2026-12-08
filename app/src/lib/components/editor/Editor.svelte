@@ -34,6 +34,8 @@
   import IssueList from './IssueList.svelte';
   import IslandSize, { EDGE_NAME } from './IslandSize.svelte';
   import NavButton from '../ui/NavButton.svelte';
+  import NavBar from '../ui/NavBar.svelte';
+  import { leave } from '#lib/ui-state/leave.ts';
   import Phrases from '../ui/Phrases.svelte';
   import { planFingers } from './planFingers.ts';
   import { draw, fitView, tileUnder, toScreen, toWorld, zoomAt, type AutoSpot, type View } from './plan.ts';
@@ -641,6 +643,10 @@
     };
     fieldAskOpen = true;
   }
+  /** The selection let go (its card's ✕). */
+  const deselect = () => ((selected = new Set()), (multi = false));
+  /** A phone's 「‹ しま」: back to the island (ui-state/leave.ts: history.back() when entered from it, else in this page's place). */
+  const toIsland = () => leave({ query: location.search });
   function setTool(t: Tool) {
     tool = t;
     sheet = null;
@@ -900,10 +906,7 @@
     </header>
     {#if sheet}
       <section class="sheet" data-sheet={sheet} aria-label={sheet === 'palette' ? '置く' : '島'}>
-        <div class="shead">
-          <h2>{sheet === 'palette' ? '置く' : '島'}</h2>
-          <NavButton kind="close" onclick={() => (sheet = null)} data-sheet-close />
-        </div>
+        <div class="shead"><NavBar title={sheet === 'palette' ? '置く' : '島'} onclose={() => (sheet = null)} /></div>
         <div class="sbody">
           {#if sheet === 'palette'}{@render palette()}{:else}{@render riverToggle()}{@render islandPanel()}{/if}
         </div>
@@ -914,14 +917,18 @@
           {#if selected.size}{@render inspector()}{:else}<p class="hint">タップで選ぶ · 選んだ物はドラッグで移動</p>{/if}
         {:else if tool === 'place' && placing}
           {@const iu = placing.icon ? iconUrl(placing.icon) : null}
-          <div class="placing" data-placing={placing.k}>
-            {#if iu}<img src={iu} alt="" />{/if}
-            <strong>{labelOf(placing.k)}</strong>
-            {#if placing.variants}
-              <select bind:value={placeS} aria-label="種類">{#each placing.variants as v (v)}<option value={v}>{variantName(placing.k, v)}</option>{/each}</select>
+          <!-- (its ✕ the title bar's: 置くのをやめる, back to 選択) -->
+          {#snippet turn()}<NavButton kind="tool" icon="rotate" label="回す" data-turn onclick={() => turnPlacing(1)} />{/snippet}
+          <div data-placing={placing.k}>
+            <NavBar title={labelOf(placing.k)} trailing={turn} onclose={() => setTool('select')} />
+            {#if iu || placing.variants}
+              <div class="placing">
+                {#if iu}<img src={iu} alt="" />{/if}
+                {#if placing.variants}
+                  <select bind:value={placeS} aria-label="種類">{#each placing.variants as v (v)}<option value={v}>{variantName(placing.k, v)}</option>{/each}</select>
+                {/if}
+              </div>
             {/if}
-            <button type="button" data-turn aria-label="回す" onclick={() => turnPlacing(1)}><Icon name="rotate" size={18} stroke={2.4} /></button>
-            <button type="button" aria-label="置くのをやめる" onclick={() => setTool('select')}><Icon name="close" size={18} stroke={2.4} /></button>
           </div>
           <p class="hint"><Phrases text={runs(placing.k) ? 'タップで置く · ドラッグで続けて置く' : 'タップで置く · ドラッグで地図を動かす'} /></p>
         {:else}
@@ -929,6 +936,7 @@
         {/if}
       </div>
     {/if}
+    <div class="home"><NavButton kind="back" text="しま" to="しま" float data-editor-home onclick={toIsland} /></div>
     {#if !sheet && !show3d}
       <button type="button" class="fit" data-fit aria-label="島の全体を見る" onclick={fitAll}><Icon name="map" size={18} stroke={2.4} /><span>全体</span></button>
     {/if}
@@ -946,8 +954,9 @@
 </div>
 {#if picking}<HomePicker bind:open={picking} who={me} />{/if}
 <ResetConfirm bind:open={confirmReset} onconfirm={resetAll} />
+<!-- (navNoDraft: the editor's fields are on the page, not in a sheet, each change applied at once: nothing to lose) -->
 <Sheet name="editor.field" bind:open={fieldAskOpen} onclose={() => fieldAskRev++} label={fieldAsk?.title ?? ''} title={fieldAsk?.title}
-  confirm={{ verb: fieldAsk?.verb ?? '', danger: true, cancel: 'やめる', focusNo: true, sfx: 'tick', yes: 'field-ask-yes', no: 'field-ask-no', onyes: () => ((fieldAskOpen = false), fieldAsk?.go()) }}>
+  confirm={{ verb: fieldAsk?.verb ?? '', danger: true, focusNo: true, sfx: 'tick', yes: 'field-ask-yes', no: 'field-ask-no', onyes: () => ((fieldAskOpen = false), fieldAsk?.go()) }}>
   <div class="field-ask" data-field-ask>
     <p><Phrases text={fieldAsk?.text ?? ''} /></p>
     <p class="small">畑の外の株は、お店の「畑の外の株」から苗に戻せます。</p>
@@ -992,7 +1001,8 @@
     {#if one}
       {@const d = kindDef(one.k)}
       <section class="inspect" data-inspect>
-        <div class="ihead"><h2>{labelOf(one.k, one.id)} <small>{footText(one)}<span class="oid"> · {one.id}</span></small></h2>{@render deselect()}</div>
+        <NavBar title={labelOf(one.k, one.id)} onclose={deselect} />
+        <div class="small foot">{footText(one)}<span class="oid"> · {one.id}</span></div>
         {#if one.k === 'field'}
           {@const f = fieldOf(one.s)}
           {@const planted = plantsOn(one)}
@@ -1013,7 +1023,7 @@
       </section>
     {:else if selected.size > 1}
       <section class="inspect" data-inspect>
-        <div class="ihead"><h2>{selected.size}個選択中</h2>{@render deselect()}</div>
+        <NavBar title="{selected.size}個選択中" onclose={deselect} />
         {@render actions(false)}
       </section>
     {/if}
@@ -1026,10 +1036,6 @@
     <button type="button" data-delete disabled={fixed} onclick={removeSel}><Icon name="trash" size={16} stroke={2.4} />削除</button>
     {#if phone}<button type="button" data-multi aria-pressed={multi} onclick={() => (multi = !multi)}>複数</button>{/if}
   </div>
-{/snippet}
-
-{#snippet deselect()}
-  <NavButton kind="close" label="選択を解除" onclick={() => ((selected = new Set()), (multi = false))} data-deselect />
 {/snippet}
 
 {#snippet islandPanel()}
@@ -1094,8 +1100,7 @@
   .hist { display: inline-flex; align-items: center; gap: 4px; }
   .flip { display: inline-flex; transform: scaleX(-1); }
   .inspect, .file, .mine { background: var(--c-card); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-  .ihead { display: flex; align-items: center; gap: 6px; }
-  .ihead h2 { flex: 1; min-width: 0; margin: 0; }
+  .inspect .foot { margin: -6px 0 0; text-align: center; }
 
 
   /* ---- a phone: the plan full-bleed, the bar over it, the card or a sheet over the dock ---- */
@@ -1115,6 +1120,7 @@
   .live.on::before { background: #3fae5a; }
   .live.wait::before { background: #d7a323; }
   .top .live { font-size: 13px; color: var(--c-ink-soft); flex: none; }
+  .ed .home { position: absolute; z-index: 3; top: calc(var(--ui-top) + 62px); left: calc(10px + var(--safe-left)); }
   .ed .fit {
     position: absolute; z-index: 3; top: calc(var(--ui-top) + 66px); right: calc(10px + var(--safe-right)); display: inline-flex; align-items: center; gap: 4px;
     border-radius: 999px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
@@ -1144,9 +1150,7 @@
   .card .swatch { flex: none; min-width: 60px; }
   .placing { display: flex; align-items: center; gap: 8px; }
   .placing img { width: 40px; height: 40px; object-fit: contain; flex: none; }
-  .placing strong { font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .placing select { flex: 1; min-width: 0; }
-  .placing button { min-width: 44px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; }
   .acts button { flex: 1 1 auto; justify-content: center; }
   .phone .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
   .phone .acts button { padding: 4px; }
@@ -1155,8 +1159,7 @@
     position: absolute; left: 0; right: 0; bottom: var(--dock-h); z-index: 3; max-height: 62%; display: flex; flex-direction: column;
     background: var(--c-paper); border-top: 2px solid var(--c-lip); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.16);
   }
-  .shead { display: flex; align-items: center; justify-content: space-between; padding: 4px calc(4px + var(--safe-right)) 0 calc(14px + var(--safe-left)); min-height: 48px; }
-  .shead h2 { margin: 0; font-size: 18px; }
+  .shead { flex: none; padding: 4px calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left)); }
   .sbody {
     overflow-y: auto; overscroll-behavior: contain; padding: 0 calc(12px + var(--safe-right)) 14px calc(12px + var(--safe-left));
     display: flex; flex-direction: column; gap: 10px;
