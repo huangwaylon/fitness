@@ -13,6 +13,7 @@ import {
   isPlaceCat, isPlaceSub, picTokenOf, PICS_MAX, placeDetOf, placesPayload, PLACE_CATS, WEEK_MIN, type Period, type Place, type PlaceCat, type PlaceDet, type PlacesStatus
 } from '../../app/src/lib/contract/places.ts';
 import type { Sql } from './sql.ts';
+import { aiAnswer, aiJsonInput, type AiModel } from './aiRoute.ts';
 
 // ---------------------------------------------------------------- the list
 
@@ -283,29 +284,13 @@ const CAT_SCHEMA = {
   required: ['items']
 } as const;
 
-export interface CatAi {
-  run(model: string, input: Record<string, unknown>): Promise<unknown>;
-}
-
 /** Workers AI's categories for some places (the name and its short address only: never the note), by index; one
  *  it didn't answer for, or answered outside the taxonomy, is その他. Throws when the call fails, the answer isn't
  *  JSON or holds none of them (the places are tried again next tick). */
-export async function aiCats(ai: CatAi, xs: readonly { name: string; short: string }[]): Promise<{ cat: PlaceCat; sub: string }[]> {
+export async function aiCats(ai: AiModel, xs: readonly { name: string; short: string }[]): Promise<{ cat: PlaceCat; sub: string }[]> {
   const lines = xs.map((x, i) => `${i}\t${x.name.replace(/[\t\n]/g, ' ').slice(0, 80)}\t${x.short.replace(/[\t\n]/g, ' ').slice(0, 40)}`).join('\n');
-  const out = await ai.run(CAT_MODEL, {
-    messages: [{ role: 'system', content: CAT_SYSTEM }, { role: 'user', content: lines }],
-    response_format: { type: 'json_schema', json_schema: CAT_SCHEMA },
-    chat_template_kwargs: { enable_thinking: false },
-    temperature: 0,
-    max_tokens: 40 * xs.length + 50
-  });
-  const o = out as { response?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
-  let r: unknown = o?.response ?? o?.choices?.[0]?.message?.content;
-  if (typeof r === 'string') {
-    const a = r.indexOf('{'), b = r.lastIndexOf('}');
-    r = a >= 0 && b > a ? JSON.parse(r.slice(a, b + 1)) : null;
-  }
-  if (!isRec(r) || !Array.isArray(r.items)) throw Object.assign(new Error('not an answer'), { name: 'ai_answer' });
+  const r = aiAnswer(await ai.run(CAT_MODEL, aiJsonInput(CAT_SYSTEM, lines, CAT_SCHEMA, 40 * xs.length + 50)));
+  if (!r || !Array.isArray(r.items)) throw Object.assign(new Error('not an answer'), { name: 'ai_answer' });
   const res = xs.map((): { cat: PlaceCat; sub: string } => ({ cat: 'その他', sub: '' }));
   let n = 0;
   for (const it of r.items) {
@@ -690,7 +675,7 @@ export class PlacesCore {
 /** What a tick needs from outside (the object's: storeObject.ts). */
 export interface TickDeps {
   core: PlacesCore;
-  ai?: CatAi;
+  ai?: AiModel;
   now(): number;
 }
 

@@ -10,7 +10,7 @@
 //   contract/grade.ts gradeOf, the phone's check too).
 // - **Nothing kept:** the sentence and the answer are never written anywhere (no object, log or console). The log's
 //   `grade` event carries the length, the time and the outcome.
-import { aiRoute, type AiEnv } from './aiRoute.ts';
+import { aiAnswer, aiJsonInput, aiRoute, type AiEnv, type AiModel } from './aiRoute.ts';
 import { jsonCapped } from './body.ts';
 import { errName } from './log.ts';
 import { waseiOf } from './wasei.ts';
@@ -70,12 +70,7 @@ const SCHEMA = {
   required: ['verdict', 'fixed', 'natural', 'also', 'tip', 'target_used']
 } as const;
 
-/** What the route needs from Workers AI (the `AI` binding). */
-export interface GradeAi {
-  run(model: string, input: Record<string, unknown>): Promise<unknown>;
-}
-
-export type GradeEnv = AiEnv<GradeAi>;
+export type GradeEnv = AiEnv<AiModel>;
 
 /** `run()`, and again if it hasn't answered in `ms`: the first answer, which call gave it, and whether a second
  *  started. A failure waits for the other call, if one is running. Pure (timers only). */
@@ -108,25 +103,9 @@ export function hedge<T>(run: () => Promise<T>, ms: number): Promise<{ out: T; w
   });
 }
 
-/** The model's answer as an object: Workers AI gives `response` parsed (json_schema) or as text, or an OpenAI-style
- *  `choices`; null when it isn't JSON. */
-function answerOf(out: unknown): Record<string, unknown> | null {
-  const o = out as { response?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
-  let r: unknown = o?.response ?? o?.choices?.[0]?.message?.content;
-  if (typeof r === 'string') {
-    const a = r.indexOf('{'), b = r.lastIndexOf('}');
-    try {
-      r = a >= 0 && b > a ? JSON.parse(r.slice(a, b + 1)) : null;
-    } catch {
-      return null;
-    }
-  }
-  return r && typeof r === 'object' && !Array.isArray(r) ? (r as Record<string, unknown>) : null;
-}
-
 /** The model's raw answer made safe to show (contract/grade.ts gradeOf), or null (not an answer: 502). Pure. */
 export function cleanGrade(out: unknown, s: string): Grade | null {
-  const j = answerOf(out);
+  const j = aiAnswer(out);
   return j && gradeOf({ ...j, used: j.target_used }, s);
 }
 
@@ -163,16 +142,7 @@ export function gradeRoute(req: Request, env: GradeEnv): Promise<Response> {
     if (!(await env.spend(role))) return log(429, f.s.length, 'capped');
     try {
       const a0 = env.now();
-      const input = {
-        messages: [
-          { role: 'system', content: GRADE_SYSTEM },
-          { role: 'user', content: `Target word: "${f.t}"\n<s>${f.s.replace(/<\/?s>/gi, '')}</s>` }
-        ],
-        response_format: { type: 'json_schema', json_schema: SCHEMA },
-        chat_template_kwargs: { enable_thinking: false },
-        temperature: 0,
-        max_tokens: 300
-      };
+      const input = aiJsonInput(GRADE_SYSTEM, `Target word: "${f.t}"\n<s>${f.s.replace(/<\/?s>/gi, '')}</s>`, SCHEMA, 300);
       const h = await hedge(() => ai.run(GRADE_MODEL, input), HEDGE_MS);
       const out = cleanGrade(h.out, f.s);
       const how = h.hedged ? { hedged: true as const, won: h.won } : {};

@@ -13,7 +13,8 @@ import { adminRoute, apiRoute, pairLimiter } from './storeRoute.ts';
 import { logHealthRoute, logRoute } from './logRoute.ts';
 import { logDo, record, room, sinkOf } from './objects.ts';
 import { STT_DAY_MAX, sttRoute, type SttAi } from './sttRoute.ts';
-import { GRADE_DAY_MAX, gradeRoute, type GradeAi } from './gradeRoute.ts';
+import { GRADE_DAY_MAX, gradeRoute } from './gradeRoute.ts';
+import type { AiModel } from './aiRoute.ts';
 import { HIKE_DAY_MAX, hikeRoute } from './hikeRoute.ts';
 import { isPushPath, pushRoute } from './pushRoute.ts';
 import { HIKE, HIMG_DAY_MAX, IMG_DAY_MAX, imgGetRoute, imgPostRoute } from './img.ts';
@@ -62,7 +63,7 @@ export interface Env {
   WX_LAT?: string;
   WX_LON?: string;
   /** Workers AI (`/stt`, sttRoute.ts; `/grade`, gradeRoute.ts); `*_OFF` `1`: refused; `*_DAY_MAX`: a role's calls a UTC day. */
-  AI?: SttAi & GradeAi;
+  AI?: SttAi & AiModel;
   STT_OFF?: string;
   STT_DAY_MAX?: string;
   GRADE_OFF?: string;

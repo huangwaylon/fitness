@@ -15,6 +15,37 @@ export interface AiEnv<A> extends KeyedEnv {
   now(): number;
 }
 
+/** A Workers AI text model (the `AI` binding): /grade's and the places' categories. */
+export interface AiModel {
+  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+}
+
+/** A text model's input for one JSON answer: the system and user messages, the answer's JSON schema, temperature 0,
+ *  no thinking, at most `maxTokens`. */
+export const aiJsonInput = (system: string, user: string, schema: object, maxTokens: number): Record<string, unknown> => ({
+  messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+  response_format: { type: 'json_schema', json_schema: schema },
+  chat_template_kwargs: { enable_thinking: false },
+  temperature: 0,
+  max_tokens: maxTokens
+});
+
+/** The model's answer as an object: Workers AI gives `response` parsed (json_schema) or as text, or an OpenAI-style
+ *  `choices`; null when it isn't a JSON object. */
+export function aiAnswer(out: unknown): Record<string, unknown> | null {
+  const o = out as { response?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
+  let r: unknown = o?.response ?? o?.choices?.[0]?.message?.content;
+  if (typeof r === 'string') {
+    const a = r.indexOf('{'), b = r.lastIndexOf('}');
+    try {
+      r = a >= 0 && b > a ? JSON.parse(r.slice(a, b + 1)) : null;
+    } catch {
+      return null;
+    }
+  }
+  return r && typeof r === 'object' && !Array.isArray(r) ? (r as Record<string, unknown>) : null;
+}
+
 type AiErr = 'off' | 'too_large' | 'bad_request' | 'capped' | 'ai';
 
 export interface AiCall<A> {

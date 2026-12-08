@@ -2,7 +2,8 @@
 // model, the day's cap (the log object's caps table), the off switch, the model's call and its answer sanitised
 // (cleanGrade); the sentence passed as data; nothing of the sentence or the answer kept or logged.
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { GRADE_MAX, GRADE_MODEL, GRADE_SYSTEM, HEDGE_MS, cleanGrade, gradeRoute, hedge, usedIn, type GradeAi, type GradeEnv } from '../src/gradeRoute.ts';
+import { GRADE_MAX, GRADE_MODEL, GRADE_SYSTEM, HEDGE_MS, cleanGrade, gradeRoute, hedge, usedIn, type GradeEnv } from '../src/gradeRoute.ts';
+import type { AiModel } from '../src/aiRoute.ts';
 import { WASEI, waseiOf } from '../src/wasei.ts';
 import { safeTip, TIP_MAX } from '../../app/src/lib/contract/grade.ts';
 import { LogCore, type RelayEvent } from '../src/log.ts';
@@ -19,7 +20,7 @@ const ANSWER = { verdict: 'tip', fixed: 'I like apples.', natural: 'I love apple
 let now: number;
 let logged: RelayEvent[];
 let log: LogCore;
-let ai: { run: Mock<GradeAi['run']> };
+let ai: { run: Mock<AiModel['run']> };
 const env = (o: Partial<GradeEnv> = {}): GradeEnv => ({
   allowed: ORIGIN, off: false, roleOf: (k) => keyOwner(k, keys), spend: async (r) => log.spend(`grade:${r}`, 3),
   ai, log: (evs) => logged.push(...evs), now: () => now, ...o
@@ -35,7 +36,7 @@ beforeEach(() => {
   logged = [];
   const db = memSql();
   log = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now });
-  ai = { run: vi.fn<GradeAi['run']>(async () => { now += 1300; return chat(ANSWER); }) };
+  ai = { run: vi.fn<AiModel['run']>(async () => { now += 1300; return chat(ANSWER); }) };
 });
 
 describe('POST /grade', () => {
@@ -143,9 +144,9 @@ describe('the hedge: a second identical call after HEDGE_MS without an answer, t
   /** A model whose calls answer (or fail) after these ms, in order. */
   const slow = (...ms: (number | [number, 'fail'])[]) => {
     let i = 0;
-    return { run: vi.fn<GradeAi['run']>(() => { const m = ms[i++]!; return new Promise((ok, no) => setTimeout(() => (Array.isArray(m) ? no(new Error('boom')) : ok(chat(ANSWER))), Array.isArray(m) ? m[0] : m)); }) };
+    return { run: vi.fn<AiModel['run']>(() => { const m = ms[i++]!; return new Promise((ok, no) => setTimeout(() => (Array.isArray(m) ? no(new Error('boom')) : ok(chat(ANSWER))), Array.isArray(m) ? m[0] : m)); }) };
   };
-  const run = async (model: { run: Mock<GradeAi['run']> }, untilMs: number, spend = vi.fn(async () => true)) => {
+  const run = async (model: { run: Mock<AiModel['run']> }, untilMs: number, spend = vi.fn(async () => true)) => {
     const p = gradeRoute(post(), env({ ai: model, spend, now: () => Date.now() }));
     await vi.advanceTimersByTimeAsync(untilMs);
     const r = await p;
