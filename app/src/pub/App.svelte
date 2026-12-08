@@ -55,9 +55,10 @@
 {#if view.k === 'ok'}
   {@const v = view}
   <main class="app" data-pub="ok">
+    <!-- (the switch on its own row, as on the messages': beside the title it pushed it off centre, 20–29 px at 375–393) -->
     <div class="top">
-      {#snippet lang()}<LangSwitch />{/snippet}
-      <NavBar pad title={pick(S.title, L)} trailing={lang} />
+      <NavBar pad title={pick(S.title, L)} />
+      <div class="lang ok"><LangSwitch /></div>
     </div>
     <div class="pane" id="pub-panel">
       <div class="tab" hidden={tab !== 'list'}><List share={v.share} onopen={(t) => (open = t)} /></div>
@@ -99,6 +100,7 @@
   .tab[hidden] { display: none; }
   .msg { background: var(--bg); }
   .lang { display: flex; justify-content: flex-end; padding: calc(var(--ui-top) + 8px) calc(12px + var(--safe-right)) 0 12px; }
+  .lang.ok { padding-top: 0; padding-bottom: 6px; }
   .state { flex: 1; display: grid; place-items: center; padding: 16px calc(16px + var(--safe-right)) calc(var(--safe-bottom) + 48px) calc(16px + var(--safe-left)); }
   .gone { width: min(360px, 100%); display: grid; justify-items: center; gap: 8px; text-align: center; padding: 22px 18px; }
   .gone h1 { margin: 0; font-size: var(--fs-talk); }

@@ -30,7 +30,8 @@ itself every 90 ms when no frame drew (`simTick`; over the resting 12 fps frame,
 
 After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-logic` ×6 (every test), `e2e-render` (advisory),
 `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`),
-`timings` (`npm run e2e:timings`; `scripts/e2e-missed.ts`). *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic
+`timings` (`npm run e2e:timings`; `scripts/e2e-missed.ts`), `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its
+own build; the umeway site publishes from the deployed commit nightly). *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic
 tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
 
 - **The gate** (`npm run e2e:impact` previews): `e2e/gate.json` (15 stable files); the specs the push **changed**, each

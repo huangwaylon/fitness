@@ -3,7 +3,8 @@
 # changes are reviewed with the code it builds.
 #
 # Builds the friends' trail viewer (`npm run build:pub`) from the fitness commit live on island-fund.pages.dev and
-# deploys it at /trails/, beside this repo's own files at the root (the calendar at /ume/ …). The viewer holds no share:
+# deploys it at /trails/, beside this repo's own files at the root (/ume/, the calendar, is umeway/ume's own Pages site,
+# not this deploy's). The viewer holds no share:
 # a visit reads the relay live (`POST /share`), so this needs no secret. Nightly (the viewer follows fitness's deploys
 # within a day) and by hand (Actions › Publish › Run workflow). This repo: Settings › Pages › Source: GitHub Actions.
 name: Publish

@@ -83,6 +83,11 @@ test('the list, a trail page, its photos full screen; nothing kept', async ({ pa
   await expect(page.locator('[data-trail="utsukushigahara"] img')).toHaveAttribute('src', `${RELAY}/share/p/${TOKEN}/utsukushigahara/1?s=th`);
   await expect(page.locator('[data-trail="snow-lake"] [data-missing]')).toBeVisible();
   await expect(page.locator('[data-trail="utsukushigahara"] [data-access]')).toBeVisible();
+  // the title centred on the screen (the language switch on its own row, never beside it)
+  const off = () => page.locator('[data-pub="ok"] .navbar .ttl').evaluate((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); });
+  expect(await off()).toBeLessThan(1.5);
+  await page.setViewportSize({ width: 375, height: 667 });
+  expect(await off()).toBeLessThan(1.5);
 
   await page.locator('[data-trail="utsukushigahara"]').click();
   const t = page.locator('[data-pub-trail="utsukushigahara"]');

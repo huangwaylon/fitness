@@ -1,6 +1,7 @@
 # umeway.github.io
 
-Our small shared site. `/ume/` is the calendar; `/trails/` is the friends' trail viewer.
+Our small shared site. `/trails/` is the friends' trail viewer, deployed from here. `/ume/`, the calendar, is a
+separate repo ([umeway/ume](https://github.com/umeway/ume)) with its own Pages site.
 
 `/trails/` opens only with a link, `https://umeway.github.io/trails/#<token>`. The page reads our relay live, and
 answers only while the share is on and unexpired; otherwise it says 「リンクを確認してください」 or 「この共有は終了しました」.
