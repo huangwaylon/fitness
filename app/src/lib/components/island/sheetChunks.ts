@@ -20,7 +20,6 @@ import { english } from '#lib/english/open.svelte.ts';
 import { week } from '#lib/store/week.svelte.ts';
 
 export const loadPanel = lazy(() => import('../panel/IslandPanel.svelte'));
-export const loadZukan = lazy(() => import('../kiroku/ZukanSheet.svelte'));
 export const loadSettings = lazy(() => import('../panel/SettingsSheet.svelte'));
 
 /** In prefetchSheets' order: the phones' first openings over 30 days (perf.sheet, 2026-11-23), most first. */
@@ -40,7 +39,8 @@ const CHUNKS = {
   money: () => (week.guest ? Promise.resolve() : moneySheet.prefetch()),
   // (and the list's copy read in: the first open's rows at once, no fetch till then)
   places: () => Promise.all([placesSheet.prefetch(), import('#lib/places/store.svelte.ts').then((m) => m.places.prime())]),
-  zukan: () => loadZukan(true),
+  // (ずかん's levels in 設定: kiroku/ZukanLevel)
+  zukan: () => import('../kiroku/ZukanLevel.svelte'),
   shares: () => sharesSheet.prefetch()
 } satisfies Record<string, () => Promise<unknown>>;
 export type SheetChunk = keyof typeof CHUNKS;

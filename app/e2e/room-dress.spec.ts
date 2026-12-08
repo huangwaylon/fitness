@@ -1,5 +1,5 @@
 // Dressing up, clocks and gadgets in a room (docs/design.md "The tent": Sit, lie and switch; tent/toggles.ts): a
-// mirror walked up to, a look and a twirl, then すがた (look/DressSheet), ‹ back in the room; a clothes wardrobe the
+// mirror walked up to, a look and a twirl, then すがた (look/DressSheet), ✕ back in the room; a clothes wardrobe the
 // same, the guest's too, a fridge still peeked into; a clock says the Tokyo time (pinned by ?date); a lucky cat beckons,
 // a dharma wobbles, the confetti machine throws confetti, a bin gets a toss, the plasma ball glows.
 //   SHOTS=/tmp/wave2/c npx playwright test room-dress --project=webkit   the mirror's look, the sheet, a clock, a lucky cat
@@ -54,7 +54,7 @@ async function tapPiece(page: Page, p: Piece, touch: boolean) {
 }
 const ctxOf = (browser: import('@playwright/test').Browser, touch: boolean) => browser.newContext({ ...VIEW, hasTouch: touch });
 
-test('a mirror: walked up to, a look and a twirl, then すがた over the room; ‹ closes it, back in the room', async ({ browser, browserName }) => {
+test('a mirror: walked up to, a look and a twirl, then すがた over the room; ✕ (its one way out) closes it, back in the room', async ({ browser, browserName }) => {
   const touch = browserName === 'webkit', ctx = await ctxOf(browser, touch), a = await ctx.newPage();
   const [mirror] = (await furnished(a, ['f12891'])).filter((p) => p.item === 'f12891');
   await tapPiece(a, mirror, touch);
@@ -64,7 +64,9 @@ test('a mirror: walked up to, a look and a twirl, then すがた over the room; 
   await expect(sheet(a).locator('[data-look-page]')).toBeVisible({ timeout: 6000 });
   expect(await te(a, (t) => t.dressing())).toBe(true);
   await snap(a, 'dress-sheet');
-  const back = sheet(a).locator('.titlebar .back');
+  // ✕ only: one level, no ‹ doing the same
+  await expect(sheet(a).locator('.titlebar [data-nav-back]')).toHaveCount(0);
+  const back = sheet(a).locator('.titlebar [data-nav-close]');
   await (touch ? back.tap() : back.click());
   await expect(sheet(a)).toHaveCount(0);
   expect(await te(a, (t) => t.dressing())).toBe(false);

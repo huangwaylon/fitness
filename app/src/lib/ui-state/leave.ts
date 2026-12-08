@@ -30,11 +30,12 @@ export function trackLeaves(): void {
 }
 
 /** Back to the island: `history.back()` when it's the entry under this one, else the island in this one's place.
- *  `query`: the island's URL query when replacing (a room keeps the e2e's and the demo's params). @public (the rooms', the
- *  routes') */
-export function leave({ query = '', restore: then }: { query?: string; restore?: () => void } = {}): void {
+ *  `query`: the island's URL query when replacing (a room keeps the e2e's and the demo's params); `replace`: always in
+ *  this one's place (/pair: reached by a replace, so the entry under it is whatever was before the island). @public (the
+ *  rooms', the routes') */
+export function leave({ query = '', restore: then, replace = false }: { query?: string; restore?: () => void; replace?: boolean } = {}): void {
   restore = then ?? null;
-  if (islandBehind) history.back();
+  if (islandBehind && !replace) history.back();
   else void goto(resolve('/') + (query ? `?${query.replace(/^\?/, '')}` : ''), { replace: true });
 }
 

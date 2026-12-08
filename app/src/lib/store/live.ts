@@ -159,8 +159,8 @@ export class LiveBackend implements Backend {
     if (!getKey() || keyFromHash(location.hash)) {
       // Not paired yet, or opened from a `#key=…` link: the pair page takes it from here (and keeps the hash).
       h.status = 'ready';
-      // replaceState: the `/#key=…` entry must not stay in back/forward history
-      await goto(resolve('/pair') + (keyFromHash(location.hash) ? location.hash : ''), { replaceState: true });
+      // replace: the `/#key=…` entry must not stay in back/forward history
+      await goto(resolve('/pair') + (keyFromHash(location.hash) ? location.hash : ''), { replace: true });
       return;
     }
     this.#start();
@@ -235,7 +235,7 @@ export class LiveBackend implements Backend {
       log('auth.lost', { from: 'refresh' }, 2);
       persistLog();
       // (replacing this page: back never returns to an island that can't load without its key)
-      await goto(resolve('/pair'), { replaceState: true });
+      await goto(resolve('/pair'), { replace: true });
       return;
     }
     // offline is the phone's (a train, a lift): info; anything else a warning
@@ -491,7 +491,7 @@ export class LiveBackend implements Backend {
       log('auth.lost', { from: 'flush' }, 2);
       persistLog();
       // (replacing this page: back never returns to an island that can't load without its key)
-      await goto(resolve('/pair'), { replaceState: true });
+      await goto(resolve('/pair'), { replace: true });
       return;
     }
     if (r.error) this.#host.offline = true;

@@ -477,7 +477,7 @@
           {:else}<span class="price"><span class="mini" aria-hidden="true"><OfficialArt key={findArt('cowrie')} size={16} /></span>{formatNum(buyPrice(pick) ?? 0)}</span>{/if}
         </div>
         <button type="button" class="btn small" data-shop-card-buy data-sfx="self" aria-disabled={!!why} onclick={buyPicked}>{t('world.shop.buy')}</button>
-        <NavButton kind="close" data-shop-card-close onclick={() => ((pick = null), hush())} />
+        <NavButton kind="close" to={itemName(pick)} data-shop-card-close onclick={() => ((pick = null), hush())} />
       </section>
     {/if}
     <div class="foot" data-toast-floor bind:this={foot}>

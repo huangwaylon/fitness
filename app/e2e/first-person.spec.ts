@@ -87,7 +87,7 @@ for (const room of ROOMS) {
     expect((await r(page, (h) => h.fpv()))!.inside).toBe(false);
     // kept on this phone: on, out and back in, it's at the eyes from the first frame; off, it's off
     await eyeBtn.click();
-    await page.getByRole('button', { name: 'しまへ' }).click();
+    await page.getByRole('button', { name: 'しまに戻る' }).click();
     await expect(page).toHaveURL(islandURL());
     await open(page);
     await expect(page.locator('[data-fpv]')).toHaveAttribute('data-fpv', 'on');
@@ -158,7 +158,7 @@ for (const room of ROOMS) {
     const f4 = (await r(page, (h) => h.fpv()))!, want = f3.yaw + (150 * (130 * Math.PI)) / 180 / box.width;
     expect(Math.abs(Math.atan2(Math.sin(f4.yaw - want), Math.cos(f4.yaw - want)))).toBeLessThan(0.01);
     // kept on this phone: out to the island and back in, the same lens from the first frame
-    await page.getByRole('button', { name: 'しまへ' }).click();
+    await page.getByRole('button', { name: 'しまに戻る' }).click();
     await expect(page).toHaveURL(islandURL());
     await page.goto(room.path + Q + '&fpv=1');
     await page.waitForFunction((h) => ((window as unknown as Record<string, R | undefined>)[h]?.stats()?.frames ?? 0) > 0, room.hook);

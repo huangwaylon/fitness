@@ -9,8 +9,7 @@
   // Only when sync is not ok, the sync chip centred under the row; under it, while 設定's 季節 is on, its chip. The
   // panel, the popups and every sheet are their own chunks, loaded on first open.
   import { onMount } from 'svelte';
-  import { replaceState } from '$app/navigation';
-  import { page } from '$app/state';
+  import { replaceUrl } from '#lib/ui-state/leave.ts';
   import Lazy from '../ui/Lazy.svelte';
   import SyncPill from '../ui/SyncPill.svelte';
   import PreviewPill from './PreviewPill.svelte';
@@ -27,7 +26,7 @@
   import { kenkou } from '../health/open.svelte.ts';
   import { sharesSheet } from '../shares/open.svelte.ts';
   import { botsSheet, listenOpen, openIts, openTodo } from '../bots/open.svelte.ts';
-  import { loadPanel, loadSettings, loadZukan, prefetchSheets } from './sheetChunks.ts';
+  import { loadPanel, loadSettings, prefetchSheets } from './sheetChunks.ts';
 
   interface Props {
     /** Today's ベル so far, both people (the ベル row's label and the flash; shown in full in ごほうび). */
@@ -36,19 +35,15 @@
     balance: number;
     /** Bindable: the panel is open (the island pauses under it). */
     panelOpen?: boolean;
-    /** Bindable: ずかん, せってい open (the island pauses under them too). */
-    zukanOpen?: boolean;
+    /** Bindable: せってい open (ずかん's levels in it; the island pauses under it too). */
     settingsOpen?: boolean;
     /** The page's timer (cleared with the page). */
     later: (fn: () => void, ms: number) => void;
   }
-  let { today, balance, panelOpen = $bindable(false), zukanOpen = $bindable(false), settingsOpen = $bindable(false), later }: Props = $props();
+  let { today, balance, panelOpen = $bindable(false), settingsOpen = $bindable(false), later }: Props = $props();
   /** Mounted from the first open on (each keeps its state between opens). */
   let opened = $state(false);
-  let zukanMounted = $state(false);
   let settingsMounted = $state(false);
-  /** ずかん (opened from 設定's row, its only door) going back by ‹: 設定 reopens where it was. */
-  let settingsResume = $state(false);
   // every sheet's chunk ahead of its first tap, once the island is in and the worker serves them
   onMount(prefetchSheets);
   /** A one-time param read: it goes (a reload opens the island as ever), the rest of the query stays as it was written;
@@ -57,7 +52,7 @@
     if (new URLSearchParams(location.search).get(k) !== v) return false;
     let q = location.search;
     for (const [a, b] of [[k, v], ...more]) if (b) q = q.replace(new RegExp(`([?&])${a}=${b}(&|$)`), (_, x: string, y: string) => (y ? x : ''));
-    replaceState(location.pathname + q.replace(/^\?$/, '') + location.hash, page.state);
+    void replaceUrl(location.pathname + q.replace(/^\?$/, '') + location.hash);
     return true;
   }
   // the old /jar page (`?panel=rewards`): the panel open at once; a notification's `?open=its`: ボット on 保養所, its
@@ -103,11 +98,8 @@
 {#if opened}
   <Lazy floating load={() => loadPanel(true)}>{#snippet children(IslandPanel)}<IslandPanel bind:open={panelOpen} />{/snippet}</Lazy>
 {/if}
-{#if zukanMounted}
-  <Lazy floating load={() => loadZukan(true)}>{#snippet children(ZukanSheet)}<ZukanSheet bind:open={zukanOpen} onback={() => (settingsResume = settingsOpen = true)} />{/snippet}</Lazy>
-{/if}
 {#if settingsMounted}
-  <Lazy floating load={() => loadSettings(true)}>{#snippet children(SettingsSheet)}<SettingsSheet bind:open={settingsOpen} bind:resume={settingsResume} onzukan={() => { zukanMounted = true; zukanOpen = true; }} />{/snippet}</Lazy>
+  <Lazy floating load={() => loadSettings(true)}>{#snippet children(SettingsSheet)}<SettingsSheet bind:open={settingsOpen} />{/snippet}</Lazy>
 {/if}
 <!-- 旅行's and 結婚式's sheets, lazySheets from their first opening (the menu's pills) -->
 {#if trips.Sheet}<trips.Sheet bind:open={trips.open} />{/if}

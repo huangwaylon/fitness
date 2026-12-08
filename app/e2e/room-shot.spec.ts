@@ -27,7 +27,7 @@ test('the room bare: the buttons and the hint hidden, a drag still turns the cam
   await page.goto('tent' + Q);
   await roomUp(page, 'tent', { timeout: 15_000 });
   await tentStill(page, 15_000);
-  const chrome = [page.getByRole('button', { name: 'しまへ' }), page.locator('[data-fpv]'), page.locator('[data-tent-edit-open]'), page.locator('[data-tent-lights]'), page.locator('[data-room-bare]')];
+  const chrome = [page.getByRole('button', { name: 'しまに戻る' }), page.locator('[data-fpv]'), page.locator('[data-tent-edit-open]'), page.locator('[data-tent-lights]'), page.locator('[data-room-bare]')];
   for (const c of chrome) await expect(c).toBeVisible();
   // the pair's hits are 44 × 44 (design.md: controls ≥ 44px; they were 44 × 40)
   for (const b of await page.locator('[data-room-bare], [data-face-cam]').all()) expect((await b.boundingBox())!.height).toBe(44);
@@ -83,7 +83,7 @@ test('the museum bare too: hidden, a tap back', async ({ page, browserName }) =>
   await tap(page, browserName, page.locator('[data-room-bare]'));
   await expect(page.locator('main[data-bare]')).toBeVisible();
   await expect(page.locator('[data-fpv]')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'しまへ' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'しまに戻る' })).toBeHidden();
   const box = (await page.locator('canvas').first().boundingBox())!;
   await tap(page, browserName, [box.x + box.width / 2, box.y + box.height / 2]);
   await expect(page.locator('main[data-bare]')).toHaveCount(0);

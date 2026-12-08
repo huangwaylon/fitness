@@ -214,7 +214,7 @@
 
   <!-- writing, the face gets the room 「もどる」 had (やめる and Esc go back): from the visible part's top, under the safe area -->
   <span class="edge" bind:this={edge} aria-hidden="true"></span>
-  {#if !writing}<div class="back" data-board-back><NavButton kind="back" text={t('common.back')} onclick={back} /></div>{/if}
+  {#if !writing}<div class="back" data-board-back><NavButton kind="back" text={t('board.out')} to={t('board.out')} float onclick={back} /></div>{/if}
 
   {#if box && ready}
     <!-- the notes: a button over each (its text for a screen reader; what's drawn is the canvas); inert while writing -->
@@ -243,7 +243,7 @@
     {:else if picked}
       <div class="read" data-board-read={picked.id}>
         <div class="who"><b>{board.author(picked.who).name}</b><span>{postDate(picked.p)}{picked.at > picked.p ? ` · ${t('board.edited')}` : ''}</span>
-          <NavButton kind="close" onclick={() => (face.selected = null)} /></div>
+          <NavButton kind="close" to={t('board.field')} onclick={() => (face.selected = null)} /></div>
         <p class="text">{picked.t}</p>
         {#if board.mayEdit(picked) || board.mayRemove(picked)}
         <div class="row">

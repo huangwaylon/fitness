@@ -108,7 +108,7 @@
     <!-- ‹ only with phrases to go back to (none kept: ✕ closes) -->
     {#if writing && recent.length}<NavButton kind="back" label={t('say.back')} onclick={() => (writing = false)} />{/if}
     <b class="title">{t('say.title')}</b>
-    <span class="x" data-say-close><NavButton kind="close" onclick={() => onclose()} /></span>
+    <span class="x" data-say-close><NavButton kind="close" to={t('say.title')} onclick={() => onclose()} /></span>
   </div>
   {#if !writing}
     <div class="recent" role="group" aria-label={t('say.recent')}>

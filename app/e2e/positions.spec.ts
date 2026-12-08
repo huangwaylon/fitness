@@ -29,9 +29,9 @@ async function goIn(page: Page, id: 'shop' | 'museum') {
   await expect(page).toHaveURL(new RegExp(`/${id}/?\\?`), { timeout: 20_000 });
   await expect(page.locator(id === 'shop' ? '[data-shop]' : '[data-museum]')).toBeVisible();
 }
-/** Out by ‹ しまへ. */
+/** Out by ‹ しま. */
 async function goOut(page: Page) {
-  await page.getByRole('button', { name: 'しまへ' }).click();
+  await page.getByRole('button', { name: 'しまに戻る' }).click();
   await expect(page).toHaveURL(islandURL());
   // (the URL comes before the island's mount: __world read at once was undefined, "reading 'exit'", in the full tier)
   await page.waitForFunction(() => (window as unknown as { __world?: unknown }).__world);

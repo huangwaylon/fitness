@@ -27,7 +27,7 @@
 <div class="scrim" data-tent-letter={rating.total} data-badge={rating.badge ?? 'none'} role="presentation"
   onpointerdown={(e) => e.target === e.currentTarget && onclose()}>
   <div class="letter" role="dialog" aria-modal="true" aria-labelledby="hha-head">
-    <span class="x"><NavButton kind="close" data-hha-close onclick={onclose} /></span>
+    <span class="x"><NavButton kind="close" to={t('tent.hha.sender')} data-hha-close onclick={onclose} /></span>
     <p class="sender" id="hha-head">{t('tent.hha.sender')}</p>
     <p class="lead">{t('tent.hha.lead')}</p>
     <div class="badge" class:none={!rating.badge}>

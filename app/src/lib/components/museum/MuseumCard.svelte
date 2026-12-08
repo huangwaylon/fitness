@@ -65,7 +65,7 @@
     <span class="who" data-museum-finder={who}><Avatar worn person={who} villager={villagers[who]} size={18} />{t('zukan.foundBy', { date, name: finder })}</span>
     <span class="n" data-museum-times>{t('zukan.times', { n })}</span>
   </div>
-  <span class="x"><NavButton kind="close" onclick={onclose} /></span>
+  <span class="x"><NavButton kind="close" to={nameJa} onclick={onclose} /></span>
 </div>
 
 <style>

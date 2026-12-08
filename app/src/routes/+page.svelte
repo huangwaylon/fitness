@@ -46,10 +46,9 @@
   const IslandScene = $derived(sceneC.get(true));
 
   let panelOpen = $state(false);
-  let zukanOpen = $state(false);
   let settingsOpen = $state(false);
   /** A full-height sheet is open: the island pauses under it, no coins fly. */
-  const sheetOpen = $derived(panelOpen || kenkou.open || zukanOpen || settingsOpen || trips.open || weddingSheet.open || todoSheet.open || hiking.open || placesSheet.open || english.open || moneySheet.open || botsSheet.open || sharesSheet.open);
+  const sheetOpen = $derived(panelOpen || kenkou.open || settingsOpen || trips.open || weddingSheet.open || todoSheet.open || hiking.open || placesSheet.open || english.open || moneySheet.open || botsSheet.open || sharesSheet.open);
   /** しずえ's box's height while it shows: the island's say button (bottom right) stands over it. */
   let newsH = $state(0);
 
@@ -150,7 +149,7 @@
     <!-- DOM order = focus / VoiceOver order = the visual order: the heading, today's ベル, the health button beside it, the scene (trees,
          villagers), then しずえ's box at the bottom. All are absolutely placed, so the order costs no layout; the stacking
          comes from the --z-* scale (tokens.css). -->
-    <Hud today={view.wallet.today} balance={view.wallet.balance} bind:panelOpen bind:zukanOpen bind:settingsOpen {later} />
+    <Hud today={view.wallet.today} balance={view.wallet.balance} bind:panelOpen bind:settingsOpen {later} />
     <!-- (covered till the scene is in: the coins fly from its fruit) -->
     <HudCoins {view} covered={sheetOpen || ui.overlay || !IslandScene} {later} />
     <div class="top">

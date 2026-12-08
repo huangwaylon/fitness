@@ -2,12 +2,15 @@
   // 設定 (docs/design.md "Settings"): the HUD's menu's ⚙ (the card's header) opens it, full height like the island panel,
   // at once (Sheet's `pop`). One scroller: プロフィール (read-only, a row a person: ProfileSection), 姿 (the look's
   // portrait, the よびな; 変更 → the 姿 level: the closet and the villagers, one dresser), サウンド, 言語 (one dropdown), 季節 (the whole island's look: SeasonSection),
-  // and 図鑑 (one row: this closes, the ずかん's sheet in its place; its ‹ reopens this where it was). ボット and 共有 are the menu's
-  // own tiles (components/bots, components/shares). The island is arranged in /editor, not here. 姿 pushes a level with ‹ (its edits are
-  // sent as it's left, with a 取り消す banner here); ✕, the backdrop and Esc close it, and the next opening starts at its top.
+  // and 図鑑 (one row: ずかん's kinds, a level, and a kind's page one more: kiroku/ZukanLevel, its own chunk). ボット and 共有
+  // are the menu's own tiles (components/bots, components/shares). The island is arranged in /editor, not here. 姿 and
+  // 図鑑 push levels with ‹ (ui-state/levels.svelte.ts: back to where the one under was, the row that opened it focused;
+  // Esc is ‹ there); 姿's edits are sent as it's left, with a 取り消す banner. ✕ and the backdrop close it, and the next
+  // opening starts at its top.
   import Icon from '../ui/Icon.svelte';
-  import { tick, untrack } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
+  import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
+  import type { ZukanKind } from '../kiroku/zukan.ts';
   import NavBar from '../ui/NavBar.svelte';
   import LookPage from '../look/LookPage.svelte';
   import LookPortrait from '../look/LookPortrait.svelte';
@@ -24,25 +27,33 @@
   import { ROSTER } from '#lib/villagers/roster.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
-  import { cue } from '#lib/sound/cues.ts';
   import { mine } from '#lib/ui-state/viewer.ts';
   import { lastSentAt, unsentStuck } from '#lib/sync/queue.ts';
   import { formatSyncTime } from '#lib/i18n/format.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
 
-  /** `resume`: this opening is ずかん's ‹ back (Hud): at 図鑑's row again, where the list was scrolled to. */
-  let { open = $bindable(), onzukan, resume = $bindable(false) }: { open: boolean; onzukan: () => void; resume?: boolean } = $props();
+  let { open = $bindable() }: { open: boolean } = $props();
 
-  /** The levels pushed: すがた. */
-  let stack = $state<'look'[]>([]);
-  const push = $derived(stack.at(-1) ?? null);
+  /** The levels over the list: 姿; 図鑑 (ずかん's kinds) and a kind's page (`z:` and its kind). */
+  type Level = 'look' | 'zukan' | `z:${ZukanKind | 'cast'}`;
   let body: HTMLElement | undefined = $state();
-  let savedTop = 0;
-  /** The list's scroll as 図鑑's row opened ずかん (its ‹ comes back to it). */
-  let zukanTop = 0;
+  let root: HTMLElement | undefined = $state();
+  const levels = new NavLevels<Level>({
+    scroller: () => body,
+    root: () => root,
+    title: (l) => (l === null ? t('title.settings') : l === 'look' ? t('panel.look') : l === 'zukan' ? t('title.zukan') : t(`zukan.kind.${l.slice(2)}`))
+  });
+  const push = $derived(levels.top);
+  const zukanKind = (l: Level | null): ZukanKind | 'cast' | null => (l?.startsWith('z:') ? (l.slice(2) as ZukanKind | 'cast') : null);
+  /** ずかん's levels (their own chunk, loaded as 図鑑's row is touched; in before the level is pushed, so a pop finds
+   *  the row it came from at once). */
+  let ZukanLevel = $state.raw<typeof import('../kiroku/ZukanLevel.svelte').default | null>(null);
+  async function toZukan() {
+    ZukanLevel ??= (await import('../kiroku/ZukanLevel.svelte')).default;
+    levels.go('zukan', '[data-settings-zukan]');
+  }
 
   const view = $derived(week.view);
-  const title = $derived(push ? t(`panel.${push}`) : t('title.settings'));
   /** This phone's villager (the guest's own on the guest's phone). */
   const me = $derived(view ? mine(view) : null);
   const myVillager = $derived(me ? resolveLook({ villager: me.villager, person: me.who }).id : null);
@@ -61,51 +72,22 @@
   const unsent = $derived((void week.view, week.demo ? 0 : unsentStuck(minuteNow().getTime())));
   const sentAt = $derived((void week.view, lastSentAt()));
 
-  async function go(to: 'look') {
-    if (!stack.length) savedTop = body?.scrollTop ?? 0;
-    stack = [...stack, to];
-    await tick();
-    body?.scrollTo({ top: 0 });
-  }
-
-  /** ‹: back to the list, where it was scrolled to, focus on the row it came from. */
-  async function back() {
-    cue('back');
-    const from = push;
-    stack = stack.slice(0, -1);
-    await tick();
-    if (!stack.length) body?.scrollTo({ top: savedTop });
-    document.querySelector<HTMLElement>(`[data-push="${from}"]`)?.focus({ preventScroll: true });
-  }
-
   /** The next open starts at the top. */
   function closed() {
-    stack = [];
-  }
-
-  // Back on 図鑑 when it opens again from there.
-  $effect(() => {
-    if (open && untrack(() => resume)) {
-      resume = false;
-      void tick().then(() => {
-        body?.scrollTo({ top: zukanTop });
-        document.querySelector<HTMLElement>('[data-settings-zukan]')?.focus({ preventScroll: true });
-      });
-    }
-  });
-
-  function toZukan() {
-    zukanTop = body?.scrollTop ?? 0;
-    open = false;
-    onzukan();
+    levels.reset();
   }
 </script>
 
 <Sheet bind:open tunes label={t('title.settings')} variant="pop" onclose={closed} timed="settings">
-  <div class="titlebar"><NavBar {title} onback={push ? back : null} onclose={() => (open = false)} sfx="self" /></div>
-  <div class="panel-body" class:fill={push === 'look'} data-settings bind:this={body}>
+  <div class="titlebar"><NavBar title={levels.title} depth={levels.depth} backTo={levels.under} onback={() => levels.back()} closes={t('title.settings')} onclose={() => (open = false)} sfx="self" /></div>
+  <div class="panel-body" class:fill={push === 'look' || (!!zukanKind(push) && push !== 'z:cast')} data-settings data-level={push ?? 'list'} bind:this={body}>
+    <div class="lvls" bind:this={root}>
+    {#key push}
+    <div class="lvl" in:levelMotion={levels} out:levelMotion={levels}>
     {#if push === 'look' && view}
       <div class="page"><LookPage {view} /></div>
+    {:else if push === 'zukan' || zukanKind(push)}
+      {#if ZukanLevel}<ZukanLevel kind={zukanKind(push)} onopen={(k) => levels.go(`z:${k}`, `[data-zukan="${k}"]`)} />{/if}
     {:else if !push && view && me && worn}
       {#if unsent}
         <div class="card dense"><div class="row" data-unsent={unsent}>
@@ -119,7 +101,7 @@
         <div class="card dense"><div class="row me" data-look-row={worn.kind}>
           <LookPortrait who={me.who} look={worn} size={48} />
           <span class="prl">{me.villagerName}{#if wornName}<small data-look-worn>{wornName}</small>{/if}</span>
-          <button type="button" class="btn small paper" data-push="look" data-sfx="page" onclick={() => go('look')}>{t('panel.change')}</button>
+          <button type="button" class="btn small paper" data-push="look" data-sfx="page" onclick={() => levels.go('look', '[data-push="look"]')}>{t('panel.change')}</button>
         </div></div>
       </section>
       <section class="sec" aria-labelledby="sec-sound"><h3 id="sec-sound" class="sec-label">{t('panel.sound')}</h3><SoundSection /></section>
@@ -127,14 +109,17 @@
       <section class="sec" aria-labelledby="sec-season"><h3 id="sec-season" class="sec-label">{t('panel.season')}</h3><SeasonSection {view} /></section>
       <section class="sec" aria-labelledby="sec-zukan">
         <h3 id="sec-zukan" class="sec-label">{t('title.zukan')}</h3>
-        <button type="button" class="prow go" data-settings-zukan aria-haspopup="dialog" data-sfx="tick" onpointerdown={() => void prefetchSheet('zukan')}
-          onclick={toZukan}>
+        <button type="button" class="prow go" data-settings-zukan data-sfx="page" onpointerdown={() => void prefetchSheet('zukan')}
+          onclick={() => void toZukan()}>
           <span class="ic"><OfficialArt key="critters/agrias-butterfly" size={36} /></span>
           <span class="prl">{t('zukan.open')}</span>
           <span class="chev"><Icon name="chevron-right" size={22} stroke={2.6} /></span>
         </button>
       </section>
     {/if}
+    </div>
+    {/key}
+    </div>
   </div>
 </Sheet>
 
@@ -147,10 +132,11 @@
   .panel-body > :global(*) { flex: none; }
   /* すがた pins its stage and tabs and scrolls its own panel (to the bottom edge): the body holds still */
   .panel-body.fill { overflow: hidden; padding-bottom: 0; }
-  .panel-body.fill > .page { flex: 1; min-height: 0; }
-  /* a pushed level slides in from the right (design.md "Navigation") */
-  .page { display: flex; flex-direction: column; gap: 14px; animation: slide 240ms cubic-bezier(.2, .8, .2, 1); }
-  @keyframes slide { from { opacity: 0; transform: translateX(24%); } to { opacity: 1; transform: none; } }
+  /* the levels: one at a time in the box (levelMotion: the one leaving absolute over the one coming) */
+  .lvls { position: relative; display: flex; flex-direction: column; }
+  .lvl { display: flex; flex-direction: column; gap: 14px; }
+  .panel-body.fill > .lvls, .fill .lvl, .fill .page { flex: 1; min-height: 0; }
+  .page { display: flex; flex-direction: column; gap: 14px; }
 
   /* one section per topic: a small heading over its rows */
   .sec { display: grid; gap: 8px; }

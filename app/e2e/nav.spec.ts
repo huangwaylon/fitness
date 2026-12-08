@@ -5,6 +5,8 @@
 import { expect, test } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
+import { campDoor, camTo, geo } from './island.ts';
+import { roomUp, tapTent } from './rooms.ts';
 import { back, close, expectLands, navState } from './nav.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -13,13 +15,20 @@ const island = async (page: import('./fixtures.ts').Page) => {
   await islandUp(page);
 };
 
-test.fixme('1 設定 → 共有 → ‹ → 設定; ✕ → the island (WP1)', async ({ page }) => {
+// (共有 is the menu's own tile since 2026-12-08: 設定's levels are 姿 and 図鑑)
+test('1 設定 → 図鑑 → a kind → ‹ ‹ → 設定 (Esc as ‹); ✕ → the island (WP1)', async ({ page }) => {
   await island(page);
   await fromMenu(page, 'settings');
-  await page.locator('dialog[open] [data-settings-shares]').click();
-  await expectLands(page, { canBack: true });
+  await page.locator('dialog[open] [data-settings-zukan]').click();
+  await expectLands(page, { title: '図鑑', canBack: true, sheets: 1 });
+  await page.locator('dialog[open] [data-zukan="fish"]').click();
+  await expectLands(page, { canBack: true, sheets: 1 });
   await back(page, 'chevron');
-  await expectLands(page, { title: '設定', canBack: false });
+  await expectLands(page, { title: '図鑑', canBack: true });
+  await expect(page.locator('dialog[open] [data-zukan="fish"]')).toBeFocused();
+  await back(page, 'esc');
+  await expectLands(page, { title: '設定', canBack: false, sheets: 1 });
+  await expect(page.locator('[data-settings-zukan]')).toBeFocused();
   await close(page, 'x');
   await expectLands(page, { sheets: 0 });
 });
@@ -68,11 +77,27 @@ test.fixme('4 お金 設定 → 定期の支出 → ‹ → 設定, ✕ on the r
   await expectLands(page, { title: '設定' });
 });
 
-test.fixme('5 island → tent → ‹ しま: history.length unchanged; goBack never re-enters the tent (WP1)', async ({ page }) => {
+test('5 island → tent → ‹ しま, twice: no entry added past the first visit\'s; goBack never re-enters the tent (WP1)', async ({ page }) => {
+  await page.goto('about:blank');
   await island(page);
+  await page.waitForFunction(() => (window as unknown as { __world?: unknown }).__world);
   const was = (await navState(page)).history;
-  // into the tent by its door, out by 「‹ しま」
-  await expectLands(page, { route: '/', history: was });
+  // into the tent by its door (the camera at the campsite, my villager near the door), out by 「‹ しま」: back to the
+  // island's own entry (history.back: the tent's stays ahead of it, as forward, so the length is the first visit's)
+  const visit = async () => {
+    const g = await geo(page);
+    await camTo(page, g.CAMS.oku);
+    const door = campDoor(g);
+    await page.evaluate(([x, z]) => (window as unknown as { __world: { put(x: number, z: number): void } }).__world.put(x, z), [door[0] + 70, door[1] - 40] as const);
+    await tapTent(page);
+    await expect(page).toHaveURL(/\/tent\?/, { timeout: 30_000 });
+    await roomUp(page, 'tent');
+    await page.getByRole('button', { name: 'しまに戻る' }).click();
+    await expectLands(page, { route: '/', history: was + 1 });
+  };
+  await visit();
+  await visit();
+  // the system's back: off the island to the page before it, never into the tent again
   await page.goBack();
   await expect(page).not.toHaveURL(/\/tent/);
 });
@@ -83,10 +108,18 @@ test.fixme('6 英語 すごろく → /sugoroku → ‹ 英語 → 英語 on す
   await expectLands(page, { sheets: 1 });
 });
 
-test.fixme('7 an undo banner (姿) outlives ✕ (WP1)', async ({ page }) => {
+test('7 an undo banner (姿) outlives ✕ (WP1)', async ({ page }) => {
   await island(page);
+  await fromMenu(page, 'settings');
+  await page.locator('dialog[open] [data-push="look"]').click();
+  await expectLands(page, { title: '姿', canBack: true });
+  await page.locator('dialog[open] [data-look-tab=villager]').click();
+  await page.locator('dialog[open] [data-villager=raymond]').click();
+  // ✕ from the level: the sheet goes, 「姿を変えました」 and its 取り消す stay
   await close(page, 'x');
+  await expectLands(page, { sheets: 0 });
   await expect(page.locator('[data-toast-act]')).toBeVisible();
+  await expect(page.getByRole('button', { name: '取り消す' })).toBeVisible();
 });
 
 test.fixme('8 the viewer: a trip → goBack → the list, still on the viewer (WP6)', async ({ page }) => {

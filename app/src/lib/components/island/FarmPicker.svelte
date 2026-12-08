@@ -39,7 +39,7 @@
   <!-- (the floating cards' ✕, top right: NavButton) -->
   <div class="head">
     <p class="ph" data-farm-noseed={seeds.length ? undefined : ''}>{t(seeds.length ? 'world.farm.pick' : 'world.farm.noSeed')}</p>
-    <NavButton kind="close" onclick={closePicker} data-farm-close />
+    <NavButton kind="close" to={t('world.farm.pick')} onclick={closePicker} data-farm-close />
   </div>
   {#if seeds.length}
     <div class="grid" style:--n={Math.min(4, seeds.length)}>

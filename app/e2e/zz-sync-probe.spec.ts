@@ -223,7 +223,7 @@ async function goIn(p: Page, building: string) {
   await roomUp(p, 'tent', { timeout: 20_000 });
 }
 async function goOut(p: Page) {
-  await p.getByRole('button', { name: 'しまへ' }).click();
+  await p.getByRole('button', { name: 'しまに戻る' }).click();
   await islandUp(p, { timeout: 20_000 });
 }
 /** The pieces' footprints (tiles, unturned). */

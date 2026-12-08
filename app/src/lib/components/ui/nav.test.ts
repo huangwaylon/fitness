@@ -94,17 +94,22 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
       const back = t.match(/\sonback=\{([^}]*)\}/)?.[1].trim(), close = t.match(/\sonclose=\{([^}]*)\}/)?.[1].trim();
       return !!back && back === close;
     })).map((x) => x.f);
-    only(same, ['lib/components/look/DressSheet.svelte', 'lib/sugoroku/components/SugorokuPlay.svelte']);
+    only(same, ['lib/sugoroku/components/SugorokuPlay.svelte']);
   });
 
   it('✕ comes from a title bar’s end slot (NavBar onclose), or a floating map disc or map card (NavButton float / the cards)', () => {
-    const CARDS = ['lib/components/places/PlaceFloat.svelte', 'lib/components/hiking/TrailFloat.svelte'];
+    // (the cards: a floating card's ✕ on its corner, the same NavButton named by `to` (a map's, the world's pickers,
+    // letters and item cards; harvest's ✕ is its あとで))
+    const CARDS = [
+      'lib/components/places/PlaceFloat.svelte', 'lib/components/hiking/TrailFloat.svelte', 'lib/components/board/BoardView.svelte',
+      'lib/components/island/FarmPicker.svelte', 'lib/components/island/FruitTree.svelte', 'lib/components/island/SayPicker.svelte',
+      'lib/components/museum/MuseumCard.svelte', 'lib/components/sheets/HarvestOverlay.svelte', 'lib/components/shop/ShopRoom.svelte',
+      'lib/components/tent/HhaLetter.svelte', 'lib/components/tent/StereoPicker.svelte'
+    ];
     const loose = svelte.filter((x) => !CARDS.includes(x.f) && tags(x.src, 'NavButton').some((t) => /\skind="close"/.test(t) && !/\sfloat\b/.test(t))).map((x) => x.f);
     only(loose, [
-      'lib/components/board/BoardView.svelte', 'lib/components/editor/Editor.svelte', 'lib/components/food/FoodPhoto.svelte',
-      'lib/components/food/FoodSearch.svelte', 'lib/components/island/FarmPicker.svelte', 'lib/components/island/FruitTree.svelte', 'lib/components/island/SayPicker.svelte', 'lib/components/museum/MuseumCard.svelte',
-      'lib/components/sheets/HarvestOverlay.svelte', 'lib/components/shop/Counter.svelte', 'lib/components/shop/ShopRoom.svelte', 'lib/components/tent/HhaLetter.svelte',
-      'lib/components/tent/StereoPicker.svelte'
+      'lib/components/editor/Editor.svelte', 'lib/components/food/FoodPhoto.svelte', 'lib/components/food/FoodSearch.svelte',
+      'lib/components/shop/Counter.svelte'
     ]);
     // never in ‹'s place
     const leads = svelte.flatMap((x) => [...x.src.matchAll(/\blead=\{(?:[^}]*?\?\s*)?(\w+)/g)].map((m) => ({ f: x.f, body: x.src.match(new RegExp(`\\{#snippet ${m[1]}\\(\\)\\}([\\s\\S]*?)\\{/snippet\\}`))?.[1] ?? '' })));
@@ -143,9 +148,9 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
   it('a room or a route leaves through ui-state/leave.ts (no goto(resolve(\'/\'))); Kit’s shallow history only there', () => {
     const LEAVE = 'lib/ui-state/leave.ts';
     const home = app.filter((x) => x.f !== LEAVE && /goto\(\s*(?:`\$\{)?resolve\('\/'\)/.test(x.src)).map((x) => x.f);
-    only(home, ['lib/components/rooms/roomLife.ts', 'routes/pair/+page.svelte', 'routes/speech/+page.svelte', 'routes/sugoroku/+page.svelte']);
+    only(home, ['routes/speech/+page.svelte', 'routes/sugoroku/+page.svelte']);
     const shallow = app.filter((x) => x.f !== LEAVE && (/import\s*\{[^}]*\b(pushState|replaceState)\b[^}]*\}\s*from\s*'\$app\/navigation'/.test(x.src) || /\b(shallow|replaceState):\s*true/.test(x.src))).map((x) => x.f);
-    only(shallow, ['lib/components/island/Hud.svelte', 'lib/store/live.ts', 'routes/pair/+page.svelte']);
+    only(shallow, []);
   });
 
   it('a sheet’s close leaves its banner alone (an undo outlives it: ToastHost re-hosts it)', () => {

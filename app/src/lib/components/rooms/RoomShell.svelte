@@ -102,7 +102,7 @@
   {#if backHint}<div class="bare-hint" role="status" data-bare-hint>{t('room.bareBack')}</div>{/if}
   <div class="chrome">
   <div class="top" class:wide bind:this={top}>
-    {#if backShown}<NavButton kind="back" text={back} onclick={onback} sfx="self" />{/if}
+    {#if backShown}<NavButton kind="back" text={back} to={back} float onclick={onback} sfx="self" />{/if}
     {@render end?.()}
   </div>
   {#if reset}

@@ -4,7 +4,7 @@
   // it (ui-state/doorTransition.ts). A tap on the floor walks my villager there (round the furniture); a tap on a piece
   // acts where I stand (my villager turns to it, it jiggles, a lamp, a TV or a fan turns on or off, a clock says the
   // time, a gadget answers: toggles.ts; an instrument is walked up to and played, a mirror or a clothes wardrobe looked
-  // into and すがた opened, DressSheet; a bin gets a toss); the doormat or ‹ しまへ goes back
+  // into and すがた opened, DressSheet; a bin gets a toss); the doormat or ‹ しま goes back
   // out; もようがえ arranges the room (TentEdit). The room is both of ours (store/tent.svelte.ts: the relay live, the
   // sheet for good); the partner's villager is here while they are (each phone moves its own: the `tent` intent, the
   // very walk) or while they're away; what they drag moves here as they drag it (dragLink.ts). Nothing gives ベル.

@@ -1,8 +1,7 @@
 // What the rooms' screens (the tent's and the homes', the shop's, the museum's: RoomShell.svelte their frame) do alike:
 // the engine made and set up (a throw the room's failure), the door out, my walk as the relay's `tent` intent, the
 // relay's presence, what covers the canvas, and the door the iris opens on.
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
+import { leave } from '#lib/ui-state/leave.ts';
 import type { Intent, Relayed, Pt as WirePt } from '#lib/contract/live-protocol.ts';
 import type { Live } from '#lib/sync/live.ts';
 import { logError } from '#lib/sync/log.ts';
@@ -55,7 +54,8 @@ export async function startRoom<E extends { dispose(): void }>(make: () => E, op
 }
 
 /** The door out: `out()` (on the island just out of this door, on every phone: island/doorOut.ts, then the presence
- *  ended: the others' islands show it there, not where it went in), then the island, with the URL's query but `drop`. */
+ *  ended: the others' islands show it there, not where it went in), then the island (ui-state/leave.ts: back to its own
+ *  entry when the room was entered from it, else in this one's place, with the URL's query but `drop`). */
 export function roomExit(out: () => void, drop?: string): () => void {
   let leaving = false;
   return () => {
@@ -65,7 +65,7 @@ export function roomExit(out: () => void, drop?: string): () => void {
     out();
     const q = new URLSearchParams(location.search);
     if (drop) q.delete(drop);
-    void goto(resolve('/') + (q.size ? `?${q}` : '')).finally(() => (leaving = false));
+    leave({ query: q.toString() });
   };
 }
 

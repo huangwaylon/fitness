@@ -250,7 +250,7 @@ into a newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/h
 ### Buildings
 
 `world/buildings.ts`, `island/doorOut.ts`: campsite, homes, [museum](#the-museum), [shop](#the-shop). A tap walks in;
-‹ しまへ comes out at the door facing out on every phone (`layout/nav.ts` exitOf).
+‹ しま comes out at the door facing out on every phone (`layout/nav.ts` exitOf).
 
 ### Environment
 

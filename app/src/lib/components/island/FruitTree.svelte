@@ -474,7 +474,7 @@
     <div class="detail" data-tree-pop role="status" onpointerdown={() => cue('tick')} {@attach keepInside}>
       <!-- whose tree, then when their data last arrived (it explains a low tree; a soft dot once it is SYNC_LATE_MS old) -->
       <!-- ✕ on its top edge, as the plate is on the other side (every floating card has one: the tap-out and Esc too) -->
-      <span class="x" data-tree-close><NavButton kind="close" onclick={() => ontoggle?.(false)} /></span>
+      <span class="x" data-tree-close><NavButton kind="close" to={person.villagerName} onclick={() => ontoggle?.(false)} /></span>
       <span class="plate"><span class="nm">{person.villagerName}</span>{#if sync}<span class="sync" class:late={sync.late} role="img" aria-label={sync.text} data-sync>{sync.short}</span>{/if}</span>
       <!-- the four goals, a 2 × 2 (🍎 🍐 / 🍑 🍒): the fruit, its mark (a dashed ring; ✓ once met; a yuzu star with
            +N, the day's ベル on it, once its がんばり pays) and today's amount over 「/ the goal」 -->
