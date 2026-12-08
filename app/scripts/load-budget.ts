@@ -21,7 +21,8 @@ const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
 // (360 on 2026-12-05: the bare pages' first loads lost the island's figures, log and copy (お金 146 → 104.5 KB), and
 // Rolldown split the modules then shared by fewer pages into more, smaller chunks, ~5 KB of chunk overhead. 355 again
 // on 12-07: the rooms' seat shapes out of the first load (tent/seats-own.json, ~3 KB) and homes.json slimmed:
-// 355.6 → 351.9 KB)
+// 355.6 → 351.9 KB. 12-08: CI's 355.0 (the 共有 opener's preload list), 349.5 with the lazy imports' preload lists
+// leaving out what their chunk has loaded (vite.config.ts preloadSkipLoaded, ~5.5 KB))
 const FIRST_JS = 355 * 1024;
 const FIRST_CSS = 70 * 1024;
 const PRECACHE = 3.6 * 1024 * 1024;

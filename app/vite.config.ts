@@ -175,6 +175,49 @@ const preloadListenersOff: Plugin = {
   }
 };
 
+/** A lazy import's preload list (`__vite__mapDeps`: every chunk the imported one reaches, statically) leaves out the
+ *  chunks its own chunk already imports statically: those have loaded before the import can run, so preloading them
+ *  again did nothing. Vite lists them all, so each lazy sheet's opener carried most of the first load's file names:
+ *  ~19 KB of the first load's JS gzipped was those lists (2026-12-08: the 共有 opener's 74 names, 0.7 KB, took it
+ *  over its cap). The bundle is read as Vite's import analysis runs (its generateBundle, after this one's). */
+const preloadSkipLoaded = (): Plugin => {
+  let bundle: Record<string, { type: string; imports?: string[] }> = {};
+  let mapping: Record<string, string> = {};
+  const loaded = new Map<string, Set<string>>();
+  /** A chunk and what it imports statically, transitively (the import map's keys as its files). */
+  const closure = (host: string): Set<string> => {
+    let seen = loaded.get(host);
+    if (seen) return seen;
+    seen = new Set();
+    const queue = [host];
+    while (queue.length) {
+      const f = queue.pop()!;
+      const c = bundle[f];
+      if (seen.has(f) || c?.type !== 'chunk') continue;
+      seen.add(f);
+      for (const i of c.imports ?? []) queue.push(mapping[i] ?? i);
+    }
+    loaded.set(host, seen);
+    return seen;
+  };
+  return {
+    name: 'preload-skip-loaded',
+    apply: 'build',
+    config: () => ({ build: { modulePreload: { resolveDependencies: (_file, deps, { hostId, hostType }) => (hostType === 'js' && bundle[hostId] ? deps.filter((d) => !closure(hostId).has(d)) : deps) } } }),
+    generateBundle: {
+      order: 'pre',
+      handler(_opts, out) {
+        bundle = out as typeof bundle;
+        loaded.clear();
+        const map = out['importmap.json'];
+        const imports = map?.type === 'asset' ? (JSON.parse(String(map.source)) as { imports: Record<string, string> }).imports : {};
+        const base = this.environment.config.base;
+        mapping = Object.fromEntries(Object.entries(imports).map(([k, v]) => [k.slice(base.length), v.slice(base.length)]));
+      }
+    }
+  };
+};
+
 /** The service worker's `$app/manifest` carries only what it precaches (service-worker/caches.ts precachable): Kit's
  *  lists every file of the build (~11,700: the art, the rooms, the fonts' subsets), which the worker filtered as it
  *  started, 560 KB of script (56 KB gzipped) fetched with each update check that finds a deploy. The lists are Kit's
@@ -456,6 +499,7 @@ export default defineConfig({
     packedKeys,
     tripLines,
     preloadListenersOff,
+    preloadSkipLoaded(),
     swPrecacheOnly,
     globsUncached,
     mapLibreNames,
