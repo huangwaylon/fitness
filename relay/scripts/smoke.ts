@@ -12,6 +12,8 @@ const URL_ = process.env.RELAY_URL ?? 'wss://island-fund-relay-test.island-fund-
 const ORIGIN = 'https://island-fund.pages.dev';
 const OLD_ORIGIN = 'https://huangwaylon.github.io';
 const N = Number(process.env.N ?? 30);
+/** This run's start (a minute's margin): the rows it writes are the ones after it. */
+const RUN_SINCE = new Date(Date.now() - 60_000).toISOString();
 
 /** The test copy's keys (KEY_C, the guest's, optional: its checks run when it's there): .smoke-keys first, the
  *  environment's only for another deployment (RELAY_URL) or with no file (this Mac's shell exports the production keys,
@@ -339,21 +341,24 @@ if (KEY_C) {
   }
 }
 
-// The record's paged snapshot (docs/backend.md "Snapshot size"): the pages together are the whole snapshot.
+// The record's paged snapshot (docs/backend.md "Snapshot size"): the pages together are the whole snapshot. Over this
+// run's rows (`since` its start: the at indexes read them alone), not the whole record twice (~3k rows each read: the
+// test copy's day of reads is READS_SHED_PCT's 10 %); paging the whole record is pages.test's.
 {
   const api = (key: string, action: string, extra: object = {}) =>
     fetch(new URL('/api', http), { method: 'POST', headers: { Origin: ORIGIN }, body: JSON.stringify({ key, action, ...extra }) }).then((r) => r.json() as Promise<Record<string, any>>);
-  const whole = await api(KEY_A, 'snapshot');
+  const since = RUN_SINCE;
+  const whole = await api(KEY_A, 'snapshot', { since });
   const n = whole.rows.metrics.length + whole.rows.events.length;
   const page = Math.max(1, Math.ceil(n / 3));
   let after: string | undefined, rows = 0, pages = 0;
   do {
-    const r = await api(KEY_A, 'snapshot', { page, ...(after ? { after } : {}) });
+    const r = await api(KEY_A, 'snapshot', { since, page, ...(after ? { after } : {}) });
     rows += r.rows.metrics.length + r.rows.events.length;
     after = r.next;
     pages++;
   } while (after && pages < 10);
-  check(rows === n && pages <= 4, `a paged snapshot is the whole one (${n} rows in ${pages} pages)`);
+  check(n > 0 && rows === n && pages <= 4, `a paged snapshot is the whole one (this run's ${n} rows in ${pages} pages)`);
 }
 
 // The real weather (docs/backend.md "The real weather"): a fixture timeline put in by a signed /admin reaches a phone
