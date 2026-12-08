@@ -65,8 +65,9 @@
         {#if cover?.id === p.id}<span class="mark"><Icon name="check" size={14} />{pick(S.photoCoverOn, L)}</span>{/if}
       </button>
     {/each}
+    <!-- (none yet: the line beside ＋, not a row of its own under it) -->
+    {#if !list.length}<p class="none"><Phrases text={pick(S.photoNone, L)} /></p>{/if}
   </div>
-  {#if !list.length}<p class="none"><Phrases text={pick(S.photoNone, L)} /></p>{/if}
   {#if app}<input bind:this={input} type="file" accept="image/*" multiple hidden data-sfx="none" data-photo-input onchange={picked} />{/if}
 </div>
 {/if}
@@ -101,5 +102,5 @@
     border-radius: var(--r-pill); background: var(--c-paper); color: var(--leaf-text); font: 700 var(--fs-s)/1.2 var(--font-ui);
     box-shadow: 0 1px 0 var(--edge);
   }
-  .none { margin: 8px 12px 0; font-size: var(--fs-s); color: var(--text-soft); }
+  .none { flex: 1; min-width: 0; align-self: center; margin: 0 4px; font-size: var(--fs-s); color: var(--text-soft); }
 </style>

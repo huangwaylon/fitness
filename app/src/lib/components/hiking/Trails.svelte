@@ -43,7 +43,7 @@
   export const escape = (): boolean => !!(sel ? view?.escape() : tab === 'map' && overview?.escape());
 </script>
 
-<div class="hk" lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={!source.app || undefined}>
+<div class="hk sheet-copy kit" lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={!source.app || undefined}>
   <div class="pane">
     <TrailList hidden={!!sel || tab !== 'list'} onopen={(t) => (slug = t.slug)} {onclose} {onadd} {bar} />
     {#if mapMade}
@@ -57,7 +57,10 @@
 </div>
 
 <style>
-  .hk { position: relative; flex: 1; min-height: 0; height: 100%; overflow: hidden; display: flex; flex-direction: column; }
+  /* the info sheets' scope and copy (ui/Sheet.svelte dialog.full: the kit's sizes, tags, body text, Japanese breaking
+     between any two characters) on the screens themselves: the viewer's page has no dialog round them (there the tips
+     ran off their card, unbroken, the plan's tags bare) */
+  .hk { position: relative; flex: 1; min-height: 0; height: 100%; overflow: hidden; display: flex; flex-direction: column; font: 400 var(--fs-body)/1.45 var(--font-body); font-variant-numeric: tabular-nums; }
   .pane { position: relative; flex: 1; min-height: 0; }
   .tabs { flex: none; display: flex; flex-direction: column; }
   .tabs[hidden] { display: none; }

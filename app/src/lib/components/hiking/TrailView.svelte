@@ -153,7 +153,9 @@
     const fallback = Math.round(sheet.vh * 0.16);
     if (!card) return void (peekH = fallback);
     // layout offsets from the sheet (the card's offsetParent), not the screen's rects: the sheet's opening zoom scales those
-    const h = card.offsetTop + card.offsetHeight + 8;
+    // 8 px under it, over the home indicator (the body's foot is the safe area + 24: the chart's foot was under the bar)
+    const foot = body ? parseFloat(getComputedStyle(body).paddingBottom) - 16 : 8;
+    const h = card.offsetTop + card.offsetHeight + foot;
     peekH = Math.round(Math.min(Math.max(h, fallback), sheet.vh * 0.62));
   }
   $effect(() => {
@@ -441,6 +443,8 @@
   .plain .body { flex: 1; min-height: 0; padding-top: 4px; }
   .plain .body > :global(.stats) { padding: 0 4px 4px; }
   .mine .facts { margin: 0; }
+  /* (the rows after its facts: stitched as rows are, theme.css .row + .row, across the dl) */
+  .mine > .facts + .row::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1.5px dashed var(--stitch); pointer-events: none; }
   .mine .notes { margin: 0; display: block; padding-top: 4px; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; font-size: var(--fs-body); }
   .mine .acts { gap: 8px; justify-content: flex-end; }
   .mine .acts .btn { width: auto; margin: 0; }

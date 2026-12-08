@@ -95,7 +95,7 @@
   .tl-title::-webkit-details-marker { display: none; }
   .caret { margin-left: auto; display: flex; transition: transform var(--dur-quick); }
   .tl-wrap[open] .caret { transform: rotate(180deg); }
-  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 10px; font: 600 var(--fs-s)/1.2 var(--font-num); color: var(--text); }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 10px; font: 600 var(--fs-s)/1.2 var(--font-num); color: var(--text); }
   .meta > span { display: inline-flex; align-items: center; gap: 4px; }
   .meta :global(svg) { color: var(--text-soft); }
   .meta .late, .meta .late :global(svg) { color: var(--coral-text); }

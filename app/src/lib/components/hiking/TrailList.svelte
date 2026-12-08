@@ -168,9 +168,10 @@
   .screen[hidden] { display: none; }
   .top { flex: none; background-color: var(--surface); }
   .div { flex: none; align-self: stretch; width: 1.5px; margin: 8px 2px; background: linear-gradient(var(--stitch) 60%, transparent 0) 0 0 / 1.5px 6px repeat-y; }
+  /* (its foot 24 px: the TabBar under it holds the home indicator's safe area) */
   .list {
     scrollbar-width: none;
-    display: flex; flex-direction: column; gap: 8px; padding: 0 calc(12px + var(--safe-right)) calc(var(--safe-bottom) + 24px) calc(12px + var(--safe-left));
+    display: flex; flex-direction: column; gap: 8px; padding: 0 calc(12px + var(--safe-right)) 24px calc(12px + var(--safe-left));
   }
   .list > .sec-label { margin-bottom: -2px; }
   .list > .sec-label:first-child { margin-top: 4px; }

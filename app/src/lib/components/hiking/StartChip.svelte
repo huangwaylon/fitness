@@ -46,7 +46,7 @@
 </div>
 
 <style>
-  .start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 2px 0 10px; }
+  .start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
   .chip { font-family: var(--font-num); }
   /* the picker over the whole chip, unseen: a tap opens iOS's wheel (16px: no zoom on focus) */
   input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; appearance: none; -webkit-appearance: none; border: 0; padding: 0; margin: 0; }
