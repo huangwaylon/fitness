@@ -9,8 +9,9 @@ import { CUES } from './cues.ts';
 
 const SRC = join(import.meta.dirname, '../..');
 /** dev/: the reaction gallery, a tool page (its chips fire reactions, which carry their own cues); editor/: the layout
- *  editor, a desktop tool page for the members (a mouse and a keyboard; no game sounds, its disabled buttons plain); finance/desk/: お金の管理, /money/ on a desktop, the same kind of tool page. */
-const SKIP = [/\/dev\//, /\/editor\//, /\/finance\/desk\//];
+ *  editor, a desktop tool page for the members (a mouse and a keyboard; no game sounds, its disabled buttons plain), but
+ *  its phone view's もようがえ (IslandEdit, the tent's tray way); finance/desk/: お金の管理, /money/ on a desktop, the same kind of tool page. */
+const SKIP = [/\/dev\//, /\/editor\/(?!IslandEdit\.svelte)/, /\/finance\/desk\//];
 
 /** `self`: the handler (or what it sets off) plays the outcome's own cue. Where that sound comes from. */
 const SELF: Record<string, string> = {
@@ -37,7 +38,7 @@ const SELF: Record<string, string> = {
   'lib/components/shop/Counter.svelte': 'うる / かう → purchase, or the boop when nothing is picked or it can\'t be had',
   'lib/components/shop/PieceTile.svelte': 'a catch, a start or a piece → tick (its list\'s handler)',
   'lib/components/island/FruitTree.svelte': 'canopy → tree-shake; the fruit row and closing the popup → tick; the popup\'s ごはん button and a goal\'s cell → its sheet plays panel-open; a goal\'s mark → tick (nothing else); a daily check → toggle-on / toggle-off, emote-joy as all three are done',
-  'lib/components/layoutEdit/IslandEdit.svelte': 'tick to pick, turn or move a thing and for a tab, confirm to put it down, boop when it can\'t, undo to put away (TentEdit\'s)',
+  'lib/components/editor/IslandEdit.svelte': 'tick to pick, turn or move a thing and for a tab, confirm to put it down, boop when it can\'t, undo to put away (TentEdit\'s)',
   'lib/components/homes/HomePicker.svelte': 'これにする → confirm once the new look goes out (silent while it would not fit, or nothing changed)'
 };
 

@@ -1,5 +1,5 @@
 {
-  "//": "Which e2e specs a changed file reaches (scripts/e2e-impact.ts, docs/ops/testing.md \"The gate\"): [path glob, [spec names]], paths under app/, the first rule whose specs exist wins. /editor/?view=phone is the island's もようがえ (e2e/island.ts openEditor): every spec that opens it is in the editor/ and layoutEdit/ rules. A spec name is its file without .spec.ts, `*` any run of letters, $1 the path's first `*`. A src file no rule maps tries its own name (fishing3d.ts: fishing3d*.spec.ts); one still unmapped adds nothing: the gate set runs, and the full logic tier after the deploy. Over the gate's budget, the push gets the gate set only. Every directory under src/ has a file some rule (or its name) maps, or is in `unmapped` with why (scripts/e2e-impact.test.ts). A rule naming an exact spec (`tent`) with siblings (`tent-*`) outside the gate set lists them too (or `tent*`), or the spec is in `exact` with why.",
+  "//": "Which e2e specs a changed file reaches (scripts/e2e-impact.ts, docs/ops/testing.md \"The gate\"): [path glob, [spec names]], paths under app/, the first rule whose specs exist wins. /editor/?view=phone is the island's もようがえ (e2e/island.ts openEditor): every spec that opens it is in the editor/ rules. A spec name is its file without .spec.ts, `*` any run of letters, $1 the path's first `*`. A src file no rule maps tries its own name (fishing3d.ts: fishing3d*.spec.ts); one still unmapped adds nothing: the gate set runs, and the full logic tier after the deploy. Over the gate's budget, the push gets the gate set only. Every directory under src/ has a file some rule (or its name) maps, or is in `unmapped` with why (scripts/e2e-impact.test.ts). A rule naming an exact spec (`tent`) with siblings (`tent-*`) outside the gate set lists them too (or `tent*`), or the spec is in `exact` with why.",
   "rules": [
     ["src/lib/english/catch*", ["english-catch"]],
     ["src/lib/english/shelf*", ["english-catch"]],
@@ -101,9 +101,8 @@
     ["src/lib/components/wallet/**", ["shop", "purchases"]],
     ["src/routes/shop/**", ["shop", "purchases"]],
     ["src/lib/*/shop*", ["shop", "purchases"]],
-    ["src/lib/components/editor/**", ["editor*", "island-edit", "decor", "gym", "camp", "island3d-layout", "visitor-spot"]],
+    ["src/lib/components/editor/**", ["editor*", "island-edit", "layout-island", "decor", "gym", "camp", "island3d-layout", "visitor-spot"]],
     ["src/routes/editor/**", ["editor*", "island-edit", "decor", "gym", "camp", "island3d-layout", "visitor-spot"]],
-    ["src/lib/components/layoutEdit/**", ["editor*", "island-edit", "layout-island", "decor", "gym", "camp", "island3d-layout", "visitor-spot"]],
     ["src/lib/layout/**", ["layout-island", "island3d-layout", "island-edit", "editor"]],
     ["src/lib/*/layout*", ["layout-island", "island3d-layout", "editor"]],
     ["src/lib/components/board/**", ["board", "night"]],
@@ -233,7 +232,7 @@
     "tent": "the rooms' renderer reaches the tent's walk-in; its edit mode (tent-hold, -picker, -size, -surfaces) is components/tent's",
     "farm": "farm-request is おねがい's (world/veg*, island/Visitor*), not the farm's or the shop's",
     "food": "the meal checks reach ごはん's day, not the chain menus or the scanner (food-kalori, food-scan)",
-    "editor": "the layout data reaches the editor's own spec; the editor-* specs are components/editor's and layoutEdit's",
+    "editor": "the layout data reaches the editor's own spec; the editor-* specs are components/editor's",
     "its": "its-push is lib/its/push's and ItsNotify's, not the bots sheet's",
     "wedding": "the island's wedding scene, not the board's sheet (wedding-board)",
     "world": "world-perf is opt-in (WORLD_PERF=1): skipped in the gate"

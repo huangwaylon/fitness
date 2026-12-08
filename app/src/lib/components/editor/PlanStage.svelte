@@ -5,7 +5,7 @@
   import { onMount, untrack } from 'svelte';
   import type { Layout } from '#lib/layout/model.ts';
   import { GRID, TILE } from '#lib/layout/grid.ts';
-  import { draw, toScreen, toWorld, type View } from '../editor/plan.ts';
+  import { draw, toScreen, toWorld, type View } from './plan.ts';
   import type { EditStage } from './IslandEdit.svelte';
 
   let { layout, camZ = $bindable(300), stage = $bindable() }: { layout: Layout; camZ?: number; stage?: EditStage } = $props();

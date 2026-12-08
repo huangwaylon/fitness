@@ -142,7 +142,7 @@ Small things on surfaces as in rooms (`lib/surface.ts`, `layout/tops.ts`, `tops.
 names its surface (`on`); a moved table carries them (`carryTops`).
 
 ## Phone editing
-`components/layoutEdit/IslandEdit.svelte`: the island's もようがえ in the editor's phone view, the tent's tray way (tabs
+`components/editor/IslandEdit.svelte`: the island's もようがえ in the editor's phone view, the tent's tray way (tabs
 `TABS`): place, drag, ↻, ✕, ✓, 片付ける; furniture only, anyone. A stage `{ host, toScreen, toGround, size, moved, hide
 }`: `/editor/?view=phone&edit` (`&cam=<z>`; `&preview=0` for e2e).
 

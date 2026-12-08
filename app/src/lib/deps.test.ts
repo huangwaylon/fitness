@@ -215,15 +215,14 @@ const LOOPS: [string, string][] = [['components', 'english']];
 // Inside components/: the 3D renderers and rooms draw, the sheets are the UI over them. A renderer never imports a
 // sheet (what both need is world/'s, or a kit's), and a sheet another sheet only by an edge named here.
 const RENDERERS = ['world3d', 'villager3d', 'player3d', 'person3d', 'rooms', 'homes', 'tent', 'museum', 'shop'];
-const SHEETS = ['panel', 'health', 'food', 'wallet', 'board', 'kiroku', 'bots', 'travel', 'hiking', 'wedding', 'look', 'sheets', 'editor', 'layoutEdit'];
+const SHEETS = ['panel', 'health', 'food', 'wallet', 'board', 'kiroku', 'bots', 'travel', 'hiking', 'wedding', 'look', 'sheets', 'editor'];
 /** The one renderer → sheet edge: the villagers' portraits (すがた's), the cards' faces on the island and in the rooms. */
 const RENDERER_READS = ['look/portraits.svelte.ts'];
 /** Sheet → sheet, on purpose: ごはん on けんこう's kit (its pager, range, cards, whose) and けんこう hosting ごはん, 登山
- *  on 旅行's guide kit (and its packing) and 旅行's day opening a trail, the layout editor and the world editor's shared
- *  pieces, the panel's own pages (すがた, the wallet), the harvest overlay's fill (the wallet's), anyone's
- *  きろく formatters. */
+ *  on 旅行's guide kit (and its packing) and 旅行's day opening a trail, the panel's own pages (すがた, the wallet), the
+ *  harvest overlay's fill (the wallet's), anyone's きろく formatters. */
 const SHEET_EDGES: Record<string, string[]> = {
-  food: ['health'], health: ['food'], hiking: ['travel'], travel: ['hiking'], layoutEdit: ['editor'], editor: ['layoutEdit'],
+  food: ['health'], health: ['food'], hiking: ['travel'], travel: ['hiking'],
   panel: ['look', 'wallet', 'kiroku'], sheets: ['wallet']
 };
 const subOf = (f: string) => relative(join(LIB, 'components'), f).split('/');

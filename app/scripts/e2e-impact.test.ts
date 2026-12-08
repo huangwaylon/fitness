@@ -108,13 +108,13 @@ describe('e2e/impact.json', () => {
   // c5d8f757 broke /editor/?view=phone&edit (decor, gym red in the full tier) and the gate, with no rule to them, passed
   const repo = context(app);
   const phone = specs.filter((f) => /openEditor\(|view=phone/.test(readFileSync(join(app, 'e2e', f), 'utf8'))).sort();
-  it("runs every spec that opens the phone editor for an editor or layoutEdit change, within the budget (c5d8f757's slip)", () => {
+  it("runs every spec that opens the phone editor for an editor change, within the budget (c5d8f757's slip)", () => {
     expect(phone).toEqual(expect.arrayContaining(['decor.spec.ts', 'gym.spec.ts']));
-    const slipped = ['src/lib/components/editor/Preview3D.svelte', 'src/lib/components/editor/previewCam.ts', 'src/lib/components/layoutEdit/IslandEdit.svelte', 'src/lib/components/layoutEdit/PlanStage.svelte', 'src/lib/components/world3d/engine.ts', 'src/lib/components/world3d/islandCam.ts'];
+    const slipped = ['src/lib/components/editor/Preview3D.svelte', 'src/lib/components/editor/previewCam.ts', 'src/lib/components/editor/IslandEdit.svelte', 'src/lib/components/editor/PlanStage.svelte', 'src/lib/components/world3d/engine.ts', 'src/lib/components/world3d/islandCam.ts'];
     const s = select(slipped, repo);
     const ran = new Set([...s.gate, ...s.x3, ...s.once, ...s.reached.keys()]);
     expect(phone.filter((f) => !ran.has(f)), 'specs opening /editor/?view=phone left out').toEqual([]);
-    for (const f of ['src/lib/components/layoutEdit/PlanStage.svelte', 'src/lib/components/editor/Preview3D.svelte', 'src/routes/editor/+page.svelte'])
+    for (const f of ['src/lib/components/editor/PlanStage.svelte', 'src/lib/components/editor/Preview3D.svelte', 'src/routes/editor/+page.svelte'])
       expect(phone.filter((p) => !repo.gate.includes(p) && !mapFile(f, repo).includes(p)), f).toEqual([]);
   });
 

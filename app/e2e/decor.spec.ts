@@ -1,5 +1,5 @@
 // Decorating (docs/design.md "Decorating", docs/island-layout.md "Phone editing"): the island is arranged in /editor
-// only (2026-11-08), its phone view's もようがえ (layoutEdit/IslandEdit.svelte; here over the plan, e2e/island.ts
+// only (2026-11-08), its phone view's もようがえ (editor/IslandEdit.svelte; here over the plan, e2e/island.ts
 // openEditor): a piece from the tray goes down on fine ground, a drag moves it a tile at a time, a tap on the ground
 // puts it there, red over the water, ✓ places it; a tap picks a placed piece up to move, turn, put back or put away.
 // Both players' islands have it at once (the demo's relay, as two phones over the real one), and it stays across a

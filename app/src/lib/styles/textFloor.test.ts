@@ -24,7 +24,7 @@ const MICRO: Record<string, number> = {
   'lib/components/kiroku/DayDetail.svelte': 1,
   // (the basemap's attribution, the trip map's)
   'lib/components/kiroku/Zukan.svelte': 1,
-  'lib/components/layoutEdit/IslandEdit.svelte': 1,
+  'lib/components/editor/IslandEdit.svelte': 1,
   'lib/components/look/ClosetGrid.svelte': 1,
   // (the maps' one attribution pill, for map-attrib roots: step 2's maps move theirs here)
   'lib/components/map/MapStatus.svelte': 1,

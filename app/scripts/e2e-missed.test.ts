@@ -16,6 +16,6 @@ describe('what the gate missed', () => {
   });
 
   it("each changed source directory's impact.json rule to the missed specs", () => {
-    expect(rulesFor(['decor.spec.ts', 'gym.spec.ts'], ['src/lib/components/layoutEdit/PlanStage.svelte', 'src/lib/components/layoutEdit/IslandEdit.svelte', 'src/lib/x.test.ts', 'static/a.webp'])).toEqual(['["src/lib/components/layoutEdit/**", ["decor","gym"]],']);
+    expect(rulesFor(['decor.spec.ts', 'gym.spec.ts'], ['src/lib/components/editor/PlanStage.svelte', 'src/lib/components/editor/IslandEdit.svelte', 'src/lib/x.test.ts', 'static/a.webp'])).toEqual(['["src/lib/components/editor/**", ["decor","gym"]],']);
   });
 });

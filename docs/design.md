@@ -320,7 +320,7 @@ reads 0; its harvest tap is its own recap seen. "The partner" cases: `ui-state/c
 
 ### Decorating
 
-`layoutEdit/IslandEdit.svelte`, `island/decor.svelte.ts`, `world/decor.ts`: anyone places NH's outdoor furniture, in
+`editor/IslandEdit.svelte`, `island/decor.svelte.ts`, `world/decor.ts`: anyone places NH's outdoor furniture, in
 /editor only ([island-layout.md](island-layout.md#phone-editing)); ≤ 1,500 objects (LAYOUT_MAX). **The gym** (ジム), in
 rooms and on the island: a tap uses a piece in a loop (`world3d/benchBar.ts`, `tent/uses.ts`, `tent/rideFx.ts`);
 **Stood at** pieces (`standFx.ts`) sync as seats.

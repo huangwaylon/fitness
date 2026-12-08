@@ -8,8 +8,7 @@
   // it; ✓ puts it down; 片付ける takes a placed one away (the island's one-offs, the goal trees, the homes never); ✕
   // puts it back. A small thing (the food, a kettle, the lantern) held over a table's top goes on it, as in the rooms
   // (layout/tops.ts; a tap on the table puts it there); a table carries what's on it, and goes away only once that's
-  // gone. While a finger holds it the other phones see it move (`drag`, `sc: 'o'`); a drop is one action,
-  // its ops at once (every phone's island, the editor). Everyone's, the guest's too.
+  // gone. A drop is one action, its ops at once (every phone's island, the editor). Everyone's, the guest's too.
   // The terrain (paths, water, cliffs) is the desktop editor's for now. The visitors' spots (おきゃくさん: the plaza's, where
   // the visitors stand, and Gulliver's on the beach; docs/design.md "Visitors") are marks only here: one each, a tap on
   // one in the tray picks up the one there; the visitors' usual spot (spots.ts stageOf) shows as a dashed ring while
@@ -18,21 +17,20 @@
   import Icon from '../ui/Icon.svelte';
   import { isMarker, kindDef, KIND_LIST, type KindDef } from '#lib/layout/catalog.ts';
   import { loadOutdoor, outdoorReady } from '#lib/layout/outdoor.ts';
-  import { roomIconUrl } from '../editor/roomIcon.ts';
+  import { roomIconUrl } from './roomIcon.ts';
   import { swallowed } from '#lib/quiet.ts';
   import { markerOf, markerSpot, stageOf } from '#lib/layout/spots.ts';
   import { GRID, TILE } from '#lib/layout/grid.ts';
-  import { footOf, newObjId, objMid, opsBetween, originOf, withChanges, type Layout, type Obj } from '#lib/layout/model.ts';
+  import { footOf, newObjId, opsBetween, originOf, withChanges, type Layout, type Obj } from '#lib/layout/model.ts';
   import { validate } from '#lib/layout/validate.ts';
   import { layout as store } from '#lib/store/layout.svelte.ts';
   import { site } from '../island/site.svelte.ts';
   import { artUrl } from '#lib/art.ts';
-  import { gardenIcons } from '../editor/gardenIcons.ts';
+  import { gardenIcons } from './gardenIcons.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
-  import type { Live } from '#lib/sync/live.ts';
-  import { objectAt } from '../editor/edits.ts';
+  import { ghostFoot, objectAt, remove, removable } from './edits.ts';
   import type { Who } from '#lib/types.ts';
   import { WHO_OF_HOME } from '#lib/layout/homes.ts';
   import { carryTops, isSmallKind, isSurfaceKind, kidsOf, surfaceAt, topSpot, topWhy } from '#lib/layout/tops.ts';
@@ -57,12 +55,11 @@
   }
   interface Props {
     stage: EditStage;
-    relay: Live | null;
     /** Who's arranging (a home turns only for its owner: its facing is its look's). */
     me: Who;
     ondone: () => void;
   }
-  let { stage, relay, me, ondone }: Props = $props();
+  let { stage, me, ondone }: Props = $props();
 
   type Facing = Obj['f'];
   /** The garden's icons (one sheet: editor/gardenIcons.ts), else the art's. */
@@ -130,8 +127,7 @@
   const tileOf = (x: number, z: number): [number, number] => [Math.floor((x - GRID.x0) / TILE), Math.floor((z - GRID.z0) / TILE)];
   /** A footprint's anchor tile for its middle at (x, z) (a home's is its door's: model.ts originOf). */
   function anchorFor(k: string, f: Facing, x: number, z: number): [number, number] {
-    const def = kindDef(k)!;
-    const [w, d] = def.turns && f % 2 ? [def.d, def.w] : [def.w, def.d];
+    const [w, d] = ghostFoot(k, f);
     return [Math.round((x - GRID.x0) / TILE - w / 2), Math.round((z - GRID.z0) / TILE - d / 2)];
   }
 
@@ -155,7 +151,6 @@
     if (why) sel = { ...sel!, x, z };
     check();
     cue('tick');
-    sayDrag(false);
   }
   function pickUp(o: Obj) {
     cancel();
@@ -171,11 +166,9 @@
     sel = { ...sel, f: ((sel.f + 1) % 4) as Facing };
     check();
     cue('tick');
-    sayDrag(false);
   }
   function cancel() {
     if (sel?.id) stage.hide?.([]);
-    if (sel) sayDrag(true);
     sel = null;
     why = null;
   }
@@ -194,7 +187,6 @@
     // (what's on a table's top goes with it: layout/tops.ts)
     if (!same) store.apply(opsBetween(before, carryTops(before, next), store.stamp()));
     stage.hide?.([]);
-    sayDrag(true);
     sel = null;
     why = null;
     cue('confirm');
@@ -202,15 +194,14 @@
   function putAway() {
     if (!sel?.id) return;
     const o = store.current.objects.get(sel.id);
-    if (!o || kindDef(o.k)?.fixed) return cue('boop');
+    if (!o || !removable(o)) return cue('boop');
     // (NH won't put a table away with things on it: those first, as in the rooms)
     if (kidsOf(store.current, o.id).length) {
       cue('boop');
       return tell(t('tent.hasThings'));
     }
-    store.apply(opsBetween(store.current, withChanges(store.current, { remove: [o.id] }), store.stamp()));
+    store.apply(opsBetween(store.current, remove(store.current, [o.id]), store.stamp()));
     stage.hide?.([]);
-    sayDrag(true);
     sel = null;
     cue('undo');
   }
@@ -218,7 +209,6 @@
   // ---- the finger: on the held thing (or a placed one) it drags; a tap on the ground moves the held one there.
   //      Anything else is the island's (a drag on empty ground scrolls it); while something's held, every tap is ours ----
   let finger: { id: number; x: number; y: number; moved: boolean; onHeld: boolean } | null = null;
-  let lastSent = 0;
   /** A word in the bar a moment (why a tap did nothing: a table with things on it). */
   let note = $state<string | null>(null);
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
@@ -226,16 +216,6 @@
     clearTimeout(noteTimer);
     note = text;
     noteTimer = setTimeout(() => (note = null), 2200);
-  }
-  function sayDrag(end: boolean) {
-    if (!relay || !sel) return;
-    const now = performance.now();
-    if (!end && now - lastSent < 100) return;
-    lastSent = now;
-    const h = withHeld(store.current);
-    if (!h || !sel.id) return;
-    const [mx, mz] = objMid(h.l, h.l.objects.get(h.id)!);
-    relay.send({ kind: 'drag', sc: 'o', id: sel.id, x: Math.round(mx), z: Math.round(mz), f: sel.f, ...(end ? { end: true } : {}) } as never);
   }
   function heldAt(sx: number, sy: number): boolean {
     if (!sel) return false;
@@ -306,7 +286,6 @@
     if (ax !== sel.x || az !== sel.z) {
       sel = { ...sel, x: ax, z: az };
       check();
-      sayDrag(false);
     }
   }
   function onUp(e: PointerEvent) {
@@ -323,7 +302,6 @@
         const [x, z] = anchorFor(sel.k, sel.f, g[0], g[1]);
         sel = { ...sel, x, z };
         check();
-        sayDrag(false);
       }
     }
   }

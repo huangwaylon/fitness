@@ -18,7 +18,7 @@
   import { lookOf, type Look } from '../world3d/groundLook.ts';
   import { theme } from '#lib/ui-state/theme.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
-  import type { EditStage } from '../layoutEdit/IslandEdit.svelte';
+  import type { EditStage } from './IslandEdit.svelte';
   import type { Object3D } from 'three';
   import { clamp } from '#lib/math.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
@@ -28,7 +28,7 @@
     layout: Layout;
     mode?: 'orbit' | 'phone';
     camZ?: number;
-    /** The phone view's stage for the island's もようがえ (layoutEdit/IslandEdit.svelte). */
+    /** The phone view's stage for the island's もようがえ (IslandEdit.svelte). */
     stage?: EditStage;
   } = $props();
   const lookNow = $derived<Look>(lookOf(theme.season, theme.foliage));

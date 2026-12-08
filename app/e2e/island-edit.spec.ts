@@ -1,4 +1,4 @@
-// The island's もようがえ on the phone (docs/island-layout.md "Phone editing", layoutEdit/IslandEdit.svelte): a kind from
+// The island's もようがえ on the phone (docs/island-layout.md "Phone editing", editor/IslandEdit.svelte): a kind from
 // the tray goes down as a ghost on the free tile nearest the view's middle, ✓ puts it there; a placed thing is picked
 // up, dragged a tile at a time and put down again; each a layout op the other phone holds at once. Here over the
 // editor's phone view without WebGL (`preview=0`: the plan; CI draws WebGL in software), the stage the 3D island

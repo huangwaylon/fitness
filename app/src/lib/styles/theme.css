@@ -365,7 +365,7 @@ button.disc.float:active:not(:disabled, [aria-disabled='true'])::before { transf
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .29 0 0 0 0 .23 0 0 0 0 .17 .08 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* ---------- もようがえ's tray (tent/TentEdit, layoutEdit/IslandEdit): one look for both editors ----------
+/* ---------- もようがえ's tray (tent/TentEdit, editor/IslandEdit): one look for both editors ----------
    The bar (what's held: its name or why not, ↻ 🗑 ✕ ✓) over the tray (tabs, the icons' grid, ✓ おわる), fixed-cream
    game plates (--plate) at --side from the screen's sides, its foot --pad-foot over the home indicator. The tabs scroll
    sideways when they don't fit: each ≥ 44 wide, the strip's end fading out (there's more), room to scroll the last

@@ -420,7 +420,7 @@ const FEATURE_CHUNK: [RegExp, (m: RegExpExecArray) => string][] = [
   // しまの エディター (routes/editor loads its page lazily: a big screen's or the phone's preview, online with the relay)
   // and what only it imports (layout/resize.ts, riverPath.ts) (liveBadge.ts too: お金's desk had it till 12-04, which
   // kept the editor's whole page, ~41 KB on the wire, in the precache)
-  [/\/src\/lib\/(?:components\/(?:editor|layoutEdit)\/|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor']
+  [/\/src\/lib\/(?:components\/editor\/|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor']
 ];
 /** A chunk's feature: all its modules one feature's (or a package's only it uses: svelte/transition with the board). */
 const featureOf = (ids: readonly string[]): string | null => {
