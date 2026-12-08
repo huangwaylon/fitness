@@ -1,5 +1,5 @@
 # TEMPLATE for the umeway/umeway.github.io repo: copy it there as publish.yml in its workflows folder (docs/sharing.md
-# "Viewer", docs/ops/runbook.md "14. The friends' site"). Kept in fitness (huangwaylon/fitness, docs/ops/) so its
+# "The viewer", docs/ops/runbook.md "14. The friends' site"). Kept in fitness (huangwaylon/fitness, docs/ops/) so its
 # changes are reviewed with the code it builds.
 #
 # Builds the friends' trail viewer (`npm run build:pub`) from the fitness commit live on island-fund.pages.dev and
