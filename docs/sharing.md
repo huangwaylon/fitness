@@ -11,7 +11,10 @@ refs, the record tables its snapshot may read, its whitelisted fields, its size 
   (one trip) is still read and managed, no longer made.
 - `trails` (ref `all`): the trails the owner picked (`items`, `ShareTrailItem[]`: `{slug}`, a guide trail's or a
   registered hike's `u-<id>`; at most `SHARE_TRAILS_MAX` 30), each with **every photo standing on it, anyone's**,
-  oldest first (≤ 60 a trail, ≤ 300 a share). Served to the friends' site.
+  oldest first (≤ 60 a trail, ≤ 300 a share; no photo is picked one by one). Served to the friends' site.
+
+The `share` table's `secret` column (storeSchema step 19, `addShareStatic`) is unused: left from the encrypted publish
+dropped on 2026-12-08, null on every row, kept rather than rewrite the table.
 
 A share has a 22-character token (16 random bytes), an expiry (1週間 · 1か月 · 3か月 · 1年), a label (the audience), and
 its visits. Links: `https://island-fund.pages.dev/s#<token>` (`trips`), `https://umeway.github.io/trails/#<token>`

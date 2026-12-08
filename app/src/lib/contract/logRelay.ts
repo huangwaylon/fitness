@@ -82,10 +82,10 @@ const RELAY_EVENTS = {
   // `POST /img` (relay/src/img.ts): a マイ食品 picture's upload, its size, time and outcome (dup: held already), never its id;
   // `POST /himg` the same for a トレイル photo (k: hike)
   img: { src: 'r', f: { ms: 'n', inB: 'n', ok: 'b', dup: 'b', k: ['hike'], err: ['unauthorized', 'bad_request', 'too_large', 'bad_type', 'bad_dims', 'exif', 'bad_id', 'cap', 'unavailable'] } },
-  // 共有リンク (relay/src/share.ts): a link made or changed (`/api`), a visitor's read (`POST /share`: counted, or why not:
-  // gone off / expired, a bot, our own phone, a repeat within 30 min, busy, a malformed body), the 03:00 sweep's ended
-  // links deleted (n); never the token, the id, an IP or a hash
-  share: { src: 'r', f: { op: ['make', 'set', 'read', 'sweep'], kind: ['trip', 'trips', 'trails', 'other'], ok: 'b', why: ['off', 'expired', 'bot', 'self', 'repeat', 'busy', 'bad', 'cap', 'counted'], ms: 'n', n: 'n' } },
+  // 共有リンク (relay/src/share.ts): a link made or changed (`/api`; refused: a bad request or past the caps), a
+  // visitor's counted read (`POST /share`; bots, repeats, gone and busy reads say nothing); never the token, the id, an
+  // IP or a hash
+  share: { src: 'r', f: { op: ['make', 'set', 'read'], kind: ['trip', 'trips', 'trails', 'other'], ok: 'b', why: ['bad', 'cap', 'counted'], ms: 'n' } },
   // `POST /grade` (relay/src/gradeRoute.ts): the sentence's length (inC), the time, the outcome, the verdict and who
   // gave it (the wasei list or the AI), never the sentence or the answer; hedged: a second identical call started
   // (no answer in 2.5 s), won: which call answered first

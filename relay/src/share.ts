@@ -488,16 +488,15 @@ export class ShareCore {
   }
 
   /** A dump's rows into the record (inside the load's transaction): a link by its id once (one held is kept as it
-   *  is; a dump from before 2026-12-08 has no items; one of 2026-12-08's an unused secret before them, ignored), a
-   *  `trails` one with its items well-formed, a visit once (its link, time, device and country). */
+   *  is; a dump from before 2026-12-08 has no items), a `trails` one with its items well-formed, a visit once (its
+   *  link, time, device and country). */
   load(rows: { share?: unknown[]; share_visit?: unknown[] }): { share: number; share_visit: number; skipped: number } {
     const out = { share: 0, share_visit: 0, skipped: 0 };
     const isAt = (v: unknown): v is string => typeof v === 'string' && ISO_AT.test(v);
     const atOrNull = (v: unknown) => v === null || isAt(v);
     const count = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
     for (const r of rows.share ?? []) {
-      const [id, token, kind, ref, label, by, at, exp, off, views, uniq, first, last] = Array.isArray(r) ? r : [];
-      const itemsJson: unknown = Array.isArray(r) ? ((r.length >= 15 ? r[14] : r[13]) ?? null) : null;
+      const [id, token, kind, ref, label, by, at, exp, off, views, uniq, first, last, itemsJson = null] = Array.isArray(r) ? (r as unknown[]) : [];
       if (!Array.isArray(r) || !isShareId(id) || !isShareToken(token) || !isShareKind(kind) || !isShareRef(kind, ref) || typeof label !== 'string' || !isWho(by) || !isAt(at) || !isAt(exp) || !atOrNull(off) || !count(views) || !count(uniq) || !atOrNull(first) || !atOrNull(last)) {
         out.skipped++;
         continue;
@@ -555,8 +554,7 @@ function standingPics(sql: Sql): Map<string, SharePicIn[]> {
 }
 
 /** The trails' reads (contract/share.ts ShareSource), each one row by its slot (the events' unique index): a hike
- *  standing, its track, a photo standing, a trail's chosen cover; a trail's photos (standingPics). A row that isn't one
- *  is none. */
+ *  standing, its track, a trail's chosen cover; a trail's photos (standingPics). A row that isn't one is none. */
 function trailReads(sql: Sql): Omit<ShareSource, 'pack'> {
   let bySlug: Map<string, SharePicIn[]> | undefined;
   const data = (type: string, slot: string): Rec | null => {
@@ -577,10 +575,6 @@ function trailReads(sql: Sql): Omit<ShareSource, 'pack'> {
     track: (id) => {
       const d = data('hike_trk', `hike_trk|${id}`), t = d && hikeTrkOf(d);
       return t ? { v: t.v, len: t.len, pts: t.pts, wpts: t.wpts } : null;
-    },
-    pic: (id) => {
-      const d = data('hike_pic', `hike_pic|${id}`), op = d && hikePicOf(d);
-      return op && !op.rm ? { slug: op.slug, img: op.img, th: op.th, w: op.w, h: op.h } : null;
     },
     trailPics: (slug) => (bySlug ??= standingPics(sql)).get(slug) ?? [],
     cover: (slug) => {

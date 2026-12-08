@@ -195,6 +195,7 @@ describe('the other routes', () => {
     expect([p.status, p.headers.get('Cache-Control'), p.headers.get('Access-Control-Allow-Origin')]).toEqual([200, 'private, max-age=86400', FRIENDS]);
     expect(calls['STORE.sharePic']).toEqual([[{ t: 'a'.repeat(22), key: 'ono-yama', n: 0, s: 'th' }]]);
     expect((await call(`/share/p/${'a'.repeat(22)}/ono-yama/0?s=th`, { headers: { Origin: 'https://evil.example' } })).status).toBe(403);
+    expect((await call(`/share/p/${'a'.repeat(22)}/ono-yama/0?s=th`, { headers: { Origin: ALLOWED } }, envOf({ SHARE_ORIGINS: FRIENDS }))).status).toBe(403);
     // the island's own routes: ALLOWED_ORIGINS, never the friends'
     expect((await call('/api', { method: 'POST', headers: { Origin: FRIENDS }, body: JSON.stringify({ key: KEY_A, action: 'whoami' }) })).status).toBe(403);
   });

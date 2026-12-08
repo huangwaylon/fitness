@@ -15,7 +15,7 @@ import type { Who } from '../types.ts';
 
 const NOW = Date.parse('2026-11-20T03:00:00.000Z');
 /** A source's trail reads that find nothing. */
-const NO_HIKES = { hike: () => null, track: () => null, pic: () => null, trailPics: () => [], cover: () => null };
+const NO_HIKES = { hike: () => null, track: () => null, trailPics: () => [], cover: () => null };
 
 describe('the token and the id', () => {
   it('16 bytes of crypto.getRandomValues as base64url: 22 characters of the URL-safe alphabet', () => {
@@ -236,7 +236,6 @@ describe('the trails kind', () => {
     pack: () => new PackBook(),
     hike: (id) => (id === HIKE.id ? HIKE : null),
     track: (id) => (id === HIKE.id ? TRACK : null),
-    pic: (id) => PICS[id] ?? null,
     trailPics: (slug) => Object.entries(PICS).filter(([, p]) => p.slug === slug).map(([id, p]) => ({ ...p, id })),
     cover: (slug) => (slug === 'ono-yama' ? 'pa000004' : null),
     ...o
@@ -250,28 +249,23 @@ describe('the trails kind', () => {
     expect(shareItemsOf('trips', [])).toBeNull();
   });
 
-  it('items: slugs once (a guide’s or u-<hike id>), photos once in the share, a cover among its picks, the caps; else refused whole', () => {
-    const ok = [{ slug: 'ono-yama', pics: ['pa000003'], cover: 'pa000003' }, { slug: 'u-hmiqx0001ab', pics: [] }, { slug: 'lake-22' }];
+  it('items: `{slug}` only (a guide’s or u-<hike id>), each once, at most 30; else refused whole (photos are never picked one by one)', () => {
+    const ok = [{ slug: 'ono-yama' }, { slug: 'u-hmiqx0001ab' }, { slug: 'lake-22' }];
     expect(shareTrailItemsOf(ok)).toEqual(ok);
     expect(shareItemsOf('trails', [])).toEqual([]);
     for (const bad of [
-      null, {}, [{ slug: 'mars', pics: [] }], [{ slug: 'u-x', pics: [] }], [{ slug: 'ono-yama', cover: 'pa000003' }], [{ slug: 'ono-yama', pics: null }], [{ slug: 'ono-yama', pics: ['nope'] }],
-      [{ slug: 'ono-yama', pics: [], cover: 'pa000003' }], [{ slug: 'ono-yama', pics: [], who: 'A' }],
-      [{ slug: 'ono-yama', pics: [] }, { slug: 'ono-yama', pics: [] }],
-      [{ slug: 'ono-yama', pics: ['pa000003'] }, { slug: 'lake-22', pics: ['pa000003'] }],
-      [{ slug: 'ono-yama', pics: Array.from({ length: SHARE_TRAIL_PICS_MAX + 1 }, (_, i) => `p${String(i).padStart(7, '0')}`) }],
-      Array.from({ length: SHARE_TRAILS_MAX + 1 }, (_, i) => ({ slug: `u-h${String(i).padStart(7, '0')}`, pics: [] })),
-      Array.from({ length: 6 }, (_, t) => ({ slug: `u-h${String(t).padStart(7, '0')}`, pics: Array.from({ length: SHARE_TRAIL_PICS_MAX }, (_, i) => `p${t}${String(i).padStart(7, '0')}`) }))
+      null, {}, [null], [{ slug: 'mars' }], [{ slug: 'u-x' }], [{ slug: 7 }], [{ slug: 'ono-yama', pics: [] }], [{ slug: 'ono-yama', cover: 'pa000003' }],
+      [{ slug: 'ono-yama' }, { slug: 'ono-yama' }],
+      Array.from({ length: SHARE_TRAILS_MAX + 1 }, (_, i) => ({ slug: `u-h${String(i).padStart(7, '0')}` }))
     ]) expect(shareTrailItemsOf(bad), JSON.stringify(bad).slice(0, 80)).toBeNull();
-    expect(SHARE_PICS_MAX).toBeLessThan(6 * SHARE_TRAIL_PICS_MAX);
   });
 
   it('the snapshot: a guide trail by its slug, a hike’s name, area, figures and track only; never notes, ref, who, dates, status, ids or times', () => {
-    const snap = shareSnapshot('trails', src(), [{ slug: 'u-hmiqx0001ab', pics: ['pa000002', 'pa000001'] }, { slug: 'ono-yama', pics: ['pa000003', 'pa000004'] }])!;
+    const snap = shareSnapshot('trails', src(), [{ slug: 'u-hmiqx0001ab' }, { slug: 'ono-yama' }])!;
     expect(snap).toEqual({
       trails: [
-        { key: 'u1', hike: { name: '御岳山', area: '奥多摩', km: 9.5, gainM: 800, downM: 790, time: '5:30', diff: 'moderate', track: TRACK }, pics: [{ n: 0, w: 1200, h: 1600 }, { n: 1, w: 1600, h: 1200 }], cover: null },
-        // (the trail's chosen cover, picked: kept)
+        { key: 'u1', hike: { name: '御岳山', area: '奥多摩', km: 9.5, gainM: 800, downM: 790, time: '5:30', diff: 'moderate', track: TRACK }, pics: [{ n: 0, w: 1600, h: 1200 }, { n: 1, w: 1200, h: 1600 }], cover: null },
+        // (the trail's chosen cover)
         { key: 'ono-yama', guide: 'ono-yama', pics: [{ n: 0, w: 1600, h: 900 }, { n: 1, w: 1600, h: 900 }], cover: 1 }
       ]
     });
@@ -281,9 +275,9 @@ describe('the trails kind', () => {
   });
 
   it('the photos’ pictures by trail key and n (the relay’s, never in the snapshot): the full one and its thumb', () => {
-    const b = sharedTrailsBuild(src(), [{ slug: 'u-hmiqx0001ab', pics: ['pa000002', 'pa000001'] }, { slug: 'ono-yama' }, { slug: 'u-hgone00001' }]);
+    const b = sharedTrailsBuild(src(), [{ slug: 'u-hmiqx0001ab' }, { slug: 'ono-yama' }, { slug: 'u-hgone00001' }]);
     expect([...b.files]).toEqual([
-      ['u1', [{ img: IMG('b'), th: IMG('2') }, { img: IMG('a'), th: IMG('1') }]],
+      ['u1', [{ img: IMG('a'), th: IMG('1') }, { img: IMG('b'), th: IMG('2') }]],
       ['ono-yama', [{ img: IMG('c'), th: IMG('3') }, { img: IMG('d'), th: IMG('4') }]]
     ]);
     expect(b.trails.map((t) => t.pics.map((p) => p.n))).toEqual([[0, 1], [0, 1]]);
@@ -291,17 +285,16 @@ describe('the trails kind', () => {
     expect(sharedTrails(src({ trailPics: () => [{ id: 'pa000009', slug: 'ono-yama', img: IMG('e'), th: 'x', w: 1, h: 1 }] }), [{ slug: 'ono-yama' }])[0].pics).toEqual([]);
   });
 
-  it('only what still stands: a removed hike, a photo gone or on another trail left out; the share’s cover first, the chosen one only if picked', () => {
-    const s = src({ hike: () => null });
-    expect(sharedTrails(s, [{ slug: 'u-hmiqx0001ab', pics: ['pa000001'] }, { slug: 'lake-22', pics: ['pa000003', 'pa999999'] }])).toEqual([{ key: 'lake-22', guide: 'lake-22', pics: [], cover: null }]);
-    expect(sharedTrails(src(), [{ slug: 'ono-yama', pics: ['pa000003'] }])[0].cover).toBeNull();
-    expect(sharedTrails(src(), [{ slug: 'ono-yama', pics: ['pa000003', 'pa000004'], cover: 'pa000003' }])[0].cover).toBe(0);
+  it('only what still stands: a removed hike, a photo on another trail left out; the chosen cover only when it is among the photos', () => {
+    const s = src({ hike: () => null, trailPics: () => [{ ...PICS.pa000003, id: 'pa000003' }] });
+    expect(sharedTrails(s, [{ slug: 'u-hmiqx0001ab' }, { slug: 'lake-22' }])).toEqual([{ key: 'lake-22', guide: 'lake-22', pics: [], cover: null }]);
+    expect(sharedTrails(s, [{ slug: 'ono-yama' }])[0]).toMatchObject({ pics: [{ n: 0 }], cover: null });
     // (a track that isn't one: none)
-    const t = sharedTrails(src({ track: () => ({ ...TRACK, pts: [[1, 2]] }) as unknown as typeof TRACK }), [{ slug: 'u-hmiqx0001ab', pics: [] }]);
+    const t = sharedTrails(src({ track: () => ({ ...TRACK, pts: [[1, 2]] }) as unknown as typeof TRACK }), [{ slug: 'u-hmiqx0001ab' }]);
     expect(t[0]).toMatchObject({ key: 'u1', hike: { track: null } });
   });
 
-  it('a trail without `pics`: every photo standing on it, anyone’s, oldest first; the chosen cover among them; the caps by time', () => {
+  it('a trail: every photo standing on it, anyone’s, oldest first; the chosen cover among them; the caps by time', () => {
     expect(sharedTrails(src(), [{ slug: 'ono-yama' }, { slug: 'lake-22' }])).toEqual([
       { key: 'ono-yama', guide: 'ono-yama', pics: [{ n: 0, w: 1600, h: 900 }, { n: 1, w: 1600, h: 900 }], cover: 1 },
       { key: 'lake-22', guide: 'lake-22', pics: [], cover: null }
@@ -318,9 +311,9 @@ describe('the trails kind', () => {
 
   it('fails closed past its max; never built without a source', () => {
     const long = { ...TRACK, pts: Array.from({ length: 70_000 }, (_, i) => [139 + i / 1e5, 35, 100] as [number, number, number]) };
-    const items = Array.from({ length: 30 }, (_, i) => ({ slug: i ? `u-h${String(i).padStart(7, '0')}` : 'u-hmiqx0001ab', pics: [] }));
+    const items = Array.from({ length: 30 }, (_, i) => ({ slug: i ? `u-h${String(i).padStart(7, '0')}` : 'u-hmiqx0001ab' }));
     expect(shareSnapshot('trails', src({ hike: () => HIKE, track: () => long }), items)).toBeNull();
-    expect(() => shareSnapshot('trails', undefined, [{ slug: 'ono-yama', pics: ['pa000003'] }])).toThrow();
+    expect(() => shareSnapshot('trails', undefined, [{ slug: 'ono-yama' }])).toThrow();
   });
 
   it('the reader drops what isn’t a trail or a photo, and any other field', () => {

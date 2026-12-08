@@ -33,7 +33,7 @@ const PRIVATE_KEY = /ref|ticket|pass|travel|name|url|link|mail|phone|tel|conf|pn
 
 /** What a kind's snapshot may read of the record, through a narrowed reader (the relay's queries, by slot or by these
  *  event types only), never an SQL handle: a trip's packing rows and its note (`pack`, `trip_note`); a registered
- *  hike, its track, a trail photo, a trail's chosen cover (`hike`, `hike_trk`, `hike_pic`, `hike_cover`). */
+ *  hike, its track, a trail's photos, a trail's chosen cover (`hike`, `hike_trk`, `hike_pic`, `hike_cover`). */
 type ShareRead = 'pack' | 'trip_note' | 'hike' | 'hike_trk' | 'hike_pic' | 'hike_cover';
 export interface ShareSource {
   /** A trip's packing rows and note as the record holds them (each slot's latest). */
@@ -42,8 +42,6 @@ export interface ShareSource {
   hike(id: string): ShareHikeIn | null;
   /** A registered hike's track (`hike_trk`), or null. */
   track(id: string): TrackFile | null;
-  /** A trail photo standing (its `hike_pic` op: slug, full picture, thumb, size), or null (none, removed). */
-  pic(id: string): { slug: string; img: string; th: string; w: number; h: number } | null;
   /** Every photo standing on a trail (anyone's), oldest first. */
   trailPics(slug: string): SharePicIn[];
   /** A trail's chosen cover (`hike_cover`'s `pic`: a `hike_pic` id), or null (the default). */
@@ -104,7 +102,7 @@ export function shareItemsOf(kind: ShareKind, v: unknown): ShareItems | null {
 const none = (): never => {
   throw new Error('this kind reads nothing');
 };
-const NO_SOURCE: ShareSource = { pack: none, hike: none, track: none, pic: none, trailPics: none, cover: none };
+const NO_SOURCE: ShareSource = { pack: none, hike: none, track: none, trailPics: none, cover: none };
 
 /** A kind's snapshot: the builder's (`trails`' from its share's `items`), its whitelisted fields only; null when past
  *  the kind's `max` (never served). */
@@ -231,51 +229,32 @@ export type ShareGuideSlug = (typeof SHARE_GUIDE_SLUGS)[number];
 const isGuideSlug = (v: unknown): v is ShareGuideSlug => (SHARE_GUIDE_SLUGS as readonly unknown[]).includes(v);
 /** A registered hike's slug (lib/hiking/user.ts userSlug: `u-<its id>`, contract/hike.ts's id). */
 const USER_SLUG = /^u-(h[0-9a-z]{6,24})$/;
-/** A trail photo's id (contract/hikePic.ts `hike_pic` `id`). */
-const PIC_ID = /^p[0-9a-z]{6,24}$/;
 /** A picture on the relay (contract/hikePic.ts `img`, `th`: hike_img's ids). */
 const IMG_ID = /^[0-9a-f]{32}$/;
 
-/** A `trails` share's trails at most, a trail's photos picked at most, and the share's in all. @public (the 共有 page) */
+/** A `trails` share's trails at most, a trail's photos shared at most, and the share's in all. @public (the 共有 page) */
 export const SHARE_TRAILS_MAX = 30;
-/** @public (the 共有 page) */
+/** @public (share.test) */
 export const SHARE_TRAIL_PICS_MAX = 60;
-/** @public (the 共有 page) */
+/** @public (share.test) */
 export const SHARE_PICS_MAX = 300;
 
-/** A trail the owner picked: its slug (a guide trail's, or a registered hike's `u-<id>`) and, from the first version
- *  (2026-12-08, still read), the photos picked one by one (`hike_pic` ids, in the order shown; empty: no photos) with
- *  the one its card shows (one of `pics`). Without `pics` (the 共有 page's since 2026-12-08's second look): every photo
- *  standing on the trail, anyone's, when read (sharedTrails). */
-export interface ShareTrailItem { slug: string; pics?: string[]; cover?: string }
+/** A trail the owner picked: its slug (a guide trail's, or a registered hike's `u-<id>`). It shares every photo
+ *  standing on the trail, anyone's, when read (sharedTrails): no photo is picked one by one. */
+export interface ShareTrailItem { slug: string }
 /** A share's items (`trails`': its trails, in the order shown). */
 export type ShareItems = ShareTrailItem[];
 
-/** A `trails` share's items as kept: an array of at most SHARE_TRAILS_MAX trails, each `{slug, pics?, cover?}` only, a
- *  slug once, a photo once in the share, at most SHARE_TRAIL_PICS_MAX a trail and SHARE_PICS_MAX in all, the cover one
- *  of its trail's picks; else null (refused whole). An empty list is a share of nothing (yet). */
+/** A `trails` share's items as kept: an array of at most SHARE_TRAILS_MAX trails, each `{slug}` only, a slug once;
+ *  else null (refused whole). An empty list is a share of nothing (yet). */
 export function shareTrailItemsOf(v: unknown): ShareTrailItem[] | null {
   if (!Array.isArray(v) || v.length > SHARE_TRAILS_MAX) return null;
-  const slugs = new Set<string>(), pics = new Set<string>(), out: ShareTrailItem[] = [];
+  const slugs = new Set<string>();
   for (const x of v as unknown[]) {
-    if (!isRec(x) || Object.keys(x).some((k) => k !== 'slug' && k !== 'pics' && k !== 'cover')) return null;
-    const { slug, pics: ps, cover } = x;
-    if (typeof slug !== 'string' || !(isGuideSlug(slug) || USER_SLUG.test(slug)) || slugs.has(slug)) return null;
-    slugs.add(slug);
-    if (ps === undefined) {
-      if (cover !== undefined) return null;
-      out.push({ slug });
-      continue;
-    }
-    if (!Array.isArray(ps) || ps.length > SHARE_TRAIL_PICS_MAX) return null;
-    for (const p of ps as unknown[]) {
-      if (typeof p !== 'string' || !PIC_ID.test(p) || pics.has(p)) return null;
-      pics.add(p);
-    }
-    if (cover !== undefined && !(ps as unknown[]).includes(cover)) return null;
-    out.push({ slug, pics: [...(ps as string[])], ...(cover !== undefined ? { cover: cover as string } : {}) });
+    if (!isRec(x) || Object.keys(x).length !== 1 || typeof x.slug !== 'string' || !(isGuideSlug(x.slug) || USER_SLUG.test(x.slug)) || slugs.has(x.slug)) return null;
+    slugs.add(x.slug);
   }
-  return pics.size <= SHARE_PICS_MAX ? out : null;
+  return [...slugs].map((slug) => ({ slug }));
 }
 
 /** A guide trail's fields the viewer may show from the build (lib/hiking/types.ts Trail): its write-up and figures.
@@ -331,22 +310,15 @@ function trackOf(v: unknown): TrackFile | null {
 export type SharedTrailFiles = Map<string, { img: string; th: string }[]>;
 
 /** The `trails` snapshot from the record and its photos' pictures: each picked trail still there (a registered hike
- *  removed: left out), field by field (never an op spread); its photos: an item's `pics` each still standing on that
- *  trail (else left out), or without `pics` every photo standing on it, oldest first, the first SHARE_TRAIL_PICS_MAX
- *  while the share's SHARE_PICS_MAX lasts; the cover the share's pick, else the trail's chosen cover when it is among
+ *  removed: left out), field by field (never an op spread); its photos: every photo standing on it, oldest first, the
+ *  first SHARE_TRAIL_PICS_MAX while the share's SHARE_PICS_MAX lasts; the cover the trail's chosen one when it is among
  *  them, else none. @public (relay/src/share.ts) */
 export function sharedTrailsBuild(src: ShareSource, items: ShareItems): { trails: SharedTrail[]; files: SharedTrailFiles } {
   const trails: SharedTrail[] = [], files: SharedTrailFiles = new Map();
   let u = 0, total = 0;
   for (const it of items) {
     const pics: SharedTrailPic[] = [], got: { img: string; th: string }[] = [], nOf = new Map<string, number>();
-    const cands: SharePicIn[] = it.pics
-      ? it.pics.flatMap((id) => {
-        const p = src.pic(id);
-        return p ? [{ ...p, id }] : [];
-      })
-      : src.trailPics(it.slug).slice(0, Math.max(0, Math.min(SHARE_TRAIL_PICS_MAX, SHARE_PICS_MAX - total)));
-    for (const p of cands) {
+    for (const p of src.trailPics(it.slug).slice(0, Math.max(0, Math.min(SHARE_TRAIL_PICS_MAX, SHARE_PICS_MAX - total)))) {
       if (p.slug !== it.slug || !IMG_ID.test(p.img) || !IMG_ID.test(p.th) || !isDim(p.w) || !isDim(p.h)) continue;
       nOf.set(p.id, pics.length);
       pics.push({ n: pics.length, w: p.w, h: p.h });
@@ -354,7 +326,7 @@ export function sharedTrailsBuild(src: ShareSource, items: ShareItems): { trails
     }
     total += pics.length;
     const chosen = src.cover(it.slug);
-    const cover = (it.cover ? nOf.get(it.cover) : undefined) ?? (chosen ? nOf.get(chosen) : undefined) ?? null;
+    const cover = (chosen ? nOf.get(chosen) : undefined) ?? null;
     let key: string | null = null;
     if (isGuideSlug(it.slug)) {
       trails.push({ key: (key = it.slug), guide: it.slug, pics, cover });
@@ -493,8 +465,8 @@ export const isBotUa = (ua: string): boolean => !ua || BOT_UA.test(ua);
 
 // ---------------------------------------------------------------- the API's shapes
 
-/** The share actions (`/api`, anyone's key). @public (relay/src/share.ts) */
-export const SHARE_ACTIONS = ['share_list', 'share_make', 'share_set', 'share_visits'] as const;
+/** The share actions (`/api`, anyone's key). */
+const SHARE_ACTIONS = ['share_list', 'share_make', 'share_set', 'share_visits'] as const;
 /** @public (relay/src/share.ts) */
 export type ShareAction = (typeof SHARE_ACTIONS)[number];
 /** @public (relay/src/share.ts) */

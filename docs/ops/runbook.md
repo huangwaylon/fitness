@@ -84,7 +84,7 @@ PITR keeps 30 days.
   huangwaylon/fitness-archive -p 'hike-photos-*'`, then `record.ts photos-load <files…>` (idempotent).
 
 **Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then `fincheck` (the money's slots against its log, and the log's digest; [finance runbooks](../finance-runbooks.md#nightly-check); a digest drift stays until it is understood and `fincheck ack`ed); re-check
-each trip's 共有リンク (a restore revives links turned off since). **A bot:** from its decrypted file (`rm` it after),
+the 共有 page's links, trips' and trails' (a restore revives links turned off since). **A bot:** from its decrypted file (`rm` it after),
 its README's "Operations".
 
 **The restore drill** (monthly, this Mac, ~3 min; the decrypted record never leaves it): in `mkdir -m 700
