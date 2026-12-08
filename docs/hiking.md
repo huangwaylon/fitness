@@ -58,7 +58,12 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - e2e: `hiking.spec.ts` fakes geolocation, compass, wake lock, clock.
 
 ## Screens
-- **Tabs** (`HikingSheet.svelte`, ui/TabBar): リスト · 地図 at the list's level, hidden under a trail; 地図 made on its
+- **One source** (`components/hiking/source.ts`): the screens (`Trails.svelte`: list, tabs, overview, trail) read their
+  trails, a hike's track, photos, cover and start through it. The app's (`appSource.ts`, in `HikingSheet.svelte`) or a
+  `trails` share's (`shareSource.ts`, the friends' viewer): read-only, no ＋/編集/削除, 共有, 歩きはじめる, オフライン用に保存,
+  photo add/削除/list pick, start picker (the time shown), saved places or packing note; the build's card pictures only
+  for a guide trail with a credited `photo`.
+- **Tabs** (`Trails.svelte`, ui/TabBar): リスト · 地図 at the list's level, hidden under a trail; 地図 made on its
   first showing, then kept hidden.
 - **The list** (`TrailList.svelte`): sort, region and level chips; 予定, 行きたい, 歩いた. Each guide trail's access
   from Tokyo (`AccessBadges.svelte` over `access.ts`): mode icons, softer with 「?」 while `confirmed: false`.

@@ -6,7 +6,7 @@
   // (lib/hiking/start.ts), 日の入り後に下山 when the finish passes the sunset.
   import Icon from '../ui/Icon.svelte';
   import StartChip from './StartChip.svelte';
-  import { hikes } from './hikes.svelte.ts';
+  import { useSource } from './source.ts';
   import { shiftPlan } from '#lib/hiking/start.ts';
   import type { Plan } from '#lib/hiking/types.ts';
   import { S, fmtDur, fmtParty, span } from '#lib/hiking/strings.ts';
@@ -29,7 +29,8 @@
   const by = $derived(priv(plan.by));
   /** A plan whose day has gone by is the day it was hiked (山行日), not one to come (山行予定). */
   const past = $derived(plan.dateISO < dayKey(minuteNow()));
-  const sh = $derived(shiftPlan(plan, hikes.start(slug)));
+  const src = useSource();
+  const sh = $derived(shiftPlan(plan, src.start(slug)));
   const rows = $derived(sh.stops.map((s, i) => ({ s, stay: s.depart ? span(s.time, s.depart) : 0, leg: i < sh.stops.length - 1 ? span(s.depart ?? s.time, sh.stops[i + 1].time) : null })));
 </script>
 

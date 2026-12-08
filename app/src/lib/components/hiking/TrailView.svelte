@@ -60,6 +60,7 @@
   import { DragSheet, REACH } from '../map/sheet.svelte.ts';
   import Phrases from '../ui/Phrases.svelte';
   import { hikes } from './hikes.svelte.ts';
+  import { useSource } from './source.ts';
   import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
   import PlaceFloat from '../places/PlaceFloat.svelte';
   import { S as PS } from '#lib/places/strings.ts';
@@ -68,7 +69,7 @@
   interface Props {
     trail: Trail;
     onback: () => void;
-    onclose: () => void;
+    onclose?: () => void;
     /** A registered hike's 編集 (its id). */
     onedit?: (id: string) => void;
     /** A registered hike deleted. */
@@ -76,6 +77,7 @@
   }
   let { trail, onback, onclose, onedit, onremoved }: Props = $props();
   const L = $derived(i18n.locale);
+  const src = useSource();
 
   // the track
   let prep = $state.raw<Prepared | null>(null);
@@ -91,7 +93,7 @@
   $effect(() => () => clearTimeout(planTm));
   /** A registered hike's track, from the record's rows: read again as they change (its `hike_trk` row can come after
    *  the hike's, from another phone or the queue: the map and chart then draw). */
-  const ownTrack = $derived(trail.user ? hikes.track(trail.user.id) : null);
+  const ownTrack = $derived(src.ownTrack(trail));
   $effect.pre(() => {
     if (!trail.user) return;
     const t = ownTrack;
@@ -114,7 +116,7 @@
   // the live map: location, compass, camera, hike mode (map/live.svelte.ts)
   // its day's start and finish, the start as moved (hike_start: lib/hiking/start.ts): the arrival counted from a start
   // still ahead, the plan's finish before the first fix
-  const startHm = $derived(hikes.start(trail.slug));
+  const startHm = $derived(src.start(trail.slug));
   const sched = $derived(scheduleOf(trail, startHm, instantIn));
   const live = new Live({ prep: () => prep, std: () => standardMin(trail), start: () => sched?.start ?? null, slug: () => trail.slug, name: () => pick(trail.name, L), locale: () => L });
   // OSM's other trails (a Japan guide trail's net file, lib/hiking/net.ts): drawn under the route, toggled by 参考ルート
@@ -124,7 +126,7 @@
   loadRef();
   // a hike under way when the app was killed: back in hike mode once the track is in
   $effect(() => {
-    if (prep) untrack(() => live.resumeHike());
+    if (prep && !src.ro) untrack(() => live.resumeHike());
   });
 
   // the scrub: a distance held on the chart, its point on the map
@@ -200,7 +202,7 @@
 
   // the saved places near the track (docs/hiking.md "Saved places": the maps' shared layer, map/places/layer.svelte.ts;
   // the places' copy, read on view, offline too), the phone's one switch for every map; the one tapped: its card
-  const layer = new PlacesLayer(() => prep?.pts ?? null);
+  const layer = new PlacesLayer(() => (src.ro ? null : (prep?.pts ?? null)));
   const placesView = $derived({ pts: layer.pts, shown: layer.on, small: live.hiking, sel: layer.selected });
   // the layers panel: 保存した場所 first (its square), then 参考ルート (OSM's other trails: the legend's slate key)
   const rows = $derived<LayerRow[]>([
@@ -212,7 +214,7 @@
   /** The line key bottom-left: the route and OSM's other trails, while those draw. */
   const legend = $derived(!!live.net && live.netShown);
 
-  const note = $derived(packing.note('hiking'));
+  const note = $derived(src.ro ? null : packing.note('hiking'));
   const full = $derived(sheet.raised);
   // the sheet raised: the card closed (the layers panel too)
   $effect(() => {
@@ -258,7 +260,7 @@
     places={placesView} onplace={(id) => layer.select(id)} onmiss={() => (layer.select(null), (layersOpen = false))} {noteTop} covered={full}
     onbearing={(b) => (live.bearing = b)} onpan={() => live.pan()} />
 
-  <div class="top" bind:this={bar}><NavBar pad {onback} {onclose} />{#if !live.hiking}<SaveButton {plan} name={trail.name} />{/if}</div>
+  <div class="top" bind:this={bar}><NavBar pad {onback} {onclose} />{#if !live.hiking && !src.ro}<SaveButton {plan} name={trail.name} />{/if}</div>
   {#if rows.length}<div class="layers" class:gone={full} inert={full} bind:this={lyr}><MapLayers {rows} label={MS.layers[L]} ontoggle={toggleLayer} bind:open={layersOpen} /></div>{/if}
 
   <TopSlot {live} {full} top={rowH} bind:h={slotH} />
@@ -284,7 +286,7 @@
     <div class="body sheet-scroll" bind:this={body} {@attach sheet.pull}>
       {#if track === 'ok' && prep}
         <ElevCard {prep} bind:held here={live.hiking && live.at ? live.at.d : null} />
-        {#if !live.hiking}
+        {#if !live.hiking && !src.ro}
           <button type="button" class="btn paper start" data-hike-start data-sfx="open" onclick={startHike}>
             <Icon name="mountain" size={22} />
             <span class="st-txt">{pick(S.hikeStart, L)}<small>{pick(S.hikeStartNote, L)}</small></span>
@@ -311,12 +313,12 @@
             <div class="row kv"><dt>{pick(S.fStatus, L)}</dt><dd data-hike-status={u.status}>{pick(STATUS[u.status], L)}</dd></div>
             {#if u.date}<div class="row kv"><dt>{pick(S.fDate, L)}</dt><dd>{formatDate(u.date, { year: true })}</dd></div>{/if}
           </dl>
-          {#if u.status !== 'done'}<div class="row"><StartChip slug={trail.slug} from={null} end={startHm && trail.time ? userEnd(startHm, trail.time) : null} /></div>{/if}
+          {#if u.status !== 'done' && (!src.ro || startHm)}<div class="row"><StartChip slug={trail.slug} from={null} end={startHm && trail.time ? userEnd(startHm, trail.time) : null} /></div>{/if}
           {#if u.notes}<div class="row notes" data-hike-notes>{u.notes}</div>{/if}
-          <div class="row acts">
+          {#if !src.ro}<div class="row acts">
             <button type="button" class="btn small paper" data-hike-edit data-sfx="open" onclick={() => onedit?.(u.id)}><Icon name="edit" size={18} />{pick(S.editBtn, L)}</button>
             <button type="button" class="btn small paper del" data-hike-remove data-sfx="open" aria-haspopup="dialog" onclick={() => (asking = true)}><Icon name="trash" size={18} />{pick(S.remove, L)}</button>
-          </div>
+          </div>{/if}
         </div>
       {/if}
       {#if trail.plan}<PlanCard plan={trail.plan} slug={trail.slug} {note} walked={!!trail.walked} />{/if}

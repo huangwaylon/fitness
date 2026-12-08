@@ -10,6 +10,7 @@
   import { photoFallback } from '../ui/photoFallback.ts';
   import PhotoViewer from './PhotoViewer.svelte';
   import { drainHikePhotos, photos } from './photos.svelte.ts';
+  import { useSource } from './source.ts';
   import { S } from '#lib/hiking/strings.ts';
   import type { Trail } from '#lib/hiking/types.ts';
   import { pick } from '../travel/text.ts';
@@ -18,11 +19,12 @@
 
   let { trail }: { trail: Trail } = $props();
   const L = $derived(i18n.locale);
-  const list = $derived(photos.of(trail.slug));
-  const shipped = $derived(!trail.user);
-  const cover = $derived(photos.cover(trail.slug, shipped));
+  const src = useSource();
+  const list = $derived(src.pics(trail.slug));
+  const cover = $derived(src.cover(trail));
 
   onMount(() => {
+    if (src.ro) return;
     void photos.restore();
     void drainHikePhotos();
     const on = () => void drainHikePhotos();
@@ -45,24 +47,29 @@
   let open = $state<number | null>(null);
 </script>
 
+<!-- (a share's trail with none: no section) -->
+{#if !src.ro || list.length}
 <h3 class="sec-label head" data-photo-head>{pick(S.secPhotos, L)}{#if list.length}<span class="n">{list.length}</span>{/if}</h3>
 <div class="card dense strip-card" data-photo-strip>
   <div class="strip">
-    <button type="button" class="cell add" data-sfx="page" data-photo-add aria-busy={busy} disabled={busy} onclick={() => input?.click()}>
-      <Icon name="camera" size={26} />
-      <span>{pick(busy ? S.photoAdding : S.photoAdd, L)}</span>
-    </button>
+    {#if !src.ro}
+      <button type="button" class="cell add" data-sfx="page" data-photo-add aria-busy={busy} disabled={busy} onclick={() => input?.click()}>
+        <Icon name="camera" size={26} />
+        <span>{pick(busy ? S.photoAdding : S.photoAdd, L)}</span>
+      </button>
+    {/if}
     {#each list as p, i (p.id)}
       <button type="button" class="cell" data-sfx="page" data-photo={p.id} data-photo-cover={cover?.id === p.id || undefined}
         aria-label="{pick(S.photoOf, L)} {i + 1} / {list.length}" onclick={() => (open = i)}>
-        <img src={photos.thumb(p)} alt="" loading="lazy" decoding="async" {@attach photoFallback} />
+        <img src={p.thumb} alt="" loading="lazy" decoding="async" {@attach photoFallback} />
         {#if cover?.id === p.id}<span class="mark"><Icon name="check" size={14} />{pick(S.photoCoverOn, L)}</span>{/if}
       </button>
     {/each}
   </div>
   {#if !list.length}<p class="none"><Phrases text={pick(S.photoNone, L)} /></p>{/if}
-  <input bind:this={input} type="file" accept="image/*" multiple hidden data-sfx="none" data-photo-input onchange={picked} />
+  {#if !src.ro}<input bind:this={input} type="file" accept="image/*" multiple hidden data-sfx="none" data-photo-input onchange={picked} />{/if}
 </div>
+{/if}
 
 {#if open !== null && list.length}
   <PhotoViewer {trail} start={Math.min(open, list.length - 1)} onclose={() => (open = null)} />

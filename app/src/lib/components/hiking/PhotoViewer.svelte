@@ -14,6 +14,7 @@
   import Icon from '../ui/Icon.svelte';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import { photos } from './photos.svelte.ts';
+  import { useSource } from './source.ts';
   import { S } from '#lib/hiking/strings.ts';
   import type { Trail } from '#lib/hiking/types.ts';
   import { pick } from '../travel/text.ts';
@@ -23,14 +24,15 @@
 
   let { trail, start, onclose }: { trail: Trail; start: number; onclose: () => void } = $props();
   const L = $derived(i18n.locale);
-  const list = $derived(photos.of(trail.slug));
+  const src = useSource();
+  const list = $derived(src.pics(trail.slug));
   const n = $derived(list.length);
-  const shipped = $derived(!trail.user);
+  const shipped = $derived(src.shipped(trail));
 
   let at = $state(untrack(() => start));
   const cur = $derived(list[Math.min(at, n - 1)] ?? null);
-  const onList = $derived(!!cur && photos.cover(trail.slug, shipped)?.id === cur.id);
-  const mine = $derived(!!cur && cur.who === photos.me);
+  const onList = $derived(!!cur && src.cover(trail)?.id === cur.id);
+  const mine = $derived(!!cur && !!cur.who && cur.who === photos.me);
 
   /** Its place among the open sheets (a Sheet's are positive). */
   const id = -++viewers;
@@ -50,7 +52,8 @@
   }
   function remove() {
     if (!cur) return;
-    undoBanner(pick(S.photoRemoved, L), photos.removeHeld(cur, UNDO_MS));
+    const p = photos.of(trail.slug).find((x) => x.id === cur.id);
+    if (p) undoBanner(pick(S.photoRemoved, L), photos.removeHeld(p, UNDO_MS));
   }
 </script>
 
@@ -58,11 +61,11 @@
   {#snippet page(i)}
     {@const p = list[i]}
     {#if p && Math.abs(i - at) <= 1}
-      <img src={photos.full(p)} alt="{pick(S.photoOf, L)} {i + 1} / {n}" decoding="async" style:aspect-ratio="{p.w} / {p.h}" />
+      <img src={p.full} alt="{pick(S.photoOf, L)} {i + 1} / {n}" decoding="async" style:aspect-ratio="{p.w} / {p.h}" />
     {/if}
   {/snippet}
   {#snippet foot()}
-    {#if cur}
+    {#if cur && !src.ro}
       <div class="acts">
         {#if !onList || shipped}
           <button type="button" class="btn paper small" data-sfx="tick" data-photo-set-cover aria-pressed={onList} onclick={setCover}>

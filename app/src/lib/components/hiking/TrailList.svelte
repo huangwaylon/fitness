@@ -16,7 +16,6 @@
   import ActionSheet from '../ui/ActionSheet.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { photoFallback } from '../ui/photoFallback.ts';
-  import { TRAILS } from '#lib/hiking/trails.ts';
   import { DIFF, DIFF_TONE, S, fmtTime } from '#lib/hiking/strings.ts';
   import { SORTS, dayOf, sections, type SortKey, type Status } from '#lib/hiking/list.ts';
   import type { Diff, Region, Trail } from '#lib/hiking/types.ts';
@@ -26,15 +25,17 @@
   import { formatDate } from '#lib/i18n/format.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { trailStats } from './stats.ts';
-  import { hikes } from './hikes.svelte.ts';
-  import { photos } from './photos.svelte.ts';
+  import { useSource } from './source.ts';
   import type { HikeSrc } from '#lib/contract/hike.ts';
+  import type { Snippet } from 'svelte';
   import { staticUrl } from '#lib/staticUrl.ts';
   import AccessBadges from './AccessBadges.svelte';
   import { openShares } from '../shares/open.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
 
-  let { hidden = false, onopen, onclose, onadd }: { hidden?: boolean; onopen: (t: Trail) => void; onclose: () => void; onadd: (src: HikeSrc) => void } = $props();
+  interface Props { hidden?: boolean; onopen: (t: Trail) => void; onclose?: () => void; onadd?: (src: HikeSrc) => void; bar?: Snippet }
+  let { hidden = false, onopen, onclose, onadd, bar }: Props = $props();
+  const src = useSource();
 
   let region = $state<Region | null>(null);
   let diffs = $state<ReadonlySet<Diff>>(new Set());
@@ -42,7 +43,7 @@
   let sorting = $state(false);
   const today = $derived(dayKey(minuteNow()));
   let adding = $state(false);
-  const all = $derived([...TRAILS, ...hikes.trails]);
+  const all = $derived(src.trails);
   const shown = $derived(sections(all, { region, diffs }, sort, today));
   const L = $derived(i18n.locale);
 
@@ -66,8 +67,8 @@
    *  its oldest photo; else the shipped one (`shipped`: the band's or the row's file), none for a registered hike (the
    *  paper placeholder). */
   const picOf = (t: Trail, shipped: (slug: string) => string): string | null => {
-    const p = photos.cover(t.slug, !t.user);
-    return p ? photos.thumb(p) : t.user ? null : shipped(t.slug);
+    const p = src.cover(t);
+    return p ? p.thumb : src.shipped(t) ? shipped(t.slug) : null;
   };
   /** A row's line of figures: '9.8 km · 444 m · 約3時間15分'. */
   const line = (t: Trail) => [t.lengthKm ? fmtKm(t.lengthKm) : '', t.gainM ? fmtM(t.gainM) : '', t.time ? fmtTime(t.time, L) : ''].filter(Boolean).join(' · ');
@@ -78,7 +79,7 @@
 
 <section class="screen" {hidden} data-trail-list>
   {#snippet plus()}{#if week.view}<NavButton kind="tool" icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={() => openShares('trails')} />{/if}<NavButton kind="tool" icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/snippet}
-  <div class="top"><NavBar pad title={pick(S.title, L)} trailing={plus} {onclose} /></div>
+  <div class="top"><NavBar pad title={pick(S.title, L)} trailing={src.ro ? null : plus} {onclose} />{@render bar?.()}</div>
   <ChipRow label={pick(S.filterBar, L)}>
     <button type="button" class="chip s" aria-haspopup="dialog" aria-pressed={sort !== 'auto'} data-sort={sort} data-sfx="tick" onclick={() => (sorting = true)}>
       <Icon name="sort" size={16} /><span>{pick(S[SORT_LABEL[sort]], L)}</span>
@@ -103,14 +104,14 @@
       <h3 class="sec-label head" data-section={sec.status}>{pick(S[SEC[sec.status]], L)}<span class="n">{sec.trails.length}</span></h3>
       {#if sec.status === 'planned'}
         {#each sec.trails as t (t.slug)}
-          {@const src = picOf(t, band)}
+          {@const pic = picOf(t, band)}
           <div class="card dense trail" data-trail={t.slug}>
             {#snippet foot()}
               <h4 class="name">{pick(t.name, L)}</h4>
               <span class="area">{#if t.area.ja}<Icon name="pin" size={14} />{pick(t.area, L)}{/if}{#if dayOf(t)}<span class="when"><Icon name="calendar" size={14} />{formatDate(dayOf(t)!)}</span>{/if}</span>
             {/snippet}
-            {#if src}
-              <PhotoBand {src} height={120}>{@render foot()}</PhotoBand>
+            {#if pic}
+              <PhotoBand src={pic} height={120}>{@render foot()}</PhotoBand>
             {:else}
               <div class="band ph"><Icon name="mountain" size={32} /><div class="foot">{@render foot()}</div></div>
             {/if}
@@ -123,10 +124,10 @@
       {:else}
         <div class="card dense rows">
           {#each sec.trails as t (t.slug)}
-            {@const src = picOf(t, thumb)}
+            {@const pic = picOf(t, thumb)}
             <button type="button" class="row trail" data-trail={t.slug} data-sfx="page" onclick={() => onopen(t)}>
-              {#if src}
-                <img class="thumb" {src} alt="" loading="lazy" decoding="async" {@attach photoFallback} />
+              {#if pic}
+                <img class="thumb" src={pic} alt="" loading="lazy" decoding="async" {@attach photoFallback} />
               {:else}
                 <span class="thumb ph" data-missing><Icon name="mountain" size={24} /></span>
               {/if}
@@ -160,7 +161,7 @@
   name="hike-add"
   title={pick(S.add, L)}
   groups={[ADD.map((a) => ({ id: a.id, label: pick(S[a.label], L), icon: a.icon, hook: `add-${a.id}` }))]}
-  onpick={(id) => onadd(id as HikeSrc)}
+  onpick={(id) => onadd?.(id as HikeSrc)}
 />
 
 <style>
