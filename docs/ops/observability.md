@@ -87,7 +87,7 @@ App lacks Issues).
 ### The rows-read budget (the account's 5M a day)
 Past 5M every Durable Object throws until midnight UTC (the phones go offline). Heavy readers: long log scans, the
 record, smokes against the test copy (same quota: keep it to a few rows).
-- **The guard** (log.ts `reads`, `SHED_PCT` 60; test copy `READS_SHED_PCT` 10): past it the optional admin ops get
+- **The guard** (log.ts `reads`, `SHED_PCT` 60; test copy `READS_SHED_PCT` 25): past it the optional admin ops get
   **429 `budget`** (all but storeObject.ts `ESSENTIAL_OPS`), the places tick waits, `/health/log` skips its scan
   (`shed`). `logs` also stops past `LOG_READS_MAX` (1M). Phones' `/api`, ingest and the room are never refused.
 - Per object: GraphQL `durableObjectsPeriodicGroups` (never print the token). At a glance: ボット → Jobs → **Daily

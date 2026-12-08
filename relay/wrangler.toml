@@ -138,8 +138,8 @@ ARCHIVE_RELEASE = "dumps-test"
 ARCHIVE_RECIPIENT = "age18lxeem3mkp978qr7pm7r5sdd6qktv5z6rt2qfmjm8p7weufcypcqxsj6vu"
 VAPID_PUBLIC = "BF4wAVL_Tio7Tnlvwk5Vh9DOpXQdOJ_bdlo8EqcNUkLZXjUuTHtzX3ekqG2VrmXyoZX5GqNXEd2BA-6tOnD00g4"
 PLACES_LIST = "a3yCJpEiSAOfjK8l36rPGA"
-# its reads share the account's 5M a day with production's: its optional reads stop at 10 % (log.ts SHED_PCT: 60)
-READS_SHED_PCT = "10"
+# its reads share the account's 5M a day with production's: its optional reads stop at 25 % of them (1.25M; production sheds at 60 %, log.ts SHED_PCT; raised from 10 on 2026-12-08: busy deploy days ran it out)
+READS_SHED_PCT = "25"
 # and its writes the account's 100k a day (it sees only its own): past 20 % its log keeps only errors and its optional
 # work stops (log.ts WRITE_SHED_PCT: 80, of the account's)
 WRITES_SHED_PCT = "20"
