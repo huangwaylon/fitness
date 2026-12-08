@@ -62,7 +62,7 @@
   let guides = $state.raw<Partial<Record<TripId, Trip>>>({});
   let failed = $state<TripId | null>(null);
   /** The trip shown, the trail over it (Esc: a map's place card first). */
-  let view: { escape(): boolean } | undefined = $state();
+  let view: { escape(): boolean; mapped(): boolean } | undefined = $state();
   let trailView: { escape(): boolean } | undefined = $state();
   /** The trail level's chunk (loaded on the first トレイル tap). */
   let trailLevel: Promise<typeof import('../hiking/TrailLevel.svelte')> | null = $state.raw(null);
@@ -118,11 +118,10 @@
   }
   /** Bumped by an opening onto the trip on now: its level built afresh. */
   let fresh = $state(0);
-  /** The trip views holding a made map (TripView's onmapped, counted: a popped trip's view still sliding out lets go of
-   *  its map after the next trip's view has come, so a flag set by the one and cleared by the other kept the sheet, and
-   *  that next trip's map with it, past its close): any, not kept at the close. */
-  let mapped = $state(0);
-  const keep = $derived(!mapped && !trailSlug);
+  /** Kept at the close unless the trip shown has made its map (TripView mapped) or a trail is over it: a closed sheet
+   *  holds no MapLibre map. Read off the live level alone: a popped trip sliding out, its map with it, never counts (its
+   *  map goes with its outro, the sheet closed or not; a flag it cleared as it went raced the close and the next trip). */
+  const keep = $derived(!(sel && view?.mapped()) && !trailSlug);
 
   function back() {
     failed = null;
@@ -155,7 +154,7 @@
         {:else if trip}
           <!-- (its id held: a popped trip's view fading out still reads its page) -->
           {@const id = trip.id}
-          <TripView bind:this={view} {trip} {now} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail} bind:tab={() => tabs[id] ?? 'days', (v) => (tabs[id] = v)} onmapped={(on) => (mapped += on ? 1 : -1)} />
+          <TripView bind:this={view} {trip} {now} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail} bind:tab={() => tabs[id] ?? 'days', (v) => (tabs[id] = v)} />
         {:else}
           <div class="top"><NavBar pad title={pick(meta?.title, i18n.locale)} depth={1} backTo={t('travel.title')} closes={t('travel.title')} onback={back} onclose={close} /></div>
           <div class="scroll sheet-scroll" data-trip-view={sel}>
