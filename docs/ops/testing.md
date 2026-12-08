@@ -126,4 +126,7 @@ scripts/load-budget.ts`. Timing: [perf.md](perf.md#measuring).
 
 ## The iOS Simulator check (the real target, on the Mac)
 `npm run ios:check` (island frames, けんこう, ごはん, errors and shots in `test-results/ios-sim/`) and `npm run ios:indoor`
-(tent, houses, museum, shop). On demand.
+(tent, houses, museum, shop). On demand. `--money`: お金's pages and forms by touch (a local build: never the live relay).
+The software keyboard never comes up under WebDriver (iOS 26.5). For a keyboard shot: a same-origin page sets
+`e2e.testMode`, `xcrun simctl openurl` opens the page, I/O → Keyboard → Connect Hardware Keyboard off (⇧⌘K; a menu
+click does nothing), a click in the Simulator's window taps, `xcrun simctl io <udid> screenshot` takes the keyboard too.

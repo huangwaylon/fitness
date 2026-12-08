@@ -76,6 +76,12 @@ One screen in two places (`MoneyView.svelte`): the old shared-expense app's, scr
 - **Sheets** (one at a time, each its own chunk): the entry form (`entryDraft.ts`, phone and desk alike), a delete's
   confirmation, 設定 (the desk edits categories, shares and presets; here read only), 定期の支出 and a cost's form. A
   form with typed input asks before it's dropped; a closed sheet returns focus.
+- **The forms** (an entry's, a cost's): iOS's modal bar, ✕ · the title · 追加 / 保存 (FinSheet `action`), no footer;
+  the verb sunk while 金額 (a cost: 名前) is blank, anything typed tried and refused at its field. They open at their
+  top, 金額 focused (the keyboard primed in 支出を追加's tap), Return on to メモ; an edit's 履歴 and trash (a cost's
+  停止 / 再開 and 削除) sit last. With the keyboard up the sheet fills only the visible part above it (ui/Sheet,
+  `--kb-top` / `--kb-h`), so nothing sits under Safari's accessory bar. On the island the page's ground and
+  theme-color are お金's while it's up (`holdTint`): Safari tints its bars from them.
 - **Writes** go one way (`source.ts`, from the row as it is); state is `lib/finance/fold.ts` (rows, then this phone's
   queue). Deletes ask first and come back from 削除ずみ, never a snackbar.
 - **アクセントカラー:** the old app's swatches, kept per device (`accent.svelte.ts`); お金 only. Palette `fin-palette.css`;
