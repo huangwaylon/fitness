@@ -43,7 +43,8 @@
   import { planTrail, type Plan } from '#lib/offline/plan.ts';
   import { Live } from './map/live.svelte.ts';
   import { standardMin } from './map/hike.ts';
-  import { fmtM, pick } from '../travel/text.ts';
+  import { fmtM } from '#lib/units.ts';
+  import { pick } from '../travel/text.ts';
   import { trailStats } from './stats.ts';
   import { loadNet, loadTrack } from '#lib/hiking/load.ts';
   import { pointAt, prepare, type Prepared } from '#lib/hiking/track.ts';

@@ -7,8 +7,8 @@
   // readout's words).
   import { PROF, pointAt, profilePaths, profileY, scrubDistance, type Prepared } from '#lib/hiking/track.ts';
   import { S } from '#lib/hiking/strings.ts';
-  import { fmtM, pick } from '../travel/text.ts';
-  import { fmtKm, units } from '../travel/units.ts';
+  import { pick } from '../travel/text.ts';
+  import { fmtKm, units, fmtM } from '#lib/units.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { C } from './map/style.ts';
 

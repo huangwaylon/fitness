@@ -28,7 +28,8 @@
   import { chipKey, chipLabel, continues, parse, withChips, type Chip as QChip } from '#lib/places/query.ts';
   import { placeKey } from '#lib/places/text.ts';
   import { hoursNow } from '#lib/places/hours.ts';
-  import { fmtDist, homeOf, type LL } from '#lib/places/geo.ts';
+  import { fmtDist } from '#lib/units.ts';
+  import { homeOf, type LL } from '#lib/places/geo.ts';
   import { S, SF, SORT_LABEL, ago } from '#lib/places/strings.ts';
   import { useLocate } from '../map/locate.svelte.ts';
   import MapSheet from '../map/MapSheet.svelte';

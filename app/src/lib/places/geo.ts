@@ -1,5 +1,6 @@
-// 保存した場所's distances (docs/places.md): metres between two points (haversine), a distance as a row says it, and the
-// places near a trail's track (the trail map's layer: docs/hiking.md "Saved places"). Pure.
+// 保存した場所's distances (docs/places.md): metres between two points (haversine), and the
+// places near a trail's track (the trail map's layer: docs/hiking.md "Saved places"). Pure. (A distance as a row says
+// it: lib/units.ts fmtDist.)
 
 export type LL = [lng: number, lat: number];
 
@@ -27,14 +28,6 @@ export function homeOf(lls: readonly LL[]): LL[] {
   const m: LL = [mid(0), mid(1)];
   const near = lls.filter((p) => distM(m, p) <= HOME_M);
   return near.length ? near : [m];
-}
-
-/** '350 m', '1.2 km', '12 km'. */
-export function fmtDist(m: number): string {
-  const tens = Math.round(m / 10) * 10, tenths = Math.round(m / 100) / 10;
-  if (tens < 1000) return `${Math.max(10, tens)} m`;
-  if (tenths < 10) return `${tenths.toFixed(1)} km`;
-  return `${Math.round(m / 1000).toLocaleString('en-US')} km`;
 }
 
 /**

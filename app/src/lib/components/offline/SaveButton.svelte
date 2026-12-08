@@ -4,7 +4,7 @@
   // (tapped again: stopped, what's in kept), then 「保存済み · 16.8 MB」 as a label, not a button. 一部のみ and 消えました
   // are taps to go on; an OpenFreeMap area past 30 days offers 更新. A save that can't start says why for a few seconds.
   // Offline with nothing saved: nothing shown. Beside a saved area (一部のみ and 消えました too) a trash pill deletes it
-  // at once with 取り消す (areas.removeHeld: the tiles kept till the banner ends).
+  // at once with 取り消す (forget.ts: the tiles kept till the banner ends; a gone area's only forgotten).
   // The NavButton family: a 32px pill drawn in the 44px hit, the kit's control (--ctl, --sh-ctl-s). On the trail's ‹
   // row, between ‹ and ✕: every state's whole label fits there at 393 px (the longest, 消えました · もう一度保存 with its
   // trash, 249 of the 285 px), an ellipsis past it.
@@ -15,9 +15,9 @@
   import { pick } from '../travel/text.ts';
   import Icon from '../ui/Icon.svelte';
   import { areas, type Refusal } from '#lib/offline/areas.svelte.ts';
+  import { forgetArea } from './forget.ts';
   import { mb, type Plan } from '#lib/offline/plan.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
-  import { UNDO_MS, undoBanner } from '#lib/ui-state/toast.svelte.ts';
 
   let { plan, name }: { plan: Plan | null; name: L } = $props();
 
@@ -39,8 +39,6 @@
     }
   }
 
-  /** The trash: gone at once, 取り消す on the banner (the tiles kept till it ends). */
-  const del = () => undoBanner(t('offline.deleted', { name: pick(name, i18n.locale) }), areas.removeHeld(id, UNDO_MS));
 
   onMount(() => {
     void areas.refresh();
@@ -62,7 +60,7 @@
       </button>
     {/if}
     {#if !why && (st.k === 'saved' || st.k === 'partial' || st.k === 'gone')}
-      <button type="button" class="disc pill save del" data-offline-delete={id} data-sfx="tick" aria-label={t('offline.deleteAria', { name: pick(name, i18n.locale) })} onclick={del}>
+      <button type="button" class="disc pill save del" data-offline-delete={id} data-sfx="tick" aria-label={t('offline.deleteAria', { name: pick(name, i18n.locale) })} onclick={() => forgetArea(id, name)}>
         <Icon name="trash" size={16} stroke={2.4} />
       </button>
     {/if}

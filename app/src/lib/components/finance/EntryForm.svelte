@@ -17,7 +17,7 @@
   import CategoryField from './CategoryField.svelte';
   import SplitField from './SplitField.svelte';
   import { PEOPLE_AB, PERSON_MARK, titleOf, type Names, type People } from './view.ts';
-  import { amountProblem, draftYen, entryFromDraft, groupedAmount, sameTyped, typedAmount, shownSplit, type Draft } from './entryDraft.ts';
+  import { amountMessage, draftYen, entryFromDraft, groupedAmount, sameTyped, typedAmount, shownSplit, type Draft } from './entryDraft.ts';
 
   interface Props {
     draft: Draft;
@@ -49,7 +49,7 @@
   const yen = $derived(draftYen(d.amt));
   const cats = $derived(config.cats.includes(d.cat) || !d.cat ? config.cats : [d.cat, ...config.cats]);
   const amountError = $derived(rejected !== null && d.amt === rejected
-    ? (amountProblem(d.amt) === 'max' ? t('fin.form.amountMax') : t('fin.form.amountError', { example: '1250' })) : null);
+    ? amountMessage(d.amt, t('fin.form.amountError', { example: '1250' })) : null);
   const title = $derived(settlement ? t('fin.form.editSettlementTitle') : editing ? t('fin.form.editTitle') : t('fin.form.addTitle'));
   let amountInput: HTMLInputElement | undefined = $state();
   let noteInput: HTMLInputElement | undefined = $state();

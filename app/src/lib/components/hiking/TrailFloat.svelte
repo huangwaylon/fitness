@@ -8,8 +8,8 @@
   import AccessBadges from './AccessBadges.svelte';
   import type { Trail } from '#lib/hiking/types.ts';
   import { DIFF, DIFF_TONE } from '#lib/hiking/strings.ts';
-  import { fmtM, pick } from '../travel/text.ts';
-  import { fmtKm } from '../travel/units.ts';
+  import { pick } from '../travel/text.ts';
+  import { fmtKm, fmtM } from '#lib/units.ts';
   import { i18n } from '#lib/i18n/index.ts';
 
   let { trail, onopen, onclose }: { trail: Trail; onopen: () => void; onclose: () => void } = $props();

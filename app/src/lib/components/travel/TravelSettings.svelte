@@ -1,10 +1,10 @@
 <script lang="ts">
-  // 旅行's 設定 tab (docs/design.md §Trips): 単位, this phone's km | mi (units.ts), also 登山's distances and the
+  // 旅行's 設定 tab (docs/design.md §Trips): 単位, this phone's km | mi (lib/units.ts), also 登山's distances and the
   // guides' m → ft and °C → °F (text.ts); オフライン地図, each trip's map saved ahead (OfflineMaps).
   import OfflineMaps from './OfflineMaps.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { UNITS, setUnits, units } from './units.ts';
+  import { UNITS, setUnits, units } from '#lib/units.ts';
 </script>
 
 <div class="settings" data-travel-settings>

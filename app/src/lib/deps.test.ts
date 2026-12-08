@@ -22,6 +22,8 @@ const ALLOW: Record<string, string[]> = {
   once: [],
   // keyed.ts: a members-only call (the key's header, one failure vocabulary): the bots
   keyed: [],
+  // units.ts: km or miles, this phone's (the guides, the trails, 保存した場所)
+  units: ['sync'],
   // strip.ts: the bots' status strip, its slots placed (保養所's minutes, ジム's checks), on Tokyo's clock (contract/tokyo.ts)
   strip: ['contract'],
   staticUrl: [],
@@ -103,7 +105,7 @@ const ALLOW: Record<string, string[]> = {
   speech: ['sync', 'contract', 'i18n'],
   sugoroku: [...DOMAIN, 'sync', 'store', 'ui-state', 'i18n', 'components', 'random', 'sound', 'world', 'speech'],
   // (styles: the trip map's font faces are the app's own font files, map/fonts.ts)
-  components: [...DOMAIN, 'layout', 'food', 'scan', 'wedding', 'finance', 'sync', 'store', 'ui-state', 'i18n', 'art', 'artPack', 'villagers', 'sound', 'random', 'travel', 'hiking', 'places', 'offline', 'gym', 'its', 'push', 'kalori', 'jobs', 'bots', 'world', 'english', 'styles']
+  components: [...DOMAIN, 'layout', 'food', 'scan', 'wedding', 'finance', 'sync', 'store', 'ui-state', 'i18n', 'art', 'artPack', 'villagers', 'sound', 'random', 'travel', 'hiking', 'places', 'offline', 'gym', 'its', 'push', 'kalori', 'jobs', 'bots', 'world', 'english', 'styles', 'units']
 };
 
 function files(dir: string): string[] {

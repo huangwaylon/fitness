@@ -1,7 +1,9 @@
-// りょこう's distances in km or miles (docs/design.md §Trips): a choice of this phone's (旅行's 設定 tab, DEVICE
-// travelUnits; km by default), never synced. Reactive without runes: a read of `units.current` in a template or an
-// effect is tracked (createSubscriber), so every `{km:}` the guide shows follows the switch at once.
+// Distances in km or miles (docs/design.md §Trips): a choice of this phone's (旅行's 設定 tab, DEVICE travelUnits; km by
+// default), never synced: the guides, the trails, 保存した場所. Reactive without runes: a read of `units.current` in a
+// template or an effect is tracked (createSubscriber), so every `{km:}` the guide shows follows the switch at once.
 //   fmtKm(9.8)          '9.8 km' | '6.1 mi'
+//   fmtM(444)           '444 m' | '1,457 ft'      (a height)
+//   fmtDist(1234)       '1.2 km' | '0.8 mi'       (a distance given in metres, rounded as a list row says it)
 //   units.current       'km' | 'mi'
 //   setUnits('mi')
 import { createSubscriber } from 'svelte/reactivity';
@@ -54,4 +56,24 @@ export function fmtKm(km: number): string {
   const u = units.current;
   const n = u === 'mi' ? km / KM_PER_MI : km;
   return `${NUM[Math.abs(n) < 100 ? 0 : 1].format(n)} ${u}`;
+}
+
+/** A height in metres: '444 m' or '1,457 ft'. */
+export const fmtM = (m: number): string => (units.current === 'mi' ? `${Math.round(m * 3.28084).toLocaleString('en-US')} ft` : `${m.toLocaleString('en-US')} m`);
+
+/** A mile in metres, a foot in metres (international). */
+const MI_M = 1609.344, FT_M = 0.3048;
+
+/** A whole-unit distance: one decimal under 10 ('1.2 km'), whole past it ('12 km'). */
+function far(n: number, u: string): string {
+  const tenths = Math.round(n * 10) / 10;
+  return tenths < 10 ? `${tenths.toFixed(1)} ${u}` : `${Math.round(n).toLocaleString('en-US')} ${u}`;
+}
+
+/** A distance in metres as a row says it: '350 m', '1.2 km', '12 km'; in miles '500 ft' (under a tenth of a mile),
+ *  '0.8 mi', '12 mi'. */
+export function fmtDist(m: number): string {
+  if (units.current === 'mi') return m < MI_M / 10 ? `${Math.max(10, Math.round(m / FT_M / 10) * 10)} ft` : far(m / MI_M, 'mi');
+  const tens = Math.round(m / 10) * 10;
+  return tens < 1000 ? `${Math.max(10, tens)} m` : far(m / 1000, 'km');
 }

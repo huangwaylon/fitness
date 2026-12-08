@@ -36,9 +36,8 @@
   async function picked() {
     const files = [...(input?.files ?? [])];
     if (input) input.value = '';
-    if (!files.length) return;
+    if (!files.length || !app) return;
     busy = true;
-    if (!app) return;
     const r = await app.photos.add(trail.slug, files).finally(() => (busy = false));
     const why = r.why === 'photo' ? S.photoFail : r.why === 'send' ? S.errSend : null;
     if (why) toasts.show(pick(why, L));

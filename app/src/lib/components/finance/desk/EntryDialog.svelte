@@ -14,7 +14,7 @@
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
-  import { draftProblems, draftShare, draftYen, entryFromDraft, newDraft, sameTyped, settleDraft, shareText, withShareText, type Draft } from '../entryDraft.ts';
+  import { amountMessage, draftProblems, draftShare, draftYen, entryFromDraft, newDraft, sameTyped, settleDraft, shareText, withShareText, type Draft } from '../entryDraft.ts';
 
   interface Props {
     /** The kind to make (null: closed); `settle` the prefill. */
@@ -60,7 +60,7 @@
   const parts = $derived(yen !== null && typed ? finSplit(yen, draftShare(typed, config)) : null);
   const other = $derived(otherOf(d.payer));
   const problems = $derived(draftProblems(d));
-  const amtError = $derived(refused && refused.amt === d.amt && problems.includes('amt') ? t('fin.form.amountError', { example: '1250' }) : null);
+  const amtError = $derived(refused && refused.amt === d.amt && problems.includes('amt') ? amountMessage(d.amt, t('fin.form.amountError', { example: '1250' })) : null);
   const dateError = $derived(refused && refused.d === d.d && problems.includes('d') ? t('fin.form.dateError') : null);
   const shareError = $derived(refused && refused.share === shareBox && !typed ? t('fin.form.shareError') : null);
   let form = $state<HTMLFormElement>();

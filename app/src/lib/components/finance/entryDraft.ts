@@ -1,13 +1,16 @@
 // One entry as typed, the phone's form (EntryForm.svelte) and the desk's dialog (desk/EntryDialog.svelte) alike: its
 // defaults on open, the share it follows (the payer's default until one is set; a set share is the PAYER's, basis
 // points, and stays across a payer switch), the amount / date / share read from what's typed, what a save refuses, and
-// the fin_e it saves. The split is the contract's (finSplit: payer's part = round(amt × ps / FIN_BP)). Pure.
+// the fin_e it saves. The split is the contract's (finSplit: payer's part = round(amt × ps / FIN_BP)). Pure, but for
+// amountMessage's strings.
 import { FIN_AMT_MAX, FIN_BP, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
 import { parseYen, percentBp } from '#lib/finance/money.ts';
 import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
 import type { FinDraft } from '#lib/finance/recurring.ts';
 import type { PersonId } from '#lib/types.ts';
+import { t } from '#lib/i18n/index.ts';
+import '#lib/i18n/money.ts';
 
 /** The even share (a row's meta line names no percentage at it). */
 export const EVEN = FIN_BP / 2;
@@ -65,10 +68,12 @@ export function typedAmount(amt: string): string {
   return draftYen(bare) === null ? amt : bare;
 }
 /** Why an amount typed can't be saved: `max` past the bound (1億), `bad` anything else; null: it can. */
-export function amountProblem(amt: string): 'max' | 'bad' | null {
+function amountProblem(amt: string): 'max' | 'bad' | null {
   if (draftYen(amt) !== null) return null;
   return (parseYen(amt) ?? 0) > FIN_AMT_MAX ? 'max' : 'bad';
 }
+/** What an amount box that can't be saved says: past the bound (1億) its own line, else `bad` (each form's wording). */
+export const amountMessage = (amt: string, bad: string): string => (amountProblem(amt) === 'max' ? t('fin.form.amountMax') : bad);
 /** Two forms' input the same, an amount's grouping aside (the discard question's measure). */
 export const sameTyped = <D extends { amt: string }>(a: D, b: D): boolean =>
   JSON.stringify({ ...a, amt: bareAmount(a.amt) }) === JSON.stringify({ ...b, amt: bareAmount(b.amt) });

@@ -12,14 +12,13 @@
   import { TRIP_META } from '#lib/travel/trips/meta.ts';
   import { loadTrip } from '#lib/travel/trips/index.ts';
   import { areas, type Refusal } from '#lib/offline/areas.svelte.ts';
+  import { forgetArea } from '../offline/forget.ts';
   import { mb, planTrip, type Plan } from '#lib/offline/plan.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import Icon from '../ui/Icon.svelte';
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
-  import { UNDO_MS, undoBanner } from '#lib/ui-state/toast.svelte.ts';
-  import '#lib/i18n/sheets.ts';
   import { pick } from './text.ts';
   import { sortTrips } from './when.ts';
 
@@ -44,11 +43,6 @@
     why = { id: plan.id, r };
     clearTimeout(whyTimer);
     whyTimer = setTimeout(() => (why = null), 4000);
-  }
-  /** The trash: gone at once, 取り消す on the banner (the tiles kept till it ends); a gone area's only forgotten. */
-  function del(id: string, name: L) {
-    if (areas.state(id).k === 'gone') return void areas.remove(id);
-    undoBanner(t('offline.deleted', { name: pick(name, i18n.locale) }), areas.removeHeld(id, UNDO_MS));
   }
   /** 保存済み's date (the phone's), as the app's m/d. */
   const day = (at: number) => `${new Date(at).getMonth() + 1}/${new Date(at).getDate()}`;
@@ -105,7 +99,7 @@
             {/if}
             {#if st.k === 'saved' || st.k === 'partial' || st.k === 'gone'}
               <button type="button" class="btn paper small del" data-offline-act="delete" data-sfx="tick" aria-label={t('offline.deleteAria', { name: pick(r.name, i18n.locale) })}
-                onclick={() => del(r.id, r.name)}><Icon name="trash" size={20} stroke={2.4} /></button>
+                onclick={() => forgetArea(r.id, r.name)}><Icon name="trash" size={20} stroke={2.4} /></button>
             {/if}
           </div>
         </div>

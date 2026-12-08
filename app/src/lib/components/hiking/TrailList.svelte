@@ -18,8 +18,8 @@
   import { DIFF, DIFF_TONE, S, fmtTime } from '#lib/hiking/strings.ts';
   import { SORTS, dayOf, sections, type SortKey, type Status } from '#lib/hiking/list.ts';
   import type { Diff, Region, Trail } from '#lib/hiking/types.ts';
-  import { fmtM, pick } from '../travel/text.ts';
-  import { fmtKm } from '../travel/units.ts';
+  import { pick } from '../travel/text.ts';
+  import { fmtKm, fmtM } from '#lib/units.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { formatDate } from '#lib/i18n/format.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';

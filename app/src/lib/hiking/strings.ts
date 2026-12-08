@@ -1,6 +1,6 @@
 // トレイル's chrome strings and formats (docs/hiking.md): pairs beside the data like the guides' text (its own chunk, not
 // the island's catalogs), in normal Japanese with kanji like every sheet, shown in the reader's locale. Distances and heights follow the phone's km / mi
-// switch (travel/units.ts); times, seasons and dates the locale.
+// switch (lib/units.ts); times, seasons and dates the locale.
 import type { Locale } from '#lib/i18n/index.ts';
 import type { Diff, Dogs, L, Route } from './types.ts';
 import { toMin } from './start.ts';

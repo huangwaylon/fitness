@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hrefOf, otherLang, phaseLabel, pick, pieces, render } from './text.ts';
 import '#lib/i18n/travel.ts';
-import { fmtKm, setUnits } from './units.ts';
+import { fmtKm, setUnits } from '#lib/units.ts';
 import { configureStorage } from '#lib/sync/storage.ts';
 
 const store = new Map<string, string>();

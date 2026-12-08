@@ -1,12 +1,12 @@
 // The guides' text on screen (docs/travel.md "Data shape"): a pair shown in the reader's locale, else the other side
 // (Seattle's guide is English only; a text-only side like 'SNA 021' is the guide's own), and its inline tokens as
-// parts: `{km:}` in the phone's units (units.ts), `{m:}` / `{c:}` metric or imperial with it, `{p:key}` the trip
+// parts: `{km:}` in the phone's units (lib/units.ts), `{m:}` / `{c:}` metric or imperial with it, `{p:key}` the trip
 // note's value, or locked while the note isn't in; its Japanese cut where a line may break (between words, never
 // inside one: ニュープリマス, 予約番号); and where a trip stands, in words.
 import { parseTokens } from '#lib/travel/tokens.ts';
 import type { L } from '#lib/travel/types.ts';
 import { t, type Locale } from '#lib/i18n/index.ts';
-import { fmtKm, units } from './units.ts';
+import { fmtKm, fmtM, units } from '#lib/units.ts';
 import type { Phase } from './when.ts';
 
 /** The reader's side of a pair, else the other ('' for none). */
@@ -17,8 +17,6 @@ export const otherLang = (l: L | undefined | null, locale: Locale): Locale | nul
 
 export type Part = { k: 'text'; s: string } | { k: 'lock'; key: string };
 
-/** A height in metres: '444 m' or '1,457 ft'. */
-export const fmtM = (m: number): string => (units.current === 'mi' ? `${Math.round(m * 3.28084).toLocaleString('en-US')} ft` : `${m.toLocaleString('en-US')} m`);
 /** A temperature in °C: '29°C' or '84°F'. */
 const fmtC = (c: number): string => (units.current === 'mi' ? `${Math.round((c * 9) / 5 + 32)}°F` : `${c}°C`);
 

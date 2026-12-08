@@ -3,7 +3,8 @@
 // outputs as before; the desk's as its old dialog made them where the two agreed).
 import { describe, expect, it } from 'vitest';
 import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
-import { amountProblem, typedAmount, draftFromEntry, draftFromInstance, draftProblems, draftShare, draftYen, entryFromDraft, groupedAmount, newDraft, sameTyped, settleDraft, shareText, withShareText } from './entryDraft.ts';
+import { amountMessage, typedAmount, draftFromEntry, draftFromInstance, draftProblems, draftShare, draftYen, entryFromDraft, groupedAmount, newDraft, sameTyped, settleDraft, shareText, withShareText } from './entryDraft.ts';
+import { t } from '#lib/i18n/index.ts';
 
 const cfg = { cats: ['食費', '外食'], split: { A: 8000, B: 5000 }, notes: [] };
 const e = (o: Partial<FinEntry> = {}): FinEntry => ({ id: 'e1', k: 'x', d: '2026-11-03', amt: 1000, payer: 'A', ps: 5000, desc: 'スーパー', cat: '食費', ...o });
@@ -108,7 +109,8 @@ describe('the amount box (both phone forms)', () => {
     expect(['7,3001', '7,300', '¥12,000', '73001', '1,2', 'a,b'].map(typedAmount)).toEqual(['73001', '7,300', '¥12,000', '73001', '12', 'a,b']);
   });
   it('a refusal past 1億 is its own (the form says the bound), any other is bad', () => {
-    expect(['1,250', '100000000', '100000001', '100,000,002', 'abc', '0', ''].map(amountProblem)).toEqual([null, null, 'max', 'max', 'bad', 'bad', 'bad']);
+    const max = t('fin.form.amountMax');
+    expect(['1,250', '100000000', '100000001', '100,000,002', 'abc', '0', ''].map((a) => amountMessage(a, 'bad'))).toEqual(['bad', 'bad', max, max, 'bad', 'bad', 'bad']);
   });
   it('the discard question’s measure: the grouping alone is no change', () => {
     const d = newDraft('A', '2026-11-20', cfg);

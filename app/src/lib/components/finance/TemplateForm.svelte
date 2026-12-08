@@ -15,7 +15,7 @@
   import SplitField from './SplitField.svelte';
   import CategoryField from './CategoryField.svelte';
   import { PEOPLE_AB, PERSON_MARK, templateOf, templateProblem, type People, type TplDraft } from './view.ts';
-  import { amountProblem, draftYen, groupedAmount, sameTyped, typedAmount } from './entryDraft.ts';
+  import { amountMessage, draftYen, groupedAmount, sameTyped, typedAmount } from './entryDraft.ts';
 
   interface Props {
     template: FinTemplate;
@@ -81,7 +81,7 @@
       <input id="{uid}-a" bind:this={els.amt} class="finput input--amount input--word tnum" type="text" inputmode="numeric" autocomplete="off" placeholder={t('fin.rec.amountVaries')}
         onblur={() => (d.amt = groupedAmount(d.amt))} value={d.amt} oninput={(e) => (d.amt = typedAmount(e.currentTarget.value))} data-fin-field="tpl-amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} />
     </div>
-    {#if amountError}<p class="field__error" role="status" data-fin-error="tpl-amt"><Phrases text={amountProblem(d.amt) === 'max' ? t('fin.form.amountMax') : t('fin.err.tplAmount')} /></p>{/if}
+    {#if amountError}<p class="field__error" role="status" data-fin-error="tpl-amt"><Phrases text={amountMessage(d.amt, t('fin.err.tplAmount'))} /></p>{/if}
     <p class="field__hint"><Phrases text={t('fin.rec.amountHint')} /></p>
   </div>
 

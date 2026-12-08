@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Period, Place, PlaceCat } from '../contract/places.ts';
 import { areaOf, areasOf } from './area.ts';
-import { distM, fmtDist, homeOf, nearTrack } from './geo.ts';
+import { distM, homeOf, nearTrack } from './geo.ts';
+import { setUnits, fmtDist } from '#lib/units.ts';
 import { hoursNow, opensOn, weekRows } from './hours.ts';
 import { chipKey, chipLabel, continues, parse, vocab, withChips, type Chip } from './query.ts';
 import { detTables } from './facets.ts';
@@ -810,6 +811,9 @@ describe('near the trail', () => {
     expect(fmtDist(12_345)).toBe('12 km');
     expect(fmtDist(996)).toBe('1.0 km'); // (not 「1000 m」)
     expect(fmtDist(9_960)).toBe('10 km'); // (not 「10.0 km」)
+    setUnits('mi');
+    expect([100, 1234, 12_345, 159].map(fmtDist)).toEqual(['330 ft', '0.8 mi', '7.7 mi', '520 ft']);
+    setUnits('km');
   });
 });
 

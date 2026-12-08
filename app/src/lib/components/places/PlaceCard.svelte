@@ -15,7 +15,8 @@
   import Badge from './Badge.svelte';
   import type { Entry } from '#lib/places/search.ts';
   import { isNew } from '#lib/places/search.ts';
-  import { fmtDist, type LL } from '#lib/places/geo.ts';
+  import { fmtDist } from '#lib/units.ts';
+  import type { LL } from '#lib/places/geo.ts';
   import { copyText, mapsUrl, routeUrl } from '#lib/places/links.ts';
   import { S, ratingText, telLabel } from '#lib/places/strings.ts';
   import { loadPics } from '#lib/places/pics.ts';

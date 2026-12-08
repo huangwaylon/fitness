@@ -181,7 +181,7 @@ export const DEVICE = {
   /** localStorage: `{[who]: {r, k, i, set, n, rev?}}`: where English Study's フレーズ deck is on this phone
    *  (lib/english/deck.ts): the round, the shard, the card, this set's clips, the cards revealed so far. */
   englishDeck: 'island.english.deck',
-  /** localStorage: `km` | `mi`: りょこう's distances on this phone (components/travel/units.ts; km by default). */
+  /** localStorage: `km` | `mi`: りょこう's distances on this phone (lib/units.ts; km by default). */
   travelUnits: 'island.travel.units',
   /** localStorage: `1` | `0`: けっこんしき's plan shows the finished tasks under すべて on this phone (hidden by default). */
   weddingDone: 'island.weddingDone',
