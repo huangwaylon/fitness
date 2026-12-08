@@ -7,6 +7,7 @@ import { isTentPiece, tentAccept, tentOpOf, type TentEntry } from '../../app/src
 import { isRoomScope, isStanding, layoutAccept, layoutOpOf, type LayoutEntry } from '../../app/src/lib/contract/layout.ts';
 import { TodoBook, todoItems, todoRowOf, type TodoItemView, type TodoVerdict } from '../../app/src/lib/contract/todo.ts';
 import { HikeBook, hikeRowOf, hikeTrkAccept, type HikeVerdict } from '../../app/src/lib/contract/hike.ts';
+import { HikePicBook, hikePicRowOf, type HikePicVerdict } from '../../app/src/lib/contract/hikePic.ts';
 import { boardAccept, boardOpOf, type BoardEntry } from '../../app/src/lib/contract/board.ts';
 import { PackBook, packRowOf, PACK_TYPES, type PackVerdict } from '../../app/src/lib/contract/pack.ts';
 import { WedBook, wedNeeds, wedRowOf, type WedVerdict } from '../../app/src/lib/contract/wedding.ts';
@@ -217,6 +218,18 @@ export class StoreBooks {
     for (const r of this.b.io.sql.exec<{ person: string; data: string }>("SELECT person, data FROM events WHERE type = 'hike'").toArray()) {
       const x = this.b.rowRec(r.data, 'hike');
       const held = x && isWho(r.person) ? hikeRowOf('hike', x, r.person) : null;
+      if (held) b.put(held);
+    }
+    return b.accept(row);
+  }
+  /** A `hike_pic` op against the photos held (contract/hikePic.ts HikePicBook: its sender's count, its slot's row). */
+  hikePicTarget(me: Who, d: Rec): HikePicVerdict {
+    const row = hikePicRowOf('hike_pic', d, me);
+    if (!row) return { v: 'stale' };
+    const b = new HikePicBook();
+    for (const r of this.b.io.sql.exec<{ person: string; data: string }>("SELECT person, data FROM events WHERE type = 'hike_pic'").toArray()) {
+      const x = this.b.rowRec(r.data, 'hike_pic');
+      const held = x && isWho(r.person) ? hikePicRowOf('hike_pic', x, r.person) : null;
       if (held) b.put(held);
     }
     return b.accept(row);

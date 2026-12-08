@@ -16,6 +16,7 @@ import { isWedType, wedOpOf, wedSlot } from './wedding.ts';
 import { todoLegacy, todoOpOf, todoSlot } from './todo.ts';
 import { hikeOpOf, hikeSlot, hikeTrkOf, hikeTrkSlot } from './hike.ts';
 import { hikeStartOf, hikeStartSlot } from './hikeStart.ts';
+import { hikeCoverOf, hikeCoverSlot, hikePicOf, hikePicSlot } from './hikePic.ts';
 import { foodCustomOp, foodOp, foodRecipeOp, foodRepeatOp } from './food.ts';
 import { rewardOf, shopRowOf } from './shop.ts';
 import { AHEAD_MS } from './ops.ts';
@@ -56,6 +57,9 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
   if (type === 'hike_trk') return hikeTrkOf(d) !== null;
   // a trail's start time moved, or back to its plan's (contract/hikeStart.ts)
   if (type === 'hike_start') return hikeStartOf(d) !== null;
+  // a trail's photo added or taken away, its card's photo chosen (contract/hikePic.ts: its `at` not over a day past)
+  if (type === 'hike_pic') return hikePicOf(d, now) !== null;
+  if (type === 'hike_cover') return hikeCoverOf(d) !== null;
   // the shared money: the record's whole check's (contract/shopCheck.ts validEvent, finValid), so the money's rules
   // stay out of the phones' first load (this module is in it: eventSlot)
   if (isFinType(type)) return false;
@@ -264,6 +268,8 @@ export function prefTaken(key: unknown, v: unknown): boolean {
  * - a `todo` op: its item's id (contract/todo.ts TodoBook decides whether it replaces);
  * - a `hike` op: its hike's id (contract/hike.ts HikeBook decides whether it replaces), a `hike_trk` its hike's (sent once),
  *   a `hike_start` its trail's slug (the latest to arrive wins, contract/hikeStart.ts);
+ * - a `hike_pic` op: its photo's id (contract/hikePic.ts HikePicBook decides whether it replaces), a `hike_cover` its
+ *   trail's slug (the latest to arrive wins);
  * - a `food` op: its entry's id, a `food_repeat` op its repeat's, a `food_recipe` op its recipe's, a `food_custom` op
  *   its custom food's (`foodAccept` decides whether it replaces);
  * - a `room_save`: its room and slot (the latest to arrive wins, contract/roomSave.ts);
@@ -279,6 +285,8 @@ export function eventSlot(type: EventType | string, sender: Who, subject: Who, d
   if (type === 'hike') return hikeSlot(d);
   if (type === 'hike_trk') return hikeTrkSlot(d);
   if (type === 'hike_start') return hikeStartSlot(d);
+  if (type === 'hike_pic') return hikePicSlot(d);
+  if (type === 'hike_cover') return hikeCoverSlot(d);
   if (isFinType(type)) return finSlot(type, d);
   switch (type) {
     case 'tally':

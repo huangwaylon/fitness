@@ -55,7 +55,7 @@ export type Fields = Readonly<Record<string, Kind>>;
 const LOG_KEYED_EPS = ['gym', 'places', 'todo', 'hike', 'img', 'stt', 'grade', 'other'] as const;
 /** A path's word → its class: the relay's routes (`/places`, `/places/pics`, `/hiking`, `/img`, `/stt`, `/grade`, やること's
  *  `/api/push…`) and ジム's `/gym/config`. */
-const KEYED_WORDS: Record<string, (typeof LOG_KEYED_EPS)[number]> = { gym: 'gym', places: 'places', push: 'todo', hiking: 'hike', img: 'img', stt: 'stt', grade: 'grade' };
+const KEYED_WORDS: Record<string, (typeof LOG_KEYED_EPS)[number]> = { gym: 'gym', places: 'places', push: 'todo', hiking: 'hike', img: 'img', himg: 'img', stt: 'stt', grade: 'grade' };
 /** A members-only call's class by its URL's path (never the URL itself): its first word that names one, else other. */
 export function keyedEp(url: string): (typeof LOG_KEYED_EPS)[number] {
   const path = url.split(/[?#]/)[0].replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '');

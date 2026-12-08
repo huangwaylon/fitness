@@ -59,17 +59,18 @@ import { PlacesCore } from './places.ts';
 import { LedgerStore } from './ledger.ts';
 import { isShareAction, isShareKind } from '../../app/src/lib/contract/share.ts';
 import { nightlyAges, PRUNE_BATCH, runNightly, type NightlyDeps } from './nightly.ts';
-import { imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRows, unb64, type ImgErr } from './img.ts';
+import { HIKE, imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRows, unb64, type ImgErr } from './img.ts';
 import type { Bind } from './storeSchema.ts';
 import { StoreBase, fail, type HeldRow, type Rec, type Reply, type StoreIO } from './storeBase.ts';
 import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
-import { StoreDump, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
+import { StoreDump, HIMG_DUMP_PAGE, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
 /** A share's kind as the log names it. */
 const shareLogKind = (k: unknown): 'trip' | 'trips' | 'other' => (isShareKind(k) ? k : 'other');
 
 export { FIN_LOG_TOUCH, keepMetrics, METRICS_TOUCH, SCHEMA_V, type Sql } from './storeSchema.ts';
+import type { Sql } from './storeSchema.ts';
 export { LATE_MARGIN_MS } from './storeRows.ts';
 
 export const RATE_PER_MINUTE = 120;
@@ -680,6 +681,12 @@ export class StoreCore {
       let bookDrop: string[] = [];
       // a hike's track: only for a hike held standing, only once (contract/hike.ts hikeTrkAccept)
       if (type === 'hike_trk' && this.books.hikeTrkTarget(data) === 'stale') return this.base.stale(id);
+      // a trail's photo: never edited, removed by its sender alone, a person's cap (contract/hikePic.ts HikePicBook)
+      if (type === 'hike_pic') {
+        const v = this.books.hikePicTarget(me, data);
+        if (!('row' in v)) return v.v === 'stale' ? this.base.stale(id) : v.v === 'forbidden' ? fail('forbidden') : fail('bad_request', 'hike_pic full');
+        kept = JSON.stringify(v.row.op);
+      }
       if (isPackType(type) || isWedType(type) || type === 'todo' || type === 'hike') {
         // a trip's packing list (each person only their own ticks; the trip's cap: contract/pack.ts PackBook) or the
         // wedding board (a subtask only under a task held, the cap: contract/wedding.ts WedBook): an op beaten by the one held is acknowledged;
@@ -924,6 +931,42 @@ export class StoreCore {
   /** The 03:00 sweep (img.ts imgGc), in one transaction. */
   imgGc(): { imgDel: number; imgLive: number; imgDangling: number } {
     return this.io.tx(() => imgGc(this.io.sql, this.io.now()));
+  }
+
+  /** `POST /himg`'s upload (a トレイル photo's picture: img.ts HIKE). */
+  himgPut(who: Who, id: string, b: Uint8Array): Promise<{ ok: true; dup?: true } | { ok: false; error: ImgErr }> {
+    return imgPut(this.io.sql, who, id, b, new Date(this.io.now()).toISOString(), HIKE);
+  }
+
+  /** `GET /himg/<id>`'s bytes, or null. */
+  himgGet(id: string): { type: string; bytes: Uint8Array } | null {
+    return imgGet(this.io.sql, id, HIKE);
+  }
+
+  /** The 03:00 sweep of the trails' photos (img.ts imgGc on HIKE), in one transaction; its counts named `himg*`. */
+  himgGc(): { himgDel: number; himgLive: number; himgDangling: number } {
+    const r = this.io.tx(() => imgGc(this.io.sql, this.io.now(), HIKE));
+    return { himgDel: r.imgDel, himgLive: r.imgLive, himgDangling: r.imgDangling };
+  }
+
+  /** The record's SQL, for the trails' photos' backup (hikeBak.ts: img.ts imgBatch reads it). */
+  get sql(): Sql {
+    return this.io.sql;
+  }
+
+  /** The admin's `himgdump {after?}`: HIMG_DUMP_PAGE trail photos' pictures (`next` the `after` of the next page). */
+  himgDump(o: Rec): Record<string, unknown> {
+    const after = typeof o.after === 'string' ? o.after : '';
+    const img = imgRows(this.io.sql, after, HIMG_DUMP_PAGE, HIKE);
+    return { ok: true, rev: this.base.rev(), img, ...(img.length === HIMG_DUMP_PAGE ? { next: String(img[img.length - 1][2]) } : {}) };
+  }
+
+  /** The admin's `himgload {img}`: a photo backup's pictures (hikeBak.ts; each checked as an upload is). */
+  async himgLoad(o: Rec): Promise<Record<string, unknown>> {
+    if (!Array.isArray(o.img)) return { ok: false, error: 'bad_request' };
+    const out = { added: 0, had: 0, skipped: 0 };
+    for (const r of o.img as unknown[]) out[Array.isArray(r) ? await imgLoad(this.io.sql, r, isWho, HIKE) : 'skipped']++;
+    return { ok: true, ...out, counts: this.dumper.counts() };
   }
 
   /** The admin's `imgdump {after?}`: IMG_DUMP_PAGE pictures (`next` the `after` of the next page). */

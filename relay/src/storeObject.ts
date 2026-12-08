@@ -17,6 +17,8 @@ import { errData, errName, ROWS_DAY, WRITE_SHED_PCT } from './log.ts';
 import type { ShareReadIn } from './share.ts';
 import type { ShareReadReply } from '../../app/src/lib/contract/share.ts';
 import { after, backoff, BOTS as BOT_NAMES, due, nextSlotAt, NO_STATE, runArchive, runBots, slotOf, type ArchiveRun, type ArchiveState } from './archive.ts';
+import { HPH_CURSOR, runHikePhotos } from './hikeBak.ts';
+import type { ImgCursor } from './img.ts';
 import { Pusher, PUSH_HOSTS, type PushAnswer, type PushDeps } from './pusher.ts';
 import type { PushOp } from './pushRoute.ts';
 import { vapidOf } from '../../its/worker/src/push.ts';
@@ -48,7 +50,7 @@ const ALARM_LATE_MS = 5 * 60_000;
 const METER_ROWS = 1_000, METER_MS = 10 * 60_000;
 /** The signed ops that only read (no audit row when they succeed): the log's, the counts, and the places runners'
  *  (places-pull's status, places-details' ids: ~50 rows a day that said nothing). */
-const READ_OPS = new Set(['logs', 'logstats', 'counts', 'held', 'wallet', 'imgdump', 'places_status', 'places_ids']);
+const READ_OPS = new Set(['logs', 'logstats', 'counts', 'held', 'wallet', 'imgdump', 'himgdump', 'places_status', 'places_ids']);
 /** The ops refused only over the read budget, not the write guard's (log.ts writes): those that only read, and a places
  *  pull (a few rows a change; held back, its staleness would alert). */
 const READ_GATED: ReadonlySet<string> = new Set([...READ_OPS, 'places_ingest']);
@@ -328,6 +330,12 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     } catch (e) {
       this.warn('imggc', e);
     }
+    // (and the trails' photos no standing `hike_pic` names: img.ts HIKE)
+    try {
+      gc = { ...gc, ...this.core.himgGc() };
+    } catch (e) {
+      this.warn('himggc', e);
+    }
     this.meter(null);
     // (GitHub: the App's installation token narrowed to the archive repo's contents)
     const repo = this.env.ARCHIVE_REPO ?? '', storage = this.ctx.storage;
@@ -356,9 +364,11 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     // fields of the same line, never its `ok`
     const bots = await runBots({ bots: this.botReads(), gh, recipient, slot: r.slot, now: Date.now });
     const botsBad = BOT_NAMES.some((b) => bots[b] !== 'ok' && bots[b] !== 'none');
+    // then トレイル's photos added since the last run (hikeBak.ts: never in the dump), their fields on the same line
+    const hph = await runHikePhotos({ sql: this.core.sql, cursor: { get: () => storage.get<ImgCursor>(HPH_CURSOR), put: (c) => storage.put(HPH_CURSOR, c) }, gh, recipient, now: Date.now });
     const { slot: _slot, ...d } = r;
     await this.jobs.backup({ ok: r.ok, st: r.st, botsBad, by: auth?.by }, t0).catch((e) => console.warn('jobs backup', errName(e)));
-    this.log([{ e: 'cron.backup', l: r.ok ? (botsBad ? 2 : 1) : r.st === 'no_token' ? 2 : 3, d: { ...d, rw, rr, fails: next.fails, ...gc, ...bots, ...(auth ? { by: auth.by } : {}), ...(appErr ?? {}), ...(force ? { force } : {}) } }]);
+    this.log([{ e: 'cron.backup', l: r.ok ? (botsBad ? 2 : 1) : r.st === 'no_token' ? 2 : 3, d: { ...d, rw, rr, fails: next.fails, ...gc, ...bots, ...hph, ...(auth ? { by: auth.by } : {}), ...(appErr ?? {}), ...(force ? { force } : {}) } }]);
     return r;
   }
 
@@ -437,6 +447,16 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   /** RPC from `GET /img/<id>`: its type and bytes, or null. */
   imgGet(id: string): ReturnType<StoreCore['imgGet']> {
     return this.meter(this.core.imgGet(id));
+  }
+
+  /** RPC from `POST /himg` (a トレイル photo's picture: img.ts HIKE). */
+  himgPut(who: Who, id: string, b: Uint8Array): ReturnType<StoreCore['himgPut']> {
+    return this.meter(this.core.himgPut(who, id, b));
+  }
+
+  /** RPC from `GET /himg/<id>`. */
+  himgGet(id: string): ReturnType<StoreCore['himgGet']> {
+    return this.meter(this.core.himgGet(id));
   }
 
   /** The same, with the request's meta for the log's `req` (reqMeta.ts; the Worker times it and sends it). A body that
@@ -533,6 +553,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    * - `imgdump {after?}`: the custom foods' pictures a page at a time; `imgload {img}`: a dump's into the record;
    *   `img-set {who, custom, data, ig?, dry?}`: a picture set on a custom food as `who` would (anyone's since 2026-11-20; store.ts imgSet);
    *   `imggc`: the 03:00 sweep now;
+   * - `himgdump {after?}`, `himgload {img}`, `himggc`: the same for トレイル's photos (img.ts HIKE; their backup: hikeBak.ts);
    * - `backup`: the daily backup now (archive.ts), whether or not today's is up (it replaces it); its outcome;
    * - `wx {refresh?, s?, fx?}`: the room's real weather (index.ts wxAdmin): fetch it now, put a fixture timeline in, or
    *   say how it is;
@@ -660,6 +681,13 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
         return this.core.imgSet(o);
       case 'imggc':
         return { ok: true, ...this.core.imgGc() };
+      // トレイル's photos (img.ts HIKE)
+      case 'himgdump':
+        return this.core.himgDump(o);
+      case 'himgload':
+        return this.core.himgLoad(o);
+      case 'himggc':
+        return { ok: true, ...this.core.himgGc() };
       // the log (docs/ops/observability.md): its own object's
       case 'logs':
         return { ok: true, ...(await logDo(this.env).query(o)) };

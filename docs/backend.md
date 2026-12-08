@@ -10,6 +10,11 @@ An append-only log with slots (a later row replaces the earlier). `IslandStore` 
 authenticates, checks shapes, stamps `at`, appends; the client derives every number. Actions are `event` rows from a
 persisted queue; health data comes from each phone's Shortcut (`ingest`).
 Workers AI routes have day caps (`STT_DAY_MAX`, `GRADE_DAY_MAX`; `STT_OFF` / `GRADE_OFF` `"1"` turns one off).
+<a id="pictures"></a>**Pictures** (`relay/src/img.ts`): phone-made JPEG / WebP without Exif, named by the first 128 bits of their
+SHA-256, a capability URL (`GET /img/<id>`, `/himg/<id>`, no key, a year's private cache), `POST` with a key and a
+role's day cap. `food_img` (マイ食品: 384 px square, ≤ 64 KB, 100 a person, `IMG_DAY_MAX` 30); `hike_img` (トレイル's
+photos: ≤ 1600 px, ≤ 1 MB, 600 a person, `HIMG_DAY_MAX` 80). The 03:00 sweep drops rows no op names after an hour;
+`food_img` rides in the dump, `hike_img` in its own bundles ([runbook §6](ops/runbook.md#6-backups)).
 
 <a id="tabs"></a>
 ## Tables
@@ -47,6 +52,7 @@ and `harvest` touch ベル.
 | `wtask`, `wdone`, `wconf`, `wnote` | `wedding.ts` | [wedding.md](wedding.md#the-record-relay) |
 | `todo` | `todo.ts` | [todo.md](todo.md) |
 | `hike`, `hike_trk`, `hike_start` | `hike.ts`, `hikeStart.ts` | [hiking.md](hiking.md) |
+| `hike_pic`, `hike_cover` | `hikePic.ts` | [hiking.md](hiking.md#photos): a photo removed by its sender alone (`forbidden`), `hike_pic full` past 300 a person; the card's photo one a slug |
 | `check` | `checks.ts` | [daily checks](design.md#daily-checks) |
 | `fin_e`, `fin_t`, `fin_c`, `fin_b`, `fin_r` | `finance.ts` | [finance.md](finance.md#the-record): members only (`fin_b`, `fin_r` their owner only: `FIN_AUDIENCE`), soft delete by `del`, `fin_log` |
 

@@ -66,6 +66,15 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
   coordinates (hike mode's 予定 / ごろ too).
 - **Adding a hike:** ＋ → YAMAPのリンク · GPX · 手で入力 (`HikeForm.svelte`). Units follow km / mi.
 
+## Photos
+Anyone's photos on any trail (a guide trail or a registered hike), seen by all three, the guest too.
+- **The record** (`contract/hikePic.ts`): `hike_pic` `{id, at, slug, img, th, w, h}` (a removal `{id, at, rm}`: its
+  sender's alone, final; 300 standing a person) and `hike_cover` `{slug, pic}` (the card's photo; null: the default,
+  the shipped photo, or for a trail with none its oldest). The bytes: the relay's `hike_img` ([backend](backend.md#pictures)),
+  a full picture (long edge ≤ 1600 px) and a thumb (≤ 640 px: the list's band and row, the sheet's strip), each ≤ 1 MB,
+  made on the phone with no Exif or location; 80 uploads a role a UTC day. Backed up in bundles of their own
+  ([runbook §6](ops/runbook.md#6-backups)).
+
 ## Open
 - On a real iPhone: the GPX picker's `accept=` in iOS Files; hike mode outdoors.
 - Not built: recording, landscape docked sheet, waypoint popups.

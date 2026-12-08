@@ -14,6 +14,7 @@ import { wedRowOf, type WedEntry } from '#lib/contract/wedding.ts';
 import { todoRowOf, type TodoEntry } from '#lib/contract/todo.ts';
 import { hikeRowOf, type HikeEntry } from '#lib/contract/hike.ts';
 import { hikeStartOf, type HikeStartOp } from '#lib/contract/hikeStart.ts';
+import { hikeCoverOf, hikePicRowOf, type HikeCoverOp, type HikePicEntry } from '#lib/contract/hikePic.ts';
 import { goalFallback, goalKeysOf, goalOfKey, GOALS, isGoalValue, type DailyGoalId, type LatestGoalKey } from '#lib/contract/goals.ts';
 import { tentFavsOk, tentOpOf, type TentEntry } from '#lib/contract/tent.ts';
 import { roomSaveOf, type RoomSaveOp } from '#lib/contract/roomSave.ts';
@@ -152,6 +153,11 @@ export interface State {
   /** The trails' start times (`hike_start`: contract/hikeStart.ts), anyone's, in server order: a slug's last row is it
    *  (hikeStartsOf). Never read by the economy. */
   hikeStarts: HikeStartOp[];
+  /** The trails' own photos (`hike_pic`: contract/hikePic.ts), anyone's, in server order, a queued one marked `queued`;
+   *  the photos are their fold (hikePicBookOf). Never read by the economy. */
+  hikePic: HikePicEntry[];
+  /** The trails' card photos chosen (`hike_cover`), in server order: a slug's last row is it (hikeCoversOf). */
+  hikeCovers: HikeCoverOp[];
   /** The meal log (`food`: each entry's ops, contract/food.ts) as raw rows (RAW_EVENTS: unparsed, in the order given);
    *  the entries are their fold (model/food.ts). Never read by the economy. */
   food: EventRow[];
@@ -368,6 +374,8 @@ function reduceAll(r: SnapshotRows, rev: string | null, queued?: ReadonlySet<str
     hike: [],
     hikeTrk: [],
     hikeStarts: [],
+    hikePic: [],
+    hikeCovers: [],
     food: [],
     foodRepeat: [],
     foodRecipe: [],
@@ -563,7 +571,7 @@ export function foldEvents(base: State, events: readonly EventRow[], rev: string
 }
 
 /** The lists whose rows a queued event marks `queued` (not the record's yet). */
-const QUEUED_LISTS = ['shop', 'pack', 'board', 'wedding', 'todo', 'hike', 'farm'] as const;
+const QUEUED_LISTS = ['shop', 'pack', 'board', 'wedding', 'todo', 'hike', 'hikePic', 'farm'] as const;
 /** Each such list's length: where an event's rows will start. */
 const queuedFrom = (s: State): number[] => QUEUED_LISTS.map((k) => s[k].length);
 /** The rows each list gained from `from` on are queued ones; a shop or a field row also `unsent` while not
@@ -596,7 +604,7 @@ const noGoals = (): DayGoals => ({ steps: [], move: [], exercise: [], stand: [] 
 
 /** A packing row (contract/pack.ts, anyone's), a wedding board row (contract/wedding.ts, anyone's), a to-do row (contract/todo.ts, anyone's) or a hike
  *  (contract/hike.ts, anyone's), as the record judged it, onto its list. */
-const rowEvent = <K extends 'pack' | 'wedding' | 'todo' | 'hike'>(list: K, rowOf: (type: string, d: Data, who: Who) => State[K][number] | null, type: string): OnEvent => (s, person, _at, d) => {
+const rowEvent = <K extends 'pack' | 'wedding' | 'todo' | 'hike' | 'hikePic'>(list: K, rowOf: (type: string, d: Data, who: Who) => State[K][number] | null, type: string): OnEvent => (s, person, _at, d) => {
   const r = rowOf(type, d, person);
   if (r) put(s, list, r);
 };
@@ -697,6 +705,11 @@ const ON_EVENT: Record<Exclude<EventType, RawEvent>, OnEvent> = {
   hike_start(s, _person, _at, d) {
     const op = hikeStartOf(d);
     if (op) put(s, 'hikeStarts', op);
+  },
+  hike_pic: rowEvent('hikePic', hikePicRowOf, 'hike_pic'),
+  hike_cover(s, _person, _at, d) {
+    const op = hikeCoverOf(d);
+    if (op) put(s, 'hikeCovers', op);
   },
   pref(s, person, at, d) {
     if (d.key === 'weatherMode') {

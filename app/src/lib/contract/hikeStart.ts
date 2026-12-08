@@ -7,7 +7,9 @@ import { only } from './ops.ts';
 
 type Rec = Record<string, unknown>;
 
-const SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
+/** A trail's slug (the guide's, or a registered hike's `u-<id>`). @public (contract/hikePic.ts) */
+export const HIKE_SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const SLUG = HIKE_SLUG;
 const HM = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
 
 /** A start 'H:MM' (or 'HH:MM'), 0:00–23:59. */

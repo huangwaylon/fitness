@@ -110,7 +110,7 @@ const kindOf = (name: string): string => DATED.exec(name)?.[1] ?? '';
 const dayOf = (name: string): string => DATED.exec(name)?.[2] ?? '';
 
 /** A GitHub call that failed: its step and status only (its body may say anything). */
-class ArchiveError extends Error {
+export class ArchiveError extends Error {
   readonly step: string;
   readonly http: number;
   constructor(step: string, http: number) {
@@ -183,6 +183,20 @@ export async function upload(gh: GitHub, name: string, bytes: Uint8Array, keep =
     if (a) await del(a);
   }
   return { kept: retention(names, 0, kind).length - gone.length, del: gone.length, replaced: !!old };
+}
+
+/** A file into the release (made if missing, `body` its note) under a name never used twice: `had` when one of that
+ *  name is there already (GitHub's 422: a run that uploaded it, then failed to say so). Nothing else is touched. */
+export async function putOnce(gh: GitHub, name: string, bytes: Uint8Array, body: string): Promise<'up' | 'had'> {
+  const rel = (await call<Release>(gh, 'release', 'GET', `/releases/tags/${gh.tag}`))
+    ?? (await call<Release>(gh, 'release', 'POST', '/releases', JSON.stringify({ tag_name: gh.tag, name: gh.tag, body })))!;
+  try {
+    await call<Asset>(gh, 'upload', 'POST', `${rel.upload_url.replace(/\{.*$/, '')}?name=${encodeURIComponent(name)}`, bytes as BodyInit, 'application/octet-stream');
+    return 'up';
+  } catch (e) {
+    if (e instanceof ArchiveError && e.http === 422) return 'had';
+    throw e;
+  }
 }
 
 /** What a run did (the log's `cron.backup`): never the dump or the token. */

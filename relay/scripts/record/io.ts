@@ -65,6 +65,22 @@ export function ledgerOnlyOf(rows: DumpRows): unknown[][] {
   return newest >= LEDGER_ONLY_SINCE ? [[LEDGER_ONLY_SINCE]] : [];
 }
 
+/** トレイル's photos' pictures (a backup bundle's rows: src/hikeBak.ts) into the record, a request at most HPH_LOAD_CHARS
+ *  of base64 (one picture at least; ADMIN_MAX_CHARS is 4,000,000). Returns the totals. */
+export async function loadPhotosVia(call: Call, img: unknown[][], say: (s: string) => void = () => {}): Promise<{ added: number; had: number; skipped: number }> {
+  const sum = { added: 0, had: 0, skipped: 0 };
+  for (let i = 0; i < img.length;) {
+    const part: unknown[][] = [];
+    for (let n = 0; i < img.length && (!part.length || n + String(img[i][4]).length <= HPH_LOAD_CHARS); i++) (part.push(img[i]), (n += String(img[i][4]).length));
+    const r = (await call({ op: 'himgload', img: part })) as { ok: boolean; added: number; had: number; skipped: number };
+    if (!r.ok) throw new Error(`himgload: ${JSON.stringify(r)}`);
+    for (const k of ['added', 'had', 'skipped'] as const) sum[k] += r[k];
+  }
+  say(`photos ${JSON.stringify(sum)}`);
+  return sum;
+}
+const HPH_LOAD_CHARS = 3_000_000;
+
 /** Rows into the record in `at` order, CHUNK at a time. The stored ledger (its rows, log and mark) goes with the first
  *  chunk that carries an event (the record seeds an empty record's ledgers from its rows otherwise: 2026-12-07, a
  *  restore lost every かいがら), else with the last. Returns the record's counts after it. */

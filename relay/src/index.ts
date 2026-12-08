@@ -16,7 +16,7 @@ import { sttRoute, type SttAi } from './sttRoute.ts';
 import { gradeRoute, type GradeAi } from './gradeRoute.ts';
 import { HIKE_DAY_MAX, hikeRoute } from './hikeRoute.ts';
 import { isPushPath, pushRoute } from './pushRoute.ts';
-import { IMG_DAY_MAX, imgGetRoute, imgPostRoute } from './img.ts';
+import { HIKE, HIMG_DAY_MAX, IMG_DAY_MAX, imgGetRoute, imgPostRoute } from './img.ts';
 import { shareRoute } from './share.ts';
 import { placesRoute } from './places.ts';
 import { jobsRoute } from './jobs.ts';
@@ -63,6 +63,8 @@ export interface Env {
   GRADE_DAY_MAX?: string;
   /** `POST /img` (img.ts): a role's uploads a UTC day (default IMG_DAY_MAX). */
   IMG_DAY_MAX?: string;
+  /** `POST /himg` (img.ts HIKE): a role's トレイル photo uploads a UTC day (default HIMG_DAY_MAX; a photo is two). */
+  HIMG_DAY_MAX?: string;
   /** The daily backup (archive.ts): the private repo (`owner/name`), its release's tag, the age recipient (public), and
    *  GitHub's token: the GitHub App's (its/worker/src/ghApp.ts: its ID, installation ID and the relay's private key,
    *  PKCS#8 PEM, secrets; narrowed to that repo's contents). Unset: no backup. `ARCHIVE_AUTO` "0": none on its own (the 03:00 slot never armed: the test copy's),
@@ -451,6 +453,11 @@ export default {
       return imgPostRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`img:${r}`, Number(env.IMG_DAY_MAX) || IMG_DAY_MAX), put: (r, id, b) => record(env).imgPut(r, id, b), log, now: Date.now });
     }
     if (url.pathname.startsWith('/img/')) return imgGetRoute(req, url.pathname.slice(5), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).imgGet(id) });
+    // トレイル's photos (img.ts HIKE): their own table, caps and day's count
+    if (url.pathname === '/himg') {
+      return imgPostRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`himg:${r}`, Number(env.HIMG_DAY_MAX) || HIMG_DAY_MAX), put: (r, id, b) => record(env).himgPut(r, id, b), log, now: Date.now, kind: HIKE });
+    }
+    if (url.pathname.startsWith('/himg/')) return imgGetRoute(req, url.pathname.slice(6), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).himgGet(id) });
     if (url.pathname === '/grade') return gradeRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', off: env.GRADE_OFF === '1', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`grade:${r}`, Number(env.GRADE_DAY_MAX) || 250), ai: env.AI, log, now: Date.now });
     if (url.pathname === '/hiking') return hikeRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`hike:${r}`, HIKE_DAY_MAX), fetch: (u, i) => fetch(u, i), log, now: Date.now });
     if (isPushPath(url.pathname)) return pushRoute(req, url.pathname, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), op: (op, who, b) => record(env).pushOp(op, who, b) });

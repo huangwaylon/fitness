@@ -77,6 +77,11 @@ PITR keeps 30 days.
   ([its/README](../../its/README.md#github-app)); without it `no_token`. By hand: `node scripts/record.ts backup
   [--test]`; check `verify-dump [date]` (counts, the bots' state, and the money: fin_log against the dump's `finHead`); read: `gh release download dumps -R huangwaylon/fitness-archive -p <name>`,
   then `record.ts load` or `age -d -i ~/.config/island-fund/archive-age.key <name> | gunzip`.
+- **トレイル's photos** (`relay/src/hikeBak.ts`, after the dump): not in it (up to 1 MB each); each picture once, in
+  age-encrypted bundles of ≤ 8 MB (3 a night, a backlog the next) as `hike-photos-<at>-<id8>-<n>.json.age` in release
+  `dumps-photos` (test `dumps-test-photos`), kept for good; the cursor in the record's storage (`hph_bak`). Fields `hph`,
+  `hphN`, `hphKB`, `hphMore` on `cron.backup`. Restore after the dump's `load`: `gh release download dumps-photos -R
+  huangwaylon/fitness-archive -p 'hike-photos-*'`, then `record.ts photos-load <files…>` (idempotent).
 
 **Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then `fincheck` (the money's slots against its log, and the log's digest; [finance runbooks](../finance-runbooks.md#nightly-check); a digest drift stays until it is understood and `fincheck ack`ed); re-check
 each trip's 共有リンク (a restore revives links turned off since). **A bot:** from its decrypted file (`rm` it after),

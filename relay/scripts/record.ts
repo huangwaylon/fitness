@@ -14,6 +14,8 @@
 //   load <file>         a dump into the record (its rows by the record's rules, in chunks; what it has is skipped):
 //                       a `.json`, a `.json.gz`, or the backup's `.json.gz.age` / old `.json.age` decrypted in memory
 //                       with the age key (ARCHIVE_KEY_FILE, else ~/.config/island-fund/archive-age.key; never printed)
+//   photos-load <file>… トレイル's photos' backup bundles (src/hikeBak.ts: `hike-photos-*.json.age` from the release
+//                       `<tag>-photos`, decrypted in memory as `load`'s) into the record after a dump's load; counts only
 //   img-set <A|B|G> <custom id> <file> [--ig] [--dry-run]   a picture (a 384 px JPEG / WebP, no metadata) set on
 //                       that person's custom food as its owner would (`--ig`: an illustration, the イメージ badge)
 //   verify-dump [date]  the restore drill, writing nothing: the newest backup (or that day's) from the archive's release
@@ -63,7 +65,8 @@ import { signed, TEST } from './admin.ts';
 import { openDump } from '../src/archive.ts';
 import { DET_BATCH, getList, PLACES_ALL, PLACES_POLL } from '../src/places.ts';
 import { finDumpCheck } from '../src/finDigest.ts';
-import { dumpCounts, dumpVia, ledgerOnlyOf, loadVia } from './record/io.ts';
+import { dumpCounts, dumpVia, ledgerOnlyOf, loadPhotosVia, loadVia } from './record/io.ts';
+import { hphRows } from '../src/hikeBak.ts';
 
 const args = process.argv.slice(2).filter((a: string) => a !== '--test' && a !== '--dry-run');
 
@@ -275,11 +278,19 @@ switch (cmd) {
   case 'load':
     await loadVia(signed, (await readDump(readFileSync(arg))).rows, (x) => console.log(x));
     break;
+  case 'photos-load':
+    for (const f of args.slice(1)) {
+      const b = readFileSync(f);
+      const rows = hphRows(await openDump(new Uint8Array(b.buffer, b.byteOffset, b.length), ageIdentity()));
+      if (!rows) throw new Error(`${f}: not a photo bundle`);
+      await loadPhotosVia(signed, rows, (x) => console.log(f, x));
+    }
+    break;
   // (the balance on this terminal only: never logged)
   case 'fincheck':
     console.log(JSON.stringify(await signed({ op: 'fincheck', ...(arg === 'ack' ? { ack: true } : {}) })));
     break;
   default:
-    console.error('commands: counts | backup | bookmark [ms] | restore <bookmark> | rev | dump | load <file> | verify-dump [date] | held [person] | promote <person> <date> <metric> [value] | shopcheck [fix] | decorcheck [fix] | adjust <who> <v> <note> | img-set <who> <custom> <file> [--ig] [--dry-run] | island-prune [dry] | ledger [who] | ledgercheck | ledger-retire [dry] | wallet | walletset <who> <h> <note> | inbody <person> <date> <muscle_kg> <smm_kg> | places | places-pull [--recent] [--force] | places-details <file> | places-ids <file> | tomb-prune [dry] | todo-migrate [dry] | fincheck [ack]  [--test]');
+    console.error('commands: counts | backup | bookmark [ms] | restore <bookmark> | rev | dump | load <file> | photos-load <file>… | verify-dump [date] | held [person] | promote <person> <date> <metric> [value] | shopcheck [fix] | decorcheck [fix] | adjust <who> <v> <note> | img-set <who> <custom> <file> [--ig] [--dry-run] | island-prune [dry] | ledger [who] | ledgercheck | ledger-retire [dry] | wallet | walletset <who> <h> <note> | inbody <person> <date> <muscle_kg> <smm_kg> | places | places-pull [--recent] [--force] | places-details <file> | places-ids <file> | tomb-prune [dry] | todo-migrate [dry] | fincheck [ack]  [--test]');
     process.exit(1);
 }

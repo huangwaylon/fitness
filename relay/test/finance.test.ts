@@ -3,7 +3,7 @@
 // op's transaction, the money's own snapshot, pairing codes, the nightly check, the admin's import, the history read.
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keepMetrics, RATE_PER_MINUTE, StoreCore } from '../src/store.ts';
+import { keepMetrics, RATE_PER_MINUTE, SCHEMA_V, StoreCore } from '../src/store.ts';
 import { apiRoute, finGate, pairLimiter, PAIR_IP_PER_MINUTE, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
@@ -872,7 +872,7 @@ describe('a record at schema 16 (dump-shaped lines, memos without the Visa prefi
     expect(s0.schemaV()).toBe(16);
     // deployed: migration 17 builds the index over the lines there; the nightly check clean
     const s1 = new StoreCore({ sql: old.sql, tx: old.tx, keys: KEYS, now: () => now, notify: () => {} });
-    expect(s1.schemaV()).toBe(17);
+    expect(s1.schemaV()).toBe(SCHEMA_V);
     expect(s1.fin.linksTo('e1').map((l) => l.line.id)).toEqual([idOf(1)]);
     expect(s1.fin.check()).toMatchObject({ n: 3, drift: false, digest: true, slots: 0, bad: 0, links: { multi: 0, disagree: 0, amt: 0 } });
     // its dump into an empty record (a restore): the same, clean

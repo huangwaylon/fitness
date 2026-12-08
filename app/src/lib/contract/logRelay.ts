@@ -49,7 +49,7 @@ const RELAY_EVENTS = {
   // the Tokyo day before (their X-Bot-Day header): its-bot's runner reports, those with a scan error, dispatches and
   // those refused, watchdog incidents and alerts, pushes sent and failed; gym-bot's checks, those failed (gymDown: every
   // program), LINE pushes sent and failed, the app's changes
-  "cron.backup": { src: 'r', f: { ok: 'b', st: 't', step: 't', http: 'n', kB: 'n', rawkB: 'n', metrics: 'n', events: 'n', kept: 'n', del: 'n', ms: 'n', upMs: 'n', rw: 'n', rr: 'n', fails: 'n', force: 'b', imgDel: 'n', imgLive: 'n', imgDangling: 'n', its: 't', gym: 't', itsKB: 'n', gymKB: 'n', itsN: 'n', gymV: 'n', botsMs: 'n', by: ['app', 'pat'], appErr: ['mint_failed', 'install_missing', 'key_bad'], appHttp: 'n', itsRep: 'n', itsRunErr: 'n', itsDisp: 'n', itsDispFail: 'n', itsInc: 'n', itsAlert: 'n', itsPush: 'n', itsPushFail: 'n', gymChecks: 'n', gymFail: 'n', gymDown: 'n', gymPush: 'n', gymPushFail: 'n', gymActs: 'n' } },
+  "cron.backup": { src: 'r', f: { ok: 'b', st: 't', step: 't', http: 'n', kB: 'n', rawkB: 'n', metrics: 'n', events: 'n', kept: 'n', del: 'n', ms: 'n', upMs: 'n', rw: 'n', rr: 'n', fails: 'n', force: 'b', imgDel: 'n', imgLive: 'n', imgDangling: 'n', himgDel: 'n', himgLive: 'n', himgDangling: 'n', hph: 't', hphN: 'n', hphKB: 'n', hphMore: 'n', hphMs: 'n', its: 't', gym: 't', itsKB: 'n', gymKB: 'n', itsN: 'n', gymV: 'n', botsMs: 'n', by: ['app', 'pat'], appErr: ['mint_failed', 'install_missing', 'key_bad'], appHttp: 'n', itsRep: 'n', itsRunErr: 'n', itsDisp: 'n', itsDispFail: 'n', itsInc: 'n', itsAlert: 'n', itsPush: 'n', itsPushFail: 'n', gymChecks: 'n', gymFail: 'n', gymDown: 'n', gymPush: 'n', gymPushFail: 'n', gymActs: 'n' } },
   // where: the code that caught it (a cron call's, a nightly job's, the room's, the record's background work: imggc,
   // remind, notify, restored, restoring, alarm, wx); its class and its scrubbed message; warn when it recovers by itself
   "do.error": { src: 'r', f: { where: 't', name: 't', msg: 'msg' } },
@@ -73,8 +73,9 @@ const RELAY_EVENTS = {
   "log.cap": { src: 'r', f: { bucket: 't' } },
   // `POST /stt` (relay/src/sttRoute.ts): sizes and times, never the audio or its text
   stt: { src: 'r', f: { ms: 'n', inB: 'n', model: ['turbo'], ok: 'b', err: ['off', 'too_large', 'bad_request', 'capped', 'ai'] } },
-  // `POST /img` (relay/src/img.ts): a マイ食品 picture's upload, its size, time and outcome (dup: held already), never its id
-  img: { src: 'r', f: { ms: 'n', inB: 'n', ok: 'b', dup: 'b', err: ['unauthorized', 'bad_request', 'too_large', 'bad_type', 'bad_dims', 'exif', 'bad_id', 'cap', 'unavailable'] } },
+  // `POST /img` (relay/src/img.ts): a マイ食品 picture's upload, its size, time and outcome (dup: held already), never its id;
+  // `POST /himg` the same for a トレイル photo (k: hike)
+  img: { src: 'r', f: { ms: 'n', inB: 'n', ok: 'b', dup: 'b', k: ['hike'], err: ['unauthorized', 'bad_request', 'too_large', 'bad_type', 'bad_dims', 'exif', 'bad_id', 'cap', 'unavailable'] } },
   // 共有リンク (relay/src/share.ts): a link made or changed (`/api`), a visitor's read (`POST /share`: counted, or why not:
   // gone off / expired, a bot, our own phone, a repeat within 30 min, busy, a malformed body), the 03:00 sweep's ended
   // links deleted (n); never the token, the id, an IP or a hash

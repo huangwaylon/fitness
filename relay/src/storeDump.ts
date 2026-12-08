@@ -8,6 +8,7 @@ import { tentOpOf } from '../../app/src/lib/contract/tent.ts';
 import { layoutOpOf } from '../../app/src/lib/contract/layout.ts';
 import { TodoBook, todoLegacy, todoRowOf, todoSlot } from '../../app/src/lib/contract/todo.ts';
 import { HikeBook, hikeRowOf, hikeSlot } from '../../app/src/lib/contract/hike.ts';
+import { HikePicBook, hikePicRowOf, hikePicSlot } from '../../app/src/lib/contract/hikePic.ts';
 import { boardBeats, boardOpOf } from '../../app/src/lib/contract/board.ts';
 import { isPackType, PackBook, packRowOf, packSlot } from '../../app/src/lib/contract/pack.ts';
 import { isWedType, WedBook, wedRowOf, wedSlot } from '../../app/src/lib/contract/wedding.ts';
@@ -59,6 +60,8 @@ type DumpRows = Required<Omit<ImportRows, 'held'>> & Pick<ImportRows, 'held'>;
 const DUMP_TEXT_PAGE = 2000;
 /** Pictures a page of the dump text, and of the admin's `imgdump`. */
 export const IMG_DUMP_PAGE = 20;
+/** トレイル's photos' pictures a page of the admin's `himgdump` (up to 1 MB each: img.ts HIMG_MAX). */
+export const HIMG_DUMP_PAGE = 4;
 
 export class StoreDump {
   constructor(private readonly b: StoreBase, private readonly books: StoreBooks, private readonly shop: StoreShop, private readonly share: ShareCore, private readonly places: PlacesCore, private readonly ledger: LedgerStore, private readonly fin: FinCore) {}
@@ -192,8 +195,9 @@ export class StoreDump {
       this.b.put(id, at, person, type, raw || '{}', slot, null);
       return 'added';
     }
-    if (isPackType(type) || isWedType(type) || type === 'todo' || type === 'hike') {
-      const v = isPackType(type)
+    if (isPackType(type) || isWedType(type) || type === 'todo' || type === 'hike' || type === 'hike_pic') {
+      const v = type === 'hike_pic' ? this.loadBeats(hikePicSlot(d), 'hike_pic', new HikePicBook(), hikePicRowOf, hikePicRowOf(type, d, person))
+        : isPackType(type)
         ? this.loadBeats(packSlot(type, person, d), 'pack', new PackBook(), packRowOf, packRowOf(type, d, person))
         : isWedType(type) ? this.loadBeats(wedSlot(type, d), 'wedding', new WedBook(), wedRowOf, wedRowOf(type, d, person))
         : type === 'todo' ? this.loadBeats(todoSlot(d), 'todo', new TodoBook(), todoRowOf, todoRowOf(type, d, person))
@@ -219,7 +223,7 @@ export class StoreDump {
     }
     const slot = eventSlot(type, person, subject, d, Date.parse(at));
     const wasDecor = type === 'decor' && slot ? sql.exec<{ person: string; data: string }>('SELECT person, data FROM events WHERE slot = ?', slot).toArray()[0] ?? null : null;
-    if (slot && type !== 'decor' && type !== 'board' && !isFoodType(type) && !isPackType(type) && !isWedType(type) && type !== 'todo' && type !== 'hike') {
+    if (slot && type !== 'decor' && type !== 'board' && !isFoodType(type) && !isPackType(type) && !isWedType(type) && type !== 'todo' && type !== 'hike' && type !== 'hike_pic') {
       const held = sql.exec<{ at: string }>('SELECT at FROM events WHERE slot = ?', slot).toArray()[0];
       if (held && held.at >= at) {
         sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id); // a later one of the slot is there already

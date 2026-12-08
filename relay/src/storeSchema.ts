@@ -3,7 +3,7 @@
 import { isPersonId } from '../../app/src/lib/contract/api.ts';
 import { inbodyOf } from '../../app/src/lib/contract/bodyEst.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import { IMG_TABLE } from './img.ts';
+import { HIMG_TABLE, IMG_TABLE } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
 import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
@@ -148,7 +148,10 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   (sql) => addFinLogG(sql),
   // 17 (2026-12-06): the bank lines by the entry each links (finance.ts FIN_X_INDEX: partial, the fin_b rows alone),
   // for the write rules' one-link-an-entry and the entry edits that would break a link (store.ts finRefusal)
-  (sql) => void sql.exec(FIN_X_INDEX)
+  (sql) => void sql.exec(FIN_X_INDEX),
+  // 18 (2026-12-08): トレイル's photos (img.ts HIKE: `hike_pic` `img`, `th`), a row each picture, its bytes a BLOB; a side
+  // table, empty (nothing written but its schema)
+  (sql) => void sql.exec(HIMG_TABLE)
 ];
 /** (relay/src/schemaV.ts: a literal, MIGRATIONS.length, held equal by test/schema.test.ts) */
 export { SCHEMA_V } from './schemaV.ts';
