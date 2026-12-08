@@ -908,10 +908,10 @@ test('the menu\'s 「ベル」 tile shows ごほうび\'s balance, follows a buy
   await expect.poll(async () => (await flashes()).at(-1)).toBe(`+${today}`);
   await expect(page.locator('[data-bells-flash]')).toHaveCount(0, { timeout: 4000 });
   await expect(row).toHaveAttribute('aria-label', new RegExp(`^ベル · ${bells.toLocaleString('en-US')}\\sベル · 今日 ${today}\\sベル$`));
-  // unfolded: ベル's tile, its number under its name, the same as ごほうび's (a drawn bag, no sprite)
+  // unfolded: ベル's tile, its number on its icon's corner, the same as ごほうび's (a drawn bag, no sprite)
   await hudMenu(page).click();
   await expect(row).toBeVisible();
-  await expect(row).toHaveText(new RegExp(`^\\s*ベル\\s*${bellsText(bells)}\\s*$`));
+  await expect(row).toHaveText(new RegExp(`^\\s*${bellsText(bells)}\\s*ベル\\s*$`));
   await expect(row.locator('img')).toHaveCount(0);
   await row.click();
   const total = sheet(page).locator('.hero .purse:first-child .total');

@@ -64,7 +64,7 @@ test('folded by default; the leaf drops the grid (3 labelled rows and 共有 · 
   expect(await tiles(page).evaluateAll((ts) => ts.map((t) => t.getAttribute('data-menu-tile')))).toEqual(IDS);
   await expect(tiles(page).locator('.lbl')).toHaveText(NAMES);
   await expect(page.locator('[data-hud-zukan], [data-hud-shells], [data-hud-bots]')).toHaveCount(0);
-  // ベル: its number under its name (the label says the balance); every tile a drawn icon, no sprite
+  // ベル: its number on its icon's corner (the label says the balance); every tile a drawn icon, no sprite
   const bells = Number(await hudBells(page).getAttribute('data-bells'));
   await expect(hudBells(page).locator('.num')).toHaveText(bells.toLocaleString('en-US'));
   await expect(tiles(page).locator('.ic svg')).toHaveCount(IDS.length);

@@ -40,7 +40,9 @@ scrolls まえ → おく, two pinch-zoom, a tap on empty ground walks my villag
   地図 [places.md](places.md), 登山 [hiking.md](hiking.md)), ほか (結婚式 [wedding.md](wedding.md), ボット [bots.md](bots.md), a
   member's お金 [finance.md](finance.md#the-phone)), then 共有 ([sharing.md](sharing.md#the-共有-page), a terracotta
   `--tile-shares`) and [設定](#settings) on a fourth row with no label, for everyone, the guest too (a short screen's tiles lower so the card fits). 56px squircles in their hue (`--tile-*`), a white line icon, the
-  name under; badges: ボット's 「!」, 英語's dot.
+  name under; badges on the icon's corner: ボット's 「!」, 英語's dot, ベル's number (a cream pill). One spacing set
+  (`--menu-*`): the card's padding equal on every side, three equal columns, the row labels and rules aligned to the
+  icons' outer edges, every row the same height.
 - **Health button** (`island/HudHealth.svelte`): the popup on its last tab, [健康](#kenkou) or [ごはん](#gohan).
 - **Coins** (`island/HudCoins.svelte`): a newly met goal flies +1 (+2 with がんばり) into the leaf.
 - **Say button** (`island/SayButton.svelte`): the phrase picker ([Villager taps](#villager-taps)); rooms too.
