@@ -187,7 +187,20 @@ export const S = {
   errSend: { ja: '保存できませんでした。もう一度お試しください', en: "Couldn't save it. Try again" },
   errGpx: { ja: 'GPXファイルを読み込めませんでした（軌跡が見つかりません）', en: "Couldn't read the GPX file (no track in it)" },
   useGpx: { ja: 'GPXファイルから追加', en: 'Add from a GPX file' },
-  secRecord: { ja: '記録', en: 'Your hike' }
+  secRecord: { ja: '記録', en: 'Your hike' },
+  /** The trail's photos (PhotoStrip, PhotoViewer: docs/hiking.md "Photos"). */
+  secPhotos: { ja: '写真', en: 'Photos' },
+  photoAdd: { ja: '写真を追加', en: 'Add photos' },
+  photoAdding: { ja: '追加中…', en: 'Adding…' },
+  photoNone: { ja: 'みんなで撮った写真をここに', en: 'Photos from the trail go here' },
+  photoFail: { ja: '写真を読み込めませんでした', en: "Couldn't read that photo" },
+  photoCover: { ja: 'リストの写真にする', en: 'Use on the list' },
+  photoCoverOn: { ja: 'リストの写真', en: 'On the list' },
+  photoCoverBack: { ja: 'もとの写真にもどす', en: 'Use the original photo' },
+  photoCoverSet: { ja: 'リストの写真を変えました', en: 'List photo changed' },
+  photoRemoved: { ja: '写真を削除しました', en: 'Photo deleted' },
+  /** The viewer's label and each photo's alt: 「写真 2 / 5」. */
+  photoOf: { ja: '写真', en: 'Photo' }
 } satisfies Record<string, Required<L>>;
 
 export const DIFF: Record<Diff, Required<L>> = {

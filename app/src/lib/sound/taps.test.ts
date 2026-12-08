@@ -87,7 +87,8 @@ const NONE: Record<string, string> = {
   'lib/components/finance/SplitField.svelte': 'the split\'s slider (a drag, no tap)',
   'lib/components/finance/TemplateForm.svelte': 'a recurring cost\'s fields (its name, amount, category, day): the system keyboard and pickers',
   'lib/components/finance/MoneyPair.svelte': 'the code field: the system keyboard clicks',
-  'lib/components/hiking/HikeForm.svelte': 'a hike\'s fields (the link, the file, the name, dates, figures, notes): the system keyboard, pickers and file sheet'
+  'lib/components/hiking/HikeForm.svelte': 'a hike\'s fields (the link, the file, the name, dates, figures, notes): the system keyboard, pickers and file sheet',
+  'lib/components/hiking/PhotoStrip.svelte': 'the photo picker (iOS\'s own sheet; 写真を追加 sounds page)'
 };
 
 /** A real `disabled` swallows the tap (no boop). Only where silence is right; elsewhere use aria-disabled. */

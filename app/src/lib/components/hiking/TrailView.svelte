@@ -15,7 +15,8 @@
   // the chart behind a tap), the off-route banner or the junction card in one top slot (TopSlot), the discs (MapDiscs),
   // OSM's other trails with their line key bottom-left; a hike the app was killed in resumes (resume.ts). The position never leaves the phone; nothing is recorded. A registered hike (trail.user): its track from
   // the record (never fetched), its card (状況, 日付, メモ; 編集 reopens the form, 削除 asks, then 取り消す on the banner)
-  // in the guide's write-ups' place; with no track, no map or chart: a plain page with its figures and the card.
+  // in the guide's write-ups' place; with no track, no map or chart: a plain page with its figures and the card. Every
+  // trail's photos after the plan (PhotoStrip: anyone's, a tap full screen, the list's photo chosen there).
   import { onMount, untrack } from 'svelte';
   import NavBar from '../ui/NavBar.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -30,6 +31,7 @@
   import LoadError from '../ui/LoadError.svelte';
   import ElevCard from './ElevCard.svelte';
   import PlanCard from './PlanCard.svelte';
+  import PhotoStrip from './PhotoStrip.svelte';
   import StartChip from './StartChip.svelte';
   import { scheduleOf, userEnd } from '#lib/hiking/start.ts';
   import { hikeToday } from '#lib/hiking/list.ts';
@@ -314,6 +316,7 @@
         </div>
       {/if}
       {#if trail.plan}<PlanCard plan={trail.plan} slug={trail.slug} {note} walked={!!trail.walked} />{/if}
+      <PhotoStrip {trail} />
       {#if !trail.user}
       <h3 class="sec-label head">{pick(S.secOverview, L)}</h3>
       <p class="card dense txt">{pick(trail.summary, L)}</p>

@@ -26,6 +26,7 @@
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { trailStats } from './stats.ts';
   import { hikes } from './hikes.svelte.ts';
+  import { photos } from './photos.svelte.ts';
   import type { HikeSrc } from '#lib/contract/hike.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
   import AccessBadges from './AccessBadges.svelte';
@@ -60,6 +61,12 @@
    *  ~5 and ~55 KB where the photo is ~150 KB (a slow link's list held the trail map's chunk back). */
   const thumb = (slug: string) => staticUrl(`hiking/thumbs/${slug}.webp`);
   const band = (slug: string) => staticUrl(`hiking/bands/${slug}.webp`);
+  /** The photo a player chose for the card (docs/hiking.md "Photos": its 640 px thumb, the row's and the band's), or
+   *  for a registered hike its oldest photo; null: the shipped one (or the paper placeholder). */
+  const own = (t: Trail): string | null => {
+    const p = photos.cover(t.slug, !t.user);
+    return p ? photos.thumb(p) : null;
+  };
   /** A row's line of figures: '9.8 km · 444 m · 約3時間15分'. */
   const line = (t: Trail) => [t.lengthKm ? fmtKm(t.lengthKm) : '', t.gainM ? fmtM(t.gainM) : '', t.time ? fmtTime(t.time, L) : ''].filter(Boolean).join(' · ');
   const ADD: { id: HikeSrc; label: keyof typeof S; icon: 'link' | 'file' | 'edit' }[] = [
@@ -99,10 +106,10 @@
               <h4 class="name">{pick(t.name, L)}</h4>
               <span class="area">{#if t.area.ja}<Icon name="pin" size={14} />{pick(t.area, L)}{/if}{#if dayOf(t)}<span class="when"><Icon name="calendar" size={14} />{formatDate(dayOf(t)!)}</span>{/if}</span>
             {/snippet}
-            {#if t.user}
+            {#if t.user && !own(t)}
               <div class="band ph"><Icon name="mountain" size={32} /><div class="foot">{@render foot()}</div></div>
             {:else}
-              <PhotoBand src={band(t.slug)} height={120}>{@render foot()}</PhotoBand>
+              <PhotoBand src={own(t) ?? band(t.slug)} height={120}>{@render foot()}</PhotoBand>
             {/if}
             <span class="sticker lvl {TONE[t.diff]}">{pick(DIFF[t.diff], L)}</span>
             {#if !t.user}<span class="atag"><AccessBadges slug={t.slug} /></span>{/if}
@@ -114,10 +121,10 @@
         <div class="card dense rows">
           {#each sec.trails as t (t.slug)}
             <button type="button" class="row trail" data-trail={t.slug} data-sfx="page" onclick={() => onopen(t)}>
-              {#if t.user}
+              {#if t.user && !own(t)}
                 <span class="thumb ph" data-missing><Icon name="mountain" size={24} /></span>
               {:else}
-                <img class="thumb" src={thumb(t.slug)} alt="" loading="lazy" decoding="async" {@attach photoFallback} />
+                <img class="thumb" src={own(t) ?? thumb(t.slug)} alt="" loading="lazy" decoding="async" {@attach photoFallback} />
               {/if}
               <span class="txt">
                 <span class="name">{pick(t.name, L)}</span>

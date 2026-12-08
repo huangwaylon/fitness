@@ -17,7 +17,7 @@ const row = (who: Who, op: Record<string, unknown>): HikePicRow => ({ type: 'hik
 describe('hike_pic', () => {
   it('a photo: its id, time, trail, two pictures and size; a removal its id and time; nothing else', () => {
     for (const d of [pic(), pic({ slug: 'u-hmhz3k2a1b2c', w: 1, h: 1600 }), { id: 'pmiqx0001ab', at: NOW, rm: true }]) expect([hikePicOf(d), validEventData('hike_pic', d, NOW)], JSON.stringify(d)).toEqual([d, true]);
-    for (const d of [pic({ id: 'x1234567' }), pic({ img: 'A'.repeat(32) }), pic({ th: IMG }), pic({ w: 1601 }), pic({ h: 0 }), pic({ slug: 'Ono' }), pic({ gps: [1, 2] }),
+    for (const d of [pic({ id: 'x1234567' }), pic({ img: 'A'.repeat(32) }), pic({ w: 1601 }), pic({ h: 0 }), pic({ slug: 'Ono' }), pic({ gps: [1, 2] }),
       pic({ at: NOW + 2 * 86_400_000 }), { id: 'pmiqx0001ab', at: NOW, rm: true, slug: 'x' }, { id: 'pmiqx0001ab', at: NOW, rm: false }])
       expect(validEventData('hike_pic', d, NOW), JSON.stringify(d)).toBe(false);
     expect(newPicId(NOW)).toMatch(/^p[0-9a-z]{12}$/);

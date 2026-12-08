@@ -519,6 +519,7 @@
  "hiking-user.spec.ts › a YAMAP import still on its way as its form closes: its late answer opens nothing (a saved link’s hike stays shut)": 6821,
  "hiking-user.spec.ts › a YAMAP link: preview, 保存, 歩いた; 編集 to 行きたい moves it; 削除 then 取り消す; on the record; the same link opens it": 11640,
  "hiking-user.spec.ts › by hand as the guest, offline (no track: the plain page; on the record once back); YAMAP offline, a link not YAMAP’s, a private activity’s (then its GPX)": 11228,
+ "hiking-photos.spec.ts › 写真を追加 → the strip → full screen → リストの写真 on the list → 削除, 取り消す, 削除": 11300,
  "hiking.spec.ts › a net file built from another track: its lines drawn, no forks, no junction card": 5286,
  "hiking.spec.ts › a plan gone by with no record of its hike (Ōno the day after): 山行日, but its figures not called 実際": 3473,
  "hiking.spec.ts › a real finger on the full sheet: scrolled, a pull down scrolls the body; on the chart, the chart’s; at the top, folds it": 4512,

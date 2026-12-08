@@ -776,6 +776,9 @@ export async function dedupeShells(store: Pick<CacheStorage, 'keys' | 'open'>, c
 export const OWN_PHOTO_CACHE = 'island-food-photo-v1';
 export const OWN_PHOTO_PENDING = 'island-food-photo-pending-v1';
 export const OWN_PHOTO_MAX = 300;
+/** トレイル's photos made on this phone and not on the relay yet (components/hiking/photos.svelte.ts: the page reads and
+ *  empties it; the worker only keeps it across builds). A few entries, each gone once uploaded. */
+export const HIKE_PHOTO_PENDING = 'island-hike-photo-pending-v1';
 /** A relay's `/img/<id>` (another origin's: the page's own never). */
 export const isOwnPhotoUrl = (url: URL, self: string): boolean => url.origin !== self && /^\/img\/[0-9a-f]{32}$/.test(url.pathname);
 /** Which own pictures go: past OWN_PHOTO_MAX, the least recently used. */

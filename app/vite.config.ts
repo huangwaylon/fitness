@@ -486,8 +486,9 @@ export default defineConfig({
           // menus show Kalori's pictures hotlinked (lib/food/images.ts kaloriImg); English Study's thumbnails are YouTube's own
           // stills, hotlinked (lib/english/components/Thumb.svelte; no referrer); 英語すごろく's 絵 are Google's Noto Emoji,
           // hotlinked from its CDN (lib/sugoroku/pictures.ts: that path only); 保存した場所's photos are Google's (contract
-          // picUrl: the lh3 grass-cs path only)
-          'img-src': ['self', 'data:', 'blob:', 'https://assets.kalori.jp', 'https://i.ytimg.com', 'https://fonts.gstatic.com/s/e/notoemoji/', 'https://lh3.googleusercontent.com/grass-cs/'],
+          // picUrl: the lh3 grass-cs path only); トレイル's photos are the relay's (components/hiking/photos.svelte.ts: its
+          // /himg/ path only)
+          'img-src': ['self', 'data:', 'blob:', 'https://assets.kalori.jp', 'https://i.ytimg.com', 'https://fonts.gstatic.com/s/e/notoemoji/', 'https://lh3.googleusercontent.com/grass-cs/', 'https://island-fund-relay.island-fund-relay.workers.dev/himg/'],
           // the hourly music plays from blob: URLs (lib/sound/engine.ts), and the first tap's silent unlock clip
           'media-src': ['self', 'blob:'],
           // English Study's clips: YouTube's privacy-enhanced embed (lib/english/player.svelte.ts, driven over

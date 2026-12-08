@@ -2,7 +2,7 @@
 // to a trail (a guide trail's slug, or a registered hike's `u-<id>`), seen by all three (the guest too: contract/guest.ts),
 // and the one a trail's card shows. The bytes are the relay's (relay/src/img.ts, the `hike_img` table, `/himg/<id>`):
 // a full picture (long edge at most HPIC_FULL_PX) and a thumb (HPIC_THUMB_PX), each named by the first 128 bits of its
-// SHA-256, made on the phone (lib/hiking/photo.ts: no Exif, no location).
+// SHA-256, made on the phone (components/hiking/photo.ts: no Exif, no location).
 // - `hike_pic` `{id, at, slug, img, th, w, h}` (`w`, `h`: the full picture's size), a removal `{id, at, rm: true}`. One
 //   slot an id (HikePicBook): a photo is never edited (a second set is a retry: acknowledged), only its sender removes
 //   it (`forbidden` else), a removal is final; at most HPIC_MAX standing a person.
@@ -16,9 +16,9 @@ import { HIKE_SLUG } from './hikeStart.ts';
 
 type Rec = Record<string, unknown>;
 
-/** The full picture's long edge at most, the thumb's (the list's card band and row; the sheet's strip). @public (lib/hiking/photo.ts) */
+/** The full picture's long edge at most, the thumb's (the list's card band and row; the sheet's strip). @public (components/hiking/photo.ts) */
 export const HPIC_FULL_PX = 1600;
-/** @public (lib/hiking/photo.ts) */
+/** @public (components/hiking/photo.ts) */
 export const HPIC_THUMB_PX = 640;
 /** A person's photos standing at most (a removal's row uncounted): one past them is refused (`hike_pic full`). */
 export const HPIC_MAX = 300;
@@ -43,7 +43,7 @@ export type HikePicRow = { type: 'hike_pic'; who: Who; op: HikePicOp };
 export function hikePicOf(d: Rec, now?: number): HikePicOp | null {
   if (!isPicId(d.id) || !isMs(d.at) || (now !== undefined && d.at > now + AHEAD_MS)) return null;
   if (d.rm !== undefined) return d.rm === true && only(d, ['id', 'at', 'rm']) ? { id: d.id, at: d.at, rm: true } : null;
-  if (!only(d, ['id', 'at', 'slug', 'img', 'th', 'w', 'h']) || !isSlug(d.slug) || !isImg(d.img) || !isImg(d.th) || d.img === d.th) return null;
+  if (!only(d, ['id', 'at', 'slug', 'img', 'th', 'w', 'h']) || !isSlug(d.slug) || !isImg(d.img) || !isImg(d.th)) return null;
   if (!isInt(d.w, 1, HPIC_FULL_PX) || !isInt(d.h, 1, HPIC_FULL_PX)) return null;
   return { id: d.id, at: d.at, slug: d.slug, img: d.img, th: d.th, w: d.w, h: d.h };
 }
