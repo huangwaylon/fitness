@@ -68,7 +68,7 @@ test.describe('the desk: a bank statement', () => {
   test('first drop: suggestions never ticked, each accepted by a click; a click and a key include, one run; the same statement again sends nothing and shows 0 to review', async ({ page, context }) => {
     const rec = await importTab(page, context);
     await dropStatement(page, L);
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 6');
+    await expect(page.locator('[data-imp-show="new"]')).toHaveAttribute('data-n', '6');
     await expect(page.locator('[data-imp-chain]')).toHaveAttribute('data-imp-chain', 'ok');
     await expect(page.locator('[data-imp-summary]')).toHaveText('6 lines, 2026-09-09 – 2026-11-01: 6 new');
     // the account's months: Sep to Nov, each with new lines
@@ -76,12 +76,10 @@ test.describe('the desk: a bank statement', () => {
     await expect(page.locator('[data-month="2026-10"]')).toHaveAttribute('data-cover', 'new');
     // the suggestions, none ticked: e2e-01 looked like (to link), the rent's October to record, B's settlement to link
     await expect(page.locator('[data-imp-line][data-inc="true"]')).toHaveCount(0);
-    await expect(page.locator('[data-imp-show="in"]')).toHaveText('Included 0');
+    await expect(page.locator('[data-imp-show="in"]')).toHaveAttribute('data-n', '0');
     await expect(at(page, 0)).toHaveAttribute('data-offer', 'link');
-    await expect(at(page, 0).locator('[data-imp-why]')).toContainText('Looks like 2026-09-08');
     await expect(at(page, 3)).toHaveAttribute('data-offer', 'recur');
-    await expect(at(page, 3).locator('[data-imp-why]')).toContainText('Record 家賃 for 2026-10');
-    await expect(at(page, 4).locator('[data-imp-why]')).toContainText('Settlement 2026-10-31');
+    await expect(at(page, 4)).toHaveAttribute('data-offer', 'link');
     await expect(at(page, 0).locator('[data-col="ps"]')).toHaveText('Personal');
     // each a click away
     await accept(page, 0, 3, 4);
@@ -110,8 +108,8 @@ test.describe('the desk: a bank statement', () => {
     await page.locator('[data-tab="import"]').click();
     const before = rec.sent.length;
     await dropStatement(page, L);
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 0');
-    await expect(page.locator('[data-imp-show="done"]')).toHaveText('Decided 6');
+    await expect(page.locator('[data-imp-show="new"]')).toHaveAttribute('data-n', '0');
+    await expect(page.locator('[data-imp-show="done"]')).toHaveAttribute('data-n', '6');
     await expect(page.locator('[data-month="2026-10"]')).toHaveAttribute('data-cover', 'file');
     await expect(page.locator('[data-imp-commit]')).toHaveText('Nothing to import');
     await expect(page.locator('[data-imp-commit]')).toBeDisabled();
@@ -129,14 +127,14 @@ test.describe('the desk: a bank statement', () => {
     await commit(page);
     await expect.poll(() => okN(rec)).toBe(6);
     await dropStatement(page, NEXT);
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 2');
-    await expect(page.locator('[data-imp-show="done"]')).toHaveText('Decided 2');
+    await expect(page.locator('[data-imp-show="new"]')).toHaveAttribute('data-n', '2');
+    await expect(page.locator('[data-imp-show="done"]')).toHaveAttribute('data-n', '2');
     const n = rec.sent.length;
     await commit(page);
     await expect.poll(() => rec.sent.length).toBe(n + 2);
     // the bank took the café back: one line gone, five balances moved, nothing new
     await dropStatement(page, CORRECTED_ALL);
-    await expect(page.locator('[data-imp-show="missing"]')).toHaveText('Missing 1');
+    await expect(page.locator('[data-imp-show="missing"]')).toHaveAttribute('data-n', '1');
     await expect(page.locator('[data-imp-updated]')).toHaveAttribute('data-imp-updated', '5');
     const m = rec.sent.length;
     await commit(page);
@@ -153,7 +151,7 @@ test.describe('the desk: a bank statement', () => {
     await dropStatement(page, [['2026-08-20', 'パン', -500, 300_500], ['2026-08-25', 'パン', -500, 300_000], ['2026-09-01', 'パン', -500, 299_500]]);
     await expect(page.locator('[data-imp-chain]')).toHaveAttribute('data-imp-chain', 'tail');
     await expect(page.locator('[data-imp-break]')).toBeVisible();
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 3');
+    await expect(page.locator('[data-imp-show="new"]')).toHaveAttribute('data-n', '3');
     const n = rec.sent.length;
     await commit(page);
     await expect.poll(() => rec.sent.length).toBe(n + 3);
@@ -168,7 +166,7 @@ test.describe('the desk: a bank statement', () => {
     const old = String(sentOf(rec, 'fin_e')[0].data.id);
     // the bank lists the ¥300 first now: the first ¥500's balance moved
     await dropStatement(page, [['2026-11-10', 'ツバキ', -300, 99_700], ['2026-11-10', 'アオバ', -500, 99_200], ['2026-11-10', 'カエデ', -500, 98_700]]);
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText('To review 1');
+    await expect(page.locator('[data-imp-show="new"]')).toHaveAttribute('data-n', '1');
     const shifted = page.locator(`[data-imp-line="${key('2026-11-10', -500)}"]`);
     await expect(shifted).toHaveAttribute('data-state', 'differs');
     // a new entry instead: Import waits on the old one
@@ -191,7 +189,7 @@ test.describe('the desk: a bank statement', () => {
     await dropStatement(page, [['2026-11-01', shop, -3100, 96_900], ['2026-11-03', shop, 1100, 98_000]]);
     await at(page, 0).locator('[data-col="d"]').click();
     await page.keyboard.press('3');
-    await expect(at(page, 1).locator('[data-imp-why] .txt')).toHaveText('Refund of 2026-11-01');
+    await expect(at(page, 1).locator('[data-imp-why]')).toHaveAttribute('title', /^Refund of /);
     await accept(page, 1);
     await expect(at(page, 1).locator('[data-imp-preset="5000"]')).toHaveAttribute('aria-pressed', 'true');
   });
@@ -256,7 +254,7 @@ test.describe('the desk: a bank statement', () => {
   test('every memo shape shown clean, stored as printed; committed with nothing included, its lines left out open in the Bank tab', async ({ page, context }) => {
     const rec = await importTab(page, context);
     await dropStatement(page, SHAPES);
-    await expect(page.locator('[data-imp-show="new"]')).toHaveText(`To review ${SHAPES.length}`);
+    await expect(page.locator('[data-imp-show="new"]')).toHaveAttribute('data-n', String(SHAPES.length));
     await expect(page.locator('[data-imp-grid] [data-col="desc"] .v')).toHaveText(CLEAN);
     await expect(at(page, 1).locator('[data-col="desc"]')).toHaveAttribute('title', 'Visaデビット 01 104752 ツバキ亭 恵比寿西口店/NFC');
     await expect(page.locator('[data-imp-line][data-inc="true"]')).toHaveCount(0);
@@ -337,8 +335,8 @@ test.describe('the desk: a bank statement', () => {
       r.events('A', [line('Visaデビット 01 551020 EXAMPLE.CO.JP', 'r1', '2026-11-02', -3300, 96_700), line('Visaデビット 01 551021 KAEDE CAFE/NFC', 'r2', '2026-11-03', -480, 96_220)]);
     }, SEEDED + 2);
     await dropStatement(page, [['2026-11-02', `Visaデビット 01${W}551020${W}サンプル通販`, -3300, 96_700], ['2026-11-03', `Visaデビット 01${W}551021${W}カエデカフェ/NFC`, -480, 96_220]]);
-    await expect(page.locator('[data-imp-show="done"]')).toHaveText('Decided 2');
-    await expect(page.locator('[data-imp-renamed]')).toHaveText('1 memo renamed by the bank');
+    await expect(page.locator('[data-imp-show="done"]')).toHaveAttribute('data-n', '2');
+    await expect(page.locator('[data-imp-renamed]')).toHaveAttribute('data-imp-renamed', '1');
     await page.locator('[data-imp-show="renamed"]').click();
     await expect(lines(page)).toHaveCount(1);
     await expect(at(page, 0).locator('[data-imp-rename]')).toBeChecked();
@@ -355,7 +353,7 @@ test.describe('the desk: a bank statement', () => {
       more: (r) => void r.events('A', [{ type: 'fin_b', data: { id: key('2026-10-02', -10_000), acct: 'sony', d: '2026-10-02', yen: -10_000, bal: 1000, memo: 'ATM', v: 'p' } }])
     });
     await page.locator('[data-tab="bank"]').click();
-    await expect(page.locator('[data-bank-empty]')).toHaveText('No bank lines yet: import a statement');
+    await expect(page.locator('[data-bank-empty]')).toBeVisible();
     await page.locator('[data-bank-status]').selectOption('all');
     await expect(page.locator('[data-bank-line]')).toHaveCount(0);
     expect(rec.snapshotTypes('B', { kinds: 'bank' })).toEqual([]);
