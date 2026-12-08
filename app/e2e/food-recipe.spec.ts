@@ -5,6 +5,7 @@
 // amount's 1人前 / 全部 chips their kcal, 全部 picked again when I last logged it so.
 import { expect, test, type Page } from './fixtures.ts';
 import { openFood } from './hud.ts';
+import { popped } from './nav.ts';
 
 const dlg = (page: Page) => page.locator('dialog[open]');
 const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
@@ -91,6 +92,7 @@ test('できあがりの重さ: a dish with an ingredient of no known weight log
   await expect(lv.locator('[data-recipe-live-total]')).toHaveText('全部で 884 kcal（700g） · 2人前なので 1人前は 442 kcal');
   await lv.locator('[data-recipe-save]').tap(); // 保存して追加: a serving logged too
   await expect(h2).toHaveText('昼ごはん');
+  await popped(page);
   await expect(s.locator('[data-food-added] [data-added]')).toContainText('350g');
   // its amount: by weight (a grams field), 1人前 350 g, 全部 700 g
   await s.locator('[data-food-recipes] [data-recipe]').first().tap(); // (the latest changed first: this one)

@@ -273,7 +273,7 @@ test('the camera stops on ‹ and while the page is hidden, and starts again on 
   await expect.poll(() => live(page), { message: 'shown: live again' }).toBe(1);
   await sheet(page).locator('.navbar').getByRole('button', { name: '戻る' }).click();
   await expect(sheet(page).locator('.navbar h2')).toHaveText('朝ごはん');
-  expect(await live(page), '‹: stopped').toBe(0);
+  await expect.poll(() => live(page), { message: '‹: stopped (once the level has slid out)' }).toBe(0);
 });
 
 test('the camera stops on ✕ (the sheet closed)', async ({ page }) => {

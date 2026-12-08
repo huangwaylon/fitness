@@ -45,6 +45,11 @@ const topSheet = (page: Page): Locator => page.locator('dialog[open]:not(.sinkin
 const own = (page: Page, hook: 'nav-back' | 'nav-close'): Locator =>
   topSheet(page).locator(`[data-${hook}]:visible`).first();
 
+/** A popped level gone (NavLevels' levelMotion: it slides out over the one below for 200 ms, inert and aria-hidden, so
+ *  role locators skip it but CSS and text ones still find its fields and rows twice, and boxes measured meanwhile see
+ *  it). After a pop, before a CSS / text locator or a measure that would see the level left. */
+export const popped = (page: Page): Promise<void> => expect(page.locator('[data-lvl-out]')).toHaveCount(0);
+
 /** ‹ by one input: the chevron, Esc, or the system's back (page.goBack: the viewer's, a room's). */
 export async function back(page: Page, via: 'chevron' | 'esc' | 'system' = 'chevron'): Promise<void> {
   if (via === 'system') return void (await page.goBack());

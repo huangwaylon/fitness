@@ -4,6 +4,7 @@
 // 1人前 510 g at 4 / 4.5 / 23 g per 100 g; ウェイ's goals kcal 2,200, protein 110 g: so F 61 g, C 316 g), tapped as on the phones.
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { openFood } from './hud.ts';
+import { popped } from './nav.ts';
 
 const sheet = (page: Page) => page.locator('dialog[open] [data-food-sheet]');
 const press = (l: Locator, browserName: string) => (browserName === 'webkit' ? l.tap() : l.click());
@@ -73,6 +74,7 @@ test('a クイック of kcal and protein: P its own, F and C 「–」 (never 0)
   await press(lv.locator('[data-custom-save]'), browserName);
   await expect(s.locator('[data-food-added] [data-added]')).toHaveCount(1);
   await press(s.locator('[data-food-finish]'), browserName);
+  await popped(page);
   const e = s.locator('[data-meal=d] [data-entry]').last(); // the dinner's 生姜焼き定食, then ラーメン屋
   await expect(e.locator('.nm')).toHaveText('ラーメン屋');
   await expect(e.locator('[data-entry-pfc] [data-pfc-of]')).toHaveText(['Pたんぱく質 30多め', 'F脂質 –', 'C炭水化物 –']); // 30 of 110 g: 27 %
@@ -203,6 +205,7 @@ test('スープ半分: a broth’s amount counts half its salt, the entry says s
   await expect(live.locator('.k')).toHaveText(kcal!);
   await press(s.locator('[data-done]'), browserName);
   await press(s.locator('[data-food-finish]'), browserName);
+  await popped(page);
   const e = s.locator('[data-meal=d] [data-entry]').last();
   await expect(e.locator('[data-entry-half]')).toHaveText(' · スープ半分');
   await expect.poll(salt).toBeCloseTo(before + all / 2, 0);

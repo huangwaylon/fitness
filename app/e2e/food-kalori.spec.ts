@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type BrowserContext, type Locator } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { openKenkou } from './hud.ts';
+import { popped } from './nav.ts';
 import { newRecord } from './record.ts';
 
 const DATA = readFileSync(new URL('./fixtures/kalori.json', import.meta.url), 'utf8');
@@ -332,6 +333,7 @@ test('a chain menu whose name states its weight (「肉骨茶の素 18g」): gra
   await expect.poll(() => rec.sent.filter((e) => e.type === 'food').map((e) => [e.data.g, (e.data.f as { u?: string }).u, (e.data.f as { sv?: true }).sv])).toEqual([[111.1, '20g', true]]);
   // the day's row says the grams it was logged by
   await a.sheet.locator('[data-food-finish]').tap();
+  await popped(a.sheet.page());
   await expect(a.sheet.locator('[data-entry]')).toContainText('20g');
   // opened again: the same 20 g typed
   await a.sheet.locator('[data-entry]').tap();

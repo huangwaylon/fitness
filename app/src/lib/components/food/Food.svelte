@@ -782,9 +782,8 @@
 
 <div class="food" bind:this={root}>
   {#if m && view && day}
-    <!-- a pushed level slides in (NavLevels' levelMotion); a pop is at once (no out: the level left never lingers beside
-         the one below, its fields and rows twice in the sheet), the day back as it was -->
-    {#key levels.stack.length}<div class="lv" in:levelMotion={levels}>
+    <!-- a pushed level slides in, a popped one out over the day (NavLevels' levelMotion: held out of the flow, inert) -->
+    {#key levels.key}<div class="lv" in:levelMotion={levels} out:levelMotion={levels}>
     {#if top?.k === 'search'}
       {@const meal = top.meal}
       <FoodSearch recent={mealRecent} mine={myEntries} {since} onpick={(item, g, u, f) => add(item, meal, g, u, f)} recipes={allRecipes} {names} onrecipe={(r) => go({ k: 'rlog', r, meal })}

@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { openFood, openFoodSheet } from './hud.ts';
+import { popped } from './nav.ts';
 import { lowContrast } from './contrast.ts';
 
 const DATE = '2026-11-04T12:30';
@@ -36,16 +37,25 @@ async function amountOf(page: Page, row: Locator) {
 
 /** What sticks out past the open sheet's right edge (its first three, by class): nothing, on every level (once a
  *  level's slide-in has played). What a box inside the edge clips (a ChipRow scrolling sideways: the shop chips) doesn't. */
-const overflowOf = (page: Page) => dlg(page).evaluate(async (d) => {
-  await Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))); // (one cancelled: done too)
-  const right = d.getBoundingClientRect().right;
-  const out = (e: Element) => e.getBoundingClientRect().right > right + 0.5;
-  const clipped = (e: Element) => {
-    for (let p = e.parentElement; p && p !== d; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return !out(p);
-    return false;
-  };
-  return [...d.querySelectorAll('*')].filter((e) => out(e) && !clipped(e)).map((e) => e.className).slice(0, 3);
-});
+const overflowOf = async (page: Page) => {
+  await popped(page); // (a level sliding out sticks out, translated)
+  return dlg(page).evaluate(async (d) => {
+    // (till none plays: a level's slide-in starts a frame after its stand-in animation, so one wait can miss it)
+    for (let i = 0; i < 5; i++) {
+      const on = d.getAnimations({ subtree: true }).filter((a) => a.playState !== 'finished');
+      if (!on.length) break;
+      await Promise.all(on.map((a) => a.finished.catch(() => {}))); // (one cancelled: done too)
+      await new Promise(requestAnimationFrame);
+    }
+    const right = d.getBoundingClientRect().right;
+    const out = (e: Element) => e.getBoundingClientRect().right > right + 0.5;
+    const clipped = (e: Element) => {
+      for (let p = e.parentElement; p && p !== d; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return !out(p);
+      return false;
+    };
+    return [...d.querySelectorAll('*')].filter((e) => out(e) && !clipped(e)).map((e) => e.className).slice(0, 3);
+  });
+};
 
 test('ごはん is けんこう’s second tab (no bowl in the HUD); search ごはん, add 茶碗1杯 to 朝ごはん, the day’s total goes up', async ({ page }) => {
   await page.goto(`?demo&date=${DATE}&critter=none&visitor=none`);
@@ -1506,6 +1516,7 @@ test('マイ食品 with a weight, made while adding a recipe ingredient: P/F/C, 
   await rl.locator('[data-recipe-save]').click();
   // back in the meal's search: the recipe (a serving's kcal), and the custom food with its weight
   await expect(h2).toHaveText('昼ごはん');
+  await popped(page);
   await expect(sheet(page).locator('[data-food-recipes] [data-recipe]', { hasText: 'バーと ごはん' })).toContainText('120 kcal');
   await expect(sheet(page).locator('[data-food-customs] [data-custom]', { hasText: 'てづくりバー' })).toContainText('1本（120g）');
 });
@@ -1773,6 +1784,7 @@ test('a row opened in place: 焼き ×2 and 追加 in the search, its ＋ hidden
   await tap(add);
   await tap(s.locator('[data-food-finish]'));
   expect(c.taps).toBe(10);
+  await popped(page);
   const dinner = s.locator('section[data-meal=d] [data-entry]');
   await expect(dinner.filter({ hasText: '豚ロース 脂身つき 焼き' })).toContainText('558');
   await expect(dinner.filter({ hasText: 'ごはん（精白米）' })).toContainText('大盛り（250g）');
