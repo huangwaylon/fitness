@@ -10,6 +10,7 @@
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, unfoldMenu } from './hud.ts';
+import { editSaysSave, formOpensAtItsTop } from './moneyForm.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
@@ -50,12 +51,14 @@ test('an add: a refused amount said at its field first; then it moves the balanc
   await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', new RegExp(`^うめからもらう分は${Y}${before.toLocaleString('en-US')}$`));
   const spend = Number(await page.locator('[data-fin-spend]').getAttribute('data-fin-spend'));
   await press(page.locator('[data-fin-add]'));
-  // nothing typed, then over the 1億 bound: refused, said at the field, the form kept; the error goes as it's edited
+  // nothing typed: 追加 sunk; over the 1億 bound: refused, said at the field, the form kept; the error goes as it's edited
   const amt = page.locator('[data-fin-field="amt"]'), err = page.locator('[data-fin-error="amt"]');
+  await expect(page.locator('[data-fin-save]')).toBeDisabled();
+  await amt.fill('100,000,001');
   await press(page.locator('[data-fin-save]'));
   await expect(err).toHaveText('1250のように金額を入力してください。');
   await expect(amt).toHaveAttribute('aria-invalid', 'true');
-  await amt.fill('100,000,001');
+  await amt.fill('100,000,002');
   await expect(err).toHaveCount(0);
   await press(page.locator('[data-fin-save]'));
   await expect(err).toBeVisible();
@@ -85,6 +88,12 @@ test('支出を追加 raises the keyboard: a field holds the focus by the tap’
   // closed, the focus back on 支出を追加, never the primer (a focus there would raise the keyboard again)
   await press(page.locator('[data-fin-sheet="money.form"] [data-fin-sheet-close]'));
   await expect(page.locator('[data-fin-add]')).toBeFocused();
+});
+
+test('the form opens at its top, 金額 focused; 追加 in its title bar, sunk until an amount is typed; an edit’s verb is 保存', async ({ page }) => {
+  await openMoney(page);
+  await formOpensAtItsTop(page, press);
+  await editSaysSave(page, press, page.locator('[data-fin-entry="edemo-2026-11-18"]'));
 });
 
 test('the split: presets, the slider and a payer switch move the live breakdown; the share saved is the one shown', async ({ page }) => {
@@ -192,13 +201,13 @@ test('a new cost: each refusal at its field, in the form’s order; saved, it is
   // a future cost's payer is 支払う人; nothing said of months a new cost hasn't got
   await expect(page.locator('[data-fin-tpl-form]').getByRole('radiogroup', { name: '支払う人' })).toHaveCount(1);
   await expect(page.locator('[data-fin-tpl-desk-only]')).toHaveCount(0);
-  const save = page.locator('[data-fin-tpl-save]');
-  await press(save);
-  await expect(page.locator('[data-fin-error="tpl-name"]')).toHaveText('「家賃」のように名前を入力してください。');
+  // 追加 in the title bar, sunk until it has a name; a blank one (spaces) refused at its field
+  const save = page.locator('[data-fin-sheet="money.template"] .fsheet__header [data-fin-tpl-save]');
+  await expect(save).toBeDisabled();
+  await expect(page.locator('[data-fin-sheet="money.template"] .fsheet__footer')).toHaveCount(0);
   await page.locator('[data-fin-field="tpl-name"]').fill('ジム');
   await page.locator('[data-fin-field="tpl-amt"]').fill('8o00');
   await press(save);
-  await expect(page.locator('[data-fin-error="tpl-name"]')).toHaveCount(0);
   await expect(page.locator('[data-fin-error="tpl-amt"]')).toHaveText('金額は円単位の整数、または変動する場合は空にしてください。');
   await page.locator('[data-fin-field="tpl-amt"]').fill('8000');
   await page.locator('[data-fin-field="tpl-day"]').fill('40');
@@ -227,7 +236,7 @@ test('a cost edited, stopped, started again and deleted: the list and the ledger
   await press(page.locator('[data-fin-tpl-retire]'));
   await expect(video).toHaveAttribute('data-state', 'stopped');
   await press(edit);
-  await expect(page.locator('[data-fin-tpl-retire]')).toHaveAttribute('aria-label', 'この支出を再開する');
+  await expect(page.locator('[data-fin-tpl-retire]')).toHaveText('この支出を再開する');
   await press(page.locator('[data-fin-tpl-retire]'));
   await expect(video).toHaveAttribute('data-state', 'unpaid');
   // deleted (through its confirmation): gone from the list and the ledger, October's recorded instance kept

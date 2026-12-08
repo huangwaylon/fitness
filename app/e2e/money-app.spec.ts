@@ -10,6 +10,7 @@ import { expect, test, type Browser, type Locator, type Page } from './fixtures.
 import { newRecord } from './record.ts';
 import { KEY_OF } from './relay.ts';
 import { DESK, cell, openDesk } from './moneyDesk.ts';
+import { editSaysSave, formOpensAtItsTop } from './moneyForm.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
@@ -51,6 +52,13 @@ test('支出を追加 raises the keyboard: a field holds the focus by the tap’
   await press(page.locator('[data-fin-add]'));
   expect(await page.evaluate(() => (window as unknown as { atTap: string }).atTap)).toBe('INPUT');
   await expect(page.locator('[data-fin-field="amt"]')).toBeFocused();
+});
+
+test('the form opens at its top, 金額 focused; 追加 in its title bar, sunk until an amount is typed; an edit’s verb is 保存', async ({ page }) => {
+  await page.goto(`money/?demo&date=${DATE}`);
+  await ready(page);
+  await formOpensAtItsTop(page, press);
+  await editSaysSave(page, press, page.locator('[data-fin-entry="edemo-2026-11-18"]'));
 });
 
 test('the shell’s first frame (before any script): the band and 支出を追加 where the app draws them; gone once the app is in', async ({ page }) => {

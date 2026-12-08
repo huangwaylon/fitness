@@ -8,7 +8,8 @@
   // Bottom sheet on a native <dialog> (focus trap + Esc for free), opening from the thumb. One skin:
   // the chrome surface (paper), radius 32, a lip, the one title bar (NavBar: the title centred, ✕
   // top-right; nothing advertises swipe-down), one CTA in `footer`. Backdrop tap and Esc also close.
-  // `footer`: a sticky action row at the bottom, lifted above the on-screen keyboard (--kb from visualViewport).
+  // `footer`: a sticky action row at the bottom, lifted above the on-screen keyboard (--kb from visualViewport); a
+  // whole-screen bare sheet fits itself to the visible part above the keyboard instead.
   // Focused inputs scroll to the centre. While open, the page behind is locked (scrollLock).
   // variant="top": the island panel (the leaf menu's ベル row opens it), the screen's height (square corners: Safari's bottom bar sits under its
   // bottom edge, so a rounded corner showed the island there; the safe area on top). It does not scroll itself: it is a flex column, and the panel puts its own title bar (with ‹) and its one
@@ -181,6 +182,9 @@
       if (!field) dlg.focus({ preventScroll: true });
       else if (document.activeElement !== field) field.focus({ preventScroll: true });
       dlg.scrollTop = 0;
+      // (and every scroller round the field, a bare sheet's own: the form opens at its top, its title bar and first field
+      // in sight above the keyboard, never scrolled to the field)
+      for (let n = field?.parentElement; n && n !== dlg; n = n.parentElement) n.scrollTop = 0;
     } else if (!open && dlg.open) dlg.close();
   });
 
@@ -324,6 +328,11 @@
   dialog.bare[open] { display: flex; flex-direction: column; }
   dialog.bare > .inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; }
   dialog.bare.whole { height: var(--vh-fill); max-height: none; border-radius: 0; }
+  /* …and while the keyboard is up, just the visible part above it (withKeyboardInset's --kb-top / --kb-h: iOS leaves
+     100dvh and a fixed box's bottom behind the keyboard, and scrolls the page under them), so its title bar and first
+     field stay in sight, its scroller ending at the keyboard; nothing under it left to pad */
+  dialog.bare.whole:global([data-kb-open]) { top: var(--kb-top); bottom: auto; margin-top: 0; height: var(--kb-h); }
+  dialog.bare.whole:global([data-kb-open]) > .inner { --kb: 0px; }
   /* A snackbar is up (Toast.svelte): the last row can scroll clear of it… */
   dialog.toasting > .inner { padding-bottom: calc(var(--safe-bottom) + 72px + var(--kb, 0px)); }
   /* …and a footer's buttons (買う！, 保存) rise above it instead of sitting under it (the bar: 44px, 12px over the bottom) */

@@ -1,7 +1,8 @@
 <script lang="ts">
   // Add or edit one recurring cost: 名前, 金額 (blank: a variable bill), カテゴリー, 支払う人, 毎月の日付, 分担. Its months
-  // and from / to ride along untouched (the desk edits them). Each refusal at its own field. The footer: stop / start
-  // again, 追加 / 保存 (✕ closes); delete sits last behind its prose (the confirmation).
+  // and from / to ride along untouched (the desk edits them). Each refusal at its own field. 追加 / 保存 is the title
+  // bar's (FinSheet `action`, as the entry form's), sunk while 名前 is blank; an edit's stop / start again, then delete
+  // behind its prose (the confirmation), sit last.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor } from '#lib/finance/split.ts';
@@ -59,15 +60,11 @@
   }
 </script>
 
-{#snippet footer()}
-  {#if editing}
-    <button type="button" class="fbtn fbtn--icon push-end" aria-label={retired ? t('fin.rec.restore') : t('fin.rec.retire')} data-fin-tpl-retire data-sfx="tick"
-      onclick={() => run(retired ? onrestart : onretire)}><FinIcon name="retire" /></button>
-  {/if}
-  <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-tpl-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
+{#snippet action()}
+  <button type="submit" form="{uid}-f" class="fbtn fbtn--primary fbtn--sm fbtn--bar" disabled={!d.desc.trim()} data-fin-tpl-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
 {/snippet}
 
-<FinSheet title={editing ? t('fin.rec.editTitle') : t('fin.rec.addTitle')} name="money.template" {onclose} {footer} {dirty} focusField={!editing} full>
+<FinSheet title={editing ? t('fin.rec.editTitle') : t('fin.rec.addTitle')} name="money.template" {onclose} {action} {dirty} focusField={!editing} full>
   <form id="{uid}-f" class="stack" data-fin-tpl-form onsubmit={(e) => (e.preventDefault(), run(onsave))} novalidate>
     <div class="field">
       <label class="field__label" for="{uid}-n">{t('fin.rec.name')}</label>
@@ -110,6 +107,10 @@
     {#if editing}
       {#if template.months.length}<p class="field__hint" data-fin-tpl-desk-only><Phrases text={t('fin.rec.deskOnlyHint')} /></p>{/if}
       <p class="field__hint"><Phrases text={t('fin.rec.editScopeHint')} /></p>
+      <div class="frow">
+        <button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-tpl-retire data-sfx="tick"
+          onclick={() => run(retired ? onrestart : onretire)}><FinIcon name="retire" />{retired ? t('fin.rec.restore') : t('fin.rec.retire')}</button>
+      </div>
       <div class="field">
         <span class="field__label">{t('fin.rec.deleteTitle')}</span>
         <p class="field__hint"><Phrases text={t('fin.rec.deleteHint')} /></p>

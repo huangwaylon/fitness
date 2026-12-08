@@ -1,6 +1,7 @@
 <script lang="ts">
   // Add or edit one entry: 金額, メモ, カテゴリー, 支払った人, 日付, 分担 (a settlement: 金額, 支払った人, 日付); an edit's 履歴
-  // last. A refused amount is said at its field. The footer: an edit's trash, 追加 / 保存 (✕ closes: the island's one close).
+  // last, then its trash. A refused amount is said at its field. The verb is the title bar's (FinSheet `action`: ✕ ·
+  // title · 追加 / 保存, iOS's modal bar), sunk while 金額 is blank; Return in 金額 goes on to メモ.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { defaultSplitFor, otherOf } from '#lib/finance/split.ts';
@@ -46,6 +47,15 @@
   const amountError = $derived(rejected !== null && d.amt === rejected ? t('fin.form.amountError', { example: '1250' }) : null);
   const title = $derived(settlement ? t('fin.form.editSettlementTitle') : editing ? t('fin.form.editTitle') : t('fin.form.addTitle'));
   let amountInput: HTMLInputElement | undefined = $state();
+  let noteInput: HTMLInputElement | undefined = $state();
+  /** Nothing typed: the verb sunk (anything typed can be tried, a refusal said at the field). */
+  const blank = $derived(!d.amt.trim());
+  /** Return in 金額 (enterkeyhint next): on to メモ, never a submit; a settlement has none, so it submits. */
+  function amountKey(e: KeyboardEvent) {
+    if (e.key !== 'Enter' || e.isComposing || !noteInput) return;
+    e.preventDefault();
+    noteInput.focus();
+  }
 
   function submit(e?: SubmitEvent) {
     e?.preventDefault();
@@ -59,21 +69,18 @@
   }
 </script>
 
-{#snippet footer()}
-  {#if editing}
-    <button type="button" class="fbtn fbtn--icon push-end" aria-label={t('fin.form.deleteEntry')} data-fin-remove data-sfx="tick" onclick={() => ondelete(editing, $state.snapshot(d))}><FinIcon name="trash" /></button>
-  {/if}
-  <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
+{#snippet action()}
+  <button type="submit" form="{uid}-f" class="fbtn fbtn--primary fbtn--sm fbtn--bar" disabled={blank} data-fin-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
 {/snippet}
 
-<FinSheet {title} name="money.form" {onclose} {footer} {dirty} focusField={!editing} full={!settlement}>
+<FinSheet {title} name="money.form" {onclose} {action} {dirty} focusField={!editing} full={!settlement}>
   <form id="{uid}-f" class="stack" data-fin-form={settlement ? 'settle' : 'expense'} onsubmit={submit} novalidate>
     <div class="field">
       <label class="field__label" for="{uid}-amt">{t('fin.form.amount')}{#if d.refund}{' '}<span class="field__hint" data-fin-refund>{t('fin.form.refund')}</span>{/if}</label>
       <div class="amount-input">
         <span class="amount-input__symbol" aria-hidden="true">¥</span>
         <input id="{uid}-amt" bind:this={amountInput} class="finput input--amount tnum" type="text" inputmode="numeric" autocomplete="off" placeholder="0"
-          bind:value={d.amt} data-fin-field="amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? `${uid}-ae` : undefined} />
+          enterkeyhint={settlement ? 'done' : 'next'} onkeydown={amountKey} bind:value={d.amt} data-fin-field="amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? `${uid}-ae` : undefined} />
       </div>
       {#if amountError}<p class="field__error" id="{uid}-ae" role="status" data-fin-error="amt"><Phrases text={amountError} /></p>{/if}
     </div>
@@ -81,7 +88,7 @@
     {#if !settlement}
       <div class="field">
         <label class="field__label" for="{uid}-note">{t('fin.form.note')} <span class="field__hint">{t('fin.optional')}</span></label>
-        <input id="{uid}-note" class="finput" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"
+        <input id="{uid}-note" bind:this={noteInput} class="finput" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"
           maxlength={FIN_DESC} placeholder={t('fin.form.notePlaceholder')} bind:value={d.desc} data-fin-field="desc" data-sfx="none" />
         {#if config.notes.length}
           <div class="frow" role="group" aria-label={t('fin.notePresets')}>
@@ -115,9 +122,13 @@
       <SplitField {split} {people} payer={d.payer} {configured} amountYen={yen !== null && d.refund ? -yen : yen} onset={(s) => (d.held = s)} />
     {/if}
 
-    {#if editing && onhistory}
-      <div class="frow form-history"><button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-haspopup="dialog" data-fin-entry-history data-sfx="open"
-        onclick={() => onhistory?.(editing, $state.snapshot(d))}>{t('fin.hist.link')}</button></div>
+    {#if editing}
+      <div class="frow form-end">
+        {#if onhistory}<button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-haspopup="dialog" data-fin-entry-history data-sfx="open"
+          onclick={() => onhistory?.(editing, $state.snapshot(d))}>{t('fin.hist.link')}</button>{/if}
+        <button type="button" class="fbtn fbtn--icon form-end__trash" aria-label={t('fin.form.deleteEntry')} data-fin-remove data-sfx="tick"
+          onclick={() => ondelete(editing, $state.snapshot(d))}><FinIcon name="trash" /></button>
+      </div>
     {/if}
   </form>
 </FinSheet>

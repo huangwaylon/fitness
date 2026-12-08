@@ -14,7 +14,7 @@
 //   - `keyboard`: the keyboard's height, its suggestions bar included (0 when none; a pinch zoom is not a keyboard).
 // `keyboardInset.current` is reactive (one listener for everyone); `readKeyboardInset()` reads it once,
 // `onKeyboardInset(fn)` calls back on each change (the keyboard coming and going, iOS's scroll, a rotation).
-// `{@attach withKeyboardInset}` sets `--kb` (= bottom) on a node and keeps a focused field above the keyboard (Sheet,
+// `{@attach withKeyboardInset}` sets `--kb` (= bottom), `--kb-top` / `--kb-h` (top, height) and `[data-kb-open]` on a node and keeps a focused field above the keyboard (Sheet,
 // the pair page, すごろく's screen): fields get `scroll-margin-bottom: --kb` (styles/theme.css); a `[data-kb-scroll]`
 // ancestor (field + its button: the pair form, a dictation, すごろく's 聞こえた文) is kept in view as a whole; what
 // scrolling can't bring up, lifting the node does (iOS doesn't move a fixed sheet's field above the keyboard itself).
@@ -122,10 +122,15 @@ export const withKeyboardInset: Attachment<HTMLElement> = (node) => {
     setLift(liftFor(box.getBoundingClientRect(), lift, kb));
   };
   const update = () => {
-    node.style.setProperty('--kb', `${readKeyboardInset().bottom}px`);
+    const kb = readKeyboardInset();
+    node.style.setProperty('--kb', `${kb.bottom}px`);
+    // the visible part, and whether a keyboard is up (a whole-screen sheet fits itself to it: ui/Sheet)
+    node.style.setProperty('--kb-top', `${kb.top}px`);
+    node.style.setProperty('--kb-h', `${kb.height}px`);
+    node.toggleAttribute('data-kb-open', kb.open);
     const el = field();
     if (el) keep(el);
-    else if (!readKeyboardInset().open) setLift(0);
+    else if (!kb.open) setLift(0);
   };
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const focusin = (e: FocusEvent) => {
@@ -144,7 +149,8 @@ export const withKeyboardInset: Attachment<HTMLElement> = (node) => {
     roots.delete(node);
     node.removeEventListener('focusin', focusin);
     for (const t of timers) clearTimeout(t);
-    node.style.removeProperty('--kb');
+    for (const v of ['--kb', '--kb-top', '--kb-h']) node.style.removeProperty(v);
+    node.removeAttribute('data-kb-open');
     node.style.translate = '';
   };
 };

@@ -76,7 +76,7 @@
   "fin.rec.splitDefaultHint": "{owner}既定の分担に従います。現在は{percent}%です。",
   "fin.rec.deskOnlyHint": "四半期ごと・年ごとの設定はパソコンの「お金の管理」にあり、この画面では変更されません。",
   "fin.rec.editScopeHint": "すでに記録した月は、記録した時点の金額のままです。",
-  "fin.rec.retire": "この支出を停止",
+  "fin.rec.retire": "この支出を停止する",
   "fin.rec.restore": "この支出を再開する",
   "fin.rec.delete": "完全に削除",
   "fin.rec.deleteTitle": "停止ではなく削除",
