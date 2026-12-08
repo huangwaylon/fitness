@@ -206,7 +206,6 @@
     animation: up-in 200ms var(--ease-soft) both; transition: bottom 200ms var(--ease-soft);
   }
   .plain .txt { overflow-wrap: anywhere; }
-  .banner.plain:has(.act), .banner.plain:has(.act):popover-open { padding-block: 6px; padding-right: 6px; }
   .plain-act {
     appearance: none; border: 0; cursor: pointer; min-height: 36px; padding: 0 12px; border-radius: 8px; background: none;
     color: var(--accent); font: inherit; font-weight: 600; white-space: nowrap;
