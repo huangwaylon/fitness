@@ -57,12 +57,10 @@ jobs:
             app/src/lib
             app/scripts
             .github/scripts
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+            .github/actions
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: relay/package-lock.json
-      - run: npm ci --ignore-scripts
+          dir: relay
       # (the relay's own look-ups, not a run's status: a run skipped, keyless, refused or cut short counts only for what
       # it looked up)
       - name: The queue, and today's look-ups done (skipped)

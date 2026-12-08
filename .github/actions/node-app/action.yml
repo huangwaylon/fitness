@@ -1,0 +1,56 @@
+# Node 24 and one folder's npm ci (no install scripts), the one setup of every job that runs a package's code; with
+# `playwright`, its browser too, cached by the Playwright version. A job that runs a script with Node alone uses
+# actions/setup-node itself (no install). The job checks the repo out first (its sparse list keeps .github/actions/).
+name: Node app
+description: Node 24, npm ci in one folder, and Playwright's browser when asked
+
+inputs:
+  dir:
+    description: The folder with the package-lock.json
+    default: app
+  cache:
+    description: "'false': no npm cache (a job whose dependency code must not write a cache other jobs restore)"
+    default: 'true'
+  playwright:
+    description: "none | chromium-shell (headless shell) | webkit (with its system packages on Linux)"
+    default: none
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        cache: ${{ inputs.cache == 'true' && 'npm' || '' }}
+        cache-dependency-path: ${{ inputs.dir }}/package-lock.json
+    - shell: bash
+      working-directory: ${{ inputs.dir }}
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - if: inputs.playwright != 'none'
+      id: pw
+      shell: bash
+      working-directory: ${{ inputs.dir }}
+      env:
+        BROWSER: ${{ inputs.playwright }}
+      run: |
+        case "$BROWSER" in
+          chromium-shell) echo "args=--only-shell chromium" >> "$GITHUB_OUTPUT" ;;
+          webkit) echo "args=webkit" >> "$GITHUB_OUTPUT" ;;
+          *) echo "::error::playwright: none, chromium-shell or webkit, not '$BROWSER'"; exit 1 ;;
+        esac
+        echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+    - if: inputs.playwright != 'none'
+      id: browsers
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}-${{ inputs.playwright }}
+    - if: inputs.playwright != 'none' && steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ inputs.dir }}
+      run: npx playwright install ${{ steps.pw.outputs.args }}
+    # (WebKit's system libraries aren't in the cache: apt, each run)
+    - if: inputs.playwright == 'webkit' && runner.os == 'Linux'
+      shell: bash
+      working-directory: ${{ inputs.dir }}
+      run: npx playwright install-deps webkit

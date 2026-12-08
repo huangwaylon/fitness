@@ -40,34 +40,19 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           if [ -z "$ITS_HEALTH_TOKEN" ]; then echo "::notice::no ITS_HEALTH_TOKEN secret: the ITS alert is off (its/README.md)"; exit 0; fi
-          # The Worker's URL is remote.DEFAULT_URL's (test_remote checks they agree).
-          code=$(curl -sS --max-time 30 -o h.json -w '%{http_code}' -H "Authorization: Bearer $ITS_HEALTH_TOKEN" \
-            https://its-bot.island-fund-relay.workers.dev/health/its) || code=000
-          # codes and numbers only, whatever the body holds: anything else becomes "?"
-          c='if type == "string" and test("^[a-z_]{1,40}$") then . else "?" end'
-          n='if type == "number" then floor else null end'
-          s=$(jq -c "{verdict: (.verdict | $c), reasons: [(.reasons // [])[] | $c], phase: (.phase | if . == null then null else $c end),
-                      lastSeenAgeSec: (.lastSeenAgeSec | $n), unsynced: (.unsynced | $n), unsyncedAgeSec: (.unsyncedAgeSec | $n),
-                      lastPreflightAgeSec: (.lastPreflightAgeSec | $n)}" h.json 2>/dev/null) || s=
-          rm -f h.json
-          case "$code" in [0-9][0-9][0-9]) ;; *) code=000 ;; esac
-          if [ "$code" != 200 ] || [ -z "$s" ]; then
-            echo "::error::/health/its answered $code (its/README.md \"Investigating\")"
-            # One failure turns this run red; the second in a row (the previous run of this workflow failed too) is also
-            # the alert (--twice). No cache: the previous run's conclusion is the memory.
-            unreachable=--twice
-            why=health_unreachable
-            counts="/health/its answered $code"
-          else
-            echo "$s"
-            # verdict late or failing; human_needed, dispatch_failed, mail_failing, settings_stale; unsynced for 30+ min
-            why=$(echo "$s" | jq -r '[
+          # The Worker's URL is remote.DEFAULT_URL's (test_remote checks they agree). One failure turns this run red; the
+          # second in a row (the previous run of this workflow failed too) is also the alert (TWICE). No cache: the
+          # previous run's conclusion is the memory. The reasons: verdict late or failing; human_needed, dispatch_failed,
+          # mail_failing, settings_stale; unsynced for 30+ min.
+          AUTH=$ITS_HEALTH_TOKEN TWICE=1 UNREACHABLE=health_unreachable \
+          SHAPE='{verdict: (.verdict | code), reasons: [(.reasons // [])[] | code], phase: (.phase | if . == null then null else code end),
+                  lastSeenAgeSec: (.lastSeenAgeSec | num), unsynced: (.unsynced | num), unsyncedAgeSec: (.unsyncedAgeSec | num),
+                  lastPreflightAgeSec: (.lastPreflightAgeSec | num)}' \
+          WHY_JQ='[
               (if .verdict == "late" or .verdict == "failing" then "verdict_\(.verdict)" else empty end),
               (.reasons[] | select(. == "human_needed" or . == "dispatch_failed" or . == "mail_failing" or . == "settings_stale")),
               (if (.reasons | index("unsynced")) and (.unsyncedAgeSec // 0) > 1800 then "unsynced" else empty end)
-            ] | join(" ")')
-            counts=$(echo "$s" | jq -r '"verdict \(.verdict); reasons \(.reasons | join(" ")); phase \(.phase // "-"); last report \(.lastSeenAgeSec // "-") s ago; unsynced \(.unsynced // 0) (\(.unsyncedAgeSec // "-") s); last preflight \(.lastPreflightAgeSec // "-") s ago"')
-          fi
-          WHY=$why COUNTS=$counts LOOK="its/README.md \"Investigating\" (the app's ボット → 保養所, \`cd its/worker && npm run its:logs -- <run>\`)" \
-            .github/scripts/ops-issue.sh its-alert ITS ${unreachable:+"$unreachable"}
-          [ -z "${unreachable:-}" ] || exit 1
+            ] | join(" ")' \
+          COUNTS_JQ='"verdict \(.verdict); reasons \(.reasons | join(" ")); phase \(.phase // "-"); last report \(.lastSeenAgeSec // "-") s ago; unsynced \(.unsynced // 0) (\(.unsyncedAgeSec // "-") s); last preflight \(.lastPreflightAgeSec // "-") s ago"' \
+          LOOK="its/README.md \"Investigating\" (the app's ボット → 保養所, \`cd its/worker && npm run its:logs -- <run>\`)" \
+            .github/scripts/status-alert.sh its-alert ITS https://its-bot.island-fund-relay.workers.dev/health/its

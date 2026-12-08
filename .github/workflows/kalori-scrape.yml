@@ -538,6 +538,7 @@ jobs:
           sparse-checkout: |
             /food-data/
             /.github/scripts/
+            /.github/actions/
             /its/contract-example.json
             /app/*
             !/app/static/*
@@ -545,13 +546,13 @@ jobs:
             /app/static/food-img/
             /app/static/art/manifest.json
             /app/static/audio/manifest.json
-      # (no npm cache: this job's dependency code must not write a cache main's other jobs restore)
       - name: The main it builds on
         id: base
         run: echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # (no npm cache: this job's dependency code must not write a cache main's other jobs restore)
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
+          cache: 'false'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: kalori-report
@@ -565,7 +566,6 @@ jobs:
           python3 -I food-data/scripts/kalori_convert.py food-data/raw/kalori --off app/static/food/products.json \
             --out food-data/out/kalori.json | tee "$RUNNER_TEMP/convert.json"
           cd app
-          npm ci --ignore-scripts --no-audit --no-fund
           npm run food:data -- --only kalori
       # Both run whatever the other gives; their results go in the body, and a failure holds the update (gate `tests`).
       - name: Tests

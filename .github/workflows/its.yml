@@ -14,9 +14,11 @@ on:
       - 'relay/src/body.ts'
       - 'app/src/lib/types.ts'
       - '.github/workflows/its.yml'
+      - '.github/actions/node-app/**'
       - '.github/workflows/its-runner.yml'
       - '.github/workflows/its-health.yml'
       - '.github/scripts/ops-issue.sh'
+      - '.github/scripts/status-alert.sh'
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -46,12 +48,10 @@ jobs:
             /relay/src/auth.ts
             /relay/src/body.ts
             /.github/workflows/
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+            /.github/actions/
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: its/worker/package-lock.json
-      - run: npm ci --ignore-scripts
+          dir: its/worker
       - run: npm run check
       - run: npm run knip
       - run: npm test

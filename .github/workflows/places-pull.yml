@@ -43,12 +43,10 @@ jobs:
             relay
             app/src/lib
             .github/scripts
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+            .github/actions
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: relay/package-lock.json
-      - run: npm ci --ignore-scripts
+          dir: relay
       - name: The list (one Google request, the whole once in 20 h, else the newest 50)
         env:
           PLACES_KEY: ${{ secrets.RELAY_PLACES_KEY }}

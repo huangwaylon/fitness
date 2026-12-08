@@ -2656,15 +2656,18 @@ def test_workflow_timings():
     h = wf('its-health.yml')
     check('health: asks remote.DEFAULT_URL', f'{remote.DEFAULT_URL}/health/its' in h)
     check('health: inert without its secret (before any request)',
-          h.index('if [ -z "$ITS_HEALTH_TOKEN" ]') < h.index('curl ') and 'exit 0; fi' in h)
+          h.index('if [ -z "$ITS_HEALTH_TOKEN" ]') < h.index('status-alert.sh') and 'exit 0; fi' in h)
     check('health: no other secret, no environment', re.findall(r'secrets\.(\w+)', h) == ['ITS_HEALTH_TOKEN']
           and 'environment:' not in h)
+    scripts = os.path.join(os.path.dirname(ITS_DIR), '.github', 'scripts')
+    alert = open(os.path.join(scripts, 'status-alert.sh'), encoding='utf-8').read()
     check('health: every field held to a code or a number before it is printed',
-          'test("^[a-z_]{1,40}$")' in h and 'rm -f h.json' in h and h.index('rm -f h.json') < h.index('echo "$s"'))
-    ops = open(os.path.join(os.path.dirname(ITS_DIR), '.github', 'scripts', 'ops-issue.sh'), encoding='utf-8').read()
+          'test("^[a-z_]{1,40}$")' in alert and 'rm -f status.json' in alert
+          and alert.index('rm -f status.json') < alert.index('echo "$s"'))
+    ops = open(os.path.join(scripts, 'ops-issue.sh'), encoding='utf-8').read()
     check('health: one its-alert issue (the ops inbox, ops-issue.sh), closed when healthy',
-          '.github/scripts/ops-issue.sh its-alert ITS' in h and 'gh issue create --label "$label"' in ops
-          and 'gh issue close' in ops)
+          '.github/scripts/status-alert.sh its-alert ITS' in h and 'ops-issue.sh" "$label"' in alert
+          and 'gh issue create --label "$label"' in ops and 'gh issue close' in ops)
 
 
 FAKE_CURL = """#!/bin/sh
@@ -2689,7 +2692,7 @@ esac
 
 
 def test_health_alert_script(tmpdir):
-    """its-health.yml's step, run for real with bash and jq against a fake curl and gh: inert without its secret, red
+    """its-health.yml's step (status-alert.sh), run for real with bash and jq against a fake curl and gh: inert without its secret, red
     on one failure, the alert (health_unreachable) on the second in a row, codes only in what it posts, closed when
     healthy."""
     import shutil
@@ -2702,10 +2705,11 @@ def test_health_alert_script(tmpdir):
     script = '\n'.join(ln[10:] for ln in block.split('\n'))
     d = os.path.join(tmpdir, 'health-bin')
     os.makedirs(d, exist_ok=True)
-    # the step calls the ops inbox by its path from the checkout's root (the run's cwd)
+    # the step calls status-alert.sh (and it the ops inbox) by its path from the checkout's root (the run's cwd)
     os.makedirs(os.path.join(tmpdir, '.github', 'scripts'), exist_ok=True)
-    shutil.copy(os.path.join(os.path.dirname(ITS_DIR), '.github', 'scripts', 'ops-issue.sh'),
-                os.path.join(tmpdir, '.github', 'scripts', 'ops-issue.sh'))
+    for name in ('status-alert.sh', 'ops-issue.sh'):
+        shutil.copy(os.path.join(os.path.dirname(ITS_DIR), '.github', 'scripts', name),
+                    os.path.join(tmpdir, '.github', 'scripts', name))
     for name, text in (('curl', FAKE_CURL), ('gh', FAKE_GH)):
         p = os.path.join(d, name)
         with open(p, 'w') as f:

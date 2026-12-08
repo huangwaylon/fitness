@@ -5,9 +5,9 @@ name: Food data checks
 on:
   push:
     branches: [main]
-    paths: ['food-data/**', '.github/scripts/kalori-*', '.github/workflows/food-data.yml']
+    paths: &paths ['food-data/**', '.github/scripts/kalori-*', '.github/workflows/food-data.yml']
   pull_request:
-    paths: ['food-data/**', '.github/scripts/kalori-*', '.github/workflows/food-data.yml']
+    paths: *paths
   workflow_dispatch:
 
 permissions:

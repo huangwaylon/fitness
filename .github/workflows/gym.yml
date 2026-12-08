@@ -5,7 +5,7 @@ name: Gym bot checks
 on:
   push:
     branches: [main]
-    paths:
+    paths: &paths
       - 'gym/**'
       - 'app/src/lib/contract/**'
       - 'app/src/lib/gym/contract.ts'
@@ -13,15 +13,9 @@ on:
       - 'relay/src/auth.ts'
       - 'relay/src/body.ts'
       - '.github/workflows/gym.yml'
+      - '.github/actions/node-app/**'
   pull_request:
-    paths:
-      - 'gym/**'
-      - 'app/src/lib/contract/**'
-      - 'app/src/lib/gym/contract.ts'
-      - 'app/src/lib/types.ts'
-      - 'relay/src/auth.ts'
-      - 'relay/src/body.ts'
-      - '.github/workflows/gym.yml'
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -49,12 +43,10 @@ jobs:
             /relay/src/auth.ts
             /relay/src/body.ts
             /.github/workflows/
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+            /.github/actions/
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: gym/package-lock.json
-      - run: npm ci --ignore-scripts
+          dir: gym
       - run: npm run check
       - run: npm run knip
       - run: npm test

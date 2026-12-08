@@ -7,9 +7,9 @@ name: Docs check
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'README.md', 'app/content/listen/README.md', '.github/**', '*/wrangler.toml', 'its/worker/wrangler.toml']
+    paths: &paths ['docs/**', 'README.md', 'app/content/listen/README.md', '.github/**', '*/wrangler.toml', 'its/worker/wrangler.toml']
   pull_request:
-    paths: ['docs/**', 'README.md', 'app/content/listen/README.md', '.github/**', '*/wrangler.toml', 'its/worker/wrangler.toml']
+    paths: *paths
 
 permissions:
   contents: read

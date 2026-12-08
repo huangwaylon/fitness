@@ -166,24 +166,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          code=$(curl -sS --max-time 20 --retry 2 --retry-all-errors --retry-delay 10 -o g.json -w '%{http_code}' \
-            https://gym-bot.island-fund-relay.workers.dev/status) || code=000
-          c='if type == "string" and test("^[a-z_]{1,40}$") then . else "?" end'
-          n='if type == "number" then floor else null end'
-          s=$(jq -c "{verdict: (.verdict | $c), reasons: [(.reasons // [])[] | $c], mode: (.mode | $c), paused: (.paused == true),
-                      every: (.intervalMin | $n), now: (.now | $n), last: ([.lastCheck, (.checks // [])[].t] | map(numbers) | max | $n)}" g.json 2>/dev/null) || s=
-          rm -f g.json
-          case "$code" in [0-9][0-9][0-9]) ;; *) code=000 ;; esac
-          if [ "$code" != 200 ] || [ -z "$s" ]; then
-            why=status_unreachable
-            counts="/status answered $code"
-          else
-            echo "$s"
-            why=$(echo "$s" | jq -r '[
+          UNREACHABLE=status_unreachable \
+          SHAPE='{verdict: (.verdict | code), reasons: [(.reasons // [])[] | code], mode: (.mode | code), paused: (.paused == true),
+                  every: (.intervalMin | num), now: (.now | num), last: ([.lastCheck, (.checks // [])[].t] | map(numbers) | max | num)}' \
+          WHY_JQ='[
               (if .verdict == "broken" or .verdict == "failing" then "verdict_\(.verdict)" else empty end),
               (if .mode == "bot" and (.paused | not) and (.reasons | index("site_failing") | not) and .every != null and .now != null and (.now - (.last // 0)) > 3 * .every * 60000 then "checks_stale" else empty end)
-            ] | join(" ")')
-            counts=$(echo "$s" | jq -r '"verdict \(.verdict); reasons \(.reasons | join(" ")); last check \(if .last and .now then "\((.now - .last) / 60000 | floor) min ago" else "none" end); every \(.every // "?") min; \(if .paused then "paused" else "running" end)"')
-          fi
-          echo "${why:-healthy}: $counts"
-          WHY=$why COUNTS=$counts LOOK="gym/README.md (the app's ボット → ジム, \`cd gym && npx wrangler tail\`)" .github/scripts/ops-issue.sh gym-alert gym
+            ] | join(" ")' \
+          COUNTS_JQ='"verdict \(.verdict); reasons \(.reasons | join(" ")); last check \(if .last and .now then "\((.now - .last) / 60000 | floor) min ago" else "none" end); every \(.every // "?") min; \(if .paused then "paused" else "running" end)"' \
+          LOOK="gym/README.md (the app's ボット → ジム, \`cd gym && npx wrangler tail\`)" \
+            .github/scripts/status-alert.sh gym-alert gym https://gym-bot.island-fund-relay.workers.dev/status

@@ -6,9 +6,9 @@ name: Relay checks
 on:
   push:
     branches: [main]
-    paths: ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/finance/**', 'app/src/lib/config/people.ts', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', '.github/workflows/relay.yml']
+    paths: &paths ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/finance/**', 'app/src/lib/config/people.ts', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', '.github/workflows/relay.yml', '.github/actions/node-app/**']
   pull_request:
-    paths: ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/finance/**', 'app/src/lib/config/people.ts', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', '.github/workflows/relay.yml']
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -32,13 +32,11 @@ jobs:
             its/worker/src
             its/worker/test
             .github/workflows
+            .github/actions
             app/scripts
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: relay/package-lock.json
-      - run: npm ci --ignore-scripts
+          dir: relay
       - run: npm run check
       - run: npm run knip
       - run: npm test
@@ -73,11 +71,10 @@ jobs:
             app/src
             app/scripts
             its/worker/src
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+            .github/actions
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: relay/package-lock.json
+          dir: relay
       - id: need
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,8 +104,6 @@ jobs:
           fi
           # (exit 0: the live relay has it; else, or the check failing, deploy: a redeploy is harmless)
           if node ../app/scripts/relay-first.ts; then echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.need.outputs.go == 'true'
-        run: npm ci --ignore-scripts --no-audit --no-fund
       # The smoke test's keys: the test copy's, never production's (repo secret RELAY_TEST_SMOKE_KEYS: relay/.smoke-keys'
       # lines); without it the smoke test is skipped with a warning.
       - id: keys
