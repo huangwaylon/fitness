@@ -171,8 +171,10 @@
     void Promise.resolve().then(measure);
   });
 
-  /** Esc: a saved place's card closes, else the full sheet folds to its peek (true), else the sheet's own Esc closes. */
+  /** Esc: the layers panel closes, a saved place's card closes, else the full sheet folds to its peek (true), else the
+   *  sheet's own Esc (‹ / ✕). */
   export function escape(): boolean {
+    if (layersOpen) return ((layersOpen = false), true);
     if (layer.selected) return (layer.select(null), true);
     if (sheet.state !== 'full') return false;
     sheet.set('peek');

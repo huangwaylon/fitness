@@ -6,7 +6,8 @@ and plans) on topo maps with an elevation chart, plus anyone's registered hikes.
 
 ## Entry
 `components/hiking/open.svelte.ts`: `hiking` (a `lazySheet` over the paused island), `openTrails()`, `openTrail(slug)`.
-The Seattle guide's hike cards call `openTrail(hikeSlugOf(gpx))` (`lib/hiking/slugs.ts`).
+旅行's hike days push the trail as a level inside 旅行 (`TrailLevel.svelte` on the app's source: ‹ back to the day,
+✕ the sheet; `hikeSlugOf(gpx)`, `lib/hiking/slugs.ts`); a hike's notification opens it in トレイル (`openHike`).
 
 ## Data
 `lib/hiking/`: `trails.ts` (the fourteen, JA + EN; distance and gain from AllTrails: a GPX's own elevations over-count),

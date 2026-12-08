@@ -73,6 +73,8 @@ minute, device class, country, hash; no IP, UA or cookie. The 03:00 cron deletes
 ## Offline
 Caches: [backend](backend.md#service-worker); plan `lib/offline/plan.ts` (≤ 3,000 tiles and 50 MB an area), saved from
 設定 › オフライン地図; past 30 days 更新 (each tile replaced in place, its build on it: one cut short keeps the old ones serving).
+The trash (there and on a trail's map) deletes at once with 取り消す (`areas.removeHeld`: the tiles kept till the banner
+ends).
 
 ## Open
 - Unchecked on a real iPhone: `text-wrap: pretty`, offline maps on Metal, 日程's lazy days on a fast flick.

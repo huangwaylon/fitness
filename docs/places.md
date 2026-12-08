@@ -36,7 +36,8 @@ open); a pan or pinch narrows the list to the view; chip taps keep the view. 「
 `hours.ts`, in the place's zone: 営業中 · まもなく閉店 · 営業時間外 · 本日定休 · 24時間営業 · 不明; past-midnight merged.
 
 ## Card
-`PlaceCard.svelte`: name, ⋯ (website, この周辺で探す, phone), rating, description, photos (`PlacePhotos.svelte`, a tap
+`PlaceCard.svelte` (a level in the drag sheet: ‹ back to the list is the map's float disc, NavBar `float`): name, ⋯
+(website, この周辺で探す, phone), rating, description, photos (`PlacePhotos.svelte`, a tap
 opens `PhotoViewer.svelte`), hours, the note (members only), 経路, Googleマップ, コピー, 保存日. Photos seen kept in IndexedDB
 `placePic` (300 / 40 MB, LRU: `PLACE_PIC_CAP_N`).
 

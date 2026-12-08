@@ -196,9 +196,9 @@
     onday?.(d);
   }
   const toggle = (id: string) => (id === 'places' ? layer?.toggle() : (layers = { ...layers, [id]: !layers[id as Layer] }));
-  /** Esc: an open card closes (true); else the sheet's own Esc. */
+  /** Esc: an open card or the layers panel closes (true); else the sheet's own Esc. */
   export function escape(): boolean {
-    if (!selected && !cand && !layer?.selected) return false;
+    if (!selected && !cand && !layer?.selected && !layersOpen) return false;
     miss();
     return true;
   }
