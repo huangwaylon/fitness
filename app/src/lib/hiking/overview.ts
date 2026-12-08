@@ -27,7 +27,7 @@ const AREA: Record<Frame, { anchor: [number, number]; w: number; s: number; e: n
 /** The margin round a framing's box (degrees): a pin at its edge clear of the map's own. */
 const MARGIN = 0.3;
 
-export const pinnable = (t: Trail): boolean => !t.user || t.user.track;
+const pinnable = (t: Trail): boolean => !t.user || t.user.track;
 
 /** The pins: the guide's trails, then the registered hikes with a track. */
 export function pinsOf(trails: readonly Trail[], today: string): Pin[] {
