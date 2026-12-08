@@ -174,7 +174,9 @@
     box-shadow: inset 0 0 0 1.5px var(--c-lip), 0 var(--lip-s) 0 var(--c-lip), var(--sh-drop);
     animation: up-in 200ms var(--ease-soft) both; transition: bottom 200ms var(--ease-soft);
   }
-  .snack:not(:has(.act)) { padding-right: 14px; }
+  /* (with its :popover-open twin: the open banner's own rule above is one class stronger, and kept the 4px, the text's
+     last character against the pill's edge) */
+  .banner.snack:not(:has(.act)), .banner.snack:not(:has(.act)):popover-open { padding-right: 14px; }
   .snack .pebble { width: 28px; height: 28px; background: none; }
   .snack .txt { overflow-wrap: anywhere; }
   /* its button: a leaf-tinted pill, 36 tall, its hit the bar's whole 44 */
@@ -204,7 +206,7 @@
     animation: up-in 200ms var(--ease-soft) both; transition: bottom 200ms var(--ease-soft);
   }
   .plain .txt { overflow-wrap: anywhere; }
-  .plain:has(.act) { padding-block: 6px; padding-right: 6px; }
+  .banner.plain:has(.act), .banner.plain:has(.act):popover-open { padding-block: 6px; padding-right: 6px; }
   .plain-act {
     appearance: none; border: 0; cursor: pointer; min-height: 36px; padding: 0 12px; border-radius: 8px; background: none;
     color: var(--accent); font: inherit; font-weight: 600; white-space: nowrap;
