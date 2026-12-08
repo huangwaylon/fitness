@@ -13,6 +13,9 @@ Usage (from the repo root): python3 -I food-data/scripts/kalori_status.py <comma
   final   --prev P --out S (the run's flags) --result published|held|failed|running|cancelled [--reasons a,b]
           [--diff F] [--coverage F] [--gates F] [--fetch-py F --kalori F] [--merge-sha S] [--merge-pr U]
           [--deploy D] [--alert-text T] [--pr-url U]
+          --from-env [--exit-dir D]: the result, reasons, alert text, shards done and the merge from kalori-scrape.yml's
+          status job (its env: the jobs' results and outputs, outcome(); D: the shards' exit-N files), --diff /
+          --coverage / --gates each taken only when its digest is its job's (DIFF_SHA, COV_SHA, GATES_SHA)
   deploy  --prev P --out S --sha S --deploy ok|failed|reverted [--reason R --alert-text T --run-url U]
           [--fetch-py F --kalori F]   a dispatched deploy's outcome (.github/scripts/kalori-deploy.sh)
   decide  --runs runs.json (--sha S --since T | --prev P) [--limit-min N] [--reran ID] [--also S,S]   the deploy's
@@ -23,7 +26,7 @@ Usage (from the repo root): python3 -I food-data/scripts/kalori_status.py <comma
   undo    --prev P --out S --tag T [--fetch-py F --kalori F]   a merge reverted by hand: not accepted
 Every write takes --now ms (the tests) and --repo owner/name (the release URL).
 """
-import argparse, json, os, re, statistics, sys, time
+import argparse, hashlib, json, os, re, statistics, sys, time
 from datetime import datetime, timedelta, timezone
 
 SHARDS = 20
@@ -354,6 +357,105 @@ def final(prev, a, now):
     return s
 
 
+def outcome(env, exits):
+    """kalori-scrape.yml's run, from its status job's env (the jobs' results and outputs) and the shards' exit codes
+    ({shard: '0'...}): {result, reasons, text, shardsDone, deploy}. A reason's text names its shards or exit code."""
+    e = lambda k: env.get(k) or ''
+    codes, why = [], []
+
+    def add(code, text):
+        codes.append(code)
+        why.append(text)
+
+    def shards(code):
+        return ','.join(str(n) for n in sorted(exits) if exits[n] == code)
+
+    if e('CANARY') == 'failure':
+        if e('CANARY_CODE') == '4':
+            add('drift', 'canary: layout drift (exit 4)')
+        else:
+            add('crash', 'canary failed (exit %s)' % (e('CANARY_CODE') or '?'))
+    if e('SETUP') == 'failure':
+        add('crash', 'setup failed (the wip tag, the seed release or the sitemap)')
+    for code, reason, text in (('4', 'drift', 'layout drift (exit 4)'), ('5', 'nonut', 'the no-nutrition cap (exit 5)'),
+                               ('1', 'crash', 'a crash (exit 1)')):
+        if shards(code):
+            add(reason, '%s in shards %s' % (text, shards(code)))
+    if e('EXHAUSTED'):
+        add('limits', "shards %s still at the site's limits or lost after %s rounds" % (e('EXHAUSTED'), e('ATTEMPT') or '1'))
+    elif e('RETRY') == 'failure':
+        add('crash', 'the retry could not re-dispatch')
+    # incomplete with no next round coming (shards out of budget, or failed for good)
+    if e('REPORT') != 'skipped' and e('COMPLETE') != '1' and not e('RETRIED'):
+        add('incomplete', 'coverage incomplete, no round left')
+    if e('DIFF') == '6':
+        add('diff_gate', 'the diff gate (exit 6): not published')
+    elif e('DIFF') not in ('', '0'):
+        add('crash', 'the diff failed (exit %s)' % e('DIFF'))
+    if e('REPORT') == 'failure' and e('COMPLETE') == '1' and e('DIFF') == '0' and not e('TAG'):
+        add('publish', 'publishing failed')
+    if e('BUILD') == 'failure':
+        add('update', "the update failed (update-build: kalori.json or its tests' run)")
+    if e('MERGE') == 'failure' or e('VERDICT') == 'error':
+        add('update', "the update failed (update-merge's checks or the push)")
+    held = [r for r in e('MERGE_REASONS').split(',') if r]
+    if e('VERDICT') == 'held':
+        codes.extend(held)
+        why.append("held: %s (the run's summary has the gates)" % ', '.join(held))
+    # merged past the bands: no reason (healthy), a note as the alert's text (final)
+    past = [r.replace('band_', '') for r in e('MERGE_PAST').split(',') if r]
+    if e('VERDICT') == 'merged' and past:
+        why.append("merged past the bands (%s): the run's summary has the gates" % ', '.join(past))
+    reasons = list(dict.fromkeys(codes))
+    text = '; '.join(why)
+    if e('CANCELLED') == 'true':
+        result, reasons, text = 'cancelled', [], ''
+    elif e('VERDICT') in ('merged', 'nochange'):
+        result = 'published'
+    elif e('VERDICT') == 'held' or e('DIFF') == '6':
+        result = 'held'
+    elif reasons:
+        result = 'failed'
+    elif e('RETRIED'):
+        result = 'running'
+    else:
+        result, reasons, text = 'failed', ['crash'], 'the run ended with nothing published and no other reason (its log)'
+    # shards done: all of them less this round's with no exit 0
+    left = 0 if e('TAG') else sum(1 for n in json.loads(e('SHARDS') or 'null') or range(SHARDS) if exits.get(n) != '0')
+    deploy = 'held' if e('VERDICT') == 'held' else 'pending' if e('MERGE_SHA') else ''
+    return {'result': result, 'reasons': reasons, 'text': text, 'shardsDone': SHARDS - left, 'deploy': deploy}
+
+
+def exits_in(folder):
+    """The shards' exit-N files (each a code) -> {N: code}."""
+    out = {}
+    for name in os.listdir(folder) if folder and os.path.isdir(folder) else ():
+        m = re.fullmatch(r'exit-(\d+)', name)
+        if m:
+            with open(os.path.join(folder, name), encoding='utf-8') as fh:
+                out[int(m.group(1))] = fh.read().strip()
+    return out
+
+
+def from_env(a, env):
+    """final's flags from the status job's env (outcome()); an artifact left out unless its digest is its job's."""
+    o = outcome(env, exits_in(a.exit_dir))
+    if o['text']:
+        print('::warning::' + o['text'])
+    a.result, a.reasons, a.alert_text, a.deploy = o['result'], ','.join(o['reasons']), o['text'], o['deploy']
+    a.shards_done, a.round = str(o['shardsDone']), env.get('ATTEMPT') or '1'
+    a.tag, a.merge_sha, a.merge_pr = env.get('TAG') or '', env.get('MERGE_SHA') or '', env.get('MERGE_PR') or ''
+    for k, digest in (('diff', 'DIFF_SHA'), ('coverage', 'COV_SHA'), ('gates', 'GATES_SHA')):
+        path, want = getattr(a, k), env.get(digest) or ''
+        if not path or not os.path.isfile(path):
+            setattr(a, k, '')
+            continue
+        with open(path, 'rb') as fh:
+            if not want or hashlib.sha256(fh.read()).hexdigest() != want:
+                print("::warning::%s is not its job's (digest): left out" % path)
+                setattr(a, k, '')
+
+
 def deploy(prev, a, now):
     s = carry(prev, now)
     m = s['merge'] if isinstance(s['merge'], dict) else {}
@@ -546,8 +648,9 @@ def main(argv=None):
             p.add_argument('--started-at', default='')
             p.add_argument('--shards-done', default='0')
         if name == 'final':
-            p.add_argument('--result', required=True,
-                           choices=('published', 'held', 'failed', 'running', 'cancelled'))
+            p.add_argument('--result', choices=('published', 'held', 'failed', 'running', 'cancelled'))
+            p.add_argument('--from-env', action='store_true')
+            p.add_argument('--exit-dir', default='')
             p.add_argument('--reasons', default='')
             p.add_argument('--tag', default='')
             for f in ('--diff', '--coverage', '--gates', '--merge-sha', '--merge-pr', '--deploy', '--pr-url'):
@@ -585,6 +688,11 @@ def main(argv=None):
             ap.error('decide: --prev, or --sha and --since')
         print(json.dumps(res, ensure_ascii=False))
         return 0
+    if a.cmd == 'final':
+        if a.from_env:
+            from_env(a, os.environ)
+        elif not a.result:
+            ap.error('final: --result, or --from-env')
     prev = load(a.prev, {}) or {}
     s = {'running': running, 'final': final, 'deploy': deploy, 'late': late, 'alert': late, 'clear': clear,
          'undo': undo}[a.cmd](prev, a, now)

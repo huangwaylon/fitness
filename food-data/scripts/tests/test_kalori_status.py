@@ -2,7 +2,7 @@
 .github/scripts/kalori-status.sh writing it to a local bare repo (git). No network.
 Run (from the repo root): python3 -I -m unittest discover -s food-data/scripts/tests
 """
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import hashlib, json, os, shutil, subprocess, sys, tempfile, unittest
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -718,3 +718,89 @@ class VerdictKeepsTheRun(unittest.TestCase):
         s = S.late(held, Args(reasons='late'), NOW)
         self.assertEqual((s['verdict'], s['reasons']), ('held', ['tests', 'late']))
         self.assertEqual(S.clear(s, None, NOW)['verdict'], 'held')
+
+
+# kalori-scrape.yml's status job: the jobs' results and outputs (its env) as a whole run would give them
+GREEN = {'CANARY': 'success', 'SETUP': 'success', 'RETRY': 'skipped', 'REPORT': 'success', 'COMPLETE': '1', 'DIFF': '0',
+         'TAG': 'kalori-2026-11-18', 'BUILD': 'success', 'MERGE': 'success', 'VERDICT': 'merged', 'MERGE_SHA': 'abc',
+         'ATTEMPT': '1'}
+ALL0 = {n: '0' for n in range(20)}
+NOT_RUN = dict(COMPLETE='0', DIFF='', TAG='', BUILD='skipped', MERGE='skipped', VERDICT='', MERGE_SHA='')
+
+
+class Outcome(unittest.TestCase):
+    def out(self, exits=None, **env):
+        return S.outcome({**GREEN, **env}, ALL0 if exits is None else exits)
+
+    def test_merged(self):
+        self.assertEqual(self.out(), {'result': 'published', 'reasons': [], 'text': '', 'shardsDone': 20, 'deploy': 'pending'})
+        o = self.out(MERGE_PAST='band_added,band_gone')
+        self.assertEqual((o['result'], o['reasons']), ('published', []))
+        self.assertEqual(o['text'], "merged past the bands (added, gone): the run's summary has the gates")
+        self.assertEqual(self.out(VERDICT='nochange', MERGE_SHA='')['deploy'], '')
+
+    def test_held(self):
+        o = self.out(VERDICT='held', MERGE_SHA='', MERGE_REASONS='band_gone,tests')
+        self.assertEqual((o['result'], o['reasons'], o['deploy']), ('held', ['band_gone', 'tests'], 'held'))
+        self.assertEqual(o['text'], "held: band_gone, tests (the run's summary has the gates)")
+        o = self.out(**{**NOT_RUN, 'COMPLETE': '1', 'DIFF': '6'})
+        self.assertEqual((o['result'], o['reasons']), ('held', ['diff_gate']))
+
+    def test_shards_and_canary(self):
+        o = self.out({**ALL0, 3: '4', 5: '4', 7: '1', 9: '5'}, **NOT_RUN)
+        self.assertEqual((o['result'], o['reasons']), ('failed', ['drift', 'nonut', 'crash', 'incomplete']))
+        self.assertEqual(o['text'], 'layout drift (exit 4) in shards 3,5; the no-nutrition cap (exit 5) in shards 9; '
+                         'a crash (exit 1) in shards 7; coverage incomplete, no round left')
+        self.assertEqual(o['shardsDone'], 16)
+        skipped = {**NOT_RUN, 'SETUP': 'skipped', 'REPORT': 'skipped', 'COMPLETE': ''}
+        o = self.out({}, CANARY='failure', CANARY_CODE='4', **skipped)
+        self.assertEqual((o['result'], o['reasons'], o['text']), ('failed', ['drift'], 'canary: layout drift (exit 4)'))
+        self.assertEqual(self.out({}, CANARY='failure', CANARY_CODE='', **skipped)['text'], 'canary failed (exit ?)')
+
+    def test_a_retried_round_and_the_last(self):
+        partial = {**NOT_RUN, 'SHARDS': '[2,4]', 'ATTEMPT': '3'}
+        o = self.out({2: '2', 4: '0'}, RETRY='success', RETRIED='2', **partial)
+        self.assertEqual((o['result'], o['reasons'], o['shardsDone']), ('running', [], 19))
+        o = self.out({2: '3'}, RETRY='failure', EXHAUSTED='2,4', **partial)
+        self.assertEqual((o['result'], o['reasons']), ('failed', ['limits', 'incomplete']))
+        self.assertIn("shards 2,4 still at the site's limits or lost after 3 rounds", o['text'])
+        self.assertEqual(self.out({}, RETRY='failure', **partial)['reasons'], ['crash', 'incomplete'])
+
+    def test_publish_update_cancel_and_nothing(self):
+        self.assertEqual(self.out(**{**NOT_RUN, 'COMPLETE': '1', 'DIFF': '0', 'REPORT': 'failure'})['reasons'], ['publish'])
+        o = self.out(BUILD='failure', MERGE='failure', VERDICT='', MERGE_SHA='')
+        self.assertEqual((o['result'], o['reasons']), ('failed', ['update']))
+        self.assertEqual(self.out(VERDICT='error', MERGE_SHA='')['reasons'], ['update'])
+        self.assertEqual(self.out(CANCELLED='true', BUILD='failure')['reasons'], [])
+        self.assertEqual(self.out(CANCELLED='true')['result'], 'cancelled')
+        o = self.out(VERDICT='', MERGE_SHA='')
+        self.assertEqual((o['result'], o['reasons']), ('failed', ['crash']))
+
+    def test_cli_from_env(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        os.makedirs(os.path.join(d, 'exit'))
+        for n in range(20):
+            with open(os.path.join(d, 'exit', 'exit-%d' % n), 'w') as fh:
+                fh.write('0\n')
+        digest = {}
+        for name, doc in {'diff': diff(), 'coverage': cov(), 'gates': gates(diff=diff(gone=151))}.items():
+            with open(os.path.join(d, name + '.json'), 'w') as fh:
+                json.dump(doc, fh, default=sorted)
+            with open(os.path.join(d, name + '.json'), 'rb') as fh:
+                digest[name] = hashlib.sha256(fh.read()).hexdigest()
+        old = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
+        os.environ.update({**GREEN, 'MERGE_PAST': 'band_added', 'DIFF_SHA': digest['diff'], 'COV_SHA': digest['coverage'],
+                           'GATES_SHA': 'not-its-digest'})
+        out = os.path.join(d, 'status.json')
+        S.main(['final', '--from-env', '--exit-dir', os.path.join(d, 'exit'), '--out', out, '--now', str(NOW),
+                '--run-id', '9', '--diff', os.path.join(d, 'diff.json'), '--coverage', os.path.join(d, 'coverage.json'),
+                '--gates', os.path.join(d, 'gates.json')])
+        with open(out) as fh:
+            s = json.load(fh)
+        self.assertEqual((s['verdict'], s['run']['result'], s['run']['shardsDone']), ('healthy', 'published', 20))
+        self.assertEqual(s['merge'], {'sha': 'abc', 'deploy': 'pending', 'pr': None})
+        self.assertIn('merged past the bands (added)', s['alert']['text'])
+        self.assertTrue(s['diff'])                       # its digest is its job's
+        self.assertFalse(s['diff'].get('tripped'))       # gates.json left out: not its job's
