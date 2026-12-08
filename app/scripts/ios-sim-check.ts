@@ -17,6 +17,9 @@
 //   --money   お金's pages instead (the demo's ledger, by touch): the /money app's top and an add's banner, then the
 //             island's お金 sheet's (money-*.png, their measures in the report); --url the site's root, a local build
 //             (node scripts/serve-build.ts PORT): npm run ios:check -- --money --url http://127.0.0.1:PORT/
+//             Each page's add first opens the form by touch and waits for the software keyboard: the whole screen
+//             (simctl io, the keyboard in it; WebDriver's shot is the page alone) as *-form-kb.png, and where the
+//             form sits (the focused field, the visible part, the title bar, 金額, メモ, any scroller moved).
 // Once per Mac: nothing (the script turns on Safari's Remote Automation in the simulator); safaridriver ships with
 // macOS. On demand only (no Mac runs it on a schedule).
 import { execFileSync, spawn } from 'node:child_process';
@@ -55,6 +58,31 @@ if (!dev) throw new Error('no iPhone simulator available (Xcode → Settings →
 const ios = runtime.replace(/.*iOS-/, '').replace('-', '.');
 console.log(`simulator: ${dev.name}, iOS ${ios}`);
 if (dev.state !== 'Booted') execFileSync('xcrun', ['simctl', 'boot', dev.udid]);
+// --money: the software keyboard, as on a phone. The device's window shown, and I/O → Keyboard → Connect Hardware
+// Keyboard turned off when it's on (⇧⌘K: a click on the menu item does nothing; System Events: the terminal's
+// Accessibility permission). With it on, a focused field raises no keyboard and the visible part never shrinks.
+const report0: Record<string, unknown> = {};
+const osa = (...lines: string[]) => execFileSync('osascript', lines.flatMap((l) => ['-e', l]), { encoding: 'utf8' }).trim();
+const KB_MENU = 'menu 1 of menu item "Keyboard" of menu 1 of menu bar item "I/O" of menu bar 1';
+if (args.includes('--money')) {
+  execFileSync('open', ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', dev.udid]);
+  try {
+    await new Promise((r) => setTimeout(r, 2000));
+    const marked = () => osa(`tell application "System Events" to tell process "Simulator" to get value of attribute "AXMenuItemMarkChar" of menu item "Connect Hardware Keyboard" of ${KB_MENU}`) !== 'missing value';
+    if (marked()) osa('tell application "Simulator" to activate', 'delay 0.5', 'tell application "System Events" to keystroke "k" using {command down, shift down}', 'delay 1');
+    report0.hardwareKeyboard = marked();
+  } catch {
+    console.log('could not turn the hardware keyboard off (System Events: Accessibility for this terminal)');
+  }
+}
+/** I/O → Keyboard → Toggle Software Keyboard (⌘K): the keyboard up when the focus didn't raise it. */
+const toggleSoftKeyboard = () => {
+  try {
+    osa('tell application "Simulator" to activate', 'delay 0.3', 'tell application "System Events" to keystroke "k" using {command down}');
+  } catch {
+    console.log('could not toggle the software keyboard');
+  }
+};
 execFileSync('xcrun', ['simctl', 'bootstatus', dev.udid, '-b'], { stdio: 'ignore' });
 execFileSync('xcrun', ['simctl', 'spawn', dev.udid, 'defaults', 'write', 'com.apple.mobilesafari', 'WebDriverEnabled', '-bool', 'YES']);
 
@@ -78,7 +106,7 @@ const FRAMES = `const [ms, done] = arguments; const t = []; const end = performa
     const g = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b), q = (p) => g[Math.min(g.length - 1, Math.floor(p * g.length))] || 0;
     done({ fps: Math.round((t.length - 1) / (ms / 1000)), p50: +q(0.5).toFixed(1), p95: +q(0.95).toFixed(1), long: g.filter((x) => x > 50).length }); } })(performance.now());`;
 
-const report: Record<string, unknown> = { when: new Date().toISOString(), device: dev.name, ios, url: URL_ };
+const report: Record<string, unknown> = { when: new Date().toISOString(), device: dev.name, ios, url: URL_, ...report0 };
 try {
   for (let i = 0; i < 20 && !sid; i++) {
     try {
@@ -177,10 +205,29 @@ async function moneyShots() {
       left: Math.round(r.left), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), width: Math.round(r.width) },
       band: band && getComputedStyle(band).height, safeTop: getComputedStyle(document.documentElement).getPropertyValue('--safe-top'),
       html: getComputedStyle(document.documentElement).backgroundColor, viewport: [innerWidth, innerHeight] };`;
+  // the form with the keyboard up: the screen's shot, and where its parts sit in the visible part
+  const formUp = `const f = document.querySelector('[data-fin-sheet="money.form"]'), vv = visualViewport, r = (s) => { const e = f && f.querySelector(s);
+      if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; };
+    return { focused: document.activeElement && document.activeElement.getAttribute('data-fin-field'), visible: [Math.round(vv.offsetTop), Math.round(vv.height)],
+      scrollY: Math.round(scrollY), header: r('.fsheet__header'), save: r('[data-fin-save]'), amt: r('[data-fin-field="amt"]'), desc: r('[data-fin-field="desc"]'),
+      cat: r('[data-fin-field="cat"]'), scrolled: f ? [f.closest('dialog'), ...f.querySelectorAll('*')].filter((n) => n.scrollTop > 0).length : null,
+      kbOpen: !!(f && f.closest('dialog[data-kb-open]')) };`;
+  const forms: Record<string, unknown> = (report.forms = {});
   const addOne = async (name: string) => {
     await tap('[data-money] [data-fin-add]');
     await until('[data-fin-field="amt"]');
-    await sleep(600);
+    await sleep(1500);
+    execFileSync('xcrun', ['simctl', 'io', dev!.udid, 'screenshot', join(OUT, `${name}-form-kb.png`)], { stdio: 'ignore' });
+    const up = await run<{ visible: number[] }>(formUp);
+    forms[name] = up;
+    // (no keyboard, the Simulator still taking the Mac's keyboard for the phone's: I/O → Keyboard → Toggle Software
+    // Keyboard, in its window, the focus kept)
+    if (up.visible[1] >= (await run<number>('return document.documentElement.clientHeight;'))) {
+      toggleSoftKeyboard();
+      await sleep(1500);
+      execFileSync('xcrun', ['simctl', 'io', dev!.udid, 'screenshot', join(OUT, `${name}-form-kb-toggled.png`)], { stdio: 'ignore' });
+      forms[`${name} (the software keyboard toggled)`] = await run(formUp);
+    }
     await run(`const i = document.querySelector('[data-fin-field="amt"]'); i.value = '500'; i.dispatchEvent(new Event('input', { bubbles: true }));`);
     await tap('[data-fin-save]');
     await until('.banner[role=status]');
@@ -281,11 +328,11 @@ const md = [
   report.rest ? `- the island at rest, 12 s: ${(report.rest as { fps: number }).fps} frames/s, ${(report.rest as { full: number }).full} a second at the full rate (${JSON.stringify((report.rest as { why: unknown }).why)})` : '',
   ...Object.entries((report.sheets ?? {}) as Record<string, { idle: { drawn: number; anims: number }; scroll: { fps: number; p95: number; long: number } }>).map(([k, s]) =>
     `- ${k}: the island draws ${s.idle.drawn} frames/s under it, ${s.idle.anims} CSS animations running; its scroll ${s.scroll.fps} fps (p95 ${s.scroll.p95} ms), ${s.scroll.long} long frames`),
-  report.money ? `- お金 (/money): ${JSON.stringify(report.money)}\n- お金 (the island's sheet): ${JSON.stringify(report.islandMoney)}` : '',
+  report.money ? `- お金 (/money): ${JSON.stringify(report.money)}\n- お金 (the island's sheet): ${JSON.stringify(report.islandMoney)}\n- the forms, the keyboard up: ${JSON.stringify(report.forms)}` : '',
   `- errors: ${(report.errors as string[] | undefined)?.length ? (report.errors as string[]).join('; ') : 'none'}`,
   report.failure ? `- FAILED: ${report.failure}` : '',
   '',
-  report.money ? '![money-top](money-top.png) ![money-toast](money-toast.png) ![island-money-top](island-money-top.png) ![island-money-toast](island-money-toast.png)'
+  report.money ? '![money-top](money-top.png) ![money-toast](money-toast.png) ![island-money-top](island-money-top.png) ![island-money-toast](island-money-toast.png)\n\n![money-form-kb](money-form-kb.png) ![island-money-form-kb](island-money-form-kb.png)'
     : '![island](island.png) ![scrolled](scrolled.png)'
 ].filter((l) => l !== '').join('\n');
 writeFileSync(join(OUT, 'report.md'), md + '\n');
