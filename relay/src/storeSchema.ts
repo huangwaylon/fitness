@@ -3,7 +3,7 @@
 import { isPersonId } from '../../app/src/lib/contract/api.ts';
 import { inbodyOf } from '../../app/src/lib/contract/bodyEst.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import { HIMG_TABLE, IMG_TABLE } from './img.ts';
+import { HIMG_TABLE, IMG_COUNT_TABLE, IMG_TABLE } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
 import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
@@ -154,7 +154,14 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   (sql) => void sql.exec(HIMG_TABLE),
   // 19 (2026-12-08): a static share's secret and items (share.ts addShareStatic: two columns on `share`, null on every
   // row there; no row rewritten, nothing written but the schema; not `events`)
-  (sql) => addShareStatic(sql)
+  (sql) => addShareStatic(sql),
+  // 20 (2026-12-08): each person's pictures counted (img.ts IMG_COUNT_TABLE), so an upload's cap check reads one row,
+  // not the whole table; a side table, filled once from food_img and hike_img (both read once, ≤ 6 rows written; not
+  // `events`)
+  (sql) => {
+    sql.exec(IMG_COUNT_TABLE);
+    for (const t of ['food_img', 'hike_img']) sql.exec(`INSERT OR REPLACE INTO img_count (tbl, who, n) SELECT '${t}', who, count(*) FROM ${t} GROUP BY who`);
+  }
 ];
 /** (relay/src/schemaV.ts: a literal, MIGRATIONS.length, held equal by test/schema.test.ts) */
 export { SCHEMA_V } from './schemaV.ts';

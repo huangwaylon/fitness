@@ -225,3 +225,59 @@ describe('the nightly bundles (hikeBak.ts)', () => {
     expect(cur).toEqual(was);
   });
 });
+
+describe('the cap’s check reads one row (img_count)', () => {
+  /** The rows a statement reads, as Durable Objects bill them: a whole table for each SCAN in its plan, else the rows it
+   *  returns (one at least). (The test SQLite's `rowsRead` counts the rows returned alone.) */
+  const readsOf = (q: string, b: unknown[]): number => {
+    const plan = db.db.prepare(`EXPLAIN QUERY PLAN ${q}`).all(...(b as never[])) as { detail: string }[];
+    const scans = plan.map((p) => /^SCAN (\w+)/.exec(p.detail)?.[1]).filter((t): t is string => !!t && t !== 'CONSTANT');
+    if (scans.length) return scans.reduce((s, t) => s + Number((db.db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n), 0);
+    return Math.max(1, db.db.prepare(q).all(...(b as never[])).length);
+  };
+  const counts = () => db.db.prepare('SELECT tbl, who, n FROM img_count ORDER BY tbl, who').all().map((r) => ({ ...r }));
+  const truth = () => db.db.prepare("SELECT 'hike_img' AS tbl, who, count(*) AS n FROM hike_img GROUP BY who UNION ALL SELECT 'food_img', who, count(*) FROM food_img GROUP BY who ORDER BY tbl, who").all().map((r) => ({ ...r }));
+
+  it('an upload at full caps reads a handful of rows, not the table (1,800 before); the migration seeds the counts', async () => {
+    // every person at HIMG_LIVE_MAX, written as a record from before the count had them; then migration 20 seeds it
+    const ins = db.db.prepare("INSERT INTO hike_img (id, who, at, type, bytes) VALUES (?, ?, '2026-12-01T00:00:00.000Z', 'image/jpeg', x'00')");
+    for (const who of ['A', 'B', 'G']) for (let i = 0; i < HIMG_LIVE_MAX; i++) ins.run(`${who}${String(i).padStart(31, '0')}`, who);
+    db.db.exec("DROP TABLE img_count; UPDATE meta SET v = '19' WHERE k = 'schema_v'");
+    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {} });
+    expect(counts()).toEqual(truth());
+    expect(counts()).toHaveLength(3);
+    // before: the cap's count(*) over `who` scanned the whole table
+    expect(readsOf('SELECT count(*) AS n FROM hike_img WHERE who = ?', ['B'])).toBe(3 * HIMG_LIVE_MAX);
+    let read = 0;
+    const inner = db.sql;
+    const sql = { exec: (q: string, ...b: never[]) => (/^\s*SELECT/i.test(q) && (read += readsOf(q, b)), inner.exec(q, ...b)) } as typeof inner;
+    store = new StoreCore({ sql, tx: db.tx, keys, now: () => now, notify: () => {} });
+    read = 0;
+    const b = jpeg({ w: 64, h: 64, seed: 5 });
+    expect(await store.himgPut('B', await idOf(b), b)).toEqual({ ok: false, error: 'cap' });
+    expect(read).toBeLessThanOrEqual(2); // the id's lookup and B's count
+    db.db.exec("DELETE FROM hike_img WHERE id = 'B0000000000000000000000000000000'");
+    db.db.exec("UPDATE img_count SET n = n - 1 WHERE tbl = 'hike_img' AND who = 'B'");
+    read = 0;
+    expect(await store.himgPut('B', await idOf(b), b)).toEqual({ ok: true });
+    expect(read).toBeLessThanOrEqual(2);
+  });
+
+  it('the counts follow every write: uploads, a dump’s load, the sweep (which also mends a count gone wrong)', async () => {
+    const a = await pic('A', 'p00000001');
+    for (const x of [a.full, a.th]) await store.himgPut('A', await idOf(x), x);
+    const loose = jpeg({ w: 100, h: 100, seed: 78 }), food = jpeg({ w: 384, h: 384, seed: 79 });
+    await store.himgPut('G', await idOf(loose), loose);
+    await store.imgPut('B', await idOf(food), food);
+    expect(counts()).toEqual([{ tbl: 'food_img', who: 'B', n: 1 }, { tbl: 'hike_img', who: 'A', n: 2 }, { tbl: 'hike_img', who: 'G', n: 1 }]);
+    const dump = held();
+    db.db.exec("DELETE FROM hike_img; DELETE FROM img_count WHERE tbl = 'hike_img'");
+    expect(await store.himgLoad({ img: dump })).toMatchObject({ added: 3 });
+    expect(counts()).toEqual(truth());
+    db.db.exec("UPDATE img_count SET n = 40 WHERE who = 'A'");
+    now += IMG_GC_MS + 1;
+    expect(store.himgGc()).toMatchObject({ himgDel: 1, himgLive: 2 });
+    expect(store.imgGc()).toMatchObject({ imgDel: 1, imgLive: 0 });
+    expect(counts()).toEqual([{ tbl: 'food_img', who: 'B', n: 0 }, { tbl: 'hike_img', who: 'A', n: 2 }, { tbl: 'hike_img', who: 'G', n: 0 }]);
+  });
+});

@@ -132,6 +132,17 @@ type ImgRow = { id: string; who: string; at: string; type: string; bytes: ArrayB
 export const IMG_TABLE = 'CREATE TABLE IF NOT EXISTS food_img (id TEXT NOT NULL PRIMARY KEY, who TEXT NOT NULL, at TEXT NOT NULL, type TEXT NOT NULL, bytes BLOB NOT NULL)';
 export const HIMG_TABLE = 'CREATE TABLE IF NOT EXISTS hike_img (id TEXT NOT NULL PRIMARY KEY, who TEXT NOT NULL, at TEXT NOT NULL, type TEXT NOT NULL, bytes BLOB NOT NULL)';
 
+/** Each person's rows in each picture table, kept as the rows come and go (imgPut, imgLoad, imgGc; the sweep sets them
+ *  from its own read too): the cap's check reads one row, not the person's every row (a count(*) over `who` read the whole
+ *  table, up to 3 × HIMG_LIVE_MAX rows an upload). */
+export const IMG_COUNT_TABLE = 'CREATE TABLE IF NOT EXISTS img_count (tbl TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (tbl, who)) WITHOUT ROWID';
+
+/** `who`'s rows in `k`'s table (img_count). */
+const liveOf = (sql: ImgSql, k: ImgKind, who: string): number => Number(sql.exec<{ n: number }>('SELECT n FROM img_count WHERE tbl = ? AND who = ?', k.table, who).toArray()[0]?.n ?? 0);
+/** `who`'s count in `k`'s table moved by `d` (or set to `d`). */
+const countSet = (sql: ImgSql, k: ImgKind, who: string, d: number, set = false): void =>
+  void sql.exec(`INSERT INTO img_count (tbl, who, n) VALUES (?, ?, ?) ON CONFLICT (tbl, who) DO UPDATE SET n = ${set ? 'excluded.n' : 'n + excluded.n'}`, k.table, who, d);
+
 /** The bytes as their own ArrayBuffer (what Durable Objects' SQLite binds as a BLOB). */
 const blob = (b: Uint8Array): ArrayBuffer => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 
@@ -141,8 +152,9 @@ export async function imgPut(sql: ImgSql, who: Who, id: string, b: Uint8Array, a
   if ('err' in c) return { ok: false, error: c.err };
   if (!isImgId(id) || (await imgId(b)) !== id) return { ok: false, error: 'bad_id' };
   if (sql.exec(`SELECT 1 AS x FROM ${k.table} WHERE id = ?`, id).toArray().length) return { ok: true, dup: true };
-  if (Number(sql.exec<{ n: number }>(`SELECT count(*) AS n FROM ${k.table} WHERE who = ?`, who).toArray()[0]?.n ?? 0) >= k.liveMax) return { ok: false, error: 'cap' };
+  if (liveOf(sql, k, who) >= k.liveMax) return { ok: false, error: 'cap' };
   sql.exec(`INSERT INTO ${k.table} (id, who, at, type, bytes) VALUES (?, ?, ?, ?, ?)`, id, who, at, c.type, blob(b));
+  countSet(sql, k, who, 1);
   return { ok: true };
 }
 
@@ -181,16 +193,23 @@ const FOOD: ImgKind = { table: 'food_img', max: IMG_MAX, liveMax: IMG_LIVE_MAX, 
 /** トレイル's photos: any shape within HIMG_MIN_PX…HIMG_PX. */
 export const HIKE: ImgKind = { table: 'hike_img', max: HIMG_MAX, liveMax: HIMG_LIVE_MAX, dims: (w, h) => Math.max(w, h) <= HIMG_PX && Math.min(w, h) >= HIMG_MIN_PX, named: hikeNamed };
 
-/** The sweep: the rows nothing names that are older than IMG_GC_MS deleted; `dangling`: names with no row. */
+/** The sweep: the rows nothing names that are older than IMG_GC_MS deleted; `dangling`: names with no row. Each person's
+ *  img_count set from what is left (written only where it differs). */
 export function imgGc(sql: ImgSql, now: number, k: ImgKind = FOOD): { imgDel: number; imgLive: number; imgDangling: number } {
   const named = k.named(sql), cut = new Date(now - IMG_GC_MS).toISOString();
-  const rows = sql.exec<{ id: string; at: string }>(`SELECT id, at FROM ${k.table}`).toArray();
+  const rows = sql.exec<{ id: string; at: string; who: string }>(`SELECT id, at, who FROM ${k.table}`).toArray();
+  const had = new Map(sql.exec<{ who: string; n: number }>('SELECT who, n FROM img_count WHERE tbl = ?', k.table).toArray().map((r) => [r.who, Number(r.n)]));
+  const left = new Map([...had.keys()].map((w) => [w, 0]));
   let del = 0;
   for (const r of rows) {
-    if (named.has(r.id) || r.at >= cut) continue;
+    if (named.has(r.id) || r.at >= cut) {
+      left.set(r.who, (left.get(r.who) ?? 0) + 1);
+      continue;
+    }
     sql.exec(`DELETE FROM ${k.table} WHERE id = ?`, r.id);
     del++;
   }
+  for (const [who, n] of left) if (had.get(who) !== n) countSet(sql, k, who, n, true);
   const held = new Set(rows.map((r) => r.id));
   return { imgDel: del, imgLive: rows.length - del, imgDangling: [...named].filter((id) => !held.has(id)).length };
 }
@@ -240,6 +259,7 @@ export async function imgLoad(sql: ImgSql, r: unknown[], isWho: (v: unknown) => 
   const c = imgCheck(b, k);
   if ('err' in c || (await imgId(b)) !== id) return 'skipped';
   sql.exec(`INSERT INTO ${k.table} (id, who, at, type, bytes) VALUES (?, ?, ?, ?, ?)`, id, who, at, c.type, blob(b));
+  countSet(sql, k, who, 1);
   return 'added';
 }
 
