@@ -36,10 +36,15 @@
     tab?: Tab;
     onback: () => void;
     onclose: () => void;
+    /** ‹'s name (旅行), and whether it shows (0: popped, on its way out). */
+    backTo?: string;
+    depth?: number;
+    /** A hike day's トレイル (its trail pushed over this level). */
+    ontrail?: (slug: string) => void;
     /** The map made (true) and let go with this view (false): the sheet keeps no map once closed. */
     onmapped?: (on: boolean) => void;
   }
-  let { trip, now, tab = $bindable('days'), onback, onclose, onmapped }: Props = $props();
+  let { trip, now, tab = $bindable('days'), onback, onclose, backTo, depth = 1, ontrail, onmapped }: Props = $props();
 
   const note = $derived(packing.note(trip.id));
   const locked = $derived(note === null && privateKeys(JSON.stringify(trip)).length > 0);
@@ -120,7 +125,7 @@
 
 <div class="trip" data-trip-view={trip.id} data-pane-tab={tab}>
   <div class="hd">
-    <NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {onback} {onclose} />
+    <NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {depth} {backTo} closes={t('travel.title')} {onback} {onclose} />
   </div>
 
   <div class="mid">
@@ -129,7 +134,7 @@
 
       <div class="pane" data-pane={tab}>
         {#if tab === 'days'}
-          <Itinerary bind:this={list} bind:viewDay {trip} {note} {now} {scroller} at={daysTop} onmap={hasMap ? toMap : null} />
+          <Itinerary bind:this={list} bind:viewDay {trip} {note} {now} {scroller} at={daysTop} onmap={hasMap ? toMap : null} {ontrail} />
         {:else if tab === 'prep'}
           <div class="cards" data-prep>
             {#each trip.logistics as c (c.id)}<PrepCard card={c} {note} />{/each}

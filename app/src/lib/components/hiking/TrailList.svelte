@@ -4,10 +4,9 @@
   // (lib/hiking/list.ts): 予定 as photo cards (a plan coming up), 行きたい and 歩いた as compact rows in a dense card
   // (a thumb, the name and area, the figures in one line, the level's sticker). A card or row opens the trail. The
   // registered hikes (hikes.svelte.ts) sit in the same sections, the paper placeholder (a mountain) for their photo;
-  // ＋ before ✕ in the bar opens how to add one (an ActionSheet: YAMAP's link, a GPX, by hand); the share disc before it
-  // opens 共有 over this sheet (components/shares: a new share starts on トレイル).
+  // the bar's tools are Trails' (`tools`: ＋ opens how to add one, an ActionSheet: YAMAP's link, a GPX, by hand; the share disc before it
+  // opens 共有 over this sheet, components/shares: a new share starts on トレイル).
   import NavBar from '../ui/NavBar.svelte';
-  import NavButton from '../ui/NavButton.svelte';
   import ChipRow from '../ui/ChipRow.svelte';
   import Chip from '../ui/Chip.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -26,22 +25,20 @@
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { trailStats } from './stats.ts';
   import { useSource } from './source.ts';
-  import type { HikeSrc } from '#lib/contract/hike.ts';
   import type { Snippet } from 'svelte';
   import { staticUrl } from '#lib/staticUrl.ts';
   import AccessBadges from './AccessBadges.svelte';
 
-  interface Props { hidden?: boolean; onopen: (t: Trail) => void; onclose?: () => void; onadd?: (src: HikeSrc) => void; bar?: Snippet }
-  let { hidden = false, onopen, onclose, onadd, bar }: Props = $props();
+  /** `tools`: the bar's tools (Trails': 共有, ＋, the viewer's trailing), the same on every screen of the level. */
+  interface Props { hidden?: boolean; onopen: (t: Trail) => void; onclose?: () => void; tools?: Snippet | null; bar?: Snippet }
+  let { hidden = false, onopen, onclose, tools = null, bar }: Props = $props();
   const src = useSource();
-  const app = src.app;
 
   let region = $state<Region | null>(null);
   let diffs = $state<ReadonlySet<Diff>>(new Set());
   let sort = $state<SortKey>('auto');
   let sorting = $state(false);
   const today = $derived(dayKey(minuteNow()));
-  let adding = $state(false);
   const all = $derived(src.trails);
   const shown = $derived(sections(all, { region, diffs }, sort, today));
   const L = $derived(i18n.locale);
@@ -71,14 +68,10 @@
   };
   /** A row's line of figures: '9.8 km · 444 m · 約3時間15分'. */
   const line = (t: Trail) => [t.lengthKm ? fmtKm(t.lengthKm) : '', t.gainM ? fmtM(t.gainM) : '', t.time ? fmtTime(t.time, L) : ''].filter(Boolean).join(' · ');
-  const ADD: { id: HikeSrc; label: keyof typeof S; icon: 'link' | 'file' | 'edit' }[] = [
-    { id: 'yamap', label: 'srcYamap', icon: 'link' }, { id: 'gpx', label: 'srcGpx', icon: 'file' }, { id: 'manual', label: 'srcManual', icon: 'edit' }
-  ];
 </script>
 
 <section class="screen" {hidden} data-trail-list>
-  {#snippet plus()}{#if app?.share}<NavButton kind="tool" icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={app.share} />{/if}<NavButton kind="tool" icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/snippet}
-  <div class="top"><NavBar pad title={pick(S.title, L)} trailing={app ? plus : null} {onclose} />{@render bar?.()}</div>
+  <div class="top"><NavBar pad title={pick(S.title, L)} closes={pick(S.title, L)} trailing={tools} {onclose} />{@render bar?.()}</div>
   <ChipRow label={pick(S.filterBar, L)}>
     <button type="button" class="chip s" aria-haspopup="dialog" aria-pressed={sort !== 'auto'} data-sort={sort} data-sfx="tick" onclick={() => (sorting = true)}>
       <Icon name="sort" size={16} /><span>{pick(S[SORT_LABEL[sort]], L)}</span>
@@ -155,13 +148,6 @@
   onpick={(id) => (sort = id as SortKey)}
 />
 
-<ActionSheet
-  bind:open={adding}
-  name="hike-add"
-  title={pick(S.add, L)}
-  groups={[ADD.map((a) => ({ id: a.id, label: pick(S[a.label], L), icon: a.icon, hook: `add-${a.id}` }))]}
-  onpick={(id) => onadd?.(id as HikeSrc)}
-/>
 
 <style>
   .screen { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surface); }

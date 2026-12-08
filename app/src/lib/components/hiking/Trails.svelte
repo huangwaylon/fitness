@@ -2,12 +2,15 @@
   // トレイル's screens (docs/hiking.md "Screens") on a source (source.ts): the app's sheet (HikingSheet) or a share's
   // page (the friends' viewer, read-only). Two tabs at the list's level (TabBar: リスト, 地図: TrailsMap, every trail's
   // pin; made on its first showing, then kept hidden, never rebuilt; hidden under a trail's view). The list stays
-  // mounted under a trail's view (its scroll and chips kept for ‹); ✕ (`onclose`: none, no ✕) from either level.
+  // mounted under a trail's view (its scroll and chips kept for ‹); ✕ (`onclose`: none, no ✕) from either level. The bar's
+  // tools the same on both tabs (共有, ＋: the app's; `trailing`: the viewer's language, on every screen).
   // escape(): a trail's sheet folds to its peek, on 地図 a pin's card closes (true: done).
   import { untrack, type Snippet } from 'svelte';
   import TrailList from './TrailList.svelte';
   import TrailsMap from './TrailsMap.svelte';
   import TabBar from '../ui/TabBar.svelte';
+  import NavButton from '../ui/NavButton.svelte';
+  import ActionSheet from '../ui/ActionSheet.svelte';
   import TrailView from './TrailView.svelte';
   import type { HikeSrc } from '#lib/contract/hike.ts';
   import { i18n } from '#lib/i18n/index.ts';
@@ -23,10 +26,12 @@
     /** ＋'s way picked, a hike's 編集 (the app's form: never on a read-only source). */
     onadd?: (src: HikeSrc) => void;
     onedit?: (id: string) => void;
-    /** Under the list's title bar (the viewer's language row). */
+    /** Under the list's title bar. */
     bar?: Snippet;
+    /** Before ✕ on every screen (the viewer's language). */
+    trailing?: Snippet;
   }
-  let { source, slug = $bindable(null), onclose, onadd, onedit, bar }: Props = $props();
+  let { source, slug = $bindable(null), onclose, onadd, onedit, bar, trailing }: Props = $props();
   // (the source is fixed for the screens' life: set once)
   provideSource(untrack(() => source));
   const sel = $derived(source.trail(slug));
@@ -40,21 +45,43 @@
     { id: 'list' as const, label: pick(S.tabList, i18n.locale), icon: 'list' as const },
     { id: 'map' as const, label: pick(S.tabMap, i18n.locale), icon: 'map' as const }
   ]);
+  const app = untrack(() => source.app);
+  const L = $derived(i18n.locale);
+  let adding = $state(false);
+  const ADD: { id: HikeSrc; label: keyof typeof S; icon: 'link' | 'file' | 'edit' }[] = [
+    { id: 'yamap', label: 'srcYamap', icon: 'link' }, { id: 'gpx', label: 'srcGpx', icon: 'file' }, { id: 'manual', label: 'srcManual', icon: 'edit' }
+  ];
   export const escape = (): boolean => !!(sel ? view?.escape() : tab === 'map' && overview?.escape());
 </script>
 
+{#snippet tools()}
+  {#if app?.share}<NavButton kind="tool" icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={app.share} />{/if}
+  {#if app}<NavButton kind="tool" icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/if}
+  {@render trailing?.()}
+{/snippet}
+
 <div class="hk sheet-copy kit" lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={!source.app || undefined}>
   <div class="pane">
-    <TrailList hidden={!!sel || tab !== 'list'} onopen={(t) => (slug = t.slug)} {onclose} {onadd} {bar} />
+    <TrailList hidden={!!sel || tab !== 'list'} onopen={(t) => (slug = t.slug)} {onclose} tools={app || trailing ? tools : null} {bar} />
     {#if mapMade}
-      <div class="whole" class:on={tab === 'map' && !sel} inert={tab !== 'map' || !!sel}><TrailsMap bind:this={overview} trails={source.trails} onopen={(t) => (slug = t.slug)} {onclose} /></div>
+      <div class="whole" class:on={tab === 'map' && !sel} inert={tab !== 'map' || !!sel}><TrailsMap bind:this={overview} trails={source.trails} onopen={(t) => (slug = t.slug)} {onclose} tools={app || trailing ? tools : null} /></div>
     {/if}
   </div>
   <div class="tabs" hidden={!!sel}><TabBar items={tabs} value={tab} label={pick(S.tabs, i18n.locale)} attr="hike-tab" onpick={pickTab} /></div>
   {#if sel}
-    {#key sel.slug}<TrailView bind:this={view} trail={sel} onback={() => (slug = null)} {onclose} {onedit} onremoved={() => (slug = null)} />{/key}
+    {#key sel.slug}<TrailView bind:this={view} trail={sel} onback={() => (slug = null)} backTo={pick(S.title, L)} {trailing} {onclose} {onedit} onremoved={() => (slug = null)} />{/key}
   {/if}
 </div>
+
+{#if app}
+  <ActionSheet
+    bind:open={adding}
+    name="hike-add"
+    title={pick(S.add, L)}
+    groups={[ADD.map((a) => ({ id: a.id, label: pick(S[a.label], L), icon: a.icon, hook: `add-${a.id}` }))]}
+    onpick={(id) => onadd?.(id as HikeSrc)}
+  />
+{/if}
 
 <style>
   /* the info sheets' scope and copy (ui/Sheet.svelte dialog.full: the kit's sizes, tags, body text, Japanese breaking

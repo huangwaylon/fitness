@@ -10,9 +10,6 @@
   "common.discard.keep": "編集を続ける",
   "sync.never": "まだ",
   "state.retry": "もう一度",
-  "state.saveFailed": "あとでもう一度お試しください",
-  "state.storageFull": "端末の空き容量がいっぱいです。記録は島に届きますが、同期が終わるまでアプリを開いたままにしてください",
-  "state.storageUnavailable": "この端末には保存できません（プライベートブラウズ？）。同期が終わるまでアプリを開いたままにしてください",
   "weekday.1": "月",
   "weekday.2": "火",
   "weekday.3": "水",
@@ -78,8 +75,5 @@
   "tree.syncedOn": "{when} に とどいた",
   "tree.neverSynced": "まだ とどいていません",
   "world.undo": "とりけす",
-  "panel.sheetOffline": "オフラインです",
-  "shop.buyRefused": "かいがらが足りず、買えませんでした",
-  "world.farm.changed": "はたけが かわってた！ いまの はたけを みてね",
-  "world.farm.seedGone": "なえが もう なかった！"
+  "panel.sheetOffline": "オフラインです"
 }

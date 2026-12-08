@@ -18,7 +18,8 @@ import { lines } from '../src/lib/components/travel/ledger.ts';
 test.use({ viewport: { width: 393, height: 852 } });
 const rows = (p: Page) => sheet(p).locator('[data-trip]');
 const tab = (p: Page, id: string) => sheet(p).locator(`[data-trip-tab="${id}"]`);
-const hdr = (p: Page) => p.locator('dialog[open] .navbar');
+// (the shown level's bar: a popped one fading out is inert)
+const hdr = (p: Page) => p.locator('dialog[open] .navbar:not([inert] .navbar)');
 const scroller = (p: Page) => sheet(p).locator('.scroll');
 const days = (p: Page) => sheet(p).locator('[data-itinerary] section[data-day]');
 /** A line by its id ('s3-2'), or a day's lines (its n). */
@@ -157,7 +158,7 @@ test('Okinawa (over): 日程 地図 準備 持ち物; every day on one page from
   await expect(sheet(page).locator('[data-pane="prep"]')).toBeVisible();
 });
 
-test('Seattle (over, English only): 日程 地図 (none to show) 持ち物; a colour a day; a hike day’s figures under its heading, its photo, level, facts and trail in トレイル on a tap', async ({ page }) => {
+test('Seattle (over, English only): 日程 地図 (none to show) 持ち物; a colour a day; a hike day’s figures under its heading, its photo, level, facts and its trail pushed on a tap', async ({ page }) => {
   await gotoTrips(page, '2026-11-04T12:00');
   await pickTrip(page, 'seattle');
   await expect(sheet(page).locator('[data-trip-tab]')).toHaveText(['日程', '地図', '持ち物']);
@@ -180,11 +181,11 @@ test('Seattle (over, English only): 日程 地図 (none to show) 持ち物; a co
   await expect(tip.locator('.sticker')).toHaveText('Moderate');
   await expect(tip).toContainText('Granite Falls, WA');
   await expect(tip.locator('.row.kv dd')).toHaveText(['1h 30m', 'Out & back', 'NW Forest Pass or day-use fee']);
-  // トレイル's own Lake 22 over the trip; ✕ back to the day
+  // トレイル's own Lake 22 pushed over the trip, inside 旅行; ‹ back to the day
   await tip.locator('[data-trail-open="lake-22"]').click();
-  await expect(page.locator('dialog[open] [data-hiking] [data-trail-view="lake-22"]')).toBeVisible();
-  await page.locator('dialog[open] [data-hiking] .nav.close:visible').click();
-  await expect(page.locator('dialog[open] [data-hiking]')).toHaveCount(0);
+  await expect(sheet(page).locator('[data-trail-view="lake-22"]')).toBeVisible();
+  await sheet(page).locator('[data-trail-view="lake-22"] [data-nav-back]:visible').click();
+  await expect(sheet(page).locator('[data-trail-view]')).toHaveCount(0);
   await expect(tip).toBeVisible();
 });
 

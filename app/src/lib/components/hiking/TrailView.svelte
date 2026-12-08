@@ -18,7 +18,7 @@
   // the record (never fetched), its card (状況, 日付, メモ; 編集 reopens the form, 削除 asks, then 取り消す on the banner)
   // in the guide's write-ups' place; with no track, no map or chart: a plain page with its figures and the card. Every
   // trail's photos after the plan (PhotoStrip: anyone's, a tap full screen, the list's photo chosen there).
-  import { onMount, untrack } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import NavBar from '../ui/NavBar.svelte';
   import Icon from '../ui/Icon.svelte';
   import StatStrip from '../ui/StatStrip.svelte';
@@ -67,8 +67,12 @@
     onedit?: (id: string) => void;
     /** A registered hike deleted. */
     onremoved?: () => void;
+    /** ‹'s name: the level below's title (the list's, or 旅行's day). */
+    backTo?: string;
+    /** Before ✕ (the viewer's language). */
+    trailing?: Snippet | null;
   }
-  let { trail, onback, onclose, onedit, onremoved }: Props = $props();
+  let { trail, onback, onclose, onedit, onremoved, backTo, trailing = null }: Props = $props();
   const L = $derived(i18n.locale);
   const src = useSource();
   const app = src.app;
@@ -241,7 +245,7 @@
 
 {#if track === 'none'}
 <section class="detail plain" data-trail-view={trail.slug} data-sheet="none">
-  <NavBar pad title={pick(trail.name, L)} {onback} {onclose} />
+  <NavBar pad title={pick(trail.name, L)} depth={1} {backTo} {trailing} {onback} {onclose} />
   <div class="body sheet-scroll">
     <StatStrip items={trailStats(trail, L, true)} />
     {@render cards()}
@@ -254,7 +258,7 @@
     places={placesView} onplace={(id) => layer.select(id)} onmiss={() => (layer.select(null), (layersOpen = false))} {noteTop} covered={full}
     onbearing={(b) => (live.bearing = b)} onpan={() => live.pan()} />
 
-  <div class="top" bind:this={bar}><NavBar pad {onback} {onclose} />{#if !live.hiking && app}<app.SaveButton {plan} name={trail.name} />{/if}</div>
+  <div class="top" bind:this={bar}><NavBar pad over title={pick(trail.name, L)} depth={1} {backTo} {trailing} {onback} {onclose} />{#if !live.hiking && app}<app.SaveButton {plan} name={trail.name} />{/if}</div>
   {#if rows.length}<div class="layers" class:gone={full} inert={full} bind:this={lyr}><MapLayers {rows} label={MS.layers[L]} ontoggle={toggleLayer} bind:open={layersOpen} /></div>{/if}
 
   <TopSlot {live} {full} top={rowH} bind:h={slotH} />

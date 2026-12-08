@@ -24,12 +24,33 @@ test.fixme('1 設定 → 共有 → ‹ → 設定; ✕ → the island (WP1)', a
   await expectLands(page, { sheets: 0 });
 });
 
-test.fixme('2 旅行 a day → its trail → ‹ → the day (WP4)', async ({ page }) => {
+test('2 旅行 a day → its trail → ‹ → the day (WP4)', async ({ page }) => {
+  // (the trail's map its stub: the level, not MapLibre, is what's checked)
+  await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island(page);
   await fromMenu(page, 'travel');
-  // a trip, its hike day, the trail pushed as a level inside 旅行
-  await back(page, 'esc');
-  await expectLands(page, { canBack: true });
+  const sheet = page.locator('dialog[open]');
+  await sheet.locator('[data-trip="seattle"]').click();
+  await expectLands(page, { title: 'Seattle', canBack: true });
+  // a hike day opened, its トレイル: the trail pushed as a level inside 旅行 (no トレイル sheet over it)
+  const day = sheet.locator('section[data-day="2"]');
+  await day.locator('[data-day-head="2"]').click();
+  for (const via of ['chevron', 'esc'] as const) {
+    await day.locator('[data-trail-open="lake-22"]').click();
+    await expect(sheet.locator('[data-travel] [data-trail-view="lake-22"]')).toBeVisible();
+    await expect(page.locator('dialog[open] [data-hiking]')).toHaveCount(0);
+    await expectLands(page, { sheets: 1, canBack: true });
+    // ‹ (and Esc, the same) back to the day, still open, the focus on its トレイル
+    await back(page, via);
+    await expect(sheet.locator('[data-trail-view]')).toHaveCount(0);
+    await expectLands(page, { title: 'Seattle', canBack: true });
+    await expect(day.locator('[data-day-tip="2"]')).toBeVisible();
+    await expect(day.locator('[data-trail-open="lake-22"]')).toBeFocused();
+  }
+  // ✕ from the trail: the whole sheet
+  await day.locator('[data-trail-open="lake-22"]').click();
+  await close(page, 'x');
+  await expectLands(page, { sheets: 0 });
 });
 
 test.fixme('3 ごはん search → amount → ‹ ‹ → the meal; a changed amount ✕ asks (WP2)', async ({ page }) => {

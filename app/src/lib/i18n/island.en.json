@@ -446,5 +446,11 @@
   "zukan.kind.cast": "Characters",
   "cast.count": "{n}",
   "panel.shares": "Sharing",
-  "common.done": "Done"
+  "common.done": "Done",
+  "state.saveFailed": "Please try again in a moment",
+  "state.storageFull": "This phone's storage is full. Your taps still reach the island, but keep the app open until it has synced",
+  "state.storageUnavailable": "This phone won't let the app save (private browsing?). Keep the app open until it has synced",
+  "shop.buyRefused": "Not enough shells: that wasn't bought",
+  "world.farm.changed": "The field had changed! Have a look at it now",
+  "world.farm.seedGone": "No start was left to plant!"
 }

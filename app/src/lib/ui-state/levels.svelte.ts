@@ -132,8 +132,10 @@ export class NavLevels<L> {
 }
 
 /** A level's motion (a Svelte transition: `in:levelMotion={levels} out:levelMotion={levels}`): pushed, in from the right
- *  with a fade; popped, the top one leaves to the right over the one below (absolute in its box); else at once. */
-export function levelMotion(_node: Element, l: { dir: Motion }, { direction }: { direction: 'in' | 'out' | 'both' }): TransitionConfig {
+ *  with a fade; popped, the top one leaves to the right over the one below (absolute in its box, inert); else at once. */
+export function levelMotion(node: Element, l: { dir: Motion }, { direction }: { direction: 'in' | 'out' | 'both' }): TransitionConfig {
+  // (a level on its way out takes no tap, no Esc: its ‹ ✕ never the ones found while it fades)
+  if (direction === 'out') (node as HTMLElement).inert = true;
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shift = reduce ? 0 : 32;
   if (direction !== 'out' && l.dir === 'push')

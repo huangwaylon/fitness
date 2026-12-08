@@ -9,7 +9,7 @@
   // with a button a pin. Mounted on the tab's first showing and kept (hidden: never rebuilt). `window.__trailsMap`
   // (testHooks) is the specs' view. `bar` false: no NavBar of its own (the friends' viewer's 地図 tab, src/pub/App.svelte,
   // under the viewer's own).
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import NavBar from '../ui/NavBar.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import MapStatus from '../map/MapStatus.svelte';
@@ -30,7 +30,7 @@
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { pick } from '../travel/text.ts';
 
-  let { trails, onopen, onclose, bar = true }: { trails: readonly Trail[]; onopen: (t: Trail) => void; onclose?: () => void; bar?: boolean } = $props();
+  let { trails, onopen, onclose, bar = true, tools = null }: { trails: readonly Trail[]; onopen: (t: Trail) => void; onclose?: () => void; bar?: boolean; tools?: Snippet | null } = $props();
   const L = $derived(i18n.locale);
   const today = $derived(dayKey(minuteNow()));
   const pins = $derived(pinsOf(trails, today));
@@ -101,7 +101,7 @@
 </script>
 
 <section class="ov" data-trails-map>
-  {#if bar}<div class="top"><NavBar pad title={pick(S.title, L)} {onclose} /></div>{/if}
+  {#if bar}<div class="top"><NavBar pad title={pick(S.title, L)} closes={pick(S.title, L)} trailing={tools} {onclose} /></div>{/if}
   <div class="pane map-attrib" data-mode={mode} data-at={at ?? ''} role="application" aria-label={pick(S.overviewAria, L)} style:--peek="0px" style:background={NOOK.land}>
     {#if mode === 'stub'}
       <!-- (a tap on the stub's ground: an empty map's) -->
