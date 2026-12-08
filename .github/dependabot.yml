@@ -22,6 +22,9 @@ updates:
     directory: /relay
     schedule:
       interval: weekly
+    # (a release a week old first: a bad or hijacked publish is usually pulled by then; the Workers hold the keys)
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ['*']
@@ -31,6 +34,9 @@ updates:
     directory: /its/worker
     schedule:
       interval: weekly
+    # (a release a week old first: a bad or hijacked publish is usually pulled by then; the Workers hold the keys)
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ['*']
@@ -40,6 +46,9 @@ updates:
     directory: /gym
     schedule:
       interval: weekly
+    # (a release a week old first: a bad or hijacked publish is usually pulled by then; the Workers hold the keys)
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ['*']
