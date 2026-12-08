@@ -504,11 +504,11 @@ test('⋯: its rows per state; stopping asks first, restarting doesn’t; 確認
   const ask = page.getByRole('dialog', { name: '確認を停止しますか？' });
   await expect(ask).toContainText('確認を停止しますか？');
   await expect(ask).toContainText('再開するまで、空きのお知らせは届きません。');
-  await ask.locator('[data-action="cancel"]').click();
+  await ask.locator('[data-confirm-no]').click();
   expect(gym.acts).toEqual([]);
   await menuRows(page, sheet);
   await page.locator('dialog[open] [data-action="stop"]').click();
-  await ask.locator('[data-action="stop"]').click();
+  await ask.locator('[data-confirm-yes]').click();
   await expect.poll(() => gym.acts).toEqual([{ a: 'pause' }]);
   // stopped: 確認を再開 first (at once), 今すぐ確認 off
   rows = await menuRows(page, sheet);

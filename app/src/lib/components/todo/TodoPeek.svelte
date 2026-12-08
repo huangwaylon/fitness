@@ -4,11 +4,12 @@
   // undone items due before today, their dates in coral text), 今日, 明日: each row its Tick (shared: anyone's tick is
   // everyone's; sent after the undo snackbar's 4 s, 取り消す takes it back; the row stays, struck through, until the peek
   // shuts, and a second tap unticks it, held or already sent), its text (a tap opens やること at the item) and its time. Never an inner scroll:
-  // past MAX_ROWS the rest are one 「ほか N件」 row. 「やることを開く ›」 opens the sheet.
+  // past MAX_ROWS the rest are one 「ほか N件」 row. 「やることを開く」 (its chevron) opens the sheet.
   //   <TodoPeek onopen={(go) => …} />
   import '#lib/i18n/todo.ts';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import Tick from '../ui/Tick.svelte';
+  import Icon from '../ui/Icon.svelte';
   import { todo } from './todo.svelte.ts';
   import { todoSheet } from './open.svelte.ts';
   import { peekOf, peekWhen, type DueRow } from './dueLabel.ts';
@@ -78,7 +79,7 @@
   {#if shown.more > 0}
     <button type="button" class="row more" data-peek-more={shown.more} data-sfx="open" onclick={openAll}>{t('todo.more', { n: shown.more })}</button>
   {/if}
-  <button type="button" class="go" data-peek-all data-sfx="open" onclick={openAll}>{t('todo.openAll')}<span aria-hidden="true">›</span></button>
+  <button type="button" class="go" data-peek-all data-sfx="open" onclick={openAll}>{t('todo.openAll')}<Icon name="chevron-right" size={16} stroke={2.6} /></button>
 </section>
 
 <style>

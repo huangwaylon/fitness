@@ -49,7 +49,8 @@
       setKey(code, r.me);
       week.reset();
       void week.refresh();
-      await goto(resolve('/'));
+      // (replacing /pair: back from the island never returns to the pairing form)
+      await goto(resolve('/'), { replaceState: true });
       // the guest's key (docs/design.md "The guest"): a word of welcome to the island
       if (r.me === 'G') toasts.show(t('guest.welcome'), 4200, { reaction: 'joy' });
     } else {

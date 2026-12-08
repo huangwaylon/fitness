@@ -7,19 +7,17 @@
   // ごほうびの きろく, at the very bottom of ごほうび: the buys from the wallets, newest first (the day it was for, the reward,
   // who bought it, the price), each with ✕ to erase it. Folded by default: its heading is a disclosure (「かいもの きろく
   // 3件」 and a chevron, aria-expanded) that opens the list on a smooth grow and folds it again. Either of us may erase
-  // any buy (its ベル go back to the wallet that paid). ✕ asks first (キャンセル / 削除, docs/design.md "Navigation"), then `onerase` (the page sends the `spend_void`: the
-  // ベル go back, with とりけす on the banner). An erased buy leaves the list. Ten at first, ten more per 「もっと見る」.
+  // any buy (its ベル go back to the wallet that paid). ✕ erases it at once: `onerase` (the page sends the `spend_void`:
+  // the ベル go back, with とりけす on the banner; docs/design.md "Navigation": act now + 取り消す, no ask first). An erased buy leaves the list. Ten at first, ten more per 「もっと見る」.
   //   <Purchases spends={…} names={…} villagers={…} onerase={(s) => …} />
   import Icon from '../ui/Icon.svelte';
   import type { Who } from '#lib/types.ts';
   import type { LedgerSpend } from '#lib/model/bells.ts';
-  import Sheet from '../ui/Sheet.svelte';
   import Avatar from '../characters/Avatar.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import { itemArt } from './icons.ts';
   import { shortDay } from '#lib/i18n/when.ts';
   import { formatBells, t } from '#lib/i18n/index.ts';
-  import Phrases from '../ui/Phrases.svelte';
 
   interface Props {
     /** The accepted buys, newest first (erased ones are left out here). */
@@ -36,17 +34,6 @@
   /** Unfolded (folded on every opening of the panel: it mounts afresh). */
   let expanded = $state(false);
 
-  /** The buy being asked about; kept while the sheet slides away. */
-  let ask = $state<LedgerSpend | null>(null);
-  let open = $state(false);
-  function askErase(s: LedgerSpend) {
-    ask = s;
-    open = true;
-  }
-  function yes() {
-    open = false;
-    if (ask) onerase?.(ask);
-  }
 </script>
 
 {#snippet when(s: LedgerSpend)}
@@ -75,7 +62,7 @@
           <span class="lbl"><b>{label}</b><small class="meta">{@render when(s)}</small></span>
           <span class="money amt">{formatBells(-s.bells)}</span>
           {#if onerase}
-            <button type="button" class="x" data-sfx="open" aria-label={t('wallet.erase', { label })} onclick={() => askErase(s)}>
+            <button type="button" class="x" data-sfx="open" aria-label={t('wallet.erase', { label })} onclick={() => onerase(s)}>
               <!-- the editors' 🗑 (しまう): ✕ is the sheet's close -->
               <Icon name="trash" size={20} stroke={2.2} />
             </button>
@@ -90,17 +77,6 @@
   </div></div></div>
 </section>
 
-<Sheet bind:open title={t('wallet.eraseTitle')} onclose={() => (open = false)} name="erase"
-  confirm={{ verb: t('wallet.eraseYes'), danger: true, onyes: yes }}>
-  {#if ask}
-    <div class="ask">
-      <span class="big"><OfficialArt key={itemArt(ask.item)} size="64px" /></span>
-      <b class="nm">{t(`shop.${ask.item}`)}</b>
-      <small class="meta">{@render when(ask)}</small>
-      <p><Phrases text={t('wallet.eraseAsk')} /><br /><b class="money">{t('wallet.eraseRefund', { bells: formatBells(ask.bells) })}</b></p>
-    </div>
-  {/if}
-</Sheet>
 
 <style>
   .hist { display: grid; margin-top: 4px; }
@@ -142,10 +118,5 @@
   .x:active { background: var(--hl); transform: scale(.92); }
   .more { justify-self: center; }
 
-  .ask { display: grid; justify-items: center; gap: 4px; padding: 0 0 8px; text-align: center; }
-  .big { width: 64px; height: 64px; display: grid; place-items: center; line-height: 0; }
-  .nm { font-size: var(--fs-talk); line-height: 1.2; }
-  .ask .meta { justify-content: center; }
-  .ask p { margin: 10px 0 0; font-weight: 700; line-height: 1.6; }
   @media (max-width: 359px) { .rows { padding-left: 8px; } .rows li { gap: 6px; } .meta :global(.av) { display: none; } }
 </style>

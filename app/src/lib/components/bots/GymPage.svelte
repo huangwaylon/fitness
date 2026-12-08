@@ -427,13 +427,16 @@
   </div>
 </Sheet>
 
-<ActionSheet name="gym.stop" bind:open={askStop} title={t('gym.ctl.stopAsk')} note={t('gym.ctl.stopNote')}
-  groups={[[{ id: 'stop', label: t('gym.ctl.stop'), danger: true }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'stop' && (cue('toggle-off'), void send({ a: 'pause' }))} />
+<!-- the asks: Sheet confirms (no ✕, キャンセル + the verb; docs/design.md "Forms and confirms") -->
+<Sheet name="gym.stop" bind:open={askStop} title={t('gym.ctl.stopAsk')}
+  confirm={{ verb: t('gym.ctl.stop'), danger: true, focusNo: true, sfx: 'toggle-off', onyes: () => ((askStop = false), void send({ a: 'pause' })) }}>
+  <p class="ask"><Phrases text={t('gym.ctl.stopNote')} /></p>
+</Sheet>
 
-<ActionSheet name="gym.reset" bind:open={askBulkReset} title={t('gym.bulk.resetAsk', { n: picked.length })} note={t('gym.bulk.resetNote', { n: selAnnounced })}
-  groups={[[{ id: 'reset', label: t('gym.bulk.resetYes'), danger: true }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'reset' && void bulk('reset')} />
+<Sheet name="gym.reset" bind:open={askBulkReset} title={t('gym.bulk.resetAsk', { n: picked.length })}
+  confirm={{ verb: t('gym.bulk.resetYes'), danger: true, focusNo: true, onyes: () => ((askBulkReset = false), void bulk('reset')) }}>
+  <p class="ask"><Phrases text={t('gym.bulk.resetNote', { n: selAnnounced })} /></p>
+</Sheet>
 
 <Sheet bind:open={bulkRangeOpen} title={t('gym.bulk.rangeTitle', { n: picked.length })} name="gym.bulk">
   <div class="isheet" data-gym-bulk-range>
@@ -448,6 +451,8 @@
 </Sheet>
 
 <style>
+  /* a confirm's note under its question */
+  .ask { margin: 0; text-align: center; font-size: var(--fs-s); line-height: var(--lh); color: var(--text-soft); }
 
   /* 今すぐ確認's line under the head */
   .rline { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); font-variant-numeric: tabular-nums; }

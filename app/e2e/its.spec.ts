@@ -106,7 +106,7 @@ async function svcRow(sheet: ReturnType<Page['locator']>) {
 async function runAct(page: Page, its: ReturnType<Page['locator']>, action: 'start' | 'stop') {
   await its.locator('[data-its-menu]').click();
   await page.locator(`dialog[open] [data-action="${action}"]`).click();
-  if (action === 'stop') await page.getByRole('dialog', { name: '保養所の確認を停止しますか？' }).locator('[data-action="stop"]').click();
+  if (action === 'stop') await page.getByRole('dialog', { name: '保養所の確認を停止しますか？' }).locator('[data-confirm-yes]').click();
 }
 
 test('ボット opens on 保養所 (its tab yuzu 「!」: 要対応): the head (its dot inline), 確認が必要 (the act, the hold to finish by mail, its deadline), くわしく (最近の動き); the dot opens Jobs (前回, 次回, the facts); ジム leaves it', async ({ page, context }) => {
@@ -248,7 +248,7 @@ test('停止 goes out at once, outside the draft; the edits go in one PUT with �
   await page.locator('dialog[open] [data-action="stop"]').click();
   const ask = page.getByRole('dialog', { name: '保養所の確認を停止しますか？' });
   await expect(ask).toContainText('次の区切りで止まります。');
-  await ask.locator('[data-action="cancel"]').click();
+  await ask.locator('[data-confirm-no]').click();
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
   await runAct(page, its, 'stop');
   await expect(its).toHaveAttribute('data-its-run', 'stopped');
@@ -307,12 +307,12 @@ test('a draft isn’t dropped by a stray ✕, Esc or the ジム tab: each asks f
   expect(await look(push)).toEqual(await look(auto));
   await auto.click();
   // the note wraps by phrase (never 「予 / 約」)
-  await expect(page.locator('dialog[open] .note wbr').first()).toBeAttached();
-  await page.locator('dialog[open] [data-action="cancel"]').click();
+  await expect(page.locator('dialog[open] .ask wbr').first()).toBeAttached();
+  await page.locator('dialog[open] [data-confirm-no]').click();
   await expect(auto).toBeFocused();
   await expect(auto).toHaveAttribute('aria-checked', 'false');
   await auto.click();
-  const on = page.locator('dialog[open] [data-action="on"]');
+  const on = page.locator('dialog[open] [data-confirm-yes]');
   await expect(on).toHaveText('自動で確定する');
   await on.click();
   await expect(auto).toHaveAttribute('aria-checked', 'true');
@@ -401,10 +401,10 @@ test('a poll moving the saved settings under a draft: the notice, 保存 becomes
   await poll(page);
   await expect(save).toHaveText('上書き保存');
   await save.click();
-  const yes = page.locator('dialog[open] [data-action="yes"]');
+  const yes = page.locator('dialog[open] [data-confirm-yes]');
   await expect(yes).toHaveText('上書きする');
   const before = calls.length;
-  await page.locator('dialog[open] [data-action="cancel"]').click();
+  await page.locator('dialog[open] [data-confirm-no]').click();
   expect(calls.length).toBe(before);   // やめる sends nothing
   await save.click();
   await yes.click();

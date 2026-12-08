@@ -171,7 +171,7 @@ test('ごほうび, top to bottom: the header, the rewards, the ベル ledger, t
   const w = sheet(page).locator('[data-wallet]');
   const ys = await w.evaluate((el) => ['.hero', '.shop', '[data-ledger]', '.hist'].map((q) => el.querySelector(q)!.getBoundingClientRect().top));
   for (let i = 1; i < ys.length; i++) expect(ys[i]).toBeGreaterThan(ys[i - 1]);
-  // the buys last (only their erase confirm, a closed dialog, after them)
+  // the buys last (nothing but closed dialogs after them)
   expect(await w.evaluate((el) => [...el.children].filter((c) => c.tagName !== 'DIALOG').at(-1)?.classList.contains('hist'))).toBe(true);
   const toggle = w.locator('[data-hist-toggle]');
   const rows = w.locator('.hist li');

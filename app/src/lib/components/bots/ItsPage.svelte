@@ -22,6 +22,7 @@
   import { tick } from 'svelte';
   import Segmented from '../ui/Segmented.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
+  import Sheet from '../ui/Sheet.svelte';
   import Chip from '../ui/Chip.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { askDiscard, guardForm } from '../ui/discard.svelte.ts';
@@ -488,25 +489,31 @@
   {/if}
 {/snippet}
 
-<ActionSheet name="its.auto" bind:open={askAuto} title={t('its.auto.title')} note={t('its.auto.note')}
-  groups={[[{ id: 'on', label: t('its.auto.on') }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'on' && setAuto(true)} />
+<!-- the asks: Sheet confirms (no ✕, キャンセル + the verb; docs/design.md "Forms and confirms") -->
+<Sheet name="its.auto" bind:open={askAuto} title={t('its.auto.title')}
+  confirm={{ verb: t('its.auto.on'), focusNo: true, onyes: () => ((askAuto = false), setAuto(true)) }}>
+  <p class="ask"><Phrases text={t('its.auto.note')} /></p>
+</Sheet>
 
 <!-- ⋯: 開始 (at once; off without a stay) or 停止 (asks first) -->
 <ActionSheet name="its.menu" bind:open={menuOpen} title={t('its.menu.label')} note={viewOnly ? t('bots.viewOnly') : undefined}
   groups={[[paused ? { id: 'start', label: t('its.ctl.start'), off: running || noDates || viewOnly } : { id: 'stop', label: t('its.ctl.stop'), off: running || viewOnly }]]}
   onpick={(id) => (id === 'start' ? void run('start') : void tick().then(() => (askStop = true)))} />
 
-<ActionSheet name="its.stop" bind:open={askStop} title={t('its.stop.ask')} note={t('its.stop.note')}
-  groups={[[{ id: 'stop', label: t('its.stop.yes'), danger: true }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'stop' && void run('stop')} />
+<Sheet name="its.stop" bind:open={askStop} title={t('its.stop.ask')}
+  confirm={{ verb: t('its.stop.yes'), danger: true, focusNo: true, onyes: () => ((askStop = false), void run('stop')) }}>
+  <p class="ask"><Phrases text={t('its.stop.note')} /></p>
+</Sheet>
 
-<ActionSheet name="its.overwrite" bind:open={askOverwrite} title={t('its.overwrite.title')} note={t('its.overwrite.note')}
-  groups={[[{ id: 'yes', label: t('its.overwrite.yes'), danger: true }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'yes' && overwrite()} />
+<Sheet name="its.overwrite" bind:open={askOverwrite} title={t('its.overwrite.title')}
+  confirm={{ verb: t('its.overwrite.yes'), danger: true, focusNo: true, onyes: () => ((askOverwrite = false), overwrite()) }}>
+  <p class="ask"><Phrases text={t('its.overwrite.note')} /></p>
+</Sheet>
 
 
 <style>
+  /* a confirm's note under its question */
+  .ask { margin: 0; text-align: center; font-size: var(--fs-s); line-height: var(--lh); color: var(--text-soft); }
   .hint { margin: 0 4px; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); }
   :global(.bpage) .hint.bad, :global(.bpage) .late, :global(.bpage) b.bad { color: var(--coral-text); }
   .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); margin: 0 4px; }

@@ -28,6 +28,7 @@
   import type { Foliage } from '#lib/ui-state/season.ts';
   import { RING_FRUITS, GOALS_SHOWN } from '#lib/config/rules.ts';
   import OfficialArt from '../characters/OfficialArt.svelte';
+  import NavButton from '../ui/NavButton.svelte';
   import Fx from '../characters/Fx.svelte';
   import { fruitArt } from '#lib/art.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
@@ -472,6 +473,8 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="detail" data-tree-pop role="status" onpointerdown={() => cue('tick')} {@attach keepInside}>
       <!-- whose tree, then when their data last arrived (it explains a low tree; a soft dot once it is SYNC_LATE_MS old) -->
+      <!-- ✕ on its top edge, as the plate is on the other side (every floating card has one: the tap-out and Esc too) -->
+      <span class="x" data-tree-close><NavButton kind="close" onclick={() => ontoggle?.(false)} /></span>
       <span class="plate"><span class="nm">{person.villagerName}</span>{#if sync}<span class="sync" class:late={sync.late} role="img" aria-label={sync.text} data-sync>{sync.short}</span>{/if}</span>
       <!-- the four goals, a 2 × 2 (🍎 🍐 / 🍑 🍒): the fruit, its mark (a dashed ring; ✓ once met; a yuzu star with
            +N, the day's ベル on it, once its がんばり pays) and today's amount over 「/ the goal」 -->
@@ -572,10 +575,11 @@
   .detail:global([data-tail='up'])::after { bottom: auto; top: -5px; }
   .detail:global([data-tail='none'])::after { display: none; }
   /* whose tree: NH's yuzu nameplate on the bubble's top edge, straight */
+  .x { position: absolute; right: 2px; top: 0; translate: 0 -50%; z-index: 1; display: flex; }
   .plate {
     position: absolute; left: 10px; top: 0; translate: 0 -55%; padding: 3px 10px; border-radius: var(--r-pill);
     background: var(--c-yuzu); color: var(--c-ink); font: 700 var(--fs-s)/1.2 var(--font-ui); box-shadow: 0 2px 0 var(--c-yuzu-lip);
-    max-width: calc(100% - 20px); display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
+    max-width: calc(100% - 20px - var(--hit)); display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
   }
   /* (16px between the two columns, 12px between the rows: the cells' boxes, so the art sits further apart still) */
   .goals { display: grid; grid-template-columns: repeat(2, auto); gap: 12px 16px; margin-bottom: 4px; }

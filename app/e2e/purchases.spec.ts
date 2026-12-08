@@ -1,5 +1,5 @@
 // ごほうびの きろく (at the very bottom of ごほうび, the panel; the old /jar link opens it): the buys, folded under a
-// disclosure, newest first, each erasable by either of us (asked first, キャンセル / 削除); the ベル go back. On `?demo` (no backend, no key). Screenshots at 375x667 and 390x844 (test-results/purchases-*.png).
+// disclosure, newest first, each erasable by either of us (at once, 取り消す on the banner); the ベル go back. On `?demo` (no backend, no key). Screenshots at 375x667 and 390x844 (test-results/purchases-*.png).
 import { expect, test, type Page } from './fixtures.ts';
 
 /** The topmost sheet (a confirm over the panel). */
@@ -52,18 +52,10 @@ test('buy → it heads the history → erase it (削除) → the ベル come bac
   await expect(first).toContainText(/−40\sベル/);
   await expect(hist.locator('li')).toHaveCount(Math.min(rowsBefore + 1, 10));
 
-  // キャンセル: nothing changes
-  await first.getByRole('button', { name: /おやつの買い物を削除/ }).click();
-  await expect(sheet(page)).toContainText('この買い物を削除しますか？');
-  await expect(sheet(page)).toContainText(/40\sベルが戻ります/);
-  await sheet(page).getByRole('button', { name: 'キャンセル' }).click();
-  await expect(page.locator('dialog[open]')).toHaveCount(1); // the panel stays
-  await expect.poll(() => balance(page)).toBe(before - 40);
-
-  // 削除: the line goes and the ベル come back (with とりけす on the banner)
+  // ✕: at once (no ask), the line goes and the ベル come back, with とりけす on the banner
   const id = await first.getAttribute('data-spend');
   await first.getByRole('button', { name: /おやつの買い物を削除/ }).click();
-  await sheet(page).getByRole('button', { name: '削除', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(1); // the panel alone: no confirm
   await expect.poll(() => balance(page)).toBe(before);
   await expect(hist.locator(`li[data-spend="${id}"]`)).toHaveCount(0);
   await expect(page.getByText(/おやつを削除しました \+40\sベル/)).toBeVisible();
@@ -86,7 +78,6 @@ test('either of us can erase any buy, the partner\'s too: its ベル go back to 
   const row = hist.locator('li').filter({ hasText: partnerName }).first();
   const price = Number((await row.locator('.amt').innerText()).replace(/\D/g, ''));
   await row.locator('button.x').click();
-  await sheet(page).getByRole('button', { name: '削除', exact: true }).click();
   await expect.poll(partner).toBe(before + price);
   expect(await balance(page)).toBe(mine);
 });
@@ -105,9 +96,7 @@ for (const vp of [{ width: 375, height: 667 }, { width: 390, height: 844 }]) {
     expect(await hist.locator('li').count()).toBeGreaterThan(10);
     await noOverlap(page);
     await hist.locator('li').first().locator('button.x').click();
-    await expect(sheet(page).getByRole('button', { name: '削除', exact: true })).toBeVisible();
-    if (process.env.SHOTS) await page.waitForTimeout(800); // the sheet's slide-in, for the screenshot
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/purchases-confirm-${vp.width}x${vp.height}.png` });
+    await expect(page.getByRole('button', { name: '取り消す' })).toBeVisible();
   });
 }
 
@@ -129,8 +118,6 @@ test('from 2026-11-11 00:00 (PRICE_HALVED_MS): the rewards at 20 / 35, a buy spe
   const first = hist.locator('li').first();
   await expect(first).toContainText(/−20\sベル/);
   await first.getByRole('button', { name: /おやつの買い物を削除/ }).click();
-  await expect(sheet(page)).toContainText(/20\sベルが戻ります/);
-  await sheet(page).getByRole('button', { name: '削除', exact: true }).click();
   await expect.poll(() => balance(page)).toBe(mine);
   expect(await partner()).toBe(theirs);
 });

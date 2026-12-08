@@ -234,7 +234,8 @@ export class LiveBackend implements Backend {
       h.status = 'ready';
       log('auth.lost', { from: 'refresh' }, 2);
       persistLog();
-      await goto(resolve('/pair'));
+      // (replacing this page: back never returns to an island that can't load without its key)
+      await goto(resolve('/pair'), { replaceState: true });
       return;
     }
     // offline is the phone's (a train, a lift): info; anything else a warning
@@ -489,7 +490,8 @@ export class LiveBackend implements Backend {
     if (r.error === 'unauthorized') {
       log('auth.lost', { from: 'flush' }, 2);
       persistLog();
-      await goto(resolve('/pair'));
+      // (replacing this page: back never returns to an island that can't load without its key)
+      await goto(resolve('/pair'), { replaceState: true });
       return;
     }
     if (r.error) this.#host.offline = true;
