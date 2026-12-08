@@ -8,7 +8,7 @@
 //   (a secret the health workflow holds: it reads counts, nothing else).
 // - `relaySink`: the relay's own events to the object, best effort, never in a reply's path; once the relay's day is
 //   capped it sends only errors and the rows counted until midnight (per isolate).
-import { bearerOf, corsRoute, tokenOk } from './auth.ts';
+import { bearerOf, corsRoute, jsonReply, tokenOk } from './auth.ts';
 import { textCapped } from './body.ts';
 import { LOG_BODY_MAX } from '../../app/src/lib/contract/log.ts';
 import { errName, type RelayEvent } from './log.ts';
@@ -38,7 +38,7 @@ const MAX_CHARS = LOG_BODY_MAX * 2;
 export async function logRoute(req: Request, env: LogEnv, log: () => LogRoom): Promise<Response> {
   const headers = corsRoute(req, env.allowed, 'Content-Type');
   if (headers instanceof Response) return headers;
-  const json = (o: object) => new Response(JSON.stringify(o), { headers: { ...headers, 'Content-Type': 'application/json' } });
+  const json = jsonReply(headers);
   // (read no further than the cap: a chunked body has no Content-Length to refuse it by)
   const text = await textCapped(req, MAX_CHARS);
   if (text === null) return json({ ok: false, error: 'too_large' });

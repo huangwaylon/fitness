@@ -6,9 +6,8 @@
 // Google's details on each place (DET_COLS, admin places_details from places-details.yml).
 // Free of the Workers runtime (test/places.test.ts). The list's contents are logged nowhere: counts and classes only.
 import type { Sql } from './store.ts';
-import { corsOf, bearerOf } from './auth.ts';
+import { keyedRoute, type KeyedEnv } from './auth.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import type { Who } from '../../app/src/lib/contract/api.ts';
 import type { RelayEvent } from './log.ts';
 import { tzOf } from './tz.ts';
 import {
@@ -831,22 +830,14 @@ export function cronLog(r: TickOut, syncedAt: number | null, now: number, prev: 
  *  same payload for each), CORS for our origins. `POST /places/sync` fetches nothing (places-pull.yml is the list's
  *  only reader): the status, for app builds that still ask it. No ETag: the app reads deltas (`?since=`,
  *  a couple of hundred bytes when nothing changed), the whole only without a copy; Cloudflare compresses it (~200 KB). */
-export async function placesRoute(req: Request, path: string, env: {
-  allowed: string;
-  roleOf(key: string): Who | null;
+export async function placesRoute(req: Request, path: string, env: KeyedEnv & {
   read(since: number | null): Promise<{ body: string }>;
   status(): Promise<PlacesStatus>;
   pics(id: string): Promise<string[]>;
 }): Promise<Response> {
-  const cors = corsOf(req.headers.get('Origin'), env.allowed);
-  if (!cors) return new Response('forbidden', { status: 403 });
-  const base = { ...cors, 'Cache-Control': 'private, no-cache' };
-  const method = path === '/places/sync' ? 'POST' : 'GET';
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...base, 'Access-Control-Allow-Methods': method, 'Access-Control-Allow-Headers': 'Authorization', 'Access-Control-Max-Age': '86400' } });
-  if (req.method !== method) return new Response('method not allowed', { status: 405, headers: { ...base, Allow: method } });
-  const json = (body: string, status = 200) => new Response(body, { status, headers: { ...base, 'Content-Type': 'application/json' } });
-  const role = env.roleOf(bearerOf(req));
-  if (!role) return json('{"ok":false,"error":"unauthorized"}', 401);
+  const k = keyedRoute(req, env, { method: path === '/places/sync' ? 'POST' : 'GET', allow: 'Authorization', cache: 'private, no-cache' });
+  if (k instanceof Response) return k;
+  const { json } = k;
   try {
     if (path === '/places/pics') {
       const id = new URL(req.url).searchParams.get('id') ?? '';

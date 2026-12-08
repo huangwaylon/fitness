@@ -12,8 +12,8 @@ import { IslandLog } from './logObject.ts';
 import { adminRoute, apiRoute, pairLimiter } from './storeRoute.ts';
 import { logHealthRoute, logRoute } from './logRoute.ts';
 import { logDo, record, room, sinkOf } from './objects.ts';
-import { sttRoute, type SttAi } from './sttRoute.ts';
-import { gradeRoute, type GradeAi } from './gradeRoute.ts';
+import { STT_DAY_MAX, sttRoute, type SttAi } from './sttRoute.ts';
+import { GRADE_DAY_MAX, gradeRoute, type GradeAi } from './gradeRoute.ts';
 import { HIKE_DAY_MAX, hikeRoute } from './hikeRoute.ts';
 import { isPushPath, pushRoute } from './pushRoute.ts';
 import { HIKE, HIMG_DAY_MAX, IMG_DAY_MAX, imgGetRoute, imgPostRoute } from './img.ts';
@@ -437,6 +437,10 @@ export default {
     const url = new URL(req.url);
     const logObj = () => logDo(env);
     const log = sinkOf(env, (p) => ctx.waitUntil(p));
+    // the keyed routes' common env: the app's origins, whose a key is, the log; `cap`: a role's calls a UTC day (log.ts
+    // spend, false when spent or the log failing)
+    const keyed = { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k: unknown) => roleOfKey(k, env), log, now: Date.now };
+    const cap = (prefix: string, max: number) => (r: Who) => logObj().spend(`${prefix}:${r}`, max).catch(() => false);
     if (url.pathname === '/health') {
       // the real weather's age (the runbook, the smoke test): never in the way of the health itself; asked of the room
       // at most once a minute per isolate (an anonymous URL: a flood spends Worker requests, not the room's)
@@ -450,39 +454,30 @@ export default {
       return Response.json({ ok: true, v: LIVE_V, versions: LIVE_VS, sha: env.COMMIT ?? null, t: Date.now(), wx, cronAt }, { headers: { 'Cache-Control': 'no-store' } });
     }
     // (a keyless `health` that answered ok, the health workflow's every 30 min: no row, ~60 a day that said nothing)
-    if (url.pathname === '/api') return apiRoute(req, env.ALLOWED_ORIGINS ?? '', () => record(env), (m, ms) => (m.action === 'health' && m.st === 'ok') || log([reqEvent(m, ms)]), { KEY_A: env.KEY_A, KEY_B: env.KEY_B, KEY_C: env.KEY_C }, pairIp);
-    if (url.pathname === '/log') {
-      return logRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', off: env.LOG_OFF === '1', roleOf: (k) => roleOfKey(k, env), now: Date.now }, logObj);
-    }
-    if (url.pathname === '/stt') return sttRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', off: env.STT_OFF === '1', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`stt:${r}`, Number(env.STT_DAY_MAX) || 100), ai: env.AI, log, now: Date.now });
-    if (url.pathname === '/img') {
-      return imgPostRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`img:${r}`, Number(env.IMG_DAY_MAX) || IMG_DAY_MAX), put: (r, id, b) => record(env).imgPut(r, id, b), log, now: Date.now });
-    }
+    if (url.pathname === '/api') return apiRoute(req, keyed.allowed, () => record(env), (m, ms) => (m.action === 'health' && m.st === 'ok') || log([reqEvent(m, ms)]), { KEY_A: env.KEY_A, KEY_B: env.KEY_B, KEY_C: env.KEY_C }, pairIp);
+    if (url.pathname === '/log') return logRoute(req, { ...keyed, off: env.LOG_OFF === '1' }, logObj);
+    if (url.pathname === '/stt') return sttRoute(req, { ...keyed, off: env.STT_OFF === '1', spend: cap('stt', Number(env.STT_DAY_MAX) || STT_DAY_MAX), ai: env.AI });
+    if (url.pathname === '/img') return imgPostRoute(req, { ...keyed, spend: cap('img', Number(env.IMG_DAY_MAX) || IMG_DAY_MAX), put: (r, id, b) => record(env).imgPut(r, id, b) });
     // the keyless public routes' gate (gate.ts): the account's day, then the network's minute, before any object
     const gated = (route: GateRoute, path: 'share' | 'sharep' | 'img' | 'himg') => (ip: string) => {
       const out = publicGate(env, ctx, log)(route, ip);
       if (out) refusal('gate.refused', out === 503 ? 'day' : 'net', log, undefined, path);
       return out;
     };
-    if (url.pathname.startsWith('/img/')) return imgGetRoute(req, url.pathname.slice(5), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).imgGet(id), gate: (r) => gated('img', 'img')(ipOf(r)) });
+    if (url.pathname.startsWith('/img/')) return imgGetRoute(req, url.pathname.slice(5), { allowed: keyed.allowed, get: (id) => record(env).imgGet(id), gate: (r) => gated('img', 'img')(ipOf(r)) });
     // トレイル's photos (img.ts HIKE): their own table, caps and day's count
-    if (url.pathname === '/himg') {
-      return imgPostRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`himg:${r}`, Number(env.HIMG_DAY_MAX) || HIMG_DAY_MAX), put: (r, id, b) => record(env).himgPut(r, id, b), log, now: Date.now, kind: HIKE });
-    }
-    if (url.pathname.startsWith('/himg/')) return imgGetRoute(req, url.pathname.slice(6), { allowed: env.ALLOWED_ORIGINS ?? '', get: (id) => record(env).himgGet(id), gate: (r) => gated('img', 'himg')(ipOf(r)) });
-    if (url.pathname === '/grade') return gradeRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', off: env.GRADE_OFF === '1', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`grade:${r}`, Number(env.GRADE_DAY_MAX) || 250), ai: env.AI, log, now: Date.now });
-    if (url.pathname === '/hiking') return hikeRoute(req, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), spend: (r) => logObj().spend(`hike:${r}`, HIKE_DAY_MAX), fetch: (u, i) => fetch(u, i), log, now: Date.now });
-    if (isPushPath(url.pathname)) return pushRoute(req, url.pathname, { allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), op: (op, who, b) => record(env).pushOp(op, who, b) });
+    if (url.pathname === '/himg') return imgPostRoute(req, { ...keyed, spend: cap('himg', Number(env.HIMG_DAY_MAX) || HIMG_DAY_MAX), put: (r, id, b) => record(env).himgPut(r, id, b), kind: HIKE });
+    if (url.pathname.startsWith('/himg/')) return imgGetRoute(req, url.pathname.slice(6), { allowed: keyed.allowed, get: (id) => record(env).himgGet(id), gate: (r) => gated('img', 'himg')(ipOf(r)) });
+    if (url.pathname === '/grade') return gradeRoute(req, { ...keyed, off: env.GRADE_OFF === '1', spend: cap('grade', Number(env.GRADE_DAY_MAX) || GRADE_DAY_MAX), ai: env.AI });
+    if (url.pathname === '/hiking') return hikeRoute(req, { ...keyed, spend: cap('hike', HIKE_DAY_MAX), fetch: (u, i) => fetch(u, i) });
+    if (isPushPath(url.pathname)) return pushRoute(req, url.pathname, { ...keyed, op: (op, who, b) => record(env).pushOp(op, who, b) });
     if (url.pathname === '/places' || url.pathname === '/places/pics' || url.pathname === '/places/status' || url.pathname === '/places/sync') {
       const store = record(env);
-      return placesRoute(req, url.pathname, {
-        allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), read: (s) => store.placesRead(s), status: () => store.placesStatus(),
-        pics: (id) => store.placesPics(id)
-      });
+      return placesRoute(req, url.pathname, { ...keyed, read: (s) => store.placesRead(s), status: () => store.placesStatus(), pics: (id) => store.placesPics(id) });
     }
     if (url.pathname === '/jobs') {
       return jobsRoute(req, {
-        allowed: env.ALLOWED_ORIGINS ?? '', roleOf: (k) => roleOfKey(k, env), read: () => record(env).jobsRead(),
+        ...keyed, read: () => record(env).jobsRead(),
         usage: () => cfUsage(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token: env.CF_ANALYTICS_TOKEN, log: (e) => log([e]) })
       });
     }
@@ -500,7 +495,7 @@ export default {
     });
     if (url.pathname === '/admin') return adminRoute(req, () => record(env), { KEY_A: env.KEY_A, KEY_B: env.KEY_B, PLACES_KEY: env.PLACES_KEY }, Date.now, (why) => refusal('admin.refused', why, log));
     if (url.pathname !== '/room') return new Response('not found', { status: 404 });
-    if (!originAllowed(req.headers.get('Origin'), env.ALLOWED_ORIGINS ?? '')) return refusal('room.refused', 'origin', log, new Response('forbidden', { status: 403 }));
+    if (!originAllowed(req.headers.get('Origin'), keyed.allowed)) return refusal('room.refused', 'origin', log, new Response('forbidden', { status: 403 }));
     if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return refusal('room.refused', 'upgrade', log, new Response('expected a WebSocket', { status: 426 }));
     const adm = await admission(req, env, Date.now());
     if (!adm) return refusal('room.refused', 'ticket', log, new Response('forbidden', { status: 403 }));

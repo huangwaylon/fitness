@@ -14,6 +14,8 @@ import { errName } from './log.ts';
 
 /** 10 s of 16 kHz 16-bit mono and its header, with room. */
 export const STT_MAX = 340_000;
+/** A role's calls a UTC day (`STT_DAY_MAX` overrides). */
+export const STT_DAY_MAX = 100;
 export const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
 
 /** What the route needs from Workers AI (the `AI` binding). */
@@ -50,7 +52,7 @@ export function sttRoute(req: Request, env: SttEnv): Promise<Response> {
     if (!bytes) return log(413, STT_MAX + 1, 'too_large');
     if (!bytes.length) return warm();
     if (!isWav(bytes)) return log(400, bytes.length, 'bad_request');
-    if (!(await env.spend(role).catch(() => false))) return log(429, bytes.length, 'capped');
+    if (!(await env.spend(role))) return log(429, bytes.length, 'capped');
     try {
       const a0 = env.now();
       const out = heard(await ai.run(STT_MODEL, { audio: base64(bytes), language: 'en' }));

@@ -52,15 +52,38 @@ export function preflight(headers: Record<string, string>, methods: string, allo
   return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Allow-Methods': methods, 'Access-Control-Allow-Headers': allow, 'Access-Control-Max-Age': '86400' } });
 }
 
-/** A page-facing POST route's opening: refused (403) off an allowed origin, the preflight (204, `allow`: the request
- *  headers allowed), 405 for any other method; else the headers to answer with (CORS, no-store). */
-export function corsRoute(req: Request, allowed: string, allow: string): Record<string, string> | Response {
+/** A page-facing route's opening: refused (403) off an allowed origin, the preflight (204, `allow`: the request headers
+ *  allowed), 405 for any method but `method`; else the headers to answer with (CORS, Cache-Control `cache`). */
+export function corsRoute(req: Request, allowed: string, allow: string, method: 'GET' | 'POST' = 'POST', cache = 'no-store'): Record<string, string> | Response {
   const cors = corsOf(req.headers.get('Origin'), allowed);
   if (!cors) return new Response('forbidden', { status: 403 });
-  const headers = { ...cors, 'Cache-Control': 'no-store' };
-  if (req.method === 'OPTIONS') return preflight(headers, 'POST', allow);
-  if (req.method !== 'POST') return new Response('method not allowed', { status: 405, headers: { ...headers, Allow: 'POST' } });
+  const headers = { ...cors, 'Cache-Control': cache };
+  if (req.method === 'OPTIONS') return preflight(headers, method, allow);
+  if (req.method !== method) return new Response('method not allowed', { status: 405, headers: { ...headers, Allow: method } });
   return headers;
+}
+
+/** A JSON reply with `headers` (a string body sent as it is). */
+export const jsonReply = (headers: Record<string, string>) => (body: object | string, status = 200): Response =>
+  new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
+
+/** What a keyed route is given: the page origins allowed and whose a key is (roleOfKey). */
+export interface KeyedEnv {
+  allowed: string;
+  roleOf(key: string): Who | null;
+}
+
+/** A page-facing route a person's key opens (`Authorization: Bearer <key>`, the guest's too): corsRoute's opening
+ *  (`allow` by default `Authorization, Content-Type`), then `off` (503 `off`), then the key (401 `unauthorized`); else
+ *  the role, the headers and their JSON reply. */
+export function keyedRoute(req: Request, env: KeyedEnv, o: { method?: 'GET' | 'POST'; allow?: string; cache?: string; off?: boolean } = {}): { role: Who; headers: Record<string, string>; json: ReturnType<typeof jsonReply> } | Response {
+  const headers = corsRoute(req, env.allowed, o.allow ?? 'Authorization, Content-Type', o.method, o.cache);
+  if (headers instanceof Response) return headers;
+  const json = jsonReply(headers);
+  if (o.off) return json({ ok: false, error: 'off' }, 503);
+  const role = env.roleOf(bearerOf(req));
+  if (!role) return json({ ok: false, error: 'unauthorized' }, 401);
+  return { role, headers, json };
 }
 
 /** The token of a request's `Authorization: Bearer <token>` ('' without one). */

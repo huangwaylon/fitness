@@ -4,8 +4,8 @@
 // (`GET /share/p/…`: sharePicRoute, ShareCore.pic), the friends' day's budget (every share's reads together, and one
 // share's), the day's salt for the visitors' hashes, the 03:00 sweep of ended links, and the backup's rows. Free of the
 // Workers runtime (test/share.test.ts).
-import { corsOf, corsRoute, originAllowed } from './auth.ts';
-import { readCapped } from './body.ts';
+import { corsOf, corsRoute, jsonReply, originAllowed } from './auth.ts';
+import { textCapped } from './body.ts';
 import type { Sql } from './store.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { ISO_AT, isWho, type Fail, type Who } from '../../app/src/lib/contract/api.ts';
@@ -583,18 +583,17 @@ type Gate = (ip: string) => 503 | 429 | null;
  *  of the token's shape is GONE here, with no request to the record. Else the record's answer (`read`; `spent`: `stop`
  *  shut for the day), `no-store`. */
 export async function shareRoute(req: Request, allowed: string, read: (i: ShareReadIn) => Promise<{ status: number; reply: ShareReadReply; spent?: true }>, gate?: Gate, stop?: ShareStop): Promise<Response> {
-  if (!req.headers.get('Origin') || !corsOf(req.headers.get('Origin'), allowed)) return new Response('forbidden', { status: 403 });
+  if (!req.headers.get('Origin')) return new Response('forbidden', { status: 403 });
   const headers = corsRoute(req, allowed, 'Content-Type');
   if (headers instanceof Response) return headers;
-  const json = (reply: ShareReadReply, status = 200) => new Response(JSON.stringify(reply), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
+  const json: (reply: ShareReadReply, status?: number) => Response = jsonReply(headers);
   if (stop?.shut) return json(BUSY, 503);
   // (the account's day or this network past the gate's (gate.ts): busy, before the body and the record)
   const shut = gate?.(req.headers.get('CF-Connecting-IP') ?? '');
   if (shut) return json(BUSY, shut);
   // (read no further than the cap, a body without a Content-Length too)
-  const bytes = await readCapped(req, SHARE_READ_MAX * 4);
-  const text = bytes ? new TextDecoder().decode(bytes) : '';
-  if (!bytes || text.length > SHARE_READ_MAX) return json(GONE);
+  const text = await textCapped(req, SHARE_READ_MAX);
+  if (text === null) return json(GONE);
   let b: unknown;
   try {
     b = JSON.parse(text);

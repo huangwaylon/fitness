@@ -12,7 +12,7 @@
 // edge (the full picture and its thumb), at most HIMG_MAX bytes, HIMG_LIVE_MAX rows a person, HIMG_DAY_MAX uploads a
 // role a UTC day; the sweep keeps what a standing `hike_pic` names. Not in the nightly dump (hikeBak.ts backs them up).
 // Free of the Workers runtime (test/img.test.ts, test/himg.test.ts).
-import { bearerOf, corsOf, corsRoute } from './auth.ts';
+import { corsOf, keyedRoute, type KeyedEnv } from './auth.ts';
 import { readCapped } from './body.ts';
 import type { RelayEvent } from './log.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
@@ -265,10 +265,8 @@ export async function imgLoad(sql: ImgSql, r: unknown[], isWho: (v: unknown) => 
 
 // ---------------------------------------------------------------- the Worker's routes
 
-export interface ImgEnv {
-  allowed: string;
-  roleOf(key: string): Who | null;
-  /** One of the role's uploads today (log.ts spend), or false when spent. */
+export interface ImgEnv extends KeyedEnv {
+  /** One of the role's uploads today (index.ts capOf: log.ts spend), false when spent; never rejects. */
   spend(role: Who): Promise<boolean>;
   put(role: Who, id: string, b: Uint8Array): Promise<{ ok: true; dup?: true } | { ok: false; error: ImgErr }>;
   log(evs: RelayEvent[]): void;
@@ -279,16 +277,14 @@ export interface ImgEnv {
 
 /** `POST /img?id=` (`/himg?id=`: HIKE): an upload (above). Logged: its size, time and outcome (never the id). */
 export async function imgPostRoute(req: Request, env: ImgEnv): Promise<Response> {
-  const headers = corsRoute(req, env.allowed, 'Authorization, Content-Type');
-  if (headers instanceof Response) return headers;
+  const key = keyedRoute(req, env);
+  if (key instanceof Response) return key;
   const t0 = env.now();
-  const json = (status: number, o: object) => new Response(JSON.stringify(o), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
-  const role = env.roleOf(bearerOf(req));
-  if (!role) return json(401, { ok: false, error: 'unauthorized' });
+  const { role, json } = key;
   const k = env.kind ?? FOOD, hike = k.table === 'hike_img';
   const done = (status: number, inB: number, err?: ImgErr, dup?: boolean) => {
     env.log([{ e: 'img', l: err && err !== 'cap' ? 2 : 1, role, d: { ms: env.now() - t0, inB, ok: !err, ...(err ? { err } : {}), ...(dup ? { dup } : {}), ...(hike ? { k: 'hike' } : {}) } }]);
-    return json(status, err ? { ok: false, error: err } : { ok: true, ...(dup ? { dup } : {}) });
+    return json(err ? { ok: false, error: err } : { ok: true, ...(dup ? { dup } : {}) }, status);
   };
   const id = new URL(req.url).searchParams.get('id');
   if (!isImgId(id)) return done(400, 0, 'bad_id');
@@ -297,7 +293,7 @@ export async function imgPostRoute(req: Request, env: ImgEnv): Promise<Response>
   const b = await readCapped(req, k.max);
   if (!b) return done(413, k.max + 1, 'too_large');
   if (imgKind(b) !== ct) return done(415, b.length, 'bad_type');
-  if (!(await env.spend(role).catch(() => false))) return done(429, b.length, 'cap');
+  if (!(await env.spend(role))) return done(429, b.length, 'cap');
   try {
     const r = await env.put(role, id, b);
     if (!r.ok) return done(r.error === 'cap' ? 429 : r.error === 'too_large' ? 413 : 400, b.length, r.error);
