@@ -9,9 +9,9 @@
 //   node scripts/deploy-keep.ts <site dir> <live site URL>
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { MAX_KEPT } from '../src/lib/static-budget.ts';
 
 export const KEEP_MS = 3 * 24 * 3600_000;
-const MAX_KEPT = 3000;
 const KEPT_FILE = '_app/kept.json';
 
 export type Kept = Record<string, number>;

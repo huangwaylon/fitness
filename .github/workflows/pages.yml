@@ -261,6 +261,7 @@ jobs:
             app/scripts/deploy-order.ts
             app/scripts/deploy-quiet.ts
             app/scripts/deploy-keep.ts
+            app/src/lib/static-budget.ts
             app/scripts/relay-first.ts
             .github/deploy/
           sparse-checkout-cone-mode: false

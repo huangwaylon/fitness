@@ -31,7 +31,7 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 A push touching `app/**` runs *Deploy UI* (`pages.yml`, [testing.md](testing.md#ci-githubworkflowspagesyml)) with
 repo secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (*Cloudflare Pages → Edit*). By hand from `app/`: `npm run
 build`, `npx wrangler pages deploy build-pages --project-name island-fund --branch main`. `404.html` is `index.html` on
-purpose (the stale-chunk reload needs a real 404). Not served: re-run the job. Before a model change: `npm run bench`.
+purpose (the stale-chunk reload needs a real 404). The build fails on a file over 20 MiB or past Pages' 20,000 files with the 3,000 kept chunks (`scripts/pages-files.ts`; static/'s share: `lib/static-budget.ts`). Not served: re-run the job. Before a model change: `npm run bench`.
 
 ## 2. Check the backend
 ```sh
