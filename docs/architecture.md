@@ -25,8 +25,8 @@ One page: the parts, how data moves, where the code is, what limits it; detail i
   relays live intents (walks, catches, presence) and keeps the Tokyo weather. `IslandLog` is the capped, allow-listed
   log and counts the day's rows read and written. [backend.md](backend.md); operating it: [ops/runbook.md](ops/runbook.md).
 - **お金** (the couple's shared expenses, members only) rides the same record as `fin_*` events; besides its island
-  sheet it is its own home-screen app at `/money/` (own manifest, worker and cache; a desk view when wide); ported from the
-  old shared-expense app, the record its only copy ([finance.md](finance.md); its tools: [finance-runbooks.md](finance-runbooks.md)).
+  sheet it is its own home-screen app at `/money/` (own manifest, worker and cache; a desk view when wide); the record
+  is its only copy ([finance.md](finance.md); its tools: [finance-runbooks.md](finance-runbooks.md)).
 - **Health data** arrives from each iPhone's Shortcut ([ops/shortcut-health-sync.md](ops/shortcut-health-sync.md)).
 - **The bots** are separate Workers on the same account: `gym-bot` ([gym/README.md](../gym/README.md)) and the ITS
   booker ([its/README.md](../its/README.md)); the app's ボット sheet reads them and the relay's `/jobs` ([bots.md](bots.md)).

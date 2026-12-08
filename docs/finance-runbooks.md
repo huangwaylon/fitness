@@ -1,50 +1,72 @@
 # お金: runbooks
 
-How to run the money's tools ([finance](finance.md) is the model). Every command from `relay/`; counts on the
-terminal, details in 0600 files under `~/.config/island-fund/`, never in the repo or a log. `--test` aims a tool at
-the test relay, `--owner B` at B's own data where a tool takes it.
-
-## Went live 2026-12-07
-The record is the money's only copy: what a member writes (the phone, the desk, its import, `fin-rules`) is the
-truth, and nothing rebuilds it. Retired with the cutover: the sources tool (`fin-sources.ts`, `scripts/fin/`: the old
-app's sheet, its token, the old seed and its ids, the parity plan, `--wipe`), the admin's `fin_reset` and its flag,
-the bank lines' UUID keys, the rules' shape before ids, and fin_log's `imp` writer. The old app's sheet is no source
-any more; a row added there now is typed into お金 by hand.
+Procedures for the money ([finance](finance.md) is the model). Commands run from `relay/`. They print counts on the
+terminal; details go to 0600 files under `~/.config/island-fund/`, never the repo or a log. `--test` aims a tool at
+the test relay; `--owner B` at B's own data where a tool takes it.
 
 ## Monthly import
-Each month, on the desk: 取り込み, the account's statement (Sony Bank: FutsuRireki*.csv, any overlap with the last
-one), review, Import ([finance](finance.md#the-desks-import)). The same file again sends nothing; a new line a rule
-names is decided by it, any other waits in Bank as pending. Then Bank's pending lines: a rule for the shops that
-come back (below), Apply rules to pending, the rest by hand. Undo import puts a whole run back. A chain break or a
-`differs` line: read its reason; never force it in.
+1. On the desk, open **Import** and drop the account's statement (Sony Bank: `FutsuRireki*.csv`). Overlap with the
+   last file is fine; decided lines send nothing.
+2. Review. Lines a rule decides are ticked or left out already. Suggestions show their reason; click to accept.
+3. A chain break or a `differs` line: read its reason and fix the cause (a missing statement, a deleted entry). Never
+   force it in.
+4. Press **Import**. If the confirm warns about today's database writes, import after 09:00 JST.
+5. In **Bank**, work the pending lines: write a rule for shops that come back (next section), then **Apply rules to
+   pending**, then the rest by hand.
+
+**Undo import** puts the whole last run back.
 
 ## Import rules CLI
-`scripts/fin-rules.ts`, the owner's terminal over the same module as the desk (`contract/finRules.ts`); a write is one
-`fin_r` op, the desk's.
-- `preview --csv sony=<f> [--rules <proposed.json>]` (read only): the file staged through the shared core
-  (`lib/finance/import/`), the new and pending lines counted by where their default comes from (link, rule, past,
-  default) and by step, each rule's lines, what a proposed file would change, and the pending lines no rule names, by
-  merchant: what to write a rule for.
-- `add --match "A, B" --personal` (or `--shared <bp>`, `--not-spending`; `--in` / `--out`, `--acct sony`, `--cat <c>`,
-  `--first`); without `--match`, a default for every line of `--in` / `--out` (money in's: add it last). Then
-  `preview` again.
-- `list`; `remove <n|id|pattern>`; `export <f>` / `import <f> [--yes]` (0600, outside the repo; the diff shown first,
-  `--yes` writes).
+Amend rules together: preview, change, preview again. `scripts/fin-rules.ts` uses the desk's own module
+(`contract/finRules.ts`); every write is one `fin_r` op. Settings → Import rules on the desk does the same.
+1. `node scripts/fin-rules.ts preview --csv sony=<file> [--rules <proposed.json>]` (read only). Shows the new and
+   pending lines by where their default comes from (link, rule, past, default), each rule's lines, what a proposed
+   file would change, and the pending merchants no rule names, most first.
+2. Change:
+   - `add --match "A, B" (--shared <bp> | --personal | --not-spending) [--in | --out] [--acct sony] [--cat <c>] [--first]`.
+     Without `--match` it is a default for every line of `--in` / `--out`; add it last.
+   - `remove <n | id | pattern>`; `list` numbers them.
+   - `export <f>`, edit, `import <f>` (shows the diff), `import <f> --yes` (writes). Keep the file outside the repo.
+3. `preview` again and check the counts moved as intended.
+
+## Categories
+Categories come from Settings alone. On the desk: **Settings** → Edit the list → **Save**. Renaming or removing a
+category in use offers to move its rows (entries, recurring costs, your bank lines, your rules) to another; the move
+is counted and goes in the same save. **Revert** drops every unsaved change. A row whose category Settings lacks stays
+editable and shows up as `uncat` in the nightly check until moved.
 
 ## Nightly check
-The check runs at 03:00 (`relay/src/nightly.ts`; what it holds: [finance](finance.md#the-nightly-check)); now by hand:
-`node scripts/record.ts fincheck` (read only, unless `ack`).
-- **A drift** (the `alert` issue, `/health/log` `finDrift`): `fincheck` names the slots, the digest or the links
-  (names only). A slot's drift clears when the slot is put right; a digest drift (a past fin_log row changed) stays
-  till the log is put back from a backup (below) or, looked into and understood, `fincheck ack` re-anchors the head.
-- **`uncat`, `links.amt`:** counted, never a drift; Settings' category move or the Bank tab puts them right.
+`fincheck` runs at 03:00. By hand: `node scripts/record.ts fincheck` (read only).
+- **Alert** (the `alert` issue; `/health/log` `finDrift`): run `fincheck`; it names the drifted slots, the digest or
+  the links.
+- **A slot drift** (a slot differs from its last fin_log row) clears once the slot is put right.
+- **A link drift** (an entry linked twice by one owner, or sign/payer disagreeing): fix the line in the Bank tab.
+- **A digest drift** means a past fin_log row changed. Restore the log from a backup (below), or, once understood,
+  `node scripts/record.ts fincheck ack` to re-anchor the head.
+- **`uncat`, `links.amt`** are counts, never drifts. Settings' category move or the Bank tab fixes them.
 
-## Backups and restore
-- **Backups** ([runbook §6](ops/runbook.md#6-backups)): the nightly encrypted dump holds every `fin_*` row and
-  fin_log; `node scripts/record.ts verify-dump [date]` checks fin_log beside the money rows, no longer than the live
-  one, its SHA-256 to the dump's `finHead`.
-- **Restore, point-in-time first:** within 30 days `record.ts bookmark <ms>` from before the bad change, then
-  `restore <bookmark>` ([runbook §9](ops/runbook.md#9-the-record)): the whole record goes back, the money with its log
-  and digest whole (other parts' later changes go too). Past PITR, `load <dump>` into an empty record, then `rev`.
-  Either way `fincheck` after: clean, or a digest drift to `ack` once the restored log is the one wanted. Never put
-  the money back by rebuilding it from statements.
+## Restore
+1. **Point-in-time first** (within 30 days): `node scripts/record.ts bookmark <ms>` from before the bad change, then
+   `restore <bookmark>` ([runbook §9](ops/runbook.md#9-the-record)). The whole record goes back, the money with its
+   log and digest whole; other features' later changes go too.
+2. **From a dump** (past PITR): check it first with `verify-dump [date]` (no never-deleted table, `metrics` or
+   `fin_log`, above the live record's; fin_log matches the dump's `finHead`). Then `load <dump>` into an empty record
+   and `rev`. `load` skips rows it already has, so a big load can stop when the day's free writes run low and resume
+   after the 09:00 JST reset, spread over nights.
+3. Either way, run `fincheck` after: clean, or a digest drift to `ack` once the restored log is the one wanted.
+
+Never rebuild the money from statements.
+
+## Rotate a key and re-pair
+1. Rotate the member's key ([runbook §3](ops/runbook.md#3-rotate-a-key)). Every お金 app and desk on the old key stops
+   at once.
+2. On each device: in the island's お金, 設定 → ホームに追加 shows a pairing code (5 minutes, single use). Type it on
+   the /money app or desk, or paste the new key.
+
+## An import that fails partway
+Each group is all or none, and a line is never split across groups, so the record holds whole lines only. The desk
+names the group that stopped and how many went in.
+- **Finish it:** fix the cause (offline, `budget` near the daily write cap, a refused op's reason), then import the
+  same file again. Lines already in are decided and send nothing; the rest go.
+- **Or back it out:** **Undo import** puts back every group the run got in (the run is kept on this computer before
+  the first group is sent).
