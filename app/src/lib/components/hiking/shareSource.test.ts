@@ -1,6 +1,6 @@
 // A `trails` share's trails (shareSource.ts) as the app's screens read them: read-only; a guide trail the bundle's, a
-// registered hike its snapshot's figures and track; photos by the share's route; the build's card picture only for a
-// guide trail with a credited photo; the cover chosen, else (none shipped) the first; the start as shared.
+// registered hike its snapshot's figures and track; photos by the share's route; a guide trail's card the build's
+// picture, as in the app; the cover chosen, else (none shipped) the first; the start as shared.
 import { describe, expect, it } from 'vitest';
 import type { SharedTrail } from '#lib/contract/share.ts';
 import { shareTrailSource } from './shareSource.ts';
@@ -31,17 +31,15 @@ describe('shareTrailSource', () => {
     expect(src.ownTrack(src.trail('u-u2')!)).toBeNull();
     expect(src.ownTrack(src.trail('lake-22')!)).toBeNull();
   });
-  it('photos by the share’s route; the cover chosen, else the first where nothing ships; the build’s picture only with a credit', () => {
+  it('photos by the share’s route; the cover chosen, else the build’s picture (a guide trail), else the first', () => {
     expect(src.pics('lake-22')).toEqual([
       { id: 'lake-22/0', w: 1600, h: 1200, thumb: url('lake-22', 0, 'th'), full: url('lake-22', 0, 'full') },
       { id: 'lake-22/1', w: 1200, h: 1600, thumb: url('lake-22', 1, 'th'), full: url('lake-22', 1, 'full') }
     ]);
     expect(src.pics('nope')).toEqual([]);
-    // (lake-22's picture is AllTrails': never shown off the app, so its first photo; utsukushigahara's is credited)
-    expect(src.shipped(src.trail('lake-22')!)).toBe(false);
-    expect(src.cover(src.trail('lake-22')!)?.id).toBe('lake-22/0');
-    expect(src.shipped(src.trail('utsukushigahara')!)).toBe(true);
-    expect(src.cover(src.trail('utsukushigahara')!)).toBeNull();
+    expect(src.shipped(src.trail('lake-22')!)).toBe(true);
+    expect(src.cover(src.trail('lake-22')!)).toBeNull();
+    expect(src.shipped(src.trail('u-u1')!)).toBe(false);
     expect(src.cover(src.trail('u-u1')!)?.id).toBe('u1/0');
     expect(src.cover(src.trail('u-u2')!)?.id).toBe('u2/1');
   });

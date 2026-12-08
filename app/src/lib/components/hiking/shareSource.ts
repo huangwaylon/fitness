@@ -1,8 +1,8 @@
 // A `trails` share's trails (source.ts) for the friends' viewer (app/src/pub): the snapshot (contract/share.ts
 // sharedTrailsOf) as the app's own screens read it, read-only. A guide trail is the bundle's (trails.ts), its track
 // the static file; a registered hike its snapshot's figures and track (user.ts hikeTrail); the photos by the share's
-// route (`picUrl`: the relay's sharePicPath). The build's own card pictures only for a guide trail with a credited
-// photo (`photo`): the AllTrails ones are never shown off the app (contract/share.ts SHARE_GUIDE_FIELDS).
+// route (`picUrl`: the relay's sharePicPath). A guide trail's card shows the build's own picture as in the app (the
+// user's call 12-08: the same UI; those files are public on the app's site already).
 import type { HikeStatus } from '#lib/contract/hike.ts';
 import type { SharedHike, SharedTrail, SharedTrailPic, SharePicSize } from '#lib/contract/share.ts';
 import { trailOf } from '#lib/hiking/trails.ts';
@@ -36,7 +36,7 @@ export function shareTrailSource(shared: readonly SharedTrail[], picUrl: (key: s
       const chosen = r.s.cover === null ? undefined : r.pics[r.s.cover];
       return chosen ?? (this.shipped(t) ? null : (r.pics[0] ?? null));
     },
-    shipped: (t) => !t.user && !!t.photo,
+    shipped: (t) => !t.user,
     start: (slug) => bySlug.get(slug)?.s.start ?? null
   };
 }
