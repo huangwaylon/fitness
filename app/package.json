@@ -7,7 +7,7 @@
     "dev": "vite dev",
     "build": "vite build && node scripts/food-shards.ts && node scripts/version-compat.ts && node scripts/headers.ts && node scripts/load-budget.ts && cp build-pages/index.html build-pages/404.html && node scripts/pages-files.ts",
     "preview": "vite preview",
-    "build:pub": "vite build -c vite.pub.config.ts",
+    "build:pub": "svelte-kit sync && vite build -c vite.pub.config.ts",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "coverage": "vitest run --coverage --testTimeout=120000 && node scripts/coverage-floors.ts",

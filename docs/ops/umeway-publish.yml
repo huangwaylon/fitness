@@ -42,10 +42,13 @@ jobs:
       # (the commit actually deployed, which a green Deploy UI run isn't always: its quiet window defers some)
       - name: The fitness commit live on its site
         id: fitness
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           short=$(curl -fsS --max-time 20 "https://island-fund.pages.dev/_app/version.json?t=$(date +%s)" | jq -r '.version // empty' | sed 's/.*\.//')
           [[ "$short" =~ ^[0-9a-f]{7,40}$ ]] || { echo "island-fund.pages.dev/_app/version.json: no commit"; exit 1; }
-          sha=$(curl -fsS --max-time 20 "https://api.github.com/repos/huangwaylon/fitness/commits/$short" | jq -r '.sha // empty')
+          # (the job's own token: unauthenticated API calls share the runner's IP limit and get 403)
+          sha=$(curl -fsS --max-time 20 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/huangwaylon/fitness/commits/$short" | jq -r '.sha // empty')
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "GitHub's API: no commit for $short"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
