@@ -1,5 +1,5 @@
 // The e2e's `test` and `expect` (docs/ops/testing.md "Hermetic"): every spec and helper imports Playwright from here,
-// never '@playwright/test' (src/lib/e2e-hermetic.test.ts checks), so each test runs in a sealed world:
+// never '@playwright/test' (src/lib/e2e-lint.test.ts checks), so each test runs in a sealed world:
 // - the clock: the scene clock starts at PINNED_DATE (`localStorage['e2e.date']`; src/lib/time/clock.ts reads it as a
 //   `?date=` for a load that has none), so no test reads the real day, hour, season or the seeded day's sky (the seeded
 //   rain of 2026-11-06's morning turned demo.spec's music red for hours). An init script on every context sets it, a

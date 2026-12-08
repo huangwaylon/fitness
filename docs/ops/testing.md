@@ -98,8 +98,8 @@ Anywhere: `?panel=rewards`, `?dpr=`, `?aa=0|1`, `?shadows=0|1`, `?ambient=<fps>`
 quirk). Editor: [island-layout.md](../island-layout.md).
 
 ## Guardrails
-`src/lib/e2e-budgets.test.ts` caps per file (`e2e/budgets.json`): `waits`, `wallClock`, `longTests` (over 30 s),
-`textSelectors`. Lower with `UPDATE_BUDGETS=1 npx vitest run src/lib/e2e-budgets`.
+`src/lib/e2e-lint.test.ts` caps per file (`e2e/budgets.json`): `waits`, `wallClock`, `longTests` (over 30 s),
+`textSelectors`. Lower with `UPDATE_BUDGETS=1 npx vitest run src/lib/e2e-lint`.
 
 ## Writing a stable spec
 Run a new spec `--repeat-each=10` and its file `--workers=8`. Read and tap in one frame (`tapAt`) or pin the scene;

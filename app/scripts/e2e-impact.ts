@@ -20,6 +20,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileOfKey } from './pwReport.ts';
 
 const CAP_MS = 1_550_000, MAX_CHANGED = 8, MAX_IMPORTERS = 10, UNTIMED_MS = 60_000, MAX_FILES = 500;
 type Rule = [glob: string, specs: string[]];
@@ -188,7 +189,7 @@ export function context(app = '.'): Ctx {
   }
   const times: Record<string, number> = JSON.parse(readFileSync(join(e2e, 'timings.json'), 'utf8'));
   const perFile = new Map<string, number>(), sources = new Map<string, string>();
-  for (const [k, ms] of Object.entries(times)) perFile.set(k.split(' › ')[0], (perFile.get(k.split(' › ')[0]) ?? 0) + ms);
+  for (const [k, ms] of Object.entries(times)) perFile.set(fileOfKey(k), (perFile.get(fileOfKey(k)) ?? 0) + ms);
   return {
     specs,
     importers,

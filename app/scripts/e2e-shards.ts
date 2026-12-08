@@ -19,28 +19,15 @@
 //     when the shards drift apart (the run's summary says how far), or after renaming or deleting tests: it keeps only
 //     the tests there are now (the fold never forgets a key). The plan reads the committed file, so every shard
 //     of a run has the same plan (a cache restored by each shard could differ between them).
+//   node scripts/e2e-shards.ts check [timings.json]   (the full tier's timings job)
+//     the committed times against today's tests, as Markdown: red past 5 % of the planned tests untimed (each planned
+//     at the median: sugoroku-mini's 16 tests at ~6 s each ran ~400 s) or 2 % of the keys naming a test that is gone
+//     (a rename: rename its key). A new test lands untimed until the next refresh, so a little is fine.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-type Result = { status: string; duration: number };
-type Spec = { title: string; file: string; line: number; tests: { projectName: string; results?: Result[] }[] };
-type Suite = { title: string; file?: string; specs?: Spec[]; suites?: Suite[] };
-type Report = { suites: Suite[]; config?: { rootDir?: string } };
-
-/** Every test in a report: its project, file (relative to the test dir), its describe path and title, its runs. */
-function tests(report: Report) {
-  const out: { project: string; file: string; titles: string[]; results: Result[] }[] = [];
-  const walk = (s: Suite, path: string[]) => {
-    for (const sp of s.specs ?? [])
-      for (const t of sp.tests) out.push({ project: t.projectName, file: sp.file, titles: [...path, sp.title], results: t.results ?? [] });
-    for (const c of s.suites ?? []) walk(c, c.title && !c.title.endsWith('.ts') ? [...path, c.title] : path);
-  };
-  for (const s of report.suites) walk(s, []);
-  return out;
-}
-const key = (file: string, titles: string[]) => [file, ...titles].join(' › ');
+import { eachTest, listLine, listTests, testKey, type PwReport } from './pwReport.ts';
 
 const [cmd, ...rest] = process.argv.slice(2);
 /** Reports' passed runs folded into `old` (in place): a new time counts half, so one slow run doesn't swing it, unless
@@ -50,8 +37,8 @@ function fold(old: Record<string, number>, reports: string[]) {
   const fresh = new Map<string, number[]>();
   for (const f of reports) {
     if (!existsSync(f)) continue;
-    for (const t of tests(JSON.parse(readFileSync(f, 'utf8')) as Report))
-      for (const r of t.results) if (r.status === 'passed') fresh.set(key(t.file, t.titles), [...(fresh.get(key(t.file, t.titles)) ?? []), r.duration]);
+    for (const t of eachTest(JSON.parse(readFileSync(f, 'utf8')) as PwReport))
+      for (const r of t.results) if (r.status === 'passed') fresh.set(testKey(t.file, t.titles), [...(fresh.get(testKey(t.file, t.titles)) ?? []), r.duration ?? 0]);
   }
   for (const [k, ds] of fresh) {
     const d = Math.round(ds.reduce((a, b) => a + b, 0) / ds.length);
@@ -76,9 +63,7 @@ if (cmd === 'timings') {
   const n = Number(nArg);
   if (!(n >= 1) || !outDir) throw new Error('usage: e2e-shards.ts plan <n> <outDir> [timings.json] [--lead <ms>] [-- <list args>]');
   const times: Record<string, number> = timingsFile && existsSync(timingsFile) ? JSON.parse(readFileSync(timingsFile, 'utf8')) : {};
-  const json = execFileSync('npx', ['playwright', 'test', '--list', '--reporter=json', ...listArgs], { encoding: 'utf8', maxBuffer: 64 << 20 });
-  const report = JSON.parse(json.slice(json.indexOf('{'))) as Report;
-  const all = tests(report);
+  const all = eachTest(listTests(listArgs));
   const known = Object.values(times).sort((a, b) => a - b);
   const median = known.length ? known[Math.floor(known.length / 2)] : 5000;
   // the units: a test, or a whole file (serial); a title the list's `›` can't name: its file's line, which takes in
@@ -92,9 +77,9 @@ if (cmd === 'timings') {
   const units = new Map<string, Unit>();
   for (const t of all) {
     const whole = serial(t.file) || t.titles.some((x) => x.includes('›'));
-    const u = whole ? `[${t.project}] › ${t.file}` : `[${t.project}] › ${key(t.file, t.titles)}`;
-    const ms = times[key(t.file, t.titles)] ?? median;
-    const cur = units.get(u) ?? { lines: [u], ms: 0, n: 0, of: `[${t.project}] › ${t.file}`, whole };
+    const u = listLine(t.project, whole ? t.file : testKey(t.file, t.titles));
+    const ms = times[testKey(t.file, t.titles)] ?? median;
+    const cur = units.get(u) ?? { lines: [u], ms: 0, n: 0, of: listLine(t.project, t.file), whole };
     cur.ms += ms;
     cur.n++;
     units.set(u, cur);
@@ -121,7 +106,7 @@ if (cmd === 'timings') {
   console.log(`${all.length} tests in ${n} shards (${Object.keys(times).length ? 'timed' : 'untimed: by count'}): ` + shards.map((s) => `${s.n} tests ~${Math.round(s.ms / 1000)} s`).join(', '));
 } else if (cmd === 'spread') {
   // how long each shard's tests ran (its report's own duration), for the run's summary
-  const ds = rest.filter((f) => existsSync(f)).map((f) => (JSON.parse(readFileSync(f, 'utf8')) as { stats?: { duration?: number } }).stats?.duration ?? 0).filter((d) => d > 0);
+  const ds = rest.filter((f) => existsSync(f)).map((f) => (JSON.parse(readFileSync(f, 'utf8')) as PwReport).stats?.duration ?? 0).filter((d) => d > 0);
   const s = (ms: number) => `${Math.round(ms / 1000)} s`;
   console.log(ds.length ? `### The logic tier's shards\n\n${ds.length} shards ran ${s(Math.min(...ds))} to ${s(Math.max(...ds))} (${ds.map(s).join(', ')}).${Math.max(...ds) > 1.3 * Math.min(...ds) ? ' Far apart: `npm run e2e:timings` and commit e2e/timings.json.' : ''}` : 'No shard reports.');
 } else if (cmd === 'refresh') {
@@ -140,9 +125,20 @@ if (cmd === 'timings') {
   }
   rmSync(dir, { recursive: true });
   // (the fold keeps every key it ever saw: a renamed or deleted test's time stays unless pruned to today's tests)
-  const json = execFileSync('npx', ['playwright', 'test', '--list', '--reporter=json', '--project=chromium'], { encoding: 'utf8', maxBuffer: 64 << 20 });
-  const now = new Set(tests(JSON.parse(json.slice(json.indexOf('{'))) as Report).map((t) => key(t.file, t.titles)));
+  const now = new Set(eachTest(listTests(['--project=chromium'])).map((t) => testKey(t.file, t.titles)));
   const kept = Object.fromEntries(Object.entries(got).filter(([k]) => now.has(k)));
   writeFileSync('e2e/timings.json', sorted(kept));
   console.log(`e2e/timings.json from run ${id}: ${Object.keys(kept).length} tests (${Object.keys(got).length - Object.keys(kept).length} gone dropped, ${[...now].filter((k) => !(k in kept)).length} without a time yet)`);
-} else throw new Error('usage: e2e-shards.ts plan|timings|spread|refresh …');
+} else if (cmd === 'check') {
+  const times: Record<string, number> = JSON.parse(readFileSync(rest[0] ?? 'e2e/timings.json', 'utf8'));
+  const keys = (args: string[]) => eachTest(listTests(['--project=chromium', ...args])).map((t) => testKey(t.file, t.titles));
+  // what the full logic tier runs and so can time, and every test (a key's to stay)
+  const planned = keys(['--grep-invert', '@render|@quarantine']);
+  const all = new Set(keys([]));
+  const untimed = planned.filter((k) => !(k in times));
+  const stale = Object.keys(times).filter((k) => !all.has(k));
+  const red = untimed.length > Math.ceil(planned.length * 0.05) || stale.length > Math.ceil(Object.keys(times).length * 0.02);
+  const some = (l: string[]) => l.slice(0, 40).map((k) => `- ${k}\n`).join('');
+  console.log(`### e2e/timings.json${red ? ': stale (`npm run e2e:timings`, commit it)' : ''}\n\n${untimed.length} of ${planned.length} planned tests untimed (5 % allowed), ${stale.length} of ${Object.keys(times).length} keys gone (2 %).\n${untimed.length ? `\nUntimed:\n${some(untimed)}` : ''}${stale.length ? `\nGone:\n${some(stale)}` : ''}`);
+  if (red) process.exitCode = 1;
+} else throw new Error('usage: e2e-shards.ts plan|timings|spread|refresh|check …');

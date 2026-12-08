@@ -7,23 +7,16 @@
 //     stderr. Exit 0 whatever it finds.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-type Result = { status: string };
-type Spec = { file: string; tests: { results?: Result[] }[] };
-type Suite = { specs?: Spec[]; suites?: Suite[] };
+import { eachTest, type PwReport } from './pwReport.ts';
 
 /** the spec files with a test that never passed (a retry passing is a flake, not a failure) */
-export function failedSpecs(reports: { suites?: Suite[] }[]): string[] {
+export function failedSpecs(reports: PwReport[]): string[] {
   const out = new Set<string>();
-  const walk = (s: Suite) => {
-    for (const sp of s.specs ?? [])
-      for (const t of sp.tests) {
-        const ran = (t.results ?? []).filter((r) => r.status !== 'skipped');
-        if (ran.length && !ran.some((r) => r.status === 'passed')) out.add(sp.file.split('/').pop()!);
-      }
-    for (const c of s.suites ?? []) walk(c);
-  };
-  for (const r of reports) for (const s of r.suites ?? []) walk(s);
+  for (const r of reports)
+    for (const t of eachTest(r)) {
+      const ran = t.results.filter((x) => x.status !== 'skipped');
+      if (ran.length && !ran.some((x) => x.status === 'passed')) out.add(t.file.split('/').pop()!);
+    }
   return [...out].sort();
 }
 

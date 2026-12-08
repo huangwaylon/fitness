@@ -148,7 +148,8 @@ jobs:
       - run: npm run e2e:pub
 
   # The tier's test times folded into e2e/timings.json (the `e2e-timings` artifact) and the shards' spread; and the
-  # failing specs the deployed commit's gate didn't run (scripts/e2e-missed.ts): the next e2e/impact.json rule.
+  # failing specs the deployed commit's gate didn't run (scripts/e2e-missed.ts): the next e2e/impact.json rule. Red when
+  # the committed times are stale against the tests (e2e-shards.ts check).
   timings:
     needs: [go, e2e-logic]
     if: always() && needs.e2e-logic.result != 'skipped'

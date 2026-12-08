@@ -10,10 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-
-type Spec = { title: string; file: string; line: number; tests: { annotations?: { type: string; description?: string }[] }[] };
-type Suite = { title: string; specs?: Spec[]; suites?: Suite[] };
-type LoadError = { message?: string; location?: { file: string; line: number } };
+import { eachTest, type PwReport } from './pwReport.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'e2e-quarantine-'));
 const out = join(dir, 'list.json');
@@ -22,7 +19,7 @@ const run = spawnSync('npx', ['playwright', 'test', '--list', '--reporter=json',
   maxBuffer: 64 << 20,
   env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: out },
 });
-let report: { suites?: Suite[]; errors?: LoadError[] } | null = null;
+let report: PwReport | null = null;
 try { report = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null; } catch { /* below */ }
 rmSync(dir, { recursive: true, force: true });
 if (!report) {
@@ -30,15 +27,11 @@ if (!report) {
   process.exit(1);
 }
 
-const rows: { where: string; title: string; why: string | null }[] = [];
-const walk = (s: Suite, path: string[]) => {
-  for (const sp of s.specs ?? []) {
-    const a = sp.tests.flatMap((t) => t.annotations ?? []).find((x) => x.type === 'quarantine');
-    rows.push({ where: `e2e/${sp.file}:${sp.line}`, title: [...path, sp.title].join(' › '), why: a?.description && /owner:/i.test(a.description) ? a.description : null });
-  }
-  for (const c of s.suites ?? []) walk(c, c.title && !c.title.endsWith('.ts') ? [...path, c.title] : path);
-};
-for (const s of report.suites ?? []) walk(s, []);
+// (one project listed: a test per spec)
+const rows = eachTest(report).map((t) => {
+  const a = t.annotations.find((x) => x.type === 'quarantine');
+  return { where: `e2e/${t.file}:${t.line}`, title: t.titles.join(' › '), why: a?.description && /owner:/i.test(a.description) ? a.description : null };
+});
 
 // a load error in a file without @quarantine hides none of the quarantine; one without a file (the config) hides all
 const unread = (report.errors ?? []).map((e) => {

@@ -24,6 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
+import { fileOfKey, listLine } from './pwReport.ts';
 
 // (SHARDS: the most flaky-<n> any workflow uploads: the full logic tier's 6, the gate's 4)
 const HOURS = 48, MIN_SHAS = 2, MAX_QUARANTINED = 5, SHARDS = 6, RUNNER_FLAKY = 10;
@@ -58,7 +59,7 @@ export function tally(ledgers: Ledger[], gate: string[] = [], { minShas = MIN_SH
   const runner = ledgers.filter(runnerTrouble);
   for (const l of ledgers.filter((l) => !runner.includes(l)).sort((a, b) => a.at.localeCompare(b.at)))
     for (const e of l.flaky) {
-      const id = `[${e.project}] › ${e.key}`;
+      const id = listLine(e.project, e.key);
       if (l.sha && !current(e.file, l.sha)) {
         before.set(id, (before.get(id) ?? 0) + 1);
         continue;
@@ -73,7 +74,7 @@ export function tally(ledgers: Ledger[], gate: string[] = [], { minShas = MIN_SH
   for (const [id, n] of before) if (by.has(id)) by.get(id)!.fixed = n;
   const all = [...by.values()].sort((a, b) => b.shas.size - a.shas.size || b.runs.size - a.runs.size || b.at.localeCompare(a.at));
   const due = all.filter((t) => t.shas.size >= minShas);
-  const inGate = (t: (typeof all)[number]) => gate.includes(t.key.split(' › ')[0]);
+  const inGate = (t: (typeof all)[number]) => gate.includes(fileOfKey(t.key));
   const held = due.filter(inGate), rest = due.filter((t) => !inGate(t));
   return { all, quarantined: rest.slice(0, max), over: rest.slice(max), held, runner };
 }
@@ -216,7 +217,7 @@ if (import.meta.main) {
     why = String((e as Error)?.message ?? e);
   }
   const { all, quarantined, over, held, runner } = tally(got?.ledgers ?? [], gateSet(), { current: lastChange() });
-  if (out) writeFileSync(out, quarantined.map((t) => `[${t.project}] › ${t.key}`).join('\n') + (quarantined.length ? '\n' : ''));
+  if (out) writeFileSync(out, quarantined.map((t) => listLine(t.project, t.key)).join('\n') + (quarantined.length ? '\n' : ''));
   // (workflow commands on stderr: stdout is the summary)
   const at = (t: (typeof all)[number]) => `file=app/${t.where.replace(/:(\d+)$/, ',line=$1')}`;
   const owners = new Map(quarantined.map((t) => [t, owner(t.where.split(':')[0])]));

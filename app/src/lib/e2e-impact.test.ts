@@ -147,7 +147,9 @@ describe('e2e/impact.json', () => {
 });
 
 describe('what the gate missed', () => {
-  const report = (tests: [string, string[]][]) => ({ suites: [{ suites: tests.map(([file, results]) => ({ specs: [{ file, tests: [{ results: results.map((status) => ({ status })) }] }] })) }] });
+  const report = (tests: [string, string[]][]) => ({
+    suites: [{ title: '', suites: tests.map(([file, results]) => ({ title: file, specs: [{ title: 't', file, line: 1, tests: [{ projectName: 'chromium', results: results.map((status) => ({ status })) }] }] })) }]
+  });
   it('a spec with a test that never passed, not one passing on its retry, nor a skip', () => {
     const r = report([['a.spec.ts', ['failed', 'failed']], ['b.spec.ts', ['failed', 'passed']], ['c.spec.ts', ['skipped']], ['d.spec.ts', ['timedOut']]]);
     expect(failedSpecs([r])).toEqual(['a.spec.ts', 'd.spec.ts']);
