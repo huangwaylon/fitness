@@ -263,6 +263,48 @@ describe('the cap’s check reads one row (img_count)', () => {
     expect(read).toBeLessThanOrEqual(2);
   });
 
+  const setOf = (i: number) => ({ id: `p${String(i).padStart(8, '0')}`, at: (now += 700), slug: 'ono-yama', img: i.toString(16).padStart(32, '0'), th: (i + 1000).toString(16).padStart(32, '0'), w: 10, h: 10 });
+  const live = () => JSON.parse((db.db.prepare("SELECT v FROM meta WHERE k = 'hpic_live'").get() as { v: string } | undefined)?.v ?? 'null');
+
+  it('a hike_pic op reads a handful of rows, not every photo’s (each op read them all before, removed ones too)', () => {
+    for (let i = 0; i < HPIC_MAX; i++) send('B', 'hike_pic', setOf(i));
+    for (let i = 0; i < 50; i++) send('B', 'hike_pic', { id: `p${String(i).padStart(8, '0')}`, at: (now += 700), rm: true });
+    for (let i = 0; i < 10; i++) send('A', 'hike_pic', setOf(1000 + i));
+    expect(readsOf("SELECT person, data FROM events WHERE type = 'hike_pic'", [])).toBe(HPIC_MAX + 10);
+    let read = 0;
+    const inner = db.sql;
+    const sql = { exec: (q: string, ...b: never[]) => (/^\s*SELECT/i.test(q) && (read += readsOf(q, b)), inner.exec(q, ...b)) } as typeof inner;
+    store = new StoreCore({ sql, tx: db.tx, keys, now: () => now, notify: () => {} });
+    read = 0;
+    expect(send('B', 'hike_pic', setOf(2000))).toMatchObject({ ok: true });
+    expect(read).toBeLessThanOrEqual(12); // the whole op: its id, its slot, the count, the record's own bookkeeping
+    read = 0;
+    expect(send('B', 'hike_pic', { id: 'p00000060', at: (now += 700), rm: true })).toMatchObject({ ok: true });
+    expect(read).toBeLessThanOrEqual(12);
+    expect(live()).toEqual({ A: 10, B: HPIC_MAX - 50 });
+  });
+
+  it('the photo counts follow the ops, a load and the sweep: the cap holds at HPIC_MAX standing', async () => {
+    for (let i = 0; i < HPIC_MAX; i++) send('B', 'hike_pic', setOf(i));
+    expect(send('B', 'hike_pic', setOf(500))).toMatchObject({ ok: false, detail: 'hike_pic full' });
+    expect(send('B', 'hike_pic', { id: 'p00000003', at: (now += 700), rm: true })).toMatchObject({ ok: true });
+    expect(send('A', 'hike_pic', { id: 'p00000004', at: (now += 700), rm: true })).toMatchObject({ ok: false, error: 'forbidden' });
+    expect(live()).toEqual({ B: HPIC_MAX - 1 });
+    expect(send('B', 'hike_pic', setOf(501))).toMatchObject({ ok: true });
+    expect(send('B', 'hike_pic', setOf(502))).toMatchObject({ ok: false, detail: 'hike_pic full' });
+    // a count gone wrong lasts until the sweep lets it go; the next op counts the rows again
+    db.db.exec(`UPDATE meta SET v = '{"B":0}' WHERE k = 'hpic_live'`);
+    store.himgGc();
+    expect(live()).toBeNull();
+    expect(send('B', 'hike_pic', setOf(503))).toMatchObject({ ok: false, detail: 'hike_pic full' });
+    expect(live()).toEqual({ B: HPIC_MAX });
+    // a dump's load lets it go too (its rows never through hikePicNote)
+    const dump = store.handle({ key: KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: unknown[][] } };
+    db.db.exec("DELETE FROM ids WHERE id IN (SELECT id FROM events WHERE slot = 'hike_pic|p00000010'); DELETE FROM events WHERE slot = 'hike_pic|p00000010'");
+    expect(store.import({ events: dump.rows.events as unknown[][] })).toMatchObject({ events: 1 });
+    expect(live()).toBeNull();
+  });
+
   it('the counts follow every write: uploads, a dump’s load, the sweep (which also mends a count gone wrong)', async () => {
     const a = await pic('A', 'p00000001');
     for (const x of [a.full, a.th]) await store.himgPut('A', await idOf(x), x);

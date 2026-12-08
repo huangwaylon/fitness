@@ -54,7 +54,7 @@ and `harvest` touch ベル.
 | `wtask`, `wdone`, `wconf`, `wnote` | `wedding.ts` | [wedding.md](wedding.md#the-record-relay) |
 | `todo` | `todo.ts` | [todo.md](todo.md) |
 | `hike`, `hike_trk`, `hike_start` | `hike.ts`, `hikeStart.ts` | [hiking.md](hiking.md) |
-| `hike_pic`, `hike_cover` | `hikePic.ts` | [hiking.md](hiking.md#photos): a photo removed by its sender alone (`forbidden`), `hike_pic full` past 300 a person; the card's photo one a slug |
+| `hike_pic`, `hike_cover` | `hikePic.ts` | [hiking.md](hiking.md#photos): a photo removed by its sender alone (`forbidden`), `hike_pic full` past 300 a person (counted in meta `hpic_live`, kept by each op, recounted after a load or the 03:00 sweep); the card's photo one a slug |
 | `check` | `checks.ts` | [daily checks](design.md#daily-checks) |
 | `fin_e`, `fin_t`, `fin_c`, `fin_b`, `fin_r` | `finance.ts` | [finance.md](finance.md#the-record): members only (`fin_b`, `fin_r` their owner only: `FIN_AUDIENCE`), soft delete by `del`, `fin_log` |
 

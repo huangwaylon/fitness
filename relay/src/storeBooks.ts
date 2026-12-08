@@ -222,17 +222,44 @@ export class StoreBooks {
     }
     return b.accept(row);
   }
-  /** A `hike_pic` op against the photos held (contract/hikePic.ts HikePicBook: its sender's count, its slot's row). */
+  /** A `hike_pic` op against its slot's row and its sender's count (contract/hikePic.ts HikePicBook; hikePicLive): two
+   *  rows read, not every photo's (until 2026-12-08 each op read every `hike_pic` row, removed ones too). */
   hikePicTarget(me: Who, d: Rec): HikePicVerdict {
     const row = hikePicRowOf('hike_pic', d, me);
     if (!row) return { v: 'stale' };
     const b = new HikePicBook();
+    const h = this.b.slotRow(`hike_pic|${row.op.id}`);
+    const hx = h && isWho(h.person) ? this.b.rowRec(h.data, 'hike_pic') : null;
+    const held = hx ? hikePicRowOf('hike_pic', hx, h!.person as Who) : null;
+    if (held) b.put(held);
+    return b.accept(row, this.hikePicLive()[me] ?? 0);
+  }
+
+  /** Each person's standing trail photos (HPIC_MAX's count): meta `hpic_live`, kept by each `hike_pic` op (hikePicNote),
+   *  counted from the rows when it isn't there (after a load, or the 03:00 sweep, which lets it go: store.ts himgGc). */
+  hikePicLive(): Partial<Record<Who, number>> {
+    const raw = this.b.meta('hpic_live');
+    const x = raw ? this.b.rowRec(raw, 'hpic_live') : null;
+    if (x) return x as Partial<Record<Who, number>>;
+    const b = new HikePicBook();
     for (const r of this.b.io.sql.exec<{ person: string; data: string }>("SELECT person, data FROM events WHERE type = 'hike_pic'").toArray()) {
-      const x = this.b.rowRec(r.data, 'hike_pic');
-      const held = x && isWho(r.person) ? hikePicRowOf('hike_pic', x, r.person) : null;
-      if (held) b.put(held);
+      const rx = this.b.rowRec(r.data, 'hike_pic');
+      const row = rx && isWho(r.person) ? hikePicRowOf('hike_pic', rx, r.person) : null;
+      if (row) b.put(row);
     }
-    return b.accept(row);
+    const n: Partial<Record<Who, number>> = {};
+    for (const r of b.rows.values()) if (!r.op.rm) n[r.who] = (n[r.who] ?? 0) + 1;
+    this.b.setMeta('hpic_live', JSON.stringify(n));
+    return n;
+  }
+
+  /** A `hike_pic` op kept: its sender's count moved (a photo set +1, its removal −1: only its sender removes it). */
+  hikePicNote(me: Who, d: Rec): void {
+    const raw = this.b.meta('hpic_live');
+    const n = raw ? (this.b.rowRec(raw, 'hpic_live') as Partial<Record<Who, number>> | null) : null;
+    if (!n) return void this.b.io.sql.exec("DELETE FROM meta WHERE k = 'hpic_live'");
+    n[me] = Math.max(0, (Number(n[me]) || 0) + (d.rm === true ? -1 : 1));
+    this.b.setMeta('hpic_live', JSON.stringify(n));
   }
   /** A `hike_trk` against its hike's row and any track held (contract/hike.ts hikeTrkAccept). */
   hikeTrkTarget(d: Rec): 'append' | 'stale' {

@@ -758,6 +758,7 @@ export class StoreCore {
       if (farm) this.shop.farmNote(farm.f, at);
       if (type === 'tally' || type === 'tally_back' || type === 'farm' || type === 'sg_reward' || isShopEvent(type)) this.shop.ledgerNote(me, id, at, type, kept, was, rewardTo, farm);
       if (type === 'decor') this.books.decorNote(me, data, wasDecor);
+      if (type === 'hike_pic') this.books.hikePicNote(me, data);
       if (type === 'todo') this.io.onTodo?.();
       this.share.wrote(type);
       return { ok: true, at };
@@ -946,7 +947,11 @@ export class StoreCore {
 
   /** The 03:00 sweep of the trails' photos (img.ts imgGc on HIKE), in one transaction; its counts named `himg*`. */
   himgGc(): { himgDel: number; himgLive: number; himgDangling: number } {
-    const r = this.io.tx(() => imgGc(this.io.sql, this.io.now(), HIKE));
+    const r = this.io.tx(() => {
+      // (the photos' kept counts let go: counted from the rows again at the next op, so one gone wrong lasts a day)
+      this.io.sql.exec("DELETE FROM meta WHERE k = 'hpic_live'");
+      return imgGc(this.io.sql, this.io.now(), HIKE);
+    });
     return { himgDel: r.imgDel, himgLive: r.imgLive, himgDangling: r.imgDangling };
   }
 

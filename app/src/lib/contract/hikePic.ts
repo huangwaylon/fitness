@@ -68,7 +68,8 @@ export class HikePicBook extends Book<HikePicRow, 'full' | 'forbidden'> {
     return r.op.rm ? null : `n|${r.who}`;
   }
 
-  accept(r: HikePicRow): HikePicVerdict {
+  /** `n`: the sender's standing photos when the book doesn't hold them all (the record's kept count). */
+  accept(r: HikePicRow, n = this.count(`n|${r.who}`)): HikePicVerdict {
     const held = this.rows.get(this.slotOf(r)) ?? null;
     // a removal is final; a photo is never edited (a set again is a retry)
     if (held?.op.rm || (held && !r.op.rm)) return { v: 'stale' };
@@ -77,7 +78,7 @@ export class HikePicBook extends Book<HikePicRow, 'full' | 'forbidden'> {
       // only its sender takes a photo away
       return held.who === r.who ? { v: 'append', row: r, drop: [] } : { v: 'forbidden' };
     }
-    return this.count(`n|${r.who}`) >= HPIC_MAX ? { v: 'full' } : { v: 'append', row: r, drop: [] };
+    return n >= HPIC_MAX ? { v: 'full' } : { v: 'append', row: r, drop: [] };
   }
 }
 

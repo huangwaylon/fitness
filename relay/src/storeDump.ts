@@ -127,7 +127,7 @@ export class StoreDump {
         // (a record that keeps only the stored ledger has no rows to seed it from: never let go, 2026-12-07)
         if (empty && !rows.ledger && !this.shop.ledgerOnly()) this.ledger.clear();
         this.shop.shopForget();
-        this.b.io.sql.exec("DELETE FROM meta WHERE k = 'decor_live'");
+        this.b.io.sql.exec("DELETE FROM meta WHERE k IN ('decor_live', 'hpic_live')");
       }
       return out;
     });
