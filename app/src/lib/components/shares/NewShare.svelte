@@ -18,8 +18,10 @@
     onmade: (row: ShareRow) => void;
     onback: () => void;
     onclose: () => void;
+    /** At the screen's top edge (a page of its own), not a paper sheet's. */
+    pad?: boolean;
   }
-  let { kind: start, onmade, onback, onclose }: Props = $props();
+  let { kind: start, onmade, onback, onclose, pad = true }: Props = $props();
 
   const KINDS: readonly ShareKind[] = ['trips', 'trails'];
   let kind = $state<ShareKind>(untrack(() => (start && KINDS.includes(start) ? start : KINDS[0])));
@@ -46,7 +48,7 @@
   }
 </script>
 
-<div class="top"><NavBar pad title={t('share.new')} onback={back} {onclose} /></div>
+<div class="top"><NavBar {pad} title={t('share.new')} onback={back} {onclose} /></div>
 <form class="scroll sheet-scroll" data-share-form data-share-make-kind={kind} onsubmit={submit}>
   <section class="sec" aria-labelledby="share-kind">
     <h3 id="share-kind" class="sec-label">{t('share.kindPick')}</h3>

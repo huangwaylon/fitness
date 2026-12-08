@@ -40,8 +40,9 @@ off?}`; `share_visits {id}`.
   network a link. The owner's card shows 閲覧 n回 (tapped: the visits).
 
 ## The 共有 page
-`components/shares/`: a lazySheet (`openShares(kind?)`, its own chunk and strings `i18n/share.*.json`), opened over
-りょこう's or トレイル's list (their share disc) and from the menu's 共有 tile (beside 設定). Anyone paired, the guest too;
+`components/shares/`: a lazySheet (`openShares(kind?, over?)`, its own chunk and strings `i18n/share.*.json`): the
+menu's 共有 tile (beside 設定) opens it as a page of its own; りょこう's or トレイル's share disc as a paper sheet over that
+page (✕ back to it), a new share starting on its kind. Anyone paired, the guest too;
 online only. At the top, small: 今日の閲覧 n / 5000. The live shares a card each (kind, name, what it shows in one
 line, who and until when, 閲覧 n回), the ended ones under a fold. ⋯: 共有… · コピー (the link `https://umeway.github.io/#<token>`,
 every kind's) · 期限を変更 · 名前を変更 · 無効にする (取り消す on the snackbar; its notices, コピーしました or a failure, docked there too: `low`, never on the title bar). 新しい共有: the kind (旅行 · トレイル,

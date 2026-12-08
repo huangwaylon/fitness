@@ -90,8 +90,14 @@ test('a member makes a 1年 link to the trips page; a fresh phone with no key re
   const rec = newRecord();
   plant(rec);
   const a = await member(browser, rec, 'A', touch);
+  // the share disc: 共有 a paper sheet over 旅行 (✕ back to it, 旅行 still open under it)
   await tripsSheet(a).locator('[data-share-disc]')[how]();
   await expect(level(a)).toHaveAttribute('data-level', 'list');
+  await expect(level(a)).toHaveAttribute('data-over', 'true');
+  await level(a).locator('[data-nav-close]')[how]();
+  await expect(level(a)).toHaveCount(0);
+  await expect(tripsSheet(a).locator('[data-trip-list]')).toBeVisible();
+  await tripsSheet(a).locator('[data-share-disc]')[how]();
   await expect(level(a).locator('[data-share-new]')).toBeVisible();
   await shots(a, 'owner-empty', browserName);
   await level(a).locator('[data-share-new]')[how]();
@@ -262,9 +268,10 @@ test("トレイル's share disc and the menu's 共有 tile open 共有; a new �
   expect(trails.map((x) => x.key)).toContain('ono-yama');
   await v.context.close();
 
-  // the menu's 共有 tile: the same sheet, every kind's shares (B sees A's)
+  // the menu's 共有 tile: the same list as a page of its own (not over another), every kind's shares (B sees A's)
   const s = await member(browser, rec, 'B', touch, 'shares');
   await expect(level(s)).toHaveAttribute('data-level', 'list');
+  await expect(level(s)).not.toHaveAttribute('data-over', 'true');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('山の友だちへ');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-views]')).toHaveAttribute('data-share-views', '1');
   // (the friends' day counts reads: the friend's one)

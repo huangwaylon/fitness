@@ -24,7 +24,7 @@ const L = () => i18n.locale;
 
 const app: AppParts = {
   get share() {
-    return week.view ? () => openShares('trails') : null;
+    return week.view ? () => openShares('trails', true) : null;
   },
   setStart: (slug, hm) => hikes.setStart(slug, hm),
   removeHike(id) {

@@ -36,7 +36,9 @@
 
   const now = $derived(minuteNow().getTime());
   /** The kind a new share starts on (the opener's). */
-  const startKind = $derived<ShareKind | null>(sharesSheet.ask?.arg ?? null);
+  const startKind = $derived<ShareKind | null>(sharesSheet.ask?.arg?.kind ?? null);
+  /** Opened from a feature's share disc: a paper sheet over its page (✕ back to it), else a page of its own. */
+  const over = $derived(!!sharesSheet.ask?.arg?.over);
 
   let rows = $state.raw<ShareRow[] | null>(null);
   /** The friends' reads today and the day's budget (share_list's). */
@@ -221,14 +223,14 @@
   </article>
 {/snippet}
 
-<Sheet bind:this={sheet} bind:open tunes label={t('share.title')} variant="full" name="shares">
-  <div class="sh" data-shares data-level={making ? 'new' : 'list'}>
+<Sheet bind:this={sheet} bind:open tunes label={t('share.title')} variant={over ? 'paper' : 'full'} bare={over} name="shares">
+  <div class="sh" class:over data-shares data-over={over || undefined} data-level={making ? 'new' : 'list'}>
     {#key making}
       <div class="lvl">
         {#if making}
-          <NewShare kind={startKind} onmade={made} onback={back} onclose={close} />
+          <NewShare kind={startKind} pad={!over} onmade={made} onback={back} onclose={close} />
         {:else}
-          <div class="top"><NavBar pad title={t('share.title')} onclose={close} /></div>
+          <div class="top"><NavBar pad={!over} title={t('share.title')} closes={over ? undefined : t('share.title')} onclose={close} /></div>
           <div class="scroll sheet-scroll">
             {#if today}<p class="today" data-share-today={today.n}><Phrases text={t('share.today', { n: today.n, max: today.max })} /></p>{/if}
             <p class="lead"><Phrases text={t('share.lead')} /></p>
@@ -272,6 +274,10 @@
 
 <style>
   .sh { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* over a feature's page: a paper sheet, its own frame (Sheet bare), as tall as the page lets it */
+  .sh.over { max-height: calc(var(--vh-fill) - var(--ui-top) - 24px); padding-top: 10px; }
+  /* (its title bar's discs on the paper's side inset, as every paper sheet's: ui/Sheet .inner's --side) */
+  .sh.over :global(.navbar) { margin-inline: calc(var(--side) - 6px + var(--safe-left)) calc(var(--side) - 6px + var(--safe-right)); }
   .lvl { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: if-lvl 240ms cubic-bezier(.2, .8, .2, 1); }
   .top { flex: none; background-color: var(--surface); }
   .scroll { display: grid; align-content: start; gap: 14px; padding: 6px 12px 24px; }

@@ -135,7 +135,7 @@
   });
 </script>
 
-{#snippet shareDisc()}<NavButton kind="tool" icon="share" label={t('travel.shareOpen')} sfx="open" data-share-disc onclick={() => openShares('trips')} />{/snippet}
+{#snippet shareDisc()}<NavButton kind="tool" icon="share" label={t('travel.shareOpen')} sfx="open" data-share-disc onclick={() => openShares('trips', true)} />{/snippet}
 
 <Sheet bind:open tunes label={t('travel.title')} variant="full" timed="travel" {keep} ondismiss={() => !(trailSlug ? trailView?.escape() : trip && view?.escape())}>
   <div class="tv" bind:this={el} data-travel data-level={trailSlug ? 'trail' : sel ? 'trip' : 'list'}>
