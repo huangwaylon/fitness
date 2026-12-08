@@ -10,7 +10,7 @@
   // campsites). A `trips` link's trip (`shared`: the relay's snapshot of it) adds 持ち物 (PackShare: read-only, never the
   // packing store) and its note's free values in 準備's メモ card (redacted: Redacted's 🔒); a v1 `trip` link's (`shared`
   // null) has neither. `note` is null either way, so every {p:} value is 🔒 (i18n/link.ts: 非公開) and a private link a
-  // locked chip. ‹ back to the list (a `trips` link's); the title bar holds the language switch. The foot: whose guide
+  // locked chip. ‹ back to the list (a `trips` link's); the language switch on its own row under the title bar. The foot: whose guide
   // it is and until when the link works.
   import { tick, untrack } from 'svelte';
   import type { Trip } from '#lib/travel/types.ts';
@@ -91,7 +91,6 @@
   }
 </script>
 
-{#snippet lang()}<LangSwitch />{/snippet}
 {#snippet foot()}
   <footer class="foot" data-share-foot>
     {#if locked}<p data-share-private><Icon name="lock" size={14} /> {t('link.privateHint')}</p>{/if}
@@ -101,7 +100,9 @@
 
 <div class="trip" data-share-trip={trip.id} data-pane-tab={tab}>
   <div class="hd">
-    <NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {onback} trailing={lang} />
+    <!-- (the switch on its own row: beside the title it pushed it off centre, as in the friends' viewer) -->
+    <NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {onback} />
+    <div class="lang"><LangSwitch /></div>
   </div>
 
   <div class="mid">
@@ -144,6 +145,7 @@
 <style>
   .trip { height: var(--vh-fill); display: flex; flex-direction: column; position: relative; background: var(--surface); }
   .hd { flex: none; position: relative; z-index: 6; background: var(--surface); box-shadow: 0 var(--lip-s) 0 var(--lip); }
+  .lang { display: flex; justify-content: flex-end; padding: 0 calc(12px + var(--safe-right)) 6px 12px; }
   .scroll { padding-bottom: 24px; }
   .scroll.map { padding-bottom: 0; }
   .pane { display: grid; grid-template-columns: minmax(0, 1fr); }

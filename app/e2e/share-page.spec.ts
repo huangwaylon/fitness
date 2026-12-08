@@ -16,6 +16,8 @@ const TRIPS: ShareAnswer = {
   ok: true, kind: 'trips', ref: 'all', exp: EXP,
   data: { trips: { nz: { pack: [], notes: ['集合 8:00 オークランド空港', 'Hotel 予約番号:🔒'] }, okinawa: { pack: [{ id: '_e2eitem1', kind: 'item', cat: 'ok-0', ord: 9, name: { ja: 'お土産リスト' }, note: { ja: '確認番号 🔒' } }], notes: [] } } }
 };
+/** How far a title bar's title is off the screen's centre (px): the language switch sits on its own row, never beside it. */
+const offCentre = (page: Page) => page.locator('.navbar .ttl').first().evaluate((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); });
 const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png` }) : Promise.resolve());
 
 /** `/s#<token>` with the relay answering `answer`; `q`: the page's query (a ?date= for the scene clock, ?demo for the
@@ -71,8 +73,11 @@ test('a trips link: the list (これから, これまで), a trip with its 持�
   await expect(list.locator('[data-trip="okinawa"]')).toBeVisible();
   await expect(list.locator('[data-memories]')).toBeVisible();
   await expect(page).toHaveTitle(/旅行 · 旅のしおり/);
+  expect(await offCentre(page)).toBeLessThan(1.5);
   await list.locator('[data-trip="nz"]').tap();
   const nz = page.locator('[data-share-trip="nz"]');
+  await expect(nz).toBeVisible();
+  expect(await offCentre(page)).toBeLessThan(1.5);
   await nz.locator('[data-trip-tab="prep"]').tap();
   await expect(nz.locator('[data-share-notes]')).toContainText('集合 8:00 オークランド空港');
   await expect(nz.locator('[data-share-notes] [data-locked="redacted"]')).toHaveCount(1);

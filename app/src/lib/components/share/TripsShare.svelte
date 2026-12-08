@@ -47,13 +47,12 @@
   }
 </script>
 
-{#snippet lang()}<LangSwitch />{/snippet}
-
 {#if sel && trip}
   <TripShare {trip} {now} {exp} shared={data[trip.id] ?? { pack: [], notes: [] }} onback={back} />
 {:else}
   <div class="trips" data-share-trips data-level={sel ? 'loading' : 'list'}>
-    <div class="hd"><NavBar pad title={t('travel.title')} onback={sel ? back : null} trailing={lang} /></div>
+    <!-- (the switch on its own row: beside the title it pushed it off centre, as in the friends' viewer) -->
+    <div class="hd"><NavBar pad title={t('travel.title')} onback={sel ? back : null} /><div class="lang"><LangSwitch /></div></div>
     {#if sel}
       <div class="state">
         {#if failed}<LoadError text={t('link.offline')} onretry={() => void show(sel!)} data-share-retry />{:else}<p class="soft" aria-busy="true"><Phrases text={t('link.loading')} /></p>{/if}
@@ -68,6 +67,7 @@
 <style>
   .trips { height: var(--vh-fill); display: flex; flex-direction: column; background: var(--surface); }
   .hd { flex: none; background: var(--surface); }
+  .lang { display: flex; justify-content: flex-end; padding: 0 calc(12px + var(--safe-right)) 6px 12px; }
   .trips :global([data-trip-list]) { flex: 1; min-height: 0; }
   .state { flex: 1; display: grid; place-items: center; padding: 16px; }
   .soft { color: var(--text-soft); font-size: var(--fs-s); margin: 0; }
