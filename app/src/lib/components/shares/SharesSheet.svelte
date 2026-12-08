@@ -85,19 +85,21 @@
     void Promise.resolve().then(() => document.querySelector<HTMLElement>('[data-share-new]')?.focus({ preventScroll: true }));
   }
 
+  /** Its notices docked low, as every sheet's confirmation is (a high banner sits on the title bar and the lead). */
+  const LOW = { low: true };
   async function send(r: ShareRow) {
     const how = await shareOrCopy(shareUrl(r.token), kindName(r.kind, t));
-    if (how === 'copied') toasts.show(t('share.copied'));
-    else if (how === 'failed') toasts.show(t('share.copyFailed'));
+    if (how === 'copied') toasts.show(t('share.copied'), 2600, LOW);
+    else if (how === 'failed') toasts.show(t('share.copyFailed'), 2600, LOW);
   }
   async function copy(r: ShareRow) {
-    toasts.show(t((await copyUrl(shareUrl(r.token))) ? 'share.copied' : 'share.copyFailed'));
+    toasts.show(t((await copyUrl(shareUrl(r.token))) ? 'share.copied' : 'share.copyFailed'), 2600, LOW);
   }
 
   async function change(r: ShareRow, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<boolean> {
     const res = await setShare(r.id, o);
     if (!res.ok) {
-      toasts.show(failText(res, t));
+      toasts.show(failText(res, t), 2600, LOW);
       return false;
     }
     put(res.row);

@@ -35,7 +35,7 @@
     busy = true;
     const r = await makeShare(kind, days, label);
     busy = false;
-    if (!r.ok) return void toasts.show(failText(r, t));
+    if (!r.ok) return void toasts.show(failText(r, t), 2600, { low: true });
     onmade(r.row);
   }
 </script>

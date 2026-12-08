@@ -258,3 +258,58 @@ test("トレイル's share disc and the menu's 共有 tile open 共有; a new �
   await expect(level(s).locator('[data-share-today]')).toHaveText('今日の閲覧 1 / 5000');
   await shots(s, 'owner-from-menu', browserName);
 });
+
+/** A 共有 banner where every sheet's sits (ui/Toast.svelte, docs/design.md "Banner"): the snackbar at the foot, 8 px over
+ *  the floor (its sheet's `.level-acts, [data-toast-floor]`; 共有 has none: over the home indicator's area), never on the
+ *  title bar or the lead at the top. `name`: its picture (SHOTS=<dir>). */
+async function atFoot(page: Page, text: string, name: string) {
+  const b = page.locator('.banner');
+  await expect(b).toContainText(text);
+  if (process.env.SHOTS) {
+    await b.evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished.catch(() => {}))));
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+  }
+  await expect(b).toHaveClass(/\bsnack\b/);
+  const at = () => b.evaluate((el) => {
+    let floor = innerHeight;
+    for (const f of (el.closest('dialog') ?? document).querySelectorAll('.level-acts, [data-toast-floor]')) {
+      const r = f.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.top > 0) floor = Math.min(floor, r.top);
+    }
+    const r = el.getBoundingClientRect(), lead = document.querySelector('dialog[open] [data-shares] .lead')?.getBoundingClientRect();
+    return { gap: Math.round(floor - r.bottom), clear: !lead || r.top >= lead.bottom };
+  });
+  await expect.poll(async () => { const p = await at(); return p.clear && p.gap >= 8 && p.gap <= 48; }, { timeout: 2000 }).toBe(true);
+}
+
+// (one phone a test: three paired phones in one ran past the 30 s a test has under load)
+test("共有's banners at the foot, as every sheet's, from りょこう's disc: コピー and 無効にする (取り消す)", async ({ browser, browserName }) => {
+  const how = howOf(browserName), touch = how === 'tap';
+  const a = await member(browser, newRecord(), 'A', touch);
+  await tripsSheet(a).locator('[data-share-disc]')[how]();
+  await level(a).locator('[data-share-new]')[how]();
+  await level(a).locator('[data-share-make]')[how]();
+  await row(a).locator('[data-share-copy]')[how]();
+  await atFoot(a, 'コピーしました', `toast-trips-copy-${browserName}`);
+  await row(a).locator('[data-share-more]')[how]();
+  await a.locator('dialog[open] [data-share-act-off]')[how]();
+  await atFoot(a, '共有を無効にしました', `toast-trips-off-${browserName}`);
+});
+
+test("共有's banners at the foot from トレイル's disc (作成, コピー) and the menu's 共有 tile (⋯ コピー)", async ({ browser, browserName }) => {
+  const how = howOf(browserName), touch = how === 'tap';
+  const rec = newRecord();
+  const h = await member(browser, rec, 'A', touch, 'hiking');
+  await h.locator('dialog[open] [data-hiking] [data-trail-share]')[how]();
+  await level(h).locator('[data-share-new]')[how]();
+  await level(h).locator('[data-share-make]')[how]();
+  await level(h).locator('[data-share-kind="trails"] [data-share-copy]')[how]();
+  await atFoot(h, 'コピーしました', `toast-trails-copy-${browserName}`);
+  await h.context().close();
+
+  const s = await member(browser, rec, 'B', touch, 'shares');
+  await expect(level(s)).toHaveAttribute('data-level', 'list');
+  await level(s).locator('[data-share-kind="trails"] [data-share-more]')[how]();
+  await s.locator('dialog[open] [data-share-act-copy]')[how]();
+  await atFoot(s, 'コピーしました', `toast-menu-copy-${browserName}`);
+});
