@@ -56,6 +56,13 @@ code (a code redeems for the member's own key, [finance](../finance.md#members-o
 wrangler secret put PLACES_KEY` (and `--env test`), `gh secret set RELAY_PLACES_KEY`, a `PLACES_KEY=` line in the keys
 file; delete it to turn the places path off.
 
+**The publish token** (yearly: GitHub mails before it expires; [sharing](../sharing.md#publish-static-kinds) 4): signed
+in as umeway, *Settings → Developer settings → Fine-grained tokens → Generate*: owner umeway, *Only select
+repositories* `umeway.github.io`, *Actions: Read and write*, 1 year. Then from `relay/` `npx wrangler secret put
+GH_PUBLISH_TOKEN` (live only) and `gh secret set UMEWAY_DISPATCH_TOKEN --repo huangwaylon/fitness`, each pasting it;
+delete the old token. Check: 公開する on the 共有 page, then `npm run logs -- --event pub.dispatch --since 1h` (`st`
+204). Expired, the dispatches log `st` 401 and the site publishes nightly only.
+
 ## 4. A new epoch (rev)
 `rev` (`e1`, `e2`, …) changes on a restore (§9) or `node scripts/record.ts rev`; every phone then refetches all rows.
 
@@ -97,7 +104,7 @@ KEYS_FILE=/tmp/restore-drill/keys` `load` it, then compare `counts` (`events` ~1
 
 **The secrets bundle:** `~/.config/island-fund/secrets-bundle.age` (600) holds every Worker and Actions secret this Mac
 has, encrypted to `archive-age.pub`; remake after a rotation (`sh relay/scripts/secrets-bundle.sh`). Not in it
-(reissue): `HEALTH_TOKEN` ([observability](observability.md#the-alert)), `CLOUDFLARE_API_TOKEN`, `ITS_IMAP_USER` /
+(reissue): `HEALTH_TOKEN` ([observability](observability.md#the-alert)), `CLOUDFLARE_API_TOKEN`, the publish token (§3), `ITS_IMAP_USER` /
 `ITS_IMAP_APP_PASSWORD` (a Gmail app password), `ITS_ADDR` … `ITS_ZOKUGARA`.
 
 ## 7. Refresh the official art

@@ -361,3 +361,13 @@ jobs:
           fi
           curl -sSI --max-time 20 "$site/" | grep -i '^content-security-policy:.*frame-ancestors' > /dev/null || { echo "::error::no CSP header on $site"; exit 1; }
           echo "$site serves $want with its headers"
+      # the friends' site built again (umeway/umeway.github.io's publish.yml, docs/sharing.md "Publish"): its token
+      # unset, skipped; never fails the deploy
+      - if: steps.order.outputs.deploy == 'true'
+        continue-on-error: true
+        env:
+          UMEWAY_DISPATCH_TOKEN: ${{ secrets.UMEWAY_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$UMEWAY_DISPATCH_TOKEN" ]; then echo "no UMEWAY_DISPATCH_TOKEN: the friends' site not asked"; exit 0; fi
+          st=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -X POST -H "Authorization: Bearer $UMEWAY_DISPATCH_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' -d '{"ref":"main"}' https://api.github.com/repos/umeway/umeway.github.io/actions/workflows/publish.yml/dispatches) || st=0
+          if [ "$st" = 204 ]; then echo "the friends' site's publish asked"; else echo "::warning::the friends' site's publish not asked (HTTP $st)"; fi

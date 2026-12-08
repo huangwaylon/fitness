@@ -30,6 +30,8 @@ export interface StoreIO {
   log?(e: 'ledger.seed' | 'ledger.drift' | 'farm.refused' | 'share' | 'todo.migrate' | 'fin.check' | 'fin.import' | 'fin.pair', d: Record<string, string | number | boolean>): void;
   /** A `todo` row was kept (やること's reminders: the object re-arms its alarm, pusher.ts). */
   onTodo?(): void;
+  /** The friends' site's publish (share.ts ShareIO publish: the object's PubPlan). */
+  publish?(now?: boolean): 'ok' | 'busy' | 'off';
 }
 
 /** A value an ingest held back (metrics_held): first held at `at`, last seen at `last`, `n` times; `promoted` when the

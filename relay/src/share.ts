@@ -110,7 +110,13 @@ export interface ShareIO {
    *  built again only when it changed). */
   source?: Pick<ShareSource, 'pack'>;
   version?: () => string;
+  /** The friends' site's publish (pubDispatch.ts PubPlan): a check soon after a change a static share may show, or
+   *  (`now`, 公開する) a dispatch at once. */
+  publish?(now?: boolean): 'ok' | 'busy' | 'off';
 }
+
+/** The event types a `trails` snapshot reads (trailReads). */
+const TRAIL_TYPES: readonly string[] = ['hike', 'hike_trk', 'hike_pic', 'hike_cover'];
 
 /** The meta key of the day's salt: `{day, s}` (a Tokyo date, 32 random bytes as hex). */
 const SALT = 'share_salt';
@@ -188,7 +194,22 @@ export class ShareCore {
       case 'share_make': return this.make(me, b);
       case 'share_set': return this.set(b);
       case 'share_visits': return this.visits(b);
+      case 'share_publish': {
+        const r = this.io.publish?.(true) ?? 'off';
+        return r === 'ok' ? { ok: true } : fail(r === 'busy' ? 'busy' : 'unavailable');
+      }
     }
+  }
+
+  /** A row of `type` kept (store.ts keep): a trail's change asks for a publish check while a static share is live. */
+  wrote(type: string): void {
+    if (TRAIL_TYPES.includes(type) && this.staticEnd(this.io.now()) !== null) this.io.publish?.();
+  }
+
+  /** The earliest end after `after` of a static share not off (ms), or null: none live then. */
+  staticEnd(after: number): number | null {
+    const r = this.io.sql.exec<{ e: string | null }>(`SELECT min(exp) AS e FROM share WHERE secret IS NOT NULL AND off_at IS NULL AND exp > ?`, iso(after)).toArray()[0];
+    return r?.e ? Date.parse(r.e) : null;
   }
 
   private byId(id: string): ShareCols | undefined {
@@ -226,6 +247,7 @@ export class ShareCore {
     // (a static share's secret: 32 bytes, its link's; the token stays its row's, never served)
     const secret = items ? newShareSecret((x) => this.fill(x)) : null;
     this.io.sql.exec('INSERT INTO share (id, token, kind, ref, label, by, at, exp, secret, items) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, token, b.kind, b.ref, shareLabel(b.label), me, iso(now), shareExp(now, b.days), secret, items ? JSON.stringify(items) : null);
+    if (items) this.io.publish?.();
     return { ok: true, row: rowOf(this.byId(id)!) };
   }
   private fill(b: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
@@ -250,6 +272,7 @@ export class ShareCore {
     const wasLive = r.off_at === null && Date.parse(r.exp) > now, isLive = off === null && Date.parse(exp) > now;
     if (isLive && !wasLive && !this.underCaps(r.kind, r.ref, now)) return fail('bad_request', 'cap');
     this.io.sql.exec('UPDATE share SET exp = ?, off_at = ?, label = ?, items = ? WHERE id = ?', exp, off, b.label !== undefined ? shareLabel(b.label) : r.label, items ? JSON.stringify(items) : r.items, r.id);
+    if (r.secret !== null) this.io.publish?.();
     return { ok: true, row: rowOf(this.byId(r.id)!) };
   }
 

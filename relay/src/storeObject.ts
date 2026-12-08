@@ -28,6 +28,7 @@ import { deadmanCheck, HEALTH_READ, NOTE_MS, type DeadmanOut } from './deadman.t
 import { cronLog, ingestOp, placesLog, placesTick, type ListGot, type TickOut } from './places.ts';
 import type { PlacesStatus } from '../../app/src/lib/contract/places.ts';
 import { JobsKeeper, type KeeperDeps } from './jobsKeeper.ts';
+import { PubPlan } from './pubDispatch.ts';
 
 /** A call, and once more if it fails (a reset between two objects: the room's `changed`); the second's error if both do. */
 export async function twice<T>(f: () => Promise<T>): Promise<T> {
@@ -98,7 +99,20 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       // (the money check's drift an error: finance.ts check)
       log: (e, d) => this.log([{ e, l: e === 'ledger.drift' ? 2 : e === 'fin.check' && d.drift === true ? 3 : 1, d }]),
       // a kept `todo` row may move the next reminder: the alarm again (after the write's transaction)
-      onTodo: () => this.ctx.waitUntil(this.arm())
+      onTodo: () => this.ctx.waitUntil(this.arm()),
+      // a change the friends' site may show, or 公開する: a check at the alarm (pubDispatch.ts)
+      publish: (now) => {
+        const r = now ? this.plan.now() : this.plan.soon() ? 'ok' : 'off';
+        if (r === 'ok') this.ctx.waitUntil(this.arm());
+        return r;
+      }
+    });
+    this.plan = new PubPlan({
+      token: env.GH_PUBLISH_TOKEN,
+      // (its one key a row, the next meter's)
+      kv: { get: <T>(k: string) => (this.bg.rr++, ctx.storage.kv.get<T>(k)), put: <T>(k: string, v: T) => (this.bg.rw++, ctx.storage.kv.put(k, v)) },
+      now: Date.now, fetch: (u, i) => fetch(u, i),
+      log: (d) => this.log([{ e: 'pub.dispatch', l: d.ok || d.why === 'notoken' ? 1 : 2, d }])
     });
     this.pusher = new Pusher({
       // (the counted sql: its rows the log's, as the record's are)
@@ -125,6 +139,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   }
 
   private jobs: JobsKeeper;
+  /** The friends' site's publish (pubDispatch.ts). */
+  private plan: PubPlan;
 
   /** Today's rows read against the budget (log.ts reads: the log object's memory). The log not answering counts as
    *  over: an optional read waits, the phones' never asks. */
@@ -270,8 +286,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     return { due: d };
   }
 
-  /** The one alarm, two duties: the backup (archive.ts: due now, or a failure's retry) and やること's next reminder
-   *  (pusher.ts next); set to the earlier, or to the next backup slot's start when neither wants it sooner (so a
+  /** The one alarm, three duties: the backup (archive.ts: due now, or a failure's retry), やること's next reminder
+   *  (pusher.ts next) and the publish's check (pubDispatch.ts: due, or a static share's end); set to the earliest, or to the next backup slot's start when neither wants it sooner (so a
    *  missing alarm is always a lost one: armCheck). Each write that moves either calls it. */
   private async arm(): Promise<void> {
     const now = Date.now(), auto = this.auto;
@@ -284,7 +300,13 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     } catch (e) {
       this.warn('remind', e);
     }
-    const t = Math.min(backup ?? Infinity, remind ?? Infinity, auto ? nextSlotAt(now) : Infinity);
+    let pub: number | null = null;
+    try {
+      pub = this.plan.at(() => this.core.share.staticEnd(now));
+    } catch (e) {
+      this.warn('pub', e);
+    }
+    const t = Math.min(backup ?? Infinity, remind ?? Infinity, pub ?? Infinity, auto ? nextSlotAt(now) : Infinity);
     const at = await this.ctx.storage.getAlarm();
     if (t === Infinity) {
       if (at !== null) await this.ctx.storage.deleteAlarm();
@@ -301,6 +323,15 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    *  then the alarm again. */
   async alarm(): Promise<void> {
     await this.pusher.tick(Date.now());
+    // the publish's check (pubDispatch.ts): the static shares' versions, the read budget asked first (as GET /pub)
+    try {
+      await this.plan.run(
+        (since) => (this.core.share.staticEnd(since) ?? Infinity) <= Date.now(),
+        async () => ((await this.budget()).rshed !== false ? null : (await this.core.share.pub()).shares.map((x) => `${x.id}.${x.version}`).join(' '))
+      );
+    } catch (e) {
+      this.warn('pub', e);
+    }
     const s = (await this.ctx.storage.get<ArchiveState>(ARCHIVE)) ?? NO_STATE;
     if (this.auto && due(s, Date.now()) === 'run') await this.archive(s);
     await this.arm();

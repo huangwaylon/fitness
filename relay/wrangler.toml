@@ -3,6 +3,8 @@
 # secrets and room). Secrets: `npx wrangler secret put KEY_A` / `KEY_B` / `KEY_C` (add `--env test` for the
 # test copy). `PUB_KEY` (docs/sharing.md "Publish"): the publish workflow's Bearer for `GET /pub`, 32 random bytes as
 # hex, the same value on both copies (~/.config/island-fund/keys PUB_KEY), never a person's key; unset: no /pub.
+# `GH_PUBLISH_TOKEN` (live only, docs/sharing.md "Publish" 4): the fine-grained PAT that dispatches umeway's publish.yml
+# (Actions read/write on umeway/umeway.github.io alone, a year); unset: no dispatch (the test copy's).
 name = "island-fund-relay"
 # The island's account, pinned: this machine also holds the amimono account's login (another repo), so a
 # wrong credential fails here instead of deploying elsewhere. Covers [env.test] too.

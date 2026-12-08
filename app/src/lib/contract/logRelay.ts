@@ -32,6 +32,9 @@ const RELAY_EVENTS = {
   // static shares (n), those left out (skipped: a snapshot not built or over its max), the reply's size (kB), or refused
   // over the read budget (why: budget); never an id, a secret or a snapshot
   pub: { src: 'r', f: { ok: 'b', why: ['budget'], n: 'n', skipped: 'n', kB: 'n', ms: 'n' } },
+  // (2026-12-08) the publish workflow's dispatch (relay/src/pubDispatch.ts): GitHub's status (st, 0 no answer), why
+  // (now: 公開する; change: the static shares' versions moved; notoken: GH_PUBLISH_TOKEN unset, once an instance)
+  "pub.dispatch": { src: 'r', f: { ok: 'b', st: 'n', why: ['now', 'change', 'notoken'] } },
   // a hello welcomed: the page's build, protocol revision and seat tables (b pr sv), whether its person already had a
   // socket in (re: presence re), the room's sockets, the builds of the others here (bA bB bG)
   "ws.hello": { src: 'r', f: { b: 't', pr: 'n', sv: 't', re: 'b', socks: 'n', bA: 't', bB: 't', bG: 't', dv: 't' } },

@@ -48,6 +48,9 @@ export interface Env {
    *  a secret of its own, never a person's key; its `/himg/<id>` reads skip the network's minute). Unset or under 32
    *  characters: no `/pub`. */
   PUB_KEY?: string;
+  /** The dispatch of umeway's publish workflow (pubDispatch.ts; docs/sharing.md "Publish"): a fine-grained PAT, Actions
+   *  read and write on umeway/umeway.github.io alone. Unset: no dispatch. */
+  GH_PUBLISH_TOKEN?: string;
   /** Comma-separated page origins allowed to connect (localhost is always allowed). */
   ALLOWED_ORIGINS: string;
   /** The person keys (secrets). Unset = nobody gets in. */

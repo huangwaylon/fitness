@@ -567,3 +567,49 @@ describe('GET /pub (ShareCore.pub)', () => {
     expect((await store.share.pub()).shares).toHaveLength(1);
   });
 });
+
+describe('the publish’s triggers (ShareIO publish, src/pubDispatch.ts)', () => {
+  let asked: (boolean | undefined)[], answer: 'ok' | 'busy' | 'off';
+  beforeEach(() => {
+    asked = [];
+    answer = 'ok';
+    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, publish: (n) => (asked.push(n), answer) });
+  });
+  const ev = (id: string, type: string, data: Record<string, unknown>) => expect(api(KEY_A, 'event', { id, type, data }).ok, `${type} ${id}`).toBe(true);
+  const trails = (days = 7) => api(KEY_A, 'share_make', { kind: 'trails', ref: 'all', days, items: [{ slug: 'ono-yama' }] }).row as ShareRow;
+  const PIC = { id: 'pa000001', at: T0, slug: 'ono-yama', img: 'a'.repeat(32), th: 'b'.repeat(32), w: 800, h: 600 };
+
+  it('a static share made or changed asks; a live kind’s never', () => {
+    make();
+    expect(asked).toEqual([]);
+    const r = trails();
+    api(KEY_B, 'share_set', { id: r.id, off: true });
+    expect(asked).toEqual([undefined, undefined]);
+  });
+
+  it('a trail’s photo or cover asks only while a static share is live (not off, not ended)', () => {
+    ev('e1', 'hike_pic', PIC);
+    expect(asked).toEqual([]);
+    const r = trails();
+    asked = [];
+    ev('e2', 'hike_cover', { slug: 'ono-yama', pic: 'pa000001' });
+    ev('e3', 'hike_pic', { id: 'pa000001', at: T0 + 1, rm: true });
+    expect(asked).toEqual([undefined, undefined]);
+    expect(store.share.staticEnd(now)).toBe(Date.parse(r.exp));
+    now = Date.parse(r.exp);
+    expect(store.share.staticEnd(now)).toBeNull();
+    asked = [];
+    ev('e4', 'hike_cover', { slug: 'ono-yama', pic: null });
+    expect(asked).toEqual([]);
+  });
+
+  it('share_publish (anyone’s key, the guest’s too): {ok: true}, else busy or unavailable', () => {
+    expect(api(KEY_C, 'share_publish')).toEqual({ ok: true });
+    expect(asked).toEqual([true]);
+    answer = 'busy';
+    expect(api(KEY_A, 'share_publish')).toEqual({ ok: false, error: 'busy' });
+    answer = 'off';
+    expect(api(KEY_B, 'share_publish')).toEqual({ ok: false, error: 'unavailable' });
+    expect(api('x'.repeat(64), 'share_publish')).toMatchObject({ ok: false, error: 'unauthorized' });
+  });
+});

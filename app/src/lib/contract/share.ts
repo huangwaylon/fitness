@@ -486,7 +486,7 @@ export const isBotUa = (ua: string): boolean => !ua || BOT_UA.test(ua);
 // ---------------------------------------------------------------- the API's shapes
 
 /** The share actions (`/api`, anyone's key). @public (relay/src/share.ts) */
-export const SHARE_ACTIONS = ['share_list', 'share_make', 'share_set', 'share_visits'] as const;
+export const SHARE_ACTIONS = ['share_list', 'share_make', 'share_set', 'share_visits', 'share_publish'] as const;
 /** @public (relay/src/share.ts) */
 export type ShareAction = (typeof SHARE_ACTIONS)[number];
 /** @public (relay/src/share.ts) */
@@ -495,7 +495,8 @@ export const isShareAction = (v: unknown): v is ShareAction => (SHARE_ACTIONS as
 /** The share actions' bodies: `share_list {kind?, ref?}` (neither: every share of every kind, the 共有 page's),
  *  `share_make {kind, ref, days, label?, items?}` (`items`: a static kind's, required; a live kind's, never),
  *  `share_set {id, days?, label?, off?, items?}` (`items`: a static share's only), `share_visits {id}`. Each answers
- *  `{ok, rows}` / `{ok, row}` (share_visits `{ok, row, visits}`). */
+ *  `{ok, rows}` / `{ok, row}` (share_visits `{ok, row, visits}`). `share_publish {}` (公開する): the friends' site's
+ *  publish asked now, `{ok: true}`; `busy` within a minute of the last, `unavailable` when the relay can't ask. */
 /** A link as its owners see it (`share_list`, `share_make`, `share_set`). `by`: who made it (A or B); `first`, `last`: its
  *  first and last visit (a static share's: always none, its visits never reach the relay). A static share's `secret`
  *  (its link: `https://umeway.github.io/trails/#<secret>`) and `items`; a live one has neither. @public (relay/src/share.ts) */

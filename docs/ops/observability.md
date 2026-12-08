@@ -46,7 +46,8 @@ within 60 KB, the newest first, the oldest counted (`log.drop` `pending`). Error
   `room.refused` / `admin.refused` / `gate.refused` (the keyless `/share`, `/img/<id>`, `/himg/<id>` shed before any
   object: `day` past 60 % of the account's Worker or DO requests, `net` past a network's minute; `relay/src/gate.ts`), ≤
   a line a minute. `share`: a link made or changed, a counted visit only (bots, repeats, gone and busy reads say nothing).
-  `pub`: the publish's `GET /pub` (shares, skipped, kB; or `budget`), never an id or a secret.
+  `pub`: the publish's `GET /pub` (shares, skipped, kB; or `budget`), never an id or a secret. `pub.dispatch`: the relay's
+  ask of umeway's publish workflow (`st` GitHub's status, `why` `change` / `now`; `notoken` once an instance).
 - Recovered failures: warn `do.error`; a cron's or job's: error (a job's once a day), scrubbed `msg`; a lost alarm
   `do.alarm`. `cron.backup` carries the App's mint failure and the bots' counts. `dv` joins `ws.hello`, `room.*`,
   `ws.close`. `cron.places`: a pull's change or refusal. `cf.usage`: Jobs' usage read failing or well again.

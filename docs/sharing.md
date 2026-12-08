@@ -13,16 +13,16 @@ app, two ways to deliver. Decided 2026-12-08 (user + architecture/security/perf 
   copy link, visits or last publish. Opened from each feature's share button and from 設定.
 - **Delivery per kind:**
   - **static** (`trails`): the share's content is encrypted into the umeway site at publish; a visit never calls the
-    relay (no cost on the free tier, works when the relay sheds). Off/expiry apply at the next publish (nightly, or a
-    manual run).
+    relay (no cost on the free tier, works when the relay sheds). A change (made, changed, off, ended, a trail's
+    photo) reaches the site within ~5 min ([Publish](#publish-static-kinds) 4).
   - **live** (`trips`): served by the relay per visit (`POST /share`) as today: instant off, visit counts. Stays on
     `island-fund.pages.dev/s` for now; moving its viewer under umeway later needs its own `SHARE_ORIGINS` (never
     `ALLOWED_ORIGINS`) and share-scoped photo routes.
 - **Calendar:** on hold (stays at umeway.github.io/ume/, textdb). `/cal/` reserved.
 
 ## Status (2026-12-08)
-Relay and contract done: the kinds' `delivery`, the `trails` kind, its storage, `GET /pub`, the hardening. To come: the
-共有 page, the viewer and the publish scripts/workflow.
+Relay and contract done: the kinds' `delivery`, the `trails` kind, its storage, `GET /pub`, the hardening, the publish's
+triggers (Publish 4). To come: the 共有 page, the viewer and the publish scripts/workflow.
 
 ## The model
 The relay's `share` table and kind registry (`contract/share.ts` `SHARE_KINDS`, `relay/src/share.ts`) for every kind.
@@ -93,6 +93,24 @@ every kind, the newest first).
    removes (copies already opened stay on those phones).
 3. The publish template and scripts live here (pub-*.ts scripts and the umeway-publish workflow template under docs/ops, to come); the umeway repo
    copies the workflow.
+4. **When it runs** (`publish.yml`'s `workflow_dispatch`, besides the nightly `schedule`; a run takes ~2 min):
+   - **The relay** (`relay/src/pubDispatch.ts`, at the record's one alarm): a static share made or changed
+     (`share_make`, `share_set`: off, back on, items, expiry, name), or a `hike`, `hike_trk`, `hike_pic` or `hike_cover`
+     row kept while a static share is live, asks for a check **2 min** later; repeats in between fold into it (two checks
+     2 min apart at least). A static share's end is a check at its time. The check reads the shares' versions (as
+     `GET /pub`, the read budget first) and dispatches only when they moved since the last dispatch GitHub took; a
+     failed one is never retried (the next change, or the nightly run, carries it). Its state: one key of the object's
+     storage (a write a check, one a change asking; nothing else). Logged `pub.dispatch` (`ok`, `st` GitHub's status,
+     `why` `change` · `now`; `notoken` once an instance without the token).
+   - **公開する** (`/api` `share_publish {}`, any of the three keys): a dispatch at once whatever the versions; `{ok:
+     true}`, `{ok: false, error: 'busy'}` within a minute of the last check, `unavailable` without the token.
+   - **The app's deploy** (`pages.yml`'s last step, after a deploy served): a dispatch, so the viewer's code follows;
+     skipped without `UMEWAY_DISPATCH_TOKEN`, never fails the deploy.
+   - **The token:** one fine-grained PAT, made **signed in as umeway**: *Only select repositories* →
+     `umeway.github.io`, permission **Actions: Read and write** (nothing else), expiry **1 year**. The same value in two
+     places: the live relay's Worker secret `GH_PUBLISH_TOKEN` (not the test copy's: its changes never publish) and
+     fitness's Actions secret `UMEWAY_DISPATCH_TOKEN`. No copy kept: lost or expired, make a new one
+     ([runbook §3](ops/runbook.md#3-rotate-a-key)). Unset, the site still publishes nightly.
 
 ## Viewer (`/trails/`)
 Built from this repo (a separate static build; no service worker at `/`, none at all for now). Reads `#<secret>`,
