@@ -21,6 +21,8 @@
 import { chromium, webkit, devices, type CDPSession } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { BUG_IDS, FISH_IDS } from '../src/lib/components/museum/species.ts';
+import { serveMapTiles } from '../e2e/mapTiles.ts';
+import { collect, watch } from '../e2e/memory.ts';
 
 const PORT = Number(process.env.E2E_PORT ?? 4693);
 // the build's base path (BASE_PATH, as serve-build.ts: '' at the root, the default)
@@ -36,15 +38,10 @@ const browser = WK ? await webkit.launch() : await chromium.launch({ channel: 'c
 const ctx = await browser.newContext({ ...(WK ? devices['iPhone 15'] : devices['iPhone 13']), locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
 await ctx.addInitScript(() => localStorage.setItem('e2e.testMode', '1')); // ?demo's test mode (ui-state/testMode.ts)
 if (process.env.LOGIC) await ctx.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+// (the WebGL contexts alive and the fonts: e2e/memory.ts's watch, as the memory specs count them)
+await watch(ctx);
 await ctx.addInitScript(() => {
-  const W = window as unknown as Record<string, unknown>;
-  const gls: WeakRef<object>[] = [];
-  const gc0 = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
-    const c = (gc0 as (...x: unknown[]) => RenderingContext | null).apply(this, a);
-    if (c && String(a[0]).startsWith('webgl') && !gls.some((r) => r.deref() === c)) gls.push(new WeakRef(c));
-    return c;
-  } as typeof gc0;
+  const W = window as unknown as Record<string, unknown> & { __mem(): { gl: number; fonts: number }; __gls(): object[] };
   // listeners on window/document/visualViewport/matchMedia, net
   const net = new Map<string, number>();
   const key = (t: EventTarget, type: string) => `${t === window ? 'window' : t === document ? 'document' : t === window.visualViewport ? 'vv' : t.constructor.name}:${type}`;
@@ -82,13 +79,13 @@ await ctx.addInitScript(() => {
     P.createTexture = function (this: object, ...a: unknown[]) { texN.set(this, (texN.get(this) ?? 0) + 1); return c0.apply(this, a); };
     P.deleteTexture = function (this: object, ...a: unknown[]) { if (a[0]) texN.set(this, (texN.get(this) ?? 0) - 1); return d0.apply(this, a); };
   }
-  W.__newestTex = () => { const c = gls.map((r) => r.deref()).filter(Boolean).at(-1); return c ? texN.get(c) ?? 0 : 0; };
+  W.__newestTex = () => { const c = W.__gls().at(-1); return c ? texN.get(c) ?? 0 : 0; };
   // blob URLs alive (the music's files: sound/engine.ts #blobs)
   const blobs = new Set<string>(), cu0 = URL.createObjectURL, ru0 = URL.revokeObjectURL;
   URL.createObjectURL = (o: Blob | MediaSource) => { const u = cu0(o); blobs.add(u); return u; };
   URL.revokeObjectURL = (u: string) => { blobs.delete(u); ru0(u); };
   W.__blobs = () => blobs.size;
-  W.__probe = () => ({ gl: gls.filter((r) => r.deref()).length, ivs: ivs.size, fonts: document.fonts.size, ls: Object.fromEntries([...net].filter(([, n]) => n > 0)) });
+  W.__probe = () => ({ gl: W.__mem().gl, ivs: ivs.size, fonts: W.__mem().fonts, ls: Object.fromEntries([...net].filter(([, n]) => n > 0)) });
 });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('pageerror', e.message));
@@ -96,7 +93,7 @@ const cdp: CDPSession | null = WK ? null : await ctx.newCDPSession(page);
 if (cdp) await cdp.send('Performance.enable');
 
 const gc = async () => {
-  if (cdp) for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage');
+  if (cdp) await collect(cdp);
   // (WebKit: no GC to call; garbage made until JSC runs a full collection: ~1.5 GB churned, in pieces)
   else for (let i = 0; i < 6; i++) await page.evaluate(() => { let keep: unknown[] = []; for (let k = 0; k < 60; k++) { keep.push(new Array(1 << 20).fill(k)); if (keep.length > 8) keep = []; } });
   await page.waitForTimeout(300);
@@ -294,19 +291,8 @@ const INFO: Record<string, () => Promise<void>> = {
     await closeAll();
   }
 };
-if (flow in INFO || flow === 'info') {
-  const FIX = new URL('../e2e/fixtures/travel/', import.meta.url).pathname;
-  const { readFileSync: rf, existsSync: ex } = await import('node:fs');
-  const cors = { 'access-control-allow-origin': '*' };
-  await page.route('https://tiles.openfreemap.org/**', (r) => {
-    const u = new URL(r.request().url());
-    if (u.pathname === '/planet') return r.fulfill({ contentType: 'application/json', body: rf(`${FIX}tilejson.json`), headers: cors });
-    const m = /^\/planet\/fixture\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(u.pathname), f = m && `${FIX}tiles/${m[1]}/${m[2]}/${m[3]}.pbf`;
-    return f && ex(f) ? r.fulfill({ contentType: 'application/x-protobuf', body: rf(f), headers: cors }) : r.fulfill({ status: 204, headers: cors });
-  });
-  const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
-  await page.route(/^https:\/\/(basemap\.nationalmap\.gov|cyberjapandata\.gsi\.go\.jp)\//, (r) => r.fulfill({ contentType: 'image/png', body: TILE, headers: cors }));
-}
+// (the maps' tiles from e2e/fixtures/travel, as every e2e context's)
+if (flow in INFO || flow === 'info') await serveMapTiles(ctx);
 const SIM = flow === 'sim' || flow === 'days';
 if (SIM) await page.clock.install({ time: Date.now() });
 // the demo's events (as a catch writes them): sell's pocket; hours' and curator's museum full (every fish and bug found)
