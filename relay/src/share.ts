@@ -75,7 +75,8 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 
 /** The visitor's read as the Worker hands it on: the token, `self` (a paired phone's), and what identifies the visitor
  *  for the day's hash only (never kept): the IP and the UA; the country (`cf.country`). */
-export interface ShareReadIn { t: string; self: boolean; ip: string; ua: string; cc: string }
+/** `k`: the kinds the asking page shows (the app's /s: trip, trips); a link of another kind answers `off`, uncounted. */
+export interface ShareReadIn { t: string; self: boolean; k?: ShareKind[]; ip: string; ua: string; cc: string }
 /** Why a read wasn't a visit, or `counted` (the log's `share` `why`). */
 type ReadWhy = 'counted' | 'off' | 'expired' | 'bot' | 'self' | 'repeat' | 'busy' | 'bad';
 /** `spent`: the friends' day's budget is used up (the Worker refuses the rest of the day itself). */
@@ -408,7 +409,7 @@ export class ShareCore {
       this.misses.n.set(vk, (this.misses.n.get(vk) ?? 0) + 1);
       return { status: 200, reply: GONE, why: 'off' };
     }
-    if (r.off_at !== null) return { status: 200, reply: GONE, why: 'off', kind: r.kind };
+    if (r.off_at !== null || (i.k && !i.k.includes(r.kind))) return { status: 200, reply: GONE, why: 'off', kind: r.kind };
     if (Date.parse(r.exp) <= now) return { status: 200, reply: { ok: false, error: 'gone', why: 'expired', exp: r.exp }, why: 'expired', kind: r.kind };
     if (!this.chargeLink(r.id, now)) return { status: 503, reply: BUSY, why: 'busy', kind: r.kind };
     const data = r.kind === 'trails' ? this.trailsOf(r, 'data') : this.snapshot(r.kind);
@@ -632,7 +633,8 @@ export async function shareRoute(req: Request, allowed: string, read: (i: ShareR
   if (!isRec(b) || !isShareToken(b.t)) return json(GONE);
   const cf = (req as Request & { cf?: { country?: unknown } }).cf;
   try {
-    const r = await read({ t: b.t, self: b.self === true, ip: req.headers.get('CF-Connecting-IP') ?? '', ua: req.headers.get('User-Agent') ?? '', cc: typeof cf?.country === 'string' ? cf.country : '' });
+    const k = Array.isArray(b.k) && b.k.length && b.k.every(isShareKind) ? (b.k as ShareKind[]) : undefined;
+    const r = await read({ t: b.t, self: b.self === true, ...(k ? { k } : {}), ip: req.headers.get('CF-Connecting-IP') ?? '', ua: req.headers.get('User-Agent') ?? '', cc: typeof cf?.country === 'string' ? cf.country : '' });
     if (r.spent) stop?.spent();
     return json(r.reply, r.status);
   } catch {

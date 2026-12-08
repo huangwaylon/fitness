@@ -347,6 +347,14 @@ describe('the Worker’s gate (shareRoute)', () => {
     headers: { 'Content-Type': 'text/plain', ...(o.origin === null ? {} : { Origin: o.origin ?? ORIGIN }), 'User-Agent': o.ua ?? IPHONE, 'CF-Connecting-IP': '203.0.113.7' },
     ...((o.method ?? 'POST') === 'POST' ? { body } : {})
   });
+  it('passes the page’s kinds (`k`) on when they are kinds, else none', async () => {
+    const reader = vi.fn(async (_i: ShareReadIn) => ({ status: 200, reply: GONE }));
+    const t = 'a'.repeat(22);
+    for (const [k, want] of [[['trip', 'trips'], ['trip', 'trips']], [['nope'], undefined], [[], undefined], ['trips', undefined]] as const) {
+      await shareRoute(req(JSON.stringify({ t, k })), ORIGIN, reader);
+      expect(reader.mock.lastCall![0].k).toEqual(want);
+    }
+  });
   it('refuses junk with GONE and no request to the record; another origin or none 403', async () => {
     const reader = vi.fn(async () => ({ status: 200, reply: { ok: true, kind: 'trip', ref: 'nz', exp: 'x', data: {} } as const }));
     for (const body of ['', 'nope', '{}', '{"t":"short"}', `{"t":"${'a'.repeat(23)}"}`, `{"t":"${'a'.repeat(21)}="}`, JSON.stringify({ t: 'a'.repeat(22), pad: 'x'.repeat(300) })]) {
@@ -449,6 +457,14 @@ describe('a `trails` share', () => {
     expect(got.why).toBe('counted');
     expect(rowOf(r.row.id).views).toBe(1);
     expect(api(KEY_A, 'share_list').today).toEqual({ n: 1, max: 5000 });
+  });
+  it('asked by a page of other kinds (the app’s /s: trip, trips): gone, no snapshot, not a visit, the link’s day untouched', async () => {
+    const r = makeT();
+    const asked = await read(r.row.token, { k: ['trip', 'trips'] });
+    expect([asked.status, asked.reply, asked.why]).toEqual([200, GONE, 'off']);
+    expect(rowOf(r.row.id).views).toBe(0);
+    expect((await read(make().token, { k: ['trip', 'trips'] })).reply.ok).toBe(true);
+    expect((await read(r.row.token, { k: ['trails'] })).why).toBe('counted');
   });
 
   it('refuses a trails share without items or with bad ones (photos picked one by one too), and items on another kind', () => {

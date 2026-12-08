@@ -38,10 +38,8 @@
   async function read() {
     if (!token) return void (view = { k: 'gone', why: 'off' });
     busy = true;
-    const r = await shareRead(token, !!getKey());
+    const r = await shareRead(token, !!getKey(), ['trip', 'trips']);
     if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp };
-    // (a trails share's token: its page is the friends' site's, not this one)
-    else if (r.ok && r.kind === 'trails') view = { k: 'gone', why: 'off' };
     else if (r.ok) {
       try {
         view = { k: 'trip', trip: await loadTrip(r.ref as TripId), exp: r.exp };

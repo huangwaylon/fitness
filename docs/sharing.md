@@ -26,7 +26,8 @@ items?}` (`items` a `trails` share's, required; never another kind's); `share_se
 `share_visits {id}`.
 
 ## The visitor's reads
-- **`POST /share`** `{t}` (text/plain JSON; `self: true` from a paired phone: not a visit) →
+- **`POST /share`** `{t}` (text/plain JSON; `self: true` from a paired phone: not a visit; `k`: the kinds the page
+  shows, the app's `/s` sending `['trip', 'trips']`, so a `trails` token there is `gone`: no snapshot, not a visit) →
   `{ok: true, kind, ref, exp, data}`; `trails`' `data` is `{trails: SharedTrail[]}` (`sharedTrailsOf` reads it):
   `{key, guide, pics, cover}` (a guide trail: its slug; the viewer takes its public fields from the build,
   `SHARE_GUIDE_FIELDS`: never `plan` or `walked`, never the shipped AllTrails photos) or `{key, hike, pics, cover}` (a
