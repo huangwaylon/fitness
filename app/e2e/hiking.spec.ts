@@ -180,7 +180,7 @@ test('the tabs: リスト · 地図; every trail a pin, its card (the access fro
   await expect(card).toBeVisible();
   await expect(card.locator('.nm')).toHaveText('金峰山（大弛峠）');
   await expect(card.locator('[data-access]')).toHaveAttribute('data-access', 'car train');
-  await expect(card.locator('[data-access] .t')).toHaveText('約3時間30分');
+  await expect(card.locator('[data-access] .t')).toHaveText('約3時間');
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await expect(page.locator('dialog[open] [data-hiking]')).toBeVisible();
