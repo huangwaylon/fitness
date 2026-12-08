@@ -1,8 +1,10 @@
-// The friends' trail viewer (docs/sharing.md "The viewer") on its build (playwright.pub.config.ts), the relay mocked
-// (hermetic: `POST /share` and its photo route `/share/p/` answered here; the map's tiles by e2e/mapTiles.ts; any other
-// host refused, and a request to one fails the test). The messages are the trips share's (trips.spec.ts); a live one: the list (the photos the relay's), the 地図 tab (MapLibre's chunk only then; a pin's card into
-// the trail), a trail's page (the chart, the access badges, the Wikimedia credit, the photos full screen), English, and
-// nothing kept: no Cache Storage, no service worker, the token in no storage.
+// The friends' viewer, a `trails` share (docs/sharing.md "The viewer"): トレイル's own screens on the share's read-only
+// source (components/hiking/Trails.svelte, shareSource.ts), on the viewer's build (playwright.pub.config.ts), the relay
+// mocked (hermetic: `POST /share` and its photo route `/share/p/` answered here, the maps' tiles by e2e/mapTiles.ts; any
+// other host refused, and a request to one fails the test). The list (a hike's photo the relay's), a trail's view (the
+// chart, the Wikimedia credit, the photos full screen), nothing to add or change (no ＋, 共有, hike mode, edit, photo
+// add or cover, start input), the 地図 tab (MapLibre only then; a pin's card into the trail), English, and nothing kept:
+// no Cache Storage, no service worker, the token in no storage. The messages are trips.spec.ts's.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
@@ -22,8 +24,8 @@ const pics = (k: number) => Array.from({ length: k }, (_, n) => ({ n, w: 1080, h
 const SNAPSHOT = {
   trails: [
     { key: 'utsukushigahara', guide: 'utsukushigahara', pics: pics(4), cover: 1 },
-    { key: 'snow-lake', guide: 'snow-lake', pics: [], cover: null },
-    { key: 'u1', hike: { name: '奥多摩の散歩', area: '東京都', km: 6.2, gainM: 410, downM: 330, time: '3:05', status: 'done', track: TRACK }, pics: pics(1), cover: null }
+    { key: 'snow-lake', guide: 'snow-lake', pics: [], cover: null, start: '08:30' },
+    { key: 'u1', hike: { name: '奥多摩の散歩', area: '東京都', km: 6.2, gainM: 410, downM: 330, time: '3:05', status: 'done', date: '2026-11-03', track: TRACK }, pics: pics(1), cover: null }
   ]
 };
 
@@ -48,7 +50,7 @@ const test = base.extend<{ seen: { reads: string[]; photos: string[] } }>({
   seen: async ({ context }, use) => {
     const off: string[] = [];
     await serveMapTiles(context);
-    await context.route(/^https?:\/\/(?!127\.0\.0\.1[:/]|tiles\.openfreemap\.org\/|island-fund-relay\.island-fund-relay\.workers\.dev\/share)/, (r) => (off.push(r.request().url()), r.abort()));
+    await context.route(/^https?:\/\/(?!127\.0\.0\.1[:/]|tiles\.openfreemap\.org\/|basemap\.nationalmap\.gov\/|cyberjapandata\.gsi\.go\.jp\/|island-fund-relay\.island-fund-relay\.workers\.dev\/share)/, (r) => (off.push(r.request().url()), r.abort()));
     await use(await relay(context));
     expect(off, 'requests off the preview').toEqual([]);
   }
@@ -65,67 +67,77 @@ test('a trails share opens as trails (the messages: trips.spec.ts)', async ({ pa
   expect(seen.reads).toEqual([UNKNOWN, TOKEN]);
 });
 
-test('the list, a trail page, its photos full screen; nothing kept', async ({ page, seen }) => {
-  const maps: string[] = [];
-  page.on('request', (r) => /\/engine-/.test(r.url()) && maps.push(r.url()));
+const list = (page: Page) => page.locator('[data-trail-list]');
+const row = (page: Page, key: string) => list(page).locator(`[data-trail="${key}"]`);
+
+test('トレイル\'s own screens, read-only: the list, a trail\'s view, its photos full screen; nothing to add or change; nothing kept', async ({ page, seen }) => {
+  await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await open(page, TOKEN);
-  await expect(page.locator('[data-trail]')).toHaveCount(3);
-  await expect(page.locator('[data-trail="utsukushigahara"] .name')).toHaveText(/美ヶ原/);
-  await expect(page.locator('[data-trail="u1"] .name')).toHaveText('奥多摩の散歩');
-  // the card's photo (n 1) from the relay; the AllTrails trail without one, its placeholder (never AllTrails' picture)
-  await expect(page.locator('[data-trail="utsukushigahara"] img')).toHaveAttribute('src', `${RELAY}/share/p/${TOKEN}/utsukushigahara/1?s=th`);
-  await expect(page.locator('[data-trail="snow-lake"] [data-missing]')).toBeVisible();
-  await expect(page.locator('[data-trail="utsukushigahara"] [data-access]')).toBeVisible();
+  await expect(page.locator('[data-hiking]')).toHaveAttribute('data-ro', 'true');
+  await expect(list(page).locator('[data-trail]')).toHaveCount(3);
+  await expect(row(page, 'utsukushigahara')).toContainText('美ヶ原');
+  await expect(row(page, 'u-u1')).toContainText('奥多摩の散歩');
+  // a registered hike's card: its first photo from the relay's share route
+  await expect(row(page, 'u-u1').locator('img')).toHaveAttribute('src', `${RELAY}/share/p/${TOKEN}/u1/0?s=th`);
+  await expect(row(page, 'utsukushigahara').locator('[data-access]')).toBeVisible();
+  // read-only: no ＋, no 共有
+  await expect(page.locator('[data-hike-add], [data-trail-share]')).toHaveCount(0);
   // the title centred on the screen (the language switch on its own row, never beside it)
-  const off = () => page.locator('[data-pub="trails"] .navbar .ttl').evaluate((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); });
+  const off = () => page.locator('[data-hiking] .navbar .ttl').first().evaluate((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); });
   expect(await off()).toBeLessThan(1.5);
   await page.setViewportSize({ width: 375, height: 667 });
   expect(await off()).toBeLessThan(1.5);
 
-  await page.locator('[data-trail="utsukushigahara"]').click();
-  const t = page.locator('[data-pub-trail="utsukushigahara"]');
+  await row(page, 'utsukushigahara').click();
+  const t = page.locator('[data-trail-view="utsukushigahara"]');
   await expect(t.locator('[data-elev]')).toBeVisible();
   await expect(t.locator('[data-photo-credit]')).toContainText('Wikimedia');
   await expect(t.locator('[data-photo]')).toHaveCount(4);
-  // no plan, no YAMAP record (its date) on a friend's page
-  await expect(t).not.toContainText('山行日');
-  await t.locator('[data-photo="2"]').click();
-  const v = page.locator('[data-pub-viewer]');
+  await expect(page).toHaveTitle(/美ヶ原.* · 梅ちゃんのトレイル/);
+  // read-only: no hike mode, no edit or removal, no photo added or made the card's
+  await expect(page.locator('[data-hike-start], [data-hike-edit], [data-hike-remove], [data-photo-add]')).toHaveCount(0);
+  await t.locator('[data-photo="utsukushigahara/2"]').click();
+  const v = page.locator('[data-hike-viewer]');
   await expect(v.locator('[data-photo-count]')).toHaveText('3 / 4');
-  await expect(v.locator('[data-full="2"]')).toHaveAttribute('src', `${RELAY}/share/p/${TOKEN}/utsukushigahara/2?s=full`);
+  await expect(v.locator('[data-photo-page="2"] img')).toHaveAttribute('src', `${RELAY}/share/p/${TOKEN}/utsukushigahara/2?s=full`);
   await expect.poll(() => seen.photos).toContain(`/share/p/${TOKEN}/utsukushigahara/2?s=full`);
+  await expect(v.locator('[data-photo-set-cover], [data-photo-remove]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(v).toHaveCount(0);
-  expect(maps, 'MapLibre before the map tab').toEqual([]);
+  // a planned trail's start time shown, never an input
+  await page.getByRole('button', { name: '戻る' }).first().click();
+  await row(page, 'snow-lake').click();
+  const sl = page.locator('[data-trail-view="snow-lake"]');
+  await expect(sl).toBeVisible();
+  await expect(sl.locator('[data-start-input]')).toHaveCount(0);
 
   expect(await page.evaluate(async () => ({ caches: await caches.keys(), sw: (await navigator.serviceWorker?.getRegistrations?.())?.length ?? 0 }))).toEqual({ caches: [], sw: 0 });
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain(TOKEN);
 });
 
-test('the map tab: MapLibre only then, a pin opens its trail', async ({ page, context, seen }) => {
+test('the map tab: a pin opens its trail', async ({ page, context, seen }) => {
   void seen;
   // (the map's stub: its pins as buttons, components/hiking/TrailsMap.svelte under testMode.ts mapStub)
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await open(page, TOKEN);
-  await expect(page.locator('[data-trail]')).toHaveCount(3);
-  await page.locator('[data-pub-tab="map"]').click();
+  await expect(list(page).locator('[data-trail]')).toHaveCount(3);
+  await page.locator('[data-hike-tab="map"]').click();
   const map = page.locator('[data-trails-map]');
-  // the guide's two and the hike with its track
   await expect(map.locator('[data-trail-pin]')).toHaveCount(3);
-  await map.locator('[data-trail-pin="u1"]').click();
-  await page.locator('[data-trail-float="u1"] [data-trail-open]').click();
-  await expect(page.locator('[data-pub-trail="u1"] [data-elev]')).toBeVisible();
-  await expect(page.locator('[data-pub-trail="u1"]')).toContainText('東京都');
+  await map.locator('[data-trail-pin="u-u1"]').click();
+  await page.locator('[data-trail-float="u-u1"] [data-trail-open]').click();
+  await expect(page.locator('[data-trail-view="u-u1"] [data-elev]')).toBeVisible();
+  await expect(page.locator('[data-trail-view="u-u1"]')).toContainText('奥多摩の散歩');
 });
 
-test('the map tab draws MapLibre on the local tiles', async ({ page, seen }) => {
+test('the maps draw MapLibre on the local tiles: MapLibre only once a map shows', async ({ page, seen }) => {
   void seen;
   const maps: string[] = [];
   page.on('request', (r) => /\/engine-/.test(r.url()) && maps.push(r.url()));
   await open(page, TOKEN);
-  await expect(page.locator('[data-trail]')).toHaveCount(3);
+  await expect(list(page).locator('[data-trail]')).toHaveCount(3);
   expect(maps).toEqual([]);
-  await page.locator('[data-pub-tab="map"]').click();
+  await page.locator('[data-hike-tab="map"]').click();
   await expect(page.locator('[data-trails-map] .pane')).toHaveAttribute('data-mode', /ready|offline/);
   expect(maps.length).toBeGreaterThan(0);
 });
@@ -134,8 +146,8 @@ test('English', async ({ page, seen }) => {
   void seen;
   await open(page, TOKEN);
   await page.locator('[data-share-lang="en"]').click();
-  await expect(page.locator('[data-pub-tab="map"]')).toContainText('Map');
-  await expect(page.locator('[data-trail="utsukushigahara"] .name')).toHaveText(/Utsukushigahara/);
+  await expect(page.locator('[data-hike-tab="map"]')).toContainText('Map');
+  await expect(row(page, 'utsukushigahara')).toContainText(/Utsukushigahara/);
   await open(page, null);
   await expect(page.locator('[data-pub-gone="off"]')).toContainText("This link can't be used");
 });

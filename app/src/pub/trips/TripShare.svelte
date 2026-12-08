@@ -27,7 +27,7 @@
   import { todayDay } from '#lib/components/travel/when.ts';
   import { itinerary, guideLocale } from '#lib/travel/itinerary.ts';
   import LangSwitch from '../LangSwitch.svelte';
-  import { untilDate } from '#lib/components/share/until.ts';
+  import { untilDate } from '#lib/components/shares/until.ts';
   import Redacted from './Redacted.svelte';
 
   interface Props {

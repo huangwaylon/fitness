@@ -192,8 +192,6 @@ const PLAIN_P: Record<string, number> = {
   'lib/components/tent/StereoPicker.svelte': 1,
   'lib/components/tent/TentEdit.svelte': 5,
   'pub/App.svelte': 1,
-  'pub/List.svelte': 1,
-  'pub/TrailPage.svelte': 3,
   'pub/trips/TripShare.svelte': 1,
   'lib/components/tent/TentRoom.svelte': 1,
   'lib/components/travel/PackList.svelte': 2,

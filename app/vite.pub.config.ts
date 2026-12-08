@@ -8,8 +8,6 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, type Plugin } from 'vite';
 import { cpSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SHARE_GUIDE_FIELDS } from './src/lib/contract/share.ts';
-import { TRAILS } from './src/lib/hiking/trails.ts';
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -30,18 +28,6 @@ const standIns: Plugin = {
   }
 };
 
-/** The guide (lib/hiking/trails.ts) as the viewer has it: each trail's SHARE_GUIDE_FIELDS alone, never its YAMAP `plan`
- *  or `walked` (src/pub/share.ts reads TRAILS only; another of the module's exports asked for fails the build). */
-const TRAILS_TS = here('src/lib/hiking/trails.ts');
-const guideOnly: Plugin = {
-  name: 'pub-guide-only',
-  load(id) {
-    if (id.split('?')[0] !== TRAILS_TS) return null;
-    const keep = new Set<string>(SHARE_GUIDE_FIELDS);
-    return `export const TRAILS = ${JSON.stringify(TRAILS.map((t) => Object.fromEntries(Object.entries(t).filter(([k]) => keep.has(k)))))};`;
-  }
-};
-
 /** The static files the viewer's pages ask for by URL (staticUrl: the trips' photos, the trails' tracks and pictures),
  *  copied into the build at their paths; nothing else of static/ (the island's art, rooms and sounds). */
 const STATIC_DIRS = ['travel', 'hiking'];
@@ -58,7 +44,7 @@ export default defineConfig({
   base: '/',
   publicDir: false,
   envDir: here('.'),
-  plugins: [standIns, guideOnly, staticCopy, svelte({ configFile: false })],
+  plugins: [standIns, staticCopy, svelte({ configFile: false })],
   define: { __APP_BUILD__: JSON.stringify('pub'), __SEATS_V__: JSON.stringify('') },
   worker: { format: 'es' },
   build: {

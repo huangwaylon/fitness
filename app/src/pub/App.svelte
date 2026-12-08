@@ -2,34 +2,31 @@
   // The friends' viewer (https://umeway.github.io/#<token>, docs/sharing.md "The viewer"): the share the link's token
   // names, read live from the relay once the page is visible (shareRead.ts: a preview or a prerender that never shows
   // isn't a visit; the token never stored), drawn by its kind: `trips`, the app's trips pages (trips/TripsShare: the
-  // list, each trip's guide from the bundle with the snapshot's 持ち物 and notes); `trails`, トレイル's list and 地図 tabs
-  // and a trail's page. Its states, one paper card each: expired (with the date), unusable (no token, another kind's,
-  // a turned-off link and an unknown one alike: no oracle), busy, offline (もう一度). 日本語 / English (LangSwitch).
+  // list, each trip's guide from the bundle with the snapshot's 持ち物 and notes); `trails`, トレイル's own screens on the
+  // share's read-only source (components/hiking/Trails.svelte, shareSource.ts: リスト · 地図, a trail's view). Its
+  // states, one paper card each: expired (with the date), unusable (no token, a turned-off link and an unknown one
+  // alike: no oracle), busy, offline (もう一度). 日本語 / English (LangSwitch).
   import { onMount } from 'svelte';
   import './i18n/link.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import { sharedTripsOf, tokenFromHash, type SharedTrips } from '#lib/contract/share.ts';
+  import { sharePicPath, sharedTrailsOf, sharedTripsOf, tokenFromHash, type SharedTrips } from '#lib/contract/share.ts';
+  import { relayUrl } from '#lib/sync/transport.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { S } from '#lib/hiking/strings.ts';
   import { pick } from '#lib/components/travel/text.ts';
-  import NavBar from '#lib/components/ui/NavBar.svelte';
-  import TabBar from '#lib/components/ui/TabBar.svelte';
+  import type { Component } from 'svelte';
+  import type { TrailSource } from '#lib/components/hiking/source.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import LangSwitch, { startLang } from './LangSwitch.svelte';
   import { shareRead } from './shareRead.ts';
-  import { trailsShare, type Share, type ViewTrail } from './share.ts';
-  import { untilDate } from '#lib/components/share/until.ts';
-  import { P } from './strings.ts';
-  import TripsShare from './trips/TripsShare.svelte';
-  import List from './List.svelte';
-  import TrailPage from './TrailPage.svelte';
+  import { untilDate } from '#lib/components/shares/until.ts';
 
   type View =
     | { k: 'loading' }
-    | { k: 'trips'; data: SharedTrips; exp: string }
-    | { k: 'trails'; share: Share }
+    | { k: 'trips'; data: SharedTrips; exp: string; Page: Component<{ data: SharedTrips; exp: string; now: number }> }
+    | { k: 'trails'; source: TrailSource; Page: typeof import('#lib/components/hiking/Trails.svelte').default }
     | { k: 'gone'; why: 'off' | 'expired'; exp?: string }
     | { k: 'busy' }
     | { k: 'offline' };
@@ -43,16 +40,26 @@
     if (!token) return void (view = { k: 'gone', why: 'off' });
     busy = true;
     const r = await shareRead(token);
+    // (each kind's pages their own chunks, loaded with its reply: a link carries only its own; a chunk that fails, offline)
+    try {
+      if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp, Page: (await import('./trips/TripsShare.svelte')).default };
+      else if (r.ok) {
+        const t = token;
+        const [{ default: Page }, { shareTrailSource }] = await Promise.all([import('#lib/components/hiking/Trails.svelte'), import('#lib/components/hiking/shareSource.ts')]);
+        view = { k: 'trails', source: shareTrailSource(sharedTrailsOf(r.data), (key, n, s) => relayUrl(sharePicPath(t, key, n, s))), Page };
+      }
+    } catch {
+      view = { k: 'offline' };
+    }
     busy = false;
-    if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp };
-    else if (r.ok) view = { k: 'trails', share: trailsShare(token, r.data) };
-    else if (r.error === 'gone') view = { k: 'gone', why: r.why, ...(r.exp ? { exp: r.exp } : {}) };
+    if (r.ok) return;
+    if (r.error === 'gone') view = { k: 'gone', why: r.why, ...(r.exp ? { exp: r.exp } : {}) };
     else view = { k: r.error };
   }
 
   function start() {
     token = tokenFromHash(location.hash);
-    ((open = null), (tab = 'list'), (mapShown = false), (view = { k: 'loading' }));
+    ((slug = null), (view = { k: 'loading' }));
     void read();
   }
   onMount(() => {
@@ -71,46 +78,20 @@
     return () => (off(), document.removeEventListener('visibilitychange', shown));
   });
 
-  // a trails share: the list and 地図 tabs, a trail's page over them
-  let tab = $state<'list' | 'map'>('list');
-  let mapShown = $state(false);
-  let open = $state.raw<ViewTrail | null>(null);
-  const trails = $derived(view.k === 'trails' ? view.share.trails : []);
-  /** The map's pins: the guide's trails and the registered hikes with a track (overview.ts pinsOf's rule). */
-  const pinned = $derived(trails.filter((v) => !v.own || v.hasTrack).map((v) => v.trail));
-  const bySlug = (slug: string) => trails.find((v) => v.trail.slug === slug) ?? null;
-  /** トレイル's overview map (its own chunk, MapLibre a lazy one inside), without its bar. */
-  const loadMap = () => import('#lib/components/hiking/TrailsMap.svelte');
-  const pickTab = (id: 'list' | 'map') => ((tab = id), id === 'map' && (mapShown = true));
-  const TABS = $derived([{ id: 'list' as const, label: pick(P.tabList, L), icon: 'list' as const }, { id: 'map' as const, label: pick(P.tabMap, L), icon: 'map' as const }]);
-  const title = $derived(view.k === 'trips' ? `${t('travel.title')} · ${t('link.title')}` : view.k === 'trails' ? (open ? `${pick(open.trail.name, L)} · ${pick(S.title, L)}` : pick(S.title, L)) : t('link.title'));
+  // a trails share: the trail shown (its slug), or null: the list
+  let slug = $state<string | null>(null);
+  const trailName = $derived(view.k === 'trails' && slug ? view.source.trail(slug)?.name : null);
+  const title = $derived(view.k === 'trips' ? `${t('travel.title')} · ${t('link.title')}` : view.k === 'trails' ? (trailName ? `${pick(trailName, L)} · ${pick(S.title, L)}` : pick(S.title, L)) : t('link.title'));
 </script>
 
 <svelte:head><title>{title}</title></svelte:head>
 
 {#if view.k === 'trips'}
-  <main class="app sheet-copy" data-pub="trips"><TripsShare data={view.data} exp={view.exp} {now} /></main>
+  <main class="app sheet-copy" data-pub="trips"><view.Page data={view.data} exp={view.exp} {now} /></main>
 {:else if view.k === 'trails'}
-  {@const v = view}
-  <main class="app" data-pub="trails">
-    <!-- (the switch on its own row, as on the messages': beside the title it pushed it off centre, 20–29 px at 375–393) -->
-    <div class="top">
-      <NavBar pad title={pick(S.title, L)} />
-      <div class="lang ok"><LangSwitch /></div>
-    </div>
-    <div class="pane" id="pub-panel">
-      <div class="tab" hidden={tab !== 'list'}><List share={v.share} onopen={(x) => (open = x)} /></div>
-      {#if mapShown}
-        {#await loadMap() then M}
-          <div class="tab" hidden={tab !== 'map'}><M.default trails={pinned} bar={false} onopen={(x) => (open = bySlug(x.slug))} /></div>
-        {/await}
-      {/if}
-    </div>
-    <TabBar items={TABS} value={tab} label={pick(P.tabs, L)} attr="pub-tab" panel="pub-panel" onpick={pickTab} />
-    {#if open}
-      {#key open.key}<TrailPage v={open} share={v.share} onback={() => (open = null)} />{/key}
-    {/if}
-  </main>
+  <!-- (the language switch on its own row under the list's title bar: beside the title it pushed it off centre) -->
+  {#snippet lang()}<div class="lang ok"><LangSwitch /></div>{/snippet}
+  <main class="app" data-pub="trails">{#key view.source}<view.Page source={view.source} bind:slug bar={lang} />{/key}</main>
 {:else}
   <main class="app msg sheet-copy" data-pub={view.k}>
     <div class="lang"><LangSwitch /></div>
@@ -137,10 +118,6 @@
   :global(html), :global(body) { margin: 0; background: var(--bg); }
   .app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
   .app[data-pub='trips'] { position: static; min-height: var(--vh-page); display: block; }
-  .top { flex: none; background: var(--surface); }
-  .pane { position: relative; flex: 1; min-height: 0; }
-  .tab { position: absolute; inset: 0; }
-  .tab[hidden] { display: none; }
   .msg { background: var(--bg); }
   .lang { display: flex; justify-content: flex-end; padding: calc(var(--ui-top) + 8px) calc(12px + var(--safe-right)) 0 12px; }
   .lang.ok { padding-top: 0; padding-bottom: 6px; }

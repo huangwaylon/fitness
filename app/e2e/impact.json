@@ -45,7 +45,6 @@
 
     ["src/routes/gym/**", ["gymbot-link"]],
     ["src/lib/components/shares/**", ["share"]],
-    ["src/lib/components/share/**", ["share"]],
     ["src/lib/i18n/share*", ["share"]],
     ["src/lib/sync/picQueue*", ["food-photo*", "hiking-photos"]],
     ["src/lib/components/ui/PhotoPager*", ["place-details", "hiking-photos"]],
@@ -239,6 +238,7 @@
     "world": "world-perf is opt-in (WORLD_PERF=1): skipped in the gate"
   },
   "unmapped": {
+    "src/pub": "the friends' viewer: its own build and suite (e2e-pub/, npm run e2e:pub; the full tier's e2e-pub job), never the app's",
     "src/pub/i18n": "the friends' viewer's strings: its own build and suite (e2e-pub/, the full tier's e2e-pub job), never the app's",
     "src/pub/trips": "the friends' viewer's trips pages: e2e-pub/'s",
     "src": "app.html and the type declarations: every spec loads them (the gate set)",

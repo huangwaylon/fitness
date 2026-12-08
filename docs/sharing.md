@@ -52,7 +52,8 @@ nothing picked inside it), 名前（任意）, 有効期限 (1年 first), 作成
 `app/build-pub/`, base `/`; no SvelteKit, no service worker; `src/pub/shims.ts`, `hikingOpen.ts` stand in for the
 app's). One read (`shareRead.ts`: `POST /share {t}` once the page is visible, the token in memory only), drawn by the
 kind: **trips** the app's trips pages read-only (`src/pub/trips/`), **trails** トレイル's screens read-only
-(`components/hiking/shareSource.ts`). Its states a card each: expired with its date, unusable (no token, off and
+(`components/hiking/Trails.svelte` on `shareSource.ts`), each kind's pages a chunk loaded with its reply (first load
+~50 KB gz). Its states a card each: expired with its date, unusable (no token, off and
 unknown alike), busy, offline (もう一度). JA/EN. CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`,
 `npm run e2e:pub`. **The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml),
 [README](ops/umeway-README.md)): nightly and by hand, no secrets, builds the fitness commit live on

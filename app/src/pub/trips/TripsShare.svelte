@@ -14,7 +14,7 @@
   import TripList from '#lib/components/travel/TripList.svelte';
   import LangSwitch from '../LangSwitch.svelte';
   import TripShare from './TripShare.svelte';
-  import { untilDate } from '#lib/components/share/until.ts';
+  import { untilDate } from '#lib/components/shares/until.ts';
 
   let { data, now, exp }: { data: SharedTrips; now: number; exp: string } = $props();
 

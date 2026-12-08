@@ -1,5 +1,5 @@
 // The friends' viewer, a `trips` share (docs/sharing.md "The viewer", src/pub/trips): a stranger's phone (no key,
-// nothing stored) opens `/#<token>`: the relay's `/share` read once (the token and the viewer's kinds in a text/plain
+// nothing stored) opens `/#<token>`: the relay's `/share` read once (the token alone in a text/plain
 // body, never a key); the trips list as the app groups it, a trip's guide from the bundle with every private value
 // 🔒, its 持ち物 and notes from the snapshot, ‹ back; 地図 without オフライン用に保存; the gone states (expired with its
 // date, turned off and unknown alike), busy (503 and 429) and offline with もう一度; English by the switch, kept this
@@ -52,8 +52,8 @@ test('a stranger opens the link: the list, a trip with 🔒 for every private va
   await expect(list.locator('[data-trip="okinawa"]')).toBeVisible();
   await expect(list.locator('[data-memories]')).toBeVisible();
   await expect(page).toHaveTitle(/旅行 · 旅のしおり/);
-  // one read: the token and the viewer's kinds, as text/plain
-  expect(relay.seen.map((s) => s.body)).toEqual([{ t: TOKEN, k: ['trips', 'trails'] }]);
+  // one read: the token alone, as text/plain
+  expect(relay.seen.map((s) => s.body)).toEqual([{ t: TOKEN }]);
   expect(relay.seen[0].type).toMatch(/^text\/plain/);
   expect(await offCentre(page)).toBeLessThan(1.5);
 
