@@ -65,6 +65,9 @@ export function dayLabel(d: string, today: string, labels: { today: string; yest
   return dtf(locale, d.slice(0, 4) === today.slice(0, 4) ? o : { ...o, year: 'numeric' }).format(utc(d));
 }
 
+/** A question before a destructive write (ConfirmSheet, over the sheet it came from): its title the question. */
+export type Ask = { title: string; body: string; verb: string; onyes: () => void };
+
 /** The template form as typed. */
 export interface TplDraft {
   desc: string;

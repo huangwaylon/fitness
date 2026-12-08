@@ -80,6 +80,8 @@
   const rulesDirty = $derived(!sameData(ruleDraft?.rules ?? [], rules?.rules ?? []));
   const cfgDirty = $derived(Object.keys(changed).length > 0);
   const dirty = $derived(cfgDirty || rulesDirty);
+  /** Changed and not saved (DeskApp asks before its tab goes). */
+  export const unsaved = (): boolean => dirty;
 
   function add(list: string[], v: string, max: number): string[] {
     const s = v.trim().slice(0, max);

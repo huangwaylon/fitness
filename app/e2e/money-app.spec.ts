@@ -129,7 +129,7 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   await press(page.locator('[data-fin-unpair]'));
   await expect(page.locator('[data-fin-confirm]')).toContainText('1件');
   await press(page.locator('[data-confirm-no]'));
-  await press(page.locator('[data-fin-sheet="money.settings"] [data-fin-sheet-close]'));
+  await press(page.locator('[data-fin-sheet="money.settings"] [data-nav-close]'));
   await expect(page.locator('[data-fin-settings-sheet]')).toHaveCount(0);
   // back: it goes (the phone's online event sends the queue), the record keeps it, the row settles
   record.offline(false);
@@ -430,4 +430,16 @@ test.describe('the desk', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(cell(page, 'e2e-settle', 'desc').locator('[data-desk-settle-tag]')).toHaveText('Settlement');
   });
+});
+
+test('a wide touch screen (an iPad, a big iPhone sideways) gets the phone’s view, never the desk', async ({ browser }) => {
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  await record.pair(ctx, 'A');
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  await expect(page.locator('[data-desk]')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await ctx.close();
 });

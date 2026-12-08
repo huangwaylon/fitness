@@ -75,7 +75,7 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   await expect(preview(page)).toHaveCount(0);
   await expect(page.locator('[data-bulk-share-error]')).toHaveText('Split: the payer’s share, 0 to 100');
   await expect(share).toHaveAttribute('aria-invalid', 'true');
-  // a split to the basis point (33.33, the old app's thirds) kept as typed; the dialog centred like 追加, with its ✕;
+  // a split to the basis point (33.33, the old app's thirds) kept as typed; the dialog centred like 追加, a confirm (no ✕);
   // closed, the focus back on the box that opened it
   await share.fill('33.33');
   await share.press('Enter');
@@ -84,7 +84,8 @@ test('a category and a share in bulk: a category moves no balance; a share leave
   const box = (await page.locator('dialog[open]').boundingBox())!;
   expect(900 - (box.y + box.height)).toBeGreaterThanOrEqual(32);
   expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(2);
-  await expect(page.locator('dialog[open] .nav.close')).toBeVisible();
+  // (a question: no ✕, Cancel its way out)
+  await expect(page.locator('dialog[open] .nav.close')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(preview(page)).toHaveCount(0);
   await expect(share).toBeFocused();

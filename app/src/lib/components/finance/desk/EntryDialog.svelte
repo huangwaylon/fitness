@@ -2,9 +2,10 @@
   // A new entry from the desk (DeskApp.svelte): an expense (＋ 追加) or a settlement (精算: prefilled with who owes whom
   // and how much, so one click brings the balance to 0: From → To). The phone's draft in the desk's look (entryDraft.ts:
   // defaults, the share the payer's until one is typed, what a save refuses, the fin_e) and strings, two to a row: Amount
-  // | Memo, Date | Paid by, Category | Split (the payer's %); よく使うメモ as chips; Cancel, Save. Saved as one batch (⌘Z
-  // undoes it). 保存 always answers: a refused field says why at the field (from the value refused, cleared as it's edited),
-  // focused. Centred on the desk's window (DeskApp's desk dialogs).
+  // | Memo, Date | Paid by, Category | Split (the payer's %); よく使うメモ as chips; ✕ and Save, no Cancel (anything
+  // typed: ✕, Esc and the backdrop ask first, ui/Sheet `dirty`). Saved as one batch (⌘Z undoes it).
+  // 保存 always answers: a refused field says why at the field (from the value refused, cleared as it's edited), focused.
+  // Centred on the desk's window (DeskApp's desk dialogs).
   import { untrack } from 'svelte';
   import Sheet from '../../ui/Sheet.svelte';
   import { FIN_DESC, finSplit, splitText, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
@@ -13,7 +14,7 @@
   import type { PersonId } from '#lib/types.ts';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/money.ts';
-  import { draftProblems, draftShare, draftYen, entryFromDraft, newDraft, settleDraft, shareText, withShareText, type Draft } from '../entryDraft.ts';
+  import { draftProblems, draftShare, draftYen, entryFromDraft, newDraft, sameTyped, settleDraft, shareText, withShareText, type Draft } from '../entryDraft.ts';
 
   interface Props {
     /** The kind to make (null: closed); `settle` the prefill. */
@@ -35,6 +36,9 @@
   let typedShare = $state<string | null>(null);
   /** The values 保存 refused (each field's error shows while it still holds that value). */
   let refused = $state<{ amt: string; d: string; share: string } | null>(null);
+  /** What it opened with: anything else typed is unsaved (the discard question). */
+  let start: Draft | null = null;
+  const dirty = () => typedShare !== null || (!!start && !sameTyped($state.snapshot(d), start));
   // the form filled when it opens (on `kind` alone: reading the payer or the config here re-ran it on a payer picked or
   // a read of the record, putting every field back)
   $effect(() => {
@@ -43,6 +47,7 @@
       open = k !== null;
       if (!k) return;
       d = k === 's' ? settleDraft(settle, me, today, t('fin.entry.settled')) : newDraft(me, today, config);
+      start = $state.snapshot(d);
       typedShare = null;
       refused = null;
     });
@@ -73,7 +78,7 @@
   }
 </script>
 
-<Sheet name="money.desk.add" bind:open title={kind === 's' ? t('fin.form.settleTitle') : t('fin.form.addTitle')} onclose={onclose} focusField>
+<Sheet name="money.desk.add" bind:open title={kind === 's' ? t('fin.form.settleTitle') : t('fin.form.addTitle')} onclose={onclose} focusField dirty={dirty}>
   <form class="f" bind:this={form} onsubmit={(e) => (e.preventDefault(), save())} novalidate data-desk-form={kind}>
     <div class="two">
       <label><span>{t('fin.form.amount')}</span>
@@ -123,7 +128,6 @@
       </div>
     {/if}
     <div class="acts">
-      <button type="button" class="btn paper small" onclick={() => (open = false)} data-f-cancel>{t('fin.cancel')}</button>
       <button type="submit" class="btn small" data-f-save>{kind === 's' ? t('fin.form.settleSave') : t('fin.add')}</button>
     </div>
   </form>

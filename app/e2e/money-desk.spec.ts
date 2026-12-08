@@ -381,3 +381,43 @@ test('the column lines run straight down with an always-shown scrollbar: head, r
   expect(letters).toEqual(head);
   expect((await edges('.foot > *')).at(-1)).toBe(head.at(-1));
 });
+
+test('Add expense: ✕ and Add, no Cancel; anything typed, Esc and ✕ ask first (Keep editing keeps it)', async ({ page, context }) => {
+  await openDesk(page, context);
+  await page.locator('[data-desk-add]').click();
+  const dlg = page.locator('dialog[open]:has([data-desk-form="x"])');
+  await expect(dlg.locator('[data-f-cancel]')).toHaveCount(0);
+  await expect(dlg.locator('[data-nav-close]')).toBeVisible();
+  // untouched: Esc closes at once
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await page.locator('[data-desk-add]').click();
+  await page.locator('[data-f-amt]').fill('1200');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-discard-ask]')).toBeVisible();
+  await page.locator('[data-discard-keep]').click();
+  await expect(page.locator('[data-f-amt]')).toHaveValue('1200');
+  await dlg.locator('[data-nav-close]').first().click();
+  await page.locator('[data-discard-yes]').click();
+  await expect(page.locator('[data-desk-form]')).toHaveCount(0);
+});
+
+test('Settings changed and not saved: another tab asks first (Keep editing stays, Discard goes)', async ({ page, context }) => {
+  await openDesk(page, context);
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator('[data-cfg-cat]').fill('ペット');
+  await page.locator('[data-cfg-cat]').press('Enter');
+  await page.locator('[data-tab="history"]').click();
+  await expect(page.locator('dialog[open]')).toHaveAttribute('aria-label', 'Discard your Settings changes?');
+  await page.locator('[data-desk-leave-no]').click();
+  await expect(page.locator('[data-tab="settings"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-desk-config]')).toContainText('ペット');
+  await page.locator('[data-tab="history"]').click();
+  await page.locator('[data-desk-leave-yes]').click();
+  await expect(page.locator('[data-tab="history"]')).toHaveAttribute('aria-pressed', 'true');
+  // back: the record's settings, nothing kept of the draft
+  await page.locator('[data-tab="settings"]').click();
+  await expect(page.locator('[data-desk-config]')).not.toContainText('ペット');
+  await page.locator('[data-tab="entries"]').click();
+  await expect(page.locator('[data-tab="entries"]')).toHaveAttribute('aria-pressed', 'true');
+});

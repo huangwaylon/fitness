@@ -111,7 +111,9 @@ test('Delete over a range of rows: previewed first (消去), nothing sent till �
   await page.keyboard.press('Delete');
   await expect(preview(page)).toHaveAttribute('data-kind', 'clear');
   await expect(preview(page)).toHaveAttribute('data-count', '2');
-  await expect(page.locator('dialog[open] .nav.close')).toBeVisible();
+  // (a question: no ✕; its title the question with its object)
+  await expect(page.locator('dialog[open] .nav.close')).toHaveCount(0);
+  await expect(page.locator('dialog[open]')).toHaveAttribute('aria-label', 'Clear: 2 rows?');
   expect(rec.sent).toEqual([]);
   await expect(yes(page)).toHaveText('Clear');
   await yes(page).click();

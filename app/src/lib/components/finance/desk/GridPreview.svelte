@@ -4,7 +4,6 @@
   // what was there, why) with a box to put it right: the plan is made again as it's typed. The verb sends it as ONE
   // batch (all or none); nothing is sent while a cell is wrong.
   import Sheet from '../../ui/Sheet.svelte';
-  import { t } from '#lib/i18n/index.ts';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX } from './batches.ts';
   import { sendable, type GridPlan, type Write } from './gridPlan.ts';
@@ -32,6 +31,8 @@
   });
   const ok = $derived(!!plan && sendable(plan));
   const delta = $derived(plan ? plan.netAfter - plan.netBefore : 0);
+  /** The question with its object (its title). */
+  const ask = $derived(plan ? `${TITLE[plan.kind]}: ${plan.batch.ops.length} ${plan.batch.ops.length === 1 ? 'row' : 'rows'}?` : '');
   const issueOf = (w: Write) => plan?.issues.find((i) => i.id === w.id && i.col === w.col) ?? null;
   const textOf = (w: Write) => plan?.writes.find((x) => x.id === w.id && x.col === w.col)?.text ?? w.text;
 
@@ -43,14 +44,9 @@
   }
 </script>
 
-<!-- a centred dialog with ✕ (DeskApp's desk dialogs), キャンセル + the verb at its foot -->
-<Sheet name="money.desk.grid" bind:open title={plan ? TITLE[plan.kind] : ''} onclose={onclose}>
-  {#snippet footer()}
-    <div class="two-cta">
-      <button type="button" class="btn paper" data-sfx="back" onclick={() => (open = false)} data-desk-grid-no>{t('common.cancel')}</button>
-      <button type="button" class="btn" aria-disabled={!ok || undefined} data-sfx="confirm" onclick={send} data-desk-grid-yes>{plan ? VERB[plan.kind] : ''}</button>
-    </div>
-  {/snippet}
+<!-- a confirm (ui/Sheet's: no ✕, Cancel + the verb), centred (DeskApp's desk dialogs); its boxes put the plan right, and
+     Cancel throws the whole change away by design (navNoDraft) -->
+<Sheet name="money.desk.grid" bind:open title={ask} onclose={onclose} confirm={{ verb: plan ? VERB[plan.kind] : '', onyes: send, disabled: !ok, yes: 'desk-grid-yes', no: 'desk-grid-no' }}>
   {#if plan}
     <div class="pv" data-desk-grid-preview data-kind={plan.kind} data-count={plan.batch.ops.length} data-delta={delta} data-issues={plan.issues.length}>
       <p class="big"><strong>{plan.batch.ops.length} {plan.batch.ops.length === 1 ? 'row changes' : 'rows change'}</strong></p>

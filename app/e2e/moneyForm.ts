@@ -1,25 +1,33 @@
 // お金's entry form as it opens (money.spec, the island's sheet; money-app.spec, /money): 支出を追加 → 金額 focused, the
-// sheet at its top (no scroller moved to the field), 追加 in the title bar right of the centred title (✕ on its left,
-// no footer), sunk until an amount is typed; Return in 金額 goes on to メモ; saved, 追加しました. An edit's verb is 保存.
+// sheet at its top (no scroller moved to the field), the title bar the one NavBar (the title, ✕ on its right, no ‹ at
+// the top level), 追加 in the slim footer bar under the fields (ui/Sheet `verb`: one line, the verb at its end), sunk
+// until an amount is typed; Return in 金額 goes on to メモ; saved, 追加しました. An edit's verb is 保存.
 import { expect, type Locator, type Page } from './fixtures.ts';
+
+/** The form's dialog (its footer bar is the dialog's, outside the form's frame). */
+const formDialog = (page: Page): Locator => page.locator('dialog[open]:has([data-fin-sheet="money.form"])');
 
 export async function formOpensAtItsTop(page: Page, press: (l: Locator) => Promise<void>) {
   await press(page.locator('[data-fin-add]'));
   const form = page.locator('[data-fin-sheet="money.form"]'), amt = form.locator('[data-fin-field="amt"]');
   await expect(amt).toBeFocused();
   expect(await form.evaluate((el) => [el.closest('dialog')!, ...el.querySelectorAll('*')].filter((n) => n.scrollTop > 0).length)).toBe(0);
-  // the bar: ✕ · title · 追加, nothing under the fields
-  const bar = form.locator('.fsheet__header');
-  const add = bar.locator('[data-fin-save]');
+  // the bar: the title, ✕ at its right end, no ‹; the verb not in it
+  const bar = form.locator('.navbar');
+  await expect(bar.locator('h2')).toHaveText('支出を追加');
+  await expect(bar.locator('[data-nav-back]')).toHaveCount(0);
+  await expect(bar.locator('[data-fin-save]')).toHaveCount(0);
+  const [b, x] = await Promise.all([bar.boundingBox(), bar.locator('[data-nav-close]').boundingBox()]);
+  expect(x!.x + x!.width).toBeGreaterThan(b!.x + b!.width - 12);
+  // the footer bar: one slim line under the fields, the verb at its trailing edge, sunk while blank
+  const foot = formDialog(page).locator('.foot.slim'), add = foot.locator('[data-fin-save]');
   await expect(add).toHaveText('追加');
   await expect(add).toBeDisabled();
-  expect(await bar.evaluate((el) => [...el.children].map((c) => (c as HTMLElement).dataset.finSheetClose !== undefined ? 'close' : c.tagName === 'H2' ? 'title' : c.querySelector('[data-fin-save]') ? 'save' : '?'))).toEqual(['close', 'title', 'save']);
-  await expect(form.locator('.fsheet__footer')).toHaveCount(0);
-  // (in one frame: the sheet may still be sliding up) the bar over 金額, its verb's hit a full 44px
-  const [above, hit] = await add.evaluate((el, a) => [el.getBoundingClientRect().bottom < a!.getBoundingClientRect().top,
-    (({ width, height }) => Math.min(parseFloat(width), parseFloat(height)))(getComputedStyle(el, '::before'))] as const, await amt.elementHandle());
-  expect(above).toBe(true);
-  expect(hit).toBeGreaterThanOrEqual(44);
+  const [fb, ab, vw] = await Promise.all([foot.boundingBox(), add.boundingBox(), page.evaluate(() => innerWidth)]);
+  // (48 with its padding: no safe area in the harness)
+  expect(fb!.height).toBeLessThanOrEqual(52);
+  expect(ab!.x + ab!.width).toBeGreaterThan(vw - 32);
+  expect(ab!.y).toBeGreaterThan((await amt.boundingBox())!.y);
   // the attributes iOS reads, and Return in 金額 on to メモ
   await expect(amt).toHaveAttribute('inputmode', 'numeric');
   // (the number pad has no Return key: no enterkeyhint promised)
@@ -35,10 +43,10 @@ export async function formOpensAtItsTop(page: Page, press: (l: Locator) => Promi
   await expect(page.locator('.banner[role="status"]')).toContainText('追加しました');
 }
 
-/** An entry's edit: the bar's verb 保存, enabled at once. */
+/** An entry's edit: the footer bar's verb 保存, enabled at once. */
 export async function editSaysSave(page: Page, press: (l: Locator) => Promise<void>, row: Locator) {
   await press(row.locator('[data-fin-edit]'));
-  const save = page.locator('[data-fin-sheet="money.form"] .fsheet__header [data-fin-save]');
+  const save = formDialog(page).locator('.foot.slim [data-fin-save]');
   await expect(save).toHaveText('保存');
   await expect(save).toBeEnabled();
   await press(save);

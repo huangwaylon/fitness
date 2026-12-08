@@ -82,7 +82,13 @@ export function rowSwipe(list: HTMLElement): () => void {
       open = d.li;
     } else if (open === d.li) close();
   }
-  const key = (e: KeyboardEvent) => void (e.key === 'Escape' && open && close());
+  /** Esc closes the open row, and only that (never the sheet round the list too). */
+  function key(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !open) return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  }
   /** A tap outside the list closes the open row too. */
   const outside = (e: PointerEvent) => void (open && !(e.target instanceof Node && list.contains(e.target)) && close());
   /** The action used (its confirmation opens): the row closes behind it. */

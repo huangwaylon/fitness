@@ -70,11 +70,30 @@ test.fixme('3 ごはん search → amount → ‹ ‹ → the meal; a changed am
   await expect(page.locator('[data-discard-ask]')).toBeVisible();
 });
 
-test.fixme('4 お金 設定 → 定期の支出 → ‹ → 設定, ✕ on the right (WP3)', async ({ page }) => {
+test('4 お金 設定 → 定期の支出 → ‹ → 設定, ✕ on the right (WP3)', async ({ page }) => {
   await island(page);
   await fromMenu(page, 'money');
+  await expect(page.locator('dialog[open] [data-money]')).toBeVisible();
+  await page.locator('[data-fin-settings]').click();
+  await expectLands(page, { title: '設定', canBack: false, sheets: 2 });
+  await page.locator('[data-fin-open-recurring]').click();
+  // a level inside 設定 (no sheet more), ‹ named for 設定, ✕ at the bar's right end
+  await expectLands(page, { title: '定期の支出', canBack: true, sheets: 2 });
+  const bar = page.locator('dialog[open] [data-fin-sheet] .navbar');
+  await expect(bar.locator('[data-nav-back]')).toHaveAccessibleName('設定に戻る');
+  const [b, x] = await Promise.all([bar.boundingBox(), bar.locator('[data-nav-close]').boundingBox()]);
+  expect(x!.x + x!.width).toBeGreaterThan(b!.x + b!.width - 12);
   await back(page, 'chevron');
-  await expectLands(page, { title: '設定' });
+  await expectLands(page, { title: '設定', canBack: false, sheets: 2 });
+  await expect(page.locator('[data-fin-open-recurring]')).toBeFocused();
+  // Esc is ‹ on a level; ✕ closes 設定 whole from one
+  await page.locator('[data-fin-open-recurring]').click();
+  await back(page, 'esc');
+  await expectLands(page, { title: '設定', canBack: false });
+  await page.locator('[data-fin-open-history]').click();
+  await expectLands(page, { title: '変更履歴', canBack: true });
+  await close(page, 'x');
+  await expectLands(page, { sheets: 1 });
 });
 
 test('5 island → tent → ‹ しま, twice: no entry added past the first visit\'s; goBack never re-enters the tent (WP1)', async ({ page }) => {

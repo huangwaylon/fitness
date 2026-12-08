@@ -24,6 +24,7 @@
   import HistoryDrawer from './HistoryDrawer.svelte';
   import type { HistoryTarget } from '../history.ts';
   import Lazy from '../../ui/Lazy.svelte';
+  import Sheet from '../../ui/Sheet.svelte';
   import RecurPanel from './RecurPanel.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
   import { movePlan, type CatMove, type MoveRows } from './catMove.ts';
@@ -58,7 +59,12 @@
 
   // (Import mounted once opened, then kept)
   let importSeen = $state(untrack(() => tab) === 'import');
-  function show(next: Tab): void {
+  let configPanel = $state<ConfigPanel>();
+  /** The tab to go to once unsaved Settings are thrown away (the question up). */
+  let leaving = $state<Tab | null>(null);
+  function show(next: Tab, asked = false): void {
+    // (Settings' draft goes with its tab: asked first)
+    if (!asked && tab === 'settings' && next !== tab && configPanel?.unsaved()) return void (leaving = next);
     tab = next;
     if (next === 'import') importSeen = true;
   }
@@ -315,7 +321,7 @@
           <BankPanel bank={store.bank} {ledger} {me} {names} rules={store.rules} {say} focus={bankFocus} send={(b) => store.send(b)} onshow={(e) => openDrawer({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
         {/snippet}</Lazy>
       {:else if tab === 'settings'}
-        <ConfigPanel config={ledger.config} {names} rows={moveRows} onsave={(c, moves) => void saveConfig(c, moves)} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} {me} rules={store.rules} onrules={saveRules} />
+        <ConfigPanel bind:this={configPanel} config={ledger.config} {names} rows={moveRows} onsave={(c, moves) => void saveConfig(c, moves)} onhistory={() => openDrawer({ type: 'fin_c', id: 'cfg', title: 'Settings' })} {me} rules={store.rules} onrules={saveRules} />
       {:else if tab === 'history'}
         <Lazy load={() => import('./HistoryPanel.svelte')}>{#snippet children(HistoryPanel)}
           <HistoryPanel {names} months={logMonths} {today} read={(f, after) => store.feed(f, after)} save={download} />
@@ -332,6 +338,12 @@
       {/if}
       {#if drawer}<HistoryDrawer target={drawer} {names} read={(f, after) => store.feed(f, after)} onclose={closeDrawer} bankKey={drawer.type === 'fin_e' ? store.linked.get(drawer.id) : undefined} />{/if}
     </div>
+
+    <!-- (asked before Settings' unsaved draft goes with its tab; the question itself has no field: navNoDraft) -->
+    <Sheet name="money.desk.leave" bind:open={() => leaving !== null, (v) => { if (!v) leaving = null; }} title="Discard your Settings changes?"
+      confirm={{ verb: 'Discard', danger: true, cancel: 'Keep editing', yes: 'desk-leave-yes', no: 'desk-leave-no', onyes: () => { const n = leaving; leaving = null; if (n) show(n, true); } }}>
+      <p class="ask">The changes on Settings aren’t saved.</p>
+    </Sheet>
 
     <!-- the bottom bar: the views as sheet tabs; the status at the right -->
     <footer class="status" data-toast-floor>
@@ -482,6 +494,7 @@
   .msg { margin: auto; display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 420px; }
   .msg h1 { font-size: 20px; }
   .msg p { margin: 0; color: var(--ink-2); }
+  .ask { margin: 0 0 8px; color: var(--ink-2); font: 400 14px/1.45 var(--f-sans); }
   .pair .input { font-size: 18px; text-align: center; letter-spacing: 0.1em; width: 220px; }
   .pair .row { font-size: 13px; color: var(--ink-2); }
   .err { color: var(--danger); font-weight: 600; }

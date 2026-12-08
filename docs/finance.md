@@ -2,7 +2,7 @@
 
 お金 holds the couple's shared expenses and each member's own bank lines. It has two faces: a phone page in Japanese
 (the island's お金 sheet, and its own home-screen app at `/money/`) and a desk page in English (`/money/` on a window
-900 px or wider). The record (the relay's Durable Object) is the only copy. It went live 2026-12-07; the old
+900 px or wider with a mouse or trackpad; a wide touch screen gets the phone's). The record (the relay's Durable Object) is the only copy. It went live 2026-12-07; the old
 shared-expense app is retired and archived. How to run its tools: [finance-runbooks](finance-runbooks.md).
 
 | Where | Module |
@@ -134,13 +134,16 @@ One screen in two places (`MoneyView.svelte`): the island's お金 sheet (`Money
   settle button; a recorded settlement opens as 精算を編集.
 - **The page:** ‹ month ›, the summary (支出, ひとりあたり, a donut), the month's unrecorded recurring costs (one tap, or
   the form when the amount varies), a section per day, then 削除ずみ (元に戻す).
-- **The add/edit form** (`EntryForm.svelte`, `entryDraft.ts`): iOS's bar ✕ · title · 追加 / 保存 (`FinSheet
-  action`). It opens on 金額 (grouped off focus: ¥7,300), then メモ, カテゴリー as chips (`CategoryField.svelte`,
-  Settings' list), 支払った人, 日付, 分担. A form with typed input asks before it is dropped.
-- **Delete:** a row swiped left shows 削除 (`rowSwipe.ts`); a delete confirms first and comes back from 削除ずみ.
-- **Sheets:** one at a time, each its own chunk. Half-height sheets dismiss by a swipe down (`ui/Sheet swipe`); the
-  expense form is full-screen. 設定 shows the config read only (the desk edits it), 定期の支出, 変更履歴, and a
-  pairing code.
+- **The add/edit form** (`EntryForm.svelte`, `entryDraft.ts`): the one title bar (`ui/NavBar` in お金's skin: title,
+  ✕ on the right), 追加 / 保存 in ui/Sheet's slim footer bar above the keyboard (`FinSheet verb`). It opens on 金額 (grouped off focus: ¥7,300), then メモ, カテゴリー as chips (`CategoryField.svelte`,
+  Settings' list), 支払った人, 日付, 分担. A form with typed input asks before it is dropped (✕, ‹, a swipe, Esc).
+  An edit's 履歴 is a level inside it (‹ back to the form as typed).
+- **Delete:** a row swiped left shows 削除 (`rowSwipe.ts`; Esc closes the open row only); a delete confirms first
+  (`ConfirmSheet`: the question as its title, キャンセル + 削除, no ✕, over the form) and comes back from 削除ずみ.
+- **Sheets:** one at a time, each its own chunk (a question over it). Half-height sheets keep a grabber and dismiss
+  by a swipe down (`ui/Sheet swipe`); the expense form is full-screen. 設定 shows the config read only (the desk
+  edits it), a pairing code, and its levels (`ui-state/levels.svelte.ts`, full-screen): 定期の支出 → a cost's form,
+  and 変更履歴. ‹ goes back one (scroll and focus restored), ✕ closes 設定 from any level.
 - **Dynamic Type:** on an iPhone the text follows the reader's size, on お金's roots only (`fin.css`).
 - **Offline:** writes go through `sync/queue.ts`; an offline add waits as 保存中… and goes when back. The /money app
   flushes only its own `fin_*` events (`flush({only})`).
@@ -158,7 +161,8 @@ rows, `&as=G` the guest.
 - **Tabs:** Entries, Recurring, Import, Bank, Settings, History (the tab in the URL). Top bar: the balance, and on
   Entries Undo, Add expense, Settle up, Export (CSV, TSV, XLSX), Edit.
 - **View only until Edit:** grids open cells only in Edit (⌘E); Done, ⌘E or `IDLE_MS` idle ends it. Dialogs, Import,
-  Recurring and Settings write either way.
+  Recurring and Settings write either way. Add expense is ✕ + its verb (typed: closing asks); a bulk or grid change
+  is a confirm (Cancel + the verb, no ✕).
 - **Entries** (`EntryTable.svelte`): a spreadsheet grid with running balances; a refused value keeps its editor
   with the reason; categories are picked (`CatPicker.svelte`), never typed.
 - **Batches** (`batches.ts`, `lib/finance/ops.ts`): any change is ONE `events` group, all or none, at most `BATCH_MAX`
@@ -168,7 +172,8 @@ rows, `&as=G` the guest.
   spending, pending); filtered **Not shared** by default; a month's totals by status and category. In Edit lines
   become shared, personal, not spending or pending, one group each.
 - **Settings** (`ConfigPanel.svelte`, `RulesPanel.svelte`): categories, default split, frequent memos, アクセントカラー,
-  import rules. ONE edit model: Save sends what changed (the rules' op before the config's), Revert drops both. A
+  import rules. ONE edit model: Save sends what changed (the rules' op before the config's), Revert drops both; another
+  tab asks first while it's unsaved. A
   category renamed or removed offers to move its rows (`catMove.ts`: entries, costs, my lines, rules), counted, in
   the same save.
 

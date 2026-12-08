@@ -131,8 +131,6 @@
 .fin :is(.fbtn--sm, .fbtn--icon)::before {
   content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, var(--tap-target)); height: max(100%, var(--tap-target)); transform: translate(-50%, -50%);
 }
-/* a form's verb in its title bar (FinSheet `action`: 追加 / 保存): the small pill, a little wider, its glyphs at the label's size */
-.fin .fbtn--bar { min-width: 3.5rem; padding: 0 var(--space-4); font-size: var(--fs-label); }
 /* a form's destructive verb (an edit's 削除, a cost's 完全に削除, この端末を外す): red words on a plain full-width row,
    last; a filled red is only a confirmation's verb (ConfirmSheet) */
 .fin .danger-row {
@@ -377,6 +375,19 @@
 .fin .home-link { overflow-wrap: anywhere; color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-tight); -webkit-user-select: text; user-select: text; }
 .fin .home-code { color: var(--ink); font-size: var(--fs-xl); font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
 .fin :is(.stack, .fsheet__body) > :is(.field__hint, .confirm__text) { padding-inline: 4px; }
+
+/* ---- the kit inside: the title bar (ui/NavBar) and the form's footer bar (ui/Sheet `verb`) in お金's look: ‹ ✕ bare
+   glyphs (the old app's icon buttons, a wash while held), the title 600, a hairline (not the stitch) once scrolled; the
+   verb a flat accent button, sunk = faded ---- */
+.fin .navbar .disc { color: var(--ink-2); }
+.fin .navbar .disc::before { background: none; box-shadow: none; }
+.fin .navbar button.disc:active::before { background: var(--sunken); transform: none; box-shadow: none; }
+.fin .navbar .disc:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 0; }
+.fin .navbar h2 { font-size: var(--fs-lg); font-weight: 600; text-wrap: nowrap; }
+.fin .navbar::after { border-top: 1px solid var(--line); left: 0; right: 0; }
+.fin dialog > .foot.slim { box-shadow: 0 -1px 0 var(--line); }
+.fin dialog > .foot.slim > .btn { min-height: var(--tap-target-sm); border-radius: var(--radius-sm); box-shadow: none; }
+.fin dialog > .foot.slim > .btn[aria-disabled='true'] { --fill: var(--accent); color: var(--accent-text); opacity: 0.45; transform: none; }
 
 /* ---- the kit inside: the discard question's flat buttons and solid title bar (no fade), a failed load's row ---- */
 .fin dialog > .inner > .bar { background: var(--surface); }

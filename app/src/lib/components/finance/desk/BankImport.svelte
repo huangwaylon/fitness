@@ -116,7 +116,7 @@
       keep = new Set([...keep, l.key]);
     },
     edit: (key, e) => patch([key], () => e),
-    makeRule: (l) => void (ruleDraft = draftFromLine(l, share)),
+    makeRule: (l) => void ((ruleDraft = draftFromLine(l, share)), (ruleStart = JSON.stringify(ruleDraft))),
     show: (e) => onshow(e)
   };
   const included = $derived(staged.filter(isIncluded));
@@ -164,6 +164,8 @@
   }
   // ---- Make a rule: from a line, its shop and its choice now (put first: it wins over the rules before it) ----
   let ruleDraft = $state<RuleDraft | null>(null);
+  /** The rule as it opened (anything else typed: ✕ and Esc ask first). */
+  let ruleStart = '';
   function ruleSaved(r: RuleBody): void {
     const next = rulesWith(rules, me, { rule: r, first: true });
     if (!next) return say('Rules are 200 at most');
@@ -233,7 +235,7 @@
 </div>
 
 {#if ruleDraft}
-  <Sheet name="money.desk.makerule" open={true} title="Make a rule" onclose={() => (ruleDraft = null)}>
+  <Sheet name="money.desk.makerule" open={true} title="Make a rule" onclose={() => (ruleDraft = null)} dirty={() => JSON.stringify(ruleDraft) !== ruleStart}>
     <div class="dlg" data-desk-dialog="rule">
       <p class="soft">New and pending lines whose shop contains a pattern start out this way (a settlement, a recurring month, a look-alike or a refund found first). Yours alone; edit them in Settings.</p>
       <RuleForm bind:draft={ruleDraft} cats={ledger.config.cats} verb="Make the rule" onsave={ruleSaved} oncancel={() => (ruleDraft = null)} />

@@ -115,15 +115,14 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     const leads = svelte.flatMap((x) => [...x.src.matchAll(/\blead=\{(?:[^}]*?\?\s*)?(\w+)/g)].map((m) => ({ f: x.f, body: x.src.match(new RegExp(`\\{#snippet ${m[1]}\\(\\)\\}([\\s\\S]*?)\\{/snippet\\}`))?.[1] ?? '' })));
     expect(leads.filter((l) => /kind="close"/.test(l.body)).map((l) => l.f)).toEqual([]);
     // お金's sheets frame themselves with the one title bar too
-    only(['lib/components/finance/FinSheet.svelte'].filter((f) => !uses(app.find((x) => x.f === f)!.src, 'NavBar')), ['lib/components/finance/FinSheet.svelte']);
+    only(['lib/components/finance/FinSheet.svelte'].filter((f) => !uses(app.find((x) => x.f === f)!.src, 'NavBar')), []);
   });
 
   it('every <Sheet with a text field says what a close does to its draft: dirty=, guardForm( or navNoDraft (none to lose)', () => {
     const field = /<textarea\b|<select\b|<input\b(?![^>]*\stype="(?:checkbox|radio|range|file|button|submit|color)")/;
     const bare = svelte.filter((x) => /<Sheet\b/.test(x.src) && field.test(x.src) && !/\sdirty=|guardForm\(|navNoDraft/.test(x.src)).map((x) => x.f);
     only(bare, [
-      'lib/components/bots/GymDayEditor.svelte', 'lib/components/editor/Editor.svelte', 'lib/components/editor/ResetConfirm.svelte', 'lib/components/finance/desk/BankImport.svelte',
-      'lib/components/finance/desk/BulkPreview.svelte', 'lib/components/finance/desk/EntryDialog.svelte', 'lib/components/finance/desk/GridPreview.svelte', 'lib/components/look/LookPage.svelte',
+      'lib/components/bots/GymDayEditor.svelte', 'lib/components/editor/Editor.svelte', 'lib/components/editor/ResetConfirm.svelte', 'lib/components/look/LookPage.svelte',
       'lib/components/shares/SharesSheet.svelte', 'lib/components/tent/TentEdit.svelte',
       'lib/english/components/FlagSheet.svelte'
     ]);

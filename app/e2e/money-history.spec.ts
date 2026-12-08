@@ -190,7 +190,7 @@ test.describe('the phone: 変更履歴', () => {
   }
   const SUPER = { id: 'e-1', k: 'x', d: '2026-11-03', amt: 3200, payer: 'B', ps: 5000, desc: 'スーパー', cat: '' };
 
-  test('設定 → 変更履歴 lists the partner\'s edit in words; an entry\'s 履歴 from its form; ✕ goes back where it came from', async ({ browser }) => {
+  test('設定 → 変更履歴 lists the partner\'s edit in words; an entry\'s 履歴 from its form; ‹ goes back where it came from', async ({ browser }) => {
     const record = newRecord();
     expect(record.event('B', 'fin_e', SUPER)).toMatchObject({ ok: true });
     expect(record.event('B', 'fin_e', { ...SUPER, amt: 3400 })).toMatchObject({ ok: true });
@@ -205,15 +205,15 @@ test.describe('the phone: 変更履歴', () => {
     await expect(list.nth(1)).toContainText('スーパー 追加 ¥3,200');
     await expect(page.locator('[data-fin-history] [data-fin-history-more]')).toHaveCount(0);
     await shot(page, 'phone-history');
-    await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
+    await press(page.locator('[data-fin-sheet="money.history"] [data-nav-back]'));
     await expect(page.locator('[data-fin-settings-sheet]')).toBeVisible();
-    await press(page.locator('[data-fin-sheet="money.settings"] [data-fin-sheet-close]'));
+    await press(page.locator('[data-fin-sheet="money.settings"] [data-nav-close]'));
 
     await press(page.locator('[data-fin-entry="e-1"] [data-fin-edit]'));
     await page.locator('[data-fin-field="desc"]').fill('スーパーX');
     await press(page.locator('[data-fin-entry-history]'));
     await expect(page.locator('[data-fin-history="e-1"] [data-fin-change]')).toHaveCount(2);
-    await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
+    await press(page.locator('[data-fin-sheet="money.history"] [data-nav-back]'));
     // (back on the form, as typed)
     await expect(page.locator('[data-fin-field="desc"]')).toHaveValue('スーパーX');
     await ctx.close();
@@ -253,7 +253,7 @@ test.describe('the phone: 変更履歴', () => {
     await expect(page.locator('[data-fin-history="all"] [data-fin-change]')).toHaveCount(1);
     await expect(page.locator('[data-fin-history-note]')).toHaveCount(0);
     await budgetTight(page);
-    await press(page.locator('[data-fin-sheet="money.history"] [data-fin-sheet-close]'));
+    await press(page.locator('[data-fin-sheet="money.history"] [data-nav-back]'));
     const asked: string[] = [];
     page.on('request', (r) => void asked.push(r.postData() ?? ''));
     await ctx.setOffline(true);
