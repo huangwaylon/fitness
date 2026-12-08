@@ -103,6 +103,9 @@ describe('formats', () => {
     expect(fmtTime('10 – 13 h', 'ja')).toBe('10〜13時間');
     expect(fmtTime('3 h 17 min', 'en')).toBe('~3h 15m');
     expect(fmtTime('10 – 13 h', 'en')).toBe('10–13h');
+    // minutes alone (AccessBadges: access.ts's door minutes)
+    expect(fmtTime('255 min', 'ja')).toBe('約4時間15分');
+    expect(fmtTime('180 min', 'en')).toBe('~3h');
   });
   it('fmtSeason, fmtDur, span (past midnight), fmtParty', () => {
     expect(fmtSeason('Apr – Nov', 'ja')).toBe('4月〜11月');

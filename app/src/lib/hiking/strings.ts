@@ -211,6 +211,8 @@ export const DIFF: Record<Diff, Required<L>> = {
   hard: { ja: '上級', en: 'Hard' },
   veryhard: { ja: '最上級', en: 'Very hard' }
 };
+/** The level's sticker (theme.css .sticker): 初級 sky, 中級 leaf, 上級 yuzu, 最上級 coral (the list's and the pin's card). */
+export const DIFF_TONE: Record<Diff, string> = { easy: 'sky', moderate: 'leaf', hard: '', veryhard: 'hot' };
 export const ROUTE: Record<Route, Required<L>> = { out: { ja: '往復', en: 'Out & back' }, loop: { ja: '周回', en: 'Loop' }, p2p: { ja: '縦走', en: 'Point to point' } };
 export const DOGS: Record<Dogs, Required<L>> = { leashed: { ja: 'リード必須', en: 'Leashed' }, no: { ja: '不可', en: 'Not allowed' } };
 

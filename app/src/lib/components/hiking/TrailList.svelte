@@ -17,7 +17,7 @@
   import Phrases from '../ui/Phrases.svelte';
   import { photoFallback } from '../ui/photoFallback.ts';
   import { TRAILS } from '#lib/hiking/trails.ts';
-  import { DIFF, S, fmtTime } from '#lib/hiking/strings.ts';
+  import { DIFF, DIFF_TONE, S, fmtTime } from '#lib/hiking/strings.ts';
   import { SORTS, dayOf, sections, type SortKey, type Status } from '#lib/hiking/list.ts';
   import type { Diff, Region, Trail } from '#lib/hiking/types.ts';
   import { fmtM, pick } from '../travel/text.ts';
@@ -58,8 +58,6 @@
     diffs = next;
   };
   const reset = () => ((region = null), (diffs = new Set()));
-  /** The level's sticker: leaf, yuzu, coral. */
-  const TONE: Record<Diff, string> = { easy: 'sky', moderate: 'leaf', hard: '', veryhard: 'hot' };
   /** A row's thumb (the photo's 168 px square) and a 予定 card's band (its 1080 × 360 strip): scripts/hiking-thumbs.ts,
    *  ~5 and ~55 KB where the photo is ~150 KB (a slow link's list held the trail map's chunk back). */
   const thumb = (slug: string) => staticUrl(`hiking/thumbs/${slug}.webp`);
@@ -114,7 +112,7 @@
             {:else}
               <PhotoBand src={own(t) ?? band(t.slug)} height={120}>{@render foot()}</PhotoBand>
             {/if}
-            <span class="sticker lvl {TONE[t.diff]}">{pick(DIFF[t.diff], L)}</span>
+            <span class="sticker lvl {DIFF_TONE[t.diff]}">{pick(DIFF[t.diff], L)}</span>
             {#if !t.user}<span class="atag"><AccessBadges slug={t.slug} /></span>{/if}
             <StatStrip items={trailStats(t, L)} />
             <button type="button" class="hit" data-sfx="page" aria-label={pick(t.name, L)} onclick={() => onopen(t)}></button>
@@ -135,7 +133,7 @@
                 <span class="fig">{line(t)}</span>
                 <AccessBadges slug={t.slug} />
               </span>
-              <span class="sticker {TONE[t.diff]}">{pick(DIFF[t.diff], L)}</span>
+              <span class="sticker {DIFF_TONE[t.diff]}">{pick(DIFF[t.diff], L)}</span>
             </button>
           {/each}
         </div>
@@ -200,8 +198,4 @@
   .band.ph { position: relative; height: 120px; place-items: start center; padding-top: 22px; overflow: hidden; }
   .band.ph .foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px 9px; color: var(--c-ink); }
   .none { margin: 32px 16px; text-align: center; color: var(--text-soft); font-size: var(--fs-s); }
-  /* the hardest level: a coral sticker that reads on a photo (the coral stamp is an outline) */
-  .sticker.hot { background: var(--c-coral); box-shadow: 0 2px 0 var(--c-coral-text); }
-  /* 初級 (a registered hike's only): the sky's tint */
-  .sticker.sky { background: color-mix(in srgb, var(--c-sky) 45%, var(--c-cream)); box-shadow: 0 2px 0 var(--c-edge); }
 </style>

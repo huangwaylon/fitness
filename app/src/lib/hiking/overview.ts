@@ -16,7 +16,7 @@ export interface Pin {
   status: Status;
 }
 
-type Box = [[west: number, south: number], [east: number, north: number]];
+export type Box = [[west: number, south: number], [east: number, north: number]];
 
 /** Each framing's anchor (lon, lat) and the area whose pins it takes in: Japan (GSI's box, user.ts inJapan); the
  *  contiguous US with Alaska's south (a registered hike in Colorado widens アメリカ's framing; New Zealand's never). */

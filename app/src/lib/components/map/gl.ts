@@ -14,7 +14,7 @@
 //   WebGL context. Reading its stack formats it, which lets the frames go.
 import {
   addProtocol, AttributionControl, getGlobalDispatcher, LngLatBounds, Map as GLMap, setWorkerUrl,
-  type GeoJSONSource, type LngLatBoundsLike, type MapGeoJSONFeature, type MapLibreEvent, type StyleSpecification
+  type GeoJSONSource, type LngLatBoundsLike, type MapGeoJSONFeature, type MapLibreEvent, type PaddingOptions, type StyleSpecification
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // (bundled as our own worker chunk, a .js: a raw .mjs is served as application/octet-stream by some hosts, which a
@@ -39,7 +39,7 @@ export interface MakeMap {
   /** Two-finger rotation (the trail's); drag-rotate, keyboard rotation and pitch are always off. */
   rotate?: boolean;
   /** The first view: a centre and zoom, or a box fitted. */
-  view: { center: [number, number]; zoom: number } | { bounds: LngLatBoundsLike; padding?: number; maxZoom?: number };
+  view: { center: [number, number]; zoom: number } | { bounds: LngLatBoundsLike; padding?: number | PaddingOptions; maxZoom?: number };
 }
 
 let protocol = false;

@@ -20,6 +20,7 @@
   import type { MapMode } from '../map/types.ts';
   import type { Engine } from './overview/engine.ts';
   import { PIN_FILL } from './overview/style.ts';
+  import { NOOK } from '../map/theme.ts';
   import { FRAMES, frameAt, frameBox, pinsOf, type Frame } from '#lib/hiking/overview.ts';
   import type { Trail } from '#lib/hiking/types.ts';
   import { S } from '#lib/hiking/strings.ts';
@@ -42,10 +43,8 @@
   let at = $state<Frame | null>('jp');
   let sel = $state<string | null>(null);
   const selTrail = $derived(sel ? (trails.find((x) => x.slug === sel) ?? null) : null);
-  /** The switch's height (the map's top pad: a framing fits under it) and the card's. */
+  /** The switch's height (the map's top pad: a framing fits under it). */
   let barH = $state(56);
-  /** The card's foot: clear of the attribution's pill under it. */
-  const CARD_PAD = 30;
 
   /** Esc: the card closes first (true: done). */
   export const escape = (): boolean => (sel ? ((sel = null), true) : false);
@@ -58,7 +57,7 @@
 
   const map = mapLoader(loadEngine, ({ createEngine }) => {
     if (!el) return;
-    engine = createEngine(el, { locale: L, box: frameBox('jp', pins), top: barH, bottom: 0 }, {
+    engine = createEngine(el, { locale: L, box: frameBox('jp', pins), top: barH }, {
       mode: (m) => (mode = m),
       tile: () => (tiled = true),
       select: (slug) => (sel = slug),
@@ -77,12 +76,12 @@
   });
   $effect(() => {
     const top = barH;
-    engine?.setPad(top, 0);
+    engine?.setTop(top);
   });
 
   onMount(() => {
     const stop = map.start(mode === 'stub', '__trailsMap', {
-      state: () => ({ mode, sel, at, n: pins.length, ...engine?.state() })
+      state: () => ({ mode, sel, at, ...engine?.state() })
     });
     return () => {
       stop();
@@ -98,7 +97,7 @@
 
 <section class="ov" data-trails-map>
   <div class="top"><NavBar pad title={pick(S.title, L)} {onclose} /></div>
-  <div class="pane map-attrib" data-mode={mode} data-at={at ?? ''} data-sel={sel ?? ''} data-pins={pins.length} role="application" aria-label={pick(S.overviewAria, L)} style:--peek="0px">
+  <div class="pane map-attrib" data-mode={mode} data-at={at ?? ''} role="application" aria-label={pick(S.overviewAria, L)} style:--peek="0px" style:background={NOOK.land}>
     {#if mode === 'stub'}
       <!-- (a tap on the stub's ground: an empty map's) -->
       <div class="stub" data-map-stub role="presentation" data-sfx="none" onclick={(e) => e.target === e.currentTarget && (sel = null)}>
@@ -116,7 +115,7 @@
     <MapStatus failed={mode === 'failed'} note={mode === 'offline' || (mode === 'stub' && !online.current) ? 'offline' : null} offlineText={t('offline.mapRoute')}
       loading={(mode === 'loading' || mode === 'ready') && !tiled} top="{barH + 4}px" onretry={map.draw} />
     {#if selTrail}
-      {#key selTrail.slug}<TrailFloat trail={selTrail} bottom={CARD_PAD} onopen={() => onopen(selTrail)} onclose={() => (sel = null)} />{/key}
+      {#key selTrail.slug}<TrailFloat trail={selTrail} onopen={() => onopen(selTrail)} onclose={() => (sel = null)} />{/key}
     {/if}
   </div>
 </section>
@@ -124,11 +123,11 @@
 <style>
   .ov { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
   .top { flex: none; background-color: var(--surface); }
-  .pane { position: relative; flex: 1; min-height: 0; isolation: isolate; overflow: hidden; background: #DCEFB4; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .pane { position: relative; flex: 1; min-height: 0; isolation: isolate; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .gl { position: absolute; inset: 0; }
   .frames { position: absolute; z-index: 540; top: 0; left: calc(10px + var(--safe-left)); padding: 8px 0; pointer-events: none; }
   .frames :global(.seg) { pointer-events: auto; }
   .stub { position: absolute; inset: 0; padding: 64px 16px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; }
-  .sp { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 3px solid #FFF9E3; background: var(--f); box-shadow: 0 0 0 2px #937047; }
-  .sp[aria-pressed='true'] { outline: 4px solid #FFD84D; }
+  .sp { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 3px solid var(--c-cream); background: var(--f); box-shadow: 0 0 0 2px var(--c-edge); }
+  .sp[aria-pressed='true'] { outline: 4px solid var(--c-yuzu); }
 </style>

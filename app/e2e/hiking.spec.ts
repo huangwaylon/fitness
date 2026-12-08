@@ -156,13 +156,14 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
 
 // The sheet's two tabs (docs/hiking.md "Screens"): リスト and 地図, the overview map (its stub here: a button a pin).
 // How each trail is reached from Tokyo (lib/hiking/access.ts) on its row and its pin's card, softer with a ? till checked.
-test('the tabs: リスト · 地図; every trail a pin, its card (the access from Tokyo) opens the trail; ‹ back on 地図; Esc closes the card', async ({ page }, info) => {
+test('the tabs: リスト · 地図; every trail a pin, its card (the access from Tokyo) opens the trail; ‹ back on 地図; Esc, ✕ and empty map close the card', async ({ page }, info) => {
   const how = howOf(info.project.name);
   await openTrails(page);
   const lake = sheet(page).locator('[data-trail="lake-22"]');
   await expect(lake.locator('[data-access]')).toHaveAttribute('data-access', 'flight car');
   await expect(lake.locator('[data-access]')).toHaveAttribute('data-confirmed', '0');
   await expect(lake.locator('[data-access]')).toHaveAttribute('aria-label', '東京から: 飛行機・車（未確認）');
+  await expect(sheet(page).locator('[data-trail="ono-yama"] .atag [data-access]')).toHaveAttribute('data-access', 'train car');
   await expect(sheet(page).locator('[data-hike-tab="list"]')).toHaveAttribute('aria-current', 'page');
   await shot(page, 'shot-trails-list');
 
@@ -184,6 +185,17 @@ test('the tabs: リスト · 地図; every trail a pin, its card (the access fro
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await expect(page.locator('dialog[open] [data-hiking]')).toBeVisible();
+  await map.locator('[data-trail-pin="kinpu-odarumi"]')[how]();
+  await card.locator('.nav.close')[how]();
+  await expect(card).toHaveCount(0);
+  await map.locator('[data-trail-pin="kinpu-odarumi"]')[how]();
+  await map.locator('[data-map-stub]')[how]({ position: { x: 20, y: 240 } });
+  await expect(card).toHaveCount(0);
+  // (the switch: アメリカ pressed on its tap, a card closed by it)
+  await map.locator('[data-trail-pin="kinpu-odarumi"]')[how]();
+  await map.locator('[data-frame="us"]')[how]();
+  await expect(map.locator('[data-at="us"]')).toHaveCount(1);
+  await expect(card).toHaveCount(0);
 
   await map.locator('[data-trail-pin="snow-lake"]')[how]();
   await map.locator('[data-trail-float="snow-lake"] [data-trail-open]')[how]();

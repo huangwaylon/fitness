@@ -5,7 +5,6 @@
   import Icon, { type IconName } from '../ui/Icon.svelte';
   import { accessOf, type AccessMode } from '#lib/hiking/access.ts';
   import { S, fmtTime } from '#lib/hiking/strings.ts';
-  import { guideTime } from '#lib/hiking/user.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { pick } from '../travel/text.ts';
 
@@ -14,7 +13,7 @@
   const a = $derived(accessOf(slug));
   const ICON: Record<AccessMode, IconName> = { car: 'car', shinkansen: 'shinkansen', train: 'train', flight: 'plane-takeoff' };
   const NAME: Record<AccessMode, keyof typeof S> = { car: 'modeCar', shinkansen: 'modeShinkansen', train: 'modeTrain', flight: 'modeFlight' };
-  const mins = $derived(time && a?.minutes ? fmtTime(guideTime(`${Math.floor(a.minutes / 60)}:${String(a.minutes % 60).padStart(2, '0')}`), L) : '');
+  const mins = $derived(time && a?.minutes ? fmtTime(`${a.minutes} min`, L) : '');
   const label = $derived(a ? `${pick(S.accessFrom, L)}: ${a.modes.map((m) => pick(S[NAME[m]], L)).join('・')}${mins ? ` ${mins}` : ''}${a.confirmed ? '' : `（${pick(S.accessUnsure, L)}）`}` : '');
 </script>
 
@@ -32,6 +31,6 @@
   .t { margin-left: 2px; white-space: nowrap; }
   /* not yet checked: lighter, and a 「?」 */
   .unsure { color: var(--text-soft); }
-  .unsure .m { opacity: .7; box-shadow: inset 0 0 0 1.5px var(--edge); }
+  .unsure .m { opacity: .7; }
   .q { font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
 </style>

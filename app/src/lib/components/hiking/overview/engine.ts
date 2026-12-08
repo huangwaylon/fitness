@@ -6,14 +6,13 @@
 // camera moves only for the 日本 · アメリカ switch's tap (`frame`); the centre told on each moveend (the switch's pressed
 // one). Rotation and pitch off. destroy() lets go of it all (map/gl.ts removeMap).
 import type { Locale } from '#lib/i18n/index.ts';
-import type { Pin } from '#lib/hiking/overview.ts';
+import type { Box, Pin } from '#lib/hiking/overview.ts';
 import { fontFaces } from '../../map/fonts.ts';
 import { attribOf, fitBox, makeMap, removeMap, setData, settledOf, styleLife, tapRouter, watchMode, type EngineMode } from '../../map/gl.ts';
 import { fc, pt } from '../../map/geojson.ts';
 import { tagOf } from '../../map/places/layer.ts';
-import { buildStyle, PIN_LAYER, SRC } from './style.ts';
+import { buildStyle, PIN_LAYER, RING_LAYER, SRC } from './style.ts';
 
-type Box = [[number, number], [number, number]];
 export interface Sel { slug: string; name: string }
 
 export interface Engine {
@@ -21,22 +20,24 @@ export interface Engine {
   setSelected(s: Sel | null): void;
   /** The map eased to `box` (the switch's tap), between the pads. */
   frame(box: Box): void;
-  /** The px the controls cover at the top and the card at the bottom. */
-  setPad(top: number, bottom: number): void;
-  /** The specs' view: the pins drawn, the chosen one's ring, a pin's place on screen (px in the map), the centre. */
-  state(): { pins: number; ring: number; xy: Record<string, [number, number]>; center: [number, number]; z: number; settled: boolean; attrib: string };
+  /** The px the 日本 · アメリカ switch covers at the top. */
+  setTop(top: number): void;
+  /** The specs' view: the pins drawn, the chosen one's ring, a pin's place on screen (px in the map). */
+  state(): { pins: number; ring: number; xy: Record<string, [number, number]>; settled: boolean; attrib: string };
   destroy(): void;
 }
 
-const PAD_X = 32;
+const PAD = 16, PAD_X = 32, MAX_Z = 12;
 
 export function createEngine(
   el: HTMLElement,
-  i: { locale: Locale; box: Box; top: number; bottom: number },
+  i: { locale: Locale; box: Box; top: number },
   on: { mode(m: EngineMode): void; tile(): void; select(slug: string): void; miss(): void; center(lon: number, lat: number): void }
 ): Engine {
-  let pad = { top: i.top, bottom: i.bottom, left: PAD_X, right: PAD_X };
-  const map = makeMap(el, { style: buildStyle(i.locale, fontFaces()), via: true, view: { bounds: i.box, padding: 40, maxZoom: 12 } });
+  let top = i.top;
+  /** The fit's pads: clear of the switch at the top, the map's edges round. */
+  const pad = () => ({ top: top + PAD, bottom: PAD, left: PAD_X, right: PAD_X });
+  const map = makeMap(el, { style: buildStyle(i.locale, fontFaces()), via: true, view: { bounds: i.box, padding: pad(), maxZoom: MAX_Z } });
   let loaded = false;
   let pins: readonly Pin[] = [], sel: Sel | null = null;
   const loadedNow = watchMode(map, SRC.base, 'trails', on.mode, on.tile);
@@ -71,17 +72,16 @@ export function createEngine(
       drawSel();
     },
     frame(box) {
-      fitBox(map, box, { pad: { top: pad.top + 16, bottom: pad.bottom + 16, left: pad.left, right: pad.right }, maxZoom: 12, duration: 700 });
+      fitBox(map, box, { pad: pad(), maxZoom: MAX_Z, duration: 700 });
     },
-    setPad(top, bottom) {
-      pad = { ...pad, top, bottom };
+    setTop(px) {
+      top = px;
     },
     state() {
       const xy: Record<string, [number, number]> = {};
       for (const p of pins) ((q) => (xy[p.slug] = [Math.round(q.x), Math.round(q.y)]))(map.project([p.lon, p.lat]));
       const q = (layer: string) => (loaded ? map.queryRenderedFeatures({ layers: [layer] }).length : 0);
-      const c = map.getCenter();
-      return { pins: q(PIN_LAYER), ring: q('pin-ring'), xy, center: [c.lng, c.lat], z: Math.round(map.getZoom() * 10) / 10, settled: settledOf(map, loaded), attrib: attribOf(el) };
+      return { pins: q(PIN_LAYER), ring: q(RING_LAYER), xy, settled: settledOf(map, loaded), attrib: attribOf(el) };
     },
     destroy() {
       removeMap(map);

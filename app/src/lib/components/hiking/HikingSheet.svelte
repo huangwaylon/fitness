@@ -1,24 +1,23 @@
 <script lang="ts">
   // トレイル's sheet (docs/hiking.md), its own chunk: a full sheet on the unified kit (docs/design.md "Unified kit"), two
   // tabs at the list's level (TabBar: リスト, 地図: TrailsMap, every trail's pin; made on its first showing, then kept
-  // hidden, never rebuilt; hidden under a trail's view). The list stays mounted under a trail's view (its scroll and chips kept for ‹); each level has
-  // its NavBar, ✕ closing the whole sheet from either; Esc first folds a trail's sheet down to its peek. The island
-  // is paused under it (+page's sheetOpen); its open and close tunes are the panel's. The list is kept mounted between
-  // openings (Sheet's `keep`: a reopening at once, its chips and scroll as left); a trail's view never (its map and
-  // its location watch go with the close). The registered hikes' form (HikeForm) opens over either: ＋'s three ways
-  // in, a hike's 編集; saved, its trail shows.
+  // hidden, never rebuilt; hidden under a trail's view). The list stays mounted under a trail's view (its scroll and
+  // chips kept for ‹); each level has its NavBar, ✕ closing the whole sheet from either; Esc first folds a trail's
+  // sheet down to its peek (on 地図, first closes a pin's card). The island is paused under it (+page's sheetOpen); its
+  // open and close tunes are the panel's. The list is kept mounted between openings (Sheet's `keep`: a reopening at
+  // once, its chips and scroll as left); a trail's view never (its map and its location watch go with the close). The
+  // registered hikes' form (HikeForm) opens over either: ＋'s three ways in, a hike's 編集; saved, its trail shows.
   import Sheet from '../ui/Sheet.svelte';
   import TrailList from './TrailList.svelte';
   import TrailsMap from './TrailsMap.svelte';
   import TabBar from '../ui/TabBar.svelte';
-  import { TRAILS } from '#lib/hiking/trails.ts';
+  import { TRAILS, trailOf } from '#lib/hiking/trails.ts';
   import TrailView from './TrailView.svelte';
   import HikeForm from './HikeForm.svelte';
   import { hikes } from './hikes.svelte.ts';
   import { userIdOf, userSlug } from '#lib/hiking/user.ts';
   import type { HikeSrc, HikeView } from '#lib/contract/hike.ts';
   import { hiking } from './open.svelte.ts';
-  import { trailOf } from '#lib/hiking/trails.ts';
   import type { Trail } from '#lib/hiking/types.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { S } from '#lib/hiking/strings.ts';
