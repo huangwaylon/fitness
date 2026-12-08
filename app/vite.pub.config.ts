@@ -16,6 +16,16 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const SHIMS = here('src/pub/shims.ts');
 /** components/hiking/open.svelte.ts (the trips' day lines import the app's トレイル sheet opener) swapped for src/pub/hikingOpen.ts. */
 const HIKING_OPEN = here('src/pub/hikingOpen.ts');
+/** lib/sound/sound.svelte.ts (the kit's cues: Sheet, NavButton's sfx) swapped for src/pub/soundOff.ts: no sound here. */
+const SOUND_OFF = here('src/pub/soundOff.ts');
+/** The static files the viewer has (copied in: staticCopy; the umeway workflow's sparse checkout the same). */
+const STATIC_DIRS = ['travel', 'hiking'];
+/** Each module stood in for, by its resolved file. */
+const STAND_INS: [RegExp, string][] = [
+  [/\/src\/lib\/sync\/log\.ts$/, SHIMS],
+  [/\/src\/lib\/components\/hiking\/open\.svelte\.ts$/, HIKING_OPEN],
+  [/\/src\/lib\/sound\/sound\.svelte\.ts$/, SOUND_OFF]
+];
 const standIns: Plugin = {
   name: 'pub-stand-ins',
   enforce: 'pre',
@@ -24,13 +34,16 @@ const standIns: Plugin = {
     if (!importer || importer === SHIMS) return null;
     const r = await this.resolve(source, importer, { ...opts, skipSelf: true });
     const id = r?.id.split('?')[0] ?? '';
-    return /\/src\/lib\/sync\/log\.ts$/.test(id) ? SHIMS : /\/src\/lib\/components\/hiking\/open\.svelte\.ts$/.test(id) ? HIKING_OPEN : null;
+    // (the umeway workflow checks out static/ but STATIC_DIRS: a module reaching another of its files builds here and
+    // fails there, as K.K.'s list did on 2026-12-08; refused here alike)
+    const off = /\/app\/static\/([^/]+)\//.exec(id)?.[1];
+    if (off && !STATIC_DIRS.includes(off)) this.error(`${importer.replace(/.*\/app\//, '')} imports static/${off}/, outside the viewer's files (vite.pub.config.ts STATIC_DIRS, the umeway checkout): stand it in`);
+    return STAND_INS.find(([re]) => re.test(id))?.[1] ?? null;
   }
 };
 
 /** The static files the viewer's pages ask for by URL (staticUrl: the trips' photos, the trails' tracks and pictures),
  *  copied into the build at their paths; nothing else of static/ (the island's art, rooms and sounds). */
-const STATIC_DIRS = ['travel', 'hiking'];
 const staticCopy: Plugin = {
   name: 'pub-static',
   apply: 'build',

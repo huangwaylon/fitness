@@ -49,8 +49,8 @@ nothing picked inside it), 名前（任意）, 有効期限 (1年 first), 作成
 
 ## The viewer
 `https://umeway.github.io/#<token>`: `app/src/pub/`, its own build (`app/vite.pub.config.ts`, `npm run build:pub` →
-`app/build-pub/`, base `/`; no SvelteKit, no service worker; `src/pub/shims.ts`, `hikingOpen.ts` stand in for the
-app's). One read (`shareRead.ts`: `POST /share {t}` once the page is visible, the token in memory only), drawn by the
+`app/build-pub/`, base `/`; no SvelteKit, no service worker; `src/pub/shims.ts`, `hikingOpen.ts`, `soundOff.ts` stand in
+for the app's; a module reaching `static/` beyond `travel`, `hiking` (the umeway checkout) fails the build). One read (`shareRead.ts`: `POST /share {t}` once the page is visible, the token in memory only), drawn by the
 kind: **trips** the app's trips pages read-only (`src/pub/trips/`), **trails** トレイル's screens read-only
 (`components/hiking/Trails.svelte` on `shareSource.ts`), each kind's pages a chunk loaded with its reply (first load
 ~50 KB gz). Its states a card each: expired with its date, unusable (no token, off and
