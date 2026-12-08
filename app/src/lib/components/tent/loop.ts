@@ -1,13 +1,11 @@
-// The tent's frames (engine.ts): drawn on demand, a frame only when something changed or moves (a walk, a piece
-// popping in, a jiggle), at most FPS a second (world3d/pace.ts, the island's and the museum's), the moving switched
+// The tent's frames (engine.ts; the rooms' loop: rooms/frameLoop.ts): drawn on demand, a frame only when something
+// changed or moves (a walk, a piece popping in, a jiggle), at most FPS a second (world3d/pace.ts), the moving switched
 // pieces and a use's loop alone at the island's rest rate (12); nothing while still but the villagers' blinks. The
 // first frame waits for the villagers' models and the programs in view (made a program a tick); once in and still,
 // the rest made ready the same way (the warm-up). A resize drawn over at once (WebKit shows a cleared canvas).
 import { Texture, type Mesh, type Object3D } from 'three';
-import { FPS } from '#lib/store/frameRate.ts';
-import { pacer } from '../world3d/pace.ts';
-import { watchContext } from '../world3d/stage.ts';
-import { blinkTimer, entryHold, frameLog, onShown, warmer } from '../rooms/roomCore.ts';
+import { blinkTimer, warmer } from '../rooms/roomCore.ts';
+import { frameLoop } from '../rooms/frameLoop.ts';
 import { now, type Ctx } from './ctx.ts';
 
 /** A switched piece's moving part, drawn this often a second while nothing else moves (docs/design.md "Frame rate":
@@ -23,22 +21,20 @@ export type Loop = ReturnType<typeof createLoop>;
  */
 export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more: boolean; ambient: boolean }; moving: () => boolean; drawn: () => void; pending: () => number; ratio: () => number }) {
   const { renderer, scene, camera, noDraw } = c;
-  let shadowPasses = 0, lastT3 = 0;
+  let shadowPasses = 0;
   /** The last frames' times (ms). */
   const drawnAt: number[] = [];
-  const log = frameLog();
-  // (the frames: a change's at the next display frame, at most FPS a second: world3d/pace.ts, the island's and the museum's)
-  const pace = pacer((vsync) => frame(vsync));
-  /** The first frame waits for the villagers' models (rooms/roomCore.ts entryHold). */
-  const hold = entryHold(() => invalidate());
-  function invalidate() {
-    if (!c.disposed) pace.kick();
-  }
-  function frame(vsync = now()) {
-    // (the first frame's programs made ready while it holds for the villagers too)
-    if (c.disposed || (!log.frames && (!primed() || hold.holding(log.frames))) || !pace.due(vsync, FPS)) return;
-    const t = now();
-    const { more, ambient } = d.step(t, lastT3 ? Math.min(100, t - lastT3) : 16);
+  const loop = frameLoop({
+    alive: () => !c.disposed, primed: () => primed(), frame, canvas: c.canvas, gl: c.sh ? 'shop' : 'tent',
+    // (the switched pieces moving, a use's loop alone: the room's ambient rate, never the full one; the faces' timer)
+    idle: () => blinkSoon(),
+    // (shown again: the faces' timer from now, the warm-up taken up)
+    shown: () => (blinkSoon(), warmUp.resume()),
+    restored: () => void (c.shadowsDirty = true)
+  });
+  const { invalidate, hold, log, pace } = loop;
+  function frame(t: number, dt: number): { more: boolean; ambient: number } {
+    const { more, ambient } = d.step(t, dt);
     if (c.shadowsDirty) {
       shadowPasses++;
       renderer.shadowMap.needsUpdate = true;
@@ -55,13 +51,7 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
     log.drew(now() - t);
     drawnAt.push(t);
     if (drawnAt.length > 9) drawnAt.shift();
-    lastT3 = t;
-    if (more) invalidate();
-    else {
-      // the switched pieces moving, a use's loop alone: the room's ambient rate (the island's rest's), never the full one
-      if (ambient && !document.hidden) pace.later(AMBIENT_FPS);
-      blinkSoon();
-    }
+    return { more, ambient: ambient && !document.hidden ? AMBIENT_FPS : 0 };
   }
   /** The scene drawn now, between frames: every resize of the canvas's buffer (setSize, setPixelRatio: a gesture's
    *  lighter pixel ratio, a turn of the phone) clears it, and WebKit shows the cleared canvas until the next draw (the
@@ -161,19 +151,6 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
     else blinkSoon();
   }
 
-  // (shown again: the faces' timer from now, a frame for what changed meanwhile)
-  const offShown = onShown(() => {
-    if (c.disposed) return;
-    invalidate();
-    blinkSoon();
-    warmUp.resume();
-  });
-  // a lost context (iOS taking a backgrounded room's memory back): three restores what it can, drawn again once back
-  const unwatchGL = watchContext(c.canvas, c.sh ? 'shop' : 'tent', () => {
-    c.shadowsDirty = true;
-    invalidate();
-  });
-
   return {
     invalidate, redraw, hold, ready: log.ready,
     /** Frames drawn so far. */
@@ -197,12 +174,9 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
       return (now() - t0) / n;
     },
     dispose() {
-      pace.stop();
+      loop.dispose();
       blink.clear();
-      hold.dispose();
       clearTimeout(primeT);
-      offShown();
-      unwatchGL();
       warmUp.dispose();
     }
   };

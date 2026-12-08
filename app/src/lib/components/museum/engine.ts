@@ -14,12 +14,12 @@
 // bakeFloors.ts (the floors' light, what stands on them), walkers.ts (the villagers, the eye), cutaway.ts, taps.ts,
 // warm.ts (the warm-up); types.ts the shapes.
 import { Color, Frustum, Matrix4, PerspectiveCamera, Scene, Vector3, type Mesh, type Sphere } from 'three';
-import { cubicOut, wrapAngle } from '#lib/math.ts';
-import { DPR_MOVING, endRenderer, makeRenderer, watchContext } from '../world3d/stage.ts';
+import { DPR_MOVING, endRenderer, makeRenderer } from '../world3d/stage.ts';
 import { FPS } from '#lib/store/frameRate.ts';
-import { pacer } from '../world3d/pace.ts';
-import { HOME_MS, PITCH_MAX, PITCH_MIN, along, atAim, orbitAt, roomScreen, roomView, type Insets } from '../rooms/view.ts';
-import { blinkTimer, entryHold, fpvOf, frameLog, gpuMem, hopNow, onShown } from '../rooms/roomCore.ts';
+import { along, boxCorners, orbitAt, roomScreen, roomView, type Insets } from '../rooms/view.ts';
+import { orbitCam } from '../rooms/orbitCam.ts';
+import { blinkTimer, fpvOf, gpuMem, hopNow } from '../rooms/roomCore.ts';
+import { frameLoop } from '../rooms/frameLoop.ts';
 import { firstPerson as createFirstPerson } from '../rooms/firstPerson.ts';
 import { ENTRANCE, HALL_H, ROOMS, WING_H, boundsOf, roomHeld, roomIdAt, roomOf, wingOfRoom, type Pt, type RoomId } from './plan.ts';
 import { LOOK, PORTAL } from './look.ts';
@@ -107,9 +107,15 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
   relight();
 
   // ---- the villagers (walkers.ts) ----
-  const log = frameLog();
-  /** The first frame waits for the villagers' models (rooms/roomCore.ts entryHold). */
-  const hold = entryHold(() => invalidate());
+  // (the frames: a change's at the next display frame, the exhibits' alone at the ambient rate: rooms/frameLoop.ts)
+  const loop = frameLoop({
+    alive: () => !disposed, frame, canvas, gl: 'museum',
+    idle: (t, ambient) => void (ambient || blinkSoon(t)),
+    // (shown again: the warm-up taken up)
+    shown: () => warmup.resume(),
+    restored: () => {}
+  });
+  const { invalidate, hold, log, pace } = loop;
   /** The villagers' heads turned to the camera (rooms/lookAt.ts; never at the eyes). */
   let lookCam = false;
   const walkers = museumWalkers(c, hold, () => lookCam, () => standing);
@@ -120,13 +126,11 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
   //      it, a dead zone either side), following my villager ----
   const DEF = { az: 0, pitch: (PITCH * Math.PI) / 180, k: 1 };
   const K_MIN = 0.45, K_MAX = 1.8;
-  const view = { ...DEF };
   const target = new Vector3(ENTRANCE[0], 8, ENTRANCE[1]);
   /** Where the camera means to look (camera.ts follow: still while my villager is within the dead zone), the target
    *  eased toward it. */
   let goal: Pt = [...ENTRANCE];
   let baseD = 400, shiftY = 0;
-  let easing: { from: typeof DEF; t0: number } | null = null;
   let gesturing = false;
   /** A finger's last on the room (a drag, a pinch, a tap, the first person's look): the exhibits' rest after REST_MS. */
   let lastInput = now();
@@ -160,11 +164,14 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
   const rview = roomView(camera, canvas, {
     mix: () => fp.mix, shiftY: () => shiftY, insets: () => insets, dprMoving: DPR_MOVING, wake: () => invalidate(),
     corners: () => {
-      const b = boundsOf(cur), h = cur === 'hall' ? HALL_H : WING_H;
-      return [[b.x0, 0, b.z0], [b.x1, 0, b.z0], [b.x0, 0, b.z1], [b.x1, 0, b.z1], [b.x0, h, b.z0], [b.x1, h, b.z0], [b.x0, h, b.z1], [b.x1, h, b.z1]];
+      const b = boundsOf(cur);
+      return boxCorners(b.x0, b.x1, b.z0, b.z1, cur === 'hall' ? HALL_H : WING_H);
     }
   });
   const { pan, offset } = rview;
+  /** The turn and zoom (rooms/orbitCam.ts), hard at the limits. */
+  const cam = orbitCam({ def: DEF, kMin: K_MIN, kMax: K_MAX, rview, aim, invalidate: () => invalidate() });
+  const { view } = cam;
   /** Where the room's camera is (before the first person's glide moves it): the cutaway's, so the walls it cut stay
    *  cut all the way down to the eyes. */
   const orbitPos = new Vector3();
@@ -265,28 +272,12 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     warmup.soon();
   }
 
-  // (shown again: a frame for what changed meanwhile, the warm-up taken up)
-  const offShown = onShown(() => {
-    if (disposed) return;
-    invalidate();
-    warmup.resume();
-  });
-  // a lost context (iOS taking a backgrounded room's memory back): three restores what it can, drawn again once back
-  const unwatchGL = watchContext(canvas, 'museum', () => {
-    invalidate();
-  });
-
   // ---- the frame loop ----
   const frustum = new Frustum(), projScreen = new Matrix4();
-  let lastT = 0, ambientOn = 0;
+  let ambientOn = 0;
   /** The last frame's view, rounded (frame: whether the camera moved): its angles and zoom to 4 places, its target 2. */
   const camRev = new Float64Array(5).fill(NaN);
   let snapWalls = true;
-  // (the frames: a change's at the next display frame, the exhibits' alone at the ambient rate: world3d/pace.ts)
-  const pace = pacer(frame);
-  function invalidate() {
-    if (!disposed) pace.kick();
-  }
   const seen = (sp: Sphere) => frustum.intersectsSphere(sp);
   /** The scene drawn (`draws`: each time, the e2e's). Every resize of the canvas's buffer (setSize, setPixelRatio)
    *  clears it, and WebKit shows the cleared canvas (the museum's dark) until the next draw: so the buffer is resized
@@ -307,21 +298,11 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     for (const e of exhibits) if (e.group.visible && e.nextBlink) next = Math.min(next, e.nextBlink(t));
     blink.soon(next);
   }
-  function frame(vsync = now()) {
-    // (the frame rate's pacing, せってい's, a gesture's too; the ambience's own time)
-    if (disposed || hold.holding(log.frames) || !pace.due(vsync, FPS)) return;
+  function frame(t: number, dt: number): { more: boolean; ambient: number } {
     blink.clear();
-    const t = now(), dt = lastT ? Math.min(100, t - lastT) : 16;
     let full = false;
     // the camera: eased back to NH's view, following my villager
-    if (easing) {
-      const k = Math.min(1, (t - easing.t0) / 400), e = cubicOut(k);
-      view.az = easing.from.az + wrapAngle(DEF.az - easing.from.az) * e;
-      view.pitch = easing.from.pitch + (DEF.pitch - easing.from.pitch) * e;
-      view.k = easing.from.k + (DEF.k - easing.from.k) * e;
-      if (k >= 1) easing = null;
-      full = true;
-    }
+    if (cam.step(t)) full = true;
     const me = mine();
     // the first person: the glide, the head, the eye following my villager's (its body hidden once the camera's near)
     let fpMoved = false;
@@ -390,12 +371,9 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     const c = now() - c0;
     drawn?.();
     log.drew(c);
-    lastT = t;
-    if (full) invalidate();
     // (one ambient timer at a time, and a frame for anything else in between — a tap, a load — brings it forward: two
     // chains side by side ran on together at 60 a second)
-    else if (ambient) pace.later(Math.min(t - lastInput > REST_MS ? REST_FPS : AMBIENT, FPS));
-    else blinkSoon(t);
+    return { more: full, ambient: ambient ? Math.min(t - lastInput > REST_MS ? REST_FPS : AMBIENT, FPS) : 0 };
   }
 
   fit();
@@ -409,7 +387,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
       if (i) insets = i;
       fit();
     },
-    still: () => !easing && !gesturing && !pace.asked() && !fp.busy() && !pan.busy(),
+    still: () => !cam.easing() && !gesturing && !pace.asked() && !fp.busy() && !pan.busy(),
     villager: walkers.villager,
     model: (who) => (villagers.get(who)?.v3 ? villagers.get(who)!.look.person.key : null),
     card: (who) => !!villagers.get(who)?.card?.material.map,
@@ -488,37 +466,22 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     inView,
     orbit(dAz, dPitch) {
       touched();
-      easing = null;
-      view.az = wrapAngle(view.az + dAz);
-      view.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, view.pitch + dPitch));
-      invalidate();
+      cam.orbit(dAz, dPitch);
     },
     zoom(f) {
       touched();
-      easing = null;
-      view.k = Math.max(K_MIN, Math.min(K_MAX, view.k / f));
-      invalidate();
+      cam.zoom(f);
     },
     pinch(scale, dx, dy, mx, my) {
       touched();
-      easing = null;
-      const k0 = view.k;
-      view.k = Math.max(K_MIN, Math.min(K_MAX, view.k / scale));
-      aim();
-      rview.pinch(dx, dy, k0 / view.k, mx, my);
-      invalidate();
+      cam.pinch(scale, dx, dy, mx, my);
     },
-    fling(vx, vy) {
-      pan.fling(vx, vy);
-      invalidate();
-    },
+    fling: cam.fling,
     resetView() {
       touched();
-      easing = { from: { ...view }, t0: now() };
-      pan.home(now(), HOME_MS);
-      invalidate();
+      cam.resetView();
     },
-    isDefault: () => atAim(view, DEF) && pan.isHome(),
+    isDefault: cam.isDefault,
     onDrawn(fn) {
       drawn = fn;
     },
@@ -571,13 +534,10 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
       // (once: a second call ended an ended renderer, and the room's failure path may follow its own)
       if (disposed) return;
       disposed = true;
-      pace.stop();
-      offShown();
-      unwatchGL();
+      loop.dispose();
       warmup.dispose();
       bake.dispose();
       rview.dispose();
-      hold.dispose();
       clearTimeout(dipT);
       for (const e of [...exhibits, ...retired]) e.dispose();
       walkers.dispose();

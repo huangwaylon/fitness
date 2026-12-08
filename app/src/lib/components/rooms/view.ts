@@ -132,6 +132,9 @@ const AT_DEF = 0.02;
 /** At the default turn, tilt and zoom (the turn the shortest way round), the pan aside. */
 export const atAim = (v: Aim, d: Aim) =>
   Math.abs(wrapAngle(v.az - d.az)) < AT_DEF && Math.abs(v.pitch - d.pitch) < AT_DEF && Math.abs(v.k - d.k) < AT_DEF;
+/** A room's box's eight corners (its floor x0…x1 × z0…z1, its walls `h` tall): the pan's range (roomView corners). */
+export const boxCorners = (x0: number, x1: number, z0: number, z1: number, h: number): [number, number, number][] =>
+  [[x0, 0, z0], [x1, 0, z0], [x0, 0, z1], [x1, 0, z1], [x0, h, z0], [x1, h, z0], [x0, h, z1], [x1, h, z1]];
 /** The way home (ms: the recentre button's ease, the turn's and the pan's alike). */
 export const HOME_MS = 420;
 /** How long after a gesture a room keeps its lighter pixel ratio (ms): one buffer resize at the start and one at the
