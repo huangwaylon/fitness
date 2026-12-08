@@ -1,6 +1,6 @@
 <script lang="ts">
   // 取り込み of a bank statement (ImportPanel.svelte's: its lines, format and account; docs/finance.md "The desk's
-  // import"): the member's own lines keyed, chained and staged against their stored lines (bankStage.ts: prepared once
+  // import"): the member's own lines keyed, chained and staged against their stored lines (lib/finance/import/: prepared once
   // per file and record read, each edit applied over it). A person goes through the lines to review (new, pending,
   // differs): Include on is shared (a new entry, a refund for money in, or the entry a suggestion links: a settlement,
   // a recurring month, a look-alike), off is personal (not spending for money in); nothing is on till a person turns it
@@ -30,7 +30,10 @@
   import Sheet from '../../ui/Sheet.svelte';
   import { BATCH_MAX, undoRun, type Batch } from './batches.ts';
   import { idFor } from './batchKind.ts';
-  import { apply, importRun, inLineView, isIncluded, isOffer, isReviewable, prepared, type LineEdit, type LineView, type StagedLine } from './bankStage.ts';
+  import { apply, inLineView, isIncluded, isOffer, isReviewable } from '#lib/finance/import/apply.ts';
+  import { importRun } from '#lib/finance/import/commit.ts';
+  import { prepared } from '#lib/finance/import/prepare.ts';
+  import type { LineEdit, LineView, StagedLine } from '#lib/finance/import/types.ts';
   import { balanceLine, splitText, SPLIT_PRESETS } from './labels.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { newEntryId } from '../source.ts';
@@ -63,7 +66,7 @@
     say: (t: string) => void;
     /** The lines a commit left out (personal, not spending): shown in the Bank tab. */
     onexcluded: (keys: string[]) => void;
-    /** This member's import rules (each a line's default: bankStage.ts), and a change to them (Make a rule). */
+    /** This member's import rules (each a line's default: import/suggest.ts), and a change to them (Make a rule). */
     rules: FinRules | null;
     onrules: (next: FinRules, label?: string) => void;
     /** Today's rows written (deskStore.svelte.ts rowsToday): the confirm warns near the bulk guard. */

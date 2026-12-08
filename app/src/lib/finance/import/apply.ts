@@ -50,6 +50,7 @@ export function apply(prep: Prep, edits: ReadonlyMap<string, LineEdit>, record: 
         if (took) taken.add(took);
       }
       if (ed) {
+        if (ed.act || ed.included !== undefined || ed.ps !== undefined || ed.cat !== undefined || ed.desc !== undefined) l.keep = false;
         if (ed.act) l.act = ed.act;
         if (ed.included !== undefined) l.included = ed.included;
         if (ed.ps !== undefined || ed.cat !== undefined || ed.desc !== undefined)
@@ -76,6 +77,7 @@ export function apply(prep: Prep, edits: ReadonlyMap<string, LineEdit>, record: 
       if (l.rename && l.renameOn) r.renamed++;
       return;
     }
+    if (l.keep) return void (!p.same && (r.updated++, r.writes++));
     const b = l.included ? r.inc : l.offAs === 'p' ? r.personal : r.notSpend;
     b.n++;
     b.yen += Math.abs(l.yen);

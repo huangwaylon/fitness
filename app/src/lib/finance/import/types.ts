@@ -73,6 +73,9 @@ export interface StagedLine {
   delOld: boolean;
   /** Included as another entry while its old one stays: Import waits till it's relinked or deleted. */
   unresolved: boolean;
+  /** A differs line linked to an entry since deleted, untouched: its decision kept as it is (only its facts updated)
+   *  till a person includes it, leaves it out or edits it. */
+  keep: boolean;
 }
 
 export interface StageCtx {

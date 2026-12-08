@@ -53,7 +53,7 @@ export const PRECEDENCE: readonly Step[] = Object.freeze([
     name: 'recurRecord',
     run: (p, s) => {
       const r = p.recurRecord.find((x) => !s.taken.has(x.draft.id));
-      return r ? { act: { k: 'recur', tpl: r.template.id, month: r.month }, why: `Record ${r.template.desc} for ${r.month}`, entry: { cat: r.template.cat, ps: r.template.ps ?? defaultSplitFor(s.ctx.config, s.ctx.me) } } : null;
+      return r ? { act: { k: 'recur', tpl: r.template.id, month: r.month }, why: `${r.deleted ? 'Record again' : 'Record'} ${r.template.desc} for ${r.month}`, entry: { cat: r.template.cat, ps: r.template.ps ?? defaultSplitFor(s.ctx.config, s.ctx.me) } } : null;
     }
   },
   { name: 'lookAlike', run: (p, s) => linkTo(freeOf(p.lookAlike, s), (e) => `Looks like ${e.d} ${e.desc || '(no memo)'}`) },

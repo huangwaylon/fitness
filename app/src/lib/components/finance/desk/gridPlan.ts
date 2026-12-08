@@ -5,7 +5,7 @@
 // plan with any issue sends nothing (never part of a paste). Pure.
 import { finClean, finEntryOf, finNet, type FinEntry } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
-import { sameData } from '#lib/finance/sameData.ts';
+import { sameData } from '#lib/contract/sameData.ts';
 import { BATCH_MAX, type Batch } from './batches.ts';
 import { opOf } from '#lib/finance/ops.ts';
 import { CLEARABLE, FILLABLE, GRID_COLS, cellText, cellWrite, writable, type GridCol, type Range } from './grid.ts';

@@ -4,9 +4,9 @@ import { finInstanceId, type FinEntry, type FinTemplate } from '#lib/contract/fi
 import { recurringRows } from '#lib/finance/recurring.ts';
 import { shiftMonth } from '#lib/finance/dates.ts';
 
-/** A grid's cell: `rec` an instance exists (its amount; `del` deleted, still recorded), `due` scheduled and not yet,
- *  `off` not scheduled that month. */
-export type GridCell = { month: string; state: 'rec'; amt: number; del: boolean } | { month: string; state: 'due' | 'off' };
+/** A grid's cell: `rec` its instance live (its amount), `due` scheduled and not yet (`again`: its instance deleted, an
+ *  import undone: recorded over it), `off` not scheduled that month. */
+export type GridCell = { month: string; state: 'rec'; amt: number } | { month: string; state: 'due'; again: boolean } | { month: string; state: 'off' };
 
 /** The `n` months ending with `last`, oldest first. */
 export const monthsEnding = (last: string, n: number): string[] => Array.from({ length: n }, (_, i) => shiftMonth(last, i - n + 1));
@@ -17,9 +17,9 @@ export function recurGrid(templates: readonly FinTemplate[], all: ReadonlyMap<st
   return templates.map((t, ti) => ({
     t,
     cells: months.map((month, mi): GridCell => {
-      const e = all.get(finInstanceId(t.id, month));
-      if (e) return { month, state: 'rec', amt: e.amt, del: e.del !== undefined };
-      return { month, state: byMonth[mi][ti].scheduled ? 'due' : 'off' };
+      const r = byMonth[mi][ti];
+      if (r.recorded) return { month, state: 'rec', amt: all.get(finInstanceId(t.id, month))!.amt };
+      return r.scheduled ? { month, state: 'due', again: r.deleted !== null } : { month, state: 'off' };
     })
   }));
 }

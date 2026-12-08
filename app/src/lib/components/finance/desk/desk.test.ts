@@ -142,7 +142,7 @@ describe('XLSX', () => {
 describe('the 定期 grid', () => {
   const t: FinTemplate = { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 90000, ps: null, months: [], day: 31, from: '2026-09', to: null };
   const q: FinTemplate = { ...t, id: 'tax', desc: '税', months: [10], amt: null };
-  it('recorded (deleted still counts), due, not scheduled', () => {
+  it('recorded, due (a deleted instance: due again, an import undone), not scheduled', () => {
     const all = new Map<string, FinEntry>([
       ['rent#2026-09', { id: 'rent#2026-09', k: 'x', d: '2026-09-30', amt: 90000, payer: 'A', ps: 5000, desc: '家賃', cat: 'Rent' }],
       ['rent#2026-10', { id: 'rent#2026-10', k: 'x', d: '2026-10-31', amt: 91000, payer: 'A', ps: 5000, desc: '家賃', cat: 'Rent', del: 3 }]
@@ -150,8 +150,8 @@ describe('the 定期 grid', () => {
     const months = monthsEnding('2026-11', 4);
     expect(months).toEqual(['2026-08', '2026-09', '2026-10', '2026-11']);
     const g = recurGrid([t, q], all, months);
-    expect(g[0].cells.map((c) => c.state)).toEqual(['off', 'rec', 'rec', 'due']);
-    expect(g[0].cells[2]).toEqual({ month: '2026-10', state: 'rec', amt: 91000, del: true });
+    expect(g[0].cells.map((c) => c.state)).toEqual(['off', 'rec', 'due', 'due']);
+    expect([g[0].cells[1], g[0].cells[2], g[0].cells[3]]).toEqual([{ month: '2026-09', state: 'rec', amt: 90000 }, { month: '2026-10', state: 'due', again: true }, { month: '2026-11', state: 'due', again: false }]);
     expect(g[1].cells.map((c) => c.state)).toEqual(['off', 'off', 'due', 'off']);
   });
   it('ended (終了) and not yet started are not scheduled; an instance recorded off schedule still shows; a variable amount is due', () => {

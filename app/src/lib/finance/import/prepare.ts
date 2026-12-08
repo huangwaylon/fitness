@@ -26,43 +26,51 @@ export const reviewable = (s: LineState): boolean => s === 'new' || s === 'pendi
 const storedParts = new WeakMap<FinBank, MemoParts>();
 const partsOf = (b: FinBank): MemoParts => storedParts.get(b) ?? storedParts.set(b, memoParts(b.memo)).get(b)!;
 
-/** A debit as the refund matcher holds it: its key (the line's id), day, yen (< 0) and memo's parts. */
-interface Debit { key: string; d: string; yen: number }
+/** A line as the refund matcher reads it: its key, day, yen, memo's parts, and the stored line it is (null: the file's). */
+interface Flow { key: string; d: string; yen: number; p: Pick<MemoParts, 'ref' | 'merchant'>; held: FinBank | null }
 /**
- * THE refund matcher: money in is a refund of the LATEST debit before it (by Visa approval number or merchant; this
- * file's first, then a stored one of the merchant) within WINDOWS.refund days with yen still to refund, each refund's
- * yen counted against its debit's (a running total: partial refunds). `stored`: the account's stored debits not in the
- * file. Feed the file's lines in order: `debit` for money out, `credit` for money in.
+ * THE refund matcher: money in is a refund of the LATEST debit before it (by Visa approval number or merchant, the
+ * approval number's on a tie) within WINDOWS.refund days with yen still to refund, each refund's yen counted against
+ * its debit's (a running total: partial refunds). The account's stored lines not in the file and the file's are read as
+ * one history, oldest first (a day's stored lines before the file's): a stored debit is found by its approval number as
+ * the file's are (an earlier statement's), and a stored refund counts against its debit before the file's do. The
+ * file's money in answered, by key.
  */
-function refundMatcher(stored: readonly FinBank[]) {
-  const refunded = new Map<string, number>();
-  const byApv = new Map<string, Debit[]>(), byMk = new Map<string, Debit[]>(), storedByMk = new Map<string, FinBank[]>();
-  for (const b of [...stored].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) if (b.yen < 0) push(storedByMk, partsOf(b).merchant, b);
-  for (const xs of storedByMk.values()) xs.reverse();
-  const fits = (key: string, x: { d: string; yen: number }, d: string, yen: number) =>
-    -x.yen - (refunded.get(key) ?? 0) >= yen && d >= x.d && dayNum(d) - dayNum(x.d) <= WINDOWS.refund;
-  const take = (key: string, yen: number) => refunded.set(key, (refunded.get(key) ?? 0) + yen);
-  return {
-    debit(key: string, d: string, yen: number, p: Pick<MemoParts, 'ref' | 'merchant'>): void {
-      if (p.ref) push(byApv, p.ref, { key, d, yen });
-      push(byMk, p.merchant, { key, d, yen });
-    },
-    credit(d: string, yen: number, p: Pick<MemoParts, 'ref' | 'merchant'>): { key: string; d: string } | { held: FinBank } | null {
-      const lastOf = (xs: Debit[] | undefined) => {
-        for (let k = (xs?.length ?? 0) - 1; k >= 0; k--) if (fits(xs![k].key, xs![k], d, yen)) return xs![k];
-        return undefined;
-      };
-      const a = p.ref ? lastOf(byApv.get(p.ref)) : undefined, m = lastOf(byMk.get(p.merchant));
-      const of = a && m ? (dayNum(a.d) >= dayNum(m.d) ? a : m) : (a ?? m);
-      if (of) return take(of.key, yen), { key: of.key, d: of.d };
-      const st = storedByMk.get(p.merchant)?.find((b) => fits(b.id, b, d, yen));
-      return st ? (take(st.id, yen), { held: st }) : null;
-    }
+function refundsOf(stored: readonly FinBank[], file: readonly Flow[]): Map<string, NonNullable<Prepared['refund']>> {
+  const refunded = new Map<string, number>(), byApv = new Map<string, Flow[]>(), byMk = new Map<string, Flow[]>();
+  const fits = (x: Flow, d: string, yen: number) => -x.yen - (refunded.get(x.key) ?? 0) >= yen && d >= x.d && dayNum(d) - dayNum(x.d) <= WINDOWS.refund;
+  const latest = (xs: Flow[] | undefined, d: string, yen: number): Flow | undefined => {
+    let best: Flow | undefined;
+    for (const x of xs ?? []) if (fits(x, d, yen) && (!best || x.d >= best.d)) best = x;
+    return best;
   };
+  const kept = stored.map((b): Flow => ({ key: b.id, d: b.d, yen: b.yen, p: partsOf(b), held: b }));
+  const order = [...kept, ...file].map((f, i) => ({ f, i, s: f.held ? 0 : 1 })).sort((a, b) => (a.f.d < b.f.d ? -1 : a.f.d > b.f.d ? 1 : a.s - b.s || a.i - b.i));
+  const out = new Map<string, NonNullable<Prepared['refund']>>();
+  for (const { f } of order) {
+    if (f.yen < 0) {
+      if (f.p.ref) push(byApv, f.p.ref, f);
+      push(byMk, f.p.merchant, f);
+      continue;
+    }
+    const a = f.p.ref ? latest(byApv.get(f.p.ref), f.d, f.yen) : undefined, m = latest(byMk.get(f.p.merchant), f.d, f.yen);
+    const of = a && m ? (a.d >= m.d ? a : m) : (a ?? m);
+    if (!of) continue;
+    refunded.set(of.key, (refunded.get(of.key) ?? 0) + f.yen);
+    if (!f.held) out.set(f.key, of.held ? { held: of.held } : { key: of.key, d: of.d });
+  }
+  return out;
+}
+
+/** Whether a memo is a transfer naming the other member: a 振込 / 振替 memo with their name a word of its own (never a
+ *  shop's part, ウメヤ, nor a shop's Visa line, ウメ ダイニング). @internal (exported for the tests) */
+export function namesMember(memo: string, name: string): boolean {
+  if (!name || !/振込|振替/.test(memo.normalize('NFKC'))) return false;
+  return fold(memo).split(/[\s・()（）,、.]+/u).includes(name);
 }
 
 const blank = (o: Pick<StagedLine, 'key' | 'row' | 'd' | 'yen' | 'bal' | 'memo' | 'label' | 'approval' | 'held' | 'state' | 'entry' | 'offAs' | 'why'>): StagedLine =>
-  ({ ...o, included: false, act: { k: 'new' }, suggestion: null, rule: null, rename: null, renameOn: false, old: null, delOld: false, unresolved: false });
+  ({ ...o, included: false, act: { k: 'new' }, suggestion: null, rule: null, rename: null, renameOn: false, old: null, delOld: false, unresolved: false, keep: false });
 const none = (base: StagedLine): Prepared => ({ base, settle: [], recurLink: [], recurRecord: [], lookAlike: [], transfer: false, refund: null, past: null, hint: '', rule: null, same: false });
 
 /**
@@ -111,11 +119,12 @@ export function prepare(lines: readonly StatementLine[], ctx: StageCtx): Prep {
     const cat = b.v === 'p' ? b.cat : e?.k === 'x' && e.del === undefined ? e.cat : undefined;
     if (cat) lastCat.set(k, cat);
   }
-  const refunds = refundMatcher(stored);
+  const flows = new Map(ok.map((l) => [l.key, { key: l.key, d: l.d, yen: l.yen, p: memoParts(l.memo), held: null }]));
+  const refunds = refundsOf(stored, [...flows.values()]);
 
   const out: Prepared[] = [];
   for (const l of lines) {
-    const parts = memoParts(l.memo), memo = cleanLine(l.memo, FIN_DESC), label = memoDesc(memo);
+    const parts = l.key === null ? memoParts(l.memo) : flows.get(l.key)!.p, memo = cleanLine(l.memo, FIN_DESC), label = memoDesc(memo);
     if (l.key === null) {
       out.push(none(blank({ key: `bad-${l.row}`, row: l.row, d: l.d ?? '', yen: l.yen ?? 0, bal: l.bal, memo, label, approval: parts.ref, held: null, state: 'bad', entry: { desc: '', cat: '', ps: ctx.share }, offAs: 'p', why: l.bad.join(' / ') || 'Unreadable' })));
       continue;
@@ -136,14 +145,16 @@ export function prepare(lines: readonly StatementLine[], ctx: StageCtx): Prep {
       const from = memoDesc(held.memo);
       if (from !== label && was.desc === from) Object.assign(line, { rename: { e: was, desc: label }, renameOn: true, why: `Renamed by the bank: ${from} → ${label}` });
     }
-    // (a differs line keeps its decision till a person changes it: its entry relinked, or personal as it was)
+    // (a differs line keeps its decision till a person changes it: its entry relinked, personal as it was, or linked to
+    // its deleted entry: nothing written for it)
     if (state === 'differs' && old) Object.assign(line, { act: { k: 'link', id: old.id } satisfies Act, included: true });
     else if (state === 'differs' && held?.v) Object.assign(line, { offAs: held.v, entry: { ...line.entry, cat: held.cat ?? '' } });
+    else if (state === 'differs' && held?.x) line.keep = true;
     const p = past.get(`${mk}|${Math.sign(yen)}`);
     const pl: Prepared = {
       ...none(line), past: p && p.id !== key ? p : null, hint: lastCat.get(`${mk}|${Math.sign(yen)}`) ?? '',
       rule: state === 'new' || state === 'pending' ? ruleFor(ctx.rules, { shop: parts.shop, yen, acct }) : null,
-      transfer: settledVia.has(`${Math.sign(yen)}|${mk}`) || (!!otherName && fold(l.memo).includes(otherName)),
+      transfer: settledVia.has(`${Math.sign(yen)}|${mk}`) || namesMember(l.memo, otherName),
       same: !!held && held.gone === undefined && held.memo === memo && held.bal === l.bal
     };
     if (reviewable(state) && !old && !(state === 'differs' && held?.v)) {
@@ -154,8 +165,7 @@ export function prepare(lines: readonly StatementLine[], ctx: StageCtx): Prep {
       }
       pl.lookAlike = near(d, yen, WINDOWS.lookAlike, (e) => e.k === 'x');
     }
-    if (yen < 0) refunds.debit(key, d, yen, parts);
-    else pl.refund = refunds.credit(d, yen, parts);
+    if (yen > 0) pl.refund = refunds.get(key) ?? null;
     out.push(pl);
   }
   // the stored lines of the file's days (both ends when the format holds whole days) that it doesn't have: gone. None

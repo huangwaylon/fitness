@@ -4,6 +4,7 @@
 // rule decides (the precedence's step 7: a link found first keeps its line pending) as one group. Pure.
 import type { AcctId } from '../../contract/bankKey.ts';
 import type { FinBank } from '../../contract/finBank.ts';
+import type { FinEntry } from '../../contract/finance.ts';
 import { sameData } from '../../contract/sameData.ts';
 import type { StatementLine } from '../../contract/statement.ts';
 import type { PersonId } from '../../types.ts';
@@ -12,10 +13,11 @@ import { apply, lineEntry } from './apply.ts';
 import { prepare } from './prepare.ts';
 import type { StageCtx, StagedLine } from './types.ts';
 
-/** A line's ops: a differs line's old entry deleted (when asked), its new entry (if its act writes one), then its
- *  fin_b (a rule's decision with its id, `r`); none for a line unchanged (a decided line's memo or balance moved: the
- *  line alone, its decision kept). `now` a missing line's `gone`, an old entry's `del`. @internal (exported for the tests) */
-export function lineOps(l: StagedLine, acct: AcctId, me: PersonId, now: number, newId: () => string): Op[] {
+/** A line's ops: a differs line's old entry deleted (when asked), its new entry (if its act writes one: a recurring
+ *  month's over its deleted instance in `all`, an import undone), then its fin_b (a rule's decision with its id, `r`);
+ *  none for a line unchanged (a decided line's memo or balance moved, or a differs line kept as it was: the line alone,
+ *  its decision kept). `now` a missing line's `gone`, an old entry's `del`. @internal (exported for the tests) */
+export function lineOps(l: StagedLine, acct: AcctId, me: PersonId, now: number, newId: () => string, all?: ReadonlyMap<string, FinEntry>): Op[] {
   if (l.state === 'bad' || l.unresolved) return [];
   const h = l.held;
   const facts: FinBank = { id: l.key, acct, d: l.d, yen: l.yen, bal: l.bal, memo: l.memo, note: h?.note, r: l.rule?.id };
@@ -24,14 +26,14 @@ export function lineOps(l: StagedLine, acct: AcctId, me: PersonId, now: number, 
   if (l.state === 'missing') {
     if (!h || h.gone !== undefined) return [];
     after = { ...h, gone: now };
-  } else if (l.state === 'decided') {
+  } else if (l.state === 'decided' || l.keep) {
     after = { ...h!, memo: l.memo, bal: l.bal, gone: undefined };
-    if (l.rename && l.renameOn) ops.push(opOf('fin_e', l.rename.e, { ...l.rename.e, desc: l.rename.desc }));
+    if (l.rename && l.renameOn && l.state === 'decided') ops.push(opOf('fin_e', l.rename.e, { ...l.rename.e, desc: l.rename.desc }));
   } else if (!l.included) after = { ...facts, v: l.offAs, cat: l.offAs === 'p' && l.entry.cat ? l.entry.cat : undefined };
   else {
     if (l.delOld && l.old) ops.push(opOf('fin_e', l.old, { ...l.old, del: now }));
     const e = lineEntry(l, me, newId);
-    if (e) ops.push(opOf('fin_e', null, e));
+    if (e) ops.push(opOf('fin_e', (l.act.k === 'recur' && all?.get(e.id)) || null, e));
     after = { ...facts, x: l.act.k === 'link' ? l.act.id : e!.id };
   }
   if (h && sameData(h, after)) return ops;
@@ -40,9 +42,10 @@ export function lineOps(l: StagedLine, acct: AcctId, me: PersonId, now: number, 
 }
 
 /** The commit: each line's ops, a line never split, packed into groups of at most BATCH_MAX ops, ids `<run>-<i>`
- *  (`run`: the desk's batchKind.ts idFor('run'): History's one import, Undo import reads it back). */
-export function importRun(lines: readonly StagedLine[], acct: AcctId, me: PersonId, now: number, newId: () => string, run: string): Batch[] {
-  return packOps(lines.map((l) => lineOps(l, acct, me, now, newId)), (ops, i, n) => ({ id: `${run}-${i}`, label: n > 1 ? `Import ${i + 1}/${n}` : 'Import', ops }));
+ *  (`run`: the desk's batchKind.ts idFor('run'): History's one import, Undo import reads it back); `all` the record's
+ *  entries (a recurring month's deleted instance written over). */
+export function importRun(lines: readonly StagedLine[], acct: AcctId, me: PersonId, now: number, newId: () => string, run: string, all?: ReadonlyMap<string, FinEntry>): Batch[] {
+  return packOps(lines.map((l) => lineOps(l, acct, me, now, newId, all)), (ops, i, n) => ({ id: `${run}-${i}`, label: n > 1 ? `Import ${i + 1}/${n}` : 'Import', ops }));
 }
 
 /** Rules applied to the pending lines: the batch (null: none to change), the lines by what they become, and those left

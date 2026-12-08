@@ -5,6 +5,7 @@
 import { finClean, finNet, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
 import { pendingOf } from '#lib/contract/finBank.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
+import { isRec } from '#lib/contract/guards.ts';
 import { BATCH_MAX, opOf, packOps, type Batch, type Op } from '#lib/finance/ops.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import { swallowed } from '#lib/quiet.ts';
@@ -127,7 +128,7 @@ export type Current = (type: FinType, id: string) => Data | null;
  * their order, put back as it was before the first of them, over the record as it is now (`current`). A slot changed
  * since by someone else (not what the last of them wrote) is left alone (`skipped`): an undo never writes over another's
  * later edit. A slot filled from empty (a new entry, template or line) is undone (`undone`), never removed: the record
- * keeps its rows. @public (desk/bankStage.ts runInverse)
+ * keeps its rows. @internal (exported for the tests)
  */
 export function inverseOps(ops: readonly Op[], current: Current, now: number): { ops: Op[]; skipped: number } {
   const slots = new Map<string, { type: FinType; id: string; before: Data | null; after: Data }>();
@@ -156,15 +157,15 @@ export function inverseOf(b: Batch, current: Current, now: number, id: string): 
   return { batch: { id, label: `Undo: ${b.label}`, ops }, skipped };
 }
 
-/** A run's fin_log rows (`finlog {run}`, any order) as its ops, oldest first, for inverseOps (Undo import); a row
- *  whose data isn't JSON, or of no money type, left out. @public (desk/bankStage.ts runInverse) */
+/** A run's fin_log rows (`finlog {run}`, any order) as its ops, oldest first, for inverseOps (Undo import: undoRun); a
+ *  row whose data isn't a JSON object, or of no money type, left out. @internal (exported for the tests) */
 export function logOps(rows: readonly { type: string; before: string | null; after: string; seq: number }[]): Op[] {
   const out: Op[] = [];
   for (const r of [...rows].sort((a, b) => a.seq - b.seq)) {
     if (!isFinType(r.type)) continue;
     try {
-      const before = r.before === null ? null : (JSON.parse(r.before) as Data), after = JSON.parse(r.after) as Data;
-      if (after && typeof after === 'object') out.push({ type: r.type, before, after });
+      const before: unknown = r.before === null ? null : JSON.parse(r.before), after: unknown = JSON.parse(r.after);
+      if (isRec(after) && (before === null || isRec(before))) out.push({ type: r.type, before, after });
     } catch {
       swallowed('fin.log.json'); // (a row not JSON: nothing to put back)
     }

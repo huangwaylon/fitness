@@ -13,7 +13,7 @@
   import type { PersonId } from '#lib/types.ts';
   import type { DeskSort, SortKey, Totals } from './filters.ts';
   import { opBatch, stalePlan, type Batch } from './batches.ts';
-  import { sameData } from '#lib/finance/sameData.ts';
+  import { sameData } from '#lib/contract/sameData.ts';
   import { CLEARABLE, COL_LETTERS as LETTERS, cellText, gridCols, cellWrite, inRange, isMulti, moveBy, nameBox, rangeCols, rangeOf, rangeRows, rangeSum, writable, type CellCol, type GridCol, type Pos } from './grid.ts';
   import { GRID_ROW_H as ROW_H, rowWindow } from './window.ts';
   import { gridKey, navInCols, navInRows } from './gridNav.ts';

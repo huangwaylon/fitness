@@ -18,7 +18,7 @@
   import type { PersonId } from '#lib/types.ts';
   import type { Batch } from './batches.ts';
   import BankImport from './BankImport.svelte';
-  import { IMPORT_SPLIT } from './bankStage.ts';
+  import { IMPORT_SPLIT } from '#lib/finance/import/types.ts';
   import { splitText, SPLIT_PRESETS } from './labels.ts';
   import { shareText } from '../entryDraft.ts';
   import './import.css';

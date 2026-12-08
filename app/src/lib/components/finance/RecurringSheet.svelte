@@ -5,7 +5,7 @@
   import Phrases from '../ui/Phrases.svelte';
   import type { FinTemplate } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { isRetired, recurringRows } from '#lib/finance/recurring.ts';
+  import { isRetired, recurringRows, type Ids } from '#lib/finance/recurring.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import FinSheet from './FinSheet.svelte';
   import FinIcon from './FinIcon.svelte';
@@ -13,7 +13,7 @@
 
   interface Props {
     templates: readonly FinTemplate[];
-    ids: { has(id: string): boolean };
+    ids: Ids;
     month: string;
     thisMonth: string;
     people: People;

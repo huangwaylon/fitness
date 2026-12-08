@@ -24,7 +24,7 @@ describe('the batch kinds', () => {
   });
   it('the prefixes already stored keep parsing', () => {
     expect(['dke1', 'dkl1', 'dkg1', 'dkx1', 'dkb1', 'dkn1', 'dkt1', 'dkr1', 'dkc1', 'dkp1', 'dku1', 'dki1-0', 'run-abc-0', 'run-rebuild-20261205_ab-2'].map(kindOf))
-      .toEqual(['edit', 'line', 'grid', 'clear', 'bulk', 'add', 'tpl', 'recur', 'cfg', 'bank', 'undo', 'import', 'run', 'run']);
+      .toEqual(['edit', 'line', 'grid', 'clear', 'bulk', 'add', 'tpl', 'recur', 'cfg', 'bank', 'undo', 'run', 'run', 'run']);
     for (const g of [null, undefined, '', 'sync-1', 'imp-2026', 'abc']) expect(kindOf(g), String(g)).toBeNull();
   });
   it('no prefix is another’s (an id has one kind)', () => {

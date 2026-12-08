@@ -26,23 +26,22 @@ export const KIND = Object.freeze({
   cfg: 'dkc',
   /** The import rules saved (RulesPanel, BankImport's Make a rule). */
   rules: 'dkq',
-  /** A bank line's decision changed (BankPanel: shared, personal, not spending, pending; named `personal` till v4, the
-   *  stored prefix the same). */
+  /** A bank line's decision changed (BankPanel: shared, personal, not spending, pending). */
   bank: 'dkp',
   /** ⌘Z, Undo import (deskStore undo, BankImport). */
   undo: 'dku',
-  /** A table import (ImportPanel). */
-  import: 'dki',
-  /** A bank import's run, its groups `<run>-<i>` (bankStage.ts importRun; the rebuild's `run-rebuild-…`). */
+  /** A bank import's run, its groups `<run>-<i>` (lib/finance/import/commit.ts importRun). */
   run: 'run-'
 } as const);
 export type BatchKind = keyof typeof KIND;
+/** Prefixes no producer makes any more, still read back from the history: a table import's (`dki`, an import). */
+const RETIRED: readonly [BatchKind, string][] = [['run', 'dki']];
 
 /** A new batch id of `kind` (a run's: its prefix, the groups' `-<i>` added by the caller). */
 export const idFor = (kind: BatchKind): string => newId(KIND[kind], kind === 'run' ? 12 : 20);
 
 /** The kinds longest prefix first (none is another's prefix today; kept so if one ever is). */
-const BY_PREFIX = (Object.entries(KIND) as [BatchKind, string][]).sort((a, b) => b[1].length - a[1].length);
+const BY_PREFIX = [...(Object.entries(KIND) as [BatchKind, string][]), ...RETIRED].sort((a, b) => b[1].length - a[1].length);
 /** A batch id's (or a group's `g`) kind, or null for none of the desk's (a phone's op, the admin's import). */
 export const kindOf = (id: string | null | undefined): BatchKind | null => (id ? (BY_PREFIX.find(([, p]) => id.startsWith(p))?.[0] ?? null) : null);
 
@@ -53,5 +52,5 @@ export const GRID_KINDS: ReadonlySet<BatchKind> = new Set<BatchKind>(['edit', 'l
  *  an undo or an import). */
 export const HISTORY_KIND: Readonly<Record<BatchKind, 'undo' | 'import' | 'clear' | 'bulk'>> = Object.freeze({
   edit: 'bulk', line: 'bulk', grid: 'bulk', clear: 'clear', bulk: 'bulk', add: 'bulk', tpl: 'bulk', recur: 'bulk', cfg: 'bulk', rules: 'bulk', bank: 'bulk',
-  undo: 'undo', import: 'import', run: 'import'
+  undo: 'undo', run: 'import'
 });

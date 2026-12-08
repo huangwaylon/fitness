@@ -6,7 +6,7 @@ import { memoDesc } from '#lib/contract/bankMemo.ts';
 import { finBankOf, type FinBank } from '#lib/contract/finBank.ts';
 import { finEntryOf, type FinEntry } from '#lib/contract/finance.ts';
 import { BATCH_MAX } from './batches.ts';
-import { bankMonths, bankRows, DONE, filterRows, lineSet, linesSet, lineText, pick, statusText, type BankRow } from './bankTab.ts';
+import { bankMonths, bankRows, DONE, filterRows, lineSet, linesSet, lineText, ownsEntry, pick, statusText, type BankRow } from './bankTab.ts';
 
 // (memoDesc counted: the bench's lines parsed once, not on every ledger change)
 vi.mock('#lib/contract/bankMemo.ts', async (orig) => {
@@ -100,9 +100,22 @@ describe('the Bank tab', () => {
     expect(lineSet(row(lines, entries, '1'), { k: 'personal' }, 'A', 9, ids)).toEqual([]);
     expect(finBankOf(lineSet(row(lines, entries, '1'), { k: 'personal', cat: ' 日用品 ' }, 'A', 9, ids)[0].after)?.cat).toBe('日用品');
     expect(lineSet(row(lines, entries, '8'), { k: 'pending' }, 'A', 9, ids)).toEqual([]);
-    // (a settlement made shared: deleted, a new expense instead)
-    const s = lineSet({ ...r, e: e('s', { k: 's', ps: 0 }) } as BankRow, { k: 'shared', ps: 8000 }, 'A', 9, () => 'n4');
-    expect(s.map((o) => [o.type, o.after.id, o.after.del])).toEqual([['fin_e', 's', 9], ['fin_e', 'n4', undefined], ['fin_b', lines[6].id, undefined]]);
+  });
+
+  it('a line linked to a settlement or to the other\'s entry: only unlinked, the entry never deleted (both balances stay)', () => {
+    const r = row(lines, entries, '7');
+    for (const linked of [e('s', { k: 's', ps: 0 }), e('e2', { payer: 'B', ps: 5000, amt: 1000 })]) {
+      const at = { ...r, e: linked } as BankRow;
+      for (const to of [{ k: 'personal' }, { k: 'notspend' }, { k: 'pending' }] as const) {
+        const o = lineSet(at, to, 'A', 9, ids);
+        expect(o.map((x) => x.type), `${linked.id} ${to.k}`).toEqual(['fin_b']);
+        expect(finBankOf(o[0].after)?.x).toBeUndefined();
+      }
+      // (made shared: a new expense of mine linked instead, the old entry left as it is)
+      const s = lineSet(at, { k: 'shared', ps: 8000 }, 'A', 9, () => 'n4');
+      expect(s.map((o) => [o.type, o.after.id, o.after.del])).toEqual([['fin_e', 'n4', undefined], ['fin_b', lines[6].id, undefined]]);
+    }
+    expect([ownsEntry(e('x1'), 'A'), ownsEntry(e('s', { k: 's' }), 'A'), ownsEntry(e('b', { payer: 'B' }), 'A'), ownsEntry(undefined, 'A')]).toEqual([true, false, false, false]);
   });
 
   it('many lines: batches of at most BATCH_MAX ops, a line never split', () => {

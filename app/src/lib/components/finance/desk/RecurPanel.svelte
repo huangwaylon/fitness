@@ -2,7 +2,7 @@
   // 定期 on the desk (DeskApp.svelte): every recurring cost with all its fields, and the last 12 months' grid (recorded,
   // due, not scheduled); a due month of a fixed amount recorded with a click (its instance id: a second click, or a
   // phone's tap, is the same entry). Retired by 終了, never deleted (the instance ids link it to its months).
-  import { FIN_DESC, finInstanceId, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+  import { FIN_DESC, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
   import { formatYen, parseDay, percentBp } from '#lib/finance/money.ts';
   import { instanceDraft, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
@@ -128,10 +128,11 @@
           <span class="name" role="rowheader">{row.t.desc}</span>
           {#each row.cells as c (c.month)}
             <span role="cell" class="cell {c.state}" data-cell={c.month} data-state={c.state}>
-              {#if c.state === 'rec'}<span class:gone={c.del} title={c.del ? 'Deleted (still counts as recorded)' : undefined}>✓ {formatYen(c.amt)}</span>
+              {#if c.state === 'rec'}<span>✓ {formatYen(c.amt)}</span>
               {:else if c.state === 'due'}
-                {#if row.t.amt !== null && !all.has(finInstanceId(row.t.id, c.month))}
-                  <button type="button" class="due" onclick={() => record(row.t, c.month)} aria-label="Record {row.t.desc} for {c.month}">• Record</button>
+                {#if row.t.amt !== null}
+                  <button type="button" class="due" onclick={() => record(row.t, c.month)} title={c.again ? 'Its entry was deleted: record it again' : undefined}
+                    aria-label="Record {row.t.desc} for {c.month}" data-again={c.again || null}>• Record</button>
                 {:else}<span class="soft" title="Amount varies">• Due</span>{/if}
               {/if}
             </span>
@@ -183,7 +184,6 @@
   .cell { font-size: 13px; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; }
   .cell.rec { background: var(--accent-wash); color: var(--accent); font-weight: 600; }
   .cell.off { background: var(--bg); }
-  .gone { text-decoration: line-through; }
   .recur .due { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline; padding: 2px 4px; }
   .recur .due:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 </style>

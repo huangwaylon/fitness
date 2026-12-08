@@ -16,7 +16,7 @@ import { BATCH_MAX, type Batch } from '../ops.ts';
 import { apply, inLineView, isOffer } from './apply.ts';
 import { PRECEDENCE, WINDOWS } from './suggest.ts';
 import { importRun, lineOps, rulesToPending } from './commit.ts';
-import { prepare as prep, prepared as kept0 } from './prepare.ts';
+import { namesMember, prepare as prep, prepared as kept0 } from './prepare.ts';
 import type { LineEdit, StageCtx, StagedLine } from './types.ts';
 
 /** A file's lines keyed as the reader keys them (contract/statement.ts), in the file's order. */
@@ -152,7 +152,26 @@ describe('the suggestions', () => {
     expect(ops(ls)[0].after).toMatchObject({ id: 'phone#2026-11', amt: 4321, d: '2026-12-02' });
     // (B's cost never A's line; a month recorded already never again)
     expect(staged(f, ctxOf([], [], [{ ...phone, payer: 'B' }]))[0].act).toEqual({ k: 'new' });
-    expect(staged(f, ctxOf([e('phone#2026-11', { del: 1 })], [], [phone]))[0].act).toEqual({ k: 'new' });
+    expect(staged(f, ctxOf([e('phone#2026-11')], [], [phone]))[0].act).toEqual({ k: 'new' });
+  });
+
+  it('a recurring month whose instance was deleted (an import undone): offered again, written over the deleted slot (its `before`)', () => {
+    bal = 50_000;
+    const phone: FinTemplate = { id: 'phone', desc: '携帯', cat: '通信', payer: 'A', amt: null, ps: null, months: [], day: 31, from: '2026-01', to: null };
+    const f = [L(2, '2026-12-02', -4321, 'ケータイ')];
+    const gone = e('phone#2026-11', { amt: 4321, del: 1 });
+    const ctx = ctxOf([gone], [], [phone]);
+    const ls = accepted(f, ctx);
+    expect([ls[0].act, ls[0].why]).toEqual([{ k: 'recur', tpl: 'phone', month: '2026-11' }, 'Record again 携帯 for 2026-11']);
+    const o = importRun(ls, 'sony', 'A', 1, ids, 'run-R', ctx.all)[0].ops[0];
+    expect([o.before, o.after.id, o.after.del]).toEqual([gone, 'phone#2026-11', undefined]);
+  });
+
+  it('a transfer is a 振込 / 振替 memo naming the other member as a word of its own: never a shop containing ウメ', () => {
+    bal = 50_000;
+    const f = [L(2, '2026-11-10', -800, 'ウメヤ', '333333'), L(3, '2026-11-11', -900, 'ウメ ダイニング', '444444'), L(4, '2026-11-12', -700, '振込 ウメコ'), L(5, '2026-11-13', -600, '振込 ウメ'), L(6, '2026-11-14', 500, '振替 ウメダ タロウ')];
+    expect(staged(f, ctxOf([], [], [])).map((l) => l.act.k)).toEqual(['new', 'new', 'new', 'settle', 'new']);
+    expect([namesMember('振込 ウメ', 'ウメ'), namesMember('振込　ｳﾒ', 'ウメ'), namesMember('ウメ', 'ウメ'), namesMember('振込 ウメ', '')]).toEqual([true, true, false, false]);
   });
 
   it('partial refunds: a running total per debit (two refunds of a 3,000 debit fit, a third past what\'s left doesn\'t)', () => {
@@ -165,6 +184,19 @@ describe('the suggestions', () => {
     const stored = kept(f[0], { v: undefined, x: 'old' });
     const later = staged([f[1], f[2], f[3]], ctxOf([e('old', { amt: 3000, d: '2026-11-01', ps: 6000, desc: 'X', cat: 'C' })], [stored], []));
     expect(later.map((l) => [l.why, l.entry.ps])).toEqual([['Refund of 2026-11-01', 6000], ['Refund of 2026-11-01', 6000], ['', 8000]]);
+  });
+
+  it('an earlier statement\'s debit found by its approval number (the bank renamed the shop since); its stored refunds counted first', () => {
+    bal = 50_000;
+    const debit = L(2, '2026-10-20', -3000, 'AMAZON.CO.JP', '555555'), part = L(3, '2026-10-25', 2000, 'AMAZON.CO.JP', '555555');
+    const old = e('old', { amt: 3000, d: '2026-10-20', ps: 6000, desc: 'A', cat: 'C' });
+    const ctx = ctxOf([old], [kept(debit, { v: undefined, x: 'old' }), kept(part, { v: 'p' })], []);
+    // (renamed: the merchant differs, the approval number the same; 1,000 of it left after the stored refund)
+    const f = [L(4, '2026-11-02', 2500, 'アマゾン', '555555'), L(5, '2026-11-03', 1000, 'アマゾン', '555555')];
+    expect(staged(f, ctx).map((l) => [l.why, l.entry.ps])).toEqual([['', 8000], ['Refund of 2026-10-20', 6000]]);
+    // (no stored refund: the first fits)
+    const ctx2 = ctxOf([old], [kept(debit, { v: undefined, x: 'old' })], [], { src: { balance: false, wholeDays: false } });
+    expect(staged(f, ctx2).map((l) => l.why)).toEqual(['Refund of 2026-10-20', '']);
   });
 });
 
@@ -234,13 +266,23 @@ describe('the next statement', () => {
     expect([by(ls, 9).offAs, by(ls, 9).why, isOffer(by(ls, 9))]).toEqual(['p', 'Like 2026-11-04 · personal', false]);
   });
 
-  it('a line whose entry was deleted differs (to review again, no old entry to resolve); off, it writes its line anew', () => {
+  it('a line whose entry was deleted differs (to review again, no old entry to resolve): its decision kept, nothing sent, till a person acts', () => {
     const ctx = first();
     const all = new Map(ctx.all);
     all.set('mm', { ...all.get('mm')!, del: 5 });
-    const ls = staged(file(), { ...ctx, all });
-    expect([by(ls, 6).state, by(ls, 6).why, by(ls, 6).included, by(ls, 6).old]).toEqual(['differs', 'Its entry was deleted', false, null]);
-    expect(lineOps(by(ls, 6), 'sony', 'A', 1, ids).map((o) => [o.type, o.after.v])).toEqual([['fin_b', 'p']]);
+    const c2 = { ...ctx, all };
+    const { lines: ls, sums } = stage(file(), c2);
+    expect([by(ls, 6).state, by(ls, 6).why, by(ls, 6).included, by(ls, 6).old, by(ls, 6).keep]).toEqual(['differs', 'Its entry was deleted', false, null, true]);
+    expect([lineOps(by(ls, 6), 'sony', 'A', 1, ids), sums.writes]).toEqual([[], 0]);
+    // (its memo rewritten by the bank: the facts alone, still linked)
+    const moved = staged(file().map((l) => (l.row === 6 ? { ...l, memo: `${l.memo} X` } : l)), c2);
+    expect(lineOps(by(moved, 6), 'sony', 'A', 1, ids).map((o) => [o.type, o.after.x, o.after.v])).toEqual([['fin_b', 'mm', undefined]]);
+    // (a person leaves it out: personal; includes it: a new entry)
+    const key = by(ls, 6).key;
+    const off = staged(file(), c2, new Map<string, LineEdit>([[key, { included: false }]]));
+    expect([by(off, 6).keep, lineOps(by(off, 6), 'sony', 'A', 1, ids).map((o) => [o.type, o.after.v])]).toEqual([false, [['fin_b', 'p']]]);
+    const on = staged(file(), c2, new Map<string, LineEdit>([[key, { included: true }]]));
+    expect(lineOps(by(on, 6), 'sony', 'A', 1, () => 'nn').map((o) => [o.type, o.after.id])).toEqual([['fin_e', 'nn'], ['fin_b', key]]);
   });
 
   it('a line whose entry is of other yen differs: kept linked by default (nothing sent); a new entry instead waits till the old is relinked or deleted', () => {
@@ -339,6 +381,23 @@ describe('Undo import', () => {
     // undone, the statement again: every line to review
     const back = applied(ctx, [{ id: 'u', label: '', ops: inv.ops }]);
     expect(staged(file(), back).filter((l) => inLineView(l, 'new'))).toHaveLength(7);
+  });
+
+  it('undone, then imported again: the recurring month it recorded is offered again and written over its deleted instance', () => {
+    const ctx0 = ctxOf([e('mm')]);
+    const run = importRun(accepted(file(), ctx0), 'sony', 'A', 1e12, ids, 'run-T', ctx0.all);
+    const ctx = applied(ctx0, run);
+    let seq = 0;
+    const rows = run.flatMap((b) => b.ops.map((o) => ({ type: o.type, before: o.before ? JSON.stringify(o.before) : null, after: JSON.stringify(o.after), seq: seq++ })));
+    const cur = (type: string, id: string) => ((type === 'fin_e' ? ctx.all.get(id) : ctx.bank.get(id)) as unknown as Record<string, unknown>) ?? null;
+    const back = applied(ctx, [{ id: 'u', label: '', ops: inverseOps(logOps(rows), cur, 3e12).ops }]);
+    expect(back.all.get('rent#2026-11')?.del).toBe(3e12);
+    const again = accepted(file(), back);
+    expect([by(again, 3).act, by(again, 3).why]).toEqual([{ k: 'recur', tpl: 'rent', month: '2026-11' }, 'Record again 家賃 for 2026-11']);
+    const ops2 = importRun(again, 'sony', 'A', 4e12, ids, 'run-U', back.all).flatMap((b) => b.ops);
+    const rent = ops2.find((o) => o.after.id === 'rent#2026-11')!;
+    expect([rent.before?.del, rent.after.del]).toEqual([3e12, undefined]);
+    expect(applied(back, [{ id: 'r', label: '', ops: ops2 }]).all.get('rent#2026-11')?.del).toBeUndefined();
   });
 });
 

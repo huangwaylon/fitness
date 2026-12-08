@@ -191,25 +191,28 @@ export function pick(r: BankRow, v: string): BankSet | 'custom' | null {
 const del = (e: FinEntry, now: number): Op => opOf('fin_e', e, { ...e, del: now });
 const line = (b: FinBank, after: FinBank): Op => opOf('fin_b', b, after);
 
-/** One line's ops for a change (none when it is so already). Shared: its own live expense's split changed; else its
- *  entry gone (a settlement's deleted) and a new expense (a refund for money in) of the shop's name linked, or with
- *  `relink` its past entry brought back. Personal, not spending, pending: its entry deleted (a personal line keeps
- *  the entry's category). @internal (exported for the tests) */
+/** Whether a line's change deletes its entry: only the member's own expense (or refund). A settlement, or an entry the
+ *  other member paid, is only unlinked: deleting it would move both balances from a line of one member's statement. */
+export const ownsEntry = (e: FinEntry | undefined, me: PersonId): e is FinEntry => !!e && e.k === 'x' && e.payer === me;
+
+/** One line's ops for a change (none when it is so already). Shared: its own live expense's split changed; else a new
+ *  expense (a refund for money in) of the shop's name linked, or with `relink` its past entry brought back. Personal,
+ *  not spending, pending: its own entry deleted (a personal line keeps the entry's category). A settlement or the
+ *  other's entry stays as it is, the line only unlinked from it (ownsEntry). @internal (exported for the tests) */
 export function lineSet(r: BankRow, to: BankSet, me: PersonId, now: number, newId: () => string): Op[] {
   const { b, e } = r;
-  const mine = e && e.k === 'x' && e.payer === me;
+  const mine = ownsEntry(e, me);
   if (to.k === 'shared') {
     if (mine) return e.ps === to.ps ? [] : [opOf('fin_e', e, { ...e, ps: to.ps })];
-    const ops: Op[] = e ? [del(e, now)] : [];
     if (to.relink && r.past && !e) {
       const { del: _d, ...back } = r.past;
       return [opOf('fin_e', r.past, back), line(b, { ...pendingOf(b), x: r.past.id })];
     }
     const id = newId();
     const n: FinEntry = { id, k: 'x', d: b.d, amt: -b.yen, payer: me, ps: to.ps, desc: r.label, cat: r.cat };
-    return [...ops, opOf('fin_e', null, n), line(b, { ...pendingOf(b), x: id })];
+    return [opOf('fin_e', null, n), line(b, { ...pendingOf(b), x: id })];
   }
-  const ops: Op[] = e ? [del(e, now)] : [];
+  const ops: Op[] = mine ? [del(e, now)] : [];
   if (to.k === 'personal') {
     const cat = cleanLine(to.cat ?? r.cat, FIN_CAT);
     if (b.v === 'p' && (b.cat ?? '') === cat) return [];

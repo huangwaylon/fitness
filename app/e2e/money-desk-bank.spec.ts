@@ -1,4 +1,4 @@
-// お金の管理's bank import (docs/finance.md "The desk's import"; desk/ImportPanel.svelte, BankImport.svelte, bankStage.ts)
+// お金の管理's bank import (docs/finance.md "The desk's import"; desk/ImportPanel.svelte, BankImport.svelte, lib/finance/import/)
 // and the Bank tab (BankPanel.svelte, bankTab.ts), at 1440×900 on the e2e record (e2e/record.ts: the relay's real code)
 // seeded with made-up money (moneyDesk.ts). MADE-UP statements chosen as Shift_JIS files (FutsuRireki.csv's
 // columns). One path a feature, checking the wiring (a drop, the views' counts, a click, what's sent): the first drop
@@ -6,7 +6,7 @@
 // nothing), an overlap and a correction, a tail that doesn't lead in, a same-day shift (a new entry waits on the old),
 // a refund, a settlement to うめ, Undo import, every memo shape shown clean, the Bank tab, the bank's renames, B never
 // seeing A's lines, IDs. What staging decides (the chain, the precedence, refunds' running totals, renames, an account
-// that leaves lines out) is desk/bankStage.test.ts's; the Bank tab's logic bankTab.test.ts's.
+// that leaves lines out) is lib/finance/import/stage.test.ts's; the Bank tab's logic bankTab.test.ts's.
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { bankKey } from '../src/lib/contract/bankKey.ts';
 import { balance, DESK, dropStatement, openDesk, row, SEEDED, shot, table, type BankLine, type Rec } from './moneyDesk.ts';

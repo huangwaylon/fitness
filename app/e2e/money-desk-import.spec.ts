@@ -3,7 +3,7 @@
 // Shift_JIS file: converted, its format told, its account picked; a table that isn't a statement refused, the
 // formats read named; at 1024 a look-alike in view, no sideways scroll; the default split kept on this computer;
 // 1,000 statement lines drawn a window at a time. The bank import's flow: money-desk-bank.spec.ts; staging in
-// detail: desk/bankStage.test.ts.
+// detail: lib/finance/import/stage.test.ts.
 import { expect, test, type Page } from './fixtures.ts';
 import { DESK, openDesk, seeded, shot, sjis, sonyCsv } from './moneyDesk.ts';
 
