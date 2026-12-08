@@ -7,11 +7,6 @@ import { TRIP_META } from '#lib/travel/trips/meta.ts';
 import type { Locale } from '#lib/i18n/index.ts';
 import { pick } from '../travel/text.ts';
 
-/** The visitor's page for a token: `page` (the app's `/s`, absolute) and the token in the fragment (never sent to
- *  Pages, never in a Referer). */
-export const shareUrl = (page: string, token: string): string => `${page}#${token}`;
-
-export const listShares = (kind: ShareKind, ref: string): Promise<ApiResult<{ rows: ShareRow[] }>> => post('share_list', { kind, ref });
 /** `items`: a `trails` share's picks (required there, never sent for another kind). */
 export const makeShare = (kind: ShareKind, ref: string, days: SharePreset, label: string, items?: ShareItems): Promise<ApiResult<{ row: ShareRow }>> =>
   post('share_make', { kind, ref, days, ...(label.trim() ? { label: label.trim() } : {}), ...(items && kind === 'trails' ? { items } : {}) });
@@ -20,9 +15,9 @@ export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visi
 /** The friends' site's page for a `trails` share (docs/sharing.md: `umeway/umeway.github.io`, reading the relay live). */
 const TRAILS_PAGE = 'https://umeway.github.io/trails/';
 
-/** A share's link: the token in the fragment (never sent to a server) of its page: a `trails` share's the friends'
- *  site's, any other's the app's `/s` (`page`). */
-export const linkOf = (r: Pick<ShareRow, 'kind' | 'token'>, page: string): string => shareUrl(r.kind === 'trails' ? TRAILS_PAGE : page, r.token);
+/** A share's link: the token in the fragment (never sent to a server, never in a Referer) of its page: a `trails`
+ *  share's the friends' site's, any other's the app's `/s` (`page`, absolute). */
+export const linkOf = (r: Pick<ShareRow, 'kind' | 'token'>, page: string): string => `${r.kind === 'trails' ? TRAILS_PAGE : page}#${r.token}`;
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 /** A kind's name (旅行 · トレイル; a v1 `trip` link's is 旅行's). */
@@ -37,6 +32,9 @@ export function whatOf(r: { kind: ShareKind; ref?: string; items?: ShareItems },
   const trip = tripOf(r, locale);
   return trip ? t('share.what.trip', { trip }) : t('share.what.trips');
 }
+
+/** An action refused, in words: the cap, offline, else もう一度. */
+export const failText = (e: { error: string; detail?: string }, t: T): string => t(e.detail === 'cap' ? 'share.cap' : e.error === 'offline' ? 'share.offline' : 'share.saveFailed');
 
 /** Every share of every kind (`share_list {}`), the newest first (the relay's order), and the friends' reads today. */
 export const listAll = (): Promise<ApiResult<{ rows: ShareRow[]; today?: ShareToday }>> => post('share_list', {});

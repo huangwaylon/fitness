@@ -235,7 +235,7 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await a.locator('dialog[open] [data-hiking] [data-trail-share]')[how]();
   await expect(level(a)).toHaveAttribute('data-level', 'list');
   await level(a).locator('[data-share-new]')[how]();
-  // the opener's kind first; nothing picked: 作成 says so; a row each with its photos' count, no photo step
+  // the opener's kind first; nothing picked: 作成 says so; a row each with its photos' count
   await expect(level(a).locator('[data-share-kind-pick="trails"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(level(a).locator('[data-share-need]')).toBeVisible();
   const trail = level(a).locator('[data-share-trail="lake-22"]');
@@ -244,7 +244,6 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await expect(level(a).locator('[data-share-trail="ono-yama"] [data-share-trail-pics]')).toContainText('写真 0枚');
   await trail.getByRole('checkbox')[how]();
   await expect(trail).toHaveAttribute('data-picked', 'true');
-  await expect(level(a).locator('[data-share-pic]')).toHaveCount(0);
   await expect(level(a).locator('[data-share-what]')).toHaveText('トレイル1本と、その写真');
   await shots(a, 'owner-trails-new', browserName);
   await level(a).locator('[data-share-label]').fill('友だちへ');
@@ -303,7 +302,7 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await shots(s, 'owner-from-settings', browserName);
 });
 
-test('an old single-trip link (v1 `trip`) is labelled by its trip, never as the whole trips page; no 内容を変更 on a live kind', async ({ browser, browserName }) => {
+test('an old single-trip link (v1 `trip`) is labelled by its trip, never as the whole trips page; 内容を変更 is a トレイル share\'s alone', async ({ browser, browserName }) => {
   const how = howOf(browserName), touch = how === 'tap';
   const rec = newRecord();
   const exp = new Date(rec.now() + 30 * 86_400_000).toISOString();

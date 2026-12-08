@@ -1,7 +1,7 @@
 // 共有リンク's page (routes/s, components/share; docs/travel.md "Sharing"): a stranger's phone (a fresh context: no key,
 // nothing stored) opens `/s#<token>`: the relay's `/share` read once (the token alone in a text/plain body, never a key),
 // the trip's guide from the bundle with every private value 🔒, no 持ち物, no service worker; the gone states (expired
-// with its date, turned off and unknown alike), busy and offline with もう一度; English by the switch, kept this
+// with its date, turned off and unknown alike), busy (503 and 429) and offline with もう一度; English by the switch, kept this
 // session. The relay is routed (e2e/share.ts routeShare), never fetched. Day and night shots at 393×659 under SHOTS.
 import { expect, test, type Page } from './fixtures.ts';
 import { routeShare, TOKEN, type ShareAnswer } from './share.ts';
@@ -123,9 +123,14 @@ test('gone: turned off and an unknown token alike; expired with its date; no fra
   await expect(page.locator('[data-share-gone="off"]')).toBeVisible();
 });
 
-test('busy and offline: もう一度 reads again', async ({ page }) => {
-  let answer: ShareAnswer = { status: 429, body: { ok: false, error: 'busy' } };
+test('busy (the friends\' day spent: 503; a network\'s limit: 429) and offline: もう一度 reads again', async ({ page }) => {
+  let answer: ShareAnswer = { status: 503, body: { ok: false, error: 'busy' } };
   const seen = await open(page, () => answer);
+  await expect(page.locator('[data-share-gone="busy"]')).toContainText('混み合っています');
+  answer = { status: 429, body: { ok: false, error: 'busy' } };
+  await page.locator('[data-share-retry] button').tap();
+  await expect.poll(() => seen.length).toBe(2);
+  await expect(page.locator('[data-share-retry] button')).not.toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('[data-share-gone="busy"]')).toContainText('混み合っています');
   answer = 'abort';
   await page.locator('[data-share-retry] button').tap();
@@ -133,7 +138,7 @@ test('busy and offline: もう一度 reads again', async ({ page }) => {
   answer = OK('nz');
   await page.locator('[data-share-retry] button').tap();
   await expect(page.locator('[data-share-trip="nz"]')).toBeVisible();
-  expect(seen).toHaveLength(3);
+  expect(seen).toHaveLength(4);
 });
 
 test('a guide chunk that stalls gives up after 10 s (no service worker here): もう一度 shows the trip once it comes', async ({ page }) => {

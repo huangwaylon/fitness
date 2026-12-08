@@ -64,9 +64,9 @@ ticks), non-private note values; never `{p:}` values or who packed what. The rel
 
 ### The relay's part
 `relay/src/share.ts`, own tables `share`, `share_visit` (500 a link, trimmed every 50th), `share_seen` (daily-salted hashes). `/api`:
-`share_list`, `share_make` (20 a ref, 100 in all), `share_set`, `share_visits`. `POST /share {t}` (no key): our origin
-only, `gone` or `busy` (429) on rate caps; busy before the record when the account's day or the network's minute is
-past the public gate ([sharing](sharing.md#guardrails)). A visit: not a bot, not our phone, not the same visitor in 30 min, ≤ 6 an hour from one network a link; kept
+`share_list`, `share_make` (20 a ref, 100 in all), `share_set`, `share_visits`. `POST /share {t}` (no key):
+`SHARE_ORIGINS` only, `gone`, or `busy` (429 a network's or visitor's limit, 503 the friends' day of 5,000 reads or a
+link's 1,000, the account's day past the gate; [sharing](sharing.md#guardrails)): /s says 混み合っています with もう一度. A visit: not a bot, not our phone, not the same visitor in 30 min, ≤ 6 an hour from one network a link; kept
 minute, device class, country, hash; no IP, UA or cookie. The 03:00 cron deletes links 90 days after they end.
 
 ## Offline

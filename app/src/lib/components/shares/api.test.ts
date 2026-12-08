@@ -2,7 +2,7 @@
 // (the token in the fragment), and share / copy: the system sheet, a cancel never a failure, else the clipboard.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
-import { copyUrl, kindLabel, linkOf, listAll, listShares, makeShare, setShare, shareOrCopy, shareUrl, shareVisits, whatOf } from './api.ts';
+import { copyUrl, failText, kindLabel, linkOf, listAll, makeShare, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 import type { ShareRow } from '#lib/contract/share.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));
@@ -12,24 +12,19 @@ const abort = () => Object.assign(new Error('cancelled'), { name: 'AbortError' }
 
 describe('the actions', () => {
   afterEach(() => configureTransport({ fetch: (...a) => fetch(...a) }));
-  it('post share_list / share_make / share_set / share_visits with the member’s key in the body', async () => {
+  it('post share_make / share_set / share_visits with the member’s key in the body', async () => {
     const bodies: Record<string, unknown>[] = [];
     configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true,"rows":[]}'))) as typeof fetch });
-    await listShares('trip', 'nz');
-    await makeShare('trip', 'nz', 365, '  両親へ ');
-    await makeShare('trip', 'nz', 7, '  ');
+    await makeShare('trips', 'all', 365, '  両親へ ');
+    await makeShare('trips', 'all', 7, '  ');
     await setShare('0123456789abcdef', { off: true });
     await shareVisits('0123456789abcdef');
     expect(bodies.map(({ rid: _r, sid: _s, ...b }) => b)).toEqual([
-      { kind: 'trip', ref: 'nz', key: 'a'.repeat(64), action: 'share_list' },
-      { kind: 'trip', ref: 'nz', days: 365, label: '両親へ', key: 'a'.repeat(64), action: 'share_make' },
-      { kind: 'trip', ref: 'nz', days: 7, key: 'a'.repeat(64), action: 'share_make' },
+      { kind: 'trips', ref: 'all', days: 365, label: '両親へ', key: 'a'.repeat(64), action: 'share_make' },
+      { kind: 'trips', ref: 'all', days: 7, key: 'a'.repeat(64), action: 'share_make' },
       { id: '0123456789abcdef', off: true, key: 'a'.repeat(64), action: 'share_set' },
       { id: '0123456789abcdef', key: 'a'.repeat(64), action: 'share_visits' }
     ]);
-  });
-  it('the URL: the page and the token in its fragment', () => {
-    expect(shareUrl('https://island-fund.pages.dev/s', 'A'.repeat(22))).toBe(URL_);
   });
   it('a trips link: the app’s /s with the token', () => {
     const row = { id: '0123456789abcdef', token: 'A'.repeat(22), kind: 'trips', ref: 'all' } as ShareRow;
@@ -42,7 +37,7 @@ describe('the actions', () => {
   it('a trails share’s items go with share_make, another kind’s never', async () => {
     const bodies: Record<string, unknown>[] = [];
     configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true}'))) as typeof fetch });
-    const items = [{ slug: 'lake-22', pics: ['pabc1234'] }];
+    const items = [{ slug: 'lake-22' }];
     await makeShare('trails', 'all', 30, '', items);
     await makeShare('trips', 'all', 30, '', items);
     expect(bodies.map((b) => b.items)).toEqual([items, undefined]);
@@ -52,6 +47,12 @@ describe('the actions', () => {
     configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true,"rows":[]}'))) as typeof fetch });
     expect(await listAll()).toEqual({ ok: true, rows: [] });
     expect(bodies.map(({ rid: _r, sid: _s, key: _k, ...b }) => b)).toEqual([{ action: 'share_list' }]);
+  });
+  it('a refusal in words: the cap, offline, else もう一度', () => {
+    const t = (k: string) => k;
+    expect(failText({ error: 'bad', detail: 'cap' }, t)).toBe('share.cap');
+    expect(failText({ error: 'offline' }, t)).toBe('share.offline');
+    expect(failText({ error: 'server' }, t)).toBe('share.saveFailed');
   });
 });
 
@@ -87,6 +88,6 @@ describe('a card’s words', () => {
     expect(whatOf({ kind: 'trips', ref: 'all' }, t, 'ja')).toBe('share.what.trips');
     // (an unknown trip: the kind alone)
     expect(kindLabel({ kind: 'trip', ref: 'mars' }, t, 'ja')).toBe('share.kind.trips');
-    expect(whatOf({ kind: 'trails', items: [{ slug: 'ono-yama' }, { slug: 'lake-22', pics: [] }] }, t, 'ja')).toBe('share.what.trails{"n":2}');
+    expect(whatOf({ kind: 'trails', items: [{ slug: 'ono-yama' }, { slug: 'lake-22' }] }, t, 'ja')).toBe('share.what.trails{"n":2}');
   });
 });

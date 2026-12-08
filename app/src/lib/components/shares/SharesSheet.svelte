@@ -32,7 +32,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { copyUrl, kindLabel, linkOf, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+  import { copyUrl, failText, kindLabel, linkOf, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -75,7 +75,6 @@
 
   /** A row as it now is (an answer's), in its place. */
   const put = (row: ShareRow) => (rows = (rows ?? []).some((x) => x.id === row.id) ? (rows ?? []).map((x) => (x.id === row.id ? row : x)) : [row, ...(rows ?? [])]);
-  const failed = (e: { error: string; detail?: string }) => toasts.show(e.detail === 'cap' ? t('share.cap') : e.error === 'offline' ? t('share.offline') : t('share.saveFailed'));
 
   function made(row: ShareRow) {
     put(row);
@@ -108,7 +107,7 @@
   async function change(r: ShareRow, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<boolean> {
     const res = await setShare(r.id, o);
     if (!res.ok) {
-      failed(res);
+      toasts.show(failText(res, t));
       return false;
     }
     put(res.row);
