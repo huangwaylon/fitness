@@ -14,9 +14,8 @@ import { roleOfKey } from './auth.ts';
 import { logDo, room, sinkOf } from './objects.ts';
 import { isToken, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { errData, errName, ROWS_DAY, WRITE_SHED_PCT } from './log.ts';
-import type { ShareReadIn } from './share.ts';
-import type { ShareReadReply } from '../../app/src/lib/contract/share.ts';
-import type { PubReply } from '../../app/src/lib/contract/pub.ts';
+import type { ShareReadIn, SharePicAsk, SharePicOut } from './share.ts';
+import type { ShareReadReply, ShareToday } from '../../app/src/lib/contract/share.ts';
 import { after, backoff, BOTS as BOT_NAMES, due, nextSlotAt, NO_STATE, runArchive, runBots, slotOf, type ArchiveRun, type ArchiveState } from './archive.ts';
 import { HPH_CURSOR, runHikePhotos } from './hikeBak.ts';
 import type { ImgCursor } from './img.ts';
@@ -28,7 +27,6 @@ import { deadmanCheck, HEALTH_READ, NOTE_MS, type DeadmanOut } from './deadman.t
 import { cronLog, ingestOp, placesLog, placesTick, type ListGot, type TickOut } from './places.ts';
 import type { PlacesStatus } from '../../app/src/lib/contract/places.ts';
 import { JobsKeeper, type KeeperDeps } from './jobsKeeper.ts';
-import { PubPlan } from './pubDispatch.ts';
 
 /** A call, and once more if it fails (a reset between two objects: the room's `changed`); the second's error if both do. */
 export async function twice<T>(f: () => Promise<T>): Promise<T> {
@@ -97,22 +95,12 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       corrupt: (where) => this.log([{ e: 'store.corrupt', l: 2, d: { where } }]),
       // the stored ledger's (storeShop.ts ledgerReady, ledgerCheck): a seed is news (info), a drift the admin's to settle (warn)
       // (the money check's drift an error: finance.ts check)
-      log: (e, d) => this.log([{ e, l: e === 'ledger.drift' ? 2 : e === 'fin.check' && d.drift === true ? 3 : 1, d }]),
+      log: (e, d) => this.log([{ e, l: e === 'ledger.drift' || e === 'share.budget' ? 2 : e === 'fin.check' && d.drift === true ? 3 : 1, d }]),
       // a kept `todo` row may move the next reminder: the alarm again (after the write's transaction)
       onTodo: () => this.ctx.waitUntil(this.arm()),
-      // a change the friends' site may show, or 公開する: a check at the alarm (pubDispatch.ts)
-      publish: (now) => {
-        const r = now ? this.plan.now() : this.plan.soon() ? 'ok' : 'off';
-        if (r === 'ok') this.ctx.waitUntil(this.arm());
-        return r;
-      }
-    });
-    this.plan = new PubPlan({
-      token: env.GH_PUBLISH_TOKEN,
-      // (its one key a row, the next meter's)
+      // 共有's friends' day (share.ts ShareDay): its one key a row, the next meter's
       kv: { get: <T>(k: string) => (this.bg.rr++, ctx.storage.kv.get<T>(k)), put: <T>(k: string, v: T) => (this.bg.rw++, ctx.storage.kv.put(k, v)) },
-      now: Date.now, fetch: (u, i) => fetch(u, i),
-      log: (d) => this.log([{ e: 'pub.dispatch', l: d.ok || d.why === 'notoken' ? 1 : 2, d }])
+      shareDayMax: Number(env.SHARE_DAY_MAX) || undefined
     });
     this.pusher = new Pusher({
       // (the counted sql: its rows the log's, as the record's are)
@@ -139,8 +127,6 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   }
 
   private jobs: JobsKeeper;
-  /** The friends' site's publish (pubDispatch.ts). */
-  private plan: PubPlan;
 
   /** Today's rows read against the budget (log.ts reads: the log object's memory). The log not answering counts as
    *  over: an optional read waits, the phones' never asks. */
@@ -286,8 +272,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     return { due: d };
   }
 
-  /** The one alarm, three duties: the backup (archive.ts: due now, or a failure's retry), やること's next reminder
-   *  (pusher.ts next) and the publish's check (pubDispatch.ts: due, or a static share's end); set to the earliest, or to the next backup slot's start when neither wants it sooner (so a
+  /** The one alarm, two duties: the backup (archive.ts: due now, or a failure's retry) and やること's next reminder
+   *  (pusher.ts next); set to the earlier, or to the next backup slot's start when neither wants it sooner (so a
    *  missing alarm is always a lost one: armCheck). Each write that moves either calls it. */
   private async arm(): Promise<void> {
     const now = Date.now(), auto = this.auto;
@@ -300,13 +286,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     } catch (e) {
       this.warn('remind', e);
     }
-    let pub: number | null = null;
-    try {
-      pub = this.plan.at(() => this.core.share.staticEnd(now));
-    } catch (e) {
-      this.warn('pub', e);
-    }
-    const t = Math.min(backup ?? Infinity, remind ?? Infinity, pub ?? Infinity, auto ? nextSlotAt(now) : Infinity);
+    const t = Math.min(backup ?? Infinity, remind ?? Infinity, auto ? nextSlotAt(now) : Infinity);
     const at = await this.ctx.storage.getAlarm();
     if (t === Infinity) {
       if (at !== null) await this.ctx.storage.deleteAlarm();
@@ -323,15 +303,6 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    *  then the alarm again. */
   async alarm(): Promise<void> {
     await this.pusher.tick(Date.now());
-    // the publish's check (pubDispatch.ts): the static shares' versions, the read budget asked first (as GET /pub)
-    try {
-      await this.plan.run(
-        (since) => (this.core.share.staticEnd(since) ?? Infinity) <= Date.now(),
-        async () => ((await this.budget()).rshed !== false ? null : (await this.core.share.pub()).shares.map((x) => `${x.id}.${x.version}`).join(' '))
-      );
-    } catch (e) {
-      this.warn('pub', e);
-    }
     const s = (await this.ctx.storage.get<ArchiveState>(ARCHIVE)) ?? NO_STATE;
     if (this.auto && due(s, Date.now()) === 'run') await this.archive(s);
     await this.arm();
@@ -418,28 +389,23 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
 
   /** RPC from `POST /share` (share.ts shareRoute: the gate passed): the visitor's read; a counted visit logged (`share`:
    *  the kind; never the token, the IP or a hash). The rest (a bot, a repeat, gone, busy) say nothing: a flood of
-   *  them would spend the log's rows (docs/sharing.md "Relay hardening"). */
-  async shareRead(i: ShareReadIn): Promise<{ status: number; reply: ShareReadReply }> {
+   *  them would spend the log's rows (docs/sharing.md "Guardrails"). `spent`: the friends' day's budget is used up. */
+  async shareRead(i: ShareReadIn): Promise<{ status: number; reply: ShareReadReply; spent?: true }> {
     const t0 = Date.now();
     const r = await this.core.share.read(i);
     if (r.why === 'counted') this.log([{ e: 'share', l: 1, d: { op: 'read', kind: r.kind ?? 'other', ok: r.reply.ok, why: r.why, ms: Date.now() - t0 } }]);
-    return this.meter({ status: r.status, reply: r.reply });
+    return this.meter({ status: r.status, reply: r.reply, ...(r.spent ? { spent: r.spent } : {}) });
   }
 
-  /** RPC from `GET /pub` (index.ts: its key checked): the live static shares (share.ts pub), the read budget asked first
-   *  (log.ts reads: past its shed share, `budget`; the log not answering counts as over). Logged `pub` (counts only:
-   *  never an id, a secret or a snapshot). */
-  async pubRead(): Promise<{ status: number; body: string }> {
-    const t0 = Date.now();
-    if ((await this.budget()).rshed !== false) {
-      this.log([{ e: 'pub', l: 2, d: { ok: false, why: 'budget', ms: Date.now() - t0 } }]);
-      return { status: 503, body: JSON.stringify({ ok: false, error: 'budget' }) };
-    }
-    const r = await this.core.share.pub();
-    const reply: PubReply = { v: 1, shares: r.shares };
-    const body = JSON.stringify(reply);
-    this.log([{ e: 'pub', l: r.skipped ? 2 : 1, d: { ok: true, n: r.shares.length, skipped: r.skipped, kB: Math.round(body.length / 1024), ms: Date.now() - t0 } }]);
-    return this.meter({ status: 200, body });
+  /** RPC from `GET /share/p/…` (share.ts sharePicRoute: the gate passed): a `trails` share's photo (ShareCore.pic).
+   *  Unlogged. */
+  sharePic(a: SharePicAsk): SharePicOut {
+    return this.meter(this.core.share.pic(a));
+  }
+
+  /** RPC from `/health/log` (index.ts): the friends' reads today and the day's budget (the alert's `shareFull`). */
+  shareToday(): ShareToday {
+    return this.meter(this.core.share.todayCount());
   }
 
   /** The places tick under way (one at a time: a slow one never overlaps the next). */

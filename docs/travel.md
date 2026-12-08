@@ -58,7 +58,7 @@ failed, lost. Locate: permission on the first tap; over 50 km from every stop th
 ## Sharing
 A 共有 link `/s#<token>` shows the **whole trips page** read-only without a key until it expires (1週間–1年, renewable) or
 is turned off ([decisions](decisions.md#trips-and-offline)); kinds in `contract/share.ts`. Made and managed on the one
-共有 page (the list's share disc, [sharing](sharing.md#ui-the-共有-page)). Shown: guides, packing (no
+共有 page (the list's share disc, [sharing](sharing.md#the-共有-page)). Shown: guides, packing (no
 ticks), non-private note values; never `{p:}` values or who packed what. The relay builds it (`sharedTrips`, ≤ 200 KB,
 `redactPrivate`, fail closed). `/s` is its own noindex shell without a service worker or key.
 
@@ -66,7 +66,7 @@ ticks), non-private note values; never `{p:}` values or who packed what. The rel
 `relay/src/share.ts`, own tables `share`, `share_visit` (500 a link, trimmed every 50th), `share_seen` (daily-salted hashes). `/api`:
 `share_list`, `share_make` (20 a ref, 100 in all), `share_set`, `share_visits`. `POST /share {t}` (no key): our origin
 only, `gone` or `busy` (429) on rate caps; busy before the record when the account's day or the network's minute is
-past the public gate ([sharing](sharing.md#relay-hardening-also-for-todays-links)). A visit: not a bot, not our phone, not the same visitor in 30 min, ≤ 6 an hour from one network a link; kept
+past the public gate ([sharing](sharing.md#guardrails)). A visit: not a bot, not our phone, not the same visitor in 30 min, ≤ 6 an hour from one network a link; kept
 minute, device class, country, hash; no IP, UA or cookie. The 03:00 cron deletes links 90 days after they end.
 
 ## Offline

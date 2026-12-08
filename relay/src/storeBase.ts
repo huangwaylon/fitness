@@ -26,12 +26,14 @@ export interface StoreIO {
   /** A stored row that isn't JSON (or not an object) was skipped, at `where` (a fold's name): the log's warning
    *  (`store.corrupt`), once a request per place. */
   corrupt?(where: string): void;
-  /** Events to the log: the stored ledger's (ledgerReady's `ledger.seed`, ledgerCheck's `ledger.drift`, farmKept's `farm.refused`), todoMigrate's `todo.migrate`, the money's (finance.ts: `fin.check`, `fin.import`, `fin.pair`). */
-  log?(e: 'ledger.seed' | 'ledger.drift' | 'farm.refused' | 'share' | 'todo.migrate' | 'fin.check' | 'fin.import' | 'fin.pair', d: Record<string, string | number | boolean>): void;
+  /** Events to the log: the stored ledger's (ledgerReady's `ledger.seed`, ledgerCheck's `ledger.drift`, farmKept's `farm.refused`), todoMigrate's `todo.migrate`, 共有's `share.budget`, the money's (finance.ts: `fin.check`, `fin.import`, `fin.pair`). */
+  log?(e: 'ledger.seed' | 'ledger.drift' | 'farm.refused' | 'share' | 'share.budget' | 'todo.migrate' | 'fin.check' | 'fin.import' | 'fin.pair', d: Record<string, string | number | boolean>): void;
   /** A `todo` row was kept (やること's reminders: the object re-arms its alarm, pusher.ts). */
   onTodo?(): void;
-  /** The friends' site's publish (share.ts ShareIO publish: the object's PubPlan). */
-  publish?(now?: boolean): 'ok' | 'busy' | 'off';
+  /** The object's small storage (storage.kv): 共有's friends' day (share.ts ShareDay). None: memory only. */
+  kv?: { get<T>(k: string): T | undefined; put<T>(k: string, v: T): void };
+  /** 共有's friends' reads a Tokyo day (share.ts; default SHARE_DAY_MAX). */
+  shareDayMax?: number;
 }
 
 /** A value an ingest held back (metrics_held): first held at `at`, last seen at `last`, `n` times; `promoted` when the

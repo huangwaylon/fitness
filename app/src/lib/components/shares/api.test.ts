@@ -31,15 +31,15 @@ describe('the actions', () => {
   it('the URL: the page and the token in its fragment', () => {
     expect(shareUrl('https://island-fund.pages.dev/s', 'A'.repeat(22))).toBe(URL_);
   });
-  it('a live kind’s link: the app’s /s with the token', () => {
+  it('a trips link: the app’s /s with the token', () => {
     const row = { id: '0123456789abcdef', token: 'A'.repeat(22), kind: 'trips', ref: 'all' } as ShareRow;
     expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(URL_);
   });
-  it('a static kind’s link: the published site’s, the secret in its fragment (never the token)', () => {
-    const row = { kind: 'trails', token: 'A'.repeat(22), secret: 'S'.repeat(43) } as ShareRow;
-    expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(`https://umeway.github.io/trails/#${'S'.repeat(43)}`);
+  it('a trails link: the friends’ site’s page, the token in its fragment', () => {
+    const row = { kind: 'trails', token: 'A'.repeat(22) } as ShareRow;
+    expect(linkOf(row, 'https://island-fund.pages.dev/s')).toBe(`https://umeway.github.io/trails/#${'A'.repeat(22)}`);
   });
-  it('a static kind’s items go with share_make, a live kind’s never', async () => {
+  it('a trails share’s items go with share_make, another kind’s never', async () => {
     const bodies: Record<string, unknown>[] = [];
     configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true}'))) as typeof fetch });
     const items = [{ slug: 'lake-22', pics: ['pabc1234'] }];

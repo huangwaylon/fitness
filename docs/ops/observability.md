@@ -43,11 +43,11 @@ within 60 KB, the newest first, the oldest counted (`log.drop` `pending`). Error
 - `POST /log`: origin, size and key checked before the object; a capped role answered by the Worker till midnight UTC.
   `LOG_OFF=1`: acked, nothing kept.
 - `/api` requests log as `req` (`reqMeta.ts`; not a keyless `health`); `admin` ops that change or export; refusals
-  `room.refused` / `admin.refused` / `gate.refused` (the keyless `/share`, `/img/<id>`, `/himg/<id>` shed before any
+  `room.refused` / `admin.refused` / `gate.refused` (the keyless `/share`, `/share/p` (`sharep`), `/img/<id>`, `/himg/<id>` shed before any
   object: `day` past 60 % of the account's Worker or DO requests, `net` past a network's minute; `relay/src/gate.ts`), ≤
   a line a minute. `share`: a link made or changed, a counted visit only (bots, repeats, gone and busy reads say nothing).
-  `pub`: the publish's `GET /pub` (shares, skipped, kB; or `budget`), never an id or a secret. `pub.dispatch`: the relay's
-  ask of umeway's publish workflow (`st` GitHub's status, `why` `change` / `now`; `notoken` once an instance).
+  `share.budget` (warn, once a Tokyo day): the friends' day's budget reached (`n`, `max`: [sharing](../sharing.md#guardrails));
+  every share answers busy until the day turns.
 - Recovered failures: warn `do.error`; a cron's or job's: error (a job's once a day), scrubbed `msg`; a lost alarm
   `do.alarm`. `cron.backup` carries the App's mint failure and the bots' counts. `dv` joins `ws.hello`, `room.*`,
   `ws.close`. `cron.places`: a pull's change or refusal. `cf.usage`: Jobs' usage read failing or well again.
@@ -76,7 +76,7 @@ which build), then `--level warn`, `--sid`, `--rid`; live `npx wrangler tail`. O
 `health.yml` ([runbook §0](runbook.md#0-scheduled-work), §2) reads `/health/log` and opens `alert` when, in the last
 6 h: errors > 20, `unavailable` > 5, a cap reached, the day's events > 50 % of the cap, rows written or read > 50 % of
 the Free plan's, the oldest event > 32 days, no backup or nightly in 30 h (`backupH`, `nightlyH`), the list unpulled
-3 h (`placesH`), the money check drifted (`finDrift`), or the relay, record or site down. A green run closes it. Token: `openssl rand -hex 32` → `npx
+3 h (`placesH`), the money check drifted (`finDrift`), the friends' day's budget reached (`shareFull`), or the relay, record or site down. A green run closes it. Token: `openssl rand -hex 32` → `npx
 wrangler secret put HEALTH_TOKEN` (and `--env test`), `gh secret set HEALTH_TOKEN`.
 **Who watches it:** the relay notes each `/health/log` read (`health|read`, ≤ every 30 min); its 03:00 cron opens
 `Ops: alerting: no health run in 3 h` when it's older (`relay/src/deadman.ts`, the App's token; one issue, commented on

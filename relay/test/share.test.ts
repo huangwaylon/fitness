@@ -1,11 +1,12 @@
-// 共有リンク on the relay (src/share.ts, docs/travel.md "The relay's part"): the members' actions as A and B (each
+// 共有 on the relay (src/share.ts, docs/sharing.md): the members' actions as A and B (each
 // other's links too) and the guest's refusal; the caps; the visitor's read (an unknown token and a turned-off link alike,
 // an expired one with its date); what is a visit (once, not a bot, not our own phone, not a reload within 30 minutes),
 // the day's salt and its turn, the 500 visits kept, the 90-day sweep, the limits; a trip's read touching no record table;
-// the Worker's gate (junk never reaches the record); the dump and its load; the migration on a populated record.
+// the Worker's gate (junk never reaches the record); the dump and its load; the migration on a populated record; a
+// `trails` share read live and its photos; the friends' day's budget and one share's; the isolate's stop; the origins.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_V, StoreCore, type Sql } from '../src/store.ts';
-import { GONE, ipNet, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, shareRoute, type ShareReadIn } from '../src/share.ts';
+import { GONE, ipNet, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, sharePicRoute, shareRoute, ShareStop, type SharePicAsk, type SharePicOut, type ShareReadIn } from '../src/share.ts';
 import { SHARE_KINDS, SHARE_LIVE_PER_REF, SHARE_VISITS_KEPT, type ShareRow } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';
 
@@ -424,31 +425,33 @@ describe('the migration', () => {
   });
 });
 
-describe('a static share (`trails`)', () => {
+describe('a `trails` share', () => {
   const ITEMS = [{ slug: 'ono-yama', pics: ['pa000003'], cover: 'pa000003' }, { slug: 'u-hmiqx0001ab', pics: [] }];
   const makeT = (key = KEY_A, b: Record<string, unknown> = {}) => api(key, 'share_make', { kind: 'trails', ref: 'all', days: 30, items: ITEMS, ...b });
 
-  it('made with its items and a 43-character secret (its link), listed with every other share; never served by POST /share', async () => {
+  it('made with its items and the usual token, listed with every other share (and today’s reads); read by POST /share', async () => {
     const r = makeT(KEY_B, { label: '山の友だち' });
     expect(r.ok).toBe(true);
     expect(r.row).toMatchObject({ kind: 'trails', ref: 'all', label: '山の友だち', by: 'B', items: ITEMS, views: 0 });
-    expect(r.row.secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(r.row.secret).not.toBe(r.row.token);
+    expect(r.row.token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(Object.keys(r.row)).not.toContain('secret');
     const t = make();
-    expect(t.secret).toBeUndefined();
     expect(t.items).toBeUndefined();
-    // (the 共有 page: every share of every kind, the newest first)
+    // (the 共有 page: every share of every kind, the newest first, and the friends' reads today)
     now += 1;
     const l = make();
-    const ids = api(KEY_C, 'share_list').rows.map((x: ShareRow) => x.id);
-    expect([ids[0], ids.slice(1).sort()]).toEqual([l.id, [r.row.id, t.id].sort()]);
+    const list = api(KEY_C, 'share_list');
+    expect([list.rows[0].id, list.rows.slice(1).map((x: ShareRow) => x.id).sort()]).toEqual([l.id, [r.row.id, t.id].sort()]);
+    expect(list.today).toEqual({ n: 0, max: 5000 });
     expect(api(KEY_A, 'share_list', { kind: 'trails', ref: 'all' }).rows).toEqual([r.row]);
-    // its token isn't a link: gone, as an unknown one
-    expect((await read(r.row.token)).reply).toEqual(GONE);
-    expect(JSON.stringify(logged)).not.toContain(r.row.secret);
+    const got = await read(r.row.token);
+    expect(got.reply).toMatchObject({ ok: true, kind: 'trails', ref: 'all', exp: r.row.exp, data: { trails: [{ key: 'ono-yama', guide: 'ono-yama', pics: [], cover: null }] } });
+    expect(got.why).toBe('counted');
+    expect(rowOf(r.row.id).views).toBe(1);
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 1, max: 5000 });
   });
 
-  it('refuses a static share without items or with bad ones, and items on a live kind', () => {
+  it('refuses a trails share without items or with bad ones, and items on another kind', () => {
     expect(api(KEY_A, 'share_make', { kind: 'trails', ref: 'all', days: 30 })).toMatchObject({ ok: false, error: 'bad_request' });
     expect(makeT(KEY_A, { items: [{ slug: 'mars', pics: [] }] })).toMatchObject({ ok: false, error: 'bad_request' });
     expect(makeT(KEY_A, { ref: 'nz' })).toMatchObject({ ok: false, error: 'bad_request' });
@@ -456,33 +459,36 @@ describe('a static share (`trails`)', () => {
     expect(makeT(KEY_A, { items: [] }).ok).toBe(true);
   });
 
-  it('share_set changes its items (the secret stays), label, expiry, off; items on a live link refused', () => {
+  it('share_set changes its items (the token stays), label, expiry, off; items on another kind refused', () => {
     const r = makeT().row as ShareRow;
     const next = [{ slug: 'lake-22', pics: [] }];
     const s = api(KEY_B, 'share_set', { id: r.id, items: next, label: 'x' }).row as ShareRow;
-    expect([s.items, s.label, s.secret]).toEqual([next, 'x', r.secret]);
+    expect([s.items, s.label, s.token]).toEqual([next, 'x', r.token]);
     expect(api(KEY_B, 'share_set', { id: r.id, off: true }).row.items).toEqual(next);
     expect(api(KEY_A, 'share_set', { id: r.id, items: [{ slug: 'nope', pics: [] }] })).toMatchObject({ ok: false, error: 'bad_request' });
     const t = make();
     expect(api(KEY_A, 'share_set', { id: t.id, items: next })).toMatchObject({ ok: false, error: 'bad_request' });
   });
 
-  it('the dump carries its secret and items; a load keeps them; a static row without them, or a live one with them, skipped', () => {
+  it('the dump carries its items (no secret); a load keeps them; 2026-12-08’s with a secret read; a trails row without items, or another with them, skipped', () => {
     const r = makeT().row as ShareRow;
     const dump = store.dump().rows.share as unknown[][];
-    expect(dump[0].slice(-2)).toEqual([r.secret, JSON.stringify(ITEMS)]);
+    expect(dump[0]).toHaveLength(14);
+    expect(dump[0][13]).toBe(JSON.stringify(ITEMS));
     const db2 = memSql();
     const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
     expect(fresh.load({ rows: { share: dump } })).toMatchObject({ ok: true, share: 1, skipped: 0 });
     expect((fresh.handle({ key: KEY_A, action: 'share_list' }, 0) as unknown as { rows: ShareRow[] }).rows).toEqual([r]);
-    const row = dump[0], other = (i: number) => ['1'.repeat(15) + i, String(i).repeat(22), ...row.slice(2)];
-    const bad = [[...other(1).slice(0, 13)], [...other(2).slice(0, 13), 'short', row[14]], [...other(3).slice(0, 13), row[13], '[{"slug":"mars","pics":[]}]'], ['4'.repeat(16), '4'.repeat(22), 'trips', 'all', ...row.slice(4, 13), row[13], row[14]]];
-    expect(fresh.load({ rows: { share: bad } })).toMatchObject({ ok: true, share: 0, skipped: 4 });
-    // (a dump from before: thirteen columns, a live link)
+    const row = dump[0], other = (i: number) => ['1'.repeat(15) + i, String(i).repeat(22), ...row.slice(2, 13)];
+    // (2026-12-08's: a secret before the items, ignored)
+    expect(fresh.load({ rows: { share: [[...other(6), 'x'.repeat(43), row[13]]] } })).toMatchObject({ share: 1, skipped: 0 });
+    const bad = [other(1), [...other(3), '[{"slug":"mars","pics":[]}]'], ['4'.repeat(16), '4'.repeat(22), 'trips', 'all', ...row.slice(4, 13), row[13]]];
+    expect(fresh.load({ rows: { share: bad } })).toMatchObject({ ok: true, share: 0, skipped: 3 });
+    // (a dump from before: thirteen columns, a trips link)
     expect(fresh.load({ rows: { share: [['5'.repeat(16), '5'.repeat(22), 'trips', 'all', ...row.slice(4, 13)]] } })).toMatchObject({ share: 1, skipped: 0 });
   });
 
-  it('the migration (step 19): a record at 18 with links gains the columns, its rows untouched (live, no secret)', () => {
+  it('the migration (step 19): a record at 18 with links gains the columns, its rows untouched', () => {
     const m = memSql();
     const old = new StoreCore({ sql: m.sql, tx: m.tx, keys, now: () => now, notify: () => {} });
     const t = (old.handle({ key: KEY_A, action: 'share_make', kind: 'trips', ref: 'all', days: 7 }, 0) as unknown as { row: ShareRow }).row;
@@ -496,7 +502,7 @@ describe('a static share (`trails`)', () => {
   });
 });
 
-describe('GET /pub (ShareCore.pub)', () => {
+describe('a `trails` share read live, and its photos (ShareCore.read, ShareCore.pic)', () => {
   const T = T0 - 60_000;
   const ev = (key: string, id: string, type: string, data: Record<string, unknown>) => expect(api(key, 'event', { id, type, data }).ok, `${type} ${id}`).toBe(true);
   const IMG = (c: string) => c.repeat(32);
@@ -508,108 +514,208 @@ describe('GET /pub (ShareCore.pub)', () => {
     ev(KEY_A, 'e5', 'hike_cover', { slug: 'ono-yama', pic: 'pa000002' });
   };
   const trails = (items: unknown[], o: Record<string, unknown> = {}) => api(KEY_A, 'share_make', { kind: 'trails', ref: 'all', days: 30, items, ...o }).row as ShareRow;
+  const pictures = new Map<string, string>();
+  beforeEach(() => {
+    pictures.clear();
+    for (const c of 'abcdef12') pictures.set(IMG(c), `bytes ${c}`);
+    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, log: (e, d) => logged.push([e, d]) });
+    // (the record's hike_img, here a map: the test of the table itself is himg.test's)
+    (store as unknown as { himgGet: (id: string) => unknown }).himgGet = (id: string) => (pictures.has(id) ? { type: 'image/jpeg', bytes: new TextEncoder().encode(pictures.get(id)) } : null);
+  });
+  const pic = (t: string, key: string, n: number, s: 'th' | 'full' = 'th') => store.share.pic({ t, key, n, s });
+  const text = (r: ReturnType<typeof pic>) => (r.status === 200 ? new TextDecoder().decode(r.bytes) : r.status);
 
-  it('the live static shares, each with its secret, version and whitelisted snapshot; never an off, expired or live-kind link', async () => {
+  it('the snapshot: whitelisted fields, photos as {n, w, h} (never an id or a picture), the cover by n', async () => {
     seed();
     const a = trails([{ slug: 'u-hmwoe44dcabcd', pics: ['pa000001'] }, { slug: 'ono-yama', pics: ['pa000002'] }]);
-    const off = trails([]), soon = trails([], { days: 7 });
-    api(KEY_A, 'share_set', { id: off.id, off: true });
-    make();
-    now += 8 * DAY;
-    const r = await store.share.pub();
-    expect(r.skipped).toBe(0);
-    expect(r.shares.map((s) => s.id)).toEqual([a.id]);
-    expect(soon.id).not.toBe(a.id);
-    const [s] = r.shares;
-    expect(s).toEqual({
-      id: a.id, kind: 'trails', secret: a.secret, version: expect.stringMatching(/^[0-9a-f]{16}$/),
-      snapshot: {
+    const r = await read(a.token);
+    expect(r.reply).toEqual({
+      ok: true, kind: 'trails', ref: 'all', exp: a.exp,
+      data: {
         trails: [
-          { key: 'u1', hike: { name: '御岳山', area: '奥多摩', km: 9.5, gainM: 800, track: { v: 1, len: 5000, pts: [[139.1, 35.6, 400], [139.2, 35.7, 900]], wpts: [] } }, pics: [{ img: IMG('a'), w: 1600, h: 1200 }], cover: null },
-          { key: 'ono-yama', guide: 'ono-yama', pics: [{ img: IMG('c'), w: 1600, h: 900 }], cover: IMG('c') }
+          { key: 'u1', hike: { name: '御岳山', area: '奥多摩', km: 9.5, gainM: 800, track: { v: 1, len: 5000, pts: [[139.1, 35.6, 400], [139.2, 35.7, 900]], wpts: [] } }, pics: [{ n: 0, w: 1600, h: 1200 }], cover: null },
+          { key: 'ono-yama', guide: 'ono-yama', pics: [{ n: 0, w: 1600, h: 900 }], cover: 0 }
         ]
       }
     });
-    for (const never of ['ume', '2026-11-01', 'a12345', 'hmwoe44dcabcd', 'pa00000', IMG('b')]) expect(JSON.stringify(s.snapshot), never).not.toContain(never);
-    // the same content, the same version; a change (a photo removed), another
-    expect((await store.share.pub()).shares[0].version).toBe(s.version);
+    for (const never of ['ume', '2026-11-01', 'a12345', 'hmwoe44dcabcd', 'pa00000', IMG('a'), IMG('b'), IMG('c')]) expect(JSON.stringify(r.reply), never).not.toContain(never);
+    // a change (a photo removed): the next read has it
     ev(KEY_B, 'e6', 'hike_pic', { id: 'pa000001', at: T + 1, rm: true });
-    const v2 = (await store.share.pub()).shares[0];
-    expect(v2.version).not.toBe(s.version);
-    expect((v2.snapshot.trails as { pics: unknown[] }[])[0].pics).toEqual([]);
+    const r2 = await read(a.token);
+    expect(r2.reply.ok && (r2.reply.data.trails as { pics: unknown[] }[])[0].pics).toEqual([]);
   });
 
-  it('a trail without `pics`: every photo standing on it, anyone’s, oldest first; a removed one gone', async () => {
+  it('a trail without `pics`: every photo standing on it, anyone’s, oldest first; a removed one gone; 内容を変更 at once', async () => {
     seed();
     ev(KEY_A, 'e7', 'hike_pic', { id: 'pa000003', at: T - 5, slug: 'ono-yama', img: IMG('e'), th: IMG('f'), w: 800, h: 600 });
     ev(KEY_B, 'e8', 'hike_pic', { id: 'pa000004', at: T + 5, slug: 'ono-yama', img: IMG('1'), th: IMG('2'), w: 800, h: 600 });
     const a = trails([{ slug: 'ono-yama' }, { slug: 'u-hmwoe44dcabcd' }]);
-    expect(a.items).toEqual([{ slug: 'ono-yama' }, { slug: 'u-hmwoe44dcabcd' }]);
-    const pics = async () => ((await store.share.pub()).shares[0].snapshot.trails as { pics: { img: string }[] }[]).map((t) => t.pics.map((p) => p.img));
-    expect(await pics()).toEqual([[IMG('e'), IMG('c'), IMG('1')], [IMG('a')]]);
+    const thumbs = (key: string, n: number) => [0, 1, 2].slice(0, n).map((i) => text(pic(a.token, key, i)));
+    expect(thumbs('ono-yama', 3)).toEqual(['bytes f', 'bytes d', 'bytes 2']);
+    expect(text(pic(a.token, 'ono-yama', 1, 'full'))).toBe('bytes c');
+    expect(thumbs('u1', 1)).toEqual(['bytes b']);
     ev(KEY_B, 'e9', 'hike_pic', { id: 'pa000004', at: T + 6, rm: true });
-    expect(await pics()).toEqual([[IMG('e'), IMG('c')], [IMG('a')]]);
-    // 内容を変更: share_set {items}, the secret kept
-    const b = api(KEY_A, 'share_set', { id: a.id, items: [{ slug: 'u-hmwoe44dcabcd' }] }).row as ShareRow;
-    expect([b.secret, b.items]).toEqual([a.secret, [{ slug: 'u-hmwoe44dcabcd' }]]);
+    expect(pic(a.token, 'ono-yama', 2).status).toBe(404);
+    const r = await read(a.token);
+    expect(r.reply.ok && (r.reply.data.trails as { pics: unknown[] }[]).map((t) => t.pics.length)).toEqual([2, 1]);
+    api(KEY_A, 'share_set', { id: a.id, items: [{ slug: 'u-hmwoe44dcabcd' }] });
+    expect(pic(a.token, 'ono-yama', 0).status).toBe(404);
+    expect(text(pic(a.token, 'u1', 0, 'full'))).toBe('bytes a');
   });
 
-  it('a snapshot over its kind’s max is left out (fail closed), counted', async () => {
-    trails([{ slug: 'ono-yama', pics: [] }]);
+  it('a photo only while the share is live and only one in its snapshot: off, expired, another kind, an unknown token, a key or n not in it 404', () => {
+    seed();
+    const a = trails([{ slug: 'ono-yama' }]);
+    expect(text(pic(a.token, 'ono-yama', 0))).toBe('bytes d');
+    for (const [key, n] of [['ono-yama', 1], ['u1', 0], ['lake-22', 0]] as const) expect(pic(a.token, key, n).status, `${key} ${n}`).toBe(404);
+    expect(pic('z'.repeat(22), 'ono-yama', 0).status).toBe(404);
+    expect(pic(make().token, 'ono-yama', 0).status).toBe(404);
+    api(KEY_A, 'share_set', { id: a.id, off: true });
+    expect(pic(a.token, 'ono-yama', 0).status).toBe(404);
+    api(KEY_A, 'share_set', { id: a.id, off: false });
+    expect(pic(a.token, 'ono-yama', 0).status).toBe(200);
+    now = Date.parse(a.exp);
+    expect(pic(a.token, 'ono-yama', 0).status).toBe(404);
+    // (its picture gone from the record: 404)
+    now = T0;
+    pictures.clear();
+    expect(pic(a.token, 'ono-yama', 0).status).toBe(404);
+  });
+
+  it('a snapshot over its kind’s max is gone (fail closed)', async () => {
+    const a = trails([{ slug: 'ono-yama', pics: [] }]);
     const def = SHARE_KINDS.trails as unknown as { max: number };
     const max = def.max;
     def.max = 10;
     try {
-      expect(await store.share.pub()).toEqual({ shares: [], skipped: 1 });
+      expect((await read(a.token)).reply).toEqual(GONE);
     } finally {
       def.max = max;
     }
-    expect((await store.share.pub()).shares).toHaveLength(1);
+    // (held 10 min: a new day's read builds it again)
+    now += 11 * MIN;
+    expect((await read(a.token)).reply.ok).toBe(true);
   });
 });
 
-describe('the publish’s triggers (ShareIO publish, src/pubDispatch.ts)', () => {
-  let asked: (boolean | undefined)[], answer: 'ok' | 'busy' | 'off';
+describe('the friends’ day (ShareCore: every share’s reads and photos together, and one share’s)', () => {
+  let kv: Map<string, unknown>, puts: number;
+  const mk = (dayMax?: number) => {
+    store = new StoreCore({
+      sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, log: (e, d) => logged.push([e, d]), shareDayMax: dayMax,
+      kv: { get: <T,>(k: string) => kv.get(k) as T | undefined, put: (k, v) => (puts++, kv.set(k, structuredClone(v))) }
+    });
+  };
   beforeEach(() => {
-    asked = [];
-    answer = 'ok';
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, publish: (n) => (asked.push(n), answer) });
+    kv = new Map();
+    puts = 0;
+    mk(10);
   });
-  const ev = (id: string, type: string, data: Record<string, unknown>) => expect(api(KEY_A, 'event', { id, type, data }).ok, `${type} ${id}`).toBe(true);
-  const trails = (days = 7) => api(KEY_A, 'share_make', { kind: 'trails', ref: 'all', days, items: [{ slug: 'ono-yama' }] }).row as ShareRow;
-  const PIC = { id: 'pa000001', at: T0, slug: 'ono-yama', img: 'a'.repeat(32), th: 'b'.repeat(32), w: 800, h: 600 };
+  const reads = (t: string, n: number, ip = (i: number) => `198.51.100.${i % 250}`) => Promise.all(Array.from({ length: n }, (_, i) => read(t, { ip: ip(i), ua: `${IPHONE} ${i}` })));
 
-  it('a static share made or changed asks; a live kind’s never', () => {
-    make();
-    expect(asked).toEqual([]);
-    const r = trails();
-    api(KEY_B, 'share_set', { id: r.id, off: true });
-    expect(asked).toEqual([undefined, undefined]);
-  });
-
-  it('a trail’s photo or cover asks only while a static share is live (not off, not ended)', () => {
-    ev('e1', 'hike_pic', PIC);
-    expect(asked).toEqual([]);
-    const r = trails();
-    asked = [];
-    ev('e2', 'hike_cover', { slug: 'ono-yama', pic: 'pa000001' });
-    ev('e3', 'hike_pic', { id: 'pa000001', at: T0 + 1, rm: true });
-    expect(asked).toEqual([undefined, undefined]);
-    expect(store.share.staticEnd(now)).toBe(Date.parse(r.exp));
-    now = Date.parse(r.exp);
-    expect(store.share.staticEnd(now)).toBeNull();
-    asked = [];
-    ev('e4', 'hike_cover', { slug: 'ono-yama', pic: null });
-    expect(asked).toEqual([]);
+  it('past the day’s budget every share is busy 503 `spent` (photos too), uncounted, said once (share.budget warn); the next Tokyo day open again', async () => {
+    const a = make(), b = api(KEY_A, 'share_make', { kind: 'trails', ref: 'all', days: 30, items: [{ slug: 'ono-yama' }] }).row as ShareRow;
+    await reads(a.token, 6);
+    expect(store.share.pic({ t: b.token, key: 'ono-yama', n: 0, s: 'th' }).status).toBe(404);
+    await reads(b.token, 3);
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 10, max: 10 });
+    expect(logged.filter(([e]) => e === 'share.budget')).toEqual([['share.budget', { n: 10, max: 10 }]]);
+    const r = await read(b.token, { ip: '192.0.2.1' });
+    expect([r.status, r.reply, r.spent]).toEqual([503, { ok: false, error: 'busy' }, true]);
+    expect(store.share.pic({ t: b.token, key: 'ono-yama', n: 0, s: 'th' })).toEqual({ status: 503, spent: true });
+    expect(api(KEY_A, 'share_list').today.n).toBe(10);
+    expect(logged.filter(([e]) => e === 'share.budget')).toHaveLength(1);
+    // (Tokyo's midnight: 15:00 UTC)
+    now = Date.parse('2026-11-20T15:00:00.000Z');
+    expect((await read(a.token, { ip: '192.0.2.1' })).status).toBe(200);
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 1, max: 10 });
   });
 
-  it('share_publish (anyone’s key, the guest’s too): {ok: true}, else busy or unavailable', () => {
-    expect(api(KEY_C, 'share_publish')).toEqual({ ok: true });
-    expect(asked).toEqual([true]);
-    answer = 'busy';
-    expect(api(KEY_A, 'share_publish')).toEqual({ ok: false, error: 'busy' });
-    answer = 'off';
-    expect(api(KEY_B, 'share_publish')).toEqual({ ok: false, error: 'unavailable' });
-    expect(api('x'.repeat(64), 'share_publish')).toMatchObject({ ok: false, error: 'unauthorized' });
+  it('kept sparingly: every 50 reads, at the day’s turn and at the budget; a restart reads it back (default 5,000)', async () => {
+    mk();
+    const a = make();
+    await reads(a.token, 120, (i) => `198.51.${Math.floor(i / 25)}.${i % 25}`);
+    // (the day's first, then 50 and 100)
+    expect(puts).toBe(3);
+    expect(kv.get('share_day')).toMatchObject({ day: '2026-11-20', n: 100, told: false });
+    mk();
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 100, max: 5000 });
+  });
+
+  it('one share past 1,000 reads a day is busy 503 (not `spent`); the others go on', async () => {
+    mk(5000);
+    const a = make(), b = make();
+    for (let i = 0; i < 1000; i++) {
+      // (the reads in all a minute: SHARE_READS_PER_MINUTE)
+      if (i % 500 === 0) now += MIN;
+      await read(a.token, { ip: `10.${Math.floor(i / 250)}.${i % 250}.1`, ua: IPHONE });
+    }
+    const r = await read(a.token, { ip: '192.0.2.9' });
+    expect([r.status, r.reply, r.spent]).toEqual([503, { ok: false, error: 'busy' }, undefined]);
+    expect((await read(b.token, { ip: '192.0.2.9' })).status).toBe(200);
+  });
+});
+
+describe('the Worker’s side of the friends’ routes (sharePicRoute, ShareStop, the origins)', () => {
+  const SHARE_ORIGINS = 'https://island-fund.pages.dev,https://umeway.github.io';
+  const T = 'a'.repeat(22);
+  const get = (path: string, o: { origin?: string; method?: string } = {}) => new Request(`https://relay${path}`, { method: o.method ?? 'GET', headers: { 'CF-Connecting-IP': '203.0.113.7', ...(o.origin ? { Origin: o.origin } : {}) } });
+  const picture = vi.fn(async (_a: SharePicAsk): Promise<SharePicOut> => ({ status: 200, type: 'image/webp', bytes: new Uint8Array([1, 2, 3]) }));
+  beforeEach(() => picture.mockClear());
+
+  it('serves the record’s picture, cached a day privately; an <img> (no Origin) or the friends’ origins (CORS); another origin 403', async () => {
+    const res = await sharePicRoute(get(`/share/p/${T}/ono-yama/3?s=full`), SHARE_ORIGINS, picture);
+    expect([res.status, res.headers.get('Cache-Control'), res.headers.get('Content-Type'), [...new Uint8Array(await res.arrayBuffer())]]).toEqual([200, 'private, max-age=86400', 'image/webp', [1, 2, 3]]);
+    expect(picture).toHaveBeenCalledWith({ t: T, key: 'ono-yama', n: 3, s: 'full' });
+    const cors = await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`, { origin: 'https://umeway.github.io' }), SHARE_ORIGINS, picture);
+    expect([cors.status, cors.headers.get('Access-Control-Allow-Origin')]).toEqual([200, 'https://umeway.github.io']);
+    expect((await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`, { origin: 'https://evil.example' }), SHARE_ORIGINS, picture)).status).toBe(403);
+    expect((await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`, { method: 'POST' }), SHARE_ORIGINS, picture)).status).toBe(405);
+    expect(picture).toHaveBeenCalledTimes(2);
+  });
+
+  it('a path or size that isn’t one is 404 with no request to the record; the record’s 404 and 503 passed on, no-store', async () => {
+    for (const p of [`/share/p/${T}/ono-yama/3`, `/share/p/${T}/ono-yama/3?s=big`, `/share/p/short/ono-yama/0?s=th`, `/share/p/${T}/Ono/0?s=th`, `/share/p/${T}/ono-yama/60?s=th`, `/share/p/${T}/ono-yama/01?s=th`, `/share/p/${T}/ono-yama?s=th`]) {
+      expect((await sharePicRoute(get(p), SHARE_ORIGINS, picture)).status, p).toBe(404);
+    }
+    expect(picture).not.toHaveBeenCalled();
+    const gone = await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`), SHARE_ORIGINS, async () => ({ status: 404 }));
+    expect([gone.status, gone.headers.get('Cache-Control')]).toEqual([404, 'no-store']);
+    const down = await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`), SHARE_ORIGINS, () => Promise.reject(new Error('x')));
+    expect([down.status, down.headers.get('Retry-After')]).toEqual([503, '60']);
+    const gated = await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`), SHARE_ORIGINS, picture, () => 429);
+    expect(gated.status).toBe(429);
+    expect(picture).not.toHaveBeenCalled();
+  });
+
+  it('the isolate’s stop: once the record says `spent`, /share and /share/p refuse until Tokyo’s next midnight with no request to the record', async () => {
+    let t = Date.parse('2026-11-20T03:00:00.000Z');
+    const stop = new ShareStop(() => t);
+    const read = vi.fn(async () => ({ status: 503, reply: { ok: false, error: 'busy' } as const, spent: true as const }));
+    const post = () => new Request('https://relay/share', { method: 'POST', headers: { Origin: 'https://umeway.github.io', 'Content-Type': 'text/plain' }, body: JSON.stringify({ t: T }) });
+    expect((await shareRoute(post(), SHARE_ORIGINS, read, undefined, stop)).status).toBe(503);
+    expect(stop.shut).toBe(true);
+    const again = await shareRoute(post(), SHARE_ORIGINS, read, undefined, stop);
+    expect([again.status, await again.json(), again.headers.get('Access-Control-Allow-Origin')]).toEqual([503, { ok: false, error: 'busy' }, 'https://umeway.github.io']);
+    expect((await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`), SHARE_ORIGINS, picture, undefined, stop)).status).toBe(503);
+    expect([read.mock.calls.length, picture.mock.calls.length]).toEqual([1, 0]);
+    t = Date.parse('2026-11-20T14:59:59.999Z');
+    expect(stop.shut).toBe(true);
+    t += 1;
+    expect(stop.shut).toBe(false);
+    // (a photo's `spent` shuts it too)
+    stop.spent();
+    expect(stop.shut).toBe(true);
+    const stop2 = new ShareStop(() => t);
+    await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`), SHARE_ORIGINS, async () => ({ status: 503, spent: true }), undefined, stop2);
+    expect(stop2.shut).toBe(true);
+  });
+
+  it('POST /share on the friends’ origins only: umeway’s and the app’s /s; the island’s other origins’ list is not its', async () => {
+    const reader = vi.fn(async () => ({ status: 200, reply: GONE }));
+    const post = (origin: string) => new Request('https://relay/share', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'text/plain' }, body: JSON.stringify({ t: T }) });
+    expect((await shareRoute(post('https://umeway.github.io'), SHARE_ORIGINS, reader)).status).toBe(200);
+    expect((await shareRoute(post('https://island-fund.pages.dev'), SHARE_ORIGINS, reader)).status).toBe(200);
+    expect((await shareRoute(post('https://umeway.github.io'), 'https://island-fund.pages.dev', reader)).status).toBe(403);
   });
 });

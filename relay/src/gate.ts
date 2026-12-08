@@ -1,5 +1,5 @@
-// The keyless public routes' gate (docs/sharing.md "Relay hardening"): `POST /share`, `GET /img/<id>`, `GET /himg/<id>`
-// answer before any Durable Object call
+// The keyless public routes' gate (docs/sharing.md "Guardrails"): `POST /share`, `GET /share/p/…`, `GET /img/<id>`,
+// `GET /himg/<id>` answer before any Durable Object call
 // - 503 when the account's day (cfUsage.ts, the isolate's copy: never awaited on a visitor's request, a stale or
 //   missing copy read again in the background) is past GATE_PCT of the Free plan's Worker requests or Durable Object
 //   requests. No reading (no token, Cloudflare failing, none yet today): open.
@@ -12,7 +12,7 @@ import { ipNet } from './share.ts';
 /** The share of the day's Worker or DO requests past which the public routes refuse. */
 const GATE_PCT = 60;
 /** A network's requests a minute per isolate: `POST /share` (a visitor opens a link, reloads it), the pictures (a
- *  member's phone opening トレイル's photos fetches many at once; their cache is a year's). */
+ *  member's phone opening トレイル's photos, or a friend's a trails share's, fetches many at once). */
 export const GATE_PER_MINUTE = { share: 30, img: 120 } as const;
 export type GateRoute = keyof typeof GATE_PER_MINUTE;
 /** The networks a limiter remembers in a minute at most (a flood of addresses forgets the oldest minute early). */
@@ -56,10 +56,9 @@ export class NetLimiter {
 /** The gate's verdict for a request: null (through), 503 (the day), 429 (the network). */
 export type GateOut = null | 503 | 429;
 export function gateOf(limits: Record<GateRoute, NetLimiter>, usage: () => Usage | null, now: () => number) {
-  /** `net` false: the network's minute skipped (the publish workflow's picture reads, PUB_KEY's). */
-  return (route: GateRoute, ip: string, net = true): GateOut => {
+  return (route: GateRoute, ip: string): GateOut => {
     const t = now();
     if (overDay(usage(), t)) return 503;
-    return net && limits[route].over(ip, t) ? 429 : null;
+    return limits[route].over(ip, t) ? 429 : null;
   };
 }

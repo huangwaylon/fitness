@@ -40,6 +40,8 @@
     busy = true;
     const r = await shareRead(token, !!getKey());
     if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp };
+    // (a trails share's token: its page is the friends' site's, not this one)
+    else if (r.ok && r.kind === 'trails') view = { k: 'gone', why: 'off' };
     else if (r.ok) {
       try {
         view = { k: 'trip', trip: await loadTrip(r.ref as TripId), exp: r.exp };

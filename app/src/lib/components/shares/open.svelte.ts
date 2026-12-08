@@ -1,4 +1,4 @@
-// 共有's always-loaded part (docs/sharing.md "UI"): its sheet, a lazySheet (the chunk with the page and its strings;
+// 共有's always-loaded part (docs/sharing.md "The 共有 page"): its sheet, a lazySheet (the chunk with the page and its strings;
 // the trails' picker behind another), opened over whatever is up: りょこう's share disc, トレイル's, 設定's row.
 //   openShares('trips')   the list; a new share starts on that kind
 //   openShares()          the list (設定's)

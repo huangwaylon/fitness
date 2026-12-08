@@ -42,11 +42,14 @@ const ns = (name: string, stub: () => object) => ({
   idFromName: (n: string) => (rec(`${name}.id`, n), n),
   get: () => stub()
 });
+/** The friends' site (SHARE_ORIGINS only). */
+const FRIENDS = 'https://umeway.github.io';
 const envOf = (extra: Partial<Env> = {}): Env => ({
   ROOM: ns('ROOM', () => room),
   STORE: ns('STORE', () => store),
   LOG: ns('LOG', () => log),
   ALLOWED_ORIGINS: ALLOWED,
+  SHARE_ORIGINS: `${ALLOWED},${FRIENDS}`,
   KEY_A,
   KEY_B,
   ...extra
@@ -87,6 +90,7 @@ beforeEach(() => {
     jobsTick: (o: never) => (rec('STORE.jobsTick', o), Promise.resolve()),
     placesStatus: () => Promise.resolve({ ok: true, syncedAt: NOW - 2 * 3_600_000 }),
     nightlyStatus: () => Promise.resolve({ nightlyH: 13.5, nightly: { ledgercheck: 13.5 } }),
+    shareToday: () => Promise.resolve({ n: 12, max: 5000 }),
     healthWatch: () => (rec('STORE.healthWatch'), Promise.resolve('ok'))
   };
   log = {
@@ -179,26 +183,38 @@ describe('the other routes', () => {
     expect(calls['STORE.shareRead']).toEqual([[{ t: 'a'.repeat(22), self: false, ip: '203.0.113.7', ua: 'UA', cc: '' }]]);
   });
 
-  it('/pub: 404 without its own key (none set, a short one, a wrong one, a person’s); with it, the record’s answer, no-store; 503 when the record fails', async () => {
-    const PUB = 'f0'.repeat(32);
-    store.pubRead = () => (rec('STORE.pubRead'), Promise.resolve({ status: 200, body: '{"v":1,"shares":[]}' }));
-    const get = (token: string, env = envOf({ PUB_KEY: PUB })) => call('/pub', { headers: { Authorization: `Bearer ${token}` } }, env);
-    expect((await get(PUB, envOf())).status).toBe(404);
-    expect((await get('short', envOf({ PUB_KEY: 'short' }))).status).toBe(404);
-    expect((await get('f1'.repeat(32))).status).toBe(404);
-    expect((await get(KEY_A)).status).toBe(404);
-    expect(calls['STORE.pubRead']).toBeUndefined();
-    const res = await get(PUB);
-    expect([res.status, await res.text(), res.headers.get('Cache-Control')]).toEqual([200, '{"v":1,"shares":[]}', 'no-store']);
-    expect((await call('/pub', { method: 'POST', headers: { Authorization: `Bearer ${PUB}` } }, envOf({ PUB_KEY: PUB }))).status).toBe(405);
-    store.pubRead = () => Promise.reject(new Error('reset'));
-    expect((await get(PUB)).status).toBe(503);
-    // the publish's picture reads skip the network's minute (never the day's)
-    store.himgGet = () => Promise.resolve(null);
-    const himg = (auth: string) => call(`/himg/${'a'.repeat(32)}`, { headers: { 'CF-Connecting-IP': '192.0.2.77', Authorization: `Bearer ${auth}` } }, envOf({ PUB_KEY: PUB }));
-    for (let i = 0; i < GATE_PER_MINUTE.img; i++) expect((await himg('nope')).status).toBe(404);
-    expect((await himg('nope')).status).toBe(429);
-    expect((await himg(PUB)).status).toBe(404);
+  it('/share and /share/p on SHARE_ORIGINS alone: the friends’ site in, ALLOWED_ORIGINS’ list never theirs; the island’s routes never the friends’', async () => {
+    store.shareRead = (i: never) => (rec('STORE.shareRead', i), Promise.resolve({ status: 200, reply: { ok: false, error: 'gone', why: 'off' } }));
+    store.sharePic = (a: never) => (rec('STORE.sharePic', a), Promise.resolve({ status: 200, type: 'image/jpeg', bytes: new Uint8Array([7]) }));
+    const share = (origin: string, env = envOf()) => call('/share', { method: 'POST', headers: { Origin: origin, 'CF-Connecting-IP': '203.0.113.7' }, body: JSON.stringify({ t: 'a'.repeat(22) }) }, env);
+    const r = await share(FRIENDS);
+    expect([r.status, r.headers.get('Access-Control-Allow-Origin')]).toEqual([200, FRIENDS]);
+    expect((await share(FRIENDS, envOf({ SHARE_ORIGINS: undefined }))).status).toBe(403);
+    expect((await share(ALLOWED, envOf({ SHARE_ORIGINS: FRIENDS }))).status).toBe(403);
+    const p = await call(`/share/p/${'a'.repeat(22)}/ono-yama/0?s=th`, { headers: { Origin: FRIENDS } });
+    expect([p.status, p.headers.get('Cache-Control'), p.headers.get('Access-Control-Allow-Origin')]).toEqual([200, 'private, max-age=86400', FRIENDS]);
+    expect(calls['STORE.sharePic']).toEqual([[{ t: 'a'.repeat(22), key: 'ono-yama', n: 0, s: 'th' }]]);
+    expect((await call(`/share/p/${'a'.repeat(22)}/ono-yama/0?s=th`, { headers: { Origin: 'https://evil.example' } })).status).toBe(403);
+    // the island's own routes: ALLOWED_ORIGINS, never the friends'
+    expect((await call('/api', { method: 'POST', headers: { Origin: FRIENDS }, body: JSON.stringify({ key: KEY_A, action: 'whoami' }) })).status).toBe(403);
+  });
+
+  it('the friends’ day spent: the record says so once, then the isolate refuses /share and /share/p until Tokyo’s midnight without asking it', async () => {
+    store.shareRead = (i: never) => (rec('STORE.shareRead', i), Promise.resolve({ status: 503, reply: { ok: false, error: 'busy' }, spent: true }));
+    store.sharePic = (a: never) => (rec('STORE.sharePic', a), Promise.resolve({ status: 503, spent: true }));
+    const share = () => call('/share', { method: 'POST', headers: { Origin: FRIENDS, 'CF-Connecting-IP': '203.0.113.7' }, body: JSON.stringify({ t: 'a'.repeat(22) }) });
+    const pic = () => call(`/share/p/${'a'.repeat(22)}/u1/0?s=full`, { headers: { 'CF-Connecting-IP': '203.0.113.7' } });
+    expect((await share()).status).toBe(503);
+    for (let i = 0; i < 3; i++) {
+      const r = await share();
+      expect([r.status, await r.json()]).toEqual([503, { ok: false, error: 'busy' }]);
+      expect((await pic()).status).toBe(503);
+    }
+    expect([calls['STORE.shareRead']?.length, calls['STORE.sharePic']]).toEqual([1, undefined]);
+    // (NOW is 2026-11-02 Tokyo's day: open again at its end, 15:00 UTC)
+    vi.setSystemTime(Date.parse('2026-11-02T15:00:00.000Z'));
+    await pic();
+    expect(calls['STORE.sharePic']).toHaveLength(1);
   });
 
   it('/share, /img/<id>, /himg/<id>: busy before the record past a network’s minute (429) or the account’s 60 % (503), told once a minute', async () => {
@@ -270,10 +286,10 @@ describe('the other routes', () => {
     expect(calls['LOG.spend']).toEqual([['grade:A', 7]]);
   });
 
-  it('/health/log adds the places’ age and the nightly jobs’ (nightlyH, each job’s hours)', async () => {
+  it('/health/log adds the places’ age, the nightly jobs’ (nightlyH, each job’s hours) and the friends’ day (shareFull)', async () => {
     const token = 't'.repeat(40);
     const res = await call('/health/log', { headers: { Authorization: `Bearer ${token}` } }, envOf({ HEALTH_TOKEN: token }));
-    expect(await res.json()).toEqual({ ok: true, placesH: 2, nightlyH: 13.5, nightly: { ledgercheck: 13.5 } });
+    expect(await res.json()).toEqual({ ok: true, placesH: 2, nightlyH: 13.5, nightly: { ledgercheck: 13.5 }, shareFull: false });
   });
 
   it('/health/log is 404 without HEALTH_TOKEN; an unknown path is 404', async () => {

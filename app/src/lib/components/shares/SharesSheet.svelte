@@ -1,11 +1,11 @@
 <script lang="ts">
-  // 共有's sheet (docs/sharing.md "UI"), its own chunk with its strings: one page for every share of every kind, opened
+  // 共有's sheet (docs/sharing.md "The 共有 page"), its own chunk with its strings: one page for every share of every kind, opened
   // over the sheet it came from (りょこう's disc, トレイル's, 設定's row; shares/open.svelte.ts), never a menu tile. Two
   // levels: the list (a lead, 新しい共有, the live shares a card each, the ended ones under a fold) and the new share
   // (NewShare: the kind, for トレイル the trails, the name, the expiry; or a トレイル share's 内容を変更: its trails
-  // picked again). A card: the kind (a v1 trip link's with its trip), its name (the audience), what it shows, who made
-  // it and until when, then a live kind's views (tapped: its visits) or a static kind's 数分で反映; ⋯: 共有… ·
-  // コピー · 内容を変更 (トレイル) · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
+  // picked again). At the top, small: the friends' reads today against the day's budget (今日の閲覧 n / 5000). A card:
+  // the kind (a v1 trip link's with its trip), its name (the audience), what it shows, who made it and until when,
+  // then its views (tapped: its visits); ⋯: 共有… · コピー · 内容を変更 (トレイル) · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
   // and 有効にする while it hasn't expired). Made, a share's card shows 共有… (the system's share sheet, else the
   // clipboard) and コピー. 無効にする acts at once, 取り消す on the banner (the kit's delete rule). Online only (the relay's
   // actions, never queued): offline says so, with もう一度. Anyone paired, the guest too (docs/decisions.md). Read again
@@ -13,7 +13,7 @@
   import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import '#lib/i18n/share.ts';
-  import { SHARE_LABEL_MAX, SHARE_PRESETS, shareState, type ShareKind, type SharePreset, type ShareRow, type ShareVisit } from '#lib/contract/share.ts';
+  import { SHARE_LABEL_MAX, SHARE_PRESETS, shareState, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';
   import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
   import { untilDate } from '../share/until.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
@@ -32,7 +32,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { copyUrl, isStatic, kindLabel, linkOf, listAll, publishNow, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+  import { copyUrl, kindLabel, linkOf, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -41,6 +41,8 @@
   const startKind = $derived<ShareKind | null>(sharesSheet.ask?.arg ?? null);
 
   let rows = $state.raw<ShareRow[] | null>(null);
+  /** The friends' reads today and the day's budget (share_list's). */
+  let today = $state.raw<ShareToday | null>(null);
   let status = $state<'loading' | 'ok' | 'offline' | 'failed'>('loading');
   /** The new share's level up (its contents changed: `editing`, a トレイル share's 内容を変更). */
   let making = $state(false);
@@ -52,16 +54,6 @@
   let visits = $state.raw<Record<string, ShareVisit[]>>({});
 
   const live = $derived((rows ?? []).filter((r) => shareState(r, now) === 'live'));
-  /** 公開する: shown while a static share is on (a change reaches the site within ~5 min anyway; this, at once). */
-  const publishable = $derived(live.some((r) => isStatic(r.kind)));
-  let publishing = $state(false);
-  async function publish() {
-    if (publishing) return;
-    publishing = true;
-    const r = await publishNow();
-    publishing = false;
-    toasts.show(t(r.ok ? 'share.published' : r.error === 'offline' ? 'share.offline' : r.error === 'unavailable' ? 'share.publishOff' : 'share.publishFailed'));
-  }
   const ended = $derived((rows ?? []).filter((r) => shareState(r, now) !== 'live'));
   let endedOpen = $state(false);
 
@@ -71,6 +63,7 @@
     const r = await listAll();
     if (r.ok) {
       rows = r.rows;
+      today = r.today ?? null;
       status = 'ok';
     } else status = r.error === 'offline' ? 'offline' : 'failed';
   }
@@ -208,20 +201,15 @@
 </script>
 
 {#snippet card(r: ShareRow, over: boolean)}
-  {@const st = isStatic(r.kind)}
   <article class="card pad link" class:over data-share-row={r.id} data-share-kind={r.kind} data-share-state={shareState(r, now)}>
     <div class="hd">
       <span class="ki" aria-hidden="true"><Icon name={KIND_ICON[r.kind as keyof typeof KIND_ICON] ?? 'share'} size={18} /></span>
-      <button type="button" class="main" aria-expanded={st ? undefined : shown === r.id} disabled={st} data-share-open data-sfx="tick" onclick={() => void toggle(r)}>
+      <button type="button" class="main" aria-expanded={shown === r.id} data-share-open data-sfx="tick" onclick={() => void toggle(r)}>
         <span class="kd" data-share-kind-label>{kindLabel(r, t, i18n.locale)}</span>
         <span class="nm" data-share-name>{nameOf(r)}</span>
         <span class="what" data-share-what>{whatOf(r, t, i18n.locale)}</span>
         <span class="meta">{over ? endedOf(r) : t('share.meta', { who: whoOf(r.by), date: slash(r.exp) })}</span>
-        {#if st}
-          <span class="views" data-share-pub>{t('share.pending')}</span>
-        {:else}
-          <span class="views" data-share-views={r.views}>{r.views ? `${t('share.views', { n: r.views, u: r.uniq })}${r.last ? ` · ${t('share.last', { date: dayOf(r.last) })}` : ''}` : t('share.noViews')}</span>
-        {/if}
+        <span class="views" data-share-views={r.views}>{r.views ? `${t('share.views', { n: r.views, u: r.uniq })}${r.last ? ` · ${t('share.last', { date: dayOf(r.last) })}` : ''}` : t('share.noViews')}</span>
       </button>
       <NavButton kind="tool" icon="more" label={t('share.acts', { name: nameOf(r) })} popup sfx="open" data-share-more onclick={() => more(r)} />
     </div>
@@ -231,7 +219,7 @@
         <button type="button" class="btn small paper" data-share-copy data-sfx="tick" onclick={() => void copy(r)}>{t('share.copy')}</button>
       </div>
     {/if}
-    {#if shown === r.id && !st}
+    {#if shown === r.id}
       <div class="visits" data-share-visits>
         {#if r.first}<p class="span"><Phrases text={`${t('share.first', { date: dayOf(r.first) })} · ${t('share.last', { date: dayOf(r.last ?? r.first) })}`} /></p>{/if}
         {#if visits[r.id]?.length}
@@ -254,6 +242,7 @@
         {:else}
           <div class="top"><NavBar pad title={t('share.title')} onclose={close} /></div>
           <div class="scroll sheet-scroll">
+            {#if today}<p class="today" data-share-today={today.n}><Phrases text={t('share.today', { n: today.n, max: today.max })} /></p>{/if}
             <p class="lead"><Phrases text={t('share.lead')} /></p>
             {#if status === 'offline'}
               <LoadError text={t('share.offline')} onretry={() => void load()} data-share-offline />
@@ -264,7 +253,6 @@
               <section class="sec" aria-labelledby="share-live">
                 <h3 id="share-live" class="sec-label head">{t('share.live')}<span class="n">{live.length}</span></h3>
                 {#each live as r (r.id)}{@render card(r, false)}{:else}<p class="none"><Phrases text={t('share.none')} /></p>{/each}
-                {#if publishable}<button type="button" class="btn small paper pub" aria-disabled={publishing} data-share-publish data-sfx="confirm" onclick={() => void publish()}>{t('share.publish')}</button>{/if}
               </section>
               {#if ended.length}
                 <section class="sec">
@@ -299,6 +287,7 @@
   .top { flex: none; background-color: var(--surface); }
   .scroll { display: grid; align-content: start; gap: 14px; padding: 6px 12px 24px; }
   .lead { margin: 0 4px; font: 600 var(--fs-s)/1.5 var(--font-body); color: var(--text-soft); }
+  .today { margin: 0 4px; justify-self: end; font: 600 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; }
   .scroll > .btn { margin: 0; }
   .sec { display: grid; gap: 8px; }
   .fld { display: grid; gap: 6px; }
@@ -311,7 +300,6 @@
     background: var(--c-cream); color: var(--c-ink); box-shadow: inset 0 0 0 1.5px var(--stitch);
   }
   .main { appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; flex: 1; min-width: 0; min-height: var(--hit); display: grid; gap: 3px; text-align: start; color: var(--text); font: inherit; }
-  .main:disabled { cursor: default; opacity: 1; }
   .kd { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
   .nm { font: 700 var(--fs-body)/1.3 var(--font-ui); overflow-wrap: anywhere; }
   .what, .meta, .views { font: 600 var(--fs-s)/1.35 var(--font-ui); color: var(--text-soft); }
@@ -327,6 +315,5 @@
   .n { font-family: var(--font-num); font-weight: 600; margin-left: 6px; }
   .ended { display: grid; gap: 8px; }
   .over { opacity: .85; }
-  .pub { margin: 0; justify-self: start; }
   .rename { padding: 4px 16px 12px; }
 </style>

@@ -1,10 +1,7 @@
 # The live relay (docs/backend.md#live-relay): one Worker + SQLite-backed Durable Objects (the island room, the record) on the
 # Workers Free plan. Deploy: `npm run deploy` (production) or `npm run deploy:test` (the smoke-test copy, its own
 # secrets and room). Secrets: `npx wrangler secret put KEY_A` / `KEY_B` / `KEY_C` (add `--env test` for the
-# test copy). `PUB_KEY` (docs/sharing.md "Publish"): the publish workflow's Bearer for `GET /pub`, 32 random bytes as
-# hex, the same value on both copies (~/.config/island-fund/keys PUB_KEY), never a person's key; unset: no /pub.
-# `GH_PUBLISH_TOKEN` (live only, docs/sharing.md "Publish" 4): the fine-grained PAT that dispatches umeway's publish.yml
-# (Actions read/write on umeway/umeway.github.io alone, a year); unset: no dispatch (the test copy's).
+# test copy).
 name = "island-fund-relay"
 # The island's account, pinned: this machine also holds the amimono account's login (another repo), so a
 # wrong credential fails here instead of deploying elsewhere. Covers [env.test] too.
@@ -18,6 +15,11 @@ preview_urls = false
 # the app's page origin (src/auth.ts): Cloudflare Pages (GitHub Pages' was dropped 2026-11-05); exact origins,
 # comma-separated
 ALLOWED_ORIGINS = "https://island-fund.pages.dev"
+# 共有's friends' routes alone (`POST /share`, `GET /share/p/…`; src/share.ts, docs/sharing.md): the app's /s and the
+# friends' site (umeway.github.io/trails/); never in ALLOWED_ORIGINS. Their reads a Tokyo day, every share's together
+# (past it every share is busy until the day turns; one share's: 1,000)
+SHARE_ORIGINS = "https://island-fund.pages.dev,https://umeway.github.io"
+SHARE_DAY_MAX = "5000"
 # The real weather's point (relay/src/weather.ts, docs/backend.md "The real weather"): central Tokyo, by the 東京 AMeDAS
 # station, rounded to ~1 km. Open-Meteo sees only this (and a Cloudflare IP).
 WX_LAT = "35.69"
@@ -121,6 +123,8 @@ crons = []
 
 [env.test.vars]
 ALLOWED_ORIGINS = "https://island-fund.pages.dev"
+SHARE_ORIGINS = "https://island-fund.pages.dev,https://umeway.github.io"
+SHARE_DAY_MAX = "5000"
 WX_LAT = "35.69"
 WX_LON = "139.75"
 STT_OFF = "0"

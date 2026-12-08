@@ -1,4 +1,4 @@
-// 共有 (docs/sharing.md "UI", docs/travel.md "Sharing"): the trips list → the share disc → the 共有 sheet over it, on a
+// 共有 (docs/sharing.md "The 共有 page", docs/travel.md "Sharing"): the trips list → the share disc → the 共有 sheet over it, on a
 // phone paired with a record of its own (e2e/record.ts: the relay's real code, `POST /share` by its real gate). Made
 // (新しい共有, 旅行 picked) with the default 1年, コピー and 共有… (navigator.share and the clipboard stubbed), then a FRESH phone with no key opens the
 // link: the whole trips page (every trip, past and coming), a coming and a past trip opened with their 持ち物 and notes,
@@ -252,17 +252,17 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await level(a).locator('[data-share-make]')[how]();
   const body = JSON.parse((await made).postData() ?? '{}') as Record<string, unknown>;
   expect(body).toMatchObject({ kind: 'trails', ref: 'all', days: 365, label: '友だちへ', items: [{ slug: 'lake-22' }] });
-  // made: its card on the list (what it shows, 数分で反映, no visits); コピー: the umeway site's link, the secret in
-  // its fragment
+  // made: its card on the list (what it shows, its visits like a trips share's: none yet); 今日の閲覧 at the top;
+  // コピー: the friends' site's link, the token in its fragment
   await expect(level(a)).toHaveAttribute('data-level', 'list');
   const card = level(a).locator('[data-share-kind="trails"]');
   await expect(card.locator('[data-share-what]')).toHaveText('トレイル1本と、その写真');
-  await expect(card.locator('[data-share-pub]')).toBeVisible();
-  await expect(card.locator('[data-share-views]')).toHaveCount(0);
+  await expect(card.locator('[data-share-views]')).toHaveText('まだ閲覧されていません');
+  await expect(level(a).locator('[data-share-today]')).toHaveText('今日の閲覧 0 / 5000');
   await shots(a, 'owner-trails-made', browserName);
   await card.locator('[data-share-copy]')[how]();
   const copied = await a.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
-  expect(copied).toEqual([expect.stringMatching(/^https:\/\/umeway\.github\.io\/trails\/#[A-Za-z0-9_-]{43}$/)]);
+  expect(copied).toEqual([expect.stringMatching(/^https:\/\/umeway\.github\.io\/trails\/#[A-Za-z0-9_-]{22}$/)]);
 
   // ⋯ 内容を変更: the trails picked again (lake-22 ticked), ono-yama added, 保存 (share_set {items}); the link unchanged
   await card.locator('[data-share-more]')[how]();
@@ -284,26 +284,22 @@ test("トレイル's share disc and 設定's row open 共有; a new トレイル
   await a.locator('dialog[open] [data-share-act-copy]')[how]();
   await expect.poll(() => a.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([copied[0], copied[0]]);
 
-  // 公開する (a トレイル share is on): share_publish, 公開を始めました; busy (the minute's one): said so; the record's own
-  // answer without the relay's token: 公開できません
-  let answer: Record<string, unknown> = { ok: true };
-  rec.tamper((b, reply) => (b.action === 'share_publish' ? answer : reply));
-  const pub = a.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('"share_publish"'));
-  await level(a).locator('[data-share-publish]')[how]();
-  await pub;
-  await expect(a.getByRole('status').last()).toContainText('公開を始めました（数分で反映）');
-  answer = { ok: false, error: 'busy' };
-  await level(a).locator('[data-share-publish]')[how]();
-  await expect(a.getByRole('status').last()).toContainText('公開できませんでした');
-  rec.tamper(null);
-  await level(a).locator('[data-share-publish]')[how]();
-  await expect(a.getByRole('status').last()).toHaveText(/^\s*公開できません\s*$/);
+  // a friend's read (`POST /share` by the relay's own code; here from the app's /s, which isn't a trails share's
+  // page: it says so): the trails live, photos as {n, w, h}; B's list (below) shows the visit and 今日の閲覧 1
+  const v = await visitor(browser, rec, touch);
+  const reply = v.page.waitForResponse((r) => r.url() === `${RELAY}/share` && r.request().method() === 'POST');
+  await v.page.goto(`s#${copied[0].split('#')[1]}`);
+  expect(await (await reply).json()).toMatchObject({ ok: true, kind: 'trails', data: { trails: [{ key: 'lake-22', guide: 'lake-22', pics: [{ n: 0, w: 1600, h: 1200 }, { n: 1, w: 1600, h: 1200 }] }, { key: 'ono-yama', pics: [] }] } });
+  await expect(v.page.locator('[data-share-gone="off"]')).toBeVisible();
+  await v.context.close();
 
   // 設定's row: the same sheet over 設定, every kind's shares (B sees A's)
   const s = await member(browser, rec, 'B', touch, 'settings');
   await s.locator('dialog[open] [data-settings-shares]')[how]();
   await expect(level(s)).toHaveAttribute('data-level', 'list');
   await expect(level(s).locator('[data-share-kind="trails"] [data-share-name]')).toHaveText('友だちへ');
+  await expect(level(s).locator('[data-share-kind="trails"] [data-share-views]')).toHaveAttribute('data-share-views', '1');
+  await expect(level(s).locator('[data-share-today]')).toHaveText('今日の閲覧 1 / 5000');
   await shots(s, 'owner-from-settings', browserName);
 });
 
@@ -319,8 +315,6 @@ test('an old single-trip link (v1 `trip`) is labelled by its trip, never as the 
   await expect(card.locator('[data-share-kind-label]')).toHaveText('旅行 · 沖縄');
   await expect(card.locator('[data-share-what]')).toContainText('沖縄の旅行ページ');
   await expect(card.locator('[data-share-what]')).not.toContainText('全体');
-  // (no トレイル share on: no 公開する)
-  await expect(level(a).locator('[data-share-publish]')).toHaveCount(0);
   await card.locator('[data-share-more]')[how]();
   await expect(a.locator('dialog[open] [data-share-act-copy]')).toBeVisible();
   await expect(a.locator('dialog[open] [data-share-act-edit]')).toHaveCount(0);

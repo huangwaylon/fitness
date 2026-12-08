@@ -150,7 +150,9 @@ export class StoreCore {
       sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v),
       // (a `trips` link's snapshot: the packing query alone, its four event types; built again when they change)
       source: { pack: (trip) => this.books.packBook(trip) },
-      publish: (now) => io.publish?.(now) ?? 'off',
+      himg: (id) => this.himgGet(id),
+      kv: io.kv, dayMax: io.shareDayMax,
+      log: (e, d) => io.log?.(e, d),
       version: () => {
         // (a slot's row replaced in place keeps its seq: its `at`, the record's clock, moves on)
         const r = io.sql.exec<{ n: number; s: number | null; at: string | null }>(`SELECT count(*) AS n, max(seq) AS s, max(at) AS at FROM events WHERE type IN (${PACK_TYPES.map(() => '?').join(', ')})`, ...PACK_TYPES).toArray()[0];

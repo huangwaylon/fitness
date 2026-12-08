@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 共有's trail picker (docs/sharing.md "UI"), NewShare's for a `trails` share, its own chunk (the guide's trails and
+  // 共有's trail picker (docs/sharing.md "The 共有 page"), NewShare's for a `trails` share, its own chunk (the guide's trails and
   // this phone's hikes and photos come with it, never with the 共有 page): every trail in トレイル's order (予定,
   // 行きたい, 歩いた: lib/hiking/list.ts), a row each with its tick and how many photos it has (anyone's: a picked trail
   // takes them all, contract/share.ts sharedTrails). None picked by default; at most SHARE_TRAILS_MAX, said once.

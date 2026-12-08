@@ -27,14 +27,10 @@ const RELAY_EVENTS = {
   "admin.refused": { src: 'r', f: { why: ['shape', 'size', 'sig'], n: 'n' } },
   // (2026-12-08) the keyless public routes' gate (relay/src/gate.ts): refused before any object, the account's day
   // past 60 % of its Worker or DO requests (day) or a network past its minute (net); route: which; n since the last line
-  "gate.refused": { src: 'r', f: { why: ['day', 'net'], route: ['share', 'img', 'himg'], n: 'n' } },
-  // (2026-12-08) `GET /pub` (relay/src/share.ts pub, docs/sharing.md "Publish"): the publish workflow's read, the live
-  // static shares (n), those left out (skipped: a snapshot not built or over its max), the reply's size (kB), or refused
-  // over the read budget (why: budget); never an id, a secret or a snapshot
-  pub: { src: 'r', f: { ok: 'b', why: ['budget'], n: 'n', skipped: 'n', kB: 'n', ms: 'n' } },
-  // (2026-12-08) the publish workflow's dispatch (relay/src/pubDispatch.ts): GitHub's status (st, 0 no answer), why
-  // (now: 公開する; change: the static shares' versions moved; notoken: GH_PUBLISH_TOKEN unset, once an instance)
-  "pub.dispatch": { src: 'r', f: { ok: 'b', st: 'n', why: ['now', 'change', 'notoken'] } },
+  "gate.refused": { src: 'r', f: { why: ['day', 'net'], route: ['share', 'sharep', 'img', 'himg'], n: 'n' } },
+  // (2026-12-08) the friends' day's budget (relay/src/share.ts, docs/sharing.md "Guardrails"): reached (warn, once a
+  // Tokyo day): n the reads counted, max the budget; every share answers busy until the day turns
+  "share.budget": { src: 'r', f: { n: 'n', max: 'n' } },
   // a hello welcomed: the page's build, protocol revision and seat tables (b pr sv), whether its person already had a
   // socket in (re: presence re), the room's sockets, the builds of the others here (bA bB bG)
   "ws.hello": { src: 'r', f: { b: 't', pr: 'n', sv: 't', re: 'b', socks: 'n', bA: 't', bB: 't', bG: 't', dv: 't' } },

@@ -1,8 +1,8 @@
-// 共有's member side (docs/sharing.md "UI"): the relay's share actions (online only, never queued: a share is made,
+// 共有's member side (docs/sharing.md "The 共有 page"): the relay's share actions (online only, never queued: a share is made,
 // listed and changed while connected), every kind's shares in one list, a share's link, and share / copy
 // (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
-import { shareDelivery, type ShareItems, type ShareKind, type SharePreset, type ShareRow, type ShareVisit } from '#lib/contract/share.ts';
+import type { ShareItems, ShareKind, SharePreset, ShareRow, ShareToday, ShareVisit } from '#lib/contract/share.ts';
 import { TRIP_META } from '#lib/travel/trips/meta.ts';
 import type { Locale } from '#lib/i18n/index.ts';
 import { pick } from '../travel/text.ts';
@@ -12,24 +12,17 @@ import { pick } from '../travel/text.ts';
 export const shareUrl = (page: string, token: string): string => `${page}#${token}`;
 
 export const listShares = (kind: ShareKind, ref: string): Promise<ApiResult<{ rows: ShareRow[] }>> => post('share_list', { kind, ref });
-/** `items`: a static kind's picks (required there, never sent for a live kind). */
+/** `items`: a `trails` share's picks (required there, never sent for another kind). */
 export const makeShare = (kind: ShareKind, ref: string, days: SharePreset, label: string, items?: ShareItems): Promise<ApiResult<{ row: ShareRow }>> =>
-  post('share_make', { kind, ref, days, ...(label.trim() ? { label: label.trim() } : {}), ...(items && isStatic(kind) ? { items } : {}) });
+  post('share_make', { kind, ref, days, ...(label.trim() ? { label: label.trim() } : {}), ...(items && kind === 'trails' ? { items } : {}) });
 export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean; items?: ShareItems }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
-/** 公開する: the static kinds' publish started now (the relay's `share_publish`, at most one a minute). */
-export const publishNow = (): Promise<ApiResult<object>> => post('share_publish');
+/** The friends' site's page for a `trails` share (docs/sharing.md: `umeway/umeway.github.io`, reading the relay live). */
+const TRAILS_PAGE = 'https://umeway.github.io/trails/';
 
-/** The site the static kinds are published to (docs/sharing.md: `umeway/umeway.github.io`), a path a kind. */
-const STATIC_SITE = 'https://umeway.github.io';
-
-/** Whether a kind's shares are published (encrypted, at the next publish) rather than served by the relay per visit. */
-export const isStatic = (kind: ShareKind): boolean => shareDelivery(kind) === 'static';
-
-/** A share's link: a live kind's the app's `/s` (`page`) with the token, a static kind's the published site's with
- *  the secret (the fragment: never sent to a server). */
-export const linkOf = (r: Pick<ShareRow, 'kind' | 'token' | 'secret'>, page: string): string =>
-  isStatic(r.kind) ? `${STATIC_SITE}/${r.kind}/#${r.secret ?? ''}` : shareUrl(page, r.token);
+/** A share's link: the token in the fragment (never sent to a server) of its page: a `trails` share's the friends'
+ *  site's, any other's the app's `/s` (`page`). */
+export const linkOf = (r: Pick<ShareRow, 'kind' | 'token'>, page: string): string => shareUrl(r.kind === 'trails' ? TRAILS_PAGE : page, r.token);
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 /** A kind's name (旅行 · トレイル; a v1 `trip` link's is 旅行's). */
@@ -45,8 +38,8 @@ export function whatOf(r: { kind: ShareKind; ref?: string; items?: ShareItems },
   return trip ? t('share.what.trip', { trip }) : t('share.what.trips');
 }
 
-/** Every share of every kind (`share_list {}`), the newest first (the relay's order). */
-export const listAll = (): Promise<ApiResult<{ rows: ShareRow[] }>> => post('share_list', {});
+/** Every share of every kind (`share_list {}`), the newest first (the relay's order), and the friends' reads today. */
+export const listAll = (): Promise<ApiResult<{ rows: ShareRow[]; today?: ShareToday }>> => post('share_list', {});
 
 /** How a share went: the share sheet took it, it was copied instead, it was cancelled (never an error), or neither
  *  could be done. */

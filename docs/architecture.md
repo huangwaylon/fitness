@@ -51,8 +51,7 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `/hiking` | Reads a YAMAP link (writes nothing) |
 | `/places`, `/places/pics`, `/places/status` | Saved places (read; the list and details arrive by `/admin` from Actions) |
 | `/jobs` | The scheduled jobs' status and the Cloudflare usage (ボット → Jobs) |
-| `/share` | Public share links (live kinds: `trips`), behind the public gate ([sharing](sharing.md#relay-hardening-also-for-todays-links)) |
-| `GET /pub` | The publish workflow's read of the static shares (`trails`): Bearer `PUB_KEY` ([sharing](sharing.md#publish-static-kinds)) |
+| `/share`, `/share/p/<token>/<key>/<n>` | Public share links read live (`trips` for the app's /s, `trails` for umeway.github.io/trails/) and a trails share's photos: `SHARE_ORIGINS` only, the friends' day's budget, the public gate ([sharing](sharing.md#guardrails)) |
 | `/api/push`, `/api/push/subscribe` … | Web Push for やること reminders (`contract/push.ts`) |
 | `/health`, `/health/log` | Liveness and the health workflow's check |
 | `/admin` | Signed admin ops (`relay/scripts/record.ts`) |

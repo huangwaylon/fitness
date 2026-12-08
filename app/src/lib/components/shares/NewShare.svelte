@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 共有's new share (docs/sharing.md "UI"), the sheet's second level: what to share (the kinds a member can make,
+  // 共有's new share (docs/sharing.md "The 共有 page"), the sheet's second level: what to share (the kinds a member can make,
   // SHARE_MAKE_KINDS: 旅行 · トレイル) and what that shows; for トレイル the trails (TrailPick, its own chunk: a trail
   // with all its photos; none picked by default, a trail at least); then the name (the audience: 名前（任意）) and the
   // expiry (1週間 · 1か月 · 3か月 · 1年, 1年 first), 作成. Made, the list shows it with 共有… and コピー (`onmade`).
@@ -12,7 +12,7 @@
   import Segmented from '../ui/Segmented.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import Lazy from '../ui/Lazy.svelte';
-  import { isStatic, kindName, makeShare, setShare, whatOf } from './api.ts';
+  import { kindName, makeShare, setShare, whatOf } from './api.ts';
 
   interface Props {
     /** The kind it starts on (the opener's; null: the first). */
@@ -37,8 +37,8 @@
   const presets = $derived(SHARE_PRESETS.map((d) => ({ id: String(d), label: t(`share.days.${d}`) })));
   /** What it would show (a `trails` share's: what is picked). */
   const items = $derived(kind === 'trails' ? trails : undefined);
-  /** A static kind needs something picked. */
-  const empty = $derived(isStatic(kind) && !items?.length);
+  /** A トレイル share needs something picked. */
+  const empty = $derived(kind === 'trails' && !items?.length);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -60,7 +60,6 @@
     <div class="card form">
       {#if !row}<Segmented items={kinds} value={kind} label={t('share.kindPick')} attr="share-kind-pick" onpick={(k) => (kind = k)} />{/if}
       <p class="what" data-share-what><Phrases text={whatOf({ kind, items }, t, i18n.locale)} /></p>
-      {#if isStatic(kind)}<p class="what note"><Phrases text={t('share.staticNote')} /></p>{/if}
     </div>
   </section>
   {#if kind === 'trails'}
@@ -92,6 +91,5 @@
   .fld { display: grid; gap: 6px; }
   .fl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
   .what { margin: 0; font: 600 var(--fs-s)/1.5 var(--font-body); color: var(--text-soft); }
-  .note { font-weight: 500; }
   .form .btn { margin-top: 2px; }
 </style>
