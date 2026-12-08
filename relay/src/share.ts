@@ -5,6 +5,7 @@
 // share's), the day's salt for the visitors' hashes, the 03:00 sweep of ended links, and the backup's rows. Free of the
 // Workers runtime (test/share.test.ts).
 import { corsOf, corsRoute, jsonReply, originAllowed } from './auth.ts';
+import { picRoute } from './img.ts';
 import { textCapped } from './body.ts';
 import { digestHex } from './bytes.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
@@ -614,20 +615,15 @@ export async function shareRoute(req: Request, allowed: string, read: (i: ShareR
 export async function sharePicRoute(req: Request, allowed: string, get: (a: SharePicAsk) => Promise<SharePicOut>, gate?: Gate, stop?: ShareStop): Promise<Response> {
   const origin = req.headers.get('Origin');
   if (origin && !originAllowed(origin, allowed)) return new Response('forbidden', { status: 403 });
-  const base = { ...corsOf(origin, allowed), Vary: 'Origin', 'X-Content-Type-Options': 'nosniff' };
-  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method not allowed', { status: 405, headers: { ...base, Allow: 'GET' } });
-  const busy = (status: number) => new Response('busy', { status, headers: { ...base, 'Cache-Control': 'no-store', 'Retry-After': '60' } });
-  const url = new URL(req.url), a = sharePicOf(url.pathname, url.searchParams.get('s'));
-  if (!a) return new Response('not found', { status: 404, headers: { ...base, 'Cache-Control': 'no-store' } });
-  if (stop?.shut) return busy(503);
-  const shut = gate?.(req.headers.get('CF-Connecting-IP') ?? '');
-  if (shut) return busy(shut);
-  const r = await get(a).catch(() => ({ status: 503 as const }));
-  if (r.status === 200) {
-    return new Response(req.method === 'HEAD' ? null : (r.bytes as Uint8Array<ArrayBuffer>), {
-      headers: { ...base, 'Content-Type': r.type, 'Content-Length': String(r.bytes.length), 'Cache-Control': 'private, max-age=86400' }
-    });
-  }
-  if ('spent' in r && r.spent) stop?.spent();
-  return r.status === 404 ? new Response('not found', { status: 404, headers: { ...base, 'Cache-Control': 'no-store' } }) : busy(503);
+  const url = new URL(req.url);
+  return picRoute(req, corsOf(origin, allowed) ?? {}, sharePicOf(url.pathname, url.searchParams.get('s')), {
+    shut: () => (stop?.shut ? 503 : (gate?.(req.headers.get('CF-Connecting-IP') ?? '') ?? null)),
+    get: async (a) => {
+      const r = await get(a);
+      if (r.status === 200) return r;
+      if ('spent' in r && r.spent) stop?.spent();
+      return r.status === 404 ? null : 'busy';
+    },
+    cache: 'private, max-age=86400'
+  });
 }

@@ -19,7 +19,7 @@ import type { RelayEvent } from './log.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { CUSTOM_IMG, foodCustomOp } from '../../app/src/lib/contract/food.ts';
 import { HPIC_FULL_PX, HPIC_MAX, hikePicImgs, HikePicBook, hikePicRowOf } from '../../app/src/lib/contract/hikePic.ts';
-import type { Sql as Sql } from './sql.ts';
+import type { Sql } from './sql.ts';
 
 export const IMG_MAX = 65_536;
 const IMG_PX = 384;
@@ -293,19 +293,32 @@ export async function imgPostRoute(req: Request, env: ImgEnv): Promise<Response>
   }
 }
 
-/** `GET /img/<id>` (`/himg/<id>`): the bytes (no key), cached a year by the browser alone; 404 when gone. Unlogged. */
-export async function imgGetRoute(req: Request, id: string, env: { allowed: string; get(id: string): Promise<{ type: string; bytes: Uint8Array } | null>; gate?: (req: Request) => 503 | 429 | null | Promise<503 | 429 | null> }): Promise<Response> {
-  const cors = corsOf(req.headers.get('Origin'), env.allowed) ?? {};
+/** A picture's bytes and type. */
+export type Pic = { type: string; bytes: Uint8Array };
+type Shut = 503 | 429 | null;
+
+/** A keyless picture's GET or HEAD (`/img/<id>`, `/himg/<id>`, share.ts `/share/p/…`; unlogged): `cors` its CORS
+ *  (nosniff added); 405 for any other method; 404 when `ask` is null (not a picture's path); busy (`shut`'s 503 or 429,
+ *  `Retry-After`) before the record; then `get`'s answer: the bytes, cached as `cache`; null 404; 'busy' or a failure
+ *  503. Every refusal `no-store`. */
+export async function picRoute<A>(req: Request, cors: Record<string, string>, ask: A | null, o: { shut?: () => Shut | Promise<Shut>; get(a: A): Promise<Pic | null | 'busy'>; cache: string }): Promise<Response> {
   const base = { ...cors, Vary: 'Origin', 'X-Content-Type-Options': 'nosniff' };
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method not allowed', { status: 405, headers: { ...base, Allow: 'GET' } });
-  if (!isImgId(id)) return new Response('not found', { status: 404, headers: base });
+  const notFound = () => new Response('not found', { status: 404, headers: { ...base, 'Cache-Control': 'no-store' } });
+  const busy = (status: number) => new Response('busy', { status, headers: { ...base, 'Cache-Control': 'no-store', 'Retry-After': '60' } });
+  if (ask === null) return notFound();
   // (the account's day or this network past the gate's, gate.ts: before the record)
-  const shut = await env.gate?.(req);
-  if (shut) return new Response('busy', { status: shut, headers: { ...base, 'Cache-Control': 'no-store', 'Retry-After': '60' } });
-  const r = await env.get(id).catch(() => undefined);
-  if (r === undefined) return new Response('unavailable', { status: 503, headers: { ...base, 'Cache-Control': 'no-store' } });
-  if (!r) return new Response('not found', { status: 404, headers: { ...base, 'Cache-Control': 'no-store' } });
+  const shut = await o.shut?.();
+  if (shut) return busy(shut);
+  const r = await o.get(ask).catch(() => 'busy' as const);
+  if (r === 'busy') return busy(503);
+  if (!r) return notFound();
   return new Response(req.method === 'HEAD' ? null : (r.bytes as Uint8Array<ArrayBuffer>), {
-    headers: { ...base, 'Content-Type': r.type, 'Content-Length': String(r.bytes.length), 'Cache-Control': 'private, max-age=31536000, immutable' }
+    headers: { ...base, 'Content-Type': r.type, 'Content-Length': String(r.bytes.length), 'Cache-Control': o.cache }
   });
+}
+
+/** `GET /img/<id>` (`/himg/<id>`): the bytes (no key), cached a year by the browser alone; 404 when gone. */
+export function imgGetRoute(req: Request, id: string, env: { allowed: string; get(id: string): Promise<Pic | null>; gate?: (req: Request) => Shut | Promise<Shut> }): Promise<Response> {
+  return picRoute(req, corsOf(req.headers.get('Origin'), env.allowed) ?? {}, isImgId(id) ? id : null, { shut: env.gate && (() => env.gate!(req)), get: env.get, cache: 'private, max-age=31536000, immutable' });
 }
