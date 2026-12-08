@@ -11,7 +11,7 @@
 //   const levels = new NavLevels<Level>({ scroller: () => body, root: () => el, title: (l) => (l ? l.name : '旅行') });
 //   <NavBar title={levels.title} depth={levels.depth} backTo={levels.under} onback={() => levels.back()} onclose={…} />
 //   {#key levels.key}<div class="lvl" in:levelMotion={levels} out:levelMotion={levels}>…</div>{/key}
-import { tick } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { cubicOut } from 'svelte/easing';
 import type { TransitionConfig } from 'svelte/transition';
 
@@ -50,6 +50,9 @@ export class NavLevels<L> {
    *  back a branch still sliding out when its key comes back (a pop then a push inside 200 ms), with its old state: a
    *  key by depth or kind did that. */
   key = $state(0);
+  /** (the keys given: written, never read reactively, so an effect that pushes or resets doesn't come to depend on the
+   *  key it changes: that looped, effect_update_depth_exceeded) */
+  #n = 0;
   #under: Under[] = [];
   readonly #o: Options<L>;
 
@@ -74,7 +77,7 @@ export class NavLevels<L> {
     const y = sc && el ? el.getBoundingClientRect().top - sc.getBoundingClientRect().top : null;
     this.#under = [...this.#under.slice(0, this.stack.length), { top: sc?.scrollTop ?? 0, focus, y }];
     this.dir = 'push';
-    this.key++;
+    this.key = ++this.#n;
     this.stack = [...this.stack, l];
     void tick().then(() => {
       this.#o.scroller()?.scrollTo({ top: 0 });
@@ -96,7 +99,7 @@ export class NavLevels<L> {
     if (n >= this.stack.length) return;
     const was = this.#under[n];
     this.dir = 'pop';
-    this.key++;
+    this.key = ++this.#n;
     this.stack = this.stack.slice(0, n);
     this.#under = this.#under.slice(0, n);
     if (!was) return;
@@ -127,7 +130,7 @@ export class NavLevels<L> {
   /** To the top level at once (a new opening). */
   reset(): void {
     this.dir = 'none';
-    if (this.stack.length) this.key++;
+    if (untrack(() => this.stack.length)) this.key = ++this.#n;
     this.stack = [];
     this.#under = [];
   }
