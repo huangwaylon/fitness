@@ -96,6 +96,20 @@ test('the form opens at its top, 金額 focused; 追加 in its title bar, sunk u
   await editSaysSave(page, press, page.locator('[data-fin-entry="edemo-2026-11-18"]'));
 });
 
+test('while お金 is up the page’s ground and theme-color are お金’s (Safari tints its bars from them), the island’s back on ✕', async ({ page }) => {
+  await open(page);
+  const tint = () => page.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor,
+    document.querySelector('meta[name="theme-color"]')?.getAttribute('content')]);
+  const island = await tint();
+  expect(island[2]).not.toBe('#f7f5f2');
+  await fromMenu(page, 'money', how);
+  await expect(page.locator('dialog[open] [data-money]')).toBeVisible();
+  await expect.poll(tint).toEqual(['rgb(247, 245, 242)', 'rgb(247, 245, 242)', '#f7f5f2']);
+  await press(page.locator('[data-fin-close]'));
+  await expect(page.locator('dialog[open] [data-money]')).toHaveCount(0);
+  await expect.poll(tint).toEqual(island);
+});
+
 test('the split: presets, the slider and a payer switch move the live breakdown; the share saved is the one shown', async ({ page }) => {
   await openMoney(page);
   const before = await net(page);

@@ -51,7 +51,7 @@ test('設定 → アクセントカラー: five swatches, indigo first; pine pai
   await expect.poll(() => bg(add)).toBe('rgb(61, 78, 139)');
 });
 
-test("the island's sheet: the same palette and the same chosen accent; the island's ✕ and chrome untouched", async ({ page }) => {
+test("the island's sheet: the same palette and the same chosen accent; the island's ✕ untouched, the page's theme colour お金's", async ({ page }) => {
   await page.goto(`?demo&date=${DATE}`);
   await page.evaluate(() => localStorage.setItem('island.money.accent', 'plum'));
   await page.reload();
@@ -62,8 +62,8 @@ test("the island's sheet: the same palette and the same chosen accent; the islan
   await expect(view).toHaveAttribute('data-fin-accent', 'plum');
   await expect.poll(() => bg(view.locator('[data-fin-add]'))).toBe('rgb(107, 58, 110)');
   await expect.poll(() => bg(view)).toBe('rgb(247, 245, 242)');
-  // the island's own theme colour stays the island's
-  await expect(page.locator('meta[name="theme-color"]')).not.toHaveAttribute('content', '#f7f5f2');
+  // the page's theme colour お金's while it's up (Safari's bars: MoneySheet's holdTint; money.spec has its way back)
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f7f5f2');
 });
 
 test.describe('the desk (お金の管理)', () => {

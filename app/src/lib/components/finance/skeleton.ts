@@ -6,9 +6,11 @@
 // the two in place. The button's placeholder is neutral (お金's accent is a per-device setting a script would read).
 // The page's own ground is お金's from this first frame (its <style> stays after the skeleton goes: the layout's too).
 export const MONEY_SKELETON_ID = 'money-skel';
+/** お金's ground (fin-palette.css --bg, the manifest's): this first frame's, and the island page's while お金 is up. */
+export const FIN_GROUND = '#f7f5f2';
 
-const css = `html,body{background:#f7f5f2}
-#${MONEY_SKELETON_ID}{position:fixed;inset:0;z-index:10;background:#f7f5f2;font:600 16px/24px -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;pointer-events:none}
+const css = `html,body{background:${FIN_GROUND}}
+#${MONEY_SKELETON_ID}{position:fixed;inset:0;z-index:10;background:${FIN_GROUND};font:600 16px/24px -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;pointer-events:none}
 #${MONEY_SKELETON_ID} .h{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;min-height:4.625rem;padding:calc(8px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-right,0px)) 8px calc(12px + env(safe-area-inset-left,0px));border-bottom:1px solid #e4ded6}
 #${MONEY_SKELETON_ID} .b{display:flex;flex-direction:column;gap:7px;height:55.5px;justify-content:center}
 #${MONEY_SKELETON_ID} .b i,#${MONEY_SKELETON_ID} .a i{display:block;background:#efeae3;border-radius:6px}

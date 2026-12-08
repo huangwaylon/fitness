@@ -21,7 +21,26 @@ function apply(at: Date, preview: ThemeInput) {
   root.dataset.season = theme.season;
   root.dataset.foliage = theme.foliage;
   root.dataset.tod = theme.tod;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor(theme));
+  paintTint();
+}
+
+/** A sheet's own ground held over the page's (`holdTint`), else null. */
+let held: string | null = null;
+/** Safari's bars (the address pill, the keyboard's accessory bar ∧ ∨ ✓) are tinted from the page's ground and its
+ *  theme-color, not from a sheet over it: a full-screen sheet of another ground (お金's) holds both while it's up, so
+ *  they're not the island's paper; the release puts the scene's back. */
+export function holdTint(color: string): () => void {
+  held = color;
+  paintTint();
+  return () => {
+    if (held !== color) return;
+    held = null;
+    paintTint();
+  };
+}
+function paintTint() {
+  for (const el of [document.documentElement, document.body]) if (el) el.style.backgroundColor = held ?? '';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', held ?? themeColor(theme));
 }
 
 /** Follow the clock (at each new minute) and the preview; returns a cleanup function. */
