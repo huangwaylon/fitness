@@ -263,13 +263,13 @@ test('the list and the map: a row flies there and opens the card, a marker opens
   await expect(view(page)).toHaveAttribute('data-level', 'card');
   await expect(card(page)).toHaveAttribute('data-place-card', '109');
   await expect(stubMap(page)).toHaveAttribute('data-sel', '109');
-  await card(page).getByRole('button', { name: '戻る' })[how]();
+  await page.locator('dialog[open] [data-nav-back]:visible')[how]();
   await expect(view(page)).toHaveAttribute('data-level', 'list');
   await expect(stubMap(page)).toHaveAttribute('data-sel', '');
   await expect(field(page)).toHaveValue('おためし'); // the search kept
   await stubMap(page).locator('[data-place-pin="109"]')[how]();
   await expect(card(page)).toHaveAttribute('data-place-card', '109');
-  await card(page).getByRole('button', { name: '戻る' })[how]();
+  await page.locator('dialog[open] [data-nav-back]:visible')[how]();
   await field(page).fill('');
   // a long press near 高尾: only サンプル山 within 1.5 km
   await page.evaluate(() => (window as unknown as { __placesMap: { longPress(a: number, b: number): void } }).__placesMap.longPress(139.255, 35.633));
@@ -393,7 +393,7 @@ test('the card: the hours line, the week view (today yuzu, 定休日), the note 
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('テスト麺屋 いちばん\n東京都渋谷区神南1-1-1');
   }
   // closed days: 仮想うどん's Sunday, its line at 12:00 Wednesday
-  await c.getByRole('button', { name: '戻る' })[how]();
+  await page.locator('dialog[open] [data-nav-back]:visible')[how]();
   await field(page).fill('');
   await type(page, '仮想うどん');
   await rows(page).first()[how]();
@@ -402,7 +402,7 @@ test('the card: the hours line, the week view (today yuzu, 定休日), the note 
   await expect(c.locator('[data-week] tr[data-day="0"]')).toHaveClass(/off/);
   await expect(c.locator('[data-week] tr[data-day="0"] td')).toHaveText('定休日');
   // one with no hours
-  await c.getByRole('button', { name: '戻る' })[how]();
+  await page.locator('dialog[open] [data-nav-back]:visible')[how]();
   await field(page).fill('');
   await type(page, 'まぼろし');
   await rows(page).first()[how]();

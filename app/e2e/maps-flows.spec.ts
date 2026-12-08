@@ -80,7 +80,7 @@ test.describe('393×852', () => {
     await rows(page).first()[how]();
     await expect(view(page).locator('[data-place-card] h2')).toBeVisible();
     release();
-    await view(page).locator('[data-place-card]').getByRole('button', { name: '戻る' })[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     await expect(meta(page)).toContainText('3,400件');
   });
 
@@ -156,7 +156,7 @@ test.describe('393×852', () => {
     await expect(view(page).locator('[data-place-card]')).toBeVisible();
     await expect.poll(async () => ((s) => !!s && s.settled && s.z >= 15)(await st(page)), { timeout: 15_000 }).toBe(true);
     await shot(page, `B-${info.project.name}-card`);
-    await view(page).locator('[data-place-card]').getByRole('button', { name: '戻る' })[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     await expect(field(page)).toHaveValue('Dummy');
   });
 });
@@ -258,7 +258,7 @@ test.describe('photo links warm-up', () => {
     await rows(page).first()[how]();
     await expect(view(page).locator('[data-place-card]')).toBeVisible();
     expect(relay.pics).toEqual([]);
-    await view(page).locator('[data-place-back]')[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     // まぼろし寺 (two photos): its links asked on the press, before the card asks
     await view(page).locator('[data-places-q]').fill('まぼろし');
     await expect(rows(page)).toHaveCount(1);

@@ -128,5 +128,4 @@
   .acts { display: flex; gap: 6px; flex: none; margin-left: auto; }
   .del { width: var(--hit); padding: 0; justify-content: center; }
   .sub { margin: 0 4px; font: 700 var(--fs-s)/1.45 var(--font-ui); color: var(--text-soft); }
-  .note { margin: 0; }
 </style>

@@ -71,7 +71,7 @@
 
 <style>
   /* on the ‹ row, in the bar's box (NavBar pad: ‹'s 44 px hit from 6 px, ✕'s the same from the right), centred on its 48 px */
-  .area { position: absolute; z-index: 1001; top: var(--ui-top); left: calc(54px + var(--safe-left)); max-width: calc(100% - 108px - var(--safe-left) - var(--safe-right));
+  .area { position: absolute; z-index: 1001; top: var(--hud-top); left: calc(var(--chrome-x) + var(--disc-world) + 12px + var(--safe-left)); max-width: calc(100% - 2 * (var(--chrome-x) + var(--disc-world) + 12px) - var(--safe-left) - var(--safe-right));
     height: 48px; display: flex; align-items: center; gap: 6px; pointer-events: auto; }
   .save { min-width: 0; }
   .save span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

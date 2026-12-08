@@ -126,7 +126,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
       await wrap.evaluate((e) => e.scrollTo(0, e.scrollHeight));
       await expect(c.locator('[data-place-route]')).toBeInViewport();
       expect(Math.abs((await head.boundingBox())!.y - wb.y)).toBeLessThan(1);
-      await c.locator('[data-place-back]')[how]();
+      await c.page().locator('dialog[open] [data-nav-back]:visible')[how]();
       await expect(card(page)).toHaveCount(0);
       await expect(view(page)).toHaveAttribute('data-level', 'list');
     });
@@ -228,7 +228,7 @@ test.describe('393×852', () => {
     await openTera(page, how);
     await failed;
     await expect(card(page).locator('[data-place-photos]')).toHaveCount(0);
-    await card(page).locator('[data-place-back]')[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     await expect(card(page)).toHaveCount(0);
     await view(page).locator('[data-place-row]').first()[how]();
     await expect(card(page).locator('[data-place-photos] [data-photo-img]')).toHaveCount(2);
@@ -241,7 +241,7 @@ test.describe('393×852', () => {
     await expect(card(page).locator('[data-hours]')).toHaveAttribute('data-hours', 'shut');
     await expect(card(page).locator('[data-hours]')).toHaveText('休業中かも · 営業日の表示なし');
     await expect(card(page).locator('button[data-hours]')).toHaveCount(0);
-    await card(page).locator('[data-place-back]')[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     await expect(view(page).locator('[data-place-row]').first().locator('.hr')).toHaveText('休業中かも');
   });
 });

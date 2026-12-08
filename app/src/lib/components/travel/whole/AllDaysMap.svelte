@@ -25,6 +25,7 @@
   import { areas } from '#lib/offline/areas.svelte.ts';
   import { S as PS } from '#lib/places/strings.ts';
   import Icon from '../../ui/Icon.svelte';
+  import NavButton from '../../ui/NavButton.svelte';
   import Phrases from '../../ui/Phrases.svelte';
   import MapStatus from '../../map/MapStatus.svelte';
   import MapLayers from '../../map/MapLayers.svelte';
@@ -55,7 +56,6 @@
   const S = {
     all: { ja: '全体', en: 'All' },
     inPlan: { ja: '日程で見る', en: 'In the plan' },
-    close: { ja: '閉じる', en: 'Close' },
     none: { ja: 'この旅には地図がありません', en: 'No map for this trip' }
   } as const;
 
@@ -249,12 +249,12 @@
         <div class="card" data-map-card={card.stop.id}>
           <span class="ct">{#if card.stop.time}<span class="tm">{card.stop.time}</span>{/if}<b>{nameOf(card.stop.name, locale)}</b></span>
           <button type="button" class="go" data-map-go data-sfx="tick" onclick={() => onlist(card.stop.id)}>{S.inPlan[locale]}</button>
-          <button type="button" class="x" data-map-close aria-label={S.close[locale]} data-sfx="tick" onclick={() => (selected = null)}><Icon name="close" size={16} /></button>
+          <NavButton kind="close" sfx="tick" data-map-close onclick={() => (selected = null)} />
         </div>
       {:else if candPlace && candPlace.kind !== 'camp'}
         <div class="card" data-map-card={candPlace.id}>
           <span class="ct"><i class="kd" style:--dc={KIND_COLOR[candPlace.kind as Layer]}></i><b>{pick(candPlace.name, locale)}</b></span>
-          <button type="button" class="x" data-map-close aria-label={S.close[locale]} data-sfx="tick" onclick={() => (cand = null)}><Icon name="close" size={16} /></button>
+          <NavButton kind="close" sfx="tick" data-map-close onclick={() => (cand = null)} />
         </div>
       {/if}
       <div class="foot" role="group" aria-label={t('travel.map.days')} bind:clientHeight={footH}>
@@ -297,7 +297,6 @@
   .ct b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--fs-body)/1.35 var(--font-body); }
   .kd { flex: none; align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--dc); }
   .go { flex: none; min-height: 44px; padding: 0 6px; border: 0; background: none; font: 700 var(--fs-s)/1 var(--font-ui); color: var(--leaf-text); cursor: pointer; }
-  .x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--text-soft); cursor: pointer; }
   .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 6px 8px; background: var(--surface); box-shadow: 0 -1px 0 var(--lip); }
   .foot button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 9px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text); font: 600 var(--fs-body)/1 var(--font-num); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .foot button:first-child { font: 700 var(--fs-s)/1 var(--font-ui); }

@@ -442,7 +442,7 @@
     <div class="map-wait" aria-hidden="true"></div>
   {/if}
 
-  <div class="top" class:hid={filtering} bind:this={bar}><NavBar pad over title={pick(S.title, L)} {onclose} /></div>
+  <div class="top" class:hid={filtering} bind:this={bar}><NavBar float title={selEntry ? selEntry.p.name : pick(S.title, L)} depth={selEntry ? 1 : 0} backTo={pick(S.title, L)} onback={back} closes={pick(S.title, L)} {onclose} /></div>
   {#if places.rows && settled < sheet.vh * 0.6 && !filtering}
     <div class="loc" style:bottom="{settled + 6}px" inert={full}><LocateDisc loc={loc.state} label={pick(S.locate, L)} onclick={locate} /></div>
   {/if}
@@ -450,7 +450,7 @@
   <MapSheet {sheet} label={pick(S.sheetToggle, L)}>
     {#if selEntry}
       {#key selEntry.p.id}<div class="card-wrap sheet-scroll" {@attach sheet.pull}><div bind:this={cardEl}>
-        <PlaceCard e={selEntry} dist={result?.shown ? result.dist[selIdx] : NaN} {now} onback={back}
+        <PlaceCard e={selEntry} dist={result?.shown ? result.dist[selIdx] : NaN} {now}
           onnear={(at) => (back(), point(at))} />
       </div></div>{/key}
     {:else}

@@ -258,7 +258,7 @@
     places={placesView} onplace={(id) => layer.select(id)} onmiss={() => (layer.select(null), (layersOpen = false))} {noteTop} covered={full}
     onbearing={(b) => (live.bearing = b)} onpan={() => live.pan()} />
 
-  <div class="top" bind:this={bar}><NavBar pad over title={pick(trail.name, L)} depth={1} {backTo} {trailing} {onback} {onclose} />{#if !live.hiking && app}<app.SaveButton {plan} name={trail.name} />{/if}</div>
+  <div class="top" bind:this={bar}><NavBar float title={pick(trail.name, L)} depth={1} {backTo} {trailing} {onback} {onclose} />{#if !live.hiking && app}<app.SaveButton {plan} name={trail.name} />{/if}</div>
   {#if rows.length}<div class="layers" class:gone={full} inert={full} bind:this={lyr}><MapLayers {rows} label={MS.layers[L]} ontoggle={toggleLayer} bind:open={layersOpen} /></div>{/if}
 
   <TopSlot {live} {full} top={rowH} bind:h={slotH} />
@@ -394,7 +394,7 @@
   .top { position: absolute; z-index: 1000; top: 0; left: 0; right: 0; pointer-events: none; }
   .top :global(.nav) { pointer-events: auto; }
   /* the layers disc under ✕ (its disc 12 px under ✕'s), its panel over the top slot (TopSlot, 560) */
-  .layers { position: absolute; z-index: 561; top: calc(var(--ui-top) + 52px); right: calc(6px + var(--safe-right)); pointer-events: none; }
+  .layers { position: absolute; z-index: 561; top: calc(var(--hud-top) + var(--disc-world) + 12px); right: calc(var(--chrome-x) + var(--safe-right) + 2px); pointer-events: none; }
   .layers > :global(*) { pointer-events: auto; }
   /* the sheet at full reaches up past it: hidden, not left half under the sheet's edge (保存した場所's discs go the same way) */
   .layers { transition: opacity .2s var(--ease-soft), visibility .2s; }

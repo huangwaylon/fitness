@@ -1,6 +1,6 @@
 <script lang="ts">
   // A place's card, a level in the sheet (docs/places.md "Card"): its head pinned at the top of the sheet's scroller (a
-  // line under it once scrolled): ‹ back to the list, the name (15 bold, two lines at most), ⋯ (its website, 電話,
+  // line under it once scrolled): the name (15 bold, two lines at most; ‹ back to the list is the map's float disc), ⋯ (its website, 電話,
   // この周辺で探す); no ✕ of its own (the bar's over the map closes the sheet: two read as the card's); its icon and 「subtype · area · distance」, NEW for 3 days; the hours line (the week
   // view behind a tap); the note with 「メモはGoogleマップで編集」;
   // 経路, Googleマップ, コピー (name and address: 「住所をコピーしました」); 保存日. Google's details (the row's `det`, the
@@ -31,11 +31,10 @@
     /** Metres from the anchor (NaN: none shown). */
     dist: number;
     now: number;
-    onback: () => void;
     /** この周辺で探す: a point about it. */
     onnear: (at: LL) => void;
   }
-  let { e, dist, now, onback, onnear }: Props = $props();
+  let { e, dist, now, onnear }: Props = $props();
   const L = $derived(i18n.locale);
   const p = $derived(e.p);
   /** The meta line 「ラーメン屋 · 渋谷 · 320 m」: the kind cut first (ellipsis), the area and distance kept whole (the list's rows'). */
@@ -93,7 +92,6 @@
 
 <section class="card-level" data-place-card={p.id} {@attach watch}>
   <div class="head" data-scrolled={scrolled || undefined}>
-    <NavButton kind="back" onclick={onback} data-place-back />
     <h2 class="name">{p.name}</h2>
     <NavButton kind="tool" icon="more" popup label={pick(S.more, L)} data-place-more onclick={() => (more = true)} />
   </div>
@@ -128,8 +126,8 @@
   /* pinned in the scroller (sticky: iOS's rubber band carries it with the card, never off it); the scroller's 12 px
      sides (PlacesView .card-wrap) under its paper too, the controls 6 px in as ever; the line only once scrolled */
   .head {
-    position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: var(--hit) minmax(0, 1fr) var(--hit); align-items: center; gap: 2px;
-    margin: 0 -12px; padding: 0 6px 2px; background: var(--surface); box-shadow: 0 1px 0 transparent; transition: box-shadow 0.15s;
+    position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--hit); align-items: center; gap: 2px;
+    margin: 0 -12px; padding: 0 6px 2px 14px; background: var(--surface); box-shadow: 0 1px 0 transparent; transition: box-shadow 0.15s;
   }
   .head[data-scrolled] { box-shadow: 0 1px 0 var(--stitch); }
   .name { margin: 0; font: 700 15px/1.3 var(--font-ui); color: var(--text); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }

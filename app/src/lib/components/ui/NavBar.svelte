@@ -11,7 +11,9 @@
   // (健康 | ごはん's page switch), the title kept as the bar's hidden heading.
   // One size on every sheet: 48px, the title 18 (--fs-talk, --font-ui 700), the NavButtons' 32px discs. `over`: laid
   // over a photo (a trip's hero, a trail's map): no title shown (it stays the bar's name), ‹ ✕ the same discs.
-  // `pad`: at a full-screen sheet's top edge (the info sheets): the safe area's top and sides inside it.
+  // `pad`: at a full-screen sheet's top edge (the info sheets): the safe area's top and sides inside it. `float`: over a
+  // full-bleed map (TrailView, 保存した場所): ‹ ✕ the HUD's world discs at the map chrome's insets (--hud-top, --chrome-x
+  // past the safe area), the title unseen (`over`).
   // The scroll edge: once the content under it is scrolled, a dashed stitch under the bar (an IntersectionObserver on a
   // sentinel at the top of its scroller: the bar's own scrolling ancestor, a paper sheet's, else the first scroller after
   // it in its column; an unpositioned scroller's scroll read instead). The heading takes the focus a level push gives it (tabindex -1: ui-state/levels.svelte.ts).
@@ -43,8 +45,10 @@
     middle?: Snippet | null;
     /** At the screen's top edge: --ui-top above it, the sheet's side padding (and the safe area) beside it. */
     pad?: boolean;
+    /** Over a full-bleed map: world discs at the map chrome's insets, the title unseen. */
+    float?: boolean;
   }
-  let { title = '', onback = null, onclose = null, depth, backTo, closes, sfx = 'back', lead = null, trailing = null, over = false, middle = null, pad = false }: Props = $props();
+  let { title = '', onback = null, onclose = null, depth, backTo, closes, sfx = 'back', lead = null, trailing = null, over = false, middle = null, pad = false, float = false }: Props = $props();
   const back = $derived(depth === 0 ? null : onback);
   const led = $derived((!back && !!lead) || !!trailing || !!middle);
   /** The sheet's discard ask round ✕ (none outside a sheet: at once). */
@@ -110,10 +114,10 @@
   }
 </script>
 
-<div class="navbar" class:led class:over class:pad data-scrolled={scrolled || undefined} {@attach edge}>
-  <span class="side">{#if back}<NavButton kind="back" to={backTo} onclick={back} {sfx} data-nav-back />{:else if lead}{@render lead()}{/if}</span>
-  {#if middle}<div class="mid"><h2 class="sr-only" tabindex="-1">{title}</h2>{@render middle()}</div>{:else if title}<h2 class="ttl" class:sr-only={over} tabindex="-1">{title}</h2>{:else}<span></span>{/if}
-  <span class="side end">{#if trailing}{@render trailing()}{/if}{#if onclose}<NavButton kind="close" to={closes} onclick={() => guard(onclose)} {sfx} data-nav-close />{/if}</span>
+<div class="navbar" class:led class:over class:pad class:float data-scrolled={scrolled || undefined} {@attach edge}>
+  <span class="side">{#if back}<NavButton kind="back" to={backTo} onclick={back} {sfx} {float} data-nav-back />{:else if lead}{@render lead()}{/if}</span>
+  {#if middle}<div class="mid"><h2 class="sr-only" tabindex="-1">{title}</h2>{@render middle()}</div>{:else if title}<h2 class="ttl" class:sr-only={over || float} tabindex="-1">{title}</h2>{:else}<span></span>{/if}
+  <span class="side end">{#if trailing}{@render trailing()}{/if}{#if onclose}<NavButton kind="close" to={closes} onclick={() => guard(onclose)} {sfx} {float} data-nav-close />{/if}</span>
 </div>
 
 <style>
@@ -128,9 +132,12 @@
   }
   .navbar.pad::after { left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); }
   .navbar[data-scrolled]::after { opacity: 1; }
-  .navbar.over::after { display: none; }
-  .side { display: flex; width: var(--hit); }
-  .end { justify-content: flex-end; }
+  .navbar.over::after, .navbar.float::after { display: none; }
+  /* over a map: the world discs (48 hits) at the map chrome's insets */
+  .navbar.float { --hit: calc(var(--disc-world) + 4px); box-sizing: content-box; margin-inline: 0; padding: var(--hud-top) calc(var(--chrome-x) + var(--safe-right)) 0 calc(var(--chrome-x) + var(--safe-left)); }
+  /* (each in its own column: a title hidden for `over` / `float` is out of the grid's flow, ✕ never slides into its place) */
+  .side { grid-column: 1; display: flex; width: var(--hit); }
+  .end { grid-column: 3; justify-content: flex-end; }
   /* one line: a long title ellipsized short of ‹ and ✕ */
   .ttl { margin: 0; min-width: 0; text-align: center; font: 700 var(--fs-talk)/1.2 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ttl:focus { outline: none; }
