@@ -1,0 +1,89 @@
+# TEMPLATE for the umeway/umeway.github.io repo: copy it there as publish.yml in its workflows folder (docs/sharing.md
+# "Viewer", docs/ops/runbook.md "14. The friends' site"). Kept in fitness (huangwaylon/fitness, docs/ops/) so its
+# changes are reviewed with the code it builds.
+#
+# Builds the friends' trail viewer (`npm run build:pub`) from the fitness commit live on island-fund.pages.dev and
+# deploys it at /trails/, beside this repo's own files at the root (the calendar at /ume/ …). The viewer holds no share:
+# a visit reads the relay live (`POST /share`), so this needs no secret. Nightly (the viewer follows fitness's deploys
+# within a day) and by hand (Actions › Publish › Run workflow). This repo: Settings › Pages › Source: GitHub Actions.
+name: Publish
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 18 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: This repo (its own pages)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: site
+          persist-credentials: false
+
+      # (the commit actually deployed, which a green Deploy UI run isn't always: its quiet window defers some)
+      - name: The fitness commit live on its site
+        id: fitness
+        run: |
+          short=$(curl -fsS --max-time 20 "https://island-fund.pages.dev/_app/version.json?t=$(date +%s)" | jq -r '.version // empty' | sed 's/.*\.//')
+          [[ "$short" =~ ^[0-9a-f]{7,40}$ ]] || { echo "island-fund.pages.dev/_app/version.json: no commit"; exit 1; }
+          sha=$(curl -fsS --max-time 20 "https://api.github.com/repos/huangwaylon/fitness/commits/$short" | jq -r '.sha // empty')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "GitHub's API: no commit for $short"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: fitness at that commit (app/, without its big static files but the trails')
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: huangwaylon/fitness
+          ref: ${{ steps.fitness.outputs.sha }}
+          path: fitness
+          persist-credentials: false
+          sparse-checkout: |
+            /app/*
+            !/app/static/
+            /app/static/hiking/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: fitness/app/package-lock.json
+
+      - name: Build the viewer
+        working-directory: fitness/app
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run build:pub
+
+      - name: The site (this repo's pages at the root, the viewer at /trails/)
+        run: |
+          mkdir _site
+          rsync -a --exclude .git --exclude .github --exclude README.md site/ _site/
+          rm -rf _site/trails
+          cp -R fitness/app/build-pub _site/trails
+          # (crawlers read only the root's robots.txt: /trails/ kept out of it, and the page says noindex too)
+          if ! grep -qs '^Disallow: /trails/' _site/robots.txt; then printf 'User-agent: *\nDisallow: /trails/\n' >> _site/robots.txt; fi
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+          retention-days: 1
+
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

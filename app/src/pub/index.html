@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- The friends' trail viewer (docs/sharing.md "The viewer"). Our own origin; the relay's POST /share and its photos
+         (/share/p/); OpenFreeMap's TileJSON and tiles for the 地図 tab (components/map/style.ts TILE_ORIGIN). -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://island-fund-relay.island-fund-relay.workers.dev/share/p/; font-src 'self'; connect-src 'self' https://island-fund-relay.island-fund-relay.workers.dev/share https://tiles.openfreemap.org; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="theme-color" content="#FFF9E3" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>梅ちゃんのトレイル</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

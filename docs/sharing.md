@@ -47,10 +47,17 @@ until when, 閲覧 n回), the ended ones under a fold. ⋯: 共有… · コピ�
 kind, for トレイル the trails (`TrailPick`, a row each with its photos' count, none picked by default), 名前（任意）,
 有効期限 (1年 first). One spelling: 共有 for the thing; リンク only for the URL.
 
-## The viewer (umeway.github.io/trails/)
-A static page on GitHub Pages (the public `umeway/umeway.github.io` repo): reads `#<token>`, `POST /share` on the live relay, shows the list, map and trail pages, photos from
-`/share/p/…` (thumbs in the list, the full picture on a tap). No login, no service worker, `noindex`,
-`referrer no-referrer`. Off, expired or unknown: 「リンクを確認してください」.
+## The viewer
+`https://umeway.github.io/trails/#<token>`: `app/src/pub/`, its own build (`app/vite.pub.config.ts`, `npm run
+build:pub` → `app/build-pub/`, base `/trails/`; no SvelteKit, no service worker). `share.ts` `openShare` is its one
+way in: the token (in memory only), `POST /share`, `sharedTrailsOf`; a guide trail's `SHARE_GUIDE_FIELDS`, track and
+Wikimedia photo from the build (never AllTrails' pictures), a hike's from the snapshot, photos by `sharePicPath`. No
+token: 「リンクを確認してください」; gone: 「この共有は終了しました」; busy: 「混み合っています…」 and a retry. JA/EN.
+リスト · 地図 (TrailsMap, lazy with MapLibre) · a trail's page (the app's StatStrip, AccessBadges, ElevCard, PhotoPager).
+CSP `<meta>` (the relay's `/share` and `/share/p/`, the tiles), `no-referrer`, `noindex`; first load ~74 KB gz JS.
+Tests: `src/pub/share.test.ts`, `npm run e2e:pub` (the relay mocked; not in the gate). **The site:** umeway's
+`publish.yml` ([template](ops/umeway-publish.yml), [README](ops/umeway-README.md)): nightly and by hand; no secrets; builds from the fitness commit live on island-fund.pages.dev and deploys umeway's own files with
+the viewer at `/trails/` (root `robots.txt`: `Disallow: /trails/`).
 
 ## Guardrails
 All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):

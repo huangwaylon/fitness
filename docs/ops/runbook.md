@@ -198,3 +198,9 @@ How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; i
 | `crash`, `publish`, `update`, `reverted` | the job's log, fix, dispatch or (3) |
 | `deploy_failed` | `gh run rerun <id>` or undo (2) |
 | `late` (none in 8 days), `stuck` (a run > 2 days, or `running` 8 h with no run) | `gh run cancel <id>` if stuck; dispatch |
+
+## 14. The friends' site
+`https://umeway.github.io/trails/` ([sharing](../sharing.md#the-viewer)) reads the relay live: a share's change shows at
+once. The site is umeway's **Publish** workflow ([`umeway-publish.yml`](umeway-publish.yml)): nightly
+(03:17 JST) or by hand (`gh workflow run publish.yml -R umeway/umeway.github.io`); no secrets; Pages source
+**GitHub Actions**. Locally: `npm run build:pub && npx vite preview -c vite.pub.config.ts`, open `/trails/#<token>`.

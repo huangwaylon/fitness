@@ -11,3 +11,4 @@ playwright-results.json
 coverage/
 # the e2e shards' test lists (scripts/e2e-shards.ts plan: written by CI)
 shards/
+build-pub/
