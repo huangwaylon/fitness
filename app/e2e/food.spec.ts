@@ -68,6 +68,13 @@ async function expectSlimFoot(page: Page, verb = '[data-done]') {
   expect(f.height).toBeLessThanOrEqual(52);
   expect(f.x + f.width - (v.x + v.width)).toBeLessThanOrEqual(24); // at the trailing edge (the content's)
   expect(v.width).toBeLessThan(f.width * 0.6);
+  // each of its buttons drawn 36 but its hit 44 tall (its ::after): a tap 3px over or under its box still lands on it
+  const reach = await foot.evaluate((el) => [...el.querySelectorAll('.btn')].map((b) => {
+    const r = b.getBoundingClientRect(), x = (r.left + r.right) / 2;
+    return [r.top - 3, r.bottom + 3].every((y) => b.contains(document.elementFromPoint(x, y)));
+  }));
+  expect(reach.length).toBeGreaterThan(0);
+  expect(reach).not.toContain(false);
 }
 
 test('ごはん is けんこう’s second tab (no bowl in the HUD); search ごはん, add 茶碗1杯 to 朝ごはん, the day’s total goes up', async ({ page }) => {

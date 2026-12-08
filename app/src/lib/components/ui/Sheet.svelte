@@ -404,13 +404,15 @@
     padding: 10px calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left));
     background: linear-gradient(transparent, var(--surface) 30%);
   }
-  /* `verb`: the form's slim bar, 48 with its padding (its button 36 + its small lip), the verb at its end (or its width) */
+  /* `verb`: the form's slim bar, 48 with its padding (its button 36 + its small lip, its hit 44), the verb at its end (or its width) */
   .foot.slim {
     display: flex; justify-content: flex-end; padding-top: 4px; padding-bottom: calc(6px + var(--safe-bottom));
     background: var(--surface); box-shadow: 0 -1.5px 0 var(--line-soft, rgb(0 0 0 / .08));
   }
   dialog:global([data-kb-open]) > .foot.slim { padding-bottom: 6px; }
-  .foot.slim .btn { min-height: 36px; margin: 0; padding: 0 20px; box-shadow: inset 0 0 0 2px var(--lip-c), 0 var(--lip-s) 0 var(--lip-c); }
+  /* (drawn 36, its hit 44: an ::after 4px over and under it, inside the bar's padding) */
+  .foot.slim .btn { position: relative; min-height: 36px; margin: 0; padding: 0 20px; box-shadow: inset 0 0 0 2px var(--lip-c), 0 var(--lip-s) 0 var(--lip-c); }
+  .foot.slim .btn::after { content: ''; position: absolute; inset: -4px 0; }
   .foot.slim .btn:is(:disabled, [aria-disabled='true']) { box-shadow: none; transform: translateY(2px); }
   .foot.slim.wide .btn { width: 100%; }
   /* The top panel: paper (--surface) so its cream cards have a body; a non-scrolling flex column whose `.panel-body`
