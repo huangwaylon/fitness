@@ -46,7 +46,9 @@
     ["src/lib/i18n/kenkou*", ["health", "gym", "food-open"]],
 
     ["src/routes/gym/**", ["gymbot-link"]],
-    ["src/lib/components/shares/**", ["share"]],
+    ["src/lib/components/shares/**", ["share", "calendar"]],
+    ["src/lib/components/calendar/**", ["calendar", "share"]],
+    ["src/lib/i18n/calendar*", ["calendar"]],
     ["src/lib/i18n/share*", ["share"]],
     ["src/lib/sync/picQueue*", ["food-photo*", "hiking-photos"]],
     ["src/lib/components/ui/PhotoPager*", ["place-details", "hiking-photos"]],

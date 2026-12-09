@@ -17,6 +17,7 @@ import jaCalboard from './calboard.ja.json';
 import jaWed from './wedding.ja.json';
 import jaTodo from './todo.ja.json';
 import jaShare from './share.ja.json';
+import jaCal from './calendar.ja.json';
 import jaMoney from './money.ja.json';
 import jaNames from './catch.ja.json';
 import jaGym from './gym.ja.json';
@@ -36,7 +37,7 @@ const keyed = (prefix: string, table: Record<string, string>) => Object.fromEntr
 const jaEnglish = keyed('english', jaEnglishTable());
 const jaSugoroku = { ...keyed('sugoroku', jaSugorokuTable()), ...keyed('speech', jaSpeechTable()) };
 
-const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaTravel, ...jaLink, ...jaCalboard, ...jaWed, ...jaTodo, ...jaShare, ...jaMoney, ...jaGym, ...jaIts, ...jaBots, ...jaRooms, ...jaVisitors, ...jaEnglish, ...jaSugoroku };
+const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaTravel, ...jaLink, ...jaCalboard, ...jaWed, ...jaTodo, ...jaShare, ...jaCal, ...jaMoney, ...jaGym, ...jaIts, ...jaBots, ...jaRooms, ...jaVisitors, ...jaEnglish, ...jaSugoroku };
 
 /** The world's keys: shown on the island or in a room (a line, a bubble, a sign, a notice, the HUD), or
  *  an official name (NH's names, as the game writes them). Every other key is a sheet's. */

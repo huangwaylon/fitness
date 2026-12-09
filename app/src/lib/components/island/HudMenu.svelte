@@ -2,7 +2,7 @@
   // The HUD menu, the cluster's right end (docs/design.md "Island" Menu): a 44px cream disc with NH's leaf (the toggle;
   // aria-expanded) that drops a cream card under it: a fixed grid of coloured tiles (ui-state/menuGrid.ts, the user's
   // B1 of 2026-11-25), three rows under small labels: 毎日 (やること, 英語, ベル), お出かけ (旅行, 地図, 登山), ほか (結婚式,
-  // ボット, a member's お金), then 設定 as a regular tile on a row of its own with no label (the user, 2026-11-28: ボット
+  // ボット, a member's お金), then カレンダー, 共有 and 設定 as regular tiles on a row of their own with no label (the user, 2026-11-28: ボット
   // back on the menu, out of 設定; 2026-11-29: 設定 a tile, not a header gear). Each tile its own hue (tokens.css --tile-*), a white line icon,
   // its name under it in kanji. ベル (my wallet; the guest's 0) shows its number on its icon's corner and opens the panel
   // (ごほうび); ボット (a phone with a bot) carries the worst bot's 「!」 while one needs a person (every bot read as the
@@ -27,6 +27,7 @@
   import { botTabs, botsSheet } from '../bots/open.svelte.ts';
   import { moneySheet } from '../finance/open.svelte.ts';
   import { openShares } from '../shares/open.svelte.ts';
+  import { openCalendars } from '../calendar/open.svelte.ts';
   import { refresh, worstOf } from '../bots/summary.svelte.ts';
   import StatusDot from '../bots/StatusDot.svelte';
   import { week } from '#lib/store/week.svelte.ts';
@@ -121,9 +122,9 @@
   /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's; 設定's is the page's own, no chunk). */
   const OPEN: Record<MenuItem, () => void> = {
     todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => travelSheet.show(), places: () => placesSheet.show(),
-    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), shares: () => openShares(), settings: () => onsettings?.()
+    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), calendar: openCalendars, shares: () => openShares(), settings: () => onsettings?.()
   };
-  const CHUNK: Partial<Record<MenuItem, SheetChunk>> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money', shares: 'shares' };
+  const CHUNK: Partial<Record<MenuItem, SheetChunk>> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money', calendar: 'calendar', shares: 'shares' };
 
   /** A tile touched down: its sheet's chunk on its way before the tap lands. */
   const ahead = (k: SheetChunk) => void prefetchSheet(k);
@@ -191,6 +192,9 @@
     {:else if id === 'money'}
       <!-- a がま口 purse: the frame's two clasps, the bag -->
       <path d="M5 10.5h14l-1 8.2A2.5 2.5 0 0 1 15.5 21h-7A2.5 2.5 0 0 1 6 18.7Z" /><path d="M7.5 10.5a4.5 4.5 0 0 1 9 0" /><circle cx="10.6" cy="5.2" r="1.3" /><circle cx="13.4" cy="5.2" r="1.3" /><path d="M10 15.5h4" />
+    {:else if id === 'calendar'}
+      <!-- a page of a calendar, its two rings, a ✓ on it -->
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="m8.6 15 2.4 2.4 4.4-4.6" />
     {:else if id === 'shares'}
       <!-- the share discs' mark (ui/Icon share): a box, an arrow out of it -->
       <path d="M12 3v12" /><path d="m8 7 4-4 4 4" /><path d="M8 11H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2" />

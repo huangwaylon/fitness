@@ -19,6 +19,7 @@
   "share.endedOff": "Turned off · {date}",
   "share.expiry": "Expires after",
   "share.first": "first {date}",
+  "share.kind.calendar": "Calendar",
   "share.kind.trails": "Trails",
   "share.kind.trips": "Trips",
   "share.kindPick": "What to share",
@@ -48,6 +49,7 @@
   "share.unnamed": "Share ({date})",
   "share.views": "{n} views (about {u} people)",
   "share.visits": "Visits",
+  "share.what.calendar": "Finding a date: “{title}”",
   "share.what.trails": "Every trail, with its photos (anyone’s)",
   "share.what.trips": "The whole trips page (bookings stay hidden)"
 }

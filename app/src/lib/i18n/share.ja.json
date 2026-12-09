@@ -19,6 +19,7 @@
   "share.endedOff": "無効 · {date}",
   "share.expiry": "有効期限",
   "share.first": "最初 {date}",
+  "share.kind.calendar": "カレンダー",
   "share.kind.trails": "トレイル",
   "share.kind.trips": "旅行",
   "share.kindPick": "共有するもの",
@@ -48,6 +49,7 @@
   "share.unnamed": "共有（{date}作成）",
   "share.views": "閲覧 {n}回（約{u}人）",
   "share.visits": "閲覧の記録",
+  "share.what.calendar": "「{title}」の日程調整",
   "share.what.trails": "すべてのトレイルと、その写真（だれのものも）",
   "share.what.trips": "旅行のページ全体（予約番号などは非公開のまま）"
 }

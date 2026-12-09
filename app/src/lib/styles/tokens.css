@@ -58,6 +58,7 @@
   --tile-hiking: var(--c-moss);
   --tile-wedding: color-mix(in srgb, var(--c-rose) 60%, color-mix(in srgb, var(--c-grape), var(--c-coral-text)));
   --tile-bots: var(--c-slate); --tile-settings: var(--c-edge);
+  --tile-calendar: #1F6F78; /* カレンダー: a deep teal under the white calendar, darker than お金's (5.8:1 to white) */
   --tile-shares: color-mix(in srgb, var(--c-coral-text) 85%, var(--c-gold)); /* 共有: a terracotta, 4.9:1 to white */
   --tile-money: #2E8484; /* お金 (a member's ほか): a deep teal under the white purse, never ベル's gold (4.4:1 to white) */
   --pfc-tint-1: 18%; --pfc-tint-2: 40%; /* きろく's P · F · C tints: their colour's share over the card */

@@ -180,10 +180,10 @@
     return i18n.locale === 'ja' ? `${md(d)}（${weekdayOf(d)}）` : `${weekdayOf(d)} ${md(d)}`;
   };
   const whenOf = (iso: string) => `${dayOf(iso)} ${clockAt(Date.parse(iso))}`;
-  const nameOf = (r: ShareRow) => r.label || t('share.unnamed', { date: slash(r.at) });
+  const nameOf = (r: ShareRow) => r.label || r.name || t('share.unnamed', { date: slash(r.at) });
   const whoOf = (by: string) => (week.view && (by === 'A' || by === 'B' || by === 'G') ? villagerNameOf(week.view, by) : by);
   const endedOf = (r: ShareRow) => (r.off ? t('share.endedOff', { date: slash(r.off) }) : t('share.endedExp', { date: slash(r.exp) }));
-  const KIND_ICON = { trips: 'plane-takeoff', trails: 'mountain' } as const;
+  const KIND_ICON = { trips: 'plane-takeoff', trails: 'mountain', calendar: 'calendar' } as const;
   /** ✕ from a level: through the sheet's guard (a half-filled 新しい共有 asks first: NewShare's guardForm). */
   let sheet: { guard(run: () => void): void } | undefined = $state();
   const close = () => (sheet ? sheet.guard(() => (open = false)) : (open = false));
@@ -196,7 +196,7 @@
       <button type="button" class="main" aria-expanded={shown === r.id} data-share-open data-sfx="tick" onclick={() => void toggle(r)}>
         <span class="kd" data-share-kind-label>{kindName(r.kind, t)}</span>
         <span class="nm" data-share-name>{nameOf(r)}</span>
-        <span class="what" data-share-what><Phrases text={whatOf(r.kind, t)} /></span>
+        <span class="what" data-share-what><Phrases text={whatOf(r.kind, t, r.name)} /></span>
         <span class="meta">{over ? endedOf(r) : t('share.meta', { who: whoOf(r.by), date: slash(r.exp) })}</span>
         <span class="views" data-share-views={r.views}>{r.views ? `${t('share.views', { n: r.views, u: r.uniq })}${r.last ? ` · ${t('share.last', { date: dayOf(r.last) })}` : ''}` : t('share.noViews')}</span>
       </button>

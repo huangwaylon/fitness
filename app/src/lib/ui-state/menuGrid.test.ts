@@ -1,5 +1,5 @@
 // The leaf menu's fixed grid (ui-state/menuGrid.ts): the rows and their order, every tile named, ボット only with a bot,
-// お金 only a member's, 共有 and 設定 tiles on a row of their own (no label).
+// お金 only a member's, カレンダー, 共有 and 設定 tiles on a row of their own (no label).
 import { describe, expect, it } from 'vitest';
 import { GROUP_LABEL, MENU_LABEL, menuGrid } from './menuGrid.ts';
 import jaCore from '#lib/i18n/ja.json';
@@ -10,15 +10,15 @@ import enIsland from '#lib/i18n/island.en.json';
 const en = { ...enCore, ...enIsland };
 
 describe('menuGrid', () => {
-  it("three rows of three on a member's phone with a bot, then 共有 and 設定 on a row with no label (the guest's too)", () => {
+  it("three rows of three on a member's phone with a bot, then カレンダー, 共有 and 設定 on a row with no label (the guest's too)", () => {
     expect(menuGrid(true, true).map((g) => [g.id, g.items])).toEqual([
       ['daily', ['todo', 'english', 'bells']],
       ['out', ['travel', 'places', 'hiking']],
       ['other', ['wedding', 'bots', 'money']],
-      ['app', ['shares', 'settings']]
+      ['app', ['calendar', 'shares', 'settings']]
     ]);
     expect(GROUP_LABEL.app).toBeUndefined();
-    for (const bots of [true, false]) for (const money of [true, false]) expect(menuGrid(bots, money).at(-1)).toEqual({ id: 'app', items: ['shares', 'settings'] });
+    for (const bots of [true, false]) for (const money of [true, false]) expect(menuGrid(bots, money).at(-1)).toEqual({ id: 'app', items: ['calendar', 'shares', 'settings'] });
   });
 
   it('a phone with no bot (demo mode) has no ボット; the rest stays where it is', () => {

@@ -13,8 +13,9 @@ export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visi
 type T = typeof import('#lib/i18n/index.ts').t;
 /** A kind's name (旅行 · トレイル). */
 export const kindName = (kind: ShareKind, t: T): string => t(`share.kind.${kind}`);
-/** What a share shows, a line a kind: the whole trips page, or every trail with every photo. */
-export const whatOf = (kind: ShareKind, t: T): string => t(`share.what.${kind}`);
+/** What a share shows, a line a kind: the whole trips page, every trail with every photo, or a calendar's 日程調整
+ *  (`title`: its calendar's, share_list's `name`). */
+export const whatOf = (kind: ShareKind, t: T, title: string | null = null): string => t(`share.what.${kind}`, kind === 'calendar' ? { title: title ?? '' } : undefined);
 
 /** An action refused, in words: the cap, offline, else もう一度. */
 export const failText = (e: { error: string; detail?: string }, t: T): string => t(e.detail === 'cap' ? 'share.cap' : e.error === 'offline' ? 'share.offline' : 'share.saveFailed');

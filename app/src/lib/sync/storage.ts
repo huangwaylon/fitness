@@ -60,6 +60,9 @@ export const LIVE = {
   /** `{ v, s, build, os, ring, pending, day }`: the phone's log (sync/log.ts): its events not yet sent, the batches the
    *  relay hasn't acked, today's count. Dropped first when storage is full. */
   log: 'island.log',
+  /** `{ me, pending }` under `island.calMe.<id>`: a カレンダー's last name picked on this phone and its marks not sent
+   *  (components/calendar/appIO.ts calStore). */
+  calMe: 'island.calMe',
   /** `1`: お金's /money page was let go here (この端末を外す in a browser tab, which shares this storage with the island:
    *  components/finance/standalone.svelte.ts) — it asks for a code again, the island's key left as it was. */
   moneyOff: 'island.moneyOff'

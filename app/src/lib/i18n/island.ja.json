@@ -444,6 +444,7 @@
   "cast.role.none": "島には来ない",
   "zukan.kind.cast": "なかま",
   "cast.count": "{n}人",
+  "panel.calendar": "カレンダー",
   "panel.shares": "共有",
   "state.saveFailed": "あとでもう一度お試しください",
   "state.storageFull": "端末の空き容量がいっぱいです。記録は島に届きますが、同期が終わるまでアプリを開いたままにしてください",
