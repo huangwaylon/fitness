@@ -18,7 +18,7 @@ import type { FishPhase, Relayed } from '#lib/contract/live-protocol.ts';
 import type { Fish, Line } from './critterTypes.ts';
 
 /** What the lines ask of the critters. */
-export interface Lined {
+interface Lined {
   /** My line (null: none out). */
   line(): MyLine | null;
   fish(): Fish[];

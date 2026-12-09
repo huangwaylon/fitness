@@ -7,7 +7,6 @@ import { blockShadow, tapCovered } from './clear.ts';
 import { navOf, reachable } from './nav.ts';
 import RECORD from './record-2026-11-03.json' with { type: 'json' };
 import { layoutOpOf, mergeLayout } from '#lib/contract/layout.ts';
-import { migratedId, migrationOps } from './migrate.ts';
 import { codeOf, tileAt, tileMid } from './grid.ts';
 import { loadOutdoor, outdoorReady } from './outdoor.ts';
 import type { LayoutEntry } from '#lib/contract/layout.ts';
@@ -273,23 +272,6 @@ describe('retired marks, the old fixed visitors’ spot (spot variant "stage") a
     expect(stageOf(g)).toEqual(stageOf(withChanges(l, { set: [{ id: 'o9', k: 'flower', x: 9, z: 31, f: 0, s: 'c1' }] })));
     const j = toJson(l), read = fromJson({ ...j, objects: [...j.objects, gs] });
     expect([read !== null, read?.objects.has('o4'), read?.objects.size]).toEqual([true, false, l.objects.size]);
-  });
-});
-
-describe('the old decorations into the layout, once (migrate.ts)', () => {
-  const placed = [
-    { id: 'dabc1234', item: 'tanuki', x: 120, z: 400, f: 1 as const, at: 1_800_000_000_000, who: 'A' as const },
-    { id: 'dbbb1234', item: 'brick-well', x: 200, z: 900, f: 0 as const, at: 1_800_000_000_100, who: 'B' as const }
-  ];
-  test('mine only, on its tile, おく moved back; never twice; none for the guest (it placed none)', () => {
-    const ops = migrationOps(new Map(), placed, 'A');
-    expect(ops).toHaveLength(1);
-    expect(ops[0]).toMatchObject({ sc: 'o', id: migratedId('dabc1234'), k: 'tanuki', f: 1 });
-    const b = migrationOps(new Map(), placed, 'B')[0] as { z: number };
-    expect(-90 + b.z * 30 + 30).toBeGreaterThan(900 + 400);
-    const m = new Map<string, LayoutEntry>([[`o|${migratedId('dabc1234')}`, { ...ops[0], who: 'A' } as LayoutEntry]]);
-    expect(migrationOps(m, placed, 'A')).toEqual([]);
-    expect(migrationOps(new Map(), placed, 'G')).toEqual([]);
   });
 });
 

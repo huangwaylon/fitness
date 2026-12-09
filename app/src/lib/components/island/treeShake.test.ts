@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '#lib/random.ts';
 import {
   BUG_ODDS, NEST_GAP_MS, NEST_ODDS, apart, dropAt, dropSpot, dropSpots, sceneryTrees, SHAKE_WINDOW_MS, SWARM_MS, WOOD_A_DAY, WOOD_ODDS, WOODS, bearsCoconuts, dropIds, fallen,
-  legacyDropIds, liesUnder, goalTree, lastNestOf, netsSwarm, shakeDrop, shakeTap, shakenBug, treeById, wireDrop, woodFall, woodId, woodOut, woodTree, type Ground
+  liesUnder, goalTree, lastNestOf, netsSwarm, shakeDrop, shakeTap, shakenBug, treeById, wireDrop, woodFall, woodId, woodOut, woodTree, type Ground
 } from './treeShake.ts';
 import type { Put } from '#lib/sync/world-day.ts';
 import { BUGS, pickBug } from '#lib/world/critters.ts';
@@ -144,10 +144,6 @@ describe("the day's shakes (shared by both phones)", () => {
     expect(dropIds([theirs, mine], 0)[0]).not.toBe(before);
     // an editor tree's id (o + base-36 time + 3) still fits the relay's 32-character id
     expect(dropIds([{ ...mine, tree: 'omh7k2x1qa3f' }], 0)[0].length).toBeLessThanOrEqual(32);
-  });
-  it('a claim an older app made under the positional id still takes the drop', () => {
-    expect(shakes.map((_, i) => legacyDropIds(shakes, i))).toEqual([['br:oak-k1:0'], [], ['ws:oak-k1:0'], ['br:oak-k1:1'], ['dg:cedar-k1:0'], ['br:goal-B:0']]);
-    expect(fallen(shakes, treeById, pickedOnly('br:oak-k1:1')).map((f) => f.id)).not.toContain('br:oak-k1:B4');
   });
   it('the nest rule and the coconuts read the day', () => {
     expect(lastNestOf(shakes, 'oak-k1')).toBe(3);

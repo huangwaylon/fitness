@@ -7,8 +7,9 @@
   // gestures.ts': one finger scrolls along the island (z only, a free fling), two pinch the zoom; nothing else moves the
   // camera. Its own chunk with three.js.
   import { onMount, untrack } from 'svelte';
-  import { art, artUrl, isMark, reactionArt, villagerArt, villagerEmote } from '#lib/art.ts';
-  import { fxImg } from './fxArt.ts';
+  import { art, artUrl, villagerArt } from '#lib/art.ts';
+  import { withImg } from './fxArt.ts';
+  import { createOverheads } from './villagerFrame.ts';
   import { NH_LIFT } from './blank.ts';
   import { resolveLook } from '#lib/villagers/look.ts';
   import type { Look as Worn } from '#lib/contract/look.ts';
@@ -59,9 +60,8 @@
   import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Vector3, type Object3D, type WebGLRenderer } from 'three';
   import type { FxKind } from './effects.ts';
   import { pace, SLOW_PX, walkFast } from './pace.ts';
-  import { anglerOf, floatWants, onAngle } from './fishing3d.ts';
-  import { OVER_U, POP_IN_MS } from './biteMark.ts';
-  import { BITE_WINDOW_MS } from '#lib/world/fishing.ts';
+  import { floatWants, onAngle } from './fishing3d.ts';
+  import { OVER_U } from './biteMark.ts';
   import { site } from '../island/site.svelte.ts';
   import { boxOf, controlsOf, fxLog, type Actor, type GoalRow, type BoxKind, type Critter, type Dive } from '../island/probe.ts';
   import type { VisitorRow } from '../island/visitor.svelte.ts';
@@ -86,14 +86,11 @@
   import { homeTod } from './home.ts';
   import { createBuilt } from './built.ts';
   import { lookOf } from './groundLook.ts';
-  import { POND_Y } from './pond.ts';
+  import { islandWaters } from './waterAt.ts';
   import { wetLift } from './swim.ts';
-  import { pondOval, pondPlaces } from '#lib/layout/ponds.ts';
   import { washAt } from '#lib/layout/swash.ts';
-  import { inOval } from '#lib/world/world.ts';
   import { extentOf, midXOf, type Layout } from '#lib/layout/model.ts';
-  import { GRASS_Y, SEA_Y as LAYOUT_SEA_Y, WATER_DROP as LAYOUT_DROP, fieldOf } from '#lib/layout/height.ts';
-  import { TIER_H, TILE } from '#lib/layout/grid.ts';
+  import { TILE } from '#lib/layout/grid.ts';
   import { drawOff, testHooks } from '#lib/ui-state/testMode.ts';
   import { releaseWorker } from '#lib/ui-state/swLate.ts';
   import { timers } from '../island/timers.ts';
@@ -259,86 +256,6 @@
     const m = 20 + p.k * VILLAGER.h;
     return p.depth > 1 && p.depth < b.depth - 4 && p.sx > -m && p.sx < cw + m && p.sy > -m && p.sy < ch + m;
   }
-  /** The villagers' emotes over the head (R4 step 8: they have no DOM): a mark (NH's ♪ ♥ ✦ ！ sweat zzz) as its model, a
-   *  reaction (glee, love, surprise…) or the ？ its picture popping in and out (Emote.svelte's float, at the size the
-   *  visitors' are); over a model's head, or a card's top. */
-  const MARK3: Record<string, true> = { sparkle: true, heart: true, note: true, zzz: true, bang: true, sweat: true };
-  const markAt: Record<string, { n: number; t: number }> = {};
-  const headV = new Vector3();
-  function marks3(e: Island3, t: number, slot: string, x: number, z: number) {
-    const a = actors[slot as keyof typeof actors];
-    if (!a.emote) return;
-    const was = markAt[slot];
-    // once each; a held one (a sleeper's, a surprise held) again as the last fades
-    if (was && was.n === a.emoteN && !(a.emoteHold && t - was.t > 2000)) return;
-    // (a held one's repeats are ambience: they play at the ambient rate)
-    const again = !!was && was.n === a.emoteN;
-    markAt[slot] = { n: a.emoteN, t };
-    // over the head (NH's head joint is at the head's base: its top about as high again)
-    const hb = vil3?.head(slot), feet = feetOf(x, z);
-    const lift = hb ? (hb.getWorldPosition(headV).y - feet) * 2 + 10 : VILLAGER.h + 10;
-    const em = villagerEmote(a.emote), m = isMark(em) ? em.slice(5) : null;
-    if (m && MARK3[m]) e.fx('mark', x, z, lift, { v: m, ms: 2200, tag: again ? 'mark' : undefined });
-    else e.fx('art', x, z, lift + 12, withImg({ v: 'emote', art: m ? `mark:${m}` : reactionArt(em), size: 26, ms: 2200 }));
-    fxFired?.add(m && MARK3[m] ? 'mark' : 'art', x, z, m ?? em, performance.now());
-  }
-  /** What a villager wears for a while, drawn flat over it (R4 step 8: the 2D figure's are gone): Jack's trick's party
-   *  nose glasses on its face (a model's head, a step toward the camera), a birthday hat on a card's head (a model
-   *  wears its own). Each held while it's worn (effects.ts `art` 'float', following it), by `<slot>:<what>`; `wearing`
-   *  is the frame's (villagerCards fills it). */
-  const worn = new Set<string>(), wearing = new Set<string>();
-  function wear(e: Island3, c: Cast, card: boolean) {
-    const glasses = `${c.id}:glasses`, hat = `${c.id}:hat`;
-    if (c.shown && c.tricked) wearing.add(glasses);
-    if (c.shown && card && c.hat) wearing.add(hat);
-    for (const key of [glasses, hat]) {
-      if (!wearing.has(key)) {
-        worn.delete(key);
-        continue;
-      }
-      if (worn.has(key)) continue;
-      worn.add(key);
-      const isHat = key === hat, held = () => wearing.has(key);
-      const follow = (): readonly [number, number, number] => {
-        const [px, pz] = livePos(c.id), hb = isHat ? null : vil3?.head(c.id), yaw = isHat ? null : vil3?.yaw(c.id);
-        // (the glasses at the eyes, a little over the head joint, a step out the way its face looks: from behind, its
-        // head hides them; a card's hat on its top, a card faces the camera)
-        if (!hb || yaw == null) return [px, pz - 9, isHat ? VILLAGER.h * 0.98 : VILLAGER.h * 0.66];
-        // (NH's head joint is at the head's base, the head about as tall again: the eyes ~0.35 up it, its face ~0.3 out)
-        const hh = hb.getWorldPosition(headV).y - feetOf(px, pz);
-        return [px + Math.sin(yaw) * hh * 0.3, pz - Math.cos(yaw) * hh * 0.3, hh * 1.35];
-      };
-      const [fx, fz, fl] = follow();
-      e.fx('art', fx, fz, fl, withImg({ v: 'float', art: isHat ? (c.hat ?? '') : 'trick-glasses', size: VILLAGER.h * (isHat ? 0.24 : 0.15), held, follow }));
-      fxFired?.add('art', fx, fz, isHat ? 'hat' : 'glasses', performance.now());
-    }
-  }
-  // ---- the bite's 「！」 (world3d/biteMark.ts): over each angler's head while its fish bites (mine, and the others' as
-  // their phones tell it: fishing3d.ts), on its head as it's posed this frame ----
-  const biteAt = new Vector3();
-  /** The e2e's: a villager's 「！」 held up (its anchor as a bite's), whatever its line; null: the anglers' own. */
-  let pinned: string | null = null;
-  /** This frame's cast (villagerCards' read; bites runs after it in the frame: one read a frame, not two). */
-  let castFrame: ReturnType<typeof cast> = [];
-  function bites(e: Island3) {
-    const now = performance.now();
-    for (const c of castFrame) {
-      // (while it bites, the window at most; a bite reeled in at once still pops in whole: the others' phones may hear
-      // the bite and the reel in one go)
-      const a = anglerOf(c.id), since = now - a.bite;
-      const on = c.shown && (pinned === c.id || (since < BITE_WINDOW_MS && (a.phase === 'bite' || since < POP_IN_MS)));
-      if (!on) {
-        e.bite(c.id, null);
-        continue;
-      }
-      // its 3D model's head; a card's (no model, or loading): over the card's top
-      if (!vil3?.overHead(c.id, biteAt)) {
-        const [x, z] = livePos(c.id);
-        biteAt.set(x, feetOf(x, z) + VILLAGER.h + OVER_U, -z);
-      }
-      e.bite(c.id, biteAt);
-    }
-  }
   // ---- the day's visitor: NH's model (world3d/villagers.ts, slot 'visitor'; Reese's Cyrus 'visitor:b'), posed by the
   // director's 'visitor' actor as the villagers are by theirs; its two specs kept and written over (no allocation a frame) ----
   const visSpecs: VSpec[] = ['visitor', 'visitor:b'].map((slot) => ({
@@ -396,26 +313,12 @@
     s.yaw = v.yaw;
     s.asleep = !!v.asleep?.();
     s.seen = !eng || onScreen(eng, x, z);
-    if (eng && s.slot !== 'visitor:b') visEmote(eng, s.slot, v.actor ?? 'visitor', x, z, shown && s.seen, s.lift);
+    if (eng && s.slot !== 'visitor:b') over.visEmote(eng, s.slot, v.actor ?? 'visitor', x, z, shown && s.seen, s.lift);
   }
-  /** A visitor's or K.K.'s emote over its head (their DOM's gone, R4 step 7), once each (its emoteN): a mark as the
-   *  villagers' (marks3: NH's models; the ？ drawn), a reaction its official picture popping in and out (Emote.svelte's
-   *  float). */
-  const visEmoteAt: Record<string, number> = {};
   /** The e2e's log of the flourishes fired (__world3d.fxLog: fx3d's, the visitors' emotes, the held emitters'). */
   let fxFired: ReturnType<typeof fxLog> | null = null;
-  function visEmote(e: Island3, slot: string, actor: 'visitor' | 'kk', x: number, z: number, shown: boolean, lift: number) {
-    const a = actors[actor];
-    if (!a.emote || visEmoteAt[slot] === a.emoteN) return;
-    visEmoteAt[slot] = a.emoteN;
-    if (!shown) return;
-    const em = villagerEmote(a.emote), hb = vil3?.head(slot), feet = feetOf(x, z);
-    const top = (hb ? (hb.getWorldPosition(headV).y - feet) * 2 : VILLAGER.h) + lift + 10;
-    const m = isMark(em) ? em.slice(5) : null;
-    if (m && MARK3[m]) e.fx('mark', x, z, top, { v: m, ms: 2200 });
-    else e.fx('art', x, z, top + 12, withImg({ v: 'emote', art: m ? `mark:${m}` : reactionArt(em), size: 26, ms: 2200 }));
-    fxFired?.add(m && MARK3[m] ? 'mark' : 'art', x, z, m ?? em, performance.now());
-  }
+  /** What's drawn over the characters' heads (villagerFrame.ts: their marks, a worn trick or hat, a bite's 「！」). */
+  const over = createOverheads({ vil3: () => vil3, feetOf: (x, z) => feetOf(x, z), log: () => fxFired });
   const onV3 = (v: V3, x: number, z: number, shown: boolean) => {
     if (v.actor === 'kk') {
       visSpec(kkSpec, v.id, x, z, v, shown);
@@ -469,7 +372,8 @@
     eachV3(world, onV3);
     for (let i = 0; i < visN; i++) specs.push(visSpecs[i]);
     if (kkOn && (kkLoad ||= kkSpec.shown)) specs.push(kkSpec);
-    const people = (castFrame = cast());
+    const people = cast();
+    over.castFrame = people;
     // (the asleep guest's model only after the launch's first whole frame: guestLate)
     if (guestLate && (!boot || boot.marks().shown || boot.spoiled() || t - lateFrom > GUEST_LATE_MAX_MS)) guestLate = false;
     // each person's model and spot once a frame (both loops read them), into arrays and specs kept from frame to frame
@@ -518,7 +422,7 @@
     vilAmbient = r.ambient;
     // (waiting on the launch's first whole frame: a frame soon to look again, however still the island)
     vilWake = guestLate ? Math.min(r.wake, 250) : r.wake;
-    wearing.clear();
+    over.wearing.clear();
     for (let i = 0; i < people.length; i++) {
       const c = people[i], a = actors[c.id], p = ps[i], look = resolveLook({ villager: p.villager, person: c.person });
       const [x, z] = at[i];
@@ -533,8 +437,8 @@
       const core = sz ? (sz.map((v) => Math.ceil(Math.max(v, least) * 2) / 2) as [number, number]) : null;
       const flat = !core && c.shown ? art(villagerArt(look.id) ?? '') : null;
       vilTap(c.id, core ? [x, z, core[0], core[1]] : c.shown ? [x, z, flat ? (VILLAGER.h * flat.w) / flat.h : VILLAGER.h * 0.8, VILLAGER.h] : null, !!c.seat, !core);
-      if (c.shown) marks3(eng, t, c.id, x, z);
-      wear(eng, c, card);
+      if (c.shown) over.mark(eng, t, c.id, x, z);
+      over.wear(eng, c, card);
       // (a player: nothing till its model is in, never its villager's render; nor the asleep guest: its model only)
       const base = c.shown && card && p.kind === 'villager' && !(p.has3d && dozing(c)) && !inFocusWay(x, z) ? artCard(villagerArt(look.id) ?? '', VILLAGER.h) : null;
       if (!base) {
@@ -560,8 +464,6 @@
     return moving;
   }
 
-  /** An `art` flourish's picture from its art key (fxArt.ts). */
-  const withImg = <O extends { art?: string }>(o: O) => (o.art ? { ...o, img: fxImg(o.art) ?? undefined } : o);
   // ---- the characters' flourishes (the director's fx: sparkles, hearts, notes, confetti, a puff, a sleeper's zzz; a
   // visitor's sweat drop) ----
   const FX3: Record<string, FxKind> = { sparkles: 'sparkle', hearts: 'hearts', notes: 'notes', confetti: 'confetti', puff: 'dust', glint: 'sparkle', zzz: 'zzz' };
@@ -604,9 +506,9 @@
         fxSeen.add(f.n);
         const lift = VILLAGER.h * (f.kind === 'confetti' ? 0.6 : f.kind === 'puff' ? 0 : 0.7);
         if (k === 'sparkle') {
-          // round the top of the head (as its marks: marks3), a step toward the camera, a little bigger: from the
-          // head's middle the 3D head hid them (depth tested), but for one now and then
-          const hb = vil3?.head(id), feet = feetOf(x, z), top = hb ? (hb.getWorldPosition(headV).y - feet) * 2 - 6 : lift;
+          // round the top of the head (as its marks: villagerFrame.ts), a step toward the camera, a little bigger: from
+          // the head's middle the 3D head hid them (depth tested), but for one now and then
+          const ht = over.headTop(id, x, z), top = ht !== null ? ht - 6 : lift;
           const near = e.at(x, z - 1, top).depth < e.at(x, z + 1, top).depth ? -1 : 1;
           e.fx(k, x, z + near * SPARKLE_NEAR, Math.max(lift, top), { size: 1.25, calm: true });
         } else e.fx(k, x, z, lift, { calm: CALM_FX[k] });
@@ -656,36 +558,7 @@
     return b ?? [];
   };
   const lineAB: [[number, number, number], [number, number, number]] = [[0, 0, 0], [0, 0, 0]];
-  /** What a line passes over at (x, z): the ground, or the water's surface over it (a sag never dips into the sea). */
-  const overOf = (x: number, z: number) => Math.max(heightOf(x, z), waterY(x, z));
-  /** The water's surface at (x, z): the sea's level, or a stream's or a pond's (its banks less the drop). */
-  const waterY = (x: number, z: number) => {
-    const l = sceneLayout();
-    // a pond put down (pond.ts): its water POND_Y over the grass it stands on
-    const pd = pondIn(l, x, z);
-    if (pd) return heightOf(pd.x, pd.z) + POND_Y + 0.2;
-    // the layout's: the sea's level, or a fresh water's (its tier's banks less the drop: layout/mesh.ts)
-    const f = fieldOf(l);
-    return f.surfaceAt(x, z) === 'sea' ? LAYOUT_SEA_Y + 0.2 : f.tierAt(x, z) * TIER_H + GRASS_Y - LAYOUT_DROP + 0.2;
-  };
-  /** Water at (x, z) (the engine draws its ambience only while some is in view): the sea's, a river's or a pond's
-   *  surface over the ground there. */
-  const isWater = (x: number, z: number) => waterY(x, z) > heightOf(x, z) + 0.1;
-  /** The ponds put down on a layout (their water's ovals), once a layout; a pond's own a little past its rim (a
-   *  shadow's model is placed by its head, which noses up to the stones). */
-  const pondsOf = new WeakMap<Layout, ReturnType<typeof pondOval>[]>();
-  const pondIn = (l: Layout, x: number, z: number) => {
-    let ps = pondsOf.get(l);
-    if (!ps) pondsOf.set(l, (ps = pondPlaces(l).map(pondOval)));
-    return ps.find((o) => inOval(o, x, z, 6)) ?? null;
-  };
-  /** What's under the water at (x, z): a put-down pond's bed (pond.ts: 0.4 under its water, over the grass), else the
-   *  ground (a river's or a pond's bed, the seabed). A fish's shadow keeps above it: under a pond put down, the shadow's
-   *  2.5 under the water was under the grass, hidden. */
-  const bedY = (x: number, z: number) => {
-    const pd = pondIn(sceneLayout(), x, z);
-    return pd ? heightOf(pd.x, pd.z) + POND_Y - 0.4 : heightOf(x, z);
-  };
+  const { waterY, isWater, bedY, overOf } = islandWaters(sceneLayout, (x, z) => heightOf(x, z));
   let lamps3: LampSpot[] = [];
   // (the ground is built as the engine starts: 0 before it, should anything ask)
   const heightOf = (x: number, z: number) => lground?.heightAt(x, z) ?? 0;
@@ -1252,7 +1125,7 @@
       actorFx(e, t);
       const posed = villagerCards(t, camMoved || more === true);
       // (after the villagers are posed: the 「！」 on the head where it's drawn this frame)
-      bites(e);
+      over.bites(e);
       let falling: 'ambient' | false = false;
       if (p3) {
         precipSurface(p3);
@@ -1430,7 +1303,7 @@
         return { ...st, head, crown: top, canvas: [r.left, r.top] };
       },
       /** Hold a villager's 「！」 up (the e2e's: zoom and seat it without a fish's timing), or let it go (null). */
-      pinBite: (slot: string | null) => ((pinned = slot), e.kick()),
+      pinBite: (slot: string | null) => ((over.pinned = slot), e.kick()),
       /** My angler's line up: its facing, its rod and its line's headings in plan (degrees), or null. */
       angler: (slot = 'mine') => vil3?.angler(slot) ?? null,
       /** A line as drawn (a bobber's, by its node's id): its points (three's space), or null. */

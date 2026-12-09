@@ -19,7 +19,7 @@
   import { showAt } from '#lib/world/fireworks.ts';
   import { hook, hookFlag, hooksOn } from '#lib/world/devHooks.ts';
   import type { PersonId, WeekView, Who } from '#lib/types.ts';
-  import { actorOf, castMe, guestPhone, islandActors, keepSeen, setCast, setPresence, setPresenceClock, whoOf, type VillagerActor } from '#lib/ui-state/cast.ts';
+  import { actorOf, castMe, guestPhone, keepSeen, setCast, setPresence, setPresenceClock, whoOf, type VillagerActor } from '#lib/ui-state/cast.ts';
   import Villager from '../characters/Villager.svelte';
   import Avatar from '../characters/Avatar.svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -49,7 +49,6 @@
   import { FIREWORKS_FROM, archOn, weddingDay } from '#lib/world/wedding.ts';
   import { eventAt } from '#lib/world/events.ts';
   import { scenePreview } from '#lib/ui-state/preview.svelte.ts';
-  import { beachedAt } from '#lib/world/visitors.ts';
   import { goalTree, shakeTap, treeById, type ShakeTree } from './treeShake.ts';
   import { Faces } from './faces.svelte.ts';
   import { RING_FRUITS } from '#lib/config/rules.ts';
@@ -59,13 +58,10 @@
   import { IslandLife } from './islandLife.svelte.ts';
   import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from './scene.ts';
   import type { At } from '../world3d/engine.ts';
-  import { CAMS, CENTRE_STAGE, FLOWERS, GOAL_TREES, HOMES, flowerById, freshWhere, seatAt, surfaceAt, worldGen, BUILDINGS, LAWN_SPOTS, type BuildingId } from '#lib/world/world.ts';
-  import { guestSpot, doorAt, outOf, partnerOnline } from '#lib/world/buildings.ts';
+  import { CENTRE_STAGE, FLOWERS, GOAL_TREES, HOMES, flowerById, seatAt, surfaceAt, worldGen, BUILDINGS, type BuildingId } from '#lib/world/world.ts';
+  import { guestSpot, doorAt, partnerOnline } from '#lib/world/buildings.ts';
   import { site } from './site.svelte.ts';
   import { nextChance } from '#lib/ui-state/retry.ts';
-  import { kkSpot } from './kkSlider.ts';
-  import { digSpots, spotsOn } from '#lib/world/beach.ts';
-  import * as W from '#lib/world/world.ts';
   import { provideDoor } from '#lib/ui-state/doorTransition.ts';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -80,31 +76,27 @@
   import { decor } from '#lib/store/decor.svelte.ts';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import type { TentEntry } from '#lib/contract/tent.ts';
-  import { decorLayout } from '#lib/contract/decor.ts';
   import { useDecor } from './decor.svelte.ts';
   import { useScenery } from './scenery.svelte.ts';
   import { World, dropLive, horizonGuess, provideWorld } from './camera.svelte.ts';
   import { hybridFor, hybridsOf } from '#lib/world/care.ts';
-  import { actors, addFx, applyStep, busy, eventsQuiet, inMotion, react, livePos, onMove, onStep, place, setEmote, setHome, setMotion, wake } from '../motion/director.svelte.ts';
+  import { actors, addFx, applyStep, busy, inMotion, react, livePos, onMove, onStep, place, setEmote, setHome, setMotion, wake } from '../motion/director.svelte.ts';
   import { cue, hearFrom } from '#lib/sound/cues.ts';
   import { prefetchPlace } from '#lib/sound/sound.svelte.ts';
   import { enterStage } from '#lib/sound/stage.svelte.ts';
-  import { walkGeo, walkable } from '#lib/world/walkGraph.ts';
-  import { weedsAt } from '#lib/world/care.ts';
-  import { mushroomSpots } from '#lib/world/mushrooms.ts';
-  import { giftTreesOn } from './treeGifts.ts';
-  import { landing, perches } from '#lib/world/critterBits.ts';
-  import { attachAvatar, keepPos, partnerRestsAt, partnerTo, presence, freeze, sendTo, setInside, setPartnerRest, sitTo, snapHome, startAt, startFace, stepOut, steered, thaw, turnTo, wander, SNAP_HOME_MS } from './avatar.ts';
+  import { walkGeo } from '#lib/world/walkGraph.ts';
+  import { attachAvatar, keepPos, partnerRestsAt, partnerTo, presence, freeze, sendTo, setInside, setPartnerRest, sitTo, snapHome, startAt, startFace, stepOut, steered, thaw, turnTo, SNAP_HOME_MS } from './avatar.ts';
   import { freeSeat, seatNamed, seatOpen, seatPieceAt, seatSpots, sitTimeOf, yieldsSeat, type SeatSpot } from './sitting.ts';
   import { useOf } from '../villager3d/seats3d.ts';
   import { useLoopClock } from '../villager3d/loopClock.ts';
   import type { GymUse } from '../villager3d/poses.ts';
   import { where } from '#lib/store/where.svelte.ts';
   import { JOIN_SAY_MS, RUN_RING_U_S, linkVillagers, playPartner, playWake } from './villagerSync.ts';
-  import { canonical, hash, type DayEvent } from '#lib/sync/world-day.ts';
+  import type { DayEvent } from '#lib/sync/world-day.ts';
   import type { SceneHit } from './sceneTaps.ts';
   import { clearAt, guardsU, stageGeo } from './placement.ts';
   import { things3 } from '../world3d/things3.ts';
+  import { worldHooks } from './worldHooks.ts';
   import { onMount, untrack } from 'svelte';
   import type { ActorId } from '../motion/reactions.ts';
   import { dayKey, jst, minuteNow } from '#lib/time/clock.ts';
@@ -672,7 +664,18 @@
       else requestAnimationFrame(() => world.invalidate());
     });
     ro.observe(scroller);
-    const hooks = testHooks() ? expose() : null;
+    // the e2e's hooks on the island (worldHooks.ts)
+    const hooks = testHooks()
+      ? worldHooks({
+          world, opening: () => life.opening, goTo, limits: () => island3d?.limits() ?? null, today: () => today, clock: () => clock,
+          seated: (id) => seated[id], inTent, heard: () => heardAt, relay: () => relay ?? demoRelay,
+          actor: (id) => ({
+            act: actors[id].motion, walking: actors[id].walking, inside: inTent(id), hat: !!hatOf(id, sides[id].person), stung: faces.stung[id] ? 'true' : null,
+            swollen: faces.swollen[id], tricked: id === 'mine' && faces.tricked, seat: seated[id], gym: gymUse[id], who: sides[id].person.person, fx: actors[id].fx.map((f) => f.kind)
+          })
+        })
+      : null;
+    if (hooks) window.__world = hooks.hooks;
     // the island's music stage (K.K., the island's cut-ins: sound/stage.svelte.ts) is heard here
     const leaveStage = enterStage('isl');
     // another player's sounds by where they are on this camera (sound/cues.ts)
@@ -681,8 +684,8 @@
       leaveStage();
       offEar();
       // (the hooks hold this island: its DOM and its renderer, through a room's visit)
-      if (hooks && window.__world === hooks) delete window.__world;
-      if (hooks) things3(world).probes.delete('actors');
+      if (hooks && window.__world === hooks.hooks) delete window.__world;
+      hooks?.drop();
       offMove();
       ro.disconnect();
       clearTimeout(settle);
@@ -691,98 +694,6 @@
       dropLive(world);
     };
   });
-  /** The e2e's hooks on the island (window.__world), and the villagers as shown (things3 probe 'actors': Island3D's
-   *  __world3d.actor, probe.ts Actor less `v3`). */
-  function expose() {
-    things3(world).probes.set('actors', () => Object.fromEntries(VILLAGERS.map((id) => [id, {
-      act: actors[id].motion, walking: actors[id].walking, inside: inTent(id), hat: !!hatOf(id, sides[id].person), stung: faces.stung[id] ? 'true' : null,
-      swollen: faces.swollen[id], tricked: id === 'mine' && faces.tricked, seat: seated[id], gym: gymUse[id], who: sides[id].person.person, fx: actors[id].fx.map((f) => f.kind)
-    }])));
-    return (window.__world = {
-      cam: () => world.view.camZ, idle: () => world.idle(), perf: world.perf,
-      /** The opening beats are over: none to come, no event playing or queued (idle life may still wander). */
-      quiet: () => !life.opening && eventsQuiet(),
-      /** The partner sets off on a one-stop outing now (false: it can't yet: the opening beats, someone else out, the
-       *  island's targets not placed). The e2e's, after it has read where the partner stands. */
-      wander: () => wander('partner', 1),
-      /** Put the camera at z at once (e2e). */
-      go: (z: number) => goTo(z),
-      at: (x: number, z: number) => world.clientAt(x, z),
-      /** Put my villager (or another actor: a visitor) at a world point (e2e: the depth order, a speaker moving). */
-      put: (x: number, z: number, id: Parameters<typeof place>[0] = 'mine') => (place(id, x, z), world.kick()),
-      /** An actor's feet now (e2e). */
-      feet: (id: Parameters<typeof livePos>[0]) => livePos(id),
-      /** My villager's feet now (e2e: tap-to-walk). */
-      mine: () => livePos('mine'),
-      /** The partner's villager's feet now (e2e: the shared world). */
-      partner: () => livePos('partner'),
-      /** The seat a villager is on (its spot's name: world.ts SEATS), or null (e2e: sitting). */
-      seated: (id: VillagerActor) => seated[id],
-      /** Anyone's villager's feet now (A, B or G), null when it's in the tent (e2e: the guest). */
-      who: (w: Who) => (!inTent(actorOf(w)) ? livePos(actorOf(w)) : null),
-      /** The camera's two ends for this screen (まえ, おく: the 3D island's; world.ts CAMS before it's up). */
-      stops: () => (world.three && island3d ? [island3d.limits().min, island3d.limits().max] : [CAMS.mae, CAMS.oku]),
-      /** The island on its layout (site.svelte.ts): whether it reads it, and where its doors, homes and centre stage are
-       *  (e2e: the long island). */
-      site: () => ({ on: site.on, doors: Object.fromEntries(BUILDINGS.map((b) => [b.id, doorAt(b.id)])), homes: HOMES, stage: CENTRE_STAGE, named: walkNav().named, grass: LAWN_SPOTS }),
-      /** Where a villager (mine, or `who`'s) steps out of a building's door (buildings.ts outOf). */
-      exit: (id: BuildingId, who: Who = castMe()) => outOf(id, who),
-      /** What the ground is at a world point and the water a cast there lands in (world.ts: the layout's when on). */
-      ground: (x: number, z: number) => ({ surface: surfaceAt(x, z), fresh: freshWhere(x, z) }),
-      /** world.ts's places as the island has them now (the layout's when on): the e2e's, never world.ts's imported. */
-      geo: () => ({
-        CAMS: W.CAMS, SHORE_Z: W.SHORE_Z, POND: W.POND, CENTRE_STAGE: W.CENTRE_STAGE, ARCH: W.ARCH, CAKE: W.CAKE, HOMES: W.HOMES, SEATS: W.SEATS,
-        BUILDINGS: W.BUILDINGS, FLOWERS: W.FLOWERS, SCENERY: W.SCENERY, DECOR_SLOTS: W.DECOR_SLOTS, CLIFF: W.CLIFF, RIVER: W.RIVER, RIVER_BEND: W.RIVER_BEND, PONDS: W.PONDS,
-        GIFT_TREES: giftTreesOn(today, islandSeed()), BEACHED: beachedAt(site.layout, today, islandSeed())
-      }),
-      /** Whether (x, z) is open ground a tap there walks to (e2e: a spot for a tap-walk): walkable, `away` u from
-       *  today's weeds, dig spots and mushrooms, 30 from the scenery's and the decor's tap areas, 32 from a flower (a thumb-sized tap area far up the screen),
-       *  a thumb (20 u) off a building's footprint (a tap at its foot knocks at its door, and its model's eaves reach past it: a wide one's edge
-       *  is far from its middle), and out of a finger's slack of any water (critterBits.ts landing: a tap there casts). */
-      free: (x: number, z: number, away = 45) => {
-        const ms = (jst(clock).hour * 60 + jst(clock).minute) * 60_000, seed = islandSeed();
-        const near = (ps: readonly (readonly [number, number])[], d: number) => ps.some(([px, pz]) => Math.hypot(px - x, pz - z) < d);
-        return walkable(walkGeo(), x, z) && !landing(x, z) && !([[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]] as const).some(([dx, dz]) => buildingAt(x + dx, z + dz)) && !near([...weedsAt(today, ms, seed).map((w) => [w.x, w.y] as const), ...digSpots(today, new Set(), seed).map((d) => [d.x, d.y] as const), ...mushroomSpots()], away)
-          && !near([...W.SCENERY, ...W.DECOR_SLOTS].map((t) => [t.x, t.z] as const), 30) && !near([W.ROCK, W.TAPE_DECK, ...W.BUILDINGS.map((b) => [b.x, b.z + b.depth / 2] as const)], 40)
-          && !near(((s) => (s ? [[s.x, s.z] as const] : []))(site.layout && kkSpot(site.layout)), 40)
-          && !near(W.FLOWERS.map((f) => [f.x, f.z] as const), 32);
-      },
-      /** The trunks a bug perches on (critterBits.ts perches: the island's trees as they stand) and the ground's height
-       *  at a point (the layout's): the e2e's bug on its bark. */
-      perches: (palm: boolean) => perches(palm),
-      height: async (x: number, z: number) => (await import('#lib/layout/height.ts')).heightAt(site.layout ?? islandLayout.current, x, z),
-      /** Today's weed and dig spots (beach.ts spotsOn: the layout's open grass when on). */
-      spots: () => spotsOn(today, islandSeed()),
-      /** The island as both phones must have it (e2e: the two-phone checks): the shared day's canonical hash, and each
-       *  person's villager (where it stands, rounded, and whether it dozes). */
-      state: () => ({
-        day: hash(canonical(shared.day)),
-        decor: hash(decorCanon()),
-        villagers: Object.fromEntries(VILLAGERS.map((id) => {
-          const [x, z] = livePos(id);
-          return [whoOf(id), { x: Math.round(x), z: Math.round(z), asleep: actors[id].asleep, walking: actors[id].walking, life: islandActors().includes(id) }];
-        }))
-      }),
-      ...(hooksOn() ? {
-        /** A change of mine straight into the shared world (e2e: the two-phone harness), and when each of the
-         *  partner's arrived here (Date.now(), by kind and id), and the socket's counters. */
-        share: (i: Parameters<typeof shared.share>[0]) => shared.share(i).fresh,
-        heard: () => heardAt,
-        /** The shared day's canonical form (what `state().day` hashes). */
-        canon: () => canonical(shared.day),
-        /** A decoration set (placed or moved) or removed straight into the layout, and the layout's canonical form. */
-        decorSet: (p: Parameters<typeof decor.set>[0]) => decor.set(p),
-        decorRemove: (id: string) => decor.remove(id),
-        decorCanon: () => decorCanon(),
-        /** Layout ops of mine straight into the layout (its stamp first: `layoutStamp()`), and the merged ops. */
-        layoutApply: (ops: Parameters<typeof islandLayout.apply>[0]) => islandLayout.apply(ops).length,
-        layoutStamp: () => islandLayout.stamp(),
-        metrics: () => (relay ?? demoRelay)?.metrics?.() ?? null,
-        status: () => (relay ?? demoRelay)?.status() ?? null
-      } : {})
-    });
-  }
-
   onMount(() => {
     const off = attachAvatar({ geo: () => (presence.visitor ? geoVisited() : geo()), clear: standsClear, where: feet, enabled: () => !covered && !life.hidden, hush: () => talk?.hush() });
     let hiddenAt = 0;
@@ -911,8 +822,6 @@
       islandLayout.rows(m.state.layout);
       tentRows = m.state.tent;
       roomRows?.(tentRows);
-      // the old もようがえ's decorations, mine, into the layout once (layout/migrate.ts)
-      islandLayout.migrateDecor(decorLayout(m.state.decor));
       // (no automatic move of a new building off a taken spot: the user places the museum and the shop themselves, in
       // the editor)
     });
@@ -1005,8 +914,6 @@
   });
   /** When each of the partner's changes arrived here (e2e, the hooks on). */
   const heardAt: Record<string, number> = {};
-  /** The decorations as both phones must have them (e2e: the two-phone harness): each item's id, kind, spot and facing. */
-  const decorCanon = () => JSON.stringify([...decor.items].sort((p, q) => (p.id < q.id ? -1 : 1)).map((p) => [p.id, p.item, p.x, p.z, p.f]));
   /** The partner's walk, played here: the very walk when it came with it (rested at its end when it's over), else (an
    *  older app: only where to) planned here from where their villager stands. */
   function partnerWalk(w: Extract<DayEvent, { kind: 'walk' }>, now: boolean, id: VillagerActor = 'partner') {

@@ -27,7 +27,7 @@ export interface Prog {
   destroy(): void;
 }
 /** The parameters three's WebGLProgram reads for a raw shader. */
-export interface RawParams {
+interface RawParams {
   isRawShaderMaterial: true;
   glslVersion: string | null;
   shaderType: string;

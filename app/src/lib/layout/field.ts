@@ -1,6 +1,6 @@
 // The fields (docs/farming.md): a layout object of kind `field`, everyone's; its variant `s` its size, `f-<w>x<d>`
-// (`f-10x4`: 10 tiles across, 4 deep; a layout token starts with a letter: contract/layout.ts TOKEN; an older
-// `a-10x4`'s owner ignored). Its plots are its tiles,
+// (`f-10x4`: 10 tiles across, 4 deep; a layout token starts with a letter: contract/layout.ts TOKEN). Its plots are
+// its tiles,
 // `fd:<id>.<col>.<row>` (contract/farm.ts plotOf). Placed, moved and resized in /editor only. Pure.
 import { plotOf } from '#lib/contract/farm.ts';
 import type { Layout, Obj } from './model.ts';
@@ -10,7 +10,7 @@ export const FIELD_MAX = 16;
 /** A new field's size: 10 across, 4 deep (the user, 2026-11-10: 4 rows × 10 columns each). */
 const FIELD_W = 10, FIELD_D = 4;
 
-const S_RE = /^[abgf]-(\d{1,2})x(\d{1,2})$/;
+const S_RE = /^f-(\d{1,2})x(\d{1,2})$/;
 
 interface FieldDef { w: number; d: number }
 

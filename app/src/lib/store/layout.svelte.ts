@@ -12,10 +12,8 @@ import { layoutOpOf, mergeLayout, type LayoutEntry, type LayoutOp } from '#lib/c
 import { defaultLayout, layoutOf, objMid, type Layout, type Obj } from '#lib/layout/model.ts';
 import { resolveMoves } from '#lib/layout/resolve.ts';
 import { diffLayouts, type LayoutDiff } from '#lib/layout/diff.ts';
-import { migrationOps } from '#lib/layout/migrate.ts';
 import { loadOutdoor, outdoorReady, wantsOutdoor } from '#lib/layout/outdoor.ts';
 import { swallowed } from '#lib/quiet.ts';
-import type { Placed } from '#lib/contract/decor.ts';
 import type { HomeStyle } from '#lib/layout/homes.ts';
 import type { Who } from '#lib/types.ts';
 import type { Relayed } from '#lib/contract/live-protocol.ts';
@@ -267,15 +265,6 @@ class IslandLayout extends Synced<LayoutEntry, LayoutOp, LayoutNews> {
     // to the record as one burst: one queue write and one recompute of the week, not one per op
     this.sink?.(took);
     return took;
-  }
-
-  /** Move my old decorations (contract/decor.ts's, the old もようがえ's) into the layout, once (layout/migrate.ts):
-   *  the island calls it with the decorations as the record has them. How many went over. */
-  migrateDecor(placed: readonly Placed[]): number {
-    this.load();
-    if (!this.me) return 0;
-    const ops = migrationOps(this.map, placed, this.me);
-    return ops.length ? this.apply(ops).length : 0;
   }
 
   protected cleared(): void {

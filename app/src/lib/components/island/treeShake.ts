@@ -149,15 +149,6 @@ export function dropIds(shakes: readonly Shake[], i: number): string[] {
   return [`${s.drop === 'branch' ? 'br' : s.drop === 'nest' ? 'ws' : 'dg'}:${s.tree}:${k}`];
 }
 
-/** The ids an older app named the same drop by (and the island rows it stored, the record's replay): counted per tree
- *  and kind in the day's order, so a later-arriving earlier shake shifted them. A claim under one still counts. */
-export function legacyDropIds(shakes: readonly Shake[], i: number): string[] {
-  const s = shakes[i];
-  if (!s || s.drop === 'none' || s.drop === 'coconut') return [];
-  const k = shakes.slice(0, i).filter((x) => x.tree === s.tree && x.drop === s.drop).length;
-  return [`${s.drop === 'branch' ? 'br' : s.drop === 'nest' ? 'ws' : 'dg'}:${s.tree}:${k}`];
-}
-
 /** Where a nest, a dangling bug and a palm's coconuts land beside a trunk (world units from its foot): just in front of
  *  the trunk's line (FRONT), a nest and a dangling bug on the outer side, a palm's coconuts round its foot. */
 const FRONT = 2;
@@ -237,7 +228,6 @@ export function fallen(shakes: readonly Shake[], tree: (id: string) => ShakeTree
     if (what !== 'branch' && what !== 'coconut') continue;
     const t = tree(s.tree);
     if (!t) continue;
-    const old = legacyDropIds(shakes, i);
     dropIds(shakes, i).forEach((id, n) => {
       let at: Pt;
       if (what === 'coconut') {
@@ -247,7 +237,7 @@ export function fallen(shakes: readonly Shake[], tree: (id: string) => ShakeTree
         const busy: Pt[] = [...(g.still ?? []), ...(g.puts ?? []).filter((p) => lay(p, s.t)).map((p) => p.at), ...out.filter((f) => lay(f, s.t)).map((f): Pt => [f.x, f.z])];
         at = dropSpot(t, id, busy);
       }
-      const gone = g.pickedAt(id) !== undefined || (!!old[n] && g.pickedAt(old[n]) !== undefined);
+      const gone = g.pickedAt(id) !== undefined;
       out.push({ id, tree: s.tree, what, x: at[0], z: at[1], t: s.t, gone });
     });
   }

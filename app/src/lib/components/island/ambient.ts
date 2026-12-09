@@ -354,7 +354,7 @@ export function hostBeat(date: LocalDate, slot: number): HostMove | null {
  *  row on every phone) is this old: by then every open phone has fetched it, so a phone whose copy of the record lags
  *  (fetched a few seconds later, just shown) decides the same dance, dusk meet-up and pull-up. */
 export const SETTLE_MS = 120_000;
-export interface DayMark {
+interface DayMark {
   score: number;
   exercise: boolean;
 }

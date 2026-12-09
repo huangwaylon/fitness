@@ -33,7 +33,7 @@ export function plantModel(p: string, pl: Plot, now: number, wet: WetDay): strin
 const PLOT_HINT = 'proc/plot-plus';
 
 /** A plot as the scene draws it: its plant's model, its soil wet, an empty plot's faint ＋. */
-export type FarmLook = { m?: string; wet?: boolean; hint?: string };
+type FarmLook = { m?: string; wet?: boolean; hint?: string };
 
 /**
  * Each plot of the layout's fields at `now`: its plant's model and whether its soil is wet (watered while growing, or

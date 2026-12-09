@@ -194,3 +194,30 @@ export interface UseDef {
   on: 'stand' | 'sit' | 'lie';
   pose(t: number, o: BaseOpts): Pose;
 }
+
+/** Lying on its back (a bed, the hammock): the body pitched flat, arms by its sides, legs straight; `lift` the
+ *  surface's height under its back is the caller's. On a bed `short` shorter than the body (a baby bed), the knees drawn
+ *  up as far as it takes. */
+export function lie(t: number, seed = 0, short = 0, body?: Body): Pose {
+  const p = arms(rest(), ARMS + 0.25);
+  breathe(p, t, 3600, 1.2);
+  p.pitch = -Math.PI / 2;
+  p.j.Head = [-0.12, 0.25 * drift(t, seed), 0];
+  p.j.Leg_1_L = [0, 0, -0.05];
+  p.j.Leg_1_R = [0, 0, 0.05];
+  knees(p, short, body);
+  return p;
+}
+
+/** The knees drawn up lying on its back (the thighs up, the shins back down to the mattress), the legs `short` shorter
+ *  along it (at most a right angle at the hips). */
+export function knees(p: Pose, short: number, body?: Body) {
+  if (!(short > 0) || !body) return;
+  const a = Math.acos(Math.max(Math.cos(1.2), 1 - short / (body.thigh + body.shin)));
+  p.j.Leg_1_L = [-a, 0, -0.12];
+  p.j.Leg_1_R = [-a, 0, 0.12];
+  p.j.Leg_2_L = [2 * a, 0, 0];
+  p.j.Leg_2_R = [2 * a, 0, 0];
+  p.j.Ankle_L = [-0.5 * a, 0, 0];
+  p.j.Ankle_R = [-0.5 * a, 0, 0];
+}

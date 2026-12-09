@@ -12,7 +12,7 @@ import type { Bug, Fish, Line } from './critterTypes.ts';
 import type { critterMotion3d } from './critterMotion3d.ts';
 
 /** What the 3D island reads of the critters (their state: reading one in an effect tracks it). */
-export interface Critters3 {
+interface Critters3 {
   fish(): Fish[];
   bugs(): Bug[];
   bubbles(): { n: number; x: number; z: number } | null;

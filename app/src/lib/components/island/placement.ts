@@ -73,7 +73,7 @@ export const NEAR = 40;
  *  sit under it instead: a breath, so the tail stays at the speaker. */
 export const SNUG = 16;
 /** The boxes a balloon keeps clear of, and (optionally) how far off it may stand for that. */
-export type Tier = Box[] | { keep: Box[]; reach: number };
+type Tier = Box[] | { keep: Box[]; reach: number };
 /** The tail keeps this far from a balloon's corners (px). */
 export const TAIL_IN = 20;
 

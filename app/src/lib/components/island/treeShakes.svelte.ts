@@ -52,7 +52,7 @@ import type { Who } from '#lib/types.ts';
 import { islandDay } from './ambientClock.ts';
 import { artUrl } from '#lib/art.ts';
 import {
-  DANGLE_MS, SWARM_DELAY_MS, SWARM_MS, WOODS, bearsCoconuts, dropAt, dropIds, dropSpot, fallen, legacyDropIds, lastNestOf, liesUnder, netsSwarm, shakeDrop,
+  DANGLE_MS, SWARM_DELAY_MS, SWARM_MS, WOODS, bearsCoconuts, dropAt, dropIds, dropSpot, fallen, lastNestOf, liesUnder, netsSwarm, shakeDrop,
   wireDrop, woodFall, woodOut, woodTree, type Ground, type ShakeDrop, type ShakeTree, type Wood
 } from './treeShake.ts';
 import { partnerTurnTo, turnTo } from './avatar.ts';
@@ -108,8 +108,8 @@ export function useTreeShakes(w: World, o: {
   let nests = $state<{ n: number; tree: string; x: number; y: number; from: number; fading: boolean }[]>([]);
   /** A shake's identity on both phones (its drop's ids hang off it). */
   type ShakeKey = { tree: string; who: Who; t: number };
-  let swarm = $state<{ n: number; id: string; old?: string; shake?: ShakeKey; side: Side; x0: number; z0: number; at: number; stung: boolean; stungAt: number; away: number } | null>(null);
-  let dangler = $state<{ n: number; id: string; old?: string; shake?: ShakeKey; tree: string; bug: 'bagworm' | 'spider'; x: number; y: number; from: number; up: boolean } | null>(null);
+  let swarm = $state<{ n: number; id: string; shake?: ShakeKey; side: Side; x0: number; z0: number; at: number; stung: boolean; stungAt: number; away: number } | null>(null);
+  let dangler = $state<{ n: number; id: string; shake?: ShakeKey; tree: string; bug: 'bagworm' | 'spider'; x: number; y: number; from: number; up: boolean } | null>(null);
 
   /** What the day's shakes left lying (the shared day: a reload or the partner's phone finds it too), and which of it
    *  fell while this island watched (only those fall; the rest just lie there). */
@@ -186,7 +186,7 @@ export function useTreeShakes(w: World, o: {
     const d = world.day;
     // (the very shake when it's known: another's earlier one may have arrived after it)
     const i = by ? d.shakes.findIndex((s) => s.tree === tree.id && s.who === by.who && s.t === by.t) : d.shakes.findLastIndex((s) => s.tree === tree.id && s.drop === drop);
-    const ids = i >= 0 ? dropIds(d.shakes, i) : [], old = i >= 0 ? legacyDropIds(d.shakes, i)[0] : undefined;
+    const ids = i >= 0 ? dropIds(d.shakes, i) : [];
     const shake = i >= 0 ? { tree: tree.id, who: d.shakes[i].who, t: d.shakes[i].t } : undefined;
     const from = fromOf(tree);
     // (another's shake: its sounds by where it is)
@@ -197,7 +197,7 @@ export function useTreeShakes(w: World, o: {
       const url = artUrl(critterArt(drop));
       if (url) new Image().src = url;
       const at = dropAt(tree, drop);
-      const g = { n: ++seq, id, old, shake, tree: tree.id, bug: drop, x: at.x, y: at.z, from, up: false };
+      const g = { n: ++seq, id, shake, tree: tree.id, bug: drop, x: at.x, y: at.z, from, up: false };
       dangler = g;
       later(() => dangler?.n === g.n && (dangler = { ...g, up: true }), DANGLE_MS);
       later(() => dangler?.n === g.n && (dangler = null), DANGLE_MS + 900);
@@ -211,7 +211,7 @@ export function useTreeShakes(w: World, o: {
       const nest = { n: ++seq, tree: tree.id, x: at.x, y: at.z, from, fading: false };
       nests = [...nests, nest];
       later(() => (sceneSfx('nest', far), side === 'mine' && waspMusic('nest')), 560);
-      later(() => charge(nest.n, ids[0] ?? `ws:${tree.id}:x`, nest.x, nest.y, side, old, shake), 560 + SWARM_DELAY_MS);
+      later(() => charge(nest.n, ids[0] ?? `ws:${tree.id}:x`, nest.x, nest.y, side, shake), 560 + SWARM_DELAY_MS);
     }
   }
 
@@ -228,7 +228,6 @@ export function useTreeShakes(w: World, o: {
     if (!d || d.up) return;
     if (unshaken(d.shake)) return void (dangler = null);
     // first wins: claimed at the tap (the relay's first claim is the catch: the partner's phone hears it)
-    if (d.old && caught(world.day, d.old)) return; // (an older app's catch of it, under its old id)
     if (!world.share({ kind: 'catch', what: d.bug, id: d.id, at: [Math.round(d.x), Math.round(d.y)], how: 'net' }).fresh) return;
     // in place: my villager turns to it and the net swings at the bug; caught at the tap
     turnTo(d.x);
@@ -266,12 +265,12 @@ export function useTreeShakes(w: World, o: {
     stopFrames = null;
   }
 
-  function charge(nestN: number, id: string, x: number, z: number, side: Side, old?: string, shake?: ShakeKey) {
+  function charge(nestN: number, id: string, x: number, z: number, side: Side, shake?: ShakeKey) {
     const n = ++seq;
     stopSwarm();
     // the partner already netted these (their catch came in while the nest fell), or the room refused the shake
-    if (caught(world.day, id) || (old && caught(world.day, old)) || unshaken(shake)) return fadeNest(nestN);
-    swarm = { n, id, old, shake, side, x0: x, z0: z, at: performance.now(), stung: false, stungAt: 0, away: x < site.midX ? -1 : 1 };
+    if (caught(world.day, id) || unshaken(shake)) return fadeNest(nestN);
+    swarm = { n, id, shake, side, x0: x, z0: z, at: performance.now(), stung: false, stungAt: 0, away: x < site.midX ? -1 : 1 };
     stopFrames = w.moveStart('shake');
     const at = side === 'mine' ? undefined : ([x, z] as const);
     sceneSfx('buzz', at);
@@ -380,7 +379,7 @@ export function useTreeShakes(w: World, o: {
         play(tree, actorOf(e.who), e.drop, { who: e.who, t: e.at ?? e.t });
       } else if (e.kind === 'catch' && e.id && /^(dg|ws):/.test(e.id)) {
         const d = dangler;
-        if (d && (d.id === e.id || d.old === e.id)) {
+        if (d && d.id === e.id) {
           dangler = null;
           if (live) {
             partnerTurnTo(d.x, e.who, e.t);
@@ -389,7 +388,7 @@ export function useTreeShakes(w: World, o: {
           }
         }
         const s = swarm;
-        if (s && (s.id === e.id || s.old === e.id)) {
+        if (s && s.id === e.id) {
           swarm = null;
           stopSwarm();
           const nest = nests.find((ns) => !ns.fading);

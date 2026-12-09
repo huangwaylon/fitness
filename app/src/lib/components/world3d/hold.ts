@@ -17,7 +17,7 @@ const LAUNCH_STALL_MS = 400, LAUNCH_FIRST_MS = 1200;
 let progsAsked = false;
 const now = () => performance.now();
 
-export interface HoldCtx {
+interface HoldCtx {
   renderer: WebGLRenderer;
   scene: Scene;
   camera: PerspectiveCamera;

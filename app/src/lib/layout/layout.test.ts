@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { idx, CHUNKS_X, CHUNKS_Z, GRID, chunkIndex, chunkOf, chunkString, codeOf, codeOfChar, charOf, kindOf, tierOf, writeChunk, KINDS, TIERS, tileAt, tileMid } from './grid.ts';
-import { LONG_GROW, LONG_SPLIT } from './migrate.ts';
 import { defaultLayout, doorOf, extentOf, layoutOf, objMid, objTiles, opsBetween, toJson, fromJson, withChanges, footOf, type Obj } from './model.ts';
 import { CHUNK_COUNT, chunkMesh, stairsMesh } from './mesh.ts';
 import { DEFAULT_HOMES, FAMILIES, catalogue, homeFoot, partsOf } from './homes.ts';
@@ -20,8 +19,8 @@ import {
 } from '#lib/world/world.ts';
 
 const T0 = 1_800_000_000_000;
-/** world.ts's z on the long island (migrate.ts: おく moved LONG_GROW back, past LONG_SPLIT). */
-const long = (z: number) => (z < LONG_SPLIT ? z : z + LONG_GROW);
+/** world.ts's z on the long island (default.json: おく moved 420 back, past 680). */
+const long = (z: number) => (z < 680 ? z : z + 420);
 const as = (who: 'A' | 'B' | 'G', op: LayoutOp): LayoutEntry => ({ ...op, who }) as LayoutEntry;
 
 describe('the grid', () => {
@@ -572,7 +571,7 @@ describe('a home turns with its owner’s look', () => {
 describe('a field’s variant (field.ts)', () => {
   test('its size, everyone’s: an older variant’s owner ignored, anything else the default', () => {
     expect(fieldS({ w: 3, d: 2 })).toBe('f-3x2');
-    expect([fieldDef('f-3x2'), fieldDef('b-3x2'), fieldDef('g-16x1')]).toEqual([{ w: 3, d: 2 }, { w: 3, d: 2 }, { w: 16, d: 1 }]);
+    expect([fieldDef('f-3x2'), fieldDef('f-16x1'), fieldDef('b-3x2')]).toEqual([{ w: 3, d: 2 }, { w: 16, d: 1 }, { w: 10, d: 4 }]);
     for (const s of [undefined, '3x2', 'f-17x2', 'f-0x2', 'z-3x2']) expect(fieldDef(s)).toEqual({ w: 10, d: 4 });
   });
 });

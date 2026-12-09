@@ -14,7 +14,7 @@ import type { Who } from '#lib/types.ts';
 import type { World } from './camera.svelte.ts';
 import type { Bug, Fish, Line } from './critterTypes.ts';
 
-export interface Probed {
+interface Probed {
   fish(): Fish[];
   bugs(): Bug[];
   line(): MyLine | null;

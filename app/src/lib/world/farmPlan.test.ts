@@ -6,7 +6,7 @@ import { freePlots, orphans, plantsLeft } from './farmPlan.ts';
 import { Layout } from '#lib/layout/model.ts';
 
 const T = Date.UTC(2026, 10, 4, 3);
-const ONE = fieldPlots({ id: 'field-1', x: 10, z: 17, s: 'f-10x4' }), TWO = fieldPlots({ id: 'field-2', x: 10, z: 22, s: 'b-10x4' });
+const ONE = fieldPlots({ id: 'field-1', x: 10, z: 17, s: 'f-10x4' }), TWO = fieldPlots({ id: 'field-2', x: 10, z: 22, s: 'f-10x4' });
 const PLOTS = [...ONE, ...TWO];
 const plant = (ps: readonly string[]) => ({ ops: ps.map((p) => ({ o: 'plant' as const, p, c: 'tomato' as const, src: 'start' as const })) });
 /** A farm with the first `n` plots of field-1 planted by A and `m` of field-2's by B. */
@@ -36,7 +36,7 @@ describe('orphans', () => {
 });
 
 describe('plantsLeft', () => {
-  const one = { id: 'field-1', k: 'field', x: 10, z: 17, f: 0 as const, s: 'f-10x4' }, two = { id: 'field-2', k: 'field', x: 10, z: 22, f: 0 as const, s: 'b-10x4' };
+  const one = { id: 'field-1', k: 'field', x: 10, z: 17, f: 0 as const, s: 'f-10x4' }, two = { id: 'field-2', k: 'field', x: 10, z: 22, f: 0 as const, s: 'f-10x4' };
   const L = (...os: object[]) => ({ objects: new Map(os.map((o) => [(o as { id: string }).id, o])) }) as unknown as Pick<Layout, 'objects'>;
   // field-1: 12 plants (its first row and two of the second), 2 of them ripe; field-2: 2, ripe
   const f = farmOf(12, 2), now = T + FARM.growMs;

@@ -155,7 +155,7 @@ describe('the rules: red blocks the save', () => {
   });
   test('through a fixed thing or a field', () => {
     const rock: Obj = { id: 'rock1', k: 'rock', x: 9, z: 20, f: 0 };
-    const field: Obj = { id: 'field1', k: 'field', x: 8, z: 14, f: 0, s: 'a-3x2' };
+    const field: Obj = { id: 'field1', k: 'field', x: 8, z: 14, f: 0, s: 'f-3x2' };
     const l = island({ objects: [rock, field] });
     const r = route([K(9, 30), K(9, 10), K(2, 10)], null, l);
     const b = r.issues.find((i) => i.kind === 'blocked')!;

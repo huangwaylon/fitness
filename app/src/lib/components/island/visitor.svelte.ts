@@ -73,9 +73,9 @@ import { fx3d } from './to3d.svelte.ts';
 /** The day Gulliver was woken this session (he stays up for it). */
 let wokeOn: string | null = null;
 
-export type ShopSheet = Component<{ open: boolean; id: SpecialId; pool: 'dear' | 'any'; name: string }>;
+type ShopSheet = Component<{ open: boolean; id: SpecialId; pool: 'dear' | 'any'; name: string }>;
 /** Gulliver's sleep talk or an おねがい's caption over their head (SceneTaps draws it: an overlay, the wish's kind). */
-export type Mumble = { n: number; text: string; want?: true };
+type Mumble = { n: number; text: string; want?: true };
 /** A visitor as the e2e's hooks list it (things3 probes `visitor:<slot>`; Island3D adds `shown`): its visit's `phase`
  *  (pop, arrive, here, leave) and the `way` it comes by, `stage` ('true': on centre stage), `asleep` (lie, stand), its
  *  director `motion`, the vegetable it asks for (`vegAsk`), walking; what shows on it: an `emote`, its `fx` (zzz, …), a

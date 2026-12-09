@@ -19,7 +19,7 @@ function bendTo(x: number, y: number, z: number, pivotZ: number, R: number) {
   bp[2] = pivotZ - r * Math.sin(th);
 }
 
-export interface Projection {
+interface Projection {
   /** The frame's camera: its pivot z, the canvas's size and its focal (px at depth 1). */
   sync(camZ: number, w: number, h: number, focal: number): void;
   /** A point (three's) bent about the frame's pivot: bp. */

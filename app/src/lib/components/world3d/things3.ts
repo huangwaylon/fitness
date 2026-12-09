@@ -71,7 +71,7 @@ export interface Model3 {
   shown: boolean;
 }
 
-export interface Thing3 {
+interface Thing3 {
   m3: M3;
   x: number;
   z: number;
@@ -86,7 +86,7 @@ export interface Entry extends Thing3 {
   id: string;
 }
 /** A character the 3D island draws as its NH model (a visitor, K.K.: world3d/villagers.ts), posed by its actor. */
-export interface Figure3 {
+interface Figure3 {
   v3: V3;
   x: number;
   z: number;
@@ -147,7 +147,7 @@ export type Claim = { kind: string; id: string };
 /** SceneTaps' dry run (its claims): what a tap at client (x, y) goes to, given what it hit-tests to (`under`) and
  *  whether a point is on that building's body. */
 type ClaimFn = (x: number, y: number, under: Claim | null, onHouse?: (px: number, py: number) => boolean) => Claim | null;
-export interface Registry {
+interface Registry {
   map: Map<string, Entry>;
   /** The figures, by their actor ('visitor', 'kk'). */
   figs: Map<string, Figure3>;

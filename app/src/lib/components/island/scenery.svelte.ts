@@ -25,7 +25,7 @@ import { HOME_OF } from '#lib/world/layoutWorld.ts';
 /** A fixed decor piece as placed today: a scenery thing that is also its own fixture (its id). */
 type Fixture = Scenery & { fixture: string };
 /** What the e2e's hooks read (Island3D's chunk makes their pieces of it). */
-export type SceneryNow = {
+type SceneryNow = {
   scenery: readonly Scenery[];
   fixtures: readonly Fixture[];
   buildings: typeof BUILDINGS;

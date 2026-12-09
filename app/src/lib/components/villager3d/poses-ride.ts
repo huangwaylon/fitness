@@ -121,7 +121,7 @@ const SLIDE_MS = SLIDE.climb + SLIDE.scoot + SLIDE.slide + SLIDE.land + SLIDE.wa
  *  back at 0, the top reached 0.5 in, its trunk's start 1.29, its end 2 (a quarter up), the floor 2.22; back round
  *  0.85 to its right (the room's front). */
 const P = { up: 0.5, edge: 1.29, end: 2, off: 2.22, side: -0.85, low: 0.25 } as const;
-export type SlidePhase = 'climb' | 'scoot' | 'slide' | 'land' | 'walk';
+type SlidePhase = 'climb' | 'scoot' | 'slide' | 'land' | 'walk';
 /** Where the slide's rider is at `t`: its phase and how far through it (k), its offset from the anchor (x, y, z: in the
  *  slide's tops) and its turn from the anchor's way (yaw). */
 export function slideAt(t: number, seed = 0): { phase: SlidePhase; k: number; x: number; y: number; z: number; yaw: number } {

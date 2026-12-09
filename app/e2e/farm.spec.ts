@@ -48,8 +48,8 @@ const pops = (page: Page) => page.evaluate(() => (window as unknown as { __pops:
 const farmRows = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('island-demo.events') ?? '{"events":[]}').events as { id: string; type: string; data: { ops: { o: string; p: string; n?: number }[] } }[])
   .filter((e) => e.type === 'farm' && !e.id.startsWith('seed-')).flatMap((e) => e.data.ops));
 
-/** A 3 × 2 field a tile west of FIELD's (tiles 9–11 × 17–18; an older build's variant, its owner ignored) and its plots. */
-const WIDE: Seed = ['decor', { sc: 'o', id: 'field-A', at: 1.79e12, k: 'field', x: 9, z: 17, f: 0, s: 'b-3x2' }, 'A'];
+/** A 3 × 2 field a tile west of FIELD's (tiles 9–11 × 17–18) and its plots. */
+const WIDE: Seed = ['decor', { sc: 'o', id: 'field-A', at: 1.79e12, k: 'field', x: 9, z: 17, f: 0, s: 'f-3x2' }, 'A'];
 const wide = (i: number, j = 0) => ({ ...plot(i - 1, j), p: `fd:field-A.${i}.${j}` });
 const plants = (ps: string[], c = 'tomato') => ps.map((p) => ({ o: 'plant', p, c, src: 'start' }));
 const water = (ps: string[]) => ps.map((p) => ({ o: 'water', p }));
