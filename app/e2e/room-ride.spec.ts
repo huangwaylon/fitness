@@ -26,7 +26,7 @@ type T = {
   hidden(w: string): boolean;
   orbit(a: number, p?: number): void;
   zoom(f: number): void;
-  stats(): { frames: number };
+  stats(): { frames: number; settling: boolean };
 };
 const tent = <R,>(page: Page, fn: (t: T) => R) => page.evaluate(`(${fn.toString()})(window.__tent)`) as Promise<R>;
 const rideOf = (page: Page, id: string) => page.evaluate((id) => (window as unknown as { __tent: T }).__tent.use(id)?.ride ?? null, id);
@@ -37,7 +37,8 @@ async function room(page: Page, codes: string[], who: 'A' | 'B' | 'G' = 'A', fre
   await page.goto('tent' + Q + (who !== 'A' ? `&as=${who}` : ''));
   await roomUp(page, 'tent');
   if (codes.length) expect(await page.evaluate((c) => (window as unknown as { __tent: T }).__tent.fill(c, 0), codes)).toBe(codes.length);
-  await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0, null, { timeout: 30_000 });
+  // (its model in and done popping in: till then it is drawn at 0.7-1.1× its size, a tall piece away from where px aims)
+  await page.waitForFunction(() => ((t) => t.loading() === 0 && !t.stats().settling)((window as unknown as { __tent: T }).__tent), null, { timeout: 30_000 });
   await expect.poll(() => page.evaluate((w) => (window as unknown as { __tent: T }).__tent.v3(w), who), { timeout: 15_000 }).not.toBeNull();
   return tent(page, (t) => t.pieces());
 }
@@ -163,7 +164,8 @@ if (process.env.SHOTS) for (const who of ['A', 'G'] as const) for (const [code, 
   await page.goto('tent' + Q + `&as=${who}`);
   await roomUp(page, 'tent');
   expect(await page.evaluate((c) => (window as unknown as { __tent: T }).__tent.fill([c], 0), code)).toBe(1);
-  await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0, null, { timeout: 30_000 });
+  // (its model in and done popping in: till then it is drawn at 0.7-1.1× its size, a tall piece away from where px aims)
+  await page.waitForFunction(() => ((t) => t.loading() === 0 && !t.stats().settling)((window as unknown as { __tent: T }).__tent), null, { timeout: 30_000 });
   await expect.poll(() => page.evaluate((w) => (window as unknown as { __tent: T }).__tent.v3(w), who), { timeout: 15_000 }).not.toBeNull();
   const p = (await tent(page, (t) => t.pieces())).filter((q) => q.item === code).pop()!;
   await tapPiece(page, browserName, p, 0.2);
