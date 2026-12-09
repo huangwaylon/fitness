@@ -28,7 +28,8 @@ when no frame drew (`simTick`; at rest the 12 fps frames step it).
   deploy unless an `Urgent:` trailer or `urgent` dispatch), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
   `relay-first.ts` (≤ 15 min for the relay). `contract/compat.test.ts` pins `LIVE_V`, `LIVE_VS`, `ROOM_PROTOCOL` per `COMPAT`.
 
-After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-logic` ×6 (every test), `e2e-render` (advisory),
+After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-logic` ×6 Chromium and ×6 WebKit (every test; WebKit's
+timings keyed `[webkit] › `), `e2e-render` (advisory),
 `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`),
 `timings` (`npm run e2e:timings`; `scripts/e2e-missed.ts`), `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its
 own build; the umeway site publishes from the deployed commit nightly). *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic
@@ -39,7 +40,9 @@ tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
   fixtures.ts: the gate set; `e2e/impact.json`; specs spelling a changed i18n string). Over `CAP_MS` (~1550 s) reached
   specs drop first, then changed ones run once (also over `MAX_CHANGED` 8).
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
-  auto-quarantined out of the gate (max 5, never the gate set) till its spec changes. Locally no retry.
+  auto-quarantined out of the gate (max 5, never the gate set) till its spec changes. Locally no retry. WebKit's flakes
+  only in the run's summary (no ledger: the gate is Chromium); one that is Linux WebKit's own (a crash, not the app) gets
+  `@quarantine` with its owner and why, never a retry or a longer timeout.
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of gate and full tier (annotation: owner, why);
   `@logic` never draws; `@chromium` not on WebKit (say why).
 - **Logic mode** (`E2E_RENDER=none`, `ui-state/testMode.ts`): engines run, never draw; maps are stubs.

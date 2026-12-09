@@ -30,8 +30,9 @@ jobs:
     steps:
       - run: echo "the tier on ${{ github.event.workflow_run.head_sha || github.sha }}"
 
-  # Every test in each browser, 6 shards a browser balanced by time (e2e/timings.json: WebKit's keyed `[webkit] › `),
-  # one retry. Chromium's flaky ones go to the flaky ledger (flaky-<shard>), which the gate reads; WebKit's are named
+  # Every test in each browser balanced by time (e2e/timings.json: WebKit's keyed `[webkit] › `), one retry: Chromium
+  # in 6 shards, WebKit in 10 of 2 workers (Linux's WebKit runs a test ~2× Chromium's time, 3× at p90, 3 workers
+  # on the 4 cores timing tests out: run 48286763608). Chromium's flaky ones go to the flaky ledger (flaky-<shard>), which the gate reads; WebKit's are named
   # in the summary only (the gate never runs WebKit): one that is the Linux VM's goes to the quarantine
   # (docs/ops/testing.md "Flakes"). The webkit project leaves @chromium out (playwright.config.ts grepInvert).
   e2e-logic:
@@ -40,11 +41,16 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # (6 of the 12 at once: the account's 20 runners stay free for the next gate, as it never waits on this tier)
-      max-parallel: 6
+      # (8 of the 16 at once: the account's 20 runners stay free for the next gate, as it never waits on this tier)
+      max-parallel: 8
       matrix:
         project: [chromium, webkit]
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        exclude:
+          - { project: chromium, shard: 7 }
+          - { project: chromium, shard: 8 }
+          - { project: chromium, shard: 9 }
+          - { project: chromium, shard: 10 }
     defaults:
       run:
         working-directory: app
@@ -60,12 +66,12 @@ jobs:
         with:
           playwright: ${{ matrix.project == 'webkit' && 'webkit' || 'chromium-shell' }}
       - run: npm run build
-      - run: node scripts/e2e-shards.ts plan 6 shards e2e/timings.json -- --project=${{ matrix.project }} --grep-invert "@render|@quarantine"
+      - run: node scripts/e2e-shards.ts plan ${{ matrix.project == 'webkit' && 10 || 6 }} shards e2e/timings.json -- --project=${{ matrix.project }} --grep-invert "@render|@quarantine"
       - id: e2e
         # (the plan leaves them out, but a whole spec file in a shard list (serial or ›-titled) brings its quarantined
         # tests back in: so filter here too)
         # (a project's grepInvert and the command's add up: webkit's @chromium stays out)
-        run: npx playwright test --project=${{ matrix.project }} --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20
+        run: npx playwright test --project=${{ matrix.project }} --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20 ${{ matrix.project == 'webkit' && '--workers=2' || '' }}
         env:
           E2E_FLAKY_FILE: ${{ matrix.project == 'chromium' && 'flaky.json' || '' }}
       - if: failure() && steps.e2e.outcome == 'failure'
