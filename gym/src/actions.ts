@@ -338,7 +338,7 @@ function rowsOf(store: Store, now: number): DayRow[] {
       usual: saved === undefined && Array.isArray(usual),
       weekend: isWeekend(day),
       from: store.checkFrom(day) ?? null,
-      announced: announced.filter((t) => localDateAt(t) === day).map(clockAt),
+      announced: announced.filter((t) => localDateAt(t) === day).map((t) => clockAt(t)),
       resettable: store.hasAnything(day),
       base: baseOf(store, day)
     };
