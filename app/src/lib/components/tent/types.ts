@@ -157,8 +157,10 @@ export interface Tent extends RoomEngine<Actor> {
   /** Pieces still loading. */
   loading(): number;
   /** Frames drawn, and the last frame's draw calls and triangles (the e2e's budget); `queued`: a frame is asked for
-   *  (something moves: a walk, a camera glide, a model popping in); `mem`: the GPU's geometries, textures and programs. */
-  stats(): { frames: number; shadows: number; calls: number; tris: number; dpr: number; cost: number[]; queued: boolean; mem: [number, number, number]; models: ReturnType<typeof furniture.stats>; lamps: number[]; lampsWanted: number; moving: number; gap: number };
+   *  (something moves: a walk, a camera glide, a model popping in); `mem`: the GPU's geometries, textures and programs;
+   *  `settling`: a piece still popping in or jiggling (its model not at its own size and place yet: a tap aimed at it
+   *  as it stands misses). */
+  stats(): { frames: number; shadows: number; calls: number; tris: number; dpr: number; cost: number[]; queued: boolean; mem: [number, number, number]; models: ReturnType<typeof furniture.stats>; lamps: number[]; lampsWanted: number; moving: number; settling: boolean; gap: number };
   /** The perf probe's (e2e/room-size-perf.spec.ts): ms a frame, the scene drawn `n` times back to back as it stands
    *  and the GPU drained (a 1 px read) once after; `shadows`: the shadow map drawn again each time too. */
   drawMs(n: number, shadows?: boolean): number;

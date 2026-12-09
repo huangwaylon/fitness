@@ -365,7 +365,8 @@ test('fish shadows: one each, NH’s sizes reading apart (a clownfish tiny, a wh
   const len = async (id: string) => {
     await open(page, `&critter=${id}`);
     // (its length in world units: its box on screen turns with its heading and wags)
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __fish: { fish(): unknown[] } }).__fish.fish().length)).toBe(1);
+    // (__fish comes with the critters' own chunk, loaded beside the island's: islandUp may be first)
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __fish?: { fish(): unknown[] } }).__fish?.fish().length ?? 0)).toBe(1);
     return page.evaluate(() => (window as unknown as { __fish: { fish(): { len: number }[] } }).__fish.fish()[0].len);
   };
   const small = await len('clownfish'), big = await len('whale-shark');

@@ -165,7 +165,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
       const s = loop.stats();
       return { frames: s.frames, shadows: s.shadows, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), cost: s.cost, queued: s.queued,
         mem: gpuMem(renderer), models: furniture.stats(), lamps: lighting.lamps(), lampsWanted: lighting.lampsWanted(), moving: pieces.animated().size,
-        gap: s.gap };
+        settling: pieces.moving(), gap: s.gap };
     },
     drawMs: loop.drawMs,
     ready: loop.ready,
