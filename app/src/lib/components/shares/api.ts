@@ -9,7 +9,8 @@ export const makeShare = (kind: ShareKind, days: SharePreset, label: string): Pr
 export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
 
-type T = (key: string, vars?: Record<string, string | number>) => string;
+/** The catalog's t (passed in: the tests' own). */
+type T = typeof import('#lib/i18n/index.ts').t;
 /** A kind's name (旅行 · トレイル). */
 export const kindName = (kind: ShareKind, t: T): string => t(`share.kind.${kind}`);
 /** What a share shows, a line a kind: the whole trips page, or every trail with every photo. */

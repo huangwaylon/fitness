@@ -10,8 +10,6 @@ export type ShareRead = ShareReadReply | { ok: false; error: 'offline' };
 
 export async function shareRead(token: string, fetcher: typeof fetch = (...a) => fetch(...a), url = relayUrl('/share')): Promise<ShareRead> {
   if (!url) return { ok: false, error: 'offline' };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const res = await fetcher(url, {
       method: 'POST',
@@ -20,7 +18,7 @@ export async function shareRead(token: string, fetcher: typeof fetch = (...a) =>
       cache: 'no-store',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
-      signal: ctrl.signal
+      signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     // (a 429 whatever its body: Cloudflare's own rate-limit page, before the relay, is busy too, not offline)
     if (res.status === 429) return { ok: false, error: 'busy' };
@@ -29,7 +27,5 @@ export async function shareRead(token: string, fetcher: typeof fetch = (...a) =>
     return r ?? { ok: false, error: 'offline' };
   } catch {
     return { ok: false, error: 'offline' };
-  } finally {
-    clearTimeout(timer);
   }
 }
