@@ -11,7 +11,7 @@ import type { StoreRoom } from './storeRoute.ts';
 import type { Env } from './index.ts';
 import { apiWithMeta, countingSql, type ReqMeta } from './reqMeta.ts';
 import { roleOfKey } from './auth.ts';
-import { logDo, room, sinkOf } from './objects.ts';
+import { logDo, room, sinkOf, warnOf } from './objects.ts';
 import { isToken, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { errData, errName, ROWS_DAY, WRITE_SHED_PCT } from './log.ts';
 import type { ShareReadIn, SharePicAsk, SharePicOut } from './share.ts';
@@ -153,11 +153,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
 
   /** The record's own events to the log (objects.ts sinkOf: best effort, off the reply's path). */
   private readonly log = sinkOf(this.env, (p) => this.ctx.waitUntil(p));
-  /** Background work that failed and is tried again by itself: the console and a warn `do.error` (its scrubbed message). */
-  private warn(where: string, e: unknown): void {
-    console.warn(where, errName(e));
-    this.log([{ e: 'do.error', l: 2, d: errData(where, e) }]);
-  }
+  /** Background work that failed and is tried again by itself (objects.ts warnOf). */
+  private readonly warn = warnOf(this.log);
 
   /** The rows since the last look that no request carries, told the log's daily counts (log.ts meter: /health/log's
    *  rowsPct, rowsReadPct) past METER_ROWS read, any written, METER_MS on, or `now`. Returns `v`. */

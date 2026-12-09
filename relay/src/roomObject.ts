@@ -7,7 +7,7 @@ import { HB_PING, HB_PONG, type Notice, type RecordMark, type Who } from '../../
 import { wxWetDays } from '../../app/src/lib/contract/wet.ts';
 import { subprotocolOf, TICKET_HEADER } from './auth.ts';
 import { HELLO_MS, RoomCore, SILENT_MS, type Meta, type RoomSaved, type SgRow } from './room.ts';
-import { record, sinkOf } from './objects.ts';
+import { record, sinkOf, warnOf } from './objects.ts';
 import { errData, errName } from './log.ts';
 import { TOKYO, WX_EMPTY, due, fetchTick, fixture, omUrl, wxHealth, type WxState } from './weather.ts';
 import type { Env } from './index.ts';
@@ -189,11 +189,8 @@ export class IslandRoom extends DurableObject<Env> {
 
   /** The room's events to the log (objects.ts sinkOf: best effort). */
   private readonly log = sinkOf(this.env, (p) => this.ctx.waitUntil(p));
-  /** A failure the room gets over by itself (the next hello, the next try): the console and a warn `do.error`. */
-  private warn(where: string, e: unknown, l: 2 | 3 = 2): void {
-    console.warn(where, errName(e));
-    this.log([{ e: 'do.error', l, d: errData(where, e) }]);
-  }
+  /** A failure the room gets over by itself (the next hello, the next try: objects.ts warnOf). */
+  private readonly warn = warnOf(this.log);
 
   /** RPC from the record: pass the change to the connected phones. */
   notify(n: Notice, guest?: boolean, to?: Who): number {

@@ -23,7 +23,7 @@ import { parseShortcut } from './parse.ts';
 import { auditNotes, auditRow } from './audit.ts';
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
 import { validEvent } from '../../app/src/lib/contract/shopCheck.ts';
-import { eventSubject, EVENTS_MAX, EVENT_TYPES, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
+import { eventSubject, EVENTS_MAX, EVENT_TYPES, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
 import { isRoomScope, scopeMayWrite } from '../../app/src/lib/contract/layout.ts';
@@ -217,11 +217,16 @@ export class StoreCore {
     try {
       return this.route(body, bytes);
     } catch (e) {
-      // its class and its scrubbed message only: a message can quote the body (docs/ops/observability.md)
-      this.exc = errName(e);
-      console.error('store', this.exc, scrubMsg(e instanceof Error ? e.message : ''));
-      return fail('unavailable');
+      return this.caught(e);
     }
+  }
+
+  /** A request's or a write's throw: `unavailable`, its class kept (lastError) and on the console with its scrubbed
+   *  message only (a message can quote the body: docs/ops/observability.md). */
+  private caught(e: unknown): Fail {
+    this.exc = errName(e);
+    console.error('store', this.exc, scrubMsg(e instanceof Error ? e.message : ''));
+    return fail('unavailable');
   }
 
   /** The class of what the last request threw (its `unavailable`), or null: the log's `req` (reqMeta.ts). */
@@ -498,9 +503,16 @@ export class StoreCore {
     const r = this.keep(me, body);
     // (the guest never hears of a row it doesn't get, the money's or a からだ goal: room.ts guestNotice)
     // (an owner row's write only its owner's devices: room.ts notify `to`)
-    if (r.ok && r.at) this.io.notify({ what: 'event', who: me, at: r.at, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calmType(body.type) ? { calm: true } : {}) }, guestSees(String(body.type), isRec(body.data) ? body.data : {}) ? undefined : false, isOwnerType(body.type) ? me : undefined);
+    if (r.ok && r.at) this.notifyEvents(me, r.at, calmType(body.type), guestSees(String(body.type), isRec(body.data) ? body.data : {}), isOwnerType(body.type));
     const { at: _at, ...reply } = r;
     return { ...reply, ...this.moved(me, walletsTouched(me, [body]), body.type === 'farm') };
+  }
+
+  /** `me`'s events kept, the last at `at`, to the open phones: the sender's session (`sid`: its own phone skips it),
+   *  `calm` when the island draws none of them, the guest told only when it sees one (`forG`), only `me`'s devices for
+   *  owner rows alone (`ownerOnly`: room.ts notify `to`). */
+  private notifyEvents(me: Who, at: string, calm: boolean, forG: boolean, ownerOnly: boolean): void {
+    this.io.notify({ what: 'event', who: me, at, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calm ? { calm: true } : {}) }, forG ? undefined : false, ownerOnly ? me : undefined);
   }
 
   /** The wallets and stored ledger parts a reply carries, read after the commit: one that throws (a damaged row) is
@@ -547,7 +559,7 @@ export class StoreCore {
       i = j;
     }
     // (owner rows alone, a member's bank lines: only that member's devices hear of it, room.ts notify `to`)
-    if (last) this.io.notify({ what: 'event', who: me, at: last, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calm ? { calm: true } : {}) }, forG ? undefined : false, ownerOnly ? me : undefined);
+    if (last) this.notifyEvents(me, last, calm, forG, ownerOnly);
     // (the wallets the batch may have moved, kept or refused: a phone keeps each one's highest `seq`)
     return { ok: true, results, ...this.moved(me, walletsTouched(me, list), list.some((e) => isRec(e) && e.type === 'farm')) };
   }
@@ -558,9 +570,7 @@ export class StoreCore {
     try {
       return isRec(e) ? this.keep(me, e, tx) : fail('bad_request');
     } catch (err) {
-      this.exc = errName(err);
-      console.error('store', this.exc, scrubMsg(err instanceof Error ? err.message : ''));
-      return fail('unavailable');
+      return this.caught(err);
     }
   }
 
@@ -589,9 +599,8 @@ export class StoreCore {
       });
     } catch (err) {
       if (!(err instanceof GroupRefused)) {
-        this.exc = errName(err);
-        console.error('store', this.exc, scrubMsg(err instanceof Error ? err.message : ''));
-        return part.map(() => fail('unavailable'));
+        const f = this.caught(err);
+        return part.map(() => f);
       }
     }
     const b = bad as { i: number; r: Reply } | null;
