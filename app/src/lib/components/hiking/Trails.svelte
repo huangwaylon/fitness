@@ -18,6 +18,7 @@
   import { S } from '#lib/hiking/strings.ts';
   import { pick } from '#lib/i18n/pair.ts';
   import { provideSource, type TrailSource } from './source.ts';
+  import { NavLevels } from '#lib/ui-state/levels.svelte.ts';
 
   interface Props {
     source: TrailSource;
@@ -36,6 +37,22 @@
   // (the source is fixed for the screens' life: set once)
   provideSource(untrack(() => source));
   const sel = $derived(source.trail(slug));
+  /** A trail over the list (ui-state/levels: ‹ focuses the row or the pin's card that opened it, a push the trail's
+   *  title). `slug` stays the one truth outside (the sheet's ask, the viewer's history entry, a saved hike): the levels
+   *  follow it. */
+  let root: HTMLElement | undefined = $state();
+  const levels = new NavLevels<string>({ scroller: () => null, root: () => root });
+  $effect.pre(() => {
+    const s = slug;
+    untrack(() => {
+      if (s === levels.top) return;
+      if (s === null) levels.backTo(0);
+      else if (levels.top) levels.swap(s);
+      else levels.go(s);
+    });
+  });
+  const open = (t: { slug: string }, from: string) => (levels.go(t.slug, from), (slug = t.slug));
+  const back = () => (levels.back(), (slug = levels.top));
   let view: { escape(): boolean } | undefined = $state();
   let overview: { escape(): boolean } | undefined = $state();
   /** The list's level's tab (the map made once first shown: KeptPane). */
@@ -60,14 +77,14 @@
   {@render trailing?.()}
 {/snippet}
 
-<div class="hk sheet-copy kit" lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={!source.app || undefined}>
+<div class="hk sheet-copy kit" bind:this={root} lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={!source.app || undefined}>
   <div class="pane">
-    <TrailList hidden={!!sel || tab !== 'list'} onopen={(t) => (slug = t.slug)} {onclose} tools={app || trailing ? tools : null} {bar} />
-    <KeptPane shown={tab === 'map' && !sel}><TrailsMap bind:this={overview} trails={source.trails} onopen={(t) => (slug = t.slug)} {onclose} tools={app || trailing ? tools : null} /></KeptPane>
+    <TrailList hidden={!!sel || tab !== 'list'} onopen={(t) => open(t, `button[data-trail="${t.slug}"], [data-trail="${t.slug}"] .hit`)} {onclose} tools={app || trailing ? tools : null} {bar} />
+    <KeptPane shown={tab === 'map' && !sel}><TrailsMap bind:this={overview} trails={source.trails} onopen={(t) => open(t, '[data-trail-float] [data-trail-open]')} {onclose} tools={app || trailing ? tools : null} /></KeptPane>
   </div>
   <div class="tabs" hidden={!!sel}><TabBar items={tabs} value={tab} label={pick(S.tabs, i18n.locale)} attr="hike-tab" onpick={pickTab} /></div>
   {#if sel}
-    {#key sel.slug}<TrailView bind:this={view} trail={sel} onback={() => (slug = null)} backTo={pick(S.title, L)} {onclose} {onedit} onremoved={() => (slug = null)} />{/key}
+    {#key sel.slug}<TrailView bind:this={view} trail={sel} onback={back} backTo={pick(S.title, L)} {onclose} {onedit} onremoved={() => (slug = null)} />{/key}
   {/if}
 </div>
 
