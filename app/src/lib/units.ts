@@ -3,6 +3,7 @@
 // template or an effect is tracked (createSubscriber), so every `{km:}` the guide shows follows the switch at once.
 //   fmtKm(9.8)          '9.8 km' | '6.1 mi'
 //   fmtM(444)           '444 m' | '1,457 ft'      (a height)
+//   kmParts, mParts     the figure and unit apart: { value: '9.8', unit: 'km' }
 //   fmtDist(1234)       '1.2 km' | '0.8 mi'       (a distance given in metres, rounded as a list row says it)
 //   units.current       'km' | 'mi'
 //   setUnits('mi')
@@ -50,16 +51,24 @@ export function setUnits(u: Units): void {
 
 const NUM = [new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }), new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })];
 
-/** A distance (given in km) in this phone's unit: one decimal under 100 ('9.8 km', '6.1 mi'), whole past it
- *  ('1,234 km'). @public (the guide's `{km:}` tokens) */
-export function fmtKm(km: number): string {
+/** A figure and its unit apart (a stat cell's: kmParts, mParts); joined, fmtKm's and fmtM's. */
+export type Parts = { value: string; unit: string };
+const joined = (p: Parts): string => `${p.value} ${p.unit}`;
+
+/** A distance (given in km) in this phone's unit: one decimal under 100 ('9.8' km, '6.1' mi), whole past it ('1,234'). */
+export function kmParts(km: number): Parts {
   const u = units.current;
   const n = u === 'mi' ? km / KM_PER_MI : km;
-  return `${NUM[Math.abs(n) < 100 ? 0 : 1].format(n)} ${u}`;
+  return { value: NUM[Math.abs(n) < 100 ? 0 : 1].format(n), unit: u };
 }
+/** kmParts as one string: '9.8 km', '6.1 mi'. @public (the guide's `{km:}` tokens) */
+export const fmtKm = (km: number): string => joined(kmParts(km));
 
-/** A height in metres: '444 m' or '1,457 ft'. */
-export const fmtM = (m: number): string => (units.current === 'mi' ? `${Math.round(m * 3.28084).toLocaleString('en-US')} ft` : `${m.toLocaleString('en-US')} m`);
+/** A height in metres: '444' m or '1,457' ft. */
+export const mParts = (m: number): Parts =>
+  units.current === 'mi' ? { value: Math.round(m * 3.28084).toLocaleString('en-US'), unit: 'ft' } : { value: m.toLocaleString('en-US'), unit: 'm' };
+/** mParts as one string: '444 m', '1,457 ft'. */
+export const fmtM = (m: number): string => joined(mParts(m));
 
 /** A mile in metres, a foot in metres (international). */
 const MI_M = 1609.344, FT_M = 0.3048;
