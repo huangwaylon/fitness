@@ -45,7 +45,7 @@
   import { TRIP_META } from '#lib/travel/trips/meta.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { minuteNow } from '#lib/time/clock.ts';
-  import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
+  import { NavLevels, levelMotion, liveScroller } from '#lib/ui-state/levels.svelte.ts';
   import { pick } from '#lib/i18n/pair.ts';
   import { phaseOf } from './when.ts';
   import { DEVICE, sessionKV } from '#lib/sync/storage.ts';
@@ -60,7 +60,7 @@
   /** The levels over the list (kept from one opening to the next): a trip, and over it a hike day's trail. */
   const levels: NavLevels<Level> = new NavLevels<Level>({
     // (the trail's view keeps its own scroll: the trip under it untouched)
-    scroller: () => (levels.top?.k === 'trail' ? null : el?.querySelector<HTMLElement>('.lvl .sheet-scroll')),
+    scroller: () => (levels.top?.k === 'trail' ? null : liveScroller(el)),
     root: () => el,
     title: (l) => (!l ? t('travel.title') : l.k === 'trip' ? tripTitle(l.id) : '')
   });

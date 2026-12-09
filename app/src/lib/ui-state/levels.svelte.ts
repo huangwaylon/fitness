@@ -143,6 +143,11 @@ export class NavLevels<L> {
   }
 }
 
+/** The shown level's scroller in `root` (a `.lvl` box a level, its `.sheet-scroll` inside): never a leaving one's, inert
+ *  from its outro's start and first in the document, before the level that takes its place. */
+export const liveScroller = (root: Element | null | undefined): HTMLElement | null =>
+  root?.querySelector<HTMLElement>('.lvl:not([inert]) .sheet-scroll') ?? null;
+
 /** What a leaving level's hold sets inline (taken off again if its outro turns round). */
 const HELD = ['position', 'top', 'left', 'width', 'height', 'margin', 'box-sizing', 'z-index', 'pointer-events'] as const;
 

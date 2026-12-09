@@ -266,12 +266,12 @@ const INFO: Record<string, () => Promise<void>> = {
     for (const t of ['days', 'map', 'pack', 'days']) { await tapIn(`dialog[open] [data-trip-tab="${t}"]`); if (t === 'map') await mapUp('__travelMap'); }
     await tapIn('dialog[open] .navbar .back'); await closeAll();
   },
-  // Okinawa: 地図 (the map drawn, its campsites on, a camp's card), キャンプ場, 日程, back, ✕
+  // Okinawa: 地図 (the map drawn, its campsites on), a camp's card from 準備, 日程, back, ✕
   okinawa: async () => {
     await pill('travel'); await tapIn('dialog[open] [data-trip="okinawa"]');
     await tapIn('dialog[open] [data-trip-tab="map"]'); await mapUp('__travelMap');
     await tapIn('dialog[open] [data-map-layers]'); await tapIn('dialog[open] [data-map-layer="camp"]');
-    await tapIn('dialog[open] [data-trip-tab="camps"]'); await tapIn('dialog[open] [data-camp]'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await tapIn('dialog[open] [data-trip-tab="prep"]'); await tapIn('dialog[open] [data-camp]'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
     await tapIn('dialog[open] [data-trip-tab="days"]'); await tapIn('dialog[open] .navbar .back'); await closeAll();
   },
   // けっこんしき: a task opened, メモ, ✕
@@ -350,8 +350,8 @@ const cycle = async () => {
     await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(800);
   } else if (flow === 'sheets') {
     for (const f of Object.values(SHEETS)) {
-      await f(); await sel('dialog[open]'); await page.waitForTimeout(800);
-      await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(500);
+      // (closeAll: ずかん is 設定's level, its Esc back to 設定 first)
+      await f(); await sel('dialog[open]'); await page.waitForTimeout(800); await closeAll();
     }
   } else if (flow === 'vis') {
     await vis('hidden'); await page.waitForTimeout(500); await vis('visible'); await page.waitForTimeout(1500);
@@ -369,7 +369,7 @@ const cycle = async () => {
     const visit = async (wear: () => Promise<void>) => {
       await SHEETS.settings(); await sel('[data-push=look]'); await sheet.locator('[data-push=look]').click(); await sel('[data-look-page]');
       if (!process.env.LOOK_NOOP) await wear();
-      await sheet.locator('.titlebar .back').click(); await page.waitForTimeout(300);
+      await sheet.locator('[data-nav-back]:visible').first().click(); await page.waitForTimeout(300);
       await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(2000);
     };
     await visit(async () => {
@@ -395,7 +395,7 @@ const cycle = async () => {
     stageTex.push(stage);
     await sheet.locator('[data-look-tab=coord]').click();
     await sheet.locator('[data-look-chip="usual"]').click(); await page.waitForTimeout(500);
-    await sheet.locator('.titlebar .back').click(); await page.waitForTimeout(300);
+    await sheet.locator('[data-nav-back]:visible').first().click(); await page.waitForTimeout(300);
     await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(2000);
   } else if (flow === 'dressrace') {
     // せってい → すがた: a top not worn yet tapped and the page closed at once, while its mesh and texture still load
@@ -405,7 +405,7 @@ const cycle = async () => {
     await sheet.locator('[data-look-tab=wear]').click();
     await sel('[data-look-preview][data-look-3d=on]');
     await sheet.locator('[data-closet=top] [data-item]:not([data-item=none])').nth(1 + (races++ % 6)).click();
-    await sheet.locator('.titlebar .back').click(); await page.waitForTimeout(300);
+    await sheet.locator('[data-nav-back]:visible').first().click(); await page.waitForTimeout(300);
     await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 });
     await page.waitForTimeout(Number(process.env.RACE_WAIT ?? 2500));
     const st = await page.evaluate(() => (window as unknown as { __player3d: { texs(): { refs: number } } }).__player3d.texs());
@@ -417,7 +417,7 @@ const cycle = async () => {
     await SHEETS.settings(); await sel('[data-push=look]'); await sheet.locator('[data-push=look]').click();
     await sel('[data-look-preview][data-look-3d=on]'); await page.waitForTimeout(2000);
     idleRafs.push(await page.evaluate(() => new Promise<number>((ok) => { const W = window as unknown as { __rafs(): number }, r0 = W.__rafs(); setTimeout(() => ok(W.__rafs() - r0), 3000); })));
-    await sheet.locator('.titlebar .back').click(); await page.waitForTimeout(300);
+    await sheet.locator('[data-nav-back]:visible').first().click(); await page.waitForTimeout(300);
     await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(1000);
   } else if (flow === 'stereo') {
     // the tent's jukebox: its song list opened, scrolled (10 songs pressed by the finger a scroll starts on, as iOS

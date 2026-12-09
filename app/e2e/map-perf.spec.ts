@@ -573,10 +573,11 @@ perf('memory: each map opened and closed 10×, the trip’s days switched 20×, 
     await expect.poll(async () => Number((await trailSt(page)).track), { timeout: 30_000 }).toBeGreaterThan(0);
     await closeAll(page);
   });
-  // (the sheet opens again on the trip and page last shown)
+  // (the sheet opens again where it was left; a trip popped by closeAll's first Esc may still slide out as it opens,
+  // inert: the live level's view only)
   const nzMap = async () => {
-    const view = page.locator('dialog[open] [data-trip-view="nz"]');
-    await expect(page.locator('dialog[open] [data-trip="nz"], dialog[open] [data-trip-view="nz"]').first()).toBeVisible();
+    const view = page.locator('dialog[open] .lvl:not([inert]) [data-trip-view="nz"]');
+    await expect(page.locator('dialog[open] [data-trip="nz"], dialog[open] .lvl:not([inert]) [data-trip-view="nz"]').first()).toBeVisible();
     if (!(await view.count())) await page.locator('dialog[open] [data-trip="nz"]').click();
     await view.locator('[data-trip-tab="map"]').click();
   };

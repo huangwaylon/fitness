@@ -25,7 +25,7 @@
   import { lookOf } from '#lib/store/look.ts';
   import { portraitOf } from '#lib/components/look/portraits.svelte.ts';
   import type { PlayerLook } from '#lib/contract/look.ts';
-  import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
+  import { NavLevels, levelMotion, liveScroller } from '#lib/ui-state/levels.svelte.ts';
 
   interface Props {
     /** The tab is shown (English Study open on it). */
@@ -43,7 +43,7 @@
   let { active, onclose, ontop, onscreen, title, closes }: Props = $props();
   // 遊び方 and だれが遊ぶ？: levels over the menu (ui-state/levels: their motion, ‹ back to the button that opened them)
   let el = $state<HTMLElement>();
-  const nav = new NavLevels<'how' | 'setup'>({ scroller: () => el?.querySelector('.sheet-scroll'), root: () => el });
+  const nav = new NavLevels<'how' | 'setup'>({ scroller: () => liveScroller(el), root: () => el });
   const view = $derived(nav.top ?? 'menu');
   $effect(() => ontop?.(view === 'menu'));
   let saved = $state.raw(loadGame());

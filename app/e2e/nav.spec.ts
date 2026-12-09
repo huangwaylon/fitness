@@ -62,6 +62,34 @@ test('2 旅行 a day → its trail → ‹ → the day (WP4)', async ({ page }) 
   await expectLands(page, { sheets: 0 });
 });
 
+// ‹ restores the list's own scroll, never the leaving trip's scroller (first in the document while it slides out):
+// scrolled there, its 日程's day tracker ran on a trip gone (a TypeError each ‹) and the list came back at its top
+// (ui-state/levels.svelte.ts liveScroller). A short screen, so Okinawa's row is scrolled to.
+test('2b 旅行 a trip low in the list → 準備, a camp, 日程 → ‹ → the list where it was, no page error (WP4)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await island(page);
+  await fromMenu(page, 'travel');
+  const sheet = page.locator('dialog[open]'), list = sheet.locator('[data-trip-list]');
+  await sheet.locator('[data-trip="okinawa"]').scrollIntoViewIfNeeded();
+  const was = await list.evaluate((el) => el.scrollTop);
+  expect(was, 'the list scrolled to the row').toBeGreaterThan(0);
+  await sheet.locator('[data-trip="okinawa"]').click();
+  await sheet.locator('[data-trip-tab="prep"]').click();
+  await sheet.locator('[data-camp]').first().click();
+  await expect(page.locator('dialog[open] [data-camp-sheet]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open] [data-camp-sheet]')).toHaveCount(0);
+  await sheet.locator('[data-trip-tab="days"]').click();
+  await back(page, 'chevron');
+  await expect(sheet.locator('[data-trip-view]')).toHaveCount(0);
+  await expect(sheet.locator('[data-trip="okinawa"]')).toBeFocused();
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeCloseTo(was, -1);
+  expect(errors).toEqual([]);
+});
+
 test('3 ごはん search → amount → ‹ ‹ → the meal; a changed amount ✕ asks (WP2)', async ({ page }) => {
   await openFood(page);
   const top = page.locator('dialog[open]').first();
