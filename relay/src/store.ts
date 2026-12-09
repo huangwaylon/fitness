@@ -65,7 +65,8 @@ import { StoreBase, type HeldRow, type Reply, type StoreIO } from './storeBase.t
 import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
-import { StoreDump, IMG_DUMP_PAGE, type ImportRows, type ImportResult } from './storeDump.ts';
+import { StoreDump, IMG_DUMP_PAGE, type ImportResult } from './storeDump.ts';
+import { LOAD_TABLES, type ImportRows } from './dumpTables.ts';
 import { type Bind, fail, type Rec, type Sql } from './sql.ts';
 import { WindowCounter } from './limit.ts';
 /** A share's kind as the log names it. */
@@ -267,7 +268,7 @@ export class StoreCore {
   /** The admin `load {rows}`: rows that already have their `at` (a dump's), by the record's rules. */
   load(o: Rec): Record<string, unknown> {
     const rows = o.rows;
-    if (!isRec(rows) || !(['metrics', 'events', 'uploads', 'held', 'share', 'share_visit', 'places', 'ledger', 'ledger_log', 'ledger_only', 'fin_log'] as const).every((k) => rows[k] === undefined || Array.isArray(rows[k]))) return { ok: false, error: 'bad_request' };
+    if (!isRec(rows) || !LOAD_TABLES.every((k) => rows[k] === undefined || Array.isArray(rows[k]))) return { ok: false, error: 'bad_request' };
     const r = this.dumper.import(rows as ImportRows);
     if (r.metrics + r.events) this.base.tellAll();
     return { ok: true, ...r, counts: this.dumper.counts() };

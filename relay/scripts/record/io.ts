@@ -2,6 +2,8 @@
 // signed call it is handed (admin.ts signed; test/recordio.test.ts hands it a StoreCore's ops): what a dump is page by
 // page, and how a load sends it back in chunks the object takes.
 
+import { DUMP_TABLES, LOAD_TABLES } from '../../src/dumpTables.ts';
+
 type Call = (body: object) => Promise<Record<string, unknown>>;
 export type DumpRows = Record<string, unknown[][]>;
 
@@ -12,9 +14,6 @@ const LOAD_CHARS = 2_000_000;
 const IMG_CHUNK = 20;
 /** Rows a dump page (the record's SNAPSHOT_PAGE_MAX at most). */
 const DUMP_PAGE = 5000;
-/** The tables of a dump's first page alone (its later pages send them empty). */
-const FIRST_PAGE = ['ledger', 'ledger_log', 'ledger_only', 'fin_log'] as const;
-const PAGED = ['metrics', 'events', 'uploads', 'held', 'share', 'share_visit', 'places'] as const;
 /** The production record keeps the stored ledger alone (storeShop.ts ledger_only) since its ledger_retire of
  *  2026-11-27: a dump from before the mark was dumped (2026-12-07) with a ledger and events after it is such a record's. */
 const LEDGER_ONLY_SINCE = '2026-11-27T00:00:00.000Z';
@@ -22,7 +21,7 @@ const LEDGER_ONLY_SINCE = '2026-11-27T00:00:00.000Z';
 /** The dump, a page at a time, as one `{ok, rev, rows}` (what `load` takes); started again if the epoch changes under it. */
 export async function dumpVia(call: Call, say: (s: string) => void = () => {}, page = DUMP_PAGE): Promise<Record<string, unknown>> {
   for (let tries = 0; tries < 3; tries++) {
-    const rows: DumpRows = Object.fromEntries([...PAGED, ...FIRST_PAGE].map((k) => [k, []]));
+    const rows: DumpRows = Object.fromEntries(LOAD_TABLES.map((k) => [k, []]));
     let after: unknown, rev: unknown = null, pages = 0, finHead: unknown = null;
     do {
       const r = (await call({ op: 'dump', limit: page, ...(after ? { after } : {}) })) as { ok: boolean; rev: string; next?: string; rows: DumpRows; finHead?: unknown };
@@ -30,7 +29,7 @@ export async function dumpVia(call: Call, say: (s: string) => void = () => {}, p
       if (rev !== null && r.rev !== rev) break;
       rev = r.rev;
       if (!after) finHead = r.finHead ?? null;
-      for (const k of after ? PAGED : [...PAGED, ...FIRST_PAGE]) rows[k].push(...(r.rows[k] ?? []));
+      for (const k of LOAD_TABLES) rows[k].push(...(r.rows[k] ?? []));
       after = r.next;
       pages++;
     } while (after);
@@ -49,8 +48,7 @@ export async function dumpVia(call: Call, say: (s: string) => void = () => {}, p
     if (!after) {
       say(`dump: ${pages} pages, ${rows.metrics.length} metrics, ${rows.events.length} events, ${rows.uploads.length} uploads, ${rows.held.length} held, ${rows.share.length} links, ${rows.share_visit.length} visits, ${rows.places.length} places, ${img.length} pictures, ${rows.ledger.length} ledger rows, ${rows.ledger_log.length} ledger log, rev ${String(rev)}`);
       // (in the order the backup's dumpText writes them: a dump by hand is byte for byte the backup's)
-      const { ledger, ledger_log, ledger_only, fin_log, ...paged } = rows;
-      return { ok: true, rev, ...(finHead ? { finHead } : {}), rows: { ...paged, img, ledger, ledger_log, ledger_only, fin_log } };
+      return { ok: true, rev, ...(finHead ? { finHead } : {}), rows: Object.fromEntries(DUMP_TABLES.map((k) => [k, k === 'img' ? img : rows[k]])) };
     }
     say('dump: a new epoch under it, again');
   }
@@ -147,5 +145,5 @@ export function dumpBeside(dump: Record<string, number>, live: Record<string, nu
 /** A dump's rows per table (verify-dump's), the stored ledger's too. */
 export function dumpCounts(rows: DumpRows): Record<string, number> {
   const n = (k: string) => rows[k]?.length ?? 0;
-  return Object.fromEntries(['metrics', 'events', 'uploads', 'held', 'img', 'share', 'share_visit', 'places', 'ledger', 'ledger_log', 'fin_log'].map((k) => [k, n(k)]));
+  return Object.fromEntries(DUMP_TABLES.filter((k) => k !== 'ledger_only').map((k) => [k, n(k)]));
 }

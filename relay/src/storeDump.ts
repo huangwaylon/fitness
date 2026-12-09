@@ -22,28 +22,8 @@ import { cursorOf, isPageSize, rowsPage, rowsSince, METRIC_COLS, EVENT_COLS, met
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop } from './storeShop.ts';
 import { type Bind, fail, type Rec } from './sql.ts';
+import { DUMP_SPEC, DUMP_TABLES, SIDE_TABLES, type DumpTable, type ImportRows } from './dumpTables.ts';
 
-/** The rows a load brings (the admin `load`: a dump's), each with its `at`. */
-export interface ImportRows {
-  metrics?: unknown[][];
-  events?: unknown[][];
-  uploads?: unknown[][];
-  /** metrics_held's rows: `[at, person, date, metric, value, last, n, promoted]` (HeldRow). */
-  held?: unknown[][];
-  /** 共有リンク's links and visits (share.ts dumpRows). */
-  share?: unknown[][];
-  share_visit?: unknown[][];
-  /** 行きたい場所's rows (places.ts dumpRows). */
-  places?: unknown[][];
-  /** The stored ledger's rows and its log (ledger.ts). */
-  ledger?: unknown[][];
-  ledger_log?: unknown[][];
-  /** The record's `ledger_only` mark (storeShop.ts ledgerOnly: the stored ledger the record's alone, no shop rows to
-   *  fold): `[[at]]` when set, `[]` when not; absent in a dump from before 2026-12-07 (record.ts load infers it). */
-  ledger_only?: unknown[][];
-  /** The shared money's log (finance.ts dumpRows: `[seq, at, who, type, id, before, after, g]`; `g` absent before 2026-11-29). */
-  fin_log?: unknown[][];
-}
 
 export interface ImportResult {
   metrics: number; events: number; uploads: number; skipped: number; held?: number; share?: number; share_visit?: number; places?: number; fin_log?: number;
@@ -55,6 +35,7 @@ export interface ImportResult {
 
 /** A dump's rows: the held values only when there are some. */
 type DumpRows = Required<Omit<ImportRows, 'held'>> & Pick<ImportRows, 'held'>;
+type SideRows = Pick<DumpRows, (typeof SIDE_TABLES)[number] | 'held'>;
 
 /** Rows a page of the backup's dump text (dumpText). */
 const DUMP_TEXT_PAGE = 2000;
@@ -280,21 +261,34 @@ export class StoreDump {
     return 'added';
   }
 
-  /** Row counts per table (the import's check, the runbook). */
+  /** Row counts per table (the import's check, the runbook): the dumped tables' (DUMP_SPEC) and the ids'. */
   counts(): Record<string, number> {
     const n = (t: string) => Number(this.b.io.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM ${t}`).toArray()[0]?.n ?? 0);
-    return { metrics: n('metrics'), events: n('events'), ids: n('ids'), uploads: n('uploads'), img: n('food_img'), share: n('share'), share_visit: n('share_visit'), places: n('places'), ledger: n('ledger'), ledger_log: n('ledger_log'), fin_log: n('fin_log') };
+    const out: Record<string, number> = {};
+    for (const [k, t] of DUMP_SPEC) {
+      if (t) out[k] = n(t);
+      if (k === 'events') out.ids = n('ids');
+    }
+    return out;
   }
 
   /** Every row, as `load` takes them (the backup, docs/ops/runbook.md#6-backups): the load of a dump is the record. */
   dump(): { rows: DumpRows } {
-    return { rows: { ...rowsSince(this.b.io.sql, ''), uploads: this.b.uploadRows(), ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ...this.ledgerDump(), fin_log: this.fin.dumpRows() } };
+    return { rows: { ...rowsSince(this.b.io.sql, ''), uploads: this.b.uploadRows(), ...this.sideRows() } };
   }
 
-  /** The stored ledger as the dump carries it: its rows, its log and the `ledger_only` mark. */
-  ledgerDump(): { ledger: unknown[][]; ledger_log: unknown[][]; ledger_only: unknown[][] } {
-    const lo = this.b.meta('ledger_only');
-    return { ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), ledger_only: lo ? [[lo]] : [] };
+  /** The tables after the audit (SIDE_TABLES), as a dump carries them: the held values first, only when there are some
+   *  (a dump from before them reads the same). */
+  sideRows(): SideRows {
+    const lo = this.b.meta('ledger_only'), h = this.b.heldRows();
+    const rows: Record<(typeof SIDE_TABLES)[number], () => unknown[][]> = {
+      share: () => this.share.dumpRows().share, share_visit: () => this.share.dumpRows().share_visit, places: () => this.places.dumpRows(),
+      ledger: () => this.ledger.rows(), ledger_log: () => this.ledger.logRows(), ledger_only: () => (lo ? [[lo]] : []), fin_log: () => this.fin.dumpRows()
+    };
+    return {
+      ...(h.length ? { held: h.map((x) => [x.at, x.person, x.date, x.metric, x.value, x.last, x.n, x.promoted]) } : {}),
+      ...(Object.fromEntries(SIDE_TABLES.map((k) => [k, rows[k]()])) as Omit<SideRows, 'held'>)
+    };
   }
 
   /**
@@ -328,29 +322,26 @@ export class StoreDump {
     yield* table<EventCols>('events', EVENT_COLS, eventRow);
     yield '],"uploads":[';
     yield* table<{ at: string; person: string; status: string; bytes: number; notes: string }>('uploads', 'at, person, status, bytes, notes', (r) => [r.at, r.person, r.status, r.bytes, r.notes], true);
-    const sh = this.share.dumpRows();
-    yield `],"held":${JSON.stringify(this.heldDump().held ?? [])},"share":${JSON.stringify(sh.share)},"share_visit":${JSON.stringify(sh.share_visit)},"places":[`;
-    // (~3,400 places, ~1.5 MB: a page of rows at a time)
-    const pl = this.places.dumpRows();
-    for (let i = 0; i < pl.length; i += page) yield (i ? ',' : '') + pl.slice(i, i + page).map((r) => JSON.stringify(r)).join(',');
-    yield '],"img":[';
-    // (the pictures a few at a time: ~87 kB each as base64)
-    for (let after = '', sep = ''; ;) {
-      const rs = imgRows(sql, after, IMG_DUMP_PAGE);
-      if (rs.length) yield sep + rs.map((r) => JSON.stringify(r)).join(',');
-      sep = ',';
-      if (rs.length < IMG_DUMP_PAGE) break;
-      after = String(rs[rs.length - 1][2]);
+    // the rest in DUMP_TABLES' order, `held` always (`[]`: none); the places (~3,400, ~1.5 MB) a page of rows at a time,
+    // the pictures a few at a time (~87 kB each as base64)
+    const side: Partial<Record<DumpTable, unknown[][]>> = this.sideRows();
+    for (const k of DUMP_TABLES.slice(DUMP_TABLES.indexOf('uploads') + 1)) {
+      yield `],"${k}":[`;
+      if (k === 'img') {
+        for (let after = '', sep = ''; ;) {
+          const rs = imgRows(sql, after, IMG_DUMP_PAGE);
+          if (rs.length) yield sep + rs.map((r) => JSON.stringify(r)).join(',');
+          sep = ',';
+          if (rs.length < IMG_DUMP_PAGE) break;
+          after = String(rs[rs.length - 1][2]);
+        }
+        continue;
+      }
+      const rs = side[k] ?? [];
+      for (let i = 0; i < rs.length; i += page) yield (i ? ',' : '') + rs.slice(i, i + page).map((r) => JSON.stringify(r)).join(',');
     }
-    const lg = this.ledgerDump();
-    yield `],"ledger":${JSON.stringify(lg.ledger)},"ledger_log":${JSON.stringify(lg.ledger_log)},"ledger_only":${JSON.stringify(lg.ledger_only)},"fin_log":${JSON.stringify(this.fin.dumpRows())}}}\n`;
+    yield ']}}\n';
     if (this.b.rev() !== rev) throw Object.assign(new Error('a new epoch under the dump'), { name: 'epoch' });
-  }
-
-  /** The held values as the dump carries them (only when there are some: a dump from before them reads the same). */
-  heldDump(): { held?: unknown[][] } {
-    const h = this.b.heldRows();
-    return h.length ? { held: h.map((x) => [x.at, x.person, x.date, x.metric, x.value, x.last, x.n, x.promoted]) } : {};
   }
 
   /** The admin's `dump {limit?, after?, all?}`: a page of the dump (`limit` rows, SNAPSHOT_PAGE_MAX by default: the
@@ -365,6 +356,7 @@ export class StoreDump {
     const limit = o.limit === undefined ? SNAPSHOT_PAGE_MAX : o.limit;
     if (after === undefined || !isPageSize(limit)) return fail('bad_request');
     const p = rowsPage(this.b.io.sql, '', after, limit);
-    return { ok: true, ...(after ? {} : finHead), rows: { ...p.rows, uploads: after ? [] : this.b.uploadRows(), ...(after ? { share: [], share_visit: [], places: [], ledger: [], ledger_log: [], ledger_only: [], fin_log: [] } : { ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ...this.ledgerDump(), fin_log: this.fin.dumpRows() }) }, ...(p.next ? { next: p.next } : {}) };
+    const side = after ? (Object.fromEntries(SIDE_TABLES.map((k) => [k, []])) as unknown as Omit<SideRows, 'held'>) : this.sideRows();
+    return { ok: true, ...(after ? {} : finHead), rows: { ...p.rows, uploads: after ? [] : this.b.uploadRows(), ...side }, ...(p.next ? { next: p.next } : {}) };
   }
 }
