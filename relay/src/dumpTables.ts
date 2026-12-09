@@ -12,11 +12,14 @@
  *   (storeShop.ts ledgerOnly: the stored ledger the record's alone, no shop rows to fold), `[[at]]` when set, `[]` when
  *   not, absent in a dump from before 2026-12-07 (record.ts load infers it);
  * - `fin_log`: the shared money's log (finance.ts dumpRows: `[seq, at, who, type, id, before, after, g]`; `g` absent
- *   before 2026-11-29).
+ *   before 2026-11-29);
+ * - `cal`, `cal_mark`: 予定調整カレンダー's calendars `[id, title, monthsJSON, membersJSON, by, at, upd]` and each member's
+ *   marks `[cal, member, marksJSON, at]` (calendar.ts dumpRows; absent before 2026-12-09).
  */
 export const DUMP_SPEC = [
   ['metrics', 'metrics'], ['events', 'events'], ['uploads', 'uploads'], ['held', null], ['share', 'share'], ['share_visit', 'share_visit'],
-  ['places', 'places'], ['img', 'food_img'], ['ledger', 'ledger'], ['ledger_log', 'ledger_log'], ['ledger_only', null], ['fin_log', 'fin_log']
+  ['places', 'places'], ['img', 'food_img'], ['ledger', 'ledger'], ['ledger_log', 'ledger_log'], ['ledger_only', null], ['fin_log', 'fin_log'],
+  ['cal', 'cal'], ['cal_mark', 'cal_mark']
 ] as const;
 export const DUMP_TABLES = DUMP_SPEC.map(([k]) => k);
 export type DumpTable = (typeof DUMP_SPEC)[number][0];

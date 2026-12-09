@@ -15,6 +15,9 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Local-first sync:** paint from the snapshot, poll, queue optimistic taps until acked ([backend](backend.md#write-queue)).
   Why: a tap never waits for the network.
 - **The record takes only what the app reads:** known types and persons only. Why: no code for unproduced rows.
+- **予定調整カレンダー:** side tables, friends pick only our names (the link is the capability), a member's marks one
+  packed row (~6 KB, not ~95 KB of date keys) patched per cell, `upd` required on edits, a delete deletes its links.
+  Why: cheap rows, no lost edits, nothing left shared.
 - **Live room on Cloudflare:** a WebSocket relays small intents, never positions; not the record, so an outage loses
   liveness, never data ([backend](backend.md#live-relay)). Why: Free plan, hibernation, ~20 ms from Tokyo.
 - <a id="relay-versions-side-by-side"></a>**Relay versions side by side:** every version in `LIVE_VS` (others closed

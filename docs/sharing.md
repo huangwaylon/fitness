@@ -6,18 +6,23 @@ share is a **kind, nothing picked**. One model on the relay, one management page
 
 ## The model
 `share` rows on the record (`relay/src/share.ts`; the contract `contract/share.ts`), one kind each (`SHARE_KINDS`: the
-record tables its snapshot may read, its whitelisted fields, its size at most), ref always `all` (`SHARE_REF`):
+record tables its snapshot may read, its whitelisted fields, its size at most) and a ref by kind (`shareRefOk`,
+shape only: `all` for trips and trails, `SHARE_REF`; a calendar's id):
 - `trips`: the whole trips page ([travel](travel.md#sharing)).
 - `trails`: **every trail**: the guide's 14 and every registered hike standing, anyone's (the guest's too), each with
   every photo on it, its cover and its start time.
+- `calendar`: one 予定調整カレンダー (`contract/calendar.ts`, `relay/src/calendar.ts`): `{cal: CalData}` (its title, months, members and their
+  packed marks; never who made it). Made with the calendar (`cal_save`, expiry `calShareDays`: the smallest preset
+  past its last month + 14 days), deleted with it (`cal_del`: the token then answers gone `off`); `share_list` names
+  it by the calendar's title (`name`, null when the calendar is gone after a restore).
 
 A share has a 22-character token (16 random bytes), an expiry (1週間 · 1か月 · 3か月 · 1年), a label (the audience) and
-its visits; at most 20 live a kind. Its link is `shareUrl(token)`, the token in the fragment: never sent to Pages,
-never in a Referer. Every share there was before 2026-12-08 was deleted (storeSchema step 21: none
-was ever really shared).
+its visits; at most 20 live a kind (`SHARE_LINKS_MAX`; 2 a calendar). Its link is `shareUrl(token)`, the token in the
+fragment: never sent to Pages, never in a Referer.
 
 **API** (`/api`, any of the three keys): `share_list {}` (every share, the newest first, and `today: {n, max}`, the
-friends' reads today: [Guardrails](#guardrails)); `share_make {kind, days, label?}`; `share_set {id, days?, label?,
+friends' reads today: [Guardrails](#guardrails)); `share_make {kind, ref?, days, label?}` (`ref` a calendar's id, one that exists; `cap` past
+the live links); `share_set {id, days?, label?,
 off?}`; `share_visits {id}`.
 
 ## The visitor's reads
@@ -32,9 +37,15 @@ off?}`; `share_visits {id}`.
     cover, start?}` (never its id);
   - `pics` `{n, w, h}` (its place on the trail from 0, the full picture's size), every standing one, oldest first
     (bounded by the record's `HPIC_MAX` a person); `cover` an `n` or null; `start` `hike_start`'s, 'HH:MM'.
+- **`POST /share/mark`** `{t, m, c}` (text/plain JSON, ≤ 2,048 characters; a `calendar` link's only): member `m`'s
+  cells `c` (1..62 `[date, 'o' | 'a' | 'x' | '']`, `calCellsOf`) applied cell by cell (last writer wins a cell, nobody
+  else's touched; idempotent) → `{ok: true, data: CalData}` (the whole calendar: the write doubles as a refresh), 200
+  `stale` (the member or a date no longer in it: nothing applied), 200 gone `off`/`expired` (also a body that isn't
+  JSON or has no token-shaped `t`), 400 `bad` (over the size, a bad `m` or `c`: never retried), 429/503 busy. The
+  link is the capability: anyone with it marks as any listed name. Never a visit; unlogged.
 - **`GET /share/p/<token>/<key>/<n>?s=th|full`** (`sharePicPath`): the thumb or the full picture from `hike_img`, only
   while the share is live and only a photo in its snapshot (else 404); `private, max-age=86400`. Never a visit.
-- Both answer only `SHARE_ORIGINS` (`https://umeway.github.io`; localhost always; an `<img>` without an Origin too),
+- All three answer only `SHARE_ORIGINS` (`https://umeway.github.io`; localhost always; an `<img>` without an Origin too),
   never `ALLOWED_ORIGINS`; the island's routes never the friends' origin.
 - A visit is counted when it isn't a bot, our phone, the same visitor within 30 min, or past 6 an hour from one
   network a link. The owner's card shows 閲覧 n回 (tapped: the visits).
@@ -71,14 +82,22 @@ island-fund.pages.dev (`robots.txt`: `Disallow: /`).
 
 ## Guardrails
 All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):
-- **The friends' day:** every `POST /share` and `GET /share/p` that reaches the record, every share's together, at
-  most **5,000 a Tokyo day** (`SHARE_DAY_MAX`, the var `SHARE_DAY_MAX`), kept in the record's `storage.kv`
-  (`share_day`) on every read. Past it: 503 busy, and the Worker's isolate shuts both routes until Tokyo's next
+- **The friends' day:** every `POST /share`, `/share/mark` and `GET /share/p` that reaches the record, every share's
+  together, at most **5,000 a Tokyo day** (`SHARE_DAY_MAX`, the var `SHARE_DAY_MAX`), kept in the record's
+  `storage.kv` (`share_day`) in batches: every 10th request, 30 s after the last put, at a budget's reach and the day's
+  turn (a restart undercounts by ≤ 9). Past it: 503 busy, and the Worker's isolate shuts both routes until Tokyo's next
   midnight (`ShareStop`). Reached: one warn `share.budget` and `/health/log`'s `shareFull` (health.yml alerts).
-- **A share's day:** 1,000 reads (`SHARE_LINK_DAY_MAX`), then busy (503) for that share alone.
+- **A share's day:** 1,000 requests, reads and marks together (`SHARE_LINK_DAY_MAX`), then busy (503) for that share
+  alone. **The marks' day:** 2,000 mark writes, every calendar's together (`CAL_MARK_DAY_MAX`; `share.budget`
+  `what: mark` once), then busy; and busy while the write guard sheds (its answer held 60 s: `writesCached`).
 - **The gate** (before any object): 503 past 60 % of the account's day of Worker or DO requests, 429 past a
-  network's minute in the isolate (`/share` 30, the pictures 120). Logged `gate.refused` at most a line a minute.
-- The record's own limits on `POST /share`: 600 reads a minute in all, 30 a visitor, 20 unknown tokens an hour.
+  network's minute in the isolate (`/share` 30, the pictures 120, `/share/mark` 20). Logged `gate.refused` at most a line a minute.
+- The record's own limits on `POST /share`: 600 reads a minute in all, 30 a visitor, 20 unknown tokens an hour; on
+  `/share/mark` 20 writes a minute a visitor (the hashed address, an IPv6 /64).
+- **The meter:** the friends' routes tell the log object their rows lazily (past 50 written, 1,000 read or 10 min),
+  never a request each.
+- **The budget:** a calendar read ≤ 33 rows, a mark ≤ 34 read and 1 written; every budget spent ≈ 170k rows read,
+  ≤ 8k written, ≤ 6.7k DO requests a day (a few % of the Free plan).
 - The `trails` snapshot (≤ 4 M characters, else `gone`: fail closed) is built once for every trails share and held
   until a trail row is kept or 10 min pass, so a read or a photo costs one `share` row (and one `hike_img` row).
 

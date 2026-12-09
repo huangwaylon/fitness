@@ -16,6 +16,7 @@ import { ShareCore } from './share.ts';
 import { PlacesCore } from './places.ts';
 import { LedgerStore } from './ledger.ts';
 import type { FinCore } from './finance.ts';
+import type { CalCore } from './calendar.ts';
 import { imgRows } from './img.ts';
 import { StoreBase } from './storeBase.ts';
 import { cursorOf, isPageSize, rowsPage, rowsSince, METRIC_COLS, EVENT_COLS, metricRow, eventRow, type MetricCols, type EventCols } from './storeRows.ts';
@@ -26,7 +27,7 @@ import { DUMP_SPEC, DUMP_TABLES, SIDE_TABLES, type DumpTable, type ImportRows } 
 
 
 export interface ImportResult {
-  metrics: number; events: number; uploads: number; skipped: number; held?: number; share?: number; share_visit?: number; places?: number; fin_log?: number;
+  metrics: number; events: number; uploads: number; skipped: number; held?: number; share?: number; share_visit?: number; places?: number; fin_log?: number; cal?: number; cal_mark?: number;
   /** Of `skipped`: fin_log rows whose `seq` the log holds with other content (finance.ts load: never written over). */
   fin_clash?: number;
   /** Of `skipped`: a `pref` row of a key the model no longer reads, a profile row its locked slot already holds. */
@@ -43,7 +44,7 @@ const DUMP_TEXT_PAGE = 2000;
 export const IMG_DUMP_PAGE = 20;
 
 export class StoreDump {
-  constructor(private readonly b: StoreBase, private readonly books: StoreBooks, private readonly shop: StoreShop, private readonly share: ShareCore, private readonly places: PlacesCore, private readonly ledger: LedgerStore, private readonly fin: FinCore) {}
+  constructor(private readonly b: StoreBase, private readonly books: StoreBooks, private readonly shop: StoreShop, private readonly share: ShareCore, private readonly places: PlacesCore, private readonly ledger: LedgerStore, private readonly fin: FinCore, private readonly cal: CalCore) {}
 
   // ---------------------------------------------------------------- import
 
@@ -101,6 +102,13 @@ export class StoreDump {
         const pl = this.places.load(rows.places);
         out.places = pl.places;
         out.skipped += pl.skipped;
+      }
+      // (a calendar before its members' marks: a mark row needs its calendar)
+      if (rows.cal || rows.cal_mark) {
+        const c = this.cal.load(rows);
+        out.cal = c.cal;
+        out.cal_mark = c.cal_mark;
+        out.skipped += c.skipped;
       }
       // (rows the running shop ledgers and the caps' counts never saw: folded again at the next op)
       if (out.events) {
@@ -279,11 +287,12 @@ export class StoreDump {
   /** The tables after the audit (SIDE_TABLES), as a dump carries them: the held values first, only when there are some
    *  (a dump from before them reads the same). */
   sideRows(): SideRows {
-    const lo = this.b.meta('ledger_only'), h = this.b.heldRows(), sh = this.share.dumpRows();
+    const lo = this.b.meta('ledger_only'), h = this.b.heldRows(), sh = this.share.dumpRows(), cal = this.cal.dumpRows();
     // (in SIDE_TABLES' order: the dump's)
     const rows: Omit<SideRows, 'held'> = {
       share: sh.share, share_visit: sh.share_visit, places: this.places.dumpRows(),
-      ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), ledger_only: lo ? [[lo]] : [], fin_log: this.fin.dumpRows()
+      ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), ledger_only: lo ? [[lo]] : [], fin_log: this.fin.dumpRows(),
+      cal: cal.cal, cal_mark: cal.cal_mark
     };
     return { ...(h.length ? { held: h.map((x) => [x.at, x.person, x.date, x.metric, x.value, x.last, x.n, x.promoted]) } : {}), ...rows };
   }

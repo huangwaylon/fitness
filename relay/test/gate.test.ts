@@ -40,7 +40,7 @@ describe('the day', () => {
 
 describe('the network’s minute', () => {
   it('a network’s requests past the limit refused, the next minute again; an IPv6 /64 is one network', () => {
-    const g = gateOf({ share: netCounter(), img: netCounter() }, () => null, () => t);
+    const g = gateOf({ share: netCounter(), img: netCounter(), mark: netCounter() }, () => null, () => t);
     let t = NOW;
     for (let i = 0; i < GATE_PER_MINUTE.share; i++) expect(g('share', i % 2 ? '2001:db8:1:2::1' : '2001:db8:1:2:ffff::9')).toBeNull();
     expect(g('share', '2001:db8:1:2:abcd::5')).toBe(429);
@@ -58,12 +58,20 @@ describe('the network’s minute', () => {
 
   it('the gate: the day first (503), then the route’s own limit (429)', () => {
     let u: Usage | null = null;
-    const g = gateOf({ share: netCounter(), img: netCounter() }, () => u, () => NOW);
+    const g = gateOf({ share: netCounter(), img: netCounter(), mark: netCounter() }, () => u, () => NOW);
     const outs = Array.from({ length: GATE_PER_MINUTE.share + 1 }, () => g('share', '203.0.113.7'));
     expect(outs.slice(0, -1).every((x) => x === null)).toBe(true);
     expect(outs.at(-1)).toBe(429);
     expect(g('img', '203.0.113.7')).toBeNull();
     u = usage({ doReq: 61_000 });
     expect(g('img', '198.51.100.1')).toBe(503);
+  });
+
+  it('the calendars’ marks: 20 a network a minute, their own count (the reads’ and the pictures’ untouched)', () => {
+    const g = gateOf({ share: netCounter(), img: netCounter(), mark: netCounter() }, () => null, () => NOW);
+    expect(GATE_PER_MINUTE.mark).toBe(20);
+    for (let i = 0; i < 20; i++) expect(g('mark', '203.0.113.7')).toBeNull();
+    expect(g('mark', '203.0.113.7')).toBe(429);
+    expect([g('share', '203.0.113.7'), g('img', '203.0.113.7'), g('mark', '198.51.100.1')]).toEqual([null, null, null]);
   });
 });

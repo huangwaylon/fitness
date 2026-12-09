@@ -51,7 +51,7 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `/hiking` | Reads a YAMAP link (writes nothing) |
 | `/places`, `/places/pics`, `/places/status` | Saved places (read; the list and details arrive by `/admin` from Actions) |
 | `/jobs` | The scheduled jobs' status and the Cloudflare usage (ボット → Jobs) |
-| `/share`, `/share/p/<token>/<key>/<n>` | Public share links read live (`trips` and `trails`, for the friends' viewer at umeway.github.io) and a trails share's photos: `SHARE_ORIGINS` only, the friends' day's budget, the public gate ([sharing](sharing.md#guardrails)) |
+| `/share`, `/share/p/<token>/<key>/<n>`, `/share/mark` | Public share links read live (`trips`, `trails`, `calendar`, for the friends' viewer at umeway.github.io), a trails share's photos, a calendar share's marks (`calendar.ts`): `SHARE_ORIGINS` only, the friends' day's budget, the public gate ([sharing](sharing.md#guardrails)) |
 | `/api/push`, `/api/push/subscribe` … | Web Push for やること reminders (`contract/push.ts`) |
 | `/health`, `/health/log` | Liveness and the health workflow's check |
 | `/admin` | Signed admin ops (`relay/scripts/record.ts`) |

@@ -12,8 +12,9 @@ import { WindowCounter } from './limit.ts';
 /** The share of the day's Worker or DO requests past which the public routes refuse. */
 const GATE_PCT = 60;
 /** A network's requests a minute per isolate: `POST /share` (a visitor opens a link, reloads it), the pictures (a
- *  member's phone opening トレイル's photos, or a friend's a trails share's, fetches many at once). */
-export const GATE_PER_MINUTE = { share: 30, img: 120 } as const;
+ *  member's phone opening トレイル's photos, or a friend's a trails share's, fetches many at once), `POST /share/mark`
+ *  (a friend's calendar marks, batched by the page). */
+export const GATE_PER_MINUTE = { share: 30, img: 120, mark: 20 } as const;
 export type GateRoute = keyof typeof GATE_PER_MINUTE;
 /** The networks a limiter remembers in a minute at most (a flood of addresses forgets the oldest minute early). */
 const NETS_MAX = 10_000;

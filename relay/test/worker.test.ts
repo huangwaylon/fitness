@@ -248,6 +248,30 @@ describe('the other routes', () => {
     ]);
   });
 
+  it('/share/mark: on SHARE_ORIGINS alone, its shape checked before the record, the record’s answer with its status; 20 a network a minute, the refusal told (route mark)', async () => {
+    store.shareMark = (i: never) => (rec('STORE.shareMark', i), Promise.resolve({ status: 200, reply: { ok: false, error: 'stale' } }));
+    const body = { t: 'a'.repeat(22), m: '0a1b2c3d', c: [['2026-12-01', 'o']] };
+    const mark = (b: unknown, origin = FRIENDS, ip = '203.0.113.8') => call('/share/mark', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'text/plain', 'CF-Connecting-IP': ip }, body: JSON.stringify(b) });
+    expect((await mark(body, ALLOWED)).status).toBe(403);
+    expect((await mark(body, 'https://evil.example')).status).toBe(403);
+    expect((await call('/share/mark', { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.8' }, body: JSON.stringify(body) })).status).toBe(403);
+    const bad = await mark({ ...body, m: 'x' });
+    expect([bad.status, await bad.json()]).toEqual([400, { ok: false, error: 'bad' }]);
+    expect(calls['STORE.shareMark']).toBeUndefined();
+    const r = await mark(body);
+    expect([r.status, await r.json(), r.headers.get('Access-Control-Allow-Origin'), r.headers.get('Cache-Control')]).toEqual([200, { ok: false, error: 'stale' }, FRIENDS, 'no-store']);
+    expect(calls['STORE.shareMark']).toEqual([[{ ...body, ip: '203.0.113.8' }]]);
+    // (the gate counts before the body: the bad one too)
+    for (let i = 2; i < GATE_PER_MINUTE.mark; i++) expect((await mark(body)).status).toBe(200);
+    const busy = await mark(body);
+    expect([busy.status, await busy.json()]).toEqual([429, { ok: false, error: 'busy' }]);
+    // (the reads' own minute untouched)
+    store.shareRead = () => Promise.resolve({ status: 200, reply: { ok: false, error: 'gone', why: 'off' } });
+    expect((await call('/share', { method: 'POST', headers: { Origin: FRIENDS, 'CF-Connecting-IP': '203.0.113.8' }, body: JSON.stringify({ t: 'a'.repeat(22) }) })).status).toBe(200);
+    await settle();
+    expect(added().filter((e) => e.e === 'gate.refused')).toEqual([{ e: 'gate.refused', l: 2, d: { why: 'net', n: 1, route: 'mark' } }]);
+  });
+
   it('/admin refuses an unsigned request before the record, counted (admin.refused)', async () => {
     expect((await call('/admin', { method: 'POST', body: '{"op":"counts"}' })).status).toBe(401);
     expect(calls['STORE.adminSigned']).toBeUndefined();

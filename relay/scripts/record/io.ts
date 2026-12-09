@@ -46,7 +46,7 @@ export async function dumpVia(call: Call, say: (s: string) => void = () => {}, p
       } while (at && !after);
     }
     if (!after) {
-      say(`dump: ${pages} pages, ${rows.metrics.length} metrics, ${rows.events.length} events, ${rows.uploads.length} uploads, ${rows.held.length} held, ${rows.share.length} links, ${rows.share_visit.length} visits, ${rows.places.length} places, ${img.length} pictures, ${rows.ledger.length} ledger rows, ${rows.ledger_log.length} ledger log, rev ${String(rev)}`);
+      say(`dump: ${pages} pages, ${rows.metrics.length} metrics, ${rows.events.length} events, ${rows.uploads.length} uploads, ${rows.held.length} held, ${rows.share.length} links, ${rows.share_visit.length} visits, ${rows.places.length} places, ${img.length} pictures, ${rows.ledger.length} ledger rows, ${rows.ledger_log.length} ledger log, ${rows.cal.length} calendars, ${rows.cal_mark.length} calendar marks, rev ${String(rev)}`);
       // (in the order the backup's dumpText writes them: a dump by hand is byte for byte the backup's)
       return { ok: true, rev, ...(finHead ? { finHead } : {}), rows: Object.fromEntries(DUMP_TABLES.map((k) => [k, k === 'img' ? img : rows[k]])) };
     }
@@ -113,8 +113,9 @@ export async function loadVia(call: Call, rows: DumpRows, say: (s: string) => vo
     last = r.counts;
   }
   // 共有リンク's links, then their visits (by id: idempotent; a restore to before a revocation revives it: runbook §6);
-  // 行きたい場所's places (by id; the next tick syncs the list again); the shared money's log (by seq)
-  for (const tab of ['share', 'share_visit', 'places', 'fin_log'] as const) {
+  // 行きたい場所's places (by id; the next tick syncs the list again); the shared money's log (by seq); the calendars,
+  // then their members' marks (a mark row needs its calendar)
+  for (const tab of ['share', 'share_visit', 'places', 'fin_log', 'cal', 'cal_mark'] as const) {
     for (let i = 0; i < (rows[tab] ?? []).length; i += chunk) {
       const r = (await call({ op: 'load', rows: { [tab]: rows[tab].slice(i, i + chunk) } })) as { ok: boolean; skipped: number; fin_clash?: number; counts: unknown } & Record<string, unknown>;
       if (!r.ok) throw new Error(`load ${tab}: ${JSON.stringify(r)}`);

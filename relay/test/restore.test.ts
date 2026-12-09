@@ -67,4 +67,17 @@ describe('a dump loads back into an empty record as it was', () => {
     // the removal still final after the restore
     expect(item('A', '_pka00001', 'もどれ', 'A')).toMatchObject({ ok: true, duplicate: true });
   });
+
+  it('a calendar, its marks and its link survive a load (the link before its calendar, as the dump orders them): it still reads and takes marks', async () => {
+    const r = store.handle({ key: KEY_A, action: 'cal_save', title: '旅行', months: ['2026-12'], members: [{ name: 'さくら' }] }, 100) as unknown as { cal: { id: string; members: { id: string }[] }; share: { token: string } };
+    const m = r.cal.members[0].id;
+    store.handle({ key: KEY_B, action: 'cal_mark', id: r.cal.id, m, c: [['2026-12-01', 'o']] }, 100);
+    const { rows } = store.dumper.dump();
+    db = memSql();
+    store = open();
+    expect(store.load({ rows: { share: rows.share, share_visit: rows.share_visit, cal: rows.cal, cal_mark: rows.cal_mark } })).toMatchObject({ ok: true, share: 1, cal: 1, cal_mark: 1, skipped: 0 });
+    const read = await store.share.read({ t: r.share.token, self: true, ip: '203.0.113.1', ua: 'x', cc: '' });
+    expect(read.reply).toMatchObject({ ok: true, kind: 'calendar', ref: r.cal.id, data: { cal: { marks: { [m]: { '2026-12': 'o'.padEnd(31, '-') } } } } });
+    expect((await store.share.mark({ t: r.share.token, m, c: [['2026-12-02', 'x']], ip: '203.0.113.1' }, false)).reply.ok).toBe(true);
+  });
 });

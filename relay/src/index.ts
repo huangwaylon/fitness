@@ -17,7 +17,7 @@ import type { AiModel } from './aiRoute.ts';
 import { HIKE_DAY_MAX, hikeRoute } from './hikeRoute.ts';
 import { isPushPath, pushRoute } from './pushRoute.ts';
 import { IMG_KINDS, imgGetRoute, imgPostRoute } from './img.ts';
-import { sharePicRoute, shareRoute, ShareStop } from './share.ts';
+import { shareMarkRoute, sharePicRoute, shareRoute, ShareStop } from './share.ts';
 import { placesRoute } from './places.ts';
 import { jobsRoute } from './jobs.ts';
 import { cfUsage, USAGE_CACHE } from './cfUsage.ts';
@@ -183,7 +183,7 @@ export default {
     if (url.pathname === '/log') return logRoute(req, { ...keyed, off: env.LOG_OFF === '1' }, logObj);
     if (url.pathname === '/stt') return sttRoute(req, { ...keyed, off: env.STT_OFF === '1', spend: cap('stt', Number(env.STT_DAY_MAX) || STT_DAY_MAX), ai: env.AI });
     // the keyless public routes' gate (gate.ts): the account's day, then the network's minute, before any object
-    const gated = (route: GateRoute, path: 'share' | 'sharep' | 'img' | 'himg') => (ip: string) => {
+    const gated = (route: GateRoute, path: 'share' | 'sharep' | 'img' | 'himg' | 'mark') => (ip: string) => {
       const out = publicGate(env, ctx, log)(route, ip);
       if (out) refusal('gate.refused', out === 503 ? 'day' : 'net', log, undefined, path);
       return out;
@@ -208,6 +208,7 @@ export default {
     }
     // the friends' routes (docs/sharing.md): their own origins, the isolate's stop for the day, then the gate
     if (url.pathname === '/share') return shareRoute(req, env.SHARE_ORIGINS ?? '', (i) => record(env).shareRead(i), gated('share', 'share'), shareStop);
+    if (url.pathname === '/share/mark') return shareMarkRoute(req, env.SHARE_ORIGINS ?? '', (i) => record(env).shareMark(i), gated('mark', 'mark'), shareStop);
     if (url.pathname.startsWith('/share/p/')) return sharePicRoute(req, env.SHARE_ORIGINS ?? '', (a) => record(env).sharePic(a), gated('img', 'sharep'), shareStop);
     // (with the saved places' list's age, hours: places-pull.yml is its only reader, its-bot's dispatch its only trigger
     // that runs; -1 never pulled)
@@ -238,7 +239,7 @@ const WX_HEALTH_MS = 60_000;
 const pairIp = pairLimiter();
 
 /** The public routes' limits a network a minute, and the gate (gate.ts), per isolate. */
-const netLimits = { share: netCounter(), img: netCounter() };
+const netLimits = { share: netCounter(), img: netCounter(), mark: netCounter() };
 function publicGate(env: Env, ctx: ExecutionContext, log: (evs: RelayEvent[]) => void) {
   return gateOf(netLimits, () => usageNow(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token: env.CF_ANALYTICS_TOKEN, log: (e) => log([e]) }, (p) => ctx.waitUntil(p)), Date.now);
 }
@@ -266,6 +267,7 @@ export const resetRefused = (): void => {
   refused.clear();
   netLimits.share = netCounter();
   netLimits.img = netCounter();
+  netLimits.mark = netCounter();
   shareStop = new ShareStop();
 };
 

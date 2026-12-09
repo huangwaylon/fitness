@@ -86,7 +86,9 @@ function fakeState(o: { sockets?: () => unknown[] } = {}) {
     deleteAlarm: () => ((alarm = null), Promise.resolve()),
     getCurrentBookmark: () => Promise.resolve('bm-now'),
     getBookmarkForTime: (t: number) => Promise.resolve(`bm-${t}`),
-    onNextSessionRestoreBookmark: (b: string) => (rec('restoreBookmark', b), Promise.resolve())
+    onNextSessionRestoreBookmark: (b: string) => (rec('restoreBookmark', b), Promise.resolve()),
+    // (the synchronous key-value storage: 共有's friends' day)
+    kv: { get: (k: string) => kv.get(`kv:${k}`), put: (k: string, v: unknown) => void kv.set(`kv:${k}`, structuredClone(v)) }
   };
   const ctx = {
     storage,
@@ -265,6 +267,37 @@ describe('IslandStore', () => {
     await settle();
     // (jobs|since and jobs|tick: a row each)
     expect(calls['LOG.meter']).toEqual([[{ rw: 2, rr: expect.any(Number) }]]);
+  });
+
+  it('the friends’ routes meter lazily (no log-object request a friends’ request: past 50 rows written, 1,000 read or 10 min); a mark’s write guard asked once a minute, the log down not shed', async () => {
+    const s = make({ SHARE_ORIGINS: 'https://umeway.github.io' });
+    let writes: { n: number; shed: boolean } | Error = { n: 10, shed: false }, asked = 0;
+    log.writes = () => (asked++, writes instanceof Error ? Promise.reject(writes) : Promise.resolve(writes));
+    const c = JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'cal_save', title: 'x', months: ['2026-12'], members: [{ name: 'a' }] }))).body) as { cal: { id: string; members: { id: string }[] }; share: { token: string } };
+    await admin(s, { op: 'counts' }); // (the schema's and the save's rows told)
+    await settle();
+    calls = {};
+    const m = c.cal.members[0].id;
+    const mark = (i: number, ip = `198.51.100.${i % 200}`) => s.shareMark({ t: c.share.token, m, c: [[`2026-12-${String((i % 28) + 1).padStart(2, '0')}`, i % 2 ? 'o' : 'x']], ip });
+    for (let i = 0; i < 10; i++) expect((await mark(i)).reply.ok).toBe(true);
+    for (let i = 0; i < 5; i++) expect((await s.shareRead({ t: c.share.token, self: false, ip: `192.0.2.${i}`, ua: 'x', cc: '' })).status).toBe(200);
+    await settle();
+    expect(calls['LOG.meter']).toBeUndefined();
+    expect(asked).toBe(1);
+    // the guard held 60 s: a shed answer read at the next minute refuses (busy 503), the log down counts as not shed
+    vi.setSystemTime(NOW + 60_000);
+    writes = { n: 90_000, shed: true };
+    expect(await mark(11)).toEqual({ status: 503, reply: { ok: false, error: 'busy' } });
+    vi.setSystemTime(NOW + 120_000);
+    writes = new Error('down');
+    expect((await mark(12)).reply.ok).toBe(true);
+    expect(asked).toBe(3);
+    // past 50 rows written: told
+    for (let i = 13; i < 60 && !calls['LOG.meter']; i++) {
+      await mark(i);
+      await settle();
+    }
+    expect((calls['LOG.meter']?.[0]?.[0] as { rw: number }).rw).toBeGreaterThanOrEqual(50);
   });
 
   it('a room that fails twice is only a warning', async () => {

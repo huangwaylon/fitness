@@ -69,6 +69,7 @@ curl -sS https://island-fund-relay.island-fund-relay.workers.dev/api --data "{\"
 
 ## 6. Backups
 The record is the only copy of buys, settings and the shared money (お金: `fin_*` and `fin_log`; health can be re-sent: [shortcut §5](shortcut-health-sync.md#5-one-time-baseline-optional)).
+The dump's tables: `relay/src/dumpTables.ts` (the calendars `cal` before their marks `cal_mark`).
 PITR keeps 30 days.
 
 - **The daily dump** (`relay/src/archive.ts`, 03:00): gzipped, age-encrypted to `ARCHIVE_RECIPIENT`, in release `dumps`

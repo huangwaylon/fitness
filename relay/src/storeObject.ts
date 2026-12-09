@@ -14,7 +14,7 @@ import { roleOfKey } from './auth.ts';
 import { logDo, room, sinkOf, warnOf } from './objects.ts';
 import { isToken, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { errData, errName, ROWS_DAY, WRITE_SHED_PCT } from './log.ts';
-import type { ShareReadIn, SharePicAsk, SharePicOut } from './share.ts';
+import type { ShareMarkIn, ShareMarkOut, ShareReadIn, SharePicAsk, SharePicOut } from './share.ts';
 import type { ShareReadReply, ShareToday } from '../../app/src/lib/contract/share.ts';
 import { after, backoff, BOTS as BOT_NAMES, due, nextSlotAt, NO_STATE, runArchive, runBots, slotOf, type ArchiveRun, type ArchiveState } from './archive.ts';
 import { HPH_CURSOR, runHikePhotos } from './hikeBak.ts';
@@ -47,8 +47,11 @@ const GH_TOKEN_ALERT = 'gh_token_alert';
 /** An alarm this far past its time is lost, not late (armCheck: an alarm runs within seconds). */
 const ALARM_LATE_MS = 5 * 60_000;
 /** The record's rows outside a request are told the log (meter) once this many are read, any written, or this long
- *  after the last time: a gauge (an instance gone first loses its few). */
-const METER_ROWS = 1_000, METER_MS = 10 * 60_000;
+ *  after the last time: a gauge (an instance gone first loses its few). The friends' routes' meter is lazy: written
+ *  rows only past METER_LAZY_RW (each friends' request no log-object request of its own). */
+const METER_ROWS = 1_000, METER_MS = 10 * 60_000, METER_LAZY_RW = 50;
+/** How long the write guard's answer (log.ts writes) is held for the friends' marks (writesCached). */
+const WRITES_HOLD_MS = 60_000;
 /** A signed admin op (IslandStore ops): its work, and `gate`, what refuses it (429 `budget`):
  *  - `essential`: never (served over the day's budgets: a restore and its bookmark, an epoch, a load, the corrections,
  *    the counts, a backup by hand, the weather, a purge);
@@ -157,12 +160,14 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   private readonly warn = warnOf(this.log);
 
   /** The rows since the last look that no request carries, told the log's daily counts (log.ts meter: /health/log's
-   *  rowsPct, rowsReadPct) past METER_ROWS read, any written, METER_MS on, or `now`. Returns `v`. */
-  private meter<T>(v: T, now = false): T {
+   *  rowsPct, rowsReadPct) past METER_ROWS read, any written (`lazy`: past METER_LAZY_RW), METER_MS on, or `now`.
+   *  Returns `v`. */
+  private meter<T>(v: T, o: { now?: boolean; lazy?: boolean } = {}): T {
     const t = this.rows(), b = this.bg;
     b.rw += t.rw;
     b.rr += t.rr;
-    if ((b.rw || b.rr) && (now || b.rw > 0 || b.rr >= METER_ROWS || Date.now() - b.at >= METER_MS) && this.env.LOG_OFF !== '1') {
+    const wrote = o.lazy ? b.rw >= METER_LAZY_RW : b.rw > 0;
+    if ((b.rw || b.rr) && (o.now || wrote || b.rr >= METER_ROWS || Date.now() - b.at >= METER_MS) && this.env.LOG_OFF !== '1') {
       const m = { rw: b.rw, rr: b.rr };
       this.bg = { rw: 0, rr: 0, at: Date.now() };
       this.ctx.waitUntil(Promise.resolve().then(() => logDo(this.env).meter(m)).catch((e) => console.warn('meter', errName(e))));
@@ -250,11 +255,11 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
    *  back within 30 minutes). Only the alarm's time is read; arm() only then. */
   async armCheck(): Promise<{ armed: boolean }> {
     const at = await this.ctx.storage.getAlarm(), now = Date.now();
-    if (at !== null && at > now - ALARM_LATE_MS) return this.meter({ armed: false }, true);
+    if (at !== null && at > now - ALARM_LATE_MS) return this.meter({ armed: false }, { now: true });
     await this.arm();
     // (logged only when it set one: with nothing due and no daily backup, the test copy's, none is wanted)
     if ((await this.ctx.storage.getAlarm()) !== null) this.log([{ e: 'do.alarm', l: 2, d: at === null ? { why: 'missing' } : { why: 'late', lateS: Math.round((now - at) / 1000) } }]);
-    return this.meter({ armed: true }, true);
+    return this.meter({ armed: true }, { now: true });
   }
 
   /** RPC from the Worker's cron at 03:00 Tokyo (index.ts): the backup is due, so the alarm runs it (on the object's
@@ -405,13 +410,32 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     const t0 = Date.now();
     const r = await this.core.share.read(i);
     if (r.why === 'counted') this.log([{ e: 'share', l: 1, d: { op: 'read', kind: r.kind ?? 'other', ok: r.reply.ok, why: r.why, ms: Date.now() - t0 } }]);
-    return this.meter({ status: r.status, reply: r.reply, ...(r.spent ? { spent: r.spent } : {}) });
+    return this.meter({ status: r.status, reply: r.reply, ...(r.spent ? { spent: r.spent } : {}) }, { lazy: true });
   }
 
   /** RPC from `GET /share/p/…` (share.ts sharePicRoute: the gate passed): a `trails` share's photo (ShareCore.pic).
    *  Unlogged. */
   sharePic(a: SharePicAsk): SharePicOut {
-    return this.meter(this.core.share.pic(a));
+    return this.meter(this.core.share.pic(a), { lazy: true });
+  }
+
+  /** RPC from `POST /share/mark` (share.ts shareMarkRoute: the gate and the shape passed): a friend's calendar marks
+   *  (ShareCore.mark), the write guard as writesCached holds it. Unlogged. */
+  async shareMark(i: ShareMarkIn): Promise<ShareMarkOut> {
+    const w = await this.writesCached();
+    const r = await this.core.share.mark(i, w.shed);
+    return this.meter({ status: r.status, reply: r.reply, ...(r.spent ? { spent: r.spent } : {}) }, { lazy: true });
+  }
+
+  /** The write guard's answer (writes) held WRITES_HOLD_MS (a friends' mark asks the log object at most once a minute);
+   *  the log not answering counts as not shed (and is held too). */
+  private writesHeld: { n: number; shed: boolean; at: number } | null = null;
+  private async writesCached(): Promise<{ n: number; shed: boolean }> {
+    const now = Date.now();
+    if (this.writesHeld && now - this.writesHeld.at < WRITES_HOLD_MS) return this.writesHeld;
+    const w = await this.writes();
+    this.writesHeld = { n: w?.n ?? 0, shed: w?.shed === true, at: now };
+    return this.writesHeld;
   }
 
   /** RPC from `/health/log` (index.ts): the friends' reads today and the day's budget (the alert's `shareFull`). */

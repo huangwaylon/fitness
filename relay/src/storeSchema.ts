@@ -8,6 +8,7 @@ import { LEDGER_TABLES } from './ledger.ts';
 import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
 import { purgeShares, SHARE_TABLES } from './share.ts';
+import { CAL_TABLES } from './calendar.ts';
 import type { Rec, Sql } from './sql.ts';
 
 
@@ -159,7 +160,12 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   // 21 (2026-12-08): every share deleted, its visits and the day's hashes too, the user's call (none was ever really
   // shared: a share is now a kind, nothing picked); `share` rebuilt empty without `secret` and `items` (share.ts
   // purgeShares; rows deleted ≤ the few links and their visits; not `events`)
-  (sql) => purgeShares(sql)
+  (sql) => purgeShares(sql),
+  // 22 (2026-12-09): 予定調整カレンダー (calendar.ts): the calendars and each member's marks, two side tables, empty
+  // (nothing written but their schema; not `events`)
+  (sql) => {
+    for (const q of CAL_TABLES) sql.exec(q);
+  }
 ];
 /** (relay/src/schemaV.ts: a literal, MIGRATIONS.length, held equal by test/schema.test.ts) */
 export { SCHEMA_V } from './schemaV.ts';

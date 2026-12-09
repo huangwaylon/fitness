@@ -55,6 +55,7 @@ import { isShopEvent, rewardOf, type LedgerEvent } from '../../app/src/lib/contr
 import { gameWet } from '../../app/src/lib/contract/wet.ts';
 import { backCovered } from '../../app/src/lib/contract/tally.ts';
 import { ShareCore } from './share.ts';
+import { CalCore, isCalAction } from './calendar.ts';
 import { PlacesCore } from './places.ts';
 import { LedgerStore } from './ledger.ts';
 import { isShareAction, isShareKind } from '../../app/src/lib/contract/share.ts';
@@ -133,6 +134,8 @@ export class StoreCore {
   readonly dumper: StoreDump;
   /** 共有リンク (share.ts): the members' actions, the visitor's read, the sweep. */
   readonly share: ShareCore;
+  /** 予定調整カレンダー (calendar.ts): the members' actions, a calendar's data and marks. */
+  readonly cal: CalCore;
   /** 行きたい場所 (places.ts): the list's rows, the ticks' writes, `GET /places`. */
   readonly places: PlacesCore;
   /** The stored ledger (ledger.ts): each person's parts, the ops' log. */
@@ -153,8 +156,10 @@ export class StoreCore {
     this.places = new PlacesCore({ sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v) });
     this.share = new ShareCore({
       sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v), rec: (d, w) => base.rowRec(d, w),
-      // (a `trips` link's snapshot: the packing query alone, its four event types; built again when they change)
-      source: { pack: (trip) => this.books.packBook(trip) },
+      // (a `trips` link's snapshot: the packing query alone, its four event types; built again when they change; a
+      // `calendar` link's: its calendar's rows)
+      source: { pack: (trip) => this.books.packBook(trip), calendar: (id) => this.cal.data(id) },
+      mark: (cal, m, c) => this.cal.apply(cal, m, c),
       himg: (id) => this.imgGet('hike', id),
       kv: io.kv, dayMax: io.shareDayMax,
       log: (e, d) => io.log?.(e, d),
@@ -164,9 +169,10 @@ export class StoreCore {
         return `${Number(r?.n ?? 0)}|${Number(r?.s ?? 0)}|${r?.at ?? ''}`;
       }
     });
+    this.cal = new CalCore({ sql: io.sql, tx: io.tx, now: io.now, shares: this.share.cal, log: (e, d) => io.log?.(e, d) });
     this.shop = new StoreShop(base, this.ledger);
     this.fin = new FinCore(base);
-    this.dumper = new StoreDump(base, this.books, this.shop, this.share, this.places, this.ledger, this.fin);
+    this.dumper = new StoreDump(base, this.books, this.shop, this.share, this.places, this.ledger, this.fin, this.cal);
     this.rules = this.keepRules();
   }
 
@@ -304,6 +310,7 @@ export class StoreCore {
     // the money is the members' (contract/finSlot.ts FIN_AUDIENCE): no pairing code for the guest, no money's snapshot
     if (me === 'G' && (body.action === 'paircode' || body.action === 'finlog' || (body.action === 'snapshot' && body.kinds !== undefined))) return fail('forbidden');
     if (isShareAction(body.action)) return this.shareAct(me, body.action, body);
+    if (isCalAction(body.action)) return this.cal.api(me, body.action, body);
     switch (body.action) {
       case 'ingest': return this.ingest(me as PersonId, body, bytes);
       case 'event': return this.event(me, body);

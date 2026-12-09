@@ -169,4 +169,16 @@ describe('the events schema is frozen (docs/decisions.md#the-events-schema-is-fr
     for (let i = EVENTS_FROZEN_V; i < MIGRATIONS.length; i++) MIGRATIONS[i](rec);
     expect(seen.map((q) => [q, refused(q)]).filter(([, r]) => r)).toEqual([]);
   });
+
+  it('step 22 (予定調整カレンダー): the two side tables only, empty, nothing written to `events`; a record at 21 brought up', () => {
+    const d = memSql();
+    for (const s of SCHEMA) d.sql.exec(s);
+    for (let i = 0; i < 21; i++) MIGRATIONS[i](d.sql);
+    const seen: string[] = [];
+    MIGRATIONS[21]({ exec: (s: string, ...b: never[]) => (seen.push(s), d.sql.exec(s, ...b)) } as typeof d.sql);
+    expect(seen.map((s) => s.match(/^CREATE TABLE IF NOT EXISTS (\w+)/)?.[1])).toEqual(['cal', 'cal_mark']);
+    expect(seen.join('\n')).not.toMatch(/\bevents\b/);
+    expect(q<{ n: number }>("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('cal', 'cal_mark')")[0].n).toBe(2);
+    expect(store.schemaV()).toBe(22);
+  });
 });

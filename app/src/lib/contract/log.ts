@@ -13,7 +13,7 @@ export const LOG_V = 1;
 export type LogLevel = 0 | 1 | 2 | 3;
 
 /** The record's API actions (relay/src/store.ts route), and `other`. @public (relay/src/reqMeta.ts) */
-export const LOG_ACTIONS = ['health', 'ingest', 'event', 'events', 'snapshot', 'uploads', 'whoami', 'share_list', 'share_make', 'share_set', 'share_visits', 'paircode', 'pairredeem', 'finlog', 'other'] as const;
+export const LOG_ACTIONS = ['health', 'ingest', 'event', 'events', 'snapshot', 'uploads', 'whoami', 'share_list', 'share_make', 'share_set', 'share_visits', 'cal_list', 'cal_get', 'cal_save', 'cal_del', 'cal_mark', 'paircode', 'pairredeem', 'finlog', 'other'] as const;
 /** A request's outcome: `ok`, the record's error codes, the phone's own (`offline`, `http`, `json`; sync/transport.ts
  *  `timeout`, `resumed`, `hidden`: dropped as unknown until 2026-11-29, so a timeout logged with no `err`), `none` (no
  *  answer). @public (relay/src/reqMeta.ts) */

@@ -89,6 +89,22 @@ describe('a dump by the record tool loads back with its stored ledger', () => {
     await loadVia(u.call, d.rows, () => {}, 2);
     expect(state(u.store)).toEqual(want);
   });
+
+  it('a calendar, its marks and its link: dumped by the tool (said in its summary) and loaded back, the calendar before its marks', async () => {
+    const t = live();
+    const c = t.store.handle({ key: KEY_A, action: 'cal_save', title: '旅行', months: ['2026-12'], members: [{ name: 'さくら' }, { name: 'Ken' }] }, 100) as Record<string, any>;
+    for (const m of c.cal.members) t.store.handle({ key: KEY_A, action: 'cal_mark', id: c.cal.id, m: m.id, c: [['2026-12-24', 'o']] }, 100);
+    const said: string[] = [];
+    const dump = JSON.parse(JSON.stringify(await dumpVia(t.call, (s) => said.push(s), 3))) as { rows: DumpRows };
+    expect(said[0]).toContain('1 calendars, 2 calendar marks');
+    expect(dumpCounts(dump.rows)).toMatchObject({ cal: 1, cal_mark: 2, share: 1 });
+    const u = record();
+    const loaded: string[] = [];
+    await loadVia(u.call, dump.rows, (s) => loaded.push(s), 1);
+    expect(loaded.filter((s) => /^cal/.test(s))).toEqual(['cal {"added":1,"skipped":0}', 'cal_mark {"added":1,"skipped":0}', 'cal_mark {"added":1,"skipped":0}']);
+    expect(u.store.cal.dumpRows()).toEqual(t.store.cal.dumpRows());
+    expect(u.store.cal.data(c.cal.id)).toEqual(t.store.cal.data(c.cal.id));
+  });
 });
 
 describe('verify-dump: the dump beside the live record', () => {

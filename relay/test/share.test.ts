@@ -581,20 +581,33 @@ describe('the friends’ day (ShareCore: every share’s reads and photos togeth
     expect(api(KEY_A, 'share_list').today).toEqual({ n: 1, max: 10 });
   });
 
-  it('kept on every read (the object is let go when idle): a restart after any read reads it back, an unknown token’s and a photo’s too (default 5,000)', async () => {
+  it('put in batches (every 10th request, 30 s after the last put, the day’s turn): a restart undercounts by at most 9; reads, misses and photos alike (default 5,000)', async () => {
     mk();
     const a = make(), t = makeT();
     await reads(a.token, 3);
     await read('A'.repeat(22), { ip: '192.0.2.5' });
     store.share.pic({ t: t.token, key: 'ono-yama', n: 0, s: 'th' });
-    // (the day's first, then one a read)
-    expect(puts).toBe(6);
-    expect(kv.get('share_day')).toMatchObject({ day: '2026-11-20', n: 5, told: false });
+    // (the day's first put only: 5 requests, none a 10th, all within 30 s)
+    expect(puts).toBe(1);
+    expect(kv.get('share_day')).toMatchObject({ day: '2026-11-20', n: 0, w: 0 });
+    await reads(a.token, 5, (i) => `198.51.101.${i}`);
+    expect(puts).toBe(2);
+    expect(kv.get('share_day')).toMatchObject({ n: 10 });
+    await reads(a.token, 9, (i) => `198.51.102.${i}`);
+    expect(puts).toBe(2);
+    // (a restart now: 19 counted, 10 kept, so 9 short)
     mk();
-    expect(api(KEY_A, 'share_list').today).toEqual({ n: 5, max: 5000 });
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 10, max: 5000 });
+    // (a new instance's first request puts; then 30 s after the last put, the next request does)
     await read(t.token, { ip: '192.0.2.6' });
+    expect(puts).toBe(3);
+    await read(t.token, { ip: '192.0.2.8' });
+    expect(puts).toBe(3);
+    now += 30_000;
+    await read(t.token, { ip: '192.0.2.7' });
+    expect(puts).toBe(4);
     mk();
-    expect(api(KEY_A, 'share_list').today.n).toBe(6);
+    expect(api(KEY_A, 'share_list').today.n).toBe(13);
   });
 
   it('one share past 1,000 reads a day is busy 503 (not `spent`); the others go on', async () => {
@@ -613,6 +626,50 @@ describe('the friends’ day (ShareCore: every share’s reads and photos togeth
     const p = () => store.share.pic({ t: c.token, key: 'ono-yama', n: 0, s: 'th' });
     for (let i = 0; i < 1000; i++) expect(p().status).toBe(404);
     expect(p()).toEqual({ status: 503 });
+  });
+});
+
+describe('a `calendar` share (the ref per kind: the calendar’s id)', () => {
+  const cal = () => api(KEY_A, 'cal_save', { title: '旅行', months: ['2026-12'], members: [{ name: 'さくら' }] }) as { cal: { id: string; members: { id: string }[]; upd: string }; share: ShareRow };
+
+  it('read: its calendar’s data (CalData, no by or at); a ref no calendar holds is GONE', async () => {
+    const { cal: c, share } = cal();
+    api(KEY_A, 'cal_mark', { id: c.id, m: c.members[0].id, c: [['2026-12-24', 'o']] });
+    const r = await read(share.token);
+    expect(r.reply).toEqual({ ok: true, kind: 'calendar', ref: c.id, exp: share.exp, data: { cal: { id: c.id, title: '旅行', months: ['2026-12'], members: c.members, marks: { [c.members[0].id]: { '2026-12': '-'.repeat(23) + 'o' + '-'.repeat(7) } }, upd: c.upd } } });
+    expect(r.why).toBe('counted');
+    db.sql.exec('DELETE FROM cal');
+    expect((await read(share.token, { ip: '198.51.100.5' })).reply).toEqual(GONE);
+  });
+
+  it('share_make: the ref must be a calendar’s id that exists, 2 live a calendar (`cap`); share_list names it by the title (null once it dangles)', () => {
+    const { cal: c, share } = cal();
+    for (const ref of [undefined, 'all', 'x']) expect(api(KEY_A, 'share_make', { kind: 'calendar', ref, days: 30 })).toEqual({ ok: false, error: 'bad_request' });
+    expect(api(KEY_A, 'share_make', { kind: 'calendar', ref: '0'.repeat(16), days: 30 })).toEqual({ ok: false, error: 'bad_request', detail: 'no such calendar' });
+    expect(SHARE_LINKS_MAX.calendar).toBe(2);
+    const second = api(KEY_B, 'share_make', { kind: 'calendar', ref: c.id, days: 30, label: '友だち' });
+    expect(second.row).toMatchObject({ kind: 'calendar', ref: c.id, label: '友だち', name: '旅行' });
+    expect(api(KEY_A, 'share_make', { kind: 'calendar', ref: c.id, days: 30 })).toEqual({ ok: false, error: 'bad_request', detail: 'cap' });
+    // (another calendar's own 2; turning one off frees its place, and coming back must fit)
+    expect(cal().share.kind).toBe('calendar');
+    api(KEY_A, 'share_set', { id: share.id, off: true });
+    expect(api(KEY_A, 'share_make', { kind: 'calendar', ref: c.id, days: 7 }).ok).toBe(true);
+    expect(api(KEY_A, 'share_set', { id: share.id, off: false })).toEqual({ ok: false, error: 'bad_request', detail: 'cap' });
+    db.sql.exec('DELETE FROM cal WHERE id = ?', c.id);
+    expect((api(KEY_A, 'share_list').rows as ShareRow[]).filter((r) => r.ref === c.id).map((r) => r.name)).toEqual([null, null, null]);
+    expect((api(KEY_A, 'share_list').rows as ShareRow[]).filter((r) => r.kind !== 'calendar').every((r) => !('name' in r))).toBe(true);
+  });
+
+  it('a load keeps a calendar link (its ref an id, not `all`; before its calendar, which loads after it); a calendar ref of the wrong shape skipped', () => {
+    const { share } = cal();
+    const rows = store.share.dumpRows();
+    const fresh = storeOf(memSql(), () => now);
+    const wrong = [...rows.share[0]];
+    wrong[0] = '3'.repeat(16);
+    wrong[1] = 'c'.repeat(22);
+    wrong[3] = 'all';
+    expect(fresh.load({ rows: { share: [...rows.share, wrong] } })).toMatchObject({ ok: true, share: 1, skipped: 1 });
+    expect((fresh.handle({ key: KEY_A, action: 'share_list' }, 0) as unknown as { rows: ShareRow[] }).rows).toEqual([{ ...share, name: null }]);
   });
 });
 

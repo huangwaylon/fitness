@@ -27,10 +27,10 @@ const RELAY_EVENTS = {
   "admin.refused": { src: 'r', f: { why: ['shape', 'size', 'sig'], n: 'n' } },
   // (2026-12-08) the keyless public routes' gate (relay/src/gate.ts): refused before any object, the account's day
   // past 60 % of its Worker or DO requests (day) or a network past its minute (net); route: which; n since the last line
-  "gate.refused": { src: 'r', f: { why: ['day', 'net'], route: ['share', 'sharep', 'img', 'himg'], n: 'n' } },
+  "gate.refused": { src: 'r', f: { why: ['day', 'net'], route: ['share', 'sharep', 'img', 'himg', 'mark'], n: 'n' } },
   // (2026-12-08) the friends' day's budget (relay/src/share.ts, docs/sharing.md "Guardrails"): reached (warn, once a
   // Tokyo day): n the reads counted, max the budget; every share answers busy until the day turns
-  "share.budget": { src: 'r', f: { n: 'n', max: 'n' } },
+  "share.budget": { src: 'r', f: { n: 'n', max: 'n', what: ['mark'] } },
   // a hello welcomed: the page's build, protocol revision and seat tables (b pr sv), whether its person already had a
   // socket in (re: presence re), the room's sockets, the builds of the others here (bA bB bG)
   "ws.hello": { src: 'r', f: { b: 't', pr: 'n', sv: 't', re: 'b', socks: 'n', bA: 't', bB: 't', bG: 't', dv: 't' } },
@@ -85,7 +85,11 @@ const RELAY_EVENTS = {
   // 共有リンク (relay/src/share.ts): a link made or changed (`/api`; refused: a bad request or past the caps), a
   // visitor's counted read (`POST /share`; bots, repeats, gone and busy reads say nothing); never the token, the id, an
   // IP or a hash
-  share: { src: 'r', f: { op: ['make', 'set', 'read'], kind: ['trip', 'trips', 'trails', 'other'], ok: 'b', why: ['bad', 'cap', 'counted'], ms: 'n' } },
+  share: { src: 'r', f: { op: ['make', 'set', 'read'], kind: ['trip', 'trips', 'trails', 'calendar', 'other'], ok: 'b', why: ['bad', 'cap', 'counted'], ms: 'n' } },
+  // (2026-12-09) 予定調整カレンダー (relay/src/calendar.ts): a calendar made, edited or deleted over `/api`, its outcome
+  // and a refusal's why (cap: past 30 calendars; stale: edited since the editor read it; gone; bad); never a title or
+  // a name. The marks say nothing (the req line has the keyed ones; the friends' are unlogged)
+  cal: { src: 'r', f: { op: ['make', 'edit', 'del'], ok: 'b', why: ['bad', 'cap', 'stale', 'gone'] } },
   // `POST /grade` (relay/src/gradeRoute.ts): the sentence's length (inC), the time, the outcome, the verdict and who
   // gave it (the wasei list or the AI), never the sentence or the answer; hedged: a second identical call started
   // (no answer in 2.5 s), won: which call answered first
