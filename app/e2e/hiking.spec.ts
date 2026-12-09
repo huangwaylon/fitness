@@ -165,7 +165,7 @@ test('the tabs: リスト · 地図; every trail a pin, its card (the access fro
   await expect(lake.locator('[data-access]')).toHaveAttribute('data-access', 'flight car');
   await expect(lake.locator('[data-access]')).toHaveAttribute('data-confirmed', '0');
   await expect(lake.locator('[data-access]')).toHaveAttribute('aria-label', '東京から: 飛行機・車（未確認）');
-  await expect(sheet(page).locator('[data-trail="ono-yama"] .atag [data-access]')).toHaveAttribute('data-access', 'train car');
+  await expect(sheet(page).locator('[data-trail="ono-yama"] .atag [data-access]')).toHaveAttribute('data-access', 'train');
   await expect(sheet(page).locator('[data-hike-tab="list"]')).toHaveAttribute('aria-current', 'page');
   await shot(page, 'shot-trails-list');
 
@@ -182,8 +182,8 @@ test('the tabs: リスト · 地図; every trail a pin, its card (the access fro
   const card = map.locator('[data-trail-float="kinpu-odarumi"]');
   await expect(card).toBeVisible();
   await expect(card.locator('.nm')).toHaveText('金峰山（大弛峠）');
-  await expect(card.locator('[data-access]')).toHaveAttribute('data-access', 'car train');
-  await expect(card.locator('[data-access] .t')).toHaveText('約3時間');
+  await expect(card.locator('[data-access]')).toHaveAttribute('data-access', 'train bus');
+  await expect(card.locator('[data-access] .t')).toHaveText('約3時間30分');
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await expect(page.locator('dialog[open] [data-hiking]')).toBeVisible();
