@@ -6,7 +6,7 @@
   // only the overlays (balloons, popups, captions), placed through this camera (camera.svelte.ts Proj3). The finger is
   // gestures.ts': one finger scrolls along the island (z only, a free fling), two pinch the zoom; nothing else moves the
   // camera. Its own chunk with three.js.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { art, artUrl, villagerArt } from '#lib/art.ts';
   import { withImg } from './fxArt.ts';
   import { createOverheads } from './villagerFrame.ts';
@@ -164,6 +164,8 @@
   let { world, scene, season, foliage, month, date, tod, scenery, pieces, hybrid, floating, wet, spooky = false, cast, enabled, start, onscroll, onhorizon, onfail, onready }: Props = $props();
 
   let canvas = $state<HTMLCanvasElement>();
+  /** The canvas's generation: a new one for the mount's second ask (a lost context's canvas never gives another). */
+  let canvasGen = $state(0);
   let eng = $state.raw<Island3 | null>(null);
   let loaded = $state(false);
 
@@ -958,9 +960,11 @@
     let stop: (() => void) | undefined, gone = false, again = 0;
     const t0 = performance.now();
     prefetchArt(cardArts());
-    // (a context refused: once more a second later, mount's catch)
+    // (a context refused: once more a second later, on a fresh canvas, mount's catch: WebKit loses a context it has
+    // just given, and the canvas then hands back the lost one to every ask (three's first read of it null: the e2e's
+    // WebKit runs on a Mac, a test after another; never a context again on that canvas))
     const go = (first: boolean) => {
-      if (!gone) stop = mount(first ? () => (again = window.setTimeout(() => go(false), 1000)) : undefined);
+      if (!gone) stop = mount(first ? () => (again = window.setTimeout(() => ((canvasGen += 1), void tick().then(() => go(false))), 1000)) : undefined);
     };
     // the ground's fields first (layout/fieldsPrime.ts: the cache's, or the worker's; the launch's prime if it has
     // started, else this one starts it), and the e2e's logic mode alike; built (a mount after the first, back from a
@@ -1032,7 +1036,7 @@
         return (lground = kept?.ground ?? buildGround(groundLayout, { renderer, look: lookNow(), stairs: false, px: groundPx(o.soft) }));
       }, { ...o, renderer: made?.renderer });
     } catch (err) {
-      // (in IslandLog either way: a context refused, NoWebGL, is tried again once, as WebKit under load gives one back
+      // (in IslandLog either way: a context refused or lost, NoWebGL, is tried again once on a fresh canvas, as WebKit under load gives one back
       // a moment later; anything else, a bug in what's built on it, isn't)
       logError('error', err);
       if (err instanceof NoWebGL && retry) return void retry();
@@ -1412,7 +1416,7 @@
   }
 </script>
 
-<canvas class="w3d" bind:this={canvas} data-w3d data-loaded={loaded || undefined} aria-hidden="true"></canvas>
+{#key canvasGen}<canvas class="w3d" bind:this={canvas} data-w3d data-loaded={loaded || undefined} aria-hidden="true"></canvas>{/key}
 
 <style>
   /* over the sky (the sun and the moon behind the world), under every overlay */

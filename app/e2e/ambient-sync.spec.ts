@@ -56,7 +56,12 @@ test('hidden 2 min and shown: the woken villager and the visitor where the phone
   }
   expect(out, 'A went out on B’s phone').toBeGreaterThan(0);
   expect(strolled, 'Daisy Mae strolled on B’s phone').toBeGreaterThan(0);
+  // shown: compared once its jump to where the schedule has them is done (its resync counted: __lifeSync, the app's
+  // own signal; under load the first comparison came before it, A 20-odd apart)
+  const synced = () => g.evaluate(() => (window as unknown as { __lifeSync?: { n: number } }).__lifeSync?.n ?? 0);
+  const n0 = await synced();
   await hide(g, false);
+  await expect.poll(synced).toBeGreaterThan(n0);
   // shown: where B has them (sampled on one tick of the shared clock), A and the visitor, a second at a time till
   // they've been compared away from their spots a few times (A out on an outing, Daisy Mae on a stroll)
   let away = 0;
