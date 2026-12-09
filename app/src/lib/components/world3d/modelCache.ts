@@ -2,7 +2,7 @@
 // (tent/models.ts), the museum's (museum/kit.ts), the island's (things.ts), the homes' parts and colours (home.ts), the
 // villagers' (villager3d.ts) and the players' parts (player3d.ts). Kept across visits, so a room or the island come
 // back to builds at once, with no fetch, meshopt or image decode again; kept without the loader's parser (release.ts
-// lean); a failed load isn't kept (told once: gltf.ts modelFailed). GPU copies go with each renderer (a user's
+// lean); a failed load isn't kept (told once: gltf.ts modelFailed; a fetch that settles on null itself is: home.ts albedo). GPU copies go with each renderer (a user's
 // release(), freeLoaded(): three's listeners on a cached model's resources would hold the renderer, and three uploads
 // them again to the next). Bounded: the users of each are counted (use, unuse; or a renderer's user()), and of those
 // none uses, the `keep` last used stay (back at once), the older let go of (geometry, textures, images closed; fetched
@@ -34,7 +34,7 @@ export interface CacheOpts<T> {
 
 /** A cache of what `fetch` makes (a model, by default), by key; `ctx` what a load needs besides its key (a player's
  *  part's file and folder). `label`: its warnings'. */
-export function modelCache<T extends object = GLTF, C = void>(keep: number, fetch: (key: string, ctx: C) => Promise<T>, label: string, o: CacheOpts<T> = {}) {
+export function modelCache<T extends object = GLTF, C = void>(keep: number, fetch: (key: string, ctx: C) => Promise<T | null>, label: string, o: CacheOpts<T> = {}) {
   const models = new Map<string, Promise<T | null>>();
   /** The same, loaded (what a release lets go of at once: no wait on the loads still under way). */
   const loaded = new Map<string, T>();
@@ -53,8 +53,11 @@ export function modelCache<T extends object = GLTF, C = void>(keep: number, fetc
     let p = models.get(k);
     if (p) return p;
     p = fetch(k, ctx).then((v) => {
+      if (!v) return null;
       if ('parser' in v) lean(v);
+      // (evicted while it loaded: handed to its caller, but kept by no one, so let go of here)
       if (models.get(k) === p) loaded.set(k, v);
+      else free(v, true);
       return v;
     }, (e: unknown) => {
       if (models.get(k) === p) models.delete(k);

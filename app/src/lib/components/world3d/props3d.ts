@@ -5,7 +5,7 @@
 // for a mover) and never culled (it moves with its holder, whose bounds don't hold it).
 import type { Mesh, MeshLambertMaterial, MeshStandardMaterial, Object3D } from 'three';
 import type { AssetKey, AssetModel } from './assets.ts';
-import { keyModel, MODELS, modelUrl } from './models3d.ts';
+import { keyModel, member, MODELS, modelUrl } from './models3d.ts';
 import { bend } from './bend.ts';
 import { nhLambert, withMaps } from './blank.ts';
 import { glbLoader, modelFailed } from './gltf.ts';
@@ -24,7 +24,9 @@ export interface Prop {
 export function islandProp(key: string, o: { lift: number; byColour?: boolean }): Promise<Prop | null> {
   const a = keyModel(key), b = a ? MODELS[a.m] : null;
   if (!a || !b) return Promise.resolve(null);
-  return glbLoader({ ktx2: true }).loadAsync(modelUrl(a.m)).then((g) => {
+  return glbLoader({ ktx2: true }).loadAsync(modelUrl(a.m)).then((pack) => {
+    const g = member(pack, a.m);
+    if (!g) return null;
     const mats: MeshLambertMaterial[] = [];
     g.scene.traverse((n) => {
       const m = n as Mesh;

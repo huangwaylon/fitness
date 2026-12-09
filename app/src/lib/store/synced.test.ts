@@ -1,4 +1,4 @@
-// What the synced stores share (store/synced.svelte.ts), through the three of them: the demo's own record, who may
+// What the synced stores share (store/synced.svelte.ts), through the tent's and the layout's: the demo's own record, who may
 // write, another tab's write folded in as it lands, a subscriber's throw, and a relay let go of.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureStorage, DEMO, LIVE, type KV } from '#lib/sync/storage.ts';
@@ -26,7 +26,6 @@ function fakeRelay() {
 // (a window to hear another tab's `storage` events on, there before the stores first attach: they listen once)
 const win = new EventTarget();
 vi.stubGlobal('window', win);
-const { decor } = await import('./decor.svelte.ts');
 const { tent } = await import('./tent.svelte.ts');
 const { layout } = await import('./layout.svelte.ts');
 const { world } = await import('./world.svelte.ts');
@@ -39,7 +38,7 @@ beforeEach(() => {
   kv = new Mem();
   configureStorage({ local: kv });
   world.reset();
-  for (const s of [decor, tent, layout]) (s.reset(), s.attach(null, null));
+  for (const s of [tent, layout]) (s.reset(), s.attach(null, null));
 });
 afterEach(() => vi.useRealTimers());
 
@@ -59,11 +58,9 @@ describe('the synced stores', () => {
     expect(tent.pieces.map((p) => p.id)).toEqual(['d000001']);
   });
 
-  it('who may write: the guest’s tent rows are kept, its island decorations never', () => {
+  it('who may write: the guest’s tent rows are kept', () => {
     tent.rows([piece('d000003', 'G') as TentEntry]);
     expect(tent.pieces.map((p) => p.who)).toEqual(['G']);
-    decor.rows([{ id: 'd000004', at: T0, item: 'tanuki', x: 120, z: 480, f: 0, p: T0, who: 'G' } as never]);
-    expect(decor.items).toEqual([]);
   });
 
   it('another tab’s write is folded in as it lands (the tent’s and the layout’s), a stranger’s key ignored', async () => {
@@ -87,15 +84,15 @@ describe('the synced stores', () => {
   it('a subscriber’s throw never stops the next; a relay let go of is heard no more', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const r = fakeRelay(), heard: string[] = [];
-    decor.attach(r.live, 'A');
-    decor.on(() => {
+    tent.attach(r.live, 'A');
+    tent.on(() => {
       throw new Error('boom');
     });
-    decor.on((n) => heard.push(n.e.id));
-    r.hear({ id: 'd000007', at: T0, item: 'tanuki', x: 120, z: 480, f: 0, p: T0, who: 'B', t: T0 });
+    tent.on((n) => heard.push(n.e.id));
+    r.hear({ ...piece('d000007', 'B'), t: T0 });
     expect(heard).toEqual(['d000007']);
-    expect(err).toHaveBeenCalledWith('[synced.decor]', expect.any(Error));
-    decor.attach(null, 'A');
+    expect(err).toHaveBeenCalledWith('[synced.tent]', expect.any(Error));
+    tent.attach(null, 'A');
     expect(r.subs.size).toBe(0);
     err.mockRestore();
   });

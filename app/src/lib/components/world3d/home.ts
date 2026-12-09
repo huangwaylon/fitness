@@ -54,15 +54,19 @@ export function trimHomes(styles: HomeStyle[]): void {
 const baseUrl = (base?: string) => base ?? siteDir('room/homes/');
 
 const glb = (base: string, family: string) => kept.load(`glb:${family}`, { base, family }) as Promise<GLTF | null>;
-/** A colour's albedo for one of a part's materials. */
-function albedo({ base, family, colour, mat }: Part): Promise<Texture> {
+/** A colour's albedo for one of a part's materials; null when it can't be had (told once, and kept: never fetched
+ *  again for each home built). */
+function albedo({ base, family, colour, mat }: Part): Promise<Texture | null> {
   const key = `${family}.${colour}.${mat}`;
   // (a colour's KTX2s in a pack beside them, by material: texHash.ts looseTextures; the WebP, never a file of its
   // own, from the fallbacks' packs by its path)
-  return loadTexture(`${base}${key}.webp?v=${FAMILIES[family]?.v ?? 0}`, { flipY: false, ktx2: `${family}.${colour}.ktx2p#${mat}` }).then((t) => {
-    t.colorSpace = SRGBColorSpace;
-    return t;
-  });
+  return loadTexture(`${base}${key}.webp?v=${FAMILIES[family]?.v ?? 0}`, { flipY: false, ktx2: `${family}.${colour}.ktx2p#${mat}` }).then(
+    (t) => {
+      t.colorSpace = SRGBColorSpace;
+      return t;
+    },
+    (e: unknown) => modelFailed('home: colour', key, e)
+  );
 }
 
 /** A home's 3D model (a new group each call: the parts' geometry shared), at HOME_U a model unit, its origin the

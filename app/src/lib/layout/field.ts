@@ -14,7 +14,8 @@ const S_RE = /^f-(\d{1,2})x(\d{1,2})$/;
 
 interface FieldDef { w: number; d: number }
 
-/** A field's size from its variant (anything else: the default size). */
+/** A field's size from its variant (anything else: the default size; the editor writes f-<w>x<d> since 11-10, so
+ *  only a hand-made or corrupt variant falls back, drawn at 10 × 4 rather than lost). */
 export function fieldOf(s: string | undefined): FieldDef {
   const m = s ? S_RE.exec(s) : null;
   const w = m ? Number(m[1]) : FIELD_W, d = m ? Number(m[2]) : FIELD_D;

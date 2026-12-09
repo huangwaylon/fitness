@@ -17,7 +17,6 @@ import { hooksOn, islandSeed } from '#lib/world/devHooks.ts';
 import { canonical, hash } from '#lib/sync/world-day.ts';
 import { jst } from '#lib/time/clock.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { decor } from '#lib/store/decor.svelte.ts';
 import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
 import { actors, eventsQuiet, livePos, place } from '../motion/director.svelte.ts';
 import type { World } from './camera.svelte.ts';
@@ -51,9 +50,6 @@ export interface HookCtx {
 }
 
 const VILLAGERS = ['mine', 'partner', 'third'] as const;
-
-/** The decorations as both phones must have them (the two-phone harness): each item's id, kind, spot and facing. */
-const decorCanon = () => JSON.stringify([...decor.items].sort((p, q) => (p.id < q.id ? -1 : 1)).map((p) => [p.id, p.item, p.x, p.z, p.f]));
 
 /** The hooks (set on window.__world by the scene), and the villagers as shown (things3 probe 'actors': Island3D's
  *  __world3d.actor); `drop` takes them off. */
@@ -119,7 +115,6 @@ export function worldHooks(c: HookCtx): { hooks: Record<string, unknown>; drop()
      *  person's villager (where it stands, rounded, and whether it dozes). */
     state: () => ({
       day: hash(canonical(shared.day)),
-      decor: hash(decorCanon()),
       villagers: Object.fromEntries(VILLAGERS.map((id) => {
         const [x, z] = livePos(id);
         return [whoOf(id), { x: Math.round(x), z: Math.round(z), asleep: actors[id].asleep, walking: actors[id].walking, life: islandActors().includes(id) }];
@@ -132,10 +127,6 @@ export function worldHooks(c: HookCtx): { hooks: Record<string, unknown>; drop()
       heard: () => c.heard(),
       /** The shared day's canonical form (what `state().day` hashes). */
       canon: () => canonical(shared.day),
-      /** A decoration set (placed or moved) or removed straight into the layout, and the layout's canonical form. */
-      decorSet: (p: Parameters<typeof decor.set>[0]) => decor.set(p),
-      decorRemove: (id: string) => decor.remove(id),
-      decorCanon: () => decorCanon(),
       /** Layout ops of mine straight into the layout (its stamp first: `layoutStamp()`), and the merged ops. */
       layoutApply: (ops: Parameters<typeof islandLayout.apply>[0]) => islandLayout.apply(ops).length,
       layoutStamp: () => islandLayout.stamp(),

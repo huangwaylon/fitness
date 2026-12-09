@@ -77,7 +77,11 @@ export function playTrack(id: ActorId, tr: Track, now: number, jump: boolean, on
   }
   const cur = at.leg >= 0 ? tr.legs[at.leg] : null;
   const joined = cur && at.walking && joinWalk(id, { from: cur.from, pts: cur.pts, ms: cur.ms, elapsed: now - cur.t0, face: cur.face, then: () => onArrive(id, cur) }, !jump);
-  if (!joined) settle(id, at.at, jump, cur?.face);
+  if (!joined) {
+    settle(id, at.at, jump, cur?.face);
+    // (a leg under way too short to walk, under 1u: arrived all the same)
+    if (cur && at.walking) onArrive(id, cur);
+  }
   for (let i = Math.max(0, at.leg + 1); i < tr.legs.length; i++) {
     const l = tr.legs[i];
     const c = later(id, Math.max(0, l.t0 - now), () => {

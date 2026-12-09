@@ -42,9 +42,6 @@ export const LIVE = {
   wishes: 'island.wishes',
   /** `{ day, watered }`: yesterday's watered flowers (world.ts FLOWERS ids), both people's (store/world.svelte.ts: today's hybrids). */
   worldPrev: 'island.worldPrev',
-  /** `[entry…]`: the island's decorations, each item's winning op (store/decor.svelte.ts: the layout before the sheet
-   *  answers, and what the relay brought since). */
-  decor: 'island.decor',
   /** `[entry…]`: the tent's room, each piece's (and the wallpaper's and the floor's) winning op (store/tent.svelte.ts). */
   tent: 'island.tent',
   /** `[entry…]`: the island's layout, each id's winning op (store/layout.svelte.ts: objects, terrain chunks, a reset,
@@ -89,8 +86,6 @@ export const DEMO = {
   world: 'island-demo.world',
   /** localStorage `island-demo.counted.<A|B>`: the claims each player's tab counted today (store/actions.ts). */
   counted: 'island-demo.counted',
-  /** localStorage: the demo's decorations (store/decor.svelte.ts), both players' tabs' (kept for good, as the sheet). */
-  decor: 'island-demo.decor',
   /** localStorage: the demo's tent (store/tent.svelte.ts), both players' tabs' (kept for good, as the sheet). */
   tent: 'island-demo.tent',
   /** localStorage: the demo's layout (store/layout.svelte.ts), both players' tabs'. */
@@ -316,12 +311,13 @@ let listener: ((p: StorageProblem) => void) | null = null;
 /** localStorage keys of what's gone: ききみみ's (its levels, timer, games copy, ずかん, story, stages… and its mic's),
  *  retired with it on 2026-11-16; ボット's メニュー tab's last status (its row is 定期処理's since 2026-11-24); the live
  *  socket's ticketless fallback (2026-11-24); the やること list a close left (one list since 2026-11-25); English Study's
- *  self-rated フレーズの復習 (聞けたセリフ since 2026-11-28, lib/english/shelf.ts). Each load
+ *  self-rated フレーズの復習 (聞けたセリフ since 2026-11-28, lib/english/shelf.ts); the island's もようがえ decorations
+ *  (placed in /editor's layout since 11-10; their store gone 2026-12-09). Each load
  *  removes them (routes/+layout.ts; nothing once they're gone). */
 const RETIRED = ['island.kikimimiLv', 'island.kikimimiTimer', 'island.kikimimiGames', 'island.kikimimiRecent', 'island.kikiZukan',
   'island.kikiWeekGoal', 'island.kikiSame', 'island.kikiJa', 'island.kikiStory', 'island.kikiOnboarded', 'island.kikiStage',
   'island.kikiLandmarks', 'island.kikiMada', 'island.kikiTiles', 'island.mic', 'island.micProbe', 'island.botsLast.kalori',
-  'island.liveTicket', 'island.todoLeft', 'island.english.phrases'] as const;
+  'island.liveTicket', 'island.todoLeft', 'island.english.phrases', 'island.decor', 'island-demo.decor'] as const;
 
 /** The retired keys removed from this phone's localStorage (none there: nothing happens). */
 export function clearRetired(kv: KV | null = local): void {

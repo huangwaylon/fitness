@@ -110,7 +110,7 @@ describe('a poll folded over the last State (reduce, foldRows)', () => {
     expect(base).toEqual(before);
     expect(polled).toEqual(polledBefore);
     // each fold copied what it wrote, and shares the rest
-    const lists = ['farm', 'tallies', 'shop', 'islandDays', 'finds', 'food', 'bellSpends', 'harvests', 'decor', 'tent', 'layout', 'board', 'pack', 'wedding', 'wet', 'prefs', 'dailyGoals'] as const;
+    const lists = ['farm', 'tallies', 'shop', 'islandDays', 'finds', 'food', 'bellSpends', 'harvests', 'tent', 'layout', 'board', 'pack', 'wedding', 'wet', 'prefs', 'dailyGoals'] as const;
     const changed = (a: State, b: State) => lists.filter((k) => a[k] !== b[k]);
     expect(changed(base, queued)).toEqual(['farm']);
     expect(changed(base, polled)).toEqual(['farm']);

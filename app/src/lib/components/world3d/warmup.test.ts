@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createWarmup, pixels, pollReady, texturesOf, UPLOAD_PX, WAIT_MAX_MS } from './warmup.ts';
-import type { Material, Texture, WebGLRenderer } from 'three';
+import { Texture, type Material, type WebGLRenderer } from 'three';
 
 /** A renderer's properties and initTexture, faked: programs that link when told, textures uploaded by initTexture. */
 function fake() {
@@ -18,7 +18,7 @@ function fake() {
     const p = { ready: false, used: 0, program: {} as unknown, isReady: () => p.ready, getUniforms: () => void p.used++ };
     return p;
   };
-  const tex = (side = 512) => ({ isTexture: true, version: 1, image: { width: side, height: side } }) as unknown as Texture;
+  const tex = (side = 512) => Object.assign(new Texture(), { version: 1, image: { width: side, height: side } });
   const mat = (p: ReturnType<typeof prog>, ...maps: Texture[]) => {
     const m = { map: maps[0] ?? null, emissiveMap: maps[1] ?? null } as unknown as Material;
     get(m).programs = new Map([['k', p]]);
@@ -83,7 +83,7 @@ describe('the warm-up: a new material made ready over frames (A1)', () => {
     // (so a step takes ~3x the KTX2s it took by pixels: the island's ~210 in 2 steps, not 5-6)
     const f = fake(), w = createWarmup(f.renderer, () => 0), p = f.prog();
     p.ready = true;
-    const ktx = () => ({ ...astc, mipmaps: [{ data: new Uint8Array(262_144) }] }) as unknown as Texture;
+    const ktx = () => Object.assign(new Texture(), { isCompressedTexture: true, version: 1, mipmaps: [{ data: new Uint8Array(262_144) }] });
     w.add([f.mat(p, ...Array.from({ length: 2 }, ktx))], [p]);
     const many = Array.from({ length: 30 }, ktx);
     w.add(many.map((t) => f.mat(p, t)), []);
@@ -116,11 +116,12 @@ describe('the warm-up: a new material made ready over frames (A1)', () => {
     expect(w.step()).toBe(true);
   });
 
-  it("finds a material's textures: its maps and a shader's uniforms", () => {
+  it("finds a material's textures: its maps, its userData's and a shader's uniforms", () => {
     const f = fake();
     const a = f.tex(), b = f.tex();
     expect(texturesOf({ map: a, emissiveMap: a, color: 1 } as unknown as Material)).toEqual([a]);
     expect(texturesOf({ uniforms: { uTex: { value: b }, uN: { value: 2 } } } as unknown as Material)).toEqual([b]);
+    expect(texturesOf({ map: a, userData: { iris: b } } as unknown as Material)).toEqual([a, b]);
   });
 });
 

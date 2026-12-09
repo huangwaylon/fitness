@@ -3,8 +3,9 @@
 // an item set at a spot (`{id, at, item, x, z, f, p}`: placed or moved, the whole state of the item) or taken away
 // (`{id, at, rm: true}`, final: an id never comes back). The layout is a merge of the ops by id: a removal beats
 // everything, else the latest `at` (then G over B over A). The merge is commutative, so the relay, the record and either phone
-// reach the same layout whatever order the ops arrive in; the record keeps only each id's latest op. Shared by the
-// record (relay/src/store.ts), the model, the relay protocol and the island; pure and dependency-free.
+// reach the same layout whatever order the ops arrive in; the record keeps only each id's latest op. The phones place
+// the island's furniture in /editor's layout since 11-10 (contract/layout.ts) and no longer draw these: the record
+// (relay/src/storeBooks.ts) and the relay protocol still take them. Pure and dependency-free.
 import { isInt, isMs } from './ops.ts';
 import type { Who } from '../types.ts';
 
@@ -26,17 +27,6 @@ export type DecorOp =
   | { id: string; at: number; item: DecorItemId; x: number; z: number; f: Facing; p: number; rm?: undefined }
   | { id: string; at: number; rm: true };
 export type DecorEntry = DecorOp & { who: Who };
-/** A placed item as the island shows it. */
-export interface Placed {
-  id: string;
-  item: DecorItemId;
-  x: number;
-  z: number;
-  f: Facing;
-  p: number;
-  at: number;
-  who: Who;
-}
 
 const ID = /^d[0-9a-z]{6,24}$/;
 const isDecorItem = (v: unknown): v is DecorItemId => (DECOR_ITEMS as readonly unknown[]).includes(v);
@@ -67,14 +57,6 @@ export function mergeDecor(m: Map<string, DecorEntry>, e: DecorEntry): boolean {
   if (was && (was === e || !beats(e, was))) return false;
   m.set(e.id, e);
   return true;
-}
-
-/** The layout: every item set and not removed, the oldest DECOR_MAX by when they were first placed (then by id). */
-export function decorLayout(entries: Iterable<DecorEntry>): Placed[] {
-  const out: Placed[] = [];
-  for (const e of entries) if (!e.rm) out.push({ id: e.id, item: e.item, x: e.x, z: e.z, f: e.f, p: e.p, at: e.at, who: e.who });
-  out.sort((a, b) => a.p - b.p || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return out.slice(0, DECOR_MAX);
 }
 
 /** What the record does with a new op, given the rows it holds (each id's latest, with who sent it): `stale` (an op that

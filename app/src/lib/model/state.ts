@@ -7,7 +7,6 @@ import { LIMITS } from '#lib/contract/rules.ts';
 import { addDays, instantOrNull, jstMs, localDateAt, toLocalDate, weekKeyOf } from '#lib/time/dates.ts';
 import { isTally } from '#lib/contract/tally.ts';
 import { isIslandDay, type IslandDayData } from '#lib/contract/island.ts';
-import { decorOpOf, type DecorEntry } from '#lib/contract/decor.ts';
 import { boardOpOf, type BoardRow } from '#lib/contract/board.ts';
 import { packRowOf, type PackEntry } from '#lib/contract/pack.ts';
 import { wedRowOf, type WedEntry } from '#lib/contract/wedding.ts';
@@ -116,9 +115,6 @@ export interface State {
   /** Each person's island days (`island`: their part of a day's shared island, contract/island.ts), in server order,
    *  replaced rows included (a day's latest wins: `latestIslandDay`). Never read by the economy. */
   islandDays: IslandDayRow[];
-  /** The island's decorations (`decor`: each item's ops, contract/decor.ts), in server order; the layout is their merge
-   *  (store/decor.svelte.ts). Never read by the economy. */
-  decor: DecorEntry[];
   /** The tent's room (`decor` with `sc: 't'`: each piece's ops, the wallpaper's and the floor's, contract/tent.ts), in
    *  server order (store/tent.svelte.ts merges them). Never read by the economy. */
   tent: TentEntry[];
@@ -361,7 +357,6 @@ function reduceAll(r: SnapshotRows, rev: string | null, queued?: ReadonlySet<str
     finds: [],
     tallies: [],
     islandDays: [],
-    decor: [],
     tent: [],
     layout: [],
     roomSaves: [],
@@ -653,13 +648,9 @@ const ON_EVENT: Record<Exclude<EventType, RawEvent>, OnEvent> = {
       if (t) put(s, 'tent', { ...t, who: person } as TentEntry);
       return;
     }
-    if (d.sc !== undefined) {
-      const l = layoutOpOf(d);
-      if (l) put(s, 'layout', { ...l, who: person } as LayoutEntry);
-      return;
-    }
-    const op = decorOpOf(d);
-    if (op) put(s, 'decor', { ...op, who: person } as DecorEntry);
+    // (an island decoration of the retired もようがえ, no `sc`: kept in the record, never drawn)
+    const l = d.sc === undefined ? null : layoutOpOf(d);
+    if (l) put(s, 'layout', { ...l, who: person } as LayoutEntry);
   },
   sell: shopRow('sell'),
   buy: shopRow('buy'),

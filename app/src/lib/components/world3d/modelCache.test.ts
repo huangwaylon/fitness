@@ -1,6 +1,6 @@
-import { BufferGeometry, Mesh, MeshLambertMaterial, Scene, Texture } from 'three';
+import { Bone, BufferGeometry, Mesh, MeshLambertMaterial, Scene, Skeleton, SkinnedMesh, Texture } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { freeModel, modelCache } from './modelCache.ts';
 
 /** A model of one mesh and one texture, its disposals counted. */
@@ -58,6 +58,54 @@ describe('modelCache use/unuse (the villagers, the players, the island, the home
     expect(cache.stats()).toMatchObject({ loaded: 1, used: 0, idle: 1 });
     expect(await cache.load('bad')).toBeNull();
     expect(cache.stats().loaded).toBe(1);
+  });
+
+  it('a model evicted while it loads is handed to its caller and let go of, not kept', async () => {
+    const freed: string[] = [];
+    const make = fake(freed);
+    let arrive!: () => void;
+    const cache = modelCache(0, (k) => new Promise<GLTF>((ok) => (arrive = () => void make(k).then(ok))), 'test');
+    cache.use('a');
+    const p = cache.load('a');
+    cache.unuse('a'); // (none uses it, keep 0: evicted before it's in)
+    arrive();
+    expect(await p).not.toBeNull();
+    expect(freed.sort()).toEqual(['a:geo', 'a:tex']);
+    expect(cache.stats()).toMatchObject({ loaded: 0, used: 0, idle: 0 });
+  });
+
+  it("a fetch's own null is kept: not fetched again", async () => {
+    let n = 0;
+    const cache = modelCache<GLTF>(4, async () => (n++, null), 'test');
+    expect(await cache.load('x')).toBeNull();
+    expect(await cache.load('x')).toBeNull();
+    expect(n).toBe(1);
+  });
+
+  it("a renderer's release() lets go of its GPU copies; the model stays kept while another renderer uses it", async () => {
+    const freed: string[] = [];
+    const cache = modelCache(0, fake(freed), 'test');
+    const room = cache.user(), island = cache.user();
+    await Promise.all([room.load('a'), island.load('a')]);
+    room.release();
+    expect(freed.sort()).toEqual(['a:geo', 'a:tex']);
+    expect(cache.stats()).toMatchObject({ loaded: 1, used: 1 });
+    room.release(); // (twice: nothing more)
+    expect(cache.stats()).toMatchObject({ loaded: 1, used: 1 });
+    island.unload('a');
+    // (the last user gone, keep 0: evicted)
+    expect(cache.stats()).toMatchObject({ loaded: 0, used: 0, idle: 0 });
+  });
+
+  it("freeModel lets go of a skinned mesh's skeleton (its bone texture)", () => {
+    const bone = new Bone(), sk = new Skeleton([bone]), mesh = new SkinnedMesh(new BufferGeometry(), new MeshLambertMaterial());
+    mesh.add(bone);
+    mesh.bind(sk);
+    const scene = new Scene();
+    scene.add(mesh);
+    const dispose = vi.spyOn(sk, 'dispose');
+    freeModel(scene);
+    expect(dispose).toHaveBeenCalledOnce();
   });
 
   it('freeModel lets go of the textures a shader takes from its userData', () => {

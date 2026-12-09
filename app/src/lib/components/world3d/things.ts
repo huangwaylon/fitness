@@ -16,7 +16,7 @@ import { withMaps } from './blank.ts';
 import { twoPass } from './sides.ts';
 import type { Inst, ModelName } from './objects.ts';
 import type { LampSpot } from './lights.ts';
-import { MODELS, modelUrl } from './models3d.ts';
+import { MODELS, member, modelUrl } from './models3d.ts';
 import { ASSET_KEYS } from './assets.ts';
 import { nightLift, nightTag } from './nightLift.ts';
 import { procScene } from './proc3d.ts';
@@ -220,19 +220,6 @@ const LAZY_KEEP = 12;
  *  let go of (their images closed; fetched and decoded again if one comes back). The standing ones are never used:
  *  kept. */
 const models = modelCache(LAZY_KEEP, (url) => (url.startsWith('room:') ? loadRoomModel(url.slice(5)) : glbLoader({ ktx2: true }).loadAsync(url)), 'world3d: model');
-/** A pack's member (assets.json `pack`): its node, named its model's last part, as a model of its own (one wrapper a
- *  member, kept, so its builds share it); a model of its own as it is. */
-const members = new WeakMap<GLTF, Map<string, GLTF | null>>();
-function member(g: GLTF, name: ModelName): GLTF | null {
-  if (!MODELS[name]?.pack) return g;
-  let by = members.get(g);
-  if (!by) members.set(g, (by = new Map()));
-  if (!by.has(name)) {
-    const node = g.scene.children.find((n) => n.name === name.slice(name.lastIndexOf('/') + 1)) ?? null;
-    by.set(name, node && ({ ...g, scene: node } as unknown as GLTF));
-  }
-  return by.get(name)!;
-}
 /** `changed(shadows, added)`: draw again; `shadows` a caster's shadow changed (true), a slow caster's ('slow': a bug's),
  *  none; `added` false: only moved, nothing new in the scene (no material for the engine to look for: over()'s, ~170 a
  *  second on the demo, each a walk of the whole scene, review 11/13 r2). */

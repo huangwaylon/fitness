@@ -26,7 +26,8 @@ type Fx = { kind: Fx3; x: number; z: number; lift: number; o: FxOpts };
 const flourishes = emitter<Fx>();
 let fxEars = 0;
 
-/** Hear the flourishes (the 3D island, while it's up); returns the unsubscribe. */
+/** Hear the flourishes (the 3D island, while it's up); returns the unsubscribe (a second call does nothing: fx3d
+ *  counts each listener once). */
 export function onFx3(fn: (f: Fx) => void): () => void {
   fxEars++;
   const off = flourishes.on(fn);

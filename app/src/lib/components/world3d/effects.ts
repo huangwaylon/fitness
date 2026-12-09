@@ -12,7 +12,7 @@ import {
 import { bend, glow as addLight } from './bend.ts';
 import { WHITE, withMaps } from './blank.ts';
 import { splitSides } from './sides.ts';
-import { modelUrl } from './models3d.ts';
+import { member, modelUrl } from './models3d.ts';
 import { pace } from './pace.ts';
 import { HOP_MS, POP_IN_MS, POP_OUT_MS, popIn } from './biteMark.ts';
 import { glbLoader, modelFailed } from './gltf.ts';
@@ -246,7 +246,9 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
     else if (name.startsWith('img:')) p = picture(imgs.get(name));
     else {
       const m = MODEL[name];
-      p = glbLoader({ ktx2: true }).loadAsync(modelUrl(m)).then((g) => {
+      p = glbLoader({ ktx2: true }).loadAsync(modelUrl(m)).then((pack) => {
+        const g = member(pack, m);
+        if (!g) return null;
         const out: Src = [];
         g.scene.updateMatrixWorld(true);
         g.scene.traverse((n) => {

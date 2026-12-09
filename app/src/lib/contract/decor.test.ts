@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECOR_MAX, beats, decorAccept, decorLayout, decorOpOf, mergeDecor, type DecorEntry } from './decor.ts';
+import { DECOR_MAX, beats, decorAccept, decorOpOf, mergeDecor, type DecorEntry } from './decor.ts';
 
 const T = 1_793_000_000_000;
 const set = (id: string, at: number, who: 'A' | 'B' = 'A', more: Partial<DecorEntry> = {}): DecorEntry =>
@@ -20,14 +20,14 @@ describe('decor ops (contract/decor.ts)', () => {
   it('merges commutatively: a removal beats everything, else the latest, then B over A', () => {
     const ops = [set('d1', T), set('d1', T + 5, 'A', { x: 144 }), set('d1', T + 5, 'B', { x: 96 }), set('d2', T + 1), rm('d2', T), set('d3', T + 2)];
     const orders = [ops, [...ops].reverse(), [ops[3], ops[1], ops[5], ops[0], ops[4], ops[2]]];
-    const layouts = orders.map((o) => {
+    const merged = orders.map((o) => {
       const m = new Map<string, DecorEntry>();
       for (const e of o) mergeDecor(m, e);
-      return decorLayout(m.values());
+      return [...m.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
     });
-    expect(layouts[1]).toEqual(layouts[0]);
-    expect(layouts[2]).toEqual(layouts[0]);
-    expect(layouts[0].map((p) => [p.id, p.x])).toEqual([['d1', 96], ['d3', 120]]);
+    expect(merged[1]).toEqual(merged[0]);
+    expect(merged[2]).toEqual(merged[0]);
+    expect(merged[0].map((e) => [e.id, e.rm ? 'rm' : e.x])).toEqual([['d1', 96], ['d2', 'rm'], ['d3', 120]]);
     expect(beats(rm('d1', T), set('d1', T + 99))).toBe(true);
   });
 
@@ -36,13 +36,6 @@ describe('decor ops (contract/decor.ts)', () => {
     expect(mergeDecor(m, set('d1', T))).toBe(true);
     expect(mergeDecor(m, set('d1', T))).toBe(false);
     expect(mergeDecor(m, set('d1', T - 1, 'B'))).toBe(false);
-  });
-
-  it('caps the layout at DECOR_MAX, keeping the first placed', () => {
-    const all = Array.from({ length: DECOR_MAX + 3 }, (_, k) => set(`d${String(k).padStart(6, '0')}`, T + 100 - k, 'A', { p: T - 1000 + k }));
-    const l = decorLayout(all);
-    expect(l).toHaveLength(DECOR_MAX);
-    expect(l.at(-1)!.id).toBe(`d${String(DECOR_MAX - 1).padStart(6, '0')}`);
   });
 
   it('the sheet appends what beats its rows, acknowledges what does not, refuses a new item past the cap', () => {

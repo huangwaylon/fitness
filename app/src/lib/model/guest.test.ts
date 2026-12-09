@@ -65,7 +65,6 @@ describe('the guest’s rows', () => {
     expect(g.weatherMode).toBe('game');
     expect(g.islandDays.map((r) => [r.person, r.data.watered])).toEqual([['G', ['fl:1:2']]]);
     expect(g.layout.map((e) => [e.who, e.id])).toEqual([['G', 'oak9']]);
-    expect(g.decor.map((e) => e.who)).toEqual(['G']);
   });
 
   it('a tie in `at` goes to A, then B, then the guest', () => {

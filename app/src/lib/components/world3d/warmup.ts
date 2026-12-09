@@ -6,7 +6,8 @@
 // appeared (~180 uploads, ~36 MB with mips, queued ahead of each program's sync read). Here each step primes first,
 // with the GPU's queue near empty (the last frame's work done), then uploads up to its budget; the engine holds back
 // what uses a material still waiting (hold.ts) and draws it all in one frame once none is.
-import type { Material, Texture, WebGLRenderer } from 'three';
+import { Texture, type Material, type WebGLRenderer } from 'three';
+import { mapsOf } from './release.ts';
 
 /** A step's uploads at most: this many pixels (the textures' own; 512² is 0.26 MPx) and this long (ms) on the main
  *  thread, and at least one. */
@@ -39,15 +40,13 @@ export function pollReady<T>(waiting: Set<T>, ready: (m: T) => boolean, done: ()
   return () => clearTimeout(t);
 }
 
+/** The textures a material draws (release.ts mapsOf: its maps and its userData's), and a shader material's uniforms'. */
 export function texturesOf(m: Material): Texture[] {
-  const out: Texture[] = [];
-  const add = (v: unknown) => {
-    if (v && (v as Texture).isTexture && !out.includes(v as Texture)) out.push(v as Texture);
-  };
-  for (const v of Object.values(m)) add(v);
+  const out = new Set<Texture>();
+  mapsOf(m, out);
   const u = (m as { uniforms?: Record<string, { value: unknown }> }).uniforms;
-  if (u) for (const x of Object.values(u)) add(x?.value);
-  return out;
+  if (u) for (const x of Object.values(u)) if (x?.value instanceof Texture) out.add(x.value);
+  return [...out];
 }
 
 /** A texture three would upload on its next use: its image is in (a version) and not yet on this renderer's GPU. */

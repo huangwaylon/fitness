@@ -357,10 +357,9 @@ export function sendIslandDay(date: LocalDate, row: object): void {
   islandHeld = r.undo ? { date, until: now + holdMs, r } : null;
 }
 
-// ---- The island's decorations (docs/backend.md#events `decor`): each change of mine is one op, sent at once (the
-// sheet keeps each item's latest; store/decor.svelte.ts merges them).
+// ---- The rooms' and the island layout's `decor` ops (docs/backend.md#events `decor`): each change of mine sent at once.
 
-/** A decoration's op (placed, moved or removed) for the sheet. */
+/** A room's op (a piece placed, moved or removed) for the record. */
 export function sendDecor(op: object): void {
   if (week.model) week.send('decor', { ...op });
 }

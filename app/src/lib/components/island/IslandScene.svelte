@@ -71,9 +71,8 @@
   import { LIVE_URL, liveRelay } from '#lib/sync/live.ts';
   import { createLocalLive } from '#lib/sync/live-local.ts';
   import { testRelay } from '../rooms/roomRelay.ts';
-  import { sendDecor, sendDecors, sendIslandDay } from '#lib/store/actions.ts';
+  import { sendDecors, sendIslandDay } from '#lib/store/actions.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
-  import { decor } from '#lib/store/decor.svelte.ts';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import type { TentEntry } from '#lib/contract/tent.ts';
   import { useDecor } from './decor.svelte.ts';
@@ -778,7 +777,6 @@
     const me = view.viewer;
     untrack(() => {
       shared.attach(relay ?? demoRelay, me, !!week.demo);
-      decor.attach(relay ?? demoRelay, me, !!week.demo);
       islandLayout.attach(relay ?? demoRelay, me, !!week.demo);
       // (the homes' rooms' sizes: each home's outside follows its room's, homes.ts exteriorOf; the rooms' store loaded
       // after the island's first load, never in it)
@@ -794,11 +792,9 @@
   // the sheet keeps each person's part of the day (held: one row per person and day), and gives the partner's back
   $effect(() => {
     shared.sink = (date, row) => sendIslandDay(date, row);
-    decor.sink = (op) => sendDecor(op);
     islandLayout.sink = (ops) => sendDecors(ops);
     return () => {
       shared.sink = null;
-      decor.sink = null;
       islandLayout.sink = null;
     };
   });
@@ -818,7 +814,6 @@
     fedCurrent = current;
     untrack(() => {
       shared.rows(m.state.islandDays.map((r) => ({ at: r.at, person: r.person, data: r.data })), current);
-      decor.rows(m.state.decor);
       islandLayout.rows(m.state.layout);
       tentRows = m.state.tent;
       roomRows?.(tentRows);
@@ -938,9 +933,6 @@
       const w0 = w === castMe() ? null : shared.day.walks[w];
       if (w0) partnerWalk({ kind: 'walk', ...w0, who: w }, false, actorOf(w));
     }
-    const offDecor = decor.on(({ e }) => {
-      if (hooksOn()) heardAt[`decor:${e.id}`] = Date.now();
-    });
     const offShared = shared.on(({ e, live: now }) => {
       if (hooksOn()) heardAt[`${e.kind}:${'id' in e ? e.id : 'tree' in e ? e.tree : ''}`] = Date.now();
       if (e.kind === 'walk' && e.who !== castMe()) partnerWalk(e, now, actorOf(e.who));
@@ -948,10 +940,7 @@
       // its minute finds it up for the rest)
       else if (e.kind === 'act' && e.act === 'wake' && playWake(e, castMe(), relayNow())) life.syncSleep();
     });
-    return () => {
-      offShared();
-      offDecor();
-    };
+    return offShared;
   });
   // The campsite's door (docs/design.md "Buildings", "The tent"): a tap goes into the tent, its own screen (the door's
   // iris closes on it: ui-state/doorTransition.ts); the camera is kept for the way back out. The one exception to "a

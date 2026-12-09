@@ -18,7 +18,7 @@ import { ktx2On, textureFrom } from '../world3d/ktx2.ts';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { NH_LIFT, WHITE, withMaps } from '../world3d/blank.ts';
 import { modelCache } from '../world3d/modelCache.ts';
-import { mapsOf } from '../world3d/release.ts';
+import { mapsOf, releaseAll } from '../world3d/release.ts';
 import { animateModel, type Villager3D } from '../villager3d/villager3d.ts';
 import { PARTS, bodyFile, covers, faceFile, irisFile, loadParts, meshFile, partBytes, texFile, warmEveryday, type ItemSpec, type PartFile, type PartTable, type TexSpec } from './parts.ts';
 import { sharedSkin } from './skin.ts';
@@ -611,14 +611,10 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       dispose();
       // (every texture it drew let go of on every renderer, though another player still wears it: that one's renderer
       // uploads it again, where kept it held this one's renderer, the room's or the すがた page's, alive)
-      for (const t of held) {
-        t.dispose();
-        letGo(t);
-      }
+      releaseAll([], [...held, ...owned, ...Object.values(faceTex).filter((t) => !!t)]);
+      for (const t of held) letGo(t);
       held.clear();
       rigSkin.dispose(allSkinned());
-      for (const m of owned) m.dispose();
-      for (const t of Object.values(faceTex)) t?.dispose();
       for (const w of worn.values()) unwear(w);
     }
   }) as Player3D;
