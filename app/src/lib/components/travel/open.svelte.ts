@@ -2,4 +2,4 @@
 // and the sheet); the menu's pill shows it, the HUD mounts it.
 import { lazySheet } from '#lib/ui-state/lazySheet.svelte.ts';
 
-export const trips = lazySheet(() => import('./TravelSheet.svelte'));
+export const travelSheet = lazySheet(() => import('./TravelSheet.svelte'));

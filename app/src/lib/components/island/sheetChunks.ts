@@ -7,12 +7,12 @@ import { isChunkError, lazy } from '#lib/ui-state/reload.ts';
 import { chunkUnreachable } from '#lib/ui-state/lazySheet.svelte.ts';
 import { chunkSheet } from '#lib/sync/log.ts';
 import { chunksServed } from '#lib/ui-state/swLate.ts';
-import { trips } from '../travel/open.svelte.ts';
+import { travelSheet } from '../travel/open.svelte.ts';
 import { weddingSheet } from '../wedding/open.svelte.ts';
 import { moneySheet } from '../finance/open.svelte.ts';
 import { sharesSheet } from '../shares/open.svelte.ts';
 import { todoSheet } from '../todo/open.svelte.ts';
-import { hiking } from '../hiking/open.svelte.ts';
+import { hikingSheet } from '../hiking/open.svelte.ts';
 import { placesSheet } from '../places/open.svelte.ts';
 import { kenkou } from '../health/open.svelte.ts';
 import { prefetchBots } from '../bots/open.svelte.ts';
@@ -27,12 +27,12 @@ const CHUNKS = {
   // (and ごはん's next opening made ready: the day's pictures, food/prime.ts)
   health: () => Promise.all([kenkou.prefetch(), import('../food/prime.ts').then((m) => m.primeFood())]),
   english: () => english.prefetch(),
-  hiking: () => hiking.prefetch(),
+  hiking: () => hikingSheet.prefetch(),
   // (demo mode has no ボット: never fetched)
   bots: prefetchBots,
   settings: () => loadSettings(true),
   panel: () => loadPanel(true),
-  travel: () => trips.prefetch(),
+  travel: () => travelSheet.prefetch(),
   todo: () => todoSheet.prefetch(),
   wedding: () => weddingSheet.prefetch(),
   // (a member's: the guest has no tile)

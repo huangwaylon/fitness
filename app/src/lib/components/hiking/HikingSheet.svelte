@@ -13,14 +13,14 @@
   import { appSource } from './appSource.ts';
   import { userSlug } from '#lib/hiking/user.ts';
   import type { HikeSrc, HikeView } from '#lib/contract/hike.ts';
-  import { hiking } from './open.svelte.ts';
+  import { hikingSheet } from './open.svelte.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { S } from '#lib/hiking/strings.ts';
   import { pick } from '#lib/i18n/pair.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
   /** Each ask (the menu's pill, a hike card) picks the level it opens on; ‹ and a row move it. */
-  let slug = $derived<string | null>(hiking.ask?.arg ?? null);
+  let slug = $derived<string | null>(hikingSheet.ask?.arg ?? null);
   /** (a registered hike's from the record: an edit shows at once, a removal goes back to the list) */
   const sel = $derived(appSource.trail(slug));
   let screens: { escape(): boolean } | undefined = $state();

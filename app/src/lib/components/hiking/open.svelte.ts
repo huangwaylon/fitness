@@ -9,12 +9,12 @@ import { lazySheet } from '#lib/ui-state/lazySheet.svelte.ts';
 import { hooksOn } from '#lib/ui-state/preview.ts';
 
 /** Its show's arg: the opening's level, a trail's slug or null for the list. */
-export const hiking = lazySheet<string | null>(() => import('./HikingSheet.svelte'));
+export const hikingSheet = lazySheet<string | null>(() => import('./HikingSheet.svelte'));
 
-export const openTrails = (): void => hiking.show(null);
+export const openTrails = (): void => hikingSheet.show(null);
 
 /** A trail's view in トレイル's sheet. */
-const openTrail = (slug: string): void => hiking.show(slug);
+const openTrail = (slug: string): void => hikingSheet.show(slug);
 
 /** A hike's notification's tap (map/notify.ts, the page's own): that trail's view, back in hike mode. */
 export function openHike(trail: string): void {

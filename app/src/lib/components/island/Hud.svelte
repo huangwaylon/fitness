@@ -16,11 +16,11 @@
   import HudHealth from './HudHealth.svelte';
   import HudMenu from './HudMenu.svelte';
   import TodoDisc from '../todo/TodoDisc.svelte';
-  import { trips } from '../travel/open.svelte.ts';
+  import { travelSheet } from '../travel/open.svelte.ts';
   import { weddingSheet } from '../wedding/open.svelte.ts';
   import { moneySheet } from '../finance/open.svelte.ts';
   import { todoSheet } from '../todo/open.svelte.ts';
-  import { hiking, listenHike, openHike } from '../hiking/open.svelte.ts';
+  import { hikingSheet, listenHike, openHike } from '../hiking/open.svelte.ts';
   import { placesSheet } from '../places/open.svelte.ts';
   import { english } from '#lib/english/open.svelte.ts';
   import { kenkou } from '../health/open.svelte.ts';
@@ -102,13 +102,13 @@
   <Lazy floating load={() => loadSettings(true)}>{#snippet children(SettingsSheet)}<SettingsSheet bind:open={settingsOpen} />{/snippet}</Lazy>
 {/if}
 <!-- 旅行's and 結婚式's sheets, lazySheets from their first opening (the menu's pills) -->
-{#if trips.Sheet}<trips.Sheet bind:open={trips.open} />{/if}
+{#if travelSheet.Sheet}<travelSheet.Sheet bind:open={travelSheet.open} />{/if}
 {#if weddingSheet.Sheet}<weddingSheet.Sheet bind:open={weddingSheet.open} />{/if}
 {#if moneySheet.Sheet}<moneySheet.Sheet bind:open={moneySheet.open} />{/if}
 <!-- やること's (the menu's pill) -->
 {#if todoSheet.Sheet}<todoSheet.Sheet bind:open={todoSheet.open} />{/if}
 <!-- トレイル's, opened by the menu's pill or a hike card (over りょこう's) -->
-{#if hiking.Sheet}<hiking.Sheet bind:open={hiking.open} />{/if}
+{#if hikingSheet.Sheet}<hikingSheet.Sheet bind:open={hikingSheet.open} />{/if}
 <!-- 保存した場所's (the menu's 地図 pill) -->
 {#if placesSheet.Sheet}<placesSheet.Sheet bind:open={placesSheet.open} />{/if}
 <!-- English Study's (lib/english) -->

@@ -19,7 +19,7 @@
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import { english } from '#lib/english/open.svelte.ts';
-  import { trips } from '../travel/open.svelte.ts';
+  import { travelSheet } from '../travel/open.svelte.ts';
   import { weddingSheet } from '../wedding/open.svelte.ts';
   import { todoSheet } from '../todo/open.svelte.ts';
   import { openTrails } from '../hiking/open.svelte.ts';
@@ -120,7 +120,7 @@
 
   /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's; 設定's is the page's own, no chunk). */
   const OPEN: Record<MenuItem, () => void> = {
-    todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => trips.show(), places: () => placesSheet.show(),
+    todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => travelSheet.show(), places: () => placesSheet.show(),
     hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), shares: () => openShares(), settings: () => onsettings?.()
   };
   const CHUNK: Partial<Record<MenuItem, SheetChunk>> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money', shares: 'shares' };
