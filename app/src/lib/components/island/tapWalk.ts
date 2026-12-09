@@ -3,7 +3,8 @@
 //   A tap → layout/nav.ts snaps it (a building's door, a bank facing the water, the nearest walkable point) and finds the way;
 //   my villager runs it at SPEED.run (walkGraph.ts: 300 u/s; idle strolls and visitors 90 u/s). The cream tap ring marks
 //   where it ends. The camera never moves for it (only the finger scrolls the island).
-import { findPath, pathLength, snapTap, type Extra, type LayoutNav, type Snap } from '#lib/layout/nav.ts';
+import { findPath, snapTap, type Extra, type LayoutNav, type Snap } from '#lib/layout/nav.ts';
+import { pathLength } from '#lib/math.ts';
 import type { Pt, Surface } from '#lib/world/world.ts';
 import { SPEED } from '#lib/world/speed.ts';
 import type { Cue } from '#lib/sound/cues.ts';

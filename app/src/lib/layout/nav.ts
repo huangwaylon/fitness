@@ -474,16 +474,6 @@ export function findPath(g: LayoutNav, from: Pt, to: Pt, extra?: Extra): Pt[] | 
   return out;
 }
 
-/** @public (world/nav.ts's) A route's length from `from`. */
-export function pathLength(from: Pt, pts: readonly Pt[]): number {
-  let len = 0, at = from;
-  for (const p of pts) {
-    len += dist(at, p);
-    at = p;
-  }
-  return len;
-}
-
 // ---- snapping a tap ---------------------------------------------------------------------------------------------------
 
 /** @public (world/nav.ts's) The water at a point, or null (a bridge's deck is none). */

@@ -15,7 +15,8 @@ import { cue } from '#lib/sound/cues.ts';
 import { FOLLOW_MS, MAX_HOPS, MEET, POI_LINGER, adjacent, besideSpots, pickPoi, pois, shouldFollow, type PoiKind } from '#lib/world/wander.ts';
 import type { ActorId } from '../motion/reactions.ts';
 import { SPEED } from '#lib/world/speed.ts';
-import { REACH, actionSpots, route, routeLength, walkGeo, walkable, type Pt, type WalkGeo } from '#lib/world/walkGraph.ts';
+import { pathLength } from '#lib/math.ts';
+import { REACH, actionSpots, route, walkGeo, walkable, type Pt, type WalkGeo } from '#lib/world/walkGraph.ts';
 import type { EmoteIcon } from '#lib/art.ts';
 import { walkNav } from '#lib/world/nav.ts';
 import { worldGen } from '#lib/world/world.ts';
@@ -173,7 +174,7 @@ export function plan(g: WalkGeo, from: Pt, tx: number, ty: number, clear: (x: nu
       if (!clear(c[0], c[1])) continue;
       const pts = route(g, from, c);
       if (!pts) continue;
-      const len = routeLength(from, pts);
+      const len = pathLength(from, pts);
       if (!best || len < best.len - 6) best = { pts, len };
     }
     if (best) break;
@@ -434,7 +435,7 @@ export function meetUp(): number {
   const ways = ids.map((id) => {
     const from = c.where(id), to = MEET[guests(id) ? 'G' : id === left ? 'A' : 'B'];
     const pts = c.clear(id, to[0], to[1]) ? route(g, from, to) : null;
-    return { id, from, pts, len: pts ? routeLength(from, pts) : 0 };
+    return { id, from, pts, len: pts ? pathLength(from, pts) : 0 };
   });
   // (the guest's comes along where there's a way for it)
   if (ways.some((w) => !w.pts && !guests(w.id))) return 0;

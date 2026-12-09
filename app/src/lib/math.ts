@@ -28,6 +28,16 @@ export const turn = (a: number, b: number, dt: number, k: number): number => a +
 /** The straight-line distance between two points (their first two coordinates). */
 export const dist = (a: readonly number[], b: readonly number[]): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
+/** A route's length: from `from` through each of `pts` in turn. */
+export function pathLength(from: readonly number[], pts: readonly (readonly number[])[]): number {
+  let len = 0, at = from;
+  for (const p of pts) {
+    len += dist(at, p);
+    at = p;
+  }
+  return len;
+}
+
 /** The middle value (of an even count, the mean of the middle two); NaN for none. */
 export function median(xs: readonly number[]): number {
   const v = [...xs].sort((a, b) => a - b), m = v.length >> 1;

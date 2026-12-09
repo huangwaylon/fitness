@@ -1,6 +1,6 @@
 // math.ts: the helpers' edges (clamped ends, a = b, the curves' ends and middles).
 import { expect, test } from 'vitest';
-import { backoffMs, clamp, clamp01, cubicInOut, cubicOut, dist, hermite, median, smooth01, smoothstep, turn } from './math.ts';
+import { backoffMs, clamp, clamp01, cubicInOut, cubicOut, dist, hermite, median, pathLength, smooth01, smoothstep, turn } from './math.ts';
 
 test('clamp and clamp01 hold the ends', () => {
   expect([clamp(-1, 0, 2), clamp(1, 0, 2), clamp(3, 0, 2)]).toEqual([0, 1, 2]);
@@ -26,6 +26,8 @@ test('backoffMs doubles from base to max, its jitter a share either way; median,
   expect(backoffMs(3, { base: 5000, max: 30_000 })).toBe(30_000);
   expect([median([3, 1, 2]), median([4, 1, 3, 2]), median([])]).toEqual([2, 2.5, NaN]);
   expect(dist([0, 0], [3, 4])).toBe(5);
+  expect(pathLength([0, 0], [[3, 4], [3, 10]])).toBe(11);
+  expect(pathLength([1, 1], [])).toBe(0);
   expect(turn(3, -3, 1000, 1)).toBeCloseTo(2 * Math.PI - 3, 9); // across ±π: the short way (-3 is 2π - 3), all of it in a second at k 1
   expect(turn(0, 1, 500, 1)).toBeCloseTo(0.5, 9);
 });

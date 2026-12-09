@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { actionSpots, nearestWalkable, route, routeLength, segmentClear, walkGeo, walkable, type Pt, type WalkGeo } from './walkGraph.ts';
+import { actionSpots, nearestWalkable, route, segmentClear, walkGeo, walkable, type Pt, type WalkGeo } from './walkGraph.ts';
+import { pathLength } from '#lib/math.ts';
 import { plan } from '../components/island/avatar.ts';
 import { defaultLayout, objMid } from '#lib/layout/model.ts';
 import { worldOf } from './layoutWorld.ts';
@@ -85,7 +86,7 @@ describe('action spots and the plan', () => {
     const g = walkGeo(), [tx, tz] = g.nodes.centreStage;
     const p = plan(g, g.nodes.homeA, tx, tz, () => true)!;
     sound(g, g.nodes.homeA, p.pts as Pt[]);
-    expect(p.ms).toBeCloseTo((routeLength(g.nodes.homeA, p.pts as Pt[]) / 360) * 1000, 0);
+    expect(p.ms).toBeCloseTo((pathLength(g.nodes.homeA, p.pts as Pt[]) / 360) * 1000, 0);
   });
   it('nowhere clear to stand: no walk', () => {
     const g = walkGeo(), [tx, tz] = g.nodes.centreStage;

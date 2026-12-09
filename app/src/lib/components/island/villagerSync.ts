@@ -9,13 +9,14 @@
 // the start finds it on its way. A phone gone (closed, hidden, offline) leaves its villager where its last walk ended,
 // on every phone, for as long as it's gone (the relay keeps each person's last walk, across days). Plain TS: the relay
 // and the clock come in through `VillagerLink`.
-import { actors, along, isRemote, livePos, onOwnMove, onWake, place, remoteWalking, setRemote, wake, walkTo, type Facing, type Move } from '../motion/director.svelte.ts';
+import { actors, isRemote, livePos, onOwnMove, onWake, place, remoteWalking, setRemote, wake, walkTo, type Facing, type Move } from '../motion/director.svelte.ts';
+import { joinWalk } from './trackPlay.ts';
 import type { Who } from '#lib/types.ts';
 import type { Face, Intent, Pt } from '#lib/contract/live-protocol.ts';
 import { thinWay } from '../rooms/thinWay.ts';
 import { actorOfFor, setWoke, wakeMs, whoOfFor, type VillagerActor } from '#lib/ui-state/cast.ts';
 import { dist } from '#lib/math.ts';
-import { SPEED } from '#lib/world/speed.ts';
+import { GLIDE_MS, glideMs } from '#lib/world/speed.ts';
 
 type Walk = Extract<Intent, { kind: 'walk' }>;
 /** A villager woke (`id` whose, `at` when on the relay's clock). */
@@ -42,17 +43,11 @@ interface VillagerLink {
 export const JOIN_SAY_MS = 400;
 /** A walk still under way is said again this often (ms), while the partner is here. */
 export const RESAY_MS = 5000;
-/** A partner's villager further than this (u) from where their walk has it by now glides the gap off (no slower than
- *  the run, at most GLIDE_MS); nearer, it walks it off within the walk. */
-const JUMP_U = 160;
 /** A walk heard after its end: a villager within this (u) of its end walks there briskly (at most CATCH_MS), further
  *  it glides there (at most GLIDE_MS): a big correction is never a jump while it's in view (a hidden island, a phone
  *  opening, a villager asleep: put). */
 const CATCH_U = 120;
 const CATCH_MS = 600;
-const GLIDE_MS = 1500;
-/** A correction's pace (u/s): a player's brisk walk. */
-const RUN_U_S = SPEED.action;
 /** A partner's walk this brisk (u/s) is a tap-walk's run: its ring shows where it goes (a wander home, 90, is slower;
  *  a run is 300, an older phone's 200). */
 export const RUN_RING_U_S = 170;
@@ -91,30 +86,17 @@ export function playPartner(w: Walk, now: number, visible = true, id: VillagerAc
   if (!Array.isArray(w.to) || !w.from || w.s === undefined || w.ms === undefined) return null;
   const to = w.to as Pt, pts: Pt[] = [...(w.via ?? []), to];
   const face = w.f as Facing | undefined;
-  const { at, rest, left } = along(w.from, w.ms ? pts : [], w.ms, now - w.s);
-  const here = livePos(id);
-  const run = (d: number, cap: number) => Math.min(cap, (d / RUN_U_S) * 1000);
-  if (!left) {
-    // over by now: there already, or nearly (walked off briskly), or further (glided there), else put there
-    const d = dist(here, to);
-    if (d > 2 && visible && !actors[id].asleep) {
-      walkTo(id, [to], { ms: run(d, d <= CATCH_U ? CATCH_MS : GLIDE_MS), from: here, face, remote: true });
-      return d <= CATCH_U ? 'catch-up' : 'glide';
-    }
-    place(id, to[0], to[1], true);
-    if (face) actors[id].face = face;
-    return 'put';
+  const joined = joinWalk(id, { from: w.from, pts, ms: w.ms, elapsed: now - w.s, face, remote: true }, visible);
+  if (joined) return joined;
+  // over by now: there already, or nearly (walked off briskly), or further (glided there), else put there
+  const d = dist(livePos(id), to);
+  if (d > 2 && visible && !actors[id].asleep) {
+    walkTo(id, [to], { ms: glideMs(d, d <= CATCH_U ? CATCH_MS : GLIDE_MS), from: livePos(id), face, remote: true });
+    return d <= CATCH_U ? 'catch-up' : 'glide';
   }
-  if (!visible) {
-    place(id, at[0], at[1], true);
-    walkTo(id, rest, { ms: left, from: at, face, remote: true });
-    return 'jump';
-  }
-  // from where it stands here, along the rest of the way, arriving when it does on their phone (a big gap: glided off,
-  // a little later)
-  const gap = dist(here, at);
-  walkTo(id, rest, { ms: gap > JUMP_U ? Math.max(left, run(gap, GLIDE_MS)) : left, from: here, face, remote: true });
-  return gap > JUMP_U ? 'glide' : 'walk';
+  place(id, to[0], to[1], true);
+  if (face) actors[id].face = face;
+  return 'put';
 }
 
 /** A villager woke on another phone (a tap there, a high-five): it wakes here too, for what's left of its minute (wakeMs)

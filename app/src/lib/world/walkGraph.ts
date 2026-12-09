@@ -4,7 +4,6 @@
 import type { Box } from './geom.ts';
 import type { Pt } from './world.ts';
 import * as onGrid from '#lib/layout/nav.ts';
-import { dist } from '#lib/math.ts';
 import { walkNav } from './nav.ts';
 
 export type { Pt };
@@ -50,16 +49,6 @@ export function segmentClear(g: WalkGeo, a: Pt, b: Pt, loose = 0): boolean {
 
 /** The way from `from` to `to`: the waypoints after `from` (ending at `to`), or null when there's none. */
 export const route = (g: WalkGeo, from: Pt, to: Pt): Pt[] | null => onGrid.findPath(g.lnav, from, to, g.extra);
-
-/** A route's length from `from`. */
-export function routeLength(from: Pt, pts: readonly Pt[]): number {
-  let len = 0, at = from;
-  for (const p of pts) {
-    len += dist(at, p);
-    at = p;
-  }
-  return len;
-}
 
 /** How far from a target its action spots are (u): close, then a little further out. */
 export const REACH = [26, 40] as const;

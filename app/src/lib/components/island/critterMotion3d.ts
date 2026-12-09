@@ -8,7 +8,7 @@
 import { untrack } from 'svelte';
 import { NIBBLE_MS, PLUNGE_MS, angling } from '../world3d/fishing3d.ts';
 import { wingBeat } from '../world3d/wings.ts';
-import { EASE, Glide, turn, yawOf } from '#lib/world/glide.ts';
+import { EASE, Glide, turnToward, yawOf } from '#lib/world/glide.ts';
 import { bugAt, type Flying, type Leg } from './critterPath.ts';
 import { shadowLen, type Flight } from '#lib/world/critters.ts';
 import type { Line as MyLine } from '#lib/world/fishing.ts';
@@ -93,7 +93,7 @@ export function critterMotion3d(d: Motion3Deps) {
     if (c && mine) {
       if (Math.hypot(c.x - g.x, c.z - g.z) > 0.5) want = yawOf(c.x - g.x, c.z - g.z);
     } else if (g.done(t) < 1 && Math.hypot(g.tx - g.fx, g.tz - g.fz) > 0.5) want = yawOf(g.tx - g.fx, g.tz - g.fz);
-    m.yaw = turn(m.yaw, want, dt, s.dash ? 80 : s.spurt ? 110 : 280);
+    m.yaw = turnToward(m.yaw, want, dt, s.dash ? 80 : s.spurt ? 110 : 280);
     const hx = Math.sin(m.yaw), hz = -Math.cos(m.yaw), half = s.len / 2;
     if (c && mine && nose && nose.f === f && nose.n === d.lineN() && t >= nose.at) {
       // nose to the float: backed off NOSE_GAP, each nibble a bump onto it, the bite a lunge over it
@@ -138,7 +138,7 @@ export function critterMotion3d(d: Motion3Deps) {
       if (!b.perched) want = g.done(t) < 1 && Math.hypot(dx, dz) > 0.5 ? yawOf(dx, dz) : m.yaw;
     }
     const g = m.g;
-    m.out = m.yaw = turn(m.yaw, want, dt, 90);
+    m.out = m.yaw = turnToward(m.yaw, want, dt, 90);
     m.xyz[0] = g.x;
     m.xyz[1] = g.z;
     m.xyz[2] = g.l + (b.rear ? 3 : 0);

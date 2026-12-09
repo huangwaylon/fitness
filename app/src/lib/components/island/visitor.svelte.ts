@@ -27,7 +27,8 @@ import { untrack, type Component } from 'svelte';
 import { tall3d } from '../villager3d/manifest.ts';
 import type { EmoteIcon } from '#lib/art.ts';
 import { actors, addFx, awayFromHome, busy, cancel, faceToward, later, livePos, place as placeActor, setEmote, setMotion, walkTo } from '../motion/director.svelte.ts';
-import { BEHAVIOUR, EDGE_FADE_MS, MUMBLES, POP_MS, VISITOR_SPEED, WAY_MS, nudge, pickAct, pickEmote, strollSpots, strollTrack, tapMotion, wayMs, type Way } from './visitorLife.ts';
+import { SPEED } from '#lib/world/speed.ts';
+import { BEHAVIOUR, EDGE_FADE_MS, MUMBLES, POP_MS, WAY_MS, nudge, pickAct, pickEmote, strollSpots, strollTrack, tapMotion, wayMs, type Way } from './visitorLife.ts';
 import { drop, following, playTrack } from './trackPlay.ts';
 import type { Pt } from '#lib/world/walkGraph.ts';
 import { t } from '#lib/i18n/index.ts';
@@ -255,7 +256,7 @@ export function useVisitor(w: World, o_: {
           placeActor(A, from[0], from[1]);
           edge = true;
           later(A, EDGE_FADE_MS, () => (edge = false));
-          walkTo(A, pts, { speed: VISITOR_SPEED.arrive, from, face: 'home', then: () => {
+          walkTo(A, pts, { speed: SPEED.wander, from, face: 'home', then: () => {
             phase = 'here';
             setMotion(A, 'hop');
           } });
@@ -294,7 +295,7 @@ export function useVisitor(w: World, o_: {
       if (way === 'walk' || way === 'hop') {
         const from = where(), to = camp(), pts = visitorRoute(from, to);
         if (pts) {
-          walkTo(A, pts, { speed: VISITOR_SPEED.arrive, from, then: () => {
+          walkTo(A, pts, { speed: SPEED.wander, from, then: () => {
             edge = true;
             later(A, EDGE_FADE_MS, done);
           } });
@@ -373,7 +374,7 @@ export function useVisitor(w: World, o_: {
       if (!jump && (st.walking || busy(A))) return;
       const [x, z] = where(), [hx, hz] = home();
       if (Math.hypot(x - hx, z - hz) < 3) return;
-      if (!jump) return void back(VISITOR_SPEED.stroll);
+      if (!jump) return void back(SPEED.stroll);
       placeActor(A, hx, hz);
       st.face = 'home';
       w.kick();
@@ -423,9 +424,9 @@ export function useVisitor(w: World, o_: {
         const pts = visitorRoute(from, p);
         if (!pts) continue;
         drop(A);
-        const ms = walkTo(A, pts, { speed: VISITOR_SPEED.stroll, from, then: () => {
+        const ms = walkTo(A, pts, { speed: SPEED.stroll, from, then: () => {
           setMotion(A, id === 'zipper' ? 'hop' : 'turn');
-          later(A, rand(4000, 7000), () => !speaking() && back(VISITOR_SPEED.stroll));
+          later(A, rand(4000, 7000), () => !speaking() && back(SPEED.stroll));
         } });
         ownUntil = Date.now() + ms * 2 + 7500;
         return true;

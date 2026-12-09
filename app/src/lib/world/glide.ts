@@ -3,6 +3,8 @@
 // new target starts from wherever it is now (never a jump), and its heading turns smoothly toward where it's going.
 // Plain objects, rewritten in place: nothing allocated per frame.
 
+import { wrapAngle } from '#lib/math.ts';
+
 export type Ease = (k: number) => number;
 
 /** CSS's cubic-bezier(x1, y1, x2, y2) as a function of the time's share (0 … 1). */
@@ -101,13 +103,8 @@ export class Glide {
 }
 
 /** The way (radians, the 3D island's yaw: atan2(dx, −dz) of a world move) turned `cur` toward `want` over `dt` ms, at
- *  a turn's time constant `tau` ms: the short way round. */
-export function turn(cur: number, want: number, dt: number, tau: number): number {
-  let d = (want - cur) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return cur + d * (1 - Math.exp(-Math.max(0, dt) / tau));
-}
+ *  a turn's time constant `tau` ms: the short way round (an exponential ease; math.ts turn is linear, k per second). */
+export const turnToward = (cur: number, want: number, dt: number, tau: number): number => cur + wrapAngle(want - cur) * (1 - Math.exp(-Math.max(0, dt) / tau));
 
 /** The yaw of a world move (dx, dz): the 3D island's convention (Island3D's `face: 'move'`). */
 export const yawOf = (dx: number, dz: number): number => Math.atan2(dx, -dz);
