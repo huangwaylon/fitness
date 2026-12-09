@@ -29,7 +29,6 @@ const ICON_MAX = 160_000;
 type Ref = [string, number, number];
 interface More { walls: string[]; floors: string[]; tex: Record<string, Ref>; icons: Record<string, Ref>; items: Record<string, { g?: string; pk?: Ref; rug?: 1; cr?: string }>; [k: string]: unknown }
 
-
 /** The packs now: stem → its files (path → bytes). */
 function readPacks(): Map<string, Map<string, Uint8Array>> {
   const out = new Map<string, Map<string, Uint8Array>>();

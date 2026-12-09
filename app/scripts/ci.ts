@@ -34,7 +34,8 @@ async function call(url: string, auth: string, o: { signal?: AbortSignal; redire
   throw new Error(`${r.status} from ${url.split('?')[0].replace(/accounts\/[^/]+/, 'accounts/…')}${left !== null ? ` (rate limit left ${left}, reset ${reset})` : ''}${body ? `: ${body}` : ''}`);
 }
 
-/** GitHub's REST API under repos/<this repo>/ (GITHUB_REPOSITORY and GH_TOKEN in CI; locally gh's). `redirect:
+/** GitHub's REST API under repos/<this repo>/: GITHUB_REPOSITORY and GH_TOKEN in CI; run locally (npm run e2e:impact,
+ *  e2e:flakes), the gh CLI's repo and token, so a dev needs no token of their own. `redirect:
  *  'manual'` answers a 302 as is (an artifact's download URL). */
 export function ghFetch(path: string, o: { signal?: AbortSignal; redirect?: RequestRedirect } = {}) {
   repo ||= process.env.GITHUB_REPOSITORY ?? gh('repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner');

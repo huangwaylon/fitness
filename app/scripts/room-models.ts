@@ -521,7 +521,6 @@ const modelOut = (p: Piece) => join(p.home ? WORK : OUT, 'models', `${p.code}.gl
  *  shop's pieces keep loose ones (a day's stock is any 24 of them). */
 const PACKED_ICONS = new Set(['rug', 'critter']);
 
-
 /** NH's icon (128 px) as the tent's (96 px), unless the ずかん has one; `packed`: into the work folder, for a pack. */
 function icon(code: string, folder: string | null, cat?: string, packed = false): boolean {
   if (cat && existsSync(join(FIND_ICONS, `${cat}.webp`))) return false;

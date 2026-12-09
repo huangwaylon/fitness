@@ -8,13 +8,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { F, nhRoot } from './nh.ts';
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model npm run world3d:terrain');
-  process.exit(1);
-}
-const SRC = join(MODELS, 'FldUnit.Nin_NX_NVN');
+const SRC = join(nhRoot('npm run world3d:terrain'), F('FldUnit'));
 const OUT = join(import.meta.dirname, '..', 'static', 'terrain', 'nh');
 mkdirSync(OUT, { recursive: true });
 

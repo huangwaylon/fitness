@@ -281,7 +281,6 @@ function looped(path: string, file: string, row: Row, dry: boolean, periodS = ro
   return { file: name, start: Math.round(start * 1000) / 1000, end: Math.round((period / SR) * 1e6) / 1e6 };
 }
 
-
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-60dB,areverse,silenceremove=start_periods=1:start_threshold=-60dB,areverse';
 
 /** A one-shot (the opening, an event's jingle, a K.K. song): as is, minus the silence at both ends; `seconds` keeps
@@ -552,8 +551,6 @@ function entries(o: unknown, music = false, at = ''): [string, Entry][] {
   if (typeof (o as Entry).file === 'string') return [[at, o as Entry]];
   return Object.entries(o).flatMap(([k, v]) => (music && !at && k === 'sfx' ? [] : entries(v, music, at ? `${at}.${k}` : k)));
 }
-
-/** A file's content hash, short (the `?v=` the app fetches it under). */
 
 /** Write every entry's `v` (an effect's plain path becomes `{ file, v }`). */
 function writeHashes(man: Manifest): void {

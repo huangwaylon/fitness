@@ -8,11 +8,12 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 sha=$(git rev-parse --short HEAD)
-# (word-split on purpose: one path a line, none with a space)
-# shellcheck disable=SC2046
-dirty=$(git status --porcelain -- . $(node "$here/bundled.ts"))
+# (on its own line: a failure stops the deploy, set -e; word-split on purpose below: one path a line, none with a space)
+files=$(node "$here/bundled.ts")
+# shellcheck disable=SC2086
+dirty=$(git status --porcelain -- . $files)
 if [ "${1:-}" != "--env" ]; then
-  if [ -n "$dirty" ]; then echo "deploy: uncommitted changes in $(basename "$PWD")/ or what it bundles (commit and push first)" >&2; exit 1; fi
+  if [ -n "$dirty" ]; then echo "deploy: uncommitted changes in $(git rev-parse --show-prefix) or what it bundles (commit and push first)" >&2; exit 1; fi
   if ! git merge-base --is-ancestor HEAD origin/main; then echo "deploy: $sha is not on origin/main (push first, then git fetch)" >&2; exit 1; fi
 elif [ -n "$dirty" ]; then sha="$sha-dirty"; fi
 exec npx wrangler deploy "$@" --var "COMMIT:$sha" --message "$sha $(git log -1 --format=%s | cut -c1-80)"

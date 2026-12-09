@@ -32,7 +32,7 @@ export const fileOfKey = (key: string) => key.split(' › ')[0];
 export const listLine = (project: string, keyOrFile: string) => `[${project}] › ${keyOrFile}`;
 
 /** `playwright test --list --reporter=json <args>`'s report (its stdout; anything printed before the JSON skipped). */
-export function listTests(args: string[], cwd?: string): PwReport {
-  const json = execFileSync('npx', ['playwright', 'test', '--list', '--reporter=json', ...args], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
+export function listTests(args: string[]): PwReport {
+  const json = execFileSync('npx', ['playwright', 'test', '--list', '--reporter=json', ...args], { encoding: 'utf8', maxBuffer: 64 << 20 });
   return JSON.parse(json.slice(json.indexOf('{'))) as PwReport;
 }

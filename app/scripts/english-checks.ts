@@ -36,7 +36,6 @@ function numberWords(w: string): string[] {
   return [...two(Math.floor(n / 100)), ...(n % 100 ? two(n % 100) : ['hundred'])];
 }
 
-
 const SRC = new Map<string, string>();
 /** A clip's source file (its header markers). */
 const srcOf = (c: Clip) => SRC.get(c.id) ?? (SRC.set(c.id, readFileSync(join(HERE, 'clips', `${c.id}.ts`), 'utf8')), SRC.get(c.id)!);

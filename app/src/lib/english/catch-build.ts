@@ -8,8 +8,6 @@
 import type { CatchLine, Clip, Question } from './types.ts';
 import { normWord as norm, type CaptionWord as Word } from './json3.ts';
 
-/** A caption word: normalized, its start and end, s. */
-
 /** The line's words spoken within this long at most (first word's start to last word's end), s. */
 export const MAX_SPAN = 6;
 /** Words a line, at least and at most. */

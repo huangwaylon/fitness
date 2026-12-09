@@ -71,13 +71,15 @@ type Route = string | ((rel: string) => string | null);
 
 /** `script` in the installed Chrome (GPU on unless `gpu: false`), at http://nh.local/: `/` an import map page (three),
  *  `/page.js` the script, `/kit.js` nh-page-kit.js, `/three/` three.js, and `routes`; a .ts file type-stripped, a .glb
- *  through `glb` when given. Resolves once the page sets window.ready. */
-export async function openConverterPage(script: string, o: { routes?: Record<string, Route>; gpu?: boolean; style?: string; viewport?: { width: number; height: number }; glb?: (bytes: Uint8Array) => Uint8Array } = {}): Promise<{ browser: Browser; page: Page }> {
+ *  through `glb` when given; `consoleErrors`: the page's console errors printed too. Resolves once the page sets
+ *  window.ready. */
+export async function openConverterPage(script: string, o: { routes?: Record<string, Route>; gpu?: boolean; style?: string; viewport?: { width: number; height: number }; glb?: (bytes: Uint8Array) => Uint8Array; consoleErrors?: boolean } = {}): Promise<{ browser: Browser; page: Page }> {
   // (Playwright loaded here: the packers that only take sha8 never load it)
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ channel: 'chrome', ...(o.gpu === false ? {} : { args: ['--enable-gpu', '--ignore-gpu-blocklist'] }) });
   const page = await browser.newPage(o.viewport ? { viewport: o.viewport } : {});
   page.on('pageerror', (e) => console.error('[page]', e.message));
+  if (o.consoleErrors) page.on('console', (m) => { if (m.type() === 'error') console.error('[console]', m.text()); });
   const routes: Record<string, Route> = { '/page.js': script, '/kit.js': KIT, '/three/': THREE, ...o.routes };
   await page.route('http://nh.local/**', (route) => {
     const u = decodeURIComponent(new URL(route.request().url()).pathname);

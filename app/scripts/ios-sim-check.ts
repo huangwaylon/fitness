@@ -141,7 +141,7 @@ async function moneyShots() {
     await tap('[data-money] [data-fin-add]');
     await until('[data-fin-field="amt"]');
     await sleep(1500);
-    execFileSync('xcrun', ['simctl', 'io', dev!.udid, 'screenshot', join(OUT, `${name}-form.png`)], { stdio: 'ignore' });
+    execFileSync('xcrun', ['simctl', 'io', dev.udid, 'screenshot', join(OUT, `${name}-form.png`)], { stdio: 'ignore' });
     forms[name] = await run(formUp);
     await run(`const i = document.querySelector('[data-fin-field="amt"]'); i.value = '500'; i.dispatchEvent(new Event('input', { bubbles: true }));`);
     await tap('[data-fin-save]');

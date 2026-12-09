@@ -443,7 +443,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OLD: ${{ steps.diff.outputs.old }}
         run: |
-          now=$(.github/scripts/kalori-release.sh accepted) || now=
+          now=$(.github/scripts/kalori-release.sh accepted 2>/dev/null) || now=
           gone=$(gh release list --limit 200 --json tagName,isDraft,isPrerelease | python3 -I food-data/scripts/kalori_prune.py --pinned "$OLD" --pinned "${now:-$OLD}")
           for t in $gone; do gh release delete "$t" --yes --cleanup-tag && echo "deleted $t" | tee -a "$GITHUB_STEP_SUMMARY"; done
       # For update-merge's gates and the status (whatever the diff said). Any job of the run can upload an artifact by

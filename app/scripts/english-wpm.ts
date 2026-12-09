@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import { bandsOf, CLIPS } from '../src/lib/english/clips/index.ts';
 import { captionFiles, type Json3 } from '../src/lib/english/json3.ts';
 
-
 /** Words a minute over speech time, from a json3 file's events. */
 function wpmOf(d: Json3): number {
   const ev = (d.events ?? [])

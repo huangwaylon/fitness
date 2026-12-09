@@ -58,9 +58,9 @@ const PAGE = join(import.meta.dirname, 'world3d-sheet-page.js');
 const { browser, page } = await openConverterPage(PAGE, {
   viewport: { width: 400, height: 400 },
   routes: { '/villager.webp': join(APP, 'static', 'art', 'villagers', 'raymond.webp'), ...Object.fromEntries(roots) },
-  glb: (b) => withWebps(b, join(APP, 'static', 'room', 'tex'))
+  glb: (b) => withWebps(b, join(APP, 'static', 'room', 'tex')),
+  consoleErrors: true
 });
-page.on('console', (m) => { if (m.type() === 'error') console.error('[console]', m.text()); });
 mkdirSync(OUT, { recursive: true });
 for (const [cat, items] of groups) {
   for (let p = 0; p * PER < items.length; p++) {
