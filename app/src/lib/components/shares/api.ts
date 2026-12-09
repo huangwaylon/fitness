@@ -3,10 +3,13 @@
 // (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
 import { heldFor, type HeldAct } from '#lib/held.ts';
+import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import type { ShareKind, SharePreset, ShareRow, ShareToday, ShareVisit } from '#lib/contract/share.ts';
 
-export const makeShare = (kind: ShareKind, days: SharePreset, label: string): Promise<ApiResult<{ row: ShareRow }>> =>
-  post('share_make', { kind, days, ...(label.trim() ? { label: label.trim() } : {}) });
+/** A new link (`share_make`): its kind, `ref` a calendar's id (trips and trails: none), its expiry, `label` its name
+ *  (trimmed; blank: none). @public (components/calendar: its link card's リンクを作成) */
+export const makeShare = (o: { kind: ShareKind; ref?: string; days: SharePreset; label?: string }): Promise<ApiResult<{ row: ShareRow }>> =>
+  post('share_make', { kind: o.kind, ...(o.ref ? { ref: o.ref } : {}), days: o.days, ...(o.label?.trim() ? { label: o.label.trim() } : {}) });
 export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
 /** 終了した共有を全部削除 (`share_clear {}`): every ended share, how many. */
@@ -32,8 +35,12 @@ export const kindName = (kind: ShareKind, t: T): string => t(`share.kind.${kind}
  *  (`title`: its calendar's, share_list's `name`). */
 export const whatOf = (kind: ShareKind, t: T, title: string | null = null): string => t(`share.what.${kind}`, kind === 'calendar' ? { title: title ?? '' } : undefined);
 
-/** An action refused, in words: the cap, offline, else もう一度 (`other`: a 削除's). */
-export const failText = (e: { error: string; detail?: string }, t: T, other = 'share.saveFailed'): string => t(e.detail === 'cap' ? 'share.cap' : e.error === 'offline' ? 'share.offline' : other);
+/** The words of a refusal (i18n keys): past the cap, offline, anything else. */
+export interface FailWords { cap?: string; offline?: string; other?: string }
+/** An action refused, in words: the cap, offline, else もう一度; `words` another sheet's (a calendar's link: cal.*) or
+ *  another act's (a 削除's `other`), each defaulting to 共有's. @public (components/calendar) */
+export const failText = (e: { error: string; detail?: string }, t: T, words: FailWords = {}): string =>
+  t(e.detail === 'cap' ? (words.cap ?? 'share.cap') : e.error === 'offline' ? (words.offline ?? 'share.offline') : (words.other ?? 'share.saveFailed'));
 
 /** Every share of every kind (`share_list {}`), the newest first (the relay's order), and the friends' reads today. */
 export const listAll = (): Promise<ApiResult<{ rows: ShareRow[]; today?: ShareToday }>> => post('share_list', {});
@@ -64,4 +71,22 @@ export async function shareOrCopy(url: string, title: string, nav: Partial<Pick<
     }
   }
   return nav.clipboard && (await copyUrl(url, nav as Pick<Navigator, 'clipboard'>)) ? 'copied' : 'failed';
+}
+
+/** Its notices docked low, as every sheet's confirmation is (a high banner sits on the title bar and the lead). */
+const LOW = { low: true };
+/** The words of a link passed on (i18n keys): copied, or that it couldn't be. */
+export interface SentWords { copied: string; failed: string }
+const SENT: SentWords = { copied: 'share.copied', failed: 'share.copyFailed' };
+/** 共有…: the link to the share sheet (else copied), the outcome said on a low banner: copied, or that it couldn't be
+ *  (a share or a cancel says nothing); `words` another sheet's (a calendar's: cal.copied, cal.copyFailed). @public
+ *  (components/calendar: LinkCard) */
+export async function sendLink(url: string, title: string, t: T, words: SentWords = SENT): Promise<void> {
+  const how = await shareOrCopy(url, title);
+  if (how === 'copied') toasts.show(t(words.copied), 2600, LOW);
+  else if (how === 'failed') toasts.show(t(words.failed), 2600, LOW);
+}
+/** コピー: the link to the clipboard, said on a low banner (`words` as sendLink's). @public (components/calendar: LinkCard) */
+export async function copyLink(url: string, t: T, words: SentWords = SENT): Promise<void> {
+  toasts.show(t((await copyUrl(url)) ? words.copied : words.failed), 2600, LOW);
 }

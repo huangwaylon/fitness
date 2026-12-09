@@ -2,7 +2,8 @@
 // (the token in the fragment), and share / copy: the system sheet, a cancel never a failure, else the clipboard.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
-import { clearEnded, copyUrl, delHeld, deleting, failText, kindName, listAll, makeShare, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+import { clearEnded, copyLink, copyUrl, delHeld, deleting, failText, kindName, listAll, makeShare, sendLink, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+import { toasts } from '#lib/ui-state/toast.svelte.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));
 
@@ -14,13 +15,15 @@ describe('the actions', () => {
   it('post share_make / share_set / share_visits with the member’s key in the body', async () => {
     const bodies: Record<string, unknown>[] = [];
     configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true,"rows":[]}'))) as typeof fetch });
-    await makeShare('trips', 365, '  両親へ ');
-    await makeShare('trails', 7, '  ');
+    await makeShare({ kind: 'trips', days: 365, label: '  両親へ ' });
+    await makeShare({ kind: 'trails', days: 7, label: '  ' });
+    await makeShare({ kind: 'calendar', ref: '00112233aabbccdd', days: 90 });
     await setShare('0123456789abcdef', { off: true });
     await shareVisits('0123456789abcdef');
     expect(bodies.map(({ rid: _r, sid: _s, ...b }) => b)).toEqual([
       { kind: 'trips', days: 365, label: '両親へ', key: 'a'.repeat(64), action: 'share_make' },
       { kind: 'trails', days: 7, key: 'a'.repeat(64), action: 'share_make' },
+      { kind: 'calendar', ref: '00112233aabbccdd', days: 90, key: 'a'.repeat(64), action: 'share_make' },
       { id: '0123456789abcdef', off: true, key: 'a'.repeat(64), action: 'share_set' },
       { id: '0123456789abcdef', key: 'a'.repeat(64), action: 'share_visits' }
     ]);
@@ -36,7 +39,10 @@ describe('the actions', () => {
     expect(failText({ error: 'bad', detail: 'cap' }, t)).toBe('share.cap');
     expect(failText({ error: 'offline' }, t)).toBe('share.offline');
     expect(failText({ error: 'server' }, t)).toBe('share.saveFailed');
-    expect(failText({ error: 'bad_request', detail: 'live' }, t, 'share.delFailed')).toBe('share.delFailed');
+    expect(failText({ error: 'bad_request', detail: 'live' }, t, { other: 'share.delFailed' })).toBe('share.delFailed');
+    // (another sheet's words: a calendar's link)
+    const cal = { cap: 'cal.linkCap', offline: 'cal.offline', other: 'cal.saveFailed' };
+    expect([{ error: 'bad_request', detail: 'cap' }, { error: 'offline' }, { error: 'busy' }].map((e) => failText(e, t, cal))).toEqual(['cal.linkCap', 'cal.offline', 'cal.saveFailed']);
   });
   it('削除 held: nothing sent till its time (取り消す sends nothing; a hold moves it, at most a minute), then share_del; listed as deleting till it answers; share_clear', async () => {
     vi.useFakeTimers();
@@ -85,6 +91,26 @@ describe('share or copy', () => {
     expect(writeText).toHaveBeenCalledTimes(2);
     expect(await shareOrCopy(URL_, 'x', {})).toBe('failed');
     expect(await copyUrl(URL_, { clipboard: { writeText: async () => { throw new Error('denied'); } } as never })).toBe(false);
+  });
+});
+
+describe('sendLink / copyLink: the outcome on a low banner, in the caller’s words', () => {
+  const t = (k: string) => k, CAL = { copied: 'cal.copied', failed: 'cal.copyFailed' };
+  afterEach(() => (vi.unstubAllGlobals(), toasts.dismiss()));
+  it('copied (no share sheet), failed, a share and a cancel say nothing', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: async () => {} } });
+    await sendLink(URL_, 'x', t, CAL);
+    expect(toasts.current).toMatchObject({ text: 'cal.copied', low: true });
+    vi.stubGlobal('navigator', {});
+    await sendLink(URL_, 'x', t);
+    expect(toasts.current).toMatchObject({ text: 'share.copyFailed', low: true });
+    toasts.dismiss();
+    vi.stubGlobal('navigator', { share: async () => {} });
+    await sendLink(URL_, 'x', t);
+    expect(toasts.current).toBeNull();
+    vi.stubGlobal('navigator', { clipboard: { writeText: async () => { throw new Error('denied'); } } });
+    await copyLink(URL_, t, CAL);
+    expect(toasts.current).toMatchObject({ text: 'cal.copyFailed', low: true });
   });
 });
 

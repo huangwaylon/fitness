@@ -1,8 +1,8 @@
 <script lang="ts">
-  // 共有's sheet (docs/sharing.md "The 共有 page"), its own chunk with its strings: one page for every share of every kind, opened
-  // over the sheet it came from (りょこう's disc, トレイル's, 設定's row; shares/open.svelte.ts), never a menu tile. Two
-  // levels: the list (a lead, 新しい共有, the live shares a card each, the ended ones under a fold) and the new share
-  // (NewShare: the kind, the name, the expiry). At the top, small: the friends' reads today against the day's budget
+  // 共有's sheet (docs/sharing.md "The 共有 page"), its own chunk with its strings: one page for every share of every kind,
+  // the menu's 共有 tile's page of its own, or a paper sheet over the page it came from (りょこう's disc, トレイル's;
+  // shares/open.svelte.ts). Two levels (ui-state/levels.svelte.ts): the list (a lead, 新しい共有, the live shares a card
+  // each, the ended ones under a fold) and the new share (NewShare: the kind, the name, the expiry). At the top, small: the friends' reads today against the day's budget
   // (今日の閲覧 n / 5000). A card: the kind, its name (the audience), what it shows, who made it and until when, then its
   // views (tapped: its visits); ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
   // and 有効にする while it hasn't expired; 削除). Made, a share's card shows 共有… (the system's share sheet, else the
@@ -11,17 +11,18 @@
   // deleted, never its calendar. Online only (the relay's
   // actions, never queued): offline says so, with もう一度. Anyone paired, the guest too (docs/decisions.md). Read again
   // at each opening (not kept: a closed sheet holds nothing).
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import '#lib/i18n/share.ts';
   import { SHARE_LABEL_MAX, SHARE_PRESETS, shareState, shareUrl, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';
   import { clockAt, localDateAt } from '#lib/time/dates.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import { md, weekdayOf, untilDate } from '#lib/i18n/format.ts';
+  import { shortDay, untilDate } from '#lib/i18n/format.ts';
   import { toasts, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';
   import { minuteNow } from '#lib/time/clock.ts';
-  import { cue } from '#lib/sound/cues.ts';
+  import { online } from '#lib/ui-state/online.svelte.ts';
+  import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
   import Sheet from '../ui/Sheet.svelte';
   import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
@@ -32,7 +33,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { clearEnded, copyUrl, delHeld, deleting, failText, kindName, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+  import { clearEnded, copyLink, delHeld, deleting, failText, kindName, listAll, sendLink, setShare, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -46,8 +47,17 @@
   /** The friends' reads today and the day's budget (share_list's). */
   let today = $state.raw<ShareToday | null>(null);
   let status = $state<'loading' | 'ok' | 'offline' | 'failed'>('loading');
-  /** The new share's level up. */
-  let making = $state(false);
+  /** The levels over the list: 新しい共有 (NewShare). */
+  let body: HTMLElement | undefined = $state();
+  let root: HTMLElement | undefined = $state();
+  let form: { dirty(): boolean } | undefined = $state();
+  const levels: NavLevels<'new'> = new NavLevels<'new'>({
+    scroller: () => body,
+    root: () => root,
+    title: (l) => t(l ? 'share.new' : 'share.title'),
+    dirty: () => !!form?.dirty(),
+    ask: (run) => (sheet ? sheet.guard(run) : run())
+  });
   /** The share just made: its card offers 共有… and コピー. */
   let fresh = $state<string | null>(null);
   /** The share whose visits are shown, and the visits fetched. */
@@ -60,7 +70,7 @@
 
   async function load() {
     status = 'loading';
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return void (status = 'offline');
+    if (!online.current) return void (status = 'offline');
     const r = await listAll();
     if (r.ok) {
       rows = r.rows.filter((x) => !deleting.has(x.id));
@@ -71,7 +81,7 @@
   // Each opening: the list read again, the list's level (an ask while open: the list too).
   $effect(() => {
     void sharesSheet.ask;
-    if (open) untrack(() => ((making = false), (fresh = null), (shown = null), void load()));
+    if (open) untrack(() => (levels.reset(), (fresh = null), (shown = null), void load()));
   });
 
   /** A row as it now is (an answer's), in its place (a new one, or one put back, by the relay's order: the newest first). */
@@ -79,28 +89,18 @@
     ? (rows ?? []).map((x) => (x.id === row.id ? row : x))
     : [row, ...(rows ?? [])].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id)));
 
+  /** Made: back on the list, its card's 共有… focused (the next thing to do). */
   function made(row: ShareRow) {
     put(row);
     fresh = row.id;
-    making = false;
-    void Promise.resolve().then(() => document.querySelector<HTMLElement>(`[data-share-row="${row.id}"] [data-share-send]`)?.focus({ preventScroll: true }));
-  }
-  function back() {
-    cue('back');
-    making = false;
-    void Promise.resolve().then(() => document.querySelector<HTMLElement>('[data-share-new]')?.focus({ preventScroll: true }));
+    levels.backTo(0, false);
+    void tick().then(() => root?.querySelector<HTMLElement>(`[data-share-row="${row.id}"] [data-share-send]`)?.focus({ preventScroll: true }));
   }
 
   /** Its notices docked low, as every sheet's confirmation is (a high banner sits on the title bar and the lead). */
   const LOW = { low: true };
-  async function send(r: ShareRow) {
-    const how = await shareOrCopy(shareUrl(r.token), kindName(r.kind, t));
-    if (how === 'copied') toasts.show(t('share.copied'), 2600, LOW);
-    else if (how === 'failed') toasts.show(t('share.copyFailed'), 2600, LOW);
-  }
-  async function copy(r: ShareRow) {
-    toasts.show(t((await copyUrl(shareUrl(r.token))) ? 'share.copied' : 'share.copyFailed'), 2600, LOW);
-  }
+  const send = (r: ShareRow) => sendLink(shareUrl(r.token), kindName(r.kind, t), t);
+  const copy = (r: ShareRow) => copyLink(shareUrl(r.token), t);
 
   async function change(r: ShareRow, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<boolean> {
     const res = await setShare(r.id, o);
@@ -125,7 +125,7 @@
     const h = delHeld(r.id, UNDO_MS, (res) => {
       if (res.ok) return;
       put(r);
-      toasts.show(failText(res, t, 'share.delFailed'), 2600, LOW);
+      toasts.show(failText(res, t, { other: 'share.delFailed' }), 2600, LOW);
     });
     undoBanner(t('share.delDone'), { ...h, undo: () => h.undo() && (put(r), true) });
   }
@@ -134,7 +134,7 @@
   async function clear() {
     clearOpen = false;
     const res = await clearEnded();
-    if (!res.ok) return void toasts.show(failText(res, t, 'share.delFailed'), 2600, LOW);
+    if (!res.ok) return void toasts.show(failText(res, t, { other: 'share.delFailed' }), 2600, LOW);
     rows = (rows ?? []).filter((r) => shareState(r, Date.now()) === 'live');
     toasts.show(t('share.clearDone'), 2600, LOW);
   }
@@ -202,10 +202,7 @@
 
   // ---- the words
   const slash = (iso: string) => untilDate(iso, i18n.locale);
-  const dayOf = (iso: string) => {
-    const d = localDateAt(Date.parse(iso));
-    return i18n.locale === 'ja' ? `${md(d)}（${weekdayOf(d)}）` : `${weekdayOf(d)} ${md(d)}`;
-  };
+  const dayOf = (iso: string) => shortDay(localDateAt(Date.parse(iso)));
   const whenOf = (iso: string) => `${dayOf(iso)} ${clockAt(Date.parse(iso))}`;
   const nameOf = (r: ShareRow) => r.label || r.name || t('share.unnamed', { date: slash(r.at) });
   const whoOf = (by: string) => (week.view && (by === 'A' || by === 'B' || by === 'G') ? villagerNameOf(week.view, by) : by);
@@ -250,44 +247,46 @@
 {/snippet}
 
 <Sheet bind:this={sheet} bind:open tunes label={t('share.title')} variant={over ? 'paper' : 'full'} bare={over} name="shares">
-  <div class="sh" class:over data-shares data-over={over || undefined} data-level={making ? 'new' : 'list'}>
-    {#key making}
-      <div class="lvl">
-        {#if making}
-          <NewShare kind={startKind} pad={!over} onmade={made} onback={back} onclose={close} />
-        {:else}
-          <div class="top"><NavBar pad={!over} title={t('share.title')} closes={over ? undefined : t('share.title')} onclose={close} /></div>
-          <div class="scroll sheet-scroll">
-            {#if today}<p class="today" data-share-today={today.n}><Phrases text={t('share.today', { n: today.n, max: today.max })} /></p>{/if}
-            <p class="lead"><Phrases text={t('share.lead')} /></p>
-            {#if status === 'offline'}
-              <LoadError text={t('share.offline')} onretry={() => void load()} data-share-offline />
-            {:else if status === 'failed'}
-              <LoadError text={t('common.loadFailed')} onretry={() => void load()} data-share-failed />
-            {:else if rows}
-              <button type="button" class="btn" data-share-new data-sfx="page" onclick={() => (making = true)}><Icon name="plus" />{t('share.new')}</button>
-              <section class="sec" aria-labelledby="share-live">
-                <h3 id="share-live" class="sec-label head">{t('share.live')}<span class="n">{live.length}</span></h3>
-                {#each live as r (r.id)}{@render card(r, false)}{:else}<p class="none"><Phrases text={t('share.none')} /></p>{/each}
-              </section>
-              {#if ended.length}
-                <section class="sec">
-                  <button type="button" class="fold sec-label" aria-expanded={endedOpen} data-share-ended data-sfx="tick" onclick={() => (endedOpen = !endedOpen)}>
-                    {t('share.ended')}<span class="n">{ended.length}</span><Icon name={endedOpen ? 'chevron-up' : 'chevron-down'} size={18} />
-                  </button>
-                  {#if endedOpen}
-                    <button type="button" class="btn small paper clear" data-share-clear data-sfx="open" onclick={() => (clearOpen = true)}><Icon name="trash" />{t('share.clear')}</button>
-                    <div class="readonly ended">{#each ended as r (r.id)}{@render card(r, true)}{/each}</div>
-                  {/if}
-                </section>
-              {/if}
+  <div class="sh" class:over data-shares data-over={over || undefined} data-level={levels.top ?? 'list'}>
+    <div class="top"><NavBar pad={!over} title={levels.title} depth={levels.depth} backTo={levels.under} onback={() => levels.back()} closes={over ? undefined : t('share.title')} onclose={close} /></div>
+    <div class="scroll sheet-scroll" bind:this={body}>
+      <div class="lvls" bind:this={root}>
+        {#key levels.key}
+          <div class="lvl" in:levelMotion={levels} out:levelMotion={levels}>
+            {#if levels.top === 'new'}
+              <NewShare bind:this={form} kind={startKind} onmade={made} />
             {:else}
-              <p class="none" aria-busy="true"><Phrases text={t('share.loading')} /></p>
+              {#if today}<p class="today" data-share-today={today.n}><Phrases text={t('share.today', { n: today.n, max: today.max })} /></p>{/if}
+              <p class="lead"><Phrases text={t('share.lead')} /></p>
+              {#if status === 'offline'}
+                <LoadError text={t('share.offline')} onretry={() => void load()} data-share-offline />
+              {:else if status === 'failed'}
+                <LoadError text={t('common.loadFailed')} onretry={() => void load()} data-share-failed />
+              {:else if rows}
+                <button type="button" class="btn" data-share-new data-sfx="page" onclick={() => levels.go('new', '[data-share-new]')}><Icon name="plus" />{t('share.new')}</button>
+                <section class="sec" aria-labelledby="share-live">
+                  <h3 id="share-live" class="sec-label head">{t('share.live')}<span class="n">{live.length}</span></h3>
+                  {#each live as r (r.id)}{@render card(r, false)}{:else}<p class="none"><Phrases text={t('share.none')} /></p>{/each}
+                </section>
+                {#if ended.length}
+                  <section class="sec">
+                    <button type="button" class="fold sec-label" aria-expanded={endedOpen} data-share-ended data-sfx="tick" onclick={() => (endedOpen = !endedOpen)}>
+                      {t('share.ended')}<span class="n">{ended.length}</span><Icon name={endedOpen ? 'chevron-up' : 'chevron-down'} size={18} />
+                    </button>
+                    {#if endedOpen}
+                      <button type="button" class="btn small paper clear" data-share-clear data-sfx="open" onclick={() => (clearOpen = true)}><Icon name="trash" />{t('share.clear')}</button>
+                      <div class="readonly ended">{#each ended as r (r.id)}{@render card(r, true)}{/each}</div>
+                    {/if}
+                  </section>
+                {/if}
+              {:else}
+                <p class="none" aria-busy="true"><Phrases text={t('share.loading')} /></p>
+              {/if}
             {/if}
           </div>
-        {/if}
+        {/key}
       </div>
-    {/key}
+    </div>
   </div>
 </Sheet>
 
@@ -311,12 +310,14 @@
   .sh.over { max-height: calc(var(--vh-fill) - var(--ui-top) - 24px); padding-top: 10px; }
   /* (its title bar's discs on the paper's side inset, as every paper sheet's: ui/Sheet .inner's --side) */
   .sh.over :global(.navbar) { margin-inline: calc(var(--side) - 6px + var(--safe-left)) calc(var(--side) - 6px + var(--safe-right)); }
-  .lvl { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: if-lvl 240ms cubic-bezier(.2, .8, .2, 1); }
   .top { flex: none; background-color: var(--surface); }
-  .scroll { display: grid; align-content: start; gap: 14px; padding: 6px 12px 24px; }
+  .scroll { padding: 6px 12px 24px; }
+  /* the levels: one at a time in the box (levelMotion: the one leaving held over the one coming) */
+  .lvls { position: relative; display: flex; flex-direction: column; }
+  .lvl { display: grid; align-content: start; gap: 14px; }
   .lead { margin: 0 4px; font: 600 var(--fs-s)/1.5 var(--font-body); color: var(--text-soft); }
   .today { margin: 0 4px; justify-self: end; font: 600 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; }
-  .scroll > .btn { margin: 0; }
+  .lvl > .btn { margin: 0; }
   .sec { display: grid; gap: 8px; }
   .fld { display: grid; gap: 6px; }
   .fl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }

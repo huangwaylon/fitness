@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lastSyncLine, SYNC_LATE_MS, untilDate, weekdayOf } from './format.ts';
+import { lastSyncLine, shortDay, SYNC_LATE_MS, untilDate, weekdayOf } from './format.ts';
 import { monthHeading, monthLabel, monthName } from './month.ts';
 import { i18n, setLocale } from './index.ts';
 
@@ -29,6 +29,8 @@ describe('monthLabel, monthName and monthHeading (one spelling: health, 記録, 
     expect([monthLabel('2027-03-14'), monthLabel('2027-09', { year: false }), monthLabel('2027-03', { long: true }), monthLabel('2027-03', { year: false, long: true })]).toEqual(['Mar 2027', 'Sep', 'March 2027', 'March']);
     expect([monthName(3), monthName(12, { long: true })]).toEqual(['Mar', 'December']);
     expect(weekdayOf('2026-11-09', 'ja')).toBe('月');
+    // a short day: the date first in both
+    expect([shortDay('2027-01-16'), shortDay('2027-01-16', 'ja')]).toEqual(['1/16 (Sat)', '1/16（土）']);
     setLocale('ja');
   });
   it('お金’s heading (MonthNav, 定期’s hint): the name in full, the year when it isn’t this one’s', async () => {
