@@ -9,6 +9,7 @@
   import { onMount, untrack } from 'svelte';
   import { art, artUrl, isMark, reactionArt, villagerArt, villagerEmote } from '#lib/art.ts';
   import { fxImg } from './fxArt.ts';
+  import { NH_LIFT } from './blank.ts';
   import { resolveLook } from '#lib/villagers/look.ts';
   import type { Look as Worn } from '#lib/contract/look.ts';
   import { createPainter, person3, type Dirs, type Person3 } from '../person3d/person3d.ts';
@@ -693,7 +694,7 @@
   const waters = { waterY, bedY, heightOf };
   const feetOf = (x: number, z: number) => lground?.feet(x, z) ?? 0;
   /** The self-light of the island's models at each time of day (look.ts TOD lift): the 3D villagers' too. */
-  const LIFT = { day: 0.32, dusk: 0.22, night: 0.08 } as const;
+  const LIFT = { day: NH_LIFT, dusk: 0.22, night: 0.08 } as const;
   const todNow = () => (tod === 'night' ? 'night' : tod === 'dusk' || tod === 'dawn' ? 'dusk' : 'day');
   /** My cast is out (the bobber's node): my 3D villager holds NH's rod, its line from the rod's tip. */
   let fishing = false;

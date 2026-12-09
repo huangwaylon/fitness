@@ -15,11 +15,10 @@ import {
   type MeshStandardMaterial, type SkinnedMesh, Texture
 } from 'three';
 import { smooth01 } from '#lib/math.ts';
-import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { lean } from '../world3d/release.ts';
-import { nhLambert, WHITE, withMaps } from '../world3d/blank.ts';
-import { keepUsed } from '../world3d/keepUsed.ts';
+import { NH_LIFT, nhLambert, WHITE, withMaps } from '../world3d/blank.ts';
+import { modelCache } from '../world3d/modelCache.ts';
+import { mapsOf, releaseAll, type Res } from '../world3d/release.ts';
 import { ACTION_MS, FADE_MS, action, base, isGym, mix, over, poseBuf, rockAt, type Action, type Body, type Pose, type State } from './poses.ts';
 import { SETTLE_MS, gaitOf, legOf, settle, strideOf, type Gait } from './gait.ts';
 import type { BaseOpts } from './poses-kit.ts';
@@ -111,61 +110,39 @@ export interface Villager3D {
   dispose(): void;
 }
 
-const loader = glbLoader({ ktx2: true });
-const cache = new Map<string, Promise<GLTF>>();
-/** Of the villagers' models no villager shows, the VILLAGER_KEEP last shown stay decoded (a visitor back, a look
- *  changed back: at once); the older let go of (its GPU copies, its images closed; fetched again if it comes). Before,
- *  every villager ever shown stayed for the page's life (the roster's 442, the visitors', the curator). */
+/** The villagers' models (world3d/modelCache.ts: once per id, a second villager of the same kind clones it), in NH's
+ *  soft look the island's way (world3d/things.ts): Lambert, lit a little by its own colour. Of those no villager shows,
+ *  the VILLAGER_KEEP last shown stay decoded (a visitor back, a look changed back: at once); the older let go of (its
+ *  GPU copies, its images closed, the shared white stand-in kept; fetched again if it comes). Before, every villager
+ *  ever shown stayed for the page's life (the roster's 442, the visitors', the curator). */
 const VILLAGER_KEEP = 12;
-const used = keepUsed<string>(VILLAGER_KEEP, (url) => {
-  const p = cache.get(url);
-  cache.delete(url);
-  void p?.then((g) => g.scene.traverse((n) => {
+const models = modelCache(VILLAGER_KEEP, (url) => glbLoader({ ktx2: true }).loadAsync(url).then((g) => {
+  g.scene.traverse((n) => {
     const m = n as Mesh;
     if (!m.isMesh) return;
-    m.geometry.dispose();
-    for (const mat of ([] as Material[]).concat(m.material)) {
-      for (const v of Object.values(mat)) if (v instanceof Texture && v !== WHITE) (v.dispose(), (v.image as { close?: () => void } | null)?.close?.());
-      mat.dispose();
-    }
-  }), () => {});
-});
-
-/** A villager's GLB (once per id: a second villager of the same kind clones it). */
-function load(url: string): Promise<GLTF> {
-  let p = cache.get(url);
-  if (!p) {
-    p = loader.loadAsync(url).then((g) => {
-      // NH's soft look, the island's way (world3d/things.ts): Lambert, lit a little by its own colour
-      g.scene.traverse((n) => {
-        const m = n as Mesh;
-        if (!m.isMesh) return;
-        const s = m.material as MeshStandardMaterial, l = nhLambert(s, { lift: 0.32 });
-        l.userData = { ...s.userData };
-        s.dispose();
-        m.material = withMaps(l);
-      });
-      return lean(g);
-    });
-    p.catch(() => cache.delete(url));
-    cache.set(url, p);
-  }
-  return p;
-}
+    const s = m.material as MeshStandardMaterial, l = nhLambert(s, { lift: NH_LIFT });
+    l.userData = { ...s.userData };
+    s.dispose();
+    m.material = withMaps(l);
+  });
+  return g;
+}), 'villager: model', { skip: [WHITE] });
 
 const BLOB = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
 
 /** A villager's 3D model, standing at its group's origin (its feet), facing +z (three's: toward the island's camera). */
 export async function createVillager(id: string, url: string, seed = 0): Promise<Villager3D> {
   // (taken before its load is awaited: an eviction never frees what this villager is about to clone)
-  used.use(url);
+  models.use(url);
   try {
-    const v = animateModel(id, cloneSkinned((await load(url)).scene), seed), end = v.dispose;
+    const g = await models.load(url);
+    if (!g) throw new Error(`villager: no model ${id}`);
+    const v = animateModel(id, cloneSkinned(g.scene), seed), end = v.dispose;
     let done = false;
-    v.dispose = () => (end(), done || ((done = true), used.unuse(url)));
+    v.dispose = () => (end(), done || ((done = true), models.unuse(url)));
     return v;
   } catch (e) {
-    used.unuse(url);
+    models.unuse(url);
     throw e;
   }
 }
@@ -665,14 +642,18 @@ export function animateModel(id: string, model: Object3D, seed = 0, kind: Kind =
       // its geometries and textures let go of on the renderers that drew them (shared with the cached model and the
       // other villagers: three's listeners on each else keep a gone room's or island's whole renderer alive; another
       // villager of the kind uploads them again on its next frame)
-      group.traverse((n) => (n as Mesh).geometry?.dispose());
       // (and its skeletons' bone textures: three gives each skinned mesh's skeleton a float texture on the GPU, kept
       // till the skeleton is disposed: ~5 a villager left on the island's renderer at each swap or visitor gone, and
-      // one a museum visit, its curator's)
-      group.traverse((n) => (n as SkinnedMesh).skeleton?.dispose());
-      for (const m of owned) for (const v of Object.values(m)) if (v instanceof Texture) v.dispose();
-      for (const m of owned) m.dispose();
-      for (const f of faces) f.tex.dispose();
+      // one a museum visit, its curator's). Only its own materials: a worn prop's are shared with the others wearing
+      // it (villagers.ts wearOf), disposed they'd compile again mid-frame.
+      const res = new Set<Res>(faces.map((f) => f.tex));
+      group.traverse((n) => {
+        const m = n as SkinnedMesh;
+        if (m.geometry) res.add(m.geometry);
+        if (m.skeleton) res.add(m.skeleton);
+      });
+      for (const m of owned) (res.add(m), mapsOf(m, res));
+      releaseAll([], res);
       blobMat.dispose();
       if (lump) {
         lump.geometry.dispose();

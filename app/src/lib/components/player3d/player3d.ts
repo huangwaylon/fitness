@@ -11,14 +11,14 @@
 //   - dress(look) swaps what changed in place: a colour or a texture is a material's change, a new shape a mesh's.
 import {
   Bone, Box3, Color, DoubleSide, Matrix4, MeshLambertMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Sphere, Texture, Vector3,
-  type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer
+  type Material, type MeshStandardMaterial, type Object3D, type SkinnedMesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ktx2On, textureFrom } from '../world3d/ktx2.ts';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { lean } from '../world3d/release.ts';
-import { WHITE, withMaps } from '../world3d/blank.ts';
-import { keepUsed } from '../world3d/keepUsed.ts';
+import { NH_LIFT, WHITE, withMaps } from '../world3d/blank.ts';
+import { modelCache } from '../world3d/modelCache.ts';
+import { mapsOf } from '../world3d/release.ts';
 import { animateModel, type Villager3D } from '../villager3d/villager3d.ts';
 import { PARTS, bodyFile, covers, faceFile, irisFile, loadParts, meshFile, partBytes, texFile, warmEveryday, type ItemSpec, type PartFile, type PartTable, type TexSpec } from './parts.ts';
 import { sharedSkin } from './skin.ts';
@@ -59,60 +59,26 @@ const luma = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 };
-/** The self-light (villager3d's: lit a little by its own colour). */
-const LIFT = 0.32;
 /** How far past the sphere round its joints at rest (model units) the figure may reach in any pose: its tallest hair
  *  or hat 3.6 over it, its body at most 2.3 in any state or action (a hop's lift moves the sphere with it), with room. */
 const REACH = 10;
 
-const loader = glbLoader({ ktx2: true });
-/** By their file's key (parts.ts PartFile: `mesh/<key>.glb?v=…`). */
-const glbs = new Map<string, Promise<GLTF>>();
-const texs = new Map<string, Promise<Texture>>();
-
-function glb(f: PartFile, dir: string): Promise<GLTF> {
-  let p = glbs.get(f.key);
-  if (!p) {
-    p = partBytes(f, dir).then((b) => {
-      if (!b) throw new Error(`player: no ${f.key}`);
-      return loader.parseAsync(b, '');
-    }).then(lean);
-    p.catch(() => glbs.delete(f.key));
-    glbs.set(f.key, p);
-  }
-  return p;
-}
-/** How many of the parts' meshes worn each part's GLB is (by key; the body's is never counted: every player's), and
- *  the ones none wears, the least recently worn first: GLB_KEEP of those stay decoded (back in a look at once, the
- *  closet's way back and forth), the older let go of (geometry, images closed; fetched again if worn again). Before,
- *  every hairstyle, top and hat ever tried on stayed for the page's life (the reviewer's closet run: 377 GLBs). */
+/** The parts' GLBs, by their file's key (parts.ts PartFile: `mesh/<key>.glb?v=…`; world3d/modelCache.ts): how many of
+ *  the parts' meshes worn each is (the body's is never counted: every player's), and of the ones none wears, the least
+ *  recently worn first, GLB_KEEP stay decoded (back in a look at once, the closet's way back and forth), the older let
+ *  go of (geometry, and through skin.ts's WeakMap on it the remapped copies; images closed; fetched again if worn
+ *  again). Before, every hairstyle, top and hat ever tried on stayed for the page's life (the reviewer's closet run:
+ *  377 GLBs). A part's GLB is taken (use) before its load is awaited: an idle one's eviction never frees what a put is
+ *  about to clone. */
 const GLB_KEEP = 16;
-/** (a part's GLB taken before its load is awaited: an idle one's eviction never frees what a put is about to clone) */
-const glbUse = keepUsed<string>(GLB_KEEP, (key) => {
-  const p = glbs.get(key);
-  glbs.delete(key);
-  void p?.then(freeGlb, () => {});
-});
-const useGlb = glbUse.use, unuseGlb = glbUse.unuse;
-/** An evicted part's model let go of: its geometries' GPU copies (and, through skin.ts's WeakMap on them, the remapped
- *  copies), its textures' and their decoded images. */
-function freeGlb(g: GLTF) {
-  g.scene.traverse((n) => {
-    const m = n as Mesh;
-    if (!m.isMesh) return;
-    m.geometry.dispose();
-    for (const mat of ([] as Material[]).concat(m.material)) {
-      for (const v of Object.values(mat)) {
-        if (!(v instanceof Texture)) continue;
-        v.dispose();
-        (v.image as { close?: () => void } | null)?.close?.();
-      }
-      mat.dispose();
-    }
-  });
-}
+const glbs = modelCache<GLTF, { f: PartFile; dir: string }>(GLB_KEEP, (key, { f, dir }) => partBytes(f, dir).then((b) => {
+  if (!b) throw new Error(`player: no ${key}`);
+  return glbLoader({ ktx2: true }).parseAsync(b, '');
+}), 'player: part');
+const glb = (f: PartFile, dir: string): Promise<GLTF> => glbs.load(f.key, { f, dir }).then((g) => g ?? Promise.reject(new Error(`player: no ${f.key}`)));
+const texs = new Map<string, Promise<Texture>>();
 /** @public (tests) The parts' GLBs kept: in use (worn), and decoded but worn by none. */
-export const glbStats = () => ((s) => ({ cached: glbs.size, worn: s.used, idle: s.idle }))(glbUse.stats());
+export const glbStats = () => ((s) => ({ cached: s.loaded, worn: s.used, idle: s.idle }))(glbs.stats());
 /** A texture (once per file, while some player wears it: `uses`): a KTX2's if it has one (the bundled table's: `k`),
  *  else its WebP (as TextureLoader draws it: flipped, the KTX2 encoded so). */
 function tex(f: PartFile, dir: string): Promise<Texture> {
@@ -160,10 +126,11 @@ export const texStats = () => ({ held: uses.size, refs: [...uses.values()].reduc
 // (the leak probe's and the console's: dev builds and test mode)
 if (typeof window !== 'undefined' && hooksOn(new URLSearchParams(location.search)))
   (window as unknown as { __player3d: unknown }).__player3d = { glbs: glbStats, texs: texStats };
-/** The textures a material draws: its maps, and those its shader takes from elsewhere (userData: the iris, the bare
- *  legs; world3d/release.ts resourcesOf finds them there too). Not the shared white stand-in (blank.ts): no player's. */
+/** The textures a material draws (world3d/release.ts mapsOf: its maps, the iris and bare legs its shader takes from
+ *  its userData), but the shared white stand-in (blank.ts): no player's. */
 function texturesOf(m: Material, into: Set<Texture>) {
-  for (const v of [...Object.values(m), ...Object.values(m.userData ?? {})]) if (v instanceof Texture && v !== WHITE) into.add(v);
+  mapsOf(m, into);
+  into.delete(WHITE);
 }
 
 /** A material whose texture's alpha says where it takes the tint (255 − 127 × the tint's share: never 0, where a
@@ -172,7 +139,7 @@ function texturesOf(m: Material, into: Set<Texture>) {
 /** The eye's iris: its mask (the eye atlas's cells: 1 the iris, ~0.5 the pupil) and the eye colour it takes. */
 interface Iris { map: { value: Texture | null }; colour: Color }
 function maskMaterial(name: string, map: Texture, tint: Color, mask: { value: number }, iris: Iris | null = null): MeshLambertMaterial {
-  const m = new MeshLambertMaterial({ name, map, emissive: new Color(0xffffff), emissiveMap: map, emissiveIntensity: LIFT });
+  const m = new MeshLambertMaterial({ name, map, emissive: new Color(0xffffff), emissiveMap: map, emissiveIntensity: NH_LIFT });
   const uTint = { value: tint };
   m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
     s.uniforms.uTint = uTint;
@@ -203,7 +170,7 @@ function partMaterial(name: string, map: Texture | null, spec: { color?: string;
   const color = tint ?? new Color(spec.color ?? 0xffffff);
   // (a tinted one glows by its tint: the very same colour, so a new tint changes both)
   const m = new MeshLambertMaterial({
-    name, map, color, emissiveMap: map, emissiveIntensity: LIFT,
+    name, map, color, emissiveMap: map, emissiveIntensity: NH_LIFT,
     ...(spec.cut ? { alphaTest: 0.5, side: DoubleSide } : {}),
     ...(spec.glass !== undefined ? { transparent: true, opacity: spec.glass, depthWrite: false } : {})
   });
@@ -379,13 +346,13 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
     const f = meshFile(p.key, T);
     if (!f) throw new Error(`player: no mesh ${p.key}`);
     const u = f.key;
-    useGlb(u);
+    glbs.use(u);
     let g: GLTF;
     try {
       g = await glb(f, dir);
       alive();
     } catch (e) {
-      unuseGlb(u);
+      glbs.unuse(u);
       throw e;
     }
     const part = cloneSkinned(g.scene);
@@ -478,7 +445,7 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
   }
   /** A part's GLB no longer worn by it (once). */
   function unwear(w: Worn) {
-    if (w.url) unuseGlb(w.url);
+    if (w.url) glbs.unuse(w.url);
     w.url = null;
   }
   /** Parts put while dispose() ran (not yet worn): swept with the rest. */

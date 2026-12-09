@@ -8,6 +8,7 @@ import {
   type MeshLambertMaterial, type Object3D
 } from 'three';
 import { islandProp } from './props3d.ts';
+import { NH_LIFT } from './blank.ts';
 import { softDisc } from './cards.ts';
 import { RIG, flying, rigAt } from '#lib/world/balloonFlight.ts';
 
@@ -28,7 +29,7 @@ const BLOB = 13;
 const STRING_N = 6;
 
 export function createBalloon3(add: (o: Object3D) => () => void, heightOf: (x: number, z: number) => number, kick: () => void): Balloon3 {
-  let liftL = 0.32, disposed = false;
+  let liftL = NH_LIFT, disposed = false;
   const mats: MeshLambertMaterial[] = [];
   /** A model (once per art key), its materials the island's soft Lambert, set in a holder so its bottom is at the
    *  holder's origin (the balloon's knot; the present hangs from its top: `top`), `h` u tall. */

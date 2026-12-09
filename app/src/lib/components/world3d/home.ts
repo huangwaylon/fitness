@@ -5,44 +5,33 @@
 // share NH's origin (the house's front wall, its middle); the door stands in the wall's doorway (homes.json `door`: NH's
 // DoorModel0 joint); a colour swaps the albedo of the materials it names. NH's soft look: Lambert, lit a little by its own colour (things.ts's), a lamp's own glow its night
 // light. The scene places the group (engine.ts attach: bent there; homePlaces for where).
-import { Group, MeshLambertMaterial, SRGBColorSpace, type CompressedTexture, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side, type Texture } from 'three';
-import { nhLambert, withMaps } from './blank.ts';
+import { Group, MeshLambertMaterial, SRGBColorSpace, type CompressedTexture, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side, Texture } from 'three';
+import { NH_LIFT, nhLambert, withMaps } from './blank.ts';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadTexture } from './ktx2.ts';
 import { FAMILIES, partsOf, type HomeStyle } from '#lib/layout/homes.ts';
 import { familyUrl, modelUrl, siteDir } from './models3d.ts';
 import { splitSides } from './sides.ts';
-import { lean } from './release.ts';
 import { glbLoader, modelFailed } from './gltf.ts';
-import { keepUsed } from './keepUsed.ts';
-import { freeModel } from './modelCache.ts';
+import { freeModel, modelCache } from './modelCache.ts';
 
 /** World units a model unit (the island's furniture scale: 10 model units a 30u tile). */
 const HOME_U = 3;
 
 const loader = glbLoader({ ktx2: true });
-const glbs = new Map<string, Promise<GLTF | null>>();
-const maps = new Map<string, Promise<Texture | null>>();
 /** The parts and colours no home built uses, kept (the island's three homes', ~11, back at once after a room). */
 const HOME_KEEP = 12;
-// Each built home holds what it's made of (`glb:<family>`, `map:<family.colour.mat>`) till releaseHome: of those no
-// home holds, the HOME_KEEP last stay and the older go (geometry, textures, images), and a picker closed lets go of
-// all but the island's own (trimHomes: a browse of the catalogue kept every one for the page's life, ~8-18 MB).
-const kept = keepUsed<string>(HOME_KEEP, (k) => {
-  const [kind, key] = [k.slice(0, 3), k.slice(4)];
-  if (kind === 'glb') {
-    const p = glbs.get(key);
-    glbs.delete(key);
-    void p?.then((g) => g && freeModel(g.scene, true));
-  } else {
-    const p = maps.get(key);
-    maps.delete(key);
-    void p?.then((t) => {
-      if (!t) return;
-      t.dispose();
-      (t.image as { close?: () => void } | null)?.close?.();
-      if ((t as CompressedTexture).isCompressedTexture) (t as CompressedTexture).mipmaps = [];
-    });
+type Part = { base: string; family: string; colour?: string; mat?: string };
+// Each built home holds what it's made of (`glb:<family>`, `map:<family.colour.mat>`: world3d/modelCache.ts, one bound
+// for both) till releaseHome: of those no home holds, the HOME_KEEP last stay and the older go (geometry, textures,
+// images), and a picker closed lets go of all but the island's own (trimHomes: a browse of the catalogue kept every
+// one for the page's life, ~8-18 MB).
+const kept = modelCache<GLTF | Texture, Part>(HOME_KEEP, (k, p) => (k.startsWith('glb:') ? loader.loadAsync(familyUrl(p.base, p.family, FAMILIES[p.family]?.v)) : albedo(p)), 'home: part', {
+  free(v, close, seen) {
+    if (!(v instanceof Texture)) return freeModel(v.scene, close, seen);
+    v.dispose();
+    (v.image as { close?: () => void } | null)?.close?.();
+    if ((v as CompressedTexture).isCompressedTexture) (v as CompressedTexture).mipmaps = [];
   }
 });
 /** What a built home holds (its group's userData). */
@@ -64,30 +53,16 @@ export function trimHomes(styles: HomeStyle[]): void {
 }
 const baseUrl = (base?: string) => base ?? siteDir('room/homes/');
 
-function glb(base: string, family: string): Promise<GLTF | null> {
-  let p = glbs.get(family);
-  if (!p) {
-    p = loader.loadAsync(familyUrl(base, family, FAMILIES[family]?.v)).then(lean, (e: unknown) => modelFailed('home: model', family, e));
-    glbs.set(family, p);
-  }
-  return p;
-}
-function albedo(base: string, family: string, colour: string, mat: string): Promise<Texture | null> {
+const glb = (base: string, family: string) => kept.load(`glb:${family}`, { base, family }) as Promise<GLTF | null>;
+/** A colour's albedo for one of a part's materials. */
+function albedo({ base, family, colour, mat }: Part): Promise<Texture> {
   const key = `${family}.${colour}.${mat}`;
-  let p = maps.get(key);
-  if (!p) {
-    // (a colour's KTX2s in a pack beside them, by material: texHash.ts looseTextures; the WebP, never a file of its
-    // own, from the fallbacks' packs by its path)
-    p = loadTexture(`${base}${key}.webp?v=${FAMILIES[family]?.v ?? 0}`, { flipY: false, ktx2: `${family}.${colour}.ktx2p#${mat}` }).then(
-      (t) => {
-        t.colorSpace = SRGBColorSpace;
-        return t;
-      },
-      () => null
-    );
-    maps.set(key, p);
-  }
-  return p;
+  // (a colour's KTX2s in a pack beside them, by material: texHash.ts looseTextures; the WebP, never a file of its
+  // own, from the fallbacks' packs by its path)
+  return loadTexture(`${base}${key}.webp?v=${FAMILIES[family]?.v ?? 0}`, { flipY: false, ktx2: `${family}.${colour}.ktx2p#${mat}` }).then((t) => {
+    t.colorSpace = SRGBColorSpace;
+    return t;
+  });
 }
 
 /** A home's 3D model (a new group each call: the parts' geometry shared), at HOME_U a model unit, its origin the
@@ -117,7 +92,7 @@ export async function buildHome(style: HomeStyle, base?: string): Promise<Group 
     const g = await glb(b, family);
     const fam = FAMILIES[family];
     const swap = new Map<string, Texture | null>();
-    for (const mat of fam?.colours[colour] ?? []) swap.set(mat, await albedo(b, family, colour, mat));
+    for (const mat of fam?.colours[colour] ?? []) swap.set(mat, (await kept.load(`map:${family}.${colour}.${mat}`, { base: b, family, colour, mat })) as Texture | null);
     return { g, swap, at };
   }));
   for (const { g, swap, at } of loaded) {
@@ -147,13 +122,13 @@ export function lambertAll(root: Object3D, mapOf: (src: MeshStandardMaterial) =>
 
 /** NH's soft look on a part's material (things.ts's): Lambert, a little self-light, a lamp's own map its glow. */
 function homeLambert(src: MeshStandardMaterial, map: Texture | null = null, side: Side = src.side): Material {
-  const m = nhLambert(src, { lift: 0.32, lamp: { color: 0xffe2a8, at: 0 }, side, map, see: true });
+  const m = nhLambert(src, { lift: NH_LIFT, lamp: { color: 0xffe2a8, at: 0 }, side, map, see: true });
   m.userData.lamp = !!src.emissiveMap;
   return withMaps(m);
 }
 
 /** The time of day on a built home: its lamp lit (0 … 1) and its self-light. */
-export function homeTod(g: Group, lamps: number, lift = 0.32): void {
+export function homeTod(g: Group, lamps: number, lift = NH_LIFT): void {
   g.traverse((n) => {
     const m = (n as Mesh).material as MeshLambertMaterial | undefined;
     if (!m || !(n as Mesh).isMesh) return;

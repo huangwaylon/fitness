@@ -9,10 +9,8 @@ import {
   RGBADepthPacking, Box3, Vector3, Vector4, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Scene, type Side
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { lean } from './release.ts';
-import { glbLoader, modelFailed } from './gltf.ts';
-import { keepUsed } from './keepUsed.ts';
-import { freeModel } from './modelCache.ts';
+import { glbLoader } from './gltf.ts';
+import { freeModel, modelCache } from './modelCache.ts';
 import { bend, bendTree } from './bend.ts';
 import { withMaps } from './blank.ts';
 import { twoPass } from './sides.ts';
@@ -203,12 +201,6 @@ const SHAPE_DIRS: readonly Vector3[] = Array.from({ length: 64 }, (_, i) => {
   return new Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
 });
 
-/** The models as loaded (fetched, decoded: CPU-side), by URL, kept across the island's mounts: back from a room it
- *  builds from them at once, with no fetch, meshopt or image decode again (~60 of them). Each mount's GPU copies go with
- *  its renderer (dispose: three uploads them again to the next). A failed load isn't kept. */
-const loaded = new Map<string, Promise<GLTF | null>>();
-/** Those of them in (as `loaded` lets go of them): what a mount's dispose frees on its renderer, whichever mount asked. */
-const inNow = new Map<string, GLTF>();
 /** The models that come and go with the island's life (a critter, a find, a sea creature: ~250 species over the days),
  *  as against the layout's few dozen that stand: one's GPU copies go when its last instance does (each mount's), and
  *  of their loads, not in use on any mount, the LAZY_KEEP last used stay decoded (the rest let go of: geometry and
@@ -220,14 +212,14 @@ const LAZY = (() => {
   return new Set([...lazy].filter(([, l]) => l).map(([m]) => m));
 })();
 const LAZY_KEEP = 12;
-/** The mounts using each lazy model (by URL; no pack mixes lazy and standing members), and of those no mount uses, the
- *  LAZY_KEEP last used stay: the older let go of (their images closed; fetched and decoded again if one comes back). */
-const lazyKept = keepUsed<string>(LAZY_KEEP, (url) => {
-  const p = loaded.get(url);
-  loaded.delete(url);
-  inNow.delete(url);
-  void p?.then((g) => g && freeModel(g.scene, true));
-});
+/** The models as loaded (fetched, decoded: CPU-side), by URL (an outdoor catalogue piece's `room:<name>`: its room
+ *  piece's own model, outdoorModels.ts), kept across the island's mounts: back from a room it builds from them at once,
+ *  with no fetch, meshopt or image decode again (~60 of them; world3d/modelCache.ts). Each mount's GPU copies go with
+ *  its renderer (dispose: three uploads them again to the next). The lazy ones are used by the mounts using each (by
+ *  URL; no pack mixes lazy and standing members), and of those no mount uses, the LAZY_KEEP last used stay: the older
+ *  let go of (their images closed; fetched and decoded again if one comes back). The standing ones are never used:
+ *  kept. */
+const models = modelCache(LAZY_KEEP, (url) => (url.startsWith('room:') ? loadRoomModel(url.slice(5)) : glbLoader({ ktx2: true }).loadAsync(url)), 'world3d: model');
 /** A pack's member (assets.json `pack`): its node, named its model's last part, as a model of its own (one wrapper a
  *  member, kept, so its builds share it); a model of its own as it is. */
 const members = new WeakMap<GLTF, Map<string, GLTF | null>>();
@@ -241,25 +233,6 @@ function member(g: GLTF, name: ModelName): GLTF | null {
   }
   return by.get(name)!;
 }
-function load(url: string, name: string): Promise<GLTF | null> {
-  let p = loaded.get(url);
-  if (p) return p;
-  // (an outdoor catalogue piece's: its room piece's own model, outdoorModels.ts)
-  p = (isRoomModel(name) ? loadRoomModel(name) : glbLoader({ ktx2: true }).loadAsync(url)).then(
-    (g) => {
-      lean(g);
-      if (loaded.get(url) === p) inNow.set(url, g);
-      return g;
-    },
-    (e: unknown) => {
-      loaded.delete(url);
-      return modelFailed('world3d: model', name, e);
-    }
-  );
-  loaded.set(url, p);
-  return p;
-}
-
 /** `changed(shadows, added)`: draw again; `shadows` a caster's shadow changed (true), a slow caster's ('slow': a bug's),
  *  none; `added` false: only moved, nothing new in the scene (no material for the engine to look for: over()'s, ~170 a
  *  second on the demo, each a walk of the whole scene, review 11/13 r2). */
@@ -289,8 +262,8 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
       pending++;
       if (holds) holding++;
       const url = urlOf(name);
-      if (LAZY.has(name)) lazyKept.use(url);
-      p = load(url, name).then((g) => (pending--, holds && holding--, arrived(name, url), (g = g && member(g, name)), g && got.add(g), g));
+      if (LAZY.has(name)) models.use(url);
+      p = models.load(url).then((g) => (pending--, holds && holding--, arrived(name, url), (g = g && member(g, name)), g && got.add(g), g));
       gltfs.set(name, p);
     }
     return p;
@@ -324,7 +297,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         freeModel(g.scene);
       }
       // (always: a mount disposed meanwhile hands back only what's still in gltfs, and this one's left it)
-      lazyKept.unuse(urlOf(name));
+      models.unuse(urlOf(name));
     });
   }
 
@@ -1011,11 +984,12 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
       // already have the shared ones on its own: a late dispose would drop its copies too). Every model in, not only
       // this mount's: a lazy one released while a villager still held it (heldIn, lift) was drawn here outside `got`,
       // and its texture's dispose listener held this dead renderer, its context and canvas, while in a room.
-      for (const g of got) freeModel(g.scene);
-      for (const g of inNow.values()) freeModel(g.scene);
+      const seen = new Set<object>();
+      for (const g of got) freeModel(g.scene, false, seen);
+      models.freeLoaded(seen);
       got.clear();
       // (this mount's loads handed back: the lazy ones may be let go of now, as no mount uses them)
-      for (const name of gltfs.keys()) if (LAZY.has(name)) lazyKept.unuse(urlOf(name));
+      for (const name of gltfs.keys()) if (LAZY.has(name)) models.unuse(urlOf(name));
       gltfs.clear();
     }
   };

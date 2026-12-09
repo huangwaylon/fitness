@@ -3,19 +3,27 @@
 // page-wide cache (a home's, a bridge's or a villager's model) outlives the renderer, so a renderer whose resources are
 // never disposed stays alive, context and all. Disposing a cached one is safe: the next renderer to draw it uploads it
 // again.
-import { Texture, type BufferGeometry, type Material, type Mesh, type Object3D } from 'three';
+import { Texture, type BufferGeometry, type Material, type Mesh, type Object3D, type Skeleton, type SkinnedMesh } from 'three';
 
-export type Res = BufferGeometry | Material | Texture;
+/** (a skinned mesh's skeleton: three gives each a float bone texture on the GPU, kept till the skeleton is disposed) */
+export type Res = BufferGeometry | Material | Texture | Skeleton;
 
-/** The geometries, materials and their textures under `root`, added to `into`. */
+/** The textures a material draws, added to `into`: its maps, and those its shader takes from its userData (a player's
+ *  iris, its bare legs under socks). */
+export function mapsOf(mat: Material, into: Set<Texture> | Set<Res>): void {
+  for (const v of [...Object.values(mat), ...Object.values(mat.userData ?? {})]) if (v instanceof Texture) into.add(v);
+}
+
+/** The geometries, skeletons, materials and their textures under `root`, added to `into`. */
 export function resourcesOf(root: Object3D, into = new Set<Res>()): Set<Res> {
   root.traverse((o) => {
     const m = o as Mesh;
     if (m.geometry) into.add(m.geometry);
+    const sk = (o as SkinnedMesh).skeleton;
+    if (sk) into.add(sk);
     for (const mat of m.material ? ([] as Material[]).concat(m.material) : []) {
       into.add(mat);
-      // (and those a shader takes from its userData: a player's iris, its bare legs under socks)
-      for (const v of [...Object.values(mat), ...Object.values(mat.userData ?? {})]) if (v instanceof Texture) into.add(v);
+      mapsOf(mat, into);
     }
   });
   return into;

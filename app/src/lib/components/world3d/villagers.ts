@@ -10,6 +10,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 as V3, type Vector3, type Material, type Mesh, type Object3D } from 'three';
 import { turn, wrapAngle } from '#lib/math.ts';
 import { islandProp } from './props3d.ts';
+import { NH_LIFT } from './blank.ts';
 import { VILLAGER_S, type Villager3D } from '../villager3d/villager3d.ts';
 import { loopNow } from '../villager3d/loopClock.ts';
 import { BOARD_HIDE_MS, hidesIn, motionOf, RIDE_MOVES } from '../villager3d/poses-ride.ts';
@@ -336,7 +337,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
     c.out.copy(g.matrix);
     w.carry = c;
   }
-  let lastT = 0, liftL = 0.32, disposed = false;
+  let lastT = 0, liftL = NH_LIFT, disposed = false;
   /** The frame's outcome and its slots seen (kept from frame to frame: no allocation a frame). */
   const out: Frame3 = { cards: new Set(), moving: false, ambient: false, wake: Infinity }, seenSlots = new Set<string>();
   const headP = new V3(), aimP = new V3(), crownP = new V3();
