@@ -242,6 +242,23 @@ describe('お金 (/money): pairing', () => {
     expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
     expect([ids(), local.m.get(LIVE.me), h.writes.includes('drop')]).toEqual([[], '"B"', true]);
   });
+  it('a `pref locale` left by /money’s brief 言語 of 2cfd59088 (the island’s pref then): never sent here (its flush takes お金’s ops alone), dropped by another person’s pairing', async () => {
+    const pref = { id: 'p1', type: 'pref', data: { key: 'locale', value: 'en' }, queuedAt: 1, tries: 0, nextAt: 0 };
+    const money = { id: 'f1', type: 'fin_e', data: JSON.parse(ent('x')), queuedAt: 2, tries: 0, nextAt: 0 };
+    const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([pref, money]) });
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:00.000Z', results: [{ ok: true }] }, reply('2026-11-29T00:00:00.000Z', []));
+    const m = await fresh(local);
+    await m.start();
+    await vi.waitUntil(() => h.posts.some((p) => p.action === 'events'));
+    const sent = h.posts.filter((p) => p.action === 'events').flatMap((p) => (p.events as { type: string }[]).map((e) => e.type));
+    const ids = () => (JSON.parse(local.m.get(LIVE.queue) ?? '[]') as { id: string }[]).map((e) => e.id);
+    expect(sent).toEqual(['fin_e']);
+    await vi.waitUntil(() => !ids().includes('f1'));
+    expect(ids()).toEqual(['p1']);
+    h.whoami = { ok: true, me: 'B' };
+    expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
+    expect(ids()).toEqual([]);
+  });
   it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable offline, busy wait', async () => {
     const local = kv();
     const m = await fresh(local);

@@ -361,10 +361,11 @@ test('the island and お金 each keep their own language: neither switch moves t
   await expect(page.locator('[data-fin-add]')).toHaveText('支出を追加');
   await closeMoney();
   expect((await langs(page)).money).toBe('"ja"');
-  // the island in English: お金 stays Japanese, the ui parts in it too (its ✕)
+  // the island in English: お金 stays Japanese, the ui parts in it too (its ✕), its dialog's name
   await islandLang(page, 'en');
   await openMoney();
   await expect(money).toHaveAttribute('lang', 'ja');
+  await expect(page.getByRole('dialog', { name: 'お金' })).toHaveAttribute('lang', 'ja');
   await expect(page.locator('[data-fin-add]')).toHaveText('支出を追加');
   await expect(page.locator('[data-fin-close]')).toHaveAccessibleName('お金を閉じる');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -383,6 +384,8 @@ test('the island and お金 each keep their own language: neither switch moves t
   await expect(page.locator('[data-fin-close]')).toHaveAccessibleName('Close Money');
   await expect(page.locator('.month-nav__label')).toHaveText(/^[A-Z][a-z]+( \d{4})?$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  // (its dialog named in お金's language, read as it: Sheet's `lang`)
+  await expect(page.getByRole('dialog', { name: 'Money' })).toHaveAttribute('lang', 'en');
   await press(page.locator('[data-fin-settings]'));
   await expect(page.locator('[data-fin-sheet="money.settings"] [data-nav-close]')).toHaveAccessibleName('Close');
   await page.keyboard.press('Escape');
@@ -400,6 +403,25 @@ test('the island and お金 each keep their own language: neither switch moves t
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   // the record's language pref: the island's two switches only, none of お金's
   expect(localePrefs(record)).toEqual(['en', 'ja']);
+  await ctx.close();
+});
+
+test('お金 kept in English, its English not loadable (offline, none cached): Japanese throughout, strings, dates and lang alike', async ({ browser }) => {
+  const { ctx, page } = await paired(browser);
+  await page.addInitScript(() => localStorage.setItem('island.money.locale', '"en"'));
+  // (お金's English chunk out of reach: lib/i18n/money.ts's money.en.json)
+  await page.route(/\/chunks\/en-money\.[^/]+\.js$/, (r) => r.abort('internetdisconnected'));
+  await page.goto('');
+  await islandUp(page);
+  await fromMenu(page, 'money', how);
+  const money = page.locator('dialog[open] [data-money]');
+  await expect(money).toBeVisible();
+  await expect(page.locator('[data-fin-add]')).toHaveText('支出を追加');
+  await expect(money).toHaveAttribute('lang', 'ja');
+  await expect(page.getByRole('dialog', { name: 'お金' })).toHaveAttribute('lang', 'ja');
+  await expect(page.locator('[data-fin-close]')).toHaveAccessibleName('お金を閉じる');
+  await expect(page.locator('.month-nav__label')).toHaveText(/月/);
+  expect((await langs(page)).money).toBe('"en"');
   await ctx.close();
 });
 

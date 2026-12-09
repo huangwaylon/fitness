@@ -100,9 +100,9 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 ## Strings (ja/en)
 One rule, four tools (`app/src/lib/i18n/`):
 - **`t(key)`**, the default: flat catalogs `ja.json` (bundled) and `en.json` (a chunk, loaded when English is first
-  asked for). A lazy part brings its own with `addStrings`; a big table per language (the tent's names, the balloon
-  catalogue's) is a `perLocaleCatalog` (a chunk a language). A subtree shown in one language whatever the app's
-  (ボット's 定期処理, English-only; お金's own 言語) uses `pinLocale` / `inLocale`.
+  asked for). A lazy part brings its own with `addStrings` (its English fetchable alone: お金's); a big table per
+  language (the tent's names, the balloon catalogue's) is a `perLocaleCatalog` (a chunk a language). A subtree shown
+  in one language whatever the app's (ボット's 定期処理, English-only; お金's own 言語) uses `pinLocale` / `inLocale`.
 - **`pairs(table)`**: an area's own `{ key: { ja, en } }` table beside its code, for English Study, 英語すごろく and the
   speech test, whose copy changes with their content; the app's locale only (no `pinLocale`), its own `{name}` filling;
   nothing else adopts it.

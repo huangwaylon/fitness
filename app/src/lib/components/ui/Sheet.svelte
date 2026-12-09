@@ -66,7 +66,7 @@
   import { logSheetOf, type LogSheet } from '#lib/contract/log.ts';
   import { timeSheet } from '#lib/ui-state/sheetTiming.ts';
   import { keepSheet, unkeepSheet } from '#lib/ui-state/keptSheets.ts';
-  import { scoped } from '#lib/i18n/index.ts';
+  import { scoped, type Locale } from '#lib/i18n/index.ts';
   // (a part pinned to its own language, お金's, holds its strings in it: i18n pinLocale)
   const { t } = scoped();
   import { provideDiscard } from './discard.svelte.ts';
@@ -89,6 +89,8 @@
     open: boolean;
     /** The dialog's accessible name (default: the title). */
     label?: string;
+    /** Its language, when not the page's (お金's own): the dialog's `lang`, so its name is read in it. */
+    lang?: Locale;
     /** The title bar's title (centred). */
     title?: string;
     variant?: 'paper' | 'top' | 'pop' | 'full';
@@ -123,7 +125,7 @@
   }
   /** `timed`: its openings timed for the log, by this name; `name`: its usage counter's id (default: `timed`): one at least. */
   type Props = Base & ({ name: string; timed?: LogSheet } | { name?: string; timed: LogSheet });
-  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, stepBack = null, ondismiss, children, footer, asks = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty, swipe = false, verb }: Props = $props();
+  let { open = $bindable(), title, label = title ?? '', lang, variant = 'paper', onclose, onback = null, stepBack = null, ondismiss, children, footer, asks = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty, swipe = false, verb }: Props = $props();
 
   /** The forms inside it (guardForm), and the close waiting on 破棄する while the question is up. */
   const forms = new Set<() => boolean>();
@@ -321,7 +323,7 @@
   }
 </script>
 
-<dialog bind:this={dlg} class={cls} class:cream class:bare={!!bare} class:whole={bare === 'full'} class:swipe={swipes} class:toasting={hosts && !!toasts.current?.action} tabindex="-1" aria-label={label}
+<dialog bind:this={dlg} class={cls} class:cream class:bare={!!bare} class:whole={bare === 'full'} class:swipe={swipes} class:toasting={hosts && !!toasts.current?.action} tabindex="-1" aria-label={label} {lang}
   onclose={closed} oncancel={cancelled} onkeydown={keyed} onpointerdown={(e) => (pressedOut = onScrim(e, dlg))} onclick={backdrop} data-sfx="self" {@attach open && withKeyboardInset} {@attach open && swipes && swipeDown}>
   {#if open || kept}
     {#if open}<ToastHost active={hosts} />{/if}

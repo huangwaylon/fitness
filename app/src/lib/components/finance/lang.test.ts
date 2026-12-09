@@ -29,18 +29,53 @@ describe('finLang', () => {
     const m = await load();
     m.applyLocale('en');
     kv.setItem(m.DEVICE.locale, '"en"');
-    expect(m.finLang.locale).toBe('en');
+    void m.finLang.locale;
     expect(kv.getItem(m.DEVICE.moneyLocale)).toBe('"en"');
+    await m.finStrings();
+    expect(m.finLang.locale).toBe('en');
     m.applyLocale('ja');
     kv.setItem(m.DEVICE.locale, '"ja"');
     expect(m.finLang.locale).toBe('en');
   });
 
-  it('a kept choice is read as it is, whatever the app’s', async () => {
+  it('a kept English shows only once its strings are in: Japanese throughout till then (strings, words, the locale dates and `lang` read)', async () => {
     kv.setItem('island.money.locale', '"en"');
     const m = await load();
+    expect(m.finLang.locale).toBe('ja');
+    expect(m.t('fin.set.lang')).toBe('言語');
+    expect(m.jaEn('設定', 'Settings')).toBe('設定');
+    await m.finStrings();
     expect(m.finLang.locale).toBe('en');
+    expect(m.t('fin.set.lang')).toBe('Language');
     expect(m.i18n.locale).toBe('ja');
+  });
+
+  it('a kept English whose strings can’t load (offline, none cached): Japanese, and kept for the next try', async () => {
+    kv.setItem('island.money.locale', '"en"');
+    vi.doMock('#lib/i18n/money.en.json', () => {
+      throw new Error('offline');
+    });
+    const m = await load();
+    await m.finStrings();
+    expect(m.finLang.locale).toBe('ja');
+    expect(m.t('fin.set.lang')).toBe('言語');
+    expect(kv.getItem(m.DEVICE.moneyLocale)).toBe('"en"');
+    vi.doUnmock('#lib/i18n/money.en.json');
+  });
+
+  it('お金’s English fetches its own strings and the shared ones alone, never another part’s', async () => {
+    kv.setItem('island.money.locale', '"en"');
+    const m = await load();
+    const other = vi.fn(async () => ({ default: { 'x.word': 'word' } }));
+    m.addStrings({ 'x.word': 'ことば' }, other);
+    await m.finStrings();
+    expect(m.finLang.locale).toBe('en');
+    expect(m.t('common.cancel')).toBe('Cancel');
+    expect(other).not.toHaveBeenCalled();
+    expect(m.appT('x.word', undefined, 'en')).toBe('ことば');
+    await m.loadEnglish();
+    expect(other).toHaveBeenCalledOnce();
+    expect(m.appT('x.word', undefined, 'en')).toBe('word');
   });
 
   it('設定 → 言語 日本語: at once and kept; the island’s language, its kept one and the queue untouched', async () => {

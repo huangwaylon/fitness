@@ -12,20 +12,35 @@ type Catalog = Record<string, string>;
 const catalogs: Record<Locale, Catalog> = { ja, en: {} };
 
 type English = () => Promise<{ default: Catalog }>;
-/** The lazily loaded parts' English strings (addStrings), each a chunk of its own. */
-const parts: English[] = [];
-const partEnglish = (load: English): Promise<void> =>
-  load().then((m) => {
-    Object.assign(catalogs.en, m.default);
-    i18n.rev++;
-  });
+/** A lazily loaded part's English (addStrings): its strings fetched once, and whether they and the shared catalog's are
+ *  in (`loaded`: read in a template or a $derived, it follows the load: i18n.rev). */
+interface PartEnglish {
+  /** The shared catalog's English (en.json: the ui parts' common.*) and this part's alone, no other part's. */
+  load(): Promise<void>;
+  readonly loaded: boolean;
+}
+/** The lazily loaded parts' English, each a chunk of its own. */
+const parts: { one: () => Promise<void>; done: boolean }[] = [];
+/** A fetch kept until it lands, let go when it fails (a later ask fetches again). */
+const once = (load: () => Promise<void>): (() => Promise<void>) => {
+  let p: Promise<void> | null = null;
+  return () =>
+    (p ??= load().catch((e: unknown) => {
+      p = null;
+      throw e;
+    }));
+};
+const shared = once(() => import('./en.json').then((m) => void (catalogs.en = { ...m.default, ...catalogs.en })));
 
 let english: Promise<void> | null = null;
 /** Load the English catalog (once), and every part's loaded so far. Lazily loaded parts may have added their English
  *  strings already: they stay. */
 export const loadEnglish = (): Promise<void> =>
-  (english ??= Promise.all([import('./en.json').then((m) => void (catalogs.en = { ...m.default, ...catalogs.en })), ...parts.map(partEnglish)]).then(
-    () => void i18n.rev++,
+  (english ??= Promise.all([shared(), ...parts.map((x) => x.one())]).then(
+    () => {
+      for (const x of parts) x.done = true;
+      i18n.rev++;
+    },
     (e: unknown) => {
       english = null;
       throw e;
@@ -60,11 +75,21 @@ export function perLocaleCatalog(ja: () => Promise<{ default: Catalog }>, en: ()
 }
 
 /** A lazily loaded part's own strings (kenkou.ts), merged in once its chunk loads: its Japanese at once, its English
- *  (`en`, a chunk of its own) fetched only once English is wanted (now, or at the switch); Japanese meanwhile. */
-export function addStrings(ja: Catalog, en: English): void {
+ *  (`en`, a chunk of its own) fetched only once English is wanted (now, or at the switch; or the part's alone: the
+ *  returned `load`, お金's own language); Japanese meanwhile. */
+export function addStrings(ja: Catalog, en: English): PartEnglish {
   Object.assign(catalogs.ja, ja);
-  parts.push(en);
-  if (english) void english.then(() => partEnglish(en)).catch(() => swallowed('i18n.en'));
+  const x = { one: once(() => en().then((m) => void Object.assign(catalogs.en, m.default))), done: false };
+  parts.push(x);
+  const load = (): Promise<void> => Promise.all([shared(), x.one()]).then(() => void ((x.done = true), i18n.rev++));
+  if (english) void english.then(load).catch(() => swallowed('i18n.en'));
+  return {
+    load,
+    get loaded() {
+      void i18n.rev;
+      return x.done;
+    }
+  };
 }
 
 function interpolate(msg: string, params?: Params): string {

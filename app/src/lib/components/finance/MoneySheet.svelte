@@ -3,7 +3,7 @@
   // お金's own icon button in its band beside ↻ and ⚙ (no island in it: no kit disc, no figure). Members only: the guest
   // has no tile. While it's up the page's ground and theme-color are お金's (holdTint): Safari's bars, the keyboard's
   // accessory bar among them, never the island's paper. In お金's own language (lang.svelte.ts), not the island's: the
-  // ui parts in it too (pinLocale).
+  // ui parts in it too (pinLocale), its dialog's name (Sheet's `lang`).
   import Sheet from '../ui/Sheet.svelte';
   import FinIcon from './FinIcon.svelte';
   import MoneyView from './MoneyView.svelte';
@@ -22,7 +22,7 @@
 
 {#snippet closer()}<button type="button" class="fbtn fbtn--icon" aria-label={t('common.closeOf', { name: t('fin.title') })} data-fin-close data-sfx="back" onclick={() => (open = false)}><FinIcon name="close" /></button>{/snippet}
 
-<Sheet bind:open tunes label={t('fin.title')} variant="full" name="money">
+<Sheet bind:open tunes label={t('fin.title')} lang={finLang.locale} variant="full" name="money">
   <div class="ms">
     <MoneyView src={islandMoney} {closer} />
   </div>

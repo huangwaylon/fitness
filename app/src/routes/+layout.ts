@@ -47,8 +47,11 @@ export const load: LayoutLoad = async ({ url, untrack }) => {
   // (/money's in お金's own language, not the island's: components/finance/lang.svelte.ts, which keeps it at the phone
   // view's first read; the desk's English its own, keeping nothing)
   if ((isMoney(routeOf(untrack(() => url.pathname))) ? (keptMoneyLocale() ?? deviceLocale()) : deviceLocale()) !== 'en') return;
-  // (the island's strings first (the shell imports them too: the same chunk), so their English is in the catalog's load)
-  if (!isBare(routeOf(untrack(() => url.pathname)))) await quiet(import('#lib/i18n/island.ts'), 'i18n.island');
+  // (the island's strings first (the shell imports them too: the same chunk), so their English is in the catalog's load;
+  // /money's own, お金's, for its English first frame)
+  const route = routeOf(untrack(() => url.pathname));
+  if (!isBare(route)) await quiet(import('#lib/i18n/island.ts'), 'i18n.island');
+  else if (isMoney(route)) await quiet(import('#lib/i18n/money.ts'), 'i18n.money');
   await quiet(loadEnglish(), 'i18n.en');
   setLocale('en');
 };

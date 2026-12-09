@@ -3,7 +3,8 @@
 お金 holds the couple's shared expenses and each member's own bank lines. It has two faces: a phone page in its own 言語
 (the island's お金 sheet, and its own home-screen app at `/money/`) and a desk page in English (`/money/` on a window
 900 px or wider with a mouse or trackpad; a wide touch screen gets the phone's). The record (the relay's Durable Object) is the only copy.
-How to run its tools: [finance-runbooks](finance-runbooks.md).
+The old shared-expense app is retired (December 2026: repo private and archived, Pages off; its Google steps are its
+owner's). How to run its tools: [finance-runbooks](finance-runbooks.md).
 
 | Where | Module |
 |---|---|
@@ -40,8 +41,8 @@ Five event types. Each id is one slot; the record keeps the latest op.
 | `fin_b` bank line | facts `acct, d, yen, bal, memo, gone?`; decision `x` or `v ('p'·'n')`, `cat?`, `r?`, `note?` | the [bank key](#bank-lines) | owner | facts `acct, d, yen` fixed |
 | `fin_r` import rules | `rules: [{id, match, dir?, acct?, set, cat?}]` | `<P>:rules` | owner | editable |
 
-- A recurring cost declares; it never schedules. Someone records a month under `finInstanceId(template, month)`, so
-  two phones' taps are one entry and a month stays recorded, deleted or not.
+- A recurring cost never schedules: a month is recorded under `finInstanceId(template, month)`, so two phones' taps
+  are one entry and a month stays recorded, deleted or not.
 - `fin_log` (relay) is append-only: `(seq, at, who, type, id, before, after, g)`, one row per op that changes a slot.
   `g` is a desk group's or an import run's id (`desk/batchKind.ts`), else null.
 
@@ -111,8 +112,8 @@ browser only. The core is `lib/finance/import/`: `prepare` once per file, `apply
 - **Undo import** puts the whole run back (`finlog {run}`), even one that stopped partway. Its left-out lines open
   in Bank.
 - **Bulk-write guard:** a group larger than `EVENTS_MAX` is refused `budget` once the day's rows written pass the
-  relay's write guard. The confirm asks `health` for today's rows and warns when the import would get near it
-  (`contract/api.ts bulkOver`); then retry after the daily reset (09:00 JST).
+  relay's write guard. The confirm warns near it (`health`'s rows today, `contract/api.ts bulkOver`); then retry after
+  the daily reset (09:00 JST).
 
 ## Import rules
 A member's own `fin_r`, never in the repo. One module, `contract/finRules.ts`, for the desk, the CLI and the tests.
@@ -138,19 +139,19 @@ One screen in two places (`MoneyView.svelte`): the island's お金 sheet (`Money
   Settings' list), 支払った人, 日付, 分担. A form with typed input asks before it is dropped (✕, ‹, a swipe, Esc).
   An edit's 履歴 is a level inside it (‹ back to the form as typed).
 - **Delete:** a row swiped left shows 削除 (`rowSwipe.ts`; Esc closes the open row only); a delete confirms first
-  (`FinConfirm`: the question as its title, キャンセル + 削除, no ✕, over the form) and comes back from 削除ずみ.
-- **Sheets:** one at a time, each its own chunk (a question over it). Half-height sheets keep a grabber and dismiss
-  by a swipe down (`ui/Sheet swipe`); the expense form is full-screen. 設定 shows the config read only (the desk
-  edits it), a pairing code, and its levels (`ui-state/levels.svelte.ts`, full-screen): 定期の支出 → a cost's form,
-  and 変更履歴. ‹ goes back one (scroll and focus restored), ✕ closes 設定 from any level.
-- **Dynamic Type:** the text follows the reader's size, on お金's roots only (`fin.css`).
+  (`FinConfirm`, over the form) and comes back from 削除ずみ.
+- **Sheets:** one at a time, each its own chunk (a question over it). Half-height sheets dismiss by a swipe down
+  (`ui/Sheet swipe`); the expense form is full-screen. 設定 shows the config read only (the desk
+  edits it), a pairing code, and its full-screen levels (NavLevels): 定期の支出 → a cost's form, and 変更履歴; ✕
+  closes 設定 from any level.
+- **Dynamic Type:** on an iPhone the text follows the reader's size, on お金's roots only (`fin.css`).
 - **Offline:** writes go through `sync/queue.ts`; an offline add waits as 保存中… and goes when back. The /money app
   flushes only its own `fin_*` events (`flush({only})`).
 - **Toasts:** plain while お金 shows (`toasts.plainScope`): no figure, no reaction, at the foot; a refused op is said in お金's language (`finRefused`).
 - **アクセントカラー:** the old app's presets, per device (`accent.svelte.ts`).
-- **言語:** お金 has its own language per device, independent of the island's (設定's 日本語 | English;
-  `lang.svelte.ts`, `DEVICE.moneyLocale`, never synced). First use keeps the app's language then. Its strings, dates
-  and ui parts (`pinLocale`) follow it; on /money the whole page. The desk is English.
+- **言語:** its own per device, apart from the island's (設定's 日本語 | English; `lang.svelte.ts`,
+  `DEVICE.moneyLocale`, never synced); first use keeps the app's then. Strings, dates, ui parts (`pinLocale`) and the
+  sheet's `lang` follow it, English once お金's own English is in; on /money the whole page. The desk is English.
 
 ## The /money app
 `/money/` (`routes/money`, `MoneyApp.svelte`) is bare: its own manifest and service worker
@@ -170,6 +171,7 @@ rows, `&as=G` the guest.
 - **Batches** (`batches.ts`, `lib/finance/ops.ts`): any change is ONE `events` group, all or none, at most `BATCH_MAX`
   ops, previewed with its balance move. ⌘Z sends the inverse, skipping slots changed since.
 - **Recurring** (`RecurPanel.svelte`): every cost and a 12-month grid; a due fixed month recorded with a click.
+  Month heads: `monthLabel` (Japanese would read 2027年1月).
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`): the owner's lines with status (shared with its split, personal, not
   spending, pending); filtered **Not shared** by default; a month's totals by status and category. In Edit lines
   become shared, personal, not spending or pending, one group each.
