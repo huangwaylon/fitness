@@ -50,7 +50,7 @@
   // `verb`: the form's one footer action, a slim bar (48 with its padding) above the keyboard, the verb a normal-size
   // leaf button at its end (`wide`: the bar's width, a narrow form's), no キャンセル.
   // A half-filled form in it (`dirty`, or one registered inside it: ui/discard.svelte.ts) makes every close ask first,
-  // 「入力した内容を破棄しますか？」 [破棄する] [編集を続ける], in a paper sheet over it; a caller's own ✕ goes through `guard`.
+  // 「入力した内容を破棄しますか？」 [破棄する] [編集を続ける], in a paper sheet over it; a caller's own ✕ calls `close`.
   // The banner (ToastHost) is the topmost open sheet's; closing, its banner moves to the next host (the sheet under it,
   // else the shell's) with its time left: an undo outlives the sheet it was made in.
   import { untrack, type Snippet } from 'svelte';
@@ -136,6 +136,8 @@
     if (!passing && unsaved()) asking = run;
     else run();
   }
+  /** Close through the discard question (a caller's own ✕). */
+  export const close = (): void => guard(() => (open = false));
   provideDiscard({ form: (f) => (forms.add(f), () => void forms.delete(f)), ask: (run) => (passing ? run() : (asking = run)), guard });
   function discard() {
     const run = asking;
@@ -325,7 +327,7 @@
     {#if open}<ToastHost active={hosts} />{/if}
     {#if swipe}<div class="grab" data-sheet-grabber aria-hidden="true"></div>{/if}
     <div class="inner">
-      {#if paper && !bare}<div class="bar" data-sheet-grip><NavBar {title} onback={stepBack ? stepBack.back : onback ? backUp : null} backTo={stepBack?.to} onclose={asks ? null : () => guard(() => (open = false))} /></div>{/if}
+      {#if paper && !bare}<div class="bar" data-sheet-grip><NavBar {title} onback={stepBack ? stepBack.back : onback ? backUp : null} backTo={stepBack?.to} onclose={asks ? null : close} /></div>{/if}
       {@render children()}
     </div>
     {#if verb}

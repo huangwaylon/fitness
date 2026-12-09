@@ -135,7 +135,7 @@ class SharedWorld {
     this.#demo = demo;
     if (relay) {
       const off = [
-        relay.on((m) => this.#heard(m)), relay.onStatus((st) => this.#here(st.connected ? (st.here ?? []) : [])), relay.onAck?.((i, ok, t) => this.#acked(i, ok, t)) ?? (() => {}),
+        relay.on((m) => this.#heard(m)), relay.onStatus((st) => this.#here(st.connected ? (st.here ?? []) : [])), relay.onAck?.(([i, ok, t]) => this.#acked(i, ok, t)) ?? (() => {}),
         relay.onRejoin?.((w) => this.#rejoinSubs.forEach((f) => f(w))) ?? (() => {})
       ];
       this.#off = () => off.forEach((f) => f());

@@ -146,7 +146,7 @@ One screen in two places (`MoneyView.svelte`): the island's お金 sheet (`Money
 - **Dynamic Type:** the text follows the reader's size, on お金's roots only (`fin.css`).
 - **Offline:** writes go through `sync/queue.ts`; an offline add waits as 保存中… and goes when back. The /money app
   flushes only its own `fin_*` events (`flush({only})`).
-- **Toasts:** plain while お金 shows (`toasts.plainScope`): no figure, no reaction, at the foot.
+- **Toasts:** plain while お金 shows (`toasts.plainScope`): no figure, no reaction, at the foot; a refused op is said in お金's language (`finRefused`).
 - **アクセントカラー:** the old app's presets, per device (`accent.svelte.ts`).
 - **言語:** お金 has its own language per device, independent of the island's (設定's 日本語 | English;
   `lang.svelte.ts`, `DEVICE.moneyLocale`, never synced). First use keeps the app's language then. Its strings, dates

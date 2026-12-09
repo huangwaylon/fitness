@@ -12,7 +12,7 @@ import { ROOM_PROTOCOL, TICKET_TTL_MS, makeTicket } from '../contract/ticket.ts'
 import { partnerOf, type Who } from '#lib/types.ts';
 import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt } from '../contract/live-protocol.ts';
 import { backoffMs } from '../math.ts';
-import { emitter, spreadOn } from '../emitter.ts';
+import { emitter } from '../emitter.ts';
 import { bestOffset, keptOffset } from './liveClock.ts';
 import { OUTBOX_MAX, Outbox, newOut, storedOutbox, storedSince, type OutboxStore, type Out, type Sent, type SinceStore } from './liveOutbox.ts';
 
@@ -147,10 +147,10 @@ export interface Live {
   serverNow(): number;
   /** Counters (optional: the demo's relay has none). */
   metrics?(): LiveMetrics;
-  /** A numbered intent's `ack`: called with the intent as sent, whether the room took it (`ok` false: refused, a claim
-   *  already made, a nest too soon, one it couldn't read, a music stage stale or over) and its stamp `t` (optional: the
-   *  demo's relay has none). */
-  onAck?(fn: (i: Intent, ok: boolean, t: number) => void): () => void;
+  /** A numbered intent's `ack`: called with `[i, ok, t]`, the intent as sent, whether the room took it (`ok` false:
+   *  refused, a claim already made, a nest too soon, one it couldn't read, a music stage stale or over) and its stamp
+   *  `t` (optional: the demo's relay has none). */
+  onAck?(fn: (ack: [i: Intent, ok: boolean, t: number]) => void): () => void;
   /** A kept intent given up on without its ack (TRIES_MAX tries, pushed out of a full outbox, another day's): called
    *  with it as sent (optional: the demo's relay has none). The room may or may not have it. */
   onDrop?(fn: (i: Intent) => void): () => void;
@@ -880,7 +880,7 @@ export function createLive(o: LiveOptions): Live {
     status: () => st,
     serverNow: () => Date.now() + offset,
     metrics: () => ({ ...mx, pending: outbox.size, held: [...outbox.values()].filter((o) => o.off).length }),
-    onAck: spreadOn(acked),
+    onAck: acked.on,
     onDrop: drops.on,
     sgAt(fn) {
       sgAt = fn;

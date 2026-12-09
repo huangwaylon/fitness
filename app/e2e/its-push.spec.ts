@@ -65,8 +65,6 @@ const probe = (page: Page) => page.evaluate(() => (window as unknown as { __push
 async function phone(page: Page, context: BrowserContext, o: Opts = {}) {
   const rec = newRecord();
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  // (保養所 the tab last shown on this phone: ジム is the first opening's)
-  await context.addInitScript(() => sessionStorage.setItem('island.botsTab', 'its'));
   await rec.pair(context, 'A');
   await stubPush(context, o);
   const push = o.push === undefined ? (example.status.push as Status['push']) : o.push;
@@ -90,6 +88,7 @@ async function phone(page: Page, context: BrowserContext, o: Opts = {}) {
   const open = async () => {
     await unfoldMenu(page);
     await fromMenu(page, 'bots');
+    await page.locator('dialog[open] [data-bots-tab="its"]').click(); // (ジム is the session's first opening's, a reload's too)
     await expect(page.locator('dialog[open] [data-its-verdict]')).toBeVisible();
     await page.locator('dialog[open] [data-its-fold="notify"] > summary').click(); // (設定's 通知, folded)
   };
@@ -171,7 +170,6 @@ test('where it can’t work, one line says why: an iPhone’s Safari tab, refuse
 test('a notification’s tap: ?open=its opens ボット on 保養所 (the param let go); the service worker’s message does too', async ({ page, context }) => {
   const rec = newRecord();
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await context.addInitScript(() => sessionStorage.setItem('island.botsTab', 'gym'));
   await rec.pair(context, 'A');
   await stubPush(context, {});
   await page.route(`${ORIGIN}/**`, (route) => route.request().method() === 'OPTIONS'

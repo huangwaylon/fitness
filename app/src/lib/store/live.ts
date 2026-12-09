@@ -3,6 +3,7 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { movesWallet, type EventRow, type EventType } from '#lib/contract/api.ts';
+import { isFinType } from '#lib/contract/finSlot.ts';
 import { t } from '#lib/i18n/index.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { getKey, getStoredMe, onStorageProblem, type StorageProblem } from '#lib/sync/storage.ts';
@@ -52,6 +53,10 @@ const CURRENT_MAX_MS = 15 * 60_000;
 
 /** A record mark's identity. */
 const markOf = (r: RecordMark): string => `${r.rev}|${r.at}`;
+
+/** The words for refused お金 ops, in お金's own language: set by the island's お金 (components/finance/island.svelte.ts)
+ *  when it loads; until then (or with any other op refused alongside), the island's. */
+export const finRefused: { say: (() => string) | null } = { say: null };
 
 export class LiveBackend implements Backend {
   #host: Host;
@@ -484,7 +489,10 @@ export class LiveBackend implements Backend {
         toasts.show(t(farm.every((ev) => ev.detail === 'farm seed') ? 'world.farm.seedGone' : 'world.farm.changed'), undefined, { code: 'farm-refused', reaction: 'surprise' });
         if (!r.field) void this.refresh({ fresh: true });
       }
-      if (r.dropped.some((ev) => !short(ev) && ev.type !== 'farm' && ev.type !== 'listen' && ev.type !== 'sg_reward' && !(ev.type === 'buy' && ev.detail === 'owned'))) toasts.show(t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
+      // any other refused: the island's word, or お金's in its language when they were all お金's (fin_*)
+      const failed = r.dropped.filter((ev) => !short(ev) && ev.type !== 'farm' && ev.type !== 'listen' && ev.type !== 'sg_reward' && !(ev.type === 'buy' && ev.detail === 'owned'));
+      const fin = finRefused.say && failed.every((ev) => isFinType(ev.type)) ? finRefused.say : null;
+      if (failed.length) toasts.show(fin ? fin() : t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
       this.#host.changed();
     }
     if (r.error === 'unauthorized') {

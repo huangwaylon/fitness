@@ -26,14 +26,3 @@ export function emitter<T>(tag?: string): Emitter<T> {
     }
   };
 }
-
-/** `e.on` for a listener of the tuple's parts (`fn(a, b, c)`): the same wrapper for the same `fn`, so one added twice
- *  is told once, as with `on`. */
-export function spreadOn<A extends unknown[]>(e: Emitter<A>): (fn: (...a: A) => void) => () => void {
-  const wrapped = new WeakMap<(...a: A) => void, (v: A) => void>();
-  return (fn) => {
-    let w = wrapped.get(fn);
-    if (!w) wrapped.set(fn, (w = (v) => fn(...v)));
-    return e.on(w);
-  };
-}

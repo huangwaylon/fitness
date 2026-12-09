@@ -248,7 +248,7 @@ describe('a claim the room refused (its winner never heard here)', () => {
   it('is a race lost: the catch is taken back, the claim the partner’s, kept across a reload; one settled already is left', async () => {
     const r = fakeRelay();
     let refuse: ((i: Intent) => void) | null = null;
-    const live: Live = { ...r.live, onAck: (fn) => ((refuse = (i) => fn(i, false, 0)), () => (refuse = null)) };
+    const live: Live = { ...r.live, onAck: (fn) => ((refuse = (i) => fn([i, false, 0])), () => (refuse = null)) };
     world.attach(live, 'A');
     const lost: unknown[] = [];
     world.lost = (claim, who, isLive, kind) => void lost.push([claim, who, isLive, kind]);
@@ -271,7 +271,7 @@ describe('a claim the room refused (its winner never heard here)', () => {
   it('a shake the room refused (a nest too soon after the last) is taken back: off the day, off my row, gone after a reload', async () => {
     const r = fakeRelay();
     let refuse: ((i: Intent) => void) | null = null;
-    const live: Live = { ...r.live, onAck: (fn) => ((refuse = (i) => fn(i, false, 0)), () => (refuse = null)) };
+    const live: Live = { ...r.live, onAck: (fn) => ((refuse = (i) => fn([i, false, 0])), () => (refuse = null)) };
     world.attach(live, 'A');
     const rows: { shakes: unknown[] }[] = [];
     world.sink = (_date, row) => rows.push(row);

@@ -60,14 +60,6 @@ test('the list tab shown is kept from one opening to the next', async ({ page })
   await fromMenu(page, 'travel');
   await expect(listTab(page, 'settings')).toHaveAttribute('aria-selected', 'true');
   await expect(sheet(page).locator('[data-travel-settings]')).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('island.travelTab'))).toBe('settings');
-});
-
-test('a stale kept tab falls back to 旅', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('island.travelTab', 'past'));
-  await gotoTrips(page, PINNED_DATE);
-  await expect(listTab(page, 'trips')).toHaveAttribute('aria-selected', 'true');
-  await expect(rows(page)).toHaveCount(4);
 });
 
 test('‹ from a trip lands on 旅, on its pass', async ({ page }) => {
@@ -111,6 +103,8 @@ test('単位は設定タブに: km | mi kept on this phone, none in the title ba
   await page.reload();
   await islandUp(page);
   await fromMenu(page, 'travel');
+  // (a reload opens on 旅: the tab is the page's memory)
+  await listTab(page, 'settings').click();
   await expect(sheet(page).locator('[data-units="mi"]')).toHaveAttribute('aria-pressed', 'true');
   // a trip's pages have none (設定 is the one place)
   await listTab(page, 'trips').click();

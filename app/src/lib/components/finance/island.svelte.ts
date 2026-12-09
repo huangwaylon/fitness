@@ -6,11 +6,13 @@ import { localDateAt } from '#lib/time/dates.ts';
 import { finFold } from '#lib/finance/fold.ts';
 import { ledgerOf } from '#lib/finance/ledger.ts';
 import { week } from '#lib/store/week.svelte.ts';
+import { finRefused } from '#lib/store/live.ts';
 import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 import type { PersonId } from '#lib/types.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import type { MoneySource } from './source.ts';
 import type { Names } from './view.ts';
+import { t } from './lang.svelte.ts';
 
 const EMPTY = { ledger: ledgerOf([]), pending: new Set<string>() };
 
@@ -48,3 +50,5 @@ class IslandMoney implements MoneySource {
 }
 
 export const islandMoney = new IslandMoney();
+// (an お金 op the record refused says so in お金's language, as /money's own queue does: standalone.svelte.ts)
+finRefused.say = () => t('fin.toast.failed');

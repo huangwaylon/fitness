@@ -17,10 +17,7 @@ import { fulfillJson } from './relay.ts';
 /** `ahead`: the bot's clock that many days on (its rows reach next month). */
 async function phone(page: Page, context: BrowserContext, arrange: (gym: ReturnType<typeof fakeGym>) => void = () => {}, ahead = 0) {
   const rec = newRecord();
-  await context.addInitScript(() => {
-    localStorage.setItem('e2e.render', 'none');
-    localStorage.setItem('island.botsTab', 'gym');
-  });
+  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, 'A');
   const now = () => rec.now() + ahead * 86_400_000;
   const gym = fakeGym(now);

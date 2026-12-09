@@ -125,7 +125,7 @@ test('a member’s ボット: a tile in ほか (beside お金; 設定 the header
   await expect(tab('gym')).toBeFocused();
 });
 
-test('ジム the first time; the tab shown last opens the next time, after a reload too, but a new launch opens ジム; the tab left, or the sheet closed, reads no more', async ({ page, context }) => {
+test('ジム the first time; the tab shown last opens the next time, but a reload or a new launch opens ジム; the tab left, or the sheet closed, reads no more', async ({ page, context }) => {
   const { calls, sheet, tab } = await phone(page, context, 'healthy');
   await fromMenu(page, 'bots');
   await expect(sheet).toHaveAttribute('data-tab', 'gym');
@@ -148,19 +148,13 @@ test('ジム the first time; the tab shown last opens the next time, after a rel
 
   await fromMenu(page, 'bots');
   await expect(sheet).toHaveAttribute('data-tab', 'its');
+  await expect(tab('its')).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.locator('[data-its-page]')).toBeVisible();
+  // a reload (as a new launch: the tab is the page's memory, ui-state/tabs.svelte.ts rememberTab): ジム, the leftmost
   await page.reload();
   await islandUp(page);
   await fromMenu(page, 'bots');
-  await expect(sheet).toHaveAttribute('data-tab', 'its');
-  await expect(tab('its')).toHaveAttribute('aria-selected', 'true');
-  await expect(sheet.locator('[data-its-page]')).toBeVisible();
-  // a new launch (the app swipe-closed and opened again: a new page, its own sessionStorage): ジム, the leftmost
-  const fresh = await context.newPage();
-  await fresh.goto(page.url());
-  await islandUp(fresh);
-  await fromMenu(fresh, 'bots');
-  await expect(fresh.locator('dialog[open] [data-bots]')).toHaveAttribute('data-tab', 'gym');
-  await fresh.close();
+  await expect(sheet).toHaveAttribute('data-tab', 'gym');
 });
 
 test('保養所’s 保存 bar sits over the tabs, not under them; a tab switch with the draft asks first', async ({ page, context }) => {

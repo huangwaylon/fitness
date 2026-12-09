@@ -1,4 +1,4 @@
-// ボット's ジム tab (docs/bots.md): a member's ボット sheet, on ジム (the tab last shown): the gym bot's GET
+// ボット's ジム tab (docs/bots.md): a member's ボット sheet, on ジム (the session's first): the gym bot's GET
 // /status (lib/gym/status.ts, mocked here): its head (the dot inline, ⋯; the dot opens Jobs on the Gym bot row: the
 // word, the sentence, the strip, 24 cells a check interval: tap or ← → names one, 前回 ringed, idle alarms low; the
 // counts, the open slots and Next on one row; the facts), the calendar from the members-only GET /gym/config (with the phone's key:
@@ -58,8 +58,6 @@ async function phone(page: Page, context: BrowserContext, who: 'A' | 'G', answer
       body: status === 200 ? JSON.stringify(payload(rec.now())) : '{"error":"boom"}'
     });
   });
-  // (ジム the tab last shown on this phone)
-  await context.addInitScript(() => sessionStorage.setItem('island.botsTab', 'gym'));
   await page.goto('');
   await islandUp(page);
   await fromMenu(page, 'bots');

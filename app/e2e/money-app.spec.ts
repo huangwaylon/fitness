@@ -3,8 +3,8 @@
 // px; on a record of its own (e2e/record.ts, the relay's real code): a one-time code from the island pairs it, and an
 // add made with the relay out of reach waits in the queue (保存中…) and goes once it's back; the pairing's refusals
 // (busy, a wrong key, the guest's); in a browser tab, another person's island key replaced only when they say so; a paired launch opens on its copy, offline too; two phones recording one month's
-// cost are one entry; a refused op is said; 設定's code and its 5 minutes; 設定 → 言語, お金's own (the island's apart,
-// both ways). The store's rules behind these (the
+// cost are one entry; a refused op is said (in the island's sheet too, in お金's language); 設定's code and its 5
+// minutes; 設定 → 言語, お金's own (the island's apart, both ways). The store's rules behind these (the
 // pairing's replies, paging, epochs, この端末を外す in the home-screen app): components/finance/standalone.svelte.test.ts.
 // WebKit taps, Chromium clicks.
 import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
@@ -400,6 +400,27 @@ test('the island and お金 each keep their own language: neither switch moves t
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   // the record's language pref: the island's two switches only, none of お金's
   expect(localePrefs(record)).toEqual(['en', 'ja']);
+  await ctx.close();
+});
+
+test('a お金 write the record refuses, in the island’s sheet, is said in お金’s language (English), the island’s Japanese', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
+  await page.addInitScript(() => localStorage.setItem('island.money.locale', '"en"'));
+  // (the record refuses every お金 op from now on, as it would a stale or malformed one)
+  record.tamper((body, reply) => body.action !== 'events' || !Array.isArray(reply.results) ? reply
+    : { ...reply, results: (reply.results as unknown[]).map((x, i) => String((body.events as { type: string }[])[i]?.type).startsWith('fin_') ? { ok: false, error: 'bad_request' } : x) });
+  await page.goto('');
+  await islandUp(page);
+  await fromMenu(page, 'money', how);
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await press(page.locator('[data-fin-add]'));
+  await page.locator('[data-fin-field="amt"]').fill('777');
+  await press(page.locator('[data-fin-cat]').first());
+  await press(page.locator('[data-fin-save]'));
+  await expect(page.locator('.banner[role="status"]')).toContainText('Could not save that.');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  expect(record.sent.filter((s) => s.type === 'fin_e').map((s) => s.ok)).toEqual([false]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').length)).toBe(0);
   await ctx.close();
 });
 

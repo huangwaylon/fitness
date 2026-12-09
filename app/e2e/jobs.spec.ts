@@ -321,9 +321,7 @@ test('offline: the last copy this phone read, under one quiet note, its time (no
   p.offline(true);
   await page.reload();
   await islandUp(page);
-  await fromMenu(page, 'bots', how);
-  // (the tab last shown this session)
-  await expect(sheet(page)).toHaveAttribute('data-tab', 'jobs');
+  await openJobs(page, how);
   await expect(page_(page).locator('[data-jobs-error][data-offline]')).toContainText('Offline: showing the last copy');
   await expect(page_(page).locator('[data-jobs-verdict="failing"] [data-bots-stale]')).toHaveCount(0);
   await expect(page_(page).locator('[data-jobs-verdict="failing"] [data-bots-asof]')).toBeVisible();

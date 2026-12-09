@@ -13,7 +13,7 @@
   // for it), and a trip (TripView: its hero, its pages, its tab bar), its guide loaded when it is opened (each its own
   // chunk; offline before it is cached, 読み込めませんでした and もう一度).
   // The list's own tabs (a tablist, as ボット's): 旅 (TripList: これから and これまで) and 設定 (TravelSettings: km | mi).
-  // It opens on the tab last shown this app session (DEVICE.travelTab, sessionStorage), else 旅.
+  // It opens on the tab last shown this app session (ui-state/tabs.svelte.ts rememberTab), else 旅.
   // The list has a share disc (NavBar) → 共有 (shares/: every share's page, over this sheet; a new one starts on 旅行).
   // The levels (ui-state/levels.svelte.ts: ‹ back where it was, the push and pop motion): a trip over the list, and a
   // hike day's trail over its trip (hiking/TrailLevel.svelte, its own chunk: ‹ back to the day, ✕ the sheet). The
@@ -48,7 +48,7 @@
   import { NavLevels, levelMotion, liveScroller } from '#lib/ui-state/levels.svelte.ts';
   import { pick } from '#lib/i18n/pair.ts';
   import { phaseOf } from './when.ts';
-  import { DEVICE, sessionKV } from '#lib/sync/storage.ts';
+  import { rememberTab } from '#lib/ui-state/tabs.svelte.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -86,19 +86,9 @@
   type ListTab = 'trips' | 'settings';
   const LIST_TABS: readonly ListTab[] = ['trips', 'settings'];
   const ICONS = { trips: 'plane-takeoff', settings: 'gear' } as const;
-  const kv = sessionKV();
-  const kept = kv?.getItem(DEVICE.travelTab);
-  /** The list's tab: the one kept this session, else 旅. */
-  let ltab = $state<ListTab>(LIST_TABS.find((x) => x === kept) ?? 'trips');
+  /** The list's tab: the one shown last this session, else 旅. */
+  const ltab = rememberTab<ListTab>('travel', 'trips', LIST_TABS);
   const items = $derived(LIST_TABS.map((id) => ({ id, label: t(`travel.tab.${id}`), icon: ICONS[id] })));
-  function pickTab(id: ListTab) {
-    ltab = id;
-    try {
-      kv?.setItem(DEVICE.travelTab, id);
-    } catch {
-      /* this opening only */
-    }
-  }
 
   function load(id: TripId) {
     failed = null;
@@ -153,14 +143,14 @@
       <div class="lvl" class:under={!!trailSlug} in:levelMotion={levels} out:levelMotion={levels} inert={!!trailSlug}>
         {#if !sel}
           <div class="top"><NavBar pad title={t('travel.title')} closes={t('travel.title')} onclose={close} trailing={week.view ? shareDisc : null} /></div>
-          <div class="panel" id="travel-panel" role="tabpanel" aria-labelledby="travel-tab-{ltab}" data-travel-panel={ltab}>
-            {#if ltab === 'settings'}
+          <div class="panel" id="travel-panel" role="tabpanel" aria-labelledby="travel-tab-{ltab.current}" data-travel-panel={ltab.current}>
+            {#if ltab.current === 'settings'}
               <div class="sheet-scroll"><TravelSettings /></div>
             {:else}
               <TripList trips={TRIP_META} {now} onopen={show} />
             {/if}
           </div>
-          <TabBar {items} value={ltab} label={t('travel.listTabs')} attr="travel-tab" panel="travel-panel" onpick={pickTab} />
+          <TabBar {items} value={ltab.current} label={t('travel.listTabs')} attr="travel-tab" panel="travel-panel" onpick={(id) => (ltab.current = id)} />
         {:else if trip}
           <!-- (its id held: a popped trip's view fading out still reads its page) -->
           {@const id = trip.id}

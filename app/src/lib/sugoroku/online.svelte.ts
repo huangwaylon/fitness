@@ -177,7 +177,7 @@ export function listen(eager = false): void {
   clock = () => (local ? now().getTime() : r.now());
   r.own?.start();
   relay?.on(hear);
-  relay?.onAck?.(refused);
+  relay?.onAck?.(([i, ok]) => refused(i, ok));
   relay?.onDrop?.((i) => unsend(i, 'drop'));
   // (each hello says the game held and how many of its moves: the room replays it from there, across midnight too)
   relay?.sgAt?.(() => (online.cur.g ? { g: online.cur.g, n: online.cur.log.length } : null));

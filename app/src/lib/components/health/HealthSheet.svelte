@@ -49,7 +49,7 @@
     { id: 'food' as const, label: t('island.food'), emoji: '🍙' }
   ]);
 
-  /** The sheet (its `guard`: ごはん's editor changed, ✕ asks first). */
+  /** The sheet (its `close`: ごはん's editor changed, ✕ asks first). */
   let sheet: ReturnType<typeof Sheet> | undefined = $state();
   function pick(id: KenkouTab) {
     if (id === tab) return;
@@ -58,7 +58,7 @@
     if (id === 'food') foodSeen = true;
     else healthSeen = true;
   }
-  const close = () => (sheet ? sheet.guard(() => (open = false)) : (open = false));
+  const close = () => sheet?.close();
 
   /** The card a tree's goal asked for (Health scrolls to it and marks it), a new object each ask. */
   let focus = $state<{ metric: Metric } | null>(null);

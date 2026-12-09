@@ -150,7 +150,7 @@ One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking 
 - **Undo outlives the sheet:** closing never ends the banner; it moves to the next host (the sheet under, else the
   shell's) with its time; held while focused or touched.
 - **Motion:** full sheets from the island at once (open and close). A level pushed: in from `--nav-shift` (32px) + fade,
-  240 ms; popped: the top one leaves the same way in `--dur-pop-nav` (200 ms) over the one below. Paper rises 240 ms,
+  240 ms; popped: the top one leaves the same way in 200 ms over the one below. Paper rises 240 ms,
   sinks 200 ms. `prefers-reduced-motion`: each a 120 ms crossfade (`styles/tokens.css`).
 
 ### Unified kit

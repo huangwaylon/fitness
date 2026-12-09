@@ -4,8 +4,9 @@
 // A push focuses the new level's heading (NavBar's h2, tabindex -1) unless a field is being typed in; a pop scrolls the
 // level below back to where it was and focuses what opened the one left (named by a selector: Safari never focuses a
 // tapped button), else its heading. `dir` is the last move (push · pop · none) for its motion: `levelMotion`, a
-// Svelte transition (push: in from --nav-shift + fade 240 ms; pop: the top level leaves the same way in 200 ms over the
-// one below, held where it was from its first frame: absolute, inert, aria-hidden; reduced motion a 120 ms crossfade).
+// Svelte transition (push: in from 32 px, tokens.css --nav-shift, + fade 240 ms; pop: the top level leaves the same
+// way in 200 ms over the one below, held where it was from its first frame: absolute, inert, aria-hidden; reduced
+// motion a 120 ms crossfade).
 // A level whose draft is unsaved (`dirty`) asks before ‹ throws it away (`ask`: the sheet's, ui/discard.svelte.ts
 // askDiscard).
 //   const levels = new NavLevels<Level>({ scroller: () => body, root: () => el, title: (l) => (l ? l.name : '旅行') });

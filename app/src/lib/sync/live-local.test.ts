@@ -68,7 +68,7 @@ describe('the demo relay (two tabs and the guest’s over a BroadcastChannel)', 
     const a = open('A'), b = open('B');
     await until(() => a.live.status().here.length === 1 && b.live.status().here.length === 1);
     const acks: string[] = [];
-    for (const [w, l] of [['A', a], ['B', b]] as const) l.live.onAck!((i, ok) => void acks.push(`${w}${(i as { i: number }).i}${ok ? '+' : '-'}`));
+    for (const [w, l] of [['A', a], ['B', b]] as const) l.live.onAck!(([i, ok]) => void acks.push(`${w}${(i as { i: number }).i}${ok ? '+' : '-'}`));
     const g = 'sgrace0001';
     a.live.send({ kind: 'sg', g, i: 1, a: 'mp', n: 3 });
     // (the same index from B: the room's is A's, kept already)
@@ -81,7 +81,7 @@ describe('the demo relay (two tabs and the guest’s over a BroadcastChannel)', 
     // alone, a move is answered at once
     b.live.stop();
     const solo: boolean[] = [];
-    a.live.onAck!((_i, ok) => void solo.push(ok));
+    a.live.onAck!(([, ok]) => void solo.push(ok));
     await until(() => a.live.status().here.length === 0);
     a.live.send({ kind: 'sg', g, i: 3, a: 'mc' });
     await until(() => solo.length === 1);

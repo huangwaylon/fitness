@@ -10,7 +10,7 @@ import { ACKED_MAX_UNSEEN_MS, composeModel, pendingAcked } from './view.ts';
 import { setKey } from '#lib/sync/pairing.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
-import { LiveBackend } from './live.ts';
+import { LiveBackend, finRefused } from './live.ts';
 import { asRecord } from '#lib/sync/fake-record.ts';
 import type { EventRow } from '#lib/contract/api.ts';
 import type { Host } from './backend.ts';
@@ -84,6 +84,30 @@ describe('LiveBackend refused events', () => {
     await b.refresh({});
     expect(queued()).toHaveLength(0);
     expect(toasts.current?.text).toBe(t('state.saveFailed'));
+  });
+  it('refused お金 ops alone say お金’s word (its language’s: finRefused); with another op, or お金 not loaded, the island’s', async () => {
+    configureStorage({ local: new Mem() });
+    setKey('ab'.repeat(32), 'A');
+    refusing();
+    const entry = { id: 'e1', k: 'x', d: '2026-11-28', amt: 1200, payer: 'A', ps: 5000, desc: 'lunch', cat: 'Dining' };
+    const b = new LiveBackend(host());
+    b.send('fin_e', entry, {});
+    await b.refresh({});
+    expect(toasts.current?.text).toBe(t('state.saveFailed'));
+    finRefused.say = () => 'Could not save that.';
+    try {
+      b.send('fin_e', { ...entry, id: 'e2' }, {});
+      await b.refresh({});
+      expect(queued()).toHaveLength(0);
+      expect(toasts.current?.text).toBe('Could not save that.');
+      b.send('fin_e', { ...entry, id: 'e3' }, {});
+      b.send('harvest', { week: '2026-10-26' }, {});
+      await b.refresh({});
+      expect(queued()).toHaveLength(0);
+      expect(toasts.current?.text).toBe(t('state.saveFailed'));
+    } finally {
+      finRefused.say = null;
+    }
   });
 });
 

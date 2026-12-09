@@ -105,9 +105,8 @@
   --ease-out:cubic-bezier(.2,.8,.2,1);   /* a sheet / level arriving (design.md "Motion"), a bar filling, a fold turning */
   --dur-tap:90ms; --dur-quick:140ms; --dur-base:260ms; --dur-pop:360ms; --dur-emote:2200ms;
   --dur-sheet:240ms;  /* a sheet up, a level pushed in (with --ease-out) */
-  /* a level popped (the top one leaves to the right, the one below shown) and a paper sheet sinking (docs/design.md
-     "Navigation": push 240 / pop 200, --nav-shift sideways; prefers-reduced-motion: a 120ms crossfade, below) */
-  --dur-pop-nav:200ms;
+  /* a level's way sideways (if-lvl; docs/design.md "Navigation": push 240 / pop 200, run by ui-state/levels.svelte.ts
+     levelMotion, its 32px this; prefers-reduced-motion: 0, below) */
   --nav-shift:32px;
 
   /* ---------- platform + layout ---------- */
@@ -203,19 +202,17 @@
 /* ---------- chrome keyframes (prefix if-; if-pop / if-hop live in the Builder A block) ---------- */
 /* letter reveal: each glyph */
 @keyframes if-letter { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
-/* a sheet's level pushed in from the right (the panel's day, 図鑑's kinds, ごはん's levels, りょこう's trip):
-   --dur-sheet --ease-out; popped, the top one leaves (if-lvl-out, --dur-pop-nav), the one below shown under it */
+/* a part of a sheet in from the right (the panel's day, English's levels): --dur-sheet --ease-out; a NavLevels
+   level's push and pop are ui-state/levels.svelte.ts levelMotion's */
 @keyframes if-lvl { from { opacity: 0; transform: translateX(var(--nav-shift)); } to { opacity: 1; transform: none; } }
-@keyframes if-lvl-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(var(--nav-shift)); } }
-/* a paper sheet up (--dur-sheet --ease-out; its scrim fading in) and down (--dur-pop-nav: ui/sheetGhost.ts's picture) */
+/* a paper sheet up (--dur-sheet --ease-out; its scrim fading in) and down (ui/sheetGhost.ts's picture, 200ms) */
 @keyframes if-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes if-sheet-down { to { transform: translateY(100%); } }
 @keyframes if-fade-in { from { opacity: 0; } }
 /* Reduced motion (the one variant: docs/design.md "Navigation"): every push, pop, rise and sink a 120ms crossfade */
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur-sheet: 120ms; --dur-pop-nav: 120ms; --nav-shift: 0px; }
+  :root { --dur-sheet: 120ms; --nav-shift: 0px; }
   @keyframes if-lvl { from { opacity: 0; } }
-  @keyframes if-lvl-out { to { opacity: 0; } }
   @keyframes if-sheet-up { from { opacity: 0; } }
   @keyframes if-sheet-down { to { opacity: 0; } }
 }
