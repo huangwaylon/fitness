@@ -11,3 +11,13 @@ test('emit reaches every listener; the unsubscribe stops one', () => {
   e.emit(2);
   expect([a, b]).toEqual([[1], [1, 2]]);
 });
+
+test('with a tag, a listener that throws is reported and the next still told', () => {
+  const e = emitter<number>('t'), got: number[] = [];
+  e.on(() => {
+    throw new Error('boom');
+  });
+  e.on((v) => got.push(v));
+  e.emit(1);
+  expect(got).toEqual([1]);
+});

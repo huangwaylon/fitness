@@ -32,7 +32,7 @@
   import { createRoomScreen } from '../rooms/roomScreen.svelte.ts';
   import { roomTiming } from '../rooms/roomTiming.ts';
   import { nightOf } from '../rooms/speaker.ts';
-  import { firstPerson } from '#lib/store/firstPerson.svelte.ts';
+  import { firstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
   import { lens } from '../rooms/lens.svelte.ts';
   import { shot } from '../rooms/shot.svelte.ts';
   import { HANIWA_PATH, loadHha, rate, type HhaRating } from './hha.ts';

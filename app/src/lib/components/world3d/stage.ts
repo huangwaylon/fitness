@@ -15,7 +15,7 @@ import { WHITE } from './blank.ts';
 import { releaseAll, type Res } from './release.ts';
 import { pacer } from './pace.ts';
 import { drawOff, shaderChecks } from '#lib/ui-state/testMode.ts';
-import { FPS } from '#lib/store/frameRate.ts';
+import { FPS } from '#lib/ui-state/frameRate.ts';
 import { ktx2Default } from './ktx2.ts';
 import { log } from '#lib/sync/log.ts';
 import { lazyBones } from './bones.ts';

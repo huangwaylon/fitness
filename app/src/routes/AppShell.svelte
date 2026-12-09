@@ -7,9 +7,9 @@
   import type { HarvestView } from '#lib/types.ts';
   import { page } from '$app/state';
   import Sprites from '#lib/components/ui/Sprites.svelte';
-  import Bubble from '#lib/components/ui/Bubble.svelte';
-  import ToastHost, { hostBanner } from '#lib/components/ui/ToastHost.svelte';
-  import { toastPersonFace } from '#lib/components/ui/Toast.svelte';
+  import Bubble from '#lib/components/characters/Bubble.svelte';
+  import ToastHost, { bindBanner } from '#lib/components/ui/ToastHost.svelte';
+  import { bindPersonFace } from '#lib/components/ui/Toast.svelte';
   import PersonFace from '#lib/components/characters/PersonFace.svelte';
   import Host from '#lib/components/characters/Host.svelte';
   import OfficialArt from '#lib/components/characters/OfficialArt.svelte';
@@ -67,7 +67,7 @@
     !onPair && !page.error && !!week.view && !!harvest && (!!kept || (!harvest.confirmedBy.includes(week.view.viewer) && laterFor !== harvest.weekKey))
   );
   // Pages hold their toasts while the harvest is up.
-  ui.provideOverlay(() => showHarvest);
+  ui.bindOverlay(() => showHarvest);
   /** The overlay is loaded the first time a harvest opens (Sunday evening), not on every route. */
   const loadHarvest = lazy(() => import('#lib/components/sheets/HarvestOverlay.svelte'));
   let Harvest = $state<typeof import('#lib/components/sheets/HarvestOverlay.svelte').default | null>(null);
@@ -92,9 +92,9 @@
   // 英語すごろく's online games heard on every screen once the week's in (an invitation comes wherever the phone is: the
   // banner in ToastHost's slot, bound here so the kit imports no feature), its small part fetched then; the banner's
   // own chunk out of the first load (an invitation can't come before the week and the live socket are in)
-  void import('#lib/sugoroku/components/InviteBanner.svelte').then((m) => hostBanner(m.default), () => {});
+  void import('#lib/sugoroku/components/InviteBanner.svelte').then((m) => bindBanner(m.default), () => {});
   // a person's toast: their look or villager (bound here, so the bare pages' toasts load neither)
-  toastPersonFace(PersonFace);
+  bindPersonFace(PersonFace);
   // the toasts' and the state screens' しずえ, Tom Nook, reactions and ✕ (bound here, so a bare page's first load has none)
   bindIslandKit({ Host, OfficialArt, NavButton });
   // the island's host follows the players' villagers (characters/hostWho.ts: bound here, so <Host> needs no store)

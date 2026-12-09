@@ -6,8 +6,8 @@
   // The real text lives in an aria-live node. The typing is silent (the villagers don't speak). The root's data-typing is
   // true while it types (screenshots and e2e wait for false).
   import { t } from '#lib/i18n/index.ts';
-  import Host from '../characters/Host.svelte';
-  import { hostIsNook } from '../characters/hostWho.ts';
+  import Host from './Host.svelte';
+  import { hostIsNook } from './hostWho.ts';
   import { hostTap } from '../motion/director.svelte.ts';
   import type { HostPose } from '#lib/art.ts';
 

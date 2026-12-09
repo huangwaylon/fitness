@@ -113,7 +113,7 @@ export interface State {
    *  (a day's rows fold by each entry's largest count). Never read by the economy. */
   tallies: TallyRow[];
   /** Each person's island days (`island`: their part of a day's shared island, contract/island.ts), in server order,
-   *  replaced rows included (a day's latest wins: `latestIslandDay`). Never read by the economy. */
+   *  replaced rows included (a day's latest wins). Never read by the economy. */
   islandDays: IslandDayRow[];
   /** The tent's room (`decor` with `sc: 't'`: each piece's ops, the wallpaper's and the floor's, contract/tent.ts), in
    *  server order (store/tent.svelte.ts merges them). Never read by the economy. */
@@ -795,11 +795,4 @@ interface IslandDayRow {
   at: number;
   person: Who;
   data: IslandDayData;
-}
-
-/** `person`'s latest island day of `date` (a later row of the same day replaces an earlier one), or null. */
-export function latestIslandDay(rows: readonly IslandDayRow[], person: PersonId, date: string): IslandDayRow | null {
-  let best: IslandDayRow | null = null;
-  for (const r of rows) if (r.person === person && r.data.date === date && (!best || r.at >= best.at)) best = r;
-  return best;
 }

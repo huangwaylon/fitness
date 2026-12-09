@@ -41,6 +41,8 @@
   import { instantIn, todayIn } from '#lib/time/zone.ts';
   import TrailMap from './TrailMap.svelte';
   import { planTrail, type Plan } from '#lib/offline/plan.ts';
+  import { netPath } from '#lib/hiking/net.ts';
+  import { TRAIL_SLUGS } from '#lib/hiking/slugs.ts';
   import { Live } from './map/live.svelte.ts';
   import { standardMin } from './map/hike.ts';
   import { fmtM } from '#lib/units.ts';
@@ -85,7 +87,7 @@
   let planTm = 0;
   const planLater = (pts: readonly (readonly number[])[]) => {
     clearTimeout(planTm);
-    requestAnimationFrame(() => (planTm = window.setTimeout(() => (plan = planTrail(trail.slug, trail.tiles, pts)))));
+    requestAnimationFrame(() => (planTm = window.setTimeout(() => (plan = planTrail(trail.slug, trail.tiles, pts, trail.tiles === 'jp' && (TRAIL_SLUGS as readonly string[]).includes(trail.slug) ? [netPath(trail.slug)] : [])))));
   };
   $effect(() => () => clearTimeout(planTm));
   /** A registered hike's track, from the record's rows: read again as they change (its `hike_trk` row can come after

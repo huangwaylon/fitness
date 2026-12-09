@@ -31,7 +31,7 @@ class Ui {
     return this.#overlay();
   }
   /** The layout says where `overlay` comes from (once, at init). */
-  provideOverlay(fn: () => boolean): void {
+  bindOverlay(fn: () => boolean): void {
     this.#overlay = fn;
   }
 }

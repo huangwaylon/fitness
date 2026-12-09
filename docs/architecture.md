@@ -115,6 +115,16 @@ One rule, four tools, each with its place (`app/src/lib/i18n/`):
 - **`jaEn(ja, en)`** for お金's words both its phone (Japanese) and desk (English) views show; a desk-only part writes its
   English directly ([finance](finance.md)).
 
+## Injection hooks
+A lower layer never imports what draws or runs above it; the app's shell (`routes/AppShell.svelte`) hands it in, one
+name pattern each:
+- **`bindX(…)`**: the shell binds a part a lower layer draws or reads (`bindIslandKit` / `bindIslandKitLoader`,
+  `bindPersonFace`, `bindBanner`, `bindHostVillagers`, `bindLook`, `bindStage`, `ui.bindOverlay`), once.
+- **`xSink(fn)`**: the log plugs its counters and errors into a leaf that imports nothing (`quietSink`, `keyedSink`,
+  `logSink`).
+- **`provideX(…)`**: a component's own for its subtree's life (a context, or returning its stop: `provideDiscard`,
+  `provideDoor`).
+
 ## Comments
 - A file header is at most 3 lines: what the file is, then the doc section for behaviour; never a retold spec or flow.
 - A doc comment states the contract (inputs, units, what null means, invariants), not what the code plainly does.

@@ -2,8 +2,7 @@
 // closed when it is hidden or offline (zero cost then), reconnecting with backoff, estimating the relay's clock from
 // pings. send() is a no-op unless the socket is up (and, for what the room doesn't keep, the partner is there too); it
 // never throws and never waits. Plain TS: the socket, the visibility source and the key are injectable for tests.
-import { LIVE, getKey, getStoredMe, localKV, readJson, remove, sessionKV, writeJson } from './storage.ts';
-import { fnv1a } from '../random.ts';
+import { LIVE, getKey, getStoredMe, localKV, readJson, sessionKV, writeJson } from './storage.ts';
 import { beforeLeaving, count, log, logId } from './log.ts';
 import { caught } from '#lib/quiet.ts';
 import { isLogId } from '../contract/log.ts';
@@ -11,8 +10,11 @@ import { takeWx } from './wx.ts';
 import { LIVE_URL } from './liveUrl.ts';
 import { ROOM_PROTOCOL, TICKET_TTL_MS, makeTicket } from '../contract/ticket.ts';
 import { partnerOf, type Who } from '#lib/types.ts';
-import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type LiveV, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt } from '../contract/live-protocol.ts';
+import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt } from '../contract/live-protocol.ts';
 import { backoffMs } from '../math.ts';
+import { emitter } from '../emitter.ts';
+import { bestOffset, keptOffset } from './liveClock.ts';
+import { OUTBOX_MAX, Outbox, storedOutbox, storedSince, type OutboxStore, type Out, type Sent, type SinceStore } from './liveOutbox.ts';
 
 /** This build (`2026-11-22.ab12cd3`: vite.config.ts appVersion) and its seat tables' version (a hash of
  *  villager3d/seats3d.json and tent/seats-more.json), said in the hello: a partner on a newer one is told to update
@@ -83,72 +85,6 @@ interface LiveOptions {
   /** Where the outbox is kept across a reload or a kill (default: localStorage). */
   outbox?: OutboxStore;
 }
-
-/** A kept intent as the outbox store keeps it: its number, the message as sent, its Tokyo day of making, and how often
- *  its ack went overdue on a socket that was alive (`n`, absent: never). */
-export interface KeptOut {
-  c: number;
-  m: Sent;
-  d: number;
-  n?: number;
-}
-
-/** Where the outbox is kept: `get(key)` what was waiting for this person key (another key's is dropped), `set` it all
- *  again after each change; `watch(fn)`: `fn` when another tab of the app wrote it (its `storage` event). Two tabs share
- *  the one copy: each merges the other's entries in before it writes (docs/backend.md#live-sync "Two tabs"). */
-export interface OutboxStore {
-  get(key: string | null): KeptOut[];
-  set(key: string | null, es: readonly KeptOut[]): void;
-  watch?(fn: () => void): () => void;
-}
-
-/** Where `since` is kept: `get()` the last heard today (or today's start: the whole day), `set(t)` after each one. */
-export interface SinceStore {
-  get(now: number): number;
-  set(t: number): void;
-}
-
-/** `since` in localStorage (`island.liveSince` = `{day, t}`), a new Tokyo day starting from its midnight. */
-const storedSince: SinceStore = {
-  get(now) {
-    const d = tokyoDayNum(now), s = readJson<{ day?: unknown; t?: unknown }>(localKV(), LIVE.since);
-    return s && s.day === d && typeof s.t === 'number' && Number.isFinite(s.t) ? s.t : dayStart(d);
-  },
-  set(t) {
-    writeJson(localKV(), LIVE.since, { day: tokyoDayNum(t), t });
-  }
-};
-
-/** The outbox in localStorage (`island.liveOutbox` = `{k, es}`: whose key, by a hash, and its entries). */
-const storedOutbox: OutboxStore = {
-  get(key) {
-    const o = readJson<{ k?: unknown; es?: unknown }>(localKV(), LIVE.outbox);
-    if (!o || !key || o.k !== keyTag(key) || !Array.isArray(o.es)) return [];
-    // (each message as the relay would read it, parseClient: storage is another tab's, an older build's, or garbled)
-    return (o.es as Partial<Record<keyof KeptOut, unknown>>[]).flatMap((e) => {
-      const m = typeof e?.c === 'number' && typeof e.d === 'number' && sentOf(e.m);
-      return m ? [{ ...e, m } as KeptOut] : [];
-    });
-  },
-  set(key, es) {
-    if (!es.length) remove(localKV(), LIVE.outbox);
-    else if (key) writeJson(localKV(), LIVE.outbox, { k: keyTag(key), es });
-  },
-  watch(fn) {
-    if (typeof window === 'undefined') return () => {};
-    const on = (e: StorageEvent) => void (e.key === LIVE.outbox && fn());
-    window.addEventListener('storage', on);
-    return () => window.removeEventListener('storage', on);
-  }
-};
-/** A numbered intent as sent (the outbox's), or null for anything else. */
-type Sent = { v: LiveV; c?: number } & Intent;
-function sentOf(m: unknown): Sent | null {
-  const p = parseClient(JSON.stringify(m ?? 0));
-  return p && p.kind !== 'hello' && p.kind !== 'ping' && p.kind !== 'got' ? p : null;
-}
-/** A person key's tag (never the key itself in storage twice): its FNV-1a hash. */
-const keyTag = (key: string): string => fnv1a(key.toLowerCase()).toString(36);
 
 /** What the socket did (counters since the page loaded, and the last acks' round trips): for the budget. */
 interface LiveMetrics {
@@ -268,39 +204,13 @@ const SAMPLES = 8;
 const OFFSET_SLACK_MS = 250;
 /** Beyond this much unsent, send() drops (a stalled socket never piles up). */
 const MAX_BUFFERED = 4096;
-/** Kept intents waiting for their ack at most: past it, the oldest layout op goes first (an editor's big save must
- *  never push out a catch; the record carries the layout), else the oldest (the sheet's day row still has them). */
-const OUTBOX_MAX = 120;
 /** After a reconnect the waiting ones go again, this many at once, then one every RESEND_GAP_MS (the relay's bucket). */
 const RESEND_BURST = 12;
 const RESEND_GAP_MS = 60;
 const ACKS_KEPT = 20;
 
-/** The kept clock offset is rewritten when it moved this much (ms), or its measure is this old; one further off than a
- *  day is no offset, and one measured over OFFSET_TTL_MS ago (or "later" than now: the device's clock was set back
- *  since) is trusted no more. */
-const OFFSET_KEEP_MS = 50;
-const OFFSET_REFRESH_MS = 30 * 60_000;
-const OFFSET_MAX_MS = 86_400_000;
-const OFFSET_TTL_MS = 6 * 3_600_000;
-/** The relay's clock offset as last measured on this phone (localStorage `island.liveOffset` = `{off, at}`: `at` the
- *  device's clock when measured) while it's fresh, else 0. */
-function keptOffset(): { off: number; at: number } {
-  const now = Date.now();
-  const o = readJson<{ off?: unknown; at?: unknown }>(localKV(), LIVE.offset);
-  const ok = o && typeof o.off === 'number' && Number.isFinite(o.off) && Math.abs(o.off) < OFFSET_MAX_MS && typeof o.at === 'number' && o.at <= now && now - o.at < OFFSET_TTL_MS;
-  return ok ? { off: o.off as number, at: o.at as number } : { off: 0, at: 0 };
-}
-
 /** Retry delay after `n` consecutive failures (n ≥ 0), ±25 %; `r` in [0, 1). */
 export const backoff = (n: number, r?: number): number => backoffMs(n, BACKOFF, r);
-
-/** The best clock offset from (rtt, offset) samples: the shortest round trip's. */
-export function bestOffset(samples: readonly { rtt: number; off: number }[]): number {
-  let best: { rtt: number; off: number } | null = null;
-  for (const s of samples) if (!best || s.rtt < best.rtt) best = s;
-  return best ? best.off : 0;
-}
 
 function documentEnv(): LiveEnv {
   const doc = typeof document !== 'undefined' ? document : null;
@@ -355,98 +265,39 @@ export function createLive(o: LiveOptions): Live {
   /** The relay's clock less the device's: the last one measured, kept across reloads, so what this phone stamps before
    *  the first welcome (a layout or a room op made offline, or in the second after opening) is on the relay's clock
    *  too: a device clock running fast can't win every conflict with it. */
-  const was = keptOffset();
-  let offset = was.off;
-  let savedOffset = offset, savedAt = was.at;
-  const keepOffset = () => {
-    const now = Date.now();
-    if (Math.abs(offset - savedOffset) < OFFSET_KEEP_MS && now >= savedAt && now - savedAt < OFFSET_REFRESH_MS) return;
-    savedOffset = offset;
-    savedAt = now;
-    writeJson(localKV(), LIVE.offset, { off: Math.round(offset), at: now });
-  };
+  const clock = keptOffset();
+  let offset = clock.off;
+  const keepOffset = () => clock.keep(offset);
   /** The last shared-world change heard (the hello's `since`): read when the page loads, so a later open hears the day. */
   let lastWorld = since.get(Date.now());
-  const subs = new Set<(m: Relayed) => void>();
-  const changeSubs = new Set<(c: SheetChange) => void>();
-  const changed = (c: SheetChange) => {
-    for (const f of changeSubs) safe(() => f(c));
-  };
-  const statusSubs = new Set<(s: LiveStatus) => void>();
+  const heard = emitter<Relayed>('live');
+  const changes = emitter<SheetChange>('live');
+  const changed = changes.emit;
+  const statuses = emitter<LiveStatus>('live');
   /** Kept intents sent (or not yet: offline) and not acked, by their sequence number, in order: they go again after a
-   *  reconnect (the relay knows a resend by its number). A walk replaces the walk before it. */
-  const outbox = new Map<number, Out>();
-  const kept = (e: KeptOut): Out => ({ m: e.m, d: e.d, at: 0, due: Infinity, n: 0, tries: typeof e.n === 'number' ? e.n : 0, off: false, busy: false });
-  // what a reload or a kill left unsent (≤ OUTBOX_MAX): it goes after the first welcome, as a reconnect's would
-  let keptKey = o.key();
-  for (const e of store.get(keptKey).slice(-OUTBOX_MAX)) outbox.set(e.c, kept(e));
-  let seq = Math.max(0, ...outbox.keys());
-  /** Two tabs, one stored outbox: the numbers it held as this tab last read or wrote it, and those this tab took out
-   *  since (acked, dropped) that another tab's copy may still hold. */
-  let stored = new Set(outbox.keys());
-  const gone = new Set<number>();
-  const forget = (c: number) => {
-    outbox.delete(c);
-    gone.add(c);
-    if (gone.size > 4 * OUTBOX_MAX) gone.delete(gone.values().next().value!);
-  };
-  /** The stored outbox as another tab left it, merged into mine: what it took out (acked on its socket) goes here too,
-   *  what it added comes in (sent on my socket if it's up; the room acks a repeat of one without relaying it twice). */
-  const adopt = (es: readonly KeptOut[]) => {
-    const there = new Set(es.map((e) => e.c));
-    for (const c of [...outbox.keys()]) if (stored.has(c) && !there.has(c)) outbox.delete(c);
-    const fresh: Out[] = [];
-    for (const e of es) {
-      if (outbox.has(e.c) || gone.has(e.c)) continue;
-      const k = kept(e);
-      outbox.set(e.c, k);
-      fresh.push(k);
-      if (e.c > seq) seq = e.c;
-    }
-    stored = there;
-    if (st.connected) for (const k of fresh) put(k, Date.now(), ACK_MS);
-    if (fresh.length && !ackTimer) armAcks();
-  };
-  /** Paired again as someone else (the pairing page: the same page, this one socket, which the backend's reset stops
-   *  and starts again): the outbox is that person's, never the last one's sent or kept under the new key, and a socket
-   *  the last key said hello on goes. */
-  const rekey = (): void => {
-    const key = o.key();
-    if (key === keptKey) return;
-    keptKey = key;
-    outbox.clear();
-    gone.clear();
-    for (const e of store.get(key).slice(-OUTBOX_MAX)) outbox.set(e.c, kept(e));
-    stored = new Set(outbox.keys());
-    seq = Math.max(seq, ...outbox.keys());
-    if (ws) drop(1000, 'rekey');
-  };
-  /** The outbox written once per burst of changes (another tab's entries since merged in first, never written over). */
-  let saving = false;
-  const save = () => {
-    if (saving) return;
-    saving = true;
-    queueMicrotask(() => {
-      saving = false;
-      rekey();
-      const key = keptKey;
-      adopt(store.get(key));
-      store.set(key, [...outbox].map(([c, e]) => ({ c, m: e.m, d: e.d, ...(e.tries ? { n: e.tries } : {}) })));
-      stored = new Set(outbox.keys());
-    });
-  };
-  const nextSeq = () => (seq = Math.max(Date.now(), seq + 1));
+   *  reconnect (the relay knows a resend by its number). A walk replaces the walk before it. Another tab's added ones
+   *  go on my socket if it's up; paired again as someone else, a socket the last key said hello on goes. */
+  const box = new Outbox(store, o.key, {
+    fresh: (outs) => {
+      if (st.connected) for (const k of outs) put(k, Date.now(), ACK_MS);
+      if (outs.length && !ackTimer) armAcks();
+    },
+    rekeyed: () => void (ws && drop(1000, 'rekey'))
+  });
+  const outbox = box.items;
+  const forget = (c: number) => box.forget(c);
+  const save = () => box.save();
   const mx: LiveMetrics = { sent: 0, sentBytes: 0, recv: 0, recvBytes: 0, resent: 0, ackMs: [], pending: 0, held: 0, unacked: 0, closed: 0, busy: 0 };
   let sx = noCounts();
-  const rejoinSubs = new Set<(who: Who) => void>();
-  const ackSubs = new Set<(i: Intent, ok: boolean, t: number) => void>();
-  const dropSubs = new Set<(i: Intent) => void>();
+  const rejoins = emitter<Who>('live');
+  const acked = emitter<[Intent, boolean, number]>('live');
+  const drops = emitter<Intent>('live');
   let sgAt: (() => SgAt | null) | null = null;
   /** A kept intent given up on (no ack): out, and told. */
   const giveUp = (c: number) => {
     const o = outbox.get(c);
     forget(c);
-    if (o) for (const f of dropSubs) safe(() => f(o.m));
+    if (o) drops.emit(o.m);
   };
   let resend: ReturnType<typeof setTimeout>[] = [];
   /** When the socket last heard anything (liveness), the pong's wait after a probe, the acks' look. */
@@ -460,7 +311,7 @@ export function createLive(o: LiveOptions): Live {
     const next = { ...st, ...s };
     if (next.connected === st.connected && next.me === st.me && next.peer === st.peer && next.rec === st.rec && next.here.join() === st.here.join() && sameGone(next.gone, st.gone) && next.mine === st.mine && JSON.stringify(next.peers) === JSON.stringify(st.peers)) return;
     st = next;
-    for (const f of statusSubs) safe(() => f(st));
+    statuses.emit(st);
   };
 
   const clearTimers = () => {
@@ -714,7 +565,7 @@ export function createLive(o: LiveOptions): Live {
    *  Without `me` at all (the demo's and the tests' relays), none. */
   function connect() {
     if (ws || ticketing || !wanted()) return;
-    rekey();
+    box.rekey();
     const key = o.key();
     if (!o.me) return open(null, key);
     const who = o.me(), g = gen;
@@ -834,14 +685,14 @@ export function createLive(o: LiveOptions): Live {
           if (o.at) mx.ackMs = [...mx.ackMs, Date.now() - o.at].slice(-ACKS_KEPT);
           armAcks();
           // (refused: a claim already made, a race lost whose winner this phone never heard, the room's ring past it)
-          for (const f of ackSubs) safe(() => f(o.m, m.ok, m.t));
+          acked.emit([o.m, m.ok, m.t]);
           return;
         }
         case 'replay':
           // the day so far, in the room's order (mine too: folding my own again changes nothing)
           for (const r of m.es) {
             if (isStored(r) && r.t > lastWorld) since.set((lastWorld = r.t));
-            for (const f of subs) safe(() => f(r));
+            heard.emit(r);
           }
           return;
         case 'hb':
@@ -865,7 +716,7 @@ export function createLive(o: LiveOptions): Live {
           // (when they left: the relay's clock, the same on every phone)
           const { [m.who]: _was, ...gone } = st.gone ?? {};
           setStatus({ here, peer: peerOf(st.me, here), gone: m.on ? gone : { ...gone, [m.who]: m.t } });
-          if (back) for (const f of rejoinSubs) safe(() => f(m.who));
+          if (back) rejoins.emit(m.who);
           return;
         }
         case 'ver': {
@@ -898,7 +749,7 @@ export function createLive(o: LiveOptions): Live {
           const rk = kindKey('r', m.kind);
           if (rk) sx[rk]++;
           if (isStored(m) && m.t > lastWorld) since.set((lastWorld = m.t));
-          for (const f of subs) safe(() => f(m));
+          heard.emit(m);
           // a high-five heard: the one the room held for me (if it's this one) goes
           if (m.kind === 'highfive') raw({ v: LIVE_V, kind: 'got', at: m.at });
       }
@@ -966,7 +817,7 @@ export function createLive(o: LiveOptions): Live {
       // back in front (pageshow, focus): a socket that looks open is asked whether it still is
       const offWake = env.wake?.(() => (st.connected ? probe() : react()));
       // another tab's write of the outbox we share
-      const offStore = store.watch?.(() => (rekey(), adopt(store.get(keptKey))));
+      const offStore = box.watch();
       // the page going (sync/log.ts leaving: hidden, pagehide): the hide and the socket's end said before the log's
       // last batch goes, not after it (whichever visibilitychange listener ran first, the phone's ws.close went with
       // the next session's batch, or never: 17 % of A's missing, 2026-11-22)
@@ -1003,7 +854,7 @@ export function createLive(o: LiveOptions): Live {
       }
       const sk = kindKey('s', i.kind);
       if (sk) sx[sk]++;
-      const c = kept ? nextSeq() : undefined;
+      const c = kept ? box.nextSeq() : undefined;
       const m: Sent = { v: LIVE_V, ...(c !== undefined ? { c } : {}), ...i };
       const s = JSON.stringify(m);
       if (s.length > MAX_BYTES || !parseClient(s)) return false;
@@ -1019,37 +870,22 @@ export function createLive(o: LiveOptions): Live {
       // (one the buffer turned away goes as it drains: on its way all the same)
       return went || (e.off && outbox.has(c));
     },
-    on(fn) {
-      subs.add(fn);
-      return () => void subs.delete(fn);
-    },
-    onChange(fn) {
-      changeSubs.add(fn);
-      return () => void changeSubs.delete(fn);
-    },
+    on: heard.on,
+    onChange: changes.on,
     onStatus(fn) {
-      statusSubs.add(fn);
+      const off = statuses.on(fn);
       safe(() => fn(st));
-      return () => void statusSubs.delete(fn);
+      return off;
     },
     status: () => st,
     serverNow: () => Date.now() + offset,
     metrics: () => ({ ...mx, pending: outbox.size, held: [...outbox.values()].filter((o) => o.off).length }),
-    onAck(fn) {
-      ackSubs.add(fn);
-      return () => void ackSubs.delete(fn);
-    },
-    onDrop(fn) {
-      dropSubs.add(fn);
-      return () => void dropSubs.delete(fn);
-    },
+    onAck: (fn) => acked.on(([i, ok, t]) => fn(i, ok, t)),
+    onDrop: drops.on,
     sgAt(fn) {
       sgAt = fn;
     },
-    onRejoin(fn) {
-      rejoinSubs.add(fn);
-      return () => void rejoinSubs.delete(fn);
-    }
+    onRejoin: rejoins.on
   };
 
   /** The outbox's first to go when it's full: its oldest layout op, else its oldest. */
@@ -1063,23 +899,6 @@ export function createLive(o: LiveOptions): Live {
  *  answer to a probe), its welcome late or stuck, another key, stopped, or closed from the other end (the relay, the
  *  network). */
 type CloseWhy = 'hidden' | 'offline' | 'stale' | 'late' | 'stuck' | 'rekey' | 'stop' | 'closed';
-
-/** A kept intent waiting for its ack (the outbox's): `at` when it last went (0: not yet), `due` when its ack is
- *  overdue, `n` how often it went again on this socket. */
-interface Out {
-  m: Sent;
-  /** The Tokyo day it was made on (the relay's clock): another day's is that day's, gone. */
-  d: number;
-  at: number;
-  due: number;
-  n: number;
-  /** How often its ack went overdue on a socket that was alive, across sockets and reloads (kept: KeptOut `n`). */
-  tries: number;
-  /** Turned away by the socket's buffer while connected: never on the wire, waiting for it to drain (put, drain). */
-  off: boolean;
-  /** The room said `busy` for it: its next resend is no try. */
-  busy: boolean;
-}
 
 /** Whether two `gone`s say the same. */
 const sameGone = (a: Gone | undefined, b: Gone | undefined): boolean =>

@@ -111,7 +111,8 @@ export abstract class Synced<E extends { who: Who }, O extends object, N> {
     return this.last;
   }
 
-  /** My op to the relay (the partner sees it at once). */
+  /** My op to the relay (the partner sees it at once). The three books' ops (decor, tent, layout) all go as the wire's
+   *  `decor` kind (live-protocol.ts DecorWire, by their `sc`: checked there as it's relayed), its type the protocol's own. */
   protected send(op: O): void {
     this.relay?.send({ kind: 'decor', ...op } as never);
   }

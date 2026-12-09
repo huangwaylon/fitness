@@ -27,7 +27,7 @@ export const islandKit = {
 export const bindIslandKit = (k: Kit): void => void (kit = k);
 
 /** Where a bare page's figures come from (routes/gym: never お金's pages). */
-export const islandKitLoader = (loader: () => Promise<Kit>): void => void (load = once(loader));
+export const bindIslandKitLoader = (loader: () => Promise<Kit>): void => void (load = once(loader));
 
 /** A screen that draws one: loaded now unless bound, on its way, or the page has no loader (a failed load, offline, is
  *  asked for again by the next screen; the screen meanwhile draws without them). */

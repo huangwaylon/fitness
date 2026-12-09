@@ -15,7 +15,7 @@
 // warm.ts (the warm-up); types.ts the shapes.
 import { Color, Frustum, Matrix4, PerspectiveCamera, Scene, Vector3, type Mesh, type Sphere } from 'three';
 import { DPR_MOVING, endRenderer, makeRenderer } from '../world3d/stage.ts';
-import { FPS } from '#lib/store/frameRate.ts';
+import { FPS } from '#lib/ui-state/frameRate.ts';
 import { along, boxCorners, orbitAt, roomScreen, roomView, type Insets } from '../rooms/view.ts';
 import { orbitCam } from '../rooms/orbitCam.ts';
 import { blinkTimer, fpvOf, gpuMem, hopNow } from '../rooms/roomCore.ts';

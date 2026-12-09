@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LIVE_URL, backoff, bestOffset, createLive, deviceId, type KeptOut, type Live, type LiveEnv, type LiveStatus, type OutboxStore, type SinceStore } from './live.ts';
+import { LIVE_URL, backoff, createLive, deviceId, type Live, type LiveEnv, type LiveStatus } from './live.ts';
+import { bestOffset } from './liveClock.ts';
+import type { KeptOut, OutboxStore, SinceStore } from './liveOutbox.ts';
 import { dayStart, LIVE_REV, LIVE_V, tokyoDayNum, type Relayed } from '../contract/live-protocol.ts';
 import { configureStorage, LIVE, type KV } from './storage.ts';
 import { ROOM_PROTOCOL, ticketOwner } from '../contract/ticket.ts';

@@ -51,7 +51,7 @@ export function clearLog(): void {
 }
 
 /** The log, as it loads (log.ts, once): the held calls handed to it in order. */
-export function attachLog(r: Real): void {
+export function logSink(r: Real): void {
   real = r;
   for (const f of held.splice(0)) f(r);
 }

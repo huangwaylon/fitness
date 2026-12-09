@@ -10,7 +10,7 @@
   import { lazyComponent } from '#lib/ui-state/lazyComponent.svelte.ts';
   import { anyLazySheetOpen } from '#lib/ui-state/lazySheet.svelte.ts';
   import { emit } from '#lib/ui-state/bus.svelte.ts';
-  import Bubble from '#lib/components/ui/Bubble.svelte';
+  import Bubble from '#lib/components/characters/Bubble.svelte';
   import Hud from '#lib/components/island/Hud.svelte';
   import HudCoins from '#lib/components/island/HudCoins.svelte';
   import { week } from '#lib/store/week.svelte.ts';

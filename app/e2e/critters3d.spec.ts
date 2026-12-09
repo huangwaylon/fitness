@@ -6,7 +6,7 @@
 // says where each model is (__world3d.where: its spot, its fade, its scale), sampled every frame in the page.
 import { expect, test, type Page } from './fixtures.ts';
 import { castIn, float, is3d, w3 } from './island.ts';
-import { FPS } from '../src/lib/store/frameRate.ts';
+import { FPS } from '../src/lib/ui-state/frameRate.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
@@ -71,7 +71,7 @@ async function sampleFirst(page: Page, prefix: string, ms: number): Promise<() =
 }
 
 /** The biggest move between two frames drawn (u), as speed in u per 60th of a second (a slow frame of a busy runner
- *  moves it further: speed, not a jump). The game draws at most 30 a second (store/frameRate.ts, its due(): ~27 ms
+ *  moves it further: speed, not a jump). The game draws at most 30 a second (ui-state/frameRate.ts, its due(): ~27 ms
  *  apart at the least) and the samplers keep only frames it drew (its frame count moved): a 30th's move seen a
  *  60th after the last (the page's rAF and the engine's in either order) is still one frame's, not twice the speed. */
 const maxStep = (s: Sample[]) => {

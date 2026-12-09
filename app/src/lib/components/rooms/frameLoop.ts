@@ -4,7 +4,7 @@
 // draw (and counts its cost: `log.drew`, the budget checks' own measure); then another frame at once (`more`), else
 // its rest rate (`ambient` frames a second; 0: none) and `idle` (what changes while still: the faces' blinks, a timer).
 // Shown again or a lost context back: a frame, and the engine's own (`shown`, `restored`).
-import { FPS } from '#lib/store/frameRate.ts';
+import { FPS } from '#lib/ui-state/frameRate.ts';
 import { pacer } from '../world3d/pace.ts';
 import { watchContext } from '../world3d/stage.ts';
 import { entryHold, frameLog, onShown } from './roomCore.ts';

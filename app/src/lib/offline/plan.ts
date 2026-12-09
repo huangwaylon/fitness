@@ -5,8 +5,6 @@
 // 1 km of its places. A trail (USGS or GSI raster): z12–13 within 3 km of its track, z14–16 within 1 km, and a Japan
 // trail's reference trails (hiking/net.ts: never precached, so saved with its area). The zooms are the tiles' own (a
 // 256 px raster tile at z shows at the map's z − 1).
-import { netPath } from '#lib/hiking/net.ts';
-import { TRAIL_SLUGS } from '#lib/hiking/slugs.ts';
 
 export type Source = 'ofm' | 'usgs' | 'gsi';
 /** [lon, lat] */
@@ -152,10 +150,9 @@ export function planTrip(trip: { id: string; bbox: readonly [number, number, num
 }
 
 /** A trail's area (its region's topo): within 3 km of the track at z12–13, 1 km at z14–16 (GSI's stop there too,
- *  though its map goes to 18); a Japan trail of the guide's, its net file too (a registered hike has none). */
-export function planTrail(slug: string, region: 'us' | 'jp', pts: readonly (readonly number[])[]): Plan {
+ *  though its map goes to 18); `files` saved with it (a Japan trail of the guide's: its net file, hiking/net.ts). */
+export function planTrail(slug: string, region: 'us' | 'jp', pts: readonly (readonly number[])[], files: string[] = []): Plan {
   const line = pts.map((p): LonLat => [p[0], p[1]]);
-  const files = region === 'jp' && (TRAIL_SLUGS as readonly string[]).includes(slug) ? [netPath(slug)] : [];
   return build(`trail-${slug}`, region === 'us' ? 'usgs' : 'gsi', [
     { zooms: [12, 13], km: 3, lines: [line] },
     { zooms: [14, 15, SAVED_MAX_Z], km: 1, lines: [line] }

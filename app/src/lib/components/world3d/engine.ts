@@ -10,7 +10,7 @@
 //   The things: NH's models (things.ts); the villagers and what has no model yet: cards (cards.ts).
 //   The lights: lights.ts (always-on emissive and halos, faded point lights); the time of day's: look.ts. Shadows on by
 //   default.
-//   The frames: the frame rate (30: store/frameRate.ts) while anything moves; while only the
+//   The frames: the frame rate (30: ui-state/frameRate.ts) while anything moves; while only the
 //   ambience does (the water, the season's fall, a fire's flicker, a sleeper's zzz, a blink) `ambient` a second (30 at
 //   most; a software renderer's few; REST_FPS at rest: REST_MS), the water's only while some
 //   is on screen; none when nothing does, none hidden or paused (a sheet over the island). The
@@ -34,7 +34,7 @@ import { drawOff } from '#lib/ui-state/testMode.ts';
 import { DPR_MOVING, endRenderer, makeRenderer, watchContext } from './stage.ts';
 import { DECAY_MS, DECAY_OUT_MS, STOP_V, rubber } from '#lib/touch.ts';
 import { releaseAll, resourcesOf } from './release.ts';
-import { FPS } from '#lib/store/frameRate.ts';
+import { FPS } from '#lib/ui-state/frameRate.ts';
 import { critWant, pace as critters, pacer } from './pace.ts';
 import type { BootWait } from './boot.ts';
 import type { LOG_ACTIVE_TAGS } from '#lib/contract/log.ts';

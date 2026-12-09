@@ -13,7 +13,7 @@
   import Avatar from '../characters/Avatar.svelte';
   import Emote from '../characters/Emote.svelte';
   import Bells from '../ui/Bells.svelte';
-  import Bubble from '../ui/Bubble.svelte';
+  import Bubble from '../characters/Bubble.svelte';
   import NavButton from '../ui/NavButton.svelte';
   import Jar from '../island/Jar.svelte';
   import { walletFill } from '../wallet/fill.ts';

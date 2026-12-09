@@ -20,7 +20,7 @@ import {
   type LogBatch, type LogData, type LogEventIn, type LogEventName, type LogLevel, type LogSheet
 } from '#lib/contract/log.ts';
 import { DEVICE, getKey, LIVE } from './storage.ts';
-import { attachLog, isLeaving, logId, renewSession, sessionId } from './logLite.ts';
+import { logSink, isLeaving, logId, renewSession, sessionId } from './logLite.ts';
 import { quietSink } from '#lib/quiet.ts';
 import { keyedSink } from '#lib/keyed.ts';
 import { isStandalone } from '#lib/standalone.ts';
@@ -719,4 +719,4 @@ export function startLog(o: LogStart): () => void {
 }
 
 // (the calls the first load made before this module loaded, and every one from now: logLite.ts)
-attachLog({ log, count, routeError, persistLog, clearLog });
+logSink({ log, count, routeError, persistLog, clearLog });

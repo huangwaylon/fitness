@@ -10,7 +10,7 @@
   import { t, i18n, setLocale } from '#lib/i18n/index.ts';
   import '#lib/i18n/visitors.ts'; // the guard's line (the visitors' catalog)
   import '#lib/i18n/sheets.ts';
-  import Bubble from '#lib/components/ui/Bubble.svelte';
+  import Bubble from '#lib/components/characters/Bubble.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import OfficialArt from '#lib/components/characters/OfficialArt.svelte';
   import { withKeyboardInset } from '#lib/components/ui/keyboardInset.svelte.ts';

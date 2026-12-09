@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compactRows } from './compact.ts';
-import { foldEvents, latestIslandDay, reduce } from './state.ts';
+import { foldEvents, reduce, type State } from './state.ts';
 import { buildWeekView } from './week.ts';
 import { bellsLedger } from './bells.ts';
 import { dayDetail } from './history.ts';
@@ -169,9 +169,11 @@ describe('compactRows: the island days', () => {
     const small = compactRows(rows, Date.parse('2026-11-01T04:00:00.000Z'));
     expect(small.events.map((r) => r[2])).toEqual(['t1', 'b1', 'a2']);
     const s = reduce(small);
-    expect(latestIslandDay(s.islandDays, 'A', '2026-11-01')?.data.taken).toEqual(['w1', 'w2']);
-    expect(latestIslandDay(reduce(rows).islandDays, 'A', '2026-11-01')?.data.taken).toEqual(['w1', 'w2']);
-    expect(latestIslandDay(s.islandDays, 'B', '2026-11-02')).toBeNull();
+    // (a person's day: its latest row wins)
+    const latest = (days: State['islandDays'], person: string, date: string) => days.filter((r) => r.person === person && r.data.date === date).sort((a, b) => a.at - b.at).at(-1) ?? null;
+    expect(latest(s.islandDays, 'A', '2026-11-01')?.data.taken).toEqual(['w1', 'w2']);
+    expect(latest(reduce(rows).islandDays, 'A', '2026-11-01')?.data.taken).toEqual(['w1', 'w2']);
+    expect(latest(s.islandDays, 'B', '2026-11-02')).toBeNull();
     // a bad row is ignored
     expect(reduce({ metrics: [], events: [['2026-11-01T05:00:00.000Z', 'A', 'x', 'island', '{"date":"2026-11-01"}']] }).islandDays).toEqual([]);
   });

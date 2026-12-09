@@ -3,14 +3,14 @@
   /** A lasting banner in the toasts' slot (英語すごろく's invitation: the root layout binds it, so the kit imports no
    *  feature), under a toast shown there (`below`). */
   let lasting = $state<Component<{ below?: boolean }> | null>(null);
-  export const hostBanner = (c: Component<{ below?: boolean }>): void => void (lasting = c);
+  export const bindBanner = (c: Component<{ below?: boolean }>): void => void (lasting = c);
 </script>
 
 <script lang="ts">
   // The one banner (toasts.current, ui-state/toast.svelte.ts). Mounted by the shell (AppShell, always) and by every open
   // sheet; the `active` one draws it: the topmost open sheet's, inside its <dialog> (Sheet.svelte), so its 取り消す stays
   // tappable while a modal is up, else the shell's. A sheet closing hands it to the next host (the sheet under it, else
-  // the shell's) with its time left: an undo outlives the sheet it was made in. A lasting banner with it (hostBanner: on
+  // the shell's) with its time left: an undo outlives the sheet it was made in. A lasting banner with it (bindBanner: on
   // every screen, under a toast in the same slot), but while お金 shows (toasts.plain: its banners plain, no island in
   // them; the invitation is back when it closes).
   // Each host is a live region mounted before any banner comes (VoiceOver reads a banner added into one; a region added

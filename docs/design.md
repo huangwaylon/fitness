@@ -243,7 +243,7 @@ into a newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/h
 
 ### Frame rate
 
-≤ **30** fps (`store/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
+≤ **30** fps (`ui-state/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
 **At rest** **12** fps (engine.ts REST_FPS), the museum 15; critters drop to 12 after 15 s (CRIT_CALM_MS). One renderer
 (`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`).
 
@@ -490,7 +490,7 @@ every goal; a sky tap adds one; ≤ 4 bursts.
 
 ## Chrome and tokens
 
-- **Dialogue** (`ui/Bubble.svelte`): an `aria-live` mirror. **Banner** (`ui/Toast.svelte`): one at a time, wrapped by
+- **Dialogue** (`characters/Bubble.svelte`): an `aria-live` mirror. **Banner** (`ui/Toast.svelte`): one at a time, wrapped by
   phrase (`i18n/phrases.ts`); undo and retry as the bottom snackbar over `FLOOR` (`UNDO_MS`). English in Japanese copy
   has `lang="en"`.
 - **Buttons:** primary leaf, secondary cream, selected yuzu, disabled sunk; "can't now" = `aria-disabled`.

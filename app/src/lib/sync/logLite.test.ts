@@ -21,7 +21,7 @@ describe('logLite', () => {
       persistLog: () => void got.push(['persist']),
       clearLog: () => void got.push(['clear'])
     };
-    lite.attachLog(fake as never);
+    lite.logSink(fake as never);
     expect(got).toEqual([['count', 'act:a'], ['log', 'queue.retry', { n: 1 }, 2], ['routeError', 'boom', '/money/', 'app']]);
     lite.count('act:b');
     lite.persistLog();
@@ -33,7 +33,7 @@ describe('logLite', () => {
     const lite = await import('./logLite.ts');
     for (let i = 0; i < 100; i++) lite.count(`act:${i}`);
     const got: string[] = [];
-    lite.attachLog({ count: (k: string) => void got.push(k) } as never);
+    lite.logSink({ count: (k: string) => void got.push(k) } as never);
     expect(got).toHaveLength(64);
     expect(got[0]).toBe('act:0');
   });
@@ -46,7 +46,7 @@ describe('logLite', () => {
     lite.clearLog();
     expect(kv.has(LIVE.log)).toBe(false);
     const got: string[] = [];
-    lite.attachLog({ count: (k: string) => void got.push(k) } as never);
+    lite.logSink({ count: (k: string) => void got.push(k) } as never);
     expect(got).toEqual([]); // (the old person's held calls went with it)
     vi.unstubAllGlobals();
   });

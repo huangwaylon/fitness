@@ -80,8 +80,8 @@ const ALLOW: Record<string, string[]> = {
   // 保存した場所 (docs/places.md): the list's search, hours and store, pure but for the copy and the fetch; the food
   // search's key (food/text.ts), the payload's contract, a locale's type, the phone's key and the relay's URL (sync)
   places: ['contract', 'food', 'i18n', 'sync'],
-  // (hiking: a trail's net file saved with its area, plan.ts planTrail)
-  offline: ['travel', 'sync', 'hiking'],
+  // the offline map areas (plan, save, the saved list): a name's text pair (contract/pack.ts L), the phone's storage and log
+  offline: ['contract', 'sync'],
   // ボット's ジム (docs/bots.md): the gym bot's /status, read and worded for its page, and its
   // /gym/config with the member key (the guards: contract/guards.ts)
   gym: ['i18n', 'sync', 'contract', 'config', 'bots'],

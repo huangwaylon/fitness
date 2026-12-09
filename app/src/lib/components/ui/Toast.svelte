@@ -3,7 +3,7 @@
   import type { Who } from '#lib/types.ts';
   /** A person's face (characters/PersonFace.svelte: the app's shell binds it, so a bare page's toasts load no looks). */
   let personFace = $state<Component<{ person: Who; size: number }> | null>(null);
-  export const toastPersonFace = (c: Component<{ person: Who; size: number }>): void => void (personFace = c);
+  export const bindPersonFace = (c: Component<{ person: Who; size: number }>): void => void (personFace = c);
 </script>
 
 <script lang="ts">

@@ -2,7 +2,7 @@
 // save buttons (SaveButton.svelte: each area's save, and its 削除). A registry in localStorage
 // mirrors each area's manifest (save.ts), so an area whose cache Safari evicted is still listed, as gone. One save at a
 // time; it goes on while the phone shows anything else in the app (the page's), and a reload resumes it on the next tap.
-import type { L } from '#lib/travel/types.ts';
+import type { L } from '#lib/contract/pack.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { overCaps, TOTAL_CAP_BYTES, type Plan, type Source } from './plan.ts';
 import { deleteArea, readManifest, saveArea, type Manifest } from './save.ts';
