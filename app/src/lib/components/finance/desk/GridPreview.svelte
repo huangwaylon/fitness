@@ -3,7 +3,7 @@
   // balance before → after, the first few rows' change, and every cell the record would refuse (which row, which column,
   // what was there, why) with a box to put it right: the plan is made again as it's typed. The verb sends it as ONE
   // batch (all or none); nothing is sent while a cell is wrong.
-  import Sheet from '../../ui/Sheet.svelte';
+  import ConfirmSheet from '../../ui/ConfirmSheet.svelte';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX } from './batches.ts';
   import { sendable, type GridPlan, type Write } from './gridPlan.ts';
@@ -44,9 +44,9 @@
   }
 </script>
 
-<!-- a confirm (ui/Sheet's: no ✕, Cancel + the verb), centred (DeskApp's desk dialogs); its boxes put the plan right, and
+<!-- a confirm (ui/ConfirmSheet: no ✕, Cancel + the verb), centred (DeskApp's desk dialogs); its boxes put the plan right, and
      Cancel throws the whole change away by design (navNoDraft) -->
-<Sheet name="money.desk.grid" bind:open title={ask} onclose={onclose} confirm={{ verb: plan ? VERB[plan.kind] : '', onyes: send, disabled: !ok, yes: 'desk-grid-yes', no: 'desk-grid-no' }}>
+<ConfirmSheet name="money.desk.grid" bind:open title={ask} onclose={onclose} verb={plan ? VERB[plan.kind] : ''} onyes={send} disabled={!ok} yes="desk-grid-yes" no="desk-grid-no">
   {#if plan}
     <div class="pv" data-desk-grid-preview data-kind={plan.kind} data-count={plan.batch.ops.length} data-delta={delta} data-issues={plan.issues.length}>
       <p class="big"><strong>{plan.batch.ops.length} {plan.batch.ops.length === 1 ? 'row changes' : 'rows change'}</strong></p>
@@ -75,7 +75,7 @@
       <p class="soft small">⌘Z undoes it all at once</p>
     </div>
   {/if}
-</Sheet>
+</ConfirmSheet>
 
 <style>
   .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }

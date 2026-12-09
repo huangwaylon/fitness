@@ -51,7 +51,7 @@ const ISLAND_SCENE = 'src/lib/components/island/IslandScene.svelte';
 const APP_SHELL = 'src/routes/AppShell.svelte';
 /** お金's app's chunks it imports later (offline too: its worker precaches them with its first load): its sheets (a
  *  delete's confirmation, the entry form, 設定 with 定期の支出, a cost's form, 変更履歴: offline, its note) and the pairing. */
-const MONEY_LAZY = ['EntryForm', 'ConfirmSheet', 'SettingsSheet', 'TemplateForm', 'MoneyPair', 'HistorySheet'].map((c) => `src/lib/components/finance/${c}.svelte`);
+const MONEY_LAZY = ['EntryForm', 'FinConfirm', 'SettingsSheet', 'TemplateForm', 'MoneyPair', 'HistorySheet'].map((c) => `src/lib/components/finance/${c}.svelte`);
 type Chunk = { file: string; imports?: string[]; dynamicImports?: string[]; css?: string[] };
 const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'), 'utf8')) as Record<string, Chunk>;
 /** The client manifest's key of Kit's node for `page` (a path under src/routes). */

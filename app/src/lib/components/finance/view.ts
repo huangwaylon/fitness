@@ -59,7 +59,7 @@ export function dayLabel(d: string, today: string, labels: { today: string; yest
   return dtf(locale, d.slice(0, 4) === today.slice(0, 4) ? o : { ...o, year: 'numeric' }).format(utc(d));
 }
 
-/** A question before a destructive write (ConfirmSheet, over the sheet it came from): its title the question. */
+/** A question before a destructive write (FinConfirm, over the sheet it came from): its title the question. */
 export type Ask = { title: string; body: string; verb: string; onyes: () => void };
 
 /** The donut's slices (SummaryCard): the month's categories with a spend, biggest first as given, at

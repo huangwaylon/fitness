@@ -144,7 +144,7 @@ One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking 
   keyboard, the verb at its end; no キャンセル, no big card). An inline edit: キャンセル + its verb. A changed draft asks
   once on any way out (「入力した内容を破棄しますか？」 [編集を続ける] [破棄する]): Sheet `dirty`, `guardForm`
   (`ui/discard.svelte.ts`), a level's `dirty`; every Sheet with a text field declares one or `navNoDraft`. A confirm is
-  a Sheet `confirm`, no ✕, [キャンセル][verb], titled with the question and its object; the verb, never
+  a `ConfirmSheet` (ui/), no ✕, [キャンセル][verb], titled with the question and its object; the verb, never
   はい / いいえ. Only when irreversible, affecting someone else, bulk, or お金; else act at once with 取り消す (never
   both, no tap-twice). `ActionSheet`: actions + ✕, no キャンセル row; a follow-up replaces it in place (`swap`).
 - **Undo outlives the sheet:** closing never ends the banner; it moves to the next host (the sheet under, else the

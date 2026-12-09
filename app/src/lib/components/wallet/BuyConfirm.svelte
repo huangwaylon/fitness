@@ -2,7 +2,7 @@
   // Ask before spending: the reward's picture, name and price, and my wallet by my name before → after (「ウェイのベル
   // 53 → 33」). やめる beside the one CTA (買う！), as NH pairs every purchase; the page spends it and shows the banner with とりけす.
   //   <BuyConfirm item="snack" balance={31} payer="ウェイ" price={20} onconfirm={(item) => …} onclose={() => …} />
-  import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import Bells from '../ui/Bells.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import { itemArt } from './icons.ts';
@@ -35,8 +35,7 @@
   });
 </script>
 
-<Sheet bind:open title={t('wallet.buyTitle')} {onclose} name="buy"
-  confirm={{ verb: t('wallet.buy'), disabled: !shown || price > balance, sfx: 'self', onyes: () => shown && onconfirm(shown) }}>
+<ConfirmSheet bind:open title={t('wallet.buyTitle')} {onclose} name="buy" verb={t('wallet.buy')} disabled={!shown || price > balance} sfx="self" onyes={() => shown && onconfirm(shown)}>
   {#if shown}
     <div class="ask">
       <span class="ic"><OfficialArt key={itemArt(shown)} size="72px" /></span>
@@ -48,7 +47,7 @@
       </p>
     </div>
   {/if}
-</Sheet>
+</ConfirmSheet>
 
 <style>
   .ask { display: grid; justify-items: center; gap: 6px; padding: 0 0 8px; text-align: center; }

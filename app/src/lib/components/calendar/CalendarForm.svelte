@@ -10,7 +10,7 @@
   import type { ShareRow } from '#lib/contract/share.ts';
   import { t } from '#lib/i18n/index.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
-  import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { guardForm } from '../ui/discard.svelte.ts';
   import MonthChips from './MonthChips.svelte';
@@ -139,10 +139,9 @@
   {#if tried && problem}<p class="pb" role="alert" data-cal-problem={problem}><Phrases text={t(problem)} /></p>{/if}
 </form>
 
-<Sheet bind:open={asking} name="cal.remove" title={t('cal.removeAsk', { names: goneMarked.map((m) => m.name).join('、') })}
-  confirm={{ verb: t('cal.save'), danger: true, focusNo: true, yes: 'cal-remove-yes', onyes: () => void send() }}>
+<ConfirmSheet bind:open={asking} name="cal.remove" title={t('cal.removeAsk', { names: goneMarked.map((m) => m.name).join('、') })} verb={t('cal.save')} danger focusNo yes="cal-remove-yes" onyes={() => void send()}>
   <p class="ask" data-cal-remove-ask><Phrases text={t('cal.removeNote')} /></p>
-</Sheet>
+</ConfirmSheet>
 
 <style>
   .form { display: grid; gap: 18px; }

@@ -33,6 +33,7 @@
   import { BOOK_URL, at, type ActInput, type Clock, type Day, type DayAct } from '#lib/gym/contract.ts';
   import { shortDay, timeOf } from '#lib/i18n/when.ts';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import LoadError from '../ui/LoadError.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
@@ -427,16 +428,14 @@
   </div>
 </Sheet>
 
-<!-- the asks: Sheet confirms (no ✕, キャンセル + the verb; docs/design.md "Forms and confirms") -->
-<Sheet name="gym.stop" bind:open={askStop} title={t('gym.ctl.stopAsk')}
-  confirm={{ verb: t('gym.ctl.stop'), danger: true, focusNo: true, sfx: 'toggle-off', onyes: () => ((askStop = false), void send({ a: 'pause' })) }}>
+<!-- the asks: ConfirmSheets (no ✕, キャンセル + the verb; docs/design.md "Forms and confirms") -->
+<ConfirmSheet name="gym.stop" bind:open={askStop} title={t('gym.ctl.stopAsk')} verb={t('gym.ctl.stop')} danger focusNo sfx="toggle-off" onyes={() => ((askStop = false), void send({ a: 'pause' }))}>
   <p class="ask"><Phrases text={t('gym.ctl.stopNote')} /></p>
-</Sheet>
+</ConfirmSheet>
 
-<Sheet name="gym.reset" bind:open={askBulkReset} title={t('gym.bulk.resetAsk', { n: picked.length })}
-  confirm={{ verb: t('gym.bulk.resetYes'), danger: true, focusNo: true, onyes: () => ((askBulkReset = false), void bulk('reset')) }}>
+<ConfirmSheet name="gym.reset" bind:open={askBulkReset} title={t('gym.bulk.resetAsk', { n: picked.length })} verb={t('gym.bulk.resetYes')} danger focusNo onyes={() => ((askBulkReset = false), void bulk('reset'))}>
   <p class="ask"><Phrases text={t('gym.bulk.resetNote', { n: selAnnounced })} /></p>
-</Sheet>
+</ConfirmSheet>
 
 <Sheet bind:open={bulkRangeOpen} title={t('gym.bulk.rangeTitle', { n: picked.length })} name="gym.bulk">
   <div class="isheet" data-gym-bulk-range>

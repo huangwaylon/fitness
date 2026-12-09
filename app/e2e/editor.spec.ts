@@ -131,7 +131,7 @@ for (const as of ['A', 'G'] as const)
     await expect.poll(size).toBe(before + 1);
     await page.keyboard.press('Escape');
     const ask = page.locator('[data-reset-ask]'), yes = page.locator('[data-confirm-reset]'), word = page.locator('[data-reset-word]');
-    // a Sheet confirm: the question its title, no ✕, キャンセル the default (focused); リセットする off till the word is typed whole
+    // a ConfirmSheet: the question its title, no ✕, キャンセル the default (focused); リセットする off till the word is typed whole
     await page.locator('[data-reset]').click();
     await expect(ask).toContainText('置いたものはすべて元に戻ります');
     const dlg = page.locator('dialog[open]', { has: ask });

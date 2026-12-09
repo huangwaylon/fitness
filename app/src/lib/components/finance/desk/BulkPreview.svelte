@@ -1,7 +1,7 @@
 <script lang="ts">
   // A bulk change asked first (DeskApp.svelte): how many rows, the balance before → after, the first few rows' change;
   // a delete only once "delete" is typed. The verb sends the batch as one group (all or none).
-  import Sheet from '../../ui/Sheet.svelte';
+  import ConfirmSheet from '../../ui/ConfirmSheet.svelte';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX, type BulkPlan } from './batches.ts';
   import PlanSummary from './PlanSummary.svelte';
@@ -35,10 +35,9 @@
   }
 </script>
 
-<!-- a confirm (ui/Sheet's: no ✕, Cancel + the verb), centred (DeskApp's desk dialogs); the typed word has nothing to lose
+<!-- a confirm (ui/ConfirmSheet: no ✕, Cancel + the verb), centred (DeskApp's desk dialogs); the typed word has nothing to lose
      (navNoDraft) -->
-<Sheet name="money.desk.bulk" bind:open title={ask} onclose={onclose}
-  confirm={{ verb: plan?.destructive ? 'Delete' : 'Change', onyes: send, danger: !!plan?.destructive, disabled: !ok, focusNo: !!plan?.destructive, yes: 'desk-bulk-yes', no: 'desk-bulk-no' }}>
+<ConfirmSheet name="money.desk.bulk" bind:open title={ask} onclose={onclose} verb={plan?.destructive ? 'Delete' : 'Change'} onyes={send} danger={!!plan?.destructive} disabled={!ok} focusNo={!!plan?.destructive} yes="desk-bulk-yes" no="desk-bulk-no">
   {#if plan}
     <div class="pv" data-desk-preview data-count={plan.batch.ops.length} data-delta={delta}>
       <p class="big"><strong>{rows}</strong> · {plan.batch.label.replace(/ \(\d+\)$/, '')}</p>
@@ -54,7 +53,7 @@
       {/if}
     </div>
   {/if}
-</Sheet>
+</ConfirmSheet>
 
 <style>
   .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }

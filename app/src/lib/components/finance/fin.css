@@ -132,7 +132,7 @@
   content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, var(--tap-target)); height: max(100%, var(--tap-target)); transform: translate(-50%, -50%);
 }
 /* a form's destructive verb (an edit's 削除, a cost's 完全に削除, この端末を外す): red words on a plain full-width row,
-   last; a filled red is only a confirmation's verb (ConfirmSheet) */
+   last; a filled red is only a confirmation's verb (FinConfirm) */
 .fin .danger-row {
   display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--tap-target); padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line); border-radius: var(--r-row); background-color: var(--f-surface); color: var(--danger);

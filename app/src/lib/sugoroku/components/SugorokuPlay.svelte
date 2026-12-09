@@ -10,6 +10,7 @@
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import NavButton from '#lib/components/ui/NavButton.svelte';
   import Sheet from '#lib/components/ui/Sheet.svelte';
+  import ConfirmSheet from '#lib/components/ui/ConfirmSheet.svelte';
   import ActionSheet from '#lib/components/ui/ActionSheet.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
@@ -434,10 +435,9 @@
         <HowTo />
       </Sheet>
       <!-- (online: an end is everyone's, so the verb is the danger one, docs/design.md "Forms and confirms") -->
-      <Sheet bind:open={endOpen} title={s('endAsk')} name="sugoroku.end"
-        confirm={{ verb: s('end'), danger: mode === 'online', yes: 'sg-end-yes', no: 'sg-end-no', onyes: () => ((endOpen = false), act({ a: 'end' })) }}>
+      <ConfirmSheet bind:open={endOpen} title={s('endAsk')} name="sugoroku.end" verb={s('end')} danger={mode === 'online'} yes="sg-end-yes" no="sg-end-no" onyes={() => ((endOpen = false), act({ a: 'end' }))}>
         <p class="note centre" data-sg-end-note><Phrases text={mode === 'online' ? s('endNoteOnline') : s('endNote')} /></p>
-      </Sheet>
+      </ConfirmSheet>
     {:else if view === 'results' && g}
       <Results {g} {lastTotal} {shells} {lead} onagain={() => again(g)} />
     {:else if view === 'play'}

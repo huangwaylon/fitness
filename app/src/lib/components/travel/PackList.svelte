@@ -16,6 +16,7 @@
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Tick from '../ui/Tick.svelte';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import ActionSheet, { type Action } from '../ui/ActionSheet.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import Redacted from './Redacted.svelte';
@@ -232,10 +233,9 @@
 <!-- 編集's sheets: the app's alone (the viewer's list is read-only) -->
 {#if store}
   <ActionSheet name="pack.acts" bind:open={acting} title={targetName} groups={actions} onpick={picked} />
-  <Sheet name="pack.ask" bind:open={asking} title={askTitle}
-    confirm={{ verb: ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct'), danger: true, focusNo: true, onyes: yes }}>
+  <ConfirmSheet name="pack.ask" bind:open={asking} title={askTitle} verb={ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct')} danger focusNo onyes={yes}>
     {#if askNote}<p class="ask"><Phrases text={askNote} /></p>{/if}
-  </Sheet>
+  </ConfirmSheet>
   <Sheet bind:open={formOpen} title={formTitle} focusField name="pack.form" dirty={() => !!form && form.text !== was}
     verb={{ label: t('common.save'), disabled: !can, hook: 'pack-save', onclick: () => submit() }}>
     {#if form}

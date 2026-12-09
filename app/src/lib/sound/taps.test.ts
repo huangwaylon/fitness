@@ -145,14 +145,18 @@ function scan(): Tap[] {
       const tag = tagAt(markup, m.index);
       if (!TAPPABLE.test(tag) || (/^<a\b/.test(tag) && !/\shref=/.test(tag))) continue;
       const v = /\sdata-sfx=(?:"([^"]*)"|\{([^}]*)\})/.exec(tag);
+      // (ConfirmSheet's verb sounds its caller's `sfx`: counted at each <ConfirmSheet> below)
+      if (file === 'lib/components/ui/ConfirmSheet.svelte' && v?.[2]?.trim() === 'sfx') continue;
       // the branches of a ternary; a bare prop (`{sfx}`): its type's literals (`sfx?: 'back' | 'self'`)
       const union = v?.[2] !== undefined && /^\s*\w+\s*$/.test(v[2]) ? new RegExp(`\\s${v[2].trim()}\\??:\\s*('[^;]*)`).exec(src)?.[1] : undefined;
       const sfx = !v ? [] : v[1] !== undefined ? [v[1]] : [...(union ?? v[2]).matchAll(/(?:^|[?:|])\s*'([^']*)'/g)].map((x) => x[1]);
       out.push({ file, line: markup.slice(0, m.index).split('\n').length, tag: tag.split('\n')[0].slice(0, 90), sfx });
     }
-    // a Sheet confirm's verb (Sheet draws the button: its sound is the caller's `sfx`, else confirm)
-    for (const m of markup.matchAll(/\sconfirm=\{[^]*?\}\}/g))
-      out.push({ file, line: markup.slice(0, m.index).split('\n').length, tag: '<Sheet confirm>', sfx: [/\bsfx: '([^']*)'/.exec(m[0])?.[1] ?? 'confirm'] });
+    // a ConfirmSheet's verb (it draws the button: its sound is the caller's `sfx`, else confirm)
+    for (const m of markup.matchAll(/<ConfirmSheet\b/g)) {
+      const tag = tagAt(markup, m.index);
+      out.push({ file, line: markup.slice(0, m.index).split('\n').length, tag: '<ConfirmSheet>', sfx: [/\ssfx="([^"]*)"/.exec(tag)?.[1] ?? 'confirm'] });
+    }
   }
   return out;
 }

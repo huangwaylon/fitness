@@ -25,11 +25,8 @@
   // (settle). variant="full": the pop's column for the info sheets (docs/design.md "Unified kit": 旅行, 結婚式, 登山): the paper edge to
   // edge, body text in --font-body, the kit's scope (`.kit`); the sheet puts its own NavBar, one scroller and
   // a TabBar inside. The default (paper) is also the kit's form sheet: the fields, then 保存 (a leaf .btn) in `footer`;
-  // `focusField` puts the keyboard up on its first field. `confirm`: a paper sheet that asks (docs/design.md "Forms and
-  // confirms"): no ✕, and it draws the footer itself, キャンセル (paper) + the verb (leaf, or coral: `danger`), the verb
-  // wider (.two-cta); `disabled` sinks the verb (aria-disabled: the tap boops, onyes isn't called); `cancel` another word
-  // for キャンセル; `focusNo` focuses it on open (the safe default); `yes` / `no` the buttons' data hooks (data-confirm-yes /
-  // -no by default); `sfx` the verb's (default confirm). A backdrop tap or Esc still cancels.
+  // `focusField` puts the keyboard up on its first field. A sheet that asks is ConfirmSheet (no ✕, キャンセル + the verb:
+  // `asks`, its footer its own).
   // `keep`: the content stays mounted after a close (in the closed dialog: not drawn, no focus, no taps), so the next
   // opening shows it at once instead of building it again; a few at most (ui-state/keptSheets.ts: the least recently
   // opened let go, all of them when the page is hidden or on a lost WebGL context; `keep` false while closed lets it go
@@ -44,7 +41,7 @@
   // i18n key: a rename split the series).
   // A full-height sheet (top, pop, full) joins ui.up once its first frame is out: the island hides under it then; its
   // close ends the banner (an undo held by it goes out).
-  // A paper sheet is dragged down from its title bar to dismiss, as ✕ (a confirm's: キャンセル; ui/sheetSwipe.ts, its own
+  // A paper sheet is dragged down from its title bar to dismiss, as ✕ (a ConfirmSheet's: キャンセル; ui/sheetSwipe.ts, its own
   // chunk), nothing drawn for it; `swipe`: a grabber over its top edge too, and its content's `data-sheet-grip` (お金's
   // title bars) a grip (お金's alone: nav.test). Full-height sheets never. The discard question still stops a form's.
   // Esc is ‹ while a ‹ shows in it (the visible [data-nav-back] of its NavBar), else ✕; what's open inside takes it
@@ -71,20 +68,9 @@
   import { keepSheet, unkeepSheet } from '#lib/ui-state/keptSheets.ts';
   import { t } from '#lib/i18n/index.ts';
   import { provideDiscard } from './discard.svelte.ts';
-  import Self from './Sheet.svelte';
+  import ConfirmSheet from './ConfirmSheet.svelte';
   import { sinkSheet } from './sheetGhost.ts';
 
-  interface Confirm {
-    verb: string;
-    onyes: () => void;
-    danger?: boolean;
-    disabled?: boolean;
-    cancel?: string;
-    focusNo?: boolean;
-    sfx?: string;
-    yes?: string;
-    no?: string;
-  }
   interface Verb {
     label: string;
     onclick: () => void;
@@ -116,8 +102,8 @@
     footer?: Snippet;
     /** A form's one action, in the slim footer bar (instead of `footer`). */
     verb?: Verb;
-    /** A confirm: no ✕, its footer キャンセル + the verb (`true`: the caller draws that footer). */
-    confirm?: boolean | Confirm;
+    /** A question (ConfirmSheet's): no ✕; its footer キャンセル + the verb. */
+    asks?: boolean;
     /** On open, focus the first input / textarea / select (a form sheet: the keyboard comes up with it). */
     focusField?: boolean;
     /** Keep the content mounted after a close (the next opening at once). */
@@ -135,7 +121,7 @@
   }
   /** `timed`: its openings timed for the log, by this name; `name`: its usage counter's id (default: `timed`): one at least. */
   type Props = Base & ({ name: string; timed?: LogSheet } | { name?: string; timed: LogSheet });
-  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, stepBack = null, ondismiss, children, footer, confirm = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty, swipe = false, verb }: Props = $props();
+  let { open = $bindable(), title, label = title ?? '', variant = 'paper', onclose, onback = null, stepBack = null, ondismiss, children, footer, asks = false, focusField = false, keep = false, tunes = false, cream = false, bare = false, timed, name, dirty, swipe = false, verb }: Props = $props();
 
   /** The forms inside it (guardForm), and the close waiting on 破棄する while the question is up. */
   const forms = new Set<() => boolean>();
@@ -159,10 +145,7 @@
       passing = false;
     }
   }
-  /** The confirm's own footer. */
-  const ask = $derived(typeof confirm === 'object' ? confirm : null);
   const hook = (h: string) => ({ [`data-${h}`]: '' });
-  const focusSoon = (el: HTMLElement) => queueMicrotask(() => el.focus());
   const cls = $derived(variant === 'full' ? 'pop full kit' : variant);
   let dlg: HTMLDialogElement | undefined = $state();
   /** Its place among the open sheets: the topmost hosts the banner. */
@@ -340,27 +323,20 @@
     {#if open}<ToastHost active={hosts} />{/if}
     {#if swipe}<div class="grab" data-sheet-grabber aria-hidden="true"></div>{/if}
     <div class="inner">
-      {#if paper && !bare}<div class="bar" data-sheet-grip><NavBar {title} onback={stepBack ? stepBack.back : onback ? backUp : null} backTo={stepBack?.to} onclose={confirm ? null : () => guard(() => (open = false))} /></div>{/if}
+      {#if paper && !bare}<div class="bar" data-sheet-grip><NavBar {title} onback={stepBack ? stepBack.back : onback ? backUp : null} backTo={stepBack?.to} onclose={asks ? null : () => guard(() => (open = false))} /></div>{/if}
       {@render children()}
     </div>
-    {#if ask}
-      <div class="foot"><div class="two-cta">
-        <button type="button" class="btn paper" data-sfx="back" {...hook(ask.no ?? 'confirm-no')} {@attach ask.focusNo && focusSoon}
-          onclick={() => (open = false)}>{ask.cancel ?? t('common.cancel')}</button>
-        <button type="button" class="btn" class:danger={ask.danger} aria-disabled={ask.disabled || undefined} data-sfx={ask.sfx ?? 'confirm'}
-          {...hook(ask.yes ?? 'confirm-yes')} onclick={() => ask.disabled || ask.onyes()}>{ask.verb}</button>
-      </div></div>
-    {:else if verb}
+    {#if verb}
       <div class="foot slim" class:wide={verb.wide}>
         <button type="button" class="btn small" class:danger={verb.danger} aria-disabled={verb.disabled || undefined} data-sfx={verb.sfx ?? 'confirm'}
           {...verb.hook ? hook(verb.hook) : {}} onclick={() => verb.disabled || verb.onclick()}>{verb.label}</button>
       </div>
     {:else if footer}<div class="foot">{@render footer()}</div>{/if}
     {#if asking}
-      <Self bind:open={() => true, (v) => { if (!v) asking = null; }} label={t('common.discard.q')} name="discard"
-        confirm={{ verb: t('common.discard.yes'), danger: true, sfx: 'undo', cancel: t('common.discard.keep'), yes: 'discard-yes', no: 'discard-keep', onyes: discard }}>
+      <ConfirmSheet bind:open={() => true, (v) => { if (!v) asking = null; }} label={t('common.discard.q')} name="discard"
+        verb={t('common.discard.yes')} danger sfx="undo" cancel={t('common.discard.keep')} yes="discard-yes" no="discard-keep" onyes={discard}>
         <p class="ask" data-discard-ask>{t('common.discard.q')}</p>
-      </Self>
+      </ConfirmSheet>
     {/if}
   {/if}
 </dialog>

@@ -24,7 +24,7 @@
   import HistoryDrawer from './HistoryDrawer.svelte';
   import type { HistoryTarget } from '../history.ts';
   import Lazy from '../../ui/Lazy.svelte';
-  import Sheet from '../../ui/Sheet.svelte';
+  import ConfirmSheet from '../../ui/ConfirmSheet.svelte';
   import RecurPanel from './RecurPanel.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
   import { movePlan, type CatMove, type MoveRows } from './catMove.ts';
@@ -334,10 +334,9 @@
     </div>
 
     <!-- (asked before Settings' unsaved draft goes with its tab; the question itself has no field: navNoDraft) -->
-    <Sheet name="money.desk.leave" bind:open={() => leaving !== null, (v) => { if (!v) leaving = null; }} title="Discard your Settings changes?"
-      confirm={{ verb: 'Discard', danger: true, cancel: 'Keep editing', yes: 'desk-leave-yes', no: 'desk-leave-no', onyes: () => { const n = leaving; leaving = null; if (n) show(n, true); } }}>
+    <ConfirmSheet name="money.desk.leave" bind:open={() => leaving !== null, (v) => { if (!v) leaving = null; }} title="Discard your Settings changes?" verb="Discard" danger cancel="Keep editing" yes="desk-leave-yes" no="desk-leave-no" onyes={() => { const n = leaving; leaving = null; if (n) show(n, true); }}>
       <p class="ask">The changes on Settings aren’t saved.</p>
-    </Sheet>
+    </ConfirmSheet>
 
     <!-- the bottom bar: the views as sheet tabs; the status at the right -->
     <footer class="status" data-toast-floor>

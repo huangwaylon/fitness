@@ -139,7 +139,7 @@ One screen in two places (`MoneyView.svelte`): the island's お金 sheet (`Money
   Settings' list), 支払った人, 日付, 分担. A form with typed input asks before it is dropped (✕, ‹, a swipe, Esc).
   An edit's 履歴 is a level inside it (‹ back to the form as typed).
 - **Delete:** a row swiped left shows 削除 (`rowSwipe.ts`; Esc closes the open row only); a delete confirms first
-  (`ConfirmSheet`: the question as its title, キャンセル + 削除, no ✕, over the form) and comes back from 削除ずみ.
+  (`FinConfirm`: the question as its title, キャンセル + 削除, no ✕, over the form) and comes back from 削除ずみ.
 - **Sheets:** one at a time, each its own chunk (a question over it). Half-height sheets keep a grabber and dismiss
   by a swipe down (`ui/Sheet swipe`); the expense form is full-screen. 設定 shows the config read only (the desk
   edits it), a pairing code, and its levels (`ui-state/levels.svelte.ts`, full-screen): 定期の支出 → a cost's form,

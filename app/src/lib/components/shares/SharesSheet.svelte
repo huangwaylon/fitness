@@ -23,6 +23,7 @@
   import { minuteNow } from '#lib/time/clock.ts';
   import { cue } from '#lib/sound/cues.ts';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
   import NavButton from '../ui/NavButton.svelte';
   import LoadError from '../ui/LoadError.svelte';
@@ -293,10 +294,9 @@
 <ActionSheet bind:open={actsOpen} name="share.acts" title={acting ? nameOf(acting) : ''} groups={acting ? actsFor(acting) : []} onpick={act} />
 <ActionSheet bind:open={renewOpen} name="share.renew" title={t('share.renew')} note={t('share.renewNote')} groups={renewActs} onpick={renew} />
 <!-- 終了した共有を全部削除: bulk and for good, so a confirm (docs/design.md "Forms and confirms"), never an undo -->
-<Sheet bind:open={clearOpen} name="share.clear" title={t('share.clearAsk', { n: ended.length })}
-  confirm={{ verb: t('share.del'), danger: true, focusNo: true, yes: 'share-clear-yes', onyes: () => void clear() }}>
+<ConfirmSheet bind:open={clearOpen} name="share.clear" title={t('share.clearAsk', { n: ended.length })} verb={t('share.del')} danger focusNo yes="share-clear-yes" onyes={() => void clear()}>
   <p class="ask" data-share-clear-ask><Phrases text={`${t('share.clearNote')}${ended.some((r) => r.kind === 'calendar') ? t('share.clearCal') : ''}`} /></p>
-</Sheet>
+</ConfirmSheet>
 <!-- a form: ✕ and its one verb (docs/design.md "Forms"), the draft guarded -->
 <Sheet bind:open={renameOpen} title={t('share.rename')} focusField name="share.rename" dirty={renameDirty} verb={{ label: t('share.save'), onclick: () => void rename(), hook: 'share-rename-save' }}>
   <label class="fld rename">

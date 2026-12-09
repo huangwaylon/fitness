@@ -26,6 +26,7 @@
   import { isTap } from '../rooms/gesture.ts';
   import { whenOf } from '#lib/touch.ts';
   import Sheet from '#lib/components/ui/Sheet.svelte';
+  import ConfirmSheet from '#lib/components/ui/ConfirmSheet.svelte';
   import { SAVE_NAME_CHARS, type RoomSaveOp } from '#lib/contract/roomSave.ts';
   import { clearStep, plan, type Snap, type Step } from './steps.ts';
   import { editUndo } from './editUndo.svelte.ts';
@@ -933,10 +934,9 @@
   </div>
 </Sheet>
 
-<Sheet name="tent.clear" bind:open={clearAsk} title={t('tent.clearTitle')}
-  confirm={{ verb: t('tent.clear'), danger: true, sfx: 'tick', onyes: () => ((clearAsk = false), doClear()) }}>
+<ConfirmSheet name="tent.clear" bind:open={clearAsk} title={t('tent.clearTitle')} verb={t('tent.clear')} danger sfx="tick" onyes={() => ((clearAsk = false), doClear())}>
   <p class="clear-note">{t('tent.clearNote', { n: room.pieces.length })}</p>
-</Sheet>
+</ConfirmSheet>
 
 <Sheet bind:this={slots.sheet} bind:open={slots.open} name="tent.saves" label={t('tent.saves')} title={slots.title} stepBack={slots.step} dirty={slots.dirty} verb={slots.verb}>
   {#if slots.saving.k === 'list'}

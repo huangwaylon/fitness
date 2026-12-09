@@ -30,7 +30,7 @@
   import type { Undrawn } from '../world3d/drawCheck.ts';
   import HomePicker from '../homes/HomePicker.svelte';
   import ResetConfirm from './ResetConfirm.svelte';
-  import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import Palette from './Palette.svelte';
   import IssueList from './IssueList.svelte';
   import IslandSize, { EDGE_NAME } from './IslandSize.svelte';
@@ -905,13 +905,12 @@
 {#if picking}<HomePicker bind:open={picking} who={me} />{/if}
 <ResetConfirm bind:open={confirmReset} onconfirm={resetAll} />
 <!-- (navNoDraft: the editor's fields are on the page, not in a sheet, each change applied at once: nothing to lose) -->
-<Sheet name="editor.field" bind:open={fieldAskOpen} onclose={() => fieldAskRev++} label={fieldAsk?.title ?? ''} title={fieldAsk?.title}
-  confirm={{ verb: fieldAsk?.verb ?? '', danger: true, focusNo: true, sfx: 'tick', yes: 'field-ask-yes', no: 'field-ask-no', onyes: () => ((fieldAskOpen = false), fieldAsk?.go()) }}>
+<ConfirmSheet name="editor.field" bind:open={fieldAskOpen} onclose={() => fieldAskRev++} label={fieldAsk?.title ?? ''} title={fieldAsk?.title} verb={fieldAsk?.verb ?? ''} danger focusNo sfx="tick" yes="field-ask-yes" no="field-ask-no" onyes={() => ((fieldAskOpen = false), fieldAsk?.go())}>
   <div class="field-ask" data-field-ask>
     <p><Phrases text={fieldAsk?.text ?? ''} /></p>
     <p class="small">畑の外の株は、お店の「畑の外の株」から苗に戻せます。</p>
   </div>
-</Sheet>
+</ConfirmSheet>
 
 {#snippet history()}
   <button type="button" class="hist" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={18} stroke={2.4} /><span>取り消す</span></button>

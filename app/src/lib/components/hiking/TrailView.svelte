@@ -54,7 +54,7 @@
   import type { Trail } from '#lib/hiking/types.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { formatDate } from '#lib/i18n/format.ts';
-  import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import MapSheet from '../map/MapSheet.svelte';
   import { DragSheet, REACH } from '../map/sheet.svelte.ts';
   import Phrases from '../ui/Phrases.svelte';
@@ -384,10 +384,9 @@
 {/snippet}
 
 {#if trail.user}
-  <Sheet name="hike.ask" bind:open={asking} title={pick(S.removeAsk, L)}
-    confirm={{ verb: pick(S.remove, L), danger: true, focusNo: true, onyes: () => ((asking = false), remove()) }}>
+  <ConfirmSheet name="hike.ask" bind:open={asking} title={pick(S.removeAsk, L)} verb={pick(S.remove, L)} danger focusNo onyes={() => ((asking = false), remove())}>
     <p class="ask"><Phrases text={trail.name.ja ?? ""} /></p>
-  </Sheet>
+  </ConfirmSheet>
 {/if}
 
 <style>

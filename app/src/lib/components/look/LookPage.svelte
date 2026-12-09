@@ -10,6 +10,7 @@
   import { tick, untrack } from 'svelte';
   import type { WeekView } from '#lib/types.ts';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import LookStage from './LookStage.svelte';
   import LookPortrait from './LookPortrait.svelte';
@@ -448,15 +449,19 @@
   </div>
 </div>
 
-<Sheet bind:open={cardOpen} title={cardTitle} onclose={() => (card = null)} name="look.card" dirty={cardDirty}
-  confirm={card === 'confirm' && { verb: t('look.delete'), danger: true, yes: 'look-confirm', onyes: doDelete }}
-  verb={card && card !== 'confirm' ? { label: t('common.save'), onclick: submitCard, disabled: !nameOk, hook: 'look-ok' } : undefined}>
-  {#if card === 'confirm' && pickedSaved}
+<!-- a card: 削除's question, or a name's form (保存, 名前を変更, ニックネーム) -->
+<ConfirmSheet bind:open={() => cardOpen && card === 'confirm', (v) => (cardOpen = v)} title={cardTitle} onclose={() => (card = null)} name="look.card"
+  verb={t('look.delete')} danger yes="look-confirm" onyes={doDelete}>
+  {#if pickedSaved}
     <div class="ask" data-look-card="confirm">
       <LookPortrait {who} look={{ kind: 'player', ...pickedSaved.look }} size={72} />
       <p>{t('look.deleteAsk')}</p>
     </div>
-  {:else if card === 'save' || card === 'rename' || card === 'nick'}
+  {/if}
+</ConfirmSheet>
+<Sheet bind:open={() => cardOpen && card !== 'confirm', (v) => (cardOpen = v)} title={cardTitle} onclose={() => (card = null)} name="look.card" dirty={cardDirty}
+  verb={card && card !== 'confirm' ? { label: t('common.save'), onclick: submitCard, disabled: !nameOk, hook: 'look-ok' } : undefined}>
+  {#if card === 'save' || card === 'rename' || card === 'nick'}
     <form class="nameform" data-look-card={card} onsubmit={(e) => (e.preventDefault(), submitCard())}>
       <LookPortrait {who} look={card === 'save' || card === 'nick' ? draft : { kind: 'player', ...(pickedSaved?.look ?? human) }} size={72} />
       <label class="namefield">

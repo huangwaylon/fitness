@@ -20,6 +20,7 @@
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
   import { cue } from '#lib/sound/cues.ts';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
   import NavButton from '../ui/NavButton.svelte';
   import LoadError from '../ui/LoadError.svelte';
@@ -243,10 +244,9 @@
 <ActionSheet bind:open={actsOpen} name="cal.acts" title={shown?.cal.title ?? ''} onpick={act}
   groups={[[{ id: 'edit', label: t('cal.edit'), icon: 'edit', hook: 'cal-act-edit' }], [{ id: 'delete', label: t('cal.delete'), icon: 'trash', danger: true, hook: 'cal-act-delete', swap: true }]]} />
 <!-- 削除: it takes the link and everyone's marks, and can't be undone (a confirm, not an undo) -->
-<Sheet bind:open={delOpen} name="cal.delete" title={t('cal.delAsk', { title: shown?.cal.title ?? '' })}
-  confirm={{ verb: t('cal.delete'), danger: true, focusNo: true, yes: 'cal-delete-yes', onyes: () => void remove() }}>
+<ConfirmSheet bind:open={delOpen} name="cal.delete" title={t('cal.delAsk', { title: shown?.cal.title ?? '' })} verb={t('cal.delete')} danger focusNo yes="cal-delete-yes" onyes={() => void remove()}>
   <p class="ask" data-cal-delete-ask><Phrases text={t('cal.delBody')} /></p>
-</Sheet>
+</ConfirmSheet>
 
 <style>
   .cs { flex: 1; min-height: 0; display: flex; flex-direction: column; }

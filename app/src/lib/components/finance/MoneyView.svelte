@@ -172,8 +172,8 @@
   {#if ask}
     <!-- (`a` a derived of `ask`: read before it's cleared) -->
     {@const a = ask}
-    <Lazy load={() => import('./ConfirmSheet.svelte')}>{#snippet children(ConfirmSheet)}
-      <ConfirmSheet title={a.title} body={a.body} verb={a.verb} onyes={() => { const run = a.onyes; ask = null; run(); }} onno={() => (ask = null)} />
+    <Lazy load={() => import('./FinConfirm.svelte')}>{#snippet children(FinConfirm)}
+      <FinConfirm title={a.title} body={a.body} verb={a.verb} onyes={() => { const run = a.onyes; ask = null; run(); }} onno={() => (ask = null)} />
     {/snippet}</Lazy>
   {/if}
 </div>

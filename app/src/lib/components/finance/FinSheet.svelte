@@ -4,7 +4,7 @@
   // form's one verb in ui/Sheet's slim footer bar above the keyboard (`verb`, 追加 / 保存); `full`: the whole screen
   // (its height the visible part above the keyboard), else half-height with ui/Sheet's handle (`swipe`), dragged down
   // from it or the bar to dismiss. ui/Sheet's `bare` frame gives the dialog, backdrop, Esc (‹ while one shows) and the discard
-  // question (`dirty`, which ✕, a swipe, the backdrop and Esc ask). `ask`: a question, ui/Sheet's confirm (no ✕,
+  // question (`dirty`, which ✕, a swipe, the backdrop and Esc ask). `ask`: a question, ui/ConfirmSheet's (no ✕,
   // キャンセル + the verb in the danger colour).
   // Levels inside it (SettingsSheet, EntryForm's 履歴): `depth`, `backTo`, `onback` are NavBar's; `shown` the level's
   // name (data-fin-sheet).
@@ -12,10 +12,10 @@
   // by a write, whose toast says it.
   import { untrack, type ComponentProps, type Snippet } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
   import { finAccent } from './accent.svelte.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
-  import { t } from '#lib/i18n/index.ts';
 
   type SheetProps = ComponentProps<typeof Sheet>;
   interface Props {
@@ -28,7 +28,7 @@
     footer?: Snippet;
     /** A form's one action (ui/Sheet's slim footer bar). */
     verb?: SheetProps['verb'];
-    /** A question: its verb (danger) and what it does (ui/Sheet's confirm: no ✕, キャンセル + the verb). */
+    /** A question: its verb (danger) and what it does (ui/ConfirmSheet: no ✕, キャンセル + the verb). */
     ask?: { verb: string; onyes: () => void } | null;
     focusField?: boolean;
     full?: boolean;
@@ -42,12 +42,12 @@
   let { title, name, shown, onclose, children, footer, verb, ask = null, focusField = false, full = false, dirty, keepToast = false, depth = 0, backTo, onback = null }: Props = $props();
   untrack(() => !keepToast && toasts.current?.low && !toasts.current.action && toasts.dismiss());
   let open = $state(true);
-  let sheet: Sheet | undefined = $state();
+  let sheet: { guard(run: () => void): void } | undefined = $state();
   /** `run` once nothing is unsaved, else after 破棄する (the sheet's question: a level's ‹). */
   export const guard = (run: () => void): void => (sheet ? sheet.guard(run) : run());
 </script>
 
-<Sheet bind:this={sheet} bind:open label={title} name={name} {onclose} confirm={ask ? { verb: ask.verb, onyes: ask.onyes, danger: true, cancel: t('common.cancel') } : false} {focusField} {dirty} {verb} bare={full ? 'full' : true} swipe={!full}>
+{#snippet body()}
   <div class="fin fsheet" class:full data-fin-sheet={shown ?? name} data-fin-accent={finAccent.current}>
     <header class="fsheet__header" data-sheet-grip={full ? undefined : ''}>
       <NavBar {title} {depth} {backTo} {onback} onclose={ask ? null : () => (open = false)} />
@@ -55,7 +55,13 @@
     <div class="fsheet__body" class:barred={!!verb || !!ask}>{@render children()}</div>
     {#if footer}<footer class="fsheet__footer" data-toast-floor>{@render footer()}</footer>{/if}
   </div>
-</Sheet>
+{/snippet}
+<!-- (a question or not is the instance's for its life: FinConfirm passes `ask`, nothing else does) -->
+{#if ask}
+  <ConfirmSheet bind:this={sheet} bind:open label={title} name={name} {onclose} verb={ask.verb} onyes={ask.onyes} danger {focusField} {dirty} bare={full ? 'full' : true} swipe={!full}>{@render body()}</ConfirmSheet>
+{:else}
+  <Sheet bind:this={sheet} bind:open label={title} name={name} {onclose} {focusField} {dirty} {verb} bare={full ? 'full' : true} swipe={!full}>{@render body()}</Sheet>
+{/if}
 
 <style>
   .fsheet { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-bottom: var(--kb, 0px); background-color: var(--f-surface); }

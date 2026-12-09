@@ -1,6 +1,6 @@
 <script lang="ts">
   // The stop before a destructive write (docs/design.md "Forms and confirms"): the question with its object as the title,
-  // the caller's sentence, then キャンセル and the verb in the danger colour (ui/Sheet's confirm: no ✕). Stacked over
+  // the caller's sentence, then キャンセル and the verb in the danger colour (ui/ConfirmSheet: no ✕). Stacked over
   // the sheet it came from (a form stays as typed under it).
   import Phrases from '../ui/Phrases.svelte';
   import FinSheet from './FinSheet.svelte';

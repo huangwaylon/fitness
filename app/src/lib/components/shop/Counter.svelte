@@ -29,7 +29,7 @@
   import { sellPrice } from '#lib/contract/shop.ts';
   import { buyPrice } from '#lib/contract/stock.ts';
   import { MAX_STARTS, buyAll, buyAllOf, holdDelay, shortBy, startsFill, startsFirst, type BuyAll } from './stock.ts';
-  import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import { askNow } from '../island/vegAsk.svelte.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { freePlots, orphans } from '#lib/world/farmPlan.ts';
@@ -391,8 +391,7 @@
 {/snippet}
 
 <!-- the confirm: the count, the total, my かいがら after, what's kept or left out, every row; キャンセル or do it -->
-<Sheet bind:open={confirmOpen} title={confirm ? t(confirm.tab === 'sell' ? 'shop.sellAll' : most(confirm.plan) ? 'shop.buyMost' : 'shop.buyAll', { n: formatNum(boughtN(confirm)) }) : ''} name="shop.all" cream
-  confirm={{ verb: t(confirm?.tab === 'sell' ? 'shop.sell' : confirm && most(confirm.plan) ? 'shop.buyMost' : 'shop.buy', { n: formatNum(boughtN(confirm)) }), sfx: 'self', yes: 'shop-confirm-go', no: 'shop-confirm-cancel', onyes: doAll }}>
+<ConfirmSheet bind:open={confirmOpen} title={confirm ? t(confirm.tab === 'sell' ? 'shop.sellAll' : most(confirm.plan) ? 'shop.buyMost' : 'shop.buyAll', { n: formatNum(boughtN(confirm)) }) : ''} name="shop.all" cream verb={t(confirm?.tab === 'sell' ? 'shop.sell' : confirm && most(confirm.plan) ? 'shop.buyMost' : 'shop.buy', { n: formatNum(boughtN(confirm)) })} sfx="self" yes="shop-confirm-go" no="shop-confirm-cancel" onyes={doAll}>
   {#if confirm}
     <div class="confirm" data-shop-confirm={confirm.tab}>
       {#if confirm.tab === 'sell'}
@@ -421,7 +420,7 @@
       {/if}
     </div>
   {/if}
-</Sheet>
+</ConfirmSheet>
 
 <!-- the starts for the fields (docs/farming.md): always in stock, in rows as うる's, bought by the bar's 買う -->
 {#snippet startsSec()}

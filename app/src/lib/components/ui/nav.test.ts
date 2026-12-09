@@ -32,14 +32,13 @@ describe('navigation', () => {
     const bad = files.filter((x) => /<dialog\b/.test(x.src) && !/Toast/.test(x.f) && !closes(x.src)).map((x) => x.f);
     expect(bad).toEqual([]);
   });
-  it('a paper sheet always renders the title bar with ✕, but a confirm (キャンセル + the verb in its footer: Sheet\'s own, or the caller\'s)', () => {
-    const sheet = files.find((x) => x.f.endsWith('ui/Sheet.svelte'))!.src;
-    expect(sheet).toMatch(/<NavBar\b[^>]*onclose=\{confirm \? null : /);
-    const confirms = files.filter((x) => /<Sheet\b[^>]*\bconfirm\b/.test(x.src));
-    expect(confirms.length).toBeGreaterThan(0);
-    // (a caller's own footer has キャンセル; confirm={{ … }}: Sheet draws it)
-    for (const x of confirms) expect(x.src, x.f).toMatch(/common\.cancel|\sconfirm=\{\{/);
-    expect(sheet).toMatch(/ask\.cancel \?\? t\('common\.cancel'\)/);
+  it('a paper sheet always renders the title bar with ✕, but a ConfirmSheet (キャンセル + the verb in its footer, its own)', () => {
+    const sheet = files.find((x) => x.f.endsWith('ui/Sheet.svelte'))!.src, confirm = files.find((x) => x.f.endsWith('ui/ConfirmSheet.svelte'))!.src;
+    expect(sheet).toMatch(/<NavBar\b[^>]*onclose=\{asks \? null : /);
+    // (no ✕ only through ConfirmSheet, which draws キャンセル)
+    expect(files.filter((x) => tags(x.src, 'Sheet').some((t) => /\sasks\b/.test(t))).map((x) => x.f)).toEqual(['lib/components/ui/ConfirmSheet.svelte']);
+    expect(confirm).toMatch(/cancel \?\? t\('common\.cancel'\)/);
+    expect(files.filter((x) => uses(x.src, 'ConfirmSheet')).length).toBeGreaterThan(15);
   });
   it('every top panel renders its own title bar with ✕ and ‹ back', () => {
     const phones = files.filter((x) => /<Sheet\b[^>]*variant="top"/.test(x.src));
@@ -47,7 +46,7 @@ describe('navigation', () => {
     for (const x of phones) expect(x.src, x.f).toMatch(/<NavBar\b[^>]*onback=[^>]*onclose=/);
   });
   it('every sheet names its usage counter (Sheet / ActionSheet `name` or `timed`: unnamed, all counted as sheet:other)', () => {
-    const tags = files.filter((x) => !x.f.endsWith('ui/ActionSheet.svelte')).flatMap((x) => [...x.src.matchAll(/<(?:Action)?Sheet\b(?:[^>{]|\{[^}]*\})*>/g)].map((m) => ({ f: x.f, tag: m[0] })));
+    const tags = files.filter((x) => !/ui\/(Action|Confirm)Sheet\.svelte$/.test(x.f)).flatMap((x) => [...x.src.matchAll(/<(?:Action|Confirm)?Sheet\b(?:[^>{]|\{[^}]*\})*>/g)].map((m) => ({ f: x.f, tag: m[0] })));
     expect(tags.length).toBeGreaterThan(20);
     expect(tags.filter((x) => !/\b(name|timed)=/.test(x.tag)).map((x) => x.f)).toEqual([]);
   });
@@ -124,7 +123,7 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
   });
 
   it('a confirm has one キャンセル (its own); an ActionSheet none (✕ is it); no native confirm( but the desk’s', () => {
-    const twice = svelte.filter((x) => tags(x.src, 'Sheet').some((t) => /\sconfirm=\{\{/.test(t)) && /t\('common\.cancel'\)/.test(x.src)).map((x) => x.f);
+    const twice = svelte.filter((x) => !x.f.endsWith('ui/ConfirmSheet.svelte') && tags(x.src, 'ConfirmSheet').length > 0 && /t\('common\.cancel'\)/.test(x.src)).map((x) => x.f);
     only(twice, []);
     const rows = svelte.filter((x) => uses(x.src, 'ActionSheet') && /label:\s*t\('common\.cancel'\)|id:\s*'cancel'/.test(x.src)).map((x) => x.f);
     only(rows, []);
