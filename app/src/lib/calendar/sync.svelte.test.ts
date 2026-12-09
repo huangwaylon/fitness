@@ -1,7 +1,8 @@
 // The board's saving (calendar/sync.svelte.ts, docs/calendar.md "Saving"), on fake timers and a relay answered by
 // hand: the 1.2 s batch, chunks of 62, the overlay and the sent-value rule; the keepalive leaves the cells in flight
-// out; the backoff; stale read once then bad; bad and gone drop; a read older than a write's reply dropped; idle polls
-// stop; the opening mode and the name kept.
+// (and in a keepalive still out) out; dispose sends what's left and lets go of the page; the backoff ends, busy
+// retries once, a hidden page owes its retry; stale read once (nothing sent meanwhile) then bad; bad and gone drop; a
+// read older than a write's reply dropped; idle polls stop; the opening mode and each name's unsent cells kept.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calDates, type CalCell, type CalData } from '#lib/contract/calendar.ts';
 import { calSync, type CalIOResult, type CalSaved, type CalStore } from './sync.svelte.ts';
@@ -27,6 +28,21 @@ function memStore(first: CalSaved | null = null): CalStore & { kept: CalSaved | 
   return s;
 }
 const ok = (data: CalData): CalIOResult => ({ ok: true, data });
+/** A page to hide and show (its document and window stubbed), its listeners counted. */
+function page() {
+  const doc = new EventTarget() as EventTarget & { visibilityState: 'visible' | 'hidden' };
+  doc.visibilityState = 'visible';
+  const win = new EventTarget();
+  let on = 0;
+  const add = (t: EventTarget) => (type: string, fn: EventListener) => ((on += 1), EventTarget.prototype.addEventListener.call(t, type, fn));
+  const remove = (t: EventTarget) => (type: string, fn: EventListener) => ((on -= 1), EventTarget.prototype.removeEventListener.call(t, type, fn));
+  Object.assign(doc, { addEventListener: add(doc), removeEventListener: remove(doc) });
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('addEventListener', add(win));
+  vi.stubGlobal('removeEventListener', remove(win));
+  const vis = (v: 'visible' | 'hidden') => ((doc.visibilityState = v), doc.dispatchEvent(new Event('visibilitychange')));
+  return { hide: () => vis('hidden'), show: () => vis('visible'), fire: (e: string) => win.dispatchEvent(new Event(e)), listeners: () => on };
+}
 
 beforeEach(() => vi.useFakeTimers({ now: Date.parse('2027-01-05T03:00:00Z') }));
 afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()));
@@ -110,19 +126,14 @@ describe('calSync', () => {
   });
 
   it('hidden: a keepalive of the pending cells not in flight; the next send waits for it', async () => {
-    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
-    const win = new EventTarget();
-    vi.stubGlobal('document', doc);
-    vi.stubGlobal('addEventListener', win.addEventListener.bind(win));
-    vi.stubGlobal('removeEventListener', win.removeEventListener.bind(win));
+    const p = page();
     const r = relay();
     const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
     s.set('2027-01-02', 'o');
     await vi.advanceTimersByTimeAsync(1200);
     s.set('2027-01-02', 'a');
     s.set('2027-01-03', 'x');
-    doc.visibilityState = 'hidden';
-    doc.dispatchEvent(new Event('visibilitychange'));
+    p.hide();
     // (01-02 is in flight with its older value: never overtaken)
     expect(r.writes.map((w) => w.args)).toEqual([{ m: A, cells: [['2027-01-02', 'o']] }, { m: A, cells: [['2027-01-03', 'x']], keepalive: true }]);
     await r.writes[0].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
@@ -132,26 +143,101 @@ describe('calSync', () => {
     s.dispose();
   });
 
-  it('offline: retried after 5 s, 15 s, 60 s, then every 60 s; busy after 60 s', async () => {
+  it('a second hide skips the cells of a keepalive still out (one changed since goes after it)', async () => {
+    const p = page();
+    const r = relay();
+    const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
+    s.set('2027-01-02', 'o');
+    p.hide();
+    p.show();
+    s.set('2027-01-02', 'x');
+    s.set('2027-01-03', 'a');
+    p.hide();
+    expect(r.writes.map((w) => w.args)).toEqual([{ m: A, cells: [['2027-01-02', 'o']], keepalive: true }, { m: A, cells: [['2027-01-03', 'a']], keepalive: true }]);
+    await r.writes[1].answer(ok(cal({ [A]: { '2027-01': row('--a') } })));
+    expect(r.writes).toHaveLength(2);
+    await r.writes[0].answer(ok(cal({ [A]: { '2027-01': row('-oa') } })));
+    expect(r.writes[2].args).toEqual({ m: A, cells: [['2027-01-02', 'x']] });
+    s.dispose();
+  });
+
+  it('dispose: the unsent cells (a batch in its wait) go as a keepalive; the page let go, nothing more', async () => {
+    const p = page();
+    const r = relay();
+    const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
+    expect(p.listeners()).toBe(4);
+    s.set('2027-01-02', 'o');
+    s.dispose();
+    expect([p.listeners(), r.writes.map((w) => w.args)]).toEqual([0, [{ m: A, cells: [['2027-01-02', 'o']], keepalive: true }]]);
+    await r.writes[0].answer({ ok: false, error: 'offline' });
+    p.fire('online');
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect([r.writes.length, r.reads.length]).toEqual([1, 0]);
+  });
+
+  it('offline: retried after 5 s, 15 s and 60 s, then only at online / focus / shown', async () => {
+    const p = page();
     const r = relay();
     const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
     s.set('2027-01-02', 'o');
     await vi.advanceTimersByTimeAsync(1200);
     const gaps: number[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       await r.writes[i].answer({ ok: false, error: 'offline' });
       expect([s.status, s.unsent]).toEqual(['offline', 1]);
       const t = Date.now();
       while (r.writes.length === i + 1) await vi.advanceTimersByTimeAsync(1000);
       gaps.push(Date.now() - t);
     }
-    expect(gaps).toEqual([5000, 15000, 60000, 60000]);
-    await r.writes[4].answer({ ok: false, error: 'busy' });
-    await vi.advanceTimersByTimeAsync(59_999);
+    expect(gaps).toEqual([5000, 15000, 60000]);
+    await r.writes[3].answer({ ok: false, error: 'offline' });
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect([r.writes.length, r.reads.length, s.status]).toEqual([4, 0, 'offline']);
+    p.fire('online');
     expect(r.writes).toHaveLength(5);
-    await vi.advanceTimersByTimeAsync(1);
-    await r.writes[5].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
+    await r.writes[4].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
     expect([s.status, s.unsent]).toEqual(['saved', 0]);
+    s.dispose();
+  });
+
+  it('a retry is never timed while hidden: owed, and set again when shown', async () => {
+    const p = page();
+    const r = relay();
+    const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
+    s.set('2027-01-02', 'o');
+    await vi.advanceTimersByTimeAsync(1200);
+    await r.writes[0].answer({ ok: false, error: 'busy' });
+    p.hide();
+    await r.writes[1].answer({ ok: false, error: 'busy' });
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(r.writes).toHaveLength(2);
+    p.show();
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(r.writes).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(r.writes).toHaveLength(3);
+    s.dispose();
+  });
+
+  it('busy: 送信できませんでした at once, retried once after 60 s; busy again stays failed till もう一度', async () => {
+    const r = relay();
+    const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
+    s.set('2027-01-02', 'o');
+    await vi.advanceTimersByTimeAsync(1200);
+    await r.writes[0].answer({ ok: false, error: 'busy' });
+    expect([s.status, s.unsent]).toEqual(['failed', 1]);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(r.writes).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await r.writes[1].answer({ ok: false, error: 'busy' });
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect([r.writes.length, s.status, s.unsent]).toEqual([2, 'failed', 1]);
+    s.retry();
+    expect(s.status).toBe('saving');
+    await r.writes[2].answer({ ok: false, error: 'busy' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await r.writes[3].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
+    expect([s.status, s.unsent, r.writes.length]).toEqual(['saved', 0, 4]);
   });
 
   it('stale: read again once, the cells of a member or month gone dropped, the rest sent; stale again is bad', async () => {
@@ -167,6 +253,19 @@ describe('calSync', () => {
     await r.writes[1].answer({ ok: false, error: 'stale' });
     expect([r.reads.length, s.unsent, s.status]).toEqual([1, 0, 'failed']);
     expect(s.data.marks[A]).toBeUndefined();
+  });
+
+  it('stale: nothing is sent while its read is out (a tap meanwhile goes after it)', async () => {
+    const r = relay();
+    const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
+    s.set('2027-01-02', 'o');
+    await vi.advanceTimersByTimeAsync(1200);
+    await r.writes[0].answer({ ok: false, error: 'stale' });
+    s.set('2027-01-03', 'a');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([r.writes.length, r.reads.length]).toEqual([1, 1]);
+    await r.reads[0].answer(ok(cal()));
+    expect(r.writes[1].args.cells).toEqual([['2027-01-02', 'o'], ['2027-01-03', 'a']]);
   });
 
   it('bad: those cells dropped, 送信できませんでした; retry reads again', async () => {
@@ -201,6 +300,19 @@ describe('calSync', () => {
     s.set('2027-01-05', 'o');
     s.setMe(B);
     expect(r.writes[1].args).toEqual({ m: A, cells: [['2027-01-05', 'o']] });
+  });
+
+  it('a name switched from keeps its unsent cells in the store; a reload sends them first', async () => {
+    const r = relay(), store = memStore({ me: A, pending: {} });
+    const s = calSync(r.io, cal(), store);
+    s.set('2027-01-05', 'o');
+    s.setMe(B);
+    s.set('2027-01-06', 'x');
+    expect(store.kept).toEqual({ me: B, pending: { '2027-01-06': 'x' }, others: { [A]: { '2027-01-05': 'o' } } });
+    s.dispose();
+    const r2 = relay();
+    calSync(r2.io, cal(), memStore({ ...store.kept!, others: { ...store.kept!.others, cccccccc: { '2027-01-01': 'o' } } }));
+    expect(r2.writes.map((w) => w.args)).toEqual([{ m: A, cells: [['2027-01-05', 'o']] }]);
   });
 
   it('a read older than a write’s reply is dropped; none while a write is pending', async () => {

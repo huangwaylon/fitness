@@ -14,7 +14,7 @@
   {#if days.length}
     <div class="card dense">
       {#each days as d (d.date)}
-        <button type="button" class="row" data-cal-best-day={d.date} data-sfx="tick" onclick={() => onopen(d.date)}>
+        <button type="button" class="row" data-cal-best-day={d.date} aria-label={t('calboard.day.results', { date: label(d.date), counts: t('calboard.counts', { ...d }) })} data-sfx="tick" onclick={() => onopen(d.date)}>
           <span class="d">{label(d.date)}</span>
           <span class="n">○{d.o} · △{d.a} · <span class:x={d.x > 0}>✕{d.x}</span></span>
           <Icon name="chevron-right" size={18} />

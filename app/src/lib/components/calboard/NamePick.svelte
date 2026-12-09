@@ -1,8 +1,11 @@
 <script lang="ts">
   // 名前を選ぶ (docs/calendar.md "The viewer"): a paper sheet of the names we set, nothing to type in but a search, so a
   // friend only ever picks one of ours. First 見るだけ（入力しない）; a search (16 px) past 8 names, matched after NFKC
-  // and case-folding (calNameKey); 52 px rows, each name with its 入力 12日, ✓ on the pick. The list scrolls inside,
-  // its height kept above the keyboard. A pick closes it (navNoDraft: the search is no draft).
+  // and case-folding (calNameKey); 52 px rows, each name with its 入力 12日, ✓ on the pick. The list scrolls inside.
+  // Searching (the keyboard up, or a search typed), 見るだけ steps aside for more rows; with the keyboard up the search
+  // and the list fit the part above it (--kb-h) and are kept there as one (data-kb-scroll). (Never on the field's blur:
+  // a tap on a name blurs it first, and the rows mustn't move under the finger.) A pick closes it (navNoDraft: the
+  // search is no draft).
   import { calNameKey, type CalData } from '#lib/contract/calendar.ts';
   import { markedDays } from '#lib/calendar/summary.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -15,6 +18,7 @@
   $effect(() => {
     if (open) q = '';
   });
+  const searching = $derived(q.trim() !== '');
   const hits = $derived.by(() => {
     const k = calNameKey(q.trim());
     return k ? data.members.filter((m) => calNameKey(m.name).includes(k)) : data.members;
@@ -26,7 +30,7 @@
 </script>
 
 <Sheet bind:open title={t('calboard.pick.title')} name="cal-name">
-  <div class="pick" data-cal-names>
+  <div class="pick" class:searching data-cal-names data-kb-scroll>
     <button type="button" class="row view" aria-pressed={me === null} data-cal-name="" data-sfx="tick" onclick={() => pick(null)}>
       <span class="nm">{t('calboard.pick.view')}</span>{#if me === null}<Icon name="check" size={20} />{/if}
     </button>
@@ -62,8 +66,12 @@
   .search input { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none; padding: 12px 0; font-size: var(--fs-input); color: var(--text); outline: none; }
   .list {
     list-style: none; margin: 0; padding: 0; border-radius: var(--r-row); box-shadow: var(--sh-lip-s); overflow: hidden auto; overscroll-behavior: contain;
-    max-height: min(70vh, calc(var(--vh-fill) - var(--kb, 0px) - 220px));
+    --room: min(70vh, calc(var(--vh-fill) - var(--ui-top) - 220px)); max-height: var(--room);
   }
+  /* (searching: 見るだけ's 60 px the list's; the keyboard up: what's above it, less the title bar and the search) */
+  .searching .view, :global(dialog[data-kb-open]) .view { display: none; }
+  .searching .list { max-height: calc(var(--room) + 60px); }
+  :global(dialog[data-kb-open]) .list { max-height: max(104px, calc(var(--kb-h) - 140px)); }
   .list li + li { border-top: 1.5px dashed var(--stitch); }
   .none { padding: 16px; text-align: center; font-size: var(--fs-s); color: var(--text-soft); background: var(--card); }
 </style>

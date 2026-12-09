@@ -1,4 +1,4 @@
-// What the friends' viewer keeps of a calendar (docs/calendar.md "The viewer"): the name picked and its unsent marks,
+// What the friends' viewer keeps of a calendar (docs/calendar.md "The viewer"): the name picked and the unsent marks,
 // in localStorage under `cal:<hash8(token)>` (FNV-1a of the token, 8 hex): the token itself never stored. A storage
 // that can't be read or written (a private tab's, full) keeps nothing.
 import type { CalSaved, CalStore } from '#lib/calendar/sync.svelte.ts';
@@ -21,7 +21,8 @@ export function calStore(token: string): CalStore {
       try {
         const v: unknown = JSON.parse(kv()?.getItem(key) ?? 'null');
         if (!isRec(v)) return null;
-        return { me: typeof v.me === 'string' ? v.me : null, pending: isRec(v.pending) ? (v.pending as CalSaved['pending']) : {} };
+        // (the cells' shapes are sync's to check)
+        return { me: typeof v.me === 'string' ? v.me : null, pending: isRec(v.pending) ? (v.pending as CalSaved['pending']) : {}, ...(isRec(v.others) ? { others: v.others as CalSaved['others'] } : {}) };
       } catch {
         return null;
       }

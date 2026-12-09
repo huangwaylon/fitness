@@ -1,9 +1,10 @@
 // The friends' viewer, a `calendar` share (docs/calendar.md "The viewer", src/pub/calendar): the board on a stranger's
 // phone. The first visit's 名前を選んで入力, the picker (30 names: search, its own scroll), the name kept with no token
 // in storage and the opening rules; the tap cycle and its live announcement, three quick taps one `{t,m,c}`; the
-// results (◎, the ○ count, ✕2, never a name in the grid); the day detail; まとめて入力 and 取り消す; offline → online,
-// busy, stale, bad, gone; English; the poll stopping when idle; the layout at 320/375/393 (the whole month above the
-// fold at 375×667, targets ≥ 44, text ≥ 13). The relay is mocked (a calendar of its own the writes apply to; any other
+// results (◎, the ○ count, ✕2, never a name in the grid; the marks read out by their words); the day detail;
+// まとめて入力 and 取り消す; offline → online, busy (once more, then もう一度), stale, bad, gone; the keepalive on hide
+// and a reload sending what it kept; English; the poll stopping when idle; the layout at 320/375/393 (the whole month
+// above the fold at 375×667, targets ≥ 44, text ≥ 13, the picker and the day detail too). The relay is mocked (a calendar of its own the writes apply to; any other
 // host fails the test), the clock fixed on Tue 2027-01-05.
 import { expect, test as base, type Page } from '@playwright/test';
 import { withCells, type CalData } from '../src/lib/contract/calendar.ts';
@@ -61,6 +62,9 @@ async function pickName(page: Page, i: number) {
   await page.locator('[data-cal-pick], [data-cal-me]').tap();
   await page.locator(`[data-cal-name="${i < 0 ? '' : id(i)}"]`).tap();
 }
+/** The page hidden or shown again (as a switch to another app does). */
+const visibility = (page: Page, v: 'hidden' | 'visible') =>
+  page.evaluate((v) => (Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }), document.dispatchEvent(new Event('visibilitychange'))), v);
 
 test('first visit: 名前を選んで入力 over the results; a pick opens the input; the name kept (never the token); the opening rules', async ({ page, relay }) => {
   await open(page);
@@ -72,6 +76,8 @@ test('first visit: 名前を選んで入力 over the results; a pick opens the i
   await pickName(page, 1);
   await expect(board(page)).toHaveAttribute('data-mode', 'input');
   await expect(page.locator('[data-cal-me] span')).toHaveText('たろう');
+  // (the button tapped is gone: the focus on the name, never lost to the page)
+  await expect(page.locator('[data-cal-me]')).toBeFocused();
   const kept = await page.evaluate(() => Object.entries(localStorage));
   expect(kept).toEqual([[expect.stringMatching(/^cal:[0-9a-f]{8}$/), JSON.stringify({ me: id(1), pending: {} })]]);
   expect(JSON.stringify(kept)).not.toContain(TOKEN);
@@ -108,8 +114,13 @@ test('the picker with 30 names: 見るだけ first, a search (NFKC, any case) pa
   expect(await names.locator('.list').evaluate((e) => e.scrollHeight > e.clientHeight + 100)).toBe(true);
   const search = names.locator('[data-cal-search]');
   expect(await search.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+  const room = () => names.locator('.list').evaluate((e) => parseFloat(getComputedStyle(e).maxHeight));
+  const before = await room();
   await search.fill('ＳＡＫ');
   await expect(names.locator('.list [data-cal-name]')).toHaveText(['Sakura']);
+  // (searching: 見るだけ steps aside, its room the list's)
+  await expect(names.locator('.view')).toBeHidden();
+  expect(await room()).toBeCloseTo(before + 60, 0);
   await search.fill('さ');
   await expect(names.locator('.list [data-cal-name]')).toHaveText(['さくら']);
   await search.fill('ん');
@@ -126,14 +137,14 @@ test('a tap cycles ○ → △ → ✕ → blank, said in the live region; three
   await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：空欄。タップで変更');
   await cell.tap();
   await expect(cell.locator('[data-mine]')).toHaveAttribute('data-mine', 'o');
-  await expect(said).toHaveText('1月6日（水） ○');
+  await expect(said).toHaveText('1月6日（水） 参加できる');
   await expect(status(page)).toHaveText('保存中…');
   await cell.tap();
   await cell.tap();
-  await expect(said).toHaveText('1月6日（水） ✕');
+  await expect(said).toHaveText('1月6日（水） 参加できない');
   await expect(status(page)).toHaveText('保存済み ✓');
   expect(relay.marks).toEqual([{ t: TOKEN, m: id(0), c: [['2027-01-06', 'x']] }]);
-  await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：✕。タップで変更');
+  await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：参加できない。タップで変更');
   await cell.tap();
   await expect(cell.locator('[data-mine]')).toHaveText('–');
   await expect(status(page)).toHaveText('保存済み ✓');
@@ -150,13 +161,15 @@ test('results: ◎ when everyone can, else the ○ count and ✕n, tinted; never
   await expect(day(page, '2027-01-09').locator('[data-x]')).toHaveText('✕1');
   await expect(day(page, '2027-01-09')).toHaveAttribute('data-tint', '1');
   await expect(day(page, '2027-01-10').locator('[data-count]')).toHaveCount(0);
-  await expect(day(page, '2027-01-09')).toHaveAttribute('aria-label', '1月9日（土）。○2人、△0人、✕1人、未入力0人');
-  await expect(day(page, '2027-01-11')).toHaveAttribute('aria-label', '1月11日（月）成人の日。○0人、△0人、✕0人、未入力3人');
+  await expect(day(page, '2027-01-09')).toHaveAttribute('aria-label', '1月9日（土）。参加できる2人、未定0人、参加できない1人、未入力0人');
+  await expect(day(page, '2027-01-11')).toHaveAttribute('aria-label', '1月11日（月）成人の日。参加できる0人、未定0人、参加できない0人、未入力3人');
+  await expect(page.locator('[data-cal-grid] .week').first()).toHaveAttribute('aria-label', '1/1〜1/3');
   for (const n of NAMES.slice(0, 3)) await expect(page.locator('[data-cal-grid]')).not.toContainText(n);
   await expect(page.locator('[data-cal-holidays]')).toHaveText('祝日：1/1 元日 · 1/11 成人の日');
   // (the 1st–4th are past: 候補日 from the 5th; the 9th's ✕ puts it after the 5th–8th)
   await expect(page.locator('[data-cal-best-day] .d')).toHaveText(['1/5（火）', '1/6（水）', '1/7（木）', '1/8（金）', '1/9（土）']);
   await expect(page.locator('[data-cal-best-day] .n')).toHaveText(['○3 · △0 · ✕0', '○3 · △0 · ✕0', '○3 · △0 · ✕0', '○3 · △0 · ✕0', '○2 · △0 · ✕1']);
+  await expect(page.locator('[data-cal-best-day]').last()).toHaveAttribute('aria-label', '1/9（土）。参加できる2人、未定0人、参加できない1人、未入力0人');
   await expect(page.locator('[data-cal-progress]')).toContainText('入力済み 3 / 3人');
   await page.locator('[data-month-next]').tap();
   await expect(page.locator('[data-month]')).toContainText('2027年2月');
@@ -174,8 +187,12 @@ test('the day detail: everyone as chips under ○ / △ / ✕ / 未入力, 前�
   await expect(dd.locator('.chips li')).toHaveCount(30);
   await expect(dd.locator('[data-cal-group="none"] li')).toHaveCount(8);
   await expect(dd.locator('.stats dd')).toHaveText(['7', '7', '8', '8']);
+  await expect(dd.locator('[data-cal-group="x"] h4')).toHaveText('✕ 参加できない 8');
+  await expect(dd.locator('[data-cal-detail-said]')).toHaveText('');
   await dd.locator('[data-cal-next]').tap();
   await expect(page.getByRole('dialog').locator('.ttl')).toHaveText('1月12日（火）');
+  // (the step said, with the day's counts)
+  await expect(dd.locator('[data-cal-detail-said]')).toHaveText('1月12日（火）。参加できる0人、未定0人、参加できない0人、未入力30人');
   await expect(dd.locator('[data-cal-group="none"] li')).toHaveCount(30);
   await dd.locator('[data-cal-prev]').tap();
   await dd.locator('[data-cal-prev]').tap();
@@ -186,6 +203,7 @@ test('the day detail: everyone as chips under ○ / △ / ✕ / 未入力, 前�
   await pickName(page, 0);
   await page.locator('[data-cal-mode="results"]').tap();
   await day(page, '2027-01-10').tap();
+  await expect(dd.locator('[data-cal-set="x"]')).toHaveAttribute('aria-label', '参加できない');
   await dd.locator('[data-cal-set="o"]').tap();
   await expect(dd.locator('[data-cal-group="o"] li.me')).toHaveText('さくら');
   await expect.poll(() => relay.marks.at(-1)?.c).toEqual([['2027-01-10', 'o']]);
@@ -208,7 +226,7 @@ test('まとめて入力: one batch, 取り消す takes it back', async ({ page,
   expect(relay.marks.at(-1)?.c).toHaveLength(31);
 });
 
-test('offline: kept and said (未送信), sent at online; busy: again after 60 s', async ({ page, relay }) => {
+test('offline: kept and said (未送信), sent at online; busy: 送信できませんでした, once more after 60 s, then もう一度', async ({ page, relay }) => {
   await open(page);
   await pickName(page, 0);
   relay.mark = 'abort';
@@ -221,11 +239,48 @@ test('offline: kept and said (未送信), sent at online; busy: again after 60 s
   relay.mark = reply({ ok: false, error: 'busy' }, 503);
   await day(page, '2027-01-07').tap();
   await expect.poll(() => relay.marks.length).toBe(3);
+  await expect(status(page)).toHaveText('送信できませんでした · もう一度');
   relay.mark = 'ok';
-  await expect(status(page)).toHaveText('保存中…');
   await page.clock.runFor(60_000);
   await expect(status(page)).toHaveText('保存済み ✓');
   expect(relay.cal.marks[id(0)]['2027-01'][6]).toBe('o');
+  // busy again after its one retry: no more till もう一度
+  relay.mark = reply({ ok: false, error: 'busy' }, 503);
+  await day(page, '2027-01-08').tap();
+  await expect.poll(() => relay.marks.length).toBe(5);
+  await page.clock.runFor(60_000);
+  await expect.poll(() => relay.marks.length).toBe(6);
+  await page.clock.runFor(600_000);
+  expect(relay.marks.length).toBe(6);
+  await expect(status(page)).toHaveText('送信できませんでした · もう一度');
+  relay.mark = 'ok';
+  await page.locator('[data-cal-retry]').tap();
+  await expect(status(page)).toHaveText('保存済み ✓');
+  expect(relay.cal.marks[id(0)]['2027-01'][7]).toBe('o');
+});
+
+test('hidden: the unsent cells go at once (keepalive); one that failed is kept and sent first by the next visit', async ({ page, relay }) => {
+  await open(page);
+  await pickName(page, 0);
+  // (the clock held: a batch's 1.2 s never comes, only the hide sends)
+  await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
+  await day(page, '2027-01-06').tap();
+  await visibility(page, 'hidden');
+  await expect.poll(() => relay.marks.map((b) => b.c)).toEqual([[['2027-01-06', 'o']]]);
+  await visibility(page, 'visible');
+  relay.mark = 'abort';
+  await day(page, '2027-01-07').tap();
+  await visibility(page, 'hidden');
+  await expect.poll(() => relay.marks.length).toBe(2);
+  await expect.poll(() => page.evaluate(() => Object.values(localStorage).join())).toContain('"pending":{"2027-01-07":"o"}');
+  // the next visit: the kept cell sent first (still offline: said), then at online
+  await page.reload();
+  await expect(status(page)).toHaveText('オフライン · 未送信 1日');
+  expect(relay.marks.at(-1)?.c).toEqual([['2027-01-07', 'o']]);
+  relay.mark = 'ok';
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await expect(status(page)).toHaveText('保存済み ✓');
+  expect(relay.cal.marks[id(0)]['2027-01'].slice(5, 7)).toBe('oo');
 });
 
 test('stale: read again once and sent again; bad: 送信できませんでした · もう一度; gone: the link’s card', async ({ page, relay }) => {
@@ -259,7 +314,7 @@ test('English: the switch, the legend, the days and the month', async ({ page, r
   await expect(page.locator('[data-cal-holidays]')).toHaveText("Holidays: 1/1 New Year's Day · 1/11 Coming of Age Day");
   await pickName(page, 0);
   await day(page, '2027-01-06').tap();
-  await expect(page.locator('[data-cal-said]')).toHaveText('Wed, Jan 6 ○');
+  await expect(page.locator('[data-cal-said]')).toHaveText('Wed, Jan 6 Can go');
 });
 
 test('the poll: every 60 s while touched in the last 3 minutes, then it stops', async ({ page, relay }) => {
@@ -272,8 +327,26 @@ test('the poll: every 60 s while touched in the last 3 minutes, then it stops', 
   expect(relay.reads).toBe(4);
 });
 
+/** The buttons and fields under `root` drawn under 44 tall (an ::after hit counted), the text under 13 px (the
+ *  screen reader's only text aside). */
+const undersized = (page: Page, root: string) => page.evaluate((root) => {
+  const box = document.querySelector(root)!, small: string[] = [], tiny: string[] = [];
+  for (const e of box.querySelectorAll('button, input')) {
+    const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::after');
+    const hit = a.position === 'absolute' ? r.height - parseFloat(a.top) - parseFloat(a.bottom) : r.height;
+    if (r.width && Math.max(r.height, hit) < 44) small.push(`${e.outerHTML.slice(0, 80)} ${Math.round(r.height)}`);
+  }
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const el = n.parentElement!;
+    if (!n.textContent!.trim() || el.closest('.sr-only') || !el.getClientRects().length) continue;
+    if (parseFloat(getComputedStyle(el).fontSize) < 13) tiny.push(`${n.textContent} ${getComputedStyle(el).fontSize}`);
+  }
+  return { small, tiny };
+}, root);
+
 for (const [w, h] of [[320, 568], [375, 667], [393, 852]] as const) {
-  test(`${w}×${h}: no sideways scroll, rows ${h > 700 ? 58 : 52}, targets ≥ 44 tall, text ≥ 13`, async ({ page, relay }) => {
+  test(`${w}×${h}: no sideways scroll, rows ${h > 700 ? 58 : 52}, targets ≥ 44 tall, text ≥ 13, the picker and the day detail too`, async ({ page, relay }) => {
     relay.cal = calendar(30, { [id(0)]: { '2027-01': 'oaxoaxoax' } });
     await page.setViewportSize({ width: w, height: h });
     await open(page);
@@ -282,22 +355,7 @@ for (const [w, h] of [[320, 568], [375, 667], [393, 852]] as const) {
       await page.locator(`[data-cal-mode="${mode}"]`).tap();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
       expect(Math.round((await day(page, '2027-01-06').boundingBox())!.height)).toBe(h > 700 ? 58 : 52);
-      const small = await page.evaluate(() => [...document.querySelectorAll('main button, main input')].flatMap((e) => {
-        const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::after');
-        const hit = a.position === 'absolute' ? r.height - parseFloat(a.top) - parseFloat(a.bottom) : r.height;
-        return r.width && Math.max(r.height, hit) < 44 ? [`${e.outerHTML.slice(0, 80)} ${Math.round(r.height)}`] : [];
-      }));
-      expect(small).toEqual([]);
-      const tiny = await page.evaluate(() => {
-        const out: string[] = [], walk = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
-        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-          const el = n.parentElement!;
-          if (!n.textContent!.trim() || el.closest('.sr-only') || !el.getClientRects().length) continue;
-          if (parseFloat(getComputedStyle(el).fontSize) < 13) out.push(`${n.textContent} ${getComputedStyle(el).fontSize}`);
-        }
-        return out;
-      });
-      expect(tiny).toEqual([]);
+      expect(await undersized(page, 'main')).toEqual({ small: [], tiny: [] });
     }
     if (w === 375) {
       // the whole month above the fold: Safari's visible height at 375×667 with its bars is 553
@@ -306,5 +364,17 @@ for (const [w, h] of [[320, 568], [375, 667], [393, 852]] as const) {
       // the name gets the row's room
       expect((await page.locator('[data-cal-me]').boundingBox())!.width).toBeGreaterThan(180);
     }
+    // the picker: its rows and search, a few names in sight under them
+    await page.locator('[data-cal-me]').tap();
+    await expect(page.locator('[data-cal-names]')).toBeVisible();
+    expect(await undersized(page, 'dialog[open]')).toEqual({ small: [], tiny: [] });
+    expect((await page.locator('[data-cal-names] .list').boundingBox())!.height).toBeGreaterThanOrEqual(4 * 52);
+    await page.locator('dialog[open] [data-nav-close]').tap();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    // the day detail, with my own mark's switch
+    await day(page, '2027-01-06').tap();
+    await expect(page.locator('[data-cal-detail]')).toBeVisible();
+    expect(await undersized(page, 'dialog[open]')).toEqual({ small: [], tiny: [] });
+    expect(await page.locator('dialog[open]').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   });
 }

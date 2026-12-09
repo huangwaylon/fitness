@@ -41,6 +41,9 @@ export function bestDays(data: CalData, dates: readonly string[], today: string,
     .slice(0, n);
 }
 
+/** A mark as the board draws it (beside its colour; read out by its word, calboard.mark.*). */
+export const MARK_SIGN: Readonly<Record<CalMark, string>> = { o: '○', a: '△', x: '✕' };
+
 /** The days a member has marked. */
 export const markedDays = (data: CalData, id: string): number => Object.values(data.marks[id] ?? {}).reduce((s, r) => s + r.replace(/-/g, '').length, 0);
 

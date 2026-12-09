@@ -4,7 +4,7 @@
   // when any, the cell tinted in four steps of the ○ share. Input: my mark big (○ leaf, △ gold, ✕ coral, – soft), the
   // group's `○18` under it. Symbols always beside the colour; every text ≥ 13 px. A past day soft, still markable.
   import type { CalMark } from '#lib/contract/calendar.ts';
-  import { allIn, tintOf, type DayTally } from '#lib/calendar/summary.ts';
+  import { MARK_SIGN, allIn, tintOf, type DayTally } from '#lib/calendar/summary.ts';
 
   interface Props {
     date: string;
@@ -20,7 +20,7 @@
     onclick: () => void;
   }
   let { date, mode, tally, mine, col, holiday, today, past, label, onclick }: Props = $props();
-  const SIGN = { o: '○', a: '△', x: '✕', '': '–' } as const;
+  const SIGN = { ...MARK_SIGN, '': '–' };
   const answered = $derived(tally.o + tally.a + tally.x > 0);
   const tint = $derived(mode === 'results' && answered ? tintOf(tally) : 0);
 </script>

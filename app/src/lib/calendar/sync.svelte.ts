@@ -3,19 +3,21 @@
 //   - A tap (or a set, a fill) is shown at once and kept as pending (date → mark); 1,200 ms after the last one the
 //     pending cells go out, CAL_CELLS_MAX at a time, one request in flight. The reply's calendar replaces the one shown,
 //     the still unconfirmed cells over it; a cell leaves pending only if it's unchanged since it went.
-//   - The page hidden: a keepalive write of the pending cells that aren't in the request in flight (one of those changed
-//     since stays pending, in the store, and goes first next time): a keepalive never overtakes an older value of a
-//     cell. Pending and the name live in the store (CalStore: the viewer's under a hash of the token); a reload sends
-//     them first.
-//   - Offline: retried after 5 s, 15 s, 60 s (then every 60 s) and at online / focus; busy: after 60 s; gone: pending
-//     dropped (the host shows its card: its CalIO sees the reply); stale: read again once, the cells whose member or
-//     date went dropped, the rest sent again (a second stale for the same cells is bad); bad: those cells dropped,
-//     status `failed`. None of them loops.
+//   - The page hidden (or the board disposed): a keepalive write of the pending cells that aren't in the request in
+//     flight or in a keepalive still out (one of those changed since stays pending, in the store, and goes first next
+//     time): a keepalive never overtakes an older value of a cell. Pending (each name's) and the name live in the store
+//     (CalStore: the viewer's under a hash of the token); a reload sends them first.
+//   - Offline: retried after 5 s, 15 s and 60 s, then only at online / focus / shown or a tap; busy: `failed`
+//     (もう一度), retried once after 60 s; gone: pending dropped (the host shows its card: its CalIO sees the reply);
+//     stale: read again once (nothing sent meanwhile), the cells whose member or date went dropped, the rest sent again
+//     (a second stale for the same cells is bad); bad: those cells dropped, status `failed`. None of them loops, and a
+//     retry's timer never runs hidden (owed, set again when shown): a forgotten tab sends a handful at most.
 //   - Read again (refresh) on visible / pageshow / focus / online at most every 15 s, and every 60 s while visible and
 //     touched in the last 3 minutes; a write's reply counts as a read. Never while a write is pending or in flight; a
 //     read older than a write's reply is dropped.
 // The same person on two phones: the last write wins per cell.
 import { CAL_CELLS_MAX, calDates, inCalRange, markAt, withCells, type CalCell, type CalData, type CalMark } from '#lib/contract/calendar.ts';
+import { isRec } from '#lib/contract/guards.ts';
 import { dayCol } from './grid.ts';
 
 export type CalIOResult = { ok: true; data: CalData } | { ok: false; error: 'gone' | 'busy' | 'stale' | 'bad' | 'offline' };
@@ -24,8 +26,9 @@ export interface CalIO {
   read(): Promise<CalIOResult>;
   write(m: string, cells: CalCell[], keepalive?: boolean): Promise<CalIOResult>;
 }
-/** What is kept between visits: the name picked (null: 見るだけ) and its unsent cells. */
-export interface CalSaved { me: string | null; pending: Record<string /*date*/, CalMark | ''> }
+/** What is kept between visits: the name picked (null: 見るだけ) and its unsent cells; `others`, the unsent cells of a
+ *  name switched from. */
+export interface CalSaved { me: string | null; pending: Record<string /*date*/, CalMark | ''>; others?: Record<string /*member*/, Record<string, CalMark | ''>> }
 export interface CalStore { load(): CalSaved | null; save(s: CalSaved): void }
 export type CalFill = 'empty-o' | 'weekdays-o' | 'weekends-o' | 'clear';
 export interface CalSync {
@@ -37,6 +40,7 @@ export interface CalSync {
   refresh(): Promise<void>; retry(): void; dispose(): void;
 }
 
+/** Offline, the retries (then none till online / focus / shown or a tap); busy, its one. */
 const SEND_MS = 1_200, RETRY_MS = [5_000, 15_000, 60_000] as const, BUSY_MS = 60_000;
 const POLL_MS = 60_000, IDLE_MS = 180_000, WAKE_GAP_MS = 15_000;
 /** A tap's next mark: blank → ○ → △ → ✕ → blank. */
@@ -44,6 +48,7 @@ const NEXT: Record<CalMark | '', CalMark | ''> = { '': 'o', o: 'a', a: 'x', x: '
 const MARK = /^[oax]?$/;
 
 type Cells = Map<string, CalMark | ''>;
+type Failure = Exclude<CalIOResult, { ok: true }>['error'];
 
 /** The calendar with the unsent cells over it (the members still in it). */
 function overlay(d: CalData, pend: ReadonlyMap<string, Cells>): CalData {
@@ -60,6 +65,9 @@ function overlay(d: CalData, pend: ReadonlyMap<string, Cells>): CalData {
 
 const hasMarks = (d: CalData, id: string) => Object.keys(d.marks[id] ?? {}).length > 0;
 const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+/** A store's cells of one name: those well formed, in the months. */
+const cellsOf = (p: unknown, months: readonly string[]): Cells =>
+  new Map(isRec(p) ? Object.entries(p).filter((e): e is [string, CalMark | ''] => typeof e[1] === 'string' && MARK.test(e[1]) && inCalRange(months, e[0])) : []);
 
 class Sync implements CalSync {
   #server = $state.raw<CalData>(null as unknown as CalData);
@@ -71,8 +79,11 @@ class Sync implements CalSync {
   /** The unsent cells per member: the name's, and a name switched from with some still unsent (those go first). */
   #pend = new Map<string, Cells>();
   #flight: { m: string; cells: Cells } | null = null;
-  /** Keepalive writes out (the next send waits for them: never two of the same cell racing). */
-  #keeping = 0;
+  /** The cells of the keepalive writes still out, per member: the next send waits for them, a second hide skips them
+   *  (never two of the same cell racing). */
+  #kept = new Map<string, Cells>();
+  /** A stale reply's read out: nothing is sent meanwhile. */
+  #reading = false;
   /** `m date` of the cells a stale reply came back for once. */
   #staled = new Set<string>();
   #undo: { m: string; cells: CalCell[] } | null = null;
@@ -80,6 +91,10 @@ class Sync implements CalSync {
   #retry: ReturnType<typeof setTimeout> | null = null;
   #poll: ReturnType<typeof setTimeout> | null = null;
   #tries = 0;
+  /** Busy's one retry taken. */
+  #busied = false;
+  /** The wait of a retry not run (the page hidden): set again when it's shown. */
+  #owed = 0;
   #seq = 0;
   #read = 0;
   #touched = Date.now();
@@ -106,16 +121,17 @@ class Sync implements CalSync {
     this.#server = first;
     this.#read = Date.now();
     const s = store?.load() ?? null;
-    const me = s?.me && first.members.some((x) => x.id === s.me) ? s.me : null;
-    if (me && s) {
-      const cells: Cells = new Map();
-      for (const [d, v] of Object.entries(s.pending ?? {})) if (inCalRange(first.months, d) && MARK.test(v)) cells.set(d, v);
-      if (cells.size) this.#pend.set(me, cells);
+    const member = (id: unknown): id is string => typeof id === 'string' && first.members.some((x) => x.id === id);
+    const me = member(s?.me) ? s.me : null;
+    const others = isRec(s?.others) ? s.others : {};
+    for (const [m, p] of [...Object.entries(others), ...(me ? [[me, s?.pending] as const] : [])]) {
+      const cells = member(m) ? cellsOf(p, first.months) : null;
+      if (cells?.size) this.#pend.set(m, cells);
     }
     this.#me = me;
     // (a remembered name with marks opens on the results, one without on its input; no name: the results)
     this.#mode = me && !hasMarks(this.data, me) ? 'input' : 'results';
-    if (s && s.me !== me) this.#save();
+    if (s && (s.me !== me || Object.keys(others).some((m) => !this.#pend.has(m)))) this.#save();
     this.#listen();
     this.#armPoll();
     if (this.#pend.size) void this.#out();
@@ -172,7 +188,7 @@ class Sync implements CalSync {
   }
 
   async refresh(): Promise<void> {
-    if (this.#gone || this.#flight || this.#keeping || this.unsent) return;
+    if (this.#gone || this.#flight || this.#kept.size || this.#reading || this.unsent) return;
     const seq = ++this.#seq;
     this.#read = Date.now();
     const r = await this.#io.read();
@@ -184,13 +200,17 @@ class Sync implements CalSync {
   retry(): void {
     if (this.#gone) return;
     this.#tries = 0;
+    this.#busied = false;
     this.#clear('retry');
+    this.#owed = 0;
     if (this.#status === 'failed') this.#status = this.unsent ? 'saving' : 'idle';
     if (this.unsent) void this.#out();
     else void this.refresh();
   }
 
+  /** The board closed: the cells still unsent (a batch in its 1.2 s wait too) go as keepalive writes; then nothing. */
   dispose(): void {
+    this.#keepalive();
     this.#off();
     this.#clear('send');
     this.#clear('retry');
@@ -215,9 +235,11 @@ class Sync implements CalSync {
   /** Send the next batch: a name switched from first, then the name's; CAL_CELLS_MAX cells. */
   async #out(): Promise<void> {
     this.#clear('send');
-    if (this.#flight || this.#keeping || this.#gone) return;
+    if (this.#flight || this.#kept.size || this.#reading || this.#gone) return;
     const m = [...this.#pend.keys()].find((k) => k !== this.#me) ?? (this.#me && this.#pend.has(this.#me) ? this.#me : null);
     if (!m) return;
+    this.#clear('retry');
+    this.#owed = 0;
     const cells: Cells = new Map([...this.#pend.get(m)!].slice(0, CAL_CELLS_MAX));
     this.#flight = { m, cells };
     if (this.#status !== 'offline') this.#status = 'saving';
@@ -228,39 +250,45 @@ class Sync implements CalSync {
     this.#seq++;
     if (r.ok) {
       this.#tries = 0;
+      // (busy's `failed`: sent after all)
+      if (this.#busied) ((this.#busied = false), (this.#status = 'saving'));
       this.#settle(m, cells);
       this.#adopt(r.data);
       this.#read = Date.now();
       this.#armPoll();
       return this.#next();
     }
-    if (r.error === 'offline') {
-      this.#status = 'offline';
-      return this.#later(RETRY_MS[Math.min(this.#tries++, RETRY_MS.length - 1)]);
-    }
-    if (r.error === 'busy') return this.#later(BUSY_MS);
-    if (r.error === 'gone') return this.#end();
     if (r.error === 'stale') {
       const keys = [...cells.keys()].map((d) => `${m} ${d}`);
       if (!keys.some((k) => this.#staled.has(k))) {
         for (const k of keys) this.#staled.add(k);
+        this.#reading = true;
         const rr = await this.#io.read();
+        this.#reading = false;
         if (this.#gone) return;
         this.#seq++;
-        if (rr.ok) {
-          this.#adopt(rr.data);
-          this.#read = Date.now();
-          return this.#next();
-        }
-        if (rr.error === 'gone') return this.#end();
-        this.#status = 'offline';
-        return this.#later(RETRY_MS[Math.min(this.#tries++, RETRY_MS.length - 1)]);
+        if (!rr.ok) return this.#fail(rr.error);
+        this.#adopt(rr.data);
+        this.#read = Date.now();
+        return this.#next();
       }
-    }
+    } else if (r.error !== 'bad') return this.#fail(r.error);
     // bad, or stale twice: those cells dropped
     this.#settle(m, cells);
     this.#status = 'failed';
     this.#next();
+  }
+
+  /** No answer, busy or gone (a read's stale or bad as no answer): the cells kept; a retry while the table allows. */
+  #fail(e: Failure) {
+    if (e === 'gone') return this.#end();
+    if (e === 'busy') {
+      this.#status = 'failed';
+      if (!this.#busied) ((this.#busied = true), this.#later(BUSY_MS));
+      return;
+    }
+    this.#status = 'offline';
+    if (this.#tries < RETRY_MS.length) this.#later(RETRY_MS[this.#tries++]);
   }
 
   /** More to send now (the rest past CAL_CELLS_MAX, a name's left behind), unless a tap's wait is on; else settled. */
@@ -308,9 +336,11 @@ class Sync implements CalSync {
     this.dispose();
   }
 
+  /** A retry in `ms`; hidden, owed till shown. */
   #later(ms: number) {
     this.#clear('retry');
-    this.#retry = setTimeout(() => ((this.#retry = null), void this.#out()), ms);
+    this.#owed = ms;
+    if (!hidden()) this.#retry = setTimeout(() => ((this.#retry = null), (this.#owed = 0), void this.#out()), ms);
   }
 
   #clear(k: 'send' | 'retry' | 'poll') {
@@ -322,43 +352,52 @@ class Sync implements CalSync {
   }
 
   #save() {
-    const c = this.#me ? this.#pend.get(this.#me) : undefined;
-    this.#store?.save({ me: this.#me, pending: c ? Object.fromEntries(c) : {} });
+    const me = this.#me, c = me ? this.#pend.get(me) : undefined;
+    const others = [...this.#pend].flatMap(([m, x]) => (m === me ? [] : [[m, Object.fromEntries(x)] as const]));
+    this.#store?.save({ me, pending: c ? Object.fromEntries(c) : {}, ...(others.length ? { others: Object.fromEntries(others) } : {}) });
   }
 
   // ---- the page's life
 
-  /** Hidden: the pending cells not in flight go as keepalive writes. */
+  /** Hidden (or disposed): the pending cells not in flight, nor in a keepalive still out, go as keepalive writes. */
   #keepalive() {
     this.#clear('send');
     if (this.#gone) return;
     for (const [m, c] of this.#pend) {
-      const free = [...c].filter(([d]) => !(this.#flight?.m === m && this.#flight.cells.has(d)));
+      const out = (d: string) => (this.#flight?.m === m && this.#flight.cells.has(d)) || !!this.#kept.get(m)?.has(d);
+      const free = [...c].filter(([d]) => !out(d));
       for (let i = 0; i < free.length; i += CAL_CELLS_MAX) {
         const chunk: Cells = new Map(free.slice(i, i + CAL_CELLS_MAX));
-        this.#keeping++;
+        const kept = this.#kept.get(m) ?? new Map<string, CalMark | ''>();
+        for (const [d, v] of chunk) kept.set(d, v);
+        this.#kept.set(m, kept);
         void this.#io.write(m, [...chunk], true).then((r) => {
-          this.#keeping--;
+          const k = this.#kept.get(m);
+          for (const d of chunk.keys()) k?.delete(d);
+          if (!k?.size) this.#kept.delete(m);
           if (this.#gone) return;
           if (r.ok) this.#settle(m, chunk);
-          else if (r.error === 'gone') return this.#end();
-          if (!this.#keeping) this.#next();
+          // (stale, bad: the cells kept, the next send's reply says what to do)
+          else if (r.error !== 'stale' && r.error !== 'bad') return this.#fail(r.error);
+          if (!this.#kept.size) this.#next();
         });
       }
     }
   }
 
-  /** Shown again, focus, online: what waits to be retried goes now; read again if the last read is 15 s old. */
+  /** Shown again, focus, online: cells kept offline go now, a retry owed is set again; read again if the last read is
+   *  15 s old. */
   #wake = () => {
     if (hidden() || this.#gone) return;
-    if (this.#retry && this.#status === 'offline') this.retry();
+    if (this.#status === 'offline' && this.unsent) void this.#out();
+    else if (this.#owed && !this.#retry) this.#later(this.#owed);
     if (Date.now() - this.#read >= WAKE_GAP_MS) void this.refresh();
     this.#armPoll();
   };
 
   #listen() {
     if (typeof document === 'undefined') return;
-    const vis = () => (hidden() ? (this.#keepalive(), this.#clear('poll')) : this.#wake());
+    const vis = () => (hidden() ? (this.#keepalive(), this.#clear('poll'), this.#clear('retry')) : this.#wake());
     document.addEventListener('visibilitychange', vis);
     for (const e of ['pageshow', 'focus', 'online']) addEventListener(e, this.#wake);
     this.#off = () => {

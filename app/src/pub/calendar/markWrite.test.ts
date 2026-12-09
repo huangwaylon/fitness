@@ -1,6 +1,6 @@
 // The friends' mark write (src/pub/calendar/markWrite.ts): `{t, m, c}` as text/plain, no credentials, no referrer,
 // keepalive when asked; the replies read through contract/calendar.ts (gone's why dropped: the page reads the link
-// again for its card); a 429 is busy; a network failure or an answer not ours is offline.
+// again for its card); a 429 or an answer not ours (403, 500, an error page) is busy; no answer is offline.
 import { describe, expect, it, vi } from 'vitest';
 import type { CalCell } from '#lib/contract/calendar.ts';
 import { markWrite } from './markWrite.ts';
@@ -32,10 +32,15 @@ describe('markWrite', () => {
     expect(await markWrite(T, 'aaaaaaaa', C, false, answer({ ok: false, error: 'stale' }), URL)).toEqual({ ok: false, error: 'stale' });
     expect(await markWrite(T, 'aaaaaaaa', C, false, answer({ ok: false, error: 'bad' }, 400), URL)).toEqual({ ok: false, error: 'bad' });
   });
-  it('offline: a network failure, an answer not ours, no relay', async () => {
+  it('an answer not ours is busy (kept, retried once), never offline', async () => {
+    const busy = { ok: false, error: 'busy' };
+    expect(await markWrite(T, 'aaaaaaaa', C, false, vi.fn(async () => new Response('<html>bad gateway</html>', { status: 502 })), URL)).toEqual(busy);
+    expect(await markWrite(T, 'aaaaaaaa', C, false, vi.fn(async () => new Response('Forbidden', { status: 403 })), URL)).toEqual(busy);
+    expect(await markWrite(T, 'aaaaaaaa', C, false, answer({ ok: false, error: 'internal' }, 500), URL)).toEqual(busy);
+  });
+  it('offline: a network failure, no relay', async () => {
     const off = { ok: false, error: 'offline' };
     expect(await markWrite(T, 'aaaaaaaa', C, false, vi.fn(async () => { throw new TypeError('Failed to fetch'); }), URL)).toEqual(off);
-    expect(await markWrite(T, 'aaaaaaaa', C, false, vi.fn(async () => new Response('<html>bad gateway</html>', { status: 502 })), URL)).toEqual(off);
     expect(await markWrite(T, 'aaaaaaaa', C, false, answer({}), '')).toEqual(off);
   });
 });

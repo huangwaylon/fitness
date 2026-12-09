@@ -26,7 +26,7 @@
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import LangSwitch, { startLang } from './LangSwitch.svelte';
-  import { shareRead } from './shareRead.ts';
+  import { shareRead, type ShareRead } from './shareRead.ts';
   import { untilDate } from '#lib/i18n/format.ts';
 
   type View =
@@ -47,10 +47,11 @@
   let trip = $state<TripId | null>(null);
 
   let token: string | null = null;
-  async function read() {
+  /** The link read (or the reply a page read already: the calendar's that went), drawn. */
+  async function read(got?: ShareRead) {
     if (!token) return void (view = { k: 'gone', why: 'off' });
     busy = true;
-    const r = await shareRead(token);
+    const r = got ?? (await shareRead(token));
     // (each kind's pages their own chunks, loaded with its reply: a link carries only its own; a chunk that fails, offline)
     try {
       if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp, Page: (await import('./trips/TripsShare.svelte')).default };

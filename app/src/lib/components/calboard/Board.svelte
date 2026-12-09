@@ -4,9 +4,11 @@
   // (sticky, the status line under it), the month stepper, 月…日, the month's grid (7 columns, 52 px rows on a short
   // screen, 58 otherwise: a whole month above the fold at 375×667), then the legend, the month's holidays, and either
   // まとめて入力… (input) or 候補日 (results), then 入力状況. A day tapped: input, my mark cycles (the live region says
-  // 1月11日（月） ○); results, its detail. No column per person anywhere: counts, the detail's chips, the searchable
-  // picker. `pad`: the page's sides (12 px and the safe areas), where nothing round it pads.
+  // 1月11日（月） 参加できる: the marks read out by their words); results, its detail. A name picked, the focus on it.
+  // No column per person anywhere: counts, the detail's chips, the searchable picker. `pad`: the page's sides (12 px
+  // and the safe areas), where nothing round it pads.
   import '#lib/i18n/calboard.ts';
+  import { tick } from 'svelte';
   import { calDates, type CalMark } from '#lib/contract/calendar.ts';
   import { calWeeks, dayCol, firstMonth } from '#lib/calendar/grid.ts';
   import { jpHoliday } from '#lib/calendar/jpHolidays.ts';
@@ -46,13 +48,25 @@
   /** The live region's words for the last tap. */
   let said = $state('');
 
-  const SIGN: Record<CalMark, string> = { o: '○', a: '△', x: '✕' };
-  const word = (v: CalMark | '') => (v ? SIGN[v] : t('calboard.mark.none'));
+  let el = $state<HTMLElement>();
+
+  const word = (v: CalMark | '') => t(v ? `calboard.mark.${v}` : 'calboard.mark.none');
+  /** A week's name: its first and last day in the month. */
+  function weekName(w: readonly (string | null)[]) {
+    const ds = w.filter((d) => d !== null);
+    return t('calboard.week', { a: md(ds[0]), b: md(ds[ds.length - 1]) });
+  }
 
   function tapDay(d: string) {
     if (!input) return openDay(d);
     sync.tap(d);
     said = `${dayName(d, L)} ${word(myMark(sync.data, sync.me, d))}`;
+  }
+  async function pickName(id: string | null) {
+    sync.setMe(id);
+    // (名前を選んで入力 is gone: the focus on the name now, not lost to the page)
+    await tick();
+    if (id) el?.querySelector<HTMLElement>('[data-cal-me]')?.focus();
   }
   function openDay(d: string) {
     day = d;
@@ -60,27 +74,29 @@
   }
 </script>
 
-<div class="board" class:pad data-cal-board data-mode={sync.mode}>
+<div class="board" class:pad data-cal-board data-mode={sync.mode} bind:this={el}>
   <WhoRow {sync} {name} onpick={() => (picking = true)} />
   <MonthStepper months={data.months} {month} label={monthName(month, L)} onstep={(m) => (stepped = m)} />
   <div class="wk" aria-hidden="true">{#each WEEK as n (n)}<span class:sat={n === 6} class:sun={n === 7}>{L === 'ja' ? t(`weekday.${n}`) : t(`weekday.${n}`).slice(0, 2)}</span>{/each}</div>
   <div class="grid" data-cal-grid>
     {#each weeks as w, wi (wi)}
-      <div class="week" role="group">
+      <div class="week" role="group" aria-label={weekName(w)}>
         {#each w as d, ci (ci)}
           {#if d}
             {@const n = dayTally(data, d)}
             {@const mine = myMark(data, sync.me, d)}
             <DayCell date={d} mode={input ? 'input' : 'results'} tally={n} {mine} col={dayCol(d)} holiday={!!jpHoliday(d)} today={d === today} past={d < today}
-              label={input ? t('calboard.day.input', { date: dayName(d, L), mark: word(mine) }) : t('calboard.day.results', { date: dayName(d, L), ...n })} onclick={() => tapDay(d)} />
+              label={input ? t('calboard.day.input', { date: dayName(d, L), mark: word(mine) }) : t('calboard.day.results', { date: dayName(d, L), counts: t('calboard.counts', { ...n }) })} onclick={() => tapDay(d)} />
           {:else}<span></span>{/if}
         {/each}
       </div>
     {/each}
   </div>
-  <div class="below">
+  <div class="key">
     <p class="legend" data-cal-legend><Phrases text={t(input ? 'calboard.legend.input' : 'calboard.legend.results')} /></p>
     {#if holidays.length}<p class="hol" data-cal-holidays><Phrases text={t('calboard.holidays', { list: holidays.join(' · ') })} /></p>{/if}
+  </div>
+  <div class="below">
     {#if input}
       <BulkFill {sync} {month} title={monthName(month, L)} />
     {:else}
@@ -91,7 +107,7 @@
   <p class="sr-only" aria-live="polite" data-cal-said><Phrases text={said} /></p>
 </div>
 
-<NamePick bind:open={picking} {data} me={sync.me} onpick={(id) => sync.setMe(id)} />
+<NamePick bind:open={picking} {data} me={sync.me} onpick={pickName} />
 {#if day}<DayDetail bind:open={detail} date={day} {dates} {data} me={sync.me} title={dayName(day, L)} onset={(v) => sync.set(day, v)} ongo={(d) => (day = d)} />{/if}
 
 <style>
@@ -103,8 +119,8 @@
   .grid { display: grid; gap: 4px; }
   .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 4px; height: 58px; }
   @media (max-height: 700px) { .week { height: 52px; } }
+  .key { display: grid; gap: 6px; margin-top: 10px; }
   .below { display: grid; gap: 16px; margin-top: 10px; }
   .legend, .hol { margin: 0; font: 600 var(--fs-s)/1.4 var(--font-ui); color: var(--text-soft); text-align: center; }
-  .legend { margin-bottom: -10px; }
-  .hol { color: var(--coral-text); margin-bottom: -6px; }
+  .hol { color: var(--coral-text); }
 </style>
