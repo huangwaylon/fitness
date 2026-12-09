@@ -8,7 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 const LIB = import.meta.dirname;
 const DOMAIN = ['types', 'contract', 'time', 'config', 'scoring', 'model'];
 /** Leaves that import nothing (their own allow-list is empty): any folder may import them. */
-const FREE = ['math', 'quiet', 'once', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter'];
+const FREE = ['math', 'quiet', 'once', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter', 'photo'];
 
 const ALLOW: Record<string, string[]> = {
   types: [],
@@ -27,6 +27,8 @@ const ALLOW: Record<string, string[]> = {
   // strip.ts: the bots' status strip, its slots placed (保養所's minutes, ジム's checks), on Tokyo's clock (contract/tokyo.ts)
   strip: ['contract'],
   staticUrl: [],
+  // photo.ts: a photo made on the phone (decoded, drawn, encoded to fit, its id): マイ食品's and a trail's
+  photo: [],
   // emitter.ts: a fan-out (listeners told of each value)
   emitter: [],
   // standalone.ts: whether the app runs from the Home Screen
