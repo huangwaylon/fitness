@@ -77,6 +77,7 @@ export function smooth(v: readonly number[], w = 15): number[] {
 export function simplify(pts: readonly { lat: number; lon: number }[], tol = 5): number[] {
   const n = pts.length;
   if (n <= 2) return pts.map((_, i) => i);
+  // (its own radius on purpose, not geo.ts M_LAT: a change would move which points are kept, so the track files' bytes)
   const r = (Math.PI / 180) * 6371000, k = Math.cos((pts[0].lat * Math.PI) / 180);
   const x = pts.map((p) => p.lon * r * k), y = pts.map((p) => p.lat * r);
   const keep = new Uint8Array(n);

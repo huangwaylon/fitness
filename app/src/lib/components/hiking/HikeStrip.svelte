@@ -47,7 +47,7 @@
   });
   function end() {
     const undo = live.endHike();
-    undoBanner(pick(S.hikeEnded, L), { ok: true, undo: () => (undo(), true) });
+    undoBanner(pick(S.hikeEnded, L), undo);
   }
 </script>
 

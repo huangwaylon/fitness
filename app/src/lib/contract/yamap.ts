@@ -7,7 +7,7 @@
 // - Only the fields below are read: an activity also carries its members (names, gender, birth year), its photos and
 //   text, never taken, logged or passed on.
 import { cleanLine } from './text.ts';
-import { isRec } from './guards.ts';
+import { isNum, isRec } from './guards.ts';
 import type { TrackFile, TrackPt, TrackWpt } from './hikeTrack.ts';
 import type { HikeDiff } from './hike.ts';
 
@@ -63,7 +63,8 @@ export interface YamapMeta {
   diff?: HikeDiff;
 }
 
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+/** A finite number, else undefined. */
+const num = (v: unknown): number | undefined => (isNum(v) ? v : undefined);
 const NAME = 60;
 
 /** Seconds as 'h:mm' (under 100 h), or undefined. */

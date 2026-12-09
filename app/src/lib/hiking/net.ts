@@ -4,6 +4,7 @@
 // offline save (offline/plan.ts planTrail). Pure (the script builds with it): parseNet takes nothing it doesn't expect,
 // anything off is null (the map draws no layer).
 import type { TrackFile } from './types.ts';
+import { isNum, isRec } from '#lib/contract/guards.ts';
 
 /** [lon, lat], 5 decimals. */
 export type LonLat = [number, number];
@@ -79,24 +80,22 @@ export function trackHash(pts: TrackFile['pts'] | readonly (readonly number[])[]
 export const forksFresh = (net: NetFile, pts: TrackFile['pts']): boolean => net.trk === trackHash(pts);
 
 // ── the parse ──
-const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
-const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const optStr = (x: unknown): boolean => x === undefined || typeof x === 'string';
-const lonLat = (x: unknown): x is LonLat => Array.isArray(x) && x.length === 2 && num(x[0]) && num(x[1]) && Math.abs(x[0]) <= 180 && Math.abs(x[1]) <= 90;
-const deg = (x: unknown): x is number => num(x) && x >= 0 && x < 360;
+const lonLat = (x: unknown): x is LonLat => Array.isArray(x) && x.length === 2 && isNum(x[0]) && isNum(x[1]) && Math.abs(x[0]) <= 180 && Math.abs(x[1]) <= 90;
+const deg = (x: unknown): x is number => isNum(x) && x >= 0 && x < 360;
 const KINDS = new Set<unknown>(['peak', 'hut', 'post', 'saddle', 'shelter']);
 
 const isLine = (x: unknown): x is NetLine =>
-  obj(x) && Array.isArray(x.c) && x.c.length >= 2 && x.c.every(lonLat) && typeof x.h === 'string' && optStr(x.n) && optStr(x.sac);
+  isRec(x) && Array.isArray(x.c) && x.c.length >= 2 && x.c.every(lonLat) && typeof x.h === 'string' && optStr(x.n) && optStr(x.sac);
 const isFork = (x: unknown, lines: number): x is NetFork =>
-  obj(x) && lonLat(x.p) && Array.isArray(x.br) && x.br.length >= 3 && Array.isArray(x.pass) && x.pass.length >= 1 &&
-  x.br.every((b) => obj(b) && deg(b.deg) && optStr(b.n) && Number.isInteger(b.line) && (b.line as number) >= -1 && (b.line as number) < lines) &&
-  x.pass.every((s) => obj(s) && num(s.at) && s.at >= 0 && deg(s.inDeg) && Number.isInteger(s.take) && (s.take as number) >= 0 && (s.take as number) < (x.br as unknown[]).length);
-const isPoi = (x: unknown): x is NetPoi => obj(x) && lonLat(x.p) && KINDS.has(x.k) && optStr(x.n);
+  isRec(x) && lonLat(x.p) && Array.isArray(x.br) && x.br.length >= 3 && Array.isArray(x.pass) && x.pass.length >= 1 &&
+  x.br.every((b) => isRec(b) && deg(b.deg) && optStr(b.n) && Number.isInteger(b.line) && (b.line as number) >= -1 && (b.line as number) < lines) &&
+  x.pass.every((s) => isRec(s) && isNum(s.at) && s.at >= 0 && deg(s.inDeg) && Number.isInteger(s.take) && (s.take as number) >= 0 && (s.take as number) < (x.br as unknown[]).length);
+const isPoi = (x: unknown): x is NetPoi => isRec(x) && lonLat(x.p) && KINDS.has(x.k) && optStr(x.n);
 
 /** A net file as the schema says, else null. */
 export function parseNet(x: unknown): NetFile | null {
-  if (!obj(x) || x.v !== 1 || x.src !== 'osm' || x.north !== 'true') return null;
+  if (!isRec(x) || x.v !== 1 || x.src !== 'osm' || x.north !== 'true') return null;
   if (typeof x.at !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.at) || typeof x.trk !== 'string' || !/^[0-9a-f]{8}$/.test(x.trk)) return null;
   if (!Array.isArray(x.lines) || !x.lines.every(isLine)) return null;
   const n = x.lines.length;

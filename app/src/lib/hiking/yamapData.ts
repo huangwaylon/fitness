@@ -5,7 +5,7 @@
 // scripts/hiking-tracks.ts writes these (--save, from the live API or a hand-saved plan page) and rebuilds the
 // shipped tracks from them offline (--from); yamapData.test.ts pins envelope → track identity and the trim's purity.
 import { cleanLine } from '../contract/text.ts';
-import { isRec } from '../contract/guards.ts';
+import { isNum, isRec } from '../contract/guards.ts';
 
 const NAME = 60;
 
@@ -68,7 +68,8 @@ export const VENDORED: Record<string, YamapEnv['kind']> = {
   'akagi-kurobi': 'activity'
 };
 
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+/** A finite number, else undefined. */
+const num = (v: unknown): number | undefined => (isNum(v) ? v : undefined);
 
 /** start_at (s) + time_zone (h; Tokyo's when none) as the day's ISO date, or undefined. */
 function dayOf(startS: number, tzH: number | undefined): string | undefined {

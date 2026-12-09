@@ -137,11 +137,15 @@ export const toasts = new Toasts();
 /**
  * The banner for an action held UNDO_MS: it names what was done and carries 取り消す (`world`: an act in the world, the
  * world's 「とりけす」: docs/design.md "Copy"); hovering, touching or focusing it holds both the banner and the send. A
- * refused action shows nothing here.
+ * refused action shows nothing here. `r` a plain function: an action done at once, its undo (nothing held).
  */
 /** (a send's result as the banner reads it: store/backend.ts SendResult's) */
 type Held = { ok: boolean; undo?: () => boolean; hold?: (ms: number | null) => number };
-export function undoBanner(text: string, r: Held, opts: { reaction?: string; world?: boolean } = {}): void {
+export function undoBanner(text: string, r: Held | (() => void), opts: { reaction?: string; world?: boolean } = {}): void {
+  if (typeof r === 'function') {
+    const f = r;
+    r = { ok: true, undo: () => (f(), true) };
+  }
   if (!r.ok) return;
   const undo = r.undo;
   toasts.show(text, UNDO_MS, {

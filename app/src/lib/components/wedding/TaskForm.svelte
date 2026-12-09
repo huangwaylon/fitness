@@ -89,7 +89,7 @@
     const x = task;
     board.remove(x.id);
     open = false;
-    undoBanner(t('wed.removed', { title: x.title }), { ok: true, undo: () => (void board.restore(x.id), true) });
+    undoBanner(t('wed.removed', { title: x.title }), () => void board.restore(x.id));
     onremoved();
   }
 </script>

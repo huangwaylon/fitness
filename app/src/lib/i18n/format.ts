@@ -7,6 +7,8 @@ import { addDays, dateMs, isoWeekday, localDateAt } from '#lib/time/dates.ts';
 export const weekdayOf = (d: string, locale: Locale = i18n.locale): string => t(`weekday.${isoWeekday(d)}`, undefined, locale);
 /** `10/28` (both locales). */
 export const md = (d: string): string => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+/** A stamp's `10/28` on the phone's own clock, not Tokyo's (a saved offline map's date: read abroad). */
+export const localMd = (ms: number): string => `${new Date(ms).getMonth() + 1}/${new Date(ms).getDate()}`;
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** A month of a `YYYY-MM(-DD)`: `2027年3月` / `Mar 2027`; `year: false` `3月` / `Mar`; `long` its English name in full (a

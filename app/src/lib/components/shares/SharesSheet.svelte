@@ -110,7 +110,7 @@
   async function turnOff(r: ShareRow) {
     if (!(await change(r, { off: true }))) return;
     if (fresh === r.id) fresh = null;
-    undoBanner(t('share.offDone'), { ok: true, undo: () => (void change(r, { off: false }), true) });
+    undoBanner(t('share.offDone'), () => void change(r, { off: false }));
   }
 
   /** The open card's visits couldn't be read (offline, a timeout): said in the card, a tap on the row asks again. */

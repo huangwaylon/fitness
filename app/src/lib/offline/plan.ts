@@ -5,7 +5,7 @@
 // 1 km of its places. A trail (USGS or GSI raster): z12–13 within 3 km of its track, z14–16 within 1 km, and a Japan
 // trail's reference trails (hiking/net.ts: never precached, so saved with its area). The zooms are the tiles' own (a
 // 256 px raster tile at z shows at the map's z − 1).
-import { flatM } from '#lib/contract/geo.ts';
+import { flatM, M_LAT, mLon } from '#lib/contract/geo.ts';
 import { netPath } from '#lib/hiking/net.ts';
 import { TRAIL_SLUGS } from '#lib/hiking/slugs.ts';
 
@@ -59,7 +59,6 @@ export const OFM_MAX_BYTES = 50_000_000;
 /** All saved areas together (the user, 2026-11-07). */
 export const TOTAL_CAP_BYTES = 150_000_000;
 
-const R = 6_371_008.8;
 const rad = (d: number) => (d * Math.PI) / 180;
 const n2 = (z: number) => 2 ** z;
 export const tileX = (lon: number, z: number) => Math.min(n2(z) - 1, Math.max(0, Math.floor(((lon + 180) / 360) * n2(z))));
@@ -83,7 +82,7 @@ function along(line: readonly LonLat[], step: number): LonLat[] {
 
 /** The tiles at `z` within `m` metres of `p` (the tile's nearest point to it). */
 function near(p: LonLat, m: number, z: number, into: Set<string>): void {
-  const dLat = (m / R) * (180 / Math.PI), dLon = dLat / Math.max(0.01, Math.cos(rad(p[1])));
+  const dLat = m / M_LAT, dLon = m / Math.max(0.01 * M_LAT, mLon(p[1]));
   const x0 = tileX(p[0] - dLon, z), x1 = tileX(p[0] + dLon, z), y0 = tileY(p[1] + dLat, z), y1 = tileY(p[1] - dLat, z);
   for (let x = x0; x <= x1; x++) {
     for (let y = y0; y <= y1; y++) {

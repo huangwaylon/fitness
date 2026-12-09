@@ -20,7 +20,7 @@
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { pick } from '#lib/i18n/pair.ts';
-  import { mdOf } from '#lib/i18n/when.ts';
+  import { localMd } from '#lib/i18n/format.ts';
   import { sortTrips } from './when.ts';
 
   const order = (() => {
@@ -81,7 +81,7 @@
             {:else if st.k === 'saving'}
               <span class="dt prog"><ProgressBar value={pct} max={100} h={6} label={t('offline.saving', { pct })} /><span class="pct">{pct}%</span></span>
             {:else}
-              <span class="dt">{st.k === 'saved' ? t('travel.offline.saved', { date: mdOf(st.at), mb: mb(st.bytes) })
+              <span class="dt">{st.k === 'saved' ? t('travel.offline.saved', { date: localMd(st.at), mb: mb(st.bytes) })
                 : st.k === 'partial' ? t('travel.offline.partial', { mb: mb(st.bytes) })
                 : st.k === 'gone' ? t('travel.offline.gone')
                 : r.plan ? t('travel.offline.size', { mb: mb(r.plan.bytes) }) : ''}</span>

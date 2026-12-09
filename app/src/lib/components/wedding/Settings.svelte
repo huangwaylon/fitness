@@ -41,7 +41,7 @@
   function dropCat(c: string) {
     const was = config.cats, n = board.tasks.filter((x) => x.category === c).length;
     board.setConfig('cats', was.filter((x) => x !== c));
-    undoBanner(t(n ? 'wed.set.catGoneN' : 'wed.set.catGone', { cat: c, n }), { ok: true, undo: () => (void board.setConfig('cats', [...was]), true) });
+    undoBanner(t(n ? 'wed.set.catGoneN' : 'wed.set.catGone', { cat: c, n }), () => void board.setConfig('cats', [...was]));
   }
   function restore(d: WedTask) {
     board.restore(d.id);

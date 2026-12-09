@@ -34,7 +34,9 @@ and plans) on topo maps with an elevation chart, plus anyone's registered hikes.
 ## Offline
 The tracks are precached; photos and tiles kept once seen ([backend](backend.md#service-worker)). 「オフライン用に保存」
 (`lib/offline/plan.ts planTrail`): z12–13 within 3 km, z14–16 within 1 km (1.6–8.8 MB). On a weak network the worker
-serves a saved file after 3 s (`service-worker/netFallback.ts`).
+serves a saved file after 3 s (`service-worker/netFallback.ts`). These radii, and the saved places' 2 km below, are flat-earth
+metres (`contract/geo.ts` flatM, M_LAT 111,320 m a degree; until 2026-12-09 111,195: the reach 0.11 % shorter since,
+a tile or a place at the very edge may drop). Hike lengths stay haversine (distM, R 6,371,000: the track bytes).
 
 ## Reference trails
 OSM paths and forks around the six Japan trails only (never YAMAP's layer; none for US or registered hikes), in
