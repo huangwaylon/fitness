@@ -4,11 +4,11 @@
 // shell exports the production keys: the test relay answered `unauthorized`). Never printed.
 // PLACES_KEY in the environment signs the places ops (src/sign.ts PLACES_OPS) instead, without the member keys: the
 // places pull on GitHub's runners holds only that one (.github/workflows/places-pull.yml).
-import { createHmac } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename } from 'node:path';
-import { PLACES_LABEL, PLACES_OPS, SIGN_LABEL, SIG_HEADER, TIME_HEADER, VIA_HEADER } from '../src/sign.ts';
+import { PLACES_OPS, VIA_HEADER } from '../src/sign.ts';
+import { adminSecret, keysOfFile, placesSecret, sigHeaders } from './lib.ts';
 
 export const TEST = process.argv.includes('--test');
 /** RELAY_ORIGIN: another relay (the restore drill's `wrangler dev`, http://127.0.0.1:<port>), with KEYS_FILE its keys. */
@@ -23,9 +23,7 @@ function keysFile(): string | null {
 /** The two members' keys (lower case), or exit. */
 function keys(): { a: string; b: string } {
   const file = TEST || !process.env.KEY_A || !process.env.KEY_B ? keysFile() : null;
-  const fileKeys: Record<string, string> = file
-    ? Object.fromEntries(readFileSync(file, 'utf8').trim().split('\n').map((l) => l.split('=') as [string, string]))
-    : {};
+  const fileKeys = file ? keysOfFile(file) : {};
   const a = ((TEST && fileKeys.KEY_A) || process.env.KEY_A || fileKeys.KEY_A)?.trim().toLowerCase() ?? '';
   const b = ((TEST && fileKeys.KEY_B) || process.env.KEY_B || fileKeys.KEY_B)?.trim().toLowerCase() ?? '';
   if (!a || !b) {
@@ -39,14 +37,11 @@ let secret: string | null = null;
 function secretOf(): string {
   if (secret) return secret;
   const { a, b } = keys();
-  return (secret = createHmac('sha256', `${a}:${b}`).update(SIGN_LABEL).digest('hex'));
+  return (secret = adminSecret(a, b));
 }
 
 /** The places secret (src/sign.ts placesSecret) from PLACES_KEY in the environment, or null. */
-function placesSecretOf(): string | null {
-  const k = process.env.PLACES_KEY?.trim().toLowerCase();
-  return k ? createHmac('sha256', k).update(PLACES_LABEL).digest('hex') : null;
-}
+const placesSecretOf = (): string | null => (process.env.PLACES_KEY?.trim() ? placesSecret(process.env.PLACES_KEY) : null);
 
 /** An `/api` request as a member, A unless `who` (a review's own writes, its reads: relay/scripts/flags.ts; the
  *  import-rules tool: scripts/fin-rules.ts), its JSON reply. */
@@ -69,7 +64,7 @@ export async function signed(body: object): Promise<Record<string, unknown>> {
   const key = (typeof op === 'string' && PLACES_OPS.includes(op) && placesSecretOf()) || secretOf();
   const res = await fetch(`${RELAY}/admin`, {
     method: 'POST', body: text,
-    headers: { [TIME_HEADER]: t, [SIG_HEADER]: createHmac('sha256', key).update(`${t}.${text}`).digest('hex'), [VIA_HEADER]: via }
+    headers: { ...sigHeaders(key, t, text), [VIA_HEADER]: via }
   });
   if (!res.ok) throw new Error(`/admin: ${res.status} ${await res.text()}`);
   return (await res.json()) as Record<string, unknown>;

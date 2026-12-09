@@ -2,10 +2,8 @@
 // or the environment), the origin and key checks, presence, a relayed intent, and round-trip times.
 //   npm run smoke                       (the test copy)
 //   RELAY_URL=wss://… npm run smoke     (another deployment with those keys)
-import { createHmac } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { makeTicket, ROOM_PROTOCOL, TICKET_TTL_MS } from '../../app/src/lib/contract/ticket.ts';
-import { PLACES_LABEL, SIGN_LABEL, SIG_HEADER, TIME_HEADER } from '../src/sign.ts';
+import { makeTicket, TICKET_TTL_MS } from '../../app/src/lib/contract/ticket.ts';
+import { adminSecret, Client as Socket, placesSecret, sigHeaders, smokeKeys, stats, type Msg } from './lib.ts';
 
 const URL_ = process.env.RELAY_URL ?? 'wss://island-fund-relay-test.island-fund-relay.workers.dev/room';
 // the app's page (Cloudflare Pages); the old one, GitHub Pages, is refused since 2026-11-05
@@ -15,81 +13,24 @@ const N = Number(process.env.N ?? 30);
 /** This run's start (a minute's margin): the rows it writes are the ones after it. */
 const RUN_SINCE = new Date(Date.now() - 60_000).toISOString();
 
-/** The test copy's keys (KEY_C, the guest's, optional: its checks run when it's there): .smoke-keys first, the
- *  environment's only for another deployment (RELAY_URL) or with no file (this Mac's shell exports the production keys,
- *  which the test copy refuses: its first ticketed socket failed, 2026-11-19). */
-function keys(): { KEY_A: string; KEY_B: string; KEY_C?: string; PLACES_KEY?: string } {
-  const file = `${import.meta.dirname}/../.smoke-keys`;
-  if (process.env.KEY_A && process.env.KEY_B && (process.env.RELAY_URL || !existsSync(file))) return { KEY_A: process.env.KEY_A, KEY_B: process.env.KEY_B, KEY_C: process.env.KEY_C };
-  const kv = Object.fromEntries(readFileSync(file, 'utf8').trim().split('\n').map((l: string) => l.split('=')));
-  return kv as { KEY_A: string; KEY_B: string; KEY_C?: string; PLACES_KEY?: string };
-}
-
-type Msg = Record<string, unknown> & { kind: string };
-
-class Client {
-  ws: WebSocket;
-  inbox: Msg[] = [];
-  waiters: { pred: (m: Msg) => boolean; res: (m: Msg) => void }[] = [];
-  closed: Promise<number>;
-  /** `ticket`: the room's admission ticket (contract/ticket.ts; without one the Worker refuses the socket, 403). */
-  constructor(ticket?: string, origin = ORIGIN) {
-    // Node's WebSocket (undici) takes headers; a browser sends its page's Origin by itself.
-    this.ws = new WebSocket(URL_, { headers: { Origin: origin }, ...(ticket ? { protocols: [ROOM_PROTOCOL, ticket] } : {}) } as never);
-    this.ws.addEventListener('message', (e) => {
-      const msg = JSON.parse(String(e.data)) as Msg;
-      // (a `replay`: the day's changes, each heard in its place)
-      for (const m of msg.kind === 'replay' ? (msg.es as Msg[]) : [msg]) {
-        const w = this.waiters.findIndex((x) => x.pred(m));
-        if (w >= 0) this.waiters.splice(w, 1)[0].res(m);
-        else this.inbox.push(m);
-      }
-    });
-    this.closed = new Promise((r) => this.ws.addEventListener('close', (e) => r(e.code)));
-  }
-  open(): Promise<void> {
-    return new Promise((res, rej) => {
-      this.ws.addEventListener('open', () => res());
-      this.ws.addEventListener('error', () => rej(new Error('connect failed')));
-    });
-  }
-  /** The protocol version this client speaks (live-protocol.ts LIVE_VS). */
-  v = 3;
-  send(m: object) {
-    this.ws.send(JSON.stringify({ v: this.v, ...m }));
-  }
-  next(pred: (m: Msg) => boolean, ms = 5000): Promise<Msg> {
-    const i = this.inbox.findIndex(pred);
-    if (i >= 0) return Promise.resolve(this.inbox.splice(i, 1)[0]);
-    return new Promise((res, rej) => {
-      const w = { pred, res: (m: Msg) => (clearTimeout(t), res(m)) };
-      const t = setTimeout(() => {
-        this.waiters.splice(this.waiters.indexOf(w), 1);
-        rej(new Error('timed out waiting'));
-      }, ms);
-      this.waiters.push(w);
-    });
-  }
-}
-
-const stats = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b);
-  const q = (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
-  return `min ${s[0].toFixed(0)} · median ${q(0.5).toFixed(0)} · p90 ${q(0.9).toFixed(0)} · max ${s.at(-1)!.toFixed(0)} ms (n=${s.length})`;
-};
-
 function check(ok: boolean, what: string) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   if (!ok) process.exitCode = 1;
 }
 
-const { KEY_A, KEY_B, KEY_C, PLACES_KEY } = keys();
+const { KEY_A, KEY_B, KEY_C, PLACES_KEY } = smokeKeys();
+/** A socket of this run's relay, a page's origin (else the app's), a replay's events each in its place. */
+class Client extends Socket {
+  constructor(ticket?: string, origin = ORIGIN) {
+    super(URL_, origin, ticket, { unpack: true });
+  }
+}
 const http = URL_.replace(/^ws/, 'http');
 /** A socket with `who`'s admission ticket (made now, under their key). */
 const as = async (who: 'A' | 'B' | 'G'): Promise<Client> => new Client(await makeTicket(who === 'A' ? KEY_A : who === 'B' ? KEY_B : KEY_C!, who, Date.now() + TICKET_TTL_MS));
 /** The server-to-server signature's headers (src/sign.ts) for `text` at `t`. */
-const secret = createHmac('sha256', `${KEY_A}:${KEY_B}`).update(SIGN_LABEL).digest('hex');
-const signedBy = (t: string, text: string) => ({ [TIME_HEADER]: t, [SIG_HEADER]: createHmac('sha256', secret).update(`${t}.${text}`).digest('hex') });
+const secret = adminSecret(KEY_A, KEY_B);
+const signedBy = (t: string, text: string) => sigHeaders(secret, t, text);
 /** A signed POST to the test relay's /admin. */
 const admin = async (body: object): Promise<Record<string, unknown>> => {
   const text = JSON.stringify(body);
@@ -271,7 +212,7 @@ for (let i = 0; i < Math.min(N, 10); i++) {
   await pause(120);
 }
 console.log(`     catch A → B: ${stats(claims)}`);
-check(!sa.inbox.some((m) => m.kind === 'catch'), "B's claims of what A caught first never reach A (first wins)");
+check(!sa.inbox.some((x) => x.m.kind === 'catch'), "B's claims of what A caught first never reach A (first wins)");
 const tree = `smk-${run}`;
 sa.send({ kind: 'shake', tree, drop: 'nest' });
 await sb.next((m) => m.kind === 'shake' && m.tree === tree);
@@ -451,9 +392,9 @@ if (KEY_C) {
 // The places pull's secret (src/sign.ts PLACES_OPS; .smoke-keys PLACES_KEY, optional): its ops run, any other is
 // refused, a replay too.
 if (PLACES_KEY) {
-  const ps = createHmac('sha256', PLACES_KEY.trim().toLowerCase()).update(PLACES_LABEL).digest('hex');
+  const ps = placesSecret(PLACES_KEY);
   const t = String(Date.now()), text = JSON.stringify({ op: 'places_status' });
-  const headers = { [TIME_HEADER]: t, [SIG_HEADER]: createHmac('sha256', ps).update(`${t}.${text}`).digest('hex') };
+  const headers = sigHeaders(ps, t, text);
   const post = (body: string, h = headers) => fetch(new URL('/admin', http), { method: 'POST', headers: h, body });
   // (over the test copy's read share, wrangler.toml READS_SHED_PCT, a read op is refused `budget` once its signature
   // passed: the key still checked)
@@ -462,7 +403,7 @@ if (PLACES_KEY) {
   else check(st.status === 200, "PLACES_KEY's places_status answers");
   check((await post(text)).status === 409, "PLACES_KEY's replay is refused");
   const ct = String(Date.now() + 1), counts = JSON.stringify({ op: 'counts' });
-  check((await post(counts, { [TIME_HEADER]: ct, [SIG_HEADER]: createHmac('sha256', ps).update(`${ct}.${counts}`).digest('hex') })).status === 403, 'PLACES_KEY may not read the counts');
+  check((await post(counts, sigHeaders(ps, ct, counts))).status === 403, 'PLACES_KEY may not read the counts');
 }
 
 // The log (docs/ops/observability.md): a phone's batch with a forced error, and an /api request with its request id,
