@@ -1,12 +1,18 @@
 // The CI scripts' GitHub and Cloudflare Pages calls (the deploy's guards, the gate's plan, the flaky ledger): one
 // client, so each asks the same way and a refusal says why (the status, the rate limit, the body's message).
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 /** A variable the script can't do without: red when unset. */
 export const env = (k: string) => {
   const v = process.env[k];
   if (!v) throw new Error(`no ${k}`);
   return v;
+};
+
+/** git's answer (trimmed), or null when it fails (its stderr kept out of the log). */
+export const git = (...a: string[]): string | null => {
+  const r = spawnSync('git', a, { encoding: 'utf8', maxBuffer: 64 << 20 });
+  return r.status === 0 ? r.stdout.trim() : null;
 };
 
 /** compare/{base}...{head}: `ahead` = head descends from base, `behind` = head is an ancestor of base. */

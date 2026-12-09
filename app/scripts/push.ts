@@ -4,14 +4,17 @@
 //
 //   npm run push [-- --tries 6]
 import { spawnSync } from 'node:child_process';
+import { git } from './ci.ts';
 
 const args = process.argv.slice(2);
 const tries = Number(args[args.indexOf('--tries') + 1]) || 6;
-const git = (...a: string[]) => spawnSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 
 for (let i = 1; i <= tries; i++) {
-  if (git('fetch', '-q', 'origin', 'main').status !== 0) process.exit(1);
-  if (git('merge-base', '--is-ancestor', 'origin/main', 'HEAD').status !== 0) {
+  if (git('fetch', '-q', 'origin', 'main') === null) {
+    console.error('push: git fetch origin main failed (the network?)');
+    process.exit(1);
+  }
+  if (git('merge-base', '--is-ancestor', 'origin/main', 'HEAD') === null) {
     const r = spawnSync('git', ['rebase', 'origin/main'], { stdio: 'inherit' });
     if (r.status !== 0) {
       console.error('push: the rebase stopped (a conflict?): resolve it and `git rebase --continue`, or `git rebase --abort`; then npm run push again');

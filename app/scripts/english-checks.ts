@@ -10,7 +10,6 @@
 //   e. a report of the clips with no captions file (checks b and c fall back or skip there)
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { CLIPS } from '../src/lib/english/clips/index.ts';
 import type { Clip, Question, TranscriptFile } from '../src/lib/english/types.ts';
 import { captionWords, normWord as norm, type CaptionWord } from '../src/lib/english/json3.ts';
@@ -274,7 +273,7 @@ export const noCaptions = () => CLIPS.filter((c) => !captionsOf(c)).map((c) => c
 
 const CHECKS = { tail: tailOffenders, line: lineOffenders, gap: gapOffenders, crude: crudeOffenders } as const;
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const only = process.argv.slice(2);
   const clips = only.length ? CLIPS.filter((c) => only.includes(c.id)) : CLIPS;
   for (const [name, f] of Object.entries(CHECKS)) {

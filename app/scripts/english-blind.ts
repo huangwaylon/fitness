@@ -49,7 +49,7 @@ function itemsOf(n: number): { clip: string; q: Question }[] {
 const shown = (clip: string, q: Question): Item => ({ clip, id: q.id, stem: q.stem, choices: order(clip, q).map((i) => q.choices![i]) });
 const keyOf = (clip: string, q: Question) => order(clip, q).indexOf(q.a!);
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const [cmd, a, b, ...rest] = process.argv.slice(2);
   const flag = (k: string) => [a, b, ...rest].indexOf(k);
   const first = flag('--first') >= 0 ? +[a, b, ...rest][flag('--first') + 1] : 60;

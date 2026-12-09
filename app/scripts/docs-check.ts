@@ -8,7 +8,7 @@
 //   It also warns (never fails) on what bloats a doc: a date or "the user" (history is git's, a rule needs neither) and
 //   a line over LONG characters. Every tracked .md is checked (README.md, docs/, app/content, app/design, app/scripts).
 //   node scripts/docs-check.ts   (from app/; prints each broken pointer and warning, exits 1 if anything is broken)
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -197,7 +197,7 @@ function walk(dir: string, keep: (p: string) => boolean, acc: string[] = []): st
   return acc;
 }
 
-if (import.meta.filename === realpathSync(process.argv[1])) {
+if (import.meta.main) {
   const repo = resolve('..');
   const rel = (p: string) => relative(repo, p);
   const tracked = spawnSync('git', ['ls-files'], { cwd: repo, encoding: 'utf8' }).stdout.split('\n');

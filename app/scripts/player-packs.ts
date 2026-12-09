@@ -11,7 +11,6 @@
 //   node scripts/player-packs.ts --unpack [<dir>]      run it at their end)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { entries, pack } from '../src/lib/components/world3d/ktx2Pack.ts';
 import { looseTextures } from '../src/lib/components/world3d/texHash.ts';
 import { homeMax, homes, packFile, placeTable, tableFiles } from '../src/lib/components/player3d/packing.ts';
@@ -113,7 +112,7 @@ function unpackPlayer(dir = WORK): number {
   return files.size;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args[0] === '--unpack') {
     const dir = resolve(args[1] ?? WORK);

@@ -11,8 +11,7 @@
 //   node scripts/room-packs.ts            (room-models.ts runs it at its end)
 //   node scripts/room-packs.ts --unpack   (every packed file loose into .cache/room/, as room-models.ts left them)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { entries, pack } from '../src/lib/components/world3d/ktx2Pack.ts';
 import { planHome } from '../src/lib/packPlan.ts';
 import { sha8 } from './nh.ts';
@@ -135,7 +134,7 @@ function unpackRoom(dir = WORK): number {
   return files.size;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   if (process.argv.includes('--unpack')) console.log(`${unpackRoom()} files into ${WORK}`);
   else {
     const r = packRoom();

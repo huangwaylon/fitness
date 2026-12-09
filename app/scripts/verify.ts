@@ -23,13 +23,10 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { git } from './ci.ts';
 import { buildReads, pushPlan, type Stamp } from './verifyPlan.ts';
 
 const args = process.argv.slice(2);
-const git = (...a: string[]): string | null => {
-  const r = spawnSync('git', a, { encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : null;
-};
 const lines = (s: string | null) => (s ? s.split('\n').filter(Boolean) : []);
 const stampFile = join(git('rev-parse', '--absolute-git-dir') ?? '.', 'verify-ok');
 const readStamp = (): Stamp | null => {

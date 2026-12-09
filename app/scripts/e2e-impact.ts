@@ -17,10 +17,9 @@
 //   node scripts/e2e-impact.ts --changed <base>
 //     the specs changed since this branch left <base> (three-dot; the working tree too), one a line:
 //     `npm run e2e:ci-like -- --changed`.
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ghJson } from './ci.ts';
+import { ghJson, git } from './ci.ts';
 import { fileOfKey } from './pwReport.ts';
 
 const CAP_MS = 1_550_000, MAX_CHANGED = 8, MAX_IMPORTERS = 10, UNTIMED_MS = 60_000, MAX_FILES = 500;
@@ -131,13 +130,18 @@ export function fill(ctx: Ctx): Selection {
   return { gate, x3: [], once: [], reached, gateOnly: [], notes: [`no base to diff against: the gate set and ${reached.size} more specs up to the budget`], ms };
 }
 
-const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-const tryGit = (...a: string[]) => { try { return git(...a); } catch { return ''; } };
+const tryGit = (...a: string[]) => git(...a) ?? '';
+/** git's answer; a failure throws */
+const must = (...a: string[]) => {
+  const v = git(...a);
+  if (v === null) throw new Error(`git ${a[0]} failed`);
+  return v;
+};
 const isCommit = (rev: string) => !!rev && !/^0+$/.test(rev) && tryGit('cat-file', '-t', `${rev}^{commit}`) === 'commit';
 /** the point to diff from: <rev> itself, else (force-pushed away) where it and HEAD meet; '' if they never do */
-const isAncestor = (rev: string) => { try { git('merge-base', '--is-ancestor', rev, 'HEAD'); return true; } catch { return false; } };
-const short = (r: string) => git('rev-parse', '--short=8', r);
-const forkPoint = (rev: string) => (isAncestor(rev) ? git('rev-parse', rev) : tryGit('merge-base', rev, 'HEAD'));
+const isAncestor = (rev: string) => git('merge-base', '--is-ancestor', rev, 'HEAD') !== null;
+const short = (r: string) => must('rev-parse', '--short=8', r);
+const forkPoint = (rev: string) => (isAncestor(rev) ? must('rev-parse', rev) : tryGit('merge-base', rev, 'HEAD'));
 
 /** the commit live on the site: the cloudflare-pages environment's newest successful deployment; else (that API down)
  *  the newest green Deploy UI run's on main (a push or a dispatch from this repo, not this run) */
@@ -197,7 +201,7 @@ export function context(app = '.'): Ctx {
 
 /** the changed files under app/, relative to it (deleted ones left out) */
 function changedSince(base: string, head?: string) {
-  return git('diff', '--name-only', '--no-renames', '--diff-filter=d', base, ...(head ? [head] : []), '--', '.')
+  return must('diff', '--name-only', '--no-renames', '--diff-filter=d', base, ...(head ? [head] : []), '--', '.')
     .split('\n')
     .filter(Boolean)
     .map((f) => f.replace(/^app\//, ''));
@@ -206,7 +210,7 @@ function changedSince(base: string, head?: string) {
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const opt = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : '');
-  process.chdir(join(git('rev-parse', '--show-toplevel'), 'app'));
+  process.chdir(join(must('rev-parse', '--show-toplevel'), 'app'));
   if (args.includes('--changed')) {
     // (three-dot: what this branch changed since it left <base>, the working tree too; not what <base> did since)
     const base = opt('--changed');
@@ -226,9 +230,9 @@ if (import.meta.main) {
   // (a deploy force-pushed away: not in the clone till fetched by its sha)
   if (/^[0-9a-f]{40}$/.test(base) && !isCommit(base)) tryGit('fetch', '--quiet', '--no-tags', '--filter=blob:none', 'origin', base);
   let point = isCommit(base) ? forkPoint(base) : '';
-  if (point && point !== git('rev-parse', base)) from += `; not an ancestor (a force push): from where it and HEAD meet`;
+  if (point && point !== must('rev-parse', base)) from += `; not an ancestor (a force push): from where it and HEAD meet`;
   if (base && !point) from += `; ${base.slice(0, 8)} not in the history`;
-  const head = git('rev-parse', 'HEAD');
+  const head = must('rev-parse', 'HEAD');
   const ctx = context();
   let changed = point ? changedSince(point, head) : [];
   // (a history rewritten under the base: it meets HEAD only at the first commit, or thousands of files apart: no base)
@@ -237,7 +241,7 @@ if (import.meta.main) {
     [point, changed] = ['', []];
   }
   // (a changed catalog's old strings: the specs that still spell them)
-  const json = (rev: string, f: string) => { try { return JSON.parse(git('show', `${rev}:app/${f}`)); } catch { return {}; } };
+  const json = (rev: string, f: string) => { try { return JSON.parse(must('show', `${rev}:app/${f}`)); } catch { return {}; } };
   const copy = new Map(changed.filter((f) => /^src\/lib\/i18n\/[^/]+\.json$/.test(f)).map((f) => [f, oldCopy(json(point, f), json(head, f))]));
   const sel = point ? select(changed, ctx, copy) : fill(ctx);
   // (a workflow command, on stderr: stdout is the summary)
