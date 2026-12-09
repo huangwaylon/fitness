@@ -23,7 +23,7 @@ the fragment: never sent to Pages, never in a Referer.
 **API** (`/api`, any of the three keys): `share_list {}` (every share, newest first, and `today: {n, max}`, the
 friends' reads today: [Guardrails](#guardrails)); `share_make {kind, ref?, days, label?}` (`ref` an existing calendar's
 id; `cap` past the live links); `share_set {id, days?, label?, off?}`; `share_visits {id}`; `share_del {id}` (an ended
-link and its visits, never its calendar; `live` refused); `share_clear {}` (every ended one, `{ok, n}`).
+link and its visits, never its calendar; `live` refused); `share_clear {ids}` (the ended links the phone's confirm counted, ≤ 500, each only if still ended; no `ids`: every ended one; `{ok, n}`).
 
 ## The visitor's reads
 - **`POST /share`** `{t}` (text/plain JSON; `self: true` from a paired phone: not a visit) → `{ok: true, kind, ref,
