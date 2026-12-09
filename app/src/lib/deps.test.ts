@@ -77,6 +77,9 @@ const ALLOW: Record<string, string[]> = {
   travel: ['contract', 'i18n'],
   // トレイル (docs/hiking.md): the trails' data and their tracks, pure; a text pair is the guides' (travel), a locale i18n's, a registered hike the contract's
   hiking: ['types', 'contract', 'travel', 'i18n'],
+  // 予定調整カレンダー (docs/calendar.md): the board's grid, holidays, tallies and saving, pure but for its state; the
+  // contract's model, Tokyo's days (time), the dates' words (i18n)
+  calendar: ['contract', 'time', 'i18n'],
   // 保存した場所 (docs/places.md): the list's search, hours and store, pure but for the copy and the fetch; the food
   // search's key (food/text.ts), the payload's contract, a locale's type, the phone's key and the relay's URL (sync)
   places: ['contract', 'food', 'i18n', 'sync'],
@@ -111,7 +114,7 @@ const ALLOW: Record<string, string[]> = {
   speech: ['sync', 'contract', 'i18n'],
   sugoroku: [...DOMAIN, 'sync', 'store', 'ui-state', 'i18n', 'components', 'random', 'sound', 'world', 'speech'],
   // (styles: the trip map's font faces are the app's own font files, map/fonts.ts)
-  components: [...DOMAIN, 'layout', 'food', 'scan', 'wedding', 'finance', 'sync', 'store', 'ui-state', 'i18n', 'art', 'artPack', 'villagers', 'sound', 'random', 'travel', 'hiking', 'places', 'offline', 'gym', 'its', 'push', 'kalori', 'jobs', 'bots', 'world', 'english', 'styles', 'units']
+  components: [...DOMAIN, 'layout', 'food', 'scan', 'wedding', 'finance', 'sync', 'store', 'ui-state', 'i18n', 'art', 'artPack', 'villagers', 'sound', 'random', 'travel', 'hiking', 'calendar', 'places', 'offline', 'gym', 'its', 'push', 'kalori', 'jobs', 'bots', 'world', 'english', 'styles', 'units']
 };
 
 function files(dir: string): string[] {

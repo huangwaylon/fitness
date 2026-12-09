@@ -1,4 +1,4 @@
-// 予定調整カレンダー: a calendar of chosen months and the names we set, each name's ○/△/✕ a day,
+// 予定調整カレンダー (docs/calendar.md): a calendar of chosen months and the names we set, each name's ○/△/✕ a day,
 // friends marking through its share link (contract/share.ts kind `calendar`, `POST /share/mark`). Shared by the relay
 // (relay/src/calendar.ts: the `cal` and `cal_mark` tables, the `cal_*` actions, the friends' writes) and the app (the
 // カレンダー sheet, the friends' viewer). Marks are packed: a member's row is, per month, one character a day. Pure.

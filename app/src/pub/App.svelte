@@ -3,7 +3,8 @@
   // names, read live from the relay once the page is visible (shareRead.ts: a preview or a prerender that never shows
   // isn't a visit; the token never stored), drawn by its kind: `trips`, the app's trips pages (trips/TripsShare: the
   // list, each trip's guide from the bundle with the snapshot's 持ち物 and notes); `trails`, トレイル's own screens on the
-  // share's read-only source (components/hiking/Trails.svelte, shareSource.ts: リスト · 地図, a trail's view). Its
+  // share's read-only source (components/hiking/Trails.svelte, shareSource.ts: リスト · 地図, a trail's view); `calendar`,
+  // the 予定調整 board friends mark on (calendar/CalendarShare: docs/calendar.md "The viewer"). Its
   // states, one paper card each: expired (with the date), unusable (no token, a turned-off link and an unknown one
   // alike: no oracle), busy, offline (もう一度). 日本 | EN (LangSwitch) in every screen's title bar, its trailing control
   // (where the app has ✕): the trips list (TripsShare), トレイル's list and 地図 (Trails `trailing`: not a trail's page), a message's.
@@ -13,6 +14,7 @@
   import './i18n/link.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { sharePicPath, sharedTrailsOf, sharedTripsOf, tokenFromHash, type SharedTrips } from '#lib/contract/share.ts';
+  import { calDataOf, type CalData } from '#lib/contract/calendar.ts';
   import { relayUrl } from '#lib/sync/transport.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { S } from '#lib/hiking/strings.ts';
@@ -31,6 +33,7 @@
     | { k: 'loading' }
     | { k: 'trips'; data: SharedTrips; exp: string; Page: typeof import('./trips/TripsShare.svelte').default }
     | { k: 'trails'; source: TrailSource; Page: typeof import('#lib/components/hiking/Trails.svelte').default }
+    | { k: 'calendar'; token: string; data: CalData; Page: typeof import('./calendar/CalendarShare.svelte').default }
     | { k: 'gone'; why: 'off' | 'expired'; exp?: string }
     | { k: 'busy' }
     | { k: 'offline' };
@@ -51,7 +54,11 @@
     // (each kind's pages their own chunks, loaded with its reply: a link carries only its own; a chunk that fails, offline)
     try {
       if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp, Page: (await import('./trips/TripsShare.svelte')).default };
-      else if (r.ok) {
+      else if (r.ok && r.kind === 'calendar') {
+        const data = calDataOf(r.data.cal);
+        // (a calendar's reply that isn't one: as a link that went)
+        view = data ? { k: 'calendar', token, data, Page: (await import('./calendar/CalendarShare.svelte')).default } : { k: 'gone', why: 'off' };
+      } else if (r.ok) {
         const t = token;
         const [{ default: Page }, { shareTrailSource }] = await Promise.all([import('#lib/components/hiking/Trails.svelte'), import('#lib/components/hiking/shareSource.ts')]);
         view = { k: 'trails', source: shareTrailSource(sharedTrailsOf(r.data), (key, n, s) => relayUrl(sharePicPath(t, key, n, s))), Page };
@@ -110,13 +117,15 @@
   });
 
   const trailName = $derived(view.k === 'trails' && slug ? view.source.trail(slug)?.name : null);
-  const title = $derived(view.k === 'trips' ? `${t('travel.title')} · ${t('link.title')}` : view.k === 'trails' ? (trailName ? `${pick(trailName, L)} · ${pick(S.title, L)}` : pick(S.title, L)) : t('link.title'));
+  const title = $derived(view.k === 'calendar' ? `${view.data.title} · ${t('link.cal')}` : view.k === 'trips' ? `${t('travel.title')} · ${t('link.title')}` : view.k === 'trails' ? (trailName ? `${pick(trailName, L)} · ${pick(S.title, L)}` : pick(S.title, L)) : t('link.title'));
 </script>
 
 <svelte:head><title>{title}</title></svelte:head>
 
 {#if view.k === 'trips'}
   <main class="app sheet-copy kit" data-pub="trips"><view.Page data={view.data} exp={view.exp} {now} bind:sel={trip} /></main>
+{:else if view.k === 'calendar'}
+  <main class="app sheet-copy kit" data-pub="calendar">{#key view.data}<view.Page token={view.token} data={view.data} ongone={read} />{/key}</main>
 {:else if view.k === 'trails'}
   {#snippet trailing()}<LangSwitch />{/snippet}
   <main class="app sheet-copy kit" data-pub="trails">{#key view.source}<view.Page source={view.source} bind:slug {trailing} />{/key}</main>
@@ -148,7 +157,7 @@
   /* the info sheets' scope (ui/Sheet.svelte dialog.full: .kit's tags and fields, the body text; .sheet-copy's sizes and
      Japanese breaking): the app's pages are drawn in one, and here no dialog is round them */
   .app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--surface); font: 400 var(--fs-body)/1.45 var(--font-body); font-variant-numeric: tabular-nums; }
-  .app[data-pub='trips'] { position: static; min-height: var(--vh-page); display: block; }
+  .app:is([data-pub='trips'], [data-pub='calendar']) { position: static; min-height: var(--vh-page); display: block; }
   .msg { background: var(--bg); }
   .state { flex: 1; display: grid; place-items: center; padding: 16px calc(16px + var(--safe-right)) calc(var(--safe-bottom) + 48px) calc(16px + var(--safe-left)); }
   .gone { width: min(360px, 100%); display: grid; justify-items: center; gap: 8px; text-align: center; padding: 22px 18px; }

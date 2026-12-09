@@ -23,6 +23,8 @@ import jaTravel from '#lib/i18n/travel.ja.json';
 import enTravel from '#lib/i18n/travel.en.json';
 import jaLink from '../pub/i18n/link.ja.json';
 import enLink from '../pub/i18n/link.en.json';
+import jaCalboard from '#lib/i18n/calboard.ja.json';
+import enCalboard from '#lib/i18n/calboard.en.json';
 import jaWed from '#lib/i18n/wedding.ja.json';
 import enWed from '#lib/i18n/wedding.en.json';
 import jaTodo from '#lib/i18n/todo.ja.json';
@@ -105,8 +107,8 @@ const usedBy = (key: string, prefixOk = true) => literals.has(key) || (prefixOk 
 // (ボット → Jobs' strings, jobs.*, and its Chain menus row's, kalori.*, are English only by design: the user's ask,
 // 2026-11-24; one catalog each, i18n/jobs.ts and i18n/kalori.ts, standing in Japanese's place too)
 const jaJobs = enJobs, jaKalori = enKalori;
-const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaCatalog, ...jaTent, ...jaRooms, ...jaVisitors, ...jaTravel, ...jaLink, ...jaWed, ...jaTodo, ...jaShare, ...jaMoney, ...jaGym, ...jaIts, ...jaKalori, ...jaJobs, ...jaBots };
-const en: Record<string, string> = { ...enMain, ...enTab, ...enSheets, ...enFood, ...enNames, ...enCatalog, ...enTent, ...enRooms, ...enVisitors, ...enTravel, ...enLink, ...enWed, ...enTodo, ...enShare, ...enMoney, ...enGym, ...enIts, ...enKalori, ...enJobs, ...enBots };
+const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaCatalog, ...jaTent, ...jaRooms, ...jaVisitors, ...jaTravel, ...jaLink, ...jaCalboard, ...jaWed, ...jaTodo, ...jaShare, ...jaMoney, ...jaGym, ...jaIts, ...jaKalori, ...jaJobs, ...jaBots };
+const en: Record<string, string> = { ...enMain, ...enTab, ...enSheets, ...enFood, ...enNames, ...enCatalog, ...enTent, ...enRooms, ...enVisitors, ...enTravel, ...enLink, ...enCalboard, ...enWed, ...enTodo, ...enShare, ...enMoney, ...enGym, ...enIts, ...enKalori, ...enJobs, ...enBots };
 /** A lazily loaded catalog's own key prefixes. */
 const NAME_KEY = /^(critter|sea|beach|art)\.name\.|^art\.real\.|^fossil\.set\./;
 /** The rooms' and すがた's own (i18n/rooms.ts; the rooms' NH names, tent.item.* …, are tent.ts's), the visitors' lines (i18n/visitors.ts). */

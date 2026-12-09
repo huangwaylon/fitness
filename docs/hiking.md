@@ -12,7 +12,7 @@ and plans) on topo maps with an elevation chart, plus anyone's registered hikes.
 ## Data
 `lib/hiking/`: `trails.ts` (the fourteen, JA + EN; distance and gain from AllTrails: a GPX's own elevations over-count),
 `track.ts`, `load.ts`, `user.ts`, `list.ts`; GPX to track `contract/hikeTrack.ts`.
-- **Access:** `access.ts` (each guide trail from Tokyo: modes, route, door minutes; `confirmed` once the user checks; the six Japan trails confirmed 2026-12-09, Washington still open).
+- **Access:** `access.ts` (each guide trail from Tokyo: modes, route, door minutes; `confirmed` once checked: Japan's six are, Washington's not yet).
 - **Tracks:** `static/hiking/tracks/<slug>.json` from `npm run hiking:tracks` (`scripts/hiking-tracks.ts`, its header
   lists the modes): smoothed elevation, Douglas–Peucker at 5 m, `len` the raw length.
 - **YAMAP activities** (2): vendored trimmed in `scripts/data/yamap/` (`yamapData.ts VENDORED`), never the identity

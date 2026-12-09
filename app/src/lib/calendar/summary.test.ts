@@ -1,0 +1,50 @@
+// The board's tallies (calendar/summary.ts): a day's counts and ◎, the tint, 候補日 across the months from today, who
+// has answered, the short date.
+import { describe, expect, it } from 'vitest';
+import { calDates, type CalData } from '#lib/contract/calendar.ts';
+import { allIn, answered, bestDays, dayTally, markedDays, shortDay, tintOf } from './summary.ts';
+
+const ids = ['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd'];
+const data = (marks: CalData['marks']): CalData => ({
+  id: '0123456789abcdef', title: 't', months: ['2027-01', '2027-02'], members: ids.map((id, i) => ({ id, name: `n${i}` })), marks, upd: 'u'
+});
+
+describe('summary', () => {
+  it('counts a day; ◎ only when every member answered ○', () => {
+    const d = data({ aaaaaaaa: { '2027-01': 'oo' }, bbbbbbbb: { '2027-01': 'oa' }, cccccccc: { '2027-01': 'ox' }, dddddddd: { '2027-01': 'o-' } });
+    expect(dayTally(d, '2027-01-01')).toEqual({ o: 4, a: 0, x: 0, none: 0 });
+    expect(dayTally(d, '2027-01-02')).toEqual({ o: 1, a: 1, x: 1, none: 1 });
+    expect(allIn(dayTally(d, '2027-01-01'))).toBe(true);
+    expect(allIn(dayTally(d, '2027-01-02'))).toBe(false);
+    expect(allIn(dayTally(d, '2027-01-03'))).toBe(false);
+  });
+  it('tints by the ○ share: under half, half, three quarters, all', () => {
+    const t = (o: number) => tintOf({ o, a: 0, x: 0, none: 4 - o });
+    expect([t(0), t(1), t(2), t(3), t(4)]).toEqual([0, 0, 1, 2, 3]);
+  });
+  it('候補日: across the months from today, most ○, then most △, then the earliest; five', () => {
+    const d = data({
+      aaaaaaaa: { '2027-01': 'ooooooo', '2027-02': 'o' },
+      bbbbbbbb: { '2027-01': 'oaooaao', '2027-02': 'o' },
+      cccccccc: { '2027-01': 'o-oxa-a', '2027-02': 'o' },
+      dddddddd: { '2027-02': 'o' }
+    });
+    const best = bestDays(d, calDates(d.months), '2027-01-02');
+    expect(best.map((b) => b.date)).toEqual(['2027-02-01', '2027-01-03', '2027-01-07', '2027-01-04', '2027-01-05']);
+    expect(best[0]).toEqual({ date: '2027-02-01', o: 4, a: 0, x: 0, none: 0 });
+    expect(bestDays(data({}), calDates(['2027-01']), '2027-01-01')).toEqual([]);
+  });
+  it('who has answered, in order; a member’s marked days', () => {
+    const d = data({ cccccccc: { '2027-01': 'o-x', '2027-02': 'a' } });
+    expect(markedDays(d, 'cccccccc')).toBe(3);
+    expect(markedDays(d, 'aaaaaaaa')).toBe(0);
+    const a = answered(d);
+    expect([a.done.map((m) => m.name), a.todo.map((m) => m.name)]).toEqual([['n2'], ['n0', 'n1', 'n3']]);
+  });
+  it('1/16（土） / 1/16 (Sat)', async () => {
+    const { loadEnglish } = await import('#lib/i18n/index.ts');
+    expect(shortDay('2027-01-16', 'ja')).toBe('1/16（土）');
+    await loadEnglish();
+    expect(shortDay('2027-01-16', 'en')).toBe('1/16 (Sat)');
+  });
+});

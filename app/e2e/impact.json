@@ -240,6 +240,7 @@
   },
   "unmapped": {
     "src/pub": "the friends' viewer: its own build and suite (e2e-pub/, npm run e2e:pub; the full tier's e2e-pub job), never the app's",
+    "src/pub/calendar": "the friends' viewer's calendar page: e2e-pub/'s (calendar.spec.ts)",
     "src/pub/i18n": "the friends' viewer's strings: its own build and suite (e2e-pub/, the full tier's e2e-pub job), never the app's",
     "src/pub/trips": "the friends' viewer's trips pages: e2e-pub/'s",
     "src": "app.html and the type declarations: every spec loads them (the gate set)",

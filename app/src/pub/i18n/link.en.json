@@ -1,5 +1,6 @@
 {
   "link.busy": "It's busy right now. Wait a moment and try again",
+  "link.cal": "Scheduling",
   "link.expired": "This link has expired",
   "link.expiredOn": "It was valid until {date}",
   "link.foot": "An Island Fund travel guide · valid until {date}",

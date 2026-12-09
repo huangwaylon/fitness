@@ -2,8 +2,8 @@
 
 お金 holds the couple's shared expenses and each member's own bank lines. It has two faces: a phone page in Japanese
 (the island's お金 sheet, and its own home-screen app at `/money/`) and a desk page in English (`/money/` on a window
-900 px or wider with a mouse or trackpad; a wide touch screen gets the phone's). The record (the relay's Durable Object) is the only copy. It went live 2026-12-07; the old
-shared-expense app is retired and archived. How to run its tools: [finance-runbooks](finance-runbooks.md).
+900 px or wider with a mouse or trackpad; a wide touch screen gets the phone's). The record (the relay's Durable Object) is the only copy. The old shared-expense app is retired and
+archived. How to run its tools: [finance-runbooks](finance-runbooks.md).
 
 | Where | Module |
 |---|---|

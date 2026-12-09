@@ -109,7 +109,7 @@ batch. An event failing `PARK_AFTER` times is parked (`queue.poison`, counted on
 events (`holdMs`, undo) wait; `bad_request` / `too_large` drop with a message; `unauthorized` → pairing; others back
 off. `store/view.ts composeModel` shows queued events at once; かいがら is the cached [ledger](#the-ledger) plus unsent rows.
 Its server-clock `now` is never before a row the phone holds: an acked event's row (`addOwnRows`, the record's `at`,
-`since` unmoved) would otherwise read as not yet made (the harvest's 受け取る undone until the minute tick, 2026-12-07).
+`since` unmoved) would otherwise read as not yet made (the harvest's 受け取る undone until the minute tick).
 Two tabs share the queue: a flush holds the `island.queue` Web Lock (none where the browser lacks it; a hide's
 keepalive takes none), and /money's flushes only its `fin_*` events (`flush({only})`), the island's acks left to the
 island's page. Callers overlapping a flush in `store/live.ts` wait for it and one trailing flush (its outcome shown once).

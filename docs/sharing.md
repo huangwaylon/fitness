@@ -64,18 +64,15 @@ nothing picked inside it), 名前（任意）, 有効期限 (1年 first), 作成
 `app/build-pub/`, base `/`; no SvelteKit, no service worker; `src/pub/shims.ts`, `soundOff.ts` stand in
 for the app's; a module reaching `static/` beyond `travel`, `hiking` (the umeway checkout) fails the build). One read (`shareRead.ts`: `POST /share {t}` once the page is visible, the token in memory only), drawn by the
 kind: **trips** the app's trips pages read-only (`src/pub/trips/`), **trails** トレイル's screens read-only
-(`components/hiking/Trails.svelte` on `shareSource.ts`), each kind's pages a chunk loaded with its reply (first load
+(`components/hiking/Trails.svelte` on `shareSource.ts`), **calendar** the board ([calendar](calendar.md#the-viewer)), each kind's pages a chunk loaded with its reply (first load
 ~50 KB gz). Its states a card each: expired with its date, unusable (no token, off and
 unknown alike), busy, offline (もう一度). JA/EN: a small 日本 | EN in every title bar's trailing slot, where the app has ✕
 (the trips list, トレイル's list and 地図: not a trip's or a trail's page, a message), the browser's language first, kept
 this session. A trail's map has no location or compass discs there (the trails for reference: no hike mode). A level (a trip, a trail) is a history entry (`history.state {lvl}` on the same URL, the `#token` never
 rewritten): the system's back (Safari's, a swipe) is ‹, back to the list on the viewer; forward reopens it; a reload
 starts on the list; another link (hashchange) starts over. A trip's
-pages are the app's (`travel/TripView.svelte`): its tab bar (日程 · 地図 · 準備 · 持ち物, 準備 only with something in it;
-named 旅行のページ, as the app's), 地図 opening on the day being read (as the app's), 持ち物's categories with their emoji or
-icon (an NH item's art the bag: the viewer loads no NH art); the list none (its other tab, 設定, is the phone's own). The
-trip map is for reference too (no locate button, no saved places), and it and the campsites are their own chunks,
-loaded when shown (the app's are in its sheet's chunk: offline, the map's own note, not a load error). CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`,
+pages are the app's (`travel/TripView.svelte`: its tab bar, 地図 on the day being read, 持ち物 with no NH art but the bag);
+its map for reference (no locate button), the map and the campsites their own chunks. CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`,
 `npm run e2e:pub`. **The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml),
 [README](ops/umeway-README.md)): nightly and by hand, no secrets, builds the fitness commit live on
 island-fund.pages.dev (`robots.txt`: `Disallow: /`).

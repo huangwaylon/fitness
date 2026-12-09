@@ -64,11 +64,9 @@ ticks), non-private note values; never `{p:}` values or who packed what. The rel
 `redactPrivate`, fail closed).
 
 ### The relay's part
-`relay/src/share.ts`, own tables `share`, `share_visit` (500 a link, trimmed every 50th), `share_seen` (daily-salted hashes). `/api`:
-`share_list`, `share_make` (20 live a kind), `share_set`, `share_visits`. `POST /share {t}` (no key):
-`SHARE_ORIGINS` only, `gone`, or `busy` (429 a network's or visitor's limit, 503 the friends' day of 5,000 reads or a
-link's 1,000, the account's day past the gate; [sharing](sharing.md#guardrails)): the viewer says 混み合っています with もう一度. A visit: not a bot, not our phone, not the same visitor in 30 min, ≤ 6 an hour from one network a link; kept
-minute, device class, country, hash; no IP, UA or cookie. The 03:00 cron deletes links 90 days after they end.
+`relay/src/share.ts`, own tables `share`, `share_visit` (500 a link, trimmed every 50th), `share_seen` (daily-salted
+hashes); its API, reads and limits: [sharing](sharing.md#the-visitors-reads). A visit keeps its minute, device class,
+country and hash; no IP, UA or cookie. The 03:00 cron deletes links 90 days after they end.
 
 ## Offline
 Caches: [backend](backend.md#service-worker); plan `lib/offline/plan.ts` (≤ 3,000 tiles and 50 MB an area), saved from

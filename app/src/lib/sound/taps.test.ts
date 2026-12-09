@@ -50,6 +50,7 @@ const NONE: Record<string, string> = {
   'lib/components/hiking/TrailsMap.svelte': 'the logic-tier stub\'s empty-map tap (the drawn map makes no sound either)',
   'lib/components/hiking/ElevCard.svelte': 'the elevation chart: a press-drag (or the keyboard\'s scrub) reads it, no act to sound',
   'lib/components/places/PlacesView.svelte': 'the search field: the system keyboard clicks',
+  'lib/components/calboard/NamePick.svelte': 'the name search: the system keyboard clicks',
   'routes/pair/+page.svelte': 'the key field: the system keyboard clicks',
   'routes/speech/+page.svelte': 'the mic button: nothing sounds while the mic is open (sound.svelte.ts micFocus)',
   'lib/components/health/GoalEdit.svelte': 'a goal\'s field (its −/＋ tick): the system keyboard clicks',

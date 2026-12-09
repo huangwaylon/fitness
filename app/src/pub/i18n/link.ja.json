@@ -1,5 +1,6 @@
 {
   "link.busy": "混み合っています。少し待ってからもう一度",
+  "link.cal": "日程調整",
   "link.expired": "このリンクは有効期限が切れました",
   "link.expiredOn": "{date}まで有効でした",
   "link.foot": "Island Fund の旅のしおり · {date}まで有効",

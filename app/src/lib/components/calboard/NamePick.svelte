@@ -1,0 +1,69 @@
+<script lang="ts">
+  // 名前を選ぶ (docs/calendar.md "The viewer"): a paper sheet of the names we set, nothing to type in but a search, so a
+  // friend only ever picks one of ours. First 見るだけ（入力しない）; a search (16 px) past 8 names, matched after NFKC
+  // and case-folding (calNameKey); 52 px rows, each name with its 入力 12日, ✓ on the pick. The list scrolls inside,
+  // its height kept above the keyboard. A pick closes it (navNoDraft: the search is no draft).
+  import { calNameKey, type CalData } from '#lib/contract/calendar.ts';
+  import { markedDays } from '#lib/calendar/summary.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import Icon from '#lib/components/ui/Icon.svelte';
+  import Sheet from '#lib/components/ui/Sheet.svelte';
+
+  let { open = $bindable(), data, me, onpick }: { open: boolean; data: CalData; me: string | null; onpick: (id: string | null) => void } = $props();
+  const SEARCH_FROM = 8;
+  let q = $state('');
+  $effect(() => {
+    if (open) q = '';
+  });
+  const hits = $derived.by(() => {
+    const k = calNameKey(q.trim());
+    return k ? data.members.filter((m) => calNameKey(m.name).includes(k)) : data.members;
+  });
+  const pick = (id: string | null) => {
+    open = false;
+    onpick(id);
+  };
+</script>
+
+<Sheet bind:open title={t('calboard.pick.title')} name="cal-name">
+  <div class="pick" data-cal-names>
+    <button type="button" class="row view" aria-pressed={me === null} data-cal-name="" data-sfx="tick" onclick={() => pick(null)}>
+      <span class="nm">{t('calboard.pick.view')}</span>{#if me === null}<Icon name="check" size={20} />{/if}
+    </button>
+    {#if data.members.length > SEARCH_FROM}
+      <label class="search"><Icon name="search" size={18} /><input class="input" type="search" bind:value={q} placeholder={t('calboard.pick.search')} aria-label={t('calboard.pick.search')} enterkeyhint="search" autocomplete="off" data-sfx="none" data-cal-search /></label>
+    {/if}
+    <ul class="list">
+      {#each hits as m (m.id)}
+        {@const n = markedDays(data, m.id)}
+        <li><button type="button" class="row" aria-pressed={me === m.id} data-cal-name={m.id} data-sfx="tick" onclick={() => pick(m.id)}>
+          <span class="nm">{m.name}</span>{#if n}<small>{t('calboard.pick.days', { n })}</small>{/if}<span class="ck">{#if me === m.id}<Icon name="check" size={20} />{/if}</span>
+        </button></li>
+      {:else}
+        <li class="none">{t('calboard.pick.noHit')}</li>
+      {/each}
+    </ul>
+  </div>
+</Sheet>
+
+<style>
+  .pick { display: grid; gap: 8px; }
+  .row {
+    appearance: none; border: 0; width: 100%; min-height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 10px;
+    background: var(--card); color: var(--text); text-align: start; cursor: pointer; font: 700 var(--fs-body)/1.2 var(--font-ui);
+  }
+  .row:active { background: var(--hl); }
+  .view { border-radius: var(--r-row); box-shadow: var(--sh-lip-s); color: var(--text-soft); }
+  .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row small { flex: none; font: 600 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
+  .ck { flex: none; width: 20px; display: flex; color: var(--leaf-text); }
+  .view :global(svg) { color: var(--leaf-text); }
+  .search { position: sticky; top: 64px; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--r-row); background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line-input, rgb(0 0 0 / .18)); color: var(--text-soft); }
+  .search input { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none; padding: 12px 0; font-size: var(--fs-input); color: var(--text); outline: none; }
+  .list {
+    list-style: none; margin: 0; padding: 0; border-radius: var(--r-row); box-shadow: var(--sh-lip-s); overflow: hidden auto; overscroll-behavior: contain;
+    max-height: min(70vh, calc(var(--vh-fill) - var(--kb, 0px) - 220px));
+  }
+  .list li + li { border-top: 1.5px dashed var(--stitch); }
+  .none { padding: 16px; text-align: center; font-size: var(--fs-s); color: var(--text-soft); background: var(--card); }
+</style>

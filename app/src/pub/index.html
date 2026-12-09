@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <!-- The friends' viewer (docs/sharing.md "The viewer"): trips and trails shares. Our own origin; the relay's POST /share
-         and its photos (/share/p/); the maps' OpenFreeMap TileJSON and tiles (components/map/style.ts), and the trail map's
+    <!-- The friends' viewer (docs/sharing.md "The viewer"): trips, trails and calendar shares. Our own origin; the relay's
+         POST /share, a calendar's POST /share/mark (a path without a trailing slash matches exactly) and its photos (/share/p/); the maps' OpenFreeMap TileJSON and tiles (components/map/style.ts), and the trail map's
          raster topo (components/hiking/map/style.ts TOPO: USGS, GSI; fetched, then decoded from blob:). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://island-fund-relay.island-fund-relay.workers.dev/share/p/; font-src 'self'; connect-src 'self' https://island-fund-relay.island-fund-relay.workers.dev/share https://tiles.openfreemap.org https://basemap.nationalmap.gov https://cyberjapandata.gsi.go.jp blob:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://island-fund-relay.island-fund-relay.workers.dev/share/p/; font-src 'self'; connect-src 'self' https://island-fund-relay.island-fund-relay.workers.dev/share https://island-fund-relay.island-fund-relay.workers.dev/share/mark https://tiles.openfreemap.org https://basemap.nationalmap.gov https://cyberjapandata.gsi.go.jp blob:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="theme-color" content="#FFF9E3" />
