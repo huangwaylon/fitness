@@ -11,7 +11,6 @@
   import { REACH } from '../map/sheet.svelte.ts';
   import { onMount } from 'svelte';
   import { lazy } from '#lib/ui-state/reload.ts';
-  import { mapStub } from '#lib/ui-state/testMode.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
   import type { Prepared } from '#lib/hiking/track.ts';
   import type { Region } from '#lib/hiking/types.ts';
@@ -24,9 +23,8 @@
   import type { MapPlace } from '../map/places/layer.ts';
   import { EngineFeed, type NetView } from './map/feed.svelte.ts';
   import type { Cam } from './map/follow.ts';
-  import { mapLoader } from '../map/cached.ts';
+  import { MapHost } from '../map/host.svelte.ts';
   import MapStatus from '../map/MapStatus.svelte';
-  import type { MapMode } from '../map/types.ts';
 
   interface Props {
     region: Region;
@@ -65,11 +63,15 @@
   }
   let { region, center, prep, scrub, fix, heading = null, cam, walked = null, off = null, net, hl = null, bottom, clear = 0, top, saved = false, noteTop, covered = false, places, onbearing, onpan, onplace, onmiss }: Props = $props();
 
-  const loadEngine = lazy(() => import('./map/engine.ts'));
   let el: HTMLDivElement | undefined = $state();
-  let mode = $state<MapMode>(mapStub() ? 'stub' : 'loading');
-  /** A topo tile has come (the loading note goes). */
-  let tiled = $state(false);
+  const map = new MapHost(lazy(() => import('./map/engine.ts')), ({ createEngine }, on) => el ? createEngine(el, { region, center, bottom, top, saved }, {
+    ...on,
+    bearing: (b) => onbearing?.(b),
+    pan: () => onpan?.(),
+    place: (id) => onplace?.(id),
+    miss: () => onmiss?.()
+  }) : null);
+  // (the props follow it in: feed.svelte.ts)
   const feed = new EngineFeed({
     get prep() { return prep; },
     get scrub() { return scrub; },
@@ -84,43 +86,26 @@
     get places() { return places; },
     get bottom() { return bottom + clear; },
     get top() { return top; }
-  });
+  }, map);
 
   /** The next fix brings the map to it (the locate button). */
-  export const flyToFix = () => (fix ? feed.engine?.setFix(fix, true) : (feed.flyNext = true));
+  export const flyToFix = () => (fix ? map.engine?.setFix(fix, true) : (feed.flyNext = true));
   /** The compass disc: north up. */
-  export const north = () => feed.engine?.north();
+  export const north = () => map.engine?.north();
   /** The chosen square kept clear of its card over the map's bottom `cover` px. */
-  export const reveal = (p: MapPlace, cover: number) => feed.engine?.reveal(p, cover);
-
-  const map = mapLoader(loadEngine, ({ createEngine }) => {
-    // (the props follow it in: feed.svelte.ts)
-    if (el) feed.engine = createEngine(el, { region, center, bottom, top, saved }, {
-      mode: (m) => (mode = m),
-      tiles: () => (tiled = true),
-      bearing: (b) => onbearing?.(b),
-      pan: () => onpan?.(),
-      place: (id) => onplace?.(id),
-      miss: () => onmiss?.()
-    });
-  }, { set: (m) => (mode = m), failed: () => mode === 'failed' });
-  const draw = map.draw;
+  export const reveal = (p: MapPlace, cover: number) => map.engine?.reveal(p, cover);
 
   onMount(() => {
-    const stop = map.start(mode === 'stub', '__trailMap', {
-      state: () => ({ mode, ...feed.engine?.state() }),
-      rotate: (deg: number) => feed.engine?.rotateTo(deg)
+    map.start('__trailMap', {
+      state: () => ({ mode: map.mode, ...map.engine?.state() }),
+      rotate: (deg: number) => map.engine?.rotateTo(deg)
     });
-    return () => {
-      stop();
-      feed.engine?.destroy();
-      feed.engine = null;
-    };
+    return () => map.destroy();
   });
 
   // the stub's drawing: the track on a flat projection fitted to its box
   const stub = $derived.by(() => {
-    if (mode !== 'stub' || !prep) return null;
+    if (map.mode !== 'stub' || !prep) return null;
     const k = Math.cos((prep.pts[0][1] * Math.PI) / 180);
     const xs = prep.pts.map((p) => p[0] * k), ys = prep.pts.map((p) => -p[1]);
     const x0 = Math.min(...xs), y0 = Math.min(...ys), s = 100 / Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 1e-9);
@@ -129,11 +114,11 @@
   });
 </script>
 
-<div class="map map-attrib" class:covered data-trail-map data-mode={mode} role="application" aria-label={pick(S.mapAria, i18n.locale)} style:--peek="{bottom + REACH}px"
+<div class="map map-attrib" class:covered data-trail-map data-mode={map.mode} role="application" aria-label={pick(S.mapAria, i18n.locale)} style:--peek="{bottom + REACH}px"
   data-scrub={scrub ? `${scrub.lon.toFixed(5)},${scrub.lat.toFixed(5)}` : ''}
   data-walked={walked === null ? '' : Math.round(walked)} data-off={off ? 1 : 0} data-loc-stale={fix?.stale ? 1 : 0} data-cam={cam ?? 'off'} data-heading={heading ? Math.round(heading.deg) : ''}
   data-places={places?.shown ? places.pts.length : 0} data-ref={net?.net && net.shown ? net.net.lines.length : 0} data-forks={net?.net && net.shown && net.forks ? net.net.forks.length : 0} data-hl={hl ? 1 : 0}>
-  {#if mode === 'stub'}
+  {#if map.mode === 'stub'}
     {#if stub}
       <!-- (a tap on the stub's drawing: an empty map's) -->
       <svg class="stub" viewBox="-5 -5 110 110" data-map-stub role="presentation" data-sfx="none" onclick={() => onmiss?.()}>
@@ -151,8 +136,8 @@
   {:else}
     <div class="gl" bind:this={el}></div>
   {/if}
-  <MapStatus failed={mode === 'failed'} note={saved && !online.current && mode !== 'stub' ? 'saved' : mode === 'offline' ? 'offline' : null}
-    loading={(mode === 'loading' || mode === 'ready') && !tiled} offlineText={t('offline.mapRoute')} top="{noteTop}px" bottom="30%" onretry={draw} />
+  <MapStatus failed={map.mode === 'failed'} note={saved && !online.current && map.mode !== 'stub' ? 'saved' : map.mode === 'offline' ? 'offline' : null}
+    loading={map.loading} offlineText={t('offline.mapRoute')} top="{noteTop}px" bottom="30%" onretry={map.draw} />
 </div>
 
 <style>

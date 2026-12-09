@@ -9,17 +9,16 @@
   import { REACH } from '../map/sheet.svelte.ts';
   import { onMount, untrack } from 'svelte';
   import { lazy } from '#lib/ui-state/reload.ts';
-  import { mapStub } from '#lib/ui-state/testMode.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { S } from '#lib/places/strings.ts';
   import type { LL } from '#lib/contract/geo.ts';
   import { CAT_STYLE } from '#lib/places/cats.ts';
   import { pick } from '#lib/i18n/pair.ts';
-  import { mapLoader } from '../map/cached.ts';
+  import { MapHost } from '../map/host.svelte.ts';
   import MapStatus from '../map/MapStatus.svelte';
-  import type { Fix, MapMode } from '../map/types.ts';
-  import type { Cam, Engine, Pt, Sel } from './map/engine.ts';
+  import type { Fix } from '../map/types.ts';
+  import type { Cam, Pt, Sel } from './map/engine.ts';
   import type { Box } from '#lib/places/search.ts';
 
   interface Props {
@@ -51,89 +50,80 @@
   let { pts, sel, pin, fix, stale = false, cam, fitFirst = null, bottom, top, covered = false, say = null, boxPad, onview, onselect, onpoint, onmoved, oncam }: Props = $props();
   const L = $derived(i18n.locale);
 
-  const loadEngine = lazy(() => import('./map/engine.ts'));
   let el: HTMLDivElement | undefined = $state();
-  let mode = $state<MapMode>(mapStub() ? 'stub' : 'loading');
-  let engine = $state.raw<Engine | null>(null);
-  /** A basemap tile has come (the loading note goes). */
-  let tiled = $state(false);
   /** The stub's view: its centre, as a pan moves it. */
 
   /** A flight asked before the engine is in (a fresh phone's fly to me): flown once it is. */
   let pend: { at: LL; z?: number } | null = null;
-  export const fly = (at: LL, z?: number) => (engine ? engine.fly(at, z) : (pend = { at, z }));
-  const sayBox = () => engine && onview(engine.bounds(boxPad.bottom, boxPad.top));
+  export const fly = (at: LL, z?: number) => (map.engine ? map.engine.fly(at, z) : (pend = { at, z }));
+  const sayBox = () => map.engine && onview(map.engine.bounds(boxPad.bottom, boxPad.top));
   /** 全体を見る: the map about these (the stub: its box). */
   export function fit(lls: readonly LL[]) {
-    if (engine) return engine.fit(lls, boxPad.bottom, top);
-    if (mode === 'stub' && lls.length) onview([Math.min(...lls.map((l) => l[0])), Math.min(...lls.map((l) => l[1])), Math.max(...lls.map((l) => l[0])), Math.max(...lls.map((l) => l[1]))]);
+    if (map.engine) return map.engine.fit(lls, boxPad.bottom, top);
+    if (map.mode === 'stub' && lls.length) onview([Math.min(...lls.map((l) => l[0])), Math.min(...lls.map((l) => l[1])), Math.max(...lls.map((l) => l[0])), Math.max(...lls.map((l) => l[1]))]);
   }
 
   let fitted = false;
-  const map = mapLoader(loadEngine, ({ createEngine }) => {
-    if (!el) return;
-    engine = createEngine(el, { locale: L, cam, bottom, top }, {
-      mode: (m) => (mode = m),
-      tile: () => (tiled = true),
+  const map = new MapHost(lazy(() => import('./map/engine.ts')), ({ createEngine }, on) => {
+    if (!el) return null;
+    const e = createEngine(el, { locale: L, cam, bottom, top }, {
+      ...on,
       select: (id) => onselect(id),
       point: (at) => onpoint(at),
       moved: () => onmoved(),
       cam: (c) => (oncam(c), sayBox())
     });
     // (the first map only: a redraw opens on `cam`)
-    if (fitFirst?.length && !fitted) ((fitted = true), engine.fit(fitFirst, boxPad.bottom, top, true));
-    if (pend) (engine.fly(pend.at, pend.z), (pend = null));
-  }, { set: (m) => (mode = m), failed: () => mode === 'failed' });
+    if (fitFirst?.length && !fitted) ((fitted = true), e.fit(fitFirst, boxPad.bottom, top, true));
+    if (pend) (e.fly(pend.at, pend.z), (pend = null));
+    return e;
+  });
 
   $effect(() => {
     const p = pts;
-    engine?.setPlaces(p);
+    map.engine?.setPlaces(p);
   });
   $effect(() => {
     const s = sel;
-    engine?.setSelected(s);
+    map.engine?.setSelected(s);
   });
   $effect(() => {
     const p = pin;
-    engine?.setPin(p);
+    map.engine?.setPin(p);
   });
   $effect(() => {
     const f = fix, old = stale;
-    engine?.setFix(f, old);
+    map.engine?.setFix(f, old);
   });
   $effect(() => {
     const b = bottom, t = top;
-    engine?.setPad(b, t);
+    map.engine?.setPad(b, t);
   });
   // the first box once the map is drawn (a moveend says the next ones)
   $effect(() => {
-    if (engine && (mode === 'ready' || mode === 'offline')) untrack(sayBox);
+    if (map.engine && (map.mode === 'ready' || map.mode === 'offline')) untrack(sayBox);
   });
 
   onMount(() => {
     const hook = {
-      state: () => ({ mode, n: pts.length, sel: sel?.id ?? null, pin, fix, ...engine?.state() }),
+      state: () => ({ mode: map.mode, n: pts.length, sel: sel?.id ?? null, pin, fix, ...map.engine?.state() }),
       longPress: (lng: number, lat: number) => onpoint([lng, lat]),
       pan: () => onmoved(),
       bounds: (w: number, s: number, e: number, n: number) => onview([w, s, e, n])
     };
-    const stop = map.start(mode === 'stub', '__placesMap', hook);
-    return () => {
-      stop();
-      engine?.destroy();
-      engine = null;
-    };
+    map.start('__placesMap', hook);
+    return () => map.destroy();
   });
 
   /** (failed while offline: MapStatus's offlineText) */
-  const offline = $derived(mode === 'offline' || (mode === 'stub' && !online.current));
+  const offline = $derived(map.mode === 'offline' || (map.mode === 'stub' && !online.current));
   /** The stub's buttons: the first matches (a spec's taps), the chosen one among them. */
   const STUB_MAX = 60;
 </script>
 
-<div class="pm map-attrib" class:covered data-places-map data-mode={mode} data-count={pts.length} data-sel={sel?.id ?? ''} data-pin={pin ? pin.map((x) => x.toFixed(4)).join(',') : ''}
+<div class="pm map-attrib" class:covered data-places-map data-mode={map.mode} data-count={pts.length} data-sel={sel?.id ?? ''} data-pin={pin ? pin.map((x) => x.toFixed(4)).join(',') : ''}
   data-fix={fix ? 1 : 0} role="application" aria-label={pick(S.map, L)} style:--peek="{bottom + REACH}px">
-  {#if mode === 'stub'}
+  {#if map.mode === 'stub'}
     <div class="stub" data-map-stub>
       {#each pts.slice(0, STUB_MAX) as p (p.id)}
         {@const s = CAT_STYLE[p.cat]}
@@ -144,7 +134,7 @@
   {:else}
     <div class="gl" bind:this={el}></div>
   {/if}
-  <MapStatus failed={mode === 'failed'} offlineText={pick(S.mapOffline, L)} loading={(mode === 'loading' || mode === 'ready') && !tiled} note={offline ? 'places' : say ? 'say' : null}
+  <MapStatus failed={map.mode === 'failed'} offlineText={pick(S.mapOffline, L)} loading={map.loading} note={offline ? 'places' : say ? 'say' : null}
     text={offline ? pick(S.mapOffline, L) : (say ?? undefined)} top="calc(var(--ui-top) + 148px)" bottom="{bottom}px" onretry={map.draw} />
 </div>
 

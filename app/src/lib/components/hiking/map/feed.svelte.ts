@@ -33,13 +33,25 @@ export interface Feed {
   readonly places?: { pts: readonly MapPlace[]; shown: boolean; small: boolean; sel: MapPlace | null };
 }
 
-/** Call in a component's init (its effects end with it). */
-export class EngineFeed {
+/** The engine's holder (TrailMap's MapHost; the tests' own). */
+class Holder {
   engine = $state.raw<Engine | null>(null);
+}
+
+/** Call in a component's init (its effects end with it). `host` holds the engine (null till made). */
+export class EngineFeed {
+  #host: { engine: Engine | null };
   /** The next fix brings the map to it (the locate button before there is one). */
   flyNext = false;
+  get engine(): Engine | null {
+    return this.#host.engine;
+  }
+  set engine(e: Engine | null) {
+    this.#host.engine = e;
+  }
 
-  constructor(feed: Feed) {
+  constructor(feed: Feed, host: { engine: Engine | null } = new Holder()) {
+    this.#host = host;
     $effect(() => {
       const p = feed.prep;
       this.engine?.setTrack(p);

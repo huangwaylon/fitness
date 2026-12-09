@@ -15,11 +15,8 @@
   import MapStatus from '../map/MapStatus.svelte';
   import TrailFloat from './TrailFloat.svelte';
   import { lazy } from '#lib/ui-state/reload.ts';
-  import { mapStub } from '#lib/ui-state/testMode.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
-  import { mapLoader } from '../map/cached.ts';
-  import type { MapMode } from '../map/types.ts';
-  import type { Engine } from './overview/engine.ts';
+  import { MapHost } from '../map/host.svelte.ts';
   import { PIN_FILL } from './overview/style.ts';
   import { NOOK } from '../map/theme.ts';
   import { FRAMES, frameAt, frameBox, pinsOf, type Frame } from '#lib/hiking/overview.ts';
@@ -35,11 +32,7 @@
   const today = $derived(dayKey(minuteNow()));
   const pins = $derived(pinsOf(trails, today));
 
-  const loadEngine = lazy(() => import('./overview/engine.ts'));
   let el: HTMLDivElement | undefined = $state();
-  let mode = $state<MapMode>(mapStub() ? 'stub' : 'loading');
-  let engine = $state.raw<Engine | null>(null);
-  let tiled = $state(false);
   /** The framing the map's centre is in (the switch's pressed one): Japan's at first. */
   let at = $state<Frame | null>('jp');
   let sel = $state<string | null>(null);
@@ -53,46 +46,36 @@
   function frame(f: Frame) {
     sel = null;
     at = f;
-    engine?.frame(frameBox(f, pins));
+    map.engine?.frame(frameBox(f, pins));
   }
 
-  const map = mapLoader(loadEngine, ({ createEngine }) => {
-    if (!el) return;
-    engine = createEngine(el, { locale: L, box: frameBox('jp', pins), top: barH }, {
-      mode: (m) => (mode = m),
-      tile: () => (tiled = true),
-      select: (slug) => (sel = slug),
-      miss: () => (sel = null),
-      center: (lon, lat) => (at = frameAt(lon, lat))
-    });
-  }, { set: (m) => (mode = m), failed: () => mode === 'failed' });
+  const map = new MapHost(lazy(() => import('./overview/engine.ts')), ({ createEngine }, on) => el ? createEngine(el, { locale: L, box: frameBox('jp', pins), top: barH }, {
+    ...on,
+    select: (slug) => (sel = slug),
+    miss: () => (sel = null),
+    center: (lon, lat) => (at = frameAt(lon, lat))
+  }) : null);
 
   $effect(() => {
     const p = pins;
-    engine?.setPins(p);
+    map.engine?.setPins(p);
   });
   $effect(() => {
     const s = selTrail;
-    engine?.setSelected(s ? { slug: s.slug, name: pick(s.name, L) } : null);
+    map.engine?.setSelected(s ? { slug: s.slug, name: pick(s.name, L) } : null);
   });
   $effect(() => {
     const top = barH;
-    engine?.setTop(top);
+    map.engine?.setTop(top);
   });
   $effect(() => {
     const l = L;
-    engine?.setLocale(l);
+    map.engine?.setLocale(l);
   });
 
   onMount(() => {
-    const stop = map.start(mode === 'stub', '__trailsMap', {
-      state: () => ({ mode, sel, at, ...engine?.state() })
-    });
-    return () => {
-      stop();
-      engine?.destroy();
-      engine = null;
-    };
+    map.start('__trailsMap', { state: () => ({ mode: map.mode, sel, at, ...map.engine?.state() }) });
+    return () => map.destroy();
   });
 
   const items = $derived(FRAMES.map((f) => ({ id: f, label: pick(f === 'jp' ? S.regionJp : S.frameUs, L) })));
@@ -102,8 +85,8 @@
 
 <section class="ov" data-trails-map>
   {#if bar}<div class="top"><NavBar pad title={pick(S.title, L)} closes={pick(S.title, L)} trailing={tools} {onclose} /></div>{/if}
-  <div class="pane map-attrib" data-mode={mode} data-at={at ?? ''} role="application" aria-label={pick(S.overviewAria, L)} style:--peek="0px" style:background={NOOK.land}>
-    {#if mode === 'stub'}
+  <div class="pane map-attrib" data-mode={map.mode} data-at={at ?? ''} role="application" aria-label={pick(S.overviewAria, L)} style:--peek="0px" style:background={NOOK.land}>
+    {#if map.mode === 'stub'}
       <!-- (a tap on the stub's ground: an empty map's) -->
       <div class="stub" data-map-stub role="presentation" data-sfx="none" onclick={(e) => e.target === e.currentTarget && (sel = null)}>
         {#each stubPins as p (p.slug)}
@@ -117,8 +100,8 @@
     <div class="frames" bind:offsetHeight={barH}>
       <Segmented {items} value={at ?? ('' as Frame)} label={pick(S.frameBar, L)} attr="frame" size="s" onpick={frame} />
     </div>
-    <MapStatus failed={mode === 'failed'} note={mode === 'offline' || (mode === 'stub' && !online.current) ? 'offline' : null} offlineText={t('offline.mapRoute')}
-      loading={(mode === 'loading' || mode === 'ready') && !tiled} top="{barH + 4}px" onretry={map.draw} />
+    <MapStatus failed={map.mode === 'failed'} note={map.mode === 'offline' || (map.mode === 'stub' && !online.current) ? 'offline' : null} offlineText={t('offline.mapRoute')}
+      loading={map.loading} top="{barH + 4}px" onretry={map.draw} />
     {#if selTrail}
       {#key selTrail.slug}<TrailFloat trail={selTrail} onopen={() => onopen(selTrail)} onclose={() => (sel = null)} />{/key}
     {/if}

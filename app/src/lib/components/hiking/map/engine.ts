@@ -125,7 +125,7 @@ const topoMax = (r: Region, saved: boolean) => (saved ? Math.min(SAVED_MAX_Z, TO
 export function createEngine(
   el: HTMLElement,
   i: { region: Region; center: Fix; bottom: number; top: number; saved?: boolean },
-  on: { mode(m: EngineMode): void; tiles?(): void; bearing?(deg: number): void; pan?(): void; place?(id: string): void; miss?(): void }
+  on: { mode(m: EngineMode): void; tile?(): void; bearing?(deg: number): void; pan?(): void; place?(id: string): void; miss?(): void }
 ): Engine {
   const map = makeMap(el, {
     style: buildStyle(i.region, topoMax(i.region, !!i.saved), i.center.lat, fontFaces()),
@@ -157,7 +157,7 @@ export function createEngine(
   /** A gesture is moving the map: the camera holds still for it. */
   let busy = false;
   // (the first topo tile: the map's loading note goes)
-  const loadedNow = watchMode(map, SRC.base, 'hike', on.mode, on.tiles);
+  const loadedNow = watchMode(map, SRC.base, 'hike', on.mode, on.tile);
 
   function fit(): void {
     const box = track && bboxOf(track.pts);

@@ -20,7 +20,6 @@
   import type { MapTabProps } from '#lib/travel/itinerary.ts';
   import type { Camp } from '#lib/travel/types.ts';
   import { lazy } from '#lib/ui-state/reload.ts';
-  import { mapStub } from '#lib/ui-state/testMode.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
   import { areas } from '#lib/offline/areas.svelte.ts';
   import { S as PS } from '#lib/places/strings.ts';
@@ -32,14 +31,13 @@
   import LocateDisc from '../../map/LocateDisc.svelte';
   import PlaceFloat from '../../places/PlaceFloat.svelte';
   import CampSheet from '../CampSheet.svelte';
-  import { mapLoader } from '../../map/cached.ts';
+  import { MapHost } from '../../map/host.svelte.ts';
   import { useLocate } from '../../map/locate.svelte.ts';
   import { MS } from '../../map/strings.ts';
   import type { PlacesLayer } from '../../map/places/layer.svelte.ts';
   import { pick, type Pair } from '#lib/i18n/pair.ts';
   import { md } from '#lib/i18n/format.ts';
   import { candidatesOf, dom, farFrom, findStop, mapDays, nameOf, openOn, pathOf } from './logic.ts';
-  import type { WholeEngine } from './engine.ts';
   import { KIND_COLOR, LAYERS, type Layer, type Layers, type MapDay, type MapState } from './types.ts';
 
   type Props = MapTabProps & {
@@ -84,17 +82,12 @@
   let camp = $state<Camp | null>(null);
   let campOpen = $state(false);
 
-  const loadEngine = lazy(() => import('./engine.ts'));
   let host: HTMLDivElement | undefined = $state();
   let gl: HTMLDivElement | undefined = $state();
-  let mode = $state<string>(mapStub() ? 'stub' : 'loading');
-  let tiled = $state(false);
-  let engine = $state.raw<WholeEngine | null>(null);
   let made = 0;
   let footH = $state(0);
   let mapH = $state(0);
   let floatH = $state(0);
-  let teardown: (() => void) | null = null;
   const input = () => ({ days, focus, selected, locale, cands, cand, saved });
 
   // the location (paused while the tab is hidden or the page is); far from every stop: the dot, a note, no flight
@@ -107,30 +100,31 @@
       flyNext = false;
       const far = !!w.fix && farFrom(days, w.fix);
       if (far && fly) here.tell('far');
-      engine?.setFix(w.fix, fly && !far, w.stale);
+      map.engine?.setFix(w.fix, fly && !far, w.stale);
     }
   });
   function locate() {
     if (here.state === 'on' && here.fix) {
-      if (farFrom(days, here.fix)) return (here.tell('far'), engine?.fit());
-      return engine?.setFix(here.fix, true, here.stale);
+      if (farFrom(days, here.fix)) return (here.tell('far'), map.engine?.fit());
+      return map.engine?.setFix(here.fix, true, here.stale);
     }
     flyNext = true;
     here.start();
   }
 
-  const loader = mapLoader(loadEngine, ({ createWholeEngine }) => {
+  const map = new MapHost(lazy(() => import('./engine.ts')), ({ createWholeEngine }, on) => {
     made++;
-    engine = createWholeEngine(gl!, input(), { stop: pickStop, cand: pickCand, place: pickPlace, miss, mode: (m) => (mode = m), tile: () => (tiled = true) });
-    if (here.fix) engine.setFix(here.fix, false, here.stale);
-    engine.activate(active);
-  }, { set: (m) => (mode = m), failed: () => mode === 'failed' });
+    const e = createWholeEngine(gl!, input(), { stop: pickStop, cand: pickCand, place: pickPlace, miss, ...on });
+    if (here.fix) e.setFix(here.fix, false, here.stale);
+    e.activate(active);
+    return e;
+  });
 
   const snapshot = (): MapState => {
-    const s = engine?.places() ?? { squares: [], tag: '' };
+    const s = map.engine?.places() ?? { squares: [], tag: '' };
     return {
-      mode, focus, selected, active, zoom: engine?.zoom() ?? null, center: engine?.center() ?? null, settled: engine?.settled() ?? false,
-      ...(engine?.drawn() ?? { stops: 0, legs: 0 }), made, loc: here.state, layers: LAYERS.filter((l) => !!layers[l]), candidates: cands.map((p) => p.id),
+      mode: map.mode, focus, selected, active, zoom: map.engine?.zoom() ?? null, center: map.engine?.center() ?? null, settled: map.engine?.settled() ?? false,
+      ...(map.engine?.drawn() ?? { stops: 0, legs: 0 }), made, loc: here.state, layers: LAYERS.filter((l) => !!layers[l]), candidates: cands.map((p) => p.id),
       places: s.squares.length, ...s
     };
   };
@@ -156,24 +150,20 @@
   });
   // the map made the first time the tab shows
   $effect(() => {
-    if (active && hasMap) untrack(() => (teardown ??= loader.start(mode === 'stub', '__travelMap', { state: snapshot, px: (id: string) => engine?.px(id) ?? null })));
+    if (active && hasMap) untrack(() => map.start('__travelMap', { state: snapshot, px: (id: string) => map.engine?.px(id) ?? null }));
   });
-  $effect(() => engine?.activate(active));
+  $effect(() => map.engine?.activate(active));
   $effect(() => {
     const i = input();
-    engine?.update(i);
+    map.engine?.update(i);
   });
   // a square chosen: the map eased only if it would sit under its card
   $effect(() => {
     const p = layer?.selected, h = floatH;
-    if (p && h) untrack(() => engine?.reveal(p, footH + 8 + h));
+    if (p && h) untrack(() => map.engine?.reveal(p, footH + 8 + h));
   });
 
-  onMount(() => () => {
-    teardown?.();
-    engine?.destroy();
-    engine = null;
-  });
+  onMount(() => () => map.destroy());
 
   function pickStop(id: string) {
     ((selected = id), (cand = null), layer?.select(null));
@@ -207,16 +197,16 @@
 
   /** Offline with the trip's area saved (旅行 › 設定: OfflineMaps): 「保存した範囲のみ」 over whatever it drew. */
   const areaSaved = $derived(['saved', 'partial', 'saving'].includes(areas.state(`trip-${trip.id}`).k));
-  const status = $derived(mode === 'failed' ? null : areaSaved && !online.current ? 'saved' : mode === 'offline' ? 'offline' : here.note);
+  const status = $derived(map.mode === 'failed' ? null : areaSaved && !online.current ? 'saved' : map.mode === 'offline' ? 'offline' : here.note);
   const noteText = $derived(here.note === 'denied' ? pick(MS.refused, locale) : here.note === 'again' ? pick(MS.again, locale) : here.note === 'far' ? t('travel.map.note.far') : undefined);
-  const discs = $derived((rows.length ? 1 : 0) + (mode === 'failed' ? 0 : 1));
+  const discs = $derived((rows.length ? 1 : 0) + (map.mode === 'failed' ? 0 : 1));
   const squares = $derived(saved?.shown ? saved.pts : []);
 </script>
 
 <div class="whole map-attrib" class:off={!active} inert={!active || undefined} aria-hidden={!active || undefined} bind:this={host} bind:clientHeight={mapH} data-travel-map
-  data-mode={hasMap ? mode : 'none'} data-focus={focus ?? 'all'} data-selected={selected ?? cand ?? ''} data-places={squares.length} style:--peek="{footH}px">
+  data-mode={hasMap ? map.mode : 'none'} data-focus={focus ?? 'all'} data-selected={selected ?? cand ?? ''} data-places={squares.length} style:--peek="{footH}px">
   {#if hasMap}
-    {#if mode === 'stub'}
+    {#if map.mode === 'stub'}
       <!-- (a tap on the stub's ground: an empty map's, which makes no sound on the drawn map either) -->
       <div class="stub" data-map-stub role="presentation" data-sfx="none" onclick={(e) => e.target === e.currentTarget && miss()}>
         {#each shown as d (d.i)}
@@ -237,10 +227,10 @@
     {:else}
       <div class="gl" bind:this={gl}></div>
     {/if}
-    <MapStatus failed={mode === 'failed'} note={status} text={noteText} top="{8 + 48 * discs}px" bottom="{footH}px"
-      loading={mode === 'loading' || (mode === 'ready' && !tiled)} offlineText={t('offline.mapRoute')} onretry={loader.draw} />
+    <MapStatus failed={map.mode === 'failed'} note={status} text={noteText} top="{8 + 48 * discs}px" bottom="{footH}px"
+      loading={map.loading} offlineText={t('offline.mapRoute')} onretry={map.draw} />
     <div class="ctl" style:--lyr-max="{Math.max(120, mapH - footH - 64)}px">
-      {#if mode !== 'failed'}<LocateDisc size="small" loc={here.state} label={t(`travel.map.locate.${here.state}`)} onclick={locate} />{/if}
+      {#if map.mode !== 'failed'}<LocateDisc size="small" loc={here.state} label={t(`travel.map.locate.${here.state}`)} onclick={locate} />{/if}
       {#if rows.length}<MapLayers bind:open={layersOpen} label={pick(MS.layers, locale)} {rows} ontoggle={toggle} />{/if}
     </div>
 
