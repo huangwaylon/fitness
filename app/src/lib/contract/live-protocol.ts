@@ -92,7 +92,7 @@ export type Intent =
    *  sender's relay clock. Kept by the room for the day; the sheet keeps it for good. */
   | ({ kind: 'decor' } & DecorWire)
   /** A piece of a home's furniture being dragged (`sc`: none the tent, `u` / `v` the other homes; `o` an outdoor
-   *  object, x and z its middle in world units) (presence only: relayed to the partner while they're there, never
+   *  object, x and z its middle in world units: still parsed, but no phone sends it now, nor draws it) (presence only: relayed to the partner while they're there, never
    *  kept, replayed or written; the drop is its `decor` op): where the finger has it now (`x`, `z` model units of the
    *  room, the piece's middle), its facing, `it` the item when it isn't placed yet, `end` when the finger let go. */
   | { kind: 'drag'; id: string; x: number; z: number; f: number; it?: string; end?: true; sc?: 'u' | 'v' | 'o' }

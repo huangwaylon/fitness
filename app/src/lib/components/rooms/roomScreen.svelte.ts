@@ -23,15 +23,17 @@ type Tent = Extract<Relayed, { kind: 'tent' }>;
 type Engine = RoomEngine & { villager(who: Who, look: RoomLook | null): void; put(who: Who, p: Pt, face?: number): void };
 
 /** One said to be inside with no word yet of where: drawn at their side of the door this long after I came in. */
-const UNHEARD_MS = 4000;
+export const UNHEARD_MS = 4000;
+/** Where each of us stands, a little apart (A left, B right, the guest in the middle). */
+const sideX = (w: Who, k = 8) => (w === 'A' ? -k : w === 'B' ? k : 0);
 
 export function createRoomScreen<E extends Engine>(o: {
-  view: WeekView;
+  view: () => WeekView;
   demo: boolean;
   eng: () => E | null;
-  /** The place's scope on my `tent` intents (none: the tent), and whether one heard is about this place. */
+  /** The place's scope on my `tent` intents and a home's drags (none: the tent); one heard is about this place when
+   *  theirs is the same. */
   sc?: TentScope;
-  here: (m: { sc?: string }) => boolean;
   /** The place's mark in where.home (showOthers). */
   place: string;
   /** Where one inside with no word of where stands once UNHEARD_MS is past (their side of the door: `side` sideX);
@@ -50,14 +52,13 @@ export function createRoomScreen<E extends Engine>(o: {
   start?: () => void;
   end?: () => void;
 }) {
-  const { view } = o;
-  const me: Who = untrack(() => view.viewer);
-  const partner: Who = untrack(() => (view.viewer === 'G' ? 'A' : view.partner));
+  const me: Who = untrack(() => o.view().viewer);
+  const partner: Who = untrack(() => (me === 'G' ? 'A' : o.view().partner));
   /** Everyone else who may be in here (the guest too, or the two members on the guest's phone: one place at a time). */
   const others: Who[] = (['A', 'B', 'G'] as const).filter((w) => w !== me);
-  const nameOf = (w: Who) => villagerNameOf(view, w);
-  /** Where each of us stands, a little apart (A left, B right, the guest in the middle). */
-  const sideX = (w: Who, k = 8) => (w === 'A' ? -k : w === 'B' ? k : 0);
+  const nameOf = (w: Who) => villagerNameOf(o.view(), w);
+  /** Whether a word heard is about this place (its scope, none the tent). */
+  const here = (m: { sc?: string }) => (m.sc ?? undefined) === o.sc;
 
   // ---- the relay: the phone's one socket (the demo's two tabs share a channel; ?relay=&key= a test relay) ----
   const { own, relay, now: relayNow } = roomRelay(o.demo, me);
@@ -65,7 +66,7 @@ export function createRoomScreen<E extends Engine>(o: {
   const send = (i: Intent) => relay?.send(o.sc && (i.kind === 'tent' || i.kind === 'drag') ? ({ ...i, sc: o.sc } as Intent) : i) ?? false;
 
   // ---- the others ----
-  const lookOf = (w: Who) => roomLook(w, view);
+  const lookOf = (w: Who) => roomLook(w, o.view());
   /** Where each one in here was last said to be. */
   const theirAt = new Map<Who, Pt>();
   const othersShown = () => showOthers(o.eng(), others, o.place, lookOf, theirAt, o.face, o.off);
@@ -73,7 +74,7 @@ export function createRoomScreen<E extends Engine>(o: {
   function showTent(m: Tent) {
     const e = o.eng();
     if (!e) return;
-    if (!o.here(m)) return othersShown();
+    if (!here(m)) return othersShown();
     if (m.to) theirAt.set(m.who, m.to);
     othersShown();
     if (o.heard?.(m.who, m, e) || !m.in || !m.to) return;
@@ -81,7 +82,7 @@ export function createRoomScreen<E extends Engine>(o: {
   }
   function heardTent(m: Tent) {
     // someone walked in here: where I am, said to them at once
-    heardRoom(m, o.here, o.sayWhere);
+    heardRoom(m, here, o.sayWhere);
     // (heard before the engine is up: drawn from where.tentOf once it is)
     if (o.eng()) showTent(m);
   }
@@ -122,14 +123,13 @@ export function createRoomScreen<E extends Engine>(o: {
   $effect(() => o.eng()?.lens(lens.fov));
 
   return {
-    me, partner, others, nameOf, sideX, own, relay, relayNow, send, lookOf, theirAt, othersShown, heardTent, camera, fingers,
+    me, partner, others, nameOf, sideX, here, own, relay, relayNow, send, lookOf, heardTent, camera, fingers,
     get turned() {
       return turned;
     },
-    /** A finger down on the room: the canvas keeps it; the first finger down forgets any whose up never came. */
+    /** A finger down on the room: the canvas keeps it (gestures' down: the first finger forgets any whose up never came). */
     down(e: PointerEvent, canvas: HTMLCanvasElement | undefined) {
       canvas?.setPointerCapture(e.pointerId);
-      if (e.isPrimary) fingers.reset();
       fingers.down(e);
     },
     resetView() {
@@ -161,7 +161,7 @@ export function createRoomScreen<E extends Engine>(o: {
     entered() {
       for (const w of others) {
         const m = where.tentOf(w);
-        if (m && o.here(m)) showTent(m);
+        if (m && here(m)) showTent(m);
       }
       othersShown();
       o.sayWhere();

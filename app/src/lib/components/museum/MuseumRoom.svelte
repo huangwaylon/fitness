@@ -74,9 +74,8 @@
   // ---- the screen (rooms/roomScreen.svelte.ts): who's who, my presence (`tent` with `sc: 'm'`), the others (on a
   //      seat: one villager a seat, the first to sit keeps it; mine gets up if they were there first), the finger ----
   const demo = !!week.demo;
-  // svelte-ignore state_referenced_locally
   const rs = createRoomScreen({
-    view, demo, eng: () => eng, sc: 'm', here: (m) => m.sc === 'm', place: 'M', sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
+    view: () => view, demo, eng: () => eng, sc: 'm', place: 'M', sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
     door: (w, side) => [ENTRANCE[0] + side(w), ENTRANCE[1] - 10],
     // (one not here any more lets go of their seat)
     off: (w) => seats.gone(w),
@@ -180,7 +179,6 @@
     if (go === 'full') cue('boop');
   }
 
-  // ---- the others: each here only while they're in the museum (store/where.svelte.ts) ----
   // ---- the phrases (rooms/RoomSay): as in the rooms, this place's `sc` ----
   let roomSay = $state<ReturnType<typeof RoomSay>>();
   let scene = $state<HTMLElement>();

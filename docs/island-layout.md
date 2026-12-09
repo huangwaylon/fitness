@@ -44,7 +44,7 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 | `t`, `u`, `v` | the three homes' rooms (contract/tent.ts, `TENT_MAX` 120) | A, B, G |
 
 - Enforced by `contract/layout.ts` `scopeMayWrite` (record), `live-protocol.ts` `scopeMaySend` (room);
-  `relay/test/guest.test.ts`. The room relays ops live, keeps none; `drag` with `sc: 'o'` is presence.
+  `relay/test/guest.test.ts`. The room relays ops live, keeps none; `drag` with `sc: 'o'` still parses (nothing sends it).
 - **A burst** (`week.sendMany`): one queue write, one rebuild; the room takes 20 at once, then `busy`.
 - **Two edits on one tile**: only the later op's phone moves its piece aside (`layout/resolve.ts clearTile`,
   `resolveMoves`). New ids `o<time><random>` (`model.ts newObjId`).
@@ -82,7 +82,7 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 `Preview3D.svelte`): unlinked, noindex, anyone paired; `?demo` on the made-up island.
 - **Plan and tools**: top-down map, select/drag, terrain brush, cliff tier, palette (`Palette.svelte`). Delete never
   takes a goal tree, home, spot or one-off (seasonal pieces via the 季節 tab). ⌘Z one action; each action is sent at
-  once, a drag streams `drag`. 回す · 複製 (`edits.ts duplicate`, where every copy fits; never bridges or stairs) · 削除;
+  once (a drag only as it drops). 回す · 複製 (`edits.ts duplicate`, where every copy fits; never bridges or stairs) · 削除;
   the ghost is green only where `placeErrors` passes; ⌘V pastes all or nothing.
 - **Chrome:** kanji names (`layout/labels.ts labelOf`, `editor/kanjiNames.ts`; the world keeps kana); search over
   kanji, kana, romaji, English (`editor/search.ts`; "/" focuses, Enter picks); the badge is the socket plus unsent ops

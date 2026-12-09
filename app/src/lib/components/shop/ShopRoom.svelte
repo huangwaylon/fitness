@@ -96,9 +96,8 @@
   let failed = $state(false);
   const demo = !!week.demo;
   const fpv = $derived(firstPerson.on);
-  // svelte-ignore state_referenced_locally
   const rs = createRoomScreen({
-    view, demo, eng: () => eng, sc: 's', here: (m) => m.sc === 's', place: 'S', face: () => 1, sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
+    view: () => view, demo, eng: () => eng, sc: 's', place: 'S', face: () => 1, sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
     // (where each one comes in, a little apart: A left, B right, the guest in the middle)
     door: (w, side) => [DOOR_IN[0] + side(w), DOOR_IN[1] - 6]
   });

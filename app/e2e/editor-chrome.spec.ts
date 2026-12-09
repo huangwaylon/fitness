@@ -61,31 +61,16 @@ test.describe('desktop @chromium', () => {
     await expect(page.locator('[data-found="0"]')).toContainText('見つかりません');
   });
 
-  test('Escape mid-move puts it back and clears the partner’s ghost; mid-stroke saves nothing', async ({ context }) => {
-    const page = await context.newPage(), partner = await context.newPage();
-    await page.addInitScript(() => {
-      const w = window as unknown as { __drags: { id: string; end?: boolean }[] };
-      w.__drags = [];
-      const post = BroadcastChannel.prototype.postMessage;
-      BroadcastChannel.prototype.postMessage = function (m: { k?: string; m?: { kind?: string; id: string; end?: boolean } }) {
-        if (m?.k === 'm' && m.m?.kind === 'drag') w.__drags.push({ id: m.m.id, end: m.m.end });
-        return post.call(this, m);
-      };
-    });
-    // (someone else here: a drag's presence goes only to a partner)
-    await partner.goto(`editor/?demo&as=B&preview=0&date=${DATE}`);
+  test('Escape mid-move puts it back; mid-stroke saves nothing', async ({ page }) => {
     await open(page);
-    await page.bringToFront();
     const b0 = (await obj(page, 'bench-mae'))!;
     const a = await at(page, b0.x, b0.z), b = await at(page, b0.x + 3, b0.z);
     await page.mouse.move(...a);
     await page.mouse.down();
     for (let i = 1; i <= 6; i++) await page.mouse.move(a[0] + ((b[0] - a[0]) * i) / 6, a[1]);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __drags: unknown[] }).__drags.length)).toBeGreaterThan(0);
     await page.keyboard.press('Escape');
     await page.mouse.up();
     expect(await obj(page, 'bench-mae')).toMatchObject({ x: b0.x, z: b0.z });
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __drags: { end?: boolean }[] }).__drags.at(-1)?.end)).toBe(true);
     await expect(page.locator('[data-undo]')).toBeDisabled();
 
     // a sand stroke given up halfway: the lawn as it was, nothing to undo

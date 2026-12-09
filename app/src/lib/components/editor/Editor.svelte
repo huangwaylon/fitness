@@ -171,7 +171,6 @@
     turn?: number;
     before?: Layout;
     view?: View;
-    lastSent?: number;
   }
   let drag = $state<Drag | null>(null);
   let space = $state(false);
@@ -299,7 +298,7 @@
   /** The selection picked up (a table carries what's on its top). */
   function startMove(px: number, py: number, tile: [number, number]) {
     const ids = [...selected], kids = [...cur.objects.values()].filter((k) => k.on && selected.has(k.on) && !selected.has(k.id)).map((k) => k.id);
-    drag = { mode: 'move', x: px, y: py, tile, ids: [...ids, ...kids], dc: 0, dr: 0, turn: 0, lastSent: 0 };
+    drag = { mode: 'move', x: px, y: py, tile, ids: [...ids, ...kids], dc: 0, dr: 0, turn: 0 };
   }
   /** The piece being placed put down at a tile; a fence or a crop (`run`: a drag on) one a tile as the pointer goes on,
    *  the run one action as it lifts. True if a run began. */
@@ -395,17 +394,6 @@
     if (drag.mode === 'move') {
       const dc = tile[0] - drag.tile[0], dr = tile[1] - drag.tile[1];
       if (dc !== drag.dc || dr !== drag.dr) drag = { ...drag, dc, dr };
-      // the partner sees it move (presence: ~10 a second)
-      const now = performance.now();
-      if (relay && now - (drag.lastSent ?? 0) > 100 && drag.ids?.length) {
-        drag.lastSent = now;
-        for (const id of drag.ids.slice(0, 8)) {
-          const o = cur.objects.get(id);
-          if (!o) continue;
-          const [mx, mz] = objMid(cur, { ...o, x: o.x + dc, z: o.z + dr, n: undefined });
-          relay.send({ kind: 'drag', sc: 'o', id, x: Math.round(mx), z: Math.round(mz), f: (o.f + (drag.turn ?? 0)) % 4 } as never);
-        }
-      }
     }
   }
   function onUp(e: PointerEvent) {
@@ -435,7 +423,6 @@
       let next = move(store.current, d.ids, d.dc ?? 0, d.dr ?? 0);
       if (d.turn) next = rotate(next, d.ids, d.turn, me);
       commit(next, d.ids.length > 1 ? `${d.ids.length}個動かした` : `${labelOf(store.current.objects.get(d.ids[0])?.k ?? '', d.ids[0])}を動かした`);
-      dragEnd(d.ids);
     } else if (d.mode === 'box' && hover) {
       const ids = inBox(cur, d.tile[0], d.tile[1], hover[0], hover[1]);
       selected = new Set([...(shift ? selected : []), ...ids]);
@@ -443,20 +430,8 @@
   }
   /** The drag given up (a pinch took over, the system took the finger): nothing kept. */
   function dropDrag() {
-    const d = drag;
     drag = null;
     work = null;
-    if (d?.mode === 'move' && d.ids) dragEnd(d.ids);
-  }
-  /** The partner's drag ghosts put where the pieces are now. */
-  function dragEnd(ids: string[]) {
-    for (const id of ids.slice(0, 8)) {
-      const o = store.current.objects.get(id);
-      if (o && relay) {
-        const [mx, mz] = objMid(store.current, o);
-        relay.send({ kind: 'drag', sc: 'o', id, x: Math.round(mx), z: Math.round(mz), f: o.f, end: true } as never);
-      }
-    }
   }
   function onWheel(e: WheelEvent) {
     e.preventDefault();
@@ -514,7 +489,7 @@
     if (cmd) return;
     switch (e.key) {
       case 'Escape':
-        // (a drag given up: a move's ghosts on the partner's plan cleared, a stroke or a run never saved)
+        // (a drag given up: a move, a stroke or a run never saved)
         if (drag) dropDrag();
         else if (tool !== 'select') setTool('select');
         else selected = new Set();

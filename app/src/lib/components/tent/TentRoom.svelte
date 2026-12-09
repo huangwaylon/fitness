@@ -83,8 +83,6 @@
   let editing = $state(false);
   let edit = $state<ReturnType<typeof TentEdit>>();
   const faceOf = (w: Who) => (w === 'A' ? 1 : w === 'B' ? -1 : 1);
-  /** Whether a relayed tent or drag is about this home. */
-  const here = (m: { sc?: string }) => (m.sc ?? undefined) === homeSc;
   /** At my villager's eyes (docs/design.md "First person"): the phone's choice, but never in もようがえ (the room's
    *  camera arranges it). Local only. */
   const fpv = $derived(firstPerson.on && !editing);
@@ -93,9 +91,8 @@
   //      home's say which, `sc`, so they show only in there), the others: each here only while they're in this home
   //      (store/where.svelte.ts), theirs to move, walking, sitting or using a piece; the finger ----
   const demo = !!week.demo;
-  // svelte-ignore state_referenced_locally
   const rs = createRoomScreen({
-    view, demo, eng: () => eng, sc: homeSc, here, place: home, face: faceOf, sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
+    view: () => view, demo, eng: () => eng, sc: homeSc, place: home, face: faceOf, sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
     door: (w, side) => [side(w, 9), 16],
     // (one not here any more, out, in another place or timed out, lets go of their seat)
     off: (w) => seats.gone(w),
@@ -114,7 +111,7 @@
     start: () => (clearTimeout(longTimer), roomSay?.hold(true)),
     end: () => roomSay?.hold(false)
   });
-  const { me, partner, others, nameOf, sideX, own, relay, relayNow, send, lookOf, camera, fingers } = rs;
+  const { me, partner, others, nameOf, sideX, here, own, relay, relayNow, send, lookOf, camera, fingers } = rs;
   /** いえを かえる: a home's look is its owner's alone. */
   // svelte-ignore state_referenced_locally
   const mine = view.viewer === home;

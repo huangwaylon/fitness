@@ -13,6 +13,8 @@ export interface OrbitView {
 }
 
 const now = () => performance.now();
+/** How long settle's ease back inside the limits takes. */
+const SETTLE_MS = 240;
 
 /** Inside the limits, or a little past them under a finger (a soft give, eased back when it lets go). */
 export const soft = (v: number, lo: number, hi: number, give: number) =>
@@ -77,7 +79,7 @@ export function orbitCam(o: { def: OrbitView; kMin: number; kMax: number; soft?:
     /** A frame's step of the ease (`t` now): whether the view moved (the last step's too). */
     step(t: number): boolean {
       if (!easing) return false;
-      const k = Math.min(1, (t - easing.t0) / (easing.to ? 240 : HOME_MS)), e = cubicOut(k), f = easing.from, to = easing.to ?? def;
+      const k = Math.min(1, (t - easing.t0) / (easing.to ? SETTLE_MS : HOME_MS)), e = cubicOut(k), f = easing.from, to = easing.to ?? def;
       view.az = f.az + wrapAngle(to.az - f.az) * e;
       view.pitch = f.pitch + (to.pitch - f.pitch) * e;
       view.k = f.k + (to.k - f.k) * e;
