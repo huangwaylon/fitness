@@ -24,7 +24,7 @@
   import { formatDate } from '#lib/i18n/format.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { trailStats } from './stats.ts';
-  import { useSource } from './source.ts';
+  import { shipsPic, useSource } from './source.ts';
   import type { Snippet } from 'svelte';
   import { staticUrl } from '#lib/staticUrl.ts';
   import AccessBadges from './AccessBadges.svelte';
@@ -60,11 +60,11 @@
   const thumb = (slug: string) => staticUrl(`hiking/thumbs/${slug}.webp`);
   const band = (slug: string) => staticUrl(`hiking/bands/${slug}.webp`);
   /** A card's picture: the photo a player chose (docs/hiking.md "Photos": its 640 px thumb), or for a registered hike
-   *  its oldest photo; else the shipped one (`shipped`: the band's or the row's file), none for a registered hike (the
+   *  its oldest photo; else the shipped one (shipsPic: the band's or the row's file), none for a registered hike (the
    *  paper placeholder). */
   const picOf = (t: Trail, shipped: (slug: string) => string): string | null => {
     const p = src.cover(t);
-    return p ? p.thumb : src.shipped(t) ? shipped(t.slug) : null;
+    return p ? p.thumb : shipsPic(t) ? shipped(t.slug) : null;
   };
   /** A row's line of figures: '9.8 km · 444 m · 約3時間15分'. */
   const line = (t: Trail) => [t.lengthKm ? fmtKm(t.lengthKm) : '', t.gainM ? fmtM(t.gainM) : '', t.time ? fmtTime(t.time, L) : ''].filter(Boolean).join(' · ');

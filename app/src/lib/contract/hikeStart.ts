@@ -9,22 +9,21 @@ type Rec = Record<string, unknown>;
 
 /** A trail's slug (the guide's, or a registered hike's `u-<id>`). @public (contract/hikePic.ts) */
 export const HIKE_SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
-const SLUG = HIKE_SLUG;
 const HM = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
 
-/** A start 'H:MM' (or 'HH:MM'), 0:00–23:59. */
-const isHm = (v: unknown): v is string => typeof v === 'string' && HM.test(v);
+/** A start 'H:MM' (or 'HH:MM'), 0:00–23:59 (the share's too). */
+export const isHm = (v: unknown): v is string => typeof v === 'string' && HM.test(v);
 
 export interface HikeStartOp { slug: string; hm: string | null }
 
 /** A `hike_start`'s data, its two keys only, each well-formed, or null. */
 export function hikeStartOf(d: Rec): HikeStartOp | null {
-  if (!only(d, ['slug', 'hm']) || typeof d.slug !== 'string' || !SLUG.test(d.slug)) return null;
+  if (!only(d, ['slug', 'hm']) || typeof d.slug !== 'string' || !HIKE_SLUG.test(d.slug)) return null;
   return d.hm === null || isHm(d.hm) ? { slug: d.slug, hm: d.hm } : null;
 }
 
 /** Its record slot (contract/record.ts eventSlot): its slug's. */
-export const hikeStartSlot = (d: Rec): string | null => (typeof d.slug === 'string' && SLUG.test(d.slug) ? `hike_start|${d.slug}` : null);
+export const hikeStartSlot = (d: Rec): string | null => (typeof d.slug === 'string' && HIKE_SLUG.test(d.slug) ? `hike_start|${d.slug}` : null);
 
 /** Each slug's start from the model's rows in server order (the last of a slug wins; a null one, none). */
 export function hikeStartsOf(rows: readonly HikeStartOp[]): Map<string, string> {

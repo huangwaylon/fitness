@@ -18,6 +18,8 @@ import { HIKE_DAY_MAX, hikeRoute } from './hikeRoute.ts';
 import { isPushPath, pushRoute } from './pushRoute.ts';
 import { IMG_KINDS, imgGetRoute, imgPostRoute } from './img.ts';
 import { shareMarkRoute, sharePicRoute, shareRoute } from './share.ts';
+import { SHARE_READ_PATH } from '../../app/src/lib/contract/share.ts';
+import { CAL_MARK_PATH } from '../../app/src/lib/contract/calendar.ts';
 import { placesRoute } from './places.ts';
 import { jobsRoute } from './jobs.ts';
 import { cfUsage, USAGE_CACHE } from './cfUsage.ts';
@@ -207,8 +209,8 @@ export default {
       });
     }
     // the friends' routes (docs/sharing.md): their own origins, the isolate's stop for the day, then the gate
-    if (url.pathname === '/share') return shareRoute(req, env.SHARE_ORIGINS ?? '', (i) => record(env).shareRead(i), gated('share', 'share'), shareStop);
-    if (url.pathname === '/share/mark') return shareMarkRoute(req, env.SHARE_ORIGINS ?? '', (i) => record(env).shareMark(i), gated('mark', 'mark'), shareStop);
+    if (url.pathname === SHARE_READ_PATH) return shareRoute(req, env.SHARE_ORIGINS ?? '', (i) => record(env).shareRead(i), gated('share', 'share'), shareStop);
+    if (url.pathname === CAL_MARK_PATH) return shareMarkRoute(req, env.SHARE_ORIGINS ?? '', (i) => record(env).shareMark(i), gated('mark', 'mark'), shareStop);
     if (url.pathname.startsWith('/share/p/')) return sharePicRoute(req, env.SHARE_ORIGINS ?? '', (a) => record(env).sharePic(a), gated('img', 'sharep'), shareStop);
     // (with the saved places' list's age, hours: places-pull.yml is its only reader, its-bot's dispatch its only trigger
     // that runs; -1 never pulled)

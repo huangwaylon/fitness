@@ -3,14 +3,14 @@
   // first the usual one), and with `time` the door-to-door minutes (約3時間). An entry not yet checked by us is drawn
   // softer with a 「?」 (its name says 未確認). A trail with none (a registered hike): nothing.
   import Icon, { type IconName } from '../ui/Icon.svelte';
-  import { accessOf, type AccessMode } from '#lib/hiking/access.ts';
+  import { ACCESS, type AccessMode } from '#lib/hiking/access.ts';
   import { S, fmtTime } from '#lib/hiking/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { pick } from '#lib/i18n/pair.ts';
 
   let { slug, time = false }: { slug: string; time?: boolean } = $props();
   const L = $derived(i18n.locale);
-  const a = $derived(accessOf(slug));
+  const a = $derived(ACCESS[slug]);
   const ICON: Record<Exclude<AccessMode, 'bus'>, IconName> = { car: 'car', shinkansen: 'shinkansen', train: 'train', flight: 'plane-takeoff' };
   const NAME: Record<AccessMode, keyof typeof S> = { car: 'modeCar', shinkansen: 'modeShinkansen', train: 'modeTrain', bus: 'modeBus', flight: 'modeFlight' };
   const mins = $derived(time && a?.minutes ? fmtTime(`${a.minutes} min`, L) : '');

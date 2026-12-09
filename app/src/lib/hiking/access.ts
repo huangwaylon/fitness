@@ -34,7 +34,8 @@ const us = (drive: string, driveJa: string, note?: L): Access => ({
   confirmed: false
 });
 
-export const ACCESS: Record<string, Access> = {
+/** Each guide trail's way there from Tokyo, by its slug (none: not a guide trail). */
+export const ACCESS: Partial<Record<string, Access>> = {
   // OSRM 85 min / 56 mi; pass: https://www.wta.org/go-hiking/hikes/lake-22-lake-twenty-two
   'lake-22': us('about 1 h 30 min (Mountain Loop Hwy)', '約1時間30分（マウンテンループ・ハイウェイ）', {
     en: 'Northwest Forest Pass for the trailhead lot.',
@@ -174,6 +175,3 @@ export const ACCESS: Record<string, Access> = {
     confirmed: true
   }
 };
-
-/** A guide trail's way there from Tokyo, if it has one. */
-export const accessOf = (slug: string): Access | undefined => ACCESS[slug];

@@ -33,7 +33,7 @@
   import PlanCard from './PlanCard.svelte';
   import PhotoStrip from './PhotoStrip.svelte';
   import AccessBadges from './AccessBadges.svelte';
-  import { accessOf } from '#lib/hiking/access.ts';
+  import { ACCESS } from '#lib/hiking/access.ts';
   import StartChip from './StartChip.svelte';
   import { scheduleOf, userEnd } from '#lib/hiking/start.ts';
   import { hikeToday } from '#lib/hiking/list.ts';
@@ -242,7 +242,7 @@
     if (!u) return;
     if (app?.removeHike(u.id)) onremoved?.();
   }
-  const access = $derived(trail.user ? null : accessOf(trail.slug));
+  const access = $derived(trail.user ? null : ACCESS[trail.slug]);
   const STATUS = { done: S.secWalked, planned: S.secPlanned, want: S.secWant } as const;
 </script>
 

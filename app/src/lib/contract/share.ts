@@ -8,11 +8,11 @@
 // counted); a `trails` share's photos by `GET /share/p/…` (sharePicPath). Pure.
 import { isRec } from './guards.ts';
 import { getRandom, isHex, randomHex, type Rand } from './hex.ts';
-// (calendar.ts imports this file: its values only inside functions, never while loading)
-import { isCalId, type CalData } from './calendar.ts';
+import type { CalData } from './calendar.ts';
 import { isLocalDate } from './api.ts';
-import { HIKE_DIFF, HIKE_STATUS, type HikeDiff, type HikeStatus } from './hike.ts';
+import { HIKE_AREA, HIKE_DIFF, HIKE_NAME, HIKE_STATUS, isClimb, isHikeTime, isKm, trackFileOf, type HikeDiff, type HikeStatus } from './hike.ts';
 import { HPIC_MAX } from './hikePic.ts';
+import { HIKE_SLUG, isHm } from './hikeStart.ts';
 import type { TrackFile } from './hikeTrack.ts';
 import { packList, packOpOf, PackBook, tripNoteOf, PACK_NAME, type L, type PackCat, type PackSeed } from './pack.ts';
 import { cleanLine } from './text.ts';
@@ -80,12 +80,12 @@ interface ShareKindDef {
 
 /** The kinds. `trips` (the whole trips page, 2026-11-20): every trip's guide from the bundle, and from the record its
  *  packing list and its note's free values, redacted (sharedTrips). `trails` (2026-12-08): every trail, the guide's
- *  and every registered hike, with all their photos (sharedTrails; its max leaves room for the hikes' tracks, each at
- *  most HIKE_TRK_CHARS). `calendar` (2026-12-09): one calendar, its ref the calendar's id (CalData; null: none, the
- *  relay answers gone). */
+ *  and every registered hike, with all their photos (sharedTrailsBuild; its max leaves room for the hikes' tracks,
+ *  each at most HIKE_TRK_CHARS). `calendar` (2026-12-09): one calendar, its ref the calendar's id (CalData; null:
+ *  none, the relay answers gone). */
 export const SHARE_KINDS = {
   trips: { reads: ['pack', 'trip_note'], fields: ['trips'], max: 200_000, snapshot: (src: ShareSource) => ({ trips: sharedTrips(src) }) },
-  trails: { reads: ['hike', 'hike_trk', 'hike_pic', 'hike_cover', 'hike_start'], fields: ['trails'], max: 4_000_000, snapshot: (src: ShareSource) => ({ trails: sharedTrails(src) }) },
+  trails: { reads: ['hike', 'hike_trk', 'hike_pic', 'hike_cover', 'hike_start'], fields: ['trails'], max: 4_000_000, snapshot: (src: ShareSource) => ({ trails: sharedTrailsBuild(src).trails }) },
   calendar: { reads: ['cal', 'cal_mark'], fields: ['cal'], max: 40_000, snapshot: (src: ShareSource, ref: string) => ({ cal: src.calendar(ref) }) }
 } as const satisfies Record<string, ShareKindDef>;
 export type ShareKind = keyof typeof SHARE_KINDS;
@@ -93,9 +93,9 @@ export type ShareKind = keyof typeof SHARE_KINDS;
 /** @public (relay/src/share.ts) */
 export const isShareKind = (v: unknown): v is ShareKind => typeof v === 'string' && Object.hasOwn(SHARE_KINDS, v);
 
-/** Whether a ref has its kind's shape (`trips`, `trails`: SHARE_REF; `calendar`: a calendar id). Shape only: whether
- *  the calendar is there is the relay's. @public (relay/src/share.ts) */
-export const shareRefOk = (kind: ShareKind, ref: unknown): ref is string => (kind === 'calendar' ? isCalId(ref) : ref === SHARE_REF);
+/** Whether a ref has its kind's shape (`trips`, `trails`: SHARE_REF; `calendar`: a calendar id, newShareId's). Shape
+ *  only: whether the calendar is there is the relay's. @public (relay/src/share.ts) */
+export const shareRefOk = (kind: ShareKind, ref: unknown): ref is string => (kind === 'calendar' ? isShareId(ref) : ref === SHARE_REF);
 
 /** A kind's snapshot of a link's ref: the builder's, its whitelisted fields only; null when past the kind's `max`
  *  (never served). */
@@ -252,34 +252,17 @@ export type SharedTrail =
   | { key: string; hike: SharedHike; pics: SharedTrailPic[]; cover: number | null; start?: string };
 
 const isDim = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0 && (v as number) <= 10_000;
-const HM = /^[0-9]{1,2}:[0-5][0-9]$/;
-/** A start time as shared, 'HH:MM' (0:00–23:59), or null. */
-const startOf = (v: unknown): string | null => (typeof v === 'string' && /^(?:[01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(v) ? v.padStart(5, '0') : null);
-const isNumIn = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
-const HIKE_TEXT = 60;
-
-/** A hike's shared fields, field by field (the builder's and the reader's), or null. */
+/** A hike's shared fields, field by field (the builder's and the reader's; its figures as the record keeps them:
+ *  contract/hike.ts), or null. */
 function hikeOf(h: Record<string, unknown>, track: TrackFile | null): SharedHike | null {
   if (typeof h.name !== 'string' || typeof h.area !== 'string' || !(HIKE_STATUS as readonly unknown[]).includes(h.status)) return null;
-  const out: SharedHike = { name: cleanLine(h.name, HIKE_TEXT), area: cleanLine(h.area, HIKE_TEXT), status: h.status as HikeStatus, track };
-  for (const k of ['km', 'gainM', 'downM'] as const) if (isNumIn(h[k], 100_000)) out[k] = h[k] as number;
-  if (typeof h.time === 'string' && HM.test(h.time)) out.time = h.time;
+  const out: SharedHike = { name: cleanLine(h.name, HIKE_NAME), area: cleanLine(h.area, HIKE_AREA), status: h.status as HikeStatus, track };
+  if (isKm(h.km)) out.km = h.km;
+  for (const k of ['gainM', 'downM'] as const) if (isClimb(h[k])) out[k] = h[k];
+  if (isHikeTime(h.time)) out.time = h.time;
   if (typeof h.diff === 'string' && (HIKE_DIFF as readonly string[]).includes(h.diff)) out.diff = h.diff as HikeDiff;
   if (isLocalDate(h.date)) out.date = h.date;
   return out.name ? out : null;
-}
-
-/** A track, field by field (contract/hikeTrack.ts TrackFile), or null. */
-function trackOf(v: unknown): TrackFile | null {
-  if (!isRec(v) || v.v !== 1 || !isNumIn(v.len, 1e7) || !Array.isArray(v.pts) || !Array.isArray(v.wpts)) return null;
-  const pts: TrackFile['pts'] = [];
-  for (const p of v.pts as unknown[]) {
-    if (!Array.isArray(p) || p.length !== 3 || !isNumIn(p[0], 180) || !isNumIn(p[1], 90) || !isNumIn(p[2], 10_000)) return null;
-    pts.push([p[0], p[1], p[2]]);
-  }
-  const wpts: TrackFile['wpts'] = [];
-  for (const w of v.wpts as unknown[]) if (isRec(w) && isNumIn(w.lon, 180) && isNumIn(w.lat, 90) && typeof w.name === 'string') wpts.push({ lon: w.lon, lat: w.lat, name: cleanLine(w.name, HIKE_TEXT) });
-  return pts.length >= 2 ? { v: 1, len: v.len, pts, wpts } : null;
 }
 
 /** A shared photo's pictures on the relay (hike_img's ids: the full one and its thumb), by trail key, by `n`: what
@@ -301,23 +284,19 @@ export function sharedTrailsBuild(src: ShareSource): { trails: SharedTrail[]; fi
       pics.push({ n: pics.length, w: p.w, h: p.h });
       got.push({ img: p.img, th: p.th });
     }
-    const chosen = src.cover(slug), start = startOf(src.start(slug));
-    trails.push({ key, ...t, pics, cover: (chosen ? nOf.get(chosen) : undefined) ?? null, ...(start ? { start } : {}) } as SharedTrail);
+    const chosen = src.cover(slug), start = src.start(slug);
+    trails.push({ key, ...t, pics, cover: (chosen ? nOf.get(chosen) : undefined) ?? null, ...(isHm(start) ? { start: start.padStart(5, '0') } : {}) } as SharedTrail);
     files.set(key, got);
   };
   for (const slug of SHARE_GUIDE_SLUGS) add(slug, slug, { guide: slug });
   let u = 0;
   for (const h of [...src.hikes()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
-    const hike = hikeOf(h, trackOf(src.track(h.id)));
+    const hike = hikeOf(h, trackFileOf(src.track(h.id)));
     if (hike) add(`u${++u}`, `u-${h.id}`, { hike });
   }
   return { trails, files };
 }
-/** The `trails` snapshot (sharedTrailsBuild's, without the pictures). */
-export const sharedTrails = (src: ShareSource): SharedTrail[] => sharedTrailsBuild(src).trails;
 
-/** A trail's key as shared (a guide slug, or `u1`…). */
-const TRAIL_KEY = /^(?:[a-z0-9][a-z0-9-]{0,47}|u[1-9][0-9]{0,2})$/;
 const isPicN = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < TRAIL_PICS_MAX;
 
 /** A `trails` snapshot as the viewer reads it: each trail checked field by field, anything else dropped (a trail that
@@ -325,17 +304,17 @@ const isPicN = (v: unknown): v is number => Number.isInteger(v) && (v as number)
 export function sharedTrailsOf(data: unknown): SharedTrail[] {
   const out: SharedTrail[] = [];
   for (const t of isRec(data) && Array.isArray(data.trails) ? (data.trails as unknown[]) : []) {
-    if (!isRec(t) || typeof t.key !== 'string' || !TRAIL_KEY.test(t.key)) continue;
+    if (!isRec(t) || typeof t.key !== 'string' || !HIKE_SLUG.test(t.key)) continue;
     const pics = (Array.isArray(t.pics) ? (t.pics as unknown[]) : [])
       .filter((p): p is SharedTrailPic => isRec(p) && isPicN(p.n) && isDim(p.w) && isDim(p.h))
       .map((p) => ({ n: p.n, w: p.w, h: p.h }));
     const cover = isPicN(t.cover) && pics.some((p) => p.n === t.cover) ? t.cover : null;
-    const start = startOf(t.start), rest = { pics, cover, ...(start ? { start } : {}) };
+    const rest = { pics, cover, ...(isHm(t.start) ? { start: t.start.padStart(5, '0') } : {}) };
     if (isGuideSlug(t.guide) && t.key === t.guide) {
       out.push({ key: t.key, guide: t.guide, ...rest });
       continue;
     }
-    const hike = isRec(t.hike) && /^u/.test(t.key) ? hikeOf(t.hike, trackOf(t.hike.track)) : null;
+    const hike = isRec(t.hike) && /^u/.test(t.key) ? hikeOf(t.hike, trackFileOf(t.hike.track)) : null;
     if (hike) out.push({ key: t.key, hike, ...rest });
   }
   return out;
@@ -349,7 +328,7 @@ export const sharePicPath = (token: string, key: string, n: number, s: SharePicS
 /** A `/share/p/…` request as the relay reads it (its path and `s`), or null when it isn't one. @public (relay/src/share.ts) */
 export function sharePicOf(path: string, s: string | null): { t: string; key: string; n: number; s: SharePicSize } | null {
   const m = /^\/share\/p\/([A-Za-z0-9_-]{22})\/([a-z0-9-]{1,48})\/(0|[1-9][0-9]{0,2})$/.exec(path);
-  if (!m || !TRAIL_KEY.test(m[2]) || (s !== 'th' && s !== 'full')) return null;
+  if (!m || !HIKE_SLUG.test(m[2]) || (s !== 'th' && s !== 'full')) return null;
   const n = Number(m[3]);
   return isPicN(n) ? { t: m[1], key: m[2], n, s } : null;
 }
@@ -388,8 +367,7 @@ export const isSharePreset = (v: unknown): v is SharePreset => (SHARE_PRESETS as
 /** A link's expiry `days` from `now` (a preset: at most a year from now, whenever it is set). */
 export const shareExp = (now: number, days: SharePreset): string => new Date(now + days * DAY_MS).toISOString();
 
-/** Live links at most a kind and ref (contract/calendar.ts CAL_LINKS_MAX a calendar's); a label's characters at
- *  most. @public (relay/src/share.ts) */
+/** Live links at most a kind and ref (a calendar's: its id); a label's characters at most. @public (relay/src/share.ts) */
 export const SHARE_LINKS_MAX: Record<ShareKind, number> = { trips: 20, trails: 20, calendar: 2 };
 /** @public (relay/src/share.ts) */
 export const SHARE_LABEL_MAX = 40;
@@ -402,14 +380,12 @@ export const SHARE_ENDED_KEEP_MS = 90 * DAY_MS;
 /** A repeat open by the same visitor within this isn't a visit (a reload). @public (relay/src/share.ts) */
 export const SHARE_REPEAT_MS = 30 * 60_000;
 
-/** A label as kept: trimmed, control characters out, at most SHARE_LABEL_MAX characters ('' none). */
-export const shareLabel = (v: unknown): string => (typeof v === 'string' ? [...v.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim()].slice(0, SHARE_LABEL_MAX).join('') : '');
+/** A label as kept: one clean line (cleanLine) of at most SHARE_LABEL_MAX characters ('' none). */
+export const shareLabel = (v: unknown): string => cleanLine(v, SHARE_LABEL_MAX);
 
 /** Where a link is: `live`, `expired` (past its `exp`) or `off` (turned off). */
 export type ShareState = 'live' | 'expired' | 'off';
 export const shareState = (r: { exp: string; off: string | null }, now: number): ShareState => (r.off ? 'off' : Date.parse(r.exp) <= now ? 'expired' : 'live');
-/** When a link ended (null: live). */
-export const shareEnded = (r: { exp: string; off: string | null }, now: number): string | null => (r.off ? r.off : Date.parse(r.exp) <= now ? r.exp : null);
 
 // ---------------------------------------------------------------- the visitor
 
@@ -471,6 +447,8 @@ export const SHARE_LINK_DAY_MAX = 1_000;
  *  this visitor. @public (relay/src/share.ts) */
 export interface ShareVisit { at: string; dev: ShareDev; cc: string; fresh: boolean }
 
+/** The friends' read, `POST /share` (contract/calendar.ts CAL_MARK_PATH their write). @public (relay/src/index.ts, the viewer) */
+export const SHARE_READ_PATH = '/share';
 /** `POST /share`'s body (text/plain JSON): the token, and `self` when the phone opening it is paired (ours: not a visit). @public (relay/src/share.ts) */
 export const SHARE_READ_MAX = 256;
 /** Its answer (200): the link's kind, ref, expiry and snapshot (`trips`: `{trips: SharedTrips}`; `trails`: `{trails:

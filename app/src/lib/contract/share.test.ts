@@ -6,11 +6,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   devOf, isBotUa, isShareKind, isShareToken, newShareId, newShareToken, readReplyOf, SHARE_DEFAULT_DAYS, SHARE_KINDS, SHARE_PRESETS,
-  SHARE_TRIP_REFS, shareEnded, shareExp, shareLabel, shareSnapshot, shareState, shareUrl, tokenFromHash, sharedPackList, sharedTrips, sharedTripsOf,
-  SHARE_PRIVATE_NOTE_KEYS, type ShareSource, SHARE_GUIDE_SLUGS, sharedTrails, sharedTrailsBuild, sharedTrailsOf, SHARE_GUIDE_FIELDS, sharePicOf, sharePicPath,
-  SHARE_LINKS_MAX, shareRefOk
+  SHARE_TRIP_REFS, shareExp, shareLabel, shareSnapshot, shareState, shareUrl, tokenFromHash, sharedPackList, sharedTrips, sharedTripsOf,
+  SHARE_PRIVATE_NOTE_KEYS, type ShareSource, SHARE_GUIDE_SLUGS, sharedTrailsBuild, sharedTrailsOf, SHARE_GUIDE_FIELDS, sharePicOf, sharePicPath,
+  SHARE_LINKS_MAX, shareRefOk, type SharedTrail
 } from './share.ts';
-import { CAL_LINKS_MAX, type CalData } from './calendar.ts';
+import type { CalData } from './calendar.ts';
 import { HPIC_MAX } from './hikePic.ts';
 import { TRAIL_SLUGS } from '../hiking/slugs.ts';
 import { PackBook, packRowOf } from './pack.ts';
@@ -65,18 +65,15 @@ describe('the lifecycle', () => {
     expect(shareExp(NOW, 365)).toBe('2027-11-20T03:00:00.000Z');
     expect(Math.max(...SHARE_PRESETS.map((d) => Date.parse(shareExp(NOW, d)) - NOW))).toBe(365 * 86_400_000);
   });
-  it('states: off over expired over live; ended at the off or the expiry', () => {
+  it('states: off over expired over live', () => {
     const exp = shareExp(NOW, 7);
     expect(shareState({ exp, off: null }, NOW)).toBe('live');
     expect(shareState({ exp, off: null }, Date.parse(exp))).toBe('expired');
     expect(shareState({ exp, off: '2026-11-21T00:00:00.000Z' }, NOW)).toBe('off');
-    expect(shareEnded({ exp, off: null }, NOW)).toBeNull();
-    expect(shareEnded({ exp, off: null }, Date.parse(exp) + 1)).toBe(exp);
-    expect(shareEnded({ exp, off: 'x' }, NOW)).toBe('x');
   });
-  it('a label: trimmed, no control characters, ≤ 40 characters (by code point)', () => {
+  it('a label: one clean line (cleanLine), ≤ 40 characters (by code point)', () => {
     expect(shareLabel('  両親へ ')).toBe('両親へ');
-    expect(shareLabel('a\u0000b‮c')).toBe('a b c');
+    expect(shareLabel('a\u0000b‮c\nd  e')).toBe('abc d e');
     expect([...shareLabel('🌺'.repeat(50))].length).toBe(40);
     expect(shareLabel(3)).toBe('');
   });
@@ -242,7 +239,7 @@ describe('the trails kind', () => {
     start: (slug) => ({ 'ono-yama': '7:30', 'u-hmiqx0002cd': '06:05', 'lake-22': 'nope' } as Record<string, string>)[slug] ?? null,
     ...o
   });
-  const byKey = (t: ReturnType<typeof sharedTrails>) => new Map(t.map((x) => [x.key, x]));
+  const byKey = (t: SharedTrail[]) => new Map(t.map((x) => [x.key, x]));
 
   it('its one field and its reads; the guide slugs are the trails’', () => {
     expect(SHARE_KINDS.trails.reads).toEqual(['hike', 'hike_trk', 'hike_pic', 'hike_cover', 'hike_start']);
@@ -252,7 +249,7 @@ describe('the trails kind', () => {
 
   it('every trail: the guide’s in its order, then every hike by its id (u1, u2…); a hike’s shown fields and track, never notes, ref, source, who, ids or times', () => {
     const snap = shareSnapshot('trails', src(), 'all')!;
-    const trails = snap.trails as ReturnType<typeof sharedTrails>;
+    const trails = snap.trails as SharedTrail[];
     expect(trails.map((t) => t.key)).toEqual([...SHARE_GUIDE_SLUGS, 'u1', 'u2']);
     const got = byKey(trails);
     expect(got.get('lake-22')).toEqual({ key: 'lake-22', guide: 'lake-22', pics: [], cover: null });
@@ -273,21 +270,21 @@ describe('the trails kind', () => {
     expect(b.files.get('lake-22')).toEqual([]);
     // (a photo without a thumb of the picture's shape, or of another trail: left out)
     const bad = src({ trailPics: (slug) => (slug === 'ono-yama' ? [{ id: 'pa000009', slug, img: IMG('e'), th: 'x', w: 1, h: 1 }, { ...PICS.pa000001, id: 'pa000001' }] : []) });
-    expect(byKey(sharedTrails(bad)).get('ono-yama')!.pics).toEqual([]);
+    expect(byKey(sharedTrailsBuild(bad).trails).get('ono-yama')!.pics).toEqual([]);
   });
 
   it('only what still stands: a hike that isn’t one left out; the chosen cover only among the photos; a track that isn’t one none', () => {
     const s = src({ hikes: () => [HIKE, { id: 'hmiqx0003ef', name: 'x', area: '', status: 'gone' }], trailPics: () => [] });
-    const t = sharedTrails(s);
+    const t = sharedTrailsBuild(s).trails;
     expect(t.map((x) => x.key).slice(-2)).toEqual(['ono-yama', 'u1']);
     expect(byKey(t).get('ono-yama')).toMatchObject({ pics: [], cover: null });
-    const bad = sharedTrails(src({ track: () => ({ ...TRACK, pts: [[1, 2]] }) as unknown as typeof TRACK }));
+    const bad = sharedTrailsBuild(src({ track: () => ({ ...TRACK, pts: [[1, 2]] }) as unknown as typeof TRACK })).trails;
     expect(byKey(bad).get('u1')).toMatchObject({ hike: { track: null } });
   });
 
   it('every photo standing on a trail, anyone’s: no cap of its own past the record’s (each person’s HPIC_MAX)', () => {
     const many = (slug: string) => Array.from({ length: 3 * HPIC_MAX + 1 }, (_, i) => ({ id: `p${String(i).padStart(7, '0')}`, slug, img: IMG(String(i % 10)), th: IMG('f'), w: 10, h: 10 }));
-    const t = byKey(sharedTrails(src({ trailPics: many })));
+    const t = byKey(sharedTrailsBuild(src({ trailPics: many })).trails);
     expect(t.get('ono-yama')!.pics).toHaveLength(3 * HPIC_MAX);
     expect(t.get('u2')!.pics.at(-1)!.n).toBe(3 * HPIC_MAX - 1);
   });
@@ -310,6 +307,12 @@ describe('the trails kind', () => {
       { key: 'ono-yama', guide: 'ono-yama', pics: [{ n: 2, w: 10, h: 10 }], cover: null },
       { key: 'u1', hike: { name: 'x', area: '', status: 'want', track: null }, pics: [], cover: null, start: '06:00' }
     ]);
+    // (a hike's track as the record keeps one, contract/hike.ts trackFileOf: anything else none, the hike still shown)
+    const wpts = Array.from({ length: 31 }, () => ({ lon: 1, lat: 1, name: '' }));
+    const hike = { name: 'x', area: '', status: 'want', track: { v: 1, len: 10, pts: [[1, 1, 0], [1, 1, -1001]], wpts: [] } };
+    for (const track of [hike.track, { ...hike.track, pts: [[1, 1, 0], [1, 1, 0]], wpts }]) {
+      expect(sharedTrailsOf({ trails: [{ key: 'u1', hike: { ...hike, track }, pics: [], cover: null }] })).toEqual([{ key: 'u1', hike: { ...hike, track: null }, pics: [], cover: null }]);
+    }
     expect(sharedTrailsOf(null)).toEqual([]);
   });
 
@@ -355,9 +358,8 @@ describe('the calendar kind (one calendar, ref its id)', () => {
     for (const bad of ['all', ID.toUpperCase(), ID.slice(1), `${ID}0`, 42, null]) expect(shareRefOk('calendar', bad)).toBe(false);
   });
 
-  it('live links at most: 20 for trips and trails, a calendar’s CAL_LINKS_MAX (2)', () => {
+  it('live links at most: 20 for trips and trails, a calendar 2', () => {
     expect(SHARE_LINKS_MAX).toEqual({ trips: 20, trails: 20, calendar: 2 });
-    expect(SHARE_LINKS_MAX.calendar).toBe(CAL_LINKS_MAX);
   });
 
   it('a `POST /share` reply of a calendar share carries its id; any other ref is none', () => {

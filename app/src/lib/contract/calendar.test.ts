@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAL_CELLS_MAX, CAL_MEMBERS_MAX, calCellsOf, calDataOf, calDates, calDraftOf, calMarkReplyOf, calNameKey, calShareDays, inCalRange, isCalId, isCalMemberId,
-  isCalMonth, markAt, withCells, type CalCell
+  markAt, withCells, type CalCell
 } from './calendar.ts';
 import { DAY_MS } from './tokyo.ts';
 
@@ -17,8 +17,9 @@ describe('ids and months', () => {
     for (const bad of [ID.toUpperCase(), ID.slice(1), `${ID}0`, 1, null]) expect(isCalId(bad)).toBe(false);
     expect(isCalMemberId('0000000a')).toBe(true);
     for (const bad of ['0000000A', '000000a', '000000000', ID]) expect(isCalMemberId(bad)).toBe(false);
-    for (const ok of ['2020-01', '2027-12', '2099-06']) expect(isCalMonth(ok)).toBe(true);
-    for (const bad of ['2019-12', '2100-01', '2027-00', '2027-13', '2027-1', '2027-01-01', 202701]) expect(isCalMonth(bad)).toBe(false);
+    const months = (m: unknown) => calDraftOf({ title: 't', months: [m], members: [{ name: 'a' }] });
+    for (const ok of ['2020-01', '2027-12', '2099-06']) expect(months(ok)).not.toHaveProperty('problem');
+    for (const bad of ['2019-12', '2100-01', '2027-00', '2027-13', '2027-1', '2027-01-01', 202701]) expect(months(bad)).toEqual({ problem: 'months' });
   });
   it('the dates of the months, in their order; a date in range is a real day of one', () => {
     const d = calDates(['2028-02', '2027-02']);

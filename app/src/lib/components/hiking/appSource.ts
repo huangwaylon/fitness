@@ -17,7 +17,7 @@ import { packing } from '../travel/packing.svelte.ts';
 import { pick } from '#lib/i18n/pair.ts';
 import { hikes } from './hikes.svelte.ts';
 import { drainHikePhotos, photos } from './photos.svelte.ts';
-import type { AppParts, TrailPic, TrailSource } from './source.ts';
+import { shipsPic, type AppParts, type TrailPic, type TrailSource } from './source.ts';
 
 const picOf = (p: HikePicView): TrailPic => ({ id: p.id, w: p.w, h: p.h, thumb: photos.thumb(p), full: photos.full(p), who: p.who });
 const L = () => i18n.locale;
@@ -62,10 +62,9 @@ export const appSource: TrailSource = {
   ownTrack: (t) => (t.user ? hikes.track(t.user.id) : null),
   pics: (slug) => photos.of(slug).map(picOf),
   cover(t) {
-    const p = photos.cover(t.slug, !t.user);
+    const p = photos.cover(t.slug, shipsPic(t));
     return p ? picOf(p) : null;
   },
-  shipped: (t) => !t.user,
   start: (slug) => hikes.start(slug),
   app
 };

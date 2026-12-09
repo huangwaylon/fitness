@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SharedTrail } from '#lib/contract/share.ts';
 import { shareTrailSource } from './shareSource.ts';
+import { shipsPic } from './source.ts';
 
 const url = (k: string, n: number, s: string) => `https://relay.test/share/p/T/${k}/${n}?s=${s}`;
 const TRACK = { v: 1 as const, len: 2000, pts: [[138.7, 35.9, 900], [138.71, 35.91, 1100]] as [number, number, number][], wpts: [] };
@@ -36,9 +37,9 @@ describe('shareTrailSource', () => {
       { id: 'lake-22/1', w: 1200, h: 1600, thumb: url('lake-22', 1, 'th'), full: url('lake-22', 1, 'full') }
     ]);
     expect(src.pics('nope')).toEqual([]);
-    expect(src.shipped(src.trail('lake-22')!)).toBe(true);
+    expect(shipsPic(src.trail('lake-22')!)).toBe(true);
     expect(src.cover(src.trail('lake-22')!)).toBeNull();
-    expect(src.shipped(src.trail('u-u1')!)).toBe(false);
+    expect(shipsPic(src.trail('u-u1')!)).toBe(false);
     expect(src.cover(src.trail('u-u1')!)?.id).toBe('u1/0');
     expect(src.cover(src.trail('u-u2')!)?.id).toBe('u2/1');
   });

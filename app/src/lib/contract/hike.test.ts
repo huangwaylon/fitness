@@ -1,7 +1,7 @@
 // トレイル's own hikes' contract (contract/hike.ts): the op's shape and cleaning, the merge (the latest `at`, then who;
 // a removal final and dropping its track), the cap, the phone's fold, the track's shape and the raw rows' reader.
 import { describe, expect, it } from 'vitest';
-import { HikeBook, hikeClean, hikeFold, hikeOpOf, hikeRowOf, hikesOf, hikeTrackOf, hikeTrkAccept, hikeTrkOf, newHikeId, type HikeEntry } from './hike.ts';
+import { HikeBook, hikeClean, hikeFold, hikeOpOf, hikeRowOf, hikesOf, hikeTrackOf, hikeTrkAccept, hikeTrkOf, newHikeId, trackFileOf, type HikeEntry } from './hike.ts';
 import { eventSlot, validEventData } from './record.ts';
 import { guestMayWrite } from './guest.ts';
 import type { EventRow } from './api.ts';
@@ -81,6 +81,9 @@ describe('the book', () => {
 describe('the track', () => {
   it('reads a track’s shape, refusing anything else', () => {
     expect(hikeTrkOf({ id: 'habc1234', ...TRK })).toEqual({ id: 'habc1234', ...TRK });
+    // (its track file alone: trackFileOf, the share's reader's; an id is a key too many)
+    expect(trackFileOf(TRK)).toEqual(TRK);
+    for (const d of [{ id: 'habc1234', ...TRK }, null, [TRK]]) expect(trackFileOf(d)).toBeNull();
     for (const d of [
       { ...TRK }, { id: 'habc1234', ...TRK, v: 2 }, { id: 'habc1234', ...TRK, len: -1 }, { id: 'habc1234', ...TRK, pts: [[1, 2, 3]] },
       { id: 'habc1234', ...TRK, pts: [[1, 2], [1, 2]] }, { id: 'habc1234', ...TRK, pts: [[1, 91, 0], [1, 2, 0]] },

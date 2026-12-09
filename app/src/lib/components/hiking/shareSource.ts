@@ -7,7 +7,8 @@ import type { SharedHike, SharedTrail, SharedTrailPic, SharePicSize } from '#lib
 import { trailOf } from '#lib/hiking/trails.ts';
 import { hikeTrail } from '#lib/hiking/user.ts';
 import type { Trail } from '#lib/hiking/types.ts';
-import type { TrailPic, TrailSource } from './source.ts';
+import { coverPic } from '#lib/contract/hikePic.ts';
+import { shipsPic, type TrailPic, type TrailSource } from './source.ts';
 
 export function shareTrailSource(shared: readonly SharedTrail[], picUrl: (key: string, n: number, s: SharePicSize) => string): TrailSource {
   const rows = shared.flatMap((s) => {
@@ -26,17 +27,16 @@ export function shareTrailSource(shared: readonly SharedTrail[], picUrl: (key: s
     pics: (slug) => bySlug.get(slug)?.pics ?? [],
     cover(t) {
       const r = bySlug.get(t.slug);
-      if (!r) return null;
-      const chosen = r.s.cover === null ? undefined : r.pics[r.s.cover];
-      return chosen ?? (this.shipped(t) ? null : (r.pics[0] ?? null));
+      return r ? coverPic(r.pics, r.s.cover === null ? undefined : picId(r.s.key, r.s.cover), shipsPic(t)) : null;
     },
-    shipped: (t) => !t.user,
     start: (slug) => bySlug.get(slug)?.s.start ?? null
   };
 }
 
+/** A shared photo's id: its trail's key and its `n` (`u1/0`). */
+const picId = (key: string, n: number): string => `${key}/${n}`;
 const picOf = (key: string, p: SharedTrailPic, url: (key: string, n: number, s: SharePicSize) => string): TrailPic =>
-  ({ id: `${key}/${p.n}`, w: p.w, h: p.h, thumb: url(key, p.n, 'th'), full: url(key, p.n, 'full') });
+  ({ id: picId(key, p.n), w: p.w, h: p.h, thumb: url(key, p.n, 'th'), full: url(key, p.n, 'full') });
 
 /** A shared hike as a trail (its key the id: `u-u1`). */
 function hikeOf(key: string, h: SharedHike): Trail {

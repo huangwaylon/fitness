@@ -52,15 +52,16 @@ export interface TrailSource {
   ownTrack(t: Trail): TrackFile | null;
   /** A trail's photos, oldest first. */
   pics(slug: string): readonly TrailPic[];
-  /** The photo a trail's card shows, or null: its shipped picture (`shipped`), else none. */
+  /** The photo a trail's card shows (contract/hikePic.ts coverPic), or null: its shipped picture (shipsPic), else none. */
   cover(t: Trail): TrailPic | null;
-  /** Whether a trail's card may show the build's own picture (static hiking/thumbs, bands). */
-  shipped(t: Trail): boolean;
   /** The start time moved for a trail (`7:30`), or null: the plan's own. */
   start(slug: string): string | null;
   /** The app's parts; none: read-only (nothing written, nothing private shown). */
   readonly app?: AppParts;
 }
+
+/** Whether a trail's card may show the build's own picture (static hiking/thumbs, bands): a guide trail's. */
+export const shipsPic = (t: Trail): boolean => !t.user;
 
 const KEY = Symbol('trails');
 export const provideSource = (s: TrailSource): TrailSource => setContext(KEY, s);

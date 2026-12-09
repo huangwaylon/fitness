@@ -135,8 +135,8 @@ export function hikeCoversOf(rows: readonly HikeCoverOp[]): Map<string, string> 
 }
 
 /** The photo a trail's card shows, or null for its shipped one: the chosen photo while it stands on this trail; else,
- *  for a trail with no shipped photo, its oldest. */
-export function coverPic(pics: readonly HikePicView[] | undefined, chosen: string | undefined, shipped: boolean): HikePicView | null {
+ *  for a trail with no shipped photo, its oldest (the app's photos, and a share's: hiking/shareSource.ts). */
+export function coverPic<P extends { id: string }>(pics: readonly P[] | undefined, chosen: string | undefined, shipped: boolean): P | null {
   const p = chosen ? pics?.find((x) => x.id === chosen) : undefined;
   return p ?? (shipped ? null : (pics?.[0] ?? null));
 }

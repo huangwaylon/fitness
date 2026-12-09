@@ -9,7 +9,7 @@
   import PhotoPager from '../ui/PhotoPager.svelte';
   import Icon from '../ui/Icon.svelte';
   import { useSheetSlot } from '#lib/ui-state/ui.svelte.ts';
-  import { useSource } from './source.ts';
+  import { shipsPic, useSource } from './source.ts';
   import { S } from '#lib/hiking/strings.ts';
   import type { Trail } from '#lib/hiking/types.ts';
   import { pick } from '#lib/i18n/pair.ts';
@@ -22,7 +22,7 @@
   const app = src.app;
   const list = $derived(src.pics(trail.slug));
   const n = $derived(list.length);
-  const shipped = $derived(src.shipped(trail));
+  const shipped = $derived(shipsPic(trail));
 
   let at = $state(untrack(() => start));
   const cur = $derived(list[Math.min(at, n - 1)] ?? null);

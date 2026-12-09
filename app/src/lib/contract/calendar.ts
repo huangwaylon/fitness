@@ -6,7 +6,6 @@ import type { Who } from '../types.ts';
 import { isLocalDate } from './api.ts';
 import { isRec } from './guards.ts';
 import { isHex } from './hex.ts';
-// (share.ts imports this file: its values only inside functions, never while loading)
 import { SHARE_PRESETS, type SharePreset } from './share.ts';
 import { cleanLine } from './text.ts';
 import { DAY_MS, ZONE_OFFSET_MS } from './tokyo.ts';
@@ -30,16 +29,13 @@ export type CalCell = [date: string, v: CalMark | ''];
 
 /** A title's, a calendar's months', members' and a name's characters at most; calendars at most. @public (relay/src/calendar.ts, the app) */
 export const CAL_TITLE_MAX = 40, CAL_MONTHS_MAX = 6, CAL_MEMBERS_MAX = 30, CAL_NAME_MAX = 16, CAL_LIVE_MAX = 30;
-/** Live links a calendar at most (contract/share.ts SHARE_LINKS_MAX.calendar: share.test pins them equal; the two files
- *  import each other, so neither reads the other's values while it loads). */
-export const CAL_LINKS_MAX = 2;
 /** Cells a write at most. */
 export const CAL_CELLS_MAX = 62;
 /** `POST /share/mark`'s body at most (characters). @public (relay/src/share.ts) */
 export const CAL_MARK_BODY_MAX = 2_048;
 /** Friends' mark writes a Tokyo day, every calendar's together. @public (relay/src/share.ts) */
 export const CAL_MARK_DAY_MAX = 2_000;
-/** The friends' write: text/plain JSON `{t, m, c}` (the token, a member id, CalCell[]). @public (relay, the viewer) */
+/** The friends' write: text/plain JSON `{t, m, c}` (the token, a member id, CalCell[]). @public (relay/src/index.ts, the viewer) */
 export const CAL_MARK_PATH = '/share/mark';
 
 /** A reply of a mark write (`POST /share/mark`, `cal_mark`): the whole calendar (the write doubles as a refresh); gone
@@ -64,7 +60,7 @@ export const isCalId = isHex(8);
 /** A member's id: 4 random bytes as hex. */
 export const isCalMemberId = isHex(4);
 /** A month 'YYYY-MM', 2020..2099. */
-export const isCalMonth = (v: unknown): v is string => typeof v === 'string' && /^20[2-9][0-9]-(?:0[1-9]|1[0-2])$/.test(v);
+const isCalMonth = (v: unknown): v is string => typeof v === 'string' && /^20[2-9][0-9]-(?:0[1-9]|1[0-2])$/.test(v);
 
 /** A month's days. */
 const daysIn = (month: string): number => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
