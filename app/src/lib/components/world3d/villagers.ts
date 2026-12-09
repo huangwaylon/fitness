@@ -7,9 +7,9 @@
 // visitor is drawn once its model is in. Still, a villager holds its pose: its bones are posed only while something moves
 // (it walks, it acts, the camera moves); its blinks are a texture's offset, so the island idles as it did. What it
 // wears (a birthday hat, the party glasses: assets.json `joint` models, their origin NH's head joint) rides its head bone.
-import { Euler, Matrix4, Quaternion, Vector3 as V3, type Vector3, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 as V3, type Vector3, type Material, type Mesh, type Object3D } from 'three';
 import { turn, wrapAngle } from '#lib/math.ts';
-import { keyModel, MODELS } from './models3d.ts';
+import { islandProp } from './props3d.ts';
 import { VILLAGER_S, type Villager3D } from '../villager3d/villager3d.ts';
 import { loopNow } from '../villager3d/loopClock.ts';
 import { BOARD_HIDE_MS, hidesIn, motionOf, RIDE_MOVES } from '../villager3d/poses-ride.ts';
@@ -20,8 +20,6 @@ import { ACTION_MS, poseBuf, seatOf, type Action, type Pose, type State } from '
 import { playPose } from '../tent/playPose.ts';
 import { endPlay, type Play } from '../island/islandPlay.ts';
 import { anglerOf, type Phase } from './fishing3d.ts';
-import { bend } from './bend.ts';
-import { nhLambert, withMaps } from './blank.ts';
 import { overHead } from './biteMark.ts';
 import { faceFloat, FACE_FLOAT_K, rodTarget } from './facing.ts';
 import { anchorsOf, shapeOf, STALL_HIDE_MS, type Anchor } from '../villager3d/seats3d.ts';
@@ -34,7 +32,6 @@ import { seatAnchor, seatNamed } from '../island/sitting.ts';
 import { ASSET_MODELS } from './assets.ts';
 import { barAt, barK, blendFrame, GRAB_MS, HELD, HELD_PROPS, HELD_SCALE, heldAt, heldIn, type Held } from './benchBar.ts';
 import { WHOLE } from './things.ts';
-import { glbLoader } from './gltf.ts';
 
 export interface VSpec {
   /** The slot (an actor: mine, partner, third, visitor) and the roster id it draws. */
@@ -391,30 +388,14 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
     return w;
   }
 
-  const loader = glbLoader({ ktx2: true });
-  const wearBase = new URL('room/world3d/', new URL(document.baseURI)).href;
-  /** A worn model (once per key; each villager its own copy), its materials the villagers' Lambert. */
+  /** A worn model (once per key; each villager its own copy), its materials the villagers' Lambert (bent with the
+   *  island, as the villager it's put on: props3d.ts), in the head bone's space (model units: the villager's own scale
+   *  already on it). */
   const worn = new Map<string, Promise<Object3D | null>>();
   const wearOf = (key: string): Promise<Object3D | null> => {
     let p = worn.get(key);
     if (!p) {
-      const a = keyModel(key);
-      p = !a ? Promise.resolve(null) : loader.loadAsync(`${wearBase}${a.m}.glb?v=${MODELS[a.m]?.v ?? 0}`).then((g) => {
-        g.scene.traverse((n) => {
-          const m = n as Mesh;
-          if (!m.isMesh) return;
-          const s0 = m.material as MeshStandardMaterial;
-          // (bent with the island, as the villager it's put on: engine.ts add() bent what the villager had then, not
-          // what its hand or head takes later; unbent, the rod and a hat were drawn off their hand and head by the
-          // bend's drop, more the further from the camera's pivot, and slid as a pinch or a scroll moved the camera)
-          m.material = bend(withMaps(nhLambert(s0, { lift: liftL })));
-          m.castShadow = false;
-          m.frustumCulled = false;
-        });
-        // (in the head bone's space, model units: the villager's own scale already on it)
-        g.scene.scale.setScalar(a.s / VILLAGER_S);
-        return g.scene;
-      }, () => null);
+      p = islandProp(key, { lift: liftL }).then((pr) => pr && (pr.scene.scale.setScalar(pr.key.s / VILLAGER_S), pr.scene));
       worn.set(key, p);
     }
     return p;

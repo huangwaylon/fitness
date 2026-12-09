@@ -12,10 +12,10 @@ import {
 import { bend, glow as addLight } from './bend.ts';
 import { WHITE, withMaps } from './blank.ts';
 import { splitSides } from './sides.ts';
-import { MODELS } from './models3d.ts';
+import { modelUrl } from './models3d.ts';
 import { pace } from './pace.ts';
 import { HOP_MS, POP_IN_MS, POP_OUT_MS, popIn } from './biteMark.ts';
-import { glbLoader } from './gltf.ts';
+import { glbLoader, modelFailed } from './gltf.ts';
 import { testHooks } from '#lib/ui-state/testMode.ts';
 
 export type FxKind =
@@ -212,8 +212,6 @@ function glow(): Texture {
 /** `onLoad`: a part's model is in (a frame to show it); `fresh`: with a material new to the renderer (the frame looks
  *  for programs to compile first), false when all its materials came back from the pool. */
 export function createEffects(scene: Scene, ground: (x: number, z: number) => number, onLoad?: (fresh: boolean) => void): Effects {
-  const loader = glbLoader({ ktx2: true });
-  const base = new URL(`room/world3d/`, new URL(document.baseURI)).href;
   const got = new Map<string, Promise<Src | null>>();
   const white = new Color(0xffffff);
   const quad = new PlaneGeometry(2, 2);
@@ -248,7 +246,7 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
     else if (name.startsWith('img:')) p = picture(imgs.get(name));
     else {
       const m = MODEL[name];
-      p = loader.loadAsync(`${base}${m}.glb?v=${MODELS[m]?.v ?? 0}`).then((g) => {
+      p = glbLoader({ ktx2: true }).loadAsync(modelUrl(m)).then((g) => {
         const out: Src = [];
         g.scene.updateMatrixWorld(true);
         g.scene.traverse((n) => {
@@ -258,7 +256,7 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
           out.push({ geo: mesh.geometry, map: s.map, color: s.color.clone(), m: mesh.matrixWorld.clone(), vc: !!mesh.geometry.attributes.color });
         });
         return out;
-      }, () => null);
+      }, (e: unknown) => modelFailed('world3d: fx', m, e));
     }
     got.set(name, p);
     return p;

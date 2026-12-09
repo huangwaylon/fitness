@@ -10,7 +10,7 @@ import {
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lean } from './release.ts';
-import { glbLoader } from './gltf.ts';
+import { glbLoader, modelFailed } from './gltf.ts';
 import { keepUsed } from './keepUsed.ts';
 import { freeModel } from './modelCache.ts';
 import { bend, bendTree } from './bend.ts';
@@ -18,14 +18,13 @@ import { withMaps } from './blank.ts';
 import { twoPass } from './sides.ts';
 import type { Inst, ModelName } from './objects.ts';
 import type { LampSpot } from './lights.ts';
-import { MODELS } from './models3d.ts';
+import { MODELS, modelUrl } from './models3d.ts';
 import { ASSET_KEYS } from './assets.ts';
 import { nightLift, nightTag } from './nightLift.ts';
 import { procScene } from './proc3d.ts';
 import { FLAPS, flapGlsl, wingHinge } from './wings.ts';
 import { loadRoomModel, roomLamp } from './outdoorModels.ts';
 import { isRoomModel, outdoorByCode } from '#lib/layout/outdoor.ts';
-import { swallowed } from '#lib/quiet.ts';
 
 /** Where a lit model's light is (a share of its height; or `e`, its emitter in model units, its own frame: turned and
  *  scaled with it, as the rooms' lamps' are, tent/grid.ts toRoom), its colour and the halo's and pool's sizes (u). */
@@ -253,10 +252,8 @@ function load(url: string, name: string): Promise<GLTF | null> {
       return g;
     },
     (e: unknown) => {
-      console.warn('world3d: model', name, e);
-      swallowed('model.load');
       loaded.delete(url);
-      return null;
+      return modelFailed('world3d: model', name, e);
     }
   );
   loaded.set(url, p);
@@ -270,7 +267,6 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
   /** The still models' instances nearest the camera left undrawn while out of view (cull; the editor's preview orbits
    *  the whole island: all drawn). */
   const culling = o.cull ?? false;
-  const base = new URL(`room/world3d/`, new URL(document.baseURI)).href;
   let pending = 0, holding = 0, disposed = false;
   /** The models in, in order, and when (performance.now: the launch's perf.boot, its last before the island stood
    *  whole); the first ARRIVALS a mount. */
@@ -299,7 +295,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     }
     return p;
   };
-  const urlOf = (name: ModelName) => (isRoomModel(name) ? `room:${name}` : `${base}${MODELS[name]?.pack ?? name}.glb?v=${MODELS[name]?.v ?? 0}`);
+  const urlOf = (name: ModelName) => (isRoomModel(name) ? `room:${name}` : modelUrl(name));
   /** A lazy model's last instance gone: its GPU copies and this mount's materials of it let go of, its load handed
    *  back (kept decoded a while: unuse). Asked for again, it's built afresh; asked for again before its load's tick
    *  (a critter gone and another of its species come in one regroup), its new build has these very materials

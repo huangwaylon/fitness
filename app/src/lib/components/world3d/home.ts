@@ -10,11 +10,10 @@ import { nhLambert, withMaps } from './blank.ts';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadTexture } from './ktx2.ts';
 import { FAMILIES, partsOf, type HomeStyle } from '#lib/layout/homes.ts';
-import { MODELS } from './models3d.ts';
+import { familyUrl, modelUrl, siteDir } from './models3d.ts';
 import { splitSides } from './sides.ts';
 import { lean } from './release.ts';
-import { quiet, swallowed } from '#lib/quiet.ts';
-import { glbLoader } from './gltf.ts';
+import { glbLoader, modelFailed } from './gltf.ts';
 import { keepUsed } from './keepUsed.ts';
 import { freeModel } from './modelCache.ts';
 
@@ -63,16 +62,12 @@ export function trimHomes(styles: HomeStyle[]): void {
   const spare = new Set(styles.flatMap(holdsOf));
   kept.drop((k) => spare.has(k));
 }
-const baseUrl = (base?: string) => base ?? new URL('room/homes/', new URL(document.baseURI)).href;
+const baseUrl = (base?: string) => base ?? siteDir('room/homes/');
 
 function glb(base: string, family: string): Promise<GLTF | null> {
   let p = glbs.get(family);
   if (!p) {
-    p = loader.loadAsync(`${base}${family}.glb?v=${FAMILIES[family]?.v ?? 0}`).then(lean, (e: unknown) => {
-      console.warn('home: model', family, e);
-      swallowed('model.load');
-      return null;
-    });
+    p = loader.loadAsync(familyUrl(base, family, FAMILIES[family]?.v)).then(lean, (e: unknown) => modelFailed('home: model', family, e));
     glbs.set(family, p);
   }
   return p;
@@ -101,7 +96,7 @@ export async function buildHome(style: HomeStyle, base?: string): Promise<Group 
   const b = baseUrl(base);
   // the campsite's tent: the island's own model (world3d's), for a picker's preview
   if (style.m === 'campsite') {
-    const g = await quiet(loader.loadAsync(new URL(`../world3d/tent.glb?v=${MODELS.tent?.v ?? 0}`, b).href), 'tent.glb', null);
+    const g = await loader.loadAsync(modelUrl('tent')).catch((e: unknown) => modelFailed('home: model', 'tent', e));
     if (!g) return null;
     const root = g.scene.clone(true);
     lambertAll(root, () => null);
