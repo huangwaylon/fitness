@@ -13,7 +13,7 @@ each with an optional note, due date and reminder. Everyone edits everything, th
 | Push opt-in, one subscription a phone, a tap's routing | `todo/push.svelte.ts`, `TodoNotify.svelte`, `lib/push/phone.ts`, `service-worker/notify.ts` |
 
 ## The sheet
-`TodoSheet.svelte`: a shared Tick per item; tapping the text opens 編集 · 上へ · 下へ · 削除 (buttons, not drag; 削除 with
+`TodoSheet.svelte`: a shared Tick per item; a tap on the text opens 編集 · 上へ · 下へ · 削除 (buttons, not drag; 削除 with
 取り消す). A note's first 3 lines show under it. While adding, 今日 · 明日 · 日付… date the next adds; 編集
 (`DueFields.svelte`) sets text, メモ, 期限 and 通知; 保存 on an item the other phone deleted meanwhile says so on the
 snackbar, its 新しく追加 keeping the edit as a new item. Today in leaf text, overdue in coral. 「完了した項目を削除」 (one
@@ -33,8 +33,8 @@ G > B > A; removal wins. ≤ 500 items standing (`todo full`); not `calm`. An ol
 acknowledged and dropped.
 
 ### The move from lists
-The old lists were folded once by `todo-migrate` (`relay/scripts/record.ts`, `relay/src/todoMigrate.ts`; `dry` counts,
-reruns change nothing): a list became one item, its items the note. A `load` of an older dump needs it run again.
+`todo-migrate` (`relay/src/todoMigrate.ts`) folds an older dump's lists (a list one item, its items the note) after a
+`load` ([runbook §9](ops/runbook.md#9-the-record)).
 
 ## Due dates and reminders
 `contract/todoDue.ts`, alike for the record, the alarm and the sheet: `due` `YYYY-MM-DD[THH:MM]` Tokyo time; `rem`
@@ -50,5 +50,5 @@ Web Push from the record's object with its-bot's VAPID pair (`VAPID_PUBLIC`, sec
   its minute; up to 10 min late (`LATE_MS`) it still goes. `push_sent` (7 days) stops repeats; failures retry doubling.
 - **Message:** title the item's text, tag its id; log `todo.push` without text or endpoint.
 
-Tests: `relay/test/todo.test.ts`, `relay/test/push.test.ts`, `contract/todo.test.ts`, `todoDue.test.ts`,
-`app/e2e/todo.spec.ts`, `app/e2e/todo-due.spec.ts`.
+Tests: `relay/test/todo.test.ts`, `push.test.ts`, `contract/todo.test.ts`, `todoDue.test.ts`, `e2e/todo.spec.ts`,
+`todo-due.spec.ts`.

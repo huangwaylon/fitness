@@ -10,9 +10,9 @@ python3 -I food-data/scripts/fetch.py <step>    # raw inputs into food-data/raw/
 python3 -I -m unittest discover -s food-data/scripts/tests   # pipeline tests (CI: food-data.yml)
 cd app && npm run food:data                     # out/ → static/food/ through the data checks (--only kalori|products, --reship)
 ```
-`food-data/scripts/` is stdlib-only Python (`mext_overrides.txt`: curated MEXT names, aliases, portions);
-`food-data/data_src/` the hand-authored inputs; `food-data/raw/` the downloads (`$FOOD_RAW`, gitignored, untrusted: run
-nothing from it, Python with `-I`; backed up as `assets-*` releases); `food-data/out/` the output. `build.py` is offline
+`food-data/scripts/`: stdlib-only Python (`mext_overrides.txt`: curated MEXT names, aliases, portions); `data_src/`:
+hand-authored inputs; `raw/`: downloads (`$FOOD_RAW`, gitignored, untrusted: run nothing from it, Python with `-I`;
+backed up as `assets-*` releases); `out/`: the output. `build.py` is offline
 and deterministic; a target missing its raw inputs keeps its `out/` file. `app/scripts/food-data.ts` replaces
 `static/food/` whole; each file loads under its own `?v=` (`lib/food/load.ts`). A meal keeps a per-100 g snapshot, so
 a refresh never rewrites one.
@@ -90,8 +90,7 @@ food's picture (`pmatch.py`, `products.txt`) or show a category tile; Kalori men
 (`images.ts kaloriImg`). Pipeline `food-data/images/fi.py` (docstring: commands, prompt, layout); rows in
 `food-data/images/table/*.json`, renders in `$FOOD_IMG_RAW`, ledger `food-data/images/shipped.json`.
 - **Check**: Claude by eye (`fi.py checksheets`; `claude2` wins); ≤ 2 rerolls; all rolls failing on a flaw ship the
-  last (`near`), a wrong food is the tile; `FI_CHECKS=1` ships only checked rows. Shipped: 4,996 pictures (74.8 MB),
-  ~150 rows on the tile, 8 of them common.
+  last (`near`), a wrong food is the tile; `FI_CHECKS=1` ships only checked rows.
 - **Pack**: append-only webp sheets in `app/static/food-img/` + `index.json` (`images.ts imgOf`); product ids cut into
   `off.json` at build. Cached on use, never at install.
 - **Budget** (`lib/food/images.test.ts`): ≤ 1,100 files and 90 MB, ≤ 400 KB a sheet, a common search's top 20
@@ -106,11 +105,10 @@ operating it: [runbook §13](ops/runbook.md#13-refresh-kalori).
   `fetch.py kalori` → `build.py kalori` → `npm run food:data`; a partial input (< 45,000 items) fails unless
   `KALORI_ALLOW_PARTIAL=1`.
 - **A refresh** (`kalori-scrape.yml`, weekly; its header lists the jobs): incremental, 20 shards on fresh runner IPs
-  (kalori.jp blocks ~1,000 requests an IP a day), refused past 15 % changed or 5 % missing unless `allow_big_diff`.
-  It commits `Kalori: <tag> (auto)` and deploys, past the `KALORI_BAND_*` bands too (no person's gate: the bands
-  passed are status.json's note); a failed test or `main_moved` leaves branch `kalori-update/<tag>` (no PR) and the
-  next week redoes it. `kalori-watch.yml` re-checks a late deploy (red data checks → revert). `kalori_prune.py` keeps
-  3 releases + the pinned one. Status: orphan branch `kalori-status`, shown in ボット → Jobs.
+  (kalori.jp blocks ~1,000 requests an IP a day); it merges itself (`Kalori: <tag> (auto)`) and deploys, holds or
+  alerts as [runbook §13](ops/runbook.md#13-refresh-kalori) says (`KALORI_BAND_*`, `allow_big_diff`).
+  `kalori-watch.yml` re-checks a late deploy (red data checks → revert); `kalori_prune.py` keeps 3 releases + the
+  pinned one. Status: orphan branch `kalori-status`, shown in ボット → Jobs.
 - **The file**: `shops`; items `kal:<id>`, **per serving**, `est` flags, `img`, `vg`/`st` sizes; the loader adds `sv`,
   `brand`. Conversion `kalori_convert.py`: categories, `ended` (`pop: -1`, retired after 90 / 180 days), drops.
 - **On the phone**: ranked under the products (`KALORI_PENALTY`); a shop's name scopes the search (`db.ts shopIn`).

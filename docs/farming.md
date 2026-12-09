@@ -1,7 +1,7 @@
 # はたけ: the fields
 
-NH 2.0's vegetables on shared fields: anyone (A, B, the guest) plants, waters, harvests or digs any plot. Buy starts
-at the shop, plant, water, harvest; the plant grows back. Produce sells for かいがら, never ベル. Code:
+NH 2.0's vegetables on shared fields: anyone (A, B, the guest) plants, waters, harvests or digs any plot; starts from
+the shop, the plant grows back, produce sells for かいがら, never ベル. Code:
 `contract/farm.ts` (rules, record and phones), `contract/wet.ts`, `model/farm.ts`, `layout/field.ts`,
 `store/farm.svelte.ts`, `island/farm.ts`, `world/farmTap.ts`, `world/farmPlan.ts`, `shop/Counter.svelte`,
 `shop/pocket.ts`; tests `relay/test/farm.test.ts`, `e2e/farm.spec.ts`.
@@ -15,7 +15,7 @@ placed only in /editor. Reach 3 × 3; starts always in stock; pumpkin colour is 
 ## Rules (the record's)
 - **`buy_starts`** `{crop, n, v}`: n 1–99, v = n × 14 from the wallet (else `wallet short`); into the pocket as
   `goods:<crop>-start`.
-- **`farm`** `{ops}` (old `{d, ops}`: `d` dropped), 1–40 ops batched (2 s, 4 s if undoable): `plant {p, c, src:
+- **`farm`** `{ops}` (an old `d` dropped), 1–40 ops batched (2 s, 4 s if undoable): `plant {p, c, src:
   'start'|'crop'}` on an empty plot from the sender's pocket; `water {p}` a growing unwatered plant; `harvest {p, n}` a
   ripe one (the record reckons the yield); `dig {p}` (its start to the digger). Time = the row's `at`. Refused ops
   drop (`farm.refused`); none left: `farm <reason>`.

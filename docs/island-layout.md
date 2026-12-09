@@ -13,10 +13,10 @@ arranged in /editor only.
   deploy (contract/layout.ts).
 
 ## The island's size
-`layout/resize.ts` `resizeEdge(layout, edge, ±n)` → `{ codes, blocked }` (editor's 島 panel; one action, one burst):
-an edge's outermost land a tile out or in. `MARGIN` (2) tiles of sea round the land, at least `MIN` (6) across; the
-default 15 × 57 can grow to 152 rows. What's in the way moves to its nearest clear tile (`moveInside`, `clearTile`),
-`fixed` and biggest first; a stuck fixed one blocks. The camera centres on the land box (`model.ts midXOf`).
+`layout/resize.ts` `resizeEdge(layout, edge, ±n)` → `{ codes, blocked }` (the editor's 島 panel; one action, one
+burst): an edge's outermost land a tile out or in. `MARGIN` (2) tiles of sea round the land, at least `MIN` (6)
+across; the default 15 × 57 can grow to 152 rows. What's in the way moves to its nearest clear tile (`moveInside`,
+`clearTile`), `fixed` and biggest first; a stuck fixed one blocks. The camera centres on the land box (`model.ts midXOf`).
 
 ## The layout is data
 `layout/model.ts` `Layout` (`codes`, `objects`, `homes`):
@@ -57,7 +57,7 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 - **Arches over water** (`standLift`): a piece whose way through spans water stands on its posts' highest bank.
 - **The visitors' stage** (`layout/spots.ts` `stageOf`): the plaza mark, else open grass near the middle; `washedUp`
   for Gulliver; marks `markerSpot`, `spotWhy`; a retired `guest-spot` is dropped on read (`model.ts isRetired`).
-- **Validation** (`layout/validate.ts`): advisory (`error`/`warn`), the record keeps whatever is saved. `objIssues`:
+- **Validation** (`layout/validate.ts`): advisory (`error`/`warn`); the record keeps whatever is saved. `objIssues`:
   on the grid, on land, one tier; a piece with a way through (`pa`) only by its posts, which may span water. `overlap`:
   solids never share ground, nothing on stairs or a deck. The default has none (layout.test.ts).
 - **Diff** (`layout/diff.ts` `diffLayouts`): chunks, objects, homes.
@@ -69,7 +69,7 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 ## The 3D ground
 - **Geometry** `layout/mesh.ts`; **distance fields** `layout/fields.ts`; **bands** `layout/bands.ts`; built in a
   worker, cached across launches (`fieldsPrime.ts`, `fieldsCache.ts`, keyed by tiles, pieces, homes, worker hash). A
-  change in session builds the new bands there; the scene stays on its drawn layout (Island3D `sceneLayout`) till they
+  change in session builds the new bands there; the scene keeps its drawn layout (Island3D `sceneLayout`) till they
   swap in. Data is tiles; only the drawn coast, beach, water and path edges are round.
 - **The river's turns** (`layout/river.ts`): drawn as straights and arcs; gameplay goes by tiles.
 - **Baked on the GPU** (`world3d/terrain.ts`): bands of 8 rows, 4 draws, culled; ≤ `BAND_BUDGET` baked
@@ -78,20 +78,21 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
   terrain-textures`. Bridges and inclines: `npm run homes:structures`, `world3d/structure.ts`.
 
 ## The editor
-`/editor/` (`routes/editor/+page.svelte` loading `components/editor/EditorPage.svelte`, its own chunk, kept once used, never precached; `components/editor/`: `Editor.svelte`, `plan.ts`, `edits.ts`,
-`Preview3D.svelte`): unlinked, noindex, anyone paired; `?demo` on the made-up island.
-- **Plan and tools**: top-down map, select/drag, terrain brush, cliff tier, palette (`Palette.svelte`). Delete never
-  takes a goal tree, home, spot or one-off (seasonal pieces via the 季節 tab). ⌘Z one action; each action is sent at
-  once (a drag only as it drops). 回す · 複製 (`edits.ts duplicate`, where every copy fits; never bridges or stairs) · 削除;
-  the ghost is green only where `placeErrors` passes; ⌘V pastes all or nothing.
-- **Chrome:** kanji names (`layout/labels.ts labelOf`, `editor/kanjiNames.ts`; the world keeps kana); search over
-  kanji, kana, romaji, English (`editor/search.ts`; "/" focuses, Enter picks); the badge is the socket plus unsent ops
-  (`liveBadge.ts`); Escape drops a drag; 0 / 全体 fits the island.
-- **Two layouts**: desktop, three columns (palette | plan | 3D, `IslandSize`, `IssueList`, files) and shortcuts;
-  ≤ 760 px (iPhone), the plan full-bleed under a top bar (↶ ↷, 3D off by default), a dock (選択 置く 塗る 崖 川 島), a card
-  for the selection or brush, palette and 島 as sheets; controls 44 px.
-- **Fingers** (`planFingers.ts`): a tap selects, places or dabs; one finger drags a selected piece, a stroke, a run
-  or a knot, else pans; two pinch and pan, cancelling a stroke. No long press, no hover.
+`/editor/` (`routes/editor/+page.svelte` → `components/editor/EditorPage.svelte`, its own chunk, kept once used, never
+precached; `Editor.svelte`, `plan.ts`, `edits.ts`, `Preview3D.svelte`): unlinked, noindex, anyone paired; `?demo` on
+the made-up island.
+- **Plan and tools**: top-down map, select/drag, terrain brush, cliff tier, palette. Delete never takes a goal tree,
+  home, spot or one-off (seasonal pieces via the 季節 tab). ⌘Z one action; each action is sent at once (a drag as it
+  drops). 回す · 複製 (`edits.ts duplicate`, where every copy fits; never bridges or stairs) · 削除; the ghost is green
+  only where `placeErrors` passes; ⌘V pastes all or nothing.
+- **Chrome:** kanji names (`layout/labels.ts labelOf`; the world keeps kana); search over kanji, kana, romaji, English
+  (`editor/search.ts`; "/" focuses, Enter picks); the badge is the socket plus unsent ops; Escape drops a drag; 0 /
+  全体 fits the island.
+- **Two layouts**: desktop, three columns (palette | plan | 3D) and shortcuts; ≤ 760 px (iPhone), the plan full-bleed
+  under a top bar (↶ ↷, 3D off by default), a dock (選択 置く 塗る 崖 川 島), a card for the selection or brush, palette
+  and 島 as sheets; controls 44 px.
+- **Fingers** (`planFingers.ts`): a tap selects, places or dabs; one finger drags a selected piece, a stroke, a run or
+  a knot, else pans; two pinch and pan, cancelling a stroke. No long press, no hover.
 - **3D preview** (`?view=orbit&eye=…&at=…` or `?view=phone`, `world3d/islandCam.ts`): the island's own builders
   (`world3d/built.ts`); `world3d/previewDraw.test.ts` fails for an undrawn kind; ≤ 30 fps.
 - **`?check`** (`world3d/drawCheck.ts`): objects the 3D island can't draw, and why.
@@ -107,14 +108,13 @@ moved, one burst), so old builds and caches follow it.
   through fixed things, stairs, fields or doors; outside 4–120 tiles. Amber: pieces moved aside, a bridge unplaced, the
   mouth or clifftop fish lost.
 - `applyPath`: old tiles become the commonest ground around; bridges re-placed across a straight run.
-- **The tool** (`editor/RiverTool.svelte`; `riverHandles.ts` `drawRiverHandles`/`riverHit`): 川の道 (phone 川) or R. Drag a
-  knot; tap a segment or "+" to add; Delete, right-click or 点を消す removes; its own ⌘Z; 開いた時に戻す, 最初の川. ✓ (one
-  editor action) is off while anything is red; the 3D preview follows 300 ms after a lift; 「相手が川を変えました」
-  offers 読み直す.
+- **The tool** (`editor/RiverTool.svelte`, `riverHandles.ts`): 川の道 (phone 川) or R. Drag a knot; tap a segment or
+  "+" to add; Delete, right-click or 点を消す removes; its own ⌘Z; 開いた時に戻す, 最初の川. ✓ (one editor action) is off
+  while anything is red; the 3D preview follows 300 ms after a lift; 「相手が川を変えました」 offers 読み直す.
 
 ## Homes
 - **Catalogue** (`layout/homes.ts`, `homes.json`; `npm run homes:models`, `-- --atlas`): `campsite`, `tent-n`,
-  `tent-p`, `house` (wall `w`, roof `r`, door `d`); player-house size follows its room (`exteriorOf`).
+  `tent-p`, `house` (wall `w`, roof `r`, door `d`); a player house's size follows its room (`exteriorOf`).
 - Drawn by `world3d/home.ts buildHome(style)`, placed by `world3d/objects.ts homePlaces`.
 - **家を変える** (`components/homes/HomePicker.svelte`): owner only; sends `h`, turning (`f`) too.
 - **The rooms**: the tent's room system (`routes/tent/?home=B|G`; `store/tent.svelte.ts` `rooms`), anyone enters and
@@ -147,9 +147,9 @@ names its surface (`on`); a moved table carries them (`carryTops`).
 }`: `/editor/?view=phone&edit` (`&cam=<z>`; `&preview=0` for e2e).
 
 ## How the 3D island reads it
-**API for the 3D scene:** pure `app/src/lib/layout/` (`layoutOf`, `objMid`, `footOf`, `doorOf`, `extentOf`,
-`heightAt`, `navOf`, `planTap`, `diffLayouts`); store `store/layout.svelte.ts` (`layout.current`, `on(fn)` with a
-diff, `apply(ops)`); `buildGround(layout, { renderer, look })`, `placeObjects(layout, day)`.
+**API for the 3D scene:** the pure functions above (`app/src/lib/layout/`) and the store `store/layout.svelte.ts`
+(`layout.current`, `on(fn)` with a diff, `apply(ops)`); `buildGround(layout, { renderer, look })`,
+`placeObjects(layout, day)`.
 - Live changes rebuild only what changed; camera ends from `extentOf` (Island3D `fitEnds`).
 - Gameplay: `island/site.svelte.ts` `site.on` → `world/layoutWorld.ts worldOf(layout)` → `setWorld`.
 - Walks: `nav.ts walkNav()` for taps, walkGraph.ts for idle; decor tap areas island/decor.svelte.ts.

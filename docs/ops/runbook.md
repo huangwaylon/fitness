@@ -12,7 +12,7 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | Job | Cron (UTC) | Fired by (JST) | Does | Alert → label |
 |---|---|---|---|---|
 | relay tick [Server timer] | `15,45 * * * *` | Cloudflare | weather, wet days, place categories, catch-up | `relay_cron_stale` → `alert` |
-| relay nightly [Nightly cleanup, Backup] | `0 18 * * *` | Cloudflare, 03:00 | `relay/src/nightly.ts`; the backup (§6); the dead-man's switch (`deadman.ts`) | `nightlyH`, `backupH` > 30 h → `alert`; `/health/log` unread 3 h → `Ops: alerting:` (the relay's App token, `issues: write`; one at a time, closed by a fresh read) |
+| relay nightly [Nightly cleanup, Backup] | `0 18 * * *` | Cloudflare, 03:00 | `relay/src/nightly.ts`; the backup (§6); the dead-man's switch (`deadman.ts`) | `nightlyH`, `backupH` > 30 h → `alert`; `/health/log` unread 3 h → `Ops: alerting:` ([who watches](observability.md#the-alert); the App needs `issues: write`) |
 | its-bot [Job trigger] | `*/5 * * * *` | Cloudflare | ITS watchdog; dispatches | `dispatch_stopped` → `alert`; `dispatch_failed` → `its-alert` |
 | gym-bot | `7 * * * *` | Cloudflare | re-arms its alarm | `verdict_*`, `checks_stale` → `gym-alert` |
 | health.yml [Server check] | `17 * * * *` | its-bot :15/:45 | §2; gym-bot's /status | `relay_down`, `site_down`, `log_down`, the log's → `alert` |
@@ -68,33 +68,36 @@ curl -sS https://island-fund-relay.island-fund-relay.workers.dev/api --data "{\"
 ```
 
 ## 6. Backups
-The record is the only copy of buys, settings and the shared money (お金: `fin_*` and `fin_log`; health can be re-sent: [shortcut §5](shortcut-health-sync.md#5-one-time-baseline-optional)).
-The dump's tables: `relay/src/dumpTables.ts` (the calendars `cal` before their marks `cal_mark`).
-PITR keeps 30 days.
+The record is the only copy of buys, settings and the shared money (`fin_*`, `fin_log`); health can be re-sent
+([shortcut §5](shortcut-health-sync.md#5-one-time-baseline-optional)). The dump's tables: `relay/src/dumpTables.ts`
+(`cal` before its marks `cal_mark`). PITR keeps 30 days.
 
 - **The daily dump** (`relay/src/archive.ts`, 03:00): gzipped, age-encrypted to `ARCHIVE_RECIPIENT`, in release `dumps`
   of `huangwaylon/fitness-archive` (test `dumps-test`), 90 kept, logged `cron.backup`; with it the bots' state
   (its-bot `/its/status`, gym-bot `/gym/state` via `ITS_BOT`, `GYM_BOT`). Token: the GitHub App's
   ([its/README](../../its/README.md#github-app)); without it `no_token`. By hand: `node scripts/record.ts backup
-  [--test]`; check `verify-dump [date]` (counts, the bots' state, and the money: fin_log against the dump's `finHead`); read: `gh release download dumps -R huangwaylon/fitness-archive -p <name>`,
-  then `record.ts load` or `age -d -i ~/.config/island-fund/archive-age.key <name> | gunzip`.
+  [--test]`; check `verify-dump [date]` (counts, the bots' state, fin_log against the dump's `finHead`); read: `gh
+  release download dumps -R huangwaylon/fitness-archive -p <name>`, then `record.ts load` or `age -d -i
+  ~/.config/island-fund/archive-age.key <name> | gunzip`.
 - **トレイル's photos** (`relay/src/hikeBak.ts`, after the dump): not in it (up to 1 MB each); each picture once, in
   age-encrypted bundles of ≤ 8 MB (3 a night, a backlog the next) as `hike-photos-<at>-<id8>-<n>.json.age` in release
   `dumps-photos` (test `dumps-test-photos`), kept for good; the cursor in the record's storage (`hph_bak`). Fields `hph`,
   `hphN`, `hphKB`, `hphMore` on `cron.backup`. Restore after the dump's `load`: `gh release download dumps-photos -R
   huangwaylon/fitness-archive -p 'hike-photos-*'`, then `record.ts photos-load <files…>` (idempotent).
 
-**Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then `fincheck` (the money's slots against its log, and the log's digest; [finance runbooks](../finance-runbooks.md#nightly-check); a digest drift stays until it is understood and `fincheck ack`ed); re-check
-the 共有 page's links, trips' and trails' (a restore revives links turned off since). **A bot:** from its decrypted file (`rm` it after),
-its README's "Operations".
+**Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then
+`fincheck` ([finance runbooks](../finance-runbooks.md#restore): a digest drift stays till understood and `ack`ed);
+re-check the 共有 page's links (a restore revives links turned off since). **A bot:** from its decrypted file (`rm` it
+after), its README's "Operations".
 
 **The restore drill** (monthly, this Mac, ~3 min; the decrypted record never leaves it): in `mkdir -m 700
 /tmp/restore-drill` put throwaway `KEY_A=`/`KEY_B=`/`KEY_C=` in `keys` and the newest record, `its-`, `gym-` files;
 from `relay/` run `npx wrangler dev --local --persist-to /tmp/restore-drill/state --port 8790 --ip 127.0.0.1
 --env-file /tmp/restore-drill/keys`; with `env -u KEY_A -u KEY_B -u KEY_C RELAY_ORIGIN=http://127.0.0.1:8790
 KEYS_FILE=/tmp/restore-drill/keys` `load` it, then compare `counts` (`events` ~1 % fewer), `wallet`, `shopcheck`,
-`decorcheck` and `fincheck` (slots and digest) with live. Bots: `wrangler dev --local --var MODE:off` in `its/worker/` (8799) and `gym/` (8798) with
-`KEY_A`, `ITS_RUNNER_TOKEN`, `GYM_TOKEN`; restore, read back equal. Then stop all, `rm -rf /tmp/restore-drill`.
+`decorcheck` and `fincheck` (slots and digest) with live. Bots: `wrangler dev --local --var MODE:off` in
+`its/worker/` (8799) and `gym/` (8798) with `KEY_A`, `ITS_RUNNER_TOKEN`, `GYM_TOKEN`; restore, read back equal. Then
+stop all, `rm -rf /tmp/restore-drill`.
 
 **The secrets bundle:** `~/.config/island-fund/secrets-bundle.age` (600) holds every Worker and Actions secret this Mac
 has, encrypted to `archive-age.pub`; remake after a rotation (`sh relay/scripts/secrets-bundle.sh`). Not in it
@@ -134,19 +137,18 @@ From `relay/`: `node scripts/record.ts <command>` with the keys file (§3; or `K
 command line; `--test`; `RELAY_ORIGIN` + `KEYS_FILE` for a local relay). It signs `POST /admin`; its header lists
 every command.
 
-| Command | Does |
-|---|---|
-| `counts`, `rev` | rows per table, `rev`, newest `at`, `schema_v`; a new epoch (§4) |
-| `bookmark [ms]`, `restore <bookmark>` | PITR, 30 days (`rev` only if the reply's `note` asks) |
-| `dump > file.json`, `load <file>`, `backup`, `verify-dump` | never in the repo; `load` into an empty record (§6) |
-| `shopcheck [fix]`, `decorcheck [fix]` | running counts vs a full fold; `fix` takes the fold's |
-| `adjust <A\|B\|G> <v> <note>` | a かいがら correction, only when asked ([backend](../backend.md#shop-adjust)) |
-| `ledger [who]`, `wallet`, `ledgercheck`, `walletset <A\|B\|G> <h> <note>`, `ledger-retire [dry]` | [the ledger](../backend.md#the-ledger); `walletset` only when asked, backup first; `ledger-retire` once, dump and `dry` first |
-| `tomb-prune [dry]`, `island-prune [dry]` | the 03:00 prunes now |
-| `todo-migrate [dry]` | the one-off fold of やること's lists ([todo](../todo.md#the-move-from-lists)); rerun after `load`ing a dump from before 2026-11-25 |
-| `img-set <A\|B\|G> <id> <file> [--ig] [--dry-run]`, `inbody <A\|B> <date> <muscle_kg> <smm_kg>` | a custom food's picture (384 px, stripped); an InBody sheet |
-| `held [A\|B]`, `promote <person> <date> <metric> [value]` | held-back zeros; promote one |
-| `fincheck [ack]` | the shared money's nightly check now; `ack` re-anchors a digest drift once looked into ([finance runbooks](../finance-runbooks.md#nightly-check)) |
+Its header explains each command; what to know before running one:
+- `counts` (rows per table, `rev`, newest `at`, `schema_v`); `rev` a new epoch (§4).
+- `bookmark [ms]`, `restore <bookmark>`: PITR, 30 days (`rev` only if the reply's `note` asks).
+- `dump > file.json` (never in the repo), `load <file>` (into an empty record only), `backup`, `verify-dump` (§6).
+- `shopcheck`, `decorcheck`, `ledgercheck`: running counts vs a full fold (`fix` takes the fold's); [the
+  ledger](../backend.md#the-ledger).
+- **Only when asked:** `adjust <A|B|G> <v> <note>` (a かいがら correction, [backend](../backend.md#shop-adjust)),
+  `walletset` (backup first). `ledger-retire [dry]`: once, dump and `dry` first.
+- `todo-migrate [dry]`: やること's lists folded ([todo](../todo.md#the-move-from-lists)); rerun after a `load`
+  (a second run changes nothing). `tomb-prune`, `island-prune`: the 03:00 prunes now.
+- `img-set` (a custom food's picture, 384 px, stripped), `inbody` (an InBody sheet), `held` / `promote` (held-back
+  zeros), `fincheck [ack]` ([finance runbooks](../finance-runbooks.md#nightly-check)).
 
 <a id="saved-places"></a>**Saved places** ([backend](../backend.md#saved-places)): `places-pull.yml` runs
 `places-pull [--recent] [--force]` (signed with `RELAY_PLACES_KEY`); `places-ids` / `places-details <file>` feed
@@ -201,7 +203,7 @@ How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; i
 | `late` (none in 8 days), `stuck` (a run > 2 days, or `running` 8 h with no run) | `gh run cancel <id>` if stuck; dispatch |
 
 ## 14. The friends' site
-`https://umeway.github.io/` ([sharing](../sharing.md#the-viewer)) reads the relay live: a share's change shows at
-once. The site is umeway's **Publish** workflow ([`umeway-publish.yml`](umeway-publish.yml)): nightly
-(03:17 JST) or by hand (`gh workflow run publish.yml -R umeway/umeway.github.io`); no secrets; Pages source
-**GitHub Actions**. Locally: `npm run build:pub && npx vite preview -c vite.pub.config.ts`, open `/#<token>`.
+`https://umeway.github.io/` ([sharing](../sharing.md#the-viewer), [its README](umeway-README.md)) reads the relay
+live. Published by umeway's **Publish** workflow ([`umeway-publish.yml`](umeway-publish.yml)): nightly (03:17 JST) or
+`gh workflow run publish.yml -R umeway/umeway.github.io`. Locally: `npm run build:pub && npx vite preview -c
+vite.pub.config.ts`, open `/#<token>`.

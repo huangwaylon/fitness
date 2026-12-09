@@ -2,9 +2,9 @@
 
 A cozy Animal Crossing–style fitness game for a couple in Tokyo (plus a guest). Each iPhone's steps, exercise, Move
 and stand minutes grow fruit on a shared 3D island and earn ベル, spent on treats the couple prices themselves. Around
-it: a meal log, health trends, trips, trails, places, to-dos, English study, the couple's shared expenses (お金, also
-its own home-screen app at /money/) and two booking bots. A Japanese-first PWA
-on Cloudflare Pages with a Cloudflare relay for the record and the live room.
+it: a meal log, health trends, trips, trails, places, to-dos, English study, shared expenses (お金, also its own app at
+/money/) and two booking bots. A Japanese-first PWA on Cloudflare Pages with a Cloudflare relay for the record and the
+live room.
 
 **App:** https://island-fund.pages.dev/ · **How it fits together:** [docs/architecture.md](docs/architecture.md)
 
@@ -60,18 +60,19 @@ Raw sources the repo doesn't hold (`~/food-images-raw`, `food-data/raw/`) are in
 One home per topic; the code wins when a doc disagrees (fix the doc). `cd app && node scripts/docs-check.ts` checks
 every link, anchor, path, code citation, cron and size budget.
 
-| Doc | Owns |
-|---|---|
-| [architecture.md](docs/architecture.md) | The parts, relay routes, code layout |
-| [decisions.md](docs/decisions.md) | The decisions in force, one line each |
-| [design.md](docs/design.md) | What the app is and how it behaves: screens, HUD and menu, economy, the island, sound |
-| [backend.md](docs/backend.md) | The record, the wire contract, sync and queue, the live room |
-| [island-layout.md](docs/island-layout.md) · [world3d-assets.md](docs/world3d-assets.md) | The editable layout and /editor · the 3D model pipeline |
-| [players.md](docs/players.md) · [farming.md](docs/farming.md) · [sound-sync.md](docs/sound-sync.md) · [board.md](docs/board.md) | Looks and すがた · the fields · music in step · the bulletin board |
-| [food-data.md](docs/food-data.md) | ごはん's food catalog and pictures |
-| [travel.md](docs/travel.md) · [hiking.md](docs/hiking.md) · [places.md](docs/places.md) · [wedding.md](docs/wedding.md) · [todo.md](docs/todo.md) · [finance.md](docs/finance.md) ([runbooks](docs/finance-runbooks.md)) | 旅行 · 登山 · 保存した場所 · 結婚式 · やること · お金 |
-| [english.md](docs/english.md) · [sugoroku.md](docs/sugoroku.md) · [speech-test.md](docs/speech-test.md) | English Study · 英語すごろく · the speech test |
-| [bots.md](docs/bots.md) · [gym/README.md](gym/README.md) · [its/README.md](its/README.md) ([SITE.md](its/SITE.md), [runner](its/runner/README.md)) | The ボット sheet · the two bots |
-| [ops/runbook.md](docs/ops/runbook.md) | Scheduled work, deploys, keys, backups, recovery |
-| [ops/testing.md](docs/ops/testing.md) · [ops/perf.md](docs/ops/perf.md) · [ops/observability.md](docs/ops/observability.md) | Tests and CI · performance budgets · the log and alerts |
-| [ops/shortcut-health-sync.md](docs/ops/shortcut-health-sync.md) | The iOS Shortcut that sends Health data |
+- **Overall:** [architecture](docs/architecture.md) (parts, routes, code layout), [decisions](docs/decisions.md) (in
+  force, one line each), [design](docs/design.md) (screens, menu, economy, the island, sound), [backend](docs/backend.md)
+  (the record, wire contract, sync, live room).
+- **The island:** [island-layout](docs/island-layout.md) (layout, /editor), [world3d-assets](docs/world3d-assets.md)
+  (models), [players](docs/players.md) (すがた), [farming](docs/farming.md), [sound-sync](docs/sound-sync.md),
+  [board](docs/board.md).
+- **Features:** [food-data](docs/food-data.md) (ごはん), [travel](docs/travel.md) (旅行), [hiking](docs/hiking.md) (登山),
+  [places](docs/places.md) (保存した場所), [wedding](docs/wedding.md) (結婚式), [todo](docs/todo.md) (やること),
+  [finance](docs/finance.md) (お金; [runbooks](docs/finance-runbooks.md)), [english](docs/english.md),
+  [sugoroku](docs/sugoroku.md), [speech-test](docs/speech-test.md), [sharing](docs/sharing.md),
+  [calendar](docs/calendar.md).
+- **Bots:** [bots](docs/bots.md) (the ボット sheet), [gym/README.md](gym/README.md), [its/README.md](its/README.md)
+  ([SITE.md](its/SITE.md), [runner](its/runner/README.md)).
+- **Ops:** [runbook](docs/ops/runbook.md) (scheduled work, deploys, keys, backups, recovery),
+  [testing](docs/ops/testing.md), [perf](docs/ops/perf.md), [observability](docs/ops/observability.md) (log, alerts),
+  [shortcut-health-sync](docs/ops/shortcut-health-sync.md) (the Health Shortcut).

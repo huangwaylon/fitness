@@ -8,8 +8,7 @@ The menu's 地図 (`places` in `contract/menu.ts`): a full sheet in its own chun
 
 ## Data
 `lib/places/store.svelte.ts`: the phone's copy (IndexedDB `island-places`), then `GET /places?since=<ver>` deltas, at
-most once a minute and on reconnect; `places-pull.yml` refreshes the list. A coral dot when synced over 24 h ago. Logs
-never name a place.
+most once a minute and on reconnect. A coral dot when synced over 24 h ago. Logs never name a place.
 
 ## Details
 On the relay (runbook §9): `det` in `GET /places`, up to 10 photo tokens (`PICS_MAX`) from `GET /places/pics?id=`
@@ -36,9 +35,9 @@ open); a pan or pinch narrows the list to the view; chip taps keep the view. 「
 `hours.ts`, in the place's zone: 営業中 · まもなく閉店 · 営業時間外 · 本日定休 · 24時間営業 · 不明; past-midnight merged.
 
 ## Card
-`PlaceCard.svelte` (a level in the drag sheet: ‹ back to the list is the map's float disc, NavBar `float`): name, ⋯
-(website, この周辺で探す, phone), rating, description, photos (`PlacePhotos.svelte`, a tap
-opens `PhotoViewer.svelte`), hours, the note (members only), 経路, Googleマップ, コピー, 保存日. Photos seen kept in IndexedDB
+`PlaceCard.svelte` (a level in the drag sheet; ‹ back to the list is the map's float disc): name, ⋯ (website,
+この周辺で探す, phone), rating, description, photos (a tap opens `PhotoViewer.svelte`), hours, the note (members only),
+経路, Googleマップ, コピー, 保存日. Photos seen kept in IndexedDB
 `placePic` (300 / 40 MB, LRU: `PLACE_PIC_CAP_N`).
 
 ## Categories

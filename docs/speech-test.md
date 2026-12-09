@@ -19,4 +19,4 @@ One `speech.test` event a take: sizes, step ms, match, sentence, outcome; never 
 
 ## Deciding
 Speaking turns on when, on both phones, a 5 s sentence returns in ≤ ~2 s (median) and read sentences match ≥ 0.9.
-Phone A measured close (≈ 2.0–2.25 s, 0.8–1.0); phone B not yet.
+Phone A is close (≈ 2.0–2.25 s, 0.8–1.0); phone B is untested.

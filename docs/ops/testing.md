@@ -3,26 +3,26 @@
 What gates a deploy and how to write specs that stay green. The relay's checks: [runbook §8](runbook.md#8-deploy-the-live-relay).
 
 ## Why the tiers
-CI's runners have no GPU, so the gate runs the game without drawing (logic mode); drawing is judged on the iOS
-Simulator and the phones. **Unit** (vitest, `src/**/*.test.ts`): every rule and simulation, with a seed and a date.
-**Logic-mode e2e** (Playwright, the real app, gameplay and 3D tap areas live, nothing drawn): the wiring; the gate runs
-a selection, the full tier all after each deploy. **Drawn smoke** (`@render`, `@smoke`): advisory. The World steps
-itself every 90 ms when no frame drew (`simTick`; over the resting 12 fps frame, so at rest the frames step it).
+CI's runners have no GPU: the gate runs the game undrawn (logic mode); drawing is judged on the iOS Simulator and the
+phones. **Unit** (vitest, `src/**/*.test.ts`): every rule and simulation, with a seed and a date. **Logic-mode e2e**
+(Playwright, the real app, gameplay and 3D tap areas live, nothing drawn): the wiring; the gate runs a selection, the
+full tier all after each deploy. **Drawn smoke** (`@render`, `@smoke`): advisory. The World steps itself every 90 ms
+when no frame drew (`simTick`; at rest the 12 fps frames step it).
 
 - **The test API.** Specs act and query by id through hooks (`__world3d`, `__world`, `__villagers3`, `__tent`,
   `__fish`; wrapped by e2e/island.ts), never pixels: `__world3d.pick(cx, cy)`, `box(kind, id)`, the rest in
   island/probe.ts. A new interaction comes with its hook; `elementFromPoint` or a fixed coordinate means one is missing.
 - **Two phones** are two tabs synced by `sync/live-local.ts` (a BroadcastChannel as the room). The real relay:
   `RELAY_E2E=1`, `e2e/sync-harness.spec.ts`.
-- The gate is lean (~3 min to live) and fixed forward: a red gate or full tier is the next push's first job; fix flakes
-  at their cause, never loosen an assertion.
+- The gate is lean (~3 min to live), fixed forward: a red gate or full tier is the next push's first job; fix flakes at
+  their cause, never loosen an assertion.
 
 ## CI (`.github/workflows/pages.yml`)
 *Deploy UI* runs on a push touching `app/**` (docs: `docs.yml`; relay: `relay.yml`, runbook §8). Jobs wait by `needs`.
 
 - `plan` (`scripts/e2e-impact.ts`, `e2e-flakes.ts`, `e2e-shards.ts`); `checks` (`check`, `knip`, quarantine owners,
-  docs-check); `unit` ×3; `e2e-gate` ×4 (Chromium, logic mode, no `@render|@quarantine`, against
-  `scripts/serve-build.ts`, split by `e2e/timings.json`; shard 1's build is the `site` artifact).
+  docs-check); `unit` ×3; `e2e-gate` ×4 (Chromium, logic mode, no `@render|@quarantine`, on `scripts/serve-build.ts`,
+  split by `e2e/timings.json`; shard 1's build is the `site` artifact).
 - `deploy` (`scripts/deploy-gate.ts`): `site` to Pages, then the live URL must serve it with its CSP within 6 min, else
   **Deploy not served**. Before it: `deploy-order.ts` (never older over newer), `deploy-quiet.ts` (20 min after the live
   deploy unless an `Urgent:` trailer or `urgent` dispatch), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
@@ -68,9 +68,9 @@ WebGL after a test with sound: one worker per test.
 3. `npm run push`: rebase, push, again if main moved. Then `gh run watch`, then the full tier.
 
 ## Hermetic
-Every e2e is sealed (e2e/fixtures.ts header; import Playwright from it). The clock is pinned at `PINNED_DATE`
-(Wednesday noon, clear; `?date=` wins; `ownClock`); ambient life off (`ambient: 'on'`, `?awake`); the tests' relay
-uses `island.now()` / `rec.now()`. No network (`page.route`; unit: src/no-network.setup.ts), no `Math.random` (pin
+Every e2e is sealed (e2e/fixtures.ts header; import Playwright from it). The clock pinned at `PINNED_DATE` (Wednesday
+noon, clear; `?date=` wins; `ownClock`); ambient life off (`ambient: 'on'`, `?awake`); the tests' relay uses
+`island.now()` / `rec.now()`. No network (`page.route`; unit: src/no-network.setup.ts), no `Math.random` (pin
 `?seed=`…), a context per test, no service workers, silent audio. Island taps are frame-locked (`tapAt`); after a goto
 wait with `islandUp`.
 
@@ -117,9 +117,10 @@ components/map/gl.ts `removeMap`.
 
 ## Load budget
 `npm run build` ends with `scripts/load-budget.ts`: first load ≤ 355 KB JS and 70 KB CSS gzipped, with no three.js,
-MapLibre or feature sheet (the island scene's taps, balloons, phrase picker and board load beside the 3D island); precache ≤ 3.6 MiB (the museum and the editor carried once used, not precached); plus share page, `/gym`, `/money` ([finance](../finance.md#budgets)) and
-English caps. CI's Node 24 gzips ~0.4 % larger than a Mac's Homebrew Node: check a cap with `npx node@24
-scripts/load-budget.ts`. Timing: [perf.md](perf.md#measuring).
+MapLibre or feature sheet (the scene's taps, balloons, phrase picker and board load beside the 3D island); precache
+≤ 3.6 MiB (the museum and editor carried once used); caps for the share page, `/gym`, `/money`
+([finance](../finance.md#budgets)) and English. CI's Node 24 gzips ~0.4 % larger than Homebrew's: check a cap with
+`npx node@24 scripts/load-budget.ts`. Timing: [perf.md](perf.md#measuring).
 
 ## Unused assets
 `npm run unused` (read-only: safe/used/unsure); confirm with `npm run unused:probe -- <port> /tmp/seen.txt` against
@@ -128,6 +129,6 @@ scripts/load-budget.ts`. Timing: [perf.md](perf.md#measuring).
 ## The iOS Simulator check (the real target, on the Mac)
 `npm run ios:check` (island frames, けんこう, ごはん, errors and shots in `test-results/ios-sim/`) and `npm run ios:indoor`
 (tent, houses, museum, shop). On demand. `--money`: お金's pages and forms by touch (a local build: never the live relay).
-The software keyboard never comes up under WebDriver (iOS 26.5). For a keyboard shot: a same-origin page sets
-`e2e.testMode`, `xcrun simctl openurl` opens the page, I/O → Keyboard → Connect Hardware Keyboard off (⇧⌘K; a menu
-click does nothing), a click in the Simulator's window taps, `xcrun simctl io <udid> screenshot` takes the keyboard too.
+The software keyboard never comes up under WebDriver. For a keyboard shot: a same-origin page sets `e2e.testMode`,
+`xcrun simctl openurl` opens it, ⇧⌘K turns Connect Hardware Keyboard off (the menu click does nothing), a click in the
+Simulator's window taps, `xcrun simctl io <udid> screenshot` takes the keyboard too.

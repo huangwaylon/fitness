@@ -1,8 +1,7 @@
 # Health sync (iOS Shortcut)
 
-Each iPhone sends its daily activity and body numbers to the record ([backend.md](../backend.md#ingest)) whenever an
-app used daily (LINE) opens: Health is readable only while unlocked. Set up once per phone. **[U]** = unverified on a
-real phone.
+Each iPhone sends its daily activity and body numbers to the record ([backend.md](../backend.md#ingest)) when a daily
+app (LINE) opens: Health is readable only while unlocked. Set up once per phone. **[U]** = unverified on a real phone.
 
 ## 1. What the Shortcut sends
 `POST https://island-fund-relay.island-fund-relay.workers.dev/api`, Request Body **JSON**, no headers: `key` (`KEY_A`
@@ -22,8 +21,8 @@ example body).
 | `body_mass_index` | `0` = none; 10–60 | `bmi` |
 | `lean_body_mass` | **kg**, `0` = none; 10–150 | `lean_kg` |
 
-Lists are optional (at least one); a list whose length differs from `dates` is dropped with a warning. Two step lists
-because Find Health Samples sums every source. Re-sending is harmless. Reply `{"ok":true,"metrics":8}` plus `skipped`
+Lists are optional (at least one); one whose length differs from `dates` is dropped with a warning. Two step lists:
+Find Health Samples sums every source. Re-sending is harmless. Reply `{"ok":true,"metrics":8}` plus `skipped`
 / `warnings`; errors: [runbook §5](runbook.md#5-when-sync-fails).
 
 ## 2. Build the Shortcut

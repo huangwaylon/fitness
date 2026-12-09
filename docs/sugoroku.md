@@ -1,16 +1,15 @@
 # 英語すごろく
 
-A team board game for 2–3 of us, passed round one phone (1台を回して) or each on their own (それぞれのスマホで): roll, move,
+A team board game for 2–3, on one phone passed round (1台を回して) or each on their own (それぞれのスマホで): roll, move,
 do the English the space asks. A1–A2; never "incorrect"; one team total toward a goal, never a ranking
 ([decisions](decisions.md#english-and-food-data)). English Study's third tab; code `app/src/lib/sugoroku/`. Players are
 their island characters.
 
 ## Rules
-- **Seats**: 2–3 (the guest too), each its own level (`game.ts LEVEL`: what its spaces ask); first seat from the seed
-  (`wire.ts firstSeat`). **Length** (`ROUND_CAP`): 短い (someone home, or round 7), 普通 (someone home), 長い (everyone
+- **Seats**: 2–3 (the guest too), each its own level (`game.ts LEVEL`: what its spaces ask); first seat from the seed. **Length** (`ROUND_CAP`): 短い (someone home, or round 7), 普通 (someone home), 長い (everyone
   home, ≤ 20 rounds).
-- **The board** (`board.ts`, `layout.ts`, `family.ts`): generated from the layout seed, so every phone builds the same;
-  every route 37–45 steps (`problems`). Change the generator, bump `GEN` (`layout.test`'s golden hash).
+- **The board** (`board.ts`, `layout.ts`, `family.ts`): generated from the layout seed, the same on every phone; every
+  route 37–45 steps (`problems`). A generator change bumps `GEN` (`layout.test`'s golden hash).
 - **A turn** (`game.ts`, a pure seeded reducer): roll 1–6; a fork asks; catch-up dice 6+ steps apart (`rollMode`).
   Stones: **ことば** (a word from 8 tiles, `tiles.ts scoreOf`; ヒント's first tap a clue, the second fills it at half
   points), **文** (a line's tiles in order), **絵** (spell the picture: Noto Emoji from its CDN, CSP that path only),
@@ -23,9 +22,9 @@ their island characters.
 `tiles.ts`: Scrabble's spread without Q; a rack is drawn round a seed word (`seeds.json`), so it holds a 5–8 letter word.
 
 ## The 3D board
-`board3d/` (`createBoard3D`, pure `plan.ts`), drawn only while something moves; the game plays on `/sugoroku`
-(`?m=local|online`) with the island unloaded (one WebGL context); a lost context or no WebGL falls to the 2D map.
-Preview `/dev/sugoroku3d?layout=<seed>`.
+`board3d/` (pure `plan.ts`), drawn only while something moves; the game plays on `/sugoroku` (`?m=local|online`) with
+the island unloaded (one WebGL context); a lost context or no WebGL falls to the 2D map. Preview
+`/dev/sugoroku3d?layout=<seed>`.
 
 ## みんなで！ (mini-games)
 Pure logic in `mini/`, screens `components/mini/`. 2–3 marked ことば stones a route; the lander picks one of two

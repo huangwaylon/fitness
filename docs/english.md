@@ -49,25 +49,23 @@ closes. /sugoroku and /speech are pages: their 「‹ 英語」 goes back (`ui-s
 
 ## Catch the line
 聞き取りチャレンジ (`catch.ts`, `CatchRound.svelte` over まとめ, `CatchLine.svelte`): ≤ 2 of the clip's lines not on the
-shelf yet, one at a time on the lesson's player: played with no text, then its tiles tapped in the order heard. A tile
-out of order hops back, the next is placed for them and the line plays again at 0.75×; complete, the line at full speed
-with its tiles lit in time (the reward), then its Japanese. The lines (`catch-build.ts`, in the bank as `catch`, its
-version in the file name): a live question's `line`, one speaker's one sentence of 3–10 words, every word found in order
-in `english-captions/<video>.en.json3` near its segment and said within 6 s; the segment cut from the caption words'
-times; its Japanese the one 「…」 its `said` quotes. **Tiles are chunks**, not words: a weak word (a, the, my, to, of,
-in…) goes with the word after it, ≤ 6 tiles (the shortest weak-ended pair joined), so no tile is a sound an A2 ear can't
-hear alone. 1–2 distractors: a near pair swapped into one chunk (can/can't, him/them, is/was), never a homophone
-(to/too, your/you're), else a word of another line. ~940 lines, 340 of the 400 clips.
+shelf yet, one at a time on the lesson's player: played with no text, its tiles tapped in the order heard. A tile out
+of order hops back, the next is placed and the line replays at 0.75×; complete, the line at full speed with its tiles
+lit in time (the reward), then its Japanese. The lines (`catch-build.ts`, the bank's `catch`, versioned in the file
+name): a live question's `line`, one speaker's one sentence of 3–10 words, every word found in order in
+`english-captions/<video>.en.json3` near its segment and said within 6 s; cut by the caption words' times; its
+Japanese the 「…」 its `said` quotes. **Tiles are chunks**: a weak word (a, the, my, to, of, in…) goes with the next,
+≤ 6 tiles (the shortest weak-ended pair joined), so no tile is a sound an A2 ear can't hear alone. 1–2 distractors: a
+near pair swapped into one chunk (can/can't, him/them, is/was), never a homophone (to/too, your/you're), else a word of
+another line.
 
 ## 聞けたセリフ
-`shelf.ts`, kept per player on the phone (`island.english.caught`: no relay change; each player studies on their own
-phone): every caught line as caught (the line itself, so it plays offline and never shifts under a content edit) and how
-(the day, ×0.75, hints). It comes back 3, 7, then 21 days after last met, ≤ 3 a day, first on home (`ShelfReturn`): full
+`shelf.ts`, kept per player on the phone (`island.english.caught`, never on the relay): every caught line as caught (the
+line itself: it plays offline, never shifts under a content edit) and how (the day, ×0.75, hints). It comes back 3, 7, then 21 days after last met, ≤ 3 a day, first on home (`ShelfReturn`): full
 speed, no text, rebuilt from tiles. **聞けた only when caught first try at full speed with no tile given** on a return
 (replays allowed; the lesson's own catch never counts); its step moves on, and the count only grows. Any other return:
 back in 3 days, nothing said but that. The page (`Shelf.svelte`, home's row): the count, then each card: the line, its
-Japanese, then → now (11/1 ×0.75・ヒント1 › 11/4 そのまま一回で), ▶ its segment. Replaced the self-rated フレーズの復習
-(2026-11-28; its key is cleared, フレーズ's ☆ went with it).
+Japanese, then → now (11/1 ×0.75・ヒント1 › 11/4 そのまま一回で), ▶ its segment.
 
 ## フレーズ
 **The deck** (`catalog.ts deckOf`): a live B1 question's `use`, segment ≤ 15 s, one card per phrase, in `SHARDS` (12)

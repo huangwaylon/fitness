@@ -6,8 +6,8 @@ menu entry: [design.md "すがた"](design.md#sugata).
 
 ## Who is drawn
 A **player** (`player3d/player3d.ts` createPlayer) or a **villager** (`villager3d` createVillager, the `villager`
-pref); both are a `Villager3D`. `person3d/person3d.ts` builds a person's look (`store/look.ts` lookOf) and swaps it when
-the key changes. Members wear their player by default, the guest its villager until it picks a player look; visitors
+pref), both a `Villager3D`; `person3d/person3d.ts` builds a person's look (`store/look.ts` lookOf), swapped when the key
+changes. Members wear their player by default, the guest its villager until it picks a player look; visitors
 are always villagers.
 
 ## The look

@@ -10,9 +10,8 @@ name (`scripts/nh-folders.ts`).
   material (128 px small, 256 furniture, 512 tent and countdown board), merged, gltfpack, triangles capped (critters
   2,500, visitors 4,000) → `app/static/room/world3d/<kind>/<id>.glb` (cached on first use, never at install).
 - **Then `npm run world3d:ktx2`** (`scripts/world3d-ktx2.ts`): the island draws KTX2 (`world3d/ktx2.ts`, ASTC on
-  iPhone, transcodes in IndexedDB); WebP albedos move to fallback packs `static/room/tex/webp-*.pak`
-  (`scripts/glb-webp.ts`, the only copy; used with `?ktx2=0` or a failure). `world3d/ktx2.test.ts` fails until rerun
-  after a model change; `CAPS` shrinks far-only textures.
+  iPhone, transcodes in IndexedDB); WebP albedos move to fallback packs `static/room/tex/webp-*.pak` (`scripts/glb-webp.ts`,
+  the only copy; for `?ktx2=0` or a failure). `world3d/ktx2.test.ts` fails until rerun; `CAPS` shrinks far-only textures.
 - See-through two-sided parts are two meshes (`world3d/sides.ts`).
 - **Validation:** `node scripts/world3d-sheet.ts [-- --only=bug,fish] [-- --night]` → `/tmp/world3d-assets/`;
   `world3d/assets.test.ts` holds each kind's `budgetKb` and 15 MB in all; the editor's `?check` lists undrawn kinds
@@ -36,14 +35,13 @@ Range).
 
 ## The rooms' catalogue
 `npm run room:models` (`scripts/room-models.ts`; `-- --new`): every NH houseware, miscellaneous, wall, ceiling piece,
-rug, gyroid and catch tank (2,341 pieces, 306 wallpapers, 209 floors); remake patterns (`scripts/room-pattern.ts`);
-critters fitted into tanks (`fitCritter`). **Wallpapers and floors**: overlays flattened (`AlbOry`, `AlbEx`), glow
+rug, gyroid and catch tank; remake patterns (`scripts/room-pattern.ts`); critters fitted into tanks (`fitCritter`). **Wallpapers and floors**: overlays flattened (`AlbOry`, `AlbEx`), glow
 (`Emi`) lit in the dark (engine.ts `glows`). Lamps: `-- --emitters` writes each light's `e`. The outdoor catalogue
 reuses these (docs/island-layout.md "The outdoor catalogue").
 
 ### Room packs
 `scripts/room-packs.ts` (`--unpack` → `.cache/room/`): everything past the starter set and the ずかん's is packed into
-`static/room/pack/<group>[-k].<hash>.pak` (≤ 64 KB; tab icons ≤ 160 KB; ~690 packs), the only copy; places in
+`static/room/pack/<group>[-k].<hash>.pak` (≤ 64 KB; tab icons ≤ 160 KB), the only copy; places in
 `tent/more.json`; fetched whole once (`tent/roomPacks.ts`). A day's stock keeps a pack's pieces together
 (contract/stock.ts `UNITS_FROM`).
 
@@ -54,8 +52,8 @@ arches).
 
 ## Seats and beds
 `npm run room:seats` (`scripts/seat-anchors.ts`, `scripts/room-surfaces.ts` seatOf, bedOf, OVERRIDES) →
-`villager3d/seats3d.json` (the island's, its first load) and `tent/seats-own.json` + `seats-more.json` (the rooms'; tent/seats.ts
-`seatShape`) (seats3d.ts `Shape`); `anchorsOf(shape, place)`, `v.sitAt(anchor)`; `tent/seats.test.ts`
+`villager3d/seats3d.json` (the island's, its first load), `tent/seats-own.json` + `seats-more.json` (the rooms';
+tent/seats.ts `seatShape`; seats3d.ts `Shape`); `anchorsOf(shape, place)`, `v.sitAt(anchor)`; `tent/seats.test.ts`
 checks 4 facings. Lids and moving parts: `tent/lid.ts`, `tent/uses.ts`; bath floors `scripts/inner-floor.ts`.
 
 ## Villagers and visitors
