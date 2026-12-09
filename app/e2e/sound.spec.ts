@@ -54,6 +54,7 @@ async function instrument(page: Page, o: { sound: Record<string, unknown>; noCli
       return play.call(this);
     };
     const AC = window.AudioContext;
+    (window as unknown as { __RealAC: typeof AudioContext }).__RealAC = AC;
     window.AudioContext = class extends AC {
       constructor(o?: AudioContextOptions) {
         super(o);
@@ -67,6 +68,18 @@ const probe = (page: Page) => page.evaluate(() => {
   const p = (window as unknown as { __probe: Probe }).__probe;
   return { plays: p.plays, contexts: p.contexts, playing: p.decks.filter((d) => !d.paused && p.music.has(d.currentSrc)).length };
 });
+
+/** WebKit's audio output there (a context made now has a sample rate): a page still loading on a busy machine opens
+ *  its contexts without one, for seconds (a WebKit or test-machine state, never an iPhone's; the app lets such a context
+ *  go, engine.ts #ensure, and the next tap retries). Read with a context of the test's own (the page's real one, closed
+ *  at once, never counted), so the tap after it is the app's first with an output. */
+const outputReady = (page: Page) =>
+  expect.poll(() => page.evaluate(() => {
+    const c = new (window as unknown as { __RealAC: typeof AudioContext }).__RealAC();
+    const ok = c.sampleRate > 0;
+    void c.close();
+    return ok;
+  }), { message: 'WebKit\'s audio output', timeout: 25_000 }).toBe(true);
 
 /** The hour's file in (the engine's blob of it): a fetch, as slow as the machine's load makes it (WebKit under load
  *  took past the 10 s a poll allows, 2026-12-09), waited for on its own so the checks after it wait on the engine alone. */
@@ -84,13 +97,22 @@ test.describe('the first tap starts the music', () => {
   for (const [prefetched, perSrc] of [[true, false], [false, false], [true, true]] as const) {
     test(`a tap on plain scenery, no click (iOS), ${prefetched ? 'hour prefetched' : 'straight after launch'}${perSrc ? ', strict per-source policy' : ''}`, async ({ page }) => {
       await instrument(page, { sound: { music: true, sfx: false, volume: 0.8 }, noClick: true, perSrc });
+      // straight after launch: the music files held till the tap (the launch's prefetch too), so the tap always finds
+      // the hour not in, however long the wait for the output below
+      let tapped = () => {};
+      if (!prefetched) {
+        const held = new Promise<void>((ok) => (tapped = ok));
+        await page.route('**/audio/music/**', async (r) => (await held, r.continue()));
+      }
       await page.goto('?demo&date=2026-11-04T12:00');
       await expect(page.locator('.if-scene .stage')).toBeVisible();
       // prefetched: the hour's file in (the engine's blob of it), not a time (1.8 s was short of it on the macOS runner)
       if (prefetched) await hourIn(page);
+      await outputReady(page);
       expect((await probe(page)).contexts).toBe(0); // nothing before the tap
       const { x, y } = await sea(page);
       await page.touchscreen.tap(x, y);
+      tapped();
       // (waits on state, not the proof: the gesture checks below say the hour started inside the tap, never refused.
       // Straight after launch its file is fetched from the tap on: in first (the engine's blob of it), then playing; a
       // wall-time cap on the two together ran out under load in WebKit, 2026-12-09)
@@ -114,6 +136,7 @@ test('strict per-source policy, tapped before the file is in: a refused start is
   await page.route('**/audio/music/**', async (r) => (await held, r.continue()));
   await page.goto('?demo&date=2026-11-04T12:00');
   await expect(page.locator('.if-scene .stage')).toBeVisible();
+  await outputReady(page);
   const { x, y } = await sea(page);
   await page.touchscreen.tap(x, y);
   tapped();
