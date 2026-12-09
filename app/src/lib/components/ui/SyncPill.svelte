@@ -32,7 +32,8 @@
   /* the kit's .chip (theme.css: its 44 hit, its press) as a card under the HUD row */
   .sync { gap: 6px; padding: 0 12px 0 9px; border-radius: var(--r-chip); background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-obj); }
   .sync:active { transform: translateY(3px); box-shadow: var(--sh-obj-press); }
-  .sync[aria-disabled='true'] { cursor: default; }
+  /* (同期中 can't act, but stays put: the kit's sunk chip would drop it 2px) */
+  .sync[aria-disabled='true'] { cursor: default; transform: none; }
   .ico { display: inline-flex; color: var(--c-coral); flex: none; }
   /* the waiting count: a small coral-ringed tag */
   .n { padding: 3px 7px; margin-right: -5px; border-radius: var(--r-pill); color: var(--coral-text); box-shadow: inset 0 0 0 1.5px currentColor; }

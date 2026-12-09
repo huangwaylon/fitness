@@ -91,7 +91,8 @@ test('a member adds, ticks and edits items (a note too); the partner’s open sh
   await a.keyboard.press('Escape');
   await a.locator('dialog[open] [data-discard-keep]')[how]();
   await expect(field).toHaveValue('卵 10個');
-  await top(a).locator('[data-todo-save]')[how]();
+  // (the return key in its text field saves, as 保存)
+  await field.press('Enter');
   await expect(texts(b)).toHaveText(['牛乳', '卵 10個']);
   await expect(item(b, '卵 10個').locator('[data-todo-note]')).toHaveText('赤玉\nなければ白');
   await dayAndNight(a, 'todo-list', info.project.name);

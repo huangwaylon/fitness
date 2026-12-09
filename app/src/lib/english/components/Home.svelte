@@ -124,12 +124,12 @@
     <div class="card dense hist">
       <button type="button" class="row go" data-sfx="page" data-en-hist-entry onclick={() => onhistory('[data-en-hist-entry]')}>
         <span class="txt"><span class="name">{s('history')}</span><span class="sub">{s('historySub')}</span></span>
-        <Icon name="chevron-right" size={22} stroke={2.6} />
+        <span class="chev" aria-hidden="true"></span>
       </button>
       <button type="button" class="row go" data-sfx="page" data-en-shelf-entry onclick={onshelf}>
         <span class="txt"><span class="name">{s('shelfTitle')}</span><span class="sub">{s('shelfRowSub')}</span></span>
         <span class="cnt" data-en-shelf-n>{heard}</span>
-        <Icon name="chevron-right" size={22} stroke={2.6} />
+        <span class="chev" aria-hidden="true"></span>
       </button>
     </div>
     <h3 class="sec-label">{s('library')}</h3>
@@ -139,7 +139,7 @@
       {#each upNext as c (c.id)}<ClipRow clip={c} plays={mine.plays.get(c.id)} {onopen} />{/each}
       <button type="button" class="row all" data-sfx="page" data-en-all onclick={onlibrary}>
         <span class="name">{s('seeAll', { n: CLIPS.length })}</span>
-        <Icon name="chevron-right" size={22} stroke={2.6} />
+        <span class="chev" aria-hidden="true"></span>
       </button>
     </div>
   </div>
@@ -162,7 +162,6 @@
   .lib, .hist { flex: none; }
   .all, .go { width: 100%; text-align: left; }
   .all .name { flex: 1; min-width: 0; font-weight: 700; }
-  .all :global(svg), .go :global(svg) { color: var(--text-soft); }
   .go .txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
   .go .name { font: 700 var(--fs-body)/1.3 var(--font-ui); }
   .go .sub { font-size: var(--fs-s); color: var(--text-soft); }

@@ -38,6 +38,9 @@ test('the phone layout: the plan full-bleed, the bar, the dock, every control a 
       expect(b.right, sel).toBeLessThanOrEqual(393);
     }
   }
+  // (3D's hit: a tap 5px over and under its drawn chip still lands on it, its ::after)
+  const d3 = (await page.locator('[data-show3d]').boundingBox())!;
+  for (const y of [d3.y - 5, d3.y + d3.height + 5]) expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-show3d]'), [d3.x + d3.width / 2, y] as const)).toBe(true);
   // the palette and 島 as sheets over the plan; ✕ closes
   await page.locator('[data-dock="place"]').tap();
   await expect(page.locator('[data-sheet="palette"] [data-kind="oak"]')).toBeVisible();

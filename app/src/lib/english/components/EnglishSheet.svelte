@@ -71,7 +71,8 @@
     if (!ask) return;
     levels.reset();
     if (ask.arg === 'game') tab.current = 'game';
-    else ((tab.current = 'home'), (levels.stack = [{ k: 'settings' }]));
+    // (back from /speech: ⚙'s level over the tab it was opened on, as remembered)
+    else levels.stack = [{ k: 'settings' }];
   });
   const top = $derived(levels.top);
   /** The lesson on top, or under 聞けたセリフ / フレーズ pushed from it (kept, unseen). */

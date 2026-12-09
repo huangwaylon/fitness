@@ -1,5 +1,5 @@
 // The speech test (docs/speech-test.md): reached from English Study's ⚙, its sentences stepped through to 自由に話す
-// and round, ‹ back to English Study's home (the demo has no key: 録音 off with its note). Paired, with
+// and round, ‹ back to English Study's tab it came from (the demo has no key: 録音 off with its note). Paired, with
 // the island's sound on (its audio session 'ambient', which WebKit refuses the mic under) and the mic stood in
 // (e2e/mic.ts): a take recorded, sent as a 16 kHz WAV and shown; a refusal says why. The logic tier.
 import { expect, test, type Page } from './fixtures.ts';
@@ -9,10 +9,12 @@ import { heldFor, liveTracks, micAsks, speechRelay, standInMic } from './mic.ts'
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
-test('the speech test from English Study’s ⚙: 音声認識テスト opens it, its sentences, 「‹ 英語」 back to English Study’s ⚙ (history as it was)', async ({ page }) => {
+test('the speech test from English Study’s ⚙: 音声認識テスト opens it, its sentences, 「‹ 英語」 back to English Study’s ⚙ on the tab it came from (history as it was)', async ({ page }) => {
   await page.goto('?demo');
   await islandUp(page);
   await fromMenu(page, 'english', 'tap');
+  // (from すごろく's tab, where its speaking step sends one: back on it after)
+  await page.locator('dialog[open] [data-en-tab="game"]').tap();
   const was = await page.evaluate(() => history.length);
   await page.locator('dialog[open] [data-en-gear]').tap();
   await page.locator('dialog[open] [data-en-speech]').tap();
@@ -30,10 +32,11 @@ test('the speech test from English Study’s ⚙: 音声認識テスト opens it
   await sp.getByRole('button', { name: '英語に戻る' }).tap();
   await expect(page.locator('dialog[open] [data-english] [data-en-settings]')).toBeVisible();
   expect(new URL(page.url()).searchParams.has('from')).toBe(false);
-  // (history.back(): no stray entry; its ‹ back to home)
+  // (history.back(): no stray entry; its ‹ back to すごろく's menu, the tab it was opened on)
   expect(await page.evaluate(() => history.length)).toBe(was + 1);
   await page.locator('dialog[open] [data-en-settings] [data-nav-back]').tap();
-  await expect(page.locator('dialog[open] [data-english] [data-en-home]')).toBeVisible();
+  await expect(page.locator('dialog[open] [data-english] [data-sugoroku]')).toBeVisible();
+  await expect(page.locator('dialog[open] [data-en-tab="game"]')).toHaveAttribute('aria-selected', 'true');
 });
 
 /** A paired phone with 効果音 on, on /speech, its /stt answering `text` (the first `drop` uploads never reaching it);
