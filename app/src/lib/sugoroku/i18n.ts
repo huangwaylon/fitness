@@ -116,7 +116,7 @@ const S = {
   ok: { ja: 'OK', en: 'OK' },
   homeTitle: { ja: 'あがり！', en: 'Home!' },
   lastRound: { ja: 'この周が最後', en: 'Last round' },
-  end: { ja: '終了する', en: 'End the game' },
+  end: { ja: '終了', en: 'End the game' },
   endAsk: { ja: 'ゲームを終了する？', en: 'End the game?' },
   endNote: { ja: 'ここまでの星で結果を見るよ', en: 'The stars so far make the result' },
   updateApp: { ja: '別のバージョンのアプリで始まったゲームだよ。みんなのスマホでアプリを更新してね', en: 'This game was started on another version of the app. Update the app on every phone' },

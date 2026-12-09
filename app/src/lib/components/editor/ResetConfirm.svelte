@@ -30,7 +30,7 @@
   }
 </script>
 
-<ConfirmSheet name="editor.reset" bind:open title="島を最初の状態に戻しますか？" verb="リセットする" danger disabled={!ok} focusNo sfx="tick" yes="confirm-reset" no="reset-cancel" onyes={reset}>
+<ConfirmSheet name="editor.reset" bind:open title="島を最初の状態に戻しますか？" verb="リセット" danger disabled={!ok} sfx="tick" yes="confirm-reset" no="reset-cancel" onyes={reset}>
   <form class="ask" data-reset-ask onsubmit={(e) => (e.preventDefault(), reset())}>
     <div class="resetti" data-resetti>
       <img src={staticUrl('room/npc/resetti.webp')} alt={t('cast.name.resetti')} width="56" height="56" />

@@ -429,11 +429,11 @@
 </Sheet>
 
 <!-- the asks: ConfirmSheets (no ✕, キャンセル + the verb; docs/design.md "Forms and confirms") -->
-<ConfirmSheet name="gym.stop" bind:open={askStop} title={t('gym.ctl.stopAsk')} verb={t('gym.ctl.stop')} danger focusNo sfx="toggle-off" onyes={() => ((askStop = false), void send({ a: 'pause' }))}>
+<ConfirmSheet name="gym.stop" bind:open={askStop} title={t('gym.ctl.stopAsk')} verb={t('gym.ctl.stop')} danger sfx="toggle-off" onyes={() => ((askStop = false), void send({ a: 'pause' }))}>
   <p class="ask"><Phrases text={t('gym.ctl.stopNote')} /></p>
 </ConfirmSheet>
 
-<ConfirmSheet name="gym.reset" bind:open={askBulkReset} title={t('gym.bulk.resetAsk', { n: picked.length })} verb={t('gym.bulk.resetYes')} danger focusNo onyes={() => ((askBulkReset = false), void bulk('reset'))}>
+<ConfirmSheet name="gym.reset" bind:open={askBulkReset} title={t('gym.bulk.resetAsk', { n: picked.length })} verb={t('gym.bulk.resetYes')} danger onyes={() => ((askBulkReset = false), void bulk('reset'))}>
   <p class="ask"><Phrases text={t('gym.bulk.resetNote', { n: selAnnounced })} /></p>
 </ConfirmSheet>
 

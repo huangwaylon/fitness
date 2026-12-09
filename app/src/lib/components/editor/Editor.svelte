@@ -587,8 +587,8 @@
     const ripe = `（熟した株 ${r.ripe}）`;
     fieldAsk = {
       ...(r.gone
-        ? { title: '畑を消しますか？', verb: '消す', text: `${r.fields > 1 ? '選んだ畑' : 'この畑'}には ${r.n}株あります${ripe}。消すと株は畑の外に残ります。` }
-        : { title: '畑を小さくしますか？', verb: '小さくする', text: `小さくすると ${r.n}株が畑の外に残ります${ripe}。` }),
+        ? { title: '畑を消しますか？', verb: '削除', text: `${r.fields > 1 ? '選んだ畑' : 'この畑'}には ${r.n}株あります${ripe}。消すと株は畑の外に残ります。` }
+        : { title: '畑を小さくしますか？', verb: '縮小', text: `小さくすると ${r.n}株が畑の外に残ります${ripe}。` }),
       go: () => {
         const now = make();
         if (now) go(now);
@@ -905,7 +905,7 @@
 {#if picking}<HomePicker bind:open={picking} who={me} />{/if}
 <ResetConfirm bind:open={confirmReset} onconfirm={resetAll} />
 <!-- (navNoDraft: the editor's fields are on the page, not in a sheet, each change applied at once: nothing to lose) -->
-<ConfirmSheet name="editor.field" bind:open={fieldAskOpen} onclose={() => fieldAskRev++} label={fieldAsk?.title ?? ''} title={fieldAsk?.title} verb={fieldAsk?.verb ?? ''} danger focusNo sfx="tick" yes="field-ask-yes" no="field-ask-no" onyes={() => ((fieldAskOpen = false), fieldAsk?.go())}>
+<ConfirmSheet name="editor.field" bind:open={fieldAskOpen} onclose={() => fieldAskRev++} label={fieldAsk?.title ?? ''} title={fieldAsk?.title} verb={fieldAsk?.verb ?? ''} danger sfx="tick" yes="field-ask-yes" no="field-ask-no" onyes={() => ((fieldAskOpen = false), fieldAsk?.go())}>
   <div class="field-ask" data-field-ask>
     <p><Phrases text={fieldAsk?.text ?? ''} /></p>
     <p class="small">畑の外の株は、お店の「畑の外の株」から苗に戻せます。</p>

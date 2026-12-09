@@ -934,7 +934,7 @@
   </div>
 </Sheet>
 
-<ConfirmSheet name="tent.clear" bind:open={clearAsk} title={t('tent.clearTitle')} verb={t('tent.clear')} danger sfx="tick" onyes={() => ((clearAsk = false), doClear())}>
+<ConfirmSheet name="tent.clear" bind:open={clearAsk} title={t('tent.clearTitle')} verb={t('tent.clearYes')} danger sfx="tick" onyes={() => ((clearAsk = false), doClear())}>
   <p class="clear-note">{t('tent.clearNote', { n: room.pieces.length })}</p>
 </ConfirmSheet>
 

@@ -498,11 +498,11 @@
   groups={[[paused ? { id: 'start', label: t('its.ctl.start'), off: running || noDates || viewOnly } : { id: 'stop', label: t('its.ctl.stop'), off: running || viewOnly }]]}
   onpick={(id) => (id === 'start' ? void run('start') : void tick().then(() => (askStop = true)))} />
 
-<ConfirmSheet name="its.stop" bind:open={askStop} title={t('its.stop.ask')} verb={t('its.stop.yes')} danger focusNo onyes={() => ((askStop = false), void run('stop'))}>
+<ConfirmSheet name="its.stop" bind:open={askStop} title={t('its.stop.ask')} verb={t('its.stop.yes')} danger onyes={() => ((askStop = false), void run('stop'))}>
   <p class="ask"><Phrases text={t('its.stop.note')} /></p>
 </ConfirmSheet>
 
-<ConfirmSheet name="its.overwrite" bind:open={askOverwrite} title={t('its.overwrite.title')} verb={t('its.overwrite.yes')} danger focusNo onyes={() => ((askOverwrite = false), overwrite())}>
+<ConfirmSheet name="its.overwrite" bind:open={askOverwrite} title={t('its.overwrite.title')} verb={t('its.overwrite.yes')} danger onyes={() => ((askOverwrite = false), overwrite())}>
   <p class="ask"><Phrases text={t('its.overwrite.note')} /></p>
 </ConfirmSheet>
 

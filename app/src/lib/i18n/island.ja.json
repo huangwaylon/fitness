@@ -58,7 +58,7 @@
   "wallet.title": "ベル",
   "wallet.rewards": "ごほうび",
   "wallet.after": "{name}のベル",
-  "wallet.buyTitle": "買い物",
+  "wallet.buyTitle": "買いますか？",
   "wallet.buy": "買う！",
   "wallet.bought": "{label}を買いました！ −{bells}",
   "wallet.short": "ベルが足りません",

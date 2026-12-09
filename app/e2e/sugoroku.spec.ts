@@ -1,6 +1,6 @@
 // 英語すごろく (docs/sugoroku.md): English Study's third tab, すごろく; a new game for the two members, one at むずかしい;
 // turns play through (the dice, the fork's 遠回り, then the space's ことば with ヒント and これにする, ぶん and 絵 tapped in any order till 答えはこれ); the game
-// resumes after a reload; ⋯'s 終了する shows the results. A game plays on its own screen (/sugoroku: the 3D board). The logic tier.
+// resumes after a reload; ⋯'s 終了 shows the results. A game plays on its own screen (/sugoroku: the 3D board). The logic tier.
 // Hermetic: each game's seed is pinned (`?sgSeed=`, test mode only), so its board, dice and stones are the same every
 // run and each turn's phases are asserted, not probed. Taps, so the spec runs in WebKit too (`--project webkit`).
 import { expect, test, type Page } from './fixtures.ts';
@@ -122,7 +122,7 @@ test('a game for two at two levels: the board, turns, 終了, the results', asyn
   await playTurn(page, ['sentence']);
   await playTurn(page, ['fork', 'picture']);
 
-  // ⋯ → 終了する (asked once more), the results: a winner and the words made
+  // ⋯ → 終了 (asked once more), the results: a winner and the words made
   await sheet(page).locator('[data-sg-menu]').tap();
   await sheet(page).locator('dialog[open] [data-sg-end]').tap();
   // (passed round: the stars so far, the leaf verb)
@@ -244,7 +244,7 @@ test('on two phones: A starts a game for A and B, B is invited and joins, each p
   await a.bringToFront();
   await expect(sheet(a).locator('[data-sg-team]')).toHaveAttribute('data-sg-team', (await sheet(b).locator('[data-sg-team]').getAttribute('data-sg-team'))!);
   await expect(sheet(a).locator('[data-sg-spin]')).toBeVisible();
-  // ⋯ → 終了する online: everyone's game ends, so the verb is the danger one and the note says so
+  // ⋯ → 終了 online: everyone's game ends, so the verb is the danger one and the note says so
   await sheet(a).locator('[data-sg-menu]').tap();
   await sheet(a).locator('dialog[open] [data-sg-end]').tap();
   await expect(a.locator('[data-sg-end-note]')).toHaveText('全員のゲームが終わるよ');

@@ -58,7 +58,7 @@
   "wallet.title": "Bells",
   "wallet.rewards": "Treats",
   "wallet.after": "{name}'s Bells",
-  "wallet.buyTitle": "Buy a treat",
+  "wallet.buyTitle": "Buy this?",
   "wallet.buy": "Buy it!",
   "wallet.bought": "Bought {label}! −{bells}",
   "wallet.short": "Not quite enough Bells yet…",

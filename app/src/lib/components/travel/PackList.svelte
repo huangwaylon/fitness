@@ -233,7 +233,7 @@
 <!-- 編集's sheets: the app's alone (the viewer's list is read-only) -->
 {#if store}
   <ActionSheet name="pack.acts" bind:open={acting} title={targetName} groups={actions} onpick={picked} />
-  <ConfirmSheet name="pack.ask" bind:open={asking} title={askTitle} verb={ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct')} danger focusNo onyes={yes}>
+  <ConfirmSheet name="pack.ask" bind:open={asking} title={askTitle} verb={ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct')} danger onyes={yes}>
     {#if askNote}<p class="ask"><Phrases text={askNote} /></p>{/if}
   </ConfirmSheet>
   <Sheet bind:open={formOpen} title={formTitle} focusField name="pack.form" dirty={() => !!form && form.text !== was}

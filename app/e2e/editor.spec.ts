@@ -120,7 +120,7 @@ test('the side panels in Japanese: the check, its badge, my home; the palette’
 
 // the user, 2026-11-09: anyone may reset the island (the guest too), once 「リセット」 is typed
 for (const as of ['A', 'G'] as const)
-  test(`the reset (${as}): blocked till 「リセット」 is typed, キャンセル and Esc keep the layout, リセットする resets it`, async ({ page }) => {
+  test(`the reset (${as}): blocked till 「リセット」 is typed, キャンセル and Esc keep the layout, リセット resets it`, async ({ page }) => {
     await openEditor(page, `&as=${as}`);
     const size = () => page.evaluate(() => (window as unknown as { __editor: E }).__editor.layout().objects.size);
     const before = await size();
@@ -131,7 +131,7 @@ for (const as of ['A', 'G'] as const)
     await expect.poll(size).toBe(before + 1);
     await page.keyboard.press('Escape');
     const ask = page.locator('[data-reset-ask]'), yes = page.locator('[data-confirm-reset]'), word = page.locator('[data-reset-word]');
-    // a ConfirmSheet: the question its title, no ✕, キャンセル the default (focused); リセットする off till the word is typed whole
+    // a ConfirmSheet: the question its title, no ✕, キャンセル the default (focused); リセット off till the word is typed whole
     await page.locator('[data-reset]').click();
     await expect(ask).toContainText('置いたものはすべて元に戻ります');
     const dlg = page.locator('dialog[open]', { has: ask });
@@ -156,7 +156,7 @@ for (const as of ['A', 'G'] as const)
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
     expect(await size()).toBe(before + 1);
-    // typed, リセットする: the default island again
+    // typed, リセット: the default island again
     await page.locator('[data-reset]').click();
     await word.fill('リセット');
     await yes.click();

@@ -102,7 +102,7 @@ async function svcRow(sheet: ReturnType<Page['locator']>) {
   return row;
 }
 
-/** ⋯'s 開始, or its 停止 (asked first: 停止する). */
+/** ⋯'s 開始, or its 停止 (asked first: 停止). */
 async function runAct(page: Page, its: ReturnType<Page['locator']>, action: 'start' | 'stop') {
   await its.locator('[data-its-menu]').click();
   await page.locator(`dialog[open] [data-action="${action}"]`).click();
@@ -313,7 +313,7 @@ test('a draft isn’t dropped by a stray ✕, Esc or the ジム tab: each asks f
   await expect(auto).toHaveAttribute('aria-checked', 'false');
   await auto.click();
   const on = page.locator('dialog[open] [data-confirm-yes]');
-  await expect(on).toHaveText('自動で確定する');
+  await expect(on).toHaveText('自動確定');
   await on.click();
   await expect(auto).toHaveAttribute('aria-checked', 'true');
   await expect(auto).toBeFocused();
@@ -402,7 +402,7 @@ test('a poll moving the saved settings under a draft: the notice, 保存 becomes
   await expect(save).toHaveText('上書き保存');
   await save.click();
   const yes = page.locator('dialog[open] [data-confirm-yes]');
-  await expect(yes).toHaveText('上書きする');
+  await expect(yes).toHaveText('上書き');
   const before = calls.length;
   await page.locator('dialog[open] [data-confirm-no]').click();
   expect(calls.length).toBe(before);   // やめる sends nothing

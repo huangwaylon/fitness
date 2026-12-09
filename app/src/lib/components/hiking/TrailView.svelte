@@ -384,7 +384,7 @@
 {/snippet}
 
 {#if trail.user}
-  <ConfirmSheet name="hike.ask" bind:open={asking} title={pick(S.removeAsk, L)} verb={pick(S.remove, L)} danger focusNo onyes={() => ((asking = false), remove())}>
+  <ConfirmSheet name="hike.ask" bind:open={asking} title={pick(S.removeAsk, L)} verb={pick(S.remove, L)} danger onyes={() => ((asking = false), remove())}>
     <p class="ask"><Phrases text={trail.name.ja ?? ""} /></p>
   </ConfirmSheet>
 {/if}
