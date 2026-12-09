@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lastSyncLine, monthHeading, monthLabel, monthName, SYNC_LATE_MS, weekdayOf } from './format.ts';
+import { lastSyncLine, monthHeading, monthLabel, monthName, SYNC_LATE_MS, untilDate, weekdayOf } from './format.ts';
 import { i18n, setLocale } from './index.ts';
 
 // Tokyo is UTC+9: 2026-10-31T06:24Z = 15:24 JST on 10/31.
@@ -37,5 +37,14 @@ describe('monthLabel, monthName and monthHeading (one spelling: health, 記録, 
     await vi.waitUntil(() => i18n.locale === 'en');
     expect([monthHeading('2026-11', '2026-12'), monthHeading('2025-11', '2026-12')]).toEqual(['November', 'November 2025']);
     setLocale('ja');
+  });
+});
+
+describe('untilDate (a link\'s expiry)', () => {
+  it('Tokyo\'s day of the instant, in the locale; nothing for no date', () => {
+    expect(untilDate('2027-11-19T16:00:00Z', 'ja')).toBe('2027/11/20');
+    expect(untilDate('2027-11-19T14:59:00Z', 'en')).toBe('Nov 19, 2027');
+    expect(untilDate('', 'ja')).toBe('');
+    expect(untilDate('soon', 'en')).toBe('');
   });
 });

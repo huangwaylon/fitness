@@ -53,6 +53,7 @@
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/sheets.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
+  import { online } from '#lib/ui-state/online.svelte.ts';
 
   let { me, relay }: { me: 'A' | 'B' | 'G'; relay: Live | null } = $props();
 
@@ -776,18 +777,15 @@
   // the badge: the relay's socket as it is (connected, coming back, offline) and the edits the record hasn't taken yet
   // (the write queue's layout ops: queue.ts; looked at again at each change, each status and every few seconds)
   let connected = $state(false);
-  let online = $state(navigator.onLine);
   // (called at once with the status as it is)
   $effect(() => relay?.onStatus((s) => (connected = s.connected)));
   let tick = $state(0);
   onMount(() => {
-    const on = () => (online = navigator.onLine), t = setInterval(() => tick++, 3000);
-    addEventListener('online', on);
-    addEventListener('offline', on);
-    return () => (clearInterval(t), removeEventListener('online', on), removeEventListener('offline', on));
+    const t = setInterval(() => tick++, 3000);
+    return () => clearInterval(t);
   });
   const unsent = $derived((void week.view, void sent, void tick, void connected, queued().filter((e) => e.type === 'decor').length));
-  const badge = $derived(liveBadge(!!relay && connected, !!relay && online, unsent));
+  const badge = $derived(liveBadge(!!relay && connected, !!relay && online.current, unsent));
 
   const present = (d: KindDef) => !!d.fixed && [...cur.objects.values()].some((o) => o.k === d.k);
   const footText = (o: Obj) => footOf(cur, o).join('×');

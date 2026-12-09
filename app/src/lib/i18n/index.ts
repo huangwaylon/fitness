@@ -4,6 +4,7 @@ import { getContext, setContext } from 'svelte';
 import ja from './ja.json';
 import { applyLocale, i18n, type Locale } from './state.svelte.ts';
 import { swallowed } from '#lib/quiet.ts';
+import { memo } from '#lib/once.ts';
 
 export { i18n, type Locale };
 
@@ -41,10 +42,20 @@ export function setLocale(locale: Locale): void {
 
 type Params = Record<string, string | number | null | undefined>;
 
-/** Strings merged in as they are (the tent's and the catalogue's names: their own loaders, one language each). */
+/** Strings merged in as they are (the bots' English-only pages; perLocaleCatalog's, one language each). */
 export function addCatalog(extra: Record<Locale, Catalog>): void {
   Object.assign(catalogs.ja, extra.ja);
   Object.assign(catalogs.en, extra.en);
+}
+
+/** A catalog of its own per language (a chunk each: the tent's names, the balloon catalogue's), merged in the first
+ *  time a language's is wanted (once; a failed load asked for again): its loader. What reads a name reads it again (t's rev). */
+export function perLocaleCatalog(ja: () => Promise<{ default: Catalog }>, en: () => Promise<{ default: Catalog }>): (locale: Locale) => Promise<void> {
+  const loads = new Map<Locale, Promise<void>>();
+  return (locale) => memo(loads, locale, () => (locale === 'ja' ? ja() : en()).then((m) => {
+    addCatalog(locale === 'ja' ? { ja: m.default, en: {} } : { ja: {}, en: m.default });
+    i18n.rev++;
+  }));
 }
 
 /** A lazily loaded part's own strings (kenkou.ts), merged in once its chunk loads: its Japanese at once, its English

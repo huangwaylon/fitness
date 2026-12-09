@@ -2677,12 +2677,6 @@
       "h": 128,
       "source": "https://nookipedia.com/wiki/File:99k_Bells_NH_Inv_Icon.png"
     },
-    "money/leaf": {
-      "path": "money/leaf.webp",
-      "w": 128,
-      "h": 128,
-      "source": "https://nookipedia.com/wiki/File:Leaf_NH_Icon.png"
-    },
     "presents/diy-recipe": {
       "path": "presents/diy-recipe.webp",
       "w": 96,

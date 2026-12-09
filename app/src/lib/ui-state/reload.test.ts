@@ -1,17 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACTIVATE_WAIT_MS, isChunkError, lazy, newWorker, reloadOnRepeat, reloadUnlessLeaving, RELOAD_WINDOW_MS, safeReload } from './reload.ts';
+import { ACTIVATE_WAIT_MS, doneFor, markDone, isChunkError, lazy, newWorker, reloadOnRepeat, reloadUnlessLeaving, RELOAD_WINDOW_MS, safeReload } from './reload.ts';
 import { version } from '$app/env';
 import { configureLog, markLeaving } from '#lib/sync/log.ts';
+import { configureStorage } from '#lib/sync/storage.ts';
 
 const reload = vi.fn();
 beforeEach(() => {
   // (a reload marks the page leaving: each test's page a fresh one)
   configureLog({ reset: true });
   const store = new Map<string, string>();
-  vi.stubGlobal('sessionStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => void store.set(k, v)
-  });
+  configureStorage({ session: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v), removeItem: (k) => void store.delete(k) } });
   vi.stubGlobal('location', { reload });
 });
 afterEach(() => {
@@ -20,6 +18,14 @@ afterEach(() => {
 });
 
 describe('safeReload', () => {
+  it('one reload a deployed version a session (doneFor / markDone)', () => {
+    expect(doneFor('updateFor', 'v2')).toBe(false);
+    markDone('updateFor', 'v2');
+    expect(doneFor('updateFor', 'v2')).toBe(true);
+    expect(doneFor('updateFor', 'v3')).toBe(false);
+    expect(doneFor('staleFor', 'v2')).toBe(false);
+  });
+
   it('reloads once per window, then again after it', () => {
     expect(safeReload(1_000_000)).toBe(true);
     expect(safeReload(1_000_000 + RELOAD_WINDOW_MS - 1)).toBe(false);
@@ -28,7 +34,7 @@ describe('safeReload', () => {
   });
 
   it('never reloads without storage (no loop guard)', () => {
-    vi.stubGlobal('sessionStorage', { getItem: () => { throw new Error('denied'); }, setItem: () => {} });
+    configureStorage({ session: null });
     expect(safeReload()).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });

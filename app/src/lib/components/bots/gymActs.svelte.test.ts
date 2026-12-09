@@ -77,7 +77,7 @@ describe('postAct', () => {
     const { postAct } = await vi.importActual<typeof import('#lib/gym/config.ts')>('#lib/gym/config.ts');
     const ctl = new AbortController();
     ctl.abort();
-    expect(await postAct({ a: 'pause' }, ctl.signal, 'https://x', 'k'.repeat(32))).toEqual({ ok: false, err: 'aborted', http: null });
+    expect(await postAct({ a: 'pause' }, ctl.signal, 'https://x', 'k'.repeat(32))).toEqual({ ok: false, err: 'offline', http: null });
     expect(fetch).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });

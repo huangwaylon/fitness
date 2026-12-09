@@ -1,6 +1,7 @@
 // ボット's one shape for every bot (docs/bots.md): a driver reads a bot's status and words it; the tone is
 // health (colour), `needsLook` whether a person must act (the dot's 「!」). Pure: no client, no i18n, so the island's
 // chunk (the HUD's dot, components/bots/summary.svelte.ts) can rank the bots without loading one.
+import type { KeyedMiss } from '#lib/keyed.ts';
 
 /** good 順調, busy 起動中・取得中 (drawn as good), warn 一部不調・遅れ・保留, bad 不調・故障, idle 待機中・停止中・オフ・まだ,
  *  unknown never read (不明). */
@@ -24,6 +25,13 @@ export type VerdictView = Omit<BotVerdict, 'needsLook' | 'act'>;
 
 /** A くわしく row (components/bots/FactList.svelte). */
 export interface Fact { id: string; label: string; value: string; href?: string }
+
+/** keyed.ts's miss in the bots' words (their pages and their logs': its.fail, gym.fail): no key `no_key`, no answer
+ *  (or the caller's abort) `offline`, `timeout`; a status the caller words itself (`http`, the Worker's code). */
+export const botErr = (why: KeyedMiss): string => (why === 'unpaired' ? 'no_key' : why === 'unreached' || why === 'aborted' ? 'offline' : why === 'timeout' ? 'timeout' : 'http');
+
+/** A Worker's error code as the log may keep it (a short token), else `http`. */
+export const errCode = (x: unknown): string => (typeof x === 'string' && /^[a-z_]{1,32}$/.test(x) ? x : 'http');
 
 /** A read: the status, or why not (`offline`, `http`, `json`, `no_key`, a Worker's code); a refusal may carry the status. */
 export type BotReply<S> = { ok: true; status: S } | { ok: false; err: string; http: number | null; status?: S | null };

@@ -342,7 +342,6 @@
   .figs dd { margin: 0; font-weight: 600; }
   .file { position: relative; justify-content: flex-start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
-  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(1turn); } }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: if-spin .8s linear infinite; }
   @media (max-width: 359px) { .two { grid-template-columns: 1fr; } }
 </style>

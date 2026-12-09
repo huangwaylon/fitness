@@ -8,6 +8,7 @@
   // language back with the phone's (Japanese, or English when chosen).
   // (no font of its own: the page is the old app's system fonts, components/finance/fin.css)
   import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import MoneyApp from '#lib/components/finance/MoneyApp.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';
   import { loadEnglish, setLocale } from '#lib/i18n/index.ts';
@@ -18,19 +19,11 @@
 
   // every banner on these pages plain, お金's (ui/Toast.svelte `plain`): no island figure, no reaction, no rounded face
   onMount(() => toasts.plainScope());
-  const wideQuery = matchMedia('(min-width: 900px)');
+  const wide = new MediaQuery('(min-width: 900px)');
   // (a computer's mouse or trackpad: a wide iPad held sideways gets the phone's view, and launches its cached shell)
-  const fineQuery = matchMedia('(hover: hover) and (pointer: fine)');
-  let wide = $state(wideQuery.matches);
-  let fine = $state(fineQuery.matches);
-  onMount(() => {
-    const on = () => ((wide = wideQuery.matches), (fine = fineQuery.matches));
-    wideQuery.addEventListener('change', on);
-    fineQuery.addEventListener('change', on);
-    return () => (wideQuery.removeEventListener('change', on), fineQuery.removeEventListener('change', on));
-  });
+  const fine = new MediaQuery('(hover: hover) and (pointer: fine)');
   /** The desk shows: wide, and a fine pointer that hovers. */
-  const desk = $derived(wide && fine);
+  const desk = $derived(wide.current && fine.current);
   // the worker's mark while the desk shows (service-worker/money.ts moneyNav): a desk's reload is the network's page,
   // the deployed build; the phone's launch its cached shell. Its name caches.ts MONEY_DESK's, written out (an import
   // was a shared chunk more in /money's first load; money.test.ts holds them equal).

@@ -22,7 +22,7 @@ test('monthWeeks: a month’s whole weeks, Monday first, the lead and tail marke
 
 test('isoWeekday (Monday 1 … Sunday 7), addDays refuses a malformed date, Tokyo midnight after an instant, clockAt padded or not', () => {
   expect(['2026-11-09', '2026-11-14', '2026-11-15', '1970-01-01', '1969-12-29'].map(isoWeekday)).toEqual([1, 6, 7, 4, 1]);
-  expect(() => addDays('2026-11-9', 1)).toThrow();
+  for (const bad of ['2026-11-9', '', '2026/11/09', '2026-11-09T00:00', ' 2026-11-09', 'abcd-ef-gh']) expect(() => addDays(bad, 1), bad).toThrow();
   const noon = Date.parse('2026-11-09T12:00:00+09:00'), midnight = Date.parse('2026-11-10T00:00:00+09:00');
   expect([tokyoMidnightAfter(noon), tokyoMidnightAfter(midnight)]).toEqual([midnight, midnight + DAY_MS]);
   const early = Date.parse('2026-11-09T02:41:00+09:00');

@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const show = vi.fn();
-vi.mock('./toast.svelte.ts', () => ({ toasts: { show } }));
-// (reload.ts's lazy without its reload: a failed import forgotten, as there)
+// (reload.ts's lazy without its reload: a failed import forgotten, as there; chunkFailed's banner, never a reload)
 vi.mock('./reload.ts', () => ({
-  reloadOnRepeat: async () => false,
+  chunkFailed: async (_n: number, retry: () => void) => (show('offline', 6000, { action: { run: retry } }), false),
   lazy: <T>(load: () => Promise<T>) => {
     let p: Promise<T> | null = null;
     return () => (p ??= load().catch((e: unknown) => ((p = null), Promise.reject(e))));

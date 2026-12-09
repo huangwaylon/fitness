@@ -1,6 +1,6 @@
 // The gym bot's status (docs/bots.md: ボット's ジム tab): the Worker's public GET /status, read
 // as it is (the verdict is decided there; checked with contract/guards.ts), a failed read logged as gym.fail (public:
-// no key, so not lib/keyed.ts), with the page's view helpers so GymPage stays thin (the strip: lib/strip.ts).
+// lib/bots/fetchPublic.ts: keyed.ts open, no key), with the page's view helpers so GymPage stays thin (the strip: lib/strip.ts).
 import { t } from '#lib/i18n/index.ts';
 import { isRec, numOrNull } from '#lib/contract/guards.ts';
 import { chain, stripTicks, type CardStrip, type CellState, type StripCell } from '#lib/strip.ts';

@@ -159,11 +159,6 @@ export function fruitArt(fruit: RingFruit): string {
 }
 
 
-/** Money UI: 'bells' (the Bells bag) or 'leaf'. */
-export function moneyArt(kind: 'bells' | 'leaf'): string {
-  return kind === 'bells' ? 'money/bells' : 'money/leaf';
-}
-
 /** NH reaction-wheel icons (mostly a grey cat face + coloured accents): しずえ's bubble; villagers use
  *  only the colour glyphs among them (`villagerEmote`). */
 export const REACTIONS = [

@@ -121,12 +121,16 @@ export const musicNow = (): { key: string | null; pos: number | null; sched: num
  *  the opening theme before the hour's track (NH's title screen). Before the player is here (a setting turned on
  *  before any tap): kept, and played once it loads. */
 export function setSound(patch: Partial<SoundSettings>): void {
-  if (player) return player.setSound(patch);
+  const prev = takeSettings(patch);
+  if (player) player.settingsChanged(prev);
+  else if (!silent(sound.settings)) void load().then((p) => p.settingsChanged(prev));
+}
+/** `patch` over the settings, kept on the phone; the settings before. */
+export function takeSettings(patch: Partial<SoundSettings>): SoundSettings {
   const prev = sound.settings;
-  const next = sanitize({ ...prev, ...patch });
-  sound.settings = next;
-  saveSound(localKV(), next);
-  if (!silent(next)) void load().then((p) => p.settingsChanged(prev));
+  sound.settings = sanitize({ ...prev, ...patch });
+  saveSound(localKV(), sound.settings);
+  return prev;
 }
 
 /** The scene is covered (world cues wait; cues.ts). */

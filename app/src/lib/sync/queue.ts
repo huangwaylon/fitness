@@ -9,7 +9,7 @@ import { newestLedgers, newestWallets } from './wallets.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
 import { count, log } from './logLite.ts';
 import { swallowed } from '#lib/quiet.ts';
-import { localDateAt } from '#lib/contract/tokyo.ts';
+import { localDateAt } from '#lib/time/dates.ts';
 import { backoffMs } from '../math.ts';
 
 export interface QueuedEvent {

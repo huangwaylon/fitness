@@ -7,7 +7,7 @@ import { untrack } from 'svelte';
 import type { SoundId } from './ids.ts';
 import { Engine, stagePos } from './engine.ts';
 import { HourClock, type Gesture } from './session.ts';
-import { sanitize, saveSound, silent, type SoundSettings } from './settings.ts';
+import { silent, type SoundSettings } from './settings.ts';
 import { AUDIO, hasMusic } from './manifest.ts';
 import { msToNextHour, type Fade } from './hourly.ts';
 import { msToNextEdge, type CutInId } from './events.ts';
@@ -126,10 +126,6 @@ const audible = (): boolean => musicUp(sound.settings) && !!engine?.ctx && !docu
 /** A shared stage's song can be heard on this phone (musicUp, a tap made the context): reactive (sound.settings,
  *  sound.unlocked), for a caption's 🔇. */
 export const musicHeard = (): boolean => musicUp(sound.settings) && sound.unlocked;
-/** A tap that picked a song wants to hear it: ミュージック on here if it's off (K.K.'s pick, a stereo's). */
-export function wantMusic(): void {
-  if (!sound.settings.music) setSound({ music: true });
-}
 
 /** The floor changed (sound.svelte.ts videoFocus, micFocus: a video or the mic has it, the session set there): the
  *  island's audio paused while either has it, else as it was. */
@@ -278,15 +274,6 @@ const hourClock = new HourClock(
   (d) => Math.min(msToNextHour(d), msToNextEdge(d) ?? Infinity)
 );
 
-/** Change settings (from a tap: that tap unlocks audio). Turning a kind on previews it: 効果音 a confirm, ミュージック
- *  the opening theme before the hour's track (NH's title screen). */
-export function setSound(patch: Partial<SoundSettings>): void {
-  const prev = sound.settings;
-  const next = sanitize({ ...prev, ...patch });
-  sound.settings = next;
-  saveSound(localKV(), next);
-  settingsChanged(prev);
-}
 /** The settings went from `prev` to sound.settings (here, or in sound.svelte.ts before this module loaded). */
 export function settingsChanged(prev: SoundSettings): void {
   const next = sound.settings;

@@ -8,21 +8,12 @@
   // news (the harvest). Tap the dumbbell → けんこう (the health popup); a tree → its popup; the partner → a high-five; the say button (bottom right) → the phrase picker.
   import { onDestroy } from 'svelte';
   import { lazyComponent } from '#lib/ui-state/lazyComponent.svelte.ts';
+  import { anyLazySheetOpen } from '#lib/ui-state/lazySheet.svelte.ts';
   import { emit } from '#lib/ui-state/bus.svelte.ts';
   import Bubble from '#lib/components/ui/Bubble.svelte';
   import Hud from '#lib/components/island/Hud.svelte';
   import HudCoins from '#lib/components/island/HudCoins.svelte';
   import { week } from '#lib/store/week.svelte.ts';
-  import { trips } from '#lib/components/travel/open.svelte.ts';
-  import { weddingSheet } from '#lib/components/wedding/open.svelte.ts';
-  import { todoSheet } from '#lib/components/todo/open.svelte.ts';
-  import { hiking } from '#lib/components/hiking/open.svelte.ts';
-  import { placesSheet } from '#lib/components/places/open.svelte.ts';
-  import { english } from '#lib/english/open.svelte.ts';
-  import { kenkou } from '#lib/components/health/open.svelte.ts';
-  import { moneySheet } from '#lib/components/finance/open.svelte.ts';
-  import { botsSheet } from '#lib/components/bots/open.svelte.ts';
-  import { sharesSheet } from '#lib/components/shares/open.svelte.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { t, hostLine } from '#lib/i18n/index.ts';
@@ -49,7 +40,7 @@
   let panelOpen = $state(false);
   let settingsOpen = $state(false);
   /** A full-height sheet is open: the island pauses under it, no coins fly. */
-  const sheetOpen = $derived(panelOpen || kenkou.open || settingsOpen || trips.open || weddingSheet.open || todoSheet.open || hiking.open || placesSheet.open || english.open || moneySheet.open || botsSheet.open || sharesSheet.open);
+  const sheetOpen = $derived(panelOpen || settingsOpen || anyLazySheetOpen());
   /** しずえ's box's height while it shows: the island's say button (bottom right) stands over it. */
   let newsH = $state(0);
 
@@ -129,7 +120,7 @@
   }
 
   // Someone here on a newer app than mine (ui-state/peerVer.ts: what they do may show wrong here): a banner, once a
-  // session; the deploy is taken at the next safe moment (ui-state/update.ts). The live app's relay only (the demo's has none).
+  // session; the deploy is taken at the next safe moment (ui-state/update.svelte.ts). The live app's relay only (the demo's has none).
   let toldNewer = false;
   $effect(() => {
     if (week.demo || !LIVE_URL) return;

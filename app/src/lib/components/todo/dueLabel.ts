@@ -2,7 +2,7 @@
 // its 「… に通知」 line. All Tokyo wall clock (contract/todoDue.ts); dates as the app writes them, 11/24（月）.
 // Pure over `today` (Tokyo `YYYY-MM-DD`) and the strings (todo.*).
 import { dayOf, dueOf, fireAt, type Rem } from '#lib/contract/todoDue.ts';
-import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
+import { clockAt, localDateAt } from '#lib/time/dates.ts';
 import { md, weekdayOf } from '#lib/i18n/format.ts';
 import { t } from '#lib/i18n/index.ts';
 import type { TodoItemView } from '#lib/contract/todo.ts';

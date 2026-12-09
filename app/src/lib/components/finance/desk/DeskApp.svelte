@@ -10,7 +10,7 @@
   import '#lib/i18n/money.ts';
   import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
   import type { FinRules } from '#lib/contract/finRules.ts';
-  import { localDateAt } from '#lib/contract/tokyo.ts';
+  import { localDateAt } from '#lib/time/dates.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
   import { sameData } from '#lib/contract/sameData.ts';
   import { PEOPLE } from '#lib/config/people.ts';
@@ -29,6 +29,8 @@
   import ConfigPanel from './ConfigPanel.svelte';
   import { movePlan, type CatMove, type MoveRows } from './catMove.ts';
   import { finAccent, followAccent } from '../accent.svelte.ts';
+  import { online } from '#lib/ui-state/online.svelte.ts';
+  import { onReturn } from '#lib/ui-state/onReturn.ts';
   import '../fin-palette.css';
 
   const store = new DeskStore();
@@ -89,9 +91,8 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (toast = null), 3200);
   }
-  let online = $state(navigator.onLine);
   // (the network up but the last send never reached the record is Offline too, never Live beside Not sent)
-  const reach = $derived(online && !store.away);
+  const reach = $derived(online.current && !store.away);
   const unsentOps = $derived(store.unsent.reduce((n, b) => n + b.ops.length, 0));
   /** The badge: on (the record read and reachable), wait (reachable, not yet), off; its words with "Not sent (n)". */
   const badge = $derived(!reach ? 'off' : store.status === 'ready' && !store.error ? 'on' : 'wait');
@@ -224,21 +225,14 @@
   onMount(() => {
     void store.load();
     const stopAccent = followAccent();
-    const on = () => (online = navigator.onLine);
-    const back = () => document.visibilityState === 'visible' && (newDay(), idle(), store.status === 'ready') && void store.refreshBack();
+    const back = () => (newDay(), idle(), store.status === 'ready') && void store.refreshBack();
     const minute = setInterval(() => (newDay(), idle()), 60_000);
     const hide = () => document.visibilityState === 'hidden' && url.flush();
-    addEventListener('online', on);
-    addEventListener('offline', on);
-    document.addEventListener('visibilitychange', back);
+    const stopReturn = onReturn(back, { focus: true });
     document.addEventListener('visibilitychange', hide);
-    addEventListener('focus', back);
     return () => {
-      removeEventListener('online', on);
-      removeEventListener('offline', on);
-      document.removeEventListener('visibilitychange', back);
+      stopReturn();
       document.removeEventListener('visibilitychange', hide);
-      removeEventListener('focus', back);
       clearInterval(minute);
       clearTimeout(hintTimer);
       stopAccent();

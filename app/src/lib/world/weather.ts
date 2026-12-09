@@ -13,8 +13,7 @@ import { showAt } from './fireworks.ts';
 import { showerAt } from './meteor.ts';
 import { gameWet, showerNight } from '#lib/contract/wet.ts';
 import { FIREWORKS_FROM, weddingDay } from './wedding.ts';
-import { addDays } from '#lib/time/dates.ts';
-import { ZONE_OFFSET_MS } from '#lib/contract/tokyo.ts';
+import { ZONE_OFFSET_MS, addDays } from '#lib/time/dates.ts';
 
 /** The sky at an hour: fine, cloudy (NH's 曇り: fine for the game's rules, only its look differs; the real weather's),
  *  rain, a downpour, snow. */

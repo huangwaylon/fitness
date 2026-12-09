@@ -10,7 +10,7 @@
   import type { Snippet } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';
-  import type { MonthDay } from '#lib/contract/tokyo.ts';
+  import type { MonthDay } from '#lib/time/dates.ts';
 
   interface Props {
     cells: T[][];

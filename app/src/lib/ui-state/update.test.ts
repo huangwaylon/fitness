@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { COMPAT } from '#lib/contract/compat.ts';
-import { AWAY_MS, doneFor, FRESH_MS, freshUntil, incompatible, inUse, markDone, noteHidden, takeUpdate, typingIn, type InHand, type UpdateState } from './update.ts';
+import { AWAY_MS, FRESH_MS, freshUntil, incompatible, inUse, noteHidden, takeUpdate, typingIn, type InHand, type UpdateState } from './update.svelte.ts';
 import { claimed, watchClaims } from './claims.ts';
 
 const s = (o: Partial<UpdateState>): UpdateState => ({ updated: true, ready: true, incompatible: false, busy: false, hidden: false, fresh: false, ...o });
 
-describe('when a deployed build is taken (update.ts)', () => {
+describe('when a deployed build is taken (update.svelte.ts)', () => {
   it('an ordinary deploy: only in a fresh return (back after a while away, untouched), its worker in, nothing in hand', () => {
     expect(takeUpdate(s({}))).toBe(false);
     expect(takeUpdate(s({ hidden: true })), 'never as the app hides: a quick switch came back to a reloaded app').toBe(false);
@@ -57,20 +57,7 @@ describe('when a deployed build is taken (update.ts)', () => {
   });
 });
 
-describe('the reloads\' guards and the claims (update.ts)', () => {
-  it('one reload a deployed version a session (doneFor / markDone)', () => {
-    const m = new Map<string, string>();
-    vi.stubGlobal('sessionStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) });
-    try {
-      expect(doneFor('island.updateFor', 'v2')).toBe(false);
-      markDone('island.updateFor', 'v2');
-      expect(doneFor('island.updateFor', 'v2')).toBe(true);
-      expect(doneFor('island.updateFor', 'v3')).toBe(false);
-      expect(doneFor('island.staleFor', 'v2')).toBe(false);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
+describe('the reloads\' guards and the claims (update.svelte.ts)', () => {
   it('a newer worker\'s claim asks Kit at once, from the start; one before Kit can is counted for the layout\'s mount', () => {
     const sw = new EventTarget() as unknown as ServiceWorkerContainer;
     const check = vi.fn(() => Promise.resolve(true));

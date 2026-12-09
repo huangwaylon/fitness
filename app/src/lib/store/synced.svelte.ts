@@ -122,7 +122,6 @@ export abstract class Synced<E extends { who: Who }, O extends object, N> {
       try {
         f(n);
       } catch (err) {
-        console.error(`${this.label}:`, err);
         caught(err, `synced.${this.label}`);
       }
     }

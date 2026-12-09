@@ -29,7 +29,7 @@
   import { dayLabel, dueLabel } from './dueLabel.ts';
   import { TODO_NOTE, TODO_TEXT, type TodoItemView } from '#lib/contract/todo.ts';
   import { dayOf, type Rem } from '#lib/contract/todoDue.ts';
-  import { addDays } from '#lib/contract/tokyo.ts';
+  import { addDays } from '#lib/time/dates.ts';
   import type { Who } from '#lib/types.ts';
   import { tick, untrack } from 'svelte';
   import { week } from '#lib/store/week.svelte.ts';

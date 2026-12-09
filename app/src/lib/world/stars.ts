@@ -4,7 +4,7 @@
 // run (sky only, never over the UI), and the wishes' ledger (sceneDay.ts keeps it in localStorage per phone).
 import type { Box } from './geom.ts';
 import { inHours } from './critterBits.ts';
-import { localDateAt, ZONE_OFFSET_MS } from '#lib/contract/tokyo.ts';
+import { localDateAt, ZONE_OFFSET_MS } from '#lib/time/dates.ts';
 
 /** NH's shooting-star hours (Tokyo clock). */
 const STAR_HOURS = [19, 4] as const;

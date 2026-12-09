@@ -11,7 +11,7 @@
   //   <DueFields bind:due bind:rem bind:to me="A" />
   import type { Rem } from '#lib/contract/todoDue.ts';
   import { REMS_DATE, REMS_TIMED } from '#lib/contract/todoDue.ts';
-  import { addDays } from '#lib/contract/tokyo.ts';
+  import { addDays } from '#lib/time/dates.ts';
   import type { Who } from '#lib/types.ts';
   import { GUEST, PEOPLE } from '#lib/config/rules.ts';
   import { week } from '#lib/store/week.svelte.ts';

@@ -274,8 +274,9 @@
 
   /** Dismissed by hand (the backdrop, a swipe, Esc with no ‹): Ⓑ (✕ sounds it through its data-sfx); a sheet closed by its
    *  own button (保存, 買う！) sounds that button instead. */
-  function dismissed(): boolean {
-    if (ondismiss && !ondismiss()) return false;
+  const dismissed = (): boolean => (!ondismiss || ondismiss()) && letGo();
+  /** A half-filled form asks first (false); else Ⓑ (true: the caller closes). */
+  function letGo(): boolean {
     if (unsaved()) {
       asking = () => (open = false);
       return false;
@@ -309,13 +310,10 @@
     esc();
   }
   function esc() {
-    if (!open) return;
-    if (ondismiss && !ondismiss()) return;
+    if (!open || (ondismiss && !ondismiss())) return;
     const back = shownBack();
-    if (back) return void back.click();
-    if (unsaved()) return void (asking = () => (open = false));
-    cue('back');
-    open = false;
+    if (back) back.click();
+    else if (letGo()) open = false;
   }
 
   /** ‹: this closes, the parent (onback) reopens. */

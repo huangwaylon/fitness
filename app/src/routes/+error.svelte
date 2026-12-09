@@ -6,7 +6,7 @@
   import { page } from '$app/state';
   import NookScreen from '#lib/components/ui/NookScreen.svelte';
   import { loadEnglish, t as tr } from '#lib/i18n/index.ts';
-  import { routeOf } from '#lib/ui-state/paths.ts';
+  import { isMoneyPath, routeOf } from '#lib/ui-state/paths.ts';
 
   // the English lines once its catalog is in (it loads lazily; until then nothing is shown twice)
   let en = $state(false);
@@ -14,7 +14,7 @@
   const t = (key: string, params: undefined, l: 'ja' | 'en') => (l === 'en' && !en ? '' : tr(key, params, l));
   const notFound = $derived(page.status === 404);
   const title = (l: 'ja' | 'en') => t(notFound ? 'error.notFound' : 'error.title', undefined, l);
-  const money = $derived(/^\/money(\/|$)/.test(routeOf(page.url.pathname)));
+  const money = $derived(isMoneyPath(routeOf(page.url.pathname)));
 </script>
 
 <svelte:head><title>{tr('app.name')}</title></svelte:head>

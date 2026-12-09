@@ -3,7 +3,7 @@
   // iOS). `whoami` confirms the person; the key is kept in localStorage and sent in each request body.
   import { leave } from '#lib/ui-state/leave.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { keyFromHash, setKey } from '#lib/sync/pairing.ts';
+  import { isKey, keyFromHash, setKey } from '#lib/sync/pairing.ts';
   import { whoami } from '#lib/sync/transport.ts';
   import { isStandalone } from '#lib/standalone.ts';
   import { onMount } from 'svelte';
@@ -16,19 +16,21 @@
   import { withKeyboardInset } from '#lib/components/ui/keyboardInset.svelte.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
+  import { replaceUrl } from '#lib/ui-state/leave.ts';
+  import Icon from '#lib/components/ui/Icon.svelte';
 
   let code = $state('');
   let busy = $state(false);
   let msg = $state('');
   let standalone = $state(true);
 
-  const ready = $derived(/^[0-9a-f]{32,128}$/.test(code));
+  const ready = $derived(isKey(code));
 
   onMount(() => {
     standalone = isStandalone();
     const fromHash = keyFromHash(location.hash);
     if (fromHash) {
-      history.replaceState(history.state, '', location.pathname + location.search); // don't leave the key in the URL
+      void replaceUrl(location.pathname + location.search); // don't leave the key in the URL
       code = fromHash;
       void pair();
     }
@@ -70,7 +72,7 @@
      (data-kb-scroll). No transform and no sticky lift: either would move the button over the art or the field. -->
 <main class="pair sheet-copy" {@attach withKeyboardInset}>
   <button type="button" class="lang" data-sfx="tick" onclick={() => setLocale(i18n.locale === 'ja' ? 'en' : 'ja')}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-globe" /></svg>{i18n.locale === 'ja' ? 'English' : '日本語'}
+    <Icon name="globe" size={18} />{i18n.locale === 'ja' ? 'English' : '日本語'}
   </button>
 
   <div class="port" aria-hidden="true"><OfficialArt key="deco/airport" width="100%" eager /></div>
@@ -121,7 +123,6 @@
     display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: var(--r-btn); background: var(--c-card); color: var(--c-ink);
     box-shadow: var(--sh-obj); font: 700 var(--fs-body)/1 var(--font-ui);
   }
-  .lang svg { width: 18px; height: 18px; }
   .port { width: 220px; margin: 0 auto; }
   /* しずえ's only instruction here: always room for 2 lines, also on compact screens. */
   .pair :global(.talk) { --talk-lines: 2; min-height: calc(var(--pair-host) + 4px); }

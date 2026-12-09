@@ -2,7 +2,7 @@
 // carries the record's `fin_*` rows for a member (never the guest's: contract/guest.ts rowsFor), with this phone's
 // queued events over them (lib/finance/fold.ts); writes go through the same queue as every other tap (week.send).
 import type { FinType } from '#lib/contract/finance.ts';
-import { localDateAt } from '#lib/contract/tokyo.ts';
+import { localDateAt } from '#lib/time/dates.ts';
 import { finFold } from '#lib/finance/fold.ts';
 import { ledgerOf } from '#lib/finance/ledger.ts';
 import { week } from '#lib/store/week.svelte.ts';

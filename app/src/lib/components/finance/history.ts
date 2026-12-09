@@ -2,7 +2,7 @@
 // batch, each group named with what it moved the balance by; the feed paged over finlog; the CSV table. Pure.
 import { finEntryOf, finNet, FINLOG_PAGE_MAX, type FinLogQuery, type FinLogRow } from '#lib/contract/finance.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
-import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
+import { clockAt, localDateAt } from '#lib/time/dates.ts';
 import { formatYen } from '#lib/finance/money.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import type { PersonId } from '#lib/types.ts';

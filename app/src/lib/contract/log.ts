@@ -83,7 +83,7 @@ export const LOG_EVENTS = {
   // coldS: a fresh load's seconds since this phone last hid the app (none: it was shown last, or a reload
   // of ours): a cold open soon after a hide is iOS's background kill (or, as the user does, a swipe closed); vis: the
   // page hidden or shown as it loaded; hr, hrS: the load is the app's own reload at a hide (a deploy taken out of sight,
-  // ui-state/update.ts), that long ago (vis hidden: it ran out of sight; shown, hrS long: only at the next show)
+  // ui-state/update.svelte.ts), that long ago (vis hidden: it ran out of sight; shown, hrS long: only at the next show)
   "app.open": { src: 'c', f: { nav: ['navigate', 'reload', 'back_forward', 'prerender', 'other'], route: LOG_ROUTES, pwa: 'b', w: 'n', h: 'n', dpr: 'n', lt: 'b', q: 'n', qAgeS: 'n', coldS: 'n', vis: ['visible', 'hidden'], hr: 'b', hrS: 'n' } },
   // hid: the page was hidden before it got there (ms then counts time away: left out of the report's cold load)
   "app.ready": { src: 'c', f: { ms: 'n', route: LOG_ROUTES, hid: 'b' } },

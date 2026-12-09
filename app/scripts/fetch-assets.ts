@@ -66,7 +66,6 @@ const SPECS: Record<string, Spec> = {
   'flowers/pink-roses': [128, 'Pink_Roses_NH_Inv_Icon.png'],
   // Money UI.
   'money/bells': [128, '99k_Bells_NH_Inv_Icon.png'],
-  'money/leaf': [128, 'Leaf_NH_Icon.png'],
   // The trees, the hedge's and the campsite's bushes, the campsite, the lamps and the rocks are NH's own models rendered by
   // scripts/models.ts (source "rendered"). The plumeria's are its catalog renders (128 px, trimmed: TRIM), from before NH's model was in the files.
   'bushes/white-plumeria': [128, 'White-Plumeria_Bush_NH_Icon.png'],

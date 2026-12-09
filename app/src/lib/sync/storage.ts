@@ -225,7 +225,28 @@ export const DEVICE = {
   trailPlaces: 'island.trailPlaces',
   /** localStorage: `true` | `false`: the 保存した場所 layer on this phone's other maps (the trail's, the trip's: one
    *  switch, components/map/places/layer.svelte.ts; on by default; unset, trailPlaces's value). */
-  mapPlaces: 'island.mapPlaces'
+  mapPlaces: 'island.mapPlaces',
+  /** localStorage: when this phone last hid the app (ms; gone once it's shown again: sync/log.ts app.open's `coldS`). */
+  hiddenAt: 'island.hiddenAt',
+  /** localStorage: when the app reloaded itself as it was hidden, to take a deploy (ms; ui-state/update.svelte.ts): the next
+   *  load's app.open says so (sync/log.ts `hr`, `hrS`), and its `vis` whether it loaded still hidden (the reload ran out
+   *  of sight) or only once the player was back (iOS froze it first). */
+  hiddenReload: 'island.hiddenReload'
+} as const;
+
+/** sessionStorage: this tab's own small keys about the app's builds (not data: lost, a reload or a guard only resets). */
+export const SESSION = {
+  /** When the app was last hidden (ms; ui-state/update.svelte.ts freshUntil: a return after AWAY_MS is a safe moment; the e2e
+   *  back-dates it). */
+  hiddenAt: 'island.hiddenAt',
+  /** The deployed version a reload at a safe moment was last made for (ui-state/update.svelte.ts doneFor). */
+  updateFor: 'island.updateFor',
+  /** The deployed version a reload at a hide was last made for (a build it can't work with, a chunk lost). */
+  staleFor: 'island.staleFor',
+  /** The deployed version a chunk's failure last reloaded the page for (ui-state/reload.ts reloadUnlessLeaving). */
+  chunkReloadFor: 'island.chunkReloadFor',
+  /** When the app last reloaded itself (ms; ui-state/reload.ts: not twice in RELOAD_WINDOW_MS). */
+  reloadAt: 'island.reloadAt'
 } as const;
 
 /** The island scene's own small keys (not data: losing them only replays a greeting or a balloon). */

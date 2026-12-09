@@ -5,7 +5,7 @@
 // `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
 import type { EventRow } from '#lib/contract/api.ts';
 import type { FinType } from '#lib/contract/finance.ts';
-import { localDateAt } from '#lib/contract/tokyo.ts';
+import { localDateAt } from '#lib/time/dates.ts';
 import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import { DEVICE, getKey, getStoredMe, localKV, storeMe, writeJson } from '#lib/sync/storage.ts';
@@ -20,6 +20,7 @@ import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCach
 import { isFinOp, isLocalePref, type MoneySource } from './source.ts';
 import { readFin } from './readFin.ts';
 import { keepKey, letGo, moneyKey, redeemCode, type Confirm, type PairResult } from './pair.ts';
+import { onReturn } from '#lib/ui-state/onReturn.ts';
 
 /** A background read's floor (a phone shown again, back online). */
 const READ_FLOOR_MS = 30_000;
@@ -82,9 +83,9 @@ class StandaloneMoney implements MoneySource {
       return;
     }
     this.#started = true;
-    addEventListener('online', () => ((this.offline = false), void this.sync()));
     addEventListener('offline', () => (this.offline = true));
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void this.sync(true));
+    // back online: the queue and the rows at once; shown again: the queue, the rows past READ_FLOOR_MS
+    onReturn((why) => void (why === 'online' ? ((this.offline = false), this.sync()) : this.sync(true)));
     if (testModeAsked(new URLSearchParams(location.search))) return this.#startDemo();
     await this.#open();
   }

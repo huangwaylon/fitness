@@ -56,7 +56,7 @@ const warmed = async (page: Page) => {
 
 /** The app hidden (as iOS hides it) and, `away`, shown again as if after 6 minutes (its hide back-dated), again until
  *  the page is a new one: the deploy taken in a fresh return once its worker controls the page and nothing is in hand;
- *  not `away`, hidden only (a build it can't work with is taken as it hides: ui-state/update.ts). One hide a second
+ *  not `away`, hidden only (a build it can't work with is taken as it hides: ui-state/update.svelte.ts). One hide a second
  *  while no navigation of the page's is on its way, never an evaluate during the reload: the old poll hid every few
  *  hundred ms through the reload itself, and on CI's loaded runners (the likeliest cause; not seen in 45 runs here, under
  *  load too) an evaluate that met the page's commit never settled,

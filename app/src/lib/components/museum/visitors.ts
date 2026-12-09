@@ -14,7 +14,7 @@
 //   c.notice(exhibitId, t)  ·  c.nextChange(t, room)
 import type { Personality } from '#lib/villagers/species.ts';
 import { ISLAND_SEED } from '#lib/contract/wet.ts';
-import { ZONE_OFFSET_MS } from '#lib/contract/tokyo.ts';
+import { ZONE_OFFSET_MS } from '#lib/time/dates.ts';
 import { seeded, weighted } from '#lib/random.ts';
 import type { Pt, Rect, Wing } from './plan.ts';
 import { SEA_TANKS } from './seaTanks.ts';

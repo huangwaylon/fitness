@@ -1,7 +1,7 @@
 // Stale-build recovery: after a deploy, a PWA left resident still runs the old build. Its lazy chunks
 // (きろく, the harvest) can 404, and a remembered rejected import() would fail forever. A chunk that isn't fetched
 // forgets the import and, when the deployed build is a newer one, reloads once into it (Safari also keeps a failed
-// import for the page's life, so only a reload retries it); a detected new version is taken at a safe moment (ui-state/update.ts). Each
+// import for the page's life, so only a reload retries it); a detected new version is taken at a safe moment (ui-state/update.svelte.ts). Each
 // only once the new build's service worker controls the page, so the reload is its shell, not the old one again. Not
 // on a page that is leaving: Safari fails every load of a page navigating away, and the reload then took the
 // navigation over (back to this page); leaving, version.json isn't fetched either.
@@ -10,17 +10,20 @@
 import { version } from '$app/env';
 import { leavingNow, log, markLeaving, persistLog } from '#lib/sync/logLite.ts';
 import { quiet } from '#lib/quiet.ts';
+import { toasts } from './toast.svelte.ts';
+import { t } from '#lib/i18n/index.ts';
+import { SESSION, sessionKV } from '#lib/sync/storage.ts';
 
-const KEY = 'island.reloadAt';
 /** One automatic reload per this window: a build that still fails after reloading shows its error instead of looping. */
 export const RELOAD_WINDOW_MS = 30_000;
 
 /** Reloads the page unless it already reloaded itself in the last RELOAD_WINDOW_MS. Returns whether it did. `why`: the
  *  log's `app.reload` (written before the page goes: a reload fires no hidden event). */
 export function safeReload(now = Date.now(), why: Why = 'other'): boolean {
+  const kv = sessionKV();
   try {
-    if (now - Number(sessionStorage.getItem(KEY) ?? 0) < RELOAD_WINDOW_MS) return false;
-    sessionStorage.setItem(KEY, String(now));
+    if (!kv || now - Number(kv.getItem(SESSION.reloadAt) ?? 0) < RELOAD_WINDOW_MS) return false;
+    kv.setItem(SESSION.reloadAt, String(now));
   } catch {
     return false; // no storage: no loop guard, so no automatic reload
   }
@@ -39,6 +42,15 @@ export async function reloadOnRepeat(tries: number, o: { module?: boolean; deplo
   if (tries <= 0 || !navigator.onLine) return false;
   if (await reloadUnlessLeaving(o.deployedNow)) return true;
   return !!o.module && !leavingNow() && navigator.onLine && safeReload(Date.now(), 'chunk');
+}
+
+/** A chunk a tap asked for didn't load (a sheet's: Lazy's `floating`, lazySheet): on a repeat online the page reloaded
+ *  into a newer build (reloadOnRepeat), else the island's banner with もう一度 (`retry`), offline's or a failure's.
+ *  Whether it reloaded. */
+export async function chunkFailed(tries: number, retry: () => void): Promise<boolean> {
+  if (await reloadOnRepeat(tries, { module: true })) return true;
+  toasts.show(t(navigator.onLine ? 'common.loadFailed' : 'panel.sheetOffline'), 6000, { action: { label: t('state.retry'), run: retry } });
+  return false;
 }
 
 type Why = 'update' | 'stale' | 'chunk' | 'other';
@@ -133,7 +145,7 @@ async function deployed(): Promise<string | null> {
   const v = (await deployedJson())?.version;
   return typeof v === 'string' ? v : null;
 }
-/** The deployed build's version.json (its `version` and `compat`: ui-state/update.ts), or null: not asked, offline. */
+/** The deployed build's version.json (its `version` and `compat`: ui-state/update.svelte.ts), or null: not asked, offline. */
 export const deployedInfo = (): Promise<{ version?: unknown; compat?: unknown } | null> => quiet(deployedJson(), 'update.compat', null);
 
 /** Whether a failed import is its file not fetched (a chunk a deploy removed, the network gone), not a module that
@@ -145,8 +157,28 @@ export function isChunkError(e: unknown): boolean {
   return (e instanceof TypeError && /dynamically imported module|importing a module script|module script failed/i.test(m)) || /^Unable to preload CSS/.test(m);
 }
 
-/** sessionStorage: the deployed version a chunk's failure last reloaded the page for (one reload a build). */
-const CHUNK_KEY = 'island.chunkReloadFor';
+/** The deployed version a reload of this kind was last made for (SESSION.updateFor at a safe moment and staleFor at a
+ *  hide, ui-state/update.svelte.ts; chunkReloadFor a chunk's failure): one reload a deployed version a session, so a reload
+ *  served an older shell again (slow, offline, an install that failed) waits for the next launch rather than looping
+ *  (review 11-14 #3). No storage: done (no loop guard, so no automatic reload). */
+export type ReloadKind = 'updateFor' | 'staleFor' | 'chunkReloadFor';
+export function doneFor(kind: ReloadKind, version: string): boolean {
+  try {
+    const kv = sessionKV();
+    return !kv || kv.getItem(SESSION[kind]) === version;
+  } catch {
+    return true;
+  }
+}
+/** Marks it done; false when it can't be kept (then no reload either). */
+export function markDone(kind: ReloadKind, version: string): boolean {
+  try {
+    sessionKV()?.setItem(SESSION[kind], version);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * A chunk failed to load: reload into the deployed build, once, and only if it isn't this one (a reload into the very
@@ -159,17 +191,7 @@ export async function reloadUnlessLeaving(deployedNow: () => Promise<string | nu
   if (leavingNow()) return false;
   const v = await quiet(deployedNow(), 'reload.version', null);
   if (!v || v === running) return false;
-  try {
-    if (sessionStorage.getItem(CHUNK_KEY) === v) return false;
-  } catch {
-    return false;
-  }
-  if (!(await newWorker())) return false;
-  try {
-    sessionStorage.setItem(CHUNK_KEY, v);
-  } catch {
-    return false;
-  }
+  if (doneFor('chunkReloadFor', v) || !(await newWorker()) || !markDone('chunkReloadFor', v)) return false;
   return safeReload(Date.now(), 'chunk');
 }
 

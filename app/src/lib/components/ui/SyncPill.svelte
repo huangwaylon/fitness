@@ -10,6 +10,7 @@
   import { t } from '#lib/i18n/index.ts';
   import { formatSyncTime } from '#lib/i18n/format.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
+  import Icon from './Icon.svelte';
 
   const time = $derived(week.lastSync ? formatSyncTime(week.lastSync, dayKey()) : t('sync.never'));
   // (the view recomputes as a tap is queued and as one is acked: the count follows it; the minute tick for the wait)
@@ -18,33 +19,22 @@
   const label = $derived(week.syncing ? t('sync.syncing') : t('sync.retryLabel', { time }) + (waiting ? t('sync.queuedLabel', { n: waiting }) : ''));
 </script>
 
-{#if week.offline}
-  <button type="button" class="chip" aria-label={label} aria-disabled={week.syncing} data-sfx="sync" data-sync-waiting={waiting} onclick={() => week.refresh({ unpark: true })}>
-    <svg viewBox="0 0 24 24" class:spin={week.syncing} aria-hidden="true"><use href="#i-sync" /></svg>
-    <span aria-hidden="true">{week.syncing ? t('sync.syncing') : t('sync.offline')}</span>
-    {#if waiting && !week.syncing}<span class="n" aria-hidden="true">{t('sync.queued', { n: waiting })}</span>{/if}
-  </button>
-{:else if stuck}
-  <button type="button" class="chip" aria-disabled={week.syncing} data-sfx="sync" data-sync-stuck={stuck} onclick={() => week.refresh({ unpark: true })}>
-    <svg viewBox="0 0 24 24" class:spin={week.syncing} aria-hidden="true"><use href="#i-sync" /></svg>
-    <span>{week.syncing ? t('sync.syncing') : t('sync.stuck', { n: stuck })}</span>
+{#if week.offline || stuck}
+  <button type="button" class="chip sync" aria-label={week.offline ? label : undefined} aria-disabled={week.syncing} data-sfx="sync"
+    data-sync-waiting={week.offline ? waiting : undefined} data-sync-stuck={week.offline ? undefined : stuck} onclick={() => week.refresh({ unpark: true })}>
+    <span class="ico" class:spin={week.syncing}><Icon name="sync" size={14} stroke={2.2} /></span>
+    <span aria-hidden={week.offline || undefined}>{week.syncing ? t('sync.syncing') : week.offline ? t('sync.offline') : t('sync.stuck', { n: stuck })}</span>
+    {#if week.offline && waiting && !week.syncing}<span class="n" aria-hidden="true">{t('sync.queued', { n: waiting })}</span>{/if}
   </button>
 {/if}
 
 <style>
-  .chip {
-    appearance: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    min-height: 32px; padding: 0 12px 0 9px; border-radius: var(--r-chip);
-    background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-obj); font: 700 var(--fs-s)/1 var(--font-ui);
-    position: relative;
-  }
-  /* A 44px tap target around the 32px chip. */
-  .chip::after { content: ''; position: absolute; inset: -6px -4px; }
-  .chip:active { transform: translateY(3px); box-shadow: var(--sh-obj-press); }
-  .chip[aria-disabled='true'] { cursor: default; }
-  svg { width: 14px; height: 14px; color: var(--c-coral); flex: none; }
+  /* the kit's .chip (theme.css: its 44 hit, its press) as a card under the HUD row */
+  .sync { gap: 6px; padding: 0 12px 0 9px; border-radius: var(--r-chip); background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-obj); }
+  .sync:active { transform: translateY(3px); box-shadow: var(--sh-obj-press); }
+  .sync[aria-disabled='true'] { cursor: default; }
+  .ico { display: inline-flex; color: var(--c-coral); flex: none; }
   /* the waiting count: a small coral-ringed tag */
   .n { padding: 3px 7px; margin-right: -5px; border-radius: var(--r-pill); color: var(--coral-text); box-shadow: inset 0 0 0 1.5px currentColor; }
-  .spin { animation: spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { animation: if-spin 1s linear infinite; }
 </style>

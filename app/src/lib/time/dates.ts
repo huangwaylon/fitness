@@ -3,8 +3,9 @@ import type { LocalDate, WeekKey } from '#lib/types.ts';
 import { DATE_RE } from '../contract/api.ts';
 import { DAY_MS, ZONE_OFFSET_MS, addDays, localDateAt, ymd } from '../contract/tokyo.ts';
 
-// (the Tokyo day of an instant and the calendar's steps are the contract's: the record checks dates with them)
-export { DAY_MS, ZONE_OFFSET_MS, addDays, clockAt, isoWeekday, localDateAt, nextDay, prevDay } from '../contract/tokyo.ts';
+// (the Tokyo day of an instant and the calendar's steps are the contract's, the record checks dates with them: every
+// folder that may import time/ takes them from here, contract/ and the folders that may not from contract/tokyo.ts)
+export * from '../contract/tokyo.ts';
 
 /**
  * Parse an ISO instant or a compact-offset timestamp (`2026-11-02 07:15:00 +0900`) to epoch ms. Without an offset

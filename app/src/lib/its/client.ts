@@ -2,8 +2,8 @@
 // POST /its/run and the push routes (POST /its/push/*: lib/its/push.ts), each with this phone's key (the guest's reads the status and pushes; the Worker refuses it 401 on /its/settings and /its/run).
 // Answers are checked (parseStatus, on contract/guards.ts: another version, a proxy's page or garbage is null); a call
 // never throws, and a failure is logged (`its.fail`: the call, the HTTP status, the Worker's error code, the request id;
-// never the key). lib/bots/memberCall.ts, not lib/keyed.ts: the request id (the Worker logs it as `rid=`), a 409's
-// status in the body, and its.fail's code and rid, which keyed.fail doesn't carry. No demo mode:
+// never the key). lib/keyed.ts with a request id (the Worker logs it as `rid=`) and the body read either way (a 409's
+// status in it), logged as its.fail (its code and rid, which keyed.fail doesn't carry). No demo mode:
 // ボット has no 保養所 tab there (the e2e mocks the Worker).
 import {
   BOOKING_KINDS, EVENT_KINDS, INTERVALS_SEC, MAX_NAME, MAX_SITE_NAME, PHASES, PUSH_ROUTES, REASONS, VERDICTS, isDate, isId, isName,
@@ -11,7 +11,9 @@ import {
   type PushEndpointInput, type PushKind, type PushOutcome, type PushSubscribeInput,
   type Reason, type RunInput, type ScanMinute, type Verdict
 } from './contract.ts';
-import { errCode, memberCall } from '#lib/bots/memberCall.ts';
+import { keyed } from '#lib/keyed.ts';
+import { botErr, errCode } from '#lib/bots/types.ts';
+import { getKey } from '#lib/sync/storage.ts';
 import { isRec, numOrNull, strOrNull, strs } from '#lib/contract/guards.ts';
 import { log } from '#lib/sync/log.ts';
 import { ITS_ORIGIN } from '#lib/config/origins.ts';
@@ -122,23 +124,27 @@ type ItsFail = { ok: false; err: string; http: number | null; status: ItsStatus 
 export type PushReply = { ok: true; push: ItsPushStatus } | { ok: false; err: string; http: number | null };
 type Op = 'status' | 'settings' | 'run' | 'push_subscribe' | 'push_unsubscribe' | 'push_test';
 
+/** A call's whole answer waited for this long (`timeout`). */
+const CALL_MS = 20_000;
+
 /** One call: the answer read by `parse` (null: not one), or why not. */
 async function call<T>(op: Op, method: 'GET' | 'PUT' | 'POST', path: string, body: unknown, signal: AbortSignal | undefined, url: string,
   parse: (json: unknown) => T | null): Promise<{ ok: true; value: T } | ItsFail> {
-  const c = await memberCall(`${url}${path}`, method, body, signal); // (a dead signal sends nothing: aborted)
+  // (a dead signal sends nothing: aborted)
+  const c = await keyed(`${url}${path}`, getKey(), { method, cache: 'no-store', json: body, ...(signal ? { signal } : {}), rid: true, read: true, own: true }, CALL_MS);
   let r: { ok: true; value: T } | ItsFail;
-  if (!c.ok) r = { ok: false, err: c.err, http: null, status: null, ...(c.err === 'no_key' || c.err === 'aborted' ? {} : { rid: c.rid }) };
-  else if (c.res.ok) {
-    const v = parse(c.json);
+  if (c.ok) {
+    const v = parse(c.body);
     r = v ? { ok: true, value: v } : { ok: false, err: 'json', http: c.res.status, status: null, rid: c.rid };
-  } else {
-    const o = isRec(c.json) ? c.json : {};
-    r = { ok: false, err: c.res.status === 409 ? 'conflict' : errCode(o.error), http: c.res.status, status: parseStatus(o.status) ?? parseStatus(c.json), rid: c.rid };
+  } else if (!c.res) r = { ok: false, err: botErr(c.why), http: null, status: null, ...(c.rid ? { rid: c.rid } : {}) };
+  else {
+    const o = isRec(c.body) ? c.body : {};
+    r = { ok: false, err: c.res.status === 409 ? 'conflict' : errCode(o.error), http: c.res.status, status: parseStatus(o.status) ?? parseStatus(c.body), rid: c.rid };
   }
   // leaving the page (its abort) is no failure; a refusal the page words and expects: info
   if (!r.ok && r.err !== 'no_key' && !signal?.aborted) {
     const level = r.err === 'offline' || r.err === 'rate_limited' || r.err === 'not_subscribed' ? 1 : 2;
-    log('its.fail', { op, err: r.err, rid: c.rid, ms: c.ms, ...(r.http === null ? {} : { http: r.http }) }, level);
+    log('its.fail', { op, err: r.err, rid: c.rid, ms: c.ms ?? 0, ...(r.http === null ? {} : { http: r.http }) }, level);
   }
   return r;
 }

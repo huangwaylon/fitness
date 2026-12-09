@@ -94,7 +94,7 @@ describe('the synced stores', () => {
     decor.on((n) => heard.push(n.e.id));
     r.hear({ id: 'd000007', at: T0, item: 'tanuki', x: 120, z: 480, f: 0, p: T0, who: 'B', t: T0 });
     expect(heard).toEqual(['d000007']);
-    expect(err).toHaveBeenCalledWith('decor:', expect.any(Error));
+    expect(err).toHaveBeenCalledWith('[synced.decor]', expect.any(Error));
     decor.attach(null, 'A');
     expect(r.subs.size).toBe(0);
     err.mockRestore();

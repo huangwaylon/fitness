@@ -14,8 +14,12 @@ export const quietSink = (fn: (tag: string) => void, err: (e: unknown, tag: stri
 /** Count a swallowed failure (a `catch {}`, an error callback). `tag`: [A-Za-z0-9_.-], at most 32. */
 export const swallowed = (tag: string): void => sink(tag);
 
-/** A thrown bug caught so the rest goes on: the log's `js.error`, its `src` the tag (`live`, `world`, `bus.<event>`). */
-export const caught = (e: unknown, tag: string): void => errSink(e, tag);
+/** A thrown bug caught so the rest goes on: the log's `js.error`, its `src` the tag (`live`, `world`, `bus.<event>`);
+ *  the console's too in dev. The one way to report one. */
+export function caught(e: unknown, tag: string): void {
+  if (import.meta.env?.DEV) console.error(`[${tag}]`, e);
+  errSink(e, tag);
+}
 
 /** `p`, or `fallback` (undefined if none) once it rejects, the failure counted as `swallow:<tag>`. Never rejects. */
 export function quiet<T>(p: Promise<T>, tag: string): Promise<T | undefined>;

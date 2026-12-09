@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { awake, islandActors, online, othersOf, setCast, setEveryoneAwake, setPresence, setPresenceClock, setWoke, sleepIn } from './cast.ts';
+import { awake, islandActors, othersOf, personOnline, setCast, setEveryoneAwake, setPresence, setPresenceClock, setWoke, sleepIn } from './cast.ts';
 import { GRACE_MS, WAKE_MS } from './presence.ts';
 import { configureStorage } from '#lib/sync/storage.ts';
 
@@ -43,7 +43,7 @@ describe('the island’s villagers (whose life is shared: 2026-11-06; awake whil
     setPresenceClock(() => t);
     expect(awake('B')).toBe(false); // (no word from the relay yet, nothing kept)
     setPresence({ connected: true, here: [], gone: { B: 1_000_000 } });
-    expect(online('B')).toBe(true);
+    expect(personOnline('B')).toBe(true);
     expect(sleepIn()).toBe(GRACE_MS);
     at(1_000_000 + GRACE_MS - 1);
     expect(awake('B')).toBe(true);
@@ -77,7 +77,7 @@ describe('the island’s villagers (whose life is shared: 2026-11-06; awake whil
     setPresence({ connected: true, here: [] });
     setWoke('B', 3_000_000 - 5_000);
     expect(awake('B')).toBe(true);
-    expect(online('B')).toBe(false);
+    expect(personOnline('B')).toBe(false);
     expect(islandActors()).toEqual(['mine', 'partner']);
     expect(sleepIn()).toBe(WAKE_MS - 5_000);
     at(3_000_000 - 5_000 + WAKE_MS);

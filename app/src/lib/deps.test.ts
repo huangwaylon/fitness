@@ -20,7 +20,7 @@ const ALLOW: Record<string, string[]> = {
   quiet: [],
   // once.ts: a load done once, a failure let go of (the lazy chunks and tables that don't reload the page)
   once: [],
-  // keyed.ts: a members-only call (the key's header, one failure vocabulary): the bots
+  // keyed.ts: the one HTTP client for the relay's and the bots' routes (the key's header or none, one failure vocabulary)
   keyed: [],
   // units.ts: km or miles, this phone's (the guides, the trails, 保存した場所)
   units: ['sync'],
@@ -193,6 +193,12 @@ describe('src/lib folder boundaries', () => {
     const stale = Object.entries(ALLOW).flatMap(([a, list]) =>
       list.filter((b) => !(spread(list) && DOMAIN.includes(b)) && !edges.some((e) => e.from === a && e.to === b)).map((b) => `${a} → ${b}`));
     expect(stale).toEqual([]);
+  });
+
+  it("Tokyo's calendar one way: a folder that may import time/ takes contract/tokyo.ts's names from time/dates.ts", () => {
+    const tokyo = join(LIB, 'contract', 'tokyo.ts');
+    const bad = [...graph].filter(([f, to]) => to.includes(tokyo) && folderOf(f) !== 'time' && (ALLOW[folderOf(f)] ?? []).includes('time')).map(([f]) => relative(LIB, f));
+    expect(bad).toEqual([]);
   });
 
   it('no folder loop: no folder reaches back to itself through others (but the loops listed, on their way out)', () => {

@@ -13,7 +13,7 @@ import { planAt, undriven, worldAt, type PlanInput, type PlanVillager } from './
 import { DECIDE_MS, SLOT_MS, settledDay, slotAt, slotStart, type DayLatch } from './ambient.ts';
 import { goalMoves } from '#lib/world/wander.ts';
 import { relayOffset } from './ambientClock.ts';
-import { actorOf, awake, online, setEveryoneAwake, setSpans, sleepIn, wakeMs, whoOf, wokeAt, type VillagerActor } from '#lib/ui-state/cast.ts';
+import { actorOf, awake, personOnline, setEveryoneAwake, setSpans, sleepIn, wakeMs, whoOf, wokeAt, type VillagerActor } from '#lib/ui-state/cast.ts';
 import { on } from '#lib/ui-state/bus.svelte.ts';
 import { dayKey, jst, now } from '#lib/time/clock.ts';
 import type { ReactionId } from '../motion/reactions.ts';
@@ -143,7 +143,7 @@ export class IslandLife {
     const pois = ambientPois();
     const v = this.#ctx.view(), day = slotAt(start).date;
     const villager = (w: Who): PlanVillager => {
-      const id = actorOf(w), here = online(w), woke = wokeAt(w);
+      const id = actorOf(w), here = personOnline(w), woke = wokeAt(w);
       const mine = id === 'mine' ? Math.max(steered.mine ?? -Infinity, myLastMove() ?? -Infinity) : steered[id];
       const wakeFrom = woke === undefined ? undefined : this.#fromRelay(woke);
       return {
@@ -307,7 +307,7 @@ export class IslandLife {
       actorOf: (p) => actorOf(p),
       // ambient life's world (island/ambient.ts, ambientPlan.ts worldAt): each member's villager and the guest's while
       // it's awake (asleep: not free, in nothing), present while its person's app is open (mine always, another by the
-      // relay's presence and its grace, cast.ts online; woken by a tap it's in the island's life, not present: its
+      // relay's presence and its grace, cast.ts personOnline; woken by a tap it's in the island's life, not present: its
       // outings are the plan's), where they may wander, the settled day scores; from shared inputs only, so every phone
       // decides the same slot
       world: (date, slot) => {
@@ -316,7 +316,7 @@ export class IslandLife {
       },
       sync: this.#sync,
       // (an outing of a villager nobody's phone moves is the plan's: #sync puts it on its track)
-      outing: (id, stops, together) => (online(whoOf(id)) ? outing(id, stops, together) : false),
+      outing: (id, stops, together) => (personOnline(whoOf(id)) ? outing(id, stops, together) : false),
       visitor: (r) => (presence.beat?.(r), presence.kk?.(r)),
       treeShake: (id) => {
         const w = whoOf(id);

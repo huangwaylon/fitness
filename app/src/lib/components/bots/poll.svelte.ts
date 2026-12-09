@@ -6,6 +6,7 @@
 // itself). `warm()` at mount: no read then, the timer started (a read that just happened elsewhere). Call from a
 // component's script (it owns an $effect).
 import { untrack } from 'svelte';
+import { onReturn } from '#lib/ui-state/onReturn.ts';
 
 /** A read this young isn't restarted by the phone coming back (ms). */
 const FRESH_MS = 5000;
@@ -69,15 +70,11 @@ export function statusPoll(read: (signal: AbortSignal) => Promise<void>, every: 
   function start(): () => void {
     if (warm()) schedule();
     else void refresh();
-    // (not over a read that just began: the page shown as it loads, a WebView's first visibilitychange, read twice)
-    const onVisible = () => document.hidden || (ctl && performance.now() - began < FRESH_MS) || void refresh();
-    document.addEventListener('visibilitychange', onVisible);
-    // (back online: a read now, not at the next poll, so an offline page's last copy is replaced at once)
-    const onOnline = () => document.hidden || void refresh();
-    globalThis.addEventListener?.('online', onOnline);
+    // shown again: not over a read that just began (the page shown as it loads, a WebView's first visibilitychange,
+    // read twice); back online: a read now, not at the next poll, so an offline page's last copy is replaced at once
+    const stop = onReturn((why) => (why === 'shown' && ctl && performance.now() - began < FRESH_MS) || void refresh());
     return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      globalThis.removeEventListener?.('online', onOnline);
+      stop();
       clearTimeout(timer);
       life.abort();
     };

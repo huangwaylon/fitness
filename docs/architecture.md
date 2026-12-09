@@ -102,6 +102,19 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `food-data/` | The food pipeline (Python): `scripts/` builds `out/` from `raw/` (gitignored) and `data_src/` |
 | `english-captions/` | English clip captions tooling |
 
+## Strings (ja/en)
+One rule, four tools, each with its place (`app/src/lib/i18n/`):
+- **`t(key)`**, the default: the flat catalogs `ja.json` (bundled) and `en.json` (its own chunk, loaded the first time
+  English is asked for). A lazy part brings its own with `addStrings` (its English a chunk of its own); a big table per
+  language (the tent's names, the balloon catalogue's) is a `perLocaleCatalog` (one chunk a language, only the one on
+  screen). A subtree shown in one language whatever the app's (ボット's 定期処理, English-only) uses `pinLocale` /
+  `inLocale`.
+- **`pairs(table)`**, an area's own `{ key: { ja, en } }` table beside its code, for English Study, 英語すごろく and the
+  speech test: their copy changes with their content, not the app's chrome. It reads the app's locale only (no
+  `pinLocale`), with its own `{name}` filling; nothing else adopts it.
+- **`jaEn(ja, en)`** for お金's words both its phone (Japanese) and desk (English) views show; a desk-only part writes its
+  English directly ([finance](finance.md)).
+
 ## Comments
 - A file header is at most 3 lines: what the file is, then the doc section for behaviour; never a retold spec or flow.
 - A doc comment states the contract (inputs, units, what null means, invariants), not what the code plainly does.

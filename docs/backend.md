@@ -185,7 +185,7 @@ secret `VAPID_PRIVATE`.
 
 ## Service worker
 `app/src/service-worker/` (rules, cache bounds: `caches.ts`), registered late (`swLate.ts`). A page takes a deploy only
-at a safe moment (`ui-state/update.ts`): back after 5 min away, before its first touch, nothing in hand; on a `COMPAT`
+at a safe moment (`ui-state/update.svelte.ts`): back after 5 min away, before its first touch, nothing in hand; on a `COMPAT`
 break or a lost chunk also as it hides. A worker change must serve the previous build's page. Deploys keep older
 builds' hashed files 3 days (`scripts/deploy-keep.ts`). Navigations serve the cached shell, checked behind
 (`checkShell`; `SHELLS_KEPT`). Cache API: shells, audio, food data, English, offline areas, fonts; IndexedDB

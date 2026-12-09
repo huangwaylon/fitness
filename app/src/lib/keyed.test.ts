@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { keyed } from './keyed.ts';
+import { keyed, open } from './keyed.ts';
 
 const answer = (status: number) => vi.fn(async () => new Response(status === 304 || status === 204 ? null : '{}', { status }));
 afterEach(() => vi.unstubAllGlobals());
@@ -38,11 +38,46 @@ describe('keyed: a members-only call', () => {
     expect(await keyed('https://relay/x', 'k')).toEqual({ ok: false, why: 'unreached', msg: 'Load failed', ms: expect.any(Number) });
     const hang = vi.fn((_: string, init: RequestInit) => new Promise<Response>((_, no) => init.signal!.addEventListener('abort', () => no(init.signal!.reason))));
     vi.stubGlobal('fetch', hang);
-    expect(await keyed('https://relay/x', 'k', {}, 5)).toEqual({ ok: false, why: 'timeout' });
+    expect(await keyed('https://relay/x', 'k', {}, 5)).toEqual({ ok: false, why: 'timeout', ms: expect.any(Number) });
     const ctl = new AbortController();
     const p = keyed('https://relay/x', 'k', { signal: ctl.signal }, 10_000);
     ctl.abort();
-    expect(await p).toEqual({ ok: false, why: 'aborted' });
+    expect(await p).toEqual({ ok: false, why: 'aborted', ms: expect.any(Number) });
+  });
+
+  it('a dead signal sends nothing: aborted', async () => {
+    const f = answer(200);
+    vi.stubGlobal('fetch', f);
+    expect(await keyed('https://relay/x', 'k', { signal: AbortSignal.abort() })).toEqual({ ok: false, why: 'aborted' });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('`json` sent with its Content-Type, `rid` an X-Request-Id returned, `read` the body either way (null when not JSON)', async () => {
+    const f = vi.fn(async () => Response.json({ error: 'stale' }, { status: 409 }));
+    vi.stubGlobal('fetch', f);
+    const r = await keyed('https://relay/x', 'k', { method: 'POST', json: { a: 1 }, rid: true, read: true }, 1000);
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit & { headers: Record<string, string> }];
+    expect(init.body).toBe('{"a":1}');
+    expect(init.headers).toMatchObject({ 'Content-Type': 'application/json', Authorization: 'Bearer k', 'X-Request-Id': expect.stringMatching(/^[0-9a-f]{8}$/) });
+    expect(r).toMatchObject({ ok: false, why: 'failed', body: { error: 'stale' }, rid: init.headers['X-Request-Id'] });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status: 200 })));
+    expect(await keyed('https://relay/x', 'k', { read: true })).toMatchObject({ ok: true, body: null });
+  });
+
+  it('`read`: a body stalled past the deadline is timeout (the deadline the whole answer\'s)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: RequestInit) => {
+      const body = new ReadableStream({ start(ctl) { init?.signal?.addEventListener('abort', () => ctl.error(new DOMException('x', 'AbortError'))); } });
+      return new Response(body, { status: 200 });
+    }));
+    expect(await keyed('https://relay/x', 'k', { read: true }, 20)).toMatchObject({ ok: false, why: 'timeout' });
+  });
+
+  it('open: a public read, no key and no header of ours', async () => {
+    const f = answer(200);
+    vi.stubGlobal('fetch', f);
+    expect((await open('https://bot/status', { cache: 'no-cache' })).ok).toBe(true);
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init).toEqual({ cache: 'no-cache' });
   });
 
   it('the answer timer stops at the headers: a slow body is not cut', async () => {

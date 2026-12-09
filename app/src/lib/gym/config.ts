@@ -3,14 +3,14 @@
 // cooldown, the app's last changes, the last check's open slots, and 📋's words) and POST /gym/act (a change, the select mode's bulk form, or 🔎).
 // Both with this phone's key. The config through lib/keyed.ts (a failure logged as keyed.fail `gym`); an older Worker
 // (no route, no rows) or a key it doesn't take hides the section, no error (the LINE link's
-// key refused: `link`, an old card's, the route says so: routes/gym). The act with its own fetch: an
+// key refused: `link`, an old card's, the route says so: routes/gym). The act through it too, with an
 // X-Request-Id the Worker logs (`rid=`) and the refusal's body (the bot's hint, a 409's config, a 429's Retry-After),
 // a failure logged as gym.fail `act` with the Worker's code. Answers are checked (contract/guards.ts): garbage is a
 // failure, never shown.
 import { getKey } from '#lib/sync/storage.ts';
 import { linkKey } from './linkKey.ts';
 import { keyed } from '#lib/keyed.ts';
-import { errCode, memberCall } from '#lib/bots/memberCall.ts';
+import { botErr, errCode } from '#lib/bots/types.ts';
 import { isNum, isRec, isText } from '#lib/contract/guards.ts';
 import { log } from '#lib/sync/log.ts';
 import { GYM_URL } from './status.ts';
@@ -103,7 +103,7 @@ const CONFIG_MS = 15_000;
  *  began, if it did (early.ts). Never throws. */
 export async function fetchConfig(signal?: AbortSignal, url = GYM_URL, key = linkKey() ?? getKey(), ms = CONFIG_MS): Promise<ConfigReply> {
   const late = AbortSignal.timeout(ms), both = signal ? AbortSignal.any([signal, late]) : late;
-  const r = await keyed(url && `${url}/gym/config`, key, { signal: both, cache: 'no-store' }, undefined, takeEarly('c', url, both, key));
+  const r = await keyed(url && `${url}/gym/config`, key, { signal: both, cache: 'no-store' }, undefined, (s) => takeEarly('c', url, s, key));
   if (!r.ok && r.why === 'refused' && r.res?.status === 401 && key && key === linkKey()) return { ok: false, why: 'link' };
   if (!r.ok) return { ok: false, why: r.why === 'unpaired' || r.why === 'refused' ? 'hide' : r.why === 'failed' ? 'failed' : 'unreached' };
   // (the body under the same deadline: the signal aborts its read too)
@@ -134,14 +134,18 @@ export type ActReply =
 /** The codes the page words itself (the bot's refusals): logged at info, the rest at warn. */
 const EXPECTED = new Set(['stale', 'cooldown', 'running', 'paused', 'mode_off', 'offline', 'day_passed', 'bad_range', 'from_passed', 'from_after_day', 'from_after_window']);
 
+/** An act's whole answer waited for this long (`timeout`). */
+const ACT_MS = 20_000;
+
 /** POST /gym/act with this phone's key. Never throws; the caller's abort is no failure (an act passes none:
  *  components/bots/gymActs.svelte.ts; 今すぐ確認 the page's life). */
 export async function postAct(input: ActInput, signal?: AbortSignal, url = GYM_URL, key = linkKey() ?? getKey()): Promise<ActReply> {
-  const c = await memberCall(`${url}/gym/act`, 'POST', input, signal, key); // (a dead signal sends nothing: aborted)
+  // (a dead signal sends nothing: aborted)
+  const c = await keyed(`${url}/gym/act`, key, { method: 'POST', cache: 'no-store', json: input, ...(signal ? { signal } : {}), rid: true, read: true, own: true }, ACT_MS);
   let r: ActReply;
-  if (!c.ok) r = { ok: false, err: c.err, http: null };
+  if (!c.res) r = { ok: false, err: botErr(c.why), http: null };
   else {
-    const o = isRec(c.json) ? c.json : {};
+    const o = isRec(c.body) ? c.body : {};
     const config = parseConfig(o.config) ?? undefined;
     if (c.res.ok && o.ok === true && config) {
       r = {
@@ -157,7 +161,7 @@ export async function postAct(input: ActInput, signal?: AbortSignal, url = GYM_U
     }
   }
   if (!r.ok && r.err !== 'no_key' && !signal?.aborted) {
-    log('gym.fail', { op: 'act', err: r.err, rid: c.rid, ms: c.ms, ...(r.http === null ? {} : { http: r.http }) }, EXPECTED.has(r.err) ? 1 : 2);
+    log('gym.fail', { op: 'act', err: r.err, rid: c.rid, ms: c.ms ?? 0, ...(r.http === null ? {} : { http: r.http }) }, EXPECTED.has(r.err) ? 1 : 2);
   }
   return r;
 }

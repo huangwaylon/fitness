@@ -10,6 +10,9 @@ export function setKey(key: string, me: Who): void {
   storeKey(key, me);
 }
 
+/** A person's key as typed or kept: 32–128 lowercase hex. */
+export const isKey = (s: string): boolean => /^[0-9a-f]{32,128}$/.test(s);
+
 /** The key from `#key=…` (first open from a shared link), or null. */
 export function keyFromHash(hash: string): string | null {
   const m = /(?:^#|&)key=([0-9a-fA-F]{32,128})(?:&|$)/.exec(hash);

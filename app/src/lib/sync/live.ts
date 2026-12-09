@@ -4,7 +4,8 @@
 // never throws and never waits. Plain TS: the socket, the visibility source and the key are injectable for tests.
 import { LIVE, getKey, getStoredMe, localKV, readJson, remove, sessionKV, writeJson } from './storage.ts';
 import { fnv1a } from '../random.ts';
-import { beforeLeaving, count, log, logError, logId } from './log.ts';
+import { beforeLeaving, count, log, logId } from './log.ts';
+import { caught } from '#lib/quiet.ts';
 import { isLogId } from '../contract/log.ts';
 import { takeWx } from './wx.ts';
 import { LIVE_URL } from './liveUrl.ts';
@@ -1086,15 +1087,15 @@ const sameGone = (a: Gone | undefined, b: Gone | undefined): boolean =>
 
 /** Whether `me`'s partner is among `here`: a member's the other member (never the guest), the guest's either member. */
 export function peerOf(me: Who | null, here: readonly Who[]): boolean {
-  return me === 'G' ? here.some((w) => w !== 'G') : here.includes(me === 'A' ? 'B' : 'A');
+  return me === 'G' ? here.some((w) => w !== 'G') : here.includes(partnerOf(me));
 }
 
+/** `f` run, a throw reported (caught) so the rest goes on. */
 function safe(f: () => void): void {
   try {
     f();
   } catch (e) {
-    console.error('live:', e);
-    logError('error', e, { tag: 'live' });
+    caught(e, 'live');
   }
 }
 

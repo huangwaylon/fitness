@@ -12,6 +12,7 @@ import type { Who } from '#lib/types.ts';
 import { LIVE_V, NEST_GAP_MS, claimOf, isStored, musicAt, musicBeats, musicLive, scopeMaySend, tokyoDayNum, type Gone, type Intent, type MusicRec, type MusicSrc, type Relayed } from '../contract/live-protocol.ts';
 import { peerOf, type Live, type LiveStatus } from './live.ts';
 import { now } from '#lib/time/clock.ts';
+import { caught } from '#lib/quiet.ts';
 
 /** The other tab is there while its hello came within this (it says hello every HELLO_MS). */
 const HELLO_MS = 4000;
@@ -79,7 +80,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
       try {
         f(m);
       } catch (e) {
-        console.error('live (demo):', e);
+        caught(e, 'live.demo');
       }
     }
   };

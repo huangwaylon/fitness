@@ -5,7 +5,7 @@
 // asleep while it's closed (2026-11-09: the same for everyone, no night's sleep); the island's life (ambient life, the
 // meet-ups, ふたりでぜんぶ, the follow, group stretching) is the awake ones'. Set by the island scene (and the tent) as
 // it mounts; plain TS (store/where.svelte.ts reads it too).
-import type { Who } from '#lib/types.ts';
+import { partnerOf, type Who } from '#lib/types.ts';
 import type { Gone } from '#lib/contract/live-protocol.ts';
 import { SCENE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { SPANS, awakeIn, nextTurn, onlineIn, seenSince, type Seen, type Spans } from './presence.ts';
@@ -37,7 +37,7 @@ export function actorOfFor(viewer: Who, w: Who): VillagerActor {
 export function whoOfFor(viewer: Who, id: VillagerActor): Who {
   if (id === 'mine') return viewer;
   if (viewer === 'G') return id === 'partner' ? 'A' : 'B';
-  return id === 'third' ? 'G' : viewer === 'A' ? 'B' : 'A';
+  return id === 'third' ? 'G' : partnerOf(viewer);
 }
 
 /** The actor that draws `w`'s villager here. */
@@ -93,9 +93,9 @@ function restoreSeen(): void {
   clock = DEVICE;
 }
 /** `w`'s person has the island open (mine always; another by the relay, within the grace). */
-export const online = (w: Who): boolean => w === me || everyone || onlineIn(seen, w, clock(), spans);
+export const personOnline = (w: Who): boolean => w === me || everyone || onlineIn(seen, w, clock(), spans);
 /** `w`'s villager is awake (online, or woken under wakeMs() ago): asleep where it stands otherwise. */
-export const awake = (w: Who): boolean => online(w) || awakeIn(seen, woke, w, clock(), spans);
+export const awake = (w: Who): boolean => personOnline(w) || awakeIn(seen, woke, w, clock(), spans);
 /** How long till someone falls asleep by themselves (a grace or a wake running out: ms), or null. */
 export function sleepIn(): number | null {
   const t = clock(), next = everyone ? null : nextTurn(seen, woke, t, spans);

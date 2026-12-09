@@ -2,7 +2,7 @@
 // field (model/farm.ts) and the wet days with today's sky; the scene and a plot's tap read them alike. Nothing here
 // sends (store/farm.svelte.ts does).
 import { CROPS, FARM, isRipe, nextStageAt, seedKey, stageOf, yieldOf, type Farm, type Plot, type WetDay } from '#lib/contract/farm.ts';
-import { localDateAt } from '#lib/contract/tokyo.ts';
+import { localDateAt } from '#lib/time/dates.ts';
 import { shopView } from '#lib/model/shop.ts';
 import { farmOfState, wetOf } from '#lib/model/farm.ts';
 import { layoutPlots } from '#lib/layout/field.ts';

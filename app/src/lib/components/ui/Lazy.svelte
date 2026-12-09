@@ -10,8 +10,7 @@
   // failed, the title bar it will have (the caller's NavBar: its title, ‹ and ✕), so the way back or out is there at
   // once. (A snippet: this, on お金's first load, imports no NavBar.)
   import type { Snippet } from 'svelte';
-  import { lazy, reloadOnRepeat } from '#lib/ui-state/reload.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { chunkFailed, lazy, reloadOnRepeat } from '#lib/ui-state/reload.ts';
   import { t } from '#lib/i18n/index.ts';
   import LoadError from './LoadError.svelte';
 
@@ -30,8 +29,7 @@
     get().then(
       (m) => live && (got = { C: m.default }),
       async () => {
-        if (await reloadOnRepeat(n, { module: true })) return;
-        if (floating) toasts.show(t(navigator.onLine ? 'common.loadFailed' : 'panel.sheetOffline'), 6000, { action: { label: t('state.retry'), run: () => tries++ } });
+        if (floating ? await chunkFailed(n, () => tries++) : await reloadOnRepeat(n, { module: true })) return;
         if (live) got = 'failed';
       }
     );

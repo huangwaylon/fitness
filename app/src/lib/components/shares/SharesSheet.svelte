@@ -12,7 +12,7 @@
   import { untrack } from 'svelte';
   import '#lib/i18n/share.ts';
   import { SHARE_LABEL_MAX, SHARE_PRESETS, shareState, shareUrl, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';
-  import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
+  import { clockAt, localDateAt } from '#lib/time/dates.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { md, weekdayOf, untilDate } from '#lib/i18n/format.ts';
   import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';

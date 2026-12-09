@@ -1,8 +1,7 @@
 <script lang="ts">
   // Money mark (design.md "Official art"): the official Bells bag next to ベル amounts. A drawn coin is the fallback.
-  //   <LeafCoin size={22} />  <LeafCoin size="1.1em" />
+  //   <BellsBag size={22} />  <BellsBag size="1.1em" />
   import OfficialArt from '../characters/OfficialArt.svelte';
-  import { moneyArt } from '#lib/art.ts';
 
   interface Props {
     size?: number | string;
@@ -13,7 +12,7 @@
 </script>
 
 <span class="money-mark" aria-hidden="true">
-  <OfficialArt key={moneyArt('bells')} size={dim} {eager}>
+  <OfficialArt key="money/bells" size={dim} {eager}>
     {#snippet fallback()}
       <svg class="coin" viewBox="0 0 24 24" style:width={dim} style:height={dim}>
         <circle cx="12" cy="12" r="10" fill="#F7C548" stroke="#D9962A" stroke-width="2" />

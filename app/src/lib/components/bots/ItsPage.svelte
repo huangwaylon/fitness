@@ -30,7 +30,7 @@
   import { monthLabel } from '#lib/i18n/format.ts';
   import { shortDay } from '#lib/i18n/when.ts';
   import { dayKey, minuteNow, now as sceneNow } from '#lib/time/clock.ts';
-  import { twoMonths } from '#lib/contract/tokyo.ts';
+  import { twoMonths } from '#lib/time/dates.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';

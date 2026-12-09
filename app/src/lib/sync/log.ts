@@ -19,7 +19,7 @@ import {
   baseName, cleanData, isLogId, keyedEp, logRoute, LOG_BATCH_MAX, LOG_BODY_MAX, LOG_EVENTS, LOG_V,
   type LogBatch, type LogData, type LogEventIn, type LogEventName, type LogLevel, type LogSheet
 } from '#lib/contract/log.ts';
-import { getKey, LIVE } from './storage.ts';
+import { DEVICE, getKey, LIVE } from './storage.ts';
 import { attachLog, isLeaving, logId, renewSession, sessionId } from './logLite.ts';
 import { quietSink } from '#lib/quiet.ts';
 import { keyedSink } from '#lib/keyed.ts';
@@ -544,8 +544,6 @@ function frames(ms: number): Promise<{ p50: number; p95: number; fps: number; lo
   });
 }
 
-/** localStorage: when this phone last hid the app (ms; gone once it's shown again): app.open's `coldS`. */
-const HIDDEN_AT = 'island.hiddenAt';
 /** The page hidden at some point since it loaded (startLog on: perf.boot's `hid`, a reload out of sight). */
 let hidOnce = false;
 export const pageHid = (): boolean => hidOnce;
@@ -553,20 +551,16 @@ export const pageHid = (): boolean => hidOnce;
 function markHidden(hidden: boolean) {
   hidOnce ||= hidden;
   try {
-    if (hidden) localStorage.setItem(HIDDEN_AT, String(env.now()));
-    else localStorage.removeItem(HIDDEN_AT);
+    if (hidden) env.kv?.setItem(DEVICE.hiddenAt, String(env.now()));
+    else env.kv?.removeItem(DEVICE.hiddenAt);
   } catch {
     /* no local storage */
   }
 }
-/** localStorage: when the app reloaded itself as it was hidden, to take a deploy (ui-state/update.ts; ms): the next
- *  load's app.open says so (`hr`, `hrS`), and its `vis` whether it loaded still hidden (the reload ran out of sight) or
- *  only once the player was back (iOS froze it first). */
-const HIDDEN_RELOAD = 'island.hiddenReload';
-/** The app reloads now as it is hidden (AppShell.svelte: a build it can't work with, or a chunk lost, taken at a hide). */
+/** The app reloads now as it is hidden (ui-state/update.svelte.ts: a build it can't work with, or a chunk lost, taken at a hide). */
 export function noteHiddenReload(): void {
   try {
-    localStorage.setItem(HIDDEN_RELOAD, String(env.now()));
+    env.kv?.setItem(DEVICE.hiddenReload, String(env.now()));
   } catch {
     /* no local storage */
   }
@@ -625,16 +619,16 @@ export function startLog(o: LogStart): () => void {
   // a fresh load after a hide (not one of our reloads): how long since; iOS's background kills are the short ones
   let coldS: number | undefined;
   try {
-    const at = Number(localStorage.getItem(HIDDEN_AT) ?? 0);
+    const at = Number(env.kv?.getItem(DEVICE.hiddenAt) ?? 0);
     if (nav === 'navigate' && at > 0) coldS = Math.max(0, Math.round((env.now() - at) / 1000));
   } catch {
     /* no local storage */
   }
   let hrS: number | undefined;
   try {
-    const at = Number(localStorage.getItem(HIDDEN_RELOAD) ?? 0);
+    const at = Number(env.kv?.getItem(DEVICE.hiddenReload) ?? 0);
     if (at > 0) hrS = Math.max(0, Math.round((env.now() - at) / 1000));
-    localStorage.removeItem(HIDDEN_RELOAD);
+    env.kv?.removeItem(DEVICE.hiddenReload);
   } catch {
     /* no local storage */
   }
