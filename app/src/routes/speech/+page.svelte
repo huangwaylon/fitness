@@ -111,9 +111,9 @@
 
     <section class="card pad ask">
       <div class="nav">
-        <button type="button" class="btn small paper arrow" aria-label={say('prev')} data-sfx="tick" onclick={() => step(-1)} aria-disabled={rec.phase !== 'idle'}><Icon name="back" /></button>
+        <button type="button" class="disc" aria-label={say('prev')} data-sfx="tick" onclick={() => step(-1)} aria-disabled={rec.phase !== 'idle'}><Icon name="back" size={20} /></button>
         <span class="count" data-speech-at={free ? 'free' : k}>{free ? say('free') : `${k + 1} / ${SENTENCES.length}`}</span>
-        <button type="button" class="btn small paper arrow" aria-label={say('next')} data-sfx="tick" onclick={() => step(1)} aria-disabled={rec.phase !== 'idle'}><Icon name="chevron-right" /></button>
+        <button type="button" class="disc" aria-label={say('next')} data-sfx="tick" onclick={() => step(1)} aria-disabled={rec.phase !== 'idle'}><Icon name="chevron-right" size={20} /></button>
       </div>
       {#if free}
         <p class="en">{say('freeAsk')}</p>
@@ -162,7 +162,6 @@
   .top { padding: 0 calc(var(--side) - 6px); }
   .body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left)); }
   .nav { display: flex; align-items: center; justify-content: space-between; }
-  .nav .arrow { width: 44px; padding: 0; margin: 0; }
   .count { font: 600 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
   .en { margin: 6px 0 2px; font: 700 var(--fs-talk)/1.35 var(--font-body); text-align: center; text-wrap: pretty; }
   .ja { margin: 0; text-align: center; font-size: var(--fs-s); color: var(--text-soft); }

@@ -2,7 +2,6 @@
   // 設定 → 言語: a control row (theme.css .prow) that is one native dropdown, iOS's own picker: 日本語 (the default) |
   // English, a chevron at its end as 季節's. The select fills the row (its whole face the tap target), 16px so Safari
   // doesn't zoom; named by the section's heading.
-  import Icon from '../ui/Icon.svelte';
   import { setLanguage } from '#lib/store/actions.ts';
   import { t, i18n, type Locale } from '#lib/i18n/index.ts';
 
@@ -14,7 +13,7 @@
     onchange={(e) => { const l = e.currentTarget.value as Locale; if (l !== i18n.locale) setLanguage(l); }}>
     {#each LANGS as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
   </select>
-  <span class="chev"><Icon name="chevron-down" size={22} stroke={2.6} /></span>
+  <span class="chev down" aria-hidden="true"></span>
 </label>
 
 <style>

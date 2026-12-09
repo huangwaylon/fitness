@@ -40,7 +40,7 @@
 <section class="card dense plan" data-plan>
   <div class="head">
     <Icon name="calendar" size={16} />
-    <span class="lbl" data-plan-past={past || undefined}>{pick(past ? S.secPlanPast : S.secPlan, L)}</span>
+    <span class="sec-label leaf" data-plan-past={past || undefined}>{pick(past ? S.secPlanPast : S.secPlan, L)}</span>
     {#if href}
       <a class="yamap" {href} target="_blank" rel="noopener noreferrer" aria-label={pick(S.planYamapAria, L)} data-sfx="open" data-plan-link>{pick(S.planYamap, L)}<Icon name="arrow-up-right" size={14} /></a>
     {/if}
@@ -53,7 +53,7 @@
     <span class="tag"><Icon name="mountain" size={14} />{fmtM(plan.gainM)}</span>
   </div>
   <details class="tl-wrap" open>
-    <summary class="tl-title" data-sfx="tick">{pick(S.secSchedule, L)}<span class="caret"><Icon name="chevron-down" size={16} /></span></summary>
+    <summary class="sec-label fold tl-title" data-sfx="tick">{pick(S.secSchedule, L)}<span class="chev" aria-hidden="true"></span></summary>
     <StartChip {slug} from={sh.from} />
     <div class="meta">
       <span><Icon name="sunrise" size={14} /> {plan.sunrise}<span class="sr-only">{pick(S.schedRise, L)}</span></span>
@@ -77,7 +77,7 @@
 <style>
   .card.plan { flex: none; padding: 10px 12px 12px; }
   .head { display: flex; align-items: center; gap: 6px; min-height: 24px; color: var(--leaf-text); }
-  .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); }
+  .head .sec-label { margin: 0; }
   .yamap {
     position: relative; margin-left: auto; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--leaf-text); text-decoration: none;
@@ -92,10 +92,8 @@
   .foot { margin-top: 10px; font-size: var(--fs-s); color: var(--text-soft); line-height: 1.5; }
 
   .tl-wrap { margin-top: 10px; border-top: 1.5px dashed var(--stitch); padding-top: 8px; }
-  .tl-title { display: flex; align-items: center; min-height: var(--hit); margin-block: -6px 0; cursor: pointer; list-style: none; font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--text-soft); }
-  .tl-title::-webkit-details-marker { display: none; }
-  .caret { margin-left: auto; display: flex; transition: transform var(--dur-quick); }
-  .tl-wrap[open] .caret { transform: rotate(180deg); }
+  /* (its head: theme.css .sec-label.fold) */
+  .tl-title { margin-block: -6px 0; }
   .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 10px; font: 600 var(--fs-s)/1.2 var(--font-num); color: var(--text); }
   .meta > span { display: inline-flex; align-items: center; gap: 4px; }
   .meta :global(svg) { color: var(--text-soft); }

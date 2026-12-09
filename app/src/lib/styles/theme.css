@@ -107,6 +107,10 @@ input, textarea, select, [data-kb-scroll] { scroll-margin-bottom: calc(var(--kb,
 .hcard > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hcard > header .ic { display: inline-flex; flex: none; }
 .hcard > header h3 { margin: 0; font-size: var(--fs-talk); font-weight: 700; }
+/* a card's two heads (docs/design.md "Unified kit"): its title 18/700 (.card-title, the .hcard's h3), a group's head inside
+   it 15/700 (.group-head); outside the cards a section is a .sec-label */
+.card-title { margin: 0; font: 700 var(--fs-talk)/1.2 var(--font-ui); }
+.group-head { margin: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); }
 .hcard .none { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
 .hcard .sl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; }
 .hcard .sl .v { font: 700 var(--fs-talk)/1.2 var(--font-num); color: var(--text); white-space: nowrap; }
@@ -211,6 +215,16 @@ button.disc:active:not(:disabled, [aria-disabled='true'])::before { transform: t
 button.disc.float:active:not(:disabled, [aria-disabled='true'])::before { transform: translateY(3px); box-shadow: var(--sh-obj-press), var(--sh-float); }
 .disc.float.pill { width: auto; }
 .disc.float.pill::before { inset: 2px 0; }
+/* can't act: the disc stays, its glyph faded (a .btn or .chip is sunk instead: one look each, docs/design.md "Unified kit") */
+.disc:is(:disabled, [aria-disabled='true']) { color: color-mix(in srgb, var(--text-soft) 50%, transparent); cursor: default; }
+/* .icon-btn: a row's bare glyph (✕ a date, 🗑 a line): 44 square, soft, no disc; held, the highlight; can't act, faded */
+.icon-btn {
+  appearance: none; flex: none; width: var(--hit); height: var(--hit); margin: 0; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: none; color: var(--text-soft); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.icon-btn:active:not(:disabled, [aria-disabled='true']) { background: var(--hl); }
+.icon-btn:is(:disabled, [aria-disabled='true']) { color: color-mix(in srgb, var(--text-soft) 50%, transparent); cursor: default; }
 
 /* ---------- .input, a text field (one look: docs/design.md "Forms and confirms"): the control's cream with the edge, 16px (no
    iOS zoom); focused, the one ring (3px --focus, 2px out; a field drawn as a box round its input, `.input-box`: on the
@@ -299,8 +313,9 @@ button.disc.float:active:not(:disabled, [aria-disabled='true'])::before { transf
   background: var(--ctl); color: var(--text); box-shadow: var(--sh-ctl); font: 700 var(--fs-s)/1 var(--font-ui);
 }
 .chip::after { content: ''; position: absolute; inset: -6px -3px; }
-.chip:active { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
-.chip:is([aria-checked='true'], [aria-pressed='true']) { background: var(--ctl-sel); color: var(--c-ink); }
+.chip:active:not(:disabled, [aria-disabled='true']) { transform: translateY(2px); box-shadow: var(--sh-ctl-press); }
+/* (and a chip whose tray is open: aria-expanded, GoalEdit's) */
+.chip:is([aria-checked='true'], [aria-pressed='true'], [aria-expanded='true']) { background: var(--ctl-sel); color: var(--c-ink); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px 6px; }
 /* a chip at the full 44px (ごはん's portions and いつもの's days: the choice is the level's main control); a toggle (one
    thing on or off, スープ半分): .chip.big with aria-pressed, yuzu while on */
@@ -312,10 +327,12 @@ button.disc.float:active:not(:disabled, [aria-disabled='true'])::before { transf
    (style="--dot: …"); chosen = yuzu, as every chip. ui/Chip + ui/ChipRow draw it. */
 .chip.s { min-height: 32px; padding: 0 12px; gap: 6px; flex: none; white-space: nowrap; box-shadow: var(--sh-ctl-s); }
 .chip.s::after { inset: -6px -3px; }
-.chip.s:active { box-shadow: var(--sh-ctl-s-press); }
+.chip.s:active:not(:disabled, [aria-disabled='true']) { box-shadow: var(--sh-ctl-s-press); }
 .chip .n { font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }
 .chip:is([aria-checked='true'], [aria-pressed='true']) .n { color: var(--c-ink-soft); }
 .chip .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dot, var(--c-coral)); }
+/* can't act: sunk, as a .btn (no edge, no lip, soft text), chosen or not */
+.chip:is(:disabled, [aria-disabled='true']) { background: var(--ctl-off); color: var(--text-soft); box-shadow: none; cursor: default; transform: translateY(2px); }
 /* a dense card: no padding (its rows pad themselves), the row radius and the small lip */
 .card.dense { padding: 0; border-radius: var(--r-row); box-shadow: var(--sh-lip-s); overflow: hidden; }
 /* the information row (docs/design.md "Rows"): a row in a dense card, 44px+, 10 / 12 padding, a dashed stitch between
@@ -330,18 +347,33 @@ button.disc.float:active:not(:disabled, [aria-disabled='true'])::before { transf
 }
 :where(.card.dense) summary.row { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 :where(.card.dense) summary.row::-webkit-details-marker { display: none; }
-:where(.card.dense) :is(button, summary).row:active { background: var(--hl); }
+:where(.card.dense) :is(button, summary).row:active:not(:disabled, [aria-disabled='true']) { background: var(--hl); }
+:where(.card.dense) :is(button, summary).row:is(:disabled, [aria-disabled='true']) { color: var(--text-soft); cursor: default; }
 :where(.card.dense) :is(button, summary).row:focus-visible { outline-offset: -3px; }
 /* key / value rows (a booking's, a trail's facts) */
 :where(.card.dense) .row.kv { justify-content: space-between; align-items: baseline; }
 :where(.card.dense) .row.kv > :first-child { flex: none; max-width: 45%; color: var(--text-soft); font-size: var(--fs-s); }
 :where(.card.dense) .row.kv > :last-child { min-width: 0; text-align: end; overflow-wrap: anywhere; }
-/* ボット's fold chevron (a <span class="chev">): pointing down, up once its <details> is open */
-:where([data-bots]) .chev {
-  flex: none; width: 10px; height: 10px; border-right: 2.6px solid var(--text-soft); border-bottom: 2.6px solid var(--text-soft);
-  rotate: 45deg; margin: -4px 6px 0; transition: rotate var(--dur-quick);
+/* the chevron (<span class="chev" aria-hidden="true"></span>, ui/Icon's chevron-right): a row that goes somewhere ends in
+   one, soft, 18 on an information row, 22 on a control row (.prow); a fold's (in its <summary> or aria-expanded head, or
+   .down: a select's) points down, and up once open */
+.chev {
+  flex: none; display: inline-block; width: 18px; height: 18px; color: var(--text-soft); background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: rotate var(--dur-quick);
 }
-:where([data-bots]) details[open] > summary .chev { rotate: 225deg; margin-top: 4px; }
+.prow > .chev { width: 22px; height: 22px; }
+:is(summary, [aria-expanded]) .chev, .chev.down { rotate: 90deg; }
+:is(details[open] > summary, [aria-expanded='true']) .chev { rotate: -90deg; }
+/* a section that folds (ごほうび's 購入履歴, ごはん's 出典): its .sec-label a whole-width 44px button, the chevron at its end */
+.sec-label.fold {
+  appearance: none; border: 0; background: none; cursor: pointer; width: 100%; min-height: var(--hit); margin: 0; padding: 0 4px;
+  display: flex; align-items: center; gap: 8px; text-align: start; border-radius: var(--r-chip); -webkit-tap-highlight-color: transparent;
+}
+.sec-label.fold:active { background: var(--hl); }
+summary.sec-label.fold { list-style: none; }
+summary.sec-label.fold::-webkit-details-marker { display: none; }
+.sec-label.fold > .chev { margin-left: auto; }
 /* a dashed stitch divider on its own */
 .stitch { border: 0; border-top: 1.5px dashed var(--stitch); margin: 0; }
 /* a section's head in a dense list (a month of tasks): tones coral (期限切れ) / leaf (今月), the count at the right
@@ -422,6 +454,7 @@ button.disc.float:active:not(:disabled, [aria-disabled='true'])::before { transf
 .edit-tray .act { width: var(--hit); height: var(--hit); border-radius: 50%; background: var(--c-card); box-shadow: var(--sh-obj); }
 .edit-tray :is(.act, .done) svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .edit-tray :is(.act.ok, .done) { background: var(--c-leaf); box-shadow: inset 0 0 0 2px var(--c-leaf-edge), 0 var(--lip-h) 0 var(--c-leaf-edge); }
+.edit-tray .act:not(.ok)[aria-disabled='true'] { color: color-mix(in srgb, var(--c-ink-soft) 50%, transparent); }
 .edit-tray .act.ok[aria-disabled='true'] { background: color-mix(in srgb, var(--c-lip) 55%, var(--c-cream)); color: var(--c-ink-soft); box-shadow: none; transform: translateY(var(--lip-h)); }
 .edit-tray .done { width: 68px; padding: 6px 4px; gap: 2px; display: flex; flex-direction: column; justify-content: center; border-radius: var(--r-btn); margin-bottom: var(--lip-h); }
 .edit-tray :is(.it, .act:not([aria-disabled='true']), .done):active { transform: translateY(2px); }

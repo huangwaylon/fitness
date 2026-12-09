@@ -29,6 +29,7 @@
   import type { PfcOf, Recipe } from '#lib/model/food.ts';
   import { imgOf } from '#lib/food/images.ts';
   import FoodThumb from './FoodThumb.svelte';
+  import Icon from '../ui/Icon.svelte';
   import { entryKcal, itemsKcal } from '#lib/food/index.ts';
   import { mealProtein } from '#lib/model/food.ts';
   import RepeatMark from './RepeatMark.svelte';
@@ -94,7 +95,7 @@
   {#if mine && quick.length}
     <div class="qa" data-quick-adds={meal}>
       {#each quick as q (q.kind)}
-        <button type="button" class="qchip hit44 press" data-sfx="confirm" data-quick-add={q.kind} aria-label={q.aria} onclick={q.run}><span aria-hidden="true">＋</span>{q.word}</button>
+        <button type="button" class="chip s" data-sfx="confirm" data-quick-add={q.kind} aria-label={q.aria} onclick={q.run}><span aria-hidden="true">＋</span>{q.word}</button>
       {/each}
     </div>
   {/if}
@@ -102,7 +103,7 @@
 
 <section class="card meal" data-meal={meal} aria-labelledby="fm-{meal}">
   <header>
-    <h3 id="fm-{meal}">{label}</h3>
+    <h3 id="fm-{meal}" class="card-title">{label}</h3>
     {#if days !== null}
       {#if onrepeat}
         <button type="button" class="rep hit44 press" data-sfx="page" data-repeat={meal} aria-label={t('food.rep.manage', { meal: label, days: daysText(days) })} onclick={onrepeat}>
@@ -114,8 +115,8 @@
     {/if}
     <b class="sub money">{t('kiroku.kcal', { n: formatNum(total) })}</b>
     {#if mine}
-      <button type="button" class="add hit44 press" data-sfx="page" data-add={meal} aria-label={t('food.add', { meal: label })} onclick={onadd}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 V19 M5 12 H19" /></svg>
+      <button type="button" class="disc add" data-sfx="page" data-add={meal} aria-label={t('food.add', { meal: label })} onclick={onadd}>
+        <Icon name="plus" size={20} />
       </button>
     {/if}
   </header>
@@ -171,15 +172,10 @@
 <style>
   .meal { display: grid; gap: 2px; padding: 8px 14px; }
   header { display: flex; align-items: center; gap: 8px; min-height: var(--hit); }
-  h3 { margin: 0; flex: none; font-size: var(--fs-body); font-weight: 700; }
+  h3 { flex: none; }
   .sub { margin-left: auto; font-size: var(--fs-body); color: var(--text-soft); white-space: nowrap; }
-  /* ＋: GoalCard's ✎ object, a cross in it */
-  .add {
-    appearance: none; border: 0; cursor: pointer; position: relative; width: 36px; height: 36px; border-radius: 12px; flex: none;
-    display: grid; place-items: center; background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-ctl); margin: 0 4px 2px;
-  }
-  /* (36px drawn in the 44px hit: theme.css .hit44, docs/design.md "Sizes") */
-  .add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+  /* ＋: the kit's .disc, its hit to the card's edge */
+  .add { margin-right: -6px; }
   ul { list-style: none; margin: 0; padding: 0; }
   /* the meal's protein: a soft chip, the leaf's once at the per-meal target */
   .pm {
@@ -243,17 +239,11 @@
   /* the protein chip and the one-tap adds on one line */
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .top .pm { margin: 0; }
-  /* the one-tap adds: the protein chip's soft pill (no edge, no shadow: quieter than ＋), 28px drawn in the 44px hit,
-     side by side as they fit; an empty meal's row as tall as the hit */
+  /* the one-tap adds: the kit's small chips (theme.css .chip.s: 32px drawn in the 44px hit), side by side as they fit; an
+     empty meal's row as tall as the hit */
   .qa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
   .meal > .qa { min-height: var(--hit); }
-  /* the chips' 44 px hit reaches 8 px above the 28 px pill: kept clear of the header's いつもの / ＋ hit areas */
+  /* the chips' 44 px hit reaches 6 px above the 32 px chip: kept clear of the header's いつもの / ＋ hit areas */
   .top:has(> .qa) { padding-top: 8px; }
-  .qchip {
-    appearance: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 1px; min-height: 28px; padding: 0 10px;
-    border-radius: var(--r-pill); font: 700 var(--fs-s)/1.1 var(--font-ui); color: var(--text-soft); white-space: nowrap;
-    background: color-mix(in srgb, var(--lip) 35%, transparent); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  }
-  .qchip:active { background: color-mix(in srgb, var(--lip) 60%, transparent); }
-  .qchip:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+  .qa .chip { gap: 1px; }
 </style>

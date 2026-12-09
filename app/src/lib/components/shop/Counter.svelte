@@ -545,7 +545,6 @@
   .buy-head .sec-label { flex: none; }
   .all-line { flex: 1 1 auto; min-width: 0; margin: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--c-ink-soft); font-variant-numeric: tabular-nums; }
   .all-btn { flex: none; }
-  .all-btn[aria-disabled='true'] { opacity: .45; }
   /* the confirm: its lines, then the rows (a name, its かいがら), the two buttons at the foot */
   .confirm { display: grid; gap: 6px; padding: 0 4px 4px; }
   .confirm p { margin: 0; }

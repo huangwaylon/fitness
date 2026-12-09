@@ -152,15 +152,15 @@
       {/if}
 
       {#if watched}
-        <span class="lbl">{t('gym.editor.from')}</span>
+        <span class="sec-label">{t('gym.editor.from')}</span>
         <Segmented items={[{ id: 'now' as const, label: t('gym.editor.fromNow') }, { id: 'at' as const, label: t('gym.editor.fromAt') }]} value={fromMode}
           label={t('gym.editor.from')} attr="gym-from" onpick={setFromMode} />
         {#if fromMode === 'at'}
           <p class="hint" data-gym-from-why><Phrases text={t('gym.editor.fromWhy')} /></p>
           {#if dates.length}
             <div class="when">
-              <label class="lbl" for="gym-from-date">{t('gym.editor.fromDate')}</label>
-              <label class="lbl" for="gym-from-time">{t('gym.editor.fromPick')}</label>
+              <label class="sec-label" for="gym-from-date">{t('gym.editor.fromDate')}</label>
+              <label class="sec-label" for="gym-from-time">{t('gym.editor.fromPick')}</label>
               <select id="gym-from-date" class="input pick" data-gym-from-date data-sfx="none" value={fromDate} onchange={setFromDate}>
                 {#each dates as d (d)}<option value={d}>{dateLabel(d, row.day)}</option>{/each}
               </select>
@@ -193,12 +193,12 @@
   .ed { padding-bottom: 12px; }
   .now { margin: 0 4px; font: 700 var(--fs-body)/var(--lh) var(--font-ui); }
   .now small { display: block; font-size: var(--fs-s); color: var(--text-soft); }
-  .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); margin: 4px 4px 0; }
+  .sec-label { margin: 4px 4px 0; }
   .hint { margin: 0 4px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
   .line { margin: 0 4px; font: 700 var(--fs-body)/1.3 var(--font-ui); }
   /* the start day and time side by side, each under its label */
   .when { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
-  .when .lbl { margin-top: 0; }
+  .when .sec-label { margin-top: 0; }
   .pick { font-family: var(--font-num); }
   .reset { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
   .reset .btn { margin: 0; }

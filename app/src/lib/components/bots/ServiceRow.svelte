@@ -86,8 +86,6 @@
   .name { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .age { flex: none; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .age.busy { padding: 0 7px; border-radius: var(--r-pill); background: var(--ctl-off); }
-  .l1 .chev { margin-right: 0; }
-  .open .l1 .chev { rotate: 225deg; margin-top: 4px; }
   .l2 { display: flex; flex-wrap: wrap; gap: 0 10px; padding-left: 18px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .why.good { color: var(--leaf-text); }
   .why.warn, .act { color: var(--text); }

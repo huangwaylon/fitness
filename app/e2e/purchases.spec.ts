@@ -13,7 +13,7 @@ async function history(page: Page) {
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   // the grow (280 ms) done
-  await expect.poll(() => hist.locator('.fold').evaluate((el) => el.getAnimations().length)).toBe(0);
+  await expect.poll(() => hist.locator('.grow').evaluate((el) => el.getAnimations().length)).toBe(0);
   return hist;
 }
 
@@ -77,7 +77,7 @@ test('either of us can erase any buy, the partner\'s too: its ベル go back to 
   const [mine, before] = [await balance(page), await partner()];
   const row = hist.locator('li').filter({ hasText: partnerName }).first();
   const price = Number((await row.locator('.amt').innerText()).replace(/\D/g, ''));
-  await row.locator('button.x').click();
+  await row.locator('button.icon-btn').click();
   await expect.poll(partner).toBe(before + price);
   expect(await balance(page)).toBe(mine);
 });
@@ -95,7 +95,7 @@ for (const vp of [{ width: 375, height: 667 }, { width: 390, height: 844 }]) {
     await more.click();
     expect(await hist.locator('li').count()).toBeGreaterThan(10);
     await noOverlap(page);
-    await hist.locator('li').first().locator('button.x').click();
+    await hist.locator('li').first().locator('button.icon-btn').click();
     await expect(page.getByRole('button', { name: '取り消す' })).toBeVisible();
   });
 }

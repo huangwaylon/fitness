@@ -254,9 +254,9 @@
       </div>
     {:else}
       <div class="row pager">
-        <button type="button" class="btn small paper arrow" data-sfx="page" aria-label={t('board.newer')} aria-disabled={page === 0} data-board-newer onclick={() => turn(-1)}><Icon name="back" stroke={2.8} /></button>
+        <button type="button" class="disc" data-sfx="page" aria-label={t('board.newer')} aria-disabled={page === 0} data-board-newer onclick={() => turn(-1)}><Icon name="back" size={20} /></button>
         <span class="pg" data-board-page={page + 1}>{page + 1} / {pages}</span>
-        <button type="button" class="btn small paper arrow" data-sfx="page" aria-label={t('board.older')} aria-disabled={page >= pages - 1} data-board-older onclick={() => turn(1)}><Icon name="chevron-right" stroke={2.8} /></button>
+        <button type="button" class="disc" data-sfx="page" aria-label={t('board.older')} aria-disabled={page >= pages - 1} data-board-older onclick={() => turn(1)}><Icon name="chevron-right" size={20} /></button>
         <button type="button" class="btn small go" data-sfx="open" data-board-write-open onclick={() => startWriting(null)}>{t('board.write')}</button>
       </div>
     {/if}
@@ -307,7 +307,6 @@
   .pager { justify-content: center; background: var(--c-cream); border-radius: var(--r-card); padding: 8px 8px 4px; box-shadow: 0 var(--lip-h) 0 var(--c-lip); }
   .pg { min-width: 56px; text-align: center; font: 700 var(--fs-body) / 1 var(--font-num); color: var(--c-ink); }
   .row .btn { flex: none; }
-  .btn.arrow { min-width: var(--hit); padding: 0; }
   .pager .btn.go { margin-left: 12px; }
   .read, .write { background: var(--c-card); color: var(--c-ink); border-radius: var(--r-card); padding: 12px 14px 8px; box-shadow: 0 var(--lip-h) 0 var(--c-lip), var(--sh-float); }
   .who { display: flex; align-items: center; gap: 8px; margin: -8px -10px 0 0; font-size: var(--fs-body); }

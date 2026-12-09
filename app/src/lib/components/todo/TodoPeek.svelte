@@ -9,7 +9,6 @@
   import '#lib/i18n/todo.ts';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import Tick from '../ui/Tick.svelte';
-  import Icon from '../ui/Icon.svelte';
   import { todo } from './todo.svelte.ts';
   import { todoSheet } from './open.svelte.ts';
   import { peekOf, peekWhen, type DueRow } from './dueLabel.ts';
@@ -66,7 +65,7 @@
 <section class="peek" aria-label={t('todo.peek')} data-guard data-todo-peek>
   {#each shown.out as s (s.day)}
     {#if s.day === 'tomorrow' && shown.out.length > 1}<hr class="stitch" />{/if}
-    <h3 class="lbl" class:ov={s.day === 'past'} data-peek-day={s.day}>{t(s.day === 'past' ? 'todo.pastDays' : s.day === 'today' ? 'todo.today' : 'todo.tomorrow')}</h3>
+    <h3 class="sec-label" class:coral={s.day === 'past'} data-peek-day={s.day}>{t(s.day === 'past' ? 'todo.pastDays' : s.day === 'today' ? 'todo.today' : 'todo.tomorrow')}</h3>
     {#each s.rows as r (r.id)}
       {@const when = peekWhen(r)}
       <div class="row" class:done={r.done} data-peek-item={r.id} data-done={r.done || undefined}>
@@ -79,7 +78,7 @@
   {#if shown.more > 0}
     <button type="button" class="row more" data-peek-more={shown.more} data-sfx="open" onclick={openAll}>{t('todo.more', { n: shown.more })}</button>
   {/if}
-  <button type="button" class="go" data-peek-all data-sfx="open" onclick={openAll}>{t('todo.openAll')}<Icon name="chevron-right" size={16} stroke={2.6} /></button>
+  <button type="button" class="go" data-peek-all data-sfx="open" onclick={openAll}>{t('todo.openAll')}<span class="chev" aria-hidden="true"></span></button>
 </section>
 
 <style>
@@ -97,8 +96,8 @@
     content: ''; position: absolute; top: -6px; right: calc(var(--tip, 22px) - 7px); width: 14px; height: 14px;
     background: inherit; border-radius: 3px 0 0 0; transform: rotate(45deg);
   }
-  .lbl { margin: 6px 14px 2px; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--c-ink-soft); letter-spacing: .06em; }
-  .lbl.ov, .when.ov { color: var(--c-coral-text); }
+  .sec-label { margin: 6px 14px 2px; }
+  .when.ov { color: var(--c-coral-text); }
   .stitch { border: 0; border-top: 1.5px dashed color-mix(in srgb, var(--c-edge) 35%, transparent); margin: 6px 14px 2px; }
   .row { display: flex; align-items: center; min-height: var(--hit); min-width: 0; }
   .row > :global(.tick-wrap) { width: 44px; justify-content: center; }

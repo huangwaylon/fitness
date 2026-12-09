@@ -145,7 +145,7 @@
                 <span class="ring" aria-hidden="true"></span>
                 <input class="input sname" type="text" bind:value={it.title} maxlength={WTASK_TITLE} enterkeyhint="done" aria-label={t('wed.renameSub', { title: it.was ?? it.title })}
                   data-wed-sub-name={it.id ?? ''} data-sfx="none" onkeydown={(e) => e.key === 'Enter' && e.preventDefault()} />
-                <button type="button" class="rm" aria-label={t('wed.removeSub', { title: it.title })} data-wed-sub-remove={it.id ?? ''} data-sfx="tick"
+                <button type="button" class="icon-btn" aria-label={t('wed.removeSub', { title: it.title })} data-wed-sub-remove={it.id ?? ''} data-sfx="tick"
                   onclick={() => (it.id ? (it.gone = true) : items.splice(i, 1))}><Icon name="close" size={18} /></button>
               </li>
             {/if}
@@ -186,7 +186,6 @@
   .sname::placeholder { color: var(--leaf-text); font-weight: 600; }
   .add { color: var(--leaf-text); }
   .add .chip { margin-right: 6px; }
-  .rm { appearance: none; border: 0; background: none; cursor: pointer; width: var(--hit); height: var(--hit); display: grid; place-items: center; color: var(--text-soft); flex: none; }
   .danger { color: var(--coral-text); font: 700 var(--fs-body)/1.2 var(--font-ui); }
   @media (max-width: 359px) { .two { grid-template-columns: 1fr; } }
 </style>

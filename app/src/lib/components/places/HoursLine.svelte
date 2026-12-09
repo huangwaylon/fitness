@@ -25,7 +25,7 @@
 {#if hours?.length && week && !closed}
   <button type="button" class="hl hit44 {line.tone}" aria-expanded={open} data-hours={line.tone} data-sfx="tick" onclick={() => (open = !open)}>
     <span class="dot" aria-hidden="true"></span><span class="txt">{line.text}</span>
-    <svg class="chev" class:up={open} viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    <span class="chev" aria-hidden="true"></span>
   </button>
   {#if open}
     <table class="wk" data-week aria-label={pick(S.week, L)}>
@@ -57,8 +57,6 @@
   .open .dot { background: var(--c-leaf); }
   .soon { color: var(--coral-text); }
   .soon .dot { background: var(--c-coral); }
-  .chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: rotate .2s var(--ease-soft); }
-  .chev.up { rotate: 180deg; }
   .wk { width: 100%; border-collapse: collapse; margin: 2px 0 4px; font: 600 var(--fs-s)/1.35 var(--font-ui); font-variant-numeric: tabular-nums; }
   .wk th { width: 4em; white-space: nowrap; padding: 3px 8px; text-align: start; font-weight: 700; color: var(--text-soft); }
   .wk td { padding: 3px 8px; color: var(--text); white-space: pre-wrap; }

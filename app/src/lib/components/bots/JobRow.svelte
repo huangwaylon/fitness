@@ -76,21 +76,21 @@
       {#if menu}
         {@const w = menu.weeks}
         <div class="days">
-          <span class="lbl">{t('jobs.d.weeks')}<small data-jobs-weeks-sum>{w.empty ? w.empty.text : w.summary}</small></span>
+          <span class="sec-label">{t('jobs.d.weeks')}<small data-jobs-weeks-sum>{w.empty ? w.empty.text : w.summary}</small></span>
           <ul class="strip dstrip" aria-label={w.summary} data-jobs-weeks>{#each w.cells as c (c.start)}<li class="cell {c.state}" aria-label={c.label} title={c.label} data-jobs-week={c.state}></li>{/each}</ul>
         </div>
         {#if menu.change}
-          <span class="lbl">{t('kalori.sec.latest')}</span>
+          <span class="sec-label">{t('kalori.sec.latest')}</span>
           <ChangeBar segs={menu.change.parts} attr="jobs" label={menu.change.summary} />
         {/if}
       {:else}
         <div class="days">
-          <span class="lbl">{t('jobs.d.days')}<small data-jobs-days-sum>{t('jobs.d.daysSum', { ok: formatNum(ok), fail: formatNum(fail) })}</small></span>
+          <span class="sec-label">{t('jobs.d.days')}<small data-jobs-days-sum>{t('jobs.d.daysSum', { ok: formatNum(ok), fail: formatNum(fail) })}</small></span>
           <ul class="strip dstrip" aria-label={t('jobs.d.days')} data-jobs-days>{#each days as c (c.start)}<li class="cell {c.state}" aria-label={c.label} title={c.label} data-jobs-day={c.state}></li>{/each}</ul>
         </div>
       {/if}
       {#if row.runs.length}
-        <span class="lbl">{t('jobs.d.runs')}</span>
+        <span class="sec-label">{t('jobs.d.runs')}</span>
         <ul class="runs" data-jobs-runs>
           {#each row.runs.slice(0, 8) as r (r.t)}
             <li class="run" data-jobs-run={r.st}>
@@ -124,8 +124,6 @@
   .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .name { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .age { flex: none; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .l1 .chev { margin-right: 0; }
-  .open .l1 .chev { rotate: 225deg; margin-top: 4px; }
   .l2 { display: flex; flex-wrap: wrap; gap: 0 10px; padding-left: 18px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .why.warn { color: var(--text); }
   .why.bad { color: var(--coral-text); }
@@ -153,8 +151,7 @@
   .kv div { display: contents; }
   .kv dt { font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .kv dd { margin: 0; min-width: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
-  .lbl small { margin-left: 8px; font-size: inherit; color: var(--text); }
+  .sec-label small { margin-left: 8px; font-size: inherit; color: var(--text); }
   .days { display: grid; gap: 4px; }
   .runs { list-style: none; margin: 0; padding: 0; display: grid; }
   .run { display: flex; align-items: center; gap: 8px; min-height: var(--hit); font: 700 var(--fs-s)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }

@@ -6,7 +6,6 @@
   // data's credit under it), ゲーム the island's seeded days, 晴れ / 雨 / 雪 a forced look. Folded to one row (自動, or
   // what's forced: 「ハロウィン · 冬」, and a chevron: aria-expanded, Purchases' grow); 自動に戻す stays in that row while
   // anything is forced and sets everything back, for everyone.
-  import Icon from '../ui/Icon.svelte';
   import { roving } from '../ui/roving.ts';
   import { t } from '#lib/i18n/index.ts';
   import type { WeekView } from '#lib/types.ts';
@@ -64,7 +63,7 @@
     <button type="button" class="toggle" aria-expanded={open} aria-controls="preview-body" data-preview-toggle data-sfx={open ? 'toggle-off' : 'toggle-on'}
       onclick={() => (open = !open)}>
       <span class="sum" data-preview-summary>{summary}</span>
-      <span class="chev"><Icon name="chevron-down" size={22} stroke={2.6} /></span>
+      <span class="chev" aria-hidden="true"></span>
     </button>
     {#if on}<button type="button" class="btn small paper" data-preview-reset data-sfx="back" onclick={reset}>{t('preview.reset')}</button>{/if}
   </div>
@@ -108,8 +107,8 @@
   }
   .toggle:focus-visible { border-radius: var(--r-chip); }
   .sum { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chev { flex: none; display: flex; transition: rotate 240ms var(--ease-soft); }
-  .open .chev { rotate: 180deg; }
+  /* (the kit's chevron at a control row's size, theme.css .prow > .chev) */
+  .toggle > .chev { width: 22px; height: 22px; }
   .head .btn { flex: none; }
   /* folded: a grid row grown from 0fr to 1fr (WebKit animates it), hidden after the fold */
   .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 280ms var(--ease-soft); }

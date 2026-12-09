@@ -9,7 +9,7 @@
   // and links, `attn` more of the bot's own), the bot's own sections and 設定 (`children`: a sec-label and a card
   // each), くわしく last (FactList: the facts, the page's `more` rows at its bottom), and `tail` (保養所's sticky 保存
   // bar). Until the first status (none kept) a skeleton, unless it failed; the bot's own sections show all the same
-  // (ジム's calendar never waits on /status). The shared CSS of the pages lives here (.sec, .hint, .lbl). `attr`: the
+  // (ジム's calendar never waits on /status). The shared CSS of the pages lives here (.sec, .hint). `attr`: the
   // page's data-* prefix (data-gym-page, …).
   import type { Snippet } from 'svelte';
   import { shown, type BotVerdict } from '#lib/bots/types.ts';
@@ -108,7 +108,6 @@
   .bpage :global(.sec) { display: grid; gap: 6px; }
   .bpage :global(.sec-label) { margin: 0 4px; }
   .bpage :global(.hint) { margin: 0 4px; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); }
-  .bpage :global(.lbl) { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); margin: 0 4px; }
   /* (no tinted row: the status under it is the last copy, as the card's 「12:00時点」 or the head's dimmed dot says) */
   .quiet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
   .quiet .btn { margin: 0; }

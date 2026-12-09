@@ -93,7 +93,7 @@
   <div class="zpin">
     <section class="card zhead" data-zukan-head>
       <div class="top">
-        <h3>{t(`zukan.kind.${kind}`)}</h3>
+        <h3 class="card-title">{t(`zukan.kind.${kind}`)}</h3>
         <b class="money" class:all={found === list.length}>{found === list.length ? t('zukan.complete') : t('zukan.count', { n: found, total: list.length })}</b>
       </div>
       {#if found && order.length > 2}
@@ -178,7 +178,6 @@
   }
   .zhead { display: grid; gap: 8px; padding: 10px 14px; }
   .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .zhead h3 { margin: 0; font-size: var(--fs-talk); }
   .top b { font-size: var(--fs-body); white-space: nowrap; }
   .all { color: var(--leaf-text, #2E8A3E); }
   .hint { margin: 0; color: var(--text-soft); font-weight: 700; font-size: var(--fs-s); line-height: 1.5; }

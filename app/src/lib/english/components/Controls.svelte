@@ -63,7 +63,5 @@
   .row { display: flex; align-items: center; gap: 8px; min-height: var(--hit); }
   .row + .row { padding-bottom: 6px; }
   .chip.big { flex: none; white-space: nowrap; }
-  .disc:disabled { opacity: .5; cursor: default; }
-  .chip:disabled { opacity: .5; }
   .time { flex: none; font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); font-variant-numeric: tabular-nums; }
 </style>

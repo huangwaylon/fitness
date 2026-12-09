@@ -360,7 +360,7 @@
                   </button>
                 {/if}
                 <!-- any stay, a calendar month or not (up to 400 days ahead): out of the draft -->
-                <button type="button" class="x" data-its-date-remove data-sfx="tick" aria-disabled={viewOnly} aria-label={t('its.date.removeLabel', { date: d.label })}
+                <button type="button" class="icon-btn x" data-its-date-remove data-sfx="tick" aria-disabled={viewOnly} aria-label={t('its.date.removeLabel', { date: d.label })}
                   onclick={() => edit((x) => removeDate(x, d.date))}><Icon name="close" size={18} stroke={2.6} /></button>
               </div>
               {#if d.note !== 'booked'}
@@ -444,10 +444,10 @@
         <summary class="row"><span class="prl">{t('its.sec.detail')}<small data-its-sum-detail>{sums?.detail}</small></span>{#if changed.detail}<span class="tag unsaved" data-its-unsaved>{t('its.set.unsaved')}</span>{/if}<span class="chev" aria-hidden="true"></span></summary>
         <div class="fbody">
         <div class="card pad opts" role={viewOnly ? 'group' : undefined} aria-disabled={viewOnly ? 'true' : undefined}>
-          <span class="lbl">{t('its.interval')}</span>
+          <span class="sec-label">{t('its.interval')}</span>
           <Segmented items={intervals} value={String(shown.intervalSec)} label={t('its.interval')} attr="its-interval"
             onpick={(id) => edit((d) => ({ ...d, intervalSec: Number(id) as IntervalSec }))} />
-            <span class="lbl">{t('its.guests')}</span>
+            <span class="sec-label">{t('its.guests')}</span>
           <Segmented items={guests} value={String(shown.guests)} label={t('its.guests')} attr="its-guests" onpick={(id) => edit((d) => ({ ...d, guests: Number(id) }))} />
         </div>
         </div>
@@ -512,7 +512,6 @@
   .ask { margin: 0; text-align: center; font-size: var(--fs-s); line-height: var(--lh); color: var(--text-soft); }
   .hint { margin: 0 4px; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); }
   :global(.bpage) .hint.bad, :global(.bpage) .late, :global(.bpage) b.bad { color: var(--coral-text); }
-  .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); margin: 0 4px; }
   /* a notice: yuzu-tinted */
 
   .holds { padding: 0; }
@@ -558,7 +557,6 @@
   }
   .night:focus-visible, .more:focus-visible, .psum:focus-visible, .hsw:focus-visible { border-radius: 8px; }
   .nn { flex: none; font: 700 var(--fs-s)/1 var(--font-num); color: var(--text-soft); font-variant-numeric: tabular-nums; }
-  .night[aria-expanded='true'] .chev { rotate: 225deg; margin-top: 4px; }
   /* a part's swatch in the night's list */
   .seg { display: inline-block; background: var(--ctl-off); box-shadow: inset 0 0 0 1px var(--edge); }
   .seg.check { background: var(--c-leaf); box-shadow: none; }
@@ -583,9 +581,8 @@
   .op { display: block; }
   .drow { display: flex; align-items: center; gap: 4px; }
   .drow > .night, .drow > .dtxt { flex: 1; min-width: 0; }
-  .x { appearance: none; border: 0; background: none; cursor: pointer; flex: none; width: var(--hit); height: var(--hit); display: grid; place-items: center; color: var(--text-soft); margin-right: -10px; }
-  .x:focus-visible { border-radius: 8px; }
-  /* (the chevrons: theme.css, the bots' sheet) */
+  .x { margin-right: -10px; }
+  /* (the chevrons: theme.css .chev) */
   .hbody { display: grid; gap: 14px; }
   .fresh-banner { display: flex; align-items: center; gap: 8px; background: var(--ok-bg); }
   .fresh-banner .btn { flex: none; margin: 0; }
@@ -609,7 +606,7 @@
   :global(.bpage) .hsw small.fresh { color: var(--leaf-text); }
 
   .opts { display: grid; gap: 8px; }
-  .opts .lbl { margin: 0; }
+  .opts .sec-label { margin: 0; }
 
   /* (the switches: theme.css .sw, .sw.s the rows' smaller one) */
 

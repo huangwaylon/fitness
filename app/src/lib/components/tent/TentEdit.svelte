@@ -896,7 +896,7 @@
   <div class="shelf-sheet" data-tent-sort-sheet>
     <div class="sum" data-tent-sum>{t('tent.sortSum', { k: list.length })}</div>
     <section>
-      <h3>{t('tent.sortBy')}</h3>
+      <h3 class="sec-label">{t('tent.sortBy')}</h3>
       <div class="chips" role="radiogroup" aria-label={t('tent.sortBy')}>
         {#each SORTS as k (k)}
           <button type="button" class="chip big" role="radio" aria-checked={sort === k} data-sort={k} data-sfx="tick" onclick={() => ((sort = k), keep())}>{t(`tent.sort.${k}`)}</button>
@@ -906,7 +906,7 @@
     {#snippet group(key: 'src' | 'room' | 'size' | 'does' | 'colour' | 'series' | 'theme', opts: readonly (readonly [string, number | null])[], name: (v: string) => string)}
       {#if opts.length}
         <section data-filter-group={key}>
-          <h3>{t(`tent.filter.${key}`)}</h3>
+          <h3 class="sec-label">{t(`tent.filter.${key}`)}</h3>
           <div class="chips">
             {#each opts as [v, n] (v)}
               {@const on = (filters[key] as readonly string[]).includes(v)}
@@ -979,7 +979,6 @@
 <style>
   /* the tray's look is the editors' one (theme.css .edit-tray); the tent's own bits: */
   .say.hint { color: var(--c-ink-soft); white-space: normal; font-size: var(--fs-s); line-height: 1.3; padding-left: 2px; }
-  .act[aria-disabled='true'] { opacity: .4; }
   .slots { margin-bottom: 4px; }
   /* a saved slot's three buttons drop under its name when the row is too narrow for both */
   .slot { flex-wrap: wrap; row-gap: 8px; }
@@ -1039,7 +1038,7 @@
   .shelf-sheet { display: grid; gap: 14px; padding-bottom: 12px; }
   .shelf-sheet .sum { margin: 0; font: 700 var(--fs-s)/1.2 var(--font-num); color: var(--text-soft); }
   .shelf-sheet section { display: grid; gap: 8px; }
-  .shelf-sheet h3 { margin: 0; font-size: var(--fs-s); color: var(--text-soft); }
+  .shelf-sheet .sec-label { margin: 0; }
   .count { font: 700 var(--fs-xs)/1 var(--font-num); color: var(--c-ink); }
   .tabs:global(.more) { mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
   /* 全部片付ける asked: キャンセル beside the coral one (BuyConfirm's footer) */

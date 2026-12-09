@@ -4,7 +4,6 @@
   // or the review's outcome and note; 音声認識テスト (the /speech page, while すごろく's speaking step waits on it).
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
-  import Icon from '#lib/components/ui/Icon.svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { week } from '#lib/store/week.svelte.ts';
@@ -45,7 +44,7 @@
       <span class="sw" aria-hidden="true"><i></i></span>
     </button>
     <button type="button" class="prow" data-sfx="open" data-en-speech onclick={toSpeech}>
-      <span class="prl">{s('speechTest')}</span><Icon name="chevron-right" size={18} />
+      <span class="prl">{s('speechTest')}</span><span class="chev" aria-hidden="true"></span>
     </button>
     <h3 class="sec-label">{s('flags')}{#if open}<span class="n">{` · ${s('flagsOpen', { n: open })}`}</span>{/if}</h3>
     {#if flags.length}

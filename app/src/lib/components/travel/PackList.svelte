@@ -287,9 +287,10 @@
     appearance: none; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
     flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--hit); padding: 10px 12px;
   }
-  .eb:active { background: var(--hl); }
+  .eb:active:not([aria-disabled='true']) { background: var(--hl); }
   .eb:focus-visible { outline-offset: -3px; }
-  .eb[aria-disabled='true'], .ch[aria-disabled='true'] { opacity: .55; }
+  /* can't act (another's): the dense row's look (theme.css), its text soft */
+  .eb[aria-disabled='true'] { color: var(--text-soft); cursor: default; }
   .grip { color: var(--edge); display: flex; flex: none; margin-right: -2px; }
   /* the row (or category) whose actions are open */
   .sel { background: var(--hl); }

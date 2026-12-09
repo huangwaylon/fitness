@@ -518,7 +518,7 @@
         {:else}
           {#if examples}
             <div class="examples" data-places-examples>
-              <h3>{pick(SF.examples, L)}</h3>
+              <h3 class="sec-label">{pick(SF.examples, L)}</h3>
               {#each EXAMPLES as x (x.q)}
                 <button type="button" class="ex" lang={x.en ? 'en' : undefined} data-places-example data-sfx="tick" onclick={() => example(x.q)}>
                   <Icon name="search" size={14} /><span>{x.q}</span>
@@ -619,7 +619,7 @@
   .hr { flex: none; }
   .why { font-family: var(--font-body); font-weight: 400; }
   .examples { display: grid; justify-items: start; margin: 4px 8px 12px; }
-  .examples h3 { margin: 0 0 2px; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
+  .examples .sec-label { margin: 0 0 2px; }
   .ex {
     appearance: none; border: 0; margin: 0; padding: 0 4px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; background: none;
     font: 400 var(--fs-body)/1.3 var(--font-body); color: var(--text); cursor: pointer;

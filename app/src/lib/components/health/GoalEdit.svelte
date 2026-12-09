@@ -115,12 +115,12 @@
 </script>
 
 {#if onsave && spec}
-  <button type="button" class="gchip" class:open data-goal={id} data-sfx={open ? 'back' : 'page'} aria-expanded={open} aria-controls="goal-{id}"
+  <button type="button" class="chip s gchip" data-goal={id} data-sfx={open ? 'back' : 'page'} aria-expanded={open} aria-controls="goal-{id}"
     aria-label={t('goal.change', { what: spec.head(), g: value === null ? t('goal.notSet') : label })} bind:this={chip} onclick={show}>
-    <span class="pill"><i class="gl {tone}" aria-hidden="true"></i><span>{label}</span><Glyph kind="pen" size={12} /></span>
+    <i class="gl {tone}" aria-hidden="true"></i><span>{label}</span><Glyph kind="pen" size={12} />
   </button>
 {:else}
-  <span class="gchip ro" data-goal={id}><i class="gl {tone}" aria-hidden="true"></i>{label}</span>
+  <span class="gchip" data-goal={id}><i class="gl {tone}" aria-hidden="true"></i>{label}</span>
 {/if}
 
 {#if open && spec}
@@ -148,24 +148,17 @@
 {/if}
 
 <style>
-  /* the chip: the card's goal line (the swatch, 「目標 …」), a quiet sunk pill (the stat line's chip's skin) with ✎ when
-     it can be changed, yuzu while its tray is open */
+  /* the chip: the card's goal line (the swatch, 「目標 …」), the kit's small chip (theme.css .chip.s) with ✎ when it can be
+     changed, yuzu while its tray is open; shown only (another's card), the soft line alone. The header keeps its height
+     (the margins) */
   .gchip {
-    margin-left: auto; position: relative; display: inline-flex; align-items: center; gap: 5px; flex: none;
+    margin-left: auto; display: inline-flex; align-items: center; gap: 5px; flex: none;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  /* 44px to the touch (its box), a 28px pill to the eye; the header keeps its height (the margins) */
-  button.gchip {
-    appearance: none; border: 0; background: none; padding: 0; cursor: pointer; min-height: var(--hit); margin-block: -8px;
-  }
-  .pill {
-    display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 8px; border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--lip) 35%, transparent); transition: transform var(--dur-tap) var(--ease-squash);
-  }
-  button.gchip:active .pill { transform: translateY(1px); }
-  button.gchip.open .pill { background: var(--ctl-sel); color: var(--c-ink); }
+  button.gchip { margin-block: -4px; color: var(--text); }
   button.gchip :global(svg) { color: var(--text-soft); }
-  button.gchip.open :global(svg) { color: inherit; }
+  button.gchip[aria-expanded='true'] { color: var(--c-ink); }
+  button.gchip[aria-expanded='true'] :global(svg) { color: inherit; }
   .gl { width: 10px; border-top: 2px solid var(--text-soft); }
   .gl.yuzu { border-top-color: var(--c-yuzu-lip); }
 

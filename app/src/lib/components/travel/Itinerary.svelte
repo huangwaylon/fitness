@@ -127,7 +127,7 @@
             <span class="date" aria-hidden="true">{headDate(d.date, lang)}</span>
             <span class="ord" aria-hidden="true">{tr('travel.day', { n: d.n })}</span>
             <span class="ttl" aria-hidden="true"><Txt l={d.title} {note} /></span>
-            {#if tip}<span class="chev" aria-hidden="true"><Icon name={tipOpen === d.n ? 'chevron-up' : 'chevron-down'} size={14} /></span>{/if}
+            {#if tip}<span class="chev" aria-hidden="true"></span>{/if}
           </svelte:element>
         </h2>
         <div class="body">
@@ -221,7 +221,7 @@
   .date { flex: none; font: 600 var(--fs-body)/1.3 var(--font-num); color: var(--c-ink); }
   .ord { flex: none; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .ttl { min-width: 0; font: 700 var(--fs-talk)/1.3 var(--font-ui); }
-  .chev { margin-left: auto; align-self: center; color: var(--text-soft); }
+  .chev { margin-left: auto; align-self: center; }
   .body { padding-top: 10px; }
   .body > :last-child, .body > .ledger:last-child > li:last-child > :last-child { margin-bottom: 0; }
 

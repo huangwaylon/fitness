@@ -7,7 +7,6 @@
   // 図鑑 push levels with ‹ (ui-state/levels.svelte.ts: back to where the one under was, the row that opened it focused;
   // Esc is ‹ there); 姿's edits are sent as it's left, with a 取り消す banner. ✕ and the backdrop close it, and the next
   // opening starts at its top.
-  import Icon from '../ui/Icon.svelte';
   import Sheet from '../ui/Sheet.svelte';
   import { cue } from '#lib/sound/cues.ts';
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
@@ -114,7 +113,7 @@
           onclick={() => void toZukan()}>
           <span class="ic"><OfficialArt key="critters/agrias-butterfly" size={36} /></span>
           <span class="prl">{t('zukan.open')}</span>
-          <span class="chev"><Icon name="chevron-right" size={22} stroke={2.6} /></span>
+          <span class="chev" aria-hidden="true"></span>
         </button>
       </section>
     {/if}

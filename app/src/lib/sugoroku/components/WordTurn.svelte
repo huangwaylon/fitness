@@ -211,7 +211,6 @@
   .row .btn { margin: 0; min-height: 48px; }
   .hint { flex: none; width: 72px; padding: 0; }
   .play { flex: 1; min-width: 0; padding: 0 8px; }
-  .row .btn:disabled { opacity: .55; }
   .made { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .w { margin: 0; font: 600 34px/1.1 var(--font-num); letter-spacing: .04em; }
   .ja { margin: 0; font: 700 var(--fs-talk)/1.2 var(--font-ui); }

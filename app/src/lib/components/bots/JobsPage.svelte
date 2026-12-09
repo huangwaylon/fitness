@@ -124,7 +124,7 @@
           <div class="card fcard">
             <button type="button" class="head" aria-expanded={!shut} aria-controls="jobs-l-{g.id}" aria-label={t('jobs.fold.label', { name, summary: g.summary })} data-sfx="tick" data-jobs-fold={g.id}
               onclick={() => (unfolded[g.id] = shut)}>
-              <StatusDot tone={g.tone} size={10} /><b class="sum" data-jobs-fold-sum>{g.summary}</b><span class="chev" class:up={!shut} aria-hidden="true"></span>
+              <StatusDot tone={g.tone} size={10} /><b class="sum" data-jobs-fold-sum>{g.summary}</b><span class="chev" aria-hidden="true"></span>
             </button>
             {#if !shut}<ul class="jobs" id="jobs-l-{g.id}">{#each g.items as x (x.key)}{@render rowOf(x, false)}{/each}</ul>{/if}
           </div>
@@ -161,7 +161,5 @@
   }
   .fcard .head:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--r-card); }
   .sum { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); }
-  .fcard .chev { margin-right: 0; }
-  .fcard .chev.up { rotate: 225deg; margin-top: 4px; }
   .fcard .jobs { border-top: 1.5px dashed var(--stitch); }
 </style>

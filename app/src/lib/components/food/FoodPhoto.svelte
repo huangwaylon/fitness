@@ -40,7 +40,7 @@
       <FoodThumb cat={item.cat} {size} {img} {src} alt={t(photo ? 'food.img.photoAlt' : 'food.img.alt', { name: item.name })} />
       {#if !photo}<span class="badge">{t('food.img.badge')}</span>{/if}
     </div>
-    <h3>{item.name}</h3>
+    <h3 class="card-title">{item.name}</h3>
     {#if item.desc}<p data-desc>{item.desc}</p>{/if}
     {#if !photo}<p class="credit" data-photo-credit>{t(src ? 'food.kal.img' : 'food.img.credit')}</p>{/if}
   </div>
@@ -57,7 +57,7 @@
     position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: var(--r-pill); font: 700 var(--fs-xs)/1.1 var(--font-ui);
     color: var(--c-ink); background: color-mix(in srgb, var(--c-card) 92%, transparent);
   }
-  h3 { margin: 0; font-size: var(--fs-talk); font-weight: 700; overflow-wrap: anywhere; }
+  h3 { overflow-wrap: anywhere; }
   p { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
   .credit { font-size: var(--fs-xs); color: var(--text-soft); }
   .x { position: absolute; top: -14px; right: -14px; z-index: 2; display: flex; }

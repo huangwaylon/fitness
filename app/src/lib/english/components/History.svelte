@@ -6,7 +6,6 @@
   // by the sheet while a page is open (the scroll and the row by its NavLevels).
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
-  import Icon from '#lib/components/ui/Icon.svelte';
   import Thumb from './Thumb.svelte';
   import { week } from '#lib/store/week.svelte.ts';
   import { formatDate } from '#lib/i18n/format.ts';
@@ -67,7 +66,7 @@
             {/snippet}
             {#if c}
               <button type="button" class="row play" data-sfx="page" data-en-play={p.key} data-en-play-clip={p.u} onclick={() => onopen(p.key)}>
-                {@render inner()}<Icon name="chevron-right" size={18} stroke={2.6} />
+                {@render inner()}<span class="chev" aria-hidden="true"></span>
               </button>
             {:else}
               <div class="row play gone" data-en-play={p.key} data-en-play-clip={p.u}>{@render inner()}</div>
@@ -98,6 +97,5 @@
   .gone .name { font-weight: 400; color: var(--text-soft); }
   .sub { font-size: var(--fs-s); color: var(--text-soft); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .tags { display: flex; gap: 8px; }
-  .play :global(svg) { flex: none; color: var(--text-soft); }
   .more { width: 100%; justify-content: center; font-weight: 700; color: var(--text-soft); }
 </style>

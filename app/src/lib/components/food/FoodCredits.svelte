@@ -22,8 +22,8 @@
 </script>
 
 <section class="credits selectable" data-food-credits>
-  <button type="button" class="hd" aria-expanded={open} data-sfx={open ? 'toggle-off' : 'toggle-on'} onclick={toggle}>
-    {t('food.credits')}<svg class="chev" class:up={open} viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 L8 10.5 L12.5 6" /></svg>
+  <button type="button" class="sec-label fold" aria-expanded={open} data-sfx={open ? 'toggle-off' : 'toggle-on'} onclick={toggle}>
+    {t('food.credits')}<span class="chev" aria-hidden="true"></span>
   </button>
   {#if open}
     {#if list}
@@ -45,13 +45,7 @@
 
 <style>
   .credits { display: grid; gap: 6px; margin: 4px 2px 0; }
-  .hd {
-    appearance: none; border: 0; background: none; cursor: pointer; justify-self: start; display: inline-flex; align-items: center; gap: 6px;
-    min-height: var(--hit); padding: 0 4px; font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft);
-  }
-  .hd:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--r-chip); }
-  .chev { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: rotate 160ms; }
-  .chev.up { rotate: 180deg; }
+  /* its head: theme.css .sec-label.fold */
   ul { list-style: none; margin: 0; padding: 0 4px; display: grid; gap: 8px; }
   li { display: grid; gap: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); line-height: var(--lh); overflow-wrap: anywhere; }
   li b { color: var(--text); font-size: var(--fs-s); }

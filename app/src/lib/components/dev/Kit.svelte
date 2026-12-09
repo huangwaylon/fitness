@@ -63,6 +63,13 @@
       </div>
       <h3 class="sec-label head leaf">今月<span class="n">2件</span></h3>
       <div class="card dense"><StatStrip items={[{ icon: 'distance', value: '8.4', unit: 'km', label: '距離' }, { icon: 'mountain', value: 620, unit: 'm', label: '標高差' }, { icon: 'clock', value: '4:30', label: '時間' }]} /></div>
+      <!-- a fold row (details.card.dense > summary.row), a row that goes on (.chev), a section's fold (.sec-label.fold),
+           a card's two heads, a row's bare glyph (.icon-btn), and can't act: .btn / .chip sunk, .disc faded -->
+      <details class="card dense"><summary class="row"><span class="prl">summary.row<small>.chev turns</small></span><span class="chev" aria-hidden="true"></span></summary><div class="row">body</div></details>
+      <div class="card dense"><button type="button" class="row" data-sfx="page">button.row<span class="chev" aria-hidden="true"></span></button><div class="row"><span>.icon-btn</span><button type="button" class="icon-btn" aria-label="remove" data-sfx="tick"><Icon name="close" size={18} /></button><button type="button" class="icon-btn" aria-label="remove" aria-disabled="true" data-sfx="tick"><Icon name="trash" size={20} /></button></div></div>
+      <button type="button" class="sec-label fold" aria-expanded={sw} data-sfx="tick" onclick={() => (sw = !sw)}>.sec-label.fold<span class="chev" aria-hidden="true"></span></button>
+      <div class="card pad"><h3 class="card-title">.card-title 18</h3><h4 class="group-head">.group-head 15</h4></div>
+      <div class="row-x"><button type="button" class="btn small" disabled>.btn</button><button type="button" class="chip s" aria-disabled="true">.chip</button><button type="button" class="disc" aria-label="next" aria-disabled="true"><Icon name="chevron-right" size={20} /></button><button type="button" class="disc pill" aria-disabled="true"><span>今日</span></button></div>
       <div class="row-x"><ProgressBar value={12} max={35} label="12 / 35" /><span class="sticker">今日</span><span class="sticker coral">行ってきた</span><NavButton kind="close" onclick={() => {}} /></div>
       <div class="icons">{#each ICONS as n (n)}<Icon name={n} size={22} /><Icon name={n} size={22} soft />{/each}</div>
       <LoadError text="読み込めませんでした（オフライン）" onretry={() => {}} />

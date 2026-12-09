@@ -164,11 +164,16 @@ rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
   「読み込めませんでした」, its cause in brackets: （オフライン）), `PhotoPager`
   (photos full screen: a place's, a trail's). **A text field focused:** the one 3px `--focus` ring
   (`.input`, `.input-box` round a search's input); お金 its accent inside `.fin`. **Controls:** `Segmented` one of ≤ 6,
-  `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu.
+  `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu. **Can't act** (theme.css, no local look): a
+  `.btn` or `.chip` sunk, a `.disc` keeps its disc with the glyph faded. **Steppers** (‹ › 今日): `.disc` + Icon 20, 今日
+  `.disc.pill`. A row's bare ✕/🗑: `.icon-btn`. **Heads:** a card's title `.card-title` (18, the `.hcard`'s), a group's
+  inside a card `.group-head` (15), a section outside the cards `.sec-label`.
 - <a id="rows"></a>**Rows** (theme.css, two looks only): **information** is a row in a dense card (`.card.dense > .row`:
   cream, soft lip, no edge, 44px+, stitched; a topic's rows share one card; a `button.row` / `summary.row` acts in place,
   a `.btn` may end one); **a control** is its own `.prow` (cream, the brown edge, 52px, label then a switch, slider,
   select or chevron; on = yuzu). A control row that can't act keeps its look: label soft, control faded (never sunk).
+  **The chevron** `.chev` (an empty span): 22 on a `.prow`, 18 elsewhere. **Folds:** `details.card.dense > summary.row`
+  + `.chev`, a section's `.sec-label.fold` (a button or summary); their chevron points down, up once open.
 - **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named. **The
   one exception:** the health sheet's page and group switches (`Segmented`: its page variant 💪 健康 · 🍙 ごはん, 👟 活動 · 🧸 体,
   ごはん's 📝 記録 · 📊 グラフ) carry an emoji before the name, drawn by CSS from `data-emoji` (no part of the text or the

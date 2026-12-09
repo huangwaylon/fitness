@@ -33,7 +33,7 @@
 
 <section class="card wk" data-food-avg aria-labelledby="fw-h">
   <header>
-    <h3 id="fw-h">{t('food.avg.head')}</h3>
+    <h3 id="fw-h" class="card-title">{t('food.avg.head')}</h3>
     <small data-avg-range>{t('food.avg.range', { from: md(avg.from), to: md(avg.to), n: avg.days })}</small>
   </header>
   <p class="row">
@@ -55,7 +55,6 @@
 <style>
   .wk { display: grid; gap: 8px; padding: 12px 14px; }
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
-  h3 { margin: 0; font-size: var(--fs-talk); font-weight: 700; }
   header small { font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); font-variant-numeric: tabular-nums; }
   .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
   .total { font-size: var(--fs-talk); line-height: 1.2; white-space: nowrap; }

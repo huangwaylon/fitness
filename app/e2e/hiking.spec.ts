@@ -254,7 +254,7 @@ test("Kinpu's plan: the date, the timeline (a stay's badge, a leg's minutes), it
   await expect(view).toBeVisible();
   const plan = view.locator('[data-plan]');
   await expect(plan.locator('.date')).toHaveText('2026年6月27日（土）');
-  await expect(plan.locator('.head .lbl')).toHaveText('山行日'); // gone by on Nov 4: not 山行予定
+  await expect(plan.locator('.head .sec-label')).toHaveText('山行日'); // gone by on Nov 4: not 山行予定
   await expect(plan.locator('[data-plan-actual]')).toHaveCount(0); // (gone by, but no record of its hike: Trail.walked)
   await expect(plan.locator('[data-stop]')).toHaveCount(11);
   await expect(plan.locator('[data-stop]').nth(5)).toContainText('金峰山（甲州御岳山）');
@@ -299,7 +299,7 @@ test("Akigawa's YAMAP plan, tapped from the list: its Commons photo, the plan's 
   await expect(view.locator('.pk-title')).toHaveText('秋川渓谷（戸倉城山・瀬音の湯）');
   const plan = view.locator('[data-plan]');
   await expect(plan.locator('.date')).toHaveText('2026年11月21日（土）');
-  await expect(plan.locator('.head .lbl')).toHaveText('山行予定'); // to come on Nov 4
+  await expect(plan.locator('.head .sec-label')).toHaveText('山行予定'); // to come on Nov 4
   await expect(plan.locator('[data-plan-actual]')).toHaveCount(0);
   await expect(plan.locator('[data-stop]')).toHaveCount(11);
   await expect(plan.locator('[data-stop]').nth(1)).toContainText('城山（戸倉城山）');
@@ -331,7 +331,7 @@ test("Ōno's YAMAP plan, tapped from the list: its Commons photo, the plan's fig
   await expect(view.locator('.pk-title')).toHaveText('大野山（谷峨駅〜山北駅）');
   const plan = view.locator('[data-plan]');
   await expect(plan.locator('.date')).toHaveText('2026年11月23日（月）');
-  await expect(plan.locator('.head .lbl')).toHaveText('山行予定');
+  await expect(plan.locator('.head .sec-label')).toHaveText('山行予定');
   await expect(plan.locator('[data-plan-actual]')).toHaveCount(0);
   await expect(plan.locator('[data-stop]')).toHaveCount(8);
   await expect(plan.locator('[data-stop]').first()).toContainText('谷峨駅バス停');
@@ -357,7 +357,7 @@ test('a plan gone by with no record of its hike (Ōno the day after): 山行日,
   await sheet(page).locator('.nav.close:visible').click();
   await page.evaluate(() => (window as unknown as { __hiking: { openTrail(s: string): void } }).__hiking.openTrail('ono-yama'));
   const plan = sheet(page).locator('[data-trail-view="ono-yama"] [data-plan]');
-  await expect(plan.locator('.head .lbl')).toHaveText('山行日');
+  await expect(plan.locator('.head .sec-label')).toHaveText('山行日');
   await expect(plan.locator('[data-plan-actual]')).toHaveCount(0);
 });
 

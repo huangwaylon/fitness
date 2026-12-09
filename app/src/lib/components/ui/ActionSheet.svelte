@@ -71,5 +71,4 @@
   .row { min-height: 52px; font: 700 var(--fs-body)/1.2 var(--font-ui); }
   .row :global(svg) { color: var(--text-soft); }
   .danger, .danger :global(svg) { color: var(--coral-text); }
-  .row[aria-disabled='true'] { opacity: .45; }
 </style>

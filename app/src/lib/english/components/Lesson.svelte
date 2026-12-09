@@ -372,7 +372,7 @@
           <Icon name="play" />{played ? s('watchAgain') : s('watchAll', { dur: durText(clip.dur) })}
         </button>
         {#if noPlay && onphrases}<p class="meta" data-en-offline-lesson><Phrases text={s('offlineLesson')} /></p>
-          <button type="button" class="prow" data-sfx="page" data-en-offline-phrases onclick={onphrases}><span class="prl">{s('offlinePhrases')}</span><Icon name="chevron-right" size={18} /></button>{/if}
+          <button type="button" class="prow" data-sfx="page" data-en-offline-phrases onclick={onphrases}><span class="prl">{s('offlinePhrases')}</span><span class="chev" aria-hidden="true"></span></button>{/if}
       </article>
     {:else if bank === 'failed'}
       <LoadError text={navigator.onLine ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
@@ -422,7 +422,7 @@
               <!-- the deeper notes (言っていること, 迷いやすい点) one tap away, a miss too: 意味 and the phrase are what a card
                    says (the owner 11-28 read too much and kept too little); the same card whatever the pick -->
               <details class="more" data-en-more>
-                <summary data-sfx="tick">{s('details')}<Icon name="chevron-down" size={16} /></summary>
+                <summary data-sfx="tick">{s('details')}<span class="chev" aria-hidden="true"></span></summary>
                 <dl class="why">
                   <dt>{s('said')}</dt><dd data-en-said>{q.said}</dd>
                   <dt>{s('trap')}</dt><dd>{q.trap}</dd>
@@ -453,7 +453,7 @@
         {#if unanswered}<p class="meta" data-en-unanswered={unanswered}><Phrases text={s('endUnanswered', { n: unanswered })} /></p>{/if}
         <button type="button" class="btn small paper" data-sfx="tick" data-en-rewatch onclick={() => player?.play(0, null)}><Icon name="play" size={18} />{s('endWatch')}</button>
         <button type="button" class="prow" data-sfx="open" data-en-end-phrases onclick={() => toStudy('phrases')}>
-          <span class="prl">{s('phrases')}</span><Icon name="chevron-right" size={18} />
+          <span class="prl">{s('phrases')}</span><span class="chev" aria-hidden="true"></span>
         </button>
         <!-- while the foot is ふりかえる: leaving on purpose, below everything (then the foot's おわる) -->
         {#if toLook}<button type="button" class="btn paper leave" data-sfx="back" data-en-done onclick={leave}>{s('endLeave')}</button>{/if}
@@ -538,7 +538,6 @@
   .more summary { display: flex; align-items: center; gap: 4px; min-height: var(--hit); margin: -6px 0; list-style: none; cursor: pointer;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); -webkit-tap-highlight-color: transparent; }
   .more summary::-webkit-details-marker { display: none; }
-  .more[open] summary :global(svg) { rotate: 180deg; }
   .more[open] .why { margin-top: 6px; }
   .again { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .seg { flex-wrap: wrap; gap: 2px 10px; min-height: 44px; padding: 8px 14px; font-weight: 700; }

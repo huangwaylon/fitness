@@ -49,5 +49,5 @@
   /* a page's row under the facts: its heading over its body, a dashed rule above */
   .mrow { display: grid; gap: 6px; margin: 0 14px; padding: 10px 0 12px; border-top: 1px dashed color-mix(in srgb, var(--text-soft) 40%, transparent); }
   .rowl { margin: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
-  /* (the chevron: theme.css, the bots' sheet) */
+  /* (the chevron: theme.css .chev) */
 </style>

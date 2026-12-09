@@ -343,7 +343,7 @@
 
 {#snippet customRows()}
   {#if myFoods.length}
-    <h3 class="lh">{t('food.my.head')}</h3>
+    <h3 class="sec-label">{t('food.my.head')}</h3>
     <ul class="list" data-food-customs>
       {#each myFoods as c (c.id)}
         {#snippet cells()}
@@ -388,12 +388,12 @@
 
 <!-- a row's own ＋: logged as it comes, in one tap; hidden while its row is open (one add there: FoodOpen's 追加) -->
 {#snippet qa(name: string, run: () => void, key?: string)}
-  <button type="button" class="qa" class:off={!!inline && key !== undefined && open === key} data-sfx="confirm" data-quick aria-label={t('food.quickAdd', { name })} onclick={() => quick(run)}>{@render plus()}</button>
+  <button type="button" class="disc qa" class:off={!!inline && key !== undefined && open === key} data-sfx="confirm" data-quick aria-label={t('food.quickAdd', { name })} onclick={() => quick(run)}><Icon name="plus" size={20} /></button>
 {/snippet}
 
 {#snippet recipeRows()}
   {#if onrecipe && myRecipes.length}
-    <h3 class="lh">{t('food.rcp.mine')}</h3>
+    <h3 class="sec-label">{t('food.rcp.mine')}</h3>
     <ul class="list" data-food-recipes>
       {#each myRecipes as r (r.id)}
         <li><button type="button" class="card it tt" data-sfx="page" data-recipe={r.id} onclick={() => onrecipe(r)}>
@@ -417,7 +417,7 @@
       oninput={onInput} oncompositionend={() => setQ(text)} />
     <!-- one slot: the field's clear once typed (a small field button, never the bar's ✕ disc), else the barcode (the
          scanner and its decoder fetched on the press, before the tap opens it) -->
-    {#if text}<span class="x"><button type="button" class="fb clr" aria-label={t('food.clear')} data-sfx="tick" data-food-clear onclick={clear}><Icon name="close" size={14} stroke={3} /></button></span>
+    {#if text}<span class="x"><button type="button" class="icon-btn clr" aria-label={t('food.clear')} data-sfx="tick" data-food-clear onclick={clear}><Icon name="close" size={14} stroke={3} /></button></span>
     {:else if onscan}<span class="x" onpointerdown={warmScanner} role="presentation"><NavButton kind="tool" icon="barcode" label={t('food.scan.open')} sfx="open" data-food-scan onclick={onscan} /></span>{/if}
   </form>
 
@@ -438,7 +438,7 @@
   {#if onfinish && added.length}
     <section class="card added" data-food-added aria-labelledby="fs-added">
       <header>
-        <h3 id="fs-added">{t(addedHead, { n: added.length })}</h3>
+        <h3 id="fs-added" class="card-title">{t(addedHead, { n: added.length })}</h3>
         <button type="button" class="btn small" data-sfx="confirm" data-food-finish onclick={onfinish}>{t('food.finish')}</button>
       </header>
       <ul>
@@ -454,7 +454,7 @@
               <small class="meta">{amountText(e)}</small>
             {/if}
             <b class="kc money">{kcalText(entryKcal(e))}</b>
-            <span class="un"><button type="button" class="fb" aria-label={t('food.unadd', { name: e.f.n })} data-sfx="undo" data-unadd={e.id} onclick={() => onunadd?.(e.id)}><Icon name="close" size={18} /></button></span>
+            <span class="un"><button type="button" class="icon-btn" aria-label={t('food.unadd', { name: e.f.n })} data-sfx="undo" data-unadd={e.id} onclick={() => onunadd?.(e.id)}><Icon name="close" size={18} /></button></span>
           </li>
         {/each}
       </ul>
@@ -484,7 +484,7 @@
   <!-- 最近's heading, the つくる chips at its right end (one short row: さいきん, the 1-tap path, stays high over the
        keyboard); hidden while typing (nothing found: its card's 自分で作る) -->
   <div class="rh">
-    <h3 class="lh">{t('food.recent')}</h3>
+    <h3 class="sec-label">{t('food.recent')}</h3>
     {#if (onnewrecipe || oncreate) && !text}
       <div class="new">
         {#if onnewrecipe}<button type="button" class="chip make" data-sfx="page" data-recipe-new aria-label={t('food.rcp.make')} onclick={onnewrecipe}>{@render plus()}{t('food.new.recipe')}</button>{/if}
@@ -562,13 +562,13 @@
         {#if onquicknew}<button type="button" class="btn paper small make" data-sfx="page" data-quick-new onclick={() => onquicknew(undefined, q.trim())}>{@render bolt()}{t('food.quick.make')}</button>{/if}
       </section>
       {#if near.length}
-        <h3 class="lh">{t('food.near')}</h3>
+        <h3 class="sec-label">{t('food.near')}</h3>
         <ul class="list" data-food-near>{#each near as it (it.id)}{@render food(it)}{/each}</ul>
       {/if}
     {/if}
   {:else}
     <!-- (under マイレシピ / マイ食品: its own heading, so the catalog's rows don't read as more of mine) -->
-    {#if myRecipes.length || myFoods.length}<h3 class="lh" data-food-found>{t('food.found')}</h3>{/if}
+    {#if myRecipes.length || myFoods.length}<h3 class="sec-label" data-food-found>{t('food.found')}</h3>{/if}
     <ul class="list" data-food-results>
       {#each results.slice(0, drawn) as it (it.id)}
         {@render food(it)}
@@ -601,7 +601,6 @@
   .shops { margin: -6px -12px; min-width: 0; }
   .slot { height: var(--hit); }
   .sl { flex: none; margin-right: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
-  .lh { margin: 4px 2px 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .it {
     appearance: none; border: 0; cursor: pointer; width: 100%; text-align: left; font: inherit; color: var(--text);
@@ -635,7 +634,7 @@
   .kc small { font-size: var(--fs-xs); font-weight: 700; color: var(--text-soft); max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
   /* 最近's heading and the つくる chips on one line (theme.css .chip: 36 px drawn, 44 px to tap) */
   .rh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin-bottom: -2px; }
-  .rh .lh { margin: 0 2px; }
+  .rh .sec-label { margin: 0 2px; }
   .new { display: flex; gap: 6px; }
   .make { margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .new .make { gap: 3px; padding: 0 10px; white-space: nowrap; }
@@ -651,18 +650,11 @@
   .it[aria-expanded='true'] .sts { visibility: hidden; }
   .it[aria-expanded='true'] > .kc:not(.lk) { display: none; }
   .it[aria-expanded='true'] .as { display: none; }
-  .qa {
-    appearance: none; border: 0; cursor: pointer; width: var(--hit); height: var(--hit); border-radius: var(--r-btn); flex: none;
-    display: grid; place-items: center; background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-obj); margin-bottom: var(--lip-h);
-  }
-  /* (its room kept: the row doesn't widen under the finger) */
+  /* a row's ＋: the kit's .disc; (its room kept while hidden: the row doesn't widen under the finger) */
   .qa.off { visibility: hidden; }
-  .qa:active { transform: translateY(2px); box-shadow: var(--sh-obj-press); }
-  .qa svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
   /* this trip's foods: a meal card's rows, each with ✕; おわり at the header's end */
   .added { display: grid; gap: 2px; padding: 8px 14px; }
   .added header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--hit); }
-  .added h3 { margin: 0; font-size: var(--fs-body); font-weight: 700; }
   .added header .btn { margin: 0 0 var(--lip-h); }
   .added ul { list-style: none; margin: 0; padding: 0; }
   .added li {
@@ -674,15 +666,9 @@
   /* its amount a small dropdown (Pick's compact: 34 px drawn in the 44 px hit), at the line's start, iOS's own picker */
   .added .pk { display: flex; min-width: 0; margin: -4px 0 -6px -6px; color: var(--text); }
   .un { grid-area: un; display: flex; margin-right: -10px; }
-  /* a field's own small button (clear the field, take one of this trip's back): the glyph alone in its 44px target,
-     soft ink; the field's clear a small soft disc, as iOS's (never the title bar's ✕ disc: that closes the sheet) */
-  .fb {
-    appearance: none; border: 0; background: none; cursor: pointer; width: var(--hit); height: var(--hit); flex: none;
-    display: grid; place-items: center; color: var(--text-soft); border-radius: var(--r-pill); -webkit-tap-highlight-color: transparent;
-  }
-  .fb:active { color: var(--text); }
-  .fb:focus-visible { outline: 3px solid var(--focus); outline-offset: -6px; }
-  .fb.clr :global(svg) { width: 22px; height: 22px; padding: 4px; box-sizing: border-box; border-radius: 50%; color: var(--surface); background: var(--text-soft); }
+  /* a field's own small button (clear the field, take one of this trip's back): theme.css .icon-btn; the field's clear a
+     small soft disc, as iOS's (never the title bar's ✕ disc: that closes the sheet) */
+  .clr :global(svg) { width: 22px; height: 22px; padding: 4px; box-sizing: border-box; border-radius: 50%; color: var(--surface); background: var(--text-soft); }
   .none { display: grid; gap: 8px; padding: 12px 14px; }
   .none .note { margin: 0 2px; }
   .more { height: 1px; }

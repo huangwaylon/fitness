@@ -53,8 +53,6 @@
   .age { flex: none; display: inline-flex; align-items: baseline; gap: 8px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pct { min-width: 3.2ch; text-align: right; color: var(--text); }
   .pct.bad { color: var(--coral-text); }
-  .l1 .chev { margin-right: 0; }
-  .open .l1 .chev { rotate: 225deg; margin-top: 4px; }
 
   .l2 { padding-left: 18px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .bar { display: block; height: 8px; margin: 0 0 2px 18px; border-radius: 4px; background: var(--ctl-off); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; }

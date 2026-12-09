@@ -505,10 +505,10 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
       await pickPeriod(page, per);
       await sheet(page).locator(`[data-group=${g}]`).click();
       const m = await page.evaluate(() => {
-        // (a Segmented pill: 36 drawn, its ::after the 44 hit: ごはん's きろく · グラフ's size; 体's 推定 ⓘ the same way)
+        // (a Segmented pill: 36 drawn, its ::after the 44 hit: ごはん's きろく · グラフ's size; 体's 推定 ⓘ and a goal's .chip.s the same way)
         const hit = (b: Element) => {
           const r = b.getBoundingClientRect();
-          if (!b.matches('.seg .sb, .est')) return r;
+          if (!b.matches('.seg .sb, .est, .chip')) return r;
           const a = getComputedStyle(b, '::after');
           return { width: r.width - 2 * parseFloat(a.left), height: r.height - 2 * parseFloat(a.top) };
         };

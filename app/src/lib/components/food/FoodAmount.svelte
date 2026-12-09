@@ -41,7 +41,6 @@
   import FoodPhoto from './FoodPhoto.svelte';
   import FoodPortion from './FoodPortion.svelte';
   import Phrases from '../ui/Phrases.svelte';
-  import Icon from '../ui/Icon.svelte';
   import { AmountPick } from './amount.svelte.ts';
   import { fibreAt, glossOf, isBroth, kaloriPage, kaloriTrust } from './foodUi.ts';
   import { held, wantImages } from './dbHold.svelte.ts';
@@ -163,7 +162,7 @@
         {#if big}<FoodPhoto {item} img={imgOf(imgs, item.id, 384) ?? pic} {src} onclose={() => { big = false; picBtn?.focus(); }} />{/if}
       {/if}
       <div class="txt">
-        <h3>{item.name}</h3>
+        <h3 class="card-title">{item.name}</h3>
         {#if item.shop && item.brand}<p class="sh" data-food-shop><span class="sr-only">{t('food.shop')}</span><ShopMark />{item.brand}{#if item.cat}{' · '}{item.cat}{/if}</p>{/if}
         {#if gloss || item.desc || soupy}<p class="gl" data-food-about>{#if gloss}<span data-gloss>{gloss}</span>{/if}{#if gloss && item.desc}{' — '}{/if}{#if item.desc}<span data-desc>{item.desc}</span>{/if}{#if soupy}{#if gloss || item.desc}{' · '}{/if}<span data-food-soup={broth && half ? 'half' : 'all'}>{t(broth && half ? 'food.halfOn' : 'food.soupAll')}</span>{/if}</p>{/if}
         {#if agree}<p class="vf" data-verified={agree}>{t('food.verifiedBadge', { n: agree })}</p>{/if}
@@ -189,7 +188,7 @@
     {/if}
     <div class="per-row">
       <button type="button" class="per-t" data-food-per aria-expanded={perOpen} aria-controls="food-per" data-sfx="tick" onclick={() => (perOpen = !perOpen)}>
-        {serving ? t('food.perOneNut', { u: a.ps[0].label }) : t('food.per100Head', { u: a.unit })}<span class="caret"><Icon name="chevron-down" size={16} /></span>
+        {serving ? t('food.perOneNut', { u: a.ps[0].label }) : t('food.per100Head', { u: a.unit })}<span class="chev" aria-hidden="true"></span>
       </button>
       {#if page}<a class="kl" href={page} target="_blank" rel="noopener noreferrer" data-sfx="open" data-food-kalori>{t('food.kal.see')}<span aria-hidden="true"> ›</span></a>{/if}
     </div>
@@ -242,7 +241,7 @@
     color: var(--c-ink); background: color-mix(in srgb, var(--c-card) 92%, transparent);
   }
   .gl { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text); line-height: 1.4; }
-  h3 { margin: 0; font-size: var(--fs-talk); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  h3 { line-height: 1.3; overflow-wrap: anywhere; }
   .sh { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
   .tr { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
   /* the per-serving toggle, and a chain menu's page at the row's other end (a 44 px target) */
@@ -271,8 +270,7 @@
     display: inline-flex; align-items: center; gap: 4px; font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft);
   }
   .per-t:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: var(--r-chip); }
-  .caret { display: inline-flex; margin-left: 2px; vertical-align: -3px; transition: transform 160ms; }
-  .per-t[aria-expanded='true'] .caret { transform: rotate(180deg); }
+  .per-t .chev { margin-left: 2px; vertical-align: -3px; }
   .per { margin: -4px 0 0; font-size: var(--fs-s); color: var(--text-soft); line-height: 1.4; }
   .nut { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0;
     padding-top: 10px; border-top: 1.5px dashed var(--stitch); }
