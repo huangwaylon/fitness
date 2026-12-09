@@ -260,7 +260,7 @@
     onbearing={(b) => (live.bearing = b)} onpan={() => live.pan()} />
 
   <div class="top" bind:this={bar}><NavBar float title={pick(trail.name, L)} depth={1} {backTo} {onback} {onclose} />{#if !live.hiking && app}<app.SaveButton {plan} name={trail.name} />{/if}</div>
-  {#if rows.length}<div class="layers" class:gone={full} inert={full} bind:this={lyr}><MapLayers {rows} label={MS.layers[L]} ontoggle={toggleLayer} bind:open={layersOpen} /></div>{/if}
+  {#if rows.length}<div class="layers" class:gone={full} inert={full} bind:this={lyr}><MapLayers {rows} label={pick(MS.layers, L)} ontoggle={toggleLayer} bind:open={layersOpen} /></div>{/if}
 
   <TopSlot {live} {full} top={rowH} bind:h={slotH} />
   {#if app}<MapDiscs {live} bottom={peekH} {full} onlocate={locate} onnorth={() => map?.north()} bind:h={discsH} />{/if}

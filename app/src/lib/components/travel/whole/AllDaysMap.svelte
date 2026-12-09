@@ -36,7 +36,7 @@
   import { useLocate } from '../../map/locate.svelte.ts';
   import { MS } from '../../map/strings.ts';
   import type { PlacesLayer } from '../../map/places/layer.svelte.ts';
-  import { pick } from '#lib/i18n/pair.ts';
+  import { pick, type Pair } from '#lib/i18n/pair.ts';
   import { md } from '#lib/i18n/format.ts';
   import { candidatesOf, dom, farFrom, findStop, mapDays, nameOf, openOn, pathOf } from './logic.ts';
   import type { WholeEngine } from './engine.ts';
@@ -58,7 +58,7 @@
     all: { ja: '全体', en: 'All' },
     inPlan: { ja: '日程で見る', en: 'In the plan' },
     none: { ja: 'この旅には地図がありません', en: 'No map for this trip' }
-  } as const;
+  } as const satisfies Record<string, Pair>;
 
   const days = $derived<readonly MapDay[]>(itinerary.days);
   const shown = $derived(mapDays(days));
@@ -208,7 +208,7 @@
   /** Offline with the trip's area saved (旅行 › 設定: OfflineMaps): 「保存した範囲のみ」 over whatever it drew. */
   const areaSaved = $derived(['saved', 'partial', 'saving'].includes(areas.state(`trip-${trip.id}`).k));
   const status = $derived(mode === 'failed' ? null : areaSaved && !online.current ? 'saved' : mode === 'offline' ? 'offline' : here.note);
-  const noteText = $derived(here.note === 'denied' ? MS.refused[locale] : here.note === 'again' ? MS.again[locale] : here.note === 'far' ? t('travel.map.note.far') : undefined);
+  const noteText = $derived(here.note === 'denied' ? pick(MS.refused, locale) : here.note === 'again' ? pick(MS.again, locale) : here.note === 'far' ? t('travel.map.note.far') : undefined);
   const discs = $derived((rows.length ? 1 : 0) + (mode === 'failed' ? 0 : 1));
   const squares = $derived(saved?.shown ? saved.pts : []);
 </script>
@@ -241,7 +241,7 @@
       loading={mode === 'loading' || (mode === 'ready' && !tiled)} offlineText={t('offline.mapRoute')} onretry={loader.draw} />
     <div class="ctl" style:--lyr-max="{Math.max(120, mapH - footH - 64)}px">
       {#if mode !== 'failed'}<LocateDisc size="small" loc={here.state} label={t(`travel.map.locate.${here.state}`)} onclick={locate} />{/if}
-      {#if rows.length}<MapLayers bind:open={layersOpen} label={MS.layers[locale]} {rows} ontoggle={toggle} />{/if}
+      {#if rows.length}<MapLayers bind:open={layersOpen} label={pick(MS.layers, locale)} {rows} ontoggle={toggle} />{/if}
     </div>
 
     {#if layer?.selected && layer.on}<PlaceFloat p={layer.selected} bottom={footH + 8} onclose={() => layer.select(null)} bind:h={floatH} />{/if}
@@ -249,7 +249,7 @@
       {#if card}
         <div class="stop map-float" data-map-card={card.stop.id}>
           <span class="ct">{#if card.stop.time}<span class="tm">{card.stop.time}</span>{/if}<b>{nameOf(card.stop.name, locale)}</b></span>
-          <button type="button" class="go" data-map-go data-sfx="tick" onclick={() => onlist(card.stop.id)}>{S.inPlan[locale]}</button>
+          <button type="button" class="go" data-map-go data-sfx="tick" onclick={() => onlist(card.stop.id)}>{pick(S.inPlan, locale)}</button>
           <NavButton kind="close" sfx="tick" data-map-close onclick={() => (selected = null)} />
         </div>
       {:else if candPlace && candPlace.kind !== 'camp'}
@@ -259,7 +259,7 @@
         </div>
       {/if}
       <div class="foot" role="group" aria-label={t('travel.map.days')} bind:clientHeight={footH}>
-        <button type="button" data-map-day="all" aria-pressed={focus === null} data-sfx="tick" onclick={() => focusOn(null)}>{S.all[locale]}</button>
+        <button type="button" data-map-day="all" aria-pressed={focus === null} data-sfx="tick" onclick={() => focusOn(null)}>{pick(S.all, locale)}</button>
         {#each shown as d (d.i)}
           <button type="button" data-map-day={d.i} aria-pressed={focus === d.i} aria-label={dayLabel(d)} style:--dc={d.colour} data-sfx="tick" onclick={() => focusOn(d.i)}><i></i>{dom(d.date)}</button>
         {/each}
@@ -267,7 +267,7 @@
     </div>
     <p class="sr-only" aria-live="polite"><Phrases text={card ? `${card.stop.time ?? ''} ${nameOf(card.stop.name, locale)}` : candPlace ? pick(candPlace.name, locale) : ''} /></p>
   {:else}
-    <div class="empty" data-map-empty><Icon name="map" size={28} /><p><Phrases text={S.none[locale]} /></p></div>
+    <div class="empty" data-map-empty><Icon name="map" size={28} /><p><Phrases text={pick(S.none, locale)} /></p></div>
   {/if}
 </div>
 

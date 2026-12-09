@@ -151,7 +151,7 @@
   $effect(() => {
     if (flyToMe && me && map) untrack(() => ((flyToMe = false), map!.fly(me!, 14)));
   });
-  const say = $derived(loc.note === 'denied' ? `${MS.refused[L]}\n${pick(S.pickHint, L)}` : loc.note === 'again' ? MS.again[L] : null);
+  const say = $derived(loc.note === 'denied' ? `${pick(MS.refused, L)}\n${pick(S.pickHint, L)}` : loc.note === 'again' ? pick(MS.again, L) : null);
   function locate() {
     flyToMe = true;
     if (me) return ((flyToMe = false), map?.fly(me, 14));

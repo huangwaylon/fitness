@@ -48,11 +48,11 @@
     {:else if slot === 'back'}
       <p class="big" data-back-on-route><Phrases text={pick(S.backOnRoute, L)} /></p>
     {:else if slot === 'loc'}
-      {@const [what, where] = MS.refused[L].split('\n')}
+      {@const [what, where] = pick(MS.refused, L).split('\n')}
       <p data-loc-denied><Phrases text={what} /></p>
       <p class="where"><Phrases text={where} /></p>
     {:else if slot === 'again'}
-      {@const [what, where] = MS.again[L].split('\n')}
+      {@const [what, where] = pick(MS.again, L).split('\n')}
       <p data-loc-again><Phrases text={what} /></p>
       <p class="where"><Phrases text={where} /></p>
     {:else if slot === 'compass'}
