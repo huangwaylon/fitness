@@ -85,6 +85,8 @@ describe('cal_save, cal_list, cal_get, cal_del', () => {
     expect(e.cal.members[0]).toEqual({ id: saku.id, name: 'サクラ' });
     expect(e.cal.members[1].id).not.toBe(ken.id);
     expect(marks(cal.id)).toEqual({ [saku.id]: { '2027-01': row('----x', 31) } });
+    // (the pruned row's `at` the edit's)
+    expect(store.cal.dumpRows().cal_mark).toEqual([[cal.id, saku.id, expect.any(String), new Date(now).toISOString()]]);
     expect(e.share).toMatchObject({ id: share.id, exp: new Date(now + 365 * DAY).toISOString(), name: '新年会' });
     // (the old upd is stale now)
     expect(save(KEY_A, { id: cal.id, upd: cal.upd }).detail).toBe('stale');
@@ -92,6 +94,18 @@ describe('cal_save, cal_list, cal_get, cal_del', () => {
     const e2 = save(KEY_A, { id: cal.id, upd: e.cal.upd, title: '新年会', months: ['2027-03'], members: e.cal.members });
     expect(e2.ok).toBe(true);
     expect(marks(cal.id)).toEqual({});
+  });
+
+  it('a title-only edit keeps a short link’s expiry (a members edit too); only a months change extends it', () => {
+    const { cal, share } = made();
+    const week = api(KEY_A, 'share_set', { id: share.id, days: 7 }).row as ShareRow;
+    expect(week.exp).toBe(new Date(T0 + 7 * DAY).toISOString());
+    now += 1000;
+    const e = save(KEY_B, { id: cal.id, upd: cal.upd, title: '新年会', members: [...cal.members, { name: 'Mia' }] });
+    expect(e.share).toMatchObject({ id: share.id, exp: week.exp, name: '新年会' });
+    now += 1000;
+    const e2 = save(KEY_B, { id: cal.id, upd: e.cal.upd, title: '新年会', months: ['2027-01'], members: e.cal.members });
+    expect(e2.share.exp).toBe(new Date(now + 90 * DAY).toISOString());
   });
 
   it('list: the newest upd first, the marking members counted, the newest live link (none when off); the guest makes, edits, deletes', () => {
@@ -179,6 +193,26 @@ describe('ShareCore.mark (the friends’ write past the Worker)', () => {
     expect(Object.keys(marks(cal.id))).toEqual([m]);
     expect(api(KEY_A, 'share_visits', { id: share.id }).row.views).toBe(0);
     expect(logged.filter(([e]) => e !== 'cal')).toEqual([]);
+  });
+
+  it('a link left dangling (its calendar gone, after a restore) answers gone `off` on a mark as on a read', async () => {
+    db.sql.exec('DELETE FROM cal');
+    expect(await friend({ t: share.token, m, c: [['2026-12-01', 'o']] })).toEqual({ status: 200, reply: { ok: false, error: 'gone', why: 'off' } });
+    expect((await store.share.read({ t: share.token, self: false, ip: '203.0.113.9', ua: 'x', cc: '' })).reply).toEqual({ ok: false, error: 'gone', why: 'off' });
+  });
+
+  it('marks refused at the day’s 2,000 spend neither the friends’ day nor the link’s budget; nor does a visitor’s 21st or a shed', async () => {
+    const c: CalCell[] = [['2026-12-01', 'o']];
+    expect((await friend({ t: share.token, m, c })).status).toBe(200);
+    const day = () => kv.get('share_day') as { n: number; per: Record<string, number>; w: number };
+    const before = { n: store.share.todayCount().n, per: { ...(store.share as unknown as { day: { per: Record<string, number> } }).day.per } };
+    expect(await friend({ t: share.token, m, c, ip: '198.51.100.1' }, true)).toEqual({ status: 503, reply: { ok: false, error: 'busy' } });
+    (store.share as unknown as { day: { w: number } }).day.w = CAL_MARK_DAY_MAX;
+    for (let i = 0; i < 5; i++) expect(await friend({ t: share.token, m, c, ip: `198.51.100.${10 + i}` })).toEqual({ status: 503, reply: { ok: false, error: 'busy' } });
+    for (let i = 0; i < 25; i++) await friend({ t: share.token, m, c, ip: '198.51.100.99' });
+    expect(store.share.todayCount().n).toBe(before.n);
+    expect((store.share as unknown as { day: { per: Record<string, number> } }).day.per).toEqual(before.per);
+    expect(day().n).toBeLessThanOrEqual(before.n);
   });
 
   it('stale: an unknown member or a date out of range, nothing applied from the batch', async () => {

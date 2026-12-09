@@ -21,7 +21,7 @@ import {
   sharedTrailsBuild, sharePicOf, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type SharePicIn, type SharePicSize, type SharePreset, type ShareReadReply,
   type ShareRow, type SharedTrailFiles, type ShareToday, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
-import { calCellsOf, isCalMemberId, CAL_MARK_BODY_MAX, CAL_MARK_DAY_MAX, type CalCell, type CalData, type CalMarkReply } from '../../app/src/lib/contract/calendar.ts';
+import { calCellsOf, isCalMemberId, CAL_MARK_BODY_MAX, CAL_MARK_DAY_MAX, type CalCell, type CalMarkReply } from '../../app/src/lib/contract/calendar.ts';
 import { fail, type Rec, type RowRec, type Sql } from './sql.ts';
 import { WindowCounter } from './limit.ts';
 import { ipNet } from './gate.ts';
@@ -353,10 +353,14 @@ export class ShareCore {
    *  the live ones' expiry moved on to `exp` when they end before it, all of them deleted with their visits and the
    *  day's hashes (cal_del: its token then answers gone `off`). */
   readonly cal = {
-    live: (ref: string): ShareRow | null => this.cal.liveAll(ref).get(ref) ?? null,
-    liveAll: (ref?: string): Map<string, ShareRow> => {
+    // (each by share_ref (kind, ref): one calendar's links, or every calendar's)
+    live: (ref: string): ShareRow | null => {
+      const r = this.io.sql.exec<ShareCols & { name: string | null }>(`${SHARE_NAMED} WHERE s.kind = 'calendar' AND s.ref = ? AND s.off_at IS NULL AND s.exp > ? ORDER BY s.at DESC, s.id LIMIT 1`, ref, iso(this.io.now())).toArray()[0];
+      return r ? rowOf(r) : null;
+    },
+    liveAll: (): Map<string, ShareRow> => {
       const out = new Map<string, ShareRow>();
-      const rs = this.io.sql.exec<ShareCols & { name: string | null }>(`${SHARE_NAMED} WHERE s.kind = 'calendar' AND (? IS NULL OR s.ref = ?) AND s.off_at IS NULL AND s.exp > ? ORDER BY s.at DESC, s.id`, ref ?? null, ref ?? null, iso(this.io.now())).toArray();
+      const rs = this.io.sql.exec<ShareCols & { name: string | null }>(`${SHARE_NAMED} WHERE s.kind = 'calendar' AND s.off_at IS NULL AND s.exp > ? ORDER BY s.at DESC, s.id`, iso(this.io.now())).toArray();
       for (const r of rs) if (!out.has(r.ref)) out.set(r.ref, rowOf(r));
       return out;
     },
@@ -466,11 +470,9 @@ export class ShareCore {
 
   /** A `calendar` snapshot (its 1 + M rows, never held): null (GONE `off`) when no calendar has the ref. */
   private calendarData(ref: string): Record<string, unknown> | null {
-    const src = this.source;
-    const cal: CalData | null = src ? src.calendar(ref) : null;
-    if (!src || !cal) return null;
     try {
-      return shareSnapshot('calendar', { ...src, calendar: () => cal }, ref);
+      const src = this.source, snap = src ? shareSnapshot('calendar', src, ref) : null;
+      return snap?.cal ? snap : null;
     } catch {
       return null;
     }
@@ -479,21 +481,22 @@ export class ShareCore {
   // ---------------------------------------------------------------- a calendar's marks
 
   /** `POST /share/mark` past the Worker's gate and shape checks (shareMarkRoute): a friend's mark batch on a live
-   *  `calendar` link. In order: the friends' day (503 `spent`), the visitor's minute (429), the token (gone `off`:
-   *  unknown, off or another kind; gone `expired`), the link's day (503), the calendars' writes a day (CAL_MARK_DAY_MAX,
-   *  503; `share.budget` `what: 'mark'` once at its reach), the write guard (`shed`, 503), then the calendar's own
-   *  answer (CalCore.apply: ok with the whole calendar, or `stale`). Never a visit; unlogged. */
+   *  `calendar` link. The refusals that cost nothing first, so a refused retry spends no one's budget: the visitor's
+   *  minute (429), the calendars' writes a day (CAL_MARK_DAY_MAX, 503; `share.budget` `what: 'mark'` once at its
+   *  reach), the write guard (`shed`, 503); then the friends' day (503 `spent`), the token (gone `off`: unknown, off or
+   *  another kind; gone `expired`), the link's day (503), then the calendar's own answer (CalCore.apply: ok with the
+   *  whole calendar, `stale`, or gone `off` for a link left dangling). Never a visit; unlogged. */
   async mark(i: ShareMarkIn, shed: boolean): Promise<ShareMarkOut> {
     const now = this.io.now();
-    if (!this.charge(now)) return { status: 503, reply: BUSY, spent: true };
     const vk = await hash8(this.daySalt(now), ipNet(i.ip));
     if (this.markers.hit(vk, now) > SHARE_MARKS_PER_MINUTE) return { status: 429, reply: BUSY };
+    const d = this.today(now);
+    if (d.w >= CAL_MARK_DAY_MAX || shed || !this.io.mark) return { status: 503, reply: BUSY };
+    if (!this.charge(now)) return { status: 503, reply: BUSY, spent: true };
     const r = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE token = ?`, i.t).toArray()[0];
     if (!r || r.off_at !== null || r.kind !== 'calendar') return { status: 200, reply: GONE_MARK };
     if (Date.parse(r.exp) <= now) return { status: 200, reply: { ok: false, error: 'gone', why: 'expired' } };
     if (!this.chargeLink(r.id, now)) return { status: 503, reply: BUSY };
-    const d = this.today(now);
-    if (d.w >= CAL_MARK_DAY_MAX || shed || !this.io.mark) return { status: 503, reply: BUSY };
     const reply = this.io.mark(r.ref, i.m, i.c);
     if (reply.ok && ++d.w >= CAL_MARK_DAY_MAX && !d.wt) {
       d.wt = true;

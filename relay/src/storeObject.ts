@@ -81,7 +81,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   private rows: () => { rw: number; rr: number };
   /** The rows the record wrote and read outside a request (the cron's, the alarm's, the admin's, the places' and
    *  share's routes) not told the log yet (meter). */
-  private bg = { rw: 0, rr: 0, at: 0 };
+  // (`at` the instance's start: a cold start's first look tells nothing by itself)
+  private bg = { rw: 0, rr: 0, at: Date.now() };
   /** やること's reminders and the phones' subscriptions (pusher.ts). */
   private pusher: Pusher;
   /** The push services' hosts and the fetch that calls them: tests inject a fake push service here (never an env flag). */
@@ -427,15 +428,16 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     return this.meter({ status: r.status, reply: r.reply, ...(r.spent ? { spent: r.spent } : {}) }, { lazy: true });
   }
 
-  /** The write guard's answer (writes) held WRITES_HOLD_MS (a friends' mark asks the log object at most once a minute);
-   *  the log not answering counts as not shed (and is held too). */
-  private writesHeld: { n: number; shed: boolean; at: number } | null = null;
-  private async writesCached(): Promise<{ n: number; shed: boolean }> {
+  /** The write guard's answer (writes) held WRITES_HOLD_MS from its ask, the ask itself while under way (concurrent
+   *  marks share one: the log object asked at most once a minute); the log not answering counts as not shed (and is
+   *  held too). */
+  private writesHeld: { p: Promise<{ n: number; shed: boolean }>; at: number } | null = null;
+  private writesCached(): Promise<{ n: number; shed: boolean }> {
     const now = Date.now();
-    if (this.writesHeld && now - this.writesHeld.at < WRITES_HOLD_MS) return this.writesHeld;
-    const w = await this.writes();
-    this.writesHeld = { n: w?.n ?? 0, shed: w?.shed === true, at: now };
-    return this.writesHeld;
+    if (!this.writesHeld || now - this.writesHeld.at >= WRITES_HOLD_MS) {
+      this.writesHeld = { p: this.writes().then((w) => ({ n: w?.n ?? 0, shed: w?.shed === true })), at: now };
+    }
+    return this.writesHeld.p;
   }
 
   /** RPC from `/health/log` (index.ts): the friends' reads today and the day's budget (the alert's `shareFull`). */

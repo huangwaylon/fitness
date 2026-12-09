@@ -46,6 +46,7 @@ type CalCols = { id: string; title: string; months: string; members: string; by:
 const COLS = 'id, title, months, members, by, at, upd';
 const iso = (ms: number): string => new Date(ms).toISOString();
 const STALE: CalMarkReply = { ok: false, error: 'stale' };
+const GONE: CalMarkReply = { ok: false, error: 'gone', why: 'off' };
 
 /** A stored row's months and members (stored by this file: the JSON is its own). */
 const defOf = (r: CalCols): CalDef => ({ id: r.id, title: r.title, months: JSON.parse(r.months) as string[], members: JSON.parse(r.members) as CalMember[], by: r.by as Who, at: r.at, upd: r.upd });
@@ -77,26 +78,29 @@ export class CalCore {
   /** A calendar's data (its share's snapshot, a mark's reply): 1 + M rows by its primary key; null when there's none. */
   data(id: string): CalData | null {
     const r = isCalId(id) ? this.row(id) : undefined;
-    if (!r) return null;
-    const d = defOf(r);
-    return { id: d.id, title: d.title, months: d.months, members: d.members, marks: this.marksOf(id), upd: d.upd };
+    return r ? this.dataOf(defOf(r)) : null;
+  }
+  /** A calendar's data from its row already read: its marks' M rows. */
+  private dataOf(d: CalDef): CalData {
+    return { id: d.id, title: d.title, months: d.months, members: d.members, marks: this.marksOf(d.id), upd: d.upd };
   }
 
-  /** A mark batch (already of its shape: isCalMemberId, calCellsOf) on calendar `id` as member `m`: `stale` when the
-   *  calendar, the member or a date isn't in it any more (nothing applied); else the member's row patched cell by cell
+  /** A mark batch (already of its shape: isCalMemberId, calCellsOf) on calendar `id` as member `m`: gone `off` when
+   *  there's no such calendar (a link left dangling by a restore answers as a read does), `stale` when the member or a
+   *  date isn't in it any more (nothing applied); else the member's row patched cell by cell
    *  (withCells: last writer wins a cell, nobody else's touched; deleted when emptied) in one transaction, and the
    *  calendar's data. */
   apply(id: string, m: string, cells: CalCell[]): CalMarkReply {
     return this.io.tx(() => {
       const r = this.row(id);
-      if (!r) return STALE;
+      if (!r) return GONE;
       const d = defOf(r);
       if (!d.members.some((x) => x.id === m) || !cells.every(([date]) => inCalRange(d.months, date))) return STALE;
       const held = this.io.sql.exec<{ marks: string }>('SELECT marks FROM cal_mark WHERE cal = ? AND member = ?', id, m).toArray()[0];
       const next = withCells(held ? (JSON.parse(held.marks) as CalRow) : {}, d.months, cells);
       if (!Object.keys(next).length) this.io.sql.exec('DELETE FROM cal_mark WHERE cal = ? AND member = ?', id, m);
       else this.io.sql.exec('INSERT INTO cal_mark (cal, member, marks, at) VALUES (?, ?, ?, ?) ON CONFLICT (cal, member) DO UPDATE SET marks = excluded.marks, at = excluded.at', id, m, JSON.stringify(next), iso(this.io.now()));
-      return { ok: true, data: this.data(id)! };
+      return { ok: true, data: this.dataOf(d) };
     });
   }
 
@@ -132,7 +136,8 @@ export class CalCore {
   /** `cal_save {id?, upd?, title, months, members}` (calDraftOf's rules). Without `id`: a new calendar and its link
    *  (calShareDays), `cap` past CAL_LIVE_MAX. With it: `upd` must be the stored one (else `stale`: nothing changed);
    *  kept ids renamed, new names given ids, a removed member's row deleted, the months no longer chosen cut from every
-   *  row (a row emptied deleted), and the live links that end before the new horizon moved on to it. */
+   *  row (a row emptied deleted), and when the months change, the live links that end before the new horizon moved
+   *  on to it (a title or members edit leaves a link's chosen expiry as it is). */
   private save(me: Who, b: Rec): Rec & { ok: boolean } {
     const op = b.id === undefined ? 'make' : 'edit';
     const r = this.io.tx(() => (op === 'make' ? this.make(me, b) : this.edit(b)));
@@ -167,19 +172,20 @@ export class CalCore {
     // (a kept id once; an id the calendar never had, or one given twice, is a new name's)
     const members = d.members.map((x) => (x.id && known.has(x.id) && !kept.has(x.id) ? (kept.add(x.id), { id: x.id, name: x.name }) : { id: this.memberId(taken), name: x.name }));
     for (const id of known) if (!kept.has(id)) this.io.sql.exec('DELETE FROM cal_mark WHERE cal = ? AND member = ?', r.id, id);
+    const monthsChanged = was.months.join() !== d.months.join();
     if (was.months.some((m) => !d.months.includes(m))) {
       for (const x of this.io.sql.exec<{ member: string; marks: string }>('SELECT member, marks FROM cal_mark WHERE cal = ?', r.id).toArray()) {
         const row = JSON.parse(x.marks) as CalRow;
         const next = Object.fromEntries(Object.entries(row).filter(([m]) => d.months.includes(m)));
         if (Object.keys(next).length === Object.keys(row).length) continue;
-        if (Object.keys(next).length) this.io.sql.exec('UPDATE cal_mark SET marks = ? WHERE cal = ? AND member = ?', JSON.stringify(next), r.id, x.member);
+        if (Object.keys(next).length) this.io.sql.exec('UPDATE cal_mark SET marks = ?, at = ? WHERE cal = ? AND member = ?', JSON.stringify(next), iso(now), r.id, x.member);
         else this.io.sql.exec('DELETE FROM cal_mark WHERE cal = ? AND member = ?', r.id, x.member);
       }
     }
     // (`upd` always moves on: a save in the same millisecond as the last is still another version)
     const upd = iso(Math.max(now, Date.parse(r.upd) + 1));
     this.io.sql.exec('UPDATE cal SET title = ?, months = ?, members = ?, upd = ? WHERE id = ?', d.title, JSON.stringify(d.months), JSON.stringify(members), upd, r.id);
-    this.io.shares.extend(r.id, shareExp(now, calShareDays(d.months, now)));
+    if (monthsChanged) this.io.shares.extend(r.id, shareExp(now, calShareDays(d.months, now)));
     return { ok: true, cal: defOf(this.row(r.id)!), share: this.io.shares.live(r.id) };
   }
 
@@ -203,7 +209,6 @@ export class CalCore {
   private mark(b: Rec): Rec & { ok: boolean } {
     const cells = calCellsOf(b.c);
     if (!isCalId(b.id) || !isCalMemberId(b.m) || !cells) return fail('bad_request', 'bad');
-    if (!this.row(b.id)) return fail('bad_request', 'gone');
     const r = this.apply(b.id, b.m, cells);
     return r.ok ? r : fail('bad_request', r.error);
   }

@@ -300,6 +300,34 @@ describe('IslandStore', () => {
     expect((calls['LOG.meter']?.[0]?.[0] as { rw: number }).rw).toBeGreaterThanOrEqual(50);
   });
 
+  it('the meter on a cold start, unprimed: a new instance over an existing record tells nothing at its first reads (only past the rows or METER_MS)', async () => {
+    const st = fakeState();
+    new IslandStore(st.state, envOf()); // (the record made by an earlier instance)
+    await settle();
+    calls = {};
+    const s = new IslandStore(st.state, envOf());
+    s.imgGet('food', 'a'.repeat(32));
+    await s.shareRead({ t: 'A'.repeat(22), self: false, ip: '192.0.2.1', ua: 'x', cc: '' });
+    await settle();
+    expect(calls['LOG.meter']).toBeUndefined();
+    vi.setSystemTime(NOW + 10 * 60_000);
+    s.imgGet('food', 'b'.repeat(32));
+    await settle();
+    expect(calls['LOG.meter']).toHaveLength(1);
+  });
+
+  it('concurrent marks share one ask of the write guard (writesCached holds the ask under way)', async () => {
+    const s = make();
+    let asked = 0, answer: (v: unknown) => void = () => {};
+    log.writes = () => (asked++, new Promise((r) => (answer = r)));
+    const c = JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'cal_save', title: 'x', months: ['2026-12'], members: [{ name: 'a' }] }))).body) as { cal: { members: { id: string }[] }; share: { token: string } };
+    const all = Promise.all(Array.from({ length: 5 }, (_, i) => s.shareMark({ t: c.share.token, m: c.cal.members[0].id, c: [['2026-12-01', 'o']], ip: `198.51.100.${i}` })));
+    await ticks();
+    answer({ n: 10, shed: false });
+    expect((await all).map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(asked).toBe(1);
+  });
+
   it('a room that fails twice is only a warning', async () => {
     room.notify = () => Promise.reject(new Error('reset'));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
