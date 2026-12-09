@@ -33,8 +33,8 @@ jobs:
   # Every test in each browser balanced by time (e2e/timings.json: WebKit's keyed `[webkit] › `), one retry: Chromium
   # in 6 shards, WebKit in 10 of 2 workers (Linux's WebKit runs a test ~2× Chromium's time, 3× at p90, 3 workers
   # on the 4 cores timing tests out: run 48286763608). Chromium's flaky ones go to the flaky ledger (flaky-<shard>), which the gate reads; WebKit's are named
-  # in the summary only (the gate never runs WebKit): one that is the Linux VM's goes to the quarantine
-  # (docs/ops/testing.md "Flakes"). The webkit project leaves @chromium out (playwright.config.ts grepInvert).
+  # in the summary only (the gate never runs WebKit); one that is Linux WebKit's own (passing in macOS
+  # WebKit, the phones' engine) goes to e2e/quarantine-webkit.txt, the plan's --test-list-invert (docs/ops/testing.md "Flakes"). The webkit project leaves @chromium out (playwright.config.ts grepInvert).
   e2e-logic:
     needs: go
     runs-on: ubuntu-latest
@@ -66,7 +66,7 @@ jobs:
         with:
           playwright: ${{ matrix.project == 'webkit' && 'webkit' || 'chromium-shell' }}
       - run: npm run build
-      - run: node scripts/e2e-shards.ts plan ${{ matrix.project == 'webkit' && 10 || 6 }} shards e2e/timings.json -- --project=${{ matrix.project }} --grep-invert "@render|@quarantine"
+      - run: node scripts/e2e-shards.ts plan ${{ matrix.project == 'webkit' && 10 || 6 }} shards e2e/timings.json -- --project=${{ matrix.project }} --grep-invert "@render|@quarantine" ${{ matrix.project == 'webkit' && '--test-list-invert e2e/quarantine-webkit.txt' || '' }}
       - id: e2e
         # (the plan leaves them out, but a whole spec file in a shard list (serial or ›-titled) brings its quarantined
         # tests back in: so filter here too)

@@ -137,7 +137,7 @@ if (cmd === 'timings') {
   const times: Record<string, number> = JSON.parse(readFileSync(rest[0] ?? 'e2e/timings.json', 'utf8'));
   const keys = (args: string[]) => eachTest(listTests([...BROWSERS, ...args])).map((t) => timeKey(t.project, t.file, t.titles));
   // what the full logic tier runs and so can time, and every test (a key's to stay)
-  const planned = keys(['--grep-invert', '@render|@quarantine']);
+  const planned = keys(['--grep-invert', '@render|@quarantine', '--test-list-invert', 'e2e/quarantine-webkit.txt']);
   const all = new Set(keys([]));
   const untimed = planned.filter((k) => !(k in times));
   const stale = Object.keys(times).filter((k) => !all.has(k));
