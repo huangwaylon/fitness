@@ -8,6 +8,7 @@
   // the page, and the grid is built a slice per frame (as the むらびと picker), each tile's icon loading as it nears view.
   // Every found tile shows its count.
   import OfficialArt from '../characters/OfficialArt.svelte';
+  import { progressive } from '#lib/ui-state/progressive.svelte.ts';
   import Avatar from '../characters/Avatar.svelte';
   import type { Who } from '#lib/types.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
@@ -61,18 +62,8 @@
   const named = $derived(!isPresentKind(kind) || namesIn === i18n.locale);
 
   // The grid is built a slice per frame (1,800 tiles at once is a long task on a phone): the first screenful at once,
-  // then STEP more each frame.
-  const FIRST = 60;
-  const STEP = 120;
-  let limit = $derived.by(() => {
-    void kind;
-    return FIRST;
-  });
-  $effect(() => {
-    if (limit >= list.length) return;
-    const raf = requestAnimationFrame(() => (limit += STEP));
-    return () => cancelAnimationFrame(raf);
-  });
+  // then 120 more each frame (a new kind starts over).
+  const slice = progressive(() => list.length, () => kind, 60, 120);
   /** Each run's first entry's place in the page (for the slice built so far). */
   const starts = $derived(runs.reduce<number[]>((a, _r, i) => [...a, i ? a[i - 1] + runs[i - 1].entries.length : 0], []));
   let pick = $state<Entry | null>(null);
@@ -143,7 +134,7 @@
 
   <div class="zscroll sheet-scroll" data-zukan-grid>
     {#each runs as run, i (i)}
-      {@const built = run.entries.slice(0, Math.max(0, limit - starts[i]))}
+      {@const built = run.entries.slice(0, Math.max(0, slice.limit - starts[i]))}
       {#if built.length}
       {#if run.name}
         {@const n = run.entries.filter((e) => finds.has(findKey(kind, e.id))).length}

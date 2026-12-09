@@ -7,6 +7,7 @@
   // the view of `root`, the panel that scrolls (one IntersectionObserver). The worn villager stays in the tab order even
   // when filtered out.
   import type { Attachment } from 'svelte/attachments';
+  import { progressive } from '#lib/ui-state/progressive.svelte.ts';
   import type { Who } from '#lib/types.ts';
   import Avatar from '../characters/Avatar.svelte';
   import { roving } from '../ui/roving.ts';
@@ -32,20 +33,10 @@
   const vName = (id: RosterId) => (lang === 0 ? ROSTER[id].nameJa : ROSTER[id].nameEn);
   let query = $state('');
   const shown = $derived(searchVillagers(query));
-  // The first screenful at once, then STEP more each frame (440 heads at once is a long task on a phone, when the tab
+  // The first screenful at once, then 40 more each frame (440 heads at once is a long task on a phone, when the tab
   // first opens and when the search is cleared). A new result list starts over.
-  const FIRST = 40;
-  const STEP = 40;
-  let limit = $derived.by(() => {
-    void shown;
-    return FIRST;
-  });
-  $effect(() => {
-    if (limit >= shown.length) return;
-    const raf = requestAnimationFrame(() => (limit += STEP));
-    return () => cancelAnimationFrame(raf);
-  });
-  const built = $derived(shown.slice(0, limit));
+  const slice = progressive(() => shown.length, () => shown, 40, 40);
+  const built = $derived(shown.slice(0, slice.limit));
   const groups = $derived([
     { label: SPECIAL[lang], ids: built.filter((id) => ROSTER[id].special) },
     { label: t('panel.villager.villagers'), ids: built.filter((id) => !ROSTER[id].special) }
