@@ -195,10 +195,12 @@ test.describe('a map area saved ahead', () => {
     const net = await usgs(context);
     await saveTalapus(page);
     // the plan's 91 tiles and the manifest; none of them among the seen tiles; no header of ours on the wire
-    expect(await count(page, AREA)).toBe(92);
+    // (the manifest read first: on a miscount it says which, a tile answered empty or one not written; CI only, 1 run in
+    // a few since 037b995d8, never here)
+    const manifest = await page.evaluate(async (n) => (await (await caches.open(n)).match('https://island-fund.invalid/__manifest'))?.json() ?? null, AREA);
+    expect(await count(page, AREA), `the area's cache: ${JSON.stringify(manifest)}; tiles asked of USGS ${net.asked}`).toBe(92);
     expect((await storeKeys(page, 'tiles')).filter((u) => !u.endsWith('-index'))).toEqual([]);
     expect(net.headers).toEqual([]);
-    const manifest = await page.evaluate(async (n) => (await (await caches.open(n)).match('https://island-fund.invalid/__manifest'))!.json(), AREA);
     expect(manifest).toMatchObject({ id: 'trail-talapus-lake', source: 'usgs', tileVersion: null, tiles: 91, stored: 91, done: true });
     // 削除 beside it: gone at once (取り消す on the banner), the pill back to its save
     const del = trail(page).locator('[data-offline-delete="trail-talapus-lake"]');

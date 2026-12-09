@@ -78,6 +78,9 @@
   const homeSc = home === 'B' ? ('u' as const) : home === 'G' ? ('v' as const) : undefined;
 
   let canvas = $state<HTMLCanvasElement>();
+  /** The canvas's generation (RoomShell's {#key}): a new one for the engine's second ask (rooms/madeGL.ts). */
+  let canvasGen = $state(0);
+  const gl = { now: () => canvas, renew: () => void (canvasGen += 1) };
   let eng = $state<Tent | null>(null);
   let failed = $state(false);
   let editing = $state(false);
@@ -638,7 +641,7 @@
       async ({ createTent }) => {
         if (!alive || !canvas) return;
         // (a WebGL context lost as it's made throws here: the room's failure, not a white room for good)
-        const e = await startRoom(() => createTent(canvas!), () => alive && !!canvas, (e) => {
+        const e = await startRoom((c) => createTent(c), gl, () => alive, (e) => {
           e.resize(insets());
           e.night(nightOf(theme.tod));
           e.villager(me, lookOf(me));
@@ -853,7 +856,7 @@
 </script>
 
 <!-- (the edit mode's plates: the island's cream at every hour, NH's game objects) -->
-<RoomShell room="tent" title={t('tent.title')} label={t('tent.room')} failText={t('tent.failed')} {failed} mark="data-room" bind:canvas bind:top bind:el={scene}
+<RoomShell room="tent" title={t('tent.title')} label={t('tent.room')} failText={t('tent.failed')} {failed} mark="data-room" gen={canvasGen} bind:canvas bind:top bind:el={scene}
   finger={{ down: onDown, move: onMove, up: onUp, cancel: onCancel }} {camera} backShown={!editing} onback={leave}
   reset={rs.turned && !fpv} onreset={rs.resetView} hint={!!eng && !fpv && !editing && !picking} onresize={() => eng?.resize(insets())}
   style="--plate: var(--c-cream); --plate-lip: var(--c-lip); --plate-ink: var(--c-ink)" data-tent data-room-home={home} data-editing={editing || undefined}>

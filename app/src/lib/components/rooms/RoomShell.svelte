@@ -40,12 +40,14 @@
     onresize: () => void;
     under?: Snippet;
     children: Snippet;
+    /** The canvas's generation: a new one draws on a new canvas (rooms/madeGL.ts: a lost context's never gives another). */
+    gen: number;
     canvas?: HTMLCanvasElement;
     top?: HTMLElement;
     el?: HTMLElement;
   }
   let { room, title, label, mark, failText, failed, finger, camera, backShown = true, onback, wide = false, end, reset, onreset, hint, untilPan = false,
-    onresize, under, children, canvas = $bindable(), top = $bindable(), el = $bindable(), ...rest }: Props = $props();
+    onresize, under, children, gen, canvas = $bindable(), top = $bindable(), el = $bindable(), ...rest }: Props = $props();
 
   // bare: one finger's tap (no other down meanwhile) brings the chrome back, the room told it was cancelled (no walk)
   const ptrs = new Set<number>();
@@ -95,8 +97,8 @@
 <svelte:window onkeydown={(e) => void (shot.bare && e.key === 'Escape' && (shot.bare = false))} />
 <main class="room-shell" class:bare={shot.bare} bind:this={el} data-exact-taps data-bare={shot.bare || undefined} {...rest}>
   <h1 class="sr-only">{title}</h1>
-  <canvas bind:this={canvas} class="room" {...{ [mark]: '' }} onpointerdown={fingerOf.down} onpointermove={fingerOf.move} onpointerup={fingerOf.up}
-    onpointercancel={fingerOf.cancel} onwheel={camera.wheel} {@attach camera.attach} aria-label={label}></canvas>
+  {#key gen}<canvas bind:this={canvas} class="room" {...{ [mark]: '' }} onpointerdown={fingerOf.down} onpointermove={fingerOf.move} onpointerup={fingerOf.up}
+    onpointercancel={fingerOf.cancel} onwheel={camera.wheel} {@attach camera.attach} aria-label={label}></canvas>{/key}
   {@render under?.()}
   {#if backHint}<div class="bare-hint" role="status" data-bare-hint>{t('room.bareBack')}</div>{/if}
   <div class="chrome">

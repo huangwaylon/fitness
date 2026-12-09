@@ -34,6 +34,8 @@
   let { board: plan, players, shown, turn, roll, cheer, top, bottom, fork, played, fallback }: Props = $props();
 
   let canvas: HTMLCanvasElement | undefined = $state();
+  /** The canvas's generation ({#key}): a new one for the engine's second ask (rooms/madeGL.ts). */
+  let canvasGen = $state(0);
   let board: Board3D | null = $state.raw(null);
   let failed = $state(false);
   let alive = true;
@@ -51,13 +53,21 @@
   const villagerOf = (w: Player['who']) => (w === 'G' ? week.view?.guest?.villager : week.view?.people[w].villager) ?? null;
 
   onMount(() => {
-    const el = canvas;
-    if (!el) return;
+    if (!canvas) return;
+    // (the canvas listened to: the one the board was made on, a second ask's new one)
+    let el: HTMLCanvasElement | undefined;
+    const onLost = () => (clearTimeout(lostT), (lostT = setTimeout(() => fallBack('lost'), LOST_MS)));
+    const onBack = () => clearTimeout(lostT);
+    // (the window's size: a phase never resizes the canvas, only its insets)
+    const ro = new ResizeObserver(() => board?.resize());
     import('#lib/sugoroku/board3d/engine.ts')
-      .then((m) => madeGL(() => m.createBoard3D(el, untrack(() => plan)), () => alive))
+      .then((m) => madeGL((c) => ((el = c), m.createBoard3D(c, untrack(() => plan))), { now: () => canvas, renew: () => void (canvasGen += 1) }, () => alive))
       .then((b) => {
         if (!alive) return b.dispose();
         board = b;
+        el!.addEventListener('webglcontextlost', onLost);
+        el!.addEventListener('webglcontextrestored', onBack);
+        ro.observe(el!);
         b.resize();
         b.setInsets(untrack(() => top), untrack(() => bottom));
         b.setPlayers(untrack(() => players.map((p) => ({ who: p.who, look: lookOf(p.who), villager: villagerOf(p.who) }))));
@@ -65,18 +75,11 @@
         b.focus(untrack(() => turn));
       })
       .catch(() => fallBack('refused'));
-    const onLost = () => (clearTimeout(lostT), (lostT = setTimeout(() => fallBack('lost'), LOST_MS)));
-    const onBack = () => clearTimeout(lostT);
-    el.addEventListener('webglcontextlost', onLost);
-    el.addEventListener('webglcontextrestored', onBack);
-    // (the window's size: a phase never resizes the canvas, only its insets)
-    const ro = new ResizeObserver(() => board?.resize());
-    ro.observe(el);
     return () => {
       alive = false;
       clearTimeout(lostT);
-      el.removeEventListener('webglcontextlost', onLost);
-      el.removeEventListener('webglcontextrestored', onBack);
+      el?.removeEventListener('webglcontextlost', onLost);
+      el?.removeEventListener('webglcontextrestored', onBack);
       ro.disconnect();
       if (board) log('perf.sg', { ...board.stats() }, 1);
       board?.dispose();
@@ -120,7 +123,7 @@
 {#if failed}
   {@render fallback()}
 {:else}
-  <div class="b3" data-sg-board3d><canvas bind:this={canvas}></canvas></div>
+  <div class="b3" data-sg-board3d>{#key canvasGen}<canvas bind:this={canvas}></canvas>{/key}</div>
 {/if}
 
 <style>

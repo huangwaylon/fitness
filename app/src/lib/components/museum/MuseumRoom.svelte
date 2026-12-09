@@ -67,6 +67,9 @@
   let { view }: { view: WeekView } = $props();
 
   let canvas = $state<HTMLCanvasElement>();
+  /** The canvas's generation (RoomShell's {#key}): a new one for the engine's second ask (rooms/madeGL.ts). */
+  let canvasGen = $state(0);
+  const gl = { now: () => canvas, renew: () => void (canvasGen += 1) };
   let eng = $state<Museum | null>(null);
   let failed = $state(false);
   /** At my villager's eyes (docs/design.md "First person"): the phone's choice. Local only. */
@@ -423,7 +426,7 @@
       async ([{ createMuseum }, { walkPath }, { buildCurator }, { crowdOf }, { buildCrowd }, { VISITOR_ROOMS, VISITOR_POINTS }, { buildNewTags }]) => {
         if (!alive || !canvas) return;
         // (no WebGL context to be had: the door opens on the room's stand-in, the tent's way)
-        const e = await startRoom(() => createMuseum(canvas!, { base: staticUrl('room/museum/'), world: staticUrl('room/world3d/') }), () => alive && !!canvas, (e) => {
+        const e = await startRoom((c) => createMuseum(c, { base: staticUrl('room/museum/'), world: staticUrl('room/world3d/') }), gl, () => alive, (e) => {
           walkPathOf = (from, to) => walkPath(e.nav(), from, to);
           e.resize(insets());
           e.night(nightOf(theme.tod));
@@ -585,7 +588,7 @@
   <div class="dip" class:on={!!dip} style:background={dipColor} style:--dip-in="{DIP_FADE_MS}ms" aria-hidden="true" data-museum-dip={dip ? 'on' : 'off'}></div>
 {/snippet}
 
-<RoomShell room="museum" title={t('museum.title')} label={t('museum.room')} failText={t('tent.museumFailed')} {failed} mark="data-museum-room" bind:canvas bind:top bind:el={scene}
+<RoomShell room="museum" title={t('museum.title')} label={t('museum.room')} failText={t('tent.museumFailed')} {failed} mark="data-museum-room" gen={canvasGen} bind:canvas bind:top bind:el={scene}
   finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} onback={leave}
   reset={rs.turned && !fpv} onreset={rs.resetView} hint={!!eng && !fpv && !card && !hostHold} onresize={() => eng?.resize(insets())} {under}
   style="background: #1d1712" data-museum>

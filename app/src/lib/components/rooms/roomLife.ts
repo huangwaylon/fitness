@@ -15,7 +15,7 @@ import { lookOf as wornOf } from '#lib/store/look.ts';
 import type { WeekView, Who } from '#lib/types.ts';
 import type { RoomLook } from './roomCore.ts';
 import { person3, type Dirs } from '../person3d/person3d.ts';
-import { madeGL } from './madeGL.ts';
+import { madeGL, type GLCanvas } from './madeGL.ts';
 import { thinWay } from './thinWay.ts';
 import { hook } from '#lib/world/devHooks.ts';
 
@@ -32,12 +32,13 @@ export function roomLook(w: Who, view: WeekView): RoomLook {
   return { person, card: a && url ? { url, aspect: a.w / a.h, looksRight: l.looksRight, noMirror: l.noMirror } : null, cardless: person.kind === 'player' };
 }
 
-/** The engine made on its canvas (madeGL) and `setup` on it: null and `fail()` (the door opens on the stand-in) if
- *  either throws (a setup's throw logged, its renderer let go of: before eng, nothing else would). */
-export async function startRoom<E extends { dispose(): void }>(make: () => E, open: () => boolean, setup: (e: E) => void, fail: () => void): Promise<E | null> {
+/** The engine made on its canvas (madeGL: a second ask on a new one, RoomShell's `gen`) and `setup` on it: null and
+ *  `fail()` (the door opens on the stand-in) if either throws (a setup's throw logged, its renderer let go of: before
+ *  eng, nothing else would). */
+export async function startRoom<E extends { dispose(): void }>(make: (canvas: HTMLCanvasElement) => E, on: GLCanvas, open: () => boolean, setup: (e: E) => void, fail: () => void): Promise<E | null> {
   let e: E;
   try {
-    e = await madeGL(make, open);
+    e = await madeGL(make, on, open);
   } catch {
     fail();
     return null;

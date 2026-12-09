@@ -92,6 +92,9 @@
 
   // ---- the screen (rooms/roomScreen.svelte.ts): who's who, my presence (`tent` with `sc: 's'`), the others, the finger ----
   let canvas = $state<HTMLCanvasElement>();
+  /** The canvas's generation (RoomShell's {#key}): a new one for the engine's second ask (rooms/madeGL.ts). */
+  let canvasGen = $state(0);
+  const gl = { now: () => canvas, renew: () => void (canvasGen += 1) };
   let eng = $state<Tent | null>(null);
   let failed = $state(false);
   const demo = !!week.demo;
@@ -277,7 +280,7 @@
     const fail = () => void (alive && (failed = true));
     void import('../tent/engine.ts').then(async ({ createTent }) => {
       if (!alive || !canvas) return;
-      const e = await startRoom(() => createTent(canvas!, { shell: { url: `${staticUrl('room/shop/shell.glb')}?v=${M.models.shell.v}`, rect: RECT, h: WALL_H, front: FRONT, door: DOOR, side, follow: FOLLOW } }), () => alive && !!canvas, (e) => {
+      const e = await startRoom((c) => createTent(c, { shell: { url: `${staticUrl('room/shop/shell.glb')}?v=${M.models.shell.v}`, rect: RECT, h: WALL_H, front: FRONT, door: DOOR, side, follow: FOLLOW } }), gl, () => alive, (e) => {
         e.resize(insets());
         e.night(nightOf(theme.tod));
         e.villager(me, lookOf(me));
@@ -377,7 +380,7 @@
   {/if}
 {/snippet}
 
-<RoomShell room="shop" title={t('shop.title')} label={t('shop.room')} failText={t('shop.fail')} {failed} mark="data-shop-room" bind:canvas bind:top
+<RoomShell room="shop" title={t('shop.title')} label={t('shop.room')} failText={t('shop.fail')} {failed} mark="data-shop-room" gen={canvasGen} bind:canvas bind:top
   finger={{ down: (e) => rs.down(e, canvas), move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} onback={leave} wide end={wallet}
   reset={rs.turned && !fpv && !panel} onreset={rs.resetView} hint={!!eng && !fpv && !panel} untilPan onresize={resized}
   style="color: var(--c-ink)" data-shop data-shells={shop.shells} data-panel={panel ?? undefined}>
