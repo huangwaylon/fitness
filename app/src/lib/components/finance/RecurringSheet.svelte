@@ -7,8 +7,7 @@
   import { isRetired, recurringRows, type Ids } from '#lib/finance/recurring.ts';
   import { t } from '#lib/i18n/index.ts';
   import FinIcon from './FinIcon.svelte';
-  import type { People } from './view.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
+  import { monthHeading, type People } from './view.ts';
 
   interface Props {
     templates: readonly FinTemplate[];
@@ -24,7 +23,7 @@
 </script>
 
 <div class="stack" data-fin-recur>
-  <p class="field__hint"><Phrases text={t('fin.rec.hint', { month: monthLabel(month, { year: month.slice(0, 4) !== thisMonth.slice(0, 4), long: true }) })} /></p>
+  <p class="field__hint"><Phrases text={t('fin.rec.hint', { month: monthHeading(month, thisMonth) })} /></p>
   {#if rows.length}
     <ul>
       {#each rows as r (r.template.id)}

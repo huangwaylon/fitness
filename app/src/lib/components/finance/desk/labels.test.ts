@@ -31,7 +31,7 @@ describe('the desk’s words', () => {
     expect(fieldValue('months', [3, 9], names)).toBe('Mar · Sep');
     expect(fieldValue('months', [], names)).toBe('Every month');
     expect(fieldValue('amt', null, names)).toBe('Varies');
-    expect(monthWord(12)).toBe('Dec');
+    expect([monthWord(12), monthWord(13)]).toEqual(['Dec', '13']);
     applyLocale('ja');
     expect(fieldValue('months', [3, 9], names)).toBe('3月・9月');
   });

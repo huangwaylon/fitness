@@ -12,6 +12,7 @@
   import type { PersonId } from '#lib/types.ts';
   import { monthsEnding, recurGrid } from './deskParts.ts';
   import { fieldValue, monthWord } from './labels.ts';
+  import { monthLabel } from '#lib/i18n/format.ts';
 
   interface Props {
     templates: FinTemplate[];
@@ -70,7 +71,7 @@
     if (e) onrecord(e);
   }
   /** A month's heading: "Apr", January with its year ("Jan 2027": where the grid turns a year). */
-  const short = (m: string): string => `${monthWord(Number(m.slice(5)))}${m.endsWith('-01') ? ` ${m.slice(0, 4)}` : ''}`;
+  const short = (m: string): string => monthLabel(m, { year: m.endsWith('-01') });
   /** A day of the month as English writes it: 1st, 2nd, 3rd, 25th. */
   const nth = (d: number): string => `${d}${d % 100 >= 11 && d % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][d % 10] ?? 'th'}`;
 </script>

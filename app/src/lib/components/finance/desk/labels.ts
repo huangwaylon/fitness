@@ -2,6 +2,7 @@
 // ../lang.ts): the balance as a sentence, a field's name and value as the 履歴 and the bulk preview show them. Pure.
 import { splitText, type FinEntry } from '#lib/contract/finance.ts';
 import { formatYen } from '#lib/finance/money.ts';
+import { monthLabel } from '#lib/i18n/format.ts';
 import type { PersonId } from '#lib/types.ts';
 import { jaEn } from '../lang.ts';
 
@@ -20,9 +21,8 @@ const LABEL_EN: Record<string, string> = { d: 'Date', desc: 'Memo', cat: 'Catego
   months: 'Months', day: 'Day', from: 'Starts', to: 'Ends', cats: 'Categories', split: 'Default split', notes: 'Frequent memos', rules: 'Import rules', credit: 'Money in' };
 export const fieldLabel = (k: string): string => jaEn(LABEL_JA, LABEL_EN)[k] ?? k;
 
-const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** A month's short name (1…12): 3月, Mar. */
-export const monthWord = (m: number): string => jaEn(`${m}月`, MONTH_EN[m - 1] ?? String(m));
+/** A month's short name (1…12; i18n/format monthLabel's): 3月, Mar. */
+export const monthWord = (m: number): string => (m >= 1 && m <= 12 ? monthLabel(`2000-${String(m).padStart(2, '0')}`, { year: false }) : String(m));
 
 /** A field's value for a person to read ('—' for none). `ps` the payer's share (the desk's `payer : other`, 70 : 30); a
  *  share exact (33.33%, never rounded). */

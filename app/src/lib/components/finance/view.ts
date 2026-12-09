@@ -1,8 +1,10 @@
 // お金's screens' pure logic (the island's sheet, the /money app, parts of the desk): people, titles, dates, the cost
-// form, the donut. The money itself is lib/finance/'s. i18n keys come back with their params. Pure.
+// form, the donut. The money itself is lib/finance/'s. i18n keys come back with their params. Pure, but for
+// monthHeading (the app's language).
 import { FIN_DESC, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
 import { parseDay, percentBp } from '#lib/finance/money.ts';
 import { sameData } from '#lib/contract/sameData.ts';
+import { monthLabel } from '#lib/i18n/format.ts';
 import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
 import { draftYen, EVEN, savedShare, toSplit, type Split } from './entryDraft.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -52,6 +54,10 @@ function dtf(locale: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat
 }
 const utc = (d: string): Date => new Date(`${d}T00:00:00Z`);
 
+/** A month `YYYY-MM` as お金's heading (MonthNav, 定期's hint), in the app's language: 「11月」 / "November", with the year
+ *  when it isn't `thisMonth`'s (「2025年11月」 / "November 2025"). */
+export const monthHeading = (month: string, thisMonth: string): string =>
+  monthLabel(month, { year: month.slice(0, 4) !== thisMonth.slice(0, 4), long: true });
 
 /** A day's heading: 今日, 昨日, else 「8月5日(水)」 (the year too when it isn't today's). */
 export function dayLabel(d: string, today: string, labels: { today: string; yesterday: string }, locale = 'ja'): string {
