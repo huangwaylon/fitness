@@ -7,6 +7,7 @@
 //   RELAY_URL=wss://… N=50 npm run latency
 import { existsSync, readFileSync } from 'node:fs';
 import { makeTicket, ROOM_PROTOCOL, TICKET_TTL_MS } from '../../app/src/lib/contract/ticket.ts';
+import { DAY_MS, tokyoMidnightAfter } from '../../app/src/lib/contract/tokyo.ts';
 
 const URL_ = process.env.RELAY_URL ?? 'wss://island-fund-relay-test.island-fund-relay.workers.dev/room';
 const ORIGIN = 'https://island-fund.pages.dev';
@@ -149,8 +150,7 @@ if (!ackSeen) console.log('(no acks: this relay does not ack)');
 // a late join: B again, asking for today's world from midnight (Tokyo)
 b.ws.close(1000);
 await pause(300);
-const DAY = 86_400_000, TOKYO = 9 * 3600_000;
-const midnight = Math.floor((Date.now() + TOKYO) / DAY) * DAY - TOKYO;
+const midnight = tokyoMidnightAfter(Date.now()) - DAY_MS;
 const j = await hello(KEY_B, midnight);
 const replay = await j.c.drain((m) => m.kind !== 'pong' && m.kind !== 'presence', 700);
 const events = replay.reduce((n, x) => n + (x.m.kind === 'replay' ? (x.m.es as unknown[]).length : 1), 0);

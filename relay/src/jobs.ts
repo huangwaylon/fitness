@@ -9,7 +9,7 @@
 //   after one still under way), so the 14 days outlive the page of runs read.
 // - Logged: nothing (a refresh's failure is the copy's `err`, shown on the page).
 // - `usage`: the account's Cloudflare free-tier use (cfUsage.ts), joined to the answer, not kept.
-import { localDateAt } from '../../app/src/lib/contract/tokyo.ts';
+import { DAY_MS, localDateAt } from '../../app/src/lib/contract/tokyo.ts';
 import { DAYS_KEPT, JOBS, RUNS_KEPT, WORKFLOWS, type JobAlert, type JobDay, type JobId, type JobRow, type JobRun, type JobsStatus, type RunBy, type RunSt, type Usage } from '../../app/src/lib/contract/jobs.ts';
 import { keyedRoute, type KeyedEnv } from './auth.ts';
 import { isNum, isRec } from '../../app/src/lib/contract/guards.ts';
@@ -45,7 +45,6 @@ const PER_PAGE = 30;
 /** its-bot dispatches at :15 and :45 (its/worker/src/dispatch.ts dueHealth): a slot's dispatch is created in its first minutes. */
 const SLOT_MS = 30 * 60_000, SLOT_OFF_MS = 15 * 60_000, DISPATCH_WINDOW_MS = 5 * 60_000;
 const DISPATCHED: readonly JobId[] = ['health', 'its-health', 'places-pull'];
-const DAY_MS = 86_400_000;
 
 const counted = (st: RunSt): [number, number] => (st === 'ok' ? [1, 0] : st === 'fail' || st === 'warn' ? [0, 1] : [0, 0]);
 

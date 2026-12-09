@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { signed, TEST } from './admin.ts';
 import { API_SLOW_MS } from '../../app/src/lib/contract/log.ts';
+import { ZONE_OFFSET_MS } from '../../app/src/lib/contract/tokyo.ts';
 
 type Row = { id: number; ts: number; ct: number | null; lvl: number; ev: string; src: 'c' | 'r'; role: string | null; sid: string | null; rid: string | null; q: number | null; build: string | null; os: string | null; d: Record<string, number | boolean | string> };
 
@@ -80,7 +81,7 @@ async function all(q: Record<string, unknown>, max = 50_000): Promise<Row[]> {
   }
 }
 
-const tokyo = (ms: number) => new Date(ms + 9 * 3.6e6).toISOString().slice(5, 19).replace('T', ' ');
+const tokyo = (ms: number) => new Date(ms + ZONE_OFFSET_MS).toISOString().slice(5, 19).replace('T', ' ');
 const fmtD = (d: Row['d']) => Object.entries(d).map(([k, v]) => (k === 'msg' || k === 'stack' ? `${k}=${JSON.stringify(v)}` : `${k}=${v}`)).join(' ');
 
 function line(r: Row): string {

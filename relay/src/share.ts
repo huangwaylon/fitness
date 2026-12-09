@@ -10,7 +10,7 @@ import { textCapped } from './body.ts';
 import { digestHex } from './bytes.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { ISO_AT, isWho, type Who } from '../../app/src/lib/contract/api.ts';
-import { localDateAt, ZONE_OFFSET_MS } from '../../app/src/lib/contract/tokyo.ts';
+import { localDateAt, tokyoMidnightAfter } from '../../app/src/lib/contract/tokyo.ts';
 import { hikeOpOf, hikeTrkOf } from '../../app/src/lib/contract/hike.ts';
 import { hikeCoverOf, hikePicsBySlug } from '../../app/src/lib/contract/hikePic.ts';
 import { hikeStartOf } from '../../app/src/lib/contract/hikeStart.ts';
@@ -526,11 +526,9 @@ export class ShareStop {
   }
   /** The record said `spent`: shut until Tokyo's next midnight. */
   spent(): void {
-    const t = this.now();
-    this.until = (Math.floor((t + ZONE_OFFSET_MS) / DAY_MS) + 1) * DAY_MS - ZONE_OFFSET_MS;
+    this.until = tokyoMidnightAfter(this.now());
   }
 }
-const DAY_MS = 86_400_000;
 
 /** The gate's verdict for a request (gate.ts gateOf, bound to its route): null through, 503 the day, 429 the network. */
 type Gate = (ip: string) => 503 | 429 | null;
