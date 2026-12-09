@@ -4,6 +4,7 @@
 // let go of a moment after its last draw. An <img> of the sheet held the whole sheet decoded while its row showed: a
 // search's 24 rows held 10-15 sheets (~1 MB each), the amount's one picture a 1152² sheet (5.3 MB); now a row's box
 // holds its 128² canvas (64 KB), the amount's 104 px one 312² (0.4 MB) (docs/ops/perf.md).
+import { memo } from '#lib/once.ts';
 import type { FoodImg } from './images.ts';
 
 /** A decoded sheet is kept this long after its last draw (the next keystroke's rows, the amount's after its row's). */
@@ -24,12 +25,9 @@ function ask(canvas: HTMLCanvasElement): () => boolean {
 const decoded = new Map<string, { p: Promise<CanvasImageSource & { close?: () => void }>; users: number; timer: ReturnType<typeof setTimeout> | 0 }>();
 
 function blobOf(url: string): Promise<Blob> {
-  let p = bytes.get(url);
-  if (p) bytes.delete(url); // (to the end: the most recent)
-  else {
-    p = fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`${url}: ${r.status}`))));
-    p.catch(() => bytes.get(url) === p && bytes.delete(url));
-  }
+  const p = memo(bytes, url, () => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`${url}: ${r.status}`)))));
+  // (to the end: the most recent)
+  bytes.delete(url);
   bytes.set(url, p);
   while (bytes.size > BYTES_MAX) bytes.delete(bytes.keys().next().value!);
   return p;

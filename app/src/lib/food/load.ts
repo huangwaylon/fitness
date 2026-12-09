@@ -11,7 +11,7 @@ import { janShard } from './jan.ts';
 import { kalShard, type KalShard } from './kal.ts';
 import type { Dataset, FoodIndex, Item, Shipped, Verify } from './types.ts';
 import type { Parsed } from './dataset.worker.ts';
-import { memo } from '#lib/once.ts';
+import { memo, once } from '#lib/once.ts';
 import { quiet, swallowed } from '#lib/quiet.ts';
 import { staticUrl } from '#lib/staticUrl.ts';
 
@@ -251,13 +251,12 @@ export async function loadFoodDb(chance?: (n: number) => Promise<void>, timed?: 
   // and their states into `variants`; `with`, the ones kept in another)
   const kalori = lazy.find((d) => d.source === 'kalori');
   const kalV = kalori && fileV(index, kalori.file);
-  let kalAt: Promise<readonly number[]> | null = null;
+  const kalAt = once(() => json<{ at: number[] }>(url('kal/at.json', kalV)).then((x): readonly number[] => x.at));
   const kalShards = new Map<number, Promise<void>>();
   const kept = new Map<string, string>();
-  const once = <T,>(p: Promise<T>, forget: () => void): Promise<T> => (p.catch(forget), p);
   const kalFetch = (n: number): Promise<void> => {
     const href = url(`kal/${n}.json`, kalV);
-    const p = kalShards.get(n) ?? once(json<KalShard>(href).then((f) => {
+    return memo(kalShards, n, () => json<KalShard>(href).then((f) => {
       if (closed) return;
       for (const it of fromFile(byColumn(f, href)).items) {
         if (db.byId.has(it.id)) continue;
@@ -265,14 +264,12 @@ export async function loadFoodDb(chance?: (n: number) => Promise<void>, timed?: 
         addVariant(db, it);
       }
       for (const [id, vg] of Object.entries(f.with ?? {})) kept.set(id, vg);
-    }), () => kalShards.delete(n));
-    kalShards.set(n, p);
-    return p;
+    }));
   };
   const missing = (ids: readonly string[]) => ids.filter((id) => !db.byId.has(id) && !db.shard.has(id));
   const chain = async (ids: readonly string[]): Promise<void> => {
     const t1 = performance.now();
-    const at = await (kalAt ??= once(json<{ at: number[] }>(url('kal/at.json', kalV)).then((x) => x.at), () => (kalAt = null)));
+    const at = await kalAt();
     const shards = (of: readonly string[]) => Promise.all([...new Set(of.map((id) => kalShard(at, id)))].map(kalFetch));
     await shards(ids);
     // (one kept with its group in another shard: that one)
