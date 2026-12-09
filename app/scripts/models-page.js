@@ -14,6 +14,7 @@
 // canopy (the day image split by a leaves-only mask pass, so a villager can stand between them).
 import * as THREE from 'three';
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
+import { grdFor } from '/kit.js';
 
 THREE.ShaderChunk.normal_fragment_maps = THREE.ShaderChunk.normal_fragment_maps.replace(
   'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
@@ -48,16 +49,6 @@ function tex(url, srgb, lut = false) {
 const HIDE = new Set(['mSoftMesh', 'mDummy', 'mShadow', 'mShadowShake', 'mChimneyhole']);
 /** What belongs to a tree's canopy layer (its leaves, blossoms, the snow on them), not its trunk. */
 const canopyMat = (n) => /Leaf|Bloom|Back|Sakura|Flow|Petal|Snow|Frond/.test(n) && !/Trunk/.test(n);
-
-/** The gradient for a gray material: <name>Color_Grd, else the one of its part (trunk, flowers, leaves). */
-function grdFor(name, all) {
-  const base = name.replace(/^m/, '');
-  const exact = all.find((x) => x.split('/').pop().replace(/^m/, '').startsWith(`${base}Color_Grd`));
-  if (exact) return exact;
-  if (/Trunk/.test(name)) return all.find((x) => /TrunkColor_Grd/.test(x));
-  if (/Flow|Petal/.test(name)) return all.find((x) => /(Flow|Petal)Color_Grd/.test(x));
-  return all.find((x) => !/TrunkColor|FlowColor|PetalColor/.test(x)) ?? null;
-}
 
 async function materialsFor(name, files, o) {
   // a material whose textures go by another name (`alias`: NH's fruit icons)

@@ -5,16 +5,14 @@
 // Usage (from app/): node scripts/world3d-sheet.ts [-- --only=bug,fish] [-- --dir=<GLB folder> --s=5.4] [-- --garden] [-- --night]
 // (--garden: world3d/garden.json's pack members, a sheet a pack)
 // Needs Google Chrome (Playwright's channel 'chrome'). Reads only the repo's own files.
-import { chromium } from '@playwright/test';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, extname, join, resolve, sep } from 'node:path';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { withWebps } from './glb-webp.ts';
+import { arg, openConverterPage } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const W3D = join(APP, 'static', 'room', 'world3d');
 const OUT = '/tmp/world3d-assets';
-const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const only = (arg('only') ?? '').split(',').filter(Boolean);
 const night = process.argv.includes('--night');
 const PER = 30;
@@ -55,30 +53,14 @@ if (dir) {
   route('/w3d/', W3D);
 }
 
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 const PAGE = join(import.meta.dirname, 'world3d-sheet-page.js');
-const MIME: Record<string, string> = { '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.webp': 'image/webp' };
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 400, height: 400 } });
-page.on('pageerror', (e) => console.error('[page]', e.message));
-page.on('console', (m) => { if (m.type() === 'error') console.error('[console]', m.text()); });
-await page.route('http://sheet.local/**', (r) => {
-  const u = decodeURIComponent(new URL(r.request().url()).pathname);
-  const within = (root: string, rel: string) => {
-    const f = resolve(root, rel);
-    return f.startsWith(root + sep) ? f : null;
-  };
-  if (u === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-  const hit = roots.find(([p]) => u.startsWith(p));
-  const f = u === '/page.js' ? PAGE : u === '/villager.webp' ? join(APP, 'static', 'art', 'villagers', 'raymond.webp')
-    : u.startsWith('/three/') ? within(three, u.slice(7)) : hit ? within(hit[1], u.slice(hit[0].length)) : null;
-  if (!f || !existsSync(f)) return r.fulfill({ status: 404, body: '' });
-  // (an island model with its WebPs back in: three's own loader draws them)
-  const body = f.endsWith('.glb') ? Buffer.from(withWebps(new Uint8Array(readFileSync(f)), join(APP, 'static', 'room', 'tex'))) : readFileSync(f);
-  return r.fulfill({ body, contentType: MIME[extname(f)] ?? 'application/octet-stream' });
+// (an island model with its WebPs back in: three's own loader draws them)
+const { browser, page } = await openConverterPage(PAGE, {
+  viewport: { width: 400, height: 400 },
+  routes: { '/villager.webp': join(APP, 'static', 'art', 'villagers', 'raymond.webp'), ...Object.fromEntries(roots) },
+  glb: (b) => withWebps(b, join(APP, 'static', 'room', 'tex'))
 });
-await page.goto('http://sheet.local/');
-await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+page.on('console', (m) => { if (m.type() === 'error') console.error('[console]', m.text()); });
 mkdirSync(OUT, { recursive: true });
 for (const [cat, items] of groups) {
   for (let p = 0; p * PER < items.length; p++) {

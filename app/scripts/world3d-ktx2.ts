@@ -20,7 +20,6 @@
 //
 // Usage (from app/): npm run world3d-ktx2      (needs basisu: `brew install basis_universal`, and dwebp)
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { cpus, tmpdir } from 'node:os';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -33,6 +32,7 @@ import homes from '../src/lib/layout/homes.json' with { type: 'json' };
 import structures from '../src/lib/layout/structures.json' with { type: 'json' };
 import parts from '../src/lib/components/player3d/parts.json' with { type: 'json' };
 import { packPlayer, playerFiles } from './player-packs.ts';
+import { sha8, sha8File } from './nh.ts';
 
 const run = promisify(execFile);
 const APP = join(import.meta.dirname, '..');
@@ -237,7 +237,6 @@ for (const k of [...units.keys()].sort()) {
   if (last && last.group === group && last.bytes + bytes <= WEBP_MAX) last.files.push(...files), (last.bytes += bytes);
   else webpPacks.push({ group, files, bytes });
 }
-const sha8 = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex').slice(0, 8);
 const webpWant = new Set<string>(), webpIds: Record<string, number> = {}, stems: string[] = [], counts = new Map<string, number>();
 for (const wp of webpPacks) {
   const b = pack(wp.files, true), n = counts.get(wp.group) ?? 0, stem = `webp-${wp.group}-${n}.${sha8(b)}`;
@@ -261,6 +260,6 @@ writeFileSync(LOOSE, `${JSON.stringify(Object.fromEntries(Object.entries(looseHa
 const wasm = createRequire(import.meta.url).resolve('three/examples/jsm/libs/basis/basis_transcoder.wasm');
 mkdirSync(BASIS, { recursive: true });
 copyFileSync(wasm, join(BASIS, 'basis_transcoder.wasm'));
-const v = createHash('sha256').update(readFileSync(wasm)).digest('hex').slice(0, 8);
+const v = sha8File(wasm);
 writeFileSync(META, `${JSON.stringify({ _: 'scripts/world3d-ktx2.ts: the island models\' textures as KTX2 (static/room/tex/<id>.ktx2p, the loose ones\' beside them), basisu\'s settings, the transcoder\'s content hash (static/room/basis/), the capped textures\' sizes (texHash.ts texKey), the WebP fallbacks\' index (static/room/tex/webp.<hash>.json)', enc, wasm: v, webp: webpV, caps: Object.fromEntries(Object.entries(caps).sort(([a], [b]) => a.localeCompare(b))) }, null, 2)}\n`);
 console.log(`${images.size} embedded textures in ${packs.size} packs, ${loose.length} loose (${jobs.length} encoded, ${removed} files removed): ${want.size} files, ${(bytes / 1024).toFixed(0)} KB; ${stems.length} WebP packs (${Object.keys(webpIds).length} WebPs), ${stripped} models stripped of theirs (${(freed / 1024).toFixed(0)} KB); the players' ${playerOut.size} in their ${packed.packs} packs (${packed.written} written); transcoder ${v}`);

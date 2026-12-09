@@ -9,13 +9,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { CAST, npcIcon } from '../src/lib/world/visitorRoles.ts';
+import { F, nhRoot } from './nh.ts';
 
 const OUT = join(import.meta.dirname, '..', 'static', 'room', 'npc');
-const ROOT = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!ROOT || !existsSync(ROOT)) {
-  console.error('Set NH_MODELS to the folder of NH model folders');
-  process.exit(1);
-}
+const ROOT = nhRoot('npm run npc-icons');
 mkdirSync(OUT, { recursive: true });
 let n = 0;
 const seen = new Map<string, string>();
@@ -25,7 +22,7 @@ for (const [id, code] of CAST) {
     rmSync(join(OUT, `${id}.webp`), { force: true });
     continue;
   }
-  const dir = join(ROOT, `Layout_NpcIcon_${code}.Nin_NX_NVN`);
+  const dir = join(ROOT, F(`Layout_NpcIcon_${code}`));
   const png = existsSync(dir) ? readdirSync(dir).find((f) => /^[A-Za-z0-9_]+\.png$/.test(f)) : undefined;
   if (!png) throw new Error(`${id}: no Layout_NpcIcon_${code}`);
   execFileSync('cwebp', ['-quiet', '-q', '82', '-alpha_q', '90', '-m', '6', '-resize', '96', '96', join(dir, png), '-o', join(OUT, `${id}.webp`)]);

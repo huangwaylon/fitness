@@ -22,14 +22,14 @@
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome (Playwright's
 // channel 'chrome'), cwebp and dwebp; gltfpack from node_modules. --map refetches the community's item names (Norviah's
 // animal-crossing data: the closet icons' names) into scripts/players3d-map.json.
-import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { createRequire, stripTypeScriptTypes } from 'node:module';
+import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { WORK, packPlayer, writeTable } from './player-packs.ts';
+import { SUFFIX } from './nh-folders.ts';
+import { copyFolder, cwebp, F, gltfpack, nhRoot, openConverterPage, SAFE, sha8File } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const OUT = WORK;
@@ -38,15 +38,8 @@ const MAP = join(import.meta.dirname, 'players3d-map.json');
 const ICONS = join(APP, 'static', 'art', 'finds', 'items');
 const all = process.argv.includes('--all');
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model node scripts/players3d-models.ts');
-  process.exit(1);
-}
-const ROOT: string = MODELS;
-const F = (n: string) => `${n}.Nin_NX_NVN`;
-const SAFE = /^[A-Za-z0-9_]+$/;
-const NAMES = readdirSync(ROOT).filter((n) => n.endsWith('.Nin_NX_NVN')).map((n) => n.slice(0, -11)).filter((n) => SAFE.test(n)).sort();
+const ROOT = nhRoot('node scripts/players3d-models.ts');
+const NAMES = readdirSync(ROOT).filter((n) => n.endsWith(SUFFIX)).map((n) => n.slice(0, -SUFFIX.length)).filter((n) => SAFE.test(n)).sort();
 const HAS = new Set(NAMES);
 
 /** The first closet: every hairstyle, eye and mouth; of the clothes, every colour of these lines. */
@@ -127,53 +120,27 @@ const work = mkdtempSync(join(tmpdir(), 'nh-players3d-out-'));
 const files: Record<string, string[]> = {};
 const copy = (folder: string) => {
   if (!SAFE.test(folder) || !HAS.has(folder)) throw new Error(`not in the dump: ${folder}`);
-  const dst = join(scratch, F(folder));
-  if (!existsSync(dst)) {
-    mkdirSync(dst);
-    const src = join(ROOT, F(folder));
-    for (const n of readdirSync(src)) if (/^[A-Za-z0-9_]+(\.[0-9]+)?\.(dae|png)$/.test(n) && !/_Nrm/.test(n) && statSync(join(src, n)).isFile()) cpSync(join(src, n), join(dst, n));
-  }
-  files[F(folder)] = readdirSync(dst);
+  files[F(folder)] = readdirSync(copyFolder(ROOT, scratch, folder, { variants: true, normals: false }));
   return { [F(folder)]: files[F(folder)] };
 };
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 const PLAYER = join(APP, 'design', 'avatar', 'render', 'player.js');
 const PAGE = join(import.meta.dirname, 'players3d-page.js');
 const V3D = join(APP, 'src', 'lib', 'components', 'villager3d');
-const MIME: Record<string, string> = { '.js': 'text/javascript', '.png': 'image/png', '.dae': 'model/vnd.collada+xml' };
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage();
-page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.route('http://p3d.local/**', (route) => {
-  const u = decodeURIComponent(new URL(route.request().url()).pathname);
-  const within = (root: string, rel: string) => {
-    const f = resolve(root, rel);
-    return f.startsWith(root + sep) ? f : null;
-  };
-  if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-  const f = u === '/page.js' ? PAGE : u === '/player.js' ? PLAYER : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/v3d/') ? within(V3D, u.slice(5)) : u.startsWith('/src/') ? within(scratch, u.slice(5)) : null;
-  if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-  // (player.js's rig: the app's villager3d rig.ts, type-stripped)
-  if (f.endsWith('.ts')) return route.fulfill({ contentType: 'text/javascript', body: stripTypeScriptTypes(readFileSync(f, 'utf8')) });
-  return route.fulfill({ body: readFileSync(f), contentType: MIME[extname(f)] ?? 'application/octet-stream' });
-});
-await page.goto('http://p3d.local/');
-await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+// (player.js's rig: the app's villager3d rig.ts, type-stripped by the page's server)
+const { browser, page } = await openConverterPage(PAGE, { routes: { '/player.js': PLAYER, '/v3d/': V3D, '/src/': scratch } });
 type W = Record<string, (...a: unknown[]) => Promise<unknown>>;
 const call = <T>(fn: string, ...a: unknown[]) => page.evaluate(([fn, a]) => (window as unknown as W)[fn as string](...(a as unknown[])), [fn, a] as const) as Promise<T>;
 
 // ---- writing ----
 rmSync(OUT, { recursive: true, force: true });
 for (const d of ['face', 'mesh', 'tex']) mkdirSync(join(OUT, d), { recursive: true });
-const hash = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 8);
 const kb = (f: string) => +(statSync(f).size / 1024).toFixed(1);
 const webp = (dataUrl: string, out: string, q = 80) => {
   const png = join(work, 'i.png');
   writeFileSync(png, Buffer.from(dataUrl.split(',')[1], 'base64'));
-  execFileSync('cwebp', ['-quiet', '-q', String(q), '-alpha_q', '90', '-m', '6', '-sharp_yuv', '-exact', png, '-o', out]);
-  return { v: hash(out), kb: kb(out) };
+  cwebp(png, out, q, ['-exact']);
+  return { v: sha8File(out), kb: kb(out) };
 };
-const GLTFPACK = join(dirname(createRequire(import.meta.url).resolve('gltfpack/package.json')), 'cli.js');
 /** The page's glTF → a GLB: images as WebP, gltfpack's quantisation and meshopt; joint and material names kept. */
 function pack(r: { gltf: string }, out: string) {
   const g = JSON.parse(r.gltf);
@@ -184,7 +151,7 @@ function pack(r: { gltf: string }, out: string) {
   (g.images ?? []).forEach((im: { uri: string; mimeType: string }, i: number) => {
     const png = join(dir, `i${i}.png`);
     writeFileSync(png, Buffer.from(im.uri.split(',')[1], 'base64'));
-    execFileSync('cwebp', ['-quiet', '-q', '80', '-alpha_q', '90', '-m', '6', '-sharp_yuv', '-exact', png, '-o', join(dir, `i${i}.webp`)]);
+    cwebp(png, join(dir, `i${i}.webp`), 80, ['-exact']);
     im.uri = `i${i}.webp`;
     im.mimeType = 'image/webp';
   });
@@ -196,8 +163,8 @@ function pack(r: { gltf: string }, out: string) {
   writeFileSync(join(dir, 'm.gltf'), JSON.stringify(g));
   // (-vtf: the uvs stay floats: the runtime puts the closet's textures on these meshes, and a quantised uv's scale
   // rides on the texture it came with, which a part's GLB hasn't)
-  execFileSync('node', [GLTFPACK, '-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', '-kn', '-km', '-ke', '-vtf'], { stdio: 'pipe' });
-  return { v: hash(out), kb: kb(out) };
+  gltfpack(['-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', '-kn', '-km', '-ke', '-vtf'], { quiet: true });
+  return { v: sha8File(out), kb: kb(out) };
 }
 
 for (const f of ['PlayerBody', 'PlayerEye00', 'PlayerMouth00']) copy(f);
@@ -328,7 +295,7 @@ const write = writeTable;
 // (both with each file's place once packed: player-packs.ts)
 const FULL = join(OUT, 'parts.json');
 write(FULL, table);
-const fullV = hash(FULL);
+const fullV = sha8File(FULL);
 const itemsAll = table.items as Record<string, OutItem & { mesh?: string }>;
 const starter = Object.fromEntries(Object.entries(itemsAll).filter(([id, it]) => STARTER[it.slot === 'ornament' ? 'ornament' : it.slot]?.test(id)));
 const keepMesh = new Set([...hairs, ...caps, ...Object.values(starter).flatMap((it) => (it.mesh ? [it.mesh] : []))]);

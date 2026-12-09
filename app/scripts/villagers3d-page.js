@@ -9,19 +9,12 @@
 import * as THREE from 'three';
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { bitmap, canvasOf, linToSrgb, pixels, srgbToLin } from '/kit.js';
 
 /** Never drawn (world3d-page.js's, and NH's soft-body collision meshes). */
 const HIDE = new Set(['mSoftMesh', 'mSoftmesh', 'mDummy', 'mShadow', 'mShadowShake']);
 const AO = 0.35;
-const srgbToLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-const linToSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
 
-async function bitmap(url) {
-  if (!url) return null;
-  const r = await fetch(url);
-  if (!r.ok) return null;
-  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-}
 /** An image's pixels at w × h, straight (unpremultiplied) through WebGL: a 2D canvas would lose the colour under a low
  *  alpha (NH's eyes keep a mask there), so the image is uploaded as it is, read back and scaled by the 2D canvas opaque. */
 function straight(bm) {
@@ -51,20 +44,6 @@ async function opaqueAt(url, w, h) {
   g.imageSmoothingQuality = 'high';
   g.drawImage(src, 0, 0, w, h);
   return g.getImageData(0, 0, w, h);
-}
-function pixels(bm, w, h) {
-  const c = new OffscreenCanvas(w, h);
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(bm, 0, 0, w, h);
-  return g.getImageData(0, 0, w, h);
-}
-function canvasOf(img) {
-  const c = document.createElement('canvas');
-  c.width = img.width;
-  c.height = img.height;
-  c.getContext('2d').putImageData(img, 0, 0);
-  return c;
 }
 const std = (name) => ({ name, roughness: 1, metalness: 0 });
 function texOf(img) {

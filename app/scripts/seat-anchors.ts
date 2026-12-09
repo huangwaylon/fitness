@@ -8,16 +8,15 @@
 //   npm run seat-anchors [-- --only=f4039,park-bench]
 // Needs Google Chrome (Playwright's channel 'chrome'); reads only the repo's own converted GLBs (static/room/; a packed
 // piece's from .cache/room/models: npm run room-packs -- --unpack puts them there).
-import { chromium } from '@playwright/test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { withWebps } from './glb-webp.ts';
 import { FIT, bedOf, seatOf, type BedShape, type Fit, type Sample, type SeatShape } from './room-surfaces.ts';
 import { innerFloorOf } from './inner-floor.ts';
 import { STAND_ISLAND, STAND_ROOM } from './uses-stand.ts';
 import { RIDE_BATHS, RIDE_ISLAND, RIDE_ROOM } from './uses-ride.ts';
 import type { GymUse } from '../src/lib/components/villager3d/poses.ts';
+import { openConverterPage, within } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const ROOM = join(APP, 'static', 'room');
@@ -137,27 +136,13 @@ const OVERRIDES: Record<string, Partial<Shape>> = {
   f4041: { s: [-10.5, 8.8] }
 };
 
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 const PAGE = join(import.meta.dirname, 'room-surfaces-page.js');
-const browser = await chromium.launch({ channel: 'chrome' });
-const page = await browser.newPage();
-page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.route('http://room.local/**', (route) => {
-  const u = decodeURIComponent(new URL(route.request().url()).pathname);
-  const within = (root: string, rel: string) => {
-    const f = resolve(root, rel);
-    return f.startsWith(root + sep) ? f : null;
-  };
-  if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-  const room = (rel: string) => [within(ROOM, rel), within(WORK, rel)].find((x) => x && existsSync(x)) ?? null;
-  const f = u === '/page.js' ? PAGE : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/m/') ? room(u.slice(3)) : null;
-  if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-  // (an island model with its WebPs back in: three's own loader reads them)
-  const body = f.endsWith('.glb') ? Buffer.from(withWebps(new Uint8Array(readFileSync(f)), join(ROOM, 'tex'))) : readFileSync(f);
-  return route.fulfill({ body, contentType: extname(f) === '.js' ? 'text/javascript' : 'application/octet-stream' });
+// (an island model with its WebPs back in: three's own loader reads them)
+const { browser, page } = await openConverterPage(PAGE, {
+  gpu: false,
+  routes: { '/m/': (rel) => [within(ROOM, rel), within(WORK, rel)].find((x) => x && existsSync(x)) ?? null },
+  glb: (b) => withWebps(b, join(ROOM, 'tex'))
 });
-await page.goto('http://room.local/');
-await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
 
 /** Seats and beds found on their lowest level: the bunk bed's bottom bunk (no ladder climbing), under a canopy, a
  *  parasol, a pod's lid or the bus stop's roof (the rays' first hits are those). */

@@ -11,12 +11,12 @@
 // --museum write them there) over the packs as they are; a key that should be loose and is only packed is written
 // loose again. Run alone, it packs again what's there (nothing changes when nothing did).
 //   node scripts/art-packs.ts            (npm run art:packs; nh-icons.ts runs it at its end)
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { entries, pack } from '../src/lib/components/world3d/ktx2Pack.ts';
 import { planHome } from '../src/lib/packPlan.ts';
+import { sha8 } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const FINDS = join(APP, 'static', 'art', 'finds');
@@ -30,7 +30,6 @@ const GROUPS = ['items', 'recipes', 'art'] as const;
  *  checks they match), the closet's order. */
 export const CLOTHING_CATEGORIES = ['tops', 'bottoms', 'dress', 'headwear', 'accessories', 'socks', 'shoes', 'umbrellas'] as const;
 
-const sha8 = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex').slice(0, 8);
 const readJson = <T,>(f: string): T => JSON.parse(readFileSync(f, 'utf8')) as T;
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 

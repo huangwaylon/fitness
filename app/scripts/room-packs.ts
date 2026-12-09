@@ -10,12 +10,12 @@
 // room-models.ts converts them) over the packs as they are; run alone, it packs again what's there.
 //   node scripts/room-packs.ts            (room-models.ts runs it at its end)
 //   node scripts/room-packs.ts --unpack   (every packed file loose into .cache/room/, as room-models.ts left them)
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { entries, pack } from '../src/lib/components/world3d/ktx2Pack.ts';
 import { planHome } from '../src/lib/packPlan.ts';
+import { sha8 } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 export const PACKS = join(APP, 'static', 'room', 'pack');
@@ -30,7 +30,6 @@ const ICON_MAX = 160_000;
 type Ref = [string, number, number];
 interface More { walls: string[]; floors: string[]; tex: Record<string, Ref>; icons: Record<string, Ref>; items: Record<string, { g?: string; pk?: Ref; rug?: 1; cr?: string }>; [k: string]: unknown }
 
-const sha8 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex').slice(0, 8);
 
 /** The packs now: stem → its files (path → bytes). */
 function readPacks(): Map<string, Map<string, Uint8Array>> {

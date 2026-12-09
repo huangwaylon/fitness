@@ -5,7 +5,7 @@
 // folder list is read; nothing in the export is run.
 import { readdirSync } from 'node:fs';
 
-const SUFFIX = '.Nin_NX_NVN';
+export const SUFFIX = '.Nin_NX_NVN';
 
 interface NhFolders {
   /** Whether the export has this folder, spelled exactly so. */

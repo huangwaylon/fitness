@@ -26,12 +26,11 @@
 // gltfpack is a dev dependency (wasm). The ACNH spreadsheet's JSON (Norviah/animal-crossing) gives the names, the
 // models' file names and NH's sizes (a cross-check of the footprints), cached in the OS temp dir like
 // scripts/catalog.ts.
-import { chromium, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { topOf, type Sample, type Top } from './room-surfaces.ts';
 import { packRoom } from './room-packs.ts';
@@ -39,6 +38,7 @@ import { buildOwn } from './room-own.ts';
 import { roomPass } from './room-pass.ts';
 import { nhFolders } from './nh-folders.ts';
 import { PATTERN_PART, patternless } from './room-pattern.ts';
+import { arg, copyFolder, cwebp, F, gltfpack, nhRoot, openConverterPage, SAFE, sha8File, within } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const OUT = join(APP, 'static', 'room');
@@ -52,7 +52,6 @@ const CATALOG = join(APP, 'src', 'lib', 'components', 'island', 'catalog.json');
 const FIND_ICONS = join(APP, 'static', 'art', 'finds', 'items');
 const SHEET = 'https://raw.githubusercontent.com/Norviah/animal-crossing/master/json/data/';
 const CACHE = join(tmpdir(), 'island-catalog-src');
-const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const only = (arg('only') ?? '').split(',').filter(Boolean);
 const newOnly = process.argv.includes('--new');
 const surfacesOnly = process.argv.includes('--surfaces');
@@ -120,14 +119,7 @@ const slug = (en: string): string =>
     .replace(/^-|-$/g, '').replace(/^(\d[a-z0-9]*)-(.+)$/, '$2-$1');
 const names = (r: Raw) => ({ ja: r.translations?.jPja ?? r.name, en: r.translations?.uSen ?? r.name });
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model npm run room-models');
-  process.exit(1);
-}
-const ROOT: string = MODELS;
-const F = (n: string) => `${n}.Nin_NX_NVN`;
-const SAFE = /^[A-Za-z0-9_]+$/;
+const ROOT = nhRoot('npm run room-models');
 const FOLDERS = nhFolders(ROOT);
 const has = (folder: string) => SAFE.test(folder) && FOLDERS.has(folder);
 /** The spreadsheet's file names that the export spells in another case (macOS's disk found them all the same; a
@@ -436,31 +428,22 @@ function writeJson(f: string, json: Record<string, unknown>): void {
 // ---- the surfaces' tops: rays down over each converted model (scripts/room-surfaces-page.js, the Node half's rules
 //      in scripts/room-surfaces.ts) ------------------------------------------------------------------------------
 
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 /** scripts/room-surfaces-page.js in the installed Chrome: the converted models (/models/), and a piece's Collada from
  *  the game files (/src/<folder>/<folder>.dae, only that file: untrusted input, read by three.js in the page). */
 async function modelPage<T>(run: (page: Page) => Promise<T>): Promise<T> {
   const PAGE = join(import.meta.dirname, 'room-surfaces-page.js'), MODELS_OUT = join(OUT, 'models');
-  const browser = await chromium.launch({ channel: 'chrome' });
-  const page = await browser.newPage();
-  page.on('pageerror', (e) => console.error('[page]', e.message));
-  await page.route('http://room.local/**', (route) => {
-    const u = decodeURIComponent(new URL(route.request().url()).pathname);
-    const within = (root: string, rel: string) => {
-      const f = resolve(root, rel);
-      return f.startsWith(root + sep) ? f : null;
-    };
-    if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-    const dae = /^\/src\/([A-Za-z0-9_]+)\/\1\.dae$/.exec(u);
-    // (a packed piece's converted model is in the work folder: room-packs.ts --unpack puts it there again)
-    const model = (rel: string) => [within(MODELS_OUT, rel), within(join(WORK, 'models'), rel)].find((x) => x && existsSync(x)) ?? null;
-    const f = u === '/page.js' ? PAGE : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/models/') ? model(u.slice(8))
-      : dae && has(dae[1]) ? join(ROOT, F(dae[1]), `${dae[1]}.dae`) : null;
-    if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-    return route.fulfill({ body: readFileSync(f), contentType: extname(f) === '.js' ? 'text/javascript' : 'application/octet-stream' });
+  // (a packed piece's converted model is in the work folder: room-packs.ts --unpack puts it there again)
+  const model = (rel: string) => [within(MODELS_OUT, rel), within(join(WORK, 'models'), rel)].find((x) => x && existsSync(x)) ?? null;
+  const { browser, page } = await openConverterPage(PAGE, {
+    gpu: false,
+    routes: {
+      '/models/': model,
+      '/src/': (rel) => {
+        const dae = /^([A-Za-z0-9_]+)\/\1\.dae$/.exec(rel);
+        return dae && has(dae[1]) ? join(ROOT, F(dae[1]), `${dae[1]}.dae`) : null;
+      }
+    }
   });
-  await page.goto('http://room.local/');
-  await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
   try {
     return await run(page);
   } finally {
@@ -530,13 +513,7 @@ if (dataOnly) {
 const todo = [...pieces.values()].filter((p) => wanted(p.code, p));
 const scratch = mkdtempSync(join(tmpdir(), 'nh-room-'));
 const work = mkdtempSync(join(tmpdir(), 'nh-room-out-'));
-const copy = (folder: string) => {
-  const dst = join(scratch, F(folder));
-  if (existsSync(dst)) return;
-  mkdirSync(dst);
-  const src = join(ROOT, F(folder));
-  for (const n of readdirSync(src)) if (/^[A-Za-z0-9_]+\.(dae|png)$/.test(n) && statSync(join(src, n)).isFile()) cpSync(join(src, n), join(dst, n));
-};
+const copy = (folder: string) => copyFolder(ROOT, scratch, folder);
 for (const d of ['models', 'wall', 'floor', 'icons']) mkdirSync(join(OUT, d), { recursive: true }), mkdirSync(join(WORK, d), { recursive: true });
 /** Where a piece's converted model goes: a packed one's into the work folder. */
 const modelOut = (p: Piece) => join(p.home ? WORK : OUT, 'models', `${p.code}.glb`);
@@ -544,9 +521,6 @@ const modelOut = (p: Piece) => join(p.home ? WORK : OUT, 'models', `${p.code}.gl
  *  shop's pieces keep loose ones (a day's stock is any 24 of them). */
 const PACKED_ICONS = new Set(['rug', 'critter']);
 
-const webp = (png: string, out: string, q: number, extra: string[] = []) =>
-  execFileSync('cwebp', ['-quiet', '-q', String(q), '-alpha_q', '90', '-m', '6', '-sharp_yuv', ...extra, png, '-o', out]);
-const GLTFPACK = join(dirname(createRequire(import.meta.url).resolve('gltfpack/package.json')), 'cli.js');
 
 /** NH's icon (128 px) as the tent's (96 px), unless the ずかん has one; `packed`: into the work folder, for a pack. */
 function icon(code: string, folder: string | null, cat?: string, packed = false): boolean {
@@ -555,7 +529,7 @@ function icon(code: string, folder: string | null, cat?: string, packed = false)
   const src = join(ROOT, F(folder));
   const png = readdirSync(src).find((n) => /^[A-Za-z0-9_]+\.png$/.test(n));
   if (!png) return false;
-  webp(join(src, png), join(packed ? WORK : OUT, 'icons', `${code}.webp`), 80, ['-resize', '96', '96']);
+  cwebp(join(src, png), join(packed ? WORK : OUT, 'icons', `${code}.webp`), 80, ['-resize', '96', '96']);
   return true;
 }
 /** NH's icons the art already has (static/art/items: the editor's own kinds of the same piece, outdoor-catalog.ts
@@ -574,23 +548,7 @@ function artTwin(code: string): string | undefined {
 if (todo.length) {
   for (const p of todo) for (const f of [p.folder, ...p.tex]) copy(f);
   const PAGE = join(import.meta.dirname, 'room-models-page.js');
-  const MIME: Record<string, string> = { '.js': 'text/javascript', '.png': 'image/png', '.dae': 'model/vnd.collada+xml' };
-  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage();
-  page.on('pageerror', (e) => console.error('[page]', e.message));
-  await page.route('http://room.local/**', (route) => {
-    const u = decodeURIComponent(new URL(route.request().url()).pathname);
-    const within = (root: string, rel: string) => {
-      const f = resolve(root, rel);
-      return f.startsWith(root + sep) ? f : null;
-    };
-    const f = u === '/page.js' ? PAGE : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/src/') ? within(scratch, u.slice(5)) : null;
-    if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-    if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-    return route.fulfill({ body: readFileSync(f), contentType: MIME[extname(f)] ?? 'application/octet-stream' });
-  });
-  await page.goto('http://room.local/');
-  await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    const { browser, page } = await openConverterPage(PAGE, { routes: { '/src/': scratch } });
 
   let total = 0;
   const over: string[] = [], mismatch: string[] = [];
@@ -619,7 +577,7 @@ if (todo.length) {
       (g.images ?? []).forEach((im, i) => {
         const png = join(dir, `i${i}.png`);
         writeFileSync(png, Buffer.from(im.uri!.split(',')[1], 'base64'));
-        webp(png, join(dir, `i${i}.webp`), emissive.has(i) ? 70 : 80);
+        cwebp(png, join(dir, `i${i}.webp`), emissive.has(i) ? 70 : 80);
         im.uri = `i${i}.webp`;
         im.mimeType = 'image/webp';
       });
@@ -634,7 +592,7 @@ if (todo.length) {
       writeFileSync(join(dir, 'm.gltf'), JSON.stringify(g));
       const out = modelOut(p);
       const si = tris > TRIS ? ['-si', (TRIS / tris).toFixed(3)] : [];
-      execFileSync('node', [GLTFPACK, '-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', ...si]);
+      gltfpack(['-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', ...si]);
       bytes = statSync(out).size;
       if (bytes <= TARGET || n === TEX.length - 1) break;
     }
@@ -654,7 +612,7 @@ if (todo.length) {
     const packedIcon = PACKED_ICONS.has(p.home ?? ''), ic = icon(p.code, p.icon, p.cat, packedIcon) && ((!packedIcon && artTwin(p.code)) || 1);
     metas[p.code] = {
       w, d, h: +(y1 - Math.min(0, y0)).toFixed(1), kb: +(bytes / 1024).toFixed(1),
-      v: createHash('sha256').update(readFileSync(modelOut(p))).digest('hex').slice(0, 8),
+      v: sha8File(modelOut(p)),
       ...(p.cat ? { cat: p.cat } : {}), ...(p.starter ? { starter: 1 as const } : {}), ...(p.rug ? { rug: 1 as const } : {}),
       ...(lit ? { lit: 1 as const } : {}), ...(ic ? { icon: ic } : {})
     };
@@ -687,13 +645,13 @@ for (const [list, kind, w, h] of [[walls, 'wall', 256, 512], [floors, 'floor', 5
     const alb = [layer(t, '_Alb'), layer(t, '_AlbOry'), layer(t, '_AlbEx')].filter((f): f is string => !!f);
     if (!alb.length) throw new Error(`${t.code} ${t.en}: no albedo`);
     const out = join(dir, kind, `${t.code}.webp`);
-    webp(flatten(alb, join(work, `${t.code}.png`), 'over'), out, 78, ['-resize', String(w), String(h), '-noalpha']);
+    cwebp(flatten(alb, join(work, `${t.code}.png`), 'over'), out, 78, ['-resize', String(w), String(h), '-noalpha']);
     texBytes += statSync(out).size;
     // its glow (lit in the dark): the emissive map, its overlay's lighter over it
     const emi = [layer(t, '_Emi'), layer(t, '_EmiOry')].filter((f): f is string => !!f);
     const glow = join(dir, kind, `${t.code}.e.webp`);
     rmSync(glow, { force: true });
-    if (emi.length && t.packed) webp(flatten(emi, join(work, `${t.code}.e.png`), 'lighten'), glow, 70, ['-resize', String(w), String(h), '-noalpha']);
+    if (emi.length && t.packed) cwebp(flatten(emi, join(work, `${t.code}.e.png`), 'lighten'), glow, 70, ['-resize', String(w), String(h), '-noalpha']);
     icon(t.code, t.icon, undefined, t.packed);
   }
 }

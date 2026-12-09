@@ -12,46 +12,12 @@ import * as THREE from 'three';
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { bitmap, canvasOf, grdFor, linToSrgb, pixels, srgbToLin } from '/kit.js';
 
 /** Never drawn: collision, placeholders, NH's shadow cards, the snow of a winter look. */
 const HIDE = new Set(['mSoftMesh', 'mDummy', 'mShadow', 'mShadowShake', 'mChimneyhole', 'mWinterSnow']);
 /** The occlusion's weight in the baked albedo (three applies an AO map to the ambient only: baked, it darkens all light). */
 const AO = 0.35;
-
-const srgbToLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-const linToSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
-
-async function bitmap(url) {
-  if (!url) return null;
-  const r = await fetch(url);
-  if (!r.ok) return null;
-  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-}
-/** An image's pixels at w × h (scaled by the canvas: a smooth downscale). */
-function pixels(bm, w, h) {
-  const c = new OffscreenCanvas(w, h);
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(bm, 0, 0, w, h);
-  return g.getImageData(0, 0, w, h);
-}
-function canvasOf(img) {
-  const c = document.createElement('canvas');
-  c.width = img.width;
-  c.height = img.height;
-  c.getContext('2d').putImageData(img, 0, 0);
-  return c;
-}
-
-/** The gradient for a gray material: <name>Color_Grd, else the one of its part (scripts/models-page.js grdFor). */
-function grdFor(name, all) {
-  const base = name.replace(/^m/, '');
-  const exact = all.find((x) => x.split('/').pop().replace(/^m/, '').startsWith(`${base}Color_Grd`));
-  if (exact) return exact;
-  if (/Trunk/.test(name)) return all.find((x) => /TrunkColor_Grd/.test(x));
-  if (/Flow|Petal/.test(name)) return all.find((x) => /(Flow|Petal)Color_Grd/.test(x));
-  return all.find((x) => !/TrunkColor|FlowColor|PetalColor/.test(x)) ?? null;
-}
 
 /** The textures each material's Collada effect samples, by the material's name → their files' stem (`mBody` for
  *  `mBody_Alb.png`): a material may sample another's (a tank's mLight samples mBody's, the frozen series' mReBody

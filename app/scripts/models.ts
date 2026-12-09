@@ -9,19 +9,16 @@
 // into a scratch dir first (nothing in them is run; textures and .dae are only read by three.js in the page), and only
 // the rendered WebPs are written. Needs Google Chrome (Playwright's channel 'chrome') and cwebp (brew install webp).
 // The page (scripts/models-page.js) does the rendering: see there for the materials and the light.
-import { chromium } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { dedupeArt } from './art-dedupe.ts';
+import { arg, copyFolder, cwebp, F, nhRoot, openConverterPage, SAFE } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const ART = join(APP, 'static', 'art');
 const MANIFEST = join(ART, 'manifest.json');
 const PLACES = join(APP, 'src', 'lib', 'world', 'models.json');
-const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const only = (arg('only') ?? '').split(',').filter(Boolean);
 const pngDir = arg('png');
 /** Try a list of jobs from a JSON file instead (`--probe=jobs.json`): only PNGs (to --png), nothing in static/. */
@@ -213,14 +210,8 @@ JOBS.push(...([['pear', 'Pear', 96, -30], ['peach', 'Peach', 84, 0], ['cherry', 
 
 // ---- the run ------------------------------------------------------------------------------------------------------
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model npm run models');
-  process.exit(1);
-}
+const MODELS = nhRoot('npm run models');
 const jobs = (probe ? (JSON.parse(readFileSync(probe, 'utf8')) as Job[]) : JOBS).filter((j) => !only.length || j.looks.some((l) => only.some((o) => l.key.startsWith(o))));
-const F = (n: string) => `${n}.Nin_NX_NVN`;
-const SAFE = /^[A-Za-z0-9_]+$/;
 const folders = [...new Set(jobs.flatMap((j) => j.looks.flatMap((l) => [...l.parts.map((p) => p[0]), ...(l.tex ?? [])])))];
 for (const f of [...folders, ...jobs.flatMap((j) => j.looks.flatMap((l) => l.parts.map((p) => p[1])))]) if (!SAFE.test(f)) throw new Error(`bad model name ${f}`);
 
@@ -235,29 +226,11 @@ for (const f of [...folders, ...SHARED]) {
     if (SHARED.includes(f) || OPTIONAL.test(f)) continue;
     throw new Error(`missing model folder ${src}`);
   }
-  mkdirSync(join(scratch, F(f)));
-  for (const n of readdirSync(src)) if (/^[A-Za-z0-9_]+\.(dae|png)$/.test(n) && statSync(join(src, n)).isFile()) cpSync(join(src, n), join(scratch, F(f), n));
+  copyFolder(MODELS, scratch, f);
 }
 
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 const PAGE = join(import.meta.dirname, 'models-page.js');
-const MIME: Record<string, string> = { '.js': 'text/javascript', '.png': 'image/png', '.dae': 'model/vnd.collada+xml' };
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage();
-page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.route('http://models.local/**', (route) => {
-  const u = decodeURIComponent(new URL(route.request().url()).pathname);
-  const within = (root: string, rel: string) => {
-    const f = resolve(root, rel);
-    return f.startsWith(root + sep) ? f : null;
-  };
-  const f = u === '/page.js' ? PAGE : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/src/') ? within(scratch, u.slice(5)) : null;
-  if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><style>body{margin:0}</style><script type="module" src="/page.js"></script>' });
-  if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-  return route.fulfill({ body: readFileSync(f), contentType: MIME[extname(f)] ?? 'application/octet-stream' });
-});
-await page.goto('http://models.local/');
-await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+const { browser, page } = await openConverterPage(PAGE, { routes: { '/src/': scratch }, style: 'body{margin:0}' });
 
 const SUFFIX: Record<Out, string> = { day: '', winter: '-winter', lit: '-lit', trunk: '-trunk', canopy: '-canopy' };
 const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as { version: number; files: Record<string, { path: string; w: number; h: number; source: string }> };
@@ -287,7 +260,7 @@ for (const j of jobs) {
     if (look.placeOnly) continue;
     const dest = join(ART, `${key}.webp`);
     mkdirSync(dirname(dest), { recursive: true });
-    execFileSync('cwebp', ['-quiet', '-q', '86', '-alpha_q', '90', '-m', '6', '-sharp_yuv', png, '-o', dest]);
+    cwebp(png, dest, 86);
     bytes += statSync(dest).size;
     manifest.files[key] = { path: `${key}.webp`, w: r.w, h: r.h, source: `rendered from NH's model ${look.parts.map((p) => p[1]).join(' + ')} (scripts/models.ts)` };
   }

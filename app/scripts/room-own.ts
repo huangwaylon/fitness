@@ -9,13 +9,12 @@
 //   node scripts/room-own.ts           the models, icons and entries
 //   node scripts/room-own.ts --base    each base's albedo and icon as PNGs into /tmp/room-own/ (the painters' input)
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { cwebp, gltfpack, sha8 } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const TENT = join(APP, 'src', 'lib', 'components', 'tent');
@@ -193,7 +192,6 @@ function lsq(A: number[][], b: number[]): number[] {
   return M.map((r, i) => r[n] / r[i]);
 }
 
-const GLTFPACK = join(dirname(createRequire(import.meta.url).resolve('gltfpack/package.json')), 'cli.js');
 /** The base with one of its digits made another: the old one's triangles (their UVs in `box`) dropped, the new one
  *  (design/room/<code>.json: in its own plane, x right, y up, z out of the front, centred) set in the old one's plane,
  *  centred where it was, every vertex on the old one's colour; smooth normals; packed again as room-models packs
@@ -270,14 +268,14 @@ async function withDigit(glb: Buffer, box: readonly number[], digit: { pos: V3[]
     images: [{ uri: 'i.webp', mimeType: 'image/webp' }],
     extensionsUsed: ['EXT_texture_webp'], extensionsRequired: ['EXT_texture_webp']
   }));
-  execFileSync('node', [GLTFPACK, '-i', join(dir, 'm.gltf'), '-o', join(dir, 'out.glb'), '-cc', '-ce', 'ext']);
+  gltfpack(['-i', join(dir, 'm.gltf'), '-o', join(dir, 'out.glb'), '-cc', '-ce', 'ext']);
   return readFileSync(join(dir, 'out.glb'));
 }
 
 /** A PNG as the room's WebP (scripts/room-models.ts's settings: a model's texture q80, an icon q80 at 96 px). */
 function webp(png: string, extra: string[] = []): Buffer {
   const out = join(tmpdir(), `room-own-${process.pid}.webp`);
-  execFileSync('cwebp', ['-quiet', '-q', '80', '-alpha_q', '90', '-m', '6', '-sharp_yuv', ...extra, png, '-o', out]);
+  cwebp(png, out, 80, extra);
   return readFileSync(out);
 }
 /** A WebP as a PNG. */
@@ -311,7 +309,7 @@ export async function buildOwn(): Promise<void> {
     writeFileSync(join(STATIC, 'icons', `${o.code}.webp`), webp(join(DESIGN, `${o.code}-icon.png`), ['-resize', '96', '96']));
     // the base's footprint, surface, seat, light and emitter; its own file, version and icon
     const { pk: _pk, g: _g, cat: _cat, starter: _s, ...rest } = base as Meta & { g?: string; cat?: string; starter?: 1 };
-    items.items[o.code] = { ...rest, kb: Math.round(glb.length / 102.4) / 10, v: createHash('sha256').update(glb).digest('hex').slice(0, 8), icon: 1 };
+    items.items[o.code] = { ...rest, kb: Math.round(glb.length / 102.4) / 10, v: sha8(glb), icon: 1 };
     hha[o.code] = { ...hha[o.base], ...o.hha };
     names.ja[`tent.item.${o.code}`] = o.ja;
     names.en[`tent.item.${o.code}`] = o.en;

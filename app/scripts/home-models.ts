@@ -24,19 +24,17 @@
 // The model folder is untrusted input and never part of the repo: only the named folders' .dae and .png files are
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome
 // (Playwright's channel 'chrome'), cwebp and dwebp.
-import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { createRequire } from 'node:module';
-import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { SUFFIX } from './nh-folders.ts';
+import { arg, copyFolder, cwebp, F, gltfpack, nhRoot, openConverterPage, SAFE, sha8, sha8File } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const STRUCT = process.argv.includes('--structures');
 const OUT = join(APP, 'static', 'room', STRUCT ? 'structures' : 'homes');
 const META = join(APP, 'src', 'lib', 'layout', STRUCT ? 'structures.json' : 'homes.json');
-const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const only = (arg('only') ?? '').split(',').filter(Boolean);
 const TRIS = 6000;
 
@@ -96,7 +94,7 @@ function packAtlas(dirs: string[]) {
   const tmp = mkdtempSync(join(tmpdir(), 'nh-picker-')), pam = join(tmp, 'a.pam'), webpOut = join(tmp, 'a.webp');
   writeFileSync(pam, Buffer.concat([Buffer.from(`P7\nWIDTH ${w}\nHEIGHT ${h}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n`), px]));
   execFileSync('cwebp', ['-quiet', '-q', '80', '-alpha_q', '90', '-m', '6', pam, '-o', webpOut]);
-  const bytes = readFileSync(webpOut), file = `picker.${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.webp`;
+  const bytes = readFileSync(webpOut), file = `picker.${sha8(bytes)}.webp`;
   writeFileSync(join(OUT, file), bytes);
   rmSync(tmp, { recursive: true, force: true });
   if (old && old.file !== file) rmSync(join(OUT, old.file), { force: true });
@@ -110,14 +108,7 @@ if (process.argv.includes('--atlas')) {
   process.exit(0);
 }
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model npm run home-models');
-  process.exit(1);
-}
-const ROOT: string = MODELS;
-const F = (n: string) => `${n}.Nin_NX_NVN`;
-const SAFE = /^[A-Za-z0-9_]+$/;
+const ROOT = nhRoot('npm run home-models');
 
 /** A family: one shape in every colour (`colours`: the colour's letter → its folders, the first the GLB's). */
 interface Family {
@@ -127,7 +118,7 @@ interface Family {
   maxTex: number;
 }
 const kebab = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
-const folders = STRUCT ? [] : readdirSync(ROOT).filter((d) => d.endsWith('.Nin_NX_NVN')).map((d) => d.slice(0, -11)).filter((d) => SAFE.test(d) && d.startsWith('House'));
+const folders = STRUCT ? [] : readdirSync(ROOT).filter((d) => d.endsWith(SUFFIX)).map((d) => d.slice(0, -SUFFIX.length)).filter((d) => SAFE.test(d) && d.startsWith('House'));
 const fams = new Map<string, Family>();
 const add = (name: string, kind: Family['kind'], colour: string, parts: string[], maxTex: number) => {
   const f = fams.get(name) ?? fams.set(name, { name, kind, colours: [], maxTex }).get(name)!;
@@ -156,42 +147,16 @@ const scratch = mkdtempSync(join(tmpdir(), 'nh-homes-'));
 const work = mkdtempSync(join(tmpdir(), 'nh-homes-out-'));
 /** This run's picker cells (swatches and icons), packed into the atlas at the end. */
 const cellDir = mkdtempSync(join(tmpdir(), 'nh-homes-cells-'));
-const copy = (folder: string) => {
-  const dst = join(scratch, F(folder));
-  if (existsSync(dst)) return;
-  mkdirSync(dst);
-  const src = join(ROOT, F(folder));
-  if (!SAFE.test(folder)) return;
-  for (const n of readdirSync(src)) if (/^[A-Za-z0-9_]+\.(dae|png)$/.test(n) && statSync(join(src, n)).isFile()) cpSync(join(src, n), join(dst, n));
-};
+const copy = (folder: string) => copyFolder(ROOT, scratch, folder);
 const folderOf = (p: string) => p.split(':')[0];
 const daeOf = (p: string) => `${p.split(':')[1] ?? p}.dae`;
 for (const f of todo) for (const [, parts] of f.colours) for (const p of parts) copy(folderOf(p));
 mkdirSync(OUT, { recursive: true });
 mkdirSync(dirname(META), { recursive: true });
 
-const webp = (png: string, out: string, q: number) => execFileSync('cwebp', ['-quiet', '-q', String(q), '-alpha_q', '90', '-m', '6', '-sharp_yuv', png, '-o', out]);
-const GLTFPACK = join(dirname(createRequire(import.meta.url).resolve('gltfpack/package.json')), 'cli.js');
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 const PAGE = join(import.meta.dirname, 'world3d-page.js');
-const MIME: Record<string, string> = { '.js': 'text/javascript', '.png': 'image/png', '.dae': 'model/vnd.collada+xml' };
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage();
-page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.route('http://w3d.local/**', (route) => {
-  const u = decodeURIComponent(new URL(route.request().url()).pathname);
-  const within = (root: string, rel: string) => {
-    const f = resolve(root, rel);
-    return f.startsWith(root + sep) ? f : null;
-  };
-  const f = u === '/page.js' ? PAGE : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/src/') ? within(scratch, u.slice(5)) : null;
-  if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-  if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-  return route.fulfill({ body: readFileSync(f), contentType: MIME[extname(f)] ?? 'application/octet-stream' });
-});
-await page.goto('http://w3d.local/');
-await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+const { browser, page } = await openConverterPage(PAGE, { routes: { '/src/': scratch } });
 
 interface GltfJson {
   buffers: { uri: string }[];
@@ -238,7 +203,7 @@ for (const f of todo) {
   (g.images ?? []).forEach((im, i) => {
     const png = join(dir, `i${i}.png`);
     writeFileSync(png, Buffer.from(im.uri!.split(',')[1], 'base64'));
-    webp(png, join(dir, `i${i}.webp`), 80);
+    cwebp(png, join(dir, `i${i}.webp`), 80);
     im.uri = `i${i}.webp`;
     im.mimeType = 'image/webp';
   });
@@ -254,7 +219,7 @@ for (const f of todo) {
   const out = join(OUT, `${f.name}.glb`);
   const si = r.tris > TRIS ? ['-si', (TRIS / r.tris).toFixed(3)] : [];
   // -km: keep the materials apart (a colour swaps one by its name)
-  execFileSync('node', [GLTFPACK, '-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', '-km', ...si]);
+  gltfpack(['-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', '-km', ...si]);
   let bytes = statSync(out).size;
   const colours: Record<string, string[]> = { [first]: [] };
   // each colour's swatch for the picker's atlas (homes only): its main material's albedo (the wall's, the roof's, the
@@ -278,13 +243,13 @@ for (const f of todo) {
       if (base.get(mat) === uri) continue;
       const png = join(dir, `${c}-${mat}.png`), w = join(OUT, `${f.name}.${c}.${mat}.webp`);
       writeFileSync(png, Buffer.from(uri.split(',')[1], 'base64'));
-      webp(png, w, 80);
+      cwebp(png, w, 80);
       bytes += statSync(w).size;
       colours[c].push(mat);
     }
   }
   total += bytes;
-  const v = createHash('sha256').update(readFileSync(out)).digest('hex').slice(0, 8);
+  const v = sha8File(out);
   metas[f.name] = {
     kind: f.kind, min: r.box[0].map((n) => +n.toFixed(2)), max: r.box[1].map((n) => +n.toFixed(2)), tris: Math.min(r.tris, TRIS),
     kb: +(bytes / 1024).toFixed(1), v, ...(r.lit ? { lit: 1 as const } : {}), ...(f.kind === 'wall' && r.door ? { door: r.door } : {}), colours

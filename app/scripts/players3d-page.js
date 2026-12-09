@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { loadPlayer, bitmap, straight, normalMaps, bake, useFiles } from '/player.js';
+import { canvasOf } from '/kit.js';
 
 const MAX = 256;
 let FILES = {}, P = null;
@@ -31,7 +32,6 @@ async function px(folder, file, w, h) {
   }
   return out;
 }
-const canvasOf = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').putImageData(img, 0, 0); return c; };
 /** A canvas (or image) at ≤ MAX px, as PNG. */
 function png(src, max = MAX) {
   const s = Math.min(1, max / Math.max(src.width, src.height));

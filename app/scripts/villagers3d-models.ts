@@ -14,19 +14,16 @@
 // The model folder is untrusted input and never part of the repo: only the named folders' .dae and .png files are
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome (Playwright's
 // channel 'chrome') and cwebp.
-import { chromium } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { createRequire, registerHooks } from 'node:module';
-import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { registerHooks } from 'node:module';
+import { arg, copyFolder, cwebp, F, gltfpack, nhRoot, openConverterPage, SAFE, sha8File } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const OUT = join(APP, 'static', 'room', 'villagers3d');
 const MANIFEST = join(APP, 'src', 'lib', 'components', 'villager3d', 'villagers.json');
 const MAP = join(import.meta.dirname, 'villagers3d-map.json');
-const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const only = (arg('only') ?? '').split(',').filter(Boolean);
 /** Triangles over this are simplified (gltfpack -si): NH's villagers are 3–5 k with their top. */
 const TRIS = 5000;
@@ -44,14 +41,7 @@ const SMALLEST = { maxTex: 128, tris: 3000 };
 /** roster id → [body folder, top's mesh folder or null, top's texture folder or null, why it has no model]. */
 type MapRow = [body: string | null, tops: string | null, tex: string | null, note?: string];
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model npm run villagers3d');
-  process.exit(1);
-}
-const ROOT: string = MODELS;
-const F = (n: string) => `${n}.Nin_NX_NVN`;
-const SAFE = /^[A-Za-z0-9_]+$/;
+const ROOT = nhRoot('npm run villagers3d');
 const has = (folder: string | null): folder is string => !!folder && SAFE.test(folder) && existsSync(join(ROOT, F(folder)));
 
 // ---- the map: roster → NH's files ----
@@ -140,38 +130,13 @@ for (const [id, v] of Object.entries(VISITOR_ONLY)) {
 const todo = Object.entries(map).filter(([id, r]) => r[0] && (!only.length || only.includes(id)));
 const scratch = mkdtempSync(join(tmpdir(), 'nh-villagers3d-'));
 const work = mkdtempSync(join(tmpdir(), 'nh-villagers3d-out-'));
-const copy = (folder: string) => {
-  const dst = join(scratch, F(folder));
-  if (existsSync(dst)) return;
-  mkdirSync(dst);
-  const src = join(ROOT, F(folder));
-  for (const n of readdirSync(src)) if (/^[A-Za-z0-9_]+(\.[0-9]+)?\.(dae|png)$/.test(n) && !/_Nrm/.test(n) && statSync(join(src, n)).isFile()) cpSync(join(src, n), join(dst, n));
-};
+const copy = (folder: string) => copyFolder(ROOT, scratch, folder, { variants: true, normals: false });
 mkdirSync(OUT, { recursive: true });
 mkdirSync(dirname(MANIFEST), { recursive: true });
 
-const webp = (png: string, out: string, q: number) => execFileSync('cwebp', ['-quiet', '-q', String(q), '-alpha_q', '90', '-m', '6', '-sharp_yuv', png, '-o', out]);
-const GLTFPACK = join(dirname(createRequire(import.meta.url).resolve('gltfpack/package.json')), 'cli.js');
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 const PAGE = join(import.meta.dirname, 'villagers3d-page.js');
-const MIME: Record<string, string> = { '.js': 'text/javascript', '.png': 'image/png', '.dae': 'model/vnd.collada+xml' };
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage();
-page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.route('http://v3d.local/**', (route) => {
-  const u = decodeURIComponent(new URL(route.request().url()).pathname);
-  const within = (root: string, rel: string) => {
-    const f = resolve(root, rel);
-    return f.startsWith(root + sep) ? f : null;
-  };
-  const f = u === '/page.js' ? PAGE : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/src/') ? within(scratch, u.slice(5)) : null;
-  if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-  if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-  return route.fulfill({ body: readFileSync(f), contentType: MIME[extname(f)] ?? 'application/octet-stream' });
-});
-await page.goto('http://v3d.local/');
-await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+const { browser, page } = await openConverterPage(PAGE, { routes: { '/src/': scratch } });
 
 interface Entry { kb: number; tris: number; h: number; v: string }
 interface Manifest { villagers: Record<string, Entry>; none: Record<string, string> }
@@ -189,7 +154,7 @@ function pack(id: string, r: { gltf: string; tris: number }, maxTris: number, ou
   (g.images ?? []).forEach((im, i) => {
     const png = join(dir, `i${i}.png`);
     writeFileSync(png, Buffer.from(im.uri!.split(',')[1], 'base64'));
-    webp(png, join(dir, `i${i}.webp`), 80);
+    cwebp(png, join(dir, `i${i}.webp`), 80);
     im.uri = `i${i}.webp`;
     im.mimeType = 'image/webp';
   });
@@ -204,7 +169,7 @@ function pack(id: string, r: { gltf: string; tris: number }, maxTris: number, ou
   writeFileSync(join(dir, 'm.gltf'), JSON.stringify(g));
   const si = r.tris > maxTris ? ['-si', (maxTris / r.tris).toFixed(3)] : [];
   // -kn: the joints keep their names (villager3d/ poses them by name); -km -ke: the face's materials, and their extras
-  execFileSync('node', [GLTFPACK, '-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', '-kn', '-km', '-ke', ...si]);
+  gltfpack(['-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', '-kn', '-km', '-ke', ...si]);
 }
 
 let total = 0;
@@ -247,7 +212,7 @@ for (const [id, [body, tops, tex]] of todo) {
   if (!r) continue;
   const bytes = statSync(out).size;
   total += bytes;
-  const v = createHash('sha256').update(readFileSync(out)).digest('hex').slice(0, 8);
+  const v = sha8File(out);
   man.villagers[id] = { kb: +(bytes / 1024).toFixed(1), tris: Math.min(r.tris, tris), h: +(r.box[1][1] - r.box[0][1]).toFixed(2), v };
   console.log(`${id}: ${(bytes / 1024).toFixed(1)} KB, ${r.tris} tris, ${r.joints} joints, h ${(r.box[1][1] - r.box[0][1]).toFixed(1)}`);
 }

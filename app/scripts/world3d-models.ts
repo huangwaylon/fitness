@@ -22,22 +22,20 @@
 // The model folder is untrusted input and never part of the repo: only the named folders' .dae and .png files are
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome
 // (Playwright's channel 'chrome') and cwebp.
-import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { createRequire } from 'node:module';
-import { createHash } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
 import { ASSETS, POC_USES, writeAssets, writeDoc, writeGarden, type Use } from './world3d-assets.ts';
 import { fxGltf, type Fx } from './world3d-fx.ts';
 import { packArt } from './art-packs.ts';
-import { nhFolders } from './nh-folders.ts';
+import { nhFolders, SUFFIX } from './nh-folders.ts';
 import { FOSSIL_MODEL, packOf } from '../src/lib/components/museum/fossils.ts';
 import { ART } from '../src/lib/components/museum/artIds.ts';
 import { artPack } from '../src/lib/components/museum/art.ts';
 import { SEA_MUSEUM_MODEL } from '../src/lib/components/museum/seaTanks.ts';
 import { BUG_MUSEUM_MODEL } from '../src/lib/components/museum/species.ts';
+import { arg, copyFolder, cwebp, F, gltfpack, nhRoot, openConverterPage, SAFE, sha8File } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 /** Try a list of jobs from a JSON file instead (`--probe=jobs.json --out=dir`): GLBs only, the manifests untouched. */
@@ -48,7 +46,6 @@ const SHOP = process.argv.includes('--shop');
 const PLACE = MUSEUM ? 'museum' : SHOP ? 'shop' : null;
 const OUT = probe ? resolve(process.argv.find((a) => a.startsWith('--out='))?.slice(6) ?? join(tmpdir(), 'world3d-probe')) : join(APP, 'static', 'room', PLACE ?? 'world3d');
 const META = join(APP, 'src', 'lib', 'components', PLACE ?? 'world3d', 'models.json');
-const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const only = (arg('only') ?? '').split(',').filter(Boolean);
 /** Triangles over this are simplified (gltfpack -si). */
 const TRIS = 5000;
@@ -204,15 +201,8 @@ const MUSEUM_TEX: [string, string, number][] = [
   ['marble', 'IdrMuseumArt_0_Tex_mWallMarble_Alb', 256]
 ];
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model node scripts/world3d-models.ts');
-  process.exit(1);
-}
-const ROOT: string = MODELS;
-const F = (n: string) => `${n}.Nin_NX_NVN`;
-const SAFE = /^[A-Za-z0-9_]+$/;
-const roomTex = (prefix: string) => readdirSync(ROOT).filter((d) => d.startsWith(`${prefix}_`) && d.endsWith('.Nin_NX_NVN')).map((d) => d.slice(0, -11));
+const ROOT = nhRoot('node scripts/world3d-models.ts');
+const roomTex = (prefix: string) => readdirSync(ROOT).filter((d) => d.startsWith(`${prefix}_`) && d.endsWith(SUFFIX)).map((d) => d.slice(0, -SUFFIX.length));
 const FOLDERS = nhFolders(ROOT);
 const has = (folder: string) => SAFE.test(folder) && FOLDERS.has(folder);
 
@@ -223,13 +213,7 @@ else JOBS.push(...ASSETS);
 const todo = JOBS.filter((j) => !only.length || only.some((o) => j.name.includes(o)));
 const scratch = mkdtempSync(join(tmpdir(), 'nh-world3d-'));
 const work = mkdtempSync(join(tmpdir(), 'nh-world3d-out-'));
-const copy = (folder: string) => {
-  const dst = join(scratch, F(folder));
-  if (existsSync(dst)) return;
-  mkdirSync(dst);
-  const src = join(ROOT, F(folder));
-  for (const n of readdirSync(src)) if (/^[A-Za-z0-9_]+(\.[0-9]+)?\.(dae|png)$/.test(n) && statSync(join(src, n)).isFile()) cpSync(join(src, n), join(dst, n));
-};
+const copy = (folder: string) => copyFolder(ROOT, scratch, folder, { variants: true });
 for (const j of todo.flatMap((t) => [t, ...(t.pack ?? [])])) {
   for (const [f, d] of j.parts)
     if (!has(f) || !SAFE.test(d)) {
@@ -244,28 +228,9 @@ FOLDERS.assertExact('world3d-models');
 mkdirSync(OUT, { recursive: true });
 mkdirSync(dirname(META), { recursive: true });
 
-const webp = (png: string, out: string, q: number) => execFileSync('cwebp', ['-quiet', '-q', String(q), '-alpha_q', '90', '-m', '6', '-sharp_yuv', png, '-o', out]);
-const GLTFPACK = join(dirname(createRequire(import.meta.url).resolve('gltfpack/package.json')), 'cli.js');
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 const PAGE = join(import.meta.dirname, 'world3d-page.js');
-const MIME: Record<string, string> = { '.js': 'text/javascript', '.png': 'image/png', '.dae': 'model/vnd.collada+xml' };
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage();
-page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.route('http://w3d.local/**', (route) => {
-  const u = decodeURIComponent(new URL(route.request().url()).pathname);
-  const within = (root: string, rel: string) => {
-    const f = resolve(root, rel);
-    return f.startsWith(root + sep) ? f : null;
-  };
-  const f = u === '/page.js' ? PAGE : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/src/') ? within(scratch, u.slice(5)) : null;
-  if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-  if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-  return route.fulfill({ body: readFileSync(f), contentType: MIME[extname(f)] ?? 'application/octet-stream' });
-});
-await page.goto('http://w3d.local/');
-await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+const { browser, page } = await openConverterPage(PAGE, { routes: { '/src/': scratch } });
 
 /** A part lifted out (Job `split`): its node's name, where it rests (model units: its middle), its long axis and length. */
 interface Part { name: string; rest: number[]; axis: 'x' | 'y' | 'z'; len: number; tris: number }
@@ -318,7 +283,7 @@ for (const j of todo) {
   (g.images ?? []).forEach((im, i) => {
     const png = join(dir, `i${i}.png`);
     writeFileSync(png, Buffer.from(im.uri!.split(',')[1], 'base64'));
-    webp(png, join(dir, `i${i}.webp`), 78);
+    cwebp(png, join(dir, `i${i}.webp`), 78);
     im.uri = `i${i}.webp`;
     im.mimeType = 'image/webp';
   });
@@ -338,10 +303,10 @@ for (const j of todo) {
   // (a lifted part's node and its extras kept: not merged into the rest)
   const split = 'split' in r ? r.split : null, keep = j.split || j.pack ? ['-kn', '-ke'] : [];
   if (j.split && !split) throw new Error(`${j.name}: nothing above ${j.split.above} to lift out`);
-  execFileSync('node', [GLTFPACK, '-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', ...keep, ...si]);
+  gltfpack(['-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', ...keep, ...si]);
   const bytes = statSync(out).size;
   total += bytes;
-  const v = createHash('sha256').update(readFileSync(out)).digest('hex').slice(0, 8);
+  const v = sha8File(out);
   if (members) {
     // each member a model of its own in assets.json, in this file (its share of the bytes by its triangles)
     const all = (members as Member[]).reduce((n, m) => n + m.tris, 0);

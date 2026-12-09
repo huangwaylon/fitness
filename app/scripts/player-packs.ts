@@ -9,7 +9,6 @@
 // players3d-models.ts writes.
 //   node scripts/player-packs.ts [--from <dir>]       (npm run player:packs; players3d-models.ts and world3d-ktx2.ts
 //   node scripts/player-packs.ts --unpack [<dir>]      run it at their end)
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +17,7 @@ import { looseTextures } from '../src/lib/components/world3d/texHash.ts';
 import { homeMax, homes, packFile, placeTable, tableFiles } from '../src/lib/components/player3d/packing.ts';
 import type { PartTable } from '../src/lib/components/player3d/parts.ts';
 import { planHome } from '../src/lib/packPlan.ts';
+import { sha8, sha8File } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 /** Where the packs ship, and the whole table beside them. */
@@ -26,7 +26,6 @@ export const TABLE = join(APP, 'src', 'lib', 'components', 'player3d', 'parts.js
 /** The loose files' work folder (gitignored): --unpack's, players3d-models.ts's. */
 export const WORK = join(APP, '.cache', 'player');
 
-const sha8 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex').slice(0, 8);
 const readJson = <T,>(f: string): T => JSON.parse(readFileSync(f, 'utf8')) as T;
 
 /** A part table as players3d-models.ts writes it (one entry a line: a diff shows what changed). */
@@ -97,7 +96,7 @@ export function packPlayer(o: { from?: string; extra?: ReadonlyMap<string, Uint8
   const FULL = join(PLAYER, 'parts.json');
   writeTable(FULL, W);
   const B = placeTable(bundled, places) as PartTable & Record<string, unknown>;
-  B.full = { v: sha8(readFileSync(FULL)), items: Object.keys(W.items).length };
+  B.full = { v: sha8File(FULL), items: Object.keys(W.items).length };
   // (the bundled table's keys in their order, `packs` and `everyday` after `full`)
   writeTable(TABLE, B);
   return { packs: want.size, bytes, written, removed };

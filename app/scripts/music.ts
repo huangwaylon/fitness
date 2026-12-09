@@ -19,13 +19,13 @@
 // Output: AAC-LC stereo 44.1 kHz .m4a with +faststart at 64 kbps (K.K.'s from the GameCube rip mono at 40), and the
 // entries of static/audio/manifest.json and kk.json (K.K.'s; the rest of the files is kept as is).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { LEVELS } from '../src/lib/sound/mix.ts';
 import { RADIO_HOLIDAYS, RADIO_SLOTS, RADIO_VARIANTS } from '../src/lib/sound/ids.ts';
 import type { MusicTrack } from '../src/lib/sound/hourly.ts';
+import { sha8File } from './nh.ts';
 
 const FFMPEG = process.env.FFMPEG ?? '/opt/homebrew/bin/ffmpeg';
 const FFPROBE = process.env.FFPROBE ?? '/opt/homebrew/bin/ffprobe';
@@ -554,7 +554,6 @@ function entries(o: unknown, music = false, at = ''): [string, Entry][] {
 }
 
 /** A file's content hash, short (the `?v=` the app fetches it under). */
-const hashOf = (file: string): string => createHash('sha256').update(readFileSync(join(OUT, file))).digest('hex').slice(0, 8);
 
 /** Write every entry's `v` (an effect's plain path becomes `{ file, v }`). */
 function writeHashes(man: Manifest): void {
@@ -564,7 +563,7 @@ function writeHashes(man: Manifest): void {
   }
   let n = 0;
   for (const [, e] of entries(man)) {
-    const v = hashOf(e.file);
+    const v = sha8File(join(OUT, e.file));
     if (e.v !== v) (e.v = v), n++;
   }
   console.log(`hashes: ${n} changed`);
