@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_V, StoreCore } from '../src/store.ts';
 import { GONE, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, sharePicRoute, shareRoute, ShareStop, type SharePicAsk, type SharePicOut, type ShareReadIn } from '../src/share.ts';
 import { ipNet } from '../src/gate.ts';
-import { SHARE_GUIDE_SLUGS, SHARE_KINDS, SHARE_LIVE_PER_KIND, SHARE_VISITS_KEPT, type ShareRow, type SharedTrail } from '../../app/src/lib/contract/share.ts';
+import { SHARE_GUIDE_SLUGS, SHARE_KINDS, SHARE_LINKS_MAX, SHARE_VISITS_KEPT, type ShareRow, type SharedTrail } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';
 import type { Sql } from '../src/sql.ts';
 import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
@@ -85,7 +85,7 @@ describe('the share actions', () => {
     expect(rowOf(r.id).off).not.toBeNull();
   });
   it('caps: 20 live a kind; an ended link frees its place, and coming back must fit', () => {
-    const rows = Array.from({ length: SHARE_LIVE_PER_KIND }, () => make());
+    const rows = Array.from({ length: SHARE_LINKS_MAX.trips }, () => make());
     expect(api(KEY_A, 'share_make', { kind: 'trips', days: 7 })).toEqual({ ok: false, error: 'bad_request', detail: 'cap' });
     expect(logged.at(-1)).toEqual(['share', expect.objectContaining({ op: 'make', ok: false, why: 'cap' })]);
     // (the other kind's own 20)

@@ -1,11 +1,14 @@
 // 共有 (docs/sharing.md; trips' docs/travel.md "Sharing"): a link a member makes so a friend without a key sees a part
-// of ours read-only, until it expires or is turned off. A share is a kind, nothing picked: `trips` (the whole trips
-// page) or `trails` (every trail: the guide's and every registered hike, anyone's, with all their photos). Shared by
+// of ours read-only, until it expires or is turned off. A share is a kind and its ref: `trips` (the whole trips page)
+// or `trails` (every trail: the guide's and every registered hike, anyone's, with all their photos), nothing picked
+// (ref SHARE_REF); `calendar` (one 予定調整カレンダー, ref its id: contract/calendar.ts, friends marking). Shared by
 // the relay (relay/src/share.ts: the tables, the API, `POST /share`, `GET /share/p/…`) and the app (the 共有 page, the
 // friends' viewer at https://umeway.github.io/#<token>, shareUrl). A kind is a registry entry (SHARE_KINDS: the record
 // tables its snapshot may read, its fields, its size at most) served by the relay per visit (`POST /share`, visits
 // counted); a `trails` share's photos by `GET /share/p/…` (sharePicPath). Pure.
 import { isRec } from './guards.ts';
+// (calendar.ts imports this file: its values only inside functions, never while loading)
+import { isCalId, type CalData } from './calendar.ts';
 import { isLocalDate } from './api.ts';
 import { HIKE_DIFF, HIKE_STATUS, type HikeDiff, type HikeStatus } from './hike.ts';
 import { HPIC_MAX } from './hikePic.ts';
@@ -18,7 +21,7 @@ import { idLikeRuns, LOCK, redactPrivate } from './private.ts';
 /** The trips the trips page shows (travel/types.ts TripId: trips.test pins them equal). */
 export const SHARE_TRIP_REFS = ['okinawa', 'seattle', 'nz', 'zao'] as const;
 export type ShareTripRef = (typeof SHARE_TRIP_REFS)[number];
-/** Every kind's one ref: all of it (a share picks nothing). @public (relay/src/share.ts) */
+/** The one ref of `trips` and `trails`: all of it (they pick nothing). @public (relay/src/share.ts) */
 export const SHARE_REF = 'all';
 
 /** The friends' viewer: a share's link is its page with the token in the fragment (never sent to a server, never in a
@@ -42,8 +45,8 @@ const PRIVATE_KEY = /ref|ticket|pass|travel|name|url|link|mail|phone|tel|conf|pn
 /** What a kind's snapshot may read of the record, through a narrowed reader (the relay's queries, by slot or by these
  *  event types only), never an SQL handle: a trip's packing rows and its note (`pack`, `trip_note`); the registered
  *  hikes, their tracks, the trails' photos, covers and start times (`hike`, `hike_trk`, `hike_pic`, `hike_cover`,
- *  `hike_start`). */
-type ShareRead = 'pack' | 'trip_note' | 'hike' | 'hike_trk' | 'hike_pic' | 'hike_cover' | 'hike_start';
+ *  `hike_start`); a calendar and its marks (the side tables `cal`, `cal_mark`). */
+type ShareRead = 'pack' | 'trip_note' | 'hike' | 'hike_trk' | 'hike_pic' | 'hike_cover' | 'hike_start' | 'cal' | 'cal_mark';
 export interface ShareSource {
   /** A trip's packing rows and note as the record holds them (each slot's latest). */
   pack(trip: string): PackBook;
@@ -57,6 +60,8 @@ export interface ShareSource {
   cover(slug: string): string | null;
   /** A trail's start time (`hike_start`'s `hm`), or null (the plan's own). */
   start(slug: string): string | null;
+  /** A calendar's data (1 + its members' rows, by primary key; not cached), or null when there is none. */
+  calendar(id: string): CalData | null;
 }
 /** A trail photo as the source hands it: its `hike_pic` id, trail, full picture, thumb and size. @public (relay/src/share.ts) */
 export interface SharePicIn { id: string; slug: string; img: string; th: string; w: number; h: number }
@@ -64,31 +69,38 @@ export interface SharePicIn { id: string; slug: string; img: string; th: string;
 interface ShareHikeIn { id: string; name: string; area: string; [k: string]: unknown }
 
 /** A kind's rules: what of the record its snapshot may read, the snapshot's fields (anything else is dropped), its
- *  size at most (its JSON's characters: past it none is served, fail closed), the builder. */
+ *  size at most (its JSON's characters: past it none is served, fail closed), the builder (of the link's ref). */
 interface ShareKindDef {
   reads: readonly ShareRead[];
   fields: readonly string[];
   max: number;
-  snapshot: (src: ShareSource) => Record<string, unknown>;
+  snapshot: (src: ShareSource, ref: string) => Record<string, unknown>;
 }
 
 /** The kinds. `trips` (the whole trips page, 2026-11-20): every trip's guide from the bundle, and from the record its
  *  packing list and its note's free values, redacted (sharedTrips). `trails` (2026-12-08): every trail, the guide's
  *  and every registered hike, with all their photos (sharedTrails; its max leaves room for the hikes' tracks, each at
- *  most HIKE_TRK_CHARS). */
+ *  most HIKE_TRK_CHARS). `calendar` (2026-12-09): one calendar, its ref the calendar's id (CalData; null: none, the
+ *  relay answers gone). */
 export const SHARE_KINDS = {
   trips: { reads: ['pack', 'trip_note'], fields: ['trips'], max: 200_000, snapshot: (src: ShareSource) => ({ trips: sharedTrips(src) }) },
-  trails: { reads: ['hike', 'hike_trk', 'hike_pic', 'hike_cover', 'hike_start'], fields: ['trails'], max: 4_000_000, snapshot: (src: ShareSource) => ({ trails: sharedTrails(src) }) }
+  trails: { reads: ['hike', 'hike_trk', 'hike_pic', 'hike_cover', 'hike_start'], fields: ['trails'], max: 4_000_000, snapshot: (src: ShareSource) => ({ trails: sharedTrails(src) }) },
+  calendar: { reads: ['cal', 'cal_mark'], fields: ['cal'], max: 40_000, snapshot: (src: ShareSource, ref: string) => ({ cal: src.calendar(ref) }) }
 } as const satisfies Record<string, ShareKindDef>;
 export type ShareKind = keyof typeof SHARE_KINDS;
 
 /** @public (relay/src/share.ts) */
 export const isShareKind = (v: unknown): v is ShareKind => typeof v === 'string' && Object.hasOwn(SHARE_KINDS, v);
 
-/** A kind's snapshot: the builder's, its whitelisted fields only; null when past the kind's `max` (never served). */
-export function shareSnapshot(kind: ShareKind, src: ShareSource): Record<string, unknown> | null {
+/** Whether a ref has its kind's shape (`trips`, `trails`: SHARE_REF; `calendar`: a calendar id). Shape only: whether
+ *  the calendar is there is the relay's. @public (relay/src/share.ts) */
+export const shareRefOk = (kind: ShareKind, ref: unknown): ref is string => (kind === 'calendar' ? isCalId(ref) : ref === SHARE_REF);
+
+/** A kind's snapshot of a link's ref: the builder's, its whitelisted fields only; null when past the kind's `max`
+ *  (never served). */
+export function shareSnapshot(kind: ShareKind, src: ShareSource, ref: string): Record<string, unknown> | null {
   const def: ShareKindDef = SHARE_KINDS[kind];
-  const raw = def.snapshot(src);
+  const raw = def.snapshot(src, ref);
   const out: Record<string, unknown> = {};
   for (const f of def.fields) if (Object.hasOwn(raw, f)) out[f] = raw[f];
   return JSON.stringify(out).length <= def.max ? out : null;
@@ -382,8 +394,9 @@ export const isSharePreset = (v: unknown): v is SharePreset => (SHARE_PRESETS as
 /** A link's expiry `days` from `now` (a preset: at most a year from now, whenever it is set). */
 export const shareExp = (now: number, days: SharePreset): string => new Date(now + days * DAY_MS).toISOString();
 
-/** Live links at most a kind; a label's characters at most. @public (relay/src/share.ts) */
-export const SHARE_LIVE_PER_KIND = 20;
+/** Live links at most a kind and ref (contract/calendar.ts CAL_LINKS_MAX a calendar's); a label's characters at
+ *  most. @public (relay/src/share.ts) */
+export const SHARE_LINKS_MAX: Record<ShareKind, number> = { trips: 20, trails: 20, calendar: 2 };
 /** @public (relay/src/share.ts) */
 export const SHARE_LABEL_MAX = 40;
 /** A link's visits kept (the oldest dropped; its counters untouched), and shown. @public (relay/src/share.ts) */
@@ -430,11 +443,12 @@ export type ShareAction = (typeof SHARE_ACTIONS)[number];
 /** @public (relay/src/share.ts) */
 export const isShareAction = (v: unknown): v is ShareAction => (SHARE_ACTIONS as readonly unknown[]).includes(v);
 
-/** The share actions' bodies: `share_list {}` (every share of every kind, the 共有 page's), `share_make {kind, days,
- *  label?}`, `share_set {id, days?, label?, off?}`, `share_visits {id}`. Each answers `{ok, rows, today}` (ShareToday)
+/** The share actions' bodies: `share_list {}` (every share of every kind, the 共有 page's), `share_make {kind, ref?,
+ *  days, label?}` (`ref` a calendar's id), `share_set {id, days?, label?, off?}`, `share_visits {id}`. Each answers `{ok, rows, today}` (ShareToday)
  *  / `{ok, row}` (share_visits `{ok, row, visits}`). */
-/** A link as its owners see it (`share_list`, `share_make`, `share_set`). `ref`: SHARE_REF; `by`: who made it (A, B or
- *  G); `first`, `last`: its first and last visit. @public (relay/src/share.ts) */
+/** A link as its owners see it (`share_list`, `share_make`, `share_set`). `ref`: SHARE_REF, or a calendar's id; `by`:
+ *  who made it (A, B or G); `first`, `last`: its first and last visit; `name` (`share_list`'s, a calendar's): its
+ *  calendar's title, null when the calendar is gone. @public (relay/src/share.ts) */
 export interface ShareRow {
   id: string;
   token: string;
@@ -449,6 +463,7 @@ export interface ShareRow {
   uniq: number;
   first: string | null;
   last: string | null;
+  name?: string | null;
 }
 /** `share_list`'s `today`: the friends' reads this Tokyo day (`POST /share` and `GET /share/p/…` together) and the
  *  day's budget (SHARE_DAY_MAX; past it every share answers `busy` until the day turns). @public (relay/src/share.ts) */
@@ -464,7 +479,7 @@ export interface ShareVisit { at: string; dev: ShareDev; cc: string; fresh: bool
 /** `POST /share`'s body (text/plain JSON): the token, and `self` when the phone opening it is paired (ours: not a visit). @public (relay/src/share.ts) */
 export const SHARE_READ_MAX = 256;
 /** Its answer (200): the link's kind, ref, expiry and snapshot (`trips`: `{trips: SharedTrips}`; `trails`: `{trails:
- *  SharedTrail[]}`, sharedTrailsOf); or `gone` (`off` for a turned-off link and an unknown token alike: no oracle;
+ *  SharedTrail[]}`, sharedTrailsOf; `calendar`: `{cal: CalData}`, calDataOf); or `gone` (`off` for a turned-off link and an unknown token alike: no oracle;
  *  `expired` with its date), or `busy` (429 a visitor's minute, 503 the gate or the day's budget: SHARE_DAY_MAX, one
  *  link's SHARE_LINK_DAY_MAX). */
 export type ShareReadReply =
@@ -476,8 +491,8 @@ export type ShareReadReply =
 export function readReplyOf(x: unknown): ShareReadReply | null {
   if (!isRec(x)) return null;
   if (x.ok === true) {
-    if (!isShareKind(x.kind) || x.ref !== SHARE_REF || typeof x.exp !== 'string' || !isRec(x.data)) return null;
-    return { ok: true, kind: x.kind, ref: SHARE_REF, exp: x.exp, data: x.data };
+    if (!isShareKind(x.kind) || !shareRefOk(x.kind, x.ref) || typeof x.exp !== 'string' || !isRec(x.data)) return null;
+    return { ok: true, kind: x.kind, ref: x.ref, exp: x.exp, data: x.data };
   }
   if (x.error === 'busy') return { ok: false, error: 'busy' };
   if (x.error === 'gone' && (x.why === 'expired' || x.why === 'off')) return { ok: false, error: 'gone', why: x.why, ...(typeof x.exp === 'string' ? { exp: x.exp } : {}) };

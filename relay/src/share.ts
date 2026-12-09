@@ -16,7 +16,7 @@ import { hikeCoverOf, hikePicsBySlug } from '../../app/src/lib/contract/hikePic.
 import { hikeStartOf } from '../../app/src/lib/contract/hikeStart.ts';
 import {
   devOf, isBotUa, isShareId, isShareKind, isSharePreset, isShareToken, newShareId, newShareToken, shareExp, shareLabel, shareSnapshot, SHARE_REF,
-  SHARE_DAY_MAX, SHARE_ENDED_KEEP_MS, SHARE_LABEL_MAX, SHARE_LINK_DAY_MAX, SHARE_LIVE_PER_KIND, SHARE_READ_MAX, SHARE_REPEAT_MS, SHARE_VISITS_KEPT, SHARE_VISITS_SHOWN,
+  SHARE_DAY_MAX, SHARE_ENDED_KEEP_MS, SHARE_LABEL_MAX, SHARE_LINK_DAY_MAX, SHARE_LINKS_MAX, SHARE_READ_MAX, SHARE_REPEAT_MS, SHARE_VISITS_KEPT, SHARE_VISITS_SHOWN,
   sharedTrailsBuild, sharePicOf, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type SharePicIn, type SharePicSize, type ShareReadReply,
   type ShareRow, type SharedTrailFiles, type ShareToday, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
@@ -145,7 +145,8 @@ export class ShareCore {
 
   /** The record as a kind's snapshot reads it: the packing query (the io's) and the trails' reads (trailReads). */
   private get source(): ShareSource | null {
-    return this.io.source ? { ...trailReads(this.io.sql, this.io.rec), pack: (t) => this.io.source!.pack(t) } : null;
+    // (`calendar`: none yet, relay/src/calendar.ts's to come; until then a calendar link reads as gone)
+    return this.io.source ? { ...trailReads(this.io.sql, this.io.rec), pack: (t) => this.io.source!.pack(t), calendar: () => null } : null;
   }
 
   /** The `trips` snapshot (contract/share.ts shareSnapshot), built again only when the record's data changed; one that
@@ -156,7 +157,7 @@ export class ShareCore {
     let data: Record<string, unknown> | null;
     try {
       const src = this.source;
-      data = src ? shareSnapshot('trips', src) : null;
+      data = src ? shareSnapshot('trips', src, SHARE_REF) : null;
     } catch {
       data = null;
     }
@@ -184,7 +185,7 @@ export class ShareCore {
     }
     if (h.data === undefined) {
       try {
-        h.data = src ? shareSnapshot('trails', src) : null;
+        h.data = src ? shareSnapshot('trails', src, SHARE_REF) : null;
       } catch {
         h.data = null;
       }
@@ -284,7 +285,7 @@ export class ShareCore {
   /** Whether a kind's live links are under their cap (a revival or a new link must leave them so). */
   private underCaps(kind: string, now: number): boolean {
     const n = this.io.sql.exec<{ n: number }>('SELECT count(*) AS n FROM share WHERE kind = ? AND ref = ? AND off_at IS NULL AND exp > ?', kind, SHARE_REF, iso(now)).toArray()[0]?.n;
-    return Number(n ?? 0) < SHARE_LIVE_PER_KIND;
+    return Number(n ?? 0) < SHARE_LINKS_MAX[kind as ShareKind];
   }
 
   /** `share_list {}`: every share of every kind (the 共有 page), the newest first, with the friends' reads today. */
@@ -364,7 +365,7 @@ export class ShareCore {
     if (r.off_at !== null) return { status: 200, reply: GONE, why: 'off', kind: r.kind };
     if (Date.parse(r.exp) <= now) return { status: 200, reply: { ok: false, error: 'gone', why: 'expired', exp: r.exp }, why: 'expired', kind: r.kind };
     if (!this.chargeLink(r.id, now)) return { status: 503, reply: BUSY, why: 'busy', kind: r.kind };
-    const data = r.kind === 'trails' ? this.trailsOf('data') : this.tripsData();
+    const data = r.kind === 'trails' ? this.trailsOf('data') : r.kind === 'trips' ? this.tripsData() : null;
     if (!data) return { status: 200, reply: GONE, why: 'off', kind: r.kind };
     const reply: ShareReadReply = { ok: true, kind: r.kind, ref: r.ref, exp: r.exp, data };
     const why = isBotUa(i.ua) ? 'bot' : i.self ? 'self' : await this.visit(r, salt, i, now, vk);
@@ -483,7 +484,7 @@ function standingPics(sql: Sql, rec: RowRec): Map<string, SharePicIn[]> {
 /** The trails' reads (contract/share.ts ShareSource): the hikes standing (one read of the `hike` rows,
  *  events_type_person), a trail's photos (standingPics); each other one row by its slot (the events' unique index): a
  *  hike's track, a trail's chosen cover, its start time. A row that isn't one is none. */
-function trailReads(sql: Sql, rec: RowRec): Omit<ShareSource, 'pack'> {
+function trailReads(sql: Sql, rec: RowRec): Omit<ShareSource, 'pack' | 'calendar'> {
   let bySlug: Map<string, SharePicIn[]> | undefined;
   const data = (type: string, slot: string): Rec | null => {
     const r = sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ? AND type = ?', slot, type).toArray()[0];

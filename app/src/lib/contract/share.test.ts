@@ -1,13 +1,16 @@
 // 共有リンク's contract (contract/share.ts): the token's shape and its randomness's source, the link, the presets and the
-// year's ceiling, the registry (two kinds, nothing picked; a whitelisted, capped snapshot), the device classes, the bot
-// list, the states and the page's reading of `POST /share`'s replies; the `trails` kind (every trail, every hike, all
-// their photos: its whitelisted snapshot, its photos' pictures and its reader), a photo's path, the guide fields.
+// year's ceiling, the registry (three kinds, a ref each: its shape; a whitelisted, capped snapshot; the live links' caps),
+// the device classes, the bot list, the states and the page's reading of `POST /share`'s replies; the `trails` kind
+// (every trail, every hike, all their photos: its whitelisted snapshot, its photos' pictures and its reader), a photo's
+// path, the guide fields; the `calendar` kind (one calendar by its id).
 import { describe, expect, it, vi } from 'vitest';
 import {
   devOf, isBotUa, isShareKind, isShareToken, newShareId, newShareToken, readReplyOf, SHARE_DEFAULT_DAYS, SHARE_KINDS, SHARE_PRESETS,
   SHARE_TRIP_REFS, shareEnded, shareExp, shareLabel, shareSnapshot, shareState, shareUrl, tokenFromHash, sharedPackList, sharedTrips, sharedTripsOf,
-  SHARE_PRIVATE_NOTE_KEYS, type ShareSource, SHARE_GUIDE_SLUGS, sharedTrails, sharedTrailsBuild, sharedTrailsOf, SHARE_GUIDE_FIELDS, sharePicOf, sharePicPath
+  SHARE_PRIVATE_NOTE_KEYS, type ShareSource, SHARE_GUIDE_SLUGS, sharedTrails, sharedTrailsBuild, sharedTrailsOf, SHARE_GUIDE_FIELDS, sharePicOf, sharePicPath,
+  SHARE_LINKS_MAX, shareRefOk
 } from './share.ts';
+import { CAL_LINKS_MAX, type CalData } from './calendar.ts';
 import { HPIC_MAX } from './hikePic.ts';
 import { TRAIL_SLUGS } from '../hiking/slugs.ts';
 import { PackBook, packRowOf } from './pack.ts';
@@ -15,7 +18,7 @@ import type { Who } from '../types.ts';
 
 const NOW = Date.parse('2026-11-20T03:00:00.000Z');
 /** A source's trail reads that find nothing. */
-const NO_HIKES = { hikes: () => [], track: () => null, trailPics: () => [], cover: () => null, start: () => null };
+const NO_HIKES = { hikes: () => [], track: () => null, trailPics: () => [], cover: () => null, start: () => null, calendar: () => null };
 
 describe('the token and the id', () => {
   it('16 bytes of crypto.getRandomValues as base64url: 22 characters of the URL-safe alphabet', () => {
@@ -80,8 +83,8 @@ describe('the lifecycle', () => {
 });
 
 describe('the registry', () => {
-  it('two kinds, nothing picked: the trips page and every trail (the v1 `trip` gone)', () => {
-    expect(Object.keys(SHARE_KINDS)).toEqual(['trips', 'trails']);
+  it('three kinds: the trips page and every trail, nothing picked; one calendar (the v1 `trip` gone)', () => {
+    expect(Object.keys(SHARE_KINDS)).toEqual(['trips', 'trails', 'calendar']);
     expect(isShareKind('trip')).toBe(false);
     expect(isShareKind('toString')).toBe(false);
   });
@@ -91,9 +94,9 @@ describe('the registry', () => {
     const none = { ...NO_HIKES, pack: () => new PackBook() };
     try {
       Object.assign(def, { fields: ['title'], snapshot: () => ({ title: 'x', note: 'secret' }) });
-      expect(shareSnapshot('trips', none)).toEqual({ title: 'x' });
+      expect(shareSnapshot('trips', none, 'all')).toEqual({ title: 'x' });
       Object.assign(def, { snapshot: () => ({ title: 'x'.repeat(SHARE_KINDS.trips.max) }) });
-      expect(shareSnapshot('trips', none)).toBeNull();
+      expect(shareSnapshot('trips', none, 'all')).toBeNull();
     } finally {
       Object.assign(def, was);
     }
@@ -143,7 +146,7 @@ describe('the trips kind (the whole trips page)', () => {
     expect(SHARE_KINDS.trips.reads).toEqual(['pack', 'trip_note']);
     expect(SHARE_KINDS.trips.fields).toEqual(['trips']);
     const seen: string[] = [];
-    expect(Object.keys(shareSnapshot('trips', src({}, seen))!)).toEqual(['trips']);
+    expect(Object.keys(shareSnapshot('trips', src({}, seen), 'all')!)).toEqual(['trips']);
     expect(seen).toEqual([...SHARE_TRIP_REFS]);
   });
   it('packing: everyone’s ops field by field, names and notes redacted; ticks, resets, `by` and times never', () => {
@@ -230,6 +233,7 @@ describe('the trails kind', () => {
   };
   const src = (o: Partial<ShareSource> = {}): ShareSource => ({
     pack: () => new PackBook(),
+    calendar: () => null,
     // (in any order: the build orders them by id)
     hikes: () => [GUEST, HIKE],
     track: (id) => (id === HIKE.id ? TRACK : null),
@@ -247,7 +251,7 @@ describe('the trails kind', () => {
   });
 
   it('every trail: the guide’s in its order, then every hike by its id (u1, u2…); a hike’s shown fields and track, never notes, ref, source, who, ids or times', () => {
-    const snap = shareSnapshot('trails', src())!;
+    const snap = shareSnapshot('trails', src(), 'all')!;
     const trails = snap.trails as ReturnType<typeof sharedTrails>;
     expect(trails.map((t) => t.key)).toEqual([...SHARE_GUIDE_SLUGS, 'u1', 'u2']);
     const got = byKey(trails);
@@ -291,8 +295,8 @@ describe('the trails kind', () => {
   it('fails closed past its max; never built without a source', () => {
     const long = { ...TRACK, pts: Array.from({ length: 50_000 }, (_, i) => [139 + i / 1e5, 35, 100] as [number, number, number]) };
     const hikes = Array.from({ length: 10 }, (_, i) => ({ ...HIKE, id: `hmiqx00${String(i).padStart(4, '0')}` }));
-    expect(shareSnapshot('trails', src({ hikes: () => hikes, track: () => long }))).toBeNull();
-    expect(() => shareSnapshot('trails', undefined as unknown as ShareSource)).toThrow();
+    expect(shareSnapshot('trails', src({ hikes: () => hikes, track: () => long }), 'all')).toBeNull();
+    expect(() => shareSnapshot('trails', undefined as unknown as ShareSource, 'all')).toThrow();
   });
 
   it('the reader drops what isn’t a trail or a photo, and any other field', () => {
@@ -324,5 +328,41 @@ describe('the trails kind', () => {
 
   it('a guide trail’s fields the viewer shows: everything we see, its plan and walk too (their {p:} values stay tokens)', () => {
     for (const f of ['description', 'plan', 'walked', 'photo']) expect(SHARE_GUIDE_FIELDS).toContain(f);
+  });
+});
+
+describe('the calendar kind (one calendar, ref its id)', () => {
+  const ID = '0123456789abcdef';
+  const CAL: CalData = { id: ID, title: '春の旅行', months: ['2027-01'], members: [{ id: '0000000a', name: 'さくら' }], marks: { '0000000a': { '2027-01': 'o'.repeat(31) } }, upd: 'u' };
+
+  it('its one field and its reads; the snapshot is the source’s calendar of the link’s ref (none: null, the relay’s gone)', () => {
+    expect(SHARE_KINDS.calendar.reads).toEqual(['cal', 'cal_mark']);
+    expect(SHARE_KINDS.calendar.fields).toEqual(['cal']);
+    expect(SHARE_KINDS.calendar.max).toBe(40_000);
+    const asked: string[] = [];
+    const src: ShareSource = { ...NO_HIKES, pack: () => new PackBook(), calendar: (id) => (asked.push(id), id === ID ? CAL : null) };
+    expect(shareSnapshot('calendar', src, ID)).toEqual({ cal: CAL });
+    expect(shareSnapshot('calendar', src, 'fedcba9876543210')).toEqual({ cal: null });
+    expect(asked).toEqual([ID, 'fedcba9876543210']);
+  });
+
+  it('a ref’s shape by its kind: trips and trails `all`, a calendar a calendar id (16 hex)', () => {
+    for (const k of ['trips', 'trails'] as const) {
+      expect(shareRefOk(k, 'all')).toBe(true);
+      for (const bad of [ID, 'nz', '', null, undefined]) expect(shareRefOk(k, bad)).toBe(false);
+    }
+    expect(shareRefOk('calendar', ID)).toBe(true);
+    for (const bad of ['all', ID.toUpperCase(), ID.slice(1), `${ID}0`, 42, null]) expect(shareRefOk('calendar', bad)).toBe(false);
+  });
+
+  it('live links at most: 20 for trips and trails, a calendar’s CAL_LINKS_MAX (2)', () => {
+    expect(SHARE_LINKS_MAX).toEqual({ trips: 20, trails: 20, calendar: 2 });
+    expect(SHARE_LINKS_MAX.calendar).toBe(CAL_LINKS_MAX);
+  });
+
+  it('a `POST /share` reply of a calendar share carries its id; any other ref is none', () => {
+    expect(readReplyOf({ ok: true, kind: 'calendar', ref: ID, exp: 'e', data: { cal: CAL } })).toEqual({ ok: true, kind: 'calendar', ref: ID, exp: 'e', data: { cal: CAL } });
+    expect(readReplyOf({ ok: true, kind: 'calendar', ref: 'all', exp: 'e', data: {} })).toBeNull();
+    expect(readReplyOf({ ok: true, kind: 'trips', ref: ID, exp: 'e', data: {} })).toBeNull();
   });
 });
