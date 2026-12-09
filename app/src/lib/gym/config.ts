@@ -24,7 +24,7 @@ export type { GymConfig };
 
 const str = (x: unknown): x is string => isText(x, 2000);
 const strOrNull = (x: unknown): string | null | undefined => (x === null ? null : str(x) ? x : undefined);
-const numOrNull = (x: unknown): number | null | undefined => (x === null || x === undefined ? null : isNum(x) ? x : undefined);
+const optNum = (x: unknown): number | null | undefined => (x === null || x === undefined ? null : isNum(x) ? x : undefined);
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CHANGE_KINDS: readonly string[] = ['any', 'skip', 'range', 'reset', 'from', 'unfrom', 'interval', 'pause', 'resume'];
 
@@ -43,7 +43,7 @@ function parseRule(x: unknown): Rule | null | undefined {
 function parseRow(x: unknown): DayRow | null {
   if (!isRec(x) || !isDay(x.day) || typeof x.usual !== 'boolean' || typeof x.resettable !== 'boolean' || typeof x.base !== 'string' || !Array.isArray(x.announced)) return null;
   const rule = parseRule(x.rule);
-  const from = numOrNull(x.from);
+  const from = optNum(x.from);
   if (rule === undefined || from === undefined || !x.announced.every((c) => typeof c === 'string' && CLOCK.test(c))) return null;
   return { day: x.day, rule, usual: x.usual, weekend: x.weekend === true, from, announced: [...(x.announced as string[])], resettable: x.resettable, base: x.base.slice(0, 12) };
 }
@@ -73,7 +73,7 @@ export function parseConfig(x: unknown): GymConfig | null {
   const days = x.days.map(parseDay);
   const rows = x.rows.map(parseRow);
   const notice = strOrNull(x.notice ?? null);
-  const [lastCheck, nextCheck, checkReadyAt] = [numOrNull(x.lastCheck), numOrNull(x.nextCheck), numOrNull(x.checkReadyAt)];
+  const [lastCheck, nextCheck, checkReadyAt] = [optNum(x.lastCheck), optNum(x.nextCheck), optNum(x.checkReadyAt)];
   if (days.some((d) => d === null) || rows.some((r) => r === null) || notice === undefined) return null;
   if (lastCheck === undefined || nextCheck === undefined || checkReadyAt === undefined) return null;
   const intervals = Array.isArray(x.intervals) ? x.intervals.filter((m): m is number => (INTERVALS as readonly unknown[]).includes(m)) : [...INTERVALS];
@@ -82,7 +82,7 @@ export function parseConfig(x: unknown): GymConfig | null {
     intervalMin: x.intervalMin, lastCheck, nextCheck, rows: rows as DayRow[], defaultDays: isNum(x.defaultDays) ? x.defaultDays : 4,
     intervals: intervals.length ? intervals : [...INTERVALS], checkReadyAt, checking: x.checking === true,
     changes: Array.isArray(x.changes) ? x.changes.slice(0, 20).map(parseChange).filter((c): c is Change => c !== null) : [],
-    open: parseSlots(x.open), openAt: numOrNull(x.openAt) ?? null
+    open: parseSlots(x.open), openAt: optNum(x.openAt) ?? null
   };
 }
 
