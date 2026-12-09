@@ -152,6 +152,6 @@
   .pm { position: absolute; inset: 0; isolation: isolate; background: #DCEFB4; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .gl { position: absolute; inset: 0; }
   .stub { position: absolute; inset: calc(var(--ui-top) + 104px) 64px auto 12px; display: flex; flex-wrap: wrap; gap: 4px; }
-  .sp { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #FFF9E3; background: var(--f); color: var(--g); font: 700 13px/1 var(--font-ui); padding: 0; }
-  .sp[aria-pressed='true'] { outline: 3px solid #FFD84D; }
+  .sp { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--c-cream); background: var(--f); color: var(--g); font: 700 13px/1 var(--font-ui); padding: 0; }
+  .sp[aria-pressed='true'] { outline: 3px solid var(--c-yuzu); }
 </style>

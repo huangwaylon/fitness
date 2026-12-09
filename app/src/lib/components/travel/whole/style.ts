@@ -8,7 +8,7 @@ import type { Locale } from '#lib/i18n/index.ts';
 import { basemapLayers } from '../../map/basemap.ts';
 import { FONT } from '../../map/fonts.ts';
 import { BASEMAP, EMPTY, locLayers } from '../../map/style.ts';
-import { NOOK } from '../../map/theme.ts';
+import { C, NOOK } from '../../map/theme.ts';
 import { KIND_COLOR } from './types.ts';
 
 export const WSRC = { base: 'basemap', legs: 'w-legs', stops: 'w-stops', cands: 'w-cands', loc: 'loc' } as const;
@@ -18,16 +18,14 @@ export const CAND_LAYER = 'w-cands';
 /** The first layer over the basemap's labels: the saved places' squares go in under it. */
 export const OVER_LABELS = 'w-cands-sel';
 
-const CREAM = '#FFFCF2';
-
 function overlay(): LayerSpecification[] {
   const join = { 'line-join': 'round', 'line-cap': 'round' } as const;
   const o: ExpressionSpecification = ['get', 'o'];
   return [
-    { id: 'w-legs-casing', type: 'line', source: WSRC.legs, layout: join, paint: { 'line-color': CREAM, 'line-width': 7, 'line-opacity': ['*', 0.9, o] } },
+    { id: 'w-legs-casing', type: 'line', source: WSRC.legs, layout: join, paint: { 'line-color': C.card, 'line-width': 7, 'line-opacity': ['*', 0.9, o] } },
     { id: 'w-legs', type: 'line', source: WSRC.legs, filter: ['!', ['get', 'dash']], layout: join, paint: { 'line-color': ['get', 'c'], 'line-width': 4, 'line-opacity': o } },
     { id: 'w-legs-dash', type: 'line', source: WSRC.legs, filter: ['get', 'dash'], layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': ['get', 'c'], 'line-width': 4, 'line-opacity': o, 'line-dasharray': [1.2, 1.2] } },
-    { id: OVER_LABELS, type: 'circle', source: WSRC.cands, filter: ['get', 'sel'], paint: { 'circle-radius': 13, 'circle-color': '#FFD84D', 'circle-stroke-color': '#937047', 'circle-stroke-width': 2 } },
+    { id: OVER_LABELS, type: 'circle', source: WSRC.cands, filter: ['get', 'sel'], paint: { 'circle-radius': 13, 'circle-color': C.yuzu, 'circle-stroke-color': C.edge, 'circle-stroke-width': 2 } },
     {
       id: CAND_LAYER, type: 'circle', source: WSRC.cands,
       paint: {
@@ -43,7 +41,7 @@ function overlay(): LayerSpecification[] {
       id: STOP_LAYER, type: 'circle', source: WSRC.stops,
       paint: {
         'circle-radius': ['case', ['get', 'sel'], 10, 5.5], 'circle-color': ['get', 'c'],
-        'circle-stroke-color': CREAM, 'circle-stroke-width': ['case', ['get', 'sel'], 3, 2], 'circle-opacity': o, 'circle-stroke-opacity': o
+        'circle-stroke-color': C.card, 'circle-stroke-width': ['case', ['get', 'sel'], 3, 2], 'circle-opacity': o, 'circle-stroke-opacity': o
       }
     },
     ...locLayers(WSRC.loc)

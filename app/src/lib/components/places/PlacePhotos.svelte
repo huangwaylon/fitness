@@ -100,7 +100,7 @@
   }
   .cell img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* the paper placeholder (ui/photoFallback's look): the paper, a small picture in it */
-  .cell.miss { display: grid; place-items: center; background: var(--c-paper); color: #a88b68; }
+  .cell.miss { display: grid; place-items: center; background: var(--c-paper); color: #A88B68; }
   .miss svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .dots-wrap { flex: none; height: 10px; display: flex; align-items: center; }
   .dots { display: flex; justify-content: center; gap: 5px; width: 100%; }

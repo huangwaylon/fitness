@@ -12,6 +12,8 @@ import joyo from '#lib/styles/fonts/zen-maru-gothic-700-joyo.woff2?url';
 import extra from '#lib/styles/fonts/zen-maru-gothic-700-extra.woff2?url';
 
 export const FONT = 'Zen Maru Gothic Bold';
+/** The same face for a canvas the map draws as an image (a saved place's glyph): the page's loaded font, by CSS name. */
+export const CANVAS_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
 // (not the whole-font `japanese` file, 1.5 MB: no unicode.json range names it, so it was only ever deployed)
 const files = import.meta.glob(['../../../../node_modules/@fontsource/zen-maru-gothic/files/zen-maru-gothic-*-700-normal.woff2', '!**/zen-maru-gothic-japanese-700-normal.woff2', '!**/zen-maru-gothic-cyrillic-700-normal.woff2'], {

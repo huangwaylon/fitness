@@ -282,8 +282,8 @@
   .stub button { min-height: 32px; padding: 0 10px; border: 2px solid var(--dc); border-radius: var(--r-pill); background: var(--card); font: 500 var(--fs-s)/1 var(--font-ui); }
   .stub button[data-faded] { opacity: .4; }
   .stub button[aria-pressed='true'] { background: var(--dc); color: #fff; }
-  .stub .sq { width: 32px; border: 0; border-radius: 6px; background: #4A3A2C; box-shadow: inset 0 0 0 3px #FFF9E3; }
-  .stub .sq.sel { box-shadow: inset 0 0 0 3px #FFF9E3, 0 0 0 3px var(--c-yuzu); }
+  .stub .sq { width: 32px; border: 0; border-radius: 6px; background: var(--c-ink); box-shadow: inset 0 0 0 3px var(--c-cream); }
+  .stub .sq.sel { box-shadow: inset 0 0 0 3px var(--c-cream), 0 0 0 3px var(--c-yuzu); }
 
   /* the locate button, the layers button under it (its panel under that), top right */
   .ctl { position: absolute; top: 4px; right: 4px; z-index: 1003; display: grid; justify-items: end; gap: 4px; pointer-events: none; }

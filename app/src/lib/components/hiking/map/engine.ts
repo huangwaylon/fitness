@@ -10,7 +10,7 @@
 import type { Region } from '#lib/hiking/types.ts';
 import type { Prepared } from '#lib/hiking/track.ts';
 import type { NetFile } from '#lib/hiking/net.ts';
-import { buildStyle, C, CONES, coneImage, NET_LAYERS, PLACES_BEFORE, ROUTE, SRC, TOPO } from './style.ts';
+import { buildStyle, C, CONES, coneImage, NET_LAYERS, PLACES_BEFORE, rgba, ROUTE, SRC, TOPO } from './style.ts';
 import { progressOf, splitAt, stepAt } from './route.ts';
 import type { Cam } from './follow.ts';
 import { SAVED_MAX_Z } from '#lib/offline/plan.ts';
@@ -87,9 +87,9 @@ const coneImg = (half: number) =>
   canvasImage(96, 96, (g) => {
     const r = 48, a = (half * Math.PI) / 180;
     const grad = g.createRadialGradient(r, r, 0, r, r, r);
-    grad.addColorStop(0, 'rgba(79,155,224,0.85)');
-    grad.addColorStop(0.6, 'rgba(79,155,224,0.4)');
-    grad.addColorStop(1, 'rgba(79,155,224,0)');
+    grad.addColorStop(0, rgba(C.gps, 0.85));
+    grad.addColorStop(0.6, rgba(C.gps, 0.4));
+    grad.addColorStop(1, rgba(C.gps, 0));
     g.fillStyle = grad;
     g.beginPath();
     g.moveTo(r, r);
@@ -107,7 +107,7 @@ const forkImg = () =>
     g.lineWidth = 3;
     g.strokeStyle = C.wpt;
     g.stroke();
-    g.fillStyle = '#4A3B2A';
+    g.fillStyle = C.ink;
     g.font = '700 12px sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';

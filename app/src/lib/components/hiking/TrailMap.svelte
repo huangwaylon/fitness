@@ -160,6 +160,6 @@
   .gl { position: absolute; inset: 0; }
   .stub { position: absolute; inset: 70px 20px 45% 20px; width: calc(100% - 40px); height: auto; max-height: 50%; }
   .stub-places { position: absolute; top: calc(var(--ui-top, 0px) + 150px); left: 24px; display: flex; gap: 8px; }
-  .stub-place { width: 16px; height: 16px; padding: 0; border: 2px solid #FFF9E3; border-radius: 4px; background: #4A3A2C; }
-  .stub-place.sel { outline: 3px solid #FFD84D; }
+  .stub-place { width: 16px; height: 16px; padding: 0; border: 2px solid var(--c-cream); border-radius: 4px; background: var(--c-ink); }
+  .stub-place.sel { outline: 3px solid var(--c-yuzu); }
 </style>

@@ -8,6 +8,7 @@
 import type { FontFacesSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { Region } from '#lib/hiking/types.ts';
 import { EMPTY, locLayers } from '../../map/style.ts';
+import { C as T } from '../../map/theme.ts';
 
 /** The hiking app's TILE_SOURCES: USGS is {z}/{y}/{x}, GSI {z}/{x}/{y}; each to its own native zoom. */
 export const TOPO: Record<Region, { tiles: string[]; maxzoom: number; attribution: string }> = {
@@ -15,15 +16,16 @@ export const TOPO: Record<Region, { tiles: string[]; maxzoom: number; attributio
   jp: { tiles: ['https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png'], maxzoom: 18, attribution: '出典：国土地理院（地理院タイル）' }
 };
 
-/** The overlays' colours, literal copies of app tokens (MapLibre paints no CSS variables; styles/tokens.css): the track
- *  --c-coral-text, the trailhead --c-leaf-edge, the location --c-sky, a waypoint --c-yuzu-lip, the scrub --c-lilac's
- *  darker shade (the lilac itself is too light on a topo map); `rim` --c-card (the halo, the dots' rims), `paper`
- *  --c-paper (under the tiles); `net` the reference trails' slate blue (`road` a road's), `grey` a fork's other ways. */
-export const C = { track: '#AD3F2B', start: '#2F8A3F', gps: '#4F9BE0', wpt: '#E6B22E', scrub: '#8A6FD6', rim: '#FFFCF2', paper: '#F5E4BC', net: '#3E5C9A', road: '#8496B8', grey: '#8E8A80' } as const;
+/** The overlays' colours, literal copies of app tokens (MapLibre paints no CSS variables; styles/tokens.css; the
+ *  shared ones from map/theme.ts): the track --c-coral-text, the trailhead --c-leaf-edge, the location --c-sky, a
+ *  waypoint --c-yuzu-lip, the scrub --c-lilac's darker shade (the lilac itself is too light on a topo map); `rim`
+ *  --c-card (the halo, the dots' rims), `paper` --c-paper (under the tiles), `ink` a fork's ⑂; `net` the reference
+ *  trails' slate blue (`road` a road's), `grey` a fork's other ways. */
+export const C = { track: '#AD3F2B', start: T.leaf, gps: T.sky, wpt: '#E6B22E', scrub: '#8A6FD6', rim: T.card, paper: '#F5E4BC', ink: T.ink, net: '#3E5C9A', road: '#8496B8', grey: '#8E8A80' } as const;
 
-/** The route's colours either side of the walked split (engine.ts drawWalked: a line-gradient, so the alpha is in the
- *  colour): the coral at 98 % ahead, 40 % walked; its cream halo 85 % and 40 %. */
-const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
+/** `hex` at alpha `a`: the route's colours either side of the walked split (engine.ts drawWalked: a line-gradient, so
+ *  the alpha is in the colour): the coral at 98 % ahead, 40 % walked; its cream halo 85 % and 40 %; the heading cone. */
+export const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
 export const ROUTE = { ahead: rgba(C.track, 0.98), walked: rgba(C.track, 0.4), halo: rgba(C.rim, 0.85), haloWalked: rgba(C.rim, 0.4) } as const;
 
 /** OSM's footpaths (highway=*): drawn as trails; any other way (a road near the trail) paler and thinner. */

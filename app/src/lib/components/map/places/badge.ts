@@ -5,15 +5,15 @@ import type { PlaceCat } from '#lib/contract/places.ts';
 import { CAT_STYLE } from '#lib/places/cats.ts';
 import { canvasImage, type Img } from '../gl-images.ts';
 import { C } from '../theme.ts';
+import { CANVAS_FONT } from '../fonts.ts';
 
 /** The glyphs' characters (glyphsReady's text). */
 export const CAT_GLYPHS = Object.values(CAT_STYLE).map((s) => s.glyph).join('');
-const FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
 /** A glyph centred on (cx, cy), `px` tall, in the app's font. */
 export function drawGlyph(g: CanvasRenderingContext2D, ch: string, cx: number, cy: number, px: number, color: string): void {
   g.fillStyle = color;
-  g.font = `700 ${px}px ${FONT}`;
+  g.font = `700 ${px}px ${CANVAS_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(ch, cx, cy + px * 0.06);

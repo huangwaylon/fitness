@@ -9,7 +9,7 @@ import type { Locale } from '#lib/i18n/index.ts';
 import { PLACE_CAT_KEYS } from '#lib/contract/places.ts';
 import { CAT_STYLE } from '#lib/places/cats.ts';
 import { basemapLayers } from '../../map/basemap.ts';
-import { BASEMAP, EMPTY, locLayers } from '../../map/style.ts';
+import { BASEMAP, EMPTY, locLayers, tagText } from '../../map/style.ts';
 import { FONT } from '../../map/fonts.ts';
 import { C, NOOK } from '../../map/theme.ts';
 
@@ -22,6 +22,8 @@ const CLUSTER_R = 40;
 
 /** A top's fill by its `cat` property. */
 const fillOf: ExpressionSpecification = ['match', ['get', 'cat'], ...PLACE_CAT_KEYS.flatMap((k) => [k, CAT_STYLE[k].fill]), CAT_STYLE.その他.fill] as unknown as ExpressionSpecification;
+
+const tag = tagText([FONT]);
 
 function placeLayers(): LayerSpecification[] {
   const clustered: ExpressionSpecification = ['has', 'point_count'];
@@ -39,11 +41,8 @@ function placeLayers(): LayerSpecification[] {
     },
     {
       id: 'sel', type: 'symbol', source: SRC.sel,
-      layout: {
-        'icon-image': ['concat', 'pl-', ['get', 'cat'], '-sel'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-        'text-field': ['get', 'name'], 'text-font': [FONT], 'text-size': 13, 'text-anchor': 'bottom', 'text-offset': [0, -1.4], 'text-max-width': 12, 'text-optional': true
-      },
-      paint: { 'text-color': C.ink, 'text-halo-color': C.cream, 'text-halo-width': 3 }
+      layout: { 'icon-image': ['concat', 'pl-', ['get', 'cat'], '-sel'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, ...tag.layout, 'text-optional': true },
+      paint: tag.paint
     },
     { id: 'pin', type: 'symbol', source: SRC.pin, layout: { 'icon-image': 'drop-pin', 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
     ...locLayers(SRC.loc)

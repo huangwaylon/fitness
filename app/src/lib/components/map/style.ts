@@ -1,9 +1,10 @@
 // The maps' shared style parts (docs/design.md "Maps"), pure: OpenFreeMap's basemap source (the trip and places maps:
 // basemap.ts's layers on theme.ts's palette), the one zoom range, an empty GeoJSON source, and the one location dot
 // (a sky dot with a white rim and a brown edge, its accuracy halo in metres, grey once stale).
-import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 import type { Fix } from './types.ts';
 import { fc, pt } from './geojson.ts';
+import { C } from './theme.ts';
 
 /** The tiles' origin: the CSP's connect-src names it (vite.config.ts). The one third party the phones contact: it sees
  *  the phone's IP and which tiles it views, never the trip. Self-hosting later (the same schema) changes this. */
@@ -37,7 +38,7 @@ export function haloRadius(lat: number): ExpressionSpecification {
 }
 
 /** The location dot's colours: --c-sky, a white rim, the NH marker's brown edge, grey once stale. */
-const LOC = { dot: '#4F9BE0', rim: '#FFFFFF', edge: '#937047', halo: '#4F9BE0', stale: '#8E8A80' } as const;
+const LOC = { dot: C.sky, rim: '#FFFFFF', edge: C.edge, halo: C.sky, stale: '#8E8A80' } as const;
 /** The dot's layer ids (the halo's radius re-set per fix: `map.setPaintProperty(LOC_LAYERS.halo, 'circle-radius', haloRadius(fix.lat))`). */
 export const LOC_LAYERS = { halo: 'loc-halo', edge: 'loc-edge', dot: 'loc-dot' } as const;
 
@@ -56,6 +57,13 @@ export function locLayers(source: string, lat = 0): LayerSpecification[] {
     { id: LOC_LAYERS.dot, type: 'circle', source, paint: { 'circle-radius': 7, 'circle-color': ifStale(LOC.rim, LOC.dot), 'circle-stroke-color': ifStale(LOC.stale, LOC.rim), 'circle-stroke-width': 2.5 } }
   ];
 }
+
+/** A chosen marker's name over it (the places, saved places and trails maps): ink on a cream halo, `offset` ems up.
+ *  Spread its layout and paint into the marker's symbol layer. */
+export const tagText = (font: string[], offset = -1.4): { layout: NonNullable<SymbolLayerSpecification['layout']>; paint: NonNullable<SymbolLayerSpecification['paint']> } => ({
+  layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-anchor': 'bottom', 'text-offset': [0, offset], 'text-max-width': 12 },
+  paint: { 'text-color': C.ink, 'text-halo-color': C.cream, 'text-halo-width': 3 }
+});
 
 /** locLayers' data: the fix (null: none), its accuracy, stale or not. */
 export const locData = (fix: Fix | null, stale = false) => fc(fix ? [pt(fix.lon, fix.lat, { acc: fix.acc, ...(stale ? { stale: true } : {}) })] : []);

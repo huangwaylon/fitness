@@ -38,5 +38,6 @@ export const NOOK = {
 export type Theme = typeof NOOK;
 
 /** The markers' tokens (literal copies of styles/tokens.css): the clusters' cream and edge, the ink, the ring's yuzu,
- *  the location's sky. */
-export const C = { cream: '#FFF9E3', edge: '#937047', ink: '#4A3A2C', yuzu: '#FFD84D', sky: '#4F9BE0' } as const;
+ *  the location's sky, --c-card (a line's casing, a rim), --c-leaf-edge, and the paper placeholder's brown
+ *  (`paperInk`: an empty photo's glyph, a walked trail's pin). */
+export const C = { cream: '#FFF9E3', edge: '#937047', ink: '#4A3A2C', yuzu: '#FFD84D', sky: '#4F9BE0', card: '#FFFCF2', leaf: '#2F8A3F', paperInk: '#A88B68' } as const;

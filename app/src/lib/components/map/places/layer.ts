@@ -9,8 +9,7 @@ import { PLACE_CAT_KEYS, type PlaceCat } from '#lib/contract/places.ts';
 import { setData, tapRouter } from '../gl.ts';
 import { lazyImages } from '../gl-images.ts';
 import { fc, pt } from '../geojson.ts';
-import { EMPTY } from '../style.ts';
-import { C } from '../theme.ts';
+import { EMPTY, tagText } from '../style.ts';
 import { CAT_GLYPHS, PLAIN_SQUARE, trailBadge } from './badge.ts';
 
 export interface MapPlace { id: string; lng: number; lat: number; cat: PlaceCat; name: string }
@@ -35,6 +34,7 @@ const iconSize = (small: boolean): ExpressionSpecification => ['step', ['zoom'],
  *  `yieldLabels`: the basemap's labels make room for the squares (else they draw through them). */
 export function placesLayers(o: { small?: boolean; font?: string[]; yieldLabels?: boolean } = {}): LayerSpecification[] {
   const keep = { 'icon-allow-overlap': true, 'icon-ignore-placement': !(o.yieldLabels ?? true) };
+  const tag = o.font && tagText(o.font, -1.2);
   return [
     {
       id: SAVED.layer, type: 'symbol', source: SAVED.src, minzoom: SQUARE_Z.min,
@@ -45,9 +45,9 @@ export function placesLayers(o: { small?: boolean; font?: string[]; yieldLabels?
       id: SAVED.sel, type: 'symbol', source: SAVED.selSrc,
       layout: {
         'icon-image': ['concat', 'tp-', ['get', 'cat'], '-sel'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-        ...(o.font ? { 'text-field': ['get', 'name'], 'text-font': o.font, 'text-size': 13, 'text-anchor': 'bottom', 'text-offset': [0, -1.2], 'text-max-width': 12, 'text-optional': true } : {})
+        ...(tag ? { ...tag.layout, 'text-optional': true } : {})
       },
-      paint: o.font ? { 'text-color': C.ink, 'text-halo-color': C.cream, 'text-halo-width': 3 } : {}
+      paint: tag?.paint ?? {}
     } as LayerSpecification
   ];
 }
