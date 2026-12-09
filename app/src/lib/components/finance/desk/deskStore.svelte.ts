@@ -11,7 +11,7 @@ import { finSlot, isFinType, isOwnerType } from '#lib/contract/finSlot.ts';
 import { finRulesOf, rulesId, type FinRules } from '#lib/contract/finRules.ts';
 import { finRowsOf } from '#lib/finance/fold.ts';
 import { ledgerOf, type FinRow, type Ledger } from '#lib/finance/ledger.ts';
-import { post, type ApiError } from '#lib/sync/transport.ts';
+import { post, whoami, type ApiError } from '#lib/sync/transport.ts';
 import { idFor } from './batchKind.ts';
 import { getKey } from '#lib/sync/storage.ts';
 import type { Who } from '#lib/types.ts';
@@ -19,7 +19,7 @@ import type { LogFilter, LogPage } from '../history.ts';
 import { finlogPage } from '../history.svelte.ts';
 import { readFin } from '../readFin.ts';
 import { cleanBatch, eventsOf, inverseOf, type Batch } from './batches.ts';
-import { keepKey, letGo, moneyKey, redeemCode, tabOnly, type Confirm } from '../pair.ts';
+import { keepKey, letGo, moneyKey, redeemCode, tabOnly, type Confirm, type PairResult } from '../pair.ts';
 
 type Data = Record<string, unknown>;
 
@@ -102,7 +102,7 @@ export class DeskStore {
   async load(): Promise<void> {
     const key = this.key();
     if (!key) return void (this.status = 'nokey');
-    const who = await post<{ me: Who }>('whoami', {}, { key });
+    const who = await whoami(key);
     if (!who.ok) return this.#fail(who.error);
     this.me = who.me;
     if (who.me === 'G') return void (this.status = 'guest');
@@ -275,7 +275,7 @@ export class DeskStore {
 
   /** A pairing code (from a member's phone) redeemed: kept for this tab (`session`) or on the device (pair.ts keepKey:
    *  another person's island key replaced only when `confirm` says so; refused, `kept` and nothing kept). */
-  async pair(code: string, session: boolean, confirm?: Confirm): Promise<string | null> {
+  async pair(code: string, session: boolean, confirm?: Confirm): Promise<PairResult> {
     const r = await redeemCode(code);
     if (!r.ok) return r.error;
     // (the browser's key as whoami found it: the guest's, say, which the island may never have stored as `me`)
@@ -284,7 +284,7 @@ export class DeskStore {
     this.sessionOnly = tabOnly();
     this.status = 'loading';
     await this.load();
-    return null;
+    return 'ok';
   }
 
   /** このセッションだけ on: the key in effect copied to this tab, the device's let go of by /money. Off: the tab's key

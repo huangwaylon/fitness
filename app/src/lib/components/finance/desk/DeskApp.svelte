@@ -252,8 +252,8 @@
   let pairError = $state<string | null>(null);
   async function pair(): Promise<void> {
     pairError = null;
-    const e = await store.pair(code, pairSession);
-    if (e) pairError = e === 'offline' ? 'You’re offline' : e === 'kept' || e === 'wait' ? t(`fin.pair.${e}`) : 'That code is wrong or has expired';
+    const r = await store.pair(code, pairSession);
+    if (r !== 'ok') pairError = r === 'offline' ? 'You’re offline' : r === 'kept' || r === 'wait' ? t(`fin.pair.${r}`) : 'That code is wrong or has expired';
   }
   function forget(): void {
     if (!confirm('This removes the Money key and saved data from this computer. To use it again you’ll need a pairing code. The island in this browser stays signed in.')) return;

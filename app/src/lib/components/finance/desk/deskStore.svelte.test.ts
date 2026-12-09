@@ -19,9 +19,8 @@ const h = vi.hoisted(() => ({
   /** A test's own relay (else: whoami by key, an empty snapshot held till `pending`). */
   relay: null as null | ((c: { action: string; body: Record<string, unknown>; key: string }) => Record<string, unknown> | undefined)
 }));
-vi.mock('#lib/sync/transport.ts', () => ({
-  relayUrl: () => 'https://relay.test/api',
-  post: async (action: string, body: Record<string, unknown>, o: { key: string }) => {
+vi.mock('#lib/sync/transport.ts', () => {
+  const post = async (action: string, body: Record<string, unknown>, o: { key: string }) => {
     const call = { action, body, key: o.key };
     h.calls.push(call);
     const own = h.relay?.(call);
@@ -33,8 +32,9 @@ vi.mock('#lib/sync/transport.ts', () => ({
     h.snapshots++;
     if (h.pending === null) await new Promise<void>((ok) => (h.pending = ok));
     return { ok: true, now: '2026-11-29T00:00:00.000Z', rows: { events: [] } };
-  }
-}));
+  };
+  return { relayUrl: () => 'https://relay.test/api', post, whoami: (key: string) => post('whoami', {}, { key }) };
+});
 
 vi.mock('../moneyCache.ts', () => ({ dropMoney: async () => {} }));
 vi.mock('#lib/sync/cache.ts', () => ({ clearCache: async () => {} }));
@@ -391,7 +391,7 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
     const local = kv({ [LIVE.key]: 'KA', [LIVE.me]: '"A"', [LIVE.queue]: '[{"id":"x"}]' }), session = kv();
     const s = await store(local, session);
     const ask = vi.fn((_m: string) => false);
-    expect(await s.pair('abcd-efgh', true, ask)).toBeNull();
+    expect(await s.pair('abcd-efgh', true, ask)).toBe('ok');
     expect([ask.mock.calls.length, local.m.get(LIVE.key), local.m.get(LIVE.moneyOff), s.key(), s.me, s.sessionOnly]).toEqual([0, 'KA', '1', 'KB', 'B', true]);
     await s.setSessionOnly(false, ask);
     expect([ask.mock.calls[0][0], local.m.get(LIVE.key), s.key(), s.sessionOnly]).toEqual([expect.stringContaining('ウェイのキー'), 'KA', 'KB', true]);
@@ -402,7 +402,7 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
   it("confirmed: replaced, the other person's unsent island events dropped", async () => {
     const local = kv({ [LIVE.key]: 'KA', [LIVE.me]: '"A"', [LIVE.queue]: '[{"id":"x"}]', [LIVE.outbox]: '[1]' }), session = kv();
     const s = await store(local, session);
-    expect(await s.pair('abcd-efgh', false, () => true)).toBeNull();
+    expect(await s.pair('abcd-efgh', false, () => true)).toBe('ok');
     expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue), local.m.get(LIVE.outbox)]).toEqual(['KB', '"B"', undefined, undefined]);
     expect(s.sessionOnly).toBe(false);
   });
@@ -432,7 +432,7 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
     await s.load();
     expect([s.status, s.me]).toEqual(['guest', 'G']);
     const ask = vi.fn(() => true);
-    expect(await s.pair('abcd-efgh', false, ask)).toBeNull();
+    expect(await s.pair('abcd-efgh', false, ask)).toBe('ok');
     expect(ask.mock.calls[0]).toEqual([expect.stringContaining('ゲストのキー')]);
     expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue)]).toEqual(['KB', '"B"', undefined]);
     expect([s.status, s.me, s.key()]).toEqual(['ready', 'B', 'KB']);

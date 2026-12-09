@@ -1,7 +1,7 @@
 // お金's screens' pure logic (the island's sheet, the /money app, parts of the desk): people, titles, dates, the cost
 // form, the donut. The money itself is lib/finance/'s. i18n keys come back with their params. Pure.
-import type { FinConfig, FinEntry, FinTemplate } from '#lib/contract/finance.ts';
-import { parseDay } from '#lib/finance/money.ts';
+import { FIN_DESC, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+import { parseDay, percentBp } from '#lib/finance/money.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
 import { draftYen, EVEN, savedShare, toSplit, type Split } from './entryDraft.ts';
@@ -65,7 +65,9 @@ export function dayLabel(d: string, today: string, labels: { today: string; yest
 /** A question before a destructive write (ConfirmSheet, over the sheet it came from): its title the question. */
 export type Ask = { title: string; body: string; verb: string; onyes: () => void };
 
-/** The template form as typed. */
+/** The template form as typed, the phone's (TemplateForm) and the desk's (desk/RecurPanel): `held` the split (the
+ *  desk's percent box through heldOfShare); `months`, `from` and `to` (blank: keeps going) the desk's (the phone's
+ *  form carries them untouched). */
 export interface TplDraft {
   desc: string;
   amt: string;
@@ -73,9 +75,21 @@ export interface TplDraft {
   payer: PersonId;
   day: string;
   held: Split;
+  months: number[];
+  from: string;
+  to: string;
 }
-export const tplDraftOf = (t: FinTemplate, config: Pick<FinConfig, 'split'>): TplDraft =>
-  ({ desc: t.desc, amt: t.amt === null ? '' : String(t.amt), cat: t.cat, payer: t.payer, day: String(t.day), held: toSplit(t.ps, defaultSplitFor(config, t.payer)) });
+export const tplDraftOf = (t: FinTemplate, config: Pick<FinConfig, 'split'>): TplDraft => ({
+  desc: t.desc, amt: t.amt === null ? '' : String(t.amt), cat: t.cat, payer: t.payer, day: String(t.day), held: toSplit(t.ps, defaultSplitFor(config, t.payer)),
+  months: [...t.months], from: t.from, to: t.to ?? ''
+});
+/** The desk's percent box as the split: blank follows the payer's default (`configured`), else the payer's share as
+ *  typed (`60`, `33.33`, `60%`); null for junk. */
+export function heldOfShare(text: string, configured: number): Split | null {
+  if (!text.trim()) return toSplit(null, configured);
+  const bp = percentBp(text);
+  return bp === null ? null : toSplit(bp);
+}
 /** A new cost: mine, from this month, every month, on the 1st, following the default split. */
 export const newTemplate = (id: string, me: PersonId, month: string, config: Pick<FinConfig, 'cats'>): FinTemplate =>
   ({ id, desc: '', cat: config.cats[0] ?? '', payer: me, amt: null, ps: null, months: [], day: 1, from: month, to: null });
@@ -88,9 +102,12 @@ export function templateProblem(d: Pick<TplDraft, 'desc' | 'amt' | 'day'>): 'des
   if (parseDay(d.day) === null) return 'day';
   return null;
 }
-/** The template a checked draft saves (the scheduling fields ride along untouched). */
-export const templateOf = (t: FinTemplate, d: TplDraft): FinTemplate =>
-  ({ ...t, desc: d.desc.trim(), amt: d.amt.trim() ? draftYen(d.amt) : null, cat: d.cat, payer: d.payer, day: parseDay(d.day) ?? t.day, ps: savedShare(d.held) });
+/** The template a checked draft saves: its note trimmed and capped (FIN_DESC), a blank amount null (it varies), its
+ *  months in order, a blank end null. */
+export const templateOf = (t: FinTemplate, d: TplDraft): FinTemplate => ({
+  ...t, desc: d.desc.trim().slice(0, FIN_DESC), amt: d.amt.trim() ? draftYen(d.amt) : null, cat: d.cat, payer: d.payer, day: parseDay(d.day) ?? t.day, ps: savedShare(d.held),
+  months: [...d.months].sort((x, y) => x - y), from: d.from, to: d.to || null
+});
 
 /** The donut's slices (SummaryCard): the month's categories with a spend, biggest first as given, at
  *  most `max`; past it, the tail folded into one 「その他」 (`other`). A category itself named so joins the fold, so

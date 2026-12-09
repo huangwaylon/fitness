@@ -3,10 +3,10 @@
   // due, not scheduled); a due month of a fixed amount recorded with a click (its instance id: a second click, or a
   // phone's tap, is the same entry). Retired by 終了, never deleted (the instance ids link it to its months).
   import { FIN_DESC, isMonthKey, splitText, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
-  import { formatYen, parseDay, percentBp } from '#lib/finance/money.ts';
+  import { formatYen } from '#lib/finance/money.ts';
   import { instanceDraft, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
-  import { newTemplate, templateProblem } from '../view.ts';
+  import { heldOfShare, newTemplate, templateOf, templateProblem, tplDraftOf } from '../view.ts';
   import { amountMessage, draftYen, shareText } from '../entryDraft.ts';
   import { defaultSplitFor } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
@@ -40,25 +40,25 @@
 
   /** The template in the form (null: a new one). */
   let editing = $state<FinTemplate | null>(null);
-  /** The form of a cost (a new one: view.ts newTemplate, as the phone's); the share the payer's %, exact. */
-  const formOf = (t: FinTemplate) => ({ desc: t.desc, cat: t.cat, payer: t.payer, amt: t.amt === null ? '' : String(t.amt), share: t.ps === null ? '' : shareText(t.ps),
-    months: [...t.months], day: String(t.day), from: t.from, to: t.to ?? '' });
-  const blank = () => formOf(newTemplate('', me, month, config));
-  let f = $state(blank());
+  /** A new cost (view.ts newTemplate, as the phone's). */
+  const blank = (id = '') => newTemplate(id, me, month, config);
+  /** The form of a cost, or a new one (view.ts TplDraft, as the phone's), and its percent box: the payer's share,
+   *  exact (blank: the default). */
+  const draftOf = (t: FinTemplate | null) => tplDraftOf(t ?? blank(), config);
+  let f = $state(draftOf(null));
+  let share = $state('');
   function edit(t: FinTemplate | null): void {
     editing = t;
-    f = t ? formOf(t) : blank();
+    f = draftOf(t);
+    share = t?.ps == null ? '' : shareText(t.ps);
   }
-  const shareV = $derived(f.share.trim() === '' ? null : (percentBp(f.share) ?? NaN));
+  const held = $derived(heldOfShare(share, defaultSplitFor(config, f.payer)));
   const amtBad = $derived(f.amt.trim() !== '' && draftYen(f.amt) === null);
-  const ok = $derived(!templateProblem(f) && !Number.isNaN(shareV) && isMonthKey(f.from) && (f.to === '' || isMonthKey(f.to)));
+  const ok = $derived(!templateProblem(f) && held !== null && isMonthKey(f.from) && (f.to === '' || isMonthKey(f.to)));
 
   function save(): void {
-    if (!ok) return;
-    const t: FinTemplate = {
-      id: editing?.id ?? newTemplateId(), desc: f.desc.trim().slice(0, FIN_DESC), cat: f.cat, payer: f.payer, amt: f.amt.trim() ? draftYen(f.amt) : null, ps: shareV,
-      months: [...f.months].sort((x, y) => x - y), day: parseDay(f.day)!, from: f.from, to: f.to || null
-    };
+    if (!ok || !held) return;
+    const t = templateOf(editing ?? blank(newTemplateId()), { ...f, held });
     if (onsave(t, editing)) editing = t;
     else edit(templates.find((x) => x.id === t.id) ?? null);
   }
@@ -103,8 +103,8 @@
     </label>
     <label title="Blank if it varies"><span>Amount (optional)</span><input class="input" inputmode="numeric" bind:value={f.amt} aria-invalid={amtBad || undefined} data-r-amt />
       {#if amtBad}<small class="err" role="status" data-r-error="amt">{amountMessage(f.amt, true)}</small>{/if}</label>
-    <label title="{names[f.payer]}’s share %; blank for the default split"><span>Split (optional) <span class="ratio" data-r-ratio>{splitText(shareV === null || Number.isNaN(shareV) ? defaultSplitFor(config, f.payer) : shareV)}</span></span>
-      <input class="input" inputmode="decimal" bind:value={f.share} placeholder="{shareText(defaultSplitFor(config, f.payer))} %" data-r-share /></label>
+    <label title="{names[f.payer]}’s share %; blank for the default split"><span>Split (optional) <span class="ratio" data-r-ratio>{splitText(held?.ps ?? defaultSplitFor(config, f.payer))}</span></span>
+      <input class="input" inputmode="decimal" bind:value={share} placeholder="{shareText(defaultSplitFor(config, f.payer))} %" data-r-share /></label>
     <fieldset class="wide months">
       <legend>Months (none chosen: every month)</legend>
       {#each Array.from({ length: 12 }, (_, i) => i + 1) as m (m)}

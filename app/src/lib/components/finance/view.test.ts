@@ -2,9 +2,9 @@
 // meta, the labels, the split control's transitions and what it saves, the template drafts in and out, the
 // donut's slices, and the entries' identity kept across folds.
 import { describe, expect, it } from 'vitest';
-import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
+import { FIN_DESC, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
 import {
-  dayLabel, donutSlices, entryKeeper, metaOf, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
+  dayLabel, donutSlices, entryKeeper, heldOfShare, metaOf, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
 } from './view.ts';
 import { draftYen, nextSplit, savedShare, shownSplit, splitAtPercent, toSplit } from './entryDraft.ts';
 
@@ -82,6 +82,21 @@ describe('the template form', () => {
   });
   it('a new cost: mine, from this month, every month, on the 1st', () => {
     expect(newTemplate('t2', 'B', '2026-11', cfg)).toEqual({ id: 't2', desc: '', cat: '食費', payer: 'B', amt: null, ps: null, months: [], day: 1, from: '2026-11', to: null });
+  });
+  it('the desk’s fields: months in order, a blank end null, the note capped at FIN_DESC, the record’s key order kept', () => {
+    const d = { ...tplDraftOf(tpl, cfg), months: [12, 3], to: '2027-03', desc: ` ${'あ'.repeat(FIN_DESC + 5)} ` };
+    const out = templateOf(tpl, d);
+    expect(out).toMatchObject({ months: [3, 12], to: '2027-03', desc: 'あ'.repeat(FIN_DESC) });
+    expect(Object.keys(out)).toEqual(['id', 'desc', 'cat', 'payer', 'amt', 'ps', 'months', 'day', 'from', 'to']);
+    expect(templateOf(tpl, { ...d, to: '' }).to).toBeNull();
+    expect(tplDraftOf({ ...tpl, to: '2026-12' }, cfg)).toMatchObject({ months: [1, 4], from: '2026-01', to: '2026-12' });
+  });
+  it('the desk’s percent box: blank follows the default (null saved), a share exact to its basis points, junk refused', () => {
+    expect(savedShare(heldOfShare(' ', 8000)!)).toBeNull();
+    expect(heldOfShare('', 8000)!.pct).toBe(80);
+    expect(savedShare(heldOfShare('33.33', 8000)!)).toBe(3333);
+    expect(savedShare(heldOfShare('50%', 8000)!)).toBe(5000);
+    expect(heldOfShare('abc', 8000)).toBeNull();
   });
 });
 

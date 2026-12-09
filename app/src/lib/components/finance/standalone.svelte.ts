@@ -19,11 +19,7 @@ import { setLocale, t, type Locale } from '#lib/i18n/index.ts';
 import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
 import { isFinOp, isLocalePref, type MoneySource } from './source.ts';
 import { readFin } from './readFin.ts';
-import { keepKey, letGo, moneyKey, redeemCode, type Confirm } from './pair.ts';
-
-/** A pairing's answer, as the page says it: kept and ready; the code or key refused; the relay busy or its reply
- *  unreadable; the relay unreachable; the guest's key (メンバー専用); another person's island key kept (not replaced). */
-type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest' | 'kept';
+import { keepKey, letGo, moneyKey, redeemCode, type Confirm, type PairResult } from './pair.ts';
 
 /** A background read's floor (a phone shown again, back online). */
 const READ_FLOOR_MS = 30_000;

@@ -14,6 +14,9 @@ import { isFinOp, isLocalePref } from './source.ts';
 /** A redeem refused, as a page says it: `wrong` the code (wrong, used, expired, malformed), `wait` the relay busy or
  *  its reply unreadable, `offline` the relay unreachable. */
 type RedeemError = 'wrong' | 'wait' | 'offline';
+/** A pairing's answer, as the phone and the desk say it: kept and ready; a RedeemError (a pasted key's too); the
+ *  guest's key (メンバー専用: the phone's paste); another person's island key kept (not replaced). */
+export type PairResult = 'ok' | RedeemError | 'guest' | 'kept';
 
 export async function redeemCode(code: string): Promise<{ ok: true; me: PersonId; key: string } | { ok: false; error: RedeemError }> {
   const r = await post<{ me?: unknown; key?: unknown }>('pairredeem', { code: code.trim().toUpperCase() }, { key: null });
