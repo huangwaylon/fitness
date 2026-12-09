@@ -84,9 +84,9 @@ const ALLOW: Record<string, string[]> = {
   offline: ['travel', 'sync', 'hiking'],
   // ボット's ジム (docs/bots.md): the gym bot's /status, read and worded for its page, and its
   // /gym/config with the member key (the guards: contract/guards.ts)
-  gym: ['i18n', 'sync', 'contract', 'bots'],
+  gym: ['i18n', 'sync', 'contract', 'config', 'bots'],
   // ボット's 保養所 (docs/bots.md): the its-bot Worker's client (the member key, the log) and the page's view
-  its: ['i18n', 'sync', 'contract', 'bots', 'push'],
+  its: ['i18n', 'sync', 'contract', 'config', 'bots', 'push'],
   // the phone's one Web Push subscription, shared by 保養所's 通知 and やること's reminders (push/phone.ts: its switches'
   // prefs and the log)
   push: ['sync'],
