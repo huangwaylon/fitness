@@ -108,9 +108,9 @@ const RELAY_EVENTS = {
 } as const satisfies Record<string, { src: 'r'; f: Fields }>;
 
 /** The whole registry: the phones' events and the relay's. @public (relay/src/log.ts) */
-export const LOG_EVENTS = { ...PHONE_EVENTS, ...RELAY_EVENTS };
-export type LogEventName = keyof typeof LOG_EVENTS;
+export const ALL_LOG_EVENTS = { ...PHONE_EVENTS, ...RELAY_EVENTS };
+export type AnyLogEvent = keyof typeof ALL_LOG_EVENTS;
 /** @public (relay/src/log.ts) */
-export const isLogEvent = (e: unknown): e is LogEventName => typeof e === 'string' && Object.hasOwn(LOG_EVENTS, e);
+export const isLogEvent = (e: unknown): e is AnyLogEvent => typeof e === 'string' && Object.hasOwn(ALL_LOG_EVENTS, e);
 /** Any event's payload as the log keeps it (contract/log.ts cleanFields). @public (relay/src/log.ts) */
-export const cleanData = (e: LogEventName, d: unknown): LogData => cleanFields(LOG_EVENTS[e].f, d);
+export const cleanAnyData = (e: AnyLogEvent, d: unknown): LogData => cleanFields(ALL_LOG_EVENTS[e].f, d);

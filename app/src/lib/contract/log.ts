@@ -338,7 +338,7 @@ function field(kind: Kind, v: unknown): number | boolean | string | undefined {
   return undefined;
 }
 
-/** A phone's event's payload as the log keeps it (cleanFields; the relay's own: contract/logRelay.ts cleanData). */
+/** A phone's event's payload as the log keeps it (cleanFields; the relay's own: contract/logRelay.ts cleanAnyData). */
 export const cleanData = (e: LogEventName, d: unknown): LogData => cleanFields(LOG_EVENTS[e].f, d);
 
 /** A payload as the log keeps it: only its event's registry fields (`f`), each of its kind; the rest dropped.

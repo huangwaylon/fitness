@@ -14,6 +14,7 @@
 import type { Who } from '../types.ts';
 import { isWho } from './api.ts';
 import { cleanLine } from './text.ts';
+import { isRec } from './guards.ts';
 import { AHEAD_MS, isMs, newOpId, only } from './ops.ts';
 import { beats, Book, foldOnce, type Queued, type Verdict } from './book.ts';
 
@@ -119,13 +120,13 @@ export function packClean(type: string, d: Rec): Rec {
     if (d.note !== undefined) {
       const note = cleanL(d.note, PACK_NOTE);
       if (note) out.note = note;
-      else if (typeof d.note === 'object' && d.note !== null && !Array.isArray(d.note) && only(d.note as Rec, ['ja', 'en'])) delete out.note;
+      else if (isRec(d.note) && only(d.note, ['ja', 'en'])) delete out.note;
     }
     return out;
   }
-  if (type === 'trip_note' && typeof d.v === 'object' && d.v !== null && !Array.isArray(d.v)) {
+  if (type === 'trip_note' && isRec(d.v)) {
     const v: Rec = {};
-    for (const [k, x] of Object.entries(d.v as Rec)) v[k] = typeof x === 'string' ? cleanLine(x, NOTE_CHARS) : x;
+    for (const [k, x] of Object.entries(d.v)) v[k] = typeof x === 'string' ? cleanLine(x, NOTE_CHARS) : x;
     return { ...d, v };
   }
   return d;

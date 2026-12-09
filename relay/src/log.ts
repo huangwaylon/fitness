@@ -3,7 +3,7 @@
 // record never rolls the log back; the dump never carries it). Free of the Workers runtime, so it is unit-testable
 // (test/log.test.ts on node:sqlite).
 //
-// - Only what contract/log.ts's registry names (its relay events: contract/logRelay.ts) is kept, each field of its kind (cleanData): whatever a phone sends.
+// - Only what contract/log.ts's registry names (its relay events: contract/logRelay.ts) is kept, each field of its kind (cleanAnyData): whatever a phone sends.
 // - The key gives the role (A, B, G) and is never kept. No IP, no user agent (a phone sends `os`, a word).
 // - One table, `log`, keyed by its receipt time (`id` = ms × 1000 + a counter, strictly increasing): a time range is a
 //   range of the primary key, so there is no index to write (each index row counts as a row written on the Free plan).
@@ -24,7 +24,7 @@
 import { roleOfKey, type Keys } from './auth.ts';
 import { countingSql } from './reqMeta.ts';
 import { errName, isLogId, levelOf, LOG_BATCH_MAX, LOG_V, type LogData, type LogLevel } from '../../app/src/lib/contract/log.ts';
-import { cleanData, isLogEvent, LOG_EVENTS, type LogEventName } from '../../app/src/lib/contract/logRelay.ts';
+import { cleanAnyData, isLogEvent, ALL_LOG_EVENTS, type AnyLogEvent } from '../../app/src/lib/contract/logRelay.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import type { Bind, Sql } from './sql.ts';
 
@@ -43,7 +43,7 @@ export interface LogIO {
 
 /** A relay event (src `r`): its name, level, payload, and whom it concerns. */
 export interface RelayEvent {
-  e: LogEventName;
+  e: AnyLogEvent;
   l: LogLevel;
   d?: Record<string, unknown>;
   role?: Who | null;
@@ -335,14 +335,14 @@ export class LogCore {
       let kept = 0, dropped = 0;
       for (const x of body.es as unknown[]) {
         const ev = x && typeof x === 'object' ? (x as Record<string, unknown>) : null;
-        if (!ev || !isLogEvent(ev.e) || LOG_EVENTS[ev.e].src !== 'c') { dropped++; continue; }
+        if (!ev || !isLogEvent(ev.e) || ALL_LOG_EVENTS[ev.e].src !== 'c') { dropped++; continue; }
         const l = levelOf(ev.l);
         // (over the write guard: errors only, the rest as a capped day's)
         if (wshed && l !== 3) { dropped++; continue; }
         if (!this.take(`c:${role}:${l === 3 ? 'e' : 'i'}`)) { dropped++; continue; }
         const ct = typeof ev.t === 'number' && Math.abs(ev.t - now) <= DAY ? Math.round(ev.t) : null;
         const q = typeof ev.q === 'number' && Number.isInteger(ev.q) && ev.q >= 0 && ev.q < 1e9 ? ev.q : null;
-        this.insert([this.nextId(), ct, l, ev.e, 'c', role, sid, isLogId(ev.r) ? ev.r : null, q, build, os, JSON.stringify(cleanData(ev.e, ev.d))]);
+        this.insert([this.nextId(), ct, l, ev.e, 'c', role, sid, isLogId(ev.r) ? ev.r : null, q, build, os, JSON.stringify(cleanAnyData(ev.e, ev.d))]);
         kept++;
       }
       this.sql.exec('INSERT INTO batches (b, ts) VALUES (?, ?)', b, now);
@@ -360,7 +360,7 @@ export class LogCore {
       const wshed = this.writes().shed;
       let kept = 0;
       for (const ev of evs) {
-        if (!isLogEvent(ev.e) || LOG_EVENTS[ev.e].src !== 'r') continue;
+        if (!isLogEvent(ev.e) || ALL_LOG_EVENTS[ev.e].src !== 'r') continue;
         const l = levelOf(ev.l);
         // (the record's rows for a request, the room's since it last said: before the cap, so a capped day still
         // counts those it hears)
@@ -371,7 +371,7 @@ export class LogCore {
         if (ev.e === 'room.close') this.wrote('room', Number(ev.d?.rw));
         if ((wshed && l !== 3) || !this.take(`r:${l === 3 ? 'e' : 'i'}`)) continue;
         const role = ev.role === 'A' || ev.role === 'B' || ev.role === 'G' ? ev.role : null;
-        const id = this.nextId(), d = cleanData(ev.e, ev.d);
+        const id = this.nextId(), d = cleanAnyData(ev.e, ev.d);
         this.insert([id, null, l, ev.e, 'r', role, isLogId(ev.sid) ? ev.sid : null, isLogId(ev.rid) ? ev.rid : null, null, null, null, JSON.stringify(d)]);
         if (ev.e === 'cron.backup') this.setBackup({ good: d.ok === true ? id : (this.backup()?.good ?? 0), st: String(d.st ?? '') });
         kept++;

@@ -3,6 +3,7 @@ import { isWho, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import type { Keys } from './auth.ts';
+import type { RelayEvent } from './log.ts';
 import { keepMetrics, MIGRATIONS, SCHEMA } from './storeSchema.ts';
 import type { Bind, Rec, Sql } from './sql.ts';
 
@@ -26,7 +27,7 @@ export interface StoreIO {
    *  (`store.corrupt`), once a request per place. */
   corrupt?(where: string): void;
   /** Events to the log: the stored ledger's (ledgerReady's `ledger.seed`, ledgerCheck's `ledger.drift`, farmKept's `farm.refused`), todoMigrate's `todo.migrate`, 共有's `share.budget`, the money's (finance.ts: `fin.check`, `fin.import`, `fin.pair`). */
-  log?(e: 'ledger.seed' | 'ledger.drift' | 'farm.refused' | 'share' | 'share.budget' | 'todo.migrate' | 'fin.check' | 'fin.import' | 'fin.pair', d: Record<string, string | number | boolean>): void;
+  log?(e: RelayEvent['e'], d: Record<string, string | number | boolean>): void;
   /** A `todo` row was kept (やること's reminders: the object re-arms its alarm, pusher.ts). */
   onTodo?(): void;
   /** The object's small storage (storage.kv): 共有's friends' day (share.ts ShareDay). None: memory only. */

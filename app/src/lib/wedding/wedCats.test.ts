@@ -1,7 +1,7 @@
-// けっこんしき's categories in Japanese (contract/wedCats.ts): the starter list.
+// けっこんしき's categories in Japanese (wedding/wedCats.ts): the starter list.
 import { describe, expect, it } from 'vitest';
 import { boardConfig } from './config.ts';
-import { CATEGORIES } from '#lib/contract/wedCats.ts';
+import { CATEGORIES } from './wedCats.ts';
 
 describe('wedding categories', () => {
   it('the starter list is Japanese (招待客, 手続き)', () => {

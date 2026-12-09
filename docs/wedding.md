@@ -9,7 +9,7 @@ e2e `wedding-board.spec.ts`). Tabs プラン / メモ / 設定.
 - **Plan**: tasks (「準備」 in the copy: 準備を追加, 新しい準備, 削除した準備; never やること, the shared list's name) with a due date, optional start, category and one-level checklist; filters すべて / 期限切れ / もうすぐ
   (≤ 14 days) / あとで / 完了; by month; ＋ in the title bar. Progress is the mean of the tasks'.
 - **Notes**: one shared markdown note; crossed saves show both with これにする and ふたつ合わせる.
-- **Categories** (`lib/contract/wedCats.ts`): a starter list; free text allowed.
+- **Categories** (`lib/wedding/wedCats.ts`): a starter list; free text allowed.
 - **設定:** names, date, time, venue, categories; deleted tasks with 元に戻す and 完全に削除.
 
 ## The record (relay)

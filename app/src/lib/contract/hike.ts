@@ -10,6 +10,7 @@
 import type { Who } from '../types.ts';
 import { isLocalDate, type EventRow } from './api.ts';
 import { BREAKS, cleanLine, STRIP } from './text.ts';
+import { isRec } from './guards.ts';
 import { AHEAD_MS, isInt, isMs, newOpId, only } from './ops.ts';
 import { beats, Book, foldOnce, type Queued, type Verdict } from './book.ts';
 import type { TrackFile } from './hikeTrack.ts';
@@ -197,7 +198,7 @@ export function hikeTrackOf(rows: readonly EventRow[], id: string): TrackFile | 
   } catch {
     return null;
   }
-  const t = typeof d === 'object' && d !== null && !Array.isArray(d) ? hikeTrkOf(d as Rec) : null;
+  const t = isRec(d) ? hikeTrkOf(d) : null;
   if (!t || t.id !== id) return null;
   const { id: _, ...track } = t;
   return track;

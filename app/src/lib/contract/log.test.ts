@@ -2,7 +2,7 @@
 // nothing that could be a key, a health value, a name or a URL in a message or a stack.
 import { describe, expect, it } from 'vitest';
 import { BOOT_DEFAULTS, bootFields, cleanData as cleanPhone, isLogId, isToken, keyedEp, logRoute, logSheetOf, scrubMsg, scrubStack, LOG_EVENTS as PHONE_EVENTS } from './log.ts';
-import { cleanData, LOG_EVENTS, type LogEventName } from './logRelay.ts';
+import { ALL_LOG_EVENTS, cleanAnyData, type AnyLogEvent } from './logRelay.ts';
 
 const KEY = '3f9a'.repeat(16);
 /** What must never come out: a key (whole or a piece), health values, Japanese text, names, a URL's fragment. */
@@ -51,20 +51,20 @@ describe('scrubStack', () => {
 describe('the registry', () => {
   it("is the phones' events (log.ts) and the relay's (logRelay.ts), each name once, a phone's cleaned alike", () => {
     expect(Object.values(PHONE_EVENTS).every((x) => x.src === 'c')).toBe(true);
-    expect(Object.keys(LOG_EVENTS).length).toBeGreaterThan(Object.keys(PHONE_EVENTS).length);
-    for (const e of Object.keys(PHONE_EVENTS) as (keyof typeof PHONE_EVENTS)[]) expect(LOG_EVENTS[e]).toBe(PHONE_EVENTS[e]);
+    expect(Object.keys(ALL_LOG_EVENTS).length).toBeGreaterThan(Object.keys(PHONE_EVENTS).length);
+    for (const e of Object.keys(PHONE_EVENTS) as (keyof typeof PHONE_EVENTS)[]) expect(ALL_LOG_EVENTS[e]).toBe(PHONE_EVENTS[e]);
     const d = { action: 'events', err: 'busy', ms: 123.456, sheet: 'food', x: 1 };
-    expect(cleanPhone('api.fail', d)).toEqual(cleanData('api.fail', d));
+    expect(cleanPhone('api.fail', d)).toEqual(cleanAnyData('api.fail', d));
   });
 });
 
-describe('cleanData', () => {
+describe('cleanAnyData', () => {
   it('keeps only the registry’s fields, each of its kind; every canary everywhere comes out', () => {
     const bad: string[] = [];
-    for (const e of Object.keys(LOG_EVENTS) as LogEventName[]) {
+    for (const e of Object.keys(ALL_LOG_EVENTS) as AnyLogEvent[]) {
       const d: Record<string, unknown> = { key: KEY, weight: 68.4, name: 'Umeko', note: 'Chicken salad', [`sheet:${KEY}`]: 1, 'sheet:鮭': 2 };
-      for (const k of Object.keys(LOG_EVENTS[e].f)) d[k] = k === 'msg' ? `${KEY} 68.4 鮭の塩焼き` : k === 'stack' ? `f@https://x/pair#key=${KEY}:1:2` : KEY;
-      const out = JSON.stringify(cleanData(e, d));
+      for (const k of Object.keys(ALL_LOG_EVENTS[e].f)) d[k] = k === 'msg' ? `${KEY} 68.4 鮭の塩焼き` : k === 'stack' ? `f@https://x/pair#key=${KEY}:1:2` : KEY;
+      const out = JSON.stringify(cleanAnyData(e, d));
       for (const c of leaks(out)) bad.push(`${e}: ${c} in ${out}`);
       if (/weight|name|note|"key"/.test(out)) bad.push(`${e}: unknown field kept: ${out}`);
     }
@@ -72,35 +72,35 @@ describe('cleanData', () => {
   });
 
   it('numbers bounded and rounded, closed sets closed, counters by kind', () => {
-    expect(cleanData('api.fail', { action: 'events', err: 'busy', ms: 123.456, http: Infinity, tries: '3' })).toEqual({ action: 'events', err: 'busy', ms: 123.5 });
-    expect(cleanData('api.fail', { action: 'drop_table', err: 'whatever' })).toEqual({});
+    expect(cleanAnyData('api.fail', { action: 'events', err: 'busy', ms: 123.456, http: Infinity, tries: '3' })).toEqual({ action: 'events', err: 'busy', ms: 123.5 });
+    expect(cleanAnyData('api.fail', { action: 'drop_table', err: 'whatever' })).toEqual({});
     // (every err sync/transport.ts post logs is kept: a timeout's or a resume's was dropped till 2026-11-29)
-    for (const err of ['timeout', 'resumed', 'hidden', 'offline', 'http', 'json', 'busy']) expect(cleanData('api.fail', { action: 'events', err })).toEqual({ action: 'events', err });
-    expect(cleanData('use', { 'sheet:island.food': 2, 'ev:tally': 1, 'x:y': 1, 'route:/tent': 1, 'act:fish': true, 'swallow:tex.idb': 3 })).toEqual({ 'sheet:island.food': 2, 'swallow:tex.idb': 3 });
+    for (const err of ['timeout', 'resumed', 'hidden', 'offline', 'http', 'json', 'busy']) expect(cleanAnyData('api.fail', { action: 'events', err })).toEqual({ action: 'events', err });
+    expect(cleanAnyData('use', { 'sheet:island.food': 2, 'ev:tally': 1, 'x:y': 1, 'route:/tent': 1, 'act:fish': true, 'swallow:tex.idb': 3 })).toEqual({ 'sheet:island.food': 2, 'swallow:tex.idb': 3 });
     // お金's swallowed failures (moneyCache.ts, standalone.svelte.ts pairing, the desk's store, MoneyView's preload)
     const fin = ['fin.idb.open', 'fin.idb.read', 'fin.idb.write', 'fin.idb.drop', 'fin.pair.net', 'fin.pair.reply', 'fin.desk.pair', 'fin.row.json', 'fin.form.chunk'];
     const counts = Object.fromEntries(fin.map((n) => [`swallow:${n}`, 1]));
-    expect(cleanData('use', counts)).toEqual(counts);
+    expect(cleanAnyData('use', counts)).toEqual(counts);
     // (the rooms' swallowed loads: a tent texture that failed, tent/textures.ts)
-    expect(cleanData('use', { 'swallow:tex.tent': 2 })).toEqual({ 'swallow:tex.tent': 2 });
-    expect(cleanData('req', { why: 'pocket short', ms: 1e12 })).toEqual({ ms: 1e7 });
-    expect(cleanData('perf.sheet', { sheet: 'food', first: true, chunk: 12.34, long: 48, title: 'ごはん', sheetName: 'x' })).toEqual({ sheet: 'food', first: true, chunk: 12.3, long: 48 });
-    expect(cleanData('perf.sheet', { sheet: 'island.food' })).toEqual({});
-    expect(cleanData('perf.scan', { frame: 412.3, dec50: 1.84, end: 'read', code: '4902102072618', name: 'コーラ' })).toEqual({ frame: 412.3, dec50: 1.8, end: 'read' });
-    expect(cleanData('perf.food', { set: 'off', ms: 2345.67, file: 'products.json', q: 'ラテ' })).toEqual({ set: 'off', ms: 2345.7 });
-    expect(cleanData('perf.food', { set: 'foods.json' })).toEqual({});
-    expect(cleanData('perf.room', { room: 'home', nav: 301.26, first: 512, models: -1, long: 88, n: 2, who: 'B' })).toEqual({ room: 'home', nav: 301.3, first: 512, models: -1, long: 88, n: 2 });
-    expect(cleanData('perf.room', { room: 'island' })).toEqual({});
-    expect(cleanData('perf.boot', { swUp: 40, swOwn: 212.4, swFresh: 230, swAns: 231, lastC: 'decor/illumi-tree', cardF: 900, cardA: 950, hid: true, url: '/art/x.webp' })).toEqual({ swUp: 40, swOwn: 212.4, swFresh: 230, swAns: 231, lastC: 'decor/illumi-tree', cardF: 900, cardA: 950, hid: true });
-    expect(cleanData('perf.boot', { ents: 4120 })).toEqual({ ents: 4120 });
-    expect(cleanData('storage.use', { shell: 20.1, shellN: 1040.2, artN: 512, shells: 2, ents: 3011, art: 4.4, name: 'island-shell-x' })).toEqual({ shell: 20.1, shellN: 1040.2, artN: 512, shells: 2, ents: 3011, art: 4.4 });
-    expect(cleanData('perf.rest', { ac1: 'tod', aw1: 12, nd1: 'wash' })).toEqual({ ac1: 'tod', aw1: 12, nd1: 'wash' });
-    expect(cleanData('perf.rest', { ac1: 'flowers' })).toEqual({});
+    expect(cleanAnyData('use', { 'swallow:tex.tent': 2 })).toEqual({ 'swallow:tex.tent': 2 });
+    expect(cleanAnyData('req', { why: 'pocket short', ms: 1e12 })).toEqual({ ms: 1e7 });
+    expect(cleanAnyData('perf.sheet', { sheet: 'food', first: true, chunk: 12.34, long: 48, title: 'ごはん', sheetName: 'x' })).toEqual({ sheet: 'food', first: true, chunk: 12.3, long: 48 });
+    expect(cleanAnyData('perf.sheet', { sheet: 'island.food' })).toEqual({});
+    expect(cleanAnyData('perf.scan', { frame: 412.3, dec50: 1.84, end: 'read', code: '4902102072618', name: 'コーラ' })).toEqual({ frame: 412.3, dec50: 1.8, end: 'read' });
+    expect(cleanAnyData('perf.food', { set: 'off', ms: 2345.67, file: 'products.json', q: 'ラテ' })).toEqual({ set: 'off', ms: 2345.7 });
+    expect(cleanAnyData('perf.food', { set: 'foods.json' })).toEqual({});
+    expect(cleanAnyData('perf.room', { room: 'home', nav: 301.26, first: 512, models: -1, long: 88, n: 2, who: 'B' })).toEqual({ room: 'home', nav: 301.3, first: 512, models: -1, long: 88, n: 2 });
+    expect(cleanAnyData('perf.room', { room: 'island' })).toEqual({});
+    expect(cleanAnyData('perf.boot', { swUp: 40, swOwn: 212.4, swFresh: 230, swAns: 231, lastC: 'decor/illumi-tree', cardF: 900, cardA: 950, hid: true, url: '/art/x.webp' })).toEqual({ swUp: 40, swOwn: 212.4, swFresh: 230, swAns: 231, lastC: 'decor/illumi-tree', cardF: 900, cardA: 950, hid: true });
+    expect(cleanAnyData('perf.boot', { ents: 4120 })).toEqual({ ents: 4120 });
+    expect(cleanAnyData('storage.use', { shell: 20.1, shellN: 1040.2, artN: 512, shells: 2, ents: 3011, art: 4.4, name: 'island-shell-x' })).toEqual({ shell: 20.1, shellN: 1040.2, artN: 512, shells: 2, ents: 3011, art: 4.4 });
+    expect(cleanAnyData('perf.rest', { ac1: 'tod', aw1: 12, nd1: 'wash' })).toEqual({ ac1: 'tod', aw1: 12, nd1: 'wash' });
+    expect(cleanAnyData('perf.rest', { ac1: 'flowers' })).toEqual({});
     // a graded sentence: closed sets and counts only, never the sentence (`s`) or the tip
-    expect(cleanData('sg.grade', { layer: 'ai', verdict: 'tip', ms: 1234, takes: 2, edited: true, resaid: false, err: 'timeout', s: 'I like apple.', tip: 'リンゴ' })).toEqual({ layer: 'ai', verdict: 'tip', ms: 1234, takes: 2, edited: true, resaid: false, err: 'timeout' });
-    expect(cleanData('sg.grade', { layer: 'rule', verdict: 'wrong' })).toEqual({});
-    expect(cleanData('perf.sg', { first: 182.44, models: -1, fps: 29.7, p95: 41.2, long: 0, calls: 33, dpr: 1.5, s: 64, seed: 'abcdefghij' })).toEqual({ first: 182.4, models: -1, fps: 29.7, p95: 41.2, long: 0, calls: 33, dpr: 1.5, s: 64 });
-    expect(cleanData('grade', { ms: 1500, inC: 13, ok: true, verdict: 'great', src: 'ai', fixed: 'I like apples.' })).toEqual({ ms: 1500, inC: 13, ok: true, verdict: 'great', src: 'ai' });
+    expect(cleanAnyData('sg.grade', { layer: 'ai', verdict: 'tip', ms: 1234, takes: 2, edited: true, resaid: false, err: 'timeout', s: 'I like apple.', tip: 'リンゴ' })).toEqual({ layer: 'ai', verdict: 'tip', ms: 1234, takes: 2, edited: true, resaid: false, err: 'timeout' });
+    expect(cleanAnyData('sg.grade', { layer: 'rule', verdict: 'wrong' })).toEqual({});
+    expect(cleanAnyData('perf.sg', { first: 182.44, models: -1, fps: 29.7, p95: 41.2, long: 0, calls: 33, dpr: 1.5, s: 64, seed: 'abcdefghij' })).toEqual({ first: 182.4, models: -1, fps: 29.7, p95: 41.2, long: 0, calls: 33, dpr: 1.5, s: 64 });
+    expect(cleanAnyData('grade', { ms: 1500, inC: 13, ok: true, verdict: 'great', src: 'ai', fixed: 'I like apples.' })).toEqual({ ms: 1500, inC: 13, ok: true, verdict: 'great', src: 'ai' });
   });
 
   it('tokens, ids and routes', () => {
@@ -123,7 +123,7 @@ describe('cleanData', () => {
   });
 
   it('fin.import keeps the import\'s counts only; the retired sync\'s fields (sync, changed, stale) are dropped', () => {
-    expect(cleanData('fin.import', { dry: false, sync: true, added: 1, changed: 2, stale: 3, dup: 4, bad: 0, ms: 12 })).toEqual({ dry: false, added: 1, dup: 4, bad: 0, ms: 12 });
+    expect(cleanAnyData('fin.import', { dry: false, sync: true, added: 1, changed: 2, stale: 3, dup: 4, bad: 0, ms: 12 })).toEqual({ dry: false, added: 1, dup: 4, bad: 0, ms: 12 });
   });
 
   it('perf.boot leaves a field out at its usual value; a reader takes BOOT_DEFAULTS for it', () => {
@@ -131,6 +131,6 @@ describe('cleanData', () => {
     const sent = bootFields(r);
     expect(sent).toEqual({ shown: 900, farm: 'late', tx: 3, swCold: false, warm: true });
     expect({ ...BOOT_DEFAULTS, ...sent }).toEqual(r);
-    expect(cleanData('perf.boot', sent)).toEqual(sent);
+    expect(cleanAnyData('perf.boot', sent)).toEqual(sent);
   });
 });
