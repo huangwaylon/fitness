@@ -7,10 +7,8 @@ import { StoreCore } from '../src/store.ts';
 import { BOARD_MAX, boardOpOf, boardPosts, type BoardEntry } from '../../app/src/lib/contract/board.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-02T03:00:00.000Z');
 
 describe('the board in the record', () => {
@@ -18,7 +16,7 @@ describe('the board in the record', () => {
   let notices: Notice[];
   let db: ReturnType<typeof memSql>;
   let store: StoreCore;
-  const open = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n) => notices.push(n) });
+  const open = () => storeOf(db, () => now, { notify: (n) => notices.push(n) });
   beforeEach(() => {
     now = T0;
     notices = [];
@@ -52,7 +50,7 @@ describe('the board in the record', () => {
 
   it('a corrupt stored row is skipped and told to the log (once a request), never silently; the post still goes in', () => {
     const told: string[] = [];
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n) => notices.push(n), corrupt: (w) => void told.push(w) });
+    store = storeOf(db, () => now, { notify: (n) => notices.push(n), corrupt: (w) => void told.push(w) });
     for (const [id, data] of [['bad1', '{"id":"bpost0'], ['bad2', 'null']])
       db.sql.exec("INSERT INTO events (id, at, person, type, data) VALUES (?, '2026-11-02T02:00:00.000Z', 'A', 'board', ?)", id, data);
     expect(post('A', 'bpost009', 'まだ')).toMatchObject({ ok: true });

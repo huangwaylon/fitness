@@ -10,10 +10,8 @@ import { keyOwner } from '../src/auth.ts';
 import { packFold, packList, packRowOf, tripNoteOf, type PackRow, type PackSeed } from '../../app/src/lib/contract/pack.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-06T03:00:00.000Z');
 type W = 'A' | 'B' | 'G';
 
@@ -32,7 +30,7 @@ describe('the packing list in the record', () => {
   let notices: Notice[];
   let db: ReturnType<typeof memSql>;
   let store: StoreCore;
-  const open = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n) => notices.push(n) });
+  const open = () => storeOf(db, () => now, { notify: (n) => notices.push(n) });
   beforeEach(() => {
     now = T0;
     notices = [];

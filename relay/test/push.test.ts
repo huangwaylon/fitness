@@ -12,11 +12,8 @@ import { fireAt } from '../../app/src/lib/contract/todoDue.ts';
 import { memSql } from './sqlite.ts';
 import { fakePushService, phoneKeys, vapidPair, type Phone } from '../../its/worker/test/pushKit.ts';
 import type { Vapid } from '../../its/worker/src/webpush.ts';
+import { KEY_A, KEY_C, keyOf, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
-const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
 type W = 'A' | 'B' | 'G';
 const tokyo = (s: string) => Date.parse(`${s}+09:00`);
 const T0 = tokyo('2026-11-24T08:00');
@@ -64,7 +61,7 @@ describe('the pusher', () => {
     now = T0;
     vi.setSystemTime(now);
     db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    store = storeOf(db, () => now);
     vapid = await vapidPair();
     lines = [];
     phones = [];

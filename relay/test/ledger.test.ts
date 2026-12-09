@@ -8,9 +8,8 @@ import { sellPrice } from '../../app/src/lib/contract/shop.ts';
 import { buyPrice, stockOf } from '../../app/src/lib/contract/stock.ts';
 import { FARM } from '../../app/src/lib/contract/farm.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, keyOf, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
-const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
 type W = 'A' | 'B' | 'G';
 const WHO: W[] = ['A', 'B', 'G'];
 const T0 = Date.parse('2026-11-04T03:00:00.000Z');
@@ -33,7 +32,7 @@ function setup() {
   const box = { now: T0 };
   const db = memSql();
   const logs: { e: string; d: Record<string, unknown> }[] = [];
-  const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (box.now += 10), notify: () => {}, log: (e, d) => logs.push({ e, d }) });
+  const store = storeOf(db, () => (box.now += 10), { log: (e, d) => logs.push({ e, d }) });
   let n = 0;
   const send = (who: W, type: string, data: object) => store.handle({ key: keyOf[who], action: 'event', id: `l${++n}`, type, data }, 100) as Record<string, any>;
   const read = () => store.shop.ledgerRead() as Record<string, any>;

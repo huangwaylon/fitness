@@ -4,9 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SCHEMA_V, StoreCore } from '../src/store.ts';
 import { EVENTS_FROZEN_V, MIGRATIONS, SCHEMA } from '../src/storeSchema.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
 const T0 = Date.parse('2026-11-02T03:00:00.000Z'); // 12:00 Tokyo
 
 let now: number;

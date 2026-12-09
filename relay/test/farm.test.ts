@@ -8,10 +8,8 @@ import { sellPrice } from '../../app/src/lib/contract/shop.ts';
 import { FARM, fieldFromJson, type Plot } from '../../app/src/lib/contract/farm.ts';
 import { gameWet } from '../../app/src/lib/contract/wet.ts';
 import { memSql, noWallets } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 // 2026-11-04 12:00 Tokyo
 const T0 = Date.parse('2026-11-04T03:00:00.000Z');
 const DAY = 86_400_000;
@@ -25,7 +23,7 @@ describe('the shared field in the record', () => {
   let db: ReturnType<typeof memSql>;
   /** The object's start (a deploy, a rollback, a wake) over the same rows. */
   let logged: [string, Record<string, unknown>][] = [];
-  const start = () => { store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 10), notify: () => {}, log: (e, d) => void logged.push([e, d]) }); };
+  const start = () => { store = storeOf(db, () => (now += 10), { log: (e, d) => void logged.push([e, d]) }); };
   beforeEach(() => {
     logged = [];
     now = T0;

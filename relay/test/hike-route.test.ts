@@ -9,11 +9,11 @@ import { fitTrack, trackOf } from '../../app/src/lib/contract/hikeTrack.ts';
 import { yamapImport } from '../../app/src/lib/contract/yamap.ts';
 import { hikeTrkOf } from '../../app/src/lib/contract/hike.ts';
 import { memSql } from './sqlite.ts';
+import { ORIGIN } from './fixtures.ts';
 
 const KEY_A = 'a1'.repeat(32), KEY_B = 'b2'.repeat(32), KEY_C = 'c3'.repeat(32);
 const keys = { KEY_A, KEY_B, KEY_C };
 const T0 = Date.parse('2026-11-20T03:00:00.000Z');
-const ORIGIN = 'https://island-fund.pages.dev';
 const LINK = 'https://yamap.com/activities/123456';
 
 /** An invented climb of `n` points (YAMAP's track answer). */

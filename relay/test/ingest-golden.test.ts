@@ -13,9 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { memSql } from './sqlite.ts';
 import { rowsSince } from '../src/storeRows.ts';
+import { KEY_A, KEY_B } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
 
 let db: ReturnType<typeof memSql>;
 let store: StoreCore;

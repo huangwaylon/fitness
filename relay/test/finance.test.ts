@@ -13,11 +13,8 @@ import { FIN_AUDIENCE, type FinType } from '../../app/src/lib/contract/finSlot.t
 import { EVENT_TYPES } from '../../app/src/lib/contract/api.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, KEYS, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
-const KEYS = { KEY_A, KEY_B, KEY_C };
 const T0 = Date.parse('2026-11-28T03:00:00.000Z');
 const DAY = 86_400_000;
 const FIN = EVENT_TYPES.filter((t) => t.startsWith('fin_'));
@@ -48,7 +45,7 @@ beforeEach(() => {
   notices = [];
   logged = [];
   db = memSql();
-  store = new StoreCore({ sql: db.sql, tx: db.tx, keys: KEYS, now: () => now, notify: (n, g, to) => notices.push([n, g, to]), log: (e, d) => logged.push([e, d]) });
+  store = storeOf(db, () => now, { notify: (n, g, to) => notices.push([n, g, to]), log: (e, d) => logged.push([e, d]) });
 });
 const call = (key: string | undefined, action: string, extra: object = {}) => store.handle({ ...(key ? { key } : {}), action, ...extra }, 100) as Record<string, any>;
 const a = (action: string, extra: object = {}) => call(KEY_A, action, extra);
@@ -433,7 +430,7 @@ describe('fin_log: append-only, in the op’s transaction', () => {
     expect(JSON.parse([...store.dumper.dumpText()].join('')).rows.fin_log).toEqual(dump.fin_log);
     expect((store.dumper.dumpPage({ limit: 1 }) as any).rows.fin_log).toEqual(dump.fin_log);
     const db2 = memSql();
-    const s2 = new StoreCore({ sql: db2.sql, tx: db2.tx, keys: KEYS, now: () => now, notify: () => {} });
+    const s2 = storeOf(db2, () => now);
     expect(s2.load({ rows: dump })).toMatchObject({ ok: true, fin_log: 2, counts: expect.objectContaining({ fin_log: 2 }) });
     expect(s2.load({ rows: dump })).toMatchObject({ ok: true, fin_log: 0 });
     expect(s2.dumper.dump().rows.fin_log).toEqual(dump.fin_log);
@@ -742,7 +739,7 @@ describe('pairing: the edges', () => {
     expect(h).toBe(sha256Hex(`pair|${KEY_A}|${KEY_B}|${raw}`));
     expect(h).not.toBe(sha256Hex(raw));
     expect(redeem('2345-6789')).toEqual({ ok: false, error: 'forbidden', detail: 'code' });
-    const rotated = new StoreCore({ sql: db.sql, tx: db.tx, keys: { ...KEYS, KEY_B: 'e'.repeat(64) }, now: () => now, notify: () => {} });
+    const rotated = storeOf(db, () => now, { keys: { ...KEYS, KEY_B: 'e'.repeat(64) } });
     expect(rotated.handle({ action: 'pairredeem', code: m.code }, 100)).toEqual({ ok: false, error: 'forbidden', detail: 'code' });
     // (a redeem deletes by the hash: the rotated record's miss took nothing; the code still pairs here)
     expect(redeem(m.code)).toEqual({ ok: true, me: 'A', key: KEY_A });
@@ -842,7 +839,7 @@ describe('a record at schema 16 (dump-shaped lines, memos without the Visa prefi
   it('migrates (the links\' index over its lines), loads from its dump, checks clean; its lines read, change and hold their entries', () => {
     // the record at schema 16, its lines (written then by the rules of then)
     const old = memSql();
-    const s0 = new StoreCore({ sql: old.sql, tx: old.tx, keys: KEYS, now: () => now, notify: () => {} });
+    const s0 = storeOf(old, () => now);
     const put = (id: string, type: string, data: Record<string, unknown>, who = 'A') => {
       const at = new Date((now += 1000)).toISOString(), json = JSON.stringify(data);
       old.sql.exec('INSERT INTO ids (id) VALUES (?)', id);
@@ -861,7 +858,7 @@ describe('a record at schema 16 (dump-shaped lines, memos without the Visa prefi
     old.sql.exec("UPDATE meta SET v = '16' WHERE k = 'schema_v'");
     expect(s0.schemaV()).toBe(16);
     // deployed: migration 17 builds the index over the lines there; the nightly check clean
-    const s1 = new StoreCore({ sql: old.sql, tx: old.tx, keys: KEYS, now: () => now, notify: () => {} });
+    const s1 = storeOf(old, () => now);
     expect(s1.schemaV()).toBe(SCHEMA_V);
     expect(s1.fin.linksTo('e1').map((l) => l.line.id)).toEqual([idOf(1)]);
     expect(s1.fin.check()).toMatchObject({ n: 3, drift: false, digest: true, slots: 0, bad: 0, links: { multi: 0, disagree: 0, amt: 0 } });

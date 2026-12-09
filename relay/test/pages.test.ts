@@ -4,16 +4,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { SNAPSHOT_PAGE_MAX, type EventRow, type MetricRow } from '../../app/src/lib/contract/api.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const DAY = 86_400_000;
 
 let now: number;
 let db: ReturnType<typeof memSql>;
 let store: StoreCore;
-const make = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+const make = () => storeOf(db, () => now);
 const call = (key: string, action: string, extra: object = {}) => store.handle({ key, action, ...extra }, 100) as Record<string, any>;
 const a = (action: string, extra: object = {}) => call(KEY_A, action, extra);
 

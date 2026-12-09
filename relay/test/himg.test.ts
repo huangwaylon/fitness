@@ -15,18 +15,15 @@ import { loadPhotosVia } from '../scripts/record/io.ts';
 import { memSql } from './sqlite.ts';
 import { idOf, jpeg, webp } from './imgfix.ts';
 import { fakeGitHub, TOKEN } from './github.ts';
+import { KEY_A, KEY_B, KEY_C, keyOf, ORIGIN, KEYS as keys, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
-const keys = { KEY_A, KEY_B, KEY_C };
-const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
-const ORIGIN = 'https://island-fund.pages.dev';
 const T0 = Date.parse('2026-12-08T03:00:00.000Z');
 
 let now: number, db: ReturnType<typeof memSql>, store: StoreCore, n = 0;
 beforeEach(() => {
   now = T0;
   db = memSql();
-  store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {} });
+  store = storeOf(db, () => now);
 });
 const send = (who: 'A' | 'B' | 'G', type: string, data: object) => store.handle({ key: keyOf[who], action: 'event', id: `e${++n}`, type, data }, 100) as Record<string, unknown>;
 const pic = async (who: 'A' | 'B' | 'G', id: string, o: { full?: Uint8Array; th?: Uint8Array; slug?: string } = {}) => {
@@ -147,7 +144,7 @@ describe('hike_pic and hike_cover in the record', () => {
 
   it('the sweeps tell a stored row that isn’t JSON (rowRec), never skip it silently', () => {
     const told: string[] = [];
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, corrupt: (w) => void told.push(w) });
+    store = storeOf(db, () => now, { corrupt: (w) => void told.push(w) });
     db.sql.exec("INSERT INTO events (id, at, person, type, data, slot) VALUES ('x1', '2026-12-08T00:00:00.000Z', 'A', 'hike_pic', '{nope', 'hike_pic|p1'), ('x2', '2026-12-08T00:00:00.000Z', 'A', 'food_custom', 'nope', 'food_custom|c1')");
     store.imgGc('hike');
     store.imgGc('food');
@@ -163,7 +160,7 @@ describe('hike_pic and hike_cover in the record', () => {
     const img = held();
     expect(img.map((r) => r[2])).toEqual([await idOf(a.full)]);
     const db2 = memSql();
-    const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
+    const fresh = storeOf(db2, () => now);
     expect(fresh.load({ rows: { events: text.rows.events } } as never)).toMatchObject({ ok: true });
     expect(await fresh.imgLoad('hike', { img: [...img, ['x']] })).toMatchObject({ ok: true, added: 1, skipped: 1 });
     expect(await fresh.imgLoad('hike', { img })).toMatchObject({ ok: true, added: 0, had: 1 });
@@ -203,7 +200,7 @@ describe('the nightly bundles (hikeBak.ts)', () => {
     expect(rows).toEqual(held());
     // a restore: the bundles into a fresh record through the admin's himgload
     const db2 = memSql();
-    const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
+    const fresh = storeOf(db2, () => now);
     expect(await loadPhotosVia((b) => fresh.imgLoad('hike', b as never), rows)).toEqual({ added: 3, had: 0, skipped: 0 });
   });
 
@@ -252,7 +249,7 @@ describe('the cap’s check reads one row (img_count)', () => {
     const ins = db.db.prepare("INSERT INTO hike_img (id, who, at, type, bytes) VALUES (?, ?, '2026-12-01T00:00:00.000Z', 'image/jpeg', x'00')");
     for (const who of ['A', 'B', 'G']) for (let i = 0; i < HIMG_LIVE_MAX; i++) ins.run(`${who}${String(i).padStart(31, '0')}`, who);
     db.db.exec("DROP TABLE img_count; UPDATE meta SET v = '19' WHERE k = 'schema_v'");
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {} });
+    store = storeOf(db, () => now);
     expect(counts()).toEqual(truth());
     expect(counts()).toHaveLength(3);
     // before: the cap's count(*) over `who` scanned the whole table

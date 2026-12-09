@@ -5,11 +5,11 @@ import { STT_MAX, STT_MODEL, sttRoute, type SttAi, type SttEnv } from '../src/st
 import { LogCore, type RelayEvent } from '../src/log.ts';
 import { keyOwner } from '../src/auth.ts';
 import { memSql } from './sqlite.ts';
+import { ORIGIN } from './fixtures.ts';
 
 const KEY_A = '3f9a'.repeat(16), KEY_B = 'b2'.repeat(32);
 const keys = { KEY_A, KEY_B, KEY_C: 'c3'.repeat(32) };
 const T0 = Date.parse('2026-11-07T03:00:00.000Z');
-const ORIGIN = 'https://island-fund.pages.dev';
 const SAID = 'I would like a large coffee';
 
 /** A WAV of `n` bytes of samples (a header and silence). */

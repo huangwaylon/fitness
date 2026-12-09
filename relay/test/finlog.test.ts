@@ -14,9 +14,8 @@ import { finDumpCheck, Sha256, sha256Hex } from '../src/finDigest.ts';
 import { FINLOG_PAGE_MAX } from '../../app/src/lib/contract/finance.ts';
 import { memSql } from './sqlite.ts';
 import type { Sql } from '../src/sql.ts';
+import { KEY_A, KEY_B, KEY_C, KEYS, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
-const KEYS = { KEY_A, KEY_B, KEY_C };
 const T0 = Date.parse('2026-11-29T03:00:00.000Z');
 
 type Row = { seq: number; at: string; who: string; type: string; id: string; before: string | null; after: string; g: string | null };
@@ -433,7 +432,7 @@ describe('load: a seq clash is skipped and counted', () => {
     // a 7-element row (a dump before g) equal but for g: no clash; into an empty record its g null
     expect(store.load({ rows: { fin_log: rows.map((r) => r.slice(0, 7)) } })).toMatchObject({ fin_log: 0, fin_clash: 0 });
     const db2 = memSql();
-    const s2 = new StoreCore({ sql: db2.sql, tx: db2.tx, keys: KEYS, now: () => now, notify: () => {} });
+    const s2 = storeOf(db2, () => now);
     expect(s2.load({ rows: { fin_log: [...rows.map((r) => r.slice(0, 7)), [3, rows[0][1], 'B', 'fin_e', 'e3', null, '{}', 7]] } })).toMatchObject({ fin_log: 2, skipped: 1, fin_clash: 0 });
     expect(s2.dumper.dump().rows.fin_log!.map((r) => r[7])).toEqual([null, null]);
   });

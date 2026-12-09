@@ -5,10 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { newPostId } from '../../app/src/lib/contract/board.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-09-01T03:00:00.000Z');
 const DAY = 86_400_000;
 const RICE = { id: 'mext:01088', n: 'こめ 精白米 うるち米 めし', k: 156, p: 2.5, fa: 0.3, c: 37.1, s: 0, u: '1杯' };
@@ -21,7 +19,7 @@ describe('removals expire', () => {
   beforeEach(() => {
     now = T0;
     db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    store = storeOf(db, () => now);
   });
   const call = (key: string, action: string, extra: object = {}) => store.handle({ key, action, ...extra }, 100) as Record<string, any>;
   const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;

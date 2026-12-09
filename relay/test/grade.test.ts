@@ -9,11 +9,11 @@ import { safeTip, TIP_MAX } from '../../app/src/lib/contract/grade.ts';
 import { LogCore, type RelayEvent } from '../src/log.ts';
 import { keyOwner } from '../src/auth.ts';
 import { memSql } from './sqlite.ts';
+import { ORIGIN } from './fixtures.ts';
 
 const KEY_A = '3f9a'.repeat(16), KEY_B = 'b2'.repeat(32), KEY_C = 'c3'.repeat(32);
 const keys = { KEY_A, KEY_B, KEY_C };
 const T0 = Date.parse('2026-11-18T03:00:00.000Z');
-const ORIGIN = 'https://island-fund.pages.dev';
 const SAID = 'I like apple.';
 const ANSWER = { verdict: 'tip', fixed: 'I like apples.', natural: 'I love apples.', also: 'Apples are my favorite.', tip: 'リンゴは s をつけてみてね！', target_used: true };
 

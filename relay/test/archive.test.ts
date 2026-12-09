@@ -9,14 +9,13 @@ import {
   after, ARCHIVE_KEEP, assetName, backoff, due, encrypt, gzip, NO_STATE, openDump, retention, retryAt, RETRY_MAX_MS, RETRY_MIN_MS,
   botAsset, botCount, botDay, runArchive, runBots, slotOf, upload, type ArchiveIO, type ArchiveState, type BotsIO, type GitHub
 } from '../src/archive.ts';
-import { StoreCore } from '../src/store.ts';
 import { LogCore } from '../src/log.ts';
 import { dumpVia } from '../scripts/record/io.ts';
 import { memSql } from './sqlite.ts';
 import { idOf, jpeg } from './imgfix.ts';
 import { fakeGitHub, TOKEN } from './github.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
 const H = 3_600_000;
 /** 03:00 Tokyo on 2026-11-11 (18:00 UTC the 10th) */
 const T3 = Date.parse('2026-11-10T18:00:00Z');
@@ -84,7 +83,7 @@ describe('the dump', () => {
   it('is byte for byte what record.ts dump writes from the admin dump pages, and the record writes nothing', async () => {
     const db = memSql();
     let now = Date.parse('2026-11-01T00:00:00Z');
-    const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    const store = storeOf(db, () => now);
     const metrics: unknown[][] = [], events: unknown[][] = [];
     for (let i = 0; i < 40; i++) {
       const at = new Date(now + i * 60_000).toISOString(), date = `2026-10-${String(10 + (i % 20)).padStart(2, '0')}`;
@@ -121,7 +120,7 @@ describe('the dump', () => {
   it('a row written between its pages is in it once or not at all; a new epoch under it throws', () => {
     const db = memSql();
     let now = Date.parse('2026-11-01T00:00:00Z');
-    const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    const store = storeOf(db, () => now);
     const metrics = Array.from({ length: 10 }, (_, i) => [new Date(now + i * 1000).toISOString(), 'A', `2026-10-${10 + i}`, 'steps', i]);
     store.load({ rows: { metrics, events: [] } });
     now += H;

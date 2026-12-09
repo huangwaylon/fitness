@@ -8,9 +8,8 @@ import { sellPrice } from '../../app/src/lib/contract/shop.ts';
 import { FARM } from '../../app/src/lib/contract/farm.ts';
 import { dumpBeside, dumpCounts, dumpVia, ledgerOnlyOf, loadVia, type DumpRows } from '../scripts/record/io.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, keyOf, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
-const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
 type W = 'A' | 'B' | 'G';
 const T0 = Date.parse('2026-12-01T03:00:00.000Z');
 const D = '2026-12-01';
@@ -19,7 +18,7 @@ const K = sellPrice('bug:common-butterfly')!;
 function record() {
   const box = { now: T0 };
   const db = memSql();
-  const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (box.now += 10), notify: () => {} });
+  const store = storeOf(db, () => (box.now += 10));
   let n = 0;
   const send = (who: W, type: string, data: object) => store.handle({ key: keyOf[who], action: 'event', id: `r${++n}`, type, data }, 100) as Record<string, any>;
   // the admin ops the tool calls, as storeObject.ts dispatches them; the reply through JSON (as over the wire)

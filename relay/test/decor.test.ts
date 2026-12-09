@@ -6,16 +6,14 @@ import { LAYOUT_MAX } from '../../app/src/lib/contract/layout.ts';
 import { buyPrice, stockOf } from '../../app/src/lib/contract/stock.ts';
 import { sellPrice } from '../../app/src/lib/contract/shop.ts';
 import { memSql, noWallets } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-02T03:00:00.000Z');
 
 let now: number;
 let db: ReturnType<typeof memSql>;
 let store: StoreCore;
-const make = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+const make = () => storeOf(db, () => now);
 
 beforeEach(() => {
   now = T0;

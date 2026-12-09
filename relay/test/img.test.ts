@@ -12,10 +12,8 @@ import { foodCustomFold, foodCustomOp, type CustomOp } from '../../app/src/lib/c
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
 import { idOf, jpeg, webp } from './imgfix.ts';
+import { KEY_A, KEY_B, KEY_C, ORIGIN, KEYS as keys, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
-const keys = { KEY_A, KEY_B, KEY_C };
-const ORIGIN = 'https://island-fund.pages.dev';
 const T0 = Date.parse('2026-11-20T03:00:00.000Z');
 
 describe('the bytes (imgCheck)', () => {
@@ -50,7 +48,7 @@ describe('POST /img and GET /img/<id>', () => {
     now = T0;
     logged = [];
     db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {} });
+    store = storeOf(db, () => now);
     const ldb = memSql();
     log = new LogCore({ sql: ldb.sql, tx: ldb.tx, keys, now: () => now });
   });
@@ -127,7 +125,7 @@ describe('the record\'s pictures', () => {
     now = T0;
     notices = [];
     db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: (n) => notices.push(n) });
+    store = storeOf(db, () => now, { notify: (n) => notices.push(n) });
   });
   const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
   let n = 0;
@@ -174,7 +172,7 @@ describe('the record\'s pictures', () => {
     const text = JSON.parse([...store.dumper.dumpText()].join('')) as { rows: { img: unknown[][] } };
     expect(text.rows.img).toEqual(page.img);
     const db2 = memSql();
-    const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
+    const fresh = storeOf(db2, () => now);
     const bad = [...(page.img as unknown[][])[0]];
     bad[4] = b64(jpeg({ seed: 77 })); // (bytes that aren't its id's)
     expect(await fresh.imgLoad('food', { img: [bad, ...(page.img as unknown[][]), 'x'] })).toMatchObject({ ok: true, added: 2, had: 0, skipped: 2 });

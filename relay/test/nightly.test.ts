@@ -5,9 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { isCatchup, PRUNE_BATCH } from '../src/nightly.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
 // 03:00 Tokyo, 2026-11-05
 const T0 = Date.parse('2026-11-04T18:00:00.000Z');
 const H = 3_600_000;

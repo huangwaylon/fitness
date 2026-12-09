@@ -8,10 +8,8 @@ import { buyPrice, stockOf } from '../../app/src/lib/contract/stock.ts';
 import { BUY } from '../../app/src/lib/contract/buyPrices.ts';
 import { TALLY_PAST_DAYS } from '../../app/src/lib/contract/record.ts';
 import { memSql, noWallets } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 // 2026-11-04 12:00 Tokyo
 const T0 = Date.parse('2026-11-04T03:00:00.000Z');
 const D = '2026-11-04';
@@ -24,7 +22,7 @@ describe('the shop in the record', () => {
   beforeEach(() => {
     now = T0;
     const db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 10), notify: () => {} });
+    store = storeOf(db, () => (now += 10));
   });
   const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
   let n = 0;
@@ -247,7 +245,7 @@ describe('the shop’s running ledger (O5)', () => {
   beforeEach(() => {
     now = T0;
     db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 10), notify: () => {} });
+    store = storeOf(db, () => (now += 10));
   });
   let n = 0;
   const batch = (events: { type: string; data: object }[]) =>
@@ -297,7 +295,7 @@ describe('a group of buys (ぜんぶ かう)', () => {
     now = T0;
     notices = 0;
     const db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 10), notify: () => void notices++ });
+    store = storeOf(db, () => (now += 10), { notify: () => void notices++ });
   });
   const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
   type Result = { id: string; ok: boolean; duplicate?: true; at?: string; error?: string; detail?: string };
@@ -402,7 +400,7 @@ describe('英語すごろく’s reward in the record', () => {
   beforeEach(() => {
     now = T0;
     db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 10), notify: () => {} });
+    store = storeOf(db, () => (now += 10));
   });
   const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
   let n = 0;
@@ -474,7 +472,7 @@ describe('a correction (shop_adjust)', () => {
     now = T0;
     notices.length = 0;
     const db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 10), notify: (x) => void notices.push(x as (typeof notices)[number]) });
+    store = storeOf(db, () => (now += 10), { notify: (x) => void notices.push(x as (typeof notices)[number]) });
   });
   const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
   let n = 0;
@@ -530,7 +528,7 @@ describe('a correction (shop_adjust)', () => {
     store.shop.adjust({ id: 'adj-l', who: 'A', v: 700, note: 'kept' });
     const rows = snap('A');
     const db = memSql();
-    const other = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 10), notify: () => {} });
+    const other = storeOf(db, () => (now += 10));
     expect(other.load({ rows: { events: rows } })).toMatchObject({ ok: true, events: 1 });
     expect(foldOf(other, 'A')).toBe(700);
   });

@@ -5,9 +5,8 @@ import { LATE_MARGIN_MS, PAGES_PER_MINUTE, RATE_PER_MINUTE, SCHEMA_V, StoreCore 
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { PRICE_HALVED_MS } from '../../app/src/lib/contract/rules.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
 const T0 = Date.parse('2026-11-02T03:00:00.000Z'); // 12:00 Tokyo
 
 let now: number;

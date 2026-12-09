@@ -12,9 +12,8 @@ import { ipNet } from '../src/gate.ts';
 import { SHARE_GUIDE_SLUGS, SHARE_KINDS, SHARE_LIVE_PER_KIND, SHARE_VISITS_KEPT, type ShareRow, type SharedTrail } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';
 import type { Sql } from '../src/sql.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
-const keys = { KEY_A, KEY_B, KEY_C };
 const T0 = Date.parse('2026-11-20T03:00:00.000Z'); // 12:00 Tokyo
 const MIN = 60_000, DAY = 86_400_000;
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1';
@@ -25,7 +24,7 @@ beforeEach(() => {
   now = T0;
   db = memSql();
   logged = [];
-  store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, log: (e, d) => logged.push([e, d]) });
+  store = storeOf(db, () => now, { log: (e, d) => logged.push([e, d]) });
 });
 
 const api = (key: string, action: string, b: Record<string, unknown> = {}) => store.handle({ key, action, ...b }, 0) as Record<string, any>;
@@ -161,7 +160,7 @@ describe('the visitor’s read', () => {
     expect(rowOf(r.id)).toMatchObject({ views: 2, uniq: 2 });
     expect((db.db.prepare('SELECT count(*) AS n FROM share_seen').get() as { n: number }).n).toBe(1);
     // a restart keeps the day's salt (meta)
-    const again = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {} });
+    const again = storeOf(db, () => now);
     now += MIN * 40;
     expect((await again.share.read({ t: r.token, self: false, ip: '203.0.113.7', ua: IPHONE, cc: 'JP' })).why).toBe('counted');
     expect(rowOf(r.id).uniq).toBe(2);
@@ -367,7 +366,7 @@ describe('the backup', () => {
     expect(text).not.toContain('share_seen');
     expect(text).not.toContain('share_salt');
     const db2 = memSql();
-    const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
+    const fresh = storeOf(db2, () => now);
     expect(fresh.load({ rows: { share: dump.share } })).toMatchObject({ ok: true, share: 2 });
     expect(fresh.load({ rows: { share_visit: dump.share_visit } })).toMatchObject({ ok: true, share_visit: 2 });
     expect(fresh.load({ rows: { share: dump.share, share_visit: dump.share_visit } })).toMatchObject({ ok: true, share: 0, share_visit: 0, skipped: 0 });
@@ -392,12 +391,12 @@ describe('the migration', () => {
   it('a record at the step before (with rows) gains the share tables, its rows untouched', () => {
     const m = memSql();
     // a record made by the relay before step 7: built, then the tables taken away and the mark set back
-    const old = new StoreCore({ sql: m.sql, tx: m.tx, keys, now: () => now, notify: () => {} });
+    const old = storeOf(m, () => now);
     old.handle({ key: KEY_A, action: 'event', id: 'e1', type: 'pref', data: { key: 'sound', value: true } }, 0);
     for (const t of ['share', 'share_visit', 'share_seen']) m.db.exec(`DROP TABLE ${t}`);
     m.db.exec("UPDATE meta SET v = '6' WHERE k = 'schema_v'");
     const events = (m.db.prepare('SELECT count(*) AS n FROM events').get() as { n: number }).n;
-    const s = new StoreCore({ sql: m.sql, tx: m.tx, keys, now: () => now, notify: () => {} });
+    const s = storeOf(m, () => now);
     expect(s.schemaV()).toBe(SCHEMA_V);
     expect(s.dumper.counts()).toMatchObject({ events, share: 0, share_visit: 0 });
     expect((s.handle({ key: KEY_B, action: 'share_make', kind: 'trips', days: 7 }, 0) as { ok: boolean }).ok).toBe(true);
@@ -405,7 +404,7 @@ describe('the migration', () => {
 
   it('step 21 (the user’s call, 2026-12-08): every share, visit and day’s hash deleted, `share` rebuilt without `secret` and `items`; nothing else touched', async () => {
     const m = memSql();
-    const old = new StoreCore({ sql: m.sql, tx: m.tx, keys, now: () => now, notify: () => {} });
+    const old = storeOf(m, () => now);
     old.handle({ key: KEY_A, action: 'event', id: 'e1', type: 'pref', data: { key: 'sound', value: true } }, 0);
     // (the record as step 20 left it: the two columns, links of the old kinds, their visits and hashes)
     m.db.exec('ALTER TABLE share ADD COLUMN secret TEXT; ALTER TABLE share ADD COLUMN items TEXT');
@@ -417,7 +416,7 @@ describe('the migration', () => {
     m.db.prepare('INSERT INTO share_seen (id, h, at) VALUES (?, ?, ?)').run('2'.repeat(16), 'ab', 1);
     m.db.exec("UPDATE meta SET v = '20' WHERE k = 'schema_v'");
     const events = (m.db.prepare('SELECT count(*) AS n FROM events').get() as { n: number }).n;
-    const s = new StoreCore({ sql: m.sql, tx: m.tx, keys, now: () => now, notify: () => {} });
+    const s = storeOf(m, () => now);
     expect(s.schemaV()).toBe(SCHEMA_V);
     for (const t of ['share', 'share_visit', 'share_seen']) expect((m.db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n, t).toBe(0);
     expect((m.db.prepare('PRAGMA table_info(share)').all() as { name: string }[]).map((c) => c.name)).toEqual(['id', 'token', 'kind', 'ref', 'label', 'by', 'at', 'exp', 'off_at', 'views', 'uniq', 'first_at', 'last_at']);
@@ -473,7 +472,7 @@ describe('a `trails` share read live, and its photos (ShareCore.read, ShareCore.
   beforeEach(() => {
     pictures.clear();
     for (const c of 'abcdef12') pictures.set(IMG(c), `bytes ${c}`);
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, log: (e, d) => logged.push([e, d]) });
+    store = storeOf(db, () => now, { log: (e, d) => logged.push([e, d]) });
     // (the record's hike_img, here a map: the test of the table itself is himg.test's)
     (store as unknown as { imgGet: (k: string, id: string) => unknown }).imgGet = (_k: string, id: string) => (pictures.has(id) ? { type: 'image/jpeg', bytes: new TextEncoder().encode(pictures.get(id)) } : null);
   });
@@ -555,10 +554,7 @@ describe('a `trails` share read live, and its photos (ShareCore.read, ShareCore.
 describe('the friends’ day (ShareCore: every share’s reads and photos together, and one share’s)', () => {
   let kv: Map<string, unknown>, puts: number;
   const mk = (dayMax?: number) => {
-    store = new StoreCore({
-      sql: db.sql, tx: db.tx, keys, now: () => now, notify: () => {}, log: (e, d) => logged.push([e, d]), shareDayMax: dayMax,
-      kv: { get: <T,>(k: string) => kv.get(k) as T | undefined, put: (k, v) => (puts++, kv.set(k, structuredClone(v))) }
-    });
+    store = storeOf(db, () => now, { log: (e, d) => logged.push([e, d]), shareDayMax: dayMax, kv: { get: <T,>(k: string) => kv.get(k) as T | undefined, put: (k, v) => (puts++, kv.set(k, structuredClone(v))) } });
   };
   beforeEach(() => {
     kv = new Map();

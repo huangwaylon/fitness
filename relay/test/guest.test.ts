@@ -10,10 +10,8 @@ import { keyOwner } from '../src/auth.ts';
 import { adminSecret } from '../src/sign.ts';
 import type { Notice, ServerMsg } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-02T03:00:00.000Z'); // 12:00 Tokyo
 
 describe('the guest key', () => {
@@ -35,7 +33,7 @@ describe('the record and the guest', () => {
     notices = [];
     forG = [];
     const db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n, guest) => (notices.push(n), forG.push(guest)) });
+    store = storeOf(db, () => now, { notify: (n, guest) => (notices.push(n), forG.push(guest)) });
   });
   const call = (key: string, action: string, extra: object = {}) => store.handle({ key, action, ...extra }, 100) as Record<string, any>;
   const a = (action: string, extra: object = {}) => call(KEY_A, action, extra);
@@ -386,7 +384,7 @@ describe('the layout’s permissions', () => {
   beforeEach(() => {
     now = T0;
     const db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    store = storeOf(db, () => now);
   });
   const call = (key: string, e: object) => store.handle({ key, action: 'event', ...e }, 100) as Record<string, any>;
   let n = 0;

@@ -11,8 +11,8 @@ import { StoreCore } from '../src/store.ts';
 import { parseList } from '../src/places.ts';
 import { memSql } from './sqlite.ts';
 import { idOf, jpeg } from './imgfix.ts';
+import { KEY_A, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
 const FILE = fileURLToPath(import.meta.resolve('./fixtures/dump-golden.json'));
 const PLACES = readFileSync(fileURLToPath(import.meta.resolve('./fixtures/places-list.txt')), 'utf8');
 
@@ -21,7 +21,7 @@ type Golden = { text: string; pages: string[]; all: string; img: string[]; count
 async function filled(): Promise<{ store: StoreCore; tick: (ms: number) => void }> {
   const db = memSql();
   let now = Date.parse('2026-11-01T00:00:00.000Z');
-  const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+  const store = storeOf(db, () => now);
   const iso = (ms: number) => new Date(ms).toISOString();
   const metrics: unknown[][] = [], events: unknown[][] = [];
   for (let i = 0; i < 9; i++) {
@@ -86,7 +86,7 @@ describe('the backup’s format (golden)', () => {
     expect(got.text).toBe(want.text);
     // a load of the text's rows (all but the pictures, which imgload brings) into an empty record: the same dump
     const db = memSql();
-    const fresh = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => Date.parse('2026-11-01T02:00:00.000Z'), notify: () => {} });
+    const fresh = storeOf(db, () => Date.parse('2026-11-01T02:00:00.000Z'));
     const { img, ...rows } = JSON.parse(got.text).rows as Record<string, unknown[]>;
     expect(fresh.load({ rows })).toMatchObject({ ok: true, skipped: 0 });
     expect(await fresh.imgLoad('food', { img })).toMatchObject({ ok: true, added: 3 });

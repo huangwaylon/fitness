@@ -8,10 +8,8 @@ import { migrate } from '../src/todoMigrate.ts';
 import { todoFold, todoItems, todoRowOf, TODO_NOTE, type TodoRow } from '../../app/src/lib/contract/todo.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-20T03:00:00.000Z');
 type W = 'A' | 'B' | 'G';
 
@@ -22,7 +20,7 @@ describe('やること in the record', () => {
   let db: ReturnType<typeof memSql>;
   let store: StoreCore;
   let armed = 0;
-  const open = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n) => notices.push(n), onTodo: () => armed++, log: (e, d) => logged.push([e, d]) });
+  const open = () => storeOf(db, () => now, { notify: (n) => notices.push(n), onTodo: () => armed++, log: (e, d) => logged.push([e, d]) });
   beforeEach(() => {
     now = T0;
     armed = 0;

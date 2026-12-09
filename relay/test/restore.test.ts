@@ -8,10 +8,8 @@ import { StoreCore } from '../src/store.ts';
 import { boardOpOf, boardPosts, type BoardEntry } from '../../app/src/lib/contract/board.ts';
 import { packFold, packRowOf, type PackRow } from '../../app/src/lib/contract/pack.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-06T03:00:00.000Z');
 type W = 'A' | 'B' | 'G';
 
@@ -19,7 +17,7 @@ describe('a dump loads back into an empty record as it was', () => {
   let now: number;
   let db: ReturnType<typeof memSql>;
   let store: StoreCore;
-  const open = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+  const open = () => storeOf(db, () => now);
   beforeEach(() => {
     now = T0;
     db = memSql();
