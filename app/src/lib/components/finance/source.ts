@@ -5,9 +5,8 @@ import { isFinType } from '#lib/contract/finSlot.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import type { Ledger } from '#lib/finance/ledger.ts';
 import type { PersonId } from '#lib/types.ts';
-import type { Locale } from '#lib/i18n/state.svelte.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
-import { t } from '#lib/i18n/index.ts';
+import { t } from './lang.svelte.ts';
 import type { Names } from './view.ts';
 
 export interface MoneySource {
@@ -27,15 +26,10 @@ export interface MoneySource {
   send(type: FinType, data: Record<string, unknown>): boolean;
   /** Read the record again (the header's ↻). */
   refresh(): Promise<void>;
-  /** 設定 → 言語: the member's `locale` pref, the island's 言語 (store/actions setLanguage), and this device's
-   *  (DEVICE.locale: what a launch shows first). */
-  setLanguage(locale: Locale): void;
 }
 
 /** An op of the money's (fin_e, fin_t, …): what お金's queue, its copy and この端末を外す pick out. */
 export const isFinOp = (e: { type: string }): boolean => isFinType(e.type);
-/** The language's pref op (設定 → 言語), which the /money app sends with its own. */
-export const isLocalePref = (e: { type: string; data: Record<string, unknown> }): boolean => e.type === 'pref' && e.data.key === 'locale';
 
 /** 32 random characters: a UUID's hex (without crypto, base 36). */
 const random32 = (): string => globalThis.crypto?.randomUUID?.().replace(/-/g, '') ?? Array.from({ length: 32 }, () => ((Math.random() * 36) | 0).toString(36)).join('');

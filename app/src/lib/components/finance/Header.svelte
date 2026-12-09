@@ -5,7 +5,7 @@
   import type { Balance } from '#lib/finance/balance.ts';
   import type { Snippet } from 'svelte';
   import type { PersonId } from '#lib/types.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import FinIcon from './FinIcon.svelte';
   import { formatYen } from '#lib/finance/money.ts';
   import type { Names } from './view.ts';

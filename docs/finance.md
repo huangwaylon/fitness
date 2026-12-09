@@ -1,9 +1,9 @@
 # お金: the shared money
 
-お金 holds the couple's shared expenses and each member's own bank lines. It has two faces: a phone page in Japanese
+お金 holds the couple's shared expenses and each member's own bank lines. It has two faces: a phone page in its own 言語
 (the island's お金 sheet, and its own home-screen app at `/money/`) and a desk page in English (`/money/` on a window
-900 px or wider with a mouse or trackpad; a wide touch screen gets the phone's). The record (the relay's Durable Object) is the only copy. The old shared-expense app is retired and
-archived. How to run its tools: [finance-runbooks](finance-runbooks.md).
+900 px or wider with a mouse or trackpad; a wide touch screen gets the phone's). The record (the relay's Durable Object) is the only copy.
+How to run its tools: [finance-runbooks](finance-runbooks.md).
 
 | Where | Module |
 |---|---|
@@ -14,7 +14,7 @@ archived. How to run its tools: [finance-runbooks](finance-runbooks.md).
 
 **Words.** Phone: 負担 (share), 支払った人 (payer), キー, ペアリングコード, この端末; the balance from the viewer's side.
 Desk: Expense, Settlement (Settle up), Memo, Paid by, Split, Balance said neutrally (`desk/labels.ts balanceLine`);
-**Not shared** = a bank line kept out (personal or not spending). Shared parts: `finance/lang.ts`.
+**Not shared** = a bank line kept out (personal or not spending). Shared parts: `finance/lang.svelte.ts`.
 
 ## Members only
 One table decides who reads each type: `contract/finSlot.ts FIN_AUDIENCE`. Every read and write rule follows it.
@@ -66,8 +66,7 @@ owner's Mac. Logs carry counts only, never an amount, memo or category (`contrac
 - Money is integer yen. `ps` is the payer's own share in basis points (`FIN_BP` = 100 %); the other person owes the rest.
 - `finSplit(amt, ps)` rounds the payer's part on |amt| and gives the sign back, so it is symmetric around zero: the
   two parts always add up to `amt`, and a refund cancels its expense to the yen.
-- A refund is an expense with a negative `amt`. A settlement is `k: 's'` with `ps` 0: the payer covers none of it, so
-  it needs no special case.
+- A refund is an expense with a negative `amt`. A settlement is `k: 's'` with `ps` 0 (no special case).
 - The balance (`finNet`) is all time, from A's side (positive: B owes A), over every live entry, settlements included.
   Spend figures count expenses only.
 - The config's `split` is each person's default share when they pay; only the payer's is read. The desk writes any
@@ -144,13 +143,14 @@ One screen in two places (`MoneyView.svelte`): the island's お金 sheet (`Money
   by a swipe down (`ui/Sheet swipe`); the expense form is full-screen. 設定 shows the config read only (the desk
   edits it), a pairing code, and its levels (`ui-state/levels.svelte.ts`, full-screen): 定期の支出 → a cost's form,
   and 変更履歴. ‹ goes back one (scroll and focus restored), ✕ closes 設定 from any level.
-- **Dynamic Type:** on an iPhone the text follows the reader's size, on お金's roots only (`fin.css`).
+- **Dynamic Type:** the text follows the reader's size, on お金's roots only (`fin.css`).
 - **Offline:** writes go through `sync/queue.ts`; an offline add waits as 保存中… and goes when back. The /money app
   flushes only its own `fin_*` events (`flush({only})`).
 - **Toasts:** plain while お金 shows (`toasts.plainScope`): no figure, no reaction, at the foot.
 - **アクセントカラー:** the old app's presets, per device (`accent.svelte.ts`).
-- **言語:** 設定's 日本語 | English (`MoneySource.setLanguage`): the island's 言語 (the member's `locale`
-  pref, /money's too) and `DEVICE.locale`. The desk stays English.
+- **言語:** お金 has its own language per device, independent of the island's (設定's 日本語 | English;
+  `lang.svelte.ts`, `DEVICE.moneyLocale`, never synced). First use keeps the app's language then. Its strings, dates
+  and ui parts (`pinLocale`) follow it; on /money the whole page. The desk is English.
 
 ## The /money app
 `/money/` (`routes/money`, `MoneyApp.svelte`) is bare: its own manifest and service worker
@@ -170,7 +170,6 @@ rows, `&as=G` the guest.
 - **Batches** (`batches.ts`, `lib/finance/ops.ts`): any change is ONE `events` group, all or none, at most `BATCH_MAX`
   ops, previewed with its balance move. ⌘Z sends the inverse, skipping slots changed since.
 - **Recurring** (`RecurPanel.svelte`): every cost and a 12-month grid; a due fixed month recorded with a click.
-  Month heads: `monthLabel` (Japanese would read 2027年1月, was 1月 2027).
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`): the owner's lines with status (shared with its split, personal, not
   spending, pending); filtered **Not shared** by default; a month's totals by status and category. In Edit lines
   become shared, personal, not spending or pending, one group each.
@@ -224,8 +223,7 @@ entry's). A drift logs `fin.check` as an error (counts only) and sets `/health/l
   `MONEY_FRESH` for a fresh container. The island carries none of お金 and お金 none of the island; statement readers
   stay with the desk (`lib/deps.test.ts`).
 - **Benches** (`FIN_BENCH=1`): `lib/finance/fold.bench.test.ts` (the fold at 20,000 entries) and
-  `lib/finance/import/stage.bench.test.ts` (prepare and edits over years of lines and full rules); the limits are in
-  each file.
+  `lib/finance/import/stage.bench.test.ts` (years of lines, full rules); the limits in each file.
 - **Rows:** a few dozen written a day; `finlog` reads within `FINLOG_SCAN_MAX` and `FINLOG_PER_MINUTE`.
 
 ## Tests

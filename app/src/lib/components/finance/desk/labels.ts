@@ -1,10 +1,10 @@
-// The money's words: the desk's (English) and the 履歴's fields, which both views show (the phone's in Japanese:
-// ../lang.ts): the balance as a sentence, a field's name and value as the 履歴 and the bulk preview show them. Pure.
+// The money's words: the desk's (English) and the 履歴's fields, which both views show (the phone's in お金's language:
+// ../lang.svelte.ts): the balance as a sentence, a field's name and value as the 履歴 and the bulk preview show them. Pure.
 import { splitText, type FinEntry } from '#lib/contract/finance.ts';
 import { formatYen } from '#lib/finance/money.ts';
 import { monthName } from '#lib/i18n/month.ts';
 import type { PersonId } from '#lib/types.ts';
-import { jaEn } from '../lang.ts';
+import { finLang, jaEn } from '../lang.svelte.ts';
 
 /** The balance (A's side) as the desk says it: "うめ owes ウェイ ¥1,200" (who owes whom), or "All settled up". */
 export function balanceLine(net: number, names: Record<PersonId, string>): string {
@@ -22,7 +22,7 @@ const LABEL_EN: Record<string, string> = { d: 'Date', desc: 'Memo', cat: 'Catego
 export const fieldLabel = (k: string): string => jaEn(LABEL_JA, LABEL_EN)[k] ?? k;
 
 /** A month's short name (1…12; i18n/format monthName's): 3月, Mar; anything else as it is. */
-export const monthWord = (m: number): string => (m >= 1 && m <= 12 ? monthName(m) : String(m));
+export const monthWord = (m: number): string => (m >= 1 && m <= 12 ? monthName(m, { locale: finLang.locale }) : String(m));
 
 /** A field's value for a person to read ('—' for none). `ps` the payer's share (the desk's `payer : other`, 70 : 30); a
  *  share exact (33.33%, never rounded). */

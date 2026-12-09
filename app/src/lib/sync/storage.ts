@@ -104,6 +104,9 @@ export const DEVICE = {
   /** localStorage: the language last shown (`ja` / `en`), so an English launch loads its strings before the first paint
    *  (the `locale` pref stays the truth). */
   locale: 'island.locale',
+  /** localStorage: `ja` / `en`: お金's own language on this device (its 設定 → 言語; moneyLocale), apart from the island's:
+   *  the island's sheet and the /money app share it where they share storage. */
+  moneyLocale: 'island.money.locale',
   /** localStorage: `[text…]`: my own phrases for my villager's balloon, the last few, newest first (world/say.ts). */
   says: 'island.says',
   /** localStorage: `[code…]`: the tent's pieces I picked last, newest first (tent/TentEdit.svelte's さいきん tab). */
@@ -359,6 +362,23 @@ export function readJson<T>(kv: KV | null, k: string): T | null {
 
 /** The language this device last showed (DEVICE.locale): `en`, else `ja`. */
 export const deviceLocale = (): 'ja' | 'en' => (readJson(localKV(), DEVICE.locale) === 'en' ? 'en' : 'ja');
+
+/** お金's language as kept on this device (DEVICE.moneyLocale), else null (never set: /money's launch shows the
+ *  device's language, which its first use then keeps). */
+export function keptMoneyLocale(): 'ja' | 'en' | null {
+  const v = readJson(localKV(), DEVICE.moneyLocale);
+  return v === 'ja' || v === 'en' ? v : null;
+}
+
+/** お金's language on this device. Never set: the device's language (deviceLocale: the island's as last shown) as お金
+ *  is first used, stored at once, so nothing switches under the reader and the island's later 言語 never moves it. */
+export function moneyLocale(): 'ja' | 'en' {
+  const v = keptMoneyLocale();
+  if (v) return v;
+  const now = deviceLocale();
+  writeJson(localKV(), DEVICE.moneyLocale, now);
+  return now;
+}
 
 /** False (and reported) when it could not be stored: the caller keeps it in memory for this session. */
 export function writeJson(kv: KV | null, k: string, v: unknown): boolean {

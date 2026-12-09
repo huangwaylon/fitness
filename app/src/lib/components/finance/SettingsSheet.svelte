@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 設定: アクセントカラー (this phone's), 言語 (the island's own: MoneySource setLanguage), 定期の支出, 変更履歴, the config read-only (edited on the desk), a pairing code
+  // 設定: アクセントカラー (this phone's), 言語 (お金's own, this phone's: lang.svelte.ts), 定期の支出, 変更履歴, the config read-only (edited on the desk), a pairing code
   // for another device (in the island also the home-screen steps and link), and in the /money app この端末を外す.
   // 定期の支出 (and a cost's form over it) and 変更履歴 are levels inside it (ui-state/levels.svelte.ts: ‹ back one, to
   // where it was scrolled and the row that opened it; ✕ closes 設定 from any of them, a cost's form as typed asking
@@ -13,7 +13,8 @@
   import { restoredTemplate, retiredTemplate } from '#lib/finance/recurring.ts';
   import { post } from '#lib/sync/transport.ts';
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
-  import { i18n, t, type Locale } from '#lib/i18n/index.ts';
+  import type { Locale } from '#lib/i18n/index.ts';
+  import { finLang, setFinLang, t } from './lang.svelte.ts';
   import FinSheet from './FinSheet.svelte';
   import FinSegmented from './FinSegmented.svelte';
   import FinIcon from './FinIcon.svelte';
@@ -131,8 +132,8 @@
       <p class="field__hint"><Phrases text={t('fin.set.accentHint')} /></p>
     </div>
 
-    <FinSegmented name="lang" label={t('fin.set.lang')} value={i18n.locale} options={LANGS} attr="fin-lang"
-      onpick={(l) => l !== i18n.locale && src.setLanguage(l)} />
+    <FinSegmented name="lang" label={t('fin.set.lang')} value={finLang.locale} options={LANGS} attr="fin-lang"
+      onpick={(l) => l !== finLang.locale && setFinLang(l)} />
 
     <div class="field">
       <span class="field__label">{t('fin.rec.title')}</span>

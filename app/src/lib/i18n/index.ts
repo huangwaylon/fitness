@@ -96,15 +96,18 @@ export function inLocale<T>(locale: Locale | null, fn: () => T): T {
 }
 
 const PIN = Symbol('i18n.pin');
-/** In a component's script: its subtree in `locale` (the shared parts' scoped() reads it). English's catalog loads now. */
-export function pinLocale(locale: Locale): void {
+type Pin = Locale | (() => Locale);
+/** In a component's script: its subtree in `locale` (the shared parts' scoped() reads it). English's catalog loads now.
+ *  A getter: a language that changes (お金's, components/finance/lang.svelte.ts), read at each call; its owner loads
+ *  English. */
+export function pinLocale(locale: Pin): void {
   setContext(PIN, locale);
   if (locale === 'en') void loadEnglish().catch(() => swallowed('i18n.en'));
 }
 /** In a component's script: t() and `at` (a helper's call) in its subtree's pinned language (pinLocale), else the app's. */
 export function scoped(): { t: (key: string, params?: Params) => string; at: <T>(fn: () => T) => T } {
-  const locale = getContext<Locale | undefined>(PIN) ?? null;
-  const at = <T>(fn: () => T): T => inLocale(locale, fn);
+  const pin = getContext<Pin | undefined>(PIN);
+  const at = <T>(fn: () => T): T => inLocale(typeof pin === 'function' ? pin() : (pin ?? null), fn);
   return { t: (key, params) => at(() => t(key, params)), at };
 }
 

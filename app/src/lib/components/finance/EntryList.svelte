@@ -9,7 +9,7 @@
   import type { DayGroup } from '#lib/finance/balance.ts';
   import type { FinDraft } from '#lib/finance/recurring.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { i18n, t } from '#lib/i18n/index.ts';
+  import { finLang, t } from './lang.svelte.ts';
   import FinIcon from './FinIcon.svelte';
   import EntryMeta from './EntryMeta.svelte';
   import { dayLabel, titleOf, type People } from './view.ts';
@@ -98,7 +98,7 @@
 {:else}
   <div data-fin-list {@attach rowSwipe}>
     {#if recurring}{@render section(t('fin.list.recurring'), recurring.total, recurring.entries, { 'data-fin-recurring': '' }, true, recurring.unpaid)}{/if}
-    {#each groups as g (g.d)}{@render section(dayLabel(g.d, today, labels, i18n.locale), g.total, g.entries, { 'data-fin-day': g.d }, false, [])}{/each}
+    {#each groups as g (g.d)}{@render section(dayLabel(g.d, today, labels, finLang.locale), g.total, g.entries, { 'data-fin-day': g.d }, false, [])}{/each}
   </div>
 {/if}
 

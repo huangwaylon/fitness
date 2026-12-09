@@ -5,7 +5,7 @@
   import Phrases from '../ui/Phrases.svelte';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import { donutSlices, PEOPLE_AB, type People } from './view.ts';
 
   interface Props {

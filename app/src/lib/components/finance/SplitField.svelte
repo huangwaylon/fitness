@@ -5,7 +5,7 @@
   import { finSplit } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import FinSegmented from './FinSegmented.svelte';
   import type { People } from './view.ts';
   import { partnerOf } from '#lib/types.ts';

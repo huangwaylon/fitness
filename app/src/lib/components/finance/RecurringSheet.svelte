@@ -5,7 +5,7 @@
   import type { FinTemplate } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import { isRetired, recurringRows, type Ids } from '#lib/finance/recurring.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { finLang, t } from './lang.svelte.ts';
   import FinIcon from './FinIcon.svelte';
   import type { People } from './view.ts';
   import { monthHeading } from '#lib/i18n/month.ts';
@@ -24,7 +24,7 @@
 </script>
 
 <div class="stack" data-fin-recur>
-  <p class="field__hint"><Phrases text={t('fin.rec.hint', { month: monthHeading(month, thisMonth) })} /></p>
+  <p class="field__hint"><Phrases text={t('fin.rec.hint', { month: monthHeading(month, thisMonth, finLang.locale) })} /></p>
   {#if rows.length}
     <ul>
       {#each rows as r (r.template.id)}

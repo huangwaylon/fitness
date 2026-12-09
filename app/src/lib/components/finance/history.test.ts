@@ -4,7 +4,7 @@
 // CSV's table (formula-safe through exportRows.ts).
 import { describe, expect, it } from 'vitest';
 import type { FinEntry, FinLogRow as LogRow } from '#lib/contract/finance.ts';
-import { applyLocale } from '#lib/i18n/state.svelte.ts';
+import { finLang } from './lang.svelte.ts';
 import { toCsv } from './desk/exportRows.ts';
 import {
   changeLine, changeOf, feedGroups, FEED_START, fieldDiffs, groupLine, groupsOf, historyTable, logError, monthWindow, netText, readFeed, whenText, whoName, type Change, type LogPage
@@ -86,14 +86,14 @@ describe('batches', () => {
     const desk = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiX-0', who: 'B' })), ch(row(null, e({ id: 'b' }), { g: 'dkiX-0', who: 'B' }))]);
     expect([desk[0].kind, groupLine(desk[0], names), whoName(desk[0].who, names)]).toEqual(['import', '取り込み 2件', 'うめ']);
     // (the desk's English: the same groups)
-    applyLocale('en');
+    finLang.desk = true;
     expect([groupLine(undo1[0], names), groupLine(undo2[0], names), groupLine(desk[0], names)])
       .toEqual(['Undo: スーパー ¥3,400 → ¥3,200', 'Undo (2)', 'Import 2']);
     // an import's bank lines (`fin_b`) said apart from its entries, their subject the memo
     const mixed = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiY-0', who: 'A' })), ch(row(null, { id: 'A:x1', acct: 'sony', d: '2026-11-03', yen: -500, bal: 1000, memo: 'OK STORE' }, { g: 'dkiY-0', who: 'A', type: 'fin_b' }))]);
     expect(groupLine(mixed[0], names)).toBe('Import 1 · 1 bank lines');
     expect(changeLine(mixed[0].rows[1], names)).toBe('OK STORE added');
-    applyLocale('ja');
+    finLang.desk = false;
     expect(groupLine(mixed[0], names)).toBe('取り込み 1件・明細 1件');
     // (a desk's one-cell edit is a batch of one: its line)
     expect(groupsOf([ch(row(e(), e({ amt: 1 }), { g: 'dke1', who: 'A' }))])[0].kind).toBe('single');
@@ -167,9 +167,9 @@ describe('the export', () => {
     const g = groupsOf([ch(row(e({ id: 'a', desc: '=SUM(A1)' }), e({ id: 'a', desc: '=SUM(A1)', cat: 'X' }), { g: 'dkb1', who: 'A' })),
       ch(row(e({ id: 'b' }), e({ id: 'b', cat: 'X' }), { g: 'dkb1', who: 'A' })), ch(row(e({ id: 'c' }), e({ id: 'c', del: 3 }), { who: 'B' }))]);
     // (the desk's: in English, as the desk is)
-    applyLocale('en');
+    finLang.desk = true;
     const t = historyTable(g, names);
-    applyLocale('ja');
+    finLang.desk = false;
     expect(t[0]).toEqual(['When', 'Who', 'Batch', 'Kind', 'ID', 'Subject', 'Change', 'Balance effect (A side)', 'Group']);
     expect(t[1]).toEqual(['2026-11-28 21:04', 'ウェイ', 'Bulk change (2)', 'Entry', 'a', '=SUM(A1)', 'Category: Groceries → X', 0, 'dkb1']);
     expect(t[3]).toEqual(['2026-11-28 21:04', 'うめ', '', 'Entry', 'c', 'スーパー', 'deleted', -1600, '']);

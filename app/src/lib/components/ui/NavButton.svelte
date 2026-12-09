@@ -9,7 +9,9 @@
   // a map or the world (a map screen's ‹ ✕, a room's 「‹ しま」 pill); never in a title bar.
   //   <NavButton kind="close" onclick={…} />   <NavButton kind="back" text="しま" to="しま" float onclick={…} />
   //   <NavButton kind="tool" icon="gear" label="設定" sfx="open" onclick={…} />
-  import { t } from '#lib/i18n/index.ts';
+  import { scoped } from '#lib/i18n/index.ts';
+  // (a part pinned to its own language, お金's, holds its strings in it: i18n pinLocale)
+  const { t } = scoped();
   import Icon, { type IconName } from './Icon.svelte';
 
   interface Props {

@@ -6,7 +6,9 @@
   // by default); `sfx` the verb's (default confirm). Everything else is Sheet's (title, name, cream, bare, onclose…).
   //   <ConfirmSheet bind:open name="gym.stop" title={…} verb={t('gym.ctl.stop')} danger focusNo onyes={…}><p>…</p></ConfirmSheet>
   import type { ComponentProps } from 'svelte';
-  import { t } from '#lib/i18n/index.ts';
+  import { scoped } from '#lib/i18n/index.ts';
+  // (a part pinned to its own language, お金's, holds its strings in it: i18n pinLocale)
+  const { t } = scoped();
   import Sheet from './Sheet.svelte';
 
   type SheetProps = ComponentProps<typeof Sheet>;

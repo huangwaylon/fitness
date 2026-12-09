@@ -39,6 +39,11 @@ describe('monthLabel, monthName and monthHeading (one spelling: health, 記録, 
     expect([monthHeading('2026-11', '2026-12'), monthHeading('2025-11', '2026-12')]).toEqual(['November', 'November 2025']);
     setLocale('ja');
   });
+  it('a part’s own language (お金’s) over the app’s: `locale`', () => {
+    setLocale('ja');
+    expect([monthHeading('2025-11', '2026-12', 'en'), monthLabel('2027-03', { locale: 'en' }), monthName(3, { locale: 'en' })]).toEqual(['November 2025', 'Mar 2027', 'Mar']);
+    expect(i18n.locale).toBe('ja');
+  });
 });
 
 describe('untilDate (a link\'s expiry)', () => {

@@ -11,7 +11,7 @@
   import { recordableEntry, unpaidRecurring, type FinDraft } from '#lib/finance/recurring.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { finLang, t } from './lang.svelte.ts';
   import Lazy from '../ui/Lazy.svelte';
   import Header from './Header.svelte';
   import MonthNav from './MonthNav.svelte';
@@ -136,7 +136,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (watches which control opened a sheet) -->
-<div class="fin mv" data-money data-fin-accent={finAccent.current} bind:this={root} onclickcapture={(e) => (pressed = e.target instanceof Element ? e.target.closest<HTMLElement>('button, summary, [tabindex]') : null)}>
+<div class="fin mv" lang={finLang.locale} data-money data-fin-accent={finAccent.current} bind:this={root} onclickcapture={(e) => (pressed = e.target instanceof Element ? e.target.closest<HTMLElement>('button, summary, [tabindex]') : null)}>
   <!-- The status bar's band (--fin-top: the safe area, the island's --ui-top): solid お金's ground over whatever
        scrolls, so iOS 27's top-edge blur of a Home Screen app has an opaque bar to stop at (WebKit bug 329103) -->
   <div class="topband" aria-hidden="true"></div>

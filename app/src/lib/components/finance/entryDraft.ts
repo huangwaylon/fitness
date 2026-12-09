@@ -9,8 +9,7 @@ import { parseYen, percentBp } from '#lib/finance/money.ts';
 import { defaultSplitFor, EVEN, percentOf } from '#lib/finance/split.ts';
 import type { FinDraft } from '#lib/finance/recurring.ts';
 import type { PersonId } from '#lib/types.ts';
-import { t } from '#lib/i18n/index.ts';
-import '#lib/i18n/money.ts';
+import { t } from './lang.svelte.ts';
 
 /** The split control's state: `default` follows the payer's configured share (a template's only), `even`
  *  half, `custom` a percentage of the PAYER's share (`ps`: its basis points, exact: an imported 33.3 % stays so until

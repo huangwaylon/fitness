@@ -4,7 +4,7 @@
   import type { FinEntry } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { i18n, t } from '#lib/i18n/index.ts';
+  import { finLang, t } from './lang.svelte.ts';
   import FinIcon from './FinIcon.svelte';
   import EntryMeta from './EntryMeta.svelte';
   import { dayLabel, titleOf, type People } from './view.ts';
@@ -23,7 +23,7 @@
         <li class="entry" class:entry--settlement={e.k === 's'} data-fin-gone={e.id}>
           <span class="entry__main">
             <span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span>
-            <span class="entry__meta"><EntryMeta entry={e} {me} {people} date={dayLabel(e.d, today, labels, i18n.locale)} /></span>
+            <span class="entry__meta"><EntryMeta entry={e} {me} {people} date={dayLabel(e.d, today, labels, finLang.locale)} /></span>
           </span>
           <span class="entry__amount tnum">{formatYen(e.amt)}</span>
           <button type="button" class="fbtn fbtn--sm fbtn--ghost" aria-label={t('fin.del.restoreEntry', { description: title })} data-fin-restore={e.id} data-sfx="undo"

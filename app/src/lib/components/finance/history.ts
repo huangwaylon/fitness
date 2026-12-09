@@ -7,7 +7,7 @@ import { formatYen } from '#lib/finance/money.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import type { PersonId } from '#lib/types.ts';
 import { fieldLabel, fieldValue } from './desk/labels.ts';
-import { jaEn } from './lang.ts';
+import { jaEn } from './lang.svelte.ts';
 import { HISTORY_KIND, kindOf } from './desk/batchKind.ts';
 import type { Cell } from './desk/exportRows.ts';
 

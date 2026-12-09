@@ -12,7 +12,7 @@
   import { defaultSplitFor } from '#lib/finance/split.ts';
   import { FIN_DESC, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import FinSheet from './FinSheet.svelte';
   import FinSegmented from './FinSegmented.svelte';
   import CategoryField from './CategoryField.svelte';

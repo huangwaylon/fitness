@@ -2,14 +2,16 @@
   // お金's own app (/money/, docs/finance.md "The /money app"): the home screen's お金, bare (no island, no app shell):
   // MoneyView (no ✕) over its own money (standalone.svelte.ts); its 設定 holds a pairing code for another device and
   // この端末を外す. Before a key: the pairing (MoneyPair); the guest's: メンバー専用 and the way back to the island.
+  // The whole page in お金's language (lang.svelte.ts: nothing of the island's shows here; routes/+layout.ts reads it at
+  // launch).
   import { onMount } from 'svelte';
-  import '#lib/i18n/money.ts';
   import Lazy from '../ui/Lazy.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import MoneyView from './MoneyView.svelte';
   import { standaloneMoney as money } from './standalone.svelte.ts';
   import { registerMoneySw } from '#lib/ui-state/moneySw.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { finLang, t } from './lang.svelte.ts';
+  import { setLocale } from '#lib/i18n/index.ts';
   import { resolve } from '$app/paths';
   import { PEOPLE } from '#lib/config/people.ts';
   import { finAccent } from './accent.svelte.ts';
@@ -19,6 +21,7 @@
     void money.start();
     void registerMoneySw();
   });
+  $effect(() => setLocale(finLang.locale));
   // the shell's static first frame (skeleton.ts) goes as this screen's own is in, in the same frame
   $effect(() => {
     if (money.state !== 'loading') document.getElementById(MONEY_SKELETON_ID)?.remove();

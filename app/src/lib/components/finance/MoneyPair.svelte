@@ -9,7 +9,7 @@
   import './fin-palette.css';
   import './fin.css';
   import { withKeyboardInset } from '../ui/keyboardInset.svelte.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import { caught } from '#lib/quiet.ts';
 
   let mode = $state<'code' | 'key'>('code');

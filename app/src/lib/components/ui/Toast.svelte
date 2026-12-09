@@ -17,7 +17,9 @@
   // `plain` (toasts.plain: お金's screens): no figure, no reaction, no kit asked for; お金's colours (fin-palette.css on
   // the banner) and the system font; at the foot as the snackbar is (docs/finance.md "Toasts").
   import { islandKit, wantIslandKit } from './islandKit.svelte.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { scoped } from '#lib/i18n/index.ts';
+  // (a part pinned to its own language, お金's, holds its strings in it: i18n pinLocale)
+  const { t } = scoped();
   import Phrases from './Phrases.svelte';
   import { staticUrl } from '#lib/staticUrl.ts';
 

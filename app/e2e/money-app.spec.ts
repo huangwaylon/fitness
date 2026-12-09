@@ -3,7 +3,8 @@
 // px; on a record of its own (e2e/record.ts, the relay's real code): a one-time code from the island pairs it, and an
 // add made with the relay out of reach waits in the queue (保存中…) and goes once it's back; the pairing's refusals
 // (busy, a wrong key, the guest's); in a browser tab, another person's island key replaced only when they say so; a paired launch opens on its copy, offline too; two phones recording one month's
-// cost are one entry; a refused op is said; 設定's code and its 5 minutes. The store's rules behind these (the
+// cost are one entry; a refused op is said; 設定's code and its 5 minutes; 設定 → 言語, お金's own (the island's apart,
+// both ways). The store's rules behind these (the
 // pairing's replies, paging, epochs, この端末を外す in the home-screen app): components/finance/standalone.svelte.test.ts.
 // WebKit taps, Chromium clicks.
 import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
@@ -265,13 +266,30 @@ test("設定's pairing code: none while the relay is out of reach; after its 5 m
   await ctx.close();
 });
 
-test('設定 → 言語 in the home-screen app: English at once and after a reload, sent as the member’s language (the island’s 設定 reads English); the island’s 日本語 back in /money', async ({ browser }) => {
+/** お金's 言語 (localStorage island.money.locale) and the island's kept one (island.locale, as its pref). */
+const langs = (page: Page) => page.evaluate(() => ({ money: localStorage.getItem('island.money.locale'), island: localStorage.getItem('island.locale') }));
+/** お金's 設定 → 言語, `id`'s choice. */
+const finLang = (page: Page, id: 'ja' | 'en') => page.locator(`[data-fin-sheet="money.settings"] [data-fin-lang="${id}"]`);
+/** The island's 設定 → 言語 set to `l`, its sheet closed after. */
+async function islandLang(page: Page, l: 'ja' | 'en') {
+  await fromMenu(page, 'settings', how);
+  await page.locator('dialog[open] select[data-pick="lang"]').selectOption(l);
+  await expect(page.locator('html')).toHaveAttribute('lang', l);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open] [data-settings]')).toHaveCount(0);
+}
+/** A phone on its own record as A, the island's world unrendered (only its 設定 and お金 are read). */
+async function paired(browser: Browser) {
   const record = newRecord();
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
-  // (the island's world unrendered: only its 設定 is read)
   await ctx.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await record.pair(ctx, 'A');
-  const page = await ctx.newPage();
+  return { record, ctx, page: await ctx.newPage() };
+}
+const localePrefs = (record: ReturnType<typeof newRecord>) => record.sent.filter((s) => s.type === 'pref' && s.data.key === 'locale' && s.ok).map((s) => s.data.value);
+
+test('設定 → 言語 in the home-screen app: お金’s own, English at once and after a reload; the island’s language untouched, nothing sent', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
   /** A screenshot (SHOTS set): the sheet settled, `show` centred in it. */
   async function shot(name: string, show?: Locator) {
     if (!process.env.SHOTS) return;
@@ -283,41 +301,105 @@ test('設定 → 言語 in the home-screen app: English at once and after a relo
   await ready(page);
   // the band: the balance, ↻ and ⚙ (no ＋: the page's 支出を追加 adds)
   await expect(page.locator('.app__header button')).toHaveCount(2);
-  await shot('band');
+  // (its first use keeps the app's language then: Japanese)
+  const before = await langs(page);
+  expect(before.money).toBe('"ja"');
   await press(page.locator('[data-fin-settings]'));
   const sheet = page.locator('[data-fin-sheet="money.settings"]');
-  const lang = (id: string) => sheet.locator(`[data-fin-lang="${id}"]`);
   await expect(sheet.getByRole('radiogroup', { name: '言語' })).toBeVisible();
-  await expect(lang('ja').locator('input')).toBeChecked();
+  await expect(finLang(page, 'ja').locator('input')).toBeChecked();
   await shot('settings-ja', sheet.getByRole('radiogroup', { name: '言語' }));
-  await press(lang('en'));
+  await press(finLang(page, 'en'));
   await expect(sheet.locator('.navbar h2')).toHaveText('Settings');
   await expect(sheet.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
-  await expect(lang('en').locator('input')).toBeChecked();
+  await expect(sheet.locator('[data-nav-close]')).toHaveAccessibleName('Close');
+  await expect(finLang(page, 'en').locator('input')).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await shot('settings-en', sheet.getByRole('radiogroup', { name: 'Language' }));
-  // the member's language pref on the record, and this device's
-  await expect.poll(() => record.sent.filter((s) => s.type === 'pref' && s.data.key === 'locale' && s.data.value === 'en' && s.ok).length).toBe(1);
-  expect(await page.evaluate(() => localStorage.getItem('island.locale'))).toBe('"en"');
+  // this device's お金 only: the island's kept language as it was
+  expect(await langs(page)).toEqual({ money: '"en"', island: before.island });
   // kept: a launch opens in English
   await page.reload();
   await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('[data-fin-settings]')).toHaveAccessibleName('Settings');
   await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
-  await press(page.locator('[data-fin-settings]'));
-  await expect(lang('en').locator('input')).toBeChecked();
-  // the island's 設定 → 言語 reads the same; set back to 日本語 there, /money opens in Japanese
+  await expect(page.locator('.month-nav__label')).toHaveText(/^[A-Z][a-z]+( \d{4})?$/);
+  // the island stays Japanese: its 設定 reads 日本語; no language pref was sent
   await page.goto('');
   await islandUp(page);
-  await fromMenu(page, 'settings', how);
-  const select = page.locator('dialog[open] select[data-pick="lang"]');
-  await expect(select).toHaveValue('en');
-  await select.selectOption('ja');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('island.locale'))).toBe('"ja"');
-  await page.goto('money/');
+  await fromMenu(page, 'settings', how);
+  await expect(page.locator('dialog[open] select[data-pick="lang"]')).toHaveValue('ja');
+  expect(localePrefs(record)).toEqual([]);
+  expect((await langs(page)).money).toBe('"en"');
+  await ctx.close();
+});
+
+test('お金’s first use keeps the app’s language then (the island’s English: お金 in English); the island’s switch after never moves it', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('island.locale') ?? localStorage.setItem('island.locale', '"en"'));
+  await page.goto(`money/?demo&date=${DATE}`);
   await ready(page);
-  await expect(page.locator('[data-fin-settings]')).toHaveAccessibleName('設定');
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  expect(await langs(page)).toEqual({ money: '"en"', island: '"en"' });
+  await page.evaluate(() => localStorage.setItem('island.locale', '"ja"'));
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('the island and お金 each keep their own language: neither switch moves the other, open or after a reload', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
+  const money = page.locator('dialog[open] [data-money]');
+  const openMoney = async () => (await fromMenu(page, 'money', how), await expect(money).toBeVisible());
+  const closeMoney = async () => (await press(page.locator('[data-fin-close]')), await expect(money).toHaveCount(0));
+  await page.goto('');
+  await islandUp(page);
+  // お金's first use: the island's Japanese, kept
+  await openMoney();
+  await expect(page.locator('[data-fin-add]')).toHaveText('支出を追加');
+  await closeMoney();
+  expect((await langs(page)).money).toBe('"ja"');
+  // the island in English: お金 stays Japanese, the ui parts in it too (its ✕)
+  await islandLang(page, 'en');
+  await openMoney();
+  await expect(money).toHaveAttribute('lang', 'ja');
+  await expect(page.locator('[data-fin-add]')).toHaveText('支出を追加');
+  await expect(page.locator('[data-fin-close]')).toHaveAccessibleName('お金を閉じる');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  // お金 set to English in its sheet: the island stays English
+  await press(page.locator('[data-fin-settings]'));
+  await press(finLang(page, 'en'));
+  await expect(page.locator('[data-fin-sheet="money.settings"] .navbar h2')).toHaveText('Settings');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await closeMoney();
+  // the island back to 日本語: お金 stays English, its sheets' ui parts too; the page's language the island's
+  await islandLang(page, 'ja');
+  await openMoney();
+  await expect(money).toHaveAttribute('lang', 'en');
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await expect(page.locator('[data-fin-close]')).toHaveAccessibleName('Close Money');
+  await expect(page.locator('.month-nav__label')).toHaveText(/^[A-Z][a-z]+( \d{4})?$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await press(page.locator('[data-fin-settings]'));
+  await expect(page.locator('[data-fin-sheet="money.settings"] [data-nav-close]')).toHaveAccessibleName('Close');
+  await page.keyboard.press('Escape');
+  await closeMoney();
+  expect(await langs(page)).toEqual({ money: '"en"', island: '"ja"' });
+  // after a reload: the island Japanese, お金 English
+  await page.reload();
+  await islandUp(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await fromMenu(page, 'settings', how);
+  await expect(page.locator('dialog[open] select[data-pick="lang"]')).toHaveValue('ja');
+  await page.keyboard.press('Escape');
+  await openMoney();
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  // the record's language pref: the island's two switches only, none of お金's
+  expect(localePrefs(record)).toEqual(['en', 'ja']);
   await ctx.close();
 });
 

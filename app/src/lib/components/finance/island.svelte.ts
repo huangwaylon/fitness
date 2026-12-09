@@ -6,8 +6,6 @@ import { localDateAt } from '#lib/time/dates.ts';
 import { finFold } from '#lib/finance/fold.ts';
 import { ledgerOf } from '#lib/finance/ledger.ts';
 import { week } from '#lib/store/week.svelte.ts';
-import { setLanguage } from '#lib/store/actions.ts';
-import type { Locale } from '#lib/i18n/state.svelte.ts';
 import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 import type { PersonId } from '#lib/types.ts';
 import { PEOPLE } from '#lib/config/people.ts';
@@ -46,10 +44,6 @@ class IslandMoney implements MoneySource {
   }
   refresh(): Promise<void> {
     return week.refresh();
-  }
-  /** The island's own 言語 (設定 → 言語): the pref, and the store writes DEVICE.locale as the view follows. */
-  setLanguage(locale: Locale): void {
-    setLanguage(locale);
   }
 }
 

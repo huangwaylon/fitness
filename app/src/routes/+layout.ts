@@ -1,7 +1,7 @@
 // Client-rendered PWA: the browser computes the week from the record's snapshot (lib/model).
 import { loadEnglish, setLocale } from '#lib/i18n/index.ts';
-import { DEVICE, clearRetired, deviceLocale, getKey, localKV, readJson } from '#lib/sync/storage.ts';
-import { isBare, routeOf } from '#lib/ui-state/paths.ts';
+import { DEVICE, clearRetired, deviceLocale, getKey, keptMoneyLocale, localKV, readJson } from '#lib/sync/storage.ts';
+import { isBare, isMoney, routeOf } from '#lib/ui-state/paths.ts';
 import { resolve } from '$app/paths';
 import type { LayoutLoad } from './$types';
 import { quiet } from '#lib/quiet.ts';
@@ -22,10 +22,11 @@ if (readJson(localKV(), DEVICE.hikeNow) !== null) void import('#lib/components/h
 export const ssr = false;
 export const prerender = false;
 
-/** A phone last shown in English loads its strings before the first paint (no flash of Japanese). On the island, the
- *  3D island's chunk (three.js and its scene) is asked for now, while the page reads the week from IndexedDB (the
- *  island scene imports it only once the week is in: the same import, already on its way), and its ground's fields;
- *  only when this launch opens the island (ui-state/boot.ts: the demo or a paired phone, not one going to /pair). */
+/** A phone last shown in English (/money: お金 in English) loads its strings before the first paint (no flash of
+ *  Japanese). On the island, the 3D island's chunk (three.js and its scene) is asked for now, while the page reads the
+ *  week from IndexedDB (the island scene imports it only once the week is in: the same import, already on its way), and
+ *  its ground's fields; only when this launch opens the island (ui-state/boot.ts: the demo or a paired phone, not one
+ *  going to /pair). */
 export const load: LayoutLoad = async ({ url, untrack }) => {
   // a paired phone's record from IndexedDB now, while the page's chunks load and the layout mounts (store/live.ts
   // reads the same promise: its first paint comes off the cache read already done, not one started at the mount; the
@@ -43,7 +44,9 @@ export const load: LayoutLoad = async ({ url, untrack }) => {
     // and NH's ground textures (world3d/groundTex.ts): in as the ground is built, its bands baked once, with them
     void import('#lib/components/world3d/groundTex.ts').then(({ primeGround }) => primeGround(), () => {});
   }, () => {});
-  if (deviceLocale() !== 'en') return;
+  // (/money's in お金's own language, not the island's: components/finance/lang.svelte.ts, which keeps it at the phone
+  // view's first read; the desk's English its own, keeping nothing)
+  if ((isMoney(routeOf(untrack(() => url.pathname))) ? (keptMoneyLocale() ?? deviceLocale()) : deviceLocale()) !== 'en') return;
   // (the island's strings first (the shell imports them too: the same chunk), so their English is in the catalog's load)
   if (!isBare(routeOf(untrack(() => url.pathname)))) await quiet(import('#lib/i18n/island.ts'), 'i18n.island');
   await quiet(loadEnglish(), 'i18n.en');

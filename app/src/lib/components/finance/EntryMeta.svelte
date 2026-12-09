@@ -3,7 +3,7 @@
   // even; a settlement its direction. Marks for the eye, a sentence for a screen reader. `date`: the deleted list's lead.
   import type { FinEntry } from '#lib/contract/finance.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import { metaOf, PERSON_MARK, type People } from './view.ts';
   import { partnerOf } from '#lib/types.ts';
 

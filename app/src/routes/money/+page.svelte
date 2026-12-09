@@ -4,8 +4,8 @@
   // A window ≥ 900 px wide with a mouse or trackpad (a fine pointer that hovers) is the desk view instead (お金の管理:
   // components/finance/desk/, its own lazy chunk; docs/finance.md "The desktop"); else the phone's (a wide touch
   // screen too: an iPad, a big iPhone turned sideways).
-  // The desk is in English (its user's language, the owner's call 2026-12-04): English while it shows, the device's
-  // language back with the phone's (Japanese, or English when chosen).
+  // The desk is in English (its user's language, the owner's call 2026-12-04): English while it shows, お金's own
+  // language back with the phone's (its 設定 → 言語: MoneyApp follows it).
   // (no font of its own: the page is the old app's system fonts, components/finance/fin.css)
   import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -14,7 +14,7 @@
   import { loadEnglish, setLocale } from '#lib/i18n/index.ts';
   import { applyLocale } from '#lib/i18n/state.svelte.ts';
   import { swallowed } from '#lib/quiet.ts';
-  import { deviceLocale } from '#lib/sync/storage.ts';
+  import { finLang } from '#lib/components/finance/lang.svelte.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
 
   // every banner on these pages plain, お金's (ui/Toast.svelte `plain`): no island figure, no reaction, no rounded face
@@ -38,8 +38,9 @@
     // catalog's strings as it lands (setLocale: a failed fetch leaves those in Japanese, never the desk unopened)
     applyLocale('en');
     setLocale('en');
-    // (the device's language, as routes/+layout.ts sets it)
-    return () => setLocale(deviceLocale());
+    finLang.desk = true;
+    // (the phone's MoneyApp sets お金's language back)
+    return () => void (finLang.desk = false);
   });
   /** The desk's chunk, then the English its strings need (money.en.json joins once the chunk has added お金's strings),
    *  so the desk's first frame is English; the desk opens without it if it fails (Lazy's error is the chunk's alone). */

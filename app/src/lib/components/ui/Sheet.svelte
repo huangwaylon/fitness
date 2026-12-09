@@ -66,7 +66,9 @@
   import { logSheetOf, type LogSheet } from '#lib/contract/log.ts';
   import { timeSheet } from '#lib/ui-state/sheetTiming.ts';
   import { keepSheet, unkeepSheet } from '#lib/ui-state/keptSheets.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { scoped } from '#lib/i18n/index.ts';
+  // (a part pinned to its own language, お金's, holds its strings in it: i18n pinLocale)
+  const { t } = scoped();
   import { provideDiscard } from './discard.svelte.ts';
   import ConfirmSheet from './ConfirmSheet.svelte';
   import { sinkSheet } from './sheetGhost.ts';

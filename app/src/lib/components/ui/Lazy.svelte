@@ -11,7 +11,9 @@
   // once. (A snippet: this, on お金's first load, imports no NavBar.)
   import type { Snippet } from 'svelte';
   import { chunkFailed, lazy, reloadOnRepeat } from '#lib/ui-state/reload.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { scoped } from '#lib/i18n/index.ts';
+  // (a part pinned to its own language, お金's, holds its strings in it: i18n pinLocale)
+  const { t } = scoped();
   import LoadError from './LoadError.svelte';
 
   let { load, children, floating = false, bar }: { load: () => Promise<{ default: C }>; children: Snippet<[C]>; floating?: boolean; bar?: Snippet } = $props();

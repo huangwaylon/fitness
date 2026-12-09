@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearRetired, DEVICE, type KV } from './storage.ts';
+import { clearRetired, configureStorage, DEVICE, keptMoneyLocale, moneyLocale, type KV } from './storage.ts';
 
 class Mem implements KV {
   m = new Map<string, string>();
@@ -22,5 +22,34 @@ describe('clearRetired', () => {
   });
   it('a phone without storage: nothing happens', () => {
     expect(() => clearRetired(null)).not.toThrow();
+  });
+});
+
+describe('moneyLocale (お金’s own language on this device)', () => {
+  it('never set: the device’s language now, kept at once, so a later island switch never moves it', () => {
+    const kv = new Mem();
+    configureStorage({ local: kv });
+    kv.setItem(DEVICE.locale, '"en"');
+    expect(keptMoneyLocale()).toBeNull();
+    expect(moneyLocale()).toBe('en');
+    expect(kv.getItem(DEVICE.moneyLocale)).toBe('"en"');
+    kv.setItem(DEVICE.locale, '"ja"');
+    expect([moneyLocale(), keptMoneyLocale()]).toEqual(['en', 'en']);
+    expect(kv.getItem(DEVICE.locale)).toBe('"ja"');
+  });
+  it('set: kept whatever the device’s; anything else read as never set', () => {
+    const kv = new Mem();
+    configureStorage({ local: kv });
+    kv.setItem(DEVICE.locale, '"en"');
+    kv.setItem(DEVICE.moneyLocale, '"ja"');
+    expect(moneyLocale()).toBe('ja');
+    kv.setItem(DEVICE.moneyLocale, '"fr"');
+    expect(keptMoneyLocale()).toBeNull();
+    expect(moneyLocale()).toBe('en');
+    expect(kv.getItem(DEVICE.moneyLocale)).toBe('"en"');
+  });
+  it('no storage: Japanese, this visit', () => {
+    configureStorage({ local: null });
+    expect(moneyLocale()).toBe('ja');
   });
 });

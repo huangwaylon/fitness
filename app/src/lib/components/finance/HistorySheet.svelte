@@ -4,7 +4,7 @@
   // calm note; a read refused, the note under a warning with 再読み込み.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import FinIcon from './FinIcon.svelte';
   import { changeLine, groupLine, whenText, whoName, type HistoryTarget } from './history.ts';
   import { FeedPager, finlogPage } from './history.svelte.ts';

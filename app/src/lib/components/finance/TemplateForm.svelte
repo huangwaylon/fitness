@@ -9,7 +9,7 @@
   import { defaultSplitFor } from '#lib/finance/split.ts';
   import { isRetired } from '#lib/finance/recurring.ts';
   import { FIN_DESC, type FinConfig, type FinTemplate } from '#lib/contract/finance.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import FinSegmented from './FinSegmented.svelte';
   import FinIcon from './FinIcon.svelte';
   import SplitField from './SplitField.svelte';
