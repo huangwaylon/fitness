@@ -29,7 +29,7 @@ const readRoom = (path: string): Uint8Array | undefined =>
   path.startsWith('player/') ? PLAYER.get(path.slice(7)) : existsSync(join(ROOM, path)) ? readFileSync(join(ROOM, path)) : WEBPS.get(path.replace(/\.webp$/, ''));
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : f.endsWith('.glb') ? [join(d, f)] : []));
 
-describe('the island models\' KTX2 textures (scripts/world3d-ktx2.ts: npm run world3d-ktx2 when this fails)', () => {
+describe('the island models\' KTX2 textures (scripts/world3d-ktx2.ts: npm run world3d:ktx2 when this fails)', () => {
   it('has each model\'s pack, with a KTX2 for every image in it, and no pack unused', () => {
     const want = new Map<string, string[]>();
     const glbs = [...['world3d', 'homes', 'structures', 'villagers3d'].flatMap((d) => walk(join(ROOM, d)).map((f) => readFileSync(f))), ...[...PLAYER].filter(([p]) => p.endsWith('.glb')).map(([, b]) => b)];

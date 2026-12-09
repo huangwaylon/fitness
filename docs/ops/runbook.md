@@ -102,7 +102,7 @@ has, encrypted to `archive-age.pub`; remake after a rotation (`sh relay/scripts/
 
 ## 7. Refresh the official art
 From `app/` (needs `cwebp`): `npm run assets:fetch` (`SPECS` in `app/scripts/fetch-assets.ts`), `npm run
-catalog:build`, `NH_MODELS=<models dir> npm run icons:nh`, `npm run models` (`JOBS` in `app/scripts/models.ts`, Chrome).
+catalog:build`, `NH_MODELS=<models dir> npm run icons:nh`, `npm run art:models` (`JOBS` in `app/scripts/models.ts`, Chrome).
 Never commit the model folder.
 
 ## 8. Deploy the live relay

@@ -85,7 +85,7 @@ describe('the part table’s closet (components/player3d/parts.json)', () => {
     expect(new Set(listed)).toEqual(new Set(Object.keys(ITEMS)));
   });
 
-  it('measured every garment’s colour and every icon’s (the pipeline’s sw and icons: npm run players3d)', () => {
+  it('measured every garment’s colour and every icon’s (the pipeline’s sw and icons: npm run players3d:models)', () => {
     const icons = (PARTS as { icons: Record<string, string> }).icons;
     for (const [id, it] of Object.entries(ITEMS) as [string, { sw?: string; icon: string | null }][]) {
       expect(it.sw, id).toMatch(/^#[0-9a-f]{6}$/);

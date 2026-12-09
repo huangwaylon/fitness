@@ -2,7 +2,7 @@
 // static/room/npc/<id>.webp (under /room/: cached on first use, never at install): the ずかん's cast (components/kiroku/Cast.svelte), Resetti in the editor's reset, Booker and
 // Copper at the pairing page's gate. Which character is which code: world/visitorRoles.ts CAST; one picture is one file
 // (npcIcon: the twins'), and a run fails on two files of the same bytes.
-// Usage (from app/): NH_MODELS=~/Downloads/acnh-2.0.0-models/Model npm run npc-icons
+// Usage (from app/): NH_MODELS=~/Downloads/acnh-2.0.0-models/Model npm run icons:npc
 // The model folder is untrusted input: only a folder's PNG is read (by cwebp); nothing in it is run.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,7 +12,7 @@ import { CAST, npcIcon } from '../src/lib/world/visitorRoles.ts';
 import { F, nhRoot } from './nh.ts';
 
 const OUT = join(import.meta.dirname, '..', 'static', 'room', 'npc');
-const ROOT = nhRoot('npm run npc-icons');
+const ROOT = nhRoot('npm run icons:npc');
 mkdirSync(OUT, { recursive: true });
 let n = 0;
 const seen = new Map<string, string>();

@@ -1,5 +1,5 @@
 {
-  "_": "scripts/room-models.ts (npm run room-models): the tent's items (footprint w × d tiles, height h, kb), wallpapers and floors",
+  "_": "scripts/room-models.ts (npm run room:models): the tent's items (footprint w × d tiles, height h, kb), wallpapers and floors",
   "wall": "w4840",
   "floor": "g5018",
   "walls": ["w4840","w4795","w5217","w4833","w4911","w4904","w4859","w4860","w4948","w4949","w4802","w4803","w4947","w4826","w4831","w4895","w4896","w4903","w4836","w4927","w4928","w4808","w5215","w5521","w4893","w4935","w4892","w4943","w5457","w4853","w7187","w5223","w4855","w4850","w4837","w4919","w4844","w4939","w4868","w4819","w4843","w6004"],

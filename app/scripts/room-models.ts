@@ -14,7 +14,7 @@
 // miscellaneous item a balloon can bring (the ずかん's カタログ: island/catalog.json) that NH has a model of here, so a
 // find can always be placed.
 //
-// Usage (from app/): NH_MODELS=~/Downloads/Model npm run room-models [-- --only=f1234,w5678 | --new | --data | --surfaces | --emitters]
+// Usage (from app/): NH_MODELS=~/Downloads/Model npm run room:models [-- --only=f1234,w5678 | --new | --data | --surfaces | --emitters]
 //   --only      just these codes (or names' substrings), and keep everything else in items.json as it is
 //   --new       just what isn't converted yet (as --only for those)
 //   --data      rewrite items.json and the names only (no conversion)
@@ -119,7 +119,7 @@ const slug = (en: string): string =>
     .replace(/^-|-$/g, '').replace(/^(\d[a-z0-9]*)-(.+)$/, '$2-$1');
 const names = (r: Raw) => ({ ja: r.translations?.jPja ?? r.name, en: r.translations?.uSen ?? r.name });
 
-const ROOT = nhRoot('npm run room-models');
+const ROOT = nhRoot('npm run room:models');
 const FOLDERS = nhFolders(ROOT);
 const has = (folder: string) => SAFE.test(folder) && FOLDERS.has(folder);
 /** The spreadsheet's file names that the export spells in another case (macOS's disk found them all the same; a
@@ -402,7 +402,7 @@ function writeItems() {
   const hha = [...[...pieces.values()].filter((p) => metas[p.code]), ...walls, ...floors].map((p) => `  ${JSON.stringify(p.code)}: ${JSON.stringify(p.hha)}`);
   writeFileSync(HHA, `{\n${hha.join(',\n')}\n}\n`);
   const json = {
-    _: 'scripts/room-models.ts (npm run room-models): the tent\'s items (footprint w × d tiles, height h, kb), wallpapers and floors',
+    _: 'scripts/room-models.ts (npm run room:models): the tent\'s items (footprint w × d tiles, height h, kb), wallpapers and floors',
     wall: walls[0].code, floor: floors[0].code,
     walls: walls.filter((w) => !w.packed).map((w) => w.code), floors: floors.filter((g) => !g.packed).map((g) => g.code),
     items
@@ -411,7 +411,7 @@ function writeItems() {
   // (the packs' places, kept: room-packs.ts writes them)
   const was = (existsSync(MORE) ? JSON.parse(readFileSync(MORE, 'utf8')) : {}) as { tex?: Record<string, unknown>; icons?: Record<string, unknown> };
   writeJson(MORE, {
-    _: 'scripts/room-models.ts (npm run room-models) and room-packs.ts: the packed pieces (as items.json\'s, with g their pack\'s group and pk [pack, offset, bytes]), wallpapers and floors (tex: their texture\'s place, and its glow\'s as <code>.e), and the packed icons',
+    _: 'scripts/room-models.ts (npm run room:models) and room-packs.ts: the packed pieces (as items.json\'s, with g their pack\'s group and pk [pack, offset, bytes]), wallpapers and floors (tex: their texture\'s place, and its glow\'s as <code>.e), and the packed icons',
     walls: walls.filter((w) => w.packed).map((w) => w.code), floors: floors.filter((g) => g.packed).map((g) => g.code),
     tex: was.tex ?? {}, icons: was.icons ?? {},
     items: moreItems

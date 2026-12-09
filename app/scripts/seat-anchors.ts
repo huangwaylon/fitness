@@ -5,9 +5,9 @@
 // the log bench, the log stools, the hammock, the iron garden chair, the beach chair: world3d/assets.json). Writes
 // src/lib/components/villager3d/seats3d.json (the island's: its first load), the rooms' into tent/seats-own.json and the
 // packed pieces' (tent/more.json) into tent/seats-more.json (the room's chunk alone loads those two).
-//   npm run seat-anchors [-- --only=f4039,park-bench]
+//   npm run room:seats [-- --only=f4039,park-bench]
 // Needs Google Chrome (Playwright's channel 'chrome'); reads only the repo's own converted GLBs (static/room/; a packed
-// piece's from .cache/room/models: npm run room-packs -- --unpack puts them there).
+// piece's from .cache/room/models: npm run room:packs -- --unpack puts them there).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withWebps } from './glb-webp.ts';
@@ -199,6 +199,6 @@ const sorted = (o: Record<string, Shape>) => Object.keys(o).sort().map((k) => ` 
 // (a piece used in place stays in the rooms' own file, packed or not)
 const pick = (packed: boolean) => Object.fromEntries(Object.entries(out.tent).filter(([c, sh]) => ITEMS[c] && (sh.k === 'u' ? !packed : !!ITEMS[c].pk === packed)));
 // (the island's alone in its first load; the rooms' in the room's chunk: tent/seats.ts)
-writeFileSync(OUT, `{\n  "_": "scripts/seat-anchors.ts (npm run seat-anchors): each island piece's seat, bed or use in its model's own frame (model units, +z its front)",\n  "island": {\n${sorted(out.island)}\n  }\n}\n`);
+writeFileSync(OUT, `{\n  "_": "scripts/seat-anchors.ts (npm run room:seats): each island piece's seat, bed or use in its model's own frame (model units, +z its front)",\n  "island": {\n${sorted(out.island)}\n  }\n}\n`);
 writeFileSync(OUT_OWN, `{\n  "_": "scripts/seat-anchors.ts: the rooms' pieces' seats and beds (tent/items.json) and every piece used in place, packed or not, as villager3d/seats3d.json's island",\n  "tent": {\n${sorted(pick(false))}\n  }\n}\n`);
 writeFileSync(OUT_MORE, `{\n  "_": "scripts/seat-anchors.ts: the packed pieces' seats and beds (tent/more.json), as villager3d/seats3d.json's tent",\n  "tent": {\n${sorted(pick(true))}\n  }\n}\n`);

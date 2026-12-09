@@ -6,10 +6,10 @@ art key → model in `scripts/world3d-assets.ts`. Converted GLBs ship on the sit
 ## How they're made
 Source: NH's 2.0.0 export (archive.org `acnh-2.0.0-models`) in `~/Downloads/acnh-2.0.0-models/Model`; folders by exact
 name (`scripts/nh-folders.ts`).
-- `NH_MODELS=… npm run world3d-models [-- --only=critters/,finds/]` (`scripts/world3d-models.ts`): one WebP per
+- `NH_MODELS=… npm run world3d:models [-- --only=critters/,finds/]` (`scripts/world3d-models.ts`): one WebP per
   material (128 px small, 256 furniture, 512 tent and countdown board), merged, gltfpack, triangles capped (critters
   2,500, visitors 4,000) → `app/static/room/world3d/<kind>/<id>.glb` (cached on first use, never at install).
-- **Then `npm run world3d-ktx2`** (`scripts/world3d-ktx2.ts`): the island draws KTX2 (`world3d/ktx2.ts`, ASTC on
+- **Then `npm run world3d:ktx2`** (`scripts/world3d-ktx2.ts`): the island draws KTX2 (`world3d/ktx2.ts`, ASTC on
   iPhone, transcodes in IndexedDB); WebP albedos move to fallback packs `static/room/tex/webp-*.pak`
   (`scripts/glb-webp.ts`, the only copy; used with `?ktx2=0` or a failure). `world3d/ktx2.test.ts` fails until rerun
   after a model change; `CAPS` shrinks far-only textures.
@@ -30,12 +30,12 @@ name (`scripts/nh-folders.ts`).
   `static/room/world3d/garden/` (`world3d/garden.json`), loaded only when the island has a garden.
 
 ## The museum
-`npm run world3d-models -- --museum` → `static/room/museum/`, `museum/models.json`: tanks, props, floors, walls;
+`npm run world3d:models -- --museum` → `static/room/museum/`, `museum/models.json`: tanks, props, floors, walls;
 exhibits in packs (22 fossil, 43 artworks in `art-*`, tank variants), each fetched whole once on show (Pages ignores
 Range).
 
 ## The rooms' catalogue
-`npm run room-models` (`scripts/room-models.ts`; `-- --new`): every NH houseware, miscellaneous, wall, ceiling piece,
+`npm run room:models` (`scripts/room-models.ts`; `-- --new`): every NH houseware, miscellaneous, wall, ceiling piece,
 rug, gyroid and catch tank (2,341 pieces, 306 wallpapers, 209 floors); remake patterns (`scripts/room-pattern.ts`);
 critters fitted into tanks (`fitCritter`). **Wallpapers and floors**: overlays flattened (`AlbOry`, `AlbEx`), glow
 (`Emi`) lit in the dark (engine.ts `glows`). Lamps: `-- --emitters` writes each light's `e`. The outdoor catalogue
@@ -53,7 +53,7 @@ digits (`room-own-digits.py`); GIFTS (tent/items.ts) makes it a find. Codes `f9x
 arches).
 
 ## Seats and beds
-`npm run seat-anchors` (`scripts/seat-anchors.ts`, `scripts/room-surfaces.ts` seatOf, bedOf, OVERRIDES) →
+`npm run room:seats` (`scripts/seat-anchors.ts`, `scripts/room-surfaces.ts` seatOf, bedOf, OVERRIDES) →
 `villager3d/seats3d.json` (the island's, its first load) and `tent/seats-own.json` + `seats-more.json` (the rooms'; tent/seats.ts
 `seatShape`) (seats3d.ts `Shape`); `anchorsOf(shape, place)`, `v.sitAt(anchor)`; `tent/seats.test.ts`
 checks 4 facings. Lids and moving parts: `tent/lid.ts`, `tent/uses.ts`; bath floors `scripts/inner-floor.ts`.
@@ -70,7 +70,7 @@ Parts (`scripts/players3d-models.ts`; runtime [players.md](players.md)) ship as 
 The only copy: `-- --unpack` → `app/.cache/player/`; `player3d/parts.test.ts` checks every place.
 
 ## The inventory
-Written by `npm run world3d-models` from assets.json.
+Written by `npm run world3d:models` from assets.json.
 
 <!-- assets:start -->
 598 keys, 483 models, 6.26 MB in all.

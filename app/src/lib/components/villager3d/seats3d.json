@@ -1,5 +1,5 @@
 {
-  "_": "scripts/seat-anchors.ts (npm run seat-anchors): each island piece's seat, bed or use in its model's own frame (model units, +z its front)",
+  "_": "scripts/seat-anchors.ts (npm run room:seats): each island piece's seat, bed or use in its model's own frame (model units, +z its front)",
   "island": {
     "barbell": {"k":"u","use":"curl","x":0,"y":0,"z":-4.5,"yaw":0,"fx":0,"fz":-6},
     "beach-chair": {"k":"l","y":3.9,"a":"x","head":-1,"s":[-9.2,8.3],"c":[0],"py":1.1},

@@ -13,7 +13,7 @@
 //   - OVERRIDE: what the geometry can't tell, by eye.
 // room-models.ts runs it at its end (every piece it converted, and our own); alone, it finds them again from the
 // models as they are (loose or packed): every floor piece, or --only=f1234,f5678.
-//   npm run room-pass [-- --only=f13543,f90002]
+//   npm run room:pass [-- --only=f13543,f90002]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { modelOf, trianglesOf } from './room-own.ts';

@@ -18,7 +18,7 @@
 // hash). New images are encoded (what's encoded already is read back out of the packs), unused files deleted; a
 // settings change re-encodes all. world3d/ktx2.test.ts checks it's current.
 //
-// Usage (from app/): npm run world3d-ktx2      (needs basisu: `brew install basis_universal`, and dwebp)
+// Usage (from app/): npm run world3d:ktx2      (needs basisu: `brew install basis_universal`, and dwebp)
 import { execFile } from 'node:child_process';
 import { cpus, tmpdir } from 'node:os';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';

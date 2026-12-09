@@ -75,7 +75,7 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 - **Baked on the GPU** (`world3d/terrain.ts`): bands of 8 rows, 4 draws, culled; ≤ `BAND_BUDGET` baked
   ([perf](ops/perf.md)); the season rebakes.
 - **The water**: sea, NH's swash (`layout/swash.ts`), rivers and falls (`FRESH_FRAG`); textures `npm run
-  terrain-textures`. Bridges and inclines: `npm run structure-models`, `world3d/structure.ts`.
+  terrain-textures`. Bridges and inclines: `npm run homes:structures`, `world3d/structure.ts`.
 
 ## The editor
 `/editor/` (`routes/editor/+page.svelte` loading `components/editor/EditorPage.svelte`, its own chunk, kept once used, never precached; `components/editor/`: `Editor.svelte`, `plan.ts`, `edits.ts`,
@@ -113,7 +113,7 @@ moved, one burst), so old builds and caches follow it.
   offers 読み直す.
 
 ## Homes
-- **Catalogue** (`layout/homes.ts`, `homes.json`; `npm run home-models`, `-- --atlas`): `campsite`, `tent-n`,
+- **Catalogue** (`layout/homes.ts`, `homes.json`; `npm run homes:models`, `-- --atlas`): `campsite`, `tent-n`,
   `tent-p`, `house` (wall `w`, roof `r`, door `d`); player-house size follows its room (`exteriorOf`).
 - Drawn by `world3d/home.ts buildHome(style)`, placed by `world3d/objects.ts homePlaces`.
 - **家を変える** (`components/homes/HomePicker.svelte`): owner only; sends `h`, turning (`f`) too.
@@ -126,13 +126,13 @@ edge's middle (`model.ts doorOf`), kept clear; a tap walks in (`world/layoutWorl
 Specs find lawn via `e2e/island.ts` `lawnTap`.
 
 ## Fences and the garden
-`layout/garden.ts`, `world3d/garden.ts` (lazy, `world3d/garden.json`; icons `npm run garden-icons`). Kinds
+`layout/garden.ts`, `world3d/garden.ts` (lazy, `world3d/garden.json`; icons `npm run icons:garden`). Kinds
 (`GARDEN_KINDS`): NH fences, six crops, garden flowers, as `o` ops. A fence blocks and joins neighbours (`fenceJoin`,
 `fencePiece`); crops grow by date (`cropStage`), unwatered; flowers always bloom. **Fields** (kind `field`,
 `layout/field.ts`): [farming.md](farming.md). Runs: `editor/edits.ts placeRun`.
 
 ## The outdoor catalogue
-NH's outdoor housewares, miscellaneous and gyroids (394, kind `nh-<code>`): `npm run outdoor-catalog`
+NH's outdoor housewares, miscellaneous and gyroids (394, kind `nh-<code>`): `npm run catalog:outdoor`
 (`scripts/outdoor-catalog.ts`) → `layout/outdoor.json`, rerun after room-models (`layout/outdoor.test.ts`). Drawn from
 room models (`world3d/outdoorModels.ts`, `tent/roomPacks.ts`); `layout/outdoor.ts` loads only for an `nh-` piece or an
 editor.

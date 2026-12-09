@@ -139,6 +139,6 @@ if (import.meta.main) {
   else {
     const r = packRoom();
     console.log(`${r.packs} packs, ${(r.bytes / 1e6).toFixed(2)} MB (${r.written} written, ${r.removed} removed)`);
-    if (r.missing.length) console.log(`not converted yet (npm run room-models): ${r.missing.length}: ${r.missing.slice(0, 12).join(' ')}…`);
+    if (r.missing.length) console.log(`not converted yet (npm run room:models): ${r.missing.length}: ${r.missing.slice(0, 12).join(' ')}…`);
   }
 }

@@ -4,14 +4,14 @@
 // model scripts read), converted to WebP in static/terrain/nh/. Only the named PNGs are read; nothing in the folder
 // is run, and none of it is ever part of the repo.
 //
-// Usage (from app/): NH_MODELS=~/Downloads/Model npm run terrain-textures
+// Usage (from app/): NH_MODELS=~/Downloads/Model npm run world3d:terrain
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
 if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model npm run terrain-textures');
+  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model npm run world3d:terrain');
   process.exit(1);
 }
 const SRC = join(MODELS, 'FldUnit.Nin_NX_NVN');

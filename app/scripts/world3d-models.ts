@@ -18,7 +18,7 @@
 // its walls, its checkered floor, the tiered stage, the counter corner), one GLB, static/room/shop/shell.glb, and
 // src/lib/components/shop/models.json.
 //
-// Usage (from app/): NH_MODELS=~/Downloads/Model npm run world3d-models [-- --only=oak,cedar] [--museum | --shop]
+// Usage (from app/): NH_MODELS=~/Downloads/Model npm run world3d:models [-- --only=oak,cedar] [--museum | --shop]
 // The model folder is untrusted input and never part of the repo: only the named folders' .dae and .png files are
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome
 // (Playwright's channel 'chrome') and cwebp.

@@ -10,7 +10,7 @@
 //   src/lib/components/look/swatches.json   the bundled items' swatches alone (the 2D stand-in figure)
 //   src/lib/components/player3d/parts.json   the part table: every id → its slot, mesh, textures, colour line, icon,
 //                                            swatch (the closet's dot); each icon's colour (the closet tints it)
-// Under /room/: the service worker caches what a phone wears on first use, never at install. Then npm run world3d-ktx2
+// Under /room/: the service worker caches what a phone wears on first use, never at install. Then npm run world3d:ktx2
 // (the KTX2s of what's new: it packs them in).
 //
 // Which items: the first closet (STARTER below: every hairstyle, eye and mouth, and every colour of the lines the art
@@ -327,4 +327,4 @@ console.log(`${items.length} items, ${hairs.length} hairstyles (+${caps.length} 
 rmSync(scratch, { recursive: true, force: true });
 rmSync(work, { recursive: true, force: true });
 const packed = packPlayer({ from: OUT });
-console.log(`${packed.packs} packs, ${(packed.bytes / 1e6).toFixed(2)} MB (${packed.written} written, ${packed.removed} removed): npm run world3d-ktx2 next`);
+console.log(`${packed.packs} packs, ${(packed.bytes / 1e6).toFixed(2)} MB (${packed.written} written, ${packed.removed} removed): npm run world3d:ktx2 next`);

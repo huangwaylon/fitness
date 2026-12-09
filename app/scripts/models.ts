@@ -4,7 +4,7 @@
 // plus where each sprite stands (src/lib/world/models.json: its feet or door point as fractions of the
 // image, and its size in model units for NH's proportions).
 //
-// Usage (from app/): NH_MODELS=~/Downloads/Model npm run models [-- --only=trees/,deco/campsite --png=/tmp/x]
+// Usage (from app/): NH_MODELS=~/Downloads/Model npm run art:models [-- --only=trees/,deco/campsite --png=/tmp/x]
 // The model folder is untrusted input and never part of the repo: only the folders the list below names are copied
 // into a scratch dir first (nothing in them is run; textures and .dae are only read by three.js in the page), and only
 // the rendered WebPs are written. Needs Google Chrome (Playwright's channel 'chrome') and cwebp (brew install webp).
@@ -210,7 +210,7 @@ JOBS.push(...([['pear', 'Pear', 96, -30], ['peach', 'Peach', 84, 0], ['cherry', 
 
 // ---- the run ------------------------------------------------------------------------------------------------------
 
-const MODELS = nhRoot('npm run models');
+const MODELS = nhRoot('npm run art:models');
 const jobs = (probe ? (JSON.parse(readFileSync(probe, 'utf8')) as Job[]) : JOBS).filter((j) => !only.length || j.looks.some((l) => only.some((o) => l.key.startsWith(o))));
 const folders = [...new Set(jobs.flatMap((j) => j.looks.flatMap((l) => [...l.parts.map((p) => p[0]), ...(l.tex ?? [])])))];
 for (const f of [...folders, ...jobs.flatMap((j) => j.looks.flatMap((l) => l.parts.map((p) => p[1])))]) if (!SAFE.test(f)) throw new Error(`bad model name ${f}`);

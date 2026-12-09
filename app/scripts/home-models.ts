@@ -18,9 +18,9 @@
 // With --structures it converts the island's structures instead (NH's bridges, their shortest span, and its
 // inclines), into static/room/structures/ and src/lib/layout/structures.json (world3d/structure.ts draws them).
 //
-// Usage (from app/): NH_MODELS=~/Downloads/Model npm run home-models [-- --only=wall-na,door-simple]
-//                    npm run home-models -- --atlas    (the atlas alone, re-packed: no NH_MODELS)
-//                    NH_MODELS=~/Downloads/Model npm run structure-models
+// Usage (from app/): NH_MODELS=~/Downloads/Model npm run homes:models [-- --only=wall-na,door-simple]
+//                    npm run homes:models -- --atlas    (the atlas alone, re-packed: no NH_MODELS)
+//                    NH_MODELS=~/Downloads/Model npm run homes:structures
 // The model folder is untrusted input and never part of the repo: only the named folders' .dae and .png files are
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome
 // (Playwright's channel 'chrome'), cwebp and dwebp.
@@ -108,7 +108,7 @@ if (process.argv.includes('--atlas')) {
   process.exit(0);
 }
 
-const ROOT = nhRoot('npm run home-models');
+const ROOT = nhRoot('npm run homes:models');
 
 /** A family: one shape in every colour (`colours`: the colour's letter → its folders, the first the GLB's). */
 interface Family {

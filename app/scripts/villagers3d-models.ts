@@ -8,9 +8,9 @@
 //
 // Which model is whose (scripts/villagers3d-map.json, committed): the community's data (Norviah/animal-crossing, the
 // ACNH data spreadsheet's export: each villager's internal file name and default clothing, the clothing's texture file)
-// matched to the roster by English name: `npm run villagers3d -- --map` refetches it.
+// matched to the roster by English name: `npm run villagers3d:models -- --map` refetches it.
 //
-// Usage (from app/): NH_MODELS=~/Downloads/Model npm run villagers3d [-- --only=goldie,anchovy] [--map]
+// Usage (from app/): NH_MODELS=~/Downloads/Model npm run villagers3d:models [-- --only=goldie,anchovy] [--map]
 // The model folder is untrusted input and never part of the repo: only the named folders' .dae and .png files are
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome (Playwright's
 // channel 'chrome') and cwebp.
@@ -41,7 +41,7 @@ const SMALLEST = { maxTex: 128, tris: 3000 };
 /** roster id → [body folder, top's mesh folder or null, top's texture folder or null, why it has no model]. */
 type MapRow = [body: string | null, tops: string | null, tex: string | null, note?: string];
 
-const ROOT = nhRoot('npm run villagers3d');
+const ROOT = nhRoot('npm run villagers3d:models');
 const has = (folder: string | null): folder is string => !!folder && SAFE.test(folder) && existsSync(join(ROOT, F(folder)));
 
 // ---- the map: roster → NH's files ----
