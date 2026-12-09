@@ -17,7 +17,7 @@
   const fig = $derived([trail.lengthKm ? fmtKm(trail.lengthKm) : '', trail.gainM ? fmtM(trail.gainM) : ''].filter(Boolean).join(' · '));
 </script>
 
-<div class="tf" data-trail-float={trail.slug} role="dialog" aria-label={pick(trail.name, L)}>
+<div class="tf map-float" data-trail-float={trail.slug} role="dialog" aria-label={pick(trail.name, L)}>
   <button type="button" class="go" data-sfx="page" data-trail-open onclick={onopen}>
     <span class="sticker {DIFF_TONE[trail.diff]}">{pick(DIFF[trail.diff], L)}</span>
     <span class="tt">
@@ -33,8 +33,7 @@
 <style>
   .tf {
     position: absolute; z-index: 560; bottom: 30px; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); display: flex; align-items: center; gap: 4px;
-    padding: 4px 6px 4px 4px; border-radius: var(--r-card); background: var(--c-cream);
-    box-shadow: inset 0 0 0 2px var(--c-edge), 0 3px 0 var(--c-edge), var(--sh-float);
+    padding: 4px 6px 4px 4px;
   }
   .go {
     appearance: none; border: 0; margin: 0; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 4px 8px 8px; border-radius: calc(var(--r-card) - 4px);

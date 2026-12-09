@@ -23,7 +23,7 @@
   const hours = $derived(p.det?.hours ?? null);
 </script>
 
-<div class="pf" style:bottom="{bottom}px" data-place-float={p.id} role="dialog" aria-label={p.name} bind:offsetHeight={h}>
+<div class="pf map-float" style:bottom="{bottom}px" data-place-float={p.id} role="dialog" aria-label={p.name} bind:offsetHeight={h}>
   <div class="hd">
     <Badge cat={p.cat} />
     <span class="tt"><span class="nm">{p.name}</span><span class="ct">{p.sub || p.cat}</span></span>
@@ -37,8 +37,8 @@
 
 <style>
   .pf {
-    position: absolute; z-index: 560; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); padding: 8px 8px 8px 12px; border-radius: var(--r-card); background: var(--c-cream);
-    box-shadow: inset 0 0 0 2px var(--c-edge), 0 3px 0 var(--c-edge), var(--sh-float); transition: bottom .32s var(--ease-soft);
+    position: absolute; z-index: 560; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); padding: 8px 8px 8px 12px;
+    transition: bottom .32s var(--ease-soft);
   }
   .hd { display: flex; align-items: center; gap: 10px; }
   .tt { flex: 1; min-width: 0; display: grid; }

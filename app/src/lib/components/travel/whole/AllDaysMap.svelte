@@ -247,13 +247,13 @@
     {#if layer?.selected && layer.on}<PlaceFloat p={layer.selected} bottom={footH + 8} onclose={() => layer.select(null)} bind:h={floatH} />{/if}
     <div class="bottom">
       {#if card}
-        <div class="card" data-map-card={card.stop.id}>
+        <div class="stop map-float" data-map-card={card.stop.id}>
           <span class="ct">{#if card.stop.time}<span class="tm">{card.stop.time}</span>{/if}<b>{nameOf(card.stop.name, locale)}</b></span>
           <button type="button" class="go" data-map-go data-sfx="tick" onclick={() => onlist(card.stop.id)}>{S.inPlan[locale]}</button>
           <NavButton kind="close" sfx="tick" data-map-close onclick={() => (selected = null)} />
         </div>
       {:else if candPlace && candPlace.kind !== 'camp'}
-        <div class="card" data-map-card={candPlace.id}>
+        <div class="stop map-float" data-map-card={candPlace.id}>
           <span class="ct"><i class="kd" style:--dc={KIND_COLOR[candPlace.kind as Layer]}></i><b>{pick(candPlace.name, locale)}</b></span>
           <NavButton kind="close" sfx="tick" data-map-close onclick={() => (cand = null)} />
         </div>
@@ -292,7 +292,7 @@
   /* a stop's (or a candidate's) card over the foot row; the days as compact cells that wrap, never cut off */
   .bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1002; display: grid; pointer-events: none; }
   .bottom > * { pointer-events: auto; }
-  .card { margin: 0 12px 8px; display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 14px; border-radius: var(--r-row); background: var(--card); box-shadow: var(--sh-float); }
+  .stop { margin: 0 12px 8px; display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 14px; }
   .ct { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
   .tm { flex: none; font: 600 var(--fs-s)/1.3 var(--font-num); color: var(--text-soft); }
   .ct b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--fs-body)/1.35 var(--font-body); }
