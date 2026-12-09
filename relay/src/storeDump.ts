@@ -173,7 +173,9 @@ export class StoreDump {
       this.b.put(id, at, person, type, raw || '{}', slot, null);
       return 'added';
     }
-    if (isPackType(type) || isWedType(type) || type === 'todo' || type === 'hike' || type === 'hike_pic') {
+    // (a book's row: merged by its book, as the record holds them, never by the slot's `at`)
+    const book = isPackType(type) || isWedType(type) || type === 'todo' || type === 'hike' || type === 'hike_pic';
+    if (book) {
       const v = type === 'hike_pic' ? this.loadBeats(hikePicSlot(d), 'hike_pic', new HikePicBook(), hikePicRowOf, hikePicRowOf(type, d, person))
         : isPackType(type)
         ? this.loadBeats(packSlot(type, person, d), 'pack', new PackBook(), packRowOf, packRowOf(type, d, person))
@@ -201,7 +203,7 @@ export class StoreDump {
     }
     const slot = eventSlot(type, person, subject, d, Date.parse(at));
     const wasDecor = type === 'decor' && slot ? this.b.slotRow(slot) : null;
-    if (slot && type !== 'decor' && type !== 'board' && !isFoodType(type) && !isPackType(type) && !isWedType(type) && type !== 'todo' && type !== 'hike' && type !== 'hike_pic') {
+    if (slot && !book && type !== 'decor' && type !== 'board' && !isFoodType(type)) {
       const held = sql.exec<{ at: string }>('SELECT at FROM events WHERE slot = ?', slot).toArray()[0];
       if (held && held.at >= at) {
         this.b.markId(id); // a later one of the slot is there already

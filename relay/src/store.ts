@@ -47,11 +47,11 @@ import { finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
 import { finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
 import { FIN_RULES_CHARS } from '../../app/src/lib/contract/finRules.ts';
 import { unknownCat } from '../../app/src/lib/contract/finCats.ts';
-import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
+import { isFinType, isOwnerType, ownerOfId, SNAPSHOT_KINDS, type FinType, type SnapshotKind } from '../../app/src/lib/contract/finSlot.ts';
 import { FinCore } from './finance.ts';
 import { saveName } from '../../app/src/lib/contract/roomSave.ts';
 import { isExpiringRemoval, lateOp, tombCut } from '../../app/src/lib/contract/tomb.ts';
-import { isShopEvent, rewardOf } from '../../app/src/lib/contract/shop.ts';
+import { isShopEvent, rewardOf, type LedgerEvent } from '../../app/src/lib/contract/shop.ts';
 import { gameWet } from '../../app/src/lib/contract/wet.ts';
 import { backCovered } from '../../app/src/lib/contract/tally.ts';
 import { ShareCore } from './share.ts';
@@ -63,7 +63,7 @@ import { HIKE, IMG_KINDS, imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRo
 import { unb64 } from './bytes.ts';
 import { StoreBase, type HeldRow, type Reply, type StoreIO } from './storeBase.ts';
 import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
-import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
+import { StoreBooks, FOOD_PARSE, isFoodType, type FoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
 import { StoreDump, IMG_DUMP_PAGE } from './storeDump.ts';
 import { LOAD_TABLES, type ImportRows } from './dumpTables.ts';
@@ -167,6 +167,7 @@ export class StoreCore {
     this.shop = new StoreShop(base, this.ledger);
     this.fin = new FinCore(base);
     this.dumper = new StoreDump(base, this.books, this.shop, this.share, this.places, this.ledger, this.fin);
+    this.rules = this.keepRules();
   }
 
   /** The schema's version (the migrations run): `counts` says it. */
@@ -591,6 +592,172 @@ export class StoreCore {
     return b ? part.map((_, i) => (i === b.i ? b.r : fail('bad_request', 'group'))) : out;
   }
 
+  /**
+   * Each event type's own part of keep (KeepRule): its data cleaned as the phone keeps it, its own cap, its judgement
+   * against what the record holds, what it reads of its slot before its row goes in, and what follows the row.
+   */
+  private readonly rules: Partial<Record<string, KeepRule>>;
+  private keepRules(): Partial<Record<string, KeepRule>> {
+    const books = this.books, shop = this.shop, base = this.base;
+    const each = (pred: (t: string) => boolean, r: KeepRule) => Object.fromEntries(EVENT_TYPES.filter(pred).map((t) => [t, r]));
+    // the stored ledger (storeShop.ts): each ledger an op moves seeded before its row is in (ledgerReady); the kept row
+    // into them after (ledgerNote: a tally's or a give-back's growth is the kept row less the one it replaces)
+    const ledger = (who: (c: KeepCtx, j: Judged) => readonly Who[], tally = false): Pick<KeepRule, 'prior' | 'note'> => ({
+      prior: (c, slot, j) => {
+        const was = tally && slot ? books.slotTally(slot) : null;
+        for (const w of who(c, j)) shop.ledgerReady(w);
+        return { was };
+      },
+      note: (c, n, p) => shop.ledgerNote(c.me, c.id, n.at, c.type, n.kept, (p.was as Record<string, number> | null) ?? null, n.j.rewardTo ?? [], n.j.farm ?? null)
+    });
+    const me = (c: KeepCtx) => [c.me];
+    // a trip's packing list (each person only their own ticks; the trip's cap: contract/pack.ts PackBook) or the
+    // wedding board (a subtask only under a task held, the cap: contract/wedding.ts WedBook): an op beaten by the one
+    // held is acknowledged; kept as the rules keep it (a note saved over one it wasn't edited from carries that one);
+    // やること's items (anyone's, the cap: contract/todo.ts TodoBook); トレイル's hikes (anyone's: a removal drops its
+    // track, the cap: contract/hike.ts HikeBook)
+    const book = (kind: string, target: (c: KeepCtx) => { v: 'append'; row: { op: unknown }; drop: string[] } | { v: string }) => (c: KeepCtx): Reply | Judged => {
+      const v = target(c);
+      if (v.v !== 'append') return v.v === 'stale' ? base.stale(c.id) : fail('bad_request', `${kind} ${v.v}`);
+      const a = v as { row: { op: unknown }; drop: string[] };
+      return { kept: JSON.stringify(a.row.op), drop: a.drop };
+    };
+    const wed: KeepRule = { clean: (d, t) => wedClean(t as Parameters<typeof wedClean>[0], d), judge: book('wedding', (c) => books.wedTarget(c.me, c.type, c.data)) };
+    const fin: KeepRule = {
+      // the shared money's texts: one clean line each (contract/finance.ts finClean)
+      clean: (d, t) => finClean(t as Parameters<typeof finClean>[0], d),
+      // the money's write rules, from the slot as it is (in this transaction: a group's earlier op seen); its log
+      // (finance.ts note) the slot's data before this op
+      prior: (c, slot) => {
+        const was = slot ? base.slotRow(slot)?.data ?? null : null;
+        const why = this.finRefusal(c.me, c.type, c.data, was);
+        return why ? { refuse: fail(why === 'not yours' ? 'forbidden' : 'bad_request', why) } : { was };
+      },
+      note: (c, n, p) => this.fin.note(n.at, c.me, c.type as FinType, String(c.data.id), p.was as string | null, n.kept, n.batch)
+    };
+    return {
+      // a board note's text: plain text, sanitised here as on the phone (contract/board.ts cleanText)
+      board: {
+        clean: (d) => (typeof d.t === 'string' ? { ...d, t: cleanText(d.t) } : d),
+        judge: (c) => {
+          const v = books.boardTarget(c.me, c.data);
+          if (v.v === 'forbidden') return fail('forbidden');
+          if (v.v === 'stale') return base.stale(c.id);
+          return { drop: 'drop' in v && v.drop ? [`board|${v.drop}`] : [] };
+        }
+      },
+      // a meal entry, a repeat, a recipe or a custom food as the phone keeps it: names cleaned, grams to one decimal
+      // (contract/food.ts); only its owner changes an entry or a repeat; a recipe or a custom food anyone, kept under its
+      // creator's name, removed by its creator alone (sharedAccept); an op beaten by the one held is acknowledged
+      // (foodAccept); a repeat's skipped days are never lost (repeatAccept)
+      ...each(isFoodType, {
+        clean: (d, t) => FOOD_PARSE[t as FoodType](d) ?? d,
+        judge: (c) => {
+          const type = c.type as FoodType, v = books.foodTarget(type, c.me, c.data);
+          if (v === 'forbidden') return fail('forbidden');
+          // a repeat's end that names the repeat following it (`nx`) only once the record holds that one, so a change is
+          // both or neither (contract/food.ts repeatNext)
+          const nx = type === 'food_repeat' ? repeatNext(c.sent) : undefined;
+          const next = nx === undefined ? null : books.foodHeld('food_repeat', nx);
+          if (nx !== undefined && (!next || next.rm || next.who !== c.me)) return fail('bad_request', 'no such repeat');
+          if (v === 'stale') return base.stale(c.id);
+          return { kept: JSON.stringify(v.op), by: v.who };
+        }
+      }),
+      // a packing list's names and notes, a trip note's values: one clean line each (contract/pack.ts packClean)
+      ...each(isPackType, { clean: (d, t) => packClean(t as Parameters<typeof packClean>[0], d), judge: book('pack', (c) => books.packTarget(c.me, c.type, c.data)) }),
+      // the wedding board's titles, categories and settings: one clean line each (contract/wedding.ts wedClean); the note
+      // its own cap (a document)
+      ...each(isWedType, wed),
+      wnote: { ...wed, cap: WNOTE_DATA_CHARS },
+      // やること's items: the text one clean line, the note's lines kept (contract/todo.ts todoClean); a kept row may
+      // move the next reminder (onTodo)
+      todo: { clean: todoClean, judge: book('todo', (c) => books.todoTarget(c.me, c.data)), note: () => this.io.onTodo?.() },
+      // トレイル's hikes: the name and area one clean line, the notes clean (contract/hike.ts hikeClean)
+      hike: { clean: hikeClean, judge: book('hike', (c) => books.hikeTarget(c.me, c.data)) },
+      // a hike's track: its own cap (contract/hikeTrack.ts), only for a hike held standing, only once (hikeTrkAccept)
+      hike_trk: { cap: HIKE_TRK_CHARS, judge: (c) => (books.hikeTrkTarget(c.data) === 'stale' ? base.stale(c.id) : {}) },
+      // a trail's photo: never edited, removed by its sender alone, a person's cap (contract/hikePic.ts HikePicBook)
+      hike_pic: {
+        judge: (c) => {
+          const v = books.hikePicTarget(c.me, c.data);
+          if (!('row' in v)) return v.v === 'stale' ? base.stale(c.id) : v.v === 'forbidden' ? fail('forbidden') : fail('bad_request', 'hike_pic full');
+          return { kept: JSON.stringify(v.row.op) };
+        },
+        note: (c) => books.hikePicNote(c.me, c.data)
+      },
+      // a saved room's name: one clean line (contract/roomSave.ts saveName)
+      room_save: { clean: (d) => (typeof d.name === 'string' ? { ...d, name: saveName(d.name) } : d) },
+      ...each(isFinType, fin),
+      // the member's import rules: their own cap (contract/finRules.ts)
+      fin_r: { ...fin, cap: FIN_RULES_CHARS },
+      // a void names a buy in the record; a second void of it (the other phone got there first) changes nothing
+      spend_void: {
+        judge: (c): Reply | Judged => {
+          const v = books.voidTarget(c.data.spendId as string);
+          return v === 'missing' ? fail('bad_request', 'no such spend') : v === 'voided' ? { ok: true, duplicate: true } : {};
+        }
+      },
+      decor: {
+        judge: (c) => {
+          const v = books.decorTarget(c.me, c.data);
+          if (v === 'full') return fail('bad_request', isRoomScope(c.data.sc) ? 'tent full' : c.data.sc ? 'layout full' : 'decor full');
+          return v === 'stale' ? base.stale(c.id) : {};
+        },
+        // a layout reset: the ops it voids dropped; the caps' counts from the row its slot held (decorNote)
+        prior: (c, slot) => {
+          if (c.data.sc === 'r' && typeof c.data.at === 'number') books.dropVoided(c.data.at);
+          return { was: slot ? base.slotRow(slot) : null };
+        },
+        note: (c, _n, p) => books.decorNote(c.me, c.data, p.was as { person: string; data: string } | null)
+      },
+      // the shop: only what the sender's pocket holds, only what their かいがら cover, a piece once (contract/shop.ts;
+      // the stored ledger's judgement, ledger.ts)
+      ...each(isShopEvent, {
+        judge: (c) => {
+          const why = shop.ledgerTarget(c.me, c.type as LedgerEvent, c.data);
+          return why ? fail('bad_request', why === 'owned' ? 'owned' : `${why} short`) : {};
+        },
+        ...ledger(me)
+      }),
+      // 英語すごろく's reward: kept while it pays one of its recipients (contract/shop.ts: a game pays each once)
+      sg_reward: {
+        judge: (c) => {
+          const rewardTo = rewardOf(c.data)?.to ?? [];
+          return rewardTo.every((who) => shop.ledgerTarget(who, 'sg_reward', c.data)) ? fail('bad_request', 'reward paid') : { rewardTo };
+        },
+        ...ledger((_c, j) => j.rewardTo ?? [])
+      },
+      // a day's tally only grows: the slot keeps each entry's larger count of the held row and this one, so a stale
+      // lower send (a second phone's, a queue that waited) never takes back a catch a sale counted (contract/tally.ts)
+      tally: { judge: (c) => ({ kept: books.tallyKept(c.me, c.data) }), ...ledger(me, true) },
+      // what's given back of a day (a claim race lost after its tally came in): only grows, and only what that day's
+      // tally holds (contract/tally.ts backCovered)
+      tally_back: {
+        judge: (c) => {
+          const kept = books.tallyKept(c.me, c.data, 'tally_back');
+          return backCovered(books.slotTally(`tally|${c.me}|${String(c.data.date)}`), (JSON.parse(kept) as { counts: Record<string, number> }).counts) ? { kept } : fail('bad_request', 'tally short');
+        },
+        ...ledger(me, true)
+      },
+      island: { judge: (c) => ({ kept: books.islandKept(c.me, c.data) }) },
+      // the field: the ops it allows at the row's `at`, a harvest at the record's yield (contract/farm.ts farmStep); none:
+      // refused, by the first op's reason (`farm taken`: the ack carries the field as it is, ledgersMoved); the row's
+      // `at` the one it was judged at
+      farm: {
+        judge: (c) => {
+          const f = shop.farmKept(c.me, c.data);
+          return f.ok ? { kept: JSON.stringify(f.data), farm: f } : fail('bad_request', `farm ${f.why}`);
+        },
+        prior: (c) => (shop.ledgerReady(c.me), {}),
+        note: (c, n, p) => {
+          shop.farmNote(n.j.farm!.f, n.at);
+          ledger(me).note!(c, n, p);
+        }
+      }
+    };
+  }
+
   /** One event checked and kept (or acknowledged): the reply, with the stored row's `at` when one was written. */
   private keep(me: Who, body: Rec, tx: <R>(fn: () => R) => R = (fn) => this.io.tx(fn), batch: string | null = null): Reply & { at?: string } {
     const id = body.id;
@@ -604,166 +771,44 @@ export class StoreCore {
     if (typeof body.type !== 'string' || !(EVENT_TYPES as readonly string[]).includes(body.type)) return fail('bad_request');
     const sent = body.data === undefined ? {} : body.data;
     if (!isRec(sent)) return fail('bad_request');
-    // a board note's text: plain text, sanitised here as on the phone (contract/board.ts cleanText)
-    // a meal entry, a repeat, a recipe or a custom food as the phone keeps it: names cleaned, grams to one decimal
-    // (contract/food.ts)
-    const data: Rec = body.type === 'board' && typeof sent.t === 'string' ? { ...sent, t: cleanText(sent.t) }
-      : isFoodType(body.type) ? (FOOD_PARSE[body.type](sent) ?? sent)
-      // a packing list's names and notes, a trip note's values: one clean line each (contract/pack.ts packClean)
-      : isPackType(body.type) ? packClean(body.type, sent)
-      // the wedding board's titles, categories and settings: one clean line each (contract/wedding.ts wedClean)
-      : isWedType(body.type) ? wedClean(body.type, sent)
-      // やること's items: the text one clean line, the note's lines kept (contract/todo.ts todoClean)
-      : body.type === 'todo' ? todoClean(sent)
-      // トレイル's hikes: the name and area one clean line, the notes clean (contract/hike.ts hikeClean)
-      : body.type === 'hike' ? hikeClean(sent)
-      // a saved room's name: one clean line (contract/roomSave.ts saveName)
-      : body.type === 'room_save' && typeof sent.name === 'string' ? { ...sent, name: saveName(sent.name) }
-      // the shared money's texts: one clean line each (contract/finance.ts finClean)
-      : isFinType(body.type) ? finClean(body.type, sent) : sent;
+    const type = body.type, rule = this.rules[type] ?? {};
+    const data = rule.clean ? rule.clean(sent, type) : sent;
     // the profile is locked (2026-11-15): no one sets or clears a sex or a birth date; a change
     // takes a code change (docs/backend.md `pref`). An older app drops it as any `forbidden`.
-    if (body.type === 'pref' && PROFILE_PREF_KEYS.includes(data.key as string)) return fail('forbidden', 'profile locked');
+    if (type === 'pref' && PROFILE_PREF_KEYS.includes(data.key as string)) return fail('forbidden', 'profile locked');
     // the guest writes what a member does, but a からだ goal (contract/guest.ts)
-    if (me === 'G' && !guestMayWrite(body.type, data)) return fail('forbidden');
+    if (me === 'G' && !guestMayWrite(type, data)) return fail('forbidden');
     // a scoped decor op: a home's look and room its owner's, the outdoors anyone's (contract/layout.ts)
-    if (body.type === 'decor' && !scopeMayWrite(me, data)) return fail('forbidden');
+    if (type === 'decor' && !scopeMayWrite(me, data)) return fail('forbidden');
     const json = JSON.stringify(data);
-    // (the wedding note its own cap: a document, contract/wedding.ts; a hike's track its own: contract/hikeTrack.ts; the
-    // member's import rules: contract/finRules.ts)
-    const cap = body.type === 'wnote' ? WNOTE_DATA_CHARS : body.type === 'hike_trk' ? HIKE_TRK_CHARS : body.type === 'fin_r' ? FIN_RULES_CHARS : MAX_EVENT_DATA_CHARS;
-    if (json.length > cap) return fail('too_large');
-    const subject = eventSubject(body.type, data, me);
+    if (json.length > (rule.cap ?? MAX_EVENT_DATA_CHARS)) return fail('too_large');
+    const subject = eventSubject(type, data, me);
     // an island day before yesterday (a phone back after days away sends the row it queued then): that day is over, so
     // its id kept and nothing stored (the island's day is past), never refused: the phone would drop it as an error
-    if (subject && body.type === 'island' && islandDayPast(data, this.io.now())) return tx(() => this.base.stale(id));
-    if (!subject || !validEvent(body.type, data, this.io.now())) return fail('bad_request');
+    if (subject && type === 'island' && islandDayPast(data, this.io.now())) return tx(() => this.base.stale(id));
+    if (!subject || !validEvent(type, data, this.io.now())) return fail('bad_request');
     // each person sets only their own goals (the user, 2026-11-24): a goal naming another (`person`) is refused
     if (subject !== me) return fail('forbidden', 'not your goal');
-    const type = body.type;
+    const c: KeepCtx = { me, id, type, data, sent, json };
     return tx((): Reply & { at?: string } => {
       if (this.base.known(id)) return { ok: true, duplicate: true };
-      if (type === 'spend_void') {
-        const v = this.books.voidTarget(data.spendId as string);
-        // a void names a buy in the record; a second void of it (the other phone got there first) changes nothing
-        if (v === 'missing') return fail('bad_request', 'no such spend');
-        if (v === 'voided') return { ok: true, duplicate: true };
-      }
       // an op on an empty slot whose item is older than a removal's keep: it may have been removed, its row let go
       // (contract/tomb.ts lateOp; tombPrune), so acknowledged and dropped
       if (lateOp(type, data, this.io.now())) {
         const sl = eventSlot(type, me, subject, data, this.io.now());
         if (sl && !this.base.slotRow(sl)) return this.base.stale(id);
       }
-      if (type === 'decor') {
-        const v = this.books.decorTarget(me, data);
-        if (v === 'full') return fail('bad_request', isRoomScope(data.sc) ? 'tent full' : data.sc ? 'layout full' : 'decor full');
-        if (v === 'stale') {
-          return this.base.stale(id);
-        }
-      }
-      if (isShopEvent(type)) {
-        // the shop: only what the sender's pocket holds, only what their かいがら cover, a piece once (contract/shop.ts)
-        // (the stored ledger's judgement, ledger.ts: the running one only kept beside it)
-        const why = this.shop.ledgerTarget(me, type, data);
-        if (why) return fail('bad_request', why === 'owned' ? 'owned' : `${why} short`);
-      }
-      // 英語すごろく's reward: kept while it pays one of its recipients (contract/shop.ts: a game pays each once)
-      const rewardTo = type === 'sg_reward' ? rewardOf(data)?.to ?? [] : [];
-      if (type === 'sg_reward' && rewardTo.every((who) => this.shop.ledgerTarget(who, type, data))) return fail('bad_request', 'reward paid');
-      let drop: string | null = null;
-      if (type === 'board') {
-        const v = this.books.boardTarget(me, data);
-        if (v.v === 'forbidden') return fail('forbidden');
-        if (v.v === 'stale') {
-          return this.base.stale(id);
-        }
-        if (v.v === 'append') drop = v.drop;
-      }
-      let kept = json;
-      // (who the row is kept under: the sender, but a recipe's or a custom food's creator for an edit by anyone)
-      let by = me;
-      let bookDrop: string[] = [];
-      // a hike's track: only for a hike held standing, only once (contract/hike.ts hikeTrkAccept)
-      if (type === 'hike_trk' && this.books.hikeTrkTarget(data) === 'stale') return this.base.stale(id);
-      // a trail's photo: never edited, removed by its sender alone, a person's cap (contract/hikePic.ts HikePicBook)
-      if (type === 'hike_pic') {
-        const v = this.books.hikePicTarget(me, data);
-        if (!('row' in v)) return v.v === 'stale' ? this.base.stale(id) : v.v === 'forbidden' ? fail('forbidden') : fail('bad_request', 'hike_pic full');
-        kept = JSON.stringify(v.row.op);
-      }
-      if (isPackType(type) || isWedType(type) || type === 'todo' || type === 'hike') {
-        // a trip's packing list (each person only their own ticks; the trip's cap: contract/pack.ts PackBook) or the
-        // wedding board (a subtask only under a task held, the cap: contract/wedding.ts WedBook): an op beaten by the one held is acknowledged;
-        // kept as the rules keep it (a note saved over one it wasn't edited from carries that one); やること's items
-        // (anyone's, the cap: contract/todo.ts TodoBook); トレイル's hikes (anyone's: a
-        // removal drops its track, the cap: contract/hike.ts HikeBook)
-        const kind = isPackType(type) ? 'pack' : isWedType(type) ? 'wedding' : type === 'todo' ? 'todo' : 'hike';
-        const v = kind === 'pack' ? this.books.packTarget(me, type, data) : kind === 'wedding' ? this.books.wedTarget(me, type, data) : kind === 'todo' ? this.books.todoTarget(me, data) : this.books.hikeTarget(me, data);
-        if (v.v !== 'append') {
-          if (v.v !== 'stale') return fail('bad_request', `${kind} ${v.v}`);
-          return this.base.stale(id);
-        }
-        bookDrop = v.drop;
-        kept = JSON.stringify(v.row.op);
-      }
-      if (isFoodType(type)) {
-        // only its owner changes an entry or a repeat; a recipe or a custom food anyone, kept under its creator's name,
-        // removed by its creator alone (sharedAccept); an op beaten by the one held is acknowledged (contract/food.ts
-        // foodAccept); a repeat's skipped days are never lost (repeatAccept)
-        const v = this.books.foodTarget(type, me, data);
-        if (v === 'forbidden') return fail('forbidden');
-        // a repeat's end that names the repeat following it (`nx`) only once the record holds that one, so a change is
-        // both or neither (contract/food.ts repeatNext)
-        const nx = type === 'food_repeat' ? repeatNext(sent) : undefined;
-        const next = nx === undefined ? null : this.books.foodHeld('food_repeat', nx);
-        if (nx !== undefined && (!next || next.rm || next.who !== me)) return fail('bad_request', 'no such repeat');
-        if (v === 'stale') {
-          return this.base.stale(id);
-        }
-        kept = JSON.stringify(v.op);
-        by = v.who;
-      }
-      // a day's tally only grows: the slot keeps each entry's larger count of the held row and this one, so a stale
-      // lower send (a second phone's, a queue that waited) never takes back a catch a sale counted (contract/tally.ts)
-      if (type === 'tally') kept = this.books.tallyKept(me, data);
-      if (type === 'island') kept = this.books.islandKept(me, data);
-      // the field: the ops it allows at the row's `at`, a harvest at the record's yield (contract/farm.ts farmStep); none:
-      // refused, by the first op's reason (`farm taken`: the ack carries the field as it is, ledgersMoved)
-      const judged = type === 'farm' ? this.shop.farmKept(me, data) : null;
-      if (judged && !judged.ok) return fail('bad_request', `farm ${judged.why}`);
-      const farm = judged?.ok ? judged : null;
-      if (farm) kept = JSON.stringify(farm.data);
-      // what's given back of a day (a claim race lost after its tally came in): only grows, and only what that day's
-      // tally holds (contract/tally.ts backCovered)
-      if (type === 'tally_back') {
-        kept = this.books.tallyKept(me, data, 'tally_back');
-        if (!backCovered(this.books.slotTally(`tally|${me}|${String(data.date)}`), (JSON.parse(kept) as { counts: Record<string, number> }).counts)) return fail('bad_request', 'tally short');
-      }
-      // (a farm row's `at` the one it was judged at: farmKept)
-      const at = farm?.at ?? this.base.nextAt();
-      if (drop) this.io.sql.exec('DELETE FROM events WHERE slot = ?', `board|${drop}`);
-      for (const sl of bookDrop) this.io.sql.exec('DELETE FROM events WHERE slot = ?', sl);
-      if (type === 'decor' && data.sc === 'r' && typeof data.at === 'number') this.books.dropVoided(data.at);
+      const j = rule.judge?.(c) ?? {};
+      if ('ok' in j) return j;
+      const at = j.farm?.at ?? this.base.nextAt();
+      for (const sl of j.drop ?? []) this.io.sql.exec('DELETE FROM events WHERE slot = ?', sl);
       const slot = eventSlot(type, me, subject, data, Date.parse(at));
-      const wasDecor = type === 'decor' && slot ? this.base.slotRow(slot) : null;
-      // the stored ledger (ledgerNote): a tally's or a give-back's growth is the kept row less the one it replaces
-      const was = (type === 'tally' || type === 'tally_back') && slot ? this.books.slotTally(slot) : null;
-      // the money's log (finance.ts note): the slot's data before this op
-      const finWas = isFinType(type) && slot ? this.base.slotRow(slot)?.data ?? null : null;
-      // the money's write rules, from the slot as it is (in this transaction: a group's earlier op seen)
-      const finWhy = isFinType(type) ? this.finRefusal(me, type, data, finWas) : null;
-      if (finWhy) return fail(finWhy === 'not yours' ? 'forbidden' : 'bad_request', finWhy);
-      // (each ledger it moves seeded first, before this row is in: ledgerReady)
-      const ledgers = type === 'tally' || type === 'tally_back' || type === 'farm' || isShopEvent(type) ? [me] : rewardTo;
-      for (const who of ledgers) this.shop.ledgerReady(who);
-      this.base.put(id, at, by, type, kept, slot, null);
-      if (isFinType(type)) this.fin.note(at, me, type, String(data.id), finWas, kept, batch);
-      if (farm) this.shop.farmNote(farm.f, at);
-      if (type === 'tally' || type === 'tally_back' || type === 'farm' || type === 'sg_reward' || isShopEvent(type)) this.shop.ledgerNote(me, id, at, type, kept, was, rewardTo, farm);
-      if (type === 'decor') this.books.decorNote(me, data, wasDecor);
-      if (type === 'hike_pic') this.books.hikePicNote(me, data);
-      if (type === 'todo') this.io.onTodo?.();
+      const p = rule.prior?.(c, slot, j) ?? {};
+      if (p.refuse) return p.refuse;
+      const kept = j.kept ?? json;
+      // (who the row is kept under: the sender, but a recipe's or a custom food's creator for an edit by anyone)
+      this.base.put(id, at, j.by ?? me, type, kept, slot, null);
+      rule.note?.(c, { at, kept, j, batch }, p);
       this.share.wrote(type);
       return { ok: true, at };
     });
@@ -1039,6 +1084,25 @@ export class StoreCore {
   heldRows(person?: string): HeldRow[] {
     return this.base.heldRows(person);
   }
+}
+
+/** An event as keep judges it: its sender, id, type, data as kept (cleaned) and as sent, and that data's JSON. */
+type KeepCtx = { me: Who; id: string; type: string; data: Rec; sent: Rec; json: string };
+/** A judgement that keeps the op (KeepRule judge): the row's data (else its JSON), who it is kept under (else the
+ *  sender), the slots it drops, the field it moves (its `at` the row's), the reward's recipients. */
+type Judged = { kept?: string; by?: Who; drop?: readonly string[]; farm?: Extract<ReturnType<StoreShop['farmKept']>, { ok: true }>; rewardTo?: readonly Who[] };
+/** What a rule read of its slot before the row (KeepRule prior), or its refusal. */
+type Prior = { refuse?: Reply; was?: unknown };
+/** An event type's own part of keep (StoreCore rules), each step optional: `clean` its data as the phone keeps it,
+ *  `cap` its JSON's chars at most (else MAX_EVENT_DATA_CHARS), `judge` against what the record holds (in the
+ *  transaction: a Reply refuses or acknowledges it), `prior` what it reads of its slot before the row goes in (or a
+ *  refusal), `note` what follows the row. */
+interface KeepRule {
+  clean?(d: Rec, type: string): Rec;
+  cap?: number;
+  judge?(c: KeepCtx): Reply | Judged;
+  prior?(c: KeepCtx, slot: string | null, j: Judged): Prior;
+  note?(c: KeepCtx, n: { at: string; kept: string; j: Judged; batch: string | null }, p: Prior): void;
 }
 
 /** An event the island doesn't draw (contract/live-protocol.ts CALM_EVENTS): its change's notice is `calm`. */
