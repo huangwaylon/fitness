@@ -1,27 +1,30 @@
 <script lang="ts">
   // The calendar board (docs/calendar.md "The board"): the friends' viewer's page and the app's カレンダー sheet's, over
-  // a CalSync (lib/calendar/sync.svelte.ts: the data, the name, the mode, the saving). Top to bottom: the who row
-  // (sticky, the status line under it), the month stepper, 月…日, the month's grid (7 columns, 52 px rows on a short
-  // screen, 58 otherwise: a whole month above the fold at 375×667), then the legend, the month's holidays, and either
-  // まとめて入力… (input) or 候補日 (results), then 入力状況. A day tapped: input, my mark cycles (the live region says
-  // 1月11日（月） 参加できる: the marks read out by their words); results, its detail. A name picked, the focus on it.
-  // No column per person anywhere: counts, the detail's chips, the searchable picker. `pad`: the page's sides (12 px
-  // and the safe areas), where nothing round it pads.
+  // a CalSync (lib/calendar/sync.svelte.ts: the data, the name, the mode, the saving). One task a mode. Top to bottom:
+  // the who row, the month stepper (its one status line under the month when something's wrong: offline, failed),
+  // 月…日, the month's grid (7 columns, 58 px rows: a whole month above the fold at 375×667), the month's holidays (the
+  // one cue for them beside the colour), then input: the hint (till my first mark) and まとめて入力…; results: 候補日
+  // and 入力状況's one row. A day tapped: input, my mark cycles (the live region says 1月11日（月） 参加できる: the marks
+  // read out by their words); results, its detail. A name picked, the focus on it. No column per person anywhere:
+  // counts, the detail's chips, the searchable picker. `pad`: the page's sides (12 px and the safe areas), where nothing
+  // round it pads.
   import '#lib/i18n/calboard.ts';
   import { tick } from 'svelte';
   import { calDates, type CalMark } from '#lib/contract/calendar.ts';
   import { calWeeks, dayCol, firstMonth } from '#lib/calendar/grid.ts';
   import { jpHoliday } from '#lib/calendar/jpHolidays.ts';
-  import { bestDays, dayName, dayTally, monthName, myMark, shortDay } from '#lib/calendar/summary.ts';
+  import { bestDays, dayName, dayTally, markedDays, myMark } from '#lib/calendar/summary.ts';
   import type { CalSync } from '#lib/calendar/sync.svelte.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { md } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import { pick } from '#lib/i18n/pair.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import BestDays from './BestDays.svelte';
   import BulkFill from './BulkFill.svelte';
   import DayCell from './DayCell.svelte';
   import DayDetail from './DayDetail.svelte';
+  import Mark from './Mark.svelte';
   import MonthStepper from './MonthStepper.svelte';
   import NamePick from './NamePick.svelte';
   import Progress from './Progress.svelte';
@@ -41,6 +44,8 @@
   const WEEK = [1, 2, 3, 4, 5, 6, 7] as const;
   const holidays = $derived(calDates([month]).flatMap((d) => { const h = jpHoliday(d); return h ? [`${md(d)} ${pick(h, L)}`] : []; }));
   const best = $derived(input ? [] : bestDays(data, dates, today));
+  /** The hint till my first mark: then it has done its job. */
+  const hint = $derived(input && !markedDays(data, sync.me ?? ''));
 
   let picking = $state(false);
   let detail = $state(false);
@@ -56,11 +61,17 @@
     const ds = w.filter((d) => d !== null);
     return t('calboard.week', { a: md(ds[0]), b: md(ds[ds.length - 1]) });
   }
+  /** A day's spoken name: its date, （今日） today. */
+  const spoken = (d: string) => (d === today ? `${dayName(d)}${t('calboard.today')}` : dayName(d));
+  function labelOf(d: string, mine: CalMark | '', n: ReturnType<typeof dayTally>) {
+    if (input) return t('calboard.day.input', { date: spoken(d), mark: word(mine) });
+    return t('calboard.day.results', { date: spoken(d), counts: n.none === data.members.length ? t('calboard.nobody') : t('calboard.counts', { ...n }) });
+  }
 
   function tapDay(d: string) {
     if (!input) return openDay(d);
     sync.tap(d);
-    said = `${dayName(d, L)} ${word(myMark(sync.data, sync.me, d))}`;
+    said = `${dayName(d)} ${word(myMark(sync.data, sync.me, d))}`;
   }
   async function pickName(id: string | null) {
     sync.setMe(id);
@@ -74,9 +85,17 @@
   }
 </script>
 
+{#snippet status()}
+  <!-- (only what's wrong is shown and said: a tap's own result is on the grid at once) -->
+  <p class="status" aria-live="polite" data-cal-status={sync.status}>
+    {#if sync.status === 'offline'}{t('calboard.status.offline', { n: sync.unsent })}
+    {:else if sync.status === 'failed'}{t('calboard.status.failed')} · <button type="button" class="retry" data-cal-retry data-sfx="tick" onclick={() => sync.retry()}>{t('calboard.status.retry')}</button>{/if}
+  </p>
+{/snippet}
+
 <div class="board" class:pad data-cal-board data-mode={sync.mode} bind:this={el}>
   <WhoRow {sync} {name} onpick={() => (picking = true)} />
-  <MonthStepper months={data.months} {month} label={monthName(month, L)} onstep={(m) => (stepped = m)} />
+  <MonthStepper months={data.months} {month} label={monthLabel(month, { long: true })} onstep={(m) => (stepped = m)}>{@render status()}</MonthStepper>
   <div class="wk" aria-hidden="true">{#each WEEK as n (n)}<span class:sat={n === 6} class:sun={n === 7}>{L === 'ja' ? t(`weekday.${n}`) : t(`weekday.${n}`).slice(0, 2)}</span>{/each}</div>
   <div class="grid" data-cal-grid>
     {#each weeks as w, wi (wi)}
@@ -86,41 +105,49 @@
             {@const n = dayTally(data, d)}
             {@const mine = myMark(data, sync.me, d)}
             <DayCell date={d} mode={input ? 'input' : 'results'} tally={n} {mine} col={dayCol(d)} holiday={!!jpHoliday(d)} today={d === today} past={d < today}
-              label={input ? t('calboard.day.input', { date: dayName(d, L), mark: word(mine) }) : t('calboard.day.results', { date: dayName(d, L), counts: t('calboard.counts', { ...n }) })} onclick={() => tapDay(d)} />
+              label={labelOf(d, mine, n)} onclick={() => tapDay(d)} />
           {:else}<span></span>{/if}
         {/each}
       </div>
     {/each}
   </div>
-  <div class="key">
-    <p class="legend" data-cal-legend><Phrases text={t(input ? 'calboard.legend.input' : 'calboard.legend.results')} /></p>
-    {#if holidays.length}<p class="hol" data-cal-holidays><Phrases text={t('calboard.holidays', { list: holidays.join(' · ') })} /></p>{/if}
-  </div>
-  <div class="below">
-    {#if input}
-      <BulkFill {sync} {month} title={monthName(month, L)} />
-    {:else}
-      <BestDays days={best} label={(d) => shortDay(d, L)} onopen={openDay} />
-    {/if}
-    <Progress {data} />
-  </div>
+  {#if holidays.length}<p class="hol" data-cal-holidays><Phrases text={t('calboard.holidays', { list: holidays.join(' · ') })} /></p>{/if}
+  {#if input}
+    <div class="tools">
+      {#if hint}
+        <p class="hint" data-cal-hint><span class="sr-only">{t('calboard.hint')}</span><span class="tap" aria-hidden="true">{t('calboard.tap')}
+          <Mark v="o" /> → <Mark v="a" /> → <Mark v="x" /> → {t('calboard.mark.none')}</span></p>
+      {/if}
+      <BulkFill {sync} {month} title={monthLabel(month, { long: true })} />
+    </div>
+  {:else}
+    <div class="below">
+      <BestDays days={best} onopen={openDay} />
+      <Progress {data} />
+    </div>
+  {/if}
   <p class="sr-only" aria-live="polite" data-cal-said><Phrases text={said} /></p>
 </div>
 
 <NamePick bind:open={picking} {data} me={sync.me} onpick={pickName} />
-{#if day}<DayDetail bind:open={detail} date={day} {dates} {data} me={sync.me} title={dayName(day, L)} onset={(v) => sync.set(day, v)} ongo={(d) => (day = d)} />{/if}
+{#if day}<DayDetail bind:open={detail} date={day} {dates} {data} me={sync.me} title={dayName(day)} onset={(v) => sync.set(day, v)} ongo={(d) => (day = d)} />{/if}
 
 <style>
   .board { --gold-text: color-mix(in srgb, var(--c-gold-lip) 50%, var(--c-ink)); display: flex; flex-direction: column; }
   .pad { padding: 0 calc(12px + var(--safe-right)) calc(var(--safe-bottom) + 32px) calc(12px + var(--safe-left)); }
+  .status { margin: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; font: 600 var(--fs-s)/16px var(--font-ui); color: var(--text-soft); }
+  .status[data-cal-status='failed'] { color: var(--coral-text); }
+  .retry { appearance: none; border: 0; background: none; padding: 0 6px; position: relative; height: 16px; font: inherit; color: var(--text); text-decoration: underline; cursor: pointer; }
+  /* (its hit 44 tall, the line kept 16) */
+  .retry::after { content: ''; position: absolute; inset: -14px 0; }
   .wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; height: 20px; margin-top: 4px; align-items: center; text-align: center; font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
   .wk .sat { color: var(--sky-text); }
   .wk .sun { color: var(--coral-text); }
   .grid { display: grid; gap: 4px; }
   .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 4px; height: 58px; }
-  @media (max-height: 700px) { .week { height: 52px; } }
-  .key { display: grid; gap: 6px; margin-top: 10px; }
-  .below { display: grid; gap: 16px; margin-top: 10px; }
-  .legend, .hol { margin: 0; font: 600 var(--fs-s)/1.4 var(--font-ui); color: var(--text-soft); text-align: center; }
-  .hol { color: var(--coral-text); }
+  .hol { margin: 10px 0 0; font: 600 var(--fs-s)/1.4 var(--font-ui); color: var(--text-soft); text-align: center; }
+  .tools { display: flex; align-items: center; justify-content: center; gap: 8px 12px; flex-wrap: wrap; margin-top: 14px; }
+  .hint { margin: 0; font: 600 var(--fs-s)/1.4 var(--font-ui); color: var(--text-soft); }
+  .tap { display: inline-flex; align-items: center; gap: 4px; }
+  .below { display: grid; gap: 20px; margin-top: 18px; }
 </style>

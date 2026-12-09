@@ -1,6 +1,6 @@
 // カレンダー (docs/calendar.md; the menu's tile: docs/design.md "Island" Menu): the カレンダー tile, beside 共有 and 設定, on
 // a phone paired with a record of its own (e2e/record.ts: the relay's real code). A new calendar from the paste box (25
-// names, the chips, a 31st flagged and 作成 held), its page's link card (コピー and 共有… stubbed: sendStubs.ts) and its
+// names, the chips, a 31st flagged and 作成 held), its page's link row (共有… stubbed: sendStubs.ts) and its
 // board; the board marks through the record (the name kept on this phone); 編集 renames and keeps the marks, a member
 // with marks removed asks first; a save after another phone's says so (a different field kept, the same one theirs);
 // deleted on another phone (opening, saving, the board's write): back to the list, said, the kept name gone; a draft asks
@@ -73,11 +73,12 @@ test('the tile beside 共有 and 設定; a new calendar from the paste box (a 31
   await expect(sheet(a)).toHaveAttribute('data-level', 'cal');
   await expect(sheet(a).locator('[data-cal-link="live"]')).toBeVisible();
   await expect(sheet(a).locator('[data-cal-board]')).toBeVisible();
-  await expect(sheet(a).locator('[data-cal-url]')).toContainText('umeway.github.io/#');
-  await sheet(a).locator('[data-cal-copy]')[how]();
-  await expect.poll(async () => (await sentOf(a)).copied[0] ?? '').toMatch(/^https:\/\/umeway\.github\.io\/#\S{20,}$/);
+  // (the link one row over the board: 共有… only, the share sheet's own コピー with it)
+  const link = await sheet(a).locator('[data-cal-link]').getAttribute('data-cal-url');
+  expect(link).toMatch(/^https:\/\/umeway\.github\.io\/#\S{20,}$/);
+  await expect(sheet(a).locator('[data-cal-copy]')).toHaveCount(0);
   await sheet(a).locator('[data-cal-send]')[how]();
-  await expect.poll(async () => (await sentOf(a)).shared.length).toBe(1);
+  await expect.poll(async () => (await sentOf(a)).shared.map((s) => s.url)).toEqual([link]);
   // ‹ the list: the card says the months, the members and the link
   await sheet(a).locator('[data-nav-back]')[how]();
   const row = sheet(a).locator('[data-cal-row]');
@@ -156,7 +157,7 @@ test('削除 asks, then the list and the link are gone; the 共有 page lists th
   await expect(share.locator('[data-share-what]')).toHaveText('「新年会」の日程調整');
   await a.keyboard.press('Escape');
   await openCal(a, how, cal.id);
-  const url = (await sheet(a).locator('[data-cal-url]').textContent())!;
+  const url = (await sheet(a).locator('[data-cal-link]').getAttribute('data-cal-url'))!;
   expect((await friendRead(a, url)).ok).toBe(true);
   await sheet(a).locator('[data-cal-more]')[how]();
   await a.locator('dialog[open] [data-cal-act-delete]')[how]();
@@ -192,6 +193,9 @@ test('the guest makes one too; the list and a calendar at 375×667 and 393×659'
     await sheet(g).locator(`[data-cal-row="${cal.id}"]`)[how]();
     await expect(sheet(g).locator('[data-cal-board]')).toBeVisible();
     await noSideScroll(g);
+    // (the link one row, the board under it: the whole month on the first screen)
+    const grid = (await sheet(g).locator('[data-cal-grid]').boundingBox())!;
+    expect(grid.y + grid.height).toBeLessThanOrEqual(viewport.height);
     if (process.env.SHOTS) await shot(g, `calendar-page-${viewport.width}-${browserName}`);
     await sheet(g).locator('[data-cal-more]')[how]();
     await g.locator('dialog[open] [data-cal-act-edit]')[how]();
@@ -289,7 +293,7 @@ test('a link turned off: リンクを作成 makes a new one, for the days the mo
   await expect(sheet(a).locator('[data-cal-link="live"]')).toBeVisible();
   expect(made_).toHaveLength(1);
   expect(made_[0]).toMatchObject({ kind: 'calendar', ref: cal.id, days: calShareDays(['2027-01', '2027-02'], rec.now()) });
-  expect(await sheet(a).locator('[data-cal-url]').textContent()).not.toContain(was.token);
+  expect(await sheet(a).locator('[data-cal-link]').getAttribute('data-cal-url')).not.toContain(was.token);
 });
 
 test('a save after another phone changed the same thing: the form as it now is, the other’s title kept', async ({ browser, browserName }) => {

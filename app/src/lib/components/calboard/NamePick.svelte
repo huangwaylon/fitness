@@ -1,13 +1,12 @@
 <script lang="ts">
   // 名前を選ぶ (docs/calendar.md "The viewer"): a paper sheet of the names we set, nothing to type in but a search, so a
   // friend only ever picks one of ours. First 見るだけ（入力しない）; a search (16 px) past 8 names, matched after NFKC
-  // and case-folding (calNameKey); 52 px rows, each name with its 入力 12日, ✓ on the pick. The list scrolls inside.
+  // and case-folding (calNameKey); 52 px rows, ✓ on the pick. The list scrolls inside.
   // Searching (the keyboard up, or a search typed), 見るだけ steps aside for more rows; with the keyboard up the search
   // and the list fit the part above it (--kb-h) and are kept there as one (data-kb-scroll). (Never on the field's blur:
   // a tap on a name blurs it first, and the rows mustn't move under the finger.) A pick closes it (navNoDraft: the
   // search is no draft).
   import { calNameKey, type CalData } from '#lib/contract/calendar.ts';
-  import { markedDays } from '#lib/calendar/summary.ts';
   import { t } from '#lib/i18n/index.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Sheet from '#lib/components/ui/Sheet.svelte';
@@ -39,9 +38,8 @@
     {/if}
     <ul class="list">
       {#each hits as m (m.id)}
-        {@const n = markedDays(data, m.id)}
         <li><button type="button" class="row" aria-pressed={me === m.id} data-cal-name={m.id} data-sfx="tick" onclick={() => pick(m.id)}>
-          <span class="nm">{m.name}</span>{#if n}<small>{t('calboard.pick.days', { n })}</small>{/if}<span class="ck">{#if me === m.id}<Icon name="check" size={20} />{/if}</span>
+          <span class="nm">{m.name}</span><span class="ck">{#if me === m.id}<Icon name="check" size={20} />{/if}</span>
         </button></li>
       {:else}
         <li class="none">{t('calboard.pick.noHit')}</li>
@@ -59,7 +57,6 @@
   .row:active { background: var(--hl); }
   .view { border-radius: var(--r-row); box-shadow: var(--sh-lip-s); color: var(--text-soft); }
   .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row small { flex: none; font: 600 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
   .ck { flex: none; width: 20px; display: flex; color: var(--leaf-text); }
   .view :global(svg) { color: var(--leaf-text); }
   .search { position: sticky; top: 64px; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--r-row); background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line-input, rgb(0 0 0 / .18)); color: var(--text-soft); }

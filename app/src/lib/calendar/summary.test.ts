@@ -2,7 +2,7 @@
 // has answered, the short date.
 import { describe, expect, it } from 'vitest';
 import { calDates, type CalData } from '#lib/contract/calendar.ts';
-import { allIn, answered, bestDays, dayTally, markedDays, shortDay, tintOf } from './summary.ts';
+import { allIn, answered, bestDays, dayTally, markedDays, tintOf } from './summary.ts';
 
 const ids = ['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd'];
 const data = (marks: CalData['marks']): CalData => ({
@@ -40,11 +40,5 @@ describe('summary', () => {
     expect(markedDays(d, 'aaaaaaaa')).toBe(0);
     const a = answered(d);
     expect([a.done.map((m) => m.name), a.todo.map((m) => m.name)]).toEqual([['n2'], ['n0', 'n1', 'n3']]);
-  });
-  it('1/16（土） / 1/16 (Sat)', async () => {
-    const { loadEnglish } = await import('#lib/i18n/index.ts');
-    expect(shortDay('2027-01-16', 'ja')).toBe('1/16（土）');
-    await loadEnglish();
-    expect(shortDay('2027-01-16', 'en')).toBe('1/16 (Sat)');
   });
 });

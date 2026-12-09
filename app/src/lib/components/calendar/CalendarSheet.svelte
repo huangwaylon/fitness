@@ -1,7 +1,7 @@
 <script lang="ts">
   // カレンダー's sheet (docs/design.md "Island" Menu; the カレンダー tile, a page of its own, its own chunk with its strings):
   // 予定調整カレンダー, a calendar friends mark through its link (○ △ ✕ a day). Three levels (ui-state/levels.svelte.ts):
-  // the list (CalendarList; ＋ a new one), a calendar (its link: LinkCard; the board: calboard/Board over appIO, my last
+  // the list (CalendarList; ＋ a new one), a calendar (its link's one row: LinkCard; under it the board: calboard/Board over appIO, my last
   // name kept in island.calMe.<id>; ⋯ 編集 · 削除) and the form
   // (CalendarForm, the sheet's verb 作成 / 保存; a draft asks before ‹ ✕ throw it away). 削除 asks first (it takes the
   // link and everyone's marks), then back to the list with 削除しました. Online only (the relay's actions, never queued):
@@ -29,7 +29,8 @@
   import CalendarList from './CalendarList.svelte';
   import CalendarForm from './CalendarForm.svelte';
   import LinkCard from './LinkCard.svelte';
-  import { delCal, getCal, listCals, makeCalLink, monthsText, type CalListed } from './api.ts';
+  import { delCal, getCal, listCals, type CalListed } from './api.ts';
+  import { failText, makeShare } from '../shares/api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -158,9 +159,9 @@
     const s = shown;
     if (!s || linkBusy) return;
     linkBusy = true;
-    const r = await makeCalLink(s.cal.id, calShareDays(s.cal.months, Date.now()));
+    const r = await makeShare({ kind: 'calendar', ref: s.cal.id, days: calShareDays(s.cal.months, Date.now()) });
     linkBusy = false;
-    if (!r.ok) return void toasts.show(t(r.detail === 'cap' ? 'cal.linkCap' : r.error === 'offline' ? 'cal.offline' : 'cal.saveFailed'), 2600, { low: true });
+    if (!r.ok) return void toasts.show(failText(r, t, { cap: 'cal.linkCap', offline: 'cal.offline', other: 'cal.saveFailed' }), 2600, { low: true });
     shown = { ...s, share: r.row };
     put(s.cal, r.row);
   }
@@ -215,11 +216,6 @@
               {:else if shownStatus === 'failed'}
                 <LoadError onretry={() => void read(top.id)} data-cal-failed />
               {:else if shown}
-                <!-- (the bar's title cut short when long: the whole of it here, with its months and members) -->
-                <div class="head" data-cal-head>
-                  <h3 class="nm">{shown.cal.title}</h3>
-                  <p class="meta"><Phrases text={`${monthsText(shown.cal.months)} · ${t('cal.members', { n: shown.cal.members.length })}`} /></p>
-                </div>
                 <LinkCard share={liveShare} title={shown.cal.title} busy={linkBusy} onmake={() => void makeLink()} />
                 {#if sync}<Board {sync} />{/if}
               {:else}
@@ -254,10 +250,6 @@
   .scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 6px 12px 24px; }
   .lvls { position: relative; display: flex; flex-direction: column; }
   .lvl { display: grid; align-content: start; gap: 14px; }
-  .head { display: grid; gap: 3px; margin: 0 4px; }
-  .head > * { margin: 0; }
-  .nm { font: 700 var(--fs-body)/1.35 var(--font-ui); overflow-wrap: anywhere; }
-  .meta { font: 600 var(--fs-s)/1.35 var(--font-ui); color: var(--text-soft); }
   .none { margin: 0 4px; font: 700 var(--fs-s)/1.4 var(--font-ui); color: var(--text-soft); }
   .ask { margin: 0; padding: 4px 16px 12px; }
 </style>

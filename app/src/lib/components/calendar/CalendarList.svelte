@@ -19,7 +19,7 @@
   <ul class="list" data-cal-list>
     {#each cals as c (c.id)}
       <li>
-        <button type="button" class="card pad row" data-cal-row={c.id} data-sfx="page" onclick={() => onopen(c.id)}>
+        <button type="button" class="prow" data-cal-row={c.id} data-sfx="page" onclick={() => onopen(c.id)}>
           <span class="txt">
             <span class="nm" data-cal-row-title>{c.title}</span>
             <span class="meta">{monthsText(c.months)}</span>
@@ -38,11 +38,6 @@
   .lead { margin: 0 4px; font: 600 var(--fs-s)/1.5 var(--font-body); color: var(--text-soft); }
   .btn { margin: 0; }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .row {
-    appearance: none; border: 0; width: 100%; cursor: pointer; display: flex; align-items: center; gap: 10px;
-    min-height: var(--hit); text-align: start; color: var(--text); font: inherit;
-  }
-  .row :global(svg) { flex: none; color: var(--text-soft); }
   .txt { flex: 1; min-width: 0; display: grid; gap: 3px; }
   .nm { font: 700 var(--fs-body)/1.3 var(--font-ui); overflow-wrap: anywhere; }
   .meta { font: 600 var(--fs-s)/1.35 var(--font-ui); color: var(--text-soft); }

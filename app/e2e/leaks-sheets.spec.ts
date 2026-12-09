@@ -7,7 +7,7 @@ import { PINNED_DATE, expect, test, type Browser, type Page } from './fixtures.t
 import { BASE, islandUp, loaded3d, nav } from './island.ts';
 import { fromMenu, hudMenu, openRewards, unfoldMenu } from './hud.ts';
 import { newIsland } from './liveRoom.ts';
-import { routeJobs, oneJob } from './relay.ts';
+import { RELAY_ORIGIN, routeJobs, oneJob } from './relay.ts';
 import { roomUp } from './rooms.ts';
 import { hideAndShow, measure, watch, watched, type Probe } from './memory.ts';
 import { newRecord } from './record.ts';
@@ -356,11 +356,9 @@ test('the やること peek opened and shut five times: no listener or DOM node 
   await context.close();
 });
 
-// ボット → Jobs, polled (bots/poll.svelte.ts: a read as it mounts, the next pollMs, 60 s, on): the sheet closed stops
-// the loop: its timer cleared, its visibilitychange and online listeners gone, its read aborted. The page's 60 s
-// timeouts (the polls' delay: the app's other long timers are other lengths) counted as they're set, fire or are cleared.
-test('ボット’s Jobs tab, polling, opened and closed four times: its timer and listeners gone with it', { tag: '@chromium' }, async ({ page, context }) => {
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+/** The page's 60 s timeouts still pending (the polls' delay: the app's other long timers are other lengths), counted as
+ *  they're set, fire or are cleared: a reader of their number. */
+async function countPolls(page: Page): Promise<() => Promise<number>> {
   await page.addInitScript(() => {
     const live = new Set<unknown>();
     const set0 = window.setTimeout, clear0 = window.clearTimeout;
@@ -373,6 +371,14 @@ test('ボット’s Jobs tab, polling, opened and closed four times: its timer a
     window.clearTimeout = ((id?: number) => (live.delete(id), clear0(id))) as typeof clearTimeout;
     (window as unknown as { __polls: () => number }).__polls = () => live.size;
   });
+  return () => page.evaluate(() => (window as unknown as { __polls: () => number }).__polls());
+}
+
+// ボット → Jobs, polled (bots/poll.svelte.ts: a read as it mounts, the next pollMs, 60 s, on): the sheet closed stops
+// the loop: its timer cleared, its visibilitychange and online listeners gone, its read aborted (countPolls).
+test('ボット’s Jobs tab, polling, opened and closed four times: its timer and listeners gone with it', { tag: '@chromium' }, async ({ page, context }) => {
+  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  const timers = await countPolls(page);
   await watch(page);
   const rec = newRecord();
   await rec.pair(context, 'A');
@@ -382,7 +388,6 @@ test('ボット’s Jobs tab, polling, opened and closed four times: its timer a
   await page.goto('');
   await islandUp(page);
   await warmedUp(page);
-  const timers = () => page.evaluate(() => (window as unknown as { __polls: () => number }).__polls());
   const base = await timers();
   const closed: number[] = [];
   const round = async () => {
@@ -401,5 +406,46 @@ test('ボット’s Jobs tab, polling, opened and closed four times: its timer a
   const after = await measure(page);
   note('ボット → Jobs ×4', first, after);
   expect([base, ...closed], '60 s timers pending before and after each close (the polls cleared)').toEqual([0, 0, 0, 0, 0]);
+  flat(first, after);
+});
+
+// カレンダー (components/calendar; its board's lib/calendar/sync.svelte.ts: a 60 s read while touched in the last 3 min,
+// listeners for visibility, pageshow, focus and online): a calendar opened, a name picked, a day marked (sent), ‹ to the
+// list, the sheet closed, four times: the poll cleared, its listeners gone, the board's DOM let go of.
+test('カレンダー’s board marked, ‹, closed, four times: its poll and listeners gone with it', { tag: '@chromium' }, async ({ page, context }) => {
+  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  const timers = await countPolls(page);
+  await watch(page);
+  const rec = newRecord();
+  await rec.pair(context, 'A');
+  await page.goto('');
+  await islandUp(page);
+  const made = await page.evaluate(async (url) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'cal_save', title: '新年会', months: ['2026-11', '2026-12'], members: [{ name: 'うめ' }, { name: 'ウェイ' }], key: localStorage.getItem('island.key') }) })).json(), `${RELAY_ORIGIN}/api`);
+  expect(made.ok).toBe(true);
+  await warmedUp(page);
+  const base = await timers();
+  const closed: number[] = [];
+  let k = 0;
+  const round = async () => {
+    await fromMenu(page, 'calendar');
+    await press(page, `dialog[open] [data-cal-row="${made.cal.id}"]`);
+    await press(page, 'dialog[open] [data-cal-pick], dialog[open] [data-cal-me]');
+    await press(page, `dialog[open] [data-cal-name="${made.cal.members[0].id}"]`);
+    await press(page, 'dialog[open] [data-cal-mode="input"]');
+    await press(page, `dialog[open] [data-day="2026-11-${10 + k++}"]`);
+    await expect(page.locator('dialog[open] [data-cal-status]')).toHaveAttribute('data-cal-status', 'saved');
+    await expect.poll(timers, { message: "the board's next read scheduled" }).toBeGreaterThan(base);
+    await press(page, 'dialog[open] [data-nav-back]');
+    await expect(page.locator('dialog[open] [data-calendar]')).toHaveAttribute('data-level', 'list');
+    await closeAll(page);
+    closed.push(await timers());
+  };
+  await round();
+  const first = await measure(page);
+  for (let i = 0; i < 3; i++) await round();
+  const after = await measure(page);
+  note('カレンダー ×4', first, after);
+  expect([base, ...closed], '60 s timers pending before and after each close (the poll cleared)').toEqual([0, 0, 0, 0, 0]);
   flat(first, after);
 });

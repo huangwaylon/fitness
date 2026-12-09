@@ -1,10 +1,12 @@
 <script lang="ts">
   // A day on the board (docs/calendar.md "The board"): a button, its day number top-left (土 sky, 日・祝 coral, today
-  // a filled disc). Results: ◎ when everyone answered ○, else the ○ count (blank when nobody answered), `✕2` under it
-  // when any, the cell tinted in four steps of the ○ share. Input: my mark big (○ leaf, △ gold, ✕ coral, – soft), the
-  // group's `○18` under it. Symbols always beside the colour; every text ≥ 13 px. A past day soft, still markable.
+  // ringed), and one thing in the middle. Results: the ○ count (◎ when everyone answered ○, blank when nobody did),
+  // the cell tinted in three steps of the ○ share. Input: my mark drawn (Mark: ○ leaf, △ gold, ✕ soft ink; the shape,
+  // not the colour, tells them apart), the cell tinted by it. Two sizes a cell: 13 and 20–22. A past day plain and soft
+  // (results: no count), still markable.
   import type { CalMark } from '#lib/contract/calendar.ts';
-  import { MARK_SIGN, allIn, tintOf, type DayTally } from '#lib/calendar/summary.ts';
+  import { allIn, tintOf, type DayTally } from '#lib/calendar/summary.ts';
+  import Mark from './Mark.svelte';
 
   interface Props {
     date: string;
@@ -20,49 +22,43 @@
     onclick: () => void;
   }
   let { date, mode, tally, mine, col, holiday, today, past, label, onclick }: Props = $props();
-  const SIGN = { ...MARK_SIGN, '': '–' };
-  const answered = $derived(tally.o + tally.a + tally.x > 0);
-  const tint = $derived(mode === 'results' && answered ? tintOf(tally) : 0);
+  const shown = $derived(mode === 'results' && !past && tally.o > 0);
+  const tint = $derived(shown ? tintOf(tally) : 0);
 </script>
 
-<button type="button" class="day" class:past class:sat={col === 5} class:red={col === 6 || holiday} data-day={date} data-tint={tint || undefined} aria-label={label} data-sfx="tick" {onclick}>
+<button type="button" class="day" class:past class:sat={col === 5} class:red={col === 6 || holiday} data-day={date} data-tint={tint || undefined}
+  data-mine={mode === 'input' ? mine || 'none' : undefined} aria-label={label} data-sfx="tick" {onclick}>
   <span class="n" class:today>{Number(date.slice(8))}</span>
   {#if mode === 'results'}
-    {#if answered}<b class="big" data-count>{allIn(tally) ? '◎' : tally.o}</b>{/if}
-    {#if tally.x}<span class="sub x" data-x>✕{tally.x}</span>{/if}
-  {:else}
-    <b class="big mark" data-mine={mine || 'none'}>{SIGN[mine]}</b>
-    {#if tally.o}<span class="sub">○{tally.o}</span>{/if}
+    {#if shown}<b class="big" data-count>{allIn(tally) ? '◎' : tally.o}</b>{/if}
+  {:else if mine}
+    <span class="mark"><Mark v={mine} /></span>
   {/if}
 </button>
 
 <style>
   .day {
     appearance: none; border: 0; margin: 0; padding: 18px 0 0; position: relative; min-width: 0; height: 100%;
-    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px;
+    display: flex; align-items: center; justify-content: center;
     border-radius: 10px; background: var(--card); color: var(--text); cursor: pointer; overflow: hidden;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-edge) 16%, transparent);
     font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
     transition: background-color 120ms;
   }
-  .day:active { background: var(--hl); }
-  .day[data-tint='1'] { background: color-mix(in srgb, var(--c-leaf) 14%, var(--card)); }
-  .day[data-tint='2'] { background: color-mix(in srgb, var(--c-leaf) 26%, var(--card)); }
-  .day[data-tint='3'] { background: color-mix(in srgb, var(--c-leaf) 38%, var(--card)); }
-  .day.past { background: color-mix(in srgb, var(--card) 45%, transparent); box-shadow: none; }
-  .n { position: absolute; top: 3px; left: 4px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; border-radius: 9px;
-    display: grid; place-items: center; font: 600 var(--fs-s)/1 var(--font-num); }
+  .day[data-tint='1'], .day[data-mine='o'] { background: color-mix(in srgb, var(--c-leaf) 16%, var(--card)); }
+  .day[data-tint='2'] { background: color-mix(in srgb, var(--c-leaf) 28%, var(--card)); }
+  .day[data-tint='3'] { background: color-mix(in srgb, var(--c-leaf) 40%, var(--card)); }
+  .day[data-mine='a'] { background: color-mix(in srgb, var(--c-yuzu) 22%, var(--card)); }
+  .day.past { background: transparent; }
+  .n { position: absolute; top: 4px; left: 4px; min-width: 20px; height: 20px; padding: 0 3px; box-sizing: border-box; border-radius: 10px;
+    display: grid; place-items: center; font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }
   .sat .n { color: var(--sky-text); }
   .red .n { color: var(--coral-text); }
+  .n.today { box-shadow: inset 0 0 0 1.5px currentColor; }
   .past .n { color: var(--text-soft); }
-  .n.today { background: var(--text); color: var(--card); }
-  .big { font: 700 17px/1 var(--font-num); }
-  .mark { font-size: 22px; }
-  [data-mine='o'] { color: var(--leaf-text); }
-  [data-mine='a'] { color: var(--gold-text); }
-  [data-mine='x'] { color: var(--coral-text); }
-  [data-mine='none'] { color: var(--text-soft); font-weight: 500; }
-  .sub { font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }
-  .sub.x { color: var(--coral-text); }
-  @media (max-height: 700px) { .day { padding-top: 16px; } }
+  .big { font: 700 20px/1 var(--font-num); }
+  .mark { display: flex; font-size: 22px; }
+  [data-mine='o'] .mark { color: var(--leaf-text); }
+  [data-mine='a'] .mark { color: var(--gold-text); }
+  [data-mine='x'] .mark { color: var(--text-soft); }
+  .day:active { background: var(--hl); }
 </style>

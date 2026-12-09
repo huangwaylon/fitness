@@ -1,5 +1,5 @@
 <script lang="ts">
-  // まとめて入力… (docs/calendar.md "The viewer", input mode): an action sheet over the month shown, 空欄をすべて○ · 平日を○ ·
+  // まとめて入力… (docs/calendar.md "The board", input mode): a small pill under the grid, an action sheet over the month shown, 空欄をすべて○ · 平日を○ ·
   // 土日を○ · この月をクリア, one batch each, then a 取り消す snackbar (undoBanner) that takes it back.
   import type { CalFill, CalSync } from '#lib/calendar/sync.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -22,5 +22,5 @@
 <ActionSheet bind:open {title} name="cal-fill" {groups} onpick={fill} />
 
 <style>
-  .btn { width: 100%; margin: 0; }
+  .btn { margin: 0; }
 </style>

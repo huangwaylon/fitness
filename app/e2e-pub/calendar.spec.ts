@@ -1,7 +1,7 @@
 // The friends' viewer, a `calendar` share (docs/calendar.md "The viewer", src/pub/calendar): the board on a stranger's
 // phone. The first visit's 名前を選んで入力, the picker (30 names: search, its own scroll), the name kept with no token
 // in storage and the opening rules; the tap cycle and its live announcement, three quick taps one `{t,m,c}`; the
-// results (◎, the ○ count, ✕2, never a name in the grid; the marks read out by their words); the day detail;
+// results (◎, the ○ count, never a name or a ✕ count in the grid; the marks read out by their words); the day detail;
 // まとめて入力 and 取り消す; offline → online, busy (once more, then もう一度), stale, bad, gone; the keepalive on hide
 // and a reload sending what it kept; English; the poll stopping when idle; the layout at 320/375/393 (the whole month
 // above the fold at 375×667, targets ≥ 44, text ≥ 13, the picker and the day detail too). The relay is mocked (a calendar of its own the writes apply to; any other
@@ -110,7 +110,6 @@ test('the picker with 30 names: 見るだけ first, a search (NFKC, any case) pa
   const names = page.locator('[data-cal-names]');
   await expect(names.locator('button').first()).toHaveText('見るだけ（入力しない）');
   await expect(names.locator('[data-cal-name]')).toHaveCount(31);
-  await expect(names.locator(`[data-cal-name="${id(3)}"]`)).toContainText('入力 3日');
   expect(await names.locator('.list').evaluate((e) => e.scrollHeight > e.clientHeight + 100)).toBe(true);
   const search = names.locator('[data-cal-search]');
   expect(await search.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
@@ -132,62 +131,76 @@ test('the picker with 30 names: 見るだけ first, a search (NFKC, any case) pa
 test('a tap cycles ○ → △ → ✕ → blank, said in the live region; three quick taps are one {t, m, c}', async ({ page, relay }) => {
   await open(page);
   await pickName(page, 0);
-  await expect(page.locator('[data-cal-legend]')).toHaveText('タップで ○ → △ → ✕ → 空欄');
+  // (the hint till the first mark, said by its words)
+  await expect(page.locator('[data-cal-hint] .sr-only')).toHaveText('タップで、参加できる → 未定 → 参加できない → 空欄');
   const cell = day(page, '2027-01-06'), said = page.locator('[data-cal-said]');
-  await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：空欄。タップで変更');
+  await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：空欄');
   await cell.tap();
-  await expect(cell.locator('[data-mine]')).toHaveAttribute('data-mine', 'o');
+  await expect(cell).toHaveAttribute('data-mine', 'o');
+  await expect(page.locator('[data-cal-hint]')).toHaveCount(0);
   await expect(said).toHaveText('1月6日（水） 参加できる');
-  await expect(status(page)).toHaveText('保存中…');
+  // (saving is never shown or said: only what's wrong is)
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saving');
+  await expect(status(page)).toHaveText('');
   await cell.tap();
   await cell.tap();
   await expect(said).toHaveText('1月6日（水） 参加できない');
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.marks).toEqual([{ t: TOKEN, m: id(0), c: [['2027-01-06', 'x']] }]);
-  await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：参加できない。タップで変更');
+  await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：参加できない');
   await cell.tap();
-  await expect(cell.locator('[data-mine]')).toHaveText('–');
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(cell).toHaveAttribute('data-mine', 'none');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.marks.at(-1)?.c).toEqual([['2027-01-06', '']]);
 });
 
-test('results: ◎ when everyone can, else the ○ count and ✕n, tinted; never a name in the grid; 候補日 from today', async ({ page, relay }) => {
+test('results: ◎ when everyone can, else the ○ count, tinted; never a name or a ✕ count in the grid; 候補日 from today', async ({ page, relay }) => {
   relay.cal = calendar(3, { [id(0)]: { '2027-01': 'ooooooooo' }, [id(1)]: { '2027-01': 'ooooooooo' }, [id(2)]: { '2027-01': 'oooooooox', '2027-02': 'a' } });
   await open(page);
-  await expect(page.locator('[data-cal-legend]')).toHaveText('○ 参加できる · △ 未定 · ✕ 参加できない · 数字は○の人数');
   await expect(day(page, '2027-01-08').locator('[data-count]')).toHaveText('◎');
   await expect(day(page, '2027-01-08')).toHaveAttribute('data-tint', '3');
   await expect(day(page, '2027-01-09').locator('[data-count]')).toHaveText('2');
-  await expect(day(page, '2027-01-09').locator('[data-x]')).toHaveText('✕1');
   await expect(day(page, '2027-01-09')).toHaveAttribute('data-tint', '1');
   await expect(day(page, '2027-01-10').locator('[data-count]')).toHaveCount(0);
   await expect(day(page, '2027-01-09')).toHaveAttribute('aria-label', '1月9日（土）。参加できる2人、未定0人、参加できない1人、未入力0人');
-  await expect(day(page, '2027-01-11')).toHaveAttribute('aria-label', '1月11日（月）成人の日。参加できる0人、未定0人、参加できない0人、未入力3人');
+  await expect(day(page, '2027-01-11')).toHaveAttribute('aria-label', '1月11日（月）成人の日。まだ誰も入力していません');
   await expect(page.locator('[data-cal-grid] .week').first()).toHaveAttribute('aria-label', '1/1〜1/3');
-  for (const n of NAMES.slice(0, 3)) await expect(page.locator('[data-cal-grid]')).not.toContainText(n);
+  for (const n of [...NAMES.slice(0, 3), '✕']) await expect(page.locator('[data-cal-grid]')).not.toContainText(n);
+  // (today, said; a past day plain, no count)
+  await expect(day(page, '2027-01-05')).toHaveAttribute('aria-label', /^1月5日（火）（今日）。/);
+  await expect(day(page, '2027-01-04').locator('[data-count]')).toHaveCount(0);
   await expect(page.locator('[data-cal-holidays]')).toHaveText('祝日：1/1 元日 · 1/11 成人の日');
   // (the 1st–4th are past: 候補日 from the 5th; the 9th's ✕ puts it after the 5th–8th)
   await expect(page.locator('[data-cal-best-day] .d')).toHaveText(['1/5（火）', '1/6（水）', '1/7（木）', '1/8（金）', '1/9（土）']);
-  await expect(page.locator('[data-cal-best-day] .n')).toHaveText(['○3 · △0 · ✕0', '○3 · △0 · ✕0', '○3 · △0 · ✕0', '○3 · △0 · ✕0', '○2 · △0 · ✕1']);
+  // (the marks drawn, a zero left out)
+  await expect(page.locator('[data-cal-best-day] .n')).toHaveText(['3', '3', '3', '3', '2 1']);
+  await expect(page.locator('[data-cal-best-day="2027-01-09"] .n [data-mk]')).toHaveCount(2);
+  await expect(page.locator('[data-cal-best] .cap')).toHaveText('数字は○の人数');
   await expect(page.locator('[data-cal-best-day]').last()).toHaveAttribute('aria-label', '1/9（土）。参加できる2人、未定0人、参加できない1人、未入力0人');
-  await expect(page.locator('[data-cal-progress]')).toContainText('入力済み 3 / 3人');
+  await expect(page.locator('[data-cal-progress]')).toHaveText('全員入力済みです');
   await page.locator('[data-month-next]').tap();
   await expect(page.locator('[data-month]')).toContainText('2027年2月');
   await expect(page.locator('[data-month-next]')).toHaveAttribute('aria-disabled', 'true');
 });
 
-test('the day detail: everyone as chips under ○ / △ / ✕ / 未入力, 前の日 / 次の日, my own mark set there', async ({ page, relay }) => {
+test('入力状況 a row, its names in a sheet; the day detail: everyone as chips under ○ / △ / ✕ / 未入力, 前の日 / 次の日, my own mark set there', async ({ page, relay }) => {
   const marks: CalData['marks'] = {};
   for (let i = 0; i < 30; i++) if (i % 4) marks[id(i)] = { '2027-01': '----------' + 'oax'[i % 3] };
   relay.cal = calendar(30, marks);
   await open(page);
+  // (入力状況: one row, the names still to answer a tap away)
+  await expect(page.locator('[data-cal-todo-open]')).toHaveText(/入力済み 22 \/ 30人\s*未入力 8人/);
+  await page.locator('[data-cal-todo-open]').tap();
+  await expect(page.locator('dialog[open] [data-cal-todo] li')).toHaveCount(8);
+  await page.locator('dialog[open] [data-nav-close]').tap();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await day(page, '2027-01-11').tap();
   const dd = page.locator('[data-cal-detail]');
   await expect(page.getByRole('dialog').locator('.ttl')).toHaveText('1月11日（月）成人の日');
   await expect(dd.locator('.chips li')).toHaveCount(30);
   await expect(dd.locator('[data-cal-group="none"] li')).toHaveCount(8);
-  await expect(dd.locator('.stats dd')).toHaveText(['7', '7', '8', '8']);
-  await expect(dd.locator('[data-cal-group="x"] h4')).toHaveText('✕ 参加できない 8');
+  await expect(dd.locator('h4 small')).toHaveText(['7', '7', '8', '8']);
+  await expect(dd.locator('[data-cal-group="x"] h4')).toHaveText('参加できない 8');
   await expect(dd.locator('[data-cal-detail-said]')).toHaveText('');
   await dd.locator('[data-cal-next]').tap();
   await expect(page.getByRole('dialog').locator('.ttl')).toHaveText('1月12日（火）');
@@ -214,15 +227,15 @@ test('まとめて入力: one batch, 取り消す takes it back', async ({ page,
   await pickName(page, 0);
   await page.locator('[data-cal-bulk]').tap();
   await page.locator('[data-action="weekdays-o"]').tap();
-  await expect(day(page, '2027-01-04').locator('[data-mine]')).toHaveText('○');
-  await expect(day(page, '2027-01-09').locator('[data-mine]')).toHaveText('–');
+  await expect(day(page, '2027-01-04')).toHaveAttribute('data-mine', 'o');
+  await expect(day(page, '2027-01-09')).toHaveAttribute('data-mine', 'none');
   await page.locator('[data-toast-act]').tap();
-  await expect(day(page, '2027-01-04').locator('[data-mine]')).toHaveText('–');
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(day(page, '2027-01-04')).toHaveAttribute('data-mine', 'none');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.cal.marks[id(0)]).toEqual({});
   await page.locator('[data-cal-bulk]').tap();
   await page.locator('[data-action="empty-o"]').tap();
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.marks.at(-1)?.c).toHaveLength(31);
 });
 
@@ -234,7 +247,7 @@ test('offline: kept and said (未送信), sent at online; busy: 送信できま�
   await expect(status(page)).toHaveText('オフライン · 未送信 1日');
   relay.mark = 'ok';
   await page.evaluate(() => dispatchEvent(new Event('online')));
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.cal.marks[id(0)]['2027-01'][5]).toBe('o');
   relay.mark = reply({ ok: false, error: 'busy' }, 503);
   await day(page, '2027-01-07').tap();
@@ -242,7 +255,7 @@ test('offline: kept and said (未送信), sent at online; busy: 送信できま�
   await expect(status(page)).toHaveText('送信できませんでした · もう一度');
   relay.mark = 'ok';
   await page.clock.runFor(60_000);
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.cal.marks[id(0)]['2027-01'][6]).toBe('o');
   // busy again after its one retry: no more till もう一度
   relay.mark = reply({ ok: false, error: 'busy' }, 503);
@@ -255,7 +268,7 @@ test('offline: kept and said (未送信), sent at online; busy: 送信できま�
   await expect(status(page)).toHaveText('送信できませんでした · もう一度');
   relay.mark = 'ok';
   await page.locator('[data-cal-retry]').tap();
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.cal.marks[id(0)]['2027-01'][7]).toBe('o');
 });
 
@@ -279,7 +292,7 @@ test('hidden: the unsent cells go at once (keepalive); one that failed is kept a
   expect(relay.marks.at(-1)?.c).toEqual([['2027-01-07', 'o']]);
   relay.mark = 'ok';
   await page.evaluate(() => dispatchEvent(new Event('online')));
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.cal.marks[id(0)]['2027-01'].slice(5, 7)).toBe('oo');
 });
 
@@ -288,12 +301,12 @@ test('stale: read again once and sent again; bad: 送信できませんでした
   await pickName(page, 0);
   relay.next = [reply({ ok: false, error: 'stale' })];
   await day(page, '2027-01-06').tap();
-  await expect(status(page)).toHaveText('保存済み ✓');
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect([relay.reads, relay.marks.length]).toEqual([2, 2]);
   relay.next = [reply({ ok: false, error: 'bad' }, 400)];
   await day(page, '2027-01-07').tap();
   await expect(status(page)).toHaveText('送信できませんでした · もう一度');
-  await expect(day(page, '2027-01-07').locator('[data-mine]')).toHaveText('–');
+  await expect(day(page, '2027-01-07')).toHaveAttribute('data-mine', 'none');
   await page.locator('[data-cal-retry]').tap();
   await expect(status(page)).toHaveText('');
   expect(relay.reads).toBe(3);
@@ -303,16 +316,16 @@ test('stale: read again once and sent again; bad: 送信できませんでした
   await expect(page.locator('[data-pub-gone="off"]')).toBeVisible();
 });
 
-test('English: the switch, the legend, the days and the month', async ({ page, relay }) => {
+test('English: the switch, the hint, the days and the month', async ({ page, relay }) => {
   void relay;
   await open(page);
   await page.locator('[data-share-lang="en"]').tap();
   await expect(page.locator('[data-cal-pick]')).toHaveText('Pick your name to answer');
-  await expect(page.locator('[data-cal-legend]')).toHaveText("○ Can go · △ Maybe · ✕ Can't · numbers count ○");
   await expect(page.locator('[data-month] h3')).toHaveText('January 2027');
   await expect(page.locator('.wk span')).toHaveText(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
   await expect(page.locator('[data-cal-holidays]')).toHaveText("Holidays: 1/1 New Year's Day · 1/11 Coming of Age Day");
   await pickName(page, 0);
+  await expect(page.locator('[data-cal-hint] .sr-only')).toHaveText("Tap: Can go → Maybe → Can't → blank");
   await day(page, '2027-01-06').tap();
   await expect(page.locator('[data-cal-said]')).toHaveText('Wed, Jan 6 Can go');
 });
@@ -346,7 +359,7 @@ const undersized = (page: Page, root: string) => page.evaluate((root) => {
 }, root);
 
 for (const [w, h] of [[320, 568], [375, 667], [393, 852]] as const) {
-  test(`${w}×${h}: no sideways scroll, rows ${h > 700 ? 58 : 52}, targets ≥ 44 tall, text ≥ 13, the picker and the day detail too`, async ({ page, relay }) => {
+  test(`${w}×${h}: no sideways scroll, rows 58, targets ≥ 44 tall, text ≥ 13, the picker and the day detail too`, async ({ page, relay }) => {
     relay.cal = calendar(30, { [id(0)]: { '2027-01': 'oaxoaxoax' } });
     await page.setViewportSize({ width: w, height: h });
     await open(page);
@@ -354,7 +367,7 @@ for (const [w, h] of [[320, 568], [375, 667], [393, 852]] as const) {
     for (const mode of ['input', 'results']) {
       await page.locator(`[data-cal-mode="${mode}"]`).tap();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
-      expect(Math.round((await day(page, '2027-01-06').boundingBox())!.height)).toBe(h > 700 ? 58 : 52);
+      expect(Math.round((await day(page, '2027-01-06').boundingBox())!.height)).toBe(58);
       expect(await undersized(page, 'main')).toEqual({ small: [], tiny: [] });
     }
     if (w === 375) {

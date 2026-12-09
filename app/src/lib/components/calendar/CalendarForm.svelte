@@ -16,7 +16,8 @@
   import MonthChips from './MonthChips.svelte';
   import MemberPaste from './MemberPaste.svelte';
   import MemberRows from './MemberRows.svelte';
-  import { getCal, pastedNames, rowProblems, saveCal, type CalDraft, type MemberRow } from './api.ts';
+  import { calName, getCal, pastedNames, rowProblems, saveCal, type CalDraft, type MemberRow } from './api.ts';
+  import { failText } from '../shares/api.ts';
 
   export interface Base { cal: CalDef; marks: CalMarks }
   interface Props {
@@ -44,7 +45,7 @@
 
   const editing = $derived(!!base);
   const membersOut = (): CalDraft['members'] =>
-    editing ? rows.map((r) => (r.id ? { id: r.id, name: r.name.trim() } : { name: r.name.trim() })) : pastedNames(paste).map((c) => ({ name: c.name }));
+    editing ? rows.map((r) => (r.id ? { id: r.id, name: calName(r.name) } : { name: calName(r.name) })) : pastedNames(paste).map((c) => ({ name: c.name }));
   const sameMembers = (a: readonly { id?: string; name: string }[], b: readonly { id?: string; name: string }[]) =>
     a.length === b.length && a.every((m, i) => m.id === b[i].id && m.name === b[i].name);
   const titleChanged = (b: Base | null) => title.trim() !== (b?.cal.title ?? '');
@@ -100,7 +101,7 @@
     if (r.ok) return onsaved(r.cal, r.share);
     if (base && r.error === 'bad_request' && r.detail === 'stale') return void stale(base);
     if (base && r.error === 'bad_request' && r.detail === 'gone') return ongone(base.cal.id);
-    toasts.show(t(r.detail === 'cap' ? 'cal.cap' : r.error === 'offline' ? 'cal.offline' : 'cal.saveFailed'), 2600, { low: true });
+    toasts.show(failText(r, t, { cap: 'cal.cap', offline: 'cal.offline', other: 'cal.saveFailed' }), 2600, { low: true });
   }
   /** Someone else saved first: read it again; this form's changes kept where theirs didn't change the same thing,
    *  else the form as the calendar now is. */

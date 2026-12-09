@@ -1,8 +1,8 @@
 // The calendar's tallies (docs/calendar.md "The board"): a day's ○ · △ · ✕ · 未入力, its tint, ◎; the best days
-// (候補日); who has answered; the dates as the board writes them. Pure (the locale handed in).
+// (候補日); who has answered; a day's name as the board says it. Pure (the shown language's words).
 import { markAt, type CalData, type CalMark, type CalMember } from '#lib/contract/calendar.ts';
-import type { Locale } from '#lib/i18n/state.svelte.ts';
-import { formatDate, md, weekdayOf } from '#lib/i18n/format.ts';
+import { i18n } from '#lib/i18n/index.ts';
+import { formatDate } from '#lib/i18n/format.ts';
 import { pick } from '#lib/i18n/pair.ts';
 import { jpHoliday } from './jpHolidays.ts';
 
@@ -41,9 +41,6 @@ export function bestDays(data: CalData, dates: readonly string[], today: string,
     .slice(0, n);
 }
 
-/** A mark as the board draws it (beside its colour; read out by its word, calboard.mark.*). */
-export const MARK_SIGN: Readonly<Record<CalMark, string>> = { o: '○', a: '△', x: '✕' };
-
 /** The days a member has marked. */
 export const markedDays = (data: CalData, id: string): number => Object.values(data.marks[id] ?? {}).reduce((s, r) => s + r.replace(/-/g, '').length, 0);
 
@@ -57,16 +54,8 @@ export function answered(data: CalData): { done: CalMember[]; todo: CalMember[] 
 /** A member's mark on a day ('' none). */
 export const myMark = (data: CalData, id: string | null, date: string): CalMark | '' => (id ? markAt(data.marks[id] ?? {}, date) : '');
 
-/** `1/16（土）` / `1/16 (Sat)`. */
-export const shortDay = (date: string, l: Locale): string => (l === 'ja' ? `${md(date)}（${weekdayOf(date, l)}）` : `${md(date)} (${weekdayOf(date, l)})`);
-
 /** `1月11日（月）成人の日` / `Mon, Jan 11 · Coming of Age Day` (formatDate's, in the shown language). */
-export function dayName(date: string, l: Locale): string {
-  const h = jpHoliday(date);
+export function dayName(date: string): string {
+  const h = jpHoliday(date), l = i18n.locale;
   return h ? `${formatDate(date)}${l === 'ja' ? '' : ' · '}${pick(h, l)}` : formatDate(date);
 }
-
-let enMonth: Intl.DateTimeFormat | undefined;
-/** `2027年1月` / `January 2027`. */
-export const monthName = (month: string, l: Locale): string =>
-  l === 'ja' ? `${month.slice(0, 4)}年${Number(month.slice(5))}月` : (enMonth ??= new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })).format(new Date(`${month}-01T00:00:00Z`));

@@ -35,10 +35,10 @@
 
 <div class="months" data-cal-months={value.length}>
   {#each years as [y, ms] (y)}
-    <h4 class="yr" id="cal-yr-{y}">{t('cal.year', { y })}</h4>
+    <h4 class="sec-label" id="cal-yr-{y}">{t('cal.year', { y })}</h4>
     <div class="grid" role="group" aria-labelledby="cal-yr-{y}">
       {#each ms as m (m)}
-        <button type="button" class="chip" aria-pressed={value.includes(m)} data-cal-month={m} data-sfx="self" onclick={() => flip(m)}>{monthName(Number(m.slice(5, 7)))}</button>
+        <button type="button" class="chip big" aria-pressed={value.includes(m)} data-cal-month={m} data-sfx="self" onclick={() => flip(m)}>{monthName(Number(m.slice(5, 7)))}</button>
       {/each}
     </div>
   {/each}
@@ -47,13 +47,9 @@
 
 <style>
   .months { display: grid; gap: 6px; }
-  .yr { margin: 4px 0 0; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
+  .sec-label { margin: 4px 4px 0; }
   .grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-  .chip {
-    appearance: none; cursor: pointer; min-height: var(--hit); padding: 0; border-radius: 12px; border: 0;
-    background: var(--c-cream); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--stitch);
-    font: 700 var(--fs-s)/1 var(--font-ui); font-variant-numeric: tabular-nums;
-  }
-  .chip[aria-pressed='true'] { background: var(--tile-calendar); color: #fff; box-shadow: none; }
+  /* (the kit's toggle chip, yuzu when chosen; six to a row: no side padding of its own) */
+  .chip { min-width: 0; padding: 0; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
   .hint { margin: 0; font: 700 var(--fs-s)/1.35 var(--font-ui); color: var(--c-coral-text); }
 </style>

@@ -4,6 +4,7 @@
 import { post, type ApiResult } from '#lib/sync/transport.ts';
 import { CAL_MEMBERS_MAX, CAL_NAME_MAX, calNameKey, type CalCell, type CalData, type CalDef, type CalMarks } from '#lib/contract/calendar.ts';
 import type { ShareRow } from '#lib/contract/share.ts';
+import { cleanLine } from '#lib/contract/text.ts';
 import { monthName } from '#lib/i18n/month.ts';
 import { i18n } from '#lib/i18n/index.ts';
 
@@ -17,8 +18,6 @@ export const getCal = (id: string): Promise<ApiResult<{ cal: CalDef; marks: CalM
 export const saveCal = (d: CalDraft): Promise<ApiResult<{ cal: CalDef; share: ShareRow | null }>> => post('cal_save', { ...d });
 export const delCal = (id: string): Promise<ApiResult<object>> => post('cal_del', { id });
 export const markCal = (id: string, m: string, c: CalCell[], keepalive = false): Promise<ApiResult<{ data: CalData }>> => post('cal_mark', { id, m, c }, keepalive ? { keepalive } : {});
-/** The calendar's link made again (none live: リンクを作成). */
-export const makeCalLink = (ref: string, days: number): Promise<ApiResult<{ row: ShareRow }>> => post('share_make', { kind: 'calendar', ref, days });
 
 /** A calendar's months in words, by year: `1月・2月（2027）`, `12月（2026）・1月（2027）`; `Jan · Feb 2027`. */
 export function monthsText(months: readonly string[], locale = i18n.locale): string {
@@ -30,11 +29,14 @@ export function monthsText(months: readonly string[], locale = i18n.locale): str
 /** A name the paste box gave and what's wrong with it, if anything: another's twin (calNameKey), past CAL_NAME_MAX
  *  characters, past CAL_MEMBERS_MAX names. */
 export interface PastedName { name: string; problem: 'dup' | 'long' | 'over' | null }
-/** The paste box read: a name a line (or split at 、 , ，), each trimmed, the empty ones dropped. `before`: names
- *  already there (編集's rows: a twin of one is a twin). */
+/** A name as the relay keeps it (contract/calendar.ts calDraftOf's: cleanLine, so control, zero-width and bidi marks
+ *  out, NFC, spaces one, trimmed): the form's checks and what it sends are the relay's verdict. */
+export const calName = (v: string): string => cleanLine(v, Infinity);
+/** The paste box read: a name a line (or split at 、 , ，), each cleaned (calName), the empty ones dropped. `before`:
+ *  names already there (編集's rows: a twin of one is a twin). */
 export function pastedNames(text: string, before: readonly string[] = []): PastedName[] {
-  const keys = new Set(before.map((n) => calNameKey(n.trim())));
-  const names = text.split(/[\n\r、,，]+/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const keys = new Set(before.map((n) => calNameKey(calName(n))));
+  const names = text.split(/[\n\r、,，]+/).map(calName).filter(Boolean);
   return names.map((name, i) => {
     const k = calNameKey(name), dup = keys.has(k);
     keys.add(k);
@@ -44,11 +46,12 @@ export function pastedNames(text: string, before: readonly string[] = []): Paste
 
 /** A member row of 編集 (`k` its key on screen; `id` a kept member's). */
 export interface MemberRow { k: string; id?: string; name: string }
-/** Each row's problem: empty, another's twin (the later one), past CAL_NAME_MAX characters; else null. */
+/** Each row's problem (its name cleaned: calName): empty, another's twin (the later one), past CAL_NAME_MAX
+ *  characters; else null. */
 export function rowProblems(rows: readonly { name: string }[]): ('empty' | 'dup' | 'long' | null)[] {
   const seen = new Set<string>();
   return rows.map(({ name }) => {
-    const s = name.trim();
+    const s = calName(name);
     if (!s) return 'empty';
     const k = calNameKey(s), dup = seen.has(k);
     seen.add(k);

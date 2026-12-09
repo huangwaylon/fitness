@@ -41,7 +41,7 @@
     {#each rows as r, i (r.k)}
       <li class="row" class:bad={!!problems[i]} data-cal-member={r.k} data-cal-member-id={r.id}>
         <input class="input" type="text" enterkeyhint="next" autocomplete="off" aria-label={t('cal.memberName', { n: i + 1 })} aria-invalid={!!problems[i]} bind:value={r.name} data-sfx="none" />
-        <button type="button" class="del" aria-label={t('cal.removeMember', { name: r.name || t('cal.memberName', { n: i + 1 }) })} data-cal-member-del data-sfx="tick" onclick={() => remove(r.k)}><Icon name="close" size={18} stroke={2.4} /></button>
+        <button type="button" class="disc" aria-label={t('cal.removeMember', { name: r.name || t('cal.memberName', { n: i + 1 }) })} data-cal-member-del data-sfx="tick" onclick={() => remove(r.k)}><Icon name="close" size={20} /></button>
         {#if problems[i]}<small class="pb" data-cal-member-pb={problems[i]}>{t(`cal.pb.${problems[i]}`)}</small>{/if}
       </li>
     {/each}
@@ -63,7 +63,6 @@
   .row { display: grid; grid-template-columns: 1fr var(--hit); align-items: center; gap: 4px; }
   .row .input { min-height: var(--hit); }
   .row.bad .input { box-shadow: inset 0 0 0 2px var(--c-coral-text); }
-  .del { appearance: none; border: 0; background: none; cursor: pointer; width: var(--hit); height: var(--hit); display: grid; place-items: center; color: var(--text-soft); }
   .pb { grid-column: 1 / -1; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--c-coral-text); }
   .btn { margin: 0; justify-self: start; }
   .fold { appearance: none; border: 0; background: none; cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: var(--hit); padding: 0; justify-self: start; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text); }

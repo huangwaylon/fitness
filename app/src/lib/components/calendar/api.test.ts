@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
 import { i18n } from '#lib/i18n/index.ts';
-import { delCal, getCal, listCals, makeCalLink, markCal, monthsText, pastedNames, rowProblems, saveCal } from './api.ts';
+import { calDraftOf } from '#lib/contract/calendar.ts';
+import { calName, delCal, getCal, listCals, markCal, monthsText, pastedNames, rowProblems, saveCal } from './api.ts';
 import { appIO } from './appIO.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));
@@ -18,7 +19,7 @@ function relay(reply: unknown) {
 
 describe('the actions', () => {
   afterEach(() => configureTransport({ fetch: (...a) => fetch(...a) }));
-  it('post cal_list / cal_get / cal_save / cal_del / cal_mark / share_make with the member’s key', async () => {
+  it('post cal_list / cal_get / cal_save / cal_del / cal_mark with the member’s key', async () => {
     const sent = relay({ ok: true });
     await listCals();
     await getCal(ID);
@@ -26,15 +27,13 @@ describe('the actions', () => {
     await saveCal({ id: ID, upd: 'u', title: 't', months: ['2027-01'], members: [{ id: M, name: 'a' }] });
     await delCal(ID);
     await markCal(ID, M, [['2027-01-02', 'o']]);
-    await makeCalLink(ID, 90);
     expect(sent()).toEqual([
       { action: 'cal_list' },
       { id: ID, action: 'cal_get' },
       { title: 't', months: ['2027-01'], members: [{ name: 'a' }], action: 'cal_save' },
       { id: ID, upd: 'u', title: 't', months: ['2027-01'], members: [{ id: M, name: 'a' }], action: 'cal_save' },
       { id: ID, action: 'cal_del' },
-      { id: ID, m: M, c: [['2027-01-02', 'o']], action: 'cal_mark' },
-      { kind: 'calendar', ref: ID, days: 90, action: 'share_make' }
+      { id: ID, m: M, c: [['2027-01-02', 'o']], action: 'cal_mark' }
     ]);
   });
 });
@@ -87,5 +86,13 @@ describe('the names', () => {
   });
   it('編集’s rows: empty, a twin, too long', () => {
     expect(rowProblems([{ name: 'a' }, { name: ' ' }, { name: 'A' }, { name: 'あ'.repeat(17) }, { name: 'あ'.repeat(16) }])).toEqual([null, 'empty', 'dup', 'long', null]);
+  });
+  it('names cleaned as the relay cleans them (calDraftOf): a twin with a zero-width space or a bidi mark is a twin', () => {
+    const zw = 'う​め', bidi = '‮うめ';
+    expect(calName(zw)).toBe('うめ');
+    expect(pastedNames(`うめ\n${zw}\n${bidi}`).map((c) => [c.name, c.problem])).toEqual([['うめ', null], ['うめ', 'dup'], ['うめ', 'dup']]);
+    expect(rowProblems([{ name: 'うめ' }, { name: zw }, { name: '​' }])).toEqual([null, 'dup', 'empty']);
+    // (the relay's verdict on what the form would send: the same twin)
+    expect(calDraftOf({ title: 't', months: ['2027-01'], members: [{ name: 'うめ' }, { name: calName(zw) }] })).toEqual({ problem: 'dup' });
   });
 });
