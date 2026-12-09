@@ -11,6 +11,7 @@
   import { fnv1a } from '#lib/random.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import Board from '#lib/components/calboard/Board.svelte';
+  import FullTitle from '#lib/components/calboard/FullTitle.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import ToastHost from '#lib/components/ui/ToastHost.svelte';
   import LangSwitch from '../LangSwitch.svelte';
@@ -42,17 +43,20 @@
   // svelte-ignore state_referenced_locally
   const sync = calSync(io, data, calStore(VIEWER.calMarks(fnv1a(token).toString(16).padStart(8, '0'))));
   onDestroy(() => sync.dispose());
+  let page = $state<HTMLElement>();
 </script>
 
 {#snippet lang()}<LangSwitch />{/snippet}
-<div class="page" data-pub-calendar={sync.data.id}>
+<div class="page" data-pub-calendar={sync.data.id} bind:this={page}>
   <NavBar pad title={sync.data.title} trailing={lang} />
+  <div class="ft"><FullTitle title={sync.data.title} root={page} /></div>
   <Board {sync} pad />
   <ToastHost active={!ui.sheets.length} />
 </div>
 
 <style>
   .page { min-height: var(--vh-page); }
+  .ft { padding: 0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)); }
   /* (the snackbar's figure is the island's, never drawn here: no empty place kept for it) */
   .page :global(.banner .pebble:empty) { display: none; }
   .page :global(.banner.snack) { padding-left: 14px; }

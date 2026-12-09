@@ -135,11 +135,12 @@
 <style>
   .board { --gold-text: color-mix(in srgb, var(--c-gold-lip) 50%, var(--c-ink)); display: flex; flex-direction: column; }
   .pad { padding: 0 calc(12px + var(--safe-right)) calc(var(--safe-bottom) + 32px) calc(12px + var(--safe-left)); }
-  .status { margin: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; font: 600 var(--fs-s)/16px var(--font-ui); color: var(--text-soft); }
+  .status { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+    font: 600 var(--fs-s)/14px var(--font-ui); color: var(--text-soft); }
   .status[data-cal-status='failed'] { color: var(--coral-text); }
-  .retry { appearance: none; border: 0; background: none; padding: 0 6px; position: relative; height: 16px; font: inherit; color: var(--text); text-decoration: underline; cursor: pointer; }
-  /* (its hit 44 tall, the line kept 16) */
-  .retry::after { content: ''; position: absolute; inset: -14px 0; }
+  .retry { appearance: none; border: 0; background: none; padding: 0 6px; position: relative; height: 14px; font: inherit; color: var(--text); text-decoration: underline; cursor: pointer; }
+  /* (its hit 44 tall, the line kept 14) */
+  .retry::after { content: ''; position: absolute; inset: -15px 0; }
   .wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; height: 20px; margin-top: 4px; align-items: center; text-align: center; font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
   .wk .sat { color: var(--sky-text); }
   .wk .sun { color: var(--coral-text); }

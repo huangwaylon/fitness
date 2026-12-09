@@ -30,11 +30,13 @@ export function tintOf(t: DayTally): 0 | 1 | 2 | 3 {
 
 export interface BestDay extends DayTally { date: string }
 
-/** 候補日: the days from `today` on across every month, most ○ first, then most △, then the earliest; a day nobody
- *  answered ○ or △ is none. */
+/** 候補日: the days from `today` on across every month (all of them once every one is past), most ○ first, then most △,
+ *  then the earliest; a day nobody answered ○ or △ is none. */
 export function bestDays(data: CalData, dates: readonly string[], today: string, n = 5): BestDay[] {
+  // (a calendar whose days are all past: every day, so its results still say which was best)
+  const from = dates.some((d) => d >= today) ? today : '';
   return dates
-    .filter((d) => d >= today)
+    .filter((d) => d >= from)
     .map((date) => ({ date, ...dayTally(data, date) }))
     .filter((d) => d.o + d.a > 0)
     .sort((p, q) => q.o - p.o || q.a - p.a || (p.date < q.date ? -1 : 1))

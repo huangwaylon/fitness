@@ -1,6 +1,7 @@
 <script lang="ts">
   // The board's month (docs/calendar.md "The board"): ‹ 2027年1月 › with the kit's 44 px discs (an end's glyph faded). Under the label
-  // `children`: the board's one status line when something's wrong (the row's 44 px kept, nothing under it moves).
+  // `children`: the board's one status line when something's wrong, laid over the row's foot (the month stays put,
+  // nothing under it moves).
   import type { Snippet } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
@@ -20,6 +21,7 @@
 
 <style>
   .step { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 44px; }
-  .mid { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 2px; }
+  /* (the month always centred: the status line laid over the row's foot, never moving it) */
+  .mid { flex: 1; min-width: 0; align-self: stretch; position: relative; display: grid; place-items: center; }
   h3 { margin: 0; font: 700 var(--fs-talk)/1.1 var(--font-ui); }
 </style>

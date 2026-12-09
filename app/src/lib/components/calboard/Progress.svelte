@@ -6,6 +6,7 @@
   import { t } from '#lib/i18n/index.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import Sheet from '#lib/components/ui/Sheet.svelte';
+  import NameChips from './NameChips.svelte';
 
   let { data }: { data: CalData } = $props();
   const a = $derived(answered(data));
@@ -25,12 +26,11 @@
 </div>
 
 <Sheet bind:open title={t('calboard.todo', { n: a.todo.length })} name="cal-todo">
-  <ul class="chips" data-cal-todo>{#each a.todo as m (m.id)}<li>{m.name}</li>{/each}</ul>
+  <div class="todo"><NameChips names={a.todo} hook="cal-todo" /></div>
 </Sheet>
 
 <style>
   .l { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); }
   .r { flex: none; font: 600 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
-  .chips { list-style: none; margin: 0; padding: 0 0 8px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .chips li { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: var(--r-pill); background: var(--card); font: 600 var(--fs-s)/1 var(--font-ui); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .todo { padding-bottom: 8px; }
 </style>

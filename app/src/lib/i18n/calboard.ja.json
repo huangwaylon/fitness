@@ -34,7 +34,7 @@
   "calboard.pick.title": "名前を選ぶ",
   "calboard.pick.view": "見るだけ（入力しない）",
   "calboard.prev": "前の日",
-  "calboard.status.failed": "送信できませんでした",
+  "calboard.status.failed": "送れませんでした",
   "calboard.status.offline": "オフライン · 未送信 {n}日",
   "calboard.status.retry": "もう一度",
   "calboard.tap": "タップで",

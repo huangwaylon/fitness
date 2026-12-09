@@ -72,6 +72,8 @@ test('first visit: 名前を選んで入力 over the results; a pick opens the i
   await expect(board(page)).toHaveAttribute('data-mode', 'results');
   await expect(page).toHaveTitle('新年会 · 日程調整');
   await expect(page.locator('.navbar .ttl')).toHaveText('新年会');
+  // (a title the bar shows whole: not again under it)
+  await expect(page.locator('[data-cal-full-title]')).toHaveCount(0);
   await expect(page.locator('.navbar [data-share-lang]')).toHaveCount(2);
   await pickName(page, 1);
   await expect(board(page)).toHaveAttribute('data-mode', 'input');
@@ -166,9 +168,10 @@ test('results: ◎ when everyone can, else the ○ count, tinted; never a name o
   await expect(day(page, '2027-01-11')).toHaveAttribute('aria-label', '1月11日（月）成人の日。まだ誰も入力していません');
   await expect(page.locator('[data-cal-grid] .week').first()).toHaveAttribute('aria-label', '1/1〜1/3');
   for (const n of [...NAMES.slice(0, 3), '✕']) await expect(page.locator('[data-cal-grid]')).not.toContainText(n);
-  // (today, said; a past day plain, no count)
+  // (today, said; a past day's count kept, untinted)
   await expect(day(page, '2027-01-05')).toHaveAttribute('aria-label', /^1月5日（火）（今日）。/);
-  await expect(day(page, '2027-01-04').locator('[data-count]')).toHaveCount(0);
+  await expect(day(page, '2027-01-04').locator('[data-count]')).toHaveText('◎');
+  await expect(day(page, '2027-01-04')).not.toHaveAttribute('data-tint');
   await expect(page.locator('[data-cal-holidays]')).toHaveText('祝日：1/1 元日 · 1/11 成人の日');
   // (the 1st–4th are past: 候補日 from the 5th; the 9th's ✕ puts it after the 5th–8th)
   await expect(page.locator('[data-cal-best-day] .d')).toHaveText(['1/5（火）', '1/6（水）', '1/7（木）', '1/8（金）', '1/9（土）']);
@@ -217,12 +220,38 @@ test('入力状況 a row, its names in a sheet; the day detail: everyone as chip
   await page.locator('[data-cal-mode="results"]').tap();
   await day(page, '2027-01-10').tap();
   await expect(dd.locator('[data-cal-set="x"]')).toHaveAttribute('aria-label', '参加できない');
+  // (自分: ○ △ ✕ one radio group, 消す a plain button)
+  await expect(dd.locator('[role="radiogroup"] [role="radio"]')).toHaveCount(3);
+  await expect(dd.locator('[data-cal-set="clear"]')).not.toHaveAttribute('role');
   await dd.locator('[data-cal-set="o"]').tap();
+  await expect(dd.locator('[data-cal-set="o"]')).toHaveAttribute('aria-checked', 'true');
   await expect(dd.locator('[data-cal-group="o"] li.me')).toHaveText('さくら');
-  await expect.poll(() => relay.marks.at(-1)?.c).toEqual([['2027-01-10', 'o']]);
+  await dd.locator('[data-cal-set="o"]').press('ArrowRight');
+  await expect(dd.locator('[data-cal-set="a"]')).toBeFocused();
+  // (○ then △ inside the batch's wait: one write, the last)
+  await expect.poll(() => relay.marks.at(-1)?.c).toEqual([['2027-01-10', 'a']]);
 });
 
-test('まとめて入力: one batch, 取り消す takes it back', async ({ page, relay }) => {
+test('a title the bar cuts short: shown whole once under it', async ({ page, relay }) => {
+  relay.cal = { ...calendar(3), title: '大学のサークル仲間との新年会と温泉旅行の日程' };
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  await expect(page.locator('[data-cal-full-title]')).toHaveText('大学のサークル仲間との新年会と温泉旅行の日程');
+});
+
+test('a finished calendar: past days keep their counts (soft), answered with no ○ a soft 0, nobody blank; its 候補日 still', async ({ page, relay }) => {
+  relay.cal = { ...calendar(3, { [id(0)]: { '2026-12': 'oox' }, [id(1)]: { '2026-12': 'o-x' } }), months: ['2026-12'] };
+  await open(page);
+  await expect(day(page, '2026-12-01').locator('[data-count]')).toHaveText('2');
+  await expect(day(page, '2026-12-01')).not.toHaveAttribute('data-tint');
+  await expect(day(page, '2026-12-02').locator('[data-count]')).toHaveText('1');
+  await expect(day(page, '2026-12-03').locator('[data-count].zero')).toHaveText('0');
+  await expect(day(page, '2026-12-04').locator('[data-count]')).toHaveCount(0);
+  await expect(page.locator('[data-cal-best-day]')).toHaveCount(2);
+  await expect(page.locator('[data-cal-best-day]').first()).toHaveAttribute('data-cal-best-day', '2026-12-01');
+});
+
+test('まとめて入力: one batch, 取り消す takes it back; この月をクリア brings the hint back', async ({ page, relay }) => {
   await open(page);
   await pickName(page, 0);
   await page.locator('[data-cal-bulk]').tap();
@@ -237,9 +266,13 @@ test('まとめて入力: one batch, 取り消す takes it back', async ({ page,
   await page.locator('[data-action="empty-o"]').tap();
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.marks.at(-1)?.c).toHaveLength(31);
+  await expect(page.locator('[data-cal-hint]')).toHaveCount(0);
+  await page.locator('[data-cal-bulk]').tap();
+  await page.locator('[data-action="clear"]').tap();
+  await expect(page.locator('[data-cal-hint]')).toBeVisible();
 });
 
-test('offline: kept and said (未送信), sent at online; busy: 送信できませんでした, once more after 60 s, then もう一度', async ({ page, relay }) => {
+test('offline: kept and said (未送信), sent at online; busy: 送れませんでした, once more after 60 s, then もう一度', async ({ page, relay }) => {
   await open(page);
   await pickName(page, 0);
   relay.mark = 'abort';
@@ -252,7 +285,7 @@ test('offline: kept and said (未送信), sent at online; busy: 送信できま�
   relay.mark = reply({ ok: false, error: 'busy' }, 503);
   await day(page, '2027-01-07').tap();
   await expect.poll(() => relay.marks.length).toBe(3);
-  await expect(status(page)).toHaveText('送信できませんでした · もう一度');
+  await expect(status(page)).toHaveText('送れませんでした · もう一度');
   relay.mark = 'ok';
   await page.clock.runFor(60_000);
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
@@ -265,7 +298,7 @@ test('offline: kept and said (未送信), sent at online; busy: 送信できま�
   await expect.poll(() => relay.marks.length).toBe(6);
   await page.clock.runFor(600_000);
   expect(relay.marks.length).toBe(6);
-  await expect(status(page)).toHaveText('送信できませんでした · もう一度');
+  await expect(status(page)).toHaveText('送れませんでした · もう一度');
   relay.mark = 'ok';
   await page.locator('[data-cal-retry]').tap();
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
@@ -296,7 +329,7 @@ test('hidden: the unsent cells go at once (keepalive); one that failed is kept a
   expect(relay.cal.marks[id(0)]['2027-01'].slice(5, 7)).toBe('oo');
 });
 
-test('stale: read again once and sent again; bad: 送信できませんでした · もう一度; gone: the link’s card', async ({ page, relay }) => {
+test('stale: read again once and sent again; bad: 送れませんでした · もう一度; gone: the link’s card', async ({ page, relay }) => {
   await open(page);
   await pickName(page, 0);
   relay.next = [reply({ ok: false, error: 'stale' })];
@@ -305,7 +338,7 @@ test('stale: read again once and sent again; bad: 送信できませんでした
   expect([relay.reads, relay.marks.length]).toEqual([2, 2]);
   relay.next = [reply({ ok: false, error: 'bad' }, 400)];
   await day(page, '2027-01-07').tap();
-  await expect(status(page)).toHaveText('送信できませんでした · もう一度');
+  await expect(status(page)).toHaveText('送れませんでした · もう一度');
   await expect(day(page, '2027-01-07')).toHaveAttribute('data-mine', 'none');
   await page.locator('[data-cal-retry]').tap();
   await expect(status(page)).toHaveText('');
@@ -370,6 +403,19 @@ for (const [w, h] of [[320, 568], [375, 667], [393, 852]] as const) {
       expect(Math.round((await day(page, '2027-01-06').boundingBox())!.height)).toBe(58);
       expect(await undersized(page, 'main')).toEqual({ small: [], tiny: [] });
     }
+    // the status line when a send failed: inside the row (nothing cut, nothing wider than the screen), the month not moved
+    const month = page.locator('[data-month] h3'), at = (await month.boundingBox())!.y;
+    relay.mark = reply({ ok: false, error: 'bad' }, 400);
+    await page.locator('[data-cal-mode="input"]').tap();
+    await day(page, '2027-01-07').tap();
+    await expect(status(page)).toHaveAttribute('data-cal-status', 'failed');
+    const sb = (await page.locator('[data-cal-status] .retry').boundingBox())!;
+    expect(sb.x + sb.width).toBeLessThanOrEqual(w);
+    expect(await status(page).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    expect((await month.boundingBox())!.y).toBe(at);
+    expect(await undersized(page, 'main')).toEqual({ small: [], tiny: [] });
+    relay.mark = 'ok';
+    await page.locator('[data-cal-mode="results"]').tap();
     if (w === 375) {
       // the whole month above the fold: Safari's visible height at 375×667 with its bars is 553
       const g = (await page.locator('[data-cal-grid]').boundingBox())!;

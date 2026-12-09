@@ -11,6 +11,7 @@
   import { calDataOf, calShareDays, type CalDef, type CalMarks } from '#lib/contract/calendar.ts';
   import { calSync, type CalSync } from '#lib/calendar/sync.svelte.ts';
   import Board from '../calboard/Board.svelte';
+  import FullTitle from '../calboard/FullTitle.svelte';
   import { appIO, calStore } from './appIO.ts';
   import { shareState, type ShareRow } from '#lib/contract/share.ts';
   import { localDateAt } from '#lib/time/dates.ts';
@@ -216,6 +217,7 @@
               {:else if shownStatus === 'failed'}
                 <LoadError onretry={() => void read(top.id)} data-cal-failed />
               {:else if shown}
+                <FullTitle title={shown.cal.title} {root} />
                 <LinkCard share={liveShare} title={shown.cal.title} busy={linkBusy} onmake={() => void makeLink()} />
                 {#if sync}<Board {sync} />{/if}
               {:else}

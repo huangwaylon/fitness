@@ -9,6 +9,7 @@
   import Icon from '#lib/components/ui/Icon.svelte';
   import Sheet from '#lib/components/ui/Sheet.svelte';
   import Mark from './Mark.svelte';
+  import NameChips from './NameChips.svelte';
 
   interface Props {
     open: boolean;
@@ -32,6 +33,15 @@
     if (!open) stepped = false;
   });
   const go = (d: string) => ((stepped = true), ongo(d));
+  /** ← → (↑ ↓) in the radio group: the next mark set, focused. */
+  function arrow(e: KeyboardEvent) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const v = MARKS[(MARKS.indexOf(mine || 'o') + (mine ? step : 0) + MARKS.length) % MARKS.length];
+    onset(v);
+    (e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-cal-set="${v}"]`)?.focus();
+  }
   const head = (k: (typeof KINDS)[number]) => (k === 'none' ? t('calboard.none') : t(`calboard.mark.${k}`));
 </script>
 
@@ -42,19 +52,22 @@
       <button type="button" class="disc pill" aria-disabled={i >= dates.length - 1 || undefined} data-cal-next data-sfx="tick" onclick={() => i < dates.length - 1 && go(dates[i + 1])}><span>{t('calboard.next')}</span><Icon name="chevron-right" size={20} /></button>
     </div>
     {#if me}
-      <div class="mine" role="group" aria-label={t('calboard.mine')}>
-        <span aria-hidden="true">{t('calboard.mine')}</span>
-        {#each MARKS as v (v)}
-          <button type="button" class="chip big" aria-pressed={mine === v} aria-label={t(`calboard.mark.${v}`)} data-cal-set={v} data-m={v} data-sfx="tick" onclick={() => onset(v)}><Mark {v} /></button>
-        {/each}
-        <button type="button" class="chip big" aria-pressed={mine === ''} data-cal-set="clear" data-sfx="tick" onclick={() => onset('')}>{t('calboard.mark.clear')}</button>
+      <div class="mine">
+        <span id="cal-mine" aria-hidden="true">{t('calboard.mine')}</span>
+        <!-- (one of three: a radio group, the arrows moving it; 消す a plain button beside it) -->
+        <div class="marks" role="radiogroup" aria-labelledby="cal-mine" tabindex="-1" onkeydown={arrow}>
+          {#each MARKS as v (v)}
+            <button type="button" class="chip big" role="radio" aria-checked={mine === v} tabindex={(mine || 'o') === v ? 0 : -1} aria-label={t(`calboard.mark.${v}`)} data-cal-set={v} data-m={v} data-sfx="tick" onclick={() => onset(v)}><Mark {v} /></button>
+          {/each}
+        </div>
+        <button type="button" class="chip big clear" aria-disabled={!mine || undefined} data-cal-set="clear" data-sfx="tick" onclick={() => mine && onset('')}>{t('calboard.mark.clear')}</button>
       </div>
     {/if}
     {#each groups as g (g.k)}
       {#if g.names.length}
         <section data-cal-group={g.k}>
           <h4>{#if g.k !== 'none'}<Mark v={g.k} />{/if}{head(g.k)} <small>{g.names.length}</small></h4>
-          <ul class="chips">{#each g.names as m (m.id)}<li class:me={m.id === me}>{m.name}</li>{/each}</ul>
+          <NameChips names={g.names} {me} />
         </section>
       {/if}
     {/each}
@@ -69,15 +82,13 @@
   .go .disc:last-child { padding: 0 10px 0 14px; }
   .mine { display: flex; align-items: center; gap: 6px; }
   .mine span { flex: none; margin-inline-end: 4px; font: 700 var(--fs-body)/1 var(--font-ui); }
+  .marks { flex: 3; min-width: 0; display: flex; gap: 6px; }
   .mine .chip { flex: 1; min-width: 0; padding: 0 6px; font-size: 20px; }
-  .mine .chip:last-child { font-size: var(--fs-body); }
+  .mine .clear { font-size: var(--fs-body); }
   .mine [data-m='o'] { color: var(--leaf-text); }
   .mine [data-m='a'] { color: color-mix(in srgb, var(--c-gold-lip) 50%, var(--c-ink)); }
   section { display: grid; gap: 8px; }
   h4 { margin: 0; display: flex; align-items: center; gap: 6px; font: 700 var(--fs-body)/1.2 var(--font-ui); }
   h4 small { font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }
   [data-cal-group='o'] h4 { color: var(--leaf-text); }
-  .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-  .chips li { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: var(--r-pill); background: var(--card); font: 600 var(--fs-s)/1 var(--font-ui); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chips li.me { font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--text); }
 </style>

@@ -33,6 +33,8 @@ describe('summary', () => {
     expect(best.map((b) => b.date)).toEqual(['2027-02-01', '2027-01-03', '2027-01-07', '2027-01-04', '2027-01-05']);
     expect(best[0]).toEqual({ date: '2027-02-01', o: 4, a: 0, x: 0, none: 0 });
     expect(bestDays(data({}), calDates(['2027-01']), '2027-01-01')).toEqual([]);
+    // (every day past: the finished calendar's best days still)
+    expect(bestDays(d, calDates(d.months), '2027-06-01').map((b) => b.date)[0]).toBe('2027-02-01');
   });
   it('who has answered, in order; a row marked (a month of blanks is none)', () => {
     const d = data({ cccccccc: { '2027-01': 'o-x', '2027-02': 'a' }, aaaaaaaa: { '2027-01': '---' } });

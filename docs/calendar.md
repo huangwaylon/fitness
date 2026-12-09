@@ -9,8 +9,10 @@ model `contract/calendar.ts` (rows packed a char a day; ≤ 62 cells a write, la
 `components/calboard/Board.svelte` over `lib/calendar/sync.svelte.ts`'s `CalSync`, viewer's and app's: the who row
 (名前を選んで入力, or name ▾ and 入力 | 結果); the month (Monday first, 58 px rows: all in view at 375×667), a line
 under its name only when offline or failed. A cell: its day (today ringed) and one thing: the ○ count or ◎, tinted
-(results), or my mark (`Mark.svelte`, input). Under it: holidays, then the hint and まとめて入力 (input) or 候補日
-and 入力状況's row (results). Input taps cycle ○ → △ → ✕ → blank; results taps open `DayDetail`.
+(results; answered with no ○ a soft 0, nobody blank; a past day a faint cell, its count soft, no tint), or my mark
+(`Mark.svelte`, input). Under it: holidays, then the hint and まとめて入力 (input) or 候補日 (from today; every
+day once all are past) and 入力状況's row (results). Input taps cycle ○ → △ → ✕ → blank; results taps open
+`DayDetail`; the bar's title cut short is shown whole under it (`FullTitle`).
 
 ## Saving
 
