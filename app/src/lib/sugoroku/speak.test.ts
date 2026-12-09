@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bareNoun, check, cheerOf, diffWords, editDistance, formsOf, isSilence, longEnough, nextCheer, noteTip, onlySmall, recastOf, saidStars, say, targetUsed, tipOpens, tipsOf } from './speak.ts';
+import { bareNoun, check, cheerOf, diffWords, formsOf, isSilence, longEnough, nextCheer, noteTip, onlySmall, recastOf, saidStars, targetUsed, tipOpens, tipsOf } from './speak.ts';
 import { cleanGrade } from '#lib/speech/grade.ts';
+import { jaStrings, s } from './i18n.ts';
 import { notInTrimmedFont } from '../../../scripts/font-subsets.ts';
 import { isGame, newGame } from './game.ts';
 import { PICTURES } from './pictures.ts';
@@ -10,12 +11,6 @@ import { PICTURES } from './pictures.ts';
 const answer = (o: Record<string, unknown> = {}) => ({ ok: true, verdict: 'tip', fixed: 'I like apples.', natural: 'I love apples.', also: '', tip: 'りんご全体の話なら apples だよ', used: true, src: 'ai', aiMs: 900, ...o });
 
 describe('the speaking step', () => {
-  it('edit distance', () => {
-    expect(editDistance('boring', 'bowling')).toBe(2);
-    expect(editDistance('cat', 'cat')).toBe(0);
-    expect(editDistance('', 'abc')).toBe(3);
-    expect(editDistance('kitten', 'sitting')).toBe(3);
-  });
   it('a noun’s forms: plurals, regular and not', () => {
     expect(formsOf('dog')).toEqual(expect.arrayContaining(['dog', 'dogs']));
     expect(formsOf('box')).toContain('boxes');
@@ -69,6 +64,17 @@ describe('the speaking step', () => {
     expect(diffWords('I have a umbrella', 'I have an umbrella').better.filter((x) => x.changed).map((x) => x.w)).toEqual(['an']);
     expect(diffWords('', 'Hi.').better).toEqual([{ w: 'Hi.', changed: true }]);
   });
+  it('a tie keeps the earlier words: the first of a repeat, a swap keeps one, a replaced word beside a kept one', () => {
+    const ch = (w: { changed: boolean }[]) => w.map((x) => x.changed);
+    const r = diffWords('the the', 'the');
+    expect([ch(r.mine), ch(r.better)]).toEqual([[false, true], [false]]);
+    const s = diffWords('go home', 'home go');
+    expect([ch(s.mine), ch(s.better)]).toEqual([[true, false], [false, true]]);
+    const t = diffWords('x b', 'b y');
+    expect([ch(t.mine), ch(t.better)]).toEqual([[true, false], [false, true]]);
+    const u = diffWords('a b a', 'b a b');
+    expect([ch(u.mine), ch(u.better)]).toEqual([[true, false, false], [false, false, true]]);
+  });
   it('only articles or -s changed (やさしい: the recast, no tip)', () => {
     expect(onlySmall('I like apple', 'I like apples.')).toBe(true);
     expect(onlySmall('I have umbrella', 'I have an umbrella')).toBe(true);
@@ -110,11 +116,10 @@ describe('the speaking step', () => {
     expect(longEnough('I like cats a lot every day.', 3)).toBe(true);
   });
   it('the copy: in the font, never "incorrect", friendly', () => {
-    const src = readFileSync(join(import.meta.dirname, 'speak.ts'), 'utf8');
-    const ja = src.match(/ja: '[^']*'/g)!.join('');
+    const ja = Object.entries(jaStrings()).filter(([k]) => k.startsWith('speak.')).map(([, v]) => v).join('');
     expect(notInTrimmedFont(ja)).toEqual([]);
     expect(ja).not.toMatch(/間違|不正解|×|%|です|ます/);
-    expect(say('useWord', { w: 'cat' })).toBe('「cat」を入れて言ってみてね');
+    expect(s('speak.useWord', { w: 'cat' })).toBe('「cat」を入れて言ってみてね');
     // a great sentence's cheers in turn
     expect(Array.from({ length: 5 }, () => cheerOf(nextCheer()))).toEqual(['いい文だね！', 'バッチリ！', 'すごくいいね！', 'その言い方、自然だよ！', 'いい文だね！']);
   });

@@ -2,10 +2,10 @@
 // grade (Whisper's words on silence aren't), on task (the picture's word in it, a mishearing credited; not a bare noun),
 // their words against the recast (what changed: the relay's answer is lib/speech/grade.ts's), when the tip opens by
 // itself, and the stars. Only the speaking step's chunk imports this (SpeakStep.svelte).
-import { pairs } from '#lib/i18n/pairs.ts';
 import type { Grade } from '#lib/speech/grade.ts';
-import { wordsOf } from '#lib/speech/match.ts';
+import { alignWords, wordsOf } from '#lib/speech/match.ts';
 import type { Level } from './game.ts';
+import { s } from './i18n.ts';
 
 /** Stars: an on-task sentence, and said again after a tip (game.ts SAID_MAX caps the sum). */
 const ON_TASK_STARS = 2;
@@ -18,17 +18,6 @@ export const GRADE_WAIT_MS = 4000;
 export const HARD_WORDS = 6;
 /** やさしい's frames. */
 export const FRAMES = ['I like ___.', 'There is a ___.'] as const;
-
-/** Levenshtein distance. */
-export function editDistance(a: string, b: string): number {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = row;
-  }
-  return prev[b.length];
-}
 
 const IRREGULAR: Record<string, string> = {
   mouse: 'mice', child: 'children', foot: 'feet', tooth: 'teeth', person: 'people', man: 'men', woman: 'women', goose: 'geese',
@@ -48,7 +37,7 @@ const slack = (n: number) => (n <= 4 ? 1 : 2);
 /** Everyday short words never taken for a misheard target ("the" isn't "tie", "an" isn't "ant"). */
 const COMMON = new Set('the and you are was has had his her him she its our out who how why not but for can yes see say get got put use one two all any'.split(' '));
 const near = (w: string, f: string) =>
-  w.length >= 3 && !COMMON.has(w) && (w[0] === f[0] || f.length > 4) && Math.abs(w.length - f.length) <= 2 && editDistance(w, f) <= slack(f.length);
+  w.length >= 3 && !COMMON.has(w) && (w[0] === f[0] || f.length > 4) && Math.abs(w.length - f.length) <= 2 && alignWords(w.split(''), f.split('')).dist <= slack(f.length);
 /** Whether the sentence uses the target word: a form of it, or a word a small edit away (Whisper mishears a
  *  Japanese-accented word: never nudge for a word they did say); a short target only by a word of its first letter. */
 export function targetUsed(text: string, target: string): boolean {
@@ -93,23 +82,16 @@ export function check(text: string, target: string, relayUsed = false): Check {
   return 'ok';
 }
 
-/** A word of a sentence as shown, and whether it differs from the other sentence's (an LCS over the words). */
+/** A word of a sentence as shown, and whether it differs from the other sentence's (the most words kept in order). */
 export type Word = { w: string; changed: boolean };
 const norm = (w: string) => wordsOf(w).join(' ');
 /** Their sentence and the recast, word by word: their words not in the recast (a soft underline), the recast's words
- *  not in theirs (bold). Case and punctuation don't count. */
+ *  not in theirs (bold). Case and punctuation don't count; a tie keeps the earlier words (aligned back to front). */
 export function diffWords(mine: string, better: string): { mine: Word[]; better: Word[] } {
   const a = mine.trim().split(/\s+/).filter(Boolean), b = better.trim().split(/\s+/).filter(Boolean);
-  const na = a.map(norm), nb = b.map(norm);
-  const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = na[i] === nb[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-  const ka = new Array<boolean>(a.length).fill(false), kb = new Array<boolean>(b.length).fill(false);
-  for (let i = 0, j = 0; i < a.length && j < b.length;) {
-    if (na[i] === nb[j]) (ka[i] = kb[j] = true), i++, j++;
-    else if (L[i + 1][j] >= L[i][j + 1]) i++;
-    else j++;
-  }
-  return { mine: a.map((w, i) => ({ w, changed: !ka[i] })), better: b.map((w, j) => ({ w, changed: !kb[j] })) };
+  const back = (ws: string[]) => ws.map(norm).reverse();
+  const { keepA, keepB } = alignWords(back(a), back(b), { lcs: true });
+  return { mine: a.map((w, i) => ({ w, changed: !keepA[a.length - 1 - i] })), better: b.map((w, j) => ({ w, changed: !keepB[b.length - 1 - j] })) };
 }
 
 /** Whether two sentences say the same words (case and punctuation aside). */
@@ -152,46 +134,10 @@ export const saidStars = (onTask: boolean, resaid: boolean): number => (onTask ?
 /** Whether a sentence is long enough for むずかしい (else the stars and a nudge to try a longer one). */
 export const longEnough = (text: string, level: Level): boolean => level < 3 || wordsOf(text).length >= HARD_WORDS;
 
-// the step's strings: normal Japanese with kanji, a friend's voice (〜だよ, 〜してみてね), never "incorrect"
-const S = {
-  ask: { ja: 'この絵で一文言ってみよう', en: 'Say a sentence about this picture' },
-  frames: { ja: 'たとえば', en: 'For example' },
-  hard: { ja: '{n}語以上で言ってみよう', en: 'Try {n} words or more' },
-  say: { ja: '話す', en: 'Speak' },
-  type: { ja: '書く', en: 'Type' },
-  stop: { ja: '止める（{s}秒）', en: 'Stop ({s} s)' },
-  listening: { ja: '聞き取り中…', en: 'Listening…' },
-  recording: { ja: '録音中…', en: 'Recording…' },
-  heard: { ja: '聞こえた文', en: 'What we heard' },
-  typeHere: { ja: '英語で書いてみよう', en: 'Write it in English' },
-  editNote: { ja: '違っていたら直してね', en: 'Fix it if it’s off' },
-  ok: { ja: 'これでOK', en: 'Looks good' },
-  again: { ja: 'もう一度', en: 'Say again' },
-  silence: { ja: 'よく聞こえなかったみたい。もう一度どうぞ', en: 'We didn’t catch that. Once more!' },
-  useWord: { ja: '「{w}」を入れて言ってみてね', en: 'Try putting “{w}” in it' },
-  addVerb: { ja: '動詞を入れて文にしてみよう', en: 'Add a verb to make it a sentence' },
-  better: { ja: 'こう言うともっと自然', en: 'A more natural way' },
-  tip: { ja: 'ヒント', en: 'Tip' },
-  also: { ja: 'こんな言い方も', en: 'You could also say' },
-  great: { ja: 'いい文だね！', en: 'Nice sentence!' },
-  great2: { ja: 'バッチリ！', en: 'Spot on!' },
-  great3: { ja: 'すごくいいね！', en: 'Really good!' },
-  great4: { ja: 'その言い方、自然だよ！', en: 'That sounds natural!' },
-  praise: { ja: 'いいね！ちゃんと伝わったよ', en: 'Nice! That came across' },
-  longer: { ja: '次は{n}語以上にも挑戦してみてね', en: 'Next time, try {n} words or more' },
-  resay: { ja: 'まねして言ってみる', en: 'Say it like that' },
-  resaid: { ja: '言い直せた！', en: 'Said it again!' },
-  denied: { ja: 'マイクが使えないみたい。書いてもOKだよ', en: 'The mic’s off: typing works too' },
-  missed: { ja: 'うまく聞き取れなかったみたい。書いてもOKだよ', en: 'That didn’t come through: typing works too' },
-  stars: { ja: '星 +{n}', en: '+{n} stars' },
-  fine: { ja: '録音は文字にするだけで、保存しません', en: 'Your voice is only turned into text, never kept' }
-} as const satisfies Record<string, { ja: string; en: string }>;
-export const { s: say, jaStrings } = pairs(S);
-
 /** A great sentence's cheer (the relay's tip is empty then): a few in turn, so a game's cheers don't repeat. */
-const CHEERS = ['great', 'great2', 'great3', 'great4'] as const;
+const CHEERS = ['speak.great', 'speak.great2', 'speak.great3', 'speak.great4'] as const;
 let cheers = 0;
 /** The next cheer's index (cheerOf: its words). */
 export const nextCheer = (): number => cheers++ % CHEERS.length;
 /** A cheer's words by its index ('' for none, -1). */
-export const cheerOf = (k: number): string => (k >= 0 && k < CHEERS.length ? say(CHEERS[k]) : '');
+export const cheerOf = (k: number): string => (k >= 0 && k < CHEERS.length ? s(CHEERS[k]) : '');

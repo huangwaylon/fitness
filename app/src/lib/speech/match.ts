@@ -99,23 +99,30 @@ export function wordsOf(s: string): string[] {
     .filter(Boolean);
 }
 
-/** Each asked word heard or missed (in order), and the share heard (1 − the word error rate, never below 0). */
-export function matchOf(asked: string, heard: string): { words: { w: string; ok: boolean }[]; score: number } {
-  const a = wordsOf(asked), h = wordsOf(heard);
-  // edit distance over words, kept so the asked words can be marked
-  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: h.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= h.length; j++) {
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === h[j - 1] ? 0 : 1));
+/** Two lists of words (or letters) aligned by their edit distance: which of each the other keeps, and the distance
+ *  (`dist`: the words dropped, added or changed). `lcs`: no word changes, only drops and adds (the most words kept in
+ *  order; a changed word counts 2). A tie keeps the later of two words. */
+export function alignWords(a: readonly string[], b: readonly string[], o: { lcs?: boolean } = {}): { keepA: boolean[]; keepB: boolean[]; dist: number } {
+  const change = o.lcs ? 2 : 1;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : change));
   }
-  const ok = new Array<boolean>(a.length).fill(false);
-  for (let i = a.length, j = h.length; i > 0;) {
-    if (j > 0 && a[i - 1] === h[j - 1] && d[i][j] === d[i - 1][j - 1]) (ok[i - 1] = true), i--, j--;
-    else if (j > 0 && d[i][j] === d[i - 1][j - 1] + 1) i--, j--;
+  const keepA = new Array<boolean>(a.length).fill(false), keepB = new Array<boolean>(b.length).fill(false);
+  for (let i = a.length, j = b.length; i > 0 && j > 0;) {
+    if (a[i - 1] === b[j - 1] && d[i][j] === d[i - 1][j - 1]) (keepA[i - 1] = keepB[j - 1] = true), i--, j--;
+    else if (!o.lcs && d[i][j] === d[i - 1][j - 1] + 1) i--, j--;
     else if (d[i][j] === d[i - 1][j] + 1) i--;
     else j--;
   }
-  const score = a.length ? Math.max(0, 1 - d[a.length][h.length] / a.length) : 0;
-  return { words: a.map((w, i) => ({ w, ok: ok[i] })), score };
+  return { keepA, keepB, dist: d[a.length][b.length] };
+}
+
+/** Each asked word heard or missed (in order), and the share heard (1 − the word error rate, never below 0). */
+export function matchOf(asked: string, heard: string): { words: { w: string; ok: boolean }[]; score: number } {
+  const a = wordsOf(asked);
+  const { keepA, dist } = alignWords(a, wordsOf(heard));
+  return { words: a.map((w, i) => ({ w, ok: keepA[i] })), score: a.length ? Math.max(0, 1 - dist / a.length) : 0 };
 }
 
 /** The test's sentences: everyday, short to long, a few with the joins (want to, got to, did you) that trip a recogniser. */

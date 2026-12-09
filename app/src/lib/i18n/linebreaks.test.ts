@@ -25,16 +25,15 @@ import jaRooms from './rooms.ja.json';
 import jaVisitors from './visitors.ja.json';
 import { jaStrings as jaEnglishTable } from '#lib/english/i18n.ts';
 import { jaStrings as jaSugorokuTable } from '#lib/sugoroku/i18n.ts';
-import { jaStrings as jaSpeakTable } from '#lib/sugoroku/speak.ts';
 import { jaStrings as jaSpeechTable } from '#lib/speech/i18n.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The feature tables of their own, a sheet's copy each, keyed by their prefix here: English Study (lib/english/i18n.ts),
-// 英語すごろく (lib/sugoroku/i18n.ts, its speaking step's speak.ts) and the speech test (lib/speech/i18n.ts).
+// 英語すごろく (lib/sugoroku/i18n.ts, its speaking step's as sugoroku.speak.*) and the speech test (lib/speech/i18n.ts).
 const keyed = (prefix: string, table: Record<string, string>) => Object.fromEntries(Object.entries(table).map(([k, v]) => [`${prefix}.${k}`, v]));
 const jaEnglish = keyed('english', jaEnglishTable());
-const jaSugoroku = { ...keyed('sugoroku', jaSugorokuTable()), ...keyed('sugoroku.speak', jaSpeakTable()), ...keyed('speech', jaSpeechTable()) };
+const jaSugoroku = { ...keyed('sugoroku', jaSugorokuTable()), ...keyed('speech', jaSpeechTable()) };
 
 const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaTravel, ...jaLink, ...jaWed, ...jaTodo, ...jaShare, ...jaMoney, ...jaGym, ...jaIts, ...jaBots, ...jaRooms, ...jaVisitors, ...jaEnglish, ...jaSugoroku };
 
