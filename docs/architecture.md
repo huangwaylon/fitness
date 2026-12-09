@@ -89,7 +89,7 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `app/src/lib/config/`, `scoring/` | The rules as data, versioned by week; ベル and badges |
 | `app/src/lib/sync/`, `store/`, `offline/` | The relay client (record, live socket), write queue, cache, pairing; Svelte stores; offline packs |
 | `app/src/lib/world/`, `layout/`, `villagers/` | The island's pure game model (walks, critters, weather, seeds); the editable layout; villagers |
-| `app/src/lib/components/` | The UI: `world3d/` and `island/` (3D island), `tent/` and `rooms/`, `museum/`, `shop/`, `health/`, `food/`, `look/`, `bots/`, `travel/`, `map/`, `hiking/`, `places/`, `todo/`, `wedding/`, `board/`, `editor/`, `finance/` (お金), `panel/` (設定), `ui/` (kit) |
+| `app/src/lib/components/` | The UI: `world3d/` and `island/` (3D island), `tent/` and `rooms/`, `museum/`, `shop/`, `health/`, `chart/` (健康's and ごはん's charts), `food/`, `look/`, `bots/`, `travel/`, `map/`, `hiking/`, `places/`, `todo/`, `wedding/`, `board/`, `editor/`, `finance/` (お金), `panel/` (設定), `ui/` (kit) |
 | `app/src/lib/food/`, `kalori/`, `english/`, `sugoroku/`, `speech/`, `travel/`, `hiking/`, `places/`, `wedding/`, `finance/`, `gym/`, `its/`, `jobs/`, `push/` | Feature logic and data loading |
 | `app/src/lib/sound/`, `time/`, `i18n/`, `styles/`, `ui-state/` | Music and cues; clocks and holidays; ja/en strings; CSS tokens; UI state and test switches |
 | `app/src/service-worker/` | Precache, offline shell, update at a safe moment |

@@ -8,7 +8,7 @@ import type { WeighIn } from '#lib/model/weight.ts';
 import { daysBetween, isoWeekday } from '#lib/time/dates.ts';
 import { formatNum, t } from '#lib/i18n/index.ts';
 import { formatDate, md, monthLabel, weekdayOf } from '#lib/i18n/format.ts';
-import { valueText } from './goals.ts';
+import { valueText } from '../health/goals.ts';
 
 /** An axis number: `600`, `8,000`, `2.5` (a step under 1: ごはん's salt); every number of an axis whose `top` reaches
  *  10,000 in k (`5k`, `10k`, `15k`, not `5,000` beside `10k`). */

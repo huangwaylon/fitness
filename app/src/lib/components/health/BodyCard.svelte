@@ -21,10 +21,10 @@
   import { bmiCategory } from '#lib/model/profile.ts';
   import { md } from '#lib/i18n/format.ts';
   import { isBodyEst } from '#lib/contract/bodyEst.ts';
-  import ChartCard from './ChartCard.svelte';
-  import DotChart from './DotChart.svelte';
+  import ChartCard from '../chart/ChartCard.svelte';
+  import DotChart from '../chart/DotChart.svelte';
   import { goalLabel, goalName, valueText } from './goals.ts';
-  import { deltaText, spokenRange } from './fmt.ts';
+  import { deltaText, spokenRange } from '../chart/fmt.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
 
   interface Props {

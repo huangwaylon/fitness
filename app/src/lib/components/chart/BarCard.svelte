@@ -12,7 +12,7 @@
   import '#lib/i18n/sheets.ts';
   import BarChart from './BarChart.svelte';
   import ChartCard from './ChartCard.svelte';
-  import { goalLabel, valueText } from './goals.ts';
+  import { goalLabel, valueText } from '../health/goals.ts';
   import { pctText, spokenRange } from './fmt.ts';
 
   interface Props {

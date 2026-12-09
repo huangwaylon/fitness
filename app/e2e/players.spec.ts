@@ -25,7 +25,7 @@ type V3 = { model(slot: string): string | null; player(slot: string): boolean; l
 const model = (page: Page, slot: string) =>
   page.evaluate((s) => (window as unknown as { __villagers3?: V3 }).__villagers3?.model(s) ?? null, slot);
 const settings = (page: Page) => page.locator('dialog[open]').first();
-/** けんこう's whose-pill head (health/Pick's avatar, the person picked). */
+/** けんこう's whose-pill head (chart/Pick's avatar, the person picked). */
 const whoHead = (page: Page) => page.locator('dialog[open] label.dd.who > .av > .av');
 const pickWho = (page: Page, p: 'A' | 'B') => page.locator('dialog[open] select[data-pick="who"]').selectOption(p);
 const back = (page: Page) => settings(page).locator('.titlebar .back').click();

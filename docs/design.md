@@ -76,10 +76,10 @@ first, each person's ベル beside their four fruits; a day shows each goal, +1 
 
 ### Kenkou
 
-健康 (`model/health.ts`, `components/health/*`, own chunk): one person's Health data over time. Whose (shared with
-ごはん) · 健康 | ごはん · ✕; 活動 · 体 (the guest: 活動 only); 1週 · 1か月 · 3か月 · 1年. Cards `CARDS` (`BarCard`: solid on
-goal days; `BodyCard`: dots and trend line `dotLine`, toggled by 傾向線を表示; muscle estimated, 基礎代謝量 = 370 + 21.6 ×
-除脂肪体重).
+健康 (`model/health.ts`, `components/health/*`, the charts ごはん shares `components/chart/*`, own chunk): one person's
+Health data over time. Whose (shared with ごはん) · 健康 | ごはん · ✕; 活動 · 体 (the guest: 活動 only); 1週 · 1か月 ·
+3か月 · 1年. Cards `CARDS` (`BarCard`: solid on goal days; `BodyCard`: dots and trend line `dotLine`, toggled by
+傾向線を表示; muscle estimated, 基礎代謝量 = 370 + 21.6 × 除脂肪体重).
 
 - <a id="pace"></a>**ペース** (`model/pace.ts`, [why](decisions.md#weight-pace-a-forecast-on-request)): 体's first card:
   verdict, ETA month, progress on `smoothLine`, weekly rate, streak; its 計算 counts a day's Move only with ≥ 60 min

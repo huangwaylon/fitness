@@ -44,7 +44,7 @@
   import ChipRow from '../ui/ChipRow.svelte';
   import { catOf, keptRows, nothingFound, searchComing, recentShops, shopChips, stemName, glossOf, itemOf, snapGloss, plateOf, recipeOfEntry } from './foodUi.ts';
   import { amountSteps, amountText, defaultPortion } from './portions.ts';
-  import Pick from '../health/Pick.svelte';
+  import Pick from '../chart/Pick.svelte';
   import { customItem, janOf, servingText, typedKcal } from './drafts.ts';
   import { foodDb, held as kept, wantImages } from './dbHold.svelte.ts';
   import type { Kept } from './levels.ts';

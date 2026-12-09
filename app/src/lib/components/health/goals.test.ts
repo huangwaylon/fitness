@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_IDS, GOALS } from '#lib/contract/goals.ts';
-import { axisNum, barNum, deltaText } from './fmt.ts';
+import { axisNum, barNum, deltaText } from '../chart/fmt.ts';
 import { GOAL_SPECS as S, goalField, goalLabel, nudge, parseGoal, valueText } from './goals.ts';
 
 /** No-break spaces (a unit stays with its number) as plain ones. */

@@ -10,13 +10,13 @@
   import { BODY_ART, fruitArt, NUTRIENT_ART } from '#lib/art.ts';
   import { METRIC_FRUIT, type Metric } from '#lib/model/health.ts';
   import OfficialArt from '../characters/OfficialArt.svelte';
-  import GoalEdit from './GoalEdit.svelte';
+  import GoalEdit from '../health/GoalEdit.svelte';
   // protein's and carbs' icons: ごはん's own generated pictures (the egg sheet's 目玉焼き, mext:12021; the rice sheet's
   // ごはん, mext:01088), cut from their 384 px cells to 72 px (3× the 24 px icon), inlined by the build (~2 KB each)
   import egg from '../food/pics/egg.webp';
   import rice from '../food/pics/rice.webp';
   const PICS: Partial<Record<GoalId | 'bmr', string>> = { p: egg, c: rice };
-  import { GOAL_SPECS, goalLabel } from './goals.ts';
+  import { GOAL_SPECS, goalLabel } from '../health/goals.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
 
   interface Props {

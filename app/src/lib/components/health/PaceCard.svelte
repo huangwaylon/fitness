@@ -12,7 +12,7 @@
   import { PACE, paceKind, periodLine, rateShown } from '#lib/model/pace.ts';
   import { t } from '#lib/i18n/index.ts';
   import { md, monthLabel } from '#lib/i18n/format.ts';
-  import ChartCard from './ChartCard.svelte';
+  import ChartCard from '../chart/ChartCard.svelte';
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
 

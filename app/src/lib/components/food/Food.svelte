@@ -42,8 +42,8 @@
   import { t } from '#lib/i18n/index.ts';
   import { PERIODS, type Period } from '#lib/model/health.ts';
   import Segmented from '../ui/Segmented.svelte';
-  import RangeNav from '../health/RangeNav.svelte';
-  import Pick from '../health/Pick.svelte';
+  import RangeNav from '../chart/RangeNav.svelte';
+  import Pick from '../chart/Pick.svelte';
   import FoodChart from './FoodChart.svelte';
   import { cue } from '#lib/sound/cues.ts';
   import { freshChange, resolveItems, shardsFor } from './fresh.ts';

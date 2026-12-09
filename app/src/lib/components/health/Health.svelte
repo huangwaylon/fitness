@@ -25,17 +25,17 @@
   import { t } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
   import Segmented from '../ui/Segmented.svelte';
-  import RangeNav from './RangeNav.svelte';
-  import RangeLabel from './RangeLabel.svelte';
-  import Pick from './Pick.svelte';
-  import BarCard from './BarCard.svelte';
+  import RangeNav from '../chart/RangeNav.svelte';
+  import RangeLabel from '../chart/RangeLabel.svelte';
+  import Pick from '../chart/Pick.svelte';
+  import BarCard from '../chart/BarCard.svelte';
   import BodyCard from './BodyCard.svelte';
   import PaceCard from './PaceCard.svelte';
   import { paceOf, weightLine } from '#lib/model/pace.ts';
   import { count } from '#lib/sync/log.ts';
   import { goalName, saveGoal } from './goals.ts';
   import { goalStartBackfill } from '#lib/store/actions.ts';
-  import { RangePager } from './pager.svelte.ts';
+  import { RangePager } from '../chart/pager.svelte.ts';
   import { isGuest } from '#lib/ui-state/viewer.ts';
   import { pickWhose, whose } from './whose.svelte.ts';
 

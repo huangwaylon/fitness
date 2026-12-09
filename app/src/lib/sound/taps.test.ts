@@ -68,7 +68,7 @@ const NONE: Record<string, string> = {
   'lib/components/ui/Chip.svelte': 'the chip already picked does nothing',
   'lib/components/places/PlacesFilter.svelte': 'the option already picked does nothing',
   'lib/components/ui/TabBar.svelte': 'the tab already shown does nothing',
-  'lib/components/health/Pick.svelte': 'a dropdown (けんこう, ごはん): its value already shown does nothing; it ticks on change (setWho, setPeriod)',
+  'lib/components/chart/Pick.svelte': 'a dropdown (けんこう, ごはん): its value already shown does nothing; it ticks on change (setWho, setPeriod)',
   'lib/components/panel/LangSection.svelte': 'the 言語 dropdown (iOS\'s own picker, as Pick): its value already shown does nothing',
   'lib/components/food/FoodSearch.svelte': 'the search field: the system keyboard clicks',
   'lib/components/food/FoodScan.svelte': 'the barcode number field: the system keyboard clicks',
