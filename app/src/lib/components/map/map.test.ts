@@ -6,7 +6,6 @@ import type { StyleSpecification } from 'maplibre-gl';
 import { bboxOf, fc, ln, pt } from './geojson.ts';
 import { nearestHit } from './hits.ts';
 import { EMPTY, locData, locLayers, LOC_LAYERS, ZOOM } from './style.ts';
-import { NEAR_M, NEAR_MAX, nearRoute } from './places/near.ts';
 import { placesOn, setPlacesOn } from './places/setting.ts';
 import { DEVICE } from '#lib/sync/storage.ts';
 
@@ -58,20 +57,6 @@ describe('the location dot', () => {
     expect(locData({ lon: 139, lat: 35, acc: 12 }).features[0].properties).toEqual({ acc: 12 });
     expect(locData(null).features).toEqual([]);
     expect(ZOOM).toEqual({ min: 4, max: 18 });
-  });
-});
-
-describe('the saved places near a path', () => {
-  it('within 2 km, nearest first, at most 40', () => {
-    expect([NEAR_M, NEAR_MAX]).toEqual([2000, 40]);
-    // a path along the equator at 0..0.1°; places 0.001° (~111 m) a step north of its start
-    const path = [[0, 0], [0.05, 0], [0.1, 0]];
-    const rows = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, lng: 0.05, lat: (60 - i) * 0.0003 }));
-    const near = nearRoute(rows, path);
-    expect(near).toHaveLength(40);
-    expect(near[0].id).toBe('p59');
-    expect(nearRoute([{ id: 'far', lng: 0.05, lat: 0.05 }], path)).toEqual([]);
-    expect(nearRoute(rows, [])).toEqual([]);
   });
 });
 

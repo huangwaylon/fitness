@@ -509,7 +509,7 @@ for (const prof of PROFILES) {
     }
     const tm = () => page.evaluate(() => (window as unknown as { __travelMap: { state(): { settled: boolean; places: number } } }).__travelMap.state());
     await expect.poll(async () => (await tm()).settled, { timeout: 60_000 }).toBe(true);
-    // each day: the chip's tap to the next frame (nearRoute and the pins), then to settled
+    // each day: the chip's tap to the next frame (nearTrack and the pins), then to settled
     const chips = sheet.locator('[data-map-day]');
     const days = [];
     for (let k = 0; k < (await chips.count()); k++) {

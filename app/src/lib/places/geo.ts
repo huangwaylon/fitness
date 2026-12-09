@@ -21,7 +21,8 @@ export function homeOf(lls: readonly LL[]): LL[] {
 }
 
 /**
- * The points within `maxM` of a track (its [lon, lat] points), nearest first, at most `cap`: a box test first (the
+ * The points within `maxM` of a track (its [lon, lat] points), nearest first, at most `cap` (the defaults: the saved
+ * places a trail's or a trip day's map shows, map/places/layer.svelte.ts): a box test first (the
  * track's box grown by maxM), then each survivor's distance to the segments in its grid cell (maxM square; each
  * segment filed under every cell its box grown by a cell touches), on a flat projection about the track's middle
  * latitude (true to a few metres over a day's walk). ~1 ms for 3,400 places and an 8,000-point track.
