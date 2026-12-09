@@ -11,6 +11,7 @@ import { getContext, setContext } from 'svelte';
 import { zIndexAt } from '#lib/world/geom.ts';
 import { CAMS, PLAN, type Pt } from '#lib/world/world.ts';
 import type { At } from '../world3d/engine.ts';
+import type { Proj3 } from '../world3d/types.ts';
 
 /** A scratch point for the camera (Proj3 at()'s `out`): no object a call. */
 const Q: At = { sx: 0, sy: 0, k: 0, up: 0, ground: 0, depth: 0, visible: false };
@@ -67,43 +68,6 @@ export interface Screen {
 }
 /** Off screen: before the 3D camera is up. */
 const NOWHERE: Screen = { sx: -1e5, sy: -1e5, scale: 1, ground: 1, depth: Infinity, visible: false };
-
-/** The 3D island's camera (world3d/engine.ts): every world point is placed through it. Px are from the scene's top-left. */
-export interface Proj3 {
-  /** A world point `lift` units above the ground under it: where it is on screen, the px a unit across there (an upright
-   *  thing's scale), how much an upright `model` is foreshortened there (its height's px over k), the ground's
-   *  foreshortening (a flat mark's), its distance from the camera, and whether it's in front of the horizon. */
-  at(x: number, z: number, lift: number, out?: At): At;
-  /** A model instance's silhouette on screen (px from the scene's top-left: its outline's points), or null (none built,
-   *  or some of it behind the camera). */
-  outline?(id: string): readonly (readonly [number, number])[] | null;
-  /** The ground under a screen point, or null in the sky. */
-  ground(sx: number, sy: number): { x: number; z: number } | null;
-  /** The ground's height where feet stand at (x, z) (world y): `at`'s lift is above it. */
-  feet?(x: number, z: number): number;
-  /** The horizon's height on screen (px from the top). */
-  horizon(): number;
-  /** Bumped on every camera move. */
-  rev(): number;
-  /** The camera moving fast under a gesture (a drag, a pinch, a fast fling: engine.ts rushing): a touch landing on it
-   *  only stops it (world3d/pick3d.ts). */
-  rushing?(): boolean;
-  /** Ask for a frame (the engine runs the World's step in it, then draws). */
-  kick(): void;
-  /** No frame pending. */
-  idle(): boolean;
-  /** Drawing paused (a sheet over the island): the World's own clock holds too. */
-  paused?(): boolean;
-  /** The bulletin board's (docs/board.md "The 3D hooks"): dolly and zoom to look at a rect face-on (its middle x, z on
-   *  the ground, y above it, w × h u), framed in the screen between `top` and `bottom` px and filling `fill` of it, over `ms` (600):
-   *  the user's one exception to "x centred, nothing but the finger moves the camera"; the finger does nothing while
-   *  focused; called again it re-frames from where it is. unfocus() goes back to exactly the view the first focus left. */
-  focus?(f: { x: number; z: number; y: number; w: number; h: number; yaw?: number; top?: number; bottom?: number; fill?: number }, ms?: number): Promise<void>;
-  unfocus?(ms?: number): Promise<void>;
-  /** A three.js object riding on a model instance by its id (the board's face plane with its CanvasTexture), in that
-   *  model's own units, placed, turned, scaled and bent with it; null takes it off. */
-  attach?(id: string, obj: object | null): void;
-}
 
 interface Node extends NodeSpec {
   el: HTMLElement;

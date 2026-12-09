@@ -19,7 +19,8 @@
   import type { Season } from '#lib/ui-state/theme.svelte.ts';
   import { actors, livePos } from '../motion/director.svelte.ts';
   import { FX_MS } from '../motion/reactions.ts';
-  import type { Proj3, World } from '../island/camera.svelte.ts';
+  import type { World } from '../island/camera.svelte.ts';
+  import type { Proj3 } from './types.ts';
   import { eachV3, figShown3, model3, models3, shown3 } from './mirror3.ts';
   import type { FindRow } from '../island/finds.svelte.ts';
   import type { CareRow } from '../island/care.svelte.ts';

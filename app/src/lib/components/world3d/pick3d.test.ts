@@ -1,7 +1,8 @@
 // The 3D pick (pick3d.ts): the tap areas the island's models put in things3, projected through the camera as the
 // World places their DOM nodes, chosen top first as the DOM stacks them.
 import { describe, expect, it, vi } from 'vitest';
-import { World, type Proj3 } from '../island/camera.svelte.ts';
+import { World } from '../island/camera.svelte.ts';
+import type { Proj3 } from './types.ts';
 import { areaOf, boxTaps, controlTaps, onArea, pickTaps, tapsNow } from './pick3d.ts';
 import { tap, type Tap3 } from './things3.ts';
 import type { At } from './engine.ts';

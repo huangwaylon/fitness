@@ -476,8 +476,9 @@ export function findPath(g: LayoutNav, from: Pt, to: Pt, extra?: Extra): Pt[] | 
 
 // ---- snapping a tap ---------------------------------------------------------------------------------------------------
 
-/** @public (world/nav.ts's) The water at a point, or null (a bridge's deck is none). */
-export function waterAt(g: LayoutNav, x: number, z: number): WaterKind | null {
+/** The grid's water at a point (sea, river, pond), or null (a bridge's deck is none); the critters' by surface (river,
+ *  mouth, clifftop) is world/critterBits.ts waterAt. */
+function gridWaterAt(g: LayoutNav, x: number, z: number): WaterKind | null {
   const k = cellIndex([x, z]);
   if (k >= 0 && g.open[k]) return null;
   const c = Math.floor((x - GRID.x0) / TILE), r = Math.floor((z - GRID.z0) / TILE);
@@ -501,7 +502,7 @@ export function snapTap(g: LayoutNav, x: number, z: number, extra?: Extra): Snap
   }
   const building = buildingAt(g, x, z);
   if (building) return { to: g.doors[building].at, kind: 'door', building };
-  const water = waterAt(g, x, z);
+  const water = gridWaterAt(g, x, z);
   if (water) {
     const to = nearestWalkable(g, x, z, SNAP_BANK, extra, true);
     return to && { to, kind: 'bank', water, face: face(to) };

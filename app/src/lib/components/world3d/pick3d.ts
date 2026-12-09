@@ -2,7 +2,7 @@
 // the island's models put in things3 (Tap3: each thing's tap area in world units) projected through the 3D camera, never
 // a DOM read but the overlays' over it (the HUD, the speech balloon, a popup). The canvas router's (SceneTaps) and the
 // test hooks' (Island3D). Island3D's chunk only.
-import type { World } from '../island/camera.svelte.ts';
+import type { World3 } from './types.ts';
 import { OVERLAYS, pickOf, type Box, type Picked } from '../island/probe.ts';
 import type { At } from './engine.ts';
 import { things3, type Claim, type Route, type Tap3 } from './things3.ts';
@@ -30,7 +30,7 @@ const C: At[] = Array.from({ length: 8 }, () => ({ ...Q }));
 
 /** Every tap area now (things3's), top first: by the World's stacking (its depth, else its own order), a later one on
  *  top of an equal one (the DOM's order). */
-export function tapsNow(w: World, extra: readonly Tap3[] = []): Tap3[] {
+export function tapsNow(w: World3, extra: readonly Tap3[] = []): Tap3[] {
   const list = [...things3(w).taps.values(), ...extra];
   const z = new Map<Tap3, number>();
   list.forEach((t, i) => {
@@ -42,7 +42,7 @@ export function tapsNow(w: World, extra: readonly Tap3[] = []): Tap3[] {
 
 /** Tap area `t` on screen now (client px), or null where the World would hide its node (out of view, behind the
  *  horizon, past the screen's edges). */
-export function areaOf(w: World, t: Tap3): Area | null {
+export function areaOf(w: World3, t: Tap3): Area | null {
   const p = w.three, v = w.view;
   if (!p) return null;
   if (t.body) return bodyOf(w, t);
@@ -73,7 +73,7 @@ export function areaOf(w: World, t: Tap3): Area | null {
 }
 
 /** A building's body: its model's silhouette once built, its box's 8 corners till then. */
-function bodyOf(w: World, t: Tap3): Area | null {
+function bodyOf(w: World3, t: Tap3): Area | null {
   const p = w.three!, v = w.view, bx = t.body!;
   const own = bx.shape ? p.outline?.(bx.shape) : null;
   let seen = false, behind = false;
@@ -120,7 +120,7 @@ export function onArea(a: Area, x: number, y: number, pad = 0): boolean {
 }
 
 /** The tap area a tap at client (x, y) is on (`taps`: tapsNow's, top first), and where it is, or null. */
-function pickTap(w: World, taps: readonly Tap3[], x: number, y: number): Area | null {
+function pickTap(w: World3, taps: readonly Tap3[], x: number, y: number): Area | null {
   for (const t of taps) {
     const a = areaOf(w, t);
     if (a && onArea(a, x, y, a.slop)) return a;
@@ -129,7 +129,7 @@ function pickTap(w: World, taps: readonly Tap3[], x: number, y: number): Area | 
 }
 const pickedOf = (t: Tap3): Picked => ({ kind: t.kind as Picked['kind'], id: t.id, also: (t.also ?? []).map((r) => ({ kind: r.kind as Picked['kind'], id: r.id })) });
 /** What a tap at client (x, y) goes to by the tap areas (`taps`: tapsNow's, top first), or null (the ground, the sky). */
-export function pickTaps(w: World, taps: readonly Tap3[], x: number, y: number): Picked | null {
+export function pickTaps(w: World3, taps: readonly Tap3[], x: number, y: number): Picked | null {
   const a = pickTap(w, taps, x, y);
   return a ? pickedOf(a.tap) : null;
 }
@@ -144,7 +144,7 @@ const partOf = (tp: Tap3, kind: string, id: string): boolean =>
     : (tp.kind === kind && tp.id === id) || !!tp.also?.some((o) => o.kind === kind && o.id === id);
 
 /** Where thing (`kind`, `id`)'s tap area is on screen (its areas united), or null (none in view). */
-export function boxTaps(w: World, taps: readonly Tap3[], kind: string, id = ''): Box | null {
+export function boxTaps(w: World3, taps: readonly Tap3[], kind: string, id = ''): Box | null {
   let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, foot: [number, number] | null = null;
   for (const tp of taps) {
     if (!partOf(tp, kind, id)) continue;
@@ -157,7 +157,7 @@ export function boxTaps(w: World, taps: readonly Tap3[], kind: string, id = ''):
 }
 
 /** Every control's tap area shown (probe.ts controlsOf's island kinds), stacked or not. */
-export function controlTaps(w: World, taps: readonly Tap3[], kinds: ReadonlySet<string>) {
+export function controlTaps(w: World3, taps: readonly Tap3[], kinds: ReadonlySet<string>) {
   const out: { kind: string; id: string; box: { left: number; top: number; width: number; height: number } }[] = [];
   const seen = new Map<string, number>();
   for (const tp of taps) {
@@ -191,7 +191,7 @@ function domKeeps(el: Element | null): { keep: boolean; dom: Picked | null } {
 
 /** What the canvas router acts on at client (x, y) (things3 Route): the DOM's where it stays, nothing in a rush, else
  *  the tap area under it and, a building's, its body. */
-export function route3d(w: World, doc: Pick<Document, 'elementFromPoint'>, x: number, y: number): Route {
+export function route3d(w: World3, doc: Pick<Document, 'elementFromPoint'>, x: number, y: number): Route {
   if (domKeeps(doc.elementFromPoint(x, y)).keep) return 'dom';
   if (w.three?.rushing?.()) return 'rush';
   const taps = tapsNow(w), a = pickTap(w, taps, x, y), t = a?.tap ?? null;
@@ -201,7 +201,7 @@ export function route3d(w: World, doc: Pick<Document, 'elementFromPoint'>, x: nu
 
 /** What a tap at client (x, y) goes to: the DOM's answer where the DOM stays (off the stage, an overlay, the HUD's and
  *  the sheets' buttons), else the tap areas' (null in a rush: a touch on a fling only stops it). */
-export function pick3dAt(w: World, doc: Pick<Document, 'elementFromPoint'>, x: number, y: number): Picked | null {
+export function pick3dAt(w: World3, doc: Pick<Document, 'elementFromPoint'>, x: number, y: number): Picked | null {
   const el = doc.elementFromPoint(x, y), { keep, dom } = domKeeps(el);
   if (keep) return dom;
   if (w.three?.rushing?.()) return null;
@@ -211,7 +211,7 @@ export function pick3dAt(w: World, doc: Pick<Document, 'elementFromPoint'>, x: n
 /** What a tap at client (x, y) on the island goes to in the scene's own chain before the scenery and the ground
  *  (SceneTaps claims: a plot, a visitor, K.K., a critter, the deck, the cake, a find, a weed, a cast…), or null (what
  *  `pick` says takes it), given the tap areas' answer under it. Off the island (the HUD, an overlay): null. */
-export function claimAt(w: World, doc: Pick<Document, 'elementFromPoint'>, x: number, y: number): Claim | null {
+export function claimAt(w: World3, doc: Pick<Document, 'elementFromPoint'>, x: number, y: number): Claim | null {
   const chain = things3(w).claims, r = chain && doc.elementFromPoint(x, y) ? route3d(w, doc, x, y) : 'dom';
   return typeof r === 'string' ? null : chain!(x, y, r.under, r.onHouse);
 }
@@ -220,7 +220,7 @@ export function claimAt(w: World, doc: Pick<Document, 'elementFromPoint'>, x: nu
 const GUARDED: ReadonlySet<string> = new Set([...ISLAND_CONTROLS].filter((k) => k !== 'balloon'));
 /** The boxes of the tap areas `take` takes (client px, 6 px round each: each area its own, as each of the DOM's buttons
  *  is: a goal tree's canopy and trunk). */
-function tapGuards(w: World, take: (t: Tap3) => boolean): { x0: number; x1: number; y0: number; y1: number }[] {
+function tapGuards(w: World3, take: (t: Tap3) => boolean): { x0: number; x1: number; y0: number; y1: number }[] {
   const out: { x0: number; x1: number; y0: number; y1: number }[] = [];
   for (const t of tapsNow(w)) {
     const a = take(t) ? areaOf(w, t) : null;
@@ -230,4 +230,4 @@ function tapGuards(w: World, take: (t: Tap3) => boolean): { x0: number; x1: numb
 }
 /** The guards of the island's controls (a villager, a door, the decor, a goal tree…: no button to measure) that `keep`
  *  takes, by kind and id (placement.ts' guards: provideAreaGuards, Island3D's). */
-export const areaGuards = (w: World, keep: (kind: string, id: string) => boolean) => tapGuards(w, (t) => GUARDED.has(t.kind) && keep(t.kind, t.id));
+export const areaGuards = (w: World3, keep: (kind: string, id: string) => boolean) => tapGuards(w, (t) => GUARDED.has(t.kind) && keep(t.kind, t.id));

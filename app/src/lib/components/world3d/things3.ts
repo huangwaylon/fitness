@@ -2,7 +2,7 @@
 // island here, by id: its NH model (`m3`) and where it is (a spot, or its live position); a character (`figure`) by its
 // actor. Read by mirror3.ts (Island3D's chunk only: this side is the first load's, kept small).
 import type { WashIn } from '#lib/layout/swash.ts';
-import type { World } from '../island/camera.svelte.ts';
+import type { World3 } from './types.ts';
 
 export interface V3 {
   /** Its model (villager3d/villagers.json). */
@@ -172,9 +172,9 @@ export interface Registry {
    *  what a kind draws, drawn(), is its boxes' `drawn:<kind>`). */
   probes: Map<string, () => unknown>;
 }
-const regs = new WeakMap<World, Registry>();
+const regs = new WeakMap<World3, Registry>();
 /** A World's things (made on first use: per World, gone with it). */
-export function things3(w: World): Registry {
+export function things3(w: World3): Registry {
   let r = regs.get(w);
   if (!r) regs.set(w, (r = { map: new Map(), figs: new Map(), taps: new Map(), rev: 0, arts: new Map(), boxes: new Map(), probes: new Map() }));
   return r;
@@ -182,20 +182,20 @@ export function things3(w: World): Registry {
 
 /** Put a thing on the island by its `m3.id` (`thing(w, t)()`, in an effect): taken off by the returned function. A
  *  later one of the same id replaces it; an earlier one's taking off then does nothing. */
-export const thing = (w: World, t: Thing3) => () => put(w, things3(w).map, t.m3.id, { ...t, id: t.m3.id });
+export const thing = (w: World3, t: Thing3) => () => put(w, things3(w).map, t.m3.id, { ...t, id: t.m3.id });
 
 /** Put a character on the island by its actor (`v3.actor`, default the visitor's), as `thing`. */
-export const figure = (w: World, f: Figure3) => () => put(w, things3(w).figs, f.v3.actor ?? 'visitor', { ...f });
+export const figure = (w: World3, f: Figure3) => () => put(w, things3(w).figs, f.v3.actor ?? 'visitor', { ...f });
 
 /** Put a thing's tap areas on the island (`{@attach tap(w, list)}`, or called bare), as `thing`; no frame for them
  *  (nothing's drawn). */
-export const tap = (w: World, list: readonly Tap3[]) => () => {
+export const tap = (w: World3, list: readonly Tap3[]) => () => {
   const m = things3(w).taps, keys = list.map((t) => `${t.kind}:${t.id}:${t.part ?? ''}`);
   list.forEach((t, i) => (m.delete(keys[i]), m.set(keys[i], t)));
   return () => list.forEach((t, i) => m.get(keys[i]) === t && m.delete(keys[i]));
 };
 
-function put<T>(w: World, map: Map<string, T>, id: string, e: T): () => void {
+function put<T>(w: World3, map: Map<string, T>, id: string, e: T): () => void {
   const r = things3(w);
   map.set(id, e);
   r.rev++;

@@ -3,7 +3,7 @@
 // shells' sand, facing the sea-side camera. The face's size and height are the model's (world3d/assets.json
 // deco/bulletin-board: its cork at model x −6.85…6.80, y 3.49…13.52, z +0.30, at 3.5 u a model unit).
 import { layout } from '#lib/store/layout.svelte.ts';
-import type { Proj3 } from '../island/camera.svelte.ts';
+import type { Proj3 } from '../world3d/types.ts';
 
 /** What the board needs of the 3D island (docs/board.md "The 3D hooks"): optional, so the board works without a 3D island. */
 export type BoardProj = Proj3 & {

@@ -1,7 +1,8 @@
 // The World's step under the scene's hook (camera.svelte.ts): someone walking off screen asks only for the ambience's
 // frames, the game clock still stepping it (IslandScene anyMoving, scene.ts charInView).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ISLAND_BEND_R, World, horizonGuess, type Proj3 } from './camera.svelte.ts';
+import { ISLAND_BEND_R, World, horizonGuess } from './camera.svelte.ts';
+import type { Proj3 } from '../world3d/types.ts';
 import { charInView, VILLAGER } from './scene.ts';
 import type { At } from '../world3d/engine.ts';
 
