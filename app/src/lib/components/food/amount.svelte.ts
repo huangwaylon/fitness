@@ -4,7 +4,7 @@
 // 18g」) takes typed grams of it too: servings = g ÷ that (its entry keeps them as servings, the label 「20g」). Made in a component's setup (its effects are the component's).
 import { untrack } from 'svelte';
 import { FOOD_GRAMS, round1 } from '#lib/contract/food.ts';
-import { nutrientsFor, portionsOf, servingGrams, unitOf, variantsOf, type FoodDb, type Item } from '#lib/food/index.ts';
+import { itemUnit, nutrientsFor, portionsOf, servingGrams, variantsOf, type FoodDb, type Item } from '#lib/food/index.ts';
 import { t } from '#lib/i18n/index.ts';
 import { inState, stateGroups } from './foodUi.ts';
 import { gramsText, MULT, nextMult, portionLabel, startOf, stepOf } from './portions.ts';
@@ -29,7 +29,7 @@ export class AmountPick {
     return serving && !item.sv ? (item.portions?.length ? item.portions : [{ label: t('food.my.one'), g: 100 }]) : portionsOf(item);
   });
   /** g or ml: a drink's portions are in ml (100 ml counts as 100 g). */
-  readonly unit = $derived(this.ps.some((p) => unitOf(p.label) === 'ml') ? 'ml' : 'g');
+  readonly unit = $derived(itemUnit({ portions: this.ps }));
   /** The portion picked, by its label (an index would point elsewhere once the catalog's portions are in). */
   pl = $state('');
   mult = $state(1);

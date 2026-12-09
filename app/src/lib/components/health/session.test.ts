@@ -1,7 +1,7 @@
 // けんこう's phone choices: 体重's 傾向線 on by default, kept per phone.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { configureStorage, DEVICE, type KV } from '#lib/sync/storage.ts';
-import { setWeightLine, weightLineOn } from './prefs.ts';
+import { setWeightLine, weightLineOn } from './session.svelte.ts';
 
 class Mem implements KV {
   m = new Map<string, string>();

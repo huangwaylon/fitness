@@ -170,7 +170,7 @@ rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
   a `.btn` may end one); **a control** is its own `.prow` (cream, the brown edge, 52px, label then a switch, slider,
   select or chevron; on = yuzu). A control row that can't act keeps its look: label soft, control faded (never sunk).
 - **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named. **The
-  one exception:** the health sheet's page and group switches (`KenkouSwitch` 💪 健康 · 🍙 ごはん, `Segmented` 👟 活動 · 🧸 体,
+  one exception:** the health sheet's page and group switches (`Segmented`: its page variant 💪 健康 · 🍙 ごはん, 👟 活動 · 🧸 体,
   ごはん's 📝 記録 · 📊 グラフ) carry an emoji before the name, drawn by CSS from `data-emoji` (no part of the text or the
   name): the dumbbell sheet's playful doorway, kept (review 12-07); nowhere else.
 

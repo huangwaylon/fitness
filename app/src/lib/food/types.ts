@@ -91,7 +91,7 @@ export interface FoodIndex {
   /** The barcode shards' version (jan/<last 2 digits>.json?v=…: lib/food/jan.ts); none: no shards shipped. */
   jan?: string;
   /** The barcodes food_fixes.json drops (docs/food-data.md "Data checks"), sorted: the scanner's not found, never Open
-   *  Food Facts' same bad values (components/food/scan.ts). */
+   *  Food Facts' same bad values (lib/scan/lookup.ts). */
   drop?: string[];
   /** The layout (db.ts FOOD_SCHEMA). */
   schema?: number;

@@ -11,7 +11,7 @@
   // A meal's search's バーコードで探す → the scanner (FoodScan, a level in its own chunk, fetched on the press; a code's
   // food → the amount in its place).
   // Anyone else's day is read-only. データの出典 at the foot. Whose day sits in the title bar (`lead`, HealthSheet's
-  // NavBar; one pick with 健康's, kept for the session: whose.svelte.ts); under it the tabs (TABS, けんこう's group switch): きろく (the day,
+  // NavBar; one pick with 健康's, kept for the session: health/session.svelte.ts); under it the tabs (TABS, けんこう's group switch): きろく (the day,
   // on each opening) and グラフ (FoodChart: the kcal over a period, its range row with けんこう's period dropdown beside
   // きょう, and its Move card; switching whose keeps the tab, the period and the range). A meal's search offers everyone's
   // recipes (マイレシピ) and custom foods (マイ食品), and under its field レシピを つくる (FoodRecipe, the editor) and 食品を
@@ -60,7 +60,7 @@
   import FoodRecipe from './FoodRecipe.svelte';
   import FoodCustom from './FoodCustom.svelte';
   import { askDiscard, guardForm } from '../ui/discard.svelte.ts';
-  import { pickWhose, whose } from '../health/whose.svelte.ts';
+  import { pickWhose, whose } from '../health/session.svelte.ts';
   import { recentOf, recipeItem, recipeOfEntry, recipeServing, recipeStart, sameItems } from './foodUi.ts';
   import { byJan, customItem, draftOf, janOf } from './drafts.ts';
   import { foodDbSoon, held, holdFoodDb, letGoFoodDb } from './dbHold.svelte.ts';

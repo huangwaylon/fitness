@@ -53,8 +53,8 @@ const ALLOW: Record<string, string[]> = {
   // the meal log's food catalog (lib/food/index.ts): pure but for its loader, over the contract's snapshot
   food: ['contract'],
   // ごはん's barcode scan (lib/scan: the code's keys, the camera, the decoder, Open Food Facts' answer as a food item,
-  // its name cleaned as the record's: contract/text.ts)
-  scan: ['food', 'contract'],
+  // its name cleaned as the record's: contract/text.ts; a code's lookup, each outcome a usage counter: sync/log.ts)
+  scan: ['food', 'contract', 'sync'],
   // けっこんしき (docs/wedding.md): the board's pure rules (lib/wedding: progress, its settings' defaults, the note's
   // markdown and its links; the board's zone and the days between two days: time/zone.ts, time/dates.ts)
   wedding: ['contract', 'time'],
@@ -218,9 +218,9 @@ const RENDERERS = ['world3d', 'villager3d', 'player3d', 'person3d', 'rooms', 'ho
 const SHEETS = ['panel', 'health', 'food', 'wallet', 'board', 'kiroku', 'bots', 'travel', 'hiking', 'wedding', 'look', 'sheets', 'editor'];
 /** The one renderer → sheet edge: the villagers' portraits (すがた's), the cards' faces on the island and in the rooms. */
 const RENDERER_READS = ['look/portraits.svelte.ts'];
-/** Sheet → sheet, on purpose: ごはん on けんこう's kit (its pager, range, cards, whose) and けんこう hosting ごはん, 登山
- *  on 旅行's guide kit (and its packing) and 旅行's day opening a trail, the panel's own pages (すがた, the wallet), the
- *  harvest overlay's fill (the wallet's), anyone's きろく formatters. */
+/** Sheet → sheet, on purpose: ごはん on けんこう's goals and session (whose; their charts are components/chart's) and
+ *  けんこう hosting ごはん, 登山 on 旅行's guide kit (and its packing) and 旅行's day opening a trail, the panel's own
+ *  pages (すがた, the wallet), the harvest overlay's fill (the wallet's), anyone's きろく formatters. */
 const SHEET_EDGES: Record<string, string[]> = {
   food: ['health'], health: ['food'], hiking: ['travel'], travel: ['hiking'],
   panel: ['look', 'wallet', 'kiroku'], sheets: ['wallet']

@@ -1,13 +1,13 @@
 <script module lang="ts">
   import type { Period } from '#lib/model/health.ts';
-  import { last } from './healthLast.ts';
+  import { last, pickWhose, setWeightLine, weightLineOn, whose } from './session.svelte.ts';
 </script>
 
 <script lang="ts">
   // けんこう (health, design.md "Kenkou"): the health popup (the HUD's dumbbell), the Health data over time for
   // the personal trainer, one person at a time. Whose data (ウェイ / うめ, this phone's person by default; switching
   // keeps the period and the range) is a native dropdown in the title bar, left of 健康 | ごはん (`lead`, bindable: the
-  // popup's NavBar renders it), one pick with ごはん's (whose.svelte.ts): the guest picked there, this shows the last
+  // popup's NavBar renders it), one pick with ごはん's (session.svelte.ts): the guest picked there, this shows the last
   // member picked, its pill dashed and a line under the bar saying so. Then one row: which cards (かつどう / からだ, かつどう
   // on each opening; switching keeps the period, range and person) and one period for every chart (1週 / 1か月 / 3か月 /
   // 1年, a dropdown) beside it; then a sticky row with ‹ the visible range › and きょう; then a card per metric in the group's CARDS order: かつどう 🍎 Steps,
@@ -20,7 +20,6 @@
   import { untrack, type Snippet } from 'svelte';
   import type { PersonId } from '#lib/types.ts';
   import { CARDS, dotLine, GROUPS, healthSeries, metricSeries, PERIODS, type Group, type Metric } from '#lib/model/health.ts';
-  import { setWeightLine, weightLineOn } from './prefs.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
@@ -37,7 +36,6 @@
   import { goalStartBackfill } from '#lib/store/actions.ts';
   import { RangePager } from '../chart/pager.svelte.ts';
   import { isGuest } from '#lib/ui-state/viewer.ts';
-  import { pickWhose, whose } from './whose.svelte.ts';
 
   /** The switch's emoji (docs/design.md "Icons"): 活動 the sneaker, 体 the teddy bear. */
   const GROUP_EMOJI = { activity: '👟', body: '🧸' } as const;

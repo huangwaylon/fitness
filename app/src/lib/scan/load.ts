@@ -5,5 +5,3 @@
 import { once } from '#lib/once.ts';
 
 export const decoder: () => Promise<typeof import('./decode.ts')> = once(() => import('./decode.ts'));
-/** The decoder's chunk and wasm fetched and compiled ahead (a press), nothing awaited, a failure left to the open. */
-export const warmDecoder = (): void => void decoder().then((m) => m.warm()).catch(() => {});

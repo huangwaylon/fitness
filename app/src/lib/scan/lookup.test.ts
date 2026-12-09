@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FoodDb, Item } from '#lib/food/index.ts';
 import { toColumns } from '#lib/food/db.ts';
 import { forgetShards, JAN_TIMEOUT_MS } from '#lib/food/load.ts';
-import { forgetAsked, lookupCode, LOADING_MS, ownFood, PRODUCTS_WAIT_MS } from './scan.ts';
+import { forgetAsked, lookupCode, LOADING_MS, ownFood, PRODUCTS_WAIT_MS } from './lookup.ts';
 
 const counted: string[] = [];
 vi.mock('#lib/sync/log.ts', () => ({ count: (k: string) => counted.push(k) }));

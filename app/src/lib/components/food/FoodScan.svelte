@@ -26,7 +26,7 @@
   import { ScanTiming } from '#lib/scan/timing.ts';
   import { log } from '#lib/sync/log.ts';
   import { foodDb, held } from './dbHold.svelte.ts';
-  import { lookupCode, ownFood } from './scan.ts';
+  import { lookupCode, ownFood } from '#lib/scan/lookup.ts';
 
   interface Props {
     /** A code's food (ours or Open Food Facts'): its amount. */

@@ -172,7 +172,7 @@ export const DEVICE = {
   /** localStorage: −1 | 0 | 1 | 2: English Study's 字幕の大きさ (YouTube's captions fontSize) on this phone
    *  (lib/english/prefs.ts; 1, 大, by default). */
   englishCcSize: 'island.english.ccSize',
-  /** localStorage: `true` | `false`: 体重's 〰 傾向線 on this phone (components/health/prefs.ts; on by default). */
+  /** localStorage: `true` | `false`: 体重's 〰 傾向線 on this phone (components/health/session.svelte.ts; on by default). */
   weightLine: 'island.health.weightLine',
   /** localStorage: `{[who]: {lines: {[clip/q]: {video, title, line, first, last?, step, heard?}}, day?: [day, n]}}`:
    *  English Study's 聞けたセリフ on this phone (lib/english/shelf.ts): each line caught in 聞き取りチャレンジ as caught, how,

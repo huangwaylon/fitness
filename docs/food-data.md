@@ -118,7 +118,7 @@ operating it: [runbook §13](ops/runbook.md#13-refresh-kalori).
 ## Barcodes
 The scanner (`components/food/FoodScan.svelte`, `lib/scan/`) reads EAN-13/8 and UPC with zxing-wasm from the build
 (never a CDN), loaded on the button's press, never precached.
-- **Lookup** (`components/food/scan.ts`): `products.json`, then the barcode shard (`load.ts janItem`), then Open Food
+- **Lookup** (`lib/scan/lookup.ts`): `products.json`, then the barcode shard (`load.ts janItem`), then Open Food
   Facts' API v2 (`lib/scan/off.ts`; only the number sent), whose answer passes the [Data checks](#data-checks)' rules.
 - Not found: a code in `drop`, or a live answer per serving only. A マイ食品 made from a product keeps its `jan`: its
   owner's scan opens it first. Logged as counters only (`act:scan.*`, `perf.scan`), never the code.

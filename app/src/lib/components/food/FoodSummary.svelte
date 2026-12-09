@@ -21,7 +21,8 @@
   import GoalEdit from '../health/GoalEdit.svelte';
   import { goalOver } from '#lib/contract/goals.ts';
   import { GOAL_SPECS, goalLabel } from '../health/goals.ts';
-  import { foodLast, goalChip } from './foodUi.ts';
+  import { goalChip } from './foodUi.ts';
+  import { foodLast } from '../health/session.svelte.ts';
   import PfcBar from './PfcBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
 

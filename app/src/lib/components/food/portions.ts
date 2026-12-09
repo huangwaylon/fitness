@@ -1,7 +1,7 @@
 // ごはん's portions (docs/design.md "Gohan"): a portion and an entry's amount in words, where the amount starts, the
 // −/＋ ladder, the label an entry keeps and an item's default portion.
 import { customDensityOk, customSnap, FOOD_GRAMS, round1, type FoodEntry, type FoodSnap, type RepeatItem } from '#lib/contract/food.ts';
-import { portionsOf, unitOf, type Item, type Portion } from '#lib/food/index.ts';
+import { itemUnit, portionsOf, unitOf, type Item, type Portion } from '#lib/food/index.ts';
 
 /** Grams as typed: one decimal at most, no trailing `.0`. */
 export const gramsText = (g: number): string => String(round1(g));
@@ -109,7 +109,7 @@ export function defaultPortion(it: Item): { label: string; kcal: number } {
   const ps = portionsOf(it);
   const p = ps[0];
   if (it.sv) return { label: p.label, kcal: Math.round((it.kcal * p.g) / 100) };
-  const w = `${gramsText(p.g)}${ps.some((q) => unitOf(q.label) === 'ml') ? 'ml' : 'g'}`;
+  const w = `${gramsText(p.g)}${itemUnit(it)}`;
   const base = bareLabel(p.label);
   return { label: !base || /^\d+(\.\d+)?\s*(g|ml)$/i.test(base.normalize('NFKC')) ? w : `${base}（${w}）`, kcal: Math.round((it.kcal * p.g) / 100) };
 }

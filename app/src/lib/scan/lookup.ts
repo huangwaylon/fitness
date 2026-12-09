@@ -5,8 +5,8 @@
 // mine, found.jan, fallback, miss, dropped, offline, late), never the code or the food
 // (docs/ops/observability.md).
 import { janItem, type FoodDb, type Item } from '#lib/food/index.ts';
-import { barcodeKeys, type Format } from '#lib/scan/barcode.ts';
-import { offLookup, type OffAnswer } from '#lib/scan/off.ts';
+import { barcodeKeys, type Format } from './barcode.ts';
+import { offLookup, type OffAnswer } from './off.ts';
 import { count } from '#lib/sync/log.ts';
 
 /** A code's food: ours (`ours`), Open Food Facts' (`off`), none anywhere (`miss`), or unknown: OFF unreached

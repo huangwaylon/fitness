@@ -11,9 +11,6 @@ import { formatNum, t } from '#lib/i18n/index.ts';
 import { bareLabel } from './portions.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 
-/** The summary's くわしく open or not, kept for the session (whose day: health/whose.svelte.ts). */
-export const foodLast: { more: boolean } = { more: false };
-
 /** A search's catalog still coming: the lazy datasets (the products, the chain menus) not yet asked for and in for
  *  this search (`settled`: FoodSearch's wantMore done), or one being fetched again (`pending`: db.pending). */
 export const searchComing = (settled: boolean, pending: boolean): boolean => !settled || pending;
