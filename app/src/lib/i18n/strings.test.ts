@@ -1,7 +1,7 @@
 // A lazily loaded part's strings (index.ts addStrings): its Japanese at once, its English fetched only once English is
-// wanted, whether the part came before the switch or after it; Japanese meanwhile.
+// wanted, whether the part came before the switch or after it; Japanese meanwhile. perLocaleCatalog: a chunk a language.
 import { describe, expect, it, vi } from 'vitest';
-import { addStrings, loadEnglish, t } from './index.ts';
+import { addStrings, loadEnglish, perLocaleCatalog, t } from './index.ts';
 import { i18n } from './state.svelte.ts';
 
 describe('addStrings', () => {
@@ -20,5 +20,25 @@ describe('addStrings', () => {
     land();
     await vi.waitFor(() => expect(t('zz.late', undefined, 'en')).toBe('Late'));
     expect(i18n.rev).toBeGreaterThan(rev); // (what's on screen reads it again)
+  });
+});
+
+describe('perLocaleCatalog', () => {
+  it("each language's chunk once, only that language merged; a failed load asked for again; rev only when asked", async () => {
+    let fail = true;
+    const ja = vi.fn(async () => {
+      if (fail) throw new TypeError('Load failed');
+      return { default: { 'zz.cat': '猫' } };
+    });
+    const en = vi.fn(async () => ({ default: { 'zz.cat': 'Cat' } }));
+    const load = perLocaleCatalog(ja, en);
+    const rev = i18n.rev;
+    await expect(load('ja')).rejects.toThrow('Load failed');
+    fail = false;
+    await load('ja');
+    await load('ja');
+    expect([ja.mock.calls.length, en.mock.calls.length, t('zz.cat', undefined, 'ja'), i18n.rev]).toEqual([2, 0, '猫', rev]);
+    await perLocaleCatalog(ja, async () => ({ default: { 'zz.dog': 'Dog' } }), { rev: true })('en');
+    expect([t('zz.dog', undefined, 'en'), i18n.rev]).toEqual(['Dog', rev + 1]);
   });
 });

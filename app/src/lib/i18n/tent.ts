@@ -3,7 +3,7 @@
 import { i18n, perLocaleCatalog, t } from './index.ts';
 
 /** Load the tent's names for `locale` (once). */
-export const loadTentNames = perLocaleCatalog(() => import('./tent.ja.json?packed'), () => import('./tent.en.json?packed'));
+export const loadTentNames = perLocaleCatalog(() => import('./tent.ja.json?packed'), () => import('./tent.en.json?packed'), { rev: true });
 
 /** A piece's name key: a wallpaper's (`w…`), a floor's (`g…`), else an item's. */
 export const pieceKey = (code: string): string => (code[0] === 'w' ? `tent.wall.${code}` : code[0] === 'g' ? `tent.floor.${code}` : `tent.item.${code}`);

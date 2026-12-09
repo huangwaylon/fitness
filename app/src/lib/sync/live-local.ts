@@ -12,7 +12,7 @@ import type { Who } from '#lib/types.ts';
 import { LIVE_V, NEST_GAP_MS, claimOf, isStored, musicAt, musicBeats, musicLive, scopeMaySend, tokyoDayNum, type Gone, type Intent, type MusicRec, type MusicSrc, type Relayed } from '../contract/live-protocol.ts';
 import { peerOf, type Live, type LiveStatus } from './live.ts';
 import { now } from '#lib/time/clock.ts';
-import { emitter } from '#lib/emitter.ts';
+import { emitter, spreadOn } from '#lib/emitter.ts';
 
 /** The other tab is there while its hello came within this (it says hello every HELLO_MS). */
 const HELLO_MS = 4000;
@@ -45,8 +45,8 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
   const ids = new Set<string>();
   let st: LiveStatus = { connected: false, me: null, peer: false, here: [] };
   const relayed = emitter<Relayed>('live.demo');
-  const statuses = emitter<LiveStatus>();
-  const acked = emitter<[Intent, boolean, number]>();
+  const statuses = emitter<LiveStatus>('live.demo');
+  const acked = emitter<[Intent, boolean, number]>('live.demo');
   /** My すごろく moves waiting for their answer, by claim: the tabs still to answer, whether another's beat it. */
   const asked = new Map<string, { i: Intent; t: number; need: Set<Who>; lost: boolean; timer: ReturnType<typeof setTimeout> }>();
   const answer = (c: string) => {
@@ -245,7 +245,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
     },
     on: relayed.on,
     onChange: () => () => {},
-    onAck: (fn) => acked.on(([i, ok, t]) => fn(i, ok, t)),
+    onAck: spreadOn(acked),
     onStatus(fn) {
       const off = statuses.on(fn);
       fn(st);

@@ -148,6 +148,32 @@ describe('お金 (/money): reads', () => {
     await settle();
     expect([off.state, off.offline, off.failed]).toEqual(['ready', true, false]);
   });
+  it('offline: the phone’s (navigator.onLine) or the relay unreached; the network back while hidden: shown again, read at once (past the floor) and no longer offline', async () => {
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]));
+    const m = await fresh(kv(paired()));
+    const on: Record<string, () => void> = {};
+    vi.stubGlobal('document', { addEventListener: (k: string, f: () => void) => void (on[k] = f), hidden: false, visibilityState: 'visible' });
+    await m.start();
+    await settle();
+    expect(m.offline).toBe(false);
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(m.offline, 'the phone offline').toBe(true);
+    // the next read finds no relay (no reply: offline), the phone back online by the time it's shown again (no
+    // 'online' while hidden), within READ_FLOOR_MS of the last read
+    await m.refresh();
+    vi.stubGlobal('navigator', { onLine: true });
+    expect(m.offline, 'the relay unreached').toBe(true);
+    const asked = h.posts.length;
+    h.replies.push(reply('2026-11-29T00:00:10.000Z', []));
+    on.visibilitychange();
+    await settle();
+    await settle();
+    expect([h.posts.length - asked, m.offline]).toEqual([1, false]);
+    // shown again, reached: floored
+    on.visibilitychange();
+    await settle();
+    expect(h.posts.length - asked).toBe(1);
+  });
 });
 
 describe('お金 (/money): pairing', () => {

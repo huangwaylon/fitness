@@ -125,7 +125,8 @@ export function setSound(patch: Partial<SoundSettings>): void {
   if (player) player.settingsChanged(prev);
   else if (!silent(sound.settings)) void load().then((p) => p.settingsChanged(prev));
 }
-/** `patch` over the settings, kept on the phone; the settings before. */
+/** `patch` over the settings, kept on the phone; the settings before. (Exported for cutIns.test: the player's
+ *  settingsChanged told at once, without setSound's load of the player in between.) */
 export function takeSettings(patch: Partial<SoundSettings>): SoundSettings {
   const prev = sound.settings;
   sound.settings = sanitize({ ...prev, ...patch });

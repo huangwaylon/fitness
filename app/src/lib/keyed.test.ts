@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { keyed, open } from './keyed.ts';
+import { keyed, publicRead } from './keyed.ts';
 
 const answer = (status: number) => vi.fn(async () => new Response(status === 304 || status === 204 ? null : '{}', { status }));
 afterEach(() => vi.unstubAllGlobals());
@@ -72,10 +72,10 @@ describe('keyed: a members-only call', () => {
     expect(await keyed('https://relay/x', 'k', { read: true }, 20)).toMatchObject({ ok: false, why: 'timeout' });
   });
 
-  it('open: a public read, no key and no header of ours', async () => {
+  it('publicRead: a public read, no key and no header of ours', async () => {
     const f = answer(200);
     vi.stubGlobal('fetch', f);
-    expect((await open('https://bot/status', { cache: 'no-cache' })).ok).toBe(true);
+    expect((await publicRead('https://bot/status', { cache: 'no-cache' })).ok).toBe(true);
     const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(init).toEqual({ cache: 'no-cache' });
   });

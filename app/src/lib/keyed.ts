@@ -1,5 +1,5 @@
 // The app's one HTTP client for the relay's and the bots' Workers' routes (docs/backend.md; the record's own sync is
-// sync/transport.ts, its body-key protocol): `keyed` a members-only call, the phone's key as a Bearer header; `open` a
+// sync/transport.ts, its body-key protocol): `keyed` a members-only call, the phone's key as a Bearer header; `publicRead` a
 // public read (no key, no header of ours: a simple request, no preflight). The answer sorted into one vocabulary:
 // `unpaired` (no key here, or no endpoint in this build), `refused` (401, 403, 404: not this key's, the guest's, or a
 // Worker without the route), `failed` (another status: the reply kept for the caller to read), `unreached` (fetch
@@ -44,7 +44,7 @@ export function keyed(url: string, key: string | null | undefined, init: KeyedIn
 }
 
 /** A public read of `url` (a bot's /status, status.json): `keyed`'s, with no key and no header of ours. */
-export const open = (url: string, init: KeyedInit = {}, answerMs?: number, early?: Early): Promise<Keyed> =>
+export const publicRead = (url: string, init: KeyedInit = {}, answerMs?: number, early?: Early): Promise<Keyed> =>
   logged(url, init, url ? call(url, null, init, answerMs, early) : Promise.resolve({ ok: false, why: 'unpaired' }));
 
 async function logged(url: string, init: KeyedInit, p: Promise<Keyed>): Promise<Keyed> {

@@ -21,6 +21,7 @@ import { isFinOp, isLocalePref, type MoneySource } from './source.ts';
 import { readFin } from './readFin.ts';
 import { keepKey, letGo, moneyKey, redeemCode, type Confirm, type PairResult } from './pair.ts';
 import { onReturn } from '#lib/ui-state/onReturn.ts';
+import { online } from '#lib/ui-state/online.svelte.ts';
 
 /** A background read's floor (a phone shown again, back online). */
 const READ_FLOOR_MS = 30_000;
@@ -31,7 +32,12 @@ const ours: FlushOnly = (ev) => isFinOp(ev) || isLocalePref(ev);
 class StandaloneMoney implements MoneySource {
   /** `pair`: no key yet; `guest`: the guest's key (メンバー専用). */
   state = $state<'loading' | 'pair' | 'guest' | 'ready'>('loading');
-  offline = $state(typeof navigator !== 'undefined' && navigator.onLine === false);
+  /** The phone offline (ui-state/online), or the relay not reached by the last send or read. */
+  get offline(): boolean {
+    return !online.current || this.#unreached;
+  }
+  /** The last send or read didn't reach the relay ('offline'); cleared by one that did. */
+  #unreached = $state(false);
   /** The last read failed (the copy shown). */
   failed = $state(false);
   /** No copy kept and the first read on its way (MoneySource.loading). */
@@ -83,9 +89,9 @@ class StandaloneMoney implements MoneySource {
       return;
     }
     this.#started = true;
-    addEventListener('offline', () => (this.offline = true));
-    // back online: the queue and the rows at once; shown again: the queue, the rows past READ_FLOOR_MS
-    onReturn((why) => void (why === 'online' ? ((this.offline = false), this.sync()) : this.sync(true)));
+    // back online, or shown again with the relay unreached (the network came back while hidden: no 'online' then):
+    // the queue and the rows at once; shown again otherwise: the queue, the rows past READ_FLOOR_MS
+    onReturn((why) => void this.sync(why !== 'online' && !this.#unreached));
     if (testModeAsked(new URLSearchParams(location.search))) return this.#startDemo();
     await this.#open();
   }
@@ -163,8 +169,8 @@ class StandaloneMoney implements MoneySource {
     if (!queued().some(ours)) return;
     const r = await flush(Date.now, { only: ours });
     this.#tick++;
-    if (r.error === 'offline') this.offline = true;
-    else if (r.sent) this.offline = false;
+    if (r.error === 'offline') this.#unreached = true;
+    else if (r.sent) this.#unreached = false;
     // an op the record refused (left the queue: it would be refused every time) is said, as the island's are
     // (store/live.ts state.saveFailed): its 追加しました was only the queue's
     if (r.dropped.some(ours)) toasts.show(t('fin.toast.failed'), 4000);
@@ -190,7 +196,7 @@ class StandaloneMoney implements MoneySource {
       if (!head) return;
       if ('error' in head) {
         this.failed = head.error !== 'offline';
-        if (head.error === 'offline') this.offline = true;
+        if (head.error === 'offline') this.#unreached = true;
         // the guest's key (pasted before this app refused it, or rotated): never the money
         if (head.error === 'forbidden') this.state = 'guest';
         return;
@@ -207,7 +213,7 @@ class StandaloneMoney implements MoneySource {
         this.#cache = { ...this.#cache, since: head.now };
         this.#readAt = Date.now();
         this.failed = false;
-        this.offline = false;
+        this.#unreached = false;
         const acked = ackedEvents(), kept = acked.filter((e) => !isFinOp(e) || (e.ackedAt ?? 0) >= started);
         if (kept.length !== acked.length) (keepAcked(kept), this.#tick++);
         await writeCursor(head.rev, head.now);
@@ -218,7 +224,7 @@ class StandaloneMoney implements MoneySource {
       this.#rows = rows;
       this.#readAt = Date.now();
       this.failed = false;
-      this.offline = false;
+      this.#unreached = false;
       // the acked events this read began after: their rows are in (an older ack's row came with an earlier read)
       keepAcked(ackedEvents().filter((e) => !isFinOp(e) || (e.ackedAt ?? 0) >= started));
       this.#tick++;

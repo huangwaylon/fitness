@@ -49,12 +49,13 @@ export function addCatalog(extra: Record<Locale, Catalog>): void {
 }
 
 /** A catalog of its own per language (a chunk each: the tent's names, the balloon catalogue's), merged in the first
- *  time a language's is wanted (once; a failed load asked for again): its loader. What reads a name reads it again (t's rev). */
-export function perLocaleCatalog(ja: () => Promise<{ default: Catalog }>, en: () => Promise<{ default: Catalog }>): (locale: Locale) => Promise<void> {
+ *  time a language's is wanted (once; a failed load asked for again): its loader. `rev`: what reads a name reads it
+ *  again once it's in (t's rev: the tent's; the catalogue's callers wait for the load). */
+export function perLocaleCatalog(ja: () => Promise<{ default: Catalog }>, en: () => Promise<{ default: Catalog }>, o: { rev?: true } = {}): (locale: Locale) => Promise<void> {
   const loads = new Map<Locale, Promise<void>>();
   return (locale) => memo(loads, locale, () => (locale === 'ja' ? ja() : en()).then((m) => {
     addCatalog(locale === 'ja' ? { ja: m.default, en: {} } : { ja: {}, en: m.default });
-    i18n.rev++;
+    if (o.rev) i18n.rev++;
   }));
 }
 

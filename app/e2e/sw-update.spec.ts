@@ -78,7 +78,7 @@ async function hideIntoDeploy(page: Page, away = true) {
           Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
           document.dispatchEvent(new Event('visibilitychange'));
           if (!away) return;
-          sessionStorage.setItem('island.hiddenAt', String(Date.now() - 6 * 60_000));
+          sessionStorage.setItem('island.tabHiddenAt', String(Date.now() - 6 * 60_000));
           Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
           document.dispatchEvent(new Event('visibilitychange'));
         }, away).catch(() => {});
@@ -185,7 +185,7 @@ test('a navigation is the cached shell at once; a deploy is taken as the app com
   const switchAway = (awayMs: number) => page.evaluate((awayMs) => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
-    sessionStorage.setItem('island.hiddenAt', String(Date.now() - awayMs));
+    sessionStorage.setItem('island.tabHiddenAt', String(Date.now() - awayMs));
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
     document.dispatchEvent(new Event('visibilitychange'));
   }, awayMs);

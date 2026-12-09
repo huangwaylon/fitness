@@ -94,7 +94,9 @@ export interface Out {
   busy: boolean;
 }
 
-const kept = (e: KeptOut): Out => ({ m: e.m, d: e.d, at: 0, due: Infinity, n: 0, tries: typeof e.n === 'number' ? e.n : 0, off: false, busy: false });
+/** A new outbox entry for `m`, made on Tokyo day `d`, not yet sent (`tries`: its overdue acks so far, a kept one's). */
+export const newOut = (m: Sent, d: number, tries = 0): Out => ({ m, d, at: 0, due: Infinity, n: 0, tries, off: false, busy: false });
+const kept = (e: KeptOut): Out => newOut(e.m, e.d, typeof e.n === 'number' ? e.n : 0);
 
 /** The outbox: `items` the kept intents by number, in order (what a reload or a kill left unsent goes after the first
  *  welcome, as a reconnect's would). `fresh(outs)`: entries another tab added (to send if the socket is up);

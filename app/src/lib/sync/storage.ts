@@ -233,7 +233,7 @@ export const DEVICE = {
 export const SESSION = {
   /** When the app was last hidden (ms; ui-state/update.svelte.ts freshUntil: a return after AWAY_MS is a safe moment; the e2e
    *  back-dates it). */
-  hiddenAt: 'island.hiddenAt',
+  hiddenAt: 'island.tabHiddenAt',
   /** The deployed version a reload at a safe moment was last made for (ui-state/update.svelte.ts doneFor). */
   updateFor: 'island.updateFor',
   /** The deployed version a reload at a hide was last made for (a build it can't work with, a chunk lost). */

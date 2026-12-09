@@ -10,7 +10,7 @@
 // reloads it (reload.ts reloadUnlessLeaving).
 import { updated } from '$app/state';
 import { COMPAT } from '#lib/contract/compat.ts';
-import { DEVICE, localKV, SESSION } from '#lib/sync/storage.ts';
+import { DEVICE, localKV, SESSION, sessionKV } from '#lib/sync/storage.ts';
 import { queued } from '#lib/sync/queue.ts';
 import { noteHiddenReload } from '#lib/sync/log.ts';
 import { claimed } from './claims.ts';
@@ -38,11 +38,10 @@ export const takeUpdate = (s: UpdateState): boolean => s.updated && s.ready && !
 export const AWAY_MS = 5 * 60_000;
 /** A return stays safe till its first touch or key, this long at most (the new worker's install may take seconds). */
 export const FRESH_MS = 20_000;
-/** The app hidden now (SESSION.hiddenAt; the global sessionStorage, not sessionKV: ambient-sync.spec's guest phone
- *  drifted with it, cause unknown). */
+/** The app hidden now (SESSION.hiddenAt). */
 export function noteHidden(now = Date.now()): void {
   try {
-    sessionStorage.setItem(SESSION.hiddenAt, String(now));
+    sessionKV()?.setItem(SESSION.hiddenAt, String(now));
   } catch {
     /* no storage: no return counts as fresh */
   }
@@ -50,8 +49,9 @@ export function noteHidden(now = Date.now()): void {
 /** The app shown: until when this return is safe (now + FRESH_MS after AWAY_MS hidden), else 0. */
 export function freshUntil(now = Date.now()): number {
   try {
-    const at = Number(sessionStorage.getItem(SESSION.hiddenAt) ?? 0);
-    sessionStorage.removeItem(SESSION.hiddenAt);
+    const kv = sessionKV();
+    const at = Number(kv?.getItem(SESSION.hiddenAt) ?? 0);
+    kv?.removeItem(SESSION.hiddenAt);
     return at > 0 && now - at >= AWAY_MS ? now + FRESH_MS : 0;
   } catch {
     return 0;
@@ -83,9 +83,16 @@ const drained = (t0 = Date.now()) =>
     look();
   });
 
+/** The deploy updates started: `stop`, and `stale(e)` for each Vite `vite:preloadError` (AppShell listens from its
+ *  mount, before this chunk is in, and hands on the ones it kept meanwhile). */
+export interface Updates {
+  stop(): void;
+  stale(e: Event): void;
+}
+
 /** The app shell's deploy updates (routes/AppShell.svelte, after its mount): Kit's `updated`, the new worker's
- *  control, the safe moments. `open`: a sheet or an overlay up (inUse's); `route`: the app's route now. Returns the stop. */
-export function startUpdates(o: { open(): boolean; route(): string }): () => void {
+ *  control, the safe moments. `open`: a sheet or an overlay up (inUse's); `route`: the app's route now. */
+export function startUpdates(o: { open(): boolean; route(): string }): Updates {
   let workerReady = $state(false);
   /** The deployed build's compatibility epoch (version.json `compat`, as askWorker last read it). */
   let deployedCompat = $state<unknown>(undefined);
@@ -142,28 +149,31 @@ export function startUpdates(o: { open(): boolean; route(): string }): () => voi
     }
   };
   document.addEventListener('visibilitychange', onVisible);
-  // a newer worker's claim before this mount (+layout.ts watchClaims): Kit asked again now it surely can
+  // a newer worker's claim before this runs (+layout.ts watchClaims counts them from the start): Kit asked again now it
+  // surely can
   if (claimed()) void updated.check().catch(() => {});
   // Any other chunk that fails to load (Vite's preload helper reports it): a stale build. Only a chunk not fetched: the
   // helper reports every lazy import that rejects, a module that threw as it ran too (the sound's renderer, the
   // villagers' birthdays, K.K.'s songs), which a reload doesn't cure. Taken at a safe moment (a background import's
   // failure reloaded the island in front, 11-24 19:44); a tap's own failure still reloads at once (reload.ts lazy).
-  const onStale = (e: Event) => {
+  const stale = (e: Event) => {
     if (!isChunkError((e as Event & { payload?: unknown }).payload)) return;
     chunkLost = true;
     void updated.check().catch(() => {});
   };
-  addEventListener('vite:preloadError', onStale);
-  // the first touch or key ends a fresh return: from then on the player is using the app
+  // the first touch or key ends a fresh return: from then on the player is using the app (none is fresh before this
+  // runs: freshTill starts at 0)
   const touched = () => void (freshTill = 0);
   addEventListener('pointerdown', touched, { capture: true, passive: true });
   addEventListener('keydown', touched, { capture: true });
-  return () => {
-    stopEffects();
-    clearInterval(tick);
-    document.removeEventListener('visibilitychange', onVisible);
-    removeEventListener('vite:preloadError', onStale);
-    removeEventListener('pointerdown', touched, { capture: true });
-    removeEventListener('keydown', touched, { capture: true });
+  return {
+    stale,
+    stop: () => {
+      stopEffects();
+      clearInterval(tick);
+      document.removeEventListener('visibilitychange', onVisible);
+      removeEventListener('pointerdown', touched, { capture: true });
+      removeEventListener('keydown', touched, { capture: true });
+    }
   };
 }

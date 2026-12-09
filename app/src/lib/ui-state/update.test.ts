@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { COMPAT } from '#lib/contract/compat.ts';
 import { AWAY_MS, FRESH_MS, freshUntil, incompatible, inUse, noteHidden, takeUpdate, typingIn, type InHand, type UpdateState } from './update.svelte.ts';
 import { claimed, watchClaims } from './claims.ts';
+import { configureStorage } from '#lib/sync/storage.ts';
 
 const s = (o: Partial<UpdateState>): UpdateState => ({ updated: true, ready: true, incompatible: false, busy: false, hidden: false, fresh: false, ...o });
 
@@ -22,17 +23,16 @@ describe('when a deployed build is taken (update.svelte.ts)', () => {
   });
   it('a return is fresh only after AWAY_MS hidden, for FRESH_MS (freshUntil, noteHidden)', () => {
     const m = new Map<string, string>();
-    vi.stubGlobal('sessionStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
-    try {
-      expect(freshUntil(1_000_000), 'never hidden (a launch)').toBe(0);
-      noteHidden(1_000_000);
-      expect(freshUntil(1_000_000 + AWAY_MS - 1), 'a quick switch away').toBe(0);
-      noteHidden(1_000_000);
-      expect(freshUntil(1_000_000 + AWAY_MS)).toBe(1_000_000 + AWAY_MS + FRESH_MS);
-      expect(freshUntil(1_000_000 + AWAY_MS + 1), 'once a hide').toBe(0);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    configureStorage({ session: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) } });
+    expect(freshUntil(1_000_000), 'never hidden (a launch)').toBe(0);
+    noteHidden(1_000_000);
+    expect(freshUntil(1_000_000 + AWAY_MS - 1), 'a quick switch away').toBe(0);
+    noteHidden(1_000_000);
+    expect(freshUntil(1_000_000 + AWAY_MS)).toBe(1_000_000 + AWAY_MS + FRESH_MS);
+    expect(freshUntil(1_000_000 + AWAY_MS + 1), 'once a hide').toBe(0);
+    configureStorage({ session: null });
+    noteHidden(1_000_000);
+    expect(freshUntil(1_000_000 + AWAY_MS), 'no storage: never fresh').toBe(0);
   });
   it('in hand: a sheet, a page but the island and the tent, a hike, a keyboard, unsent rows', () => {
     const h = (o: Partial<InHand>): InHand => ({ open: false, route: '/', hike: false, typing: false, queued: 0, ...o });

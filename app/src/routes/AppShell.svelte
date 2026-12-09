@@ -42,6 +42,7 @@
   import { logUrl } from '#lib/sync/transport.ts';
   import { queued } from '#lib/sync/queue.ts';
   import { version } from '$app/env';
+  import type { Updates } from '#lib/ui-state/update.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   // (the island's own strings: a bare page's first load has only the main catalog's few)
   import '#lib/i18n/island.ts';
@@ -117,10 +118,16 @@
   onMount(() => {
     registerLate(route === '/' && opensIsland());
     // A new deploy (Kit checks _app/version.json when the app comes back to the front): taken at a safe moment once the
-    // new build's service worker controls the page (ui-state/update.svelte.ts startUpdates: off the first load)
-    let stopUpdates: (() => void) | undefined, gone = false;
+    // new build's service worker controls the page (ui-state/update.svelte.ts startUpdates: off the first load). Vite's
+    // preload errors heard from now on: the ones before its chunk is in kept for it (a chunk lost meanwhile counts).
+    let updates: Updates | undefined, gone = false;
+    const early: Event[] = [];
+    const onStale = (e: Event) => (updates ? updates.stale(e) : void early.push(e));
+    addEventListener('vite:preloadError', onStale);
     void import('#lib/ui-state/update.svelte.ts').then((m) => {
-      if (!gone) stopUpdates = m.startUpdates({ open: () => onPair || showHarvest || ui.sheets.length > 0, route: () => route });
+      if (gone) return;
+      const u = (updates = m.startUpdates({ open: () => onPair || showHarvest || ui.sheets.length > 0, route: () => route }));
+      early.splice(0).forEach((e) => u.stale(e));
     }, () => {});
     // the island's look (設定 → 季節) is the record's: every phone's scene follows it
     bindLook({ read: () => week.model?.state.seasonLook, write: (look) => void setSeasonLook(look) });
@@ -128,6 +135,9 @@
     const stopWeather = startWeather();
     week.init();
     if (!routeOf(location.pathname).startsWith('/pair')) week.refresh();
+    // (one of two visibilitychange listeners: this one, added now, runs before startUpdates's, added once its chunk is
+    // in; neither waits on the other: the week's background read puts nothing in hand (update's inUse) and the
+    // update's return reads nothing of the week)
     const onVisible = () => document.visibilityState === 'visible' && !routeOf(location.pathname).startsWith('/pair') && week.refresh({ background: true });
     document.addEventListener('visibilitychange', onVisible);
     // the boot watchdog's reload (ui-state/bootWatch.ts) came at `?shell=cache`: the param goes (the log counts it)
@@ -176,7 +186,8 @@
       stopWeather();
       document.removeEventListener('visibilitychange', onVisible);
       gone = true;
-      stopUpdates?.();
+      removeEventListener('vite:preloadError', onStale);
+      updates?.stop();
     };
   });
 </script>

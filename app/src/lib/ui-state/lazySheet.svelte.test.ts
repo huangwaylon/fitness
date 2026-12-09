@@ -9,7 +9,7 @@ vi.mock('./reload.ts', () => ({
     return () => (p ??= load().catch((e: unknown) => ((p = null), Promise.reject(e))));
   }
 }));
-const { lazySheet } = await import('./lazySheet.svelte.ts');
+const { anyLazySheetOpen, closeSheets, lazySheet } = await import('./lazySheet.svelte.ts');
 
 const Sheet = (() => {}) as unknown as import('svelte').Component<{ open: boolean }, object, 'open'>;
 const phone = (onLine: boolean, controller: object | null = null) => vi.stubGlobal('navigator', { onLine, serviceWorker: { controller } });
@@ -80,5 +80,17 @@ describe('lazySheet', () => {
     expect([s.take(), s.ask]).toEqual([null, null]);
     s.show();
     expect(s.take()).toBeNull();
+  });
+
+  it('anyLazySheetOpen: any of them open; closeSheets closes them all', async () => {
+    const a = lazySheet(async () => ({ default: Sheet })), b = lazySheet(async () => ({ default: Sheet }));
+    closeSheets();
+    expect(anyLazySheetOpen()).toBe(false);
+    phone(true);
+    b.show();
+    await settle();
+    expect([a.open, b.open, anyLazySheetOpen()]).toEqual([false, true, true]);
+    closeSheets();
+    expect([b.open, anyLazySheetOpen()]).toEqual([false, false]);
   });
 });

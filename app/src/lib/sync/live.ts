@@ -12,9 +12,9 @@ import { ROOM_PROTOCOL, TICKET_TTL_MS, makeTicket } from '../contract/ticket.ts'
 import { partnerOf, type Who } from '#lib/types.ts';
 import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt } from '../contract/live-protocol.ts';
 import { backoffMs } from '../math.ts';
-import { emitter } from '../emitter.ts';
+import { emitter, spreadOn } from '../emitter.ts';
 import { bestOffset, keptOffset } from './liveClock.ts';
-import { OUTBOX_MAX, Outbox, storedOutbox, storedSince, type OutboxStore, type Out, type Sent, type SinceStore } from './liveOutbox.ts';
+import { OUTBOX_MAX, Outbox, newOut, storedOutbox, storedSince, type OutboxStore, type Out, type Sent, type SinceStore } from './liveOutbox.ts';
 
 /** This build (`2026-11-22.ab12cd3`: vite.config.ts appVersion) and its seat tables' version (a hash of
  *  villager3d/seats3d.json and tent/seats-more.json), said in the hello: a partner on a newer one is told to update
@@ -861,7 +861,7 @@ export function createLive(o: LiveOptions): Live {
       const now = Date.now();
       if (c === undefined) return st.connected && raw(m);
       if (i.kind === 'walk') for (const [k, o] of outbox) if (o.m.kind === 'walk') forget(k);
-      const e: Out = { m, d: tokyoDayNum(now + offset), at: 0, due: Infinity, n: 0, tries: 0, off: false, busy: false };
+      const e = newOut(m, tokyoDayNum(now + offset));
       outbox.set(c, e);
       const went = st.connected && put(e, now, ACK_MS);
       while (outbox.size > OUTBOX_MAX) giveUp(oldest());
@@ -880,7 +880,7 @@ export function createLive(o: LiveOptions): Live {
     status: () => st,
     serverNow: () => Date.now() + offset,
     metrics: () => ({ ...mx, pending: outbox.size, held: [...outbox.values()].filter((o) => o.off).length }),
-    onAck: (fn) => acked.on(([i, ok, t]) => fn(i, ok, t)),
+    onAck: spreadOn(acked),
     onDrop: drops.on,
     sgAt(fn) {
       sgAt = fn;

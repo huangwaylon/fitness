@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACTIVATE_WAIT_MS, doneFor, markDone, isChunkError, lazy, newWorker, reloadOnRepeat, reloadUnlessLeaving, RELOAD_WINDOW_MS, safeReload } from './reload.ts';
+import { ACTIVATE_WAIT_MS, chunkFailed, doneFor, markDone, isChunkError, lazy, newWorker, reloadOnRepeat, reloadUnlessLeaving, RELOAD_WINDOW_MS, safeReload } from './reload.ts';
 import { version } from '$app/env';
 import { configureLog, markLeaving } from '#lib/sync/log.ts';
 import { configureStorage } from '#lib/sync/storage.ts';
+import { toasts } from './toast.svelte.ts';
+import { t } from '#lib/i18n/index.ts';
 
 const reload = vi.fn();
 beforeEach(() => {
@@ -68,6 +70,21 @@ describe('reloadOnRepeat (a もう一度 that failed again)', () => {
     markLeaving();
     expect(await reloadOnRepeat(1, { deployedNow: async () => version, module: true })).toBe(false);
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('chunkFailed (a sheet\'s chunk a tap asked for)', () => {
+  it('the banner with もう一度: offline\'s offline, else 読み込めませんでした; no reload on a first failure or offline', async () => {
+    const show = vi.spyOn(toasts, 'show').mockImplementation(() => {});
+    const retry = vi.fn();
+    vi.stubGlobal('navigator', { onLine: true });
+    expect(await chunkFailed(0, retry)).toBe(false);
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await chunkFailed(1, retry)).toBe(false);
+    expect(show.mock.calls.map(([text, ms]) => [text, ms])).toEqual([[t('common.loadFailed'), 6000], [t('panel.sheetOffline'), 6000]]);
+    show.mock.calls[1][2]?.action?.run();
+    expect([retry.mock.calls.length, reload.mock.calls.length]).toEqual([1, 0]);
+    show.mockRestore();
   });
 });
 
