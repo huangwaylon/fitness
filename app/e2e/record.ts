@@ -86,7 +86,7 @@ export function newRecord() {
     },
     /** The admin's correction of `who`'s かいがら (record.ts adjust): the record's reply. */
     adjust(who: Who, v: number) {
-      return store.adjust({ id: `adj-${++events}`, who, v, note: 'e2e' });
+      return store.shop.adjust({ id: `adj-${++events}`, who, v, note: 'e2e' });
     },
     /** A one-time pairing code `who` mints (お金's ホームに追加: relay/src/finance.ts mint). */
     paircode(who: Who): string {
@@ -94,7 +94,7 @@ export function newRecord() {
     },
     /** `who`'s wallet as the record keeps it (record.ts wallet). */
     wallet(who: Who): number {
-      return (store.wallets()[who] as { h: number }).h;
+      return (store.shop.wallets()[who] as { h: number }).h;
     },
     /** An event straight to the record as `who`'s phone would send it: the record's reply. */
     event(who: Who, type: string, data: Record<string, unknown>) {

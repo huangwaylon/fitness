@@ -177,6 +177,14 @@ export class Engine {
     // type when audio first starts, so it's set before the context exists.
     setAudioSession('ambient');
     const ctx = new AC({ latencyHint: 'interactive' });
+    // A context WebKit opened before its output was there (a page still loading on a busy machine: no device yet)
+    // has a sample rate of 0 and a clock that isn't a number: nothing can be built on it (createBuffer throws,
+    // every param's setValueAtTime too, and the tap's unlock stopped there: no music). Let go of it; the next
+    // gesture makes another.
+    if (!(ctx.sampleRate > 0)) {
+      void ctx.close().catch(() => {});
+      return null;
+    }
     const g = () => ctx.createGain();
     this.#master = g();
     this.#master.connect(ctx.destination);

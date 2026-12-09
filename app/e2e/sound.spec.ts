@@ -68,6 +68,11 @@ const probe = (page: Page) => page.evaluate(() => {
   return { plays: p.plays, contexts: p.contexts, playing: p.decks.filter((d) => !d.paused && p.music.has(d.currentSrc)).length };
 });
 
+/** The hour's file in (the engine's blob of it): a fetch, as slow as the machine's load makes it (WebKit under load
+ *  took past the 10 s a poll allows, 2026-12-09), waited for on its own so the checks after it wait on the engine alone. */
+const hourIn = (page: Page) =>
+  expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.music.size), { message: 'the hour in', timeout: 25_000 }).toBeGreaterThan(0);
+
 /** Open sea, under the horizon: plain scenery, no control under the finger. */
 const sea = (page: Page) =>
   page.locator('.if-scene .stage').evaluate((st) => {
@@ -82,13 +87,15 @@ test.describe('the first tap starts the music', () => {
       await page.goto('?demo&date=2026-11-04T12:00');
       await expect(page.locator('.if-scene .stage')).toBeVisible();
       // prefetched: the hour's file in (the engine's blob of it), not a time (1.8 s was short of it on the macOS runner)
-      if (prefetched) await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.music.size), { message: 'the hour prefetched' }).toBeGreaterThan(0);
+      if (prefetched) await hourIn(page);
       expect((await probe(page)).contexts).toBe(0); // nothing before the tap
       const { x, y } = await sea(page);
       await page.touchscreen.tap(x, y);
-      // (a wait on state, not the proof: the gesture checks below say the hour started inside the tap, never refused.
-      // A 1 s cap for the prefetched ones went red 5 times on CI's loaded runners, 2026-11-08, the 4 s one never)
-      await expect.poll(async () => (await probe(page)).playing, { timeout: 4000 }).toBe(1);
+      // (waits on state, not the proof: the gesture checks below say the hour started inside the tap, never refused.
+      // Straight after launch its file is fetched from the tap on: in first (the engine's blob of it), then playing; a
+      // wall-time cap on the two together ran out under load in WebKit, 2026-12-09)
+      if (!prefetched) await hourIn(page);
+      await expect.poll(async () => (await probe(page)).playing, { message: 'the hour playing' }).toBe(1);
       const p = await probe(page);
       if (process.env.DEBUG_SOUND) console.log(JSON.stringify(p.plays));
       expect(p.contexts).toBe(1);
@@ -111,6 +118,7 @@ test('strict per-source policy, tapped before the file is in: a refused start is
   await page.touchscreen.tap(x, y);
   tapped();
   // the hour's start, once its file is in, refused (outside the tap): the next tap's to retry
+  await hourIn(page);
   await expect.poll(async () => (await probe(page)).plays.some((p) => p.music && !p.ok), { message: 'the hour\'s start refused' }).toBe(true);
   expect((await probe(page)).playing).toBe(0);
   await page.touchscreen.tap(x, y);

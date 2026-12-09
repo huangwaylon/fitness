@@ -193,6 +193,32 @@ async function unlocked(o: { sfx?: boolean } = {}) {
 /** Settle a track change: the fetch, the seek and the fade-in's start. */
 const settle = () => vi.advanceTimersByTimeAsync(1000);
 
+describe('the context', () => {
+  it('one WebKit opened before its output was there (sample rate 0) is let go: the next gesture makes another', async () => {
+    const { Engine } = await import('./engine.ts');
+    const made: (FakeContext & { closed?: boolean })[] = [];
+    class NoOutput extends FakeContext {
+      constructor() {
+        super();
+        made.push(this);
+        if (made.length === 1) this.sampleRate = 0;
+      }
+      close() {
+        this.closed = true;
+        return Promise.resolve();
+      }
+      closed = false;
+    }
+    vi.stubGlobal('window', { AudioContext: NoOutput });
+    const e = new Engine();
+    e.unlock(true);
+    expect([e.ctx, made.length, made[0].closed]).toEqual([null, 1, true]);
+    e.unlock(true);
+    expect(e.ctx).toBe(made[1]);
+    expect(FakeAudio.all).toHaveLength(2); // its decks, unlocked in that gesture
+  });
+});
+
 describe('decks', () => {
   it('a fade-out’s delayed pause never stops the deck once it holds a track again (the same key after a quick off/on)', async () => {
     const { e, decks } = await unlocked();

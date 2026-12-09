@@ -98,6 +98,26 @@ export const test = base.extend<Options & { hermetic: void }>({
             /* about:blank: no storage */
           }
         }, [ownClock ? null : PINNED_DATE, ambient, testMode] as const);
+        // nothing ever sounds from a test (the user: no audio out of these Macs): whatever reaches a context's output
+        // goes through a silent gain first (the graph, its timing and its state as ever; the media elements are routed
+        // through it too: the engine's decks are MediaElementSources)
+        await c.addInitScript(() => {
+          if (typeof AudioNode === 'undefined') return;
+          const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown;
+          const hush = new WeakMap<AudioDestinationNode, GainNode>();
+          AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
+            const to = a[0];
+            if (!(to instanceof AudioDestinationNode)) return connect.apply(this, a);
+            let g = hush.get(to);
+            if (!g) {
+              g = to.context.createGain();
+              g.gain.value = 0;
+              connect.call(g, to);
+              hush.set(to, g);
+            }
+            return connect.call(this, g, ...a.slice(1));
+          } as typeof AudioNode.prototype.connect;
+        });
         // a page that sets its device clock to a time (page.clock.install({ time }), setFixedTime, setSystemTime) owns
         // its clock: the pin is lifted for its loads (a page init script runs after the context's)
         const own = (p: Page) => {
