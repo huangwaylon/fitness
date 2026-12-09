@@ -1,6 +1,8 @@
 <script module lang="ts">
   /** The trip on now was jumped into this session (only the first opening does). */
   let jumped = false;
+  /** 地図's saved places (the app's alone: the viewer never makes the layer, so never loads the places' store). */
+  const placesOf = (path: () => [number, number][] | null) => new PlacesLayer(path);
 </script>
 
 <script lang="ts">
@@ -27,6 +29,10 @@
   import TripList from './TripList.svelte';
   import TravelSettings from './TravelSettings.svelte';
   import TripView, { type Tab } from './TripView.svelte';
+  import PackList from './PackList.svelte';
+  import OfficialArt from '../characters/OfficialArt.svelte';
+  import { packing } from './packing.svelte.ts';
+  import { PlacesLayer } from '../map/places/layer.svelte.ts';
   import NavButton from '../ui/NavButton.svelte';
   import { openShares } from '../shares/open.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
@@ -154,7 +160,10 @@
         {:else if trip}
           <!-- (its id held: a popped trip's view fading out still reads its page) -->
           {@const id = trip.id}
-          <TripView bind:this={view} {trip} {now} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail} bind:tab={() => tabs[id] ?? 'days', (v) => (tabs[id] = v)} />
+          <TripView bind:this={view} {trip} {now} note={packing.note(id)} places={placesOf} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail}
+            bind:tab={() => tabs[id] ?? 'days', (v) => (tabs[id] = v)} data-trip-view={id}>
+            {#snippet pack()}<PackList {trip} store={packing} Art={OfficialArt} />{/snippet}
+          </TripView>
         {:else}
           <div class="top"><NavBar pad title={pick(meta?.title, i18n.locale)} depth={1} backTo={t('travel.title')} closes={t('travel.title')} onback={back} onclose={close} /></div>
           <div class="scroll sheet-scroll" data-trip-view={sel}>

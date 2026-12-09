@@ -22,10 +22,11 @@ import { opClock, world } from '#lib/store/world.svelte.ts';
 import type { Who } from '#lib/types.ts';
 import { TRIP_META } from '#lib/travel/trips/meta.ts';
 import { readOnly } from './when.ts';
+import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 
 const EMPTY: readonly PackEntry[] = [];
 
-class Packing {
+export class Packing {
   #last = 0;
 
   /** Who I am (the guest's phone: G); null until the week's view is in (nothing is mine to change before). */
@@ -38,6 +39,11 @@ class Packing {
   }
 
   /** The trip is over (on the relay's clock, or a `?date=` preview's): its list frozen as everyone left it. */
+  /** A person's name as the week calls them (their villager's), else their letter. */
+  nameOf(w: Who): string {
+    return week.view ? villagerNameOf(week.view, w) : w;
+  }
+
   frozen(trip: string): boolean {
     const m = TRIP_META.find((x) => x.id === trip);
     return !!m && readOnly(m, world.now());

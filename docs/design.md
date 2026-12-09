@@ -461,7 +461,8 @@ every goal; a sky tap adds one; ≤ 4 bursts.
 旅行 ([travel.md](travel.md)): `travel/TravelSheet.svelte`. <a id="offline-maps"></a>**Offline maps**:
 `offline/SaveButton`, `travel/OfflineMaps`.
 
-- **A trip** (`travel/TripView.svelte`; the friends' viewer `src/pub/trips/TripShare.svelte`): 日程 · 地図 · 準備 · 持ち物.
+- **A trip** (`travel/TripView.svelte`, the app's and the friends' viewer's: `src/pub/trips/TripShare.svelte` hands it
+  the read-only parts): 日程 · 地図 · 準備 · 持ち物.
 - **日程** (`travel/Itinerary.svelte`): every day on one page, a boarding pass each (its stub held at the top); a stop:
   arrival, place, one line of how we got there, 「泊」, **未予約** in bold; notes, km, sun, maps only on a tap. Each fact
   once a screen.

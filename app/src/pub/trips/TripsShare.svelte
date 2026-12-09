@@ -2,7 +2,7 @@
   // The whole trips page as a `trips` share's friend sees it (the viewer, docs/sharing.md "The viewer"): the trips list
   // as the app groups it (TripList: これからの旅, これまで, from the small meta), a trip tapped → its pages (TripShare,
   // its guide loaded from the bundle, 持ち物 and the note's free values from the relay's snapshot), ‹ back to the list.
-  // The language (LangSwitch) in the list's title bar, where the app's ✕ is. No tab bar on the list: the app's other
+  // The language (LangSwitch) in the list's title bar, where the app's ✕ is (the list's only, not a trip's page). No tab bar on the list: the app's other
   // tab, 設定 (km | mi, offline maps), is this phone's own settings, and the viewer keeps nothing.
   // Read-only: no packing store, no sync.
   import { untrack } from 'svelte';
@@ -68,11 +68,11 @@
 {#snippet foot()}<footer class="foot" data-share-foot><p><Phrases text={t('link.foot', { date: untilDate(exp, i18n.locale) })} /></p></footer>{/snippet}
 
 {#if sel && trip}
-  <TripShare {trip} {now} {exp} shared={data[trip.id] ?? { pack: [], notes: [] }} onback={back} lang={lang} />
+  <TripShare {trip} {now} {exp} shared={data[trip.id] ?? { pack: [], notes: [] }} onback={back} />
 {:else}
   <div class="trips" data-share-trips data-level={sel ? 'loading' : 'list'}>
     <!-- (the language where the app's list has its ✕: the title bar's trailing control, the title still centred) -->
-    <div class="hd"><NavBar pad title={t('travel.title')} onback={sel ? back : null} trailing={lang} /></div>
+    <div class="hd"><NavBar pad title={t('travel.title')} onback={sel ? back : null} trailing={sel ? undefined : lang} /></div>
     {#if sel}
       <div class="state">
         {#if failed}<LoadError text={t('link.offline')} onretry={() => void load(sel!)} data-share-retry />{:else}<p class="soft" aria-busy="true"><Phrases text={t('link.loading')} /></p>{/if}

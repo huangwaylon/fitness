@@ -67,8 +67,8 @@ test('a stranger opens the link: the list, a trip with 🔒 for every private va
   await expect(nz).toBeVisible();
   expect(await offCentre(page)).toBeLessThan(1.5);
   await expect(nz.locator('[data-trip-tab]')).toHaveText(['日程', '地図', '準備', '持ち物']);
-  // the language on the trip's bar too, its trailing control (the title still centred, above)
-  await expect(nz.locator('.navbar [data-share-lang="en"]')).toBeVisible();
+  // the language on the list's bar only, not the trip's (the title still centred, above)
+  await expect(nz.locator('[data-share-lang]')).toHaveCount(0);
   await expect(page.locator('[data-itinerary="nz"] section[data-day]')).toHaveCount(6);
   await expect(page.locator('[data-share-private]')).toHaveText('🔒 は非公開の情報です');
   await expect(page.locator('[data-share-foot]')).toContainText('Island Fund の旅のしおり · 2027/11/20まで有効');
@@ -208,8 +208,8 @@ test('a trip is a history entry: the system\'s back is ‹ (the list, still on t
   const url = page.url();
   await list.locator('[data-trip="nz"]').tap();
   await expect(page.locator('[data-share-trip="nz"]')).toBeVisible();
-  // the language on the trip's own bar too
-  await expect(page.locator('[data-share-trip="nz"] .navbar [data-share-lang]').first()).toBeVisible();
+  // no language on the trip's own bar (the list's only)
+  await expect(page.locator('[data-share-trip="nz"] [data-share-lang]')).toHaveCount(0);
   expect(page.url()).toBe(url); // (the #token never rewritten)
   await page.goBack();
   await expect(list).toBeVisible();

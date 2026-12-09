@@ -9,25 +9,35 @@
   // とりけす too. The guest adds, and changes only what it added. A trip that's over (when.ts readOnly) is frozen: the
   // final list as everyone left it, 「終わった旅」 and its count, who packed what, no ticks, no 編集 (packing.svelte.ts
   // sends nothing for it). The name form: the kit's form sheet (ui/Sheet, 保存 in its footer; the return key saves too).
-  //   <PackList trip={nz} />
+  // The friends' viewer's (no `store`: src/pub/trips/TripShare) is read-only: `list`, the share's snapshot, its
+  // count, the rows' text and notes with the relay's hidden runs as 🔒 (Redacted); no ticks, no who, no 編集.
+  //   <PackList trip={nz} store={packing} Art={OfficialArt} />      <PackList trip={nz} list={sharedPackList(…)} />
   import Icon from '../ui/Icon.svelte';
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Tick from '../ui/Tick.svelte';
   import Sheet from '../ui/Sheet.svelte';
   import ActionSheet, { type Action } from '../ui/ActionSheet.svelte';
   import Phrases from '../ui/Phrases.svelte';
-  import OfficialArt from '../characters/OfficialArt.svelte';
-  import { packing } from './packing.svelte.ts';
+  import Redacted from './Redacted.svelte';
+  import type { Packing } from './packing.svelte.ts';
   import { catIcon, clip, myProgress, packView, type PackCatView } from './packView.ts';
-  import { PACK_NAME } from '#lib/contract/pack.ts';
+  import { PACK_NAME, type PackCat } from '#lib/contract/pack.ts';
   import type { Trip } from '#lib/travel/types.ts';
   import type { Who } from '#lib/types.ts';
-  import { week } from '#lib/store/week.svelte.ts';
   import { undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
-  import { villagerNameOf } from '#lib/ui-state/viewer.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
+  import type { Component, Snippet } from 'svelte';
 
-  let { trip }: { trip: Trip } = $props();
+  interface Props {
+    trip: Trip;
+    /** The app's packing store (none: read-only, the viewer's). */
+    store?: Packing;
+    /** The read-only list (the share's snapshot). */
+    list?: readonly PackCat[];
+    /** A category's NH item art (the app's OfficialArt; none: the guide's icon). */
+    Art?: Component<{ key: string; size: number; fallback?: Snippet }>;
+  }
+  let { trip, store, list = [], Art }: Props = $props();
 
   /** A name on the one-line undo banner at most (characters). */
   const BANNER_NAME = 12;
@@ -35,13 +45,15 @@
   const TONE: Record<Who, string> = { A: 'var(--person-a)', B: 'var(--person-b)', G: 'var(--text-soft)' };
 
   const locale = $derived(i18n.locale);
+  /** The viewer's: read-only, the share's snapshot. */
+  const shared = $derived(!store);
   /** The trip is over: the list frozen. */
-  const frozen = $derived(packing.frozen(trip.id));
-  const me = $derived(frozen ? null : packing.me);
+  const frozen = $derived(!store || store.frozen(trip.id));
+  const me = $derived(frozen ? null : (store?.me ?? null));
   const seed = $derived(trip.packing);
-  const view = $derived(packView(packing.list(trip.id, seed), me, locale));
+  const view = $derived(packView(store ? store.list(trip.id, seed) : list, me, locale));
   const prog = $derived(myProgress(view));
-  const nameOf = (w: Who): string => (week.view ? villagerNameOf(week.view, w) : w);
+  const nameOf = (w: Who): string => store?.nameOf(w) ?? w;
 
   let editing = $state(false);
 
@@ -70,8 +82,8 @@
     const x = target;
     if (!x) return;
     const id = x.kind === 'cat' ? x.cat.id : x.id;
-    if (a === 'up') packing.move(trip.id, seed, id, x.i - 1);
-    else if (a === 'down') packing.move(trip.id, seed, id, x.i + 1);
+    if (a === 'up') store!.move(trip.id, seed, id, x.i - 1);
+    else if (a === 'down') store!.move(trip.id, seed, id, x.i + 1);
     else if (a === 'rename') openForm({ kind: 'rename', id, text: targetName });
     else if (a === 'del') {
       if (x.kind === 'cat') {
@@ -81,7 +93,7 @@
     }
   }
   function remove(id: string, name: string) {
-    undoBanner(t('travel.pack.removed', { name: clip(name, BANNER_NAME) }), packing.removeHeld(trip.id, seed, id, UNDO_MS));
+    undoBanner(t('travel.pack.removed', { name: clip(name, BANNER_NAME) }), store!.removeHeld(trip.id, seed, id, UNDO_MS));
   }
 
   // ---- the form sheet: a rename, an item added to a category, a new category
@@ -102,9 +114,9 @@
   function save(): boolean {
     const f = form;
     if (!f || !f.text.trim()) return false;
-    if (f.kind === 'rename') packing.rename(trip.id, seed, f.id, f.text, locale);
-    else if (f.kind === 'add') return !!packing.addItem(trip.id, seed, f.cat, f.text, locale);
-    else return !!packing.addCat(trip.id, seed, f.text, locale);
+    if (f.kind === 'rename') store!.rename(trip.id, seed, f.id, f.text, locale);
+    else if (f.kind === 'add') return !!store!.addItem(trip.id, seed, f.cat, f.text, locale);
+    else return !!store!.addCat(trip.id, seed, f.text, locale);
     return true;
   }
   function submit(e?: SubmitEvent) {
@@ -124,15 +136,15 @@
     asking = false;
     if (!x) return;
     // (bulk, asked first: sent at once, no 取り消す as well)
-    if (x.kind === 'cat') packing.removeHeld(trip.id, seed, x.cat.id, 0);
-    else packing.reset(trip.id);
+    if (x.kind === 'cat') store!.removeHeld(trip.id, seed, x.cat.id, 0);
+    else store!.reset(trip.id);
   }
 </script>
 
 <div class="pack" data-pack={trip.id} data-pack-frozen={frozen || undefined} data-pack-editing={editing || undefined} data-pack-mine={prog.mine} data-pack-total={prog.total}>
   <div class="prog">
     {#if frozen}
-      <span class="sticker coral" data-pack-past>{t('travel.pack.past')}</span><span class="pastl">{t('travel.pack.items', { n: prog.total })}</span>
+      {#if !shared}<span class="sticker coral" data-pack-past>{t('travel.pack.past')}</span>{/if}<span class="pastl"><Phrases text={t('travel.pack.items', { n: prog.total })} /></span>
     {:else if editing}
       <span class="eh" data-pack-editbar>{t('travel.pack.editing')}</span>
     {:else}
@@ -146,16 +158,16 @@
     {/if}
   </div>
 
-  {#if !view.length}<p class="card dense empty" data-pack-empty>{t('travel.pack.empty')}</p>{/if}
+  {#if !view.length}<p class="card dense empty" data-pack-empty><Phrases text={t('travel.pack.empty')} /></p>{/if}
 
   {#each view as c, ci (c.id)}
     <section class="card dense cat" data-pack-cat={c.id} aria-labelledby="pc-{c.id}">
       {#snippet catHead()}
         {@const ic = catIcon(c.icon)}
         <span class="ci" aria-hidden="true">
-          {#if 'emoji' in ic}{ic.emoji}{:else if 'art' in ic}<OfficialArt key={ic.art} size={26}>{#snippet fallback()}<Icon name="shopping-bag" size={18} />{/snippet}</OfficialArt>{:else}<Icon name={ic.icon} size={18} />{/if}
+          {#if 'emoji' in ic}{ic.emoji}{:else if 'art' in ic}{#if Art}<Art key={ic.art} size={26}>{#snippet fallback()}<Icon name="shopping-bag" size={18} />{/snippet}</Art>{:else}<Icon name="shopping-bag" size={18} />{/if}{:else}<Icon name={ic.icon} size={18} />{/if}
         </span>
-        <span class="cn" id="pc-{c.id}">{c.name}</span>
+        <span class="cn" id="pc-{c.id}">{@render txt(c.name)}</span>
         {#if editing}{#if c.editable}<span class="mo"><Icon name="more" size={20} /></span>{/if}{:else if frozen}<span class="cc">{c.total}</span>{:else}<span class="cc" data-pack-cat-mine={c.mine}>{t('travel.pack.count', { n: c.mine, m: c.total })}</span>{/if}
       {/snippet}
       {#if editing}
@@ -169,10 +181,10 @@
         <div class="row pr" class:mine={r.mine} class:er={editing} data-pack-item={r.id} data-mine={r.mine || undefined} data-ticks={r.item.ticks.join('')}>
           {#if frozen}
             <span class="dot" aria-hidden="true"></span>
-            <span class="tx"><span class="it">{r.text}</span>{#if r.note}<small>{r.note}</small>{/if}</span>
-            {@render by(r.item.ticks, false)}
+            <span class="tx"><span class="it">{@render txt(r.text)}</span>{#if r.note}<small>{@render txt(r.note)}</small>{/if}</span>
+            {#if !shared}{@render by(r.item.ticks, false)}{/if}
           {:else if !editing}
-            <Tick checked={r.mine} onchange={(v) => packing.tick(trip.id, r.id, v)}
+            <Tick checked={r.mine} onchange={(v) => store!.tick(trip.id, r.id, v)}
               label={r.item.ticks.length ? `${r.text} ${t('travel.pack.packedBy', { names: r.item.ticks.map(nameOf).join(locale === 'ja' ? '、' : ', ') })}` : r.text} />
             <span class="tx"><span class="it">{r.text}</span>{#if r.note}<small>{r.note}</small>{/if}</span>
             {@render by(r.item.ticks, true)}
@@ -186,7 +198,7 @@
           {/if}
         </div>
       {:else}
-        <p class="row none">{t('travel.pack.emptyCat')}</p>
+        <p class="row none"><Phrases text={t('travel.pack.emptyCat')} /></p>
       {/each}
 
       {#if editing}
@@ -206,6 +218,9 @@
     </div>
   {/if}
 </div>
+
+<!-- a typed text: the viewer's with the relay's hidden runs as 🔒 -->
+{#snippet txt(s: string)}{#if shared}<Redacted {s} />{:else}{s}{/if}{/snippet}
 
 <!-- who has packed it (on the live list the Tick's label says it; a frozen row has none, so read it here) -->
 {#snippet by(ticks: Who[], hidden: boolean)}

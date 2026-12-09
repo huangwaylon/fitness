@@ -56,7 +56,7 @@ kind: **trips** the app's trips pages read-only (`src/pub/trips/`), **trails** �
 (`components/hiking/Trails.svelte` on `shareSource.ts`), each kind's pages a chunk loaded with its reply (first load
 ~50 KB gz). Its states a card each: expired with its date, unusable (no token, off and
 unknown alike), busy, offline (もう一度). JA/EN: a small 日本 | EN in every title bar's trailing slot, where the app has ✕
-(the trips list and a trip, トレイル's list and 地図: not a trail's page, a message), the browser's language first, kept
+(the trips list, トレイル's list and 地図: not a trip's or a trail's page, a message), the browser's language first, kept
 this session. A trail's map has no location or compass discs there (the trails for reference: no hike mode). A level (a trip, a trail) is a history entry (`history.state {lvl}` on the same URL, the `#token` never
 rewritten): the system's back (Safari's, a swipe) is ‹, back to the list on the viewer; forward reopens it; a reload
 starts on the list; another link (hashchange) starts over. A trip's

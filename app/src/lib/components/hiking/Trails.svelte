@@ -9,6 +9,7 @@
   import TrailList from './TrailList.svelte';
   import TrailsMap from './TrailsMap.svelte';
   import TabBar from '../ui/TabBar.svelte';
+  import KeptPane from '../ui/KeptPane.svelte';
   import NavButton from '../ui/NavButton.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import TrailView from './TrailView.svelte';
@@ -37,10 +38,9 @@
   const sel = $derived(source.trail(slug));
   let view: { escape(): boolean } | undefined = $state();
   let overview: { escape(): boolean } | undefined = $state();
-  /** The list's level's tab; the map made once first shown. */
+  /** The list's level's tab (the map made once first shown: KeptPane). */
   let tab = $state<'list' | 'map'>('list');
-  let mapMade = $state(false);
-  const pickTab = (id: 'list' | 'map') => ((tab = id), id === 'map' && (mapMade = true));
+  const pickTab = (id: 'list' | 'map') => (tab = id);
   const tabs = $derived([
     { id: 'list' as const, label: pick(S.tabList, i18n.locale), icon: 'list' as const },
     { id: 'map' as const, label: pick(S.tabMap, i18n.locale), icon: 'map' as const }
@@ -63,9 +63,7 @@
 <div class="hk sheet-copy kit" lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={!source.app || undefined}>
   <div class="pane">
     <TrailList hidden={!!sel || tab !== 'list'} onopen={(t) => (slug = t.slug)} {onclose} tools={app || trailing ? tools : null} {bar} />
-    {#if mapMade}
-      <div class="whole" class:on={tab === 'map' && !sel} inert={tab !== 'map' || !!sel}><TrailsMap bind:this={overview} trails={source.trails} onopen={(t) => (slug = t.slug)} {onclose} tools={app || trailing ? tools : null} /></div>
-    {/if}
+    <KeptPane shown={tab === 'map' && !sel}><TrailsMap bind:this={overview} trails={source.trails} onopen={(t) => (slug = t.slug)} {onclose} tools={app || trailing ? tools : null} /></KeptPane>
   </div>
   <div class="tabs" hidden={!!sel}><TabBar items={tabs} value={tab} label={pick(S.tabs, i18n.locale)} attr="hike-tab" onpick={pickTab} /></div>
   {#if sel}
@@ -91,7 +89,4 @@
   .pane { position: relative; flex: 1; min-height: 0; }
   .tabs { flex: none; display: flex; flex-direction: column; }
   .tabs[hidden] { display: none; }
-  /* 地図's host: kept once made, hidden (never display: none: the map keeps its size) on リスト */
-  .whole { position: absolute; inset: 0; z-index: 3; visibility: hidden; pointer-events: none; }
-  .whole.on { visibility: visible; pointer-events: auto; }
 </style>
