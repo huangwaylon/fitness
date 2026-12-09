@@ -36,7 +36,7 @@ The tracks are precached; photos and tiles kept once seen ([backend](backend.md#
 (`lib/offline/plan.ts planTrail`): z12–13 within 3 km, z14–16 within 1 km (1.6–8.8 MB). On a weak network the worker
 serves a saved file after 3 s (`service-worker/netFallback.ts`). These radii keep the plan's own metres (R 6,371,008.8:
 111,195 m a degree, so a saved area's tiles never change); the saved places' 2 km below is flat-earth (`contract/geo.ts`
-nearTrack on M_LAT 111,320 since 2026-12-09: 0.11 % shorter, a place at the very edge may drop). Hike lengths stay
+nearTrack on M_LAT 111,320: 0.11 % shorter than the old 111,195, a place at the very edge may drop). Hike lengths stay
 haversine (distM, R 6,371,000: the track bytes).
 
 ## Reference trails
