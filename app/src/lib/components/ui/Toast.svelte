@@ -102,6 +102,9 @@
       let top = innerHeight;
       for (const f of scope.querySelectorAll(FLOOR)) {
         if (scope === document && f.closest('dialog')) continue;
+        // (a level on its way out is no floor: NavLevels' levelMotion holds it where it was, so its sticky foot sits up
+        // the screen, and the banner glided down under the pointer once it went)
+        if (f.closest('[data-lvl-out]')) continue;
         const r = f.getBoundingClientRect();
         if (r.width > 0 && r.height > 0 && r.top > 0 && r.top < top) top = r.top;
       }
