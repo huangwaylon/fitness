@@ -30,8 +30,9 @@ function memStore(first: CalSaved | null = null): CalStore & { kept: CalSaved | 
 const ok = (data: CalData): CalIOResult => ({ ok: true, data });
 /** A page to hide and show (its document and window stubbed), its listeners counted. */
 function page() {
-  const doc = new EventTarget() as EventTarget & { visibilityState: 'visible' | 'hidden' };
+  const doc = new EventTarget() as EventTarget & { visibilityState: 'visible' | 'hidden'; readonly hidden: boolean };
   doc.visibilityState = 'visible';
+  Object.defineProperty(doc, 'hidden', { get: () => doc.visibilityState === 'hidden' });
   const win = new EventTarget();
   let on = 0;
   const add = (t: EventTarget) => (type: string, fn: EventListener) => ((on += 1), EventTarget.prototype.addEventListener.call(t, type, fn));
@@ -165,7 +166,8 @@ describe('calSync', () => {
     const p = page();
     const r = relay();
     const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
-    expect(p.listeners()).toBe(4);
+    // (the hide's visibilitychange; onReturn's visibilitychange, pageshow, online and focus)
+    expect(p.listeners()).toBe(5);
     s.set('2027-01-02', 'o');
     s.dispose();
     expect([p.listeners(), r.writes.map((w) => w.args)]).toEqual([0, [{ m: A, cells: [['2027-01-02', 'o']], keepalive: true }]]);

@@ -61,7 +61,7 @@ export const LIVE = {
    *  relay hasn't acked, today's count. Dropped first when storage is full. */
   log: 'island.log',
   /** `{ me, pending }` under `island.calMe.<id>`: a カレンダー's last name picked on this phone and its marks not sent
-   *  (components/calendar/appIO.ts calStore). */
+   *  (lib/calendar/sync.svelte.ts calStore). */
   calMe: 'island.calMe',
   /** `1`: お金's /money page was let go here (この端末を外す in a browser tab, which shares this storage with the island:
    *  components/finance/standalone.svelte.ts) — it asks for a code again, the island's key left as it was. */
@@ -242,6 +242,15 @@ export const SESSION = {
   chunkReloadFor: 'island.chunkReloadFor',
   /** When the app last reloaded itself (ms; ui-state/reload.ts: not twice in RELOAD_WINDOW_MS). */
   reloadAt: 'island.reloadAt'
+} as const;
+
+/** The friends' viewer's (umeway.github.io, another origin: pub/), never the app's own. */
+export const VIEWER = {
+  /** sessionStorage: `ja` / `en`, the visitor's language this session (pub/LangSwitch.svelte; never the app's locale). */
+  shareLang: 'island.share.lang',
+  /** localStorage `cal:<FNV-1a of the token, 8 hex>` = `{ me, pending }`: a calendar link's name picked and its marks not
+   *  sent (pub/calendar/CalendarShare.svelte, lib/calendar/sync.svelte.ts calStore); the token itself never stored. */
+  calMarks: (token8: string) => `cal:${token8}`
 } as const;
 
 /** The island scene's own small keys (not data: losing them only replays a greeting or a balloon). */

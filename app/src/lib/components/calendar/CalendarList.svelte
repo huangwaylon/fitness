@@ -25,7 +25,7 @@
             <span class="meta">{monthsText(c.months)}</span>
             <span class="meta">{t('cal.members', { n: c.members.length })} · <span data-cal-row-link={c.share && shareState(c.share, now) === 'live' ? 'live' : 'none'}>{linkOf(c)}</span></span>
           </span>
-          <Icon name="chevron-right" size={22} stroke={2.6} />
+          <span class="chev" aria-hidden="true"></span>
         </button>
       </li>
     {/each}

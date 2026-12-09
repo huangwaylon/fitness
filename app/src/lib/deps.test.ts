@@ -81,8 +81,9 @@ const ALLOW: Record<string, string[]> = {
   // トレイル (docs/hiking.md): the trails' data and their tracks, pure; a text pair is the guides' (travel), a locale i18n's, a registered hike the contract's
   hiking: ['types', 'contract', 'travel', 'i18n'],
   // 予定調整カレンダー (docs/calendar.md): the board's grid, holidays, tallies and saving, pure but for its state; the
-  // contract's model, Tokyo's days (time), the dates' words (i18n)
-  calendar: ['contract', 'time', 'i18n'],
+  // contract's model, Tokyo's days (time), the dates' words (i18n), the phone's storage for its CalStore (sync), the
+  // page's return (ui-state onReturn)
+  calendar: ['contract', 'time', 'i18n', 'sync', 'ui-state'],
   // 保存した場所 (docs/places.md): the list's search, hours and store, pure but for the copy and the fetch; the food
   // search's key (food/text.ts), the payload's contract, a locale's type, the phone's key and the relay's URL (sync)
   places: ['contract', 'food', 'i18n', 'sync'],

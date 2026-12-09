@@ -41,13 +41,13 @@
     {#each rows as r, i (r.k)}
       <li class="row" class:bad={!!problems[i]} data-cal-member={r.k} data-cal-member-id={r.id}>
         <input class="input" type="text" enterkeyhint="next" autocomplete="off" aria-label={t('cal.memberName', { n: i + 1 })} aria-invalid={!!problems[i]} bind:value={r.name} data-sfx="none" />
-        <button type="button" class="disc" aria-label={t('cal.removeMember', { name: r.name || t('cal.memberName', { n: i + 1 }) })} data-cal-member-del data-sfx="tick" onclick={() => remove(r.k)}><Icon name="close" size={20} /></button>
+        <button type="button" class="icon-btn" aria-label={t('cal.removeMember', { name: r.name || t('cal.memberName', { n: i + 1 }) })} data-cal-member-del data-sfx="tick" onclick={() => remove(r.k)}><Icon name="close" size={20} /></button>
         {#if problems[i]}<small class="pb" data-cal-member-pb={problems[i]}>{t(`cal.pb.${problems[i]}`)}</small>{/if}
       </li>
     {/each}
   </ul>
   <button type="button" class="btn small paper" aria-disabled={rows.length >= CAL_MEMBERS_MAX} data-cal-add-member data-sfx="tick" onclick={() => void add()}><Icon name="plus" />{t('cal.addMember')}</button>
-  <button type="button" class="fold" aria-expanded={bulkShown} data-cal-bulk-open data-sfx="tick" onclick={() => (bulkOpen = !bulkShown)}>{t('cal.bulk')}<Icon name={bulkShown ? 'chevron-up' : 'chevron-down'} size={18} /></button>
+  <button type="button" class="sec-label fold" aria-expanded={bulkShown} data-cal-bulk-open data-sfx="tick" onclick={() => (bulkOpen = !bulkShown)}>{t('cal.bulk')}<span class="chev" aria-hidden="true"></span></button>
   {#if bulkShown}
     <div class="bulk" data-cal-bulk>
       <MemberPaste bind:text={bulk} before={rows.map((r) => r.name)} label={t('cal.paste')} rows={3} />
@@ -65,6 +65,5 @@
   .row.bad .input { box-shadow: inset 0 0 0 2px var(--c-coral-text); }
   .pb { grid-column: 1 / -1; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--c-coral-text); }
   .btn { margin: 0; justify-self: start; }
-  .fold { appearance: none; border: 0; background: none; cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: var(--hit); padding: 0; justify-self: start; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text); }
   .bulk { display: grid; gap: 8px; }
 </style>

@@ -7,6 +7,7 @@
   // Read-only: no packing store, no sync.
   import { untrack } from 'svelte';
   import type { Trip, TripId } from '#lib/travel/types.ts';
+  import { NavLevels } from '#lib/ui-state/levels.svelte.ts';
   import type { SharedTrips } from '#lib/contract/share.ts';
   import { loadTrip } from '#lib/travel/trips/index.ts';
   import { TRIP_META } from '#lib/travel/trips/meta.ts';
@@ -24,15 +25,22 @@
 
   let trip = $state.raw<Trip | null>(null);
   let failed = $state(false);
-  let scrollTop = 0;
-  let from: TripId | null = null;
-
-  /** A trip tapped: the list's scroll kept, its level opened. */
-  function show(id: TripId) {
-    scrollTop = document.querySelector('[data-trip-list]')?.scrollTop ?? 0;
-    sel = id;
-  }
-  const back = () => (sel = null);
+  /** The trip over the list (ui-state/levels: the list's scroll kept, ‹ focuses the trip that opened it, a push the
+   *  trip's title). `sel` stays the one truth (App's history entry: the system's back and forward): the levels follow it. */
+  let root: HTMLElement | undefined = $state();
+  const levels = new NavLevels<TripId>({ scroller: () => root?.querySelector('[data-trip-list]'), root: () => root });
+  const opener = (id: TripId) => `[data-trip="${id}"]`;
+  $effect.pre(() => {
+    const id = sel;
+    untrack(() => {
+      if (id === levels.top) return;
+      if (id === null) levels.backTo(0);
+      else if (levels.top) levels.swap(id);
+      else levels.go(id, opener(id));
+    });
+  });
+  const show = (id: TripId) => (levels.go(id, opener(id)), (sel = id));
+  const back = () => (levels.back(), (sel = levels.top));
   async function load(id: TripId) {
     failed = false;
     trip = null;
@@ -43,30 +51,17 @@
       if (sel === id) failed = true;
     }
   }
-  // the level follows `sel` (a tap, ‹, or the system's back and forward): the trip's guide loaded; back on the list,
-  // where it was scrolled, the trip it came from focused
+  // (the trip's guide loaded as its level opens: a tap, or the system's forward)
   $effect(() => {
     const id = sel;
-    untrack(() => {
-      if (id) {
-        from = id;
-        if (trip?.id !== id) void load(id);
-        return;
-      }
-      trip = null;
-      const was = from;
-      void Promise.resolve().then(() => {
-        const list = document.querySelector('[data-trip-list]');
-        if (list) list.scrollTop = scrollTop;
-        if (was) document.querySelector<HTMLElement>(`[data-trip="${was}"]`)?.focus({ preventScroll: true });
-      });
-    });
+    untrack(() => (id ? trip?.id !== id && void load(id) : (trip = null)));
   });
 </script>
 
 {#snippet lang()}<LangSwitch />{/snippet}
 {#snippet foot()}<footer class="foot" data-share-foot><p><Phrases text={t('link.foot', { date: untilDate(exp, i18n.locale) })} /></p></footer>{/snippet}
 
+<div class="lv" bind:this={root}>
 {#if sel && trip}
   <TripShare {trip} {now} {exp} shared={data[trip.id] ?? { pack: [], notes: [] }} onback={back} />
 {:else}
@@ -82,8 +77,10 @@
     {/if}
   </div>
 {/if}
+</div>
 
 <style>
+  .lv { display: contents; }
   .trips { height: var(--vh-fill); display: flex; flex-direction: column; background: var(--surface); }
   .hd { flex: none; background: var(--surface); }
   /* (no tab bar under it: the list's end clears the home indicator) */

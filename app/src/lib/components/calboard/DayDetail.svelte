@@ -67,8 +67,6 @@
   .go { display: flex; justify-content: space-between; gap: 8px; }
   .go .disc { gap: 2px; padding: 0 14px 0 10px; font: 700 var(--fs-s)/1 var(--font-ui); }
   .go .disc:last-child { padding: 0 10px 0 14px; }
-  /* (an end keeps its disc, the glyph faded) */
-  .go .disc[aria-disabled='true'] { color: color-mix(in srgb, var(--text-soft) 40%, transparent); cursor: default; }
   .mine { display: flex; align-items: center; gap: 6px; }
   .mine span { flex: none; margin-inline-end: 4px; font: 700 var(--fs-body)/1 var(--font-ui); }
   .mine .chip { flex: 1; min-width: 0; padding: 0 6px; font-size: 20px; }

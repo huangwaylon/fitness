@@ -2,7 +2,7 @@
 // has answered, the short date.
 import { describe, expect, it } from 'vitest';
 import { calDates, type CalData } from '#lib/contract/calendar.ts';
-import { allIn, answered, bestDays, dayTally, markedDays, tintOf } from './summary.ts';
+import { allIn, answered, bestDays, dayTally, rowMarked, tintOf } from './summary.ts';
 
 const ids = ['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd'];
 const data = (marks: CalData['marks']): CalData => ({
@@ -34,10 +34,9 @@ describe('summary', () => {
     expect(best[0]).toEqual({ date: '2027-02-01', o: 4, a: 0, x: 0, none: 0 });
     expect(bestDays(data({}), calDates(['2027-01']), '2027-01-01')).toEqual([]);
   });
-  it('who has answered, in order; a member’s marked days', () => {
-    const d = data({ cccccccc: { '2027-01': 'o-x', '2027-02': 'a' } });
-    expect(markedDays(d, 'cccccccc')).toBe(3);
-    expect(markedDays(d, 'aaaaaaaa')).toBe(0);
+  it('who has answered, in order; a row marked (a month of blanks is none)', () => {
+    const d = data({ cccccccc: { '2027-01': 'o-x', '2027-02': 'a' }, aaaaaaaa: { '2027-01': '---' } });
+    expect([rowMarked(d.marks.cccccccc), rowMarked(d.marks.aaaaaaaa), rowMarked(undefined)]).toEqual([true, false, false]);
     const a = answered(d);
     expect([a.done.map((m) => m.name), a.todo.map((m) => m.name)]).toEqual([['n2'], ['n0', 'n1', 'n3']]);
   });

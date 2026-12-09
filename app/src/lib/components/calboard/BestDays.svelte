@@ -5,7 +5,6 @@
   import type { BestDay } from '#lib/calendar/summary.ts';
   import { t } from '#lib/i18n/index.ts';
   import { shortDay } from '#lib/i18n/format.ts';
-  import Icon from '#lib/components/ui/Icon.svelte';
   import Mark from './Mark.svelte';
 
   let { days, onopen }: { days: readonly BestDay[]; onopen: (date: string) => void } = $props();
@@ -23,7 +22,7 @@
             {#if d.a}<span><Mark v="a" />{d.a}</span>{/if}
             {#if d.x}<span><Mark v="x" />{d.x}</span>{/if}
           </span>
-          <Icon name="chevron-right" size={18} />
+          <span class="chev" aria-hidden="true"></span>
         </button>
       {/each}
     </div>
@@ -39,5 +38,4 @@
   .n { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }
   .n > * { display: inline-flex; align-items: center; gap: 3px; }
   .n b { font: 700 var(--fs-body)/1 var(--font-num); color: var(--text); }
-  .row :global(.ic) { flex: none; color: var(--text-soft); }
 </style>

@@ -18,6 +18,7 @@
   import MemberRows from './MemberRows.svelte';
   import { calName, getCal, pastedNames, rowProblems, saveCal, type CalDraft, type MemberRow } from './api.ts';
   import { failText } from '../shares/api.ts';
+  import { rowMarked } from '#lib/calendar/summary.ts';
 
   export interface Base { cal: CalDef; marks: CalMarks }
   interface Props {
@@ -70,7 +71,7 @@
   const goneMarked = $derived.by(() => {
     if (!base) return [];
     const kept = new Set(rows.map((r) => r.id).filter(Boolean));
-    return base.cal.members.filter((m) => !kept.has(m.id) && Object.keys(base!.marks[m.id] ?? {}).length);
+    return base.cal.members.filter((m) => !kept.has(m.id) && rowMarked(base!.marks[m.id]));
   });
   let asking = $state(false);
 

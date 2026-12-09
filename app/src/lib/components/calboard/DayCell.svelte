@@ -3,7 +3,7 @@
   // ringed), and one thing in the middle. Results: the ○ count (◎ when everyone answered ○, blank when nobody did),
   // the cell tinted in three steps of the ○ share. Input: my mark drawn (Mark: ○ leaf, △ gold, ✕ soft ink; the shape,
   // not the colour, tells them apart), the cell tinted by it. Two sizes a cell: 13 and 20–22. A past day plain and soft
-  // (results: no count), still markable.
+  // (results: no count): a faint flat cell, still markable.
   import type { CalMark } from '#lib/contract/calendar.ts';
   import { allIn, tintOf, type DayTally } from '#lib/calendar/summary.ts';
   import Mark from './Mark.svelte';
@@ -48,7 +48,8 @@
   .day[data-tint='2'] { background: color-mix(in srgb, var(--c-leaf) 28%, var(--card)); }
   .day[data-tint='3'] { background: color-mix(in srgb, var(--c-leaf) 40%, var(--card)); }
   .day[data-mine='a'] { background: color-mix(in srgb, var(--c-yuzu) 22%, var(--card)); }
-  .day.past { background: transparent; }
+  /* (a past day a faint flat cell: no fill, a light edge, so the grid stays a grid and no tint is mistaken) */
+  .day.past { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c-edge) 14%, transparent); }
   .n { position: absolute; top: 4px; left: 4px; min-width: 20px; height: 20px; padding: 0 3px; box-sizing: border-box; border-radius: 10px;
     display: grid; place-items: center; font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }
   .sat .n { color: var(--sky-text); }

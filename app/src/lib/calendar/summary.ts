@@ -1,6 +1,6 @@
 // The calendar's tallies (docs/calendar.md "The board"): a day's ○ · △ · ✕ · 未入力, its tint, ◎; the best days
 // (候補日); who has answered; a day's name as the board says it. Pure (the shown language's words).
-import { markAt, type CalData, type CalMark, type CalMember } from '#lib/contract/calendar.ts';
+import { markAt, type CalData, type CalMark, type CalMember, type CalRow } from '#lib/contract/calendar.ts';
 import { i18n } from '#lib/i18n/index.ts';
 import { formatDate } from '#lib/i18n/format.ts';
 import { pick } from '#lib/i18n/pair.ts';
@@ -42,12 +42,12 @@ export function bestDays(data: CalData, dates: readonly string[], today: string,
 }
 
 /** The days a member has marked. */
-export const markedDays = (data: CalData, id: string): number => Object.values(data.marks[id] ?? {}).reduce((s, r) => s + r.replace(/-/g, '').length, 0);
+export const rowMarked = (row: CalRow | undefined): boolean => !!row && Object.values(row).some((s) => /[oax]/.test(s));
 
 /** The members who have marked a day at least, and those who haven't, each in the calendar's order. */
 export function answered(data: CalData): { done: CalMember[]; todo: CalMember[] } {
   const done: CalMember[] = [], todo: CalMember[] = [];
-  for (const m of data.members) (markedDays(data, m.id) ? done : todo).push(m);
+  for (const m of data.members) (rowMarked(data.marks[m.id]) ? done : todo).push(m);
   return { done, todo };
 }
 

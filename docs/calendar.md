@@ -23,5 +23,5 @@ while touched in 3 min, never while writing.
 ## The viewer
 
 `pub/calendar/CalendarShare.svelte`: the title bar (日本 | EN) over the board; `markWrite.ts` writes;
-name and unsent cells in localStorage `cal:<FNV-1a of the token>` (`local.ts`), never the token. Opens on 結果
+name and unsent cells in localStorage `cal:<FNV-1a of the token>` (storage.ts VIEWER), never the token. Opens on 結果
 for a name with marks or none, else 入力.

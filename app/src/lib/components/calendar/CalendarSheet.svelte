@@ -18,6 +18,7 @@
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
+  import { online } from '#lib/ui-state/online.svelte.ts';
   import { cue } from '#lib/sound/cues.ts';
   import Sheet from '../ui/Sheet.svelte';
   import ConfirmSheet from '../ui/ConfirmSheet.svelte';
@@ -38,7 +39,7 @@
   const thisMonth = $derived(localDateAt(now).slice(0, 7));
 
   type Level = { k: 'cal'; id: string } | { k: 'form'; id: string | null };
-  let sheet: { guard(run: () => void): void } | undefined = $state();
+  let sheet: { guard(run: () => void): void; close(): void } | undefined = $state();
   let form: { submit(): void; dirty(): boolean } | undefined = $state();
   let body: HTMLElement | undefined = $state();
   let root: HTMLElement | undefined = $state();
@@ -59,10 +60,9 @@
   });
   const top = $derived(levels.top);
 
-  const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
   async function load() {
     status = 'loading';
-    if (offline()) return void (status = 'offline');
+    if (!online.current) return void (status = 'offline');
     const r = await listCals();
     if (r.ok) {
       cals = r.cals;
@@ -75,11 +75,11 @@
     sync?.dispose();
     sync = null;
   }
-  /** The board for `shown`: made for a calendar newly read, else read again (its settings may have changed). */
+  /** The board for `shown`: made for a calendar newly read, else handed what was just read (no second cal_get). */
   function board() {
     const d = shown && calDataOf({ ...shown.cal, marks: shown.marks });
     if (!d) return;
-    if (sync?.data.id === d.id) return void sync.refresh();
+    if (sync?.data.id === d.id) return void sync.adopt(d);
     stop();
     // (a disposed board's late gone is no word on the calendar shown now)
     const made: CalSync = calSync(appIO(d.id, () => void (sync === made && gone(d.id))), d, calStore(d.id));
@@ -95,7 +95,7 @@
 
   async function read(id: string) {
     shownStatus = 'loading';
-    if (offline()) return void (shownStatus = 'offline');
+    if (!online.current) return void (shownStatus = 'offline');
     const r = await getCal(id);
     // (‹ before it landed, or another calendar opened since: not this one's page any more)
     if (top?.k !== 'cal' || top.id !== id) return;
@@ -188,7 +188,7 @@
     toasts.show(t('cal.deleted'), 2600, { low: true });
   }
 
-  const close = () => (sheet ? sheet.guard(() => (open = false)) : (open = false));
+  const close = () => (sheet ? sheet.close() : (open = false));
 </script>
 
 {#snippet tools()}

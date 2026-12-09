@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The board's month (docs/calendar.md "The board"): ‹ 2027年1月 › with 44 px discs, an end's faded. Under the label
+  // The board's month (docs/calendar.md "The board"): ‹ 2027年1月 › with the kit's 44 px discs (an end's glyph faded). Under the label
   // `children`: the board's one status line when something's wrong (the row's 44 px kept, nothing under it moves).
   import type { Snippet } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -20,8 +20,6 @@
 
 <style>
   .step { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 44px; }
-  /* (the kit's .disc; an end's keeps its disc, the glyph faded) */
-  .disc[aria-disabled='true'] { color: color-mix(in srgb, var(--text-soft) 40%, transparent); cursor: default; }
   .mid { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 2px; }
   h3 { margin: 0; font: 700 var(--fs-talk)/1.1 var(--font-ui); }
 </style>

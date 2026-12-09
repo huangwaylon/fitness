@@ -2,28 +2,17 @@
   // The visitor's language (日本 | EN, in the top level's title bar: the trips list's, the trails list's, a message's): the one kept this session (sessionStorage: never the app's own locale,
   // localStorage's, a member's phone opening the link keeps its own), else the browser's (navigator.language ja*: 日本語).
   import { setLocale, type Locale } from '#lib/i18n/index.ts';
-
-  const KEY = 'island.share.lang';
-  const kv = (): Storage | null => {
-    try {
-      return sessionStorage;
-    } catch {
-      return null;
-    }
-  };
+  import { readJson, sessionKV, VIEWER, writeJson } from '#lib/sync/storage.ts';
 
   export function startLang(): void {
-    const kept = kv()?.getItem(KEY);
+    const kept = readJson(sessionKV(), VIEWER.shareLang);
     setLocale(kept === 'ja' || kept === 'en' ? kept : /^ja\b/i.test(navigator.language ?? '') ? 'ja' : 'en');
   }
 
   function pickLang(l: Locale): void {
     setLocale(l);
-    try {
-      kv()?.setItem(KEY, l);
-    } catch {
-      /* this page only */
-    }
+    // (not kept: this page only)
+    writeJson(sessionKV(), VIEWER.shareLang, l);
   }
 </script>
 

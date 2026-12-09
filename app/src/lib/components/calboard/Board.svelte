@@ -13,7 +13,7 @@
   import { calDates, type CalMark } from '#lib/contract/calendar.ts';
   import { calWeeks, dayCol, firstMonth } from '#lib/calendar/grid.ts';
   import { jpHoliday } from '#lib/calendar/jpHolidays.ts';
-  import { bestDays, dayName, dayTally, markedDays, myMark } from '#lib/calendar/summary.ts';
+  import { bestDays, dayName, dayTally, myMark, rowMarked } from '#lib/calendar/summary.ts';
   import type { CalSync } from '#lib/calendar/sync.svelte.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { md } from '#lib/i18n/format.ts';
@@ -45,7 +45,7 @@
   const holidays = $derived(calDates([month]).flatMap((d) => { const h = jpHoliday(d); return h ? [`${md(d)} ${pick(h, L)}`] : []; }));
   const best = $derived(input ? [] : bestDays(data, dates, today));
   /** The hint till my first mark: then it has done its job. */
-  const hint = $derived(input && !markedDays(data, sync.me ?? ''));
+  const hint = $derived(input && !rowMarked(data.marks[sync.me ?? '']));
 
   let picking = $state(false);
   let detail = $state(false);

@@ -2,19 +2,20 @@
   // The friends' viewer, a `calendar` share (docs/calendar.md "The viewer"): the title bar (the calendar's title,
   // 日本 | EN: the page's one level) over the board (components/calboard/Board.svelte), on a CalIO of the link's own:
   // reads `POST /share`, writes `POST /share/mark` (markWrite.ts), the name and unsent marks kept under a hash of the
-  // token (local.ts). A reply saying the link went hands back to the page (`ongone`: a read's with that reply, a
+  // token (VIEWER.calMarks: FNV-1a, the token itself never stored). A reply saying the link went hands back to the page (`ongone`: a read's with that reply, a
   // write's reads the link again for its card). The snackbar's banner hosted here (no sheet round the page).
   import { onDestroy } from 'svelte';
-  import { calDataOf, type CalData } from '#lib/contract/calendar.ts';
-  import { calSync, type CalIO, type CalIOResult } from '#lib/calendar/sync.svelte.ts';
+  import type { CalData } from '#lib/contract/calendar.ts';
+  import { calStore, calSync, type CalIO, type CalIOResult } from '#lib/calendar/sync.svelte.ts';
+  import { VIEWER } from '#lib/sync/storage.ts';
+  import { fnv1a } from '#lib/random.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import Board from '#lib/components/calboard/Board.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import ToastHost from '#lib/components/ui/ToastHost.svelte';
   import LangSwitch from '../LangSwitch.svelte';
-  import { shareRead, type ShareRead } from '../shareRead.ts';
+  import { calOf, shareRead, type ShareRead } from '../shareRead.ts';
   import { markWrite } from './markWrite.ts';
-  import { calStore } from './local.ts';
 
   let { token, data, ongone }: { token: string; data: CalData; ongone: (r?: ShareRead) => void } = $props();
 
@@ -30,16 +31,16 @@
         if (r.error === 'gone') ongone(r);
         return { ok: false, error: r.error };
       }
-      const d = r.kind === 'calendar' ? calDataOf(r.data.cal) : null;
+      const d = calOf(r);
       if (d) return { ok: true, data: d };
       ongone({ ok: false, error: 'gone', why: 'off' });
       return { ok: false, error: 'gone' };
     },
     write: async (m, cells, keepalive) => gone(await markWrite(token, m, cells, keepalive))
   };
-  // (one board a link: App keys this on the token)
+  // (one board a link: App keys this on the read's data)
   // svelte-ignore state_referenced_locally
-  const sync = calSync(io, data, calStore(token));
+  const sync = calSync(io, data, calStore(VIEWER.calMarks(fnv1a(token).toString(16).padStart(8, '0'))));
   onDestroy(() => sync.dispose());
 </script>
 

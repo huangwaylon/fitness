@@ -18,7 +18,7 @@
 <section class="card pad link" aria-labelledby="cal-link" data-cal-link={share ? 'live' : 'none'} data-cal-url={url || undefined}>
   <Icon name="link" size={20} />
   <div class="txt">
-    <h3 id="cal-link">{t('cal.link')}</h3>
+    <h3 id="cal-link" class="group-head">{t('cal.link')}</h3>
     <p><Phrases text={share ? t('cal.sharedUntil', { date: untilDate(share.exp, i18n.locale) }) : t('cal.noLink')} /></p>
   </div>
   {#if share}
@@ -33,7 +33,6 @@
   .link > :global(.ic) { flex: none; color: var(--text-soft); }
   .txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
   .txt > * { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  h3 { font: 700 var(--fs-body)/1.25 var(--font-ui); }
   p { font: 600 var(--fs-s)/1.25 var(--font-ui); color: var(--text-soft); }
   .btn { flex: none; margin: 0; }
 </style>

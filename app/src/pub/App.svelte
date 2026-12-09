@@ -14,7 +14,7 @@
   import './i18n/link.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { sharePicPath, sharedTrailsOf, sharedTripsOf, tokenFromHash, type SharedTrips } from '#lib/contract/share.ts';
-  import { calDataOf, type CalData } from '#lib/contract/calendar.ts';
+  import type { CalData } from '#lib/contract/calendar.ts';
   import { relayUrl } from '#lib/sync/transport.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { S } from '#lib/hiking/strings.ts';
@@ -26,7 +26,7 @@
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import LangSwitch, { startLang } from './LangSwitch.svelte';
-  import { shareRead, type ShareRead } from './shareRead.ts';
+  import { calOf, shareRead, type ShareRead } from './shareRead.ts';
   import { untilDate } from '#lib/i18n/format.ts';
 
   type View =
@@ -56,7 +56,7 @@
     try {
       if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp, Page: (await import('./trips/TripsShare.svelte')).default };
       else if (r.ok && r.kind === 'calendar') {
-        const data = calDataOf(r.data.cal);
+        const data = calOf(r);
         // (a calendar's reply that isn't one: as a link that went)
         view = data ? { k: 'calendar', token, data, Page: (await import('./calendar/CalendarShare.svelte')).default } : { k: 'gone', why: 'off' };
       } else if (r.ok) {
