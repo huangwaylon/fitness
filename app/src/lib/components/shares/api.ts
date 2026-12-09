@@ -19,7 +19,6 @@ const HOLD_MAX_MS = 60_000;
  *  undoBanner), then `share_del {id}` sent, `done` with its answer (a refusal or offline: the caller puts it back). */
 export function delHeld(id: string, ms: number, done: (r: ApiResult<object>) => void): { ok: true; undo: () => boolean; hold: (ms: number | null) => number } {
   deleting.add(id);
-  // (taken back or sent, it's over: the banner's dismiss after its 取り消す holds it with 0, which must send nothing)
   let over = false;
   const go = () => {
     over = true;
@@ -28,7 +27,7 @@ export function delHeld(id: string, ms: number, done: (r: ApiResult<object>) => 
   let tm = setTimeout(go, ms);
   return {
     ok: true,
-    undo: () => (over ? false : ((over = true), clearTimeout(tm), deleting.delete(id), true)),
+    undo: () => (over ? false : (clearTimeout(tm), deleting.delete(id), true)),
     hold: (h) => {
       if (over) return 0;
       clearTimeout(tm);

@@ -54,6 +54,9 @@ export class Toasts {
   }
   #timer: ReturnType<typeof setTimeout> | null = null;
   #paused = false;
+  /** The banner's action was taken (取り消す): what it held is back, so its `hold` is never called again (the hover or
+   *  focus that held it, let go as the banner goes, a dismiss or a resume, would send or re-arm what was taken back). */
+  #taken = false;
   #endsAt = 0;
   /** A notice (no button, not docked low, no code) held back while an undo shows: an incoming high-five never takes
    *  the 取り消す away. One slot, the newest. */
@@ -66,11 +69,27 @@ export class Toasts {
       this.#waiting = { text, ms, opts, at: Date.now() };
       return;
     }
-    if (this.#paused) this.current?.hold?.(0); // its banner is gone, so its undo is too: send it
+    if (this.#paused) this.#hold(0); // its banner is gone, so its undo is too: send it
     const toast: Toast = { text, id: ++seq, ...opts };
+    const act = opts.action;
+    if (act) {
+      toast.action = {
+        ...act,
+        run: () => {
+          if (this.current?.id === toast.id) this.#taken = true;
+          act.run();
+        }
+      };
+    }
     this.current = toast;
     this.#paused = false;
+    this.#taken = false;
     this.#arm(toast, ms);
+  }
+
+  /** The banner's hold, while its action wasn't taken. */
+  #hold(ms: number | null): number | undefined {
+    return this.#taken ? undefined : this.current?.hold?.(ms);
   }
 
   #arm(toast: Toast, ms: number): void {
@@ -109,7 +128,7 @@ export class Toasts {
     if (this.#timer) clearTimeout(this.#timer);
     this.#timer = null;
     // With an undo the hold is capped (HOLD_MAX_MS, and before the week's lock): the banner ends when its send does.
-    const granted = toast.hold?.(null);
+    const granted = this.#hold(null);
     if (granted !== undefined) this.#timer = setTimeout(() => this.#end(toast.id), granted);
   }
 
@@ -119,13 +138,13 @@ export class Toasts {
     if (!toast || !this.#paused) return;
     this.#paused = false;
     const ms = Math.max(RESUME_MIN_MS, this.#endsAt - Date.now());
-    const granted = toast.hold?.(ms);
+    const granted = this.#hold(ms);
     this.#arm(toast, granted === undefined ? ms : Math.min(ms, granted));
   }
 
   dismiss(): void {
     if (this.#timer) clearTimeout(this.#timer);
-    if (this.#paused) this.current?.hold?.(0); // dismissed while held: it's accepted, send it now
+    if (this.#paused) this.#hold(0); // dismissed while held: it's accepted, send it now
     this.#paused = false;
     this.current = null;
     this.#next();

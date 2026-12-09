@@ -18,7 +18,9 @@ const dir = mkdtempSync(join(tmpdir(), 'toasts-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const src = readFileSync(new URL('./toast.svelte.ts', import.meta.url), 'utf8');
 const js = (await transformWithOxc(src, 'toast.svelte.ts', { lang: 'ts' })).code;
-writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', filename: 'toast.svelte.js' }).js.code.replaceAll("'svelte/internal/client'", JSON.stringify(runtime)).replace(/from ["']svelte["']/g, `from ${JSON.stringify(runtime)}`));
+// (the catalog's t a stand-in: the copied module can't resolve #lib from the temp dir)
+writeFileSync(join(dir, 'i18n.mjs'), 'export const t = (k) => k;');
+writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', filename: 'toast.svelte.js' }).js.code.replaceAll("'svelte/internal/client'", JSON.stringify(runtime)).replace(/from ["']svelte["']/g, `from ${JSON.stringify(runtime)}`).replace(/from ["']#lib\/i18n\/index\.ts["']/, "from './i18n.mjs'"));
 const [{ Toasts }, $] = (await Promise.all([import(/* @vite-ignore */ pathToFileURL(join(dir, 'toast.mjs')).href), import(/* @vite-ignore */ runtime)])) as [{ Toasts: typeof ToastsT }, Client];
 
 describe('the banner from an effect', () => {
@@ -76,5 +78,50 @@ describe('an undo held while it is focused (ToastHost: 取り消す focused or t
     t.dismiss();
     expect([t.current, hold.mock.lastCall]).toEqual([null, [0]]);
     vi.useRealTimers();
+  });
+});
+
+describe('取り消す taken (Toast.svelte: the action run, then the banner dismissed)', () => {
+  const held = () => vi.fn((ms: number | null) => (ms === null ? 60_000 : ms));
+  it('held by a hover or focus, its hold never called after: no send at the dismiss, no re-arm as the focus lets go', () => {
+    vi.useFakeTimers();
+    try {
+      for (const leave of [false, true]) {
+        const t = new Toasts();
+        const hold = held(), undo = vi.fn();
+        t.show('消しました', 4000, { action: { label: '取り消す', run: undo }, hold });
+        t.pause();
+        expect(hold.mock.calls).toEqual([[null]]);
+        t.current!.action!.run();
+        if (leave) t.resume(); // (in a sheet: the focus moved off 取り消す to its dialog before the dismiss)
+        t.dismiss();
+        vi.advanceTimersByTime(60_000);
+        expect([undo.mock.calls.length, hold.mock.calls, t.current]).toEqual([1, [[null]], null]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('the next banner’s hold is its own again', () => {
+    const t = new Toasts();
+    const first = held(), next = held();
+    t.show('消しました', 4000, { action: { label: '取り消す', run: () => {} }, hold: first });
+    t.current!.action!.run();
+    t.dismiss();
+    t.show('もう一つ', 4000, { action: { label: '取り消す', run: () => {} }, hold: next });
+    t.pause();
+    t.dismiss();
+    expect([first.mock.calls, next.mock.calls]).toEqual([[], [[null], [0]]]);
+  });
+  it('replaced by another undo: held, the first sent at once; not held, left to its own window (never sent early)', () => {
+    const t = new Toasts();
+    const a = held(), b = held();
+    t.show('一つ目', 4000, { action: { label: '取り消す', run: () => {} }, hold: a });
+    t.pause();
+    t.show('二つ目', 4000, { action: { label: '取り消す', run: () => {} }, hold: b });
+    expect(a.mock.calls).toEqual([[null], [0]]);
+    t.show('三つ目', 4000, { action: { label: '取り消す', run: () => {} } });
+    expect([b.mock.calls, t.current?.text]).toEqual([[], '三つ目']);
+    t.dismiss();
   });
 });

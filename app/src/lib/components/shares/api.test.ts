@@ -48,8 +48,6 @@ describe('the actions', () => {
       expect(deleting.has('0123456789abcdef')).toBe(true);
       expect(undone.undo()).toBe(true);
       expect(deleting.size).toBe(0);
-      // (the banner dismissed after its 取り消す while touched: held with 0, nothing sent)
-      expect(undone.hold(0)).toBe(0);
       const h = delHeld('0123456789abcdef', 4000, done);
       expect(h.hold(null)).toBe(60_000);
       await vi.advanceTimersByTimeAsync(59_000);

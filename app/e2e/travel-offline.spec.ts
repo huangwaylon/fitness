@@ -37,6 +37,14 @@ async function settings(page: Page, how: 'tap' | 'click') {
 
 test('saved from 設定: progress, saved on reopening and offline on the map; the trash asks first', async ({ page, context }, info) => {
   const how = howOf(info.project.name);
+  // (the area's cache deletions counted: an area taken back with 取り消す is never deleted after)
+  await page.addInitScript((n) => {
+    const del = CacheStorage.prototype.delete;
+    CacheStorage.prototype.delete = function (name: string) {
+      if (name === n) (globalThis as { areaDels?: number }).areaDels = ((globalThis as { areaDels?: number }).areaDels ?? 0) + 1;
+      return del.call(this, name);
+    };
+  }, AREA);
   const tiles = await holdTiles(page);
   await settings(page, how);
   // the trips with a map, in the list's order (coming, then past); Seattle's none
@@ -72,20 +80,30 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
   await context.setOffline(false);
   await expect(tripsSheet(page).locator('[data-map-note="saved"]')).toHaveCount(0);
 
-  // the trash: gone at once, 取り消す brings it back (its tiles kept); again, and once the banner ends it's freed
+  // the trash: gone at once, 取り消す brings it back (its tiles kept, and never deleted after: 取り消す clicked, the
+  // pointer on the banner holding it, then from the keyboard, focused, VoiceOver's way); again, and once the banner
+  // ends it's freed, one deletion in all
   await tripsSheet(page).locator('.nav.back')[how]();
   await tripsSheet(page).locator('[data-travel-tab="settings"]')[how]();
   await act(page, 'okinawa', 'delete')[how]();
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
   await expect(page.locator('[data-confirm-yes]')).toHaveCount(0);
-  await page.getByRole('button', { name: '取り消す' })[how]();
+  const undo = page.getByRole('button', { name: '取り消す' });
+  await undo.click();
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved');
   expect(await hasArea(page)).toBe(true);
+  await page.mouse.move(0, 0); // (off where the next banner comes: a hover holds it)
+  await act(page, 'okinawa', 'delete')[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
+  await undo.focus();
+  await page.keyboard.press('Enter');
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved');
   await act(page, 'okinawa', 'delete')[how]();
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
   // (UNDO_MS: the banner's 4 s, then the cache let go)
   await expect.poll(() => hasArea(page), { timeout: 10_000 }).toBe(false);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
+  expect(await page.evaluate(() => (globalThis as { areaDels?: number }).areaDels)).toBe(1);
 });
 
 test('stopped: 一部のみ, もう一度 goes on; offline: says why; a gone area forgotten without asking', async ({ page, context }, info) => {
