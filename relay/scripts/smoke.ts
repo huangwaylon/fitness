@@ -327,7 +327,7 @@ if (KEY_C) {
 
 // 共有 (docs/sharing.md): A makes a trips share, the friends' viewer's keyless POST /share (its origin, umeway's) reads
 // it (its trips' data, one visit), the app's own origin is refused there, the guest lists the shares as a member,
-// turned off it reads as an unknown token does, and junk never gets past the gate.
+// turned off it reads as an unknown token does, junk never gets past the gate, and the ended link is deleted.
 {
   const api = (key: string, action: string, extra: object = {}) =>
     fetch(new URL('/api', http), { method: 'POST', headers: { Origin: ORIGIN }, body: JSON.stringify({ key, action, ...extra }) }).then((r) => r.json() as Promise<Record<string, any>>);
@@ -347,6 +347,8 @@ if (KEY_C) {
   const off = await share(JSON.stringify({ t: made.row.token })), unknown = await share(JSON.stringify({ t: 'A'.repeat(22) }));
   check(JSON.stringify(off.json) === JSON.stringify(unknown.json) && off.json.why === 'off', `turned off, it reads as an unknown token (${JSON.stringify(off.json)})`);
   check((await share('{"t":"junk"}')).json.error === 'gone', 'junk is gone at the gate');
+  const del = await api(KEY_A, 'share_del', { id: made.row.id });
+  check(del.ok === true && !((await api(KEY_A, 'share_list')).rows as { id: string }[]).some((x) => x.id === made.row.id), `an ended link is deleted (${JSON.stringify(del)})`);
 }
 
 // やること's due dates and reminders (docs/todo.md): an item with a due and a reminder is kept, one with a reminder and

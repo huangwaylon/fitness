@@ -5,8 +5,10 @@
   // (NewShare: the kind, the name, the expiry). At the top, small: the friends' reads today against the day's budget
   // (今日の閲覧 n / 5000). A card: the kind, its name (the audience), what it shows, who made it and until when, then its
   // views (tapped: its visits); ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
-  // and 有効にする while it hasn't expired). Made, a share's card shows 共有… (the system's share sheet, else the
-  // clipboard) and コピー. 無効にする acts at once, 取り消す on the banner (the kit's delete rule). Online only (the relay's
+  // and 有効にする while it hasn't expired; 削除). Made, a share's card shows 共有… (the system's share sheet, else the
+  // clipboard) and コピー. 無効にする and 削除 act at once, 取り消す on the banner (the kit's delete rule: a 削除 held
+  // till the banner ends, api.ts delHeld); the ended fold's 終了した共有を全部削除 asks first (bulk). A calendar's link
+  // deleted, never its calendar. Online only (the relay's
   // actions, never queued): offline says so, with もう一度. Anyone paired, the guest too (docs/decisions.md). Read again
   // at each opening (not kept: a closed sheet holds nothing).
   import { untrack } from 'svelte';
@@ -15,7 +17,7 @@
   import { clockAt, localDateAt } from '#lib/time/dates.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { md, weekdayOf, untilDate } from '#lib/i18n/format.ts';
-  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';
   import { minuteNow } from '#lib/time/clock.ts';
@@ -29,7 +31,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { copyUrl, failText, kindName, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
+  import { clearEnded, copyUrl, delHeld, deleting, failText, kindName, listAll, setShare, shareOrCopy, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -60,7 +62,7 @@
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return void (status = 'offline');
     const r = await listAll();
     if (r.ok) {
-      rows = r.rows;
+      rows = r.rows.filter((x) => !deleting.has(x.id));
       today = r.today ?? null;
       status = 'ok';
     } else status = r.error === 'offline' ? 'offline' : 'failed';
@@ -71,8 +73,10 @@
     if (open) untrack(() => ((making = false), (fresh = null), (shown = null), void load()));
   });
 
-  /** A row as it now is (an answer's), in its place. */
-  const put = (row: ShareRow) => (rows = (rows ?? []).some((x) => x.id === row.id) ? (rows ?? []).map((x) => (x.id === row.id ? row : x)) : [row, ...(rows ?? [])]);
+  /** A row as it now is (an answer's), in its place (a new one, or one put back, by the relay's order: the newest first). */
+  const put = (row: ShareRow) => (rows = (rows ?? []).some((x) => x.id === row.id)
+    ? (rows ?? []).map((x) => (x.id === row.id ? row : x))
+    : [row, ...(rows ?? [])].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id)));
 
   function made(row: ShareRow) {
     put(row);
@@ -113,6 +117,27 @@
     undoBanner(t('share.offDone'), () => void change(r, { off: false }));
   }
 
+  /** 削除 (an ended share): its card gone at once, the relay's share_del held till the banner ends (取り消す puts it
+   *  back); refused (offline, turned on elsewhere meanwhile), it comes back with why. */
+  function remove(r: ShareRow) {
+    rows = (rows ?? []).filter((x) => x.id !== r.id);
+    const h = delHeld(r.id, UNDO_MS, (res) => {
+      if (res.ok) return;
+      put(r);
+      toasts.show(failText(res, t, 'share.delFailed'), 2600, LOW);
+    });
+    undoBanner(t('share.delDone'), { ...h, undo: () => h.undo() && (put(r), true) });
+  }
+  /** 終了した共有を全部削除: asked first (bulk, for good), then every ended share (share_clear). */
+  let clearOpen = $state(false);
+  async function clear() {
+    clearOpen = false;
+    const res = await clearEnded();
+    if (!res.ok) return void toasts.show(failText(res, t, 'share.delFailed'), 2600, LOW);
+    rows = (rows ?? []).filter((r) => shareState(r, Date.now()) === 'live');
+    toasts.show(t('share.clearDone'), 2600, LOW);
+  }
+
   /** The open card's visits couldn't be read (offline, a timeout): said in the card, a tap on the row asks again. */
   let visitsFailed = $state(false);
   async function toggle(r: ShareRow) {
@@ -139,7 +164,7 @@
     if (st !== 'live') return [[
       ...(st === 'off' ? [{ id: 'on', label: t('share.on'), icon: 'check' as const, hook: 'share-act-on' }] : []),
       { id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew', swap: true }
-    ]];
+    ], [{ id: 'del', label: t('share.del'), icon: 'trash', danger: true, hook: 'share-act-del' }]];
     return [[{ id: 'send', label: t('share.send'), icon: 'share', hook: 'share-act-send' }, { id: 'copy', label: t('share.copy'), icon: 'link', hook: 'share-act-copy' }],
       [{ id: 'renew', label: t('share.renew'), icon: 'clock', hook: 'share-act-renew', swap: true }, { id: 'rename', label: t('share.rename'), icon: 'edit', hook: 'share-act-rename', swap: true }],
       [{ id: 'off', label: t('share.off'), icon: 'close', danger: true, hook: 'share-act-off' }]];
@@ -154,6 +179,7 @@
     if (id === 'send') void send(r);
     else if (id === 'copy') void copy(r);
     else if (id === 'off') void turnOff(r);
+    else if (id === 'del') remove(r);
     else if (id === 'on') void change(r, { off: false });
     else if (id === 'renew') renewOpen = true;
     else if (id === 'rename') {
@@ -248,7 +274,10 @@
                   <button type="button" class="fold sec-label" aria-expanded={endedOpen} data-share-ended data-sfx="tick" onclick={() => (endedOpen = !endedOpen)}>
                     {t('share.ended')}<span class="n">{ended.length}</span><Icon name={endedOpen ? 'chevron-up' : 'chevron-down'} size={18} />
                   </button>
-                  {#if endedOpen}<div class="readonly ended">{#each ended as r (r.id)}{@render card(r, true)}{/each}</div>{/if}
+                  {#if endedOpen}
+                    <button type="button" class="btn small paper clear" data-share-clear data-sfx="open" onclick={() => (clearOpen = true)}><Icon name="trash" />{t('share.clear')}</button>
+                    <div class="readonly ended">{#each ended as r (r.id)}{@render card(r, true)}{/each}</div>
+                  {/if}
                 </section>
               {/if}
             {:else}
@@ -263,6 +292,11 @@
 
 <ActionSheet bind:open={actsOpen} name="share.acts" title={acting ? nameOf(acting) : ''} groups={acting ? actsFor(acting) : []} onpick={act} />
 <ActionSheet bind:open={renewOpen} name="share.renew" title={t('share.renew')} note={t('share.renewNote')} groups={renewActs} onpick={renew} />
+<!-- 終了した共有を全部削除: bulk and for good, so a confirm (docs/design.md "Forms and confirms"), never an undo -->
+<Sheet bind:open={clearOpen} name="share.clear" title={t('share.clearAsk', { n: ended.length })}
+  confirm={{ verb: t('share.del'), danger: true, focusNo: true, yes: 'share-clear-yes', onyes: () => void clear() }}>
+  <p class="ask" data-share-clear-ask><Phrases text={`${t('share.clearNote')}${ended.some((r) => r.kind === 'calendar') ? t('share.clearCal') : ''}`} /></p>
+</Sheet>
 <!-- a form: ✕ and its one verb (docs/design.md "Forms"), the draft guarded -->
 <Sheet bind:open={renameOpen} title={t('share.rename')} focusField name="share.rename" dirty={renameDirty} verb={{ label: t('share.save'), onclick: () => void rename(), hook: 'share-rename-save' }}>
   <label class="fld rename">
@@ -310,4 +344,6 @@
   .ended { display: grid; gap: 8px; }
   .over { opacity: .85; }
   .rename { padding: 4px 16px 12px; }
+  .clear { justify-self: start; margin: 0; }
+  .ask { margin: 0; padding: 4px 16px 12px; }
 </style>

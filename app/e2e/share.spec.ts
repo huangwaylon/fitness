@@ -3,7 +3,8 @@
 // (新しい共有, 旅行 picked) with the default 1年, コピー and 共有… (navigator.share and the clipboard stubbed: https://umeway.github.io/#<token>), then a FRESH phone with no key reads
 // the link as the friends' viewer does (`POST /share {t}`: the viewer itself, another build, is e2e-pub's): every trip's
 // 持ち物 and notes, a planted booking ref 🔒, the {p:} values never sent (the guest's item as anyone's), no key in any
-// request; the owner's list shows the visit; 無効にする → the read is gone; 期限を変更 brings it back.
+// request; the owner's list shows the visit; 無効にする → the read is gone; 期限を変更 brings it back; an ended share 削除
+// (取り消す), the ended ones all deleted after a confirm, a calendar's link without its calendar.
 // The guest's share disc as a member's (2026-11-24). Day and night shots at 393×659 (SHOTS=<dir>).
 import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
@@ -181,6 +182,59 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await expect(row(a)).toContainText('2026/12/4まで');
   expect(await friendRead(v.page, copied[0])).toMatchObject({ ok: true, kind: 'trips' });
   await v.context.close();
+});
+
+test('ended shares: 削除 at once (取り消す puts it back; sent once the banner ends), 終了した共有を全部削除 after a confirm; a calendar’s link deleted, never its calendar', async ({ browser, browserName }) => {
+  const how = howOf(browserName), touch = how === 'tap';
+  const rec = newRecord();
+  const mk = (b: Record<string, unknown>) => rec.act('A', 'share_make', { kind: 'trips', days: 30, ...b }).row as { id: string };
+  const live = mk({ label: '今のリンク' }), old1 = mk({ label: '古いリンク1' }), old2 = mk({ kind: 'trails', label: '古いリンク2' });
+  const cal = rec.act('A', 'cal_save', { title: '忘年会', months: ['2026-12'], members: [{ name: 'さくら' }] }) as { cal: { id: string }; share: { id: string } };
+  for (const id of [old1.id, old2.id, cal.share.id]) expect(rec.act('A', 'share_set', { id, off: true }).ok).toBe(true);
+  const s = await member(browser, rec, 'A', touch, 'shares');
+  const card = (id: string) => level(s).locator(`[data-share-row="${id}"]`);
+  const dels: string[] = [];
+  s.on('request', (r) => void ((r.postData() ?? '').includes('"share_del"') && dels.push(r.postData() ?? '')));
+  // a live share's ⋯ has no 削除 (無効にする first)
+  await card(live.id).locator('[data-share-more]')[how]();
+  await expect(s.locator('dialog[open] [data-share-act-off]')).toBeVisible();
+  await expect(s.locator('dialog[open] [data-share-act-del]')).toHaveCount(0);
+  await s.locator('dialog[open] [data-nav-close]').last()[how]();
+  await expect(s.locator('dialog[open] [data-share-act-off]')).toHaveCount(0);
+  await level(s).locator('[data-share-ended]')[how]();
+  await expect(level(s).locator('[data-share-state="off"]')).toHaveCount(3);
+
+  // 削除: the card gone at once; 取り消す puts it back, nothing sent
+  await card(old1.id).locator('[data-share-more]')[how]();
+  await s.locator('dialog[open] [data-share-act-del]')[how]();
+  await expect(card(old1.id)).toHaveCount(0);
+  await s.getByRole('button', { name: '取り消す' })[how]();
+  await expect(card(old1.id)).toHaveCount(1);
+  expect(rec.shareRow(old1.id)).not.toBeNull();
+  // again, the banner left to end: share_del sent (once: never for the 取り消す), the link gone from the record
+  await card(old1.id).locator('[data-share-more]')[how]();
+  await s.locator('dialog[open] [data-share-act-del]')[how]();
+  // (the pointer off the banner: a hover holds it, and the tap's pointer is where the banner slides in)
+  await s.mouse.move(0, 0);
+  await expect(s.locator('.banner')).toContainText('共有を削除しました');
+  await expect.poll(() => rec.shareRow(old1.id), { timeout: 10_000 }).toBeNull();
+  expect(dels).toHaveLength(1);
+  await expect(card(old1.id)).toHaveCount(0);
+
+  // 終了した共有を全部削除: a confirm (キャンセル deletes nothing), the calendar's stays said
+  await level(s).locator('[data-share-clear]')[how]();
+  const ask = s.locator('dialog[open]').last();
+  await expect(ask).toContainText('終了した共有2件を削除しますか？');
+  await expect(ask.locator('[data-share-clear-ask]')).toContainText('カレンダーは消えません。');
+  await ask.locator('[data-confirm-no]')[how]();
+  await expect(level(s).locator('[data-share-state="off"]')).toHaveCount(2);
+  await level(s).locator('[data-share-clear]')[how]();
+  await s.locator('dialog[open] [data-share-clear-yes]')[how]();
+  await expect(level(s).locator('[data-share-ended]')).toHaveCount(0);
+  await expect(level(s).locator('[data-share-row]')).toHaveCount(1);
+  await expect(card(live.id)).toHaveCount(1);
+  expect((rec.act('A', 'share_list').rows as { id: string }[]).map((r) => r.id)).toEqual([live.id]);
+  expect(rec.act('A', 'cal_get', { id: cal.cal.id })).toMatchObject({ ok: true, cal: { title: '忘年会' }, share: null });
 });
 
 test('the guest’s share disc opens the form as a member’s; a member’s level offline says so', async ({ browser, browserName }) => {

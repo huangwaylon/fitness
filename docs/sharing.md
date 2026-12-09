@@ -21,9 +21,10 @@ its visits; at most 20 live a kind (`SHARE_LINKS_MAX`; 2 a calendar). Its link i
 fragment: never sent to Pages, never in a Referer.
 
 **API** (`/api`, any of the three keys): `share_list {}` (every share, the newest first, and `today: {n, max}`, the
-friends' reads today: [Guardrails](#guardrails)); `share_make {kind, ref?, days, label?}` (`ref` a calendar's id, one that exists; `cap` past
+friends' reads today: [Guardrails](#guardrails)); `share_make {kind, ref?, days, label?}` (`ref` an existing calendar's id; `cap` past
 the live links); `share_set {id, days?, label?,
-off?}`; `share_visits {id}`.
+off?}`; `share_visits {id}`; `share_del {id}` (an ended link and its visits, never its calendar; `live` refused);
+`share_clear {}` (every ended one, `{ok, n}`).
 
 ## The visitor's reads
 - **`POST /share`** `{t}` (text/plain JSON; `self: true` from a paired phone: not a visit) → `{ok: true, kind, ref,
@@ -56,7 +57,9 @@ menu's 共有 tile (beside 設定) opens it as a page of its own; りょこう's
 page (✕ back to it), a new share starting on its kind. Anyone paired, the guest too;
 online only. At the top, small: 今日の閲覧 n / 5000. The live shares a card each (kind, name, what it shows in one
 line, who and until when, 閲覧 n回), the ended ones under a fold. ⋯: 共有… · コピー (the link `https://umeway.github.io/#<token>`,
-every kind's) · 期限を変更 · 名前を変更 · 無効にする (取り消す on the snackbar; its notices, コピーしました or a failure, docked there too: `low`, never on the title bar). 新しい共有: the kind (旅行 · トレイル,
+every kind's) · 期限を変更 · 名前を変更 · 無効にする (取り消す on the snackbar; its notices, コピーしました or a failure, docked there too: `low`, never on the title bar); an
+ended one's 有効にする · 期限を変更 · 削除 (取り消す: sent as the snackbar ends, `delHeld`); the fold's 終了した共有を全部削除 a
+confirm. 新しい共有: the kind (旅行 · トレイル,
 nothing picked inside it), 名前（任意）, 有効期限 (1年 first), 作成. One spelling: 共有 for the thing; リンク only for the URL.
 
 ## The viewer

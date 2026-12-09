@@ -61,6 +61,10 @@ export function newRecord({ notify = () => {} }: { notify?: Notify } = {}) {
     shareRow(id: string) {
       return (store.handle({ key: KEYS.KEY_A, action: 'share_visits', id }, 100) as { row?: { views: number; uniq: number; off: string | null } }).row ?? null;
     },
+    /** One of the relay's /api actions as `who`'s key sends it (a test's setup or check): the record's reply. */
+    act(who: Who, action: string, body: Record<string, unknown> = {}) {
+      return store.handle({ key: KEY_OF[who], action, ...body }, 100) as Record<string, any>;
+    },
     /** The record's clock (ms): the phones' devices' too. */
     now: clock.now,
     /** The context's device clock this record's. */

@@ -72,6 +72,8 @@ import { type Bind, fail, type Rec, type Sql } from './sql.ts';
 import { WindowCounter } from './limit.ts';
 /** A share's kind as the log names it. */
 const shareLogKind = (k: unknown): string => (isShareKind(k) ? k : 'other');
+/** The share actions logged (`share` `op`): the changes, never a list or a read of visits. */
+const SHARE_LOG_OPS: Partial<Record<string, 'make' | 'set' | 'del' | 'clear'>> = { share_make: 'make', share_set: 'set', share_del: 'del', share_clear: 'clear' };
 
 export { FIN_LOG_TOUCH, keepMetrics, METRICS_TOUCH, SCHEMA_V } from './storeSchema.ts';
 export { LATE_MARGIN_MS } from './storeRows.ts';
@@ -333,8 +335,10 @@ export class StoreCore {
   private shareAct(me: Who, action: Parameters<ShareCore['api']>[1], body: Rec): Reply {
     const t0 = this.io.now();
     const r = this.share.api(me, action, body);
-    if (action === 'share_make' || action === 'share_set') {
-      this.io.log?.('share', { op: action === 'share_make' ? 'make' : 'set', kind: shareLogKind((r.row as { kind?: string } | undefined)?.kind ?? body.kind), ok: r.ok, ...(r.ok ? {} : { why: r.detail === 'cap' ? 'cap' : 'bad' }), ms: this.io.now() - t0 });
+    const op = SHARE_LOG_OPS[action];
+    if (op) {
+      const why = r.detail === 'cap' || r.detail === 'live' ? r.detail : 'bad';
+      this.io.log?.('share', { op, kind: shareLogKind((r.row as { kind?: string } | undefined)?.kind ?? body.kind), ok: r.ok, ...(r.ok ? {} : { why }), ms: this.io.now() - t0 });
     }
     return r;
   }

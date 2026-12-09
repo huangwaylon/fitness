@@ -85,7 +85,7 @@ const RELAY_EVENTS = {
   // 共有リンク (relay/src/share.ts): a link made or changed (`/api`; refused: a bad request or past the caps), a
   // visitor's counted read (`POST /share`; bots, repeats, gone and busy reads say nothing); never the token, the id, an
   // IP or a hash
-  share: { src: 'r', f: { op: ['make', 'set', 'read'], kind: ['trip', 'trips', 'trails', 'calendar', 'other'], ok: 'b', why: ['bad', 'cap', 'counted'], ms: 'n' } },
+  share: { src: 'r', f: { op: ['make', 'set', 'del', 'clear', 'read'], kind: ['trip', 'trips', 'trails', 'calendar', 'other'], ok: 'b', why: ['bad', 'cap', 'live', 'counted'], ms: 'n' } },
   // (2026-12-09) 予定調整カレンダー (relay/src/calendar.ts): a calendar made, edited or deleted over `/api`, its outcome
   // and a refusal's why (cap: past 30 calendars; stale: edited since the editor read it; gone; bad); never a title or
   // a name. The marks say nothing (the req line has the keyed ones; the friends' are unlogged)

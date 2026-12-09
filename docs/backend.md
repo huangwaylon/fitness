@@ -79,7 +79,7 @@ relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look`
 | `events` | `events: [{id, type, data, group?}]` (≤ `EVENTS_MAX`, group ≤ `GROUP_MAX`) | `{ok, results, wallets?, ledgers?, field?}` |
 | `snapshot` | `since?`, `fseq?`, `page?` (≤ `SNAPSHOT_PAGE_MAX`), `after?` | `{ok, me, now, rev, rows, next?, wallets?, ledgers?, field?}` |
 | `uploads` / `whoami` / `health` | (`health`: no key) | last 20 audit rows / `{me, build}` / `{build}` |
-| `share_list` / `share_make` / `share_set` / `share_visits` | 共有 ([sharing](sharing.md#the-model), `contract/share.ts`): `share_list {}` (every share), `share_make {kind, days, label?}` (a kind, nothing picked), `share_set {id, days?, label?, off?}`, `share_visits {id}` | `{ok, rows, today}` (`today {n, max}`: the friends' reads this Tokyo day) / `{ok, row}` / `{ok, row, visits}` |
+| `share_*` | 共有's: [sharing](sharing.md#the-model) (`contract/share.ts`) | |
 | `cal_list` / `cal_get` / `cal_save` / `cal_del` / `cal_mark` | 予定調整カレンダー (`contract/calendar.ts`, any key): `{}`, `{id}`, `{id?, upd?, title, months, members}` (new: its link too; edit: `upd` must match), `{id}` (its links too), `{id, m, c}` | `{ok, cals}` (+ `n`, `share`) / `{ok, cal, marks, share}` / `{ok, cal, share}` / `{ok}` / `{ok, data}`; refusals `bad_request` `detail`: `gone` · `stale` · `cap` · `bad` · a draft problem |
 | `paircode` / `pairredeem` / `finlog` | the money's ([finance](finance.md#api)): a code redeems for the member's own key; `snapshot` `kinds: 'fin'` its rows alone | |
 

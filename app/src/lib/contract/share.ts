@@ -437,15 +437,16 @@ export const isBotUa = (ua: string): boolean => !ua || BOT_UA.test(ua);
 // ---------------------------------------------------------------- the API's shapes
 
 /** The share actions (`/api`, anyone's key). */
-const SHARE_ACTIONS = ['share_list', 'share_make', 'share_set', 'share_visits'] as const;
+const SHARE_ACTIONS = ['share_list', 'share_make', 'share_set', 'share_visits', 'share_del', 'share_clear'] as const;
 /** @public (relay/src/share.ts) */
 export type ShareAction = (typeof SHARE_ACTIONS)[number];
 /** @public (relay/src/share.ts) */
 export const isShareAction = (v: unknown): v is ShareAction => (SHARE_ACTIONS as readonly unknown[]).includes(v);
 
 /** The share actions' bodies: `share_list {}` (every share of every kind, the 共有 page's), `share_make {kind, ref?,
- *  days, label?}` (`ref` a calendar's id), `share_set {id, days?, label?, off?}`, `share_visits {id}`. Each answers `{ok, rows, today}` (ShareToday)
- *  / `{ok, row}` (share_visits `{ok, row, visits}`). */
+ *  days, label?}` (`ref` a calendar's id), `share_set {id, days?, label?, off?}`, `share_visits {id}`, `share_del {id}`
+ *  (an ended link: a live one `live`), `share_clear {}` (every ended link). Each answers `{ok, rows, today}` (ShareToday)
+ *  / `{ok, row}` (share_visits `{ok, row, visits}`; share_del `{ok}`, share_clear `{ok, n}`). */
 /** A link as its owners see it (`share_list`, `share_make`, `share_set`). `ref`: SHARE_REF, or a calendar's id; `by`:
  *  who made it (A, B or G); `first`, `last`: its first and last visit; `name` (`share_list`'s, a calendar's): its
  *  calendar's title, null when the calendar is gone. @public (relay/src/share.ts) */

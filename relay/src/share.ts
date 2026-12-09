@@ -1,10 +1,10 @@
 // 共有 on the relay (docs/sharing.md; the contract app/src/lib/contract/share.ts): the record's `share`, `share_visit`
-// and `share_seen` tables, the `/api` actions (share_list, share_make, share_set, share_visits), the visitor's keyless
-// `POST /share` (the Worker's gate: shareRoute; the record's read: ShareCore.read) and a `trails` share's photos
-// (`GET /share/p/…`: sharePicRoute, ShareCore.pic), a `calendar` share's marks (`POST /share/mark`: shareMarkRoute,
-// ShareCore.mark → calendar.ts CalCore.apply), the friends' day's budget (every share's requests together, and one
-// share's), the day's salt for the visitors' hashes, the 03:00 sweep of ended links, and the backup's rows. Free of the
-// Workers runtime (test/share.test.ts).
+// and `share_seen` tables, the `/api` actions (share_list, share_make, share_set, share_visits, share_del, share_clear),
+// the visitor's keyless `POST /share` (the Worker's gate: shareRoute; the record's read: ShareCore.read) and a `trails`
+// share's photos (`GET /share/p/…`: sharePicRoute, ShareCore.pic), a `calendar` share's marks (`POST /share/mark`:
+// shareMarkRoute, ShareCore.mark → calendar.ts CalCore.apply), the friends' day's budget (every share's requests
+// together, and one share's), the day's salt for the visitors' hashes, the 03:00 sweep of ended links, and the backup's
+// rows. Free of the Workers runtime (test/share.test.ts).
 import { corsOf, corsRoute, jsonReply, originAllowed } from './auth.ts';
 import { hikePicBook, picRoute } from './img.ts';
 import { textCapped } from './body.ts';
@@ -303,6 +303,8 @@ export class ShareCore {
       case 'share_make': return this.make(me, b);
       case 'share_set': return this.set(b);
       case 'share_visits': return this.visits(b);
+      case 'share_del': return this.del(b);
+      case 'share_clear': return { ok: true, n: this.dropEnded(iso(this.io.now() + 1)) };
     }
   }
 
@@ -396,6 +398,17 @@ export class ShareCore {
     if (isLive && !wasLive && (!isShareKind(r.kind) || !this.underCaps(r.kind, r.ref, now))) return fail('bad_request', 'cap');
     this.io.sql.exec('UPDATE share SET exp = ?, off_at = ?, label = ? WHERE id = ?', exp, off, b.label !== undefined ? shareLabel(b.label) : r.label, r.id);
     return { ok: true, row: rowOf(this.byId(r.id)!) };
+  }
+
+  /** `share_del {id}`: an ended link (off or expired) deleted with its visits and the day's hashes; a live one refused
+   *  (`live`: 無効にする first). One no longer there is ok (another phone's 削除, the sweep's). Never its calendar
+   *  (a `calendar` link's: cal_del deletes the calendar). */
+  private del(b: Rec): Rec & { ok: boolean } {
+    if (!isShareId(b.id)) return fail('bad_request');
+    const r = this.byId(b.id);
+    if (r && r.off_at === null && Date.parse(r.exp) > this.io.now()) return fail('bad_request', 'live');
+    if (r) this.io.tx(() => this.dropLink(r.id));
+    return { ok: true };
   }
 
   private visits(b: Rec): Rec & { ok: boolean } {
@@ -527,12 +540,17 @@ export class ShareCore {
   /** The 03:00 sweep: links ended (off or expired) over SHARE_ENDED_KEEP_MS ago deleted with their visits; the day's
    *  salt turned if it hasn't been. */
   sweep(): { n: number } {
-    const now = this.io.now(), cut = iso(now - SHARE_ENDED_KEEP_MS);
+    const now = this.io.now();
     this.daySalt(now);
+    return { n: this.dropEnded(iso(now - SHARE_ENDED_KEEP_MS)) };
+  }
+  /** The links ended (off or expired) before `cut` deleted with their visits and the day's hashes, how many: the
+   *  sweep's, and `share_clear {}`'s (every ended link: `cut` a millisecond past now). Never a calendar. */
+  private dropEnded(cut: string): number {
     return this.io.tx(() => {
       const ids = this.io.sql.exec<{ id: string }>('SELECT id FROM share WHERE min(coalesce(off_at, exp), exp) < ?', cut).toArray().map((r) => r.id);
       for (const id of ids) this.dropLink(id);
-      return { n: ids.length };
+      return ids.length;
     });
   }
 
