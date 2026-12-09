@@ -5,10 +5,10 @@
 // answered locally (e2e/mapTiles.ts), any other host fails the test (e2e-pub/viewer.spec.ts).
 //   npm run e2e:pub
 import { defineConfig, devices } from '@playwright/test';
+import { checkoutPort } from './scripts/port.ts';
 
-// (a checkout's own port, from its path, beside the app suite's: two worktrees never test each other's build)
-const hashed = 5200 + [...import.meta.dirname].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 11) % 700;
-const PORT = Number(process.env.E2E_PUB_PORT ?? hashed);
+// (a checkout's own port, beside the app suite's)
+const PORT = Number(process.env.E2E_PUB_PORT ?? checkoutPort(import.meta.dirname, 5200, 700, 11));
 
 export default defineConfig({
   testDir: 'e2e-pub',

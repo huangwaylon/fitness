@@ -24,6 +24,7 @@
 //   `test.use({ ambient: 'on' })` brings it all back for a test or file.
 import { test as base, type BrowserContext, type Page } from '@playwright/test';
 import { serveMapTiles } from './mapTiles.ts';
+import { GYM_ORIGIN, ITS_ORIGIN, RELAY_ORIGIN } from '../src/lib/config/origins.ts';
 
 export * from '@playwright/test';
 
@@ -143,11 +144,11 @@ export const test = base.extend<Options & { hermetic: void }>({
         await serveMapTiles(c);
         // ボット's dots read the ITS and gym Workers' status (the menu unfolding, the sheet opening): refused unless a
         // spec answers them (its.spec's and gymbot.spec's page.route come first), so a dot just stays off
-        await c.route('https://its-bot.island-fund-relay.workers.dev/**', (r) => r.abort());
-        await c.route('https://gym-bot.island-fund-relay.workers.dev/**', (r) => r.abort());
+        await c.route(`${ITS_ORIGIN}/**`, (r) => r.abort());
+        await c.route(`${GYM_ORIGIN}/**`, (r) => r.abort());
         // マイ食品's own pictures (the relay's /img/<id>: lib/food/customPics.svelte.ts): refused unless a spec answers them
         // (food-photo.spec), so a custom food keeps its tile
-        await c.route('https://island-fund-relay.island-fund-relay.workers.dev/img/**', (r) => r.abort());
+        await c.route(`${RELAY_ORIGIN}/img/**`, (r) => r.abort());
         // (and the Kalori scraper's status.json, raw from GitHub: bots.spec answers it)
         await c.route('https://raw.githubusercontent.com/**', (r) => r.abort());
         // the chain menus' pictures, hotlinked from Kalori (lib/food/images.ts kaloriImg): refused unless a spec answers

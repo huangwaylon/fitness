@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { GYM_ORIGIN, ITS_ORIGIN, RELAY_ORIGIN, RELAY_SOCKET } from './src/lib/config/origins.ts';
 import { carried, contentHash, precachable } from './src/service-worker/caches.ts';
 import { basisModuleCode } from './src/lib/components/world3d/basisModule.ts';
 import { catalogNameKeys, pack, packRefs, tentCodes, tentNameKeys } from './src/lib/packedKeys.ts';
@@ -526,14 +527,14 @@ export default defineConfig({
           // raw from GitHub (lib/kalori/status.ts KALORI_STATUS_URL: that one file, nothing else on the host); ごはん's barcode
           // scan asks Open Food Facts' product API for a code our data lacks (lib/scan/off.ts OFF_API: that path only);
           // the service worker keeps 保存した場所's photos (caches.ts isPlacePic: Google's lh3 grass-cs path only)
-          'connect-src': ['self', 'https://world.openfoodfacts.org/api/v2/product/', 'wss://island-fund-relay.island-fund-relay.workers.dev', 'https://island-fund-relay.island-fund-relay.workers.dev', 'https://gym-bot.island-fund-relay.workers.dev', 'https://its-bot.island-fund-relay.workers.dev', 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json', 'https://tiles.openfreemap.org', 'https://basemap.nationalmap.gov', 'https://cyberjapandata.gsi.go.jp', 'https://lh3.googleusercontent.com/grass-cs/', 'blob:'],
+          'connect-src': ['self', 'https://world.openfoodfacts.org/api/v2/product/', RELAY_SOCKET, RELAY_ORIGIN, GYM_ORIGIN, ITS_ORIGIN, 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json', 'https://tiles.openfreemap.org', 'https://basemap.nationalmap.gov', 'https://cyberjapandata.gsi.go.jp', 'https://lh3.googleusercontent.com/grass-cs/', 'blob:'],
           // the tent's models carry their textures inside (three.js decodes them from blob: URLs); a member's chain
           // menus show Kalori's pictures hotlinked (lib/food/images.ts kaloriImg); English Study's thumbnails are YouTube's own
           // stills, hotlinked (lib/english/components/Thumb.svelte; no referrer); 英語すごろく's 絵 are Google's Noto Emoji,
           // hotlinked from its CDN (lib/sugoroku/pictures.ts: that path only); 保存した場所's photos are Google's (contract
           // picUrl: the lh3 grass-cs path only); トレイル's photos are the relay's (components/hiking/photos.svelte.ts: its
           // /himg/ path only)
-          'img-src': ['self', 'data:', 'blob:', 'https://assets.kalori.jp', 'https://i.ytimg.com', 'https://fonts.gstatic.com/s/e/notoemoji/', 'https://lh3.googleusercontent.com/grass-cs/', 'https://island-fund-relay.island-fund-relay.workers.dev/himg/'],
+          'img-src': ['self', 'data:', 'blob:', 'https://assets.kalori.jp', 'https://i.ytimg.com', 'https://fonts.gstatic.com/s/e/notoemoji/', 'https://lh3.googleusercontent.com/grass-cs/', `${RELAY_ORIGIN}/himg/` as const],
           // the hourly music plays from blob: URLs (lib/sound/engine.ts), and the first tap's silent unlock clip
           'media-src': ['self', 'blob:'],
           // English Study's clips: YouTube's privacy-enhanced embed (lib/english/player.svelte.ts, driven over

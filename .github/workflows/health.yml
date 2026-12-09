@@ -28,6 +28,10 @@ concurrency:
   group: health
   cancel-in-progress: false
 
+# the relay's origin (app/src/lib/config/origins.ts RELAY_ORIGIN)
+env:
+  RELAY: https://island-fund-relay.island-fund-relay.workers.dev
+
 jobs:
   health:
     runs-on: ubuntu-latest
@@ -46,7 +50,7 @@ jobs:
           SIMULATE: ${{ inputs.simulate }}
         run: |
           [ "$SIMULATE" != relay_down ] || { echo "::error::simulated: the relay taken as down (a test of the alert)"; exit 1; }
-          relay=https://island-fund-relay.island-fund-relay.workers.dev
+          relay=$RELAY
           body=$(curl -sS --max-time 30 "$relay/health")
           echo "$body" > "$RUNNER_TEMP/health.json"
           echo "$body" | head -c 300; echo
@@ -65,7 +69,7 @@ jobs:
           v=$(curl -sS --max-time 30 "$site/_app/version.json?t=$(date +%s)" | jq -r '.version // empty')
           [ -n "$v" ] || { echo "::error::$site/_app/version.json did not answer (docs/ops/runbook.md §1)"; exit 1; }
           curl -sSI --max-time 30 "$site/" | grep -qi '^content-security-policy:.*frame-ancestors' || { echo "::error::$site has no CSP header (docs/ops/runbook.md §1)"; exit 1; }
-          cors=$(curl -sS --max-time 30 -o /dev/null -D - -H "Origin: $site" -H 'Content-Type: text/plain' --data '{"action":"health"}' https://island-fund-relay.island-fund-relay.workers.dev/api | grep -i '^access-control-allow-origin:' | tr -d '\r' | awk '{print $2}')
+          cors=$(curl -sS --max-time 30 -o /dev/null -D - -H "Origin: $site" -H 'Content-Type: text/plain' --data ' {"action":"health"}' "$RELAY/api" | grep -i '^access-control-allow-origin:' | tr -d '\r' | awk '{print $2}')
           [ "$cors" = "$site" ] || { echo "::error::the relay's /api doesn't allow $site (ALLOWED_ORIGINS, docs/backend.md)"; exit 1; }
           echo "site $v, with its CSP; the relay allows its origin"
 
@@ -113,7 +117,7 @@ jobs:
           [ "$SITE_UP" = success ] || down="${down:+$down; }site_down: the site, its CSP or the relay's CORS for it failed (runbook §1)"
           if [ -z "$HEALTH_TOKEN" ]; then echo "::warning::no HEALTH_TOKEN secret: the log's alert is off (docs/ops/observability.md)"
           else
-          s=$(curl -sS --max-time 30 -H "Authorization: Bearer $HEALTH_TOKEN" https://island-fund-relay.island-fund-relay.workers.dev/health/log)
+          s=$(curl -sS --max-time 30 -H "Authorization: Bearer $HEALTH_TOKEN" "$RELAY/health/log")
           if ! echo "$s" | jq -e '.ok == true' > /dev/null; then
             echo "::error::/health/log did not answer: $(echo "$s" | head -c 200)"; down="${down:+$down; }log_down: /health/log did not answer"
           else

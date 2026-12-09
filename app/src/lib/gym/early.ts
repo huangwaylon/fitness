@@ -7,9 +7,6 @@
 // The key leaves `__gymEarly` as its read is taken; nothing here logs.
 import { KEY_RE, TAB } from './linkKey.ts';
 
-/** The gym Worker's origin (status.ts GYM_URL: VITE_GYM_URL overrides it; scripts/headers.ts does the same). */
-export const GYM_ORIGIN = 'https://gym-bot.island-fund-relay.workers.dev';
-
 interface Early { u: string; k?: string; s?: Promise<Response>; c?: Promise<Response> }
 type EarlyWindow = Window & { __gymEarly?: Early };
 

@@ -35,7 +35,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BOOT_WATCH_JS } from '../src/lib/ui-state/bootWatch.ts';
-import { GYM_ORIGIN, gymEarlyJs } from '../src/lib/gym/early.ts';
+import { gymEarlyJs } from '../src/lib/gym/early.ts';
+import { GYM_ORIGIN } from '../src/lib/config/origins.ts';
 import { MONEY_SKELETON } from '../src/lib/components/finance/skeleton.ts';
 
 const root = join(import.meta.dirname, '..', 'build-pages');

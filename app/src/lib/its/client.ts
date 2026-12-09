@@ -14,9 +14,8 @@ import {
 import { errCode, memberCall } from '#lib/bots/memberCall.ts';
 import { isRec, numOrNull, strOrNull, strs } from '#lib/contract/guards.ts';
 import { log } from '#lib/sync/log.ts';
+import { ITS_ORIGIN } from '#lib/config/origins.ts';
 
-/** The Worker's origin (the CSP's connect-src names it: vite.config.ts). */
-const ITS_ORIGIN = 'https://its-bot.island-fund-relay.workers.dev';
 /** The Worker's origin; VITE_ITS_URL overrides it (empty = ボット's 保養所 tab hidden), as GYM_URL does. */
 export const ITS_URL: string = (import.meta.env?.VITE_ITS_URL as string | undefined) ?? ITS_ORIGIN;
 
