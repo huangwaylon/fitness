@@ -5,10 +5,11 @@
 import type { L } from '#lib/contract/pack.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { overCaps, TOTAL_CAP_BYTES, type Plan, type Source } from './plan.ts';
-import { deleteArea, readManifest, saveArea, type Manifest } from './save.ts';
+import { deleteArea, readManifest, saveArea, savedIds, type Manifest } from './save.ts';
 import { quiet } from '#lib/quiet.ts';
 import { log } from '#lib/sync/log.ts';
 import { staticUrl } from '#lib/staticUrl.ts';
+import { heldFor, type HeldAct } from '#lib/held.ts';
 
 interface Entry {
   name: L;
@@ -86,10 +87,13 @@ class Areas {
     return n;
   }
 
-  /** Each listed area's cache still there (and its manifest's numbers): once per page. */
+  /** Each listed area's cache still there (and its manifest's numbers), and a cache no longer listed let go (a 削除 as
+   *  the page went: unlisted at once, its cache's deletion cut off): once per page. */
   async refresh(): Promise<void> {
     if (this.checked || typeof caches === 'undefined') return;
     this.checked = true;
+    // (a save lists its area before its cache is made: one listed now is never let go)
+    for (const id of await savedIds(caches).catch(() => [])) if (!this.list[id]) void deleteArea(caches, id).catch(() => false);
     const gone: Record<string, true> = {};
     for (const id of Object.keys(this.list)) {
       if (this.job?.id === id) continue;
@@ -164,33 +168,17 @@ class Areas {
     this.abort?.abort();
   }
 
-  /** An area deleted at once to the eye, its tiles kept for `ms` (the banner's 取り消す: undo; hold, the banner held:
-   *  ui-state/toast.svelte.ts undoBanner), then removed. A save running for it stops first. */
-  removeHeld(id: string, ms: number): { ok: true; undo: () => boolean; hold: (ms: number | null) => number } {
+  /** An area deleted at once to the eye, its tiles kept for `ms` (the banner's 取り消す: held.ts heldFor,
+   *  ui-state/toast.svelte.ts undoBanner; the page hiding deletes it then), then removed. A save running for it stops first. */
+  removeHeld(id: string, ms: number): HeldAct {
     if (this.job?.id === id) this.stop();
     this.held = { ...this.held, [id]: true };
     const unhold = () => {
       const { [id]: _, ...rest } = this.held;
       this.held = rest;
     };
-    let done = false;
-    const go = () => {
-      done = true;
-      void this.remove(id).finally(unhold);
-    };
-    let tm = setTimeout(go, ms);
-    const HOLD_MAX = 60_000;
-    return {
-      ok: true,
-      undo: () => (done ? false : (clearTimeout(tm), unhold(), true)),
-      hold: (h) => {
-        if (done) return 0;
-        clearTimeout(tm);
-        const g = h === null ? HOLD_MAX : Math.min(h, HOLD_MAX);
-        tm = setTimeout(go, g);
-        return g;
-      }
-    };
+    const h = heldFor(ms, () => void this.remove(id).finally(unhold));
+    return { ...h, undo: () => h.undo() && (unhold(), true) };
   }
 
   /** An area deleted; mid-save, the save stopped first and waited for (its last manifest write or read after the
@@ -202,10 +190,12 @@ class Areas {
       await this.running;
       this.removing = null;
     }
-    await deleteArea(caches, id).catch(() => false);
+    // (unlisted first: a delete as the page goes is kept though its cache's deletion may be cut off: refresh() ends it)
+    const del = deleteArea(caches, id).catch(() => false);
     delete this.list[id];
     delete this.gone[id];
     this.keep();
+    await del;
   }
 }
 

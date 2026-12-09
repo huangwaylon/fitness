@@ -81,8 +81,9 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
   await expect(tripsSheet(page).locator('[data-map-note="saved"]')).toHaveCount(0);
 
   // the trash: gone at once, 取り消す brings it back (its tiles kept, and never deleted after: 取り消す clicked, the
-  // pointer on the banner holding it, then from the keyboard, focused, VoiceOver's way); again, and once the banner
-  // ends it's freed, one deletion in all
+  // pointer on the banner holding it, then from the keyboard, focused, VoiceOver's way); again, 取り消す focused and the
+  // sheet closed with Esc: the banner keeps its time left (never the hold's minute) and as it ends the area's freed, one
+  // deletion in all
   await tripsSheet(page).locator('.nav.back')[how]();
   await tripsSheet(page).locator('[data-travel-tab="settings"]')[how]();
   await act(page, 'okinawa', 'delete')[how]();
@@ -100,10 +101,28 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved');
   await act(page, 'okinawa', 'delete')[how]();
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
+  await undo.focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   // (UNDO_MS: the banner's 4 s, then the cache let go)
+  await expect(page.locator('.banner')).toHaveCount(0, { timeout: 10_000 });
   await expect.poll(() => hasArea(page), { timeout: 10_000 }).toBe(false);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
   expect(await page.evaluate(() => (globalThis as { areaDels?: number }).areaDels)).toBe(1);
+
+  // saved again, deleted, and the page reloaded at once: unlisted as it went (never back after the reload), its cache
+  // let go then or when 設定 looks again (areas.refresh: WebKit cuts its deletion off with the page)
+  await fromMenu(page, 'travel', how);
+  await tripsSheet(page).locator('[data-travel-tab="settings"]')[how]();
+  await act(page, 'okinawa', 'save')[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved', { timeout: 30_000 });
+  await act(page, 'okinawa', 'delete')[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
+  await page.reload();
+  await fromMenu(page, 'travel', how); // (on 設定, the tab it was left on)
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
+  expect(await page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
+  await expect.poll(() => hasArea(page)).toBe(false);
 });
 
 test('stopped: 一部のみ, もう一度 goes on; offline: says why; a gone area forgotten without asking', async ({ page, context }, info) => {

@@ -2,6 +2,7 @@
 // listed, changed and deleted while connected; a 削除 held for its 取り消す first), every kind's shares in one list, and share / copy
 // (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
+import { heldFor, type HeldAct } from '#lib/held.ts';
 import type { ShareKind, SharePreset, ShareRow, ShareToday, ShareVisit } from '#lib/contract/share.ts';
 
 export const makeShare = (kind: ShareKind, days: SharePreset, label: string): Promise<ApiResult<{ row: ShareRow }>> =>
@@ -13,29 +14,14 @@ export const clearEnded = (): Promise<ApiResult<{ n: number }>> => post('share_c
 
 /** The shares whose 削除 is held (delHeld): a list read meanwhile leaves them out. */
 export const deleting = new Set<string>();
-/** A held 削除's longest hold (its banner touched or focused). */
-const HOLD_MAX_MS = 60_000;
-/** 削除 an ended share: held `ms` first (取り消す on the banner while held, and while it's touched: ui-state/toast.svelte.ts
- *  undoBanner), then `share_del {id}` sent, `done` with its answer (a refusal or offline: the caller puts it back). */
-export function delHeld(id: string, ms: number, done: (r: ApiResult<object>) => void): { ok: true; undo: () => boolean; hold: (ms: number | null) => number } {
+/** 削除 an ended share: held `ms` first (取り消す on the banner while held, and while it's touched; the page hiding
+ *  sends it then: held.ts heldFor, ui-state/toast.svelte.ts undoBanner), then `share_del {id}` sent, `done` with its answer (a
+ *  refusal or offline: the caller puts it back). */
+export function delHeld(id: string, ms: number, done: (r: ApiResult<object>) => void): HeldAct {
   deleting.add(id);
-  let over = false;
-  const go = () => {
-    over = true;
-    void post('share_del', { id }).then((r) => (deleting.delete(id), done(r)));
-  };
-  let tm = setTimeout(go, ms);
-  return {
-    ok: true,
-    undo: () => (over ? false : (clearTimeout(tm), deleting.delete(id), true)),
-    hold: (h) => {
-      if (over) return 0;
-      clearTimeout(tm);
-      const g = h === null ? HOLD_MAX_MS : Math.min(h, HOLD_MAX_MS);
-      tm = setTimeout(go, g);
-      return g;
-    }
-  };
+  // (keepalive: it may go as the page does)
+  const h = heldFor(ms, () => void post('share_del', { id }, { keepalive: true }).then((r) => (deleting.delete(id), done(r))));
+  return { ...h, undo: () => h.undo() && (deleting.delete(id), true) };
 }
 
 /** The catalog's t (passed in: the tests' own). */

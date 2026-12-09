@@ -6,7 +6,7 @@
 // (「一部のみ」, a retry). The plan's own files (a trail's net file) go into the same cache under their URL, asked again
 // as the tiles are; the worker answers them from there when it has no other copy (index.ts). Pure but for the injected
 // fetch and caches (save.test.ts runs it on fakes).
-import { OPENFREEMAP, SAVED_MANIFEST, SAVED_PREFIX, SAVE_HEADER, tileKey } from '../../service-worker/caches.ts';
+import { OPENFREEMAP, SAVED_MANIFEST, SAVED_PREFIX, SAVE_HEADER, isSavedArea, tileKey } from '../../service-worker/caches.ts';
 import type { Plan, Source } from './plan.ts';
 import { quiet } from '#lib/quiet.ts';
 
@@ -240,3 +240,5 @@ export async function saveArea(plan: Plan, d: SaveDeps, onProgress: (p: Progress
 
 /** The area's cache gone (its tiles and manifest). */
 export const deleteArea = (store: Store, id: string): Promise<boolean> => store.delete(cacheOf(id));
+/** Every area with a cache on the phone, listed or not (areas.svelte.ts refresh: an unlisted one let go). */
+export const savedIds = async (store: Pick<CacheStorage, 'keys'>): Promise<string[]> => (await store.keys()).filter(isSavedArea).map((n) => n.slice(SAVED_PREFIX.length));

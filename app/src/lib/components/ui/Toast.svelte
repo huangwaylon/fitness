@@ -119,10 +119,19 @@
     addEventListener('resize', place);
     return () => { cancelAnimationFrame(f); clearInterval(tick); clearTimeout(calm); removeEventListener('resize', place); };
   });
-  const hold = (on: boolean) => () => onhold?.(on);
+  /** Held by the pointer or the focus on it. Unmounted held (its sheet closed by Esc with 取り消す focused: no focusout
+   *  comes), it's let go, so the banner re-hosted keeps its time left, never the hold's minute. */
+  let held = false;
+  const setHeld = (on: boolean) => {
+    if (held === on) return;
+    held = on;
+    onhold?.(on);
+  };
+  const hold = (on: boolean) => () => setHeld(on);
+  $effect(() => () => setHeld(false));
   /** Focus leaving the banner altogether (not moving between its two buttons). */
   function blur(e: FocusEvent) {
-    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) onhold?.(false);
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setHeld(false);
   }
 </script>
 

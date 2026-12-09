@@ -37,9 +37,10 @@ export function configureTransport(o: { fetch?: typeof fetch; url?: string }): v
 
 const KNOWN: ApiError[] = ['unauthorized', 'forbidden', 'busy', 'unavailable', 'bad_request', 'too_large'];
 
-/** The actions sent again once at once when the phone came back with one in flight (`resumed`): the reads, and the
- *  queue's events (the record acks a repeat of an id as a duplicate). Not the share ops that make or change a link. */
-const AGAIN_ON_RESUME = new Set(['snapshot', 'events', 'whoami', 'share_list', 'share_visits']);
+/** The actions sent again once at once when the phone came back with one in flight (`resumed`): the reads, the
+ *  queue's events (the record acks a repeat of an id as a duplicate) and a share's delete (one no longer there is ok:
+ *  sent as the page hid, shares/api.ts delHeld). Not the share ops that make or change a link. */
+const AGAIN_ON_RESUME = new Set(['snapshot', 'events', 'whoami', 'share_list', 'share_visits', 'share_del']);
 
 /**
  * The requests in flight, each with whether the page was hidden since it went. iOS freezes a hidden page's requests

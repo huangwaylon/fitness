@@ -5,12 +5,12 @@
 //   write() / merge() / save() / cancel() / pick()
 import { tick } from 'svelte';
 import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
+import { heldFor, type HeldAct } from '#lib/held.ts';
 import { t } from '#lib/i18n/index.ts';
 import { board } from './board.svelte.ts';
 
 /** How long a pick can still be taken back (its banner's life). */
 const PICK_MS = UNDO_MS;
-const HOLD_MS = 60_000;
 
 export const pad = $state({
   editing: false,
@@ -54,43 +54,30 @@ export async function save(): Promise<void> {
   if (!board.conflict) toasts.show(t('wed.note.saved'), 2000, { low: true });
 }
 
-let timer: ReturnType<typeof setTimeout> | null = null;
+/** The pick waiting out its banner (heldFor): saved as it ends, the sheet closes or the page hides. */
+let held: HeldAct | null = null;
 /** The held version's `at` when the pick was made: the save is from it, so the other phone settling the crossing
  *  meanwhile crosses it again (both shown) rather than the pick being lost. */
 let pickedFrom: number | null = null;
 function settle() {
   const md = pad.picked, at = pickedFrom;
-  undo();
+  held = null;
+  pad.picked = null;
   if (md !== null && at !== null) board.saveNote(md, at);
 }
-function undo() {
-  if (timer) clearTimeout(timer);
-  timer = null;
-  pad.picked = null;
-}
-const arm = (ms: number) => {
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(settle, ms);
-};
 
 /** これにする: shown at once, saved when its banner goes (とりけす: both versions again). */
 export function pick(md: string): void {
-  if (pad.picked !== null) settle();
+  held?.hold(0);
   const at = board.conflict?.current.at;
   if (at === undefined) return;
   pad.picked = md;
   pickedFrom = at;
-  arm(PICK_MS);
-  toasts.show(t('wed.note.picked'), PICK_MS, {
-    action: { label: t('common.undo'), run: undo },
-    // the banner held while it's touched (a minute at most) and let go: the save waits with it; dismissed: saved now
-    hold: (ms) => {
-      if (ms === 0) settle();
-      else arm(ms ?? HOLD_MS);
-      return ms ?? HOLD_MS;
-    }
-  });
+  // the banner held while it's touched (a minute at most) and let go: the save waits with it; dismissed: saved now
+  const h = (held = heldFor(PICK_MS, settle));
+  const undo = () => void (h.undo() && ((held = null), (pad.picked = null)));
+  toasts.show(t('wed.note.picked'), PICK_MS, { action: { label: t('common.undo'), run: undo }, hold: h.hold });
 }
 
 /** The sheet closing: a pick waiting on its banner is saved now. */
-export const flush = (): void => void (pad.picked !== null && settle());
+export const flush = (): void => void held?.hold(0);

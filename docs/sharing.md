@@ -58,7 +58,7 @@ page (✕ back to it), a new share starting on its kind. Anyone paired, the gues
 online only. At the top, small: 今日の閲覧 n / 5000. The live shares a card each (kind, name, what it shows in one
 line, who and until when, 閲覧 n回), the ended ones under a fold. ⋯: 共有… · コピー (the link `https://umeway.github.io/#<token>`,
 every kind's) · 期限を変更 · 名前を変更 · 無効にする (取り消す on the snackbar; its notices, コピーしました or a failure, docked there too: `low`, never on the title bar); an
-ended one's 有効にする · 期限を変更 · 削除 (取り消す: sent as the snackbar ends, `delHeld`); the fold's 終了した共有を全部削除 a
+ended one's 有効にする · 期限を変更 · 削除 (取り消す: sent as the snackbar ends or the page hides, `delHeld`); the fold's 終了した共有を全部削除 a
 confirm. 新しい共有: the kind (旅行 · トレイル,
 nothing picked inside it), 名前（任意）, 有効期限 (1年 first), 作成. One spelling: 共有 for the thing; リンク only for the URL.
 

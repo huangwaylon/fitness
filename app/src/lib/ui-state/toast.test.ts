@@ -20,8 +20,17 @@ const src = readFileSync(new URL('./toast.svelte.ts', import.meta.url), 'utf8');
 const js = (await transformWithOxc(src, 'toast.svelte.ts', { lang: 'ts' })).code;
 // (the catalog's t a stand-in: the copied module can't resolve #lib from the temp dir)
 writeFileSync(join(dir, 'i18n.mjs'), 'export const t = (k) => k;');
-writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', filename: 'toast.svelte.js' }).js.code.replaceAll("'svelte/internal/client'", JSON.stringify(runtime)).replace(/from ["']svelte["']/g, `from ${JSON.stringify(runtime)}`).replace(/from ["']#lib\/i18n\/index\.ts["']/, "from './i18n.mjs'"));
-const [{ Toasts }, $] = (await Promise.all([import(/* @vite-ignore */ pathToFileURL(join(dir, 'toast.mjs')).href), import(/* @vite-ignore */ runtime)])) as [{ Toasts: typeof ToastsT }, Client];
+// (held.ts by its file: the test's own import of it the same module)
+const heldUrl = new URL('../held.ts', import.meta.url).href;
+writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', filename: 'toast.svelte.js' }).js.code.replaceAll("'svelte/internal/client'", JSON.stringify(runtime)).replace(/from ["']svelte["']/g, `from ${JSON.stringify(runtime)}`).replace(/from ["']#lib\/i18n\/index\.ts["']/, "from './i18n.mjs'").replace(/from ["']#lib\/held\.ts["']/, `from ${JSON.stringify(heldUrl)}`));
+// (the page's events caught: the modules listen at their load)
+const on: Record<string, (() => void)[]> = {};
+vi.stubGlobal('addEventListener', (type: string, f: () => void) => (on[type] ??= []).push(f));
+const pagehide = () => on.pagehide?.forEach((f) => f());
+type Mod = Pick<typeof import('./toast.svelte.ts'), 'toasts'> & { Toasts: typeof ToastsT };
+const [{ Toasts, toasts }, { heldFor }, $] = (await Promise.all([
+  import(/* @vite-ignore */ pathToFileURL(join(dir, 'toast.mjs')).href), import(/* @vite-ignore */ heldUrl), import(/* @vite-ignore */ runtime)
+])) as [Mod, typeof import('../held.ts'), Client];
 
 describe('the banner from an effect', () => {
   it('a show() inside an effect runs it once, an undo showing or not (no loop on the banner it sets)', () => {
@@ -123,5 +132,24 @@ describe('取り消す taken (Toast.svelte: the action run, then the banner dism
     t.show('三つ目', 4000, { action: { label: '取り消す', run: () => {} } });
     expect([b.mock.calls, t.current?.text]).toEqual([[], '三つ目']);
     t.dismiss();
+  });
+});
+
+describe('the page hiding (held.ts: an act held in memory done then)', () => {
+  it('its banner goes with its 取り消す; a queued act’s banner stays (the queue keeps its window)', () => {
+    vi.useFakeTimers();
+    try {
+      const go = vi.fn(), queued = vi.fn((ms: number | null) => ms ?? 60_000);
+      const shown = heldFor(4000, go);
+      toasts.show('消しました', 4000, { action: { label: '取り消す', run: () => shown.undo() }, hold: shown.hold });
+      pagehide();
+      expect([go.mock.calls.length, toasts.current]).toEqual([1, null]);
+      toasts.show('買いました', 4000, { action: { label: '取り消す', run: () => {} }, hold: queued });
+      pagehide();
+      expect([toasts.current?.text, queued.mock.calls]).toEqual(['買いました', []]);
+      toasts.dismiss();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

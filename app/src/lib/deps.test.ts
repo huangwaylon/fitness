@@ -8,7 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 const LIB = import.meta.dirname;
 const DOMAIN = ['types', 'contract', 'time', 'config', 'scoring', 'model'];
 /** Leaves that import nothing but the pure contract (their own allow-list empty or ['contract']): any folder may import them. */
-const FREE = ['math', 'quiet', 'once', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter', 'photo'];
+const FREE = ['math', 'quiet', 'once', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter', 'photo', 'held'];
 
 const ALLOW: Record<string, string[]> = {
   types: [],
@@ -32,6 +32,8 @@ const ALLOW: Record<string, string[]> = {
   photo: ['contract'],
   // emitter.ts: a fan-out (listeners told of each value)
   emitter: [],
+  // held.ts: an act held in memory for its undo banner, done as the page hides
+  held: [],
   // standalone.ts: whether the app runs from the Home Screen
   standalone: [],
   packPlan: [],

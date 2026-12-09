@@ -16,7 +16,8 @@ vi.mock('./save.ts', () => ({
     return { bytes: 1, done: true, at: 0, tileVersion: null };
   },
   readManifest: async (_s: unknown, id: string) => (fake.disk.has(id) ? { bytes: 5, done: false, at: 0, tileVersion: null } : null),
-  deleteArea: async (_s: unknown, id: string) => (fake.deleted.push(id), fake.disk.delete(id))
+  deleteArea: async (_s: unknown, id: string) => (fake.deleted.push(id), fake.disk.delete(id)),
+  savedIds: async () => [...fake.disk]
 }));
 import { areas, saveReport, saveWhy } from './areas.svelte.ts';
 import { cleanData } from '#lib/contract/log.ts';
@@ -76,5 +77,19 @@ describe('the log\'s offline.save', () => {
     expect(saveWhy(new DOMException('full', 'QuotaExceededError'), false)).toBe('quota');
     expect(saveWhy(new TypeError('Load failed'), false)).toBe('net');
     expect(saveWhy('?', false)).toBe('other');
+  });
+});
+
+describe('areas.refresh', () => {
+  it('a listed area’s cache gone: listed as gone; a cache no longer listed (deleted as the page went) let go', async () => {
+    vi.stubGlobal('caches', {});
+    fake.deleted.length = 0;
+    fake.disk.clear();
+    fake.disk.add('kept').add('orphan');
+    const entry = { name: { ja: 'x', en: 'x' }, source: 'ofm', bytes: 1, at: 0, done: true, tileVersion: null } as never;
+    areas.list = { kept: entry, evicted: entry };
+    await areas.refresh();
+    await vi.waitFor(() => expect(fake.deleted).toEqual(['orphan']));
+    expect([areas.state('kept').k, areas.state('evicted').k]).toEqual(['partial', 'gone']);
   });
 });
