@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lastSyncLine, monthLabel, SYNC_LATE_MS, weekdayOf } from './format.ts';
+import { lastSyncLine, monthHeading, monthLabel, monthName, SYNC_LATE_MS, weekdayOf } from './format.ts';
 import { i18n, setLocale } from './index.ts';
 
 // Tokyo is UTC+9: 2026-10-31T06:24Z = 15:24 JST on 10/31.
@@ -18,14 +18,24 @@ describe('lastSyncLine (the tree popup)', () => {
   });
 });
 
-describe('monthLabel (one spelling: health, 記録, けっこんしき)', () => {
+describe('monthLabel, monthName and monthHeading (one spelling: health, 記録, けっこんしき, お金)', () => {
   it('ja: 2027年3月, 3月; en: Mar 2027, Mar, a heading March 2027', async () => {
     setLocale('ja');
     expect([monthLabel('2027-03-14'), monthLabel('2027-03', { year: false }), monthLabel('2027-03', { long: true })]).toEqual(['2027年3月', '3月', '2027年3月']);
+    expect([monthName(3), monthName(12, { long: true })]).toEqual(['3月', '12月']);
     setLocale('en');
     await vi.waitUntil(() => i18n.locale === 'en');
     expect([monthLabel('2027-03-14'), monthLabel('2027-09', { year: false }), monthLabel('2027-03', { long: true }), monthLabel('2027-03', { year: false, long: true })]).toEqual(['Mar 2027', 'Sep', 'March 2027', 'March']);
+    expect([monthName(3), monthName(12, { long: true })]).toEqual(['Mar', 'December']);
     expect(weekdayOf('2026-11-09', 'ja')).toBe('月');
+    setLocale('ja');
+  });
+  it('お金’s heading (MonthNav, 定期’s hint): the name in full, the year when it isn’t this one’s', async () => {
+    setLocale('ja');
+    expect([monthHeading('2026-11', '2026-12'), monthHeading('2025-11', '2026-12')]).toEqual(['11月', '2025年11月']);
+    setLocale('en');
+    await vi.waitUntil(() => i18n.locale === 'en');
+    expect([monthHeading('2026-11', '2026-12'), monthHeading('2025-11', '2026-12')]).toEqual(['November', 'November 2025']);
     setLocale('ja');
   });
 });

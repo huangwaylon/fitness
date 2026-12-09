@@ -99,7 +99,7 @@ browser only. The core is `lib/finance/import/`: `prepare` once per file, `apply
   `pending`, `differs` (its entry deleted or of other yen, or a balance moved inside a same-day same-yen group),
   `missing` (stored, absent from the file's days: marked `gone`), `bad` (unreadable, or past a chain break). After a
   break nothing goes in, and no line is marked missing; nor for an account not `complete`.
-- **Precedence** (`suggest.ts PRECEDENCE`, the one statement of it). A new or pending line takes the first step that
+- **Precedence** (`suggest.ts PRECEDENCE`). A new or pending line takes the first step that
   applies: `settle` → `transfer` → `recurLink` → `recurRecord` → `lookAlike` → `refund` → `rule` → `past`. The look
   windows are `WINDOWS` (`settle`, `lookAlike`, `recur`, `refund`). No step: left out, personal for money out, not
   spending for money in. The category: the step's, else the merchant's last; only ever one of Settings'.
@@ -162,7 +162,7 @@ rows, `&as=G` the guest.
 お金の管理 (`desk/DeskApp.svelte`, `deskStore.svelte.ts`, its own chunk): mouse and keyboard, online only, English.
 - **Tabs:** Entries, Recurring, Import, Bank, Settings, History (the tab in the URL). Top bar: the balance, and on
   Entries Undo, Add expense, Settle up, Export (CSV, TSV, XLSX), Edit.
-- **View only until Edit:** grids open cells only in Edit (⌘E); Done, ⌘E or `IDLE_MS` idle ends it. Dialogs, Import,
+- **View only until Edit** (⌘E): Done, ⌘E or `IDLE_MS` idle ends it. Dialogs, Import,
   Recurring and Settings write either way. Add expense is ✕ + its verb (typed: closing asks); a bulk or grid change
   is a confirm (Cancel + the verb, no ✕).
 - **Entries** (`EntryTable.svelte`): a spreadsheet grid with running balances; a refused value keeps its editor
@@ -170,14 +170,14 @@ rows, `&as=G` the guest.
 - **Batches** (`batches.ts`, `lib/finance/ops.ts`): any change is ONE `events` group, all or none, at most `BATCH_MAX`
   ops, previewed with its balance move. ⌘Z sends the inverse, skipping slots changed since.
 - **Recurring** (`RecurPanel.svelte`): every cost and a 12-month grid; a due fixed month recorded with a click.
+  Month heads: `monthLabel` (Japanese would read 2027年1月, was 1月 2027).
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`): the owner's lines with status (shared with its split, personal, not
   spending, pending); filtered **Not shared** by default; a month's totals by status and category. In Edit lines
   become shared, personal, not spending or pending, one group each.
 - **Settings** (`ConfigPanel.svelte`, `RulesPanel.svelte`): categories, default split, frequent memos, アクセントカラー,
   import rules. ONE edit model: Save sends what changed (the rules' op before the config's), Revert drops both; another
-  tab asks first while it's unsaved. A
-  category renamed or removed offers to move its rows (`catMove.ts`: entries, costs, my lines, rules), counted, in
-  the same save.
+  tab asks first while unsaved. A category renamed or removed offers to move its rows (`catMove.ts`: entries,
+  costs, my lines, rules), counted, in the same save.
 
 ## History
 `components/finance/history.ts`: a change per row, fields before → after; a group (`g`) is one line named by its kind

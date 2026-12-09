@@ -1,12 +1,10 @@
 // お金's screens' pure logic (the island's sheet, the /money app, parts of the desk): people, titles, dates, the cost
-// form, the donut. The money itself is lib/finance/'s. i18n keys come back with their params. Pure, but for
-// monthHeading (the app's language).
+// form, the donut. The money itself is lib/finance/'s. i18n keys come back with their params. Pure.
 import { FIN_DESC, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
-import { parseDay, percentBp } from '#lib/finance/money.ts';
+import { parseDay } from '#lib/finance/money.ts';
 import { sameData } from '#lib/contract/sameData.ts';
-import { monthLabel } from '#lib/i18n/format.ts';
 import { defaultSplitFor, percentOf, shareFor } from '#lib/finance/split.ts';
-import { draftYen, EVEN, savedShare, toSplit, type Split } from './entryDraft.ts';
+import { draftYen, EVEN, savedShare, splitOfText, toSplit, type Split } from './entryDraft.ts';
 import type { PersonId } from '#lib/types.ts';
 
 /** The two people's names (their villagers'). */
@@ -54,11 +52,6 @@ function dtf(locale: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat
 }
 const utc = (d: string): Date => new Date(`${d}T00:00:00Z`);
 
-/** A month `YYYY-MM` as お金's heading (MonthNav, 定期's hint), in the app's language: 「11月」 / "November", with the year
- *  when it isn't `thisMonth`'s (「2025年11月」 / "November 2025"). */
-export const monthHeading = (month: string, thisMonth: string): string =>
-  monthLabel(month, { year: month.slice(0, 4) !== thisMonth.slice(0, 4), long: true });
-
 /** A day's heading: 今日, 昨日, else 「8月5日(水)」 (the year too when it isn't today's). */
 export function dayLabel(d: string, today: string, labels: { today: string; yesterday: string }, locale = 'ja'): string {
   if (d === today) return labels.today;
@@ -71,9 +64,9 @@ export function dayLabel(d: string, today: string, labels: { today: string; yest
 /** A question before a destructive write (ConfirmSheet, over the sheet it came from): its title the question. */
 export type Ask = { title: string; body: string; verb: string; onyes: () => void };
 
-/** The template form as typed, the phone's (TemplateForm) and the desk's (desk/RecurPanel): `held` the split (the
- *  desk's percent box through heldOfShare); `months`, `from` and `to` (blank: keeps going) the desk's (the phone's
- *  form carries them untouched). */
+/** The template form as typed, the phone's (TemplateForm) and the desk's (desk/RecurPanel): `held` the phone's split
+ *  control (the desk's form has none: its percent box goes through heldOfShare at save); `months`, `from` and `to`
+ *  (blank: keeps going) the desk's (the phone's form carries them untouched). */
 export interface TplDraft {
   desc: string;
   amt: string;
@@ -91,11 +84,8 @@ export const tplDraftOf = (t: FinTemplate, config: Pick<FinConfig, 'split'>): Tp
 });
 /** The desk's percent box as the split: blank follows the payer's default (`configured`), else the payer's share as
  *  typed (`60`, `33.33`, `60%`); null for junk. */
-export function heldOfShare(text: string, configured: number): Split | null {
-  if (!text.trim()) return toSplit(null, configured);
-  const bp = percentBp(text);
-  return bp === null ? null : toSplit(bp);
-}
+export const heldOfShare = (text: string, configured: number): Split | null =>
+  text.trim() ? splitOfText(text) : toSplit(null, configured);
 /** A new cost: mine, from this month, every month, on the 1st, following the default split. */
 export const newTemplate = (id: string, me: PersonId, month: string, config: Pick<FinConfig, 'cats'>): FinTemplate =>
   ({ id, desc: '', cat: config.cats[0] ?? '', payer: me, amt: null, ps: null, months: [], day: 1, from: month, to: null });

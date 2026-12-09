@@ -7,7 +7,8 @@
   import { isRetired, recurringRows, type Ids } from '#lib/finance/recurring.ts';
   import { t } from '#lib/i18n/index.ts';
   import FinIcon from './FinIcon.svelte';
-  import { monthHeading, type People } from './view.ts';
+  import type { People } from './view.ts';
+  import { monthHeading } from '#lib/i18n/format.ts';
 
   interface Props {
     templates: readonly FinTemplate[];

@@ -99,9 +99,9 @@ export function wordsOf(s: string): string[] {
     .filter(Boolean);
 }
 
-/** Two lists of words (or letters) aligned by their edit distance: which of each the other keeps, and the distance
- *  (`dist`: the words dropped, added or changed). `lcs`: no word changes, only drops and adds (the most words kept in
- *  order; a changed word counts 2). A tie keeps the later of two words. */
+/** Two lists of tokens aligned by their edit distance (any tokens, not only words: sugoroku/speak.ts aligns letters):
+ *  which of each the other keeps, and the distance (`dist`: the tokens dropped, added or changed). `lcs`: no changes,
+ *  only drops and adds (the most tokens kept in order; a change counts 2). A tie keeps the later of two tokens. */
 export function alignWords(a: readonly string[], b: readonly string[], o: { lcs?: boolean } = {}): { keepA: boolean[]; keepB: boolean[]; dist: number } {
   const change = o.lcs ? 2 : 1;
   const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));

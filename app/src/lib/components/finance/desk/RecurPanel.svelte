@@ -6,7 +6,7 @@
   import { formatYen } from '#lib/finance/money.ts';
   import { instanceDraft, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
-  import { heldOfShare, newTemplate, templateOf, templateProblem, tplDraftOf } from '../view.ts';
+  import { heldOfShare, newTemplate, templateOf, templateProblem, tplDraftOf, type TplDraft } from '../view.ts';
   import { amountMessage, draftYen, shareText } from '../entryDraft.ts';
   import { defaultSplitFor } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
@@ -43,9 +43,12 @@
   let editing = $state<FinTemplate | null>(null);
   /** A new cost (view.ts newTemplate, as the phone's). */
   const blank = (id = '') => newTemplate(id, me, month, config);
-  /** The form of a cost, or a new one (view.ts TplDraft, as the phone's), and its percent box: the payer's share,
-   *  exact (blank: the default). */
-  const draftOf = (t: FinTemplate | null) => tplDraftOf(t ?? blank(), config);
+  /** The form of a cost, or a new one (view.ts TplDraft, as the phone's, but for its split control), and its percent
+   *  box, the split's one source: the payer's share, exact (blank: the default). */
+  function draftOf(t: FinTemplate | null): Omit<TplDraft, 'held'> {
+    const { held: _, ...d } = tplDraftOf(t ?? blank(), config);
+    return d;
+  }
   let f = $state(draftOf(null));
   let share = $state('');
   /** The amount Save refused (its message shows while the box still holds it, as every form's). */

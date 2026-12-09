@@ -2,10 +2,9 @@
 // meta, the labels, the split control's transitions and what it saves, the template drafts in and out, the
 // donut's slices, and the entries' identity kept across folds.
 import { describe, expect, it } from 'vitest';
-import { applyLocale } from '#lib/i18n/state.svelte.ts';
 import { FIN_DESC, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
 import {
-  dayLabel, donutSlices, entryKeeper, heldOfShare, metaOf, monthHeading, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
+  dayLabel, donutSlices, entryKeeper, heldOfShare, metaOf, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
 } from './view.ts';
 import { draftYen, nextSplit, savedShare, shownSplit, splitAtPercent, toSplit } from './entryDraft.ts';
 
@@ -40,15 +39,6 @@ describe('labels', () => {
     expect(dayLabel('2026-12-31', '2027-01-01', L)).toBe('昨日');
     expect(dayLabel('2026-08-05', '2026-11-28', L)).toBe('8月5日(水)');
     expect(dayLabel('2025-08-05', '2026-11-28', L)).toBe('2025年8月5日(火)');
-  });
-  it('the month heading in the app’s language (/money’s 言語): the name in full, the year when it isn’t this one’s', () => {
-    expect([monthHeading('2026-11', '2026-12'), monthHeading('2025-11', '2026-12')]).toEqual(['11月', '2025年11月']);
-    applyLocale('en');
-    try {
-      expect([monthHeading('2026-11', '2026-12'), monthHeading('2025-11', '2026-12')]).toEqual(['November', 'November 2025']);
-    } finally {
-      applyLocale('ja');
-    }
   });
 });
 
@@ -100,6 +90,12 @@ describe('the template form', () => {
     expect(Object.keys(out)).toEqual(['id', 'desc', 'cat', 'payer', 'amt', 'ps', 'months', 'day', 'from', 'to']);
     expect(templateOf(tpl, { ...d, to: '' }).to).toBeNull();
     expect(tplDraftOf({ ...tpl, to: '2026-12' }, cfg)).toMatchObject({ months: [1, 4], from: '2026-01', to: '2026-12' });
+  });
+  it('a deleted cost (`del`) saved as edited: its del kept, last, as the record has it', () => {
+    const gone = { ...tpl, del: 1765000000000 };
+    const out = templateOf(gone, { ...tplDraftOf(gone, cfg), desc: '家賃2' });
+    expect(out).toEqual({ ...tpl, desc: '家賃2', del: 1765000000000 });
+    expect(Object.keys(out)).toEqual(['id', 'desc', 'cat', 'payer', 'amt', 'ps', 'months', 'day', 'from', 'to', 'del']);
   });
   it('the desk’s percent box: blank follows the default (null saved), a share exact to its basis points, junk refused', () => {
     expect(savedShare(heldOfShare(' ', 8000)!)).toBeNull();

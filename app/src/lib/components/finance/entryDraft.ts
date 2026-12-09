@@ -121,10 +121,15 @@ export function draftShare(d: Pick<Draft, 'k' | 'payer' | 'held'>, config: Pick<
 /** A share as a percent box shows it, exact to its basis points (8000 → `80`, 3333 → `33.33`). */
 export const shareText = (bp: number): string => String(bp / 100);
 
-/** The share typed as a percent (`60`, `60%`, or to two decimals, `33.33`) set on the draft; null for junk. */
-export function withShareText<D extends Pick<Draft, 'held'>>(d: D, text: string): D | null {
+/** The share typed as a percent (`60`, `60%`, or to two decimals, `33.33`) as the split control; null for junk. */
+export function splitOfText(text: string): Split | null {
   const bp = percentBp(text);
-  return bp === null ? null : { ...d, held: toSplit(bp) };
+  return bp === null ? null : toSplit(bp);
+}
+/** The share typed (splitOfText) set on the draft; null for junk. */
+export function withShareText<D extends Pick<Draft, 'held'>>(d: D, text: string): D | null {
+  const held = splitOfText(text);
+  return held && { ...d, held };
 }
 
 /** The fields a save refuses, in the form's order: an amount not whole yen 1…1億, a date not on the calendar. */
