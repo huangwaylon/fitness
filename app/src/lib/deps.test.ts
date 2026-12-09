@@ -227,6 +227,9 @@ const SHEET_EDGES: Record<string, string[]> = {
   food: ['health'], health: ['food'], hiking: ['travel'], travel: ['hiking'],
   panel: ['look', 'wallet', 'kiroku'], sheets: ['wallet']
 };
+/** The charts 健康 and ごはん share (components/chart/) read of the sheets only けんこう's goals (a card's goal line, its
+ *  label and editor, a value's words) and ごはん's pictures for protein's and carbs' icons. */
+const CHART_READS = ['health/goals.ts', 'health/GoalEdit.svelte', 'food/pics/egg.webp', 'food/pics/rice.webp'];
 const subOf = (f: string) => relative(join(LIB, 'components'), f).split('/');
 const componentEdges = [...graph].flatMap(([f, to]) => {
   const [a, ...rest] = subOf(f);
@@ -245,6 +248,13 @@ describe('inside components/', () => {
     expect(bad.map((e) => `${e.file} → ${e.to}`)).toEqual([]);
     // (each edge listed still there: a gone one leaves the list)
     for (const [a, bs] of Object.entries(SHEET_EDGES)) for (const b of bs) expect(componentEdges.some((e) => e.a === a && e.b === b), `${a} → ${b}`).toBe(true);
+  });
+
+  it('the charts import of the sheets only けんこう’s goals and two of ごはん’s pictures', () => {
+    const reads = componentEdges.filter((e) => e.a === 'chart' && SHEETS.includes(e.b));
+    expect(reads.filter((e) => !CHART_READS.includes(e.to)).map((e) => `${e.file} → ${e.to}`)).toEqual([]);
+    // (each listed still read: a gone one leaves the list)
+    for (const to of CHART_READS) expect(reads.some((e) => e.to === to), to).toBe(true);
   });
 });
 

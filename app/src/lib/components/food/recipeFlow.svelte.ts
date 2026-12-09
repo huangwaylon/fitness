@@ -10,7 +10,8 @@ import { itemOf, recipeItem, type RecipeDraft } from './foodUi.ts';
 import { servingOnly, weighItem } from './portions.ts';
 import { held } from './dbHold.svelte.ts';
 import { isK, newKept, type FoodLevels, type LevelOf, type Picked } from './levels.ts';
-import { addedTo, said, undoable, type LogFlow } from './logFlow.svelte.ts';
+import { addedTo, said, undoable } from './banners.ts';
+import type { LogFlow } from './logFlow.svelte.ts';
 
 /** What the editors need of the meal log (Food.svelte). */
 export interface FoodFlowEnv {

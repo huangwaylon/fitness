@@ -1,4 +1,4 @@
-// いつもの's own update said once (Food.svelte, fresh.ts repeatPlan): the new repeat's row says 「11/20から新しい値で
+// いつもの's own update said once (repeatFlow, fresh.ts repeatPlan): the new repeat's row says 「11/20から新しい値で
 // 記録します」 (its first day) on the day it was made, on this phone, till tapped. Kept in DEVICE.foodRepAuto.
 import type { LocalDate } from '#lib/types.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';

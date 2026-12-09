@@ -132,11 +132,11 @@ export function resolveItems(it: readonly RepeatItem[], src: FoodSources): Resol
 }
 
 // ---- いつもの's own update (the user and the team, 2026-11-20): a repeat's items whose foods changed are taken from today
-// on by its owner's phone, unasked (Food.svelte), when the change is known to be the newer one: each food's values carry
+// on by its owner's phone, unasked (repeatFlow), when the change is known to be the newer one: each food's values carry
 // a time (`Stamp`: the catalogue's shipping, index.json `at`; a custom food's or recipe's last edit), and a repeat's
 // snapshot its own (repeatStamp: the time in its id). Only a food whose values are newer than the snapshot is taken,
 // so a phone on an older catalogue never takes a newer snapshot back (no loop between phones); one too big to take
-// unasked (bigChange), or of unknown time, stays for the link (Food.svelte's いつものを更新).
+// unasked (bigChange), or of unknown time, stays for the link (repeatFlow repFresh's いつものを更新).
 
 /** When a repeat's snapshot was taken (ms): the time in its id (contract/ops.ts newOpId's; repeatAutoId's the values'
  *  own), 0 for one that holds none. */

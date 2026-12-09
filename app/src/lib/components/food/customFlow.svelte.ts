@@ -6,7 +6,7 @@ import { count } from '#lib/sync/log.ts';
 import { customDraft, customItem, customOf, type CustomDraft } from './drafts.ts';
 import { isK, type LevelOf, type Picked, type Then } from './levels.ts';
 import type { FoodFlowEnv } from './recipeFlow.svelte.ts';
-import { addedTo, said, undoable } from './logFlow.svelte.ts';
+import { addedTo, said, undoable } from './banners.ts';
 import { drainPhotos, keepPhoto } from './customPics.svelte.ts';
 
 export class CustomFlow {

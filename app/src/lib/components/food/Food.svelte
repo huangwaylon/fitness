@@ -66,7 +66,8 @@
   import { foodDbSoon, held, holdFoodDb, letGoFoodDb } from './dbHold.svelte.ts';
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
   import type { Level } from './levels.ts';
-  import { LogFlow, mealName } from './logFlow.svelte.ts';
+  import { mealName } from './banners.ts';
+  import { LogFlow } from './logFlow.svelte.ts';
   import { RepeatFlow } from './repeatFlow.svelte.ts';
   import { RecipeFlow, type FoodFlowEnv } from './recipeFlow.svelte.ts';
   import { CustomFlow } from './customFlow.svelte.ts';
@@ -222,11 +223,6 @@
     const next = addDays(date, dir);
     picked_d = next === today ? null : next;
   }
-  /** The scanner's 名前で探す: back to its search, the field focused in the tap (the keyboard up). */
-  function byName() {
-    levels.backTo(levels.stack.findIndex((l) => l.k === 'search') + 1, false);
-    lf.focusQ();
-  }
   /** The scanner's この商品を登録: a new マイ食品 keeping the code, in the scanner's place, its name field focused in the
    *  tap (the keyboard up); its 保存して追加 logs it and comes back to the search, as 食品を作る's. */
   function scanCreate(code: string, meal: Meal) {
@@ -269,7 +265,7 @@
   const rf = new RecipeFlow(env), cf = new CustomFlow(env);
   const rp = new RepeatFlow({
     levels, open: () => open, me: () => me, date: () => date, today: () => today, mine: () => mine, day: () => day, rev: () => catalogRev,
-    kept: () => keptRecipes, recipes: () => allRecipes, customs: () => allCustoms, rf: () => rf, cf: () => cf
+    kept: () => keptRecipes, recipes: () => allRecipes, customs: () => allCustoms, rf, cf
   });
 
   // ---- 最新の値にする (fresh.ts): my own day's entries (not a いつもの's) whose food has changed since they were logged
@@ -370,7 +366,7 @@
       {@const meal = top.meal}
       <!-- (a code's food: the amount in this level's place, so its ‹ goes back to the search) -->
       <Lazy load={scanner}>{#snippet children(FoodScan)}
-        <FoodScan onfound={(item) => levels.swap({ k: 'amount', meal, ...lf.pickOf(item) })} onbyname={byName} oncreate={(code) => scanCreate(code, meal)} mine={(code) => { const c = myJans.get(code); return c && customItem(c); }} />
+        <FoodScan onfound={(item) => levels.swap({ k: 'amount', meal, ...lf.pickOf(item) })} onbyname={() => lf.toSearch()} oncreate={(code) => scanCreate(code, meal)} mine={(code) => { const c = myJans.get(code); return c && customItem(c); }} />
       {/snippet}</Lazy>
     {:else if top?.k === 'quick'}
       {@const l = top}

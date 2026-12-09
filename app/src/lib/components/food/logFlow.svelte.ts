@@ -1,6 +1,6 @@
 // A meal's logging (Food.svelte's search, amount and quick levels, the day's entries): what a pick logs as, a trip's
 // several foods from one search (each listed at its top), an entry's amount (ほぞん / けす), クイック, the meals' copies
-// and one-tap adds; and the sheet's banners (said, undoable) every flow shows.
+// and one-tap adds.
 import { flushSync } from 'svelte';
 import { customSnap, newFoodId, withHalf, type FoodCustom, type FoodEntry, type FoodSnap, type Meal } from '#lib/contract/food.ts';
 import { itemById, itemsKcal, portionsOf, toSnap, type Item } from '#lib/food/index.ts';
@@ -13,23 +13,12 @@ import { week } from '#lib/store/week.svelte.ts';
 import { count } from '#lib/sync/log.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
 import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
+import { addedTo, mealName, said } from './banners.ts';
 import { foodDb, held } from './dbHold.svelte.ts';
 import { quickDraft, quickSnap, customItem, type CustomDraft } from './drafts.ts';
 import { inState, itemOf, loggedCat } from './foodUi.ts';
-import { isK, newKept, type FoodLevels, type Level, type LevelOf, type Picked } from './levels.ts';
+import { home, isK, newKept, type FoodLevels, type Level, type LevelOf, type Picked } from './levels.ts';
 import { portionLabel, servingOnly } from './portions.ts';
-
-export const mealName = (k: string): string => t(`food.meal.${k}`);
-/** The banner's words for an entry added to a meal: `said(...addedTo(meal))`. */
-export const addedTo = (meal: string): [string, Record<string, string>] => ['food.added', { meal: mealName(meal) }];
-/** A confirmation inside the sheet: short, docked low (never over the level it lands on); `sad`: no pleased reaction. */
-export const said = (key: string, vars: Record<string, string> = {}, sad = false): void =>
-  toasts.show(t(key, vars), 2200, { low: true, ...(sad ? {} : { reaction: 'pleased' }) });
-/** A removal's banner (low, as the sheet's others), its 取り消す running `run`. */
-export function undoable(key: string, vars: Record<string, string>, run: () => void): void {
-  cue('undo');
-  toasts.show(t(key, vars), UNDO_MS, { low: true, action: { label: t('common.undo'), run } });
-}
 
 /** What logging needs of the meal log (Food.svelte). */
 export interface LogEnv {
@@ -86,9 +75,6 @@ export class LogFlow {
   get quickChanged(): boolean {
     return this.#e.levels.has(isK('quick')) && JSON.stringify(this.qdraft) !== this.#qstarted;
   }
-  #home(): void {
-    this.#e.levels.backTo(0);
-  }
   /** A field of the level just shown focused in this same tap (iOS raises the keyboard only for a focus inside the gesture). */
   focus(sel: string): void {
     flushSync();
@@ -107,13 +93,16 @@ export class LogFlow {
   /** A new entry logged from a meal's search (`id`; none: it failed): back to that search, the entry listed at its top
    *  and its field focused in the same tap (the keyboard up for the next food); from anywhere else, the day. */
   logged(id: string | undefined): void {
-    const lv = this.#e.levels;
-    const i = lv.stack.findIndex((l) => l.k === 'search');
-    const l = lv.stack[i];
-    if (!l || l.k !== 'search') return this.#home();
+    const l = this.#e.levels.find(isK('search'));
+    if (l?.k !== 'search') return home(this.#e.levels);
     if (id) l.added = [...l.added, id];
     l.s = newKept();
-    lv.backTo(i + 1, false);
+    this.toSearch();
+  }
+  /** Back to the meal's search (the scanner's 名前で探す too), its field focused in the tap (the keyboard up). */
+  toSearch(): void {
+    const lv = this.#e.levels;
+    lv.backTo(lv.stack.findIndex(isK('search')) + 1, false);
     this.focusQ();
   }
   /** This trip's entries, in the order added (one taken back is gone). */
@@ -245,7 +234,7 @@ export class LogFlow {
       // another state of it picked (じょうたい): its food too
       const f = e && l.item.id !== e.f.id ? this.snapOf(l, v.u) : undefined;
       if (e && editFood(e.id, { m: v.m, g: v.g, u: v.u, half: v.half, ...(f ? { f } : {}) }).ok) said('food.saved'), count('act:food.edit');
-      return this.#home();
+      return home(this.#e.levels);
     }
     const r = this.#logPicked(l, v.m, v.g, v.u, v.half);
     if (r.ok) said(...addedTo(v.m)), addedVia(l, 'amount');
@@ -261,7 +250,7 @@ export class LogFlow {
         action: { label: t('common.undo'), run: () => void logFood({ d: e.d, m: e.m, g: e.g, f: e.f }) }
       });
     }
-    this.#home();
+    home(this.#e.levels);
   }
   /** My meal's copies (きのうと おなじ, 〇〇と おなじ: model/food.ts copySources), on my day while it is empty. */
   copiesOf(meal: Meal) {

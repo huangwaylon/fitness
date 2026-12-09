@@ -14,8 +14,8 @@ import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
 import { foodDb, foodDbSoon, held } from './dbHold.svelte.ts';
 import { customErrors, customOf } from './drafts.ts';
 import { freshChange, latestFood, pastFresh, repeatPlan, resolveItems, shardsFor, type Fresh, type FreshChange, type Stamp } from './fresh.ts';
-import { isK, type FoodLevels, type LevelOf } from './levels.ts';
-import { mealName, said, undoable } from './logFlow.svelte.ts';
+import { home, isK, type FoodLevels, type LevelOf } from './levels.ts';
+import { mealName, said, undoable } from './banners.ts';
 import type { CustomFlow } from './customFlow.svelte.ts';
 import type { RecipeFlow } from './recipeFlow.svelte.ts';
 import { autoNote, dismissNote, noteAuto } from './repNote.ts';
@@ -39,8 +39,8 @@ export interface RepeatEnv {
   recipes(): readonly Recipe[];
   customs(): readonly FoodCustom[];
   /** The recipe and custom food editors (the past switch reads their drafts). */
-  rf(): RecipeFlow;
-  cf(): CustomFlow;
+  rf: RecipeFlow;
+  cf: CustomFlow;
 }
 
 export class RepeatFlow {
@@ -86,20 +86,17 @@ export class RepeatFlow {
     const m = week.model, today = this.#e.today();
     return m ? (repeats(m.state, this.#e.me()).find((r) => r.m === k && (!r.to || r.to > today)) ?? null) : null;
   }
-  #home(): void {
-    this.#e.levels.backTo(0);
-  }
   start(meal: Meal, w: number): void {
     if (startRepeat({ meal, date: this.#e.date(), w }).ok) said('food.rep.started', { meal: mealName(meal) });
-    this.#home();
+    home(this.#e.levels);
   }
   days(id: string, w: number): void {
     if (updateRepeat(id, { w }).ok) said('food.rep.daysSaved');
-    this.#home();
+    home(this.#e.levels);
   }
   fromDay(id: string): void {
     if (updateRepeat(id, { itemsFromDate: this.#e.date() }).ok) said('food.rep.fromDaySaved');
-    this.#home();
+    home(this.#e.levels);
   }
   /** いつものをやめる, at once: its banner's 取り消す starts it again from tomorrow, as it was (resumeRepeat). */
   stop(r: Repeat): void {
@@ -107,7 +104,7 @@ export class RepeatFlow {
       count('act:food.rep.stop');
       undoable('food.rep.stopped', { meal: mealName(r.m) }, () => void resumeRepeat(r));
     }
-    this.#home();
+    home(this.#e.levels);
   }
 
   /** A recipe's ingredients as it is logged now: the catalogue and what they need fetched first (so both phones log the
@@ -166,12 +163,12 @@ export class RepeatFlow {
     const me = e.me(), mineReal = foodEntries(m.state, me), db = held.db;
     const id = editing.slice(editing.indexOf(':') + 1);
     if (top.k === 'custom') {
-      const cf = e.cf();
+      const cf = e.cf;
       if (cf.clean || customErrors(cf.draft).size) return [];
       const c = { ...customOf(cf.draft), id, at: 0, who: me };
       return pastFresh(mineReal, editing, { db, recipes: [], customs: [c] });
     }
-    const rf = e.rf(), d = rf.draft;
+    const rf = e.rf, d = rf.draft;
     if (rf.clean || !d.n.trim() || !d.it.length) return [];
     const r = { id, n: d.n.trim(), sv: d.sv, it: resolveItems(d.it, { db, recipes: [], customs: e.customs() }).it, cw: d.cw };
     return pastFresh(mineReal, editing, { db, recipes: [r], customs: e.customs() });

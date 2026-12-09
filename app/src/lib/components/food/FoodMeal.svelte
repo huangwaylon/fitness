@@ -9,17 +9,17 @@
   // entries, the meal's protein as a chip (「たんぱく質 28g」, the leaf's once at the per-meal target: profile.ts
   // mealProteinTarget). On my day an empty meal offers its copies (`copies`), small links of いつものに する's weight:
   // 「きのうと おなじ」 (my own the day before) and 「〇〇と おなじ」 (another's that day), each with what it holds; one tap
-  // copies it in. A いつもの whose foods changed takes them by itself from today (Food.svelte, fresh.ts repeatPlan),
+  // copies it in. A いつもの whose foods changed takes them by itself from today (repeatFlow, fresh.ts repeatPlan),
   // its row saying so once (「11/20から新しい値で記録します」, a tap its end); one too changed to take unasked has one
   // link under its entries (by what changed: 「新しい値でいつものを更新（…）」, 「レシピの変更をいつものに反映（…）」,
   // 「マイ食品の変更をいつものに反映（…）」, with what changes most: fresh.ts freshChange), a tap makes it the foods now
-  // from today (a logged entry's own: the day's one link, Food.svelte). A
+  // from today (a logged entry's own: the day's one link, repeatFlow dayFresh). A
   // chain menu's entry whose values Kalori guessed (its snapshot's `est` e or p) says 推定 after its amount, quietly. An entry logged from a recipe still there
   // (マイレシピ) shows its ingredients' pictures and the recipe's pot (FoodThumb `plate`); on anyone else's day its row
   // takes a tap all the same: the recipe, read-only (`onrecipe`). On my day while I log it the one-tap adds (`quick`: lib/food/quick.ts, the
-  // items most often left out; a meal with entries, and おやつ always; a kind it holds left out: Food.svelte quickOf): small soft chips 「＋飲み物」 「＋油」 「＋お酒」 …
+  // items most often left out; a meal with entries, and おやつ always; a kind it holds left out: logFlow quickOf): small soft chips 「＋飲み物」 「＋油」 「＋お酒」 …
   // on the protein chip's line (no height added: every meal's ＋ stays on screen), an empty meal's at its foot; a tap
-  // logs my usual of the kind (Food.svelte, its banner's 取り消す).
+  // logs my usual of the kind (logFlow, its banner's 取り消す).
   import type { FoodEntry, Meal } from '#lib/contract/food.ts';
   import { freshText, type FreshChange } from './fresh.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
@@ -56,7 +56,7 @@
     repfresh?: { key: string; change: FreshChange | null; run: () => void } | null;
     /** This meal's いつもの updated by itself today (this phone): its first day, said once; the tap that ends it. */
     repnote?: { from: string; dismiss: () => void } | null;
-    /** My day while I log it (Food.svelte quickOf): the meal's one-tap adds (lib/food/quick.ts), each its kind's word, its label with what it logs, the add. */
+    /** My day while I log it (logFlow quickOf): the meal's one-tap adds (lib/food/quick.ts), each its kind's word, its label with what it logs, the add. */
     quick?: readonly { kind: string; word: string; aria: string; run: () => void }[];
     /** The recipes still there, by id (an entry logged from one: its pictures), and one opened from anyone else's day. */
     recipes?: ReadonlyMap<string, Recipe>;

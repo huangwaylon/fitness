@@ -34,3 +34,5 @@ export type LevelOf<K extends Level['k']> = Extract<Level, { k: K }>;
 export type FoodLevels = NavLevels<Level>;
 /** A level of kind `k` (NavLevels' find / has / backOver take a predicate). */
 export const isK = <K extends Level['k']>(k: K) => (l: Level): l is LevelOf<K> => l.k === k;
+/** Back to the day: no level open. */
+export const home = (levels: FoodLevels): void => levels.backTo(0);
