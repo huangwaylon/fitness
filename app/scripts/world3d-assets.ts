@@ -92,7 +92,7 @@ export interface Use {
   /** No NH model of its own: another stands in. */
   standIn?: true;
 }
-export type Cat = 'bug' | 'fish' | 'shadow' | 'sea' | 'find' | 'fruit' | 'flower' | 'bush' | 'tree' | 'deco' | 'decor' | 'event' | 'scenery' | 'fx' | 'tool' | 'accessory';
+type Cat = 'bug' | 'fish' | 'shadow' | 'sea' | 'find' | 'fruit' | 'flower' | 'bush' | 'tree' | 'deco' | 'decor' | 'event' | 'scenery' | 'fx' | 'tool' | 'accessory';
 
 /** A conversion (scripts/world3d-models.ts Job) and the keys it serves. */
 interface AssetJob {
@@ -591,21 +591,17 @@ const NO_MODEL: [string, string][] = [
   ['finds/shovel, finds/watering-can', 'approximate: NH’s wooden shovel and watering can (the plain ones’ textures aren’t in the files)']
 ];
 
-/** The inventory's summary, between the doc's markers: per kind its keys, models, KB and loading; the art with no model. */
+/** The inventory's one line, between the doc's markers: its totals, and where the rest lives (assets.json per kind and
+ *  key; NO_MODEL above for the art without a model), so the doc never repeats either. */
 export function writeDoc(file: string, assets: string) {
-  const A = JSON.parse(readFileSync(assets, 'utf8')) as { kb: Record<string, number>; models: Record<string, Meta>; keys: Record<string, { m: string; cat: Cat; s: number; anchor: string; foot?: number[]; hit: number; lit?: 1; winter?: string; lazy?: string; standIn?: 1; yaw?: number }> };
-  const byCat = new Map<Cat, [string, (typeof A.keys)[string]][]>();
-  for (const e of Object.entries(A.keys)) (byCat.get(e[1].cat) ?? byCat.set(e[1].cat, []).get(e[1].cat)!).push(e);
+  const A = JSON.parse(readFileSync(assets, 'utf8')) as { models: Record<string, Meta>; keys: Record<string, unknown> };
   const total = Object.values(A.models).reduce((n, m) => n + m.kb, 0);
-  const lines = [
-    `${Object.keys(A.keys).length} keys, ${Object.keys(A.models).length} models, ${(total / 1024).toFixed(2)} MB in all.`, '',
-    '| kind | keys | models | KB | loads |', '| --- | --- | --- | --- | --- |',
-    ...[...byCat].map(([c, ks]) => `| ${c} | ${ks.length} | ${new Set(ks.map(([, k]) => k.m)).size} | ${A.kb[c] ?? 0} | ${ks[0][1].lazy ? `lazily (${ks[0][1].lazy})` : 'with the island'} |`), ''
-  ];
-  lines.push('### No model of its own', '', '| keys | status |', '| --- | --- |', ...NO_MODEL.map(([k, why]) => `| ${k} | ${why} |`));
+  const line = `${Object.keys(A.keys).length} keys, ${Object.keys(A.models).length} models, ${(total / 1024).toFixed(2)} MB in all.\n` +
+    'Per kind and key (KB, loading, stand-ins): `assets.json` (`kb`, `keys`); the art with no model of its own and why ' +
+    `(${NO_MODEL.length} entries):\n\`NO_MODEL\` in \`scripts/world3d-assets.ts\`.`;
   const doc = readFileSync(file, 'utf8');
   const [a, b] = ['<!-- assets:start -->', '<!-- assets:end -->'];
-  writeFileSync(file, `${doc.slice(0, doc.indexOf(a) + a.length)}\n${lines.join('\n')}\n${doc.slice(doc.indexOf(b))}`);
+  writeFileSync(file, `${doc.slice(0, doc.indexOf(a) + a.length)}\n${line}\n${doc.slice(doc.indexOf(b))}`);
 }
 
 /** world3d/garden.json: the garden's models (as assets.json's `models`: bounds, triangles, KB, its pack's hash and file),

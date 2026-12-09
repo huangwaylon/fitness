@@ -72,36 +72,6 @@ Written by `npm run world3d:models` from assets.json.
 
 <!-- assets:start -->
 598 keys, 483 models, 6.26 MB in all.
-
-| kind | keys | models | KB | loads |
-| --- | --- | --- | --- | --- |
-| accessory | 3 | 3 | 52.6 | lazily (event) |
-| find | 129 | 52 | 406.8 | with the island |
-| scenery | 4 | 2 | 68.2 | with the island |
-| bush | 25 | 20 | 242.9 | with the island |
-| sea | 40 | 40 | 495 | lazily (sea) |
-| bug | 82 | 82 | 1106.3 | lazily (bug) |
-| fish | 83 | 83 | 891.5 | lazily (fish) |
-| deco | 48 | 39 | 862.8 | with the island |
-| event | 6 | 6 | 115.2 | lazily (event) |
-| decor | 89 | 23 | 1160.1 | with the island |
-| flower | 42 | 42 | 551.5 | with the island |
-| fruit | 4 | 4 | 47.9 | with the island |
-| fx | 15 | 15 | 45.8 | with the island |
-| shadow | 15 | 8 | 22.4 | with the island |
-| tool | 3 | 3 | 18.3 | with the island |
-| tree | 10 | 10 | 325.1 | with the island |
-
-### No model of its own
-
-| keys | status |
-| --- | --- |
-| villagers/* | not here: the villagers and the visitors are skinned models of their own (scripts/villagers3d-models.ts); a villager with none is its card |
-| reactions/* | billboard: the villagers’ emotes |
-| fx/* (sparkle, bang, dust, splash, ripple) | not NH’s: NH’s files have no effect models (no Eff*/Emo*), so these are stylised meshes in the art’s colours (scripts/world3d-fx.ts) |
-| deco/airport | not on the island: the pairing page’s map icon |
-| host/*, items/snack, items/dinner, money/* | not on the island: the panels’ and the HUD’s art |
-| finds/items/*, finds/recipes/*, finds/pack/* | not on the island: the balloon catalogue’s icons (clothing, recipes, artworks packed), on the catch plate |
-| deco/tape-deck | approximate: NH’s boom box (FtrRadicase) stands for the tape deck (the POC’s) |
-| finds/shovel, finds/watering-can | approximate: NH’s wooden shovel and watering can (the plain ones’ textures aren’t in the files) |
+Per kind and key (KB, loading, stand-ins): `assets.json` (`kb`, `keys`); the art with no model of its own and why (8 entries):
+`NO_MODEL` in `scripts/world3d-assets.ts`.
 <!-- assets:end -->
