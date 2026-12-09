@@ -26,6 +26,8 @@ export function eachTest(report: PwReport): PwTest[] {
 
 /** A test's id across runs: file › describe… › title. */
 export const testKey = (file: string, titles: string[]) => [file, ...titles].join(' › ');
+/** A test's key in e2e/timings.json: Chromium's (the gate's chromium-x3 too) its key, WebKit's `[webkit] › ` and its key. */
+export const timeKey = (project: string, file: string, titles: string[]) => (project.startsWith('webkit') ? listLine('webkit', testKey(file, titles)) : testKey(file, titles));
 /** The spec file a key names. */
 export const fileOfKey = (key: string) => key.split(' › ')[0];
 /** A line of a `--test-list` / `--test-list-invert` file: a test (by its key) or a whole file, in one project. */

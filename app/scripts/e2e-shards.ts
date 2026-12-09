@@ -4,14 +4,15 @@
 //   node scripts/e2e-shards.ts plan <n> <outDir> [timings.json] [--lead <ms>] [-- <playwright list args>]
 //     lists the tests (`playwright test --list`, with the args: --project, --grep…), and writes <outDir>/1.txt … n.txt,
 //     test lists for `playwright test --test-list <file>`, balanced by the timings (a test without one: the median),
-//     and <outDir>/1.skip.txt …, each for `--test-list-invert`: the list args' own --test-list-invert file's lines and
+//     (a WebKit test without its own: its Chromium time), and <outDir>/1.skip.txt …, each for `--test-list-invert`: the list args' own --test-list-invert file's lines and
 //     the tests its shard must not run. A spec file that runs serially goes whole to one shard; a test titled with `›`
 //     (the list's own delimiter) is named by its file's line, which takes in the whole file: that shard's skip list
 //     names the file's tests the other shards have (food.spec's 394 s went whole to one shard, 2026-11-20).
 //   node scripts/e2e-shards.ts timings <out.json> <report.json…>
 //     the tests' times from Playwright JSON reports (failed and skipped runs left out), folded into <out.json>'s
-//     (a new time counts half: one slow run doesn't swing it; over 2× off, it replaces).
-//   node scripts/e2e-shards.ts spread <report.json…>
+//     (a new time counts half: one slow run doesn't swing it; over 2× off, it replaces). Keyed by pwReport.ts timeKey:
+//     a WebKit test's time is its own (`[webkit] › …`).
+//   node scripts/e2e-shards.ts spread [--label <browser>] <report.json…>
 //     how long each shard's tests ran, as Markdown (the run's summary).
 //   node scripts/e2e-shards.ts refresh   (npm run e2e:timings)
 //     e2e/timings.json from the newest green full logic tier (e2e-logic-full.yml: its shards' `timings-*` folded into
@@ -20,14 +21,14 @@
 //     the tests there are now (the fold never forgets a key). The plan reads the committed file, so every shard
 //     of a run has the same plan (a cache restored by each shard could differ between them).
 //   node scripts/e2e-shards.ts check [timings.json]   (the full tier's timings job)
-//     the committed times against today's tests, as Markdown: red past 5 % of the planned tests untimed (each planned
+//     the committed times against today's tests, Chromium's and WebKit's, as Markdown: red past 5 % of the planned tests untimed (each planned
 //     at the median: sugoroku-mini's 16 tests at ~6 s each ran ~400 s) or 2 % of the keys naming a test that is gone
 //     (a rename: rename its key). A new test lands untimed until the next refresh, so a little is fine.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { eachTest, listLine, listTests, testKey, type PwReport } from './pwReport.ts';
+import { eachTest, listLine, listTests, testKey, timeKey, type PwReport } from './pwReport.ts';
 
 const [cmd, ...rest] = process.argv.slice(2);
 /** Reports' passed runs folded into `old` (in place): a new time counts half, so one slow run doesn't swing it, unless
@@ -38,7 +39,7 @@ function fold(old: Record<string, number>, reports: string[]) {
   for (const f of reports) {
     if (!existsSync(f)) continue;
     for (const t of eachTest(JSON.parse(readFileSync(f, 'utf8')) as PwReport))
-      for (const r of t.results) if (r.status === 'passed') fresh.set(testKey(t.file, t.titles), [...(fresh.get(testKey(t.file, t.titles)) ?? []), r.duration ?? 0]);
+      for (const r of t.results) if (r.status === 'passed') fresh.set(timeKey(t.project, t.file, t.titles), [...(fresh.get(timeKey(t.project, t.file, t.titles)) ?? []), r.duration ?? 0]);
   }
   for (const [k, ds] of fresh) {
     const d = Math.round(ds.reduce((a, b) => a + b, 0) / ds.length);
@@ -46,6 +47,8 @@ function fold(old: Record<string, number>, reports: string[]) {
   }
   return fresh.size;
 }
+/** the full logic tier's projects (e2e-logic-full.yml), each timed */
+const BROWSERS = ['--project=chromium', '--project=webkit'];
 const sorted = (o: Record<string, number>) => JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b))), null, 1) + '\n';
 
 if (cmd === 'timings') {
@@ -78,7 +81,7 @@ if (cmd === 'timings') {
   for (const t of all) {
     const whole = serial(t.file) || t.titles.some((x) => x.includes('›'));
     const u = listLine(t.project, whole ? t.file : testKey(t.file, t.titles));
-    const ms = times[testKey(t.file, t.titles)] ?? median;
+    const ms = times[timeKey(t.project, t.file, t.titles)] ?? times[testKey(t.file, t.titles)] ?? median;
     const cur = units.get(u) ?? { lines: [u], ms: 0, n: 0, of: listLine(t.project, t.file), whole };
     cur.ms += ms;
     cur.n++;
@@ -106,9 +109,10 @@ if (cmd === 'timings') {
   console.log(`${all.length} tests in ${n} shards (${Object.keys(times).length ? 'timed' : 'untimed: by count'}): ` + shards.map((s) => `${s.n} tests ~${Math.round(s.ms / 1000)} s`).join(', '));
 } else if (cmd === 'spread') {
   // how long each shard's tests ran (its report's own duration), for the run's summary
+  const label = rest[0] === '--label' ? rest.splice(0, 2)[1] : '';
   const ds = rest.filter((f) => existsSync(f)).map((f) => (JSON.parse(readFileSync(f, 'utf8')) as PwReport).stats?.duration ?? 0).filter((d) => d > 0);
   const s = (ms: number) => `${Math.round(ms / 1000)} s`;
-  console.log(ds.length ? `### The logic tier's shards\n\n${ds.length} shards ran ${s(Math.min(...ds))} to ${s(Math.max(...ds))} (${ds.map(s).join(', ')}).${Math.max(...ds) > 1.3 * Math.min(...ds) ? ' Far apart: `npm run e2e:timings` and commit e2e/timings.json.' : ''}` : 'No shard reports.');
+  console.log(ds.length ? `### The logic tier's ${label ? `${label} ` : ''}shards\n\n${ds.length} shards ran ${s(Math.min(...ds))} to ${s(Math.max(...ds))} (${ds.map(s).join(', ')}).${Math.max(...ds) > 1.3 * Math.min(...ds) ? ' Far apart: `npm run e2e:timings` and commit e2e/timings.json.' : ''}` : 'No shard reports.');
 } else if (cmd === 'refresh') {
   const gh = (...a: string[]) => execFileSync('gh', a, { encoding: 'utf8' }).trim();
   const id = gh('run', 'list', '--workflow', 'e2e-logic-full.yml', '--status', 'success', '--limit', '1', '--json', 'databaseId', '--jq', '.[0].databaseId');
@@ -125,13 +129,13 @@ if (cmd === 'timings') {
   }
   rmSync(dir, { recursive: true });
   // (the fold keeps every key it ever saw: a renamed or deleted test's time stays unless pruned to today's tests)
-  const now = new Set(eachTest(listTests(['--project=chromium'])).map((t) => testKey(t.file, t.titles)));
+  const now = new Set(eachTest(listTests(BROWSERS)).map((t) => timeKey(t.project, t.file, t.titles)));
   const kept = Object.fromEntries(Object.entries(got).filter(([k]) => now.has(k)));
   writeFileSync('e2e/timings.json', sorted(kept));
   console.log(`e2e/timings.json from run ${id}: ${Object.keys(kept).length} tests (${Object.keys(got).length - Object.keys(kept).length} gone dropped, ${[...now].filter((k) => !(k in kept)).length} without a time yet)`);
 } else if (cmd === 'check') {
   const times: Record<string, number> = JSON.parse(readFileSync(rest[0] ?? 'e2e/timings.json', 'utf8'));
-  const keys = (args: string[]) => eachTest(listTests(['--project=chromium', ...args])).map((t) => testKey(t.file, t.titles));
+  const keys = (args: string[]) => eachTest(listTests([...BROWSERS, ...args])).map((t) => timeKey(t.project, t.file, t.titles));
   // what the full logic tier runs and so can time, and every test (a key's to stay)
   const planned = keys(['--grep-invert', '@render|@quarantine']);
   const all = new Set(keys([]));

@@ -1,4 +1,4 @@
-# The full logic tier, the drawn smoke, the unit tests' coverage floors and the shards' test times on the deployed
+# The full logic tier (Chromium and WebKit), the drawn smoke, the unit tests' coverage floors and the shards' test times on the deployed
 # commit, after each green *Deploy UI* push run and on demand (docs/ops/testing.md "CI"). Never holds a deploy back, so a failure is red: the next push's.
 name: e2e logic full
 
@@ -12,9 +12,10 @@ on:
 permissions:
   contents: read
 
-# (the condition in the group's name: a run that skips its jobs would still replace a real one waiting)
+# (the condition in the group's name: a run that skips its jobs would still replace a real one waiting; a dispatch on
+# another branch has its own group, never replacing main's run waiting)
 concurrency:
-  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)) && 'e2e-logic-full' || format('skip-{0}', github.run_id) }}
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)) && format('e2e-logic-full-{0}', github.ref) || format('skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -29,23 +30,27 @@ jobs:
     steps:
       - run: echo "the tier on ${{ github.event.workflow_run.head_sha || github.sha }}"
 
-  # Every test in 6 shards balanced by time (e2e/timings.json), one retry: flaky ones go to the flaky ledger
-  # (flaky-<shard>), which the gate reads.
+  # Every test in each browser, 6 shards a browser balanced by time (e2e/timings.json: WebKit's keyed `[webkit] › `),
+  # one retry. Chromium's flaky ones go to the flaky ledger (flaky-<shard>), which the gate reads; WebKit's are named
+  # in the summary only (the gate never runs WebKit): one that is the Linux VM's goes to the quarantine
+  # (docs/ops/testing.md "Flakes"). The webkit project leaves @chromium out (playwright.config.ts grepInvert).
   e2e-logic:
     needs: go
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # (4 of the 6 at once: the account's 20 runners stay free for the next gate, as it never waits on this tier)
-      max-parallel: 4
+      # (6 of the 12 at once: the account's 20 runners stay free for the next gate, as it never waits on this tier)
+      max-parallel: 6
       matrix:
+        project: [chromium, webkit]
         shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: app
     env:
       E2E_RENDER: none
+      TAG: ${{ matrix.project == 'webkit' && 'webkit-' || '' }}${{ matrix.shard }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -53,29 +58,30 @@ jobs:
           ref: ${{ needs.go.outputs.sha }}
       - uses: ./.github/actions/node-app
         with:
-          playwright: chromium-shell
+          playwright: ${{ matrix.project == 'webkit' && 'webkit' || 'chromium-shell' }}
       - run: npm run build
-      - run: node scripts/e2e-shards.ts plan 6 shards e2e/timings.json -- --project=chromium --grep-invert "@render|@quarantine"
+      - run: node scripts/e2e-shards.ts plan 6 shards e2e/timings.json -- --project=${{ matrix.project }} --grep-invert "@render|@quarantine"
       - id: e2e
         # (the plan leaves them out, but a whole spec file in a shard list (serial or ›-titled) brings its quarantined
         # tests back in: so filter here too)
-        run: npx playwright test --project=chromium --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20
+        # (a project's grepInvert and the command's add up: webkit's @chromium stays out)
+        run: npx playwright test --project=${{ matrix.project }} --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20
         env:
-          E2E_FLAKY_FILE: flaky.json
+          E2E_FLAKY_FILE: ${{ matrix.project == 'chromium' && 'flaky.json' || '' }}
       - if: failure() && steps.e2e.outcome == 'failure'
-        run: node scripts/e2e-report.ts playwright-results.json "Failed in the full logic tier, shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
-      # (each test's time, for the plan)
+        run: node scripts/e2e-report.ts playwright-results.json "Failed in the full logic tier, ${{ matrix.project }} shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
+      # (each test's time, for the plan: timings-<n> Chromium's, timings-webkit-<n> WebKit's)
       - if: always() && steps.e2e.outcome != 'skipped'
-        run: cp playwright-results.json timings-${{ matrix.shard }}.json 2>/dev/null || true
+        run: cp playwright-results.json timings-${{ env.TAG }}.json 2>/dev/null || true
       - if: always() && steps.e2e.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: timings-${{ matrix.shard }}
-          path: app/timings-${{ matrix.shard }}.json
+          name: timings-${{ env.TAG }}
+          path: app/timings-${{ env.TAG }}.json
           if-no-files-found: ignore
           retention-days: 1
-      # the flaky ledger's entry (a run with a flaky test writes one)
-      - if: always() && steps.e2e.outcome != 'skipped'
+      # the flaky ledger's entry (a run with a flaky test writes one; Chromium's only)
+      - if: always() && steps.e2e.outcome != 'skipped' && matrix.project == 'chromium'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flaky-${{ matrix.shard }}
@@ -186,8 +192,9 @@ jobs:
       - run: |
           cp app/e2e/timings.json e2e-timings.json
           node app/scripts/e2e-shards.ts timings e2e-timings.json reports/*.json
-          node app/scripts/e2e-shards.ts spread reports/*.json >> "$GITHUB_STEP_SUMMARY"
-          node app/scripts/e2e-missed.ts gate-plan reports/*.json >> "$GITHUB_STEP_SUMMARY"
+          node app/scripts/e2e-shards.ts spread reports/timings-[0-9]*.json >> "$GITHUB_STEP_SUMMARY"
+          node app/scripts/e2e-shards.ts spread --label WebKit reports/timings-webkit-*.json >> "$GITHUB_STEP_SUMMARY"
+          node app/scripts/e2e-missed.ts gate-plan reports/timings-[0-9]*.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-timings
