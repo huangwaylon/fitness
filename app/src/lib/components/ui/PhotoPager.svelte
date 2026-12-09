@@ -5,7 +5,7 @@
   // (bindable), `page(i)` draws each, `foot` sits under them; `onlook` hears each scroll (the places viewer's loading
   // reach). Made again on each opening (`start` read once).
   import { untrack, type Snippet } from 'svelte';
-  import { shownOf } from '#lib/places/photoStrip.ts';
+  import { shownOf } from './photoStrip.ts';
   import { lockScroll } from './scrollLock.ts';
   import NavBar from './NavBar.svelte';
 

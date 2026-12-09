@@ -1,7 +1,3 @@
-<script lang="ts" module>
-  let viewers = 0;
-</script>
-
 <script lang="ts">
   // A trail's photos full screen (PhotoStrip's tap) on the kit's frame (ui/PhotoPager: Esc closes, a swipe through
   // them, the shown one and its neighbours load), and under them the shown photo's acts: リストの写真にする (the card's
@@ -12,7 +8,7 @@
   import ToastHost from '../ui/ToastHost.svelte';
   import PhotoPager from '../ui/PhotoPager.svelte';
   import Icon from '../ui/Icon.svelte';
-  import { ui } from '#lib/ui-state/ui.svelte.ts';
+  import { useSheetSlot } from '#lib/ui-state/ui.svelte.ts';
   import { useSource } from './source.ts';
   import { S } from '#lib/hiking/strings.ts';
   import type { Trail } from '#lib/hiking/types.ts';
@@ -33,13 +29,8 @@
   const onList = $derived(!!cur && src.cover(trail)?.id === cur.id);
   const mine = $derived(!!cur && !!cur.who && cur.who === app?.photos.me);
 
-  /** Its place among the open sheets (a Sheet's are positive). */
-  const id = -++viewers;
-  const hosts = $derived(ui.sheets.at(-1) === id);
-  $effect(() => {
-    untrack(() => (ui.sheets = [...ui.sheets, id]));
-    return () => untrack(() => (ui.sheets = ui.sheets.filter((x) => x !== id)));
-  });
+  /** Its place among the open sheets. */
+  const slot = useSheetSlot();
   // (the last photo gone: closed)
   $effect(() => {
     if (!n) untrack(onclose);
@@ -77,7 +68,7 @@
         {/if}
       </div>
     {/if}
-    {#if hosts}<ToastHost />{/if}
+    {#if slot.top}<ToastHost />{/if}
   {/snippet}
 </PhotoPager>
 

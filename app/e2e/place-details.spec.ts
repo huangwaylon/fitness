@@ -156,7 +156,7 @@ test.describe('393×852', () => {
     await phone(page, context, IPHONE, withCard(), { pics: 'abort' });
     await openTera(page, howOf(info.project.name));
     const c = card(page);
-    await expect(c.locator('[data-place-photos] .cell.miss')).toHaveCount(2);
+    await expect(c.locator('[data-place-photos] [data-photo-img][data-missing]')).toHaveCount(2);
     await expect(c.locator('[data-photo-dots]')).toHaveCount(0);
     await expect(c.locator('[data-place-photos] .cred')).toHaveText('写真：Googleマップ');
   });

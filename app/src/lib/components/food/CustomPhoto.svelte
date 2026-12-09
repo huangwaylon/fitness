@@ -6,7 +6,8 @@
   // 「写真を削除」. Nothing is kept until the food's 保存 (CustomFlow). Read-only (someone else's): the picture alone.
   import { t } from '#lib/i18n/index.ts';
   import { count } from '#lib/sync/log.ts';
-  import { decodePhoto, makePhoto } from '#lib/food/photo.ts';
+  import { makePhoto } from '#lib/food/photo.ts';
+  import { decodePhoto } from '#lib/photo.ts';
   import { picCell } from './customPics.svelte.ts';
   import FoodThumb from './FoodThumb.svelte';
   import Phrases from '../ui/Phrases.svelte';

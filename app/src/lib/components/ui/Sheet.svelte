@@ -1,5 +1,4 @@
 <script module lang="ts">
-  let seq = 0;
   /** How long after a full-height sheet shows its content's own entrances are skipped (Sheet's settle). */
   const SETTLE_MS = 500;
   /** A paper sheet replaced by the next (ActionSheet's follow-up, docs/design.md "Navigation"): until then, a paper sheet
@@ -59,7 +58,7 @@
   // else the shell's) with its time left: an undo outlives the sheet it was made in.
   import { untrack, type Snippet } from 'svelte';
   import { onScrim } from './scrim.ts';
-  import { ui } from '#lib/ui-state/ui.svelte.ts';
+  import { ui, useSheetSlot } from '#lib/ui-state/ui.svelte.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import ToastHost from './ToastHost.svelte';
   import NavBar from './NavBar.svelte';
@@ -166,9 +165,10 @@
   const focusSoon = (el: HTMLElement) => queueMicrotask(() => el.focus());
   const cls = $derived(variant === 'full' ? 'pop full kit' : variant);
   let dlg: HTMLDialogElement | undefined = $state();
-  const id = ++seq;
-  /** The topmost open sheet hosts the banner. */
-  const hosts = $derived(open && ui.sheets.at(-1) === id);
+  /** Its place among the open sheets: the topmost hosts the banner. */
+  const slot = useSheetSlot(() => open);
+  const id = slot.id;
+  const hosts = $derived(slot.top);
   /** The content is mounted while closed (`keep`, from its first opening until let go). */
   let kept = $state(false);
   const paper = $derived(variant === 'paper');
@@ -180,14 +180,9 @@
     if (!keep && kept && !open) untrack(() => ((kept = false), unkeepSheet(id)));
   });
 
+  // the log's usage counter on each opening, by a stable id (never its text: sync/log.ts)
   $effect(() => {
-    if (!open) return;
-    untrack(() => {
-      ui.sheets = [...ui.sheets.filter((x) => x !== id), id];
-      // the log's usage counter, by a stable id (never its text: sync/log.ts)
-      if (logOn()) count(`sheet:${name ?? timed}`);
-    });
-    return () => untrack(() => void (ui.sheets = ui.sheets.filter((x) => x !== id)));
+    if (open) untrack(() => logOn() && count(`sheet:${name ?? timed}`));
   });
   // (apart: a tab switched while open moves the error events' `sheet`, never counts an opening)
   $effect(() => {

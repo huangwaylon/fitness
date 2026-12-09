@@ -1,4 +1,4 @@
-// A place's photo strip (components/places/PlacePhotos.svelte, PhotoViewer.svelte): which cells may load and which
+// A photo strip (places/PlacePhotos.svelte, PhotoViewer.svelte, ui/PhotoPager.svelte): which cells may load and which
 // one is shown, from a horizontal scroll-snap strip's scroll position. Only the first loads till it has (a flaky
 // network gives it the whole line: it shows as fast as with one photo); then the cells in view plus one ahead, the
 // reach only growing (a cell once loaded stays).

@@ -1,11 +1,11 @@
 <script lang="ts">
   // A place's photos full screen (PlacePhotos' tap) on the kit's frame (ui/PhotoPager: over the places sheet, Esc
   // closes, a swipe through them all). The card's own URLs (already in the cache: nothing new to fetch for the one
-  // tapped); the shown one and the next load (places/photoStrip.ts), as far as the card had. Closing hands back the
+  // tapped); the shown one and the next load (ui/photoStrip.ts), as far as the card had. Closing hands back the
   // shown one (the card's strip goes there).
   import { untrack } from 'svelte';
   import { photoOf, photosOf } from '#lib/places/strings.ts';
-  import { reachOf } from '#lib/places/photoStrip.ts';
+  import { reachOf } from '../ui/photoStrip.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import PhotoPager from '../ui/PhotoPager.svelte';
 
