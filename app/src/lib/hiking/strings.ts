@@ -27,6 +27,7 @@ export const S = {
   modeCar: { ja: '車', en: 'Car' },
   modeShinkansen: { ja: '新幹線', en: 'Shinkansen' },
   modeTrain: { ja: '電車', en: 'Train' },
+  modeBus: { ja: 'バス', en: 'Bus' },
   modeFlight: { ja: '飛行機', en: 'Flight' },
   accessFrom: { ja: '東京から', en: 'From Tokyo' },
   accessUnsure: { ja: '未確認', en: 'unconfirmed' },

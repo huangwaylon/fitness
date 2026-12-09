@@ -13,7 +13,7 @@
 import type { L } from '#lib/travel/types.ts';
 
 /** @public (AccessBadges.svelte) */
-export type AccessMode = 'car' | 'shinkansen' | 'train' | 'flight';
+export type AccessMode = 'car' | 'shinkansen' | 'train' | 'bus' | 'flight';
 
 export interface Access {
   modes: AccessMode[];
@@ -81,17 +81,17 @@ export const ACCESS: Record<string, Access> = {
   // https://www.fujikyubus.co.jp/pdf/FujiyoshidaAreaTimetable_1.pdf https://www.navitime.co.jp/transfer/ (新宿→河口湖)
   // car: ドラぷら 初台→河口湖 1:19 (see the top)
   'fuji-yoshida': {
-    modes: ['train', 'car'],
+    modes: ['bus'],
     route: {
-      en: 'Shinjuku → Kawaguchiko (Fuji Excursion limited express ≈2 h, or JR Chūō Line to Ōtsuki + Fujikyū Line ≈2 h 35 min) → Fujikyū bus to the Subaru Line 5th Station (≈50 min)',
-      ja: '新宿→河口湖（特急富士回遊 約2時間、または中央線で大月→富士急行線 約2時間35分）→富士急バスで富士スバルライン五合目（約50分）'
+      en: 'Direct highway bus Busta Shinjuku → Fuji Subaru Line 5th Station (≈2 h 30 min, summer only, reserved seats from a month ahead)',
+      ja: 'バスタ新宿から富士スバルライン五合目への直行高速バス（約2時間30分、夏期のみ、座席指定で1か月前から予約）'
     },
-    minutes: 180,
+    minutes: 150,
     note: {
       en: 'Trail open Jul 1 – Sep 10 (2026); book online and pay the ¥4,000 fee; the 5th-Station gate is shut 2 pm – 3 am except to hut guests. Also a direct highway bus Busta Shinjuku → 5th Station (≈2 h 30 min, summer only, reserved seats from a month ahead). By car: Chūō Expwy to Kawaguchiko IC (≈1 h 20 min); private cars are barred from the Subaru Line in the climbing season (2026: Jul 3 6 pm – Sep 10 6 pm): park at Fujisan Parking and take the shuttle.',
       ja: '開山は7/1〜9/10（2026年）。事前にネット予約、通行料4,000円。五合目ゲートは山小屋宿泊者を除き14時〜翌3時は閉鎖。バスタ新宿から五合目への直行高速バスもあり（約2時間30分、夏期のみ、座席指定で1か月前から予約）。車は中央道 河口湖ICへ（約1時間20分）。登山シーズンは富士スバルラインがマイカー規制（2026年は7/3 18時〜9/10 18時）、富士山パーキングからシャトルバス。'
     },
-    confirmed: false
+    confirmed: true
   },
   // checked 2026-12-08: https://www.pref.yamanashi.jp/rindoujyouhou/kisei.php?id=61
   // https://www.yamanashishi-kankou.com/nature/kobushi_oodarumi/ https://ja.wikipedia.org/wiki/大弛峠
@@ -99,23 +99,23 @@ export const ACCESS: Record<string, Access> = {
   // car: ドラぷら 初台→勝沼 1:17 (see the top); 勝沼IC→大弛峠 1:40 per yamanashishi-kankou above
   // bus: Eiwa Kōtsū's own page, the 2026 season: https://eiwa-kotsu.jp/oodarumi.html https://eiwa-kotsu.jp/topics/90.html
   'kinpu-odarumi': {
-    modes: ['car', 'train'],
+    modes: ['train', 'bus'],
     route: {
-      en: 'Chūō Expwy to Katsunuma IC (≈1 h 15 min) → Makioka → Kawakami-Makioka forest road to Odarumi Pass (≈1 h 40 min from the IC)',
-      ja: '中央道 勝沼IC（約1時間15分）→牧丘→県営林道 川上牧丘線で大弛峠（ICから約1時間40分）'
+      en: 'Shinjuku → Enzan (limited express, ≈1 h 25 min) → Eiwa Kōtsū shared jumbo taxi from the north exit to Odarumi Pass (7:30 → 8:55, booked online)',
+      ja: '新宿→塩山（特急 約1時間25分）→塩山駅北口から栄和交通の乗合ジャンボタクシーで大弛峠（7:30→8:55、WEB予約）'
     },
-    minutes: 180,
+    minutes: 210,
     note: {
       en: 'The forest road closes for winter: this year from Nov 20 (early, for snow) to about mid-May 2027 (usually early Dec – late May), and after storms; no vehicles of 11 seats or more. The small pass lot fills early on weekends. No car: Shinjuku → Enzan (limited express, ≈1 h 25 min), then Eiwa Kōtsū\'s shared jumbo taxi to the pass (Enzan north exit 7:30 → 8:55; back 15:00 → 16:25): weekends and holidays only, 2026 May 30 – Nov 8 (earlier if the road shuts); booked online only, out and back each, from about a month ahead; ¥3,000 each way, cash.',
       ja: '林道は冬期閉鎖：今季は積雪で早まり11/20から2027年5月中旬ごろまで（例年は12月上旬〜5月下旬）。大雨でも通行止めに。11人乗り以上の車は通行不可。峠の駐車場は小さく、週末は早く満車。車なしなら新宿→塩山（特急 約1時間25分）、栄和交通の乗合ジャンボタクシーで大弛峠へ（塩山駅北口7:30→8:55、帰り15:00→16:25）。2026年は5/30〜11/8の土日祝のみ（道路閉鎖で早く終わることも）。WEB予約のみ、往路・復路それぞれ、約1か月前から。片道3,000円、現金のみ。'
     },
-    confirmed: false
+    confirmed: true
   },
   // checked 2026-12-08: https://www.utsukushigahara-bus.net/ (run by Alpico Taxi: https://www.alpico.co.jp/taxi/company/)
   // https://ueda-utsukushi-bus.net/ https://visitmatsumoto.com/news/detail_43.html
   // https://www.navitime.co.jp/transfer/ (新宿→松本, 東京→上田); car: ドラぷら 初台→松本 2:44 (see the top)
   utsukushigahara: {
-    modes: ['train', 'shinkansen', 'car'],
+    modes: ['train', 'bus'],
     route: {
       en: 'Shinjuku → Matsumoto (limited express Azusa, ≈2 h 40 min) → the Utsukushigahara direct bus (Alpico Taxi) from the Alps exit to the Nature Conservation Center (≈1 h 20 min, reserve ahead)',
       ja: '新宿→松本（特急あずさ 約2時間40分）→松本駅アルプス口から信州美ヶ原高原直行バス（アルピコタクシー運行・約1時間20分・予約制）で美ヶ原自然保護センター'
@@ -125,13 +125,13 @@ export const ACCESS: Record<string, Access> = {
       en: 'The bus runs twice a day (Matsumoto 8:15 and 13:15; back 11:15 and 16:00), 2026: weekends and holidays Jun 6 – Oct 12, daily Jul 13 – Aug 31. Book online from a month ahead up to 15 min before; card only. The first train from Tokyo reaches Matsumoto after the 8:15 bus, and the walk (≈6 h) needs the 9:35 – 16:00 window: stay in Matsumoto the night before. Same-day from Tokyo: Hokuriku Shinkansen to Ueda (≈1 h 30 min) and the Ueda bus (8:35 → 10:00, back 16:30; no booking; 2026: weekends and holidays Jul 25 – Sep 23) to the roadside station at the trail\'s other end, walking it from there. By car: Nagano Expwy Matsumoto IC (≈2 h 45 min); the plateau roads close in winter (2026–27: Nov 18 – Apr 20).',
       ja: 'バスは1日2往復（松本駅8:15・13:15発、帰り11:15・16:00発）、2026年は6/6〜10/12の土日祝と7/13〜8/31の毎日。乗車1か月前から発車15分前までネット予約、カード決済のみ。東京からの始発でも松本着は8:15発に間に合わず、約6時間のコースには9:35〜16:00の便が必要なので、前夜は松本泊に。日帰りなら北陸新幹線で上田（約1時間30分）、上田駅からの美ヶ原高原観光バス（8:35→10:00、帰り16:30発、予約不要、2026年は7/25〜9/23の土日祝）でコースの反対側の道の駅 美ヶ原高原へ行き、そこから歩く。車なら長野道 松本ICまで約2時間45分（高原への道路は冬期閉鎖、2026〜27年は11/18〜4/20）。'
     },
-    confirmed: false
+    confirmed: true
   },
   // checked 2026-12-08: https://kan-etsu.net/publics/index/42/ (+ its summer/winter timetable PDFs)
   // https://www.maebashi-cvb.com/feature/akagi-winter (前橋IC・赤城ICから約70分) https://www.navitime.co.jp/transfer/ (新宿→前橋)
   // car: ドラぷら 初台→前橋 1:35 (see the top)
   'akagi-kurobi': {
-    modes: ['car', 'shinkansen', 'train'],
+    modes: ['car'],
     route: {
       en: 'Kan-etsu Expwy to Maebashi IC (≈1 h 35 min) or Akagi IC → Prefectural Rd 4 up to Lake Ōnuma (≈1 h 10 min from either IC), Onoko parking',
       ja: '関越道 前橋IC（約1時間35分）または赤城IC→県道4号で赤城大沼（どちらのICからも約1時間10分）、おのこ駐車場'
@@ -141,37 +141,37 @@ export const ACCESS: Record<string, Access> = {
       en: 'No car: Jōetsu/Hokuriku Shinkansen to Takasaki, JR Ryōmō Line to Maebashi (≈1 h 35 min from Shinjuku; the Takasaki Line all the way ≈2 h 20 min), then the Kan-etsu Kōtsū bus to Akagi: a direct express on weekends and holidays all year (Maebashi 8:45 → Akagi Hiroba-mae 9:50; back 13:40 and 16:40), other runs change at Fujimi Onsen; ≈3 h in all. Icy roads in winter: snow tyres.',
       ja: '車なしなら上越・北陸新幹線で高崎、両毛線で前橋へ（新宿から約1時間35分、高崎線で直通なら約2時間20分）、関越交通バスで赤城山へ（土日祝は通年で直通の急行便、前橋駅8:45→あかぎ広場前9:50、帰り13:40・16:40発。ほかの便は富士見温泉で乗り換え）、計約3時間。冬は道路が凍結、スタッドレスタイヤを。'
     },
-    confirmed: false
+    confirmed: true
   },
   // checked 2026-12-08: https://www.navitime.co.jp/transfer/ (新宿→武蔵五日市, Sat 8:00: 1 h 10 – 1 h 14 min)
   // car: ドラぷら 初台→あきる野 0:43 (see the top); the station is a few km on
   'akigawa-shiroyama': {
-    modes: ['train', 'car'],
+    modes: ['car'],
     route: {
-      en: 'Shinjuku → Haijima (JR Chūō / Ōme Line) → JR Itsukaichi Line to Musashi-Itsukaichi; weekends the Holiday Rapid Akigawa runs through',
-      ja: '新宿→拝島（JR中央線・青梅線）→JR五日市線で武蔵五日市。土休日はホリデー快速あきがわが直通'
+      en: 'Chūō then Ken-Ō Expwy to Akiruno IC (≈45 min), a few km on to Musashi-Itsukaichi; park near the station',
+      ja: '中央道・圏央道 あきる野IC（約45分）から数kmで武蔵五日市、駅の近くに駐車'
     },
-    minutes: 75,
+    minutes: 55,
     note: {
-      en: 'By car: Chūō then Ken-Ō Expwy to Akiruno IC, ≈45 min; park near the station (the walk starts and ends there).',
-      ja: '車なら中央道・圏央道 あきる野ICまで約45分。駅の近くに駐車（駅から歩いて駅へ戻るコース）。'
+      en: 'The walk starts and ends at the station.',
+      ja: '駅から歩いて駅へ戻るコース。'
     },
-    confirmed: false
+    confirmed: true
   },
   // checked 2026-12-08: https://www.navitime.co.jp/transfer/ (新宿→谷峨, Sat 8:00–9:00: 1 h 39 – 1 h 47 min via 新松田/松田)
   // car: ドラぷら 初台→大井松田 1:01 free-flow, 1:20 with the forecast congestion (see the top)
   'ono-yama': {
-    modes: ['train', 'car'],
+    modes: ['train'],
     route: {
       en: 'Shinjuku → Shin-Matsuda (Odakyū express) → walk to JR Matsuda → JR Gotemba Line to Yaga; back from Yamakita',
       ja: '新宿→新松田（小田急線 急行）→徒歩でJR松田駅→JR御殿場線で谷峨。帰りは山北駅から'
     },
     minutes: 105,
     note: {
-      en: 'The Gotemba Line runs one or two trains an hour. By car: Tōmei Expwy to Ōi-Matsuda IC (≈1 h 15 min), park at Yamakita and ride one stop up to Yaga.',
-      ja: '御殿場線は1時間に1〜2本。車なら東名 大井松田ICまで約1時間15分、山北駅周辺に駐車して谷峨まで1駅電車で。'
+      en: 'The Gotemba Line runs one or two trains an hour.',
+      ja: '御殿場線は1時間に1〜2本。'
     },
-    confirmed: false
+    confirmed: true
   }
 };
 

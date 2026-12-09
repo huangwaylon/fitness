@@ -11,15 +11,20 @@
   let { slug, time = false }: { slug: string; time?: boolean } = $props();
   const L = $derived(i18n.locale);
   const a = $derived(accessOf(slug));
-  const ICON: Record<AccessMode, IconName> = { car: 'car', shinkansen: 'shinkansen', train: 'train', flight: 'plane-takeoff' };
-  const NAME: Record<AccessMode, keyof typeof S> = { car: 'modeCar', shinkansen: 'modeShinkansen', train: 'modeTrain', flight: 'modeFlight' };
+  const ICON: Record<Exclude<AccessMode, 'bus'>, IconName> = { car: 'car', shinkansen: 'shinkansen', train: 'train', flight: 'plane-takeoff' };
+  const NAME: Record<AccessMode, keyof typeof S> = { car: 'modeCar', shinkansen: 'modeShinkansen', train: 'modeTrain', bus: 'modeBus', flight: 'modeFlight' };
   const mins = $derived(time && a?.minutes ? fmtTime(`${a.minutes} min`, L) : '');
   const label = $derived(a ? `${pick(S.accessFrom, L)}: ${a.modes.map((m) => pick(S[NAME[m]], L)).join('・')}${mins ? ` ${mins}` : ''}${a.confirmed ? '' : `（${pick(S.accessUnsure, L)}）`}` : '');
 </script>
 
 {#if a}
   <span class="acc" class:unsure={!a.confirmed} data-access={a.modes.join(' ')} data-confirmed={a.confirmed ? 1 : 0} role="img" aria-label={label}>
-    {#each a.modes as m (m)}<span class="m" data-mode={m}><Icon name={ICON[m]} size={14} /></span>{/each}
+    {#each a.modes as m (m)}<span class="m" data-mode={m}>
+      {#if m === 'bus'}
+        <!-- the bus drawn here, not in ui/Icon: Icon is in /money's first load, at its budget (lucide bus) -->
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6v6M15 6v6M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>
+      {:else}<Icon name={ICON[m]} size={14} />{/if}
+    </span>{/each}
     {#if mins}<span class="t">{mins}</span>{/if}
     {#if !a.confirmed}<span class="q" aria-hidden="true">?</span>{/if}
   </span>
