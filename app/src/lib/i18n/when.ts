@@ -20,6 +20,8 @@ export const whenOf = (ms: number): string => t('bots.fmt.when', { day: shortDay
 export const timeOf = (ms: number, now: number): string => (localDateAt(ms) === localDateAt(now) ? clockOf(ms) : whenOf(ms));
 /** timeOf, or `まだ` (bots.key.never) for no time (a bot's 最後の成功 that never was). */
 export const neverOr = (ms: number | null | undefined, now: number): string => (ms == null ? t('bots.key.never') : timeOf(ms, now));
+/** neverOr on a `YYYY-MM-DD` (Tokyo): `13:10` that day, else `11/12（木）8:00`; none: まだ (保養所's times). */
+export const timeOn = (ms: number | null, today: string): string => neverOr(ms, Date.parse(`${today}T12:00:00+09:00`));
 
 /** `4時間12分`, `12分`, `40秒` (`seconds` false: under a minute is 0分). */
 export function durationOf(ms: number, seconds = true): string {

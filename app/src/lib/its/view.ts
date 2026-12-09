@@ -2,14 +2,14 @@
 // the words around them and the recent events (the draft: draft.ts; the facilities: hotels.ts; the bookings:
 // bookings.ts). Pure but for t().
 import { LATE_AFTER_SEC, type ItsStatus, type LastError, type Member, type ScanMinute, type Verdict } from './contract.ts';
-import { bookingRows, needOf, timeOn, type BookingRow } from './bookings.ts';
+import { bookingRows, needOf, type BookingRow } from './bookings.ts';
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/its.ts';
 import '#lib/i18n/bots.ts';
 import { MIN_MS, clockAt, localDateAt } from '#lib/contract/tokyo.ts';
 import { gridStarts, stripTicks, type CardStrip, type CellState, type StripCell } from '#lib/strip.ts';
 import type { BotTone, BotWord, Fact, VerdictView } from '#lib/bots/types.ts';
-import { shortDay, durationOf, neverOr } from '#lib/i18n/when.ts';
+import { shortDay, durationOf, neverOr, timeOn } from '#lib/i18n/when.ts';
 
 // ---- The verdict and the facts ----
 const TONE: Record<Verdict, BotTone> = { healthy: 'good', starting: 'busy', idle: 'idle', degraded: 'warn', late: 'warn', failing: 'bad', stopped: 'idle', off: 'idle' };
@@ -65,6 +65,11 @@ export function edges(s: ItsStatus, rows: readonly BookingRow[], now: number): {
     : t('its.strip.bookings', { n: rows.filter((b) => b.state !== 'lapsed').length });
   return { next, outcome };
 }
+
+/** 施設's line: what happens to a room (held; applied for in turn, with 自動で確定; else from the mail), and, from a
+ *  runner that does, that a booked night is searched no more. */
+export const hotelHint = (autoConfirm: boolean, stops: boolean): string =>
+  t(!autoConfirm ? 'its.hotel.hintMail' : stops ? 'its.hotel.hint' : 'its.hotel.hintAuto');
 
 /** Running, or about to: polled every 15 s while shown, else every minute. */
 export const pollMs = (s: ItsStatus | null): number =>

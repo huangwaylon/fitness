@@ -1,9 +1,8 @@
 // ボット → 保養所's draft (docs/bots.md): what the page edits, how it becomes a PUT /its/settings body, the stays (one
-// at a time, or 日付's calendar: a month's nights, a weekday's column), 設定's folded rows and the facilities' 探す
-// switches. Pure but for t().
+// at a time, or 日付's calendar: a month's nights, a weekday's column) and 設定's folded rows (the facilities' 探す
+// switches: hotels.ts). Pure but for t().
 import { GUESTS_MAX, GUESTS_MIN, MAX_DATES, MAX_DAYS_AHEAD, daysUntil, isDate, normName, type IntervalSec, type ItsSettings, type ItsSettingsInput } from './contract.ts';
 import type { BookingRow, BookingState } from './bookings.ts';
-import type { HotelParts, HotelRow } from './hotels.ts';
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/its.ts';
 import { shortDay } from '#lib/i18n/when.ts';
@@ -119,8 +118,8 @@ export function toggleColumn(d: Draft, grid: readonly NightCell[][], col: number
 }
 
 /** 設定's folded rows' summaries (docs/bots.md): 施設 「探す12・除外4」, 間隔と人数 「15秒・2人」, 通知 「オフ・自動で確定」
- *  (this phone's push, `push`, then 自動で確定 while on). */
-export function settingsSummary(d: Draft, p: Pick<HotelParts, 'search' | 'off'>, push: boolean): { hotels: string; detail: string; notify: string } {
+ *  (this phone's push, `push`, then 自動で確定 while on; `p`: hotels.ts hotelParts). */
+export function settingsSummary(d: Draft, p: Record<'search' | 'off', readonly unknown[]>, push: boolean): { hotels: string; detail: string; notify: string } {
   const every = d.intervalSec < 60 ? t('its.interval.s', { n: d.intervalSec }) : t('its.interval.m', { n: d.intervalSec / 60 });
   return {
     hotels: t('its.set.hotels', { n: p.search.length, off: p.off.length }), detail: [every, t('its.guestsN', { n: d.guests })].join('・'),
@@ -138,14 +137,3 @@ export function changedParts(a: Draft, b: Draft): { dates: boolean; hotels: bool
     notify: a.autoConfirm !== b.autoConfirm
   };
 }
-
-/** Searched (on) or not (off), a facility at a time: off skips it; on lists it and un-skips it. */
-export function setSearch(d: Draft, names_: readonly string[], on: boolean): Draft {
-  const keys = new Set(names_.map(normName));
-  const search = d.search.filter((s) => !keys.has(normName(s)));
-  const skip = d.skip.filter((s) => !keys.has(normName(s)));
-  return on
-    ? { ...d, search: [...search, ...names_], skip }
-    : { ...d, search, skip: [...skip, ...names_] };
-}
-export const toggleSearch = (d: Draft, r: Pick<HotelRow, 'name' | 'search'>): Draft => setSearch(d, [r.name], !r.search);

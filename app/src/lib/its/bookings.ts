@@ -4,11 +4,8 @@ import { HOLD_SEC, HUMAN_NEEDED_DETAILS, daysUntil, normName, type BookingEntry,
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/its.ts';
 import '#lib/i18n/bots.ts';
-import { neverOr } from '#lib/i18n/when.ts';
+import { timeOn } from '#lib/i18n/when.ts';
 import { DAY_MS, MIN_MS } from '#lib/contract/tokyo.ts';
-
-/** `13:10` on `today` (Tokyo), else `11/12（木）8:00` (i18n/when.ts); none: まだ. */
-export const timeOn = (ms: number | null, today: string): string => neverOr(ms, Date.parse(`${today}T12:00:00+09:00`));
 
 export type BookingState = 'action' | 'applying' | 'hold' | 'confirmed' | 'lapsed';
 const STATE_ORDER: Record<BookingState, number> = { action: 0, applying: 1, hold: 2, confirmed: 3, lapsed: 4 };

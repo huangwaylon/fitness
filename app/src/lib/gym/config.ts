@@ -23,14 +23,14 @@ import {
 export type { GymConfig };
 
 const str = (x: unknown): x is string => isText(x, 2000);
-const strOrNull = (x: unknown): string | null | undefined => (x === null ? null : str(x) ? x : undefined);
+const optStr = (x: unknown): string | null | undefined => (x === null ? null : str(x) ? x : undefined);
 const optNum = (x: unknown): number | null | undefined => (x === null || x === undefined ? null : isNum(x) ? x : undefined);
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CHANGE_KINDS: readonly string[] = ['any', 'skip', 'range', 'reset', 'from', 'unfrom', 'interval', 'pause', 'resume'];
 
 function parseDay(x: unknown): StatusDay | null {
   if (!isRec(x) || !isDay(x.day) || !str(x.date) || !str(x.rule)) return null;
-  const from = strOrNull(x.from ?? null);
+  const from = optStr(x.from ?? null);
   const soft = x.soft ?? false;
   return from === undefined || typeof soft !== 'boolean' ? null : { day: x.day, date: x.date, rule: x.rule, from, soft };
 }
@@ -72,7 +72,7 @@ export function parseConfig(x: unknown): GymConfig | null {
   if (!Array.isArray(x.rows) || !x.rows.length || !isNum(x.intervalMin)) return null;
   const days = x.days.map(parseDay);
   const rows = x.rows.map(parseRow);
-  const notice = strOrNull(x.notice ?? null);
+  const notice = optStr(x.notice ?? null);
   const [lastCheck, nextCheck, checkReadyAt] = [optNum(x.lastCheck), optNum(x.nextCheck), optNum(x.checkReadyAt)];
   if (days.some((d) => d === null) || rows.some((r) => r === null) || notice === undefined) return null;
   if (lastCheck === undefined || nextCheck === undefined || checkReadyAt === undefined) return null;

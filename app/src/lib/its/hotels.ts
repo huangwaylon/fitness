@@ -1,8 +1,8 @@
 // ボット → 保養所's facilities (docs/bots.md): what can take a night (受付終了, seasons, 休館日, 掲載終了), each stay's row
 // by why, the list (roster, seen and saved names merged by normName, in groups; 探す = the allow-list `search`), 施設's
-// three parts and their summary, the presets. Pure but for t().
+// three parts and their summary, the 探す switches and the presets. Pure but for t().
 import { AUTO_CONFIRM_MIN_DAYS, daysUntil, normName, type BookingEntry } from './contract.ts';
-import { setSearch, type Draft } from './draft.ts';
+import type { Draft } from './draft.ts';
 import { D10, D4, ROSTER, SEASONS, fiscalYear, type Region, type RosterHotel } from '#lib/its/roster.ts';
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/its.ts';
@@ -232,6 +232,17 @@ export function hotelSummary(p: HotelParts): { title: string; line: string; more
   };
 }
 
+/** Searched (on) or not (off), a facility at a time: off skips it; on lists it and un-skips it. */
+export function setSearch(d: Draft, names_: readonly string[], on: boolean): Draft {
+  const keys = new Set(names_.map(normName));
+  const search = d.search.filter((s) => !keys.has(normName(s)));
+  const skip = d.skip.filter((s) => !keys.has(normName(s)));
+  return on
+    ? { ...d, search: [...search, ...names_], skip }
+    : { ...d, search, skip: [...skip, ...names_] };
+}
+export const toggleSearch = (d: Draft, r: Pick<HotelRow, 'name' | 'search'>): Draft => setSearch(d, [r.name], !r.search);
+
 /** The presets: 関東だけ, 近郊まで (関東 and 近郊), 全部 (every row, the new ones too, never a delisted one). */
 export type Preset = 'kanto' | 'near' | 'all';
 export const PRESETS: readonly Preset[] = ['kanto', 'near', 'all'];
@@ -253,8 +264,3 @@ export function hotelNote(r: HotelRow): string {
   if (!r.roster) return r.fresh ? t('its.hotel.fresh') : '';
   return [r.roster.area, r.roster.kind && t(`its.kind.${r.roster.kind}`), r.roster.cutoff && t('its.cutoff', { n: r.roster.cutoff })].filter(Boolean).join(' · ');
 }
-
-/** 施設's line: what happens to a room (held; applied for in turn, with 自動で確定; else from the mail), and, from a
- *  runner that does, that a booked night is searched no more. */
-export const hotelHint = (autoConfirm: boolean, stops: boolean): string =>
-  t(!autoConfirm ? 'its.hotel.hintMail' : stops ? 'its.hotel.hint' : 'its.hotel.hintAuto');

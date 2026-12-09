@@ -6,7 +6,8 @@
 // train from Tokyo outside 関東 (熱海・伊東・伊豆・河口湖/富士・軽井沢・越後湯沢・浜名湖); 遠方 = the rest (いわき, 蓼科
 // and 斑尾 too).
 // `cutoff`: the last day an application is taken, days before the stay (D4 or D10). The page merges in the names the
-// runner has seen (view.ts hotelRows); what is searched is the settings', not this file's.
+// runner has seen (hotels.ts hotelRows); what is searched is the settings', not this file's.
+import { DAY_MS } from '#lib/contract/tokyo.ts';
 
 type HotelKind = 'direct' | 'year' | 'summer' | 'winter' | 'both';
 export type Region = 'kanto' | 'near' | 'far';
@@ -31,7 +32,7 @@ interface Closed { weekdays?: readonly number[]; dates?: readonly string[] }
 /** The dates from `from` to `to`, both taken. */
 function span(from: string, to: string): string[] {
   const out: string[] = [];
-  for (let ms = Date.parse(from); ms <= Date.parse(to); ms += 86_400_000) out.push(new Date(ms).toISOString().slice(0, 10));
+  for (let ms = Date.parse(from); ms <= Date.parse(to); ms += DAY_MS) out.push(new Date(ms).toISOString().slice(0, 10));
   return out;
 }
 

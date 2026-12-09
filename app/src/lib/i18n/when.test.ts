@@ -1,7 +1,7 @@
-// The bots' times and durations (when.ts): durationOf's three forms, neverOr's まだ.
+// The bots' times and durations (when.ts): durationOf's three forms, neverOr's まだ, timeOn's day.
 import { describe, expect, it } from 'vitest';
 import './bots.ts';
-import { durationOf, neverOr } from './when.ts';
+import { durationOf, neverOr, timeOn } from './when.ts';
 
 const jst = (s: string) => Date.parse(`${s}+09:00`);
 
@@ -15,5 +15,11 @@ describe('the bots’ times', () => {
     expect([neverOr(null, now), neverOr(undefined, now)]).toEqual(['まだ', 'まだ']);
     expect(neverOr(jst('2026-11-13T08:05:00'), now)).toBe('8:05');
     expect(neverOr(jst('2026-11-12T08:05:00'), now)).toBe('11/12（木）8:05');
+  });
+  it('timeOn: neverOr on a Tokyo day (the clock that day, else the day; none まだ)', () => {
+    expect(timeOn(null, '2026-11-13')).toBe('まだ');
+    expect(timeOn(jst('2026-11-13T00:05:00'), '2026-11-13')).toBe('0:05');
+    expect(timeOn(jst('2026-11-13T23:59:00'), '2026-11-13')).toBe('23:59');
+    expect(timeOn(jst('2026-11-12T23:59:00'), '2026-11-13')).toBe('11/12（木）23:59');
   });
 });

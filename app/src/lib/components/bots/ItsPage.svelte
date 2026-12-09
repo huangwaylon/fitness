@@ -6,7 +6,7 @@
   // and steps; a failed dispatch); 日付, never folded: the calendar
   // (ItsCalendar: this month or next, a switch beside the heading, 未保存 while the draft changed it; a tap a night, a
   // weekday's header its column) and the nights under it (any, up to 400 days ahead; ✕; tapped open to their
-  // facilities by why: view.ts dateRows); 予約 (the other stays); 設定, its rows folded
+  // facilities by why: hotels.ts dateRows); 予約 (the other stays); 設定, its rows folded
   // (plain <details>, each with its summary and 未保存 while the draft changed it): 施設 (探す is the allow-list; presets,
   // then 探す · 日程に合わない · 除外, the new ones' banners above the rows, never folded), 間隔と人数 (確認の間隔, 人数),
   // 通知 (自動で確定 first, in the draft: 保存で反映 under it; this phone's push, at once: ItsNotify, the same switch row) and 最近の操作; くわしく last: 最近の動き. The settings are one draft
@@ -37,10 +37,10 @@
   import { week } from '#lib/store/week.svelte.ts';
   import { GUESTS_MAX, GUESTS_MIN, INTERVALS_SEC, daysUntil, type IntervalSec, type ItsStatus, type Member, type RunInput } from '#lib/its/contract.ts';
   import { postRun, putSettings, type ItsReply } from '#lib/its/client.ts';
-  import { changedParts, draftOf, nightGrid, removeDate, sameDraft, setSearch, settingsSummary, toInput, toggleColumn, toggleNight, toggleSearch, type Draft } from '#lib/its/draft.ts';
-  import { PRESETS, applyPreset, dateRows, hotelHint, hotelParts, hotelRows, hotelSummary, presetOf, type HotelRow, type ListRow } from '#lib/its/hotels.ts';
+  import { changedParts, draftOf, nightGrid, removeDate, sameDraft, settingsSummary, toInput, toggleColumn, toggleNight, type Draft } from '#lib/its/draft.ts';
+  import { PRESETS, applyPreset, dateRows, hotelParts, hotelRows, hotelSummary, presetOf, setSearch, toggleSearch, type HotelRow, type ListRow } from '#lib/its/hotels.ts';
   import { bookingRows } from '#lib/its/bookings.ts';
-  import { attentionLines, controlLine, eventLines, saveError, savedLine, stopsAtBooked } from '#lib/its/view.ts';
+  import { attentionLines, controlLine, eventLines, hotelHint, saveError, savedLine, stopsAtBooked } from '#lib/its/view.ts';
   import { driver } from '#lib/its/bot.ts';
   import { pushOn } from '#lib/its/push.ts';
   import ItsNotify from './ItsNotify.svelte';

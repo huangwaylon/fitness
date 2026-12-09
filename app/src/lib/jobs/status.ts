@@ -288,7 +288,7 @@ function verdictOf_(s: JobsView, now: number, svc: readonly SvcIn[] = []): Verdi
     : [good.length ? t('jobs.say.ok', { n: formatNum(good.length) }) : '', first.length ? t('jobs.say.first', { names: names(first) }) : ''];
   if (s.ext.err) parts.push(t('jobs.say.ext', { code: s.ext.err }));
   const seen = counted.map((x) => x.tone).filter((x) => x !== 'unknown' && x !== 'idle');
-  const tone: Tone = seen.length ? worstTone(seen, 'idle') : counted.length ? 'idle' : 'unknown';
+  const tone: Tone = worstTone(seen, counted.length ? 'idle' : 'unknown');
   const needsLook = bad.some((x) => x.kind !== 'svc') || held || alerts > 0 || !!s.kalori?.alert || svc.some((b) => b.v?.needsLook);
   return { tone, w: WORD[tone], word: t(`bots.w.${WORD[tone]}`), sentence: parts.filter(Boolean).join(' '), needsLook, bad: bad.map((x) => x.key), warn: warn.map((x) => x.key) };
 }

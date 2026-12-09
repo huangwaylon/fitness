@@ -1102,7 +1102,7 @@ _now = time.time
 
 
 def tokyo_today():
-    """Today in Tokyo. Every date here is the site's (and the contract's `tokyoToday`): on Actions the runner's clock is
+    """Today in Tokyo. Every date here is the site's (and the contract's `localDateAt`): on Actions the runner's clock is
     UTC, nine hours behind, so `date.today()` would call 00:30 JST on D−10 D−11 and pass the free-cancellation gate."""
     return datetime.fromtimestamp(_now(), TOKYO).date()
 
