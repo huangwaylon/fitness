@@ -145,7 +145,7 @@ test('the maps draw MapLibre on the local tiles: MapLibre only once a map shows'
 test('English', async ({ page, seen }) => {
   void seen;
   await open(page, TOKEN);
-  // 日本 | EN in the list's title bar's trailing slot (where the app's ✕ is), clear of the title; on a trail's too
+  // 日本 | EN in the list's title bar's trailing slot (where the app's ✕ is), clear of the title; not on a trail's page
   const bar = (await page.locator('[data-trail-list] .navbar').boundingBox())!;
   const sw = (await page.locator('[data-trail-list] [data-share-lang="en"]').boundingBox())!;
   const ttl = (await page.locator('[data-trail-list] .navbar .ttl').boundingBox())!;
@@ -154,7 +154,8 @@ test('English', async ({ page, seen }) => {
   await page.locator('[data-trail-list] [data-share-lang="en"]').click();
   await expect(page.locator('[data-hike-tab="map"]')).toContainText('Map');
   await row(page, 'utsukushigahara').click();
-  await expect(page.locator('[data-trail-view] [data-share-lang="en"]').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-trail-view]').getByRole('button', { name: 'Back' }).first()).toBeVisible();
+  await expect(page.locator('[data-trail-view] [data-share-lang]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back' }).first().click();
   await expect(row(page, 'utsukushigahara')).toContainText(/Utsukushigahara/);
   await open(page, null);
@@ -168,8 +169,9 @@ test('a trail is a history entry: the system\'s back is ‹, back on the list, s
   const url = page.url();
   await row(page, 'utsukushigahara').click();
   await expect(page.locator('[data-trail-view="utsukushigahara"]')).toBeVisible();
-  // the language on the trail's bar too (Trails' trailing slot)
-  await expect(page.locator('[data-trail-view="utsukushigahara"] [data-share-lang]').first()).toBeVisible();
+  // no language pill on a trail's page (the list's only), nor the location's discs: the trail for reference
+  await expect(page.locator('[data-trail-view="utsukushigahara"] [data-share-lang]')).toHaveCount(0);
+  await expect(page.locator('[data-trail-view="utsukushigahara"] [data-locate], [data-trail-view="utsukushigahara"] [data-compass]')).toHaveCount(0);
   await page.goBack();
   await expect(page.locator('[data-trail-view]')).toHaveCount(0);
   await expect(list(page).locator('[data-trail]')).toHaveCount(3);

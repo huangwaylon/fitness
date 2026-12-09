@@ -9,8 +9,8 @@
   // The map's layers (保存した場所, 参考ルート) in the maps' one
   // MapLayers disc under ✕; a saved place's square tapped, its floating card (places/PlaceFloat) over the discs. The in-hike map (docs/hiking.md "In-hike map", map/live.svelte.ts):
   // the location disc's loop (off → 追従 → off; the compass only draws the dot's cone, never turns the map; into 追従 the
-  // map turns back to north) and the N disc (after a two-finger turn) bottom-right over the sheet (MapDiscs), 56px in a
-  // 64px hit; 歩きはじめる, a quiet row under the chart
+  // map turns back to north) and the N disc (after a two-finger turn) bottom-right over the sheet (MapDiscs: the app's;
+  // a read-only source, the friends' viewer, shows the trail for reference: no discs), 56px in a 64px hit; 歩きはじめる, a quiet row under the chart
   // (below the peek's fold: tracking is occasional; in the peek on the hike's own day, lib/hiking/list.ts hikeToday, so
   // nobody drags at the trailhead), turns hike mode on and folds the sheet: the peek becomes the strip (HikeStrip: 歩いた · のこり · のぼり · 到着 ごろ,
   // the chart behind a tap), the off-route banner or the junction card in one top slot (TopSlot), the discs (MapDiscs),
@@ -18,7 +18,7 @@
   // the record (never fetched), its card (状況, 日付, メモ; 編集 reopens the form, 削除 asks, then 取り消す on the banner)
   // in the guide's write-ups' place; with no track, no map or chart: a plain page with its figures and the card. Every
   // trail's photos after the plan (PhotoStrip: anyone's, a tap full screen, the list's photo chosen there).
-  import { onMount, untrack, type Snippet } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import NavBar from '../ui/NavBar.svelte';
   import Icon from '../ui/Icon.svelte';
   import StatStrip from '../ui/StatStrip.svelte';
@@ -70,10 +70,8 @@
     onremoved?: () => void;
     /** ‹'s name: the level below's title (the list's, or 旅行's day). */
     backTo?: string;
-    /** Before ✕ (the viewer's language). */
-    trailing?: Snippet | null;
   }
-  let { trail, onback, onclose, onedit, onremoved, backTo, trailing = null }: Props = $props();
+  let { trail, onback, onclose, onedit, onremoved, backTo }: Props = $props();
   const L = $derived(i18n.locale);
   const src = useSource();
   const app = src.app;
@@ -248,7 +246,7 @@
 
 {#if track === 'none'}
 <section class="detail plain" data-trail-view={trail.slug} data-sheet="none">
-  <NavBar pad title={pick(trail.name, L)} depth={1} {backTo} {trailing} {onback} {onclose} />
+  <NavBar pad title={pick(trail.name, L)} depth={1} {backTo} {onback} {onclose} />
   <div class="body sheet-scroll">
     <StatStrip items={trailStats(trail, L, true)} />
     {@render cards()}
@@ -261,11 +259,11 @@
     places={placesView} onplace={(id) => layer.select(id)} onmiss={() => (layer.select(null), (layersOpen = false))} {noteTop} covered={full}
     onbearing={(b) => (live.bearing = b)} onpan={() => live.pan()} />
 
-  <div class="top" bind:this={bar}><NavBar float title={pick(trail.name, L)} depth={1} {backTo} {trailing} {onback} {onclose} />{#if !live.hiking && app}<app.SaveButton {plan} name={trail.name} />{/if}</div>
+  <div class="top" bind:this={bar}><NavBar float title={pick(trail.name, L)} depth={1} {backTo} {onback} {onclose} />{#if !live.hiking && app}<app.SaveButton {plan} name={trail.name} />{/if}</div>
   {#if rows.length}<div class="layers" class:gone={full} inert={full} bind:this={lyr}><MapLayers {rows} label={MS.layers[L]} ontoggle={toggleLayer} bind:open={layersOpen} /></div>{/if}
 
   <TopSlot {live} {full} top={rowH} bind:h={slotH} />
-  <MapDiscs {live} bottom={peekH} {full} onlocate={locate} onnorth={() => map?.north()} bind:h={discsH} />
+  {#if app}<MapDiscs {live} bottom={peekH} {full} onlocate={locate} onnorth={() => map?.north()} bind:h={discsH} />{/if}
 
   <!-- the line key (the route, OSM's other trails while they draw); MapLibre's attribution under it names OSM then -->
   {#if legend}

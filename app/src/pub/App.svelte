@@ -6,7 +6,7 @@
   // share's read-only source (components/hiking/Trails.svelte, shareSource.ts: リスト · 地図, a trail's view). Its
   // states, one paper card each: expired (with the date), unusable (no token, a turned-off link and an unknown one
   // alike: no oracle), busy, offline (もう一度). 日本 | EN (LangSwitch) in every screen's title bar, its trailing control
-  // (where the app has ✕): the trips list's and a trip's (TripsShare), トレイル's three (Trails `trailing`), a message's.
+  // (where the app has ✕): the trips list (TripsShare), トレイル's list and 地図 (Trails `trailing`: not a trail's page), a message's.
   // A level (a trip, a trail) is a history entry of its own (`{lvl}` on this URL: the #token never rewritten), so the
   // system's back (Safari's, a swipe) is ‹: back to the list, still on the viewer; a new link (hashchange) starts over.
   import { onMount, untrack } from 'svelte';
