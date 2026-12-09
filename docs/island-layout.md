@@ -107,7 +107,7 @@ moved, one burst), so old builds and caches follow it.
   through fixed things, stairs, fields or doors; outside 4–120 tiles. Amber: pieces moved aside, a bridge unplaced, the
   mouth or clifftop fish lost.
 - `applyPath`: old tiles become the commonest ground around; bridges re-placed across a straight run.
-- **The tool** (`editor/RiverTool.svelte`; `plan.ts` `drawRiverHandles`/`riverHit`): 川の道 (phone 川) or R. Drag a
+- **The tool** (`editor/RiverTool.svelte`; `riverHandles.ts` `drawRiverHandles`/`riverHit`): 川の道 (phone 川) or R. Drag a
   knot; tap a segment or "+" to add; Delete, right-click or 点を消す removes; its own ⌘Z; 開いた時に戻す, 最初の川. ✓ (one
   editor action) is off while anything is red; the 3D preview follows 300 ms after a lift; 「相手が川を変えました」
   offers 読み直す.

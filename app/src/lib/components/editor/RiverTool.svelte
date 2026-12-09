@@ -17,7 +17,8 @@
   import { applyPath, paintPath, pathOf, pullEnd, pullStart, route, sameKnots, tileOf, type Applied, type Knot, type RiverIssue, type RiverPath } from '#lib/layout/riverPath.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
   import { planFingers } from './planFingers.ts';
-  import { draw, drawRiverHandles, plusTile, riverHit, tileUnder, toScreen, zoomAt, type RiverHit, type View } from './plan.ts';
+  import { draw, tileUnder, toScreen, zoomAt, type View } from './plan.ts';
+  import { drawRiverHandles, plusTile, riverHit, type RiverHit } from './riverHandles.ts';
 
   interface Props {
     /** The island as it is now (the store's). */

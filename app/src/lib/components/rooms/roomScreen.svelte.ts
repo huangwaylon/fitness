@@ -10,6 +10,7 @@ import type { WeekView, Who } from '#lib/types.ts';
 import { where } from '#lib/store/where.svelte.ts';
 import { lookOf as wornOf } from '#lib/store/look.ts';
 import { theme } from '#lib/ui-state/theme.svelte.ts';
+import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 import { heardRoom, onPresence, roomLook, showOthers } from './roomLife.ts';
 import { replayWalk, roomRelay } from './roomRelay.ts';
 import { gestures, roomCamera } from './gesture.ts';
@@ -54,7 +55,7 @@ export function createRoomScreen<E extends Engine>(o: {
   const partner: Who = untrack(() => (view.viewer === 'G' ? 'A' : view.partner));
   /** Everyone else who may be in here (the guest too, or the two members on the guest's phone: one place at a time). */
   const others: Who[] = (['A', 'B', 'G'] as const).filter((w) => w !== me);
-  const nameOf = (w: Who) => (w === 'G' ? view.guest.villagerName : view.people[w].villagerName);
+  const nameOf = (w: Who) => villagerNameOf(view, w);
   /** Where each of us stands, a little apart (A left, B right, the guest in the middle). */
   const sideX = (w: Who, k = 8) => (w === 'A' ? -k : w === 'B' ? k : 0);
 
@@ -134,6 +135,17 @@ export function createRoomScreen<E extends Engine>(o: {
     resetView() {
       o.eng()?.resetView();
       turned = false;
+    },
+    /** The camera turned or zoomed as a finger would (the e2e's hooks). */
+    orbit(dAz: number, dPitch = 0) {
+      const e = o.eng();
+      e?.orbit(dAz, dPitch);
+      turned = !!e && !e.isDefault();
+    },
+    zoom(f: number) {
+      const e = o.eng();
+      e?.zoom(f);
+      turned = !!e && !e.isDefault();
     },
     /** The others' presence heard (`more`: the room's own besides): one who came hears where I am. */
     presence(more?: (here: readonly Who[], came: boolean) => void): () => void {

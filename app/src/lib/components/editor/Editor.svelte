@@ -18,6 +18,7 @@
   import { roomIconUrl } from './roomIcon.ts';
   import { GRID, PATHS, TILE, type Kind } from '#lib/layout/grid.ts';
   import { Layout, extentOf, fromJson, footOf, objMid, opsBetween, toJson, type Obj } from '#lib/layout/model.ts';
+  import { editHistory } from './history.svelte.ts';
   import type { LayoutOp } from '#lib/contract/layout.ts';
   import { validate, type Issue } from '#lib/layout/validate.ts';
   import { riverStems } from '#lib/layout/river.ts';
@@ -102,15 +103,9 @@
   let riverLine = $state(true);
   const stems = $derived(riverLine || new URLSearchParams(location.search).has('check') ? riverStems(cur) : []);
 
-  // ---- history: each action's before and after; undo reverts it over the island as it is now ----
-  // Kept as plain data, never the Layouts: the caches keyed by a layout (layout/fields.ts, height.ts, mesh.ts: the 3D
-  // preview's ~4 MB of rasters a layout) live as long as it does. Raw: the layouts aren't proxied.
-  type Snap = Pick<Layout, 'codes' | 'objects' | 'homes'>;
-  interface Action { before: Snap; after: Snap; label: string }
-  const snap = (l: Layout): Snap => ({ codes: l.codes, objects: l.objects, homes: l.homes });
-  const unsnap = (s: Snap): Layout => new Layout(s.codes, s.objects, s.homes);
-  let undoStack = $state.raw<Action[]>([]);
-  let redoStack = $state.raw<Action[]>([]);
+  // ---- history (history.svelte.ts): each action's before and after; undo reverts it over the island as it is now ----
+  const hist = editHistory({ now: () => store.current, send: (next) => void send(next), say: (t) => say(t) });
+  const { undo, redo } = hist;
 
   function send(next: Layout): number {
     const now = store.current;
@@ -126,24 +121,7 @@
     next = carryTops(before, next);
     if (sameLayout(before, next)) return;
     if (!send(next)) return;
-    undoStack = [...undoStack.slice(-199), { before: snap(before), after: snap(next), label }];
-    redoStack = [];
-  }
-  function undo(): void {
-    const a = undoStack.at(-1);
-    if (!a) return;
-    undoStack = undoStack.slice(0, -1);
-    send(revert(store.current, unsnap(a.before), unsnap(a.after)));
-    redoStack = [...redoStack, a];
-    say(`取り消した: ${a.label}`);
-  }
-  function redo(): void {
-    const a = redoStack.at(-1);
-    if (!a) return;
-    redoStack = redoStack.slice(0, -1);
-    send(revert(store.current, unsnap(a.after), unsnap(a.before)));
-    undoStack = [...undoStack, a];
-    say(`やり直した: ${a.label}`);
+    hist.push(before, next, label);
   }
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   function say(t: string): void {
@@ -742,8 +720,7 @@
     const before = store.current;
     const at = store.stamp();
     store.apply([{ sc: 'r', id: 'reset', at }]);
-    undoStack = [...undoStack, { before: snap(before), after: snap(store.current), label: '最初の島に戻した' }];
-    redoStack = [];
+    hist.push(before, store.current, '最初の島に戻した');
     say('最初の島に戻した');
   }
 
@@ -964,8 +941,8 @@
 </Sheet>
 
 {#snippet history()}
-  <button type="button" class="hist" data-undo onclick={undo} disabled={!undoStack.length} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={18} stroke={2.4} /><span>取り消す</span></button>
-  <button type="button" class="hist" data-redo onclick={redo} disabled={!redoStack.length} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={18} stroke={2.4} /></span><span>やり直す</span></button>
+  <button type="button" class="hist" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={18} stroke={2.4} /><span>取り消す</span></button>
+  <button type="button" class="hist" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={18} stroke={2.4} /></span><span>やり直す</span></button>
 {/snippet}
 
 {#snippet riverToggle()}

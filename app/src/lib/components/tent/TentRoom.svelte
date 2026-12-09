@@ -10,7 +10,6 @@
   // very walk) or while they're away; what they drag moves here as they drag it (dragLink.ts). Nothing gives ベル.
   // The say button at the bottom right opens the island's phrase picker: a phrase shows over my villager in here, and
   // on the phones whose villager is in this room too (the relay's `say` with this room's `sc`; one place at a time).
-  import { lookOf as wornOf } from '#lib/store/look.ts';
   import { onMount, untrack } from 'svelte';
   import TentEdit from './TentEdit.svelte';
   import HomePicker from '../homes/HomePicker.svelte';
@@ -29,11 +28,10 @@
   import type { KKTrack } from '#lib/sound/kk.ts';
   import RoomSay from '../rooms/RoomSay.svelte';
   import RoomShell from '../rooms/RoomShell.svelte';
-  import { heardRoom, insetsOf, onPresence, roomDoor, roomExit, roomLook, showOthers, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { insetsOf, roomDoor, roomExit, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { createRoomScreen } from '../rooms/roomScreen.svelte.ts';
   import { roomTiming } from '../rooms/roomTiming.ts';
-  import { replayWalk, roomRelay } from '../rooms/roomRelay.ts';
   import { nightOf } from '../rooms/speaker.ts';
-  import { gestures, roomCamera } from '../rooms/gesture.ts';
   import { firstPerson } from '#lib/store/firstPerson.svelte.ts';
   import { lens } from '../rooms/lens.svelte.ts';
   import { shot } from '../rooms/shot.svelte.ts';
@@ -51,21 +49,20 @@
   import { rooms } from '#lib/store/tent.svelte.ts';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
-  import { where } from '#lib/store/where.svelte.ts';
   import { loopNow, useLoopClock } from '../villager3d/loopClock.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import { leaveBy } from '../island/doorOut.ts';
   import { sendDecor, sendDecorGroup, sendDecors } from '#lib/store/actions.ts';
   import { SAVE_SLOTS, type RoomSaveOp } from '#lib/contract/roomSave.ts';
   import { TENT_FAVS_MAX, type RoomSize } from '#lib/contract/tent.ts';
-  import { tokyoDayNum, type Intent, type SayScope, type Relayed } from '#lib/contract/live-protocol.ts';
+  import { tokyoDayNum, type SayScope, type Relayed } from '#lib/contract/live-protocol.ts';
   import { DEFAULT_FLOOR, DEFAULT_WALL, ITEMS, STARTER, codeOfFindRow } from './items.ts';
   import { DOOR_IN, HALF, TILE, boundsOf, centreOf, clampIn, isWallItem, nearestFree, onFloor, outside, rectOf, resolve as resolveRoom, standable, wallMid, wallSpan, wallSteps, wallWhy, walkPath, type Facing, type Pt, type Resolved, type Spot } from './grid.ts';
   import { DragLink } from './dragLink.ts';
   import { seatsOf, usable, type Seat } from './seats.ts';
   import { ACT_PIECES, STAND_PIECES } from '../world3d/heldProps.ts';
   import type { Once } from '../villager3d/poses-stand.ts';
-  import { createSeating } from '../rooms/seating.ts';
+  import { createSeating, type Seating } from '../rooms/seating.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
   import type { Pose, Tent, Who } from './engine.ts';
   import { quiet } from '#lib/quiet.ts';
@@ -85,26 +82,39 @@
   let failed = $state(false);
   let editing = $state(false);
   let edit = $state<ReturnType<typeof TentEdit>>();
-  // svelte-ignore state_referenced_locally
-  const me: Who = view.viewer;
-  // svelte-ignore state_referenced_locally
-  const partner: Who = view.viewer === 'G' ? 'A' : view.partner;
-  /** Everyone else who may be in here (the guest too, or the two members on the guest's phone: one place at a time). */
-  const others: Who[] = (['A', 'B', 'G'] as const).filter((w) => w !== me);
-  const nameOf = (w: Who) => (w === 'G' ? view.guest.villagerName : view.people[w].villagerName);
-  /** Where each of us stands in the room, a little apart (A left, B right, the guest in the middle). */
-  const sideX = (w: Who, k: number) => (w === 'A' ? -k : w === 'B' ? k : 0);
   const faceOf = (w: Who) => (w === 'A' ? 1 : w === 'B' ? -1 : 1);
-
-  // ---- the relay: the phone's one socket (the demo's two tabs share a channel; ?relay=&key= a test relay) ----
-  const demo = !!week.demo;
-  const { own, relay, now: relayNow } = roomRelay(demo, me);
-  // (on the relay's own clock, as the island's: a `?date=` preview shifts the day, not when a walk set off; it's set at
-  // each page's load, so two phones previewing one date would disagree by the gap between their loads)
-  // the tent's presence and drags as before; another home's say which (`sc`), so they show only in there
-  const send = (i: Intent) => relay?.send(homeSc && (i.kind === 'tent' || i.kind === 'drag') ? ({ ...i, sc: homeSc } as Intent) : i) ?? false;
   /** Whether a relayed tent or drag is about this home. */
   const here = (m: { sc?: string }) => (m.sc ?? undefined) === homeSc;
+  /** At my villager's eyes (docs/design.md "First person"): the phone's choice, but never in もようがえ (the room's
+   *  camera arranges it). Local only. */
+  const fpv = $derived(firstPerson.on && !editing);
+
+  // ---- the screen (rooms/roomScreen.svelte.ts): who's who, my presence and drags (the tent's as before; another
+  //      home's say which, `sc`, so they show only in there), the others: each here only while they're in this home
+  //      (store/where.svelte.ts), theirs to move, walking, sitting or using a piece; the finger ----
+  const demo = !!week.demo;
+  // svelte-ignore state_referenced_locally
+  const rs = createRoomScreen({
+    view, demo, eng: () => eng, sc: homeSc, here, place: home, face: faceOf, sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
+    door: (w, side) => [side(w, 9), 16],
+    // (one not here any more, out, in another place or timed out, lets go of their seat)
+    off: (w) => seats.gone(w),
+    // on a seat: one villager to a seat, the first to sit keeps it (I stand up if they were there first)
+    heard(w, m, e) {
+      const { seat, yields } = seats.heard(w, m);
+      if (!seat) return false;
+      const st = seatAt(seat.id, seat.n, m.to ?? e.at(w) ?? undefined), mine = seats.mine();
+      if (yields && mine) {
+        walkTo(mine.from);
+        cue('boop');
+      }
+      if (st) e.pose(w, poseOf(st));
+      return !!st;
+    },
+    start: () => (clearTimeout(longTimer), roomSay?.hold(true)),
+    end: () => roomSay?.hold(false)
+  });
+  const { me, partner, others, nameOf, sideX, own, relay, relayNow, send, lookOf, camera, fingers } = rs;
   /** いえを かえる: a home's look is its owner's alone. */
   // svelte-ignore state_referenced_locally
   const mine = view.viewer === home;
@@ -124,17 +134,6 @@
   }
   /** The pieces where they stand in the room (a small thing on a table: on its top there). */
   const spots = (): Resolved[] => resolveRoom(inRoom());
-
-  const lookOf = (who: Who) => roomLook(who, view);
-  // a look changed (on leaving すがた, or the partner's phone): the model swapped where it is
-  $effect(() => {
-    for (const w of [me, ...others]) void wornOf(w);
-    untrack(() => {
-      if (!eng) return;
-      if (eng.at(me)) eng.villager(me, lookOf(me));
-      partnerShown();
-    });
-  });
 
   /** The ずかん rows' pieces (items.ts codeOfFindRow), newest first, once each: the balloons' finds (`items`; the
    *  starters left out) or the catches' tanks. */
@@ -208,7 +207,7 @@
 
   // ---- sitting and lying (NH's chairs, sofas, beds: seats.ts): walk up to it, then on; one villager a seat, first wins ----
   // svelte-ignore state_referenced_locally
-  const seats = createSeating<Seat>(me);
+  const seats: Seating<Seat> = createSeating<Seat>(me);
   // (each gets on and off from its nearest free side: a step off the footprint no piece or wall is on)
   const canStand = (at: Pt) => standable(spots(), at, bounds);
   const seatAt = (id: string, n: number, near?: Pt) => {
@@ -229,40 +228,8 @@
     return true;
   }
 
-  // ---- the others' villagers: each here only while they're in the tent (store/where.svelte.ts), theirs to move ----
+  /** Someone else has the app open (the relay's presence). */
   let peer = $state(false);
-  /** Where each one in here was last said to be (their room's word: shown only once heard, never at a made-up spot). */
-  const theirAt = new Map<Who, Pt>();
-  // svelte-ignore state_referenced_locally
-  // (one not here any more, out, in another place or timed out, lets go of their seat)
-  const partnerShown = () => showOthers(eng, others, home, lookOf, theirAt, faceOf, seats.gone);
-  function heardTent(m: Extract<Relayed, { kind: 'tent' }>) {
-    // someone walked in here: where I am, said to them at once
-    heardRoom(m, here, sayWhere);
-    // (heard before the engine is up, the room's replay after its welcome too: drawn from where.tentOf once it is)
-    if (eng) showTent(m);
-  }
-  /** What a `tent` says of someone, shown: where they are in here, walking, sitting or using a piece. */
-  function showTent(m: Extract<Relayed, { kind: 'tent' }>) {
-    if (!eng) return;
-    // in another home: shown nowhere here
-    if (!here(m)) return partnerShown();
-    const w = m.who;
-    if (m.to) theirAt.set(w, m.to);
-    partnerShown();
-    // on a seat: one villager to a seat, the first to sit keeps it (I stand up if they were there first)
-    const { seat, yields } = seats.heard(w, m);
-    if (seat) {
-      const st = seatAt(seat.id, seat.n, m.to ?? eng.at(w) ?? undefined), mine = seats.mine();
-      if (yields && mine) {
-        walkTo(mine.from);
-        cue('boop');
-      }
-      if (st) return void eng.pose(w, poseOf(st));
-    }
-    if (!m.in || !m.to) return;
-    replayWalk(eng, m, relayNow());
-  }
 
   // ---- what the partner drags ----
   function heldChanged() {
@@ -302,22 +269,6 @@
   //      drag that starts on a piece moves it instead); two fingers pinch to zoom and pan the view ----
   /** The finger the edit mode has (TentEdit: its moves and its lift go to it alone). */
   let editId: number | null = null;
-  /** The camera isn't NH's view (the reset button shows). */
-  let turned = $state(false);
-  const camera = roomCamera(() => eng, () => fpv, (off) => (turned = off));
-  const fingers = gestures({
-    tap: (x, y) => tap(x, y),
-    start() {
-      clearTimeout(longTimer);
-      eng?.moving(true);
-      roomSay?.hold(true);
-    },
-    ...camera.fingers,
-    end() {
-      eng?.moving(false);
-      roomSay?.hold(false);
-    }
-  });
   /** The edit mode's long press: held this still this long on another piece, it takes that one (TentEdit.longPress). */
   const LONG_MS = 400;
   let longTimer: ReturnType<typeof setTimeout> | undefined;
@@ -367,10 +318,6 @@
       edit?.up(e);
     }
     fingers.cancel(e);
-  }
-  function resetView() {
-    eng?.resetView();
-    turned = false;
   }
   /** Taps the room took (the e2e's: a finger held past the tap's time under load isn't one). */
   let taps = 0;
@@ -606,12 +553,7 @@
     const m = week.model;
     if (m) untrack(() => (room.rows(m.state.tent), islandLayout.rows(m.state.layout)));
   });
-  $effect(() => eng?.night(nightOf(theme.tod)));
-  /** At my villager's eyes (docs/design.md "First person"): the phone's choice, but never in もようがえ (the room's
-   *  camera arranges it). Local only. */
-  const fpv = $derived(firstPerson.on && !editing);
   $effect(() => eng?.firstPerson(fpv ? me : null));
-  $effect(() => eng?.lens(lens.fov));
   $effect(() => eng?.faceCam(shot.faceCam));
   // the edit tray opening or closing: the usable band changes (after it has laid out)
   /** A refit to come (the tray's, after it has laid out). */
@@ -623,10 +565,6 @@
     refit = true;
     let id = requestAnimationFrame(() => (id = requestAnimationFrame(() => ((refit = false), e.resize(insets())))));
     return () => ((refit = false), cancelAnimationFrame(id));
-  });
-  $effect(() => {
-    for (const w of others) void where.inTent[w];
-    untrack(() => partnerShown());
   });
   // (the pieces' names in before the tray opens: i18n/tent.ts pieceName)
   $effect(() => void loadTentNames(i18n.locale).catch(() => {}));
@@ -654,9 +592,6 @@
   /** The letter comes this long after coming in. */
   const HHA_AFTER_MS = 1400;
   let hhaTimer: ReturnType<typeof setTimeout> | undefined;
-  /** One said to be inside with no word yet of where: drawn at their side of the room this long after I came in. */
-  const UNHEARD_MS = 4000;
-  let unheard: ReturnType<typeof setTimeout> | undefined;
   onMount(() => {
     let alive = true;
     const timing = roomTiming(home === 'A' ? 'tent' : 'home');
@@ -676,17 +611,15 @@
     if (relay) {
       offs.push(relay.on((m) => {
         if (m.who === me) return;
-        if (m.kind === 'tent') heardTent(m);
+        if (m.kind === 'tent') rs.heardTent(m);
         // a phrase said in this room (one said on the island or in another home isn't for in here)
         else if (m.kind === 'say' && m.sc === saySc) roomSay?.say(m.who, m.text);
         else if (m.kind === 'drag' && here(m)) heardDrag(m);
       }));
-      offs.push(onPresence(relay, others, (here, came) => {
+      // (someone came: where I am in here, said to them)
+      offs.push(rs.presence((here) => {
         peer = here.length > 0;
-        // someone came: where I am in here, said to them
-        if (came) sayWhere();
         if (!peer && link.gone()) heldChanged();
-        partnerShown();
       }));
     }
     // the partner's change, just made: it bumps where it lands and their villager turns to it
@@ -721,19 +654,7 @@
         if (!e) return;
         eng = e;
         timing.engine(e, e.loading);
-        // the others already in here where their last word has them (heard on the island, or before the engine was up;
-        // their rooms say it again as mine comes in), and mine at the door, said at once (their rooms answer it)
-        for (const w of others) {
-          const m = where.tentOf(w);
-          if (m && here(m)) showTent(m);
-        }
-        partnerShown();
-        sayWhere();
-        // (one inside whose word had no place in it: at their side of the room after a while, not never)
-        unheard = setTimeout(() => {
-          for (const w of others) if (!theirAt.has(w)) theirAt.set(w, [sideX(w, 9), 16]);
-          partnerShown();
-        }, UNHEARD_MS);
+        rs.entered();
         // (once the room's first frame is drawn, the iris opening: it waits for my villager's model, engine.ts holding)
         void e.ready.then(() => {
           if (!alive) return;
@@ -753,7 +674,7 @@
       link.stop();
       if (expiry) clearInterval(expiry);
       clearTimeout(hhaTimer);
-      clearTimeout(unheard);
+      rs.dispose();
       // (a walk to a seat or a long press still on its way: nothing of it once out)
       clearTimeout(arriving);
       clearTimeout(longTimer);
@@ -838,8 +759,8 @@
         return true;
       },
       /** Another villager (`w`) standing at (x, z), as if come in from its phone (e2e: room-shot): its `tent` heard, so
-       *  where.svelte.ts has it inside (a bare put was taken away by the next partnerShown, UNHEARD_MS's at the latest). */
-      putAs: (w: Who, x: number, z: number) => heardTent({ v: 3, kind: 'tent', who: w, in: true, to: [x, z], t: relayNow(), ...(homeSc ? { sc: homeSc } : {}) } as unknown as Extract<Relayed, { kind: 'tent' }>),
+       *  where.svelte.ts has it inside (a bare put was taken away by the next othersShown, UNHEARD_MS's at the latest). */
+      putAs: (w: Who, x: number, z: number) => rs.heardTent({ v: 3, kind: 'tent', who: w, in: true, to: [x, z], t: relayNow(), ...(homeSc ? { sc: homeSc } : {}) } as unknown as Extract<Relayed, { kind: 'tent' }>),
       /** Anyone's villager in here (A, B or G), null when it isn't (e2e: the guest). */
       who: (w: Who) => (eng?.at(w) ? { at: eng.at(w), walking: eng.walking(w) } : null),
       /** The pieces that do something (toggles.ts): each one's family, a switched one's state (on, a screen's channel). */
@@ -888,8 +809,8 @@
       fpv: () => eng?.fpv() ?? null,
       look: (dx: number, dy: number) => eng?.look(dx, dy),
       /** Turn the camera (radians), zoom it; whether it's NH's view. */
-      orbit: (dAz: number, dPitch = 0) => (eng?.orbit(dAz, dPitch), (turned = !eng?.isDefault())),
-      zoom: (f: number) => (eng?.zoom(f), (turned = !eng?.isDefault())),
+      orbit: rs.orbit,
+      zoom: rs.zoom,
       isDefault: () => eng?.isDefault(),
       /** Furnish the room with these pieces (rugs first, then each on the free spot nearest the middle; a wall thing on
        *  the first free spot of the back, left, then right wall): how many. */
@@ -937,7 +858,7 @@
 <!-- (the edit mode's plates: the island's cream at every hour, NH's game objects) -->
 <RoomShell room="tent" title={t('tent.title')} label={t('tent.room')} failText={t('tent.failed')} {failed} mark="data-room" bind:canvas bind:top bind:el={scene}
   finger={{ down: onDown, move: onMove, up: onUp, cancel: onCancel }} {camera} backShown={!editing} onback={leave}
-  reset={turned && !fpv} onreset={resetView} hint={!!eng && !fpv && !editing && !picking} onresize={() => eng?.resize(insets())}
+  reset={rs.turned && !fpv} onreset={rs.resetView} hint={!!eng && !fpv && !editing && !picking} onresize={() => eng?.resize(insets())}
   style="--plate: var(--c-cream); --plate-lip: var(--c-lip); --plate-ink: var(--c-ink)" data-tent data-room-home={home} data-editing={editing || undefined}>
   {#if home !== 'A'}<p class="whose" data-guard data-home={home}>{t('tent.whose', { name: nameOf(home) })}</p>{/if}
   {#if !editing}

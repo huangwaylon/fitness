@@ -1,10 +1,5 @@
 <script module lang="ts">
-  import type { Step } from './steps.ts';
   import { NO_FILTERS, type Filters } from './shelf.ts';
-  /** Each room's undo steps on this phone, newest last (kept while the page is): 取り消す and ⌘Z take the last back. */
-  const undos = new Map<string, { step: Step; key: number }[]>();
-  const UNDO_MAX = 30;
-  let undoKeys = 0;
   /** The tray's filters, kept while the page is (a close and an opening keep them; a new launch starts with none). */
   let keptFilters: Filters = NO_FILTERS;
 </script>
@@ -31,13 +26,13 @@
   import { isTap } from '../rooms/gesture.ts';
   import { whenOf } from '#lib/touch.ts';
   import Sheet from '#lib/components/ui/Sheet.svelte';
-  import { sendRoomSave } from '#lib/store/actions.ts';
-  import { SAVE_NAME_CHARS, saveName, type RoomSaveOp } from '#lib/contract/roomSave.ts';
-  import { clearStep, plan, restoreStep, savedPieces, type Snap } from './steps.ts';
+  import { SAVE_NAME_CHARS, type RoomSaveOp } from '#lib/contract/roomSave.ts';
+  import { clearStep, plan, type Snap, type Step } from './steps.ts';
+  import { editUndo } from './editUndo.svelte.ts';
+  import { editSaves } from './editSaves.svelte.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { pieceKey, pieceName } from '#lib/i18n/tent.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
-  import { formatSyncTime } from '#lib/i18n/format.ts';
   import type { rooms } from '#lib/store/tent.svelte.ts';
   import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
   import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
@@ -633,9 +628,6 @@
 
   // ---- 取り消す, 全部片付ける, the saved arrangements (steps.ts: each a batch, one undo) ----
   const snapOf = (p: Snap): Snap => ({ id: p.id, item: p.item, x: p.x, z: p.z, f: p.f, p: p.p, ...(p.on ? { on: p.on } : {}), ...(p.l !== undefined ? { l: p.l } : {}) });
-  const stack = () => undos.get(room.sc) ?? (undos.set(room.sc, []), undos.get(room.sc)!);
-  /** How many steps there are to take back (the button's state). */
-  let undoN = $state(0);
   const roomNow = () => ({ pieces: room.pieces, wall: room.wall, floor: room.floor, size: room.size });
   /** A step done as one batch: its undo, or null (nothing to do, or past the room's cap). */
   function run(step: Step): Step | null {
@@ -643,41 +635,23 @@
     if (!r || !room.batch(r.ops)) return null;
     return r.undo;
   }
-  /** A change's undo onto the stack: its key (a toast's 取り消す takes back that one). */
-  function remember(step: Step | null): number {
-    if (!step) return -1;
-    const st = stack(), key = ++undoKeys;
-    st.push({ step, key });
-    if (st.length > UNDO_MAX) st.shift();
-    undoN = st.length;
-    return key;
-  }
-  /** 取り消す: the last change (or the one `key` names) taken back; false when it can't be (a room grown since whose
-   *  smaller self would leave pieces outside, the room full). */
-  function takeBack(key?: number): boolean {
-    const st = stack(), i = key === undefined ? st.length - 1 : st.findIndex((e) => e.key === key);
-    if (i < 0) return false;
-    if (sel) cancel(false);
-    const e = st[i], { step } = e;
-    if (step.size !== undefined && step.size !== room.size) {
+  /** 取り消す (editUndo.svelte.ts): a held piece put back first; a room grown since whose smaller self would leave
+   *  pieces outside refused, those glowing red. */
+  const undos = editUndo({
+    sc: () => room.sc,
+    run: (step) => !!run(step),
+    ready(step) {
+      if (sel) cancel(false);
+      if (step.size === undefined || step.size === room.size) return true;
       const out = outside(others().filter((q) => !step.rm?.includes(q.id!)), boundsOf(step.size));
-      if (out.length) {
-        eng()?.warn(out);
-        say(t('tent.sizeBlocked', { n: out.length }), 'size');
-        cue('boop');
-        return false;
-      }
-    }
-    // (off the stack only once it's done: a refused one, the room full, stays to be taken back later)
-    if (!run(step)) {
+      if (!out.length) return true;
+      eng()?.warn(out);
+      say(t('tent.sizeBlocked', { n: out.length }), 'size');
       cue('boop');
       return false;
     }
-    st.splice(st.indexOf(e), 1);
-    undoN = st.length;
-    cue('undo');
-    return true;
-  }
+  });
+  const { remember, takeBack } = undos;
   let clearAsk = $state(false);
   /** The tab strip faded at its right while more tabs are off it (a scroll's cue). */
   function moreFade(el: HTMLElement) {
@@ -700,68 +674,13 @@
     toasts.show(t('tent.cleared', { n }), UNDO_MS, { action: { label: t('common.undo'), run: () => void takeBack(key) } });
   }
 
-  /** The saved arrangements' sheet: the slots, then a slot's step in the same paper (‹ back to the slots, ✕ closes, one
-   *  verb: no キャンセル): 保存 (its name: a changed one asks before ‹ or ✕ throws it away), 呼び出す or 削除 asked. */
-  let savesOpen = $state(false);
-  let saving = $state<{ k: 'list' } | { k: 'save' | 'load' | 'del'; n: number }>({ k: 'list' });
-  let saveDraft = $state('');
-  let saveWas = '';
-  let savesSheet: { guard(run: () => void): void } | undefined = $state();
-  const saveDirty = () => savesOpen && saving.k === 'save' && saveDraft !== saveWas;
-  const savesTitle = $derived(saving.k === 'save' ? t('tent.saveTitle') : saving.k === 'load' ? t('tent.load') : saving.k === 'del' ? t('tent.saveDelete') : t('tent.saves'));
-  const savesStep = $derived(saving.k === 'list' ? null : { to: t('tent.saves'), back: () => savesSheet?.guard(() => (saving = { k: 'list' })) });
-  const savesVerb = $derived.by(() => {
-    if (saving.k === 'list') return undefined;
-    const { k, n } = saving;
-    if (k === 'save') return { label: t('common.save'), hook: 'tent-save-ok', sfx: 'none', onclick: (): void => void doSave(n) };
-    return { label: t(k === 'load' ? 'tent.load' : 'tent.saveDelete'), danger: k === 'del', hook: 'tent-ask-ok', sfx: 'none', onclick: (): void => void (k === 'load' ? doLoad(n) : doDelete(n)) };
-  });
-  const slotName = (n: number) => saves[n - 1]?.name ?? t('tent.saveDefault', { n });
-  function openSaves() {
-    if (sel) cancel(false);
-    saving = { k: 'list' };
-    savesOpen = true;
-  }
-  function ask(k: 'save' | 'load' | 'del', n: number) {
-    if (k !== 'save' && !saves[n - 1]) return void cue('boop');
-    saveDraft = slotName(n);
-    saveWas = saveDraft;
-    saving = { k, n };
-  }
   /** A piece a saved arrangement may put down: one standing here, one in my tray, one the room's owner has. */
   const has = (item: string): boolean => !!ITEMS[item] && (room.pieces.some((p) => p.item === item) || STARTER.includes(item) || ALWAYS.includes(item) || INTERACTIVE.has(item) || GIFTS.some(([c]) => c === item) || !!ITEMS[item].rug || finds.includes(item) || bought.includes(item) || catches.includes(item) || ownerHas(item));
-  const missingOf = (n: number) => (saves[n - 1] ? restoreStep(roomNow(), saves[n - 1]!, has).missing : []);
-  const listOf = (items: readonly string[]) => {
-    const names = [...new Set(items)].map((c) => pieceName(c));
-    return names.length > 3 ? t('tent.missingMore', { list: names.slice(0, 3).join('、'), n: names.length - 3 }) : names.join('、');
-  };
-  function doSave(n: number) {
-    const name = saveName(saveDraft) || t('tent.saveDefault', { n });
-    const r = roomNow();
-    if (!sendRoomSave({ sc: room.sc, n, at: room.clock(), name, pieces: savedPieces(r), wall: r.wall, floor: r.floor, size: r.size })) return void cue('boop');
-    cue('confirm');
-    savesOpen = false;
-    toasts.show(t('tent.saved', { name }), 2600);
-  }
-  function doLoad(n: number) {
-    const save = saves[n - 1];
-    savesOpen = false;
-    if (!save) return;
-    const { step, missing } = restoreStep(roomNow(), save, has);
-    const key = remember(run(step));
-    if (key < 0) return void cue('boop');
-    cue('confirm');
-    const undo = { action: { label: t('common.undo'), run: () => void takeBack(key) } };
-    if (missing.length) toasts.show(t('tent.loadedMissing', { name: save.name, n: missing.length, list: listOf(missing) }), UNDO_MS + 2000, undo);
-    else toasts.show(t('tent.loaded', { name: save.name }), UNDO_MS, undo);
-  }
-  function doDelete(n: number) {
-    savesOpen = false;
-    if (!saves[n - 1] || !sendRoomSave({ sc: room.sc, n, at: room.clock(), rm: true })) return;
-    cue('undo');
-    toasts.show(t('tent.saveDeleted'), 2600);
-  }
-  const savedAt = (at: number) => formatSyncTime(new Date(at));
+  /** The saved arrangements' sheet (editSaves.svelte.ts). */
+  const slots = editSaves({
+    sc: () => room.sc, clock: () => room.clock(), now: roomNow, saves: () => saves, has,
+    load: (step) => remember(run(step)), takeBack: (key) => void takeBack(key), close: () => void (sel && cancel(false))
+  });
   /** 広さ: the room to size `n`, only with nothing left outside it (larger always; NH's rooms keep what's in them, and
    *  here nothing is ever lost; 10 × 10 and the long room each have tiles the other hasn't): else those pieces glow
    *  red and the bar says how many to move first. */
@@ -798,14 +717,13 @@
   onMount(() => {
     eng()?.grid(true);
     void loadHha().then((h) => (hha = h), () => {});
-    undoN = stack().length;
     const esc = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
       // ⌘Z / Ctrl+Z: 取り消す (the editor's)
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing && !savesOpen && !clearAsk) {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing && !slots.open && !clearAsk) {
         e.preventDefault();
         takeBack();
-      } else if (e.key === 'Escape' && !savesOpen && !clearAsk) {
+      } else if (e.key === 'Escape' && !slots.open && !clearAsk) {
         if (sel) cancel();
         else done();
       }
@@ -825,7 +743,7 @@
   });
 
   /** The e2e's view of the mode. */
-  export const snapshot = () => ({ sel: sel ? { ...sel, x: at[0], z: at[1], on: onto?.id ?? null } : null, why, tab, note: note?.k ?? null, undo: undoN });
+  export const snapshot = () => ({ sel: sel ? { ...sel, x: at[0], z: at[1], on: onto?.id ?? null } : null, why, tab, note: note?.k ?? null, undo: undos.n });
 </script>
 
 <div class="te edit-tray sheet-copy" data-tent-edit {@attach withKeyboardInset}>
@@ -855,13 +773,13 @@
   {:else}
     <div class="bar" data-toast-floor>
       <span class="say hint" class:bad={!!note} data-tent-hint data-note={note?.k ?? ''}><Phrases text={note ? note.text : peek ? pieceName(peek) : t(tab === 'size' ? 'tent.sizeHint' : room.pieces.length ? 'tent.hintMove' : house ? 'tent.hintHouse' : 'tent.hint')} /></span>
-      <button type="button" class="act" data-tent-undo data-sfx="self" aria-label={t('common.undo')} aria-disabled={!undoN} onclick={() => (undoN ? takeBack() : cue('boop'))}>
+      <button type="button" class="act" data-tent-undo data-sfx="self" aria-label={t('common.undo')} aria-disabled={!undos.n} onclick={() => (undos.n ? takeBack() : cue('boop'))}>
         <Icon name="undo" />
       </button>
       <button type="button" class="act" data-tent-clear data-sfx="self" aria-label={t('tent.clear')} aria-disabled={!room.pieces.length} onclick={clearAll}>
         <Icon name="trash" />
       </button>
-      <button type="button" class="act" data-tent-saves data-sfx="self" aria-label={t('tent.saves')} onclick={openSaves}>
+      <button type="button" class="act" data-tent-saves data-sfx="self" aria-label={t('tent.saves')} onclick={slots.show}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
       </button>
     </div>
@@ -1020,40 +938,40 @@
   <p class="clear-note">{t('tent.clearNote', { n: room.pieces.length })}</p>
 </Sheet>
 
-<Sheet bind:this={savesSheet} bind:open={savesOpen} name="tent.saves" label={t('tent.saves')} title={savesTitle} stepBack={savesStep} dirty={saveDirty} verb={savesVerb}>
-  {#if saving.k === 'list'}
+<Sheet bind:this={slots.sheet} bind:open={slots.open} name="tent.saves" label={t('tent.saves')} title={slots.title} stepBack={slots.step} dirty={slots.dirty} verb={slots.verb}>
+  {#if slots.saving.k === 'list'}
     <!-- one dense card, a row a slot: the name (or 空き) and its date, the buttons on the right -->
     <div class="slots card dense" data-tent-slots>
       {#each Array.from({ length: SAVE_SLOTS }, (_, i) => i + 1) as n (n)}
         {@const sv = saves[n - 1]}
         <div class="row slot" data-tent-slot={n} data-filled={sv ? 'true' : 'false'}>
-          <div class="who"><span class="nm">{sv ? sv.name : t('tent.saveEmpty')}</span>{#if sv}<span class="dt">{savedAt(sv.at)} · {t('tent.savePieces', { n: sv.pieces.length })}</span>{/if}</div>
+          <div class="who"><span class="nm">{sv ? sv.name : t('tent.saveEmpty')}</span>{#if sv}<span class="dt">{slots.savedAt(sv.at)} · {t('tent.savePieces', { n: sv.pieces.length })}</span>{/if}</div>
           <div class="acts">
-            <button type="button" class="btn paper small" data-slot-act="save" data-sfx="tick" onclick={() => ask('save', n)}>{t('common.save')}</button>
+            <button type="button" class="btn paper small" data-slot-act="save" data-sfx="tick" onclick={() => slots.ask('save', n)}>{t('common.save')}</button>
             <!-- (an empty slot: 保存 only) -->
             {#if sv}
-              <button type="button" class="btn small" data-slot-act="load" data-sfx="tick" onclick={() => ask('load', n)}>{t('tent.load')}</button>
-              <button type="button" class="btn paper small danger" data-slot-act="del" data-sfx="tick" onclick={() => ask('del', n)}>{t('tent.saveDelete')}</button>
+              <button type="button" class="btn small" data-slot-act="load" data-sfx="tick" onclick={() => slots.ask('load', n)}>{t('tent.load')}</button>
+              <button type="button" class="btn paper small danger" data-slot-act="del" data-sfx="tick" onclick={() => slots.ask('del', n)}>{t('tent.saveDelete')}</button>
             {/if}
           </div>
         </div>
       {/each}
     </div>
-  {:else if saving.k === 'save'}
-    {@const n = saving.n}
-    <form class="ask" data-tent-save-form onsubmit={(e) => (e.preventDefault(), doSave(n))}>
+  {:else if slots.saving.k === 'save'}
+    {@const n = slots.saving.n}
+    <form class="ask" data-tent-save-form onsubmit={(e) => (e.preventDefault(), slots.doSave(n))}>
       {#if saves[n - 1]}<p>{t('tent.saveOver', { name: saves[n - 1]!.name })}</p>{/if}
       <label class="field"><span>{t('tent.saveName', { n: SAVE_NAME_CHARS })}</span>
         <!-- svelte-ignore a11y_autofocus -->
-        <input class="input" type="text" maxlength={SAVE_NAME_CHARS} data-tent-save-name data-sfx="none" bind:value={saveDraft} autofocus enterkeyhint="done" />
+        <input class="input" type="text" maxlength={SAVE_NAME_CHARS} data-tent-save-name data-sfx="none" bind:value={slots.draft} autofocus enterkeyhint="done" />
       </label>
     </form>
   {:else}
-    {@const n = saving.n}
-    {@const miss = saving.k === 'load' ? missingOf(n) : []}
-    <div class="ask" data-tent-ask={saving.k}>
-      <p>{t(saving.k === 'load' ? 'tent.loadAsk' : 'tent.saveDeleteAsk', { name: slotName(n) })}</p>
-      {#if miss.length}<p class="miss" data-tent-missing={miss.length}>{t('tent.missingAsk', { n: miss.length, list: listOf(miss) })}</p>{/if}
+    {@const n = slots.saving.n}
+    {@const miss = slots.saving.k === 'load' ? slots.missingOf(n) : []}
+    <div class="ask" data-tent-ask={slots.saving.k}>
+      <p>{t(slots.saving.k === 'load' ? 'tent.loadAsk' : 'tent.saveDeleteAsk', { name: slots.slotName(n) })}</p>
+      {#if miss.length}<p class="miss" data-tent-missing={miss.length}>{t('tent.missingAsk', { n: miss.length, list: slots.listOf(miss) })}</p>{/if}
     </div>
   {/if}
 </Sheet>
