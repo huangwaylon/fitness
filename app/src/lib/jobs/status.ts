@@ -62,10 +62,13 @@ type RowWhy = 'ok' | 'recovered' | 'running' | 'first' | 'late' | 'stopped' | 'f
 export interface RowHealth { tone: Exclude<BotTone, 'busy'>; why: RowWhy; next?: number; on?: JobId; pauses?: JobId[] }
 
 const jobOf = (id: JobId) => JOBS.find((j) => j.id === id);
-/** 遅れ past this age, 止まっています past the second (a frequent job: 2 and 4 cadences; a daily or weekly one: a cadence
- *  and two, each with 2 h's margin). */
-function lateAfter(ms: number): [number, number] {
-  return ms <= 6 * H ? [2 * ms + 10 * MIN_MS, 4 * ms + 10 * MIN_MS] : [ms + 2 * H, 2 * ms + 2 * H];
+/** 止まっています's age where GitHub's delivery isn't the cadence: kalori-watch's 6-hourly schedule runs about twice a day. */
+const STOP_MS: Partial<Record<JobId, number>> = { 'kalori-watch': 36 * H };
+/** A job's 遅れ past this age, 止まっています past the second (a frequent job: 2 and 4 cadences; a daily or weekly one: a
+ *  cadence and two, each with 2 h's margin; STOP_MS's own). */
+function lateAfter(id: JobId, ms: number): [number, number] {
+  const [late, stop] = ms <= 6 * H ? [2 * ms + 10 * MIN_MS, 4 * ms + 10 * MIN_MS] : [ms + 2 * H, 2 * ms + 2 * H];
+  return [late, STOP_MS[id] ?? stop];
 }
 
 /** A job's first scheduled time at or after `t` (its `at` plus whole cadences; null: no schedule). */
@@ -89,7 +92,7 @@ export function rowHealth(row: JobRow, now: number, since?: number): RowHealth {
   if (!row.runs.length) {
     const first = nextRun(row.id, since ?? now);
     if (first === null || cad === null) return { tone: 'idle', why: 'none' };
-    const [late, stop] = lateAfter(cad);
+    const [late, stop] = lateAfter(row.id, cad);
     // (as if it last ran a cadence before its first slot)
     const age = now - first + cad;
     if (age > stop) return { tone: 'bad', why: 'stopped' };
@@ -97,7 +100,7 @@ export function rowHealth(row: JobRow, now: number, since?: number): RowHealth {
     return { tone: 'idle', why: 'first', next: nextRun(row.id, now) ?? first };
   }
   if (cad !== null) {
-    const [late, stop] = lateAfter(cad);
+    const [late, stop] = lateAfter(row.id, cad);
     const age = now - row.runs[0].t;
     if (age > stop) return { tone: 'bad', why: 'stopped' };
     if (age > late) return { tone: 'warn', why: 'late' };

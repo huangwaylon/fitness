@@ -26,7 +26,7 @@ reads inline.
 施設, 間隔と人数, 通知 (自動で確定 in the draft; push per phone, at once).
 
 ## Jobs
-English whatever the app's language (`i18n/jobs.en.json`, `pinLocale`). Sources: the relay's `GET /jobs`
+English only (`i18n/jobs.en.json`, `pinLocale`). Sources: the relay's `GET /jobs`
 (`relay/src/jobs.ts`), Kalori's `status.json`, the two bots as their tabs read them; laid out by `lib/jobs/status.ts`
 (`layout`, `verdictOf`).
 - **Verdict card**: the first that applies: read the open alert · merge Chain menus' PR · a bot's step · check failing
@@ -42,8 +42,9 @@ English whatever the app's language (`i18n/jobs.en.json`, `pinLocale`). Sources:
 - **Rows** (`JobRow`, `ServiceRow`): age, dot, the last 24 runs; a tap shows 14 days. States: OK, Recovered (a success
   after a failure in the last day), First run, Running, Late (2 cadences + 10 min; daily/weekly 1 + 2 h), Stopped (4 +
   10 min; 2 + 2 h), Last run failed, Failing (two in a row), Partly failed, Waiting on…, No runs yet.
-- **Chain menus** (kalori-scrape + kalori-watch) from `status.json`: Held (a failed test, main moved) is warn + 「!」 with the step and branch link; a merge past the bands, healthy with its note; Late
-  a day past `next`; detail: next run, items, 8 weeks, links.
+- **Chain menus** (kalori-scrape; kalori-watch past 36 h: Watch stopped) from `status.json`: Held (a failed test, main
+  moved): warn + 「!」, the step and branch link; a merge past the bands, healthy with its note; Late a day past `next`;
+  detail: next run, items, 8 weeks, links.
 - The relay reads GitHub (`group: 'github'` jobs in `contract/jobs.ts`) on its tick or a read ≥ 5 min after the last.
 - **Daily limits (Cloudflare)**, last (`UsageRow`, `relay/src/cfUsage.ts`): DO rows read 5M, written 100k, DO requests
   100k, Worker requests 100k: used / max, a bar, "Resets in Xh" (09:00 JST). Green < 60 %, amber, red ≥ 85 % (「!」).

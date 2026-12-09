@@ -7,6 +7,7 @@
 // relay (relay/src/auth.ts admission) and the phones; Web Crypto only.
 
 import type { Who } from '../types.ts';
+import { hex } from './hex.ts';
 
 /** The subprotocol a ticketed phone offers beside its ticket, and the relay answers with. @public (relay/src/auth.ts) */
 export const ROOM_PROTOCOL = 'island-v1';
@@ -22,7 +23,7 @@ const enc = new TextEncoder();
 /** HMAC-SHA256 of `msg` under `key`, hex. @public (relay/src/sign.ts: the server-to-server signature) */
 export async function hmacHex(key: string, msg: string): Promise<string> {
   const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(msg))), (b) => b.toString(16).padStart(2, '0')).join('');
+  return hex(new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(msg))));
 }
 /** Under a person's key (lower case, as keys compare). */
 const sign = (key: string, msg: string): Promise<string> => hmacHex(key.trim().toLowerCase(), msg);

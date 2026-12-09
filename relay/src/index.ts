@@ -17,11 +17,11 @@ import type { AiModel } from './aiRoute.ts';
 import { HIKE_DAY_MAX, hikeRoute } from './hikeRoute.ts';
 import { isPushPath, pushRoute } from './pushRoute.ts';
 import { IMG_KINDS, imgGetRoute, imgPostRoute } from './img.ts';
-import { shareMarkRoute, sharePicRoute, shareRoute, ShareStop } from './share.ts';
+import { shareMarkRoute, sharePicRoute, shareRoute } from './share.ts';
 import { placesRoute } from './places.ts';
 import { jobsRoute } from './jobs.ts';
 import { cfUsage, USAGE_CACHE } from './cfUsage.ts';
-import { gateOf, netCounter, usageNow, type GateRoute } from './gate.ts';
+import { gateOf, ipOf, netCounter, ShareStop, usageNow, type GateRoute } from './gate.ts';
 import { errData, errName, type RelayEvent } from './log.ts';
 import type { ReqMeta } from './reqMeta.ts';
 
@@ -243,8 +243,7 @@ const netLimits = { share: netCounter(), img: netCounter(), mark: netCounter() }
 function publicGate(env: Env, ctx: ExecutionContext, log: (evs: RelayEvent[]) => void) {
   return gateOf(netLimits, () => usageNow(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token: env.CF_ANALYTICS_TOKEN, log: (e) => log([e]) }, (p) => ctx.waitUntil(p)), Date.now);
 }
-const ipOf = (req: Request): string => req.headers.get('CF-Connecting-IP') ?? '';
-/** The friends' routes' stop for the day, per isolate (share.ts ShareStop). */
+/** The friends' routes' stop for the day, per isolate (gate.ts ShareStop). */
 let shareStop = new ShareStop();
 
 /** The refusals the Worker answers itself, counted per isolate (event, why and route): the first said at once, the

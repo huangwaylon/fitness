@@ -192,8 +192,9 @@ export const SNAPSHOT_PAGE_MAX = 10_000;
 /** A page's cursor (`next`, `after`): the last row's `at`, its table (`m` metrics, `e` events) and its `seq`.
  *  @public (relay/src/store.ts) */
 export const CURSOR_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|([me])\|(\d{1,15})$/;
-/** A row's `at` (the record's clock, ISO with ms). @public (relay/src/store.ts) */
-export const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+/** A row's `at` (the record's clock, ISO with ms). @public (relay/src: the backup's loaders) */
+export const isIsoAt = (v: unknown): v is string => typeof v === 'string' && ISO_AT.test(v);
 /** The record's caps on one `/api` request: its body's characters, and an `events` batch's events. The phones' queue
  *  (sync/queue.ts) sends under them; never lower them below what a build in use sends. @public (relay/src/store.ts) */
 export const MAX_BODY_CHARS = 1_000_000;

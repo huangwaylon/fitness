@@ -4,8 +4,10 @@
 //   missing copy read again in the background) is past GATE_PCT of the Free plan's Worker requests or Durable Object
 //   requests. No reading (no token, Cloudflare failing, none yet today): open.
 // - 429 past a network's (ipNet: an IPv4 address, an IPv6 /64) requests a minute in this isolate (netCounter).
+// - the friends' routes' 503 for the rest of the Tokyo day once the record says their budget is spent (ShareStop).
 // Free of the Workers runtime (test/gate.test.ts).
 import type { Usage } from '../../app/src/lib/contract/jobs.ts';
+import { tokyoMidnightAfter } from '../../app/src/lib/contract/tokyo.ts';
 import { cfUsage, type UsageCache, type UsageDeps } from './cfUsage.ts';
 import { WindowCounter } from './limit.ts';
 
@@ -56,4 +58,21 @@ export function gateOf(limits: Record<GateRoute, WindowCounter>, usage: () => Us
     if (overDay(usage(), t)) return 503;
     return limits[route].hit(ipNet(ip), t) > GATE_PER_MINUTE[route] ? 429 : null;
   };
+}
+
+/** A request's address (Cloudflare's CF-Connecting-IP; '' without one). */
+export const ipOf = (req: Request): string => req.headers.get('CF-Connecting-IP') ?? '';
+
+/** The Worker's own stop for the friends' routes (per isolate): once the record says the day's budget is spent, every
+ *  later `POST /share` and `GET /share/p/…` is refused here (busy 503) until the next Tokyo day, no object asked. */
+export class ShareStop {
+  private until = 0;
+  constructor(private readonly now: () => number = Date.now) {}
+  get shut(): boolean {
+    return this.now() < this.until;
+  }
+  /** The record said `spent`: shut until Tokyo's next midnight. */
+  spent(): void {
+    this.until = tokyoMidnightAfter(this.now());
+  }
 }

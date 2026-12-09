@@ -5,7 +5,8 @@
 // record's limits in order, `stale`, idempotent cells, the reply), the backup's rows.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreCore } from '../src/store.ts';
-import { shareMarkRoute, ShareStop, SHARE_MARKS_PER_MINUTE, type ShareMarkIn, type ShareMarkOut } from '../src/share.ts';
+import { shareMarkRoute, SHARE_MARKS_PER_MINUTE, type ShareMarkIn, type ShareMarkOut } from '../src/share.ts';
+import { ShareStop } from '../src/gate.ts';
 import { CAL_LIVE_MAX, CAL_MARK_DAY_MAX, type CalCell, type CalData, type CalDef } from '../../app/src/lib/contract/calendar.ts';
 import type { ShareRow } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';

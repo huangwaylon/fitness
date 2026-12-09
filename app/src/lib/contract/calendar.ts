@@ -5,6 +5,7 @@
 import type { Who } from '../types.ts';
 import { isLocalDate } from './api.ts';
 import { isRec } from './guards.ts';
+import { isHex } from './hex.ts';
 // (share.ts imports this file: its values only inside functions, never while loading)
 import { SHARE_PRESETS, type SharePreset } from './share.ts';
 import { cleanLine } from './text.ts';
@@ -51,14 +52,17 @@ export type CalMarkReply =
   | { ok: false; error: 'busy' }
   | { ok: false; error: 'stale' }
   | { ok: false; error: 'bad' };
+/** The mark reply gone `off`: an unknown, turned-off or other-kind token, a body without one, a link whose calendar is
+ *  no more. @public (relay/src/calendar.ts, relay/src/share.ts) */
+export const CAL_GONE: CalMarkReply = { ok: false, error: 'gone', why: 'off' };
 
 const MARKS: readonly string[] = ['o', 'a', 'x'];
 const EMPTY = '-';
 
 /** A calendar's id: 8 random bytes as hex. */
-export const isCalId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+export const isCalId = isHex(8);
 /** A member's id: 4 random bytes as hex. */
-export const isCalMemberId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v);
+export const isCalMemberId = isHex(4);
 /** A month 'YYYY-MM', 2020..2099. */
 export const isCalMonth = (v: unknown): v is string => typeof v === 'string' && /^20[2-9][0-9]-(?:0[1-9]|1[0-2])$/.test(v);
 

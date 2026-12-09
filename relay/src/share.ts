@@ -10,8 +10,9 @@ import { hikePicBook, picRoute } from './img.ts';
 import { textCapped } from './body.ts';
 import { digestHex } from './bytes.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import { ISO_AT, isWho, type Who } from '../../app/src/lib/contract/api.ts';
-import { localDateAt, tokyoMidnightAfter } from '../../app/src/lib/contract/tokyo.ts';
+import { isIsoAt, isWho, type Who } from '../../app/src/lib/contract/api.ts';
+import { randomHex } from '../../app/src/lib/contract/hex.ts';
+import { localDateAt } from '../../app/src/lib/contract/tokyo.ts';
 import { hikeOpOf, hikeTrkOf } from '../../app/src/lib/contract/hike.ts';
 import { hikeCoverOf, hikePicsBySlug } from '../../app/src/lib/contract/hikePic.ts';
 import { hikeStartOf } from '../../app/src/lib/contract/hikeStart.ts';
@@ -21,10 +22,10 @@ import {
   sharedTrailsBuild, sharePicOf, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type SharePicIn, type SharePicSize, type SharePreset, type ShareReadReply,
   type ShareRow, type SharedTrailFiles, type ShareToday, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
-import { calCellsOf, isCalMemberId, CAL_MARK_BODY_MAX, CAL_MARK_DAY_MAX, type CalCell, type CalMarkReply } from '../../app/src/lib/contract/calendar.ts';
-import { fail, type Rec, type RowRec, type Sql } from './sql.ts';
+import { calCellsOf, isCalMemberId, CAL_GONE, CAL_MARK_BODY_MAX, CAL_MARK_DAY_MAX, type CalCell, type CalMarkReply } from '../../app/src/lib/contract/calendar.ts';
+import { fail, inserted, iso, type Rec, type RowRec, type Sql } from './sql.ts';
 import { WindowCounter } from './limit.ts';
-import { ipNet } from './gate.ts';
+import { ipNet, ipOf, type GateOut, type ShareStop } from './gate.ts';
 
 /** The tables (storeSchema.ts MIGRATIONS step 7; `share` rebuilt by step 21, purgeShares). */
 export const SHARE_TABLES = [
@@ -68,7 +69,6 @@ const rowOf = (r: ShareCols & { name?: string | null }): ShareRow => ({
   id: r.id, token: r.token, kind: r.kind as ShareKind, ref: r.ref, label: r.label, by: r.by, at: r.at, exp: r.exp, off: r.off_at,
   views: Number(r.views), uniq: Number(r.uniq), first: r.first_at, last: r.last_at, ...(r.kind === 'calendar' ? { name: r.name ?? null } : {})
 });
-const iso = (ms: number): string => new Date(ms).toISOString();
 
 /** The visitor's read as the Worker hands it on: the token, `self` (a paired phone's), and what identifies the visitor
  *  for the day's hash only (never kept): the IP and the UA; the country (`cf.country`). */
@@ -88,9 +88,9 @@ export interface ShareMarkIn { t: string; m: string; c: CalCell[]; ip: string }
 /** Its answer: 200 ok, stale or gone; 429 or 503 busy (`spent`: the friends' day's budget is used up). */
 export interface ShareMarkOut { status: number; reply: CalMarkReply; spent?: true }
 
-/** The answer to an unknown token, a turned-off link and a malformed body alike. */
-export const GONE: ShareReadReply = { ok: false, error: 'gone', why: 'off' };
-const GONE_MARK: CalMarkReply = { ok: false, error: 'gone', why: 'off' };
+/** The read's answer to an unknown token, a turned-off link and a malformed body alike (CAL_GONE's bytes, the marks'
+ *  answer). */
+export const SHARE_GONE: ShareReadReply = { ok: false, error: 'gone', why: 'off' };
 const BUSY = { ok: false, error: 'busy' } as const;
 const BAD_MARK: CalMarkReply = { ok: false, error: 'bad' };
 
@@ -103,8 +103,6 @@ export interface ShareIO {
   now(): number;
   meta(k: string): string | null;
   setMeta(k: string, v: string): void;
-  /** Random bytes (crypto.getRandomValues; the tests' own). */
-  rand?: (b: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>;
   /** What a kind that reads the record reads (contract/share.ts ShareSource: the packing query, its four event types
    *  only; the trails' reads are this file's, by slot: trailReads), and that data's version (a `trips` snapshot is
    *  built again only when it changed). */
@@ -267,11 +265,6 @@ export class ShareCore {
     return { n: this.today(now).n, max: this.dayMax };
   }
 
-  private rand(n: number): Uint8Array<ArrayBuffer> {
-    const b = new Uint8Array(n);
-    return this.io.rand ? this.io.rand(b) : crypto.getRandomValues(b);
-  }
-
   /** Today's salt (Tokyo's day): a new one at the day's turn, the day's hashes let go with the old. */
   daySalt(now = this.io.now()): string {
     const day = localDateAt(now);
@@ -284,8 +277,7 @@ export class ShareCore {
       }
     }
     if (this.salt?.day !== day) {
-      const s = Array.from(this.rand(32), (b) => b.toString(16).padStart(2, '0')).join('');
-      this.salt = { day, s };
+      this.salt = { day, s: randomHex(32) };
       this.io.tx(() => {
         this.io.sql.exec('DELETE FROM share_seen');
         this.io.setMeta(SALT, JSON.stringify(this.salt));
@@ -342,13 +334,9 @@ export class ShareCore {
   /** A new link (the caller checked it), its row. */
   private add(me: Who, kind: ShareKind, ref: string, days: SharePreset, label?: unknown): ShareRow {
     const now = this.io.now();
-    const id = newShareId((x) => this.fill(x)), token = newShareToken((x) => this.fill(x));
+    const id = newShareId(), token = newShareToken();
     this.io.sql.exec('INSERT INTO share (id, token, kind, ref, label, by, at, exp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, token, kind, ref, shareLabel(label), me, iso(now), shareExp(now, days));
     return rowOf(this.byId(id)!);
-  }
-  private fill(b: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
-    b.set(this.rand(b.length));
-    return b;
   }
 
   /** What a calendar (calendar.ts CalShares) asks of its links: the newest live one (each calendar's), a new one,
@@ -422,6 +410,14 @@ export class ShareCore {
 
   // ---------------------------------------------------------------- the visitor's read
 
+  /** A token's link (one of a kind gone is none) and whether it has ended: `end` off (turned off) or expired, null
+   *  live (the read's, a mark's, a photo's). */
+  private byToken(t: string, now: number): (ShareCols & { kind: ShareKind; end: 'off' | 'expired' | null }) | null {
+    const r = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE token = ?`, t).toArray()[0];
+    if (!r || !isShareKind(r.kind)) return null;
+    return { ...r, kind: r.kind, end: r.off_at !== null ? 'off' : Date.parse(r.exp) <= now ? 'expired' : null };
+  }
+
   /** Whether this read is over a limit (and count it). A visitor's own limits first: a read they refuse never counts
    *  toward the reads in all, so one visitor can't use up everyone's minute. */
   private overLimits(vk: string, now: number): boolean {
@@ -442,16 +438,16 @@ export class ShareCore {
     // network is the same visitor)
     const vk = await hash8(salt, ipNet(i.ip));
     if (this.overLimits(vk, now)) return { status: 429, reply: BUSY, why: 'busy' };
-    const r = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE token = ?`, i.t).toArray()[0];
-    if (!r || !isShareKind(r.kind)) {
+    const r = this.byToken(i.t, now);
+    if (!r) {
       this.misses.hit(vk, now);
-      return { status: 200, reply: GONE, why: 'off' };
+      return { status: 200, reply: SHARE_GONE, why: 'off' };
     }
-    if (r.off_at !== null) return { status: 200, reply: GONE, why: 'off', kind: r.kind };
-    if (Date.parse(r.exp) <= now) return { status: 200, reply: { ok: false, error: 'gone', why: 'expired', exp: r.exp }, why: 'expired', kind: r.kind };
+    if (r.end === 'off') return { status: 200, reply: SHARE_GONE, why: 'off', kind: r.kind };
+    if (r.end === 'expired') return { status: 200, reply: { ok: false, error: 'gone', why: 'expired', exp: r.exp }, why: 'expired', kind: r.kind };
     if (!this.chargeLink(r.id, now)) return { status: 503, reply: BUSY, why: 'busy', kind: r.kind };
     const data = r.kind === 'trails' ? this.trailsOf('data') : r.kind === 'calendar' ? this.calendarData(r.ref) : this.tripsData();
-    if (!data) return { status: 200, reply: GONE, why: 'off', kind: r.kind };
+    if (!data) return { status: 200, reply: SHARE_GONE, why: 'off', kind: r.kind };
     const reply: ShareReadReply = { ok: true, kind: r.kind, ref: r.ref, exp: r.exp, data };
     const why = isBotUa(i.ua) ? 'bot' : i.self ? 'self' : await this.visit(r, salt, i, now, vk);
     return { status: 200, reply, why, kind: r.kind };
@@ -506,9 +502,9 @@ export class ShareCore {
     const d = this.today(now);
     if (d.w >= CAL_MARK_DAY_MAX || shed || !this.io.mark) return { status: 503, reply: BUSY };
     if (!this.charge(now)) return { status: 503, reply: BUSY, spent: true };
-    const r = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE token = ?`, i.t).toArray()[0];
-    if (!r || r.off_at !== null || r.kind !== 'calendar') return { status: 200, reply: GONE_MARK };
-    if (Date.parse(r.exp) <= now) return { status: 200, reply: { ok: false, error: 'gone', why: 'expired' } };
+    const r = this.byToken(i.t, now);
+    if (r?.kind !== 'calendar' || r.end === 'off') return { status: 200, reply: CAL_GONE };
+    if (r.end) return { status: 200, reply: { ok: false, error: 'gone', why: 'expired' } };
     if (!this.chargeLink(r.id, now)) return { status: 503, reply: BUSY };
     const reply = this.io.mark(r.ref, i.m, i.c);
     if (reply.ok && ++d.w >= CAL_MARK_DAY_MAX && !d.wt) {
@@ -527,8 +523,8 @@ export class ShareCore {
   pic(a: SharePicAsk): SharePicOut {
     const now = this.io.now();
     if (!this.charge(now)) return { status: 503, spent: true };
-    const r = this.io.sql.exec<ShareCols>(`SELECT ${SHARE_COLS} FROM share WHERE token = ?`, a.t).toArray()[0];
-    if (!r || r.kind !== 'trails' || r.off_at !== null || Date.parse(r.exp) <= now) return { status: 404 };
+    const r = this.byToken(a.t, now);
+    if (r?.kind !== 'trails' || r.end) return { status: 404 };
     if (!this.chargeLink(r.id, now)) return { status: 503 };
     const f = this.trailsOf('files').get(a.key)?.[a.n];
     const img = f ? this.io.himg?.(a.s === 'th' ? f.th : f.img) : null;
@@ -569,28 +565,25 @@ export class ShareCore {
    *  skipped), a visit once (its link, time, device and country). */
   load(rows: { share?: unknown[]; share_visit?: unknown[] }): { share: number; share_visit: number; skipped: number } {
     const out = { share: 0, share_visit: 0, skipped: 0 };
-    const isAt = (v: unknown): v is string => typeof v === 'string' && ISO_AT.test(v);
-    const atOrNull = (v: unknown) => v === null || isAt(v);
+    const atOrNull = (v: unknown) => v === null || isIsoAt(v);
     const count = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
     for (const r of rows.share ?? []) {
       const [id, token, kind, ref, label, by, at, exp, off, views, uniq, first, last] = Array.isArray(r) ? (r as unknown[]) : [];
-      if (!Array.isArray(r) || !isShareId(id) || !isShareToken(token) || !isShareKind(kind) || !shareRefOk(kind, ref) || typeof label !== 'string' || !isWho(by) || !isAt(at) || !isAt(exp) || !atOrNull(off) || !count(views) || !count(uniq) || !atOrNull(first) || !atOrNull(last)) {
+      if (!Array.isArray(r) || !isShareId(id) || !isShareToken(token) || !isShareKind(kind) || !shareRefOk(kind, ref) || typeof label !== 'string' || !isWho(by) || !isIsoAt(at) || !isIsoAt(exp) || !atOrNull(off) || !count(views) || !count(uniq) || !atOrNull(first) || !atOrNull(last)) {
         out.skipped++;
         continue;
       }
-      const w = this.io.sql.exec('INSERT OR IGNORE INTO share (id, token, kind, ref, label, by, at, exp, off_at, views, uniq, first_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        id, token, kind, ref as string, shareLabel(label), by, at, exp, off as string | null, views as number, uniq as number, first as string | null, last as string | null) as { rowsWritten?: number };
-      if (w.rowsWritten !== 0) out.share++;
+      if (inserted(this.io.sql, 'INSERT OR IGNORE INTO share (id, token, kind, ref, label, by, at, exp, off_at, views, uniq, first_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id, token, kind, ref as string, shareLabel(label), by, at, exp, off as string | null, views as number, uniq as number, first as string | null, last as string | null)) out.share++;
     }
     const known = new Set(this.io.sql.exec<{ id: string }>('SELECT id FROM share').toArray().map((x) => x.id));
     for (const r of rows.share_visit ?? []) {
       const [id, at, dev, cc, fresh] = Array.isArray(r) ? r : [];
-      if (!isShareId(id) || !known.has(id) || !isAt(at) || typeof dev !== 'string' || typeof cc !== 'string' || !/^([A-Z]{2})?$/.test(cc) || (fresh !== 0 && fresh !== 1)) {
+      if (!isShareId(id) || !known.has(id) || !isIsoAt(at) || typeof dev !== 'string' || typeof cc !== 'string' || !/^([A-Z]{2})?$/.test(cc) || (fresh !== 0 && fresh !== 1)) {
         out.skipped++;
         continue;
       }
-      const w = this.io.sql.exec('INSERT OR IGNORE INTO share_visit (id, at, dev, cc, fresh) VALUES (?, ?, ?, ?, ?)', id, at, DEVS.has(dev) ? dev : 'other', cc, fresh) as { rowsWritten?: number };
-      if (w.rowsWritten !== 0) out.share_visit++;
+      if (inserted(this.io.sql, 'INSERT OR IGNORE INTO share_visit (id, at, dev, cc, fresh) VALUES (?, ?, ?, ?, ?)', id, at, DEVS.has(dev) ? dev : 'other', cc, fresh)) out.share_visit++;
     }
     return out;
   }
@@ -639,52 +632,42 @@ function trailReads(sql: Sql, rec: RowRec): Omit<ShareSource, 'pack' | 'calendar
   };
 }
 
-// ---------------------------------------------------------------- the Worker's gate
+// ---------------------------------------------------------------- the Worker's routes
 
-/** The Worker's own stop for the friends' routes (per isolate): once the record says the day's budget is spent, every
- *  later `POST /share` and `GET /share/p/…` is refused here (busy 503) until the next Tokyo day, no object asked. */
-export class ShareStop {
-  private until = 0;
-  constructor(private readonly now: () => number = Date.now) {}
-  get shut(): boolean {
-    return this.now() < this.until;
-  }
-  /** The record said `spent`: shut until Tokyo's next midnight. */
-  spent(): void {
-    this.until = tokyoMidnightAfter(this.now());
-  }
-}
+/** The gate's verdict for a request (gate.ts gateOf, bound to its route). */
+type Gate = (ip: string) => GateOut;
+type FriendJson = (reply: ShareReadReply | CalMarkReply, status?: number) => Response;
 
-/** The gate's verdict for a request (gate.ts gateOf, bound to its route): null through, 503 the day, 429 the network. */
-type Gate = (ip: string) => 503 | 429 | null;
-
-/** `POST /share` (no key): refused off the friends' origins (`allowed`: SHARE_ORIGINS; 403; an Origin is required: a
- *  page's fetch always sends one), the preflight and other methods as corsRoute's; busy (503) while `stop` is shut,
- *  busy (503, 429) when `gate` says so (gate.ts); a body over SHARE_READ_MAX characters, not JSON, or without a token
- *  of the token's shape is GONE here, with no request to the record. Else the record's answer (`read`; `spent`: `stop`
- *  shut for the day), `no-store`. */
-export async function shareRoute(req: Request, allowed: string, read: (i: ShareReadIn) => Promise<{ status: number; reply: ShareReadReply; spent?: true }>, gate?: Gate, stop?: ShareStop): Promise<Response> {
+/** A friends' keyless POST up to its body (shareRoute, shareMarkRoute): refused off the friends' origins (`allowed`:
+ *  SHARE_ORIGINS; 403; an Origin is required: a page's fetch always sends one), the preflight and other methods as
+ *  corsRoute's; busy (503) while `stop` is shut, busy (503, 429) when `gate` says so (gate.ts: the account's day or
+ *  this network, before the body and the record); a body not JSON or without a token of the token's shape gone `off`
+ *  (SHARE_GONE: CAL_GONE's bytes). Else the body (null: over `max` characters, the route's own answer), the address
+ *  and the reply's maker. */
+async function friendJson(req: Request, allowed: string, max: number, gate?: Gate, stop?: ShareStop): Promise<Response | { b: (Rec & { t: string }) | null; ip: string; json: FriendJson }> {
   if (!req.headers.get('Origin')) return new Response('forbidden', { status: 403 });
   const headers = corsRoute(req, allowed, 'Content-Type');
   if (headers instanceof Response) return headers;
-  const json: (reply: ShareReadReply, status?: number) => Response = jsonReply(headers);
+  const json: FriendJson = jsonReply(headers);
   if (stop?.shut) return json(BUSY, 503);
-  // (the account's day or this network past the gate's (gate.ts): busy, before the body and the record)
-  const shut = gate?.(req.headers.get('CF-Connecting-IP') ?? '');
+  const ip = ipOf(req), shut = gate?.(ip);
   if (shut) return json(BUSY, shut);
   // (read no further than the cap, a body without a Content-Length too)
-  const text = await textCapped(req, SHARE_READ_MAX);
-  if (text === null) return json(GONE);
+  const text = await textCapped(req, max);
+  if (text === null) return { b: null, ip, json };
   let b: unknown;
   try {
     b = JSON.parse(text);
   } catch {
-    return json(GONE);
+    return json(SHARE_GONE);
   }
-  if (!isRec(b) || !isShareToken(b.t)) return json(GONE);
-  const cf = (req as Request & { cf?: { country?: unknown } }).cf;
+  return isRec(b) && isShareToken(b.t) ? { b: b as Rec & { t: string }, ip, json } : json(SHARE_GONE);
+}
+
+/** The record's answer (`spent`: `stop` shut for the day), `no-store`; busy (503) when asking it threw. */
+async function friendAnswer(json: FriendJson, stop: ShareStop | undefined, ask: () => Promise<{ status: number; reply: ShareReadReply | CalMarkReply; spent?: true }>): Promise<Response> {
   try {
-    const r = await read({ t: b.t, self: b.self === true, ip: req.headers.get('CF-Connecting-IP') ?? '', ua: req.headers.get('User-Agent') ?? '', cc: typeof cf?.country === 'string' ? cf.country : '' });
+    const r = await ask();
     if (r.spent) stop?.spent();
     return json(r.reply, r.status);
   } catch {
@@ -692,38 +675,27 @@ export async function shareRoute(req: Request, allowed: string, read: (i: ShareR
   }
 }
 
-/** `POST /share/mark` (no key; text/plain JSON `{t, m, c}`): refused off the friends' origins as shareRoute (403; an
- *  Origin required; POST only), busy (503) while `stop` is shut, busy (503, 429) when `gate` says so; then the body
- *  (CAL_MARK_BODY_MAX characters): over it `bad` (400); not JSON or without a token of the token's shape GONE `off`
- *  (200); a bad member or cells (isCalMemberId, calCellsOf) `bad` (400): none of these asks the record. Else the
- *  record's answer (`mark`: 200 ok, stale or gone; 429/503 busy, `spent` shutting `stop`), `no-store`. */
+/** `POST /share` (no key): friendJson's refusals; a body over SHARE_READ_MAX characters SHARE_GONE too, with no request
+ *  to the record. Else the record's answer (`read`). */
+export async function shareRoute(req: Request, allowed: string, read: (i: ShareReadIn) => Promise<{ status: number; reply: ShareReadReply; spent?: true }>, gate?: Gate, stop?: ShareStop): Promise<Response> {
+  const f = await friendJson(req, allowed, SHARE_READ_MAX, gate, stop);
+  if (f instanceof Response) return f;
+  const { b, ip, json } = f;
+  if (!b) return json(SHARE_GONE);
+  const cf = (req as Request & { cf?: { country?: unknown } }).cf;
+  return friendAnswer(json, stop, () => read({ t: b.t, self: b.self === true, ip, ua: req.headers.get('User-Agent') ?? '', cc: typeof cf?.country === 'string' ? cf.country : '' }));
+}
+
+/** `POST /share/mark` (no key; text/plain JSON `{t, m, c}`): friendJson's refusals; a body over CAL_MARK_BODY_MAX
+ *  characters, a bad member or bad cells (isCalMemberId, calCellsOf) `bad` (400), with no request to the record. Else
+ *  the record's answer (`mark`: 200 ok, stale or gone; 429/503 busy). */
 export async function shareMarkRoute(req: Request, allowed: string, mark: (i: ShareMarkIn) => Promise<ShareMarkOut>, gate?: Gate, stop?: ShareStop): Promise<Response> {
-  if (!req.headers.get('Origin')) return new Response('forbidden', { status: 403 });
-  const headers = corsRoute(req, allowed, 'Content-Type');
-  if (headers instanceof Response) return headers;
-  const json: (reply: CalMarkReply, status?: number) => Response = jsonReply(headers);
-  if (stop?.shut) return json(BUSY, 503);
-  const ip = req.headers.get('CF-Connecting-IP') ?? '';
-  const shut = gate?.(ip);
-  if (shut) return json(BUSY, shut);
-  const text = await textCapped(req, CAL_MARK_BODY_MAX);
-  if (text === null) return json(BAD_MARK, 400);
-  let b: unknown;
-  try {
-    b = JSON.parse(text);
-  } catch {
-    return json(GONE_MARK);
-  }
-  if (!isRec(b) || !isShareToken(b.t)) return json(GONE_MARK);
-  const c = calCellsOf(b.c);
-  if (!isCalMemberId(b.m) || !c) return json(BAD_MARK, 400);
-  try {
-    const r = await mark({ t: b.t, m: b.m, c, ip });
-    if (r.spent) stop?.spent();
-    return json(r.reply, r.status);
-  } catch {
-    return json(BUSY, 503);
-  }
+  const f = await friendJson(req, allowed, CAL_MARK_BODY_MAX, gate, stop);
+  if (f instanceof Response) return f;
+  const { b, ip, json } = f;
+  const c = b && calCellsOf(b.c), m = b?.m;
+  if (!b || !isCalMemberId(m) || !c) return json(BAD_MARK, 400);
+  return friendAnswer(json, stop, () => mark({ t: b.t, m, c, ip }));
 }
 
 /** `GET /share/p/<token>/<key>/<n>?s=th|full` (no key; contract/share.ts sharePicPath): an `<img>`'s request (no
@@ -736,7 +708,7 @@ export async function sharePicRoute(req: Request, allowed: string, get: (a: Shar
   if (origin && !originAllowed(origin, allowed)) return new Response('forbidden', { status: 403 });
   const url = new URL(req.url);
   return picRoute(req, corsOf(origin, allowed) ?? {}, sharePicOf(url.pathname, url.searchParams.get('s')), {
-    shut: () => (stop?.shut ? 503 : (gate?.(req.headers.get('CF-Connecting-IP') ?? '') ?? null)),
+    shut: () => (stop?.shut ? 503 : (gate?.(ipOf(req)) ?? null)),
     get: async (a) => {
       const r = await get(a);
       if (r.status === 200) return r;

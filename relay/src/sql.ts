@@ -15,3 +15,20 @@ export type RowRec = (data: string, where: string) => Rec | null;
 
 /** A refusal reply (`detail` when said). */
 export const fail = (error: ApiError, detail?: string): Fail => (detail ? { ok: false, error, detail } : { ok: false, error });
+
+/** An `INSERT OR IGNORE` run: whether it wrote its row (false: one held already). */
+export function inserted(sql: Sql, q: string, ...b: Bind[]): boolean {
+  return (sql.exec(q, ...b) as { rowsWritten?: number }).rowsWritten !== 0;
+}
+
+/** A time (ms) as the record keeps it: ISO with ms. */
+export const iso = (ms: number): string => new Date(ms).toISOString();
+
+/** A stored JSON string's value; undefined for anything else (not a string, not JSON). */
+export function jsonOf(v: unknown): unknown {
+  try {
+    return typeof v === 'string' ? JSON.parse(v) : undefined;
+  } catch {
+    return undefined;
+  }
+}

@@ -25,6 +25,11 @@ describe('a row’s health', () => {
     expect(rowHealth(row('backup', [{ t: NOW - 51 * H, st: 'ok' }]), NOW).why).toBe('stopped');
     expect(rowHealth(row('pages', [{ t: NOW - 9 * D, st: 'ok' }]), NOW).why).toBe('ok');
   });
+  it('kalori-watch (6-hourly, GitHub runs it about twice a day): late past 12 h 10 min, stopped only past 36 h', () => {
+    expect(rowHealth(row('kalori-watch', [{ t: NOW - 12 * H, st: 'ok' }]), NOW).why).toBe('ok');
+    expect(rowHealth(row('kalori-watch', [{ t: NOW - 30 * H, st: 'ok' }]), NOW)).toEqual({ tone: 'warn', why: 'late' });
+    expect(rowHealth(row('kalori-watch', [{ t: NOW - 37 * H, st: 'ok' }]), NOW)).toEqual({ tone: 'bad', why: 'stopped' });
+  });
 
   it('by its last finished runs: one failure warn, two bad (idle and running ones pass), a part warn; none: unknown; only idle: idle', () => {
     expect(rowHealth(row('pages', [{ t: NOW, st: 'run' }, { t: NOW - H, st: 'fail' }, { t: NOW - 2 * H, st: 'ok' }]), NOW)).toEqual({ tone: 'warn', why: 'failed' });
@@ -201,7 +206,9 @@ describe('メニュー (the Kalori scraper) as a row, and the sections', () => {
     expect(of(all(k({ verdict: 'failing', reasons: ['crash'] })))[0]).toEqual(['needs', 'kalori-scrape', 'failed']);
     const none = layout(all(k({ verdict: 'none' })), NOW, [], null).sections[1].items.find((r) => r.key === 'kalori-scrape');
     expect(none?.kind === 'job' && none.h).toEqual({ tone: 'idle', why: 'first', next: NOW + 3 * D });
-    expect(of(all(k({}), [{ t: NOW - 30 * H, st: 'ok' }]))[0]).toEqual(['needs', 'kalori-scrape', 'watch']);
+    expect(of(all(k({}), [{ t: NOW - 37 * H, st: 'ok' }]))[0]).toEqual(['needs', 'kalori-scrape', 'watch']);
+    // (a day without a watch run is GitHub's usual: no Watch stopped)
+    expect(of(all(k({}), [{ t: NOW - 30 * H, st: 'ok' }])).find((x) => x[1] === 'kalori-scrape')).toEqual(['data', 'kalori-scrape', 'ok']);
     expect(of(all(null)).find((x) => x[1] === 'kalori-scrape')).toEqual(['data', 'kalori-scrape', 'ok']);
   });
 

@@ -1,10 +1,11 @@
 // Bytes as text: SHA-256 as hex (WebCrypto's, async; the record's synchronous one is finDigest.ts sha256Hex) and base64.
+import { hex } from '../../app/src/lib/contract/hex.ts';
 
 /** The first `n` bytes (all 32 unless said) of the SHA-256 of `data` (a string: its UTF-8), as lower-case hex. */
 export async function digestHex(data: string | Uint8Array, n = 32): Promise<string> {
   const b = typeof data === 'string' ? new TextEncoder().encode(data) : data;
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', b as Uint8Array<ArrayBuffer>));
-  return Array.from(d.subarray(0, n), (x) => x.toString(16).padStart(2, '0')).join('');
+  return hex(d.subarray(0, n));
 }
 
 /** Base64 of bytes, in slices (a spread of 340 KB would overflow the stack). */

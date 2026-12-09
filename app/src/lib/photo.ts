@@ -4,6 +4,7 @@
 // A canvas's output carries no location, but WebKit's JPEG has an Exif segment of its own (APP1: its resolution, 76
 // bytes): every APP1 and APP13 is cut (stripJpeg), as the relay refuses them. Its id: the first 128 bits of its
 // SHA-256, so the op and the picture work offline.
+import { hex } from './contract/hex.ts';
 
 /** An encoder: its blob of `type` at quality `q`, null if none. */
 export type Encoder = (type: string, q: number) => Promise<Blob | null>;
@@ -64,7 +65,7 @@ export async function drawFit(w: number, h: number, paint: (g: CanvasRenderingCo
 /** The picture's id (a CustomOp's `img`, a hike photo's). */
 export async function photoId(b: Blob): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()));
-  return Array.from(d.subarray(0, 16), (x) => x.toString(16).padStart(2, '0')).join('');
+  return hex(d.subarray(0, 16));
 }
 
 /** A picked file decoded (its oriented size), or null; `url` its object URL (the crop's preview: revoke it after). */

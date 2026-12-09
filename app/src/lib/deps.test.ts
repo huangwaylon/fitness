@@ -7,7 +7,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 const LIB = import.meta.dirname;
 const DOMAIN = ['types', 'contract', 'time', 'config', 'scoring', 'model'];
-/** Leaves that import nothing (their own allow-list is empty): any folder may import them. */
+/** Leaves that import nothing but the pure contract (their own allow-list empty or ['contract']): any folder may import them. */
 const FREE = ['math', 'quiet', 'once', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter', 'photo'];
 
 const ALLOW: Record<string, string[]> = {
@@ -20,15 +20,16 @@ const ALLOW: Record<string, string[]> = {
   quiet: [],
   // once.ts: a load done once, a failure let go of (the lazy chunks and tables that don't reload the page)
   once: [],
-  // keyed.ts: the one HTTP client for the relay's and the bots' routes (the key's header or none, one failure vocabulary)
-  keyed: [],
+  // keyed.ts: the one HTTP client for the relay's and the bots' routes (the key's header or none, one failure vocabulary;
+  // its rid contract/hex.ts's)
+  keyed: ['contract'],
   // units.ts: km or miles, this phone's (the guides, the trails, 保存した場所)
   units: ['sync'],
   // strip.ts: the bots' status strip, its slots placed (保養所's minutes, ジム's checks), on Tokyo's clock (contract/tokyo.ts)
   strip: ['contract'],
   staticUrl: [],
-  // photo.ts: a photo made on the phone (decoded, drawn, encoded to fit, its id): マイ食品's and a trail's
-  photo: [],
+  // photo.ts: a photo made on the phone (decoded, drawn, encoded to fit, its id: contract/hex.ts): マイ食品's and a trail's
+  photo: ['contract'],
   // emitter.ts: a fan-out (listeners told of each value)
   emitter: [],
   // standalone.ts: whether the app runs from the Home Screen

@@ -8,8 +8,8 @@
 // friends' day's budget and one share's; the isolate's stop; the origins (umeway's alone).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_V, StoreCore } from '../src/store.ts';
-import { GONE, SHARE_COUNTED_PER_NET_HOUR, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, sharePicRoute, shareRoute, ShareStop, type SharePicAsk, type SharePicOut, type ShareReadIn } from '../src/share.ts';
-import { ipNet } from '../src/gate.ts';
+import { SHARE_COUNTED_PER_NET_HOUR, SHARE_GONE, SHARE_MISSES_PER_HOUR, SHARE_VISITOR_PER_MINUTE, sharePicRoute, shareRoute, type SharePicAsk, type SharePicOut, type ShareReadIn } from '../src/share.ts';
+import { ipNet, ShareStop } from '../src/gate.ts';
 import { SHARE_GUIDE_SLUGS, SHARE_KINDS, SHARE_LINKS_MAX, SHARE_VISITS_KEPT, type ShareRow, type SharedTrail } from '../../app/src/lib/contract/share.ts';
 import { memSql } from './sqlite.ts';
 import type { Sql } from '../src/sql.ts';
@@ -116,7 +116,7 @@ describe('share_del and share_clear (削除, 終了した共有を全部削除)'
     expect(api(KEY_A, 'share_del', { id: expired.id })).toEqual({ ok: true });
     expect((api(KEY_A, 'share_list').rows as ShareRow[]).map((r) => r.id)).toEqual([live.id]);
     expect([count('share_visit', live.id), count('share_seen', live.id)]).toEqual([1, 1]);
-    expect((await read(off.token, { ip: '198.51.100.2' })).reply).toEqual(GONE);
+    expect((await read(off.token, { ip: '198.51.100.2' })).reply).toEqual(SHARE_GONE);
     for (const id of [undefined, 'nope', 1]) expect(api(KEY_A, 'share_del', { id })).toEqual({ ok: false, error: 'bad_request' });
     expect(api('d'.repeat(64), 'share_del', { id: live.id })).toEqual({ ok: false, error: 'unauthorized' });
     expect(JSON.stringify(logged)).not.toContain(off.id);
@@ -161,7 +161,7 @@ describe('the visitor’s read', () => {
     const unknown = await read('A'.repeat(22));
     api(KEY_A, 'share_set', { id: r.id, off: true });
     const off = await read(r.token);
-    expect(off.reply).toEqual(GONE);
+    expect(off.reply).toEqual(SHARE_GONE);
     expect(JSON.stringify(unknown.reply)).toBe(JSON.stringify(off.reply));
     expect(unknown.status).toBe(off.status);
     api(KEY_A, 'share_set', { id: r.id, off: false });
@@ -249,7 +249,7 @@ describe('the visitor’s read', () => {
     expect((await read(r.token)).status).toBe(200);
     for (let i = 0; i < SHARE_MISSES_PER_HOUR; i++) {
       now += 4 * 1000;
-      expect((await read('B'.repeat(22), { ip: '192.0.2.1' })).reply).toEqual(GONE);
+      expect((await read('B'.repeat(22), { ip: '192.0.2.1' })).reply).toEqual(SHARE_GONE);
     }
     expect((await read(r.token, { ip: '192.0.2.1' })).status).toBe(429);
     now += 60 * MIN;
@@ -331,7 +331,7 @@ describe('the whole trips page (a `trips` link)', () => {
     const was = s.io.source;
     s.io.source = { pack: () => { throw new Error('x'); } };
     try {
-      expect((await read(r.token)).reply).toEqual(GONE);
+      expect((await read(r.token)).reply).toEqual(SHARE_GONE);
     } finally {
       s.io.source = was;
     }
@@ -376,7 +376,7 @@ describe('the Worker’s gate (shareRoute)', () => {
     for (const body of ['', 'nope', '{}', '{"t":"short"}', `{"t":"${'a'.repeat(23)}"}`, `{"t":"${'a'.repeat(21)}="}`, JSON.stringify({ t: 'a'.repeat(22), pad: 'x'.repeat(300) })]) {
       const res = await shareRoute(req(body), ORIGIN, reader);
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual(GONE);
+      expect(await res.json()).toEqual(SHARE_GONE);
       expect(res.headers.get('Cache-Control')).toBe('no-store');
     }
     expect((await shareRoute(req('{}', { origin: 'https://evil.example' }), ORIGIN, reader)).status).toBe(403);
@@ -385,11 +385,11 @@ describe('the Worker’s gate (shareRoute)', () => {
     // a body with no Content-Length (a stream) is read no further than the cap
     const big = new ReadableStream({ start(c) { for (let i = 0; i < 100; i++) c.enqueue(new TextEncoder().encode('x'.repeat(1000))); c.close(); } });
     const chunked = new Request('https://relay/share', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'text/plain' }, body: big, duplex: 'half' } as RequestInit);
-    expect(await (await shareRoute(chunked, ORIGIN, reader)).json()).toEqual(GONE);
+    expect(await (await shareRoute(chunked, ORIGIN, reader)).json()).toEqual(SHARE_GONE);
     expect(reader).not.toHaveBeenCalled();
   });
   it('hands a well-formed read on with the visitor’s IP, UA, country and self; CORS for our origin', async () => {
-    const reader = vi.fn(async (_i: ShareReadIn) => ({ status: 200, reply: GONE }));
+    const reader = vi.fn(async (_i: ShareReadIn) => ({ status: 200, reply: SHARE_GONE }));
     const r = req(JSON.stringify({ t: 'a'.repeat(22), self: true, k: ['trips'] }));
     Object.defineProperty(r, 'cf', { value: { country: 'NZ' } });
     const res = await shareRoute(r, ORIGIN, reader);
@@ -425,7 +425,7 @@ describe('the backup', () => {
     expect(fresh.dumper.counts()).toMatchObject({ share: 2, share_visit: 2 });
     // the restored link reads as it did (a restore to before a revocation would bring the link back: runbook §6)
     expect((await fresh.share.read({ t: a.token, self: false, ip: '1.1.1.1', ua: IPHONE, cc: 'JP' })).reply.ok).toBe(true);
-    expect((await fresh.share.read({ t: b.token, self: false, ip: '1.1.1.1', ua: IPHONE, cc: 'JP' })).reply).toEqual(GONE);
+    expect((await fresh.share.read({ t: b.token, self: false, ip: '1.1.1.1', ua: IPHONE, cc: 'JP' })).reply).toEqual(SHARE_GONE);
   });
   it('a load skips a malformed link, a kind gone (the v1 `trip`) and a visit of a link it doesn’t have; an older dump’s `items` ignored', () => {
     const r = store.load({ rows: { share: [['x'], ['0'.repeat(16), 'a'.repeat(22), 'trip', 'nz', '', 'A', '2026-11-20T03:00:00.000Z', '2026-11-27T03:00:00.000Z', null, 0, 0, null, null]], share_visit: [['1'.repeat(16), '2026-11-20T03:00:00.000Z', 'iphone', 'JP', 1]] } });
@@ -473,7 +473,7 @@ describe('the migration', () => {
     expect(m.db.prepare("SELECT name FROM sqlite_master WHERE name = 'share_ref'").all()).toHaveLength(1);
     expect(s.dumper.counts()).toMatchObject({ events, share: 0, share_visit: 0 });
     // (an old token is gone; a new share works)
-    expect((await s.share.read({ t: '3'.repeat(22), self: false, ip: '1.1.1.1', ua: IPHONE, cc: 'JP' })).reply).toEqual(GONE);
+    expect((await s.share.read({ t: '3'.repeat(22), self: false, ip: '1.1.1.1', ua: IPHONE, cc: 'JP' })).reply).toEqual(SHARE_GONE);
     expect((s.handle({ key: KEY_A, action: 'share_make', kind: 'trails', days: 7 }, 0) as { ok: boolean }).ok).toBe(true);
   });
 });
@@ -591,7 +591,7 @@ describe('a `trails` share read live, and its photos (ShareCore.read, ShareCore.
     const max = def.max;
     def.max = 10;
     try {
-      expect((await read(a.token)).reply).toEqual(GONE);
+      expect((await read(a.token)).reply).toEqual(SHARE_GONE);
     } finally {
       def.max = max;
     }
@@ -682,14 +682,14 @@ describe('the friends’ day (ShareCore: every share’s reads and photos togeth
 describe('a `calendar` share (the ref per kind: the calendar’s id)', () => {
   const cal = () => api(KEY_A, 'cal_save', { title: '旅行', months: ['2026-12'], members: [{ name: 'さくら' }] }) as { cal: { id: string; members: { id: string }[]; upd: string }; share: ShareRow };
 
-  it('read: its calendar’s data (CalData, no by or at); a ref no calendar holds is GONE', async () => {
+  it('read: its calendar’s data (CalData, no by or at); a ref no calendar holds is SHARE_GONE', async () => {
     const { cal: c, share } = cal();
     api(KEY_A, 'cal_mark', { id: c.id, m: c.members[0].id, c: [['2026-12-24', 'o']] });
     const r = await read(share.token);
     expect(r.reply).toEqual({ ok: true, kind: 'calendar', ref: c.id, exp: share.exp, data: { cal: { id: c.id, title: '旅行', months: ['2026-12'], members: c.members, marks: { [c.members[0].id]: { '2026-12': '-'.repeat(23) + 'o' + '-'.repeat(7) } }, upd: c.upd } } });
     expect(r.why).toBe('counted');
     db.sql.exec('DELETE FROM cal');
-    expect((await read(share.token, { ip: '198.51.100.5' })).reply).toEqual(GONE);
+    expect((await read(share.token, { ip: '198.51.100.5' })).reply).toEqual(SHARE_GONE);
   });
 
   it('share_make: the ref must be a calendar’s id that exists, 2 live a calendar (`cap`); share_list names it by the title (null once it dangles)', () => {
@@ -779,7 +779,7 @@ describe('the Worker’s side of the friends’ routes (sharePicRoute, ShareStop
   });
 
   it('POST /share on the friends’ origins only (umeway’s, and localhost for dev and the tests): never the app’s own', async () => {
-    const reader = vi.fn(async () => ({ status: 200, reply: GONE }));
+    const reader = vi.fn(async () => ({ status: 200, reply: SHARE_GONE }));
     const post = (origin: string) => new Request('https://relay/share', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'text/plain' }, body: JSON.stringify({ t: T }) });
     expect((await shareRoute(post('https://umeway.github.io'), SHARE_ORIGINS, reader)).status).toBe(200);
     expect((await shareRoute(post('http://localhost:5173'), SHARE_ORIGINS, reader)).status).toBe(200);

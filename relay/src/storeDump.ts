@@ -1,7 +1,7 @@
 // The record's load and dump (store.ts): rows that already have their `at` taken by the record's rules, every row
 // written out as `load` takes them (the backup, docs/ops/runbook.md#6-backups).
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
-import { eventSubject, EVENT_TYPES, isId, ISO_AT, isMetricKey, isPersonId, isWho, PREF_KEYS, PROFILE_PREF_KEYS, SNAPSHOT_PAGE_MAX, type Fail, type Who } from '../../app/src/lib/contract/api.ts';
+import { eventSubject, EVENT_TYPES, isId, isIsoAt, isMetricKey, isPersonId, isWho, PREF_KEYS, PROFILE_PREF_KEYS, SNAPSHOT_PAGE_MAX, type Fail, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { decorOpOf } from '../../app/src/lib/contract/decor.ts';
 import { tentOpOf } from '../../app/src/lib/contract/tent.ts';
@@ -22,7 +22,7 @@ import { StoreBase } from './storeBase.ts';
 import { cursorOf, isPageSize, rowsPage, rowsSince, METRIC_COLS, EVENT_COLS, metricRow, eventRow, type MetricCols, type EventCols } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop } from './storeShop.ts';
-import { type Bind, fail, type Rec } from './sql.ts';
+import { type Bind, fail, jsonOf, type Rec } from './sql.ts';
 import { DUMP_SPEC, DUMP_TABLES, SIDE_TABLES, type DumpTable, type ImportRows } from './dumpTables.ts';
 
 
@@ -73,7 +73,7 @@ export class StoreDump {
       // (the ledger the record's alone, as the dump's was: first, so neither the field's refold nor a clear below
       // rebuilds it from the shop rows a ledger-only record no longer keeps; never unset by a load)
       const lo = rows.ledger_only?.[0]?.[0];
-      if (typeof lo === 'string' && ISO_AT.test(lo) && !this.shop.ledgerOnly()) this.b.setMeta('ledger_only', lo);
+      if (isIsoAt(lo) && !this.shop.ledgerOnly()) this.b.setMeta('ledger_only', lo);
       for (const { tab, r } of all) {
         const v = !Array.isArray(r) ? 'skipped' : tab === 'metrics' ? this.importMetric(r, arrived) : tab === 'events' ? this.importEvent(r, arrived) : tab === 'held' ? this.importHeld(r) : this.importUpload(r);
         if (v === 'added') out[tab] = (out[tab] ?? 0) + 1;
@@ -124,7 +124,7 @@ export class StoreDump {
 
   importMetric(r: unknown[], arrived: number): 'added' | 'had' | 'skipped' {
     const [at, person, date, metric, value] = r;
-    if (typeof at !== 'string' || !ISO_AT.test(at) || !isPersonId(person) || typeof date !== 'string' || !isMetricKey(metric) || typeof value !== 'number' || !Number.isFinite(value)) return 'skipped';
+    if (!isIsoAt(at) || !isPersonId(person) || typeof date !== 'string' || !isMetricKey(metric) || typeof value !== 'number' || !Number.isFinite(value)) return 'skipped';
     const sql = this.b.io.sql;
     if (sql.exec('SELECT 1 AS x FROM metrics WHERE person = ? AND date = ? AND metric = ? AND at = ?', person, date, metric, at).toArray().length) return 'had';
     this.b.addMetric(at, person, date, metric, value, this.b.seeAt(at) ? arrived : null);
@@ -136,11 +136,10 @@ export class StoreDump {
 
   importEvent(r: unknown[], arrived: number): 'added' | 'had' | 'skipped' {
     const [at, person, id, type, raw] = r;
-    if (typeof at !== 'string' || !ISO_AT.test(at) || !isWho(person) || !isId(id) || typeof type !== 'string' || typeof raw !== 'string') return 'skipped';
+    if (!isIsoAt(at) || !isWho(person) || !isId(id) || typeof type !== 'string' || typeof raw !== 'string') return 'skipped';
     if (!(EVENT_TYPES as readonly string[]).includes(type)) return 'skipped';
     if (this.b.known(id)) return 'had';
-    let d: unknown;
-    try { d = JSON.parse(raw || '{}'); } catch { d = null; }
+    const d = jsonOf(raw || '{}');
     const subject = isRec(d) ? eventSubject(type, d, person) : null;
     if (!isRec(d) || !subject) return 'skipped';
     const sql = this.b.io.sql;
@@ -258,15 +257,15 @@ export class StoreDump {
 
   importHeld(r: unknown[]): 'added' | 'skipped' {
     const [at, person, date, metric, value, last, n, promoted] = r;
-    if (typeof at !== 'string' || !ISO_AT.test(at) || !isPersonId(person) || typeof date !== 'string' || !isMetricKey(metric) || typeof value !== 'number' || !Number.isFinite(value)) return 'skipped';
-    const lastAt = typeof last === 'string' && ISO_AT.test(last) ? last : at;
-    this.b.hold(person, date, metric, value, at, Number.isInteger(n) && (n as number) > 0 ? (n as number) : 1, typeof promoted === 'string' && ISO_AT.test(promoted) ? promoted : null, lastAt);
+    if (!isIsoAt(at) || !isPersonId(person) || typeof date !== 'string' || !isMetricKey(metric) || typeof value !== 'number' || !Number.isFinite(value)) return 'skipped';
+    const lastAt = isIsoAt(last) ? last : at;
+    this.b.hold(person, date, metric, value, at, Number.isInteger(n) && (n as number) > 0 ? (n as number) : 1, isIsoAt(promoted) ? promoted : null, lastAt);
     return 'added';
   }
 
   importUpload(r: unknown[]): 'added' | 'skipped' {
     const [at, person, status, bytes, notes] = r;
-    if (typeof at !== 'string' || !ISO_AT.test(at) || !isPersonId(person)) return 'skipped';
+    if (!isIsoAt(at) || !isPersonId(person)) return 'skipped';
     this.b.addUpload([at, person, String(status ?? ''), Number(bytes) || 0, String(notes ?? '')]);
     return 'added';
   }

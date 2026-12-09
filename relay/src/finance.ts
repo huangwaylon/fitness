@@ -6,7 +6,7 @@ import { FIN_LOG_WHO, FINLOG_PAGE_MAX, finConfigOf, finEntryOf, finNet, type Fin
 import { FIN_TYPES, isFinType, isOwnerType, ownerOfId, type FinType } from '../../app/src/lib/contract/finSlot.ts';
 import { finBankOf, linkAgrees, type FinBank } from '../../app/src/lib/contract/finBank.ts';
 import { sameData } from '../../app/src/lib/contract/sameData.ts';
-import { ISO_AT, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
+import { isIsoAt, type EventRow, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { eventRow, lateRows, EVENT_COLS, type Cursor, type EventCols } from './storeRows.ts';
 import { type Reply, type StoreBase } from './storeBase.ts';
 import { finLogRowText, Sha256 } from './finDigest.ts';
@@ -167,7 +167,7 @@ export class FinCore {
     let n = 0, skipped = 0, clash = 0;
     for (const r of rows) {
       const [seq, at, who, type, id, before, after, g] = Array.isArray(r) ? r : [];
-      if (!Number.isInteger(seq) || typeof at !== 'string' || !ISO_AT.test(at) || !(FIN_LOG_WHO as readonly unknown[]).includes(who) || !isFinType(type) || typeof id !== 'string' || (before !== null && typeof before !== 'string') || typeof after !== 'string'
+      if (!Number.isInteger(seq) || !isIsoAt(at) || !(FIN_LOG_WHO as readonly unknown[]).includes(who) || !isFinType(type) || typeof id !== 'string' || (before !== null && typeof before !== 'string') || typeof after !== 'string'
         || (g !== undefined && g !== null && typeof g !== 'string')) {
         skipped++;
         continue;

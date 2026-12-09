@@ -1,4 +1,5 @@
 // The service worker's cache generations, pure so it can be tested without a worker.
+import { hex } from '../lib/contract/hex.ts';
 
 export const SHELL = 'island-shell-';
 
@@ -513,7 +514,7 @@ export type StaticFile = { path: string; hash: string };
 /** A file's content hash as the build writes it and an install checks it: SHA-256's first 8 bytes, hex. */
 export async function contentHash(buf: BufferSource): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
-  return Array.from(d.subarray(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+  return hex(d.subarray(0, 8));
 }
 
 /**

@@ -4,13 +4,14 @@
 // (apply: the friends' `POST /share/mark` through share.ts ShareCore.mark, the app's keyed cal_mark), and the backup's
 // rows. One row a (calendar, member): their marks packed, a char a day (CalRow). Free of the Workers runtime
 // (test/calendar.test.ts).
-import { ISO_AT, isWho, type Who } from '../../app/src/lib/contract/api.ts';
+import { isIsoAt, isWho, type Who } from '../../app/src/lib/contract/api.ts';
 import {
-  calCellsOf, calDataOf, calDraftOf, calShareDays, inCalRange, isCalId, isCalMemberId, withCells, CAL_LIVE_MAX,
+  calCellsOf, calDataOf, calDraftOf, calShareDays, inCalRange, isCalId, isCalMemberId, withCells, CAL_GONE, CAL_LIVE_MAX,
   type CalCell, type CalData, type CalDef, type CalMarkReply, type CalMarks, type CalMember, type CalRow
 } from '../../app/src/lib/contract/calendar.ts';
 import { newShareId, shareExp, type SharePreset, type ShareRow } from '../../app/src/lib/contract/share.ts';
-import { fail, type Rec, type Sql } from './sql.ts';
+import { randomHex } from '../../app/src/lib/contract/hex.ts';
+import { fail, inserted, iso, jsonOf, type Rec, type Sql } from './sql.ts';
 
 /** The tables (storeSchema.ts MIGRATIONS step 22): a calendar a row; a member's marks in it a row (CalRow JSON). */
 export const CAL_TABLES = [
@@ -36,7 +37,6 @@ export interface CalIO {
   sql: Sql;
   tx<R>(fn: () => R): R;
   now(): number;
-  rand?: (b: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>;
   shares: CalShares;
   /** `cal` (info, a refusal warn): an edit's outcome, never a title or a name. */
   log?(e: 'cal', d: { op: 'make' | 'edit' | 'del'; ok: boolean; why?: string }): void;
@@ -44,9 +44,7 @@ export interface CalIO {
 
 type CalCols = { id: string; title: string; months: string; members: string; by: string; at: string; upd: string };
 const COLS = 'id, title, months, members, by, at, upd';
-const iso = (ms: number): string => new Date(ms).toISOString();
 const STALE: CalMarkReply = { ok: false, error: 'stale' };
-const GONE: CalMarkReply = { ok: false, error: 'gone', why: 'off' };
 
 /** A stored row's months and members (stored by this file: the JSON is its own). */
 const defOf = (r: CalCols): CalDef => ({ id: r.id, title: r.title, months: JSON.parse(r.months) as string[], members: JSON.parse(r.members) as CalMember[], by: r.by as Who, at: r.at, upd: r.upd });
@@ -54,14 +52,10 @@ const defOf = (r: CalCols): CalDef => ({ id: r.id, title: r.title, months: JSON.
 export class CalCore {
   constructor(private io: CalIO) {}
 
-  private rand(n: number): Uint8Array<ArrayBuffer> {
-    const b = new Uint8Array(n);
-    return this.io.rand ? this.io.rand(b) : crypto.getRandomValues(b);
-  }
   /** A member id (8 hex) not in `taken`. */
   private memberId(taken: Set<string>): string {
     for (;;) {
-      const id = Array.from(this.rand(4), (b) => b.toString(16).padStart(2, '0')).join('');
+      const id = randomHex(4);
       if (!taken.has(id)) return (taken.add(id), id);
     }
   }
@@ -93,7 +87,7 @@ export class CalCore {
   apply(id: string, m: string, cells: CalCell[]): CalMarkReply {
     return this.io.tx(() => {
       const r = this.row(id);
-      if (!r) return GONE;
+      if (!r) return CAL_GONE;
       const d = defOf(r);
       if (!d.members.some((x) => x.id === m) || !cells.every(([date]) => inCalRange(d.months, date))) return STALE;
       const held = this.io.sql.exec<{ marks: string }>('SELECT marks FROM cal_mark WHERE cal = ? AND member = ?', id, m).toArray()[0];
@@ -151,7 +145,7 @@ export class CalCore {
     if (Number(this.io.sql.exec<{ n: number }>('SELECT count(*) AS n FROM cal').toArray()[0]?.n ?? 0) >= CAL_LIVE_MAX) return fail('bad_request', 'cap');
     const now = this.io.now(), at = iso(now);
     let id: string;
-    do id = newShareId((x) => (x.set(this.rand(x.length)), x));
+    do id = newShareId();
     while (this.row(id));
     const taken = new Set<string>();
     const members = d.members.map((x) => ({ id: this.memberId(taken), name: x.name }));
@@ -228,42 +222,32 @@ export class CalCore {
    *  is kept as it is; the rest counted `skipped`. */
   load(rows: { cal?: unknown[]; cal_mark?: unknown[] }): { cal: number; cal_mark: number; skipped: number } {
     const out = { cal: 0, cal_mark: 0, skipped: 0 };
-    const isAt = (v: unknown): v is string => typeof v === 'string' && ISO_AT.test(v);
-    const json = (v: unknown): unknown => {
-      try {
-        return typeof v === 'string' ? JSON.parse(v) : undefined;
-      } catch {
-        return undefined;
-      }
-    };
     for (const r of rows.cal ?? []) {
       const [id, title, months, members, by, at, upd] = Array.isArray(r) ? (r as unknown[]) : [];
-      const ms = json(months), mb = json(members);
+      const ms = jsonOf(months), mb = jsonOf(members);
       const d = calDraftOf({ title, months: ms, members: mb });
       const ids = Array.isArray(mb) ? mb.map((x) => (x as { id?: unknown })?.id) : [];
-      if (!isCalId(id) || 'problem' in d || typeof title !== 'string' || d.title !== title || !isWho(by) || !isAt(at) || !isAt(upd) || !ids.every(isCalMemberId) || new Set(ids).size !== ids.length) {
+      if (!isCalId(id) || 'problem' in d || typeof title !== 'string' || d.title !== title || !isWho(by) || !isIsoAt(at) || !isIsoAt(upd) || !ids.every(isCalMemberId) || new Set(ids).size !== ids.length) {
         out.skipped++;
         continue;
       }
       const mem = d.members.map((x, i) => ({ id: ids[i] as string, name: x.name }));
-      const w = this.io.sql.exec('INSERT OR IGNORE INTO cal (id, title, months, members, by, at, upd) VALUES (?, ?, ?, ?, ?, ?, ?)', id, d.title, JSON.stringify(d.months), JSON.stringify(mem), by, at, upd) as { rowsWritten?: number };
-      if (w.rowsWritten !== 0) out.cal++;
+      if (inserted(this.io.sql, 'INSERT OR IGNORE INTO cal (id, title, months, members, by, at, upd) VALUES (?, ?, ?, ?, ?, ?, ?)', id, d.title, JSON.stringify(d.months), JSON.stringify(mem), by, at, upd)) out.cal++;
     }
     for (const r of rows.cal_mark ?? []) {
       const [cal, member, marks, at] = Array.isArray(r) ? (r as unknown[]) : [];
       const c = isCalId(cal) ? this.row(cal) : undefined;
       const def = c && defOf(c);
-      const row = json(marks);
+      const row = jsonOf(marks);
       const data = def && isCalMemberId(member) && def.members.some((x) => x.id === member) && row && typeof row === 'object'
         ? calDataOf({ id: def.id, title: def.title, months: def.months, members: def.members, marks: { [member]: row }, upd: def.upd })
         : null;
       const kept = data?.marks[member as string];
-      if (!data || !kept || !Object.keys(kept).length || !isAt(at)) {
+      if (!data || !kept || !Object.keys(kept).length || !isIsoAt(at)) {
         out.skipped++;
         continue;
       }
-      const w = this.io.sql.exec('INSERT OR IGNORE INTO cal_mark (cal, member, marks, at) VALUES (?, ?, ?, ?)', cal as string, member as string, JSON.stringify(kept), at) as { rowsWritten?: number };
-      if (w.rowsWritten !== 0) out.cal_mark++;
+      if (inserted(this.io.sql, 'INSERT OR IGNORE INTO cal_mark (cal, member, marks, at) VALUES (?, ?, ?, ?)', cal as string, member as string, JSON.stringify(kept), at)) out.cal_mark++;
     }
     return out;
   }

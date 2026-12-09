@@ -5,6 +5,7 @@
 // Worker without the route), `failed` (another status: the reply kept for the caller to read), `unreached` (fetch
 // threw: offline, a preflight refused), `timeout`, `aborted` (the caller's signal). Never throws. The bots word these
 // their way (bots/types.ts botErr).
+import { randomHex } from './contract/hex.ts';
 
 export type KeyedMiss = 'unpaired' | 'refused' | 'failed' | 'unreached' | 'timeout' | 'aborted';
 
@@ -53,13 +54,11 @@ async function logged(url: string, init: KeyedInit, p: Promise<Keyed>): Promise<
   return r;
 }
 
-/** 8 hex digits: the Worker's log and the phone's say the same. */
-const newRid = (): string => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
-
 async function call(url: string, key: string | null, init: KeyedInit, answerMs?: number, early?: Early): Promise<Keyed> {
   if (init.signal?.aborted) return { ok: false, why: 'aborted' };
   const { json, rid: wantRid, read, own: _own, headers, ...rest } = init;
-  const rid = wantRid ? newRid() : undefined;
+  // (8 hex digits: the Worker's log and the phone's say the same)
+  const rid = wantRid ? randomHex(4) : undefined;
   const ids = rid ? { rid } : {};
   // (the deadline's clock AbortSignal.timeout, let go of once the answer is in: a body read later is never cut)
   const clock = answerMs === undefined ? null : AbortSignal.timeout(answerMs);

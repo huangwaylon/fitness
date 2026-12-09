@@ -7,6 +7,7 @@
 // tables its snapshot may read, its fields, its size at most) served by the relay per visit (`POST /share`, visits
 // counted); a `trails` share's photos by `GET /share/p/…` (sharePicPath). Pure.
 import { isRec } from './guards.ts';
+import { getRandom, isHex, randomHex, type Rand } from './hex.ts';
 // (calendar.ts imports this file: its values only inside functions, never while loading)
 import { isCalId, type CalData } from './calendar.ts';
 import { isLocalDate } from './api.ts';
@@ -358,13 +359,8 @@ export function sharePicOf(path: string, s: string | null): { t: string; key: st
 /** The link's token: 16 random bytes as base64url (22 characters, 128 bits), made on the relay. */
 const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 export const isShareToken = (v: unknown): v is string => typeof v === 'string' && SHARE_TOKEN_RE.test(v);
-/** The link's management id (the app's list, the log never): 8 random bytes as hex. */
-const SHARE_ID_RE = /^[0-9a-f]{16}$/;
-/** @public (relay/src/share.ts) */
-export const isShareId = (v: unknown): v is string => typeof v === 'string' && SHARE_ID_RE.test(v);
-
-type Rand = (b: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>;
-const getRandom: Rand = (b) => crypto.getRandomValues(b);
+/** The link's management id (the app's list, the log never): 8 random bytes as hex. @public (relay/src/share.ts) */
+export const isShareId = isHex(8);
 
 /** A new token (`rand`: crypto.getRandomValues; the tests' own). */
 export function newShareToken(rand: Rand = getRandom): string {
@@ -372,10 +368,8 @@ export function newShareToken(rand: Rand = getRandom): string {
 }
 const b64url = (b: Uint8Array): string => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-/** A new management id. */
-export function newShareId(rand: Rand = getRandom): string {
-  return Array.from(rand(new Uint8Array(8)), (x) => x.toString(16).padStart(2, '0')).join('');
-}
+/** A new management id (a calendar's id too). */
+export const newShareId = (rand?: Rand): string => randomHex(8, rand);
 
 /** The token in a page's fragment (`#<token>`), or null. */
 export const tokenFromHash = (hash: string): string | null => {

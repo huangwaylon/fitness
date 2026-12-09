@@ -12,7 +12,7 @@ import { tzOf } from './tz.ts';
 import {
   isPlaceCat, isPlaceSub, picTokenOf, PICS_MAX, placeDetOf, placesPayload, PLACE_CATS, WEEK_MIN, type Period, type Place, type PlaceCat, type PlaceDet, type PlacesStatus
 } from '../../app/src/lib/contract/places.ts';
-import type { Sql } from './sql.ts';
+import { inserted, type Sql } from './sql.ts';
 import { aiAnswer, aiJsonInput, type AiModel } from './aiRoute.ts';
 
 // ---------------------------------------------------------------- the list
@@ -658,8 +658,7 @@ export class PlacesCore {
         out.skipped++;
         continue;
       }
-      const w = this.io.sql.exec(`INSERT OR IGNORE INTO places (${ALL_COLS.join(', ')}) VALUES (${ALL_COLS.map(() => '?').join(', ')})`, ...(r as (string | number | null)[])) as { rowsWritten?: number };
-      if (w.rowsWritten !== 0) out.places++;
+      if (inserted(this.io.sql, `INSERT OR IGNORE INTO places (${ALL_COLS.join(', ')}) VALUES (${ALL_COLS.map(() => '?').join(', ')})`, ...(r as (string | number | null)[]))) out.places++;
       top = Math.max(top, r[VER] as number);
     }
     const { n: _n, ...s } = this.state();
