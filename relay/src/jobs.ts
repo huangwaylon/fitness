@@ -45,6 +45,9 @@ const PER_PAGE = 30;
 /** its-bot dispatches at :15 and :45 (its/worker/src/dispatch.ts dueHealth): a slot's dispatch is created in its first minutes. */
 const SLOT_MS = 30 * 60_000, SLOT_OFF_MS = 15 * 60_000, DISPATCH_WINDOW_MS = 5 * 60_000;
 const DISPATCHED: readonly JobId[] = ['health', 'its-health', 'places-pull'];
+/** A run under way this long is stuck, not running: a hosted job ends by 6 h. (GitHub left e2e-flake-hunt's dispatch
+ *  47900834892 queued, no job started, from 12-07 19:30 UTC: it held that workflow's days at 12-07 for 36 h and more.) */
+const STUCK_MS = 6 * 60 * 60_000;
 
 const counted = (st: RunSt): [number, number] => (st === 'ok' ? [1, 0] : st === 'fail' || st === 'warn' ? [0, 1] : [0, 0]);
 
@@ -110,9 +113,10 @@ export function wfRow(old: (Ring & { seen?: number }) | undefined, all: readonly
   const page = all.filter((g) => g.conclusion !== 'skipped');
   const runs = page.map(ghRun);
   let d = old?.d ?? [], seen = old?.seen;
-  // (oldest first; none past one still under way: it is counted once it ends)
+  // (oldest first; none past one still under way: it is counted once it ends. Under way past STUCK_MS it no longer
+  // holds the count: its outcome, if it ever ends, goes uncounted)
   const asc = page.map((g, i) => ({ g, r: runs[i] })).sort((a, b) => a.g.id - b.g.id);
-  const open = asc.find((x) => x.r.st === 'run')?.g.id ?? Infinity;
+  const open = asc.find((x) => x.r.st === 'run' && now - x.r.t < STUCK_MS)?.g.id ?? Infinity;
   for (const { g, r } of asc) {
     if (g.id >= open) break;
     if (seen !== undefined && g.id <= seen) continue;

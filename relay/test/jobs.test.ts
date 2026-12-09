@@ -67,6 +67,18 @@ describe('GitHub', () => {
     expect(c.d).toEqual([['2026-11-24', 3, 1], ['2026-11-26', 1, 0]]);
   });
 
+  it('a run under way past 6 h (GitHub’s stuck queued run) no longer holds the count of the runs after it', () => {
+    const page = [gh(203, 1 * H, { conclusion: 'failure' }), gh(202, 2 * H), gh(201, 7 * H, { status: 'queued', conclusion: null }), gh(200, 8 * H)];
+    const a = wfRow(undefined, page, NOW);
+    expect(a.r[2]).toMatchObject({ st: 'run', id: 201 });
+    expect(a.seen).toBe(203);
+    expect(a.d).toEqual([['2026-11-24', 2, 1]]);
+    // (one 5 h in still holds it)
+    const b = wfRow(undefined, [gh(203, 1 * H), { ...gh(201, 5 * H), status: 'queued', conclusion: null }, gh(200, 8 * H)], NOW);
+    expect(b.seen).toBe(200);
+    expect(b.d).toEqual([['2026-11-24', 1, 0]]);
+  });
+
   it('its-bot’s dispatches: a cell per :15/:45 slot the pages cover, ok when a dispatch was created in its first 5 min (app: the bot), else none', () => {
     // NOW 03:20 UTC: the slot of 03:15 is ≥ 5 min old, so it is the newest
     const slot = Date.parse('2026-11-24T03:15:00Z');
