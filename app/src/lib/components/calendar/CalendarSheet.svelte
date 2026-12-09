@@ -79,8 +79,12 @@
     if (!d) return;
     if (sync?.data.id === d.id) return void sync.refresh();
     stop();
-    sync = calSync(appIO(d.id, () => gone(d.id)), d, calStore(d.id));
+    // (a disposed board's late gone is no word on the calendar shown now)
+    const made: CalSync = calSync(appIO(d.id, () => void (sync === made && gone(d.id))), d, calStore(d.id));
+    sync = made;
   }
+  /** The calendar `id`'s page (or its form) is the one shown: a reply for any other is dropped. */
+  const showing = (id: string) => !!top && top.id === id;
   // (closed, or back on the list: the board's saving and polling stop; its unsent marks stay in its store)
   $effect(() => {
     if (!open || !top) untrack(stop);
@@ -91,6 +95,8 @@
     shownStatus = 'loading';
     if (offline()) return void (shownStatus = 'offline');
     const r = await getCal(id);
+    // (‹ before it landed, or another calendar opened since: not this one's page any more)
+    if (top?.k !== 'cal' || top.id !== id) return;
     if (r.ok) {
       shown = { cal: r.cal, marks: r.marks, share: r.share };
       shownStatus = 'ok';
@@ -105,11 +111,17 @@
 
   /** A calendar deleted meanwhile (another phone's 削除): out of the list, back to it, said. */
   function gone(id: string) {
-    stop();
     cals = (cals ?? []).filter((c) => c.id !== id);
+    if (!showing(id)) return;
+    forget(id);
     shown = null;
     levels.backTo(0);
     toasts.show(t('cal.gone'), 2600, { low: true });
+  }
+  /** A calendar gone: its board stopped, its kept name and unsent marks dropped from this phone. */
+  function forget(id: string) {
+    stop();
+    calStore(id).clear();
   }
   /** The list's row of a calendar as it now is (a new one first). */
   function put(cal: CalDef, share: ShareRow | null) {
@@ -131,7 +143,9 @@
     // (a new one: its page in the form's place, ‹ back to the list; an edit: back to its page)
     if (top?.k === 'form' && top.id === null) levels.swap({ k: 'cal', id: cal.id });
     else levels.backTo(levels.depth - 1);
-    if (!fresh) void read(cal.id);
+    // (a new one's board from what the save answered; an edit's page read again, its board with it)
+    if (fresh) board();
+    else void read(cal.id);
   }
   function refreshed(cal: CalDef, marks: CalMarks, share: ShareRow | null) {
     shown = { cal, marks, share };
@@ -164,8 +178,8 @@
     delOpen = false;
     if (!s) return;
     const r = await delCal(s.cal.id);
-    if (!r.ok) return void toasts.show(t(r.error === 'offline' ? 'cal.offline' : 'cal.delFailed'), 2600, { low: true });
-    stop();
+    if (!r.ok) return void toasts.show(t(r.error === 'offline' ? 'cal.delOffline' : 'cal.delFailed'), 2600, { low: true });
+    forget(s.cal.id);
     cals = (cals ?? []).filter((c) => c.id !== s.cal.id);
     shown = null;
     levels.backTo(0);

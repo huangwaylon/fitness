@@ -12,6 +12,7 @@ import { newRecord } from './record.ts';
 import { KEYS, RELAY_ORIGIN } from './relay.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
+import { friendRead, sentOf, stubSend } from './sendStubs.ts';
 
 test.use({ viewport: { width: 393, height: 659 } });
 type Rec = ReturnType<typeof newRecord>;
@@ -24,14 +25,8 @@ const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as
  *  given in window.__shared / __copied). */
 async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: boolean, to: 'trips' | 'hiking' | 'shares' = 'trips'): Promise<Page> {
   const context = await browser.newContext({ viewport: VIEW, hasTouch: touch });
-  await context.addInitScript(() => {
-    localStorage.setItem('e2e.render', 'none');
-    const w = window as unknown as { __shared: unknown[]; __copied: string[] };
-    w.__shared = [];
-    w.__copied = [];
-    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: unknown) => void w.__shared.push(d) });
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (s: string) => void w.__copied.push(s) } });
-  });
+  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await stubSend(context);
   await rec.pair(context, who);
   const page = await context.newPage();
   // (the trail photos' pictures: a 1×1 PNG, never the relay)
@@ -54,9 +49,6 @@ async function visitor(browser: Browser, rec: Rec, touch: boolean): Promise<{ co
   await page.goto('robots.txt');
   return { context, page, posted };
 }
-/** The friends' viewer's read of `link`'s token (src/pub/shareRead.ts's body): the relay's reply. */
-const friendRead = (v: { page: Page }, link: string): Promise<Record<string, any>> =>
-  v.page.evaluate(async ([url, t]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t }) })).json(), [`${RELAY_ORIGIN}/share`, link.split('#')[1]]);
 
 /** Day and night pictures (SHOTS=<dir>): the theme's night set by hand for the second (the record's clock is noon). */
 async function shots(page: Page, name: string, project: string) {
@@ -117,10 +109,7 @@ test('a member makes a 1年 link to the trips page; a fresh phone with no key re
   await expect(row(a)).toContainText('2027/11/4まで');
   await row(a).locator('[data-share-copy]')[how]();
   await row(a).locator('[data-share-send]')[how]();
-  const { copied, shared } = await a.evaluate(() => {
-    const w = window as unknown as { __shared: { url: string; title: string }[]; __copied: string[] };
-    return { copied: w.__copied, shared: w.__shared };
-  });
+  const { copied, shared } = await sentOf(a);
   expect(copied).toHaveLength(1);
   expect(copied[0]).toMatch(/^https:\/\/umeway\.github\.io\/#[A-Za-z0-9_-]{22}$/);
   expect(shared).toEqual([{ url: copied[0], title: '旅行' }]);
@@ -128,7 +117,7 @@ test('a member makes a 1年 link to the trips page; a fresh phone with no key re
 
   // a fresh phone, no key, reads it as the friends' viewer does: every trip's 持ち物 and notes, the {p:} values never sent
   const v = await visitor(browser, rec, touch);
-  const r = await friendRead(v, copied[0]);
+  const r = await friendRead(v.page, copied[0]);
   expect(r).toMatchObject({ ok: true, kind: 'trips' });
   const trips = r.data.trips as Record<string, { pack: { id: string; name: { ja: string }; note?: { ja: string } }[]; notes: string[] }>;
   // a coming trip (NZ): its notes' free value; 持ち物 the guest's item (the seed is the bundle's)
@@ -161,9 +150,9 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await level(a).locator('[data-share-make]')[how]();
   await expect(row(a)).toContainText('2027/11/4まで');
   await row(a).locator('[data-share-copy]')[how]();
-  const copied = await a.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
+  const { copied } = await sentOf(a);
   const v = await visitor(browser, rec, touch);
-  expect(await friendRead(v, copied[0])).toMatchObject({ ok: true, kind: 'trips' });
+  expect(await friendRead(v.page, copied[0])).toMatchObject({ ok: true, kind: 'trips' });
 
   // the owner's list (read again at the next opening): one view
   await level(a).getByRole('button', { name: '閉じる' })[how]();
@@ -180,7 +169,7 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await a.locator('dialog[open] [data-share-act-off]')[how]();
   await expect(a.getByRole('button', { name: '取り消す' })).toBeVisible();
   await expect(level(a).locator('[data-share-state="live"]')).toHaveCount(0);
-  expect(await friendRead(v, copied[0])).toEqual({ ok: false, error: 'gone', why: 'off' });
+  expect(await friendRead(v.page, copied[0])).toEqual({ ok: false, error: 'gone', why: 'off' });
 
   // 期限を変更 on the ended link: live again, the friend reads the trips
   await level(a).locator('[data-share-ended]')[how]();
@@ -190,7 +179,7 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await a.locator('dialog[open] [data-share-renew-30]')[how]();
   await expect(level(a).locator('[data-share-state="live"]')).toHaveCount(1);
   await expect(row(a)).toContainText('2026/12/4まで');
-  expect(await friendRead(v, copied[0])).toMatchObject({ ok: true, kind: 'trips' });
+  expect(await friendRead(v.page, copied[0])).toMatchObject({ ok: true, kind: 'trips' });
   await v.context.close();
 });
 
@@ -242,13 +231,13 @@ test("トレイル's share disc and the menu's 共有 tile open 共有; a new �
   await expect(level(a).locator('[data-share-today]')).toHaveText('今日の閲覧 0 / 5000');
   await shots(a, 'owner-trails-made', browserName);
   await card.locator('[data-share-copy]')[how]();
-  const copied = await a.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
+  const { copied } = await sentOf(a);
   expect(copied).toEqual([expect.stringMatching(/^https:\/\/umeway\.github\.io\/#[A-Za-z0-9_-]{22}$/)]);
   await card.locator('[data-share-more]')[how]();
   await expect(a.locator('dialog[open] [data-share-act-rename]')).toBeVisible();
   await expect(a.locator('dialog[open] [data-share-act-edit]')).toHaveCount(0);
   await a.locator('dialog[open] [data-share-act-copy]')[how]();
-  await expect.poll(() => a.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([copied[0], copied[0]]);
+  await expect.poll(async () => (await sentOf(a)).copied).toEqual([copied[0], copied[0]]);
   // 名前を変更: a form (✕ + 保存) that replaces the actions; a changed name asks before ✕ throws it away
   await card.locator('[data-share-more]')[how]();
   await a.locator('dialog[open] [data-share-act-rename]')[how]();
@@ -261,7 +250,7 @@ test("トレイル's share disc and the menu's 共有 tile open 共有; a new �
 
   // a friend's read as the viewer sends it: every trail, lake-22 with both photos as {n, w, h}; B's list (below) shows the visit
   const v = await visitor(browser, rec, touch);
-  const friend = await friendRead(v, copied[0]);
+  const friend = await friendRead(v.page, copied[0]);
   expect(friend).toMatchObject({ ok: true, kind: 'trails' });
   const trails = (friend.data as { trails: { key: string; pics: unknown[] }[] }).trails;
   expect(trails.find((x) => x.key === 'lake-22')?.pics).toEqual([{ n: 0, w: 1600, h: 1200 }, { n: 1, w: 1600, h: 1200 }]);

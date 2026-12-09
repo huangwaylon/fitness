@@ -152,9 +152,10 @@ export function newRecord({ notify = () => {} }: { notify?: Notify } = {}) {
  *  logic mode whatever the tier (a second phone's hooks, never its drawing), paired as `who`, at `url` (default the
  *  island) once `ready` (default islandUp). */
 export async function phone(browser: Browser, on: { pair(c: BrowserContext, who: Who): Promise<void> }, who: Who,
-  o: { viewport?: { width: number; height: number }; touch?: boolean; url?: string; ready?: (page: Page) => Promise<unknown> } = {}): Promise<Page> {
+  o: { viewport?: { width: number; height: number }; touch?: boolean; url?: string; ready?: (page: Page) => Promise<unknown>; init?: (c: BrowserContext) => Promise<void> } = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: o.viewport ?? { width: 393, height: 852 }, hasTouch: o.touch });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await o.init?.(context);
   await on.pair(context, who);
   const page = await context.newPage();
   await page.goto(o.url ?? '');

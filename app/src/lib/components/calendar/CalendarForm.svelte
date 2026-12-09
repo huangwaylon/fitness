@@ -60,6 +60,7 @@
     if (!months.length) return 'cal.need.months';
     const bad = editing ? rowProblems(rows).some(Boolean) : pastedNames(paste).some((c) => c.problem);
     if (bad) return 'cal.need.fix';
+    if (editing && bulk.trim()) return 'cal.need.bulk';
     if (!(editing ? rows.length : pastedNames(paste).length)) return 'cal.need.members';
     return null;
   });
@@ -72,8 +73,19 @@
   });
   let asking = $state(false);
 
+  let bulkN = 0;
+  /** 編集's まとめて追加 box still holding names: the sound ones added as rows (never lost to 保存), the flagged ones
+   *  left in it, said. */
+  function takeBulk() {
+    if (!editing || !bulk.trim()) return;
+    const names = pastedNames(bulk, rows.map((r) => r.name));
+    rows = [...rows, ...names.filter((c) => !c.problem).map((c) => ({ k: `b${++bulkN}`, name: c.name }))];
+    bulk = names.filter((c) => c.problem).map((c) => c.name).join('\n');
+  }
+
   export function submit(): void {
     if (busy) return;
+    takeBulk();
     tried = true;
     if (problem) return;
     if (goneMarked.length) asking = true;

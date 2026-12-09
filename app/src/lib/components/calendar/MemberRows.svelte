@@ -26,6 +26,8 @@
   }
   const remove = (k: string) => (rows = rows.filter((r) => r.k !== k));
   let bulkOpen = $state(false);
+  /** (names left in it, 保存's flagged ones: kept in sight) */
+  const bulkShown = $derived(bulkOpen || bulk.trim() !== '');
   function addBulk() {
     const names = pastedNames(bulk, rows.map((r) => r.name));
     rows = [...rows, ...names.filter((c) => !c.problem).map((c) => ({ k: key(), name: c.name }))];
@@ -45,8 +47,8 @@
     {/each}
   </ul>
   <button type="button" class="btn small paper" aria-disabled={rows.length >= CAL_MEMBERS_MAX} data-cal-add-member data-sfx="tick" onclick={() => void add()}><Icon name="plus" />{t('cal.addMember')}</button>
-  <button type="button" class="fold" aria-expanded={bulkOpen} data-cal-bulk-open data-sfx="tick" onclick={() => (bulkOpen = !bulkOpen)}>{t('cal.bulk')}<Icon name={bulkOpen ? 'chevron-up' : 'chevron-down'} size={18} /></button>
-  {#if bulkOpen}
+  <button type="button" class="fold" aria-expanded={bulkShown} data-cal-bulk-open data-sfx="tick" onclick={() => (bulkOpen = !bulkShown)}>{t('cal.bulk')}<Icon name={bulkShown ? 'chevron-up' : 'chevron-down'} size={18} /></button>
+  {#if bulkShown}
     <div class="bulk" data-cal-bulk>
       <MemberPaste bind:text={bulk} before={rows.map((r) => r.name)} label={t('cal.paste')} rows={3} />
       <button type="button" class="btn small" aria-disabled={!pastedNames(bulk).length} data-cal-bulk-add data-sfx="confirm" onclick={addBulk}>{t('cal.bulkAdd')}</button>

@@ -4,7 +4,7 @@
 import type { CalIO, CalIOResult, CalSaved, CalStore } from '#lib/calendar/sync.svelte.ts';
 import { calDataOf } from '#lib/contract/calendar.ts';
 import type { ApiResult } from '#lib/sync/transport.ts';
-import { LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+import { LIVE, localKV, readJson, remove, writeJson } from '#lib/sync/storage.ts';
 import { getCal, markCal } from './api.ts';
 
 /** A refusal as the board takes it: `cal_mark`'s (bad_request with the reply's error, busy), offline; else busy (tried
@@ -34,8 +34,9 @@ export function appIO(id: string, ongone: () => void = () => {}): CalIO {
   };
 }
 
-/** A calendar's last pick on this phone and its marks not sent. */
-export const calStore = (id: string): CalStore => ({
+/** A calendar's last pick on this phone and its marks not sent (`clear`: the calendar gone, they go too). */
+export const calStore = (id: string): CalStore & { clear(): void } => ({
   load: () => readJson<CalSaved>(localKV(), `${LIVE.calMe}.${id}`),
-  save: (s) => void writeJson(localKV(), `${LIVE.calMe}.${id}`, s)
+  save: (s) => void writeJson(localKV(), `${LIVE.calMe}.${id}`, s),
+  clear: () => remove(localKV(), `${LIVE.calMe}.${id}`)
 });
