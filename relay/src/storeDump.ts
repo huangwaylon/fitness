@@ -267,11 +267,8 @@ export class StoreDump {
   counts(): Record<string, number> {
     const n = (t: string) => Number(this.b.io.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM ${t}`).toArray()[0]?.n ?? 0);
     const out: Record<string, number> = {};
-    for (const [k, t] of DUMP_SPEC) {
-      if (t) out[k] = n(t);
-      if (k === 'events') out.ids = n('ids');
-    }
-    return out;
+    for (const [k, t] of DUMP_SPEC) if (t) out[k] = n(t);
+    return { ...out, ids: n('ids') };
   }
 
   /** Every row, as `load` takes them (the backup, docs/ops/runbook.md#6-backups): the load of a dump is the record. */
@@ -282,15 +279,13 @@ export class StoreDump {
   /** The tables after the audit (SIDE_TABLES), as a dump carries them: the held values first, only when there are some
    *  (a dump from before them reads the same). */
   sideRows(): SideRows {
-    const lo = this.b.meta('ledger_only'), h = this.b.heldRows();
-    const rows: Record<(typeof SIDE_TABLES)[number], () => unknown[][]> = {
-      share: () => this.share.dumpRows().share, share_visit: () => this.share.dumpRows().share_visit, places: () => this.places.dumpRows(),
-      ledger: () => this.ledger.rows(), ledger_log: () => this.ledger.logRows(), ledger_only: () => (lo ? [[lo]] : []), fin_log: () => this.fin.dumpRows()
+    const lo = this.b.meta('ledger_only'), h = this.b.heldRows(), sh = this.share.dumpRows();
+    // (in SIDE_TABLES' order: the dump's)
+    const rows: Omit<SideRows, 'held'> = {
+      share: sh.share, share_visit: sh.share_visit, places: this.places.dumpRows(),
+      ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), ledger_only: lo ? [[lo]] : [], fin_log: this.fin.dumpRows()
     };
-    return {
-      ...(h.length ? { held: h.map((x) => [x.at, x.person, x.date, x.metric, x.value, x.last, x.n, x.promoted]) } : {}),
-      ...(Object.fromEntries(SIDE_TABLES.map((k) => [k, rows[k]()])) as Omit<SideRows, 'held'>)
-    };
+    return { ...(h.length ? { held: h.map((x) => [x.at, x.person, x.date, x.metric, x.value, x.last, x.n, x.promoted]) } : {}), ...rows };
   }
 
   /**

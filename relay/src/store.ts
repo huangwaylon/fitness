@@ -626,6 +626,7 @@ export class StoreCore {
       note: (c, n, p) => shop.ledgerNote(c.me, c.id, n.at, c.type, n.kept, (p.was as Record<string, number> | null) ?? null, n.j.rewardTo ?? [], n.j.farm ?? null)
     });
     const me = (c: KeepCtx) => [c.me];
+    const mine = ledger(me);
     // a trip's packing list (each person only their own ticks; the trip's cap: contract/pack.ts PackBook) or the
     // wedding board (a subtask only under a task held, the cap: contract/wedding.ts WedBook): an op beaten by the one
     // held is acknowledged; kept as the rules keep it (a note saved over one it wasn't edited from carries that one);
@@ -733,7 +734,7 @@ export class StoreCore {
           const why = shop.ledgerTarget(c.me, c.type as LedgerEvent, c.data);
           return why ? fail('bad_request', why === 'owned' ? 'owned' : `${why} short`) : {};
         },
-        ...ledger(me)
+        ...mine
       }),
       // 英語すごろく's reward: kept while it pays one of its recipients (contract/shop.ts: a game pays each once)
       sg_reward: {
@@ -764,10 +765,10 @@ export class StoreCore {
           const f = shop.farmKept(c.me, c.data);
           return f.ok ? { kept: JSON.stringify(f.data), farm: f } : fail('bad_request', `farm ${f.why}`);
         },
-        prior: (c) => (shop.ledgerReady(c.me), {}),
+        prior: mine.prior,
         note: (c, n, p) => {
           shop.farmNote(n.j.farm!.f, n.at);
-          ledger(me).note!(c, n, p);
+          mine.note!(c, n, p);
         }
       }
     };

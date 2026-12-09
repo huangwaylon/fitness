@@ -102,8 +102,10 @@ export class StoreBooks {
   /** A kept decor op into the caps' counts (`was`: the row its slot held before): its family's count moves by what it
    *  stands for less what that row did. A reset lets the counts go (counted again, once, at the next op). */
   decorNote(me: Who, d: Rec, was: { person: string; data: string } | null): void {
-    // (a reset, or a kept count that isn't one: let go, counted again at the next op)
-    const n = d.sc === 'r' ? null : this.b.metaJson<Record<string, number>>('decor_live');
+    // (a reset, or a kept count that isn't one: let go, counted again at the next op; none kept: nothing to move)
+    if (d.sc === 'r') return this.b.dropMeta('decor_live');
+    if (this.b.meta('decor_live') === null) return;
+    const n = this.b.metaJson<Record<string, number>>('decor_live');
     if (!n) return this.b.dropMeta('decor_live');
     const reset = d.sc === 'o' ? this.layoutReset() : 0;
     const now = this.decorFamily(d, me, reset);
