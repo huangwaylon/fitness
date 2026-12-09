@@ -6,6 +6,7 @@
 import INDEX, { DECK } from './clips/index.ts?english-index';
 import { staticUrl } from '#lib/staticUrl.ts';
 import { log } from '#lib/sync/log.ts';
+import { memo } from '#lib/once.ts';
 import { bankPath, shardPath, type ClipMeta, type PhraseEntry } from './catalog.ts';
 import type { Bank } from './types.ts';
 
@@ -20,11 +21,10 @@ const FETCH_TIMEOUT_MS = 10_000;
 /** One fetch at a time of each file, its JSON checked; a failure forgotten (asked again next time) and logged
  *  (english.fail: `fail`, with its HTTP status, none for no answer; `bad` an answer that wasn't the file). */
 function cachedJson<T>(cache: Map<string, Promise<T>>, path: string, check: (x: unknown) => x is T, fail: Record<string, string | number>): Promise<T> {
-  let p = cache.get(path);
-  if (!p) {
+  return memo(cache, path, () => {
     let http: number | undefined;
     // (given up after FETCH_TIMEOUT_MS: a dead connection that looks up kept the lesson loading for good, 2026-11-21)
-    p = fetch(staticUrl(path), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).then(async (res) => {
+    const p = fetch(staticUrl(path), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).then(async (res) => {
       http = res.status;
       if (!res.ok) throw new Error(`english ${path}: ${res.status}`);
       const x: unknown = await res.json();
@@ -32,13 +32,11 @@ function cachedJson<T>(cache: Map<string, Promise<T>>, path: string, check: (x: 
       return x;
     });
     p.catch(() => {
-      cache.delete(path);
       const on = navigator.onLine;
       log('english.fail', { ...fail, ...(http !== undefined && { http }), ...(http !== undefined && http < 300 && { bad: true }), on }, on ? 2 : 1);
     });
-    cache.set(path, p);
-  }
-  return p;
+    return p;
+  });
 }
 
 const banks = new Map<string, Promise<Bank>>();

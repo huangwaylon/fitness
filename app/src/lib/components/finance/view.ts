@@ -52,9 +52,6 @@ function dtf(locale: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat
 }
 const utc = (d: string): Date => new Date(`${d}T00:00:00Z`);
 
-/** A month `YYYY-MM` as its heading: 「11月」, with the year when it isn't `thisMonth`'s (「2025年11月」). */
-export const monthLabel = (month: string, thisMonth: string, locale = 'ja'): string =>
-  dtf(locale, month.slice(0, 4) === thisMonth.slice(0, 4) ? { month: 'long' } : { year: 'numeric', month: 'long' }).format(utc(`${month}-01`));
 
 /** A day's heading: 今日, 昨日, else 「8月5日(水)」 (the year too when it isn't today's). */
 export function dayLabel(d: string, today: string, labels: { today: string; yesterday: string }, locale = 'ja'): string {

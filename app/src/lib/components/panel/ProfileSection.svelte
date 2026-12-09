@@ -8,11 +8,12 @@
   import { ageAt, profileOf } from '#lib/model/profile.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
+  import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 
   let { view }: { view: WeekView } = $props();
 
   const whos: Who[] = ['A', 'B', 'G'];
-  const name = (p: Who) => (p === 'G' ? view.guest.villagerName : view.people[p].villagerName);
+  const name = (p: Who) => villagerNameOf(view, p);
   /** `1990/1/1`, both languages. */
   const ymd = (d: string) => `${d.slice(0, 4)}/${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   function line(p: Who): string {

@@ -16,6 +16,7 @@
 // a step and the error's name, never an endpoint or a key). Plain TS: the browser is injectable for tests.
 import { DEVICE, localKV, readJson, writeJson, type KV } from '#lib/sync/storage.ts';
 import { log } from '#lib/sync/log.ts';
+import { isStandalone } from '#lib/standalone.ts';
 
 /** Handed to the server again after this long even when nothing changed. */
 export const RESYNC_MS = 7 * 86_400_000;
@@ -58,8 +59,7 @@ function browserDeps(): PhoneDeps {
   return {
     win: typeof window !== 'undefined' ? (window as unknown as PhoneDeps['win']) : {},
     nav: typeof navigator !== 'undefined' ? (navigator as unknown as PhoneDeps['nav']) : { userAgent: '' },
-    standalone: () =>
-      typeof matchMedia !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true),
+    standalone: isStandalone,
     kv: localKV(),
     now: () => Date.now()
   };

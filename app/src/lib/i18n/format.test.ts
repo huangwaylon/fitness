@@ -24,7 +24,7 @@ describe('monthLabel (one spelling: health, 記録, けっこんしき)', () => 
     expect([monthLabel('2027-03-14'), monthLabel('2027-03', { year: false }), monthLabel('2027-03', { long: true })]).toEqual(['2027年3月', '3月', '2027年3月']);
     setLocale('en');
     await vi.waitUntil(() => i18n.locale === 'en');
-    expect([monthLabel('2027-03-14'), monthLabel('2027-09', { year: false }), monthLabel('2027-03', { long: true })]).toEqual(['Mar 2027', 'Sep', 'March 2027']);
+    expect([monthLabel('2027-03-14'), monthLabel('2027-09', { year: false }), monthLabel('2027-03', { long: true }), monthLabel('2027-03', { year: false, long: true })]).toEqual(['Mar 2027', 'Sep', 'March 2027', 'March']);
     expect(weekdayOf('2026-11-09', 'ja')).toBe('月');
     setLocale('ja');
   });

@@ -11,6 +11,7 @@ import { janShard } from './jan.ts';
 import { kalShard, type KalShard } from './kal.ts';
 import type { Dataset, FoodIndex, Item, Shipped, Verify } from './types.ts';
 import type { Parsed } from './dataset.worker.ts';
+import { memo } from '#lib/once.ts';
 import { quiet, swallowed } from '#lib/quiet.ts';
 import { staticUrl } from '#lib/staticUrl.ts';
 
@@ -142,19 +143,16 @@ export const JAN_TIMEOUT_MS = 6000;
 export async function janItem(db: FoodDb, code: string): Promise<Item | null> {
   if (!db.jan || !/^\d{8,13}$/.test(code)) return null;
   const href = url(`jan/${janShard(code)}.json`, db.jan);
-  let p = shards.get(href);
-  if (!p) {
+  const p = memo(shards, href, () => {
     const t0 = performance.now();
-    p = fetch(href, { signal: AbortSignal.timeout(JAN_TIMEOUT_MS) }).then(async (res) => {
+    return fetch(href, { signal: AbortSignal.timeout(JAN_TIMEOUT_MS) }).then(async (res) => {
       if (res.status === 404) return new Map<string, Item>();
       if (!res.ok) throw new Error(`${href}: ${res.status}`);
       const m = new Map(fromFile((await res.json()) as Shipped).items.map((it) => [it.jan ?? it.id.slice(4), it]));
       db.timed?.('jan', performance.now() - t0);
       return m;
     });
-    shards.set(href, p);
-    p.catch(() => shards.delete(href));
-  }
+  });
   const it = (await p).get(code) ?? null;
   if (it) db.shard.set(it.id, it);
   return it;

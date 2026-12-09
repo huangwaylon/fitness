@@ -83,7 +83,7 @@ class BoardPosts {
   remove(id: string): boolean {
     return this.removeHeld(id, 0).ok;
   }
-  /** Take a note down, held `holdMs` first (取り消す on the banner while held: store/actions.ts undoBanner). */
+  /** Take a note down, held `holdMs` first (取り消す on the banner while held: ui-state/toast.svelte.ts undoBanner). */
   removeHeld(id: string, holdMs: number): SendResult {
     const p = this.posts.find((x) => x.id === id);
     if (!p || !this.mayRemove(p)) return { ok: false };

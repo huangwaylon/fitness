@@ -39,6 +39,7 @@
   import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import { LIVE_URL, liveRelay, pageVer } from '#lib/sync/live.ts';
   import { newerPeer } from '#lib/ui-state/peerVer.ts';
+  import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 
   /** The scene, a chunk of its own (a quarter of the first load's JS): the HUD and the menu paint and answer taps
    *  without waiting for it to load and mount (index.html preloads it with the page: scripts/headers.ts). */
@@ -98,14 +99,12 @@
   });
 
   /** Whose villager name (the guest's too). */
-  const nameOf = (w: Who) => (!view ? '' : w === 'G' ? view.guest.villagerName : view.people[w].villagerName);
-  /** The banner's face: whose villager (the guest's too). */
-  const faceOf = (w: Who) => w;
+  const nameOf = (w: Who) => (view ? villagerNameOf(view, w) : '');
 
   // A tap on another's villager (IslandScene: in place, sent over the relay): the banner, and (the partner) both hop (R4).
   function sendHighFive(who: Who) {
     if (!view) return;
-    toasts.show(t('island.highfiveSent', { name: nameOf(who) }), 1800, { person: faceOf(who), reaction: 'encouraging' });
+    toasts.show(t('island.highfiveSent', { name: nameOf(who) }), 1800, { person: who, reaction: 'encouraging' });
     if (who === (view.viewer === 'G' ? 'A' : view.partner)) emit('highfive-sent');
   }
 
@@ -122,7 +121,7 @@
     const v = week.view, from = gotFive;
     if (!from || !v || ui.overlay || toasts.current) return;
     gotFive = null;
-    later(() => toasts.show(t('island.highfiveGot', { name: nameOf(from) }), 3200, { person: faceOf(from), reaction: 'love' }), 700);
+    later(() => toasts.show(t('island.highfiveGot', { name: nameOf(from) }), 3200, { person: from, reaction: 'love' }), 700);
   });
   // The guest's villager came ashore on my island (its app opened): a banner, NH's 「○○が あそびに きたよ！」
   function guestArrived(name: string) {
@@ -138,7 +137,7 @@
       const w = toldNewer ? null : newerPeer(pageVer(), st.peers);
       if (!w || ui.overlay || toasts.current) return;
       toldNewer = true;
-      toasts.show(t('island.partnerNewer', { name: nameOf(w) }), 4000, { person: faceOf(w), reaction: 'encouraging' });
+      toasts.show(t('island.partnerNewer', { name: nameOf(w) }), 4000, { person: w, reaction: 'encouraging' });
     });
   });
 </script>

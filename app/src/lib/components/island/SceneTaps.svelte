@@ -72,9 +72,10 @@
   import { layout as layoutStore } from '#lib/store/layout.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { dig, harvestMany, plantMany, water as waterPlots, type Seed } from '#lib/store/farm.svelte.ts';
-  import { undoBanner } from '#lib/store/actions.ts';
+  import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import type { Who } from '#lib/types.ts';
   import { shopView } from '#lib/model/shop.ts';
+  import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 
   interface Props {
     /** The .if-scene element (the listener's home; the stage, orb and clouds are found inside it). */
@@ -667,7 +668,7 @@
           sceneSfx('dig');
           undoBanner(t('world.farm.dug', { name: cropName(c) }), res, { world: true });
         };
-        const v = week.view, nameOf = (w: Who) => (!v ? '' : w === 'G' ? v.guest.villagerName : v.people[w].villagerName);
+        const v = week.view, nameOf = (w: Who) => (v ? villagerNameOf(v, w) : '');
         named(() => pop(aboutLine(act, cropName(c), m.me, nameOf), digUp));
         return true;
       }

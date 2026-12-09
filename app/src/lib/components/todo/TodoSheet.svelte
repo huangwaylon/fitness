@@ -35,8 +35,7 @@
   import { week } from '#lib/store/week.svelte.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 

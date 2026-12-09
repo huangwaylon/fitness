@@ -20,6 +20,7 @@
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { pick } from '#lib/i18n/pair.ts';
+  import { mdOf } from '#lib/i18n/when.ts';
   import { sortTrips } from './when.ts';
 
   const order = (() => {
@@ -44,8 +45,6 @@
     clearTimeout(whyTimer);
     whyTimer = setTimeout(() => (why = null), 4000);
   }
-  /** 保存済み's date (the phone's), as the app's m/d. */
-  const day = (at: number) => `${new Date(at).getMonth() + 1}/${new Date(at).getDate()}`;
 
   onMount(() => {
     void areas.refresh();
@@ -82,7 +81,7 @@
             {:else if st.k === 'saving'}
               <span class="dt prog"><ProgressBar value={pct} max={100} h={6} label={t('offline.saving', { pct })} /><span class="pct">{pct}%</span></span>
             {:else}
-              <span class="dt">{st.k === 'saved' ? t('travel.offline.saved', { date: day(st.at), mb: mb(st.bytes) })
+              <span class="dt">{st.k === 'saved' ? t('travel.offline.saved', { date: mdOf(st.at), mb: mb(st.bytes) })
                 : st.k === 'partial' ? t('travel.offline.partial', { mb: mb(st.bytes) })
                 : st.k === 'gone' ? t('travel.offline.gone')
                 : r.plan ? t('travel.offline.size', { mb: mb(r.plan.bytes) }) : ''}</span>

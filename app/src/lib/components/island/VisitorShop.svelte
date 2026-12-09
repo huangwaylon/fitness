@@ -11,7 +11,7 @@
   import type { SpecialId } from '#lib/world/visitorRoles.ts';
   import { shopView } from '#lib/model/shop.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { undoBanner } from '#lib/store/actions.ts';
+  import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { localDateAt, ZONE_OFFSET_MS, dateMs } from '#lib/time/dates.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { formatNum, i18n, t } from '#lib/i18n/index.ts';

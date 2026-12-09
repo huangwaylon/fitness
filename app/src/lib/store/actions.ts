@@ -21,11 +21,7 @@ import { isGoods } from '#lib/contract/pocket.ts';
 import { shopView } from '#lib/model/shop.ts';
 import { world } from './world.svelte.ts';
 import { DEMO, LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
-
-export { UNDO_MS };
-
-// (undoBanner lives with the banner: ui-state/toast.svelte.ts, store-free for the friends' viewer)
-export { undoBanner } from '#lib/ui-state/toast.svelte.ts';
+import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 
 export function confirmHarvest(): SendResult {
   const wk = week.view?.harvest?.weekKey;
@@ -214,7 +210,7 @@ export function lostRace(claim: string, who: Who, quiet = false): boolean {
   const took = (c.w !== 0 && c.w === held?.w && uncount(c.key)) || giveBack(c.date, c.key);
   if (!quiet) {
     const v = week.view;
-    const name = !v ? '' : who === 'G' ? v.guest.villagerName : v.people[who].villagerName;
+    const name = v ? villagerNameOf(v, who) : '';
     toasts.show(t('world.partner.first', { who: name }), 3200, { reaction: 'sheepishness' });
   }
   return took;

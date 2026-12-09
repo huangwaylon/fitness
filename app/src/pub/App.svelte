@@ -25,7 +25,7 @@
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import LangSwitch, { startLang } from './LangSwitch.svelte';
   import { shareRead } from './shareRead.ts';
-  import { untilDate } from '#lib/components/shares/until.ts';
+  import { untilDate } from '#lib/i18n/format.ts';
 
   type View =
     | { k: 'loading' }

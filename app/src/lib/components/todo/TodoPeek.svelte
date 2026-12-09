@@ -14,7 +14,7 @@
   import { todoSheet } from './open.svelte.ts';
   import { peekOf, peekWhen, type DueRow } from './dueLabel.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
-  import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
+  import { undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
   import type { SendResult } from '#lib/store/backend.ts';
   import { t } from '#lib/i18n/index.ts';
 

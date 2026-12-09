@@ -23,6 +23,7 @@ import { getKey, LIVE } from './storage.ts';
 import { attachLog, isLeaving, logId, renewSession, sessionId } from './logLite.ts';
 import { quietSink } from '#lib/quiet.ts';
 import { keyedSink } from '#lib/keyed.ts';
+import { isStandalone } from '#lib/standalone.ts';
 
 type Ev = LogEventIn & { pin?: true };
 /** The relay's answer to a batch. */
@@ -642,7 +643,7 @@ export function startLog(o: LogStart): () => void {
   const types = (globalThis.PerformanceObserver as { supportedEntryTypes?: readonly string[] } | undefined)?.supportedEntryTypes ?? [];
   const q = o.queue();
   log('app.open', {
-    nav, route: route(), pwa: matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true,
+    nav, route: route(), pwa: isStandalone(),
     w: innerWidth, h: innerHeight, dpr: devicePixelRatio, lt: types.includes('long-animation-frame') || types.includes('longtask'),
     q: q.n, qAgeS: Math.round(q.ageMs / 1000), ...(coldS !== undefined ? { coldS } : {}), vis: shownAs, ...(hrS !== undefined ? { hr: true, hrS } : {})
   });

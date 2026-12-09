@@ -37,6 +37,7 @@
   import { MS } from '../../map/strings.ts';
   import type { PlacesLayer } from '../../map/places/layer.svelte.ts';
   import { pick } from '#lib/i18n/pair.ts';
+  import { md } from '#lib/i18n/format.ts';
   import { candidatesOf, dom, farFrom, findStop, mapDays, nameOf, openOn, pathOf } from './logic.ts';
   import type { WholeEngine } from './engine.ts';
   import { KIND_COLOR, LAYERS, type Layer, type Layers, type MapDay, type MapState } from './types.ts';
@@ -202,7 +203,7 @@
     miss();
     return true;
   }
-  const dayLabel = (d: MapDay) => `${locale === 'ja' ? `${d.i}日目` : `Day ${d.i}`} · ${Number(d.date.slice(5, 7))}/${dom(d.date)}${d.title ? ` · ${nameOf(d.title, locale)}` : ''}`;
+  const dayLabel = (d: MapDay) => `${t('travel.day', { n: d.i }, locale)} · ${md(d.date)}${d.title ? ` · ${nameOf(d.title, locale)}` : ''}`;
 
   /** Offline with the trip's area saved (旅行 › 設定: OfflineMaps): 「保存した範囲のみ」 over whatever it drew. */
   const areaSaved = $derived(['saved', 'partial', 'saving'].includes(areas.state(`trip-${trip.id}`).k));

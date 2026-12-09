@@ -13,10 +13,9 @@
   import '#lib/i18n/share.ts';
   import { SHARE_LABEL_MAX, SHARE_PRESETS, shareState, shareUrl, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';
   import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
-  import { untilDate } from './until.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import { md, weekdayOf } from '#lib/i18n/format.ts';
-  import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { md, weekdayOf, untilDate } from '#lib/i18n/format.ts';
+  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';
   import { minuteNow } from '#lib/time/clock.ts';
@@ -111,7 +110,7 @@
   async function turnOff(r: ShareRow) {
     if (!(await change(r, { off: true }))) return;
     if (fresh === r.id) fresh = null;
-    toasts.show(t('share.offDone'), UNDO_MS, { action: { label: t('share.undo'), run: () => void change(r, { off: false }) } });
+    undoBanner(t('share.offDone'), { ok: true, undo: () => (void change(r, { off: false }), true) });
   }
 
   /** The open card's visits couldn't be read (offline, a timeout): said in the card, a tap on the row asks again. */

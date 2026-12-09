@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import {
-  dayLabel, donutSlices, entryKeeper, metaOf, monthLabel, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
+  dayLabel, donutSlices, entryKeeper, metaOf, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
 } from './view.ts';
 import { draftYen, nextSplit, savedShare, shownSplit, splitAtPercent, toSplit } from './entryDraft.ts';
 
@@ -32,9 +32,7 @@ describe('people and rows', () => {
 });
 
 describe('labels', () => {
-  it('a month with its year only when it isn’t this year; a day as 今日, 昨日, else with its weekday', () => {
-    expect(monthLabel('2026-11', '2026-11')).toBe('11月');
-    expect(monthLabel('2025-12', '2026-11')).toBe('2025年12月');
+  it('a day as 今日, 昨日, else with its weekday', () => {
     const L = { today: '今日', yesterday: '昨日' };
     expect(dayLabel('2026-11-28', '2026-11-28', L)).toBe('今日');
     expect(dayLabel('2026-11-27', '2026-11-28', L)).toBe('昨日');

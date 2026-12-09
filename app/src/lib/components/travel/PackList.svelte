@@ -23,7 +23,7 @@
   import type { Trip } from '#lib/travel/types.ts';
   import type { Who } from '#lib/types.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
+  import { undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
 

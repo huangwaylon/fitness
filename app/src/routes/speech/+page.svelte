@@ -18,6 +18,7 @@
   import { t } from '#lib/i18n/index.ts';
   import { audioState, micFocus } from '#lib/sound/sound.svelte.ts';
   import { median } from '#lib/math.ts';
+  import { isStandalone } from '#lib/standalone.ts';
 
   type Done = { k: number; asked: string; heard: Extract<Heard, { ok: true }>; match: ReturnType<typeof matchOf> | null };
   let k = $state(0);
@@ -32,9 +33,9 @@
   // what the log says about the phone's mic (docs/speech-test.md "What's logged"): the home-screen app or Safari, the
   // island's audio context and audio session as the page opened (WebKit refuses the mic under 'ambient'), the mic's
   // permission as the Permissions API says
-  type AudioSessionNav = Navigator & { audioSession?: { type: string }; standalone?: boolean };
+  type AudioSessionNav = Navigator & { audioSession?: { type: string } };
   const nav = navigator as AudioSessionNav;
-  const pwa = matchMedia('(display-mode: standalone)').matches || !!nav.standalone;
+  const pwa = isStandalone();
   let opened = { ctx: 'none', sess: 'none' };
   onMount(() => {
     const ctx = audioState();

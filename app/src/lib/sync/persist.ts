@@ -6,12 +6,11 @@ import { DEVICE, localKV, readJson, writeJson, type KV } from './storage.ts';
 import { log } from './log.ts';
 import { tokyoDayNum } from '#lib/contract/live-protocol.ts';
 import { quiet } from '#lib/quiet.ts';
+import { isStandalone } from '#lib/standalone.ts';
 
-const standalone = (): boolean =>
-  (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) || (globalThis.navigator as { standalone?: boolean } | undefined)?.standalone === true;
 const mb = (n: number | undefined) => Math.round((n ?? 0) / 1048576);
 
-export async function persistOnce(kv: KV | null = localKV(), storage: StorageManager | undefined = globalThis.navigator?.storage, installed = standalone()): Promise<void> {
+export async function persistOnce(kv: KV | null = localKV(), storage: StorageManager | undefined = globalThis.navigator?.storage, installed = isStandalone()): Promise<void> {
   if (!installed || !storage?.persist || readJson(kv, DEVICE.persistAsked)) return;
   writeJson(kv, DEVICE.persistAsked, 1);
   const was = await storage.persisted().catch(() => false);

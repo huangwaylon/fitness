@@ -17,7 +17,7 @@
   import TripList from '#lib/components/travel/TripList.svelte';
   import LangSwitch from '../LangSwitch.svelte';
   import TripShare from './TripShare.svelte';
-  import { untilDate } from '#lib/components/shares/until.ts';
+  import { untilDate } from '#lib/i18n/format.ts';
 
   /** `sel`: the trip open (its level: App.svelte keeps it a history entry, so the system's back is ‹). */
   let { data, now, exp, sel = $bindable(null) }: { data: SharedTrips; now: number; exp: string; sel?: TripId | null } = $props();

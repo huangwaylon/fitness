@@ -24,11 +24,11 @@
   import {
     deleteLook, myLook, mySavedLooks, overwriteLook, renameLook, restoreLook, saveLook, wearLook, wearUsual, wearVillager
   } from '#lib/store/look.ts';
-  import { setVillager, setVillagerName, undoBanner } from '#lib/store/actions.ts';
+  import { setVillager, setVillagerName } from '#lib/store/actions.ts';
   import { ROSTER, type RosterId } from '#lib/villagers/roster.ts';
   import { resolveLook as resolveVillager } from '#lib/villagers/look.ts';
   import { PERSONALITIES, SPECIAL, SPECIES } from '#lib/villagers/species.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { mine } from '#lib/ui-state/viewer.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it

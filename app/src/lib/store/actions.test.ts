@@ -104,8 +104,8 @@ describe('the settings’ and the island’s small sends', () => {
   });
 
   it('the harvest of the week open, the decorations once the model is there, the banner of an undoable send', async () => {
-    const { confirmHarvest, sendDecor, sendDecors, undoBanner } = await import('./actions.ts');
-    const { toasts } = await import('#lib/ui-state/toast.svelte.ts');
+    const { confirmHarvest, sendDecor, sendDecors } = await import('./actions.ts');
+    const { toasts, undoBanner } = await import('#lib/ui-state/toast.svelte.ts');
     week.view = null;
     week.model = null;
     expect(confirmHarvest().ok).toBe(false);

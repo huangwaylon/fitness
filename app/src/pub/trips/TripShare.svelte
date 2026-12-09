@@ -26,7 +26,7 @@
   import { pick } from '#lib/i18n/pair.ts';
   import { todayDay } from '#lib/components/travel/when.ts';
   import { itinerary, guideLocale } from '#lib/travel/itinerary.ts';
-  import { untilDate } from '#lib/components/shares/until.ts';
+  import { untilDate } from '#lib/i18n/format.ts';
   import Redacted from './Redacted.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
 

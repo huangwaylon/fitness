@@ -18,8 +18,8 @@
   import { SHOP, shopPrice } from '#lib/contract/rules.ts';
   import { walletFill } from './fill.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
-  import { buy as buyItem, ownBalance, undoBanner, undoSpend } from '#lib/store/actions.ts';
+  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
+  import { buy as buyItem, ownBalance, undoSpend } from '#lib/store/actions.ts';
   import { formatBells, t } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { mine } from '#lib/ui-state/viewer.ts';

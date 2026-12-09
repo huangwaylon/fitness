@@ -5,9 +5,10 @@
   import type { FinTemplate } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import { isRetired, recurringRows, type Ids } from '#lib/finance/recurring.ts';
-  import { i18n, t } from '#lib/i18n/index.ts';
+  import { t } from '#lib/i18n/index.ts';
   import FinIcon from './FinIcon.svelte';
-  import { monthLabel, type People } from './view.ts';
+  import type { People } from './view.ts';
+  import { monthLabel } from '#lib/i18n/format.ts';
 
   interface Props {
     templates: readonly FinTemplate[];
@@ -23,7 +24,7 @@
 </script>
 
 <div class="stack" data-fin-recur>
-  <p class="field__hint"><Phrases text={t('fin.rec.hint', { month: monthLabel(month, thisMonth, i18n.locale) })} /></p>
+  <p class="field__hint"><Phrases text={t('fin.rec.hint', { month: monthLabel(month, { year: month.slice(0, 4) !== thisMonth.slice(0, 4), long: true }) })} /></p>
   {#if rows.length}
     <ul>
       {#each rows as r (r.template.id)}

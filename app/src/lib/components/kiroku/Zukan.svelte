@@ -13,6 +13,7 @@
   import { i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/catch.ts'; // the entries' names (their own catalog, out of the island's first load)
   import { loadCatalogNames } from '#lib/i18n/catalog.ts';
+  import { md } from '#lib/i18n/format.ts';
   import { findKey, type FirstFind } from '#lib/model/finds.ts';
   import { countOf, type Totals } from '#lib/model/tally.ts';
   import { GUEST } from '#lib/config/rules.ts';
@@ -83,7 +84,6 @@
     if (el.scrollHeight > el.clientHeight + 1) long = true;
   };
 
-  const date = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   async function open(e: Entry) {
     pick = e;
     line = '';
@@ -120,7 +120,7 @@
             <span class="big"><OfficialArt key={pick.art} size={48} /></span>
             <div class="txt">
               <b class="nm">{bare(t(pick.name))} <span class="times" data-zukan-times>{t('zukan.times', { n: times(pick.id) })}</span></b>
-              <span class="who"><Avatar worn person={f.person} villager={villagers[f.person]} size={20} />{t('zukan.foundBy', { date: date(f.date), name: finder(f.person) })}</span>
+              <span class="who"><Avatar worn person={f.person} villager={villagers[f.person]} size={20} />{t('zukan.foundBy', { date: md(f.date), name: finder(f.person) })}</span>
               <span class="each">
                 {#each order as p (p)}
                   <span class="one" data-zukan-person={p}><Avatar worn person={p} villager={villagers[p]} size={18} />{t('zukan.personTimes', { name: names[p], n: countOf(counts, findKey(kind, pick.id), false, p) })}</span>

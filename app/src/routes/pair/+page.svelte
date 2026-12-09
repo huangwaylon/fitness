@@ -5,7 +5,7 @@
   import { week } from '#lib/store/week.svelte.ts';
   import { keyFromHash, setKey } from '#lib/sync/pairing.ts';
   import { whoami } from '#lib/sync/transport.ts';
-  import { isStandalone } from '#lib/ui-state/standalone.ts';
+  import { isStandalone } from '#lib/standalone.ts';
   import { onMount } from 'svelte';
   import { t, i18n, setLocale } from '#lib/i18n/index.ts';
   import '#lib/i18n/visitors.ts'; // the guard's line (the visitors' catalog)
