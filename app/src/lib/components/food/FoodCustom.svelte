@@ -84,7 +84,7 @@
       {#if !quick}<CustomPhoto {photo} name={draft.n} onchange={(p) => onphoto?.(p)} />{/if}
       {#if owner && !quick}<OwnerLine {owner} mark="custom" />{/if}
       <label class="field">
-        <span class="lbl">{t('food.my.name')}</span>
+        <span class="sec-label">{t('food.my.name')}</span>
         <input class="input" type="text" bind:value={draft.n} data-sfx="none" data-custom-n maxlength={CUSTOM.nameChars} autocomplete="off" enterkeyhint="next"
           placeholder={t(quick ? 'food.quick.name' : 'food.my.nameHint')} />
       </label>
@@ -94,11 +94,11 @@
       {:else}
       <div class="two">
         <label class="field">
-          <span class="lbl">{t('food.my.serving')}</span>
+          <span class="sec-label">{t('food.my.serving')}</span>
           <input class="input" type="text" bind:value={draft.u} data-sfx="none" data-custom-u maxlength={CUSTOM.labelChars} autocomplete="off" enterkeyhint="next" placeholder={t('food.my.one')} />
         </label>
         <label class="field">
-          <span class="lbl">{t('food.my.weight')}</span>
+          <span class="sec-label">{t('food.my.weight')}</span>
           <span class="unit"><input class="input num" type="text" inputmode="decimal" bind:value={draft.g} data-sfx="none" data-custom-g autocomplete="off" enterkeyhint="next" maxlength="7" aria-invalid={wrong('g')} /><i>g</i></span>
         </label>
       </div>
@@ -109,14 +109,14 @@
     <section class="card form">
       <h4>{quick ? t('food.quick.head') : t('food.my.perOne', { u: draft.u.trim() || t('food.my.one') })}</h4>
       <label class="field kc">
-        <span class="lbl">{t('food.my.kcal')}</span>
+        <span class="sec-label">{t('food.my.kcal')}</span>
         <span class="unit"><input class="input num" type="text" inputmode="decimal" bind:value={draft.k} data-sfx="none" data-custom-k autocomplete="off" enterkeyhint="next" maxlength="6"
           aria-invalid={wrong('k')} /><i>kcal</i></span>
       </label>
       <div class="nuts">
         {#each NUTS as k (k)}
           <label class="field">
-            <span class="lbl">{t(`food.${k}`)}</span>
+            <span class="sec-label">{t(`food.${k}`)}</span>
             <span class="unit"><input class="input num" type="text" inputmode="decimal" bind:value={draft[k]} data-sfx="none" data-custom-nut={k} autocomplete="off" enterkeyhint="next" maxlength="6" aria-invalid={wrong(k)} /><i>g</i></span>
           </label>
           <!-- (the salt ask right under 塩分, the row's whole width) -->
@@ -147,7 +147,9 @@
   .cus { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-bottom: 8px; }
   .title { margin: 0; font-size: var(--fs-talk); font-weight: 700; overflow-wrap: anywhere; }
   .who { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
-  h4, .lbl { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
+  h4 { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
+  /* (a field's label: the kit's section label, flush in its field) */
+  .sec-label { margin: 0; }
   .field { display: grid; gap: 6px; min-width: 0; }
   /* the unit after the number, as FoodAmount's grams field */
   .unit { display: flex; align-items: baseline; gap: 6px; min-width: 0; }

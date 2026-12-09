@@ -913,9 +913,15 @@
 </ConfirmSheet>
 
 {#snippet history()}
-  <!-- (the kit's discs, as NavButton's tools) -->
-  <button type="button" class="disc" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={20} /></button>
-  <button type="button" class="disc" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={20} /></span></button>
+  {#if phone}
+    <!-- (the phone's bar: the kit's discs, as NavButton's tools; no room for words at 393) -->
+    <button type="button" class="disc" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={20} /></button>
+    <button type="button" class="disc" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={20} /></span></button>
+  {:else}
+    <!-- (the desktop's header: the words beside the glyph) -->
+    <button type="button" class="hist" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z"><Icon name="undo" size={18} stroke={2.4} /><span>取り消す</span></button>
+    <button type="button" class="hist" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z"><span class="flip"><Icon name="undo" size={18} stroke={2.4} /></span><span>やり直す</span></button>
+  {/if}
 {/snippet}
 
 {#snippet riverToggle()}
@@ -1047,6 +1053,7 @@
   }
   .p3d { height: 260px; border-radius: 12px; overflow: hidden; border: 2px solid var(--c-lip); }
   .bar { display: flex; gap: 6px; }
+  .hist { display: inline-flex; align-items: center; gap: 4px; }
   .flip { display: inline-flex; transform: scaleX(-1); }
   /* 3D: the kit's small chip, a finger wide */
   .top .chip { min-width: 44px; justify-content: center; }

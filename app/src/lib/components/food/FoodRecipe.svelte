@@ -139,13 +139,13 @@
     {:else}
       {#if owner}<OwnerLine {owner} mark="recipe" />{/if}
       <label class="field">
-        <span class="lbl">{t('food.rcp.name')}</span>
+        <span class="sec-label">{t('food.rcp.name')}</span>
         <input class="input" type="text" bind:value={draft.n} data-sfx="none" data-recipe-n maxlength={RECIPE.nameChars} autocomplete="off" enterkeyhint="done"
           placeholder={t('food.rcp.nameHint')} />
       </label>
     {/if}
     <div class="sv">
-      <span class="lbl">{t('food.rcp.howMany')}</span>
+      <span class="sec-label">{t('food.rcp.howMany')}</span>
       {#if !ro}
         <button type="button" class="btn-step" data-sfx="tick" data-sv-step="-1" aria-label={t('food.less')} aria-disabled={draft.sv <= RECIPE.servings.min} onclick={() => servings(-1)}>−</button>
       {/if}
@@ -158,7 +158,7 @@
       {#if draft.cw !== undefined}<p class="who" data-recipe-cw-of>{t('food.rcp.cwOf', { g: gramsText(draft.cw) })}</p>{/if}
     {:else}
       <div class="cw">
-        <label class="lbl" for="rcp-cw">{t('food.rcp.cw')}</label>
+        <label class="sec-label" for="rcp-cw">{t('food.rcp.cw')}</label>
         <input id="rcp-cw" class="input num" type="text" inputmode="decimal" data-sfx="none" data-recipe-cw autocomplete="off" enterkeyhint="done" maxlength="8"
           value={cwText} aria-invalid={!!cwBad || undefined} aria-describedby="rcp-cw-hint" oninput={(e) => typeCw(e.currentTarget.value)} />
         <small id="rcp-cw-hint" class="cwh">{t('food.rcp.cwHint')}</small>
@@ -236,10 +236,12 @@
   .hero.one { grid-template-columns: 160px; grid-auto-rows: 160px; }
   .title { margin: 0; font-size: var(--fs-talk); font-weight: 700; overflow-wrap: anywhere; }
   .who { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
-  h4, .lbl { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
+  h4 { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
+  /* (a field's label: the kit's section label, flush in its field) */
+  .sec-label { margin: 0; }
   .field { display: grid; gap: 6px; }
   .sv { display: flex; align-items: center; gap: 8px; }
-  .sv .lbl { margin-right: auto; }
+  .sv .sec-label { margin-right: auto; }
   .sv b { min-width: 4em; text-align: center; font-size: var(--fs-talk); }
   .sv .btn-step { margin-bottom: var(--lip-h); }
   .ih { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

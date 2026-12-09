@@ -331,8 +331,9 @@ button.disc.float:active:not(:disabled, [aria-disabled='true'])::before { transf
 .chip .n { font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }
 .chip:is([aria-checked='true'], [aria-pressed='true']) .n { color: var(--c-ink-soft); }
 .chip .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dot, var(--c-coral)); }
-/* can't act: sunk, as a .btn (no edge, no lip, soft text), chosen or not */
-.chip:is(:disabled, [aria-disabled='true']) { background: var(--ctl-off); color: var(--text-soft); box-shadow: none; cursor: default; transform: translateY(2px); }
+/* can't act: sunk, as a .btn (no edge, no lip, soft text); a chosen one keeps its yuzu (what was picked stays seen:
+   すごろく's おかいもの at time-up, 英語's CC before the player is ready) */
+.chip:is(:disabled, [aria-disabled='true']):not([aria-checked='true'], [aria-pressed='true']) { background: var(--ctl-off); color: var(--text-soft); box-shadow: none; cursor: default; transform: translateY(2px); }
 /* a dense card: no padding (its rows pad themselves), the row radius and the small lip */
 .card.dense { padding: 0; border-radius: var(--r-row); box-shadow: var(--sh-lip-s); overflow: hidden; }
 /* the information row (docs/design.md "Rows"): a row in a dense card, 44px+, 10 / 12 padding, a dashed stitch between

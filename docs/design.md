@@ -131,7 +131,7 @@ One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking 
   設定 a ⚙'s level, never a tab; the shown tab remembered for the session (`ui-state/tabs.svelte.ts` rememberTab), a
   lazySheet's ask read once (`take()`); a tap on the shown tab scrolls it to the top.
 - **Forms and confirms:** a form is ✕ + one verb in the slim footer bar (Sheet `verb`: 48 with its padding, above the
-  keyboard, the verb at its end; no キャンセル, no big card); an inline edit, キャンセル + its verb. A changed draft asks
+  keyboard, the verb at its end; no キャンセル, no big card; a hike's form keeps a full footer for 読み込む's spinner); an inline edit, キャンセル + its verb. A changed draft asks
   once on any way out (「入力した内容を破棄しますか？」 [編集を続ける] [破棄する]): Sheet `dirty`, `guardForm`
   (`ui/discard.svelte.ts`), a level's `dirty`; every Sheet with a text field declares one or `navNoDraft`. A confirm
   (`ConfirmSheet`, ui/: no ✕, [キャンセル][verb], titled with the question and its object, never はい / いいえ) only when
@@ -155,14 +155,16 @@ rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
   input); お金 its accent inside `.fin`. **Language:** `Segmented` 日本語 | English (/pair; 設定 a select, お金 its own),
   the viewer's bar 日本 | EN (its title centred at 375); each name its `lang`. **Controls:** `Segmented` one of ≤ 6,
   `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu. **Can't act** (theme.css, no local look): a
-  `.btn` or `.chip` sunk, a `.disc` keeps its disc with the glyph faded. **Steppers** (‹ › 今日): `.disc` + Icon 20,
+  `.btn` or `.chip` sunk (a chosen chip keeps its yuzu), a `.disc` keeps its disc with the glyph faded, an `.icon-btn` fades, a
+  dense card's `button.row` / `summary.row` its text soft. **Steppers** (‹ › 今日): `.disc` + Icon 20,
   今日 `.disc.pill`. A row's bare ✕/🗑: `.icon-btn`. **Heads:** a card's title `.card-title` (18, the `.hcard`'s), a
   group's inside a card `.group-head` (15), a section outside the cards `.sec-label`.
 - <a id="rows"></a>**Rows** (theme.css, two looks only): **information** is a row in a dense card (`.card.dense > .row`:
   cream, soft lip, no edge, 44px+, stitched; a topic's rows share one card; a `button.row` / `summary.row` acts in place,
   a `.btn` may end one); **a control** is its own `.prow` (cream, the brown edge, 52px, label then a switch, slider,
   select or chevron; on = yuzu). A control row that can't act keeps its look: label soft, control faded (never sunk).
-  **The chevron** `.chev` (an empty span): 22 on a `.prow`, 18 elsewhere. **Folds:** `details.card.dense > summary.row`
+  **The chevron** `.chev` (an empty span): 22 on a control row (`.prow`, 設定's 季節), 18 on an information row, 16/14
+  in けんこう's person Pick. **Folds:** `details.card.dense > summary.row`
   + `.chev`, a section's `.sec-label.fold` (a button or summary); their chevron points down, up once open.
 - **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named. **The
   one exception:** the health sheet's page and group switches (`Segmented`: its page variant 💪 健康 · 🍙 ごはん, 👟 活動 ·
