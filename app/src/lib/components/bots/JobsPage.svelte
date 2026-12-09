@@ -16,8 +16,8 @@
   // amber and red rows copied into Needs you). A home heading counts the rows that moved up (「· 1 above」). A row
   // (JobRow: name, cadence, age, dot, last runs' strip) unfolds its detail on a tap, one at a time; くわしく only
   // while GitHub's read failed. Read while shown; offline, the last copy (lastKnown) under LoadError; while /jobs
-  // fails with the usage (the record over a limit), the limits from that. `openRow`: a row unfolded at first (an old
-  // link to メニュー, a bot page's dot), its fold opened.
+  // fails with the usage (the record over a limit), the limits from that. `openRow`: a row unfolded at first (a bot
+  // page's dot), its fold opened.
   import { untrack } from 'svelte';
   import { inLocale, pinLocale, t } from '#lib/i18n/index.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
@@ -28,7 +28,8 @@
   import { driver as gymDriver } from '#lib/gym/bot.ts';
   import { checkStrip, edges as gymEdges, factRows as gymFacts, reasonLines, type GymStatus } from '#lib/gym/status.ts';
   import { driver as itsDriver } from '#lib/its/bot.ts';
-  import { attentionLines, bookingRows, edges as itsEdges, factRows as itsFacts, minuteCells, scanStrip } from '#lib/its/view.ts';
+  import { attentionLines, edges as itsEdges, factRows as itsFacts, minuteCells, scanStrip } from '#lib/its/view.ts';
+  import { bookingRows } from '#lib/its/bookings.ts';
   import type { ItsStatus } from '#lib/its/contract.ts';
   import type { BotId } from './registry.ts';
   import { botTabs } from './open.svelte.ts';

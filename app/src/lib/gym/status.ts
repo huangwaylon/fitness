@@ -7,7 +7,8 @@ import { chain, stripTicks, type CardStrip, type CellState, type StripCell } fro
 import { fetchPublic, type PublicReply } from '#lib/bots/fetchPublic.ts';
 import { GYM_ORIGIN, takeEarly } from './early.ts';
 import type { BotTone, BotWord, Fact, VerdictView } from '#lib/bots/types.ts';
-import { timeOf } from '#lib/i18n/when.ts';
+import { neverOr, timeOf } from '#lib/i18n/when.ts';
+import { MIN_MS } from '#lib/contract/tokyo.ts';
 import { OUTCOMES, REASONS, VERDICTS, clockAt, type Check, type GymStatus, type Outcome, type Reason, type Verdict } from './contract.ts';
 import '#lib/i18n/gym.ts';
 import '#lib/i18n/bots.ts';
@@ -84,7 +85,7 @@ export const reasonLines = (s: GymStatus): string[] =>
 
 /** How long a self-healing state stays dot-free (the bot's own retry, the hourly cron's re-arm) before it is an
  *  outage a person must look at: 遅れ past the next check by LATE_GRACE_MS, the site failing for SITE_GRACE_MS. */
-export const LATE_GRACE_MS = 90 * 60_000;
+export const LATE_GRACE_MS = 90 * MIN_MS;
 export const SITE_GRACE_MS = 6 * 3_600_000;
 
 /** Since when the site has failed in a row: the oldest of the newest `failures` alarm checks that failed, never
@@ -113,14 +114,12 @@ export function needsAttention(s: GymStatus, now: number = s.now): boolean {
   return since !== null && now - since >= SITE_GRACE_MS;
 }
 
-const at = (ms: number | null, now: number): string => (ms === null ? t('bots.key.never') : timeOf(ms, now));
-
 /** The card's edges (docs/bots.md): 次回 (the alarm; none while stopped or off) and the 成果 term (いま空き{n}枠, the
  *  open slots the last check saw, when any; 不調: 最後の成功). */
 export function edges(s: GymStatus, now: number): { next: string | null; outcome: string | null } {
   const c = s.checks[0];
   const next = s.nextCheck === null || s.paused || s.mode === 'off' ? null : t('bots.key.about', { time: timeOf(s.nextCheck, now) });
-  if (TONE[s.verdict] === 'bad') return { next, outcome: t('bots.strip.lastOk', { time: at(s.lastOk, now) }) };
+  if (TONE[s.verdict] === 'bad') return { next, outcome: t('bots.strip.lastOk', { time: neverOr(s.lastOk, now) }) };
   return { next, outcome: c?.r && c.open > 0 ? t('gym.strip.nowOpen', { n: c.open }) : null };
 }
 
@@ -129,7 +128,7 @@ export function edges(s: GymStatus, now: number): { next: string | null; outcome
 export function factRows(s: GymStatus, now: number): Fact[] {
   const { used, limit } = s.line;
   return [
-    ...(s.lastOk !== s.lastCheck && TONE[s.verdict] !== 'bad' ? [{ id: 'ok', label: t('bots.key.lastOk'), value: at(s.lastOk, now) }] : []),
+    ...(s.lastOk !== s.lastCheck && TONE[s.verdict] !== 'bad' ? [{ id: 'ok', label: t('bots.key.lastOk'), value: neverOr(s.lastOk, now) }] : []),
     ...(s.failures > 0 ? [{ id: 'failures', label: t('gym.failures'), value: t('gym.failuresN', { n: s.failures }) }] : []),
     { id: 'line', label: t('gym.line'), value: used === null ? t('gym.unknown') : limit === null ? t('gym.lineNoLimit', { used }) : t('gym.lineOf', { used, limit }) },
     { id: 'mode', label: t('bots.fact.mode'), value: t(`gym.mode.${s.mode}`) },
@@ -138,7 +137,6 @@ export function factRows(s: GymStatus, now: number): Fact[] {
 }
 
 // ---- The strip: the checks, one cell an interval (the shared strip: lib/strip.ts) ----
-const MIN_MS = 60_000;
 /** The strip's cells: 24 intervals (15 minutes: 6 hours). */
 const CELLS = 24;
 

@@ -1,4 +1,4 @@
-// ボット → 保養所's view (view.ts): the draft and its PUT body (Tokyo's day boundaries), the date notes and each stay's facilities by why (受付終了, the FY's seasons with their gap, 休館日, 掲載終了; an unknown FY never
+// ボット → 保養所's lib (draft.ts, hotels.ts, bookings.ts, view.ts): the draft and its PUT body (Tokyo's day boundaries), the date notes and each stay's facilities by why (受付終了, the FY's seasons with their gap, 休館日, 掲載終了; an unknown FY never
 // 季節外), the facilities merged from the roster and the runner's names (normName, U+FA1A), 施設's three parts and their
 // summary agreeing with the bars, the allow-list (derived from a Worker without one), the presets, the night
 // calendar, the verdict's tones, the poll's pace, the facts, the bookings that need a person (a hold's deadline) and the
@@ -8,10 +8,11 @@ import example from '../../../../its/contract-example.json';
 import { parseSettingsInput, type ItsStatus, type ScanMinute } from './contract.ts';
 import { parseStatus } from './client.ts';
 import { D10, D4, ROSTER, fiscalYear, type Region, type RosterHotel } from './roster.ts';
+import { addDate, addDates, changedParts, draftOf, nightGrid, removeDate, sameDraft, setSearch, settingsSummary, toInput, toggleColumn, toggleNight, toggleSearch, type Draft } from './draft.ts';
+import { applyPreset, closedOn, dateRows, delisted, hotelHint, hotelNote, hotelParts, hotelRows, hotelSummary, listOrder, nightOf, presetOf, seasonMiss } from './hotels.ts';
+import { bookingRows, needOf } from './bookings.ts';
 import {
-  addDate, addDates, applyPreset, bookingRows, closedOn, controlLine, nightGrid, toggleColumn, toggleNight, dateRows, delisted, draftOf, duration, errorText, eventLines, factRows,
-  attentionLines, changedParts, hotelHint, hotelNote, hotelParts, hotelRows, hotelSummary, listOrder, needOf, needsAttention, nightOf, pollMs, presetOf, removeDate, sameDraft, saveError,
-  edges, savedLine, seasonMiss, settingsSummary, setSearch, stopsAtBooked, toInput, toggleSearch, verdictView, weekday, minuteCells, scanStrip, type Draft
+  attentionLines, controlLine, edges, errorText, eventLines, factRows, minuteCells, needsAttention, pollMs, saveError, savedLine, scanStrip, stopsAtBooked, verdictView
 } from './view.ts';
 
 const jst = (s: string) => Date.parse(`${s}+09:00`);
@@ -119,7 +120,6 @@ describe('the stays: the calendar, months, what can take each', () => {
     expect([c['2026-11-12'].live, c['2026-11-13'].live, c['2026-11-13'].today]).toEqual([false, true, true]);   // past nights inert
     expect(c['2026-11-21']).toMatchObject({ on: true, label: '11/21（土）、探す日' });
     expect(c['2026-11-22']).toMatchObject({ on: false, mark: 'action', label: '11/22（日）、要対応' });   // the hold waiting
-    expect(weekday('2026-11-15')).toBe(0);
     const on = toggleNight(d, '2026-11-20', NOW);
     expect(on.ok && on.draft.dates).toEqual(['2026-11-20', '2026-11-21']);
     const off = toggleNight(d, '2026-11-21', NOW);
@@ -162,7 +162,6 @@ describe('the stays: the calendar, months, what can take each', () => {
   it('利用不可日 by fiscal year: NAGU 勝浦’s Tuesdays and Wednesdays and its new year, the others’ dates', () => {
     const of = (n: string) => ROSTER.find((r) => r.name === n)!;
     const nagu = of('NAGU 勝浦');
-    expect([weekday('2026-12-22'), weekday('2026-12-23'), weekday('2026-12-24')]).toEqual([2, 3, 4]);
     expect(['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-31', '2027-01-03', '2027-01-04'].map((x) => closedOn(nagu, x))).toEqual([
       'NAGU 勝浦は火・水曜休み', 'NAGU 勝浦は火・水曜休み', null, 'NAGU 勝浦は休館日', 'NAGU 勝浦は休館日', null
     ]);
@@ -494,9 +493,6 @@ describe('factRows', () => {
     const later = status({ now: STATUS.now + 50 * 60_000 });
     expect(factRows(later, today).find((f) => f.id === 'phase')!.value).toBe('終了');
     expect(factRows(later, today).find((f) => f.id === 'uptime')!.value).toBe('12:50から（20分）');
-  });
-  it('words durations', () => {
-    expect([duration(40_000), duration(12 * 60_000), duration(130 * 60_000)]).toEqual(['40秒', '12分', '2時間10分']);
   });
 });
 

@@ -7,19 +7,19 @@
 import { t, formatNum, inLocale } from '#lib/i18n/index.ts';
 import { memberCall } from '#lib/bots/memberCall.ts';
 import { relayUrl } from '#lib/sync/transport.ts';
-import { shown, type BotReply, type BotTone, type BotVerdict, type BotWord, type Fact, type VerdictView } from '#lib/bots/types.ts';
+import { shown, worstTone, type BotReply, type BotTone, type BotVerdict, type BotWord, type Fact, type VerdictView } from '#lib/bots/types.ts';
 import { JOBS, RUNS_KEPT, DAYS_KEPT, issueUrl, parseJobs, parseUsage, type JobId, type JobRow, type JobRun, type JobsStatus, type RunSt, type Usage, type UsageKey } from '#lib/contract/jobs.ts';
 import { isRec } from '#lib/contract/guards.ts';
 import { alertLines, changeParts, edges, factRows as kaloriFacts, fetchStatus, menuLinks, parseStatus, verdictOf as kaloriVerdict, verdictView, weekStrip, type KaloriStatus } from '#lib/kalori/status.ts';
-import { addDays, localDateAt } from '#lib/contract/tokyo.ts';
+import { DAY_MS, MIN_MS, addDays, localDateAt } from '#lib/contract/tokyo.ts';
 import type { CellState, StripCell } from '#lib/strip.ts';
-import { durationOf, shortDay, timeOf, whenOf } from '#lib/i18n/when.ts';
+import { durationOf, neverOr, shortDay, timeOf, whenOf } from '#lib/i18n/when.ts';
 import '#lib/i18n/jobs.ts';
 import { outage } from './outage.svelte.ts';
 import { alertTitle } from './specNames.ts';
 import '#lib/i18n/bots.ts';
 
-const MIN = 60_000, H = 60 * MIN, D = 24 * H;
+const H = 60 * MIN_MS;
 /** `f` in English whatever the app's language (the page is English only by design: i18n/jobs.ts), its helpers' words
  *  (when.ts's dates and durations, bots.* and kalori.*) too. */
 const en = <A extends unknown[], R>(f: (...a: A) => R) => (...a: A): R => inLocale('en', () => f(...a));
@@ -58,7 +58,7 @@ const jobOf = (id: JobId) => JOBS.find((j) => j.id === id);
 /** 遅れ past this age, 止まっています past the second (a frequent job: 2 and 4 cadences; a daily or weekly one: a cadence
  *  and two, each with 2 h's margin). */
 function lateAfter(ms: number): [number, number] {
-  return ms <= 6 * H ? [2 * ms + 10 * MIN, 4 * ms + 10 * MIN] : [ms + 2 * H, 2 * ms + 2 * H];
+  return ms <= 6 * H ? [2 * ms + 10 * MIN_MS, 4 * ms + 10 * MIN_MS] : [ms + 2 * H, 2 * ms + 2 * H];
 }
 
 /** A job's first scheduled time at or after `t` (its `at` plus whole cadences; null: no schedule). */
@@ -70,7 +70,7 @@ function nextRun(id: JobId, t: number): number | null {
 }
 
 /** A failure this recent, a success since, reads 回復 (the strip still shows it). */
-const RECOVERED_MS = D;
+const RECOVERED_MS = DAY_MS;
 
 /** A job's health at `now` by its latest state (the history is the strip's): none yet (its first scheduled run after
  *  `since`, the relay's start, still to come: 初回, neutral; past it by as much as a late run: 遅れ, 止まっています; no
@@ -172,8 +172,6 @@ export interface SectionView {
 export interface Layout { needs: Item[]; sections: SectionView[] }
 
 const trouble = (x: Item) => (x.tone === 'bad' || x.tone === 'warn') && x.key !== FLAKE;
-const TONE_RANK: readonly Tone[] = ['bad', 'warn', 'unknown', 'good', 'idle'];
-const worstTone = (ts: readonly Tone[]): Tone => TONE_RANK.find((r) => ts.includes(r)) ?? 'idle';
 
 /** The jobs' health, a dependent of a late or stopped job waiting on it (neutral) rather than late itself. */
 function healths(s: JobsView, now: number): Map<JobId, { row: JobRow; h: RowHealth }> {
@@ -210,7 +208,7 @@ function layout_(s: JobsView | null, now: number, svc: readonly SvcIn[], usage: 
     const items = all.filter((x) => !trouble(x));
     return { id, items, above: all.length - items.length, foldable: FOLDS.has(id), ...foldOf(id, items) };
   });
-  if (usage) sections.push({ id: 'cf', items: cf, above: 0, foldable: false, fold: false, tone: worstTone(cf.map((x) => x.tone)), summary: '' });
+  if (usage) sections.push({ id: 'cf', items: cf, above: 0, foldable: false, fold: false, tone: worstTone(cf.map((x) => x.tone), 'idle'), summary: '' });
   return { needs, sections };
 }
 
@@ -223,7 +221,7 @@ function foldOf(id: SectionId, items: readonly Item[]): { fold: boolean; tone: T
   const summary = !items.length ? '' : n.ok === items.length ? t('jobs.fold.all', { n: formatNum(n.ok) })
     : (['ok', 'waiting', 'new', 'trouble'] as const).filter((k) => n[k]).map((k) => t(`jobs.fold.${k}`, { n: formatNum(n[k]) })).join(' · ');
   const fold = FOLDS.has(id) && items.every((x) => x.key === FLAKE || what(x) === 'ok' || what(x) === 'new');
-  return { fold, tone: worstTone(items.map((x) => x.tone)), summary };
+  return { fold, tone: worstTone(items.map((x) => x.tone), 'idle'), summary };
 }
 
 /** A row's word under its name: 「Late」, 「Waiting on Server timer」; a job others wait on, what's paused. */
@@ -290,14 +288,14 @@ function verdictOf_(s: JobsView, now: number, svc: readonly SvcIn[] = []): Verdi
     : [good.length ? t('jobs.say.ok', { n: formatNum(good.length) }) : '', first.length ? t('jobs.say.first', { names: names(first) }) : ''];
   if (s.ext.err) parts.push(t('jobs.say.ext', { code: s.ext.err }));
   const seen = counted.map((x) => x.tone).filter((x) => x !== 'unknown' && x !== 'idle');
-  const tone: Tone = seen.length ? worstTone(seen) : counted.length ? 'idle' : 'unknown';
+  const tone: Tone = seen.length ? worstTone(seen, 'idle') : counted.length ? 'idle' : 'unknown';
   const needsLook = bad.some((x) => x.kind !== 'svc') || held || alerts > 0 || !!s.kalori?.alert || svc.some((b) => b.v?.needsLook);
   return { tone, w: WORD[tone], word: t(`bots.w.${WORD[tone]}`), sentence: parts.filter(Boolean).join(' '), needsLook, bad: bad.map((x) => x.key), warn: warn.map((x) => x.key) };
 }
 
 /** 「3分前」 「5時間前」 「2日前」 (under a minute: たった今). */
 function agoOf_(t0: number, now: number): string {
-  const m = Math.floor(Math.max(0, now - t0) / MIN);
+  const m = Math.floor(Math.max(0, now - t0) / MIN_MS);
   if (m < 1) return t('jobs.ago.now');
   if (m < 60) return t('jobs.ago.m', { n: m });
   const h = Math.floor(m / 60);
@@ -352,7 +350,7 @@ function dayCells_(row: JobRow, now: number): StripCell[] {
     const ok = d?.[1] ?? 0, fail = d?.[2] ?? 0;
     const state: CellState = !ok && !fail ? 'none' : !fail ? 'ok' : !ok ? 'fail' : 'warn';
     const start = Date.parse(`${day}T00:00:00+09:00`);
-    return { start, end: start + D, state, label: t('jobs.day', { day: shortDay(day), ok: formatNum(ok), fail: formatNum(fail) }) };
+    return { start, end: start + DAY_MS, state, label: t('jobs.day', { day: shortDay(day), ok: formatNum(ok), fail: formatNum(fail) }) };
   });
 }
 
@@ -371,7 +369,7 @@ function extraRows_(row: JobRow, now: number): { id: string; label: string; valu
 function factRows_(s: JobsView, now: number): Fact[] {
   if (!s.ext.err) return [];
   return [
-    { id: 'ext', label: t('jobs.fact.ext'), value: s.ext.at === null ? t('bots.key.never') : timeOf(s.ext.at, now) },
+    { id: 'ext', label: t('jobs.fact.ext'), value: neverOr(s.ext.at, now) },
     { id: 'by', label: t('jobs.fact.by'), value: s.ext.by === 'app' ? 'GitHub App' : t('jobs.fact.none') },
     { id: 'err', label: t('jobs.fact.err'), value: s.ext.err },
     { id: 'n', label: t('jobs.fact.n'), value: formatNum(s.jobs.filter((j) => j.id !== WATCH).length) }
@@ -428,8 +426,8 @@ function usageView_(u: Usage | undefined, now: number): UsageView | null {
     pct: pctOf(l.used, l.max), of: t('jobs.cf.of', { used: compactNum(l.used), max: compactNum(l.max) }),
     by: l.by.map((b) => ({ name: b.name, n: compactNum(b.n), pct: l.used > 0 ? pctOf(b.n, l.used) : '0%' }))
   }));
-  const left = Math.max(0, Date.parse(`${today}T00:00:00Z`) + D - now);
-  const resets = t('jobs.cf.resets', { in: left >= H ? t('jobs.cf.h', { n: Math.floor(left / H) }) : t('jobs.cf.m', { n: Math.max(1, Math.ceil(left / MIN)) }) });
+  const left = Math.max(0, Date.parse(`${today}T00:00:00Z`) + DAY_MS - now);
+  const resets = t('jobs.cf.resets', { in: left >= H ? t('jobs.cf.h', { n: Math.floor(left / H) }) : t('jobs.cf.m', { n: Math.max(1, Math.ceil(left / MIN_MS)) }) });
   const note = !rows.length ? t('jobs.cf.none', { code: u.err ?? 'empty' }) : u.err ? t('jobs.cf.stale', { code: u.err }) : !current && u.day ? t('jobs.cf.old', { day: u.day }) : null;
   return { rows, resets, asOf: rows.length ? agoOf_(u.at, now) : null, note };
 }

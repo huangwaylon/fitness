@@ -5,6 +5,8 @@ import type { LocalDate } from '../types.ts';
 export const ZONE_OFFSET_MS = 9 * 60 * 60 * 1000;
 /** A day in ms (Tokyo's has no DST: every one this long). */
 export const DAY_MS = 24 * 60 * 60 * 1000;
+/** A minute in ms. */
+export const MIN_MS = 60_000;
 
 /** A UTC date's `YYYY-MM-DD`. */
 export function ymd(d: Date): LocalDate {

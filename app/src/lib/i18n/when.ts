@@ -18,6 +18,8 @@ export const shortDay = (date: string): string => shortDayAt(Date.parse(`${date}
 export const whenOf = (ms: number): string => t('bots.fmt.when', { day: shortDayAt(ms), time: clockOf(ms) });
 /** `11:54` on `now`'s day (Tokyo), else whenOf. */
 export const timeOf = (ms: number, now: number): string => (localDateAt(ms) === localDateAt(now) ? clockOf(ms) : whenOf(ms));
+/** timeOf, or `まだ` (bots.key.never) for no time (a bot's 最後の成功 that never was). */
+export const neverOr = (ms: number | null | undefined, now: number): string => (ms == null ? t('bots.key.never') : timeOf(ms, now));
 
 /** `4時間12分`, `12分`, `40秒` (`seconds` false: under a minute is 0分). */
 export function durationOf(ms: number, seconds = true): string {

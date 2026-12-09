@@ -10,7 +10,7 @@ import { DAY_MS } from '#lib/contract/tokyo.ts';
 import type { CardStrip, CellState, StripCell } from '#lib/strip.ts';
 import { fetchPublic, type PublicReply } from '#lib/bots/fetchPublic.ts';
 import type { BotTone, BotWord, Fact, VerdictView } from '#lib/bots/types.ts';
-import { shortDayAt, shortDay, durationOf, mdOf, timeOf, whenOf } from '#lib/i18n/when.ts';
+import { shortDayAt, shortDay, durationOf, mdOf, neverOr, whenOf } from '#lib/i18n/when.ts';
 import '#lib/i18n/kalori.ts';
 import '#lib/i18n/bots.ts';
 
@@ -79,7 +79,7 @@ const REPO = 'https://github.com/huangwaylon/fitness/';
 const link = (x: unknown): string | null => (isText(x, 300) && x.startsWith(REPO) && !/[\s"'<>\\]/.test(x) ? x : null);
 /** A time the file can mean: 2020 on, at most 400 days ahead of the phone (none else: a 1e300 `next`). */
 const T_MIN = Date.UTC(2020, 0, 1);
-const AHEAD_MS = 400 * 86_400_000;
+const AHEAD_MS = 400 * DAY_MS;
 const ts = (x: unknown, now: number): number | null => (isNum(x) && x >= T_MIN && x <= now + AHEAD_MS ? x : null);
 const pick = <T extends string>(x: unknown, list: readonly T[]): T | null => (list.includes(x as T) ? (x as T) : null);
 
@@ -153,8 +153,6 @@ const WEEK_MS = 7 * DAY_MS;
 /** 遅れ: the scheduled run this long overdue with no newer one. */
 const LATE_MS = DAY_MS;
 
-/** `4時間12分`; under an hour `38分`. */
-const duration = (ms: number): string => durationOf(ms, false);
 const pct = (f: number): string => `${(Math.round(f * 1000) / 10).toFixed(1)}%`;
 
 // ---- The page's view ----
@@ -253,7 +251,7 @@ export function edges(s: KaloriStatus, now: number): { next: string | null; outc
   const next = s.next === null ? null : mdOf(s.next);
   if (verdictOf(s, now) === 'failing') {
     const ok = s.history.findLast((w) => w.result === 'merged');
-    return { next, outcome: t('bots.strip.lastOk', { time: ok ? timeOf(ok.t, now) : t('bots.key.never') }) };
+    return { next, outcome: t('bots.strip.lastOk', { time: neverOr(ok?.t, now) }) };
   }
   const d = s.dataset;
   if (d?.items == null) return { next, outcome: null };
@@ -281,7 +279,7 @@ export function factRows(s: KaloriStatus, now: number): Fact[] {
     d ? { id: 'data', label: t('kalori.fact.data'), value: d.tag, ...(d.url ? { href: d.url } : {}) } : null,
     c ? { id: 'coverage', label: t('kalori.fact.coverage'), value: coverageText(c) } : null,
     run && !runLink(s, now) ? { id: 'run', label: t('kalori.fact.run'), value: `#${run.id}`, ...(run.url ? { href: run.url } : {}) } : null,
-    run ? { id: 'took', label: t('kalori.fact.took'), value: duration((run.endedAt ?? now) - run.startedAt) } : null,
+    run ? { id: 'took', label: t('kalori.fact.took'), value: durationOf((run.endedAt ?? now) - run.startedAt, false) } : null,
     run ? { id: 'rounds', label: t('kalori.fact.rounds'), value: t('kalori.roundsN', { n: run.round }) } : null,
     rates.length && !held ? { id: 'rate', label: t('kalori.fact.rate'), value: rates.join(', ') } : null,
     m?.pr && !held ? { id: 'pr', label: t('kalori.fact.pr'), value: `#${m.pr.match(/\/pull\/(\d+)/)?.[1] ?? 'PR'}`, href: m.pr } : null,
@@ -310,7 +308,7 @@ const CELL: Record<WeekResult, CellState> = { merged: 'ok', held: 'warn', failed
 /** A run's part of its cell's line: 「11/14（土）· 公開 · 追加12 値38 終了3 · 4時間12分」. */
 function weekText(w: Week): string {
   const counts = w.result === 'none' ? [] : [t('kalori.strip.counts', { a: formatNum(w.added), v: formatNum(w.valuesChanged), e: formatNum(w.endedChanged) })];
-  return t('kalori.fmt.lead', { day: shortDayAt(w.t), rest: [t(`kalori.strip.${w.result}`), ...counts, ...(w.ms ? [duration(w.ms)] : [])].join(' · ') });
+  return t('kalori.fmt.lead', { day: shortDayAt(w.t), rest: [t(`kalori.strip.${w.result}`), ...counts, ...(w.ms ? [durationOf(w.ms, false)] : [])].join(' · ') });
 }
 
 /** The last 8 weeks, oldest first, a cell each, around the Wednesday run (`next`, stepped a week at a time until the

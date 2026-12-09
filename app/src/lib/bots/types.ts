@@ -42,11 +42,13 @@ export interface BotMark { tone: BotTone; needsLook: boolean }
 
 const RANK: readonly BotTone[] = ['bad', 'warn', 'unknown', 'busy', 'good', 'idle'];
 
-/** The worst of some bots (bad > warn > unknown > busy > good > idle), needing a look when any does; null for none. */
+/** The worst of some tones (bad > warn > unknown > busy > good > idle); `none` for none. */
+export const worstTone = <T extends BotTone>(tones: readonly T[], none: T): T => (RANK.find((r) => tones.includes(r as T)) as T | undefined) ?? none;
+
+/** The worst of some bots (worstTone), needing a look when any does; null for none. */
 export function worst(list: readonly BotMark[]): BotMark | null {
   if (!list.length) return null;
-  const tone = RANK.find((r) => list.some((m) => m.tone === r)) ?? 'unknown';
-  return { tone, needsLook: list.some((m) => m.needsLook) };
+  return { tone: worstTone(list.map((m) => m.tone), 'unknown'), needsLook: list.some((m) => m.needsLook) };
 }
 
 /** A dot as drawn: busy as good; a good or idle bot needing a look raised to warn, its word 要対応 (`w`). */

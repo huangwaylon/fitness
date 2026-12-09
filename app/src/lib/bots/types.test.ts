@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shown, staleAt, worst, type BotTone } from './types.ts';
+import { shown, staleAt, worst, worstTone, type BotTone } from './types.ts';
 
 const m = (tone: BotTone, needsLook = false) => ({ tone, needsLook });
 
@@ -12,6 +12,10 @@ describe('worst (the menu’s ボット)', () => {
     expect(worst([m('good'), m('busy')])).toEqual(m('busy'));
     expect(worst([m('idle'), m('good')])).toEqual(m('good'));
     expect(worst([m('idle', true), m('good')])).toEqual(m('good', true));
+  });
+  it('worstTone: the same rank over bare tones, the caller’s word for none (Jobs’ sections: idle)', () => {
+    expect(worstTone(['idle', 'unknown', 'good'], 'idle')).toBe('unknown');
+    expect(worstTone([], 'idle')).toBe('idle');
   });
 });
 
