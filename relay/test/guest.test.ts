@@ -222,7 +222,7 @@ describe('the record and the guest', () => {
 
   it('the dump (every row) carries the guest’s rows with person G', () => {
     g('event', ev('g1', 'find', { kind: 'fish', id: 'koi' }));
-    expect(store.dump().rows.events.map((r) => [r[1], r[3]])).toEqual([['G', 'find']]);
+    expect(store.dumper.dump().rows.events.map((r) => [r[1], r[3]])).toEqual([['G', 'find']]);
   });
 });
 

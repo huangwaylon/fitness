@@ -32,7 +32,7 @@ describe('a dump loads back into an empty record as it was', () => {
   const events = () => (store.handle({ key: KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: [string, W, string, string, string][] } }).rows.events;
   /** Restore: the dump into a fresh record. */
   const restore = () => {
-    const dumped = store.dump().rows.events;
+    const dumped = store.dumper.dump().rows.events;
     db = memSql();
     store = open();
     return store.load({ rows: { events: dumped } });

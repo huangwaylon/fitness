@@ -158,7 +158,7 @@ describe('hike_pic and hike_cover in the record', () => {
     const a = await pic('G', 'p00000001');
     await store.imgPut('hike', 'G', await idOf(a.full), a.full);
     send('A', 'hike_cover', { slug: 'ono-yama', pic: 'p00000001' });
-    const text = JSON.parse([...store.dumpText()].join('')) as { rows: { events: unknown[][]; img: unknown[][] } };
+    const text = JSON.parse([...store.dumper.dumpText()].join('')) as { rows: { events: unknown[][]; img: unknown[][] } };
     expect(text.rows.img).toEqual([]);
     const img = held();
     expect(img.map((r) => r[2])).toEqual([await idOf(a.full)]);
@@ -310,7 +310,7 @@ describe('the cap’s check reads one row (img_count)', () => {
     // a dump's load lets it go too (its rows never through hikePicNote)
     const dump = store.handle({ key: KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: unknown[][] } };
     db.db.exec("DELETE FROM ids WHERE id IN (SELECT id FROM events WHERE slot = 'hike_pic|p00000010'); DELETE FROM events WHERE slot = 'hike_pic|p00000010'");
-    expect(store.import({ events: dump.rows.events as unknown[][] })).toMatchObject({ events: 1 });
+    expect(store.dumper.import({ events: dump.rows.events as unknown[][] })).toMatchObject({ events: 1 });
     expect(live()).toBeNull();
   });
 

@@ -93,7 +93,7 @@ describe('やること in the record', () => {
     expect(armed).toBe(1);
     expect(item('B', 'ditem01', '歯医者', { due: '2026-11-24T09:30', rem: 'b60', to: ['A', 'G'], done: 1 })).toMatchObject({ ok: true });
     expect(items(KEY_C)).toEqual([{ id: 'ditem01', text: '歯医者', ord: 0, done: true, due: '2026-11-24T09:30', rem: 'b60', to: ['A', 'G'] }]);
-    expect(store.todoItems()[0]).toMatchObject({ due: '2026-11-24T09:30', rem: 'b60' });
+    expect(store.books.todoItems()[0]).toMatchObject({ due: '2026-11-24T09:30', rem: 'b60' });
     for (const x of [{ due: '2026-02-30' }, { rem: 'at', to: ['A'] }, { due: '2026-11-24', rem: 'at', to: ['A'] }, { due: '2026-11-24', to: ['A'] }, { due: '2026-11-24', rem: 'am', to: ['A', 'A'] }])
       expect(item('A', 'ditem01', 'x', x), JSON.stringify(x)).toMatchObject({ ok: false, error: 'bad_request' });
     // an op beaten by the one held: acknowledged, no re-arm; one without the fields clears them
@@ -116,7 +116,7 @@ describe('やること in the record', () => {
     item('G', 'db00001', 'b', { note: 'x\ny' });
     item('G', 'db00001', 'b2', { ord: 3 });
     const before = items();
-    const dumped = store.dump().rows.events;
+    const dumped = store.dumper.dump().rows.events;
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: dumped.length, skipped: 0 });

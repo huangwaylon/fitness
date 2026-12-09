@@ -36,7 +36,7 @@ function setup() {
   const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (box.now += 10), notify: () => {}, log: (e, d) => logs.push({ e, d }) });
   let n = 0;
   const send = (who: W, type: string, data: object) => store.handle({ key: keyOf[who], action: 'event', id: `l${++n}`, type, data }, 100) as Record<string, any>;
-  const read = () => store.ledgerRead() as Record<string, any>;
+  const read = () => store.shop.ledgerRead() as Record<string, any>;
   return { box, db, store, send, read, logs };
 }
 
@@ -77,18 +77,18 @@ describe('the stored ledger', () => {
           if (to.length) t.send(who, 'sg_reward', { g: `sg-game-${String(Math.floor(r() * 5)).padStart(4, '0')}`, v: 1 + Math.floor(r() * 900), to, d: today });
         } else if (x < 0.9) {
           const id = `adj-${seed}-${++adjN}`, v = (r() < 0.5 ? -1 : 1) * (1 + Math.floor(r() * 3000));
-          t.store.adjust({ id, who, v, note: 'p' });
+          t.store.shop.adjust({ id, who, v, note: 'p' });
           adjusts.push([id, v]);
         } else if (x < 0.93) {
           // (a correction undone: another of −v)
           if (adjusts.length) {
             const [id, v] = adjusts.splice(Math.floor(r() * adjusts.length), 1)[0];
-            t.store.adjust({ id: `un-${id}`, who: pick(WHO), v: -v, note: 'p' });
+            t.store.shop.adjust({ id: `un-${id}`, who: pick(WHO), v: -v, note: 'p' });
           }
         } else if (x < 0.96) {
-          t.store.walletSet({ id: `ws-${seed}-${step}`, who, h: Math.floor(r() * 5000), note: 'p' });
+          t.store.shop.walletSet({ id: `ws-${seed}-${step}`, who, h: Math.floor(r() * 5000), note: 'p' });
         } else t.box.now += DAY;
-        const c = t.store.ledgerCheck();
+        const c = t.store.shop.ledgerCheck();
         expect(c.drift, `seed ${seed} step ${step}`).toEqual([]);
         // the stored かいがら are the served wallets'
         const served = (t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>).wallets;
@@ -108,7 +108,7 @@ describe('the stored ledger', () => {
     expect(t.read().A.hp).toMatchObject({ seq: 3, v: { h: 2 * K, p: [['fish:koi', 1]] } });
     // (z untouched by a sale: its seq still the seed's and the tally's)
     expect(t.read().A.z.seq).toBe(2);
-    const log = (t.store.ledgerRead({ log: 'A' }) as { log: { type: string; h0: number; h1: number }[] }).log;
+    const log = (t.store.shop.ledgerRead({ log: 'A' }) as { log: { type: string; h0: number; h1: number }[] }).log;
     expect(log.map((x) => [x.type, x.h0, x.h1])).toEqual([['sell', 0, 2 * K], ['tally', 0, 0]]);
     expect(t.logs.filter((x) => x.e === 'ledger.seed')).toEqual([{ e: 'ledger.seed', d: { who: 'A', h: 0, p: 0, w: 0, z: 0 } }]);
   });
@@ -117,7 +117,7 @@ describe('the stored ledger', () => {
     const t = setup();
     t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 2 } });
     t.db.db.exec('DELETE FROM ledger; DELETE FROM ledger_log');
-    expect(t.store.ledgerCheck()).toEqual({ ok: true, drift: [], pruned: 0 });
+    expect(t.store.shop.ledgerCheck()).toEqual({ ok: true, drift: [], pruned: 0 });
     expect(t.read().A.hp.v).toEqual({ h: 0, p: [['fish:koi', 2]] });
     expect(t.read().B.hp.v).toEqual({ h: 0, p: [] });
   });
@@ -131,7 +131,7 @@ describe('the stored ledger', () => {
     t.send('B', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 3 } });
     expect(t.read().B.hp.v).toEqual({ h: K, p: [['fish:koi', 2]] });
     expect(t.read().B.z.v).toEqual([['fish:koi', 3]]);
-    expect(t.store.ledgerCheck().drift).toEqual([]);
+    expect(t.store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('a give-back after the sale owes nothing: the pocket stays empty, the かいがら stay (the user, 2026-11-24)', () => {
@@ -141,7 +141,7 @@ describe('the stored ledger', () => {
     expect(t.send('A', 'tally_back', { date: '2026-11-04', counts: { 'fish:koi': 1 } }).ok).toBe(true);
     expect(t.read().A.hp.v).toEqual({ h: K, p: [] });
     expect(t.read().A.z.v).toEqual([]);
-    expect(t.store.ledgerCheck().drift).toEqual([]);
+    expect(t.store.shop.ledgerCheck().drift).toEqual([]);
     // (the wallets an older build reads: the same かいがら)
     expect((t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>).wallets.A.h).toBe(K);
   });
@@ -150,7 +150,7 @@ describe('the stored ledger', () => {
     const t = setup();
     t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 2 } });
     t.send('A', 'sell', { species: 'fish:koi', n: 1, v: K });
-    const dump = t.store.dump().rows;
+    const dump = t.store.dumper.dump().rows;
     expect(dump.ledger.length).toBe(4);
     expect(dump.ledger_log.length).toBe(2);
     const u = setup();
@@ -194,24 +194,24 @@ describe('the stored ledger', () => {
     const count = (type: string) => (t.db.db.prepare('SELECT COUNT(*) AS n FROM events WHERE type = ?').get(type) as { n: number }).n;
     t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 3 } });
     expect(t.send('A', 'sell', { species: 'fish:koi', n: 1, v: K }).ok).toBe(true);
-    t.store.adjust({ id: 'adj-1', who: 'B', v: 50, note: 'x' });
+    t.store.shop.adjust({ id: 'adj-1', who: 'B', v: 50, note: 'x' });
     // (a ベル spend as a load brings it, and a pref: never the retire's)
     t.store.load({ rows: { events: [['2026-11-03T00:00:00.000Z', 'A', 'sp-1', 'spend', JSON.stringify({ spendId: 'sp-1', item: 'snack', bells: 300, day: '2026-11-03' })]] } });
     t.send('A', 'pref', { key: 'moveGoal', value: 500 });
     // (an old day's tally, as a load brings it: past the 36 days)
     t.store.load({ rows: { events: [['2026-09-01T00:00:00.000Z', 'B', 'old-t', 'tally', JSON.stringify({ date: '2026-09-01', counts: { 'bug:ant': 1 } })]] } });
-    expect(t.store.ledgerRetire({})).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(t.store.shop.ledgerRetire({})).toMatchObject({ ok: false, error: 'bad_request' });
     // (the loaded tally is a drift: B's totals never took it; the retire waits for the check)
-    expect(t.store.ledgerRetire({ confirm: 'retire-ledger-rows' })).toMatchObject({ ok: false, detail: 'drift' });
-    t.store.walletSet({ id: 'ws', who: 'B', h: 50, note: 'x' });
+    expect(t.store.shop.ledgerRetire({ confirm: 'retire-ledger-rows' })).toMatchObject({ ok: false, detail: 'drift' });
+    t.store.shop.walletSet({ id: 'ws', who: 'B', h: 50, note: 'x' });
     t.db.db.exec(`UPDATE ledger SET v = '[["bug:ant",1]]' WHERE who = 'B' AND part = 'z'`);
     t.db.db.exec(`UPDATE ledger SET v = '{"h":50,"p":[["bug:ant",1]]}' WHERE who = 'B' AND part = 'hp'`);
-    expect(t.store.ledgerCheck().drift).toEqual([]);
-    expect(t.store.ledgerRetire({ confirm: 'retire-ledger-rows', dry: true })).toEqual({ ok: true, dry: true, shop: 2, tallies: 1 });
+    expect(t.store.shop.ledgerCheck().drift).toEqual([]);
+    expect(t.store.shop.ledgerRetire({ confirm: 'retire-ledger-rows', dry: true })).toEqual({ ok: true, dry: true, shop: 2, tallies: 1 });
     expect(count('sell')).toBe(1);
     const rev = t.store.rev(), spends = count('spend');
     expect(spends).toBe(1);
-    const r = t.store.ledgerRetire({ confirm: 'retire-ledger-rows' }) as Record<string, any>;
+    const r = t.store.shop.ledgerRetire({ confirm: 'retire-ledger-rows' }) as Record<string, any>;
     expect(r).toMatchObject({ ok: true, shop: 2, tallies: 1 });
     expect(r.rev).not.toBe(rev);
     expect([count('sell'), count('shop_adjust'), count('tally'), count('spend'), count('pref')]).toEqual([0, 0, 1, 1, 1]);
@@ -220,12 +220,12 @@ describe('the stored ledger', () => {
     // the stored ledger judges on alone, no fold checked
     expect(t.send('A', 'sell', { species: 'fish:koi', n: 2, v: 2 * K }).ok).toBe(true);
     expect(t.send('A', 'sell', { species: 'fish:koi', n: 1, v: K })).toMatchObject({ ok: false, detail: 'pocket short' });
-    expect(t.store.ledgerCheck().drift).toEqual([]);
+    expect(t.store.shop.ledgerCheck().drift).toEqual([]);
     expect(t.read().A.hp.v).toEqual({ h: 3 * K, p: [] });
     // the daily prune: a new sale stays 2 days
-    expect(t.store.ledgerPrune()).toEqual({ shop: 0, tallies: 0, more: false });
+    expect(t.store.shop.ledgerPrune()).toEqual({ shop: 0, tallies: 0, more: false });
     t.box.now += 3 * DAY;
-    expect(t.store.ledgerPrune()).toEqual({ shop: 1, tallies: 0, more: false });
+    expect(t.store.shop.ledgerPrune()).toEqual({ shop: 1, tallies: 0, more: false });
   });
 
   it('the daily prune does nothing before the retire', () => {
@@ -233,7 +233,7 @@ describe('the stored ledger', () => {
     t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 3 } });
     t.send('A', 'sell', { species: 'fish:koi', n: 1, v: K });
     t.box.now += 60 * DAY;
-    expect(t.store.ledgerPrune()).toEqual({ shop: 0, tallies: 0, more: false });
+    expect(t.store.shop.ledgerPrune()).toEqual({ shop: 0, tallies: 0, more: false });
   });
 
   it('the field is stored: a farm row steps it, an ack and a snapshot carry it (by its seq), the retire takes the farm rows too', () => {
@@ -249,16 +249,16 @@ describe('the stored ledger', () => {
     const first = t.store.handle({ key: KEY_C, action: 'snapshot' }, 100) as Record<string, any>;
     expect(first.field).toEqual(ack.field);
     expect((t.store.handle({ key: KEY_C, action: 'snapshot', since: first.rows.events.at(-1)[0] }, 100) as Record<string, any>).field).toBeUndefined();
-    expect(t.store.shopCheck()).toEqual({ ok: true, farm: 'same' });
-    expect(t.store.ledgerCheck().drift).toEqual([]);
+    expect(t.store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(t.store.shop.ledgerCheck().drift).toEqual([]);
     const count = () => (t.db.db.prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'farm'").get() as { n: number }).n;
     expect(count()).toBe(1);
-    expect(t.store.ledgerRetire({ confirm: 'retire-ledger-rows' })).toMatchObject({ ok: true, shop: 3 });
+    expect(t.store.shop.ledgerRetire({ confirm: 'retire-ledger-rows' })).toMatchObject({ ok: true, shop: 3 });
     expect(count()).toBe(0);
     // (the field as kept: its plant still there, dug up by its op judged against it)
     expect(t.send('A', 'farm', { ops: [{ o: 'dig', p: P }] }).ok).toBe(true);
     expect(t.read().A.hp.v.p).toEqual([['goods:tomato-start', 1]]);
-    expect(t.store.shopCheck()).toEqual({ ok: true, farm: 'kept' });
+    expect(t.store.shop.shopCheck()).toEqual({ ok: true, farm: 'kept' });
   });
 });
 

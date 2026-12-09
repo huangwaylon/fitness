@@ -165,7 +165,7 @@ describe('the board in the record', () => {
     post('G', 'bpost061', 'ゲストも');
     store = open();
     expect(posts().map((x) => x.t)).toEqual(['ゲストも', 'のこる']);
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'board');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'board');
     expect(dumped).toHaveLength(2);
     // a dump loads back into an empty record as it was
     const was = db;

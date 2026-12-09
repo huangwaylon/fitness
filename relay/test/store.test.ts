@@ -136,7 +136,7 @@ describe('a restore under way', () => {
     expect(a('event', { id: 'r1', type: 'pref', data: { key: 'locale', value: 'en' } })).toEqual({ ok: false, error: 'unavailable', detail: 'restoring' });
     expect(a('ingest', { dates: 'Sep 29, 2026', steps: '9106' })).toMatchObject({ ok: false, error: 'unavailable' });
     expect(a('snapshot')).toMatchObject({ ok: false, error: 'unavailable' });
-    expect(store.counts()).toMatchObject({ metrics: 0, events: 0, uploads: 0 });
+    expect(store.dumper.counts()).toMatchObject({ metrics: 0, events: 0, uploads: 0 });
     store.thaw(); // (the bookmark refused: on as before)
     expect(a('event', { id: 'r1', type: 'pref', data: { key: 'locale', value: 'en' } })).toMatchObject({ ok: true });
   });
@@ -191,7 +191,7 @@ describe('ingest: a past day never drops to 0', () => {
     expect(store.heldRows()[0].promoted).toBe('2026-11-02T03:00:03.000Z');
     expect(store.promoteHeld({ person: 'A', date: '2026-10-31', metric: 'steps' })).toEqual({ ok: false, error: 'bad_request', detail: 'nothing held' });
     // the dump carries them (a load of it is the record), and a load takes them back
-    const dump = store.dump();
+    const dump = store.dumper.dump();
     expect(dump.rows.held).toEqual([['2026-11-02T03:00:01.000Z', 'A', '2026-10-30', 'steps', 0, '2026-11-02T03:00:02.000Z', 2, '2026-11-02T03:00:03.000Z']]);
     db = memSql();
     store = make();
@@ -207,10 +207,10 @@ describe('the ingest audit', () => {
     a('ingest', body);
     tick(30 * 86_400_000);
     b('ingest', body);
-    expect(store.counts().uploads).toBe(2);
+    expect(store.dumper.counts().uploads).toBe(2);
     tick(30 * 86_400_000 + 1000);
     a('ingest', { ...body, steps: '4100' });
-    expect(store.counts().uploads).toBe(2); // the first one, 60 days and a second old, went
+    expect(store.dumper.counts().uploads).toBe(2); // the first one, 60 days and a second old, went
     expect(a('uploads').rows).toHaveLength(1);
     expect(b('uploads').rows).toHaveLength(1);
   });
@@ -564,7 +564,7 @@ describe('events (a batch)', () => {
 describe('snapshot', () => {
   it('the dump (the backup): every row, as `load` takes them, text as it came', () => {
     a('event', { id: 'n1', type: 'pref', data: { key: 'villagerName', value: 'うめ' } });
-    const d = store.dump();
+    const d = store.dumper.dump();
     expect(d.rows).toMatchObject({ metrics: [], uploads: [] });
     expect(d.rows.events.map((r) => [r[0], r[1], r[2], r[3]])).toEqual([['2026-11-02T03:00:00.000Z', 'A', 'n1', 'pref']]);
     expect(JSON.parse(String(d.rows.events[0][4])).value).toBe('うめ');
@@ -611,13 +611,13 @@ describe('import (rows that already have their `at`)', () => {
   };
 
   it('keeps their `at`, drops high-fives and superseded cosmetic prefs, and is idempotent', () => {
-    expect(store.import(rows)).toEqual({ metrics: 3, events: 4, uploads: 1, skipped: 2 }); // n1, then n2 in its slot
-    expect(store.import(rows)).toEqual({ metrics: 0, events: 0, uploads: 1, skipped: 2 });
+    expect(store.dumper.import(rows)).toEqual({ metrics: 3, events: 4, uploads: 1, skipped: 2 }); // n1, then n2 in its slot
+    expect(store.dumper.import(rows)).toEqual({ metrics: 0, events: 0, uploads: 1, skipped: 2 });
     const snap = a('snapshot');
     expect(snap.rows.metrics).toEqual(rows.metrics);
     expect(snap.rows.events.map((r: unknown[]) => r[2])).toEqual(['n2', 'f1', 'f2']);
     expect(snap.rows.events[0]).toEqual(rows.events[2]);
-    expect(store.counts()).toEqual({ metrics: 3, events: 3, ids: 4, uploads: 1, img: 0, share: 0, share_visit: 0, places: 0, ledger: 0, ledger_log: 0, fin_log: 0 });
+    expect(store.dumper.counts()).toEqual({ metrics: 3, events: 3, ids: 4, uploads: 1, img: 0, share: 0, share_visit: 0, places: 0, ledger: 0, ledger_log: 0, fin_log: 0 });
     // the clock continues after the newest imported `at`
     now = Date.parse('2026-11-01T00:00:00.000Z');
     a('event', { id: 'e1', type: 'harvest', data: { week: '2026-10-26' } });
@@ -625,24 +625,24 @@ describe('import (rows that already have their `at`)', () => {
   });
 
   it('a slot keeps its latest by `at`, whatever order the copies arrive in', () => {
-    store.import({ events: [['2026-11-01T01:32:00.000Z', 'A', 'n2', 'pref', '{"key":"villager","value":"bob"}']] });
-    store.import({ events: [['2026-11-01T01:31:00.000Z', 'A', 'n1', 'pref', '{"key":"villager","value":"ankha"}']] });
+    store.dumper.import({ events: [['2026-11-01T01:32:00.000Z', 'A', 'n2', 'pref', '{"key":"villager","value":"bob"}']] });
+    store.dumper.import({ events: [['2026-11-01T01:31:00.000Z', 'A', 'n1', 'pref', '{"key":"villager","value":"ankha"}']] });
     expect(events().map((r) => r[1])).toEqual(['n2']);
   });
 
   it('a row that arrives out of order reaches a phone that polled past it', () => {
     now = Date.parse('2026-11-01T03:00:00.000Z');
-    store.import({ events: [['2026-11-01T02:00:00.000Z', 'B', 'f2', 'find', '{"kind":"fish","id":"dab"}']] });
+    store.dumper.import({ events: [['2026-11-01T02:00:00.000Z', 'B', 'f2', 'find', '{"kind":"fish","id":"dab"}']] });
     const since = '2026-11-01T02:00:00.000Z'; // the phone has f2
     expect(a('snapshot', { since }).rows.events).toEqual([]);
     now += 2000;
-    store.import({ events: [['2026-11-01T01:59:59.000Z', 'A', 'f1', 'find', '{"kind":"bug","id":"moth"}']] }); // its copy came second
+    store.dumper.import({ events: [['2026-11-01T01:59:59.000Z', 'A', 'f1', 'find', '{"kind":"bug","id":"moth"}']] }); // its copy came second
     expect(a('snapshot', { since }).rows.events.map((r: unknown[]) => r[2])).toEqual(['f1']);
     expect(a('snapshot', { since: new Date(now + LATE_MARGIN_MS + 1).toISOString() }).rows.events).toEqual([]);
   });
 
   it('survives a restart: the clock and the revision are in the record', () => {
-    store.import(rows);
+    store.dumper.import(rows);
     store.bumpRev();
     store = make();
     expect(a('snapshot').rev).toBe('e2');

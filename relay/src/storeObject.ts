@@ -112,7 +112,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       now: () => Date.now(),
       vapid: vapidOf(env.VAPID_PUBLIC, env.VAPID_PRIVATE),
       deps: () => this.pushDeps,
-      todos: () => this.core.todoItems(),
+      todos: () => this.core.books.todoItems(),
       log: (l, d) => this.log([{ e: 'todo.push', l, d }])
     });
     // ボット → 定期処理 (jobsKeeper.ts): the rings and the GitHub / gym copy, in this object's storage
@@ -365,8 +365,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     const recipient = this.env.ARCHIVE_RECIPIENT?.trim();
     const r = await runArchive({
       dump: () => {
-        const c = this.core.counts();
-        return { metrics: c.metrics, events: c.events, pieces: this.core.dumpText() };
+        const c = this.core.dumper.counts();
+        return { metrics: c.metrics, events: c.events, pieces: this.core.dumper.dumpText() };
       },
       gh, recipient, now: Date.now
     });
@@ -588,7 +588,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
         return { ...r, ok: r.ok, state: await this.ctx.storage.get<ArchiveState>(ARCHIVE) };
       }
     },
-    counts: { gate: 'essential', quiet: true, run: () => ({ ok: true, counts: this.core.counts(), rev: this.core.rev(), newest: this.core.newestAt(), schema_v: this.core.schemaV() }) },
+    counts: { gate: 'essential', quiet: true, run: () => ({ ok: true, counts: this.core.dumper.counts(), rev: this.core.rev(), newest: this.core.newestAt(), schema_v: this.core.schemaV() }) },
     bookmark: {
       gate: 'essential', run: async (o) => {
         const ms = typeof o.ms === 'number' ? o.ms : 3600_000, storage = this.ctx.storage;
@@ -632,27 +632,27 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     held: { gate: 'read', quiet: true, run: (o) => ({ ok: true, rows: this.core.heldRows(typeof o.person === 'string' ? o.person : undefined) }) },
     promote: { gate: 'essential', run: (o) => this.core.promoteHeld(o) },
     // the stored field against the fold of the farm rows (`fix`: the fold's taken)
-    shopcheck: { gate: 'write', run: (o) => this.core.shopCheck(o) },
+    shopcheck: { gate: 'write', run: (o) => this.core.shop.shopCheck(o) },
     // a correction of someone's かいがら (store.ts adjust; undone by another of −v)
-    adjust: { gate: 'essential', run: (o) => this.core.adjust(o) },
+    adjust: { gate: 'essential', run: (o) => this.core.shop.adjust(o) },
     // an InBody sheet (store.ts inbody)
     inbody: { gate: 'essential', run: (o) => this.core.inbody(o) },
     // the かいがら as the stored ledgers keep them, the fold beside them (store.ts), and one set (walletset)
-    wallet: { gate: 'read', quiet: true, run: () => this.core.wallets() },
-    walletset: { gate: 'essential', run: (o) => this.core.walletSet(o) },
+    wallet: { gate: 'read', quiet: true, run: () => this.core.shop.wallets() },
+    walletset: { gate: 'essential', run: (o) => this.core.shop.walletSet(o) },
     // the island days before yesterday and the old farm_water rows deleted (`dry`: counted only; store.ts islandPrune)
-    island_prune: { gate: 'write', run: (o) => ({ ok: true, ...this.core.islandPrune(o.dry === true) }) },
+    island_prune: { gate: 'write', run: (o) => ({ ok: true, ...this.core.shop.islandPrune(o.dry === true) }) },
     // the removals past their keep deleted (`dry`: counted, their ids; store.ts tombPrune)
     tomb_prune: { gate: 'write', run: (o) => ({ ok: true, ...this.core.tombPrune(o.dry === true) }) },
     // やること's lists made one list's items, once (store.ts todoMigrate; `dry`: counted only)
     todo_migrate: { gate: 'write', run: (o) => this.core.todoMigrate(o) },
     // the stored ledgers (ledger.ts): read (`log: who`, its ops), and the daily check by hand
-    ledger: { gate: 'write', run: (o) => this.core.ledgerRead(o) },
-    ledgercheck: { gate: 'write', run: () => this.core.ledgerCheck() },
+    ledger: { gate: 'write', run: (o) => this.core.shop.ledgerRead(o) },
+    ledgercheck: { gate: 'write', run: () => this.core.shop.ledgerCheck() },
     // the shop's history let go, the stored ledger the record's alone (store.ts ledgerRetire: its confirm; `dry`)
-    ledger_retire: { gate: 'write', run: (o) => this.core.ledgerRetire(o) },
+    ledger_retire: { gate: 'write', run: (o) => this.core.shop.ledgerRetire(o) },
     // the decor caps' kept counts against the rows' (`fix`: the rows' taken)
-    decorcheck: { gate: 'write', run: (o) => this.core.decorCheck(o) },
+    decorcheck: { gate: 'write', run: (o) => this.core.books.decorCheck(o) },
     // the shared money (finance.ts)
     fincheck: { gate: 'write', run: (o) => ({ ok: true, ...this.core.fin.check(o.ack === true) }) },
     load: {
@@ -662,7 +662,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
         return r;
       }
     },
-    dump: { gate: 'write', run: (o) => ({ rev: this.core.rev(), ...this.core.dumpPage(o) }) },
+    dump: { gate: 'write', run: (o) => ({ rev: this.core.rev(), ...this.core.dumper.dumpPage(o) }) },
     // the custom foods' pictures (img.ts), トレイル's photos' (img.ts HIKE)
     imgdump: { gate: 'read', quiet: true, run: (o) => this.core.imgDump(o) },
     imgload: { gate: 'write', run: (o) => this.core.imgLoad('food', o) },

@@ -114,8 +114,8 @@ describe('the shared field in the record', () => {
     expect(sell('G', 'goods:tomato-start', 1)).toEqual({ ok: true });
     expect(sell('A', 'goods:tomato-start', 1)).toEqual(refused('pocket short'));
     expect(farm('A', dig(P1))).toEqual(refused('farm empty')); // empty
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'same' });
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('two planting one plot: the first in the record keeps it, the second keeps its start', () => {
@@ -215,19 +215,19 @@ describe('the shared field in the record', () => {
     farm('B', harvest(P1), water(P2));
     now += 3 * DAY;
     farm('G', harvest(P2), dig(P1));
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'same' });
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('shopcheck folds anew: a stored field gone wrong is found and mended', () => {
     starts('A', 'tomato', 2);
     farm('A', plant(P1), plant(P2));
     sqlOf().exec("UPDATE ledger SET v = ? WHERE who = 'F'", JSON.stringify([[P1, { c: 'tomato', t: 0 }]]));
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'differs' });
-    expect(store.ledgerCheck().drift).toMatchObject([{ part: 'field', keys: [P1, P2] }]);
-    expect(store.shopCheck({ fix: true })).toMatchObject({ farm: 'differs' });
-    expect(store.shopCheck()).toMatchObject({ farm: 'same' });
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'differs' });
+    expect(store.shop.ledgerCheck().drift).toMatchObject([{ part: 'field', keys: [P1, P2] }]);
+    expect(store.shop.shopCheck({ fix: true })).toMatchObject({ farm: 'differs' });
+    expect(store.shop.shopCheck()).toMatchObject({ farm: 'same' });
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
     expect(farm('A', plant(P2))).toEqual(refused('farm taken')); // taken
   });
 
@@ -238,8 +238,8 @@ describe('the shared field in the record', () => {
     expect(farm('A', harvest(P1))).toEqual({ ok: true });
     expect(farm('B', water(P1))).toEqual({ ok: true });
     expect(plot(P1)).toMatchObject({ r: true, w: true, by: 'A' });
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'same' });
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('a plant harvested before `by` (none in the stored field) is found, and mended by shopcheck’s fix', () => {
@@ -250,11 +250,11 @@ describe('the shared field in the record', () => {
     farm('A', water(P1));
     sqlOf().exec("UPDATE ledger SET v = json_remove(v, '$[0][1].by') WHERE who = 'F'");
     expect(plot(P1).by).toBeUndefined();
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'differs' });
-    expect(store.ledgerCheck().drift).toMatchObject([{ part: 'field', keys: [P1] }]);
-    expect(store.shopCheck({ fix: true })).toMatchObject({ farm: 'differs' });
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'same' });
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'differs' });
+    expect(store.shop.ledgerCheck().drift).toMatchObject([{ part: 'field', keys: [P1] }]);
+    expect(store.shop.shopCheck({ fix: true })).toMatchObject({ farm: 'differs' });
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
     expect(plot(P1)).toMatchObject({ r: true, w: true, by: 'B' });
   });
 
@@ -281,8 +281,8 @@ describe('the shared field in the record', () => {
       [P3, { c: 'potato', t: T0 + 2000 + FARM.growMs }]
     ] });
     expect(sqlOf().exec("SELECT k FROM meta WHERE k = 'farm' OR k LIKE 'farm|%'").toArray().map((r) => r.k)).toEqual(['farm|t6h']);
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'same' });
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
     // B's potato, ripe by the new rule, A harvests it
     expect(farm('A', harvest(P3))).toEqual({ ok: true });
     expect(sell('A', 'goods:potato', 1)).toEqual({ ok: true });
@@ -290,7 +290,7 @@ describe('the shared field in the record', () => {
     const seq = snap().field.seq;
     start();
     expect(snap().field.seq).toBe(seq);
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
   });
 
   it('a rollback to the old relay, then forward: its key found at the start, its rows folded in, so its dig stands', () => {
@@ -304,20 +304,20 @@ describe('the shared field in the record', () => {
     expect(snap().field.seq).toBe(seq + 1);
     expect(field().size).toBe(0);
     expect(farm('A', harvest(P1))).toEqual(refused('farm empty'));
-    expect(store.shopCheck()).toMatchObject({ farm: 'same' });
+    expect(store.shop.shopCheck()).toMatchObject({ farm: 'same' });
   });
 
   it('a load: the dump’s field of the old shape skipped, the field folded from the loaded rows', () => {
     starts('A', 'tomato', 2);
     farm('A', plant(P1), plant(P2));
-    const dump = store.dump().rows as Record<string, unknown[][]>;
+    const dump = store.dumper.dump().rows as Record<string, unknown[][]>;
     const ledger = dump.ledger.map((r) => (r[0] === 'F' ? ['F', 'field', 3, r[3], JSON.stringify({ p: [], n: {} })] : r));
     const want = snap().field.v;
     db = memSql();
     start();
     expect(store.load({ rows: { ...dump, ledger } })).toMatchObject({ ok: true });
     expect(snap().field.v).toEqual(want);
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
   });
 
   it('old farm_water rows: carried by the snapshot and the dump as any row, never a phone’s, deleted by the prune with the island days before yesterday', () => {
@@ -332,17 +332,17 @@ describe('the shared field in the record', () => {
     expect(send('A', 'farm_water', { p: P1, date: D })).toEqual({ ok: false, error: 'bad_request' });
     now += 2 * DAY; // D2: D1 yesterday
     island('A', D1);
-    const before = store.dump().rows;
-    expect(store.islandPrune(true)).toEqual({ old: 3, deleted: 0, more: false });
-    expect(store.islandPrune(false, 1)).toEqual({ old: 1, deleted: 1, more: true });
-    expect(store.islandPrune()).toEqual({ old: 2, deleted: 2, more: false });
-    expect(store.islandPrune()).toEqual({ old: 0, deleted: 0, more: false });
-    const after = store.dump().rows;
+    const before = store.dumper.dump().rows;
+    expect(store.shop.islandPrune(true)).toEqual({ old: 3, deleted: 0, more: false });
+    expect(store.shop.islandPrune(false, 1)).toEqual({ old: 1, deleted: 1, more: true });
+    expect(store.shop.islandPrune()).toEqual({ old: 2, deleted: 2, more: false });
+    expect(store.shop.islandPrune()).toEqual({ old: 0, deleted: 0, more: false });
+    const after = store.dumper.dump().rows;
     const gone = (r: unknown[]) => r[3] === 'farm_water' || (r[3] === 'island' && JSON.parse(r[4] as string).date < D1);
     expect(after.metrics).toEqual(before.metrics);
     expect(after.events).toEqual(before.events.filter((r) => !gone(r)));
     expect(typed('island').map((d) => d.date)).toEqual([D1]);
-    expect(store.shopCheck()).toEqual({ ok: true, farm: 'same' });
+    expect(store.shop.shopCheck()).toEqual({ ok: true, farm: 'same' });
   });
 
   // 2026-11-25 (the user: "planted, it was removed and I was told to try again, over and over"): a phone whose cache

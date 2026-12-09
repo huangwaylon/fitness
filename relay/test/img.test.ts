@@ -77,7 +77,7 @@ describe('POST /img and GET /img/<id>', () => {
     });
     expect((await get('0'.repeat(32))).status).toBe(404);
     expect((await get('../etc')).status).toBe(404);
-    expect(store.counts().img).toBe(2);
+    expect(store.dumper.counts().img).toBe(2);
     // the log: sizes, times, outcomes; never the id
     expect(logged.map((e) => [e.role, e.d])).toEqual([['A', { ms: 0, inB: b.length, ok: true }], ['A', { ms: 0, inB: b.length, ok: true, dup: true }], ['G', { ms: 0, inB: expect.any(Number), ok: true }]]);
     expect(JSON.stringify(logged)).not.toContain(id);
@@ -103,7 +103,7 @@ describe('POST /img and GET /img/<id>', () => {
       const res = await r;
       expect([res.status, await res.json()]).toEqual([st, { ok: false, error }]);
     }
-    expect(store.counts().img).toBe(0);
+    expect(store.dumper.counts().img).toBe(0);
   });
 
   it('a role\'s uploads a day are capped (the log object\'s caps), and a person keeps IMG_LIVE_MAX', async () => {
@@ -171,7 +171,7 @@ describe('the record\'s pictures', () => {
     const page = store.imgDump({});
     expect(page).toMatchObject({ ok: true, img: expect.any(Array) });
     expect((page.img as unknown[]).length).toBe(2);
-    const text = JSON.parse([...store.dumpText()].join('')) as { rows: { img: unknown[][] } };
+    const text = JSON.parse([...store.dumper.dumpText()].join('')) as { rows: { img: unknown[][] } };
     expect(text.rows.img).toEqual(page.img);
     const db2 = memSql();
     const fresh = new StoreCore({ sql: db2.sql, tx: db2.tx, keys, now: () => now, notify: () => {} });
@@ -189,7 +189,7 @@ describe('the record\'s pictures', () => {
     const dry = await store.imgSet({ who: 'B', custom: 'mpic0005', data, ig: true, dry: true });
     expect(dry).toMatchObject({ ok: true, dry: true, bytes: b.length, type: 'image/jpeg' });
     expect(JSON.stringify(dry)).not.toContain(img);
-    expect(store.counts().img).toBe(0);
+    expect(store.dumper.counts().img).toBe(0);
     expect(await store.imgSet({ who: 'B', custom: 'mnone001', data })).toMatchObject({ ok: false, error: 'bad_request' });
     expect(await store.imgSet({ who: 'B', custom: 'mpic0005', data: b64(jpeg({ app1: true })) })).toMatchObject({ ok: false, detail: 'exif' });
     notices = [];

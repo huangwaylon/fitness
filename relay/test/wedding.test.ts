@@ -342,7 +342,7 @@ describe('the wedding board in the record', () => {
       send('B', 'wnote', { at: at(), md: 'B', base: n0.at });
       send('A', 'wnote', { at: at(), md: 'A', base: n0.at });
       const before = book();
-      const dumped = store.dump().rows.events;
+      const dumped = store.dumper.dump().rows.events;
       db = memSql();
       store = open();
       expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: dumped.length, skipped: 0 });

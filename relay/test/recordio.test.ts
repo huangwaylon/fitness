@@ -25,14 +25,14 @@ function record() {
   // the admin ops the tool calls, as storeObject.ts dispatches them; the reply through JSON (as over the wire)
   const call = async (body: object): Promise<Record<string, unknown>> => {
     const o = body as Record<string, unknown>;
-    const r = o.op === 'dump' ? { rev: store.rev(), ...store.dumpPage(o) } : o.op === 'imgdump' ? store.imgDump(o) : o.op === 'load' ? store.load(o) : o.op === 'imgload' ? await store.imgLoad('food', o) : { ok: false };
+    const r = o.op === 'dump' ? { rev: store.rev(), ...store.dumper.dumpPage(o) } : o.op === 'imgdump' ? store.imgDump(o) : o.op === 'load' ? store.load(o) : o.op === 'imgload' ? await store.imgLoad('food', o) : { ok: false };
     return JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
   };
   return { box, db, store, send, call };
 }
 
 /** The ledger as everyone reads it: the wallets, each part, the field, the check. */
-const state = (s: StoreCore) => ({ wallets: s.wallets(), ledger: s.ledgerRead(), check: s.ledgerCheck().drift, field: (s.handle({ key: KEY_A, action: 'snapshot' }, 10) as Record<string, any>).field?.v });
+const state = (s: StoreCore) => ({ wallets: s.shop.wallets(), ledger: s.shop.ledgerRead(), check: s.shop.ledgerCheck().drift, field: (s.handle({ key: KEY_A, action: 'snapshot' }, 10) as Record<string, any>).field?.v });
 
 describe('a dump by the record tool loads back with its stored ledger', () => {
   const live = () => {
@@ -46,7 +46,7 @@ describe('a dump by the record tool loads back with its stored ledger', () => {
     expect(t.send('A', 'buy_starts', { crop: 'tomato', n: 2, v: 2 * FARM.startBuy }).ok).toBe(true);
     expect(t.send('A', 'farm', { ops: [{ o: 'plant', p: 'fd:f.0.0', c: 'tomato', src: 'start' }] }).ok).toBe(true);
     // the record keeps the stored ledger alone from here (prod since 2026-11-27): the shop's and farm rows gone
-    expect(t.store.ledgerRetire({ confirm: 'retire-ledger-rows' })).toMatchObject({ ok: true });
+    expect(t.store.shop.ledgerRetire({ confirm: 'retire-ledger-rows' })).toMatchObject({ ok: true });
     t.box.now += 3 * 86_400_000;
     t.send('B', 'tally', { date: '2026-12-04', counts: { 'bug:common-butterfly': 2 } });
     expect(t.send('B', 'sell', { species: 'bug:common-butterfly', n: 1, v: K }).ok).toBe(true);
@@ -59,15 +59,15 @@ describe('a dump by the record tool loads back with its stored ledger', () => {
     expect(want.check).toEqual([]);
     expect(Object.keys(want.wallets)).toEqual(expect.arrayContaining(['A', 'B']));
     const dump = JSON.parse(JSON.stringify(await dumpVia(t.call, () => {}, 2))) as { rows: DumpRows };
-    expect(dumpCounts(dump.rows)).toMatchObject({ ledger: t.store.counts().ledger, ledger_log: t.store.counts().ledger_log });
+    expect(dumpCounts(dump.rows)).toMatchObject({ ledger: t.store.dumper.counts().ledger, ledger_log: t.store.dumper.counts().ledger_log });
     expect(dump.rows.ledger_only).toHaveLength(1);
     const u = record();
     await loadVia(u.call, dump.rows, () => {}, 1);
     expect(state(u.store)).toEqual(want);
-    expect(u.store.counts()).toMatchObject({ ledger: t.store.counts().ledger, ledger_log: t.store.counts().ledger_log, events: t.store.counts().events });
+    expect(u.store.dumper.counts()).toMatchObject({ ledger: t.store.dumper.counts().ledger, ledger_log: t.store.dumper.counts().ledger_log, events: t.store.dumper.counts().events });
     // and the restored record goes on as the live one would
     expect(u.send('B', 'sell', { species: 'bug:common-butterfly', n: 1, v: K }).ok).toBe(true);
-    expect(u.store.ledgerCheck().drift).toEqual([]);
+    expect(u.store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('a dump from before the mark (no ledger_only): inferred from its newest row, the ledger kept as it was', async () => {
@@ -85,7 +85,7 @@ describe('a dump by the record tool loads back with its stored ledger', () => {
   it('the dump the backup writes (dumpText) loads back the same', async () => {
     const t = live();
     const want = state(t.store);
-    const d = JSON.parse([...t.store.dumpText(2)].join('')) as { rows: DumpRows };
+    const d = JSON.parse([...t.store.dumper.dumpText(2)].join('')) as { rows: DumpRows };
     const u = record();
     await loadVia(u.call, d.rows, () => {}, 2);
     expect(state(u.store)).toEqual(want);

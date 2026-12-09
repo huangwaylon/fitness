@@ -65,12 +65,12 @@ describe('a decor op’s reads (O6)', () => {
     expect(decor({ sc: 't', id: 'dpiece000', at: T0 + 9e6, rm: true })).toEqual({ ok: true });
     expect(decor({ sc: 't', id: 'dpiece001', at: T0 + 9e6, lt: 0 })).toEqual({ ok: true });
     expect(decor({ id: 'dlantern01', at: T0 + 9e6, item: 'stone-lantern', x: 10, z: 10, f: 0, p: T0 })).toEqual({ ok: true });
-    expect(store.decorCheck()).toEqual({ ok: true, kept: { '': 1, t: 39, u: 0, v: 0, o: 1000 }, counted: { '': 1, t: 39, u: 0, v: 0, o: 1000 } });
+    expect(store.books.decorCheck()).toEqual({ ok: true, kept: { '': 1, t: 39, u: 0, v: 0, o: 1000 }, counted: { '': 1, t: 39, u: 0, v: 0, o: 1000 } });
     // a reset: everything before it void, the voided rows dropped (by their slots and `at`), counted again
     expect(decor({ sc: 'r', id: 'reset', at: T0 + 9e6 + 5 })).toEqual({ ok: true });
     expect(decor(obj('after', T0 + 9e6 + 6))).toEqual({ ok: true });
-    expect(store.decorCheck()).toMatchObject({ counted: { '': 1, t: 39, o: 1 }, kept: { o: 1 } });
-    expect(store.counts().events).toBeLessThan(60);
+    expect(store.books.decorCheck()).toMatchObject({ counted: { '': 1, t: 39, o: 1 }, kept: { o: 1 } });
+    expect(store.dumper.counts().events).toBeLessThan(60);
   }, 30_000);
 
   it('a load brings rows the counts never saw: within its batch they count, and afterwards they are counted again', () => {

@@ -168,7 +168,7 @@ describe('the meal log in the record', () => {
     log('G', 'fmeal061');
     store = open();
     expect(entries().map((e) => e.id)).toEqual(['fmeal060', 'fmeal061']);
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'food');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'food');
     expect(dumped).toHaveLength(2);
     db = memSql();
     store = open();
@@ -272,7 +272,7 @@ describe('the meal log in the record', () => {
   it('a repeat persists and loads back from a dump; someone else’s op in a load keeps only its id', () => {
     rep('A', 'rmeal040');
     store = open();
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'food_repeat');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'food_repeat');
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: 1 });
@@ -394,7 +394,7 @@ describe('the meal log in the record', () => {
     recipe('A', 'cmeal040');
     store = open();
     expect(recipes().map((r) => r.id)).toEqual(['cmeal040']);
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'food_recipe');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'food_recipe');
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: 1 });
@@ -506,7 +506,7 @@ describe('the meal log in the record', () => {
     custom('A', 'mmeal040');
     store = open();
     expect(customs().map((r) => r.id)).toEqual(['mmeal040']);
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'food_custom');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'food_custom');
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: 1 });

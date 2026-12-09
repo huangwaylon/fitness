@@ -124,7 +124,7 @@ describe('hikes in the record', () => {
     trk('A', 'hload001');
     hike('G', 'hload002', 'M2');
     const before = hikes();
-    const dumped = store.dump().rows.events;
+    const dumped = store.dumper.dump().rows.events;
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: dumped.length, skipped: 0 });

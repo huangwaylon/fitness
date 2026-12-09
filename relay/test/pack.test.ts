@@ -218,7 +218,7 @@ describe('the packing list in the record', () => {
     send('A', 'trip_note', { trip: 'okinawa', at: at(), v: { ref: 'R1' } });
     store = open();
     expect(names()).toContain('のこる');
-    const dumped = store.dump().rows.events;
+    const dumped = store.dumper.dump().rows.events;
     expect(dumped).toHaveLength(3);
     db = memSql();
     store = open();

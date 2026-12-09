@@ -84,7 +84,7 @@ beforeEach(() => {
 describe('the paged snapshot', () => {
   const load = () => {
     const y = year('2026-08-01', 40);
-    store.import(y);
+    store.dumper.import(y);
     return y;
   };
 
@@ -143,11 +143,11 @@ describe('the paged snapshot', () => {
   it('the paged dump is the dump, the audit on its first page', () => {
     load();
     a('ingest', { dates: 'Oct 1, 2026', steps: '5' });
-    const whole = store.dump().rows;
+    const whole = store.dumper.dump().rows;
     const rows = { metrics: [] as unknown[][], events: [] as unknown[][], uploads: [] as unknown[][], share: [] as unknown[][], share_visit: [] as unknown[][], places: [] as unknown[][], ledger: [] as unknown[][], ledger_log: [] as unknown[][], ledger_only: [] as unknown[][], fin_log: [] as unknown[][] };
     let after: string | undefined, pages = 0;
     do {
-      const r = store.dumpPage({ limit: 1500, ...(after ? { after } : {}) });
+      const r = store.dumper.dumpPage({ limit: 1500, ...(after ? { after } : {}) });
       if (!r.ok) throw new Error('refused');
       for (const k of ['metrics', 'events', 'uploads', 'share', 'share_visit', 'places', 'ledger', 'ledger_log', 'ledger_only', 'fin_log'] as const) rows[k].push(...r.rows[k]);
       after = r.next;
@@ -155,11 +155,11 @@ describe('the paged snapshot', () => {
     } while (after);
     expect(rows).toEqual(whole);
     expect(pages).toBeGreaterThan(2);
-    expect(store.dumpPage({ limit: 0 })).toEqual({ ok: false, error: 'bad_request' });
+    expect(store.dumper.dumpPage({ limit: 0 })).toEqual({ ok: false, error: 'bad_request' });
     // paged by default (O7): at most SNAPSHOT_PAGE_MAX rows a reply, `all` the whole at once
-    const first = store.dumpPage({}) as { rows: { metrics: unknown[]; events: unknown[] }; next?: string };
-    expect(first.rows.metrics.length + first.rows.events.length).toBe(Math.min(SNAPSHOT_PAGE_MAX, store.counts().metrics + store.counts().events));
-    expect(store.dumpPage({ all: true })).toEqual({ ok: true, ...store.dump() });
-    expect(store.dumpPage({ after: 'x', limit: 5 })).toEqual({ ok: false, error: 'bad_request' });
+    const first = store.dumper.dumpPage({}) as { rows: { metrics: unknown[]; events: unknown[] }; next?: string };
+    expect(first.rows.metrics.length + first.rows.events.length).toBe(Math.min(SNAPSHOT_PAGE_MAX, store.dumper.counts().metrics + store.dumper.counts().events));
+    expect(store.dumper.dumpPage({ all: true })).toEqual({ ok: true, ...store.dumper.dump() });
+    expect(store.dumper.dumpPage({ after: 'x', limit: 5 })).toEqual({ ok: false, error: 'bad_request' });
   });
 });

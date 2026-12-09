@@ -365,7 +365,7 @@ describe('integrity: the nightly check', () => {
     store.fin.check();
     expect(JSON.stringify(logged)).not.toMatch(/e3|777|778|lunch|Dining/);
     // the head: the dump's metadata
-    expect(store.dumpPage({ limit: 10 })).toMatchObject({ finHead: { seq: log().at(-1)!.seq, h: expect.stringMatching(/^[0-9a-f]{8}$/) } });
+    expect(store.dumper.dumpPage({ limit: 10 })).toMatchObject({ finHead: { seq: log().at(-1)!.seq, h: expect.stringMatching(/^[0-9a-f]{8}$/) } });
   });
 
   it('the digest is SHA-256 over the rows in seq order (an outside copy can recompute it)', () => {
@@ -376,7 +376,7 @@ describe('integrity: the nightly check', () => {
 
 describe('verify-dump: a dump\'s money checked offline (finDumpCheck)', () => {
   type Dump = { finHead?: { seq: number; h: string }; rows: Record<string, unknown[][]> };
-  const dumped = (): Dump => JSON.parse(JSON.stringify(store.dumpPage({ all: true })));
+  const dumped = (): Dump => JSON.parse(JSON.stringify(store.dumper.dumpPage({ all: true })));
   beforeEach(() => {
     a('events', { events: [ev('dk1-0', 'fin_e', entry('e1'), 'dk1'), ev('dk1-1', 'fin_e', entry('e2'), 'dk1')] });
     b('event', ev('p3', 'fin_e', entry('e1', { amt: 1200 })));
@@ -424,7 +424,7 @@ describe('SHA-256 fed in pieces', () => {
 describe('load: a seq clash is skipped and counted', () => {
   it('the same rows again: nothing, no clash; a seq held with other content: a clash, never written over; a dump from before g', () => {
     a('events', { events: [ev('dk1-0', 'fin_e', entry('e1'), 'dk1'), ev('dk1-1', 'fin_e', entry('e2'), 'dk1')] });
-    const rows = store.dump().rows.fin_log!;
+    const rows = store.dumper.dump().rows.fin_log!;
     expect(rows[0]).toEqual([1, expect.any(String), 'A', 'fin_e', 'e1', null, JSON.stringify(entry('e1')), 'dk1-0']);
     expect(store.load({ rows: { fin_log: rows } })).toMatchObject({ ok: true, fin_log: 0, skipped: 0, fin_clash: 0 });
     const changed = [1, rows[0][1], 'A', 'fin_e', 'e1', null, JSON.stringify(entry('e1', { amt: 9 })), 'dk1-0'];
@@ -435,7 +435,7 @@ describe('load: a seq clash is skipped and counted', () => {
     const db2 = memSql();
     const s2 = new StoreCore({ sql: db2.sql, tx: db2.tx, keys: KEYS, now: () => now, notify: () => {} });
     expect(s2.load({ rows: { fin_log: [...rows.map((r) => r.slice(0, 7)), [3, rows[0][1], 'B', 'fin_e', 'e3', null, '{}', 7]] } })).toMatchObject({ fin_log: 2, skipped: 1, fin_clash: 0 });
-    expect(s2.dump().rows.fin_log!.map((r) => r[7])).toEqual([null, null]);
+    expect(s2.dumper.dump().rows.fin_log!.map((r) => r[7])).toEqual([null, null]);
   });
 });
 

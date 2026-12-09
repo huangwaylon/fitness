@@ -65,7 +65,7 @@ import { StoreBase, type HeldRow, type Reply, type StoreIO } from './storeBase.t
 import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
-import { StoreDump, IMG_DUMP_PAGE, type ImportResult } from './storeDump.ts';
+import { StoreDump, IMG_DUMP_PAGE } from './storeDump.ts';
 import { LOAD_TABLES, type ImportRows } from './dumpTables.ts';
 import { type Bind, fail, type Rec, type Sql } from './sql.ts';
 import { WindowCounter } from './limit.ts';
@@ -125,9 +125,12 @@ export class StoreCore {
 
   private readonly io: StoreIO;
   private readonly base: StoreBase;
-  private readonly books: StoreBooks;
-  private readonly shop: StoreShop;
-  private readonly dumper: StoreDump;
+  /** The per-feature rules (storeBooks.ts): the ops judged against their slots, the caps' counts; `decorcheck`. */
+  readonly books: StoreBooks;
+  /** The shop and the stored ledger's writes (storeShop.ts): the field, the wallets, the checks and prunes. */
+  readonly shop: StoreShop;
+  /** The load and the dump (storeDump.ts): `load`, `counts`, `dump`, the backup's text. */
+  readonly dumper: StoreDump;
   /** 共有リンク (share.ts): the members' actions, the visitor's read, the sweep. */
   readonly share: ShareCore;
   /** 行きたい場所 (places.ts): the list's rows, the ticks' writes, `GET /places`. */
@@ -999,11 +1002,6 @@ export class StoreCore {
 
   // ---------------------------------------------------------------- its parts' admin reads and ops
 
-  /** The items as the record holds them (やること's reminders: pusher.ts). */
-  todoItems(): ReturnType<StoreBooks['todoItems']> {
-    return this.books.todoItems();
-  }
-
   /** The admin's `todo_migrate {dry?}` (docs/todo.md "The move from lists"): every list of the old shape made one item
    *  under its id (todoMigrate.ts), the lists' and their items' rows deleted, in one transaction; nothing of the old
    *  shape left, a second run changes nothing. Counts only (never a text); `dry`: counted, nothing written. The phones
@@ -1037,77 +1035,9 @@ export class StoreCore {
     }
     return r;
   }
-  /** The admin's `decorcheck` (storeBooks.ts). */
-  decorCheck(o: Rec = {}): Record<string, unknown> {
-    return this.books.decorCheck(o);
-  }
   /** The held values (the admin's `held {person?}`), oldest first. */
   heldRows(person?: string): HeldRow[] {
     return this.base.heldRows(person);
-  }
-  /** The admin's `shopcheck {fix?}` (storeShop.ts). */
-  shopCheck(o: Rec = {}): Record<string, unknown> {
-    return this.shop.shopCheck(o);
-  }
-  /** The admin's `wallet` (storeShop.ts). */
-  wallets(): Record<string, unknown> {
-    return this.shop.wallets();
-  }
-  /** The admin's `adjust {id, who, v, note}` (storeShop.ts). */
-  adjust(o: Rec): Record<string, unknown> {
-    return this.shop.adjust(o);
-  }
-  /** The admin's `walletset {id, who, h, note}` (storeShop.ts). */
-  walletSet(o: Rec): Record<string, unknown> {
-    return this.shop.walletSet(o);
-  }
-  /** The daily check of the stored ledgers (storeShop.ts). */
-  ledgerCheck(): ReturnType<StoreShop['ledgerCheck']> {
-    return this.shop.ledgerCheck();
-  }
-  /** The admin's `ledger_retire` (storeShop.ts). */
-  ledgerRetire(o: Rec): Record<string, unknown> {
-    return this.shop.ledgerRetire(o);
-  }
-  /** The nightly prune of the shop's rows (storeShop.ts). */
-  ledgerPrune(...a: Parameters<StoreShop['ledgerPrune']>): ReturnType<StoreShop['ledgerPrune']> {
-    return this.shop.ledgerPrune(...a);
-  }
-  /** The admin's `ledger` and `ledgerlog` (storeShop.ts). */
-  ledgerRead(o: Rec = {}): Record<string, unknown> {
-    return this.shop.ledgerRead(o);
-  }
-  /** The daily prune of the island days (storeShop.ts). */
-  islandPrune(...a: Parameters<StoreShop['islandPrune']>): ReturnType<StoreShop['islandPrune']> {
-    return this.shop.islandPrune(...a);
-  }
-  /** Rows that already have their `at` (storeDump.ts import). */
-  import(rows: ImportRows): ImportResult {
-    return this.dumper.import(rows);
-  }
-  /** Row counts per table (the import's check, the runbook). */
-  counts(): Record<string, number> {
-    return this.dumper.counts();
-  }
-  /** Every row, as `load` takes them (storeDump.ts). */
-  dump(): ReturnType<StoreDump['dump']> {
-    return this.dumper.dump();
-  }
-  /** The dump as text, a page of rows at a time (storeDump.ts; the backup, archive.ts). */
-  dumpText(page?: number): Generator<string> {
-    return this.dumper.dumpText(page);
-  }
-  /** The admin's `dump {limit?, after?, all?}` (storeDump.ts). */
-  dumpPage(o: Rec): ReturnType<StoreDump['dumpPage']> {
-    return this.dumper.dumpPage(o);
-  }
-  /** Every row after `since` ('' = all), in `at` order (storeRows.ts). */
-  rowsSince(since: string): SnapshotRows {
-    return rowsSince(this.io.sql, since);
-  }
-  /** A page of the rows after `since` (storeRows.ts). */
-  rowsPage(since: string, after: Cursor | null, limit: number): { rows: SnapshotRows; next: string | null } {
-    return rowsPage(this.io.sql, since, after, limit);
   }
 }
 

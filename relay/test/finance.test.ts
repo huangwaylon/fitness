@@ -428,15 +428,15 @@ describe('fin_log: append-only, in the op’s transaction', () => {
   it('is in the dump and the dump text, and a load of the dump into an empty record brings it back (idempotent)', () => {
     a('event', ev('a1', 'fin_e', entry('e1')));
     a('event', ev('a2', 'fin_e', entry('e1', { del: T0 })));
-    const dump = store.dump().rows;
+    const dump = store.dumper.dump().rows;
     expect(dump.fin_log).toHaveLength(2);
-    expect(JSON.parse([...store.dumpText()].join('')).rows.fin_log).toEqual(dump.fin_log);
-    expect((store.dumpPage({ limit: 1 }) as any).rows.fin_log).toEqual(dump.fin_log);
+    expect(JSON.parse([...store.dumper.dumpText()].join('')).rows.fin_log).toEqual(dump.fin_log);
+    expect((store.dumper.dumpPage({ limit: 1 }) as any).rows.fin_log).toEqual(dump.fin_log);
     const db2 = memSql();
     const s2 = new StoreCore({ sql: db2.sql, tx: db2.tx, keys: KEYS, now: () => now, notify: () => {} });
     expect(s2.load({ rows: dump })).toMatchObject({ ok: true, fin_log: 2, counts: expect.objectContaining({ fin_log: 2 }) });
     expect(s2.load({ rows: dump })).toMatchObject({ ok: true, fin_log: 0 });
-    expect(s2.dump().rows.fin_log).toEqual(dump.fin_log);
+    expect(s2.dumper.dump().rows.fin_log).toEqual(dump.fin_log);
     expect(s2.fin.check()).toMatchObject({ drift: false, n: 0 });
   });
 
@@ -866,7 +866,7 @@ describe('a record at schema 16 (dump-shaped lines, memos without the Visa prefi
     expect(s1.fin.linksTo('e1').map((l) => l.line.id)).toEqual([idOf(1)]);
     expect(s1.fin.check()).toMatchObject({ n: 3, drift: false, digest: true, slots: 0, bad: 0, links: { multi: 0, disagree: 0, amt: 0 } });
     // its dump into an empty record (a restore): the same, clean
-    const dump = s1.dumpPage({ all: true }) as { rows: Record<string, unknown> };
+    const dump = s1.dumper.dumpPage({ all: true }) as { rows: Record<string, unknown> };
     store.load({ rows: dump.rows });
     expect(store.fin.check()).toMatchObject({ n: 3, drift: false, digest: true, slots: 0, links: { multi: 0, disagree: 0, amt: 0 } });
     // the desk on it: a line's memo and decision change; its entry held (no readable line links it again; its payer kept)

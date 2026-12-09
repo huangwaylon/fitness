@@ -57,7 +57,7 @@ describe('the pusher', () => {
 
   const make = (v: Vapid | null = vapid) => new Pusher({
     sql: db.sql, now: () => now, vapid: v, deps: () => ({ hosts: ['web.push.apple.com'], fetch: svc.fetch }),
-    todos: () => store.todoItems(), log: (l, d) => lines.push([l, d])
+    todos: () => store.books.todoItems(), log: (l, d) => lines.push([l, d])
   });
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

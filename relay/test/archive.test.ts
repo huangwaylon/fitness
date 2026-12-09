@@ -105,7 +105,7 @@ describe('the dump', () => {
     // record.ts dump (scripts/record/io.ts dumpVia): the pages put together, then the pictures' pages
     const call = async (o: object) => {
       const q = o as Record<string, unknown>;
-      return JSON.parse(JSON.stringify(q.op === 'dump' ? { rev: store.rev(), ...store.dumpPage(q) } : store.imgDump(q))) as Record<string, unknown>;
+      return JSON.parse(JSON.stringify(q.op === 'dump' ? { rev: store.rev(), ...store.dumper.dumpPage(q) } : store.imgDump(q))) as Record<string, unknown>;
     };
     const d = (await dumpVia(call, () => {}, 7)) as { rev: string; finHead?: unknown; rows: Record<string, unknown[]> };
     const { rows, rev } = d, finHead = d.finHead ?? null;
@@ -114,7 +114,7 @@ describe('the dump', () => {
     expect(head.h).toMatch(/^[0-9a-f]{8}$/);
     const tool = `${JSON.stringify({ ok: true, rev, ...(finHead ? { finHead } : {}), rows })}\n`;
     const before = db.db.prepare('SELECT total_changes() AS n').get() as { n: number };
-    for (const page of [1, 3, 2000]) expect([...store.dumpText(page)].join('')).toBe(tool);
+    for (const page of [1, 3, 2000]) expect([...store.dumper.dumpText(page)].join('')).toBe(tool);
     expect(tool).toContain('"uploads":[["');
     expect((db.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n).toBe(before.n);
   });
@@ -125,12 +125,12 @@ describe('the dump', () => {
     const metrics = Array.from({ length: 10 }, (_, i) => [new Date(now + i * 1000).toISOString(), 'A', `2026-10-${10 + i}`, 'steps', i]);
     store.load({ rows: { metrics, events: [] } });
     now += H;
-    const it = store.dumpText(4);
+    const it = store.dumper.dumpText(4);
     const head = [it.next().value, it.next().value];
     store.load({ rows: { metrics: [[new Date(now).toISOString(), 'B', '2026-10-31', 'steps', 99]], events: [] } });
     const d = JSON.parse(head.join('') + [...it].join('')) as { rows: { metrics: unknown[][] } };
     expect(d.rows.metrics.map((r) => r[4])).toEqual([...metrics.map((r) => r[4]), 99]);
-    const it2 = store.dumpText(4);
+    const it2 = store.dumper.dumpText(4);
     it2.next();
     store.bumpRev();
     expect(() => [...it2]).toThrow(expect.objectContaining({ name: 'epoch' }));

@@ -552,10 +552,10 @@ describe('the record', () => {
     const store = new StoreCore({ sql: a.sql, tx: a.tx, keys: {}, now: () => now, notify: () => {} });
     store.places.apply(fixtureItems(), true);
     store.places.setCats([{ id: fixtureItems()[0].id, cat: '麺', sub: 'うどん', src: 'rule' }]);
-    expect(store.counts().places).toBe(24);
-    const rows = store.dump().rows;
+    expect(store.dumper.counts().places).toBe(24);
+    const rows = store.dumper.dump().rows;
     expect(rows.places).toHaveLength(24);
-    const text = [...store.dumpText(5)].join('');
+    const text = [...store.dumper.dumpText(5)].join('');
     expect((JSON.parse(text) as { rows: { places: unknown[] } }).rows.places).toEqual(rows.places);
     const b = memSql();
     const fresh = new StoreCore({ sql: b.sql, tx: b.tx, keys: {}, now: () => now, notify: () => {} });
@@ -571,7 +571,7 @@ describe('the record', () => {
     const c = memSql();
     const was = new StoreCore({ sql: c.sql, tx: c.tx, keys: {}, now: () => now, notify: () => {} });
     expect(was.load({ rows: { places: rows.places.map((r) => osm(r as unknown[])) } })).toMatchObject({ ok: true, places: 24 });
-    expect(was.dump().rows.places).toEqual(rows.places);
+    expect(was.dumper.dump().rows.places).toEqual(rows.places);
     const d = memSql();
     const older = new StoreCore({ sql: d.sql, tx: d.tx, keys: {}, now: () => now, notify: () => {} });
     expect(older.load({ rows: { places: rows.places.map((r) => osm(r as unknown[]).slice(0, -3)) } })).toMatchObject({ ok: true, places: 24 });
@@ -582,10 +582,10 @@ describe('the record', () => {
     const old = new StoreCore({ sql: m.sql, tx: m.tx, keys: {}, now: () => now, notify: () => {} });
     m.db.exec('DROP TABLE places');
     m.db.exec("UPDATE meta SET v = '7' WHERE k = 'schema_v'");
-    expect(old.counts).toBeDefined();
+    expect(old.dumper.counts).toBeDefined();
     const s = new StoreCore({ sql: m.sql, tx: m.tx, keys: {}, now: () => now, notify: () => {} });
     expect(s.schemaV()).toBe(SCHEMA_V);
-    expect(s.counts().places).toBe(0);
+    expect(s.dumper.counts().places).toBe(0);
   });
   it('step 9: a record at step 8 migrates, its rows kept', () => {
     const m = memSql();
@@ -624,7 +624,7 @@ describe('the record', () => {
     old.places.apply(fixtureItems(), true);
     const [id] = old.places.ids()[0];
     old.places.setDetails({ rows: [[id, { at: 1, hours: null }]] });
-    const before = old.dump().rows.places;
+    const before = old.dumper.dump().rows.places;
     for (const c of ['place_id TEXT', 'types TEXT', 'hours TEXT', 'oh TEXT', 'website TEXT', 'enriched_at INTEGER', 'src TEXT']) m.db.exec(`ALTER TABLE places ADD COLUMN ${c}`);
     m.db.exec("UPDATE places SET hours = 'x', src = 'osm'; UPDATE meta SET v = '11' WHERE k = 'schema_v'");
     const s = new StoreCore({ sql: m.sql, tx: m.tx, keys: {}, now: () => now, notify: () => {} });
@@ -632,7 +632,7 @@ describe('the record', () => {
     const cols = (m.db.prepare('PRAGMA table_info(places)').all() as { name: string }[]).map((r) => r.name);
     expect(cols).not.toContain('hours');
     expect(cols).toHaveLength(22);
-    expect(s.dump().rows.places).toEqual(before);
+    expect(s.dumper.dump().rows.places).toEqual(before);
     expect((m.db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'places' AND name LIKE 'places_%' ORDER BY name").all() as { name: string }[]).map((r) => r.name)).toEqual(['places_uncat', 'places_ver']);
   });
   it('the whole payload says the latest sync, though nothing changed (its cache by version and sync)', () => {

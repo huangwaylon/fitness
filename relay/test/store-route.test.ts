@@ -129,7 +129,7 @@ describe('/admin', () => {
     expect(reached).toBe(0);
     expect((await adminRoute(await signed('{"rows":{}}'), () => room, { KEY_A, KEY_B }, () => NOW)).status).toBe(400); // no op
     expect(await (await adminRoute(await signed('{"op":"load","rows":{"metrics":5}}'), () => room, { KEY_A, KEY_B }, () => NOW)).json()).toEqual({ ok: false, error: 'bad_request' });
-    expect(core.counts().metrics).toBe(1);
+    expect(core.dumper.counts().metrics).toBe(1);
   });
 
   it('a places_ingest (the pulled list, ~2 MB as JSON) passes the gate signed, never unsigned', async () => {

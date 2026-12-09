@@ -359,10 +359,10 @@ describe('the backup', () => {
     await read(a.token);
     await read(a.token, { ip: '198.51.100.3', ua: MAC, cc: 'US' });
     api(KEY_B, 'share_set', { id: b.id, off: true });
-    const dump = store.dump().rows;
+    const dump = store.dumper.dump().rows;
     expect(dump.share).toHaveLength(2);
     expect(dump.share_visit).toHaveLength(2);
-    const text = [...store.dumpText()].join('');
+    const text = [...store.dumper.dumpText()].join('');
     expect(JSON.parse(text).rows.share).toEqual(dump.share);
     expect(text).not.toContain('share_seen');
     expect(text).not.toContain('share_salt');
@@ -371,9 +371,9 @@ describe('the backup', () => {
     expect(fresh.load({ rows: { share: dump.share } })).toMatchObject({ ok: true, share: 2 });
     expect(fresh.load({ rows: { share_visit: dump.share_visit } })).toMatchObject({ ok: true, share_visit: 2 });
     expect(fresh.load({ rows: { share: dump.share, share_visit: dump.share_visit } })).toMatchObject({ ok: true, share: 0, share_visit: 0, skipped: 0 });
-    expect(fresh.dump().rows.share).toEqual(dump.share);
-    expect(fresh.dump().rows.share_visit).toEqual(dump.share_visit);
-    expect(fresh.counts()).toMatchObject({ share: 2, share_visit: 2 });
+    expect(fresh.dumper.dump().rows.share).toEqual(dump.share);
+    expect(fresh.dumper.dump().rows.share_visit).toEqual(dump.share_visit);
+    expect(fresh.dumper.counts()).toMatchObject({ share: 2, share_visit: 2 });
     // the restored link reads as it did (a restore to before a revocation would bring the link back: runbook §6)
     expect((await fresh.share.read({ t: a.token, self: false, ip: '1.1.1.1', ua: IPHONE, cc: 'JP' })).reply.ok).toBe(true);
     expect((await fresh.share.read({ t: b.token, self: false, ip: '1.1.1.1', ua: IPHONE, cc: 'JP' })).reply).toEqual(GONE);
@@ -384,7 +384,7 @@ describe('the backup', () => {
     // (a dump of 2026-12-08: fourteen columns, a trails share's picked trails last)
     const old = ['2'.repeat(16), 'b'.repeat(22), 'trails', 'all', '山', 'B', '2026-11-20T03:00:00.000Z', '2026-12-20T03:00:00.000Z', null, 3, 2, null, null, '[{"slug":"ono-yama"}]'];
     expect(store.load({ rows: { share: [old] } })).toMatchObject({ ok: true, share: 1, skipped: 0 });
-    expect(store.dump().rows.share).toEqual([old.slice(0, 13)]);
+    expect(store.dumper.dump().rows.share).toEqual([old.slice(0, 13)]);
   });
 });
 
@@ -399,7 +399,7 @@ describe('the migration', () => {
     const events = (m.db.prepare('SELECT count(*) AS n FROM events').get() as { n: number }).n;
     const s = new StoreCore({ sql: m.sql, tx: m.tx, keys, now: () => now, notify: () => {} });
     expect(s.schemaV()).toBe(SCHEMA_V);
-    expect(s.counts()).toMatchObject({ events, share: 0, share_visit: 0 });
+    expect(s.dumper.counts()).toMatchObject({ events, share: 0, share_visit: 0 });
     expect((s.handle({ key: KEY_B, action: 'share_make', kind: 'trips', days: 7 }, 0) as { ok: boolean }).ok).toBe(true);
   });
 
@@ -422,7 +422,7 @@ describe('the migration', () => {
     for (const t of ['share', 'share_visit', 'share_seen']) expect((m.db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n, t).toBe(0);
     expect((m.db.prepare('PRAGMA table_info(share)').all() as { name: string }[]).map((c) => c.name)).toEqual(['id', 'token', 'kind', 'ref', 'label', 'by', 'at', 'exp', 'off_at', 'views', 'uniq', 'first_at', 'last_at']);
     expect(m.db.prepare("SELECT name FROM sqlite_master WHERE name = 'share_ref'").all()).toHaveLength(1);
-    expect(s.counts()).toMatchObject({ events, share: 0, share_visit: 0 });
+    expect(s.dumper.counts()).toMatchObject({ events, share: 0, share_visit: 0 });
     // (an old token is gone; a new share works)
     expect((await s.share.read({ t: '3'.repeat(22), self: false, ip: '1.1.1.1', ua: IPHONE, cc: 'JP' })).reply).toEqual(GONE);
     expect((s.handle({ key: KEY_A, action: 'share_make', kind: 'trails', days: 7 }, 0) as { ok: boolean }).ok).toBe(true);

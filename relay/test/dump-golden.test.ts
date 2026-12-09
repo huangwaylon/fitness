@@ -56,7 +56,7 @@ async function filled(): Promise<{ store: StoreCore; tick: (ms: number) => void 
 function outputs(store: StoreCore): Golden {
   const pages: string[] = [];
   for (let after: string | undefined, i = 0; i < 20; i++) {
-    const p = store.dumpPage({ limit: 4, ...(after ? { after } : {}) }) as { next?: string };
+    const p = store.dumper.dumpPage({ limit: 4, ...(after ? { after } : {}) }) as { next?: string };
     pages.push(JSON.stringify(p));
     if (!p.next) break;
     after = p.next;
@@ -68,7 +68,7 @@ function outputs(store: StoreCore): Golden {
     if (!p.next) break;
     after = p.next;
   }
-  return { text: [...store.dumpText(3)].join(''), pages, all: JSON.stringify(store.dumpPage({ all: true })), img, counts: store.counts() };
+  return { text: [...store.dumper.dumpText(3)].join(''), pages, all: JSON.stringify(store.dumper.dumpPage({ all: true })), img, counts: store.dumper.counts() };
 }
 
 describe('the backup’s format (golden)', () => {
@@ -91,6 +91,6 @@ describe('the backup’s format (golden)', () => {
     expect(fresh.load({ rows })).toMatchObject({ ok: true, skipped: 0 });
     expect(await fresh.imgLoad('food', { img })).toMatchObject({ ok: true, added: 3 });
     fresh.fin.check();
-    expect(JSON.parse(JSON.stringify(fresh.dumpPage({ all: true }))).rows).toEqual(JSON.parse(got.all).rows);
+    expect(JSON.parse(JSON.stringify(fresh.dumper.dumpPage({ all: true }))).rows).toEqual(JSON.parse(got.all).rows);
   });
 });

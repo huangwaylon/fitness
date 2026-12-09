@@ -152,7 +152,7 @@ describe('the shop in the record', () => {
     expect(sell('A', 'goods:goal-apple', 2, 120)).toEqual({ ok: true }); // the old one and the new one, one pocket
     expect(sell('A', 'goods:apple', 1, 60)).toEqual(refused('pocket short'));
     expect(sell('A', 'goods:goal-apple', 1, 60)).toEqual(refused('pocket short'));
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('an id once: a retry is a duplicate, never sold twice', () => {
@@ -222,8 +222,8 @@ describe('the shop in the record', () => {
   });
 
   it('an import keeps a tally’s larger counts too', () => {
-    store.import({ events: [['2026-11-04T01:00:00.000Z', 'A', 'i1', 'tally', JSON.stringify({ date: D, counts: { 'fish:koi': 5 } })]] });
-    store.import({ events: [['2026-11-04T01:05:00.000Z', 'A', 'i2', 'tally', JSON.stringify({ date: D, counts: { 'fish:koi': 2, 'bug:moth': 1 } })]] });
+    store.dumper.import({ events: [['2026-11-04T01:00:00.000Z', 'A', 'i1', 'tally', JSON.stringify({ date: D, counts: { 'fish:koi': 5 } })]] });
+    store.dumper.import({ events: [['2026-11-04T01:05:00.000Z', 'A', 'i2', 'tally', JSON.stringify({ date: D, counts: { 'fish:koi': 2, 'bug:moth': 1 } })]] });
     const rows = (store.handle({ key: KEY_A, action: 'snapshot' }, 10) as unknown as { rows: { events: string[][] } }).rows.events;
     expect(rows.filter((r) => r[3] === 'tally').map((r) => JSON.parse(r[4]).counts)).toEqual([{ 'fish:koi': 5, 'bug:moth': 1 }]);
   });
@@ -270,7 +270,7 @@ describe('the shop’s running ledger (O5)', () => {
     const r = batch(Array.from({ length: 20 }, () => ({ type: 'sell', data: { species: 'fish:koi', n: 1, v: K } })));
     expect(r.results.every((x) => x.ok)).toBe(true);
     expect(db.reads() - before).toBeLessThan(20 * 10);
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('stays the rows’ fold through tallies, sells and buys; a give-back after a sale owes nothing, the check’s one difference', () => {
@@ -279,12 +279,12 @@ describe('the shop’s running ledger (O5)', () => {
     batch([{ type: 'sell', data: { species: 'fish:whale-shark', n: 3, v: 3 * W } }]);
     batch([{ type: 'tally', data: { date: D, counts: { 'fish:whale-shark': 5 } } }]); // merged: the day's larger counts
     batch([{ type: 'buy', data: { item, price: buyPrice(item)!, d: D } }, { type: 'buy', data: { item, price: buyPrice(item)!, d: D } }]);
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
     // (1 of the 3 sold given back: the rows' fold says it's owed, the stored ledger, by the user's rule, not; a later
     // catch fills the pocket again where the fold says it repays)
     batch([{ type: 'tally_back', data: { date: D, counts: { 'fish:whale-shark': 3 } } }]);
     batch([{ type: 'tally', data: { date: day(1), counts: { 'fish:whale-shark': 2 } } }]);
-    expect(store.ledgerCheck().drift).toMatchObject([{ who: 'A', part: 'p', keys: ['fish:whale-shark'] }]);
+    expect(store.shop.ledgerCheck().drift).toMatchObject([{ who: 'A', part: 'p', keys: ['fish:whale-shark'] }]);
   });
 });
 
@@ -322,7 +322,7 @@ describe('a group of buys (ぜんぶ かう)', () => {
     expect(r.every((x) => typeof x.at === 'string')).toBe(true);
     expect(notices).toBe(1);
     expect(owned('A').sort()).toEqual([...pieces].sort());
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('keeps none when they don’t: the short one says so, the rest `group`; nothing charged', () => {
@@ -342,7 +342,7 @@ describe('a group of buys (ぜんぶ かう)', () => {
     expect(r.map((x) => x.ok)).toEqual([true, false, true, true]);
     expect(r[1]).toMatchObject({ error: 'bad_request', detail: 'owned' });
     expect(owned('A').sort()).toEqual([...pieces].sort()); // each once
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
     // charged once for each: nothing left over, nothing owed
     expect(post('A', [{ id: 'more', type: 'buy', data: { item: stockOf(D)[5], price: buyPrice(stockOf(D)[5])!, d: D } }])[0]).toMatchObject({ detail: 'wallet short' });
   });
@@ -373,11 +373,11 @@ describe('a group of buys (ぜんぶ かう)', () => {
     expect(post('A', [{ id: 'other', type: 'sell', data: { species: 'fish:koi', n: 1, v: K } }])[0].ok).toBe(true);
     const r = post('A', sells('g1', 3));
     expect(r.map((x) => x.detail)).toEqual(['group', 'pocket short']);
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
     expect(post('A', sells('g2', 2)).every((x) => x.ok)).toBe(true);
     // all of it gone: the shark's かいがら and the koi's, nothing past the pocket
     expect(post('A', [{ id: 'more', type: 'sell', data: { species: 'fish:whale-shark', n: 1, v: W } }])[0].ok).toBe(false);
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('a group beside other events: only the group is all or none', () => {
@@ -414,7 +414,7 @@ describe('英語すごろく’s reward in the record', () => {
   const buy = (who: 'A' | 'B' | 'G') => send(who, 'buy', { item, price, d: D });
   /** `who`'s stored ledger: the かいがら and the games paid. */
   const ledger = (who: 'A' | 'B' | 'G') => {
-    const l = (store.ledgerRead() as Record<string, { hp: { v: { h: number } }; g: { v: [string, string][] } } | undefined>)[who];
+    const l = (store.shop.ledgerRead() as Record<string, { hp: { v: { h: number } }; g: { v: [string, string][] } } | undefined>)[who];
     return l ? { h: l.hp.v.h, g: l.g.v.map(([g]) => g).sort() } : null;
   };
 
@@ -428,7 +428,7 @@ describe('英語すごろく’s reward in the record', () => {
     expect(buy('A')).toEqual(refused('owned'));
     expect(ledger('A')).toMatchObject({ h: 0, g: ['sg-game-0001'] });
     expect(ledger('B')).toMatchObject({ h: 0, g: ['sg-game-0002'] });
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('a game pays each once: a second reward of it (another phone’s) is refused `reward paid`, kept when it pays someone new', () => {
@@ -441,7 +441,7 @@ describe('英語すごろく’s reward in the record', () => {
     expect(reward('A', 'sg-game-0004', 10, ['A'], D, 'same-id')).toMatchObject({ ok: true });
     expect(reward('A', 'sg-game-0004', 10, ['A'], D, 'same-id')).toEqual({ ok: true, duplicate: true });
     expect(ledger('A')!.h).toBe(510);
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('no daily cap: many games a day each pay in full, up to 1000 a recipient', () => {
@@ -500,34 +500,34 @@ describe('a correction (shop_adjust)', () => {
     sellKoi('A', 3);
     sellKoi('B', 1);
     sellKoi('G', 2);
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
     const before = { A: shells('A'), B: shells('B'), G: shells('G') };
     const since = snap('A').at(-1)![0];
     notices.length = 0;
-    expect(store.adjust({ id: 'adj-a', who: 'A', v: 20_000 - 3 * K, note: 'last sale → 20,000' })).toMatchObject({ ok: true, id: 'adj-a' });
-    expect(store.adjust({ id: 'adj-g', who: 'G', v: -5, note: 'down' })).toMatchObject({ ok: true });
+    expect(store.shop.adjust({ id: 'adj-a', who: 'A', v: 20_000 - 3 * K, note: 'last sale → 20,000' })).toMatchObject({ ok: true, id: 'adj-a' });
+    expect(store.shop.adjust({ id: 'adj-g', who: 'G', v: -5, note: 'down' })).toMatchObject({ ok: true });
     expect(shells('A')).toBe(before.A + 20_000 - 3 * K);
     expect(shells('B')).toBe(before.B);
     expect(shells('G')).toBe(before.G - 5);
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
     // (an `ingest` notice each: never skipped as a phone's own; the guest's phone too)
     expect(notices.map((x) => [x.what, x.who])).toEqual([['ingest', 'A'], ['ingest', 'G']]);
     // (incrementally: a phone's next `since` brings it, no new epoch)
     expect(snap('B', since).filter((x) => x[3] === 'shop_adjust').map((x) => [x[1], x[2]])).toEqual([['A', 'adj-a'], ['G', 'adj-g']]);
     expect(snap('G', since).filter((x) => x[3] === 'shop_adjust')).toHaveLength(2);
     // a retry is a duplicate; a bad shape refused
-    expect(store.adjust({ id: 'adj-a', who: 'A', v: 1, note: 'again' })).toEqual({ ok: true, duplicate: true });
+    expect(store.shop.adjust({ id: 'adj-a', who: 'A', v: 1, note: 'again' })).toEqual({ ok: true, duplicate: true });
     for (const bad of [{ v: 0 }, { v: 100_001 }, { v: 1.5 }, { who: 'C' }, { note: '' }, { note: 'x'.repeat(81) }])
-      expect(store.adjust({ id: 'adj-x', who: 'B', v: 1, note: 'ok', ...bad })).toEqual({ ok: false, error: 'bad_request' });
+      expect(store.shop.adjust({ id: 'adj-x', who: 'B', v: 1, note: 'ok', ...bad })).toEqual({ ok: false, error: 'bad_request' });
     expect(shells('A')).toBe(before.A + 20_000 - 3 * K);
     // the かいがら are spendable: a buy against them is covered
     const item = stockOf(D)[0];
     expect(send('A', 'buy', { item, price: buyPrice(item)!, d: D })).toEqual({ ok: true });
-    expect(store.ledgerCheck().drift).toEqual([]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
   it('a dump’s row comes back with a load (a restore keeps the correction)', () => {
-    store.adjust({ id: 'adj-l', who: 'A', v: 700, note: 'kept' });
+    store.shop.adjust({ id: 'adj-l', who: 'A', v: 700, note: 'kept' });
     const rows = snap('A');
     const db = memSql();
     const other = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 10), notify: () => {} });
