@@ -9,7 +9,8 @@
   import Icon from '#lib/components/ui/Icon.svelte';
   import Thumb from './Thumb.svelte';
   import { week } from '#lib/store/week.svelte.ts';
-  import { formatDate, monthLabel } from '#lib/i18n/format.ts';
+  import { formatDate } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import { metaById } from '../data.ts';
   import { missesOf, playsOf, studyOf, type Play } from '../progress.ts';
   import { s } from '../i18n.ts';

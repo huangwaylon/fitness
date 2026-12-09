@@ -6,13 +6,13 @@
   import { formatYen } from '#lib/finance/money.ts';
   import { instanceDraft, recordableEntry } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
-  import { heldOfShare, newTemplate, templateOf, templateProblem, tplDraftOf, type TplDraft } from '../view.ts';
+  import { heldOfShare, newTemplate, templateOf, templateProblem, tplDraftOf, type TplDraft } from '../template.ts';
   import { amountMessage, draftYen, shareText } from '../entryDraft.ts';
   import { defaultSplitFor } from '#lib/finance/split.ts';
   import type { PersonId } from '#lib/types.ts';
   import { monthsEnding, recurGrid } from './deskParts.ts';
   import { fieldValue, monthWord } from './labels.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
 
   interface Props {
     templates: FinTemplate[];

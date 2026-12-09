@@ -3,7 +3,7 @@
   import { shiftMonth } from '#lib/finance/dates.ts';
   import { t } from '#lib/i18n/index.ts';
   import FinIcon from './FinIcon.svelte';
-  import { monthHeading } from '#lib/i18n/format.ts';
+  import { monthHeading } from '#lib/i18n/month.ts';
 
   let { month, thisMonth, onpick }: { month: string; thisMonth: string; onpick: (m: string) => void } = $props();
 </script>

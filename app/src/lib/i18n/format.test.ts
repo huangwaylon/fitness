@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lastSyncLine, monthHeading, monthLabel, monthName, SYNC_LATE_MS, untilDate, weekdayOf } from './format.ts';
+import { lastSyncLine, SYNC_LATE_MS, untilDate, weekdayOf } from './format.ts';
+import { monthHeading, monthLabel, monthName } from './month.ts';
 import { i18n, setLocale } from './index.ts';
 
 // Tokyo is UTC+9: 2026-10-31T06:24Z = 15:24 JST on 10/31.

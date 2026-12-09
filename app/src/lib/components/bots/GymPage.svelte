@@ -29,7 +29,7 @@
   import { linkKey } from '#lib/gym/linkKey.ts';
   import { bulkAct, changeLine, fromWords, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
   import { twoMonths } from '#lib/time/dates.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import { BOOK_URL, at, type ActInput, type Clock, type Day, type DayAct } from '#lib/gym/contract.ts';
   import { shortDay, timeOf } from '#lib/i18n/when.ts';
   import Sheet from '../ui/Sheet.svelte';

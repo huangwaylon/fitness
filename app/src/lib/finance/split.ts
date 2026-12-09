@@ -3,6 +3,9 @@
 import { FIN_BP, FIN_CFG_DEFAULT, isBp, type FinConfig, type FinEntry } from '../contract/finance.ts';
 import type { PersonId } from '../types.ts';
 
+/** The even share (a row's meta line names no percentage at it). */
+export const EVEN = FIN_BP / 2;
+
 /** The share `payer` covers by default on an expense they paid: their own key, never mirrored from the other's (A
  *  80 % and B 80 % is coherent: each bears 80 % of what they pay). A malformed one is the even split. */
 export function defaultSplitFor(config: Pick<FinConfig, 'split'> | null | undefined, payer: PersonId): number {

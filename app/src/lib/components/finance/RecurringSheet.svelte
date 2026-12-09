@@ -8,7 +8,7 @@
   import { t } from '#lib/i18n/index.ts';
   import FinIcon from './FinIcon.svelte';
   import type { People } from './view.ts';
-  import { monthHeading } from '#lib/i18n/format.ts';
+  import { monthHeading } from '#lib/i18n/month.ts';
 
   interface Props {
     templates: readonly FinTemplate[];

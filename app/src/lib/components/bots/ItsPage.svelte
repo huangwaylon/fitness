@@ -27,7 +27,7 @@
   import Phrases from '../ui/Phrases.svelte';
   import { askDiscard, guardForm } from '../ui/discard.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import { shortDay } from '#lib/i18n/when.ts';
   import { dayKey, minuteNow, now as sceneNow } from '#lib/time/clock.ts';
   import { twoMonths } from '#lib/time/dates.ts';

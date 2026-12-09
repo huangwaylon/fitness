@@ -18,10 +18,11 @@
   import CategoryField from './CategoryField.svelte';
   import SplitField from './SplitField.svelte';
   import { PEOPLE_AB, PERSON_MARK, titleOf, type Names, type People } from './view.ts';
-  import { amountMessage, draftYen, entryFromDraft, groupedAmount, sameTyped, typedAmount, shownSplit, type Draft } from './entryDraft.ts';
+  import { amountMessage, draftOf, draftYen, entryFromDraft, groupedAmount, sameTyped, typedAmount, shownSplit, type Draft, type Opening } from './entryDraft.ts';
 
   interface Props {
-    draft: Draft;
+    /** What it opens on (entryDraft draftOf: a new expense, an entry to edit, a recurring month). */
+    opening: Opening;
     /** The entry's id (a new UUID, a recurring month's instance, or the edited entry's). */
     id: string;
     /** The stored entry (an edit: its delete), else null. */
@@ -36,9 +37,10 @@
     ondelete: (e: FinEntry) => void;
     onclose: () => void;
   }
-  let { draft, id, editing, config, people, names, offline, onsave, ondelete, onclose }: Props = $props();
+  let { opening, id, editing, config, people, names, offline, onsave, ondelete, onclose }: Props = $props();
 
-  // (the form's own copy: what's typed; `draft` is only where it starts)
+  /** Where the form starts (what's typed is `d`). */
+  const draft = untrack(() => draftOf(opening, config));
   let d = $state<Draft>(untrack(() => ({ ...draft, amt: groupedAmount(draft.amt) })));
   let rejected = $state<string | null>(null);
   /** Typed and not saved: every close asks first (ui/discard.svelte.ts's question). */

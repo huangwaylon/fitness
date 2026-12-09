@@ -13,7 +13,7 @@
   import { formatDate, md } from '#lib/i18n/format.ts';
   import { t } from '#lib/i18n/index.ts';
   import { dueLine } from './format.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import type { Who } from '#lib/types.ts';
   import type { Task } from './view.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';

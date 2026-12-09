@@ -23,13 +23,13 @@
   import { newEntryId, removeEntry, restoreEntry, saveEntry, type MoneySource } from './source.ts';
   import { entryKeeper, peopleOf, titleOf } from './view.ts';
   import type { Ask } from './view.ts';
-  import { draftFromEntry, draftFromInstance, newDraft, type Draft } from './entryDraft.ts';
+  import type { Opening } from './entryDraft.ts';
   import { unsentMoney } from './pair.ts';
 
   /** `closer`: the island's ✕ (MoneySheet's), in the header's band. */
   let { src, closer = null, onunpair = null }: { src: MoneySource; closer?: Snippet | null; onunpair?: (() => void) | null } = $props();
 
-  type Overlay = { kind: 'entry'; draft: Draft; id: string; editing: FinEntry | null } | { kind: 'settings' };
+  type Overlay = { kind: 'entry'; opening: Opening; id: string; editing: FinEntry | null } | { kind: 'settings' };
   /** The sheet up (the form, or 設定 with its levels), and a question over it (or over the page: a row's 削除). */
   let overlay = $state<Overlay | null>(null);
   let ask = $state<Ask | null>(null);
@@ -106,14 +106,14 @@
   function openAdd() {
     primeKeyboard();
     const day = month === thisMonth ? src.today : `${month}-01`;
-    overlay = { kind: 'entry', draft: newDraft(src.me, day, ledger.config), id: newEntryId(), editing: null };
+    overlay = { kind: 'entry', opening: { from: 'new', me: src.me, day }, id: newEntryId(), editing: null };
   }
-  const openEdit = (e: FinEntry) => (overlay = { kind: 'entry', draft: draftFromEntry(e, ledger.config), id: e.id, editing: e });
+  const openEdit = (e: FinEntry) => (overlay = { kind: 'entry', opening: { from: 'entry', e }, id: e.id, editing: e });
   /** A cost the month is missing: one tap when nothing needs typing, else the form as an ADD (recordableEntry). */
   function record(d: FinDraft) {
     const e = recordableEntry(d, ledger.config);
     if (e) saveEntry(src, e);
-    else (primeKeyboard(), (overlay = { kind: 'entry', draft: draftFromInstance(d, ledger.config), id: d.id, editing: null }));
+    else (primeKeyboard(), (overlay = { kind: 'entry', opening: { from: 'instance', d }, id: d.id, editing: null }));
   }
   async function refresh() {
     refreshing = true;
@@ -161,7 +161,7 @@
   {#if overlay?.kind === 'entry'}
     {@const o = overlay}
     <Lazy load={loadForm}>{#snippet children(EntryForm)}
-      <EntryForm draft={o.draft} id={o.id} editing={o.editing} config={ledger.config} {people} names={src.names} offline={src.offline} onclose={close}
+      <EntryForm opening={o.opening} id={o.id} editing={o.editing} config={ledger.config} {people} names={src.names} offline={src.offline} onclose={close}
         onsave={(e) => (saveEntry(src, e, o.editing ?? undefined), close())} ondelete={confirmEntry} />
     {/snippet}</Lazy>
   {:else if overlay?.kind === 'settings'}

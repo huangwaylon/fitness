@@ -2,7 +2,7 @@
 // ../lang.ts): the balance as a sentence, a field's name and value as the 履歴 and the bulk preview show them. Pure.
 import { splitText, type FinEntry } from '#lib/contract/finance.ts';
 import { formatYen } from '#lib/finance/money.ts';
-import { monthName } from '#lib/i18n/format.ts';
+import { monthName } from '#lib/i18n/month.ts';
 import type { PersonId } from '#lib/types.ts';
 import { jaEn } from '../lang.ts';
 

@@ -20,7 +20,8 @@
   import RecurringSheet from './RecurringSheet.svelte';
   import { ACCENTS, finAccent, setAccent } from './accent.svelte.ts';
   import { deleteTemplate, newTemplateId, saveTemplate, type MoneySource } from './source.ts';
-  import { PEOPLE_AB, newTemplate, tplDraftOf, type Ask, type People, type TplDraft } from './view.ts';
+  import { PEOPLE_AB, type Ask, type People } from './view.ts';
+  import { newTemplate, tplDraftOf, type TplDraft } from './template.ts';
 
   interface Props {
     src: MoneySource;

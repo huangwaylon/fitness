@@ -3,17 +3,14 @@
 // points, and stays across a payer switch), the amount / date / share read from what's typed, what a save refuses, and
 // the fin_e it saves. The split is the contract's (finSplit: payer's part = round(amt × ps / FIN_BP)). Pure, but for
 // amountMessage's strings.
-import { FIN_AMT_MAX, FIN_BP, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
+import { FIN_AMT_MAX, isFinYen, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
 import { isLocalDate } from '#lib/contract/api.ts';
 import { parseYen, percentBp } from '#lib/finance/money.ts';
-import { defaultSplitFor, percentOf } from '#lib/finance/split.ts';
+import { defaultSplitFor, EVEN, percentOf } from '#lib/finance/split.ts';
 import type { FinDraft } from '#lib/finance/recurring.ts';
 import type { PersonId } from '#lib/types.ts';
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/money.ts';
-
-/** The even share (a row's meta line names no percentage at it). */
-export const EVEN = FIN_BP / 2;
 
 /** The split control's state: `default` follows the payer's configured share (a template's only), `even`
  *  half, `custom` a percentage of the PAYER's share (`ps`: its basis points, exact: an imported 33.3 % stays so until
@@ -104,12 +101,18 @@ export const settleDraft = (settle: { payer: PersonId; amt: number } | null, me:
   ({ k: 's', amt: settle ? String(settle.amt) : '', desc, cat: '', payer: settle?.payer ?? me, d: day, held: null });
 
 /** An entry's draft (編集): its share as stored, pinned; a refund's amount its size (`refund` keeps the sign). */
-export const draftFromEntry = (e: FinEntry, config: Pick<FinConfig, 'cats'>): Draft =>
+const draftFromEntry = (e: FinEntry, config: Pick<FinConfig, 'cats'>): Draft =>
   ({ k: e.k, amt: String(Math.abs(e.amt)), ...(e.amt < 0 && { refund: true as const }), desc: e.desc, cat: e.cat || (e.k === 's' ? '' : config.cats[0] ?? ''), payer: e.payer, d: e.d, held: e.k === 's' ? null : toSplit(e.ps) });
 
 /** A recurring month as an ADD (a variable amount opens empty; a blank share follows the payer's default). */
-export const draftFromInstance = (r: FinDraft, config: Pick<FinConfig, 'cats'>): Draft =>
+const draftFromInstance = (r: FinDraft, config: Pick<FinConfig, 'cats'>): Draft =>
   ({ k: 'x', amt: r.amt ? String(r.amt) : '', desc: r.desc, cat: r.cat || (config.cats[0] ?? ''), payer: r.payer, d: r.d, held: r.ps === null ? null : toSplit(r.ps) });
+
+/** What the phone's form opens on (MoneyView: built without this module, which loads with the form). */
+export type Opening = { from: 'new'; me: PersonId; day: string } | { from: 'entry'; e: FinEntry } | { from: 'instance'; d: FinDraft };
+/** The form's starting draft for an opening. */
+export const draftOf = (o: Opening, config: Pick<FinConfig, 'cats'>): Draft =>
+  o.from === 'new' ? newDraft(o.me, o.day, config) : o.from === 'entry' ? draftFromEntry(o.e, config) : draftFromInstance(o.d, config);
 
 /** The share the draft saves (the payer's, basis points): a settlement's 0, else what's set, else the payer's default. */
 export function draftShare(d: Pick<Draft, 'k' | 'payer' | 'held'>, config: Pick<FinConfig, 'split'>): number {

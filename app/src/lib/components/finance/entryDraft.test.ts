@@ -3,7 +3,7 @@
 // outputs as before; the desk's as its old dialog made them where the two agreed).
 import { describe, expect, it } from 'vitest';
 import { finSplit, type FinEntry } from '#lib/contract/finance.ts';
-import { amountMessage, typedAmount, draftFromEntry, draftFromInstance, draftProblems, draftShare, draftYen, entryFromDraft, groupedAmount, newDraft, sameTyped, settleDraft, shareText, withShareText } from './entryDraft.ts';
+import { amountMessage, typedAmount, draftOf, draftProblems, draftShare, draftYen, entryFromDraft, groupedAmount, newDraft, sameTyped, settleDraft, shareText, withShareText } from './entryDraft.ts';
 import { t } from '#lib/i18n/index.ts';
 
 const cfg = { cats: ['食費', '外食'], split: { A: 8000, B: 5000 }, notes: [] };
@@ -26,28 +26,28 @@ describe('the entry form (the phone’s outputs, unchanged)', () => {
     expect(newDraft('A', '2026-11-20', { cats: [] }).cat).toBe('');
   });
   it('an edit keeps its share pinned (a payer switch keeps it) and drops a delete', () => {
-    const d = draftFromEntry(e({ ps: 7000, del: 5 }), cfg);
+    const d = draftOf({ from: 'entry', e: e({ ps: 7000, del: 5 }) }, cfg);
     expect(d.held).toEqual({ mode: 'custom', pct: 70, ps: 7000 });
     expect(entryFromDraft({ ...d, payer: 'B' }, 'e1', cfg)).toEqual({ id: 'e1', k: 'x', d: '2026-11-03', amt: 1000, payer: 'B', ps: 7000, desc: 'スーパー', cat: '食費' });
   });
   it('a settlement saves share 0 and no category', () => {
-    const d = draftFromEntry(e({ k: 's', ps: 0, desc: '', cat: '' }), cfg);
+    const d = draftOf({ from: 'entry', e: e({ k: 's', ps: 0, desc: '', cat: '' }) }, cfg);
     expect(entryFromDraft(d, 'e1', cfg)).toMatchObject({ k: 's', ps: 0, cat: '' });
   });
   it('a refund (the desk\'s negative expense): its size in the box, marked refund; saved negative, edits and all; an expense never marked', () => {
-    const d = draftFromEntry(e({ amt: -1200, ps: 7000 }), cfg);
+    const d = draftOf({ from: 'entry', e: e({ amt: -1200, ps: 7000 }) }, cfg);
     expect(d).toMatchObject({ amt: '1200', refund: true, held: { ps: 7000 } });
     expect(draftProblems(d)).toEqual([]);
     expect(entryFromDraft(d, 'e1', cfg)).toEqual({ id: 'e1', k: 'x', d: '2026-11-03', amt: -1200, payer: 'A', ps: 7000, desc: 'スーパー', cat: '食費' });
     expect(entryFromDraft({ ...d, amt: '900', payer: 'B' }, 'e1', cfg)).toMatchObject({ amt: -900, payer: 'B' });
     expect(entryFromDraft({ ...d, amt: '-900' }, 'e1', cfg)).toBeNull();
-    expect('refund' in draftFromEntry(e(), cfg)).toBe(false);
+    expect('refund' in draftOf({ from: 'entry', e: e() }, cfg)).toBe(false);
   });
   it('a recurring month opens empty when variable, following the default when blank', () => {
-    const d = draftFromInstance({ id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '光熱費' }, cfg);
+    const d = draftOf({ from: 'instance', d: { id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '光熱費' } }, cfg);
     expect(d).toMatchObject({ amt: '', desc: '電気代', cat: '光熱費', held: null });
     // a fixed one with a pinned share: both shown, saved under the month's instance id
-    const f = draftFromInstance({ id: 't#2026-11', k: 'x', d: '2026-11-05', amt: 1490, payer: 'B', ps: 7000, desc: '動画', cat: '' }, cfg);
+    const f = draftOf({ from: 'instance', d: { id: 't#2026-11', k: 'x', d: '2026-11-05', amt: 1490, payer: 'B', ps: 7000, desc: '動画', cat: '' } }, cfg);
     expect(f).toMatchObject({ amt: '1490', cat: '食費', held: { mode: 'custom', ps: 7000 } });
     expect(entryFromDraft(f, 't#2026-11', cfg)).toMatchObject({ id: 't#2026-11', amt: 1490, ps: 7000, d: '2026-11-05' });
   });

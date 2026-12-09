@@ -14,7 +14,8 @@
   import FinIcon from './FinIcon.svelte';
   import SplitField from './SplitField.svelte';
   import CategoryField from './CategoryField.svelte';
-  import { PEOPLE_AB, PERSON_MARK, templateOf, templateProblem, type People, type TplDraft } from './view.ts';
+  import { PEOPLE_AB, PERSON_MARK, type People } from './view.ts';
+  import { templateOf, templateProblem, type TplDraft } from './template.ts';
   import { amountMessage, draftYen, groupedAmount, sameTyped, typedAmount } from './entryDraft.ts';
 
   interface Props {

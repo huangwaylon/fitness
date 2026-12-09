@@ -1,11 +1,10 @@
-// お金's screens' pure logic (components/finance/view.ts): the people as the old app named them, a row's title and
+// お金's screens' pure logic (components/finance/view.ts, template.ts): the people as the old app named them, a row's title and
 // meta, the labels, the split control's transitions and what it saves, the template drafts in and out, the
 // donut's slices, and the entries' identity kept across folds.
 import { describe, expect, it } from 'vitest';
 import { FIN_DESC, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
-import {
-  dayLabel, donutSlices, entryKeeper, heldOfShare, metaOf, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
-} from './view.ts';
+import { dayLabel, donutSlices, entryKeeper, metaOf, peopleOf, titleOf } from './view.ts';
+import { heldOfShare, newTemplate, templateOf, templateProblem, tplDraftOf } from './template.ts';
 import { draftYen, nextSplit, savedShare, shownSplit, splitAtPercent, toSplit } from './entryDraft.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
