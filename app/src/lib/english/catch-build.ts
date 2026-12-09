@@ -6,10 +6,9 @@
 // last), so the line is all that plays. Chunks (catch.ts chunksOf) and 1–2 distractor chunks (a minimal pair swapped
 // into one of its chunks, or a word of another line of the clip). Pure: the caller reads the files.
 import type { CatchLine, Clip, Question } from './types.ts';
+import { normWord as norm, type CaptionWord as Word } from './json3.ts';
 
-type Json3 = { events?: { tStartMs?: number; segs?: { utf8?: string; tOffsetMs?: number }[] }[] };
 /** A caption word: normalized, its start and end, s. */
-type Word = { w: string; t: number; e: number };
 
 /** The line's words spoken within this long at most (first word's start to last word's end), s. */
 export const MAX_SPAN = 6;
@@ -64,22 +63,6 @@ export function chunksOf(words: readonly string[]): string[] {
     for (let i = 1; i < out.length - 1; i++) if (cost(i) < cost(best)) best = i;
     out.splice(best, 2, `${out[best]} ${out[best + 1]}`);
   }
-  return out;
-}
-
-const norm = (s: string) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/'/g, '');
-
-/** The caption words of a json3 file, in time order. */
-export function captionWords(d: Json3): Word[] {
-  const out: Word[] = [];
-  for (const ev of d.events ?? []) for (const s of ev.segs ?? []) {
-    for (const part of (s.utf8 ?? '').replace(/\[[^\]]*\]|>>/g, ' ').split(/[\s\-–]+/)) {
-      const w = norm(part);
-      if (w) out.push({ w, t: ((ev.tStartMs ?? 0) + (s.tOffsetMs ?? 0)) / 1000, e: 0 });
-    }
-  }
-  out.sort((a, b) => a.t - b.t);
-  out.forEach((x, i) => (x.e = Math.min(out[i + 1]?.t ?? x.t + 0.6, x.t + 0.6)));
   return out;
 }
 

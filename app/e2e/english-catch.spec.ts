@@ -10,7 +10,8 @@ import { fakeYoutube } from './youtube.ts';
 import { from, lesson, open, sheet, start } from './english.ts';
 import { ytCommands } from './youtube.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
-import { captionWords, catchLinesOf } from '../src/lib/english/catch-build.ts';
+import { catchLinesOf } from '../src/lib/english/catch-build.ts';
+import { captionWords } from '../src/lib/english/json3.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 

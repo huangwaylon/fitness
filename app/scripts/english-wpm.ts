@@ -7,8 +7,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bandsOf, CLIPS } from '../src/lib/english/clips/index.ts';
+import { captionFiles, type Json3 } from '../src/lib/english/json3.ts';
 
-type Json3 = { events?: { tStartMs?: number; dDurationMs?: number; segs?: { utf8?: string }[] }[] };
 
 /** Words a minute over speech time, from a json3 file's events. */
 function wpmOf(d: Json3): number {
@@ -36,7 +36,7 @@ if (!dir) {
 const here = join(import.meta.dirname, '../src/lib/english/clips');
 // each clip's wpm: measured where its captions are in `dir`, else as it is
 const measured = CLIPS.map((c) => {
-  const file = [`${c.video}.en-orig.json3`, `${c.video}.en.json3`].map((f) => join(dir, f)).find(existsSync);
+  const file = captionFiles(c.video).map((f) => join(dir, f)).find(existsSync);
   return file ? wpmOf(JSON.parse(readFileSync(file, 'utf8'))) : null;
 });
 const wpms = CLIPS.map((c, i) => measured[i] ?? c.wpm);
