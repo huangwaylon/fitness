@@ -1,21 +1,31 @@
 // A paired phone on a record of its own (tests only): the relay's API routed to the record's real code
 // (relay/src/store.ts StoreCore on node:sqlite, as relay/test does), so what a phone sends goes the real way (its queue,
 // the `events` batch, the record's permission and validation checks, the acks) and a phone opening later reads what
-// was kept. The room's socket is held shut: everything goes over the API.
-import { pinnedClock, type BrowserContext, type Route } from './fixtures.ts';
+// was kept. The room's socket is held shut: everything goes over the API (liveRoom.ts newIsland puts a room on a
+// record of this kind: its `notify` the room's pushes).
+//   phone(browser, rec, who, o)   a member's (or the guest's) phone on it: its own context, paired, at its page
+import { pinnedClock, type Browser, type BrowserContext, type Page, type Route } from './fixtures.ts';
+import { islandUp } from './island.ts';
 import { StoreCore } from '../../relay/src/store.ts';
 import { shareRoute } from '../../relay/src/share.ts';
 import { memSql } from '../../relay/test/sqlite.ts';
-import { KEYS, KEY_OF, RELAY, type Who } from './relay.ts';
+import { KEYS, KEY_OF, RELAY_ORIGIN, type Who, fulfillJson } from './relay.ts';
 
 /** One event the record answered: who sent it, its type and data, its group (an `events` group's), and the record's reply. */
 interface Sent { who: Who; type: string; data: Record<string, unknown>; ok: boolean; error?: string; group?: string }
 
-export function newRecord() {
+type Notify = ConstructorParameters<typeof StoreCore>[0]['notify'];
+/** A snapshot's rows: [id, sender, at, type, data]. */
+type Rows = { rows: { events: [string, Who, string, string, string][] } };
+
+/** A record of its own; `notify`: its writes' pushes (newIsland's room), else none. */
+export function newRecord({ notify = () => {} }: { notify?: Notify } = {}) {
   const db = memSql();
   // the pinned time, the record's and its phones' devices' (e2e/fixtures.ts)
   const clock = pinnedClock();
-  const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: KEYS, now: clock.now, notify: () => {} });
+  const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: KEYS, now: clock.now, notify });
+  /** Per phone, its record fetches (`snapshot`). */
+  const fetchesOf: Record<Who, number> = { A: 0, B: 0, G: 0 };
   /** Every event sent, in order, with what the record said. */
   const sent: Sent[] = [];
   let events = 0;
@@ -41,7 +51,7 @@ export function newRecord() {
     async visitor(context: BrowserContext) {
       await clock.device(context);
       await context.routeWebSocket(/\/room/, (ws) => ws.close());
-      await context.route(`${RELAY}/**`, (route) => {
+      await context.route(`${RELAY_ORIGIN}/**`, (route) => {
         if (down) return route.abort('internetdisconnected');
         if (new URL(route.request().url()).pathname === '/share') return share(route);
         return route.abort('blockedbyclient');
@@ -53,13 +63,19 @@ export function newRecord() {
     },
     /** The record's clock (ms): the phones' devices' too. */
     now: clock.now,
+    /** The context's device clock this record's. */
+    device: clock.device,
     /** A context's phones paired as `who` on this record (`key: false`: on it, not paired yet: /money's pairing). */
     async pair(context: BrowserContext, who: Who, { key = true }: { key?: boolean } = {}) {
       await clock.device(context);
       if (key) await context.addInitScript((key) => localStorage.setItem('island.key', key), KEY_OF[who]);
       await context.routeWebSocket(/\/room/, () => {});
-      await context.route(`${RELAY}/**`, (route) => {
-        if (down) return route.abort('internetdisconnected');
+      await this.api(context, who);
+    },
+    /** The relay's API for `who`'s phones in this context, answered by this record (`off`: this phone offline). */
+    async api(context: BrowserContext, who: Who, off: () => boolean = () => false) {
+      await context.route(`${RELAY_ORIGIN}/**`, (route) => {
+        if (down || off()) return route.abort('internetdisconnected');
         if (new URL(route.request().url()).pathname === '/share') return share(route);
         const text = route.request().postData() ?? '';
         let reply = store.handleText(text);
@@ -70,12 +86,15 @@ export function newRecord() {
         }
         try {
           const body = JSON.parse(text), r = JSON.parse(reply);
+          if (body.action === 'snapshot') fetchesOf[who]++;
           if (body.action === 'events' && Array.isArray(body.events))
             body.events.forEach((e: { type: string; data: Record<string, unknown>; group?: string }, i: number) => sent.push({ who, type: e.type, data: e.data, ok: !!r.results?.[i]?.ok, error: r.results?.[i]?.error, group: e.group }));
         } catch { /* not JSON */ }
-        return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: reply });
+        return fulfillJson(route, reply);
       });
     },
+    /** How many record fetches (`snapshot`) `who`'s phones made. */
+    fetches: (who: Who) => fetchesOf[who],
     /** The relay out of reach (true) or back (false), for every phone on this record. */
     offline(on: boolean) {
       down = on;
@@ -121,20 +140,24 @@ export function newRecord() {
       const slot = type === 'pref' ? `pref|${data.person ?? who}|${data.key}` : null;
       db.sql.exec('INSERT INTO events (id, at, person, type, data, slot) VALUES (?, ?, ?, ?, ?, ?)', `kept${++events}`, new Date(clock.now() - 86_400_000).toISOString(), who, type, JSON.stringify(data), slot);
     },
-    /** The `pref` rows `who`'s phone gets (its snapshot, as the record filters it): [sender, data]. */
-    prefs(who: Who): [Who, Record<string, unknown>][] {
-      const snap = store.handle({ key: KEY_OF[who], action: 'snapshot' }, 100) as unknown as { rows: { events: [string, Who, string, string, string][] } };
-      return snap.rows.events.filter((r) => r[3] === 'pref').map((r) => [r[1], JSON.parse(r[4])]);
-    },
-    /** The rows of `type` a member's snapshot holds (a slot each): [sender, data]. */
-    rowsOf(type: string): [Who, Record<string, unknown>][] {
-      const snap = store.handle({ key: KEYS.KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: [string, Who, string, string, string][] } };
+    /** The rows of `type` `who`'s snapshot holds (a slot each; the record filters by who asks): [sender, data]. */
+    rowsOf(type: string, who: Who = 'A'): [Who, Record<string, unknown>][] {
+      const snap = store.handle({ key: KEY_OF[who], action: 'snapshot' }, 100) as unknown as Rows;
       return snap.rows.events.filter((r) => r[3] === type).map((r) => [r[1], JSON.parse(r[4])]);
-    },
-    /** The record's kept decor rows: [who, data]. */
-    decor(): [Who, Record<string, unknown>][] {
-      const snap = store.handle({ key: KEYS.KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: [string, Who, string, string, string][] } };
-      return snap.rows.events.filter((r) => r[3] === 'decor').map((r) => [r[1], JSON.parse(r[4])]);
     }
   };
+}
+
+/** A member's (or the guest's) phone on a record or an island: a context of its own (the fixtures' defaults), the
+ *  logic mode whatever the tier (a second phone's hooks, never its drawing), paired as `who`, at `url` (default the
+ *  island) once `ready` (default islandUp). */
+export async function phone(browser: Browser, on: { pair(c: BrowserContext, who: Who): Promise<void> }, who: Who,
+  o: { viewport?: { width: number; height: number }; touch?: boolean; url?: string; ready?: (page: Page) => Promise<unknown> } = {}): Promise<Page> {
+  const context = await browser.newContext({ viewport: o.viewport ?? { width: 393, height: 852 }, hasTouch: o.touch });
+  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await on.pair(context, who);
+  const page = await context.newPage();
+  await page.goto(o.url ?? '');
+  await (o.ready ?? islandUp)(page);
+  return page;
 }

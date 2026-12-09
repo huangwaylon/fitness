@@ -3,23 +3,15 @@
 // tick nothing: relay checks.test, model checks.test). My taps flip my own checks, each its own ≥ 44px button (`check` events: true on, null off); the third
 // tick sparkles and pays RULES.checks = 0 ベル; the partner's tree and the guest's phone show the row read-only. Taps,
 // not clicks (iPhone Safari).
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { expect, test, type Page } from './fixtures.ts';
 import { islandUp, tapOn } from './island.ts';
 import { hudBells } from './hud.ts';
-import { newRecord } from './record.ts';
+import { newRecord, phone } from './record.ts';
 import { FACE_VIDEO } from '../src/lib/model/checks.ts';
 
 type Rec = ReturnType<typeof newRecord>;
 
 /** A fresh phone paired as `who` on `rec`, on the island. */
-async function phone(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G') {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  await rec.pair(context, who);
-  const page = await context.newPage();
-  await page.goto('');
-  await islandUp(page);
-  return page;
-}
 
 const row = (page: Page) => page.locator('.detail [data-checks]');
 const item = (page: Page, k: string) => row(page).locator(`[data-check=${k}]`);
@@ -29,7 +21,7 @@ const sentChecks = (rec: Rec) => rec.sent.filter((s) => s.type === 'check').map(
 
 test('my checks: none tick themselves, taps flip each, the third sparkles and pays nothing, a reload keeps them', async ({ browser }) => {
   const rec = newRecord();
-  const page = await phone(browser, rec, 'A');
+  const page = await phone(browser, rec, 'A', { touch: true });
   await tapOn(page, 'goal', 'A');
   await expect(row(page).locator('[data-check]')).toHaveText(['顔', 'HIIT', 'Core']);
   expect(await states(page)).toEqual([['face', false], ['hiit', false], ['core', false]]);
@@ -98,7 +90,7 @@ test('my checks: none tick themselves, taps flip each, the third sparkles and pa
 
 test('my checks are three ≥ 44px buttons, 8px or more apart: a tap at each one’s edge flips that one only', async ({ browser }) => {
   const rec = newRecord();
-  const page = await phone(browser, rec, 'A');
+  const page = await phone(browser, rec, 'A', { touch: true });
   await tapOn(page, 'goal', 'A');
   await page.locator('.detail').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
   const boxes = await Promise.all(['face', 'hiit', 'core'].map(async (k) => (await item(page, k).boundingBox())!));
@@ -117,13 +109,13 @@ test('the partner’s tree and the guest’s phone: the row read-only, each pers
   expect(rec.event('A', 'check', { d: '2026-11-04', k: 'hiit', v: true })).toMatchObject({ ok: true });
   expect(rec.event('B', 'check', { d: '2026-11-04', k: 'face', v: true })).toMatchObject({ ok: true });
   expect(rec.event('B', 'check', { d: '2026-11-03', k: 'core', v: true })).toMatchObject({ ok: true });
-  const a = await phone(browser, rec, 'A');
+  const a = await phone(browser, rec, 'A', { touch: true });
   await tapOn(a, 'goal', 'B');
   // B's Core was yesterday's: not today's
   await expect.poll(() => states(a)).toEqual([['face', true], ['hiit', false], ['core', false]]);
   await expect(row(a).locator('button')).toHaveCount(0);
 
-  const g = await phone(browser, rec, 'G');
+  const g = await phone(browser, rec, 'G', { touch: true });
   await tapOn(g, 'goal', 'A');
   await expect.poll(() => states(g)).toEqual([['face', false], ['hiit', true], ['core', false]]);
   await expect(row(g).locator('button')).toHaveCount(0);

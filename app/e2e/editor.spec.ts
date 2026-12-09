@@ -3,7 +3,7 @@
 // new layout live; a stroke paints tiles and undo takes it back; the guest is shown the door. The plan is a canvas,
 // so the spec finds things through window.__editor (where a tile or a world point is on screen). The 3D preview is off
 // (`preview=0`): CI's headless Chromium draws WebGL in software, a frame every few seconds, and it starves the page.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { dragTile } from './editor.ts';
 import { islandUp, loaded3d, w3 } from './island.ts';
 
@@ -15,7 +15,7 @@ type E = {
   layout(): { objects: Map<string, { x: number; z: number; f: number }>; codes: Uint8Array; kind(c: number, r: number): string };
   issues(): { level: string; code: string }[];
 };
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 
 async function openEditor(page: Page, q = '') {
   await page.goto(`editor/?demo&preview=0&date=${DATE}${q}`);

@@ -5,8 +5,9 @@
 // Seeded: the same list every run.
 import type { Period, Place, PlaceCat } from '../src/lib/contract/places.ts';
 import { PLACE_CATS, PLACE_CAT_KEYS } from '../src/lib/contract/places.ts';
+import { PINNED_DATE } from './fixtures.ts';
 
-const NOW_S = Date.parse('2026-11-04T12:00:00+09:00') / 1000;
+const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
 const DAY_S = 86_400;
 
 /** Where the invented places cluster: a centre, a spread (degrees), its zone, how its addresses read, its share. */

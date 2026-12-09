@@ -2,14 +2,14 @@
 // puts down the plaza's mark (one on the island: the tray’s item picks up the one there), a layout op every phone holds;
 // the visitors stand on it on both phones, move with it, and go back to the island's usual spot when it's taken away.
 // The editor's phone view without WebGL (`preview=0`), as island-edit.spec's.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { geo, offFrom, visitorOut } from './island.ts';
 import { GRID, TILE } from '../src/lib/layout/grid.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
-const Q = '?demo&date=2026-11-04T12:00&preview=0';
-const ISLAND = '?demo&date=2026-11-04T12:00&visitor=kicks';
+const Q = `?demo&date=${PINNED_DATE}&preview=0`;
+const ISLAND = `?demo&date=${PINNED_DATE}&visitor=kicks`;
 type IE = { sel(): { id: string | null; k: string; x: number; z: number; why: string | null } | null; tileScreen(c: number, r: number): [number, number] | null };
 const ie = <R,>(page: Page, fn: (e: IE) => R) => page.evaluate(`(${fn.toString()})(window.__islandEdit)`) as Promise<R>;
 type L = { ids(k: string): string[]; obj(id: string): { x: number; z: number } };

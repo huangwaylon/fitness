@@ -2,7 +2,7 @@
 // the whole island (`pref seasonLook`, the record's: the two-phone case is season-shared.spec): an event, a season, the
 // weather, the time of day. The HUD's chip says it's on and a tap on it goes back; it stays until someone does.
 // Read by state (data-* and <html>'s data-tod/-season), not pixels.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandUp, propsOut, visitorOut } from './island.ts';
 import { fromMenu } from './hud.ts';
 
@@ -58,7 +58,7 @@ test('ハロウィン in せってい brings Halloween night now; the chip shows
 });
 
 test('a season, the weather and the time of day; 自動に戻す is the real day again', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await expect(html(page)).toHaveAttribute('data-season', 'autumn');
   await pick(page, 'season:winter', 'weather:snow', 'tod:dusk');
@@ -83,7 +83,7 @@ test('a season, the weather and the time of day; 自動に戻す is the real day
 
 test("a look an older build kept on the phone is ignored", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('island.preview', JSON.stringify({ day: '2026-11-04', event: 'halloween', season: null, weather: null, tod: null })));
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await expect(chip(page)).toHaveCount(0);
   await expect.poll(async () => (await propsOut(page)).halloween).toBeNull();
@@ -91,7 +91,7 @@ test("a look an older build kept on the phone is ignored", async ({ page }) => {
 });
 
 test('天気: 自動 (Tokyo\'s, its line and credit), ゲーム, or a forced sky; one heading, and 自動に戻す sets the weather back too', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await fromMenu(page, 'settings');
   await unfold(page);

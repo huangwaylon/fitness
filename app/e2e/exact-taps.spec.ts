@@ -6,7 +6,7 @@
 // thumb-size tap box (hitbox.ts pick) is the sea's where it reaches over the water: a tap on the sea beside a dig spot
 // by the back beach casts. Real touches (page.touchscreen.tap), a pause between them past a double tap's time (the
 // browser's own gesture timing, not the page's clock: a real wait), two points a view, the nearest and one further off.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import RECORD from '../src/lib/layout/record-2026-11-03.json' with { type: 'json' };
 import { is3d, quiet, tapAt, type Aim } from './island';
 
@@ -235,7 +235,7 @@ for (const layout of ['default', 'user'] as const) {
 for (const [room, ready] of [['tent', '__tent'], ['museum', '__museum']] as const)
   test(`the ${room}: a tap on the room beside its back button stays in the room, a tap on the button leaves`, async ({ page }) => {
     test.slow();
-    await page.goto(`${room}?demo&date=2026-11-04T12:00`);
+    await page.goto(`${room}?demo&date=${PINNED_DATE}`);
     await page.waitForFunction((k) => ((window as unknown as Record<string, { stats(): { frames: number } }>)[k]?.stats()?.frames ?? 0) > 0, ready);
     await page.waitForTimeout(1500);
     const back = page.locator(`[data-${room}] .nav.back`);

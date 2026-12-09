@@ -8,7 +8,7 @@
 //   T=$(node -p "require('/tmp/planet.json').tiles[0]")
 //   for f in tiles/*/*/*.pbf; do IFS=/ read -r _ z x y <<< "${f%.pbf}"; curl -s "$(echo $T | sed "s/{z}/$z/;s/{x}/$x/;s/{y}/$y/")" -o $f; done
 //   then copy /tmp/planet.json's fields into tilejson.json, keeping its tiles as …/planet/fixture/{z}/{x}/{y}.pbf.
-import { expect, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, type Page } from './fixtures.ts';
 import { openFreeMap } from './mapTiles.ts';
 import TILEJSON from './fixtures/travel/tilejson.json' with { type: 'json' };
 import type { MapState } from '../src/lib/components/travel/whole/types.ts';
@@ -49,7 +49,7 @@ export async function openTrip(page: Page, trip = 'nz', tab: TripTab = 'map') {
   await pickTrip(page, trip, tab);
 }
 /** The demo on `date` (Nov 4 by default: before NZ, its days open, its map on day 1), the list; `q` more of the query (`as=B`). */
-export async function gotoTrips(page: Page, date = '2026-11-04T12:00', q = '') {
+export async function gotoTrips(page: Page, date = PINNED_DATE, q = '') {
   await page.goto(`${BASE}/?demo&date=${date}${q ? `&${q}` : ''}`);
   await openTrips(page);
 }

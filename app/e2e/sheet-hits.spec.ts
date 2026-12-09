@@ -1,7 +1,7 @@
 // The sheets' small controls (docs/design.md "Unified kit": a 32px chip, a 24px tick, drawn in a 44px hit): a tap
 // anywhere in the 44 × 44 box round each one's middle lands on it (elementFromPoint), its scroller or a neighbour never
 // taking an edge. Health plan C5: the wedding filters' row clipped their hits to 38px, km | mi's were 38–41px wide.
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Locator, type Page } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { rowsLaidOut } from './rows.ts';
 
@@ -31,7 +31,7 @@ const all44 = async (l: Locator) => {
 };
 
 async function island(page: Page) {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await expect(page.getByRole('button', { name: 'けんこう', exact: true })).toBeVisible({ timeout: 15_000 });
 }
 

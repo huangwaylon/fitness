@@ -2,12 +2,12 @@
 // place (my villager turns to it, the tool shows at the target) and a catch is its plate, my villager where it stood; the partner's
 // wanders between points of interest with footsteps under it. Neither ends up over a control, mine stays a
 // thumb-sized button while it walks, and a sheet stops them where they are.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { BUTTONS, camTo, careOut, feetOf, fxSince, islandUp, isOut, openNear, pageNow, plateOnly, quiet, sawIt, tapAt, tapBox, tapWorld, visitorOut, w3, walking, watchFor, type ActorIs, type W3 } from './island.ts';
 import { openRewards } from './hud.ts';
 
 async function open(page: Page, q = '') {
-  await page.goto(`?demo&date=2026-11-04T12:00${q}`);
+  await page.goto(`?demo&date=${PINNED_DATE}${q}`);
   await islandUp(page);
   await quiet(page); // the opening beats are over
 }
@@ -137,7 +137,7 @@ const footsteps = (page: Page) =>
 test('the partner wanders off to a point of interest and back, footsteps under it, never over a control', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-    await page.goto('?demo&date=2026-11-04T12:00&awake'); // (the partner's app counted open: awake, free to go)
+    await page.goto(`?demo&date=${PINNED_DATE}&awake`); // (the partner's app counted open: awake, free to go)
     // the island up and its opening beats over (10-odd s in software GL), where the partner stands read, then its outing
     // (`?wander`'s timer set it off 3.2 s in, now and then before the spec had read where it stood: WebKit 3 in 8)
     await islandUp(page, { timeout: 15_000 });
@@ -166,7 +166,7 @@ test('the partner wanders off to a point of interest and back, footsteps under i
 
 test('under a sheet the walkers stop and no footstep sounds', async ({ page }) => {
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto('?demo&date=2026-11-04T12:00&awake');
+  await page.goto(`?demo&date=${PINNED_DATE}&awake`);
   // (the island up and its opening beats over first, as above, then the partner's outing)
   await islandUp(page, { timeout: 15_000 });
   await quiet(page);
@@ -183,7 +183,7 @@ test('under a sheet the walkers stop and no footstep sounds', async ({ page }) =
 
 test('a visitor: a tap and they speak, my villager turning to them where it stands', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('?demo&date=2026-11-04T12:00&visitor=jingle');
+    await page.goto(`?demo&date=${PINNED_DATE}&visitor=jingle`);
     await islandUp(page);
     await quiet(page);
     // a host stands on centre stage, the campsite's clearing (おく)

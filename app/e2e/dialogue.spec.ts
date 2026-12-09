@@ -1,6 +1,6 @@
 // NH's dialogue box (docs/design.md "Dialogue"): the speech balloon and the catch plate type their text in, two lines a
 // page; a tap finishes the page, the next turns it (a ▼ bobs only while a page follows), the last tap closes it.
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Locator, type Page } from './fixtures.ts';
 import { castIn, float, islandUp, isOut, reelOnBite, tapAt, tapBox, w3 } from './island.ts';
 import { hudBells } from './hud.ts';
 
@@ -26,7 +26,7 @@ async function holdTyping(page: Page, shown: Locator) {
 
 test('a visitor’s introduction: typed, two pages, the ▼ only before the last; tap finishes, turns, then closes', async ({ page }) => {
   await page.clock.install();
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=gulliver'); // no ambient critters to net instead
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=gulliver`); // no ambient critters to net instead
   await islandUp(page);
   const bells = await hudBells(page).getAttribute('aria-label');
   // he sleeps face down until the fifth nudge (NH); then his introduction

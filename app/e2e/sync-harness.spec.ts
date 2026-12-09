@@ -6,7 +6,7 @@
 //   npm run e2e -- sync-harness             the demo's two tabs (BroadcastChannel: no network)
 //   RELAY_E2E=1 npm run e2e -- sync-harness --workers=1   two browser contexts against the test relay (relay/.smoke-keys;
 //                                                         one at a time: each person's key opens one socket)
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Browser, type Page } from './fixtures.ts';
 import { roomUp, tapTent, tentStill } from './rooms.ts';
 import { fxSince, islandUp, lawnTap, oku, pageNow, tapOn, quiet, villager, watchComings } from './island.ts';
 import { sayOwn } from './say.ts';
@@ -41,7 +41,7 @@ const keys = (): Record<string, string> =>
 // the relay's day is today's: no `?date=` against it; the demo's tabs preview a
 // fixed day
 const q = (who: 'A' | 'B') =>
-  RELAY ? `?demo${who === 'B' ? '&as=B' : ''}&relay=${encodeURIComponent(RELAY)}&key=${keys()[`KEY_${who}`]}` : `?demo&date=2026-11-04T12:00${who === 'B' ? '&as=B' : ''}`;
+  RELAY ? `?demo${who === 'B' ? '&as=B' : ''}&relay=${encodeURIComponent(RELAY)}&key=${keys()[`KEY_${who}`]}` : `?demo&date=${PINNED_DATE}${who === 'B' ? '&as=B' : ''}`;
 
 const CTX = { viewport: { width: 390, height: 844 }, bypassCSP: !!RELAY };
 

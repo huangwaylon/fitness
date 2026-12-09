@@ -5,8 +5,7 @@
 import { expect, test, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { RELAY } from './relay.ts';
-import { heldFor, liveTracks, micAsks, standInMic } from './mic.ts';
+import { heldFor, liveTracks, micAsks, speechRelay, standInMic } from './mic.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
@@ -46,17 +45,11 @@ async function paired(page: Page, o: { refuse?: string; drop?: number; viaMenu?:
   });
   await standInMic(page, o);
   const sent: Buffer[] = [];
-  const json = { contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } };
-  await page.routeWebSocket(/\/room/, () => {});
-  await page.route(`${RELAY}/**`, (r) => r.fulfill({ ...json, status: 200, body: '{"ok":true}' }));
+  // (the page's warm-up as it opens: when, in uploads)
   const warm: number[] = [];
-  await page.route(`${RELAY}/stt`, (r) => {
-    const body = r.request().postDataBuffer();
-    // (the page's warm-up as it opens, an empty body: lib/speech/stt.ts warmStt)
-    if (!body?.length) return (warm.push(sent.length), r.fulfill({ status: 204, headers: json.headers }));
-    sent.push(body);
-    if (sent.length <= (o.drop ?? 0)) return r.abort('failed');
-    return r.fulfill({ ...json, status: 200, body: JSON.stringify({ ok: true, text: 'Good morning!', aiMs: 300 }) });
+  await speechRelay(page, {
+    warm: () => warm.push(sent.length),
+    stt: (wav) => (sent.push(wav), sent.length <= (o.drop ?? 0) ? undefined : { text: 'Good morning!', aiMs: 300 })
   });
   if (o.viaMenu) {
     // (in the page, from English Study's ⚙: the browser's back then stays in this document)

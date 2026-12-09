@@ -5,7 +5,7 @@
 // (USE_PERF=1; the numbers go to the console and USE_PERF_OUT).
 //   USE_PERF=1 USE_PERF_OUT=/tmp/interact-b/perf.json npx playwright test room-use-perf --project=webkit --workers=1
 import { writeFileSync } from 'node:fs';
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tentStill } from './rooms.ts';
 import base from '../src/lib/components/tent/items.json' with { type: 'json' };
 import more from '../src/lib/components/tent/more.json' with { type: 'json' };
@@ -49,10 +49,10 @@ async function sample(page: Page, ms: number) {
 /** Three uses at once in the full room: my villager taps the first piece, the partner and the guest are put on the other
  *  two (as heard from their phones); their states are `want`. */
 async function threeUses(page: Page, browserName: string, label: string, USED: string[], want: string) {
-  await page.goto('tent?demo&checks=0&preview=0&date=2026-11-04T12:00');
+  await page.goto(`tent?demo&checks=0&preview=0&date=${PINNED_DATE}`);
   await roomUp(page, 'tent');
   await page.evaluate(() => localStorage.removeItem('island-demo.tent'));
-  await page.goto('tent?demo&checks=0&preview=0&date=2026-11-04T12:00');
+  await page.goto(`tent?demo&checks=0&preview=0&date=${PINNED_DATE}`);
   await roomUp(page, 'tent');
   expect(await te<number>(page, `window.__tent.fill(${JSON.stringify(MIX(USED, label.includes("stood")))})`)).toBeGreaterThan(35);
   await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0, null, { timeout: 60_000 });

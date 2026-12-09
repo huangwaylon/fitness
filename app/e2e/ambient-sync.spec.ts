@@ -37,7 +37,7 @@ const step = async (ctx: BrowserContext, s: number) => {
 };
 
 test('hidden 2 min and shown: the woken villager and the visitor where the phone that watched has them', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: VIEW, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: VIEW });
   await ctx.clock.install({ time: new Date('2026-11-01T12:00:00+09:00') });
   const b = await open(ctx, 'B'), g = await open(ctx, 'G');
   // B taps A's sleeping villager: awake on both phones, in the island's life (not moved by its phone: A is away)

@@ -1,7 +1,7 @@
 // Speech balloons by their speakers (docs/design.md "Dialogue"): every speaker's balloon stands by them, the tail at
 // them, never over the HUD, never off screen, never over the speaker's face; it follows a speaker who moves. The bug: a
 // visitor's balloon floated above a building (the museum then), 100px+ off their head.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { expectWhole, fingers, liftFingers, spreading } from './balloon.ts';
 import { camTo, tapFigure, visitorOut, type W3 } from './island.ts';
 import type { BoxKind } from '../src/lib/components/island/probe.ts';
@@ -63,7 +63,7 @@ for (const [v, at] of [['gulliver', '12:00'], ['kk-slider', '21:00'], ['wisp', '
   });
 
 test('the balloon follows a speaker who moves while talking, and closes if they go', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=gulliver');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=gulliver`);
   const art: Who = { kind: 'visitor', id: 'gulliver' };
   await expect.poll(async () => (await visitorOut(page, art.id))?.shown).toBe(true);
   await wakeGulliver(page);
@@ -87,7 +87,7 @@ test('the balloon follows a speaker who moves while talking, and closes if they 
 // visibility: hidden), but its page's text is visibility: visible of its own, so the text stayed alone. Now it's carried
 // with its speaker each of the camera's frames, whole.
 test('mid-pinch and mid-scroll the balloon stays whole (its box, not only its text) and by its speaker; let go, it stands by them again', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=reese');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=reese`);
   await camTo(page, 642, false);
   const art: Who = { kind: 'visitor', id: 'reese' }, box = '[data-fx="talk"]';
   await expect.poll(async () => (await visitorOut(page, art.id))?.shown).toBe(true);

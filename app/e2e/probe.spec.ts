@@ -3,7 +3,7 @@
 // own (R4 steps 7–9): pick answers from the 3D tap areas, but over the DOM above the island (the HUD, the speech
 // balloon), which is the DOM's: here each of the page's buttons answers as itself, and every point pick gives a tap
 // area lies in that thing's box (a grid of points over the screen).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { camTo, is3d, quiet, stageCam } from './island.ts';
 
 /** The DOM over the island a tap goes to (the HUD's buttons, the speech balloon). */
@@ -35,7 +35,7 @@ const disagree = (page: Page) =>
   }, DOM_AREAS);
 
 test("pick over the screen: the HUD's buttons as themselves, every tap area's point in its thing's box", async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=redd&awake');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=redd&awake`);
   expect(await is3d(page)).toBe(true);
   await quiet(page);
   for (const z of [await stageCam(page), 300]) {
@@ -48,7 +48,7 @@ test("pick over the screen: the HUD's buttons as themselves, every tap area's po
 });
 
 test("box: a villager's and a visitor's foot is where the world puts them; actor reads my villager", async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=redd');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=redd`);
   expect(await is3d(page)).toBe(true);
   await camTo(page, await stageCam(page));
   const r = await page.evaluate(() => {

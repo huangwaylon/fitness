@@ -1,6 +1,6 @@
 // Scenery taps (docs/design.md "Scene interactions"): the bushes, flowers, grass, sun and clouds answer a tap with a
 // short flourish, and nothing else: no sheet, no navigation, no ベル. The trees, the villagers and the HUD still work.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { camTo, feetOf, float, fxSince, geo, islandUp, lawnTap, oku, pageNow, piece, pointOn, tapOn, type W3 } from './island.ts';
 import { hudBells } from './hud.ts';
 
@@ -38,7 +38,7 @@ const orb = (page: Page) =>
 
 test('scenery taps play a flourish and change nothing; trees, villagers and the health button still work', async ({ page }) => {
   // a fixed midday (Tokyo): without it the orb is the moon from 19:00 and the sun row below fails every evening
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandReady(page);
   const bellsRow = hudBells(page);
   const health = page.locator('.hud-health');
@@ -138,7 +138,7 @@ test('the campfire by the tent: unlit by day, its flames and light at night; a t
     // (held there and at rest: the campfire's box is read for the tap where the island draws it)
     await camTo(page, await oku(page));
   };
-  await go('2026-11-04T12:00');
+  await go(PINNED_DATE);
   await expect.poll(() => piece(page, 'campfire')).toMatchObject({ lit: false });
   await go('2026-11-04T22:00');
   await expect.poll(async () => (await piece(page, 'campfire'))?.lit).toBe(true);

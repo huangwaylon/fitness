@@ -1,7 +1,7 @@
 // The visitors' life (docs/design.md "Visitors: life"): every visitor is NH's own 3D model on its spot, Gulliver sleeps face down until the fifth nudge, the ones who roam stroll and come back to their
 // spot before a line (the balloon anchors to them there), they arrive from the campsite and leave to it (or by their
 // own way), and the partner comes over to say hello to a visitor near home.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { campDoor, camTo, geo, is3d, islandUp, sawIt, stageCam, tapFigure, visitorOut, visitorsOut, w3, walking, watchFor, type VisitorIs, type W3 } from './island.ts';
 
 /** The campsite's door, where the visitors come from and go back to (world x, z). */
@@ -34,7 +34,7 @@ for (const id of ['daisy-mae', 'wisp', 'gulliver', 'jack', 'reese'])
   });
 
 test('Gulliver sleeps face down until the fifth nudge (NH), then stands and introduces himself', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=gulliver&critter=none');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=gulliver&critter=none`);
   await islandUp(page);
   const g = () => visitorOut(page, 'gulliver');
   await expect.poll(async () => (await g())?.asleep).toBe('lie');
@@ -122,7 +122,7 @@ test('arriving: from the campsite on foot along the paths (?arrive); leaving to 
 
 test('K.K. on his stool: NH’s own 3D model sitting on it by day, nodded off on it at night (zzz)', async ({ page }) => {
   const kk = () => page.evaluate(() => (window as unknown as { __villagers3: { state(s: string): string | null } }).__villagers3.state('kk'));
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=none&critter=none');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=none&critter=none`);
   await islandUp(page);
   await camTo(page, (await geo(page)).CAMS.mae, false);
   await expect.poll(async () => ((k) => k?.mode === 'day' && k.shown)(await visitorOut(page, 'kk'))).toBe(true);

@@ -3,11 +3,11 @@
 // the start to the spring's pond), a click on a segment's "+" adds one, Delete or a right-click takes one away, ⌘Z / ⇧⌘Z
 // step its history, a red check holds ✓; ✓ saves the new river as tiles (one action), the other phone has it at once,
 // and the editor reopened after a reload derives the same river from the tiles.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 
 test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-const Q = 'editor/?demo&preview=0&date=2026-11-04T12:00';
+const Q = `editor/?demo&preview=0&date=${PINNED_DATE}`;
 type Knot = { c: number; r: number; pin?: 'fall' };
 type R = {
   knots(): Knot[];
@@ -105,7 +105,7 @@ test('knots: hover, insert with "+", delete with Delete and a right-click, ⌘Z 
 
 test('✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river', async ({ context }) => {
   const partner = await context.newPage();
-  await partner.goto('?demo&as=B&date=2026-11-04T12:00');
+  await partner.goto(`?demo&as=B&date=${PINNED_DATE}`);
   await partner.waitForFunction(() => (window as unknown as { __layout?: unknown }).__layout);
   // (its 3D island up on the old river first, while its tab is in front: a ground still being made when the river
   // came was made on it, no rebuild to count; the change lands on a mounted island, the rebuild this checks)

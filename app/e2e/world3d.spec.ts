@@ -1,7 +1,7 @@
 // The island in 3D (docs/decisions.md "The island in 3D"): the island is its canvas, a tap on open
 // lawn walks my villager, one finger scrolls along the island only (z, never x), two pinch the zoom, and /world3d (the
 // POC's address) opens it.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { openRewards } from './hud.ts';
 import { fxSince, islandUp, islandURL, lawnTap, loaded3d, pageNow, tapOn, type W3 as W3Probe } from './island.ts';
 import { BACK_TREES, tieredOps } from '../src/lib/components/world3d/tiered.cases.ts';
@@ -20,7 +20,7 @@ type W3 = {
 };
 const w3 = <R,>(page: Page, fn: (w: W3) => R) => page.evaluate(`(${fn.toString()})(window.__world3d)`) as Promise<R>;
 const ready = (page: Page) => loaded3d(page);
-const Q = 'demo&date=2026-11-04T12:00';
+const Q = `demo&date=${PINNED_DATE}`;
 
 test('the island draws in 3D and a tap on the lawn walks my villager', { tag: '@render' }, async ({ page }) => {
   test.setTimeout(60_000);

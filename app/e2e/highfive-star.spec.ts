@@ -3,10 +3,10 @@
 // flourish (world3d/effects.ts `zap`: a star in code, unlit, warmed with the island): before, it was a lit model
 // instance of the island's things, loaded on first use (the first high five after opening had none: it came after the
 // flight was over) and drawn black (no normals, its colours ignored). Two tabs of the demo, its relay between them.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { is3d, loaded3d, quiet, tapOn } from './island.ts';
 
-const q = (who: 'A' | 'B') => `?demo&date=2026-11-04T12:00${who === 'B' ? '&as=B' : ''}`;
+const q = (who: 'A' | 'B') => `?demo&date=${PINNED_DATE}${who === 'B' ? '&as=B' : ''}`;
 type Live = { x: number; y: number; z: number; s: number };
 type Fx3 = { live(name: string): Live[] };
 

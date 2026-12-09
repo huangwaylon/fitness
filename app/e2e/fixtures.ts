@@ -179,10 +179,13 @@ export const test = base.extend<Options & { hermetic: void }>({
         c.on('page', ws);
       };
       await watch(context);
-      // a second phone's context (browser.newContext / newPage) is watched too
+      // a second phone's context (browser.newContext / newPage) is watched too, and set as playwright.config.ts's `use`
+      // sets the first (a context of its own inherits none of it): Tokyo's Japanese, the network build (no service
+      // worker) unless it says otherwise, and the tier's logic mode (E2E_RENDER=none)
       const newContext = browser.newContext;
-      browser.newContext = async function (this: typeof browser, ...a: Parameters<typeof newContext>) {
-        const c = await newContext.apply(this, a);
+      browser.newContext = async function (this: typeof browser, options: Parameters<typeof newContext>[0] = {}) {
+        const c = await newContext.call(this, { locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', ...options });
+        if (process.env.E2E_RENDER === 'none') await c.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
         await watch(c);
         return c;
       };

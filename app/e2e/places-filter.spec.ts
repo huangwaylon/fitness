@@ -4,7 +4,7 @@
 // (rn ≥ 5), kind and facet hours, the why-matched line, an empty search's relaxations, 入力の例, the ignored word;
 // the overlap guard at the peek, the full sheet and the filter sheet; pictures day and night (SHOTS). Invented places
 // and facets only (e2e/places.ts); taps in WebKit, clicks in Chromium.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -279,7 +279,7 @@ test('入力の例 on the focused empty field: a tap types it and reads it; a wo
   await expect(rows(page)).toHaveCount(10);
 });
 
-for (const [tod, date] of [['day', '2026-11-04T12:00'], ['night', '2026-11-04T21:00']] as const) {
+for (const [tod, date] of [['day', PINNED_DATE], ['night', '2026-11-04T21:00']] as const) {
   test(`the overlap guard (${tod}): the peek with chips and 条件を全部外す, the full sheet, the filter sheet; the peek's height as before`, async ({ page, context }, info) => {
     const how = howOf(info.project.name);
     await phone(page, context, { date });

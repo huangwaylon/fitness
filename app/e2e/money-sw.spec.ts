@@ -4,7 +4,7 @@
 // (serve-build `?e2eSlow=`), the relay hung; offline, a launch is the shell and the copy, and every sheet's chunk
 // comes from its precache. A deploy's install and the older cache it keeps are service-worker/money.test.ts's (a
 // deploy here changes the server's worker for every spec at once: sw-update.spec's, run alone). Chromium only: the
-// worker runs (e2e-hermetic), as sw-liefi.spec. On the desk (a wide window) a reload after a deploy is the deployed
+// worker runs (e2e-lint), as sw-liefi.spec. On the desk (a wide window) a reload after a deploy is the deployed
 // build: the network's page online (money.ts moneyNav), the cached shell before it only once the reload's own update
 // check had installed the deploy (the user's 12-04 Brave report).
 import { expect, test } from './fixtures.ts';

@@ -5,8 +5,7 @@
 // recast again +1); an edit graded again; no answer in 4 s → praise only; the word or a verb nudged; skipped; left mid-take (the mic
 // let go, nothing sent); the switch off → no step. Run in WebKit too, with taps (Chromium-only once missed an iPhone freeze).
 import { expect, test, type Page } from './fixtures.ts';
-import { RELAY } from './relay.ts';
-import { heldFor, liveTracks, micAsks, standInMic } from './mic.ts';
+import { heldFor, liveTracks, micAsks, speechRelay, standInMic } from './mic.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -26,22 +25,14 @@ async function phone(page: Page, o: { heard?: string[]; grade?: (s: string) => G
     localStorage.setItem('island.sugoroku', JSON.stringify(game));
   }, AT_PICTURE);
   await standInMic(page);
-  await page.routeWebSocket(/\/room/, () => {});
-  const json = { contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } };
-  await page.route(`${RELAY}/**`, (r) => r.fulfill({ ...json, status: 200, body: '{"ok":true}' }));
   const heard = [...(o.heard ?? ['I like apple.'])];
-  await page.route(`${RELAY}/stt`, (r) => {
-    // (the step's warm-up, an empty body: lib/speech/stt.ts warmStt)
-    if (!r.request().postDataBuffer()?.length) return r.fulfill({ status: 204, headers: json.headers });
-    stt.push(r.request().method());
-    return r.fulfill({ ...json, status: 200, body: JSON.stringify({ ok: true, text: heard.length > 1 ? heard.shift() : heard[0], aiMs: 0 }) });
-  });
-  await page.route(`${RELAY}/grade`, (r) => {
-    const body = JSON.parse(r.request().postData() ?? '{}');
-    asked.push(body);
-    const g = (o.grade ?? (() => ({ verdict: 'great', fixed: body.s })))(body.s);
-    if (!g) return; // (never answered)
-    return r.fulfill({ ...json, status: 200, body: JSON.stringify({ ok: true, natural: g.fixed, also: '', tip: '', used: true, src: 'ai', aiMs: 0, ...g }) });
+  await speechRelay(page, {
+    stt: () => (stt.push('POST'), { text: (heard.length > 1 ? heard.shift() : heard[0])! }),
+    grade: (body) => {
+      asked.push(body);
+      const g = (o.grade ?? (() => ({ verdict: 'great' as const, fixed: body.s })))(body.s);
+      return g && { natural: g.fixed, also: '', tip: '', used: true, src: 'ai', aiMs: 0, ...g };
+    }
   });
   await page.goto(`sugoroku?m=local&demo${o.speak === false ? '' : '&speak=1'}`);
   const s = page.locator('[data-sugoroku]');

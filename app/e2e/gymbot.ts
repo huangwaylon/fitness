@@ -7,6 +7,7 @@
 import type { Page } from './fixtures.ts';
 import type { GymStatus } from '../src/lib/gym/status.ts';
 import { at, localDateAt, fromLimit, fromRefusal, fromWindow, isWeekend, weekday, type ActInput, type Change, type DayRow, type GymConfig, type Rule } from '../src/lib/gym/contract.ts';
+import { fulfillJson } from './relay.ts';
 
 const ORIGIN = 'https://gym-bot.island-fund-relay.workers.dev';
 export const STATUS = `${ORIGIN}/status`;
@@ -167,7 +168,7 @@ export async function routeGym(page: Page, gym: FakeGym, now: () => number) {
   const calls = { status: 0, config: 0, act: 0 };
   await page.route(STATUS, (route) => {
     calls.status++;
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(statusPayload(now())) });
+    return fulfillJson(route, statusPayload(now()));
   });
   await page.route(CONFIG, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });

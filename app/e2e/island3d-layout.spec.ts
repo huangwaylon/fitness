@@ -2,7 +2,7 @@
 // layout's (terrain.ts buildGround), its objects placeObjects' (one model an id: the rock is drawn once), the homes and
 // NH's bridges and stairs stood on it (engine.ts placeGroup), the camera's far end at ウェイ's door; a bench put down in
 // the editor (the island's one もようがえ) is drawn where it went.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { loaded3d, openEditor } from './island.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -16,7 +16,7 @@ type W3 = {
   groups(): { name: string; n: number }[];
 };
 const w3 = <R,>(page: Page, fn: (w: W3) => R) => page.evaluate(`(${fn.toString()})(window.__world3d)`) as Promise<R>;
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 async function open(page: Page) {
   await page.goto(Q);
@@ -40,7 +40,7 @@ test('a bench put down in the editor is drawn on the 3D island at once, at its i
   await open(page);
   const count = () => page.evaluate(() => (window as unknown as { __layout: { count(k: string): number } }).__layout.count('park-bench'));
   const before = await count();
-  const ed = await openEditor(page.context(), 'demo&date=2026-11-04T12:00');
+  const ed = await openEditor(page.context(), `demo&date=${PINNED_DATE}`);
   await ed.locator('[data-tab="furniture"]').click();
   await ed.locator('[data-island-item="park-bench"]').click();
   await ed.locator('[data-act="place"]').click();

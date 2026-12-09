@@ -151,7 +151,7 @@ test('where it can’t work, one line says why: an iPhone’s Safari tab, refuse
     [{ push: null }, 'soon', '通知は準備中です']
   ];
   for (const [o, why, text] of cases) {
-    const context = await browser.newContext({ ...test.info().project.use, serviceWorkers: 'block' });
+    const context = await browser.newContext({ ...test.info().project.use });
     const page = await context.newPage();
     const { open, notify, calls } = await phone(page, context, o);
     await open();

@@ -2,7 +2,7 @@
 // come from the service worker's caches, a trail's track (precached) draws its chart and its map's route, and a photo
 // never seen shows the paper placeholder, not WebKit's "?"; the sync pill counts the taps waiting. The logic tier (maps are
 // stubs), but the drawn map offline (@render).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { close } from './nav.ts';
 import { fromMenu } from './hud.ts';
 import { BASE } from './island.ts';
@@ -10,7 +10,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { drawn, mapReady, mapSettled, mapsDrawn, mapState, pickTrip, tripsSheet } from './trips.ts';
 import { newRecord } from './record.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 import { storeKeys } from './swFiles.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -20,7 +20,7 @@ const loaded = (img: import('@playwright/test').Locator) => expect.poll(() => im
 const dayHead = (p: Page, d: number) => tripsSheet(p).locator(`[data-day-head="${d}"]`);
 const dayPhoto = (p: Page, d: number) => tripsSheet(p).locator(`[data-day-tip="${d}"] img`);
 const hiking = (p: Page) => p.locator('dialog[open] [data-hiking]');
-const URL_ = `${BASE}/?demo&date=2026-11-04T12:00`;
+const URL_ = `${BASE}/?demo&date=${PINNED_DATE}`;
 const up = (page: Page) => page.waitForFunction(() => !!(window as unknown as { __world?: unknown }).__world, null, { timeout: 30_000 });
 
 test.describe('offline after a visit', () => {
@@ -336,7 +336,7 @@ test('offline, the sync pill counts the taps waiting to go', async ({ page, cont
   }));
   await expect.poll(kept, { timeout: 15_000 }).toBe(true);
   // the relay gone; two taps waiting
-  await context.route(`${RELAY}/**`, (r) => r.abort('internetdisconnected'));
+  await context.route(`${RELAY_ORIGIN}/**`, (r) => r.abort('internetdisconnected'));
   await page.evaluate(() => {
     const ev = (id: string) => ({ id, type: 'pref', data: { key: 'locale', value: 'ja' }, queuedAt: Date.now(), tries: 0, nextAt: Date.now() });
     localStorage.setItem('island.queue', JSON.stringify([ev('e2e-q-1'), ev('e2e-q-2')]));

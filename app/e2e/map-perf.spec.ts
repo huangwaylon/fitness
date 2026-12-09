@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { expect, test, type Page, type TestInfo } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page, type TestInfo } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { unfoldMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -386,7 +386,7 @@ perf('profile: トレイル (8,000 points) opened again at 4×', async ({ page, 
   await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: track }));
   await page.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
   await routePlaces(page, trailPlaces(track));
-  await page.goto(`/?demo&date=2026-11-04T12:00`);
+  await page.goto(`/?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await unfoldMenu(page);
   await page.locator('[data-hud-hiking]').click();
@@ -416,7 +416,7 @@ for (const prof of PROFILES) {
     await routePlaces(page, rows);
     const thr = prof.net ? await slow(page, prof.net, (u) => (/\/hiking\/tracks\//.test(u) ? 60_000 : undefined)) : null;
     const net = netLog(page);
-    await page.goto(`/?demo&date=2026-11-04T12:00`);
+    await page.goto(`/?demo&date=${PINNED_DATE}`);
     await islandUp(page, { timeout: 90_000 });
     await cpu(page, prof.cpu);
     const sheet = page.locator('dialog[open] [data-hiking]');
@@ -487,7 +487,7 @@ for (const prof of PROFILES) {
     await routePlaces(page, nzPlaces());
     const thr = prof.net ? await slow(page, prof.net) : null;
     const net = netLog(page);
-    await page.goto(`/?demo&date=2026-11-04T12:00`);
+    await page.goto(`/?demo&date=${PINNED_DATE}`);
     await islandUp(page, { timeout: 90_000 });
     await cpu(page, prof.cpu);
     await unfoldMenu(page);
@@ -544,7 +544,7 @@ perf('memory: each map opened and closed 10×, the trip’s days switched 20×, 
   await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: track }));
   await page.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
   await routePlaces(page, [...trailPlaces(track).slice(0, 1700), ...nzPlaces().slice(0, 1700)]);
-  await page.goto(`/?demo&date=2026-11-04T12:00`);
+  await page.goto(`/?demo&date=${PINNED_DATE}`);
   await islandUp(page, { timeout: 90_000 });
   const placesSt = () => page.evaluate(() => (window as unknown as { __placesMap?: { state(): { mode: string; settled: boolean } } }).__placesMap?.state() ?? null);
   const tm = () => page.evaluate(() => (window as unknown as { __travelMap?: { state(): { mode: string; settled: boolean } } }).__travelMap?.state() ?? null);

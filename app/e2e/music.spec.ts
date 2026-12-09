@@ -1,7 +1,7 @@
 // Event music and cut-ins in the built app (docs/design.md "Event music", "K.K. Slider"): on an event's date and hour
 // its track plays instead of the hour's; the wasps' chase and sting cut in over the island's music; a tap on K.K. plays
 // one of his songs. Dates are mocked with ?date= (Tokyo). Checked by the files the engine fetches.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { BASE, is3d, islandUp, quiet, shakeTree, villager, visitorOut, w3, watchComings } from './island.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -46,9 +46,9 @@ for (const [q, file] of [
   });
 
 test('the wasps: Chased by Bees cuts in as they come out, Stung by Bees after the sting, then the hour again', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
   await page.clock.resume();
-  const audio = await open(page, '2026-11-04T12:00&shake=nest');
+  const audio = await open(page, `${PINNED_DATE}&shake=nest`);
   await quiet(page); // the opening beats are over
   await tapSky(page);
   await expect.poll(() => audio).toContain('music/hour-12.m4a');

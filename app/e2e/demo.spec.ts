@@ -1,5 +1,5 @@
 // Demo smoke test: buy, undo, the harvest recap, the ベル ledger (read-only), けんこう's goals, on `?demo` (no backend, no key).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { fromMenu, hudBells, hudMenu, openRewards, unfoldMenu } from './hud.ts';
 import { BASE, feetOf, fruitOn, goalTree, islandUp, islandURL, lawnTap, quiet, tapOn, villager, watchComings, type W3 } from './island.ts';
 
@@ -559,7 +559,7 @@ const pickReport = (page: Page, who: 'A' | 'B') =>
   }, who);
 
 test('tree popups: one at a time, they stay open, and a tap on the tree, the other tree or elsewhere toggles them', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandReady(page);
   await quiet(page); // (the greeting's balloon and the day's beats over)
   const popups = page.locator('.detail'), open = async (who: string) => (await goalTree(page, who))?.open;

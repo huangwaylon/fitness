@@ -6,7 +6,7 @@
 // Okinawa (a past trip on the pinned day: it opens on day 1); the drawn test (@render) on the fixture tiles.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { routePlaces } from './places.ts';
@@ -21,7 +21,7 @@ const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'clic
 const map = (p: Page) => p.locator('dialog[open] [data-travel-map]');
 const pane = map;
 
-const NOW_S = Date.parse('2026-11-04T12:00:00+09:00') / 1000;
+const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
 const place = (id: string, name: string, lat: number, lng: number, o: Partial<Place> = {}): Place => ({
   id, name, lat, lng, addr: '沖縄県国頭郡本部町1', cat: 'カフェ', sub: '喫茶店', added: NOW_S - 9 * 86_400, hours: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, o: 600, c: 1200 })),
   tz: 'Asia/Tokyo', web: '', note: '', by: 0, ...o
@@ -38,7 +38,7 @@ const PLACES = [
 async function phone(page: Page, rows = PLACES) {
   await page.addInitScript((key) => (localStorage.setItem('island.key', key), localStorage.getItem('e2e.render') ?? localStorage.setItem('e2e.render', 'none')), KEY_OF.A);
   const relay = await routePlaces(page, rows);
-  await page.goto(`${BASE}/?demo&date=2026-11-04T12:00`);
+  await page.goto(`${BASE}/?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await openTrip(page, 'okinawa', 'map');
   return relay;

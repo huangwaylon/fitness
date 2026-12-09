@@ -5,7 +5,7 @@
 import { expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
 import { CATCH_LINES } from '../src/lib/world/catchLines.ts';
-import { type Aim, BUTTONS, careOut, castIn, critter, findCount, findsOut, float, fxSince, islandUp, isOut, loaded3d, mid, pageNow, plateOnly, reelOnBite, tapAt, tapBox, tapFigure, toTheWater, w3, type W3 } from './island.ts';
+import { type Aim, BUTTONS, careOut, castIn, critter, findCount, findsOut, float, fxSince, islandUp, isOut, loaded3d, mid, pageNow, plateOnly, reelOnBite, tapAt, tapBox, tapFigure, toTheWater, w3, type W3, openDemo } from './island.ts';
 import { hudBells } from './hud.ts';
 
 /** NH's own catch line (ja), as the plate shows it (whitespace collapsed). */
@@ -17,9 +17,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 
 async function open(page: Page, q: string) {
-  await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto(`?demo&date=2026-11-04T12:00${q}`);
-  await islandUp(page);
+  await openDemo(page, q, { cues: true });
   return { bells: await hudBells(page).getAttribute('aria-label'), url: page.url() };
 }
 

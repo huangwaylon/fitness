@@ -2,7 +2,7 @@
 // 保存した場所 drawn on a realistic-size invented list (e2e/placesBig.ts: 3,400 places, abroad, overnight and unknown
 // hours, long names, emoji), the relay slow or out of reach; taps in WebKit at 393×852 and 393×659, clicks in Chromium.
 // No network: the relay and the tiles route-fulfilled (e2e/places.ts, e2e/trips.ts fixtureTiles: the tiles round Motobu).
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -311,7 +311,7 @@ test.describe('trip and trail maps', () => {
     await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));
     await page.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
     await routePlaces(page, LIST);
-    await page.goto(`${BASE}/?demo&date=2026-11-04T12:00`);
+    await page.goto(`${BASE}/?demo&date=${PINNED_DATE}`);
     await islandUp(page);
   }
   const copied = (page: Page) => expect.poll(() => page.evaluate(() => new Promise<number>((res) => {

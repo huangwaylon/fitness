@@ -2,14 +2,14 @@
 // taken), the names in kanji (layout/labels.ts: the palette, the inspector, the checks; a home by its owner), the
 // palette's search (kanji, kana, romaji, English; a phone's keyboard moves nothing), Escape giving up a move (the
 // partner's ghost cleared) or a stroke (nothing saved), and a phone's 全体 (the whole island between its bars).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 
 type E = {
   tileScreen(c: number, r: number): [number, number];
   view(): { s: number; ox: number; oy: number };
   layout(): { objects: Map<string, { id: string; k: string; x: number; z: number; f: number }>; kind(c: number, r: number): string };
 };
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const ed = <R,>(page: Page, fn: (e: E, a: never) => R, arg?: unknown) => page.evaluate(`(${fn.toString()})(window.__editor, ${JSON.stringify(arg ?? null)})`) as Promise<R>;
 const obj = (page: Page, id: string) => ed(page, (e, id: string) => { const o = e.layout().objects.get(id); return o ? { x: o.x, z: o.z, f: o.f } : null; }, id);
 const at = (page: Page, c: number, r: number) => ed(page, (e, [c, r]: [number, number]) => e.tileScreen(c, r), [c, r]);

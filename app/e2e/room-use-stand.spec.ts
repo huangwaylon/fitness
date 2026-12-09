@@ -5,11 +5,11 @@
 // phone, the dartboard, the billiard table, the hoop, the goal, a ball) plays it here (a drink, a photo, a call, a dart
 // that flies and sticks, a cue, a shot, a kick). WebKit taps, Chromium clicks. `SHOTS=<dir>` writes shot-<kind>-<who>.png
 // and a crop round the body of every kind, my human player's and a villager's (the guest's).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[]; head: number[] | null } | null;
 type S = { prop: string | null; held: boolean; fx: string[] } | null;

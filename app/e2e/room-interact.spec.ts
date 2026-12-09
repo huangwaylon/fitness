@@ -2,11 +2,11 @@
 // USE_HINT): a tap on a toilet, a rocking chair or the lifeguard chair sits my villager on its seat (the lifeguard
 // chair's up its ladder), the rocking chair rocking. WebKit taps, Chromium clicks. `SHOTS=<dir>` writes
 // shot-<name>-<browser>.png.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[] } | null;
 type T = {

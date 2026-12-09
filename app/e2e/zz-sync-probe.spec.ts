@@ -6,7 +6,7 @@
 //   SYNC_PROBE=1 E2E_PORT=4791 npx playwright test e2e/zz-sync-probe.spec.ts --project=webkit --workers=1 [-g " 4 "]
 // Findings are printed as `[probe] {json}` lines and a `[probe-summary]` per test. Needs the hooks' `yaw`
 // (__villagers3.yaw, __tent.v3(w).yaw).
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Browser, type Page } from './fixtures.ts';
 import { castIn, geo, islandUp, lawnTap, quiet, reelOnBite, tapOn } from './island.ts';
 import { roomUp, tentStill } from './rooms.ts';
 import { sayOwn } from './say.ts';
@@ -64,7 +64,7 @@ function sampler() {
 
 /** A paired phone (the live app) on `island`, sampling. */
 async function phone(browser: Browser, island: Island, who: Who, o: { skewMs?: number; open?: boolean } = {}) {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
   await context.addInitScript(() => (localStorage.setItem('e2e.render', 'none'), localStorage.setItem('e2e', '1')));
   await island.pair(context, who);
   if (o.skewMs) await context.addInitScript((skew) => {
@@ -585,7 +585,7 @@ test('6 both on one thing: the hammock at once, the tent chair at once', async (
 
 /** A demo phone (its hooks on: __fish) on `island`'s room, sampling; `extra`: more of its URL. */
 async function demo(browser: Browser, island: Island, who: Who, extra = '') {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', bypassCSP: true });
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, bypassCSP: true });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.demo(context, who);
   await context.addInitScript(sampler);
@@ -598,8 +598,8 @@ async function demo(browser: Browser, island: Island, who: Who, extra = '') {
 test('2b fishing (demo phones on the live room: the fishing hooks)', async ({ browser }) => {
   test.setTimeout(180_000);
   const island = newIsland();
-  const a = await demo(browser, island, 'A', '&critter=fish&date=2026-11-04T12:00');
-  const b = await demo(browser, island, 'B', '&critter=fish&date=2026-11-04T12:00');
+  const a = await demo(browser, island, 'A', `&critter=fish&date=${PINNED_DATE}`);
+  const b = await demo(browser, island, 'B', `&critter=fish&date=${PINNED_DATE}`);
   await quiet(a);
   await expect.poll(() => a.evaluate(() => (window as unknown as { __fish?: { fish(): { water: string }[] } }).__fish?.fish().some((f) => f.water === 'sea') ?? false), { timeout: 15_000 }).toBe(true);
   let t0 = await pnow(a);

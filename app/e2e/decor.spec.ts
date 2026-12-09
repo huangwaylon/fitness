@@ -4,13 +4,13 @@
 // puts it there, red over the water, ✓ places it; a tap picks a placed piece up to move, turn, put back or put away.
 // Both players' islands have it at once (the demo's relay, as two phones over the real one), and it stays across a
 // reload and for a tab opening later.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandUp, openEditor } from './island.ts';
 import { dragTile } from './editor.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const Q = `demo&date=${DATE}`;
 
 async function open(page: Page, q = '') {

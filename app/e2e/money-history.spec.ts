@@ -7,15 +7,15 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
 import { newRecord } from './record.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN, fulfillJson } from './relay.ts';
 import { DESK, openDesk, row, seeded, shot, table, UNDO } from './moneyDesk.ts';
 
 /** Every finlog the relay is asked for answered as the budget's refusal (the relay's 429), but a row's own (`id`). */
 async function budgetTight(page: Page) {
-  await page.route(`${RELAY}/**`, (route) => {
+  await page.route(`${RELAY_ORIGIN}/**`, (route) => {
     const body = JSON.parse(route.request().postData() || '{}') as { action?: string; id?: string };
     if (body.action === 'finlog' && body.id === undefined)
-      return route.fulfill({ status: 429, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"ok":false,"error":"budget","pct":91}' });
+      return fulfillJson(route, '{"ok":false,"error":"budget","pct":91}', 429);
     return route.fallback();
   });
 }
@@ -167,7 +167,7 @@ test.describe('the desk: 変更履歴', () => {
 
   test('the guest: no 変更履歴, nothing of it asked for', async ({ page, context }) => {
     const asked: string[] = [];
-    page.on('request', (r) => void (r.url().startsWith(RELAY) && asked.push(r.postData() ?? '')));
+    page.on('request', (r) => void (r.url().startsWith(RELAY_ORIGIN) && asked.push(r.postData() ?? '')));
     await openDesk(page, context, { who: 'G' });
     await expect(page.locator('[data-desk-guest]')).toBeVisible();
     await expect(page.locator('[data-tab="history"], [data-desk-log], [data-desk-history]')).toHaveCount(0);
@@ -181,7 +181,7 @@ test.describe('the phone: 変更履歴', () => {
   const press = (l: Locator) => l[how]();
   test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
   async function phone(browser: Browser, record: ReturnType<typeof newRecord>) {
-    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
     await record.pair(ctx, 'A');
     const page = await ctx.newPage();
     await page.goto('money/');
@@ -248,7 +248,7 @@ test.describe('the phone: 変更履歴', () => {
     await press(page.locator('[data-fin-open-history]'));
     await expect(page.locator('[data-fin-history-note="budget"]')).toHaveText(CALM_JA);
     // the budget back: 再読み込み reads it
-    await page.unroute(`${RELAY}/**`);
+    await page.unroute(`${RELAY_ORIGIN}/**`);
     await press(page.locator('[data-fin-history-retry]'));
     await expect(page.locator('[data-fin-history="all"] [data-fin-change]')).toHaveCount(1);
     await expect(page.locator('[data-fin-history-note]')).toHaveCount(0);

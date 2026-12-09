@@ -1,6 +1,6 @@
 // The ずかん (docs/design.md "Zukan"): the HUD menu's ずかん sheet, every fish, bug, fossil and shell; the found ones with their icon, name
 // and first find (shared between us), silhouettes and ？？？ for the rest.
-import { expect, test } from './fixtures.ts';
+import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { CATCH_LINES } from '../src/lib/world/catchLines.ts';
 import { BUGS, FISH } from '../src/lib/world/critters.ts';
 import { POND_FISH } from '../src/lib/world/pondFish.ts';
@@ -242,7 +242,7 @@ test('ずかん from 設定: ‹ back to 設定 where it was, ✕ to the island'
 });
 
 test('なかま: NH’s special characters by where we meet them, the ones with no role on our island in here only', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await fromMenu(page, 'zukan');
   await page.locator('[data-zukan="cast"]').click();

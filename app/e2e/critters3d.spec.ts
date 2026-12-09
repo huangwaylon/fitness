@@ -4,7 +4,7 @@
 // world3d/things.ts) and out where they go; they move smoothly (no jump between frames, glide.ts); my cast's fish turns
 // to the float and each nibble is its nose touching it; scared, it darts off fast and fades as it goes. The game's state
 // says where each model is (__world3d.where: its spot, its fade, its scale), sampled every frame in the page.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { castIn, float, is3d, w3 } from './island.ts';
 import { FPS } from '../src/lib/ui-state/frameRate.ts';
 
@@ -95,7 +95,7 @@ const ramps = (fades: number[], n = 3) => fades.filter((f) => f > 0.05 && f < 0.
 
 test('a fish shadow fades in where it comes and swims smoothly: never a jump between frames', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: frame-by-frame smoothness, and drawn under software GL the ambience runs at 2 frames a second' } }, async ({ page }) => {
   const first = await sampleFirst(page, 'fish-sea-', 4000);
-  await page.goto('?demo&visitor=none&critter=fish&date=2026-11-04T12:00');
+  await page.goto(`?demo&visitor=none&critter=fish&date=${PINNED_DATE}`);
   expect(await is3d(page)).toBe(true);
   const s = await first();
   const shown = s.filter((p): p is NonNullable<Sample> => !!p && !p.hidden);
@@ -148,7 +148,7 @@ test("a sea fish facing the cliff stays in the sea: every frame from its first u
       return !!t0 && st!.at - t0 >= 3000;
     };
   });
-  await page.goto('?demo&visitor=none&critter=fish&coast=back&dice=c32&date=2026-11-04T12:00');
+  await page.goto(`?demo&visitor=none&critter=fish&coast=back&dice=c32&date=${PINNED_DATE}`);
   await page.waitForFunction(() => (window as unknown as { __step(): boolean }).__step(), null, { polling: 'raf', timeout: 30_000 });
   expect(await is3d(page)).toBe(true);
   const ys = await page.evaluate(() => (window as unknown as { __ys: [number, number][] }).__ys);
@@ -182,7 +182,7 @@ for (const water of ['river', 'pond'] as const)
         return !!t0 && st!.at - t0 >= 4000;
       };
     });
-    await page.goto(`?demo&visitor=none&critter=${water}&date=2026-11-04T12:00`);
+    await page.goto(`?demo&visitor=none&critter=${water}&date=${PINNED_DATE}`);
     await page.waitForFunction(() => (window as unknown as { __step(): boolean }).__step(), null, { polling: 'raf', timeout: 30_000 });
     expect(await is3d(page)).toBe(true);
     const ys = await page.evaluate(() => (window as unknown as { __ys: [number, number][] }).__ys);
@@ -195,7 +195,7 @@ for (const water of ['river', 'pond'] as const)
 
 /** The fishing flow up to my float waiting on the water, the fish swimming up to it (fishing3d.spec's start). */
 async function castAtFish(page: Page): Promise<string> {
-  await page.goto('?demo&visitor=none&critter=fish&date=2026-11-04T12:00');
+  await page.goto(`?demo&visitor=none&critter=fish&date=${PINNED_DATE}`);
   expect(await is3d(page)).toBe(true);
   const id = await modelId(page, 'fish-sea-');
   // my villager on the beach by the shadow (NH casts from where it stands), and a tap by it

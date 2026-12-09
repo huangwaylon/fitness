@@ -3,11 +3,11 @@
 // brings them back (and walks nobody); カメラめせん turns every character's head to the camera, within a neck's reach,
 // follows it round, rests when it does, is kept on this phone, and never moves a head in first person.
 //   SHOTS=/tmp/cam npx playwright test room-shot --project=webkit   the room bare, everyone looking at the camera
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tentStill } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 type Gaze = { yaw: number; pitch: number; toYaw: number; toPitch: number; off: number };
 type T = {
   stats(): { frames: number; queued: boolean }; still(): boolean; walking(w: string): boolean; mine(): [number, number]; isDefault(): boolean;

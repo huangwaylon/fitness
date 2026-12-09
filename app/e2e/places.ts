@@ -1,14 +1,14 @@
 // 保存した場所's relay routes as the specs see them (places.spec.ts, hiking's layer): GET /places answered by page.route
 // from invented places (no real list: the repo is public), with notes (for every key alike) and Google's details,
 // `?since=` answered with a delta, GET /places/pics a place's photo tokens and their images. No network.
-import type { Page } from './fixtures.ts';
+import { PINNED_DATE, type Page } from './fixtures.ts';
 import { readFileSync } from 'node:fs';
 import { placesPayload, type Period, type Place, type PlaceCat, type PlaceDet } from '../src/lib/contract/places.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 
-const PLACES = `${RELAY}/places`;
+const PLACES = `${RELAY_ORIGIN}/places`;
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization', 'Access-Control-Allow-Methods': 'GET' };
-const NOW_S = Date.parse('2026-11-04T12:00:00+09:00') / 1000;
+const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
 const DAY_S = 86_400;
 const week = (o: number, c: number, days = [0, 1, 2, 3, 4, 5, 6]): Period[] => days.map((d) => ({ d, o, c }));
 

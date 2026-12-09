@@ -3,19 +3,14 @@
 // paired phones on the relay's real room and record in the test's process (e2e/liveRoom.ts), the clock pinned
 // (2026-11-04 12:00 Tokyo: autumn, day), read by state (<html>'s data-season / data-tod / data-foliage, the scene's sky).
 import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
+import { phone as pairedPhone } from './record.ts';
 
 type Island = ReturnType<typeof newIsland>;
 
 async function phone(browser: Browser, island: Island, who: 'A' | 'G') {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await island.pair(context, who);
-  const page = await context.newPage();
-  await page.goto('');
-  await islandUp(page, { timeout: 20_000 });
+  const page = await pairedPhone(browser, island, who);
   await expect.poll(() => island.sockets(who), { timeout: 10_000 }).toBe(1);
   return page;
 }

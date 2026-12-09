@@ -2,10 +2,10 @@
 // island runs its game (its frames, the camera, the tap areas, the World's step) and makes no draw call; and the test
 // API that acts on the game by what it knows, not by pixels (e2e/island.ts): `tapThing` taps a model by its id where
 // the camera puts it, `settled` waits for the island at rest, `step` runs the page's clock (the engines' frames with it).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { lawnTap, loaded3d, pauseNow, settled, step, tapThing, w3 } from './island.ts';
 
-const Q = 'demo&date=2026-11-04T12:00&rock=clonk&render=none';
+const Q = `demo&date=${PINNED_DATE}&rock=clonk&render=none`;
 const ready = (page: Page) => loaded3d(page);
 const mine = (page: Page) => page.evaluate(() => (window as unknown as { __world: { mine(): [number, number] } }).__world.mine());
 
@@ -23,7 +23,7 @@ test('drawing off: the 3D island runs its frames and its game and draws nothing;
 });
 
 test('the sim step: on the page\'s clock a ground tap walks my villager only as the clock runs', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
   await page.goto(`?${Q}`);
   // (the clock runs the load's timers and frames: the island comes up as it steps)
   await expect.poll(async () => (await step(page, 500), page.evaluate(() => !!(window as unknown as { __world3d?: { loaded(): boolean } }).__world3d?.loaded())), { timeout: 30_000 }).toBe(true);

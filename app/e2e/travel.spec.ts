@@ -6,7 +6,7 @@
 // on it), 地図 on the day being read, 準備's cards (and Okinawa's campsites: the filter, a site's card), reopening into
 // the trip on now, ‹ back and ✕, the pill offline; Seattle's hikes (トレイル's trail in the app). The logic tier: the
 // photos may come late, nothing waits on them. Pictures (SHOTS=<dir>) of each screen, by day and at night.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { fromMenu, unfoldMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { shot } from './shots.ts';
@@ -28,7 +28,7 @@ const listTab = (p: Page, id: string) => sheet(p).locator(`[data-travel-tab="${i
 const tripIds = (p: Page) => rows(p).evaluateAll((els) => els.map((e) => [e.getAttribute('data-trip'), e.getAttribute('data-phase')]));
 
 test('the pill opens the list: 旅 (coming first, then これまで), and 設定; ✕ closes', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   // the island paused under it
   await expect(page.locator('[data-covered][data-sheet]')).toHaveCount(1);
   // two tabs (a tablist, its panel labelled by the tab), 旅 shown
@@ -53,7 +53,7 @@ test('the pill opens the list: 旅 (coming first, then これまで), and 設定
 });
 
 test('the list tab shown is kept from one opening to the next', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await listTab(page, 'settings').click();
   await hdr(page).locator('.close').click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -65,13 +65,13 @@ test('the list tab shown is kept from one opening to the next', async ({ page })
 
 test('a stale kept tab falls back to 旅', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('island.travelTab', 'past'));
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await expect(listTab(page, 'trips')).toHaveAttribute('aria-selected', 'true');
   await expect(rows(page)).toHaveCount(4);
 });
 
 test('‹ from a trip lands on 旅, on its pass', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'okinawa');
   await expect(listTab(page, 'trips')).toHaveCount(0);
   await hdr(page).locator('.back').click();
@@ -97,7 +97,7 @@ test('a trip west of Tokyo on its start day at home: 今日, not 明日 (Seattle
 });
 
 test('単位は設定タブに: km | mi kept on this phone, none in the title bar', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await listTab(page, 'settings').click();
   const mi = sheet(page).locator('[data-units="mi"]');
   await expect(mi).toBeVisible();
@@ -119,7 +119,7 @@ test('単位は設定タブに: km | mi kept on this phone, none in the title ba
 });
 
 test('Okinawa (over): 日程 地図 準備 持ち物; every day on one page from its top; 準備: the cards, then the campsites (one criterion at a time, a site’s card)', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'okinawa');
   await expect(sheet(page).locator('[data-trip-tab]')).toHaveText(['日程', '地図', '準備', '持ち物']);
   // a past trip: every day, from the top, nothing lit
@@ -159,7 +159,7 @@ test('Okinawa (over): 日程 地図 準備 持ち物; every day on one page from
 });
 
 test('Seattle (over, English only): 日程 地図 (none to show) 持ち物; a colour a day; a hike day’s figures under its heading, its photo, level, facts and its trail pushed on a tap', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'seattle');
   await expect(sheet(page).locator('[data-trip-tab]')).toHaveText(['日程', '地図', '持ち物']);
   await expect(days(page)).toHaveCount(18);
@@ -192,7 +192,7 @@ test('Seattle (over, English only): 日程 地図 (none to show) 持ち物; a co
 test('NZ before the trip: every day on one page, a boarding pass each; a stop’s details; 地図で見る and back by 日程で見る; 地図 on the day being read; 日程 where it was left; 準備; ‹ back', async ({ page }) => {
   // the map's stub (its stops as buttons: travel-map.spec draws it)
   await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'nz');
   await expect(hdr(page).locator('h2')).toContainText('ニュージーランド');
   await expect(sheet(page).locator('[data-trip-tab]')).toHaveText(['日程', '地図', '準備', '持ち物']);
@@ -320,7 +320,7 @@ test('NZ day 4, 00:30: 次 on the trailhead, its time to go', async ({ page }) =
 });
 
 test('reopening: the trip and its page as they were left', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'nz');
   await tab(page, 'pack').click();
   await hdr(page).locator('.close').click();
@@ -336,7 +336,7 @@ test('reopening: the trip and its page as they were left', async ({ page }) => {
 });
 
 test('offline before the first opening: the pill says so, もう一度 opens it once back', async ({ page, context }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await context.setOffline(true);
   await unfoldMenu(page);
@@ -356,7 +356,7 @@ test('offline before the first opening: the pill says so, もう一度 opens it 
 });
 
 test('a guide offline: 読み込めませんでした and もう一度 under the trip’s own header', async ({ page, context }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await context.setOffline(true);
   await sheet(page).locator('[data-trip="nz"]').click();
   // (a chunk the page already holds opens anyway: either is right, never a blank page)
@@ -404,7 +404,7 @@ test.describe('pictures', () => {
     await shot(page, '02n-nz-now');
   });
   test('Okinawa and Seattle', async ({ page }) => {
-    await gotoTrips(page, '2026-11-04T12:00');
+    await gotoTrips(page, PINNED_DATE);
     await pickTrip(page, 'okinawa');
     await shot(page, '07-okinawa');
     await hdr(page).locator('.back').click();

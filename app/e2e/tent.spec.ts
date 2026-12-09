@@ -1,7 +1,7 @@
 // The tent (docs/design.md "The tent"): the campsite's door opens its inside, NH's largest room in 3D, as a screen of
 // its own: the room's code and three.js come only then (the island never loads them); my villager walks where the
 // floor is tapped; the doormat and ‹ しま go back out, to the island as it was.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tapTent, tentStill } from './rooms.ts';
 import { campDoor, camTo, geo, is3d, islandURL } from './island.ts';
 
@@ -23,7 +23,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 type T = { stats(): { frames: number; calls: number; tris: number; dpr: number; queued: boolean }; still(): boolean; mine(): [number, number]; walking(w: string): boolean; px(x: number, z: number, y?: number): [number, number]; loading(): number };
 const tent = <R,>(page: Page, fn: (t: T) => R) => page.evaluate(`(${fn.toString()})(window.__tent)`) as Promise<R>;
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 /** Drawn (the advisory render tier, CI's software GL): a frame takes ~0.5–2 s, so a test that loads the island, the
  *  room and the island again drawn needs more than 30 s, and its waits on the scenes more than their 5 s. */
 const drawn = process.env.E2E_RENDER !== 'none';

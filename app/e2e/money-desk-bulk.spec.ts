@@ -5,7 +5,7 @@
 // reach (未送信, 再送) or refuses (put back). On a record of its own (e2e/record.ts); the rules: desk/*.test.ts.
 import { expect, test, type Page } from './fixtures.ts';
 import { backLater, balance, cell, DESK, editor, openDesk, row, SEEDED, seeded, shot, table, toast, UNDO } from './moneyDesk.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN, fulfillJson } from './relay.ts';
 
 test.use(DESK);
 
@@ -254,10 +254,10 @@ test('the record out of reach: 未送信 with 再送 (the same change, taken onc
   expect(rec.sent.map((s) => [s.data.id, s.data.amt, s.ok])).toEqual([['e2e-35', 4500, true]]);
 
   // refused (all or none: the record keeps none of it): said, and the record's value read again and shown
-  await page.route(`${RELAY}/**`, (route) => {
+  await page.route(`${RELAY_ORIGIN}/**`, (route) => {
     const body = JSON.parse(route.request().postData() || '{}') as { action?: string; events?: unknown[] };
     if (body.action !== 'events') return route.fallback();
-    return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: true, results: (body.events ?? []).map(() => ({ ok: false, error: 'bad_request', detail: 'amt' })) }) });
+    return fulfillJson(route, { ok: true, results: (body.events ?? []).map(() => ({ ok: false, error: 'bad_request', detail: 'amt' })) });
   });
   await cell(page, 'e2e-34', 'amt').dblclick();
   await editor(page).fill('777');

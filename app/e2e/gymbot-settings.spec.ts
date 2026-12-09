@@ -12,6 +12,7 @@ import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
 import { CONFIG, fakeGym, routeGym } from './gymbot.ts';
 import { at } from '../src/lib/gym/contract.ts';
+import { fulfillJson } from './relay.ts';
 
 /** `ahead`: the bot's clock that many days on (its rows reach next month). */
 async function phone(page: Page, context: BrowserContext, arrange: (gym: ReturnType<typeof fakeGym>) => void = () => {}, ahead = 0) {
@@ -573,7 +574,7 @@ test('今すぐ確認 over a settings read begun before it: the older read, arri
     const before = JSON.stringify(gym.config());
     asked();
     await held;
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: before });
+    return fulfillJson(route, before);
   }, { times: 1 });
   await page.evaluate(() => dispatchEvent(new Event('online'))); // a read now (poll.svelte.ts)
   await askedP;

@@ -4,13 +4,13 @@
 // loop's clock held at a key time (__tent.loopAt) for each. WebKit taps, Chromium clicks.
 // `SHOTS=<dir>`: contact sheets of every flow's key poses (the room's camera and from the side) and the swing's bottom
 // and top, for my human player (A) and a villager (the guest, G): <dir>/shot-yoga-<flow>-<who>.png, shot-swing-<who>.png.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 import { FLOW_NAMES, keyTimes, type FlowName } from '../src/lib/components/villager3d/yoga.ts';
 import { REP_MS } from '../src/lib/components/villager3d/poses.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[]; head: number[] | null } | null;
 type T = {

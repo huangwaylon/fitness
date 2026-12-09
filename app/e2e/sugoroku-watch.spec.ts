@@ -7,8 +7,7 @@
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { RELAY } from './relay.ts';
-import { heldFor, standInMic } from './mic.ts';
+import { heldFor, speechRelay, standInMic } from './mic.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
@@ -124,14 +123,10 @@ test('the speaking step: B sees 録音中…, 聞こえた文 and the feedback (
   // A's phone: a person's key (the step's), the mic stood in (e2e/mic.ts), /stt and /grade mocked
   await ctx.addInitScript(() => localStorage.setItem('island.key', 'ab'.repeat(16)));
   await standInMic(ctx);
-  await ctx.routeWebSocket(/\/room/, () => {});
-  const json = { contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } };
-  await ctx.route(`${RELAY}/**`, (r) => r.fulfill({ ...json, status: 200, body: '{"ok":true}' }));
-  await ctx.route(`${RELAY}/stt`, (r) => r.fulfill({ ...json, status: 200, body: JSON.stringify({ ok: true, text: 'I eated an apple.', aiMs: 0 }) }));
-  await ctx.route(`${RELAY}/grade`, (r) => r.fulfill({
-    ...json, status: 200,
-    body: JSON.stringify({ ok: true, verdict: 'tip', fixed: 'I ate an apple.', natural: 'I ate an apple.', also: '', tip: 'eat の「食べた」は ate だよ', used: true, src: 'ai', aiMs: 0 })
-  }));
+  await speechRelay(ctx, {
+    stt: () => ({ text: 'I eated an apple.' }),
+    grade: () => ({ verdict: 'tip', fixed: 'I ate an apple.', natural: 'I ate an apple.', also: '', tip: 'eat の「食べた」は ate だよ', used: true, src: 'ai', aiMs: 0 })
+  });
   const { a, b } = await table(ctx, 'e2ev500000', 'picture', '&speak=1');
   // A spells the picture (ふつう: its first letter given)
   const word = (await sheet(a).locator('[data-sg-picture]').getAttribute('data-sg-picture'))!;

@@ -2,7 +2,7 @@
 // and round the campsite's clearing (おく), lit as jack-o'-lanterns from 17:00 under a purple and orange wash; Jack visits at
 // centre stage 17:00–24:00 and asks for candy: a treat delights him, nothing earns his trick (a goofy face on my
 // villager). Never under a control; no ベル.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { camTo, geo, islandUp, propsOut, stageCam, tapFigure, villager, visitorOut, w3, type W3 } from './island.ts';
 import { hudBells } from './hud.ts';
 
@@ -140,7 +140,7 @@ test('nothing for Jack: his trick puts goofy glasses on my villager', async ({ p
 });
 
 test('?event=halloween brings the evening on any day', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&event=halloween');
+  await page.goto(`?demo&date=${PINNED_DATE}&event=halloween`);
   await islandUp(page);
   await camera(page, await stageCam(page));
   await expect.poll(async () => (await jack(page))?.shown).toBe(true);

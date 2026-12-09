@@ -3,7 +3,7 @@
 // a wasp nest: its wasps charge the villager on that side; a tap on them in time nets one (NH's catch line), else they
 // sting (a fright, a sweat drop and NH's swollen eye on the villager's own eye). `?shake=nest|branch|bagworm|spider`
 // forces the next shake's drop (`wood`: a piece of wood, into my pocket for the shop). Nothing changes ベル.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
 import { canopyAt, dropsOut, fxSince, is3d, islandUp, mid, pageNow, quiet, shakesOut, shakeTree as shake, tapBox, tapOn, villager, type W3 } from './island.ts';
 import { hudBells } from './hud.ts';
@@ -14,9 +14,9 @@ async function open(page: Page, q = '') {
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
   // the page's own clock, running, for the shake's three taps on it (shakeTree onClock: on a slow runner's wall clock
   // they spread past SHAKE_WINDOW_MS, and no nest fell)
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
   await page.clock.resume();
-  await page.goto(`?demo&date=2026-11-04T12:00${q}`);
+  await page.goto(`?demo&date=${PINNED_DATE}${q}`);
   await islandUp(page, { timeout: 15_000 }); // (its first paint: now and then over 5 s under CI's load)
   await is3d(page); // (the 3D island up and its canopies where they'll stay: a while in software GL)
   await quiet(page); // the opening beats are over
@@ -149,7 +149,7 @@ test('a shake knocks out a piece of wood; picked up, it is in my pocket’s し�
   await tapOn(page, 'drop', id);
   await expect.poll(() => drops(page, 'wood')).toBe(0);
   await expect(page.locator('.detail')).toHaveCount(0);
-  await page.goto('shop?demo&date=2026-11-04T12:00');
+  await page.goto(`shop?demo&date=${PINNED_DATE}`);
   // the counter's うる list over the 3D shop
   await page.waitForFunction(() => !!(window as unknown as { __shop?: object }).__shop);
   await page.evaluate(() => (window as unknown as { __shop: { talk(): void } }).__shop.talk());

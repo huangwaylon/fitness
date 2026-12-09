@@ -21,7 +21,7 @@ const press = (l: Locator) => l[how]();
 test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
 /** A phone on `record` as `who` (key: false: not paired yet), its page. */
 async function phone(browser: Browser, record: ReturnType<typeof newRecord>, who: 'A' | 'B' | 'G', opts: { key?: boolean; width?: number } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: opts.width ?? 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: opts.width ?? 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, who, { key: opts.key ?? true });
   return { ctx, page: await ctx.newPage() };
 }
@@ -99,7 +99,7 @@ test('the guest is refused: メンバー専用, no rows, no ＋; who may, in お
 
 test('a one-time code pairs it; an add with the relay out of reach waits (保存中…) and goes once it is back', async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, 'A', { key: false });
   const page = await ctx.newPage();
   await page.goto('money/');
@@ -184,7 +184,7 @@ test("a browser tab holding the other member's island key: a code asks before re
 test('one key for both widths: paired on the desk (on the device), narrowed it is ready; この端末を外す narrow, widened the desk asks for a code; the island’s key kept', async ({ browser }) => {
   const record = newRecord();
   // (a desktop browser's window resized: never a phone's)
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
   await record.pair(ctx, 'A', { key: false });
   const page = await ctx.newPage();
   await page.goto('money/');
@@ -218,7 +218,7 @@ test('one key for both widths: paired on the desk (on the device), narrowed it i
 
 test('an op the record refuses is said (保存できませんでした), not left looking saved', async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, 'A');
   // (an op the record can't take, waiting in this phone's queue as the page opens: an amount of 0)
   await ctx.addInitScript(() => {
@@ -238,7 +238,7 @@ test('an op the record refuses is said (保存できませんでした), not lef
 
 test("設定's pairing code: none while the relay is out of reach; after its 5 minutes 期限切れ, and another can be made", async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, 'A');
   const page = await ctx.newPage();
   await page.clock.install();
@@ -267,7 +267,7 @@ test("設定's pairing code: none while the relay is out of reach; after its 5 m
 
 test('設定 → 言語 in the home-screen app: English at once and after a reload, sent as the member’s language (the island’s 設定 reads English); the island’s 日本語 back in /money', async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   // (the island's world unrendered: only its 設定 is read)
   await ctx.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await record.pair(ctx, 'A');
@@ -323,7 +323,7 @@ test('設定 → 言語 in the home-screen app: English at once and after a relo
 
 test('the pairing at 320px: each quoted name on one line, in the page’s own type (not the island’s display face)', async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true });
   await record.pair(ctx, 'A', { key: false });
   const page = await ctx.newPage();
   await page.goto('money/');
@@ -492,7 +492,7 @@ test.describe('the desk', () => {
 
 test('a wide touch screen (an iPad, a big iPhone sideways) gets the phone’s view, never the desk', async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true });
   await record.pair(ctx, 'A');
   const page = await ctx.newPage();
   await page.goto('money/');

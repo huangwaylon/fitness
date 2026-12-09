@@ -13,7 +13,7 @@ import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
-import { KEY_OF, RELAY, type Who } from './relay.ts';
+import { KEY_OF, type Who, fulfillJson, routeJobs } from './relay.ts';
 import { IPHONE, SAFARI_BAR, insets, noOverlaps, settle } from './overlap.ts';
 import { shot } from './shots.ts';
 import { STATUS as GYM_STATUS, statusPayload } from './gymbot.ts';
@@ -21,7 +21,6 @@ import { STATUS as GYM_STATUS, statusPayload } from './gymbot.ts';
 type Tap = 'tap' | 'click';
 const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const MIN = 60_000, H = 60 * MIN, D = 24 * H;
-const ORIGIN = 'http://127.0.0.1';
 const KALORI = 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json';
 const PR = 'https://github.com/huangwaylon/fitness/pull/901';
 
@@ -110,20 +109,16 @@ async function phone(page: Page, context: BrowserContext, o: { who?: Who; troubl
   await rec.pair(context, o.who ?? 'A');
   const seen = { n: 0, auth: [] as string[] };
   let state: 'up' | 'offline' = 'up';
-  await page.route(`${RELAY}/jobs`, (route) => {
-    const req = route.request();
-    if (state === 'offline') return route.abort('internetdisconnected');
-    const cors = { 'Access-Control-Allow-Origin': req.headers().origin ?? ORIGIN, 'Access-Control-Allow-Headers': 'Authorization, X-Request-Id' };
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+  await routeJobs(page, (req) => {
     seen.n++;
     seen.auth.push(req.headers().authorization ?? '');
     // (the record over the rows-read limit: unavailable, the usage still said)
-    if (o.usage === 'over') return route.fulfill({ status: 503, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: false, error: 'unavailable', usage: usage(rec.now(), 'over') }) });
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(jobs(rec.now(), o.trouble, o.usage, o.timer)) });
-  });
+    if (o.usage === 'over') return { status: 503, body: { ok: false, error: 'unavailable', usage: usage(rec.now(), 'over') } };
+    return { body: jobs(rec.now(), o.trouble, o.usage, o.timer) };
+  }, () => state === 'offline');
   await page.route(KALORI, (route) => route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(kaloriStatus(rec.now(), o.held)) }));
   await page.route(/its-bot|gym-bot/, (route) => route.abort('blockedbyclient'));
-  await page.route(GYM_STATUS, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(gymStatus(rec.now(), o.gym)) }));
+  await page.route(GYM_STATUS, (route) => fulfillJson(route, gymStatus(rec.now(), o.gym)));
   await page.goto('');
   await islandUp(page);
   return { rec, seen, offline: (v: boolean) => void (state = v ? 'offline' : 'up') };

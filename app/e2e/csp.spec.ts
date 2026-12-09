@@ -2,7 +2,7 @@
 // Pages serves it; the same policy in index.html's <meta>, vite.config.ts `csp`): a click-through of the island, its
 // sheets, the music, the shop, the museum, the tent, the editor and the trip map with no violation (every `securitypolicyviolation`
 // event and every console line of a refused load, the page's and its workers').
-import { expect, pinnedClock, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, pinnedClock, test, type Page } from './fixtures.ts';
 import { close } from './nav.ts';
 import { fromMenu, openKenkou } from './hud.ts';
 import { is3d, nav } from './island.ts';
@@ -10,7 +10,7 @@ import { roomUp } from './rooms.ts';
 import { fixtureTiles, gotoTrip, mapReady, mapsDrawn } from './trips.ts';
 import { fakeGym, routeGym } from './gymbot.ts';
 
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 async function watch(page: Page): Promise<string[]> {
   const seen: string[] = [];

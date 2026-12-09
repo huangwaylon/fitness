@@ -2,7 +2,7 @@
 // but some aren't reflected: trees or bushes are sometimes missing"): a default oak moved, a bush placed, a copy pasted
 // and taken back with ⌘Z, each reaching the other phone (the demo's other tab, over the relay) where the editor put
 // it and drawn there as a model: never missing (a plain oak's look, `oak`, had no model: it stood as nothing).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { dragTile } from './editor.ts';
 import { is3d } from './island';
 
@@ -13,7 +13,7 @@ type E = {
   layout(): { objects: Map<string, { id: string; k: string; x: number; z: number; f: number; s?: string }> };
   undrawn(): unknown[] | null;
 };
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const ed = <R,>(page: Page, fn: (e: E) => R) => page.evaluate(`(${fn.toString()})(window.__editor)`) as Promise<R>;
 const objs = (page: Page) => ed(page, (e) => [...e.layout().objects.values()].map((o) => ({ ...o })));
 

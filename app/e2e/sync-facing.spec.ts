@@ -17,7 +17,7 @@ type Seen = { x: number; z: number; walking: boolean; yaw: number | null } | nul
 
 /** A paired phone on `island`: its island open, or `room` (the tent's URL straight: its own socket). */
 async function phone(browser: Browser, island: Island, who: Who, room = false): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
   await context.addInitScript(() => (localStorage.setItem('e2e.render', 'none'), localStorage.setItem('e2e', '1')));
   await island.pair(context, who);
   const page = await context.newPage();

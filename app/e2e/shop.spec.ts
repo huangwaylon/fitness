@@ -4,11 +4,11 @@
 // piece in my もようがえ; the guest's pocket and かいがら its own; overselling and overspending refused. On `?demo` (no
 // backend): the demo's events in localStorage, as a catch writes them. In by its door and back out: positions.spec
 // (both islands).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const Q = `?demo&date=${DATE}`;
 type Seed = [type: string, data: object, who: 'A' | 'B' | 'G'];
 /** The demo's events (as a catch, a sell or a buy writes them). */
@@ -447,7 +447,7 @@ test('苗: another crop’s held starts never fill a row’s tap; + held down re
   // a 2 × 2 field, four carrot starts dug up and held
   await seed(page, [['decor', { sc: 'o', id: 'field-A', at: 1.79e12, k: 'field', x: 10, z: 17, f: 0, s: 'f-2x2' }, 'A'], tally({ 'fish:sea-bass': 5 }),
     ['sell', { species: 'fish:sea-bass', n: 5, v: 100 }, 'A'], ['buy_starts', { crop: 'carrot', n: 4, v: 56 }, 'A']]);
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
   await page.goto(`shop${Q}`);
   await openList(page, 'buy');
   const row = (c: string) => page.locator(`[data-shop-start="${c}"]`), more = page.locator('[data-shop-more="tomato"]');

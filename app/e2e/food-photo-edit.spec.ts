@@ -7,9 +7,9 @@ import { expect, test, type Browser, type Page } from './fixtures.ts';
 import { openKenkou } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 
-const ORIGIN = RELAY.replace(/\/api$/, '');
+const ORIGIN = RELAY_ORIGIN.replace(/\/api$/, '');
 const dlg = (page: Page) => page.locator('dialog[open]');
 const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
 const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
@@ -104,7 +104,7 @@ async function previewPainted(page: Page, s: ReturnType<typeof sheet>) {
 /** A's phone on a record of its own (e2e/record.ts), its ごはん's new custom food open; `POST /img` answered here. */
 async function openCustom(browser: Browser, project: string) {
   const rec = newRecord();
-  const context = await browser.newContext({ ...(project === 'webkit' ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : { viewport: { width: 393, height: 852 }, hasTouch: true }), locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ ...(project === 'webkit' ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : { viewport: { width: 393, height: 852 }, hasTouch: true }) });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, 'A');
   const uploads: { id: string; b: Buffer }[] = [];

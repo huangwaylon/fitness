@@ -2,7 +2,7 @@
 // the UI; a tap while one streaks across is a wish (a sparkle, a chime, a caption), and each wish is a star fragment on
 // the beach the next morning from 5:00. Fireworks on August Sundays and at New Year: bursts in the sky clear of the
 // UI, one more where the sky is tapped. `?shower` and `?fireworks` (with ?demo) start them now.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
 import { findCount, findsOut, islandUp } from './island.ts';
 
@@ -92,10 +92,10 @@ test('a shooting star crosses the sky, never the HUD; a tap meanwhile is a wish,
 });
 
 test('no showers by day; ?shower is a shower’s night at any hour (the night sky and its stars)', async ({ page }) => {
-  await open(page, '&date=2026-11-04T12:00');
+  await open(page, `&date=${PINNED_DATE}`);
   await page.waitForTimeout(3000); // (proving that nothing streaks for a while)
   await expect(page.locator('[data-fx="shoot"]')).toHaveCount(0);
-  await page.goto('?demo&date=2026-11-04T12:00&shower');
+  await page.goto(`?demo&date=${PINNED_DATE}&shower`);
   await islandUp(page);
   await expect(page.locator('html')).toHaveAttribute('data-tod', 'night');
   await expect(page.locator('[data-fx="shoot"]').first()).toBeAttached({ timeout: 15_000 });

@@ -5,11 +5,11 @@
 // up and down it, the pool soaked in low, the teacup turning with the wall clock (the same turn on the partner's phone,
 // who sees the ride). WebKit taps, Chromium clicks. `SHOTS=<dir>` writes shot-<name>-<who>.png of every ride, my human
 // player's and the guest's villager's, and a crop round the body.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[]; head: number[] | null } | null;
 type Ride = { ry: number; y: number; sy: number; w: number } | null;

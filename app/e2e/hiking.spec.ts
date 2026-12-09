@@ -11,7 +11,7 @@
 // the track: 2026-11-07); the cone and the N disc (the compass never turns the map); the reference layer and its credit.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Browser, type Locator, type Page, type Route } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Browser, type Locator, type Page, type Route } from './fixtures.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { drawn } from './trips.ts';
@@ -26,7 +26,7 @@ const TRACK = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking
 const sheet = (p: Page) => p.locator('dialog[open] [data-hiking]');
 const cards = (p: Page) => sheet(p).locator('[data-trail]');
 
-async function openTrails(page: Page, draw = false, net: unknown = null, date = '2026-11-04T12:00') {
+async function openTrails(page: Page, draw = false, net: unknown = null, date = PINNED_DATE) {
   if (!draw) await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));
   // a Japan trail's reference trails (lib/hiking/net.ts): none unless a test gives the fixture
@@ -985,7 +985,7 @@ test('the hike’s notification (Home Screen app): asked by 歩きはじめる�
   await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { k: 'open', to: 'hike', trail: 'kinpu-odarumi' } })));
   await expect(sheet(page).locator('[data-trail-view="kinpu-odarumi"] [data-hike-strip]')).toBeVisible();
   // the tap that opens the app (swiped away): ?open=hike&trail=…, read once; the notification kept, never a second
-  await page.goto(`${BASE}/?demo&date=2026-11-04T12:00&open=hike&trail=kinpu-odarumi`);
+  await page.goto(`${BASE}/?demo&date=${PINNED_DATE}&open=hike&trail=kinpu-odarumi`);
   await expect(sheet(page).locator('[data-trail-view="kinpu-odarumi"] [data-hike-strip]')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.search)).not.toContain('open=');
   expect((await notes(page)).length).toBe(1);
@@ -1117,7 +1117,7 @@ test('drawn: the N disc only after a two-finger turn, back to north on a tap; th
 /** A paired phone on `island` (the live app over the test's own relay: e2e/liveRoom.ts) at Ōno's trail, every track the
  *  fixture's, the location granted (none set yet). */
 async function startPhone(browser: Browser, island: ReturnType<typeof newIsland>, who: 'A' | 'B' | 'G', how: Tap) {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: how === 'tap' });
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: how === 'tap' });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.pair(context, who);
   await context.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));

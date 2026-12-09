@@ -1,12 +1,12 @@
 // The island on its editable layout (docs/island-layout.md "How the 3D island reads it"; island/site.svelte.ts):
 // the gameplay reads the long layout: the doors, the homes, the walk, the waters.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { castIn, float, geo, is3d, isOut, offFrom, openNear, quiet, reelOnBite, settled, tapOn, tapWorld, villager, visitorOut, w3 } from './island';
 
 type Site = { on: boolean; doors: Record<string, [number, number]>; homes: { A: [number, number]; B: [number, number] }; stage: [number, number]; named: Record<string, [number, number]>; grass: [number, number][] };
 const site = (page: Page) => page.evaluate(() => (window as unknown as { __world: { site(): Site } }).__world.site());
 const world = <R,>(page: Page, fn: string) => page.evaluate(`window.__world.${fn}`) as Promise<R>;
-const ISLAND = './?demo&date=2026-11-04T12:00';
+const ISLAND = `./?demo&date=${PINNED_DATE}`;
 
 test('the long layout: its doors, homes, centre stage and named spots', async ({ page }) => {
   await page.goto(ISLAND);
@@ -103,7 +103,7 @@ test('the day’s weeds and fossils lie on the layout’s open grass, all over t
 test('the editor moves うめ’s home: the phone’s door, walk and tap area follow it live', async ({ context }) => {
   // (no wait on the 3D island: the phone's layout and walk are the DOM's; CI's software GL is slow to load)
   test.slow();
-  const DATE = '2026-11-04T12:00';
+  const DATE = PINNED_DATE;
   const phone = await context.newPage(), editor = await context.newPage();
   await editor.setViewportSize({ width: 1440, height: 900 });
   await phone.goto(`${ISLAND}&as=B`);
@@ -207,7 +207,7 @@ test('a pond put down in the editor: on the phone at once, drawn there, its wate
   await editor.setViewportSize({ width: 1440, height: 900 });
   await phone.goto(`${ISLAND}&as=B`);
   expect(await is3d(phone)).toBe(true);
-  await editor.goto('editor/?demo&preview=0&date=2026-11-04T12:00');
+  await editor.goto(`editor/?demo&preview=0&date=${PINNED_DATE}`);
   await editor.waitForFunction(() => (window as unknown as { __editor?: unknown }).__editor);
   await editor.bringToFront();
   type E = { tileScreen(c: number, r: number): [number, number]; layout(): { objects: Map<string, { k: string }> } };

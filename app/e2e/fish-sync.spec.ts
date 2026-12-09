@@ -4,7 +4,7 @@
 // shadow at it is the angler's while it is (another's float by it, it never notices). A phone coming while a line is
 // out hears its step again; an angler whose phone goes is no longer fishing. The demo's players are two
 // tabs of one browser (sync/live-local.ts plays the room).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandURL } from './island.ts';
 import { castIn, is3d, reelOnBite, tapOn, toTheWater } from './island';
 import { overHead, type Mark } from './biteMark.ts';
@@ -19,7 +19,7 @@ type H = {
   __villagers3?: { last(slot: string): { angling: { phase: string | null; x: number; z: number } } | null };
 };
 const h = <R,>(page: Page, fn: (h: H) => R) => page.evaluate(`(${fn.toString()})(window)`) as Promise<R>;
-const Q = 'critter=fish&date=2026-11-04T12:00';
+const Q = `critter=fish&date=${PINNED_DATE}`;
 
 /** A phone on the island, its 3D island up; `fish`: and a shadow in the sea to cast at. */
 async function open(page: Page, as = '', fish = true) {

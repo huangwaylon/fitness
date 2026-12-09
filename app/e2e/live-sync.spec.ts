@@ -11,21 +11,16 @@
 //   devs one person on two devices (the Mac's editor, the phone's island): neither evicts the other, the editor's edit
 //        reaches the phone live
 import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { islandUp } from './island.ts';
 import { newIsland, setVisible } from './liveRoom.ts';
 import { connected, demoPhone, fakeCatch, w, type W } from './liveSync.ts';
+import { phone as pairedPhone } from './record.ts';
 
 type Island = ReturnType<typeof newIsland>;
 type Who = 'A' | 'B';
 
 /** A paired phone (the live app) on `island`. */
 async function phone(browser: Browser, island: Island, who: Who) {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await island.pair(context, who);
-  const page = await context.newPage();
-  await page.goto('');
-  await islandUp(page, { timeout: 20_000 });
+  const page = await pairedPhone(browser, island, who);
   await expect.poll(() => island.sockets(who), { timeout: 10_000 }).toBe(1);
   return page;
 }
@@ -170,7 +165,7 @@ test('two tabs of one phone: each one’s layout op is kept, and the other tab f
 test('devs: one person\'s Mac editor and phone keep both sockets, and the editor\'s move reaches the phone live', async ({ browser }) => {
   const island = newIsland();
   const phoneA = await phone(browser, island, 'A');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.pair(ctx, 'A');
   const mac = await ctx.newPage();

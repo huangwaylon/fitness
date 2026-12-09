@@ -5,11 +5,11 @@
 // stall's door swings open and shut and hides who's in, the barbell comes up into the hands, the bench's barbell off its
 // rack. The partner's phone shows the use too. WebKit taps, Chromium clicks. `SHOTS=<dir>` writes shot-<use>-<who>.png of
 // every use, my human player's and the partner's villager's.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[]; head: number[] | null } | null;
 type T = {

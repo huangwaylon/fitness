@@ -6,9 +6,8 @@
 // `savedLooks` pref; いつもの is one tap back (no pref: null). What's kept is on the record: a phone opening later, and
 // the partner's, have it. The guest has its own look and コーデ, the same closet; its いつもの is its villager.
 import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { newRecord } from './record.ts';
+import { newRecord, phone as pairedPhone } from './record.ts';
 import { DEFAULT_LOOKS } from '../src/lib/contract/look.ts';
 import { ROSTER } from '../src/lib/villagers/roster.ts';
 
@@ -17,12 +16,7 @@ type Who = 'A' | 'B' | 'G';
 
 /** A fresh phone paired as `who` on `rec`, its せってい open. */
 async function phone(browser: Browser, rec: Rec, who: Who) {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await rec.pair(context, who);
-  const page = await context.newPage();
-  await page.goto('');
-  await islandUp(page);
+  const page = await pairedPhone(browser, rec, who);
   await fromMenu(page, 'settings');
   await expect(settings(page).locator('[data-look-row]')).toBeVisible();
   return page;
@@ -165,7 +159,7 @@ test('コーデ: save, wear, うわがき, なまえ, けす with とりけす; 
 
   // うめ's phone: ウェイ's look is on its snapshot (the island draws it); its own すがた is still its いつもの
   const b = await phone(browser, rec, 'B');
-  expect(rec.prefs('B').filter(([w, d]) => w === 'A' && d.key === 'look').map(([, d]) => d.value)).toEqual([lastValue(rec, 'A', 'look')]);
+  expect(rec.rowsOf('pref', 'B').filter(([w, d]) => w === 'A' && d.key === 'look').map(([, d]) => d.value)).toEqual([lastValue(rec, 'A', 'look')]);
   await expect(settings(b).locator('[data-look-worn]')).toHaveText('いつもの');
   await openLook(b);
   await expect(settings(b).locator('[data-closet=top] [data-item=TopsTexTopYshirtsHPolo]')).toHaveAttribute('aria-checked', 'true');

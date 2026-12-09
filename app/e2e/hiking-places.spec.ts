@@ -5,7 +5,7 @@
 // on empty map, Esc and the sheet raised. Every trail's track is the invented fixture (tiny.gpx).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
@@ -19,7 +19,7 @@ const TRACK = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking
 const sheet = (p: Page) => p.locator('dialog[open] [data-hiking]');
 const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 
-const NOW_S = Date.parse('2026-11-04T12:00:00+09:00') / 1000;
+const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
 const near = (id: string, name: string, lat: number, lng: number, o: Partial<Place> = {}): Place => ({
   id, name, lat, lng, addr: '神奈川県足柄下郡箱根町1', cat: '温泉', sub: '温泉', added: NOW_S - 9 * 86_400, hours: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, o: 600, c: 1200 })), tz: 'Asia/Tokyo', web: '', note: '', by: 0, ...o
 });
@@ -35,7 +35,7 @@ async function openKinpu(page: Page, render: 'none' | 'map' = 'none') {
   await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));
   await page.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
   await routePlaces(page, PLACES);
-  await page.goto(`${BASE}/?demo&date=2026-11-04T12:00`);
+  await page.goto(`${BASE}/?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await fromMenu(page, 'hiking');
   await sheet(page).locator('[data-trail="kinpu-odarumi"]').click();

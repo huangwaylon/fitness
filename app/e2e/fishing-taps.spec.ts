@@ -5,7 +5,7 @@
 // open: iOS sends no click after a drag, so the next real tap was eaten), a tap on water with no shadow near it (a
 // ripple only), a tap on the bank of a narrow stream, a tap while my villager walks, a tap on my villager with the line
 // out (its squish, no reel).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
 import RECORD from '../src/lib/layout/record-2026-11-03.json' with { type: 'json' };
 import { castIn, is3d, lawnTap, reelOnBite, tapAt, tapBox, tapWater, tapWorld, toTheWater, walking, waterBy } from './island';
@@ -34,7 +34,7 @@ async function open(page: Page, o: { layout?: 'default' | 'user'; q?: string; op
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
   const ops = o.ops ?? (o.layout === 'user' ? USER_LAYOUT : null);
   if (ops) await page.addInitScript((ops) => localStorage.setItem('island-demo.layout', ops), JSON.stringify(ops));
-  await page.goto(`?demo&date=2026-11-04T12:00${o.q ?? ''}`);
+  await page.goto(`?demo&date=${PINNED_DATE}${o.q ?? ''}`);
   expect(await is3d(page)).toBe(true);
 }
 

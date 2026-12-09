@@ -2,23 +2,13 @@
 // model on the island (world3d/villagers.ts), in the tent and in the museum, and a change of look (on leaving すがた)
 // swaps it where they stand, the old one drawn till the new one is in. On a record of its own (e2e/record.ts), in the
 // logic tier's way (nothing drawn; the scenes and their hooks run).
-import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { islandUp, loaded3d } from './island.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { loaded3d } from './island.ts';
 import { fromMenu, openKenkou } from './hud.ts';
-import { newRecord } from './record.ts';
+import { newRecord, phone } from './record.ts';
 import { ROSTER } from '../src/lib/villagers/roster.ts';
 
-type Rec = ReturnType<typeof newRecord>;
 
-async function phone(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G') {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await rec.pair(context, who);
-  const page = await context.newPage();
-  await page.goto('');
-  await islandUp(page);
-  return page;
-}
 
 type V3 = { model(slot: string): string | null; player(slot: string): boolean; last(slot: string): { x: number; z: number } | null };
 /** The island's model for a slot (mine, partner, third): person3d's key, null till one is in. */
@@ -61,7 +51,7 @@ test('the look picks the model: A and B human players, a villager look its villa
   await expect(async () => {
     const m = await model(a, 'mine');
     const queue = await a.evaluate(() => localStorage.getItem('island.queue') ?? '[]');
-    const prefs = rec.prefs('A').filter(([w, d]) => w === 'A' && (d.key === 'look' || d.key === 'villager')).map(([, d]) => d);
+    const prefs = rec.rowsOf('pref', 'A').filter(([w, d]) => w === 'A' && (d.key === 'look' || d.key === 'villager')).map(([, d]) => d);
     expect(m, `A's model ${m}; partner ${await model(a, 'partner')}; queue ${queue}; record's prefs ${JSON.stringify(prefs)}`).toBe('v:raymond');
   }).toPass({ timeout: 30_000 });
   // (in place: where it stood)
@@ -125,7 +115,7 @@ test('in the tent and the museum: my human player, and my villager once I wear i
 // createPainter), kept by the look (look/portraits.svelte.ts): the partner's head too, a look never opened in すがた here
 test('the 2D heads: A’s and B’s portraits, drawn by the island’s renderer @render', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await loaded3d(page);
   await openKenkou(page);
   await expect(whoHead(page)).toHaveAttribute('data-portrait', '3d', { timeout: 60_000 });

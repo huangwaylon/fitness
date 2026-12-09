@@ -7,7 +7,7 @@
 // forgotten, the map draws from the saved area alone.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page, type Route } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page, type Route } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { drawn, gotoTrips, mapReady, mapState, pickTrip, tripsSheet } from './trips.ts';
@@ -142,7 +142,7 @@ test.describe('with the worker', () => {
       return route.fulfill({ contentType: 'application/x-protobuf', body: f && existsSync(f) ? readFileSync(f) : Buffer.alloc(0), headers: CORS });
     });
     await drawn(page);
-    await page.goto('?demo&date=2026-11-04T12:00');
+    await page.goto(`?demo&date=${PINNED_DATE}`);
     await islandUp(page);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
     // (the map once online: MapLibre's chunk kept by the worker, as on the phone)

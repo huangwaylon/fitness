@@ -2,7 +2,7 @@
 // base, not just its top (the user: "only tapping the top of the trees works; the base of the tree is unresponsive",
 // "the tap boxes of items seem very small and typically skewed towards the top"). Each kind is tapped at both points
 // and answers there; nothing walks.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
 import { careOut, findCount, findsOut, islandUp, quiet, type W3 } from './island.ts';
 import type { BoxKind } from '../src/lib/components/island/probe.ts';
@@ -14,7 +14,7 @@ const world = <T,>(page: Page, fn: string, ...a: number[]) =>
 
 async function open(page: Page, q = '') {
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto(`?demo&date=2026-11-04T12:00${q}`);
+  await page.goto(`?demo&date=${PINNED_DATE}${q}`);
   await islandUp(page);
   await page.waitForFunction(() => (window as unknown as { __world?: unknown }).__world);
   await quiet(page); // the opening beats are over

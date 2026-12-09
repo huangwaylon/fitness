@@ -1,6 +1,6 @@
 // Sound in the built app (docs/design.md "Engine lifecycle", "Taps"), in Chrome with an instrumented
 // media element and AudioContext.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { quiet, tapBox, tapOn, villager } from './island.ts';
 import { fromMenu } from './hud.ts';
 
@@ -104,7 +104,7 @@ test.describe('the first tap starts the music', () => {
         const held = new Promise<void>((ok) => (tapped = ok));
         await page.route('**/audio/music/**', async (r) => (await held, r.continue()));
       }
-      await page.goto('?demo&date=2026-11-04T12:00');
+      await page.goto(`?demo&date=${PINNED_DATE}`);
       await expect(page.locator('.if-scene .stage')).toBeVisible();
       // prefetched: the hour's file in (the engine's blob of it), not a time (1.8 s was short of it on the macOS runner)
       if (prefetched) await hourIn(page);
@@ -134,7 +134,7 @@ test('strict per-source policy, tapped before the file is in: a refused start is
   let tapped!: () => void;
   const held = new Promise<void>((ok) => (tapped = ok));
   await page.route('**/audio/music/**', async (r) => (await held, r.continue()));
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await expect(page.locator('.if-scene .stage')).toBeVisible();
   await outputReady(page);
   const { x, y } = await sea(page);
@@ -156,7 +156,7 @@ test('strict per-source policy, tapped before the file is in: a refused start is
 
 test('sound off: no AudioContext, no media element, however much is tapped', async ({ page }) => {
   await instrument(page, { sound: { music: false, sfx: false, volume: 0.8 } });
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await expect(page.locator('.if-scene .stage')).toBeVisible();
   const { x, y } = await sea(page);
   await page.touchscreen.tap(x, y);
@@ -185,7 +185,7 @@ test('the tap walk: each tap plays its one cue', async ({ page }) => {
     localStorage.setItem('island.sound', JSON.stringify({ music: false, sfx: true, volume: 0.8 }));
     (window as unknown as { __cues: string[] }).__cues = [];
   });
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   const dlg = page.locator('dialog[open]');
   const log: [string, string, string][] = [];
   // (a walker's footsteps are the island's own, whenever they fall: never a tap's)

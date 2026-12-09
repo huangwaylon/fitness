@@ -119,7 +119,7 @@ describe('the e2e are hermetic', () => {
 
 // the helpers once copied into many specs (review 11-20: cues ×13, tapTent, openRoom, dragTile, openFood, the tent's
 // still), declared once in their e2e/*.ts: a spec imports them, so a renamed hook is fixed in one place
-const SHARED = ['cues', 'tentStill', 'tapTent', 'openRoom', 'dragTile', 'openFood', 'openFoodSheet'];
+const SHARED = ['cues', 'tentStill', 'tapTent', 'openRoom', 'dragTile', 'openFood', 'openFoodSheet', 'openDemo'];
 
 describe('the e2e share their helpers', () => {
   it('a spec declares none of the shared helpers itself', () => {

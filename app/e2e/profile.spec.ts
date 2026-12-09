@@ -11,7 +11,7 @@ type Rec = ReturnType<typeof newRecord>;
 
 /** A fresh phone paired as `who` on `rec`, its せってい open. */
 async function settings(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G') {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, who);
   const page = await context.newPage();

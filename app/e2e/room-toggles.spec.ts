@@ -2,11 +2,11 @@
 // channel changed, kept over a reload and on the other phone (its light switch); a piano walked up to and played; a
 // fan on, its blades at the ambient rate only, still again once off.
 //   SHOTS=/tmp/interact-c npx playwright test room-toggles --project=webkit   a TV on, a fan on, a piano played
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tentStill } from './rooms.ts';
 
 const VIEW = { viewport: { width: 393, height: 852 } } as const;
-const Q = (who: 'A' | 'B') => `tent?demo&date=2026-11-04T12:00${who === 'B' ? '&as=B' : ''}`;
+const Q = (who: 'A' | 'B') => `tent?demo&date=${PINNED_DATE}${who === 'B' ? '&as=B' : ''}`;
 type Piece = { id: string; item: string; x: number; z: number; f: number };
 type Toggle = { id: string; item: string; fam: string; on?: boolean; ch?: number };
 type T = {

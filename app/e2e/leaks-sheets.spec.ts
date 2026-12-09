@@ -3,11 +3,11 @@
 // switch fires only visibilitychange, never pagehide), and a round of もようがえ or the wallet leaves no
 // WebGL context, listener, DOM or ArrayBuffers behind. Measured after forced GCs (e2e/memory.ts, Chromium's CDP, hence
 // @chromium); the post-deploy logic tier (not the gate's set).
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Browser, type Page } from './fixtures.ts';
 import { BASE, islandUp, loaded3d, nav } from './island.ts';
 import { fromMenu, hudMenu, openRewards, unfoldMenu } from './hud.ts';
 import { newIsland } from './liveRoom.ts';
-import { RELAY } from './relay.ts';
+import { routeJobs, oneJob } from './relay.ts';
 import { roomUp } from './rooms.ts';
 import { hideAndShow, measure, watch, watched, type Probe } from './memory.ts';
 import { newRecord } from './record.ts';
@@ -15,7 +15,7 @@ import { manyPlaces, routePlaces } from './places.ts';
 import { fixtureTiles, mapsDrawn, tilesOnlyOkinawa } from './trips.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00&as=B&critter=none&visitor=none';
+const Q = `?demo&date=${PINNED_DATE}&as=B&critter=none&visitor=none`;
 
 /** The before → after on the test (MB). */
 const note = (what: string, a: Probe, b: Probe) =>
@@ -316,7 +316,7 @@ async function warmedUp(page: Page) {
 /** A paired phone on a test island (no 3D: e2e.render none), `watch`ed; `items` on the record as A's. */
 async function todoPhone(browser: Browser, items: { text: string; due?: string }[]) {
   const island = newIsland();
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.pair(context, 'A');
   const at = island.now();
@@ -378,15 +378,7 @@ test('ボット’s Jobs tab, polling, opened and closed four times: its timer a
   await rec.pair(context, 'A');
   let reads = 0;
   await page.route(/raw\.githubusercontent\.com|gym-bot|its-bot/, (route) => route.abort('blockedbyclient'));
-  await page.route(`${RELAY}/jobs`, (route) => {
-    const req = route.request();
-    const h = { 'Access-Control-Allow-Origin': req.headers().origin ?? '*', 'Access-Control-Allow-Headers': 'Authorization, X-Request-Id' };
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
-    reads++;
-    const now = rec.now();
-    const body = { ok: true, v: 1, now, ext: { at: now, by: 'app', err: null }, jobs: [{ id: 'tick', runs: [{ t: now - 180_000, st: 'ok' }], days: [] }], alerts: [] };
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: h, body: JSON.stringify(body) });
-  });
+  await routeJobs(page, () => (reads++, { body: oneJob(rec.now()) }));
   await page.goto('');
   await islandUp(page);
   await warmedUp(page);

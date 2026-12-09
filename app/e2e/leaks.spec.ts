@@ -4,7 +4,7 @@
 // (Chromium's CDP, hence @chromium). Before the fixes: one more context a home picker opened (three's dispose listeners
 // on the cached home models held the picker's renderer), one more an /editor visit (and a document keydown listener),
 // one more and ~700 DOM nodes a すがた visit (the page-wide white stand-in texture's listeners: world3d/stage.ts).
-import { expect, test } from './fixtures.ts';
+import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { close } from './nav.ts';
 import { BASE, loaded3d, nav } from './island.ts';
 import { measure, watch, watched, type Probe } from './memory.ts';
@@ -13,7 +13,7 @@ import { fixtureTiles, mapReady, mapsDrawn, openTrip, tripsSheet } from './trips
 import { fromMenu } from './hud.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00&as=B';
+const Q = `?demo&date=${PINNED_DATE}&as=B`;
 /** A blank topo tile (トレイル's map: hiking.spec's). */
 const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 
@@ -80,7 +80,7 @@ test('the rooms and the home picker, in and out: no WebGL context or window list
 test('すがた in and out, dressed: no WebGL context, listener or DOM node left behind', { tag: '@chromium' }, async ({ page }) => {
   await watch(page);
   // (as ウェイ: his island's player is NH's human player, so the island and the stage share player3d's textures)
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await loaded3d(page);
   const sheet = page.locator('dialog[open]').first();
   const live: number[] = [];
@@ -306,7 +306,7 @@ test.describe('the editor', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   test('with its 3D preview, four strokes painted: no layout’s fields kept by the history', { tag: '@chromium' }, async ({ page }) => {
     await watch(page);
-    await page.goto('editor/?demo&date=2026-11-04T12:00');
+    await page.goto(`editor/?demo&date=${PINNED_DATE}`);
     type H = { __editor?: { tileScreen(c: number, r: number): [number, number]; layout(): { kind(c: number, r: number): string } }; __preview3d?: { frames(): number } };
     await page.waitForFunction(() => !!(window as unknown as H).__editor && ((window as unknown as H).__preview3d?.frames() ?? 0) > 0, null, { timeout: 60_000 });
     await page.getByRole('button', { name: '塗る' }).click();
@@ -346,7 +346,7 @@ test.describe('the editor on a phone', () => {
     // every e2e-render run 11-28..11-29 on the test timeout, not a leak); 2.5 s with a GPU
     test.setTimeout(120_000);
     await watch(page);
-    await page.goto('editor/?demo&date=2026-11-04T12:00');
+    await page.goto(`editor/?demo&date=${PINNED_DATE}`);
     type H = { __editor?: object; __preview3d?: { frames(): number } };
     await page.waitForFunction(() => !!(window as unknown as H).__editor);
     await expect(page.locator('[data-editor]')).toHaveAttribute('data-layout', 'phone');

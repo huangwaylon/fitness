@@ -4,7 +4,7 @@
 // clock, so a phone whose device clock is off shows the same moment of the yoga. Two tabs of one browser (the demo's
 // relay) for the seat, two phones on the tests' own relay room (e2e/liveRoom.ts: its real code) for the rest. WebKit
 // taps, Chromium clicks: here the hooks act, the rule is the presence.
-import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
 import { DEMO_CTX, newIsland } from './liveRoom.ts';
 import { openRoom, roomUp } from './rooms.ts';
 
@@ -42,7 +42,7 @@ test('the partner gone out of うめ’s house: their seat is free on my phone a
   // no `sc`), before where's own CONFIRM_MS (6 s) would
   await b.close();
   const bi = await context.newPage();
-  await bi.goto('?demo&date=2026-11-04T12:00&preview=0&as=B');
+  await bi.goto(`?demo&date=${PINNED_DATE}&preview=0&as=B`);
   await expect.poll(() => tent(a, (t) => t.partnerSeat()), { timeout: 5000 }).toBeNull();
   await expect.poll(() => tent(a, (t) => t.who('B')), { timeout: 2000 }).toBeNull();
   // and mine to take
@@ -53,7 +53,7 @@ test('the partner gone out of うめ’s house: their seat is free on my phone a
 /** A phone on `island`'s room in the tent (`extra`: more of the query). */
 async function inTent(context: BrowserContext, island: ReturnType<typeof newIsland>, who: 'A' | 'B', extra = '') {
   const page = await context.newPage();
-  await page.goto(`tent/${island.demoUrl(who, `&date=2026-11-04T12:00&preview=0${extra}`)}`);
+  await page.goto(`tent/${island.demoUrl(who, `&date=${PINNED_DATE}&preview=0${extra}`)}`);
   await roomUp(page, 'tent');
   await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0);
   return page;
@@ -61,7 +61,7 @@ async function inTent(context: BrowserContext, island: ReturnType<typeof newIsla
 /** The phones' contexts this test made (closed after it). */
 const made: BrowserContext[] = [];
 const phoneCtx = async (browser: Browser, island: ReturnType<typeof newIsland>, who: 'A' | 'B') => {
-  const c = await browser.newContext({ ...DEMO_CTX, viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const c = await browser.newContext({ ...DEMO_CTX, viewport: { width: 393, height: 852 } });
   await c.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.demo(c, who);
   made.push(c);

@@ -9,7 +9,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from './fi
 import { islandUp } from './island.ts';
 import { openTrips, tripsSheet } from './trips.ts';
 import { newRecord } from './record.ts';
-import { KEYS, RELAY } from './relay.ts';
+import { KEYS, RELAY_ORIGIN } from './relay.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
 
@@ -23,7 +23,7 @@ const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as
 /** A member's (or the guest's) phone on `rec`, the trips list open; navigator.share and the clipboard stubbed (what they were
  *  given in window.__shared / __copied). */
 async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: boolean, to: 'trips' | 'hiking' | 'shares' = 'trips'): Promise<Page> {
-  const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: touch });
+  const context = await browser.newContext({ viewport: VIEW, hasTouch: touch });
   await context.addInitScript(() => {
     localStorage.setItem('e2e.render', 'none');
     const w = window as unknown as { __shared: unknown[]; __copied: string[] };
@@ -35,7 +35,7 @@ async function member(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: b
   await rec.pair(context, who);
   const page = await context.newPage();
   // (the trail photos' pictures: a 1×1 PNG, never the relay)
-  await page.route(`${RELAY}/himg/**`, (r) => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }));
+  await page.route(`${RELAY_ORIGIN}/himg/**`, (r) => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }));
   await page.goto('');
   await islandUp(page);
   if (to === 'trips') await openTrips(page);
@@ -46,7 +46,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 /** A friend's phone: never paired, no key; on one of the site's static files (a page of the origin, nothing of the app). */
 async function visitor(browser: Browser, rec: Rec, touch: boolean): Promise<{ context: BrowserContext; page: Page; posted: string[] }> {
-  const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', hasTouch: touch });
+  const context = await browser.newContext({ viewport: VIEW, hasTouch: touch });
   await rec.visitor(context);
   const page = await context.newPage();
   const posted: string[] = [];
@@ -56,7 +56,7 @@ async function visitor(browser: Browser, rec: Rec, touch: boolean): Promise<{ co
 }
 /** The friends' viewer's read of `link`'s token (src/pub/shareRead.ts's body): the relay's reply. */
 const friendRead = (v: { page: Page }, link: string): Promise<Record<string, any>> =>
-  v.page.evaluate(async ([url, t]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t }) })).json(), [`${RELAY}/share`, link.split('#')[1]]);
+  v.page.evaluate(async ([url, t]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t }) })).json(), [`${RELAY_ORIGIN}/share`, link.split('#')[1]]);
 
 /** Day and night pictures (SHOTS=<dir>): the theme's night set by hand for the second (the record's clock is noon). */
 async function shots(page: Page, name: string, project: string) {

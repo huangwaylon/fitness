@@ -9,12 +9,12 @@
 // `SHOTS=<dir>` writes `board-keyboard.png`.
 import { expect, test, type BrowserContext, type Page, PINNED_DATE } from './fixtures.ts';
 import { boardUnseen, islandUp, tapBoard } from './island.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 import { KEYBOARD_PX, aboveKeyboard, fakeKeyboard, keyboard } from './keyboard.ts';
 import { hudMenu } from './hud.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 
 async function open(ctx: BrowserContext, as: 'A' | 'B' | 'G') {
   const page = await ctx.newPage();
@@ -196,7 +196,7 @@ async function pairedWithPost(page: Page) {
   };
   await page.addInitScript(() => localStorage.setItem('island.key', 'ab'.repeat(16)));
   await page.routeWebSocket(/\/room/, () => {});
-  await page.route(`${RELAY}/**`, (route) => {
+  await page.route(`${RELAY_ORIGIN}/**`, (route) => {
     let action = '';
     try {
       action = JSON.parse(route.request().postData() ?? '{}').action;

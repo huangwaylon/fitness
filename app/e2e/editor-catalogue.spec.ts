@@ -1,12 +1,12 @@
 // The outdoor catalogue in the editor (docs/island-layout.md "The outdoor catalogue"): the rooms' pieces NH puts
 // outdoors, in the phone もようがえ's tabs (はにわ, 公園, 街…); a few put down there stand on the island as the rooms'
 // own models at NH's furniture scale (a tile is 10 model units: 30u), a lamp lit at night by its room emitter.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandUp, openEditor } from './island.ts';
 import O from '../src/lib/layout/outdoor.json' with { type: 'json' };
 
 test.use({ viewport: { width: 393, height: 852 } });
-const DAY = '2026-11-04T12:00', NIGHT = '2026-11-04T21:00';
+const DAY = PINNED_DATE, NIGHT = '2026-11-04T21:00';
 const PIECES = O.pieces as Record<string, { t: string; h: number; w: number; d: number }>;
 
 type Sel = { id: string | null; k: string; x: number; z: number; why: string | null };

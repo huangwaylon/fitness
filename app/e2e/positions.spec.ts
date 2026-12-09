@@ -3,12 +3,12 @@
 // museum at x9 z18); the other phone sees it gone while it's in the shop, then come out there; a reload, or the next
 // day, finds it where it was, on both phones.
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandURL } from './island.ts';
 import { is3d, lawnTap, settled, tapOn, villager } from './island';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 type Pt = [number, number];
 type W = { mine(): Pt; partner(): Pt; go(z: number): void; site(): { doors: Record<string, Pt> }; exit(id: string): { at: Pt; face: string } };
 const w = <R,>(page: Page, fn: (w: W) => R) => page.evaluate(`(${fn.toString()})(window.__world)`) as Promise<R>;
@@ -94,7 +94,7 @@ test('the other phone opening the next day finds my villager where I left it, no
   await a.close();
   // B's phone, the next morning, A's closed all along: A's villager where its last walk ended (the relay's, carried)
   const b = await context.newPage();
-  await b.goto(`${Q.replace('2026-11-04T12:00', '2026-11-05T09:00')}&as=B`);
+  await b.goto(`${Q.replace(PINNED_DATE, '2026-11-05T09:00')}&as=B`);
   await b.waitForFunction(() => (window as unknown as { __world?: unknown }).__world);
   await expect.poll(() => w(b, (w) => w.partner()).then((p) => far(p, at)), { timeout: 10_000 }).toBeLessThan(3);
 });
@@ -116,7 +116,7 @@ test('a reload, and the next day, find my villager where it was', async ({ page 
   await page.waitForTimeout(1500); // (proving nothing takes it home after)
   expect(far(await w(page, (w) => w.mine()), at)).toBeLessThan(2);
   // the next morning, the app opened again: still there (only a new player starts at home)
-  await page.goto(Q.replace('2026-11-04T12:00', '2026-11-05T09:00'));
+  await page.goto(Q.replace(PINNED_DATE, '2026-11-05T09:00'));
   await page.waitForFunction(() => (window as unknown as { __world?: unknown }).__world);
   await expect.poll(() => w(page, (w) => w.mine()).then((p) => far(p, at))).toBeLessThan(2);
 });

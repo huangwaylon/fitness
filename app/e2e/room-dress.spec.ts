@@ -3,7 +3,7 @@
 // same, the guest's too, a fridge still peeked into; a clock says the Tokyo time (pinned by ?date); a lucky cat beckons,
 // a dharma wobbles, the confetti machine throws confetti, a bin gets a toss, the plasma ball glows.
 //   SHOTS=/tmp/wave2/c npx playwright test room-dress --project=webkit   the mirror's look, the sheet, a clock, a lucky cat
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tentStill } from './rooms.ts';
 
 const VIEW = { viewport: { width: 393, height: 852 } } as const;
@@ -22,7 +22,7 @@ const balloon = (page: Page) => page.locator('[data-say="mine"]');
 const sheet = (page: Page) => page.locator('dialog[open]').filter({ has: page.locator('[data-dress-sheet]') });
 
 /** A phone in the tent (`as`, at `at`), its room emptied and furnished with `codes`, all loaded. */
-async function furnished(page: Page, codes: string[], { as = 'A', at = '2026-11-04T12:00' }: { as?: 'A' | 'G'; at?: string } = {}) {
+async function furnished(page: Page, codes: string[], { as = 'A', at = PINNED_DATE }: { as?: 'A' | 'G'; at?: string } = {}) {
   await page.goto(`tent?demo&date=${at}${as === 'A' ? '' : `&as=${as}`}`);
   await roomUp(page, 'tent', { timeout: 15_000 });
   await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('island-demo.tent')).forEach((k) => localStorage.removeItem(k)));

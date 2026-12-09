@@ -9,6 +9,7 @@
 // nothing for the first seconds of a take (stopped at the clock's 1.8 s: the blob empty, or 0.3 s; the flake hunt's
 // red 「録音が短すぎた」, run 45359948146), so a take is held till its recording holds the sound, not by the clock.
 import { expect, type Locator, type Page, type BrowserContext } from './fixtures.ts';
+import { fulfillJson, RELAY_ORIGIN } from './relay.ts';
 
 export async function standInMic(at: Page | BrowserContext, o: { refuse?: string } = {}): Promise<void> {
   const ctx = 'context' in at ? at.context() : at;
@@ -80,4 +81,28 @@ export async function heldFor(stop: Locator, s = 1): Promise<void> {
     if (!blob.size) return 0;
     return new OfflineAudioContext(1, 16_000, 16_000).decodeAudioData(await blob.arrayBuffer()).then((b) => b.duration, () => 0);
   }), { intervals: [100], timeout: 15_000 }).toBeGreaterThanOrEqual(s);
+}
+
+/** The relay a speaking phone talks to, stood in (beside standInMic): its socket held, every call `{"ok":true}`,
+ *  /stt's warm-up (an empty body: lib/speech/stt.ts warmStt) a 204 (`warm` told) and each upload answered `stt(wav)`
+ *  (undefined: the upload never reaches it), /grade `grade(body)`'s verdict (null: never answered; none: not routed). */
+export async function speechRelay(at: Page | BrowserContext, o: {
+  stt: (wav: Buffer) => { text: string; aiMs?: number } | undefined;
+  grade?: (body: { s: string; t: string }) => Record<string, unknown> | null;
+  warm?: () => void;
+}): Promise<void> {
+  await at.routeWebSocket(/\/room/, () => {});
+  await at.route(`${RELAY_ORIGIN}/**`, (r) => fulfillJson(r, '{"ok":true}'));
+  await at.route(`${RELAY_ORIGIN}/stt`, (r) => {
+    const wav = r.request().postDataBuffer();
+    if (!wav?.length) return (o.warm?.(), r.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } }));
+    const heard = o.stt(wav);
+    return heard ? fulfillJson(r, { ok: true, aiMs: 0, ...heard }) : r.abort('failed');
+  });
+  const grade = o.grade;
+  if (grade)
+    await at.route(`${RELAY_ORIGIN}/grade`, (r) => {
+      const g = grade(JSON.parse(r.request().postData() ?? '{}'));
+      return g ? fulfillJson(r, { ok: true, ...g }) : undefined;
+    });
 }

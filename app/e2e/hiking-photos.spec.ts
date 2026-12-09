@@ -12,7 +12,7 @@ import { expect, test, type Page, type Route } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
 const TRACK = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx'), 'utf8'));
@@ -82,7 +82,7 @@ function inspect(b: Buffer): { w: number; h: number; meta: string[] } {
 
 test('写真を追加 → the strip → full screen → リストの写真 on the list → 削除, 取り消す, 削除', async ({ browser }, info) => {
   const rec = newRecord();
-  const context = await browser.newContext({ ...(info.project.name === 'webkit' ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : { viewport: { width: 393, height: 852 }, hasTouch: true }), locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ ...(info.project.name === 'webkit' ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : { viewport: { width: 393, height: 852 }, hasTouch: true }) });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, 'A');
   await context.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));
@@ -103,7 +103,7 @@ test('写真を追加 → the strip → full screen → リストの写真 on th
     const x = held.get(u.pathname.slice(6));
     return x ? r.fulfill({ status: 200, body: x.b, headers: { ...cors, 'content-type': x.type } }) : r.fulfill({ status: 404, body: '', headers: cors });
   };
-  await page.route(`${RELAY}/himg**`, pics);
+  await page.route(`${RELAY_ORIGIN}/himg**`, pics);
   await page.goto('');
   await islandUp(page);
   await fromMenu(page, 'hiking', 'tap');
@@ -168,11 +168,11 @@ test('写真を追加 → the strip → full screen → リストの写真 on th
   await page.screenshot({ path: `${SHOTS}/list-${info.project.name}.png` });
 
   // B's phone, opened now: the photos and the list's choice from the record, the thumb the relay's /himg/<thumb>
-  const other = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: true });
+  const other = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await other.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(other, 'B');
   const pageB = await other.newPage();
-  await pageB.route(`${RELAY}/himg**`, pics);
+  await pageB.route(`${RELAY_ORIGIN}/himg**`, pics);
   await pageB.goto('');
   await islandUp(pageB);
   await fromMenu(pageB, 'hiking', 'tap');

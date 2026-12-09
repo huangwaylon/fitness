@@ -4,7 +4,7 @@
 // owner picks its fruit up (into their pocket: 60 かいがら, the gold one 150); another's tap opens the popup. Picking up
 // never changes ベル. The demo's progress follows ?date= (no sync before 06:40; most
 // goals settled by 23:00). The popup's 朝 / 昼 / 夜 fill as meals are logged in ごはん.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { fruitOn, goalTree, islandUp, tapOn, walking, type W3 } from './island.ts';
 import { hudBells, openKenkou } from './hud.ts';
 import type { BoxKind } from '../src/lib/components/island/probe.ts';
@@ -22,7 +22,7 @@ const staged = async (page: Page, stage: string) => (await fruit(page)).filter((
 const boxOf = async (page: Page, kind: BoxKind, id: string) => (await page.evaluate(([kind, id]) => (window as unknown as { __world3d: W3 }).__world3d.box(kind, id), [kind, id] as const))!;
 
 test('each person’s tree stands beside their villager, on the outer side, level with them', async ({ page }) => {
-  await open(page, '2026-11-04T12:00');
+  await open(page, PINNED_DATE);
   const at = async (kind: BoxKind, id: string) => ((b) => ({ x: b.left, y: b.top, width: b.width, height: b.height }))(await boxOf(page, kind, id));
   const [ta, tb, va, vb] = [await at('row', 'A'), await at('row', 'B'), await at('villager', 'mine'), await at('villager', 'partner')];
   const [l, r] = ta.x < tb.x ? [ta, tb] : [tb, ta];

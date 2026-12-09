@@ -2,10 +2,10 @@
 // first tap, where it is, with no jump of the list (the user: "I can't select the bottom leftmost item ... It jumps
 // the list to the right"); the floor's middle sits at the middle of what the controls leave of the screen, at NH's view,
 // after a turn and back, and with the edit tray open.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 type C = { at: [number, number]; band: [number, number] };
 const centre = (page: Page) => page.evaluate(() => (window as unknown as { __tent: { centre(): C } }).__tent.centre());
 

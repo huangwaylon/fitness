@@ -2,7 +2,7 @@
 // the rooms), landing exactly where it came from. A skeleton: each area package turns its own journey on (test.fixme →
 // test) as it adopts the rules (WP1 settings/rooms, WP2 food, WP3 お金, WP4 travel, WP5 English, WP6 the viewer).
 // Helpers: e2e/nav.ts (navState, back, close, expectLands).
-import { expect, test } from './fixtures.ts';
+import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, openFood } from './hud.ts';
 import { campDoor, camTo, geo } from './island.ts';
@@ -11,7 +11,7 @@ import { back, close, expectLands, navState } from './nav.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const island = async (page: import('./fixtures.ts').Page) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
 };
 

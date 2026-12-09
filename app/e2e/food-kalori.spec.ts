@@ -35,7 +35,7 @@ async function serveChains(context: BrowserContext, held?: Promise<void>) {
 /** A fresh phone paired as `who` on `rec`, the chain menus served (serveChains), its ごはん open on 昼ごはん's search
  *  (`touch`: a touch screen, so a spec can tap). */
 async function search(browser: Browser, rec: Rec, who: 'A' | 'G', held?: Promise<void>, touch = false) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: touch });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, who);
   const { auth, imgs } = await serveChains(context, held);
@@ -289,7 +289,7 @@ test('the guest’s phone has the chain menus too: the same file, its rows and t
 });
 
 test('the demo has the chain menus: its search finds a chain’s row with its shop', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const { auth } = await serveChains(context);
   const page = await context.newPage();
   await page.goto('?demo&date=2026-11-04T12:30&critter=none&visitor=none');

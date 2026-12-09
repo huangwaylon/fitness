@@ -13,7 +13,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from './fi
 import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN, fulfillJson } from './relay.ts';
 import { shot } from './shots.ts';
 
 type Island = ReturnType<typeof newIsland>;
@@ -43,18 +43,18 @@ async function fakePush(context: BrowserContext) {
 /** The relay's push routes (not on the test's relay): its key, who has a phone on, what it was handed. */
 async function pushRoutes(context: BrowserContext, subs: { A: boolean; B: boolean; G: boolean }) {
   const got: { path: string; body: unknown }[] = [];
-  await context.route(`${RELAY}/api/push**`, (route) => {
+  await context.route(`${RELAY_ORIGIN}/api/push**`, (route) => {
     const r = route.request(), path = new URL(r.url()).pathname;
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     got.push({ path, body: r.postData() ? JSON.parse(r.postData()!) : null });
     const on = path.endsWith('/subscribe');
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: true, push: { vapidPublic: VAPID, on, subs: { ...subs, ...(on ? { A: true } : {}) } } }) });
+    return fulfillJson(route, { ok: true, push: { vapidPublic: VAPID, on, subs: { ...subs, ...(on ? { A: true } : {}) } } });
   });
   return got;
 }
 
 async function phone(browser: Browser, island: Island, who: 'A' | 'B' | 'G', how: How, o: { push?: boolean; subs?: { A: boolean; B: boolean; G: boolean } } = {}) {
-  const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: how === 'tap' });
+  const context = await browser.newContext({ viewport: VIEW, hasTouch: how === 'tap' });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   if (o.push) await fakePush(context);
   await island.pair(context, who);

@@ -3,7 +3,7 @@
 // on two phones; offline the cached one serves until it no longer covers the hour or is 36 hours old, then the seeded
 // day; 設定 → 季節's 天気 switches the island between 自動 (Tokyo's) and ゲーム, with the data's credit; the guest's too.
 import { expect, test, type Page } from './fixtures.ts';
-import { islandUp } from './island.ts';
+import { islandUp, openDemo } from './island.ts';
 import { fromMenu, weatherSection } from './hud.ts';
 
 const H = 3600_000;
@@ -19,15 +19,11 @@ async function planted(page: Page, s: string, ago = H) {
   await page.addInitScript((w) => localStorage.setItem('island.wx', JSON.stringify(w)), wx);
 }
 
-async function open(page: Page, q: string) {
-  await page.goto(`?demo${q}`);
-  await islandUp(page);
-}
 
 /** The seeded day's sky at NOON (the game's weather). */
 async function seededSky(page: Page): Promise<string> {
   await page.clock.setFixedTime(NOON);
-  await open(page, '&wx=game');
+  await openDemo(page, '&wx=game');
   return (await scene(page).getAttribute('data-sky'))!;
 }
 
@@ -43,8 +39,8 @@ test.describe('the real weather', () => {
   ];
   for (const [name, q, want] of CASES)
     test(`a fixture timeline gives both phones the same sky by the hour: ${name}`, async ({ page, browser }) => {
-      const other = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
-      await open(page, q);
+      const other = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await openDemo(page, q);
       await other.goto(`?demo${q}&as=B`);
       await islandUp(other);
       await expect(scene(page)).toHaveAttribute('data-sky', want);
@@ -61,7 +57,7 @@ test.describe('the real weather', () => {
     await page.clock.install({ time: NOON });
     const wx = { h0: Math.floor(NOON / H) - 12, s: 'o'.repeat(48), at: NOON - H, src: 'om', rev: 3 };
     await page.addInitScript((w) => localStorage.setItem('island.wx', JSON.stringify(w)), wx);
-    await open(page, '');
+    await openDemo(page, '');
     await expect(scene(page)).toHaveAttribute('data-sky', 'cloudy');
     const oc = page.locator('.overcast[data-sky="cloudy"]');
     await expect(oc).toHaveCSS('opacity', '0.5');
@@ -79,12 +75,12 @@ test.describe('the real weather', () => {
     const seeded = await seededSky(page);
     const real = seeded === 'heavy' ? 'c' : 'h';
     await planted(page, real.repeat(48));
-    await open(page, '');
+    await openDemo(page, '');
     // (no relay here: what the phone had cached when it was last online)
     await expect(scene(page)).toHaveAttribute('data-sky', real === 'h' ? 'heavy' : 'clear');
     // a timeline fetched 37 hours ago no longer serves: the seeded day's sky
     await planted(page, real.repeat(48), 37 * H);
-    await open(page, '');
+    await openDemo(page, '');
     await expect(scene(page)).toHaveAttribute('data-sky', seeded);
   });
 
@@ -93,7 +89,7 @@ test.describe('the real weather', () => {
     const real = seeded === 'heavy' ? 'c' : 'h';
     const realSky = real === 'h' ? 'heavy' : 'clear';
     await planted(page, real.repeat(48));
-    await open(page, '');
+    await openDemo(page, '');
     await expect(scene(page)).toHaveAttribute('data-sky', realSky);
     await fromMenu(page, 'settings');
     const sec = await weatherSection(page);
@@ -109,14 +105,14 @@ test.describe('the real weather', () => {
     await islandUp(page);
     await expect(scene(page)).toHaveAttribute('data-sky', seeded);
     // the guest's phone: the island's mode, its to change as a member's (2026-11-06)
-    await open(page, '&as=G');
+    await openDemo(page, '&as=G');
     await fromMenu(page, 'settings');
     const g = await weatherSection(page);
     await expect(g.locator('[data-wx-mode="game"]')).toHaveAttribute('aria-checked', 'true');
     await g.locator('[data-wx-mode="real"]').click();
     await expect(g.locator('[data-wx-mode="real"]')).toHaveAttribute('aria-checked', 'true');
     // kept in the record: a member's phone has it
-    await open(page, '');
+    await openDemo(page, '');
     await fromMenu(page, 'settings');
     const m = await weatherSection(page);
     await expect(m.locator('[data-wx-mode="real"]')).toHaveAttribute('aria-checked', 'true');

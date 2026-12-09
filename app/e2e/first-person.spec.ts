@@ -3,13 +3,13 @@
 // (from the eyes' own camera), the button again puts the room's camera back; the choice is kept on this phone, so
 // leaving and coming back in finds it as it was. A drag mid-walk turns the camera alone: the walk goes on to its spot,
 // the head stays where the finger left it. A pinch at the eyes widens or narrows the lens (kept on this phone too).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 import { islandURL } from './island.ts';
 import { fingers, liftFingers, spreading } from './balloon.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type Fpv = { on: boolean; inside: boolean; busy: boolean; yaw: number; pitch: number; fov: number; camFov: number; eye: [number, number, number] };
 type R = { stats(): { frames: number }; fpv(): Fpv | null; mine(): [number, number]; walking(w: string): boolean; px(x: number, z: number, y?: number): [number, number] };

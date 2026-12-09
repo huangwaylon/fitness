@@ -6,11 +6,11 @@
 // does. Offline: items added with the relay out of reach reach the partner once it's back. A migrated list (an item
 // with a note) reads as its title over its first lines. Day and night shots at 393×659 (SHOTS=<dir>).
 import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
 import { rowsLaidOut } from './rows.ts';
+import { phone as pairedPhone } from './record.ts';
 
 type Island = ReturnType<typeof newIsland>;
 type How = 'tap' | 'click';
@@ -18,12 +18,7 @@ const VIEW = { width: 393, height: 659 };
 const howOf = (name: string): How => (name.startsWith('webkit') ? 'tap' : 'click');
 
 async function phone(browser: Browser, island: Island, who: 'A' | 'B' | 'G', how: How) {
-  const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: how === 'tap' });
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await island.pair(context, who);
-  const page = await context.newPage();
-  await page.goto('');
-  await islandUp(page, { timeout: 20_000 });
+  const page = await pairedPhone(browser, island, who, { viewport: VIEW, touch: how === 'tap' });
   await expect.poll(() => island.sockets(who), { timeout: 10_000 }).toBe(1);
   await fromMenu(page, 'todo', how);
   return page;

@@ -3,11 +3,11 @@
 // up, dragged a tile at a time and put down again; each a layout op the other phone holds at once. Here over the
 // editor's phone view without WebGL (`preview=0`: the plan; CI draws WebGL in software), the stage the 3D island
 // gives it otherwise.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
-const Q = '?demo&date=2026-11-04T12:00&preview=0';
+const Q = `?demo&date=${PINNED_DATE}&preview=0`;
 type IE = { sel(): { k: string; x: number; z: number; why: string | null } | null; tileScreen(c: number, r: number): [number, number] | null };
 const ie = <R,>(page: Page, fn: (e: IE) => R) => page.evaluate(`(${fn.toString()})(window.__islandEdit)`) as Promise<R>;
 

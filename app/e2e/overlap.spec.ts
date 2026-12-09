@@ -4,7 +4,7 @@
 // most, at an iPhone 15 / 16's 393×852 with its safe areas and at 393×659 (Safari's toolbar showing), clean. Taps in
 // WebKit. The maps (the stub tier): the trail's, the trip's (its layers panel, a saved place's card) and 保存した場所's;
 // the save pill on ‹'s row at its longest (消えました · もう一度保存 with its trash; English's オフライン用に保存).
-import { expect, test } from './fixtures.ts';
+import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { close } from './nav.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, openKenkou, unfoldMenu } from './hud.ts';
@@ -82,7 +82,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
           await page.addInitScript((key) => (localStorage.setItem('island.key', key), localStorage.setItem('e2e.render', 'none')), KEY_OF.A);
           await routePlaces(page, PLACES);
         }
-        await page.goto('?demo&date=2026-11-04T12:00&critter=none&visitor=none');
+        await page.goto(`?demo&date=${PINNED_DATE}&critter=none&visitor=none`);
         await islandUp(page);
         const clean = async () => {
           await settle(page);

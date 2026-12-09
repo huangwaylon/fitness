@@ -1,7 +1,7 @@
 // The full-height sheets' frame (ui/Sheet.svelte: top, pop, full): the screen's height, edge to edge, its corners square,
 // so no island shows in a rounded corner over Safari's bottom bar (farm/shop r5: けんこう, 設定, ずかん and the
 // panel were rounded at the bottom).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { fromMenu, openKenkou } from './hud.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -14,7 +14,7 @@ const frame = (page: Page) =>
   });
 
 test('every full-height sheet fills the screen, its corners square', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await expect(page.getByRole('button', { name: 'けんこう', exact: true })).toBeVisible({ timeout: 15_000 });
   const open = {
     health: () => openKenkou(page, 'health'),

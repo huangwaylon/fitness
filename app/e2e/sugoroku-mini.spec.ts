@@ -394,7 +394,7 @@ test.describe('みんなで！ online', () => {
     // races as the room does)
     const island = newIsland(), q = 'sgFast&sgMini=numbers&sgMiniMs=12000';
     const phones = await Promise.all((['A', 'B', 'G'] as const).map(async (who) => {
-      const context = await browser.newContext({ ...DEMO_CTX, viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+      const context = await browser.newContext({ ...DEMO_CTX, viewport: { width: 393, height: 852 }, hasTouch: true });
       await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
       await island.demo(context, who);
       return context.newPage();

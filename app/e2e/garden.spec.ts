@@ -2,10 +2,10 @@
 // down by dragging across the plan go out as layout ops at once; the phone's island draws them, the fence's pieces
 // joined (its ends end pieces, its middle straights, turned along the run) and the crops as sprouts on their soil; and my
 // villager's walk across the fence goes round its end, never through it (layout/nav.ts: a fence takes its tile).
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { camTo, islandUp, quiet, tapWorld } from './island.ts';
 
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 type E = { tileScreen(c: number, r: number): [number, number]; layout(): { objects: Map<string, { k: string; x: number; z: number }> } };
 type Wd = { put(x: number, z: number): void; mine(): [number, number] };
 

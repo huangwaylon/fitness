@@ -2,11 +2,11 @@
 // over a table goes on its top (a tap on the table puts it there, as in the rooms); the island draws it there, at the
 // top's height, a lantern's light on the stool at night; the table carries its things when moved, and isn't put away
 // with them on it.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandUp, openEditor } from './island.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const DAY = '2026-11-04T12:00', NIGHT = '2026-11-04T21:00';
+const DAY = PINNED_DATE, NIGHT = '2026-11-04T21:00';
 const SHOTS = process.env.SHOTS;
 
 type Sel = { id: string | null; k: string; x: number; z: number; on?: string; why: string | null };

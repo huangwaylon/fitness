@@ -2,7 +2,7 @@
 // such that it's usable on iphone15"): the plan full-bleed under a top bar, a tool dock, the selection's card; a tap
 // selects and places, one finger drags the selection, paints or pans, two pinch; every shortcut a button (回す, 複製,
 // 削除, 取り消す). Fingers are synthetic touch pointers (e2e/editor.ts fingers), taps the browser's own.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { fingers, line } from './editor.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
@@ -12,7 +12,7 @@ type E = {
   view(): { s: number; ox: number; oy: number };
   layout(): { objects: Map<string, { id: string; k: string; x: number; z: number; f: number }>; kind(c: number, r: number): string };
 };
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const ed = <R,>(page: Page, fn: (e: E, a: never) => R, arg?: unknown) => page.evaluate(`(${fn.toString()})(window.__editor, ${JSON.stringify(arg ?? null)})`) as Promise<R>;
 const obj = (page: Page, id: string) => ed(page, (e, id: string) => { const o = e.layout().objects.get(id); return o ? { x: o.x, z: o.z, f: o.f } : null; }, id);
 const count = (page: Page) => ed(page, (e) => e.layout().objects.size);

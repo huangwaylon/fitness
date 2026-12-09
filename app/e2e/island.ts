@@ -100,6 +100,14 @@ async function ready3d(page: Page) {
  *  villagers, finds, critters: hidden at the scene's corner until then; a step of the game's clock after the mount, not
  *  the first frame drawn). The HUD shows first: the island mounts once the ground's fields are in (worker or cache:
  *  layout/fieldsPrime.ts), and a box read or a tap before that missed. Not the models loaded: `is3d`. */
+/** The demo island at `?demo&<q>` (`q`: the rest of the query, its leading & optional), once it's up; `cues`: the
+ *  page's sound cues recorded from the first load (window.__cues). */
+export async function openDemo(page: Page, q = '', { cues = false }: { cues?: boolean } = {}) {
+  if (cues) await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
+  await page.goto(`?demo${q && !q.startsWith('&') ? '&' : ''}${q}`);
+  await islandUp(page);
+}
+
 export async function islandUp(page: Page, { timeout = 30_000 }: { timeout?: number } = {}) {
   await expect(hudMenu(page)).toBeVisible({ timeout });
   const up = await page.waitForFunction(() => {

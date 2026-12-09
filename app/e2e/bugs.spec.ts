@@ -4,7 +4,7 @@
 // flowers. Each keeps clear of every control and is a ずかん find, never ベル. `?critter=<id>` brings one on at once.
 import { expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
-import { BUTTONS, critter, geo, islandUp, isOut, loaded3d, mid, quiet, tapAt, tapBox, type W3 as World3 } from './island.ts';
+import { BUTTONS, critter, geo, isOut, loaded3d, mid, quiet, tapAt, tapBox, type W3 as World3, openDemo } from './island.ts';
 import { CATCH_LINES } from '../src/lib/world/catchLines.ts';
 import { PERCH_3D, REAR_MS, type Perch } from '../src/lib/world/critters.ts';
 import { hudBells } from './hud.ts';
@@ -13,9 +13,7 @@ const said = (id: keyof typeof CATCH_LINES) => CATCH_LINES[id][0].replace(/\s+/g
 test.use({ viewport: { width: 390, height: 844 } });
 
 async function open(page: Page, q: string) {
-  await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto(`?demo${q}`);
-  await islandUp(page);
+  await openDemo(page, q, { cues: true });
   return hudBells(page).getAttribute('aria-label');
 }
 /** Critter `id`'s middle on screen now (client px). */

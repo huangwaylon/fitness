@@ -4,10 +4,10 @@
 // same gesture; one finger's tap still walks there; the home button brings NH's framing back.
 // Chromium's fingers are real touches (CDP Input.dispatchTouchEvent: touch-action, pointer capture and all); WebKit's
 // are pointer events sent in the page (Playwright has no multi-touch there).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type R = { stats(): { frames: number }; still(): boolean; px(x: number, z: number, y?: number): [number, number]; mine(): [number, number]; walking(w?: string): boolean };
 const ROOMS = [

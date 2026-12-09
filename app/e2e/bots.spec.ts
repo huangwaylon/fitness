@@ -12,11 +12,10 @@ import { islandUp } from './island.ts';
 import { shot } from './shots.ts';
 import { newRecord } from './record.ts';
 import { ORIGIN, cors, payload } from './its.ts';
-import { RELAY } from './relay.ts';
+import { fulfillJson, routeJobs, oneJob } from './relay.ts';
 
 const GYM = 'https://gym-bot.island-fund-relay.workers.dev';
 const KALORI = 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json';
-const MIN = 60_000;
 
 type Jobs = 'up' | 'offline';
 
@@ -29,16 +28,7 @@ async function phone(page: Page, context: BrowserContext, gymVerdict: 'broken' |
   const calls = { its: 0, gym: 0, jobs: 0 };
   let jobs: Jobs = o.jobs ?? 'up';
   await page.route(KALORI, (route) => route.abort('blockedbyclient'));
-  await page.route(`${RELAY}/jobs`, (route) => {
-    const req = route.request();
-    if (jobs === 'offline') return route.abort('internetdisconnected');
-    const h = { 'Access-Control-Allow-Origin': req.headers().origin ?? '*', 'Access-Control-Allow-Headers': 'Authorization, X-Request-Id' };
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
-    calls.jobs++;
-    const now = rec.now();
-    const body = { ok: true, v: 1, now, ext: { at: now, by: 'app', err: null }, jobs: [{ id: 'tick', runs: [{ t: now - 3 * MIN, st: 'ok' }], days: [] }], alerts: [] };
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: h, body: JSON.stringify(body) });
-  });
+  await routeJobs(page, () => (calls.jobs++, { body: oneJob(rec.now()) }), () => jobs === 'offline');
   await page.route(`${ORIGIN}/**`, (route) => {
     if (o.its === false) return route.abort();
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors() });
@@ -57,7 +47,7 @@ async function phone(page: Page, context: BrowserContext, gymVerdict: 'broken' |
       v: 1, now, mode: 'bot', sha: 'abc1234', verdict: gymVerdict, reasons: gymVerdict === 'failing' ? ['site_failing'] : [], intervalMin: 15, paused: false, nextCheck: now + 600_000, lastCheck: now - 300_000,
       lastOk: now - 300_000, lastError: null, failures: gymVerdict === 'healthy' ? 0 : 3, siteDownSent: false, retryPending: false, checks: [], line: {}
     };
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
+    return fulfillJson(route, body);
   });
   await page.goto('');
   await islandUp(page);

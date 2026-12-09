@@ -2,7 +2,7 @@
 // camera along the island moves the horizon, and the clouds once switched lanes at a 190px sky (a container query) —
 // the default view's own height — so they jumped as a pinch crossed it and snapped back on its release (the user's
 // report, 2026-11-28). Logic tier: DOM boxes only.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -32,7 +32,7 @@ function smooth(steps: Sample[], what: string) {
 }
 
 test('the clouds and the sun glide with the sky as a pinch zooms out and as the camera goes along the island, never jump', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   // (a phone's status bar: the sky band starts below the safe area, so the default view's band is under 190px and the
   // widest's over it, as on an iPhone in the home-screen app)
