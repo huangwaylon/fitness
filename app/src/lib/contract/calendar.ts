@@ -107,11 +107,14 @@ export function withCells(row: CalRow, months: readonly string[], cells: readonl
 /** A name's key for the one-name rule (and the viewer's search): NFKC, case-folded. @public (the app's member chips, NamePick) */
 export const calNameKey = (name: string): string => name.normalize('NFKC').toLowerCase();
 
-/** A text as kept (cleanLine: control characters out, spaces one, trimmed), '' when it isn't one or is past `max`
- *  characters. */
+/** A title or a name as kept (cleanLine: control, zero-width and bidi marks out, NFC, spaces one, trimmed): the relay's
+ *  rule and the form's (its checks and what it sends: components/calendar). @public (components/calendar) */
+export const calName = (v: string): string => cleanLine(v, Infinity);
+
+/** A text as kept (calName), '' when it isn't one or is past `max` characters. */
 const textOf = (v: unknown, max: number): string => {
   if (typeof v !== 'string' || v.length > max * 8) return '';
-  const s = cleanLine(v, Infinity);
+  const s = calName(v);
   return [...s].length <= max ? s : '';
 };
 

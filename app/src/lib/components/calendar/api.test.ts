@@ -3,8 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
 import { i18n } from '#lib/i18n/index.ts';
-import { calDraftOf } from '#lib/contract/calendar.ts';
-import { calName, delCal, getCal, listCals, markCal, monthsText, pastedNames, rowProblems, saveCal } from './api.ts';
+import { calDraftOf, calName } from '#lib/contract/calendar.ts';
+import { delCal, getCal, listCals, markCal, monthsText, pastedNames, rowProblems, saveCal } from './api.ts';
 import { appIO } from './appIO.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));

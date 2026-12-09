@@ -6,7 +6,7 @@
   // (「{names}の入力も削除されます」). Someone else's save in between (`stale`): the calendar read again and said
   // (他の人が変更しました…), this form's own changes kept where the other's didn't touch, else the form as it now is.
   import { untrack } from 'svelte';
-  import { CAL_TITLE_MAX, type CalDef, type CalMarks } from '#lib/contract/calendar.ts';
+  import { CAL_TITLE_MAX, calName, type CalDef, type CalMarks } from '#lib/contract/calendar.ts';
   import type { ShareRow } from '#lib/contract/share.ts';
   import { t } from '#lib/i18n/index.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
@@ -16,7 +16,7 @@
   import MonthChips from './MonthChips.svelte';
   import MemberPaste from './MemberPaste.svelte';
   import MemberRows from './MemberRows.svelte';
-  import { calName, getCal, pastedNames, rowProblems, saveCal, type CalDraft, type MemberRow } from './api.ts';
+  import { getCal, pastedNames, rowProblems, saveCal, type CalDraft, type MemberRow } from './api.ts';
   import { failText } from '../shares/api.ts';
   import { rowMarked } from '#lib/calendar/summary.ts';
 

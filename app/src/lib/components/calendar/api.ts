@@ -2,9 +2,8 @@
 // words a calendar's card says (its months, its link), and the members' paste box read into names (the chip preview:
 // each name's problem, the count against CAL_MEMBERS_MAX). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
-import { CAL_MEMBERS_MAX, CAL_NAME_MAX, calNameKey, type CalCell, type CalData, type CalDef, type CalMarks } from '#lib/contract/calendar.ts';
+import { CAL_MEMBERS_MAX, CAL_NAME_MAX, calName, calNameKey, type CalCell, type CalData, type CalDef, type CalMarks } from '#lib/contract/calendar.ts';
 import type { ShareRow } from '#lib/contract/share.ts';
-import { cleanLine } from '#lib/contract/text.ts';
 import { monthName } from '#lib/i18n/month.ts';
 import { i18n } from '#lib/i18n/index.ts';
 
@@ -29,10 +28,7 @@ export function monthsText(months: readonly string[], locale = i18n.locale): str
 /** A name the paste box gave and what's wrong with it, if anything: another's twin (calNameKey), past CAL_NAME_MAX
  *  characters, past CAL_MEMBERS_MAX names. */
 export interface PastedName { name: string; problem: 'dup' | 'long' | 'over' | null }
-/** A name as the relay keeps it (contract/calendar.ts calDraftOf's: cleanLine, so control, zero-width and bidi marks
- *  out, NFC, spaces one, trimmed): the form's checks and what it sends are the relay's verdict. */
-export const calName = (v: string): string => cleanLine(v, Infinity);
-/** The paste box read: a name a line (or split at 、 , ，), each cleaned (calName), the empty ones dropped. `before`:
+/** The paste box read: a name a line (or split at 、 , ，), each cleaned (contract/calendar.ts calName, the relay's rule), the empty ones dropped. `before`:
  *  names already there (編集's rows: a twin of one is a twin). */
 export function pastedNames(text: string, before: readonly string[] = []): PastedName[] {
   const keys = new Set(before.map((n) => calNameKey(calName(n))));
