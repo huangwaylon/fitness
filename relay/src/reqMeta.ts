@@ -60,7 +60,6 @@ export function countingSql<S extends { exec(q: string, ...b: Bind[]): Cursor }>
   };
 }
 
-const utf8 = new TextEncoder();
 /** The record's refusal details that are a rule's name (store.ts), as tokens; anything else is just the code. */
 const RULES: Record<string, string> = {
   'no such spend': 'no_such_spend', 'tent full': 'tent_full', 'layout full': 'layout_full', 'decor full': 'decor_full',
@@ -81,15 +80,7 @@ function ruleOf(type: unknown, r: { error?: unknown; detail?: unknown }): string
 
 /** The record's reply to `text` and its `req` meta (`role`: who the key is, from the store's own check). */
 export function apiWithMeta(core: StoreCore, text: string, roleOf: (key: unknown) => Who | null, rows?: () => { rw: number; rr: number }): { body: string; meta: ReqMeta } {
-  const inB = utf8.encode(text).length;
-  let parsed: unknown = undefined;
-  try {
-    parsed = text ? JSON.parse(text) : undefined;
-  } catch {
-    parsed = undefined;
-  }
-  // as handleText answers it, without parsing the body twice
-  const r: Record<string, unknown> = parsed === undefined ? { ok: false, error: 'bad_request' } : core.handle(parsed, inB);
+  const { body: parsed, bytes: inB, reply } = core.answer(text), r: Record<string, unknown> = reply;
   const body = JSON.stringify(r);
   const b = isRec(parsed) ? parsed : {};
   const action = (LOG_ACTIONS as readonly unknown[]).includes(b.action) ? String(b.action) : 'other';

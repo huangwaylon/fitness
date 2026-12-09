@@ -229,16 +229,22 @@ export class StoreCore {
     return this.exc;
   }
 
-  /** An `/api` body as sent → its JSON reply. Never throws. */
-  handleText(text: string): string {
-    if (!text) return JSON.stringify(fail('bad_request'));
+  /** An `/api` body as sent: the body parsed (undefined: none, or not JSON: `bad_request`), its size in bytes and the
+   *  reply. Never throws. */
+  answer(text: string): { body: unknown; bytes: number; reply: Reply } {
     let body: unknown;
     try {
-      body = JSON.parse(text);
+      body = text ? JSON.parse(text) : undefined;
     } catch {
-      return JSON.stringify(fail('bad_request'));
+      body = undefined;
     }
-    return JSON.stringify(this.handle(body, utf8.encode(text).length));
+    const bytes = utf8.encode(text).length;
+    return { body, bytes, reply: body === undefined ? fail('bad_request') : this.handle(body, bytes) };
+  }
+
+  /** An `/api` body as sent → its JSON reply (answer). Never throws. */
+  handleText(text: string): string {
+    return JSON.stringify(this.answer(text).reply);
   }
 
   /** A signed `/admin` body: its `{op, ...}`, or the status and reply refusing it. */
