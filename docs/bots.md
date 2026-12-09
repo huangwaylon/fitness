@@ -4,7 +4,7 @@ The ボット sheet ([Unified kit](design.md#unified-kit)); each bot's own doc: 
 [its/README.md](../its/README.md), [food-data "Kalori"](food-data.md#kalori).
 
 **ボット** (`bots/BotsSheet.svelte`; read-only for the guest: `bots.viewOnly`): tabs **ジム** · **保養所** · **Jobs**
-(`bots/registry.ts`), the last one reopening; a `kalori` tab opens Jobs with Chain menus unfolded. A driver per bot
+(`bots/registry.ts`), the last one reopening. A driver per bot
 (`lib/bots/types.ts`, `lib/<bot>/bot.ts`) words the status: tone, `needsLook`.
 
 - **Dots** (`StatusDot`): leaf 順調 · 起動中 · 取得中; yuzu 一部不調, yuzu 「!」 遅れ · 保留 · 要対応; coral 「!」 不調 · 故障;

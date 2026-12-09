@@ -6,7 +6,7 @@
 // up, Bots · Data for the app · Your data, Behind the scenes and Releases folded while healthy (a summary row, a tap
 // unfolds), the Cloudflare limits last; the server timer stopped: its row says what's paused, its dependents wait on
 // it. A row's detail (14 days, the last runs, GitHub's links; one at a time), the Gym tab's button; Chain menus'
-// detail (8 weeks, the last change, its links), a kept メニュー tab opening it; offline, the last copy under the note;
+// detail (8 weeks, the last change, its links); offline, the last copy under the note;
 // the guest reads it with its own key. The overlap guard on each state, at 393×852 (the Home Screen app's insets) and
 // 393×659 (Safari's), WebKit tapping.
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
@@ -103,10 +103,8 @@ function jobs(now: number, trouble = false, u: Usage = 'ok', timer = false) {
 /** A phone paired as `who`, /jobs answering `body()` (`'offline'`: unreachable); the gym bot's /status answered (its
  *  Bots row: its words all English; healthy, or `gym`'s verdict), the ITS Worker refused (its tab isn't this spec's:
  *  its row unknown, never counted). */
-async function phone(page: Page, context: BrowserContext, o: { who?: Who; trouble?: boolean; ins?: typeof IPHONE; held?: boolean; tab?: string; usage?: Usage; gym?: 'degraded' | 'broken'; timer?: boolean } = {}) {
+async function phone(page: Page, context: BrowserContext, o: { who?: Who; trouble?: boolean; ins?: typeof IPHONE; held?: boolean; usage?: Usage; gym?: 'degraded' | 'broken'; timer?: boolean } = {}) {
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  // (the tab a session kept: メニュー's, from before it was 定期処理's row)
-  if (o.tab) await context.addInitScript((t) => sessionStorage.setItem('island.botsTab', t), o.tab);
   await insets(page, o.ins ?? IPHONE);
   const rec = newRecord();
   await rec.pair(context, o.who ?? 'A');
@@ -491,16 +489,4 @@ test('Chain menus (the Kalori scraper) held: in Needs you with the tab’s 「!�
   await shot(page, `jobs-menu-held-${info.project.name}`);
   await noOverlaps(page, { insets: IPHONE });
   await englishFits(page);
-});
-
-test('a session that kept メニュー’s tab opens Jobs, Chain menus unfolded (fine: no 「!」, the workflow’s link only)', async ({ page, context }) => {
-  const how = howOf(test.info().project.name);
-  await phone(page, context, { tab: 'kalori' });
-  await fromMenu(page, 'bots', how);
-  await expect(sheet(page)).toHaveAttribute('data-tab', 'jobs');
-  const d = row(page, 'kalori-scrape').locator('[data-jobs-detail]');
-  await expect(d).toBeVisible();
-  await expect(row(page, 'kalori-scrape')).toHaveAttribute('data-jobs-tone', 'good');
-  await expect(d.locator('[data-jobs-link]')).toHaveText(['Open the workflow']);
-  await expect(page.locator('dialog[open] [role="tablist"]').getByRole('tab', { name: /メニュー/ })).toHaveCount(0);
 });

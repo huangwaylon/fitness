@@ -98,7 +98,7 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | `app/e2e/` | Playwright specs ([testing](ops/testing.md)) |
 | `app/static/` | Art, models, audio, food data (`npm run unused` lists what nothing uses) |
 | `relay/src/`, `relay/scripts/` | The Worker and its objects; admin (`record.ts`), log reader (`logs.ts`), smoke, latency |
-| `gym/`, `its/` | The bots (not the game) |
+| `gym/`, `its/` | The bots (not the game); their Workers import `lib/gym/contract.ts` and `lib/its/contract.ts`, so those sit with their feature, not in `lib/contract/` (the relay's) |
 | `food-data/` | The food pipeline (Python): `scripts/` builds `out/` from `raw/` (gitignored) and `data_src/` |
 | `english-captions/` | English clip captions tooling |
 

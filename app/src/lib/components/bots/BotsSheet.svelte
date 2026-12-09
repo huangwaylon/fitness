@@ -3,9 +3,8 @@
   // 設定, at once (Sheet's `pop`). One title bar (ボット, ✕), one scroller with the shown tab's page, and the bottom
   // tabs (a tablist, registry.ts's bots left to right: ジム, 保養所, Jobs: English, as its page); with one bot only, no tabs. It opens on
   // the tab last shown in this app session (DEVICE.botsTab, sessionStorage: a swipe-closed app opens on ジム, the
-  // leftmost; an update's reload keeps it), or the one asked (show(tab): a notification's tap opens 保養所). メニュー was a
-  // tab till 2026-11-24: a kept or asked 'kalori' opens Jobs with Chain menus' row unfolded, a bot page's dot with
-  // its row unfolded. Only the shown page is mounted (the three in this chunk): it reads and polls while
+  // leftmost; an update's reload keeps it), or the one asked (show(tab): a notification's tap opens 保養所); a bot
+  // page's dot opens Jobs with its row unfolded. Only the shown page is mounted (the three in this chunk): it reads and polls while
   // shown, and the other tab, ✕ or a close unmounts it. Each tab's dot (summary.svelte.ts, StatusDot; dimmed and
   // 「（古い）」 when stale): the other tabs read as the sheet opens, then every 5 min while it stays open (`watch`; none
   // while Jobs is shown: it reads all three). 保養所's unsaved draft: a tab switch asks first (its `leave`), ✕, Esc and
@@ -18,7 +17,7 @@
   import GymPage from './GymPage.svelte';
   import JobsPage from './JobsPage.svelte';
   import StatusDot from './StatusDot.svelte';
-  import { botTabs, botsSheet, type BotAsk } from './open.svelte.ts';
+  import { botTabs, botsSheet } from './open.svelte.ts';
   import { BOTS, botMeta, type BotId } from './registry.ts';
   import { summaries, watch } from './summary.svelte.ts';
   import { shown, worst } from '#lib/bots/types.ts';
@@ -33,9 +32,9 @@
   const kv = sessionKV();
   const tabs = $derived(botTabs());
   const kept = kv?.getItem(DEVICE.botsTab);
-  let picked = $state<BotId>(kept === 'kalori' ? 'jobs' : BOTS.some((b) => b.id === kept) ? (kept as BotId) : 'gym');
-  /** Jobs' row unfolded as it opens (メニュー asked: Chain menus'; a bot page's dot: its bot's row). */
-  let jobsRow = $state<JobsRow | null>(kept === 'kalori' ? 'kalori-scrape' : null);
+  let picked = $state<BotId>(BOTS.some((b) => b.id === kept) ? (kept as BotId) : 'gym');
+  /** Jobs' row unfolded as it opens (a bot page's dot: its bot's row). */
+  let jobsRow = $state<JobsRow | null>(null);
   /** The tab shown: the one picked, if this phone has it. */
   const tab = $derived(tabs.includes(picked) ? picked : (tabs[0] ?? 'gym'));
   /** 保養所's guard (its draft). */
@@ -86,9 +85,7 @@
   });
 
   /** A tab: `row` unfolded in Jobs (a bot page's dot: its bot's row). */
-  function pick(ask: BotAsk, row?: JobsRow) {
-    const id: BotId = ask === 'kalori' ? 'jobs' : ask;
-    if (ask === 'kalori') jobsRow = 'kalori-scrape';
+  function pick(id: BotId, row?: JobsRow) {
     if (row) jobsRow = row;
     if (id === tab) return;
     const go = () => {
