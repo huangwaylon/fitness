@@ -120,10 +120,15 @@ test('定期: a cost changed on a phone since the form opened is never written o
   await expect(page.locator('[data-r-amt]')).toHaveValue('95000');
   await expect(page.locator('[data-r-day]')).toHaveValue('27');
   expect(rec.sent.filter((s) => s.type === 'fin_t')).toEqual([]);
-  // an amount past ¥100,000,000 says the bound (as every form), Save off till it's fixed
+  // an amount past ¥100,000,000: nothing said while typed; Save refused says the bound at the field (as every form),
+  // the box focused and described by it, nothing sent; gone as the box is edited
   await page.locator('[data-r-amt]').fill('200000000');
+  await expect(page.locator('[data-r-error="amt"]')).toHaveCount(0);
+  await page.locator('[data-r-save]').click();
   await expect(page.locator('[data-r-error="amt"]')).toHaveText('Enter an amount up to ¥100,000,000.');
-  await expect(page.locator('[data-r-save]')).toBeDisabled();
+  await expect(page.locator('[data-r-amt]')).toBeFocused();
+  await expect(page.locator('[data-r-amt]')).toHaveAttribute('aria-describedby', 'desk-r-amt-e');
+  expect(rec.sent.filter((s) => s.type === 'fin_t')).toEqual([]);
   await page.locator('[data-r-amt]').fill('95000');
   await expect(page.locator('[data-r-error="amt"]')).toHaveCount(0);
   // saved again over what it is now: taken

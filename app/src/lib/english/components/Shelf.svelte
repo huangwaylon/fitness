@@ -13,6 +13,7 @@
   import { backOn, cardsOf, heardCount, shelfOf, type Key, type Met } from '../shelf.ts';
   import { count } from '#lib/sync/log.ts';
   import { s } from '../i18n.ts';
+  import { md } from '#lib/i18n/format.ts';
   import type { YtPlayer } from '../player.svelte.ts';
   import type { Who } from '#lib/types.ts';
 
@@ -23,8 +24,6 @@
   const cards = cardsOf(shelf);
   const heard = heardCount(shelf);
 
-  /** 11/20 */
-  const md = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   const metText = (m: Met) => `${md(m.d)} ${!m.slow && !m.h ? s('shelfClean') : [m.slow && s('shelfSlow'), m.h && s('shelfHints', { n: m.h })].filter(Boolean).join('・')}`;
 
   let player = $state<YtPlayer>();

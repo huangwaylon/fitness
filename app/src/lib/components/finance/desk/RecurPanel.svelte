@@ -48,16 +48,26 @@
   const draftOf = (t: FinTemplate | null) => tplDraftOf(t ?? blank(), config);
   let f = $state(draftOf(null));
   let share = $state('');
+  /** The amount Save refused (its message shows while the box still holds it, as every form's). */
+  let refusedAmt = $state<string | null>(null);
+  let amtEl = $state<HTMLInputElement>();
   function edit(t: FinTemplate | null): void {
     editing = t;
     f = draftOf(t);
     share = t?.ps == null ? '' : shareText(t.ps);
+    refusedAmt = null;
   }
   const held = $derived(heldOfShare(share, defaultSplitFor(config, f.payer)));
   const amtBad = $derived(f.amt.trim() !== '' && draftYen(f.amt) === null);
+  const amtError = $derived(amtBad && refusedAmt === f.amt ? amountMessage(f.amt, true) : null);
   const ok = $derived(!templateProblem(f) && held !== null && isMonthKey(f.from) && (f.to === '' || isMonthKey(f.to)));
 
   function save(): void {
+    if (amtBad) {
+      refusedAmt = f.amt;
+      amtEl?.focus();
+      return;
+    }
     if (!ok || !held) return;
     const t = templateOf(editing ?? blank(newTemplateId()), { ...f, held });
     if (onsave(t, editing)) editing = t;
@@ -102,8 +112,11 @@
     <label><span>Paid by</span>
       <select class="input" bind:value={f.payer}><option value="A">{names.A}</option><option value="B">{names.B}</option></select>
     </label>
-    <label title="Blank if it varies"><span>Amount (optional)</span><input class="input" inputmode="numeric" bind:value={f.amt} aria-invalid={amtBad || undefined} data-r-amt />
-      {#if amtBad}<small class="err" role="status" data-r-error="amt">{amountMessage(f.amt, true)}</small>{/if}</label>
+    <div class="field">
+      <label title="Blank if it varies"><span>Amount (optional)</span><input class="input" inputmode="numeric" bind:value={f.amt} bind:this={amtEl}
+        aria-invalid={amtError ? 'true' : undefined} aria-describedby={amtError ? 'desk-r-amt-e' : undefined} data-r-amt /></label>
+      {#if amtError}<small class="err" id="desk-r-amt-e" role="status" data-r-error="amt">{amtError}</small>{/if}
+    </div>
     <label title="{names[f.payer]}’s share %; blank for the default split"><span>Split (optional) <span class="ratio" data-r-ratio>{splitText(held?.ps ?? defaultSplitFor(config, f.payer))}</span></span>
       <input class="input" inputmode="decimal" bind:value={share} placeholder="{shareText(defaultSplitFor(config, f.payer))} %" data-r-share /></label>
     <fieldset class="wide months">
@@ -118,7 +131,7 @@
     <div class="acts wide">
       {#if editing}{@const t = editing}<button type="button" class="left" onclick={() => onhistory(t)} data-r-history>History</button>{/if}
       {#if editing && !editing.to}<button type="button" onclick={() => (f.to = month)}>Stop this cost</button>{/if}
-      <button type="submit" class="primary" disabled={!ok} data-r-save>Save</button>
+      <button type="submit" class="primary" disabled={!ok && !amtBad} data-r-save>Save</button>
     </div>
   </form>
 
@@ -169,6 +182,7 @@
   .form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; align-content: start; }
   .form h2 { grid-column: 1 / -1; }
   .form label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+  .field { display: grid; gap: 4px; align-content: start; }
   .months { display: flex; flex-wrap: wrap; gap: 4px; border: 0; padding: 0; margin: 0; }
   .months legend { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-bottom: 4px; padding: 0; }
   .recur .m { min-width: 48px; justify-content: center; }
