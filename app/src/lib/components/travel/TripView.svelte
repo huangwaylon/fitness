@@ -14,7 +14,7 @@
   // the stop's line, opened. Back on 日程 from another page, it is where it was left. `tab` is the sheet's (kept while
   // the app runs). Its private values not in yet (`note` null: offline, or the viewer's never), a line says so, or
   // `foot` does (the viewer's, under 日程 and 準備: given whether any is locked). `places`: the saved places' layer on
-  // 地図 (the app's alone: the viewer's visitor isn't our user). The map and the campsites each their own chunk.
+  // 地図 (the app's alone: the viewer's visitor isn't our user).
   import { tick, untrack, type Snippet } from 'svelte';
   import type { Trip } from '#lib/travel/types.ts';
   import { itinerary, type MapTabProps, guideLocale } from '#lib/travel/itinerary.ts';
@@ -24,9 +24,10 @@
   import TabBar from '../ui/TabBar.svelte';
   import Icon, { type IconName } from '../ui/Icon.svelte';
   import KeptPane from '../ui/KeptPane.svelte';
-  import Lazy from '../ui/Lazy.svelte';
   import Itinerary from './Itinerary.svelte';
   import PrepCard from './PrepCard.svelte';
+  import AllDaysMap from './whole/AllDaysMap.svelte';
+  import CampList from './CampList.svelte';
   import type { PlacesLayer } from '../map/places/layer.svelte.ts';
   import Txt from './Txt.svelte';
   import { pick } from '#lib/i18n/pair.ts';
@@ -146,7 +147,7 @@
           </div>
           {#if trip.camps?.length}
             <h2 class="sh">{t('travel.tab.camps')}</h2>
-            <Lazy load={() => import('./CampList.svelte')}>{#snippet children(CampList)}<CampList {trip} {note} />{/snippet}</Lazy>
+            <CampList {trip} {note} />
           {/if}
           {#if trip.foot}<p class="foot guide"><Txt l={trip.foot} {note} /></p>{/if}
           {@render foot?.(locked)}
@@ -157,9 +158,7 @@
     </div>
 
     <KeptPane shown={tab === 'map'} bind:made={mapMade}>
-      <Lazy load={() => import('./whole/AllDaysMap.svelte')}>
-        {#snippet children(AllDaysMap)}<AllDaysMap bind:this={pane} {...mapProps} active={tab === 'map'} locale={guideLocale(trip, i18n.locale)} {note} {places} />{/snippet}
-      </Lazy>
+      <AllDaysMap bind:this={pane} {...mapProps} active={tab === 'map'} locale={guideLocale(trip, i18n.locale)} {note} {places} />
     </KeptPane>
   </div>
   <TabBar {items} value={tab} label={t('travel.tabs')} attr="trip-tab" onpick={pickTab} />
